@@ -1,28 +1,38 @@
 # LOADOUT
 
-**Build your own technical stack.** LOADOUT is a technical-builder YSWS concept focused on tools, systems, compute, and hardware. The program is still being prepared; this repository does not claim acceptance, launch dates, eligibility, or available rewards.
+LOADOUT is a draft Hack Club YSWS (You Ship, We Ship) program for people who build technical projects. The four tracks are **Tools, Systems, Compute, and Hardware**. The public site explains the proposal; the participant dashboard, reviewer desk, and bot are still for staging and co-organizer testing.
 
-## The website
+[Project website](https://loadout.dino.icu/) · [Draft program Docs](https://loadout.dino.icu/docs/start)
 
-`apps/landing` serves the public homepage and program-draft Docs. Visit [loadout.dino.icu](https://loadout.dino.icu/) or read the [public Docs](https://loadout.dino.icu/docs/start). Public Markdown is maintained in `content/docs/`; internal plans, workflow, source audits, and design notes are not published or indexed.
+The interest form is an RSVP, not registration. The project isn't announcing eligibility, dates, rewards, or stock. There is no live account, submission, review, ordering, fulfillment, or event service.
 
-The same app also holds a participant platform (`app/(platform)`, under `/dashboard`) and a staff reviewer desk (`app/(reviewer)`, under `/reviewer`), and `apps/bot` is the [Slack bot](apps/bot/README.md). These are staging work that prepares for Hack Club infrastructure ([staging posture](docs/development/staging-posture.md)), not a launched service.
+## Run the website locally
 
-The site has no live participant accounts, project-submission, review, reward, ordering, or event service. The RSVP link expresses interest and does not enroll anyone.
+Use Bun 1.3.14.
 
-## Working on the repository
+```sh
+git clone https://github.com/jeremy341/loadout.git
+cd loadout
+bun install --frozen-lockfile
+bun run dev
+```
 
-Start with [`AGENTS.md`](AGENTS.md) and the [documentation index](docs/README.md). [Local setup](docs/development/SETUP.md) covers installation and environment names. [The development workflow](docs/development/WORKFLOW.md) owns task kickoff, branches, checks, merging, and release. Plans and their status are indexed in [`plans/00-index.md`](plans/00-index.md); the visual system is in [`docs/design/system/design-system.md`](docs/design/system/design-system.md).
+Open <http://localhost:3000>. The homepage and Docs work without platform credentials. See [local setup](docs/development/SETUP.md) for ports and optional environment settings, and [staging posture](docs/development/staging-posture.md) before testing protected routes.
 
-Use Bun 1.3.14. From the repository root, run `bun install --frozen-lockfile` and then `bun run dev`. The standard check commands are documented in WORKFLOW.md. Do not commit secrets, local settings, caches, dependencies, or generated review captures.
+## Where things live
 
-## Upstream references
+| Path | Contents |
+| --- | --- |
+| `apps/landing` | Next.js public site and Docs, plus the staging participant dashboard at `/dashboard` and the staff reviewer desk at `/reviewer` |
+| [`apps/bot`](apps/bot/README.md) | Staging Slack bot |
+| `content/docs/` | Public Docs Markdown; this folder is indexed by the site's Docs search |
+| [`plans/`](plans/00-index.md) | Working plans, policy owners, and status |
+| [`docs/`](docs/README.md) | Contributor workflow, design, operations, and source audit notes |
 
-`references/` contains four pinned Git submodules. The top-level repository records their URLs and exact commits, not copied source trees. Initialize them with `git submodule update --init`; do not use recursive initialization because Stardance declares an inaccessible nested `secrets` repository.
+Read [AGENTS.md](AGENTS.md) and [the development workflow](docs/development/WORKFLOW.md) before contributing. The workflow lists the lint, typecheck, unit, build and browser checks and explains how to make a change without publishing internal notes. The [design system](docs/design/system/design-system.md) is the UI reference.
 
-- **Pixl** is the primary engineering reference. Its MIT notice is preserved. LOADOUT adapts selected landing composition and interaction patterns.
-- **YSWS Template** is an operations and infrastructure reference. No compatible reuse license was identified.
-- **Stardance** is a review-mechanics reference. No compatible reuse license was identified.
-- **Stasis** is a Hack Club hardware-hackathon/event-program reference. No compatible reuse license was identified; do not reuse its code, copy, or media without permission.
+## Source references and license
 
-Do not copy Template or Stardance code or media without permission. Exact pins, rights, decisions, and comparisons are in [`docs/source-audit/`](docs/source-audit/).
+Four upstreams are pinned under `references/`: Pixl, YSWS Template, Stardance, and Stasis. Use `git submodule update --init` to inspect them. Don't initialize recursively; Stardance declares a nested repository that isn't accessible to contributors.
+
+LOADOUT adapts parts of Pixl's landing layout and interactions. The [MIT license](LICENSE) preserves Pixl's notice. The [source audit and attribution](docs/source-audit/ATTRIBUTION.md) spell out the pins, exceptions and what may be reused. The other three are reference materials, not a blanket license to copy code or media.

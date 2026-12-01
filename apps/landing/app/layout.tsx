@@ -35,7 +35,7 @@ const artMono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-mono-art"
 export const metadata: Metadata = {
   title: siteConfig.title,
   description: siteConfig.description,
-  metadataBase: siteConfig.origin ? new URL(siteConfig.origin) : undefined,
+  metadataBase: new URL(siteConfig.metadataOrigin),
   alternates: siteConfig.origin ? { canonical: "/" } : undefined,
   robots: { index: siteConfig.allowIndexing, follow: siteConfig.allowIndexing },
   openGraph: {

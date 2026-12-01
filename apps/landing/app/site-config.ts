@@ -1,5 +1,7 @@
 import { heroCopy } from "./site-content";
 
+const DEFAULT_SHARE_ORIGIN = "https://loadout.dino.icu";
+
 export const DEFAULT_RSVP_URL = "https://rsvp.soon.it/loadout";
 export const DEFAULT_COMMUNITY_URL = "https://app.slack.com/client/E09V59WQY1E/C0C5XUDMRH9";
 export const LOADOUT_HELP_URL = "https://app.slack.com/client/E09V59WQY1E/C0C6XBLM0M7";
@@ -24,11 +26,14 @@ function httpsUrl(value?: string) {
 
 export function createSiteConfig(inputs: PublicSiteInputs = {}) {
   const siteUrl = httpsUrl(inputs.siteUrl);
+  const origin = siteUrl ? new URL(siteUrl).origin : undefined;
   return {
     name: "LOADOUT",
     title: `LOADOUT: ${heroCopy.tagline}`,
     description: "Build your own technical stack. Explore LOADOUT, a technical builder program for tools, systems, compute, and hardware.",
-    origin: siteUrl ? new URL(siteUrl).origin : undefined,
+    origin,
+    // Self-hosted builds have no platform URL for resolving the checked-in share images.
+    metadataOrigin: origin ?? DEFAULT_SHARE_ORIGIN,
     joinUrl: inputs.joinUrl === undefined ? DEFAULT_RSVP_URL : httpsUrl(inputs.joinUrl),
     loginUrl: httpsUrl(inputs.loginUrl),
     communityUrl: inputs.communityUrl === undefined ? DEFAULT_COMMUNITY_URL : httpsUrl(inputs.communityUrl),

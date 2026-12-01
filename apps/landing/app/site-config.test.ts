@@ -10,6 +10,17 @@ describe("public site configuration", () => {
     expect(config.allowIndexing).toBe(false);
   });
 
+  test("share metadata has a public origin even without build-time configuration", () => {
+    for (const siteUrl of [undefined, "", "http://localhost:3000", "not a URL"]) {
+      const config = createSiteConfig({ siteUrl, allowIndexing: true });
+      expect(config.metadataOrigin).toBe("https://loadout.dino.icu");
+      expect(config.origin).toBeUndefined();
+      expect(config.allowIndexing).toBe(false);
+    }
+    expect(createSiteConfig({ siteUrl: "https://preview.example/share" }).metadataOrigin)
+      .toBe("https://preview.example");
+  });
+
   test("an explicit empty or unsafe override disables RSVP", () => {
     for (const joinUrl of ["", "http://example.com", "javascript:alert(1)", "https://user:password@example.com"]) {
       expect(createSiteConfig({ joinUrl }).joinUrl).toBeUndefined();

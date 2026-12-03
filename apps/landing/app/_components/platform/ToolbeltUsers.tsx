@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/Button";
 import { blockBuilder } from "@/lib/platform/profile-actions";
 import { handleLabel } from "@/lib/platform/toolbelt-ui";
 import { ConfirmDialog } from "./ConfirmDialog";
@@ -46,7 +47,7 @@ export function ToolbeltUsers({ rows, total }: Readonly<{ rows: ToolbeltUserView
   const name = handleLabel(blocking?.userHandle);
 
   return (
-    <section className="pf-box pf-belt" aria-labelledby="toolbelt-users-heading" ref={root}>
+    <section className="pf-op-section pf-belt" aria-labelledby="toolbelt-users-heading" ref={root}>
       <h2 id="toolbelt-users-heading">Toolbelt users</h2>
       {rows.length === 0 ? (
         <p className="pf-muted">No one has equipped this project yet. Builders can equip it from their own project pages once it is approved.</p>
@@ -58,7 +59,7 @@ export function ToolbeltUsers({ rows, total }: Readonly<{ rows: ToolbeltUserView
                 <span className="pf-belt-user-head">
                   {row.userHandle ? <Link href={`/dashboard/builders/${row.userHandle}`}>{row.userHandle}</Link> : <span>a builder</span>}
                   {row.blocked ? (
-                    <span className="pf-belt-chip" data-status="blocked" tabIndex={-1} data-focus={`user-${row.id}`}>Blocked</span>
+                    <UseChip status="blocked" focusKey={`user-${row.id}`} />
                   ) : (
                     <UseChip status={row.status} />
                   )}
@@ -70,9 +71,9 @@ export function ToolbeltUsers({ rows, total }: Readonly<{ rows: ToolbeltUserView
                 </span>
               </div>
               {row.blocked ? null : (
-                <button type="button" className="pf-btn pf-btn-danger" aria-label={`Block ${handleLabel(row.userHandle)}`} onClick={() => setBlocking(row)}>
+                <Button variant="danger" aria-label={`Block ${handleLabel(row.userHandle)}`} onClick={() => setBlocking(row)}>
                   Block
-                </button>
+                </Button>
               )}
             </li>
           ))}

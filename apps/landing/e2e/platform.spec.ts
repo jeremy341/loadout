@@ -236,13 +236,14 @@ test("a Shop item shows how its price is worked out and nothing to buy, and an u
 test("Explore has a search box, the track filters and a message when nothing is published", async ({ page }) => {
   await page.goto("/dashboard/explore");
   await expect(page.getByRole("search")).toBeVisible({ timeout: 30000 });
-  const filters = page.getByRole("navigation", { name: "Filter by track" }).getByRole("link");
-  await expect(filters).toHaveText(["All tracks", "Tools", "Systems", "Compute", "Hardware", /^Saved \d+$/]);
-  await expect(filters.first()).toHaveAttribute("aria-current", "page");
+  const filters = page.getByRole("combobox", { name: "Filter by track" });
+  await expect(filters.getByRole("option")).toHaveText(["All tracks", "Tools", "Systems", "Compute", "Hardware"]);
+  await expect(filters).toHaveValue("");
+  await expect(page.getByRole("link", { name: /^Saved \d+$/ })).toBeVisible();
 
-  await filters.nth(1).click();
+  await filters.selectOption("tools");
   await expect(page).toHaveURL(/\/dashboard\/explore\?track=tools$/);
-  await expect(page.getByRole("link", { name: "Tools", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(filters).toHaveValue("tools");
 
   await page.getByRole("searchbox").fill("zzzz nothing matches this");
   await page.getByRole("button", { name: "Search" }).click();
@@ -297,14 +298,14 @@ for (const path of ["/dashboard/staff/users", "/dashboard/review", "/dashboard/r
   });
 }
 
-// The top bar has four tabs and the account menu, and no staff group, whoever is signed in. A staff person sees what a builder sees.
-test("the sidebar has the grouped participant links and no staff links", async ({ page }) => {
+// The sidebar has eight links and the account area holds the rest, and there is no staff group, whoever is signed in. A staff person sees what a builder sees.
+test("the sidebar has the eight participant links and no staff links", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/dashboard/projects");
   const nav = page.getByRole("navigation", { name: "Participant" });
   await expect(nav).toBeVisible({ timeout: 30000 });
-  await expect(nav.getByRole("link")).toHaveText(["Projects", "Review Queue", "Explore", "Ideas", "Community", "Docs", "Shop", "Expeditions", "Orders", "Profile", "Ledger", "Settings"]);
-  for (const name of ["Referrals", "Events", "Users", "Review", "Reviewers", "Audit log", "Feature flags", "Flags"]) {
+  await expect(nav.getByRole("link")).toHaveText(["Projects", "Review Queue", "Explore", "Community", "Shop", "Expeditions", "Orders", "Docs"]);
+  for (const name of ["Referrals", "Ideas", "Profile", "Ledger", "Settings", "Events", "Users", "Review", "Reviewers", "Audit log", "Feature flags", "Flags"]) {
     await expect(nav.getByRole("link", { name, exact: true })).toHaveCount(0);
   }
   await expect(page.getByText("Staff", { exact: true })).toHaveCount(0);
@@ -331,10 +332,11 @@ async function openFirstIdea(page: Page) {
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 30000 });
   const links = page.locator("h2.pf-id-title a");
   if ((await links.count()) === 0) {
-    await page.getByRole("button", { name: "Share an idea" }).click();
-    await page.getByLabel("Title").fill(`Axe check idea ${Date.now()}`);
+    await page.getByRole("button", { name: "Share idea", exact: true }).click();
+    await page.getByRole("textbox", { name: "Title", exact: true }).fill(`Axe check idea ${Date.now()}`);
     await page.getByLabel(/What do you want to build/).fill("A small tool that checks the page for accessibility problems, written so that anyone on the team can run it. ".repeat(3));
-    await page.getByRole("button", { name: "Share idea" }).click();
+    await page.getByRole("dialog", { name: "Share an idea" }).getByRole("button", { name: "Share idea" }).click();
+    await expect(page.getByRole("dialog", { name: "Share an idea" })).toBeHidden({ timeout: 15000 });
     await page.goto("/dashboard/ideas");
     await expect(links.first()).toBeVisible({ timeout: 30000 });
   }
@@ -400,7 +402,7 @@ test("a builder can edit a project and then delete it", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Edit project" })).toHaveCount(0);
   await saveProjectSettings(page, { name: renamed, description: "A short note.", track: "Tools" });
   await expect(page.getByRole("heading", { level: 1, name: renamed })).toBeVisible({ timeout: 15000 });
-  await expect(page.locator(".pf-project-lead")).toHaveText("A short note.");
+  await expect(page.locator(".pf-op-desc")).toHaveText("A short note.");
   await expect(page.locator(".pf-column-tag")).toHaveText("Tools");
 
   // Delete: the button stays off until the name is typed back, and the project is gone afterwards.
@@ -431,7 +433,7 @@ test("Notifications says that each preference saves at once, and leaves a gap un
   await page.goto("/dashboard/notifications");
   const heading = page.getByRole("heading", { level: 2, name: "Tell me when" });
   await expect(heading).toBeVisible({ timeout: 30000 });
-  await expect(page.getByText("Each change saves as soon as you tick or untick a box.")).toBeVisible();
+  await expect(page.getByText("Each change saves as soon as you switch it.")).toBeVisible();
   const empty = page.locator(".pf-nt > .pf-empty");
   if (await empty.count()) {
     const emptyBox = await empty.boundingBox();
@@ -443,7 +445,7 @@ test("Notifications says that each preference saves at once, and leaves a gap un
 test("Ideas tabs have room between them and a tap target of at least 44px", async ({ page }) => {
   test.skip(STAFF_MODE, "participant pages are checked in builder mode");
   await page.goto("/dashboard/ideas");
-  const tabs = page.getByRole("navigation", { name: "Idea status" }).getByRole("link");
+  const tabs = page.getByRole("navigation", { name: "Filter by status" }).getByRole("link");
   await expect(tabs).toHaveText(["Open", "Taken", "Closed"], { timeout: 30000 });
   const boxes = await tabs.evaluateAll((links) => links.map((link) => link.getBoundingClientRect()).map((r) => ({ x: r.x, w: r.width, h: r.height })));
   for (const box of boxes) {

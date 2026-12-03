@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { NotificationPrefs } from "@/app/_components/platform/NotificationPrefs";
 import { NotificationsList } from "@/app/_components/platform/NotificationsList";
-import { ScrambleText } from "@/app/_components/platform/ScrambleText";
+import { PageHeader } from "@/components/ui/PageHeader";
 import { getPrefs, listNotifications } from "@/lib/platform/notifications-data";
 import { requireViewer } from "@/lib/platform/session";
 
@@ -15,9 +15,7 @@ export default async function NotificationsPage() {
 
   return (
     <div className="pf-nt">
-      <header className="pf-nt-head">
-        <h1><ScrambleText text="Notifications" /></h1>
-      </header>
+      <PageHeader title="Notifications" lead="What happened on your projects and profile, newest first." />
       <NotificationsList initialItems={items} initialCursor={page.nextCursor} />
       <NotificationPrefs initial={prefs} />
     </div>

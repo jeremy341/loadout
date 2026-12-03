@@ -36,6 +36,7 @@ test("decoration layers can be chosen independently and persist", async ({ page 
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-hide-grid", "true");
   await expect(page.locator("html")).toHaveAttribute("data-hide-ascii", "false");
+  await expect(page.locator("html")).toHaveAttribute("data-ambient-koi", "false");
   await expect(page.locator("html")).toHaveAttribute("data-hide-mascot", "true");
   await expect(page.locator("html")).toHaveAttribute("data-hide-markings", "true");
   await expect(page.locator("canvas.grain")).toHaveCount(1);
@@ -320,4 +321,22 @@ test("enlarged settings use full-width horizontal categories without changing de
   await expect(page.locator("html")).toHaveAttribute("data-reading-layout", "false");
   await expect(categories).toHaveAttribute("aria-orientation", "vertical");
   await expect(page.locator(".a11y-settings-layout")).toHaveCSS("display", "grid");
+});
+
+test("Ambient koi is a separate choice: it leaves the homepage ASCII alone, and Hide ASCII drawings still wins", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const dialog = await openSettings(page);
+  await dialog.locator("summary").filter({ hasText: "Effects" }).click();
+  const koi = dialog.getByRole("checkbox", { name: "Ambient koi", exact: true });
+  await expect(koi).not.toBeChecked();
+  await koi.check();
+  await expect(page.locator("html")).toHaveAttribute("data-ambient-koi", "true");
+  await expect(page.locator(".ar").first()).toBeAttached();
+  await dialog.getByRole("checkbox", { name: "Hide ASCII drawings", exact: true }).check();
+  await expect(page.locator(".ar")).toHaveCount(0);
+  await expect(page.locator("html")).toHaveAttribute("data-ambient-koi", "false");
+  await dialog.getByRole("checkbox", { name: "Hide ASCII drawings", exact: true }).uncheck();
+  await expect(page.locator("html")).toHaveAttribute("data-ambient-koi", "true");
 });

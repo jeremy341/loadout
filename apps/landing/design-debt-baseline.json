@@ -1,0 +1,14 @@
+{
+  "note": "Design-debt counts for the participant platform. A count may fall, never rise. Lower it with `bun run design-debt -- --update` in the same change that removes the debt. See docs/development/quality-integrations.md.",
+  "counts": {
+    "raw-colour": 63,
+    "font-family": 0,
+    "shadow-radius": 15,
+    "breakpoint": 31,
+    "z-index": 8,
+    "ambient-motion": 4,
+    "status-colour": 1,
+    "brand-import": 0,
+    "signage": 0
+  }
+}

@@ -1,0 +1,4 @@
+/* Static ASCII drawings of the brand moments (plan 6.8). Text characters only, no animation. The Hide ASCII drawings preference
+   removes them, as it does the koi (koi.css). */
+.pf .pf-art { margin: 0 0 var(--pf-space-4); color: var(--pf-mut); font-family: var(--pf-font-mono); font-size: var(--pf-text-16); line-height: 1.15; white-space: pre; user-select: none; }
+html[data-hide-ascii="true"] .pf .pf-art { display: none; }

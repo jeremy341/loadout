@@ -1,4 +1,6 @@
+import { useId, type ElementType, type ReactNode } from "react";
 import Link from "next/link";
+import { Button } from "@/components/ui/Button";
 import type { JournalRow } from "@/lib/platform/journal-data";
 import { previewEntry } from "@/lib/platform/journal-writer";
 import type { MediaPhoto } from "@/lib/platform/media-data";
@@ -10,9 +12,8 @@ export { HandleMark };
 
 const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
-// The journal as Stasis draws it: a thin line down the left, a square mark per item, and a flat card per entry. The card header
-// has the handle ("added to the journal"), the hours the builder logged and the date; the body is Markdown. The owner also gets
-// Edit and Delete on each entry while the journal is open. The last item is always "started this project".
+// The journal timeline: a thin line down the left, a square mark per item, and one entry Panel per entry. The card carries the
+// author, reported hours, date, Markdown, attachments, and owner actions. The last item is always "started this project".
 export function ProjectTimeline({
   projectId,
   entries,
@@ -24,6 +25,8 @@ export function ProjectTimeline({
   photos = {},
   idPrefix = "",
   entryTestId = "journal-entry",
+  panelTitle,
+  panelHeadingLevel,
 }: Readonly<{
   projectId: string;
   entries: JournalRow[];
@@ -37,10 +40,14 @@ export function ProjectTimeline({
   // Set on the second copy of a timeline on one page (the Visitor view tab), so ids and test ids stay unique.
   idPrefix?: string;
   entryTestId?: string;
+  panelTitle?: ReactNode;
+  panelHeadingLevel?: ElementType;
 }>) {
+  const headingId = useId();
+  const Heading = panelHeadingLevel ?? "h2";
   const shown = limit ? entries.slice(0, limit) : entries;
   const name = handle ?? "a builder";
-  return (
+  const timeline = (
     <div className="pf-spp-timeline">
       <span className="pf-spp-line" aria-hidden="true" />
       <ol className="pf-spp-items">
@@ -58,9 +65,9 @@ export function ProjectTimeline({
             >
               {owner && open ? (
                 <div className="pf-spp-entry-actions">
-                  <Link className="pf-btn pf-journal-edit" href={`/dashboard/projects/${projectId}/journal/${entry.id}/edit`} aria-label={`Edit entry ${entry.title}`}>
+                  <Button variant="ghost" href={`/dashboard/projects/${projectId}/journal/${entry.id}/edit`} aria-label={`Edit entry ${entry.title}`}>
                     Edit
-                  </Link>
+                  </Button>
                   <DeleteJournalEntry id={entry.id} title={entry.title} />
                 </div>
               ) : null}
@@ -87,4 +94,11 @@ export function ProjectTimeline({
       </ol>
     </div>
   );
+
+  return panelTitle ? (
+    <section className="pf-spp-sub" aria-labelledby={headingId}>
+      <Heading id={headingId} className="pf-z-heading">{panelTitle}</Heading>
+      {timeline}
+    </section>
+  ) : timeline;
 }

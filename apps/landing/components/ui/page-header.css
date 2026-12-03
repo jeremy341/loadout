@@ -1,0 +1,12 @@
+/* PageHeader: one title and one rhythm on every page that uses it. The h1's type is pf-z-title (styles/platform/zine.css); only
+   spacing, the lead and the action sit here. The class names pf-head and pf-lead are kept so pages and their tests still match. */
+.pf .pf-head { margin: 0 0 var(--pf-space-5); }
+.pf .pf-head h1 { margin: 0; }
+.pf .pf-head .pf-lead { margin: 0; }
+.pf .ui-page-header-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--pf-space-3) var(--pf-space-5); margin-bottom: var(--pf-space-3); }
+.pf .ui-page-header-row h1 { min-width: 0; }
+.pf .ui-page-header-action { flex: none; }
+.pf .ui-page-header-stats { margin-top: var(--pf-space-4); }
+/* The lead is full-strength body text; a strong phrase in it takes the rust of the title accent. */
+.pf .ui-page-header .pf-lead { opacity: 1; max-width: 65ch; }
+.pf .ui-page-header .pf-lead strong { color: var(--pf-paper-title); font-weight: 600; }

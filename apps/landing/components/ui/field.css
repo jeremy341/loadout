@@ -1,0 +1,65 @@
+/* Field, Input, Select, Textarea, Checkbox, Switch. Tokens only. The 2px radius is the input corner (decision D7); everything else is
+   square. Focus is the global rule in styles/platform/base.css: the controls are real inputs, so it lands on them directly. */
+.pf .ui-field { display: grid; gap: var(--pf-space-2); margin: 0 0 var(--pf-space-4); }
+.pf .ui-field-label { font-weight: 600; font-size: var(--pf-text-16); line-height: 1.3; }
+.pf .ui-field-req { font-weight: 400; color: var(--pf-mut); }
+.pf .ui-field-hint { margin: 0; color: var(--pf-mut); font-size: var(--pf-text-14); line-height: 1.4; }
+
+.pf .ui-input {
+  width: 100%;
+  min-height: var(--pf-control);
+  padding: var(--pf-space-2) var(--pf-space-3);
+  border: var(--pf-bw-1) solid var(--pf-field-bd);
+  border-radius: var(--pf-radius-input);
+  background: var(--pf-field);
+  color: var(--pf-fg);
+  font-family: var(--pf-font-ui, inherit);
+  font-size: var(--pf-text-16);
+  line-height: 1.4;
+  box-sizing: border-box;
+}
+.pf .ui-textarea { min-height: 96px; resize: vertical; }
+.pf .ui-select { appearance: auto; }
+.pf .ui-input::placeholder { color: var(--pf-mut); opacity: 1; }
+.pf .ui-input:disabled { opacity: 0.6; cursor: not-allowed; }
+.pf .ui-input[aria-invalid="true"] { border-color: var(--pf-err); border-width: var(--pf-bw-2); }
+.pf .ui-field[data-invalid] .ui-field-label { color: var(--pf-err); }
+
+/* Checkbox and Switch: the whole row is the target; the input itself is drawn, so the global focus ring surrounds it. */
+.pf .ui-choice { display: grid; gap: var(--pf-space-1); margin: 0 0 var(--pf-space-4); }
+.pf .ui-choice-row { display: flex; align-items: center; gap: var(--pf-space-3); min-height: var(--pf-control); cursor: pointer; }
+.pf .ui-choice-label { font-size: var(--pf-text-16); line-height: 1.3; }
+.pf .ui-choice-hint, .pf .ui-choice-error { padding-left: calc(24px + var(--pf-space-3)); }
+.pf .ui-choice:has(.ui-switch) :is(.ui-choice-hint, .ui-choice-error) { padding-left: calc(44px + var(--pf-space-3)); }
+.pf .ui-choice:has(input:disabled) .ui-choice-row { cursor: not-allowed; opacity: 0.6; }
+
+.pf .ui-checkbox, .pf .ui-switch { appearance: none; -webkit-appearance: none; flex: none; margin: 0; background: var(--pf-field); border: var(--pf-bw-2) solid var(--pf-field-bd); cursor: inherit; box-sizing: border-box; }
+.pf .ui-checkbox { position: relative; width: 24px; height: 24px; border-radius: var(--pf-radius-0); }
+.pf .ui-checkbox:checked { background: var(--pf-state); border-color: var(--pf-state); }
+.pf .ui-checkbox:checked::after {
+  content: "";
+  position: absolute;
+  left: 6px;
+  top: 2px;
+  width: 6px;
+  height: 11px;
+  border: solid var(--pf-state-fg);
+  border-width: 0 var(--pf-bw-2) var(--pf-bw-2) 0;
+  transform: rotate(45deg);
+}
+.pf .ui-switch { position: relative; width: 44px; height: 24px; border-radius: var(--pf-radius-full); }
+.pf .ui-switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: var(--pf-radius-full); background: var(--pf-fg); }
+.pf .ui-switch:checked { background: var(--pf-state); border-color: var(--pf-state); }
+.pf .ui-switch:checked::after { background: var(--pf-state-fg); transform: translateX(20px); }
+.pf .ui-choice[data-invalid] :is(.ui-checkbox, .ui-switch) { border-color: var(--pf-err); }
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion-paused="true"]) .pf .ui-switch::after { transition: transform var(--pf-dur-fast) var(--pf-ease); }
+}
+@media (forced-colors: active) {
+  .pf .ui-input, .pf .ui-checkbox, .pf .ui-switch { border-color: ButtonText; background: Field; }
+  .pf .ui-checkbox:checked, .pf .ui-switch:checked { background: Highlight; border-color: Highlight; }
+  .pf .ui-checkbox:checked::after { border-color: HighlightText; }
+  .pf .ui-switch::after { background: ButtonText; }
+  .pf .ui-switch:checked::after { background: HighlightText; }
+}

@@ -20,6 +20,7 @@ export type DisplayPreferences = {
   largerControls: boolean;
   hideGrid: boolean;
   hideAscii: boolean;
+  ambientKoi: boolean;
   hideMascot: boolean;
   hideMarkings: boolean;
   nativeScroll: boolean;
@@ -30,7 +31,7 @@ export const DEFAULT_PREFERENCES: DisplayPreferences = {
   theme: "dark", colorVision: "standard", reduceMotion: false, grain: "animated",
   underlineLinks: false, phantomSans: false, readingSize: 100, moreSpacing: false,
   strongContrast: false, systemCursor: false, largerControls: false,
-  hideGrid: false, hideAscii: false, hideMascot: false, hideMarkings: false, nativeScroll: false,
+  hideGrid: false, hideAscii: false, ambientKoi: false, hideMascot: false, hideMarkings: false, nativeScroll: false,
 };
 const preferenceKeys: Record<keyof DisplayPreferences, string> = {
   theme: "loadout-theme", colorVision: "loadout-color-vision", reduceMotion: "loadout-reduce-motion",
@@ -38,7 +39,7 @@ const preferenceKeys: Record<keyof DisplayPreferences, string> = {
   phantomSans: "loadout-phantom-sans", readingSize: "loadout-reading-size",
   moreSpacing: "loadout-more-spacing", strongContrast: "loadout-strong-contrast",
   systemCursor: "loadout-system-cursor", largerControls: "loadout-larger-controls",
-  hideGrid: "loadout-hide-grid", hideAscii: "loadout-hide-ascii",
+  hideGrid: "loadout-hide-grid", hideAscii: "loadout-hide-ascii", ambientKoi: "loadout-ambient-koi",
   hideMascot: "loadout-hide-mascot", hideMarkings: "loadout-hide-markings",
   nativeScroll: "loadout-native-scroll",
 };
@@ -79,6 +80,8 @@ export function createDisplayPreferencesStore(getStorage: () => StoragePort | nu
   function legacyQuietModeNeedsMigration() {
     return read("loadout-simplify-decoration") === "true" && !hasIndependentDecorationChoices();
   }
+  // ambientKoi is new and opt-in, so it has no legacy key and is never derived from the decoration choices. A saved Hide ASCII
+  // or Simplify decoration choice leaves it false, and an unset value reads as false, so nobody sees koi return.
   function migratePreference(name: keyof DisplayPreferences, raw: string | null) {
     switch (name) {
       case "colorVision": return migrateColorVision(raw);
@@ -191,12 +194,14 @@ export function DisplayPreferencesEffects() {
     root.dataset.largerControls = String(preferences.largerControls);
     root.dataset.hideGrid = String(preferences.hideGrid);
     root.dataset.hideAscii = String(preferences.hideAscii);
+    // Ambient koi is opt-in, and Hide ASCII drawings always wins over it.
+    root.dataset.ambientKoi = String(preferences.ambientKoi && !preferences.hideAscii);
     root.dataset.hideMascot = String(preferences.hideMascot);
     root.dataset.hideMarkings = String(preferences.hideMarkings);
     root.dataset.nativeScroll = String(preferences.nativeScroll);
   }, [preferences.theme, preferences.colorVision, preferences.underlineLinks, preferences.phantomSans,
     preferences.grain, preferences.readingSize, preferences.moreSpacing, preferences.strongContrast, preferences.systemCursor, preferences.largerControls,
-    preferences.hideGrid, preferences.hideAscii, preferences.hideMascot, preferences.hideMarkings, preferences.nativeScroll]);
+    preferences.hideGrid, preferences.hideAscii, preferences.ambientKoi, preferences.hideMascot, preferences.hideMarkings, preferences.nativeScroll]);
   useEffect(() => {
     const root = document.documentElement;
     if (systemContrast) root.dataset.systemContrast = "true";

@@ -45,27 +45,50 @@ export async function openGoals(): Promise<GoalRow[]> {
 
 export type NewsRow = { id: string; title: string; body: string; authorHandle: string | null; publishedAt: Date; authorId: string };
 
-// The programme notes, newest first. News keeps the author's Person id but no relation column, so the authors are read
-// separately; a banned author's handle is left out, the same way a banned builder's handle is never shown elsewhere.
-export async function listNews(limit = 50): Promise<NewsRow[]> {
-  const rows = await db().news.findMany({
-    orderBy: [{ publishedAt: "desc" }, { id: "desc" }],
-    take: limit,
-    select: { id: true, title: true, body: true, publishedAt: true, authorId: true },
-  });
-  const authors = await db().person.findMany({
-    where: { id: { in: [...new Set(rows.map((row) => row.authorId))] } },
-    select: { id: true, handle: true, bannedAt: true },
-  });
-  const handleOf = new Map(authors.filter((person) => person.bannedAt === null).map((person) => [person.id, person.handle]));
-  return rows.map((row) => ({
+const NEWS_FIELDS = { id: true, title: true, body: true, publishedAt: true, authorId: true } as const;
+
+// The author handles for a set of Person rows. A banned author's handle is left out, the same way a banned builder's handle is never
+// shown elsewhere; an author with no handle left, or no row at all, has none, and the page then shows the anonymous author.
+export function authorHandles(people: readonly { id: string; handle: string | null; bannedAt: Date | null }[]): Map<string, string | null> {
+  return new Map(people.filter((person) => person.bannedAt === null).map((person) => [person.id, person.handle]));
+}
+
+// One note as the pages show it, with the author's handle (null when the author is anonymous or banned).
+export function newsRowFrom(
+  row: { id: string; title: string; body: string; publishedAt: Date; authorId: string },
+  handles: ReadonlyMap<string, string | null>,
+): NewsRow {
+  return {
     id: row.id,
     title: row.title,
     body: row.body,
     publishedAt: row.publishedAt,
     authorId: row.authorId,
-    authorHandle: handleOf.get(row.authorId) ?? null,
-  }));
+    authorHandle: handles.get(row.authorId) ?? null,
+  };
+}
+
+async function handlesFor(authorIds: readonly string[]): Promise<Map<string, string | null>> {
+  const people = await db().person.findMany({
+    where: { id: { in: [...new Set(authorIds)] } },
+    select: { id: true, handle: true, bannedAt: true },
+  });
+  return authorHandles(people);
+}
+
+// The programme notes, newest first. News keeps the author's Person id but no relation column, so the authors are read
+// separately (authorHandles).
+export async function listNews(limit = 50): Promise<NewsRow[]> {
+  const rows = await db().news.findMany({ orderBy: [{ publishedAt: "desc" }, { id: "desc" }], take: limit, select: NEWS_FIELDS });
+  const handles = await handlesFor(rows.map((row) => row.authorId));
+  return rows.map((row) => newsRowFrom(row, handles));
+}
+
+// One note for its page. An unknown id is null, and the page answers 404.
+export async function getNewsItem(id: string): Promise<NewsRow | null> {
+  const row = await db().news.findFirst({ where: { id }, select: NEWS_FIELDS });
+  if (!row) return null;
+  return newsRowFrom(row, await handlesFor([row.authorId]));
 }
 
 // ---- Events and RSVPs ----
@@ -81,26 +104,55 @@ export type EventRow = {
   viewerGoing: boolean;
 };
 
-// The events builders may act on: not stopped, soonest first. The RSVP count is the live count of EventRsvp rows (banned
-// builders' rows are left out of the count, and the page shows the whole number only, never who is going).
-export async function listEvents(viewerId: string): Promise<EventRow[]> {
-  const rows = await db().event.findMany({ where: { stoppedAt: null }, orderBy: { startsAt: "asc" } });
-  const [counts, mine] = await Promise.all([
-    db().eventRsvp.groupBy({ by: ["eventId"], where: { eventId: { in: rows.map((row) => row.id) }, person: { bannedAt: null } }, _count: { _all: true } }),
-    db().eventRsvp.findMany({ where: { personId: viewerId, eventId: { in: rows.map((row) => row.id) } }, select: { eventId: true } }),
-  ]);
-  const countOf = new Map(counts.map((row) => [row.eventId, row._count._all]));
-  const going = new Set(mine.map((row) => row.eventId));
-  return rows.map((row) => ({
+// The filters every read of an event shares. A stopped event is closed for builders at once, so it is neither listed nor opened.
+export const LIVE_EVENT_WHERE = { stoppedAt: null } as const;
+// Banned builders' RSVPs are not counted.
+export const COUNTED_RSVP_WHERE = { person: { bannedAt: null } } as const;
+
+type EventRecord = { id: string; title: string; body: string; kind: string; startsAt: Date; endsAt: Date | null; stoppedAt: Date | null };
+
+export function toEventRow(row: EventRecord, rsvpCount: number, viewerGoing: boolean): EventRow {
+  return {
     id: row.id,
     title: row.title,
     body: row.body,
     kind: row.kind,
     startsAt: row.startsAt,
     endsAt: row.endsAt,
-    rsvpCount: countOf.get(row.id) ?? 0,
-    viewerGoing: going.has(row.id),
-  }));
+    rsvpCount,
+    viewerGoing,
+  };
+}
+
+// The page for one event: null when there is no such event or it was stopped (the page answers 404).
+export function eventPageRow(row: EventRecord | null, rsvpCount: number, viewerGoing: boolean): EventRow | null {
+  if (!row || row.stoppedAt !== null) return null;
+  return toEventRow(row, rsvpCount, viewerGoing);
+}
+
+// The events builders may act on: not stopped, soonest first. The RSVP count is the live count of EventRsvp rows (banned
+// builders' rows are left out of the count, and the page shows the whole number only, never who is going).
+export async function listEvents(viewerId: string): Promise<EventRow[]> {
+  const rows = await db().event.findMany({ where: LIVE_EVENT_WHERE, orderBy: { startsAt: "asc" } });
+  const ids = rows.map((row) => row.id);
+  const [counts, mine] = await Promise.all([
+    db().eventRsvp.groupBy({ by: ["eventId"], where: { eventId: { in: ids }, ...COUNTED_RSVP_WHERE }, _count: { _all: true } }),
+    db().eventRsvp.findMany({ where: { personId: viewerId, eventId: { in: ids } }, select: { eventId: true } }),
+  ]);
+  const countOf = new Map(counts.map((row) => [row.eventId, row._count._all]));
+  const going = new Set(mine.map((row) => row.eventId));
+  return rows.map((row) => toEventRow(row, countOf.get(row.id) ?? 0, going.has(row.id)));
+}
+
+// One event for its page, with the same filters as the list. Null for an unknown or stopped event.
+export async function getEvent(viewerId: string, id: string): Promise<EventRow | null> {
+  const row = await db().event.findFirst({ where: { id, ...LIVE_EVENT_WHERE } });
+  if (!row) return null;
+  const [count, mine] = await Promise.all([
+    db().eventRsvp.count({ where: { eventId: id, ...COUNTED_RSVP_WHERE } }),
+    db().eventRsvp.findFirst({ where: { eventId: id, personId: viewerId }, select: { id: true } }),
+  ]);
+  return eventPageRow(row, count, mine !== null);
 }
 
 export type RsvpResult = { ok: true; going: boolean } | { ok: false; message: string };

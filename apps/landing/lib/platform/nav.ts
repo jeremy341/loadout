@@ -1,47 +1,21 @@
-// The participant sidebar: four small groups of links, the same for everyone. Build includes Projects and the public Review Queue (Overview is gone: /dashboard
-// goes to Projects). Expeditions sits under Shop and Ledger under Me. Community sits under Discover and owns every page
-// under its own address (the tab row on those pages is its own). Referrals is left out for now. Orders, Profile and Settings are
-// also in the account menu at the top right.
+// The participant navigation: eight sidebar links, the same for everyone (Projects, Review Queue, Explore, Community, Shop, Expeditions, Orders, Docs). There
+// are no group headings. Everything else lives in the account area at the top right: the Ore chip links to the Ledger, the bell to
+// Notifications, and the account menu holds Profile, Ledger, Notifications, Orders, Referrals and Settings. Explore is a section
+// with its own tab row (EXPLORE_TABS) so Ideas is one step inside; Expeditions and Orders are sidebar links again.
+// Community owns every page under its own address (the tab row on those pages is its own).
 // There is no staff group, ever: reviewer and admin pages are a separate site on their own host (see lib/reviewer/host.ts).
 export type NavItem = { href: string; label: string };
-export type NavGroup = { label: string; links: readonly NavItem[] };
 
-export const SIDEBAR_GROUPS: readonly NavGroup[] = [
-  {
-    label: "Build",
-    links: [
-      { href: "/dashboard/projects", label: "Projects" },
-      { href: "/review-queue", label: "Review Queue" },
-    ],
-  },
-  {
-    label: "Discover",
-    links: [
-      { href: "/dashboard/explore", label: "Explore" },
-      { href: "/dashboard/ideas", label: "Ideas" },
-      { href: "/dashboard/community", label: "Community" },
-      { href: "/docs/start", label: "Docs" },
-    ],
-  },
-  {
-    label: "Shop",
-    links: [
-      { href: "/dashboard/shop", label: "Shop" },
-      { href: "/dashboard/shop/expeditions", label: "Expeditions" },
-      { href: "/dashboard/orders", label: "Orders" },
-    ],
-  },
-  {
-    label: "Me",
-    links: [
-      { href: "/dashboard/profile", label: "Profile" },
-      { href: "/dashboard/ledger", label: "Ledger" },
-      { href: "/dashboard/settings", label: "Settings" },
-    ],
-  },
+export const SIDEBAR_LINKS: readonly NavItem[] = [
+  { href: "/dashboard/projects", label: "Projects" },
+  { href: "/review-queue", label: "Review Queue" },
+  { href: "/dashboard/explore", label: "Explore" },
+  { href: "/dashboard/community", label: "Community" },
+  { href: "/dashboard/shop", label: "Shop" },
+  { href: "/dashboard/shop/expeditions", label: "Expeditions" },
+  { href: "/dashboard/orders", label: "Orders" },
+  { href: "/docs/start", label: "Docs" },
 ];
-
-export const SIDEBAR_LINKS: readonly NavItem[] = SIDEBAR_GROUPS.flatMap((group) => group.links);
 
 export const ACCOUNT_MENU: readonly NavItem[] = [
   { href: "/dashboard/profile", label: "Profile" },
@@ -52,12 +26,31 @@ export const ACCOUNT_MENU: readonly NavItem[] = [
   { href: "/dashboard/settings", label: "Settings" },
 ];
 
-// Pages a link owns beyond its own address. A track page belongs to Projects, a builder page to Explore. Docs owns the whole public
-// documentation. The longest matching address wins, so Expeditions (under Shop) is its own link.
+// Where the top bar controls lead.
+export const LEDGER_HREF = "/dashboard/ledger";
+export const NOTIFICATIONS_HREF = "/dashboard/notifications";
+
+// The tab row inside a section. `owns` lists the addresses a tab covers; the longest match wins, so Expeditions (under /dashboard/shop)
+// is its own tab and Items is only the rest of the shop. Wishlist is a tab inside Orders (?tab=wishlist), not a route of its own.
+export type SectionTab = NavItem & { owns: readonly string[] };
+
+// Builders is Explore itself (the project feed and builder pages). Ideas is the builder idea board: it keeps its own address and
+// Explore links to it. Community has its own, separate Suggestions page (program and platform suggestions) under
+// /dashboard/community/ideas; its tab is labelled Suggestions and the address stays.
+export const EXPLORE_TABS: readonly SectionTab[] = [
+  { href: "/dashboard/explore", label: "Builders", owns: ["/dashboard/explore", "/dashboard/builders"] },
+  { href: "/dashboard/ideas", label: "Ideas", owns: ["/dashboard/ideas"] },
+];
+
+// Pages a link owns beyond its own address. A track page belongs to Projects, a builder page and the idea board to Explore, Orders and
+// Expeditions and Orders are links of their own. Docs owns the whole public documentation. The longest matching address wins.
 const OWNS: Record<string, readonly string[]> = {
   "/dashboard/projects": ["/dashboard/projects", "/dashboard/tracks"],
-  "/dashboard/explore": ["/dashboard/explore", "/dashboard/builders"],
+  "/dashboard/explore": ["/dashboard/explore", "/dashboard/builders", "/dashboard/ideas"],
   "/dashboard/community": ["/dashboard/community"],
+  "/dashboard/shop": ["/dashboard/shop"],
+  "/dashboard/shop/expeditions": ["/dashboard/shop/expeditions"],
+  "/dashboard/orders": ["/dashboard/orders"],
   "/docs/start": ["/docs"],
 };
 
@@ -65,9 +58,13 @@ function under(pathname: string, base: string): boolean {
   return pathname === base || pathname.startsWith(base + "/");
 }
 
-// The sidebar link that is current for a path, or null when no link owns it (Referrals).
+function cleanPath(pathname: string): string {
+  return pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+}
+
+// The sidebar link that is current for a path, or null when no link owns it (Profile, Ledger, Notifications, Referrals, Settings).
 export function currentLink(pathname: string): NavItem | null {
-  const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+  const path = cleanPath(pathname);
   let best: { item: NavItem; size: number } | null = null;
   for (const item of SIDEBAR_LINKS) {
     for (const base of OWNS[item.href] ?? [item.href]) {
@@ -79,6 +76,18 @@ export function currentLink(pathname: string): NavItem | null {
 
 export function isLinkCurrent(pathname: string, href: string): boolean {
   return currentLink(pathname)?.href === href;
+}
+
+// The tab that is current inside a section, or null when the path is in none of them.
+export function currentTab(tabs: readonly SectionTab[], pathname: string): SectionTab | null {
+  const path = cleanPath(pathname);
+  let best: { tab: SectionTab; size: number } | null = null;
+  for (const tab of tabs) {
+    for (const base of tab.owns) {
+      if (under(path, base) && (!best || base.length > best.size)) best = { tab, size: base.length };
+    }
+  }
+  return best?.tab ?? null;
 }
 
 // Old addresses and where they go. The routes answer these with a permanent redirect. The Overview page is gone, so /dashboard
@@ -97,11 +106,17 @@ export function legacyTarget(pathname: string): string | null {
   return null;
 }
 
-// Pages that open bare, with no sidebar and no top bar: the project creation wizard (a focus task with its own Close control).
-const BARE_PATHS: readonly string[] = ["/dashboard/projects/new"];
+// Pages that open bare, with no sidebar and no top bar: the focus tasks. Each has its own back or Close control, one primary action and
+// field-level errors (the (focus) route group in app/(platform)/dashboard). A pattern is a list of segments; ":x" matches any one segment.
+const BARE_PATTERNS: readonly (readonly string[])[] = [
+  ["dashboard", "projects", "new"],
+  ["dashboard", "projects", ":id", "ship"],
+  ["dashboard", "projects", ":id", "journal", "new"],
+  ["dashboard", "projects", ":id", "journal", ":entry", "edit"],
+];
 export function isBarePath(pathname: string): boolean {
-  const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
-  return BARE_PATHS.includes(path);
+  const parts = cleanPath(pathname).split("/").filter(Boolean);
+  return BARE_PATTERNS.some((pattern) => pattern.length === parts.length && pattern.every((part, index) => part.startsWith(":") || part === parts[index]));
 }
 
 export function reviewQueueHref(projectNumber: number, hardware: boolean): string {

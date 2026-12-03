@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { loadSharp } from "../lib/platform/sharp-loader";
-import { addJournalEntryViaPage, createProjectViaWizard, openProjectTab, saveProjectSettings } from "./new-project-helper";
+import { addJournalEntryViaPage, createProjectViaWizard, openProjectTab, saveProjectSettings, submitFromShipPage } from "./new-project-helper";
 
 // The full page journal writer and journal photos (plans/proposals/participant-redesign-decisions.md). Photos need the
 // LOADOUT_UPLOADS flag, which is on in local development (.env.local). The builder test account opens without sign-in locally.
@@ -191,9 +191,9 @@ test("photos upload, need a description, show on the public entry, and delete", 
 
   // Anything that is not a picture is refused, even with a picture's name.
   await files.setInputFiles({ name: "notes.jpg", mimeType: "image/jpeg", buffer: Buffer.from("these are only words, not a picture") });
-  await expect(page.locator("p.pf-error[role=alert]")).toContainText("JPEG, PNG or WebP");
+  await expect(page.locator("p.ui-inline-error[role=alert]")).toContainText("JPEG, PNG or WebP");
   await files.setInputFiles({ name: "page.png", mimeType: "image/png", buffer: Buffer.from("<!doctype html><script>alert(1)</script>") });
-  await expect(page.locator("p.pf-error[role=alert]")).toContainText("JPEG, PNG or WebP");
+  await expect(page.locator("p.ui-inline-error[role=alert]")).toContainText("JPEG, PNG or WebP");
   await expect(page.getByTestId("photo-list")).toHaveCount(0);
 
   await files.setInputFiles({ name: "board.jpg", mimeType: "image/jpeg", buffer: jpeg! });
@@ -279,7 +279,7 @@ test("a cover uploads, shows on the project and the public page, and can be remo
   await expect(cover.getByRole("button", { name: "Upload a cover" })).toBeVisible();
   await cover.locator('input[type="file"]').setInputFiles({ name: "cover.jpg", mimeType: "image/jpeg", buffer: jpeg! });
   // The owner's page shows the picture through the project cover (its own small frame is hidden there), at the 16:9 crop.
-  const frame = page.locator(".pf-spp-cover .pf-project-cover img");
+  const frame = page.locator(".pf-op-cover .pf-project-cover img");
   await expect(frame).toBeVisible({ timeout: 30000 });
   await expect(frame).toHaveAttribute("alt", `Cover of ${name}`);
   await expect(frame).toHaveAttribute("width", "1280");
@@ -393,14 +393,7 @@ test("a submitted project's journal writer is locked and shows no form", async (
       body: "Read the log format, wrote a parser for the header lines and checked it against three sample files. The table now prints with aligned columns.",
       hours: 1,
     });
-    await openProjectTab(page, "ship");
-    const submit = page.locator("#ship").getByRole("button", { name: "Submit for review" }).first();
-    await expect(submit).toBeEnabled({ timeout: 15000 });
-    await submit.click();
-    const dialog = page.getByRole("dialog", { name: "Submit for review" });
-    await dialog.getByLabel("I confirm this is not school work and not paid Hack Club work.").check();
-    await dialog.getByRole("button", { name: "Submit for review" }).click();
-    await expect(dialog).toBeHidden({ timeout: 15000 });
+    await submitFromShipPage(page);
     await expect(page.locator(".pf-column-pill")).toHaveAttribute("data-status", "submitted", { timeout: 15000 });
 
     // The writer route still opens, but a locked project gets the note instead of an editable form.
@@ -432,17 +425,17 @@ test("an empty title or body is refused beside the field and the text is kept", 
     await body.fill("   ");
     await page.getByLabel("Hours", { exact: true }).fill("1");
     await page.getByRole("button", { name: "Save journal entry" }).click();
-    await expect(page.getByText("Give the entry a title.")).toBeVisible();
+    await expect(page.locator(".ui-inline-error", { hasText: "Give the entry a title." })).toBeVisible();
     await expect(title).toHaveAttribute("aria-invalid", "true");
     await expect(title).toBeFocused();
-    await expect(page.locator(".pf-jw-error")).toHaveCount(0);
+    await expect(page.locator(".pf-jw-callout")).toHaveCount(0);
     await expect(page.getByTestId("save-status")).toContainText("Not saved. Check the marked fields.");
     await expect(page).toHaveURL(new RegExp(`/dashboard/projects/${id}/journal/new$`));
 
     // With a title in place, the whitespace-only body is the next field the server rejects.
     await title.fill("A real title");
     await page.getByRole("button", { name: "Save journal entry" }).click();
-    await expect(page.getByText("Write what you did in this entry.")).toBeVisible();
+    await expect(page.locator(".ui-inline-error", { hasText: "Write what you did in this entry." })).toBeVisible();
     await expect(body).toHaveAttribute("aria-invalid", "true");
     await expect(body).toBeFocused();
     await expect(title).toHaveValue("A real title");
@@ -473,7 +466,7 @@ test("the writer accepts only quarter hours from a quarter hour up to twelve", a
     const minutes = page.getByLabel("Minutes", { exact: true });
 
     await page.getByRole("button", { name: "Save journal entry" }).click();
-    await expect(page.getByText("Enter the hours you worked.")).toBeVisible();
+    await expect(page.locator(".ui-inline-error", { hasText: "Enter the hours you worked." })).toBeVisible();
     await expect(hours).toBeFocused();
 
     // The smallest valid quarter hour sets the smallest text and photo allowances.

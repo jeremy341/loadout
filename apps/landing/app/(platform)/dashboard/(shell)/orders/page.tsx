@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import "@/app/_components/platform/expeditions.css";
-import { PageHead } from "@/app/_components/platform/PageHead";
 import { OrderRow } from "@/app/_components/platform/expeditions/OrderRow";
 import { WishlistRow } from "@/app/_components/platform/expeditions/WishlistRow";
+import "@/app/_components/platform/expeditions.css";
 import "@/app/_components/platform/orders-live.css";
+import { Button } from "@/components/ui/Button";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { Tabs } from "@/components/ui/Tabs";
+import "@/app/_components/platform/filter-rows.css";
 import { ORDERS_CLOSED_SENTENCE, ORDERS_TAB_LABELS, ORDERS_TABS, ordersHref, parseOrdersTab, wishlistEntries } from "@/lib/platform/orders";
 import { requireViewer } from "@/lib/platform/session";
 import { sampleApprovedHours } from "@/lib/platform/shop";
@@ -28,28 +31,33 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
 
   return (
     <>
-      <PageHead title="Orders">What you have ordered from the Shop, and the items you are saving for later.</PageHead>
+      <PageHeader title="Orders" lead="What you have ordered from the Shop, and the items you are saving." />
 
-      <nav className="pf-explore-filters" aria-label="Orders and wishlist">
-        {ORDERS_TABS.map((item) => (
-          <Link key={item} href={ordersHref(item)} aria-current={item === tab ? "page" : undefined}>
-            <span>{ORDERS_TAB_LABELS[item]}</span>{" "}
-            <span className="ex-count-pill ex-num">{counts[item]}</span>
-          </Link>
-        ))}
-      </nav>
+      <div className="pf-rows">
+      <Tabs
+        className="pf-section-tabs"
+        label="Orders and wishlist"
+        value={tab}
+        items={ORDERS_TABS.map((item) => ({
+          key: item,
+          href: ordersHref(item),
+          label: (
+            <>
+              {ORDERS_TAB_LABELS[item]} <span className="ol-count">{counts[item]}</span>
+            </>
+          ),
+        }))}
+      />
 
       {tab === "orders" ? (
         orders.length === 0 ? (
-          <p className="pf-empty-line">
-            No orders yet. <Link href="/dashboard/shop">Browse the Shop</Link>
-          </p>
+          <EmptyState action={<Button variant="secondary" href="/dashboard/shop">Browse the Shop</Button>}>No orders yet.</EmptyState>
         ) : (
           <section aria-labelledby="orders-heading">
             <h2 id="orders-heading" className="pf-sr">
               Your orders
             </h2>
-            <ul className="ex-list">
+            <ul className="ol-list">
               {orders.map((order) => (
                 <OrderRow key={order.id} order={order} approved={approved} />
               ))}
@@ -68,9 +76,9 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
               </p>
             ) : (
               <>
-                <button type="button" className="pf-btn" disabled aria-describedby="wishlist-note">
+                <Button disabled aria-describedby="wishlist-note">
                   Add an item
-                </button>
+                </Button>
                 <p className="ex-closed" id="wishlist-note">
                   {ORDERS_CLOSED_SENTENCE} A wishlist does not reserve stock or lock a price.
                 </p>
@@ -78,11 +86,9 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
             )}
           </div>
           {wishlist.length === 0 ? (
-            <p className="pf-empty-line">
-              Nothing saved yet. <Link href="/dashboard/shop">Browse the Shop</Link>
-            </p>
+            <EmptyState action={<Button variant="secondary" href="/dashboard/shop">Browse the Shop</Button>}>Nothing saved yet.</EmptyState>
           ) : (
-            <ul className="ex-list">
+            <ul className="ol-list ol-wishlist">
               {wishlist.map((entry) => (
                 <WishlistRow key={entry.item.id} entry={entry} noteId="wishlist-note" remove={ordering ? removeSavedAction : undefined} />
               ))}
@@ -90,6 +96,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
           )}
         </section>
       )}
+      </div>
     </>
   );
 }

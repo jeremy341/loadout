@@ -3,6 +3,12 @@
 import { useCallback, useId, useState } from "react";
 import { createKey, revokeKey, type KeyResult } from "@/app/(platform)/dashboard/(shell)/settings/actions";
 import type { FormState } from "@/lib/platform/actions";
+import { keyErrorField, type KeyErrorField } from "@/lib/platform/api-key-form";
+import { Button } from "@/components/ui/Button";
+import { Callout } from "@/components/ui/Callout";
+import { Checkbox, Field, Input } from "@/components/ui/Field";
+import { InlineError } from "@/components/ui/InlineError";
+import { SegmentedControl } from "@/components/ui/Tabs";
 import { ConfirmDialog } from "./ConfirmDialog";
 import "./settings-api.css";
 
@@ -19,11 +25,11 @@ export type KeyRowView = {
 
 export type ScopeInfo = { scope: string; label: string; meaning: string };
 
-const EXPIRY: { value: string; label: string }[] = [
-  { value: "never", label: "Never" },
-  { value: "30", label: "30 days" },
-  { value: "90", label: "90 days" },
-  { value: "365", label: "1 year" },
+const EXPIRY: { key: string; label: string }[] = [
+  { key: "never", label: "Never" },
+  { key: "30", label: "30 days" },
+  { key: "90", label: "90 days" },
+  { key: "365", label: "1 year" },
 ];
 
 function RevokeLink({ row }: { row: KeyRowView }) {
@@ -35,9 +41,9 @@ function RevokeLink({ row }: { row: KeyRowView }) {
   }, []);
   return (
     <>
-      <button type="button" className="sa-link sa-danger" onClick={() => setOpen(true)} aria-label={`Revoke the key ${row.name}`}>
+      <Button variant="danger" onClick={() => setOpen(true)} aria-label={`Revoke the key ${row.name}`}>
         Revoke
-      </button>
+      </Button>
       <ConfirmDialog
         open={open}
         onClose={close}
@@ -56,6 +62,7 @@ function RevokeLink({ row }: { row: KeyRowView }) {
   );
 }
 
+// The new key, shown once. It is selected on focus so it can be copied by hand if the clipboard is blocked.
 function Reveal({ plaintext, onDone }: { plaintext: string; onDone: () => void }) {
   const [copied, setCopied] = useState(false);
   const copy = async () => {
@@ -69,14 +76,13 @@ function Reveal({ plaintext, onDone }: { plaintext: string; onDone: () => void }
     }
   };
   return (
-    <div className="sa-reveal" role="group" aria-labelledby="sa-reveal-title">
-      <p className="sa-reveal-title" id="sa-reveal-title">Your new key</p>
+    <div className="sa-reveal" role="group" aria-label="Your new key">
       <input id="sa-reveal-key" className="sa-reveal-key" readOnly value={plaintext} onFocus={(event) => event.currentTarget.select()} aria-label="Your new API key" spellCheck={false} autoComplete="off" />
       <p className="sa-reveal-note">This is the only time the key is shown.</p>
       <div className="sa-row">
-        <button type="button" className="sa-link" onClick={copy}>Copy</button>
+        <Button onClick={copy}>Copy</Button>
         <span className="sa-status" role="status">{copied ? "Copied" : ""}</span>
-        <button type="button" className="sa-link" onClick={onDone}>I have saved it</button>
+        <Button variant="primary" onClick={onDone}>I have saved it</Button>
       </div>
     </div>
   );
@@ -86,14 +92,15 @@ function CreateForm({ scopes, full, onCreated }: { scopes: ScopeInfo[]; full: bo
   const [name, setName] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
   const [expiry, setExpiry] = useState("never");
-  const [message, setMessage] = useState("");
+  const [error, setError] = useState<{ field: KeyErrorField; message: string } | null>(null);
   const [pending, setPending] = useState(false);
-  const nameId = useId();
+  const scopesErrorId = useId();
+  const expiryErrorId = useId();
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     setPending(true);
-    setMessage("");
+    setError(null);
     let result: KeyResult;
     try {
       result = await createKey({ name, scopes: picked, expiry });
@@ -107,42 +114,44 @@ function CreateForm({ scopes, full, onCreated }: { scopes: ScopeInfo[]; full: bo
       setExpiry("never");
       onCreated(result.plaintext);
     } else {
-      setMessage(result.message);
+      setError({ field: keyErrorField(result.message), message: result.message });
     }
   };
 
+  const at = (field: KeyErrorField) => (error?.field === field ? error.message : undefined);
+
   return (
-    <form className="sa-form" onSubmit={submit} noValidate>
+    <form className="sa-form pf-paper" onSubmit={submit} noValidate>
       <h3 className="sa-sub">Create a key</h3>
-      <div className="pf-field">
-        <label htmlFor={nameId}>Name</label>
-        <input id={nameId} className="pf-input" value={name} onChange={(event) => setName(event.target.value)} maxLength={60} placeholder="Laptop script" autoComplete="off" />
-      </div>
-      <fieldset className="sa-fieldset">
+      <Field label="Name" hint="For example Laptop script." error={at("name")}>
+        <Input value={name} onChange={(event) => setName(event.target.value)} maxLength={60} autoComplete="off" />
+      </Field>
+      <fieldset className="sa-fieldset" aria-describedby={at("scopes") ? scopesErrorId : undefined}>
         <legend>What it can read</legend>
         {scopes.map((s) => (
-          <label className="sa-check" key={s.scope}>
-            <input
-              type="checkbox"
-              checked={picked.includes(s.scope)}
-              onChange={(event) => setPicked((now) => (event.target.checked ? [...now, s.scope] : now.filter((x) => x !== s.scope)))}
-            />
-            <span><strong>{s.label}</strong> <span className="sa-meaning">{s.meaning}</span></span>
-          </label>
+          <Checkbox
+            key={s.scope}
+            checked={picked.includes(s.scope)}
+            onChange={(event) => setPicked((now) => (event.target.checked ? [...now, s.scope] : now.filter((x) => x !== s.scope)))}
+            label={
+              <>
+                <strong>{s.label}</strong> <span className="sa-meaning">{s.meaning}</span>
+              </>
+            }
+          />
         ))}
+        <InlineError id={scopesErrorId}>{at("scopes")}</InlineError>
       </fieldset>
-      <fieldset className="sa-fieldset sa-inline">
-        <legend>Expires</legend>
-        {EXPIRY.map((e) => (
-          <label className="sa-radio" key={e.value}>
-            <input type="radio" name="expiry" value={e.value} checked={expiry === e.value} onChange={() => setExpiry(e.value)} />
-            <span>{e.label}</span>
-          </label>
-        ))}
-      </fieldset>
-      <div aria-live="polite">{message ? <p className="pf-error" role="alert">{message}</p> : null}</div>
+      <div className="sa-expiry">
+        <p className="ui-field-label">Expires</p>
+        <SegmentedControl className="ui-choice" label="Expires" items={EXPIRY} value={expiry} onChange={setExpiry} />
+        <InlineError id={expiryErrorId}>{at("expiry")}</InlineError>
+      </div>
+      <InlineError>{at("form")}</InlineError>
       <div className="sa-row">
-        <button type="submit" className="pf-btn pri" disabled={pending || full}>{pending ? "Creating" : "Create key"}</button>
+        <Button type="submit" variant="primary" loading={pending} loadingLabel="Creating" disabled={full}>
+          Create key
+        </Button>
         {full ? <span className="sa-status">You have five active keys. Revoke one to make another.</span> : null}
       </div>
     </form>
@@ -154,35 +163,41 @@ export function ApiKeysSection({ keys, scopes, activeCount, max }: Readonly<{ ke
   const label = useCallback((scope: string) => scopes.find((s) => s.scope === scope)?.label ?? scope, [scopes]);
   return (
     <>
-      <p className="pf-lead">Keys can only read. They can never change anything.</p>
-      <p className="sa-limits">
-        Up to {max} active keys. Each key gets 60 requests a minute and 5,000 a day. <a href="/api/v1/docs">Read the API docs</a>.
-      </p>
+      <div className="sa-sheet pf-paper">
+        <p className="sa-lead">Keys can only read. They can never change anything.</p>
+        <p className="sa-limits">
+          Up to {max} active keys. Each key gets 60 requests a minute and 5,000 a day. <a href="/api/v1/docs">Read the API docs</a>.
+        </p>
 
-      {revealed ? <Reveal plaintext={revealed} onDone={() => setRevealed(null)} /> : null}
+        {revealed ? (
+          <Callout tone="warning" title="Your new key">
+            <Reveal plaintext={revealed} onDone={() => setRevealed(null)} />
+          </Callout>
+        ) : null}
 
-      {keys.length === 0 ? (
-        <p className="sa-empty">You have no keys yet.</p>
-      ) : (
-        <ul className="sa-keys" aria-label="Your API keys">
-          {keys.map((k) => (
-            <li key={k.id} className="sa-key" data-state={k.state}>
-              <div className="sa-key-head">
-                <span className="sa-key-name">{k.name}</span>
-                <code className="sa-key-prefix">{k.prefix}…</code>
-                {k.state !== "active" ? <span className="sa-key-tag">{k.state === "revoked" ? "Revoked" : "Expired"}</span> : null}
-                {k.state === "active" ? <RevokeLink row={k} /> : null}
-              </div>
-              <p className="sa-key-scopes">{k.scopes.map(label).join(", ")}</p>
-              <dl className="sa-key-dates">
-                <div><dt>Created</dt><dd>{k.created}</dd></div>
-                <div><dt>Last used</dt><dd>{k.lastUsed}</dd></div>
-                <div><dt>Expires</dt><dd>{k.expires}</dd></div>
-              </dl>
-            </li>
-          ))}
-        </ul>
-      )}
+        {keys.length === 0 ? (
+          <p className="sa-empty">You have no keys yet.</p>
+        ) : (
+          <ul className="sa-keys" aria-label="Your API keys">
+            {keys.map((k) => (
+              <li key={k.id} className="sa-key" data-state={k.state}>
+                <div className="sa-key-head">
+                  <span className="sa-key-name">{k.name}</span>
+                  <code className="sa-key-prefix">{k.prefix}…</code>
+                  {k.state !== "active" ? <span className="sa-key-tag">{k.state === "revoked" ? "Revoked" : "Expired"}</span> : null}
+                  {k.state === "active" ? <RevokeLink row={k} /> : null}
+                </div>
+                <p className="sa-key-scopes">{k.scopes.map(label).join(", ")}</p>
+                <dl className="sa-key-dates">
+                  <div><dt>Created</dt><dd>{k.created}</dd></div>
+                  <div><dt>Last used</dt><dd>{k.lastUsed}</dd></div>
+                  <div><dt>Expires</dt><dd>{k.expires}</dd></div>
+                </dl>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
 
       <CreateForm scopes={scopes} full={activeCount >= max} onCreated={setRevealed} />
     </>

@@ -2,6 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { blockAction, followAction, unblockAction, unfollowAction } from "@/app/(platform)/dashboard/(shell)/builders/[handle]/actions";
+import { Button } from "@/components/ui/Button";
+import { InlineError } from "@/components/ui/InlineError";
 import { ConfirmDialog } from "./ConfirmDialog";
 import "./notifications.css";
 
@@ -50,21 +52,21 @@ export function BuilderRelation({ handle, following, blocked }: Readonly<{ handl
   if (blocked) {
     return (
       <div className="pf-rel">
-        <p className="pf-rel-note pf-sp-bio">You have blocked this builder.</p>
-        <button type="button" className="pf-tl" onClick={unblock} disabled={pending}>Unblock</button>
-        {message ? <p className="pf-rel-msg" role="alert">{message}</p> : null}
+        <p className="pf-rel-note">You have blocked this builder.</p>
+        <Button variant="ghost" onClick={unblock} disabled={pending}>Unblock</Button>
+        <InlineError className="pf-rel-msg">{message}</InlineError>
       </div>
     );
   }
 
   return (
     <div className="pf-rel">
-      <button type="button" className="pf-tl" aria-pressed={isFollowing} aria-disabled={pending ? true : undefined} onClick={toggle}>
+      <Button variant={isFollowing ? "secondary" : "primary"} aria-pressed={isFollowing} loading={pending} onClick={toggle}>
         {isFollowing ? "Following" : "Follow"}
         <span className="pf-sr"> {handle}</span>
-      </button>
-      <button type="button" className="pf-tl pf-tl-quiet" onClick={() => setAsking(true)}>Block</button>
-      {message ? <p className="pf-rel-msg" role="alert">{message}</p> : null}
+      </Button>
+      <Button variant="ghost" onClick={() => setAsking(true)}>Block</Button>
+      <InlineError className="pf-rel-msg">{message}</InlineError>
       <ConfirmDialog
         open={asking}
         onClose={() => setAsking(false)}

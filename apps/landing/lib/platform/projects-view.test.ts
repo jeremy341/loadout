@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { filterOwnProjects, gridItems, paginate, parseProjectsQuery, projectsHref, stageCountLabel, stageTabs } from "./projects-view";
+import { filterOwnProjects, gridItems, paginate, parseProjectsQuery, projectsHref, stageCountLabel, stageTabs, statusFigures } from "./projects-view";
 
 const p = (status: string, track: string | null = "Tools") => ({ status, track });
 
@@ -72,5 +72,15 @@ describe("gridItems", () => {
     expect(first.paging.pages).toBe(2);
     expect(names(gridItems(rows, 2).items)).toEqual(["p24", "p25", "p26", "p27", "p28", "p29", "new"]);
     expect(gridItems(rows, 99).paging.page).toBe(2);
+  });
+});
+
+describe("statusFigures", () => {
+  test("counts each state once and leaves out changes requested when there are none", () => {
+    const figures = statusFigures([p("draft"), p("logging"), p("submitted"), p("in_review"), p("second-pass"), p("approved"), p("rejected")]);
+    expect(figures.map((figure) => [figure.key, figure.count])).toEqual([["draft", 2], ["review", 3], ["approved", 1]]);
+  });
+  test("adds changes requested when a project needs changes", () => {
+    expect(statusFigures([p("needs_changes")]).at(-1)).toEqual({ key: "changes", count: 1, label: "Changes requested" });
   });
 });

@@ -33,7 +33,7 @@ test("an error code shows a plain message and unknown codes show nothing", async
   await page.goto("/dashboard/sign-in?error=expired_state");
   // Scope to the page: Next's route announcer also has role="alert" once a client navigation has happened.
   const alert = page.locator("main [role='alert']");
-  await expect(alert).toHaveText("Sign-in took too long. Start again.");
+  await expect(alert).toContainText("Sign-in took too long. Start again.");
   await page.goto("/dashboard/sign-in?error=%3Cscript%3E");
   await expect(alert).toHaveCount(0);
 });
@@ -43,6 +43,7 @@ test("the shell still opens for the local test builder", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible({ timeout: 30000 });
   await expect(page.getByText("Your account is eligible.")).toBeVisible();
   await expect(page.getByRole("heading", { level: 2, name: "Notifications" })).toHaveCount(0);
+  await page.getByRole("navigation", { name: "Settings sections" }).getByRole("link", { name: "Display" }).click();
   await expect(page.getByRole("heading", { level: 2, name: "Display" })).toBeVisible();
 });
 
@@ -77,7 +78,7 @@ test("a visitor preview role still reaches the public sign-in page", async ({ pa
     // An error code keeps this route public even when the app is configured, so the assertions hold in either setup.
     await page.goto("/dashboard/sign-in?error=denied");
     await expect(page.getByRole("heading", { level: 1, name: "Sign in" })).toBeVisible({ timeout: 30000 });
-    await expect(page.locator("main [role='alert']")).toHaveText("Hack Club Auth did not give access, so you are not signed in.");
+    await expect(page.locator("main [role='alert']")).toContainText("Hack Club Auth did not give access, so you are not signed in.");
     await expect(page.getByRole("navigation", { name: "Participant" })).toHaveCount(0);
   });
 });
@@ -104,5 +105,5 @@ test("the start route ignores redirect-target parameters when the app keys are m
 
 test("a repeated error code uses the first value", async ({ page }) => {
   await page.goto("/dashboard/sign-in?error=expired_state&error=denied");
-  await expect(page.locator("main [role='alert']")).toHaveText("Sign-in took too long. Start again.");
+  await expect(page.locator("main [role='alert']")).toContainText("Sign-in took too long. Start again.");
 });

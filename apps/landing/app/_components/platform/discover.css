@@ -2,7 +2,7 @@
 .pf .pf-save {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex: none;
   min-width: 44px; min-height: 44px; padding: 0; background: transparent; color: var(--pf-fg);
-  border: 0; cursor: pointer; font: 400 13px var(--font-dot), monospace; letter-spacing: 0.08em; text-transform: uppercase;
+  border: 0; cursor: pointer; font: 500 var(--pf-text-14) var(--pf-font-ui);
 }
 .pf .pf-save-button { border: 1px solid var(--pf-fg); padding: 0 14px; background: var(--pf-bg); }
 .pf .pf-save-button[data-saved="true"] { background: var(--pf-ac); color: var(--pf-acf); }
@@ -18,14 +18,14 @@
 
 .pf .pf-result { display: flex; align-items: stretch; gap: 8px; min-height: 56px; list-style: none; border-bottom: 1px solid var(--pf-rule); }
 .pf .pf-result-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; padding: 8px 4px; color: var(--pf-fg); text-decoration: none; }
-.pf .pf-result-track { flex: none; width: 112px; display: flex; align-items: center; gap: 8px; font: 400 11px var(--font-dot), monospace; letter-spacing: 0.1em; text-transform: uppercase; color: var(--pf-mut); }
+.pf .pf-result-track { flex: none; width: 112px; display: flex; align-items: center; gap: 8px; font: 500 var(--pf-text-14) var(--pf-font-ui); color: var(--pf-mut); }
 .pf .pf-swatch { display: inline-block; flex: none; background: var(--tk, var(--pf-mut)); }
 .pf .pf-result .pf-swatch { width: 12px; height: 12px; }
 .pf .pf-result-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
-.pf .pf-result-title { font: 700 16px/1.2 var(--font-pixel), monospace; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pf .pf-result-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; font: 400 11px var(--font-dot), monospace; letter-spacing: 0.06em; color: var(--pf-mut); }
+.pf .pf-result-title { font: 600 var(--pf-text-16)/1.2 var(--pf-font-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf .pf-result-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; font: 400 var(--pf-text-14) var(--pf-font-mono); color: var(--pf-mut); }
 .pf .pf-result-repo { overflow-wrap: anywhere; }
-.pf .pf-result-desc { font-size: 13px; line-height: 1.3; color: var(--pf-mut); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf .pf-result-desc { font-size: var(--pf-text-14); line-height: 1.3; color: var(--pf-mut); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pf .pf-result-mark { background: var(--pf-ln); color: var(--pf-fg); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 2px; }
 .pf .pf-result-save { flex: none; display: flex; align-items: center; }
 .pf a.pf-result-main:hover .pf-result-title { text-decoration: underline; }

@@ -10,6 +10,8 @@ import { projectHours } from "@/lib/platform/progress";
 import { visitorNotice } from "@/lib/platform/project-page";
 import { trackSlugOf } from "@/lib/platform/search-view";
 import { ProjectComments } from "@/app/(platform)/dashboard/(shell)/projects/[id]/ProjectComments";
+import { Callout } from "@/components/ui/Callout";
+import { Panel } from "@/components/ui/Panel";
 import { KudosButton } from "./KudosButton";
 import { ProjectCover } from "./ProjectCover";
 import { HandleMark, ProjectTimeline } from "./ProjectTimeline";
@@ -17,11 +19,12 @@ import { SaveButton, SavedStatus } from "./SaveButton";
 import "./explore.css";
 import "./profile.css";
 import "./project-stasis.css";
+import "./public-project.css";
 
 const JOURNAL_SHOWN = 50;
 
-// The public project page, after Stasis's project page (discover/[id]): the back link, one header box (cover, title, byline, the
-// description, the facts, the links), the tools the project uses, and the journal as a timeline, newest first. Every project is
+// The public project page: the back link, a title sheet (title, byline and description with the cover beside them), the facts as big
+// figures, the links beside the tools the project uses, and the journal as a timeline, newest first. Every project is
 // public, drafts included (owner, 16 Nov 2026); a project that is not approved carries a plain notice instead of a status tag.
 // Visitors see approved and pending hours and never Ore. The owner's Visitor view tab renders this same component (embedded: no back
 // link, and the title is a second level heading under the owner page's own title). Returns null for an unknown, banned or
@@ -66,68 +69,78 @@ export async function PublicProject({ id, viewerId, embedded = false }: Readonly
         </Link>
       ) : null}
       <SavedStatus className="pf-explore-saved-status" />
-      {notice ? <p className="pf-explore-notice" role="note" data-testid="project-notice">{notice}</p> : null}
-
-      <section className="pf-spp-head" aria-labelledby={`${pre}spp-title`}>
-        <div className="pf-spp-cover">
-          <ProjectCover status={project.status} track={project.track} hours={hours} large depth={false} badges={false} cover={cover} title={project.title} initial={Array.from(project.title.trim())[0]?.toUpperCase() ?? ""} />
+      {notice ? (
+        <div className="pf-explore-notice" role="note" data-testid="project-notice">
+          <Callout>{notice}</Callout>
         </div>
-        <div className="pf-spp-top">
-          <div className="pf-spp-id">
-            <Heading id={`${pre}spp-title`} className="pf-spp-title">{project.title}</Heading>
-            <p className="pf-spp-by">
-              <HandleMark handle={handle} />
-              {handle ? <Link className="pf-meta-link" href={`/dashboard/builders/${handle}`}>{handle}</Link> : <span>{handleLabel(null)}</span>}
-              <span className="pf-spp-dot" aria-hidden="true">&bull;</span>
-              <span className="pf-spp-muted">
-                {journal.length} journal {journal.length === 1 ? "entry" : "entries"}
-              </span>
-              <span className="pf-spp-dot" aria-hidden="true">&bull;</span>
-              <span className="pf-spp-muted">Started {relativeTime(project.createdAt)}</span>
-            </p>
-            {project.track ? (
-              <p className="pf-spp-tags">
-                <span className="pf-spp-tag" data-track={trackSlug}>
-                  <span className="pf-swatch" aria-hidden="true" />
-                  {project.track}
-                </span>
-              </p>
-            ) : null}
-          </div>
+      ) : null}
+
+      <Panel
+        title={<span className="pf-spp-title pf-z-title" id={`${pre}spp-title`} data-long={project.title.length > 40 ? "true" : undefined}>{project.title}</span>}
+        as={Heading}
+        action={(
           <div className="pf-spp-tools">
             <KudosButton projectId={project.id} title={project.title} count={kudos[project.id] ?? 0} given={given[project.id] ?? false} own={project.owner.id === viewerId} variant="button" />
             <SaveButton projectId={project.id} saved={saved} title={project.title} variant="button" />
           </div>
+        )}
+        className="pf-spp-head"
+        bodyClassName="pf-spp-head-body"
+      >
+        <div className="pf-spp-id">
+          <p className="pf-spp-by">
+            <HandleMark handle={handle} />
+            {handle ? <Link className="pf-meta-link" href={`/dashboard/builders/${handle}`}>{handle}</Link> : <span>{handleLabel(null)}</span>}
+            <span className="pf-spp-dot" aria-hidden="true">&bull;</span>
+            <span className="pf-spp-muted">
+              {journal.length} journal {journal.length === 1 ? "entry" : "entries"}
+            </span>
+            <span className="pf-spp-dot" aria-hidden="true">&bull;</span>
+            <span className="pf-spp-muted">Started {relativeTime(project.createdAt)}</span>
+          </p>
+          {project.track ? (
+            <p className="pf-spp-tags">
+              <span className="pf-spp-tag" data-track={trackSlug}>
+                <span className="pf-swatch" aria-hidden="true" />
+                {project.track}
+              </span>
+            </p>
+          ) : null}
         </div>
-
         <p className={project.description ? "pf-spp-desc" : "pf-spp-desc pf-muted"}>{project.description ?? "No description yet."}</p>
+        <div className="pf-spp-cover">
+          <ProjectCover status={project.status} track={project.track} hours={hours} large depth={false} badges={false} cover={cover} title={project.title} initial={Array.from(project.title.trim())[0]?.toUpperCase() ?? ""} />
+        </div>
+      </Panel>
 
+      <Panel title="Project facts" className="pf-spp-facts-panel" bodyClassName="pf-spp-section-body">
         <dl className="pf-spp-facts">
           <div>
-            <dt>Approved hours</dt>
-            <dd>{hours.approved} H</dd>
+            <dt className="pf-z-label">Approved hours</dt>
+            <dd className="pf-z-figure">{hours.approved} H</dd>
           </div>
           <div>
-            <dt>Pending hours</dt>
-            <dd>{hours.pending} H</dd>
+            <dt className="pf-z-label">Pending hours</dt>
+            <dd className="pf-z-figure">{hours.pending} H</dd>
           </div>
           <div>
-            <dt>Hackatime</dt>
+            <dt className="pf-z-label">Hackatime</dt>
             <dd className="pf-spp-fact-text">Not connected</dd>
           </div>
         </dl>
+      </Panel>
 
+      <div className="pf-spp-pair">
         {project.repoUrl || project.demoUrl ? (
-          <div className="pf-spp-links">
-            {project.repoUrl ? <ExternalLink label="Source" url={project.repoUrl} /> : null}
-            {project.demoUrl ? <ExternalLink label="Demo" url={project.demoUrl} /> : null}
-          </div>
+          <Panel title="Links" className="pf-spp-links-panel" bodyClassName="pf-spp-section-body">
+            <div className="pf-spp-links">
+              {project.repoUrl ? <ExternalLink label="Source" url={project.repoUrl} /> : null}
+              {project.demoUrl ? <ExternalLink label="Demo" url={project.demoUrl} /> : null}
+            </div>
+          </Panel>
         ) : null}
-      </section>
 
-      {(
-        <section className="pf-spp-box" aria-labelledby={`${pre}spp-tools-heading`}>
-          <h2 id={`${pre}spp-tools-heading`}>Toolbelt</h2>
+        <Panel title="Toolbelt" className="pf-spp-toolbelt" bodyClassName="pf-spp-section-body">
           {equipped.length === 0 ? <p className="pf-muted" data-testid="project-tools-empty">No tools listed yet.</p> : (
             <ul className="pf-prof-tools" data-testid="project-tools">
               {equipped.map((row) => (
@@ -154,15 +167,14 @@ export async function PublicProject({ id, viewerId, embedded = false }: Readonly
               {moreUsers > 0 ? <span className="pf-muted">and {moreUsers} more</span> : null}
             </p>
           ) : null}
-        </section>
-      )}
+        </Panel>
+      </div>
 
-      <section className="pf-spp-box" aria-labelledby={`${pre}journal-heading`}>
-        <h2 id={`${pre}journal-heading`}>Journal</h2>
+      <Panel title="Journal" className="pf-spp-journal" bodyClassName="pf-spp-section-body">
         {journal.length === 0 ? <p className="pf-muted pf-spp-empty" data-testid="project-journal-empty">No journal entries on this project yet.</p> : null}
         <ProjectTimeline projectId={project.id} entries={journal} handle={handle} startedAt={project.createdAt} limit={JOURNAL_SHOWN} photos={photos} idPrefix={pre} entryTestId={embedded ? "visitor-entry" : "journal-entry"} />
         {journal.length > JOURNAL_SHOWN ? <p className="pf-muted pf-box-note">Showing the newest {JOURNAL_SHOWN} of {journal.length} entries.</p> : null}
-      </section>
+      </Panel>
 
       <ProjectComments projectId={project.id} viewerId={viewerId} idPrefix={pre} />
     </div>

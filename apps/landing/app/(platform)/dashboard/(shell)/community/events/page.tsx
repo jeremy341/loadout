@@ -1,27 +1,19 @@
 import type { Metadata } from "next";
-import { CommunityHead } from "@/app/_components/platform/community/CommunityHead";
-import { RsvpButton } from "@/app/_components/platform/community/RsvpButton";
-import { EVENT_STATUS_LABELS, eventStatus, isRsvpOpen, rsvpCountText } from "@/lib/platform/community";
-import { listEvents, type EventRow } from "@/lib/platform/community-data";
+import { Button } from "@/components/ui/Button";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { CommunityHead, CommunitySampleNote } from "@/app/_components/platform/community/CommunityHead";
+import { EventCard } from "@/app/_components/platform/community/EventCard";
+import { SessionRow } from "@/app/_components/platform/community/SessionRow";
+import { eventStatus, NEXT_SESSION_LINE, pastSessions, upcomingSessions } from "@/lib/platform/community";
+import { listEvents } from "@/lib/platform/community-data";
 import { requireViewer } from "@/lib/platform/session";
-import "@/app/_components/platform/expeditions.css";
+import "@/app/_components/platform/community-events.css";
 
 export const metadata: Metadata = { title: "Events - LOADOUT" };
 
-// The time an event runs, in UTC with no invented zone. The day is the large figure on the right of the card; the clock line
-// under it is "19:32 to 21:32 UTC" when the event ends the same day, and carries the end date when it does not.
-const day = (date: Date) => `${date.getUTCDate()} ${date.toLocaleString("en-GB", { month: "short", timeZone: "UTC" })}`;
-const clock = (date: Date) => date.toLocaleString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
-
-function eventTimes(event: EventRow): string {
-  if (!event.endsAt) return `from ${clock(event.startsAt)} UTC`;
-  if (day(event.endsAt) === day(event.startsAt)) return `${clock(event.startsAt)} to ${clock(event.endsAt)} UTC`;
-  return `${clock(event.startsAt)} UTC to ${day(event.endsAt)} ${clock(event.endsAt)} UTC`;
-}
-
-// Events the community can act on: the planned ones with their dates, each with the live count of builders going and an
-// RSVP of one's own. The rows are Event rows (written by the team on the review site); a stopped event is not listed at
-// all, because a stop closes it for builders immediately. Dates and details are as configured: nothing is invented here.
+// The Events section, in two parts that never mix. Team events come first: the real database events, planned then past, each
+// title linking to its own page. Show & Tell comes after them, under its own heading and the sample note: its sessions are
+// sample data, and its sign-up stays disabled. The sample note belongs to that section, never to the team events.
 export default async function EventsPage() {
   const viewer = await requireViewer();
   const now = new Date();
@@ -31,80 +23,73 @@ export default async function EventsPage() {
     return status === "upcoming" || status === "live";
   });
   const past = events.filter((event) => eventStatus({ startsAt: event.startsAt, endsAt: event.endsAt, stoppedAt: null }, now) === "ended");
+  // One filled button on the screen: the first planned event the builder has not joined yet (its RSVP is the filled one). Every
+  // event in `upcoming` is open for RSVP, because it has not ended.
+  const lead = upcoming.find((event) => !event.viewerGoing)?.id;
+  const sessionsUpcoming = upcomingSessions();
+  const sessionsPast = pastSessions();
 
   return (
     <>
-      <CommunityHead title="Events">Events with their dates, and who is going.</CommunityHead>
+      <CommunityHead
+        title="Events"
+      >
+        Team events and Show & Tell sessions.
+      </CommunityHead>
 
-      <p className="pf-event-line">
-        <span className="pf-event-dot" aria-hidden="true" />
-        RSVP saves your place. You can take it back until the event ends.
-      </p>
-
-      <section className="ex-section" aria-labelledby="planned-heading">
-        <h2 id="planned-heading">Planned</h2>
+      <section className="cm-section" aria-labelledby="team-events-heading">
+        <h2 id="team-events-heading" className="pf-z-heading">Team events</h2>
+        <h3 id="planned-heading" className="pf-z-heading">Planned</h3>
         {upcoming.length === 0 ? (
-          <p className="pf-empty-line">No event is planned right now. The team writes one here when the next session is set.</p>
+          <EmptyState className="pf-paper">No event is planned right now. The team writes one here when the next session is set.</EmptyState>
         ) : (
-          <ul className="ex-list">
-            {upcoming.map((event) => {
-              const open = isRsvpOpen({ startsAt: event.startsAt, endsAt: event.endsAt, stoppedAt: null }, now);
-              const status = eventStatus({ startsAt: event.startsAt, endsAt: event.endsAt, stoppedAt: null }, now);
-              return (
-                <li className="pf-box ex-event cm-event" key={event.id}>
-                  <div className="ex-event-grid cm-event-grid">
-                    <div className="cm-event-main">
-                      <span className="ex-label">
-                        {event.kind} / {EVENT_STATUS_LABELS[status]}
-                      </span>
-                      <h3 className="ex-event-title">{event.title}</h3>
-                      <p className="ex-event-text">{event.body}</p>
-                    </div>
-                    <div className="cm-event-side">
-                      <p className="cm-event-day">
-                        <span className="pf-sr">Date: </span>
-                        {day(event.startsAt)}
-                      </p>
-                      <p className="cm-event-times">{eventTimes(event)}</p>
-                      <RsvpButton eventId={event.id} going={event.viewerGoing} open={open} />
-                      <p className="ex-closed">{rsvpCountText(event.rsvpCount)}</p>
-                    </div>
-                  </div>
-                </li>
-              );
-            })}
+          <ul className="cm-list">
+            {upcoming.map((event) => (
+              <EventCard key={event.id} event={event} now={now} lead={event.id === lead} />
+            ))}
           </ul>
         )}
+
+        <p className="cm-note cm-list-note">RSVP saves your place. You can take it back until the event ends.</p>
+
+        {past.length > 0 ? (
+          <>
+            <h3 id="past-heading" className="pf-z-heading">Past</h3>
+            <ul className="cm-list">
+              {past.map((event) => (
+                <EventCard key={event.id} event={event} now={now} lead={false} />
+              ))}
+            </ul>
+          </>
+        ) : null}
       </section>
 
-      {past.length > 0 ? (
-        <section className="ex-section" aria-labelledby="past-heading">
-          <h2 id="past-heading">Past</h2>
-          <ul className="ex-list">
-            {past.map((event) => (
-              <li className="pf-box ex-event cm-event" key={event.id}>
-                <div className="ex-event-grid cm-event-grid">
-                  <div className="cm-event-main">
-                    <span className="ex-label">
-                      {event.kind} / {EVENT_STATUS_LABELS.ended}
-                    </span>
-                    <h3 className="ex-event-title">{event.title}</h3>
-                    <p className="ex-event-text">{event.body}</p>
-                  </div>
-                  <div className="cm-event-side">
-                    <p className="cm-event-day">
-                      <span className="pf-sr">Date: </span>
-                      {day(event.startsAt)}
-                    </p>
-                    <p className="cm-event-times">{eventTimes(event)}</p>
-                    <p className="ex-closed">{rsvpCountText(event.rsvpCount)}</p>
-                  </div>
-                </div>
-              </li>
+      <section id="show-and-tell" className="cm-show-tell" aria-labelledby="show-and-tell-heading">
+        <h2 id="show-and-tell-heading" className="pf-z-heading">Show &amp; Tell</h2>
+        <p className="cm-note">Sessions where builders show a project they have worked on.</p>
+        <CommunitySampleNote />
+
+        <section className="cm-next pf-paper" aria-labelledby="show-and-tell-upcoming">
+          <h3 id="show-and-tell-upcoming" className="pf-z-heading">Upcoming</h3>
+          <p className="cm-next-line">{NEXT_SESSION_LINE}</p>
+          <ul className="cm-sessions">
+            {sessionsUpcoming.map((session) => (
+              <SessionRow key={session.id} session={session} level={4} />
+            ))}
+          </ul>
+          <p className="cm-closed">Showcase sign-up opens with the community release. Nothing here is saved.</p>
+          <Button disabled>Offer a showcase</Button>
+        </section>
+
+        <section className="cm-plain" aria-labelledby="show-and-tell-past">
+          <h3 id="show-and-tell-past" className="pf-z-heading">Past sessions</h3>
+          <ul className="cm-sessions">
+            {sessionsPast.map((session) => (
+              <SessionRow key={session.id} session={session} level={4} />
             ))}
           </ul>
         </section>
-      ) : null}
+      </section>
     </>
   );
 }

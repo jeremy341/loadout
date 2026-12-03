@@ -1,0 +1,147 @@
+/* Tabs and SegmentedControl: the text-control style of the minimal pass. Words with one active signal: bold and a 2px rule under the
+   open one. The focus ring is the global rule. */
+.pf .ui-tabs { margin: 0 0 var(--pf-space-5); border-bottom: var(--pf-bw-1) solid var(--pf-rule); }
+.pf .ui-tabs[data-kind="segmented"] { display: inline-block; max-width: 100%; margin-bottom: var(--pf-space-4); }
+.pf .ui-tabs-list { display: flex; flex-wrap: wrap; gap: 0 var(--pf-space-1); margin: 0; padding: 0; list-style: none; }
+.pf .ui-tab {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--pf-control);
+  padding: 0 var(--pf-space-4);
+  margin-bottom: -1px;
+  border: 0;
+  border-bottom: var(--pf-bw-2) solid transparent;
+  border-radius: var(--pf-radius-0);
+  background: transparent;
+  color: var(--pf-fg);
+  font-family: var(--pf-font-ui, inherit);
+  font-size: var(--pf-text-16);
+  font-weight: 500;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+}
+.pf .ui-tab:hover { background: var(--pf-ln); }
+.pf .ui-tab:is([aria-selected="true"], [aria-checked="true"], [aria-current="page"]) { border-bottom-color: var(--pf-link); font-weight: 600; }
+@media (forced-colors: active) {
+  .pf .ui-tab:is([aria-selected="true"], [aria-checked="true"], [aria-current="page"]) { border-bottom-color: Highlight; color: Highlight; }
+}
+/* Field Zine section tabs use a paper rail; filters use quiet paper labels. */
+.pf:is(.pf-workbench, .pf-focus) .ui-tabs { border-bottom: 0; }
+
+/* Section tabs: one row that scrolls sideways. The strip has 8px of room on every side (the focus ring is 5px out), cancelled by
+   equal negative margins, so the page layout does not move. The wrapper is a flow root so the negative margins stay inside it;
+   its bottom edge is the rail, and the open tab's bottom edge sits on it. */
+/* The wrapper stays visible and unpadded even where a page marks it .pf-section-tabs (a phone scroller in filter-rows.css): the
+   strip below is the only thing that scrolls, so the focus room and the negative margins are never clipped by a second box. */
+.pf:is(.pf-workbench, .pf-focus) .ui-tabs[data-kind="tabs"] { display: flow-root; position: relative; min-width: 0; max-width: 100%; overflow: visible; padding: 0; }
+.pf:is(.pf-workbench, .pf-focus) .ui-tabs[data-kind="tabs"]::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--pf-bw-2);
+  background: var(--pf-rule);
+  pointer-events: none;
+}
+.pf:is(.pf-workbench, .pf-focus) .ui-tabs[data-kind="tabs"] .ui-tabs-list {
+  position: relative;
+  flex-wrap: nowrap;
+  gap: var(--pf-space-1);
+  margin: calc(var(--pf-space-2) * -1);
+  padding: var(--pf-space-2);
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: var(--pf-space-2);
+  /* No visible bar: a bar takes height under the strip and pushes the rail below the open tab. The cut-off tab shows there is more,
+     and swipe, the wheel and keyboard focus all still scroll it. */
+  scrollbar-width: none;
+}
+.pf:is(.pf-workbench, .pf-focus) .ui-tabs[data-kind="tabs"] .ui-tabs-list::-webkit-scrollbar { display: none; }
+.pf:is(.pf-workbench, .pf-focus) .ui-tabs[data-kind="tabs"] .ui-tabs-list > li { flex: none; }
+.pf:is(.pf-workbench, .pf-focus) .ui-tabs[data-kind="tabs"] .ui-tab {
+  flex: none;
+  min-height: var(--pf-control);
+  margin: 0;
+  padding: 0 var(--pf-space-4);
+  border: 0;
+  border-top: 3px solid transparent;
+  color: var(--pf-mut);
+  white-space: nowrap;
+  scroll-snap-align: start;
+  transition: background-color var(--pf-dur-fast) var(--pf-ease), color var(--pf-dur-fast) var(--pf-ease);
+}
+.pf:is(.pf-workbench, .pf-focus) .ui-tabs[data-kind="tabs"] .ui-tab:is([aria-selected="true"], [aria-current="page"]) {
+  background: var(--pf-paper);
+  border-top-color: var(--pf-paper-title);
+  color: var(--pf-fg);
+  font-weight: 600;
+}
+.pf:is(.pf-workbench, .pf-focus) .ui-tabs[data-kind="tabs"] .ui-tab:is([aria-selected="true"], [aria-current="page"]):hover { background: var(--pf-paper); }
+@media (forced-colors: active) {
+  .pf:is(.pf-workbench, .pf-focus) .ui-tabs[data-kind="tabs"]::before { background: CanvasText; forced-color-adjust: none; }
+  .pf:is(.pf-workbench, .pf-focus) .ui-tabs[data-kind="tabs"] .ui-tab { border-top-color: Canvas; }
+  .pf:is(.pf-workbench, .pf-focus) .ui-tabs[data-kind="tabs"] .ui-tab:is([aria-selected="true"], [aria-current="page"]) { border-top-color: Highlight; color: Highlight; }
+}
+
+.pf:is(.pf-workbench, .pf-focus) .ui-tabs[data-kind="segmented"]:not(.ui-choice) { border: 0; }
+.pf:is(.pf-workbench, .pf-focus) .ui-tabs[data-kind="segmented"]:not(.ui-choice) .ui-tabs-list { flex-wrap: wrap; gap: var(--pf-space-1); }
+.pf:is(.pf-workbench, .pf-focus) .ui-tabs[data-kind="segmented"]:not(.ui-choice) .ui-tabs-list > li { min-width: 0; max-width: 100%; }
+.pf:is(.pf-workbench, .pf-focus) .ui-tabs[data-kind="segmented"]:not(.ui-choice) .ui-tab {
+  justify-content: center;
+  min-height: var(--pf-control);
+  max-width: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: var(--pf-space-2) var(--pf-space-3);
+  border: 0;
+  background: transparent;
+  color: var(--pf-mut);
+  font-family: var(--pf-font-display);
+  font-size: var(--pf-text-16);
+  line-height: 1.25;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.pf:is(.pf-workbench, .pf-focus) .ui-tabs[data-kind="segmented"]:not(.ui-choice) .ui-tab:hover {
+  color: var(--pf-fg);
+  text-decoration: underline;
+  text-underline-offset: var(--pf-space-1);
+}
+.pf:is(.pf-workbench, .pf-focus) .ui-tabs[data-kind="segmented"]:not(.ui-choice) .ui-tab:is([aria-checked="true"], [aria-current="page"]) {
+  background: var(--pf-paper);
+  color: var(--pf-paper-title);
+  box-shadow: inset 0 -3px 0 var(--pf-paper-title);
+  font-weight: 600;
+}
+@media (forced-colors: active) {
+  .pf:is(.pf-workbench, .pf-focus) .ui-tabs[data-kind="segmented"]:not(.ui-choice) .ui-tab:is([aria-checked="true"], [aria-current="page"]) {
+    color: Highlight;
+    box-shadow: none;
+    text-decoration: underline;
+    text-decoration-thickness: var(--pf-bw-2);
+    text-underline-offset: var(--pf-space-1);
+  }
+}
+
+/* A count after a label: small mono figure, muted, no divider. */
+.pf:is(.pf-workbench, .pf-focus) .ui-tab-count {
+  margin-inline-start: var(--pf-space-2);
+  font-family: var(--pf-font-mono);
+  font-size: var(--pf-text-14);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--pf-mut);
+}
+
+.pf.pf .ui-tabs.ui-choice[data-kind="segmented"] .ui-tabs-list { gap: var(--pf-space-2); }
+.pf.pf .ui-tabs.ui-choice[data-kind="segmented"] .ui-tab { border: var(--pf-bw-1) solid var(--pf-field-bd); padding: var(--pf-space-2) var(--pf-space-4); color: var(--pf-fg); font-size: var(--pf-text-16); text-decoration: none; }
+.pf.pf .ui-tabs.ui-choice[data-kind="segmented"] .ui-tab[aria-checked="true"] { border-color: var(--pf-fg); background: var(--pf-cur-bg); color: var(--pf-cur-fg); box-shadow: inset 0 -3px 0 var(--pf-cur-fg); }
+.pf.pf .ui-tabs.ui-choice[data-kind="segmented"] .ui-tab[aria-checked="true"] .ui-tab-count { color: inherit; }
+@media (forced-colors: active) {
+  .pf.pf .ui-tabs.ui-choice[data-kind="segmented"] .ui-tab[aria-checked="true"] { border-color: Highlight; color: Highlight; box-shadow: none; text-decoration: underline; }
+}

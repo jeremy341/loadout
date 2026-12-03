@@ -9,5 +9,5 @@ Changes made here:
 - `palette().koi`: four marking colours, one per colour scheme, so the fish can wear the site colours.
 - `opts.bare`: only the koi, their wakes and ripples are drawn, no open-water dots or caustics.
 
-The engine is decorative only. The component that uses it (`app/_components/platform/KoiPond.tsx`) hides it when the visitor
+The engine is decorative only. The component that uses it (`components/brand/KoiPond.tsx`) hides it when the visitor
 turns on "Hide ASCII drawings", and stops it moving for reduced motion.

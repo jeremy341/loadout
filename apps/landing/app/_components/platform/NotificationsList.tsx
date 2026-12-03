@@ -3,12 +3,14 @@
 import Link from "next/link";
 import { useRef, useState, useTransition } from "react";
 import { loadMoreNotifications, markAllReadAction, markReadAction, type NotificationItem } from "@/app/(platform)/dashboard/(shell)/notifications/actions";
-import { EmptyState } from "./EmptyState";
+import { Button } from "@/components/ui/Button";
+import { Panel } from "@/components/ui/Panel";
 import "./notifications.css";
 
 const WHEN = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
 
-// The list: unread rows carry a small square, each row links to where it happened. Marking one read happens as you follow it.
+// The list: unread rows are marked by a word for screen readers and a small square, each row links to where it happened. Marking one read
+// happens as you follow it. Mark all read and Load more report back in the status line under the list.
 export function NotificationsList({ initialItems, initialCursor }: Readonly<{ initialItems: NotificationItem[]; initialCursor: string | null }>) {
   const [items, setItems] = useState(initialItems);
   const [cursor, setCursor] = useState(initialCursor);
@@ -59,16 +61,16 @@ export function NotificationsList({ initialItems, initialCursor }: Readonly<{ in
   }
 
   if (items.length === 0) {
-    return <EmptyState title="Nothing yet">Kudos, follows, invites and ship results show up here.</EmptyState>;
+    return <Panel title="Nothing yet" as="h3"><p>Kudos, follows, invites and ship results show up here.</p></Panel>;
   }
 
   return (
-    <section className="pf-nt-sec" aria-labelledby="pf-nt-all">
+    <section className="pf-nt-sec pf-paper" aria-labelledby="pf-nt-all">
       <div className="pf-nt-bar">
-        <h2 id="pf-nt-all" className="pf-nt-h">All</h2>
-        <button type="button" className="pf-tl" onClick={markAll} disabled={unread === 0 || pending}>
+        <h2 id="pf-nt-all" className="pf-nt-h pf-z-heading">All</h2>
+        <Button variant="ghost" onClick={markAll} disabled={unread === 0 || pending}>
           Mark all read
-        </button>
+        </Button>
       </div>
       <ul className="pf-nt-list">
         {items.map((item) => {
@@ -99,7 +101,7 @@ export function NotificationsList({ initialItems, initialCursor }: Readonly<{ in
       <p className="pf-nt-status" role="status">{message}</p>
       {cursor ? (
         <p className="pf-nt-more">
-          <button type="button" className="pf-tl" onClick={more} disabled={pending}>{pending ? "Loading" : "Load more"}</button>
+          <Button onClick={more} loading={pending} loadingLabel="Loading">Load more</Button>
         </p>
       ) : null}
     </section>

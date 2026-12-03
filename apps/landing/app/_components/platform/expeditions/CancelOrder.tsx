@@ -1,27 +1,28 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { ConfirmDialog } from "@/app/_components/platform/ConfirmDialog";
+import { Button } from "@/components/ui/Button";
 import type { FormState } from "@/lib/platform/actions";
 
 type Action = (prev: FormState, formData: FormData) => Promise<FormState>;
 
-// "Cancel order" as a text link that opens a confirmation. Shown only while the order is placed and ordering is on. The server
-// checks both again and refunds the stored total.
+// "Cancel order" as a quiet text-style button that opens a confirmation. Shown only while the order is placed and ordering is on. The
+// server checks both again and refunds the stored total.
 export function CancelOrder({ number, action }: Readonly<{ number: string; action: Action }>) {
   const [open, setOpen] = useState(false);
   const router = useRouter();
-  const trigger = useRef<HTMLButtonElement>(null);
+  const triggerId = `cancel-${number}`;
   const close = () => {
     setOpen(false);
-    trigger.current?.focus();
+    document.getElementById(triggerId)?.focus();
   };
   return (
     <>
-      <button ref={trigger} type="button" className="ol-act" onClick={() => setOpen(true)}>
+      <Button variant="ghost" onClick={() => setOpen(true)} id={triggerId}>
         Cancel order
-      </button>
+      </Button>
       <ConfirmDialog
         open={open}
         onClose={close}

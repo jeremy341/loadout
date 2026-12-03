@@ -98,6 +98,9 @@ jobs:
       - name: Unused files and dependencies
         if: steps.changed.outputs.app == 'true'
         run: bun run deadcode
+      - name: Design debt
+        if: steps.changed.outputs.app == 'true'
+        run: bun run design-debt
       - name: Unit tests
         if: steps.changed.outputs.app == 'true'
         run: bun run test

@@ -4,8 +4,9 @@ import { depthLabel, type LeaderboardRange, type LeaderRow } from "@/lib/platfor
 // anyone, and depth is one metre for each approved hour.
 export function LeaderTable({ rows, range, caption }: { rows: LeaderRow[]; range: LeaderboardRange; caption: string }) {
   return (
-    <div className="pf-table-wrap cm-leader">
-      <table className="pf-table">
+    // At very large text on a small phone the sheet scrolls sideways, so it is a named region the keyboard can reach.
+    <div className="cm-leader pf-paper" role="region" aria-label={caption} tabIndex={0}>
+      <table className="pf-z-table">
         <caption className="pf-sr">{caption}</caption>
         <thead>
           <tr>

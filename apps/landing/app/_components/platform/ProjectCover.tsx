@@ -1,12 +1,13 @@
 import { projectStatusLabel } from "@/lib/platform/projects";
 import type { Hours } from "@/lib/platform/progress";
 import { mediaUrl } from "@/lib/platform/media-url";
+import { CoverArt } from "./CoverArt";
 import { DepthValue } from "./DepthValue";
 import "./page-polish.css";
 
-// The cover of a project: a dithered core in the track's colours, a status badge, a track badge and the depth chip.
-// Depth is the project's approved hours in metres, 1 M per hour. Used on the card and on the project page. With a cover (the
-// owner's uploaded 16:9 image) the picture fills the box; without one the dither shows.
+// The cover of a project: the picture, a status badge, a track badge and the depth chip. Depth is the project's approved hours in
+// metres, 1 M per hour. Used on the card and on the project page. With a cover (the owner's uploaded 16:9 image) the picture fills
+// the box; without one the notebook drawing (CoverArt) does.
 export function ProjectCover({
   status,
   track,
@@ -23,8 +24,9 @@ export function ProjectCover({
       {cover ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img className="pf-project-cover-img" src={mediaUrl(cover.id)} alt={title ? `Cover of ${title}` : ""} width={cover.width} height={cover.height} loading="lazy" decoding="async" referrerPolicy="no-referrer" />
-      ) : null}
-      {initial && !cover ? <span className="pf-cover-initial" aria-hidden="true">{initial}</span> : null}
+      ) : (
+        <CoverArt track={track} title={title} initial={initial} />
+      )}
       {badges ? <span className="pf-badge pf-badge-status">{projectStatusLabel(status)}</span> : null}
       {badges && track ? <span className="pf-badge pf-badge-track">{track}</span> : null}
       {depth ? (

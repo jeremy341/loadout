@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   BUILDERS,
   COMMUNITY_TABS,
+  communityTabFor,
   depthLabel,
   EVENT_STATUS_LABELS,
   eventStatus,
@@ -38,18 +39,56 @@ import {
 import { TRACKS } from "./progress";
 
 describe("tabs", () => {
-  test("the Overview is current only on its own address", () => {
-    expect(isCommunityTabCurrent("/dashboard/community", "/dashboard/community")).toBe(true);
-    expect(isCommunityTabCurrent("/dashboard/community/ideas", "/dashboard/community")).toBe(false);
+  const ERA = "/dashboard/community";
+  const EVENTS = "/dashboard/community/events";
+  const LEADERBOARD = "/dashboard/community/leaderboard";
+  const SUGGESTIONS = "/dashboard/community/ideas";
+
+  test("every Community page highlights its tab", () => {
+    const pages: [string, string][] = [
+      ["/dashboard/community", ERA],
+      ["/dashboard/community/news", ERA],
+      ["/dashboard/community/news/a1b2c3", ERA],
+      ["/dashboard/community/events", EVENTS],
+      ["/dashboard/community/events/a1b2c3", EVENTS],
+      ["/dashboard/community/show-and-tell/s2", EVENTS],
+      ["/dashboard/community/leaderboard", LEADERBOARD],
+      ["/dashboard/community/ideas", SUGGESTIONS],
+      ["/dashboard/community/ideas/pin-a-project", SUGGESTIONS],
+    ];
+    for (const [pathname, tab] of pages) {
+      expect(communityTabFor(pathname)).toBe(tab);
+      for (const { href } of COMMUNITY_TABS) expect(isCommunityTabCurrent(pathname, href)).toBe(href === tab);
+    }
   });
 
-  test("a tab owns the pages below it and nothing that only shares its prefix", () => {
-    expect(isCommunityTabCurrent("/dashboard/community/ideas/pin-a-project", "/dashboard/community/ideas")).toBe(true);
-    expect(isCommunityTabCurrent("/dashboard/community/ideas-extra", "/dashboard/community/ideas")).toBe(false);
+  test("a query string and a trailing slash do not change the tab", () => {
+    expect(communityTabFor("/dashboard/community/ideas?status=built&sort=newest")).toBe(SUGGESTIONS);
+    expect(communityTabFor("/dashboard/community/leaderboard/")).toBe(LEADERBOARD);
+    expect(communityTabFor("/dashboard/community/events#show-and-tell")).toBe(EVENTS);
   });
 
-  test("the seven tabs are in order", () => {
-    expect(COMMUNITY_TABS.map((tab) => tab.label)).toEqual(["Overview", "Show & Tell", "Ideas", "News", "Leaderboard", "Goals", "Events"]);
+  test("removed and unknown addresses highlight no tab", () => {
+    const unknown = [
+      "/dashboard/community/goals",
+      "/dashboard/community/show-and-tell",
+      "/dashboard/community/ideas-extra",
+      "/dashboard/community/news/a/b",
+      "/dashboard/community/events/a/b",
+      "/dashboard/community/ideas/a/b",
+      "/dashboard/communityx",
+      "/dashboard/community/nope",
+      "/dashboard/ideas",
+    ];
+    for (const pathname of unknown) {
+      expect(communityTabFor(pathname)).toBeNull();
+      for (const { href } of COMMUNITY_TABS) expect(isCommunityTabCurrent(pathname, href)).toBe(false);
+    }
+  });
+
+  test("the four tabs are This Era, Events, Leaderboard and Suggestions, in that order", () => {
+    expect(COMMUNITY_TABS.map((tab) => tab.label)).toEqual(["This Era", "Events", "Leaderboard", "Suggestions"]);
+    expect(COMMUNITY_TABS.map((tab) => tab.href)).toEqual([ERA, EVENTS, LEADERBOARD, SUGGESTIONS]);
   });
 });
 
@@ -284,7 +323,7 @@ describe("ideas", () => {
 
   test("most votes first, and equal votes go to the newer idea", () => {
     const top = sortIdeas(IDEAS, "top");
-    expect(top[0].id).toBe("era-build-alongs");
+    expect(top[0].id).toBe("parts-checklist");
     const tied = top.filter((idea) => idea.votes === 17).map((idea) => idea.id);
     expect(tied).toEqual(["random-project", "depth-in-metres"]);
   });
@@ -312,6 +351,11 @@ describe("ideas", () => {
   test("no idea is a shop suggestion", () => {
     const text = IDEAS.map((idea) => `${idea.title} ${idea.summary} ${idea.body}`).join(" ");
     expect(/\b(shop|catalog|catalogue|prize|prizes|store)\b/i.test(text)).toBe(false);
+  });
+
+  test("no suggestion opens a thread or a discussion: builders cannot talk to each other", () => {
+    const text = IDEAS.map((idea) => `${idea.title} ${idea.summary} ${idea.body}`).join(" ");
+    expect(/\b(thread|threads|discussion|comment|comments|chat|forum|reply)\b/i.test(text)).toBe(false);
   });
 });
 

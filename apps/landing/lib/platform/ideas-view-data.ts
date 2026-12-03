@@ -8,7 +8,7 @@
 // Handles only: no email, age, name or Slack id.
 import { notBlockedWith } from "./blocks-data";
 import { db } from "./db";
-import { ideaScore, type IdeaStatus } from "./ideas";
+import { ideaVoteTotals, type IdeaStatus } from "./ideas";
 
 export type IdeaDetail = {
   id: string;
@@ -44,7 +44,7 @@ export async function getIdea(viewerId: string, ideaId: string): Promise<IdeaDet
     },
   });
   if (!row) return null;
-  const values = row.votes.map((vote) => vote.value);
+  const totals = ideaVoteTotals(row.votes.map((vote) => vote.value));
   return {
     id: row.id,
     title: row.title,
@@ -53,9 +53,9 @@ export async function getIdea(viewerId: string, ideaId: string): Promise<IdeaDet
     createdAt: row.createdAt,
     authorId: row.authorId,
     authorHandle: row.author.handle,
-    score: ideaScore(values),
-    up: values.filter((value) => value > 0).length,
-    down: values.filter((value) => value < 0).length,
+    score: totals.score,
+    up: totals.up,
+    down: totals.down,
     myVote: (row.votes.find((vote) => vote.personId === viewerId)?.value ?? 0) as 1 | -1 | 0,
     applied: row.applications.length > 0,
   };

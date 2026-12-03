@@ -9,9 +9,7 @@
   border: 0;
   background: none;
   color: var(--pf-fg);
-  font: 700 1em var(--font-pixel), monospace;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font: 600 var(--pf-text-16) var(--pf-font-ui);
   text-align: left;
   cursor: pointer;
 }

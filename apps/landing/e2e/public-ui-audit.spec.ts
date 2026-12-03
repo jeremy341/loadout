@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 // Public UI audit pass: the Review Queue visitor frame, the Docs tables on phones, the Accessibility tab and the one-track copy.
@@ -25,7 +26,7 @@ async function openQueue(page: Page, width: number, reading = "100") {
   await page.route("**/api/review/queue", (route) => route.fulfill({ json: snapshot }));
   await page.setViewportSize({ width, height: 844 });
   await page.goto("/review-queue");
-  await expect(page.getByRole("button", { name: /^Software/ })).toBeVisible();
+  await expect(page.locator(".pf-rq-pipeline")).toContainText("4 projects in review");
 }
 
 function overlaps(a: { x: number; y: number; width: number; height: number }, b: { x: number; y: number; width: number; height: number }) {
@@ -33,6 +34,16 @@ function overlaps(a: { x: number; y: number; width: number; height: number }, b:
 }
 
 test.describe("Review Queue, visitor frame", () => {
+  for (const [width, scheme] of [[1440, "dark"], [1440, "light"], [390, "dark"], [390, "light"]] as const) {
+    test(`the pipeline panel and the lists have no WCAG 2.2 AA violations at ${width}px, ${scheme}`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await openQueue(page, width);
+      await expect(page.locator(".pf-rq-pipeline")).toContainText("4 projects in review");
+      const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+      expect(result.violations.map((v) => `${v.id}: ${v.nodes.length} node(s)`)).toEqual([]);
+    });
+  }
+
   for (const [width, reading] of [[1440, "100"], [390, "100"], [390, "200"], [320, "100"]] as const) {
     test(`header links, search first and a clear Accessibility tab at ${width}px, ${reading}% text`, async ({ page }) => {
       await openQueue(page, width, reading);
@@ -55,16 +66,6 @@ test.describe("Review Queue, visitor frame", () => {
       expect(tab!.y + tab!.height).toBeLessThanOrEqual(headerBox!.y + headerBox!.height + 1);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
     });
-
-    test(`the queue toggles share one size at ${width}px, ${reading}% text`, async ({ page }) => {
-      await openQueue(page, width, reading);
-      const boxes = await page.locator(".pf-rq-switch button").evaluateAll((buttons) => buttons.map((button) => {
-        const { width: w, height: h } = button.getBoundingClientRect();
-        return { w: Math.round(w), h: Math.round(h) };
-      }));
-      expect(boxes).toHaveLength(2);
-      expect(boxes[0]).toEqual(boxes[1]);
-    });
   }
 
   test("the retracted tab never slides over the content while scrolling a phone", async ({ page }) => {
@@ -77,7 +78,7 @@ test.describe("Review Queue, visitor frame", () => {
     expect(tab!.y + tab!.height).toBeLessThanOrEqual(0 + 1); // scrolled out with the header, never over the reading column
   });
 
-  test("search, shortcut, result and the Software and Hardware toggle keep working", async ({ page }) => {
+  test("search finds a project in either queue, the shortcut focuses it and Escape clears it", async ({ page }) => {
     await openQueue(page, 1440);
     await page.keyboard.press("/");
     await expect(page.getByRole("searchbox", { name: "Find your project" })).toBeFocused();
@@ -85,10 +86,11 @@ test.describe("Review Queue, visitor frame", () => {
     await expect(page.getByText("#1 of 2 in the software queue")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("searchbox", { name: "Find your project" })).toHaveValue("");
-    const hardware = page.getByRole("button", { name: /^Hardware/ });
-    await hardware.click();
-    await expect(hardware).toHaveAttribute("aria-pressed", "true");
-    await expect(page.getByText("Sensor board")).toBeVisible();
+    // A hardware project is found without picking a queue, and the lists of other people's projects are not on the page.
+    await page.keyboard.type("sensor");
+    await expect(page.getByText("#1 of 1 in the hardware queue")).toBeVisible();
+    await expect(page.getByRole("button", { name: /^(Software|Hardware)/ })).toHaveCount(0);
+    await expect(page.getByText("Ray tracer")).toHaveCount(0);
   });
 });
 

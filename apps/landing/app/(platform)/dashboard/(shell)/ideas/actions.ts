@@ -8,9 +8,8 @@
 //   decideAction         fields: applicationId, ideaId, decision ("accept" | "decline").
 //   setStatusAction      fields: ideaId, status ("closed" | "open").
 import { revalidatePath } from "next/cache";
-import { db } from "@/lib/platform/db";
 import type { FormState } from "@/lib/platform/actions";
-import { applyToIdea, createIdea, decideApplication, setIdeaStatus, voteIdea } from "@/lib/platform/ideas-data";
+import { applyToIdea, createIdea, decideApplication, setIdeaStatus, voteIdea, type VoteResult } from "@/lib/platform/ideas-data";
 import { requireViewer } from "@/lib/platform/session";
 
 function text(formData: FormData, name: string): string {
@@ -31,16 +30,9 @@ export async function createIdeaAction(_prev: FormState, formData: FormData): Pr
   return { status: "saved", message: "Idea shared.", href: `/dashboard/ideas/${result.id}` };
 }
 
-// 1 or -1 votes (changing a vote is allowed). 0 removes the vote, which the data layer has no call for, so the row goes here, in the
-// viewer's own row only.
-export async function voteAction(ideaId: string, value: number): Promise<{ ok: true } | { ok: false; message: string }> {
+// The data layer authenticates, rate-limits, validates, and returns the persisted totals for add/change/remove.
+export async function voteAction(ideaId: string, value: number): Promise<VoteResult> {
   const viewer = await requireViewer();
-  if (value === 0) {
-    if (typeof ideaId !== "string" || ideaId === "") return { ok: false, message: "That idea was not found." };
-    await db().ideaVote.deleteMany({ where: { ideaId, personId: viewer.id } });
-    refresh(ideaId);
-    return { ok: true };
-  }
   const result = await voteIdea(viewer.id, ideaId, value);
   if (result.ok) refresh(ideaId);
   return result;

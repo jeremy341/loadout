@@ -1,7 +1,7 @@
 # LOADOUT logo sources
 
 - `mark-helmet-dark.svg`, `mark-helmet-light.svg`: the miner's helmet mark on its octagon plate, 24 by 24 pixels, one `rect` per pixel run. The helmet is from the one-bit icon pack (the owner confirmed it can be used). The site draws the same mark from `apps/landing/app/_components/home/Logo.tsx`.
-- `wordmark-dark.svg`, `wordmark-light.svg`: earlier custom pixel wordmarks, retained as editable alternatives. The site's nav and footer use real text in Jersey 10.
+- `wordmark-dark.svg`, `wordmark-light.svg`: earlier custom pixel wordmarks, retained as editable alternatives. The homepage nav and footer use real text in Jersey 10.
 - `wordmark-flat-source.png`: the owner's `New logo.png`, supplied on 2026-10-19. `wordmark-flat-top.png` and `wordmark-flat-bottom.png` are exact, tightly cropped halves with a one-pixel transparent edge. The bottom option, with dirt-colored details, is used in the current share image at six times its native resolution.
 - `wordmark-new-variants-source.png`, `wordmark-new-top.png`, `wordmark-new-bottom.png`: the previous metallic options from `New logo nr2.png`, retained as unused alternatives.
 - `wordmark-composite-2304.png`: the owner's `2305wpx size logo.png`, supplied on 2026-10-20. It is a 2304 by 768 presentation of both variants stacked. The 192 by 64 PNGs above remain the pixel masters; this file is kept as the high-resolution export, not a second editable source.

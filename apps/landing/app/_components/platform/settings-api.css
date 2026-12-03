@@ -1,56 +1,77 @@
-/* Settings: API keys and privacy. Flat text, square corners, one filled button (Create key). */
-html .pf .sa-link { display: inline-flex; align-items: center; min-height: 40px; padding: 0 4px; border: 0; border-radius: 0; background: transparent; color: var(--pf-mut); font: 400 13px var(--font-dot), monospace; letter-spacing: 0.14em; text-transform: uppercase; text-decoration: underline; text-decoration-color: transparent; text-decoration-thickness: 2px; text-underline-offset: 6px; cursor: pointer; box-shadow: none; }
-html .pf .sa-link:hover:not(:disabled) { color: var(--pf-fg); text-decoration-color: var(--pf-fg); }
-html .pf .sa-link:focus-visible, html .pf .sa-switch:focus-visible { outline: 2px solid var(--pf-focus); outline-offset: 2px; }
-html .pf .sa-link:disabled { opacity: 0.55; cursor: not-allowed; }
-html .pf .sa-danger { color: var(--pf-err); }
-html .pf .sa-limits, html .pf .sa-hint, html .pf .sa-empty { margin: 0 0 16px; max-width: 65ch; color: var(--pf-mut); line-height: 1.6; }
-html .pf .sa-limits a { color: var(--pf-link); }
-html .pf .sa-warn { margin: 0 0 8px; color: var(--pf-err); }
-html .pf .sa-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; }
-html .pf .sa-status { color: var(--pf-mut); font-size: 13px; }
-html .pf .sa-sub { margin: 0 0 10px; font: 400 13px var(--font-dot), monospace; letter-spacing: 0.14em; text-transform: uppercase; color: var(--pf-fg); }
-html .pf .sa-block + .sa-block { margin-top: 28px; }
+/* Settings: four text tabs, each using the page width. Account is a sheet of facts beside its notes, Display one sheet with a pixel
+   icon, Privacy and data two sheets with deletion below, API the keys beside the form. Tokens only; the only filled button on a block
+   is its one primary. */
+/* The title block, then the rows (tabs, panel) on the shared 24px rhythm (filter-rows.css). */
+.pf .sa-page { min-width: 0; }
+.pf .sa-panel { min-width: 0; }
+.pf .sa-panel h2.pf-z-heading { margin: 0 0 var(--pf-space-4); }
+.pf .sa-split, .pf .sa-api { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-4); align-items: start; }
+.pf .sa-api > h2.pf-z-heading { margin: 0; }
+.pf .sa-api > .sa-sheet, .pf .sa-api > .sa-form { min-width: 0; margin: 0; }
+.pf .sa-aside { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: var(--pf-space-3); }
+.pf .sa-aside > .sa-hint, .pf .sa-aside > .ui-callout { margin: 0; }
+.pf .sa-display { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; column-gap: var(--pf-space-5); }
+.pf .sa-display > .sa-hint { margin-bottom: var(--pf-space-4); }
+@media (min-width: 640px) {
+  .pf .sa-display { grid-template-columns: auto minmax(0, 1fr); }
+  .pf .sa-display > .pf-z-icon { grid-row: span 3; }
+  .pf .sa-account .ui-data-row, .pf .sa-account .ui-data-row:not(:has(.ui-data-action)) { grid-template-columns: 8rem minmax(0, 1fr) auto; }
+}
+@media (min-width: 1100px) {
+  .pf .sa-split { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+  .pf .sa-api { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .pf .sa-api > h2.pf-z-heading { grid-column: 1 / -1; }
+}
 
-html .pf .sa-keys { list-style: none; margin: 0 0 32px; padding: 0; border-top: 1px solid var(--pf-rule); }
-html .pf .sa-key { padding: 14px 0; border-bottom: 1px solid var(--pf-rule); }
-/* A revoked or expired key is named by its tag, not dimmed with opacity: opacity also dimmed the key prefix below
-   4.5:1 against the panel in both themes. */
-html .pf .sa-key[data-state="revoked"] .sa-key-tag, html .pf .sa-key[data-state="expired"] .sa-key-tag { border: 1px solid currentColor; padding: 1px 6px; }
-html .pf .sa-key-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; }
-html .pf .sa-key-name { font-weight: 600; }
-html .pf .sa-key-prefix { font: 400 14px var(--font-dot), monospace; color: var(--pf-mut); }
-html .pf .sa-key-tag { font: 400 12px var(--font-dot), monospace; letter-spacing: 0.1em; text-transform: uppercase; color: var(--pf-mut); }
-html .pf .sa-key-head .sa-link { margin-left: auto; min-height: 32px; }
-html .pf .sa-key-scopes { margin: 4px 0 8px; color: var(--pf-mut); }
-html .pf .sa-key-dates { display: flex; flex-wrap: wrap; gap: 4px 28px; margin: 0; }
-html .pf .sa-key-dates div { display: flex; gap: 8px; }
-html .pf .sa-key-dates dt { color: var(--pf-mut); }
-html .pf .sa-key-dates dd { margin: 0; font-variant-numeric: tabular-nums; }
+.pf .sa-lead { margin: 0 0 var(--pf-space-2); }
+.pf .sa-limits, .pf .sa-hint, .pf .sa-empty { margin: 0 0 var(--pf-space-4); max-width: 65ch; color: var(--pf-mut); line-height: 1.6; }
+.pf .sa-hint a, .pf .sa-limits a { color: var(--pf-link); }
+.pf .sa-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-2) var(--pf-space-4); }
+.pf .sa-status { margin: 0; color: var(--pf-mut); font-size: var(--pf-text-14); }
+.pf .sa-sub { margin: 0 0 var(--pf-space-2); font: 600 var(--pf-text-16) var(--pf-font-ui); }
+.pf .sa-block + .sa-block { margin-top: var(--pf-space-6); }
+.pf .sa-block .ui-callout { margin-bottom: var(--pf-space-3); }
+.pf .sa-block .ui-callout p { margin: 0; }
+.pf .sa-block .ui-callout p + p { margin-top: var(--pf-space-1); }
+.pf .sa-privacy-panels { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-4); }
+@media (min-width: 900px) {
+  .pf .sa-privacy-panels { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pf .sa-privacy-panels > .sa-privacy-danger { grid-column: 1 / -1; }
+}
+.pf .sa-privacy-panels > .sa-privacy-panel { margin: 0; }
+.pf .sa-privacy-panel .ui-panel-title { font-family: var(--pf-font-display); font-size: var(--pf-text-16); }
 
-html .pf .sa-reveal { margin: 0 0 24px; padding: 14px 16px; border: 1px solid var(--pf-fg); border-radius: 0; }
-html .pf .sa-reveal-title { margin: 0 0 8px; font: 400 13px var(--font-dot), monospace; letter-spacing: 0.14em; text-transform: uppercase; color: var(--pf-mut); }
-html .pf .sa-reveal-key { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--pf-rule); border-radius: 0; background: var(--pf-field); color: var(--pf-fg); font: 400 14px var(--font-dot), monospace; }
-html .pf .sa-reveal-note { margin: 8px 0 4px; font-weight: 600; }
+/* ---- Keys ---- */
+.pf .sa-keys { list-style: none; margin: 0; padding: 0; }
+.pf .sa-key { padding: var(--pf-space-3); }
+.pf .sa-key:nth-child(odd) { background: var(--pf-paper-sunk); }
+.pf .sa-key-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-1) var(--pf-space-4); }
+.pf .sa-key-name { font-weight: 600; }
+.pf .sa-key-prefix { font: 400 var(--pf-text-14) var(--pf-font-mono); color: var(--pf-mut); }
+.pf .sa-key-tag { color: var(--pf-mut); font: 500 var(--pf-text-14) var(--pf-font-ui); }
+.pf .sa-key-head .ui-btn { margin-left: auto; }
+.pf .sa-key-scopes { margin: var(--pf-space-1) 0 var(--pf-space-2); color: var(--pf-mut); }
+.pf .sa-key-dates { display: flex; flex-wrap: wrap; gap: var(--pf-space-1) var(--pf-space-5); margin: 0; }
+.pf .sa-key-dates div { display: flex; gap: var(--pf-space-2); }
+.pf .sa-key-dates dt { color: var(--pf-mut); }
+.pf .sa-key-dates dd { margin: 0; font-family: var(--pf-font-mono); font-size: var(--pf-text-14); font-variant-numeric: tabular-nums; }
 
-html .pf .sa-form { max-width: 560px; }
-html .pf .sa-form .pf-field { margin-bottom: 16px; }
-html .pf .sa-fieldset { margin: 0 0 16px; padding: 0; border: 0; min-width: 0; }
-html .pf .sa-fieldset legend { padding: 0; margin-bottom: 6px; font-size: 13px; color: var(--pf-mut); }
-html .pf .sa-check { display: flex; align-items: flex-start; gap: 10px; padding: 4px 0; cursor: pointer; }
-html .pf .sa-check input, html .pf .sa-radio input { margin-top: 4px; accent-color: var(--pf-fg); }
-html .pf .sa-meaning { color: var(--pf-mut); }
-html .pf .sa-inline { display: flex; flex-wrap: wrap; gap: 4px 20px; }
-html .pf .sa-inline legend { width: 100%; }
-html .pf .sa-radio { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; cursor: pointer; }
-html .pf .sa-radio input { margin: 0; }
+/* The new key, inside a callout: the one place it is ever shown. */
+.pf .sa-reveal { display: grid; gap: var(--pf-space-2); }
+.pf .sa-reveal-key { width: 100%; box-sizing: border-box; min-height: var(--pf-control); padding: var(--pf-space-2) var(--pf-space-3); border: var(--pf-bw-1) solid var(--pf-field-bd); border-radius: var(--pf-radius-input); background: var(--pf-field); color: var(--pf-fg); font: 400 var(--pf-text-14) var(--pf-font-mono); }
+.pf .sa-reveal-note { margin: 0; font-weight: 600; }
 
-html .pf .sa-switch { display: inline-flex; align-items: center; gap: 12px; min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--pf-fg); font: inherit; text-align: left; cursor: pointer; }
-html .pf .sa-switch:disabled { cursor: progress; }
-html .pf .sa-switch-track { position: relative; flex: none; width: 34px; height: 18px; border: 1px solid var(--pf-fg); border-radius: 0; background: transparent; }
-html .pf .sa-switch-knob { position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; background: var(--pf-mut); }
-html .pf .sa-switch[aria-checked="true"] .sa-switch-track { background: var(--pf-fg); }
-html .pf .sa-switch[aria-checked="true"] .sa-switch-knob { left: 18px; background: var(--pf-bg); }
-html .pf .sa-switch-state { font: 400 12px var(--font-dot), monospace; letter-spacing: 0.1em; text-transform: uppercase; color: var(--pf-mut); }
-@media (prefers-reduced-motion: no-preference) { html:not([data-motion-paused="true"]) .pf .sa-switch-knob { transition: left 120ms var(--pf-ease); } }
-@media (max-width: 560px) { html .pf .sa-key-head .sa-link { margin-left: 0; } }
+/* ---- Create a key ---- */
+.pf .sa-fieldset { margin: 0 0 var(--pf-space-4); padding: 0; border: 0; min-width: 0; }
+.pf .sa-fieldset legend { padding: 0; margin-bottom: var(--pf-space-1); font-weight: 600; }
+.pf .sa-fieldset .ui-choice { margin: 0; }
+.pf .sa-meaning { color: var(--pf-mut); }
+.pf .sa-expiry { margin: 0 0 var(--pf-space-4); }
+.pf .sa-expiry .ui-field-label { margin: 0 0 var(--pf-space-1); }
+.pf .sa-form .sa-row { margin-top: var(--pf-space-3); }
+
+.pf .sa-sheet, .pf .sa-form.pf-paper { min-width: 0; padding: var(--pf-space-4) var(--pf-space-5) var(--pf-space-5); }
+.pf .sa-form .sa-sub { color: var(--pf-paper-title); font: 700 var(--pf-text-18)/1.3 var(--pf-font-display); margin-bottom: var(--pf-space-3); }
+.pf .sa-account .ui-data-row { border: 0; padding-inline: var(--pf-space-3); }
+.pf .sa-account .ui-data-row:nth-child(odd) { background: var(--pf-paper-sunk); }
+.pf .sa-account { margin: 0; }

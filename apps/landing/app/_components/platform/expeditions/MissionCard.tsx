@@ -1,20 +1,23 @@
 import Link from "next/link";
+import { Status } from "@/components/ui/Status";
 import { nextAction, stepsDone, stepsLabel, type Mission, type MissionStatus, type Progress } from "@/lib/platform/expeditions";
 import { trackSlug } from "@/lib/platform/tracks";
+import { TrackIcon } from "../TrackIcon";
+import { missionStatusKey } from "./mission-status";
 import { StepMeter } from "./StepMeter";
-
-const STATE_WORDS: Record<MissionStatus, string> = { "in-progress": "In progress", available: "Ready", locked: "Locked", done: "Done" };
 
 // One expedition in the grid. The name is the one link and it covers the card. The card says what the builder does next
 // (the step, the expedition to finish first, or that it is finished), then the steps done with a meter, the level and the
-// suggested hours. The draft reward is on the expedition page, not here.
+// suggested hours. The state is a Status. There is no hover lift: the name is underlined and an arrow shows at the foot.
+// The draft reward is on the expedition page, not here.
 export function MissionCard({ mission, status, progress, equippedOn }: Readonly<{ mission: Mission; status: MissionStatus; progress: Progress; equippedOn?: string }>) {
   const next = nextAction(mission, progress);
   return (
-    <article className="ex-card" data-track={trackSlug(mission.track)} data-state={status}>
+    <article className="ex-card pf-paper" data-track={trackSlug(mission.track)} data-state={status}>
       <p className="ex-card-top">
+        <TrackIcon track={mission.track} large />
         <span className="ex-tag">{mission.track}</span>
-        <span className="ex-state">{equippedOn && status !== "done" ? "Equipped" : STATE_WORDS[status]}</span>
+        <Status className="ex-state" status={missionStatusKey(status, Boolean(equippedOn))} />
       </p>
       <h2 className="ex-card-name">
         <Link className="ex-stretch" href={`/dashboard/shop/expeditions/${mission.id}`}>
@@ -49,6 +52,9 @@ export function MissionCard({ mission, status, progress, equippedOn }: Readonly<
           {mission.difficulty}, about <span className="ex-num">{mission.hours}</span> H
           {equippedOn ? <span className="ex-card-on">On {equippedOn}</span> : null}
         </p>
+        <span className="ex-go" aria-hidden="true">
+          &rarr;
+        </span>
       </div>
     </article>
   );

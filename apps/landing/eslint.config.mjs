@@ -1,6 +1,18 @@
 import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
+import { BRAND_IMPORT_ALLOWLIST } from "./components/brand/allowed-importers.mjs";
+
+
+const BRAND_PATHS = [
+  "@/components/brand",
+  "@/components/brand/*",
+  "**/components/brand",
+  "**/components/brand/*",
+  "../brand",
+  "../brand/*",
+];
+const escapeGlob = (file) => file.replace(/[()]/g, "\\$&") + (file.endsWith("/") ? "**" : "");
 
 const eslintConfig = defineConfig([
   ...nextVitals,
@@ -55,6 +67,21 @@ const eslintConfig = defineConfig([
       "react-hooks/immutability": "off",
       "react-hooks/refs": "off",
       "react/no-unescaped-entities": "off",
+    },
+  },
+  // Workbench component layers (plan 8.1): the primitives never import brand art, and pages import it only from the allow-list in
+  // components/brand/allowed-importers.mjs. components/shell and components/brand themselves are not restricted.
+  {
+    files: ["components/ui/**"],
+    rules: {
+      "no-restricted-imports": ["error", { patterns: [{ group: BRAND_PATHS, message: "components/ui must not import components/brand. Brand art lives outside the primitives." }] }],
+    },
+  },
+  {
+    files: ["app/**", "features/**", "lib/**"],
+    ignores: BRAND_IMPORT_ALLOWLIST.map(escapeGlob),
+    rules: {
+      "no-restricted-imports": ["error", { patterns: [{ group: BRAND_PATHS, message: "Import components/brand only from a file listed in components/brand/allowed-importers.mjs (and say which brand moment it is)." }] }],
     },
   },
   globalIgnores([

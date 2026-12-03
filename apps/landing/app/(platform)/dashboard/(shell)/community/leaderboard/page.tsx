@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { SegmentedControl } from "@/components/ui/Tabs";
 import { CommunityHead } from "@/app/_components/platform/community/CommunityHead";
 import { LeaderTable } from "@/app/_components/platform/community/LeaderTable";
 import { LEADERBOARD_RANGE_LABELS, LEADERBOARD_RANGES, leaderboardHref, parseLeaderboardRange } from "@/lib/platform/community";
@@ -19,25 +21,26 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
 
   return (
     <>
-      <CommunityHead title="Leaderboard">Rank is by approved hours only. Equal hours share a rank. Depth is 1 m for each approved hour.</CommunityHead>
+      <CommunityHead title="Leaderboard">Ranked by approved hours. Equal hours share a rank. Depth is 1 m per hour.</CommunityHead>
 
-      <nav className="pf-explore-filters" aria-label="Choose a range">
-        {LEADERBOARD_RANGES.map((value) => (
-          <Link key={value} href={leaderboardHref(value)} aria-current={value === range ? "page" : undefined}>
-            {LEADERBOARD_RANGE_LABELS[value]}
-          </Link>
-        ))}
-      </nav>
+      <div className="cm-tool">
+        <span className="cm-tool-label pf-z-label">Range</span>
+        <SegmentedControl
+          label="Choose a range"
+          value={range}
+          items={LEADERBOARD_RANGES.map((value) => ({ key: value, label: LEADERBOARD_RANGE_LABELS[value], href: leaderboardHref(value) }))}
+        />
+      </div>
 
       {board.rows.length === 0 ? (
-        <p className="pf-empty-line">
+        <EmptyState className="pf-paper">
           No builder has approved hours here yet. A builder also chooses whether their hours are shown on the{" "}
           <Link href="/dashboard/settings">Settings</Link> page.
-        </p>
+        </EmptyState>
       ) : (
         <>
           <LeaderTable rows={board.rows} range={range} caption={caption} />
-          <p className="pf-box-note">
+          <p className="cm-note">
             As of {board.asOf ? `the snapshot for ${board.asOf}` : "the first snapshot"}. Only builders who turned stats on in Settings appear.
           </p>
         </>

@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { openProjectTab } from "./new-project-helper";
+import { createProjectViaWizard, openProjectTab } from "./new-project-helper";
 
 // Redesign phase 2: the project creation wizard at /dashboard/projects/new (brief .ulpi/design/redesign-phase-2-wizard.md).
 // Local development opens without sign-in as the builder test account. Every project made here is deleted through the project
@@ -13,7 +13,7 @@ mkdirSync(SHOTS, { recursive: true });
 const STAFF_MODE = process.env.LOADOUT_E2E_STAFF === "true";
 
 const IDEA = "A small packet router for my home network.";
-const NAMES = ["kind", "idea", "name", "links", "review"] as const;
+const NAMES = ["kind", "track", "idea", "name", "links", "review"] as const;
 
 async function setup(page: Page, width: number, height: number, scheme: "dark" | "light" = "dark", reduced = true) {
   await page.setViewportSize({ width, height });
@@ -75,6 +75,7 @@ test.describe.configure({ mode: "default" });
 for (const [width, height] of [
   [1440, 900],
   [390, 844],
+  [320, 568],
 ] as const) {
   test(`each step shows at ${width}px with no sideways scroll`, async ({ page }) => {
     test.skip(STAFF_MODE, "participant pages are checked in builder mode");
@@ -89,6 +90,8 @@ for (const [width, height] of [
     await expect(page.getByRole("radio", { name: /^Hardware/ })).not.toBeChecked();
     await expect(page.getByRole("radio", { name: /^Software/ })).not.toBeChecked();
     await expect(page.getByRole("button", { name: "Next" })).toBeDisabled();
+    if (width >= 900) await expect(page.getByTestId("project-preview")).toBeVisible();
+    else await expect(page.getByTestId("project-preview")).toBeHidden();
     expect(await overflow(page)).toBeLessThanOrEqual(0);
     await page.screenshot({ path: join(SHOTS, `redesign-p2-step1-kind-${width}.png`) });
 
@@ -98,7 +101,13 @@ for (const [width, height] of [
     await next(page).click();
     await expect(page.getByRole("heading", { level: 1, name: "What's your idea?" })).toBeFocused();
     expect(await overflow(page)).toBeLessThanOrEqual(0);
+    await page.evaluate(() => document.fonts.ready);
+    const actionY = () => page.locator(".pf-wiz-footer").evaluate((element) => element.getBoundingClientRect().top + window.scrollY);
+    const beforeTyping = await actionY();
+    await page.getByLabel("Your idea").fill("Short");
+    expect(Math.abs((await actionY()) - beforeTyping)).toBeLessThan(1);
     await page.getByLabel("Your idea").fill(IDEA);
+    expect(Math.abs((await actionY()) - beforeTyping)).toBeLessThan(1);
     await page.screenshot({ path: join(SHOTS, `redesign-p2-step2-idea-${width}.png`) });
     await next(page).click();
     await expect(page.getByRole("heading", { level: 1, name: "What's it called?" })).toBeFocused();
@@ -268,22 +277,27 @@ test("review shows the track, Create lands on the new project's page with the dr
   // Clicking Skip or Next on the links step must never create the project: only Create project does.
   await page.waitForTimeout(1000);
   await expect(page).toHaveURL(/\/dashboard\/projects\/new$/);
-  // The last screen is only the project card, with its track.
   await expect(page.getByTestId("project-preview")).toContainText("Systems");
+  const summary = page.locator(".pf-wiz-summary");
+  await expect(summary).toContainText(name);
+  await expect(summary).toContainText(IDEA);
+  await expect(summary).toContainText("https://github.com/example/router");
+  await expect(page.getByText("Every project is public, including drafts and journals. Do not put personal details in them.")).toBeVisible();
   await page.getByRole("button", { name: "Create project" }).click({ noWaitAfter: true });
   try {
     await expect(page.getByRole("heading", { level: 1, name })).toBeVisible({ timeout: 30000 });
     await expect(page.getByText("Project created. It is public. Write your first journal entry when you start work.")).toBeVisible();
     await expect(page.locator(".pf-column-pill")).toHaveText("Draft");
     await expect(page.locator(".pf-column-tag")).toHaveText("Systems");
-    await expect(page.locator(".pf-project-lead")).toHaveText(IDEA);
+    await expect(page.locator(".pf-op-desc")).toHaveText(IDEA);
     await page.screenshot({ path: join(SHOTS, "redesign-p2-created-1440.png") });
-    // The saved draft is gone, so a new wizard starts empty. The grid tile opens the page.
+    // The saved draft is gone and the browser now remembers the kind and track, so the grid tile opens the compact page with them chosen.
     await page.goto("/dashboard/projects");
     await page.getByTestId("new-project").click();
     await expect(page).toHaveURL(/\/dashboard\/projects\/new$/);
-    await expect(page.getByRole("heading", { level: 1, name: "What kind of project is it?" })).toBeVisible();
-    await expect(page.getByRole("radio", { name: /^Software/ })).not.toBeChecked();
+    await expect(page.getByTestId("wizard-compact")).toBeVisible({ timeout: 30000 });
+    await expect(page.getByRole("radio", { name: "Systems", exact: true })).toHaveAttribute("aria-checked", "true");
+    await expect(page.getByLabel("Your idea")).toHaveValue("");
   } finally {
     await deleteProject(page, name);
   }
@@ -381,25 +395,24 @@ for (const scheme of ["dark", "light"] as const) {
     [1440, 900],
     [390, 844],
   ] as const) {
-    test(`axe finds nothing on any of the five steps at ${width}px in ${scheme}`, async ({ page }) => {
+    test(`axe finds nothing on any of the six steps at ${width}px in ${scheme}`, async ({ page }) => {
       test.skip(STAFF_MODE, "participant pages are checked in builder mode");
       test.setTimeout(120000);
       await setup(page, width, height, scheme);
-      for (let step = 0; step < 5; step += 1) {
+      for (let step = 0; step < NAMES.length; step += 1) {
         if (step === 0) await openWizard(page);
-        else if (step === 1) {
-          await pickSoftware(page);
-          await next(page).click();
-        } else if (step === 2) {
+        else if (step === 1) await pickSoftware(page);
+        else if (step === 2) await next(page).click();
+        else if (step === 3) {
           await page.getByLabel("Your idea").fill(IDEA);
           await next(page).click();
-        } else if (step === 3) {
+        } else if (step === 4) {
           await page.getByLabel("Project name").fill("Axe router");
           await next(page).click();
         } else {
           await next(page).click();
         }
-        await expect(page.getByRole("heading", { level: 1, name: /^(What kind of project is it\?|What's your idea\?|What's it called\?|Link it up|Ready to start\?)$/ })).toBeVisible();
+        await expect(page.getByRole("heading", { level: 1, name: /^(What kind of project is it\?|Which track is it\?|What's your idea\?|What's it called\?|Link it up|Ready to start\?)$/ })).toBeVisible();
         const result = await new AxeBuilder({ page }).withTags(TAGS).analyze();
         expect(result.violations.map((v) => `step ${NAMES[step]}: ${v.id}: ${v.nodes.length} node(s)`)).toEqual([]);
         expect(await overflow(page)).toBeLessThanOrEqual(0);
@@ -431,4 +444,158 @@ test("a saved draft with no track stays on the kind step", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1, name: "What kind of project is it?" })).toBeVisible({ timeout: 30000 });
   await expect(next(page)).toBeDisabled();
   await page.evaluate(() => sessionStorage.removeItem("loadout-new-project"));
+});
+
+test("the first run has no lock-in decoration: picking a tile adds nothing but its own selected state", async ({ page }) => {
+  test.skip(STAFF_MODE, "participant pages are checked in builder mode");
+  await setup(page, 1440, 900, "dark", false);
+  await openWizard(page);
+  await expect(async () => {
+    await page.getByRole("radio", { name: /^Software/ }).check();
+    await expect(page.getByRole("radio", { name: /^Software/ })).toBeChecked({ timeout: 1000 });
+  }).toPass({ timeout: 15000 });
+  await expect(page.locator(".pf-wiz-burst, [data-burst]")).toHaveCount(0);
+  // Choosing a tile never animates its position.
+  const tile = page.locator(".pf-wiz-kind", { has: page.getByRole("radio", { name: /^Software/ }) });
+  expect(await tile.evaluate((element) => element.getAnimations().length)).toBe(0);
+  await page.evaluate(() => sessionStorage.removeItem("loadout-new-project"));
+});
+
+test("a returning builder gets one compact page with the kind and track remembered, and errors sit at the fields", async ({ page }) => {
+  test.skip(STAFF_MODE, "participant pages are checked in builder mode");
+  await setup(page, 1440, 900);
+  await page.addInitScript(() => localStorage.setItem("loadout-new-project-last", JSON.stringify({ track: "Compute" })));
+  await page.goto("/dashboard/projects/new");
+  const compact = page.getByTestId("wizard-compact");
+  await expect(compact).toBeVisible({ timeout: 30000 });
+  // One page, the same field order as the steps, with a live preview beside the form.
+  await expect(page.getByRole("list", { name: "Steps" })).toHaveCount(0);
+  await expect(page.getByTestId("project-preview")).toBeVisible();
+  await expect(page.getByTestId("project-preview")).toContainText("Compute");
+  await expect(page.getByTestId("project-preview")).toContainText("untitled");
+  await expect(page.locator(".pf-wiz-spark")).toHaveCount(0);
+  await expect(page.getByRole("radio", { name: "Software", exact: true })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("radio", { name: "Compute", exact: true })).toHaveAttribute("aria-checked", "true");
+  const order = await page.locator("form.pf-wiz .pf-wiz-group-label, form.pf-wiz .ui-field-label").allTextContents();
+  expect(order.map((text) => text.replace(/ \(optional\)/, ""))).toEqual(["Kind", "Track", "Your idea", "Project name", "Source address", "Demo address"]);
+  expect(await overflow(page)).toBeLessThanOrEqual(0);
+
+  // Nothing is sent while a field is wrong: the first problem shows at its field and takes focus.
+  const create = page.getByRole("button", { name: "Create project" });
+  await create.click();
+  const idea = page.getByLabel("Your idea");
+  await expect(idea).toBeFocused();
+  await expect(idea).toHaveAttribute("aria-invalid", "true");
+  await expect(idea).toHaveAccessibleDescription(/Write at least 10 characters/);
+  await expect(page).toHaveURL(/\/dashboard\/projects\/new$/);
+  await idea.fill(IDEA);
+  await create.click();
+  const name = page.getByLabel("Project name");
+  await expect(name).toBeFocused();
+  await expect(name).toHaveAttribute("aria-invalid", "true");
+  const repo = page.getByLabel(/^Source address/);
+  await repo.fill("http://github.com/example/router");
+  await repo.blur();
+  await expect(page.locator(".ui-inline-error", { hasText: "The source link must start with https://." })).toBeVisible();
+  await expect(repo).toHaveAttribute("aria-invalid", "true");
+  const result = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+  expect(result.violations.map((v) => `${v.id}: ${v.nodes.length} node(s)`)).toEqual([]);
+});
+
+for (const scheme of ["dark", "light"] as const) {
+  for (const compact of [false, true]) {
+    test(`${compact ? "compact" : "steps"} keeps typing steady at 320px with 200% text in ${scheme}`, async ({ page }) => {
+      test.skip(STAFF_MODE, "participant pages are checked in builder mode");
+      test.setTimeout(90000);
+      await setup(page, 320, 844, scheme);
+      await page.addInitScript((remembered) => {
+        localStorage.setItem("loadout-reading-size", "200");
+        localStorage.setItem("loadout-larger-controls", "true");
+        if (remembered) localStorage.setItem("loadout-new-project-last", JSON.stringify({ track: "Compute" }));
+      }, compact);
+      if (compact) {
+        await page.goto("/dashboard/projects/new");
+        await expect(page.getByTestId("wizard-compact")).toBeVisible();
+      } else {
+        await toStep(page, 1);
+      }
+      await page.evaluate(() => document.fonts.ready);
+      const actionY = () => page.locator(".pf-wiz-footer").evaluate((element) => element.getBoundingClientRect().top + window.scrollY);
+      const beforeIdea = await actionY();
+      for (const idea of ["Short", IDEA, "A".repeat(500)]) {
+        await page.getByLabel("Your idea").fill(idea);
+        expect(Math.abs((await actionY()) - beforeIdea)).toBeLessThan(1);
+        expect(await overflow(page)).toBeLessThanOrEqual(0);
+      }
+      if (!compact) await next(page).click();
+      const beforeName = await actionY();
+      await page.getByLabel("Project name").fill("A".repeat(80));
+      expect(Math.abs((await actionY()) - beforeName)).toBeLessThan(1);
+      await expect(page.getByTestId("project-preview")).toBeVisible();
+      await expect(page.getByTestId("project-preview")).toContainText("A".repeat(80));
+      expect(await overflow(page)).toBeLessThanOrEqual(0);
+      const result = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+      expect(result.violations.map((violation) => violation.id)).toEqual([]);
+      await page.evaluate(() => sessionStorage.removeItem("loadout-new-project"));
+    });
+  }
+}
+
+test("a switch from Hardware back to Software on the compact page asks for a track", async ({ page }) => {
+  test.skip(STAFF_MODE, "participant pages are checked in builder mode");
+  await setup(page, 1440, 900);
+  await page.addInitScript(() => localStorage.setItem("loadout-new-project-last", JSON.stringify({ track: "Hardware" })));
+  await page.goto("/dashboard/projects/new");
+  await expect(page.getByTestId("wizard-compact")).toBeVisible({ timeout: 30000 });
+  await expect(page.getByRole("radio", { name: "Tools", exact: true })).toHaveCount(0);
+  await page.getByRole("radio", { name: "Software", exact: true }).click();
+  await expect(page.getByRole("radio", { name: "Tools", exact: true })).toBeVisible();
+  await expect(page.getByRole("radio", { name: "Tools", exact: true })).toHaveAttribute("aria-checked", "false");
+  await page.getByLabel("Your idea").fill(IDEA);
+  await page.getByLabel("Project name").fill("Needs a track");
+  await page.getByRole("button", { name: "Create project" }).click();
+  await expect(page.locator(".ui-inline-error", { hasText: "Pick a track." })).toBeVisible();
+  await expect(page.getByRole("radio", { name: "Tools", exact: true })).toBeFocused();
+});
+
+test("with storage blocked the wizard opens on the first-run steps and still works", async ({ page }) => {
+  test.skip(STAFF_MODE, "participant pages are checked in builder mode");
+  await setup(page, 1440, 900);
+  await page.addInitScript(() => {
+    const blocked = () => {
+      throw new DOMException("blocked", "SecurityError");
+    };
+    Storage.prototype.getItem = blocked;
+    Storage.prototype.setItem = blocked;
+    Storage.prototype.removeItem = blocked;
+  });
+  await page.goto("/dashboard/projects/new");
+  await expect(page.getByRole("heading", { level: 1, name: "What kind of project is it?" })).toBeVisible({ timeout: 30000 });
+  await expect(page.getByTestId("wizard-compact")).toHaveCount(0);
+  await expect(async () => {
+    await page.getByRole("radio", { name: /^Software/ }).check();
+    await expect(page.getByRole("button", { name: "Next" })).toBeEnabled({ timeout: 1000 });
+  }).toPass({ timeout: 15000 });
+});
+
+test("a project made once opens the compact page next time, and the second project can be made from it", async ({ page }) => {
+  test.skip(STAFF_MODE, "participant pages are checked in builder mode");
+  test.setTimeout(150000);
+  await setup(page, 1440, 900);
+  const first = `Wizard first ${Date.now()}`;
+  const second = `Wizard second ${Date.now()}`;
+  await createProjectViaWizard(page, first);
+  try {
+    await page.goto("/dashboard/projects/new");
+    await expect(page.getByTestId("wizard-compact")).toBeVisible({ timeout: 30000 });
+    await expect(page.getByRole("radio", { name: "Systems", exact: true })).toHaveAttribute("aria-checked", "true");
+    await page.getByLabel("Your idea").fill(IDEA);
+    await page.getByLabel("Project name").fill(second);
+    await page.getByRole("button", { name: "Create project" }).click({ noWaitAfter: true });
+    await expect(page.getByRole("heading", { level: 1, name: second })).toBeVisible({ timeout: 30000 });
+    await expect(page.locator(".pf-column-tag")).toHaveText("Systems");
+    await deleteProject(page, second);
+  } finally {
+    await deleteProject(page, first).catch(() => undefined);
+  }
 });

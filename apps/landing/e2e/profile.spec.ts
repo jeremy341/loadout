@@ -28,40 +28,63 @@ async function asNoHandle(page: Page) {
   await page.context().addCookies([{ ...NO_HANDLE, url: base }]);
 }
 
-test("own profile is the Stasis two columns: profile card and Activity on the left, Track levels and Projects on the right, no tabs", async ({ page }) => {
+test("own profile: the identity block, then four text tabs; Overview shows Track levels and the latest projects", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/dashboard/profile");
   await expect(page.getByRole("heading", { level: 1, name: "test_builder" })).toBeVisible({ timeout: 30000 });
   await expect(page.getByRole("link", { name: "Back to Projects" })).toHaveAttribute("href", "/dashboard/projects");
   const card = page.locator(".pf-sp-profile");
-  const cardBox = await card.boundingBox();
-  expect(cardBox && Math.round(cardBox.width)).toBe(340);
-  // left column: profile card, then Activity; right column: Badges, then Projects
-  const activity = page.getByRole("region", { name: "Activity" });
-  const badges = page.getByRole("region", { name: "Track levels" });
-  const projects = page.getByRole("region", { name: "Projects" });
-  const [a, b, p] = await Promise.all([activity.boundingBox(), badges.boundingBox(), projects.boundingBox()]);
-  expect(a && a.y).toBeGreaterThan(cardBox ? cardBox.y + cardBox.height : 0);
-  expect(a && a.x).toBe(cardBox?.x);
-  expect(b && b.x).toBeGreaterThan(cardBox ? cardBox.x + cardBox.width : 0);
-  expect(p && p.y).toBeGreaterThan(b ? b.y + b.height : 0);
-  expect(b?.y).toBe(cardBox?.y);
-  await expectTrackLevels(badges);
+  const tabs = page.getByRole("navigation", { name: "Profile sections" });
+  await expect(tabs.getByRole("link")).toHaveText(["Overview", "Projects", "Activity", "Toolbelt"]);
+  await expect(tabs.getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
+  await expect(tabs.getByRole("link", { name: "Projects" })).toHaveAttribute("href", "/dashboard/profile?tab=projects");
+  // identity first, tabs under it, the open view under the tabs
+  const [c, t, b, p] = await Promise.all([card.boundingBox(), tabs.boundingBox(), page.getByRole("region", { name: "Track levels" }).boundingBox(), page.getByRole("region", { name: "Projects" }).boundingBox()]);
+  expect(t && c && t.y).toBeGreaterThan(c ? c.y + c.height - 1 : 0);
+  expect(b && t && b.y).toBeGreaterThan(t ? t.y : 0);
+  expect(p && b && p.y).toBeGreaterThan(b ? b.y : 0);
+  await expectTrackLevels(page.getByRole("region", { name: "Track levels" }));
+  await expect(page.getByRole("region", { name: "Activity" })).toHaveCount(0);
   await expect(page.getByText("No badges yet")).toHaveCount(0);
-  // balance, buttons; nothing Stasis does not have; no tabs, no old header or rail, no name or email
+  // balance and buttons; no name or email
   await expect(card.locator(".pf-sp-ore-label")).toHaveText("Ore");
   await expect(card.locator(".pf-sp-ore-figure")).toBeVisible();
   for (const gone of ["Top track", "Depth", "Joined"]) await expect(card.getByText(gone, { exact: true })).toHaveCount(0);
   await expect(page.getByText("Hours are self-reported")).toHaveCount(0);
   await expect(card.getByRole("button", { name: "Edit profile" })).toBeVisible();
   await expect(card.getByRole("button", { name: "Copy profile link" })).toBeVisible();
-  await expect(page.getByRole("tablist")).toHaveCount(0);
   await expect(page.getByText(/builder@loadout.test/)).toHaveCount(0);
   await expect(page.getByText("Test builder", { exact: true })).toHaveCount(0);
 });
 
-test("the old tab links go to the bare profile", async ({ page }) => {
-  for (const old of ["journal", "toolbelt"]) {
+test("each tab opens its own view and the address carries it; an unknown tab is the Overview", async ({ page }) => {
+  await page.goto("/dashboard/profile");
+  const tabs = page.getByRole("navigation", { name: "Profile sections" });
+  await tabs.getByRole("link", { name: "Activity" }).click();
+  await expect(page).toHaveURL(/\/dashboard\/profile\?tab=activity$/);
+  await expect(page.getByRole("region", { name: "Activity" })).toBeVisible({ timeout: 30000 });
+  await expect(tabs.getByRole("link", { name: "Activity" })).toHaveAttribute("aria-current", "page");
+  await tabs.getByRole("link", { name: "Toolbelt" }).click();
+  await expect(page).toHaveURL(/tab=toolbelt$/);
+  await expect(page.getByRole("region", { name: "Toolbelt" })).toBeVisible({ timeout: 30000 });
+  await tabs.getByRole("link", { name: "Projects" }).click();
+  await expect(page.getByRole("region", { name: "Projects" }).getByRole("link", { name: /Draft Radio/ })).toBeVisible({ timeout: 30000 });
+  await page.goto("/dashboard/profile?tab=nonsense");
+  await expect(page.getByRole("navigation", { name: "Profile sections" }).getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
+});
+
+test("the Toolbelt tab lists the confirmed tools a builder equips", async ({ page }) => {
+  await page.goto("/dashboard/builders/kestrel?tab=toolbelt");
+  const region = page.getByRole("region", { name: "Toolbelt" });
+  await expect(region).toBeVisible({ timeout: 30000 });
+  // kestrel equips juniper_dev's Tinyparse in the seed; if a seed changes, an honest empty state is the other valid view
+  const list = region.getByTestId("profile-tools");
+  if (await list.count()) await expect(list.getByRole("link").first()).toHaveAttribute("href", /\/dashboard\/explore\//);
+  else await expect(region.getByText("No tools equipped yet")).toBeVisible();
+});
+
+test("the old Journal tab link goes to the bare profile", async ({ page }) => {
+  for (const old of ["journal"]) {
     await page.goto(`/dashboard/profile?tab=${old}`);
     await expect(page).toHaveURL(/\/dashboard\/profile$/);
     await page.goto(`/dashboard/builders/juniper_dev?tab=${old}`);
@@ -84,11 +107,11 @@ test("Copy profile link copies the address and says Link copied! for two seconds
 });
 
 test("the Activity heatmap is 12 weeks with five levels, a legend and a dark tooltip", async ({ page }) => {
-  await page.goto("/dashboard/profile");
+  await page.goto("/dashboard/profile?tab=activity");
   const heatmap = page.locator(".pf-hm");
   await expect(heatmap).toBeVisible({ timeout: 30000 });
-  await expect(heatmap.getByRole("heading", { level: 2, name: "Activity" })).toBeVisible();
-  await expect(heatmap.getByText(/hrs$/)).toBeVisible();
+  await expect(page.getByRole("region", { name: "Activity" }).getByRole("heading", { level: 2, name: "Activity" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Activity" }).getByText(/hrs$/)).toBeVisible();
   await expect(heatmap.locator(".pf-hm-col")).toHaveCount(13); // the weekday column and 12 weeks (the run is 80 days)
   await expect(heatmap.locator(".pf-hm-day").filter({ hasText: /^(Mon|Wed|Fri)$/ })).toHaveCount(3);
   await expect(heatmap.locator(".pf-hm-month").filter({ hasText: /^[A-Z][a-z]{2}$/ }).first()).toBeVisible();
@@ -105,7 +128,7 @@ test("the Activity heatmap is 12 weeks with five levels, a legend and a dark too
 
 test("one heatmap square is the tab stop, the arrows move it, and the page does not scroll sideways on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/dashboard/profile");
+  await page.goto("/dashboard/profile?tab=activity");
   await expect(page.locator(".pf-hm-scroll")).toBeVisible({ timeout: 30000 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await expect(page.locator('button.pf-hm-cell[tabindex="0"]')).toHaveCount(1);
@@ -119,7 +142,7 @@ test("one heatmap square is the tab stop, the arrows move it, and the page does 
 
 test("project covers carry no depth chip and the Ore balance is never negative", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/dashboard/profile");
+  await page.goto("/dashboard/profile?tab=projects");
   await expect(page.locator(".pf-sp-ore-figure")).toBeVisible({ timeout: 30000 });
   await expect(page.locator(".pf-sp-grid .pf-core-depth")).toHaveCount(0);
   await expect(page.locator(".pf-sp-grid .pf-sp-foot").first()).toContainText("H approved");
@@ -147,7 +170,7 @@ test("Edit profile opens the dialog and saves the bio", async ({ page }) => {
 });
 
 test("the Projects card is one grid with no filter rows, and shows every project", async ({ page }) => {
-  await page.goto("/dashboard/profile");
+  await page.goto("/dashboard/profile?tab=projects");
   const panel = page.getByRole("region", { name: "Projects" });
   await expect(panel.getByText("Draft Radio")).toBeVisible({ timeout: 30000 });
   await expect(page.getByRole("navigation", { name: "Project status" })).toHaveCount(0);
@@ -160,8 +183,8 @@ test("a visitor sees the same cards and every project, but no private fields", a
   await page.goto("/dashboard/builders/juniper_dev");
   await expect(page.getByRole("heading", { level: 1, name: "juniper_dev" })).toBeVisible({ timeout: 30000 });
   await expect(page.getByRole("link", { name: "Back to Explore" })).toBeVisible();
-  await expect(page.getByRole("tablist")).toHaveCount(0);
-  for (const name of ["Activity", "Track levels", "Projects"]) await expect(page.getByRole("heading", { level: 2, name })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Profile sections" }).getByRole("link")).toHaveCount(4);
+  for (const name of ["Track levels", "Projects"]) await expect(page.getByRole("heading", { level: 2, name })).toBeVisible();
   await expect(page.getByRole("heading", { level: 2, name: "Loadout" })).toHaveCount(0);
   await expectTrackLevels(page.getByRole("region", { name: "Track levels" }));
   // the Ore balance is public (as in Stasis); the pending line is for the owner only
@@ -177,6 +200,7 @@ test("a visitor sees the same cards and every project, but no private fields", a
   await expect(page.getByRole("button", { name: "Copy profile link" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Pin to profile|Unpin|Hide from profile/ })).toHaveCount(0);
   // every project is public, drafts included: listed, and every card opens its public page
+  await page.goto("/dashboard/builders/juniper_dev?tab=projects");
   const panel = page.getByRole("region", { name: "Projects" });
   await expect(panel.getByText("Notebook Sync")).toBeVisible();
   await expect(panel.getByRole("link", { name: /Notebook Sync/ })).toHaveAttribute("href", /\/dashboard\/explore\/seed-notebook-sync$/);
@@ -219,7 +243,7 @@ test("a builder without a handle is asked to choose one and the dialog explains 
   await expect(page.getByRole("heading", { level: 1, name: "Your profile" })).toBeVisible({ timeout: 30000 });
   await expect(page.getByRole("heading", { level: 2, name: "Choose a handle" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Edit profile" })).toHaveCount(0);
-  await page.locator(".pf-next").getByRole("button", { name: "Choose a handle" }).click();
+  await page.locator(".pf-pr-next").getByRole("button", { name: "Choose a handle" }).click();
   const dialog = page.getByRole("dialog", { name: "Choose a handle" });
   await expect(dialog).toBeVisible();
   const handle = dialog.getByRole("textbox", { name: "Handle" });
@@ -260,7 +284,7 @@ test("saving the profile closes the dialog, says so and puts focus on the headin
 });
 
 test("the profile has no Pin control; a pinned project shows a pin glyph, and Pin and Unpin run in the project Settings tab", async ({ page }) => {
-  await page.goto("/dashboard/profile");
+  await page.goto("/dashboard/profile?tab=projects");
   const panel = page.getByRole("region", { name: "Projects" });
   await expect(panel.getByRole("link", { name: /Cable Tidy/ })).toBeVisible({ timeout: 30000 });
   await expect(page.getByRole("button", { name: /^(Pin to profile|Unpin)$/ })).toHaveCount(0);
@@ -326,7 +350,7 @@ test("the Explore detail links the builder, lists users and the tools a project 
   await expect(page.getByRole("link", { name: /github\.com\/example-handle\/tinyparse/ })).toHaveAttribute("rel", "noopener noreferrer");
   await expect(page.getByTestId("project-used-by").getByRole("link", { name: "kestrel" })).toBeVisible();
   await page.goto("/dashboard/explore/seed-orbit-sim");
-  const tools = page.getByRole("heading", { level: 2, name: "Toolbelt" }).locator("..");
+  const tools = page.getByRole("region", { name: "Toolbelt" });
   await expect(tools.getByRole("link", { name: "Tinyparse" })).toBeVisible();
   await expect(tools).toContainText("by juniper_dev");
   await expect(tools).toContainText("src/config/load.ts");
@@ -339,13 +363,13 @@ test("the Explore detail links the builder, lists users and the tools a project 
 
 test("Settings shows the handle and links to the profile", async ({ page }) => {
   await page.goto("/dashboard/settings");
-  await expect(page.locator(".pf-facts-account")).toContainText("test_builder", { timeout: 30000 });
+  await expect(page.locator(".sa-account")).toContainText("test_builder", { timeout: 30000 });
   await page.getByRole("link", { name: "Edit profile" }).click();
   await expect(page).toHaveURL(/\/dashboard\/profile$/);
 });
 
 for (const [width, height] of [[390, 844], [1440, 900]] as const) {
-  for (const path of ["/dashboard/profile", "/dashboard/builders/pixel-fox", "/dashboard/explore/seed-tinyparse"]) {
+  for (const path of ["/dashboard/profile", "/dashboard/profile?tab=projects", "/dashboard/profile?tab=activity", "/dashboard/profile?tab=toolbelt", "/dashboard/builders/pixel-fox", "/dashboard/explore/seed-tinyparse"]) {
     test(`axe finds nothing on ${path} at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height });
       await page.emulateMedia({ reducedMotion: "reduce" });

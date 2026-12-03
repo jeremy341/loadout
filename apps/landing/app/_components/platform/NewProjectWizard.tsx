@@ -4,6 +4,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useActionState, useCallback, useEffect, useReducer, useRef, useState, type KeyboardEvent } from "react";
 import { TRACK_BUILDS } from "@/app/_components/home/tracks-data";
+import { Button } from "@/components/ui/Button";
+import { Callout } from "@/components/ui/Callout";
+import { Input, Textarea } from "@/components/ui/Field";
+import { InlineError } from "@/components/ui/InlineError";
 import { createProject, type FormState } from "@/lib/platform/actions";
 import { checkLinkUrl } from "@/lib/platform/profile";
 import { kindOfTrack, PROJECT_DESCRIPTION_MAX, PROJECT_TITLE_MAX, SOFTWARE_TRACKS, type ProjectField, type ProjectKind } from "@/lib/platform/projects";
@@ -18,9 +22,12 @@ import {
   WIZARD_STEPS,
   type WizardDraft,
 } from "@/lib/platform/wizard";
+import { readMemory, rememberedChoice, rememberTrack } from "@/lib/platform/wizard-memory";
 import { HackatimeProjects, type HackatimeProject } from "./HackatimeProjects";
+import { NewProjectCompact } from "./NewProjectCompact";
 import { PfModal } from "./PfModal";
 import { ProjectPreviewCard } from "./ProjectPreviewCard";
+import { TrackIcon } from "./TrackIcon";
 import "./wizard.css";
 
 const STORAGE_KEY = "loadout-new-project";
@@ -29,18 +36,6 @@ const HACKATIME_PROJECTS: readonly HackatimeProject[] = [];
 const idle: FormState = { status: "idle" };
 const DESCRIPTION_SHIP_MIN = 40;
 
-// Small marks for the two kind cards and the Next arrow (brief .ulpi/design/wizard-focus-layout.md). Hand drawn on a pixel grid,
-// square ends, decoration only: the card name and the button label carry the meaning.
-const SOFTWARE_ICON = (
-  <svg viewBox="0 0 16 12" width="24" height="18" fill="currentColor" focusable="false">
-    <path d="M5 1h2v1H5zM4 2h2v1H4zM3 3h2v1H3zM2 4h2v1H2zM1 5h2v1H1zM1 6h2v1H1zM2 7h2v1H2zM3 8h2v1H3zM4 9h2v1H4zM5 10h2v1H5zM9 1h2v1H9zM10 2h2v1h-2zM11 3h2v1h-2zM12 4h2v1h-2zM13 5h2v1h-2zM13 6h2v1h-2zM12 7h2v1h-2zM11 8h2v1h-2zM10 9h2v1h-2zM9 10h2v1H9z" />
-  </svg>
-);
-const HARDWARE_ICON = (
-  <svg viewBox="0 0 12 12" width="20" height="20" fill="currentColor" focusable="false">
-    <path d="M3 3h6v6H3zm1 1v4h4V4zM5 5h2v2H5zM4 0h1v2H4zM7 0h1v2H7zM4 10h1v2H4zM7 10h1v2H7zM0 4h2v1H0zM0 7h2v1H0zM10 4h2v1h-2zM10 7h2v1h-2z" fillRule="evenodd" />
-  </svg>
-);
 const NEXT_ARROW = (
   <svg viewBox="0 0 12 12" width="14" height="14" fill="currentColor" aria-hidden="true" focusable="false">
     <path d="M1 5h8v2H1zM7 3h1v1H7zM8 4h1v1H8zM9 5h1v2H9zM8 7h1v1H8zM7 8h1v1H7z" />
@@ -118,14 +113,11 @@ function savedStep(text: string | null, draft: WizardDraft): number {
 
 // The five step creation page (design brief .ulpi/design/redesign-phase-2-wizard.md). All state is one reducer; the project is
 // posted once, at step 5. The server checks everything again (checkProjectInput), so the client never decides alone.
-export function NewProjectWizard() {
+function StepsWizard() {
   const router = useRouter();
   const [draft, dispatch] = useReducer(reduce, EMPTY_DRAFT);
   const [step, setStep] = useState(0);
   const [kindPick, setKindPick] = useState<ProjectKind | null>(null);
-  // The kind just picked, for the lock-in effect. It clears itself, so a restored draft or a re-render never replays it.
-  const [burst, setBurst] = useState<string | null>(null);
-  const burstTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [sparkIndex, setSparkIndex] = useState(0);
   const [undo, setUndo] = useState<string | null>(null);
@@ -146,14 +138,11 @@ export function NewProjectWizard() {
   const softwareRef = useRef(false);
   const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(
-    () => () => {
-      if (burstTimer.current) clearTimeout(burstTimer.current);
-    },
-    [],
-  );
-
-  const [state, action, pending] = useActionState(async (previous: FormState, data: FormData) => createProject(previous, data), idle);
+  const [state, action, pending] = useActionState(async (previous: FormState, data: FormData) => {
+    const result = await createProject(previous, data);
+    if (result.status === "saved") rememberTrack(String(data.get("track") ?? ""));
+    return result;
+  }, idle);
 
   // A saved draft comes back after a refresh. It is read after mount so the server and first client render agree.
   useEffect(() => {
@@ -254,21 +243,12 @@ export function NewProjectWizard() {
     go(step + 1);
   };
 
-  // The lock-in effect for a tile. It clears itself, so a re-render never replays it.
-  const flash = (id: string) => {
-    setBurst(id);
-    if (burstTimer.current) clearTimeout(burstTimer.current);
-    burstTimer.current = setTimeout(() => setBurst(null), 900);
-  };
-
   const pickTrack = (name: string) => {
     set("track", name);
-    flash(name);
   };
 
   const pickKind = (value: ProjectKind) => {
     setKindPick(value);
-    flash(value);
     setSparkIndex(0);
     if (value === "hardware") set("track", "Hardware");
     else if (!(SOFTWARE_TRACKS as readonly string[]).includes(draft.track)) set("track", "");
@@ -328,7 +308,7 @@ export function NewProjectWizard() {
   };
 
   return (
-    <form className="pf-wiz" action={action} noValidate onKeyDown={onKeyDown}>
+    <form className="pf-wiz" data-focus-width="creation" data-step={stepKey} action={action} noValidate onKeyDown={onKeyDown}>
       <input type="hidden" name="track" value={draft.track} />
       <input type="hidden" name="description" value={draft.description} />
       <input type="hidden" name="title" value={draft.title} />
@@ -336,6 +316,10 @@ export function NewProjectWizard() {
       <input type="hidden" name="demoUrl" value={draft.demoUrl} />
 
       <div className="pf-wiz-top">
+        <div>
+          <p className="pf-wiz-page-label">New project</p>
+          <p className="pf-wiz-intro">Build something of your own.</p>
+        </div>
         <Link
           className="pf-wiz-close"
           aria-label="Close"
@@ -352,14 +336,16 @@ export function NewProjectWizard() {
       </div>
 
       {restored ? (
-        <div className="pf-hint pf-wiz-notice" role="status">
-          <span>Your draft from earlier in this session was restored.</span>{" "}
-          <button type="button" className="pf-btn" onClick={startOver}>Start over</button>{" "}
-          <button type="button" className="pf-btn" onClick={() => setRestored(false)}>Dismiss</button>
-        </div>
+        <Callout tone="info" title="Draft restored" live className="pf-wiz-callout">
+          <p>Your draft from earlier in this session was restored.</p>
+          <div className="pf-wiz-callout-actions">
+            <Button variant="ghost" onClick={startOver}>Start over</Button>
+            <Button variant="ghost" onClick={() => setRestored(false)}>Dismiss</Button>
+          </div>
+        </Callout>
       ) : null}
 
-      <ol className="pf-wiz-steps" aria-label="Steps" style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}>
+      <ol className="pf-wiz-steps" aria-label="Steps">
         {steps.map((item, index) => (
           <li key={item.key}>
             <button
@@ -380,32 +366,32 @@ export function NewProjectWizard() {
         ))}
       </ol>
 
-      <div className="pf-wiz-body" key={step} data-step={stepKey}>
-        <h1 className="pf-wiz-h1" ref={heading} tabIndex={-1}>{current.heading}</h1>
+      <div className="pf-wiz-workspace">
+      <div className="pf-wiz-body pf-paper" key={step} data-step={stepKey}>
+        <p className="pf-wiz-position">Step {step + 1} of {steps.length}</p>
+        <h1 className="pf-wiz-h1 pf-z-title" ref={heading} tabIndex={-1}>{current.heading}</h1>
 
         {stepKey === "kind" ? (
           <div className="pf-wiz-pane">
             <fieldset className="pf-choices pf-wiz-kinds" aria-describedby="wiz-next-hint wiz-track-error">
               <legend className="pf-sr">Kind</legend>
               <div className="pf-choice-grid">
-                <label className="pf-choice pf-wiz-kind" data-burst={burst === "software" ? "true" : undefined}>
+                <label className="pf-choice pf-wiz-kind">
                   <input type="radio" name="kind" value="software" checked={kind === "software"} onChange={() => pickKind("software")} />
-                  <span className="pf-wiz-burst" aria-hidden="true" />
-                  <span className="pf-wiz-icon" aria-hidden="true">{SOFTWARE_ICON}</span>
+                  <span className="pf-wiz-choice-art pf-z-ornament" aria-hidden="true"><TrackIcon track="Tools" large /></span>
                   <span className="pf-choice-name">Software</span>
                   <span className="pf-hint">Tools, systems and compute: command line tools, servers, databases, machine learning.</span>
                 </label>
-                <label className="pf-choice pf-wiz-kind" data-burst={burst === "hardware" ? "true" : undefined}>
+                <label className="pf-choice pf-wiz-kind">
                   <input type="radio" name="kind" value="hardware" checked={kind === "hardware"} onChange={() => pickKind("hardware")} />
-                  <span className="pf-wiz-burst" aria-hidden="true" />
-                  <span className="pf-wiz-icon" aria-hidden="true">{HARDWARE_ICON}</span>
+                  <span className="pf-wiz-choice-art pf-z-ornament" aria-hidden="true"><TrackIcon track="Hardware" large /></span>
                   <span className="pf-choice-name">Hardware</span>
                   <span className="pf-hint">Circuits, boards, robots: anything you can hold in your hand.</span>
                 </label>
               </div>
             </fieldset>
             {!kind && !errors.track ? <p className="pf-hint" id="wiz-next-hint">Pick one to continue.</p> : null}
-            <div id="wiz-track-error" aria-live="polite">{stepKey === "kind" && errors.track ? <p className="pf-error">{errors.track}</p> : null}</div>
+            <InlineError id="wiz-track-error">{stepKey === "kind" ? errors.track : null}</InlineError>
           </div>
         ) : null}
 
@@ -416,9 +402,9 @@ export function NewProjectWizard() {
               <legend className="pf-sr">Track</legend>
               <div className="pf-choice-grid pf-wiz-track-grid">
                 {TRACK_BUILDS.filter((build) => isSoftwareTrack(build.name)).map((build) => (
-                  <label className="pf-choice pf-wiz-kind" data-track={build.name.toLowerCase()} data-burst={burst === build.name ? "true" : undefined} key={build.name}>
+                  <label className="pf-choice pf-wiz-kind" data-track={build.name.toLowerCase()} key={build.name}>
                     <input type="radio" name="track-pick" value={build.name} checked={draft.track === build.name} onChange={() => pickTrack(build.name)} />
-                    <span className="pf-wiz-burst" aria-hidden="true" />
+                    <span className="pf-wiz-choice-art pf-z-ornament" aria-hidden="true"><TrackIcon track={build.name} large /></span>
                     <span className="pf-choice-name">{build.name}</span>
                     <span className="pf-hint">{build.text}</span>
                   </label>
@@ -426,7 +412,7 @@ export function NewProjectWizard() {
               </div>
             </fieldset>
             {!isSoftwareTrack(draft.track) && !errors.track ? <p className="pf-hint" id="wiz-next-hint">Pick a track to continue.</p> : null}
-            <div id="wiz-track-error" aria-live="polite">{errors.track ? <p className="pf-error">{errors.track}</p> : null}</div>
+            <InlineError id="wiz-track-error">{errors.track}</InlineError>
           </div>
         ) : null}
 
@@ -435,9 +421,9 @@ export function NewProjectWizard() {
             <p className="pf-wiz-sub">It does not have to be big, clever or finished. Just something you would enjoy building. A sentence or two is plenty.</p>
             <div className="pf-field">
               <label htmlFor={FIELD_ID.description} className="pf-sr">Your idea</label>
-              <textarea
+              <Textarea
                 id={FIELD_ID.description}
-                className="pf-textarea pf-wiz-idea"
+                className="pf-wiz-idea"
                 rows={4}
                 maxLength={PROJECT_DESCRIPTION_MAX}
                 placeholder={kind === "hardware" ? "A board that..." : "A command line tool that..."}
@@ -450,20 +436,20 @@ export function NewProjectWizard() {
                 aria-describedby="wiz-description-help wiz-description-error"
               />
               <div className="pf-wiz-meta">
-                <span className="pf-hint" id="wiz-description-help">
-                  {trimmedLength > 0 && trimmedLength < DESCRIPTION_SHIP_MIN
+                <span className="pf-hint pf-wiz-description-help" id="wiz-description-help" data-reserve={`Add a bit more before you ship: ${DESCRIPTION_SHIP_MIN} characters is the minimum.`}>
+                  <span>{trimmedLength > 0 && trimmedLength < DESCRIPTION_SHIP_MIN
                     ? `Add a bit more before you ship: ${DESCRIPTION_SHIP_MIN} characters is the minimum.`
-                    : "At least 10 characters."}
+                    : "At least 10 characters."}</span>
                 </span>
                 <span className="pf-hint pf-wiz-count">{draft.description.length} / {PROJECT_DESCRIPTION_MAX}</span>
               </div>
-              <div id="wiz-description-error" aria-live="polite">{errors.description ? <p className="pf-error">{errors.description}</p> : null}</div>
+              <InlineError id="wiz-description-error">{errors.description}</InlineError>
             </div>
 
             <div className="pf-wiz-sparks">
               <div className="pf-wiz-sparks-head">
                 <h2>Need a spark?</h2>
-                <button type="button" className="pf-btn pf-wiz-more" onClick={() => setSparkIndex((index) => index + 1)}>More ideas</button>
+                <Button variant="ghost" className="pf-wiz-more" onClick={() => setSparkIndex((index) => index + 1)}>More ideas</Button>
               </div>
               <ul>
                 {sparks.map((line) => (
@@ -495,9 +481,9 @@ export function NewProjectWizard() {
             <p className="pf-wiz-sub">A working title is fine. You can rename it any time.</p>
             <div className="pf-field">
               <label htmlFor={FIELD_ID.title} className="pf-sr">Project name</label>
-              <input
+              <Input
                 id={FIELD_ID.title}
-                className="pf-input pf-wiz-title"
+                className="pf-wiz-title"
                 type="text"
                 maxLength={PROJECT_TITLE_MAX}
                 placeholder="untitled"
@@ -510,10 +496,7 @@ export function NewProjectWizard() {
                 <span className="pf-hint" id="wiz-title-help">Up to {PROJECT_TITLE_MAX} characters.</span>
                 <span className="pf-hint pf-wiz-count">{draft.title.length} / {PROJECT_TITLE_MAX}</span>
               </div>
-              <div id="wiz-title-error" aria-live="polite">{errors.title ? <p className="pf-error">{errors.title}</p> : null}</div>
-            </div>
-            <div className="pf-wiz-preview-wrap">
-              <ProjectPreviewCard title={draft.title} description={draft.description} track={draft.track} />
+              <InlineError id="wiz-title-error">{errors.title}</InlineError>
             </div>
             <p className="pf-hint pf-wiz-notice">Every project is public, including drafts and journals. Do not put personal details in them.</p>
           </div>
@@ -525,9 +508,8 @@ export function NewProjectWizard() {
             <div className="pf-wiz-links">
               <div className="pf-field">
                 <label htmlFor={FIELD_ID.repoUrl}>Source address</label>
-                <input
+                <Input
                   id={FIELD_ID.repoUrl}
-                  className="pf-input"
                   type="text"
                   inputMode="url"
                   autoComplete="off"
@@ -538,13 +520,12 @@ export function NewProjectWizard() {
                   aria-invalid={errors.repoUrl ? true : undefined}
                   aria-describedby="wiz-repo-url-error"
                 />
-                <div id="wiz-repo-url-error" aria-live="polite">{errors.repoUrl ? <p className="pf-error">{errors.repoUrl}</p> : null}</div>
+                <InlineError id="wiz-repo-url-error">{errors.repoUrl}</InlineError>
               </div>
               <div className="pf-field">
                 <label htmlFor={FIELD_ID.demoUrl}>Demo address</label>
-                <input
+                <Input
                   id={FIELD_ID.demoUrl}
-                  className="pf-input"
                   type="text"
                   inputMode="url"
                   autoComplete="off"
@@ -555,7 +536,7 @@ export function NewProjectWizard() {
                   aria-invalid={errors.demoUrl ? true : undefined}
                   aria-describedby="wiz-demo-url-error"
                 />
-                <div id="wiz-demo-url-error" aria-live="polite">{errors.demoUrl ? <p className="pf-error">{errors.demoUrl}</p> : null}</div>
+                <InlineError id="wiz-demo-url-error">{errors.demoUrl}</InlineError>
               </div>
             </div>
             {kind === "hardware" ? (
@@ -565,9 +546,9 @@ export function NewProjectWizard() {
                 </div>
                 <p className="pf-conn-reason">Hardware projects use a Lapse recording. You will link it in your journal entry.</p>
                 <div className="pf-conn-body">
-                  <a className="pf-btn" href="https://lapse.hackclub.com" target="_blank" rel="noopener noreferrer">
+                  <Button href="https://lapse.hackclub.com" target="_blank" rel="noopener noreferrer">
                     Open Lapse
-                  </a>
+                  </Button>
                 </div>
               </div>
             ) : (
@@ -578,16 +559,31 @@ export function NewProjectWizard() {
 
         {stepKey === "review" ? (
           <div className="pf-wiz-pane pf-wiz-review">
-            <ProjectPreviewCard title={draft.title} description={draft.description} track={draft.track} />
+            <p className="pf-wiz-sub">Check your project. Use the steps above to change anything.</p>
+            <dl className="pf-wiz-summary">
+              <div><dt>Project name</dt><dd>{draft.title}</dd></div>
+              <div><dt>Track</dt><dd className="pf-wiz-summary-track"><span className="pf-z-ornament" aria-hidden="true"><TrackIcon track={draft.track} /></span>{draft.track}</dd></div>
+              <div><dt>Your idea</dt><dd>{draft.description}</dd></div>
+              <div><dt>Source address</dt><dd>{draft.repoUrl.trim() || "Not added"}</dd></div>
+              <div><dt>Demo address</dt><dd>{draft.demoUrl.trim() || "Not added"}</dd></div>
+            </dl>
+            <p className="pf-wiz-public">Every project is public, including drafts and journals. Do not put personal details in them.</p>
           </div>
         ) : null}
       </div>
 
-      <div aria-live="polite" className="pf-wiz-server">{serverMessage ? <p className="pf-error" role="alert">{serverMessage}</p> : null}</div>
+      <aside className="pf-wiz-draft" aria-label="Project preview">
+        <h2 className="pf-z-heading">Your project</h2>
+        <ProjectPreviewCard title={draft.title} description={draft.description} track={draft.track} />
+        <p className="pf-wiz-preview-note">{stepKey === "review" ? "Nothing is created until you choose Create project." : "Your card takes shape as you go."}</p>
+      </aside>
+
+      <div className="pf-wiz-footer">
+      {serverMessage ? <Callout tone="error" live className="pf-wiz-server">{serverMessage}</Callout> : null}
 
       <div className="pf-wiz-bar">
         {step > 0 ? (
-          <button type="button" className="pf-btn pf-wiz-back" onClick={() => go(step - 1)}>Back</button>
+          <Button className="pf-wiz-back" onClick={() => go(step - 1)}>Back</Button>
         ) : (
           <span />
         )}
@@ -595,33 +591,50 @@ export function NewProjectWizard() {
             the click on Next at step 4 would turn into a submit while the browser was still handling it. */}
         {step < steps.length - 1 ? (
           // aria-disabled instead of disabled: the button stays focusable and a press says what is missing and moves focus to it.
-          <button
+          <Button
             key="next"
-            type="button"
-            className="pf-btn pri"
+            variant="primary"
             onClick={next}
             aria-disabled={stepKey !== "links" && problemAt(steps, step, draft, kind) !== null ? true : undefined}
             aria-describedby={(stepKey === "kind" || stepKey === "track") && problemAt(steps, step, draft, kind) ? "wiz-next-hint" : undefined}
           >
             {stepKey === "links" && !hasLinks ? "Skip" : "Next"}
             {NEXT_ARROW}
-          </button>
+          </Button>
         ) : (
-          <button key="create" type="submit" className="pf-btn pri" disabled={pending || done}>
-            {pending || done ? "Creating" : "Create project"}
-          </button>
+          <Button key="create" type="submit" variant="primary" loading={pending || done} loadingLabel="Creating">
+            Create project
+          </Button>
         )}
+      </div>
+
+      </div>
       </div>
 
       <PfModal open={leaving} onClose={() => setLeaving(false)} title="Leave without creating?" size="confirm" closeButton={false} initialFocus="button[data-stay]">
         <div className="pf-wiz-leave">
           <p>Leave without creating? Nothing is saved.</p>
           <div className="pf-wiz-leave-actions">
-            <button type="button" className="pf-btn" data-stay onClick={() => setLeaving(false)}>Stay</button>
-            <button type="button" className="pf-btn pri" onClick={leave}>Leave</button>
+            <Button data-stay onClick={() => setLeaving(false)}>Stay</Button>
+            <Button variant="primary" onClick={leave}>Leave</Button>
           </div>
         </div>
       </PfModal>
     </form>
   );
+}
+
+// The New project page. A builder with a project made in this browser gets one compact page with the kind and track already chosen; a
+// first project, or any browser where storage is blocked, gets the explanatory steps. The server renders the steps (it cannot read
+// localStorage), and a returning builder's browser swaps to the compact page once, as soon as the page is interactive. The memory is
+// read once per visit: writing it after a project is created must not swap the page away while it navigates.
+export function NewProjectWizard() {
+  const [remembered, setRemembered] = useState<string | null>(null);
+  useEffect(() => {
+    // Reading localStorage has to wait for the browser, so it can only happen here.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setRemembered(readMemory());
+  }, []);
+  const choice = rememberedChoice(remembered);
+  return choice ? <NewProjectCompact choice={choice} /> : <StepsWizard />;
 }

@@ -2,6 +2,11 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/Button";
+import { Callout } from "@/components/ui/Callout";
+import { Input } from "@/components/ui/Field";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { Status } from "@/components/ui/Status";
 import { reviewQueueHref } from "@/lib/platform/nav";
 
 type QueueKind = "software" | "hardware";
@@ -19,6 +24,10 @@ function matches(row: Row, search: string) {
   return String(row.id) === term || row.name.toLowerCase().includes(term) || row.owner_name?.toLowerCase().includes(term);
 }
 
+function updatedAt(iso: string) {
+  return new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "UTC", hour12: false });
+}
+
 function waitTime(start: string, now: string) {
   const hours = Math.max(0, Math.floor((Date.parse(now) - Date.parse(start)) / 3_600_000));
   if (hours === 0) return "Under 1 hour";
@@ -27,49 +36,27 @@ function waitTime(start: string, now: string) {
   return rest ? `${Math.floor(hours / 24)}d ${rest}h` : `${Math.floor(hours / 24)}d`;
 }
 
-function QueueRows({ rows, now, empty }: { rows: { row: Row; position?: number }[]; now: string; empty: string }) {
-  if (!rows.length) return <p className="pf-rq-empty">{empty}</p>;
-  return (
-    <ol className="pf-rq-rows">
-      {rows.map(({ row, position }) => (
-        <li key={row.id}>
-          {position ? <span className="pf-rq-position" aria-label={`Position ${position}`}>#{position}</span> : null}
-          <div>
-            <strong>{row.name}</strong>
-            <small>#{row.id}{row.owner_name ? ` · @${row.owner_name}` : ""}{row.project_type ? ` · ${row.project_type}` : ""}</small>
-          </div>
-          <div className="pf-rq-wait">
-            <strong>{waitTime(row.wait_start, now)}</strong>
-            <small>Shipped {new Date(row.shipped_at).toLocaleDateString(undefined, { day: "numeric", month: "short" })}</small>
-          </div>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-export function ReviewQueue({ initialSearch, initialQueue, visitor = false }: { initialSearch: string; initialQueue: QueueKind; visitor?: boolean }) {
+export function ReviewQueue({ initialSearch, visitor = false }: { initialSearch: string; visitor?: boolean }) {
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [offline, setOffline] = useState(false);
   const [search, setSearch] = useState(initialSearch);
-  const [kind, setKind] = useState(initialQueue);
   const [copyStatus, setCopyStatus] = useState("");
-  const input = useRef<HTMLInputElement>(null);
   const baseline = useRef(new Map<string, number | null>());
   const [movement, setMovement] = useState<{ key: string; text: string }>();
   const term = search.trim();
-  const queue = snapshot?.queues[kind];
-  const waiting = queue?.waiting.map((row, index) => ({ row, position: index + 1 })).filter(({ row }) => matches(row, term)) ?? [];
-  const final = queue?.final_checks.filter((row) => matches(row, term)) ?? [];
-  const other = kind === "software" ? "hardware" : "software";
-  const otherQueue = snapshot?.queues[other];
-  const inOther = otherQueue && [...otherQueue.waiting, ...otherQueue.final_checks].some((row) => matches(row, term));
-  const result = term && waiting.length === 1 ? waiting[0] : undefined;
+  // The search looks in both queues, so there is no queue to pick: the result says which one the project is in.
+  const hits = (["software", "hardware"] as const).flatMap((queueKind) => {
+    const waitingRows = snapshot?.queues[queueKind].waiting ?? [];
+    return waitingRows.map((row, index) => ({ kind: queueKind, row, position: index + 1, length: waitingRows.length })).filter(({ row }) => matches(row, term));
+  });
+  const final = (["software", "hardware"] as const).flatMap((queueKind) => snapshot?.queues[queueKind].final_checks.filter((row) => matches(row, term)) ?? []);
+  const result = term && hits.length === 1 ? hits[0] : undefined;
+  const kind = result?.kind ?? "software";
   const generatedAt = snapshot?.generated_at;
   const resultId = result?.row.id;
   const position = result?.position;
   const resultKey = resultId === undefined ? "" : `${kind}:${resultId}`;
-  const shareId = resultId ?? (term && !waiting.length && final.length === 1 ? final[0].id : undefined);
+  const shareId = resultId ?? (term && !hits.length && final.length === 1 ? final[0].id : undefined);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -103,7 +90,7 @@ export function ReviewQueue({ initialSearch, initialQueue, visitor = false }: { 
       if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented) return;
       if (event.target instanceof HTMLElement && (event.target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(event.target.tagName))) return;
       event.preventDefault();
-      input.current?.focus();
+      document.getElementById("review-queue-search")?.focus();
     };
     document.addEventListener("keydown", focusSearch);
     return () => document.removeEventListener("keydown", focusSearch);
@@ -141,69 +128,124 @@ export function ReviewQueue({ initialSearch, initialQueue, visitor = false }: { 
     }
   }
 
+  function retryQueue() {
+    const url = new URL(window.location.href);
+    if (search) url.searchParams.set("q", search);
+    else url.searchParams.delete("q");
+    window.location.assign(url.href);
+  }
+
   const software = snapshot?.queues.software.waiting.length ?? 0;
   const hardware = snapshot?.queues.hardware.waiting.length ?? 0;
   const checked = snapshot ? snapshot.queues.software.final_checks.length + snapshot.queues.hardware.final_checks.length : 0;
   const total = software + hardware + checked;
-  const status = offline ? (snapshot ? "Refresh unavailable. Showing the last loaded positions." : "The queue is unavailable. Refresh to try again.") : snapshot ? "Live · refreshes every 2 minutes" : "Loading queue…";
+  const firstReviews = [
+    { label: "Software", count: software },
+    { label: "Hardware", count: hardware },
+  ];
+  const status = snapshot ? "Live. Refreshes every 2 minutes." : "Loading queue…";
 
   return (
     <article className="pf-rq">
-      <header className="pf-rq-head">
-        <h1>Review Queue</h1>
-        <p role="status">{status}</p>
-      </header>
-      <section className="pf-rq-find" aria-labelledby="review-search">
-        <h2 id="review-search"><label htmlFor="review-queue-search">Find your project</label></h2>
-        <input className="pf-explore-input" id="review-queue-search" ref={input} type="search" value={search} aria-describedby="review-search-hint"
+      <PageHeader title="Review Queue" lead="Find a project and see where it stands in review." />
+      {offline ? (
+        <Callout tone={snapshot ? "warning" : "error"} live>
+          <div className="pf-rq-unavailable">
+            <span>{snapshot ? "Refresh unavailable. Showing the last loaded positions." : "The queue is unavailable. Refresh to try again."}</span>
+            <Button onClick={retryQueue}>Try again</Button>
+          </div>
+        </Callout>
+      ) : (
+        <p className="pf-rq-live" role="status">{status}</p>
+      )}
+      <section className="pf-rq-find pf-paper" aria-labelledby="review-search">
+        <div className="pf-rq-find-head">
+          <h2 id="review-search" className="pf-z-heading"><label htmlFor="review-queue-search">Find your project</label></h2>
+          <kbd className="pf-rq-key" aria-hidden="true">/</kbd>
+        </div>
+        <Input id="review-queue-search" type="search" value={search} aria-describedby="review-search-hint"
           placeholder="Search projects" onChange={(event) => { setSearch(event.target.value); setCopyStatus(""); }}
           onKeyDown={(event) => { if (event.key === "Escape") { setSearch(""); setCopyStatus(""); } }} />
         <p className="pf-rq-hint" id="review-search-hint">Search by project name, builder handle or #ID. Press / to jump here.</p>
-        {term && snapshot ? (
-          <div className="pf-rq-result">
-            <div aria-live="polite">
-              {result && queue ? <>
-                <strong>#{result.position} of {queue.waiting.length} in the {kind} queue</strong>
-                <p>{waitTime(result.row.wait_start, snapshot.generated_at)} waiting · {result.position - 1} ahead</p>
-                {movement?.key === resultKey ? <p>{movement.text}</p> : null}
-                <progress aria-label="Position in queue" value={result.position} max={queue.waiting.length} />
-              </> : waiting.length > 1 ? <strong>{waiting.length} projects match</strong>
-                : final.length ? <strong>Passed first review · awaiting final checks</strong>
-                  : <strong>{inOther ? `Found in the ${other} queue` : "No matching project in the queue"}</strong>}
+        <div aria-live="polite" aria-atomic="true">
+          {term ? (
+            <div className="pf-rq-result" data-state={!snapshot ? (offline ? "error" : "loading") : result || final.length ? "found" : "empty"}>
+              {!snapshot ? (
+                <div className="pf-rq-result-body">
+                  <strong>{offline ? "Search is unavailable" : "Looking for your project…"}</strong>
+                  <p>{offline ? "Your search is kept here. Try loading the queue again." : "Queue positions are loading."}</p>
+                </div>
+              ) : result ? (
+                <div className="pf-rq-result-body">
+                  <Status status="submitted" />
+                  <strong className="pf-rq-position"><span className="pf-z-figure">#{result.position}</span>{" "}<span>of {result.length} in the {kind} queue</span></strong>
+                  <p>{waitTime(result.row.wait_start, snapshot.generated_at)} waiting, {result.position - 1} ahead</p>
+                  {movement?.key === resultKey ? <p className="pf-rq-hint">{movement.text}</p> : null}
+                  <progress aria-label="Position in queue" value={result.position} max={result.length} />
+                </div>
+              ) : hits.length > 1 ? (
+                <div className="pf-rq-result-body">
+                  <strong>{hits.length} projects match</strong>
+                  <p>Use an exact #ID to narrow your search.</p>
+                </div>
+              ) : final.length ? (
+                <div className="pf-rq-result-body">
+                  <Status status="second-pass" />
+                  <strong>Passed first review, awaiting final checks</strong>
+                  <p>{final.length === 1 ? "This project is past the first-review queue." : "Matching projects are past the first-review queue."}</p>
+                </div>
+              ) : (
+                <div className="pf-rq-result-body">
+                  <strong>No matching project in the queue</strong>
+                  <p>Try a project name, builder handle or exact #ID.</p>
+                </div>
+              )}
+              {shareId !== undefined ? <Button onClick={() => void copyLink(shareId)}>Copy link</Button> : null}
             </div>
-            {shareId !== undefined ? <button type="button" className="pf-btn" onClick={() => void copyLink(shareId)}>Copy link</button> : null}
-            {inOther && !waiting.length && !final.length ? <button type="button" className="pf-btn" onClick={() => { setKind(other); setCopyStatus(""); }}>Show {other} queue</button> : null}
-            <span className="pf-sr" role="status">{copyStatus}</span>
-          </div>
-        ) : null}
+          ) : null}
+        </div>
+        <p className={copyStatus ? "pf-rq-copy" : "pf-sr"} role="status">{copyStatus}</p>
       </section>
       <section className="pf-rq-pipeline" aria-labelledby="review-pipeline">
-        <h2 id="review-pipeline">Review pipeline</h2>
-        <p className="pf-rq-total"><strong>{snapshot ? software + hardware : "–"}</strong> waiting for first review</p>
-        {total > 0 ? <div className="pf-rq-meter" aria-hidden="true">{[software, hardware, checked].map((count, index) => count > 0 ? <span key={index} data-segment={index} style={{ flexGrow: count }} /> : null)}</div> : null}
-        {snapshot ? <p className="pf-rq-summary">{software} software · {hardware} hardware · {checked} in final checks</p> : null}
-        {snapshot ? <p className="pf-rq-summary">Last 24h · {snapshot.reviewed_24h.approved} approved · {snapshot.reviewed_24h.needs_changes} returned for changes</p> : null}
-      </section>
-      {snapshot ? <>
-        <section className="pf-rq-section" aria-labelledby="review-waiting">
-          <div className="pf-rq-section-head">
-            <h2 id="review-waiting">Waiting for review</h2>
-            <div className="pf-rq-switch" role="group" aria-label="Review queue">
-              {(["software", "hardware"] as const).map((option) => (
-                <button className={`pf-btn ${option === kind ? "pri" : ""}`} key={option} type="button" aria-pressed={option === kind}
-                  onClick={() => { setKind(option); setCopyStatus(""); }}>
-                  {option === "software" ? "Software" : "Hardware"} · {snapshot.queues[option].waiting.length}
-                </button>
-              ))}
-            </div>
+        <div className="pf-rq-pipeline-head pf-paper">
+          <div>
+            <h2 id="review-pipeline" className="pf-z-heading">Review pipeline</h2>
+            {snapshot ? <p className="pf-rq-updated">Updated {updatedAt(snapshot.generated_at)} UTC</p> : <p className="pf-rq-updated">{offline ? "Counts unavailable" : "Fetching the latest counts"}</p>}
           </div>
-          <QueueRows rows={waiting} now={snapshot.generated_at} empty={term ? "No matching projects waiting." : "No projects waiting."} />
+          <p className="pf-rq-total"><strong className="pf-z-figure">{snapshot ? total : "–"}</strong>{" "}<span className="pf-z-label">projects in review</span></p>
+        </div>
+        <div className="pf-rq-flow" role="group" aria-label="Projects in review by stage" aria-busy={!snapshot && !offline}>
+          <div className="pf-rq-first">
+            {firstReviews.map((stage) => (
+              <section className="pf-rq-lane pf-paper" key={stage.label} aria-label={`${stage.label}, first review`}>
+                <div>
+                  <h3 className="pf-z-heading">{stage.label}<span className="pf-sr">,</span><span className="pf-rq-stage-label"> first review</span></h3>
+                  <p className="pf-z-label">{!snapshot ? "Awaiting count" : stage.count === 0 ? "No projects waiting" : "Waiting for first review"}</p>
+                </div>
+                <p className="pf-rq-stage-count"><strong className="pf-z-figure">{snapshot ? stage.count : "–"}</strong><span className="pf-z-label">projects</span></p>
+              </section>
+            ))}
+          </div>
+          <span className="pf-rq-join" aria-hidden="true">→</span>
+          <section className="pf-rq-final pf-paper" aria-labelledby="review-final">
+            <h3 id="review-final" className="pf-z-heading">Final checks</h3>
+            <p className="pf-rq-stage-count"><strong className="pf-z-figure">{snapshot ? checked : "–"}</strong><span className="pf-z-label">projects</span></p>
+            <p className="pf-rq-final-note">Passed first review</p>
+            <p className="pf-z-label">{!snapshot ? "Awaiting count" : checked === 0 ? "No projects waiting for final checks." : "Awaiting final checks."}</p>
+          </section>
+        </div>
+        <section className="pf-rq-activity pf-paper" aria-labelledby="review-activity">
+          <div className="pf-rq-activity-total">
+            <h3 id="review-activity" className="pf-z-heading">Last 24 hours</h3>
+            <p className="pf-rq-verdicts"><strong className="pf-z-figure" data-size="md">{snapshot ? snapshot.reviewed_24h.approved + snapshot.reviewed_24h.needs_changes : "–"}</strong>{" "}<span className="pf-z-label">verdicts<span className="pf-sr"> in the last 24 hours</span></span></p>
+          </div>
+          <dl className="pf-rq-outcomes">
+            <div><dt>Approved</dt><dd className="pf-z-figure" data-size="md" data-tone="ink">{snapshot ? snapshot.reviewed_24h.approved : "–"}</dd></div>
+            <div><dt>Returned for changes</dt><dd className="pf-z-figure" data-size="md" data-tone="ink">{snapshot ? snapshot.reviewed_24h.needs_changes : "–"}</dd></div>
+          </dl>
         </section>
-        <section className="pf-rq-section" aria-labelledby="review-final">
-          <h2 id="review-final">Passed first review</h2>
-          <QueueRows rows={final.map((row) => ({ row }))} now={snapshot.generated_at} empty={term ? "No matching projects in final checks." : "No projects in final checks."} />
-        </section>
-      </> : null}
+        <p className="pf-rq-note pf-z-note">Counts only. Search for your own project above to see where it stands.</p>
+      </section>
       {visitor ? (
         <nav className="pf-rq-next" aria-label="Next steps">
           <Link href="/docs/review">How review works</Link>
@@ -211,7 +253,6 @@ export function ReviewQueue({ initialSearch, initialQueue, visitor = false }: { 
           <Link href="/">Back to LOADOUT</Link>
         </nav>
       ) : null}
-      <footer className="pf-rq-foot">Based on ReviewQ by <a href="https://github.com/Eraxty/ReviewQ">Eraxty</a>.</footer>
     </article>
   );
 }

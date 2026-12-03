@@ -29,6 +29,9 @@ test("the account menu lists Ledger with Profile, Orders, Referrals and Settings
 test("the balance block shows what you can spend, what is pending and what pending means", async ({ page }) => {
   await page.goto("/dashboard/ledger");
   const balance = page.getByRole("region", { name: "Balance" });
+  await expect(balance).toHaveClass(/pf-paper/);
+  await expect(balance.locator(".pf-paper")).toHaveCount(0);
+  await expect(balance.locator("dt")).toHaveText(["Earned", "Spent", "Pending"]);
   await expect(balance.getByText("You can spend")).toBeVisible();
   await expect(page.getByTestId("ledger-available")).toHaveText(/^[\d,]+ Ore$/);
   await expect(balance.getByText("Pending", { exact: true })).toBeVisible();
@@ -44,13 +47,22 @@ test("each entry shows a date, a kind, a status, a signed amount and the balance
   await expect(rows.first()).toBeVisible();
   await expect(page.locator(".pf-ledger-day h3").first()).toBeVisible();
   for (const row of await rows.all()) {
-    await expect(row.locator("time")).toHaveText(/^\d{1,2} [A-Z][a-z]{2}, \d{2}:\d{2}$/);
+    await expect(row.locator("time")).toHaveText(/^\d{2}:\d{2}$/);
+    await expect(row.locator("time")).toHaveAttribute("datetime", /^\d{4}-\d{2}-\d{2}T/);
+    // Earn and spend are told apart in words and by sign, not by colour alone.
+    const sign = await row.getAttribute("data-sign");
+    const waiting = (await row.getAttribute("data-status")) === "pending";
+    await expect(row.locator(".pf-ledger-direction")).toHaveText(sign === "in" ? (waiting ? "Coming in" : "Earned") : waiting ? "Going out" : "Spent");
+    await expect(row.locator(".pf-ledger-amount")).toHaveText(sign === "in" ? /^\+/ : /^−/);
     await expect(row.locator(".pf-ledger-kind")).not.toBeEmpty();
     await expect(row.locator(".pf-ledger-amount")).toHaveText(/^[+−][\d,]+ Ore$/);
     await expect(row.locator(".pf-ledger-status")).toHaveText(/^(Pending|Confirmed)$/);
     const status = await row.getAttribute("data-status");
     if (status === "confirmed") await expect(row.locator(".pf-ledger-after")).toHaveText(/^Balance [\d,−]+ Ore$/);
-    else await expect(row.locator(".pf-ledger-after")).toHaveCount(0);
+    else {
+      await expect(row.locator(".pf-ledger-after")).toHaveCount(0);
+      await expect(row.getByText("Not in balance yet")).toBeVisible();
+    }
     // No internal ids in the text.
     expect(await row.innerText()).not.toMatch(/Desk approve|\d{10,}/);
   }
@@ -194,7 +206,7 @@ test("entries are grouped by UTC day with newest day and newest row first", asyn
   const daysInOrder: string[] = [];
   for (const group of await groups.all()) {
     await expect(group.locator("h3")).toBeVisible();
-    // textContent keeps the source casing; innerText would apply the heading's uppercase text-transform.
+    // textContent is exact; innerText would apply any text-transform on the heading.
     await expect(group).toHaveAttribute("aria-label", (await group.locator("h3").textContent())?.trim() ?? "");
     const rows = group.locator("li.pf-ledger-row");
     expect(await rows.count()).toBeGreaterThan(0);

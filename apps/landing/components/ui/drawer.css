@@ -1,0 +1,43 @@
+/* Drawer and Sheet: a native dialog pinned to an edge. Overlay layer: hard 6px shadow, 1px outline, no blur. */
+.pf .ui-drawer {
+  position: fixed;
+  margin: 0;
+  padding: 0;
+  border: var(--pf-bw-1) solid var(--pf-fg);
+  border-radius: var(--pf-radius-0);
+  background: var(--pf-bg);
+  color: var(--pf-fg);
+  box-shadow: var(--pf-shadow-6);
+  overflow: hidden;
+  max-width: none;
+  max-height: none;
+}
+.pf .ui-drawer[open] { display: flex; flex-direction: column; }
+.pf .ui-drawer[data-side="right"] { inset: 0 0 0 auto; width: min(420px, 100vw); height: 100dvh; }
+.pf .ui-drawer[data-side="left"] { inset: 0 auto 0 0; width: min(420px, 100vw); height: 100dvh; }
+.pf .ui-drawer[data-side="bottom"] { inset: auto 0 0 0; width: 100vw; height: auto; max-height: 85dvh; }
+.pf .ui-drawer[data-side="responsive"] { inset: auto 0 0 0; width: 100vw; height: auto; max-height: 85dvh; }
+@media (min-width: 700px) {
+  .pf .ui-drawer[data-side="responsive"] { inset: 0 0 0 auto; width: min(420px, 100vw); height: 100dvh; max-height: none; }
+}
+.pf .ui-drawer::backdrop { background: var(--pf-press); }
+.pf .ui-drawer-head { display: flex; align-items: center; justify-content: space-between; gap: var(--pf-space-3); padding: var(--pf-space-2) var(--pf-space-3) var(--pf-space-2) var(--pf-space-5); border-bottom: var(--pf-bw-1) solid var(--pf-rule); background: var(--pf-panel); flex: none; }
+.pf .ui-drawer-title { margin: 0; min-width: 0; overflow-wrap: anywhere; font-family: var(--pf-font-ui, inherit); font-size: var(--pf-text-18); font-weight: 600; line-height: 1.2; }
+.pf .ui-drawer-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: var(--pf-space-5); }
+
+/* Spatial transition: slide in from the edge and fade, 180ms, nothing else moves. */
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion-paused="true"]) .pf .ui-drawer[open] { animation: ui-drawer-in var(--pf-dur) var(--pf-ease); }
+  html:not([data-motion-paused="true"]) .pf .ui-drawer[data-side="left"][open] { animation-name: ui-drawer-in-left; }
+  html:not([data-motion-paused="true"]) .pf .ui-drawer[data-side="bottom"][open] { animation-name: ui-drawer-in-bottom; }
+  html:not([data-motion-paused="true"]) .pf .ui-drawer[data-side="responsive"][open] { animation-name: ui-drawer-in-bottom; }
+  html:not([data-motion-paused="true"]) .pf .ui-drawer[open]::backdrop { animation: ui-drawer-fade var(--pf-dur) var(--pf-ease); }
+}
+@keyframes ui-drawer-in { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+@keyframes ui-drawer-in-left { from { opacity: 0; transform: translateX(-24px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: no-preference) and (min-width: 700px) {
+  html:not([data-motion-paused="true"]) .pf .ui-drawer[data-side="responsive"][open] { animation-name: ui-drawer-in; }
+}
+@keyframes ui-drawer-in-bottom { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+@keyframes ui-drawer-fade { from { opacity: 0; } to { opacity: 1; } }
+@media (forced-colors: active) { .pf .ui-drawer { border-color: CanvasText; box-shadow: none; } }

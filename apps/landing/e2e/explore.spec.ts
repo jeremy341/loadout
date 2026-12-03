@@ -262,7 +262,7 @@ test("the project page copies Stasis: back link, one header box, facts, Source, 
   // One track tag, and no status tag or repeated track on the page (a not approved project has a notice instead).
   await expect(page.locator(".pf-spp-head .pf-spp-tag")).toHaveCount(1);
   await expect(page.locator(".pf-spp-head .pf-badge")).toHaveCount(0);
-  const titles = await page.locator(".pf-spp-entry-title").allInnerTexts();
+  const titles = await page.locator(".pf-spp-entry-panel h3").allInnerTexts();
   expect(titles.map((t) => t.toLowerCase())).toEqual(["release notes and a readme", "readable error messages", "first parser pass"]);
   const first = page.getByTestId("journal-entry").first();
   await expect(first).toContainText("1.5 hours logged");
@@ -319,9 +319,10 @@ test("the page works with no script: the grid, search, Load more to ?cursor= and
     await page.goto("/dashboard/explore");
     await page.getByRole("searchbox", { name: "Search" }).fill("pocket");
     await page.getByRole("searchbox", { name: "Search" }).press("Enter");
-    await expect(page).toHaveURL(/\/dashboard\/explore\?q=pocket$/);
+    await expect(page).toHaveURL(/\/dashboard\/explore\?q=pocket&track=$/);
     await expect(grid(page).getByRole("link", { name: "Pocket Synth" })).toBeVisible();
-    await page.getByRole("navigation", { name: "Filter by track" }).getByRole("link", { name: "Hardware" }).click();
+    await page.getByRole("combobox", { name: "Filter by track" }).selectOption("hardware");
+    await page.getByRole("button", { name: "Search", exact: true }).click();
     await expect(page).toHaveURL(/q=pocket&track=hardware$/);
   } finally {
     await context.close();

@@ -1,12 +1,14 @@
 "use client";
 
-import { useActionState, useId, useState } from "react";
+import { useActionState, useState } from "react";
 import { useRouter } from "next/navigation";
 import { inviteAction, removeAction } from "@/app/(platform)/dashboard/(shell)/projects/[id]/collaborator-actions";
+import { Button } from "@/components/ui/Button";
+import { Field, Input } from "@/components/ui/Field";
 import type { FormState } from "@/lib/platform/actions";
 import { MAX_COLLABORATORS } from "@/lib/platform/collaborators";
 import { ConfirmDialog } from "./ConfirmDialog";
-import "./notifications.css";
+import "./project-settings.css";
 
 const idle: FormState = { status: "idle" };
 
@@ -25,37 +27,37 @@ export function CollaboratorsBlock({ projectId, collaborators }: Readonly<{ proj
     return result;
   }, idle);
   const [removing, setRemoving] = useState<string | null>(null);
-  const inputId = useId();
   const full = collaborators.length >= MAX_COLLABORATORS;
+  const refused = state.status === "error" ? state.message : undefined;
 
   return (
-    <section className="pf-collab" aria-labelledby="pf-collab-h">
-      <h2 id="pf-collab-h" className="pf-nt-h">Collaborators</h2>
-      <p className="pf-inline-msg">Up to {MAX_COLLABORATORS}. Each person keeps their own hours.</p>
+    <div className="pf-project-collaborators">
+      <p className="pf-op-note">Up to {MAX_COLLABORATORS}. Each person keeps their own hours.</p>
       {collaborators.length === 0 ? (
         <p>No collaborators yet.</p>
       ) : (
-        <ul className="pf-collab-list">
+        <ul className="pf-op-rows">
           {collaborators.map((person) => (
             <li key={person.handle}>
               <span>
-                {person.handle} <span className="pf-collab-state">{person.status === "invited" ? "Invited" : "On the project"}</span>
+                {person.handle} <span className="pf-op-muted">{person.status === "invited" ? "Invited" : "On the project"}</span>
               </span>
-              <button type="button" className="pf-tl pf-tl-quiet" onClick={() => setRemoving(person.handle)}>
+              <Button variant="ghost" onClick={() => setRemoving(person.handle)}>
                 {person.status === "invited" ? "Cancel invite" : "Remove"}<span className="pf-sr"> {person.handle}</span>
-              </button>
+              </Button>
             </li>
           ))}
         </ul>
       )}
-      <form action={action} className="pf-collab-invite">
+      <form action={action} className="pf-op-invite">
         <input type="hidden" name="projectId" value={projectId} />
-        <label className="pf-sr" htmlFor={inputId}>Builder handle to invite</label>
-        <input id={inputId} name="handle" value={handle} onChange={(event) => setHandle(event.target.value)} placeholder="Handle of the builder to invite" autoComplete="off" autoCapitalize="none" spellCheck={false} disabled={full} required />
-        <button type="submit" className="pf-tl" disabled={pending || full}>{pending ? "Inviting" : "Invite"}</button>
+        <Field label="Builder handle to invite" error={refused}>
+          <Input name="handle" value={handle} onChange={(event) => setHandle(event.target.value)} placeholder="Handle of the builder to invite" autoComplete="off" autoCapitalize="none" spellCheck={false} disabled={full} required />
+        </Field>
+        <Button type="submit" loading={pending} loadingLabel="Inviting" disabled={full}>Invite</Button>
       </form>
-      <p className="pf-inline-msg" role={state.status === "error" ? "alert" : "status"} data-error={state.status === "error" ? "true" : undefined}>
-        {full ? `You have ${MAX_COLLABORATORS} collaborators or invites. Remove one to invite another.` : state.status === "idle" ? "" : state.message}
+      <p className="pf-op-note" role="status">
+        {full ? `You have ${MAX_COLLABORATORS} collaborators or invites. Remove one to invite another.` : state.status === "saved" ? state.message : ""}
       </p>
       <ConfirmDialog
         open={removing !== null}
@@ -70,6 +72,6 @@ export function CollaboratorsBlock({ projectId, collaborators }: Readonly<{ proj
         action={removeAction}
         fields={{ projectId, handle: removing ?? "" }}
       />
-    </section>
+    </div>
   );
 }

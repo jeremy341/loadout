@@ -98,10 +98,10 @@ describe("looksNonEnglish", () => {
 
 describe("parseMuteCommand", () => {
   test("matches the exact name plus STOP or START", () => {
-    expect(parseMuteCommand("RigSTOP", "Rig")).toBe("stop");
-    expect(parseMuteCommand(" rigstart ", "Rig")).toBe("start");
-    expect(parseMuteCommand("RigSTOP please", "Rig")).toBeNull();
-    expect(parseMuteCommand("STOP", "Rig")).toBeNull();
+    expect(parseMuteCommand("HannesSTOP", "Hannes")).toBe("stop");
+    expect(parseMuteCommand(" hannesstart ", "Hannes")).toBe("start");
+    expect(parseMuteCommand("HannesSTOP please", "Hannes")).toBeNull();
+    expect(parseMuteCommand("STOP", "Hannes")).toBeNull();
   });
 });
 

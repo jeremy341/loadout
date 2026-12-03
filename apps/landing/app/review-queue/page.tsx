@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PlatformPlain } from "@/app/_components/platform/PlatformNotice";
-import { PlatformShell } from "@/app/_components/platform/PlatformShell";
+import { PlatformShell } from "@/components/shell/PlatformShell";
 import { PlatformThemeToggle } from "@/app/_components/platform/PlatformThemeToggle";
 import { AccessibilityTab } from "@/app/_components/Accessibility";
 import { docsViewer } from "@/app/docs/docs-viewer";
@@ -19,14 +19,13 @@ export const metadata: Metadata = {
 export default async function ReviewQueuePage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string | string[]; queue?: string | string[] }>;
+  searchParams: Promise<{ q?: string | string[] }>;
 }) {
   const [params, viewer] = await Promise.all([searchParams, docsViewer()]);
   const content = (
     <ReviewQueue
-      key={JSON.stringify([params.q, params.queue])}
+      key={JSON.stringify(params.q)}
       initialSearch={typeof params.q === "string" ? params.q : ""}
-      initialQueue={params.queue === "hardware" ? "hardware" : "software"}
       visitor={!viewer}
     />
   );
@@ -52,7 +51,7 @@ export default async function ReviewQueuePage({
   }
   const [{ confirmed, pending }, profile] = await Promise.all([ledgerBalances(viewer.id), getOwnProfile(viewer.id)]);
   return (
-    <PlatformShell ore={confirmed} orePending={pending} handle={profile?.handle ?? null}>
+    <PlatformShell ore={confirmed} orePending={pending} handle={profile?.handle ?? null} avatar={profile?.avatar?.url ?? null}>
       {content}
     </PlatformShell>
   );

@@ -13,3 +13,33 @@
 GitHub branch heads and workflow files were observed on 2026-10-19, but detailed branch-protection settings returned HTTP 403. The last full settings readback is dated 2026-10-11 in [branch protection setup](branch-protection-setup.md). Reread them with an appropriately authorized GitHub session before changing or relying on enforcement. No external setting was changed during this audit.
 
 For new evidence, record the exact commit or PR, result, date, and link. Distinguish configuration, a successful check, and user-visible production behavior.
+
+## Design-debt check
+
+`bun run design-debt` (script: `apps/landing/scripts/design-debt.mjs`) counts patterns the participant platform is moving away from and compares each count with the committed baseline in `apps/landing/design-debt-baseline.json`. It runs as the "Design debt" step of the Landing quality job, right after the unused-files step, and is skipped on the same documentation-only diffs as its neighbours. It is a step, not a job, so `.github/required-checks.json` is unchanged. It has no dependencies.
+
+**Scanned:** `apps/landing/app/_components/platform` (including the platform CSS), `apps/landing/app/(platform)`, and `apps/landing/components`, `features` and `styles/platform` once they exist. Test and spec files are skipped.
+
+| Rule | Counts | Allowed |
+|---|---|---|
+| `raw-colour` | hex, `rgb()`, `hsl()` and similar literals | Custom properties named `--pf-*` and files named `tokens.css` |
+| `font-family` | `font-family` or `font:` that is not a `var(--...)` stack | `@font-face`, token files |
+| `shadow-radius` | `box-shadow` and `border-radius` values | Hard shadows with zero blur and offsets of 0, 3 or 6px; radius 0, 2px, 50% or a token |
+| `breakpoint` | media-query widths | 360, 370, 560, 639, 640, 700, 800, 820, 900, 1024, 1080, 1100, 1359, 1360, 1420 |
+| `z-index` | numeric `z-index` | -1, 0, 1, 2, 10, or a token |
+| `ambient-motion` | infinite CSS animation, `requestAnimationFrame`, canvas | `components/brand/` |
+| `status-colour` | a colour literal in an error, success, warning or similar rule | Semantic tokens (`--pf-err`, `--pf-ok`) |
+| `brand-import` | imports of `components/brand` | Importers under `components/brand/` and `components/shell/`, and the files listed in `components/brand/allowed-importers.mjs` (ESLint enforces the same list and also bars `components/ui` outright) |
+| `signage` | `text-transform: uppercase` with `letter-spacing` in one rule | `components/brand/`, `components/ui/Label*` |
+
+A literal can count under more than one rule (a raw red inside an error rule is both `raw-colour` and `status-colour`). The allow-lists live as constants at the top of the script; changing one is a design decision and goes through the design system doc.
+
+**Commands** (run from the repository root; `apps/landing` has the same script):
+
+```powershell
+bun run design-debt                      # check; exits 1 if any count rose
+bun run design-debt -- --list raw-colour # file:line for every finding of one rule
+bun run design-debt -- --update          # lower the baseline to today's counts (never raises one)
+```
+
+The report prints a table of baseline, current and change per rule, plus the files with the most findings. A cleanup change lowers the baseline in the same commit with `--update`. After several branches that each change the platform merge, regenerate the baseline once with `bun run design-debt -- --update` on the merged result and commit it; a rule that rose in the merge fails until it is brought back down. The scanner has unit tests in `apps/landing/scripts/design-debt.test.ts`, which run with `bun run test`.

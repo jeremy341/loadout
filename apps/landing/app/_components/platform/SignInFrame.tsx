@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { PlatformBackdrop } from "./PlatformBackdrop";
+import { PlatformBackdrop } from "@/components/shell/PlatformBackdrop";
 import "./signin.css";
 
 // The sign-in frame: only the LOADOUT background and one centred column. No topbar, no sidebar and no accessibility tab on this

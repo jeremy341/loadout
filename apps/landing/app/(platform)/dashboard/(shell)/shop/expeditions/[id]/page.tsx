@@ -2,9 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import "@/app/_components/platform/expeditions.css";
+import "@/app/_components/platform/expedition-missions.css";
 import { EquipExpedition, type EquipProject } from "@/app/_components/platform/expeditions/EquipExpedition";
 import { CheckGlyph } from "@/app/_components/platform/expeditions/Flow";
+import { missionStatusKey } from "@/app/_components/platform/expeditions/mission-status";
 import { StepMeter } from "@/app/_components/platform/expeditions/StepMeter";
+import { TrackIcon } from "@/app/_components/platform/TrackIcon";
+import { DataList, DataRow } from "@/components/ui/Data";
+import { Status } from "@/components/ui/Status";
 import { db } from "@/lib/platform/db";
 import { viewerExpeditions } from "@/lib/platform/expedition-data";
 import {
@@ -12,7 +17,6 @@ import {
   canEquipExpedition,
   hoursToFinish,
   isDone,
-  MISSION_STATUS_CHIPS,
   missionById,
   missionStatus,
   rewardLine,
@@ -26,8 +30,8 @@ import { trackSlug } from "@/lib/platform/tracks";
 
 export const metadata: Metadata = { title: "Expedition - LOADOUT" };
 
-// One expedition, as one column: what it is, the steps in order, what it pays, what it needs first and what to send in, with a
-// single Equip button. Expeditions are LOADOUT's version of Pixl's Trials (plans/proposals/trials-as-expeditions.md): the
+// One expedition: a header sheet, then the numbered steps with what it pays, what it needs first and what to send in beside them
+// (below them on narrow screens), with a single Equip button. Expeditions are LOADOUT's version of Pixl's Trials (plans/proposals/trials-as-expeditions.md): the
 // approved hours of the project that has it equipped count toward the steps. An unknown id is a plain 404.
 export default async function ExpeditionPage({ params }: { params: Promise<{ id: string }> }) {
   const viewer = await requireViewer();
@@ -67,14 +71,15 @@ export default async function ExpeditionPage({ params }: { params: Promise<{ id:
         </Link>
       </div>
 
-      <header className="pf-project-head ex-head" data-track={track}>
-        <div className="pf-project-head-main">
+      <header className="ex-head pf-paper" data-track={track}>
+        <TrackIcon track={mission.track} large />
+        <div className="ex-head-main">
           <p className="ex-head-top">
             <span className="ex-tag">{mission.track}</span>
-            <span className="ex-status">{on && !done ? "Equipped" : MISSION_STATUS_CHIPS[status]}</span>
+            <Status className="ex-status" status={missionStatusKey(status, Boolean(on))} />
           </p>
-          <h1>{mission.name}</h1>
-          <p className="pf-project-lead">{mission.summary}</p>
+          <h1 className="pf-z-title" data-long={mission.name.length > 40 ? "" : undefined}>{mission.name}</h1>
+          <p className="ex-lead">{mission.summary}</p>
           <p className="ex-facts">
             {mission.difficulty}, <span className="ex-num">{mission.hours}</span> approved H, <span className="ex-num">{mission.steps.length}</span> steps
           </p>
@@ -111,69 +116,64 @@ export default async function ExpeditionPage({ params }: { params: Promise<{ id:
         </div>
       </header>
 
-      <section className="pf-box ex-steps-box" aria-labelledby="steps-heading">
-        <div className="pf-box-head">
-          <h2 id="steps-heading">Steps</h2>
-          <span className="ex-progress">
-            <StepMeter done={stepsDone(mission, progress)} total={mission.steps.length} />
-            <span className="ex-progress-text">{stepsLabel(mission, progress)}</span>
-          </span>
-        </div>
-        <ol className="ex-steps">
-          {mission.steps.map((step, index) => {
-            const state = stepState(mission, progress, index);
-            return (
-              <li className="ex-step" data-state={state} aria-current={state === "current" ? "step" : undefined} key={step.title}>
-                <span className="ex-node" aria-hidden="true">
-                  {state === "done" ? <CheckGlyph /> : index + 1}
-                </span>
-                <p className="ex-step-title">
-                  {step.title}
-                  {state === "done" ? <span className="pf-sr">, done</span> : null}
-                  {state === "current" ? <span className="ex-step-flag">Next</span> : null}
-                </p>
-                <p className="ex-step-detail">{step.detail}</p>
-              </li>
-            );
-          })}
-        </ol>
-        <dl className="ex-terms">
-          <div>
-            <dt>Reward</dt>
-            <dd>
+      <div className="ex-columns">
+        <section className="ex-steps-box pf-paper" aria-labelledby="steps-heading">
+          <div className="ex-steps-head">
+            <h2 id="steps-heading" className="pf-z-heading">Steps</h2>
+            <span className="ex-progress">
+              <StepMeter done={stepsDone(mission, progress)} total={mission.steps.length} />
+              <span className="ex-progress-text">{stepsLabel(mission, progress)}</span>
+            </span>
+          </div>
+          <ol className="ex-steps">
+            {mission.steps.map((step, index) => {
+              const state = stepState(mission, progress, index);
+              return (
+                <li className="ex-step" data-state={state} aria-current={state === "current" ? "step" : undefined} key={step.title}>
+                  <span className="ex-node" aria-hidden="true">
+                    {state === "done" ? <CheckGlyph /> : index + 1}
+                  </span>
+                  <p className="ex-step-title">
+                    {step.title}
+                    {state === "done" ? <span className="pf-sr">, done</span> : null}
+                    {state === "current" ? <span className="ex-step-flag">Next</span> : null}
+                  </p>
+                  <p className="ex-step-detail">{step.detail}</p>
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+        <div className="ex-terms-sheet pf-paper">
+          <DataList className="ex-terms">
+            <DataRow label="Reward">
               {rewardLine(mission.reward)}. <span className="ex-mut">A draft until the owner confirms it.</span>
-            </dd>
-          </div>
-          <div>
-            <dt>Needs first</dt>
-            <dd>
-              {mission.prerequisites.length === 0
-                ? "Nothing. You can start at any time."
-                : mission.prerequisites.map((required, index) => {
-                    const other = missionById(required);
-                    return (
-                      <span key={required}>
-                        {index > 0 ? ", " : ""}
-                        {other ? <Link href={`/dashboard/shop/expeditions/${other.id}`}>{other.name}</Link> : required}
-                        {other && isDone(other, progress) ? <span className="ex-mut"> (done)</span> : null}
-                      </span>
-                    );
-                  })}
-            </dd>
-          </div>
-          <div>
-            <dt>Send in</dt>
-            <dd>
-              <ul className="ex-plain">
-                {mission.submission.map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
-              </ul>
-              <span className="ex-mut">Submitting opens with the Expeditions release.</span>
-            </dd>
-          </div>
-        </dl>
-      </section>
+            </DataRow>
+            <DataRow label="Needs first">
+                {mission.prerequisites.length === 0
+                  ? "Nothing. You can start at any time."
+                  : mission.prerequisites.map((required, index) => {
+                      const other = missionById(required);
+                      return (
+                        <span key={required}>
+                          {index > 0 ? ", " : ""}
+                          {other ? <Link href={`/dashboard/shop/expeditions/${other.id}`}>{other.name}</Link> : required}
+                          {other && isDone(other, progress) ? <span className="ex-mut"> (done)</span> : null}
+                        </span>
+                      );
+                    })}
+            </DataRow>
+            <DataRow label="Send in">
+                <ul className="ex-plain">
+                  {mission.submission.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+                <span className="ex-mut">Submitting opens with the Expeditions release.</span>
+            </DataRow>
+          </DataList>
+        </div>
+      </div>
     </>
   );
 }

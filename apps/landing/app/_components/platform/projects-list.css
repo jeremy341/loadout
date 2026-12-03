@@ -1,0 +1,55 @@
+/* ---- The first empty state ---- */
+.pf .pf-pl-empty { max-width: 640px; padding: var(--pf-space-5); }
+.pf .pf-pl-empty .pf-empty { margin-top: 0; }
+
+/* ---- The grid: one column on a phone, two from 640, three from 1024 ---- */
+.pf .pf-sg-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-4); margin: 0; padding: 0; list-style: none; }
+@media (min-width: 640px) { .pf .pf-sg-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--pf-space-5); } }
+@media (min-width: 1024px) { .pf .pf-sg-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.pf .pf-sg-grid > li { display: flex; min-width: 0; }
+.pf .pf-sg-grid > li > * { flex: 1; min-width: 0; }
+
+.pf .pf-sg-card { display: flex; flex-direction: column; padding: var(--pf-space-2); color: var(--pf-fg); text-decoration: none; }
+.pf .pf-sg-card .pf-project-cover { aspect-ratio: 16 / 6; min-height: 0; }
+.pf .pf-sg-track { color: var(--tk-ink, var(--pf-mut)); }
+.pf .pf-sg-body { position: relative; display: flex; flex: 1; flex-direction: column; gap: var(--pf-space-2); padding: var(--pf-space-4) var(--pf-space-3) var(--pf-space-3); }
+.pf .pf-sg-title { display: flex; align-items: flex-start; gap: var(--pf-space-2); min-width: 0; color: var(--pf-paper-title); font: 700 var(--pf-text-18)/1.3 var(--pf-font-display); }
+.pf .pf-sg-card:hover .pf-sg-title, .pf .pf-sg-card:focus-visible .pf-sg-title { color: var(--pf-link); text-decoration: underline; text-underline-offset: 3px; }
+.pf .pf-sg-title-text { display: -webkit-box; min-width: 0; overflow: hidden; overflow-wrap: anywhere; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; }
+.pf .pf-sg-pin { display: inline-flex; flex: none; margin-top: 4px; }
+.pf .pf-sg-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-1) var(--pf-space-3); color: var(--pf-mut); font-size: var(--pf-text-14); }
+.pf .pf-sg-desc { display: -webkit-box; margin-top: 2px; overflow: hidden; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; color: var(--pf-mut); font-size: var(--pf-text-14); line-height: 1.6; }
+.pf .pf-sg-bottom { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--pf-space-3); margin-top: auto; padding-top: var(--pf-space-2); }
+.pf .pf-sg-hours { color: var(--pf-paper-title); font: 400 var(--pf-text-28)/1 var(--pf-font-wordmark); font-variant-numeric: tabular-nums; }
+.pf .pf-sg-arrow { color: var(--pf-mut); font-size: var(--pf-text-18); line-height: 1; }
+.pf .pf-sg-card:hover .pf-sg-arrow, .pf .pf-sg-card:focus-visible .pf-sg-arrow { color: var(--pf-link); }
+
+/* At the larger reading sizes a card shows its whole title. */
+html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-sg-title-text { display: block; overflow: visible; -webkit-line-clamp: none; line-clamp: none; }
+
+/* ---- The New project tile: the plus and the words, nothing else ---- */
+.pf .pf-new-card { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--pf-space-3); width: 100%; min-height: 120px; padding: var(--pf-space-4); background: transparent; color: var(--pf-fg); text-align: center; text-decoration: none; }
+@media (min-width: 640px) { .pf .pf-new-card { min-height: 200px; } }
+.pf .pf-new-card:hover, .pf .pf-new-card:focus-visible { border-color: var(--pf-link); color: var(--pf-link); }
+.pf .pf-new-plus { display: block; width: 48px; height: 48px; fill: currentColor; }
+.pf .pf-new-label { font: 600 var(--pf-text-18) var(--pf-font-ui); }
+
+/* ---- Paging: two real buttons with the position between them ---- */
+.pf .pf-sg-pager { display: flex; align-items: center; justify-content: space-between; gap: var(--pf-space-4); margin-top: var(--pf-space-6); }
+.pf .pf-sg-pager-gap { min-width: 88px; }
+.pf .pf-sg-pager-pos { color: var(--pf-mut); font: 500 var(--pf-text-14) var(--pf-font-ui); text-align: center; }
+.pf .pf-sg-pager .ui-btn { min-width: 120px; min-height: 48px; }
+@media (max-width: 359px) { .pf .pf-sg-pager { gap: var(--pf-space-2); } .pf .pf-sg-pager .ui-btn { min-width: 88px; } }
+
+/* ---- On a phone: one compact row per project. Title, then status and track beside the hours, compact padding, no cover ---- */
+@media (max-width: 560px) {
+  .pf .pf-sg-grid { gap: var(--pf-space-2); }
+  .pf .pf-sg-card { padding: var(--pf-space-1); }
+  .pf .pf-sg-card .pf-project-cover, .pf .pf-sg-desc, .pf .pf-sg-arrow { display: none; }
+  .pf .pf-sg-body { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: var(--pf-space-1) var(--pf-space-3); padding: 10px 14px 12px; }
+  .pf .pf-sg-title { grid-column: 1 / -1; }
+  .pf .pf-sg-title-text { display: block; overflow: visible; -webkit-line-clamp: none; line-clamp: none; }
+  .pf .pf-sg-bottom { padding: 0; }
+  .pf .pf-sg-hours { font-size: var(--pf-text-22); }
+  .pf .pf-new-card { min-height: 56px; }
+}

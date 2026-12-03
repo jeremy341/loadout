@@ -1,10 +1,11 @@
 "use client";
 
 import { useActionState, useId, useState } from "react";
+import { Button } from "@/components/ui/Button";
+import { InlineError } from "@/components/ui/InlineError";
 import type { FormState } from "@/lib/platform/actions";
 import { pinProject } from "@/lib/platform/profile-actions";
 import { PinGlyph } from "./PinGlyph";
-import "./profile.css";
 
 const idle: FormState = { status: "idle" };
 
@@ -23,10 +24,13 @@ type Props = {
 // server, the page refreshes in place, and one polite status line says what happened.
 export function PinSetting({ id, title, status, pinned, pinnedCount, max }: Readonly<Props>) {
   const reasonId = useId();
-  const [message, setMessage] = useState("");
+  // A failure is an alert under the control; a save is one polite status line.
+  const [message, setMessage] = useState<{ text: string; error: boolean }>({ text: "", error: false });
   const [, run, pending] = useActionState(async (prev: FormState, data: FormData) => {
     const result = await pinProject(prev, data);
-    setMessage(result.status === "saved" ? (pinned ? `Unpinned ${title}.` : `Pinned ${title}.`) : result.status === "error" ? result.message : "");
+    if (result.status === "saved") setMessage({ text: pinned ? `Unpinned ${title}.` : `Pinned ${title}.`, error: false });
+    else if (result.status === "error") setMessage({ text: result.message, error: true });
+    else setMessage({ text: "", error: false });
     return result;
   }, idle);
   const notApproved = status !== "approved";
@@ -35,17 +39,16 @@ export function PinSetting({ id, title, status, pinned, pinnedCount, max }: Read
   const reason = notApproved && !pinned ? "Only an approved project can be pinned." : full ? `${max} projects are pinned. Unpin one first.` : null;
 
   return (
-    <section className="pf-box pf-pin-setting" aria-labelledby="pin-heading">
+    <section className="pf-op-section" aria-labelledby="pin-heading">
       <h2 id="pin-heading">Pin to profile</h2>
-      <p className="pf-panel-lead">
+      <p className="pf-op-note">
         A pinned project shows first on your profile with a small pin. You can pin up to {max} approved projects. {pinnedCount} of {max} used.
       </p>
-      <form action={run} className="pf-prof-pinform">
+      <form action={run} className="pf-op-inline">
         <input type="hidden" name="id" value={id} />
         <input type="hidden" name="pinned" value={pinned ? "false" : "true"} />
-        <button
+        <Button
           type="submit"
-          className="pf-btn pf-prof-btn"
           aria-disabled={closed || pending ? true : undefined}
           aria-describedby={closed && reason ? reasonId : undefined}
           onClick={(event) => {
@@ -54,10 +57,14 @@ export function PinSetting({ id, title, status, pinned, pinnedCount, max }: Read
         >
           <PinGlyph />
           {pinned ? "Unpin" : "Pin to profile"}
-        </button>
+        </Button>
         {closed && reason ? <span className="pf-hint" id={reasonId}>{reason}</span> : null}
       </form>
-      <p className="pf-saved pf-prof-live" role="status">{message}</p>
+      {message.error ? (
+        <InlineError>{message.text}</InlineError>
+      ) : (
+        <p className="pf-saved pf-op-saved" role="status">{message.text}</p>
+      )}
     </section>
   );
 }

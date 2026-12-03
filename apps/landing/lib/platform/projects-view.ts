@@ -10,6 +10,7 @@
 //   paginate(total, page, size)         -> { page, pages, from, to }  page is clamped into range; from and to are slice bounds
 //   stageCountLabel(label, n)           -> "Draft, 1 project"       the accessible name of a stage link
 //   gridItems(rows, page, size)         -> { items, paging }        the projects, then the New project tile last on every page
+//   statusFigures(projects)             -> [{ key, count, label }]  the summary above the grid; "changes requested" only when any
 import { normalizeStatus, statusTabs, STATUS_TABS, type StatusTab } from "./profile";
 import { TRACKS, type Track } from "./progress";
 
@@ -72,4 +73,20 @@ export function gridItems<T>(rows: readonly T[], page: number, size: number = PR
   const paging = paginate(rows.length, page, size);
   const items: GridItem<T>[] = [...rows.slice(paging.from, paging.to).map((project): GridItem<T> => ({ kind: "project", project })), { kind: "new" }];
   return { items, paging };
+}
+
+export type StatusFigure = { key: "draft" | "review" | "approved" | "changes"; count: number; label: string };
+
+// The summary above the grid: how many of the builder's own projects sit in each state, counted from the same rows the grid shows.
+export function statusFigures(projects: readonly { status: string }[]): StatusFigure[] {
+  const states = projects.map((project) => normalizeStatus(project.status));
+  const count = (...keys: string[]) => states.filter((state) => keys.includes(state)).length;
+  const figures: StatusFigure[] = [
+    { key: "draft", count: count("draft", "logging"), label: "Not shipped yet" },
+    { key: "review", count: count("submitted", "in-review", "second-pass"), label: "Waiting for review" },
+    { key: "approved", count: count("approved"), label: "Approved" },
+  ];
+  const changes = count("needs-changes");
+  if (changes > 0) figures.push({ key: "changes", count: changes, label: "Changes requested" });
+  return figures;
 }

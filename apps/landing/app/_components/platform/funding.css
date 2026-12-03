@@ -1,14 +1,7 @@
-/* Hardware funding card (Pixl's form). Tokens come from platform.css. Nothing here is saved. */
-.pf .pf-fund { display: grid; gap: 14px; }
+/* Hardware funding card (Pixl's form). Primitives do the fields; only the layout and the two quiet notes are here. Nothing is saved. */
+.pf .pf-fund { display: grid; gap: var(--pf-space-3); max-width: 640px; }
 .pf .pf-fund p { margin: 0; }
-.pf .pf-fund-check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 600; }
-.pf .pf-fund-check input { flex: none; width: 22px; height: 22px; accent-color: var(--pf-link); }
-.pf .pf-fund-field { display: grid; gap: 6px; }
-.pf .pf-fund-field label { font: 400 12px var(--font-dot), monospace; letter-spacing: 0.14em; text-transform: uppercase; }
-.pf .pf-fund-money { display: flex; align-items: center; gap: 8px; }
-.pf .pf-fund-money > span { font-weight: 700; }
-.pf .pf-fund-money .pf-input { width: 100%; max-width: 220px; }
-.pf .pf-fund-input:disabled, .pf .pf-fund-check input:disabled { cursor: not-allowed; opacity: 0.7; }
-.pf .pf-fund-ore { font-size: 0.875em; color: var(--pf-mut); }
-.pf .pf-fund-rules { font-size: 0.8125em; line-height: 1.6; color: var(--pf-mut); max-width: 62ch; }
-.pf .pf-fund-status { padding-top: 12px; border-top: 1px solid var(--pf-rule); font-size: 0.8125em; line-height: 1.6; }
+.pf .pf-fund .ui-field, .pf .pf-fund .ui-choice { margin: 0; }
+.pf .pf-fund .pf-fund-input { max-width: 220px; }
+.pf .pf-fund-rules { max-width: 62ch; color: var(--pf-mut); font-size: var(--pf-text-14); line-height: 1.6; }
+.pf .pf-fund-status { padding-top: var(--pf-space-3); border-top: var(--pf-bw-1) solid var(--pf-rule); font-size: var(--pf-text-14); line-height: 1.6; }

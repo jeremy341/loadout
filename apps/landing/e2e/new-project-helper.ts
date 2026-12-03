@@ -12,6 +12,27 @@ export async function createProjectViaWizard(
   const track = options.track ?? "Systems";
   const idea = options.idea ?? "A small test project.";
   await page.goto("/dashboard/projects/new");
+  // A browser that has made a project before remembers its kind and track and opens the compact page; a fresh one gets the steps.
+  const remembered = await page.evaluate(() => window.localStorage.getItem("loadout-new-project-last")).catch(() => null);
+  if (remembered) {
+    const compact = page.getByTestId("wizard-compact");
+    await expect(compact).toBeVisible({ timeout: 30000 });
+    await expect(async () => {
+      if (track === "Hardware") await page.getByRole("radio", { name: "Hardware", exact: true }).click();
+      else {
+        await page.getByRole("radio", { name: "Software", exact: true }).click();
+        await page.getByRole("radio", { name: track, exact: true }).click();
+      }
+      await expect(page.getByRole("radio", { name: track === "Hardware" ? "Hardware" : track, exact: true })).toHaveAttribute("aria-checked", "true", { timeout: 1000 });
+    }).toPass({ timeout: 15000 });
+    await page.getByLabel("Your idea").fill(idea);
+    await page.getByLabel("Project name").fill(name);
+    if (options.repoUrl) await page.getByLabel(/^Source address/).fill(options.repoUrl);
+    if (options.demoUrl) await page.getByLabel(/^Demo address/).fill(options.demoUrl);
+    await page.getByRole("button", { name: "Create project" }).click({ noWaitAfter: true });
+    await expect(page.getByRole("heading", { level: 1, name })).toBeVisible({ timeout: 30000 });
+    return;
+  }
   const next = page.getByRole("button", { name: /^(Next|Skip)$/ });
   await expect(page.getByRole("heading", { level: 1, name: "What kind of project is it?" })).toBeVisible({ timeout: 30000 });
   await expect(async () => {
@@ -47,6 +68,7 @@ const TAB_LABEL: Record<ProjectTab, string> = { journal: "Journal", ship: "Ship"
 // Opens a tab of the project page you are on by its address (?tab=), so it works before the page has loaded its script.
 export async function openProjectTab(page: Page, tab: ProjectTab) {
   const url = new URL(page.url());
+  url.pathname = url.pathname.replace(/\/ship$/, "");
   url.searchParams.delete("created");
   if (tab === "journal") url.searchParams.delete("tab");
   else url.searchParams.set("tab", tab);
@@ -86,4 +108,24 @@ export async function addJournalEntryViaPage(page: Page, entry: { title: string;
   await page.getByRole("button", { name: "Save journal entry" }).click();
   await expect(page).toHaveURL(/\/dashboard\/projects\/[^/]+(\?.*)?$/, { timeout: 15000 });
   await expect(page.getByRole("heading", { level: 1 }).first()).not.toHaveText("New journal entry");
+}
+
+export const SHIP_ATTESTATION = "I confirm this is not school work and not paid Hack Club work.";
+
+// Opens the ship page (/dashboard/projects/[id]/ship) of the project whose page you are on.
+export async function openShipPage(page: Page) {
+  const path = new URL(page.url()).pathname.replace(/\/ship$/, "");
+  await page.goto(`${path}/ship`);
+  await expect(page.getByRole("heading", { level: 1, name: /^(Submit for review|Ship status)$/ })).toBeVisible({ timeout: 30000 });
+}
+
+// Ships a ready project through the two steps on the ship page (check, then review) and waits for the project's Ship tab.
+export async function submitFromShipPage(page: Page) {
+  await openShipPage(page);
+  const review = page.getByRole("button", { name: "Review submission" });
+  await expect(review).toBeEnabled({ timeout: 15000 });
+  await page.getByLabel(SHIP_ATTESTATION).check();
+  await review.click();
+  await page.getByRole("button", { name: "Submit for review" }).click();
+  await expect(page).toHaveURL(/\/dashboard\/projects\/[^/]+\?tab=ship$/, { timeout: 15000 });
 }

@@ -11,11 +11,19 @@ async function noSideScroll(page: Page, context: string) {
   expect(overflow, context).toBeLessThanOrEqual(1);
 }
 
-test("the hub opens on the top bar, discounts, the closed notice, categories and strips, then a paged list", async ({ page }) => {
+test("the hub starts with one toolbar, inline discounts and category tabs, then strips and a paged list", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(SHOP);
   await expect(page.getByRole("heading", { level: 1, name: "Shop" })).toBeAttached({ timeout: 30000 });
   await expect(page.getByLabel("Search the shop")).toBeVisible();
+  const sort = page.getByRole("combobox", { name: "Sort items" });
+  await expect(sort).toHaveValue("featured");
+  await expect(sort.locator("option")).toHaveText(["Featured", "Price low", "Price high"]);
+  const toolbarRows = await page.locator('.pf-shop-search-row input[type="search"], .pf-shop-search-row select, .pf-shop-search-row button, .pf-filter-toggle').evaluateAll((nodes) => new Set(nodes.map((node) => Math.round(node.getBoundingClientRect().top))).size);
+  expect(toolbarRows).toBe(1);
+  const firstCard = await page.locator(".pf-shop-card").first().boundingBox();
+  expect(firstCard).not.toBeNull();
+  expect(firstCard!.y).toBeLessThan(450);
   await expect(page.getByLabel("Your Ore")).toHaveCount(0);
 
   const discounts = page.getByRole("list", { name: "Your level discount by track" });
@@ -23,7 +31,7 @@ test("the hub opens on the top bar, discounts, the closed notice, categories and
   await expect(discounts.getByRole("link", { name: /Tools.*\d(\.\d)?% off/ })).toHaveAttribute("href", "/dashboard/tracks/tools");
   await expect(page.getByText("Ordering opens in a later release.")).toHaveCount(0);
 
-  // The tag chips are always there, and the big category tiles are gone.
+  // Category tabs keep the existing link names and addresses.
   await expect(page.getByRole("navigation", { name: "Shop categories" })).toHaveCount(0);
   const chips = page.getByRole("navigation", { name: "Filter by tag" }).getByRole("link");
   await expect(chips).toHaveText(["All items", "Tools", "Systems", "Compute", "Hardware", "General"]);
@@ -84,7 +92,7 @@ test("a category, a search and the affordable filter show the list alone, with t
   await expect(page.locator(".pf-shop-grid .pf-shop-card")).toHaveCount(24);
 });
 
-test("typing in the search updates the list and the address, and the form works without script", async ({ page }) => {
+test("typing and native sorting update the address without losing the search", async ({ page }) => {
   await page.goto(SHOP);
   const input = page.getByLabel("Search the shop");
   await expect(input).toBeVisible({ timeout: 30000 });
@@ -96,10 +104,50 @@ test("typing in the search updates the list and the address, and the form works 
   await expect(page.getByRole("status")).toHaveText("1 item matches.");
   await expect(input).toHaveValue("oscilloscope");
 
-  const plain = await page.context().newPage();
-  await plain.goto(`${SHOP}?q=pico`);
-  await expect(plain.locator(".pf-shop-grid .pf-shop-card").first()).toBeVisible({ timeout: 30000 });
-  await plain.close();
+  const sort = page.getByRole("combobox", { name: "Sort items" });
+  await sort.selectOption("high");
+  await expect(page).toHaveURL(/q=oscilloscope.*sort=high/);
+  await expect(input).toHaveValue("oscilloscope");
+  await expect(grid).toHaveCount(1);
+  await page.reload();
+  await expect(sort).toHaveValue("high");
+  await input.fill("pico");
+  await sort.selectOption("low");
+  await expect(page).toHaveURL(/q=pico.*sort=low/);
+  await expect(grid).toHaveCount(3);
+  await expect(grid.first()).toContainText("Raspberry Pi Pico W");
+});
+
+test("native GET search preserves the category, sort and affordable filter", async ({ page }) => {
+  await page.goto(`${SHOP}?tag=hardware&sort=high`);
+  const search = page.getByRole("search");
+  await expect(search).toHaveAttribute("method", "get");
+  await expect(search).toHaveAttribute("action", SHOP);
+  await page.getByLabel("Search the shop").fill("pico");
+  const navigation = page.waitForRequest((request) => request.isNavigationRequest() && new URL(request.url()).pathname === SHOP);
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  const request = await navigation;
+  expect(request.method()).toBe("GET");
+  const url = new URL(request.url());
+  expect(url.searchParams.get("q")).toBe("pico");
+  expect(url.searchParams.get("tag")).toBe("hardware");
+  expect(url.searchParams.get("sort")).toBe("high");
+  await expect(page.locator(".pf-shop-grid .pf-shop-card")).toHaveCount(2);
+  await expect(page.locator(".pf-shop-grid .pf-shop-card").first()).toContainText("Raspberry Pi Pico W");
+  await page.getByRole("link", { name: "Affordable only", exact: true }).click();
+  await expect(page).toHaveURL(/afford=1/);
+  await expect(page.getByRole("link", { name: "Affordable only", exact: true })).toHaveAttribute("aria-current", "true");
+  const affordableNavigation = page.waitForRequest((next) => next.isNavigationRequest() && new URL(next.url()).pathname === SHOP);
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  const affordableRequest = await affordableNavigation;
+  expect(affordableRequest.method()).toBe("GET");
+  const affordableUrl = new URL(affordableRequest.url());
+  expect(affordableUrl.searchParams.get("q")).toBe("pico");
+  expect(affordableUrl.searchParams.get("tag")).toBe("hardware");
+  expect(affordableUrl.searchParams.get("sort")).toBe("high");
+  expect(affordableUrl.searchParams.get("afford")).toBe("1");
+  await expect(page.getByLabel("Search the shop")).toHaveValue("pico");
+  await expect(page.getByRole("combobox", { name: "Sort items" })).toHaveValue("high");
 });
 
 test("an item page shows the price box, how the price is worked out, the closed order button", async ({ page }) => {
@@ -155,7 +203,7 @@ test("an item page shows the price box, how the price is worked out, the closed 
   expect(response?.status()).toBe(404);
 });
 
-test("the tag chips are not sticky, and wrap inside their own row on a phone", async ({ page }) => {
+test("category tabs are not sticky and scroll inside one row on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(SHOP);
   const nav = page.getByRole("navigation", { name: "Filter by tag" });
@@ -167,17 +215,21 @@ test("the tag chips are not sticky, and wrap inside their own row on a phone", a
   await page.goto(SHOP);
   await expect(nav).toBeVisible();
   await noSideScroll(page, "chips at 320");
-  // The redesign made the tag chips wrap onto several rows instead of scrolling sideways in a single row, so the old
-  // scrollWidth > clientWidth assertion described an outdated layout. Check the behaviour that shipped instead: all six
-  // chips are present, they occupy more than one row at 320, and the nav never overflows its own box.
-  const chips = await nav.evaluate((node) => {
+  const tabs = await nav.evaluate((node) => {
     const links = [...node.querySelectorAll("a")];
-    const rows = new Set(links.map((link) => Math.round(link.getBoundingClientRect().top)));
-    return { count: links.length, rows: rows.size, overflows: node.scrollWidth > node.clientWidth };
+    const strip = node.querySelector(".ui-tabs-list")!;
+    return { count: links.length, rows: new Set(links.map((link) => Math.round(link.getBoundingClientRect().top))).size, scrollable: strip.scrollWidth > strip.clientWidth };
   });
-  expect(chips.count).toBe(6);
-  expect(chips.rows, "tag chips wrap onto more than one row at 320").toBeGreaterThan(1);
-  expect(chips.overflows, "the chip row does not scroll sideways").toBe(false);
+  expect(tabs.count).toBe(6);
+  expect(tabs.rows, "category tabs stay on one row at 320").toBe(1);
+  expect(tabs.scrollable, "only the tab strip scrolls sideways").toBe(true);
+  const general = nav.getByRole("link", { name: "General", exact: true });
+  await general.focus();
+  await expect(general).toBeInViewport();
+  await general.press("Enter");
+  await expect(page).toHaveURL(/tag=general/);
+  await expect(general).toHaveAttribute("aria-current", "page");
+  await noSideScroll(page, "selected tab at 320");
 });
 
 // The cards in the first row of a grid, counted by their top offsets.
@@ -202,12 +254,33 @@ test("the grid shows four cards in a row at 1440, three at 900, two on a phone, 
     await page.goto(SHOP);
     await expect(page.locator(".pf-shop-grid .pf-shop-card").first()).toBeVisible({ timeout: 30000 });
     expect(await cardsInFirstRow(page), `cards per row at ${width}`).toBe(columns);
+    if (width === 390) {
+      const first = await page.locator(".pf-shop-card").first().boundingBox();
+      expect(first).not.toBeNull();
+      expect(first!.y, "products stay in the first phone viewport").toBeLessThan(550);
+    }
     // The column keeps the normal maximum width: the grid is never wider than 1080px.
     const gridWidth = await page.locator(".pf-shop-grid").evaluate((node) => node.getBoundingClientRect().width);
     expect(gridWidth, `grid width at ${width}`).toBeLessThanOrEqual(1080);
     const heights = await page.locator(".pf-shop-grid .pf-shop-card").evaluateAll((nodes, count) => nodes.slice(0, count).map((node) => Math.round(node.getBoundingClientRect().height)), columns);
     expect(new Set(heights).size, `card heights at ${width}`).toBe(1);
   }
+});
+
+test("enlarged phone text keeps names, track labels and prices readable", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  // The saved setting, as a person would have it. Setting the attribute after load races the preferences effect, which resets it.
+  await page.addInitScript(() => localStorage.setItem("loadout-reading-size", "200"));
+  await page.goto(`${SHOP}?q=framework`);
+  await expect(page.locator("html")).toHaveAttribute("data-reading-size", "200");
+  await expect(page.locator(".pf-shop-grid .pf-shop-card").first()).toBeVisible({ timeout: 30000 });
+  expect(await cardsInFirstRow(page)).toBe(1);
+  await noSideScroll(page, "200% Shop text at 320");
+  const card = page.locator(".pf-shop-grid .pf-shop-card").first();
+  await expect(card.locator(".pf-shop-tags .pf-shop-tag")).toHaveText(["Tools", "Systems", "Compute"]);
+  const nameFits = await card.locator("h3").evaluate((node) => node.scrollHeight <= node.clientHeight + 1);
+  expect(nameFits).toBe(true);
+  await expect(card.locator(".pf-shop-currency")).toBeVisible();
 });
 
 test("nothing scrolls sideways from 320 to 1440 on the hub, a category, an empty search and an item", async ({ page }) => {
@@ -234,6 +307,8 @@ test("a card shows the photo, kind, name, tags, price, discount, hours and lock"
   await expect(card.locator(".pf-shop-kind")).toBeVisible();
   await expect(card.locator("h3")).toBeVisible();
   await expect(card.locator(".pf-shop-tags")).toBeVisible();
+  await expect(card.locator(".pf-shop-currency")).toBeVisible();
+  await expect(card.locator(".pf-shop-currency")).toHaveText("Ore");
   await expect(card.locator(".pf-shop-hours")).toContainText("H of work");
   await page.goto(`${SHOP}?q=framework 12`);
   await expect(page.locator(".pf-shop-grid .pf-shop-card").first().locator(".pf-shop-off")).toContainText(/−\d+(\.\d)?%/, { timeout: 30000 });
@@ -435,3 +510,25 @@ test("prices keep thousands separators, the minus sign and one-decimal discounts
   await expect(general).toContainText("That is about 115 approved hours of work.");
   await expect(general.locator(".pf-shop-was")).toHaveCount(0);
 });
+
+// Every kind of catalog item at the narrowest phones: a sprite grant, a brand logo, a credited photo, a locked item, an Apple price
+// and the full list. No sideways scroll, a mono price on every card, and Limited or Locked only as a Status.
+for (const width of [320, 390]) {
+  test(`every kind of item card and item page fits at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(`${SHOP}?sort=high`);
+    await expect(page.locator(".pf-shop-grid .pf-shop-card").first()).toBeVisible({ timeout: 30000 });
+    await noSideScroll(page, `hub at ${width}`);
+    const amount = await page.locator(".pf-shop-grid .pf-shop-amount").first().evaluate((node) => getComputedStyle(node).fontFamily);
+    expect(amount.toLowerCase()).toMatch(/mono|courier|monospace/);
+    const flat = await page.locator(".pf-shop-card").first().evaluate((node) => getComputedStyle(node).boxShadow);
+    expect(flat).toBe("none");
+    for (const id of ["pcb-grant", "apple-developer", "thinkpad-refurb", "mac-grant", "oscilloscope", "laptop-grant"]) {
+      await page.goto(`${SHOP}/${id}`);
+      await expect(page.getByRole("region", { name: "Your price" })).toBeVisible({ timeout: 30000 });
+      await noSideScroll(page, `${id} at ${width}`);
+    }
+    await page.goto(`${SHOP}/oscilloscope`);
+    await expect(page.locator(".pf-shop-states .ui-status")).toHaveText("Locked", { timeout: 30000 });
+  });
+}

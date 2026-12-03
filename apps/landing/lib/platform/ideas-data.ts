@@ -28,8 +28,11 @@ import {
   checkOpenIdeaLimit,
   checkVoteValue,
   IDEA_STATUSES,
-  ideaScore,
+  ideaVoteTotals,
+  normalizeIdeaQuery,
+  parseIdeaSort,
   type IdeaStatus,
+  type IdeaSort,
   rankIdeas,
 } from "./ideas";
 import { Prisma } from "../generated/prisma/client";
@@ -38,19 +41,27 @@ export type WriteResult = { ok: true } | { ok: false; message: string };
 export type CreateResult = { ok: true; id: string } | { ok: false; message: string };
 export type IdeaRow = {
   id: string;
+  authorId: string;
   title: string;
   body: string;
   status: IdeaStatus;
   createdAt: Date;
   authorHandle: string | null;
   score: number;
+  up: number;
+  down: number;
   myVote: 1 | -1 | 0;
   applied: boolean;
 };
 
+export type IdeaListOptions = { status?: unknown; query?: unknown; sort?: unknown };
+export type VoteResult =
+  | { ok: true; score: number; up: number; down: number; myVote: 1 | -1 | 0 }
+  | { ok: false; message: string };
+
 const LIST_MAX = 100;
 const writeLimiter = createRateLimiter({ limit: 20, windowMs: 60_000 });
-const voteLimiter = createRateLimiter({ limit: 60, windowMs: 60_000 });
+const voteLimiter = createRateLimiter({ limit: 30, windowMs: 60_000 });
 const SLOW_DOWN = "Slow down a little and try again.";
 const NOT_FOUND = "That idea was not found.";
 
@@ -71,14 +82,29 @@ export async function createIdea(authorId: string, raw: { title?: unknown; body?
   return { ok: true, id: idea.id };
 }
 
-export async function listIdeas(viewerId: string, rawStatus: unknown = "open"): Promise<IdeaRow[]> {
-  const status: IdeaStatus = isStatus(rawStatus) ? rawStatus : "open";
+export async function listIdeas(viewerId: string, options: IdeaListOptions = {}): Promise<IdeaRow[]> {
+  const status: IdeaStatus = isStatus(options.status) ? options.status : "open";
+  const query = normalizeIdeaQuery(options.query);
+  const sort: IdeaSort = parseIdeaSort(options.sort);
+  const where: Prisma.IdeaWhereInput = {
+    status,
+    author: { bannedAt: null, ...notBlockedWith(viewerId) },
+    ...(query
+      ? {
+          OR: [
+            { title: { contains: query, mode: "insensitive" } },
+            { body: { contains: query, mode: "insensitive" } },
+          ],
+        }
+      : {}),
+  };
   const rows = await db().idea.findMany({
-    where: { status, author: { bannedAt: null, ...notBlockedWith(viewerId) } },
+    where,
     orderBy: { createdAt: "desc" },
     take: LIST_MAX,
     select: {
       id: true,
+      authorId: true,
       title: true,
       body: true,
       status: true,
@@ -90,42 +116,61 @@ export async function listIdeas(viewerId: string, rawStatus: unknown = "open"): 
   });
   const scored = rows.map((row) => ({
     row,
-    score: ideaScore(row.votes.map((vote) => vote.value)),
+    ...ideaVoteTotals(row.votes.map((vote) => vote.value)),
   }));
-  const ranked = rankIdeas(scored.map((s) => ({ id: s.row.id, score: s.score, createdAt: s.row.createdAt, row: s.row })));
-  return ranked.map(({ row, score }) => ({
+  const ranked = rankIdeas(scored.map((s) => ({ id: s.row.id, score: s.score, voteCount: s.count, createdAt: s.row.createdAt, row: s.row, up: s.up, down: s.down })), sort);
+  return ranked.map(({ row, score, up, down }) => ({
     id: row.id,
+    authorId: row.authorId,
     title: row.title,
     body: row.body,
     status: row.status as IdeaStatus,
     createdAt: row.createdAt,
     authorHandle: row.author.handle,
     score,
+    up,
+    down,
     myVote: (row.votes.find((vote) => vote.personId === viewerId)?.value ?? 0) as 1 | -1 | 0,
     applied: row.applications.length > 0,
   }));
 }
 
-export async function voteIdea(viewerId: string, ideaId: unknown, rawValue: unknown): Promise<WriteResult> {
+export async function voteIdea(viewerId: string, ideaId: unknown, rawValue: unknown): Promise<VoteResult> {
   if (!voteLimiter.check(`vote:${viewerId}`).ok) return { ok: false, message: SLOW_DOWN };
-  const value = checkVoteValue(rawValue);
-  if (!value.ok) return value;
-  if (typeof ideaId !== "string" || ideaId === "") return { ok: false, message: NOT_FOUND };
+  if (typeof ideaId !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(ideaId)) return { ok: false, message: NOT_FOUND };
+  const removing = rawValue === 0 || rawValue === "0";
+  const value = removing ? null : checkVoteValue(rawValue);
+  if (value && !value.ok) return value;
   const idea = await db().idea.findUnique({
     where: { id: ideaId },
     select: { authorId: true, author: { select: { bannedAt: true } } },
   });
   if (!idea || idea.author.bannedAt) return { ok: false, message: NOT_FOUND };
   if (await isBlockedEitherWay(viewerId, idea.authorId)) return { ok: false, message: NOT_FOUND };
-  const verdict = canVote({ viewerId, idea });
-  if (!verdict.ok) return { ok: false, message: verdict.message };
+  if (!removing) {
+    const verdict = canVote({ viewerId, idea });
+    if (!verdict.ok) return { ok: false, message: verdict.message };
+  }
 
-  await db().ideaVote.upsert({
-    where: { ideaId_personId: { ideaId, personId: viewerId } },
-    create: { ideaId, personId: viewerId, value: value.value },
-    update: { value: value.value, votedAt: new Date() },
-  });
-  return { ok: true };
+  if (removing) {
+    await db().ideaVote.deleteMany({ where: { ideaId, personId: viewerId } });
+  } else if (value?.ok) {
+    await db().ideaVote.upsert({
+      where: { ideaId_personId: { ideaId, personId: viewerId } },
+      create: { ideaId, personId: viewerId, value: value.value },
+      update: { value: value.value, votedAt: new Date() },
+    });
+  }
+
+  const votes = await db().ideaVote.findMany({ where: { ideaId }, select: { personId: true, value: true } });
+  const totals = ideaVoteTotals(votes.map((vote) => vote.value));
+  return {
+    ok: true,
+    score: totals.score,
+    up: totals.up,
+    down: totals.down,
+    myVote: (votes.find((vote) => vote.personId === viewerId)?.value ?? 0) as 1 | -1 | 0,
+  };
 }
 
 export async function applyToIdea(viewerId: string, ideaId: unknown, rawMessage: unknown): Promise<WriteResult> {

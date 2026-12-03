@@ -1,0 +1,19 @@
+/* The loading placeholder. The dither is the cell-off tint on a 4px checker, the same quiet grey the level cells use. The shimmer is a
+   stepped opacity pulse (opacity only) and is off under reduced motion. */
+.pf .pf-skel {
+  display: block;
+  background-color: var(--pf-cell-off);
+  background-image: repeating-conic-gradient(var(--pf-ln) 0 25%, transparent 0 50%);
+  background-size: 8px 8px;
+}
+.pf .pf-skel-line { height: 14px; width: 100%; margin: 0 0 10px; }
+.pf .pf-skel-short { width: 60%; }
+.pf .pf-skel-block { min-height: 64px; width: 100%; }
+.pf .pf-skel-card { padding: 0 0 16px; border: 1px solid var(--pf-rule); background-color: var(--pf-panel); background-image: none; }
+.pf .pf-skel-card .pf-skel-line { margin: 0 16px 10px; width: calc(100% - 32px); }
+.pf .pf-skel-card .pf-skel-short { width: 60%; }
+.pf .pf-skel-cover { display: block; height: 132px; margin-bottom: 14px; background-color: var(--pf-cell-off); background-image: repeating-conic-gradient(var(--pf-ln) 0 25%, transparent 0 50%); background-size: 8px 8px; }
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion-paused="true"]) .pf .pf-skel, html:not([data-motion-paused="true"]) .pf .pf-skel-cover, html:not([data-motion-paused="true"]) .pf .pf-skel-line { animation: pf-skel 1.4s steps(4, end) infinite; }
+}
+@keyframes pf-skel { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }

@@ -2,11 +2,15 @@
 
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useId, useState } from "react";
+import { ActionBar } from "@/components/ui/ActionBar";
+import { Button } from "@/components/ui/Button";
+import { Callout } from "@/components/ui/Callout";
+import { Field, Input, Textarea } from "@/components/ui/Field";
+import { InlineError } from "@/components/ui/InlineError";
 import { updateProject, type FormState } from "@/lib/platform/actions";
 import { checkLinkUrl } from "@/lib/platform/profile";
 import { setProjectLinks } from "@/lib/platform/profile-actions";
 import { PROJECT_DESCRIPTION_MAX, PROJECT_TITLE_MAX, trackLocked } from "@/lib/platform/projects";
-import { FormStatus } from "./forms";
 import { TrackChoices } from "./TrackChoices";
 
 export type EditableProject = {
@@ -34,7 +38,8 @@ async function saveProjectAndLinks(prev: FormState, formData: FormData): Promise
   return links.status === "saved" ? saved : links;
 }
 
-// The Settings tab form: name, description, source and demo addresses and track, one Save. It replaces the old Edit project dialog.
+// The Settings tab form: name, description, source and demo addresses and track, one Save. Errors sit at the field they belong to;
+// an error with no field is one Callout above the Save button.
 export function ProjectSettingsForm({ project }: Readonly<{ project: EditableProject }>) {
   const router = useRouter();
   const [state, action, pending] = useActionState(saveProjectAndLinks, idle);
@@ -46,122 +51,56 @@ export function ProjectSettingsForm({ project }: Readonly<{ project: EditablePro
   // "Saved." describes the text as it was saved, so any edit afterwards (the track choices are uncontrolled, hence the form-level
   // handler) retires it.
   const [dismissed, setDismissed] = useState<FormState | null>(null);
-  const titleId = useId();
-  const descriptionId = useId();
-  const errorId = useId();
-  const repoId = useId();
-  const repoHintId = useId();
-  const repoErrorId = useId();
-  const demoId = useId();
-  const demoErrorId = useId();
+  const trackErrorId = useId();
+  const lockedId = useId();
 
   // The links are a second write after the project fields; refresh once both are in so the page props are current.
   useEffect(() => {
     if (state.status === "saved") router.refresh();
   }, [state, router]);
 
-  const titleError = state.status === "error" && state.field === "title" ? state.message : undefined;
-  const descriptionError = state.status === "error" && state.field === "description" ? state.message : undefined;
-  const repoError = state.status === "error" && state.field === "repoUrl" ? state.message : undefined;
-  const demoError = state.status === "error" && state.field === "demoUrl" ? state.message : undefined;
+  const fieldError = (field: string) => (state.status === "error" && state.field === field ? state.message : undefined);
   const locked = trackLocked(project.status);
-  const trackError = state.status === "error" && state.field === "track" ? state.message : undefined;
+  const trackError = fieldError("track");
+  const generalError = state.status === "error" && !state.field ? state.message : undefined;
 
   return (
-    <section className="pf-box" aria-labelledby="project-details-heading">
-    <h2 id="project-details-heading">Project details</h2>
-    <form action={action} className="pf-settings-form" noValidate onChange={() => setDismissed(state)}>
-      <input type="hidden" name="id" value={project.id} />
-      <div className="pf-field">
-        <label htmlFor={titleId}>Project name</label>
-        <input
-          id={titleId}
-          name="title"
-          className="pf-input"
-          type="text"
-          required
-          maxLength={PROJECT_TITLE_MAX}
-          value={title}
-          onChange={(event) => setTitle(event.target.value)}
-          aria-describedby={titleError ? errorId : undefined}
-          aria-invalid={titleError ? true : undefined}
-        />
-        {titleError ? <p className="pf-error" id={errorId}>{titleError}</p> : null}
-      </div>
-      <div className="pf-field">
-        <label htmlFor={descriptionId}>
-          Description <span className="pf-hint">(optional)</span>
-        </label>
-        <textarea
-          id={descriptionId}
-          name="description"
-          className="pf-textarea"
-          maxLength={PROJECT_DESCRIPTION_MAX}
-          value={description}
-          onChange={(event) => setDescription(event.target.value)}
-          aria-describedby={descriptionError ? errorId : undefined}
-        />
-        {descriptionError ? <p className="pf-error" id={errorId}>{descriptionError}</p> : null}
-      </div>
-      <div className="pf-field">
-        <label htmlFor={repoId}>
-          Source code address <span className="pf-hint">(optional)</span>
-        </label>
-        <span className="pf-hint" id={repoHintId}>
-          A public https address. Needed if you want other builders to equip your project from the Toolbelt.
-        </span>
-        <input
-          id={repoId}
-          name="repoUrl"
-          className="pf-input"
-          type="url"
-          inputMode="url"
-          autoComplete="off"
-          spellCheck={false}
-          value={repoUrl}
-          onChange={(event) => setRepoUrl(event.target.value)}
-          aria-describedby={repoError ? `${repoHintId} ${repoErrorId}` : repoHintId}
-          aria-invalid={repoError ? true : undefined}
-        />
-        {repoError ? <p className="pf-error" id={repoErrorId}>{repoError}</p> : null}
-      </div>
-      <div className="pf-field">
-        <label htmlFor={demoId}>
-          Demo address <span className="pf-hint">(optional)</span>
-        </label>
-        <input
-          id={demoId}
-          name="demoUrl"
-          className="pf-input"
-          type="url"
-          inputMode="url"
-          autoComplete="off"
-          spellCheck={false}
-          value={demoUrl}
-          onChange={(event) => setDemoUrl(event.target.value)}
-          aria-describedby={demoError ? demoErrorId : undefined}
-          aria-invalid={demoError ? true : undefined}
-        />
-        {demoError ? <p className="pf-error" id={demoErrorId}>{demoError}</p> : null}
-      </div>
-      <fieldset className="pf-field pf-choices" aria-describedby={trackError ? errorId : undefined}>
-        <legend>Track</legend>
-        <TrackChoices defaultValue={project.track ?? ""} locked={locked} allowLater={project.track === null} />
-        <p className="pf-hint">
-          {locked
-            ? "The track is locked: this project has been submitted."
-            : "The track locks when you submit. You can change it while the project is a draft or after a reviewer asks for changes."}
-        </p>
-        {trackError ? <p className="pf-error" id={errorId}>{trackError}</p> : null}
-      </fieldset>
-      {locked ? <p className="pf-hint" id="edit-locked">This project is with the reviewers or approved, so it can&apos;t be edited right now.</p> : null}
-      <div aria-live="polite">{state.status === "error" && !state.field ? <FormStatus state={state} /> : null}{state.status === "saved" && state !== dismissed ? <p className="pf-saved" role="status">Saved.</p> : null}</div>
-      <div className="pf-settings-actions">
-        <button type="submit" className="pf-btn pri pf-wide" disabled={pending || locked} aria-describedby={locked ? "edit-locked" : undefined}>
-          {pending ? "Saving" : "Save changes"}
-        </button>
-      </div>
-    </form>
-    </section>
+    <div className="pf-op-section">
+      <form action={action} className="pf-op-form" noValidate onChange={() => setDismissed(state)}>
+        <input type="hidden" name="id" value={project.id} />
+        <Field label="Project name" required error={fieldError("title")}>
+          <Input name="title" type="text" maxLength={PROJECT_TITLE_MAX} value={title} onChange={(event) => setTitle(event.target.value)} />
+        </Field>
+        <Field label="Description (optional)" error={fieldError("description")}>
+          <Textarea name="description" maxLength={PROJECT_DESCRIPTION_MAX} value={description} onChange={(event) => setDescription(event.target.value)} />
+        </Field>
+        <Field label="Source code address (optional)" hint="A public https address. Needed if you want other builders to equip your project from the Toolbelt." error={fieldError("repoUrl")}>
+          <Input name="repoUrl" type="url" inputMode="url" autoComplete="off" spellCheck={false} value={repoUrl} onChange={(event) => setRepoUrl(event.target.value)} />
+        </Field>
+        <Field label="Demo address (optional)" error={fieldError("demoUrl")}>
+          <Input name="demoUrl" type="url" inputMode="url" autoComplete="off" spellCheck={false} value={demoUrl} onChange={(event) => setDemoUrl(event.target.value)} />
+        </Field>
+        <fieldset className="pf-field pf-choices" aria-describedby={trackError ? trackErrorId : undefined}>
+          <legend>Track</legend>
+          <TrackChoices defaultValue={project.track ?? ""} locked={locked} allowLater={project.track === null} />
+          <p className="pf-hint">
+            {locked
+              ? "The track is locked: this project has been submitted."
+              : "The track locks when you submit. You can change it while the project is a draft or after a reviewer asks for changes."}
+          </p>
+          <InlineError id={trackErrorId}>{trackError}</InlineError>
+        </fieldset>
+        {locked ? <p className="pf-hint" id={lockedId}>This project is with the reviewers or approved, so it can&apos;t be edited right now.</p> : null}
+        <div aria-live="polite">
+          {generalError ? <Callout tone="error" live title="Not saved">{generalError}</Callout> : null}
+          {state.status === "saved" && state !== dismissed ? <p className="pf-saved pf-op-saved" role="status">Saved.</p> : null}
+        </div>
+        <ActionBar>
+          <Button type="submit" variant="primary" loading={pending} loadingLabel="Saving" disabled={locked} aria-describedby={locked ? lockedId : undefined}>
+            Save changes
+          </Button>
+        </ActionBar>
+      </form>
+    </div>
   );
 }

@@ -5,6 +5,7 @@ import { addCommentAction, deleteCommentAction } from "@/lib/platform/comment-ac
 import { COMMENT_MAX } from "@/lib/platform/comments";
 import type { FormState } from "@/lib/platform/actions";
 import { FormStatus } from "@/app/_components/platform/forms";
+import { Panel } from "@/components/ui/Panel";
 
 const idle: FormState = { status: "idle" };
 
@@ -18,34 +19,36 @@ export function CommentForm({ projectId }: Readonly<{ projectId: string }>) {
   const own = state.status === "error" && state.field === "body" ? state.message : undefined;
 
   return (
-    <form action={action} className="pf-panel">
-      <input type="hidden" name="projectId" value={projectId} />
-      <div className="pf-field">
-        <label htmlFor={bodyId}>Add a comment</label>
-        <span className="pf-hint" id={hintId}>
-          Plain text, at most {COMMENT_MAX.toLocaleString("en-GB")} characters. Comments on a project are public.
-        </span>
-        <textarea
-          id={bodyId}
-          name="body"
-          className="pf-textarea"
-          required
-          maxLength={COMMENT_MAX}
-          aria-describedby={own ? `${hintId} ${bodyId}-error` : hintId}
-          aria-invalid={own ? true : undefined}
-        />
-        {own ? (
-          <p className="pf-error" id={`${bodyId}-error`}>
-            {own}
-          </p>
-        ) : null}
-      </div>
-      <button className="pf-btn pri" type="submit" disabled={pending}>
-        {pending ? "Posting" : "Post comment"}
-      </button>
-      <div aria-live="polite">
-        <FormStatus state={state} />
-      </div>
+    <form action={action} className="pf-comment-form">
+      <Panel title="New comment" className="pf-comment-composer" bodyClassName="pf-comment-composer-body">
+        <input type="hidden" name="projectId" value={projectId} />
+        <div className="pf-field">
+          <label htmlFor={bodyId}>Add a comment</label>
+          <span className="pf-hint" id={hintId}>
+            Plain text, at most {COMMENT_MAX.toLocaleString("en-GB")} characters. Comments on a project are public.
+          </span>
+          <textarea
+            id={bodyId}
+            name="body"
+            className="pf-textarea"
+            required
+            maxLength={COMMENT_MAX}
+            aria-describedby={own ? `${hintId} ${bodyId}-error` : hintId}
+            aria-invalid={own ? true : undefined}
+          />
+          {own ? (
+            <p className="pf-error" id={`${bodyId}-error`} role="alert">
+              {own}
+            </p>
+          ) : null}
+        </div>
+        <button className="pf-btn pri" type="submit" disabled={pending}>
+          {pending ? "Posting" : "Post comment"}
+        </button>
+        <div aria-live="polite">
+          <FormStatus state={state} />
+        </div>
+      </Panel>
     </form>
   );
 }

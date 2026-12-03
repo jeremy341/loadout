@@ -1,0 +1,36 @@
+/* Participant platform base rules shared by every primitive and page (Workbench plan 6.6, 8.2).
+   The one focus rule: an accent outline, 2px wide, 3px off the edge. Component CSS does not remove or restyle it. A component
+   that must draw the ring somewhere else (a stretched card link) points the ring at a pseudo-element and keeps this width. */
+.pf :focus-visible { outline: var(--pf-bw-2) solid var(--pf-focus); outline-offset: 3px; }
+@media (forced-colors: active) { .pf :focus-visible { outline-color: Highlight; } }
+
+/* Pixel roles: headings, buttons, tabs and the sidebar links are set in the pixel face (--pf-font-display) so the platform keeps its
+   character. Reading text, forms, figures and ids stay in the data and reading faces. Only the family is set here, so sizes and weights
+   stay with the components. The doubled .pf keeps this above the older per-feature font shorthands. */
+html body .pf.pf :is(h1, h2, h3, h4, .ui-btn, .ui-tab, .pf-btn, .pf-side a, .pf-tabs a, .pf-brand) { font-family: var(--pf-font-display); }
+
+/* ---- Field Zine page layer ----
+   One fixed, static sheet of engineering paper behind the shell: grid, one soft gold glow, a top-to-bottom shade. It sits
+   under the koi (same layer, later in the page) and every sheet. Hide background grid empties --pf-page-line; strong contrast and forced colours
+   remove the layer and leave the flat --pf-bg. Colours are in tokens.css. */
+.pf:is(.pf-workbench, .pf-focus, .pf-signin) { isolation: isolate; background-image: none; }
+.pf:is(.pf-workbench, .pf-focus, .pf-signin)::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    linear-gradient(var(--pf-page-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--pf-page-line) 1px, transparent 1px),
+    radial-gradient(60% 48% at 55% 46%, var(--pf-page-glow), transparent 72%),
+    linear-gradient(165deg, var(--pf-page-top), var(--pf-page-mid) 55%, var(--pf-page-end));
+  background-size: 24px 24px, 24px 24px, 100% 100%, 100% 100%;
+}
+html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .pf:is(.pf-workbench, .pf-focus, .pf-signin)::before { content: none; }
+@media (forced-colors: active), (prefers-contrast: more), print {
+  .pf:is(.pf-workbench, .pf-focus, .pf-signin)::before { content: none; }
+}
+
+/* On one line the skip link stays above the page until focused, also at doubled reading size on a narrow screen. */
+.pf .pf-skip { white-space: nowrap; }

@@ -1,0 +1,54 @@
+/* The picture of a project without one (CoverArt). It lies over the cover box, so the box keeps its size and rules. */
+.pf .pf-cover-art {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  container-type: size;
+  background-color: color-mix(in srgb, var(--tk, var(--pf-mut)) 13%, var(--pf-paper));
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--tk, var(--pf-mut)) 22%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--tk, var(--pf-mut)) 22%, transparent) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+/* The measured edge: a short tick every 8px and a taller one every 40px. */
+.pf .pf-cover-art::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 10px;
+  background:
+    repeating-linear-gradient(90deg, var(--tk, var(--pf-mut)) 0 1px, transparent 1px 40px) bottom / 100% 10px no-repeat,
+    repeating-linear-gradient(90deg, var(--tk, var(--pf-mut)) 0 1px, transparent 1px 8px) bottom / 100% 5px no-repeat;
+}
+
+/* 32px art at three times its size, so every art pixel stays square. */
+.pf .pf-cover-sticker {
+  position: absolute;
+  top: 50%;
+  width: min(96px, 72cqh);
+  height: auto;
+  translate: -50% -50%;
+  image-rendering: pixelated;
+  filter: drop-shadow(3px 0 0 var(--pf-sticker-edge)) drop-shadow(-3px 0 0 var(--pf-sticker-edge)) drop-shadow(0 3px 0 var(--pf-sticker-edge)) drop-shadow(0 -3px 0 var(--pf-sticker-edge)) var(--pf-paper-shadow);
+}
+/* Dark mode turns the pixel art blue, as the other sprites do. */
+html:not([data-display-theme="light"]) .pf .pf-cover-sticker {
+  filter: hue-rotate(170deg) saturate(0.95) drop-shadow(3px 0 0 var(--pf-paper-sunk)) drop-shadow(-3px 0 0 var(--pf-paper-sunk)) drop-shadow(0 3px 0 var(--pf-paper-sunk)) drop-shadow(0 -3px 0 var(--pf-paper-sunk)) var(--pf-paper-shadow);
+}
+
+.pf .pf-cover-mark {
+  position: absolute;
+  left: var(--pf-space-3);
+  bottom: var(--pf-space-3);
+  color: color-mix(in srgb, var(--tk, var(--pf-mut)) 75%, var(--pf-fg));
+  font: 400 min(64px, 45cqh) / 0.8 var(--pf-font-wordmark);
+}
+
+/* A short strip (the wide cover on some pages) has no room for the letter. */
+@container (max-height: 80px) {
+  .pf .pf-cover-mark { display: none; }
+}
+
+html[data-hide-markings="true"] .pf .pf-cover-art::after { display: none; }
+@media (forced-colors: active) { .pf .pf-cover-art { display: none; } }

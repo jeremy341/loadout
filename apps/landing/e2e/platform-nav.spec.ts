@@ -1,0 +1,210 @@
+import { expect, test, type Page } from "@playwright/test";
+
+// The quiet navigation (eight sidebar links, an account area, an Explore tab row) and the Display button that replaced the fixed
+// accessibility tab on the participant pages. Local development opens without sign-in as the builder test account (see platform.spec.ts).
+// Brief: .ulpi/design/workbench-nav-display.md.
+
+async function setup(page: Page, width: number, height: number) {
+  await page.setViewportSize({ width, height });
+  await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "dark" });
+}
+
+async function openProjects(page: Page) {
+  await page.goto("/dashboard/projects");
+  await expect(page.getByRole("heading", { level: 1, name: "Projects" })).toBeVisible({ timeout: 30000 });
+}
+
+// Clicks that must work from the Projects page at 1440. Every step is one interaction; a path of two is the most any fixed address takes.
+// Addresses with an id (a project, a shop item, an idea) are reached from their list page and are covered by their own specs.
+type Step = { region: "sidebar" | "bar" | "account" | "explore" | "community" | "main"; name: string | RegExp };
+const SIDEBAR = (name: string): Step => ({ region: "sidebar", name });
+const PATHS: [string, RegExp, Step[]][] = [
+  ["Projects", /\/dashboard\/projects$/, [SIDEBAR("Projects")]],
+  ["Review Queue", /\/review-queue$/, [SIDEBAR("Review Queue")]],
+  ["Explore", /\/dashboard\/explore$/, [SIDEBAR("Explore")]],
+  ["Ideas", /\/dashboard\/ideas$/, [SIDEBAR("Explore"), { region: "explore", name: "Ideas" }]],
+  ["Community", /\/dashboard\/community$/, [SIDEBAR("Community")]],
+  ["Community Events", /\/dashboard\/community\/events$/, [SIDEBAR("Community"), { region: "community", name: "Events" }]],
+  ["Community Ideas", /\/dashboard\/community\/ideas$/, [SIDEBAR("Community"), { region: "community", name: "Suggestions" }]],
+  ["Community Leaderboard", /\/dashboard\/community\/leaderboard$/, [SIDEBAR("Community"), { region: "community", name: "Leaderboard" }]],
+  ["Community News", /\/dashboard\/community\/news$/, [SIDEBAR("Community"), { region: "main", name: "All news" }]],
+  ["Shop", /\/dashboard\/shop$/, [SIDEBAR("Shop")]],
+  ["Expeditions", /\/dashboard\/shop\/expeditions$/, [SIDEBAR("Expeditions")]],
+  ["Orders", /\/dashboard\/orders$/, [SIDEBAR("Orders")]],
+  ["Docs", /\/docs\/start$/, [SIDEBAR("Docs")]],
+  ["Ledger (Ore chip)", /\/dashboard\/ledger$/, [{ region: "bar", name: /Ore/ }]],
+  ["Notifications (bell)", /\/dashboard\/notifications$/, [{ region: "bar", name: /^Notifications/ }]],
+  ["Profile", /\/dashboard\/profile$/, [{ region: "account", name: "Account" }, { region: "account", name: "Profile" }]],
+  ["Referrals", /\/dashboard\/referrals$/, [{ region: "account", name: "Account" }, { region: "account", name: "Referrals" }]],
+  ["Settings", /\/dashboard\/settings$/, [{ region: "account", name: "Account" }, { region: "account", name: "Settings" }]],
+  ["Orders (account menu)", /\/dashboard\/orders$/, [{ region: "account", name: "Account" }, { region: "account", name: "Orders" }]],
+  ["Ledger (account menu)", /\/dashboard\/ledger$/, [{ region: "account", name: "Account" }, { region: "account", name: "Ledger" }]],
+  ["New project", /\/dashboard\/projects\/new$/, [{ region: "main", name: /New project/ }]],
+];
+
+function target(page: Page, step: Step) {
+  switch (step.region) {
+    case "sidebar": return page.getByRole("navigation", { name: "Participant" }).getByRole("link", { name: step.name, exact: typeof step.name === "string" });
+    case "bar": return page.locator(".pf-strip").getByRole("link", { name: step.name });
+    case "account": return step.name === "Account"
+      ? page.locator(".pf-strip").getByRole("button", { name: "Account" })
+      : page.getByRole("navigation", { name: "Account" }).getByRole("link", { name: step.name, exact: true });
+    case "explore": return page.getByRole("navigation", { name: "Explore sections" }).getByRole("link", { name: step.name, exact: true });
+    // The row of Community tabs (This Era, Events, Leaderboard, Suggestions).
+    case "community": return page.getByRole("navigation", { name: "Community", exact: true }).getByRole("link", { name: step.name, exact: typeof step.name === "string" });
+    case "main": return page.locator("#platform-main").getByRole("link", { name: step.name }).first();
+  }
+}
+
+for (const [label, url, steps] of PATHS) {
+  test(`${label} is within ${steps.length} interaction${steps.length === 1 ? "" : "s"} of Projects`, async ({ page }) => {
+    expect(steps.length).toBeLessThanOrEqual(2);
+    await setup(page, 1440, 900);
+    await openProjects(page);
+    for (const step of steps) {
+      const control = target(page, step);
+      await expect(async () => {
+        await control.click();
+        if (step.region === "account" && step.name === "Account") await expect(control).toHaveAttribute("aria-expanded", "true", { timeout: 1000 });
+      }).toPass({ timeout: 15000 });
+    }
+    await expect(page).toHaveURL(url, { timeout: 30000 });
+  });
+}
+
+test("the Expeditions legacy address and the project routes that left the sidebar still answer", async ({ page, request }) => {
+  const moved = await request.get("/dashboard/expeditions", { maxRedirects: 0 });
+  expect(moved.status()).toBe(308);
+  for (const path of ["/dashboard/shop/expeditions", "/dashboard/orders", "/dashboard/ideas", "/dashboard/community/ideas", "/dashboard/ledger"]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1 }).first()).toBeAttached({ timeout: 30000 });
+  }
+});
+
+test("Explore has a Builders and Ideas control, and Ideas keeps Explore current in the sidebar", async ({ page }) => {
+  await setup(page, 1440, 900);
+  await page.goto("/dashboard/explore");
+  const tabs = page.getByRole("navigation", { name: "Explore sections" });
+  await expect(tabs.getByRole("link")).toHaveText(["Builders", "Ideas"]);
+  await expect(tabs.getByRole("link", { name: "Builders" })).toHaveAttribute("aria-current", "page");
+  await tabs.getByRole("link", { name: "Ideas" }).click();
+  await expect(page).toHaveURL(/\/dashboard\/ideas$/);
+  await expect(page.getByRole("navigation", { name: "Explore sections" }).getByRole("link", { name: "Ideas" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("navigation", { name: "Participant" }).getByRole("link", { name: "Explore" })).toHaveAttribute("aria-current", "page");
+});
+
+test("the sidebar's current link has one signal: a 2px indicator and no marker, plate or capitals", async ({ page }) => {
+  await setup(page, 1440, 900);
+  await openProjects(page);
+  const current = page.getByRole("navigation", { name: "Participant" }).getByRole("link", { name: "Projects" });
+  const other = page.getByRole("navigation", { name: "Participant" }).getByRole("link", { name: "Explore" });
+  await expect(current).toHaveCSS("border-left-width", "2px");
+  await expect(current).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  for (const link of [current, other]) {
+    await expect(link).toHaveCSS("text-transform", "none");
+    await expect(link).toHaveCSS("letter-spacing", "normal");
+    await expect(link).toHaveCSS("min-height", "44px");
+    expect(await link.evaluate((element) => getComputedStyle(element, "::before").content)).toBe("none");
+  }
+  await expect(other).toHaveCSS("border-left-color", "rgba(0, 0, 0, 0)");
+});
+
+// ---- Display lives under Settings: the same dialog, the same focus return, no fixed tab, no button in the top bar ----
+
+for (const width of [1440, 700, 390]) {
+  test(`at ${width}: the top bar and the drawer have no Display button; Settings opens the dialog and focus returns`, async ({ page }) => {
+    await setup(page, width, 900);
+    await openProjects(page);
+    await expect(page.locator(".a11y-tab, .a11y-shortcut")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Display", exact: true })).toHaveCount(0);
+    // The bell is a full 44px target.
+    const bell = await page.locator(".pf-strip").getByRole("link", { name: /^Notifications/ }).boundingBox();
+    expect(bell && bell.width >= 44 && bell.height >= 44).toBe(true);
+    await page.goto("/dashboard/settings?tab=display");
+    const open = page.getByRole("button", { name: "Open display settings" });
+    // The button is server-rendered disabled until the client has mounted the dialog, so a key press before then does nothing.
+    await expect(open).toBeEnabled({ timeout: 30000 });
+    await open.focus();
+    await page.keyboard.press("Enter");
+    const dialog = page.getByRole("dialog", { name: "Accessibility settings" });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole("heading", { name: "Accessibility settings" })).toBeFocused();
+    // Tab stays inside the dialog.
+    for (let step = 0; step < 10; step += 1) {
+      await page.keyboard.press("Tab");
+      expect(await dialog.evaluate((element) => element.contains(document.activeElement))).toBe(true);
+    }
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(open).toBeFocused();
+  });
+}
+
+test("the settings opened from Display persist across a reload", async ({ page }) => {
+  await setup(page, 1440, 900);
+  await page.goto("/dashboard/settings?tab=display");
+  const display = page.getByRole("button", { name: "Open display settings" });
+  await expect(display).toBeVisible({ timeout: 30000 });
+  await display.click();
+  const dialog = page.getByRole("dialog", { name: "Accessibility settings" });
+  await expect(dialog).toBeVisible();
+  // Appearance is open first.
+  await dialog.getByRole("checkbox", { name: "Larger controls", exact: true }).check();
+  await dialog.getByRole("checkbox", { name: "Stronger contrast", exact: true }).check();
+  await dialog.getByRole("combobox", { name: "Color vision palette" }).selectOption("protanopia");
+  await dialog.locator("summary").filter({ hasText: "Reading" }).click();
+  await dialog.getByRole("checkbox", { name: "Underline links", exact: true }).check();
+  await dialog.getByRole("radio", { name: "125%", exact: true }).check();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  const html = page.locator("html");
+  await expect(html).toHaveAttribute("data-larger-controls", "true");
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Open display settings" })).toBeVisible({ timeout: 30000 });
+  await expect(html).toHaveAttribute("data-larger-controls", "true");
+  await expect(html).toHaveAttribute("data-strong-contrast", "true");
+  await expect(html).toHaveAttribute("data-color-vision", "protanopia");
+  await expect(html).toHaveAttribute("data-underline-links", "true");
+  await expect(html).toHaveAttribute("data-reading-size", "125");
+  // The dialog shows the saved values, and Reset puts them back.
+  await page.getByRole("button", { name: "Open display settings" }).click();
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Reset display settings" }).click();
+  await expect(html).toHaveAttribute("data-larger-controls", "false");
+  await expect(html).toHaveAttribute("data-reading-size", "100");
+});
+
+for (const path of ["/dashboard/projects", "/dashboard/shop", "/dashboard/settings", "/docs/start", "/dashboard/projects/new"]) {
+  test(`${path} has no horizontal scroll at 320`, async ({ page }) => {
+    await setup(page, 320, 700);
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible({ timeout: 30000 });
+    const scroll = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(scroll).toBeLessThanOrEqual(0);
+    // The focus page keeps its own Display button; the shell has none.
+    const inDrawer = path !== "/dashboard/projects/new";
+    if (inDrawer) {
+      await expect(page.getByRole("button", { name: "Menu" })).toBeVisible();
+    } else {
+      await expect(page.getByRole("button", { name: "Display" })).toBeVisible();
+    }
+  });
+}
+
+test("the wizard has a Display button and no gutter for an edge tab", async ({ page }) => {
+  await setup(page, 390, 800);
+  await page.goto("/dashboard/projects/new");
+  await expect(page.getByRole("heading", { level: 1, name: "What kind of project is it?" })).toBeVisible({ timeout: 30000 });
+  await expect(page.locator(".a11y-tab, .a11y-shortcut")).toHaveCount(0);
+  const display = page.getByRole("button", { name: "Display" });
+  await expect(display).toBeEnabled({ timeout: 30000 });
+  await display.focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Accessibility settings" });
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(display).toBeFocused();
+  const column = await page.locator(".pf-focus-card").boundingBox();
+  expect(column && column.width).toBeGreaterThanOrEqual(390 - 32 - 1);
+});

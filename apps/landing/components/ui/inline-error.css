@@ -1,0 +1,2 @@
+/* InlineError: the error colour is a token, and the words carry the meaning (the colour only repeats it). */
+.pf .ui-inline-error { margin: 0; color: var(--pf-err); font-size: var(--pf-text-14); line-height: 1.4; overflow-wrap: anywhere; }

@@ -1,0 +1,64 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ShipPanel } from "@/app/_components/platform/ShipPanel";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { db } from "@/lib/platform/db";
+import { eligibilityRefusal } from "@/lib/platform/eligibility-gate";
+import { listJournal } from "@/lib/platform/journal-data";
+import { shipJournals } from "@/lib/platform/media-data";
+import { normalizeStatus } from "@/lib/platform/profile";
+import { fetchGithubReadme } from "@/lib/platform/readme-source";
+import { requireViewer } from "@/lib/platform/session";
+import { checkShip, firstTriggerBlocker, needsChangeNote } from "@/lib/platform/ship-gate";
+import { uploadsEnabled } from "@/lib/platform/uploads";
+
+export const metadata: Metadata = { title: "Ship - LOADOUT" };
+
+const NOT_SUBMITTABLE = ["submitted", "in-review", "second-pass", "approved", "banned"];
+
+// Shipping a project, as a focus task (brief .ulpi/design/workbench-flows.md): a way back, the checklist, one primary action, then a
+// review step before anything is sent. The rules are the project page's own (checkShip); only where they are shown moved. Only the
+// owner can open it; any other id is a plain 404.
+export default async function ShipPage({ params }: { params: Promise<{ id: string }> }) {
+  const viewer = await requireViewer();
+  const { id } = await params;
+  const project = await db().project.findFirst({ where: { id, ownerId: viewer.id } });
+  if (!project) notFound();
+
+  const status = normalizeStatus(project.status);
+  const entries = await listJournal(project.id);
+  const ship = checkShip(project, await shipJournals(entries), new Date(), {
+    uploadsOn: uploadsEnabled(),
+    eligibilityRefusal: await eligibilityRefusal(viewer),
+    priorApprovedMinutes: project.approvedMinutes,
+    readmeText: await fetchGithubReadme(project.repoUrl),
+  });
+  const back = `/dashboard/projects/${project.id}?tab=ship`;
+
+  return (
+    <div className="pf-ship-page">
+      <Link className="pf-back" href={back}>
+        <svg viewBox="0 0 12 12" width="16" height="16" shapeRendering="crispEdges" aria-hidden="true" focusable="false">
+          <path d="M1 5h10v2H1zM3 3h2v2H3zM3 7h2v2H3z" />
+        </svg>
+        Back to {project.title}
+      </Link>
+      <PageHeader title={!NOT_SUBMITTABLE.includes(status) ? "Submit for review" : "Ship status"} lead={project.title} />
+      <ShipPanel
+        projectId={project.id}
+        projectTitle={project.title}
+        track={project.track}
+        doneHref={back}
+        status={status}
+        items={ship.items}
+        triggerReason={firstTriggerBlocker(ship)?.message ?? null}
+        needsNote={needsChangeNote(project)}
+        reviewNote={project.reviewNote}
+        reviewReason={project.reviewReason}
+        approvedMinutes={project.approvedMinutes}
+        isUpdate={project.isUpdate}
+      />
+    </div>
+  );
+}

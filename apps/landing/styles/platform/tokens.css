@@ -1,0 +1,125 @@
+/* Participant platform scales (Workbench plan 8.2). The colour tokens (--pf-bg, --pf-fg, --pf-ac ...) stay in platform.css; this
+   file adds the named scales every primitive in components/ui reads, plus the one status colour the platform did not have
+   (warning). A value is chosen from a scale; it is not invented in a component. Imported by the platform shell and the focus frame. */
+.pf {
+  /* Type roles (workbench P0d, brief .ulpi/design/workbench-type-roles.md). UI is the reading and control face, mono is for data, display is the
+     pixel face for level and track stamps, wordmark is the logo face. The reviewer site and the optional Phantom Sans preference override the
+     legacy --font-* stacks these read (the type and spacing scales live here with the other scales), so both keep their look, and
+     Phantom Sans replaces all four roles in the html[data-phantom-sans] rule further down. */
+  --pf-font-ui: var(--font-ui), monospace;
+  --pf-font-mono: var(--font-ui), ui-monospace, monospace;
+  --pf-font-display: var(--font-pixel), monospace;
+  --pf-font-wordmark: var(--font-display), monospace;
+  /* Type scale: 12 (floor: pills, table headers, axis labels), 14 (labels, metadata), 16 (reading), 18, 22, 28, 36. Each step follows the reading-size setting. */
+  --pf-text-12: calc(12px * var(--reading-scale, 1));
+  --pf-text-14: calc(14px * var(--reading-scale, 1));
+  --pf-text-16: calc(16px * var(--reading-scale, 1));
+  --pf-text-18: calc(18px * var(--reading-scale, 1));
+  --pf-text-22: calc(22px * var(--reading-scale, 1));
+  --pf-text-28: calc(28px * var(--reading-scale, 1));
+  --pf-text-36: calc(36px * var(--reading-scale, 1));
+
+  /* Space (4px base). */
+  --pf-space-1: 4px;
+  --pf-space-2: 8px;
+  --pf-space-3: 12px;
+  --pf-space-4: 16px;
+  --pf-space-5: 24px;
+  --pf-space-6: 32px;
+  --pf-space-7: 48px;
+  --pf-space-8: 64px;
+
+  /* Radius: square, the 2px input corner, and a full round for switches only. */
+  --pf-radius-0: 0;
+  --pf-radius-input: 2px;
+  --pf-radius-full: 9999px;
+
+  /* Border widths: 1px at rest, 2px for emphasis. */
+  --pf-bw-1: 1px;
+  --pf-bw-2: 2px;
+
+  /* Hard offset shadows, no blur: none, a 3px lift for raised actions, a 6px offset for overlays. */
+  --pf-shadow-0: none;
+  --pf-shadow-3: 0 3px 0 var(--pf-press);
+  --pf-shadow-6: 6px 6px 0 var(--pf-edge);
+
+  /* Layers. Nothing else in the platform picks a z-index number. */
+  --pf-z-base: 1;
+  --pf-z-sticky: 10;
+  --pf-z-bar: 20;
+  --pf-z-drawer: 40;
+  --pf-z-overlay: 60;
+
+  /* Control sizes and motion. */
+  --pf-control: 44px;
+  --pf-control-lg: 52px;
+  --pf-dur-fast: 120ms;
+  --pf-dur: 180ms;
+
+  /* Warning: real state only (changes requested, a caution). Error and success are --pf-err and --pf-ok in platform.css. */
+  --pf-warn: #E3B341;
+}
+html[data-display-theme="light"] .pf { --pf-warn: #7A4F00; }
+html:is([data-strong-contrast="true"], [data-system-contrast="true"])[data-display-theme="light"] .pf { --pf-warn: #5C3A00; }
+html:is([data-strong-contrast="true"], [data-system-contrast="true"]):not([data-display-theme="light"]) .pf { --pf-warn: #FFD97A; }
+html[data-larger-controls="true"] .pf { --pf-control: 52px; --pf-control-lg: 60px; }
+
+/* Participant paper stock. Each edge repeats at its native pixel size. */
+.pf {
+  --pf-paper: #303536;
+  --pf-paper-sunk: #282d2e;
+  --pf-paper-title: #f1ae89;
+  --pf-paper-shadow: drop-shadow(3px 5px 3px rgb(0 0 0 / 36%));
+  --pf-paper-top: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 216 4'%3E%3Cpath d='M0 2 27 1 54 2.5 81 .4 108 1.4 135 3 162 1 189 2.7 216 2V4H0Z'/%3E%3C/svg%3E");
+  --pf-paper-bottom: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 216 4'%3E%3Cpath d='M0 2 27 3.8 54 2.5 81 1 108 2.6 135 1.8 162 3.5 189 1 216 2V0H0Z'/%3E%3C/svg%3E");
+  --pf-paper-left: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 216'%3E%3Cpath d='M2 0 1 27 2.8 54 .5 81 2 108 3.1 135 1.3 162 2.7 189 2 216H4V0Z'/%3E%3C/svg%3E");
+  --pf-paper-right: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 216'%3E%3Cpath d='M2 0 3.6 27 1.4 54 2.7 81 1 108 2.4 135 3.7 162 1.8 189 2 216H0V0Z'/%3E%3C/svg%3E");
+}
+html[data-display-theme="light"] .pf {
+  --pf-paper: #fbf3e4;
+  --pf-paper-sunk: #eee5d5;
+  --pf-paper-title: #8a3413;
+  --pf-paper-shadow: drop-shadow(3px 5px 3px rgb(52 43 29 / 28%));
+}
+/* ---- Field Zine page (docs/design/system/ui-theme.md) ----
+   The page behind the sheets (base.css draws it), the big-figure colour and the sticker edge. The zine surfaces are the
+   participant shell, the focus frame and sign-in; Docs inside the shell and the reviewer host keep their own page. */
+.pf {
+  --pf-page-top: #262a2b;
+  --pf-page-mid: #222627;
+  --pf-page-end: #1c2021;
+  --pf-page-glow: rgb(227 194 107 / 7%);
+  --pf-page-line: rgb(233 235 231 / 4.5%);
+  --pf-figure: #f1ae89;
+  --pf-sticker-edge: #fbf3e4;
+}
+html[data-display-theme="light"] .pf {
+  --pf-page-top: #e9dfc9;
+  --pf-page-mid: #ddd3bf;
+  --pf-page-end: #cfc4ac;
+  --pf-page-glow: rgb(227 194 107 / 38%);
+  --pf-page-line: rgb(26 23 20 / 5.5%);
+  --pf-figure: #c4491f;
+}
+/* Colour-vision and strong-contrast choices: sheet headings and figures follow the link colour (after the theme blocks). */
+html:is([data-color-vision="protanopia"], [data-color-vision="deuteranopia"], [data-color-vision="tritanopia"], [data-color-vision="achromatopsia"], [data-strong-contrast="true"], [data-system-contrast="true"]) .pf {
+  --pf-paper-title: var(--pf-link);
+  --pf-figure: var(--pf-link);
+}
+html[data-hide-grid="true"] .pf { --pf-page-line: transparent; }
+/* Light zine surfaces: the flat ground under the page layer, controls in a second paper tone, and status and track inks
+   deep enough for 4.5:1 on the darkest corner of the page. */
+html[data-display-theme="light"] .pf:is(.pf-workbench, .pf-focus, .pf-signin) {
+  --pf-bg: #e9dfc9;
+  --pf-panel: #f3e9d4;
+  --pf-ok: #285030;
+  --pf-warn: #664200;
+  --tk-compute: #c4491f;
+  --tk-compute-ink: #8a3413;
+  --tk-hardware-ink: #5e450c;
+}
+html:is([data-strong-contrast="true"], [data-system-contrast="true"])[data-display-theme="light"] .pf:is(.pf-workbench, .pf-focus, .pf-signin) { --pf-warn: #5c3a00; }
+.pf:is(.pf-workbench, .pf-focus, .pf-signin) { --tk-compute: #e58a63; --tk-compute-ink: #f1ae89; }
+.pf:is(.pf-workbench, .pf-focus, .pf-signin) [data-track="compute"] { --tk-deep: #5a3526; --tk-dither: #714433; }
+html[data-display-theme="light"] .pf:is(.pf-workbench, .pf-focus, .pf-signin) [data-track="compute"] { --tk-deep: #ecc3b0; --tk-dither: #dfab93; }
+html[data-display-theme="light"] body:has(.pf:is(.pf-workbench, .pf-focus, .pf-signin)) { background: #e9dfc9; }

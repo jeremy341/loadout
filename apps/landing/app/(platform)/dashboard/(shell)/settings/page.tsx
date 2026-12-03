@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
-import { AccessibilitySettings } from "@/app/_components/Accessibility";
-import { ConnectionPlaceholder } from "@/app/_components/platform/ConnectionPlaceholder";
+import { DisplayEntry } from "@/app/_components/platform/DisplayEntry";
 import { ApiKeysSection, type KeyRowView, type ScopeInfo } from "@/app/_components/platform/ApiKeysSection";
-import { PageHead } from "@/app/_components/platform/PageHead";
 import { PrivacySection } from "@/app/_components/platform/PrivacySection";
 import { API_SCOPES, MAX_ACTIVE_KEYS } from "@/lib/platform/api-keys";
 import { listApiKeys } from "@/lib/platform/api-keys-data";
@@ -13,8 +12,14 @@ import { eligibilityFor } from "@/lib/platform/eligibility-gate";
 import { eligibilityMessage } from "@/lib/platform/eligibility";
 import { hcaConfig } from "@/lib/platform/hca";
 import { getOwnProfile } from "@/lib/platform/profile-data";
+import { parseSettingsTab, SETTINGS_TABS, settingsTabHref } from "@/lib/platform/settings-tabs";
 import { requireViewer } from "@/lib/platform/session";
-import "@/app/_components/platform/page-polish.css";
+import { Callout } from "@/components/ui/Callout";
+import { DataList, DataRow } from "@/components/ui/Data";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { Tabs } from "@/components/ui/Tabs";
+import "@/app/_components/platform/settings-api.css";
+import "@/app/_components/platform/filter-rows.css";
 
 export const metadata: Metadata = { title: "Settings - LOADOUT" };
 
@@ -31,17 +36,95 @@ const SCOPE_INFO: Record<string, { label: string; meaning: string }> = {
 
 const date = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
-export default async function SettingsPage() {
+export default async function SettingsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const viewer = await requireViewer();
+  const tab = parseSettingsTab((await searchParams).tab);
+
+  return (
+    <div className="sa-page">
+      <PageHeader title="Settings" lead="Your account, how LOADOUT looks, your data and your API keys." />
+      <div className="pf-rows">
+        <Tabs className="sa-tabs pf-section-tabs" label="Settings sections" value={tab} items={SETTINGS_TABS.map((item) => ({ key: item.key, label: item.label, href: settingsTabHref(item.key) }))} />
+        <div className="sa-panel">
+          {tab === "account" ? <AccountTab viewer={viewer} /> : null}
+          {tab === "display" ? <DisplayTab /> : null}
+          {tab === "privacy" ? <PrivacyTab viewerId={viewer.id} /> : null}
+          {tab === "api" ? <ApiTab viewerId={viewer.id} /> : null}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+type Viewer = Awaited<ReturnType<typeof requireViewer>>;
+
+// Account: who you are on LOADOUT. The name and email come from the sign-in; the handle and bio are edited on the profile.
+async function AccountTab({ viewer }: { viewer: Viewer }) {
   const profile = await getOwnProfile(viewer.id);
   const eligibility = await eligibilityFor(viewer);
   const connected = hcaConfig() !== null;
-  const now = new Date();
-  const [keyList, person, erasure] = await Promise.all([
-    listApiKeys(viewer.id, now),
-    db().person.findUnique({ where: { id: viewer.id }, select: { statsVisible: true } }),
-    erasureStatus(viewer.id),
-  ]);
+  return (
+    <section className="sa-split" aria-labelledby="account-heading">
+      <div className="sa-sheet pf-paper">
+        <h2 id="account-heading" className="pf-z-heading">Account</h2>
+        <DataList className="sa-account">
+          <DataRow label="Name">{viewer.displayName}</DataRow>
+          <DataRow label="Email">{viewer.email}</DataRow>
+          <DataRow
+            label="Handle"
+            action={
+              <Link href="/dashboard/profile">{profile?.handle ? "Edit profile" : "Choose one"}</Link>
+            }
+          >
+            {profile?.handle ?? "Not chosen"}
+          </DataRow>
+          <DataRow label="Eligibility">{eligibilityMessage(eligibility)}</DataRow>
+        </DataList>
+      </div>
+      <div className="sa-sheet sa-aside pf-paper">
+        <Image className="pf-z-icon pf-z-ornament" data-size="lg" src="/loadout/sprites/builder.png" alt="" width={32} height={32} unoptimized />
+        <p className="sa-hint">Your handle and bio are what other builders see. You change them on your profile.</p>
+        {connected ? (
+          <p className="sa-hint">
+            <a href="/api/auth/hackclub/start">Sign in again with Hack Club Auth</a> to refresh your verification status.
+          </p>
+        ) : (
+          <Callout tone="info" title="Hack Club Auth is not connected">
+            Your name and email come from a local test account. Signing in with your Hack Club account is not connected yet.
+          </Callout>
+        )}
+      </div>
+    </section>
+  );
+}
+
+// Display: the preferences live in the Accessibility dialog, which is also in the top bar on every page.
+function DisplayTab() {
+  return (
+    <section className="sa-sheet sa-display pf-paper" aria-labelledby="display-heading">
+      <Image className="pf-z-icon pf-z-ornament" data-size="lg" src="/loadout/sprites/gear.png" alt="" width={32} height={32} unoptimized />
+      <h2 id="display-heading" className="pf-z-heading">Display</h2>
+      <p className="sa-hint">Colour theme, colour vision palettes, reading size and spacing, motion, contrast and effects. They are saved in this browser.</p>
+      <div className="sa-row">
+        <DisplayEntry />
+      </div>
+    </section>
+  );
+}
+
+async function PrivacyTab({ viewerId }: { viewerId: string }) {
+  const profile = await getOwnProfile(viewerId);
+  const [person, erasure] = await Promise.all([db().person.findUnique({ where: { id: viewerId }, select: { statsVisible: true } }), erasureStatus(viewerId)]);
+  return (
+    <section aria-labelledby="privacy-heading">
+      <h2 id="privacy-heading" className="pf-z-heading">Privacy and data</h2>
+      <PrivacySection statsVisible={person?.statsVisible ?? false} handle={profile?.handle ?? ""} scheduledFor={erasure ? date(erasure.scheduledFor) : null} />
+    </section>
+  );
+}
+
+async function ApiTab({ viewerId }: { viewerId: string }) {
+  const keyList = await listApiKeys(viewerId, new Date());
   const keys: KeyRowView[] = [
     ...keyList.filter((k) => k.status === "active"),
     ...keyList.filter((k) => k.status === "expired"),
@@ -57,69 +140,10 @@ export default async function SettingsPage() {
     state: k.status,
   }));
   const scopes: ScopeInfo[] = API_SCOPES.map((scope) => ({ scope, ...SCOPE_INFO[scope] }));
-
   return (
-    <>
-      <PageHead title="Settings">Your account details and the display settings used across LOADOUT.</PageHead>
-      <section className="pf-section" aria-labelledby="account-heading">
-        <h2 id="account-heading">Account</h2>
-        <dl className="pf-facts pf-facts-account">
-          <div>
-            <dt>Name</dt>
-            <dd>{viewer.displayName}</dd>
-          </div>
-          <div>
-            <dt>Email</dt>
-            <dd>{viewer.email}</dd>
-          </div>
-          <div className="pf-fact-wide">
-            <dt>Handle</dt>
-            <dd>
-              {profile?.handle ?? "Not chosen"}
-              {profile?.handle ? null : (
-                <>
-                  {" "}
-                  <Link className="pf-fact-link" href="/dashboard/profile">Choose one</Link>
-                </>
-              )}
-            </dd>
-          </div>
-          <div className="pf-fact-wide">
-            <dt>Eligibility</dt>
-            <dd>{eligibilityMessage(eligibility)}</dd>
-          </div>
-        </dl>
-        <p className="pf-lead">
-          <Link href="/dashboard/profile">Edit profile</Link> to change your handle and bio. Other builders see them.
-        </p>
-        {connected ? (
-          <p className="pf-lead">
-            <a className="pf-fact-link" href="/api/auth/hackclub/start">Sign in again with Hack Club Auth</a> to refresh your verification status.
-          </p>
-        ) : (
-        <ConnectionPlaceholder
-          name="Hack Club Auth"
-          status="Not connected"
-          reason="Your name and email come from a local test account. Signing in with your Hack Club account is not connected yet."
-        >
-          <button type="button" className="pf-btn pri" disabled>
-            Sign in with Hack Club Auth
-          </button>
-        </ConnectionPlaceholder>
-        )}
-      </section>
-      <section className="pf-section" aria-labelledby="display-heading">
-        <h2 id="display-heading">Display</h2>
-        <AccessibilitySettings layout="page" />
-      </section>
-      <section className="pf-section" aria-labelledby="keys-heading">
-        <h2 id="keys-heading">API keys</h2>
-        <ApiKeysSection keys={keys} scopes={scopes} activeCount={keyList.filter((k) => k.status === "active").length} max={MAX_ACTIVE_KEYS} />
-      </section>
-      <section className="pf-section" aria-labelledby="privacy-heading">
-        <h2 id="privacy-heading">Privacy</h2>
-        <PrivacySection statsVisible={person?.statsVisible ?? false} handle={profile?.handle ?? ""} scheduledFor={erasure ? date(erasure.scheduledFor) : null} />
-      </section>
-    </>
+    <section className="sa-api" aria-labelledby="keys-heading">
+      <h2 id="keys-heading" className="pf-z-heading">API keys</h2>
+      <ApiKeysSection keys={keys} scopes={scopes} activeCount={keyList.filter((k) => k.status === "active").length} max={MAX_ACTIVE_KEYS} />
+    </section>
   );
 }

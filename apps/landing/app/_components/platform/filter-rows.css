@@ -1,0 +1,84 @@
+/* Filter rows stay on the page; section tabs keep their own scrolling strip. */
+
+/* ---- The page's rows ---- */
+.pf .pf-rows { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-5); min-width: 0; }
+.pf .pf-rows > * { min-width: 0; margin: 0; }
+.pf .pf-rows > .ui-tabs[data-kind] { margin: 0; }
+.pf .pf-rows > :empty { display: none; }
+
+.pf .pf-rows > .pf-fg + .pf-fg { margin-top: calc(-1 * var(--pf-space-4)); }
+.pf .pf-section-tabs .ui-tab { white-space: nowrap; }
+
+.pf .pf-fg {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pf-space-1) var(--pf-space-3);
+  min-width: 0;
+}
+.pf .pf-fg-label { display: flex; align-items: center; min-height: var(--pf-control); margin: 0; color: var(--pf-mut); font: 600 var(--pf-text-14)/1.4 var(--pf-font-ui); }
+.pf .pf-fg-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-2); min-width: 0; }
+.pf .pf-fg-row > * { min-width: 0; max-width: 100%; }
+.pf .pf-fg-row > .ui-tabs[data-kind] { margin: 0; }
+
+/* A single filter link stays a link; the two-position drawing adds no accessible text. */
+.pf :is(.pf-filter-toggle, .pf-fg :is(.pf-fg-row, .pf-fg-row > nav:not(.ui-tabs)) > a:only-child) {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--pf-space-2);
+  min-height: var(--pf-control);
+  box-sizing: border-box;
+  padding: var(--pf-space-2) var(--pf-space-2) var(--pf-space-2) calc(var(--pf-space-6) + var(--pf-space-3));
+  border: 0;
+  background: transparent;
+  color: var(--pf-fg);
+  box-shadow: none;
+  transform: none;
+  font-size: var(--pf-text-16);
+  font-weight: 500;
+  line-height: 1.25;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.pf :is(.pf-filter-toggle, .pf-fg :is(.pf-fg-row, .pf-fg-row > nav:not(.ui-tabs)) > a:only-child):hover { background: var(--pf-field); }
+.pf :is(.pf-filter-toggle, .pf-fg :is(.pf-fg-row, .pf-fg-row > nav:not(.ui-tabs)) > a:only-child)::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0;
+  top: calc(50% - var(--pf-space-3));
+  width: var(--pf-space-6);
+  height: var(--pf-space-5);
+  box-sizing: border-box;
+  border: var(--pf-bw-1) solid var(--pf-field-bd);
+  background: var(--pf-paper);
+  pointer-events: none;
+}
+.pf :is(.pf-filter-toggle, .pf-fg :is(.pf-fg-row, .pf-fg-row > nav:not(.ui-tabs)) > a:only-child)::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: var(--pf-space-1);
+  top: calc(50% - var(--pf-space-2));
+  width: var(--pf-space-2);
+  height: var(--pf-space-4);
+  background: var(--pf-mut);
+  pointer-events: none;
+}
+.pf :is(.pf-filter-toggle, .pf-fg :is(.pf-fg-row, .pf-fg-row > nav:not(.ui-tabs)) > a:only-child):is([aria-current="page"], [aria-current="true"]) { font-weight: 600; }
+.pf :is(.pf-filter-toggle, .pf-fg :is(.pf-fg-row, .pf-fg-row > nav:not(.ui-tabs)) > a:only-child):is([aria-current="page"], [aria-current="true"])::before { background: var(--pf-state); border-color: var(--pf-state); }
+.pf :is(.pf-filter-toggle, .pf-fg :is(.pf-fg-row, .pf-fg-row > nav:not(.ui-tabs)) > a:only-child):is([aria-current="page"], [aria-current="true"])::after { inset-inline-start: calc(var(--pf-space-5) - var(--pf-space-1)); background: var(--pf-state-fg); }
+
+@media (forced-colors: active) {
+  .pf :is(.pf-filter-toggle, .pf-fg :is(.pf-fg-row, .pf-fg-row > nav:not(.ui-tabs)) > a:only-child)::before { background: Canvas; border-color: ButtonText; }
+  .pf :is(.pf-filter-toggle, .pf-fg :is(.pf-fg-row, .pf-fg-row > nav:not(.ui-tabs)) > a:only-child)::after { background: ButtonText; forced-color-adjust: none; }
+  .pf :is(.pf-filter-toggle, .pf-fg :is(.pf-fg-row, .pf-fg-row > nav:not(.ui-tabs)) > a:only-child):is([aria-current="page"], [aria-current="true"])::before { background: Highlight; border-color: Highlight; forced-color-adjust: none; }
+  .pf :is(.pf-filter-toggle, .pf-fg :is(.pf-fg-row, .pf-fg-row > nav:not(.ui-tabs)) > a:only-child):is([aria-current="page"], [aria-current="true"])::after { background: HighlightText; }
+}
+
+/* ---- Section tabs on a phone: one line that scrolls inside the strip, so four words never stack into two rows ---- */
+@media (max-width: 639px) {
+  .pf .pf-section-tabs { overflow-x: auto; scrollbar-width: thin; padding: var(--pf-space-1) 0; }
+  .pf .pf-section-tabs .ui-tabs-list { flex-wrap: nowrap; }
+  .pf .pf-section-tabs .ui-tab { flex: none; }
+}

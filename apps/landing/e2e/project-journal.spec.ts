@@ -1,9 +1,11 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { addJournalEntryViaPage, createProjectViaWizard, openProjectTab, saveProjectSettings } from "./new-project-helper";
+import { addJournalEntryViaPage, createProjectViaWizard, openProjectTab, openShipPage, saveProjectSettings, SHIP_ATTESTATION } from "./new-project-helper";
 
 // The journal on the project page (plans/proposals/platform-gap-analysis.md A4). The builder test account opens without sign-in
 // locally. Each test makes its own draft project through the creation wizard and deletes it through the UI at the end.
 const STAFF_MODE = process.env.LOADOUT_E2E_STAFF === "true";
+const AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 async function createProject(page: Page, name: string) {
   await createProjectViaWizard(page, name);
@@ -52,7 +54,7 @@ test("a builder adds a journal entry, sees the hours, is told off for a bad quar
 
   // An empty title, then a bad quarter hour, then a long session that earns the timelapse advice.
   await page.getByRole("button", { name: "Save journal entry" }).click();
-  await expect(page.getByText("Give the entry a title.")).toBeVisible();
+  await expect(page.locator(".ui-inline-error", { hasText: "Give the entry a title." })).toBeVisible();
   await page.getByLabel("Title").fill("Wired the first board");
   await page.getByLabel("What did you work on?").fill("Soldered the **header**.\nChecked each pin with a meter. <b>not bold</b> [bad](javascript:alert(1))");
   // Preview shows how the Markdown will read, then goes back to the box.
@@ -62,7 +64,7 @@ test("a builder adds a journal entry, sees the hours, is told off for a bad quar
   await expect(page.getByLabel("What did you work on?")).toBeVisible();
   // No hours yet: the server says so next to the field.
   await page.getByRole("button", { name: "Save journal entry" }).click();
-  await expect(page.getByText("Enter the hours you worked.")).toBeVisible();
+  await expect(page.locator(".ui-inline-error", { hasText: "Enter the hours you worked." })).toBeVisible();
   await page.getByLabel("Hours", { exact: true }).fill("9");
   await expect(page.getByText("A session over 7 hours is easier to review with a timelapse.", { exact: false })).toBeVisible();
 
@@ -126,7 +128,7 @@ test("a submitted or approved project shows its journal locked", async ({ page }
   await page.goto("/dashboard/projects/seed-cable-tidy");
   const missing = (await page.getByRole("heading", { level: 1, name: "Cable Tidy" }).count()) === 0;
   test.skip(missing, "needs the seeded approved project Cable Tidy");
-  await expect(page.getByRole("note")).toContainText("its journal is locked");
+  await expect(page.locator(".ui-callout", { hasText: "its journal is locked" })).toBeVisible();
   await expect(page.getByRole("button", { name: "New journal entry" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "New journal entry" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Delete entry/ })).toHaveCount(0);
@@ -211,6 +213,41 @@ test("several entries add up, show newest first and each keep their owner contro
   }
 });
 
+test("the Journal tab passes axe in dark and light at phone and desktop widths", async ({ page }) => {
+  test.skip(STAFF_MODE, "participant pages are checked in builder mode");
+  test.setTimeout(120000);
+  const name = `Journal axe ${Date.now()}`;
+  await createProject(page, name);
+  const id = currentProjectId(page);
+  try {
+    await addJournalEntryViaPage(page, {
+      title: "Checked the first build",
+      body: "Measured the first board, checked every connector with a meter, and wrote down the changes needed before assembling the next version.",
+      hours: 1,
+    });
+
+    for (const theme of ["dark", "light"] as const) {
+      await page.evaluate((choice) => localStorage.setItem("loadout-theme", choice), theme);
+      await page.reload();
+      await openProjectTab(page, "journal");
+      await expect(page.locator("html")).toHaveAttribute("data-display-theme", theme);
+
+      for (const width of [320, 390, 700, 900, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        const fitsViewport = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
+        expect(fitsViewport, `Journal page should fit at ${width}px in ${theme} mode`).toBe(true);
+
+        if (width === 390 || width === 1440) {
+          const result = await new AxeBuilder({ page }).include("#pf-project-panel-journal").withTags(AXE_TAGS).analyze();
+          expect(result.violations, `Journal axe violations at ${width}px in ${theme} mode`).toEqual([]);
+        }
+      }
+    }
+  } finally {
+    await deleteOwnProject(page, id, name);
+  }
+});
+
 test("shipping locks the draft journal controls and taking it back opens them again", async ({ page }) => {
   test.skip(STAFF_MODE, "participant pages are checked in builder mode");
   test.setTimeout(150000);
@@ -238,25 +275,23 @@ test("shipping locks the draft journal controls and taking it back opens them ag
     await expect(page.getByRole("link", { name: /^Edit entry/ })).toHaveCount(1);
     await expect(page.getByRole("button", { name: /^Delete entry/ })).toHaveCount(1);
 
-    await openProjectTab(page, "ship");
-    const submit = page.getByRole("button", { name: "Submit for review" }).first();
-    const describedBy = await submit.getAttribute("aria-describedby");
+    await openShipPage(page);
+    const review = page.getByRole("button", { name: "Review submission" });
+    const describedBy = await review.getAttribute("aria-describedby");
     const reason = describedBy ? await page.locator(`#${describedBy}`).textContent() : "";
-    await expect(submit, `ship button blocked by: ${reason}`).toBeEnabled({ timeout: 15000 });
-    await submit.click();
-    const dialog = page.getByRole("dialog", { name: "Submit for review" });
-    await expect(dialog).toBeVisible();
-    const confirm = dialog.getByRole("button", { name: "Submit for review" });
-    await expect(confirm).toBeDisabled();
-    await dialog.getByLabel("I confirm this is not school work and not paid Hack Club work.").check();
-    await expect(confirm).toBeEnabled();
-    await confirm.click();
-    await expect(dialog).toBeHidden({ timeout: 15000 });
+    await expect(review, `ship button blocked by: ${reason}`).toBeEnabled({ timeout: 15000 });
+    // Review comes first: without the confirmation the field says so and nothing is sent.
+    await review.click();
+    await expect(page.getByLabel(SHIP_ATTESTATION)).toHaveAttribute("aria-invalid", "true");
+    await page.getByLabel(SHIP_ATTESTATION).check();
+    await review.click();
+    await page.getByRole("button", { name: "Submit for review" }).click();
+    await expect(page).toHaveURL(/tab=ship$/, { timeout: 15000 });
     await expect(page.locator(".pf-column-pill")).toHaveAttribute("data-status", "submitted", { timeout: 15000 });
 
     // Submitted: the entry is still readable, but every control that could change the journal is gone.
     await openProjectTab(page, "journal");
-    await expect(page.getByRole("note")).toContainText("its journal is locked");
+    await expect(page.locator(".ui-callout", { hasText: "its journal is locked" })).toBeVisible();
     await expect(page.getByTestId("journal-entry")).toHaveCount(1);
     await expect(page.getByTestId("journal-total")).toHaveText("1 entry, 1 hour logged");
     await expect(page.getByRole("link", { name: "New journal entry" })).toHaveCount(0);
@@ -264,8 +299,10 @@ test("shipping locks the draft journal controls and taking it back opens them ag
     await expect(page.getByRole("button", { name: /^Delete entry/ })).toHaveCount(0);
 
     // Taking it back while nobody has picked it up reopens the same controls on the same entry.
-    await openProjectTab(page, "ship");
+    await openShipPage(page);
     await page.getByRole("button", { name: "Take it back" }).click();
+    await expect(page.getByRole("button", { name: "Review submission" })).toBeVisible({ timeout: 15000 });
+    await openProjectTab(page, "ship");
     await expect(page.locator(".pf-column-pill")).toHaveAttribute("data-status", "draft", { timeout: 15000 });
     await openProjectTab(page, "journal");
     await expect(page.getByRole("link", { name: "New journal entry" }).first()).toBeVisible();

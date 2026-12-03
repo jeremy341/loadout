@@ -84,7 +84,7 @@ export function loadConfig(env: Env): AppConfig {
   const serviceKey = required("SERVICE_KEY_SLACK_BOT");
   if (serviceKey && serviceKey.length < 32) problems.push("SERVICE_KEY_SLACK_BOT must be at least 32 characters");
 
-  const botName = get("BOT_NAME") || "Rig";
+  const botName = get("BOT_NAME") || "Hannes";
   const triggerWords = (() => {
     const words = get("BOT_TRIGGER_WORDS")
       .split(",")

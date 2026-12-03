@@ -1,0 +1,60 @@
+/* Shape only the decorative layer, keeping content, links and focus outlines intact. */
+:where(.pf-paper) { position: relative; }
+.pf .pf-paper {
+  isolation: isolate;
+  filter: var(--pf-paper-shadow);
+}
+.pf .pf-paper::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--pf-paper);
+  mask:
+    var(--pf-paper-top) var(--pf-paper-phase, 0px) top / 216px 4px repeat-x,
+    var(--pf-paper-bottom) var(--pf-paper-phase, 0px) bottom / 216px 4px repeat-x,
+    var(--pf-paper-left) left var(--pf-paper-phase, 0px) / 4px 216px repeat-y,
+    var(--pf-paper-right) right var(--pf-paper-phase, 0px) / 4px 216px repeat-y,
+    linear-gradient(black, black) center / calc(100% - 6px) calc(100% - 6px) no-repeat;
+  /* The edge strips overlap at the corners and leave small square tips; trim them. */
+  clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
+}
+.pf .pf-paper:nth-of-type(even), .pf li:nth-of-type(even) > .pf-paper { --pf-paper-phase: 61px; }
+.pf .pf-paper .pf-paper { filter: none; background: var(--pf-paper-sunk); }
+.pf .pf-paper .pf-paper::before { content: none; }
+
+@media (forced-colors: active), (prefers-contrast: more) {
+  .pf .pf-paper.pf-paper { filter: none; border: var(--pf-bw-1) solid currentColor; background: var(--pf-paper); }
+  .pf .pf-paper::before { content: none; }
+}
+html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .pf .pf-paper {
+  filter: none;
+  border: var(--pf-bw-1) solid currentColor;
+  background: var(--pf-paper);
+}
+html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .pf .pf-paper::before { content: none; }
+
+@property --pf-edge-run {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes pf-edge-boil {
+  0% { --pf-edge-run: 0px; }
+  25% { --pf-edge-run: 61px; }
+  50% { --pf-edge-run: 134px; }
+  75% { --pf-edge-run: 27px; }
+  100% { --pf-edge-run: 0px; }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) and (prefers-contrast: no-preference) and (forced-colors: none) {
+  html:not([data-motion-paused="true"], [data-strong-contrast="true"], [data-system-contrast="true"]) .pf .pf-paper:not(.pf-paper .pf-paper):hover::before {
+    mask-position:
+      calc(var(--pf-paper-phase, 0px) + var(--pf-edge-run)) top,
+      calc(var(--pf-paper-phase, 0px) + var(--pf-edge-run)) bottom,
+      left calc(var(--pf-paper-phase, 0px) + var(--pf-edge-run)),
+      right calc(var(--pf-paper-phase, 0px) + var(--pf-edge-run)),
+      center;
+    animation: pf-edge-boil .56s steps(1, end) 1;
+  }
+}

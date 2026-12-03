@@ -1,0 +1,7 @@
+/* Content styles for the page-level Collaborators and Danger zone Panels. */
+.pf .pf-project-collaborators,
+.pf .pf-project-danger-content { display: grid; gap: var(--pf-space-3); min-width: 0; }
+.pf .pf-project-collaborators > .pf-op-note,
+.pf .pf-project-danger-content > .pf-op-note { margin: 0; }
+.pf .pf-project-collaborators .pf-op-rows { margin: 0; }
+.pf .pf-project-collaborators .pf-op-rows li { padding-block: var(--pf-space-2); }

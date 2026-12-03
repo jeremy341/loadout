@@ -2,6 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState } from "react";
+import { Button } from "@/components/ui/Button";
+import { InlineError } from "@/components/ui/InlineError";
 import { mediaUrl } from "@/lib/platform/media-url";
 import { UploadsPlaceholder } from "./UploadsPlaceholder";
 import "./journal-writer.css";
@@ -69,24 +71,24 @@ export function CoverUpload({ projectId, title, enabled, cover, locked = false }
         )}
       </div>
       {frozen ? null : (
-      <div className="pf-cover-actions">
-        <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" className="pf-sr" tabIndex={-1} aria-label="Cover image file" onChange={(event) => { const file = event.target.files?.[0]; if (file) void send(file); }} />
-        <button type="button" className="pf-btn" disabled={busy} onClick={() => input.current?.click()} aria-describedby={message ? messageId : undefined}>
-          {busy ? "Uploading" : cover ? "Replace cover" : "Upload a cover"}
-        </button>
-        {cover ? (
-          <button type="button" className="pf-btn pf-btn-danger" disabled={busy} onClick={remove}>
-            Remove cover
-          </button>
-        ) : null}
-      </div>
+        <div className="pf-cover-actions">
+          <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" className="pf-sr" tabIndex={-1} aria-label="Cover image file" onChange={(event) => { const file = event.target.files?.[0]; if (file) void send(file); }} />
+          <Button variant="ghost" disabled={busy} onClick={() => input.current?.click()} aria-describedby={message ? messageId : undefined}>
+            {busy ? "Uploading" : cover ? "Replace cover" : "Upload a cover"}
+          </Button>
+          {cover ? (
+            <Button variant="ghost" className="pf-op-delete" disabled={busy} onClick={remove}>
+              Remove cover
+            </Button>
+          ) : null}
+        </div>
       )}
       {frozen ? (
         <p className="pf-hint">The cover can&apos;t change while the project is submitted, in review or approved.</p>
       ) : (
         <p className="pf-hint">One JPEG, PNG or WebP image, up to 10 MB. It is cropped to 16:9. Location data is removed.</p>
       )}
-      {message ? <p className="pf-error" id={messageId} role="alert">{message}</p> : null}
+      <InlineError id={messageId}>{message}</InlineError>
     </div>
   );
 }

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { ProfileView } from "@/app/_components/platform/ProfileView";
 import { getProfileByHandle } from "@/lib/platform/profile-data";
-import { builderRedirect, isLegacyProfileTab } from "@/lib/platform/profile-view";
+import { builderRedirect, isLegacyProfileTab, parseProfileTab } from "@/lib/platform/profile-view";
 import { requireViewer } from "@/lib/platform/session";
 
 export const metadata: Metadata = { title: "Builder - LOADOUT" };
@@ -31,8 +31,8 @@ export default async function BuilderPage({
   const redirectTo = builderRedirect(viewer.id, person.id, raw, person.handle);
   if (redirectTo === "own") redirect("/dashboard/profile");
   if (redirectTo === "lower") redirect(`/dashboard/builders/${person.handle}`);
-  // The Journal and Toolbelt tabs are gone; their old links go to the bare profile.
+  // The Journal tab is gone; its old links go to the bare profile.
   if (isLegacyProfileTab(rawTab)) redirect(`/dashboard/builders/${person.handle}`);
 
-  return <ProfileView person={person} own={false} />;
+  return <ProfileView person={person} own={false} tab={parseProfileTab(rawTab)} />;
 }

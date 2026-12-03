@@ -2,7 +2,9 @@
 
 import { useActionState, useEffect, useId, useState } from "react";
 import type { FormState } from "@/lib/platform/actions";
-import { PfModal } from "./PfModal";
+import { Button } from "@/components/ui/Button";
+import { Dialog, DialogActions, DialogBody } from "@/components/ui/Dialog";
+import { InlineError } from "@/components/ui/InlineError";
 import "./toolbelt.css";
 
 const idle: FormState = { status: "idle" };
@@ -37,14 +39,16 @@ function ConfirmForm({ body, confirmLabel, action, fields, onClose, onDone, body
       {Object.entries(fields).map(([name, value]) => (
         <input type="hidden" name={name} value={value} key={name} />
       ))}
-      <div className="pf-confirm-body" id={bodyId}>{body}</div>
-      <div aria-live="polite">{state.status === "error" ? <p className="pf-error" role="alert">{state.message}</p> : null}</div>
-      <div className="pf-confirm-actions">
-        <button type="button" className="pf-btn" data-cancel onClick={onClose} disabled={pending}>Cancel</button>
-        <button type="submit" className="pf-btn pf-btn-danger" disabled={pending}>
-          {pending ? "Saving" : confirmLabel}
-        </button>
-      </div>
+      <DialogBody>
+        <div className="pf-confirm-body" id={bodyId}>{body}</div>
+        <InlineError>{state.status === "error" ? state.message : undefined}</InlineError>
+      </DialogBody>
+      <DialogActions>
+        <Button data-cancel onClick={onClose} disabled={pending}>Cancel</Button>
+        <Button type="submit" variant="danger" loading={pending} loadingLabel="Saving">
+          {confirmLabel}
+        </Button>
+      </DialogActions>
     </form>
   );
 }
@@ -57,8 +61,8 @@ export function ConfirmDialog(props: Readonly<Props>) {
   const [busy, setBusy] = useState(false);
 
   return (
-    <PfModal open={open} onClose={onClose} title={title} size="confirm" variant="danger" closeButton={false} initialFocus="button[data-cancel]" describedBy={bodyId} busy={busy}>
+    <Dialog open={open} onClose={onClose} title={title} size="confirm" variant="danger" initialFocus="button[data-cancel]" describedBy={bodyId} busy={busy}>
       {open ? <ConfirmForm {...props} bodyId={bodyId} onBusy={setBusy} /> : null}
-    </PfModal>
+    </Dialog>
   );
 }

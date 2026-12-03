@@ -606,6 +606,8 @@ test("the grain is a full-screen noise canvas that shifts without repainting and
     const bounds = canvas.getBoundingClientRect();
     return { covered, transform: canvas.style.transform, bounds: { left: bounds.left, top: bounds.top, right: bounds.right, bottom: bounds.bottom } };
   });
+  // The first noise frame is drawn after the page hydrates, which can be a moment after load.
+  await expect.poll(async () => (await sample()).covered, { timeout: 10000 }).toBeGreaterThan(64 * 64 * 0.9);
   const first = await sample();
   expect(first.covered).toBeGreaterThan(64 * 64 * 0.9);
   expect(first.bounds.left).toBeLessThanOrEqual(0);

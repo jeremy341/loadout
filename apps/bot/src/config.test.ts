@@ -22,8 +22,8 @@ function problemsOf(env: Record<string, string | undefined>): string[] {
 describe("loadConfig", () => {
   test("applies defaults and strips the trailing slash from the site url", () => {
     const config = loadConfig({ ...base });
-    expect(config.botName).toBe("Rig");
-    expect(config.triggerWords).toEqual(["rig"]);
+    expect(config.botName).toBe("Hannes");
+    expect(config.triggerWords).toEqual(["hannes"]);
     expect(config.siteBaseUrl).toBe("https://site.example.test");
     expect(config.port).toBe(3000);
     expect(config.logLevel).toBe("info");

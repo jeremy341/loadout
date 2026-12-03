@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import "@/app/_components/platform/expeditions.css";
-import { EmptyState } from "@/app/_components/platform/EmptyState";
+import "@/app/_components/platform/expedition-missions.css";
 import { ExpeditionFilters } from "@/app/_components/platform/expeditions/ExpeditionFilters";
 import { ExpeditionPager } from "@/app/_components/platform/expeditions/ExpeditionPager";
 import { MissionCard } from "@/app/_components/platform/expeditions/MissionCard";
-import { PageHead } from "@/app/_components/platform/PageHead";
+import { Button } from "@/components/ui/Button";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { PageHeader } from "@/components/ui/PageHeader";
 import { viewerExpeditions } from "@/lib/platform/expedition-data";
 import { expeditionsHref, filterMissions, missionStatus, MISSIONS, pageMissions, parseExpeditionsQuery, sortByState, statusCounts } from "@/lib/platform/expeditions";
 import { TRACKS } from "@/lib/platform/progress";
@@ -36,12 +37,7 @@ export default async function ExpeditionsPage({ searchParams }: { searchParams: 
 
   return (
     <>
-      <PageHead title="Expeditions">Guided missions that teach one skill, one step at a time.</PageHead>
-
-      <p className="pf-event-line">
-        <span className="pf-event-dot" aria-hidden="true" />
-        Equip an expedition on a project and its approved hours count toward the steps.
-      </p>
+      <PageHeader title="Expeditions" lead="Guided missions, one skill at a time. Equip one on a project and its hours count." />
 
       <ExpeditionFilters key={`${query.q}|${query.track ?? ""}`} q={query.q} track={query.track ? trackSlug(query.track) : ""} tracks={TRACK_OPTIONS} />
 
@@ -52,7 +48,7 @@ export default async function ExpeditionsPage({ searchParams }: { searchParams: 
 
       {total === 0 ? (
         filtered ? (
-          <EmptyState action={<Link href="/dashboard/shop/expeditions">Clear the search</Link>}>No expeditions match.</EmptyState>
+          <EmptyState action={<Button variant="secondary" href="/dashboard/shop/expeditions">Clear the search</Button>}>No expeditions match.</EmptyState>
         ) : (
           <EmptyState>No expeditions are listed yet.</EmptyState>
         )

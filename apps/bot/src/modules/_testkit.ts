@@ -13,8 +13,8 @@ export const CHANNEL = "C0000000003";
 
 export function fakeConfig(overrides: Partial<Config> = {}): Config {
   return {
-    botName: "Rig",
-    triggerWords: ["rig"],
+    botName: "Hannes",
+    triggerWords: ["hannes"],
     slackBotToken: "xoxb-test",
     slackSigningSecret: "secret",
     siteBaseUrl: "https://site.test",

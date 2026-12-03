@@ -1,10 +1,13 @@
 "use client";
 
-import { useActionState, useCallback, useEffect, useId, useRef, useState } from "react";
+import { useActionState, useCallback, useEffect, useRef, useState } from "react";
 import type { FormState } from "@/lib/platform/actions";
 import { BIO_MAX, HANDLE_MAX } from "@/lib/platform/profile";
 import { saveProfile } from "@/lib/platform/profile-actions";
-import { PfModal } from "./PfModal";
+import { Button } from "@/components/ui/Button";
+import { Dialog, DialogActions, DialogBody } from "@/components/ui/Dialog";
+import { Field, Input, Textarea } from "@/components/ui/Field";
+import { InlineError } from "@/components/ui/InlineError";
 import "./profile.css";
 
 const idle: FormState = { status: "idle" };
@@ -13,11 +16,11 @@ const idle: FormState = { status: "idle" };
 export const OPEN_PROFILE_EDIT_EVENT = "loadout:open-profile-edit";
 export const PROFILE_HEADING_ID = "profile-h1";
 
-export function OpenProfileEditButton({ children, primary = false, className }: Readonly<{ children: React.ReactNode; primary?: boolean; className?: string }>) {
+export function OpenProfileEditButton({ children, primary = false }: Readonly<{ children: React.ReactNode; primary?: boolean }>) {
   return (
-    <button type="button" className={className ?? (primary ? "pf-btn pri" : "pf-btn")} onClick={() => window.dispatchEvent(new Event(OPEN_PROFILE_EDIT_EVENT))}>
+    <Button variant={primary ? "primary" : "secondary"} onClick={() => window.dispatchEvent(new Event(OPEN_PROFILE_EDIT_EVENT))}>
       {children}
-    </button>
+    </Button>
   );
 }
 
@@ -29,12 +32,6 @@ function ProfileForm({ saved, onSaved, onCancel }: { saved: Saved; onSaved: () =
   const [handle, setHandle] = useState(saved.handle ?? "");
   const [bio, setBio] = useState(saved.bio ?? "");
   const form = useRef<HTMLFormElement>(null);
-  const handleId = useId();
-  const handleHint = useId();
-  const handleError = useId();
-  const bioId = useId();
-  const bioHint = useId();
-  const bioError = useId();
 
   const hError = state.status === "error" && state.field === "handle" ? state.message : undefined;
   const bError = state.status === "error" && state.field === "bio" ? state.message : undefined;
@@ -51,55 +48,39 @@ function ProfileForm({ saved, onSaved, onCancel }: { saved: Saved; onSaved: () =
   }, [state]);
 
   return (
-    <form ref={form} action={action} className="pf-modal-form" noValidate>
-      <div className="pf-field">
-        <label htmlFor={handleId}>Handle</label>
-        <span className="pf-hint" id={handleHint}>
-          3 to 24 characters. Use a to z, 0 to 9, _ and -. Start with a letter. Use a handle, not your real name. Do not add your school or where you live.
-          {saved.handle ? " Changing your handle changes your profile address." : ""}
-        </span>
-        <input
-          id={handleId}
-          name="handle"
-          className="pf-input"
-          type="text"
-          value={handle}
-          onChange={(event) => setHandle(event.target.value)}
-          maxLength={HANDLE_MAX}
-          autoComplete="off"
-          autoCapitalize="none"
-          spellCheck={false}
-          aria-describedby={hError ? `${handleHint} ${handleError}` : handleHint}
-          aria-invalid={hError ? true : undefined}
-        />
-        {hError ? <p className="pf-error" id={handleError}>{hError}</p> : null}
-      </div>
-      <div className="pf-field">
-        <label htmlFor={bioId}>Bio (optional)</label>
-        <span className="pf-hint" id={bioHint}>
-          Up to {BIO_MAX} characters. Everyone signed in can read it. <span className="pf-prof-count">{bio.length} of {BIO_MAX}</span>
-        </span>
-        <textarea
-          id={bioId}
-          name="bio"
-          className="pf-textarea"
-          value={bio}
-          onChange={(event) => setBio(event.target.value)}
-          maxLength={BIO_MAX}
-          aria-describedby={bError ? `${bioHint} ${bioError}` : bioHint}
-          aria-invalid={bError ? true : undefined}
-        />
-        {bError ? <p className="pf-error" id={bioError}>{bError}</p> : null}
-      </div>
-      <div aria-live="polite">
-        {state.status === "error" && !state.field ? <p className="pf-error" role="alert">Could not save. Try again.</p> : null}
-      </div>
-      <div className="pf-modal-actions">
-        <button type="button" className="pf-btn" onClick={onCancel}>Cancel</button>
-        <button type="submit" className="pf-btn pri pf-wide" disabled={pending}>
-          {pending ? "Saving" : "Save changes"}
-        </button>
-      </div>
+    <form ref={form} action={action} className="pf-pr-form" noValidate>
+      <DialogBody>
+        <Field
+          label="Handle"
+          error={hError}
+          hint={
+            <>
+              3 to 24 characters. Use a to z, 0 to 9, _ and -. Start with a letter. Use a handle, not your real name. Do not add your school or where you live.
+              {saved.handle ? " Changing your handle changes your profile address." : ""}
+            </>
+          }
+        >
+          <Input name="handle" type="text" value={handle} onChange={(event) => setHandle(event.target.value)} maxLength={HANDLE_MAX} autoComplete="off" autoCapitalize="none" spellCheck={false} />
+        </Field>
+        <Field
+          label="Bio (optional)"
+          error={bError}
+          hint={
+            <>
+              Up to {BIO_MAX} characters. Everyone signed in can read it. <span className="pf-prof-count">{bio.length} of {BIO_MAX}</span>
+            </>
+          }
+        >
+          <Textarea name="bio" value={bio} onChange={(event) => setBio(event.target.value)} maxLength={BIO_MAX} />
+        </Field>
+        <InlineError>{state.status === "error" && !state.field ? "Could not save. Try again." : undefined}</InlineError>
+      </DialogBody>
+      <DialogActions>
+        <Button onClick={onCancel}>Cancel</Button>
+        <Button type="submit" variant="primary" loading={pending} loadingLabel="Saving">
+          Save changes
+        </Button>
+      </DialogActions>
     </form>
   );
 }
@@ -132,7 +113,7 @@ export function ProfileEditDialog({ handle, bio }: Readonly<{ handle: string | n
   return (
     <>
       <p className="pf-saved pf-prof-saved" role="status">{saved ? "Profile saved." : ""}</p>
-      <PfModal
+      <Dialog
         open={isOpen}
         onClose={() => {
           setIsOpen(false);
@@ -142,7 +123,7 @@ export function ProfileEditDialog({ handle, bio }: Readonly<{ handle: string | n
         initialFocus='input[name="handle"]'
       >
         <ProfileForm key={openCount} saved={{ handle, bio }} onSaved={onSaved} onCancel={close} />
-      </PfModal>
+      </Dialog>
     </>
   );
 }

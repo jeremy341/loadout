@@ -1,8 +1,17 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { ActionBar } from "@/components/ui/ActionBar";
+import { Button } from "@/components/ui/Button";
+import { Callout } from "@/components/ui/Callout";
+import { Field, Input, Select, Textarea } from "@/components/ui/Field";
+import { FormErrorSummary } from "@/components/ui/FormErrorSummary";
+import { InlineError } from "@/components/ui/InlineError";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { Panel } from "@/components/ui/Panel";
 import type { FormState } from "@/lib/platform/actions";
 import { JOURNAL_BODY_MAX, JOURNAL_HOURS_MAX, JOURNAL_TITLE_MAX, formatHours, timelapseAdvice } from "@/lib/platform/journal";
 import { addJournalEntry, updateJournalEntry } from "@/lib/platform/journal-actions";
@@ -19,7 +28,6 @@ import {
 import type { WriterData } from "@/lib/platform/journal-writer-data";
 import { mediaUrl } from "@/lib/platform/media-url";
 import { journalTextLength, journalTextNeeded } from "@/lib/platform/ship-gate";
-import { FormStatus } from "./forms";
 import { JournalEntryCard } from "./JournalEntryCard";
 import { PfModal } from "./PfModal";
 import "./journal-writer.css";
@@ -60,9 +68,9 @@ function writeDraft(key: string, draft: Draft | null) {
   }
 }
 
-// The full page journal writer, laid out like Stasis's journal page (plans/proposals/journal-writer-stasis-map.md): the way back,
-// the title, a short guidelines box, one card with Title, Time spent and the writing box with its toolbar, then the photos card,
-// the Lapse card (Hardware only), an error box and one full width save button. Preview is a button that swaps the writing box for
+// The full page journal writer, a focus page: the way back, the title, titled guideline and compose Panels, then Title, Time spent,
+// the writing box with its toolbar, photos, the Lapse link (Hardware only), and the one primary
+// Save with its inline state beside it. Preview is a button that swaps the writing box for
 // how a visitor will read the entry; it is not live. Unsent text is kept in sessionStorage only.
 export function JournalWriter({ data, uploadsOn }: Readonly<{ data: WriterData; uploadsOn: boolean }>) {
   const { project, entry } = data;
@@ -70,7 +78,6 @@ export function JournalWriter({ data, uploadsOn }: Readonly<{ data: WriterData; 
   const [state, action, pending] = useActionState(entry ? updateJournalEntry : addJournalEntry, idle);
   const form = useRef<HTMLFormElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
-  const bodyBox = useRef<HTMLTextAreaElement>(null);
   const initial = useMemo(() => {
     const parts = splitHours(entry?.hours ?? 0);
     return { title: entry?.title ?? "", body: entry?.body ?? "", hours: entry ? String(parts.hours) : "", minutes: String(parts.minutes), lapse: entry?.lapseUrl ?? "" };
@@ -197,7 +204,7 @@ export function JournalWriter({ data, uploadsOn }: Readonly<{ data: WriterData; 
 
   // Toolbar: put Markdown around the selection (or a placeholder word) and keep the cursor on it, like Stasis's editor toolbar.
   function format(before: string, after: string, fallback: string, linePrefix = false) {
-    const box = bodyBox.current;
+    const box = document.getElementById(ids.body) as HTMLTextAreaElement | null;
     if (!box) return;
     const start = box.selectionStart;
     const end = box.selectionEnd;
@@ -248,274 +255,246 @@ export function JournalWriter({ data, uploadsOn }: Readonly<{ data: WriterData; 
           ? "Not saved yet. Your text is kept in this tab."
           : "No changes yet";
   const bannerError = state.status === "error" && !state.field ? state.message : null;
+  // The list above the long form: the server's field error, linking to its control. Focus already moves to that field on a failed save.
+  const fieldTargets: Record<string, string> = { title: ids.title, body: ids.body, hours: ids.hours, lapseUrl: ids.lapse };
+  const summaryTarget = state.status === "error" && state.field ? fieldTargets[state.field] : undefined;
+  const summaryErrors = summaryTarget && state.status === "error" ? [{ fieldId: summaryTarget, message: state.message }] : [];
 
   return (
-    <div className="pf-jw">
+    <div className="pf-jw" data-focus-width="wide">
       <Link className="pf-back" href={`/dashboard/projects/${project.id}`}>
         <svg viewBox="0 0 12 12" width="16" height="16" shapeRendering="crispEdges" aria-hidden="true" focusable="false">
           <path d="M1 5h10v2H1zM3 3h2v2H3zM3 7h2v2H3z" />
         </svg>
         Back to {project.title}
       </Link>
-      <header className="pf-jw-head">
-        <h1 className="pf-jw-title">{entry ? "Edit journal entry" : "New journal entry"}</h1>
-        <p className="pf-jw-project">Project: {project.title}</p>
-      </header>
+      <PageHeader title={entry ? "Edit journal entry" : "New journal entry"} lead={`Project: ${project.title}`} />
 
       {!data.open ? (
-        <p className="pf-journal-locked" role="note">
-          This project is submitted, so its journal is locked. It opens again if a reviewer asks for changes.
-        </p>
+        <Panel title="Journal locked" className="pf-jw-state-panel">
+          <p className="pf-journal-locked" role="note">
+            This project is submitted, so its journal is locked. It opens again if a reviewer asks for changes.
+          </p>
+        </Panel>
       ) : (
         <>
-          <section className="pf-jw-guide" aria-labelledby={`${ids.title}-guide`}>
-            <h2 id={`${ids.title}-guide`}>Journal entry guidelines</h2>
-            <ul>
+          <Panel title="Journal entry guidelines" className="pf-jw-guide-panel" action={<Image className="pf-z-icon pf-z-ornament" src="/loadout/sprites/document.png" alt="" width={32} height={32} unoptimized />}>
+            <ul className="pf-jw-guide">
               <li>Include your thoughts, failures and dead ends, not just the final steps.</li>
               <li>Write 100 characters for every hour you log, and at least 100. Images do not count.</li>
               <li>{uploadsOn ? "Add one photo for every 4 hours, and at least one." : "Photos are not required yet, because uploads are off on this site."}</li>
               <li>Everything here is public. Visitors see your hours, never your Ore.</li>
             </ul>
-          </section>
+          </Panel>
 
-          <form ref={form} action={action} onSubmit={onSubmit} className="pf-jw-form" noValidate>
-            <input type="hidden" name="projectId" value={project.id} />
-            {entry ? <input type="hidden" name="entryId" value={entry.id} /> : null}
-            <input type="hidden" name="hours" value={hours > 0 ? String(hours) : ""} />
-            <input type="hidden" name="photos" value={JSON.stringify(photos.map((photo) => ({ id: photo.id, alt: photo.alt })))} />
+          <Panel title="Entry details" className="pf-jw-compose-panel">
+            <form ref={form} action={action} onSubmit={onSubmit} className="pf-jw-form" noValidate>
+              <FormErrorSummary errors={summaryErrors} focusOnShow={false} />
+              <input type="hidden" name="projectId" value={project.id} />
+              {entry ? <input type="hidden" name="entryId" value={entry.id} /> : null}
+              <input type="hidden" name="hours" value={hours > 0 ? String(hours) : ""} />
+              <input type="hidden" name="photos" value={JSON.stringify(photos.map((photo) => ({ id: photo.id, alt: photo.alt })))} />
 
-            <div className="pf-jw-card">
-              {restored ? (
-                <p className="pf-hint" role="note">
-                  Your unsent text from this tab is back.
-                </p>
-              ) : null}
-
-              <div className="pf-field">
-                <label htmlFor={ids.title}>Title</label>
-                <input
-                  id={ids.title}
-                  name="title"
-                  className="pf-input"
-                  type="text"
-                  maxLength={JOURNAL_TITLE_MAX}
-                  placeholder="What did you work on?"
-                  value={title}
-                  onChange={(event) => setTitle(event.target.value)}
-                  onKeyDown={blockEnter}
-                  aria-describedby={err("title") ? errIds.title : undefined}
-                  aria-invalid={err("title") ? true : undefined}
-                />
-                {err("title") ? <p className="pf-error" id={errIds.title}>{err("title")}</p> : null}
-              </div>
-
-              <div className="pf-field">
-                <span className="pf-jw-label" id={`${ids.hours}-label`}>Time spent this session</span>
-                <p className="pf-hint pf-jw-cap" id={ids.hoursHint}>
-                  Hours and minutes, in quarter hours. Up to {JOURNAL_HOURS_MAX} hours in one entry. A reviewer approves them later.
-                </p>
-                <div className="pf-jw-time" role="group" aria-labelledby={`${ids.hours}-label`}>
-                  <span className="pf-jw-unit">
-                    <input
-                      id={ids.hours}
-                      name="hoursPart"
-                      className="pf-input"
-                      type="number"
-                      inputMode="numeric"
-                      min={0}
-                      max={JOURNAL_HOURS_MAX}
-                      step={1}
-                      value={hoursPart}
-                      onChange={(event) => setHoursPart(event.target.value)}
-                      onBlur={() => setHoursTouched(true)}
-                      onKeyDown={blockEnter}
-                      aria-label="Hours"
-                      aria-describedby={[ids.hoursHint, advice && !hoursProblem ? ids.advice : null, hoursError ? errIds.hours : null].filter(Boolean).join(" ")}
-                      aria-invalid={hoursError ? true : undefined}
-                    />
-                    <label htmlFor={ids.hours}>hours</label>
-                  </span>
-                  <span className="pf-jw-unit">
-                    <select id={ids.minutes} name="minutesPart" className="pf-input" value={minutesPart} onChange={(event) => setMinutesPart(event.target.value)} aria-label="Minutes">
-                      {MINUTE_STEPS.map((minute) => (
-                        <option key={minute} value={minute}>
-                          {minute}
-                        </option>
-                      ))}
-                    </select>
-                    <label htmlFor={ids.minutes}>minutes</label>
-                  </span>
-                </div>
-                {advice && !hoursProblem ? <p className="pf-jw-note pf-jw-note-hot" id={ids.advice} role="status">{advice}</p> : null}
-                {uncovered > 0 ? (
-                  <p className="pf-jw-note" data-testid="uncovered-note">
-                    After this entry, {formatHours(uncovered)} of your work are still not covered by an entry. One entry covers up to 8 hours.
+              <div className="pf-jw-section">
+                {restored ? (
+                  <p className="pf-hint" role="note">
+                    Your unsent text from this tab is back.
                   </p>
                 ) : null}
-                {ore ? (
-                  <p className="pf-jw-note" data-testid="ore-line">
-                    {ore} Only you see this.
-                  </p>
-                ) : null}
-                {hoursError ? <p className="pf-error" id={errIds.hours} role={clientHoursError ? "alert" : undefined}>{hoursError}</p> : null}
-              </div>
 
-              <div className="pf-field">
-                <label htmlFor={ids.body}>What did you work on?</label>
-                <p className="pf-hint pf-jw-cap">Write in Markdown. Use the buttons or type it yourself.</p>
-                <div className="pf-jw-editor">
-                  <div className="pf-jw-toolbar" role="toolbar" aria-label="Formatting" aria-controls={ids.body}>
-                    {TOOLS.map((tool) => (
-                      <button key={tool.label} type="button" className="pf-btn" disabled={preview} onClick={() => format(tool.before, tool.after, tool.fallback, tool.line)}>
-                        {tool.label}
-                      </button>
-                    ))}
-                    {uploadsOn ? (
-                      <button type="button" className="pf-btn" disabled={uploading || photos.length >= MAX_PHOTOS_PER_ENTRY} onClick={() => fileInput.current?.click()}>
-                        Photo
-                      </button>
-                    ) : null}
-                    <button
-                      type="button"
-                      className="pf-btn pf-jw-toggle"
-                      aria-pressed={preview}
-                      onClick={() => {
-                        if (!preview && !entry) setPreviewAt(new Date());
-                        setPreview((on) => !on);
-                      }}
-                    >
-                      {preview ? "Write" : "Preview"}
-                    </button>
+                <Field id={ids.title} label="Title" error={err("title")}>
+                  <Input name="title" type="text" maxLength={JOURNAL_TITLE_MAX} placeholder="What did you work on?" value={title} onChange={(event) => setTitle(event.target.value)} onKeyDown={blockEnter} />
+                </Field>
+
+                <div className="pf-field pf-jw-time-field">
+                  <span className="pf-jw-label" id={`${ids.hours}-label`}>Time spent this session</span>
+                  <p className="pf-hint pf-jw-cap" id={ids.hoursHint}>
+                    Hours and minutes, in quarter hours. Up to {JOURNAL_HOURS_MAX} hours in one entry. A reviewer approves them later.
+                  </p>
+                  <div className="pf-jw-time" role="group" aria-labelledby={`${ids.hours}-label`}>
+                    <span className="pf-jw-unit">
+                      <Input
+                        id={ids.hours}
+                        name="hoursPart"
+                        type="number"
+                        inputMode="numeric"
+                        min={0}
+                        max={JOURNAL_HOURS_MAX}
+                        step={1}
+                        value={hoursPart}
+                        onChange={(event) => setHoursPart(event.target.value)}
+                        onBlur={() => setHoursTouched(true)}
+                        onKeyDown={blockEnter}
+                        aria-label="Hours"
+                        aria-describedby={[ids.hoursHint, advice && !hoursProblem ? ids.advice : null, hoursError ? errIds.hours : null].filter(Boolean).join(" ")}
+                        aria-invalid={hoursError ? true : undefined}
+                      />
+                      <label htmlFor={ids.hours}>hours</label>
+                    </span>
+                    <span className="pf-jw-unit">
+                      <Select id={ids.minutes} name="minutesPart" value={minutesPart} onChange={(event) => setMinutesPart(event.target.value)} aria-label="Minutes">
+                        {MINUTE_STEPS.map((minute) => (
+                          <option key={minute} value={minute}>
+                            {minute}
+                          </option>
+                        ))}
+                      </Select>
+                      <label htmlFor={ids.minutes}>minutes</label>
+                    </span>
                   </div>
-                  {preview ? (
-                    <div className="pf-jw-preview" data-testid="journal-preview">
-                      <p className="pf-hint">This is how visitors read your entry.</p>
-                      <JournalEntryCard entry={model} handle={project.handle} titleId={`${ids.body}-preview-title`} />
-                    </div>
+                  {advice && !hoursProblem ? <p className="pf-jw-note pf-jw-note-hot" id={ids.advice} role="status">{advice}</p> : null}
+                  {uncovered > 0 ? (
+                    <p className="pf-jw-note" data-testid="uncovered-note">
+                      After this entry, {formatHours(uncovered)} of your work are still not covered by an entry. One entry covers up to 8 hours.
+                    </p>
                   ) : null}
-                  <textarea
-                    ref={bodyBox}
-                    hidden={preview}
-                    id={ids.body}
-                    name="body"
-                    className="pf-textarea pf-journal-body pf-jw-body"
-                    maxLength={JOURNAL_BODY_MAX}
-                    placeholder="Describe what you did in this session..."
-                    value={body}
-                    onChange={(event) => setBody(event.target.value)}
-                    onPaste={(event) => {
-                      const files = Array.from(event.clipboardData.files).filter((file) => file.type.startsWith("image/"));
-                      if (uploadsOn && files.length > 0) {
-                        event.preventDefault();
-                        const list = new DataTransfer();
-                        files.forEach((file) => list.items.add(file));
-                        void upload(list.files);
-                      }
-                    }}
-                    onDragOver={(event) => event.preventDefault()}
-                    onDrop={(event) => {
-                      if (uploadsOn && event.dataTransfer.files.length > 0) {
-                        event.preventDefault();
-                        void upload(event.dataTransfer.files);
-                      }
-                    }}
-                    aria-describedby={err("body") ? errIds.body : undefined}
-                    aria-invalid={err("body") ? true : undefined}
-                  />
+                  {ore ? (
+                    <p className="pf-jw-note" data-testid="ore-line">
+                      {ore} Only you see this.
+                    </p>
+                  ) : null}
+                  <InlineError id={errIds.hours}>{hoursError}</InlineError>
                 </div>
+
+                <Field id={ids.body} label="What did you work on?" hint="Write in Markdown. Use the buttons or type it yourself." error={err("body")}>
+                  <div className="pf-jw-editor">
+                    <div className="pf-jw-toolbar" role="toolbar" aria-label="Formatting" aria-controls={ids.body}>
+                      {TOOLS.map((tool) => (
+                        <Button key={tool.label} variant="ghost" disabled={preview} onClick={() => format(tool.before, tool.after, tool.fallback, tool.line)}>
+                          {tool.label}
+                        </Button>
+                      ))}
+                      {uploadsOn ? (
+                        <Button variant="ghost" disabled={uploading || photos.length >= MAX_PHOTOS_PER_ENTRY} onClick={() => fileInput.current?.click()}>
+                          Photo
+                        </Button>
+                      ) : null}
+                      <Button
+                        variant="ghost"
+                        className="pf-jw-toggle"
+                        aria-pressed={preview}
+                        onClick={() => {
+                          if (!preview && !entry) setPreviewAt(new Date());
+                          setPreview((on) => !on);
+                        }}
+                      >
+                        {preview ? "Write" : "Preview"}
+                      </Button>
+                    </div>
+                    {preview ? (
+                      <div className="pf-jw-preview" data-testid="journal-preview">
+                        <p className="pf-hint">This is how visitors read your entry.</p>
+                        <JournalEntryCard entry={model} handle={project.handle} titleId={`${ids.body}-preview-title`} />
+                      </div>
+                    ) : null}
+                    <Textarea
+                      hidden={preview}
+                      name="body"
+                      className="pf-journal-body pf-jw-body"
+                      maxLength={JOURNAL_BODY_MAX}
+                      placeholder="Describe what you did in this session..."
+                      value={body}
+                      onChange={(event) => setBody(event.target.value)}
+                      onPaste={(event) => {
+                        const files = Array.from(event.clipboardData.files).filter((file) => file.type.startsWith("image/"));
+                        if (uploadsOn && files.length > 0) {
+                          event.preventDefault();
+                          const list = new DataTransfer();
+                          files.forEach((file) => list.items.add(file));
+                          void upload(list.files);
+                        }
+                      }}
+                      onDragOver={(event) => event.preventDefault()}
+                      onDrop={(event) => {
+                        if (uploadsOn && event.dataTransfer.files.length > 0) {
+                          event.preventDefault();
+                          void upload(event.dataTransfer.files);
+                        }
+                      }}
+                    />
+                  </div>
+                </Field>
                 <p className="pf-jw-count" data-testid="chars-count" data-met={charsMet}>
                   {textLen} of {textNeed} characters needed
                   <span className="pf-jw-count-max"> · {body.length} of {JOURNAL_BODY_MAX} allowed</span>
                 </p>
-                {err("body") ? <p className="pf-error" id={errIds.body}>{err("body")}</p> : null}
+              </div>
+
+              <section className="pf-jw-section pf-jw-photos" aria-labelledby={`${ids.photoHint}-h`}>
+                <h2 id={`${ids.photoHint}-h`} className="pf-jw-label" ref={photosHeading} tabIndex={-1}>Photos</h2>
+                {!uploadsOn ? (
+                  <p className="pf-hint" data-testid="photos-off">
+                    Photo uploads are off on this site for now, so photos are not required yet. When they are on, an entry needs one photo for every 4 hours it logs, and at least one.
+                  </p>
+                ) : (
+                  <>
+                    <p className="pf-hint pf-jw-cap" id={ids.photoHint}>
+                      JPEG, PNG or WebP, up to 10 MB each, up to {MAX_PHOTOS_PER_ENTRY} per entry. Drop or paste a picture into the writing box, or use the Photo button. Location data is removed. Describe each photo for people who can&apos;t see it.
+                    </p>
+                    {photos.length > 0 ? (
+                      <ul className="pf-jw-photolist" data-testid="photo-list">
+                        {photos.map((photo, index) => {
+                          const altId = `alt-${photo.id}`;
+                          return (
+                            <li key={photo.id}>
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img src={mediaUrl(photo.id)} alt={photo.alt || `Uploaded photo ${index + 1}`} width={photo.width} height={photo.height} loading="lazy" />
+                              <Field id={altId} label={`Describe photo ${index + 1}`} error={err(altId)}>
+                                <Input
+                                  name={altId}
+                                  type="text"
+                                  maxLength={200}
+                                  value={photo.alt}
+                                  onChange={(event) => setPhotos((list) => list.map((item) => (item.id === photo.id ? { ...item, alt: event.target.value } : item)))}
+                                />
+                              </Field>
+                              <Button variant="danger" onClick={() => setRemoveId(photo.id)} aria-label={`Remove photo ${index + 1}`}>
+                                Remove
+                              </Button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    ) : null}
+                    <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp" multiple className="pf-sr" tabIndex={-1} aria-label="Photo files" onChange={(event) => void upload(event.target.files)} />
+                    <Button disabled={uploading || photos.length >= MAX_PHOTOS_PER_ENTRY} onClick={() => fileInput.current?.click()}>
+                      {uploading ? "Uploading" : "Add photos"}
+                    </Button>
+                    <p className="pf-jw-count" data-testid="photos-count" data-met={photosMet}>
+                      {photos.length} of {photoNeed} photos needed
+                    </p>
+                    <InlineError>{photoError}</InlineError>
+                  </>
+                )}
+              </section>
+
+              {hardware ? (
+                <div className="pf-jw-section">
+                  <Field id={ids.lapse} label="Lapse timelapse (optional)" hint="Paste a Lapse timelapse link. Only reviewers see it. Visitors do not." error={err("lapseUrl")}>
+                    <Input
+                      name="lapseUrl"
+                      type="url"
+                      inputMode="url"
+                      placeholder="https://lapse.hackclub.com/timelapse/..."
+                      value={lapse}
+                      onChange={(event) => setLapse(event.target.value)}
+                      onKeyDown={blockEnter}
+                    />
+                  </Field>
+                </div>
+              ) : null}
+
+              {bannerError ? <Callout tone="error" live className="pf-jw-callout">{bannerError}</Callout> : null}
+              <ActionBar className="pf-jw-actions" label="Save">
                 <p className="pf-jw-saved" role="status" aria-live="polite" data-testid="save-status">
                   {status}
                 </p>
-              </div>
-            </div>
-
-            <section className="pf-jw-card pf-jw-photos" aria-labelledby={`${ids.photoHint}-h`}>
-              <h2 id={`${ids.photoHint}-h`} className="pf-jw-label" ref={photosHeading} tabIndex={-1}>Photos</h2>
-              {!uploadsOn ? (
-                <p className="pf-hint" data-testid="photos-off">
-                  Photo uploads are off on this site for now, so photos are not required yet. When they are on, an entry needs one photo for every 4 hours it logs, and at least one.
-                </p>
-              ) : (
-                <>
-                  <p className="pf-hint pf-jw-cap" id={ids.photoHint}>
-                    JPEG, PNG or WebP, up to 10 MB each, up to {MAX_PHOTOS_PER_ENTRY} per entry. Drop or paste a picture into the writing box, or use the Photo button. Location data is removed. Describe each photo for people who can&apos;t see it.
-                  </p>
-                  {photos.length > 0 ? (
-                    <ul className="pf-jw-photolist" data-testid="photo-list">
-                      {photos.map((photo, index) => {
-                        const altId = `alt-${photo.id}`;
-                        return (
-                          <li key={photo.id}>
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img src={mediaUrl(photo.id)} alt={photo.alt || `Uploaded photo ${index + 1}`} width={photo.width} height={photo.height} loading="lazy" />
-                            <div className="pf-field">
-                              <label htmlFor={altId}>Describe photo {index + 1}</label>
-                              <input
-                                id={altId}
-                                name={altId}
-                                className="pf-input"
-                                type="text"
-                                maxLength={200}
-                                value={photo.alt}
-                                onChange={(event) => setPhotos((list) => list.map((item) => (item.id === photo.id ? { ...item, alt: event.target.value } : item)))}
-                                aria-invalid={err(altId) ? true : undefined}
-                                aria-describedby={err(altId) ? `${altId}-err` : undefined}
-                              />
-                              {err(altId) ? <p className="pf-error" id={`${altId}-err`}>{err(altId)}</p> : null}
-                            </div>
-                            <button type="button" className="pf-btn pf-btn-danger" onClick={() => setRemoveId(photo.id)} aria-label={`Remove photo ${index + 1}`}>
-                              Remove
-                            </button>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  ) : null}
-                  <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp" multiple className="pf-sr" tabIndex={-1} aria-label="Photo files" onChange={(event) => void upload(event.target.files)} />
-                  <button type="button" className="pf-btn" disabled={uploading || photos.length >= MAX_PHOTOS_PER_ENTRY} onClick={() => fileInput.current?.click()}>
-                    {uploading ? "Uploading" : "Add photos"}
-                  </button>
-                  <p className="pf-jw-count" data-testid="photos-count" data-met={photosMet}>
-                    {photos.length} of {photoNeed} photos needed
-                  </p>
-                  {photoError ? <p className="pf-error" role="alert">{photoError}</p> : null}
-                </>
-              )}
-            </section>
-
-            {hardware ? (
-              <div className="pf-jw-card">
-                <div className="pf-field">
-                  <label htmlFor={ids.lapse}>Lapse timelapse (optional)</label>
-                  <p className="pf-hint pf-jw-cap">Paste a Lapse timelapse link. Only reviewers see it. Visitors do not.</p>
-                  <input
-                    id={ids.lapse}
-                    name="lapseUrl"
-                    className="pf-input"
-                    type="url"
-                    inputMode="url"
-                    placeholder="https://lapse.hackclub.com/timelapse/..."
-                    value={lapse}
-                    onChange={(event) => setLapse(event.target.value)}
-                    onKeyDown={blockEnter}
-                    aria-describedby={err("lapseUrl") ? errIds.lapseUrl : undefined}
-                    aria-invalid={err("lapseUrl") ? true : undefined}
-                  />
-                  {err("lapseUrl") ? <p className="pf-error" id={errIds.lapseUrl}>{err("lapseUrl")}</p> : null}
-                </div>
-              </div>
-            ) : null}
-
-            <div aria-live="polite">{bannerError ? <div className="pf-jw-error"><FormStatus state={state} /></div> : null}</div>
-            <button type="submit" className="pf-btn pri pf-wide pf-jw-save" disabled={pending || uploading}>
-              {entry ? (pending ? "Saving" : "Save changes") : pending ? "Saving" : "Save journal entry"}
-            </button>
-          </form>
+                <Button type="submit" variant="primary" loading={pending} loadingLabel="Saving" disabled={uploading}>
+                  {entry ? "Save changes" : "Save journal entry"}
+                </Button>
+              </ActionBar>
+            </form>
+          </Panel>
 
           <PfModal
             open={removeId !== null}
@@ -540,8 +519,8 @@ export function JournalWriter({ data, uploadsOn }: Readonly<{ data: WriterData; 
                 <p>{`Remove photo ${photos.findIndex((photo) => photo.id === removeId) + 1} from this entry? The file is deleted and this cannot be undone.`}</p>
               </div>
               <div className="pf-confirm-actions">
-                <button type="button" className="pf-btn" data-cancel onClick={() => setRemoveId(null)} disabled={removing}>Cancel</button>
-                <button type="button" className="pf-btn pf-btn-danger" onClick={() => removeId && void removePhoto(removeId)} disabled={removing}>{removing ? "Removing" : "Remove it"}</button>
+                <Button data-cancel onClick={() => setRemoveId(null)} disabled={removing}>Cancel</Button>
+                <Button variant="danger" onClick={() => removeId && void removePhoto(removeId)} loading={removing} loadingLabel="Removing">Remove it</Button>
               </div>
             </div>
           </PfModal>

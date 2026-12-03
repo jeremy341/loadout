@@ -339,15 +339,16 @@ test.describe("signed in", () => {
     await expect(side.getByRole("navigation", { name: "Documentation sections" })).toBeVisible();
     await expect(side.getByRole("link", { name: "Back to projects" })).toHaveAttribute("href", "/dashboard/projects");
     await expect(side.getByRole("searchbox", { name: "Search documentation" })).toBeVisible();
-    // The top bar keeps only the Ore chip and the account menu. The public docs top bar and footer are not there.
+    // The top bar keeps only Display, the Ore chip, the bell and the account menu. The public docs top bar and footer are not there.
     await expect(page.locator("a.pf-ore")).toBeVisible();
     await expect(page.getByRole("button", { name: "Account" })).toBeVisible();
     await expect(page.locator(".docs-nav, .docs-brand, .docs-back-button, .docs-guides-toggle")).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Back to LOADOUT" })).toHaveCount(0);
     await expect(page.getByRole("main")).toHaveCount(1);
     await expect(page.getByRole("region", { name: "Documentation content" })).toBeVisible();
-    // The platform accessibility tab is the only one.
-    await expect(page.locator(".a11y-shortcut")).toHaveCount(1);
+    // The platform has no fixed accessibility tab; the top bar has the Display button instead.
+    await expect(page.locator(".a11y-shortcut")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Display" })).toHaveCount(0);
     await expect(page.getByRole("heading", { level: 1, name: "What is LOADOUT?" })).toBeVisible();
   });
 
@@ -383,18 +384,18 @@ test.describe("signed in", () => {
     await expect.poll(() => page.locator(".docs-main").evaluate((node) => node.scrollTop)).toBeGreaterThan(0);
   });
 
-  test("the accessibility tab is one control and does not sit over the section list or the contents", async ({ page }) => {
-    for (const [width, height] of [[1440, 900], [390, 844]] as const) {
-      await openSignedIn(page, "/docs/start", width, height);
-      const tab = await page.locator(".a11y-tab").boundingBox();
-      expect(tab).not.toBeNull();
-      for (const selector of [".docs-search input", ".docs-back-link", ".docs-toc a"]) {
-        const box = await page.locator(selector).first().boundingBox().catch(() => null);
-        if (!box || !tab) continue;
-        const overlap = box.x < tab.x + tab.width && box.x + box.width > tab.x && box.y < tab.y + tab.height && box.y + box.height > tab.y;
-        expect(overlap, `${selector} at ${width}`).toBe(false);
-      }
-    }
+  test("the settings page opens the one accessibility dialog, returns focus, and nothing sits under a fixed tab", async ({ page }) => {
+    // The top bar has no Display button; the dialog opens from Settings > Display and focus comes back to the button.
+    await openSignedIn(page, "/dashboard/settings?tab=display", 1440, 900);
+    await expect(page.locator(".a11y-tab")).toHaveCount(0);
+    const display = page.getByRole("button", { name: "Open display settings" });
+    await display.focus();
+    await page.keyboard.press("Enter");
+    const dialog = page.getByRole("dialog", { name: "Accessibility settings" });
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(display).toBeFocused();
     // The reading size still applies to the docs inside the platform.
     await openSignedIn(page, "/docs/start", 1440, 900);
     // The app applies the saved preferences after it loads, so set the attribute again until the page keeps it.

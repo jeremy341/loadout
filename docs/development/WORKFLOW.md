@@ -81,6 +81,7 @@ Run the relevant checks; a full Docs or landing change uses:
 bun run lint
 bun run typecheck
 bun run deadcode
+bun run design-debt
 bun run test
 bun run build
 bun run test:e2e

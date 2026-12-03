@@ -1,30 +1,68 @@
-/* Ship panel: the checklist (pass, fail, waiting), the submit dialog, the status lines. Uses the platform tokens only. */
-.pf .pf-ship-checks li { flex-wrap: nowrap; align-items: flex-start; }
-.pf .pf-ship-checks li[data-state="pass"] .pf-check-box { border-color: var(--pf-ac); background: var(--pf-ac); }
-.pf .pf-ship-checks li[data-state="pass"] .pf-check-box svg { fill: var(--pf-acf); }
-.pf .pf-ship-checks li[data-state="fail"] { color: var(--pf-fg); }
-.pf .pf-ship-checks li[data-state="fail"] .pf-check-box { border-color: var(--pf-err); }
-.pf .pf-ship-checks li[data-state="fail"] .pf-check-box svg { fill: var(--pf-err); }
+/* Ship: the focus page checklist, submit steps and review states. The page owns every rule of its checklist, so a direct visit draws
+   it the same as a visit from the project page. Incomplete checks say Blocked, done checks keep a tick and waiting checks stay dashed;
+   none of the requirement states rely on colour alone. */
+.pf .pf-ship-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-5); min-width: 0; }
+.pf .pf-ship-page > .pf-back { justify-self: start; margin: 0; white-space: normal; overflow-wrap: anywhere; }
+.pf .pf-ship-page > .pf-head { margin: 0; overflow-wrap: anywhere; }
+.pf .pf-ship-flow { display: grid; gap: var(--pf-space-5); min-width: 0; }
+.pf .pf-ship-panel.ui-panel { margin: 0; }
+.pf .pf-ship-panel-body { display: grid; gap: var(--pf-space-4); }
+.pf .pf-ship-step-title { display: inline-flex; align-items: center; gap: var(--pf-space-3); }
+.pf .pf-ship-checks { display: grid; margin: 0; padding: 0; list-style: none; }
+.pf .pf-ship-checks li { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: start; gap: var(--pf-space-1) var(--pf-space-3); padding: var(--pf-space-3); font-size: var(--pf-text-14); }
+.pf .pf-ship-checks li:nth-child(odd) { background: var(--pf-paper-sunk); }
+.pf .pf-ship-box { display: grid; place-items: center; width: 24px; height: 24px; }
+.pf .pf-ship-box .pf-ship-tick { width: 24px; height: 24px; }
+.pf .pf-ship-checks li:not([data-state="pass"]) .pf-ship-box { width: 18px; height: 18px; margin: 3px; box-sizing: border-box; border: var(--pf-bw-2) solid var(--pf-fg); }
 .pf .pf-ship-checks li[data-state="waiting"] { color: var(--pf-mut); }
-.pf .pf-ship-checks li[data-state="waiting"] .pf-check-box { border-style: dashed; }
-.pf .pf-ship-checks li[data-state="fail"] .pf-ship-reason { color: var(--pf-err); }
-.pf .pf-ship-reason { display: block; margin-top: 2px; overflow-wrap: anywhere; }
-
-.pf .pf-ship-form .pf-ship-checks { margin-bottom: 18px; }
-.pf .pf-ship-tick-label { display: flex; align-items: flex-start; gap: 12px; font-size: 0.9375em; line-height: 1.4; letter-spacing: normal; text-transform: none; cursor: pointer; }
-.pf .pf-modal-form .pf-field > label.pf-ship-tick-label { font-size: 0.9375em; letter-spacing: normal; text-transform: none; }
-.pf .pf-ship-why { margin: 0 0 14px; }
-
-.pf .pf-ship-state { margin: 0 0 14px; max-width: 70ch; }
-.pf .pf-ship-action { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
-.pf .pf-ship-note { margin: 0 0 16px; padding: 12px 14px; border: 1px solid var(--pf-link); }
-.pf .pf-ship-note p { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
-.pf .pf-ship-note .pf-ship-note-title { margin-bottom: 4px; font: 400 12px var(--font-dot), monospace; letter-spacing: 0.14em; text-transform: uppercase; color: var(--pf-link); }
-
-@media (max-width: 480px) {
-  .pf .pf-ship-form .pf-modal-actions { grid-template-columns: 1fr; }
+.pf .pf-ship-checks li[data-state="waiting"] .pf-ship-box { border-style: dashed; border-color: var(--pf-mut); }
+.pf .pf-ship-check-main { min-width: 0; overflow-wrap: anywhere; line-height: 24px; }
+.pf .pf-ship-check-state { padding: var(--pf-space-1) var(--pf-space-2); border: var(--pf-bw-1) solid var(--pf-rule); color: var(--pf-fg); font: 500 var(--pf-text-12) var(--pf-font-mono); white-space: nowrap; }
+.pf .pf-ship-check-state[data-state="pass"] { border-color: var(--pf-ok); }
+.pf .pf-ship-check-state[data-state="fail"] { border-color: var(--pf-warn); }
+.pf .pf-ship-check-state[data-state="waiting"] { border-style: dashed; }
+.pf .pf-ship-reason { display: block; margin-top: 2px; color: var(--pf-mut); line-height: 1.5; overflow-wrap: anywhere; }
+@media (max-width: 560px) {
+  /* The state word drops under the label, so a reason keeps the width of the sheet. */
+  .pf .pf-ship-checks li { grid-template-columns: 24px minmax(0, 1fr); padding: var(--pf-space-3) var(--pf-space-2); }
+  .pf .pf-ship-check-state { grid-column: 2; justify-self: start; }
 }
+
+.pf .pf-ship-state { margin: 0; max-width: 70ch; }
+.pf .pf-ship-action { display: grid; justify-items: start; gap: var(--pf-space-2); }
+.pf .pf-ship-blocked { margin: 0; }
+.pf .pf-ship-note { display: grid; gap: var(--pf-space-1); }
+.pf .pf-ship-note p { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
+.pf .pf-ship-note .pf-ship-note-title { font: 500 var(--pf-text-14) var(--pf-font-ui); color: var(--pf-fg); }
+.pf .pf-ship-panel .ui-panel-title { font-family: var(--pf-font-display); }
+.pf .pf-ship-review-title { margin: 0; font: 600 var(--pf-text-16) var(--pf-font-display); }
+.pf .pf-ship-review-title:focus-visible { outline: 2px solid var(--pf-focus); outline-offset: 6px; }
+
+/* Changes requested: the reviewer's reason and note, then three steps. */
+.pf .pf-ship-returned { display: grid; gap: var(--pf-space-3); }
+.pf .pf-ship-returned p { margin: 0; }
+.pf .pf-ship-returned-reason { font-weight: 600; }
+.pf .pf-ship-returned-steps { display: grid; gap: var(--pf-space-3); margin: 0; padding: 0; list-style: none; counter-reset: pf-ship-fix; }
+.pf .pf-ship-returned-steps > li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: var(--pf-space-3); counter-increment: pf-ship-fix; }
+.pf .pf-ship-returned-steps > li::before { content: counter(pf-ship-fix); display: grid; place-items: center; width: 24px; height: 24px; background: var(--pf-fg); color: var(--pf-paper); font: 600 var(--pf-text-14)/1 var(--pf-font-mono); }
+
+/* Submission summary, with alternating row fills. */
+.pf .pf-ship-summary { margin: 0; }
+.pf .pf-ship-summary > div { display: grid; grid-template-columns: 8em minmax(0, 1fr); gap: var(--pf-space-3); padding: var(--pf-space-3); }
+.pf .pf-ship-summary dt { color: var(--pf-mut); font-size: var(--pf-text-14); }
+.pf .pf-ship-summary dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.pf .pf-ship-summary-note { white-space: pre-line; }
+@media (max-width: 560px) {
+  .pf .pf-ship-summary > div { grid-template-columns: 1fr; gap: var(--pf-space-1); }
+}
+
+/* The Ship tab's entry: a status line, the count of checks left, one primary link. */
+.pf .pf-ship-entry { display: grid; gap: var(--pf-space-3); justify-items: start; }
+.pf .pf-ship-entry p { margin: 0; max-width: 70ch; }
+.pf .pf-ship-entry-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-3); }
 
 /* Cover area: the cover, then the upload placeholder under it. */
 .pf .pf-column-cover { flex-direction: column; gap: 10px; }
 .pf .pf-column-cover .pf-conn { margin: 0; }
+
+.pf .pf-ship-summary > div:nth-child(odd) { background: var(--pf-paper-sunk); }

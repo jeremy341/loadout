@@ -1,0 +1,34 @@
+/* Public project view: a title sheet with the cover beside it, a row of figures, links beside the Toolbelt, then the journal. */
+.pf .pf-spp { max-width: var(--pf-wide); gap: var(--pf-space-5); }
+.pf .pf-spp > .ui-panel,
+.pf .pf-spp > .pf-comment-form,
+.pf .pf-spp-pair > .ui-panel { margin: 0; }
+.pf .pf-spp-head .ui-panel-head { align-items: flex-start; }
+.pf .pf-spp-head .ui-panel-action { flex: 0 1 auto; justify-content: flex-end; }
+.pf .pf-spp-head-body { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: var(--pf-space-4); }
+.pf .pf-spp-title { display: block; }
+.pf .pf-spp-tools { display: flex; flex-wrap: wrap; gap: var(--pf-space-2); }
+.pf .pf-spp .ui-panel-title { font-size: var(--pf-text-18); overflow-wrap: anywhere; }
+.pf .pf-spp-id { grid-column: 1; min-width: 0; }
+.pf .pf-spp-desc { grid-column: 1; }
+.pf .pf-spp-cover { min-width: 0; overflow: hidden; border: var(--pf-bw-1) solid var(--pf-rule); }
+.pf .pf-spp-cover > .pf-project-cover { aspect-ratio: 16 / 6; min-height: 0; max-height: 220px; border: 0; }
+@media (min-width: 900px) {
+  .pf .pf-spp-head-body { grid-template-columns: minmax(0, 1fr) minmax(0, 340px); grid-template-rows: auto 1fr; column-gap: var(--pf-space-6); }
+  .pf .pf-spp-cover { grid-column: 2; grid-row: 1 / span 2; }
+  .pf .pf-spp-cover > .pf-project-cover { aspect-ratio: 16 / 9; max-height: none; }
+}
+.pf .pf-spp-section-body { min-width: 0; }
+.pf .pf-spp-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9em), 1fr)); gap: var(--pf-space-4) var(--pf-space-5); margin: 0; }
+.pf .pf-spp-facts > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: var(--pf-space-1); min-width: 0; }
+.pf .pf-spp-facts dd { margin: 0; overflow-wrap: anywhere; }
+.pf .pf-spp-facts dd.pf-spp-fact-text { color: var(--pf-mut); font: 400 var(--pf-text-18)/1.3 var(--pf-font-ui); }
+.pf .pf-spp-pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-5); min-width: 0; }
+@media (min-width: 900px) {
+  .pf .pf-spp-pair:has(> .pf-spp-links-panel) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.pf .pf-spp-links { gap: var(--pf-space-2) var(--pf-space-5); }
+.pf .pf-spp-toolbelt .ui-panel-body > p:first-child { margin-top: 0; }
+.pf .pf-spp-toolbelt .pf-prof-handles { margin: 0; }
+html:is([data-reading-size="150"], [data-reading-size="200"]) .pf :is(.pf-spp-head-body, .pf-spp-pair) { grid-template-columns: minmax(0, 1fr); }
+html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-spp-cover { grid-column: 1; grid-row: auto; }

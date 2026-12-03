@@ -1,0 +1,55 @@
+/* Button and IconButton. Tokens only: --pf-* colours and the scales in styles/platform/tokens.css. The focus ring is the global
+   rule in styles/platform/base.css and is not restyled here. The selector starts with .pf so it beats the platform link style. */
+.pf .ui-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--pf-space-2);
+  min-height: var(--pf-control);
+  max-width: 100%;
+  min-width: var(--pf-control);
+  padding: var(--pf-space-2) var(--pf-space-5);
+  overflow-wrap: anywhere;
+  border: var(--pf-bw-1) solid var(--pf-fg);
+  border-radius: var(--pf-radius-0);
+  background: transparent;
+  color: var(--pf-fg);
+  font-family: var(--pf-font-ui, inherit);
+  font-size: var(--pf-text-16);
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+.pf .ui-btn[data-size="lg"] { min-height: var(--pf-control-lg); padding: var(--pf-space-3) var(--pf-space-6); }
+.pf .ui-btn[data-variant="primary"] { --pf-btn-offset: var(--pf-space-1); background: var(--pf-btn-bg); color: var(--pf-btn-fg); border-color: var(--pf-btn-bd); }
+.pf .ui-btn:is([data-variant="secondary"], [data-variant="danger"]) { --pf-btn-offset: var(--pf-bw-2); background: var(--pf-paper); }
+.pf .ui-btn:not([data-variant="ghost"]) { box-shadow: var(--pf-btn-offset) var(--pf-btn-offset) 0 var(--pf-edge); }
+.pf .ui-btn[data-variant="ghost"] { --pf-btn-offset: 0px; border-color: transparent; }
+.pf .ui-btn[data-variant="danger"] { border-color: var(--pf-err); color: var(--pf-err); }
+.pf .ui-btn:not(:disabled, [aria-disabled="true"]):hover { text-decoration: underline; text-underline-offset: var(--pf-space-1); }
+.pf .ui-btn:is([data-variant="secondary"], [data-variant="ghost"]):not(:disabled, [aria-disabled="true"]):hover { background: var(--pf-field); border-color: var(--pf-fg); }
+.pf .ui-btn[data-variant="danger"]:not(:disabled, [aria-disabled="true"]):hover { background: var(--pf-err); color: var(--pf-bg); }
+.pf .ui-btn:is(:disabled, [aria-disabled="true"]) { border-style: dashed; border-color: var(--pf-field-bd); background: var(--pf-paper-sunk); color: var(--pf-mut); box-shadow: none; cursor: not-allowed; opacity: 1; }
+.pf .ui-btn[data-loading] { border-style: double; border-width: 3px; color: var(--pf-fg); cursor: progress; }
+
+/* IconButton: a square, the glyph centred. */
+.pf .ui-btn-icon { width: var(--pf-control); padding: 0; }
+.pf .ui-btn-icon[data-size="lg"] { width: var(--pf-control-lg); padding: 0; }
+.pf .ui-btn-glyph { display: inline-flex; align-items: center; justify-content: center; line-height: 1; }
+
+.pf .ui-btn:not(:disabled, [aria-disabled="true"]):active { box-shadow: none; }
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion-paused="true"]) .pf .ui-btn { transition: transform var(--pf-dur-fast) var(--pf-ease); }
+  html:not([data-motion-paused="true"]) .pf .ui-btn:not(:disabled, [aria-disabled="true"]):active { transform: translate(var(--pf-btn-offset), var(--pf-btn-offset)); transition-duration: 80ms; }
+}
+html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .pf .ui-btn { --pf-btn-offset: 0px; box-shadow: none; }
+@media (forced-colors: active), (prefers-contrast: more) {
+  .pf .ui-btn.ui-btn { --pf-btn-offset: 0px; box-shadow: none; }
+}
+@media (forced-colors: active) {
+  .pf .ui-btn.ui-btn { border-color: ButtonText; color: ButtonText; }
+  .pf .ui-btn:is(:disabled, [aria-disabled="true"]) { border-color: GrayText; color: GrayText; }
+}

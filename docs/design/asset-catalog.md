@@ -40,6 +40,8 @@ The miner's helmet mark is drawn in `apps/landing/app/_components/home/Logo.tsx`
 ### Current icon sprites
 
 The 32×32 transparent PNGs in `apps/landing/public/loadout/sprites/` are the current homepage glyphs. `LoadoutIcon` maps these filenames to UI names.
+The four `track-tools`, `track-systems`, `track-compute` and `track-hardware` PNGs there are the owner's own drawings from the sponsor zine (16×16 art at twice its size). The participant platform uses them for track icons and for the picture of a project without one.
+`ledger-earned`, `ledger-spent` and `ledger-pending` (a pickaxe, a torn receipt and an hourglass, 16×16 art at twice its size) mark the rows of the participant Ledger. `assets/editable/icons/build-ledger-sprites.py` holds the drawings and makes the PNGs.
 
 | Source PNG | Runtime sprite |
 | --- | --- |

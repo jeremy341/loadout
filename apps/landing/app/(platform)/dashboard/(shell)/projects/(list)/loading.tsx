@@ -1,7 +1,6 @@
-import { Skeleton } from "@/app/_components/platform/Skeleton";
-import "@/app/_components/platform/projects-grid.css";
+import { Skeleton } from "@/components/ui/Skeleton";
+import "@/app/_components/platform/projects-list.css";
 
-// The route skeleton: the shape of the page (a title line, then cards), so nothing jumps when the data arrives.
 export default function Loading() {
   return (
     <div aria-busy="true">

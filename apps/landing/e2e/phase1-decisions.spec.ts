@@ -26,7 +26,7 @@ test("a draft project page opens for a visitor with a plain draft notice, not a 
   expect(response?.status()).toBe(200);
   await expect(page.getByRole("heading", { level: 1, name: "Notebook Sync" })).toBeVisible({ timeout: 30000 });
   const notice = page.getByTestId("project-notice");
-  await expect(notice).toHaveText("This project is a draft. The builder is still setting it up.");
+  await expect(notice).toContainText("This project is a draft. The builder is still setting it up.");
   await expect(page.getByText(/only approved projects are public|private until approved/i)).toHaveCount(0);
   // An unknown id is still a plain 404.
   const missing = await page.goto("/dashboard/explore/does-not-exist-phase1");
@@ -49,7 +49,7 @@ test("visitor pages show pending and approved hours, and Ore only on a profile",
     await expect(stats).toContainText("Pending hours");
     await expect(main.getByText(/\bOre\b/)).toHaveCount(0);
   }
-  await page.goto("/dashboard/builders/juniper_dev");
+  await page.goto("/dashboard/builders/juniper_dev?tab=projects");
   const main = page.locator("#platform-main");
   await expect(main.getByRole("heading", { level: 1, name: "juniper_dev" })).toBeVisible({ timeout: 30000 });
   // The owner amendment of 16 Nov: a visitor sees the Ore balance on a profile, like Stasis shows a balance.
@@ -73,17 +73,18 @@ test("/dashboard redirects to Projects and the sidebar has no Overview", async (
   await page.goto("/dashboard");
   await expect(page).toHaveURL(/\/dashboard\/projects$/);
   const nav = page.getByRole("navigation", { name: "Participant" });
-  await expect(nav.getByRole("list", { name: "Build" }).getByRole("link")).toHaveText(["Projects", "Review Queue"]);
+  await expect(nav.getByRole("link")).toHaveText(["Projects", "Review Queue", "Explore", "Community", "Shop", "Expeditions", "Orders", "Docs"]);
   await expect(nav.getByRole("link", { name: "Overview" })).toHaveCount(0);
   await expect(page.getByText("Only approved projects are public")).toHaveCount(0);
   await expect(page.getByText("Private until approved")).toHaveCount(0);
 });
 
-test("the profile has no tabs and the old Journal and Toolbelt links go to the bare profile", async ({ page }) => {
+test("the profile has link tabs and the old Journal link goes to the bare profile", async ({ page }) => {
   await page.goto("/dashboard/profile");
   await expect(page.getByRole("heading", { level: 2, name: "Projects" })).toBeVisible({ timeout: 30000 });
   await expect(page.getByRole("tablist")).toHaveCount(0);
-  for (const old of ["journal", "toolbelt"]) {
+  await expect(page.getByRole("navigation", { name: "Profile sections" }).getByRole("link")).toHaveCount(4);
+  for (const old of ["journal"]) {
     await page.goto(`/dashboard/profile?tab=${old}`);
     await expect(page).toHaveURL(/\/dashboard\/profile$/);
   }
@@ -146,19 +147,20 @@ test("the project tab row works with the keyboard and keeps the tab in the addre
   await expect(list.getByRole("tab", { name: "Journal" })).toHaveAttribute("aria-selected", "true");
 });
 
-test("the ship checklist lives in the Ship tab only; the Journal tab has one line linking to it", async ({ page }) => {
+test("the ship checklist lives on the ship page only; the Journal tab has one line and the Ship tab one link to it", async ({ page }) => {
   // Mini Router is a logging project of the test builder, so it still has ship checks left.
   await page.goto("/dashboard/projects/seed-mini-router");
   const journal = page.getByRole("tabpanel", { name: "Journal" });
   await expect(journal).toBeVisible({ timeout: 30000 });
   await expect(journal.locator("#ship-checklist")).toHaveCount(0);
-  await expect(page.locator("#ship-checklist")).toHaveCount(1);
-  await expect(page.locator("#ship-checklist")).toBeHidden();
-  await expect(page.getByRole("heading", { level: 2, name: "Ship requirements" })).toBeHidden();
+  await expect(page.locator("#ship-checklist")).toHaveCount(0);
   const left = journal.getByTestId("ship-left");
   await expect(left).toHaveText(/^\d+ ship checks? left\./);
   await expect(left.getByRole("link")).toHaveAttribute("href", "/dashboard/projects/seed-mini-router?tab=ship");
   await page.goto("/dashboard/projects/seed-mini-router?tab=ship");
+  await expect(page.locator("#ship-checklist")).toHaveCount(0);
+  await page.locator("#ship").getByRole("link", { name: "Review and submit" }).click();
+  await expect(page).toHaveURL(/\/dashboard\/projects\/seed-mini-router\/ship$/);
   await expect(page.locator("#ship-checklist")).toBeVisible({ timeout: 30000 });
 });
 

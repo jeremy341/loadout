@@ -1,7 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Button } from "@/components/ui/Button";
+import { InlineError } from "@/components/ui/InlineError";
 import { feedUrl } from "@/lib/platform/explore";
 import type { FeedCard } from "@/lib/platform/explore-feed";
 import { ExploreCard } from "./ExploreCard";
@@ -86,17 +87,17 @@ export function ExploreFeed({ initial, next, total, offset, filter, nextHref, pr
         <p className="pf-explore-shown" role="status">
           {cursor === null && offset === 0 ? `All ${total} ${total === 1 ? "project" : "projects"} shown.` : `${offset + cards.length} of ${total} projects shown.`}
         </p>
-        {error !== "" ? <p className="pf-explore-more-error" role="alert">{error}</p> : null}
+        <InlineError className="pf-explore-more-error">{error}</InlineError>
         {cursor !== null ? (
           hydrated ? (
-            <button type="button" className="pf-btn pf-explore-more-btn" onClick={() => void loadMore()} aria-disabled={loading ? true : undefined}>
+            <Button className="pf-explore-more-btn" size="lg" onClick={() => void loadMore()} aria-disabled={loading ? true : undefined}>
               {loading ? "Loading" : error !== "" ? "Try again" : "Load more"}
-            </button>
+            </Button>
           ) : nextHref ? (
-            <Link className="pf-btn pf-explore-more-btn" href={nextHref} rel="next">Load more</Link>
+            <Button className="pf-explore-more-btn" size="lg" href={nextHref} rel="next">Load more</Button>
           ) : null
         ) : null}
-        {prevHref ? <Link className="pf-explore-prev" href={prevHref} rel="prev">Earlier projects</Link> : null}
+        {prevHref ? <Button variant="ghost" href={prevHref} rel="prev">Earlier projects</Button> : null}
       </div>
     </div>
   );

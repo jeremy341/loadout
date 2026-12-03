@@ -1,14 +1,19 @@
 import { describe, expect, test } from "bun:test";
-import { ACCOUNT_MENU, currentLink, isBarePath, isLinkCurrent, legacyTarget, reviewQueueHref, SIDEBAR_GROUPS, SIDEBAR_LINKS } from "./nav";
+import { COMMUNITY_TABS } from "./community";
+import { ACCOUNT_MENU, currentLink, currentTab, EXPLORE_TABS, isBarePath, isLinkCurrent, LEDGER_HREF, legacyTarget, NOTIFICATIONS_HREF, reviewQueueHref, SIDEBAR_LINKS } from "./nav";
 
 describe("participant sidebar", () => {
-  test("has four groups with plain labels", () => {
-    expect(SIDEBAR_GROUPS.map((group) => group.label)).toEqual(["Build", "Discover", "Shop", "Me"]);
-    expect(SIDEBAR_GROUPS.map((group) => group.links.map((link) => link.label))).toEqual([
-      ["Projects", "Review Queue"],
-      ["Explore", "Ideas", "Community", "Docs"],
-      ["Shop", "Expeditions", "Orders"],
-      ["Profile", "Ledger", "Settings"],
+  test("has eight plain links and no groups", () => {
+    expect(SIDEBAR_LINKS.map((link) => link.label)).toEqual(["Projects", "Review Queue", "Explore", "Community", "Shop", "Expeditions", "Orders", "Docs"]);
+    expect(SIDEBAR_LINKS.map((link) => link.href)).toEqual([
+      "/dashboard/projects",
+      "/review-queue",
+      "/dashboard/explore",
+      "/dashboard/community",
+      "/dashboard/shop",
+      "/dashboard/shop/expeditions",
+      "/dashboard/orders",
+      "/docs/start",
     ]);
   });
 
@@ -18,7 +23,12 @@ describe("participant sidebar", () => {
     for (const link of SIDEBAR_LINKS) expect(link.href).not.toMatch(/reviewer|staff|users|audit|flags|events|referrals/);
   });
 
-  test("Community is one link under Discover and owns the pages under it", () => {
+  test("Ideas, Profile, Ledger and Settings are not sidebar links", () => {
+    const labels = SIDEBAR_LINKS.map((link) => link.label);
+    for (const gone of ["Ideas", "Profile", "Ledger", "Settings"]) expect(labels).not.toContain(gone);
+  });
+
+  test("Community is one link and owns the pages under it", () => {
     const community = SIDEBAR_LINKS.find((link) => link.label === "Community");
     expect(community).toMatchObject({ href: "/dashboard/community" });
     expect(SIDEBAR_LINKS.filter((link) => link.href.startsWith("/dashboard/community"))).toHaveLength(1);
@@ -33,6 +43,32 @@ describe("participant sidebar", () => {
     expect(ACCOUNT_MENU.map((item) => item.label)).toEqual(["Profile", "Ledger", "Notifications", "Orders", "Referrals", "Settings"]);
     for (const item of ACCOUNT_MENU) expect(item.href.startsWith("/dashboard/")).toBe(true);
   });
+
+  test("the top bar chip leads to the Ledger and the bell to Notifications", () => {
+    expect(LEDGER_HREF).toBe("/dashboard/ledger");
+    expect(NOTIFICATIONS_HREF).toBe("/dashboard/notifications");
+  });
+});
+
+describe("section tabs", () => {
+  test("Explore has Builders and Ideas", () => {
+    expect(EXPLORE_TABS.map((tab) => tab.label)).toEqual(["Builders", "Ideas"]);
+    expect(EXPLORE_TABS.map((tab) => tab.href)).toEqual(["/dashboard/explore", "/dashboard/ideas"]);
+  });
+
+  const explore: [string, string | null][] = [
+    ["/dashboard/explore", "Builders"],
+    ["/dashboard/explore/abc", "Builders"],
+    ["/dashboard/builders/jolt", "Builders"],
+    ["/dashboard/ideas", "Ideas"],
+    ["/dashboard/ideas/abc", "Ideas"],
+    ["/dashboard/community/ideas", null],
+  ];
+  for (const [path, label] of explore) {
+    test(`${path} is ${label ?? "no"} tab in Explore`, () => {
+      expect(currentTab(EXPLORE_TABS, path)?.label ?? null).toBe(label);
+    });
+  }
 });
 
 describe("current link", () => {
@@ -46,8 +82,8 @@ describe("current link", () => {
     ["/dashboard/tracks/tools", "Projects"],
     ["/dashboard/explore", "Explore"],
     ["/dashboard/explore/abc", "Explore"],
-    ["/dashboard/ideas", "Ideas"],
-    ["/dashboard/ideas/abc", "Ideas"],
+    ["/dashboard/ideas", "Explore"],
+    ["/dashboard/ideas/abc", "Explore"],
     ["/dashboard/notifications", null],
     ["/dashboard/builders/jolt", "Explore"],
     ["/dashboard/shop", "Shop"],
@@ -56,11 +92,11 @@ describe("current link", () => {
     ["/dashboard/shop/expeditions/profile-it", "Expeditions"],
     ["/dashboard/orders", "Orders"],
     ["/dashboard/orders/abc", "Orders"],
-    ["/dashboard/ledger", "Ledger"],
+    ["/dashboard/ledger", null],
     ["/docs/start", "Docs"],
     ["/docs/progress", "Docs"],
-    ["/dashboard/profile", "Profile"],
-    ["/dashboard/settings", "Settings"],
+    ["/dashboard/profile", null],
+    ["/dashboard/settings", null],
     ["/dashboard/referrals", null],
     ["/dashboard/community", "Community"],
     ["/dashboard/community/ideas", "Community"],
@@ -79,9 +115,57 @@ describe("current link", () => {
   });
 
   test("exactly one link is current on a page that has one", () => {
-    for (const path of ["/dashboard/projects", "/dashboard/projects/abc", "/dashboard/shop/expeditions/x", "/dashboard/shop/y"]) {
+    for (const path of ["/dashboard/projects", "/dashboard/projects/abc", "/dashboard/shop/expeditions/x", "/dashboard/shop/y", "/dashboard/orders", "/dashboard/ideas"]) {
       expect(SIDEBAR_LINKS.filter((link) => isLinkCurrent(path, link.href))).toHaveLength(1);
     }
+  });
+});
+
+// Appendix A of the workbench plan: every participant destination with a fixed address stays within two interactions of any page that
+// has the shell. One interaction is a click on a sidebar link, the Ore chip or the bell. Two is a sidebar link then a tab in its
+// section, the account menu then a link, Community's tab row, or the All news link on This Era. Addresses with an id are reached from a
+// list page and are covered by the browser test (e2e/platform-nav.spec.ts).
+describe("every fixed destination is reachable within two interactions", () => {
+  const clicks = new Map<string, number>();
+  const note = (href: string, count: number) => clicks.set(href, Math.min(clicks.get(href) ?? Infinity, count));
+  for (const link of SIDEBAR_LINKS) note(link.href, 1);
+  note(LEDGER_HREF, 1);
+  note(NOTIFICATIONS_HREF, 1);
+  for (const item of ACCOUNT_MENU) note(item.href, 2);
+  for (const tab of [...EXPLORE_TABS]) note(tab.href, 2);
+  for (const tab of COMMUNITY_TABS) note(tab.href, 2);
+  note("/dashboard/community/news", 2); // the All news link on This Era
+  note("/dashboard/projects/new", 2); // the New project button on Projects
+
+  const destinations = [
+    "/dashboard/projects",
+    "/dashboard/projects/new",
+    "/dashboard/explore",
+    "/dashboard/ideas",
+    "/dashboard/community",
+    "/dashboard/community/events",
+    "/dashboard/community/ideas",
+    "/dashboard/community/leaderboard",
+    "/dashboard/community/news",
+    "/dashboard/shop",
+    "/dashboard/shop/expeditions",
+    "/dashboard/orders",
+    "/dashboard/profile",
+    "/dashboard/ledger",
+    "/dashboard/notifications",
+    "/dashboard/referrals",
+    "/dashboard/settings",
+    "/review-queue",
+    "/docs/start",
+  ];
+  for (const href of destinations) {
+    test(`${href} takes ${clicks.get(href) ?? "no"} interaction(s)`, () => {
+      expect(clicks.get(href) ?? Infinity).toBeLessThanOrEqual(2);
+    });
+  }
+
+  test("the legacy Expeditions address still redirects into the Shop", () => {
+    expect(legacyTarget("/dashboard/expeditions")).toBe("/dashboard/shop/expeditions");
   });
 });
 
@@ -104,10 +188,25 @@ describe("old addresses", () => {
 });
 
 describe("bare pages", () => {
-  test("only the creation wizard opens with no sidebar", () => {
-    expect(isBarePath("/dashboard/projects/new")).toBe(true);
-    expect(isBarePath("/dashboard/projects/new/")).toBe(true);
-    for (const path of ["/dashboard/projects", "/dashboard/projects/abc", "/dashboard/projects/new/x", "/dashboard/explore"]) expect(isBarePath(path)).toBe(false);
+  test("the focus tasks open with no sidebar", () => {
+    for (const path of ["/dashboard/projects/new", "/dashboard/projects/new/", "/dashboard/projects/abc/ship", "/dashboard/projects/abc/journal/new", "/dashboard/projects/abc/journal/e1/edit"]) {
+      expect(isBarePath(path)).toBe(true);
+    }
+  });
+
+  test("every other page keeps the sidebar", () => {
+    for (const path of [
+      "/dashboard/projects",
+      "/dashboard/projects/abc",
+      "/dashboard/projects/new/x",
+      "/dashboard/projects/abc/ship/x",
+      "/dashboard/projects/abc/journal",
+      "/dashboard/projects/abc/journal/e1",
+      "/dashboard/explore",
+      "/dashboard/sign-in",
+    ]) {
+      expect(isBarePath(path)).toBe(false);
+    }
   });
 });
 

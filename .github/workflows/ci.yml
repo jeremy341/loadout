@@ -98,6 +98,9 @@ jobs:
       - name: Unused files and dependencies
         if: steps.changed.outputs.app == 'true'
         run: bun run deadcode
+      - name: Design debt
+        if: steps.changed.outputs.app == 'true'
+        run: bun run design-debt
       - name: Unit tests
         if: steps.changed.outputs.app == 'true'
         run: bun run test
@@ -234,6 +237,7 @@ jobs:
           bunx prisma migrate deploy
           bun run scripts/seed-local-accounts.ts
           bun run scripts/seed-local-explore.ts
+          bun run scripts/seed-community.ts
       - name: Confirm Chromium is present
         if: steps.changed.outputs.app == 'true'
         working-directory: apps/landing

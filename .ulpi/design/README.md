@@ -25,8 +25,13 @@ Separate public-site files:
 - [`review-queue.md`](review-queue.md): the public Review Queue and participant navigation. Audit pass of 19 Nov 2026 is recorded in the brief.
 - [`ui-audit-public.md`](ui-audit-public.md): public site, Docs and Review Queue audit fixes (19 Nov 2026).
 
+- [`workbench-community-pass.md`](workbench-community-pass.md): Community navigation and page hierarchy pass (29 Nov 2026).
+
 ## Participant platform: shell, navigation and foundation
 
+- [Participant workbench paper sheets](boxed-paper-ui.md) — owner decision, 3 December 2026.
+- [`projects-zine-layout.md`](projects-zine-layout.md): 3 December 2026: page structure and layout of the Projects area (list, project page and tabs, public view, track page, wizard, ship page, journal writer) on the zine classes.
+- [`zine-theme.md`](zine-theme.md): 3 December 2026 — the Field Zine theme: page background, type, ornaments and page recipes from the sponsor zine. The values are in [the theme document](../../docs/design/system/ui-theme.md). Lets page layout follow those recipes, which `boxed-paper-ui.md` did not.
 - [`m1-platform-shell.md`](m1-platform-shell.md): the M1 participant shell, builder overview and admin basics. Implemented on `feature/participant-platform-m1`. **Partly superseded:** the top-bar navigation is replaced by `redesign-phase-1-shell.md`, and the staff group moved to the reviewer site on 6 Nov 2026 (noted inside the brief). Track page and overview decisions in it still stand until a later brief changes them.
 - [`redesign-phase-1-shell.md`](redesign-phase-1-shell.md): the current shell spec. Left sidebar (a drawer on narrow screens), account panel and the one modal. Replaces the navigation in `m1-platform-shell.md`; owner changes after phase 1 are listed in the brief.
 - [`redesign-phase-2-wizard.md`](redesign-phase-2-wizard.md): the project creation wizard.
@@ -38,12 +43,17 @@ Separate public-site files:
 
 ## Participant platform: profile, Toolbelt, projects, Explore and Shop
 
+- [`project-workbench-page.md`](project-workbench-page.md): 3 December 2026: the owner project page rebuilt as a build sheet (identity and cover, route with the one next step, journal-led tabs, side rail), after Stasis layout shapes. Replaces the owner-page layout in the two older project briefs. Not reviewed by the owner.
+- [`project-pages-stasis.md`](project-pages-stasis.md): owner-requested titled Panels for project headers, overview, tabs, journal, ship/privacy, public project, comments, covers and collaborators (29 Nov 2026); shared brief for three parallel implementation areas.
+
 - [`profile-and-toolbelt.md`](profile-and-toolbelt.md): the profile and Toolbelt contract (16 Nov 2026): data, rules and screens. **Partly superseded:** sections 3.14 and 3.15 (the Toolbelt UI) are replaced by section F of `stardance-layout.md`; sections 3.16 and 3.17 and the rules stay.
 - [`stardance-layout.md`](stardance-layout.md): Stardance layout for the project page, Explore and Shop, and the search-first Toolbelt (16 Nov 2026). Replaces the Toolbelt UI sections of `profile-and-toolbelt.md`.
 - [`profile-two-column.md`](profile-two-column.md): the two-column profile with the activity heatmap. **Layout superseded** by `redesign-profile.md`; its heatmap section stays true.
 - [`redesign-profile.md`](redesign-profile.md): the profile's wide header and internal tabs. Replaces the layout in `profile-two-column.md`.
 - [`redesign-shop.md`](redesign-shop.md): the Shop as a parts counter. Read with the Shop part of `stardance-layout.md` and the Shop notes in `dashboard-minimal-pass.md`.
 - [`shop-hacker-items.md`](shop-hacker-items.md): catalog refresh (25 Nov 2026): new items, Apple pricing, replaced photos. Data and images only.
+- [`shop-paper-catalog.md`](shop-paper-catalog.md): compact Shop toolbar, paper category tabs, inline discounts and product-card hierarchy (3 December 2026).
+- [`ideas-board-refresh.md`](ideas-board-refresh.md): 29 Nov 2026 — the live Explore Ideas board, vote handling, search and sorting, submission flow, responsive layout and accessibility acceptance.
 
 ## Participant platform: Expeditions, Community, Events, Orders and placeholders
 
@@ -87,5 +97,16 @@ Read `reviewer-pixl-port.md` first for look, layout and page structure. The othe
 | `reviewer-pixl-port.md` | look and layout of `reviewer-desk-parity.md` and `reviewer-egg-restyle.md` | The egg restyle is historical |
 | `reviewer-desk-parity.md` | "drop" rows in `reviewer-site.md` | Heartbeat, celebration, AI draft, AI time, other-YSWS check, reviewer perks |
 | `dashboard-minimal-pass.md` | small-text tiers, boxed buttons, Ledger and Shop styling in earlier participant briefs | 18 Nov 2026 pass; the older briefs remain as records |
+| `workbench-quiet-canvas.md` | koi sentences in the platform shell and ASCII notes in earlier participant briefs | P0a: no ambient koi on work screens; opt-in Ambient koi preference |
+| `workbench-nav-display.md` | the 12-link grouped sidebar, the account menu as the only home of Profile, Ledger and Settings, the reserved accessibility rail and the fixed tab on participant pages | 22 Nov 2026 workbench stage P0b and P0c; the tab stays on the homepage, the public Docs and the visitor Review Queue |
+| `workbench-primitives.md` | ad-hoc buttons, fields, banners and tabs in the participant briefs | 27 Nov 2026 workbench stage P1a PRs 1 and 2: `components/ui` primitives, the `shell` and `brand` split, scale tokens, one focus rule |
+| `workbench-type-roles.md` | the pixel and dot faces on platform navigation, buttons, labels and titles, and the IBM Plex Mono reading rule in earlier participant briefs | 27 Nov 2026 workbench stage P0d; Plex Sans for reading, Plex Mono for data, the pixel face for stamps only |
+| `workbench-account.md` | the two-column no-tab profile (`profile-two-column.md`), the Display section inline on Settings, and the ad-hoc buttons, tabs and banners on Ledger, Notifications and Referrals | 27 Nov 2026 workbench stage for the account area: profile tabs, settings tabs, one ledger idiom |
+| `workbench-shop.md` | the framed Shop cards with hover lift, the modal equip dialog, boxed order chips and the expeditions.css order rules in earlier shop and expedition briefs | 28 Nov 2026 workbench stage 4: flat cards with an arrow, Status for availability, Equip as a Sheet, ruled Orders with a stage strip |
+| `workbench-discover.md` | the Explore, Ideas, Community and Review Queue parts of earlier participant briefs (`community.md`, `stardance-layout.md`, `dashboard-minimal-pass.md`) | 27 Nov 2026 workbench stage: discover pages on the shared primitives; Community hub is a card grid |
+| `workbench-projects.md` | the Projects list, owner project page (Journal, Toolbelt, Settings), project cards, stage strip, track pages and level strip in `projects-empty-state.md`, `project-column` and the earlier participant briefs | 27 Nov 2026 workbench stage 4 (projects): primitives, one feature stylesheet each, the Now line (P2a), the first-empty Projects state |
+| `workbench-flows.md` | the lock-in sweep and hatching in the wizard, Ship as a project tab dialog, the journal writer and sign-in inside or beside the shell | 27 Nov 2026 workbench stage P1c and P1d; focus-shell tasks with a back control, one primary action and field errors |
+| `review-queue-pixl.md` | the quiet pipeline summary under the Review Queue search | 29 Nov 2026 pipeline panel after Pixl's queue page |
 
 The design system ([`docs/design/system/design-system.md`](../../docs/design/system/design-system.md)) and the asset catalog ([`docs/design/asset-catalog.md`](../../docs/design/asset-catalog.md)) remain the current visual references.
+- [`zine-shop-account.md`](zine-shop-account.md): 3 December 2026: page structure and layout of the Shop, orders, expeditions and account pages (ledger, profile, settings, notifications, referrals) on the zine classes.

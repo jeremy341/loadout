@@ -1,4 +1,4 @@
-import { Skeleton } from "@/app/_components/platform/Skeleton";
+import { Skeleton } from "@/components/ui/Skeleton";
 import "@/app/_components/platform/shop.css";
 
 // The route skeleton: the shape of the page (a title line, a search line, then cards), so nothing jumps when the data arrives.

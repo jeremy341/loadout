@@ -6,14 +6,18 @@ export function sessionMeta(session: Session): string {
   return `${session.showcases.length} ${session.showcases.length === 1 ? "showcase" : "showcases"}`;
 }
 
-export function SessionRow({ session }: { session: Session }) {
+// One sample session. `level` is the heading level of its title, so the title sits one step under the list's own heading.
+export function SessionRow({ session, level = 3 }: Readonly<{ session: Session; level?: 3 | 4 }>) {
+  const Heading = level === 4 ? "h4" : "h3";
   return (
-    <li className="cm-session">
-      <span className="cm-session-no">Session {session.number}</span>
+    <li className="cm-session pf-paper">
+      <span className="cm-session-no">
+        Session <span className="pf-z-step">{session.number}</span>
+      </span>
       <div className="cm-session-main">
-        <h3>
+        <Heading className="pf-z-heading">
           <Link href={`${COMMUNITY_HOME}/show-and-tell/${session.id}`}>{session.title}</Link>
-        </h3>
+        </Heading>
         <p>{session.summary}</p>
       </div>
       <span className="cm-session-meta">{sessionMeta(session)}</span>

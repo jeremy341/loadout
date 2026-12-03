@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import "./shop.css";
 
-// A horizontal strip of cards with a ruled head: the heading, an optional "See all" link and, from 900 px, arrow buttons.
+// A horizontal strip of cards under a head: the heading, an optional "See all" link and, from 900 px, arrow buttons.
 // Scrolling is native (scroll snap), the arrows only move it by one card, and an arrow is disabled at its end. The cards come in
 // as children from the server, so the strip adds no data of its own.
 export function ShopRail({
@@ -42,7 +42,7 @@ export function ShopRail({
   return (
     <section className="pf-shop-rail" aria-labelledby={headingId}>
       <div className="pf-shop-rail-head">
-        <h2 id={headingId}>{title}</h2>
+        <h2 id={headingId} className="pf-z-heading">{title}</h2>
         <div className="pf-shop-rail-tools">
           {seeAllHref ? (
             <Link href={seeAllHref} className="pf-shop-seeall">

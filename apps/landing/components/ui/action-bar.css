@@ -1,0 +1,6 @@
+/* ActionBar: actions end-aligned in the flow; sticky only in the focus shell. */
+.pf .ui-action-bar { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--pf-space-3); padding: var(--pf-space-3) 0; }
+.pf .ui-action-bar[data-sticky] { position: sticky; bottom: 0; z-index: var(--pf-z-bar); padding: var(--pf-space-3) var(--pf-space-4); border-top: var(--pf-bw-1) solid var(--pf-rule); background: var(--pf-bg); }
+@media (max-width: 560px) {
+  .pf .ui-action-bar { flex-direction: column-reverse; align-items: stretch; }
+}

@@ -1,0 +1,323 @@
+{
+  "_metadata": {
+    "major_version": 2,
+    "minor_version": 1
+  },
+  "_read_me": [
+    "Hannes — Slack app manifest for the LOADOUT mentor bot. Import at",
+    "https://api.slack.com/apps → Create New App → From an app manifest.",
+    "`npm run check:manifest` asserts this file against the code: every command declared here must",
+    "have a handler in src/, every handler must be declared, and no scope outside the table below",
+    "is allowed.",
+    "",
+    "Socket Mode only. There is no request_url anywhere in this file: Slack cannot reach this host,",
+    "so events, commands and interactivity all arrive over the app-level token (xapp-…, scope",
+    "connections:write, which lives on the token and not in this list).",
+    "",
+    "The audience is 13–18. That is the reason `users:read.email` is absent, `files:read` is absent,",
+    "and no `admin.*` / `bookmarks:*` / `pins:*` / `team:read` scope appears. See SPEC §7.4 and §8."
+  ],
+  "display_information": {
+    "name": "Hannes",
+    "description": "LOADOUT mentor: docs-grounded answers with citations, Ore/XP/price calculators, track advice, ship-intake rehearsal.",
+    "long_description": "Hannes answers LOADOUT questions from the published docs and cites the section it used. It works out Ore, Track XP, level bands and prize prices from the rates on those pages, says plainly when the docs do not publish a number, advises on which track a project belongs to, and runs the ship-intake and helper-review rehearsal lab. While submissions are closed every ship message it posts is labelled a rehearsal record.",
+    "background_color": "#1b1b1f"
+  },
+  "features": {
+    "bot_user": {
+      "display_name": "Hannes",
+      "always_online": false
+    },
+    "app_home": {
+      "home_tab_enabled": false,
+      "messages_tab_enabled": true,
+      "messages_tab_read_only_enabled": false
+    },
+    "slash_commands": [
+      {
+        "command": "/hannes-ask",
+        "description": "Answer a program question from the docs, with the section cited. Says so when the docs don't cover it.",
+        "usage_hint": "[question]  |  --fresh skips the answer cache",
+        "should_escape": false
+      },
+      {
+        "command": "/hannes-docs",
+        "description": "Force a docs index refresh and clear stale answer cache (admin).",
+        "usage_hint": "refresh",
+        "should_escape": false
+      },
+      {
+        "command": "/hannes-fit",
+        "description": "Project-fit and track advisor: checks an idea against the docs, suggests one track, flags Research Mode, links the guides.",
+        "usage_hint": "<description of your idea>",
+        "should_escape": false
+      },
+      {
+        "command": "/hannes-research",
+        "description": "Research Mode check: is this an investigation, and what must the submission contain?",
+        "usage_hint": "<question>",
+        "should_escape": false
+      },
+      {
+        "command": "/hannes-sources",
+        "description": "Show the docs index: documents, pages, last refresh and the fetch mode.",
+        "should_escape": false
+      },
+      {
+        "command": "/hannes-status",
+        "description": "The pinned program-status answer: what is settled, what is not.",
+        "should_escape": false
+      },
+      {
+        "command": "/hannes-toolbelt",
+        "description": "The toolbelt explainer, marked provisional where the docs are.",
+        "should_escape": false
+      },
+      {
+        "command": "/hannes-track",
+        "description": "Track suggestion only — narrower than /hannes-fit.",
+        "usage_hint": "<description>",
+        "should_escape": false
+      },
+      {
+        "command": "/hannes-level",
+        "description": "Which level a number of approved hours reaches, and what the docs do and do not publish.",
+        "usage_hint": "<hours>",
+        "should_escape": false
+      },
+      {
+        "command": "/hannes-ore",
+        "description": "Ore from approved hours, with the published rate cited.",
+        "usage_hint": "<hours> [track]",
+        "should_escape": false
+      },
+      {
+        "command": "/hannes-price",
+        "description": "Final Ore price for a catalog item at a track level, with or without a Requisition.",
+        "usage_hint": "<item> <level> [or <level>] [none|field|general] [apple]",
+        "should_escape": false
+      },
+      {
+        "command": "/hannes-prize",
+        "description": "The working prize catalog with base prices and the hours each would take.",
+        "usage_hint": "[search]",
+        "should_escape": false
+      },
+      {
+        "command": "/hannes-xp",
+        "description": "Track XP from approved hours.",
+        "usage_hint": "<hours> <track>",
+        "should_escape": false
+      },
+      {
+        "command": "/hannes-accept",
+        "description": "Accept a ship: records approved hours and the Ore/XP illustration (helper).",
+        "usage_hint": "<ship-id> <approved-hours>",
+        "should_escape": false
+      },
+      {
+        "command": "/hannes-myships",
+        "description": "List your own ships and their states.",
+        "usage_hint": "[status]",
+        "should_escape": false
+      },
+      {
+        "command": "/hannes-review",
+        "description": "List ships awaiting review, with the reviewer checklist (helper).",
+        "usage_hint": "[status]",
+        "should_escape": false
+      },
+      {
+        "command": "/hannes-sendback",
+        "description": "Send a ship back with a written reason. The reason is required (helper).",
+        "usage_hint": "<ship-id> <reason>",
+        "should_escape": false
+      },
+      {
+        "command": "/hannes-ship",
+        "description": "Open the ship form: project, track, version, hours, journal, evidence.",
+        "should_escape": false
+      },
+      {
+        "command": "/hannes-addhelper",
+        "description": "Add someone to the helpers list (admin).",
+        "usage_hint": "@user",
+        "should_escape": false
+      },
+      {
+        "command": "/hannes-helpers",
+        "description": "List the current helpers (helper).",
+        "should_escape": false
+      },
+      {
+        "command": "/hannes-helpstats",
+        "description": "Ticket totals and the answer mix since the last restart (helper).",
+        "should_escape": false
+      },
+      {
+        "command": "/hannes-removehelper",
+        "description": "Remove someone from the helpers list (admin).",
+        "usage_hint": "@user",
+        "should_escape": false
+      },
+      {
+        "command": "/hannes-reopen",
+        "description": "Reopen a ticket by thread timestamp or permalink (helper).",
+        "usage_hint": "<thread-ts|permalink>",
+        "should_escape": false
+      },
+      {
+        "command": "/hannes-resolve",
+        "description": "Resolve a ticket by thread timestamp or permalink (helper).",
+        "usage_hint": "<thread-ts|permalink>",
+        "should_escape": false
+      },
+      {
+        "command": "/hannes-forget",
+        "description": "Remove a stored server fact by index (admin).",
+        "usage_hint": "<number>",
+        "should_escape": false
+      },
+      {
+        "command": "/hannes-memories",
+        "description": "List the stored server facts and style notes (helper).",
+        "should_escape": false
+      },
+      {
+        "command": "/hannes-mymemory",
+        "description": "Show what is remembered about you. Someone else's memory is admin-only and audited.",
+        "usage_hint": "[@user]",
+        "should_escape": false
+      },
+      {
+        "command": "/hannes-remember",
+        "description": "Teach a server-wide fact, injected as an advisory note into every reply (admin).",
+        "usage_hint": "<fact>",
+        "should_escape": false
+      },
+      {
+        "command": "/hannes-coinflip",
+        "description": "Flip a coin.",
+        "should_escape": false
+      },
+      {
+        "command": "/hannes-countdown",
+        "description": "Countdown that posts to the channel at zero. Survives a restart.",
+        "usage_hint": "<time> [label]",
+        "should_escape": false
+      },
+      {
+        "command": "/hannes-fact",
+        "description": "A surprising fact about making things.",
+        "should_escape": false
+      },
+      {
+        "command": "/hannes-help",
+        "description": "Every command, grouped.",
+        "should_escape": false
+      },
+      {
+        "command": "/hannes-joke",
+        "description": "A joke. Clean, and about building.",
+        "should_escape": false
+      },
+      {
+        "command": "/hannes-ping",
+        "description": "Latency, index and dependency check.",
+        "should_escape": false
+      },
+      {
+        "command": "/hannes-poll",
+        "description": "Emoji-reaction poll, optionally auto-closing. Survives a restart.",
+        "usage_hint": "Question; Opt1, Opt2 [, 10min]",
+        "should_escape": false
+      },
+      {
+        "command": "/hannes-remind",
+        "description": "Reminder. Units s, min, h; up to 24h. Survives a restart.",
+        "usage_hint": "<time> <message>",
+        "should_escape": false
+      },
+      {
+        "command": "/hannes-stats",
+        "description": "Activity counters since the last restart.",
+        "should_escape": false
+      }
+    ],
+    "unfurl_domains": [
+      "loadout.dino.icu"
+    ]
+  },
+  "oauth_config": {
+    "scopes": {
+      "bot": [
+        "app_mentions:read",
+        "channels:history",
+        "channels:read",
+        "chat:write",
+        "commands",
+        "groups:history",
+        "groups:read",
+        "im:history",
+        "im:write",
+        "mpim:history",
+        "reactions:read",
+        "reactions:write",
+        "users:read"
+      ],
+      "user": []
+    },
+    "redirect_urls": [],
+    "token_management_enabled": false
+  },
+  "_scope_notes": {
+    "app_mentions:read": "The mention rule: in a channel it is not configured for, Hannes only answers when addressed (SPEC §1.9).",
+    "channels:history": "Thread context for a reply, and `hannes:recap`, which reads the replies it was asked about.",
+    "channels:read": "Channel-name resolution for logs and the welcome flow. SPEC §2.4 lists it; Hannes does not scan `conversations.list` (SPEC §1.9), so this is the narrower use, not the Pixl behaviour.",
+    "chat:write": "Every post, edit, thread reply, ephemeral response, and `chat.delete` of Hannes's own messages.",
+    "commands": "Slash commands.",
+    "groups:history": "Same as channels:history, for the private channels a helper works in.",
+    "groups:read": "Private-channel names, for the same reason as channels:read.",
+    "im:history": "The DM help desk: a builder writes in, the bot must read the thread it is replying to.",
+    "im:write": "`conversations.open` plus the welcome DM and a reviewer's note to one builder.",
+    "mpim:history": "Group DMs, where two helpers and a builder end up. The identity filter applies there too (SPEC §8).",
+    "reactions:read": "Poll votes are reactions, so tallying a poll needs read access.",
+    "reactions:write": "The 🤔 / ✅ ticket state, poll votes, and the delete-reaction affordance.",
+    "users:read": "Display names on ship cards and in audit rows. Not `users:read.email` — the bot must not hold member email addresses (SPEC §8, §9 criterion 66).",
+    "_not_requested": [
+      "chat:write.public — SPEC §2.4 forbids it. Hannes posts in the help, ships, main and logs channels it has been invited to; an uninvited channel is not a target.",
+      "channels:join / channels:write.invites / groups:write.invites — a mentor bot must not be able to put itself anywhere, or invite people into things.",
+      "users:read.email / users.profile:read / users:read.real_names — participant personal data. The audience is 13–18.",
+      "files:read / files:write — SPEC §2.4 marks files:read optional and recommends linking evidence instead. Nothing in src/ downloads a file, so it is omitted.",
+      "links:read / links:write — unfurl is suppressed per message with `unfurl_links: false`, which needs no scope.",
+      "admin.* / pins:* / bookmarks:* / team:read / search:read / stars:read / mpim:read / mpim:write — no product need; `check:manifest` rejects them by name."
+    ]
+  },
+  "settings": {
+    "socket_mode_enabled": true,
+    "event_subscriptions": {
+      "bot_events": [
+        "app_mention",
+        "member_joined_channel",
+        "message.channels",
+        "message.groups",
+        "message.im",
+        "message.mpim",
+        "reaction_added"
+      ]
+    },
+    "interactivity": {
+      "is_enabled": true
+    },
+    "org_deploy_enabled": false,
+    "token_rotation_enabled": false,
+    "is_hosted": false,
+    "allowed_ip_address_ranges": [],
+    "icon": ":wrench:"
+  },
+  "outgoing_domains": [
+    "loadout.dino.icu",
+    "openrouter.ai",
+    "api.slack.com"
+  ]
+}

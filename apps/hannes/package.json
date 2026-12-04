@@ -1,0 +1,38 @@
+{
+  "name": "hannes",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Hannes \u2014 the LOADOUT mentor bot. Docs-grounded answers with citations, Ore/XP/price calculators, project-fit advice, ship intake and a Slack help desk.",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "tsx src/index.ts",
+    "dev": "tsx watch src/index.ts",
+    "start:bun": "bun run src/index.ts",
+    "dev:bun": "bun --watch run src/index.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test test/*.test.ts",
+    "test:bun": "bun test",
+    "db:migrate": "tsx src/db/migrate.ts",
+    "check:config": "tsx src/scripts/checkConfig.ts",
+    "check:manifest": "tsx src/scripts/checkManifest.ts",
+    "check": "npm run typecheck && npm run check:config && npm run check:manifest && npm test",
+    "docs:probe": "tsx src/scripts/probeDocs.ts",
+    "test:record": "tsx src/scripts/recordFixtures.ts"
+  },
+  "dependencies": {
+    "@slack/bolt": "^4.7.3",
+    "express": "^5.2.1",
+    "postgres": "^3.4.9"
+  },
+  "devDependencies": {
+    "@slack/types": "^2.14.0",
+    "@slack/web-api": "^7.11.0",
+    "@types/express": "^5.0.0",
+    "@types/node": "^24.0.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}

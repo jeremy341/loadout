@@ -1,0 +1,12 @@
+node_modules/
+.env
+.env.local
+*.log
+.DS_Store
+dist/
+.bun/
+
+# No source is vendored from the port reference. `_pixl-src/` is a local,
+# read-only copy of hackclub/pixl used while writing docs/SPEC.md and must
+# never be committed into Hannes.
+_pixl-src/

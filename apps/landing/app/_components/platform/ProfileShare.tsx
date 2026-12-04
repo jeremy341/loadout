@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/Button";
 
 // A button that copies the address of this profile page and says "Link copied!" for two seconds. The change is also announced.
 export function ProfileShare() {
@@ -16,7 +17,7 @@ export function ProfileShare() {
 
   const share = async () => {
     try {
-      await navigator.clipboard.writeText(window.location.href);
+      await navigator.clipboard.writeText(`${window.location.origin}${window.location.pathname}`);
     } catch {
       return;
     }
@@ -27,9 +28,9 @@ export function ProfileShare() {
 
   return (
     <>
-      <button type="button" className="pf-btn pf-sp-btn pf-sp-share" onClick={share}>
+      <Button variant="secondary" onClick={share}>
         {copied ? "Link copied!" : "Copy profile link"}
-      </button>
+      </Button>
       <span className="pf-sr" role="status">
         {copied ? "Link copied" : ""}
       </span>

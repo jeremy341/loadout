@@ -1,6 +1,6 @@
 // Is a message aimed at the bot, and is it the thread-mute word? (spec sections 6 and 10)
 // API: isAddressed(text, triggerWords, botUserId), isMuteWord(text, botName).
-// A trigger word must be a whole word, so "rigging" does not address the bot but "rig, help" does.
+// A trigger word must be a whole word, so "hannesburg" does not address the bot but "hannes, help" does.
 const NOT_WORD = "[^\\p{L}\\p{N}_]";
 
 function escapeRegex(s: string): string {
@@ -18,7 +18,7 @@ export function isAddressed(text: string, triggerWords: readonly string[], botUs
   return false;
 }
 
-// The mute word is the bot's name followed by STOP, sent by itself (for example "Rig STOP").
+// The mute word is the bot's name followed by STOP, sent by itself (for example "Hannes STOP").
 export function isMuteWord(text: string, botName: string): boolean {
   return text.trim().toLowerCase() === `${botName}stop`.toLowerCase();
 }

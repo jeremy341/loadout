@@ -32,8 +32,10 @@ test("the dashed New project tile is the last tile and the card follows the Stas
     await expect(grid.locator("li").last().getByTestId("new-project")).toBeVisible();
     const card = grid.getByRole("link", { name: new RegExp(name) });
     await expect(card).toHaveAttribute("href", /^\/dashboard\/projects\/.+/);
-    // The Stasis card: the stage tag on the cover at the top left, the track at the top right, then the title, one hours line.
-    await expect(card.locator(".pf-badge")).toHaveText(["Draft", "Hardware"]);
+    // The card: the title and one hours line, then the one Status and the track as plain text. No badges on the cover.
+    await expect(card.locator(".pf-badge")).toHaveCount(0);
+    await expect(card.locator(".ui-status")).toHaveText("Draft");
+    await expect(card.locator(".pf-sg-track")).toHaveText("Hardware");
     await expect(card.locator(".pf-sp-tag")).toHaveCount(0);
     await expect(card.locator(".pf-sg-hours")).toHaveText("0.0h");
     await expect(card).toHaveAccessibleDescription("0 H approved, 0 H pending");
@@ -47,6 +49,8 @@ test("the dashed New project tile is the last tile and the card follows the Stas
     await expect(page.getByText("Only approved projects are public")).toHaveCount(0);
     // The page is the title and the cards: no lead line and no hours strip.
     await expect(page.getByText("Hours approved")).toHaveCount(0);
+    await expect(page.getByRole("list", { name: "Your projects by status" })).toHaveCount(0);
+    await expect(card.locator(".pf-cover-mark")).toHaveCount(0);
 
     await expect(page.getByTestId("projects-filter")).toHaveCount(0);
     await expect(page.getByRole("navigation", { name: "Project stage" })).toHaveCount(0);
@@ -81,10 +85,21 @@ for (const [width, height] of [
   });
 }
 
+// A builder with no projects sees one calm empty state with one action, and no grid or tile.
+test("the empty Projects state is one EmptyState with one action", async ({ page }) => {
+  await page.goto("/dashboard/projects");
+  await expect(page.getByRole("heading", { level: 1, name: "Projects" })).toBeVisible({ timeout: 30000 });
+  const tile = page.locator(".pf-sg-grid");
+  if ((await tile.count()) > 0) test.skip(true, "this test account already has projects");
+  await expect(page.getByTestId("new-project")).toHaveCount(1);
+  await expect(page.getByRole("link", { name: "Start a project" })).toHaveAttribute("href", "/dashboard/projects/new");
+  await expect(page.locator(".pf-art")).toHaveAttribute("aria-hidden", "true");
+});
+
 // The whole card is one link named by the project title: the owner opens the workspace page, a visitor the public page.
 test("a profile card is one link: the owner opens the workspace page", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/dashboard/profile");
+  await page.goto("/dashboard/profile?tab=projects");
   const card = page.locator(".pf-sp-grid a.pf-sp-project").first();
   await expect(card).toBeVisible({ timeout: 30000 });
   const href = await card.getAttribute("href");
@@ -104,7 +119,7 @@ test("a profile card is one link: the owner opens the workspace page", async ({ 
 
 test("a visitor's profile card is one link to the public project page", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/dashboard/builders/juniper_dev");
+  await page.goto("/dashboard/builders/juniper_dev?tab=projects");
   const card = page.locator(".pf-sp-grid a.pf-sp-project", { hasText: "Tinyparse" });
   await expect(card).toBeVisible({ timeout: 30000 });
   await expect(card).toHaveAttribute("href", "/dashboard/explore/seed-tinyparse");

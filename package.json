@@ -16,7 +16,8 @@
     "docs:release-summary": "bun run apps/landing/scripts/docs-release-summary.ts",
     "bot:dev": "bun run --filter @loadout/bot dev",
     "bot:test": "bun run --filter @loadout/bot test",
-    "deadcode": "knip --include files,dependencies"
+    "deadcode": "knip --include files,dependencies",
+    "design-debt": "bun run --filter @loadout/landing design-debt"
   },
   "devDependencies": {
     "knip": "5.88.1"

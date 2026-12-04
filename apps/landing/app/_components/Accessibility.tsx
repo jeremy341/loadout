@@ -118,6 +118,22 @@ export function AccessibilityLink({ className, children = "Accessibility", label
   return <a className={className} aria-label={label} href="/accessibility" onClick={handleClick}>{children}</a>;
 }
 
+// The dialog opener for controls that are buttons rather than the fixed tab (the Display button in the participant top bar). Null when
+// no provider is above it.
+export function useAccessibilityDialog(): AccessibilityContextValue["openDialog"] | null {
+  return useContext(AccessibilityContext)?.openDialog ?? null;
+}
+
+// A button that opens the same Accessibility dialog as the tab and the link. The dialog returns focus to this button when it closes.
+export function AccessibilityButton({ className, children = "Display" }: { className?: string; children?: ReactNode }) {
+  const openDialog = useAccessibilityDialog();
+  return (
+    <button type="button" className={className} aria-haspopup="dialog" disabled={!openDialog} onClick={(event) => openDialog?.(event.currentTarget)}>
+      {children}
+    </button>
+  );
+}
+
 export function AccessibilityTab() {
   const tabRef = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
@@ -264,6 +280,7 @@ function createSettingsCategories(
       <ChoiceSetting title="Grain texture" description="Choose animated grain, a still texture or no grain." value={preferences.grain} choices={[{ value: "animated", label: "Animated" }, { value: "still", label: "Still" }, { value: "off", label: "Off" }]} change={(value) => setPreference("grain", value as "animated" | "still" | "off")} />
       <ToggleSetting title="Hide background grid" description="Remove the engineering-paper grid behind the page." checked={preferences.hideGrid} change={(value) => setPreference("hideGrid", value)} />
       <ToggleSetting title="Hide ASCII drawings" description="Remove the decorative ASCII drawings around the page." checked={preferences.hideAscii} change={(value) => setPreference("hideAscii", value)} />
+      <ToggleSetting title="Ambient koi" description="Let ASCII koi swim behind pages in the participant platform. Off by default. Hide ASCII drawings turns it off, and reduced motion keeps the fish still." checked={preferences.ambientKoi} change={(value) => setPreference("ambientKoi", value)} />
       <ToggleSetting title="Hide mascot" description="Hide Orry and stop his animations and interactions." checked={preferences.hideMascot} change={(value) => setPreference("hideMascot", value)} />
       <ToggleSetting title="Hide extra markings" description="Remove stamps, side labels, the footer wordmark and depth lighting." checked={preferences.hideMarkings} change={(value) => setPreference("hideMarkings", value)} />
       <ToggleSetting title="Native scrolling" description="Use normal browser scrolling without the smooth-scroll effect." checked={preferences.nativeScroll} change={(value) => setPreference("nativeScroll", value)} />

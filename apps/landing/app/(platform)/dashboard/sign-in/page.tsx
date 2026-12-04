@@ -2,6 +2,10 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { ConnectionPlaceholder } from "@/app/_components/platform/ConnectionPlaceholder";
 import { SignInFrame } from "@/app/_components/platform/SignInFrame";
+import { Button } from "@/components/ui/Button";
+import { Callout } from "@/components/ui/Callout";
+import { Field, Input } from "@/components/ui/Field";
+import "@/components/ui/button.css";
 import { databaseConfigured } from "@/lib/platform/db";
 import { hcaConfig, isSignInError, SIGN_IN_ERROR_MESSAGES } from "@/lib/platform/hca";
 import { hasPlatformUnlock } from "@/lib/platform/platform-gate";
@@ -30,37 +34,19 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
   return (
     <SignInFrame>
       <h1>Sign in</h1>
-      {showAlert ? (
-        <p className="pf-error" role="alert">
-          {message}
-        </p>
-      ) : null}
+      {showAlert ? <Callout tone="error" live>{message}</Callout> : null}
       {!unlocked ? (
         <>
           <form method="post" action="/api/auth/platform-gate" className="pf-form pf-gate-form">
-            <div className="pf-field">
-              <label htmlFor="platform-password">Access password</label>
-              <input
-                id="platform-password"
-                className="pf-input"
-                name="password"
-                type="password"
-                required
-                autoComplete="off"
-                aria-invalid={gateError || undefined}
-                aria-describedby={gateError ? "platform-password-error" : undefined}
-              />
-              {gateError && message ? (
-                <p id="platform-password-error" className="pf-error" role="alert">
-                  {message}
-                </p>
-              ) : null}
-            </div>
-            <button type="submit" className="pf-btn pri">Continue</button>
+            <Field id="platform-password" label="Access password" error={gateError ? message : null}>
+              <Input name="password" type="password" required autoComplete="off" />
+            </Field>
+            <Button type="submit" variant="primary" size="lg">Continue</Button>
           </form>
         </>
       ) : configured ? (
-        <a className="pf-btn pri" href="/api/auth/hackclub/start">
+        // A plain link on purpose: the start route redirects to Hack Club Auth, so it must not be a client navigation.
+        <a className="ui-btn" data-variant="primary" data-size="lg" href="/api/auth/hackclub/start">
           Sign in with Hack Club Auth
         </a>
       ) : (
@@ -69,9 +55,9 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
           status="Not connected"
           reason="Not set up yet. The Hack Club Auth app is not configured on this server."
         >
-          <button type="button" className="pf-btn pri" disabled>
+          <Button variant="primary" size="lg" disabled>
             Sign in with Hack Club Auth
-          </button>
+          </Button>
         </ConnectionPlaceholder>
       )}
     </SignInFrame>

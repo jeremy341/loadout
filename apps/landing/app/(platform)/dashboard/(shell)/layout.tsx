@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AccessibilityTab } from "@/app/_components/Accessibility";
 import { ImpersonationBanner } from "@/app/_components/platform/ImpersonationBanner";
-import { PlatformShell } from "@/app/_components/platform/PlatformShell";
+import { PlatformShell } from "@/components/shell/PlatformShell";
 import { PlatformNotice, PlatformPlain } from "@/app/_components/platform/PlatformNotice";
 import { databaseConfigured } from "@/lib/platform/db";
 import { ledgerBalances } from "@/lib/platform/ledger-data";
@@ -29,7 +28,7 @@ export default async function PlatformShellLayout({ children }: { children: Reac
   const viewer = await readViewer();
   if (!viewer) {
     return (
-      <PlatformPlain accessibility={<AccessibilityTab />}>
+      <PlatformPlain display>
         <h1>Sign in to continue</h1>
         <p className="pf-lead">The participant platform uses your Hack Club account.</p>
         <Link className="pf-btn pri" href="/dashboard/sign-in">
@@ -40,7 +39,7 @@ export default async function PlatformShellLayout({ children }: { children: Reac
   }
   const [{ confirmed, pending }, profile] = await Promise.all([ledgerBalances(viewer.id), getOwnProfile(viewer.id)]);
   return (
-    <PlatformShell ore={confirmed} orePending={pending} handle={profile?.handle ?? null}>
+    <PlatformShell ore={confirmed} orePending={pending} handle={profile?.handle ?? null} avatar={profile?.avatar?.url ?? null}>
       <ImpersonationBanner />
       {children}
     </PlatformShell>

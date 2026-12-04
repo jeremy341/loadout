@@ -1,8 +1,9 @@
-import { reviewQueueHref } from "@/lib/platform/nav";
 import type { Metadata } from "next";
 import { fetchGithubReadme } from "@/lib/platform/readme-source";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ActivityHeatmap } from "@/app/_components/platform/ActivityHeatmap";
+import { ProjectExpedition } from "@/app/_components/platform/expeditions/ProjectExpedition";
 import { CollaboratorsBlock } from "@/app/_components/platform/CollaboratorsBlock";
 import { DeleteProject } from "@/app/_components/platform/DeleteProject";
 import { LapsePanel } from "@/app/_components/platform/LapsePanel";
@@ -10,16 +11,20 @@ import { HardwareFunding } from "@/app/_components/platform/HardwareFunding";
 import { CoverUpload } from "@/app/_components/platform/CoverUpload";
 import { ProjectJournal } from "@/app/_components/platform/ProjectJournal";
 import { PinSetting } from "@/app/_components/platform/ProjectVisibilityControls";
-import { ProfileTabs, TabLink, type ProfileTabItem } from "@/app/_components/platform/ProfileTabs";
+import { ProjectTabLink, ProjectTabs, type ProjectTabItem } from "@/app/_components/platform/ProjectTabs";
 import { ProjectCover } from "@/app/_components/platform/ProjectCover";
 import { ProjectSettingsForm } from "@/app/_components/platform/ProjectSettingsForm";
-import { HandleMark } from "@/app/_components/platform/ProjectTimeline";
-import { ShipPanel } from "@/app/_components/platform/ShipPanel";
+import { Button } from "@/components/ui/Button";
+import { Panel } from "@/components/ui/Panel";
+import { Status } from "@/components/ui/Status";
+import { statusKeyFor } from "@/components/ui/statuses";
+import { ShipTabEntry } from "@/app/_components/platform/ShipTabEntry";
 import { StageProgress } from "@/app/_components/platform/StageProgress";
 import { ToolbeltSection } from "@/app/_components/platform/ToolbeltSection";
 import { ToolbeltUsers } from "@/app/_components/platform/ToolbeltUsers";
-import "@/app/_components/platform/project-column.css";
+import "@/app/_components/platform/project-page.css";
 import "@/app/_components/platform/project-stasis.css";
+import { dayTotals } from "@/lib/platform/activity";
 import { db } from "@/lib/platform/db";
 import { searchEquippableTools } from "@/lib/platform/discover-data";
 import { eligibilityRefusal } from "@/lib/platform/eligibility-gate";
@@ -29,7 +34,7 @@ import { coverOf, photosByEntry, shipJournals } from "@/lib/platform/media-data"
 import { uploadsEnabled } from "@/lib/platform/uploads";
 import { listUsersOfTool, listUsesForProject, usedByCounts } from "@/lib/platform/profile-data";
 import { normalizeStatus } from "@/lib/platform/profile";
-import { projectHours } from "@/lib/platform/progress";
+import { discountForHours, formatDiscount, hoursToNextLevel, LEVEL_CAP, levelForHours, projectHours } from "@/lib/platform/progress";
 import { dueHint } from "@/lib/platform/project-page";
 import { listCollaborators } from "@/lib/platform/collaborators-data";
 import { parseProjectTab, projectTabHref, shipChecksLeft, shipChecksLine, type ProjectTabKey } from "@/lib/platform/project-tabs";
@@ -38,16 +43,15 @@ import { projectStatusLabel } from "@/lib/platform/projects";
 import { relativeTime } from "@/lib/platform/explore-feed";
 import { repoHost } from "@/lib/platform/search-view";
 import { requireViewer } from "@/lib/platform/session";
-import { checkShip, firstTriggerBlocker, needsChangeNote } from "@/lib/platform/ship-gate";
+import { checkShip, firstTriggerBlocker } from "@/lib/platform/ship-gate";
 import { TOOLBELT_USERS_MAX } from "@/lib/platform/toolbelt-ui";
 import { activeUses, EQUIP_STATUSES, TOOLBELT_MAX_PER_PROJECT } from "@/lib/platform/toolbelt";
 
 export const metadata: Metadata = { title: "Project - LOADOUT" };
 
-// One project as a single centred column: back link, header, cover beside the track card, quick actions, then a tab row
-// (Journal, Ship, Toolbelt, Settings; the open tab is ?tab=; the visitor view is the public page on /dashboard/explore/[id]). The ship checklist lives in the Ship tab only, and
-// Pin and Delete live in Settings. Only its owner can open it; any other id is a plain 404. The owner check is the first thing the
-// page does, before any other read. Other builders see the project on /dashboard/explore/[id].
+// Ship blockers a builder clears by editing the project's details, so the next step opens Settings and not the journal.
+const FIXED_IN_SETTINGS: readonly string[] = ["description_required", "track_required", "source_required", "source_invalid", "demo_invalid"];
+
 export default async function ProjectPage({
   params,
   searchParams,
@@ -65,6 +69,9 @@ export default async function ProjectPage({
   if (!project) notFound();
 
   const hours = projectHours(project.id);
+  const trackLevel = levelForHours(hours.approved);
+  const hoursToNextTrackLevel = hoursToNextLevel(hours.approved);
+  const trackDiscount = formatDiscount(discountForHours(hours.approved));
   const status = normalizeStatus(project.status);
   const hardware = project.track === "Hardware";
   const open = journalOpen(status);
@@ -82,7 +89,8 @@ export default async function ProjectPage({
     priorApprovedMinutes: project.approvedMinutes,
     readmeText: await fetchGithubReadme(project.repoUrl),
   });
-  const triggerReason = firstTriggerBlocker(ship)?.message ?? null;
+  const trigger = firstTriggerBlocker(ship);
+  const triggerReason = trigger?.message ?? null;
 
   // Toolbelt: the uses this project equips, the saved tools it could equip next, and (for a maker) who equipped it.
   const uses = await listUsesForProject(project.id);
@@ -106,6 +114,10 @@ export default async function ProjectPage({
   const shipLine = shipChecksLine(shipLeft);
   // The one text link beside the title that points at Ship. It only restates the status and the checks the Ship tab already shows.
   const shipHint = status === "needs-changes" ? "Read the changes requested" : !open ? "See where it stands" : triggerReason === null ? "Ready to ship" : null;
+  const nextStepText = status === "needs-changes" ? (shipHint ?? "Read the changes requested") : open ? (triggerReason ?? shipHint ?? "Add a journal entry when you have work to record.") : (shipHint ?? "Check the current status in Ship.");
+  // Which control is the one filled button for this state. It changes no rule: the ship page and the server still check everything.
+  const nextAction = !open ? "wait" : status === "needs-changes" ? "changes" : trigger === null ? "ship" : FIXED_IN_SETTINGS.includes(trigger.code) ? "details" : "journal";
+  const shipRequirementsSummary = open ? (shipLine ?? "No blocking ship checks right now.") : "Check the Ship tab for the current project status.";
   // Same unit as the approved hours beside it: a number and H, hundredths at most.
   const loggedHours = Number.isInteger(stats.hours) ? stats.hours : Math.round(stats.hours * 100) / 100;
   // The cover block only shows while it can change or when there is a picture; a locked project with none has nothing to show.
@@ -114,19 +126,36 @@ export default async function ProjectPage({
   const source = repoHost(project.repoUrl);
   const demo = repoHost(project.demoUrl);
 
-  const items: ProfileTabItem<ProjectTabKey>[] = [
+  const statusKey = statusKeyFor(project.status);
+  const journalNewHref = `${base}/journal/new`;
+  const track = project.track?.toLowerCase();
+  const facts = [
+    { label: "Approved hours", value: `${hours.approved} H` },
+    { label: "Logged by you", value: `${loggedHours} H` },
+    { label: "Journal entries", value: entries.length },
+    ...(project.repoUrl ? [{ label: "Used by", value: usedBy }] : []),
+  ];
+  // The upload control sits at the top of the side column while it works, and lower down while uploads are off.
+  const coverControl = showCover ? (
+    <div className="pf-wb-sheet pf-wb-upload pf-paper">
+      <CoverUpload projectId={project.id} title={project.title} enabled={uploadsOn} cover={cover} locked={!journalOpen(project.status)} />
+    </div>
+  ) : null;
+
+  const items: ProjectTabItem<ProjectTabKey>[] = [
     {
       key: "journal",
       label: "Journal",
       panel: (
-        <>
+        <section className="pf-wb-journal" aria-labelledby="pf-wb-journal-title">
+          <h2 id="pf-wb-journal-title" className="pf-z-heading">Journal entries</h2>
           <ProjectJournal projectId={project.id} entries={entries} photos={photos} totalHours={stats.hours} open={open} dueHint={due} handle={project.owner.handle} startedAt={project.createdAt} />
           {shipLine ? (
             <p className="pf-column-ship-left" data-testid="ship-left">
-              {shipLine} <TabLink tab="ship" href={projectTabHref(base, "ship")}>See the Ship tab</TabLink>
+              {shipLine} <ProjectTabLink tab="ship" href={projectTabHref(base, "ship")}>See the Ship tab</ProjectTabLink>
             </p>
           ) : null}
-        </>
+        </section>
       ),
     },
     {
@@ -134,35 +163,18 @@ export default async function ProjectPage({
       label: "Ship",
       panel: (
         <>
-          <StageProgress status={project.status} />
-          <section className="pf-box" aria-labelledby="requirements-heading" id="ship">
-            <h2 id="requirements-heading">Ship requirements</h2>
-            <ShipPanel
-              projectId={project.id}
-              status={status}
-              items={ship.items}
-              triggerReason={triggerReason}
-              needsNote={needsChangeNote(project)}
-              reviewNote={project.reviewNote}
-              reviewReason={project.reviewReason}
-              approvedMinutes={project.approvedMinutes}
-              isUpdate={project.isUpdate}
-            />
-            {["submitted", "in-review", "second-pass"].includes(status) ? (
-              <Link className="pf-btn" href={reviewQueueHref(project.seq, hardware)}>View in Review Queue</Link>
-            ) : null}
-          </section>
+          <Panel title="Submission" className="pf-op-tab-panel">
+            <ShipTabEntry projectId={project.id} status={status} checksLeft={shipLeft} seq={project.seq} hardware={hardware} primary={!open} />
+          </Panel>
           {hardware ? (
-            <>
-              <section className="pf-box" aria-labelledby="lapse-heading" id="lapse">
-                <h2 id="lapse-heading">Lapse</h2>
+            <div className="pf-wb-pair">
+              <Panel title="Timelapse evidence" className="pf-op-tab-panel">
                 <LapsePanel />
-              </section>
-              <section className="pf-box" aria-labelledby="funding-heading" id="funding">
-                <h2 id="funding-heading">Hardware funding</h2>
+              </Panel>
+              <Panel title="Hardware costs" className="pf-op-tab-panel">
                 <HardwareFunding />
-              </section>
-            </>
+              </Panel>
+            </div>
           ) : null}
         </>
       ),
@@ -172,26 +184,33 @@ export default async function ProjectPage({
       label: "Toolbelt",
       panel: (
         <>
-          <ToolbeltSection
-            projectId={project.id}
-            projectStatus={project.status}
-            uses={uses.map((use) => ({ id: use.id, status: use.status, note: use.note, tool: use.tool }))}
-            savedTools={savedTools}
-            hours={hours}
-          />
-          {showMakerView ? (
-            <ToolbeltUsers
-              total={users.length}
-              rows={users.slice(0, TOOLBELT_USERS_MAX).map((row) => ({
-                id: row.id,
-                userId: row.userId,
-                userHandle: row.userHandle,
-                status: row.status,
-                note: row.note,
-                blocked: blocked.has(row.userId),
-                project: row.project,
-              }))}
+          <Panel title="Project tool access" className="pf-op-tab-panel">
+            <ToolbeltSection
+              projectId={project.id}
+              projectStatus={project.status}
+              uses={uses.map((use) => ({ id: use.id, status: use.status, note: use.note, tool: use.tool }))}
+              savedTools={savedTools}
+              hours={hours}
             />
+          </Panel>
+          <div className="pf-paper pf-op-expedition">
+            <ProjectExpedition projectId={project.id} />
+          </div>
+          {showMakerView ? (
+            <Panel title="Builders using this project" className="pf-op-tab-panel">
+              <ToolbeltUsers
+                total={users.length}
+                rows={users.slice(0, TOOLBELT_USERS_MAX).map((row) => ({
+                  id: row.id,
+                  userId: row.userId,
+                  userHandle: row.userHandle,
+                  status: row.status,
+                  note: row.note,
+                  blocked: blocked.has(row.userId),
+                  project: row.project,
+                }))}
+              />
+            </Panel>
           ) : null}
         </>
       ),
@@ -201,17 +220,27 @@ export default async function ProjectPage({
       label: "Settings",
       panel: (
         <>
-          <ProjectSettingsForm project={{ id: project.id, title: project.title, description: project.description, track: project.track, status: project.status, repoUrl: project.repoUrl, demoUrl: project.demoUrl }} />
-          <CollaboratorsBlock projectId={project.id} collaborators={collaborators} />
-          <PinSetting id={project.id} title={project.title} status={status} pinned={project.pinned} pinnedCount={pinnedCount} max={MAX_PINNED} />
-          <DeleteProject id={project.id} title={project.title} />
+          <Panel title="Project details" className="pf-op-tab-panel">
+            <ProjectSettingsForm project={{ id: project.id, title: project.title, description: project.description, track: project.track, status: project.status, repoUrl: project.repoUrl, demoUrl: project.demoUrl }} />
+          </Panel>
+          <div className="pf-wb-pair">
+            <Panel title="Collaborator management" className="pf-op-tab-panel">
+              <CollaboratorsBlock projectId={project.id} collaborators={collaborators} />
+            </Panel>
+            <Panel title="Profile visibility" className="pf-op-tab-panel">
+              <PinSetting id={project.id} title={project.title} status={status} pinned={project.pinned} pinnedCount={pinnedCount} max={MAX_PINNED} />
+            </Panel>
+          </div>
+          <Panel title="Danger zone" tone="error" className="pf-op-tab-panel">
+            <DeleteProject id={project.id} title={project.title} />
+          </Panel>
         </>
       ),
     },
   ];
 
   return (
-    <div className="pf-column">
+    <div className="pf-column pf-wb">
       <Link className="pf-back" href="/dashboard/projects">
         <svg viewBox="0 0 12 12" width="16" height="16" shapeRendering="crispEdges" aria-hidden="true" focusable="false">
           <path d="M1 5h10v2H1zM3 3h2v2H3zM3 7h2v2H3z" />
@@ -220,82 +249,160 @@ export default async function ProjectPage({
       </Link>
 
       {justCreated ? (
-        <p className="pf-saved" role="status">
-          Project created. It is public. Write your first journal entry when you start work.
-        </p>
+        <Panel title="Project created" tone="success" className="pf-op-created">
+          <p role="status">Project created. It is public. Write your first journal entry when you start work.</p>
+        </Panel>
       ) : null}
 
-      <section className="pf-spp-head" aria-labelledby="owner-title" data-track={project.track ? project.track.toLowerCase() : undefined}>
-        {showCover ? (
-          <div className="pf-spp-cover" data-cover={cover ? "image" : "none"}>
-            <ProjectCover status={project.status} track={project.track} hours={hours} large depth={false} badges={false} cover={cover} title={project.title} initial={Array.from(project.title.trim())[0]?.toUpperCase() ?? ""} />
-            <CoverUpload projectId={project.id} title={project.title} enabled={uploadsOn} cover={cover} locked={!journalOpen(project.status)} />
-          </div>
-        ) : null}
-        <div className="pf-spp-top">
-          <div className="pf-spp-id">
-            <h1 id="owner-title" className="pf-spp-title">{project.title}</h1>
-            <p className="pf-spp-by">
-              <HandleMark handle={project.owner.handle} />
-              {project.owner.handle ? <Link className="pf-meta-link" href="/dashboard/profile">{project.owner.handle}</Link> : <span>a builder</span>}
-              <span className="pf-spp-dot" aria-hidden="true">&bull;</span>
-              <span className="pf-spp-muted">{entries.length} journal {entries.length === 1 ? "entry" : "entries"}</span>
-              <span className="pf-spp-dot" aria-hidden="true">&bull;</span>
-              <span className="pf-spp-muted">Started {relativeTime(project.createdAt)}</span>
-              <span className="pf-column-pill" data-status={status}>{projectStatusLabel(project.status)}</span>
-              <span className="pf-column-tag">
-                {project.track ? <span className="pf-swatch" aria-hidden="true" /> : null}
-                {project.track ?? "Track not picked"}
-              </span>
-            </p>
-          </div>
-          <div className="pf-spp-tools">
-            {open ? <Link className="pf-btn pri" href={`${base}/journal/new`}>New journal entry</Link> : null}
-            {shipHint ? <TabLink tab="ship" href={projectTabHref(base, "ship")}>{shipHint}</TabLink> : null}
+      <div className="pf-wb-grid" data-track={track}>
+        <header className="pf-wb-head">
+          <h1 className="pf-z-title pf-op-title" data-long={project.title.length > 40 ? "true" : undefined}>{project.title}</h1>
+          <p className="pf-op-meta">
+            {statusKey ? <Status status={statusKey} className="pf-column-pill" /> : <span className="pf-column-pill" data-status={status}>{projectStatusLabel(project.status)}</span>}
+            <span className="pf-column-tag">
+              <span className="pf-wb-swatch" aria-hidden="true" />
+              {project.track ?? "Track not picked"}
+            </span>
+            {project.owner.handle ? <Link className="pf-meta-link" href="/dashboard/profile">{project.owner.handle}</Link> : <span>a builder</span>}
+            <span className="pf-op-muted">Started {relativeTime(project.createdAt)}</span>
+          </p>
+          <section aria-labelledby="pf-op-desc-title">
+            <h2 id="pf-op-desc-title" className="pf-sr">Description</h2>
+            <p className={project.description ? "pf-op-desc" : "pf-op-desc pf-op-muted"}>{project.description ?? "No description yet."}</p>
+          </section>
+        </header>
+
+        <div className="pf-wb-cover pf-paper">
+          <div className="pf-op-cover" data-cover={cover ? "image" : "none"}>
+            <ProjectCover status={project.status} track={project.track} hours={hours} large depth={false} badges={false} cover={cover} title={project.title} />
           </div>
         </div>
 
-        <p className={project.description ? "pf-spp-desc pf-project-lead" : "pf-spp-desc pf-project-lead pf-muted"}>{project.description ?? "No description yet."}</p>
-
-        <dl className="pf-spp-facts">
-          <div>
-            <dt>Approved hours</dt>
-            <dd>{hours.approved} H</dd>
+        <div className="pf-wb-main">
+          <div className="pf-wb-route pf-paper">
+            <section className="pf-op-progress" aria-labelledby="pf-op-progress-title">
+              <h2 id="pf-op-progress-title" className="pf-sr">Project progress</h2>
+              <StageProgress status={project.status} track={project.track} />
+            </section>
+            <section className="pf-op-next" data-action={nextAction} aria-labelledby="pf-op-next-title">
+              <div className="pf-wb-next-text">
+                <h2 id="pf-op-next-title" className="pf-z-heading">Next step</h2>
+                <p>{nextStepText}</p>
+              </div>
+              <div className="pf-op-actions">
+                {nextAction === "journal" ? <Button variant="primary" href={journalNewHref}>New journal entry</Button> : null}
+                {nextAction === "details" ? <ProjectTabLink tab="settings" href={projectTabHref(base, "settings")} variant="primary">Edit project details</ProjectTabLink> : null}
+                {nextAction === "ship" ? <Button variant="primary" href={`${base}/ship`}>Review and ship</Button> : null}
+                {nextAction === "changes" ? <Button variant="primary" href={`${base}/ship`}>See what to change</Button> : null}
+                {open && nextAction !== "journal" ? <Button href={journalNewHref}>New journal entry</Button> : null}
+                {nextAction !== "ship" ? <ProjectTabLink tab="ship" href={projectTabHref(base, "ship")}>Open Ship</ProjectTabLink> : null}
+              </div>
+            </section>
           </div>
-          <div>
-            <dt>Logged by you</dt>
-            <dd>{loggedHours} H</dd>
-          </div>
-          {project.repoUrl ? (
-            <div>
-              <dt>Used by</dt>
-              <dd>{usedBy}</dd>
-            </div>
-          ) : null}
-        </dl>
 
-        <div className="pf-spp-links">
-          {project.repoUrl ? (
-            <a className="pf-spp-link" href={project.repoUrl} target="_blank" rel="noopener noreferrer">
-              <span>Source</span>
-              {source ? <span className="pf-spp-link-host">{source.split("/")[0]}</span> : null}
-            </a>
-          ) : null}
-          {project.demoUrl ? (
-            <a className="pf-spp-link" href={project.demoUrl} target="_blank" rel="noopener noreferrer">
-              <span>Demo</span>
-              {demo ? <span className="pf-spp-link-host">{demo.split("/")[0]}</span> : null}
-            </a>
-          ) : null}
-          {hardware ? (
-            <a className="pf-spp-link" href="https://lapse.hackclub.com/timelapse/create" target="_blank" rel="noopener noreferrer">
-              <span>Start timelapse</span>
-            </a>
-          ) : null}
+          <ProjectTabs<ProjectTabKey> items={items} initial={tab} base={base} defaultKey="journal" label="Project sections" idPrefix="pf-project" />
         </div>
-      </section>
 
-      <ProfileTabs<ProjectTabKey> items={items} initial={tab} base={base} defaultKey="journal" label="Project sections" idPrefix="pf-project" line />
+        <div className="pf-wb-rail">
+          {uploadsOn ? coverControl : null}
+
+          <div className="pf-wb-sheet pf-paper">
+            <section aria-labelledby="pf-op-stats-title">
+              <h2 id="pf-op-stats-title" className="pf-z-heading">Project stats</h2>
+              <dl className="pf-wb-figures">
+                {facts.map((fact) => (
+                  <div key={fact.label}>
+                    <dt className="pf-z-label">{fact.label}</dt>
+                    <dd className="pf-z-figure" data-size="md">{fact.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+
+            <section aria-labelledby="pf-op-level-title">
+              <h2 id="pf-op-level-title" className="pf-z-heading">Track level</h2>
+              {project.track ? (
+                <>
+                  <span className="pf-wb-meter" aria-hidden="true">
+                    {Array.from({ length: LEVEL_CAP }, (_, index) => (
+                      <span key={index} data-on={index < trackLevel ? "true" : undefined} />
+                    ))}
+                  </span>
+                  <dl className="pf-wb-level">
+                    <div>
+                      <dt>Current level</dt>
+                      <dd>LV.{trackLevel}</dd>
+                    </div>
+                    <div>
+                      <dt>Hours to next level</dt>
+                      <dd>{hoursToNextTrackLevel === null ? "Top level reached" : `${hoursToNextTrackLevel} H`}</dd>
+                    </div>
+                    <div>
+                      <dt>Prize discount</dt>
+                      <dd>{trackDiscount} off {project.track} prizes</dd>
+                    </div>
+                  </dl>
+                </>
+              ) : (
+                <p className="pf-op-note">Choose a track in Settings to see level progress. <ProjectTabLink tab="settings" href={projectTabHref(base, "settings")}>Open Settings</ProjectTabLink></p>
+              )}
+            </section>
+
+            <section aria-labelledby="pf-op-links-title">
+              <h2 id="pf-op-links-title" className="pf-z-heading">Project links</h2>
+              <div className="pf-op-links">
+                {project.repoUrl ? (
+                  <a className="pf-op-link" href={project.repoUrl} target="_blank" rel="noopener noreferrer">
+                    <span>Source</span>
+                    {source ? <span className="pf-op-link-host">{source.split("/")[0]}</span> : null}
+                  </a>
+                ) : null}
+                {project.demoUrl ? (
+                  <a className="pf-op-link" href={project.demoUrl} target="_blank" rel="noopener noreferrer">
+                    <span>Demo</span>
+                    {demo ? <span className="pf-op-link-host">{demo.split("/")[0]}</span> : null}
+                  </a>
+                ) : null}
+                {hardware ? (
+                  <a className="pf-op-link" href="https://lapse.hackclub.com/timelapse/create" target="_blank" rel="noopener noreferrer">
+                    <span>Start timelapse</span>
+                  </a>
+                ) : null}
+                {!project.repoUrl && !project.demoUrl && !hardware ? <p className="pf-op-muted">No links added yet.</p> : null}
+              </div>
+            </section>
+          </div>
+
+          <div className="pf-wb-sheet pf-paper">
+            <section aria-labelledby="pf-op-reqs-title">
+              <h2 id="pf-op-reqs-title" className="pf-z-heading">Ship requirements</h2>
+              <p className="pf-op-requirements" data-testid="project-requirements-summary">{shipRequirementsSummary}</p>
+              <ProjectTabLink tab="ship" href={projectTabHref(base, "ship")}>Review ship requirements</ProjectTabLink>
+            </section>
+            <section aria-labelledby="pf-op-collab-title">
+              <h2 id="pf-op-collab-title" className="pf-z-heading">Collaborators</h2>
+              <p className="pf-op-collab-count">
+                {collaborators.length === 0 ? "No collaborators yet." : `${collaborators.length} ${collaborators.length === 1 ? "collaborator" : "collaborators"} on this project.`}
+              </p>
+              {collaborators.length > 0 ? (
+                <ul className="pf-op-collab-summary">
+                  {collaborators.map((person) => (
+                    <li key={person.handle}>
+                      <span>{person.handle}</span>
+                      <span className="pf-op-muted">{person.status === "invited" ? "Invited" : "On the project"}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              <ProjectTabLink tab="settings" href={projectTabHref(base, "settings")}>{collaborators.length === 0 ? "Invite a collaborator" : "Manage collaborators"}</ProjectTabLink>
+            </section>
+          </div>
+
+          {uploadsOn ? null : coverControl}
+
+          <ActivityHeatmap totals={dayTotals(entries)} now={new Date()} own={open} />
+        </div>
+      </div>
     </div>
   );
 }

@@ -24,14 +24,13 @@
 .pf .pf-projects-card .pf-project-body > span { display: block; }
 .pf .pf-projects-title {
   overflow: hidden;
-  font: 700 1.375em/1.2 var(--font-pixel), monospace;
-  text-transform: uppercase;
+  font: 600 var(--pf-text-22)/1.2 var(--pf-font-ui);
   white-space: nowrap;
   text-overflow: ellipsis;
   color: var(--pf-fg);
 }
 .pf .pf-projects-card .pf-project-body > .pf-clamp { display: -webkit-box; }
-.pf .pf-projects-private { font: 400 12px var(--font-dot), monospace; letter-spacing: 0.1em; text-transform: uppercase; color: var(--pf-mut); }
+.pf .pf-projects-private { font: 500 var(--pf-text-14) var(--pf-font-ui); color: var(--pf-mut); }
 .pf .pf-projects-foot { flex-wrap: wrap; justify-content: flex-start; gap: 4px 16px; }
 .pf .pf-projects-pager { justify-content: center; margin-top: 28px; }
 .pf .pf-projects-pager a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; }

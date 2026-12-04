@@ -1,20 +1,143 @@
-/* Real ordering on the Shop item page and the Orders pages (prefix ol-). Flat and minimal: text actions, no boxes, square corners. */
-html .pf .ol-act { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; border: 0; background: transparent; color: var(--pf-mut); font: 400 13px var(--font-dot), monospace; letter-spacing: 0.14em; text-transform: uppercase; text-decoration: underline; text-decoration-color: transparent; text-decoration-thickness: 2px; text-underline-offset: 6px; cursor: pointer; box-shadow: none; border-radius: 0; }
-html .pf .ol-act:hover, html .pf .ol-act[aria-pressed="true"] { color: var(--pf-fg); text-decoration-color: var(--pf-fg); }
-html .pf .ol-act:focus-visible { outline: 2px solid var(--pf-focus); outline-offset: 2px; }
-html .pf .ol-act:disabled { opacity: 0.6; cursor: progress; }
-html .pf .ol-act[data-danger] { color: var(--pf-err); }
+/* Orders, the wishlist and the order controls (prefixes ol- and ex-; workbench stage 4, brief .ulpi/design/workbench-shop.md). Each
+   order is a sheet: its number and facts, the first item's sticker and numbered steps. The order page has stat sheets, a steps sheet
+   and a table with alternating rows. Tokens only. */
 
-html .pf .ol-order { display: grid; gap: 10px; }
-html .pf .ol-qty { display: flex; align-items: center; justify-content: space-between; gap: 12px; font: 400 12px var(--font-dot), monospace; letter-spacing: 0.14em; text-transform: uppercase; color: var(--pf-mut); }
-html .pf .ol-qty select { min-height: 44px; min-width: 72px; padding: 0 8px; border: 0; border-bottom: 1px solid var(--pf-rule); border-radius: 0; background: transparent; color: var(--pf-fg); font: inherit; letter-spacing: 0.1em; }
-html .pf .ol-live { min-height: 0; font-size: 0.875em; color: var(--pf-mut); }
-html .pf .ol-live .pf-error, html .pf .ol-live:empty { margin: 0; }
-html .pf .ol-save { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 4px; }
+/* ---- Controls on the item page ---- */
+.pf .ol-order { display: grid; gap: var(--pf-space-3); }
+.pf .ol-order .ol-qty { display: flex; align-items: center; justify-content: space-between; gap: var(--pf-space-3); margin: 0; }
+.pf .ol-order .ol-qty .ui-input { width: auto; min-width: 88px; font-family: var(--pf-font-mono); }
+.pf .ol-live { min-height: 0; color: var(--pf-mut); font-size: var(--pf-text-14); }
+.pf .ol-live:empty, .pf .ol-live .ui-inline-error { margin: 0; }
+.pf .ol-save { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-1) var(--pf-space-3); }
+.pf .ol-save .ui-btn { padding: 0 var(--pf-space-2); }
+.pf .ol-save .ui-btn[aria-pressed="true"] { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
+.pf .ol-meta-actions { display: flex; gap: var(--pf-space-1) var(--pf-space-4); margin-top: var(--pf-space-3); }
 
-html .pf .ol-row-actions { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; }
-html .pf .ol-meta-actions { display: flex; gap: 4px 16px; margin-top: 12px; }
-html .pf .pf-chip[data-status="cancelled"] { color: var(--pf-mut); border-style: dashed; text-decoration: line-through; width: fit-content; }
-html .pf .ol-cancelled-note { margin: 20px 0 28px; font-size: 0.875em; color: var(--pf-mut); }
-html .pf .ex-wish-action form { display: contents; }
-html .pf .ex-wish-action .ol-act { width: auto; }
+/* ---- The tab counts ---- */
+/* A count after the tab's words: muted mono figures, no divider. "Orders 3", the same reading as "Saved 3" on Explore. */
+.pf .ol-count { margin-left: var(--pf-space-1); color: var(--pf-mut); font-family: var(--pf-font-mono); font-size: var(--pf-text-14); font-weight: 400; font-variant-numeric: tabular-nums; }
+
+/* ---- The list: one sheet per order or saved item ---- */
+.pf .ol-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-4); list-style: none; margin: 0; padding: 0; }
+.pf .ol-list > li { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--pf-space-4); min-width: 0; padding: var(--pf-space-4) var(--pf-space-5) var(--pf-space-5); }
+.pf .ol-list > li:has(a.ex-stretch:hover) .ex-name a { text-decoration: underline; text-underline-offset: 4px; }
+.pf .ol-list a.ex-stretch::after { content: ""; position: absolute; inset: 0; }
+.pf .ol-list > li:has(a.ex-stretch:focus-visible) { outline: var(--pf-bw-2) solid var(--pf-focus); outline-offset: -2px; }
+.pf .ol-list a.ex-stretch:focus-visible { outline: none; }
+.pf .ex-name { margin: 0; font: 600 var(--pf-text-16)/1.25 var(--pf-font-display); overflow-wrap: anywhere; }
+.pf .ex-name a { color: var(--pf-paper-title); text-decoration: none; }
+.pf .ex-summary { margin: 0 0 var(--pf-space-2); max-width: 62ch; color: var(--pf-fg); font-size: var(--pf-text-14); line-height: 1.55; }
+.pf .ex-main { min-width: 0; display: grid; justify-items: start; gap: var(--pf-space-1); }
+
+/* The order's head: the number as its heading, then the facts, each a figure over its label. */
+.pf .ol-bar { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "name" "facts"; align-items: center; gap: var(--pf-space-3) var(--pf-space-5); }
+.pf .ol-bar .ex-name { grid-area: name; font-size: var(--pf-text-22); }
+.pf .ol-bar-facts { grid-area: facts; display: flex; flex-wrap: wrap; gap: var(--pf-space-3) var(--pf-space-6); margin: 0; padding: 0; }
+.pf .ol-bar-facts > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: var(--pf-space-1); margin: 0; }
+.pf .ol-bar-facts dt { color: var(--pf-mut); font: 500 var(--pf-text-12) var(--pf-font-ui); }
+.pf .ol-bar-facts dd { margin: 0; color: var(--pf-fg); font: 400 min(calc(26px * var(--reading-scale, 1)), max(36px, 11vw))/1 var(--pf-font-wordmark); font-variant-numeric: tabular-nums; }
+.pf .ol-body { display: flex; flex-wrap: wrap; gap: var(--pf-space-3) var(--pf-space-4); align-items: center; }
+.pf .ol-body > .ex-main { flex: 1 1 calc(128px * var(--reading-scale, 1)); }
+.pf .ex-thumb { width: 64px; height: 64px; }
+.pf .ex-thumb .pf-shop-photo { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); min-height: 0; width: 64px; height: 64px; padding: 4px; overflow: hidden; background: transparent; box-sizing: border-box; }
+.pf .ex-thumb .pf-shop-photo img { width: 100%; height: 100%; max-width: 100%; max-height: 100%; object-fit: contain; }
+.pf .ex-thumb .pf-shop-photo .pf-shop-sprite { width: 36px; height: 36px; }
+.pf :is(.ol-body, .ex-wish) .ex-thumb, .pf :is(.ol-body, .ex-wish) .ex-thumb .pf-shop-photo { width: 96px; height: 96px; }
+.pf :is(.ol-body, .ex-wish) .ex-thumb .pf-shop-photo .pf-shop-sprite { width: 48px; height: 48px; }
+@media (min-width: 700px) {
+  .pf .ol-bar { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name facts"; }
+}
+@media (min-width: 1024px) {
+  .pf .ol-list > li.ex-order { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); column-gap: var(--pf-space-6); padding-inline: var(--pf-space-5); }
+  .pf .ex-order > .ol-bar { grid-column: 1 / -1; }
+  .pf .ex-order > .ex-flow { align-self: center; }
+}
+
+/* Wishlist: the sticker beside the name, then the price and Remove. Two sheets across on a wide screen. */
+.pf .ol-list > li.ex-wish { grid-template-columns: 96px minmax(0, 1fr); }
+.pf .ex-wish .ex-name { font-size: var(--pf-text-18); }
+.pf .ex-wish-price { grid-column: 1 / -1; display: grid; gap: var(--pf-space-1); margin: 0; align-self: end; }
+.pf .ex-wish-price .pf-shop-chip .pf-shop-amount { font: 400 min(calc(30px * var(--reading-scale, 1)), max(36px, 11vw))/1 var(--pf-font-wordmark); }
+.pf .ex-wish-action { grid-column: 1 / -1; align-self: end; }
+.pf .ex-wish-action form { display: contents; }
+.pf .ex-wish-action .ui-btn { width: 100%; }
+@media (max-width: 370px) {
+  .pf .ol-list > li.ex-wish { grid-template-columns: minmax(0, 1fr); }
+}
+@media (min-width: 560px) {
+  .pf .ol-list > li.ex-wish { grid-template-columns: 96px minmax(0, 1fr) auto; }
+  .pf .ex-wish > .ex-main { grid-column: 2 / -1; }
+  .pf .ex-wish-price { grid-column: 1 / 3; }
+  .pf .ex-wish-action { grid-column: 3; justify-self: end; }
+  .pf .ex-wish-action .ui-btn { width: auto; }
+}
+@media (min-width: 1024px) {
+  .pf .ol-wishlist { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pf .ol-wishlist > li { grid-template-rows: auto 1fr; }
+}
+.pf .ex-wish-lock { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-2); margin: var(--pf-space-2) 0 0; font-size: var(--pf-text-14); }
+.pf .ex-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-2) var(--pf-space-5); margin: 0 0 var(--pf-space-5); }
+.pf .ex-tools p { margin: 0; }
+.pf .ex-wish-price .ex-label { color: var(--pf-mut); font: 400 var(--pf-text-14) var(--pf-font-mono); }
+.pf .ex-wish .ex-label:first-child { font: 500 var(--pf-text-12) var(--pf-font-ui); }
+
+/* ---- The numbered steps: Placed, Packed, Shipped, Delivered ---- */
+.pf .ex-flow { display: grid; grid-template-columns: minmax(0, 1fr); list-style: none; margin: 0; padding: 0; }
+.pf .ex-flow-step { position: relative; align-content: start; display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 2px var(--pf-space-3); padding-bottom: var(--pf-space-4); }
+.pf .ex-flow-step:last-child { padding-bottom: 0; }
+.pf .ex-flow-step:not(:last-child)::after { content: ""; position: absolute; top: 34px; bottom: 2px; left: 15px; width: 2px; background: var(--pf-cell-off); }
+.pf .ex-flow-step[data-state="done"]:not(:last-child)::after { background: var(--pf-fg); }
+.pf .ex-flow-step .ex-node { grid-row: span 2; display: grid; place-items: center; width: 32px; height: 32px; box-sizing: border-box; border: var(--pf-bw-2) solid var(--pf-mut); color: var(--pf-mut); font: 600 var(--pf-text-14)/1 var(--pf-font-mono); }
+.pf .ex-flow-step .ex-node svg { width: 16px; height: 16px; }
+.pf .ex-flow-step[data-state="done"] .ex-node { border-color: var(--pf-fg); background: var(--pf-fg); color: var(--pf-paper); }
+.pf .ex-flow-step[data-state="done"] .ex-node svg { fill: var(--pf-paper); }
+.pf .ex-flow-step[data-state="active"] .ex-node { border-color: var(--pf-state); background: var(--pf-state); color: var(--pf-state-fg); }
+.pf .ex-flow-label { align-self: center; color: var(--pf-mut); font: 500 var(--pf-text-14) var(--pf-font-ui); }
+.pf .ex-flow-step[data-state="done"] .ex-flow-label { color: var(--pf-fg); }
+.pf .ex-flow-step[data-state="active"] .ex-flow-label { color: var(--pf-paper-title); font-weight: 700; }
+.pf .ex-flow-note { margin: 0; max-width: 34ch; color: var(--pf-mut); font: 400 var(--pf-text-14) var(--pf-font-mono); font-variant-numeric: tabular-nums; }
+.pf .ex-flow-step[data-state="todo"] .ex-flow-note { opacity: 0.7; }
+@media (min-width: 700px) {
+  .pf .ex-flow { grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); }
+  .pf .ex-flow-step { grid-template-columns: minmax(0, 1fr); justify-items: start; gap: var(--pf-space-3); padding: 0 var(--pf-space-4) 0 0; }
+  .pf .ex-flow-step .ex-node { grid-row: auto; }
+  .pf .ex-flow-step:not(:last-child)::after { top: 15px; bottom: auto; left: 42px; right: 8px; width: auto; height: 2px; }
+  .pf .ex-flow-label { align-self: start; }
+}
+
+/* The compact steps in the list: always across, the number and the word under it, no dates. */
+.pf .ex-flow[data-compact] { grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(70px * var(--reading-scale, 1))), 1fr)); row-gap: var(--pf-space-3); }
+.pf .ex-flow[data-compact] .ex-flow-step { grid-template-columns: minmax(0, 1fr); justify-items: start; gap: var(--pf-space-2); padding: 0 var(--pf-space-2) 0 0; }
+.pf .ex-flow[data-compact] .ex-node { grid-row: auto; width: 28px; height: 28px; }
+.pf .ex-flow[data-compact] .ex-flow-step:not(:last-child)::after { top: 13px; bottom: auto; left: 34px; right: 6px; width: auto; height: 2px; }
+.pf .ex-flow[data-compact] .ex-flow-label { align-self: start; font-size: var(--pf-text-12); overflow-wrap: anywhere; }
+/* Narrow phones: two across, so no word is split. */
+@media (max-width: 370px) {
+  .pf .ex-flow[data-compact] { grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(104px * var(--reading-scale, 1))), 1fr)); }
+  .pf .ex-flow[data-compact] .ex-flow-step::after { content: none; }
+}
+
+/* ---- Order page ---- */
+.pf .ol-detail { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-5); }
+.pf .ol-detail > .pf-crumbs { margin: 0; }
+.pf .ol-head { display: grid; gap: var(--pf-space-4); min-width: 0; }
+.pf .ol-head-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-2) var(--pf-space-4); }
+.pf .ol-head h1.pf-z-title { margin: 0; }
+.pf .ol-head .ol-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: var(--pf-space-4); margin: 0; }
+.pf .ol-head .ol-facts .ui-metric { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: var(--pf-space-2); min-width: 0; padding: var(--pf-space-4) var(--pf-space-5); }
+.pf .ol-head .ol-facts .pf-z-figure { display: block; }
+.pf .ol-head .ol-facts .ol-tracking .ui-metric-value { font-size: var(--pf-text-18); overflow-wrap: anywhere; }
+.pf .ol-head .ol-facts .ui-metric-hint { order: -1; }
+.pf .ol-section { min-width: 0; padding: var(--pf-space-4) var(--pf-space-5) var(--pf-space-5); }
+.pf .ol-section h2 { margin: 0 0 var(--pf-space-4); }
+.pf .ol-section .ex-closed { margin: var(--pf-space-4) 0 0; color: var(--pf-mut); font-size: var(--pf-text-14); }
+.pf .ol-lines :is(th, td) { vertical-align: middle; }
+.pf .ol-lines tbody th { border: 0; padding: var(--pf-space-3); text-align: start; font: 400 var(--pf-text-16) var(--pf-font-ui); }
+.pf .ol-lines td { padding: var(--pf-space-3); }
+.pf .ol-line-item { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-3); }
+.pf .ol-line-item .ex-thumb { flex: none; }
+.pf .ol-line-item a { display: inline-flex; align-items: center; min-width: 0; min-height: var(--pf-control); color: var(--pf-link); overflow-wrap: anywhere; }
+.pf .ol-lines .ol-right { text-align: right; white-space: nowrap; font-family: var(--pf-font-mono); font-variant-numeric: tabular-nums; }
+@media (max-width: 370px) {
+  .pf .ol-lines :is(th, td) { padding-inline: var(--pf-space-2); }
+}

@@ -1,3 +1,4 @@
+import { Checkbox, Field, Input } from "@/components/ui/Field";
 import { usdToOre } from "@/lib/platform/funding";
 import { USD_PER_TEN_ORE } from "@/lib/platform/review";
 import "./funding.css";
@@ -7,20 +8,10 @@ import "./funding.css";
 export function HardwareFunding() {
   return (
     <div className="pf-fund">
-      <label className="pf-fund-check">
-        <input type="checkbox" disabled aria-describedby="fund-status" />
-        I need funding for parts and shipping
-      </label>
-      <div className="pf-fund-field">
-        <label htmlFor="fund-amount">Amount in dollars</label>
-        <div className="pf-fund-money">
-          <span aria-hidden="true">$</span>
-          <input id="fund-amount" className="pf-input pf-fund-input" type="number" inputMode="decimal" min={0} step={0.01} disabled aria-describedby="fund-ore fund-status" />
-        </div>
-        <p className="pf-fund-ore" id="fund-ore">
-          {usdToOre(0)} Ore at the current rate (10 Ore = ${USD_PER_TEN_ORE.toFixed(2)}). Amounts round up to a whole Ore.
-        </p>
-      </div>
+      <Checkbox label="I need funding for parts and shipping" disabled aria-describedby="fund-status" />
+      <Field label="Amount in dollars" id="fund-amount" hint={`${usdToOre(0)} Ore at the current rate (10 Ore = $${USD_PER_TEN_ORE.toFixed(2)}). Amounts round up to a whole Ore.`}>
+        <Input className="pf-fund-input" type="number" inputMode="decimal" min={0} step={0.01} disabled aria-describedby="fund-status" />
+      </Field>
       <p className="pf-fund-rules">
         If your ship is approved, this amount is taken from your Ore payout for that ship and sent to you as parts through a
         fulfilment order. It can&apos;t be more than what that ship earns.

@@ -1,16 +1,17 @@
 import Image from "next/image";
 import Link from "next/link";
+import { Status } from "@/components/ui/Status";
 import { hoursOfWork, lockFor, priceFor, type ShopItem, type TrackHours } from "@/lib/platform/shop";
 import { formatDiscount } from "@/lib/platform/progress";
 import { trackSlug } from "@/lib/platform/tracks";
 import "./shop.css";
 
-// The product photo, or a pixel sprite for items that have none, on a quiet panel. The name sits beside it, so it is decoration.
+// The product photo, or a pixel sprite for items that have none; the large photo on an item page is the zine's cut-out sticker. The name sits beside it, so it is decoration.
 export function ShopPhoto({ item, large = false }: Readonly<{ item: ShopItem; large?: boolean }>) {
   return (
     <div className={["pf-shop-photo", large ? "pf-shop-photo-lg" : "", item.logo ? `pf-shop-logo pf-shop-logo-${item.logo}` : ""].filter(Boolean).join(" ")}>
       <Image
-        className={item.icon ? "pf-shop-sprite" : undefined}
+        className={item.icon ? "pf-shop-sprite" : large && !item.logo ? "pf-z-sticker" : undefined}
         src={item.photo}
         alt=""
         width={item.width}
@@ -22,7 +23,7 @@ export function ShopPhoto({ item, large = false }: Readonly<{ item: ShopItem; la
   );
 }
 
-// An item's tags: the tracks it relates to, each with the track's colour, or General for everyone.
+// An item's tags: the tracks it relates to, each with the track's colour, or General for everyone. Plain text, not badges.
 export function ShopTags({ item, max }: Readonly<{ item: ShopItem; max?: number }>) {
   const shown = max ? item.tracks.slice(0, max) : item.tracks;
   const more = item.tracks.length - shown.length;
@@ -43,8 +44,8 @@ export function ShopTags({ item, max }: Readonly<{ item: ShopItem; max?: number 
   );
 }
 
-// The Ore price: the Ore gem, the price after your level discount (the price before it struck through when you have one) and a
-// plain-spoken sr-only reading. A bordered box, not a button: the whole card is the link.
+// The Ore price, the same everywhere (card, item page, wishlist): the Ore gem, the price after your level discount in the mono face
+// and, when you have a discount, the price before it struck through. "Ore" is spoken. No box: the card or row around it is the frame.
 export function OrePrice({ base, final, large = false }: Readonly<{ base: number; final: number; large?: boolean }>) {
   const discounted = final < base;
   return (
@@ -61,43 +62,46 @@ export function OrePrice({ base, final, large = false }: Readonly<{ base: number
           </>
         ) : null}
         <b className="pf-shop-amount">{final.toLocaleString("en-GB")}</b>
-        <span className="pf-sr"> Ore</span>
+        <span className="pf-shop-currency"> Ore</span>
       </span>
     </span>
   );
 }
 
-// One item as a card with one anatomy and one height: the photo with its Limited and lock badges, the kind, the name (two lines
-// reserved), one line of tags, the price row (Ore price chip and the level discount) and the hours of work. The whole card is the
-// link. The grid stretches every card in a row to the same height.
 export function ShopCard({ item, approved }: Readonly<{ item: ShopItem; approved: TrackHours }>) {
   const price = priceFor(item, approved);
   const lock = lockFor(item, approved);
   return (
-    <div className="pf-card pf-shop-card" data-locked={lock ? "true" : undefined}>
+    <div className="pf-shop-card pf-paper" data-locked={lock ? "true" : undefined}>
       <Link className="pf-shop-link" href={`/dashboard/shop/${item.id}`}>
         <div className="pf-shop-cover">
           <ShopPhoto item={item} />
           {item.limited || lock ? (
             <span className="pf-shop-badges">
-              {item.limited ? <span className="pf-shop-badge">Limited</span> : null}
-              {lock ? (
-                <span className="pf-shop-badge">
-                  Needs {lock.track} LV.{lock.level}
-                </span>
-              ) : null}
+              {item.limited ? <Status status="limited" /> : null}
+              {lock ? <Status status="locked" /> : null}
             </span>
           ) : null}
         </div>
         <div className="pf-shop-body">
           <span className="pf-shop-kind">{item.kind}</span>
           <h3 className="pf-shop-name">{item.name}</h3>
-          <ShopTags item={item} max={2} />
+          {lock ? (
+            <span className="pf-shop-need">
+              Needs {lock.track} LV.{lock.level}
+            </span>
+          ) : null}
+          <ShopTags item={item} />
           <span className="pf-shop-price-row">
             <OrePrice base={price.base} final={price.final} />
             {price.final < price.base ? <span className="pf-shop-off">−{formatDiscount(price.percent)}</span> : null}
           </span>
-          <span className="pf-shop-hours">{hoursOfWork(price.final)} H of work</span>
+          <span className="pf-shop-foot">
+            <span className="pf-shop-hours">{hoursOfWork(price.final)} H of work</span>
+            <span className="pf-shop-go" aria-hidden="true">
+              &rarr;
+            </span>
+          </span>
         </div>
       </Link>
     </div>

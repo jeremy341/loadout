@@ -10,7 +10,15 @@ import {
   checkOpenIdeaLimit,
   checkVoteValue,
   IDEA_BODY_MAX,
+  IDEA_BODY_MAX_WORDS,
+  clampWords,
+  countWords,
   ideaScore,
+  ideaVoteTotals,
+  IDEA_QUERY_MAX,
+  normalizeIdeaQuery,
+  parseIdeaSort,
+  IDEA_SORTS,
   MAX_OPEN_IDEAS,
   rankIdeas,
 } from "./ideas";
@@ -18,7 +26,7 @@ import {
 const body = "I would like a tool that counts the hours on a shared build.";
 
 describe("checkIdeaDraft", () => {
-  test("a title of 3 to 80 and a body of 20 to 1000 pass", () => {
+  test("a title of 3 to 80 and a body of 20 characters to 200 words pass", () => {
     const result = checkIdeaDraft({ title: "  Hour counter  ", body });
     expect(result).toEqual({ ok: true, title: "Hour counter", body });
   });
@@ -29,6 +37,11 @@ describe("checkIdeaDraft", () => {
   test("long titles and bodies are refused", () => {
     expect(checkIdeaDraft({ title: "a".repeat(81), body }).ok).toBe(false);
     expect(checkIdeaDraft({ title: "Hour counter", body: "b".repeat(IDEA_BODY_MAX + 1) }).ok).toBe(false);
+    expect(checkIdeaDraft({ title: "Hour counter", body: "word ".repeat(IDEA_BODY_MAX_WORDS) }).ok).toBe(true);
+    expect(checkIdeaDraft({ title: "Hour counter", body: "word ".repeat(IDEA_BODY_MAX_WORDS + 1) }).ok).toBe(false);
+    expect(countWords("  two\n\nwords ")).toBe(2);
+    expect(clampWords("one two\nthree four", 3)).toBe("one two\nthree");
+    expect(clampWords("one two ", 3)).toBe("one two ");
   });
   test("the title stays on one line", () => {
     const result = checkIdeaDraft({ title: "Hour\ncounter", body });
@@ -58,6 +71,39 @@ describe("votes", () => {
     expect(ideaScore([1, 1, -1, 1])).toBe(2);
     expect(ideaScore([])).toBe(0);
     expect(ideaScore([5, -9])).toBe(0);
+  });
+  test("the vote breakdown matches the score formula", () => {
+    expect(ideaVoteTotals([1, 1, -1, 1])).toEqual({ score: 2, up: 3, down: 1, count: 4 });
+    expect(ideaVoteTotals([])).toEqual({ score: 0, up: 0, down: 0, count: 0 });
+  });
+});
+
+describe("idea search and sort", () => {
+  test("search trims and collapses whitespace, removes controls, and has a fixed maximum", () => {
+    expect(normalizeIdeaQuery("  tool\n  for\tbuilders  ")).toBe("tool for builders");
+    expect(normalizeIdeaQuery(`x${"x".repeat(IDEA_QUERY_MAX)}`)).toHaveLength(IDEA_QUERY_MAX);
+    expect(normalizeIdeaQuery(["not a scalar query"])).toBe("");
+  });
+
+  test("unknown sort values safely use Top", () => {
+    expect(IDEA_SORTS).toEqual(["top", "new", "controversial"]);
+    expect(parseIdeaSort("new")).toBe("new");
+    expect(parseIdeaSort("random")).toBe("top");
+  });
+
+  test("Top, New, and Controversial have stable ordering rules", () => {
+    const old = new Date("2026-11-01T00:00:00Z");
+    const newer = new Date("2026-11-10T00:00:00Z");
+    const newest = new Date("2026-11-20T00:00:00Z");
+    const input = [
+      { id: "a", score: 2, voteCount: 8, createdAt: old },
+      { id: "b", score: 0, voteCount: 8, createdAt: newer },
+      { id: "c", score: -1, voteCount: 5, createdAt: newest },
+      { id: "d", score: 2, voteCount: 6, createdAt: old },
+    ];
+    expect(rankIdeas(input, "top").map((idea) => idea.id)).toEqual(["a", "d", "b", "c"]);
+    expect(rankIdeas(input, "new").map((idea) => idea.id)).toEqual(["c", "b", "a", "d"]);
+    expect(rankIdeas(input, "controversial").map((idea) => idea.id)).toEqual(["b", "a", "d", "c"]);
   });
 });
 

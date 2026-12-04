@@ -1,6 +1,10 @@
 "use client";
 
-import { useActionState, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useActionState, useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { ActionBar } from "@/components/ui/ActionBar";
+import { Button } from "@/components/ui/Button";
+import { Callout } from "@/components/ui/Callout";
+import { Field, Textarea } from "@/components/ui/Field";
 import type { FormState } from "@/lib/platform/actions";
 import { equipTool } from "@/lib/platform/profile-actions";
 import { USE_NOTE_MAX } from "@/lib/platform/toolbelt";
@@ -22,9 +26,6 @@ export function ToolStep({
 }: Readonly<{ projectId: string; tool: FinderTool; onCancel: () => void; onDone: (toolId: string) => void }>) {
   const [state, action, pending] = useActionState(equipTool, idle);
   const [note, setNote] = useState("");
-  const noteId = useId();
-  const hintId = useId();
-  const errorId = useId();
   const noteField = useRef<HTMLTextAreaElement>(null);
   const box = useRef<HTMLFormElement>(null);
 
@@ -45,8 +46,8 @@ export function ToolStep({
   useEffect(() => {
     if (!noteError) return;
     noteField.current?.focus({ preventScroll: true });
-    document.getElementById(errorId)?.scrollIntoView({ block: "nearest" });
-  }, [noteError, errorId, state]);
+    noteField.current?.scrollIntoView({ block: "nearest" });
+  }, [noteError, state]);
 
   const onKeyDown = (event: KeyboardEvent<HTMLFormElement>) => {
     if (event.key === "Escape") {
@@ -76,32 +77,22 @@ export function ToolStep({
         <span>Used by {tool.usedBy}</span>
         {tool.repoHost ? <span>{tool.repoHost}</span> : null}
       </p>
-      {generalError ? <p className="pf-error pf-belt-alert" role="alert">{generalError}</p> : null}
-      <div className="pf-field">
-        <label htmlFor={noteId}>How does your project use it?</label>
-        <span className="pf-hint" id={hintId}>
-          {NOTE_EXAMPLE} <span className="pf-belt-counter">{note.length} of {USE_NOTE_MAX}</span>
-        </span>
-        <textarea
-          id={noteId}
-          ref={noteField}
-          name="note"
-          className="pf-textarea"
-          rows={3}
-          maxLength={USE_NOTE_MAX}
-          value={note}
-          onChange={(event) => setNote(event.target.value)}
-          aria-describedby={noteError ? `${hintId} ${errorId}` : hintId}
-          aria-invalid={noteError ? true : undefined}
-        />
-        {noteError ? <p className="pf-error" id={errorId}>{noteError}</p> : null}
-      </div>
-      <div className="pf-belt-step-actions">
-        <button type="submit" className="pf-btn pri" disabled={pending}>
-          {pending ? "Saving" : "Equip tool"}
-        </button>
-        <button type="button" className="pf-btn" onClick={onCancel}>Cancel</button>
-      </div>
+      {generalError ? <Callout tone="error" live title="Not equipped">{generalError}</Callout> : null}
+      <Field
+        label="How does your project use it?"
+        hint={
+          <>
+            {NOTE_EXAMPLE} <span className="pf-belt-counter">{note.length} of {USE_NOTE_MAX}</span>
+          </>
+        }
+        error={noteError}
+      >
+        <Textarea ref={noteField} name="note" rows={3} maxLength={USE_NOTE_MAX} value={note} onChange={(event) => setNote(event.target.value)} />
+      </Field>
+      <ActionBar>
+        <Button type="button" onClick={onCancel}>Cancel</Button>
+        <Button type="submit" variant="primary" loading={pending} loadingLabel="Saving">Equip tool</Button>
+      </ActionBar>
     </form>
   );
 }

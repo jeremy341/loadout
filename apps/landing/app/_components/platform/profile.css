@@ -1,6 +1,5 @@
-/* Profile screens (pf-prof-*) and the account control (pf-account-*). Existing tokens only: the colours, fonts, square corners
-   and hard shadows come from platform.css, and nothing here animates. The ID plate and the dashed free pin slots are the two
-   marks that make a profile recognisable without its nav. */
+/* The account control (pf-account-*), the shared internal tabs and Toolbelt rows (pf-prof-*, used by the project page and Explore) and the
+   profile page itself (pf-pr-*, pf-sp-*: identity, text tabs, Track levels, projects grid, tools). Tokens only; nothing here animates. */
 
 /* ---- Account control in the top bar ---- */
 .pf .pf-account { position: relative; flex: none; }
@@ -24,9 +23,7 @@
   min-height: 44px;
   padding: 0 16px;
   color: var(--pf-fg);
-  font: 700 1em var(--font-pixel), monospace;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font: 600 var(--pf-text-16) var(--pf-font-ui);
   text-decoration: none;
 }
 .pf .pf-account-menu a:hover { text-decoration: underline; text-underline-offset: 4px; }
@@ -37,40 +34,6 @@ html[data-larger-controls="true"] .pf :is(.pf-account-menu a, .pf-prof-handle, .
 
 /* ---- Frame ---- */
 .pf .pf-prof-saved { margin: 0; }
-
-/* ---- Header: one wide band (identity left, stats right, pins under) ---- */
-.pf .pf-prof-head { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px 32px; align-items: center; margin: 0 0 28px; padding: 0 0 24px; border-bottom: 1px solid var(--pf-fg); }
-.pf .pf-prof-id { display: flex; align-items: center; gap: 20px; min-width: 0; }
-.pf .pf-prof-plate {
-  position: relative;
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 96px;
-  height: 96px;
-  overflow: hidden;
-  border: 1px solid var(--pf-fg);
-  background: var(--pf-panel);
-  box-shadow: 3px 3px 0 var(--pf-edge);
-}
-.pf .pf-prof-plate-letter { padding-bottom: 10px; font: 400 3em/1 var(--font-display), monospace; color: var(--pf-fg); }
-.pf .pf-prof-plate-strip { position: absolute; inset: auto 0 0 0; height: 8px; background: var(--tk, var(--pf-rule)); }
-.pf .pf-prof-who { display: grid; gap: 8px; justify-items: start; min-width: 0; }
-.pf .pf-prof-who .pf-prof-h1 { margin: 0; font-size: clamp(1.5em, 5vw, 2.25em); overflow-wrap: anywhere; }
-.pf .pf-prof-h1-solo { margin: 0 0 24px; }
-.pf .pf-prof-who .pf-project-lead { overflow-wrap: anywhere; }
-.pf .pf-prof-stats { display: flex; flex-wrap: wrap; gap: 14px 0; margin: 0; padding: 0; border: 0; background: none; }
-.pf .pf-prof-stats > div { display: grid; gap: 4px; min-width: 0; align-content: start; padding: 0 24px; border-left: 1px solid var(--pf-rule); }
-.pf .pf-prof-stats > div:first-child { padding-left: 0; border-left: 0; }
-.pf .pf-prof-stats > div:last-child { padding-right: 0; }
-.pf .pf-prof-stats dt { font: 400 12px var(--font-dot), monospace; letter-spacing: 0.14em; text-transform: uppercase; color: var(--pf-mut); }
-.pf .pf-prof-stats dd { margin: 0; display: grid; gap: 2px; font: 700 1.25em/1.1 var(--font-pixel), monospace; text-transform: uppercase; overflow-wrap: anywhere; }
-.pf .pf-prof-ore-pending { font: 400 0.7em var(--font-ui), monospace; text-transform: none; color: var(--pf-mut); }
-.pf .pf-prof-top::before { content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 8px; background: var(--tk); }
-@media (min-width: 900px) {
-  .pf .pf-prof-head { grid-template-columns: minmax(0, 1fr) auto; }
-  .pf .pf-prof-stats { justify-content: flex-end; }
-}
 
 /* ---- Internal tabs ---- */
 .pf .pf-prof-tablist { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 24px; }
@@ -83,36 +46,30 @@ html[data-larger-controls="true"] .pf :is(.pf-account-menu a, .pf-prof-handle, .
   border: 1px solid var(--pf-fg);
   background: transparent;
   color: var(--pf-fg);
-  font: 700 1em var(--font-pixel), monospace;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font: 600 var(--pf-text-16) var(--pf-font-ui);
   cursor: pointer;
 }
 .pf .pf-prof-tab:hover { border-color: var(--pf-link); }
 .pf .pf-prof-tab[aria-selected="true"] { background: var(--pf-ln); border-color: var(--pf-link); color: var(--pf-link); text-decoration: underline; text-underline-offset: 5px; }
-.pf .pf-prof-tab:focus-visible { outline: 2px solid var(--pf-focus); outline-offset: 3px; }
-.pf .pf-prof-n { font: 400 0.8em var(--font-dot), monospace; opacity: 0.85; }
+.pf .pf-prof-n { font: 400 var(--pf-text-14) var(--pf-font-mono); opacity: 0.85; }
 .pf .pf-prof-panel:focus-visible { outline: 2px solid var(--pf-focus); outline-offset: 6px; }
 html[data-larger-controls="true"] .pf .pf-prof-tab { min-height: 48px; }
 .pf .pf-prof-live { margin: 0 0 8px; }
 .pf .pf-prof-live:empty { margin: 0; }
 .pf .pf-prof-pinform { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.pf .pf-prof-btn { padding: 0 14px; font-size: 0.875em; }
+.pf .pf-prof-btn { padding: 0 14px; font-size: var(--pf-text-14); }
 .pf .pf-prof-btn[aria-disabled="true"] { opacity: 0.6; cursor: not-allowed; }
-.pf .pf-prof-pinform .pf-hint { font-size: 0.8125em; }
+.pf .pf-prof-pinform .pf-hint { font-size: var(--pf-text-14); }
 
 /* ---- Toolbelt on a profile ---- */
 .pf .pf-prof-tools { margin: 0; padding: 0; list-style: none; display: grid; gap: 14px; }
-.pf .pf-prof-tool-title { font: 700 1em var(--font-pixel), monospace; text-transform: uppercase; }
-.pf .pf-prof-note-line { margin: 4px 0 0; font-size: 0.875em; color: var(--pf-mut); overflow-wrap: anywhere; }
+.pf .pf-prof-tool-title { font: 600 var(--pf-text-16) var(--pf-font-ui); }
+.pf .pf-prof-note-line { margin: 4px 0 0; font-size: var(--pf-text-14); color: var(--pf-mut); overflow-wrap: anywhere; }
 .pf .pf-prof-handles { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 16px; }
 .pf .pf-prof-handle { display: inline-flex; align-items: center; min-height: 44px; }
 
 /* ---- Edit profile dialog ---- */
 .pf .pf-prof-count { white-space: nowrap; }
-.pf .pf-project-foot > span:last-child { flex: none; }
-.pf .pf-facts-account .pf-fact-wide { grid-column: 1 / -1; }
-.pf .pf-fact-link { font: 600 0.5em var(--font-ui), monospace; letter-spacing: 0; text-transform: none; }
 .pf .pf-pin-glyph { flex: none; }
 
 /* The underlined tab row (the project page): one slim line of tabs, scrolls sideways on a phone and never wraps. */
@@ -123,57 +80,101 @@ html[data-larger-controls="true"] .pf .pf-prof-tab { min-height: 48px; }
 .pf svg.pf-pin-glyph { width: 14px; height: 14px; max-width: 14px; flex: none; }
 .pf .pf-prof-pinform .pf-btn { width: auto; flex-direction: row; display: inline-flex; align-items: center; gap: 8px; }
 
-/* ---- Profile copied from Stasis (pf-sp-*): two columns of flat cards. Left 320px from 1024px, the cards stack below. ---- */
-.pf .pf-sp { display: flex; flex-direction: column; gap: 40px; }
-.pf .pf-sp-left { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
-.pf .pf-sp-right { display: flex; flex-direction: column; gap: 48px; flex: 1; min-width: 0; }
-@media (min-width: 1024px) {
-  .pf .pf-sp { flex-direction: row; align-items: flex-start; }
-  .pf .pf-sp-left { width: 320px; flex: none; }
-}
-.pf .pf-sp-card { min-width: 0; padding: 24px; border: 2px solid var(--pf-rule); background: var(--pf-panel); }
-.pf .pf-sp-card h2 { margin: 0 0 16px; font: 700 1.5em/1.1 var(--font-pixel), monospace; text-transform: uppercase; color: var(--pf-link); overflow-wrap: anywhere; }
-.pf .pf-sp-empty { margin: 0; color: var(--pf-mut); font-size: 0.875em; }
+/* ---- Profile page ---- */
+.pf .pf-pr { display: grid; gap: var(--pf-space-5); min-width: 0; }
+.pf .pf-pr > .pf-crumbs { margin: 0; }
+.pf .pf-prof-h1-solo { margin: 0; }
+.pf .pf-pr-next-title { margin: 0 0 var(--pf-space-2); font: 600 var(--pf-text-18)/1.3 var(--pf-font-ui); }
+.pf .pf-pr-next p { margin: 0 0 var(--pf-space-3); }
 
-/* profile card */
-.pf .pf-sp-profile { text-align: center; }
-.pf .pf-sp-plate { position: relative; display: grid; place-items: center; width: 160px; height: 160px; margin: 0 auto 16px; overflow: hidden; border: 2px solid var(--tk, var(--pf-link)); background: var(--pf-bg); }
+/* Identity: one sheet. The picture is a sticker, the handle a page title, and the Ore balance stands beside them as a figure. */
+.pf .pf-sp-profile { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: var(--pf-space-5); align-items: start; padding: var(--pf-space-5); }
+.pf .pf-sp-plate { position: relative; display: grid; place-items: center; width: 128px; height: 128px; overflow: hidden; box-sizing: border-box; border: 6px solid var(--pf-sticker-edge); border-bottom: 12px solid var(--tk, var(--pf-sticker-edge)); background: var(--pf-paper-sunk); rotate: -2deg; filter: var(--pf-paper-shadow); }
 .pf .pf-sp-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.pf .pf-sp-plate-letter { padding-bottom: 14px; font: 400 4.5em/1 var(--font-display), monospace; color: var(--pf-fg); }
-.pf .pf-sp-plate-strip { position: absolute; inset: auto 0 0 0; height: 12px; background: var(--tk, var(--pf-rule)); }
-.pf .pf-sp-name { margin: 0 0 12px; font: 700 1.5em/1.15 var(--font-pixel), monospace; text-transform: uppercase; color: var(--pf-link); overflow-wrap: anywhere; }
-.pf .pf-sp-bio { margin: 0 0 16px; font-size: 0.875em; overflow-wrap: anywhere; }
-.pf .pf-sp-ore { margin: 0 0 16px; }
-.pf .pf-sp-ore-line { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 4px 8px; margin: 0; }
-.pf .pf-sp-ore-figure { font: 700 2em/1 var(--font-pixel), monospace; color: var(--pf-link); }
-.pf .pf-sp-ore-label { font: 400 12px var(--font-dot), monospace; letter-spacing: 0.1em; text-transform: uppercase; color: var(--pf-mut); }
-.pf .pf-sp-pending { margin: 4px 0 0; font-size: 0.8125em; color: var(--pf-mut); }
-/* track levels card */
-.pf .pf-sp-levels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
-@media (max-width: 639px) { .pf .pf-sp-levels { grid-template-columns: minmax(0, 1fr); } }
-.pf .pf-sp-level { display: grid; grid-template-columns: 16px 1fr; gap: 4px 12px; align-items: center; padding: 12px; border: 1px solid var(--pf-rule); background: var(--pf-bg); }
-.pf .pf-sp-level-swatch { grid-row: 1 / span 3; align-self: start; width: 16px; height: 16px; background: var(--tk); }
-.pf .pf-sp-level-name { font: 700 1em var(--font-pixel), monospace; text-transform: uppercase; color: var(--pf-link); }
-.pf .pf-sp-level-lv { font: 700 0.875em var(--font-pixel), monospace; text-transform: uppercase; }
-.pf .pf-sp-level-hours { font-size: 0.8125em; color: var(--pf-mut); }
-.pf .pf-sp-actions { display: flex; flex-direction: column; gap: 8px; }
-.pf .pf-sp-btn { width: 100%; justify-content: center; }
-.pf .pf-sp-actions .pf-btn { flex-direction: row; display: inline-flex; align-items: center; }
+.pf .pf-sp-plate-letter { font: 400 var(--pf-text-36)/1 var(--pf-font-display); color: var(--pf-fg); }
+.pf .pf-sp-who { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-2); justify-items: start; align-content: start; min-width: 0; }
+.pf .pf-sp-who .pf-sp-name { margin: 0; }
+.pf .pf-sp-bio { max-width: 56ch; margin: 0; color: var(--pf-mut); overflow-wrap: anywhere; }
+.pf .pf-sp-counts { display: flex; flex-wrap: wrap; gap: 0 var(--pf-space-4); margin: 0; color: var(--pf-mut); font: 400 var(--pf-text-14) var(--pf-font-mono); }
+.pf .pf-sp-counts span + span::before { content: "\00b7"; margin-right: var(--pf-space-4); }
+.pf .pf-sp-ore { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--pf-space-3); align-items: center; box-sizing: border-box; max-width: 100%; padding: var(--pf-space-3) var(--pf-space-4); background: var(--pf-paper-sunk); }
+.pf .pf-sp-ore-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--pf-space-2); margin: 0; min-width: 0; }
+.pf .pf-sp-ore .pf-sp-ore-figure { font-variant-numeric: tabular-nums; }
+.pf .pf-sp-pending { grid-column: 1 / -1; margin: var(--pf-space-1) 0 0; color: var(--pf-mut); font-size: var(--pf-text-14); }
+.pf .pf-sp-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-2) var(--pf-space-3); margin-top: var(--pf-space-2); }
+.pf .pf-rel { display: contents; }
+.pf .pf-rel-note { margin: 0; color: var(--pf-mut); }
+.pf .pf-rel-msg { flex-basis: 100%; margin: 0; }
+@media (min-width: 1100px) {
+  .pf .pf-sp-who { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name ore" "bio ore" "counts ore" "actions actions"; column-gap: var(--pf-space-5); }
+  .pf .pf-sp-name { grid-area: name; }
+  .pf .pf-sp-bio { grid-area: bio; }
+  .pf .pf-sp-counts { grid-area: counts; }
+  .pf .pf-sp-ore { grid-area: ore; align-self: start; min-width: 220px; padding: var(--pf-space-4) var(--pf-space-5); }
+  .pf .pf-sp-actions { grid-area: actions; }
+}
+@media (max-width: 560px) {
+  .pf .pf-sp-profile { grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-4); padding: var(--pf-space-4); }
+  .pf .pf-sp-plate { width: 96px; height: 96px; }
+}
+@media (forced-colors: active), (prefers-contrast: more) {
+  .pf .pf-sp-plate { rotate: none; filter: none; border-color: CanvasText; }
+}
+html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .pf .pf-sp-plate { rotate: none; filter: none; border: var(--pf-bw-1) solid currentColor; }
 
-/* projects */
-.pf .pf-sp-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin: 0; padding: 0; list-style: none; }
-@media (min-width: 640px) {
-  .pf .pf-sp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-@media (min-width: 1280px) {
-  .pf .pf-sp-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
+/* The four views: the shared text tabs. Only the open view is rendered. */
+.pf .pf-pr-panel { display: grid; gap: var(--pf-space-6); min-width: 0; }
+.pf .pf-pr-section { min-width: 0; }
+.pf .pf-pr-section > h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--pf-space-2); margin: 0 0 var(--pf-space-4); }
+.pf .pf-pr-section.pf-paper { padding: var(--pf-space-4) var(--pf-space-5) var(--pf-space-5); }
+.pf .pf-pr-next { padding: var(--pf-space-4); }
+.pf .pf-pr-next-title { color: var(--pf-paper-title); font-family: var(--pf-font-display); }
+.pf .pf-pr-count { color: var(--pf-mut); font: 400 var(--pf-text-14) var(--pf-font-mono); font-variant-numeric: tabular-nums; }
+.pf .pf-pr-more { margin: var(--pf-space-4) 0 0; }
+.pf .pf-pr-section .pf-empty { margin: 0; }
+.pf .pf-pr-section.pf-paper .pf-empty { border: 0; background: var(--pf-paper-sunk); }
+
+/* Track levels: one stat sheet per track. A thin bar in the track colour shows the way to the next level. */
+.pf .pf-sp-levels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: var(--pf-space-4); margin: 0; padding: 0; list-style: none; }
+.pf .pf-sp-level { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: start; align-items: center; gap: var(--pf-space-2) var(--pf-space-3); min-width: 0; padding: var(--pf-space-4); }
+.pf .pf-sp-level > :not(.pf-z-icon, .pf-sp-level-name) { grid-column: 1 / -1; }
+.pf .pf-sp-level-name { color: var(--pf-fg); font: 600 var(--pf-text-16)/1.3 var(--pf-font-display); overflow-wrap: anywhere; }
+.pf .pf-sp-level .pf-sp-level-lv { margin-top: var(--pf-space-1); }
+.pf .pf-sp-level-hours { font-variant-numeric: tabular-nums; }
+.pf .pf-sp-level-bar { display: block; height: 8px; background: var(--pf-cell-off); }
+.pf .pf-sp-level-bar > span { display: block; height: 100%; background: var(--tk, var(--pf-link)); }
+/* Two or four across, never three and one: beside the sidebar from 900px the column only takes two until 1024px. */
+@media (min-width: 700px) { .pf .pf-sp-levels { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 900px) { .pf .pf-sp-levels { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1024px) { .pf .pf-sp-levels { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+/* Projects: a grid of whole-card links. The response to a pointer or the keyboard is the title underline, a focus ring and the arrow,
+   never a lift. */
+.pf .pf-sp-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-4); margin: 0; padding: 0; list-style: none; }
+@media (min-width: 640px) { .pf .pf-sp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1080px) { .pf .pf-sp-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .pf .pf-sp-grid > li { display: flex; min-width: 0; }
-.pf .pf-sp-project { display: flex; flex: 1; flex-direction: column; min-width: 0; border: 1px solid var(--pf-rule); background: var(--pf-bg); color: var(--pf-fg); text-decoration: none; }
-.pf a.pf-sp-project:hover { border-color: var(--pf-link); }
-.pf a.pf-sp-project:focus-visible { outline: 2px solid var(--pf-focus); outline-offset: 2px; }
-.pf .pf-sp-project-body { display: flex; flex-direction: column; flex: 1; gap: 8px; padding: 16px; min-width: 0; }
-.pf .pf-sp-project-title { font: 700 0.875em/1.2 var(--font-pixel), monospace; text-transform: uppercase; color: var(--pf-link); overflow-wrap: anywhere; }
-.pf .pf-sp-project-text { font-size: 0.875em; overflow-wrap: anywhere; }
-.pf .pf-sp-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: auto; padding-top: 4px; }
-.pf .pf-sp-tag { padding: 2px 8px; border: 1px solid var(--pf-rule); background: var(--pf-panel); font: 400 12px var(--font-dot), monospace; letter-spacing: 0.06em; text-transform: uppercase; }
+.pf a.pf-sp-project, .pf a.pf-sp-project:hover { position: relative; display: flex; flex: 1; flex-direction: column; min-width: 0; padding: var(--pf-space-2); color: var(--pf-fg); text-decoration: none; }
+.pf .pf-sp-project-body { display: flex; flex: 1; flex-direction: column; gap: var(--pf-space-2); min-width: 0; padding: var(--pf-space-4) var(--pf-space-3) var(--pf-space-3); }
+.pf .pf-sp-project-title { display: flex; align-items: center; gap: var(--pf-space-2); color: var(--pf-paper-title); font: 600 var(--pf-text-16)/1.3 var(--pf-font-display); overflow-wrap: anywhere; }
+.pf a.pf-sp-project:hover .pf-sp-project-title { text-decoration: underline; text-underline-offset: 4px; }
+.pf .pf-sp-project-text { color: var(--pf-mut); font-size: var(--pf-text-14); overflow-wrap: anywhere; }
+.pf .pf-pr .pf-sp-tags { display: flex; flex-wrap: wrap; gap: 0 var(--pf-space-3); margin: 0; padding: 0; }
+.pf .pf-pr .pf-sp-tag { padding: 0; border: 0; background: transparent; color: var(--pf-mut); font: 400 var(--pf-text-14) var(--pf-font-ui); }
+.pf .pf-pr .pf-sp-foot { margin-top: auto; padding-top: var(--pf-space-1); padding-right: var(--pf-space-5); color: var(--pf-mut); font: 400 var(--pf-text-14) var(--pf-font-mono); }
+.pf .pf-sp-arrow { position: absolute; right: var(--pf-space-4); bottom: var(--pf-space-4); color: var(--pf-mut); font: 400 var(--pf-text-16) var(--pf-font-mono); }
+.pf a.pf-sp-project:hover .pf-sp-arrow { color: var(--pf-fg); }
+
+/* Toolbelt: rows with alternating fills. */
+.pf .pf-pr-tools { margin: 0; padding: 0; list-style: none; }
+.pf .pf-pr-tools li { min-width: 0; padding: var(--pf-space-3); }
+.pf .pf-pr-tools li:nth-child(odd) { background: var(--pf-paper-sunk); }
+.pf .pf-pr-tools p { margin: 0; min-width: 0; }
+.pf .pf-pr-tool-by { color: var(--pf-mut); font-weight: 400; }
+
+/* Activity: the heatmap panel's totals as figures. */
+.pf .pf-pr .pf-hm-stats { align-items: flex-end; gap: var(--pf-space-2) var(--pf-space-5); }
+.pf .pf-pr .pf-hm-stats strong { display: block; color: var(--pf-paper-title); font: 400 min(calc(36px * var(--reading-scale, 1)), max(36px, 11vw))/1 var(--pf-font-wordmark); }
+
+/* The edit dialog form: the dialog body scrolls, the actions stay pinned. */
+.pf .pf-pr-form { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }

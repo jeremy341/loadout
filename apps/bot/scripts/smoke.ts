@@ -216,10 +216,10 @@ async function main(): Promise<void> {
   check("a person thread reply is stored on the ticket", site.state.messages.some((m) => m.authorKind === "person"));
 
   // 4. Thread mute: the exact name plus STOP mutes the thread.
-  await message({ channel: HELP, ts: nextTs(), thread_ts: QUESTION_TS, user: ASKER, text: "RigSTOP" });
-  check("RigSTOP mutes the thread", threadMutes.isMuted(HELP, QUESTION_TS));
-  await message({ channel: HELP, ts: nextTs(), thread_ts: QUESTION_TS, user: ASKER, text: "RigSTART" });
-  check("RigSTART unmutes the thread", !threadMutes.isMuted(HELP, QUESTION_TS));
+  await message({ channel: HELP, ts: nextTs(), thread_ts: QUESTION_TS, user: ASKER, text: "HannesSTOP" });
+  check("HannesSTOP mutes the thread", threadMutes.isMuted(HELP, QUESTION_TS));
+  await message({ channel: HELP, ts: nextTs(), thread_ts: QUESTION_TS, user: ASKER, text: "HannesSTART" });
+  check("HannesSTART unmutes the thread", !threadMutes.isMuted(HELP, QUESTION_TS));
 
   // 5. Helper macro: ?resolve closes the ticket, the reaction flips and the macro message is deleted.
   const macroTs = nextTs();

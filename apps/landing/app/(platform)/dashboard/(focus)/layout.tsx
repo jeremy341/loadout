@@ -1,10 +1,11 @@
 import Link from "next/link";
-import { FocusFrame } from "@/app/_components/platform/FocusFrame";
+import { FocusFrame } from "@/components/shell/FocusFrame";
+import { ImpersonationBanner } from "@/app/_components/platform/ImpersonationBanner";
 import { PlatformNotice } from "@/app/_components/platform/PlatformNotice";
 import { databaseConfigured } from "@/lib/platform/db";
 import { readViewer } from "@/lib/platform/session";
 
-// Focused task pages (the project wizard). They sit outside the shell, so they draw no sidebar and no topbar. The same
+// Focused task pages (the project wizard, Ship, the journal writer). They sit outside the shell, so they draw no sidebar and no topbar. The same
 // viewer and database checks as the shell apply, so a signed-out visitor never reaches the task.
 // The shell depends on the server's configuration, so this layout renders on each request too (see the shell layout).
 export const dynamic = "force-dynamic";
@@ -29,5 +30,10 @@ export default async function FocusLayout({ children }: { children: React.ReactN
       </FocusFrame>
     );
   }
-  return <FocusFrame>{children}</FocusFrame>;
+  return (
+    <FocusFrame>
+      <ImpersonationBanner />
+      {children}
+    </FocusFrame>
+  );
 }

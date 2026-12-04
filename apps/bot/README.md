@@ -33,7 +33,7 @@ Point Slack's request URLs at `https://<host>/slack/events`.
 | `SLACK_SIGNING_SECRET` | yes | | Verifies requests from Slack. |
 | `SITE_BASE_URL` | yes | | http or https, no query string. Trailing slash is dropped. |
 | `SERVICE_KEY_SLACK_BOT` | yes | | At least 32 characters. Sent as `x-loadout-service-key`. |
-| `BOT_NAME` | no | `Rig` | The name for `<NAME>STOP` and `<NAME>START`. |
+| `BOT_NAME` | no | `Hannes` | The name for `<NAME>STOP` and `<NAME>START`. |
 | `BOT_TRIGGER_WORDS` | no | the lower-cased name | Comma list of words the bot answers to. |
 | `HELP_CHANNEL_ID` | no | empty (desk off) | Slack channel id of the help channel. |
 | `COMMUNITY_CHANNEL_ID` | no | empty (off) | Announcements channel. |

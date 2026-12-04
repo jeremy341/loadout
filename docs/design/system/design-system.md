@@ -1,26 +1,26 @@
 # LOADOUT design system
 
-**Status:** Current visual authority for the homepage, the Docs and the participant platform. Updated against `apps/landing` on 2026-10-18. Product facts stay in the canonical plans; this file defines presentation only.
+**Status:** Current visual authority for the homepage and the Docs, and for participant platform behaviour. The participant platform's theme (colour, type, surfaces, page background, page structure and ornaments) is [Field Zine](ui-theme.md), which wins where the two differ. Updated against `apps/landing` on 2026-12-03. Product facts stay in the canonical plans; this file defines presentation only.
 
 **Source of truth.** When this file and the code disagree, fix both in the same change:
 
 - Homepage tokens and layout: `apps/landing/app/home.css`
 - Docs tokens and layout: `apps/landing/app/docs.css`
-- Fonts: `apps/landing/app/layout.tsx`, `apps/landing/app/docs/layout.tsx` and the files in `apps/landing/public/fonts/`
+- Fonts: `apps/landing/app/layout.tsx`, `apps/landing/app/docs/layout.tsx`, and the files in `apps/landing/public/fonts/`
 - Grain: `apps/landing/app/grain.css` and `apps/landing/app/_components/NoiseGrain.tsx`
 - Rulers: `apps/landing/app/ruler.css` and `apps/landing/app/_components/SheetRuler.tsx`
 - Icons: `apps/landing/app/_components/home/art.ts` and `apps/landing/public/loadout/sprites/`
 
 ## Identity
 
-LOADOUT looks like an industrial field manual for builders: an engineering-paper grid, measured rulers, depth markers down a mine section, pixel display type, and one accent per theme. It is plain and factual. It should not look like a game, a generic SaaS page or a glass dashboard.
+LOADOUT looks like an industrial field manual for builders: an engineering-paper grid, measured rulers, depth markers down a mine section, pixel display type, and one accent per theme. It is plain and factual. It should not look like a game, a generic SaaS page or a glass dashboard. The signed-in participant platform takes its look from the sponsor zine instead: paper sheets, pixel headlines and blunt figures ([Field Zine](ui-theme.md)).
 
 ## Themes
 
-- Two themes from one switch. Dark graphite is the default; light is stone paper.
+- Two themes from one switch. Dark graphite is the default; light is one palette everywhere (owner, 3 December 2026): a beige page (`#DDD3BF`), cream paper surfaces (`#FBF3E4`), a second paper tone (`#EEE5D5`), ink and rust. The participant platform adds the wavy sheets and page shade.
 - On the homepage the switch is the hidden checkbox `#theme`. On the Docs it is the shared `ThemeSwitch`. Both store the choice in `localStorage`.
 - Both themes must pass the same checks: contrast, focus and reduced motion.
-- Shared display preferences live in `app/_components/display-preferences.ts`. The normal appearance remains the default. A persistent Accessibility tab and footer links open a native settings dialog. On the homepage, the tab sits below the navbar on the left. In Docs above 820px the tab docks in the directory header, under the brand, so it cannot cover the guide links; on phones and tablets it waits off-screen (the Guides drawer, the page footer and keyboard focus reach Accessibility). Enlarged text or wider spacing docks it in the directory header at every width. The homepage hero's top-left coordinates marking sits 56px from the left edge so the tab never covers it, and the markings are hidden on screens under 380px wide or 500px tall, where they meet the badge and title. The visitor Review Queue carries the tab in its header row. Docs tables become one labelled block per row on phones and at 150/200% reading size (the renderer sets `data-label` and table roles), so no word breaks inside a narrow cell. On phones it normally retracts while scrolling down and returns at the top, on scroll-up or keyboard focus; the page does not reserve a left gutter for it. With 150/200% reading size on phones, floating shortcuts move out of reading copy: Accessibility remains reachable from the menu or keyboard focus, and the Docs shortcut sits in normal page flow. The homepage mobile menu and Docs Guides drawer also link to Accessibility. `/accessibility` supplies a full-page fallback and support statement. Color-vision palettes (Standard by default, Protanopia, Deuteranopia, Tritanopia and Achromatopsia), Phantom Sans typography (off by default), reading size up to 200%, wider spacing, larger controls, stronger contrast, system cursor, text-link underlines, Reduce motion, independent decoration choices and native scrolling are optional and persist when storage is available. Grain offers Animated, Still and Off, migrating the former Hide grain choice. Reduced motion and the OS `prefers-contrast: more` setting are honored automatically; Hide background grid, Hide ASCII drawings, Hide mascot and Hide extra markings are separate choices. Grain remains independent; hiding the mascot stops its engine and hiding ASCII stops its pointer effects. Saved Simplify decoration choices migrate to these controls and can be reversed independently. Appearance, Reading and Effects use ruled native disclosures in the modal and on narrow screens. Above 820px the default accessibility page uses a vertical category rail and one labelled settings panel, with arrow-key, Home and End navigation. Enlarged text or wider spacing switches to full-width horizontal categories with Left/Right keys, avoiding broken labels and a narrow settings column. Its compact header aligns the title with Back; a help row and expandable accessibility statement sit below the settings. The color-vision selector and squared switches and radio controls are shared by the dialog and fallback page. Close stays in the fixed dialog header while the controls scroll. At larger text sizes or with wider spacing, settings rows put the title and switch above a full-width description; choices wrap into a grid. On narrow screens with 150/200% text, the visible modal title is shortened to Settings while its accessible name remains Accessibility settings. Homepage grids reduce their column count and Docs moves its contents rail into the article before the reading column becomes cramped. These opt-in layouts live in app/preference-layout.css. Enlarged phone reading layouts keep the one-row navbar, use a full-width left-aligned hero lead with a shorter equivalent introduction, and keep the selected text size and spacing. Short landscape dialogs remove decorative header copy to leave room for usable controls. Reset changes only display preferences. The shortcut follows the skip link in keyboard order, and the dialog closes with Escape, Close or a complete outside click, returning focus to its opener. The theme checkbox remains beside its visible navbar/sidebar label in keyboard order.
+- Shared display preferences live in `app/_components/display-preferences.ts`. The normal appearance remains the default. A persistent Accessibility tab and footer links open a native settings dialog. On the homepage, the tab sits below the navbar on the left. In Docs above 820px the tab docks in the directory header, under the brand, so it cannot cover the guide links; on phones and tablets it waits off-screen (the Guides drawer, the page footer and keyboard focus reach Accessibility). Enlarged text or wider spacing docks it in the directory header at every width. The homepage hero's top-left coordinates marking sits 56px from the left edge so the tab never covers it, and the markings are hidden on screens under 380px wide or 500px tall, where they meet the badge and title. The visitor Review Queue carries the tab in its header row. Docs tables become one labelled block per row on phones and at 150/200% reading size (the renderer sets `data-label` and table roles), so no word breaks inside a narrow cell. On phones it normally retracts while scrolling down and returns at the top, on scroll-up or keyboard focus; the page does not reserve a left gutter for it. With 150/200% reading size on phones, floating shortcuts move out of reading copy: Accessibility remains reachable from the menu or keyboard focus, and the Docs shortcut sits in normal page flow. The homepage mobile menu and Docs Guides drawer also link to Accessibility. `/accessibility` supplies a full-page fallback and support statement. Color-vision palettes (Standard by default, Protanopia, Deuteranopia, Tritanopia and Achromatopsia), Phantom Sans typography (off by default), reading size up to 200%, wider spacing, larger controls, stronger contrast, system cursor, text-link underlines, Reduce motion, independent decoration choices and native scrolling are optional and persist when storage is available. Grain offers Animated, Still and Off, migrating the former Hide grain choice. Reduced motion and the OS `prefers-contrast: more` setting are honored automatically; Hide background grid, Hide ASCII drawings, Ambient koi (off by default, platform only), Hide mascot and Hide extra markings are separate choices; Hide ASCII drawings always turns the koi off. Grain remains independent; hiding the mascot stops its engine and hiding ASCII stops its pointer effects. Saved Simplify decoration choices migrate to these controls and can be reversed independently. Appearance, Reading and Effects use ruled native disclosures in the modal and on narrow screens. Above 820px the default accessibility page uses a vertical category rail and one labelled settings panel, with arrow-key, Home and End navigation. Enlarged text or wider spacing switches to full-width horizontal categories with Left/Right keys, avoiding broken labels and a narrow settings column. Its compact header aligns the title with Back; a help row and expandable accessibility statement sit below the settings. The color-vision selector and squared switches and radio controls are shared by the dialog and fallback page. Close stays in the fixed dialog header while the controls scroll. At larger text sizes or with wider spacing, settings rows put the title and switch above a full-width description; choices wrap into a grid. On narrow screens with 150/200% text, the visible modal title is shortened to Settings while its accessible name remains Accessibility settings. Homepage grids reduce their column count and Docs moves its contents rail into the article before the reading column becomes cramped. These opt-in layouts live in app/preference-layout.css. Enlarged phone reading layouts keep the one-row navbar, use a full-width left-aligned hero lead with a shorter equivalent introduction, and keep the selected text size and spacing. Short landscape dialogs remove decorative header copy to leave room for usable controls. Reset changes only display preferences. The shortcut follows the skip link in keyboard order, and the dialog closes with Escape, Close or a complete outside click, returning focus to its opener. The theme checkbox remains beside its visible navbar/sidebar label in keyboard order.
 
 ## Colour
 
@@ -33,7 +33,7 @@ LOADOUT looks like an industrial field manual for builders: an engineering-paper
 | Muted `--mut` | `#A7AEAB` | `#6B6354` | Secondary text and labels |
 | Accent `--ac` | `#5E9EF4` blue | `#C4491F` rust | Logo, links and markers |
 | Accent text `--acf` | `#16191A` | `#FBF3E4` | Text on the accent |
-| Surfaces `--pl1`, `--pl2` | `#2C3132` | `#D6CCB7`, `#CBBFA8` | Cards, panels and track plates |
+| Surfaces `--pl1`, `--pl2` | `#2C3132` | `#FBF3E4`, `#EEE5D5` | Cards, panels and track plates |
 | Card outline (dark) | `rgba(233, 235, 231, .22)` | the rule colour | Card and panel edges |
 | Secondary `--hl` | `#6FC2BB` teal | not set | Dark only: links, list markers, corner marks and text selection |
 | Primary button | blue with `#16191A` text | yellow `#E3C26B` with ink text and a 1px ink border | RSVP and the main actions |
@@ -54,7 +54,7 @@ LOADOUT looks like an industrial field manual for builders: an engineering-paper
 | Accent `--ac` | `#5E9EF4` blue | `#E3C26B` yellow |
 | Accent text `--acf` | `#16191A` | `#1A1714` |
 | Secondary `--hl` | `#6FC2BB` teal | `#C4491F` rust |
-| Panels `--panel`, `--panel-2` | `#2C3132`, `#373D3E` | `#E8DFCC`, `#D6CCB7` |
+| Panels `--panel`, `--panel-2` | `#2C3132`, `#373D3E` | `#FBF3E4`, `#EEE5D5` |
 | Stroke `--stroke` | `#4A5254` | `#1A1714` |
 | Hard shadow `--drop` | `4px 4px 0 #0C0E0E` | `4px 4px 0 #1A1714` |
 
@@ -78,7 +78,7 @@ Track and process-card titles are semantic h3 headings with the existing `.cn` t
 
 Rules:
 
-- Pixel fonts are for signage: headings, buttons and the wordmark. IBM Plex Mono is for reading. Do not set two pixel fonts in one heading.
+- On the homepage and the Docs, pixel fonts are for signage: headings, buttons and the wordmark, and IBM Plex Mono is for reading. The participant platform follows the roles in Participant platform roles below instead. Do not set two pixel fonts in one heading.
 - The optional Phantom Sans setting applies the readable and display font stacks to all site text and controls. The default font setting remains unchanged and ASCII illustration stays monospaced.
 - Homepage section headings are pixel, uppercase, 44px on desktop. Leads are 16px with a 1.65 line height, centred under the heading and no wider than 720px.
 - Essential body copy is 16px. Do not shrink it to fit.
@@ -86,15 +86,34 @@ Rules:
 - The scramble on the hero title measures its letters only after the pixel font has loaded.
 - `PixelifySans.ttf` is a patched copy of the stock font: the capital C and the lowercase c have a wider opening, because in the stock font a C differs from an O only by a one-pixel notch that shrinks to a hairline in the bold weights ("ROCK" read "ROOK"). Nothing else in the font changed, and the advance widths are identical, so no text reflows. The stock font and the script that makes the patched one are in `assets/editable/fonts/` (brief: `.ulpi/design/brand-and-type-record.md`). Regenerate with `python assets/editable/fonts/patch-pixelify-c.py` and check with `--check`.
 
+### Participant platform roles
+
+The table above is the homepage and the Docs. The signed-in platform has its own three roles and a fourth for the wordmark (27 Nov 2026 workbench pass P0d, brief `.ulpi/design/workbench-type-roles.md`, owner decisions D3, D6 and D10). The tokens are set on `.pf` in `platform.css`, so the homepage and the Docs are unchanged.
+
+| Role | Token | Face | Where |
+| --- | --- | --- | --- |
+| Reading | `--pf-font-ui` | IBM Plex Mono (the existing `--font-ui`) | Body copy, forms, dialogs, settings, shop copy, labels and lists |
+| Data | `--pf-font-mono` | IBM Plex Mono 400 and 600 (the existing `--font-ui`) | Ids, dates and times, Ore and hour figures, counts, ledger rows, repo and URL strings, status metadata and code |
+| Display | `--pf-font-display` | Pixelify Sans (patched C, `--font-pixel`) | Page titles and sheet headings (700), buttons, tabs, sidebar links, the level and track stamps and the project plate letters. Only the family is set, so sizes and weights stay with the components (rule at the end of `styles/platform/base.css`) |
+| Figures and wordmark text | `--pf-font-wordmark` | Jersey 10 (`--font-display`) | Big figures (`pf-z-figure`) and the text wordmark |
+
+- Type scale tokens, each `calc(Npx * var(--reading-scale, 1))` so the reading-size setting still scales them and nested text does not compound: `--pf-text-12`, `-14`, `-16`, `-18`, `-22`, `-28`, `-36`. 12 is the floor (status pills, table column headers and chart axis labels), 14 is labels and metadata, 16 is reading text, and 18 to 36 are headings and figures.
+- Spacing scale tokens (multiples of 4): `--pf-space-1` to `--pf-space-7` = 4, 8, 12, 16, 24, 32, 48. New platform CSS uses these instead of loose values.
+- Weights: 400 body, 500 labels and tabs, 600 buttons and the current item, 700 for pixel page titles and sheet headings only.
+- Platform text is sentence case. There are no letter-spaced capitals; the one exception is table column headers (`th`), 12px capitals with 0.04em tracking. DotGothic16 is not used by any platform stylesheet; it and JetBrains Mono stay in the root layout for the homepage, the Docs and the shared Accessibility dialog. Page titles are in the pixel face at 34px, 44px from 700px. Big figures (balances, hours, stat rows) are Jersey 10 (`pf-z-figure`); figures in rows and tables stay IBM Plex Mono.
+- The optional Phantom Sans preference still wins: it replaces the legacy `--font-ui`, `--font-pixel` and `--font-display` stacks on `html`, and the platform tokens read them (the UI token has its own `html[data-phantom-sans="true"] .pf` rule), so every role becomes Phantom Sans, as before. The reviewer site reuses a few `.pf` rules and overrides the legacy stacks with Geist.
+
 ## Layout
 
 - Homepage content sits in a centre column 1080px wide. Section padding is set per breakpoint in `home.css`; change it there.
 - Spacing uses multiples of 4px.
-- The participant platform (and the Docs inside it) keeps the Accessibility tab on the left window edge and reserves a rail for it, so the tab never covers navigation, search or page text. From 900px the sidebar is 232px plus a 44px rail (`--pf-rail`) and its links start right of the tab; below 900px the page keeps a 36px rail on its left and the tab no longer retracts. The wizard frame keeps 48px side gutters. Participant pages use two content widths from `shell.css`/`platform.css`: `--pf-wide` (1080px, the page grid) and `--pf-narrow` (760px, reading columns). The koi fade to a ghost under the sidebar and each page block, never over words (`KoiPond.tsx`). Brief: `.ulpi/design/platform-shell-layout-fixes.md`.
+- The participant platform (and the Docs inside it) reserves no rail or gutter for the Accessibility tab: the fixed edge tab is not drawn there (22 Nov 2026 workbench pass, brief `.ulpi/design/workbench-nav-display.md`). A Display button in the top bar opens the same dialog (see Participant platform, Navigation). From 900px the sidebar is 248px (`--pf-side-w`) and the page uses the rest; below 900px the sidebar is the drawer and the page has its normal 16px padding. The wizard frame has 16px side padding. The visitor Review Queue, the homepage and the public Docs keep the fixed tab as described under Display preferences. Participant pages use two content widths from `shell.css`/`platform.css`: `--pf-wide` (1080px, the page grid) and `--pf-narrow` (760px, reading columns). Work screens are static: no koi or other ambient ASCII is mounted on them (see ASCII art and Motion). The koi are an opt-in display preference (`KoiPond.tsx`, off by default). Brief: `.ulpi/design/platform-shell-layout-fixes.md`.
 - The Docs use a boxed 300px sidebar, a reading column and a contents rail, with hard-edged panels.
 - Breakpoints in use are 360, 370, 560, 639, 640, 700, 800, 820, 900, 1024, 1080, 1100, 1359, 1360 and 1420px. Use the nearest existing breakpoint before adding one. The browser suite checks 320, 390, 471, 700, 900 and 1440px, and checks for horizontal scroll.
 
 ## Surfaces, borders and controls
+
+This list is the homepage and the Docs. Participant surfaces are in [Field Zine](ui-theme.md): sheets instead of outlined cards, one soft shadow, no hover lift on cards. Square corners, 44px targets and the focus rule hold everywhere.
 
 - Corners are square. A few small details use a 2px or 3px radius, and the theme knob is round.
 - Cards and panels have a 1px outline. Docs controls use a 2px border with a 4px right and bottom edge, which lifts on hover.
@@ -117,7 +136,7 @@ Rules:
 
 - The film grain is one full-screen canvas (`NoiseGrain`) at opacity 0.33 (`grain.css`). It is redrawn every 100ms from a 512px noise tile and never takes pointer input.
 - Under reduced motion the grain draws one still frame.
-- The grain is the only texture. Do not add paper images or gradients.
+- On the homepage and the Docs the grain is the only texture; do not add paper images or gradients there. The participant platform also has hand-cut paper sheets and one page layer (shade, gold glow, 24px grid), as defined in [Field Zine](ui-theme.md).
 
 ## Corner brackets
 
@@ -128,6 +147,7 @@ Rules:
 ## Logo
 
 - The mark is a miner's helmet from the one-bit icon pack (the owner confirmed it can be used) on an octagon plate, 24 by 24 pixels (`Logo.tsx`). It is drawn as four SVG paths and shown at 24 pixels, so each mark pixel is one site pixel. Beside it the name is real text in Jersey 10.
+- The participant sidebar and top bar show the wordmark as real text in Jersey 10, as the homepage does (owner, 3 December 2026); see [Field Zine](ui-theme.md).
 - The plate is the theme's accent (`--logo-bg`), the outline is ink (`--logo-fg`) and the helmet is the paper colour (`--logo-fill`: `--fg` in dark mode, `#FBF3E4` in light mode).
 - On hover, with a fine pointer and no reduced-motion request, the helmet's lamp blinks once. Nothing else moves.
 - The favicon (`icon.svg`) and the Apple touch icon (`apple-icon.png`) use the miner's helmet mark. The 1200 by 630 share images (`opengraph-image.jpg`, also served as `twitter-image.jpg`) preserve main's original background, blue label, grain/grid, corner marks, rulers and depth strip. The helmet is removed from the card; the owner's silver wordmark with dirt-colored details is enlarged and centered, with Jersey 10 tagline and track names below. The depth-strip readout is softened to keep the wordmark first in the hierarchy. Keep each file under 300 KB. Source assets and the repeatable export script are in `assets/editable/logo/`; the scoped brief is `.ulpi/design/brand-and-type-record.md`.
@@ -152,10 +172,12 @@ Rules:
 - Decorative ASCII fields (`AsciiField`) use JetBrains Mono. Each has a faint base layer and a brighter copy that is revealed around the pointer.
 - The art floats through 36px of vertical travel. Each drawing has its own 8 to 10.7 second period per direction and a negative phase offset; initial directions are mixed so the drawings do not move in sync. Both layers move together, and the animation stops under reduced motion (brief: `.ulpi/design/homepage-layout-motion-record.md`).
 - Fields are `aria-hidden`, do not take pointer input in sections, and are hidden on small screens.
+- Policy for the participant platform: no ambient ASCII on work screens (Projects, project pages, Ship, the journal writer, Settings, Ledger, Shop, Orders, Expeditions, Explore, Community, Review Queue, sign-in, and the new-project wizard, including repeat runs). ASCII and koi live in `KoiPond.tsx` and the other brand components only, and may appear only in these moments: the first empty Projects state (static), the first approved ship (one-time), a track level-up (one-time), the Profile showcase (static), and the opt-in "Ambient koi" preference. The Ambient koi preference (Effects in the display settings, `ambientKoi`, off by default) mounts the vendored MIT ascii-koi pond behind platform pages. The engine script (`/vendor/ascii-koi/pond.js`) is requested only while it is on; with it off there is no koi canvas and no script request. The koi fade to a ghost under the sidebar and each page block, never over words, and stay still under reduced motion. Hide ASCII drawings hides every other ASCII drawing and forces the koi off. Saved Hide ASCII or Simplify decoration choices never turn the koi on.
 
 ## Motion
 
 - Easing is `cubic-bezier(.22, 1, .36, 1)` (`--ease`). Nothing bounces.
+- On the participant platform, work screens carry no idle ambient motion. Ambient loops belong to brand components and the opt-in Ambient koi preference only; motion elsewhere is feedback, spatial transitions and one-time celebrations. The sole decorative exception is the hover-only sheet boil: discrete shifts of the original 4px edge mask, with no transform or shadow change, disabled on touch and under motion/contrast preferences ([Field Zine](ui-theme.md), Motion).
 - Hero entrance: the title drops and scales from 85% to 100% over 800ms, and the badge and copy follow. The title scrambles while it settles, and each letter takes its real place.
 - Sections and cards reveal as they enter the view.
 - The hero facts scramble on hover.
@@ -173,39 +195,124 @@ Rules:
 
 ## Participant platform
 
-The signed-in platform (`apps/landing/app/(platform)` and `app/_components/platform/`) is a third surface that follows the homepage look. Its tokens live on `.pf` in `platform.css`, and the theme is read from `html[data-display-theme]`. Every platform stylesheet reads the `--pf-*` tokens; do not add a raw colour to a page file. Briefs: `.ulpi/design/m1-platform-shell.md`, `redesign-phase-1-shell.md` and the other records indexed in `.ulpi/design/README.md`.
+### Navigation (workbench pass)
+
+- Eight sidebar links, no group headings: Projects, Review Queue, Explore, Community, Shop, Expeditions, Orders, Docs. Links are sentence case with no letter-spacing and no marker. The current link has `aria-current="page"` and one signal, a heavier weight with a 2px indicator on its left; there is no plate or bar as well. Targets stay 44px (52px with Larger controls). The sidebar is 248px from 900px; below that it is the drawer (scrim, inert page, focus trap, 180ms slide, no motion under reduced motion), unchanged.
+- Everything else is in the account area at the top right: the Display button, the Ore chip (links to Ledger), a notifications bell with the unread count (links to Notifications), and the account menu (Profile, Ledger, Notifications, Orders, Referrals, Settings). Under 640px the Display button moves to the foot of the drawer; the dialog then returns focus to Menu.
+- Shop is a section with a tab row (Items, Expeditions, Orders; the wishlist is a tab inside Orders). Explore has a Builders and Ideas row; Ideas is the builder idea board at `/dashboard/ideas` and keeps Explore current in the sidebar. Community keeps its own Suggestions tab (program and platform suggestions, at the same address). No route was renamed: `/dashboard/expeditions` still redirects permanently.
+- Display opens the shared `AccessibilityProvider` dialog (`AccessibilityButton`), with the same focus return as the tab. Focus pages (the wizard, Ship, the journal writer) and plain pages (not connected, sign-in prompt) carry the same button in their own header row.
+
+### Focus tasks (workbench flows)
+
+Brief `.ulpi/design/workbench-flows.md`. A commitment task opens in the focus shell (`app/(platform)/dashboard/(focus)`): no sidebar, no top bar, one centred column (560px, 760px for the journal writer), a way back or a Close control, one primary action and errors at the field. `isBarePath` in `lib/platform/nav.ts` lists the addresses: New project, Ship (`/dashboard/projects/[id]/ship`) and the journal writer (new and edit). Sign-in has its own frame with the same rules.
+
+- **New project.** The first project keeps the six explanatory steps (kind, track, idea, name, links, review), the 880px bare column and the Close control. There is no lock-in sweep, hatching, registration marks or hover lift: a chosen tile is its own border, filled ground and the word "Selected". A browser that has made a project remembers its kind and track in `localStorage` (read and written inside try/catch; with storage blocked the steps show) and opens one compact page next: kind and track already chosen, idea, name, optional links, Create project; no step strip, preview or ideas list.
+- **Ship.** The project page's Ship tab is an entry: the stage strip, one status line, the count of checks left and one primary link. The ship page holds the checklist, the change note and the confirmation, then a review step ("Review before you submit") before anything is sent; one primary action per step, missing pieces shown at their field. Rules and eligibility are unchanged; the server checks them again.
+- **Journal writer.** One flat form on a ruled column: Title, Time spent, the writing box with its text toolbar, photos, the Lapse link for hardware, then Save with its state (Saving, Saved, Not saved) beside it. Unsent text stays in sessionStorage.
+
+The signed-in platform (`apps/landing/app/(platform)` and `app/_components/platform/`) is a third surface with its own theme, [Field Zine](ui-theme.md). Its base colour tokens live on `.pf` in `platform.css`, and its scales and zine overrides in `styles/platform/tokens.css`, and the theme is read from `html[data-display-theme]`. Every platform stylesheet reads the `--pf-*` tokens; do not add a raw colour to a page file. Briefs: `.ulpi/design/m1-platform-shell.md`, `redesign-phase-1-shell.md` and the other records indexed in `.ulpi/design/README.md`.
 
 | Token | Dark (default) | Light | Use |
 | --- | --- | --- | --- |
-| `--pf-bg` | `#222627` | `#DDD3BF` | Page background |
+| `--pf-bg` | `#222627` | `#E9DFC9` | Flat ground under the page layer |
 | `--pf-fg` | `#E9EBE7` | `#1A1714` | Text |
 | `--pf-mut` | `#A7AEAB` | `#463F34` | Secondary text |
 | `--pf-ac`, `--pf-acf` | `#5E9EF4`, `#16191A` | `#E3C26B`, `#1A1714` | Accent and text on it |
-| `--pf-panel`, `--pf-field` | `#2C3132`, `#3A4042` | `#D6CCB7`, `#E9E2D2` | Panels, inputs |
+| `--pf-panel`, `--pf-field` | `#2C3132`, `#3A4042` | `#F3E9D4`, `#FBFAF5` | Small boxes and controls, inputs |
 | `--pf-rule`, `--pf-ln` | 22% and 6% ink | 30% and 8% ink | Outlines, grid lines |
 | `--pf-field-bd` | `#8A9391` | `#6B6354` | Input and textarea borders (at least 3:1; strong contrast uses pure white/black) |
 | `--pf-link`, `--pf-focus` | `#5E9EF4` | `#8A3413` | Links, focus ring |
 | `--pf-state`, `--pf-state-fg` | `#5E9EF4`, `#16191A` | `#8A3413`, cream | Step, stage and ship state markers (never yellow on paper) |
-| `--pf-err`, `--pf-ok` | `#FF9B8A`, `#9FD8A8` | `#8A1F1F`, `#2F5E36` | Error and success text |
-| `--pf-btn-*`, `--pf-cur-*` | accent plate | yellow plate with ink text | Primary buttons, current sidebar item |
+| `--pf-err`, `--pf-ok` | `#FF9B8A`, `#9FD8A8` | `#8A1F1F`, `#285030` | Error and success text |
+| `--pf-btn-*`, `--pf-cur-*` | accent plate | yellow plate with ink text | Primary buttons (the current sidebar link uses a 2px indicator, not the plate) |
 | `--pf-edge`, `--pf-press`, `--pf-ease` | `#0C0E0E`, 45% black, `cubic-bezier(.22, 1, .36, 1)` | `#1A1714`, 50% ink, same easing | Hard shadow, pressed state, easing |
 
 Divergences from the homepage and the Docs (all deliberate):
 
-- Light muted text is `#463F34`, darker than the homepage `#6B6354`, so small labels pass 4.5:1 on the panel colour.
+- Light muted text is `#463F34`, darker than the homepage `#6B6354`, so small labels pass 4.5:1 on every paper tone and on the page.
 - Light links and the focus ring are a deeper rust, `#8A3413`, not the homepage `#C4491F`. Yellow is never used as text on paper; the light current-page marker is a yellow plate with ink text.
-- Light-mode state markers use `--pf-state` (rust), not the accent yellow, which was 1.08:1 on paper panels. Light track fills are Hardware `#7F5F0C`, Systems `#287262` and Tools `#2B68BA`, each at least 3:1 on the panel.
+- Light-mode state markers use `--pf-state` (rust), not the accent yellow, which was 1.08:1 on paper panels. Light track fills are Hardware `#7F5F0C`, Systems `#287262`, Tools `#2B68BA` and Compute `#C4491F`, each at least 3:1 on a sheet.
 - Homepage light-mode accent text is darkened to `#842F12` (at least 5.5:1); the Docs embedded stylesheet derives its tokens from the platform palette rather than hard-coding a second set.
 - Strong contrast, system contrast and the four colour-vision palettes override `--pf-*` on `.pf` (see the top of `platform.css`), so a page that reads only tokens follows them for free.
-- The platform grid is 32px, and the page does not darken as you scroll.
-- Only `transform` and `opacity` animate, and nothing moves under reduced motion.
-- Empty states (`EmptyState`) are a dashed panel with one plain sentence and at most one action. Loading states (`Skeleton`) copy the shape of the content and announce one `role="status"` line; `ConnectionPlaceholder` is an honest "not connected" block and disables nothing itself.
+- The platform grid is 24px on a fixed page layer, and the page does not darken as you scroll.
+- Feedback uses `transform` and `opacity`, except section-tab colour fades and the hover-only sheet edge phase described in [Field Zine](ui-theme.md). Nothing moves under reduced motion.
+- Empty states (`EmptyState`) are a paper sheet with one plain sentence and at most one action. Loading states (`Skeleton`) copy the shape of the content and announce one `role="status"` line; `ConnectionPlaceholder` is an honest "not connected" block and disables nothing itself.
 
-- Project covers (`ProjectCover`) without a picture show the track pattern and a plate with the project's first letter (`page-polish.css`, brief `.ulpi/design/participant-page-polish.md`). The own project page shows no cover block when the project is locked and has no picture. Paging controls (Projects) are bordered Previous and Next buttons of at least 48px with the page position between them. The profile share control is a bordered "Copy profile link" button.
+- Project covers (`ProjectCover`) without a picture show the notebook drawing described in [Field Zine](ui-theme.md) (`CoverArt.tsx`, `cover-art.css`). The own project page shows no cover block when the project is locked and has no picture. Paging controls (Projects) are Button links of at least 48px with the page position between them. The profile share control is a bordered "Copy profile link" button.
 
-Text minimums: reading text is 16px (`1em` of `.pf`, which scales with the reading-size setting). Small labels are set in `em` and never go below 12px at the default size (0.75em); smaller tiers were raised on 18 Nov 2026 (`.ulpi/design/dashboard-minimal-pass.md`). Primary controls and sidebar links are at least 44px tall (48px and 52px with Larger controls).
+Projects area (workbench stage 4, brief `.ulpi/design/workbench-projects.md`): the Projects list is a PageHeader (title only), a stat row and a grid of paper cards, with no search, filters or tabs (owner, 3 December 2026) (no cover badges: one `Status` and the track as plain text, a direction arrow, no lift) with the New project tile last. There is no "Now" status line (owner, 3 December 2026). The first empty Projects state is an EmptyState with one primary action and a static ASCII lantern (`components/brand/ProjectsWelcomeArt.tsx`, aria-hidden, removed by Hide ASCII drawings). The owner project page is a header (one Status, the track as text, one primary action), the shared Tabs in state mode (`ProjectTabs`) and sheets for its sections; Delete uses the Dialog primitive. The track page is a PageHeader, a SegmentedControl in link mode and the level strip, with hours waiting for review drawn as a lighter fill, not hatching. Styles: `projects-list.css`, `project-page.css`, `tracks.css`.
+
+Text minimums: reading text is 16px (`--pf-text-16`, which scales with the reading-size setting). Nothing on the platform is below 12px at the default size (`--pf-text-12`, used for status pills, table column headers and chart labels); labels and metadata are 14px (`.ulpi/design/dashboard-minimal-pass.md` raised the older tiers on 18 Nov 2026, and the type scale in Participant platform roles replaced the loose sizes on 27 Nov 2026). Primary controls and sidebar links are at least 44px tall (48px and 52px with Larger controls).
 
 Accessibility checks: the browser suites now run axe in three places, the homepage (`e2e/homepage.spec.ts`), the Docs (`e2e/docs.spec.ts`) and the participant platform (`e2e/platform.spec.ts`, every participant page at the checked widths in both themes, plus `e2e/redesign-shell.spec.ts` for the sidebar, drawer and account menu). A new platform colour must pass all of them in both themes.
+
+### Account area (workbench pass)
+
+- Profile, Ledger, Settings, Notifications and Referrals use PageHeader, the shared buttons, fields, switches, tabs and callouts, and one stylesheet each (`profile.css`, `ledger.css`, `settings-api.css`, `notifications.css`, `referrals.css`). Task groups use hand-cut sheets. Linked project cards keep their focus ring and direction arrow.
+- Profile: the identity block (plate or picture, handle as the h1, bio, counts, the Ore figure, Edit profile and Copy profile link; Follow and Block for a visitor), then four text tabs as links (`?tab=`): Overview (Track levels and the three latest projects), Projects, Activity (the heatmap) and Toolbelt (the confirmed tools the builder equips). Only the open view is rendered. `?tab=journal` still goes to the bare profile. No ASCII illustration is drawn on the profile.
+- Ledger: the spendable balance is one big figure with the Ore icon; pending Ore, Earned and Spent are figures of their own, no hatching; entries are day groups of alternating rows with a kind filter and a pager.
+- Settings: four text tabs as links, Account, Display, Privacy and data, API (`?tab=account|display|privacy|api`). Display is one button that opens the Accessibility dialog and returns focus to itself. Key and privacy actions are unchanged; errors appear at the field (the key name, the permission group) or in a callout, and the visibility switch announces "Saved.".
+- Notifications and Referrals: separate sheets for the notification list, preferences and referral tasks, Switches for the preferences, a callout for "not open yet". The confirm dialog (`ConfirmDialog`) now uses the Dialog primitive and the danger Button.
+
+### Participant primitives (workbench pass, P1a)
+
+The shared controls of the participant platform live in `apps/landing/components/ui/`. A page imports them from there and does not restyle them; a feature stylesheet adds layout around them, not a second look. Each primitive has its own small stylesheet that reads only `--pf-*` colour tokens and the scales below, and a test in the same folder (`bun run test`).
+
+**Code layers.** `components/ui` (primitives), `components/shell` (the frames: PlatformShell, Sidebar, Nav, AccountMenu, Bell, FocusFrame, PlatformBackdrop), `components/brand` (the vendored-engine koi and, later, rulers, hatching, registration marks and ASCII art). Pages use `ui`, `shell` and their own feature. Only files listed in `components/brand/allowed-importers.mjs` may import brand art, and `ui` never may (ESLint `no-restricted-imports`; the design-debt `brand-import` rule reads the same list).
+
+**Scales** (`styles/platform/tokens.css`, on `.pf`; a value is chosen from a scale, not invented):
+
+| Scale | Tokens |
+| --- | --- |
+| Type (px steps, each `calc(Npx * var(--reading-scale, 1))`, so the reading size scales them; zine titles and figures are larger, see Field Zine) | `--pf-text-12` (12px floor), `-14`, `-16` (reading text), `-18`, `-22`, `-28`, `-36`. The older em tokens `--pf-fs-*` are removed; use the nearest step |
+| Space (4px base) | `--pf-space-1` to `-8`: 4, 8, 12, 16, 24, 32, 48, 64 |
+| Radius | `--pf-radius-0` (square), `--pf-radius-input` (2px, inputs only), `--pf-radius-full` (the switch track only) |
+| Border | `--pf-bw-1` (rest), `--pf-bw-2` (emphasis, selection, focus) |
+| Shadow | `--pf-shadow-0` none, `--pf-shadow-3` raised action, `--pf-shadow-6` overlay; hard offsets, no blur |
+| Layer | `--pf-z-base` 1, `-sticky` 10, `-bar` 20, `-drawer` 40, `-overlay` 60 |
+| Control size and motion | `--pf-control` 44px (52px with Larger controls), `--pf-control-lg` 52px, `--pf-dur-fast` 120ms, `--pf-dur` 180ms |
+| Warning colour | `--pf-warn` (`#E3B341` dark, `#7A4F00` light): real state only, next to `--pf-err` and `--pf-ok` |
+
+**Focus.** One rule in `styles/platform/base.css`: `.pf :focus-visible` draws a 2px accent outline 3px off the edge (system Highlight in forced colors). A primitive never removes or restyles it. Older feature stylesheets still carry their own focus rules; each goes when its feature moves to the primitives.
+
+**Fonts.** Primitives set `font-family: var(--pf-font-ui, inherit)` and numbers `var(--pf-font-mono, monospace)`; the type roles themselves are defined where the platform loads its fonts.
+
+| Primitive | Contract |
+| --- | --- |
+| `Button` | Variants `primary`, `secondary` (default), `ghost`, `danger`; sizes `md` (44px) and `lg` (52px). At most one `primary` per action group. `loading` (with an optional `loadingLabel`) sets `aria-busy` and disables the button; `disabled` is the native state. With `href` it renders a link (internal addresses use `next/link`); a disabled or loading link has no address and `aria-disabled`. Square primary buttons have a 4px hard offset shadow; secondary and danger have 2px, ghost none. Hover underlines the label; pressing removes the shadow and moves into its offset (80ms press, 120ms release). Reduced or paused motion removes movement. Disabled controls stay opaque with a dashed border; loading uses a double border. Contrast modes remove the shadow. |
+| `IconButton` | A `Button` that holds one icon. `label` is required and becomes `aria-label`; the glyph is `aria-hidden`. 44px by 44px. |
+| `Field`, `Input`, `Select`, `Textarea` | `Field` owns the label (above), the hint (under the label) and the inline error (below). It wires `for`/`id`, `aria-describedby` (hint, then error) and `aria-invalid` once, so the controls inside do not. Required is said in words. The 2px corner is the only radius besides square. |
+| `Checkbox`, `Switch` | Self-labelled rows with the same hint and error wiring; the row is the 44px target. `Switch` is a checkbox with `role="switch"` and applies at once. |
+| `InlineError`, `FormErrorSummary` | Errors are field-level by default (`role="alert"` next to the control). The summary is for a long form after a failed submit: it takes focus once and links to each control. |
+| `Tabs`, `SegmentedControl` | Off the platform, one text-control style: words, with the open one bold and a 2px rule under it. On the participant platform, sections (`Tabs`) are paper index tabs on a 2px rail, and filters and sort (`SegmentedControl`) are outlined 16px choices that wrap, with a bold selected label and inset lower edge ([Field Zine](ui-theme.md), Tabs). Links (`href` on every item, `aria-current="page"`) or state (`Tabs` is a tablist with roving tabindex and `TabPanel`s; `SegmentedControl` is a radio group). Left and Right (wrapping), Home and End move focus; in state mode they also choose. A phone section row scrolls sideways on one line; the open tab and any focused tab are brought into the strip. Optional `count` on each item. |
+| `Dialog` | Wraps `PfModal` (native `<dialog>`: inert page, trapped Tab, Escape, focus return to the opener, busy blocking). Sizes `confirm` (440px, no Close button), `form` (560px), `wide` (600px); variants `default` and `danger`. `DialogBody` and `DialogActions` lay out the inside. |
+| `Drawer`, `Sheet` | An edge-anchored native dialog (sides right, left, bottom and responsive) for navigation or a long task with context. Slides 180ms with transform and opacity only, off under reduced motion; Escape and the backdrop close it; focus returns to the opener. `Sheet` is a Drawer from the bottom. |
+| `Status` | A closed set of keys (`statuses.ts`): draft, logging, ready, submitted, in-review, second-pass, changes-requested, approved, rejected, banned, ordered, placed, packed, shipped, delivered, limited, locked, in-progress, equipped, done, cancelled, and the idea states open, taken, closed, planned, built, declined. Each has one fixed label and one tone (neutral, info, warning, success, danger) from semantic tokens; the word is the signal. Categories and metadata are plain text, never badges. Extend the set only with a real state. |
+| `Callout` | Tones `info`, `warning`, `error`, `success`: a rule on the left, the tone said in words (or a title), silent unless `live`. |
+| `EmptyState`, `Skeleton` | A paper sheet with one plain sentence, an optional sprite and at most one action; a shaped placeholder with one `role="status"` line. Both in `components/ui`. The old paths re-export them until pages move over. |
+| `PageHeader` | The h1 in the zine title treatment (with an optional rust `accent` phrase), one lead line (about 90 characters at most; longer explanations go behind a "How this works" disclosure or in the Docs), an optional stats strip (`MetricStrip` of `Metric`) and the page's one primary action. `PageHead` is a thin wrapper for pages not yet moved. |
+| `DataList`, `DataRow`, `MetricStrip`, `Metric` | Description-list rows with dividers (label, value, optional meta and action) and a strip of labelled numbers in the mono face. |
+| `ActionBar` | The row that ends a form or card: one primary, the rest secondary or ghost; stacks on phones; `sticky` only in focus-shell forms. Warns in development on a second primary. |
+
+### Shop, Expeditions and Orders (workbench pass, stage 4)
+
+Brief: `.ulpi/design/workbench-shop.md`. These screens use the primitives and tokens above and three feature stylesheets (`shop.css`, `expedition-missions.css`, `orders-live.css`); `expeditions.css` now holds only what Events and Referrals still read.
+
+- **Cards.** Shop items and expeditions use single-link paper cards with inset covers where present. Hover and focus underline the title and reveal the direction arrow.
+- **Prices and figures.** An Ore price is one component everywhere (card, item page, wishlist): the Ore gem, the figure in the mono face with tabular numbers, and the price before a level discount struck through. Hours, counts and dates are mono. There is no box around a price.
+- **Availability is a Status.** The closed set gained `limited`, `locked`, `in-progress`, `equipped` and `done` for the shop flags and the expedition states. Limited and Locked show only where the catalog says so; there is no stock figure and nothing is invented. "Needs Tools LV.5" stays as plain text.
+- **Equip is a Sheet.** `Drawer` has a `responsive` side: a bottom sheet under 700px and a right panel from 700px. Errors sit under the project list.
+- **Orders** use a sheet per order, with a tinted header bar (placed, total, items, order number), the first item and a Status, and a four-stage strip. The order page repeats the bar as a metric strip. A ship-to address is not stored, so it is not shown. The wishlist is a tab inside Orders.
+- **Checkout.** There is no checkout or confirmation page; Order is a form on the item page, so the focus shell is not used here.
+
+### Discover pages: Explore, Ideas, Community, Review Queue (workbench pass)
+
+- These pages use the primitives above and their own token-only stylesheets (`explore.css`, `ideas.css`, `community.css`, `app/review-queue/queue.css`). Each opens with `PageHeader` (one lead line), then text tabs: Explore and Ideas share the Builders and Ideas row, and Community pages carry the four Community tabs (This Era, Events, Leaderboard, Suggestions) in the paper-tab style described in the theme.
+- Explore is a search, one row of track filters (a `SegmentedControl`) with Saved beside it, and one grid of cards. A card is one link target: a flat cover in the track colour, title with a direction arrow, three lines of description, author, the project's stage as a `Status`, entries and time. Hand-cut sheets inset the track cover and highlight the title on hover. Kudos and Save stay separate controls above the card link.
+- `/dashboard/ideas` is the live builder idea board (vote, apply, share). Voting buttons are 44px ghost buttons with `aria-pressed`; forms use `Field`, `Input` and `Textarea`, and a refused form shows a live error `Callout`. Idea states (open, taken, closed, planned, built, declined) are `Status` keys.
+- Community has four tabs, not text tabs: This Era, Events, Leaderboard and Suggestions. This Era is the Era block first, then Next up beside Shared goals, then News; it has no grid of links to other pages. The sample note is one short line under the tabs, only on pages that show sample data, not a banner. Community pages carry no chat, threads or comments.
+- The signed-in Review Queue groups search and pipeline counts on separate paper sheets.
+- The visitor Review Queue keeps its operator-style density but uses `Status` (submitted, second pass), `Callout` for an unavailable or stale queue, `Button` for the Software and Hardware switch, and the platform type roles (no pixel or dot face, no uppercase signage).
 
 ## Voice
 
@@ -213,12 +320,17 @@ Plain, technical and direct, written for builders. Short sentences. No decorativ
 
 ## Retired (do not bring back)
 
-- The beige-only page, with `#DDD3BF` as the only theme.
+- A light-only page with no dark theme.
+- The pale stone light canvas (`#F3F0E8`) and its grey-beige panels, replaced by the zine paper on 3 December 2026.
 - Barlow Condensed body text. The font files are not shipped.
 - The 2026-10-04 muted-grey palette (`#E8E9E6` canvas).
 - The warm-charcoal dark theme (`#141210`).
 - The yellow dark accent (`#E3C26B` or `#E0BD55` in dark mode). Dark accent is blue.
 - The pixel-tile grain and the desaturated icons in dark mode.
+
+### Participant paper surfaces and theme (3 Dec 2026)
+
+Owner decisions of 3 December 2026. On signed-in participant pages, hand-cut paper sheets replace divider-led sections, flat outlined cards and hard title bars, and the page, type, ornaments and page structure follow the sponsor zine. [Field Zine](ui-theme.md) is the one description of that theme; where an older line in this file about the participant platform disagrees, Field Zine wins. Public surfaces and reviewer styling keep their own rules. Briefs: [paper sheets](../../../.ulpi/design/boxed-paper-ui.md) and [zine theme](../../../.ulpi/design/zine-theme.md).
 
 ## Where things are
 

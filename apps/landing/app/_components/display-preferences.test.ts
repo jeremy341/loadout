@@ -167,3 +167,46 @@ describe("display preferences store", () => {
     unsubscribe();
   });
 });
+
+describe("ambient koi preference", () => {
+  test("is off by default and never turns on from an old Hide ASCII or Simplify decoration choice", () => {
+    expect(DEFAULT_PREFERENCES.ambientKoi).toBe(false);
+    for (const initial of [{}, { "loadout-hide-ascii": "true" }, { "loadout-hide-ascii": "false" }, { "loadout-simplify-decoration": "true" }]) {
+      const storage = memoryStorage(initial);
+      const store = createDisplayPreferencesStore(() => storage);
+      const unsubscribe = store.subscribe(() => {});
+      expect(store.getSnapshot().ambientKoi).toBe(false);
+      expect(storage.values.has("loadout-ambient-koi")).toBe(false);
+      unsubscribe();
+    }
+  });
+
+  test("persists the opt-in separately from Hide ASCII drawings, and reset turns it off", () => {
+    const storage = memoryStorage({ "loadout-hide-ascii": "true" });
+    const first = createDisplayPreferencesStore(() => storage);
+    const unsubscribe = first.subscribe(() => {});
+    first.setPreference("ambientKoi", true);
+    expect(storage.values.get("loadout-ambient-koi")).toBe("true");
+    expect(first.getSnapshot()).toEqual({ ...DEFAULT_PREFERENCES, hideAscii: true, ambientKoi: true });
+    unsubscribe();
+
+    const restored = createDisplayPreferencesStore(() => storage);
+    const unsubscribeRestored = restored.subscribe(() => {});
+    expect(restored.getSnapshot().ambientKoi).toBe(true);
+    expect(restored.getSnapshot().hideAscii).toBe(true);
+    restored.reset();
+    expect(restored.getSnapshot()).toEqual(DEFAULT_PREFERENCES);
+    expect(storage.values.get("loadout-ambient-koi")).toBe("false");
+    unsubscribeRestored();
+  });
+
+  test("syncs from another tab", () => {
+    const store = createDisplayPreferencesStore(() => memoryStorage());
+    const unsubscribe = store.subscribe(() => {});
+    store.syncStorage("loadout-ambient-koi", "true");
+    expect(store.getSnapshot().ambientKoi).toBe(true);
+    store.syncStorage("loadout-ambient-koi", null);
+    expect(store.getSnapshot().ambientKoi).toBe(false);
+    unsubscribe();
+  });
+});

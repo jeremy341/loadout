@@ -1,0 +1,21 @@
+/* Callout: a rule on the left in the tone colour, the words in the normal text colour. */
+.pf .ui-callout {
+  margin: 0 0 var(--pf-space-4);
+  padding: var(--pf-space-3) var(--pf-space-4);
+  border-left: var(--pf-bw-2) solid var(--pf-link);
+  background: var(--pf-panel);
+  color: var(--pf-fg);
+  font-size: var(--pf-text-16);
+  line-height: 1.5;
+}
+.pf .ui-callout[data-tone="warning"] { border-left-color: var(--pf-warn); }
+.pf .ui-callout[data-tone="error"] { border-left-color: var(--pf-err); }
+.pf .ui-callout[data-tone="success"] { border-left-color: var(--pf-ok); }
+.pf .ui-callout-title { margin: 0 0 var(--pf-space-1); font-weight: 600; }
+.pf .ui-callout[data-tone="warning"] .ui-callout-title { color: var(--pf-warn); }
+.pf .ui-callout[data-tone="error"] .ui-callout-title { color: var(--pf-err); }
+.pf .ui-callout[data-tone="success"] .ui-callout-title { color: var(--pf-ok); }
+.pf .ui-callout[data-tone="info"] .ui-callout-title { color: var(--pf-link); }
+.pf .ui-callout-body > :first-child { margin-top: 0; }
+.pf .ui-callout-body > :last-child { margin-bottom: 0; }
+@media (forced-colors: active) { .pf .ui-callout { border: var(--pf-bw-1) solid CanvasText; border-left-width: var(--pf-bw-2); } .pf .ui-callout-title { color: CanvasText; } }

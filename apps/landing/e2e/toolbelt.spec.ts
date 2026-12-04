@@ -260,13 +260,18 @@ test("the combobox works from the keyboard: Down opens and wraps, Enter picks, E
 
 test("the Save star in a result flips at once, reports in the status line and puts the project first next time", async ({ page }) => {
   test.skip(STAFF_MODE, "participant pages are checked in builder mode");
+  test.setTimeout(90000);
   const name = `Belt save ${Date.now()}`;
   await createProject(page, name);
   try {
     const box = finder(page);
-    await box.fill("orbit");
     const star = page.getByRole("button", { name: "Save Orbit Sim" });
-    await expect(star).toHaveAttribute("aria-pressed", "true");
+    // Typing before the page is interactive opens no list, so type again until the result is there.
+    await expect(async () => {
+      await box.fill("");
+      await box.fill("orbit");
+      await expect(star).toHaveAttribute("aria-pressed", "true", { timeout: 2000 });
+    }).toPass({ timeout: 20000 });
     // The label never changes with the state; aria-pressed carries it.
     await star.click();
     await expect(star).toHaveAttribute("aria-pressed", "false");
@@ -294,7 +299,8 @@ test("the Save star in a result flips at once, reports in the status line and pu
     const restore = async (query: string, label: string, wantSaved: boolean) => {
       await finder(page).fill(query);
       const star = page.getByRole("button", { name: label });
-      if ((await star.getAttribute("aria-pressed")) !== String(wantSaved)) await star.click();
+      // A time limit, so a missing result fails here instead of hiding the step that failed above.
+      if ((await star.getAttribute("aria-pressed", { timeout: 5000 })) !== String(wantSaved)) await star.click();
     };
     await restore("orbit", "Save Orbit Sim", true).catch(() => undefined);
     await restore("gridl", "Save Gridlock", false).catch(() => undefined);

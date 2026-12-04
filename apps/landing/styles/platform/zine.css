@@ -1,0 +1,95 @@
+/* Zine primitives: the type and ornaments of the sponsor zine, shared by every participant page. They sit on top of the paper sheet
+   (paper.css). Class names are the contract; docs/design/system/ui-theme.md explains when to use each one. */
+
+/* Pixel headlines are 700. The platform heading rule in platform.css sets 600 with three classes, so the weight and face are set
+   here one step higher; sizes and colours stay low so a page can still adjust them. */
+html body .pf.pf :is(.pf-z-title, .pf-z-heading) { font-family: var(--pf-font-display); font-weight: 700; }
+
+/* The pixel face joins "f" and "i" into one shape that is hard to read. The zine turns ligatures off, so the platform does too.
+   The feature setting is used because the `font` shorthand resets font-variant-ligatures; form controls are named because they
+   do not inherit it. The face's own lowercase "f" still looks much like its capital. */
+.pf, .pf :is(button, input, select, textarea) { font-feature-settings: "liga" 0, "clig" 0, "dlig" 0; }
+
+/* Forced colours drop the ink fill, so the step badge keeps an outline. */
+@media (forced-colors: active) { .pf .pf-z-step { border: var(--pf-bw-1) solid CanvasText; } }
+
+/* Page title and its accent phrase. */
+/* The viewport cap stops a doubled reading size from breaking words on a narrow screen. */
+.pf .pf-z-title { margin: 0; font-size: min(calc(34px * var(--reading-scale, 1)), max(40px, 12vw)); line-height: 1.15; overflow-wrap: anywhere; }
+.pf .pf-z-title[data-long] { font-size: min(calc(28px * var(--reading-scale, 1)), max(34px, 10vw)); }
+.pf .pf-z-accent { color: var(--pf-paper-title); }
+@media (min-width: 700px) {
+  .pf .pf-z-title { font-size: min(calc(44px * var(--reading-scale, 1)), max(64px, 8vw)); }
+  .pf .pf-z-title[data-long] { font-size: calc(34px * var(--reading-scale, 1)); }
+}
+
+/* Heading inside a sheet. */
+.pf .pf-z-heading { margin: 0 0 var(--pf-space-3); font-size: var(--pf-text-18); line-height: 1.3; color: var(--pf-paper-title); overflow-wrap: anywhere; }
+
+/* Big figure with a small label under it. */
+.pf .pf-z-stats { display: grid; gap: var(--pf-space-4); grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); margin: 0 0 var(--pf-space-5); padding: 0; list-style: none; }
+.pf .pf-z-stat { display: flex; flex-direction: column; gap: var(--pf-space-1); min-width: 0; padding: var(--pf-space-4) var(--pf-space-5); }
+.pf .pf-z-figure { margin: 0; font-family: var(--pf-font-wordmark); font-weight: 400; font-size: min(calc(52px * var(--reading-scale, 1)), max(52px, 15vw)); line-height: 1; color: var(--pf-paper-title); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+/* The zine's brighter rust is for large figures on paper only: it passes 3:1 there, not 4.5:1, and not on the page. */
+.pf .pf-paper .pf-z-figure, .pf .pf-z-figure.pf-paper { color: var(--pf-figure); }
+.pf .pf-z-figure[data-size="md"] { font-size: min(calc(36px * var(--reading-scale, 1)), max(36px, 11vw)); }
+.pf .pf-z-figure[data-tone="ink"] { color: var(--pf-fg); }
+.pf .pf-z-label { margin: 0; font-size: var(--pf-text-14); color: var(--pf-mut); }
+
+/* Numbered step: a square ink badge. */
+.pf .pf-z-step { display: inline-grid; place-items: center; flex: 0 0 auto; width: 1.75em; height: 1.75em; background: var(--pf-fg); color: var(--pf-paper); font-family: var(--pf-font-mono); font-size: var(--pf-text-14); font-weight: 600; line-height: 1; }
+
+/* Zebra table: no rules between rows. */
+.pf .pf-z-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.pf .pf-z-table th { padding: var(--pf-space-2) var(--pf-space-3); text-align: start; font-size: var(--pf-text-12); font-weight: 600; border-bottom: var(--pf-bw-2) solid var(--pf-mut); }
+.pf .pf-z-table td { padding: var(--pf-space-2) var(--pf-space-3); border: 0; }
+.pf .pf-z-table tbody tr:nth-child(odd) { background: var(--pf-paper-sunk); }
+.pf .pf-z-table :is(th, td)[data-num] { text-align: end; }
+.pf .pf-z-table tr[data-mark] :is(th, td) { color: var(--pf-paper-title); font-weight: 600; }
+
+/* Pixel sprite from public/loadout/sprites. Dark mode turns them blue, as on the homepage. */
+.pf .pf-z-icon { width: 32px; height: 32px; flex: 0 0 auto; image-rendering: pixelated; }
+.pf .pf-z-icon[data-size="lg"] { width: 64px; height: 64px; }
+html:not([data-display-theme="light"]) .pf .pf-z-icon { filter: hue-rotate(170deg) saturate(0.95); }
+
+/* Checked list with the pixel tick. */
+.pf .pf-z-checks { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--pf-space-3); }
+.pf .pf-z-checks > li { display: flex; gap: var(--pf-space-3); align-items: flex-start; }
+
+/* Small print under a sheet or page. */
+.pf .pf-z-note { margin: 0; font-size: var(--pf-text-12); color: var(--pf-mut); }
+
+/* A sheet without a Panel: pair with pf-paper for the standard inner space. */
+.pf .pf-z-sheet { min-width: 0; margin: 0 0 var(--pf-space-5); padding: var(--pf-space-4) var(--pf-space-5) var(--pf-space-5); }
+.pf .pf-z-sheet > :last-child { margin-bottom: 0; }
+
+/* Two columns from 900px, one below. data-ratio="wide-start" gives the first column two thirds. */
+.pf .pf-z-split { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-5); align-items: start; margin: 0 0 var(--pf-space-5); }
+.pf .pf-z-split > * { min-width: 0; margin: 0; }
+@media (min-width: 900px) {
+  .pf .pf-z-split { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pf .pf-z-split[data-ratio="wide-start"] { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+}
+
+/* Ordered steps, one sheet each, each starting with a pf-z-step badge. */
+.pf .pf-z-steps { display: grid; gap: var(--pf-space-4); grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); margin: 0 0 var(--pf-space-5); padding: 0; list-style: none; }
+.pf .pf-z-steps > li { display: flex; align-items: flex-start; gap: var(--pf-space-3); min-width: 0; padding: var(--pf-space-4); }
+
+/* Rows without rules between them: put the list on a sheet. */
+.pf .pf-z-list { margin: 0; padding: 0; list-style: none; }
+.pf .pf-z-list > li { min-width: 0; padding: var(--pf-space-3) var(--pf-space-4); overflow-wrap: anywhere; }
+.pf .pf-z-list > li:nth-child(odd) { background: var(--pf-paper-sunk); }
+
+/* A form column on a sheet. */
+.pf .pf-z-form { display: grid; gap: var(--pf-space-4); max-width: var(--pf-narrow, 760px); }
+.pf .pf-z-form > :is(button, .pf-btn, .ui-btn) { justify-self: start; }
+
+/* Track colour for a heading or word inside a data-track element, or on the element that carries data-track. */
+.pf .pf-z-track { color: var(--tk-ink, var(--pf-paper-title)); }
+
+/* Decorative art only. Hide extra markings removes it. */
+html[data-hide-markings="true"] .pf .pf-z-ornament { display: none; }
+
+/* A cut-out product photo (transparent background) with the zine's cream edge. One or two on a page, never in a grid. */
+.pf .pf-z-sticker { max-width: 100%; height: auto; filter: drop-shadow(2px 0 0 var(--pf-sticker-edge)) drop-shadow(-2px 0 0 var(--pf-sticker-edge)) drop-shadow(0 2px 0 var(--pf-sticker-edge)) drop-shadow(0 -2px 0 var(--pf-sticker-edge)) var(--pf-paper-shadow); }
+@media (forced-colors: active) { .pf .pf-z-sticker { filter: none; } }

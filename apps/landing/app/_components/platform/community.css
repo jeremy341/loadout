@@ -1,447 +1,147 @@
-/* Community section (proposed pages). Uses the --pf-* tokens from platform.css and the shared classes (pf-box, pf-table,
-   pf-explore-filters, pf-event-line). Lists share one idiom: a single framed sheet whose rows are separated by rules, so
-   nothing bordered ever sits inside something bordered. Nothing animates. */
-
-/* ---- Tab row ---- */
-.pf .cm-tabs { margin: 0 0 22px; border-bottom: 1px solid var(--pf-rule); }
-.pf .cm-tabs ul { display: flex; flex-wrap: wrap; gap: 0 4px; margin: 0; padding: 0; list-style: none; }
-.pf .cm-tabs a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0 14px;
-  color: var(--pf-mut);
-  font: 400 12px var(--font-dot), monospace;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  text-decoration: none;
-}
-.pf .cm-tabs a:hover { color: var(--pf-link); }
-.pf .cm-tabs a[aria-current="page"] {
-  color: var(--pf-fg);
-  box-shadow: inset 0 -3px 0 var(--pf-ac);
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 6px;
-}
+/* Community, laid out like the zine: headings in the display face, big figures with a small label under them, square numbered
+   steps, one sheet per item and a zebra table. Type, paper, stats, steps, tables and sprites come from the shared platform styles
+   (pf-paper, pf-z-*); this file only places them. Grids use auto-fit or auto-fill, so a column appears when it fits. */
 
 /* ---- Small shared parts ---- */
-.pf .cm-tag { flex: none; border: 1px solid var(--pf-fg); padding: 3px 10px; font: 400 12px var(--font-dot), monospace; letter-spacing: 0.14em; text-transform: uppercase; }
-.pf .cm-closed { margin: 0 0 18px; max-width: 65ch; color: var(--pf-mut); font-size: 0.875em; }
-.pf .cm-h2 { margin: 0 0 12px; font: 700 1.25em/1.2 var(--font-pixel), monospace; text-transform: uppercase; }
-.pf .cm-plain { margin-top: 8px; }
-.pf .cm-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0; color: var(--pf-mut); font-size: 0.875em; }
-.pf .cm-frame, .pf .cm-ideas-board, .pf .cm-sessions-ruled, .pf .cm-showcases, .pf .cm-news, .pf .cm-goals {
-  margin: 0 0 24px;
-  padding: 0 20px;
-  list-style: none;
-  border: 1px solid var(--pf-fg);
-  background: var(--pf-panel);
-  box-shadow: 4px 4px 0 var(--pf-edge);
-}
-.pf .cm-detail-head { display: grid; gap: 18px; margin: 0 0 24px; }
-.pf .cm-detail-head h1 { margin: 0; }
-.pf .cm-handle-text { text-transform: none; }
+/* The sample-data line sits under the tabs as a quiet small note (pf-z-note): no box, no fill, then 24px before the content. */
+.pf .cm-staging { margin: 0 0 var(--pf-space-5); color: var(--pf-mut); font-size: var(--pf-text-14); }
+.pf .cm-note, .pf .cm-closed { margin: 0 0 var(--pf-space-4); max-width: 65ch; color: var(--pf-mut); font-size: var(--pf-text-14); }
+.pf .cm-closed a { color: var(--pf-link); }
+.pf .cm-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-1) var(--pf-space-3); margin: 0; color: var(--pf-mut); font-size: var(--pf-text-14); }
+.pf .cm-when { color: var(--pf-mut); font-family: var(--pf-font-mono); font-size: var(--pf-text-14); }
+.pf .cm-ideas, .pf .cm-sessions, .pf .cm-showcases, .pf .cm-list { margin: 0; padding: 0; list-style: none; }
 
-/* ---- Overview ---- */
-.pf .cm-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; margin: 0 0 24px; }
-.pf .cm-grid > .pf-box { margin: 0; }
-@media (min-width: 900px) {
-  .pf .cm-grid-wide { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
-  .pf .cm-grid-even { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-}
+/* The pixel face joins "fi" into a shape that reads as a capital F, so the headings placed here keep the two letters apart. */
+.pf :is(.cm-hero, .cm-ideas, .cm-sessions, .cm-next, .cm-plain, .cm-showcases, .cm-facts, .cm-reply, .cm-section) { font-variant-ligatures: none; }
 
-/* Two-column preview rows: a small label, then a link. */
-.pf .cm-mini { margin: 0; padding: 0; list-style: none; }
-.pf .cm-mini li { display: grid; grid-template-columns: minmax(84px, auto) minmax(0, 1fr); align-items: center; gap: 4px 14px; min-height: 48px; padding: 6px 0; border-top: 1px solid var(--pf-rule); }
-.pf .cm-mini-kind { font: 400 12px var(--font-dot), monospace; letter-spacing: 0.1em; text-transform: uppercase; color: var(--pf-mut); }
-.pf .cm-mini a { display: inline-flex; align-items: center; min-height: 44px; overflow-wrap: anywhere; }
+.pf .cm-era-block { margin: 0 0 var(--pf-space-3); }
+.pf .cm-hero.pf-z-sheet { margin: 0; }
+.pf .cm-hero-label.pf-z-heading { margin: 0; }
+.pf .cm-hero-name.pf-z-title { margin: var(--pf-space-2) 0 var(--pf-space-1); }
+.pf .cm-hero-stage { margin: 0 0 var(--pf-space-4); }
+.pf .cm-era-stats.pf-z-stats { grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: var(--pf-space-5); margin: 0 0 var(--pf-space-4); }
+.pf .cm-era-stats > .pf-z-stat { padding: 0; }
+.pf .cm-hero-points, .pf .cm-rack-value { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--pf-space-1) var(--pf-space-3); margin: 0; }
+.pf .cm-hero-of { font-variant-numeric: tabular-nums; }
+.pf .cm-hero-pct { margin-inline-start: var(--pf-space-2); color: var(--pf-paper-title); font-size: var(--pf-text-18); font-weight: 600; }
+.pf .cm-hero-note { margin-top: var(--pf-space-2); }
+.pf .cm-rack-label { margin: 0; }
+.pf .cm-pips { display: flex; gap: 3px; margin-top: var(--pf-space-1); }
+.pf .cm-pip { flex: 1 1 0; min-width: 0; height: 16px; border: var(--pf-bw-1) solid var(--pf-rule); background: transparent; }
+.pf .cm-pip-on { border-color: var(--pf-ac); background: var(--pf-ac); }
+.pf .cm-hero-status { margin: 0 0 var(--pf-space-5); max-width: 75ch; line-height: 1.55; }
+.pf .cm-state { color: var(--pf-paper-title); }
+.pf .cm-state[data-ready="true"] { color: var(--pf-ok); }
 
-/* ---- Ideas ---- */
-.pf .cm-ideas { margin: 0; padding: 0; list-style: none; }
-.pf .cm-ideas-board { margin-top: 0; }
-.pf .cm-idea { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 16px; padding: 16px 0; border-top: 1px solid var(--pf-rule); }
-.pf .cm-ideas-board > .cm-idea:first-child { border-top: 0; }
-.pf .cm-vote { display: grid; justify-items: start; align-content: start; gap: 2px; }
-.pf .cm-vote-n { font: 400 2.25em/1 var(--font-display), monospace; font-variant-numeric: tabular-nums; }
-.pf .cm-vote-l { font: 400 12px var(--font-dot), monospace; letter-spacing: 0.14em; text-transform: uppercase; color: var(--pf-mut); }
-.pf .cm-upvote { width: 100%; min-height: 44px; margin-top: 8px; padding: 0 8px; font-size: 0.8125em; }
-.pf .cm-idea-main { min-width: 0; }
-.pf .cm-idea-main h2, .pf .cm-idea-main h3 { margin: 0 0 6px; font: 700 1.125em/1.25 var(--font-pixel), monospace; text-transform: uppercase; overflow-wrap: anywhere; }
-.pf .cm-idea-main h2 a, .pf .cm-idea-main h3 a { color: var(--pf-fg); text-decoration: none; }
-.pf .cm-idea-main h2 a:hover, .pf .cm-idea-main h3 a:hover { color: var(--pf-link); text-decoration: underline; }
-.pf .cm-idea-summary { margin: 0 0 8px; max-width: 60ch; }
+.pf .cm-stages { display: flex; flex-wrap: wrap; gap: var(--pf-space-4) var(--pf-space-5); margin: 0; padding: 0; list-style: none; }
+.pf .cm-stages li { display: flex; flex: 1 1 220px; flex-wrap: wrap; align-content: flex-start; align-items: baseline; gap: var(--pf-space-1) var(--pf-space-2); min-width: 0; }
+.pf .cm-stages-tag { margin: 0; }
+.pf .cm-stages-name { font-family: var(--pf-font-display); font-size: var(--pf-text-18); font-weight: 700; color: var(--pf-mut); overflow-wrap: anywhere; }
+.pf .cm-stages li[data-state="current"] .cm-stages-name { color: var(--pf-fg); text-decoration: underline; text-underline-offset: var(--pf-space-1); }
+.pf .cm-stages-sub { flex-basis: 100%; color: var(--pf-mut); font-size: var(--pf-text-14); line-height: 1.45; }
+.pf .cm-hero-seq { margin-top: var(--pf-space-4); }
+.pf .cm-era-block + .cm-closed { margin: var(--pf-space-2) 0 var(--pf-space-5); }
 
-/* The status is always a word; the small mark beside it is a second cue that differs by shape. */
-.pf .cm-status { display: inline-flex; align-items: center; gap: 6px; padding: 1px 8px; border: 1px solid var(--pf-fg); color: var(--pf-fg); font: 400 12px var(--font-dot), monospace; letter-spacing: 0.1em; text-transform: uppercase; }
-.pf .cm-status::before { content: ""; flex: none; width: 8px; height: 8px; border: 1px solid currentColor; }
-.pf .cm-status[data-status="planned"]::before { background: linear-gradient(90deg, currentColor 50%, transparent 50%); }
-.pf .cm-status[data-status="built"]::before { background: currentColor; }
-.pf .cm-status[data-status="declined"]::before { background: linear-gradient(45deg, transparent 42%, currentColor 42% 58%, transparent 58%); }
+/* The goal and Era bars: a plain track and a fill. The figures beside them carry the meaning. */
+.pf .cm-bar { position: relative; height: 16px; border: var(--pf-bw-1) solid var(--pf-rule); background: transparent; }
+.pf .cm-bar-lg { height: 24px; }
+.pf .cm-bar-fill { position: absolute; top: 0; bottom: 0; left: 0; background: var(--pf-ac); }
 
-.pf .cm-reply { max-width: 720px; }
-.pf .cm-reply p { margin: 0; }
-.pf .cm-vote-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
-.pf .cm-vote-bar .cm-upvote { width: auto; margin: 0; padding: 0 22px; font-size: 1em; }
+/* ---- Second row of choices (Leaderboard range): words under the tabs, each row led by a short label ---- */
+.pf .cm-tool { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 var(--pf-space-3); min-width: 0; }
+.pf .cm-tool-label { display: inline-flex; align-items: center; min-height: var(--pf-control); margin: 0; }
+.pf .cm-list-note { margin-top: var(--pf-space-4); }
+
+/* ---- Ideas (the sample board): the vote count is the figure ---- */
+.pf .cm-ideas { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: var(--pf-space-4); }
+.pf .cm-idea { display: flex; flex-wrap: wrap; align-content: flex-start; gap: var(--pf-space-4); min-width: 0; padding: var(--pf-space-5) var(--pf-space-4); }
+.pf .cm-vote { display: flex; flex: 0 0 auto; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 96px; }
+.pf .cm-vote-l { color: var(--pf-mut); font-size: var(--pf-text-14); }
+.pf .cm-upvote.ui-btn { padding-inline: var(--pf-space-3); font-size: var(--pf-text-14); }
+.pf .cm-idea-main { flex: 1 1 220px; min-width: 0; }
+.pf .cm-idea-main .pf-z-heading { margin: 0 0 var(--pf-space-2); overflow-wrap: anywhere; }
+.pf .cm-idea-main .pf-z-heading a { color: inherit; text-decoration: none; text-underline-offset: 4px; }
+.pf .cm-idea-main .pf-z-heading a:hover { color: var(--pf-link); text-decoration: underline; }
+.pf .cm-idea-summary { margin: 0 0 var(--pf-space-3); max-width: 60ch; line-height: 1.55; }
+
+.pf .cm-detail { max-width: var(--pf-narrow); overflow-wrap: anywhere; }
+.pf .cm-detail-body { margin: 0 0 var(--pf-space-5); max-width: 65ch; line-height: 1.6; }
+.pf .cm-facts { display: flex; flex-wrap: wrap; gap: var(--pf-space-4) var(--pf-space-5); margin: 0 0 var(--pf-space-5); }
+.pf .cm-facts > .ui-data-row { display: flex; flex: 1 1 160px; flex-direction: column; align-items: flex-start; gap: var(--pf-space-1); min-width: 0; padding: 0; border: 0; }
+.pf .cm-facts .ui-data-value { font-size: var(--pf-text-16); line-height: 1.55; }
+.pf .cm-reply { margin: 0 0 var(--pf-space-5); }
+.pf .cm-reply p { margin: 0; max-width: 65ch; line-height: 1.55; }
+.pf .cm-vote-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-3) var(--pf-space-5); }
 .pf .cm-vote-bar .cm-closed { margin: 0; }
 
-/* ---- Show & Tell ---- */
-.pf .cm-next .cm-closed { margin: 16px 0 12px; }
-.pf .cm-next-line { margin: 0 0 8px; font: 400 2em/1.05 var(--font-display), monospace; }
-.pf .cm-sessions { margin: 0; padding: 0; list-style: none; }
-.pf .cm-sessions-ruled { margin: 0 0 24px; }
-.pf .cm-session { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px 16px; padding: 14px 0; border-top: 1px solid var(--pf-rule); }
-.pf .cm-sessions-ruled > .cm-session:first-child { border-top: 0; }
-.pf .cm-session-no, .pf .cm-session-meta { font: 400 12px var(--font-dot), monospace; letter-spacing: 0.12em; text-transform: uppercase; color: var(--pf-mut); }
-.pf .cm-session-main { min-width: 0; }
-.pf .cm-session-main h3 { margin: 0; font: 700 1.125em/1.25 var(--font-pixel), monospace; text-transform: uppercase; overflow-wrap: anywhere; }
-.pf .cm-session-main h3 a { color: var(--pf-fg); text-decoration: none; }
-.pf .cm-session-main h3 a:hover { color: var(--pf-link); text-decoration: underline; }
-.pf .cm-session-main p { margin: 4px 0 0; max-width: 60ch; color: var(--pf-mut); font-size: 0.875em; }
-@media (min-width: 720px) {
-  .pf .cm-session { grid-template-columns: 96px minmax(0, 1fr) auto; align-items: start; }
-}
-.pf .cm-showcases > li { padding: 16px 0 16px 14px; border-top: 1px solid var(--pf-rule); border-left: 4px solid var(--tk, var(--pf-mut)); margin-left: -14px; }
-.pf .cm-showcases > li:first-child { border-top: 0; }
-.pf .cm-showcases h3 { margin: 0 0 4px; font: 700 1.125em/1.25 var(--font-pixel), monospace; text-transform: uppercase; overflow-wrap: anywhere; }
-.pf .cm-showcases p { margin: 0 0 8px; max-width: 60ch; }
+/* ---- Show & Tell: the upcoming sheet, then one sheet per past session ---- */
+.pf .cm-next { margin: 0 0 var(--pf-space-6); padding: var(--pf-space-5) var(--pf-space-4); }
+.pf .cm-next-line { margin: 0 0 var(--pf-space-4); font-family: var(--pf-font-display); font-weight: 700; font-size: var(--pf-text-28); line-height: 1.2; }
+.pf .cm-next .cm-closed { margin: var(--pf-space-4) 0 var(--pf-space-3); }
+.pf .cm-sessions { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap: var(--pf-space-4); }
+.pf .cm-next .cm-sessions { grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); }
+.pf .cm-session { display: flex; flex-wrap: wrap; align-content: flex-start; align-items: center; justify-content: space-between; gap: var(--pf-space-3); min-width: 0; padding: var(--pf-space-4); }
+.pf .cm-session-no { display: inline-flex; align-items: center; gap: var(--pf-space-2); font-size: var(--pf-text-14); }
+.pf .cm-session-meta { color: var(--pf-mut); font-size: var(--pf-text-14); }
+.pf .cm-session-main { order: 3; flex: 1 0 100%; min-width: 0; }
+.pf .cm-session-main .pf-z-heading { margin: 0; overflow-wrap: anywhere; }
+.pf .cm-session-main .pf-z-heading a { color: inherit; text-decoration: none; text-underline-offset: 4px; }
+.pf .cm-session-main .pf-z-heading a:hover { color: var(--pf-link); text-decoration: underline; }
+.pf .cm-session-main p { margin: var(--pf-space-2) 0 0; color: var(--pf-mut); line-height: 1.55; }
+
+.pf .cm-showcases { display: grid; gap: var(--pf-space-2); }
+.pf .cm-showcases > li { min-width: 0; padding: var(--pf-space-4); }
+.pf .cm-showcases > li:nth-child(odd) { background: var(--pf-paper-sunk); }
+.pf .cm-showcases .pf-z-heading { margin: 0 0 var(--pf-space-2); overflow-wrap: anywhere; }
+.pf .cm-showcases p { margin: 0 0 var(--pf-space-3); line-height: 1.55; }
 .pf .cm-showcases .cm-meta { margin: 0; }
-.pf .cm-track { display: inline-flex; align-items: center; gap: 6px; color: var(--pf-fg); font: 400 12px var(--font-dot), monospace; letter-spacing: 0.1em; text-transform: uppercase; }
+.pf .cm-track { display: inline-flex; align-items: center; gap: var(--pf-space-2); color: var(--tk-ink, var(--pf-fg)); }
 .pf .cm-track::before { content: ""; width: 10px; height: 10px; background: var(--tk, var(--pf-mut)); }
 
-/* ---- News ---- */
-.pf .cm-news > li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px 16px; padding: 16px 0; border-top: 1px solid var(--pf-rule); }
-.pf .cm-news > li:first-child { border-top: 0; }
-.pf .cm-news-kind { font: 400 12px var(--font-dot), monospace; letter-spacing: 0.14em; text-transform: uppercase; color: var(--pf-link); }
-.pf .cm-news h2 { margin: 0 0 6px; font: 700 1.125em/1.25 var(--font-pixel), monospace; text-transform: uppercase; overflow-wrap: anywhere; }
-.pf .cm-news p { margin: 0; max-width: 65ch; }
-@media (min-width: 720px) {
-  .pf .cm-news > li { grid-template-columns: 112px minmax(0, 1fr); }
-}
-
-/* ---- Leaderboard ---- */
-.pf .cm-leader th.cm-handle { font: 700 1em var(--font-pixel), monospace; letter-spacing: 0; text-transform: none; color: var(--pf-fg); border-bottom-color: var(--pf-rule); }
-.pf .cm-leader tbody tr:last-child th.cm-handle { border-bottom: 0; }
-.pf .cm-rank { font: 400 1.5em/1 var(--font-display), monospace; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.pf .cm-tie { font: 400 12px var(--font-dot), monospace; letter-spacing: 0.1em; text-transform: uppercase; color: var(--pf-mut); }
-.pf .cm-num { font-variant-numeric: tabular-nums; white-space: nowrap; }
-
-/* ---- Goals ---- */
-.pf .cm-goals > li { padding: 20px 0 22px; border-top: 1px solid var(--pf-rule); }
-.pf .cm-goals > li:first-child { border-top: 0; }
-.pf .cm-goal-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 6px; }
-.pf .cm-goal-head h2 { margin: 0; font: 700 1.25em/1.2 var(--font-pixel), monospace; text-transform: uppercase; overflow-wrap: anywhere; }
-.pf .cm-goal-text { margin: 0 0 16px; max-width: 65ch; color: var(--pf-mut); }
-.pf .cm-bar {
-  position: relative;
-  height: 22px;
-  border: 1px solid var(--pf-fg);
-  background-color: var(--pf-cell-off);
-  /* Quarter marks, so a reader can see where the bar sits without reading the number. */
-  background-image: linear-gradient(90deg, transparent calc(25% - 1px), var(--pf-rule) calc(25% - 1px) 25%, transparent 25% calc(50% - 1px), var(--pf-rule) calc(50% - 1px) 50%, transparent 50% calc(75% - 1px), var(--pf-rule) calc(75% - 1px) 75%, transparent 75%);
-}
-.pf .cm-bar-fill { position: absolute; top: 0; bottom: 0; left: 0; background: var(--pf-ac); border-right: 2px solid var(--pf-fg); }
-.pf .cm-goal-value { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 16px; margin: 8px 0 0; font-variant-numeric: tabular-nums; }
-.pf .cm-goal-pct { font: 400 1.75em/1 var(--font-display), monospace; color: var(--pf-link); }
-.pf .cm-goal-reward { margin: 14px 0 0; max-width: 65ch; font-size: 0.875em; }
-.pf .cm-goal-reward-label { display: block; margin-bottom: 2px; font: 400 12px var(--font-dot), monospace; letter-spacing: 0.14em; text-transform: uppercase; color: var(--pf-mut); }
-
-@media (max-width: 559px) {
-  .pf .cm-frame, .pf .cm-ideas-board, .pf .cm-sessions-ruled, .pf .cm-showcases, .pf .cm-news, .pf .cm-goals { padding: 0 14px; }
-  .pf .cm-idea { grid-template-columns: 84px minmax(0, 1fr); gap: 12px; }
-  .pf .cm-showcases > li { margin-left: -14px; }
-}
-
-@media (forced-colors: active) {
-  .pf .cm-ideas-board, .pf .cm-sessions-ruled, .pf .cm-showcases, .pf .cm-news, .pf .cm-goals { border: 1px solid CanvasText; box-shadow: none; }
-  .pf .cm-bar-fill { background: Highlight; }
-}
-
-/* ---- Formatting pass (round 2) ---- */
-/* Tabs: seven short labels. On phones they wrap in two even rows with the same gap, and every tab keeps a 44px target. */
-@media (max-width: 559px) {
-  .pf .cm-tabs ul { gap: 0 2px; }
-  .pf .cm-tabs a { padding: 0 10px; letter-spacing: 0.1em; }
-}
-
-/* Hub: every preview has the same shape (a head and three rows). Cards in a row share a height and the extra goes to the rows,
-   so no frame has a blank band at its foot. */
-.pf .cm-grid { align-items: stretch; }
-.pf .cm-grid > .pf-box { display: flex; flex-direction: column; }
-.pf .cm-grid .cm-mini { flex: 1; display: flex; flex-direction: column; }
-.pf .cm-grid .cm-mini li { flex: 1; }
-.pf .cm-mini-text { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 16px; }
-.pf .cm-mini-text .cm-handle-text { font: 700 1em var(--font-pixel), monospace; }
-@media (min-width: 900px) {
-  .pf .cm-grid-even { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-.pf .cm-mini li { min-height: 56px; }
-.pf .cm-refer .cm-closed { margin: 0; max-width: 60ch; }
-
-/* Leaderboard: the depth column may wrap on a phone instead of running into the frame. */
-.pf .cm-leader .pf-table td, .pf .cm-leader .pf-table th[scope="row"] { vertical-align: middle; }
-@media (max-width: 559px) {
+/* ---- Leaderboard: the zine's zebra table on one sheet ---- */
+.pf .cm-leader { margin: 0 0 var(--pf-space-4); padding: var(--pf-space-4) var(--pf-space-3); overflow-x: auto; }
+.pf .cm-leader th, .pf .cm-leader td { padding: var(--pf-space-3) var(--pf-space-2); vertical-align: middle; }
+.pf .cm-leader thead th { color: var(--pf-mut); }
+.pf .cm-leader :is(th, td):nth-child(n + 3) { text-align: end; }
+.pf .cm-leader tbody th.cm-handle { border: 0; font-size: var(--pf-text-16); font-weight: 600; overflow-wrap: anywhere; }
+.pf .cm-rank { color: var(--pf-paper-title); font-family: var(--pf-font-display); font-size: var(--pf-text-22); font-weight: 700; line-height: 1; white-space: nowrap; }
+.pf .cm-tie { color: var(--pf-mut); font: 400 var(--pf-text-14) var(--pf-font-mono); }
+.pf .cm-num { font-family: var(--pf-font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 639px) {
   .pf .cm-deeper { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-}
-@media (max-width: 559px) {
-  .pf .cm-leader .pf-table th, .pf .cm-leader .pf-table td { padding-inline: 8px; }
-}
-
-/* Lead notes under the tab row and filters share one spacing. */
-.pf .cm-tabs + .pf-event-line { margin-top: 0; }
-
-/* ---- Readability pass ---- */
-/* Small caps labels were 12px in the muted grey; 13px is the floor on every community page, and the text under them is 15px or more. */
-html .pf :is(.cm-tag, .cm-vote-l, .cm-status, .cm-session-no, .cm-session-meta, .cm-news-kind, .cm-tie, .cm-track, .cm-mini-kind, .cm-goal-reward-label, .cm-tabs a) { font-size: 13px; }
-html .pf :is(.cm-session-main p, .cm-closed, .cm-goal-reward) { font-size: 0.9375em; }
-html .pf .cm-meta { font-size: 0.9375em; }
-
-/* Tabs: on a phone the seven labels share the width of each row, so the second row lines up with the first. */
-@media (max-width: 559px) {
-  html .pf .cm-tabs ul { gap: 0; }
-  html .pf .cm-tabs li { flex: 1 1 auto; }
-  html .pf .cm-tabs a { justify-content: center; padding: 0 8px; }
+  /* Tighter columns, with "tied" under its rank, so the table fits a phone; only a handle breaks inside a word. */
+  .pf .cm-leader { padding-inline: var(--pf-space-2); }
+  .pf .cm-leader th, .pf .cm-leader td { padding-inline: var(--pf-space-1); }
+  .pf .cm-rank { font-size: var(--pf-text-18); }
+  .pf .cm-tie { display: block; }
+  /* The vote count, its word and the button share one line above the idea. */
+  .pf .cm-vote { flex: 1 0 100%; flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: var(--pf-space-2); }
+  .pf .cm-vote .cm-upvote.ui-btn { margin-left: auto; }
 }
 
-/* The lead note, the filters and the first heading under the tab row get room to breathe. */
-html .pf .cm-tabs ~ .ex-section:first-of-type, html .pf .cm-tabs + .pf-event-line + .ex-section { margin-top: 32px; }
-html .pf .cm-tabs ~ h2 { margin-top: 36px; }
-html .pf .cm-next { margin-top: 8px; }
-html .pf .cm-next-line { margin: 6px 0 16px; line-height: 1.2; }
-html .pf .cm-session { padding: 18px 0; gap: 8px 20px; }
-html .pf .cm-session-main p { margin-top: 6px; line-height: 1.55; }
-html .pf .cm-next ~ .cm-closed, html .pf .cm-next .cm-closed { margin-top: 20px; }
-html .pf .cm-next .pf-btn, html .pf .cm-next + .pf-btn { margin-bottom: 36px; }
-
-/* Disabled controls stay readable: the page already says why they are inert, so they are not faded a second time. */
-html .pf :is(.cm-upvote, .cm-next .pf-btn, .cm-refer .pf-btn):disabled { opacity: 1; color: var(--pf-fg); }
-html .pf .cm-next .pf-btn:disabled { border-color: var(--pf-mut); }
-html .pf .cm-upvote { width: auto; margin-top: 10px; padding: 0; justify-content: flex-start; text-align: left; }
-html .pf .cm-vote-bar .cm-upvote { padding: 0; }
-html .pf .cm-idea { grid-template-columns: 104px minmax(0, 1fr); gap: 20px; }
-html .pf .cm-idea-summary { line-height: 1.55; }
-html .pf .cm-idea-main h2, html .pf .cm-idea-main h3 { margin-bottom: 8px; }
-html .pf .cm-meta { gap: 6px 12px; }
-
-/* Events: the dates, the button and the count are separate lines with space between them. */
-html .pf .ex-event .cm-mini-kind { margin: 16px 0 0; }
-html .pf .ex-event .ex-event-actions, html .pf .ex-event .ex-event-rsvp { margin-top: 18px; }
-html .pf .ex-event .ex-closed { margin-top: 14px; }
-html .pf .ex-event-grid > :only-child { grid-column: 1 / -1; }
-
-/* News: a wider date column so the date reads on two short lines, not three. */
-@media (min-width: 720px) {
-  html .pf .cm-news > li { grid-template-columns: 150px minmax(0, 1fr); gap: 6px 24px; }
+/* ---- Events: one sheet each; the date is the figure in the right column ---- */
+.pf .cm-section { margin: 0 0 var(--pf-space-6); }
+.pf .cm-list { display: grid; gap: var(--pf-space-4); }
+.pf .cm-section > .pf-empty { margin-top: 0; }
+.pf .cm-event { padding: var(--pf-space-5); }
+.pf .cm-event-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-5); }
+@media (min-width: 700px) {
+  .pf .cm-event-grid { grid-template-columns: minmax(0, 1fr) minmax(220px, 300px); gap: var(--pf-space-6); align-items: start; }
 }
-html .pf .cm-news p { line-height: 1.55; }
-html .pf .cm-news .cm-meta { margin-top: 10px; }
-
-/* Show & Tell session: the track colour bar keeps the page gutter instead of bleeding to the screen edge. */
-html .pf .cm-showcases > li { margin-left: 0; padding: 16px 0 16px 14px; }
-html .pf .cm-showcases .cm-meta { margin-top: 8px; }
-
-/* Goals and facts: a little more air between the number, the bar and the text. */
-html .pf .cm-goal-text { line-height: 1.55; }
-html .pf .cm-bar { height: 24px; }
-html .pf .cm-next + .cm-plain { margin-top: 40px; }
-html .pf .cm-next { margin-top: 28px; }
-html .pf .cm-next h2 { margin-bottom: 8px; }
-html .pf .cm-tabs ~ .cm-next { margin-top: 32px; }
-@media (max-width: 559px) {
-  html .pf .cm-idea { grid-template-columns: 72px minmax(0, 1fr); gap: 14px; }
-}
-
-/* Section dividers on the community pages. The platform rule colour is faint, so sections ran together. These rules are stronger and
-   only apply to community lists, cards and tabs; the light theme gets a darker line. */
-.pf {
-  --cm-rule-strong: rgba(233, 235, 231, 0.5);
-}
-html[data-display-theme="light"] .pf {
-  --cm-rule-strong: rgba(26, 23, 20, 0.55);
-}
-.pf .cm-tabs,
-.pf .cm-idea,
-.pf .cm-session,
-.pf .cm-news > li,
-.pf .cm-goals > li,
-.pf .cm-showcases > li,
-.pf .cm-mini li {
-  border-color: var(--cm-rule-strong);
-}
-.pf .cm-tabs { border-bottom-width: 2px; }
-.pf .cm-idea,
-.pf .cm-session,
-.pf .cm-news > li,
-.pf .cm-goals > li,
-.pf .cm-showcases > li { border-top-width: 2px; }
-
-/* ---- Section separation (staging pass) ---- */
-/* On the hub the Era, the goals and the preview grid were flat blocks 24px apart, so they ran into one another. Each section after the
-   first now starts under a strong rule with space above and below it, and the headings inside carry the same rule weight. The selectors
-   carry .pf-box or a second class so they win over the flat-section rules in minimal.css whatever order the sheets load in. */
-html .pf :is(.cm-refer, .cm-grid) + :is(.cm-refer, .cm-grid) {
-  margin-top: 36px;
-  padding-top: 32px;
-  border-top: 2px solid var(--cm-rule-strong);
-}
-html .pf .cm-refer.pf-box { margin-bottom: 0; }
-html .pf .cm-refer.pf-box .pf-box-head,
-html .pf .cm-grid > .pf-box > .pf-box-head { border-bottom: 2px solid var(--cm-rule-strong); }
-html .pf .cm-grid { margin-bottom: 0; }
-/* One column (under 900px): the previews stack, so each gets a rule above it too. Two columns keep the gap and the heading rules. */
-@media (max-width: 899px) {
-  html .pf .cm-grid > .pf-box + .pf-box { padding-top: 32px; border-top: 2px solid var(--cm-rule-strong); }
-}
-/* A heading that starts a new block after a framed list (ideas board, sessions, news, goals) gets the rule and room above it. */
-html .pf :is(.cm-frame, .cm-ideas-board, .cm-sessions-ruled, .cm-showcases, .cm-news, .cm-goals) + h2 {
-  margin-top: 44px;
-  padding-top: 24px;
-  border-top: 2px solid var(--cm-rule-strong);
-}
-/* Breathing room between the frame, its list and the next frame everywhere on the Community pages. */
-html .pf .cm-tabs ~ :is(.cm-frame, .cm-ideas-board, .cm-sessions-ruled, .cm-showcases, .cm-news, .cm-goals) { margin-bottom: 32px; }
-
-/* The one quiet line under the title (CommunityHead): the sample label, said once. */
-.pf .cm-staging {
-  margin: 0 0 14px;
-  color: var(--pf-mut);
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-/* ---- Era-first Community (era-community-redesign) ---- */
-/* The Era hero: one framed sheet. Inside it rules, not boxes, separate the parts; only the bars and the status word are framed. */
-.pf .cm-era-block { margin: 0 0 8px; }
-.pf .cm-hero {
-  margin: 0;
-  padding: 24px 24px 22px;
-  border: 1px solid var(--pf-fg);
-  border-top: 6px solid var(--pf-ac);
-  background: var(--pf-panel);
-  box-shadow: 4px 4px 0 var(--pf-edge);
-}
-html .pf .cm-hero-label {
-  margin: 0 0 22px;
-  padding-bottom: 10px;
-  border-bottom: 2px solid var(--cm-rule-strong);
-  font: 400 13px var(--font-dot), monospace;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--pf-mut);
-}
-.pf .cm-hero-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; }
-@media (min-width: 900px) {
-  .pf .cm-hero-grid { grid-template-columns: minmax(0, 1.7fr) minmax(260px, 1fr); gap: 36px; }
-  .pf .cm-hero-rack { padding-left: 32px; border-left: 2px solid var(--cm-rule-strong); }
-}
-@media (max-width: 899px) {
-  .pf .cm-hero-rack { padding-top: 24px; border-top: 2px solid var(--cm-rule-strong); }
-}
-.pf .cm-hero-main, .pf .cm-hero-rack { min-width: 0; }
-.pf .cm-hero-stage, .pf .cm-rack-label, .pf .cm-stages-tag {
-  margin: 0;
-  font: 400 13px var(--font-dot), monospace;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--pf-mut);
-}
-.pf .cm-hero-name {
-  margin: 6px 0 22px;
-  font: 400 clamp(2.5rem, 1rem + 5vw, 5rem)/1.02 var(--font-display), monospace;
-  text-transform: uppercase;
-  overflow-wrap: anywhere;
-  color: var(--pf-fg);
-}
-.pf .cm-hero-points { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin: 0 0 12px; }
-.pf .cm-hero-big { font: 400 clamp(2.25rem, 1.4rem + 3vw, 3.5rem)/1 var(--font-display), monospace; font-variant-numeric: tabular-nums; }
-.pf .cm-hero-of { font-size: 1.0625em; font-variant-numeric: tabular-nums; }
-.pf .cm-hero-pct { margin-left: 8px; font: 400 1.75em/1 var(--font-display), monospace; color: var(--pf-link); }
-.pf .cm-bar-lg { height: 36px; }
-.pf .cm-bar-lg .cm-bar-fill { border-right-width: 3px; }
-.pf .cm-hero-note { margin: 12px 0 0; max-width: 60ch; color: var(--pf-mut); font-size: 0.9375em; line-height: 1.55; }
-
-.pf .cm-rack-value { margin: 6px 0 12px; font: 400 2.25rem/1 var(--font-display), monospace; font-variant-numeric: tabular-nums; }
-.pf .cm-rack-value span { font: 400 0.9375rem/1.3 var(--font-ui, inherit), monospace; letter-spacing: 0; color: var(--pf-mut); }
-.pf .cm-pips { display: flex; gap: 3px; }
-.pf .cm-pip { flex: 1 1 0; min-width: 0; height: 16px; border: 1px solid var(--pf-fg); background: var(--pf-cell-off); }
-.pf .cm-pip-on { background: var(--pf-ac); }
-.pf .cm-rack-gap { margin-top: 26px; }
-.pf .cm-state {
-  display: inline-block;
-  margin: 8px 0 10px;
-  padding: 4px 12px;
-  border: 1px solid var(--pf-fg);
-  font: 400 13px var(--font-dot), monospace;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--pf-fg);
-}
-.pf .cm-state[data-ready="true"] { border-color: var(--pf-ac); background: var(--pf-ac); color: var(--pf-acf); }
-.pf .cm-rack-text { margin: 0; font-size: 0.9375em; line-height: 1.55; }
-
-/* Stage track: previous, current, next. A top rule marks each cell; the current one is the accent. */
-.pf .cm-stages { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px 24px; margin: 30px 0 0; padding: 0; list-style: none; }
-@media (min-width: 720px) {
-  .pf .cm-stages { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
-.pf .cm-stages li { display: grid; align-content: start; gap: 4px; padding-top: 12px; border-top: 4px solid var(--cm-rule-strong); min-width: 0; }
-.pf .cm-stages li[data-state="earlier"] { border-top-color: var(--pf-mut); }
-.pf .cm-stages li[data-state="current"] { border-top-color: var(--pf-ac); }
-.pf .cm-stages-name { font: 700 1.25em/1.2 var(--font-pixel), monospace; text-transform: uppercase; color: var(--pf-mut); overflow-wrap: anywhere; }
-.pf .cm-stages li[data-state="current"] .cm-stages-name { color: var(--pf-fg); }
-.pf .cm-stages-sub { font-size: 0.9375em; line-height: 1.45; color: var(--pf-mut); }
-.pf .cm-hero-seq { margin: 18px 0 0; color: var(--pf-mut); font-size: 0.9375em; }
-
-/* The slim Era banner on every other Community page. */
-.pf .cm-banner {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 16px;
-  min-height: 44px;
-  margin: 0 0 28px;
-  padding: 12px 16px;
-  border: 1px solid var(--cm-rule-strong);
-  border-left: 6px solid var(--pf-ac);
-  background: var(--pf-panel);
-  color: var(--pf-fg);
-  text-decoration: none;
-}
-.pf .cm-banner:hover { border-color: var(--pf-link); border-left-color: var(--pf-ac); }
-.pf .cm-banner-name { font: 700 1em var(--font-pixel), monospace; text-transform: uppercase; }
-.pf .cm-banner-fig { font-variant-numeric: tabular-nums; font-size: 0.9375em; }
-.pf .cm-banner-state { font: 400 13px var(--font-dot), monospace; letter-spacing: 0.14em; text-transform: uppercase; color: var(--pf-mut); }
-.pf .cm-banner-bar { flex: 1 1 100%; order: 5; height: 8px; border: 1px solid var(--pf-fg); background: var(--pf-cell-off); }
-.pf .cm-banner-bar span { display: block; height: 100%; background: var(--pf-ac); }
-.pf .cm-banner-go { margin-left: auto; font: 400 13px var(--font-dot), monospace; letter-spacing: 0.14em; text-transform: uppercase; color: var(--pf-link); text-decoration: underline; text-underline-offset: 4px; }
-@media (min-width: 900px) {
-  .pf .cm-banner-bar { flex: 1 1 160px; order: 0; }
-  .pf .cm-banner-go { margin-left: 0; }
-}
-
-/* Events: the card uses its full width. Title and text on the left, date, times, RSVP and the count on the right. */
-html .pf .cm-event-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; }
-@media (min-width: 720px) {
-  html .pf .cm-event-grid { grid-template-columns: minmax(0, 1fr) minmax(220px, 300px); gap: 36px; align-items: stretch; }
-  html .pf .cm-event-side { padding-left: 32px; border-left: 2px solid var(--cm-rule-strong); }
-}
-@media (max-width: 719px) {
-  html .pf .cm-event-side { padding-top: 20px; border-top: 2px solid var(--cm-rule-strong); }
-}
-html .pf .cm-event-main { min-width: 0; }
-html .pf .cm-event-main .ex-event-text { max-width: 64ch; }
-html .pf .cm-event-side { min-width: 0; }
-html .pf .cm-event-day { margin: 0; font: 400 clamp(2.25rem, 1.6rem + 2vw, 3.25rem)/1 var(--font-display), monospace; text-transform: uppercase; color: var(--pf-fg); }
-html .pf .cm-event-times { margin: 8px 0 0; font: 400 13px var(--font-dot), monospace; letter-spacing: 0.1em; text-transform: uppercase; color: var(--pf-mut); }
-html .pf .cm-event-side .ex-event-rsvp { margin-top: 20px; }
-html .pf .cm-event-side .ex-event-rsvp .pf-btn { width: 100%; min-height: 48px; }
-html .pf .cm-event-side .ex-closed { margin-top: 12px; }
+.pf .cm-event-main, .pf .cm-event-side { min-width: 0; }
+.pf .cm-kicker { display: inline-block; padding: var(--pf-space-1) var(--pf-space-2); border: var(--pf-bw-1) solid var(--pf-rule); color: var(--pf-fg); font-size: var(--pf-text-14); }
+.pf .cm-event-title.pf-z-heading { margin: var(--pf-space-3) 0 var(--pf-space-2); overflow-wrap: anywhere; }
+.pf .cm-event-text { margin: 0; max-width: 64ch; line-height: 1.55; }
+.pf .cm-event-day { margin: 0; }
+.pf .cm-event-times { margin: var(--pf-space-2) 0 0; color: var(--pf-mut); font: 400 var(--pf-text-14) var(--pf-font-mono); }
+.pf .cm-rsvp { margin-top: var(--pf-space-4); }
+.pf .cm-rsvp .ui-btn { width: 100%; }
+.pf .cm-count { margin: var(--pf-space-3) 0 0; color: var(--pf-mut); font-size: var(--pf-text-14); }
 
 @media (forced-colors: active) {
-  .pf .cm-pip-on, .pf .cm-banner-bar span { background: Highlight; }
-  .pf .cm-state[data-ready="true"] { border: 2px solid Highlight; background: Canvas; color: CanvasText; }
-  .pf .cm-hero, .pf .cm-banner { border-color: CanvasText; box-shadow: none; }
+  .pf .cm-bar-fill, .pf .cm-pip-on { background: Highlight; }
+  .pf .cm-state[data-ready="true"] { border: 2px solid Highlight; color: CanvasText; }
+  .pf .cm-bar { border-color: CanvasText; }
+  .pf .cm-stages li[data-state="current"] { border: 2px solid Highlight; }
 }
-
-/* The documentation link under the Era block. */
-html .pf .cm-era-block + .cm-closed { margin: 18px 0 0; }
+.pf .cm-tool .ui-tabs[data-kind="segmented"] { margin: 0; }

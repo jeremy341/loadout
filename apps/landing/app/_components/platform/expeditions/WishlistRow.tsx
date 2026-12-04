@@ -1,16 +1,17 @@
 import Link from "next/link";
-import { ShopPhoto, ShopTags } from "@/app/_components/platform/ShopCard";
+import { OrePrice, ShopPhoto, ShopTags } from "@/app/_components/platform/ShopCard";
+import { Button } from "@/components/ui/Button";
+import { Status } from "@/components/ui/Status";
 import type { WishlistEntry } from "@/lib/platform/orders";
 import { hoursOfWork } from "@/lib/platform/shop";
-import "@/app/_components/platform/orders-live.css";
 
-// One saved item: the picture, name and tags, the price at your level, and a Remove button that is off until the Shop
-// opens. `noteId` names the sentence that says why. When `remove` is given (ordering is on) Remove is a real text action.
+// One saved item as a ruled row: the picture, kind, name and tags, the price at your level (the same Ore price as everywhere in the
+// Shop), and a Remove button that is off until ordering opens. `noteId` names the sentence that says why. When `remove` is given
+// (ordering is on) Remove is a real action.
 export function WishlistRow({ entry, noteId, remove }: Readonly<{ entry: WishlistEntry; noteId: string; remove?: (formData: FormData) => Promise<void> }>) {
   const { item, price, lock } = entry;
-  const discounted = price.final < price.base;
   return (
-    <li className="ex-row ex-wish">
+    <li className="ex-row ex-wish pf-paper">
       <span className="ex-thumb">
         <ShopPhoto item={item} />
       </span>
@@ -22,37 +23,26 @@ export function WishlistRow({ entry, noteId, remove }: Readonly<{ entry: Wishlis
         <ShopTags item={item} />
         {lock ? (
           <p className="ex-wish-lock">
-            Needs {lock.track} LV.{lock.level}. {lock.hoursToGo} more approved hours in {lock.track} to unlock it.
+            <Status status="locked" /> Needs {lock.track} LV.{lock.level}. {lock.hoursToGo} more approved hours in {lock.track} to unlock it.
           </p>
         ) : null}
       </div>
       <p className="ex-wish-price">
-        <span className="ex-total">
-          {discounted ? (
-            <>
-              <s className="ex-was">
-                <span className="pf-sr">Was </span>
-                {price.base.toLocaleString("en-GB")}
-              </s>{" "}
-              <span className="pf-sr">now </span>
-            </>
-          ) : null}
-          {price.final.toLocaleString("en-GB")} <small>Ore</small>
-        </span>
+        <OrePrice base={price.base} final={price.final} />
         <span className="ex-label">{hoursOfWork(price.final)} H of work</span>
       </p>
       <div className="ex-wish-action">
         {remove ? (
           <form action={remove}>
             <input type="hidden" name="itemId" value={item.id} />
-            <button type="submit" className="ol-act" aria-label={`Remove ${item.name} from your wishlist`}>
+            <Button type="submit" variant="ghost" aria-label={`Remove ${item.name} from your wishlist`}>
               Remove
-            </button>
+            </Button>
           </form>
         ) : (
-          <button type="button" className="pf-btn" disabled aria-label={`Remove ${item.name} from your wishlist`} aria-describedby={noteId}>
+          <Button disabled aria-label={`Remove ${item.name} from your wishlist`} aria-describedby={noteId}>
             Remove
-          </button>
+          </Button>
         )}
       </div>
     </li>

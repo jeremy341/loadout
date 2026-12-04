@@ -8,7 +8,7 @@ import { AccessibilityLink } from "../_components/Accessibility";
 import { DOCS_BACK } from "@/lib/platform/docs-layout";
 
 // The documentation sections, shown in the platform sidebar in place of the participant links while a signed-in participant reads the docs.
-// The platform already supplies the top bar, the theme switch and the accessibility tab, so none of those are repeated here. On a phone
+// The platform already supplies the top bar (with its Display button) and the theme switch, so none of those are repeated here. On a phone
 // this list lives in the same drawer the platform uses.
 export function DocsGuides({ groups }: { groups: DocsGroup[] }) {
   const pathname = usePathname() ?? "";

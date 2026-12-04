@@ -13,7 +13,7 @@
 }
 .docs:has(#theme:checked) {
   --bg: #DDD3BF; --fg: #1A1714; --mut: #6B6354; --ac: #E3C26B; --acf: #1A1714; --hl: #C4491F; --logo-fill: #FBF3E4;
-  --dim: #4F4739; --panel: #E8DFCC; --panel-2: #D6CCB7; --stroke: #1A1714;
+  --dim: #4F4739; --panel: #FBF3E4; --panel-2: #EEE5D5; --stroke: #1A1714;
   --drop: 4px 4px 0 #1A1714; --drop-lg: 8px 8px 0 #1A1714;
 }
 body:has(.docs) { background: #222627; }
@@ -134,7 +134,8 @@ body:has(.docs #theme:checked) { background: #DDD3BF; }
 
 /* Article */
 .docs-main { padding: 46px 60px 100px; }
-.doc { max-width: 760px; overflow-wrap: break-word; }
+/* The reading column sits in the middle of its space (owner, 3 Dec 2026). The text inside stays left aligned. */
+.doc { max-width: 760px; margin-inline: auto; overflow-wrap: break-word; }
 /* Spacing and dividers (2026-10-16): each section starts with a rule and room above it, so long pages read in blocks. */
 .eyebrow { display: inline-block; margin-bottom: 14px; padding: 3px 9px; font-family: var(--font-pixel), monospace; font-weight: 600; font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: var(--acf); background: var(--ac); border: 2px solid var(--stroke); }
 .doc h1 { margin: 0; font-family: var(--font-pixel), monospace; font-weight: 700; font-size: 46px; line-height: 1.1; letter-spacing: .2px; color: var(--ink); }

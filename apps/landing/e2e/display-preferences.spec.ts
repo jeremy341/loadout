@@ -4,7 +4,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 const tags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 async function openSettings(page: Page) {
-  const opener = page.getByRole("link", { name: "Open accessibility settings" });
+  const opener = page.getByRole("link", { name: "Open accessibility settings" }).or(page.getByRole("button", { name: "Open display settings" })).first();
   // Before the preferences root effect runs, this link intentionally works as a
   // regular navigation link for visitors without JavaScript.
   await expect(page.locator("html")).toHaveAttribute("data-display-theme", /^(dark|light)$/);
@@ -78,7 +78,8 @@ test("the phone Accessibility tab retracts without shifting content and returns 
   await expect(page.getByRole("dialog", { name: "Accessibility settings" })).toBeVisible();
 });
 
-test("display choices persist across reloads, Docs and error routes", async ({ page }) => {
+test("display choices persist across reloads, Docs and error routes", async ({ page, context, baseURL }) => {
+  await context.addCookies([{ name: "loadout_preview_role", value: "signed-out", url: baseURL! }]);
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/");
   const { dialog } = await openSettings(page);
@@ -125,7 +126,8 @@ test("all preferences work when browser storage is blocked", async ({ page }) =>
   await expect(dialog.getByLabel("Color vision palette")).toHaveValue("protanopia");
 });
 
-test("expanded reading and display preferences persist, and reset returns them to defaults", async ({ page }) => {
+test("expanded reading and display preferences persist, and reset returns them to defaults", async ({ page, context, baseURL }) => {
+  await context.addCookies([{ name: "loadout_preview_role", value: "signed-out", url: baseURL! }]);
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/");
   const { dialog } = await openSettings(page);
@@ -141,7 +143,9 @@ test("expanded reading and display preferences persist, and reset returns them t
   await openSettingsGroup(dialog, "Effects");
   await dialog.getByRole("checkbox", { name: "Native scrolling" }).check();
   await dialog.getByRole("checkbox", { name: "Hide background grid" }).check();
+  await dialog.getByRole("checkbox", { name: "Ambient koi", exact: true }).check();
   await dialog.getByRole("checkbox", { name: "Hide ASCII drawings" }).check();
+  await expect(page.locator("html")).toHaveAttribute("data-ambient-koi", "false");
   await dialog.getByRole("checkbox", { name: "Hide mascot" }).check();
   await dialog.getByRole("checkbox", { name: "Hide extra markings" }).check();
   await dialog.getByRole("radio", { name: "Off" }).check();
@@ -158,6 +162,8 @@ test("expanded reading and display preferences persist, and reset returns them t
   await expect(page.locator("html")).toHaveAttribute("data-grain", "animated");
   await expect(page.locator("canvas.grain")).toHaveCount(1);
   await expect(page.locator("html")).toHaveAttribute("data-phantom-sans", "false");
+  await expect(page.locator("html")).toHaveAttribute("data-hide-ascii", "false");
+  expect(await page.evaluate(() => localStorage.getItem("loadout-ambient-koi"))).toBe("false");
   await expect(page.locator("html")).toHaveAttribute("data-larger-controls", "false");
   await expect(page.locator("html")).toHaveAttribute("data-color-vision", "standard");
 });
@@ -184,7 +190,7 @@ test("motion stays enabled by default and an explicit stop persists outside sett
   await page.goto("/");
   await expect(page.locator("html")).toHaveAttribute("data-motion-paused", "false");
   await expect(page.locator("html")).toHaveAttribute("data-color-vision", "standard");
-  for (const preference of ["phantom-sans", "more-spacing", "strong-contrast", "system-cursor", "larger-controls", "hide-grid", "hide-ascii", "hide-mascot", "hide-markings", "native-scroll", "underline-links"]) {
+  for (const preference of ["phantom-sans", "more-spacing", "strong-contrast", "system-cursor", "larger-controls", "hide-grid", "hide-ascii", "ambient-koi", "hide-mascot", "hide-markings", "native-scroll", "underline-links"]) {
     await expect(page.locator("html")).toHaveAttribute(`data-${preference}`, "false");
   }
   await expect(page.locator("html")).toHaveAttribute("data-reading-size", "100");

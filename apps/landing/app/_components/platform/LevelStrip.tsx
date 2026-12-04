@@ -13,7 +13,7 @@ import {
 
 // A track's level laid out sideways: the level and the hours to the next one on the left, the discount earned on the
 // right (depth stays on the Overview), the twenty levels as one row of cells (reached filled, the next one part-filled
-// with hours waiting for review hatched; each cell shows its hours on hover, focus or tap), and the coupon levels
+// with hours waiting for review in a lighter fill; each cell shows its hours on hover, focus or tap), and the coupon levels
 // listed underneath in their own wrapping grid (not placed under the cells, so two captions can never meet). No per-level table and no per-level percentages: the docs only set the
 // milestones. The hours are sample values until approved hours exist.
 export function LevelStrip({ track, hours }: Readonly<{ track: string; hours: Hours }>) {
@@ -34,7 +34,7 @@ export function LevelStrip({ track, hours }: Readonly<{ track: string; hours: Ho
   });
 
   return (
-    <section className="pf-box pf-lvstrip" aria-labelledby="strip-heading">
+    <section className="pf-lvstrip pf-paper" aria-labelledby="strip-heading">
       <h2 id="strip-heading" className="pf-sr">
         Level and discount
       </h2>

@@ -1,54 +1,76 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useTransition } from "react";
-import { SHOP_QUERY_MAX, shopHref, type ShopQuery } from "@/lib/platform/shop";
+import { Button } from "@/components/ui/Button";
+import { Field, Input, Select } from "@/components/ui/Field";
+import { SHOP_QUERY_MAX, SHOP_SORT_LABELS, SHOP_SORTS, parseShopQuery, shopHref, type ShopQuery } from "@/lib/platform/shop";
+import "./filter-rows.css";
 import "./shop.css";
 
-// The shop search. A plain form that works with no script (Enter or the Search button loads `?q=`). With script, typing updates
-// the address after a 300 ms pause and the page below answers; the field is not a combobox because the results are the page
-// itself, and the count line under the grid announces them.
 export function ShopSearch({ query }: Readonly<{ query: ShopQuery }>) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const form = useRef<HTMLFormElement>(null);
 
   useEffect(() => () => {
     if (timer.current) clearTimeout(timer.current);
   }, []);
 
-  function onInput(value: string) {
+  useEffect(() => {
+    const input = form.current?.elements.namedItem("q") as HTMLInputElement | null;
+    const sort = form.current?.elements.namedItem("sort") as HTMLSelectElement | null;
+    if (input && document.activeElement !== input) input.value = query.q;
+    if (sort) sort.value = query.sort;
+  }, [query.q, query.sort]);
+
+  function apply() {
+    if (!form.current) return;
+    const next = parseShopQuery(Object.fromEntries(new FormData(form.current)) as Record<string, string>);
+    if (shopHref(next) === shopHref(query)) return;
+    start(() => router.replace(shopHref(next), { scroll: false }));
+  }
+
+  function onInput() {
     if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => {
-      const q = value.trim().slice(0, SHOP_QUERY_MAX);
-      if (q === query.q) return;
-      start(() => router.replace(shopHref({ ...query, q }), { scroll: false }));
-    }, 300);
+    timer.current = setTimeout(apply, 300);
+  }
+
+  function onSort() {
+    if (timer.current) clearTimeout(timer.current);
+    apply();
   }
 
   return (
-    <form className="pf-shop-search" method="get" action="/dashboard/shop" role="search" aria-busy={pending}>
-      <label className="pf-shop-label" htmlFor="shop-q">
-        Search the shop
-      </label>
+    <form ref={form} className="pf-shop-search" method="get" action="/dashboard/shop" role="search" aria-busy={pending} onSubmit={() => { if (timer.current) clearTimeout(timer.current); }}>
       <div className="pf-shop-search-row">
-        <input
-          id="shop-q"
-          className="pf-explore-input pf-shop-input"
-          type="search"
-          name="q"
-          defaultValue={query.q}
-          maxLength={SHOP_QUERY_MAX}
-          placeholder="Find an item"
-          autoComplete="off"
-          onChange={(event) => onInput(event.currentTarget.value)}
-        />
+        <div className="pf-shop-query">
+          <Field label={<span className="pf-sr">Search the shop</span>} id="shop-q" className="pf-shop-field">
+            <Input
+              className="pf-shop-input"
+              type="search"
+              name="q"
+              defaultValue={query.q}
+              maxLength={SHOP_QUERY_MAX}
+              placeholder="Find an item"
+              autoComplete="off"
+              onChange={onInput}
+            />
+          </Field>
+          <Button type="submit" variant="primary">Search</Button>
+        </div>
+        <Field label={<span className="pf-sr">Sort items</span>} id="shop-sort" className="pf-shop-sort-field">
+          <Select name="sort" defaultValue={query.sort} onChange={onSort}>
+            {SHOP_SORTS.map((sort) => <option key={sort} value={sort}>{SHOP_SORT_LABELS[sort]}</option>)}
+          </Select>
+        </Field>
+        <Link className="pf-filter-toggle" href={shopHref({ ...query, afford: !query.afford })} aria-current={query.afford ? "true" : undefined} scroll={false}>
+          Affordable only
+        </Link>
         {query.tag ? <input type="hidden" name="tag" value={query.tag.toLowerCase()} /> : null}
-        {query.sort !== "featured" ? <input type="hidden" name="sort" value={query.sort} /> : null}
         {query.afford ? <input type="hidden" name="afford" value="1" /> : null}
-        <button type="submit" className="pf-btn pri">
-          Search
-        </button>
       </div>
     </form>
   );

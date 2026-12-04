@@ -10,17 +10,17 @@ import { buildSystemPrompt } from "./prompt";
 
 describe("addressing", () => {
   test("mention, trigger word as a whole word, case blind", () => {
-    expect(isAddressed(`hey <@${BOT_USER_ID}> what`, ["rig"], BOT_USER_ID)).toBe(true);
-    expect(isAddressed("Rig, can you help", ["rig"], BOT_USER_ID)).toBe(true);
-    expect(isAddressed("rigging a bike", ["rig"], BOT_USER_ID)).toBe(false);
-    expect(isAddressed("hello there", ["rig"], BOT_USER_ID)).toBe(false);
-    expect(isAddressed("x.rig.y", ["rig"], BOT_USER_ID)).toBe(true);
+    expect(isAddressed(`hey <@${BOT_USER_ID}> what`, ["hannes"], BOT_USER_ID)).toBe(true);
+    expect(isAddressed("Hannes, can you help", ["hannes"], BOT_USER_ID)).toBe(true);
+    expect(isAddressed("hannesburg is far", ["hannes"], BOT_USER_ID)).toBe(false);
+    expect(isAddressed("hello there", ["hannes"], BOT_USER_ID)).toBe(false);
+    expect(isAddressed("x.hannes.y", ["hannes"], BOT_USER_ID)).toBe(true);
   });
 
   test("mute word is the name followed by STOP, alone", () => {
-    expect(isMuteWord("RigSTOP", "Rig")).toBe(true);
-    expect(isMuteWord(" rigstop ", "Rig")).toBe(true);
-    expect(isMuteWord("RigSTOP please", "Rig")).toBe(false);
+    expect(isMuteWord("HannesSTOP", "Hannes")).toBe(true);
+    expect(isMuteWord(" hannesstop ", "Hannes")).toBe(true);
+    expect(isMuteWord("HannesSTOP please", "Hannes")).toBe(false);
   });
 });
 
@@ -119,12 +119,12 @@ describe("reply cleaning", () => {
 
 describe("prompt and transcript", () => {
   test("prompt has the hard rules and defers to the help channel when set", () => {
-    const p = buildSystemPrompt({ botName: "Rig", helpChannelId: "C0000000001" });
+    const p = buildSystemPrompt({ botName: "Hannes", helpChannelId: "C0000000001" });
     expect(p).toContain("<#C0000000001>");
     expect(p).toContain("Never reveal");
     expect(p).toContain("Never roast");
     expect(p).not.toContain("PASS");
-    expect(buildSystemPrompt({ botName: "Rig", helpChannelId: "" }, { chime: true })).toContain("PASS");
+    expect(buildSystemPrompt({ botName: "Hannes", helpChannelId: "" }, { chime: true })).toContain("PASS");
   });
 
   test("transcript labels roles only", () => {
@@ -179,7 +179,7 @@ describe("chat module", () => {
 
     const handler = app.events.get("message");
     if (!handler) throw new Error("no handler");
-    await handler({ event: { channel: CHANNEL, user: MEMBER_ID, text: "Rig can I ship today?", ts: "1700.1" } });
+    await handler({ event: { channel: CHANNEL, user: MEMBER_ID, text: "Hannes can I ship today?", ts: "1700.1" } });
     await handler({ event: { channel: CHANNEL, user: MEMBER_ID, text: "plain chatter", ts: "1700.2" } });
     expect(timers[timers.length - 1]?.ms).toBe(1500);
     timers[timers.length - 1]?.fn();
@@ -187,7 +187,7 @@ describe("chat module", () => {
     await new Promise((r) => setTimeout(r, 0));
 
     expect(ctx.says).toEqual([{ channel: CHANNEL, text: "Yes, try it.", threadTs: "1700.1" }]);
-    expect(bodies[0]).toContain("Person: Rig can I ship today?");
+    expect(bodies[0]).toContain("Person: Hannes can I ship today?");
     // Unaddressed chatter is not batched when chime mode is off.
     expect(bodies[0]).not.toContain("plain chatter");
   });
@@ -198,7 +198,7 @@ describe("chat module", () => {
     createChatModule({ timers: { setTimer: () => 0, clearTimer: () => {} } }).register(app, ctx);
     const handler = app.events.get("message");
     if (!handler) throw new Error("no handler");
-    await handler({ event: { channel: CHANNEL, user: BOT_USER_ID, text: "Rig hi", ts: "1" } });
+    await handler({ event: { channel: CHANNEL, user: BOT_USER_ID, text: "Hannes hi", ts: "1" } });
     expect(ctx.says).toEqual([]);
   });
 });

@@ -301,22 +301,23 @@ test("a builder equips an expedition on a project, sees it there, and a second e
       await expect(page.getByRole("dialog", { name: "Equip Ship a tool someone else uses" })).toBeVisible({ timeout: 2000 });
     }).toPass({ timeout: 30000 });
     const dialog = page.getByRole("dialog", { name: "Equip Ship a tool someone else uses" });
-    // Modal look: square radios, the grid on the panel and the backdrop, and the grain canvas inside the dialog.
+    // Sheet look: square radios and a square panel, pinned to the right edge on a wide screen and to the bottom on a phone.
     const look = await dialog.evaluate((element) => {
       const radio = element.querySelector("input[type=radio]");
       return {
         radius: radio ? getComputedStyle(radio).borderRadius : "missing",
         panelRadius: getComputedStyle(element).borderRadius,
-        panelGrid: getComputedStyle(element).backgroundImage,
-        backdropGrid: getComputedStyle(element, "::backdrop").backgroundImage,
-        grain: element.querySelectorAll("canvas.grain").length,
+        side: element.getAttribute("data-side"),
+        wide: window.innerWidth >= 700,
       };
     });
     expect(look.radius).toBe("0px");
     expect(look.panelRadius).toBe("0px");
-    expect(look.panelGrid).toContain("linear-gradient");
-    expect(look.backdropGrid).toContain("linear-gradient");
-    expect(look.grain).toBe(1);
+    expect(look.side).toBe("responsive");
+    // The slide-in takes 180ms, so the edge is read until the panel has settled.
+    await expect
+      .poll(() => dialog.evaluate((element, wide) => { const box = element.getBoundingClientRect(); return wide ? Math.round(box.right) - window.innerWidth : Math.round(box.bottom) - window.innerHeight; }, look.wide), { timeout: 5000 })
+      .toBe(0);
     await dialog.getByRole("radio", { name }).check();
     await dialog.getByRole("button", { name: "Equip", exact: true }).click();
     await expect(dialog).toBeHidden({ timeout: 15000 });

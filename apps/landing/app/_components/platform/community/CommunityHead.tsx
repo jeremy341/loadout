@@ -1,18 +1,25 @@
 import type { ReactNode } from "react";
-import { PageHead } from "@/app/_components/platform/PageHead";
+import { PageHeader } from "@/components/ui/PageHeader";
 import { CommunityTabs } from "@/app/_components/platform/community/CommunityTabs";
-import { EraBanner } from "@/app/_components/platform/community/EraBanner";
 
-// The top of every Community list page: the title and lead, one quiet line about the sample numbers, then the row of Community
-// pages, so the tabs read as belonging to the page and the heading comes first in reading order. Every page except the
-// Overview then carries the slim Era banner. Detail pages have a back link instead of the tabs.
-export function CommunityHead({ title, children, era = true }: Readonly<{ title: string; children: ReactNode; era?: boolean }>) {
+// The note for sample data. It goes only where sample data is on screen: the Era numbers on This Era, the Show & Tell sessions and
+// their pages, and the Suggestions pages. Real events, news and the leaderboard never carry it.
+export function CommunitySampleNote() {
+  return <p className="cm-staging">Sample Era numbers, suggestions and sessions. Closed beta.</p>;
+}
+
+export function CommunityHead({
+  title,
+  children,
+  back,
+  sample = false,
+}: Readonly<{ title: string; children?: ReactNode; back?: ReactNode; sample?: boolean }>) {
   return (
     <>
-      <PageHead title={title}>{children}</PageHead>
-      <p className="cm-staging">Sample Era numbers, ideas and sessions. Closed beta.</p>
+      {back}
+      <PageHeader title={title} lead={children} />
       <CommunityTabs />
-      {era ? <EraBanner /> : null}
+      {sample ? <CommunitySampleNote /> : null}
     </>
   );
 }

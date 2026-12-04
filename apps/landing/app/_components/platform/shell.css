@@ -2,11 +2,10 @@
    Square edges, a 1px outline, a hard offset edge on the right, Pixelify for the sections. The only motion is the drawer sliding in
    (transform, 180ms) and the scrim fading; both are off under reduced motion (platform.css and the query below). */
 
-/* ---- The accessibility rail ----
-   The shared Accessibility tab is fixed to the left window edge, as on the homepage. The shell keeps a rail there that nothing is
-   drawn into: inside the sidebar from 900px, along the left of the page below it. Width of the tab plus a small gap. */
-.pf { --pf-rail: 36px; }
-@media (min-width: 900px) { .pf { --pf-rail: 44px; } }
+/* ---- Shell widths ----
+   The sidebar is 216px from 900px up and nothing is reserved beside it: the Display button in the top bar opens the accessibility
+   dialog, so the page has the full width. */
+.pf { --pf-side-w: 248px; }
 
 /* The narrow reading width. Pages that used their own figure (760px, 820px) follow the shared token (--pf-narrow, platform.css). */
 html .pf :is(.pf-section, .pf-nt, .pf-invites, .pf-id) { max-width: var(--pf-narrow, 760px); }
@@ -49,83 +48,105 @@ html .pf :is(.pf-section, .pf-nt, .pf-invites, .pf-id) { max-width: var(--pf-nar
 .pf .pf-side-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 56px; padding: 0 4px 8px; border-bottom: 1px solid var(--pf-rule); }
 .pf .pf-side-close { min-height: 44px; padding: 0 14px; }
 
-/* Sections: Pixelify, uppercase. The current one has a full-ink label, a 3px bar on its left and a filled square marker. */
+/* The six links: sentence case, no tracking, no marker. The current link has one signal, a heavier weight with a 2px indicator on its
+   left (not a background as well). Hover is a background only. */
 .pf .pf-tabs { margin: 12px 0 0; }
-.pf .pf-tabs ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.pf .pf-tabs ul { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .pf .pf-tabs a {
   display: flex;
   align-items: center;
-  gap: 12px;
   min-height: 44px;
-  padding: 0 12px 0 9px;
-  border-left: 3px solid transparent;
-  color: var(--pf-mut);
-  font: 700 16px/1 var(--font-pixel), monospace;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  padding: 0 12px;
+  border-left: 2px solid transparent;
+  color: var(--pf-fg);
+  font: 500 var(--pf-text-16)/1.2 var(--pf-font-ui);
   text-decoration: none;
 }
-.pf .pf-tabs a::before { content: ""; flex: none; width: 8px; height: 8px; border: 1px solid currentColor; background: transparent; }
-.pf .pf-tabs a:hover { color: var(--pf-fg); background: var(--pf-ln); }
-.pf .pf-tabs a[aria-current="page"] { color: var(--pf-fg); border-left-color: var(--pf-link); background: var(--pf-cur-bg); }
-.pf .pf-tabs a[aria-current="page"]::before { background: var(--pf-link); border-color: var(--pf-link); }
-
-/* Group headings: small pixel labels. Under 900px the drawer shows one list, so they are hidden there. */
-.pf .pf-tab-group + .pf-tab-group { margin-top: 12px; }
-.pf .pf-tab-heading { display: none; margin: 0 0 4px; padding: 0 12px; color: var(--pf-mut); font: 400 12px var(--font-dot), monospace; letter-spacing: 0.14em; text-transform: uppercase; }
+.pf .pf-tabs a:hover { background: var(--pf-ln); }
+.pf .pf-tabs a[aria-current="page"] { border-left-color: var(--pf-link); font-weight: 600; }
 
 /* The bottom of the sidebar: the theme switch. */
 .pf .pf-side-foot { display: grid; gap: 8px; margin-top: auto; padding-top: 16px; border-top: 1px solid var(--pf-rule); }
 .pf .pf-side-theme { width: 100%; justify-content: flex-start; box-shadow: none; }
 
 /* The account button: the square user icon and the handle. The panel opens downward from the top right. */
-.pf .pf-strip .pf-account-button { width: auto; height: 44px; flex: none; justify-content: flex-start; gap: 10px; padding: 0 10px; max-width: 220px; }
+.pf .pf-strip .pf-account-button { width: 44px; height: 44px; flex: none; justify-content: center; padding: 0; }
+.pf .pf-account-avatar { display: block; width: 36px; height: 36px; object-fit: cover; }
 .pf .pf-account-button svg { flex: none; width: 24px; height: 24px; }
-.pf .pf-account-label { display: none; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 12px var(--font-dot), monospace; letter-spacing: 0.14em; text-transform: uppercase; }
 .pf .pf-strip .pf-ore { box-shadow: none; }
-.pf .pf-strip .pf-account-button { box-shadow: none; }
-@media (min-width: 600px) { .pf .pf-account-label { display: inline; } }
+.pf .pf-strip .pf-account-button, .pf .pf-strip .pf-bell { box-shadow: none; }
 @media (max-width: 479px) {
   .pf .pf-strip-brand { display: none; }
-  .pf .pf-strip { padding-inline: 12px; }
-  .pf .pf-ore-label { display: none; }
+  .pf .pf-strip { padding-inline: 12px; gap: 6px; }
+  .pf .pf-strip .pf-btn.pf-strip-menu { padding: 0 10px; }
+  .pf .pf-strip-end { gap: 6px; }
+  .pf .pf-ore { padding: 0 8px; }
 }
 
 /* ---- Wide: the sidebar stays, the strip and the scrim go ---- */
 @media (min-width: 900px) {
-  .pf .pf-has-side { grid-template-columns: calc(232px + var(--pf-rail)) minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .pf .pf-has-side { grid-template-columns: var(--pf-side-w) minmax(0, 1fr); grid-template-rows: auto 1fr; }
   .pf .pf-strip-menu, .pf .pf-strip-brand, .pf .pf-scrim, .pf .pf-side-close { display: none; }
-  /* Desktop: the top bar is only the Ore chip and the account menu, pinned to the top right while the page scrolls. */
+  /* Desktop: the top bar is only Display, the Ore chip, the bell and the account menu, pinned to the top right while the page scrolls. */
   .pf .pf-strip { grid-column: 2; grid-row: 1; justify-content: flex-end; min-height: 0; padding: 14px 20px 0; border-bottom: 0; background: none; position: sticky; top: 0; z-index: 20; }
-  .pf .pf-tab-heading { display: block; }
-  .pf .pf-side { position: sticky; top: 0; z-index: 10; grid-column: 1; grid-row: 1 / span 2; width: auto; height: 100dvh; padding-left: calc(12px + var(--pf-rail)); transform: none; visibility: visible; }
-  /* The wordmark sits above the tab, so it keeps its place at the far left; everything below it starts to the right of the rail. */
-  .pf .pf-side-head { margin-left: calc(-1 * var(--pf-rail)); }
+  .pf .pf-side { position: sticky; top: 0; z-index: 10; grid-column: 1; grid-row: 1 / span 2; width: auto; height: 100dvh; transform: none; visibility: visible; }
   .pf .pf-has-side > .pf-main { grid-column: 2; grid-row: 2; }
   .pf .lg-text { font-size: 36px; }
 }
-html[data-larger-controls="true"] .pf .pf-tabs a { min-height: 52px; }
+/* No empty band above the page (owner, 3 Dec 2026). Below 900px the bar is a real row and the page starts just under it. From 1100px
+   the page starts at the top and shares its first line with the account chips: the bar itself takes no clicks, and a page title
+   keeps clear of them. Between 900 and 1099px the column is too narrow to share, so the page starts under the chips.
+   Docs are left out: their article and contents scroll on their own, so they stay under the chips (docs-embedded.css). */
+.pf .pf-has-side > .pf-main:not(.pf-main-docs) { padding-top: var(--pf-space-4); }
+@media (min-width: 900px) {
+  .pf .pf-has-side > .pf-main:not(.pf-main-docs) { padding-top: var(--pf-space-2); }
+}
+@media (min-width: 1100px) {
+  .pf .pf-has-side > .pf-main:not(.pf-main-docs) { grid-row: 1 / span 2; padding-top: var(--pf-space-3); }
+  .pf .pf-strip { align-self: start; pointer-events: none; }
+  .pf .pf-strip-end { pointer-events: auto; }
+  .pf .pf-has-side > .pf-main .ui-page-header-row { padding-right: 340px; }
+}
+html[data-larger-controls="true"] .pf :is(.pf-tabs a, .pf-bell) { min-height: 52px; }
 @media (forced-colors: active) {
   .pf .pf-tabs a[aria-current="page"] { border-left-color: Highlight; color: Highlight; }
+  .pf .pf-bell[aria-current="page"] { border-color: Highlight; }
   .pf .pf-side, .pf .pf-strip { border-color: CanvasText; box-shadow: none; }
 }
-
-/* Sign-in and the notices have no sidebar: their page keeps the rail beside the fixed tab, at every width. */
-.pf:has(> .a11y-shortcut) .pf-plain > .pf-main { padding-left: calc(var(--pf-rail) + 8px); }
 
 /* ---- Bare pages (the creation wizard): no sidebar, no top bar, one centred column ---- */
 .pf .pf-bare { display: block; min-height: 100dvh; }
 .pf .pf-main-bare { max-width: 880px; margin-inline: auto; padding-inline: 16px; }
 
-/* The accessibility tab on the participant platform stays on the left edge, where the home page puts it. Only the colours follow the
-   platform palette, so a colour-vision profile keeps the tab readable. */
+/* The fixed accessibility tab is gone from the participant pages (the Display button opens the same dialog). It remains only on the
+   visitor Review Queue, which carries it in its header row (queue.css): there it keeps the platform palette and a narrower size. */
 .pf .a11y-tab { border-width: 2px 2px 4px 4px; color: var(--pf-acf); background: var(--pf-ac); }
-
-/* Under 900px the page has no sidebar, so the page itself keeps the rail: the tab stays on the left edge, always visible, and no
-   heading, field or card runs under it. The tab is narrower here (about 33px) and no longer retracts, because the rail would be empty. */
 @media (max-width: 899px) {
-  .pf .a11y-tab { min-width: 32px; padding: 8px 3px; font-size: 14px; }
+  .pf .a11y-tab { min-width: 32px; padding: 8px 3px; font-size: var(--pf-text-14); }
   .pf .a11y-shortcut[data-retracted="true"] { transform: none; }
-  .pf .pf-has-side > .pf-main:not(.pf-main-docs) { padding-left: calc(var(--pf-rail) + 8px); }
-  .pf .pf-has-side > .pf-main-docs { padding-left: var(--pf-rail); }
 }
+
+.pf .pf-side-content { display: contents; }
+.pf-workbench .pf-side { padding: 0; overflow: visible; background: transparent; border: 0; box-shadow: none; }
+/* Scroll the links independently so the drawer's paper still covers its entire viewport. */
+.pf-workbench .pf-side-content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: 12px 12px 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.pf-workbench .pf-side-head, .pf-workbench .pf-side-foot { border: 0; }
+.pf-workbench .pf-strip { flex-wrap: wrap; border: 0; background: var(--pf-paper); }
+@media (min-width: 900px) {
+  .pf-workbench .pf-strip { background: transparent; }
+  .pf-workbench .pf-side::before { inset-inline-end: var(--pf-space-1); }
+  .pf-workbench:has(.pf-koi-side) .pf-side::before { opacity: 0; }
+}
+
+/* ---- Field Zine: a rust current-page rule. The sidebar keeps the text wordmark (owner, 3 Dec 2026). ---- */
+.pf.pf-workbench .pf-tabs a[aria-current="page"] { border-left-color: var(--pf-paper-title); }
+@media (forced-colors: active) { .pf.pf-workbench .pf-tabs a[aria-current="page"] { border-left-color: Highlight; } }

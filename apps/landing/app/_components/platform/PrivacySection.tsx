@@ -3,36 +3,45 @@
 import { useCallback, useId, useState, useTransition } from "react";
 import { cancelDeletion, requestDeletion, setVisibility } from "@/app/(platform)/dashboard/(shell)/settings/actions";
 import type { FormState } from "@/lib/platform/actions";
+import { Button } from "@/components/ui/Button";
+import { Callout } from "@/components/ui/Callout";
+import { Field, Input, Switch } from "@/components/ui/Field";
+import { InlineError } from "@/components/ui/InlineError";
+import { Panel } from "@/components/ui/Panel";
 import { ConfirmDialog } from "./ConfirmDialog";
 import "./settings-api.css";
 
+// Whether your handle and hours appear on public stats and leaderboards. It saves at once; if the save fails the switch goes back.
 function Visibility({ initial }: { initial: boolean }) {
   const [on, setOn] = useState(initial);
+  const [saved, setSaved] = useState(false);
   const [message, setMessage] = useState("");
   const [pending, start] = useTransition();
-  const toggle = () => {
-    const next = !on;
+  const toggle = (next: boolean) => {
     setOn(next);
     setMessage("");
+    setSaved(false);
     start(async () => {
       const done = await setVisibility(next).catch(() => ({ ok: false as const, message: "Something went wrong. Try again." }));
       if (!done.ok) {
         setOn(!next);
         setMessage(done.message);
+      } else {
+        setSaved(true);
       }
     });
   };
   return (
     <div className="sa-block">
-      <button type="button" className="sa-switch" aria-pressed={on} onClick={toggle} disabled={pending}>
-        <span className="sa-switch-track" aria-hidden="true"><span className="sa-switch-knob" /></span>
-        <span className="sa-switch-label">Show me on public stats and leaderboards</span>
-        <span className="sa-switch-state" aria-hidden="true">{on ? "On" : "Off"}</span>
-      </button>
-      <p className="sa-hint">
-        When this is on, public stats and leaderboards show your handle and your hours, and nothing else. It is off until you turn it on.
-      </p>
-      <div aria-live="polite">{message ? <p className="pf-error" role="alert">{message}</p> : null}</div>
+      <Switch
+        label="Show me on public stats and leaderboards"
+        hint="When this is on, public stats and leaderboards show your handle and your hours, and nothing else. It is off until you turn it on."
+        error={message}
+        checked={on}
+        disabled={pending}
+        onChange={(event) => toggle(event.currentTarget.checked)}
+      />
+      <p className="sa-status" role="status">{saved && !message ? "Saved." : ""}</p>
     </div>
   );
 }
@@ -58,12 +67,14 @@ function DeleteAccount({ handle, scheduledFor }: { handle: string; scheduledFor:
   if (scheduledFor) {
     return (
       <div className="sa-block">
-        <p className="sa-warn">Your account is scheduled to be deleted on {scheduledFor}.</p>
-        <p className="sa-hint">Until then nothing is removed, but your API keys no longer work. You can still cancel.</p>
+        <Callout tone="warning" title="Deletion scheduled">
+          <p>Your account is scheduled to be deleted on {scheduledFor}.</p>
+          <p className="sa-hint">Until then nothing is removed, but your API keys no longer work. You can still cancel.</p>
+        </Callout>
         <div className="sa-row">
-          <button type="button" className="sa-link" onClick={cancel} disabled={cancelling}>{cancelling ? "Cancelling" : "Cancel deletion"}</button>
+          <Button onClick={cancel} loading={cancelling} loadingLabel="Cancelling">Cancel deletion</Button>
         </div>
-        <div aria-live="polite">{message ? <p className="pf-error" role="alert">{message}</p> : null}</div>
+        <InlineError>{message}</InlineError>
       </div>
     );
   }
@@ -74,7 +85,7 @@ function DeleteAccount({ handle, scheduledFor }: { handle: string; scheduledFor:
         Deleting your account waits 7 days, so you can change your mind. After that it removes your projects, journal entries, hours, ledger, orders and API keys, and your profile. Records moderators need, such as the audit log, stay without your name on them. Deleted data cannot be brought back.
       </p>
       <div className="sa-row">
-        <button type="button" className="sa-link sa-danger" onClick={() => setOpen(true)}>Delete my account</button>
+        <Button variant="danger" onClick={() => setOpen(true)}>Delete my account</Button>
       </div>
       <ConfirmDialog
         open={open}
@@ -84,10 +95,9 @@ function DeleteAccount({ handle, scheduledFor }: { handle: string; scheduledFor:
         body={
           <>
             <p>This starts a 7 day wait. When it ends we remove your projects, journal, hours, orders and keys. Your API keys stop working now. You can cancel any time before the date.</p>
-            <div className="pf-field">
-              <label htmlFor={typeId}>Type {handle ? `“${handle}”` : "your email address"} to confirm</label>
-              <input id={typeId} name="typed" className="pf-input" autoComplete="off" autoCapitalize="none" spellCheck={false} />
-            </div>
+            <Field label={`Type ${handle ? `“${handle}”` : "your email address"} to confirm`} id={typeId}>
+              <Input name="typed" autoComplete="off" autoCapitalize="none" spellCheck={false} />
+            </Field>
           </>
         }
         confirmLabel="Delete my account"
@@ -100,19 +110,20 @@ function DeleteAccount({ handle, scheduledFor }: { handle: string; scheduledFor:
 
 export function PrivacySection({ statsVisible, handle, scheduledFor }: Readonly<{ statsVisible: boolean; handle: string; scheduledFor: string | null }>) {
   return (
-    <>
-      <Visibility initial={statsVisible} />
-      <div className="sa-block">
-        <h3 className="sa-sub">Your data</h3>
+    <div className="sa-privacy-panels">
+      <Panel title="Public stats" as="h3" className="sa-privacy-panel" bodyClassName="sa-privacy-panel-body">
+        <Visibility initial={statsVisible} />
+      </Panel>
+      <Panel title="Your data" as="h3" className="sa-privacy-panel" bodyClassName="sa-privacy-panel-body">
         <p className="sa-hint">Everything LOADOUT holds about you, in one JSON file. You can download it twice a day.</p>
         <div className="sa-row">
-          <a className="sa-link" href="/dashboard/settings/export" download>Download my data</a>
+          {/* A plain link, not a router link: the address answers with a file. */}
+          <a className="ui-btn" data-variant="secondary" data-size="md" href="/dashboard/settings/export" download>Download my data</a>
         </div>
-      </div>
-      <div className="sa-block">
-        <h3 className="sa-sub">Delete my account</h3>
+      </Panel>
+      <Panel title="Delete my account" as="h3" tone="error" className="sa-privacy-panel sa-privacy-danger" bodyClassName="sa-privacy-panel-body">
         <DeleteAccount handle={handle} scheduledFor={scheduledFor} />
-      </div>
-    </>
+      </Panel>
+    </div>
   );
 }

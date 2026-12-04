@@ -1,0 +1,55 @@
+/* Community, This Era and News: the Era first, then Next up and Shared goals side by side (pf-z-split stacks them on a phone), then the
+   latest notes. Paper sheets, stat rows and type come from the shared platform styles (pf-paper, pf-z-*); this file only places them.
+   The Era hero's own rules stay in community.css with the other Era figures. */
+
+.pf :is(.cm-era-next, .cm-era-goals, .cm-goals, .cm-news, .cm-era-note) { font-variant-ligatures: none; }
+
+/* ---- Next up: one sheet with the team event, its time, the count going and the one filled button on the screen ---- */
+.pf .cm-era-next { display: flex; flex-direction: column; align-items: flex-start; gap: var(--pf-space-2); min-width: 0; }
+.pf .cm-era-next > .pf-z-heading { margin: 0; }
+.pf .cm-era-next-title.pf-z-heading { margin: var(--pf-space-2) 0 0; overflow-wrap: anywhere; }
+.pf .cm-era-next-title a { color: inherit; text-decoration: none; text-underline-offset: 4px; }
+.pf .cm-era-next-title a:hover { color: var(--pf-link); text-decoration: underline; }
+.pf .cm-era-next .cm-when { margin: 0; }
+.pf .cm-era-next-text { margin: var(--pf-space-2) 0 0; max-width: 60ch; line-height: 1.55; overflow-wrap: anywhere; }
+.pf .cm-era-next-count { margin: var(--pf-space-2) 0 0; color: var(--pf-mut); font-size: var(--pf-text-14); }
+.pf .cm-era-next .cm-rsvp { margin: var(--pf-space-3) 0 0; }
+.pf .cm-era-next .cm-rsvp .ui-btn { width: auto; }
+.pf .cm-era-next-link { margin: var(--pf-space-2) 0 0; }
+
+/* Shared goals retain one sheet per goal. */
+.pf .cm-era-goals { min-width: 0; }
+.pf .cm-era-goals > .pf-z-heading { margin: 0; }
+.pf .cm-era-goals-lead { margin: var(--pf-space-2) 0 var(--pf-space-4); max-width: 60ch; }
+.pf .cm-era-sections { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-6); align-items: start; margin: var(--pf-space-5) 0 var(--pf-space-6); }
+.pf .cm-era-sections > * { margin: 0; }
+@media (min-width: 900px) {
+  .pf .cm-era-sections { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+}
+.pf .cm-goals { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: var(--pf-space-4); margin: 0; padding: 0; list-style: none; }
+.pf .cm-goals > li { display: flex; flex-direction: column; min-width: 0; padding: var(--pf-space-4) var(--pf-space-5); }
+.pf .cm-goal-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--pf-space-2) var(--pf-space-4); margin-bottom: var(--pf-space-2); }
+.pf .cm-goal-head .pf-z-heading { margin: 0; overflow-wrap: anywhere; }
+.pf .cm-goal-text { flex: 1; margin: 0 0 var(--pf-space-4); max-width: 65ch; color: var(--pf-mut); line-height: 1.55; }
+.pf .cm-goal-meter { display: flex; flex-direction: column-reverse; gap: var(--pf-space-3); }
+.pf .cm-goal-value { display: flex; flex-direction: column-reverse; gap: var(--pf-space-1); margin: 0; font-variant-numeric: tabular-nums; }
+.pf .cm-goals .cm-note { margin: var(--pf-space-3) 0 0; }
+
+/* ---- News: the day beside each note on a wide screen; the title opens the note ---- */
+.pf .cm-news { display: grid; gap: var(--pf-space-4); margin: 0; padding: 0; list-style: none; }
+.pf .cm-news > li { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--pf-space-2) var(--pf-space-5); padding: var(--pf-space-5) var(--pf-space-4); }
+.pf .cm-news-kind { color: var(--pf-mut); font-family: var(--pf-font-mono); font-size: var(--pf-text-14); }
+.pf .cm-news .pf-z-heading { margin: 0 0 var(--pf-space-2); overflow-wrap: anywhere; }
+.pf .cm-news .pf-z-heading a { color: inherit; text-decoration: none; text-underline-offset: 4px; }
+.pf .cm-news .pf-z-heading a:hover { color: var(--pf-link); text-decoration: underline; }
+.pf .cm-news p { margin: 0; max-width: 65ch; line-height: 1.55; }
+.pf .cm-news .cm-news-body { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.pf .cm-news p.cm-when { margin-top: var(--pf-space-3); }
+@media (min-width: 700px) {
+  .pf .cm-news > li { grid-template-columns: 160px minmax(0, 1fr); }
+}
+
+/* ---- One note in full ---- */
+.pf .cm-era-note { max-width: 65ch; }
+.pf .cm-era-note p { margin: 0 0 var(--pf-space-4); line-height: 1.6; overflow-wrap: anywhere; }
+.pf .cm-era-note .cm-when { margin-bottom: var(--pf-space-4); }

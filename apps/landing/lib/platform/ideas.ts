@@ -2,7 +2,7 @@
 // has a bun test (ideas.test.ts).
 //
 // API:
-//   IDEA_TITLE_MIN = 3, IDEA_TITLE_MAX = 80, IDEA_BODY_MIN = 20, IDEA_BODY_MAX = 1000
+//   IDEA_TITLE_MIN = 3, IDEA_TITLE_MAX = 80, IDEA_BODY_MIN = 20, IDEA_BODY_MAX_WORDS = 200 (and IDEA_BODY_MAX = 2000 characters as a backstop)
 //   MAX_OPEN_IDEAS = 5 (open ideas per person), APPLY_MIN = 20, APPLY_MAX = 500
 //   IDEA_STATUSES = ["open", "taken", "closed"]; "taken" is only set by accepting an application
 //   checkIdeaDraft({ title, body }) -> { ok: true, title, body } | { ok: false, message }
@@ -23,13 +23,42 @@
 export const IDEA_TITLE_MIN = 3;
 export const IDEA_TITLE_MAX = 80;
 export const IDEA_BODY_MIN = 20;
-export const IDEA_BODY_MAX = 1000;
+export const IDEA_BODY_MAX = 2000;
+export const IDEA_BODY_MAX_WORDS = 200;
 export const MAX_OPEN_IDEAS = 5;
 export const APPLY_MIN = 20;
 export const APPLY_MAX = 500;
+export const IDEA_QUERY_MAX = 80;
 
 export const IDEA_STATUSES = ["open", "taken", "closed"] as const;
 export type IdeaStatus = (typeof IDEA_STATUSES)[number];
+export const IDEA_SORTS = ["top", "new", "controversial"] as const;
+export type IdeaSort = (typeof IDEA_SORTS)[number];
+
+export function parseIdeaSort(raw: unknown): IdeaSort {
+  return IDEA_SORTS.includes(raw as IdeaSort) ? (raw as IdeaSort) : "top";
+}
+
+export function normalizeIdeaQuery(raw: unknown): string {
+  if (typeof raw !== "string") return "";
+  return Array.from(raw.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim())
+    .slice(0, IDEA_QUERY_MAX)
+    .join("");
+}
+
+export function countWords(text: string): number {
+  return text.match(/\S+/g)?.length ?? 0;
+}
+
+// The text up to the end of its last allowed word, with spacing and line breaks as typed.
+export function clampWords(text: string, max: number): string {
+  let seen = 0;
+  for (const word of text.matchAll(/\S+/g)) {
+    seen += 1;
+    if (seen > max) return text.slice(0, word.index).trimEnd();
+  }
+  return text;
+}
 
 export type IdeaCheck = { ok: true; title: string; body: string } | { ok: false; message: string };
 
@@ -57,6 +86,9 @@ export function checkIdeaDraft(raw: { title?: unknown; body?: unknown }): IdeaCh
   if (body.length < IDEA_BODY_MIN || body.length > IDEA_BODY_MAX) {
     return { ok: false, message: `Use ${IDEA_BODY_MIN} to ${IDEA_BODY_MAX} characters for the idea.` };
   }
+  if (countWords(body) > IDEA_BODY_MAX_WORDS) {
+    return { ok: false, message: `Keep the idea to ${IDEA_BODY_MAX_WORDS} words or fewer.` };
+  }
   return { ok: true, title, body };
 }
 
@@ -77,14 +109,35 @@ export function canVote({ viewerId, idea }: { viewerId: string; idea: { authorId
 }
 
 export function ideaScore(values: readonly number[]): number {
-  return values.reduce((sum, value) => sum + (value > 0 ? 1 : value < 0 ? -1 : 0), 0);
+  return ideaVoteTotals(values).score;
 }
 
-export type RankableIdea = { id: string; score: number; createdAt: Date };
+export type IdeaVoteTotals = { score: number; up: number; down: number; count: number };
 
-export function rankIdeas<T extends RankableIdea>(ideas: readonly T[]): T[] {
+export function ideaVoteTotals(values: readonly number[]): IdeaVoteTotals {
+  let up = 0;
+  let down = 0;
+  for (const value of values) {
+    if (value > 0) up += 1;
+    else if (value < 0) down += 1;
+  }
+  return { score: up - down, up, down, count: up + down };
+}
+
+export type RankableIdea = { id: string; score: number; createdAt: Date; voteCount?: number };
+
+export function rankIdeas<T extends RankableIdea>(ideas: readonly T[], sort: IdeaSort = "top"): T[] {
   return [...ideas].sort((a, b) => {
-    if (b.score !== a.score) return b.score - a.score;
+    if (sort === "new") {
+      if (b.createdAt.getTime() !== a.createdAt.getTime()) return b.createdAt.getTime() - a.createdAt.getTime();
+    } else if (sort === "controversial") {
+      const voteCount = (b.voteCount ?? 0) - (a.voteCount ?? 0);
+      if (voteCount !== 0) return voteCount;
+      const disagreement = Math.abs(a.score) - Math.abs(b.score);
+      if (disagreement !== 0) return disagreement;
+    } else if (b.score !== a.score) {
+      return b.score - a.score;
+    }
     if (b.createdAt.getTime() !== a.createdAt.getTime()) return b.createdAt.getTime() - a.createdAt.getTime();
     return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
   });

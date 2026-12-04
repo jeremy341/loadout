@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { actAs, REVIEW_BASE, type PreviewRole } from "./reviewer-helpers";
-import { addJournalEntryViaPage, createProjectViaWizard, openProjectTab, saveProjectSettings } from "./new-project-helper";
+import { addJournalEntryViaPage, createProjectViaWizard, openProjectTab, saveProjectSettings, submitFromShipPage } from "./new-project-helper";
 import {
   signWebhook,
   WEBHOOK_SIGNATURE_HEADER,
@@ -39,13 +39,7 @@ async function shipProject(page: Page, name: string) {
     body: "Read the log format, wrote a parser for the header lines and the body, and checked it against five sample files. The table prints with aligned columns, a header row and a summary line that counts the errors. Then I wrote tests for the odd cases.",
     hours: 2,
   });
-  await openProjectTab(page, "ship");
-  const submit = page.locator("#ship").getByRole("button", { name: "Submit for review" });
-  await expect(submit).toBeEnabled({ timeout: 15000 });
-  await submit.click();
-  const dialog = page.getByRole("dialog", { name: "Submit for review" });
-  await dialog.getByLabel("I confirm this is not school work and not paid Hack Club work.").check();
-  await dialog.getByRole("button", { name: "Submit for review" }).click();
+  await submitFromShipPage(page);
   await expect(page.locator("#ship").getByText("Submitted.", { exact: false })).toBeVisible({ timeout: 15000 });
   log("submitted");
 }
@@ -186,9 +180,9 @@ test.describe("the review desk against the database", () => {
       await expect(final.page).not.toHaveURL(secondUrl, { timeout: 30000 });
 
       // The builder sees the approved state with the reviewer's note, and the Ore is confirmed in the ledger.
-      await page.goto(`${projectUrl}?tab=ship`);
-      await expect(page.locator("#ship [data-ship=approved]")).toBeVisible({ timeout: 15000 });
-      await expect(page.locator("#ship").getByText("Approved. Clean parser, good tests, tidy output.")).toBeVisible();
+      await page.goto(`${projectUrl}/ship`);
+      await expect(page.locator("#platform-main [data-ship=approved]")).toBeVisible({ timeout: 15000 });
+      await expect(page.locator("#platform-main").getByText("Approved. Clean parser, good tests, tidy output.")).toBeVisible();
       await page.screenshot({ path: `${SHOTS}/reviewer-builder-approved.png`, fullPage: true });
       await page.goto("/dashboard/ledger");
       const entry = page.locator('.pf-ledger-row[data-kind="approved_hours"][data-status="confirmed"]').filter({ has: page.getByRole("link", { name, exact: true }) });
@@ -245,10 +239,10 @@ test.describe("the review desk against the database", () => {
       await writeVerdict(first.page, { note: "The README has no run steps, so I could not start it. Add them and ship again.", button: /Request changes/, reason: "README missing steps" });
       await expect(first.page).not.toHaveURL(shipUrl, { timeout: 30000 });
 
-      await page.goto(`${projectUrl}?tab=ship`);
-      const note = page.locator("#ship").getByRole("note");
+      await page.goto(`${projectUrl}/ship`);
+      const note = page.locator("#platform-main").getByRole("note");
       // The reason label sits in the returned-ship section; the note itself carries the reviewer's words.
-      await expect(page.locator("#ship")).toContainText("Reason: README missing steps", { timeout: 15000 });
+      await expect(page.locator("#platform-main")).toContainText("Reason: README missing steps", { timeout: 15000 });
       await expect(note).toContainText("The README has no run steps");
       await page.screenshot({ path: `${SHOTS}/reviewer-builder-changes.png`, fullPage: true });
     } finally {

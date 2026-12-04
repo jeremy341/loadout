@@ -12,20 +12,42 @@ const first = (value: string | string[] | undefined): string => (Array.isArray(v
 
 export const COMMUNITY_HOME = "/dashboard/community";
 
+// The four tabs of the Community section. Suggestions keeps the address /ideas; only its label changed.
 export const COMMUNITY_TABS: readonly { href: string; label: string }[] = [
-  { href: COMMUNITY_HOME, label: "Overview" },
-  { href: `${COMMUNITY_HOME}/show-and-tell`, label: "Show & Tell" },
-  { href: `${COMMUNITY_HOME}/ideas`, label: "Ideas" },
-  { href: `${COMMUNITY_HOME}/news`, label: "News" },
-  { href: `${COMMUNITY_HOME}/leaderboard`, label: "Leaderboard" },
-  { href: `${COMMUNITY_HOME}/goals`, label: "Goals" },
+  { href: COMMUNITY_HOME, label: "This Era" },
   { href: `${COMMUNITY_HOME}/events`, label: "Events" },
+  { href: `${COMMUNITY_HOME}/leaderboard`, label: "Leaderboard" },
+  { href: `${COMMUNITY_HOME}/ideas`, label: "Suggestions" },
 ];
 
-// The Overview is current only on its own address; every other tab owns the pages below it.
+// Every Community page and the tab it highlights. A segment written "[id]" matches any one segment (a detail page). Query strings
+// and trailing slashes are not part of an address. A path that is not in this list highlights no tab.
+const COMMUNITY_PAGE_TABS: readonly { page: string; tab: string }[] = [
+  { page: COMMUNITY_HOME, tab: COMMUNITY_HOME },
+  { page: `${COMMUNITY_HOME}/news`, tab: COMMUNITY_HOME },
+  { page: `${COMMUNITY_HOME}/news/[id]`, tab: COMMUNITY_HOME },
+  { page: `${COMMUNITY_HOME}/events`, tab: `${COMMUNITY_HOME}/events` },
+  { page: `${COMMUNITY_HOME}/events/[id]`, tab: `${COMMUNITY_HOME}/events` },
+  { page: `${COMMUNITY_HOME}/show-and-tell/[id]`, tab: `${COMMUNITY_HOME}/events` },
+  { page: `${COMMUNITY_HOME}/leaderboard`, tab: `${COMMUNITY_HOME}/leaderboard` },
+  { page: `${COMMUNITY_HOME}/ideas`, tab: `${COMMUNITY_HOME}/ideas` },
+  { page: `${COMMUNITY_HOME}/ideas/[id]`, tab: `${COMMUNITY_HOME}/ideas` },
+];
+
+// The tab a Community address highlights, or null when no Community page lives at that address.
+export function communityTabFor(pathname: string): string | null {
+  const path = (pathname.split(/[?#]/)[0] ?? "").replace(/\/+$/, "");
+  const parts = path.split("/").filter(Boolean);
+  for (const { page, tab } of COMMUNITY_PAGE_TABS) {
+    const segments = page.split("/").filter(Boolean);
+    if (segments.length !== parts.length) continue;
+    if (segments.every((segment, index) => segment === "[id]" || segment === parts[index])) return tab;
+  }
+  return null;
+}
+
 export function isCommunityTabCurrent(pathname: string, href: string): boolean {
-  if (href === COMMUNITY_HOME) return pathname === href;
-  return pathname === href || pathname.startsWith(`${href}/`);
+  return communityTabFor(pathname) === href;
 }
 
 // ---- Community Era (plan 11) ----
@@ -292,17 +314,6 @@ export const IDEAS: readonly Idea[] = [
     status: "Open",
     votes: 17,
     recency: 3,
-  },
-  {
-    id: "era-build-alongs",
-    title: "Build-along threads for each Era objective",
-    summary: "One shared thread per objective, for people building the same thing.",
-    body: "When an Era objective is announced, builders who pick the same one could compare notes in one place instead of many.",
-    handle: "quartzfox",
-    status: "Planned",
-    votes: 31,
-    recency: 4,
-    note: "Planned alongside the first Community Era. Timing is not set.",
   },
   {
     id: "peer-scores",

@@ -3,7 +3,8 @@
 //
 // API:
 //   PUBLIC_LEVELS_ENABLED          false until per-person approved hours exist (spec Q1): levels show on your own profile only
-//   isLegacyProfileTab(raw)        -> true for the removed ?tab=journal and ?tab=toolbelt (the pages redirect to the bare profile)
+//   isLegacyProfileTab(raw)        -> true for the removed ?tab=journal (the pages redirect to the bare profile)
+//   parseProfileTab(raw)           -> "overview" | "projects" | "activity" | "toolbelt"; anything else is overview
 //   profileProjectHref(own, id, status) -> where a project card opens (every project is public, so there is always a page)
 //   handleLabel(handle)            -> the handle, or "a builder" when there is none
 //   topTrack(levels)               -> highest track level (ties go to the track listed first), or null with no level
@@ -18,8 +19,17 @@ export const USED_BY_SHOWN = 12;
 
 const first = (value: string | string[] | undefined): string => (Array.isArray(value) ? (value[0] ?? "") : (value ?? ""));
 
-// The two tabs that used to exist. A link with one of them goes to the bare profile, so the address does not keep a dead query.
-export const LEGACY_PROFILE_TABS: readonly string[] = ["journal", "toolbelt"];
+// The profile's four views, in order. Overview is the default and has no query in its address.
+export const PROFILE_TABS = ["overview", "projects", "activity", "toolbelt"] as const;
+export type ProfileTab = (typeof PROFILE_TABS)[number];
+export function parseProfileTab(raw: string | string[] | undefined): ProfileTab {
+  const value = first(raw).trim().toLowerCase();
+  return (PROFILE_TABS as readonly string[]).includes(value) ? (value as ProfileTab) : "overview";
+}
+export const profileTabHref = (base: string, tab: ProfileTab): string => (tab === "overview" ? base : `${base}?tab=${tab}`);
+
+// The tab that used to exist and is gone. A link with it goes to the bare profile, so the address does not keep a dead query.
+export const LEGACY_PROFILE_TABS: readonly string[] = ["journal"];
 export const isLegacyProfileTab = (raw: string | string[] | undefined): boolean => LEGACY_PROFILE_TABS.includes(first(raw).trim().toLowerCase());
 
 // Where a project on a profile opens. You open your own in the workspace; everyone else opens its public page. Every project is

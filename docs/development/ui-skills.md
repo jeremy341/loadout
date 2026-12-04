@@ -21,7 +21,7 @@ All seven skills are part of the UI preflight. Apply creation/editing instructio
 3. Complete the `frontend-design-ui-ux` spec before implementation, including states, responsive behavior, and accessibility.
 4. Implement against that spec with `frontend-design` and `design-taste-frontend`; preserve approved copy, design tokens, and product constraints.
 5. Apply the motion, SVG, and pixel-art skill guidance to the relevant assets/interactions. Respect reduced motion, keyboard/focus behavior, semantics, and existing assets.
-6. Verify the changed UI at relevant viewport sizes and states. Include the design spec, actual skills loaded, checks run, and visual evidence in the temporary-branch PR.
+6. Verify the changed UI at relevant viewport sizes and states. Run `bun run design-debt` as well: it counts raw colours, stray fonts, off-list breakpoints and the other patterns in [the design-debt check](quality-integrations.md#design-debt-check), and a change may lower those counts but never raise them. Include the design spec, actual skills loaded, checks run, and visual evidence in the temporary-branch PR.
 
 ## Availability across contributor machines
 

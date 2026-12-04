@@ -1,0 +1,19 @@
+/* Public comments: one titled thread Panel, boxed comment rows and a sibling composer Panel. */
+.pf .pf-project-comments.ui-panel,
+.pf .pf-comment-form .pf-comment-composer.ui-panel { margin: 0; }
+.pf .pf-project-comments-body,
+.pf .pf-comment-composer-body { display: grid; gap: var(--pf-space-3); }
+.pf .pf-project-comments-list { display: grid; gap: var(--pf-space-3); margin: 0; padding: 0; list-style: none; min-width: 0; }
+.pf .pf-project-comment { min-width: 0; background: var(--pf-paper-sunk); }
+.pf .pf-project-comment-head { box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--pf-space-2) var(--pf-space-3); min-height: var(--pf-control); padding: var(--pf-space-2) var(--pf-space-3); }
+.pf .pf-project-comment-author { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-1) var(--pf-space-2); min-width: 0; margin: 0; font: 600 var(--pf-text-14) var(--pf-font-display); overflow-wrap: anywhere; }
+.pf .pf-project-comment-author a { display: inline-flex; align-items: center; min-height: var(--pf-control); color: var(--pf-link); overflow-wrap: anywhere; }
+.pf .pf-project-comment-meta { margin: 0; color: var(--pf-mut); font: 400 var(--pf-text-12) var(--pf-font-mono); overflow-wrap: anywhere; }
+.pf .pf-project-comment-body { display: grid; gap: var(--pf-space-2); min-width: 0; padding: var(--pf-space-3); }
+.pf .pf-project-comment-body > p { margin: 0; font-size: var(--pf-text-16); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pf .pf-comment-form { min-width: 0; margin: 0; }
+.pf .pf-comment-composer-body { min-width: 0; }
+.pf .pf-project-comments-body > .pf-muted,
+.pf .pf-project-comments-body > .pf-box-note { margin: 0; }
+.pf .pf-project-comments-body > .pf-box-note { color: var(--pf-mut); font-size: var(--pf-text-14); }
+.pf .pf-comment-composer-body > .pf-btn { justify-self: start; }

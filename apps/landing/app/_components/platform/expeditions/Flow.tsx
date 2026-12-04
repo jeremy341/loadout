@@ -11,18 +11,19 @@ export function CheckGlyph() {
 
 export type FlowStep = { label: string; note?: string };
 
-// A short numbered strip: done steps filled, the current step marked, the rest waiting. Across on wide screens, down on a
-// phone. `current` is the index of the step in progress, null when none has started, and `complete` marks every step done.
-// The state is spoken as well as drawn, so colour is never the only signal.
-export function ExFlow({ steps, current, complete = false, label }: Readonly<{ steps: readonly FlowStep[]; current: number | null; complete?: boolean; label: string }>) {
+// A short numbered strip: done steps ticked on ink, the current step's number on the state colour, the rest waiting. Across on wide screens, down on a
+// phone (the compact strip, used in the order list, is always across and carries no notes). `current` is the index of the step in
+// progress, null when none has started, and `complete` marks every step done. The state is spoken as well as drawn, so colour is never
+// the only signal.
+export function ExFlow({ steps, current, complete = false, label, compact = false }: Readonly<{ steps: readonly FlowStep[]; current: number | null; complete?: boolean; label: string; compact?: boolean }>) {
   return (
-    <ol className="ex-flow" aria-label={label} style={{ "--n": steps.length } as CSSProperties}>
+    <ol className="ex-flow" data-compact={compact || undefined} aria-label={label} style={{ "--n": steps.length } as CSSProperties}>
       {steps.map((step, index) => {
         const state = complete || (current !== null && index < current) ? "done" : current !== null && index === current ? "active" : "todo";
         return (
           <li className="ex-flow-step" data-state={state} aria-current={state === "active" ? "step" : undefined} key={step.label}>
             <span className="ex-node" aria-hidden="true">
-              {state === "done" ? <CheckGlyph /> : state === "todo" ? index + 1 : null}
+              {state === "done" ? <CheckGlyph /> : index + 1}
             </span>
             <span className="ex-flow-label">
               {step.label}

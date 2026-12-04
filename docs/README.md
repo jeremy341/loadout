@@ -14,6 +14,7 @@ This repository has separate public, contributor, and planning material. Use the
 | [`development/workspace.md`](development/workspace.md) | Contributors | Recommended local layout, worktrees and companion checkouts | Current layout guide |
 | [`related-projects/`](related-projects/README.md) | Maintainers | Outside projects that connect to LOADOUT, their owners and contracts | Current registry; confirm unverified owners |
 | [`design/system/design-system.md`](design/system/design-system.md) | Designers and UI contributors | Shared visual tokens, layout, motion, and asset rules | Current design authority; earlier design records under `.ulpi/design/` are historical unless a brief says otherwise |
+| [`design/system/ui-theme.md`](design/system/ui-theme.md) | Designers and UI contributors | The participant platform theme: colour, type, paper sheets, page recipes, ornaments and class reference | Current for the signed-in participant platform; wins over the design system there |
 | [`design/asset-catalog.md`](design/asset-catalog.md) | Designers and UI contributors | Where artwork belongs | Current asset home list |
 | [`development/content-authoring.md`](development/content-authoring.md) | Docs maintainers | Public Markdown source and publication gate | Current publishing guide |
 | [`development/deployment-and-rollback.md`](development/deployment-and-rollback.md), [`development/quality-integrations.md`](development/quality-integrations.md) | Maintainers | Hosting, CI, integrations, and evidence | Operational records; refresh before relying on dated status |

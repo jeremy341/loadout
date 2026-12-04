@@ -4,7 +4,10 @@ import Link from "next/link";
 import { useActionState, useCallback, useEffect, useState } from "react";
 import type { FormState } from "@/lib/platform/actions";
 import { equipExpedition, loadExpeditionPanel, unequipExpedition, type ExpeditionPanel, type PanelOption } from "@/lib/platform/expedition-actions";
+import { Button } from "@/components/ui/Button";
+import { InlineError } from "@/components/ui/InlineError";
 import "../expeditions.css";
+import "../expedition-missions.css";
 import { StepMeter } from "./StepMeter";
 
 const idle: FormState = { status: "idle" };
@@ -22,14 +25,14 @@ function OptionRow({ projectId, option, onDone }: Readonly<{ projectId: string; 
         <Link href={`/dashboard/shop/expeditions/${option.id}`} className="ex-opt-name">{option.name}</Link>
         <p className="ex-opt-line">{option.ok ? option.summary : option.reason}</p>
         <p className="ex-opt-facts">{option.steps} steps, {option.hours} approved H</p>
-        {state.status === "error" ? <p className="pf-error" role="alert">{state.message}</p> : null}
+        {state.status === "error" ? <InlineError>{state.message}</InlineError> : null}
       </div>
       <form action={action}>
         <input type="hidden" name="projectId" value={projectId} />
         <input type="hidden" name="expeditionId" value={option.id} />
-        <button type="submit" className="pf-btn" disabled={!option.ok || pending} aria-label={`Equip ${option.name}`}>
-          {pending ? "Equipping" : "Equip"}
-        </button>
+        <Button type="submit" disabled={!option.ok} loading={pending} loadingLabel="Equipping" aria-label={`Equip ${option.name}`}>
+          Equip
+        </Button>
       </form>
     </li>
   );
@@ -46,10 +49,10 @@ function Remove({ projectId, expeditionId, name, onDone }: Readonly<{ projectId:
     <form action={action}>
       <input type="hidden" name="projectId" value={projectId} />
       <input type="hidden" name="expeditionId" value={expeditionId} />
-      <button type="submit" className="pf-btn" disabled={pending} aria-label={`Take ${name} off this project`}>
-        {pending ? "Removing" : "Take off"}
-      </button>
-      {state.status === "error" ? <p className="pf-error" role="alert">{state.message}</p> : null}
+      <Button type="submit" loading={pending} loadingLabel="Removing" aria-label={`Take ${name} off this project`}>
+        Take off
+      </Button>
+      {state.status === "error" ? <InlineError>{state.message}</InlineError> : null}
     </form>
   );
 }

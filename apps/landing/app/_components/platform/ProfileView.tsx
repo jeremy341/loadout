@@ -5,32 +5,36 @@ import { listActivity } from "@/lib/platform/activity-data";
 import { db } from "@/lib/platform/db";
 import { followCounts } from "@/lib/platform/follows-data";
 import { ledgerBalances } from "@/lib/platform/ledger-data";
-import { listProfileProjects } from "@/lib/platform/profile-data";
-import { PUBLIC_LEVELS_ENABLED, topTrack } from "@/lib/platform/profile-view";
+import { listProfileProjects, listToolsUsedBy } from "@/lib/platform/profile-data";
+import { PUBLIC_LEVELS_ENABLED, topTrack, type ProfileTab } from "@/lib/platform/profile-view";
 import { readViewer } from "@/lib/platform/session";
 import { sampleTrackProgress } from "@/lib/platform/progress";
+import { ProfileSections } from "./ProfileSections";
 import { ActivityHeatmap } from "./ActivityHeatmap";
 import { BuilderRelation } from "./BuilderRelation";
 import { ChooseHandle, ProfileIdentity } from "./ProfileIdentity";
 import { ProfileEditDialog } from "./ProfileEditDialog";
 import { ProfileBadges } from "./ProfileBadges";
 import { ProfileProjects } from "./ProfileProjects";
+import { ProfileToolbelt } from "./ProfileToolbelt";
 import "./profile.css";
 
 type Person = { id: string; handle: string | null; bio: string | null; joinedAt: Date; avatar?: Avatar | null };
 
-// One profile page, own or public, copied from Stasis's profile: a back link, then two columns. The left column has the profile
-// card and the Activity heatmap card; the right column has the Track levels card (in the place of Stasis's Badges) and the Projects card. There are no tabs. Every
-// project is public, so a visitor sees the same cards except banned projects; the own view adds Edit profile and the pending Ore line;
-// the Ore balance is public.
-// Journals and the Toolbelt live on each project's page. Everything another builder sees is a handle, never a name.
-export async function ProfileView({ person, own }: Readonly<{ person: Person; own: boolean }>) {
+// One profile page, own or public. A back link, the identity block (picture or plate, handle, bio, counts, Ore, the buttons), then
+// four views as text tabs: Overview (Track levels and the latest projects), Projects, Activity (the heatmap) and Toolbelt (the tools
+// this builder equips). Each tab is a link (?tab=), so a view can be shared and works without script, and only the open view is read.
+// Every project is public, so a visitor sees the same views except banned projects; the own view adds Edit profile and the pending Ore
+// line; the Ore balance is public. Everything another builder sees is a handle, never a name.
+export async function ProfileView({ person, own, tab }: Readonly<{ person: Person; own: boolean; tab: ProfileTab }>) {
   const now = new Date();
-  const [rows, activity, balance, counts] = await Promise.all([
-    listProfileProjects(person.id, own ? "all" : "public"),
-    listActivity(person.id, now, "all"),
+  const wantsProjects = tab === "overview" || tab === "projects";
+  const [rows, activity, balance, counts, tools] = await Promise.all([
+    wantsProjects ? listProfileProjects(person.id, own ? "all" : "public") : Promise.resolve([]),
+    tab === "activity" ? listActivity(person.id, now, "all") : Promise.resolve(null),
     ledgerBalances(person.id),
     followCounts(person.id),
+    tab === "toolbelt" ? listToolsUsedBy(person.id) : Promise.resolve([]),
   ]);
 
   // The follow and block controls are for a visitor only: whether they follow this builder and whether they have blocked them.
@@ -48,10 +52,10 @@ export async function ProfileView({ person, own }: Readonly<{ person: Person; ow
 
   const levels = sampleTrackProgress();
   const top = own || PUBLIC_LEVELS_ENABLED ? topTrack(levels) : null;
-  const totals = dayTotals(activity.entries);
+  const base = own ? "/dashboard/profile" : `/dashboard/builders/${person.handle ?? ""}`;
 
   return (
-    <>
+    <div className="pf-pr">
       {own ? <ProfileEditDialog handle={person.handle} bio={person.bio} /> : null}
       <div className="pf-crumbs">
         <Link className="pf-back" href={own ? "/dashboard/projects" : "/dashboard/explore"}>
@@ -63,28 +67,23 @@ export async function ProfileView({ person, own }: Readonly<{ person: Person; ow
       </div>
 
       {person.handle ? (
-        <div className="pf-sp">
-          <div className="pf-sp-left">
-            <ProfileIdentity
-              handle={person.handle}
-              bio={person.bio}
-              top={top}
-              own={own}
-              balance={balance}
-              avatar={person.avatar ?? null}
-              counts={counts}
-              relation={relation}
-            />
-            <ActivityHeatmap totals={totals} now={now} own={own} />
-          </div>
-          <div className="pf-sp-right">
-            <ProfileBadges />
-            <ProfileProjects rows={rows} own={own} />
-          </div>
-        </div>
+        <>
+          <ProfileIdentity handle={person.handle} bio={person.bio} top={top} own={own} balance={balance} avatar={person.avatar ?? null} counts={counts} relation={relation} />
+          <ProfileSections base={base} tab={tab}>
+            {tab === "overview" ? (
+              <>
+                <ProfileBadges />
+                <ProfileProjects rows={rows} own={own} limit={3} allHref={`${base}?tab=projects`} />
+              </>
+            ) : null}
+            {tab === "projects" ? <ProfileProjects rows={rows} own={own} /> : null}
+            {tab === "activity" && activity ? <ActivityHeatmap totals={dayTotals(activity.entries)} now={now} own={own} /> : null}
+            {tab === "toolbelt" ? <ProfileToolbelt tools={tools} own={own} /> : null}
+          </ProfileSections>
+        </>
       ) : (
         <ChooseHandle />
       )}
-    </>
+    </div>
   );
 }

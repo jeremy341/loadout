@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/Button";
+import { Status } from "@/components/ui/Status";
+import { statusKeyFor } from "@/components/ui/statuses";
 import { removeToolUse } from "@/lib/platform/profile-actions";
 import { canRemoveUse, TOOLBELT_MAKER_CAP_ORE, TOOLBELT_MAKER_ORE, TOOLBELT_MAX_PER_PROJECT, TOOLBELT_USER_ORE } from "@/lib/platform/toolbelt";
 import { handleLabel, SLOTS_CLOSED_TEXT, SLOTS_FULL_TEXT, slotsView } from "@/lib/platform/toolbelt-ui";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { ProjectResultRow } from "./ProjectResultRow";
-import { ProjectExpedition } from "./expeditions/ProjectExpedition";
 import { ToolbeltGate } from "./ToolbeltGate";
 import { ToolFinder, type FinderTool } from "./ToolFinder";
 import { ToolStep } from "./ToolStep";
@@ -20,17 +22,12 @@ export type ToolbeltUseView = {
   tool: { id: string; title: string; track: string | null; ownerHandle: string | null; public: boolean };
 };
 
-const CHIP_LABEL: Record<string, string> = { pending: "Pending", confirmed: "Confirmed", declined: "Declined" };
-
+// The state of one use of a tool, as a Status (the word is the signal). The wrapper takes focus after an equip, so a screen reader hears it.
 export function UseChip({ status, focusKey }: { status: string; focusKey?: string }) {
+  const key = statusKeyFor(status);
   return (
     <span className="pf-belt-chip" data-status={status} tabIndex={focusKey ? -1 : undefined} data-focus={focusKey}>
-      {status === "confirmed" ? (
-        <svg viewBox="0 0 12 12" width="12" height="12" shapeRendering="crispEdges" aria-hidden="true" focusable="false">
-          <path d="M1 6h2v2h2v2H3V8H1zM5 8h2V6h2V4h2v2H9v2H7v2H5z" />
-        </svg>
-      ) : null}
-      {CHIP_LABEL[status] ?? status}
+      {key ? <Status status={key} /> : status}
     </span>
   );
 }
@@ -118,9 +115,8 @@ export function ToolbeltSection({
   const savedLeft = canEquip ? savedTools.filter((tool) => !view.active.some((use) => use.tool.id === tool.id)) : [];
 
   return (
-    <>
-    <section className="pf-box pf-belt" aria-labelledby="toolbelt-heading" ref={root} id="toolbelt">
-      <div className="pf-box-head">
+    <section className="pf-op-section pf-belt" aria-labelledby="toolbelt-heading" ref={root} id="toolbelt">
+      <div className="pf-op-section-head">
         <h2 id="toolbelt-heading" tabIndex={-1} data-focus="heading">Toolbelt</h2>
         <span className="pf-hint">{view.active.length} of {TOOLBELT_MAX_PER_PROJECT} slots in use</span>
       </div>
@@ -146,9 +142,9 @@ export function ToolbeltSection({
                 <ToolTitle tool={use.tool} />
                 <MakerLine handle={use.tool.ownerHandle} />
                 {removable ? (
-                  <button type="button" className="pf-btn pf-belt-remove" aria-label={`Remove ${use.tool.title}`} onClick={() => setRemoving(use)}>
+                  <Button variant="ghost" className="pf-belt-remove" aria-label={`Remove ${use.tool.title}`} onClick={() => setRemoving(use)}>
                     Remove
-                  </button>
+                  </Button>
                 ) : null}
               </div>
               <p className="pf-belt-note-text">{use.note}</p>
@@ -177,9 +173,9 @@ export function ToolbeltSection({
                 showRepo
                 key={tool.id}
                 saveSlot={
-                  <button type="button" className="pf-btn pf-belt-equip" aria-label={`Equip ${tool.title}`} onClick={() => setChosen(tool)}>
+                  <Button className="pf-belt-equip" aria-label={`Equip ${tool.title}`} onClick={() => setChosen(tool)}>
                     Equip
-                  </button>
+                  </Button>
                 }
               />
             ))}
@@ -196,9 +192,9 @@ export function ToolbeltSection({
                 <span className="pf-belt-title">{use.tool.title}</span>
                 <span className="pf-hint">A reviewer or the maker declined this use.</span>
               </span>
-              <button type="button" className="pf-btn" aria-label={`Remove ${use.tool.title}`} onClick={() => setRemoving(use)}>
+              <Button variant="ghost" aria-label={`Remove ${use.tool.title}`} onClick={() => setRemoving(use)}>
                 Remove
-              </button>
+              </Button>
             </li>
           ))}
         </ul>
@@ -225,7 +221,5 @@ export function ToolbeltSection({
         fields={{ useId: removing?.id ?? "" }}
       />
     </section>
-    <ProjectExpedition projectId={projectId} />
-    </>
   );
 }

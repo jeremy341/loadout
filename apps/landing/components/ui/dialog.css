@@ -1,0 +1,19 @@
+/* Dialog body and footer. The panel itself (size, edge, backdrop, entrance) is PfModal's modal.css; nothing is restyled here. */
+.pf .ui-dialog-body { position: relative; z-index: var(--pf-z-base); flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: var(--pf-space-5) var(--pf-space-5) var(--pf-space-4); }
+.pf .ui-dialog-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: var(--pf-z-base);
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--pf-space-3);
+  padding: var(--pf-space-3) var(--pf-space-5) var(--pf-space-4);
+  border-top: var(--pf-bw-1) solid var(--pf-rule);
+  background: var(--pf-bg);
+}
+@media (max-width: 560px) {
+  .pf .ui-dialog-body { padding: var(--pf-space-4) var(--pf-space-4) var(--pf-space-3); }
+  .pf .ui-dialog-actions { padding: var(--pf-space-3) var(--pf-space-4); }
+  .pf .ui-dialog-actions > * { flex: 1 1 auto; }
+}

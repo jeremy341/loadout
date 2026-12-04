@@ -2,20 +2,35 @@ import {
   builderRedirect,
   handleLabel,
   isLegacyProfileTab,
+  parseProfileTab,
   profileProjectHref,
+  profileTabHref,
   PUBLIC_LEVELS_ENABLED,
   summariseHandles,
   topTrack,
 } from "./profile-view";
 
 describe("isLegacyProfileTab", () => {
-  test("the removed Journal and Toolbelt tabs are recognised so the page can redirect", () => {
+  test("the removed Journal tab is recognised so the page can redirect", () => {
     expect(isLegacyProfileTab("journal")).toBe(true);
-    expect(isLegacyProfileTab(" Toolbelt ")).toBe(true);
+    expect(isLegacyProfileTab(" Journal ")).toBe(true);
     expect(isLegacyProfileTab(["journal"])).toBe(true);
   });
   test("the current tabs and anything else are not legacy", () => {
-    for (const raw of [undefined, "", "projects", "activity", "zzz"]) expect(isLegacyProfileTab(raw)).toBe(false);
+    for (const raw of [undefined, "", "projects", "activity", "toolbelt", "zzz"]) expect(isLegacyProfileTab(raw)).toBe(false);
+  });
+});
+
+describe("parseProfileTab", () => {
+  test("the four views are recognised in any case and anything else is the overview", () => {
+    expect(parseProfileTab("projects")).toBe("projects");
+    expect(parseProfileTab(" Toolbelt ")).toBe("toolbelt");
+    expect(parseProfileTab(["activity", "projects"])).toBe("activity");
+    for (const raw of [undefined, "", "overview", "zzz", "journal"]) expect(parseProfileTab(raw)).toBe("overview");
+  });
+  test("the overview has no query in its address", () => {
+    expect(profileTabHref("/dashboard/profile", "overview")).toBe("/dashboard/profile");
+    expect(profileTabHref("/dashboard/profile", "projects")).toBe("/dashboard/profile?tab=projects");
   });
 });
 

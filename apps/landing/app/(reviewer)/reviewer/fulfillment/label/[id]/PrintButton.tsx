@@ -9,7 +9,7 @@ export function PrintButton() {
   return (
     <div className="no-print mb-4 flex items-center gap-3">
       <Button onClick={() => window.print()} icon="post">
-        Print label
+        Print sample label
       </Button>
       <TextLink href="/fulfillment" className="text-sm">
         Back to fulfilment

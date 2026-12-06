@@ -242,7 +242,7 @@ Rules: `.ulpi/design/reviewer-roles.md`. Matrix: `lib/reviewer/route-matrix.ts` 
 Words: player to builder in visible text (routes stay `/players`), Slack id/handle to "handle", in-game name to "Display name", no real-name field, pixels to Ore
 (`creditFor`, `ORE_PER_HOUR` from `lib/platform/review.ts`), Pixl/Pixo/Airtable/Robert/Hack Club HQ removed, "Second pass" to "Final reviewer", "Admin" to "Owner",
 "Fraud reviewers" to "Integrity reviewers", Beacon to Flagship, AI draft to "prepared draft note", nav, command palette and palette search say Builders
-(`app/_ui/nav.ts`, `lib/reviewer/nav.ts`, `palette.ts`, `CommandPalette.tsx` and their tests).
+(`app/_ui/nav.ts`, `CommandPalette.tsx` and their tests; the older `lib/reviewer/nav.ts` and `palette.ts` were removed in the shell v2 pass below).
 
 | File | Change |
 | --- | --- |
@@ -315,3 +315,64 @@ Other fixes
 ## Unused files removed (25 Nov 2026)
 
 Nothing in LOADOUT imported these, so they were deleted: `app/_ui/{Progress,Select}.tsx`, `lib/eligibility/{airbridgeCache,shipsMatch,shipsSnapshotStore}.ts`, `lib/{fraudy,operations,operationsReview,pgCompat,pixo,pixoCall,reviewGrants,robertOutcome}.ts` and `lib/sample/opsSql.ts`. Earlier sections that mention them record the port. The fraud checks LOADOUT runs live in `lib/platform/fraud/`. `copy-from-pixl.mjs` keeps the removed Pixl modules in `ADAPTED` or `RETIRED`, so a re-run does not bring them back.
+
+## Shell v2: the owner's rail and the slim bar (6 Dec 2026)
+
+Spec: `.ulpi/design/reviewer-shell-v2.md`. The frame of the site changed; no page, gate or action did.
+
+| File | Change |
+| --- | --- |
+| `app/(reviewer)/reviewer/layout.tsx` | Skip link, one 57 px top bar that does not wrap above 760 px, the rail beside the page for owners, `<main id="main">`. `ReviewerNotice` now comes from `app/_ui/ReviewerNotice.tsx`. |
+| `app/_ui/nav.ts` | One model for both frames: `layout` ("sidebar" for owners, "bar" for everyone else), `primary` and owner-only `groups` (People, Moderation, Shop and content, Programme, Review settings). New links, each with the gate its page already has (owner): Fulfillers (the Fulfillment tab), News, Operations, Review macros, Pay and perks, Erasure, Age exceptions. `activeNavHref` normalises with `publicPath()`, takes the query, and a detail page lights its list. `isShipDesk` says when a single review is open. |
+| `app/_ui/TopNav.tsx` | Now only the slim bar (one to five links; folds into one Menu below 1024 or 1280 px). The More mega-menu is gone. `aria-current`, a labelled `<nav>`. |
+| `app/_ui/Sidebar.tsx`, `RailState.tsx`, `rail.css` | New: the rail (wide, icons only, or a modal drawer), its remembered state (`localStorage`, in try/catch) and its styles. |
+| `app/_ui/RailNav.tsx`, `RailGroup.tsx`, `RailLink.tsx`, `RailDrawer.tsx`, `railModel.ts`, `railKeys.ts`, `railFocus.ts`, `useOpenGroups.ts`, `useRailDrawer.ts`, `rail.test.ts` | `Sidebar.tsx` split into small parts with no change in markup or behaviour: the nav and its groups and links, the drawer, the pure helpers (open groups, counts, key steps, the Tab wrap) and the two hooks (remembered groups, the native dialog). `rail.test.ts` covers the pure parts. |
+| `app/_ui/nav.test.ts` | Role matrix over every grant combination: non-owners see exactly the links they saw before, owners the same plus the new pages, and every link is a page the role may open. |
+| `app/_ui/paletteSearch.test.ts` | The nav literal carries the new `layout` and group `id`. |
+
+Removed (nothing imported them): `app/_components/reviewer/{ReviewerNav,ReviewerShell,CommandPalette}.tsx`, `reviewer.css`, `reviewer-layout.css`, `reviewer-theme.css`, `reviewer-fonts.ts`; `lib/reviewer/{nav,palette}.ts` and their tests; `roleGuide`, `openedBy` and `markerEffects` in `lib/reviewer/people.ts` (read by nothing but their tests, and they named pages that do not exist). The older section "Nav and top bar" above describes the bar this replaced.
+
+## Review form v2: the single review page (6 Dec 2026)
+
+Spec: `.ulpi/design/reviewer-form-v2.md`. The owner approved the behaviour changes below. Who may claim, review, unship or send back did not widen for any role.
+
+| File | Change |
+| --- | --- |
+| `app/_components/ReviewForm.tsx` | Order is Verdict (note, change reason, hours), Audit notes, Submission details, Options. The form shows on open; nothing is claimed until the first edit (or a verdict, or a journal decision) and the claim line says "Not claimed yet" with "Leave without claiming". The send countdown after a verdict is 5 seconds, same Undo and Send now. `Esc` undoes. |
+| `app/_components/ReviewVerdictBar.tsx` (new), `app/_ui/review-form.css` (new) | The pinned verdict bar: save status or countdown, credit sentence, Approve, Request changes, the one ban button, key hints. |
+| `app/(reviewer)/reviewer/review/[id]/page.tsx` | "First pass" block (who, verdict, hours, deflation, note) at the top of the Review tab for final reviewers; it moved off Overview. The Actions tab ban form is gone (one line points to the verdict bar); `banProject` stays exported for the project page. Prev/Next bar: Next is "Next to review" and follows `reviewNext.ts`. The form and the unship and send back forms show by `reviewGates.ts`. |
+| `app/(reviewer)/reviewer/review/[id]/ReviewShortcuts.tsx` | `N` focus the note, `T` then `R`, `A`, `O`, `N` switch the right panel (`G` is the desk-wide go-to key), `Ctrl/Cmd+Enter` Approve, `Ctrl/Cmd+Shift+Enter` Request changes. Single keys are ignored while typing. |
+| `app/_ui/ShortcutsTable.tsx` | Three rows for the single review page: `N` the note, `T` then a panel letter, `Ctrl+Enter` approve. |
+| `lib/reviewGates.ts` (new) | One set of gate functions for the page and the actions: `mayShowVerdictForm`, `projectActionRefusal`, `sampleClaimRefusal`, `unshipRefusal`, `sendBackRefusal`. |
+| `lib/reviewGates.reference.test-helper.ts` (new), `lib/reviewGates.test.ts` | Freeze the original gates in a test-only reference and compare all role and ship flag combinations and exact refusal messages. |
+| `lib/reviewNext.ts` (new), `lib/db.ts` | One rule for the next ship, used by the redirect after a verdict (`nextReviewId`) and by the Next button and key. |
+| `app/actions-review.ts` | `claimForReview` (the claim, as data, with the gates of `beginReviewClaim`); `unshipProject` and `sendBackToFirstPass` enforce the page's rules (permissions audit M1); `setJournalHours` on a real ship takes the claim first when the viewer does not hold it, because the journal decision needs it; the verdict redirect uses `nextReviewHref`. |
+
+## People and moderation pages v2 (6 Dec 2026)
+
+Spec: `.ulpi/design/reviewer-people-v2.md`. Gates and who may do what did not change.
+
+| File | Change |
+| --- | --- |
+| `lib/sample/people-live.ts`, `lib/sample/people.ts` | `getPlayer` resolves a sample builder (`u-<handle>`), else the account by Person id or handle; `listPlayers` appends accounts (300 at most). A real person's projects are the ships the desk holds. Before this, every ban, violation, report and order link for a real person was a 404. |
+| `app/(reviewer)/reviewer/players/**` | A real account shows its name and email read only and no erase form; a "Sample" badge marks fixtures when both kinds are listed. `updatePlayerInfo` and `deletePlayerAccount` refuse a real account in the action too. |
+| `lib/teamNote.ts`, `app/_components/TeamDataNote.tsx`, `app/_ui/dataScope.ts` | One sample notice beside the team edit controls (Team and roles, Reviewers, a reviewer's page). The layout's generic notice is switched off on those pages so there is one. Tickets and Fulfillment cards still need it from their own files. |
+| `admins/page.tsx`, `reviewers/page.tsx` | Team log on Team and roles only (Reviewers links to it); the disabled Reviewer pay card is now a link to `/review/pay`; role labels aligned ("Edits submissions", "Final reviewer"); the Fulfillers card has its one-line description. |
+| `superadmin/page.tsx`, `superadmin/actions.ts` | `requirePage("reviewer")` after the secret check, as the route matrix says. Same people may use it (owner or admin marker). |
+| `players/[id]/impersonate.ts` | Comment only: the action is wider than its owner-only page on purpose (audit M2). |
+
+## Reviewer operations v2 (6 Dec 2026)
+
+- Tickets reloads through the existing reviewer gate when the list request loses access. The helper and fulfiller cards use the team roster notice.
+- Fulfillment's order rows and region come from the database. Stage counts, shop totals, Ore checks, contact details, label previews and the fulfiller leaderboard and history use fixtures and carry local sample labels. Label printouts identify themselves as samples. The fulfiller history uses the queue's stage names.
+- Notify supports composing and previewing with sending disabled. Ideas changes affect the sample list. Community Goals shows the participant Era preview alongside the sample Era settings. Builder form decisions are saved with their notes, and development sample decisions reset at restart.
+- Operations and News explain the next action when the list is empty. The Operations and News pages use database records.
+
+## Reviewer queues v2 (6 Dec 2026)
+
+- Needs review uses one queue toolbar with queue counts, project type, ship search, wait sort, and live status. Review tables show integrity badges only to viewers with the integrity grant.
+- Second pass uses its original final-review gate and adds an owner-only Ban proposals view. The old Proposed bans route checks the owner gate before redirecting.
+- Review history brings the Reviewer log and Audit notes together behind their owner gate. The original addresses select the matching view. Verdict rows retain their details in one disclosure.
+- The Review history page keeps its selection, filtering and formatting in `history/history-view.ts` (unit tested in `history-view.test.ts`), with the toolbar in `HistoryFilters.tsx` and the table, rows and disclosure in `HistoryTable.tsx`. The page checks access first, then reads the audit batch. Query handling, rows and markup are unchanged.
+- The queue pager keeps the selected filters and shows a range and page size. Reviewed and Second pass respect the viewer's queue scope, as does the pending endpoint.
+- Integrity-only reviewers can read flagged ship titles. Ship links require the reviewer role. Macros, Pay and perks, Age exceptions, and Erasure share a Review settings header and keep their owner gates.

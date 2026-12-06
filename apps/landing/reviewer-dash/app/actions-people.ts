@@ -26,7 +26,7 @@ import {
 } from "../lib/roles";
 import { iso, PROJECTS } from "../lib/sample/index";
 import { patchProject, store } from "../lib/sample/store";
-import { OWNER_IDS, peopleStore, playerEdits } from "../lib/sample/people-data";
+import { OWNER_IDS, peopleStore, playerById, playerEdits } from "../lib/sample/people-data";
 import { recordTeamChange, setTeamPerms } from "../lib/teamPerms";
 import { refererClean, refererPath, withNotice } from "../lib/sample/referer";
 import { safeRedirectPath } from "../lib/safeUrl";
@@ -34,6 +34,7 @@ import { allBans, allProposals, banLength, changes, nextModerationId } from "../
 import { content } from "../lib/sample/content-data";
 
 const NOT_SAVED = "Sample data. Nothing was saved.";
+const ACCOUNT_READ_ONLY = "A real account's name and email can't be edited from this site.";
 const HANDLE_RE = /^[a-z0-9_.-]{2,40}$/;
 
 const actor = (access: AdminAccess): string => access.session.name;
@@ -450,6 +451,8 @@ export async function updatePlayerInfo(formData: FormData): Promise<void> {
   const displayName = String(formData.get("displayName") ?? "").trim().slice(0, 60);
   if (!userId) return;
   if (!displayName) redirect(withNotice(`/players/${userId}`, "error", "The display name can't be empty."));
+  // Only a sample builder is edited here. A real account's name and email come from the account itself, so nothing is written for one.
+  if (!playerById(userId)) redirect(withNotice(`/players/${userId}`, "error", ACCOUNT_READ_ONLY));
   playerEdits.set(userId, {
     display_name: displayName,
     email: String(formData.get("email") ?? "").trim().slice(0, 200) || null,
@@ -457,13 +460,14 @@ export async function updatePlayerInfo(formData: FormData): Promise<void> {
   await stay(`/players/${userId}`);
 }
 
-// Nothing is erased: the account stays, and the page says so.
+// Nothing is erased: the account stays, and the page says so. A real account is not offered the form at all; a posted one gets the same answer.
 export async function deletePlayerAccount(formData: FormData): Promise<void> {
   await requirePage("owner");
   const userId = String(formData.get("userId") ?? "");
   const reason = String(formData.get("reason") ?? "").trim();
   if (!userId) return;
   if (!reason) redirect(withNotice(`/players/${userId}`, "error", "A reason is required."));
+  if (!playerById(userId)) redirect(withNotice(`/players/${userId}`, "error", "Erasing an account is not available from this site yet."));
   redirect(withNotice("/players", "done", `Sample data. Nothing was erased.`));
 }
 

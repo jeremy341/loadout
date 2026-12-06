@@ -3,8 +3,9 @@ import { combineHits, moveCursor, pageHits, parseSearchBody, startsGroup } from 
 import type { NavModel } from "./nav";
 
 const nav: NavModel = {
+  layout: "sidebar",
   primary: [{ href: "/", label: "Overview", glyph: "dashboard-meter" }],
-  groups: [{ label: "Queues", glyph: "view", items: [{ href: "/review", label: "Review", glyph: "view" }] }],
+  groups: [{ id: "queues", label: "Queues", glyph: "view", items: [{ href: "/review", label: "Review", glyph: "view" }] }],
 };
 
 describe("pageHits", () => {

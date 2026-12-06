@@ -21,6 +21,7 @@ import {
   removeFulfillerAction,
 } from "@/reviewer-dash/app/actions";
 import { TeamLog } from "@/reviewer-dash/app/_components/TeamLog";
+import { TeamDataNote } from "@/reviewer-dash/app/_components/TeamDataNote";
 import {
   ActionButton,
   Badge,
@@ -28,7 +29,6 @@ import {
   Card,
   CardHeader,
   EmptyRow,
-  Field,
   Input,
   Mono,
   Muted,
@@ -121,9 +121,16 @@ export default async function AdminsPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="Team"
+        title="Team & roles"
         description="Owners can do everything. Reviewers only work the review queue, helpers only work tickets, fulfillers only work the order queue. Every change here is written to the team log."
+        actions={
+          <ButtonLink href="/review/pay" variant="outline" size="sm" icon="purse-fill">
+            Reviewer pay
+          </ButtonLink>
+        }
       />
+
+      <TeamDataNote />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card padding="flush">
@@ -187,7 +194,7 @@ export default async function AdminsPage() {
                           <span className="capitalize">{scope}</span> only
                         </Badge>
                       )}
-                      {r.permissions.includes(EDIT_SUBMISSION) && <Badge outline>Edit submission</Badge>}
+                      {r.permissions.includes(EDIT_SUBMISSION) && <Badge outline>Edits submissions</Badge>}
                       {!finalReviewer && scope === "both" && !r.permissions.includes(EDIT_SUBMISSION) && (
                         <Muted>-</Muted>
                       )}
@@ -232,34 +239,13 @@ export default async function AdminsPage() {
           add={addFulfillerAction}
           addLabel="Add fulfiller"
           remove={removeFulfillerAction}
+          note="Fulfillers pack and ship orders. Nothing else on this site opens for them."
         />
       </div>
 
-      <Card>
-        <CardHeader title="Reviewer pay" icon="purse-fill" />
-        <p className="hc-caption mb-4 max-w-2xl text-sm">
-          What a reviewer is paid for a review has not been decided by the owner. Every amount is Not set, nothing is
-          paid, and no amount is shown to a reviewer.
-        </p>
-        <div className="flex flex-col gap-4">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field label="Pay per approval">
-              <Input value="Not set" readOnly disabled />
-            </Field>
-            <Field label="Pay held for the first request for changes">
-              <Input value="Not set" readOnly disabled />
-            </Field>
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <Muted className="text-xs">Opens with the review service. Nothing here is saved.</Muted>
-            <ActionButton icon="checkmark" disabled>
-              Save reviewer pay
-            </ActionButton>
-          </div>
-        </div>
-      </Card>
-
-      <TeamLog />
+      <div id="team-log">
+        <TeamLog />
+      </div>
     </div>
   );
 }

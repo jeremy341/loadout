@@ -27,6 +27,7 @@ import {
   messageReviewer,
 } from "@/reviewer-dash/app/actions";
 import { slackHandle } from "@/reviewer-dash/lib/slack";
+import { TeamDataNote } from "@/reviewer-dash/app/_components/TeamDataNote";
 import {
   ActionButton,
   Badge,
@@ -244,7 +245,7 @@ export default async function ReviewerPage({
             <CardHeader title="Message" icon="send" />
             <form action={messageReviewer} className="flex flex-col gap-3">
               <input type="hidden" name="slackId" value={slackId} />
-              <Field label="Direct message" hint={`Sent to ${display} as a LOADOUT notification, from you.`}>
+              <Field label="Direct message" hint="Not sent from this site yet. The message is not stored.">
                 <Textarea name="message" required maxLength={1500} rows={4} placeholder="Write your message" />
               </Field>
               <div>
@@ -254,6 +255,8 @@ export default async function ReviewerPage({
               </div>
             </form>
           </Card>
+
+          <TeamDataNote />
 
           <Card>
             <CardHeader title="Queue access" icon="list" />
@@ -367,7 +370,7 @@ export default async function ReviewerPage({
             <CardHeader title="Remove reviewer" icon="member-remove" />
             <form action={removeReviewer} className="flex flex-col gap-3">
               <input type="hidden" name="slackId" value={slackId} />
-              <Field label="Reason" hint="Sent to them.">
+              <Field label="Reason" hint="Kept in the team log.">
                 <Input name="reason" required maxLength={500} />
               </Field>
               <div>

@@ -9,7 +9,7 @@ import {
 import { listAdmins, reviewerStatsBySlackId, displayNamesBySlackId, type ReviewerStats } from "@/reviewer-dash/lib/db";
 import { addReviewer } from "@/reviewer-dash/app/actions";
 import { slackHandles } from "@/reviewer-dash/lib/slack";
-import { TeamLog } from "@/reviewer-dash/app/_components/TeamLog";
+import { TeamDataNote } from "@/reviewer-dash/app/_components/TeamDataNote";
 import {
   ActionButton,
   Badge,
@@ -132,12 +132,13 @@ export default async function ReviewersPage({
           Use the handle they sign in with. If they&apos;re already on the team, this just grants them review access
           on top.
         </p>
+        <TeamDataNote className="mt-3" />
       </Card>
 
       <div>
         <FilterBar q={q} placeholder="Search reviewers by name or handle" />
         <Card padding="flush">
-          <CardHeader title={needle ? `Matching "${q}"` : "Team"} icon="leaders" count={total} />
+          <CardHeader title={needle ? `Matching "${q}"` : "Reviewers"} icon="leaders" count={total} />
           <Table headers={["Reviewer", "Reviews", "Approved", "Hours credited", "Flags", "Last review"]}>
             {reviewers.map((r) => {
               const handle = handles.get(r.slack_id) ?? r.slack_id;
@@ -185,7 +186,9 @@ export default async function ReviewersPage({
         <Pagination page={cur} totalPages={pages} hrefFor={qp} />
       </div>
 
-      <TeamLog />
+      <p className="hc-caption text-sm">
+        Every team change is listed in the <TextLink href="/admins#team-log">team log</TextLink> on Team &amp; roles.
+      </p>
     </div>
   );
 }

@@ -1,7 +1,8 @@
 import Link from "next/link";
+import { ReviewSettingsHeader } from "../ReviewSettingsHeader";
 import { requirePage } from "@/reviewer-dash/lib/guard";
 import { REVIEW_MACROS } from "@/reviewer-dash/lib/reviewMacros";
-import { Card, CardHeader, Mono, Muted, PageHeader, Table } from "@/reviewer-dash/app/_ui/ui";
+import { Card, CardHeader, Mono, Table } from "@/reviewer-dash/app/_ui/ui";
 
 export const metadata = { title: "Review macros" };
 export const dynamic = "force-dynamic";
@@ -12,9 +13,7 @@ export default async function ReviewMacrosPage() {
   await requirePage("owner");
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader
-        title="Review macros"
-        description="Canned messages for the note to the builder. A reviewer types a trigger such as /track and a space, and it becomes the text."
+      <ReviewSettingsHeader active="macros" description="Canned messages for the note to the builder. A reviewer types a trigger such as /track and a space, and it becomes the text."
       />
       <Card padding="flush">
         <CardHeader title="Built-in macros" icon="docs" count={REVIEW_MACROS.length} />
@@ -36,7 +35,7 @@ export default async function ReviewMacrosPage() {
           <Link href="/settings#review" className="hc-link">
             Settings
           </Link>
-          . <Muted>Editing the built-in list opens with the review service. Nothing here is saved.</Muted>
+          .
         </p>
       </Card>
     </div>

@@ -1,0 +1,119 @@
+/* The review form's own rules (reviewer desk, single review page). Tokens come from admin.css; nothing here sets a colour, a font or a
+   radius of its own. Prefix rf-. See .ulpi/design/reviewer-form-v2.md. */
+
+.rf-claim {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.rf-claim[data-state="refused"] {
+  border-bottom-color: var(--hc-red);
+}
+
+.rf-claim-refused {
+  flex: 1 1 14rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.rf-claim-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.rf-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* A focused field must not end up behind the pinned verdict bar (WCAG 2.4.11): keep it clear of it when the browser scrolls to it. */
+.rf-form :focus-visible,
+.rf-form textarea:focus,
+.rf-form input:focus {
+  scroll-margin-bottom: 11rem;
+}
+
+/* The verdict bar. It sticks to the bottom of whatever scrolls: the review panel on a wide screen, the page on a narrow one (where it
+   rides above the sticky Prev/Next bar, which is about 4.25rem tall). */
+.rf-bar {
+  position: sticky;
+  bottom: 4.25rem;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+  padding: 12px 0 4px;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  box-shadow: 0 -10px 12px -10px color-mix(in srgb, var(--border) 80%, transparent);
+}
+
+@media (min-width: 1024px) {
+  .rf-bar {
+    bottom: 0;
+  }
+}
+
+.rf-bar-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  min-height: 2rem;
+  font-size: 13px;
+}
+
+.rf-bar-credit {
+  color: var(--muted);
+  min-width: 0;
+}
+
+.rf-bar-countdown {
+  font-weight: 700;
+}
+
+.rf-bar-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.rf-bar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* The ban button sits apart from the two everyday verdicts, so it is not the one a hand lands on. */
+.rf-bar-row .rf-ban {
+  margin-left: auto;
+}
+
+.rf-hints {
+  display: none;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+@media (min-width: 1024px) {
+  .rf-hints {
+    display: block;
+  }
+}
+
+.rf-hints kbd {
+  padding: 0 4px;
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  background: var(--sunken);
+  font-size: 11px;
+}

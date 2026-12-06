@@ -2,6 +2,7 @@ import { requirePage } from "@/reviewer-dash/lib/guard";
 import { ticketStats, ticketActivity, resolverLeaderboard } from "@/reviewer-dash/lib/tickets";
 import { listHelpers } from "@/reviewer-dash/lib/db";
 import { addHelperAction, removeHelperAction } from "@/reviewer-dash/app/actions";
+import { TeamDataNote } from "@/reviewer-dash/app/_components/TeamDataNote";
 import SlackName from "@/reviewer-dash/app/_ui/SlackName";
 import {
   ActionButton,
@@ -29,8 +30,9 @@ async function HelperManager() {
       <CardHeader title="Helpers" icon="support-fill" count={helpers.length} />
       <div className="flex flex-col gap-3 p-4">
         <p className="hc-caption text-sm">
-          Only helpers (and owners) can see and work tickets. Adding or removing a helper here changes this list only.
+          Helpers and owners can see and work tickets.
         </p>
+        <TeamDataNote />
         <form action={addHelperAction} className="flex flex-wrap gap-2">
           <Input name="slackId" placeholder="Handle" className="hc-mono max-w-56" required />
           <ActionButton icon="member-add" pendingLabel="Adding...">

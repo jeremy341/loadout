@@ -61,6 +61,25 @@ export default function ShortcutsTable({ hrefs }: { hrefs: ReadonlySet<string> }
         >
           On a ship: switch the evidence tab
         </Row>
+        <Row keys={<Kbd>n</Kbd>}>On a ship: write the note to the builder</Row>
+        <Row
+          keys={
+            <>
+              <Kbd>t</Kbd> then <Kbd>r</Kbd> <Kbd>a</Kbd> <Kbd>o</Kbd> <Kbd>n</Kbd>
+            </>
+          }
+        >
+          On a ship: switch the right panel (Review, Actions, Overview, Notes)
+        </Row>
+        <Row
+          keys={
+            <>
+              <Kbd>Ctrl</Kbd> <Kbd>Enter</Kbd>
+            </>
+          }
+        >
+          On a ship: approve (add Shift to request changes)
+        </Row>
       </tbody>
     </table>
   );

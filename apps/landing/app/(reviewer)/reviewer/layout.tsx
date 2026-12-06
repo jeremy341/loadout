@@ -5,7 +5,8 @@ import { notFound } from "next/navigation";
 import "@/reviewer-dash/app/_ui/admin.css";
 import "@/reviewer-dash/app/_ui/themes.css";
 import "@/reviewer-dash/app/reviewer-root.css";
-import { ReviewerNotice } from "@/app/_components/reviewer/ReviewerShell";
+import "@/reviewer-dash/app/_ui/rail.css";
+import ReviewerNotice from "@/reviewer-dash/app/_ui/ReviewerNotice";
 import ThemeToggle from "@/reviewer-dash/app/_ui/ThemeToggle";
 import { databaseConfigured } from "@/lib/platform/db";
 import { PREVIEW_COOKIE, readViewer, viewAsRoleKey } from "@/lib/platform/session";
@@ -15,6 +16,8 @@ import { getAccess } from "@/reviewer-dash/lib/guard";
 import { sampleShipsOn } from "@/reviewer-dash/lib/real";
 import { countPendingByKind, countReviewTabs, getStaffSettings } from "@/reviewer-dash/lib/db";
 import TopNav from "@/reviewer-dash/app/_ui/TopNav";
+import Sidebar from "@/reviewer-dash/app/_ui/Sidebar";
+import { RailProvider, RailToggle } from "@/reviewer-dash/app/_ui/RailState";
 import CommandPalette from "@/reviewer-dash/app/_ui/CommandPalette";
 import Tooltips from "@/reviewer-dash/app/_ui/Tooltips";
 import ThemeBridge from "@/reviewer-dash/app/_ui/ThemeBridge";
@@ -92,21 +95,28 @@ export default async function ReviewerLayout({ children }: { children: React.Rea
   // An unknown role signs the reader out; the menu says so rather than showing a builder or the owner they are not.
   const viewAsCurrent = viewAs ? viewAsRoleKey(chosen) : "";
 
+  const sidebar = nav.layout === "sidebar";
+
   return (
     <div className="reviewer-root">
       <ThemeBridge theme={settings.theme} accent={settings.accent} font={settings.font} monoFont={settings.monoFont} density={settings.compact ? "compact" : "normal"} />
       <div className="admin-shell">
         <Tooltips />
+        <a className="rv-skip" href="#main">
+          Skip to content
+        </a>
+        <RailProvider enabled={sidebar}>
         <header className="hc-topbar sticky top-0 z-20">
-          <div className="hc-topbar-inner mx-auto flex min-h-14 max-w-[1840px] flex-wrap items-center gap-x-6 gap-y-2 px-6 py-2">
+          <div className="hc-topbar-inner rv-topbar-inner mx-auto flex max-w-[1840px] flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 sm:gap-x-4 sm:px-6">
+            <RailToggle />
             <Link href="/" className="flex shrink-0 items-center gap-2">
               <span className="hc-heading">LOADOUT Review</span>
             </Link>
-            <TopNav nav={nav} counts={counts} countLabels={labels} />
-            <div className="flex min-w-48 flex-1 justify-center">
+            {!sidebar && <TopNav nav={nav} counts={counts} countLabels={labels} />}
+            <div className="rv-topbar-search">
               <CommandPalette nav={nav} />
             </div>
-            <div className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-3">
+            <div className="rv-topbar-end flex min-w-0 max-w-full items-center justify-end gap-2 sm:gap-3">
               <span className="hidden text-sm 2xl:inline">
                 <span className="font-bold">{firstName}</span>{" "}
                 <span className="hc-muted">
@@ -133,7 +143,19 @@ export default async function ReviewerLayout({ children }: { children: React.Rea
             </div>
           </div>
         </header>
-        <main className="hc-main mx-auto max-w-[1840px] px-6 py-8">{children}</main>
+        {sidebar ? (
+          <div className="rv-body">
+            <Sidebar nav={nav} counts={counts} countLabels={labels} />
+            <main id="main" tabIndex={-1} className="hc-main rv-main max-w-[1840px] px-6 py-8">
+              {children}
+            </main>
+          </div>
+        ) : (
+          <main id="main" tabIndex={-1} className="hc-main rv-main mx-auto max-w-[1840px] px-6 py-8">
+            {children}
+          </main>
+        )}
+        </RailProvider>
       </div>
     </div>
   );

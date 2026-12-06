@@ -1,3 +1,4 @@
+import { eraProgress, SAMPLE_ERA } from "@/lib/platform/community";
 import { requirePage } from "@/reviewer-dash/lib/guard";
 import { listVaultLevels, type VaultLevelRow } from "@/reviewer-dash/lib/db";
 import { addVaultLevel, updateVaultLevel, toggleVaultLevel, closeVaultLevel, deleteVaultLevel } from "@/reviewer-dash/app/actions";
@@ -33,6 +34,7 @@ export default async function CommunityGoalsPage({
   await requirePage("owner");
   const { error, saved } = await searchParams;
   const levels = await listVaultLevels();
+  const preview = eraProgress(SAMPLE_ERA);
   // The Era in progress: the first active one that has not been closed.
   const openId = levels.find((l) => l.active && !l.unlocked_at)?.id ?? null;
 
@@ -41,9 +43,31 @@ export default async function CommunityGoalsPage({
       <PageHeader
         title="Community Goals"
         count={levels.length}
-        description="The Eras. A project adds Era Points equal to its approved hours at final approval, and they count toward the current Era only. Once the threshold is met, you can advance the Era whenever you choose. Era Points are not Ore, and nothing here is spent."
+        description="One approved hour adds one point to the current Era. The owner chooses when to advance after the goal is reached. The settings below apply to the sample Era list."
       />
       <Flash error={error} ok={saved ? "Saved." : null} />
+
+      <Card>
+        <CardHeader title={`${preview.current} Era preview`} icon="trophy" />
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-bold">{preview.pointsText} · {preview.percent}%</span>
+            <Badge tone={preview.status === "ready" ? "success" : "info"}>{preview.statusLabel}</Badge>
+          </div>
+          <div
+            role="progressbar"
+            aria-label={`${preview.current} Era progress`}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={preview.percent}
+            className="h-2 overflow-hidden bg-[var(--border)]"
+          >
+            <span className="block h-full bg-[var(--accent)]" style={{ width: `${preview.percent}%` }} />
+          </div>
+          <Muted className="text-sm">{preview.statusText}</Muted>
+          <Muted className="text-xs">Sample data. Matches the builder preview.</Muted>
+        </div>
+      </Card>
 
       <Card>
         <CardHeader title="Add an Era" icon="plus" />
@@ -100,7 +124,7 @@ export default async function CommunityGoalsPage({
                     size="sm"
                     icon="trophy"
                     pendingLabel="Closing..."
-                    confirm={`Close "${l.title}" now? The Era ends, its rewards apply and the next Era begins. This can't be undone.`}
+                    confirm={`Close "${l.title}" now? This closes the sample Era and moves the sample list to the next active Era.`}
                   >
                     Close Era
                   </ActionButton>
@@ -155,7 +179,7 @@ function LevelFields({ level: l }: { level?: VaultLevelRow }) {
           <Input name="title" required={!l} maxLength={80} defaultValue={l?.title} placeholder="Automation" />
         </Field>
       </div>
-      <Field label="Description (builders see this)">
+      <Field label="Description">
         <Input
           name="blurb"
           maxLength={400}

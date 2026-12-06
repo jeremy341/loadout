@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   useEffect,
   useRef,
@@ -11,7 +13,7 @@ import {
 } from "react";
 import { REVIEW_MACROS, MAX_REVIEW_NOTE_LENGTH, expandMacro, hasUnfilledMacroPlaceholder, showReviewMacroPrompt, type CustomReviewMacro } from "@/reviewer-dash/lib/reviewMacros";
 import { dismissReviewerMacroPrompt } from "@/reviewer-dash/app/actions";
-import { reviewProject, applySubmissionEdits, saveReviewDraft } from "@/reviewer-dash/app/actions";
+import { reviewProject, applySubmissionEdits, saveReviewDraft, claimForReview, endReviewClaim } from "@/reviewer-dash/app/actions";
 import {
   CHANGE_REASONS,
   CHANGE_REASON_LABELS,
@@ -24,7 +26,9 @@ import {
   type ChangeReason,
 } from "@/lib/platform/review";
 import { TECHNICAL_FEATURES_MIN } from "@/reviewer-dash/lib/auditNote";
-import { Badge, Button, ButtonLink, Callout, Checkbox, Details, Field, formatDateTime, Input, Textarea } from "@/reviewer-dash/app/_ui/ui";
+import { ActionButton, Badge, Button, ButtonLink, Callout, Checkbox, Details, Field, buttonClass, formatDateTime, Input, Textarea } from "@/reviewer-dash/app/_ui/ui";
+import { ReviewVerdictBar, UNDO_SECONDS } from "./ReviewVerdictBar";
+import "@/reviewer-dash/app/_ui/review-form.css";
 import { actionErrorMessage, isStaleDeployError } from "@/reviewer-dash/app/_ui/actionError";
 import { round1 } from "@/reviewer-dash/lib/hours";
 import { clearReviewCheer, markReviewCheer } from "@/reviewer-dash/app/_ui/cheerFlag";
@@ -107,11 +111,6 @@ function fillBlanksFromServer(draft: Draft, server: Draft | null | undefined): v
     const mine = draft[k];
     if (typeof v === "string" && v.trim() !== "" && typeof mine === "string" && mine.trim() === "") draft[k] = v;
   }
-}
-
-function undoAnnouncement(undoLeft: number | null, undone: boolean, seconds: number): string {
-  if (undoLeft !== null) return `Sending your verdict in ${seconds} seconds. Nothing is posted or credited until then. Undo and Send now are available.`;
-  return undone ? "Verdict cancelled. Nothing was sent." : "";
 }
 
 function PayoutRow({ label, value, strong = false }: { label: ReactNode; value: ReactNode; strong?: boolean }) {
@@ -198,48 +197,6 @@ function CollaboratorHoursInput({ c }: { c: CollaboratorHours }) {
         className="w-28"
       />
     </InlineNumber>
-  );
-}
-
-function banLabel(pending: boolean, secondPass: boolean): string {
-  if (pending) return secondPass ? "Banning…" : "Proposing ban…";
-  return secondPass ? "Ban project" : "Propose ban";
-}
-
-function VerdictButtons({
-  secondPass,
-  pendingVerdict,
-  onVerdictSelect,
-}: {
-  secondPass: boolean;
-  /** The verdict currently being submitted, or null when idle. */
-  pendingVerdict: string | null;
-  /** Runs on click, before the browser's own validation, and can cancel the submit. */
-  onVerdictSelect: (verdict: string) => boolean;
-}) {
-  const busy = pendingVerdict !== null;
-  const select = (verdict: string, e: React.MouseEvent) => {
-    if (!onVerdictSelect(verdict)) e.preventDefault();
-  };
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      <Button
-        type="submit"
-        name="verdict"
-        value="approved"
-        variant="success"
-        disabled={busy}
-        onClick={(e) => select("approved", e)}
-      >
-        {pendingVerdict === "approved" ? "Approving…" : secondPass ? "Approve & credit Ore" : "Approve"}
-      </Button>
-      <Button type="submit" name="verdict" value="needs_changes" disabled={busy} onClick={(e) => select("needs_changes", e)}>
-        {pendingVerdict === "needs_changes" ? "Sending back…" : "Request changes"}
-      </Button>
-      <Button type="submit" name="verdict" value="ban" variant="danger" disabled={busy} onClick={(e) => select("ban", e)}>
-        {banLabel(pendingVerdict === "ban", secondPass)}
-      </Button>
-    </div>
   );
 }
 
@@ -357,8 +314,11 @@ export function ReviewForm({
   initialReviewMacros = [],
   initialMacroPromptDismissed = false,
   serverDraft,
+  claimed = false,
 }: {
   projectId: number;
+  /** This reviewer holds a live claim on the ship (from the server). False until their first edit takes it. */
+  claimed?: boolean;
   repoUrl: string | null;
   demoUrl: string | null;
   claimedHours: number;
@@ -485,11 +445,66 @@ export function ReviewForm({
   const [serverSave, setServerSave] = useState<ServerSave>("idle");
   const staleDeploy = useRef(false);
 
+  // ---- The claim ----
+  // Opening a ship never reserves it. The ship is claimed the first time this reviewer edits something, presses a verdict or
+  // uses a shortcut that needs it, through claimForReview (the same gates as the old Start reviewing button). One request at a
+  // time: a second edit while it runs waits for the same answer, and a ship the reviewer already holds is not claimed again.
+  const router = useRouter();
+  type ClaimUi = { state: "idle" | "claiming" | "claimed" } | { state: "refused"; message: string };
+  const [claim, setClaim] = useState<ClaimUi>({ state: claimed ? "claimed" : "idle" });
+  const claimedRef = useRef(claimed);
+  const claimRefused = useRef(false);
+  const claimRequest = useRef<Promise<boolean> | null>(null);
+  // The server's view wins: a claim that ran out (or was released after the tab sat unattended) is no longer held.
+  useEffect(() => {
+    claimedRef.current = claimed;
+    if (claimed) setClaim({ state: "claimed" });
+    else setClaim((c) => (c.state === "claimed" ? { state: "idle" } : c));
+  }, [claimed]);
+
+  const ensureClaim = (): Promise<boolean> => {
+    if (claimedRef.current) return Promise.resolve(true);
+    if (claimRequest.current) return claimRequest.current;
+    claimRefused.current = false;
+    setClaim({ state: "claiming" });
+    const request = claimForReview(projectId)
+      .then((result) => {
+        if (result.ok) {
+          claimedRef.current = true;
+          setClaim({ state: "claimed" });
+          // The page mounts the heartbeat and the claim notices once the server has the claim.
+          router.refresh();
+          return true;
+        }
+        claimRefused.current = true;
+        setClaim({ state: "refused", message: result.message });
+        return false;
+      })
+      .catch((err: unknown) => {
+        claimRefused.current = true;
+        setClaim({ state: "refused", message: actionErrorMessage(err, "claim this ship") });
+        return false;
+      })
+      .finally(() => {
+        claimRequest.current = null;
+      });
+    claimRequest.current = request;
+    return request;
+  };
+  // Any edit takes the claim, once. After a refusal an edit does not ask again (that would repeat the refusal on every key): the
+  // reviewer presses Try again.
+  const onEdit = () => {
+    if (claimedRef.current || claimRefused.current || claimRequest.current) return;
+    void ensureClaim();
+  };
+
   const pushServerDraft = (draft: Draft) => {
     // A deploy happened while this tab was open: its action ids no longer
     // exist, so every further save would fail the same way (one per keystroke).
     // Stop trying and ask for a reload instead; the local copy carries over.
     if (staleDeploy.current) return;
+    // Notes of a ship this reviewer does not hold stay in this browser only: they must not overwrite the draft of whoever does.
+    if (claimRefused.current || !claimedRef.current) return;
     setServerSave("saving");
     saveReviewDraft(projectId, draft)
       .then(() => setServerSave("saved"))
@@ -563,6 +578,7 @@ export function ReviewForm({
   // state hasn't updated yet inside the same handler.
   const serverDraftTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const saveDraft = (overrides?: { hours?: number; changeReason?: string }) => {
+    onEdit();
     const snapshot = {
       hours: overrides?.hours ?? hours,
       baseHours,
@@ -672,10 +688,10 @@ export function ReviewForm({
   }, []);
 
   // Technical features / additional notes are only required for approve
-  // (reviewProject relaxes them for needs_changes and ban too). Those fields live
-  // sit far above the verdict buttons, out of sight when they're clicked, so
-  // this checks everything itself and says what's wrong next to the buttons,
-  // instead of a click that does nothing.
+  // (reviewProject relaxes them for needs_changes and ban too). The verdict bar is
+  // pinned, so the fields can be far above it when it is clicked: this checks
+  // everything itself and says what's wrong next to the buttons, instead of a click
+  // that does nothing.
   const onVerdictSelect = (verdict: string): boolean => {
     const required = verdict === "approved";
     if (technicalFeaturesRef.current) {
@@ -709,6 +725,7 @@ export function ReviewForm({
       el?.removeAttribute("aria-invalid");
       el?.removeAttribute("aria-describedby");
     }
+    if (claim.state === "refused") return fail(null, claim.message);
     if (verdict === "needs_changes" && hasUnfilledMacroPlaceholder(noteRef.current?.value ?? "")) {
       return fail(noteRef.current, "Specify what's missing from the README before requesting changes.");
     }
@@ -747,7 +764,6 @@ export function ReviewForm({
   // Undo window: a verdict is only sent (and so only announced, credited)
   // UNDO_SECONDS after the click, and Undo within that time cancels
   // it. The FormData is captured at click time and held here until then.
-  const UNDO_SECONDS = 10;
   const [undoLeft, setUndoLeft] = useState<number | null>(null);
   const undoWindowOpen = undoLeft !== null;
   const pendingFd = useRef<FormData | null>(null);
@@ -761,6 +777,7 @@ export function ReviewForm({
     const t = setTimeout(() => setUndoLeft((n) => (n === null ? null : n - 1)), 1000);
     return () => clearTimeout(t);
     // sendVerdict only reads refs and stable setters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [undoLeft]);
 
   // Leaving the page inside the window would drop the verdict silently.
@@ -781,6 +798,18 @@ export function ReviewForm({
     requestAnimationFrame(() => verdictRowRef.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus());
   };
 
+  // Escape cancels a verdict that is counting down, for a keyboard user who never reaches the Undo button.
+  useEffect(() => {
+    if (!undoWindowOpen) return;
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key !== "Escape" || ev.defaultPrevented || ev.metaKey || ev.ctrlKey || ev.altKey || ev.shiftKey) return;
+      ev.preventDefault();
+      undoVerdict();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [undoWindowOpen]);
+
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (pendingVerdict) return;
@@ -797,8 +826,18 @@ export function ReviewForm({
     setSubmitError("");
     setUndone(false);
     setPendingVerdict(verdict);
-    pendingFd.current = fd;
-    setUndoLeft(UNDO_SECONDS);
+    const start = () => {
+      pendingFd.current = fd;
+      setUndoLeft(UNDO_SECONDS);
+    };
+    // The verdict needs the claim. Normally an edit took it long ago; a verdict sent straight from a restored draft takes it here,
+    // and the countdown starts only once the server has said yes.
+    if (claimedRef.current) start();
+    else
+      void ensureClaim().then((ok) => {
+        if (ok) start();
+        else setPendingVerdict(null);
+      });
   };
 
   const sendVerdict = () => {
@@ -830,6 +869,14 @@ export function ReviewForm({
           submittedRef.current = false;
           setPendingVerdict(null);
           setSubmitError(bounced);
+          // The 30 minute lock ran out (or was released while the tab sat idle): take it again, so the next press goes through.
+          if (/^Start reviewing first/.test(bounced)) {
+            claimedRef.current = false;
+            setClaim({ state: "idle" });
+            void ensureClaim().then((ok) => {
+              if (ok) setSubmitError("Your claim on this ship had run out, so it was taken again. Send your verdict again.");
+            });
+          }
         }
         // Opened before a deploy: nothing was submitted. The reload notice
         // above the form says what to do, so don't repeat it as an error.
@@ -845,20 +892,62 @@ export function ReviewForm({
     });
   };
 
-  return (
-    <div className="flex flex-col gap-4">
-      {(secondPass || isSuper || canEditSubmission) && (
-        <EditSubmission
-          projectId={projectId}
-          repoUrl={repoUrl}
-          demoUrl={demoUrl}
-          currentName={currentName}
-          currentDescription={currentDescription}
-          currentImageUrl={currentImageUrl}
-        />
-      )}
+  const credit = creditFor(hours * 60);
+  const creditLine = secondPass ? (
+    <>
+      Approving credits <span className="font-bold">{hours}h</span> · {credit.ore.toLocaleString()} Ore · {round1(hours * TRACK_XP_PER_HOUR).toLocaleString()} Track XP
+    </>
+  ) : (
+    <>
+      Proposes <span className="font-bold">{hours}h</span> for the final pass
+    </>
+  );
 
-      <form ref={formRef} onSubmit={onSubmit} className="flex flex-col gap-4">
+  // The claim line sits above the form, outside it (Stop reviewing is its own form).
+  const claimRow = (
+    <div className="rf-claim" data-state={claim.state} role="status">
+      {claim.state === "claimed" ? (
+        <>
+          <p className="hc-caption text-xs">Review claimed by you · saved notes are retained if you stop.</p>
+          <form action={endReviewClaim}>
+            <input type="hidden" name="projectId" value={projectId} />
+            <ActionButton variant="outline" size="sm" pendingLabel="Releasing...">
+              Stop reviewing
+            </ActionButton>
+          </form>
+        </>
+      ) : claim.state === "refused" ? (
+        <>
+          <p className="rf-claim-refused text-sm">
+            <span className="font-bold">Can't claim this ship.</span> {claim.message}
+          </p>
+          <span className="rf-claim-actions">
+            <Button type="button" variant="outline" size="sm" onClick={() => void ensureClaim()}>
+              Try again
+            </Button>
+            <Link href="/review" prefetch={false} className={buttonClass("outline", "sm")}>
+              Back to the queue
+            </Link>
+          </span>
+        </>
+      ) : claim.state === "claiming" ? (
+        <p className="hc-caption text-xs">Claiming this ship...</p>
+      ) : (
+        <>
+          <p className="hc-caption text-xs">Not claimed yet. It is reserved for you from your first edit.</p>
+          <Link href="/review" prefetch={false} className={buttonClass("outline", "sm")}>
+            Leave without claiming
+          </Link>
+        </>
+      )}
+    </div>
+  );
+
+  return (
+    <div className="rf flex flex-col gap-4">
+      {claimRow}
+
+      <form ref={formRef} data-review-form onSubmit={onSubmit} onInput={onEdit} className="rf-form">
         {draftSource === "local" && (
           <Callout tone="warning" icon="history">
             Restored your unsaved notes from last time you had this open.
@@ -883,11 +972,6 @@ export function ReviewForm({
         <input type="hidden" name="demoSeconds" defaultValue="0" ref={demoSeconds} />
         <input type="hidden" name="totalSeconds" defaultValue="0" ref={totalSeconds} />
 
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          <span className="hc-save-status" data-tone={saveTone(serverSave)}>
-            {SAVE_LABELS[serverSave]}
-          </span>
-        </div>
         {serverSave === "stale" && (
           <Callout tone="warning" icon="history">
             A new version of the dashboard was deployed while this page was open, so nothing can be saved or
@@ -901,7 +985,68 @@ export function ReviewForm({
           </Callout>
         )}
         <div className="flex flex-col gap-4">
-          <p className="hc-eyebrow">Submission</p>
+          <p className="hc-eyebrow">Verdict</p>
+          <Field
+            label="Note to the builder"
+            hint={`Required. Be friendly and specific, and show their work is good. Built-in shortcuts: ${REVIEW_MACROS.map((m) => m.trigger).join(", ")}. Your custom shortcuts work here too.`}
+          >
+            <AuditTextarea
+              name="note"
+              data-review-note
+              required
+              maxLength={MAX_REVIEW_NOTE_LENGTH}
+              ref={noteRef}
+              onChange={(e) => {
+                // Macros (lib/reviewMacros.ts): typing /ai or /track swaps in the canned
+                // text. Only after something was typed or pasted, so deleting
+                // back down to "/ai" never expands it.
+                const input = e.currentTarget;
+                if ((e.nativeEvent as InputEvent).inputType?.startsWith("insert")) {
+                  const expanded = expandMacro(input.value, input.selectionStart ?? input.value.length, [...REVIEW_MACROS, ...customMacros], { track });
+                  if (expanded) {
+                    input.value = expanded.value;
+                    input.setSelectionRange(expanded.caret, expanded.caret);
+                  }
+                }
+                saveDraft();
+              }}
+              placeholder={
+                "Say what works, what to fix first, and finish with a short motivation like \"Keep it up!\"."
+              }
+              rows={4}
+            />
+          </Field>
+          <div className="flex flex-col gap-2">
+            <p className="hc-label">
+              If you request changes, why?
+              <span className="hc-label-hint">Optional. A preset reason for the builder.</span>
+            </p>
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Reason for requesting changes">
+              {CHANGE_REASONS.map((code) => (
+                <button
+                  key={code}
+                  type="button"
+                  className="hc-btn hc-btn-outline hc-btn-sm"
+                  aria-pressed={changeReason === code}
+                  data-active={changeReason === code ? true : undefined}
+                  onClick={() => {
+                    const next = changeReason === code ? "" : code;
+                    setChangeReason(next);
+                    saveDraft({ changeReason: next });
+                  }}
+                >
+                  {CHANGE_REASON_LABELS[code]}
+                </button>
+              ))}
+            </div>
+            <input type="hidden" name="changeReason" value={changeReason} />
+            {changeReason === "track" && (
+              <p className="hc-caption text-xs">
+                The builder is told the work does not fit {track}, and that they may change the project&apos;s track or add more work in {track}
+                before shipping again. Type /track in the note to add that message.
+              </p>
+            )}
+          </div>
           <InlineNumber
             label="Hours to credit"
             hint={hoursHint(journalDeflatedHours, deflated ? round1(claimedHours - hours) : 0)}
@@ -926,7 +1071,8 @@ export function ReviewForm({
                 const rounded = clampHours(hoursInput, claimedHours);
                 setHours(rounded);
                 setHoursInput(String(rounded));
-                saveDraft({ hours: rounded });
+                // Tabbing through the field changes nothing, so it saves nothing and takes no claim (viewing never reserves).
+                if (rounded !== hours) saveDraft({ hours: rounded });
               }}
               className="w-28"
             />
@@ -934,22 +1080,6 @@ export function ReviewForm({
           {collaborators.map((c) => (
             <CollaboratorHoursInput key={c.id} c={c} />
           ))}
-          <p className="hc-caption text-xs">
-            Journals are due every {JOURNAL_HOURS} hours of work. Each tracked minute can sit in one entry only.
-          </p>
-          <TrackAndCredit hours={hours} track={track} />
-          {kind === "hardware" && (
-            <Callout tone="info" icon="view">
-              Hardware ship: check the Lapse recordings against the bill of materials. The parts need quantities and sources, and the
-              design files must be in the public source.
-            </Callout>
-          )}
-          {researchMode && (
-            <Callout tone="info" icon="idea">
-              Research Mode: expect a question, a method, measurements and a public write-up. It is a modifier, so it earns no extra XP and
-              does not lower the shipping requirement.
-            </Callout>
-          )}
         </div>
 
         <div className="flex flex-col gap-4 border-t border-[var(--border)] pt-4">
@@ -1062,67 +1192,27 @@ export function ReviewForm({
         </div>
 
         <div className="flex flex-col gap-4 border-t border-[var(--border)] pt-4">
-          <p className="hc-eyebrow">Verdict</p>
-          <Field
-            label="Note to the builder"
-            hint={`Required. Be friendly and specific, and show their work is good. Built-in shortcuts: ${REVIEW_MACROS.map((m) => m.trigger).join(", ")}. Your custom shortcuts work here too.`}
-          >
-            <AuditTextarea
-              name="note"
-              required
-              maxLength={MAX_REVIEW_NOTE_LENGTH}
-              ref={noteRef}
-              onChange={(e) => {
-                // Macros (lib/reviewMacros.ts): typing /ai or /track swaps in the canned
-                // text. Only after something was typed or pasted, so deleting
-                // back down to "/ai" never expands it.
-                const input = e.currentTarget;
-                if ((e.nativeEvent as InputEvent).inputType?.startsWith("insert")) {
-                  const expanded = expandMacro(input.value, input.selectionStart ?? input.value.length, [...REVIEW_MACROS, ...customMacros], { track });
-                  if (expanded) {
-                    input.value = expanded.value;
-                    input.setSelectionRange(expanded.caret, expanded.caret);
-                  }
-                }
-                saveDraft();
-              }}
-              placeholder={
-                "Say what works, what to fix first, and finish with a short motivation like \"Keep it up!\"."
-              }
-              rows={4}
-            />
-          </Field>
-          <div className="flex flex-col gap-2">
-            <p className="hc-label">
-              If you request changes, why?
-              <span className="hc-label-hint">Optional. A preset reason for the builder.</span>
-            </p>
-            <div className="flex flex-wrap gap-2" role="group" aria-label="Reason for requesting changes">
-              {CHANGE_REASONS.map((code) => (
-                <button
-                  key={code}
-                  type="button"
-                  className="hc-btn hc-btn-outline hc-btn-sm"
-                  aria-pressed={changeReason === code}
-                  data-active={changeReason === code ? true : undefined}
-                  onClick={() => {
-                    const next = changeReason === code ? "" : code;
-                    setChangeReason(next);
-                    saveDraft({ changeReason: next });
-                  }}
-                >
-                  {CHANGE_REASON_LABELS[code]}
-                </button>
-              ))}
-            </div>
-            <input type="hidden" name="changeReason" value={changeReason} />
-            {changeReason === "track" && (
-              <p className="hc-caption text-xs">
-                The builder is told the work does not fit {track}, and that they may change the project&apos;s track or add more work in {track}
-                before shipping again. Type /track in the note to add that message.
-              </p>
-            )}
-          </div>
+          <p className="hc-eyebrow">Submission details</p>
+          <p className="hc-caption text-xs">
+            Journals are due every {JOURNAL_HOURS} hours of work. Each tracked minute can sit in one entry only.
+          </p>
+          <TrackAndCredit hours={hours} track={track} />
+          {kind === "hardware" && (
+            <Callout tone="info" icon="view">
+              Hardware ship: check the Lapse recordings against the bill of materials. The parts need quantities and sources, and the
+              design files must be in the public source.
+            </Callout>
+          )}
+          {researchMode && (
+            <Callout tone="info" icon="idea">
+              Research Mode: expect a question, a method, measurements and a public write-up. It is a modifier, so it earns no extra XP and
+              does not lower the shipping requirement.
+            </Callout>
+          )}
+        </div>
+
+        <div className="flex flex-col gap-4 border-t border-[var(--border)] pt-4">
+          <p className="hc-eyebrow">Options</p>
           {showReviewMacroPrompt(customMacros, macroPromptDismissed) && (
             <div className="rounded-lg border border-[var(--border)] bg-[var(--sunken)] p-3">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1152,39 +1242,37 @@ export function ReviewForm({
             defaultChecked={defaultNotifyOnResubmit}
             label="If you request changes: tell me when the builder ships this project again, so I can re-review it while I still remember it."
           />
-          {(stepError || submitError) && (
-            <div ref={errorRef} id={STEP_ERROR_ID} role="alert" tabIndex={-1} className="outline-none">
-              <Callout tone="danger" icon="important">{stepError || submitError}</Callout>
-            </div>
-          )}
-          {/* Always mounted so a screen reader announces it. The message is said once, not on every tick of the countdown. */}
-          <div role="status" aria-live="polite" className="sr-only">
-            {undoAnnouncement(undoLeft, undone, UNDO_SECONDS)}
-          </div>
-          {undoLeft !== null && (
-            <Callout tone="neutral" icon="clock">
-              <span className="flex flex-wrap items-center gap-3">
-                <span aria-hidden="true">
-                  Sending your verdict in {undoLeft}s. Nothing is posted or credited until then.
-                </span>
-                <Button type="button" variant="outline" onClick={undoVerdict}>
-                  Undo
-                </Button>
-                <Button type="button" variant="success" onClick={sendVerdict}>
-                  Send now
-                </Button>
-              </span>
-            </Callout>
-          )}
-          <div ref={verdictRowRef}>
-            <VerdictButtons
-              secondPass={secondPass}
-              pendingVerdict={pendingVerdict}
-              onVerdictSelect={onVerdictSelect}
-            />
-          </div>
         </div>
+
+        <ReviewVerdictBar
+          secondPass={secondPass}
+          pendingVerdict={pendingVerdict}
+          undoLeft={undoLeft}
+          undone={undone}
+          credit={creditLine}
+          saveLabel={SAVE_LABELS[serverSave]}
+          saveTone={saveTone(serverSave)}
+          error={stepError || submitError}
+          errorId={STEP_ERROR_ID}
+          errorRef={errorRef}
+          blocked={claim.state === "refused"}
+          rowRef={verdictRowRef}
+          onVerdictSelect={onVerdictSelect}
+          onUndo={undoVerdict}
+          onSendNow={sendVerdict}
+        />
       </form>
+
+      {(secondPass || isSuper || canEditSubmission) && (
+        <EditSubmission
+          projectId={projectId}
+          repoUrl={repoUrl}
+          demoUrl={demoUrl}
+          currentName={currentName}
+          currentDescription={currentDescription}
+          currentImageUrl={currentImageUrl}
+        />
+      )}
     </div>
   );
 }

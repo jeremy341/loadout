@@ -4,6 +4,7 @@ import { getShopOrder, buyerDetailsByUserId } from "@/reviewer-dash/lib/db";
 import { audit } from "@/reviewer-dash/lib/audit";
 import { canViewLabel } from "@/reviewer-dash/lib/fulfillmentAccess";
 import { isGrantOrder } from "@/reviewer-dash/lib/fulfillmentGrant";
+import DataNote from "@/reviewer-dash/app/_ui/DataNote";
 import { PrintButton } from "./PrintButton";
 
 export const dynamic = "force-dynamic";
@@ -49,11 +50,12 @@ export default async function ShippingLabelPage({
   return (
     <>
       <PrintButton />
+      <DataNote kind="sample">Label preview only. Use verified shipping details for real orders.</DataNote>
       <div className="sheet">
         <div className="label">
           <div className="label-inner">
             <div className="header-row">
-              <span className="wordmark">LOADOUT</span>
+              <span className="wordmark">LOADOUT · SAMPLE LABEL</span>
             </div>
             <div className="address-block">
               <div className="ship-to">{grant ? "Grant recipient" : "Ship to"}</div>
@@ -152,6 +154,19 @@ export default async function ShippingLabelPage({
         .line.missing { color: #c0392b; font-style: italic; font-size: 11pt; }
         .phone { font-size: 11pt; margin-top: 2.5mm; color: #333; }
         .footer { font-size: 7pt; color: #999; }
+        @media screen {
+          .sheet { width: min(100%, 105mm); height: auto; }
+          .label { position: static; width: auto; height: auto; }
+          .label-inner {
+            position: static;
+            width: auto;
+            height: auto;
+            padding: 1.25rem;
+            transform: none;
+            overflow-wrap: anywhere;
+          }
+          .footer { margin-top: 1.25rem; }
+        }
         @media print {
           @page { size: A4; margin: 0; }
           html, body { background: #fff !important; }

@@ -100,10 +100,17 @@ async function openShip(page: Page, list: string, name: string) {
   throw new Error(`${name} is not in ${list}`);
 }
 
+// The form is there when the ship opens; the first edit takes the claim (the page then shows "Stop reviewing").
 async function startReviewing(page: Page) {
   log("start reviewing");
-  await page.getByRole("button", { name: "Start reviewing" }).click({ timeout: 15000 });
-  await expect(page.getByRole("button", { name: "Stop reviewing" })).toBeVisible({ timeout: 30000 });
+  const note = page.getByLabel("Note to the builder");
+  await note.waitFor({ timeout: 15000 });
+  // Typing before the page has hydrated is lost when React takes over, so edit again until the claim shows.
+  await expect(async () => {
+    await note.fill("");
+    await note.fill("Opening note");
+    await expect(page.getByRole("button", { name: "Stop reviewing" })).toBeVisible({ timeout: 3000 });
+  }).toPass({ timeout: 40000 });
 }
 
 async function decideEntry(page: Page, hours: string) {

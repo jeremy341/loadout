@@ -6,8 +6,7 @@
 // The sources: lib/real.ts (ships), lib/platform/moderation-data.ts (bans, proposals, reports), lib/platform/content-data.ts (events,
 // forms, news), lib/platform/flags.ts (flags), lib/tickets.ts (tickets), operations/actions.ts and superadmin/actions.ts. Several of
 // those fall back to sample rows only in development with an empty table, which is why the text says "shown only in development".
-// The team, project, shop, fulfilment, show-and-tell and community-goal changes (actions-people, actions-content, actions-ops) go to the
-// in-memory sample store. The fixture pages under /review (pay, age exceptions, erasure, macros, hardware) have no form at all.
+// The fixture pages under /review (pay, age exceptions, erasure, macros, hardware) have no form at all.
 
 export type DataScopeKind = "saved" | "mixed" | "sample";
 export type DataScope = { kind: DataScopeKind; label: string; text: string };
@@ -36,21 +35,16 @@ const READ_ONLY_SAMPLE: DataScope = { kind: "sample", label: "Sample data", text
 const SCOPES: readonly (readonly [RegExp, DataScope | null])[] = [
   [/^\/operations(\/|$)/, { ...SAVED, text: "Operations are saved to the database. Every change is recorded in the audit history." }],
   [/^\/superadmin(\/|$)/, { ...SAVED, text: "The grant is saved to the database and every attempt is recorded." }],
-  [/^\/fulfil{1,2}ment\/airbridge-preview(\/|$)/, null],
-  // One notice for the whole fulfilment area: the order list is fixtures, and the actions on it are recorded in the database.
-  [
-    /^\/fulfil{1,2}ment(\/|$)/,
-    {
-      kind: "sample",
-      label: "Sample data",
-      text: "The order list comes from fixtures. Claim, pack, ship, grant, flag and cancel are recorded in the database; the list will show those rows when its read side is switched over.",
-    },
-  ],
+  // The fulfilment pages label their fixture data next to the figures.
+  [/^\/fulfil{1,2}ment(\/|$)/, null],
+  [/^\/fulfillers(\/|$)/, null],
   [/^\/notify(\/|$)/, null],
+  // Team and roles, Reviewers and a reviewer's page carry the team notice beside their own edit controls (TeamDataNote), so the layout adds none.
+  [/^\/(admins|reviewers)(\/|$)/, null],
   [/^\/settings(\/|$)/, { kind: "mixed", label: "Saved and sample", text: "Feature flags are saved to the database. Display preferences are kept in memory and are gone when the server restarts." }],
   [/^\/review\/(pay|macros|erasure|age-exceptions|hardware)(\/|$)/, READ_ONLY_SAMPLE],
   [/^\/tickets(\/|$)/, { kind: "mixed", label: "Saved and sample", text: "Replies and resolutions are saved to the database. Sample tickets, shown only in development, are kept in memory." }],
-  [/^\/news(\/|$)/, { kind: "mixed", label: "Saved and sample", text: "News posts are saved to the database. Sample posts, shown only in development, are kept in memory." }],
+  [/^\/news(\/|$)/, { ...SAVED, text: "Published notes are saved to the database." }],
   [/^\/review\/guidelines(\/|$)/, null],
   [/^\/review(\/|$)/, SHIPS],
   [/^\/(bans|reports|violations)(\/|$)/, MODERATION],

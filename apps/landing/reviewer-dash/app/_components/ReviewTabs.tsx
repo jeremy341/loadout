@@ -11,7 +11,6 @@ export function ReviewTabs({
   fraudOnly,
   pending,
   secondPassCount,
-  proposedBanCount,
   queues,
   queueScope,
 }: {
@@ -22,7 +21,6 @@ export function ReviewTabs({
   fraudOnly: boolean;
   pending?: number;
   secondPassCount?: number;
-  proposedBanCount?: number;
   /** Ships waiting per queue, for a viewer who can open both. The Needs review badge follows the queue the page lists. */
   queues?: { software: number; hardware: number };
   /** The queue the badge counts when the viewer is limited to one. */
@@ -47,18 +45,11 @@ export function ReviewTabs({
     // Ships with an AI-usage or double-dip flag.
     tabs.push({ href: "/review/fraud-reviews", label: "Integrity reviews" });
   }
-  if (isSuper) {
-    // A first-pass "ban" verdict is only a proposal (see reviewProject). It
-    // sits in second_review like any other second-pass work, but is easy to
-    // miss there, so it gets its own read-only tab.
-    tabs.push({ href: "/review/proposed-bans", label: "Proposed bans", count: proposedBanCount });
-  }
   if (canSecondPass) {
     tabs.push({ href: "/review/second-pass", label: "Second pass", count: secondPassCount, title: secondPassCount === undefined ? undefined : `${secondPassCount} ships waiting for a final review in the queues you can open` });
   }
   if (isSuper) {
-    tabs.push({ href: "/review/log", label: "Reviewer log" });
-    tabs.push({ href: "/review/audit", label: "Audit notes" });
+    tabs.push({ href: "/review/history", label: "History" });
   }
   // The guidelines gate only fires once per guidelines version, so this is
   // the way back in for anyone who skipped or wants a refresher.
@@ -67,7 +58,7 @@ export function ReviewTabs({
   const active = activeTab(pathname, tabs.map((t) => t.href));
 
   return (
-    <nav className="hc-tabs hc-tabs-fill hc-tabs-wrap mb-6" aria-label="Review sections">
+    <nav className="hc-tabs hc-tabs-fill hc-tabs-wrap mb-4" aria-label="Review sections">
       {tabs.map((t) => (
         <Link key={t.href} href={t.href} className="hc-tab gap-2" aria-current={t.href === active ? "page" : undefined} title={t.title}>
           {t.label}

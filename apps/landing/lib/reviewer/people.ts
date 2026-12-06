@@ -23,7 +23,6 @@ import {
   FULFILLER,
   HARDWARE_ONLY,
   HELPER,
-  landingFor,
   NO_REVIEW,
   resolveAccess,
   REVIEWER,
@@ -31,7 +30,6 @@ import {
   SOFTWARE_ONLY,
   type ReviewerAccess,
 } from "@/lib/reviewer/access";
-import { NAV_SECTIONS, visibleSections } from "@/lib/reviewer/nav";
 import { banState, bansFor, removedProjects, violationCount } from "@/lib/reviewer/moderation";
 
 // The People group of the reviewer site: Players, Projects, Reviewers and Team and roles. Everything is invented sample data that
@@ -541,8 +539,7 @@ export function justificationsFor(project: Pick<StaffProject, "shipId">, audits:
 
 // The five-role model of the reviewer site (lib/reviewer/access.ts), shown as sample data. Owner is never granted here: it comes
 // from the LOADOUT_OWNER_EMAILS environment variable only. Reviewer, Helper and Fulfiller are grants, and a reviewer may carry
-// markers. Everything the role guide says about what a role opens is derived from lib/reviewer/nav.ts, so it cannot disagree
-// with the real gating.
+// markers.
 
 export type TeamRole = "owner" | "reviewer" | "helper" | "fulfiller";
 export const TEAM_ROLES: readonly TeamRole[] = ["owner", "reviewer", "helper", "fulfiller"];
@@ -664,62 +661,6 @@ const SAMPLE_PERSON_EMAIL = "person@example.test";
 export function accessFor(member: Pick<TeamMember, "roles" | "markers">): ReviewerAccess | null {
   const email = isOwnerMember(member) ? SAMPLE_OWNER_EMAIL : SAMPLE_PERSON_EMAIL;
   return resolveAccess({ id: "sample", email }, { ownerEmails: [SAMPLE_OWNER_EMAIL], roles: grantsOf(member) });
-}
-
-function sampleAccess(roles: readonly TeamRole[], markers: readonly RoleMarker[] = []): ReviewerAccess {
-  const access = accessFor({ roles: [...roles], markers: [...markers] });
-  if (!access) throw new Error("A sample role resolved to no access");
-  return access;
-}
-
-export type OpenedGroup = { group: string; tabs: string[]; all: boolean };
-
-// The sections of the nav an access object opens (the top bar, each More section, the Review tabs), from nav.ts. `all` says the
-// section is open in full. The fields keep their old names: `group` is the section and `tabs` its pages.
-export function openedBy(access: ReviewerAccess): OpenedGroup[] {
-  return visibleSections(access).map((section) => ({ group: section.label, tabs: section.items.map((item) => item.label), all: section.items.length === section.total }));
-}
-
-export type RoleGuideEntry = { role: TeamRole; label: string; summary: string; opens: OpenedGroup[]; home: string; homeLabel: string };
-
-// "Review in Top bar" for an address, read from the nav.
-function tabLabelAt(href: string): string {
-  for (const section of NAV_SECTIONS) {
-    const item = section.items.find((entry) => entry.href === href);
-    if (item) return `${item.label} in ${section.label}`;
-  }
-  return href;
-}
-
-// A representative access for each role: an owner from the environment, and a bare grant for the others. Nothing about what a
-// role opens is written by hand, so if nav.ts or access.ts changes, this changes with it.
-export function roleGuide(): RoleGuideEntry[] {
-  return TEAM_ROLES.map((role) => {
-    const access = sampleAccess([role]);
-    const home = landingFor(access);
-    return { role, label: ROLE_LABELS[role], summary: ROLE_SUMMARY[role], opens: openedBy(access), home, homeLabel: tabLabelAt(home) };
-  });
-}
-
-export type MarkerEffect = { marker: RoleMarker; label: string; meaning: string; adds: string[]; removes: string[] };
-
-const tabNames = (access: ReviewerAccess) => visibleSections(access).flatMap((section) => section.items.map((item) => item.label));
-
-// How a marker changes the tabs, by comparing the access with and without it (a reviewer for the first three, an owner for
-// Not reviewing).
-export function markerEffects(): MarkerEffect[] {
-  return ROLE_MARKERS.map((marker) => {
-    const role: TeamRole = marker === NO_REVIEW ? "owner" : "reviewer";
-    const before = tabNames(sampleAccess([role]));
-    const after = tabNames(sampleAccess([role], [marker]));
-    return {
-      marker,
-      label: MARKER_LABELS[marker],
-      meaning: MARKER_MEANING[marker],
-      adds: after.filter((name) => !before.includes(name)),
-      removes: before.filter((name) => !after.includes(name)),
-    };
-  });
 }
 
 // A person who holds two roles counts under each.

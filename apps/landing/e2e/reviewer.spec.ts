@@ -12,13 +12,19 @@ test.beforeEach(async ({ context }) => actAs(context, "owner"));
 const DESK = "/review/2043";
 const SHIP_LINKS = 'main a[href^="/review/"][aria-label]';
 
+// The form is there as soon as the ship opens; the claim is taken by the first edit (an earlier run's claim may still be held in the
+// sample store). So this opens the ship and makes one edit, which is what a reviewer does first.
 async function startReviewing(page: Page) {
   await page.goto(DESK);
-  const start = page.getByRole("button", { name: "Start reviewing" });
-  // A claim from an earlier run is still held in the sample store.
-  await expect(start.or(page.getByText("Review claimed by you"))).toBeVisible();
-  if (await start.isVisible()) await start.click();
-  await expect(page.getByText("Review claimed by you")).toBeVisible();
+  await expect(page.getByLabel("Hours to credit")).toBeVisible();
+  const hours = page.getByLabel("Hours to credit");
+  // Typing before the page has hydrated is lost when React takes over, so edit again until the claim shows.
+  await expect(async () => {
+    await hours.fill("6");
+    await hours.fill("");
+    await hours.fill("6");
+    await expect(page.getByText("Review claimed by you")).toBeVisible({ timeout: 1500 });
+  }).toPass({ timeout: 20000 });
 }
 
 const hrefs = (page: Page) => page.locator(SHIP_LINKS).evaluateAll((links) => links.map((a) => a.getAttribute("href")));
@@ -27,7 +33,7 @@ test.describe("the queue", () => {
   test("shows the review tabs and a table of ships", async ({ page }) => {
     await page.goto("/review");
     await expect(page).toHaveTitle(/LOADOUT Review/);
-    for (const name of [/^Needs review/, /^Reviewed/, /^Stats/, /^Integrity reviews/, /^Proposed bans/, /^Second pass/, /^Reviewer log/, /^Audit notes/, /^Guidelines/]) {
+    for (const name of [/^Needs review/, /^Reviewed/, /^Stats/, /^Integrity reviews/, /^Second pass/, /^History/, /^Guidelines/]) {
       await expect(page.getByRole("link", { name }).first()).toBeVisible();
     }
     await expect(page.getByRole("link", { name: /^Needs review/ }).first()).toHaveAttribute("aria-current", "page");
@@ -41,11 +47,10 @@ test.describe("the queue", () => {
     await expect(page.getByRole("link", { name: "Previous" })).toBeVisible();
     const second = await hrefs(page);
     expect(second.length).toBeGreaterThan(0);
-    await page.goto("/review?page=1");
+    await page.goto("/review?page=1&per=20");
     await expect(page.getByText(/Page 1 of \d+/)).toBeVisible();
     const first = await hrefs(page);
-    // The page size is the queue's own (Pixl fixes it); the per parameter is accepted and ignored.
-    expect(first.length).toBeGreaterThan(0);
+    expect(first.length).toBe(20);
     await page.getByRole("link", { name: "Next" }).click();
     await expect(page.getByText(/Page 2 of \d+/)).toBeVisible();
     expect(first.filter((href) => second.includes(href))).toEqual([]);
@@ -66,13 +71,16 @@ test.describe("the queue", () => {
 
   test("the type filter narrows the table to the chosen type", async ({ page }) => {
     await page.goto("/review");
-    const games = page.locator('main a[href="/review?type=games"]');
+    const type = page.getByLabel("Project type");
+    const games = type.locator('option[value="games"]');
     const expected = Number((await games.textContent())!.replace(/\D/g, ""));
-    await games.click();
+    await type.selectOption("games");
+    await page.getByRole("button", { name: "Apply" }).click();
     await expect(page).toHaveURL(/type=games/);
     await expect(page.locator(SHIP_LINKS)).toHaveCount(expected);
-    await page.locator('main a[href="/review"]', { hasText: "All types" }).click();
-    await expect(page).not.toHaveURL(/type=/);
+    await type.selectOption("all");
+    await page.getByRole("button", { name: "Apply" }).click();
+    await expect(page).toHaveURL(/type=all/);
   });
 });
 
@@ -83,10 +91,13 @@ test.describe("the review desk", () => {
     await expect(page.getByText("#2043")).toBeVisible();
     await expect(page.getByText("Tools", { exact: true }).first()).toBeVisible();
     await expect(page.getByText("Possible undisclosed double dip")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Start reviewing" }).or(page.getByText("Review claimed by you"))).toBeVisible();
+    // The form shows with no click and no "Start reviewing" step: viewing claims nothing, the first edit does.
+    await expect(page.getByLabel("Hours to credit")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Start reviewing" })).toHaveCount(0);
+    await expect(page.getByText("Not claimed yet").or(page.getByText("Review claimed by you"))).toBeVisible();
   });
 
-  test("start reviewing shows the one-track line, the live credit line and the verdict buttons", async ({ page }) => {
+  test("editing the form shows the one-track line, the live credit line and the verdict buttons", async ({ page }) => {
     await startReviewing(page);
     await expect(page.getByText(/All Track XP from this ship goes to this track/)).toBeVisible();
     const credit = page.getByText(/^Credit: \d+ Ore/);
@@ -99,6 +110,65 @@ test.describe("the review desk", () => {
     for (const name of ["Approve", "Request changes", "Propose ban"]) {
       await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
     }
+  });
+
+  test("the verdict buttons stay in view while the form scrolls, and a shortcut focuses the note", async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await startReviewing(page);
+    const approve = page.getByRole("button", { name: "Approve", exact: true });
+    await expect(approve).toBeInViewport();
+    await page.getByLabel("Additional notes").scrollIntoViewIfNeeded();
+    await expect(approve).toBeInViewport();
+    // Shortcuts never fire while typing, and N focuses the note from anywhere else.
+    const note = page.getByLabel("Note to the builder");
+    await page.getByLabel("Additional notes").focus();
+    await page.keyboard.type("n");
+    await expect(note).not.toBeFocused();
+    await page.locator("h1").first().click();
+    await page.keyboard.press("n");
+    await expect(note).toBeFocused();
+  });
+
+  test("T then A, O, R and N switch the right panel, and not while typing", async ({ page }) => {
+    await startReviewing(page);
+    await page.locator("h1").first().click();
+    await page.keyboard.press("t");
+    await page.keyboard.press("a");
+    await expect(page.getByRole("tab", { name: "Actions", exact: true })).toHaveAttribute("aria-selected", "true");
+    await page.keyboard.press("t");
+    await page.keyboard.press("o");
+    await expect(page.getByRole("tab", { name: "Overview", exact: true })).toHaveAttribute("aria-selected", "true");
+    await page.keyboard.press("t");
+    await page.keyboard.press("r");
+    await expect(page.getByRole("tab", { name: "Review", exact: true })).toHaveAttribute("aria-selected", "true");
+    // In a field the same keys are just letters.
+    await page.getByLabel("Additional notes").focus();
+    await page.keyboard.type("ta");
+    await expect(page.getByRole("tab", { name: "Review", exact: true })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByLabel("Additional notes")).toHaveValue(/ta$/);
+  });
+
+  test("a verdict waits 5 seconds with Undo, Ctrl+Enter starts it and Esc cancels it", async ({ page }) => {
+    await startReviewing(page);
+    await page.getByLabel("Technical features").fill("A register VM with an assembler, a disassembler and a fuzzer that checks the interpreter never panics.");
+    // startReviewing lowers the hours to 6, so the form asks why before it lets a verdict through.
+    await page.getByLabel(/Why lower the hours/).fill("Six of the 43 hours show in commits and journals; the rest is not evidenced.");
+    await page.getByLabel("Additional notes").fill("Originality, depth, execution and documentation checked on the repo; the hours stand.");
+    await page.getByLabel("Note to the builder").fill("Nice work on the assembler. Keep it up!");
+    await page.getByLabel("Note to the builder").press("Control+Enter");
+    await expect(page.getByText("Sending your verdict in 5s")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Undo" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByText(/Sending your verdict in/)).toHaveCount(0);
+    // Nothing was sent: the ship is still in this stage and the notes are still there.
+    await expect(page.getByLabel("Note to the builder")).toHaveValue("Nice work on the assembler. Keep it up!");
+  });
+
+  test("there is one ban path: the Actions tab points to the verdict bar", async ({ page }) => {
+    await startReviewing(page);
+    await page.getByRole("tab", { name: "Actions" }).click();
+    await expect(page.getByText("use the ban button beside the verdicts")).toBeVisible();
+    await expect(page.getByText("Ban project (permanent)")).toHaveCount(0);
   });
 
   test("/track in the note expands to the reason for the ship's track", async ({ page }) => {

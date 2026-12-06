@@ -18,6 +18,7 @@ import {
   ButtonLink,
   Card,
   CardHeader,
+  DescriptionList,
   EmptyState,
   Flash,
   Mono,
@@ -39,7 +40,8 @@ function fmt(n: number): string {
   return Math.abs(n - Math.round(n)) < 0.05 ? String(Math.round(n)) : n.toFixed(1);
 }
 
-// The builder page. The route is /players/<id> (Pixl's path); the id is u-<handle>.
+// The builder page. The route is /players/<id> (Pixl's path). The id is u-<handle> for a sample builder, or the Person id (or handle) of
+// a real account, which is what the bans, violations, reports, orders and projects link by (see lib/sample/people-live.ts).
 export default async function PlayerPage({
   params,
   searchParams,
@@ -54,9 +56,9 @@ export default async function PlayerPage({
   const { ok, error } = await searchParams;
   const data = await getPlayer(id);
   if (!data) notFound();
-  const { user, projects, violations, bans, actions, proposals } = data;
+  const { user, live, projects, violations, bans, actions, proposals } = data;
   const activeBan = bans.find(banIsActive) ?? null;
-  const reports = owner ? await listReportsAgainst(id) : [];
+  const reports = owner ? await listReportsAgainst(user.id) : [];
   const openReports = reports.filter((r) => r.status === "open").length;
 
   const approvedHours =
@@ -91,9 +93,13 @@ export default async function PlayerPage({
           </>
         }
         description={
-          <>
-            Handle <Mono>{user.display_name}</Mono>, joined {formatDate(user.created_at)}
-          </>
+          live ? (
+            <>Joined {formatDate(user.created_at)}</>
+          ) : (
+            <>
+              Handle <Mono>{user.id.replace(/^u-/, "")}</Mono>, joined {formatDate(user.created_at)}
+            </>
+          )
         }
       />
 
@@ -133,16 +139,34 @@ export default async function PlayerPage({
           <div className="flex flex-col gap-6">
             <Card>
               <CardHeader title="Builder info" icon="person-card" />
-              <EditInfoForm userId={user.id} displayName={user.display_name} email={user.email ?? ""} />
+              {live ? (
+                <>
+                  <DescriptionList
+                    items={[
+                      ["Display name", user.display_name],
+                      ["Email", user.email ? <Mono key="email">{user.email}</Mono> : <Muted key="email">None</Muted>],
+                    ]}
+                  />
+                  <p className="hc-caption mt-3 text-sm">These come from the builder&apos;s account. They can&apos;t be edited from this site.</p>
+                </>
+              ) : (
+                <EditInfoForm userId={user.id} displayName={user.display_name} email={user.email ?? ""} />
+              )}
             </Card>
             <ImpersonateCard playerId={user.id} name={user.display_name} />
             <Card>
               <CardHeader title="Danger zone" icon="delete" />
-              <p className="hc-caption mb-3 text-sm">
-                For data removal requests: erases the account and everything we hold about them, including journals,
-                projects, orders, notifications and tickets. This can&apos;t be undone.
-              </p>
-              <DeleteAccountForm userId={user.id} />
+              {live ? (
+                <p className="hc-caption text-sm">Erasing an account is not available from this site yet.</p>
+              ) : (
+                <>
+                  <p className="hc-caption mb-3 text-sm">
+                    For data removal requests: erases the account and everything we hold about them, including journals,
+                    projects, orders, notifications and tickets. This can&apos;t be undone.
+                  </p>
+                  <DeleteAccountForm userId={user.id} />
+                </>
+              )}
             </Card>
           </div>
         </div>

@@ -30,7 +30,7 @@ export type RouteEntry = {
   inPage?: string;
   /** An address with real sample ids, for the browser sweep, where `path` has brackets. */
   sample?: string;
-  /** Pixl redirects here for the allowed roles instead of rendering (the sweep expects a 3xx). */
+  /** Allowed roles are redirected here, before or during page streaming. */
   redirectsTo?: string;
   /** API routes only: the HTTP method the sweep uses (default GET). */
   method?: "GET" | "POST";
@@ -64,12 +64,13 @@ export const ROUTES: readonly RouteEntry[] = [
   page("/review", "review/(tabs)/page.tsx", "reviewer", "reviewer", { inPage: "lists only the viewer's queue (kind)" }),
   page("/review/hardware", "review/hardware/page.tsx", "reviewer", "reviewer", { redirectsTo: "/review?kind=hardware", inPage: "a software-only reviewer is sent to /review" }),
   page("/review/reviewed", "review/(tabs)/reviewed/page.tsx", "reviewer"),
+  page("/review/history", "review/(tabs)/history/page.tsx", "reviewer", "owner", { inPage: "owner, else redirect to /review" }),
   page("/review/stats", "review/(tabs)/stats/page.tsx", "reviewer"),
   page("/review/guidelines", "review/(tabs)/guidelines/page.tsx", "reviewer"),
   page("/review/second-pass", "review/(tabs)/second-pass/page.tsx", "reviewer", FINAL, { inPage: "owner or final reviewer, else redirect to /review" }),
-  page("/review/proposed-bans", "review/(tabs)/proposed-bans/page.tsx", "reviewer", "owner", { inPage: "owner, else redirect to /review" }),
-  page("/review/log", "review/(tabs)/log/page.tsx", "reviewer", "owner", { inPage: "owner, else redirect to /review" }),
-  page("/review/audit", "review/(tabs)/audit/page.tsx", "reviewer", "owner", { inPage: "owner, else redirect to /review" }),
+  page("/review/proposed-bans", "review/(tabs)/proposed-bans/page.tsx", "reviewer", "owner", { redirectsTo: "/review/second-pass?view=bans", inPage: "owner, else redirect to /review" }),
+  page("/review/log", "review/(tabs)/log/page.tsx", "reviewer", "owner", { redirectsTo: "/review/history?view=verdicts", inPage: "owner, else redirect to /review" }),
+  page("/review/audit", "review/(tabs)/audit/page.tsx", "reviewer", "owner", { redirectsTo: "/review/history?view=notes", inPage: "owner, else redirect to /review" }),
   page("/review/fraud-reviews", "review/(tabs)/fraud-reviews/page.tsx", FRAUD),
   page("/review/[id]", "review/[id]/page.tsx", "reviewer", "reviewer", {
     sample: "/review/2041",

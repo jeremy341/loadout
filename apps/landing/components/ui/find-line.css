@@ -1,0 +1,19 @@
+/* FindLine. Tokens only. The input is the boxed element and keeps the global focus ring; Search is the secondary (paper) Button.
+   The line wraps on a narrow screen, and nothing in it forces a sideways scroll. */
+.pf .ui-find { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-2); min-width: 0; margin: 0 0 var(--pf-space-4); }
+.pf .ui-find-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-3) var(--pf-space-4); min-width: 0; }
+.pf .ui-find-field { display: flex; flex: 1 1 320px; flex-wrap: wrap; align-items: center; gap: var(--pf-space-2); min-width: 0; max-width: 100%; }
+.pf .ui-find-label { font-family: var(--pf-font-display); font-size: var(--pf-text-16); font-weight: 600; line-height: 1.2; }
+.pf .ui-find .ui-find-input { flex: 1 1 10em; width: auto; min-width: 0; }
+.pf .ui-find .ui-find-submit { flex: none; }
+
+/* The Saved link: a pixel star and underlined words, 44px tall. The open saved view is bold, rust and underlined twice as thick. */
+.pf .ui-find-saved { display: inline-flex; align-items: center; gap: var(--pf-space-2); min-height: var(--pf-control); color: var(--pf-link); font-family: var(--pf-font-display); font-size: var(--pf-text-16); line-height: 1.2; text-decoration: underline; text-underline-offset: var(--pf-space-1); }
+.pf .ui-find-saved:hover { text-decoration-thickness: var(--pf-bw-2); }
+.pf .ui-find-saved[aria-current="page"] { color: var(--pf-paper-title); font-weight: 700; text-decoration-thickness: 3px; }
+/* Sized here as well as on the element: a wider svg rule on a page would otherwise stretch the star. */
+.pf .ui-find-saved .ui-find-star { flex: none; width: 12px; height: 12px; }
+.pf .ui-find-saved-text { white-space: nowrap; }
+.pf .ui-find-saved-count { font-family: var(--pf-font-mono); font-variant-numeric: tabular-nums; }
+
+.pf .ui-find-count { margin: 0; color: var(--pf-mut); font-family: var(--pf-font-mono); font-size: var(--pf-text-14); line-height: 1.4; font-variant-numeric: tabular-nums; }

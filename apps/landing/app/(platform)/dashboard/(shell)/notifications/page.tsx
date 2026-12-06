@@ -14,7 +14,7 @@ export default async function NotificationsPage() {
   const items = page.items.map((row) => ({ id: row.id, title: row.title, body: row.body, href: row.href, read: row.read, createdAt: row.createdAt.toISOString() }));
 
   return (
-    <div className="pf-nt">
+    <div className="pf-nt" data-empty={items.length === 0 ? "true" : undefined}>
       <PageHeader title="Notifications" lead="What happened on your projects and profile, newest first." />
       <NotificationsList initialItems={items} initialCursor={page.nextCursor} />
       <NotificationPrefs initial={prefs} />

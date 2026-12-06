@@ -4,6 +4,7 @@ import { Status } from "@/components/ui/Status";
 import { hoursOfWork, lockFor, priceFor, type ShopItem, type TrackHours } from "@/lib/platform/shop";
 import { formatDiscount } from "@/lib/platform/progress";
 import { trackSlug } from "@/lib/platform/tracks";
+import { WishlistButton } from "./ShopWishlist";
 import "./shop.css";
 
 // The product photo, or a pixel sprite for items that have none; the large photo on an item page is the zine's cut-out sticker. The name sits beside it, so it is decoration.
@@ -68,7 +69,9 @@ export function OrePrice({ base, final, large = false }: Readonly<{ base: number
   );
 }
 
-export function ShopCard({ item, approved }: Readonly<{ item: ShopItem; approved: TrackHours }>) {
+// The card is one link to the item, with the wishlist control beside it (never inside the link). The control shows on every card,
+// whether or not ordering is on.
+export function ShopCard({ item, approved, saved }: Readonly<{ item: ShopItem; approved: TrackHours; saved: boolean }>) {
   const price = priceFor(item, approved);
   const lock = lockFor(item, approved);
   return (
@@ -104,6 +107,7 @@ export function ShopCard({ item, approved }: Readonly<{ item: ShopItem; approved
           </span>
         </div>
       </Link>
+      <WishlistButton itemId={item.id} name={item.name} saved={saved} className="pf-shop-wish" />
     </div>
   );
 }

@@ -4,6 +4,12 @@ import { useEffect, useState } from "react";
 import type { MouseEvent } from "react";
 import type { DocsHeading } from "./docs-data";
 
+// Where the article scrolls to for a heading. A section heading sits inside its sheet's padding, so the sheet's top edge is used.
+function scrollTopFor(main: HTMLElement, heading: HTMLElement) {
+  const anchor = heading.matches(".doc-sheet > h2:first-child") ? heading.parentElement! : heading;
+  return main.scrollTop + anchor.getBoundingClientRect().top - main.getBoundingClientRect().top - 20;
+}
+
 function navigateToHeading(event: MouseEvent<HTMLAnchorElement>, id: string) {
   if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   event.preventDefault();
@@ -13,7 +19,7 @@ function navigateToHeading(event: MouseEvent<HTMLAnchorElement>, id: string) {
   if (!main || !target || !main.contains(target)) return;
   target.setAttribute("tabindex", "-1");
   target.focus({ preventScroll: true });
-  const top = main.scrollTop + target.getBoundingClientRect().top - main.getBoundingClientRect().top - 20;
+  const top = scrollTopFor(main, target);
   const immediate = event.detail === 0 || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   main.scrollTo({ top, behavior: immediate ? "auto" : "smooth" });
   window.dispatchEvent(new CustomEvent("docs-heading-activate", { detail: id }));
@@ -47,7 +53,7 @@ export function DocsToc({ headings }: { headings: DocsHeading[] }) {
       }
       const target = document.getElementById(id);
       if (!target || !main.contains(target)) return;
-      main.scrollTo({ top: main.scrollTop + target.getBoundingClientRect().top - main.getBoundingClientRect().top - 20, behavior: reducedMotion.matches ? "auto" : "smooth" });
+      main.scrollTo({ top: scrollTopFor(main, target), behavior: reducedMotion.matches ? "auto" : "smooth" });
       setActiveId(id);
     };
     const onHeadingActivate = (event: Event) => {

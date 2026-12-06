@@ -41,11 +41,8 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
         items={ORDERS_TABS.map((item) => ({
           key: item,
           href: ordersHref(item),
-          label: (
-            <>
-              {ORDERS_TAB_LABELS[item]} <span className="ol-count">{counts[item]}</span>
-            </>
-          ),
+          label: ORDERS_TAB_LABELS[item],
+          count: counts[item],
         }))}
       />
 

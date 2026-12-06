@@ -238,6 +238,7 @@ jobs:
           bun run scripts/seed-local-accounts.ts
           bun run scripts/seed-local-explore.ts
           bun run scripts/seed-community.ts
+          bun run scripts/seed-shop.ts
       - name: Confirm Chromium is present
         if: steps.changed.outputs.app == 'true'
         working-directory: apps/landing

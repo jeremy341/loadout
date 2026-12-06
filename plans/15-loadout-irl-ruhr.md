@@ -30,8 +30,8 @@ The event uses the **same shared global Era** as online participants. It does no
 - Continue using the four LOADOUT tracks: **Tools, Systems, Compute, Hardware**. Research Mode is an optional project modifier, not a fifth track.
 - Approved event projects contribute to the normal global Era Points total under Plan 11. Their points are not spendable currency or Track XP.
 - Apply the existing Era build-bonus rule without an event-specific variant: a separate reviewer decision determines whether a project qualifies for the planned **+10% of its approved base Ore award**. It adds **no Track XP** and does not change the four quality dimensions.
-- Keep the Era active for at least 14 days. Reaching its threshold makes it **ADVANCEMENT READY**; transition occurs only at the next eligible weekly reset under Plan 11.
-- An event contribution does not force an Era transition on Sunday. If the threshold is crossed, the event can show that the next Era unlocks at the next eligible reset.
+- Reaching the Era's threshold makes it **ADVANCEMENT READY**; the owner advances it whenever they choose, with no minimum duration (Plan 11).
+- An event contribution does not force an Era transition. If the threshold is crossed, the event can show that the Era is ready for the owner to advance.
 
 The following is a layout example only. Its counts and labels are not live program data and must never be copied into public UI as current values:
 

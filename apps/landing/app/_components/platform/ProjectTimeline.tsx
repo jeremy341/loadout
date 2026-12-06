@@ -62,6 +62,8 @@ export function ProjectTimeline({
               entry={previewEntry({ title: entry.title, body: entry.body, hours: entry.hours, date: entry.createdAt, photos: photos[entry.id] ?? [] })}
               handle={handle}
               titleId={`${idPrefix}entry-${entry.id}`}
+              // Only the owner's card shows tape, so only it may take the just-saved mark.
+              arrivalEntryId={owner ? entry.id : undefined}
             >
               {owner && open ? (
                 <div className="pf-spp-entry-actions">

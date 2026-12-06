@@ -23,7 +23,6 @@ export default async function ShowAndTellSessionPage({ params }: { params: Promi
     <>
       <CommunityHead
         title={`Session ${session.number}: ${session.title}`}
-        sample
         back={<BackLink href={`${COMMUNITY_HOME}/events#show-and-tell`}>Back to Show &amp; Tell</BackLink>}
       />
 

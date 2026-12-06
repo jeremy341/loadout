@@ -21,12 +21,28 @@
 .pf .cm-era-goals { min-width: 0; }
 .pf .cm-era-goals > .pf-z-heading { margin: 0; }
 .pf .cm-era-goals-lead { margin: var(--pf-space-2) 0 var(--pf-space-4); max-width: 60ch; }
-.pf .cm-era-sections { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-6); align-items: start; margin: var(--pf-space-5) 0 var(--pf-space-6); }
+.pf .cm-era-sections { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-6); margin: var(--pf-space-5) 0 var(--pf-space-6); }
 .pf .cm-era-sections > * { margin: 0; }
-@media (min-width: 900px) {
-  .pf .cm-era-sections { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+
+/* Next up as a ticket: the day as a stub, the event, then the count and RSVP. */
+.pf .cm-era-ticket.cm-era-next { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-4); align-items: center; }
+.pf .cm-ticket-date { display: flex; align-items: baseline; gap: var(--pf-space-2); margin: 0; color: var(--pf-figure); }
+.pf .cm-ticket-day { font: 400 min(calc(72px * var(--reading-scale, 1)), 22vw)/.9 var(--pf-font-wordmark); }
+.pf .cm-ticket-month { font: 700 var(--pf-text-22)/1 var(--pf-font-display); }
+.pf .cm-ticket-body { display: flex; flex-direction: column; align-items: flex-start; gap: var(--pf-space-2); min-width: 0; }
+.pf .cm-ticket-body > .pf-z-heading { margin: 0; }
+.pf .cm-ticket-act { display: flex; flex-direction: column; align-items: flex-start; gap: var(--pf-space-2); min-width: 0; }
+.pf .cm-ticket-act > * { margin: 0; }
+@media (min-width: 700px) {
+  .pf .cm-era-ticket.cm-era-next { grid-template-columns: 120px minmax(0, 1fr) auto; gap: var(--pf-space-5); }
+  .pf .cm-ticket-date { flex-direction: column; align-items: center; align-self: stretch; justify-content: center; border-inline-end: var(--pf-bw-2) dashed var(--pf-rule); padding-inline-end: var(--pf-space-5); }
+  .pf .cm-ticket-act { align-items: flex-end; }
 }
-.pf .cm-goals { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: var(--pf-space-4); margin: 0; padding: 0; list-style: none; }
+.pf .cm-goals { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: var(--pf-space-4); margin: 0; padding: 0; list-style: none; }
+/* Ten cells per goal bar, cut out of the plain track and fill. */
+.pf .cm-goals .cm-bar { height: 20px; }
+.pf .cm-goals .cm-bar::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 3px), var(--pf-paper) calc(10% - 3px) 10%); }
+.pf .cm-goals .cm-bar-fill { background: var(--pf-era-meter); }
 .pf .cm-goals > li { display: flex; flex-direction: column; min-width: 0; padding: var(--pf-space-4) var(--pf-space-5); }
 .pf .cm-goal-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--pf-space-2) var(--pf-space-4); margin-bottom: var(--pf-space-2); }
 .pf .cm-goal-head .pf-z-heading { margin: 0; overflow-wrap: anywhere; }
@@ -47,6 +63,10 @@
 .pf .cm-news p.cm-when { margin-top: var(--pf-space-3); }
 @media (min-width: 700px) {
   .pf .cm-news > li { grid-template-columns: 160px minmax(0, 1fr); }
+}
+@media (min-width: 900px) {
+  .pf .cm-era-news .cm-news { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pf .cm-era-news .cm-news > li { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* ---- One note in full ---- */

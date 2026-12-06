@@ -13,10 +13,6 @@
 .pf .ol-save .ui-btn[aria-pressed="true"] { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
 .pf .ol-meta-actions { display: flex; gap: var(--pf-space-1) var(--pf-space-4); margin-top: var(--pf-space-3); }
 
-/* ---- The tab counts ---- */
-/* A count after the tab's words: muted mono figures, no divider. "Orders 3", the same reading as "Saved 3" on Explore. */
-.pf .ol-count { margin-left: var(--pf-space-1); color: var(--pf-mut); font-family: var(--pf-font-mono); font-size: var(--pf-text-14); font-weight: 400; font-variant-numeric: tabular-nums; }
-
 /* ---- The list: one sheet per order or saved item ---- */
 .pf .ol-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-4); list-style: none; margin: 0; padding: 0; }
 .pf .ol-list > li { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--pf-space-4); min-width: 0; padding: var(--pf-space-4) var(--pf-space-5) var(--pf-space-5); }
@@ -56,6 +52,8 @@
 /* Wishlist: the sticker beside the name, then the price and Remove. Two sheets across on a wide screen. */
 .pf .ol-list > li.ex-wish { grid-template-columns: 96px minmax(0, 1fr); }
 .pf .ex-wish .ex-name { font-size: var(--pf-text-18); }
+/* The name is the way to the item, so it takes a full-height target. Order rows already stretch their link over the row. */
+.pf .ex-wish .ex-name a { display: inline-flex; align-items: center; min-height: var(--pf-control); }
 .pf .ex-wish-price { grid-column: 1 / -1; display: grid; gap: var(--pf-space-1); margin: 0; align-self: end; }
 .pf .ex-wish-price .pf-shop-chip .pf-shop-amount { font: 400 min(calc(30px * var(--reading-scale, 1)), max(36px, 11vw))/1 var(--pf-font-wordmark); }
 .pf .ex-wish-action { grid-column: 1 / -1; align-self: end; }

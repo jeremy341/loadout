@@ -39,7 +39,7 @@ export default async function ExpeditionsPage({ searchParams }: { searchParams: 
     <>
       <PageHeader title="Expeditions" lead="Guided missions, one skill at a time. Equip one on a project and its hours count." />
 
-      <ExpeditionFilters key={`${query.q}|${query.track ?? ""}`} q={query.q} track={query.track ? trackSlug(query.track) : ""} tracks={TRACK_OPTIONS} />
+      <ExpeditionFilters q={query.q} track={query.track ? trackSlug(query.track) : ""} tracks={TRACK_OPTIONS} />
 
       <p className="ex-count" role="status">
         {total} {total === 1 ? "expedition" : "expeditions"}

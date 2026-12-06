@@ -22,17 +22,25 @@ export function NextUp({ event }: Readonly<{ event: EventRow | null }>) {
   const start = event.startsAt;
   const clock = event.endsAt ? `${utcClock(start)} to ${utcClock(event.endsAt)} UTC` : `${utcClock(start)} UTC`;
   return (
-    <section className="pf-paper pf-z-sheet cm-era-next" aria-labelledby="cm-era-next-title">
-      <h2 id="cm-era-next-title" className="pf-z-heading">Next up</h2>
-      <h3 className="cm-era-next-title pf-z-heading">
-        <Link href={`${COMMUNITY_HOME}/events/${event.id}`}>{event.title}</Link>
-      </h3>
-      <p className="cm-when">
-        {EVENT_STATUS_LABELS[eventStatus(window)]} &middot; {utcDay(start)}, {clock}
+    <section className="pf-paper pf-z-sheet cm-era-next cm-era-ticket" aria-labelledby="cm-era-next-title">
+      <p className="cm-ticket-date" aria-hidden="true">
+        <span className="cm-ticket-day">{start.getUTCDate()}</span>
+        <span className="cm-ticket-month">{start.toLocaleString("en-GB", { month: "short", timeZone: "UTC" })}</span>
       </p>
-      <p className="cm-era-next-text">{event.body}</p>
-      <p className="cm-era-next-count">{rsvpCountText(event.rsvpCount)}</p>
-      <RsvpButton eventId={event.id} going={event.viewerGoing} open={isRsvpOpen(window)} />
+      <div className="cm-ticket-body">
+        <h2 id="cm-era-next-title" className="pf-z-heading">Next up</h2>
+        <h3 className="cm-era-next-title pf-z-heading">
+          <Link href={`${COMMUNITY_HOME}/events/${event.id}`}>{event.title}</Link>
+        </h3>
+        <p className="cm-when">
+          {EVENT_STATUS_LABELS[eventStatus(window)]} &middot; {utcDay(start)}, {clock}
+        </p>
+        <p className="cm-era-next-text">{event.body}</p>
+      </div>
+      <div className="cm-ticket-act">
+        <p className="cm-era-next-count">{rsvpCountText(event.rsvpCount)}</p>
+        <RsvpButton eventId={event.id} going={event.viewerGoing} open={isRsvpOpen(window)} />
+      </div>
     </section>
   );
 }

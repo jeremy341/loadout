@@ -1,0 +1,26 @@
+.pf .pf-journal-tape {
+  inline-size: var(--pf-space-7);
+  block-size: var(--pf-space-3);
+  background: color-mix(in srgb, var(--pf-paper) 72%, var(--pf-paper-title));
+  clip-path: polygon(3% 3%, 97% 0, 100% 20%, 97% 42%, 100% 64%, 97% 82%, 99% 100%, 0 98%, 3% 77%, 1% 58%, 4% 37%, 0 18%);
+  transform: rotate(-6deg);
+  transform-origin: 12% 50%;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion-paused="true"]) .pf .pf-journal-tape[data-landing] {
+    animation: pf-journal-tape-land 260ms var(--pf-ease);
+  }
+}
+
+@keyframes pf-journal-tape-land {
+  from {
+    transform: translateY(-6px) rotate(-12deg) scaleX(0.82);
+    opacity: 0.62;
+  }
+  to {
+    transform: rotate(-6deg);
+    opacity: 1;
+  }
+}

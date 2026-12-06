@@ -20,6 +20,9 @@ import { UNDECIDED_ENTRY } from "./media-limits";
 import { removeImage } from "./media-store";
 import { requireViewer } from "./session";
 
+// A saved add or update also names the stored entry, so the project page can mark that one card.
+export type JournalFormState = FormState & { entryId?: string };
+
 const text = (value: FormDataEntryValue | null): string => (typeof value === "string" ? value : "");
 const error = (message: string, field?: string): FormState => ({ status: "error", message, field });
 const NOT_FOUND = "That project was not found.";
@@ -77,7 +80,7 @@ async function dropOmittedPhotos(entryId: string, keepIds: string[]) {
   for (const row of omitted) await removeImage(row.path).catch(() => {});
 }
 
-export async function addJournalEntry(_prev: FormState, formData: FormData): Promise<FormState> {
+export async function addJournalEntry(_prev: JournalFormState, formData: FormData): Promise<JournalFormState> {
   const viewer = await requireViewer();
   const projectId = text(formData.get("projectId"));
   const title = checkJournalTitle(formData.get("title"));
@@ -108,10 +111,10 @@ export async function addJournalEntry(_prev: FormState, formData: FormData): Pro
   });
   await attachPhotos(project.id, created.id, photos.value);
   refresh(project.id);
-  return { status: "saved", message: "Entry added. Its hours count once a reviewer approves them.", href: `/dashboard/projects/${project.id}` };
+  return { status: "saved", message: "Entry added. Its hours count once a reviewer approves them.", href: `/dashboard/projects/${project.id}`, entryId: created.id };
 }
 
-export async function updateJournalEntry(_prev: FormState, formData: FormData): Promise<FormState> {
+export async function updateJournalEntry(_prev: JournalFormState, formData: FormData): Promise<JournalFormState> {
   const viewer = await requireViewer();
   const entryId = text(formData.get("entryId"));
   const title = checkJournalTitle(formData.get("title"));
@@ -140,7 +143,7 @@ export async function updateJournalEntry(_prev: FormState, formData: FormData): 
   // The edit is authoritative: a photo the entry held that the form no longer lists is removed (record kept, file deleted).
   if (formData.has("photos")) await dropOmittedPhotos(entry.id, photos.value.map((photo) => photo.id));
   refresh(entry.projectId);
-  return { status: "saved", message: "Entry saved.", href: `/dashboard/projects/${entry.projectId}` };
+  return { status: "saved", message: "Entry saved.", href: `/dashboard/projects/${entry.projectId}`, entryId: entry.id };
 }
 
 export async function deleteJournalEntry(_prev: FormState, formData: FormData): Promise<FormState> {

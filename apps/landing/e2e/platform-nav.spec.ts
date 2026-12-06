@@ -25,7 +25,7 @@ const PATHS: [string, RegExp, Step[]][] = [
   ["Ideas", /\/dashboard\/ideas$/, [SIDEBAR("Explore"), { region: "explore", name: "Ideas" }]],
   ["Community", /\/dashboard\/community$/, [SIDEBAR("Community")]],
   ["Community Events", /\/dashboard\/community\/events$/, [SIDEBAR("Community"), { region: "community", name: "Events" }]],
-  ["Community Ideas", /\/dashboard\/community\/ideas$/, [SIDEBAR("Community"), { region: "community", name: "Suggestions" }]],
+  ["Community's Ideas link", /\/dashboard\/ideas$/, [SIDEBAR("Community"), { region: "main", name: /^Ideas$/ }]],
   ["Community Leaderboard", /\/dashboard\/community\/leaderboard$/, [SIDEBAR("Community"), { region: "community", name: "Leaderboard" }]],
   ["Community News", /\/dashboard\/community\/news$/, [SIDEBAR("Community"), { region: "main", name: "All news" }]],
   ["Shop", /\/dashboard\/shop$/, [SIDEBAR("Shop")]],
@@ -50,7 +50,7 @@ function target(page: Page, step: Step) {
       ? page.locator(".pf-strip").getByRole("button", { name: "Account" })
       : page.getByRole("navigation", { name: "Account" }).getByRole("link", { name: step.name, exact: true });
     case "explore": return page.getByRole("navigation", { name: "Explore sections" }).getByRole("link", { name: step.name, exact: true });
-    // The row of Community tabs (This Era, Events, Leaderboard, Suggestions).
+    // The row of Community tabs (This Era, Events, Leaderboard).
     case "community": return page.getByRole("navigation", { name: "Community", exact: true }).getByRole("link", { name: step.name, exact: typeof step.name === "string" });
     case "main": return page.locator("#platform-main").getByRole("link", { name: step.name }).first();
   }

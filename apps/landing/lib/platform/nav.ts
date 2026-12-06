@@ -35,8 +35,7 @@ export const NOTIFICATIONS_HREF = "/dashboard/notifications";
 export type SectionTab = NavItem & { owns: readonly string[] };
 
 // Builders is Explore itself (the project feed and builder pages). Ideas is the builder idea board: it keeps its own address and
-// Explore links to it. Community has its own, separate Suggestions page (program and platform suggestions) under
-// /dashboard/community/ideas; its tab is labelled Suggestions and the address stays.
+// Explore links to it.
 export const EXPLORE_TABS: readonly SectionTab[] = [
   { href: "/dashboard/explore", label: "Builders", owns: ["/dashboard/explore", "/dashboard/builders"] },
   { href: "/dashboard/ideas", label: "Ideas", owns: ["/dashboard/ideas"] },

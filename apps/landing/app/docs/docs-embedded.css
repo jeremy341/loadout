@@ -1,8 +1,8 @@
 /* The documentation inside the participant platform. The platform supplies the top bar (Ore chip and account menu), the theme switch, the
    grain and the Display button (the fixed accessibility tab is not used here). The docs section list takes the place of the participant links in the platform sidebar (on a phone
    it is inside the same drawer). This file styles that list and the page beside it: the article and "on this page". The article keeps
-   the docs look (Poppins text, pixel headings) on the platform colours, light and dark. The article and the contents each scroll
-   inside the page, so the sheet fits the window. */
+   the docs look (paper sheets, IBM Plex Mono text, pixel headings; app/docs.css) on the platform colours, light and dark. The article and the contents each scroll
+   inside the page, so the sheet fits the window. The Docs sidebar is the dashboard's sidebar sheet (the same wavy edge), with its list scrolling inside it. */
 
 .pf .pf-frame-docs { height: 100dvh; grid-template-rows: auto minmax(0, 1fr); }
 .pf .pf-main-docs { max-width: none; margin: 0; padding: 0; min-height: 0; overflow: hidden; }
@@ -11,7 +11,8 @@
   --ink: var(--pf-fg); --dim: var(--pf-mut); --bg: var(--pf-bg); --ac: var(--pf-ac); --acf: var(--pf-acf);
   --panel: var(--pf-panel); --panel-2: color-mix(in srgb, var(--pf-panel), var(--pf-fg) 6%); --stroke: var(--pf-rule); --hl: var(--pf-link);
   --drop: 4px 4px 0 var(--pf-edge); --drop-lg: 8px 8px 0 var(--pf-edge); --ease: cubic-bezier(.22, 1, .36, 1);
-  font-family: var(--font-poppins), system-ui, sans-serif;
+  /* The platform's reading face (IBM Plex Mono, --pf-font-ui), as the dashboard body uses it. Headings take the pixel face from base.css. */
+  font-family: var(--pf-font-ui), monospace;
   line-height: 1.5; color: var(--ink);
 }
 /* Light paper keeps the Docs' solid ink strokes; the panel step and the highlight still follow the platform tokens. */
@@ -20,23 +21,66 @@ html[data-display-theme="light"] .docs-embedded, html[data-display-theme="light"
 }
 .docs-embedded { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); height: 100%; min-height: 0; overflow: hidden; }
 
-/* Section list, in the sidebar */
+/* Section list, in the sidebar. Groups: 14px pixel labels in full ink (the labels were 12px and faint). Links: the dashboard's link size,
+   weight and current-page indicator (a 2px left rule and a heavier weight, no filled slab). */
 .docs-side { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding-top: 4px; }
-.docs-side .docs-search { margin: 0; }
-.docs-side .docs-search-label { margin-bottom: 4px; }
-.docs-side .docs-search input { min-height: 44px; background: var(--pf-bg); }
-.docs-side .docs-search-feedback { margin: 4px 0 0; }
+.docs-side .docs-search { margin: 4px 0 0; }
+.docs-side .docs-search-box { background: var(--pf-bg); }
+/* The sidebar list scrolls, so a ring outside the full-width field would be cut off at the sides: draw it inside the edge. */
+.pf .docs-side .docs-search-box:focus-within { outline-offset: -2px; }
+/* Result text is reading text, not a sidebar link: undo the display face base.css gives to every link in the sidebar. */
+html body .pf.pf .docs-side .docs-search-results a { font-family: var(--pf-font-ui), monospace; }
+/* The narrow sidebar: less padding round the field, so the whole placeholder shows beside the word Search. */
+.pf .docs-side .docs-search .docs-search-box input { padding: 8px 0 8px 8px; }
+.pf .docs-side .docs-search-label { padding: 0 8px 0 4px; }
 .docs-side .docs-search-results { position: static; max-height: none; margin: 6px 0 0; box-shadow: none; }
-.pf .docs-side .docs-back-link { display: flex; align-items: center; min-height: 44px; padding: 0 10px; color: var(--ink); font-family: var(--font-pixel), monospace; font-size: 14px; font-weight: 600; letter-spacing: .5px; text-transform: uppercase; text-decoration: none; border: 1px solid var(--pf-rule); }
-.pf .docs-side .docs-back-link:hover { background: var(--panel-2); }
+
+/* The sidebar is the dashboard's paper sheet, not a ruled panel. It has the same wavy edge and shadow (paper.css), so the Docs directory
+   reads as one product with the dashboard. The shared shell's 1px rule and hard edge are switched off for this sidebar only. The
+   list scrolls inside .pf-side-docs; the sheet, the head and the foot stay where they are. */
+.pf .pf-side:has(.docs-side) {
+  overflow: hidden;
+  isolation: isolate;
+  background: transparent;
+  border-right: 0;
+  box-shadow: none;
+  filter: var(--pf-paper-shadow);
+}
+.pf .pf-side:has(.docs-side)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--pf-paper);
+  mask:
+    var(--pf-paper-top) top / 216px 4px repeat-x,
+    var(--pf-paper-bottom) bottom / 216px 4px repeat-x,
+    var(--pf-paper-left) left / 4px 216px repeat-y,
+    var(--pf-paper-right) right / 4px 216px repeat-y,
+    linear-gradient(black, black) center / calc(100% - 6px) calc(100% - 6px) no-repeat;
+  clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
+}
+.pf .pf-side-docs { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--pf-rule) transparent; }
+html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .pf .pf-side:has(.docs-side) { filter: none; background: var(--pf-panel); border-right: 1px solid var(--pf-fg); }
+@media (forced-colors: active), (prefers-contrast: more), print {
+  .pf .pf-side:has(.docs-side) { filter: none; background: var(--pf-panel); border-right: 1px solid currentColor; }
+  .pf .pf-side:has(.docs-side)::before { content: none; }
+}
+html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .pf .pf-side:has(.docs-side)::before { content: none; }
+
+/* "Back to projects": a plain text link in the dashboard's link style, not a boxed button. */
+.pf .docs-side .docs-back-link { display: flex; align-items: center; min-height: 44px; padding: 0 12px; color: var(--ink); font-family: var(--pf-font-display); font-size: var(--pf-text-16); font-weight: 500; line-height: 1.2; text-decoration: none; border-left: 2px solid transparent; }
+.pf .docs-side .docs-back-link:hover { background: var(--pf-ln); }
 .docs-back-link > span { margin-right: 8px; }
 .docs-guides-nav { display: block; }
 .docs-guides-group { display: flex; flex-direction: column; gap: 2px; padding-bottom: 10px; }
-.docs-guides-label { margin: 10px 8px 6px; font-family: var(--font-pixel), monospace; font-size: 12px; font-weight: 600; letter-spacing: 1.2px; text-transform: uppercase; color: var(--dim); }
-.pf .docs-side .docs-guides-link { display: flex; align-items: center; min-height: 44px; padding: 8px 10px; font-size: 14px; font-weight: 500; line-height: 1.3; color: var(--ink); text-decoration: none; border: 1px solid transparent; }
-.pf .docs-side .docs-guides-link:hover { background: var(--panel-2); }
-.pf .docs-side .docs-guides-link.active { color: var(--acf); font-weight: 600; background: var(--ac); border-color: var(--ac); }
+.docs-guides-label { margin: 16px 8px 6px; font-family: var(--font-pixel), monospace; font-size: var(--pf-text-14); font-weight: 600; letter-spacing: 1px; text-transform: uppercase; color: var(--ink); }
+.pf .docs-side .docs-guides-link { display: flex; align-items: center; min-height: 44px; padding: 0 12px; font-size: var(--pf-text-16); font-weight: 500; line-height: 1.25; color: var(--ink); text-decoration: none; border-left: 2px solid transparent; }
+.pf .docs-side .docs-guides-link:hover { background: var(--pf-ln); }
+.pf .docs-side .docs-guides-link.active { color: var(--ink); font-weight: 600; background: transparent; border-left-color: var(--pf-link); }
 .pf .docs-side .docs-search-results a { color: var(--ink); text-decoration: none; }
+.pf .docs-side .docs-search-results a:is(:hover, :focus-visible) { color: var(--acf); }
 
 /* Article and the column beside it */
 .pf .docs-embedded .docs-main { padding: 24px 20px 96px; }
@@ -84,10 +128,11 @@ html[data-display-theme="light"] .docs-embedded, html[data-display-theme="light"
   html:not([data-more-spacing="true"], [data-reading-size="150"], [data-reading-size="200"]) .docs-embedded .docs-main { grid-column: 2; grid-row: 1; }
   html:not([data-more-spacing="true"], [data-reading-size="150"], [data-reading-size="200"]) .docs-embedded .docs-toc { grid-column: 3; grid-row: 1; }
 }
-/* The account chips already take a row above the article, so it starts close under them. */
+/* The account chips (about 58px) take the row above the article. The article and "on this page" start 24px below them, so the
+   contents heading no longer sits under the chips. */
 @media (min-width: 1100px) {
-  .pf .docs-embedded .docs-main { padding-top: var(--pf-space-2); }
-  .docs-embedded .docs-toc { padding-top: var(--pf-space-2); }
+  .pf .docs-embedded .docs-main { padding-top: var(--pf-space-5); }
+  .docs-embedded .docs-toc { padding-top: var(--pf-space-5); }
 }
 @media (prefers-reduced-motion: reduce) { .docs-embedded .docs-main { scroll-behavior: auto; } }
 @media (forced-colors: active) {

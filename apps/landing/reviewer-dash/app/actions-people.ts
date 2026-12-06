@@ -7,7 +7,6 @@
 // (u-<handle>) in development. No message is sent. A handle stands in for a Slack id. LOADOUT rule for bans: a person only PROPOSES a
 // ban (proposeBan); a different owner confirms it on the Bans page (actions-moderation.ts).
 import { redirect } from "next/navigation";
-import { checkReason } from "@/lib/platform/audit";
 import { databaseConfigured, db } from "@/lib/platform/db";
 import * as live from "@/lib/platform/moderation-data";
 import { ownerEmails, readViewer } from "@/lib/platform/session";
@@ -27,8 +26,8 @@ import {
 } from "../lib/roles";
 import { iso, PROJECTS } from "../lib/sample/index";
 import { patchProject, store } from "../lib/sample/store";
-import { OWNER_IDS, peopleStore, persistTeamRoleChange, playerEdits } from "../lib/sample/people-data";
-import { personKeyFor } from "../lib/sample/role-grants";
+import { OWNER_IDS, peopleStore, playerEdits } from "../lib/sample/people-data";
+import { recordTeamChange, setTeamPerms } from "../lib/teamPerms";
 import { refererClean, refererPath, withNotice } from "../lib/sample/referer";
 import { safeRedirectPath } from "../lib/safeUrl";
 import { allBans, allProposals, banLength, changes, nextModerationId } from "../lib/sample/moderation-data";
@@ -47,69 +46,6 @@ async function stay(fallback: string): Promise<never> {
   return redirect(await refererClean(fallback));
 }
 
-async function recordTeamChange(
-  access: AdminAccess,
-  slackId: string,
-  name: string,
-  change: string,
-  before: string[],
-  after: string[],
-  reason = "",
-): Promise<void> {
-  // A per-write stamp, not the sample module's single NOW: two writes in the same process must be orderable so a revocation
-  // newer than a grant wins. The overlay is keyed by the person's stable email, never by a display-name slug. When a database is
-  // configured the persistence lookup resolves the actual Person, so a real handle resolves to that person's email; the local
-  // test-account map is the fallback for sample-only development.
-  const fallbackKey = personKeyFor(slackId);
-  // The persisted grant and its audit row must carry a written reason of at least ten characters, like every other staff write.
-  // Several buttons pass a short label or nothing, so those fall back to the standing team-change reason.
-  const checked = checkReason(reason);
-  const auditReason = checked.ok ? checked.reason : "Team role change from the Admins page.";
-  const person = await persistTeamRoleChange({ personKey: fallbackKey, before, after, actorId: actor(access), reason: auditReason, action: "team.role.change" });
-  // Log the stable Person id where there is one. The overlay is keyed by it; the email remains the fallback in sample-only
-  // development, where no Person row exists. A display name or handle is never the key.
-  const personKey = person?.id ?? fallbackKey;
-  peopleStore.nextLogId += 1;
-  peopleStore.log.unshift({
-    id: peopleStore.nextLogId,
-    source: "audit",
-    slack_id: slackId,
-    person_key: personKey,
-    name,
-    action: change,
-    before,
-    after,
-    actor: actor(access),
-    reason: auditReason,
-    created_at: new Date().toISOString(),
-  });
-}
-
-// Writes the admins row (a row with no permissions is no row), logs the change and persists it to RoleGrant with an audit row.
-// Exported for actions-roles.ts, which uses the same path for the full-queue marker.
-export async function setTeamPerms(
-  access: AdminAccess,
-  slackId: string,
-  name: string,
-  permissions: string[],
-  change: string,
-  reason = "",
-): Promise<void> {
-  const existing = peopleStore.admins.get(slackId);
-  const before = existing?.permissions ?? [];
-  const next = [...new Set(permissions)];
-  if (next.length === 0) peopleStore.admins.delete(slackId);
-  else
-    peopleStore.admins.set(slackId, {
-      slack_id: slackId,
-      name: name || existing?.name || slackId,
-      permissions: next,
-      added_by: existing?.added_by || actor(access),
-      created_at: existing?.created_at || new Date().toISOString(),
-    });
-  await recordTeamChange(access, slackId, name || existing?.name || slackId, change, before, next, reason);
-}
-
 const isImplicitReviewer = (slackId: string): boolean => OWNER_IDS.includes(slackId);
 
 // ---- Reviewers ----
@@ -125,7 +61,7 @@ export async function setSecondPass(formData: FormData): Promise<void> {
   const kept = (existing?.permissions ?? []).filter((p) => p !== SECOND_PASS);
   const already = existing?.permissions.includes(SECOND_PASS) ?? false;
   if (enable !== already)
-    await setTeamPerms(access, slackId, name, enable ? [...kept, SECOND_PASS] : kept, enable ? "promoted to final reviewer" : "final reviewer removed");
+    await setTeamPerms(access, { slackId, name, permissions: enable ? [...kept, SECOND_PASS] : kept, label: enable ? "promoted to final reviewer" : "final reviewer removed" });
   await stay(`/reviewers/${slackId}`);
 }
 
@@ -138,7 +74,7 @@ export async function setEditSubmission(formData: FormData): Promise<void> {
   if (!slackId || !existing) return;
   if (enable !== existing.permissions.includes(EDIT_SUBMISSION)) {
     const kept = existing.permissions.filter((p) => p !== EDIT_SUBMISSION);
-    await setTeamPerms(access, slackId, name, enable ? [...kept, EDIT_SUBMISSION] : kept, enable ? "edit submission access granted" : "edit submission access removed");
+    await setTeamPerms(access, { slackId, name, permissions: enable ? [...kept, EDIT_SUBMISSION] : kept, label: enable ? "edit submission access granted" : "edit submission access removed" });
   }
   await stay(`/reviewers/${slackId}`);
 }
@@ -152,7 +88,7 @@ export async function setAiDraft(formData: FormData): Promise<void> {
   if (!slackId || !existing) return;
   if (enable !== existing.permissions.includes(AI_DRAFT)) {
     const kept = existing.permissions.filter((p) => p !== AI_DRAFT);
-    await setTeamPerms(access, slackId, name, enable ? [...kept, AI_DRAFT] : kept, enable ? "prepared draft note access granted" : "prepared draft note access removed");
+    await setTeamPerms(access, { slackId, name, permissions: enable ? [...kept, AI_DRAFT] : kept, label: enable ? "prepared draft note access granted" : "prepared draft note access removed" });
   }
   await stay(`/reviewers/${slackId}`);
 }
@@ -166,7 +102,7 @@ export async function setReviewQueueAccess(formData: FormData): Promise<void> {
   const existing = peopleStore.admins.get(slackId);
   const kept = (existing?.permissions ?? []).filter((p) => p !== REVIEW_HARDWARE_ONLY && p !== REVIEW_SOFTWARE_ONLY);
   const marker = scope === "hardware" ? REVIEW_HARDWARE_ONLY : scope === "software" ? REVIEW_SOFTWARE_ONLY : null;
-  await setTeamPerms(access, slackId, name, marker ? [...kept, marker] : kept, `review queue access set to ${scope}`);
+  await setTeamPerms(access, { slackId, name, permissions: marker ? [...kept, marker] : kept, label: `review queue access set to ${scope}` });
   await stay(`/reviewers/${slackId}`);
 }
 
@@ -188,7 +124,7 @@ export async function addReviewer(formData: FormData): Promise<void> {
   const existing = peopleStore.admins.get(slackId);
   const kept = (existing?.permissions ?? []).filter((p) => p !== NO_REVIEW);
   const implicit = isImplicitReviewer(slackId);
-  await setTeamPerms(access, slackId, name, implicit ? kept : [...kept, REVIEW], existing ? "updated" : "added");
+  await setTeamPerms(access, { slackId, name, permissions: implicit ? kept : [...kept, REVIEW], label: existing ? "updated" : "added" });
   await stay("/reviewers");
 }
 
@@ -200,7 +136,7 @@ export async function removeReviewer(formData: FormData): Promise<void> {
   const existing = peopleStore.admins.get(slackId);
   const implicit = isImplicitReviewer(slackId);
   if (!existing && !implicit) return;
-  await setTeamPerms(access, slackId, existing?.name ?? "", implicit ? [NO_REVIEW] : [], "removed", reason);
+  await setTeamPerms(access, { slackId, name: existing?.name ?? "", permissions: implicit ? [NO_REVIEW] : [], label: "removed", reason });
   redirect("/reviewers");
 }
 
@@ -211,7 +147,7 @@ export async function addFraudReviewer(formData: FormData): Promise<void> {
   const slackId = String(formData.get("slackId") ?? "").trim().toLowerCase();
   if (!HANDLE_RE.test(slackId)) await fail("Enter a valid handle (letters, numbers and underscores).");
   const existing = peopleStore.admins.get(slackId);
-  if (!existing?.permissions.includes(FRAUD_REVIEW)) await setTeamPerms(access, slackId, "", [...(existing?.permissions ?? []), FRAUD_REVIEW], "integrity reviewer added");
+  if (!existing?.permissions.includes(FRAUD_REVIEW)) await setTeamPerms(access, { slackId, name: "", permissions: [...(existing?.permissions ?? []), FRAUD_REVIEW], label: "integrity reviewer added" });
   await stay("/admins");
 }
 
@@ -220,7 +156,7 @@ export async function removeFraudReviewer(formData: FormData): Promise<void> {
   const slackId = String(formData.get("slackId") ?? "").trim();
   const existing = peopleStore.admins.get(slackId);
   if (slackId && existing?.permissions.includes(FRAUD_REVIEW))
-    await setTeamPerms(access, slackId, existing.name, existing.permissions.filter((p) => p !== FRAUD_REVIEW), "integrity reviewer removed");
+    await setTeamPerms(access, { slackId, name: existing.name, permissions: existing.permissions.filter((p) => p !== FRAUD_REVIEW), label: "integrity reviewer removed" });
   await stay("/admins");
 }
 
@@ -229,14 +165,14 @@ export async function addHelperAction(formData: FormData): Promise<void> {
   const slackId = String(formData.get("slackId") ?? "").trim().toLowerCase();
   if (!HANDLE_RE.test(slackId)) await fail("Enter a valid handle (letters, numbers and underscores).");
   peopleStore.helpers.set(slackId, { slack_user_id: slackId, created_at: iso(0) });
-  await recordTeamChange(access, slackId, slackId, "helper added", [], ["helper"]);
+  await recordTeamChange(access, { slackId, name: slackId, label: "helper added", before: [], after: ["helper"] });
   await stay("/admins");
 }
 
 export async function removeHelperAction(formData: FormData): Promise<void> {
   const access = await requirePage("owner");
   const slackId = String(formData.get("slackId") ?? "").trim();
-  if (slackId && peopleStore.helpers.delete(slackId)) await recordTeamChange(access, slackId, slackId, "helper removed", ["helper"], []);
+  if (slackId && peopleStore.helpers.delete(slackId)) await recordTeamChange(access, { slackId, name: slackId, label: "helper removed", before: ["helper"], after: [] });
   await stay("/admins");
 }
 
@@ -245,14 +181,14 @@ export async function addFulfillerAction(formData: FormData): Promise<void> {
   const slackId = String(formData.get("slackId") ?? "").trim().toLowerCase();
   if (!HANDLE_RE.test(slackId)) await fail("Enter a valid handle (letters, numbers and underscores).");
   peopleStore.fulfillers.set(slackId, { slack_user_id: slackId, created_at: iso(0) });
-  await recordTeamChange(access, slackId, slackId, "fulfiller added", [], ["fulfiller"]);
+  await recordTeamChange(access, { slackId, name: slackId, label: "fulfiller added", before: [], after: ["fulfiller"] });
   await stay("/admins");
 }
 
 export async function removeFulfillerAction(formData: FormData): Promise<void> {
   const access = await requirePage("owner");
   const slackId = String(formData.get("slackId") ?? "").trim();
-  if (slackId && peopleStore.fulfillers.delete(slackId)) await recordTeamChange(access, slackId, slackId, "fulfiller removed", ["fulfiller"], []);
+  if (slackId && peopleStore.fulfillers.delete(slackId)) await recordTeamChange(access, { slackId, name: slackId, label: "fulfiller removed", before: ["fulfiller"], after: [] });
   redirect(await refererPath("/admins").then((path) => (path.startsWith("/fulfillers/") ? "/admins" : path)));
 }
 
@@ -266,9 +202,9 @@ export async function undoTeamChange(formData: FormData): Promise<void> {
     const list = match[1] === "helper" ? peopleStore.helpers : peopleStore.fulfillers;
     if (match[2] === "added") list.delete(row.slack_id);
     else list.set(row.slack_id, { slack_user_id: row.slack_id, created_at: iso(0) });
-    await recordTeamChange(access, row.slack_id, row.name, "undo", row.after, row.before);
+    await recordTeamChange(access, { slackId: row.slack_id, name: row.name, label: "undo", before: row.after, after: row.before });
   } else {
-    await setTeamPerms(access, row.slack_id, row.name, row.before, "undo");
+    await setTeamPerms(access, { slackId: row.slack_id, name: row.name, permissions: row.before, label: "undo" });
   }
   await stay("/admins");
 }

@@ -1,0 +1,5 @@
+/* Page top for the owner's project page: the title, the meta line and the description sit a little further apart, so the heading block
+   reads as one calm opening before the route sheet and the tabs. The gap between the sheets and the tabs stays the page's own
+   space-5 (project-page.css), which a margin never doubles. Spacing only; the copy, the actions and the tab names are unchanged.
+   Loaded after project-page.css, so this value wins at the same specificity. */
+.pf .pf-wb-head { gap: var(--pf-space-3); }

@@ -152,7 +152,7 @@ describe("PageHeader", () => {
 
 describe("DataRow and Metric", () => {
   test("a row is a label and a value in a description list", () => {
-    const out = html(<DataList><DataRow label="Email" meta="Used to sign in" action={<a href="/dashboard/settings">Change</a>}>me@example.org</DataRow></DataList>);
+    const out = html(<DataList><DataRow label="Email" meta="Used to sign in" action={<a href="#change">Change</a>}>me@example.org</DataRow></DataList>);
     expect(out).toContain("<dl");
     expect(out).toContain('<dt class="ui-data-label">Email</dt>');
     expect(out).toContain("me@example.org");

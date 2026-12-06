@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/Button";
 import { Callout } from "@/components/ui/Callout";
 import { Input, Textarea } from "@/components/ui/Field";
 import { InlineError } from "@/components/ui/InlineError";
+import { showCreation } from "@/components/effects/creation/creation-store";
 import { createProject, type FormState } from "@/lib/platform/actions";
 import { checkLinkUrl } from "@/lib/platform/profile";
 import { kindOfTrack, PROJECT_DESCRIPTION_MAX, PROJECT_TITLE_MAX, SOFTWARE_TRACKS, type ProjectField, type ProjectKind } from "@/lib/platform/projects";
@@ -140,7 +141,11 @@ function StepsWizard() {
 
   const [state, action, pending] = useActionState(async (previous: FormState, data: FormData) => {
     const result = await createProject(previous, data);
-    if (result.status === "saved") rememberTrack(String(data.get("track") ?? ""));
+    if (result.status === "saved") {
+      rememberTrack(String(data.get("track") ?? ""));
+      // Plays over the page change below, so it never holds it back.
+      showCreation(String(data.get("title") ?? ""));
+    }
     return result;
   }, idle);
 

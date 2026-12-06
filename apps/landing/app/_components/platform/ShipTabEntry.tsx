@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { SubmissionStamp } from "@/components/effects/stamp/SubmissionStamp";
 import { Button } from "@/components/ui/Button";
 import { reviewQueueHref } from "@/lib/platform/nav";
 import { shipChecksLine } from "@/lib/platform/project-tabs";
@@ -38,6 +39,8 @@ export function ShipTabEntry({
         <span className="pf-ship-mark" aria-hidden="true">
           <Image className="pf-z-icon" data-size="lg" src="/loadout/sprites/check.png" alt="" width={32} height={32} unoptimized />
         </span>
+      ) : status === "submitted" ? (
+        <SubmissionStamp arrivalProjectId={projectId} />
       ) : null}
       <div className="pf-ship-entry-main">
         <p data-testid="ship-entry-line">{LINE[status] ?? "Not shipped yet."} {submittable ? (line ?? "Every check is done.") : null}</p>

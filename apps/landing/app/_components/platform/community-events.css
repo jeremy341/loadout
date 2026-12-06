@@ -11,11 +11,10 @@
 .pf .cm-section > h3.pf-z-heading { margin: var(--pf-space-5) 0 var(--pf-space-3); }
 .pf .cm-section > h3.pf-z-heading:first-of-type { margin-top: var(--pf-space-4); }
 
-/* ---- Show & Tell: its own section under the team events, opened by a heading and the sample note ---- */
+/* ---- Show & Tell: its own section under the team events, opened by a heading and one line ---- */
 .pf .cm-show-tell { margin: 0 0 var(--pf-space-6); scroll-margin-top: var(--pf-space-8); }
 .pf .cm-show-tell > h2.pf-z-heading { margin: 0 0 var(--pf-space-2); font-size: var(--pf-text-22); }
-.pf .cm-show-tell > .cm-note { margin-bottom: var(--pf-space-3); }
-.pf .cm-show-tell > .cm-staging { margin-bottom: var(--pf-space-5); }
+.pf .cm-show-tell > .cm-note { margin-bottom: var(--pf-space-5); }
 .pf .cm-show-tell .cm-next > h3.pf-z-heading { margin: 0 0 var(--pf-space-2); }
 .pf .cm-show-tell .cm-plain > h3.pf-z-heading { margin: var(--pf-space-5) 0 var(--pf-space-3); }
 .pf .cm-show-tell .cm-next .cm-next-line { margin-bottom: var(--pf-space-4); }

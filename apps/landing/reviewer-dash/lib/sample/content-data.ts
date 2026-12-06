@@ -1,10 +1,10 @@
 // Sample data and the in-memory store for the Content pages of the reviewer site (shop, item details, events, forms,
 // Show & Tell, community goals, referrals, ideas). Rows keep Pixl's shapes (snake_case, numeric ids). The content comes from
 // LOADOUT's own fixtures: lib/platform/shop.ts (the proposed catalogue at draft Ore prices, the same everywhere), community.ts
-// (ideas, sessions, goals, eras) and the review ships' builders. Every price is in Ore. Nothing here is a real person, address or
+// (sessions, goals, eras) and the review ships' builders. Every price is in Ore. Nothing here is a real person, address or
 // product listing. Handles stand in for account ids.
 // Changes made by actions live in this server process only (see `content` below) and are gone after a restart.
-import { BUILDERS, COMMUNITY_ERAS, GOALS, IDEAS, SESSIONS } from "@/lib/platform/community";
+import { BUILDERS, COMMUNITY_ERAS, GOALS, SESSIONS } from "@/lib/platform/community";
 import { REVIEW_SHIPS, REVIEWERS } from "@/lib/platform/review";
 import { REQUISITION_MIN_ORE, SHOP_ITEMS } from "@/lib/platform/shop";
 import { SHOP_CATEGORIES, SHOP_CATEGORY_LABELS, shopCategoryOf, type ShopCategory } from "../shopCategories";
@@ -484,17 +484,16 @@ export interface IdeaSeed {
 }
 
 function buildIdeas(): IdeaSeed[] {
-  const extra = [
-    "Dark mode for the journal editor", "Export a project as a printable one-pager", "A parts list that totals the cost", "Reminders when a journal is 8 hours behind",
-    "A tag for projects that need a second pair of eyes", "Show build time per track on the profile", "A glossary for review words", "Keyboard shortcuts for the desk",
-    "A weekly digest of approved projects", "Mark a project as a collaboration", "Photo galleries for hardware projects", "A checklist before shipping",
-    "Compare two journals side by side", "A template for write-ups", "Save a search on Explore", "A way to thank a reviewer", "Filter Explore by licence", "Offline draft for journals",
-    "Project timeline view",
+  const titles = [
+    "A pocket air-quality meter", "A command-line photo renamer", "A split keyboard from spare switches", "A sync engine for offline notes",
+    "A plant watering board", "A tiny Git history viewer", "A bike light that reads braking", "A bitmap font editor",
+    "A local weather station dashboard", "A music box driven by punched cards", "A packet sniffer for a home lab", "A robot arm that sorts screws",
+    "A static site generator in 500 lines", "An e-paper bus timetable", "A chess engine for a microcontroller", "A macro pad with a rotary dial",
+    "A ray tracer that runs in the terminal", "A battery tester for old cells", "A flashcard app that works offline", "A pen plotter from old printer parts",
+    "A compiler for a toy language", "A door sensor with a week of battery", "A maze solver on an LED matrix", "A colour picker for hardware screens",
+    "A tool that finds duplicate files",
   ];
-  const seeds = [
-    ...IDEAS.map((idea) => ({ title: idea.title, body: idea.body, handle: idea.handle })),
-    ...extra.map((title, i) => ({ title, body: `Sample idea: ${title.toLowerCase()}. Posted to the ideas board by a builder.`, handle: handle(i + 3) })),
-  ].slice(0, 25);
+  const seeds = titles.map((title, i) => ({ title, body: `Sample idea: ${title.toLowerCase()}. Posted to the ideas board by a builder.`, handle: handle(i + 3) }));
   return seeds.map((seed, i) => ({
     id: 25 - i,
     user_id: `u-${seed.handle}`,

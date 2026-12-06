@@ -3,8 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { OrePrice, ShopPhoto, ShopTags } from "@/app/_components/platform/ShopCard";
 import { RequisitionChoice } from "@/app/_components/platform/RequisitionChoice";
-import { SaveToggle } from "@/app/_components/platform/expeditions/SaveToggle";
 import { ShopOrderForm } from "@/app/_components/platform/expeditions/ShopOrderForm";
+import { WishlistButton, WishlistStatus } from "@/app/_components/platform/ShopWishlist";
 import { Button } from "@/components/ui/Button";
 import { Callout } from "@/components/ui/Callout";
 import { DataList, DataRow } from "@/components/ui/Data";
@@ -15,7 +15,7 @@ import { requireViewer } from "@/lib/platform/session";
 import { hoursOfWork, lockFor, priceFor, sampleApprovedHours, shopItemById } from "@/lib/platform/shop";
 import { shopOrderingOn } from "@/lib/platform/shop-ordering";
 import { listSaved } from "@/lib/platform/wishlist-data";
-import { placeOrderAction, toggleSaveAction } from "./actions";
+import { placeOrderAction } from "./actions";
 import "@/app/_components/platform/orders-live.css";
 import "@/app/_components/platform/shop.css";
 
@@ -27,7 +27,8 @@ const ore = (value: number) => `${value.toLocaleString("en-GB")} Ore`;
 // 26.10: base price, level discount, final price, and what a Field Requisition would add), on one sheet with alternating rows.
 // There is no Related rail: it was removed on purpose. Availability is a Status only where the data has it (Limited, Locked). While the
 // shop-ordering flag is off there is nothing to buy, so the one primary button says so and why. With it on, the one primary button is
-// Order (quantity 1 to 10, the chosen requisition) and a Save/Saved text toggle keeps the item on the wishlist.
+// Order (quantity 1 to 10, the chosen requisition). Under it, in both states, the wishlist control: a save reserves nothing, so it
+// works with ordering off too.
 export default async function ShopItemPage({
   params,
   searchParams,
@@ -42,7 +43,7 @@ export default async function ShopItemPage({
   if (!item) notFound();
 
   const ordering = await shopOrderingOn();
-  const saved = ordering ? (await listSaved(viewer.id)).includes(item.id) : false;
+  const saved = (await listSaved(viewer.id)).includes(item.id);
   const approved = sampleApprovedHours();
   const price = priceFor(item, approved);
   const lock = lockFor(item, approved);
@@ -124,15 +125,14 @@ export default async function ShopItemPage({
             <RequisitionChoice useRequisition={using} available={offer.available} reason={offer.eligible ? null : reason} unlock={unlock} ordering={ordering} />
 
             {ordering ? (
-              <>
-                <ShopOrderForm itemId={item.id} requisition={using} action={placeOrderAction} />
-                <SaveToggle itemId={item.id} saved={saved} action={toggleSaveAction} />
-              </>
+              <ShopOrderForm itemId={item.id} requisition={using} action={placeOrderAction} />
             ) : (
               <Button variant="primary" size="lg" className="pf-shop-order" aria-disabled="true" aria-describedby="shop-order-why">
                 Order opens later
               </Button>
             )}
+            <WishlistButton itemId={item.id} name={item.name} saved={saved} className="pf-shop-wish" />
+            <WishlistStatus />
             <p className="pf-shop-closed" id={ordering ? undefined : "shop-order-why"}>
               {ordering ? null : <>Ordering opens in a later release. This is a proposed item at a draft price. </>}
               <Link href="/docs/pricing">How prices are worked out</Link>

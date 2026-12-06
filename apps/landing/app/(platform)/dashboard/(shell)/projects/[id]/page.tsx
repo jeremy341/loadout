@@ -24,6 +24,7 @@ import { ToolbeltSection } from "@/app/_components/platform/ToolbeltSection";
 import { ToolbeltUsers } from "@/app/_components/platform/ToolbeltUsers";
 import "@/app/_components/platform/project-page.css";
 import "@/app/_components/platform/project-stasis.css";
+import "@/app/_components/platform/page-tops.css";
 import { dayTotals } from "@/lib/platform/activity";
 import { db } from "@/lib/platform/db";
 import { searchEquippableTools } from "@/lib/platform/discover-data";

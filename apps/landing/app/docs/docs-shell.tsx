@@ -138,7 +138,7 @@ export function DocsShell({ children, groups }: { children: React.ReactNode; gro
       <div className="docs-guides" id="docs-guides" data-open={mobileOpen}>
         <div className="docs-guides-head"><span>Guides</span><button ref={closeRef} className="docs-guides-close" type="button" aria-label="Close guides" onClick={() => setMobileOpen(false)}><span className="docs-icon docs-icon-close" aria-hidden="true" /></button></div>
         <Link className="docs-back-button" href="/">← BACK TO LOADOUT</Link>
-        <DocsSearch key={pathname} />
+        <DocsSearch key={pathname} onNavigate={navigate} />
         <nav className="docs-navigation" aria-label="Documentation sections">
         {groups.map((group) => {
           const activeGroup = group.items.some((item) => item.slug === active);

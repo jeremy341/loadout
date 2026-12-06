@@ -3,6 +3,8 @@
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useId, useMemo, useRef, useState } from "react";
+import { SubmissionStamp } from "@/components/effects/stamp/SubmissionStamp";
+import { queueSubmissionStamp } from "@/components/effects/stamp/submission-stamp";
 import { ActionBar } from "@/components/ui/ActionBar";
 import { Button } from "@/components/ui/Button";
 import { Callout } from "@/components/ui/Callout";
@@ -112,6 +114,7 @@ function DraftFlow({ projectId, projectTitle, track, doneHref, items, triggerRea
   const [state, action, pending] = useActionState(async (previous: FormState, data: FormData) => {
     const result = await submitShip(previous, data);
     if (result.status === "saved") {
+      queueSubmissionStamp(projectId);
       router.push(doneHref);
       router.refresh();
     }
@@ -311,6 +314,7 @@ export function ShipPanel({
     return (
       <div className="pf-ship-flow">
         <Panel title="Review status" tone="accent" className="pf-ship-panel pf-ship-status" bodyClassName="pf-ship-panel-body">
+          <SubmissionStamp />
           <p className="pf-ship-state" data-ship="submitted">Submitted. Nobody has picked it up yet, so you can still take it back to edit it.</p>
           <ActionButton action={unsubmitShip} projectId={projectId} label="Take it back" pendingLabel="Taking it back" />
         </Panel>

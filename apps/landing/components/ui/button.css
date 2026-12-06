@@ -1,5 +1,7 @@
-/* Button and IconButton. Tokens only: --pf-* colours and the scales in styles/platform/tokens.css. The focus ring is the global
-   rule in styles/platform/base.css and is not restyled here. The selector starts with .pf so it beats the platform link style. */
+/* Button, IconButton and ToggleButton. Tokens only: --pf-* colours and the scales in styles/platform/tokens.css. The focus ring is
+   the global rule in styles/platform/base.css and is not restyled here. The selector starts with .pf so it beats the platform link style.
+   Boxed buttons (primary, secondary, danger) lift 1px on hover and sink into their shadow when pressed; the quiet ones (text, ghost,
+   toggle) have no shadow and sink 1px. */
 .pf .ui-btn {
   display: inline-flex;
   align-items: center;
@@ -26,24 +28,43 @@
 .pf .ui-btn[data-size="lg"] { min-height: var(--pf-control-lg); padding: var(--pf-space-3) var(--pf-space-6); }
 .pf .ui-btn[data-variant="primary"] { --pf-btn-offset: var(--pf-space-1); background: var(--pf-btn-bg); color: var(--pf-btn-fg); border-color: var(--pf-btn-bd); }
 .pf .ui-btn:is([data-variant="secondary"], [data-variant="danger"]) { --pf-btn-offset: var(--pf-bw-2); background: var(--pf-paper); }
-.pf .ui-btn:not([data-variant="ghost"]) { box-shadow: var(--pf-btn-offset) var(--pf-btn-offset) 0 var(--pf-edge); }
+.pf .ui-btn:not([data-variant="ghost"], [data-variant="text"], [data-variant="toggle"]) { box-shadow: calc(var(--pf-btn-offset) + var(--pf-btn-lift, 0px)) calc(var(--pf-btn-offset) + var(--pf-btn-lift, 0px)) 0 var(--pf-edge); }
 .pf .ui-btn[data-variant="ghost"] { --pf-btn-offset: 0px; border-color: transparent; }
 .pf .ui-btn[data-variant="danger"] { border-color: var(--pf-err); color: var(--pf-err); }
+/* text: an underlined action with no box. The 44px target stays. */
+.pf .ui-btn[data-variant="text"] { --pf-btn-offset: 0px; padding-inline: var(--pf-space-2); border-color: transparent; color: var(--pf-link); text-decoration: underline; text-underline-offset: var(--pf-space-1); }
 .pf .ui-btn:not(:disabled, [aria-disabled="true"]):hover { text-decoration: underline; text-underline-offset: var(--pf-space-1); }
 .pf .ui-btn:is([data-variant="secondary"], [data-variant="ghost"]):not(:disabled, [aria-disabled="true"]):hover { background: var(--pf-field); border-color: var(--pf-fg); }
 .pf .ui-btn[data-variant="danger"]:not(:disabled, [aria-disabled="true"]):hover { background: var(--pf-err); color: var(--pf-bg); }
 .pf .ui-btn:is(:disabled, [aria-disabled="true"]) { border-style: dashed; border-color: var(--pf-field-bd); background: var(--pf-paper-sunk); color: var(--pf-mut); box-shadow: none; cursor: not-allowed; opacity: 1; }
 .pf .ui-btn[data-loading] { border-style: double; border-width: 3px; color: var(--pf-fg); cursor: progress; }
+.pf .ui-btn[data-variant="text"]:not(:disabled, [aria-disabled="true"]):hover { text-decoration-thickness: var(--pf-bw-2); }
+.pf .ui-btn[data-variant="text"]:is(:disabled, [aria-disabled="true"]) { border-color: transparent; background: transparent; text-decoration-style: dashed; }
+.pf .ui-btn[data-variant="text"][data-loading] { text-decoration-style: double; }
 
 /* IconButton: a square, the glyph centred. */
 .pf .ui-btn-icon { width: var(--pf-control); padding: 0; }
 .pf .ui-btn-icon[data-size="lg"] { width: var(--pf-control-lg); padding: 0; }
 .pf .ui-btn-glyph { display: inline-flex; align-items: center; justify-content: center; line-height: 1; }
 
+/* ToggleButton: a bare glyph. On is said three ways: aria-pressed, the caller's second glyph, and a rust bar under it. The bar is a
+   border, so it survives the contrast modes that drop shadows. */
+.pf .ui-btn-toggle { --pf-btn-offset: 0px; border-color: transparent; border-bottom-width: 3px; }
+.pf .ui-btn-toggle[aria-pressed="true"] { border-bottom-color: var(--pf-paper-title); color: var(--pf-paper-title); }
+.pf .ui-btn-toggle:not(:disabled, [aria-disabled="true"]):hover { background: var(--pf-field); }
+.pf .ui-btn-toggle:is(:disabled, [aria-disabled="true"]) { border-color: transparent; background: transparent; }
+.pf .ui-btn-toggle[aria-pressed="true"]:is(:disabled, [aria-disabled="true"]) { border-bottom-color: var(--pf-mut); }
+
 .pf .ui-btn:not(:disabled, [aria-disabled="true"]):active { box-shadow: none; }
 @media (prefers-reduced-motion: no-preference) {
   html:not([data-motion-paused="true"]) .pf .ui-btn { transition: transform var(--pf-dur-fast) var(--pf-ease); }
   html:not([data-motion-paused="true"]) .pf .ui-btn:not(:disabled, [aria-disabled="true"]):active { transform: translate(var(--pf-btn-offset), var(--pf-btn-offset)); transition-duration: 80ms; }
+  html:not([data-motion-paused="true"]) .pf .ui-btn:is([data-variant="ghost"], [data-variant="text"], [data-variant="toggle"]):not(:disabled, [aria-disabled="true"]):active { transform: translateY(1px); }
+}
+/* The lift: the button rises 1px and its shadow grows by 1px, so the shadow's far edge stays where it was. Mouse only, never while
+   pressed, and off with reduced motion, paused motion and the contrast modes. */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) and (prefers-contrast: no-preference) and (forced-colors: none) {
+  html:not([data-motion-paused="true"], [data-strong-contrast="true"], [data-system-contrast="true"]) .pf .ui-btn:is([data-variant="primary"], [data-variant="secondary"], [data-variant="danger"]):not(:disabled, [aria-disabled="true"]):hover:not(:active) { --pf-btn-lift: 1px; transform: translate(-1px, -1px); }
 }
 html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .pf .ui-btn { --pf-btn-offset: 0px; box-shadow: none; }
 @media (forced-colors: active), (prefers-contrast: more) {
@@ -52,4 +73,5 @@ html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .pf .ui-bt
 @media (forced-colors: active) {
   .pf .ui-btn.ui-btn { border-color: ButtonText; color: ButtonText; }
   .pf .ui-btn:is(:disabled, [aria-disabled="true"]) { border-color: GrayText; color: GrayText; }
+  .pf .ui-btn.ui-btn-toggle[aria-pressed="true"] { border-color: Highlight; color: Highlight; }
 }

@@ -10,7 +10,7 @@
 import { Prisma } from "../generated/prisma/client";
 import { latestSnapshot, visibleStatsPeople } from "./api-v1/queries-data";
 import { db } from "./db";
-import { isRsvpOpen, visibleSnapshotRows, type CommunityGoalView, type LeaderRow, type LeaderboardRange } from "./community";
+import { eraPointsFromMinutes, isRsvpOpen, visibleSnapshotRows, type CommunityGoalView, type LeaderRow, type LeaderboardRange } from "./community";
 import { createRateLimiter } from "./rate-limit";
 import { LEADERBOARD_SIZE } from "./stats";
 
@@ -39,6 +39,32 @@ export async function listGoals(): Promise<GoalRow[]> {
 // The Overview strip: the open goals, in the same order as the Goals page.
 export async function openGoals(): Promise<GoalRow[]> {
   return (await listGoals()).filter((goal) => goal.closedAt === null);
+}
+
+// ---- Era contributions ----
+
+export type EraContribution = { id: string; title: string; handle: string | null; points: number };
+
+const ERA_LATEST = 3;
+// Projects that have added at least one Era Point: an hour or more approved, not banned, owner not banned.
+const ERA_COUNTED_WHERE = { status: { not: "banned" }, approvedMinutes: { gte: 60 }, owner: { bannedAt: null } } as const;
+
+// What This Era shows beside the meter: the viewer's own Era Points and the projects that added points most recently, newest
+// first. It is a feed, not a ranking.
+export async function eraContributions(viewerId: string): Promise<{ yours: number; latest: EraContribution[] }> {
+  const [latest, mine] = await Promise.all([
+    db().project.findMany({
+      where: ERA_COUNTED_WHERE,
+      orderBy: [{ statusChangedAt: { sort: "desc", nulls: "last" } }, { id: "asc" }],
+      take: ERA_LATEST,
+      select: { id: true, title: true, approvedMinutes: true, owner: { select: { handle: true } } },
+    }),
+    db().project.findMany({ where: { ...ERA_COUNTED_WHERE, ownerId: viewerId }, select: { approvedMinutes: true } }),
+  ]);
+  return {
+    yours: mine.reduce((sum, row) => sum + eraPointsFromMinutes(row.approvedMinutes), 0),
+    latest: latest.map((row) => ({ id: row.id, title: row.title, handle: row.owner.handle, points: eraPointsFromMinutes(row.approvedMinutes) })),
+  };
 }
 
 // ---- News ----

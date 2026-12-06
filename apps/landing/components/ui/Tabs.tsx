@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useLayoutEffect, useRef, type FocusEvent, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, type FocusEvent, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { cx } from "./cx";
 import { nextIndex } from "./roving";
 import "./tabs.css";
@@ -50,102 +50,123 @@ export function tabIds(idBase: string, key: string): { tab: string; panel: strin
   return { tab: `${idBase}-tab-${key}`, panel: `${idBase}-panel-${key}` };
 }
 
-function Strip({ kind, label, items, value, onChange, idBase, className }: Readonly<StripProps & { kind: Kind }>) {
-  const generated = useId();
-  const base = idBase ?? generated;
-  const list = useRef<HTMLUListElement>(null);
-  const linkMode = items.length > 0 && items.every((item) => item.href !== undefined);
+type List = RefObject<HTMLUListElement | null>;
 
-  const onKeyDown = (event: KeyboardEvent<HTMLUListElement>) => {
-    const controls = Array.from(list.current?.querySelectorAll<HTMLElement>("[data-ui-item]") ?? []);
-    const current = controls.indexOf(document.activeElement as HTMLElement);
-    if (current < 0) return;
-    const next = nextIndex(event.key, current, controls.length);
-    if (next === null) return;
-    event.preventDefault();
-    controls[next]?.focus();
-    if (!linkMode) onChange?.(items[next]!.key);
-  };
-
-  // With nothing open, the first item is the one Tab reaches in state mode.
-  const open = items.some((item) => item.key === value) ? value : items[0]?.key;
-
-  // On a phone the open tab must show on load. It runs when the open key changes, not on every render, so a person's own scrolling is
-  // not undone, and once more when fonts load (they change widths).
+// On a phone the open tab must show on load. It runs when the open key changes, not on every render, so a person's own scrolling is
+// not undone, and once more when fonts load (they change widths).
+function useRevealOpenTab(kind: Kind, list: List, open: string | undefined) {
   useStripLayoutEffect(() => {
     if (kind !== "tabs") return;
     const reveal = () => {
       const strip = list.current;
       const tab = strip?.querySelector<HTMLElement>('[aria-selected="true"], [aria-current="page"]');
-      if (strip && tab) revealInStrip(strip, tab);
+      if (!strip) return;
+      if (tab) revealInStrip(strip, tab);
     };
     reveal();
     let stale = false;
     void document.fonts?.ready.then(() => { if (!stale) reveal(); });
     return () => { stale = true; };
-  }, [kind, open]);
+  }, [kind, open, list]);
+}
 
-  // A tab that takes focus (Tab, arrows, a click) is brought fully into the strip, so a keyboard user never lands on a cut-off tab.
-  const onFocus = (event: FocusEvent<HTMLUListElement>) => {
-    const tab = event.target as HTMLElement;
-    if (kind === "tabs" && list.current && tab.hasAttribute("data-ui-item")) revealInStrip(list.current, tab);
-  };
+// A tab that takes focus (Tab, arrows, a click) is brought fully into the strip, so a keyboard user never lands on a cut-off tab.
+function revealFocused(kind: Kind, strip: HTMLElement | null, target: HTMLElement) {
+  if (kind !== "tabs") return;
+  if (!strip) return;
+  if (target.hasAttribute("data-ui-item")) revealInStrip(strip, target);
+}
 
-  const listProps = linkMode
-    ? {}
-    : kind === "tabs"
-      ? { role: "tablist", "aria-label": label }
-      : { role: "radiogroup", "aria-label": label };
+// Arrow keys, Home and End move focus along the strip. Returns the index moved to, or null when the key is not one of those.
+function moveFocus(event: KeyboardEvent<HTMLUListElement>, list: HTMLUListElement | null): number | null {
+  const controls = Array.from(list?.querySelectorAll<HTMLElement>("[data-ui-item]") ?? []);
+  const current = controls.indexOf(document.activeElement as HTMLElement);
+  if (current < 0) return null;
+  const next = nextIndex(event.key, current, controls.length);
+  if (next === null) return null;
+  event.preventDefault();
+  controls[next]?.focus();
+  return next;
+}
 
-  const strip = (
-    <ul {...listProps} ref={list} className="ui-tabs-list" onKeyDown={onKeyDown} onFocus={onFocus}>
-      {items.map((item) => {
-        const selected = item.key === value;
-        const common = { "data-ui-item": "", className: "ui-tab" };
-        const body = (
-          <>
-            {item.label}
-            {item.count !== undefined ? <span className="ui-tab-count">{item.count}</span> : null}
-          </>
-        );
-        return (
-          <li key={item.key} role={linkMode ? undefined : "presentation"}>
-            {linkMode ? (
-              <Link {...common} href={item.href!} aria-current={selected ? "page" : undefined}>
-                {body}
-              </Link>
-            ) : kind === "tabs" ? (
-              <button
-                {...common}
-                type="button"
-                role="tab"
-                id={tabIds(base, item.key).tab}
-                aria-selected={selected}
-                aria-controls={tabIds(base, item.key).panel}
-                tabIndex={item.key === open ? 0 : -1}
-                onClick={() => onChange?.(item.key)}
-              >
-                {body}
-              </button>
-            ) : (
-              <button {...common} type="button" role="radio" aria-checked={selected} tabIndex={item.key === open ? 0 : -1} onClick={() => onChange?.(item.key)}>
-                {body}
-              </button>
-            )}
-          </li>
-        );
-      })}
-    </ul>
+// A row of links needs no list role (its nav carries the name); a state strip is a tablist or a radio group.
+function listRole(kind: Kind, linkMode: boolean, label: string) {
+  if (linkMode) return {};
+  return { role: kind === "tabs" ? "tablist" : "radiogroup", "aria-label": label };
+}
+
+type ControlProps = Readonly<{
+  item: TabItem;
+  kind: Kind;
+  linkMode: boolean;
+  selected: boolean;
+  // The one control Tab reaches in state mode.
+  tabStop: boolean;
+  base: string;
+  onChange?: (key: string) => void;
+}>;
+
+function TabControl({ item, kind, linkMode, selected, tabStop, base, onChange }: ControlProps) {
+  const common = { "data-ui-item": "", className: "ui-tab" };
+  const body = (
+    <>
+      {item.label}
+      {/* The space is for the text and the accessible name ("Saved 3"); the visible gap is the count's margin, since a flex tab drops it. */}
+      {item.count !== undefined ? <> <span className="ui-tab-count">{item.count}</span></> : null}
+    </>
   );
+  if (linkMode) {
+    return (
+      <Link {...common} href={item.href!} aria-current={selected ? "page" : undefined}>
+        {body}
+      </Link>
+    );
+  }
+  // Attributes are written out in this order so the markup stays exactly as the tests read it.
+  const tabIndex = tabStop ? 0 : -1;
+  const choose = () => onChange?.(item.key);
+  if (kind === "tabs") {
+    const ids = tabIds(base, item.key);
+    return (
+      <button {...common} type="button" role="tab" id={ids.tab} aria-selected={selected} aria-controls={ids.panel} tabIndex={tabIndex} onClick={choose}>
+        {body}
+      </button>
+    );
+  }
+  return (
+    <button {...common} type="button" role="radio" aria-checked={selected} tabIndex={tabIndex} onClick={choose}>
+      {body}
+    </button>
+  );
+}
 
-  return linkMode ? (
-    <nav className={cx("ui-tabs", className)} data-kind={kind} aria-label={label}>
-      {strip}
-    </nav>
-  ) : (
-    <div className={cx("ui-tabs", className)} data-kind={kind}>
-      {strip}
-    </div>
+function Strip({ kind, label, items, value, onChange, idBase, className }: Readonly<StripProps & { kind: Kind }>) {
+  const generated = useId();
+  const base = idBase ?? generated;
+  const list = useRef<HTMLUListElement>(null);
+  const linkMode = [items.length > 0, items.every((item) => item.href !== undefined)].every(Boolean);
+  // With nothing open, the first item is the one Tab reaches in state mode.
+  const open = items.some((item) => item.key === value) ? value : items[0]?.key;
+  useRevealOpenTab(kind, list, open);
+
+  const onKeyDown = (event: KeyboardEvent<HTMLUListElement>) => {
+    const next = moveFocus(event, list.current);
+    if (next === null) return;
+    if (!linkMode) onChange?.(items[next]!.key);
+  };
+  const onFocus = (event: FocusEvent<HTMLUListElement>) => revealFocused(kind, list.current, event.target as HTMLElement);
+
+  const Wrapper = linkMode ? "nav" : "div";
+  return (
+    <Wrapper className={cx("ui-tabs", className)} data-kind={kind} aria-label={linkMode ? label : undefined}>
+      <ul {...listRole(kind, linkMode, label)} ref={list} className="ui-tabs-list" onKeyDown={onKeyDown} onFocus={onFocus}>
+        {items.map((item) => (
+          <li key={item.key} role={linkMode ? undefined : "presentation"}>
+            <TabControl item={item} kind={kind} linkMode={linkMode} selected={item.key === value} tabStop={item.key === open} base={base} onChange={onChange} />
+          </li>
+        ))}
+      </ul>
+    </Wrapper>
   );
 }
 

@@ -10,7 +10,10 @@
   --pf-font-mono: var(--font-ui), ui-monospace, monospace;
   --pf-font-display: var(--font-pixel), monospace;
   --pf-font-wordmark: var(--font-display), monospace;
-  /* Type scale: 12 (floor: pills, table headers, axis labels), 14 (labels, metadata), 16 (reading), 18, 22, 28, 36. Each step follows the reading-size setting. */
+  /* Type scale: 12 (floor: pills, table headers, axis labels), 14 (labels, metadata), 16 (buttons, tabs, form controls), 18, 22, 28, 36.
+     Body text is its own token, 15px (owner, 5 December 2026); base.css sets it on the participant surfaces. Inputs stay 16px, because
+     iOS zooms in on a smaller field. Each step follows the reading-size setting. */
+  --pf-text-body: calc(15px * var(--reading-scale, 1));
   --pf-text-12: calc(12px * var(--reading-scale, 1));
   --pf-text-14: calc(14px * var(--reading-scale, 1));
   --pf-text-16: calc(16px * var(--reading-scale, 1));
@@ -101,6 +104,10 @@ html[data-display-theme="light"] .pf {
   --pf-page-line: rgb(26 23 20 / 5.5%);
   --pf-figure: #c4491f;
 }
+/* The Era meter (This Era): gold on graphite, rust on paper, 3:1 or better on a sheet in both themes. */
+.pf { --pf-era-meter: #ffd36b; }
+html[data-display-theme="light"] .pf { --pf-era-meter: #8a3413; }
+
 /* Colour-vision and strong-contrast choices: sheet headings and figures follow the link colour (after the theme blocks). */
 html:is([data-color-vision="protanopia"], [data-color-vision="deuteranopia"], [data-color-vision="tritanopia"], [data-color-vision="achromatopsia"], [data-strong-contrast="true"], [data-system-contrast="true"]) .pf {
   --pf-paper-title: var(--pf-link);

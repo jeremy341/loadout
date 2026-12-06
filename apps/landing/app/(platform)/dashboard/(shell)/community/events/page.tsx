@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { CommunityHead, CommunitySampleNote } from "@/app/_components/platform/community/CommunityHead";
+import { CommunityHead } from "@/app/_components/platform/community/CommunityHead";
 import { EventCard } from "@/app/_components/platform/community/EventCard";
 import { SessionRow } from "@/app/_components/platform/community/SessionRow";
 import { eventStatus, NEXT_SESSION_LINE, pastSessions, upcomingSessions } from "@/lib/platform/community";
@@ -12,8 +12,8 @@ import "@/app/_components/platform/community-events.css";
 export const metadata: Metadata = { title: "Events - LOADOUT" };
 
 // The Events section, in two parts that never mix. Team events come first: the real database events, planned then past, each
-// title linking to its own page. Show & Tell comes after them, under its own heading and the sample note: its sessions are
-// sample data, and its sign-up stays disabled. The sample note belongs to that section, never to the team events.
+// title linking to its own page. Show & Tell comes after them, under its own heading: its sessions are fixtures from
+// lib/platform/community.ts (sample data, not labelled on the page by owner decision), and its sign-up stays disabled.
 export default async function EventsPage() {
   const viewer = await requireViewer();
   const now = new Date();
@@ -67,7 +67,6 @@ export default async function EventsPage() {
       <section id="show-and-tell" className="cm-show-tell" aria-labelledby="show-and-tell-heading">
         <h2 id="show-and-tell-heading" className="pf-z-heading">Show &amp; Tell</h2>
         <p className="cm-note">Sessions where builders show a project they have worked on.</p>
-        <CommunitySampleNote />
 
         <section className="cm-next pf-paper" aria-labelledby="show-and-tell-upcoming">
           <h3 id="show-and-tell-upcoming" className="pf-z-heading">Upcoming</h3>

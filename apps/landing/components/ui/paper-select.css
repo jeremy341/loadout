@@ -1,0 +1,35 @@
+/* PaperSelect. Tokens only. The border and ground are on the <select> itself, so the global focus ring wraps the whole box. The
+   arrow is a mask filled with the text colour, because a background picture cannot read a theme token. */
+.pf .ui-paper-select { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-2); min-width: 0; max-width: 100%; color: var(--pf-fg); }
+.pf .ui-paper-select-label { font-family: var(--pf-font-display); font-size: var(--pf-text-16); font-weight: 600; line-height: 1.2; }
+.pf .ui-paper-select-box { position: relative; display: inline-flex; min-width: 0; max-width: 100%; }
+.pf .ui-paper-select .ui-paper-select-input {
+  appearance: none;
+  -webkit-appearance: none;
+  width: auto;
+  max-width: 100%;
+  padding-right: var(--pf-space-7);
+  border-color: var(--pf-fg);
+  border-radius: var(--pf-radius-0);
+  background: var(--pf-paper);
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.pf .ui-paper-select .ui-paper-select-input:hover:not(:disabled) { background: var(--pf-field); }
+.pf .ui-paper-select .ui-paper-select-input:disabled { border-style: dashed; cursor: not-allowed; }
+.pf .ui-paper-select .ui-paper-select-input[aria-invalid="true"] { border-color: var(--pf-err); border-width: var(--pf-bw-2); }
+.pf .ui-paper-select-arrow {
+  position: absolute;
+  top: 50%;
+  right: var(--pf-space-4);
+  width: 12px;
+  height: 8px;
+  margin-top: calc(var(--pf-space-1) * -1);
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M0 .8 4.2.2 8 .9 12 .3 8.7 3.9 6.1 8 3.4 4.2Z'/%3E%3C/svg%3E") center / contain no-repeat;
+  pointer-events: none;
+}
+@media (forced-colors: active) {
+  .pf .ui-paper-select .ui-paper-select-input { border-color: ButtonText; background: Field; }
+  .pf .ui-paper-select-arrow { background: CanvasText; forced-color-adjust: none; }
+}

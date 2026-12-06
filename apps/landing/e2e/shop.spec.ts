@@ -15,11 +15,12 @@ test("the hub starts with one toolbar, inline discounts and category tabs, then 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(SHOP);
   await expect(page.getByRole("heading", { level: 1, name: "Shop" })).toBeAttached({ timeout: 30000 });
-  await expect(page.getByLabel("Search the shop")).toBeVisible();
-  const sort = page.getByRole("combobox", { name: "Sort items" });
+  await expect(page.getByLabel("Find", { exact: true })).toBeVisible();
+  const sort = page.getByRole("combobox", { name: "Sort", exact: true });
   await expect(sort).toHaveValue("featured");
   await expect(sort.locator("option")).toHaveText(["Featured", "Price low", "Price high"]);
-  const toolbarRows = await page.locator('.pf-shop-search-row input[type="search"], .pf-shop-search-row select, .pf-shop-search-row button, .pf-filter-toggle').evaluateAll((nodes) => new Set(nodes.map((node) => Math.round(node.getBoundingClientRect().top))).size);
+  // The find line is one row: the search box, Search, Sort, Affordable only and the Saved link.
+  const toolbarRows = await page.locator(".pf-shop-find input, .pf-shop-find select, .pf-shop-find button, .pf-shop-find .pf-filter-toggle, .pf-shop-find .ui-find-saved").evaluateAll((nodes) => new Set(nodes.map((node) => Math.round(node.getBoundingClientRect().top))).size);
   expect(toolbarRows).toBe(1);
   const firstCard = await page.locator(".pf-shop-card").first().boundingBox();
   expect(firstCard).not.toBeNull();
@@ -55,8 +56,9 @@ test("the hub starts with one toolbar, inline discounts and category tabs, then 
   await expect(all.locator(".pf-shop-card")).toHaveCount(86);
   await expect(page.getByRole("link", { name: "Show more" })).toHaveCount(0);
 
-  // Nothing can be bought, and there is no wishlist star on a card.
-  await expect(page.getByRole("button", { name: /buy|order|checkout|wishlist/i })).toHaveCount(0);
+  // Nothing can be bought. Every card has a wishlist control with words, even though ordering is closed.
+  await expect(page.getByRole("button", { name: /buy|order|checkout/i })).toHaveCount(0);
+  await expect(all.getByRole("button", { name: /^(Save to|Remove from) wishlist: / }).first()).toBeVisible();
 });
 
 test("a category, a search and the affordable filter show the list alone, with the tag as its title", async ({ page }) => {
@@ -94,7 +96,7 @@ test("a category, a search and the affordable filter show the list alone, with t
 
 test("typing and native sorting update the address without losing the search", async ({ page }) => {
   await page.goto(SHOP);
-  const input = page.getByLabel("Search the shop");
+  const input = page.getByLabel("Find", { exact: true });
   await expect(input).toBeVisible({ timeout: 30000 });
   await input.pressSequentially("oscilloscope");
   await expect(page).toHaveURL(/q=oscilloscope/, { timeout: 15000 });
@@ -104,7 +106,7 @@ test("typing and native sorting update the address without losing the search", a
   await expect(page.getByRole("status")).toHaveText("1 item matches.");
   await expect(input).toHaveValue("oscilloscope");
 
-  const sort = page.getByRole("combobox", { name: "Sort items" });
+  const sort = page.getByRole("combobox", { name: "Sort", exact: true });
   await sort.selectOption("high");
   await expect(page).toHaveURL(/q=oscilloscope.*sort=high/);
   await expect(input).toHaveValue("oscilloscope");
@@ -123,7 +125,7 @@ test("native GET search preserves the category, sort and affordable filter", asy
   const search = page.getByRole("search");
   await expect(search).toHaveAttribute("method", "get");
   await expect(search).toHaveAttribute("action", SHOP);
-  await page.getByLabel("Search the shop").fill("pico");
+  await page.getByLabel("Find", { exact: true }).fill("pico");
   const navigation = page.waitForRequest((request) => request.isNavigationRequest() && new URL(request.url()).pathname === SHOP);
   await page.getByRole("button", { name: "Search", exact: true }).click();
   const request = await navigation;
@@ -146,8 +148,8 @@ test("native GET search preserves the category, sort and affordable filter", asy
   expect(affordableUrl.searchParams.get("tag")).toBe("hardware");
   expect(affordableUrl.searchParams.get("sort")).toBe("high");
   expect(affordableUrl.searchParams.get("afford")).toBe("1");
-  await expect(page.getByLabel("Search the shop")).toHaveValue("pico");
-  await expect(page.getByRole("combobox", { name: "Sort items" })).toHaveValue("high");
+  await expect(page.getByLabel("Find", { exact: true })).toHaveValue("pico");
+  await expect(page.getByRole("combobox", { name: "Sort", exact: true })).toHaveValue("high");
 });
 
 test("an item page shows the price box, how the price is worked out, the closed order button", async ({ page }) => {
@@ -169,7 +171,8 @@ test("an item page shows the price box, how the price is worked out, the closed 
   await expect(order).toHaveAttribute("aria-disabled", "true");
   await expect(order).toHaveAccessibleDescription(/How prices are worked out/);
   await expect(page.getByRole("button", { name: /buy|checkout/i })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /wishlist/i })).toHaveCount(0);
+  // The wishlist control is there with ordering closed: one button, with its words, under the order button.
+  await expect(page.getByRole("button", { name: /^(Save to|Remove from) wishlist: / })).toHaveCount(1);
 
   // The Related rail was removed on purpose.
   await expect(page.getByRole("region", { name: "Related" })).toHaveCount(0);
@@ -347,6 +350,53 @@ test("a builder with Tools past LV.5 can choose a Field Requisition on a Tools i
   await expect(page.getByRole("checkbox", { name: /^Field Requisition \(2\)/ })).toBeVisible({ timeout: 30000 });
 });
 
+// The wishlist on one catalogue item, with ordering closed: save, remove, Undo, and a removal the undo time commits. It leaves the item
+// unsaved, as it found it, because the Orders wishlist shows its development rows only while the builder has no real saves. The
+// undo time is six seconds, so this test waits for it twice and takes about 25 seconds.
+test("a wishlist save, a removal with Undo, and a removal the undo time commits, all with ordering closed", async ({ page }) => {
+  test.setTimeout(120000);
+  const name = "Raspberry Pi 5, 8GB";
+  const save = `Save to wishlist: ${name}`;
+  const remove = `Remove from wishlist: ${name}`;
+  const undo = `Undo removing ${name}`;
+  const button = (label: string) => page.getByRole("button", { name: label, exact: true }).first();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`${SHOP}?q=raspberry`);
+  await expect(button(save)).toBeVisible({ timeout: 30000 });
+  try {
+    await button(save).click();
+    await expect(button(remove)).toBeVisible({ timeout: 15000 });
+    await expect(page.getByRole("link", { name: /^Saved \d+$/ })).not.toHaveText("Saved 0");
+
+    // Remove shows Removed. with Undo. Undo keeps the item saved, and nothing is sent, so it is still saved after the window.
+    await button(remove).click();
+    await expect(page.locator('.pf-wish[data-state="removed"]').first()).toContainText("Removed.");
+    await button(undo).click();
+    await expect(button(remove)).toBeVisible();
+    await page.waitForTimeout(6500);
+    await page.reload();
+    await expect(button(remove)).toBeVisible({ timeout: 30000 });
+
+    // Remove again and let the undo time run out: the removal is sent, and the button says Save again.
+    await button(remove).click();
+    await expect(button(undo)).toBeVisible();
+    // The button shows the target words (aria-disabled) while the removal is sent, so wait until the server has answered.
+    await expect(button(save)).toBeVisible({ timeout: 15000 });
+    await expect(button(save)).not.toHaveAttribute("aria-disabled", "true", { timeout: 15000 });
+    await page.reload();
+    await expect(button(save)).toBeVisible({ timeout: 30000 });
+  } finally {
+    // A failed step must not leave the item saved for the next test.
+    await page.goto(`${SHOP}?q=raspberry`);
+    await expect(button(save).or(button(remove))).toBeVisible({ timeout: 30000 });
+    if ((await button(remove).count()) > 0) {
+      await button(remove).click();
+      await expect(button(save)).toBeVisible({ timeout: 15000 });
+      await expect(button(save)).not.toHaveAttribute("aria-disabled", "true", { timeout: 15000 });
+    }
+  }
+});
+
 const SHOTS = "C:/Users/jerem/AppData/Local/Temp/loadout-shots";
 for (const [width, height] of [
   [1440, 900],
@@ -422,7 +472,7 @@ for (const [width, height] of [
       await page.addInitScript((theme) => localStorage.setItem("loadout-theme", theme), scheme);
       for (const path of [SHOP, `${SHOP}?tag=hardware`, `${SHOP}/oscilloscope`]) {
         await page.goto(path);
-        await expect(page.getByRole("link", { name: "Back to Shop" }).or(page.getByLabel("Search the shop"))).toBeVisible({ timeout: 30000 });
+        await expect(page.getByRole("link", { name: "Back to Shop" }).or(page.getByLabel("Find", { exact: true }))).toBeVisible({ timeout: 30000 });
         const result = await new AxeBuilder({ page }).withTags(TAGS).analyze();
         expect(result.violations.map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target.join(" ")).join(", ")}`), path).toEqual([]);
       }

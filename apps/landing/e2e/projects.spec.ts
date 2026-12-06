@@ -47,7 +47,7 @@ test("the dashed New project tile is the last tile and the card follows the Stas
     await expect(card).not.toContainText("Pinned");
     await expect(card).not.toContainText("Private until approved");
     await expect(page.getByText("Only approved projects are public")).toHaveCount(0);
-    // The page is the title and the cards: no lead line and no hours strip.
+    // The page is the title, one line of copy and the cards: no filters or tabs and no hours strip.
     await expect(page.getByText("Hours approved")).toHaveCount(0);
     await expect(page.getByRole("list", { name: "Your projects by status" })).toHaveCount(0);
     await expect(card.locator(".pf-cover-mark")).toHaveCount(0);

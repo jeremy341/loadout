@@ -20,9 +20,9 @@ html .pf .pf-id { max-width: var(--pf-wide); }
 
 /* ---- Board controls ---- */
 .pf .pf-id-tools { display: flex; flex-wrap: wrap; align-items: start; gap: var(--pf-space-3) var(--pf-space-4); min-width: 0; }
-.pf .pf-id-discovery { display: flex; flex: 1 1 32ch; flex-wrap: wrap; align-items: start; gap: var(--pf-space-3); min-width: 0; }
-.pf .pf-id-search { flex: 1 1 14ch; min-width: 0; margin: 0; }
-.pf .pf-id-search .ui-input { width: 100%; min-width: 0; }
+/* The find line (FindLine, with the order select) takes its own row; the status tabs and Share idea sit on the row under it. */
+.pf .pf-id-discovery { flex: 1 1 100%; min-width: 0; }
+.pf .pf-id-discovery .ui-find { margin-bottom: 0; }
 .pf .pf-id-action { min-width: 0; max-width: 100%; margin-inline-start: auto; }
 html .pf .pf-id .pf-id-tabs[data-kind][data-kind] { margin: 0; }
 html .pf .pf-id .pf-id-tabs[data-kind][data-kind] .ui-tabs-list { gap: var(--pf-space-2); }
@@ -118,7 +118,6 @@ html .pf .pf-id.pf-id-detail { max-width: var(--pf-narrow); }
 .pf .pf-id-tools[data-empty] .pf-id-share { justify-items: center; }
 @media (max-width: 639px) {
   .pf .pf-id-tools { justify-content: space-between; }
-  .pf .pf-id-discovery { flex-basis: 100%; }
   .pf .pf-id-action { margin-inline-start: 0; }
   html .pf .pf-id .pf-id-status[data-kind][data-kind] .ui-tabs-list { gap: var(--pf-space-1); }
   html .pf .pf-id .pf-id-status[data-kind][data-kind] .ui-tab { padding-inline: var(--pf-space-2); }

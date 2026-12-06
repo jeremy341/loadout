@@ -64,6 +64,12 @@ describe("other rules", () => {
     expect(count(TSX, "const tick = () => requestAnimationFrame(tick);", "ambient-motion")).toBe(1);
     expect(count("components/brand/Koi.tsx", "<canvas ref={r} />", "ambient-motion")).toBe(0);
   });
+  test("the 3D creation pencil is the only exempt file outside brand", () => {
+    const frame = "const tick = () => requestAnimationFrame(tick);";
+    expect(count("components/effects/creation/pencil-scene.ts", frame, "ambient-motion")).toBe(0);
+    expect(count("components/effects/creation/CreationSlip.tsx", frame, "ambient-motion")).toBe(1);
+    expect(count("components/effects/creation/other-scene.ts", frame, "ambient-motion")).toBe(1);
+  });
   test("status colours name a literal in an error or success context", () => {
     expect(count(CSS, ".pf-error { color: #f00 }", "status-colour")).toBe(1);
     expect(count(CSS, ".pf-error { color: var(--pf-err) }", "status-colour")).toBe(0);

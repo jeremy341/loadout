@@ -61,7 +61,7 @@ export function NotificationsList({ initialItems, initialCursor }: Readonly<{ in
   }
 
   if (items.length === 0) {
-    return <Panel title="Nothing yet" as="h3"><p>Kudos, follows, invites and ship results show up here.</p></Panel>;
+    return <Panel title="Nothing yet" className="pf-nt-empty"><p>Kudos, follows, invites and ship results show up here.</p></Panel>;
   }
 
   return (

@@ -2,14 +2,11 @@
    stylesheet for the whole feature. Tokens only. Cards are paper sheets with no lift; a card answers hover and focus by underlining its
    name and showing a direction arrow. The item page's photo is the theme's pf-z-sticker. Prices on cards are mono. Availability is a Status. */
 
-.pf .pf-shop-search { min-width: 0; }
-.pf .pf-shop-search-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-2) var(--pf-space-3); }
-.pf .pf-shop-search-row .ui-field { min-width: 0; margin: 0; gap: 0; }
-.pf .pf-shop-query { display: flex; align-items: center; gap: var(--pf-space-3); flex: 1 1 300px; min-width: 0; }
-.pf .pf-shop-search-row .pf-shop-field { flex: 1; }
-.pf .pf-shop-search-row .pf-shop-sort-field { flex: 0 1 calc(160px * var(--reading-scale, 1)); }
-.pf .pf-shop-search-row .ui-btn { flex: none; }
-.pf .pf-shop-search-row .pf-filter-toggle { flex: 0 1 auto; }
+/* The find line is FindLine (box, Search, the Saved link); its row wraps as it needs to. Sort is a PaperSelect; "Affordable only" is a link. */
+.pf .pf-shop-find { min-width: 0; }
+.pf .pf-shop-sort { flex: 0 0 auto; }
+.pf .pf-shop-find .pf-filter-toggle { flex: 0 1 auto; }
+.pf .pf-shop-find .ui-find-saved { flex: none; white-space: nowrap; }
 .pf .pf-shop-chips { margin: 0; }
 .pf .pf-shop-controls { display: grid; gap: var(--pf-space-2); min-width: 0; }
 
@@ -25,16 +22,10 @@
 .pf .pf-shop-swatch { flex: none; display: inline-block; width: 10px; height: 10px; background: var(--tk); }
 @media (max-width: 639px) {
   .pf .pf-shop-wide > .pf-rows { gap: var(--pf-space-4); }
+  /* The rows already space the find line; its own margin would push the first products below the first screen. */
+  .pf .pf-shop-find.ui-find { margin-bottom: 0; }
   .pf .pf-shop-legend-label { display: none; }
-  .pf .pf-shop-query { grid-column: 1 / -1; }
-  .pf .pf-shop-search-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
-  .pf .pf-shop-search-row .pf-shop-sort-field { grid-column: 1 / -1; }
-  .pf .pf-shop-search-row .pf-filter-toggle { grid-column: 1 / -1; justify-self: start; }
   .pf .pf-shop-discounts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; gap: 0 var(--pf-space-2); }
-}
-@media (min-width: 370px) and (max-width: 639px) {
-  .pf .pf-shop-search-row .pf-shop-sort-field { grid-column: 1; }
-  .pf .pf-shop-search-row .pf-filter-toggle { grid-column: 2; }
 }
 
 /* ---- Rails: a ruled head and a strip of cards ---- */
@@ -136,6 +127,17 @@
 html:not([data-display-theme="light"]) .pf .pf-shop-logo-dark img { filter: invert(1); }
 html[data-display-theme="light"] .pf .pf-shop-logo-light img { filter: invert(1); }
 
+/* ---- Wishlist control: a real button with words, under the card link or under the order button ---- */
+.pf .pf-wish { display: grid; gap: var(--pf-space-1); min-width: 0; }
+.pf .pf-wish-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-2) var(--pf-space-3); min-width: 0; }
+.pf .pf-wish-button { min-height: var(--pf-control); height: auto; max-width: 100%; white-space: normal; text-align: left; }
+.pf .pf-wish-star { flex: none; width: 12px; height: 12px; }
+.pf .pf-wish-note { color: var(--pf-mut); font: 400 var(--pf-text-14)/1.4 var(--pf-font-ui); }
+.pf .pf-wish-error { margin: 0; color: var(--pf-err); font: 400 var(--pf-text-14)/1.4 var(--pf-font-ui); }
+.pf .pf-shop-card .pf-shop-wish { padding: 0 var(--pf-space-2) var(--pf-space-2); }
+.pf .pf-shop-buy .pf-shop-wish { width: 100%; }
+.pf .pf-shop-buy .pf-wish-button { width: 100%; justify-content: center; }
+
 /* ---- All items ---- */
 .pf .pf-shop-all-head { margin: 0; }
 .pf .pf-shop-all .pf-shop-count { margin: 0; color: var(--pf-mut); font: 400 var(--pf-text-14) var(--pf-font-mono); font-variant-numeric: tabular-nums; }
@@ -160,14 +162,8 @@ html[data-display-theme="light"] .pf .pf-shop-logo-light img { filter: invert(1)
   html[data-reading-size="150"] .pf .pf-shop-grid { grid-template-columns: minmax(0, 1fr); }
   html[data-reading-size="200"] .pf .pf-shop-strip > li,
   html[data-reading-size="150"] .pf .pf-shop-strip > li { flex-basis: 85%; }
-  html[data-reading-size="200"] .pf .pf-shop-search-row,
-  html[data-reading-size="150"] .pf .pf-shop-search-row { grid-template-columns: minmax(0, 1fr); }
-  html[data-reading-size="200"] .pf .pf-shop-search-row > *,
-  html[data-reading-size="150"] .pf .pf-shop-search-row > * { grid-column: 1; }
-  html[data-reading-size="200"] .pf .pf-shop-query,
-  html[data-reading-size="150"] .pf .pf-shop-query { flex-direction: column; align-items: stretch; }
-  html[data-reading-size="200"] .pf .pf-shop-search-row .ui-btn,
-  html[data-reading-size="150"] .pf .pf-shop-search-row .ui-btn { align-self: flex-start; }
+  html[data-reading-size="200"] .pf .pf-shop-find .ui-find-row > *,
+  html[data-reading-size="150"] .pf .pf-shop-find .ui-find-row > * { flex: 1 1 100%; }
 }
 
 /* ---- Item page ---- */

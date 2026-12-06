@@ -86,7 +86,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
       { href: "/reports", label: "Reports", requires: "owner", words: "flagged" },
       { href: "/violations", label: "Violations", requires: "owner", words: "warnings rules" },
       { href: "/bans", label: "Bans", requires: "owner" },
-      { href: "/ideas", label: "Ideas", requires: "owner", words: "suggestions" },
+      { href: "/ideas", label: "Ideas", requires: "owner" },
     ],
   },
   {

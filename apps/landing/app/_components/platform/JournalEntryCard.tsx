@@ -1,10 +1,12 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { JournalTape } from "@/components/effects/tape/JournalTape";
 import { Panel } from "@/components/ui/Panel";
 import { relativeTime } from "@/lib/platform/explore-feed";
 import { mediaUrl } from "@/lib/platform/media-url";
 import type { PreviewEntry } from "@/lib/platform/journal-writer";
 import { JournalMarkdown } from "./JournalMarkdown";
+import "./project-journal.css";
 import "./project-stasis.css";
 
 const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
@@ -24,8 +26,10 @@ export function JournalEntryCard({
   entry,
   handle,
   titleId,
+  justSaved = false,
+  arrivalEntryId,
   children,
-}: Readonly<{ entry: PreviewEntry; handle: string | null; titleId: string; children?: ReactNode }>) {
+}: Readonly<{ entry: PreviewEntry; handle: string | null; titleId: string; justSaved?: boolean; arrivalEntryId?: string; children?: ReactNode }>) {
   const when = new Date(entry.dateIso);
   return (
     <article className="pf-spp-entry" aria-labelledby={titleId}>
@@ -62,6 +66,7 @@ export function JournalEntryCard({
           </ul>
         ) : null}
       </Panel>
+      {arrivalEntryId !== undefined || justSaved ? <JournalTape justSaved={justSaved} arrivalEntryId={arrivalEntryId} /> : null}
     </article>
   );
 }

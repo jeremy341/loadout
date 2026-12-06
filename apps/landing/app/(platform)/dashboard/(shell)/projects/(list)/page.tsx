@@ -28,7 +28,7 @@ export default async function ProjectsPage({ searchParams }: Readonly<{ searchPa
 
   return (
     <>
-      <PageHeader title="Projects" />
+      <PageHeader title="Projects" lead="Every project you have started, newest first." />
 
       <ProjectInvites invites={invites} />
 

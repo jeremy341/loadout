@@ -1,0 +1,40 @@
+.pf .pf-submission-stamp {
+  position: relative;
+  display: block;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  margin-inline-start: var(--pf-space-1);
+  padding: var(--pf-space-1) var(--pf-space-3);
+  border: var(--pf-bw-2) solid currentColor;
+  color: var(--pf-paper-title);
+  font: 700 var(--pf-text-16)/1.2 var(--pf-font-display);
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+  transform: rotate(-4deg);
+  pointer-events: none;
+}
+
+.pf .pf-submission-stamp::before {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  border: var(--pf-bw-1) solid currentColor;
+  opacity: 0.55;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion-paused="true"]) .pf .pf-submission-stamp[data-press] {
+    animation: pf-submission-press 320ms var(--pf-ease);
+  }
+}
+
+@keyframes pf-submission-press {
+  from {
+    transform: translateY(-8px) rotate(-4deg) scale(1.06);
+    opacity: 0.72;
+  }
+  to {
+    transform: rotate(-4deg);
+    opacity: 1;
+  }
+}

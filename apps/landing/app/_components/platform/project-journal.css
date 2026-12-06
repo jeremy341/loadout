@@ -2,6 +2,14 @@
 
 .pf .pf-journal { display: grid; gap: var(--pf-space-4); min-width: 0; }
 .pf .pf-journal > .ui-panel { margin: 0; }
+.pf .pf-spp-entry > .pf-journal-tape { display: none; }
+.pf .pf-journal article.pf-spp-entry { position: relative; }
+.pf .pf-journal .pf-spp-entry > .pf-journal-tape {
+  display: block;
+  position: absolute;
+  inset-block-start: calc(-1 * var(--pf-space-1));
+  inset-inline-end: var(--pf-space-3);
+}
 .pf .pf-journal-total { margin: 0; font: 400 var(--pf-text-14) var(--pf-font-mono); color: var(--pf-mut); }
 .pf .pf-journal-note { margin: 0 0 12px; max-width: 70ch; }
 .pf .pf-journal-due { margin: 0 0 14px; padding: 10px 12px; border: 1px solid var(--pf-link); font-size: var(--pf-text-14); }

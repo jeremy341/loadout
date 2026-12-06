@@ -1,8 +1,8 @@
 // The Community section: the pure rules and fixtures for the pages under /dashboard/community. The parts that are stored read
 // the database through lib/platform/community-data.ts: goals (CommunityGoal rows, staff-written figures), news (News rows,
 // staff-authored), events (Event rows, with a live RSVP count from EventRsvp) and the leaderboard (the same nightly snapshot
-// the /api/v1 leaderboards/hours endpoint serves). The era strip and the idea board and Show & Tell are still proposed
-// content, and their fixtures stay here and say so on the pages. The reviewer fulfilment fixture (lib/reviewer/fulfilment.ts)
+// the /api/v1 leaderboards/hours endpoint serves). The era strip and Show & Tell are still proposed content, and their
+// fixtures stay here; the pages carry no sample labels (owner decision). The reviewer fulfilment fixture (lib/reviewer/fulfilment.ts)
 // still borrows BUILDERS, the invented team. The rules come from plans/11 (Community Eras), plans/02 (no shop suggestions or
 // voting, no permanent discounts for rank) and plans/proposals/future-platform-ui.md (no endless feed, no reposts).
 
@@ -12,12 +12,11 @@ const first = (value: string | string[] | undefined): string => (Array.isArray(v
 
 export const COMMUNITY_HOME = "/dashboard/community";
 
-// The four tabs of the Community section. Suggestions keeps the address /ideas; only its label changed.
+// The three tabs of the Community section. Ideas live on their own board (/dashboard/ideas), linked from This Era.
 export const COMMUNITY_TABS: readonly { href: string; label: string }[] = [
   { href: COMMUNITY_HOME, label: "This Era" },
   { href: `${COMMUNITY_HOME}/events`, label: "Events" },
   { href: `${COMMUNITY_HOME}/leaderboard`, label: "Leaderboard" },
-  { href: `${COMMUNITY_HOME}/ideas`, label: "Suggestions" },
 ];
 
 // Every Community page and the tab it highlights. A segment written "[id]" matches any one segment (a detail page). Query strings
@@ -30,8 +29,6 @@ const COMMUNITY_PAGE_TABS: readonly { page: string; tab: string }[] = [
   { page: `${COMMUNITY_HOME}/events/[id]`, tab: `${COMMUNITY_HOME}/events` },
   { page: `${COMMUNITY_HOME}/show-and-tell/[id]`, tab: `${COMMUNITY_HOME}/events` },
   { page: `${COMMUNITY_HOME}/leaderboard`, tab: `${COMMUNITY_HOME}/leaderboard` },
-  { page: `${COMMUNITY_HOME}/ideas`, tab: `${COMMUNITY_HOME}/ideas` },
-  { page: `${COMMUNITY_HOME}/ideas/[id]`, tab: `${COMMUNITY_HOME}/ideas` },
 ];
 
 // The tab a Community address highlights, or null when no Community page lives at that address.
@@ -52,26 +49,19 @@ export function isCommunityTabCurrent(pathname: string, href: string): boolean {
 
 // ---- Community Era (plan 11) ----
 // The sequence of Eras and the four objectives are an example, not a launch order. The real Era Point calculation is not built,
-// so the Overview reads a typed SAMPLE_ERA state (owner-approved sample numbers for the closed beta); the pages label it once.
+// so This Era reads a typed SAMPLE_ERA state (owner-approved sample numbers for the closed beta).
 // The rules the pages state come from the owner's Era decisions:
 //   - Era Points are one community total. A project adds Era Points equal to its approved hours, only at final approval, and
 //     they belong to the Era that is current then; they never carry into the next Era.
-//   - Each Era has one fixed threshold and stays open at least 14 days. Threshold met plus 14 days is READY TO ADVANCE, and
-//     the owner confirms the advance. Nothing advances on a timer.
+//   - Each Era has one fixed threshold (the goal). Once it is hit the Era is READY TO ADVANCE, and the owner advances it
+//     whenever they choose. There is no minimum number of days, and nothing advances on its own (owner, 5 December 2026).
 //   - A finished Era keeps the total it had when it closed. A ban removes that builder's points from the current Era.
 //   - A project marked as an Era project (a checkbox on submit) earns +10% of its approved Ore, once, at final approval.
 export const ERA_RULES_HREF = "/docs/eras";
 export const COMMUNITY_ERAS = ["Steam", "Electrification", "Computing", "Networks", "Acceleration"] as const;
 export const ERA_PREVIEW_INDEX = 1;
-export const ERA_MIN_DAYS = 14;
 export const ERA_BONUS_PERCENT = 10;
 export const ERA_OBJECTIVES = ["Measure", "Control", "Automate", "Optimize"] as const;
-
-export type EraStage = { name: string; state: "earlier" | "current" | "later" };
-
-export function eraStages(currentIndex: number = ERA_PREVIEW_INDEX): EraStage[] {
-  return COMMUNITY_ERAS.map((name, index) => ({ name, state: index < currentIndex ? "earlier" : index === currentIndex ? "current" : "later" }));
-}
 
 export type EraState = {
   // Index into COMMUNITY_ERAS.
@@ -81,16 +71,12 @@ export type EraState = {
   points: number;
   // The one fixed threshold the owner set for this Era.
   threshold: number;
-  daysOpen: number;
-  minDays: number;
-  // Threshold met and the minimum days passed. The owner still confirms the advance.
+  // The threshold is met. The owner still advances the Era.
   ready: boolean;
-  // The total the previous Era had when it closed, or null for the first Era.
-  previousClosedPoints: number | null;
 };
 
-export function isEraReady(input: Pick<EraState, "points" | "threshold" | "daysOpen" | "minDays">): boolean {
-  return input.threshold > 0 && input.points >= input.threshold && input.daysOpen >= input.minDays;
+export function isEraReady(input: Pick<EraState, "points" | "threshold">): boolean {
+  return input.threshold > 0 && input.points >= input.threshold;
 }
 
 export function makeEraState(input: Omit<EraState, "name" | "ready">): EraState {
@@ -103,80 +89,49 @@ export const SAMPLE_ERA: EraState = makeEraState({
   stageIndex: ERA_PREVIEW_INDEX,
   points: 1240,
   threshold: 2000,
-  daysOpen: 9,
-  minDays: ERA_MIN_DAYS,
-  previousClosedPoints: 1815,
 });
 
-export type EraProgressStatus = "building" | "threshold-met" | "days-passed" | "ready";
+export type EraProgressStatus = "building" | "ready";
 
 export type EraProgress = {
   percent: number;
   pointsText: string;
   remaining: number;
-  daysOpen: number;
-  daysCapped: number;
-  daysLeft: number;
   status: EraProgressStatus;
   statusLabel: string;
   statusText: string;
-  // Prior, current and next stage names; null at either end of the sequence.
-  previous: string | null;
   current: string;
-  next: string | null;
-  stageNumber: number;
-  stageCount: number;
 };
 
 export const formatEraNumber = (value: number): string => Math.max(0, Math.round(value)).toLocaleString("en-GB");
-const plural = (count: number, word: string): string => `${count} ${word}${count === 1 ? "" : "s"}`;
 
 // Everything the Overview prints about the Era, derived from one state. The percentage is whole and rounded down, so the bar
 // never reads 100% before the threshold is met (goalPercent). READY TO ADVANCE only means the owner may confirm now.
 export function eraProgress(state: EraState): EraProgress {
   const percent = goalPercent(state.points, state.threshold);
   const remaining = Math.max(0, state.threshold - state.points);
-  const daysOpen = Math.max(0, Math.floor(state.daysOpen));
-  const daysLeft = Math.max(0, state.minDays - daysOpen);
-  const thresholdMet = state.threshold > 0 && state.points >= state.threshold;
-  const daysMet = daysLeft === 0;
-  let status: EraProgressStatus;
-  let statusLabel: string;
-  let statusText: string;
-  if (thresholdMet && daysMet) {
-    status = "ready";
-    statusLabel = "Ready to advance";
-    statusText = "The threshold is met and the Era has been open long enough. The owner confirms the advance; it does not happen on a timer.";
-  } else if (thresholdMet) {
-    status = "threshold-met";
-    statusLabel = "Threshold met";
-    statusText = `${plural(daysLeft, "more day")} until the Era has been open ${state.minDays} days. Then it is ready to advance, and the owner confirms.`;
-  } else if (daysMet) {
-    status = "days-passed";
-    statusLabel = "Building";
-    statusText = `${formatEraNumber(remaining)} more Era Points to reach the threshold. The ${state.minDays} days have passed, so the owner can confirm the advance once it is met.`;
-  } else {
-    status = "building";
-    statusLabel = "Building";
-    statusText = `${formatEraNumber(remaining)} more Era Points and ${plural(daysLeft, "more day")} before this Era can advance. The owner confirms the advance.`;
-  }
+  const ready = isEraReady(state);
+  const status: EraProgressStatus = ready ? "ready" : "building";
+  const statusLabel = ready ? "Ready to advance" : "Building";
+  const statusText = ready
+    ? "The goal is hit. The owner advances the Era when they choose; it does not happen on a timer."
+    : `${formatEraNumber(remaining)} more to hit the goal`;
   return {
     percent,
     pointsText: `${formatEraNumber(state.points)} of ${formatEraNumber(state.threshold)} Era Points`,
     remaining,
-    daysOpen,
-    daysCapped: Math.min(daysOpen, state.minDays),
-    daysLeft,
     status,
     statusLabel,
     statusText,
-    previous: state.stageIndex > 0 ? (COMMUNITY_ERAS[state.stageIndex - 1] ?? null) : null,
     current: state.name,
-    next: COMMUNITY_ERAS[state.stageIndex + 1] ?? null,
-    stageNumber: state.stageIndex + 1,
-    stageCount: COMMUNITY_ERAS.length,
   };
 }
+
+// One approved hour is one Era Point, counted in whole points per project.
+export const eraPointsFromMinutes = (minutes: number): number => Math.max(0, Math.floor(minutes / 60));
+
+// The goal that repeats the Era meter. This Era leaves it out of Shared goals, so the same figure is not shown twice.
+export const ERA_GOAL_KEY = "era-threshold";
 
 // The Era in one short line, for the slim banner on the other Community pages.
 export function eraBannerText(state: EraState = SAMPLE_ERA): string {
@@ -259,125 +214,6 @@ export function visibleSnapshotRows(
 // Depth is 1 m per approved hour. All time it is the depth reached; in a week it is the depth gained.
 export function depthLabel(range: LeaderboardRange, approvedHours: number): string {
   return range === "week" ? `${Math.max(0, Math.floor(approvedHours))} M deeper` : formatDepth(approvedHours);
-}
-
-// ---- Ideas ----
-// The board is for program and platform ideas. Shop suggestions and voting are excluded by plan 02, so no idea here is about
-// the catalog and the page says that ideas cannot be shop requests.
-export const IDEA_STATUSES = ["Open", "Planned", "Built", "Declined"] as const;
-export type IdeaStatus = (typeof IDEA_STATUSES)[number];
-export const IDEA_SORTS = ["top", "newest"] as const;
-export type IdeaSort = (typeof IDEA_SORTS)[number];
-export const IDEA_SORT_LABELS: Record<IdeaSort, string> = { top: "Most votes", newest: "Newest" };
-
-export type Idea = {
-  id: string;
-  title: string;
-  summary: string;
-  body: string;
-  handle: string;
-  status: IdeaStatus;
-  votes: number;
-  // 1 is the newest. The fixtures carry no dates.
-  recency: number;
-  // The team's reply, for an idea that is not open.
-  note?: string;
-};
-
-export const IDEAS: readonly Idea[] = [
-  {
-    id: "pin-a-project",
-    title: "Pin one project to your profile",
-    summary: "Choose the project you are proudest of and keep it at the top.",
-    body: "Builders with many projects end up with the best one buried. One pinned project would be the first thing another builder sees.",
-    handle: "solderbee",
-    status: "Open",
-    votes: 18,
-    recency: 1,
-  },
-  {
-    id: "parts-checklist",
-    title: "A parts checklist for Hardware journals",
-    summary: "A template for listing parts and what each one is for.",
-    body: "Hardware journals repeat the same list of parts, links and substitutions. A template would make the list quick to write and easy to read.",
-    handle: "tinwren",
-    status: "Open",
-    votes: 24,
-    recency: 2,
-  },
-  {
-    id: "random-project",
-    title: "A random project button on Explore",
-    summary: "Open any approved project when you do not know what to search for.",
-    body: "Search needs a word to start from. A single button that opens a random approved project would help someone browse.",
-    handle: "nullwisp",
-    status: "Open",
-    votes: 17,
-    recency: 3,
-  },
-  {
-    id: "peer-scores",
-    title: "Peer scores on every project",
-    summary: "Let builders score each other's projects.",
-    body: "A score from other builders would show which projects people like best.",
-    handle: "picopilgrim",
-    status: "Declined",
-    votes: 6,
-    recency: 5,
-    note: "LOADOUT has no peer review and no scores. A reviewer writes an accept or reject reason against the four quality dimensions.",
-  },
-  {
-    id: "depth-in-metres",
-    title: "Show hours as metres of depth",
-    summary: "Turn approved hours into a depth you can watch grow.",
-    body: "A number of hours is easy to ignore. A depth in metres makes progress feel like going somewhere.",
-    handle: "mothvector",
-    status: "Built",
-    votes: 17,
-    recency: 6,
-    note: "Depth is approved hours in metres, one metre for each hour. It is on your profile.",
-  },
-];
-
-export type IdeasQuery = { status: IdeaStatus | null; sort: IdeaSort };
-
-export function parseIdeasQuery(raw: { status?: string | string[]; sort?: string | string[] }): IdeasQuery {
-  const status = first(raw.status);
-  const sort = first(raw.sort);
-  return {
-    status: IDEA_STATUSES.find((item) => item.toLowerCase() === status) ?? null,
-    sort: sort === "newest" ? "newest" : "top",
-  };
-}
-
-export function ideasHref(query: IdeasQuery): string {
-  const params = new URLSearchParams();
-  if (query.status) params.set("status", query.status.toLowerCase());
-  if (query.sort !== "top") params.set("sort", query.sort);
-  const text = params.toString();
-  return text ? `${COMMUNITY_HOME}/ideas?${text}` : `${COMMUNITY_HOME}/ideas`;
-}
-
-export function filterIdeas(ideas: readonly Idea[], status: IdeaStatus | null): Idea[] {
-  return ideas.filter((idea) => status === null || idea.status === status);
-}
-
-// Most votes first, equal votes by the newer idea; "newest" is by recency alone.
-export function sortIdeas(ideas: readonly Idea[], sort: IdeaSort): Idea[] {
-  const list = [...ideas];
-  return sort === "newest" ? list.sort((a, b) => a.recency - b.recency) : list.sort((a, b) => b.votes - a.votes || a.recency - b.recency);
-}
-
-// The Overview preview: the best ideas still in play, so a declined idea never headlines.
-export function topIdeas(count: number, ideas: readonly Idea[] = IDEAS): Idea[] {
-  return sortIdeas(
-    ideas.filter((idea) => idea.status !== "Declined"),
-    "top",
-  ).slice(0, count);
-}
-
-export function findIdea(id: string): Idea | undefined {
-  return IDEAS.find((idea) => idea.id === id);
 }
 
 // ---- Show & Tell ----
@@ -498,7 +334,7 @@ export const GOALS: readonly Goal[] = [
   {
     id: "era-threshold",
     title: "Meet the Era threshold",
-    text: "Era Points from every finally approved project count toward the current Era. When the threshold is met and the Era has been open 14 days, it is ready to advance and the owner confirms.",
+    text: "Era Points from every finally approved project count toward the current Era. Once the goal is hit, the owner advances the Era whenever they choose.",
     unit: "Era Points",
     value: 1240,
     target: 2000,

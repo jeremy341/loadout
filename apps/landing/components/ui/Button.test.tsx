@@ -1,7 +1,7 @@
 import { describe, expect, spyOn, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ActionBar, countPrimary } from "./ActionBar";
-import { Button } from "./Button";
+import { Button, ToggleButton } from "./Button";
 import { IconButton } from "./IconButton";
 
 const html = (node: React.ReactElement) => renderToStaticMarkup(node);
@@ -17,7 +17,7 @@ describe("Button", () => {
   });
 
   test("carries every variant and size as data attributes", () => {
-    for (const variant of ["primary", "secondary", "ghost", "danger"] as const) {
+    for (const variant of ["primary", "secondary", "text", "ghost", "danger"] as const) {
       expect(html(<Button variant={variant}>x</Button>)).toContain(`data-variant="${variant}"`);
     }
     expect(html(<Button size="lg">x</Button>)).toContain('data-size="lg"');
@@ -92,6 +92,34 @@ describe("IconButton", () => {
     // @ts-expect-error an icon button without a label must not type-check
     const missing = <IconButton icon="x" />;
     expect(missing).toBeDefined();
+  });
+});
+
+describe("ToggleButton", () => {
+  test("is a named button that says whether it is on", () => {
+    const off = html(<ToggleButton label="Save Tinyparse" pressed={false} icon={<span>off</span>} pressedIcon={<span>on</span>} />);
+    expect(off).toContain('type="button"');
+    expect(off).toContain('class="ui-btn ui-btn-icon ui-btn-toggle"');
+    expect(off).toContain('data-variant="toggle"');
+    expect(off).toContain('aria-label="Save Tinyparse"');
+    expect(off).toContain('aria-pressed="false"');
+    expect(off).toContain('aria-hidden="true"');
+    expect(off).toContain(">off<");
+    expect(off).not.toContain(">on<");
+  });
+
+  test("shows the on glyph when pressed, or keeps the one glyph when there is only one", () => {
+    const on = html(<ToggleButton label="Pin" pressed icon="o" pressedIcon={<span>filled</span>} />);
+    expect(on).toContain('aria-pressed="true"');
+    expect(on).toContain(">filled<");
+    expect(html(<ToggleButton label="Pin" pressed icon={<span>only</span>} />)).toContain(">only<");
+  });
+
+  test("passes through the caller's class and busy state", () => {
+    const out = html(<ToggleButton label="Pin" pressed={false} icon="o" className="mine" aria-disabled size="lg" />);
+    expect(out).toContain("ui-btn-toggle mine");
+    expect(out).toContain('aria-disabled="true"');
+    expect(out).toContain('data-size="lg"');
   });
 });
 

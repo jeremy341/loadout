@@ -1,13 +1,13 @@
-/* LOADOUT docs, laid out like the Pixl docs: a boxed sidebar of collapsible groups, hard 2px rules, block
-   shadows, square corners, Pixelify Sans headings and Poppins text. The colours are LOADOUT's own
-   (warm charcoal or beige, set by the same #theme switch as the homepage). */
+/* LOADOUT docs: a boxed sidebar of collapsible groups and square controls, beside an article laid out on the platform's cut paper
+   (one wavy sheet per H2 section) over an engineering-paper page. Pixelify Sans headings and IBM Plex Mono text at 16px, the platform's
+   own faces (the same as the dashboard). The colours are LOADOUT's own (warm charcoal or beige, set by the same #theme switch as the homepage). */
 .docs {
   --bg: #222627; --fg: #E9EBE7; --mut: #A7AEAB; --ac: #5E9EF4; --acf: #16191A; --hl: #6FC2BB;
   --ink: var(--fg); --dim: #B4BBB8; --panel: #2C3132; --panel-2: #373D3E; --stroke: #4A5254;
   --drop: 4px 4px 0 #0C0E0E; --drop-lg: 8px 8px 0 #0C0E0E;
   --sidebar: 300px; --ease: cubic-bezier(.22, 1, .36, 1);
   --logo-bg: var(--ac); --logo-fg: var(--acf); --logo-fill: var(--fg);
-  font-family: var(--font-poppins), system-ui, sans-serif;
+  font-family: var(--font-ui), monospace;
   line-height: 1.5;
   color: var(--ink);
 }
@@ -18,6 +18,58 @@
 }
 body:has(.docs) { background: #222627; }
 body:has(.docs #theme:checked) { background: #DDD3BF; }
+
+/* Paper stock for the public Docs. The names and values are the platform's (styles/platform/tokens.css), which are scoped to .pf and so
+   do not reach this page; Docs inside the platform shell use the originals. app/docs/paper-tokens.test.ts fails if the two drift. */
+.docs {
+  --pf-paper: #303536;
+  --pf-paper-sunk: #282d2e;
+  --pf-paper-title: #f1ae89;
+  --pf-paper-shadow: drop-shadow(3px 5px 3px rgb(0 0 0 / 36%));
+  --pf-paper-top: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 216 4'%3E%3Cpath d='M0 2 27 1 54 2.5 81 .4 108 1.4 135 3 162 1 189 2.7 216 2V4H0Z'/%3E%3C/svg%3E");
+  --pf-paper-bottom: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 216 4'%3E%3Cpath d='M0 2 27 3.8 54 2.5 81 1 108 2.6 135 1.8 162 3.5 189 1 216 2V0H0Z'/%3E%3C/svg%3E");
+  --pf-paper-left: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 216'%3E%3Cpath d='M2 0 1 27 2.8 54 .5 81 2 108 3.1 135 1.3 162 2.7 189 2 216H4V0Z'/%3E%3C/svg%3E");
+  --pf-paper-right: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 216'%3E%3Cpath d='M2 0 3.6 27 1.4 54 2.7 81 1 108 2.4 135 3.7 162 1.8 189 2 216H0V0Z'/%3E%3C/svg%3E");
+  --pf-page-top: #262a2b;
+  --pf-page-mid: #222627;
+  --pf-page-end: #1c2021;
+  --pf-page-glow: rgb(227 194 107 / 7%);
+  --pf-page-line: rgb(233 235 231 / 4.5%);
+  --pf-field-bd: #8A9391;
+}
+.docs:has(#theme:checked) {
+  --pf-paper: #fbf3e4;
+  --pf-paper-sunk: #eee5d5;
+  --pf-paper-title: #8a3413;
+  --pf-paper-shadow: drop-shadow(3px 5px 3px rgb(52 43 29 / 28%));
+  --pf-page-top: #e9dfc9;
+  --pf-page-mid: #ddd3bf;
+  --pf-page-end: #cfc4ac;
+  --pf-page-glow: rgb(227 194 107 / 38%);
+  --pf-page-line: rgb(26 23 20 / 5.5%);
+  --pf-field-bd: #6B6354;
+}
+/* Stronger contrast: the field edge takes the full ink, as on the platform. */
+html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .docs:has(#theme) { --pf-field-bd: var(--ink); }
+
+/* The page behind the sheets: a 24px grid, one soft glow and a top-to-bottom shade, fixed behind the public Docs and behind the Docs
+   inside the platform shell. */
+.docs, .pf:has(.docs-embedded) { isolation: isolate; }
+.pf:has(.docs-embedded) { background-image: none; }
+:is(.docs, .pf:has(.docs-embedded))::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    linear-gradient(var(--pf-page-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--pf-page-line) 1px, transparent 1px),
+    radial-gradient(60% 48% at 55% 46%, var(--pf-page-glow), transparent 72%),
+    linear-gradient(165deg, var(--pf-page-top), var(--pf-page-mid) 55%, var(--pf-page-end));
+  background-size: 24px 24px, 24px 24px, 100% 100%, 100% 100%;
+}
+html[data-hide-grid="true"] .docs::before { --pf-page-line: transparent; }
 
 /* Three columns (sidebar, article, "on this page"). Each column scrolls by itself, so the sheet fits the window. */
 .docs {
@@ -87,7 +139,7 @@ body:has(.docs #theme:checked) { background: #DDD3BF; }
 .docs-group { margin-top: 4px; }
 .docs-group summary {
   display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 9px 10px;
-  font-weight: 600; font-size: 13px; letter-spacing: 1.4px; text-transform: uppercase; color: var(--dim);
+  font-weight: 600; font-size: 14px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--ink);
   list-style: none; cursor: pointer; transition: color .13s, background .13s;
 }
 .docs-group summary::-webkit-details-marker { display: none; }
@@ -104,23 +156,36 @@ body:has(.docs #theme:checked) { background: #DDD3BF; }
   transition: color .13s, background .13s, border-color .13s, transform .12s;
 }
 .docs-nav .section-link:hover { color: var(--bg); background: var(--ink); border-color: var(--stroke); transform: translateX(3px); }
-.docs-nav .section-link.active { color: var(--acf); font-weight: 600; background: var(--ac); border-color: var(--stroke); }
-.docs-nav .section-link.active:hover { color: var(--acf); background: var(--ac); }
+/* The current guide: the dashboard's current-link style (heavier weight and a left rule), not a filled slab. */
+.docs-nav .section-link.active { color: var(--ink); font-weight: 600; background: transparent; border-color: transparent; border-left-color: var(--hl); }
+.docs-nav .section-link.active:hover { color: var(--ink); background: var(--panel-2); border-color: transparent; border-left-color: var(--hl); }
 .docs-nav-note { margin: 14px 0 0; padding: 12px 8px 0; color: var(--dim); font-size: 12px; line-height: 1.6; border-top: 2px solid var(--stroke); }
 .docs-navigation { display: block; }
 
-/* Search */
+/* Search: a quiet boxed field with the word Search inside it. Results show the page, the matching section and a short excerpt. */
 .docs-search { position: relative; margin: 0 6px 16px; }
-.docs-search-label { display: block; margin: 0 0 7px; font-size: 12px; font-weight: 600; color: var(--ink); }
-.docs-search input { width: 100%; min-height: 44px; padding: 10px 12px; font: inherit; font-size: 14px; color: var(--ink); background: var(--bg); border: 2px solid var(--stroke); border-radius: 0; }
+.docs-search-box { display: flex; align-items: stretch; background: var(--bg); border: 1px solid var(--pf-field-bd); }
+/* The field has no edge of its own, so the box draws its focus ring. */
+.docs-search-box:focus-within { outline: 2px solid var(--pf-focus, var(--ink)); outline-offset: 2px; }
+.docs-search .docs-search-box input { flex: 1; width: 100%; min-width: 0; min-height: 44px; padding: 8px 4px 8px 12px; font: inherit; font-size: 16px; color: var(--ink); background: transparent; border: 0; border-radius: 0; outline: 0; }
 .docs-search input::placeholder { color: var(--dim); opacity: 1; }
-.docs-search input:focus-visible { outline-offset: 0; border-color: var(--ink); }
+.docs-search-label { display: flex; align-items: center; flex: none; padding: 0 12px 0 8px; font-family: var(--font-pixel), monospace; font-size: 14px; font-weight: 600; color: var(--dim); cursor: text; }
 .docs-search-feedback { margin: 6px 0 0; font-size: 12px; line-height: 1.45; color: var(--dim); }
-.docs-search-retry { min-height: 40px; margin-top: 8px; padding: 7px 12px; font-family: var(--font-pixel), monospace; font-size: 14px; font-weight: 600; color: var(--acf); background: var(--ac); border: solid var(--stroke); border-width: 2px 4px 4px 2px; cursor: pointer; }
-.docs-search-results { position: absolute; top: 100%; left: 0; right: 0; z-index: 5; max-height: 42dvh; overflow: auto; margin: 6px 0 0; padding: 4px; list-style: none; background: var(--panel); border: 2px solid var(--stroke); box-shadow: var(--drop); }
-.docs-search-results a { display: flex; align-items: flex-start; min-height: 44px; padding: 9px; color: var(--ink); font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; text-decoration: none; border: 2px solid transparent; }
+/* The idle hint ("Search public guides by topic or heading.") is for screen readers only: the field's label says what it is for, and the
+   status line still shows loading, results and errors. The text stays in the DOM, so the field keeps its description. */
+.docs-search-idle { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.docs-search-retry { min-height: 44px; margin-top: 8px; padding: 7px 12px; font-family: var(--font-pixel), monospace; font-size: 14px; font-weight: 600; color: var(--ink); background: transparent; border: 1px solid var(--pf-field-bd); cursor: pointer; }
+.docs-search-retry:hover { background: var(--panel-2); }
+.docs-search-results { position: absolute; top: 100%; left: 0; right: 0; z-index: 5; max-height: 52dvh; overflow: auto; margin: 6px 0 0; padding: 4px; list-style: none; background: var(--panel); border: 2px solid var(--stroke); box-shadow: var(--drop); }
+.docs-search-results li + li { border-top: 1px solid var(--pf-field-bd); }
+.docs-search-results a { display: block; min-height: 44px; padding: 8px; color: var(--ink); font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; text-decoration: none; border: 2px solid transparent; }
 .docs-search-results a:hover, .docs-search-results a:focus-visible { color: var(--acf); background: var(--ac); border-color: var(--stroke); }
-.docs-search-results strong { font-weight: 600; }
+/* The list scrolls, so the focus ring is drawn inside each result where it cannot be cut off. */
+.docs .docs-search-results a:focus-visible, .pf .docs-side .docs-search-results a:focus-visible { outline-offset: -3px; }
+.docs-search-results strong { display: block; font-weight: 600; }
+.docs-search-hit-heading { display: block; font-size: 13px; }
+.docs-search-hit-excerpt { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; margin-top: 2px; font-size: 12px; color: var(--dim); }
+.docs-search-results a:is(:hover, :focus-visible) .docs-search-hit-excerpt { color: inherit; }
 
 /* On this page */
 .docs-toc { padding: 64px 18px 40px 6px; }
@@ -135,19 +200,39 @@ body:has(.docs #theme:checked) { background: #DDD3BF; }
 /* Article */
 .docs-main { padding: 46px 60px 100px; }
 /* The reading column sits in the middle of its space (owner, 3 Dec 2026). The text inside stays left aligned. */
-.doc { max-width: 760px; margin-inline: auto; overflow-wrap: break-word; }
-/* Spacing and dividers (2026-10-16): each section starts with a rule and room above it, so long pages read in blocks. */
+.doc { --doc-code-bg: #16161E; --doc-code-fg: #F5EED2; max-width: 760px; margin-inline: auto; overflow-wrap: break-word; }
 .eyebrow { display: inline-block; margin-bottom: 14px; padding: 3px 9px; font-family: var(--font-pixel), monospace; font-weight: 600; font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: var(--acf); background: var(--ac); border: 2px solid var(--stroke); }
 .doc h1 { margin: 0; font-family: var(--font-pixel), monospace; font-weight: 700; font-size: 46px; line-height: 1.1; letter-spacing: .2px; color: var(--ink); }
 .doc .lead { margin: 22px 0 36px; font-size: 19px; line-height: 1.6; color: var(--ink); }
 .docs-status { display: inline-block; margin-top: 4px; padding: 3px 9px; font-size: 12px; font-weight: 600; color: var(--ink); border: 2px solid var(--stroke); }
-.doc-content h2 { margin: 84px 0 16px; padding-top: 36px; border-top: 2px solid var(--stroke); font-family: var(--font-pixel), monospace; font-weight: 600; font-size: 30px; line-height: 1.2; letter-spacing: .2px; color: var(--ink); scroll-margin-top: 24px; }
+/* One sheet of cut paper per H2 section. The edge is drawn on a decorative layer, so text, links and focus rings stay whole. */
+.doc-sheet { position: relative; isolation: isolate; min-width: 0; margin: 0 0 24px; padding: 28px 32px 32px; filter: var(--pf-paper-shadow); }
+.doc-sheet::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--pf-paper);
+  mask:
+    var(--pf-paper-top) var(--pf-paper-phase, 0px) top / 216px 4px repeat-x,
+    var(--pf-paper-bottom) var(--pf-paper-phase, 0px) bottom / 216px 4px repeat-x,
+    var(--pf-paper-left) left var(--pf-paper-phase, 0px) / 4px 216px repeat-y,
+    var(--pf-paper-right) right var(--pf-paper-phase, 0px) / 4px 216px repeat-y,
+    linear-gradient(black, black) center / calc(100% - 6px) calc(100% - 6px) no-repeat;
+  /* The edge strips overlap at the corners and leave small square tips; trim them. */
+  clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
+}
+.doc-sheet:nth-of-type(even) { --pf-paper-phase: 61px; }
+.doc-sheet > :first-child { margin-top: 0; }
+.doc-sheet > :last-child { margin-bottom: 0; }
+/* The margin above the heading is the sheet's padding plus the scroll offset, so an anchor shows the sheet's top edge. */
+.doc-content h2 { margin: 0 0 16px; font-family: var(--font-pixel), monospace; font-weight: 600; font-size: 30px; line-height: 1.2; letter-spacing: .2px; color: var(--pf-paper-title); scroll-margin-top: 48px; }
 .doc-content h3 { margin: 30px 0 8px; font-family: var(--font-pixel), monospace; font-weight: 600; font-size: 14px; line-height: 1.3; letter-spacing: 1px; text-transform: uppercase; color: var(--dim); scroll-margin-top: 24px; }
 .doc-content p { margin: 20px 0; font-size: 16px; line-height: 1.75; color: var(--dim); }
-.doc-content > h2:first-child, .doc-content > .lead + h2 { margin-top: 56px; }
 .doc-content ul, .doc-content ol { margin: 15px 0; padding: 0; list-style: none; }
 .doc-content ol { counter-reset: doc-ol; }
-.doc-content li { position: relative; padding: 9px 0 9px 22px; font-size: 15.5px; line-height: 1.65; color: var(--dim); }
+.doc-content li { position: relative; padding: 9px 0 9px 22px; font-size: 16px; line-height: 1.65; color: var(--dim); }
 .doc-content ul > li::before { content: ""; position: absolute; left: 3px; top: 13px; width: 7px; height: 7px; background: var(--ac); border: 1px solid var(--stroke); }
 .doc-content ol > li { counter-increment: doc-ol; padding-left: 26px; }
 .doc-content ol > li::before { content: counter(doc-ol) "."; position: absolute; left: 0; top: 6px; font-family: var(--font-pixel), monospace; font-size: 13px; color: var(--ink); }
@@ -156,14 +241,18 @@ body:has(.docs #theme:checked) { background: #DDD3BF; }
 .doc-content a:hover { color: var(--acf); background: var(--ac); }
 .doc-content b, .doc-content strong { color: var(--ink); font-weight: 600; }
 .doc-content hr { border: 0; border-top: 2px solid var(--stroke); margin: 32px 0; }
-.doc-content :not(pre) > code { padding: 1px 6px; font-family: var(--font-mono-art), monospace; font-size: 14.5px; color: var(--ink); background: var(--panel-2); border: 1px solid var(--stroke); overflow-wrap: anywhere; }
-.doc-content pre { position: relative; max-width: 100%; margin: 18px 0; overflow: auto; padding: 16px 18px; font-family: var(--font-mono-art), monospace; font-size: 14px; line-height: 1.7; color: #F5EED2; background: #16161E; border: 2px solid var(--stroke); box-shadow: var(--drop); }
-.doc-content blockquote { margin: 22px 0; padding: 4px 18px; background: var(--panel); border: 2px solid var(--stroke); border-left: 8px solid var(--ac); box-shadow: var(--drop); }
+.doc-content :not(pre) > code { padding: 1px 6px; font-family: var(--font-ui), monospace; font-size: 14.5px; color: var(--ink); background: var(--pf-paper-sunk); border: 1px solid var(--stroke); overflow-wrap: anywhere; }
+/* Code stays dark in both themes, for contrast on paper. */
+.doc-content pre { position: relative; max-width: 100%; margin: 18px 0; overflow: auto; padding: 16px 18px; font-family: var(--font-ui), monospace; font-size: 14px; line-height: 1.7; color: var(--doc-code-fg); background: var(--doc-code-bg); border: 2px solid var(--stroke); box-shadow: var(--drop); }
+/* The platform styles bare code as a light chip; inside a block it takes the block's colours. */
+.doc-content pre code { padding: 0; font: inherit; color: inherit; background: none; border: 0; }
+.doc-content blockquote { margin: 22px 0; padding: 4px 18px; background: var(--pf-paper-sunk); border-left: 4px solid var(--ac); }
 .doc-content blockquote p { margin: 10px 0; color: var(--ink); }
-.doc-content table { width: 100%; table-layout: fixed; margin: 34px 0; border-collapse: collapse; font-size: 15px; background: var(--panel); border: 2px solid var(--stroke); box-shadow: var(--drop); }
-.doc-content th, .doc-content td { padding: 11px 16px; text-align: left; vertical-align: top; line-height: 1.5; overflow-wrap: anywhere; border-bottom: 2px solid var(--stroke); }
-.doc-content tr:last-child td { border-bottom: 0; }
-.doc-content th { font-family: var(--font-pixel), monospace; font-weight: 600; font-size: 15px; color: var(--ink); background: var(--panel-2); }
+/* Zebra rows, as on the platform sheets. */
+.doc-content table { width: 100%; table-layout: fixed; margin: 24px 0; border-collapse: collapse; font-size: 16px; }
+.doc-content th, .doc-content td { padding: 10px 12px; text-align: left; vertical-align: top; line-height: 1.5; overflow-wrap: anywhere; }
+.doc-content th { font-family: var(--font-pixel), monospace; font-weight: 600; font-size: 15px; color: var(--ink); border-bottom: 2px solid var(--stroke); }
+.doc-content tbody tr:nth-child(odd) { background: var(--pf-paper-sunk); }
 .doc-content td { color: var(--dim); }
 .doc-content img { max-width: 100%; height: auto; }
 
@@ -201,6 +290,7 @@ body:has(.docs #theme:checked) { background: #DDD3BF; }
   .docs-guides-close { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; color: var(--ink); background: var(--panel-2); border: solid var(--stroke); border-width: 2px 4px 4px 2px; cursor: pointer; }
   .docs-scrim { display: block; position: fixed; inset: 0; z-index: 29; padding: 0; border: 0; background: rgb(0 0 0 / .5); cursor: pointer; }
   .docs-back-button { display: flex; margin: 0 0 16px; }
+  a.docs-status { display: inline-flex; align-items: center; min-height: 44px; }
   .docs-main { padding: 28px 20px 176px; }
 }
 @media (prefers-reduced-motion: reduce) { .docs-guides, .docs-guides[data-open="true"] { transition: none; } }
@@ -213,24 +303,24 @@ body:has(.docs #theme:checked) { background: #DDD3BF; }
   .docs-inline-toc { display: block; margin: 18px 0 8px; background: var(--panel); border: 2px solid var(--stroke); box-shadow: none; }
   .docs-inline-toc summary { min-height: 44px; padding: 12px 14px; font-size: 14px; font-weight: 600; cursor: pointer; }
   .docs-inline-toc nav { display: grid; padding: 0 12px 12px; }
-  .docs-inline-toc a { min-height: 40px; padding: 10px 8px; font-size: 14px; color: var(--ink); text-decoration: none; border-top: 2px solid var(--stroke); }
+  .docs-inline-toc a { min-height: 44px; padding: 10px 8px; font-size: 14px; color: var(--ink); text-decoration: none; border-top: 2px solid var(--stroke); }
   .docs-inline-toc a.subheading { padding-left: 22px; }
 }
 @media (max-width: 560px) {
   .doc h1 { font-size: 38px; }
+  .docs-main { padding-inline: 16px; }
+  .doc-sheet { margin-bottom: 20px; padding: 20px 16px 24px; }
   .doc-content h2 { font-size: 26px; }
   .doc .lead { font-size: 17px; }
   /* Tables become one labelled block per row, so no word is broken inside a narrow cell. The roles are set by the renderer. */
-  .doc-content table { position: relative; display: block; margin: 24px 0; background: none; border: 0; box-shadow: none; }
+  .doc-content table { position: relative; display: block; margin: 20px 0; }
   .doc-content thead { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .doc-content tbody { display: block; }
-  .doc-content tr { display: block; margin: 0 0 14px; background: var(--panel); border: 2px solid var(--stroke); box-shadow: var(--drop); }
-  .doc-content td { display: block; padding: 9px 12px; font-size: 1em; overflow-wrap: break-word; border-bottom: 2px solid var(--stroke); }
-  .doc-content tr:last-child td { border-bottom: 2px solid var(--stroke); }
-  .doc-content td:last-child, .doc-content tr:last-child td:last-child { border-bottom: 0; }
-  .doc-content td:first-child { font-family: var(--font-pixel), monospace; font-weight: 600; color: var(--ink); background: var(--panel-2); }
+  .doc-content tr, .doc-content tbody tr:nth-child(odd) { display: block; margin: 0 0 12px; background: var(--pf-paper-sunk); }
+  .doc-content td { display: block; padding: 8px 12px; font-size: 1em; overflow-wrap: break-word; }
+  .doc-content td:first-child { font-family: var(--font-pixel), monospace; font-weight: 600; color: var(--ink); border-bottom: 1px solid var(--stroke); }
   .doc-content td[data-label]:not(:first-child)::before { content: attr(data-label); display: block; margin-bottom: 2px; font: 600 calc(12px * var(--reading-scale, 1))/1.4 var(--font-pixel), monospace; letter-spacing: .04em; text-transform: uppercase; color: var(--ink); }
-  .docs-search-results { max-height: 30dvh; }
+  .docs-search-results { max-height: 40dvh; }
   .doc-foot { grid-template-columns: 1fr; }
   .doc-foot .next { text-align: left; }
 }
@@ -268,4 +358,15 @@ body:has(.docs #theme:checked) { background: #DDD3BF; }
   .docs-guides-toggle::after { content: "Guides"; }
   .docs-guides-close::after { content: "Close"; }
   .docs :is(.tg, .docs-guides-toggle, .docs-guides-close) { border-color: ButtonText; }
+}
+
+/* Colour-vision and stronger-contrast choices: sheet headings follow the ink. */
+html:is([data-color-vision="protanopia"], [data-color-vision="deuteranopia"], [data-color-vision="tritanopia"], [data-color-vision="achromatopsia"], [data-strong-contrast="true"], [data-system-contrast="true"]) .docs .doc-content h2 { color: var(--ink); }
+/* Forced colours and stronger contrast drop the cut edge and the page layer for a plain outline. */
+html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .doc-sheet { filter: none; background: var(--pf-paper); border: 1px solid currentColor; }
+html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .doc-sheet::before,
+html:is([data-strong-contrast="true"], [data-system-contrast="true"]) :is(.docs, .pf:has(.docs-embedded))::before { content: none; }
+@media (forced-colors: active), (prefers-contrast: more), print {
+  .doc-sheet { filter: none; background: var(--pf-paper); border: 1px solid currentColor; }
+  .doc-sheet::before, :is(.docs, .pf:has(.docs-embedded))::before { content: none; }
 }

@@ -126,21 +126,20 @@ export function ideaVoteTotals(values: readonly number[]): IdeaVoteTotals {
 
 export type RankableIdea = { id: string; score: number; createdAt: Date; voteCount?: number };
 
+type Compare = (a: RankableIdea, b: RankableIdea) => number;
+
+// What each order looks at first. Ties, and the "new" order itself, fall to the newest and then the id.
+const FIRST_BY_SORT: Record<IdeaSort, Compare> = {
+  new: () => 0,
+  top: (a, b) => b.score - a.score,
+  controversial: (a, b) => (b.voteCount ?? 0) - (a.voteCount ?? 0) || Math.abs(a.score) - Math.abs(b.score),
+};
+const byNewest: Compare = (a, b) => b.createdAt.getTime() - a.createdAt.getTime();
+const byId: Compare = (a, b) => Number(a.id > b.id) - Number(a.id < b.id);
+
 export function rankIdeas<T extends RankableIdea>(ideas: readonly T[], sort: IdeaSort = "top"): T[] {
-  return [...ideas].sort((a, b) => {
-    if (sort === "new") {
-      if (b.createdAt.getTime() !== a.createdAt.getTime()) return b.createdAt.getTime() - a.createdAt.getTime();
-    } else if (sort === "controversial") {
-      const voteCount = (b.voteCount ?? 0) - (a.voteCount ?? 0);
-      if (voteCount !== 0) return voteCount;
-      const disagreement = Math.abs(a.score) - Math.abs(b.score);
-      if (disagreement !== 0) return disagreement;
-    } else if (b.score !== a.score) {
-      return b.score - a.score;
-    }
-    if (b.createdAt.getTime() !== a.createdAt.getTime()) return b.createdAt.getTime() - a.createdAt.getTime();
-    return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
-  });
+  const first = FIRST_BY_SORT[sort] ?? FIRST_BY_SORT.top;
+  return [...ideas].sort((a, b) => first(a, b) || byNewest(a, b) || byId(a, b));
 }
 
 export function canApply({

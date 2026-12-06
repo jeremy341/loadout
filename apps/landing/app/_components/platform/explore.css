@@ -2,22 +2,11 @@
    inset covers on hand-cut sheets, with title colour and a direction arrow on hover. The header, the Builders and
    Ideas tabs, the buttons, the empty states and the Status tags come from components/ui. Nothing here animates. */
 
+/* The find line (FindLine, PaperSelect) carries the search, the track and Saved. Clear is a text button in its row. */
 .pf .pf-explore-tools { min-width: 0; margin: 0; }
-.pf .pf-explore-form { display: flex; flex-wrap: wrap; align-items: start; gap: var(--pf-space-2) var(--pf-space-3); margin: 0; }
-.pf .pf-explore-search-row { display: flex; flex: 1 1 min(100%, 360px); flex-wrap: wrap; gap: var(--pf-space-2); min-width: 0; }
-.pf .pf-explore-field { display: flex; flex: 1 1 min(100%, 180px); gap: var(--pf-space-1); min-width: 0; }
-.pf .pf-explore-field .pf-explore-query { display: block; flex: 1; width: 0; min-width: 0; padding-inline: var(--pf-space-3); }
-.pf .pf-explore-field .pf-explore-query::-webkit-search-cancel-button { display: none; -webkit-appearance: none; }
-.pf .pf-explore-field .pf-explore-clear { flex: none; padding-inline: var(--pf-space-2); color: var(--pf-fg); text-decoration: underline; text-underline-offset: 4px; }
-.pf .pf-explore-track-field { flex: 0 1 auto; min-width: 0; max-width: 100%; margin: 0; gap: 0; }
-.pf .pf-explore-track-field .ui-field-label { margin: 0; }
-.pf .pf-explore-track-field select { width: auto; max-width: 100%; }
-.pf .pf-explore-help { max-width: 100%; color: var(--pf-mut); font-size: var(--pf-text-14); }
-.pf .pf-explore-help summary { min-height: var(--pf-control); align-content: center; cursor: pointer; padding-inline: var(--pf-space-2); }
-.pf .pf-explore-hint { max-width: 36ch; margin: var(--pf-space-2) 0 0; overflow-wrap: anywhere; }
-.pf .pf-explore-saved { color: var(--pf-fg); }
-.pf .pf-explore-saved[aria-current="page"] { color: var(--pf-link); }
-.pf .pf-explore-chip-count { font-family: var(--pf-font-mono); font-variant-numeric: tabular-nums; }
+.pf .pf-explore-tools .ui-find { margin-bottom: var(--pf-space-2); }
+.pf .pf-explore-track-select { flex: 0 1 auto; }
+.pf .pf-explore-hint { max-width: 60ch; margin: 0 0 var(--pf-space-4); color: var(--pf-mut); font-size: var(--pf-text-14); line-height: 1.4; overflow-wrap: anywhere; }
 .pf .pf-explore-saved-status { margin: 0; }
 .pf .pf-explore-results { display: grid; gap: var(--pf-space-3); min-width: 0; }
 .pf .pf-explore-count { margin: 0; color: var(--pf-mut); font-size: var(--pf-text-14); }
@@ -61,7 +50,7 @@
 .pf .pf-explore-card-link:focus-visible::after { outline: var(--pf-bw-2) solid var(--pf-focus); outline-offset: 3px; }
 .pf .pf-explore-arrow { flex: none; color: var(--pf-mut); }
 .pf .pf-explore-card:is(:hover, :focus-within) :is(.pf-explore-card-link, .pf-explore-arrow) { color: var(--pf-link); }
-.pf .pf-explore-card-text { display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; margin: 0; color: var(--pf-mut); font-size: var(--pf-text-16); line-height: 1.6; }
+.pf .pf-explore-card-text { display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; margin: 0; color: var(--pf-mut); font-size: var(--pf-text-body); line-height: 1.6; }
 /* Two rows: the builder has a full line, so the name is never squeezed by the stage and the counts under it. */
 .pf .pf-explore-foot {
   position: relative; z-index: var(--pf-z-base); display: flex; flex-direction: column; min-width: 0; padding: 0 var(--pf-space-3) var(--pf-space-3);

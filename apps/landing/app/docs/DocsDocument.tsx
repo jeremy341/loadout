@@ -2,7 +2,7 @@ import Link from "next/link";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { DocsItem, DocsPage } from "./docs-data";
-import { remarkDocsHeadings, remarkDocsTables } from "./docs-markdown";
+import { remarkDocsHeadings, remarkDocsSections, remarkDocsTables } from "./docs-markdown";
 import { DocsInlineToc, DocsToc } from "./DocsToc";
 import { AccessibilityLink } from "../_components/Accessibility";
 import { DOCS_BACK } from "@/lib/platform/docs-layout";
@@ -28,7 +28,7 @@ export function DocsDocument({ page, previous, next, embedded = false }: { page:
         <DocsInlineToc headings={page.headings} />
         <div className="doc-content">
           <ReactMarkdown
-            remarkPlugins={[remarkGfm, remarkDocsHeadings, remarkDocsTables]}
+            remarkPlugins={[remarkGfm, remarkDocsHeadings, remarkDocsTables, remarkDocsSections]}
             components={{
               pre: ({ children }) => <pre tabIndex={0} role="region" aria-label="Code example">{children}</pre>,
               thead: ({ children }) => <thead role="rowgroup">{children}</thead>,

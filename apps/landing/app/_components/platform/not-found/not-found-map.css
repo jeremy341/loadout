@@ -1,0 +1,59 @@
+/* The participant 404 map (brief .ulpi/design/not-found-paper-v2.md). Tokens only. The sheet, the title and the buttons are the
+   shared ones; this file lays the map out and draws the trails. */
+.pf .pf-nf { min-width: 0; }
+.pf .pf-nf[data-variant="shell"] { max-width: var(--pf-narrow, 760px); }
+.pf .pf-nf-path { font-family: var(--pf-font-mono); overflow-wrap: anywhere; }
+
+.pf .pf-nf-map { container: pf-nf-map / inline-size; }
+.pf .pf-nf-here { display: flex; flex-direction: column; align-items: center; gap: var(--pf-space-1); margin: 0; font-size: var(--pf-text-14); font-weight: 600; color: var(--pf-paper-title); text-align: center; }
+.pf .pf-nf-here svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; }
+
+/* The trails are laid over the whole grid. Rows are equal, so a trail drawn in grid units meets the middle of its place at any
+   width and text size. The list and its items are not positioned: every trail is measured against .pf-nf-ground. */
+.pf .pf-nf-ground { position: relative; }
+.pf .pf-nf-places { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; margin: 0; padding: 0; list-style: none; }
+.pf .pf-nf-places > li { display: flex; align-items: center; justify-content: center; min-width: 0; margin: 0; padding: var(--pf-space-3); }
+.pf .pf-nf-ground svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; stroke-linecap: round; pointer-events: none; }
+.pf .pf-nf-roads { stroke: var(--pf-field-bd); stroke-width: 2; stroke-dasharray: 4 7; }
+
+/* A place: the shared secondary button with a name over a note. It stays above the trails. */
+.pf .ui-btn.pf-nf-place { position: relative; z-index: 1; flex-direction: column; gap: var(--pf-space-1); width: 100%; max-width: 232px; min-height: 64px; padding: var(--pf-space-2); }
+/* The focus column is narrower than the shell page, so its places are a little slimmer to leave the branches room to show. */
+.pf .pf-nf[data-variant="focus"] .ui-btn.pf-nf-place { max-width: 196px; }
+.pf .pf-nf-name { font-family: var(--pf-font-display); }
+.pf .pf-nf-note { font-family: var(--pf-font-ui); font-size: var(--pf-text-14); font-weight: 400; line-height: 1.35; color: var(--pf-mut); }
+
+/* The one playful part: the trail to the place under the pointer or the keyboard focus is inked. */
+.pf .pf-nf-route { stroke: var(--pf-paper-title); stroke-width: 3; }
+.pf .pf-nf-route path { opacity: 0; }
+.pf .pf-nf-place:is(:hover, :focus-visible) + .pf-nf-route path { opacity: 1; }
+/* One chosen place at a time: the pointer wins over a focus left elsewhere. */
+.pf .pf-nf-places:has(.pf-nf-place:hover) .pf-nf-place:focus-visible:not(:hover) + .pf-nf-route path { opacity: 0; }
+
+/* Pointer only: the trail comes in piece by piece and leaves at once. The keyboard, reduced motion and the Reduce motion setting
+   get the whole trail immediately. */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  html:not([data-motion-paused="true"]) .pf .pf-nf-place:hover:not(:focus-visible) + .pf-nf-route path { transition: opacity 100ms var(--pf-ease); }
+  html:not([data-motion-paused="true"]) .pf .pf-nf-place:hover:not(:focus-visible) + .pf-nf-route path:nth-child(2) { transition-delay: 60ms; }
+  html:not([data-motion-paused="true"]) .pf .pf-nf-place:hover:not(:focus-visible) + .pf-nf-route path:nth-child(3) { transition-delay: 120ms; }
+  html:not([data-motion-paused="true"]) .pf .pf-nf-place:hover:not(:focus-visible) + .pf-nf-route path:nth-child(4) { transition-delay: 180ms; }
+}
+
+@media (max-width: 370px) {
+  .pf .pf-nf-places > li { padding-inline: var(--pf-space-2); }
+  .pf .ui-btn.pf-nf-place { padding-inline: var(--pf-space-1); }
+}
+
+/* Too narrow for two columns of words (a large reading size on a phone): one column, and no trails. The width is in em, so it
+   follows the text size. */
+@container pf-nf-map (max-width: 14.5em) {
+  .pf .pf-nf-places { grid-template-columns: minmax(0, 1fr); }
+  .pf .pf-nf-places > li { padding: var(--pf-space-2) 0; }
+  .pf .pf-nf-ground svg { display: none; }
+}
+
+@media (forced-colors: active) {
+  .pf .pf-nf-here { color: CanvasText; }
+  .pf .pf-nf-roads { stroke: CanvasText; }
+  .pf .pf-nf-route { stroke: Highlight; }
+}

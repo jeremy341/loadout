@@ -8,32 +8,24 @@ import {
   eventStatus,
   goalPercent,
   goalValueText,
-  IDEAS,
-  ideasHref,
   isCommunityTabCurrent,
   isRsvpOpen,
   leaderboardHref,
   parseLeaderboardRange,
-  parseIdeasQuery,
   pastSessions,
   rankRows,
   rsvpCountText,
   SESSIONS,
-  sortIdeas,
-  topIdeas,
   upcomingSessions,
   visibleSnapshotRows,
   eraBannerText,
+  eraPointsFromMinutes,
   eraProgress,
-  eraStages,
   ERA_BONUS_PERCENT,
-  ERA_MIN_DAYS,
   GOALS,
   isEraReady,
   makeEraState,
   SAMPLE_ERA,
-  filterIdeas,
-  findIdea,
   findSession,
 } from "./community";
 import { TRACKS } from "./progress";
@@ -42,7 +34,6 @@ describe("tabs", () => {
   const ERA = "/dashboard/community";
   const EVENTS = "/dashboard/community/events";
   const LEADERBOARD = "/dashboard/community/leaderboard";
-  const SUGGESTIONS = "/dashboard/community/ideas";
 
   test("every Community page highlights its tab", () => {
     const pages: [string, string][] = [
@@ -53,8 +44,6 @@ describe("tabs", () => {
       ["/dashboard/community/events/a1b2c3", EVENTS],
       ["/dashboard/community/show-and-tell/s2", EVENTS],
       ["/dashboard/community/leaderboard", LEADERBOARD],
-      ["/dashboard/community/ideas", SUGGESTIONS],
-      ["/dashboard/community/ideas/pin-a-project", SUGGESTIONS],
     ];
     for (const [pathname, tab] of pages) {
       expect(communityTabFor(pathname)).toBe(tab);
@@ -63,7 +52,7 @@ describe("tabs", () => {
   });
 
   test("a query string and a trailing slash do not change the tab", () => {
-    expect(communityTabFor("/dashboard/community/ideas?status=built&sort=newest")).toBe(SUGGESTIONS);
+    expect(communityTabFor("/dashboard/community/leaderboard?range=all")).toBe(LEADERBOARD);
     expect(communityTabFor("/dashboard/community/leaderboard/")).toBe(LEADERBOARD);
     expect(communityTabFor("/dashboard/community/events#show-and-tell")).toBe(EVENTS);
   });
@@ -72,10 +61,10 @@ describe("tabs", () => {
     const unknown = [
       "/dashboard/community/goals",
       "/dashboard/community/show-and-tell",
-      "/dashboard/community/ideas-extra",
+      "/dashboard/community/ideas",
+      "/dashboard/community/ideas/pin-a-project",
       "/dashboard/community/news/a/b",
       "/dashboard/community/events/a/b",
-      "/dashboard/community/ideas/a/b",
       "/dashboard/communityx",
       "/dashboard/community/nope",
       "/dashboard/ideas",
@@ -86,17 +75,9 @@ describe("tabs", () => {
     }
   });
 
-  test("the four tabs are This Era, Events, Leaderboard and Suggestions, in that order", () => {
-    expect(COMMUNITY_TABS.map((tab) => tab.label)).toEqual(["This Era", "Events", "Leaderboard", "Suggestions"]);
-    expect(COMMUNITY_TABS.map((tab) => tab.href)).toEqual([ERA, EVENTS, LEADERBOARD, SUGGESTIONS]);
-  });
-});
-
-describe("era stages", () => {
-  test("one stage is current, those before it are earlier and those after are later", () => {
-    const stages = eraStages(1);
-    expect(stages.map((stage) => stage.state)).toEqual(["earlier", "current", "later", "later", "later"]);
-    expect(stages[1].name).toBe("Electrification");
+  test("the three tabs are This Era, Events and Leaderboard, in that order", () => {
+    expect(COMMUNITY_TABS.map((tab) => tab.label)).toEqual(["This Era", "Events", "Leaderboard"]);
+    expect(COMMUNITY_TABS.map((tab) => tab.href)).toEqual([ERA, EVENTS, LEADERBOARD]);
   });
 });
 
@@ -106,39 +87,36 @@ describe("sample Era state", () => {
     expect(SAMPLE_ERA.stageIndex).toBe(1);
     expect(SAMPLE_ERA.points).toBe(1240);
     expect(SAMPLE_ERA.threshold).toBe(2000);
-    expect(SAMPLE_ERA.daysOpen).toBe(9);
-    expect(SAMPLE_ERA.minDays).toBe(ERA_MIN_DAYS);
     expect(SAMPLE_ERA.ready).toBe(false);
     expect(ERA_BONUS_PERCENT).toBe(10);
   });
 
-  test("ready needs the threshold and the 14 days together", () => {
-    expect(isEraReady({ points: 2000, threshold: 2000, daysOpen: 14, minDays: 14 })).toBe(true);
-    expect(isEraReady({ points: 2400, threshold: 2000, daysOpen: 13, minDays: 14 })).toBe(false);
-    expect(isEraReady({ points: 1999, threshold: 2000, daysOpen: 30, minDays: 14 })).toBe(false);
-    expect(isEraReady({ points: 5, threshold: 0, daysOpen: 30, minDays: 14 })).toBe(false);
+  test("ready needs only the goal: no minimum number of days", () => {
+    expect(isEraReady({ points: 2000, threshold: 2000 })).toBe(true);
+    expect(isEraReady({ points: 2400, threshold: 2000 })).toBe(true);
+    expect(isEraReady({ points: 1999, threshold: 2000 })).toBe(false);
+    expect(isEraReady({ points: 5, threshold: 0 })).toBe(false);
   });
 
   test("makeEraState names the Era from its stage and sets the ready flag", () => {
-    const state = makeEraState({ stageIndex: 2, points: 3000, threshold: 3000, daysOpen: 20, minDays: 14, previousClosedPoints: 2000, viewerPoints: 0 });
+    const state = makeEraState({ stageIndex: 2, points: 3000, threshold: 3000, viewerPoints: 0 });
     expect(state.name).toBe("Computing");
     expect(state.ready).toBe(true);
   });
 });
 
 describe("eraProgress", () => {
-  test("the sample is building: 62 percent, 760 to go, 5 days left, previous and next stages", () => {
+  test("the sample is building: 62 percent, 760 to go, and no other Era is named", () => {
     const era = eraProgress(SAMPLE_ERA);
     expect(era.percent).toBe(62);
     expect(era.pointsText).toBe("1,240 of 2,000 Era Points");
     expect(era.remaining).toBe(760);
-    expect(era.daysLeft).toBe(5);
-    expect(era.daysCapped).toBe(9);
     expect(era.status).toBe("building");
     expect(era.statusLabel).toBe("Building");
-    expect(era.statusText).toContain("The owner confirms the advance");
-    expect([era.previous, era.current, era.next]).toEqual(["Steam", "Electrification", "Computing"]);
-    expect([era.stageNumber, era.stageCount]).toEqual([2, 5]);
+    expect(era.statusText).toBe("760 more to hit the goal");
+    expect(era.statusText).not.toMatch(/day/i);
+    expect(era.current).toBe("Electrification");
+    expect(JSON.stringify(era)).not.toMatch(/Steam|Computing|Networks|Acceleration/);
   });
 
   test("the percentage never reads 100 until the threshold is met", () => {
@@ -146,40 +124,26 @@ describe("eraProgress", () => {
     expect(eraProgress({ ...SAMPLE_ERA, points: 2000 }).percent).toBe(100);
   });
 
-  test("threshold met before the days have passed waits for the days", () => {
-    const era = eraProgress({ ...SAMPLE_ERA, points: 2100, daysOpen: 13 });
-    expect(era.status).toBe("threshold-met");
-    expect(era.statusLabel).toBe("Threshold met");
-    expect(era.statusText).toContain("1 more day");
-  });
-
-  test("14 days passed but points short keeps building and says what is missing", () => {
-    const era = eraProgress({ ...SAMPLE_ERA, daysOpen: 20 });
-    expect(era.status).toBe("days-passed");
-    expect(era.daysLeft).toBe(0);
-    expect(era.daysCapped).toBe(14);
-    expect(era.statusText).toContain("760 more Era Points");
-  });
-
-  test("both met is READY TO ADVANCE and the owner confirms; it never says a timer advances it", () => {
-    const era = eraProgress({ ...SAMPLE_ERA, points: 2000, daysOpen: 14 });
+  test("a hit goal is READY TO ADVANCE and the owner advances; it never says a timer does", () => {
+    const era = eraProgress({ ...SAMPLE_ERA, points: 2000 });
     expect(era.status).toBe("ready");
     expect(era.statusLabel).toBe("Ready to advance");
-    expect(era.statusText).toContain("The owner confirms the advance");
+    expect(era.statusText).toContain("The owner advances the Era when they choose");
     expect(era.statusText).toContain("not happen on a timer");
-  });
-
-  test("the first and last Era have no earlier or later stage", () => {
-    const first = eraProgress(makeEraState({ stageIndex: 0, points: 0, threshold: 1000, daysOpen: 0, minDays: 14, previousClosedPoints: null, viewerPoints: 0 }));
-    expect(first.previous).toBeNull();
-    expect(first.next).toBe("Electrification");
-    const last = eraProgress(makeEraState({ stageIndex: 4, points: 0, threshold: 1000, daysOpen: 0, minDays: 14, previousClosedPoints: 900, viewerPoints: 0 }));
-    expect(last.next).toBeNull();
-    expect(last.previous).toBe("Networks");
   });
 
   test("the banner text is one short line", () => {
     expect(eraBannerText()).toBe("Electrification Era: 1,240 of 2,000 Era Points, 62%");
+  });
+});
+
+describe("Era Points from approved time", () => {
+  test("one approved hour is one point, in whole points", () => {
+    expect(eraPointsFromMinutes(0)).toBe(0);
+    expect(eraPointsFromMinutes(59)).toBe(0);
+    expect(eraPointsFromMinutes(60)).toBe(1);
+    expect(eraPointsFromMinutes(1319)).toBe(21);
+    expect(eraPointsFromMinutes(-30)).toBe(0);
   });
 });
 
@@ -188,7 +152,7 @@ describe("Era copy", () => {
     const goal = GOALS.find((entry) => entry.id === "era-threshold");
     expect(goal?.text).toContain("Era Points");
     expect(goal?.text).not.toMatch(/approved hours/i);
-    expect(goal?.text).toContain("owner confirms");
+    expect(goal?.text).toContain("the owner advances the Era");
     expect(goal?.unit).toBe("Era Points");
   });
 });
@@ -301,61 +265,6 @@ describe("events", () => {
     expect(rsvpCountText(0)).toBe("No builders going yet");
     expect(rsvpCountText(1)).toBe("1 builder going");
     expect(rsvpCountText(12)).toBe("12 builders going");
-  });
-});
-
-describe("ideas", () => {
-  test("the query reads a status and a sort, and ignores anything unknown", () => {
-    expect(parseIdeasQuery({})).toEqual({ status: null, sort: "top" });
-    expect(parseIdeasQuery({ status: "Planned", sort: "newest" })).toEqual({ status: "Planned", sort: "newest" });
-    expect(parseIdeasQuery({ status: "shop", sort: "random" })).toEqual({ status: null, sort: "top" });
-  });
-
-  test("the address leaves out the defaults", () => {
-    expect(ideasHref({ status: null, sort: "top" })).toBe("/dashboard/community/ideas");
-    expect(ideasHref({ status: "Built", sort: "newest" })).toBe("/dashboard/community/ideas?status=built&sort=newest");
-  });
-
-  test("filtering by status keeps only that status", () => {
-    expect(filterIdeas(IDEAS, "Declined").every((idea) => idea.status === "Declined")).toBe(true);
-    expect(filterIdeas(IDEAS, null)).toHaveLength(IDEAS.length);
-  });
-
-  test("most votes first, and equal votes go to the newer idea", () => {
-    const top = sortIdeas(IDEAS, "top");
-    expect(top[0].id).toBe("parts-checklist");
-    const tied = top.filter((idea) => idea.votes === 17).map((idea) => idea.id);
-    expect(tied).toEqual(["random-project", "depth-in-metres"]);
-  });
-
-  test("newest sorts by recency", () => {
-    expect(sortIdeas(IDEAS, "newest")[0].id).toBe("pin-a-project");
-  });
-
-  test("sorting does not change the list it was given", () => {
-    const before = IDEAS.map((idea) => idea.id);
-    sortIdeas(IDEAS, "top");
-    expect(IDEAS.map((idea) => idea.id)).toEqual(before);
-  });
-
-  test("the preview leaves out declined ideas", () => {
-    expect(topIdeas(10).some((idea) => idea.status === "Declined")).toBe(false);
-    expect(topIdeas(3)).toHaveLength(3);
-  });
-
-  test("an unknown idea is not found", () => {
-    expect(findIdea("nope")).toBeUndefined();
-    expect(findIdea("pin-a-project")?.title).toContain("Pin");
-  });
-
-  test("no idea is a shop suggestion", () => {
-    const text = IDEAS.map((idea) => `${idea.title} ${idea.summary} ${idea.body}`).join(" ");
-    expect(/\b(shop|catalog|catalogue|prize|prizes|store)\b/i.test(text)).toBe(false);
-  });
-
-  test("no suggestion opens a thread or a discussion: builders cannot talk to each other", () => {
-    const text = IDEAS.map((idea) => `${idea.title} ${idea.summary} ${idea.body}`).join(" ");
-    expect(/\b(thread|threads|discussion|comment|comments|chat|forum|reply)\b/i.test(text)).toBe(false);
   });
 });
 

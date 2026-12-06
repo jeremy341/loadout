@@ -1,0 +1,60 @@
+/* The pencil that writes a new project's name. The overlay borrows the platform's tokens through .pf, so it takes back the
+   page styles .pf brings with it. The base styles are the finished picture; the animations only supply where it starts, so a
+   builder who has motion turned off sees the written name at once. */
+.pf.pf-creation {
+  /* A pencil is one object in both themes. */
+  --pf-pencil-body: #e3b341;
+  --pf-pencil-wood: #d9b98a;
+  /* Light enough to be seen on the dark paper and dark enough on the light one. */
+  --pf-pencil-graphite: #636b6d;
+  --pf-pencil-ferrule: var(--pf-field-bd);
+  --pf-pencil-eraser: var(--pf-figure);
+  position: fixed;
+  inset-inline: 0;
+  bottom: calc(var(--pf-space-7) + env(safe-area-inset-bottom, 0px));
+  z-index: var(--pf-z-overlay);
+  display: flex;
+  justify-content: center;
+  min-height: 0;
+  padding-inline: var(--pf-space-4);
+  background: none;
+  pointer-events: none;
+  overflow: visible;
+}
+.pf .pf-creation-stage { position: relative; width: min(100%, 520px); min-width: 0; }
+.pf .pf-creation-slip { padding: var(--pf-space-6) var(--pf-space-5) var(--pf-space-5); }
+/* The room on the right is where the pencil rests after the last letter. */
+.pf .pf-creation-line { margin: 0 var(--pf-space-8) 0 0; min-width: 0; line-height: 1.35; }
+.pf .pf-creation-name { display: inline-block; max-width: 100%; color: var(--pf-fg); font: 600 var(--pf-text-28)/1.35 var(--pf-font-display); overflow-wrap: anywhere; vertical-align: top; clip-path: inset(-25% 0% -25% 0); }
+
+.pf .pf-creation-pencil { position: absolute; width: 0; height: 0; transform: translateX(var(--pf-pencil-travel, 0px)); }
+.pf .pf-creation-pencil > svg, .pf .pf-creation-canvas { position: absolute; left: -12px; top: -84px; width: 96px; height: 96px; }
+.pf .pf-creation-canvas > canvas { display: block; }
+.pf.pf-creation[data-pencil="none"] .pf-creation-pencil { display: none; }
+.pf.pf-creation[data-pencil="none"] .pf-creation-line { margin-right: 0; }
+
+.pf .pf-pencil-body { fill: var(--pf-pencil-body); }
+.pf .pf-pencil-wood { fill: var(--pf-pencil-wood); }
+.pf .pf-pencil-graphite { fill: var(--pf-pencil-graphite); }
+.pf .pf-pencil-ferrule { fill: var(--pf-pencil-ferrule); }
+.pf .pf-pencil-eraser { fill: var(--pf-pencil-eraser); }
+.pf .pf-pencil-shade { fill: var(--pf-pencil-graphite); fill-opacity: 0.22; }
+.pf .pf-pencil-light { fill: var(--pf-pencil-wood); fill-opacity: 0.4; }
+
+.pf.pf-creation[data-phase="measuring"] { visibility: hidden; }
+.pf.pf-creation[data-phase="writing"] .pf-creation-name { animation: pf-creation-write var(--pf-write-time) var(--pf-write-ease) both; }
+.pf.pf-creation[data-phase="writing"] .pf-creation-pencil { animation: pf-creation-run var(--pf-write-time) var(--pf-write-ease) both; }
+.pf.pf-creation[data-phase="leaving"] { opacity: 0; transition: opacity var(--pf-leave-time) ease-out; }
+
+@keyframes pf-creation-write { from { clip-path: inset(-25% 100% -25% 0); } }
+@keyframes pf-creation-run { from { transform: translateX(0); } }
+
+/* On a phone the name needs the width, so the pencil may lie over the paper's edge, but it stays on the screen. */
+@media (max-width: 560px) {
+  .pf .pf-creation-slip { padding-inline: var(--pf-space-4); }
+  .pf .pf-creation-line { margin-right: var(--pf-space-7); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pf.pf-creation .pf-creation-name, .pf.pf-creation .pf-creation-pencil { animation: none; }
+}

@@ -3,48 +3,22 @@
    (pf-paper, pf-z-*); this file only places them. Grids use auto-fit or auto-fill, so a column appears when it fits. */
 
 /* ---- Small shared parts ---- */
-/* The sample-data line sits under the tabs as a quiet small note (pf-z-note): no box, no fill, then 24px before the content. */
-.pf .cm-staging { margin: 0 0 var(--pf-space-5); color: var(--pf-mut); font-size: var(--pf-text-14); }
-.pf .cm-note, .pf .cm-closed { margin: 0 0 var(--pf-space-4); max-width: 65ch; color: var(--pf-mut); font-size: var(--pf-text-14); }
+.pf .cm-note,.pf .cm-closed { margin: 0 0 var(--pf-space-4); max-width: 65ch; color: var(--pf-mut); font-size: var(--pf-text-14); }
 .pf .cm-closed a { color: var(--pf-link); }
 .pf .cm-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-1) var(--pf-space-3); margin: 0; color: var(--pf-mut); font-size: var(--pf-text-14); }
 .pf .cm-when { color: var(--pf-mut); font-family: var(--pf-font-mono); font-size: var(--pf-text-14); }
-.pf .cm-ideas, .pf .cm-sessions, .pf .cm-showcases, .pf .cm-list { margin: 0; padding: 0; list-style: none; }
+.pf .cm-sessions, .pf .cm-showcases, .pf .cm-list { margin: 0; padding: 0; list-style: none; }
 
 /* The pixel face joins "fi" into a shape that reads as a capital F, so the headings placed here keep the two letters apart. */
-.pf :is(.cm-hero, .cm-ideas, .cm-sessions, .cm-next, .cm-plain, .cm-showcases, .cm-facts, .cm-reply, .cm-section) { font-variant-ligatures: none; }
+.pf :is(.cm-hero, .cm-sessions, .cm-next, .cm-plain, .cm-showcases, .cm-facts, .cm-section) { font-variant-ligatures: none; }
 
-.pf .cm-era-block { margin: 0 0 var(--pf-space-3); }
-.pf .cm-hero.pf-z-sheet { margin: 0; }
-.pf .cm-hero-label.pf-z-heading { margin: 0; }
-.pf .cm-hero-name.pf-z-title { margin: var(--pf-space-2) 0 var(--pf-space-1); }
-.pf .cm-hero-stage { margin: 0 0 var(--pf-space-4); }
-.pf .cm-era-stats.pf-z-stats { grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: var(--pf-space-5); margin: 0 0 var(--pf-space-4); }
-.pf .cm-era-stats > .pf-z-stat { padding: 0; }
-.pf .cm-hero-points, .pf .cm-rack-value { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--pf-space-1) var(--pf-space-3); margin: 0; }
-.pf .cm-hero-of { font-variant-numeric: tabular-nums; }
-.pf .cm-hero-pct { margin-inline-start: var(--pf-space-2); color: var(--pf-paper-title); font-size: var(--pf-text-18); font-weight: 600; }
-.pf .cm-hero-note { margin-top: var(--pf-space-2); }
-.pf .cm-rack-label { margin: 0; }
-.pf .cm-pips { display: flex; gap: 3px; margin-top: var(--pf-space-1); }
-.pf .cm-pip { flex: 1 1 0; min-width: 0; height: 16px; border: var(--pf-bw-1) solid var(--pf-rule); background: transparent; }
-.pf .cm-pip-on { border-color: var(--pf-ac); background: var(--pf-ac); }
-.pf .cm-hero-status { margin: 0 0 var(--pf-space-5); max-width: 75ch; line-height: 1.55; }
-.pf .cm-state { color: var(--pf-paper-title); }
-.pf .cm-state[data-ready="true"] { color: var(--pf-ok); }
-
-.pf .cm-stages { display: flex; flex-wrap: wrap; gap: var(--pf-space-4) var(--pf-space-5); margin: 0; padding: 0; list-style: none; }
-.pf .cm-stages li { display: flex; flex: 1 1 220px; flex-wrap: wrap; align-content: flex-start; align-items: baseline; gap: var(--pf-space-1) var(--pf-space-2); min-width: 0; }
-.pf .cm-stages-tag { margin: 0; }
-.pf .cm-stages-name { font-family: var(--pf-font-display); font-size: var(--pf-text-18); font-weight: 700; color: var(--pf-mut); overflow-wrap: anywhere; }
-.pf .cm-stages li[data-state="current"] .cm-stages-name { color: var(--pf-fg); text-decoration: underline; text-underline-offset: var(--pf-space-1); }
-.pf .cm-stages-sub { flex-basis: 100%; color: var(--pf-mut); font-size: var(--pf-text-14); line-height: 1.45; }
-.pf .cm-hero-seq { margin-top: var(--pf-space-4); }
 .pf .cm-era-block + .cm-closed { margin: var(--pf-space-2) 0 var(--pf-space-5); }
+/* The links under the Era sit on one row, each a full-height target. */
+.pf .cm-era-links { display: flex; flex-wrap: wrap; gap: 0 var(--pf-space-5); }
+.pf .cm-era-links a { display: inline-flex; align-items: center; min-height: var(--pf-control); }
 
 /* The goal and Era bars: a plain track and a fill. The figures beside them carry the meaning. */
 .pf .cm-bar { position: relative; height: 16px; border: var(--pf-bw-1) solid var(--pf-rule); background: transparent; }
-.pf .cm-bar-lg { height: 24px; }
 .pf .cm-bar-fill { position: absolute; top: 0; bottom: 0; left: 0; background: var(--pf-ac); }
 
 /* ---- Second row of choices (Leaderboard range): words under the tabs, each row led by a short label ---- */
@@ -52,27 +26,12 @@
 .pf .cm-tool-label { display: inline-flex; align-items: center; min-height: var(--pf-control); margin: 0; }
 .pf .cm-list-note { margin-top: var(--pf-space-4); }
 
-/* ---- Ideas (the sample board): the vote count is the figure ---- */
-.pf .cm-ideas { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: var(--pf-space-4); }
-.pf .cm-idea { display: flex; flex-wrap: wrap; align-content: flex-start; gap: var(--pf-space-4); min-width: 0; padding: var(--pf-space-5) var(--pf-space-4); }
-.pf .cm-vote { display: flex; flex: 0 0 auto; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 96px; }
-.pf .cm-vote-l { color: var(--pf-mut); font-size: var(--pf-text-14); }
-.pf .cm-upvote.ui-btn { padding-inline: var(--pf-space-3); font-size: var(--pf-text-14); }
-.pf .cm-idea-main { flex: 1 1 220px; min-width: 0; }
-.pf .cm-idea-main .pf-z-heading { margin: 0 0 var(--pf-space-2); overflow-wrap: anywhere; }
-.pf .cm-idea-main .pf-z-heading a { color: inherit; text-decoration: none; text-underline-offset: 4px; }
-.pf .cm-idea-main .pf-z-heading a:hover { color: var(--pf-link); text-decoration: underline; }
-.pf .cm-idea-summary { margin: 0 0 var(--pf-space-3); max-width: 60ch; line-height: 1.55; }
-
+/* ---- One event or session on its own page ---- */
 .pf .cm-detail { max-width: var(--pf-narrow); overflow-wrap: anywhere; }
 .pf .cm-detail-body { margin: 0 0 var(--pf-space-5); max-width: 65ch; line-height: 1.6; }
 .pf .cm-facts { display: flex; flex-wrap: wrap; gap: var(--pf-space-4) var(--pf-space-5); margin: 0 0 var(--pf-space-5); }
 .pf .cm-facts > .ui-data-row { display: flex; flex: 1 1 160px; flex-direction: column; align-items: flex-start; gap: var(--pf-space-1); min-width: 0; padding: 0; border: 0; }
 .pf .cm-facts .ui-data-value { font-size: var(--pf-text-16); line-height: 1.55; }
-.pf .cm-reply { margin: 0 0 var(--pf-space-5); }
-.pf .cm-reply p { margin: 0; max-width: 65ch; line-height: 1.55; }
-.pf .cm-vote-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-3) var(--pf-space-5); }
-.pf .cm-vote-bar .cm-closed { margin: 0; }
 
 /* ---- Show & Tell: the upcoming sheet, then one sheet per past session ---- */
 .pf .cm-next { margin: 0 0 var(--pf-space-6); padding: var(--pf-space-5) var(--pf-space-4); }
@@ -114,9 +73,6 @@
   .pf .cm-leader th, .pf .cm-leader td { padding-inline: var(--pf-space-1); }
   .pf .cm-rank { font-size: var(--pf-text-18); }
   .pf .cm-tie { display: block; }
-  /* The vote count, its word and the button share one line above the idea. */
-  .pf .cm-vote { flex: 1 0 100%; flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: var(--pf-space-2); }
-  .pf .cm-vote .cm-upvote.ui-btn { margin-left: auto; }
 }
 
 /* ---- Events: one sheet each; the date is the figure in the right column ---- */
@@ -139,9 +95,8 @@
 .pf .cm-count { margin: var(--pf-space-3) 0 0; color: var(--pf-mut); font-size: var(--pf-text-14); }
 
 @media (forced-colors: active) {
-  .pf .cm-bar-fill, .pf .cm-pip-on { background: Highlight; }
+  .pf .cm-bar-fill { background: Highlight; }
   .pf .cm-state[data-ready="true"] { border: 2px solid Highlight; color: CanvasText; }
   .pf .cm-bar { border-color: CanvasText; }
-  .pf .cm-stages li[data-state="current"] { border: 2px solid Highlight; }
 }
 .pf .cm-tool .ui-tabs[data-kind="segmented"] { margin: 0; }

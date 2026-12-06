@@ -22,6 +22,8 @@
   cursor: pointer;
 }
 .pf .ui-tab:hover { background: var(--pf-ln); }
+/* The gap before a count, on every strip; the workbench rule further down adds the figure style. */
+.pf .ui-tab-count { margin-inline-start: var(--pf-space-2); }
 .pf .ui-tab:is([aria-selected="true"], [aria-checked="true"], [aria-current="page"]) { border-bottom-color: var(--pf-link); font-weight: 600; }
 @media (forced-colors: active) {
   .pf .ui-tab:is([aria-selected="true"], [aria-checked="true"], [aria-current="page"]) { border-bottom-color: Highlight; color: Highlight; }

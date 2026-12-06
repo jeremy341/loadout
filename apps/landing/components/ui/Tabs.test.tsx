@@ -33,6 +33,25 @@ describe("Tabs markup contract", () => {
     expect(out.match(/ui-tab-count/g)).toHaveLength(1);
   });
 
+  test("a space sits between the label and the count, in every mode, so it reads as two words", () => {
+    const links = [{ key: "saved", label: "Saved", href: "/dashboard/explore?saved=1", count: 3 }];
+    const state = [{ key: "saved", label: "Saved", count: 3 }];
+    for (const strip of [
+      <Tabs key="state" label="Show" items={state} value="saved" onChange={noop} idBase="p" />,
+      <Tabs key="links" label="Show" items={links} value="saved" />,
+      <SegmentedControl key="segmented" label="Show" items={state} value="saved" onChange={noop} />,
+    ]) {
+      const out = html(strip);
+      expect(out).toContain('Saved <span class="ui-tab-count">3</span>');
+      expect(out.replace(/<[^>]+>/g, "")).toBe("Saved 3");
+    }
+  });
+
+  test("a count of zero is still shown", () => {
+    const out = html(<Tabs label="Show" items={[{ key: "a", label: "Saved", count: 0 }]} value="a" onChange={noop} />);
+    expect(out).toContain('Saved <span class="ui-tab-count">0</span>');
+  });
+
   test("link mode is a named nav of links, with the open link marked as the current page", () => {
     const links = [
       { key: "a", label: "Orders", href: "/dashboard/orders" },

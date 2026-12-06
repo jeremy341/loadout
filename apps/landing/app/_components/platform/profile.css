@@ -113,16 +113,27 @@ html[data-larger-controls="true"] .pf .pf-prof-tab { min-height: 48px; }
   .pf .pf-sp-ore { grid-area: ore; align-self: start; min-width: 220px; padding: var(--pf-space-4) var(--pf-space-5); }
   .pf .pf-sp-actions { grid-area: actions; }
 }
+/* On a phone the picture stands beside the handle, so the sheet is short and the view tabs are near the top. A handle too long to
+   share the line moves under the picture. The four view tabs take less side padding so all of them fit the row. */
 @media (max-width: 560px) {
-  .pf .pf-sp-profile { grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-4); padding: var(--pf-space-4); }
-  .pf .pf-sp-plate { width: 96px; height: 96px; }
+  .pf .pf-sp-profile { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-2) var(--pf-space-4); padding: var(--pf-space-4); }
+  .pf .pf-sp-plate { flex: none; width: 72px; height: 72px; }
+  .pf .pf-sp-who { display: contents; }
+  .pf .pf-sp-who > * { flex: 0 0 100%; min-width: 0; }
+  .pf .pf-sp-who > .pf-sp-name { flex: 0 1 auto; max-width: 100%; overflow-wrap: anywhere; }
+  .pf .pf-sp-who > .pf-sp-ore { flex: 0 1 auto; }
+  .pf .pf-sp-who > .pf-sp-actions { column-gap: var(--pf-space-2); }
+  .pf.pf .pf-pr .pf-pr-tabs[data-kind="tabs"] .ui-tab { padding-inline: var(--pf-space-2); }
 }
 @media (forced-colors: active), (prefers-contrast: more) {
   .pf .pf-sp-plate { rotate: none; filter: none; border-color: CanvasText; }
 }
 html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .pf .pf-sp-plate { rotate: none; filter: none; border: var(--pf-bw-1) solid currentColor; }
 
-/* The four views: the shared text tabs. Only the open view is rendered. */
+/* The four views: the shared text tabs. Only the open view is rendered. The page's own row gap is the only space above and below the
+   strip, and the empty "Profile saved." line takes no row until it has words (it stays mounted so it is announced). */
+.pf .pf-pr > .pf-pr-tabs { margin: 0; }
+.pf .pf-pr > .pf-prof-saved:empty { position: absolute; }
 .pf .pf-pr-panel { display: grid; gap: var(--pf-space-6); min-width: 0; }
 .pf .pf-pr-section { min-width: 0; }
 .pf .pf-pr-section > h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--pf-space-2); margin: 0 0 var(--pf-space-4); }
@@ -131,6 +142,7 @@ html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .pf .pf-sp
 .pf .pf-pr-next-title { color: var(--pf-paper-title); font-family: var(--pf-font-display); }
 .pf .pf-pr-count { color: var(--pf-mut); font: 400 var(--pf-text-14) var(--pf-font-mono); font-variant-numeric: tabular-nums; }
 .pf .pf-pr-more { margin: var(--pf-space-4) 0 0; }
+.pf .pf-pr-more a { display: inline-flex; align-items: center; min-height: var(--pf-control); }
 .pf .pf-pr-section .pf-empty { margin: 0; }
 .pf .pf-pr-section.pf-paper .pf-empty { border: 0; background: var(--pf-paper-sunk); }
 

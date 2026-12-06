@@ -117,9 +117,9 @@ test("the board searches, filters and sorts from URL state", async ({ page }) =>
   await expect(row).toHaveCount(1);
   await expect(row.getByText("Open", { exact: true })).toBeVisible();
 
-  const order = page.getByRole("navigation", { name: "Sort ideas" });
-  await expect(order.getByRole("link")).toHaveText(["New", "Top"]);
-  await order.getByRole("link", { name: "Top" }).click();
+  const order = page.getByRole("combobox", { name: "Sort" });
+  await expect(order.locator("option")).toHaveText(["New", "Top"]);
+  await order.selectOption("top");
   await expect(page).toHaveURL(/sort=top/);
   expect(new URL(page.url()).searchParams.get("q")).toBe(ideaTitle);
   await page.getByRole("navigation", { name: "Filter by status" }).getByRole("link", { name: "Taken" }).click();
@@ -131,12 +131,12 @@ test("the board searches, filters and sorts from URL state", async ({ page }) =>
 
   await page.goto("/dashboard/ideas?status=unknown&sort=unknown&q=unknown");
   await expect(page.getByRole("navigation", { name: "Filter by status" }).getByRole("link", { name: "Open" })).toHaveAttribute("aria-current", "page");
-  await expect(order.getByRole("link", { name: "New" })).toHaveAttribute("aria-current", "page");
+  await expect(order).toHaveValue("new");
 
   await page.goto(`/dashboard/ideas?q=${encodeURIComponent(sortFixtureLabel)}`);
   const titles = page.locator(".pf-id-title a");
   await expect(titles).toHaveText([sortNewerTitle, sortOlderTitle]);
-  await order.getByRole("link", { name: "Top" }).click();
+  await order.selectOption("top");
   await expect(titles).toHaveText([sortOlderTitle, sortNewerTitle]);
 });
 

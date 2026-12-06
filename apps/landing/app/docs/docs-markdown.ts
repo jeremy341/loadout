@@ -36,7 +36,7 @@ export function remarkDocsHeadings() {
 }
 // Phone layout: each body cell carries its column header as data-label, so narrow screens can show a labelled block per row
 // instead of crushing three columns. The roles keep the table readable as a table when the rows stop displaying as table parts.
-type TableNode = { type: string; children?: TableNode[]; data?: { hProperties?: Record<string, unknown> } };
+type TableNode = { type: string; children?: TableNode[]; data?: { hName?: string; hProperties?: Record<string, unknown> } };
 function labelTables(node: TableNode) {
   if (node.type === 'table' && node.children?.length) {
     const labels = node.children[0].children?.map((cell) => toString(cell as never).trim()) ?? [];
@@ -54,15 +54,49 @@ function labelTables(node: TableNode) {
 export function remarkDocsTables() {
   return (tree: Root) => { labelTables(tree as unknown as TableNode); };
 }
+// One sheet of paper per H2 section: the H2 and everything up to the next H2 are wrapped in a <section>. Text before the first
+// H2 stays outside, directly in the article. Run after remarkDocsHeadings, which only reads top-level headings.
+export function remarkDocsSections() {
+  return (tree: Root) => {
+    const grouped: TableNode[] = [];
+    let section: TableNode | undefined;
+    for (const node of tree.children as unknown as TableNode[]) {
+      if (node.type === 'heading' && (node as TableNode & { depth: number }).depth === 2) {
+        section = { type: 'docsSection', data: { hName: 'section', hProperties: { className: ['doc-sheet'] } }, children: [] };
+        grouped.push(section);
+      }
+      if (section) section.children!.push(node);
+      else grouped.push(node);
+    }
+    tree.children = grouped as unknown as Root['children'];
+  };
+}
+// Plain text of a block for search and result excerpts. List items and table cells are separate words, so they are joined with
+// a space; inline text is not.
+const separatedBlocks = new Set(['list', 'listItem', 'table', 'tableRow', 'blockquote']);
+function blockText(node: TableNode): string {
+  if (!separatedBlocks.has(node.type)) return toString(node as never);
+  return (node.children ?? []).map(blockText).join(' ');
+}
+// What a search result quotes: the section's first prose, or a table's rows without its column headings.
+function excerptText(nodes: TableNode[]): string {
+  const prose = nodes.find((node) => ['paragraph', 'list', 'blockquote'].includes(node.type));
+  if (prose) return blockText(prose);
+  const table = nodes.find((node) => node.type === 'table');
+  return table?.children?.slice(1).map(blockText).join(' ') ?? '';
+}
 export function parseDocsMarkdown(body: string) {
   const tree = unified().use(remarkParse).use(remarkGfm).parse(body);
   const headings = assignHeadings(tree);
-  const sections: { id: string; heading: string; text: string }[] = [{ id: '', heading: '', text: '' }];
+  const sections: { id: string; heading: string; text: string; nodes: TableNode[] }[] = [{ id: '', heading: '', text: '', nodes: [] }];
   for (const node of tree.children) {
     if (node.type === 'html') continue;
     if (node.type === 'heading') {
-      sections.push({ id: String(node.data?.hProperties?.id), heading: toString(node), text: '' });
-    } else sections.at(-1)!.text += `${toString(node)} `;
+      sections.push({ id: String(node.data?.hProperties?.id), heading: toString(node), text: '', nodes: [] });
+    } else {
+      sections.at(-1)!.text += `${blockText(node as unknown as TableNode)} `;
+      sections.at(-1)!.nodes.push(node as unknown as TableNode);
+    }
   }
-  return { tree, headings, sections };
+  return { tree, headings, sections: sections.map(({ nodes, ...section }) => ({ ...section, excerpt: excerptText(nodes) })) };
 }

@@ -30,18 +30,28 @@
 /* ---- Notifications page: what happened, beside the switches that decide what is sent ---- */
 .pf .pf-nt { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-5); align-items: start; }
 .pf .pf-nt > * { min-width: 0; margin: 0; }
+/* The row gap is the only space between the opening and the sheets: the header and the empty panel bring margins of their own. */
+.pf .pf-nt > .pf-head, .pf .pf-nt > .ui-panel { margin: 0; }
 /* The two sheets share the page width (shell.css caps .pf-nt at the reading width). */
 html .pf div.pf-nt { max-width: none; }
 .pf .pf-nt-sec { padding: var(--pf-space-4) var(--pf-space-5) var(--pf-space-5); }
 .pf .pf-nt-h { margin: 0; padding-bottom: var(--pf-space-2); color: var(--pf-paper-title); font: 600 var(--pf-text-18)/1.3 var(--pf-font-display); }
 .pf .pf-nt-sec .pf-nt-h { margin: 0; }
 .pf .pf-nt-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--pf-space-2) var(--pf-space-4); margin-bottom: var(--pf-space-3); }
+/* In the bar the heading has no space under it, so it centres on the button beside it. */
+.pf .pf-nt-bar .pf-nt-h { padding-bottom: 0; }
 .pf .pf-nt-list, .pf .pf-nt-prefs { list-style: none; margin: 0; padding: 0; }
 .pf .pf-nt-row, .pf .pf-nt-prefs > li { padding-inline: var(--pf-space-2); }
 .pf .pf-nt-row:nth-child(odd), .pf .pf-nt-prefs > li:nth-child(odd) { background: var(--pf-paper-sunk); }
 @media (min-width: 1100px) {
   .pf .pf-nt { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
   .pf .pf-nt > .pf-head { grid-column: 1 / -1; }
+}
+/* Nothing yet: from the two-column width the empty sheet is as tall as the switches beside it and centres its two lines, so the
+   page reads as one even spread instead of a small box next to a void. Narrower, it stays a plain box above the switches. */
+@media (min-width: 1100px) {
+  .pf .pf-nt > .pf-nt-empty { align-self: stretch; display: flex; flex-direction: column; justify-content: center; text-align: center; }
+  .pf .pf-nt-empty .ui-panel-head { justify-content: center; }
 }
 .pf .pf-nt-link { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; gap: var(--pf-space-3); align-items: start; padding: var(--pf-space-3) 0; color: var(--pf-fg); text-decoration: none; }
 .pf a.pf-nt-link:hover .pf-nt-title { text-decoration: underline; text-underline-offset: 4px; }
@@ -56,7 +66,9 @@ html .pf div.pf-nt { max-width: none; }
 .pf .pf-nt-more { margin: 0; }
 .pf .pf-nt-note { margin: var(--pf-space-3) 0 0; color: var(--pf-mut); font-size: var(--pf-text-14); }
 .pf .pf-nt-prefs { margin-top: var(--pf-space-3); }
-.pf .pf-nt-prefs .ui-choice { margin: 0; }
+/* Every switch row is one control height plus a little air, so a two-line label never touches the row beside it. */
+.pf .pf-nt-prefs > li { display: flex; align-items: center; min-height: calc(var(--pf-control) + var(--pf-space-2)); }
+.pf .pf-nt-prefs .ui-choice { width: 100%; margin: 0; }
 
 /* ---- The bell in the top bar and its unread count ---- */
 .pf .pf-bell { position: relative; }

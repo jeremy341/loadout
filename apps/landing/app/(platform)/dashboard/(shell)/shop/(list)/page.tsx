@@ -3,8 +3,10 @@ import Link from "next/link";
 import { ShopCard } from "@/app/_components/platform/ShopCard";
 import { ShopRail } from "@/app/_components/platform/ShopRails";
 import { ShopSearch } from "@/app/_components/platform/ShopSearch";
+import { WishlistStatus } from "@/app/_components/platform/ShopWishlist";
 import { discountForHours, formatDiscount, oreBalance, TRACKS } from "@/lib/platform/progress";
 import { requireViewer } from "@/lib/platform/session";
+import { listSaved } from "@/lib/platform/wishlist-data";
 import {
   filterShopItems,
   ORE_PER_HOUR,
@@ -28,12 +30,13 @@ import "@/app/_components/platform/shop.css";
 export const metadata: Metadata = { title: "Shop - LOADOUT" };
 
 export default async function ShopPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  await requireViewer();
+  const viewer = await requireViewer();
   const raw = await searchParams;
   const query = parseShopQuery(raw);
   const page = parseShopPage(raw);
   const approved = sampleApprovedHours();
   const ore = oreBalance();
+  const savedIds = new Set(await listSaved(viewer.id));
   const items = filterShopItems(SHOP_ITEMS, query, approved, ore);
   const { shown, total, next } = visibleItems(items, page);
   const filtered = query.q !== "" || query.tag !== null || query.afford;
@@ -45,10 +48,11 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
   return (
     <div className="pf-shop-wide">
       <PageHeader title="Shop" lead="Parts, grants and gear, priced in Ore." />
+      <WishlistStatus />
 
       <div className="pf-rows">
       <div className="pf-shop-controls">
-        <ShopSearch query={query} />
+        <ShopSearch query={query} savedCount={savedIds.size} />
         <div className="pf-shop-legend">
           <p className="pf-shop-legend-label" aria-hidden="true">Your level discount</p>
           <ul className="pf-shop-discounts" aria-label="Your level discount by track">
@@ -75,7 +79,7 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
         <ShopRail title="Recently added">
           {fresh.map((item) => (
             <li key={item.id}>
-              <ShopCard item={item} approved={approved} />
+              <ShopCard item={item} approved={approved} saved={savedIds.has(item.id)} />
             </li>
           ))}
         </ShopRail>
@@ -85,7 +89,7 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
         <ShopRail title="Within reach" seeAllHref={shopHref({ ...query, afford: true })}>
           {reach.map((item) => (
             <li key={item.id}>
-              <ShopCard item={item} approved={approved} />
+              <ShopCard item={item} approved={approved} saved={savedIds.has(item.id)} />
             </li>
           ))}
         </ShopRail>
@@ -115,7 +119,7 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
             <ul className="pf-shop-grid">
               {shown.map((item) => (
                 <li key={item.id}>
-                  <ShopCard item={item} approved={approved} />
+                  <ShopCard item={item} approved={approved} saved={savedIds.has(item.id)} />
                 </li>
               ))}
             </ul>

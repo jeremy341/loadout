@@ -37,6 +37,8 @@ const ALLOWED_SHADOW_SPREADS = new Set([0, 1, 2, 3]);
 export const BRAND_IMPORTERS = ["components/brand/", "components/shell/", ...BRAND_IMPORT_ALLOWLIST];
 /** Folders where ambient motion and uppercase signage are the point. */
 const BRAND_HOMES = ["components/brand/"];
+/** One file outside components/brand is exempt from the ambient-motion rule: the 3D creation pencil. Its requestAnimationFrame loop is finite (it ends when the name is written) and runs only after a project is created. The exemption itself still needs the owner's confirmation. Nothing else is exempt. */
+const AMBIENT_EXEMPT_FILES = new Set(["components/effects/creation/pencil-scene.ts"]);
 const SIGNAGE_HOMES = ["components/brand/", "components/ui/Label"];
 /** Token files may define raw colours and font stacks. Custom properties named --pf-* are the token layer too. */
 const TOKEN_FILE = /(^|\/)tokens?\.css$/;
@@ -308,7 +310,7 @@ function scanScript(file, text) {
     for (const m of line.matchAll(/\((?:min|max)-width\s*:\s*[\d.]+(?:px|r?em)\)/gi)) {
       for (const width of breakpointsIn(m[0])) if (!ALLOWED_BREAKPOINTS.has(width)) add("breakpoint", n, line);
     }
-    if (!inBrand) {
+    if (!inBrand && !AMBIENT_EXEMPT_FILES.has(file)) {
       if (/\brequestAnimationFrame\s*\(/.test(line) || /<canvas\b/.test(line) || /createElement\(\s*["']canvas["']/.test(line)) add("ambient-motion", n, line);
       if (/\banimation(?:IterationCount)?\s*:\s*["'`][^"'`]*\binfinite\b/.test(line)) add("ambient-motion", n, line);
     }

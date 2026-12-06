@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { queueSavedJournalEntry } from "@/components/effects/tape/saved-journal-entry";
 import { ActionBar } from "@/components/ui/ActionBar";
 import { Button } from "@/components/ui/Button";
 import { Callout } from "@/components/ui/Callout";
@@ -12,9 +13,8 @@ import { FormErrorSummary } from "@/components/ui/FormErrorSummary";
 import { InlineError } from "@/components/ui/InlineError";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Panel } from "@/components/ui/Panel";
-import type { FormState } from "@/lib/platform/actions";
 import { JOURNAL_BODY_MAX, JOURNAL_HOURS_MAX, JOURNAL_TITLE_MAX, formatHours, timelapseAdvice } from "@/lib/platform/journal";
-import { addJournalEntry, updateJournalEntry } from "@/lib/platform/journal-actions";
+import { addJournalEntry, updateJournalEntry, type JournalFormState } from "@/lib/platform/journal-actions";
 import {
   MAX_PHOTOS_PER_ENTRY,
   draftKey,
@@ -33,7 +33,7 @@ import { PfModal } from "./PfModal";
 import "./journal-writer.css";
 import "./project-journal.css";
 
-const idle: FormState = { status: "idle" };
+const idle: JournalFormState = { status: "idle" };
 // The toolbar buttons: Markdown put around the selection, or around a placeholder word when nothing is selected.
 const TOOLS = [
   { label: "Bold", before: "**", after: "**", fallback: "bold text", line: false },
@@ -132,6 +132,7 @@ export function JournalWriter({ data, uploadsOn }: Readonly<{ data: WriterData; 
   useEffect(() => {
     if (state.status === "saved") {
       writeDraft(key, null);
+      queueSavedJournalEntry(state.entryId);
       router.push(state.href ?? `/dashboard/projects/${project.id}`);
       router.refresh();
     }

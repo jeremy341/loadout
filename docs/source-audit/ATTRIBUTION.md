@@ -271,3 +271,7 @@ Fourteen pictures in `apps/landing/public/loadout/shop/` were added or recut fro
 The generic monitor, API credits and PCB grant now use LOADOUT sprites instead of a maker's advert, a company logo and an unrelated collage.
 
 Pixl review queue (29 Nov 2026): the layout of the Review Queue page's pipeline panel (headline count, segmented stage bar with legend, last-24-hour verdicts) follows [the upstream Pixl queue layout](https://github.com/hackclub/pixl/blob/1d486e734b7bc3a867c419a97da0074833ffc55f/apps/pixl-dashboard/app/queue/page.tsx) (MIT, "Copyright (c) 2026 Pixl"). The LOADOUT page is written from scratch in LOADOUT tokens and components, reads LOADOUT's own queue data, and takes no Pixl colours, fonts, art or brand. Earlier material above stays attributed to the commit it was copied at.
+
+## The project creation pencil, 2026-12-05
+
+The pencil that writes a new project's name (a flat SVG pencil and a clipped reveal, in `apps/landing/components/effects/creation/`) is original LOADOUT work. The 3D version of that pencil (`pencil-scene.ts`) is also original LOADOUT work. It uses three.js 0.187.0 (MIT licence, the `three` package), loaded only after a project is created. The owner approved the 3D pencil on 5 December 2026. The design-debt scanner exempts that one file from its ambient-motion rule because the animation loop is finite; the exemption is waiting for the owner's confirmation.

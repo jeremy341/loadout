@@ -11,8 +11,9 @@ import {
 
 // The Community section of the participant platform, as redesigned. This Era holds the Era, the next team event (Next up),
 // the shared goals and the two latest notes. Events holds the team's real events, then a Show & Tell section of sample sessions.
-// Leaderboard is real data. Suggestions is the sample board. Four tabs sit on every page and mark the page's own tab.
-// Events, notes and goals are read from the database; the Era numbers, the suggestions and the sessions are sample content.
+// Leaderboard is real data. Three tabs sit on every page and mark the page's own tab. Builder ideas live on the Ideas board,
+// linked from This Era. Events, notes and goals are read from the database; the Era numbers and the sessions are sample content
+// with no label on the page.
 // Local development opens without sign-in as the builder test account (see platform.spec.ts), so these tests need the same
 // local Postgres and the rows scripts/seed-community.ts writes.
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
@@ -21,16 +22,14 @@ const VIEWPORTS = [
   [1440, 900],
 ] as const;
 const SCHEMES = ["dark", "light"] as const;
-const SAMPLE_NOTE = "Sample Era numbers, suggestions and sessions. Closed beta.";
 const SEED_HINT = "Community reads the database. Run scripts/seed-community.ts first.";
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-// The four tabs, in order, with the address each one opens.
+// The three tabs, in order, with the address each one opens.
 const TABS = [
   { label: "This Era", href: "/dashboard/community" },
   { label: "Events", href: "/dashboard/community/events" },
   { label: "Leaderboard", href: "/dashboard/community/leaderboard" },
-  { label: "Suggestions", href: "/dashboard/community/ideas" },
 ] as const;
 type Tab = (typeof TABS)[number]["label"];
 const TAB_LABELS = TABS.map((tab) => tab.label);
@@ -63,9 +62,6 @@ const ROUTES: readonly Route[] = [
   { name: "Next Show & Tell session", path: () => "/dashboard/community/show-and-tell/next-session", tab: "Events" },
   { name: "Leaderboard", path: () => "/dashboard/community/leaderboard", tab: "Leaderboard" },
   { name: "Leaderboard, all time", path: () => "/dashboard/community/leaderboard?range=all", tab: "Leaderboard" },
-  { name: "Suggestions", path: () => "/dashboard/community/ideas", tab: "Suggestions" },
-  { name: "Suggestion", path: () => "/dashboard/community/ideas/parts-checklist", tab: "Suggestions" },
-  { name: "Suggestion with a team reply", path: () => "/dashboard/community/ideas/peer-scores", tab: "Suggestions" },
 ];
 
 function missingRow(route: Route): string | null {
@@ -114,7 +110,7 @@ function communityTabs(page: Page) {
   return page.getByRole("navigation", { name: "Community", exact: true }).getByRole("link");
 }
 
-test("This Era has the four tabs, the Era, Next up, the shared goals and the two latest notes, with no counters or section cards", async ({ page }) => {
+test("This Era has the three tabs, the Era, Next up, the shared goals and the two latest notes, with no counters or section cards", async ({ page }) => {
   await page.goto("/dashboard/community");
   // The heading is visible and comes before the tab row.
   await expect(page.getByRole("heading", { level: 1, name: "Community" })).toBeVisible({ timeout: 30000 });
@@ -127,42 +123,37 @@ test("This Era has the four tabs, the Era, Next up, the shared goals and the two
   await expect(page.getByRole("navigation", { name: "Community sections" })).toHaveCount(0);
   await expect(page.locator(".cm-stats")).toHaveCount(0);
 
-  // The Era is the centrepiece: its heading, the current Era and stage, the points against the one threshold, the days against the
-  // 14-day minimum, and the owner-confirms line. Sample numbers, labelled once by one quiet line under the title.
+  // The Era is the centrepiece: its heading, the current Era and stage, the points against the one threshold, the status and the
+  // and the owner-advances line.
   const era = page.locator(".cm-hero");
-  await expect(page.getByRole("heading", { level: 2, name: "Community Era" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "This Era" })).toBeVisible();
   await expect(era.locator(".cm-hero-name")).toHaveText("Electrification");
   await expect(era).toHaveClass(/\bpf-paper\b/);
   await expect(era.locator(".pf-paper")).toHaveCount(0);
-  await expect(era).toContainText("Stage 2 of 5");
   await expect(era).toContainText("1,240");
   await expect(era).toContainText("of 2,000 Era Points");
-  await expect(era).toContainText("62%");
-  await expect(era).toContainText("9 of 14 minimum");
-  await expect(era).toContainText("The owner confirms the advance");
-  // The bar is a progressbar with a text alternative; the days indicator is another.
+  await expect(era).toContainText("760 more to hit the goal");
+  // The Eras before and after are a surprise: neither is named, and no stage count gives the number away.
+  await expect(page.locator("#platform-main")).not.toContainText(/Steam|Computing|Networks|Acceleration|Stage \d/);
+  await expect(era).not.toContainText(/days|minimum/i);
+  // The meter is a progressbar with a text alternative.
   const bar = era.getByRole("progressbar", { name: "Electrification Era Points toward the threshold" });
   await expect(bar).toHaveAttribute("aria-valuemin", "0");
   await expect(bar).toHaveAttribute("aria-valuemax", "2000");
   await expect(bar).toHaveAttribute("aria-valuenow", "1240");
   await expect(bar).toHaveAttribute("aria-valuetext", "1,240 of 2,000 Era Points, 62%");
-  await expect(era.getByRole("progressbar", { name: "Days this Era has been open" })).toHaveAttribute("aria-valuenow", "9");
-  // Previous, current and next stage.
-  const stages = era.getByRole("list", { name: "Era sequence: previous, current and next" }).getByRole("listitem");
-  await expect(stages).toHaveCount(3);
-  await expect(stages.nth(0)).toContainText("Steam");
-  await expect(stages.nth(1)).toHaveAttribute("aria-current", "step");
-  await expect(stages.nth(2)).toContainText("Computing");
-  // The page order: the Era, Next up, Shared goals, News. Nothing else is a section heading.
-  await expect(page.locator("main").getByRole("heading", { level: 2 })).toHaveText(["Community Era", "Next up", "Shared goals", "News"]);
+  // The page order: the Era, the viewer's part, the sealed box, the latest points, Next up, Shared goals, News.
+  await expect(page.getByRole("link", { name: "Start a project" })).toHaveAttribute("href", "/dashboard/projects/new");
+  await expect(page.locator(".cm-sealed")).toContainText("What comes next is a surprise.");
+  await expect(page.locator("main").getByRole("heading", { level: 2 })).toHaveText(["This Era", "Your part", "When the goal is hit", "Latest power added", "Next up", "Shared goals", "News"]);
   await expect(page.getByText("More in Community")).toHaveCount(0);
   await expect(page.locator(".cm-mini")).toHaveCount(0);
-  // No peer scores; the one sample label is a single short line, not a box above every tab.
+  // No peer scores.
   await expect(page.getByText(/peer (score|review)/i)).toHaveCount(0);
-  await expect(page.locator(".cm-staging")).toHaveText(SAMPLE_NOTE);
-  await expect(page.getByText("Sample data.")).toHaveCount(0);
   // How points and the bonus work is in the documentation, one link away.
   await expect(page.getByRole("link", { name: "How Eras work" })).toHaveAttribute("href", "/docs/eras");
+  // Builder ideas have their own board; this page links to it.
+  await expect(page.locator("#platform-main").getByRole("link", { name: "Ideas", exact: true })).toHaveAttribute("href", "/dashboard/ideas");
 
   // Next up: the soonest team event with its time in UTC, the count of builders going (never who) and the RSVP control.
   const next = page.locator(".cm-era-next");
@@ -184,7 +175,7 @@ test("This Era has the four tabs, the Era, Next up, the shared goals and the two
   await expect(page.getByRole("link", { name: "All news" })).toHaveAttribute("href", "/dashboard/community/news");
 });
 
-test("exactly the four Community tabs, and the right one is current on every page, detail pages included", async ({ page }) => {
+test("exactly the three Community tabs, and the right one is current on every page, detail pages included", async ({ page }) => {
   const missing = ROUTES.map(missingRow).find((reason) => reason !== null);
   test.skip(missing !== undefined, missing ?? "");
   for (const route of ROUTES) {
@@ -196,13 +187,18 @@ test("exactly the four Community tabs, and the right one is current on every pag
   }
 });
 
-test("the two removed addresses redirect: goals to This Era's shared goals, Show & Tell to the Show & Tell section", async ({ page, request }) => {
+test("the removed addresses redirect: goals to This Era's shared goals, Show & Tell to its section, Suggestions to Ideas", async ({ page, request }) => {
   const goals = await request.get("/dashboard/community/goals", { maxRedirects: 0 });
   expect(goals.status()).toBe(308);
   expect(goals.headers().location).toMatch(/\/dashboard\/community#goals$/);
   const showTell = await request.get("/dashboard/community/show-and-tell", { maxRedirects: 0 });
   expect(showTell.status()).toBe(308);
   expect(showTell.headers().location).toMatch(/\/dashboard\/community\/events#show-and-tell$/);
+  for (const path of ["/dashboard/community/ideas", "/dashboard/community/ideas/parts-checklist"]) {
+    const moved = await request.get(path, { maxRedirects: 0 });
+    expect(moved.status(), path).toBe(308);
+    expect(moved.headers().location, path).toMatch(/\/dashboard\/ideas$/);
+  }
 
   await page.goto("/dashboard/community/goals");
   await expect(page).toHaveURL(/\/dashboard\/community#goals$/, { timeout: 30000 });
@@ -319,19 +315,18 @@ test("a stopped event is a 404 and is listed nowhere on Community", async ({ pag
   }
 });
 
-test("an unknown event, news note, session or suggestion is a 404", async ({ page }) => {
+test("an unknown event, news note or session is a 404", async ({ page }) => {
   for (const path of [
     "/dashboard/community/events/not-an-event",
     "/dashboard/community/news/not-a-note",
     "/dashboard/community/show-and-tell/not-a-session",
-    "/dashboard/community/ideas/not-an-idea",
   ]) {
     const response = await page.goto(path);
     expect(response?.status(), path).toBe(404);
   }
 });
 
-test("Show & Tell is a section of Events: sample sessions, sign-up disabled, and the sample note only in that section", async ({ page }) => {
+test("Show & Tell is a section of Events: its sessions, with sign-up disabled", async ({ page }) => {
   await page.goto("/dashboard/community/events#show-and-tell");
   const section = page.locator("#show-and-tell");
   await expect(section.getByRole("heading", { level: 2, name: "Show & Tell" })).toBeVisible({ timeout: 30000 });
@@ -340,17 +335,13 @@ test("Show & Tell is a section of Events: sample sessions, sign-up disabled, and
   await expect(section.getByText("Showcase sign-up opens with the community release. Nothing here is saved.")).toBeVisible();
   await expect(section.locator("h3")).toHaveText(["Upcoming", "Past sessions"]);
   await expect(section.locator(".cm-session")).toHaveCount(5);
-  await expect(section.locator(".cm-staging")).toHaveText(SAMPLE_NOTE);
   await expect(section.getByRole("button", { name: /RSVP/ })).toHaveCount(0);
-  // The real team events above never carry the sample note.
-  await expect(page.locator('section[aria-labelledby="team-events-heading"] .cm-staging')).toHaveCount(0);
 
-  // A past session opens its page, which is also a sample and says so; its back link returns to the section.
+  // A past session opens its page; its back link returns to the section.
   await section.getByRole("link", { name: "Tools that rescued a bad afternoon" }).click();
   await expect(page).toHaveURL(/\/dashboard\/community\/show-and-tell\/session-3$/);
   await expect(page.getByRole("heading", { level: 1, name: /Session 3/ })).toBeVisible({ timeout: 30000 });
   await expect(page.locator(".cm-showcases > li")).toHaveCount(2);
-  await expect(page.locator(".cm-staging")).toHaveText(SAMPLE_NOTE);
   await expect(page.getByRole("navigation", { name: "Community", exact: true }).locator('[aria-current="page"]')).toHaveText(["Events"]);
   await page.getByRole("link", { name: "Back to Show & Tell" }).click();
   await expect(page).toHaveURL(/\/dashboard\/community\/events#show-and-tell$/);
@@ -411,56 +402,6 @@ test("the leaderboard ranks the seed from the nightly snapshot, from the address
   await expect(ranges.first()).toHaveAttribute("aria-current", "page", { timeout: 30000 });
 });
 
-test("the suggestions board lists every suggestion with no filter rows, and voting is disabled", async ({ page }) => {
-  await page.goto("/dashboard/community/ideas");
-  await expect(page.getByRole("heading", { level: 1, name: "Suggestions" })).toBeVisible({ timeout: 30000 });
-  await expect(page.getByText("Voting opens with the community release. Nothing here is saved.").first()).toBeVisible();
-  await expect(page.getByText("The shop takes no requests and has no voting.")).toBeVisible();
-  await expect(page.getByText("The shop has no suggestion or voting system.")).toHaveCount(0);
-  // The thread feature is gone from the sample board, and nothing takes its place.
-  await expect(page.getByText("Build-along threads")).toHaveCount(0);
-
-  // The default view: the most votes first, equal votes by the newer suggestion.
-  const rows = page.locator(".cm-idea");
-  await expect(rows).toHaveCount(5);
-  await expect(rows.locator("h2")).toHaveText([
-    "A parts checklist for Hardware journals",
-    "Pin one project to your profile",
-    "A random project button on Explore",
-    "Show hours as metres of depth",
-    "Peer scores on every project",
-  ]);
-  const upvotes = page.getByRole("button", { name: /^Upvote:/ });
-  await expect(upvotes).toHaveCount(5);
-  for (const button of await upvotes.all()) {
-    await expect(button).toBeDisabled();
-    await expect(button).toHaveCSS("border-top-style", "dashed");
-    const lines = await button.evaluate((element) => {
-      const range = document.createRange();
-      range.selectNodeContents(element);
-      return new Set([...range.getClientRects()].map((rect) => rect.y)).size;
-    });
-    expect(lines).toBe(1);
-  }
-
-  // No filter or sort rows: every suggestion is on the one list, and an old filtered address shows the same list.
-  await expect(page.getByRole("navigation", { name: "Filter by status" })).toHaveCount(0);
-  await expect(page.getByRole("navigation", { name: "Sort ideas" })).toHaveCount(0);
-  await page.goto("/dashboard/community/ideas?status=planned&sort=newest");
-  await expect(rows).toHaveCount(5, { timeout: 30000 });
-  await expect(rows.first().locator("h2")).toHaveText("A parts checklist for Hardware journals");
-});
-
-test("a suggestion opens read only with its team reply, and back returns to Suggestions", async ({ page }) => {
-  await page.goto("/dashboard/community/ideas/peer-scores");
-  await expect(page.getByRole("heading", { level: 1, name: "Peer scores on every project" })).toBeVisible({ timeout: 30000 });
-  await expect(page.getByRole("heading", { level: 2, name: "Team reply" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Upvote:/ })).toBeDisabled();
-  await expect(page.getByText("Voting opens with the community release. Nothing here is saved.")).toBeVisible();
-  await page.getByRole("link", { name: "Back to Suggestions" }).click();
-  await expect(page).toHaveURL(/\/dashboard\/community\/ideas$/);
-});
-
 test("Community is in the main navigation, and its link is current on its pages", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/dashboard/community/goals");
@@ -471,39 +412,27 @@ test("Community is in the main navigation, and its link is current on its pages"
   await expect(current).toHaveCount(1);
 });
 
-test("the shared goals are plain bars with the figures written out", async ({ page }) => {
-  test.skip(seeded.goalCount === 0, SEED_HINT);
+test("the shared goals are plain bars with the figures written out, without the goal the Era meter already shows", async ({ page }) => {
+  test.skip(seeded.goalCount < 2, SEED_HINT);
   await page.goto("/dashboard/community#goals");
   const goals = page.locator("#goals");
   const bars = goals.getByRole("progressbar");
-  await expect(bars).toHaveCount(seeded.goalCount, { timeout: 30000 });
-  await expect(bars.first()).toHaveAttribute("aria-valuetext", "1,240 of 2,000, 62%");
-  await expect(goals.getByText("1,240 of 2,000").first()).toBeVisible();
-  await expect(goals.getByText("62%").first()).toBeVisible();
-  // The Era goal counts Era Points, not approved hours, and the owner confirms the advance.
-  await expect(goals.getByText(/Era Points from every finally approved project count toward the current Era/)).toBeVisible();
+  await expect(bars).toHaveCount(seeded.goalCount - 1, { timeout: 30000 });
+  await expect(bars.first()).toHaveAttribute("aria-valuetext", /^[\d,]+ of [\d,]+, \d+%$/);
+  await expect(goals.getByText("Meet the Era threshold")).toHaveCount(0);
   await expect(page.getByText(/approved hours from every builder/i)).toHaveCount(0);
 });
 
-test("the slim Era banner is gone from every Community page, and the sample note appears only where sample data is on screen", async ({ page }) => {
-  const expected: [string, number][] = [
-    ["/dashboard/community", 1],
-    ["/dashboard/community/news", 0],
-    ["/dashboard/community/events", 1],
-    ["/dashboard/community/leaderboard", 0],
-    ["/dashboard/community/leaderboard?range=all", 0],
-    ["/dashboard/community/ideas", 1],
-    ["/dashboard/community/ideas/parts-checklist", 1],
-    ["/dashboard/community/show-and-tell/session-2", 1],
-  ];
-  if (seeded.newsId) expected.push([`/dashboard/community/news/${seeded.newsId}`, 0]);
-  if (seeded.eventId) expected.push([`/dashboard/community/events/${seeded.eventId}`, 0]);
-  if (seeded.pastEventId) expected.push([`/dashboard/community/events/${seeded.pastEventId}`, 0]);
-  for (const [path, count] of expected) {
-    await page.goto(path);
+test("the slim Era banner is gone from every Community page, and no page carries a sample label", async ({ page }) => {
+  const missing = ROUTES.map(missingRow).find((reason) => reason !== null);
+  test.skip(missing !== undefined, missing ?? "");
+  for (const route of ROUTES) {
+    await page.goto(route.path());
     await expect(page.getByRole("heading", { level: 1 }).first()).toBeAttached({ timeout: 30000 });
-    await expect(page.locator(".cm-banner"), path).toHaveCount(0);
-    await expect(page.locator(".cm-staging"), path).toHaveCount(count);
+    await expect(page.locator(".cm-banner"), route.name).toHaveCount(0);
+    // The removed label only: news, events and goals carry staff-written text from the database.
+    await expect(page.locator(".cm-staging"), route.name).toHaveCount(0);
+    await expect(page.getByText(/Sample Era numbers/i), route.name).toHaveCount(0);
   }
 });
 
@@ -559,7 +488,7 @@ for (const width of [320, 375, 390]) {
   });
 }
 
-for (const route of ROUTES.filter((route) => /^(Event|Past event|Show & Tell session|Next Show & Tell session|Suggestion|Suggestion with a team reply)$/.test(route.name))) {
+for (const route of ROUTES.filter((route) => /^(Event|Past event|Show & Tell session|Next Show & Tell session)$/.test(route.name))) {
   test(`${route.name} reads as one sheet with an unboxed fact list`, async ({ page }) => {
     const reason = missingRow(route);
     test.skip(reason !== null, reason ?? "");

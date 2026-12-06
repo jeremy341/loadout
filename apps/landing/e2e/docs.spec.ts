@@ -66,7 +66,8 @@ test("search loads lazily, links to real headings, and supports keyboard navigat
   const result = page.locator("#docs-search-result-0");
   await expect(result).toBeVisible();
   await expect(result.locator("strong")).toHaveCount(1);
-  await expect(result.locator("span, small")).toHaveCount(0);
+  // Each result shows the page title, the matching heading (when there is one) and a short excerpt.
+  await expect(result.locator(".docs-search-hit-excerpt")).toHaveCount(1);
   await expect(result).toHaveAttribute("href", /\/docs\//);
   await input.press("ArrowDown");
   await expect(result).toBeFocused();

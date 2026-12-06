@@ -70,7 +70,8 @@ export function getDocsSearchIndex(pages = getDocs()) {
       const text = section.text.replace(/\s+/g, ' ').trim();
       if (!text && !section.heading) continue;
       const url = `/docs/${page.slug}${section.id ? `#${section.id}` : ''}`;
-      index.add({ id: url, title: page.label, heading: section.heading, text, snippet: text.slice(0, 180), url });
+      const snippet = (section.excerpt.replace(/\s+/g, ' ').trim() || text).slice(0, 180);
+      index.add({ id: url, title: page.label, heading: section.heading, text, snippet, url });
     }
   }
   return index.toJSON();

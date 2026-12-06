@@ -165,7 +165,7 @@ test("the Clear button empties the field and keeps focus in it", async ({ page }
   await page.goto("/dashboard/explore");
   const box = await type(page, "tinyp");
   await expect(cards(page)).toHaveCount(1, { timeout: 15000 });
-  await page.locator(".pf-explore-field").getByRole("button", { name: "Clear" }).click();
+  await page.getByRole("button", { name: "Clear", exact: true }).click();
   await expect(box).toHaveValue("");
   await expect(box).toBeFocused();
   await expect(cards(page)).toHaveCount(21, { timeout: 15000 });

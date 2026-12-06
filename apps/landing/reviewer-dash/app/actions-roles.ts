@@ -7,7 +7,7 @@ import { redirect } from "next/navigation";
 import { requirePage } from "../lib/guard";
 import { FULL_QUEUE } from "../lib/roles";
 import { peopleStore } from "../lib/sample/people-data";
-import { setTeamPerms } from "./actions-people";
+import { setTeamPerms } from "../lib/teamPerms";
 
 export async function setFullQueue(formData: FormData): Promise<void> {
   const access = await requirePage("owner");
@@ -18,7 +18,7 @@ export async function setFullQueue(formData: FormData): Promise<void> {
   if (enable !== existing.permissions.includes(FULL_QUEUE)) {
     const before = existing.permissions;
     const after = enable ? [...before, FULL_QUEUE] : before.filter((permission) => permission !== FULL_QUEUE);
-    await setTeamPerms(access, slackId, existing.name, after, enable ? "full queue access granted" : "full queue access removed");
+    await setTeamPerms(access, { slackId, name: existing.name, permissions: after, label: enable ? "full queue access granted" : "full queue access removed" });
   }
   redirect(`/reviewers/${slackId}`);
 }

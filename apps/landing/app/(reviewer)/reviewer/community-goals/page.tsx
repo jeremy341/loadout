@@ -41,7 +41,7 @@ export default async function CommunityGoalsPage({
       <PageHeader
         title="Community Goals"
         count={levels.length}
-        description="The Eras. A project adds Era Points equal to its approved hours at final approval, and they count toward the current Era only. When the threshold is met and the Era has been open 14 days, it is ready to advance and the owner confirms. Era Points are not Ore, and nothing here is spent."
+        description="The Eras. A project adds Era Points equal to its approved hours at final approval, and they count toward the current Era only. Once the threshold is met, you can advance the Era whenever you choose. Era Points are not Ore, and nothing here is spent."
       />
       <Flash error={error} ok={saved ? "Saved." : null} />
 

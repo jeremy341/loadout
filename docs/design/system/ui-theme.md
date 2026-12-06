@@ -15,7 +15,7 @@
 | `app/_components/platform/shell.css` | Sidebar, top bar, where the page starts |
 | `app/_components/platform/CoverArt.tsx`, `cover-art.css`, `TrackIcon.tsx` | Project placeholder cover and the track drawings |
 
-**Where it applies:** the shell (`.pf-workbench`), the focus frame (`.pf-focus`) and sign-in (`.pf-signin`). Docs opened inside the shell keep the plain `.pf` page.
+**Where it applies:** the shell (`.pf-workbench`), the focus frame (`.pf-focus`) and sign-in (`.pf-signin`). Docs opened inside the shell use the same page layer, with the Docs' own sidebar sheet (the dashboard's wavy edge; `app/docs/docs-embedded.css`) and one paper sheet per article section. The Docs text is IBM Plex Mono, with the pixel face for headings, as on the rest of the platform.
 
 ## Principles
 
@@ -96,12 +96,13 @@ Keep fills on sheets. The track name is always written out; colour is never the 
 | Sheet heading | Pixelify Sans | 18px, rust | 700 | `pf-z-heading` (Panel sets it) |
 | Buttons, tabs, sidebar links | Pixelify Sans | 16px | component | `--pf-font-display` |
 | Big figure | Jersey 10 | 52px (36px with `data-size="md"`) | 400 | `pf-z-figure` |
-| Body | IBM Plex Mono | 16px | 400 | `--pf-font-ui` |
+| Body | IBM Plex Mono | 15px | 400 | `--pf-text-body`, `--pf-font-ui` |
 | Data (ids, dates, rows) | IBM Plex Mono | 14 or 16px | 400, 600 | `--pf-font-mono` |
 | Figure label | IBM Plex Mono | 14px, muted | 400 | `pf-z-label` |
 | Small print | IBM Plex Mono | 12px, muted | 400 | `pf-z-note` |
 
 - Steps: `--pf-text-12`, `-14`, `-16`, `-18`, `-22`, `-28`, `-36`. 12px is the floor.
+- **Body text is 15px** (owner, 5 December 2026): `--pf-text-body`, set on the shell, the focus frame and sign-in in `styles/platform/base.css`. Docs, including Docs opened inside the shell, keep 16px. Buttons, tabs, sidebar links and form controls stay at 16px (`--pf-text-16`); a field under 16px makes iOS zoom in on focus. Page styles for reading copy use `--pf-text-body`, not `--pf-text-16`.
 - Every size follows the reading-size setting. Titles and figures are also capped by viewport width so they fit a 320px screen at 200%.
 - Do not set `font-size` on `pf-z-title` or `pf-z-figure` in a page stylesheet: that removes the cap. Use `data-size="md"` for a smaller figure.
 - Sentence case. No letter-spaced capitals, except 12px table column headers.
@@ -153,7 +154,7 @@ Start every page with the title block, then pick what the content needs. Keep on
 - **Sections** (`Tabs`, `data-kind="tabs"`) are paper index tabs on a 2px baseline rail across the content width. The open tab is a cream tab (`--pf-paper`) with a 3px rust top edge (`--pf-paper-title`). It sits on the rail and covers it, so it reads as part of the sheet below. The other tabs are plain words in `--pf-mut` with a light hover fill. Labels use the pixel face at 16px.
 - **Filters and sort** (`SegmentedControl`, `data-kind="segmented"`) are quiet 16px pixel labels, with no frame or rail around each option. The chosen label is bold on paper with a 3px rust inset lower edge; hover underlines the words. Choices wrap, including on phones. Form choices (`ui-choice`) are separate and keep their outlined targets, selected accent plate and lower edge.
 - **Phones.** A section row stays on one line and scrolls sideways inside its strip, never the page, with no wrapping. The bar itself is hidden (a visible bar would push the rail below the open tab); swipe, the wheel and focus still scroll it, and a cut-off last tab shows there is more. The open tab is brought into view on load, and a tab that takes focus is brought fully into the strip. The strip keeps 8px around it so the focus ring is never clipped.
-- **Counts.** A count goes after the label as a small mono figure in muted ink (`count` on the item, rendered as `.ui-tab-count`). No pipe or divider.
+- **Counts.** A count goes after the label as a small mono figure in muted ink (`count` on the item, rendered as `.ui-tab-count`). No pipe or divider. There is a real space before it, so the text and the accessible name read "Saved 3", never "Saved3".
 - **Limits.** 44px targets (52px with Larger controls). Forced colours: the open section tab gets a Highlight top edge, the rail becomes CanvasText; selected filter choices get a Highlight underline without replacing the shared focus ring. Section tabs have a 120ms colour fade, removed by reduced motion; filter choices switch immediately.
 - Only the shell (`.pf-workbench`, `.pf-focus`) gets these rules. The reviewer site keeps its own tabs.
 
@@ -161,7 +162,11 @@ Start every page with the title block, then pick what the content needs. Keep on
 
 **Shop controls.** One GET toolbar holds search, its submit button, a native sort select and Affordable only. All four data-derived level discounts sit in a compact text list, followed by category paper tabs directly above the products. The toolbar wraps on phones; only the category strip scrolls sideways. Cards keep the full item name, all track labels and a mono price with a visible Ore unit.
 
-**Buttons.** Square controls with one hard offset shadow: 4px for primary, 2px for secondary and danger, none for ghost. Hover underlines the label; secondary and ghost gain a field fill, and danger gains its error fill. Pressing removes the shadow and moves into the offset (80ms press, 120ms release). Reduced or paused motion removes movement. Disabled controls are opaque with a dashed outline; busy controls use a double outline and their loading label. Contrast modes remove the shadow. The shared focus ring stays outside the control.
+**Find line.** `FindLine` is the one search row (Explore, Shop, Ideas, Expeditions; owner, 5 December 2026): a labelled 16px box, a quiet paper Search button (never the filled one), then any extra controls on the same line, an underlined "Saved N" link with a pixel star, and the result count below. It is a GET form with `role="search"`, so Enter works without script. It wraps on phones and never scrolls sideways.
+
+**Sort.** `PaperSelect`: the native select in a square paper box, with a Pixelify label beside it, a cut-paper arrow and the shared focus ring. No custom listbox.
+
+**Buttons.** Five kinds. Primary, secondary and danger are square boxes with one hard offset shadow (4px for primary, 2px for the others). `text` is an underlined action with no box, in link ink. `ghost` is plain words that underline on hover, for toolbars and arrows. `ToggleButton` is a bare glyph that stays on or off: `aria-pressed`, a second glyph and a rust bar under it. With a mouse, a boxed button lifts 1px on hover and its shadow grows by 1px. Hover also underlines the label; secondary, ghost and the toggle gain a field fill, and danger gains its error fill. Pressing sinks: a boxed button loses its shadow and moves into the offset, a quiet one moves down 1px (80ms press, 120ms release). Reduced or paused motion removes movement. Disabled controls are opaque with a dashed outline; busy controls use a double outline and their loading label. Contrast modes remove the shadow. The shared focus ring stays outside the control.
 
 **Stat row.** Two to four real figures, one sheet each. No figure, no row.
 
@@ -285,6 +290,9 @@ Existing names are a contract between pages: refine values, never rename or remo
 | `PageHeader` | `title`, `accent`, `lead`, `stats`, `action` |
 | `Panel` | `title`, `action`, `tone`, `as` |
 | `EmptyState` | `title`, `icon`, `action` |
+| `Button`, `ToggleButton` | `variant` (`primary`, `secondary`, `text`, `ghost`, `danger`); the toggle takes `label`, `pressed`, `icon`, `pressedIcon`. See Buttons above |
+| `FindLine` | `label`, `action`, `value` with `onValueChange` or `defaultValue`, `count`, `saved`, `children`. See Find line above |
+| `PaperSelect` | `label`, `hideLabel`, then the native select's own props |
 | `Tabs`, `SegmentedControl` | Sections (`Tabs`) are paper index tabs on a rail; filters and sort (`SegmentedControl`) are unframed, wrapping paper labels with a rust selection edge. Items take `key`, `label`, `href` (links) and an optional `count`. See Tabs above |
 
 The reasons and the brief: [`.ulpi/design/zine-theme.md`](../../../.ulpi/design/zine-theme.md) and [`.ulpi/design/boxed-paper-ui.md`](../../../.ulpi/design/boxed-paper-ui.md).

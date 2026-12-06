@@ -60,6 +60,8 @@ const nextConfig: NextConfig = {
       // session page (/show-and-tell/[id]) keeps its own address.
       { source: "/dashboard/community/goals", destination: "/dashboard/community#goals", permanent: true },
       { source: "/dashboard/community/show-and-tell", destination: "/dashboard/community/events#show-and-tell", permanent: true },
+      // The Suggestions board merged into Ideas. Its list and each old suggestion address land on the Ideas board.
+      { source: "/dashboard/community/ideas/:path*", destination: "/dashboard/ideas", permanent: true },
     ];
   },
   async rewrites() {

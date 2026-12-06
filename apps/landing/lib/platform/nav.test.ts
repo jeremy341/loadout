@@ -144,7 +144,6 @@ describe("every fixed destination is reachable within two interactions", () => {
     "/dashboard/ideas",
     "/dashboard/community",
     "/dashboard/community/events",
-    "/dashboard/community/ideas",
     "/dashboard/community/leaderboard",
     "/dashboard/community/news",
     "/dashboard/shop",

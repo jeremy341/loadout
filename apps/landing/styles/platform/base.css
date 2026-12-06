@@ -9,6 +9,10 @@
    stay with the components. The doubled .pf keeps this above the older per-feature font shorthands. */
 html body .pf.pf :is(h1, h2, h3, h4, .ui-btn, .ui-tab, .pf-btn, .pf-side a, .pf-tabs a, .pf-brand) { font-family: var(--pf-font-display); }
 
+/* Participant body text is 15px. The shell, the focus frame and sign-in only: Docs opened inside the shell, plain notice pages and
+   the reviewer host keep the 16px set on .pf in platform.css. Buttons, tabs and form controls set their own 16px step. */
+.pf:is(.pf-workbench, .pf-focus, .pf-signin) { font-size: var(--pf-text-body); }
+
 /* ---- Field Zine page layer ----
    One fixed, static sheet of engineering paper behind the shell: grid, one soft gold glow, a top-to-bottom shade. It sits
    under the koi (same layer, later in the page) and every sheet. Hide background grid empties --pf-page-line; strong contrast and forced colours

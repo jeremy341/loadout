@@ -24,11 +24,11 @@ This sequence is an example, not a launch order or promise. Era themes, wording,
 
 ## Cadence and advancement
 
-Owner decisions, 22 Nov 2026.
+Owner decisions, 22 Nov 2026. The 14-day minimum was removed by the owner on 5 Dec 2026.
 
 - Each Era has **one fixed Era Point threshold**, set by the owner before the Era starts.
-- An Era stays open for **at least 14 days**. Never shorten the minimum because participation is high.
-- When the threshold is met **and** 14 days have passed, the Era becomes **READY TO ADVANCE**. It stays the current Era until the **owner confirms the advance**, which can happen at any time. Nothing advances on a timer, and nothing advances without the owner's confirmation.
+- There is **no minimum number of days**.
+- When the threshold is met, the Era becomes **READY TO ADVANCE**. It stays the current Era until the **owner confirms the advance**, whenever they choose. Nothing advances on a timer, and nothing advances without the owner's confirmation.
 - A finished Era keeps the total it had when it closed. Later corrections, such as a ban, change only the current Era.
 - The weekly reset no longer decides advancement. It still refreshes weekly missions.
 
@@ -78,7 +78,7 @@ These are different systems:
 | System | Meaning | Reset behavior |
 |---|---|---|
 | **Season** | Competitive leaderboard/program period | Season-specific ranks reset; the existing season plan governs |
-| **Era** | Shared technological progression | Becomes ready when the threshold is met and 14 days have passed; the owner confirms the advance |
+| **Era** | Shared technological progression | Becomes ready when the threshold is met; the owner confirms the advance whenever they choose |
 | **Weekly reset** | Schedule boundary | Refreshes weekly missions |
 
 Lifetime Ore, the Digital Loadout, lifetime Track XP, and project history do not reset when an Era changes. Era Points are not a second currency. The exact archived-history presentation is still open.
@@ -97,7 +97,9 @@ A parked LOADOUT IRL event, if it is ever revisited, would use the same online C
 
 ### Builder dashboard
 
-The dashboard may show the current Era, verified community progress, the +10% Era-project bonus, the days open against the 14-day minimum, and **READY TO ADVANCE** when the threshold is met and 14 days have passed, with a note that the owner confirms the advance. Do not substitute timers or mock values for server state.
+The dashboard names the current Era only. It never names or counts earlier or later Eras: the next one is a surprise (owner, 5 Dec 2026).
+
+The dashboard may show the current Era, verified community progress, the +10% Era-project bonus, and **READY TO ADVANCE** when the threshold is met, with a note that the owner advances the Era. Do not substitute timers or mock values for server state.
 
 ### Missions
 
@@ -116,7 +118,7 @@ Treat missions, Era Objectives, and seasonal quests as distinct layers. Missions
 
 ## Pre-implementation decisions
 
-Settled by the owner on 22 Nov 2026 (see the sections above): the points source and timing, per-Era totals with no carry-over, the fixed threshold per Era, the 14-day minimum, owner-confirmed advancement, the Era checkbox, the once-per-project +10% bonus, and ban handling. Before building the mechanic, resolve and record:
+Settled by the owner on 22 Nov 2026 (see the sections above): the points source and timing, per-Era totals with no carry-over, the fixed threshold per Era, owner-confirmed advancement with no minimum duration (5 Dec 2026), the Era checkbox, the once-per-project +10% bonus, and ban handling. Before building the mechanic, resolve and record:
 
 1. Era sequence and who approves later Era themes.
 2. The threshold value for each Era.

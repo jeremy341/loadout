@@ -28,7 +28,7 @@ The bonus doesn't add Track XP or change the four quality dimensions. How it wou
 
 ## How the community moves on {#advance}
 
-Each Era has a points target and stays open for a minimum time. Meeting only one of those conditions doesn't end it. Once both are met, the Era is ready to advance and the owner confirms the move to the next one. Nothing advances on a timer.
+Each Era has a points target. Once the community reaches it, the Era is ready to advance and the owner moves on to the next one whenever they choose. There's no minimum number of days, and nothing advances on a timer.
 
 Points count toward the Era that is current when your project is approved, and nothing carries over: each Era starts at zero. A finished Era keeps the total it closed with. If someone is banned, their points leave the current Era. Themes, targets and point values haven't been published yet.
 
@@ -38,6 +38,6 @@ When the theme changes, you keep your Ore, Track XP, levels and accepted project
 
 ## How long an Era runs {#seasons}
 
-An Era runs for at least its minimum time and then until the owner confirms the next one. Your personal progress carries through every Era, so a new theme won't reset the levels you've earned.
+An Era runs until the community reaches its points target and the owner starts the next one. Your personal progress carries through every Era, so a new theme won't reset the levels you've earned.
 
 We haven't announced a sequence of named Eras or launch dates.

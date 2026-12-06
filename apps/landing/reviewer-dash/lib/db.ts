@@ -441,6 +441,7 @@ import { activeReviewClaim } from "./reviewClaimState";
 import { queueWaitStartMs, type QueueWaitInput } from "./queueWait";
 import { isPrecheckRunning } from "./precheck";
 import { lockedForViewer, openableQueueIds, type AssignmentFields } from "./reviewAssignment";
+import { pickNextShip } from "./reviewNext";
 import { DEFAULT_STAFF_SETTINGS, type StaffSettings } from "./staffSettings";
 import { reForHours } from "@/reviewer-dash/app/_generated/config";
 import { sampleDb } from "./sample/query";
@@ -667,8 +668,8 @@ export async function nextReviewId(opts: {
   const kind = opts.reviewQueues && opts.reviewQueues !== "both" ? opts.reviewQueues : undefined;
   const queue = await listShippedProjects(opts.viewer, kind, { includeClaimed: true });
   const open = openableQueueIds(queue, opts.viewer, opts.isSuper || !!opts.fullQueue, Date.now());
-  const next = queue.find((p) => p.id !== opts.excludeId && !p.hold_at && !p.own && !p.claimedBy && open.has(Number(p.id)));
-  return next?.id ?? null;
+  // The rule is in reviewNext.ts so the Next button on the review page follows exactly the same one.
+  return pickNextShip(queue, opts.excludeId, open);
 }
 
 // ---- Verdict history ----

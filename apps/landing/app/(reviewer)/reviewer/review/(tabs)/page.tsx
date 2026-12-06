@@ -1,4 +1,8 @@
 import Link from "next/link";
+import { QueueFilters } from "./QueueFilters";
+import { QueuePagination } from "./QueuePagination";
+import { findQueueRows, paginate, queryValue, reviewHref, type Query } from "./queue-view";
+import { listIntegrityFlags } from "@/reviewer-dash/lib/sample/integrity";
 import { requirePage, requireGuidelinesAck } from "@/reviewer-dash/lib/guard";
 import { canSeeBuilderPII } from "@/reviewer-dash/lib/reviewAccess";
 import { countPendingByKind, listShippedProjects, listReviewAudits } from "@/reviewer-dash/lib/db";
@@ -16,16 +20,14 @@ import {
   REVIEW_TYPE_FILTERS,
   filterReviewType,
   parseReviewTypeFilter,
-  type ReviewTypeFilter,
 } from "@/reviewer-dash/lib/reviewTypeFilter";
 import {
   Badge,
   Callout,
   Card,
-  CardHeader,
   CountBadge,
   Muted,
-  Pagination,
+  NativeSelect,
   Table,
   TextLink,
   formatDateTime,
@@ -41,26 +43,21 @@ const HANDLE_WAIT_MS = 600;
 export default async function ReviewListPage({
   searchParams,
 }: {
-  searchParams: Promise<{
-    page?: string;
-    kind?: string;
-    type?: string;
-    error?: string;
-  }>;
+  searchParams: Promise<Query>;
 }) {
   const access = await requirePage("reviewer");
   // Await the gate before any queue data is read or rendered: a fire-and-forget promise could redirect after the page streamed.
   await requireGuidelinesAck(access);
   const viewer = access.session.slackId;
-  const { page, kind: rawKind, type: rawType, error } = await searchParams;
-  const errorCopy = reviewErrorCopy(error);
-  const typeFilter = parseReviewTypeFilter(rawType);
-  // Hardware and software have separate review queues. A reviewer restricted
-  // to one queue (access.reviewQueues) can't view or query the other, so clamp
-  // to their allowed queue regardless of what the URL asks for.
-  const requestedKind: "software" | "hardware" = rawKind === "hardware" ? "hardware" : "software";
-  const kind: "software" | "hardware" = access.reviewQueues === "both" ? requestedKind : access.reviewQueues;
-  const kindQ = kind === "hardware" ? "&kind=hardware" : "";
+  const params = await searchParams;
+  const errorCopy = reviewErrorCopy(queryValue(params.error));
+  const typeFilter = parseReviewTypeFilter(queryValue(params.type));
+  const requestedKind = params.kind === "hardware" ? "hardware" : "software";
+  const kind = access.reviewQueues === "both" ? requestedKind : access.reviewQueues;
+  const search = queryValue(params.q)?.trim() ?? "";
+  const sort = params.sort === "newest" ? "newest" : "oldest";
+  const flagged = access.canFraudReview && params.integrity === "flagged";
+  const flaggedIds = new Set(access.canFraudReview ? listIntegrityFlags().map((flag) => flag.projectId) : []);
 
   // First-pass work only. Second passs are on the Second pass tab.
   // The per-queue split is for a reviewer who can open both queues; a one-queue reviewer is never shown the other queue's number.
@@ -73,23 +70,21 @@ export default async function ReviewListPage({
   // Everyone can open every row except one reserved for another reviewer.
   // See lib/reviewAssignment.ts.
   const openIds = openableQueueIds(rowsAll, viewer, access.canOpenFullQueue, nowMs);
-  // Always oldest first: the queue arrives longest-wait first.
-  const baseRows = rowsAll;
   const types = REVIEW_TYPE_FILTERS.map((filter) => ({
-    ...filter, count: filterReviewType(baseRows, filter.id).length,
+    ...filter, count: filterReviewType(rowsAll, filter.id).length,
   })).filter((filter) => filter.count > 0 || filter.id === "all" || filter.id === "games" || filter.id === typeFilter);
-  const rows = filterReviewType(baseRows, typeFilter);
+  const matching = findQueueRows(filterReviewType(rowsAll, typeFilter), search, sort === "newest")
+    .filter((row) => !flagged || flaggedIds.has(Number(row.id)));
+  const pagination = paginate(matching, params, PER);
+  const { rows: slice, page, size, total } = pagination;
+  const filters = { kind, type: typeFilter, q: search, sort, integrity: flagged ? "flagged" : "" };
 
-  const total = rows.length;
-  const pages = Math.max(1, Math.ceil(total / PER));
-  const cur = Math.min(Math.max(parseInt(page ?? "1", 10) || 1, 1), pages);
-  const slice = rows.slice((cur - 1) * PER, cur * PER);
   // One handle lookup for every visible row: makers plus the reviewers
   // holding a claim, so the "is reviewing" tag can name them.
   const handleIds = (list: typeof slice) =>
     list.flatMap((p) => [p.users?.slack_id, p.claimedBy, assigneeOf(p) || null]);
   const handles = await slackHandles(handleIds(slice), { maxWaitMs: HANDLE_WAIT_MS });
-  warmSlackHandles(handleIds(rows.slice(cur * PER, (cur + 1) * PER)));
+  warmSlackHandles(handleIds(matching.slice(page * size, (page + 1) * size)));
   // Rows this viewer can't open: reserved for another reviewer. Owners get none.
   const locks: Record<number, QueueLock> = {};
   for (const p of slice) {
@@ -103,15 +98,6 @@ export default async function ReviewListPage({
     };
   }
 
-  const typeQ = typeFilter === "all" ? "" : `&type=${typeFilter}`;
-  const qp = (p: number) => `/review?page=${p}${kindQ}${typeQ}`;
-  const typeHref = (selected: ReviewTypeFilter) => {
-    const params = new URLSearchParams();
-    if (kind === "hardware") params.set("kind", "hardware");
-    if (selected !== "all") params.set("type", selected);
-    const query = params.toString();
-    return `/review${query ? `?${query}` : ""}`;
-  };
 
   return (
     <div className="flex flex-col gap-6">
@@ -120,90 +106,70 @@ export default async function ReviewListPage({
           {errorCopy}
         </Callout>
       )}
-      {access.reviewQueues === "both" && (
-        <nav className="hc-segmented self-start" aria-label="Review queue">
-          {(["software", "hardware"] as const).map((k) => (
-            <Link
-              key={k}
-              href={k === "hardware" ? "/review?kind=hardware" : "/review"}
-              aria-current={kind === k ? "page" : undefined}
-              className="hc-segmented-item inline-flex items-center justify-center px-4"
-            >
-              {k === "software" ? "Software queue" : "Hardware queue"}
-              {byKind ? <CountBadge>{byKind[k]}</CountBadge> : null}
-            </Link>
-          ))}
-        </nav>
-      )}
-      {byKind && (
-        <p className="hc-caption text-sm">
-          {(byKind.software + byKind.hardware).toLocaleString()} ships wait across both queues. This list is the {kind} queue ({byKind[kind].toLocaleString()}).
-        </p>
-      )}
-
       <div>
         <Card padding="flush">
-          <CardHeader
-            title={kind === "hardware" ? "Hardware queue" : "Software queue"}
-            icon="clock"
-            count={total}
-            action={
-              <div className="flex flex-wrap items-center gap-3">
-                <LiveReview />
-              </div>
-            }
-          />
-          <nav aria-label="Filter projects by type" className="flex flex-wrap items-center gap-2 border-b border-[var(--border)] px-4 py-3">
-            <span className="mr-1 text-xs font-semibold text-[var(--muted)]">Project type</span>
-            <span className="order-last w-full text-xs text-[var(--muted)] sm:order-none sm:ml-auto sm:w-auto">
-              Showing {total.toLocaleString()} of {baseRows.length.toLocaleString()} in the {kind} queue
-            </span>
-            {types.map((filter) => (
-              <Link
-                key={filter.id}
-                href={typeHref(filter.id)}
-                aria-current={typeFilter === filter.id ? "page" : undefined}
-                className={`inline-flex items-center gap-1.5 rounded-[var(--radius)] border px-3 py-1.5 text-xs font-semibold transition-colors ${typeFilter === filter.id ? "border-[var(--primary)] bg-[var(--surface-hover)] text-[var(--text)]" : "border-[var(--border)] text-[var(--secondary)] hover:bg-[var(--surface-hover)]"}`}
-              >
-                {filter.label}
-                <span className="font-mono text-[var(--muted)]">{filter.count}</span>
-              </Link>
-            ))}
-          </nav>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-[var(--border)] px-4 py-3">
+            {byKind ? (
+              <nav className="hc-segmented" aria-label="Review queue">
+                {(["software", "hardware"] as const).map((queue) => (
+                  <Link key={queue} href={reviewHref("/review", { kind: queue === "hardware" ? queue : "", size: String(size) })}
+                    aria-current={kind === queue ? "page" : undefined} aria-label={queue === "hardware" ? "Hardware queue" : "Software queue"}
+                    className="hc-segmented-item inline-flex items-center gap-1">
+                    {queue === "hardware" ? "Hardware" : "Software"}
+                    <CountBadge>{byKind[queue]}</CountBadge>
+                  </Link>
+                ))}
+              </nav>
+            ) : <strong>{kind === "hardware" ? "Hardware queue" : "Software queue"}</strong>}
+            <QueueFilters path="/review" search={search} sort={sort} flags={flagged} canSeeFlags={access.canFraudReview}>
+              <input type="hidden" name="kind" value={kind} />
+              <input type="hidden" name="size" value={size} />
+              <NativeSelect name="type" defaultValue={typeFilter} key={typeFilter} aria-label="Project type">
+                {types.map((filter) => <option key={filter.id} value={filter.id}>{filter.label} ({filter.count})</option>)}
+              </NativeSelect>
+            </QueueFilters>
+            <div className="ml-auto flex items-center gap-3">
+              <Muted className="text-sm">{total.toLocaleString()} of {rowsAll.length.toLocaleString()} ships</Muted>
+              <LiveReview />
+            </div>
+          </div>
           <ReviewTable makerLinks={access.isOwner}
             rows={slice}
             handles={handles}
             locks={locks}
-            emptyLabel={typeFilter === "all"
-              ? "Queue's clear. Nothing waiting for review."
-              : "No submissions of this type are waiting in this queue."}
+            flaggedIds={slice.map((row) => Number(row.id)).filter((id) => flaggedIds.has(id))}
+            emptyLabel={search || flagged || typeFilter !== "all"
+              ? "No ships match these filters."
+              : "Queue's clear. Nothing waiting for review."}
           />
         </Card>
-        <Pagination page={cur} totalPages={pages} hrefFor={qp} />
+        <QueuePagination pagination={pagination} path="/review" filters={filters} />
       </div>
 
       {myRecent.length > 0 && (
-        <Card padding="flush">
-          <CardHeader title="Recently reviewed by you" icon="history" />
-          <Table headers={["Project", "Verdict", "Builder", "When"]}>
-            {myRecent.map((a) => (
-              <tr key={a.id}>
-                <td>
-                  <TextLink href={`/projects/${a.project_id}`} className="font-bold">
-                    {a.project_name}
-                  </TextLink>
-                </td>
-                <td>
-                  <Badge>{a.verdict.replaceAll("_", " ")}</Badge>
-                </td>
-                <td>{a.player_name}</td>
-                <td className="whitespace-nowrap">
-                  <Muted>{formatDateTime(a.created_at)}</Muted>
-                </td>
-              </tr>
-            ))}
-          </Table>
-        </Card>
+        <details>
+          <summary className="hc-caption mb-3 cursor-pointer text-sm font-bold">Recently reviewed by you</summary>
+          <Card padding="flush">
+            <Table headers={["Project", "Verdict", "Builder", "When"]}>
+              {myRecent.map((a) => (
+                <tr key={a.id}>
+                  <td>
+                    <TextLink href={`/projects/${a.project_id}`} className="font-bold">
+                      {a.project_name}
+                    </TextLink>
+                  </td>
+                  <td>
+                    <Badge>{a.verdict.replaceAll("_", " ")}</Badge>
+                  </td>
+                  <td>{a.player_name}</td>
+                  <td className="whitespace-nowrap">
+                    <Muted>{formatDateTime(a.created_at)}</Muted>
+                  </td>
+                </tr>
+              ))}
+            </Table>
+          </Card>
+        </details>
       )}
     </div>
   );

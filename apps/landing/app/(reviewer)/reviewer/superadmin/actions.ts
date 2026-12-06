@@ -6,6 +6,7 @@ import { db } from "@/lib/platform/db";
 import { localTestAccountsEnabled } from "@/lib/platform/local-accounts";
 import { checkLimit } from "@/lib/platform/rate-limit-db";
 import { requireAccess } from "@/lib/platform/session";
+import { requirePage } from "@/reviewer-dash/lib/guard";
 import { bootstrapDecision, bootstrapSecret, grantAdmin, mayBootstrap } from "./bootstrap";
 
 // Five tries per person per quarter hour. The secret is the only thing between a reviewer and the admin marker, so guessing it
@@ -18,6 +19,8 @@ const ATTEMPTS = { limit: 5, windowMs: 15 * 60 * 1000 };
 export async function grantSuperadmin(formData: FormData): Promise<void> {
   const secret = bootstrapSecret();
   if (!secret) notFound();
+  // The desk's own gate first, as on the page, then the platform lookup that carries the person's id and email.
+  await requirePage("reviewer");
   const viewer = await requireAccess("reviewer");
   // Checked again in the action: a hidden form or a stale page cannot let a plain reviewer self-grant with the shared secret.
   if (!mayBootstrap({ isOwner: viewer.access.isOwner, roles: viewer.roles })) notFound();

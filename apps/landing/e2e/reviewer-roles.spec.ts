@@ -28,9 +28,14 @@ test.describe("the route matrix", () => {
       const response = await call(client, route, path);
       const where = `${route.kind} ${pathOf(route)}`;
       if (route.redirectsTo) {
-        expect(response.status(), where).toBeGreaterThanOrEqual(300);
-        expect(response.status(), where).toBeLessThan(400);
-        expect(response.headers().location ?? "", where).toContain(route.redirectsTo);
+        if (response.status() === 200) {
+          // A route under a loading boundary can redirect after Next starts streaming.
+          expect(await response.text(), where).toContain(`content="1;url=${route.redirectsTo}"`);
+        } else {
+          expect(response.status(), where).toBeGreaterThanOrEqual(300);
+          expect(response.status(), where).toBeLessThan(400);
+          expect(response.headers().location ?? "", where).toContain(route.redirectsTo);
+        }
       } else if (route.path === "/superadmin") {
         // Nothing to find while LOADOUT_SUPERADMIN_BOOTSTRAP_SECRET is unset: the page is a deliberate 404, which local
         // development is. With the secret set it renders for a reviewer.
@@ -91,6 +96,9 @@ test.describe("roles with a landing page", () => {
       await page.goto(path);
       await expect(page, `helper ${path}`).toHaveURL(/\/tickets$/);
     }
+    // The helper's Tickets page reloads itself when its session stops being valid, so leave it before the role changes. Otherwise the
+    // reload can land in the middle of the next navigation and the browser reports that navigation as aborted.
+    await page.goto("about:blank");
     await actAs(context, "fulfiller");
     for (const path of ["/", "/review", "/players", "/tickets"]) {
       await page.goto(path);
@@ -121,7 +129,7 @@ test.describe("a hardware-only reviewer", () => {
     await page.goto("/review/2043");
     await expect(page.getByText("#2043")).toHaveCount(0);
     await expect(page.getByText("Tiny bytecode VM in Rust")).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Start reviewing" })).toHaveCount(0);
+    await expect(page.getByLabel("Hours to credit")).toHaveCount(0);
   });
 
   test("the API for a ship in the other queue is refused too", async () => {

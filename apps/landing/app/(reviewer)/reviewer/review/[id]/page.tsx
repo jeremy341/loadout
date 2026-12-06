@@ -16,7 +16,10 @@ import {
   listCollaboratorsForProject,
   getFirstPassAuditNote,
   listProjectNotes,
+  nextReviewId,
 } from "@/reviewer-dash/lib/db";
+import { mayShowVerdictForm, sendBackRefusal, unshipRefusal } from "@/reviewer-dash/lib/reviewGates";
+import { nextReviewArgs, nextReviewHref } from "@/reviewer-dash/lib/reviewNext";
 import { parseAuditNote } from "@/reviewer-dash/lib/auditNote";
 import { fetchCommits, attachCommitStats } from "@/reviewer-dash/lib/commits";
 import { fetchBomRows } from "@/reviewer-dash/lib/bom";
@@ -35,9 +38,7 @@ import { githubRepoOwnerProfile } from "@/reviewer-dash/lib/githubRepoOwner";
 import { db } from "@/reviewer-dash/lib/db";
 import { ReviewForm } from "@/reviewer-dash/app/_components/ReviewForm";
 import {
-  banProject,
   beginReviewClaim,
-  endReviewClaim,
   extendHoursCutoff,
   sendBackToFirstPass,
   unshipProject,
@@ -173,8 +174,6 @@ export default async function ReviewDetail({
   await requireGuidelinesAck(access);
   const viewer = access.session.slackId;
   const canSecondPass = access.canSecondPass;
-  // Only admins (ban perm) may permanently ban a project from the review page.
-  const canModerate = access.isOwner;
   // Gates the "AI time" tab: owner or second-pass reviewer, either stage.
   const canViewAiTime = access.isOwner || canSecondPass;
   const { id } = await params;
@@ -211,8 +210,8 @@ export default async function ReviewDetail({
   // advances it; there is no human triage gate. Sample ships keep their old not-fraud marker from the fixture data.
   const isReal = isRealId(p.id);
   const secondPassStage = isFinalStage && !isProposedBan && (isReal || p.second_pass_verdict === "not_fraud");
-  // The project owner may review their own work; collaborators still cannot.
-  // Mirrors isOwnProject / isCollaboratorProject in app/actions.ts.
+  // Nobody reviews a project they own or collaborate on, owners included (the actions refuse it too, see authorize in
+  // actions-review.ts). The form is also hidden from an owner set to not review.
   const isProjectOwner = !!p.users?.slack_id && p.users.slack_id === viewer;
   const isCollaborator = !isProjectOwner && allCollaborators.some(
     (c) => (c.status === "accepted" || c.status === "pending") && !!c.users?.slack_id && c.users.slack_id === viewer,
@@ -222,24 +221,17 @@ export default async function ReviewDetail({
   // hold_by is stored as "Name (handle)" (see holdReview in app/actions.ts).
   // Only the reviewer who set it (or an owner) may release it.
   const heldByMe = isHeld && p.hold_by?.match(/\(([^)]+)\)\s*$/)?.[1] === viewer;
-  const canReview =
-    !isHeld &&
-    !p.banned_at &&
-    ((p.status === "shipped" && !isCollaborator) ||
-      (isProposedBan && canSecondPass && !isCollaborator) ||
-      (secondPassStage && (access.isOwner || canSecondPass) && !isCollaborator));
-  // Reviewer-side unship (see unshipProject): available to final reviewers at
-  // second pass or fraud review regardless of who could submit a verdict, and
-  // never on your own project or while a hold is set.
-  // A real approved ship can be unshipped by an owner (the core action checks it again).
+  const gateShip = { status: p.status, isReal, isHeld, isBanned: !!p.banned_at, isOwn };
+  const canReview = mayShowVerdictForm(access, { ...gateShip, isProposedBan, secondPassStage });
+  // Reviewer-side unship and send back show by the same rules the actions enforce (reviewGates.ts): owners and final reviewers,
+  // never on your own project or while a hold is set, and an owner only for a real ship (mayUnship checks it again there).
   const unshipNote =
-    canSecondPass && !isCollaborator && !isHeld
+    unshipRefusal(access, gateShip) === null
       ? isReal && p.status === "approved"
-        ? access.isOwner && !isOwn
-          ? "This project is approved. Unshipping sends it back to draft, takes back the Ore it earned and clears the review, so it starts again from the first pass."
-          : null
-        : unshipWarning(p.status)
+        ? "This project is approved. Unshipping sends it back to draft, takes back the Ore it earned and clears the review, so it starts again from the first pass."
+        : unshipWarning(p.status === "fraud-review" ? "fraud_review" : p.status)
       : null;
+  const canSendBack = sendBackRefusal(access, gateShip) === null && canReview;
   const shippedAt = (p as { shipped_at?: string | null }).shipped_at ?? null;
   // Viewing must never reserve a project; only an explicit POST may claim it.
   const currentClaim = activeReviewClaim(p, Date.now(), REVIEW_LOCK_MS);
@@ -314,6 +306,8 @@ export default async function ReviewDetail({
   // includeClaimed so prev/next and the "Submission N of M" counter walk the
   // same queue the list page shows. nextReviewId (the auto-advance after a
   // verdict) deliberately keeps excluding them, since it picks work for you.
+  // Next follows the rule the redirect after a verdict follows (reviewNext.ts), so both land on the same ship. Prev still walks the list.
+  const nextPromise = nextReviewId(nextReviewArgs(access, viewer, p.id, isFinalStage && !isReal ? "second_review" : "shipped")).then(nextReviewHref);
   const queuePromise = isFinalStage
     ? listSecondReviewProjects(viewer, undefined, { includeClaimed: true })
     : listShippedQueueCached(viewer, undefined);
@@ -607,35 +601,85 @@ export default async function ReviewDetail({
     </Card>
   );
 
+  // What the first reviewer decided and wrote, for the final reviewer who may overturn it. It sits at the top of the Review tab, so the
+  // final reviewer reads it before the form instead of flipping to Overview. The pipeline strip stays on Overview.
+  const firstPassCard = isFinalStage && (
+    <Card padding="compact">
+      <p className="hc-heading text-sm">First pass</p>
+      {p.first_pass_verdict && p.first_pass_verdict !== "approved" && (
+        <div className="mt-2">
+          <Callout tone="danger" icon="important">
+            First reviewer proposed {p.first_pass_verdict === "banned" ? "a BAN" : "changes"}. Confirm it, or approve to overturn.
+            {p.first_pass_verdict === "banned" && !access.isOwner && (
+              <p className="mt-1">Only an owner can confirm a ban. Approving sends it to the owner&apos;s second pass.</p>
+            )}
+          </Callout>
+        </div>
+      )}
+      <p className="mt-2 text-sm">
+        {p.first_pass_verdict === "banned"
+          ? "Ban proposed by "
+          : p.first_pass_verdict === "needs_changes"
+            ? "Changes proposed by "
+            : "Passed by "}
+        <strong>{staffName(p.first_pass_by, "a reviewer")}</strong>
+        {p.first_pass_at && (
+          <>
+            {" "}
+            on{" "}
+            <span title={new Date(p.first_pass_at).toUTCString()}>
+              {new Date(p.first_pass_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}
+            </span>
+          </>
+        )}
+        {p.first_pass_hours != null && (
+          <>
+            {" "}
+            · credited <Mono>{p.first_pass_hours}h</Mono> of <Mono>{hours}h</Mono> claimed
+          </>
+        )}
+      </p>
+      {firstPassDeflated > 0 && (
+        <p className="mt-1 text-sm text-[var(--hc-red)]">
+          Deflated {firstPassDeflated}h{firstPassCutPct > 0 ? ` (-${firstPassCutPct}%)` : ""}
+        </p>
+      )}
+      {p.first_pass_note && (
+        <div className="mt-2">
+          <p className="hc-eyebrow mb-1">Their note</p>
+          <p className="whitespace-pre-wrap break-words text-sm">{p.first_pass_note}</p>
+        </div>
+      )}
+    </Card>
+  );
+
   const reviewTab = (
     <div className="flex flex-col gap-4 pt-4">
+      {firstPassCard}
       {canReview ? (
         <>
           <Card>
             <h3 className="hc-heading text-base">
               {isProposedBan ? "Final pass" : secondPassStage ? "Second pass" : "First pass"}
             </h3>
-            <p className="hc-caption mt-1 mb-4 text-sm">
+            <Details summary="How this pass works">
+            <p className="hc-caption text-sm">
               {isProposedBan
                 ? `A first-pass reviewer proposed banning this. Confirm it, or approve to overturn. Approving credits ${ORE_PER_HOUR} Ore and ${TRACK_XP_PER_HOUR} Track XP for each approved hour. Every verdict needs a note. You can only lower the credited hours.`
                 : secondPassStage
                   ? `The final verdict, after the first pass. Approving credits ${ORE_PER_HOUR} Ore and ${TRACK_XP_PER_HOUR} Track XP for each approved hour. Every verdict needs a note. You can only lower the credited hours.`
                   : "Every verdict needs a note. Approving sends this to Second pass, where an owner or a final reviewer gives the verdict, so even with final-reviewer rights your first look is still a proposal. You can only lower the credited hours."}
             </p>
+            </Details>
             {isReal && (
-              <p className="hc-caption mb-3 text-sm">
+              <p className="hc-caption my-3 text-sm">
                 Hours credited come from your decision on each journal entry (the Journals tab). Set every entry before the verdict.
                 {p.second_pass_verdict === "fraud" ? " The triage says Fraud, so this can only be sent back or banned." : ""}
               </p>
             )}
-            {hasActiveClaim ? (
-              <>
-                <form action={endReviewClaim} className="mb-3 flex items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
-                  <input type="hidden" name="projectId" value={p.id} />
-                  <p className="hc-caption text-xs">Review claimed by you · saved notes are retained if you stop.</p>
-                  <ActionButton variant="outline" size="sm" pendingLabel="Releasing...">Stop reviewing</ActionButton>
-                </form>
-                <ReviewForm
+            {!claimedByOther ? (
+              <ReviewForm
+              claimed={hasActiveClaim}
               projectId={p.id}
               repoUrl={p.repo_url}
               demoUrl={p.demo_url}
@@ -672,22 +716,18 @@ export default async function ReviewDetail({
               serverDraft={
                 p.review_draft ? { draft: p.review_draft, by: p.review_draft_by, at: p.review_draft_at } : undefined
               }
-                />
-              </>
+              />
             ) : (
               <div className="flex flex-col items-start gap-3 rounded-lg border border-[var(--border)] bg-[var(--sunken)] p-4">
-                <p className="font-bold text-sm">Preview mode: you're not reviewing this yet</p>
+                <p className="font-bold text-sm">Preview mode: another reviewer has this ship</p>
                 <p className="hc-caption text-sm">
-                  You can inspect the project and its evidence without claiming it. Start reviewing only when you're ready
-                  to write a verdict; that reserves this project for 30 minutes and keeps the claim alive while you work.
+                  You can inspect the project and its evidence. The form opens here when they finish or their claim expires
+                  (it lasts 30 minutes without activity).
                 </p>
                 <form action={beginReviewClaim}>
                   <input type="hidden" name="projectId" value={p.id} />
-                  <ActionButton icon="view" pendingLabel="Claiming...">Start reviewing</ActionButton>
+                  <ActionButton icon="view" pendingLabel="Claiming...">Try to claim</ActionButton>
                 </form>
-                {claimedByOther && (
-                  <p className="hc-caption text-xs">Another reviewer currently has the claim. You'll be able to claim it when they finish or it expires.</p>
-                )}
               </div>
             )}
           </Card>
@@ -788,7 +828,7 @@ export default async function ReviewDetail({
         </Details>
       )}
 
-      {canReview && isFinalStage && !isReal && (
+      {canSendBack && (
         <Details summary="Send back to first pass">
           <form action={sendBackToFirstPass} className="flex flex-col gap-3">
             <input type="hidden" name="projectId" value={p.id} />
@@ -833,25 +873,11 @@ export default async function ReviewDetail({
         </Details>
       )}
 
-      {canReview && canModerate && (
-        <Details summary="Ban project (permanent)">
-          <form action={banProject} className="flex flex-col gap-3">
-            <input type="hidden" name="projectId" value={p.id} />
-            <input type="hidden" name="returnTo" value={returnTo} />
-            <p className="hc-caption text-sm">
-              Permanently bans this project. It can never be shipped again and is hidden everywhere. Different from
-              requesting changes. Reversible by staff only.
-            </p>
-            <Textarea name="reason" required rows={2} placeholder="Reason for the ban (shown to the builder)..." />
-            <ActionButton
-              variant="danger"
-              pendingLabel="Banning..."
-              confirm="Permanently ban this project? It can never be shipped again."
-            >
-              Ban project
-            </ActionButton>
-          </form>
-        </Details>
+      {canReview && (
+        <p className="hc-caption text-sm">
+          To ban or propose a ban, use the ban button beside the verdicts on the Review tab. There is one way to do it, so the reason
+          and the note go in one place.
+        </p>
       )}
     </div>
   );
@@ -914,59 +940,6 @@ export default async function ReviewDetail({
           }
         </Await>
       </Suspense>
-
-      {isFinalStage && (
-        <Card>
-          <CardHeader title="First pass" icon="history" />
-          {p.first_pass_verdict && p.first_pass_verdict !== "approved" && (
-            <div className="mb-3">
-              <Callout tone="danger" icon="important">
-                First reviewer proposed {p.first_pass_verdict === "banned" ? "a BAN" : "changes"}. Confirm it, or
-                approve to overturn.
-                {p.first_pass_verdict === "banned" && !access.isOwner && (
-                  <p className="mt-1">
-                    Only an owner can confirm a ban. Approving sends it to the owner&apos;s second pass.
-                  </p>
-                )}
-              </Callout>
-            </div>
-          )}
-          <p className="text-sm">
-            {p.first_pass_verdict === "banned"
-              ? "Ban proposed by "
-              : p.first_pass_verdict === "needs_changes"
-                ? "Changes proposed by "
-                : "Passed by "}
-            <strong>{staffName(p.first_pass_by, "a reviewer")}</strong>
-            {p.first_pass_at && (
-              <>
-                {" "}
-                on{" "}
-                <span title={new Date(p.first_pass_at).toUTCString()}>
-                  {new Date(p.first_pass_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}
-                </span>
-              </>
-            )}
-            {p.first_pass_hours != null && (
-              <>
-                {" "}
-                · credited <Mono>{p.first_pass_hours}h</Mono> of <Mono>{hours}h</Mono> claimed
-              </>
-            )}
-          </p>
-          {firstPassDeflated > 0 && (
-            <p className="mt-1 text-sm text-[var(--hc-red)]">
-              Deflated {firstPassDeflated}h{firstPassCutPct > 0 ? ` (-${firstPassCutPct}%)` : ""}
-            </p>
-          )}
-          {p.first_pass_note && (
-            <div className="mt-3">
-              <p className="hc-eyebrow mb-1">Their note</p>
-              <p className="whitespace-pre-wrap break-words text-sm">{p.first_pass_note}</p>
-            </div>
-          )}
-        </Card>
-      )}
 
       <Card>
         <CardHeader title="Pipeline" icon="list-checked" />
@@ -1241,7 +1214,7 @@ export default async function ReviewDetail({
           </Suspense>
         </div>
 
-        <aside className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-20 lg:max-h-[calc(100vh-10rem)] lg:self-start lg:overflow-y-auto lg:pr-1">
+        <aside data-review-panel className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-20 lg:max-h-[calc(100vh-13rem)] lg:self-start lg:overflow-y-auto lg:pr-1">
           {/* Pinned above the tabs, never behind a click: the "stop and look
               at this before you decide" states. */}
           {isHeld && (
@@ -1301,18 +1274,18 @@ export default async function ReviewDetail({
         </aside>
       </ReviewSplit>
 
-      <nav className="sticky bottom-0 z-10 -mx-6 flex items-center gap-4 border-t border-[var(--border)] bg-[var(--background)] px-6 py-3">
+      <nav className="sticky bottom-0 z-10 -mx-6 flex items-center justify-between gap-4 border-t border-[var(--border)] bg-[var(--background)] px-6 py-3">
         <ReviewShortcuts />
-        <Suspense fallback={<QueueNav prevId={null} nextId={null} index={-1} total={0} />}>
-          <Await promise={queuePromise}>
-            {(queue) => {
+        <Suspense fallback={<QueueNav prevId={null} nextHref={null} index={-1} total={0} />}>
+          <Await promise={Promise.all([queuePromise, nextPromise])}>
+            {([queue, nextHref]) => {
               // projects.id is a Postgres bigint; compare numerically so a
               // bigint serialized as a string doesn't miss the match.
               const idx = queue.findIndex((q) => Number(q.id) === projectId);
               return (
                 <QueueNav
                   prevId={idx > 0 ? queue[idx - 1].id : null}
-                  nextId={idx >= 0 && idx < queue.length - 1 ? queue[idx + 1].id : null}
+                  nextHref={nextHref}
                   index={idx}
                   total={queue.length}
                 />
@@ -1327,54 +1300,54 @@ export default async function ReviewDetail({
 
 function QueueNav({
   prevId,
-  nextId,
+  nextHref,
   index,
   total,
 }: {
   prevId: number | string | null;
-  nextId: number | string | null;
+  /** Where Next goes: the next ship to review, or the queue when there is none (the same rule as the redirect after a verdict). */
+  nextHref: string | null;
   /** This submission's position in the queue, -1 when it isn't in it. */
   index: number;
   total: number;
 }) {
-  // The position goes on the buttons ("Next · 4/21") so it's readable at a
-  // glance; the middle of the bar lists the keyboard shortcuts instead.
-  const position = (i: number) => (index >= 0 ? ` · ${i + 1}/${total}` : "");
-  const step = (id: number | string | null, prev: boolean) => {
-    const body = prev ? (
-      <>
-        <Icon glyph="view-back" size={18} /> Prev{id != null && position(index - 1)}
-      </>
-    ) : (
-      <>
-        Next{id != null && position(index + 1)} <Icon glyph="view-forward" size={18} />
-      </>
-    );
-    return id != null ? (
-      <Link
-        href={`/review/${id}`}
-        prefetch={false}
-        data-shortcut={prev ? "prev" : "next"}
-        className={buttonClass("outline", "md")}
-      >
-        {body}
+  // The position goes on the Prev button ("Prev · 4/21") so it's readable at a glance; the middle of the bar lists the keyboard
+  // shortcuts. Next is not the next row of the list: it is the next ship that still needs a verdict.
+  const prev =
+    prevId != null ? (
+      <Link href={`/review/${prevId}`} prefetch={false} data-shortcut="prev" className={buttonClass("outline", "md")}>
+        <Icon glyph="view-back" size={18} /> Prev{index >= 0 ? ` · ${index}/${total}` : ""}
       </Link>
     ) : (
       <span className={`${buttonClass("outline", "md")} pointer-events-none opacity-40`} aria-disabled>
-        {body}
+        <Icon glyph="view-back" size={18} /> Prev
       </span>
     );
-  };
+  const next =
+    nextHref != null ? (
+      <Link
+        href={nextHref}
+        prefetch={false}
+        data-shortcut="next"
+        title={nextHref === "/review" ? "No other ship is waiting. Back to the queue." : "The next ship that needs a verdict"}
+        className={buttonClass("outline", "md")}
+      >
+        {nextHref === "/review" ? "Back to queue" : "Next to review"} <Icon glyph="view-forward" size={18} />
+      </Link>
+    ) : (
+      <span className={`${buttonClass("outline", "md")} pointer-events-none opacity-40`} aria-disabled>
+        Next to review <Icon glyph="view-forward" size={18} />
+      </span>
+    );
   return (
     <>
-      {step(prevId, true)}
-      <span className="hc-caption flex-1 text-center text-xs">
+      {prev}
+      <span className="hc-caption hidden flex-1 text-center text-xs md:block">
         {index < 0 && total > 0 ? "Not in queue · " : ""}
         <kbd className="hc-mono">←</kbd> <kbd className="hc-mono">→</kbd> move · <kbd className="hc-mono">R</kbd> repo ·{" "}
-        <kbd className="hc-mono">D</kbd> demo ·{" "}
-        <kbd className="hc-mono">1</kbd>-<kbd className="hc-mono">6</kbd> tabs
+        <kbd className="hc-mono">D</kbd> demo · <kbd className="hc-mono">1</kbd>-<kbd className="hc-mono">9</kbd> evidence tabs
       </span>
-      {step(nextId, false)}
+      {next}
     </>
   );
 }

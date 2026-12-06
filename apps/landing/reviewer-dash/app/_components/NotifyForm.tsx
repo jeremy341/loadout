@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { sendNotification, searchPlayers, type PlayerHit } from "@/reviewer-dash/app/actions";
-import { ActionButton, Card, CardHeader, Field, Input, Muted, Textarea } from "@/reviewer-dash/app/_ui/ui";
+import { searchPlayers, type PlayerHit } from "@/reviewer-dash/app/actions";
+import { Button, Card, CardHeader, Field, Input, Muted, Textarea } from "@/reviewer-dash/app/_ui/ui";
 
 export function NotifyForm() {
   const [everyone, setEveryone] = useState(true);
@@ -58,8 +58,7 @@ export function NotifyForm() {
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
       <Card>
-        <form action={sendNotification} className="flex flex-col gap-4">
-          <input type="hidden" name="backTo" value="/notify" />
+        <form onSubmit={(event) => event.preventDefault()} className="flex flex-col gap-4">
 
           <div className="flex flex-col gap-2">
             <span className="hc-label">Audience</span>
@@ -90,7 +89,6 @@ export function NotifyForm() {
                 hint={selected ? `Selected ${selected.name}` : "Pick a builder from the list, no need to type the exact handle."}
               >
                 <div className="relative">
-                  {selected && <input type="hidden" name="userId" value={selected.id} />}
                   <Input
                     name="playerName"
                     autoComplete="off"
@@ -158,13 +156,8 @@ export function NotifyForm() {
             />
           </Field>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <ActionButton icon="send-fill" pendingLabel="Sending...">
-              {everyone ? "Send to everyone" : "Send"}
-            </ActionButton>
-            <Muted className="text-xs">
-              {everyone ? "Goes to every builder's notifications." : "Goes to one builder's notifications."}
-            </Muted>
+          <div>
+            <Button type="submit" icon="send-fill" disabled>Sending unavailable</Button>
           </div>
         </form>
       </Card>

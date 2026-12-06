@@ -18,6 +18,8 @@ import { baseProject, staffLabel, JOURNALS } from "../lib/sample/index";
 import { patchProject, store, nextSampleId } from "../lib/sample/store";
 import { type AdminAccess } from "../lib/roles";
 import { queueAllows } from "../lib/reviewAccess";
+import { projectActionRefusal, sampleClaimRefusal, sendBackRefusal, unshipRefusal, type GateShip } from "../lib/reviewGates";
+import { nextReviewArgs, nextReviewHref } from "../lib/reviewNext";
 import type { AiReviewDraft } from "../lib/aiReview";
 import type { ProjectRow, ReviewAuditRow } from "../lib/db";
 import { refererPath, withNotice } from "../lib/sample/referer";
@@ -66,21 +68,55 @@ async function real(projectId: number, formData: FormData, action: (prev: FormSt
 // - an owner set to not review (no_review) gives no verdicts and takes no claims;
 // - a reviewer limited to one queue (reviewQueues) only touches ships of that kind;
 // - nobody, owners included, acts on a ship they own or collaborate on (a pending invite counts), unless allowOwn.
-async function authorize(access: AdminAccess, projectId: number, opts: { allowOwn?: boolean; ownMessage?: string; needsReviewer?: boolean } = {}): Promise<ProjectRow> {
+// Whether the viewer owns the ship or collaborates on it (a pending invite counts). Read from the same rows the page reads.
+async function ownsOrCollaborates(access: AdminAccess, projectId: number): Promise<boolean> {
+  const handle = access.session.slackId;
+  const data = await getProject(projectId);
+  const owns = !!data?.project.users?.slack_id && data.project.users.slack_id === handle;
+  const collaborates = (await listCollaboratorsForProject(projectId)).some(
+    (c) => (c.status === "accepted" || c.status === "pending") && !!c.users?.slack_id && c.users.slack_id === handle,
+  );
+  return owns || collaborates;
+}
+
+// The refusal of authorize() as a message instead of a redirect, for an action a client component calls and must read the answer of.
+async function authorizeRefusal(
+  access: AdminAccess,
+  projectId: number,
+  opts: { allowOwn?: boolean; ownMessage?: string; needsReviewer?: boolean } = {},
+): Promise<{ project: ProjectRow | null; message: string | null }> {
   const project = current(projectId);
-  if (!project) return bounce(projectId, "Project not found.");
-  if (opts.needsReviewer !== false && !access.isReviewer) bounce(projectId, "Your account is set to not review.");
-  if (!queueAllows(access.reviewQueues, project.kind)) bounce(projectId, "This project isn't in your review queue.");
-  if (!opts.allowOwn) {
-    const handle = access.session.slackId;
-    const data = await getProject(projectId);
-    const owns = !!data?.project.users?.slack_id && data.project.users.slack_id === handle;
-    const collaborates = (await listCollaboratorsForProject(projectId)).some(
-      (c) => (c.status === "accepted" || c.status === "pending") && !!c.users?.slack_id && c.users.slack_id === handle,
-    );
-    if (owns || collaborates) bounce(projectId, opts.ownMessage ?? "You can't review a project you own or collaborate on.");
-  }
+  if (!project) return { project: null, message: "Project not found." };
+  const message = projectActionRefusal({
+    isReviewer: access.isReviewer,
+    queueAllowed: queueAllows(access.reviewQueues, project.kind),
+    owns: opts.allowOwn ? false : await ownsOrCollaborates(access, projectId),
+    allowOwn: opts.allowOwn,
+    needsReviewer: opts.needsReviewer,
+    ownMessage: opts.ownMessage,
+  });
+  return { project, message };
+}
+
+async function authorize(access: AdminAccess, projectId: number, opts: { allowOwn?: boolean; ownMessage?: string; needsReviewer?: boolean } = {}): Promise<ProjectRow> {
+  const { project, message } = await authorizeRefusal(access, projectId, opts);
+  if (message || !project) return bounce(projectId, message ?? "Project not found.");
   return project;
+}
+
+// What the page knows about a ship when it decides what to show: the same facts the shared gates in reviewGates.ts read. A real ship
+// comes from the platform rows, a sample ship from the in-memory store.
+async function gateShip(access: AdminAccess, projectId: number): Promise<GateShip | null> {
+  const real = isRealId(projectId);
+  const project = real ? ((await getProject(projectId))?.project ?? null) : current(projectId);
+  if (!project) return null;
+  return {
+    status: project.status,
+    isReal: real,
+    isHeld: !!project.hold_at,
+    isBanned: !!project.banned_at,
+    isOwn: await ownsOrCollaborates(access, projectId),
+  };
 }
 
 // Every desk action re-checks the guidelines acknowledgement. A page check alone is not enough: a verdict form can be
@@ -126,11 +162,52 @@ export async function beginReviewClaim(formData: FormData): Promise<void> {
     redirect(back(id));
   }
   const project = await authorize(access, id);
-  if (project.hold_at || project.banned_at) bounce(id, "This project is on hold or banned, so it can't be claimed.");
-  const holder = activeReviewClaim(project, Date.now(), REVIEW_LOCK_MS);
-  if (holder && holder !== access.session.slackId) bounce(id, `${holder} is already reviewing this.`);
+  const refusal = sampleClaimRefusal({
+    held: !!project.hold_at,
+    banned: !!project.banned_at,
+    holder: activeReviewClaim(project, Date.now(), REVIEW_LOCK_MS),
+    me: access.session.slackId,
+  });
+  if (refusal) bounce(id, refusal);
   patchProject(id, { reviewing_by: access.session.slackId, reviewing_at: new Date().toISOString() });
   redirect(back(id));
+}
+
+// The claim a reviewer takes by editing the form (no button, no redirect). The same gates as beginReviewClaim, but the answer comes
+// back as data so the form can say what went wrong without leaving the page: the role (a person set to not review, or a role that
+// cannot review, is refused), the queue limit, a ship the viewer owns or collaborates on, a hold or ban, and a live claim of someone
+// else. Taking a claim you already hold only refreshes it; a second reviewer cannot take it over while it is live.
+export type ClaimResult = { ok: true } | { ok: false; message: string };
+
+export async function claimForReview(projectId: number): Promise<ClaimResult> {
+  const access = await requireReviewAction("reviewer");
+  if (!Number.isSafeInteger(projectId) || projectId <= 0) return { ok: false, message: "Project not found." };
+  if (isRealId(projectId)) {
+    const fd = new FormData();
+    fd.set("ship", String(projectId));
+    const result = await claimShip(IDLE, fd);
+    return result.status === "error" ? { ok: false, message: result.message } : { ok: true };
+  }
+  const { project, message } = await authorizeRefusal(access, projectId);
+  if (message || !project) return { ok: false, message: message ?? "Project not found." };
+  const refusal = sampleClaimRefusal({
+    held: !!project.hold_at,
+    banned: !!project.banned_at,
+    holder: activeReviewClaim(project, Date.now(), REVIEW_LOCK_MS),
+    me: access.session.slackId,
+  });
+  if (refusal) return { ok: false, message: refusal };
+  patchProject(projectId, { reviewing_by: access.session.slackId, reviewing_at: new Date().toISOString() });
+  return { ok: true };
+}
+
+// A decision on a real ship's journal entry needs the live claim (mayDecideJournal). The Journals tab sits beside the form, and
+// editing it is an edit like any other, so it takes the claim the way the form does: through claimForReview, the same gates, and
+// only when the viewer does not already hold it. If the claim is refused, the decision that follows refuses with its own message.
+async function claimUnlessHeld(access: AdminAccess, projectId: number): Promise<void> {
+  const project = (await getProject(projectId))?.project;
+  if (project && activeReviewClaim(project, Date.now(), REVIEW_LOCK_MS) === access.session.slackId) return;
+  await claimForReview(projectId);
 }
 
 export async function endReviewClaim(formData: FormData): Promise<void> {
@@ -261,17 +338,8 @@ export async function reviewProject(formData: FormData): Promise<void> {
     project_name: project.name,
   });
 
-  const next = await nextReviewId({
-    viewer: access.session.slackId,
-    by,
-    canSecondPass: access.canSecondPass,
-    isSuper: access.isOwner,
-    fullQueue: access.canOpenFullQueue,
-    excludeId: projectId,
-    prefer: finalStage ? "second_review" : "shipped",
-    reviewQueues: access.reviewQueues,
-  });
-  redirect(next ? back(next) : "/review");
+  // The same rule the Next button on the review page follows (reviewNext.ts).
+  redirect(nextReviewHref(await nextReviewId(nextReviewArgs(access, by, projectId, finalStage ? "second_review" : "shipped"))));
 }
 
 // A real ship's verdict. The credited hours are not read from the form: they are what the per-journal decisions kept, which the
@@ -303,17 +371,7 @@ async function reviewReal(access: AdminAccess, projectId: number, verdict: strin
   );
   for (const key of ["repoOpened", "demoOpened", "repoSeconds", "demoSeconds", "totalSeconds"]) fd.set(key, String(formData.get(key) ?? ""));
   await real(projectId, fd, reviewVerdict);
-  const next = await nextReviewId({
-    viewer: access.session.slackId,
-    by: nameOf(access),
-    canSecondPass: access.canSecondPass,
-    isSuper: access.isOwner,
-    fullQueue: access.canOpenFullQueue,
-    excludeId: projectId,
-    prefer: "shipped",
-    reviewQueues: access.reviewQueues,
-  });
-  redirect(next ? back(next) : "/review");
+  redirect(nextReviewHref(await nextReviewId(nextReviewArgs(access, nameOf(access), projectId, "shipped"))));
 }
 
 export async function setProjectLevel(formData: FormData): Promise<void> {
@@ -402,6 +460,7 @@ export async function setJournalHours(formData: FormData): Promise<void> {
     fd.set("journalSeq", String(journalId));
     fd.set("hours", String(formData.get("hours") ?? ""));
     fd.set("reason", String(formData.get("deflationReason") ?? ""));
+    await claimUnlessHeld(access, projectId);
     await real(projectId, fd, decideJournal);
     redirect(back(projectId));
   }
@@ -501,26 +560,38 @@ export async function updateFundingAmount(formData: FormData): Promise<void> {
 }
 
 export async function unshipProject(formData: FormData): Promise<void> {
-  await requireReviewAction("reviewer");
+  const access = await requireReviewAction("reviewer");
   const projectId = Number(formData.get("projectId") ?? 0);
   const reason = String(formData.get("reason") ?? "").trim().slice(0, 1000);
   if (!projectId) return;
+  // The same rules the page shows the form by (reviewGates.ts): an owner or final reviewer, a ship in a stage that can be unshipped,
+  // not on hold, not the viewer's own, and an owner only for a real ship. A real ship is then checked once more by mayUnship.
+  const ship = await gateShip(access, projectId);
+  if (!ship) bounce(projectId, "Project not found.");
+  const refusal = unshipRefusal(access, ship!);
+  if (refusal) bounce(projectId, refusal);
   if (!reason) bounce(projectId, "Say why you are unshipping this.");
   if (isRealId(projectId)) {
     await real(projectId, formData, unshipRealProject);
     redirect("/review");
   }
+  // A reviewer limited to one queue only touches ships of that kind.
+  await authorize(access, projectId);
   patchProject(projectId, { status: "draft", reviewing_by: "", reviewing_at: null });
   redirect("/review");
 }
 
 export async function sendBackToFirstPass(formData: FormData): Promise<void> {
-  await requireReviewAction("reviewer");
+  const access = await requireReviewAction("reviewer");
   const projectId = Number(formData.get("projectId") ?? 0);
   const reason = String(formData.get("reason") ?? "").trim().slice(0, 1000);
   if (!projectId) return;
+  const ship = await gateShip(access, projectId);
+  if (!ship) bounce(projectId, "Project not found.");
+  const refusal = sendBackRefusal(access, ship!);
+  if (refusal) bounce(projectId, refusal);
   if (!reason) bounce(projectId, "Say why you are sending this back.");
-  if (isRealId(projectId)) bounce(projectId, NOT_FOR_REAL);
+  await authorize(access, projectId);
   patchProject(projectId, { status: "shipped", second_pass_verdict: null, first_pass_verdict: null, reviewing_by: "", reviewing_at: null });
   redirect("/review");
 }

@@ -34,13 +34,13 @@ export default async function OperationsPage({ searchParams }: {
 
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader title="Operations" description="Schedule and manage LOADOUT operations. Pick one to see its status and audit history. All times are UTC." />
+      <PageHeader title="Operations" description="Schedule operations and track their status and audit history. All times are UTC." />
       {query.error ? <Callout tone="danger">{query.error}</Callout> : null}
       {query.ok ? <Callout tone="success">{query.ok}</Callout> : null}
       {operations.length ? (
         <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
           <Card padding="flush">
-            <CardHeader title="Operations" count={operations.length} />
+            <CardHeader title="Operation schedule" count={operations.length} />
             <ul aria-label="Operations">
               {operations.map((operation) => {
                 const state = operationStatus(operation, now);
@@ -131,8 +131,7 @@ export default async function OperationsPage({ searchParams }: {
         </div>
       ) : (
         <Card>
-          <CardHeader title="Operations" count={0} />
-          <EmptyState title="No operations have been scheduled">Create the first one below. It starts as Scheduled and becomes Active at its start time.</EmptyState>
+          <EmptyState title="No operations scheduled">Use the form below to schedule the first operation.</EmptyState>
         </Card>
       )}
       {operations.length ? (

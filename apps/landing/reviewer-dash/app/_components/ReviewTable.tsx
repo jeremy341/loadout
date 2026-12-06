@@ -38,6 +38,7 @@ export function ReviewTable({
   makerLinks = false,
   selectName,
   locks,
+  flaggedIds,
 }: {
   rows: ShippedProject[];
   handles: Map<string, string>;
@@ -50,6 +51,7 @@ export function ReviewTable({
   /** project id -> why the row can't be opened. Locked rows stay visible but
    * aren't clickable (first-pass queue only, see openableQueueIds). */
   locks?: Record<number, QueueLock>;
+  flaggedIds?: number[];
 }) {
   const router = useRouter();
   // claimedBy is a bare handle: show the reviewer name.
@@ -147,6 +149,7 @@ export function ReviewTable({
             <td>
               <div className="flex flex-wrap items-center gap-1.5">
                 <StatusBadge status={p.status} />
+                {flaggedIds?.includes(Number(p.id)) && <Badge tone="warning">Integrity flag</Badge>}
                 {p.own && <Badge tone="warning">Yours</Badge>}
                 {p.hold_at && (
                   <span title={p.hold_reason || "On hold"}>

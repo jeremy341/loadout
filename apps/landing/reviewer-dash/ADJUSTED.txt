@@ -161,3 +161,56 @@ reviewer-dash/lib/reviewMacros.ts
 reviewer-dash/lib/reviewMacros.test.ts
 reviewer-dash/lib/doubleDip.ts
 reviewer-dash/lib/sample/integrity.ts
+
+# Reviewer shell v2 (owner's left rail, slim top bar for everyone else). Hand-written; not in Pixl.
+reviewer-dash/app/_ui/nav.test.ts
+reviewer-dash/app/_ui/paletteSearch.test.ts
+reviewer-dash/app/_ui/Sidebar.tsx
+reviewer-dash/app/_ui/RailNav.tsx
+reviewer-dash/app/_ui/RailGroup.tsx
+reviewer-dash/app/_ui/RailLink.tsx
+reviewer-dash/app/_ui/RailDrawer.tsx
+reviewer-dash/app/_ui/railModel.ts
+reviewer-dash/app/_ui/railKeys.ts
+reviewer-dash/app/_ui/railFocus.ts
+reviewer-dash/app/_ui/useOpenGroups.ts
+reviewer-dash/app/_ui/useRailDrawer.ts
+reviewer-dash/app/_ui/rail.test.ts
+reviewer-dash/app/_ui/RailState.tsx
+reviewer-dash/app/_ui/rail.css
+reviewer-dash/app/_ui/ReviewerNotice.tsx
+
+# Review form v2 (verdict bar, claim on first edit, shared gates). Hand-written; not in Pixl.
+app/(reviewer)/reviewer/review/[id]/ReviewShortcuts.tsx
+reviewer-dash/app/_components/ReviewVerdictBar.tsx
+reviewer-dash/app/_ui/review-form.css
+reviewer-dash/lib/reviewGates.ts
+reviewer-dash/lib/reviewGates.test.ts
+reviewer-dash/lib/reviewGates.reference.test-helper.ts
+reviewer-dash/lib/reviewNext.ts
+reviewer-dash/lib/reviewNext.test.ts
+reviewer-dash/lib/reviewVerdictBar.test.ts
+reviewer-dash/lib/reviewActions.test.ts
+
+# People pages v2 (real builders on the Builders pages, one team notice). Hand-written; not in Pixl.
+reviewer-dash/lib/sample/people-live.ts
+reviewer-dash/lib/sample/people-live.test.ts
+reviewer-dash/lib/teamNote.ts
+reviewer-dash/app/_components/TeamDataNote.tsx
+reviewer-dash/lib/peoplePages.test.ts
+reviewer-dash/app/_ui/dataScope.ts
+reviewer-dash/app/_ui/dataScope.test.ts
+
+# Reviewer queues v2
+app/(reviewer)/reviewer/review/(tabs)/second-pass/page.tsx
+app/(reviewer)/reviewer/review/(tabs)/history/page.tsx
+app/(reviewer)/reviewer/review/(tabs)/history/history-view.ts
+app/(reviewer)/reviewer/review/(tabs)/history/history-view.test.ts
+app/(reviewer)/reviewer/review/(tabs)/history/HistoryFilters.tsx
+app/(reviewer)/reviewer/review/(tabs)/history/HistoryTable.tsx
+app/(reviewer)/reviewer/review/(tabs)/QueueFilters.tsx
+app/(reviewer)/reviewer/review/(tabs)/QueuePagination.tsx
+app/(reviewer)/reviewer/review/(tabs)/queue-view.ts
+app/(reviewer)/reviewer/review/(tabs)/queue-view.test.ts
+app/(reviewer)/reviewer/review/ReviewSettingsHeader.tsx
+app/api/review/pending/route.ts

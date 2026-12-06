@@ -1,3 +1,5 @@
+import { QueuePagination } from "../QueuePagination";
+import { paginate, queryValue, type Query } from "../queue-view";
 import { requirePage, requireGuidelinesAck } from "@/reviewer-dash/lib/guard";
 import { staffName } from "@/reviewer-dash/lib/staffName";
 import { db, type ReviewAuditRow } from "@/reviewer-dash/lib/db";
@@ -33,11 +35,11 @@ function fmtDur(secs: number): string {
 export default async function ReviewStatsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; ok?: string }>;
+  searchParams: Promise<Query>;
 }) {
   const access = await requirePage("reviewer");
   await requireGuidelinesAck(access);
-  const { error: flashError, ok: flashOk } = await searchParams;
+  const params = await searchParams;
   const { data, error } = await db.from("review_audits").select("*").order("created_at", { ascending: false }).limit(2000);
   if (error) console.error("review stats", error.message);
   const audits = (data ?? []) as ReviewAuditRow[];
@@ -66,8 +68,6 @@ export default async function ReviewStatsPage({
 
   // Owners can open a reviewer's own builder page (the builders pages are
   // owner-only).
-  const reviewerIds = access.isOwner ? await reviewerPlayerIds(audits.map((a) => a.reviewer)) : new Map<string, string>();
-  const reviewerLink = (label: string) => reviewerPlayerId(reviewerIds, label);
 
   const byReviewer = new Map<string, ReviewAuditRow[]>();
   for (const a of audits) {
@@ -92,6 +92,9 @@ export default async function ReviewStatsPage({
     };
   });
   stats.sort((a, b) => b.total - a.total);
+  const pagination = paginate(stats, params);
+  const reviewerIds = access.isOwner ? await reviewerPlayerIds(pagination.rows.map((row) => row.reviewer)) : new Map<string, string>();
+  const reviewerLink = (label: string) => reviewerPlayerId(reviewerIds, label);
 
   // The viewer's own week against the minimum. A new week starts Saturday 00:00 UTC.
   const myWeek = stats.find((s) => slackIdFromLabel(s.reviewer) === access.session.slackId)?.thisWeek ?? 0;
@@ -112,7 +115,7 @@ export default async function ReviewStatsPage({
 
   return (
     <div className="flex flex-col gap-6">
-      <Flash error={flashError} ok={flashOk} />
+      <Flash error={queryValue(params.error)} ok={queryValue(params.ok)} />
       <Card>
         <CardHeader title="Your week" icon="clock" />
         <p className="hc-caption mb-3 text-sm">
@@ -147,7 +150,7 @@ export default async function ReviewStatsPage({
           {showAuditColumns ? ", plus time spent per review." : "."} Reviewer pay and perks are not set yet (owner decision pending).
         </p>
         <Table headers={headers}>
-          {stats.map((s) => {
+          {pagination.rows.map((s) => {
             const rushed = s.avgSeconds > 0 && s.avgSeconds < 60;
             return (
               <tr key={s.reviewer}>
@@ -191,6 +194,7 @@ export default async function ReviewStatsPage({
           {stats.length === 0 && <EmptyRow colSpan={headers.length} title="No reviews logged yet" icon="history" />}
         </Table>
       </Card>
+      <QueuePagination pagination={pagination} path="/review/stats" />
     </div>
   );
 }

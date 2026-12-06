@@ -15,6 +15,7 @@ import { AUDITS, PROJECTS, USERS } from "./index";
 import { store } from "./store";
 import type { ReportRow } from "./moderation-data";
 import { listBans, listViolations, moderationForPlayer, reportsAgainstOwner } from "./moderation";
+import { listLiveAccounts, liveAccount, liveProjectsByOwner } from "./people-live";
 import {
   OWNER_IDS,
   fulfillerStats,
@@ -49,37 +50,47 @@ export function banIsActive(b: BanRow): boolean {
 
 const projectOf = (row: ProjectRow): ProjectRow => ({ ...row, ...(store.overrides.get(row.id) ?? {}) });
 
+// The sample builders first match the search, then the accounts the database holds (when one is configured). A sample builder is
+// u-<handle>; an account is its Person id, which is what the moderation, order and report rows link by. `live` tells them apart.
 export async function listPlayers(query?: string) {
   const needle = (query ?? "").replace(/[,()%*\\]/g, " ").trim().toLowerCase();
-  const users = playerRows()
+  const sample = playerRows()
     .filter((u) => !needle || u.display_name.toLowerCase().includes(needle) || u.real_name.toLowerCase().includes(needle))
-    .sort((a, b) => b.created_at.localeCompare(a.created_at));
+    .map((u) => ({ ...u, live: false }));
+  const accounts = (await listLiveAccounts(needle)).map((u) => ({ ...u, live: true }));
+  const taken = new Set(sample.map((u) => u.id));
+  const users = [...sample, ...accounts.filter((u) => !taken.has(u.id))].sort((a, b) => b.created_at.localeCompare(a.created_at));
   // The ban and violation rows come from the database when its tables have rows (see ./moderation); a sample builder matches none of them.
   const bans = await listBans();
   const violations = await listViolations(5000);
+  const shipped = accounts.length > 0 ? await liveProjectsByOwner() : new Map();
   return users.map((u) => ({
     ...u,
-    projectCount: PROJECTS.filter((p) => p.user_id === u.id).length,
+    projectCount: u.live ? (shipped.get(u.id)?.length ?? 0) : PROJECTS.filter((p) => p.user_id === u.id).length,
     violationCount: violations.filter((v) => v.user_id === u.id).length,
     activeBan: (bans.find((b) => b.user_id === u.id && banIsActive(b as BanRow)) as BanRow | undefined) ?? null,
   }));
 }
 
+// A sample builder (u-<handle>) first, then the account whose Person id or handle the address names. A real person's projects are the
+// ships the desk holds; the bans, violations and proposals are the database rows for that id either way.
 export async function getPlayer(id: string) {
-  const user = playerById(id);
+  const sample = playerById(id);
+  const user = sample ?? (await liveAccount(id));
   if (!user) return null;
-  const projects = PROJECTS.filter((p) => p.user_id === id)
-    .map(projectOf)
-    .sort((a, b) => b.created_at.localeCompare(a.created_at));
+  const live = !sample;
+  const projects = (live ? ((await liveProjectsByOwner()).get(user.id) ?? []) : PROJECTS.filter((p) => p.user_id === user.id).map(projectOf)).sort((a, b) =>
+    b.created_at.localeCompare(a.created_at),
+  );
   // The bans, the ban log, violations and open proposals for this builder: database rows when the tables have rows, else the sample.
-  const { bans, actions: logRows, violations, proposals } = await moderationForPlayer(id);
+  const { bans, actions: logRows, violations, proposals } = await moderationForPlayer(user.id);
   const states: PlayerStateRow[] = [];
   // The same log the Bans page shows, so a ban, a lift or a warning made anywhere appears here at once.
   const actions: ModActionRow[] = [
-    ...violations.map((v, i): ModActionRow => ({ id: 800 + i, user_id: id, action: "note", detail: `${v.kind}: ${v.content}`, actor: "bellwether", created_at: v.created_at })),
-    ...logRows.map((row): ModActionRow => ({ id: row.id, user_id: id, action: row.action, detail: row.detail, actor: row.actor, created_at: row.created_at })),
+    ...violations.map((v, i): ModActionRow => ({ id: 800 + i, user_id: user.id, action: "note", detail: `${v.kind}: ${v.content}`, actor: "bellwether", created_at: v.created_at })),
+    ...logRows.map((row): ModActionRow => ({ id: row.id, user_id: user.id, action: row.action, detail: row.detail, actor: row.actor, created_at: row.created_at })),
   ].sort((a, b) => b.created_at.localeCompare(a.created_at));
-  return { user, states, projects, violations: violations as ViolationRow[], bans: bans as BanRow[], actions, proposals };
+  return { user, live, states, projects, violations: violations as ViolationRow[], bans: bans as BanRow[], actions, proposals };
 }
 
 export async function listReportsAgainst(targetId: string, limit = 50): Promise<ReportRow[]> {

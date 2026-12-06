@@ -27,6 +27,12 @@ function siteDashboardUrl(env: NodeJS.ProcessEnv = process.env): string | null {
   return base ? `${base}/dashboard` : null;
 }
 
+// Why this action's gate is wider than its page (audit item M2): the builder page is owner-only (requirePage("owner")), while this action
+// accepts the "reviewer" requirement plus owner-or-admin-marker (mayImpersonate in lib/platform/impersonation.ts). That is the owner's access
+// matrix and it is intended: the superadmin bootstrap (app/(reviewer)/reviewer/superadmin) exists so a trusted person can be given the admin
+// marker and act as a builder, and the marker alone opens nothing else (access-levels.test.ts). The page was not widened to match, because
+// that would let a non-owner open the Builders pages; the action was not narrowed, because that would take the marker's one use away.
+// Neither side changes who may impersonate. startImpersonation re-reads everything below this check.
 export async function impersonatePlayer(formData: FormData): Promise<void> {
   const viewer = await requireAccess("reviewer");
   const playerId = String(formData.get("playerId") ?? "");

@@ -5,7 +5,6 @@ import { listShopOrders } from "@/reviewer-dash/lib/live-ops";
 import {
   listFulfillers,
   buyerDetailsByUserId,
-  buyerCountriesByUserId,
   fulfillerStatsBySlackId,
   shopEconomySummary,
   shopOrderStatusCounts,
@@ -49,6 +48,7 @@ import {
   buttonClass,
   formatDate,
 } from "@/reviewer-dash/app/_ui/ui";
+import { TeamDataNote } from "@/reviewer-dash/app/_components/TeamDataNote";
 import DataNote from "@/reviewer-dash/app/_ui/DataNote";
 import { SlackHandle } from "./SlackHandle";
 import { OrderList } from "./OrderList";
@@ -68,6 +68,7 @@ function ShopEconomy({ economy }: { economy: ShopEconomySummary }) {
   const net = redeemedUsd - economy.totalActualCostUsd;
   return (
     <div className="fw-menu-economy">
+      <DataNote kind="sample">Shop totals use fixture orders.</DataNote>
       <dl>
         <div><dt>Redeemed by builders</dt><dd>{economy.totalOre.toLocaleString("en-GB")} Ore</dd></div>
         <div><dt>Redeemed value</dt><dd>{"$"}{redeemedUsd.toFixed(2)}</dd></div>
@@ -82,14 +83,15 @@ function ShopEconomy({ economy }: { economy: ShopEconomySummary }) {
   );
 }
 
-// Who's actually fulfilling orders, ranked by orders fulfilled. LOADOUT pays nobody in Ore for fulfilling, so there is no earnings column.
+// Rank the fixture team by sample orders shipped. LOADOUT pays nobody in Ore for fulfilling, so there is no earnings column.
 async function FulfillmentLeaderboard() {
   const stats = await fulfillerStatsBySlackId();
   const rows = [...stats.entries()].sort((a, b) => b[1].shipped - a[1].shipped);
   return (
     <Card padding="flush">
       <CardHeader title="Leaderboard" icon="leader" count={rows.length} />
-      <Table headers={["Fulfiller", "Orders fulfilled", "Last active"]}>
+      <DataNote kind="sample" className="mx-4 my-3">Rankings use fixture orders.</DataNote>
+      <Table headers={["Fulfiller", "Orders shipped", "Last active"]}>
         {rows.length === 0 && <EmptyRow colSpan={3} title="No fulfilments yet" icon="package" />}
         {rows.map(([slack, s]) => (
           <tr key={slack}>
@@ -117,6 +119,7 @@ async function FulfillerManager() {
           Fulfillers (and owners) can claim orders and mark them packed or shipped. Nobody fulfils their own order, owners included.
           Marking an order delivered, reassigning it, and cancel &amp; refund stay owner-only.
         </p>
+        <TeamDataNote />
         <form action={addFulfillerAction} className="flex flex-wrap items-end gap-2">
           <Field label="Handle" className="w-full max-w-60">
             <Input name="slackId" placeholder="handle" className="font-mono" required />
@@ -222,12 +225,11 @@ export default async function FulfillmentPage({
 
   const counts = showingQueue ? await shopOrderStatusCounts() : null;
 
-  // Buyer PII is decrypted only for the selected order, gated by canSeeBuyerDetails.
+  // Sample contact details follow the same visibility rule as the selected order.
   const selectedCanSee = selected ? canSeeBuyerDetails(selected, access) : false;
-  const [buyerDetails, buyerCountries] = await Promise.all([
-    selected && selectedCanSee ? buyerDetailsByUserId([selected.user_id]) : Promise.resolve(new Map<string, BuyerDetails>()),
-    selected && !selectedCanSee ? buyerCountriesByUserId([selected.user_id]) : Promise.resolve(new Map<string, string>()),
-  ]);
+  const buyerDetails = selected && selectedCanSee
+    ? await buyerDetailsByUserId([selected.user_id])
+    : new Map<string, BuyerDetails>();
   // Owner-only: a financial rollup, not something a fulfiller needs to do the job.
   const economy = access.isOwner ? await shopEconomySummary() : null;
 
@@ -342,16 +344,12 @@ export default async function FulfillmentPage({
         }
       />
 
-      <DataNote kind="sample">
-        The order list is live. Buyer contact details and the budget figures are still staging samples; no address or phone is real.
-      </DataNote>
-
       {showingQueue && counts && !mineOnly && (
         <section className="fw-pipeline" aria-label="Fulfilment pipeline">
           <div className="fw-pipeline-heading">
             <div>
               <h2 className="hc-heading text-lg">Fulfilment at a glance</h2>
-              <p className="hc-caption text-xs">All {counts.all.toLocaleString()} orders, not just this page or filter.</p>
+              <p className="hc-caption text-xs">Sample data. {counts.all.toLocaleString()} fixture orders.</p>
             </div>
             <Link
               href={hrefFor({ status: "flagged", q: "", elig: null, verify: null, sort: "newest" })}
@@ -429,8 +427,8 @@ export default async function FulfillmentPage({
                       <div className="fw-filter-body">
                         <div className="fw-filter-group">
                           <div className="fw-filter-group-title">
-                            <strong>Ore</strong>
-                            <span>Do the builder's Ore cover the order?</span>
+                            <strong>Sample Ore check</strong>
+                            <span>Based on sample approved hours.</span>
                           </div>
                           <nav className="fw-chips" aria-label="Filter by Ore">
                             <Link href={hrefFor({ elig: null, order: undefined })} className="fw-chip" aria-current={eligFilter ? undefined : "page"}>
@@ -450,8 +448,8 @@ export default async function FulfillmentPage({
                         </div>
                         <div className="fw-filter-group">
                           <div className="fw-filter-group-title">
-                            <strong>Approval check</strong>
-                            <span>Is the builder's approved ship confirmed?</span>
+                            <strong>Sample approval check</strong>
+                            <span>Based on sample approval records.</span>
                           </div>
                           <nav className="fw-chips" aria-label="Filter by approval check">
                             <Link href={hrefFor({ verify: null, order: undefined })} className="fw-chip" aria-current={verifyFilter ? undefined : "page"}>
@@ -528,7 +526,7 @@ export default async function FulfillmentPage({
                 key={selected.id}
                 order={selected}
                 buyer={selectedCanSee ? buyerDetails.get(selected.user_id) : undefined}
-                country={selectedCanSee ? undefined : (buyerCountries.get(selected.user_id) ?? "")}
+                country={selected.buyer_country}
                 requesterName={nameFor(selected)}
                 canSee={selectedCanSee}
                 ownOrder={isOwnOrder(selected, me, access.isOwner)}

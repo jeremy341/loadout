@@ -23,7 +23,7 @@ describe("dataScopeFor", () => {
 
   test("tickets and news are saved, and the Overview never claims a write", () => {
     expect(dataScopeFor("/tickets")?.text).toContain("saved to the database");
-    expect(dataScopeFor("/news")?.kind).toBe("mixed");
+    expect(dataScopeFor("/news")?.kind).toBe("saved");
     expect(dataScopeFor("/")?.label).toBe("Read only");
   });
 
@@ -31,14 +31,12 @@ describe("dataScopeFor", () => {
     expect(dataScopeFor("/fulfillment/airbridge-preview")).toBeNull();
     expect(dataScopeFor("/notify")).toBeNull();
     expect(dataScopeFor("/review/guidelines")).toBeNull();
+    for (const path of ["/admins", "/reviewers", "/reviewers/lintel"]) expect(dataScopeFor(path), path).toBeNull();
   });
 
-  test("Fulfillment has one combined sample notice, not two", () => {
-    for (const path of ["/fulfillment", "/fulfilment", "/fulfillment/label/2001"]) {
-      const scope = dataScopeFor(path);
-      expect(scope?.kind).toBe("sample");
-      expect(scope?.text).toContain("comes from fixtures");
-      expect(scope?.text).toContain("recorded in the database");
+  test("Fulfillment labels its sample fixtures in the page", () => {
+    for (const path of ["/fulfillment", "/fulfilment", "/fulfillment/label/2001", "/fulfillers/deskcrate"]) {
+      expect(dataScopeFor(path), path).toBeNull();
     }
   });
 

@@ -35,7 +35,7 @@ export default async function NewsAdminPage({
       <PageHeader
         title="News"
         count={items.length}
-        description="Program notes for builders, published as written. A note is plain text; it states nothing as confirmed unless the note itself says so."
+        description="Publish plain-text program updates to Community News."
       />
       <Flash error={error} ok={created ? "News published." : null} />
 
@@ -57,8 +57,8 @@ export default async function NewsAdminPage({
       <Card>
         <CardHeader title="Published notes" icon="notification" count={items.length} />
         {items.length === 0 ? (
-          <EmptyState title="No news yet" icon="notification">
-            The first note published above is the first one builders read.
+          <EmptyState title="No published notes" icon="notification">
+            Write a note above to post the first update.
           </EmptyState>
         ) : (
           <ul className="flex flex-col">

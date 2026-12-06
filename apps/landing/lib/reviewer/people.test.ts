@@ -12,7 +12,6 @@ import {
   accessFor,
   grantsOf,
   hoursLabel,
-  markerEffects,
   markerWords,
   memberFor,
   isOwnerMember,
@@ -55,7 +54,6 @@ import {
   projectsView,
   reviewHistory,
   roleCounts,
-  roleGuide,
   roleWords,
   rolesOf,
   sortPlayers,
@@ -339,32 +337,6 @@ describe("team and roles", () => {
     expect(counts.reviewer).toBe(REVIEWERS.length);
     expect(counts.fulfiller).toBe(3);
     expect(counts.helper).toBe(2);
-  });
-
-  test("the role guide is derived from the nav: an owner opens every group, the others only their own", () => {
-    const guide = roleGuide();
-    expect(guide.map((item) => item.role)).toEqual(["owner", "reviewer", "helper", "fulfiller"]);
-    const byRole = Object.fromEntries(guide.map((item) => [item.role, item]));
-    expect(byRole.owner.opens.map((item) => item.group)).toEqual(["Top bar", "Queues", "Shop and money", "Community", "Moderation", "Admin", "Review tabs"]);
-    expect(byRole.owner.opens.every((item) => item.all)).toBe(true);
-    expect(byRole.owner.home).toBe("/");
-    expect(byRole.helper.opens).toEqual([{ group: "Top bar", tabs: ["Tickets"], all: false }]);
-    expect(byRole.helper.home).toBe("/tickets");
-    expect(byRole.fulfiller.opens).toEqual([{ group: "Top bar", tabs: ["Fulfilment"], all: false }]);
-    expect(byRole.fulfiller.home).toBe("/fulfillment");
-    const reviewerGroups = byRole.reviewer.opens.map((item) => item.group);
-    expect(reviewerGroups).toContain("Review tabs");
-    expect(reviewerGroups).not.toContain("Admin");
-    expect(byRole.reviewer.opens.find((item) => item.group === "Review tabs")?.tabs).not.toContain("Second pass");
-  });
-
-  test("marker effects are derived from the same gating", () => {
-    const effects = Object.fromEntries(markerEffects().map((item) => [item.marker, item]));
-    expect(effects.second_pass.adds).toEqual(["Second pass"]);
-    expect(effects.reviewer_hardware_only.removes).toEqual([]);
-    expect(effects.reviewer_software_only.removes).toEqual(["Hardware"]);
-    // An owner passes every gate, so the marker changes who may take ships, not which tabs open.
-    expect(effects.no_review).toMatchObject({ adds: [], removes: [] });
   });
 });
 

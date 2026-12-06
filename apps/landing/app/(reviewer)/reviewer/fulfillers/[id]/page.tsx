@@ -6,9 +6,10 @@ import {
   listOrdersForFulfiller,
   displayNamesBySlackId,
   type FulfillerStats,
-  type OrderStatus,
 } from "@/reviewer-dash/lib/db";
 import { removeFulfillerAction } from "@/reviewer-dash/app/actions";
+import DataNote from "@/reviewer-dash/app/_ui/DataNote";
+import { STAGE_LABEL, STAGE_TONE } from "../../fulfillment/shared";
 import { SlackHandle } from "@/app/(reviewer)/reviewer/fulfillment/SlackHandle";
 import {
   ActionButton,
@@ -25,7 +26,6 @@ import {
   TextLink,
   formatDate,
   formatDateTime,
-  type Tone,
 } from "@/reviewer-dash/app/_ui/ui";
 
 export const dynamic = "force-dynamic";
@@ -38,26 +38,6 @@ const EMPTY_STATS: FulfillerStats = {
   avgShipSeconds: 0,
   lastActivity: null,
   pixelsEarned: 0,
-};
-
-const STAGE_LABEL: Record<OrderStatus, string> = {
-  pending: "New",
-  claimed: "Claimed",
-  ordered: "Ordered",
-  credited: "Credited",
-  shipped: "Shipped",
-  done: "Done",
-  cancelled: "Cancelled",
-};
-
-const STAGE_TONE: Record<OrderStatus, Tone> = {
-  pending: "warning",
-  claimed: "info",
-  ordered: "info",
-  credited: "purple",
-  shipped: "cyan",
-  done: "success",
-  cancelled: "neutral",
 };
 
 const HISTORY_LIMIT = 100;
@@ -124,10 +104,11 @@ export default async function FulfillerPage({ params }: { params: Promise<{ id: 
         }
       />
 
+      <DataNote kind="sample">Stats and order history use fixture orders.</DataNote>
       <StatGrid>
         <Stat label="Orders claimed" value={s.claimed} />
         <Stat label="Shipped" value={s.shipped} />
-        <Stat label="Closed (done)" value={s.done} />
+        <Stat label="Delivered" value={s.done} />
         <Stat label="In queue now" value={s.inQueue} tone={s.inQueue > 0 ? "warning" : undefined} />
         <Stat label="Avg claim to ship" value={fmtDuration(s.avgShipSeconds)} />
         <Stat label="Fulfiller pay" value="Not set" hint="The owner has not decided it" />

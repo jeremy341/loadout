@@ -107,8 +107,7 @@ function SubmissionCard({
   );
 }
 
-// Every form submission lands here for accept/reject. LOADOUT has no messaging service, so deciding one sends nothing: the decision
-// and its note are kept in the sample store only.
+// Decisions on database submissions are saved with their notes. Development sample submissions are kept in memory.
 export default async function FormsPage() {
   await requirePage("owner");
   const [submissions, configs] = await Promise.all([listFormSubmissions(), listFormConfigs()]);
@@ -124,7 +123,7 @@ export default async function FormsPage() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Forms"
-        description="Submissions from the forms builders fill in. Accepting or rejecting one records the decision and your note; no message is sent to the submitter from here."
+        description="Decisions and notes on builder submissions are saved. Decisions on development sample submissions reset with the server. Nothing is sent to submitters."
       />
 
       <section className="flex flex-col gap-3">

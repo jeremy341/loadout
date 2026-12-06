@@ -30,7 +30,7 @@ export default async function IdeasPage({
       <PageHeader
         title="Ideas"
         count={ideas.length}
-        description="The ideas board. Posts go live instantly with no review step, so this is its moderation queue. Removing an idea hides it from builders and notifies the poster, and it can be undone."
+        description="Practise removing and restoring ideas on sample posts. Changes apply only to this list and send no notifications."
       />
       <Flash error={error} />
 
@@ -65,7 +65,7 @@ export default async function IdeasPage({
                       </div>
                     </div>
                   ) : (
-                    <Badge tone="success">live</Badge>
+                    <Badge tone="success">visible</Badge>
                   )}
                 </td>
                 <td className="text-sm">
@@ -75,7 +75,7 @@ export default async function IdeasPage({
               </tr>
             ))}
             {ideas.length === 0 && (
-              <EmptyRow colSpan={5} title={q ? "No ideas match that search" : "No ideas posted yet"} icon="lightbulb" />
+              <EmptyRow colSpan={5} title={q ? "No ideas match that search" : "No sample ideas"} icon="lightbulb" />
             )}
           </Table>
         </Card>

@@ -95,8 +95,9 @@ export function TicketsClient() {
     if (search.trim()) params.set("search", search.trim());
     try {
       const res = await fetch(`/api/tickets?${params}`);
-      if (res.status === 401) {
-        location.href = "/login";
+      // The list endpoint uses 404 for denied access. Let the page and proxy handle it.
+      if (res.status === 401 || res.status === 404 || res.redirected) {
+        window.location.reload();
         return;
       }
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -128,8 +129,8 @@ export function TicketsClient() {
     }
     try {
       const res = await fetch(`/api/tickets/${ts}/thread`);
-      if (res.status === 401) {
-        location.href = "/login";
+      if (res.status === 401 || res.redirected) {
+        window.location.reload();
         return res.status;
       }
       if (res.status === 404) {

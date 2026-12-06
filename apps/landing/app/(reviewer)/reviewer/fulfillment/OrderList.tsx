@@ -91,7 +91,7 @@ export function OrderList({
               <span className="fw-request-meta-separator" aria-hidden="true" />
               <span className="fw-request-check" data-status={fundingStatus} title={fundingHint}>
                 <span className="fw-request-check-dot" aria-hidden="true" />
-                Ore: {fundingLabel}
+                Sample Ore: {fundingLabel}
               </span>
               {o.flagged_at && <span className="fw-request-flag">Over budget</span>}
             </span>

@@ -216,7 +216,7 @@ describe("the nav offers each level only pages it may open", () => {
     const access = level.access;
     test(level.name, () => {
       for (const item of links(access)) {
-        const route = ROUTES.find((entry) => entry.path === item.href);
+        const route = ROUTES.find((entry) => entry.path === item.href.split("?")[0]);
         expect(route, `${level.name}: nav link ${item.href} has no page in the matrix`).toBeDefined();
         expect(mayOpen(access, route as RouteEntry), `${level.name} is offered ${item.href} but may not open it`).toBe(true);
       }
@@ -227,7 +227,7 @@ describe("the nav offers each level only pages it may open", () => {
 
   test("what the bar shows per level", () => {
     const labels = (name: string) => buildNav(toAdmin(everyLevel().find((level) => level.name === name)?.access as ReviewerAccess)).primary.map((item) => item.label);
-    expect(labels("owner")).toEqual(["Overview", "Review", "Projects", "Builders"]);
+    expect(labels("owner")).toEqual(["Overview", "Review", "Projects", "Tickets", "Fulfillment"]);
     expect(labels("reviewer")).toEqual(["My stats", "Review", "Projects"]);
     expect(labels("final reviewer")).toEqual(["My stats", "Review", "Projects"]);
     expect(labels("hardware-only reviewer")).toEqual(["My stats", "Review", "Projects"]);
@@ -236,7 +236,7 @@ describe("the nav offers each level only pages it may open", () => {
     expect(labels("fulfiller")).toEqual(["Fulfillment"]);
   });
 
-  test("only an owner has a More menu", () => {
+  test("only an owner has the rail groups", () => {
     for (const level of everyLevel()) {
       if (!level.access) continue;
       const groups = buildNav(toAdmin(level.access)).groups;
@@ -245,9 +245,9 @@ describe("the nav offers each level only pages it may open", () => {
     }
   });
 
-  test("the owner's More menu offers every owner page that has a place in it, and no page that does not exist", () => {
+  test("the owner's rail offers every owner page that has a place in it, and no page that does not exist", () => {
     const owner = everyLevel()[0].access as ReviewerAccess;
     const paths = new Set(ROUTES.filter((route) => route.kind === "page").map((route) => route.path));
-    for (const item of links(owner)) expect(paths.has(item.href), item.href).toBe(true);
+    for (const item of links(owner)) expect(paths.has(item.href.split("?")[0]), item.href).toBe(true);
   });
 });

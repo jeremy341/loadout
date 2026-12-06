@@ -42,6 +42,9 @@ export default async function PlayersPage({
   const players = all.slice(start, start + PER);
   const qp = (n: number) => `/players?page=${n}${q ? `&q=${encodeURIComponent(q)}` : ""}`;
 
+  // Accounts and sample builders can share the list; a "Sample" badge keeps a fixture from passing for an account.
+  const mixed = all.some((p) => p.live) && all.some((p) => !p.live);
+
   const canWarn = access.isOwner;
   const canNotify = access.isOwner;
   const canBan = access.isOwner;
@@ -52,7 +55,7 @@ export default async function PlayersPage({
       <div>
         <PageHeader title="Builders" count={total} />
         <Flash error={error} ok={done} />
-        <FilterBar q={q} placeholder="Search handles" />
+        <FilterBar q={q} placeholder="Search builders by name or handle" />
       </div>
 
       <form action={massPlayerAction} className="flex flex-col gap-6">
@@ -97,12 +100,17 @@ export default async function PlayersPage({
                     <RowSelect id={p.id} label={`Select ${p.display_name || p.id}`} />
                   </td>
                   <td>
-                    <TextLink href={`/players/${p.id}`} className="font-bold">
-                      {p.display_name || "Unknown"}
-                    </TextLink>
-                    <div className="text-xs hc-muted">
-                      <Mono>{p.id.replace(/^u-/, "")}</Mono>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <TextLink href={`/players/${p.id}`} className="font-bold">
+                        {p.display_name || "Unknown"}
+                      </TextLink>
+                      {mixed && !p.live && <Badge outline>Sample</Badge>}
                     </div>
+                    {!p.live && (
+                      <div className="text-xs hc-muted">
+                        <Mono>{p.id.replace(/^u-/, "")}</Mono>
+                      </div>
+                    )}
                   </td>
                   <td className="tabular-nums">{p.projectCount}</td>
                   <td className="tabular-nums">

@@ -73,6 +73,7 @@ Read `reviewer-pixl-port.md` first for look, layout and page structure. The othe
 - [`reviewer-desk-staging-honesty.md`](reviewer-desk-staging-honesty.md): the 22 Nov 2026 staging pass on the reviewer desk and the Community pages: LOADOUT wording, Sample data and Not connected notes, palette fallback, keyboard shortcuts, a short approval celebration and clearer Community section dividers. Not reviewed by the owner.
 - [`reviewer-data-seams.md`](reviewer-data-seams.md): scoped 24 Nov 2026 data-provenance brief for the reviewer moderation and fulfillment pages; preserves the existing UI while clarifying the live-order/staging-field boundary.
 - [`reviewer-egg-restyle.md`](reviewer-egg-restyle.md): egg look with Pixl layout (16 Nov 2026). **Historical:** superseded the same day by Pixl's own design; see the "Superseded" section inside it.
+- [`reviewer-queues-v2.md`](reviewer-queues-v2.md) records the reviewer worklists, history and settings tools.
 - [`reviewer-roles.md`](reviewer-roles.md): the role levels ported from Pixl and how they gate each page. The rules live in code and tests.
 - Round 4 page groups (7 Nov 2026, parity tables against Pixl's internal dashboard; page structure may since have changed under `reviewer-pixl-port.md`):
   - [`reviewer-people.md`](reviewer-people.md): Players, Reviewers, Projects, Team and roles.

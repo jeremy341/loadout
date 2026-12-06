@@ -1,6 +1,7 @@
+import { ReviewSettingsHeader } from "../ReviewSettingsHeader";
 import { requirePage } from "@/reviewer-dash/lib/guard";
 import { ERASURE_SAMPLE_HANDLE, erasurePlan } from "@/lib/reviewer/desk/records-erasure";
-import { Badge, Button, Card, CardHeader, Field, Input, Mono, PageHeader, Table } from "@/reviewer-dash/app/_ui/ui";
+import { Badge, Button, Card, CardHeader, Field, Input, Mono, Table } from "@/reviewer-dash/app/_ui/ui";
 
 export const metadata = { title: "Erasure" };
 export const dynamic = "force-dynamic";
@@ -12,7 +13,7 @@ export default async function ReviewErasurePage() {
   const plan = erasurePlan(ERASURE_SAMPLE_HANDLE);
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Erasure" description="Remove one person's data. Shown on a sample handle." />
+      <ReviewSettingsHeader active="erasure" description="Remove one person's data. Shown on a sample handle." />
       <Card padding="flush">
         <CardHeader title={`What removing @${ERASURE_SAMPLE_HANDLE} takes away`} icon="private" count={plan.length} />
         <Table headers={["Area", "What", "Result"]}>
@@ -37,7 +38,6 @@ export default async function ReviewErasurePage() {
             Erase <Mono>@{ERASURE_SAMPLE_HANDLE}</Mono>
           </Button>
         </div>
-        <p className="hc-caption mt-3 text-xs">Opens with the review service. Nothing here is saved.</p>
       </Card>
     </div>
   );

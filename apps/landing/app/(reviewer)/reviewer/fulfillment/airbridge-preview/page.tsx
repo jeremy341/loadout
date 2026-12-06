@@ -79,7 +79,7 @@ export default async function AirbridgePreviewPage() {
           {rows.length > showing.length ? (
             <p className="hc-muted px-4 pt-3 text-sm">Showing {showing.length} of {rows.length} mapped records, unverified and oldest first.</p>
           ) : null}
-          <Table headers={["LOADOUT project", "Unified record", "Status", "Approved hours", "Last checked (UTC)"]}>
+          <Table headers={["LOADOUT project", "Airbridge record", "Status", "Approved hours", "Last checked (UTC)"]}>
             {!showing.length ? <EmptyRow colSpan={5} title="No Airbridge mappings configured" /> : null}
             {showing.map((row) => <tr key={row.projectNumber}>
               <td>#{row.projectNumber}</td>

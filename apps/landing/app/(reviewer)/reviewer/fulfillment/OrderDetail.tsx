@@ -15,6 +15,7 @@ import {
   formatDate,
   formatDateTime,
 } from "@/reviewer-dash/app/_ui/ui";
+import DataNote from "@/reviewer-dash/app/_ui/DataNote";
 import type { EligibilityResult } from "@/reviewer-dash/lib/eligibility/engine";
 import { ELIGIBILITY_HINT } from "@/reviewer-dash/lib/eligibility/format";
 import { EditFulfillmentInfo, FlagControls, OrderActions } from "./OrderActions";
@@ -100,7 +101,7 @@ function ShippingPanel({ order: o, buyer, country }: { order: ShopOrderRow; buye
     if (!buyer) {
       return (
         <p className="text-sm">
-          <Muted>The buyer&apos;s email appears once you claim the grant.</Muted>
+          <Muted>Buyer email is unavailable in this view.</Muted>
         </p>
       );
     }
@@ -117,7 +118,7 @@ function ShippingPanel({ order: o, buyer, country }: { order: ShopOrderRow; buye
     return (
       <p className="text-sm">
         {country || <Muted>Country not on file</Muted>}{" "}
-        <Muted>· full shipping info appears once you claim it</Muted>
+        <Muted>· live contact details are unavailable here</Muted>
       </p>
     );
   }
@@ -140,7 +141,7 @@ function ShippingPanel({ order: o, buyer, country }: { order: ShopOrderRow; buye
       {o.status !== "cancelled" && (
         <div className="mt-3">
           <ButtonLink href={`/fulfillment/label/${o.id}`} variant="outline" size="sm" icon="post">
-            Print shipping label
+            Preview sample label
           </ButtonLink>
         </div>
       )}
@@ -261,15 +262,16 @@ export function OrderDetail({
 
       {actionable && eligibility?.status !== "covered" && (
         <Callout tone={eligibility?.status === "restricted" ? "danger" : "warning"} icon="important">
-          <strong>Review the Ore before packing.</strong>{" "}
+          <strong>Sample Ore check.</strong>{" "}
           {eligibility ? ELIGIBILITY_HINT[eligibility.status] : "The Ore check could not be loaded."}
-          {" "}Resolve this before going ahead with the order.
+          {" "}Verify live eligibility before packing.
         </Callout>
       )}
 
       <div className="fw-cols">
         <div className="fw-col">
           <Panel title={grant ? "Grant recipient" : "Shipping info"} icon={grant ? "person" : "pin"}>
+            {buyer && <DataNote kind="sample" className="mb-2">Contact details are staging placeholders.</DataNote>}
             <ShippingPanel order={o} buyer={buyer} country={country} />
           </Panel>
           {canSee && o.buyer_note && (

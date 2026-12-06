@@ -1,20 +1,24 @@
+import { ReviewSettingsHeader } from "../ReviewSettingsHeader";
+import { QueuePagination } from "../(tabs)/QueuePagination";
+import { paginate, type Query } from "../(tabs)/queue-view";
 import { requirePage } from "@/reviewer-dash/lib/guard";
 import { REVIEWERS, countsTotal } from "@/lib/platform/review";
 import { PERK_REVIEWERS } from "@/lib/reviewer/desk/records-fixtures";
 import { PAY_PER_REVIEW, PERKS_PROVISIONAL, PERK_MILESTONES, perkProgress } from "@/lib/reviewer/desk/records-perks";
-import { Badge, Button, Card, CardHeader, Mono, PageHeader, Table } from "@/reviewer-dash/app/_ui/ui";
+import { Badge, Button, Card, CardHeader, Mono, Table } from "@/reviewer-dash/app/_ui/ui";
 
 export const metadata = { title: "Pay and perks" };
 export const dynamic = "force-dynamic";
 
 // Reviewer pay and milestone perks, owner only. Pay per review is not set, and the perks are provisional. Setting either opens with
 // the review service (a stub).
-export default async function ReviewPayPage() {
+export default async function ReviewPayPage({ searchParams }: { searchParams: Promise<Query> }) {
   await requirePage("owner");
   const people = REVIEWERS.filter((person) => PERK_REVIEWERS.includes(person.id));
+  const pagination = paginate(people, await searchParams);
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Pay and perks" description="What reviewers are paid and the perks they earn at review milestones." />
+      <ReviewSettingsHeader active="pay" description="What reviewers are paid and the perks they earn at review milestones." />
       <Card>
         <CardHeader title="Pay per review" icon="payment" />
         <div className="flex flex-wrap items-center gap-3">
@@ -24,7 +28,6 @@ export default async function ReviewPayPage() {
             Set pay per review
           </Button>
         </div>
-        <p className="hc-caption mt-3 text-xs">Opens with the review service. Nothing here is saved.</p>
       </Card>
       <Card padding="flush">
         <CardHeader title="Milestone perks" icon="rep" />
@@ -42,7 +45,7 @@ export default async function ReviewPayPage() {
       <Card padding="flush">
         <CardHeader title="Progress by reviewer" icon="leaders" count={people.length} />
         <Table headers={["Reviewer", "Reviews", "Next milestone"]}>
-          {people.map((person) => {
+          {pagination.rows.map((person) => {
             const progress = perkProgress(countsTotal(person.verdicts.all));
             return (
               <tr key={person.id}>
@@ -56,6 +59,7 @@ export default async function ReviewPayPage() {
           })}
         </Table>
       </Card>
+      <QueuePagination pagination={pagination} path="/review/pay" />
     </div>
   );
 }

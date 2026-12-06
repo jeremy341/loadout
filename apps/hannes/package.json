@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Hannes \u2014 the LOADOUT mentor bot. Docs-grounded answers with citations, Ore/XP/price calculators, project-fit advice, ship intake and a Slack help desk.",
+  "description": "Hannes — the LOADOUT mentor bot. Docs-grounded answers with citations, Ore/XP/price calculators, project-fit advice, ship intake and a Slack help desk.",
   "engines": {
     "node": ">=20"
   },
@@ -28,7 +28,6 @@
     "postgres": "^3.4.9"
   },
   "devDependencies": {
-    "@slack/types": "^2.14.0",
     "@slack/web-api": "^7.11.0",
     "@types/express": "^5.0.0",
     "@types/node": "^24.0.0",

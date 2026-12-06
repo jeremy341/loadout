@@ -20,6 +20,11 @@
     },
     "apps/bot": {
       "entry": ["src/{main,index}.ts", "src/modules/*/index.ts", "scripts/**/*.ts", "**/*.test.ts"]
+    },
+    // Hannes is its own npm app (its own lockfile, not a Bun workspace). The server and migrate scripts come from
+    // `package.json`; the other scripts and the tests are listed here.
+    "apps/hannes": {
+      "entry": ["src/scripts/*.ts", "test/**/*.test.ts"]
     }
   }
 }

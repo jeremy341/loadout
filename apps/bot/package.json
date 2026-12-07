@@ -7,13 +7,17 @@
     "start": "bun run src/index.ts",
     "dev": "bun --watch run src/index.ts",
     "typecheck": "tsc --noEmit",
-    "test": "bun test src"
+    "test": "bun test src",
+    "smoke": "bun run scripts/smoke.ts"
   },
   "dependencies": {
-    "@slack/bolt": "^4.1.0"
+    "@slack/bolt": "^4.1.0",
+    "jpeg-js": "0.4.4",
+    "pngjs": "7.0.0"
   },
   "devDependencies": {
     "@types/bun": "latest",
+    "@types/pngjs": "6.0.5",
     "typescript": "^5"
   }
 }

@@ -11,6 +11,7 @@
 //   buildLimitResult({ count, limit, windowMs, now }) -> LimitResult   pure
 //   rateLimitHeaders(result) -> Record<string, string>                 pure
 //   checkLimit({ key, limit, windowMs, now? }) -> Promise<LimitResult>  database (one upsert)
+//   refundLimit({ key, windowMs, now? }) -> Promise<void>   database: gives back one hit in the current window, never below zero
 //   cleanupExpired(now?) -> Promise<number>                             database (drops windows older than a day)
 import { db } from "./db";
 
@@ -96,6 +97,12 @@ export async function checkLimit(input: {
   const count = Number(rows[0]?.count);
   if (!Number.isFinite(count)) throw new Error("rate limit upsert returned no count");
   return buildLimitResult({ count, limit: input.limit, windowMs: input.windowMs, now });
+}
+
+// Gives back one hit that checkLimit took in the current window, for a caller that was refused by a later check and did no work.
+export async function refundLimit(input: { key: string; windowMs: number; now?: number }): Promise<void> {
+  const windowStart = windowStartFor(input.now ?? Date.now(), input.windowMs);
+  await db().$executeRaw`UPDATE "RateLimitHit" SET "count" = "count" - 1 WHERE "key" = ${input.key} AND "windowStart" = ${windowStart} AND "count" > 0`;
 }
 
 // Removes windows that ended more than one day ago. Run from a scheduled job; the table stays small without it.

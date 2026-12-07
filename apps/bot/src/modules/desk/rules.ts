@@ -1,6 +1,6 @@
 // Pure help-desk rules, no I/O.
 // API: eligible(message) -> is this a new question; isOnlyEmoji(text); parseMacro(text, isHelper) -> resolve | reopen | faq | null;
-//      shouldAutoClose(ticket, now) -> quiet for 5 days; looksNonEnglish(text); parseMuteCommand(text, botName) -> stop | start | null;
+//      shouldAutoClose(ticket, now) -> quiet for 5 days; looksNonEnglish(text);
 //      escapeMrkdwn(text) for Slack mrkdwn bodies.
 import type { TicketRow } from "../../types";
 
@@ -74,17 +74,6 @@ export function looksNonEnglish(text: string): boolean {
   if (letters.length < 8) return false;
   const latin = letters.filter((c) => /[A-Za-z]/.test(c)).length;
   return latin / letters.length < 0.6;
-}
-
-export type MuteCommand = "stop" | "start";
-
-// Spec section 6: the message is exactly the bot's name followed by STOP or START.
-export function parseMuteCommand(text: string, botName: string): MuteCommand | null {
-  const said = text.trim().toUpperCase();
-  const name = botName.toUpperCase();
-  if (said === `${name}STOP`) return "stop";
-  if (said === `${name}START`) return "start";
-  return null;
 }
 
 // Slack mrkdwn treats &, < and > as control characters, so bodies built from site or model text escape them.

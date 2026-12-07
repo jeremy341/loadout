@@ -10,15 +10,30 @@
 //                                                         slackId = the ticket's channel id, href = the ticket's message time (the
 //                                                         thread), dedupeKey "ticket-reply:<ticketId>:<messageId>". href is not a site
 //                                                         path here, so checkHref does not apply to this kind.
-//   claimOutbox(now?) -> OutboxItem[]                     up to 20 due items; each is leased for 2 minutes so two polls never send one twice
+//   enqueueChannelPost(input) -> EnqueueResult            a "channel-post:<topic>" item for the bot to post into a named channel
+//   enqueueTicketResolved(ticket, resolverSlackId, closedAt, client?)   a ticket closed on the dashboard: kind "ticket-resolved:<ticketId>",
+//                                                         slackId = the ticket's channel id, href = the ticket's message time, dedupeKey
+//                                                         "ticket-resolved:<ticketId>:<closedAt ms>". Never throws; gated by LOADOUT_TICKET_THREAD_SYNC.
+//   enqueueChannelInvite(channel, personId, slackId, client?)   kind "channel-invite:<main|review>", text "invite", href null, dedupeKey
+//                                                         "channel-invite:<channel>:<personId>". Cancelled invites can be queued again.
+//                                                         Only an explicit backfill can requeue a failed invite.
+//   cleanupBotOutbox(now) -> number                       deletes sent rows older than 7 days, except channel invites (their dedupe key
+//                                                         is the once-per-person guard). Failed rows stay: queue-health counts them.
+//   claimOutbox(now?, limiter?) -> OutboxItem[]           up to 20 due items; each is leased for 2 minutes so two polls never send one twice.
+//                                                         A direct message over its limit (dbDmLimiter, on with LOADOUT_BOT_DM_LIMITS=on) is
+//                                                         deferred to the reset time. Stale invites, order alerts and ticket resolves are cancelled.
 //   ackOutbox(id, slackTs?, now?)                         sent. A ticket reply with slackTs gets the Slack timestamp on its TicketMessage.
-//   failOutbox(id, code, final, now?)                     backoff of 1, 5 and 30 minutes, then failed (outbox.ts failDecision)
+//   failOutbox(id, code, final, now?)                     order alerts fail immediately; other kinds use failDecision (outbox.ts)
 import { randomUUID } from "crypto";
 import type { PrismaClient } from "../../generated/prisma/client";
 import { checkPrefKind } from "../notifications";
 import { getPrefs } from "../notifications-data";
 import { db } from "../db";
-import { isSlackId } from "./auth";
+import { checkChannelSlackId, isSlackId } from "./auth";
+import { channelPostKind, type ChannelPostTopic } from "./channel-posts";
+import { CHANNEL_INVITE_PREFIX, INVITE_TEXT, inviteDedupe, inviteKind, type InviteChannel } from "./channel-invites";
+import { checkLimit, refundLimit } from "../rate-limit-db";
+import { ORDER_ALERT_KIND } from "./order-alerts";
 import {
   checkHref,
   clipOutbox,
@@ -28,9 +43,18 @@ import {
   notificationText,
   OUTBOX_CLAIM_MAX,
   OUTBOX_LEASE_MS,
+  resolverText,
+  sentRowsCutoff,
   siteBase,
   ticketReplyDedupe,
   ticketReplyKind,
+  ticketResolvedDedupe,
+  ticketResolvedKind,
+  ticketThreadSyncOn,
+  dmLimitsOn,
+  dmWindows,
+  isDirectMessageKind,
+  type DmWindow,
 } from "./outbox";
 
 export type OutboxItem = { id: string; kind: string; slackId: string; text: string; href: string | null };
@@ -49,12 +73,12 @@ async function put(client: Client, row: { kind: string; slackId: string; text: s
   });
 }
 
-export async function enqueue(input: NewItem): Promise<EnqueueResult> {
+export async function enqueue(input: NewItem, client?: Client): Promise<EnqueueResult> {
   if (!isSlackId(input.slackId)) return { ok: false, message: "slackId must be a Slack id" };
   if (input.dedupeKey.trim() === "") return { ok: false, message: "dedupeKey is required" };
   const href = checkHref(input.href, siteBase());
   if (!href.ok) return { ok: false, message: href.message };
-  const row = await put(db(), { kind: input.kind, slackId: input.slackId, text: clipOutbox(input.text), href: href.value, dedupeKey: input.dedupeKey });
+  const row = await put(client ?? db(), { kind: input.kind, slackId: input.slackId, text: clipOutbox(input.text), href: href.value, dedupeKey: input.dedupeKey });
   return { ok: true, id: row.id };
 }
 
@@ -94,25 +118,187 @@ export async function enqueueThreadReply(
   });
 }
 
+// The bot adds a "resolved" line to the ticket's thread, queued after the resolve has committed. The href is the message time, so it is
+// not a site path and checkHref does not apply. A failure is logged and never fails the resolve.
+export async function enqueueTicketResolved(
+  ticket: { id: string; channelId: string; messageTs: string },
+  resolverSlackId: string,
+  closedAt: Date,
+  client?: Client,
+): Promise<void> {
+  if (!ticketThreadSyncOn()) return;
+  try {
+    await put(client ?? db(), {
+      kind: ticketResolvedKind(ticket.id),
+      slackId: ticket.channelId,
+      text: resolverText(resolverSlackId),
+      href: ticket.messageTs,
+      dedupeKey: ticketResolvedDedupe(ticket.id, closedAt.getTime()),
+    });
+  } catch {
+    console.warn("ticket.resolved_not_queued");
+  }
+}
+
+export function inviteCanRequeue(status: string, retryFailed: boolean): boolean {
+  return status === "cancelled" || (retryFailed && status === "failed");
+}
+
+// Keep the dedupe key and give a requeued invite a new delivery id so a stale claim or report cannot affect it.
+export async function enqueueChannelInvite(
+  channel: InviteChannel,
+  personId: string,
+  slackId: string,
+  { client, retryFailed = false }: { client?: Client; retryFailed?: boolean } = {},
+): Promise<"queued" | "already"> {
+  const c = client ?? db();
+  const dedupeKey = inviteDedupe(channel, personId);
+  const statuses = retryFailed ? ["cancelled", "failed"] : ["cancelled"];
+  const revived = await c.botOutbox.updateMany({
+    where: { dedupeKey, status: { in: statuses } },
+    data: { id: randomUUID(), slackId, status: "pending", attempts: 0, lastError: null, nextAttemptAt: new Date() },
+  });
+  if (revived.count) return "queued";
+
+  const created = await c.botOutbox.createMany({
+    data: { kind: inviteKind(channel), slackId, text: INVITE_TEXT, href: null, dedupeKey },
+    skipDuplicates: true,
+  });
+  return created.count ? "queued" : "already";
+}
+
+// Queues a top-level post into a named channel, as the "channel-post:<topic>" kind. The channel id and the href are checked as for any
+// other item.
+export async function enqueueChannelPost(input: {
+  topic: ChannelPostTopic;
+  channelId: string;
+  text: string;
+  href: string | null;
+  dedupeKey: string;
+}, client?: Client): Promise<EnqueueResult> {
+  const channel = checkChannelSlackId(input.channelId, "channelId");
+  if (!channel.ok) return { ok: false, message: channel.message };
+  return enqueue({ kind: channelPostKind(input.topic), slackId: channel.value, text: input.text, href: input.href, dedupeKey: input.dedupeKey }, client);
+}
+
 function toItem(row: { id: string; kind: string; slackId: string; text: string; href: string | null }): OutboxItem {
   return { id: row.id, kind: row.kind, slackId: row.slackId, text: row.text, href: row.href };
 }
 
-export async function claimOutbox(now = new Date()): Promise<OutboxItem[]> {
+type DueRow = Parameters<typeof toItem>[0] & { dedupeKey: string };
+
+const TICKET_RESOLVED_PREFIX = ticketResolvedKind("");
+
+function recipientMatches(person: { slackId: string | null; bannedAt: Date | null } | null, slackId: string): boolean {
+  return person?.slackId === slackId && person.bannedAt === null;
+}
+
+async function currentInvite(row: DueRow): Promise<boolean> {
+  const personId = row.dedupeKey.slice(row.kind.length + 1);
+  const person = await db().person.findUnique({ where: { id: personId }, select: { slackId: true, bannedAt: true } });
+  return recipientMatches(person, row.slackId);
+}
+
+async function currentAlert(row: DueRow): Promise<boolean> {
+  const personId = row.dedupeKey.slice(row.dedupeKey.lastIndexOf(":") + 1);
+  const fulfiller = await db().fulfiller.findUnique({
+    where: { personId },
+    select: { alertsOn: true, person: { select: { slackId: true, bannedAt: true } } },
+  });
+  return fulfiller?.alertsOn === true && recipientMatches(fulfiller.person, row.slackId);
+}
+
+async function currentClosure(row: DueRow): Promise<boolean> {
+  const ticketId = row.kind.slice(TICKET_RESOLVED_PREFIX.length);
+  const ticket = await db().ticket.findUnique({ where: { id: ticketId }, select: { status: true, closedAt: true } });
+  if (ticket?.status !== "closed" || !ticket.closedAt) return false;
+  return row.dedupeKey === ticketResolvedDedupe(ticketId, ticket.closedAt.getTime());
+}
+
+async function eligibleToClaim(row: DueRow): Promise<boolean> {
+  if (row.kind.startsWith(CHANNEL_INVITE_PREFIX)) return currentInvite(row);
+  if (row.kind === ORDER_ALERT_KIND) return currentAlert(row);
+  if (row.kind.startsWith(TICKET_RESOLVED_PREFIX)) return currentClosure(row);
+  return true;
+}
+
+async function validateDueRow(row: DueRow, now: Date): Promise<boolean> {
+  try {
+    if (await eligibleToClaim(row)) return true;
+    await db().botOutbox.updateMany({
+      where: { id: row.id, status: "pending", nextAttemptAt: { lte: now } },
+      data: { status: "cancelled", lastError: null },
+    });
+  } catch {
+    // Leave the row pending for another poll when eligibility cannot be determined.
+    console.warn("outbox.revalidation_failed");
+  }
+  return false;
+}
+
+// One direct message's slot: taken in every window, or refused with the time the first full window resets.
+export type DmSlot = { ok: true } | { ok: false; resetAt: Date };
+export type DmLimiter = { take(slackId: string, now: Date): Promise<DmSlot>; giveBack(slackId: string, now: Date): Promise<void> };
+
+// Gives back one hit in each window. A refused check, or a claim that lost the race, spends nothing.
+async function refundAll(windows: readonly DmWindow[], now: Date): Promise<void> {
+  for (const window of windows) await refundLimit({ key: window.key, windowMs: window.windowMs, now: now.getTime() });
+}
+
+// The database limiter. The windows are checked in order; the first full one refuses and every hit made so far is given back.
+export const dbDmLimiter: DmLimiter = {
+  async take(slackId, now) {
+    const taken: DmWindow[] = [];
+    for (const window of dmWindows(slackId)) {
+      taken.push(window);
+      const result = await checkLimit({ ...window, now: now.getTime() });
+      if (!result.ok) {
+        await refundAll(taken, now);
+        return { ok: false, resetAt: result.resetAt };
+      }
+    }
+    return { ok: true };
+  },
+  giveBack: (slackId, now) => refundAll(dmWindows(slackId), now),
+};
+
+function limiterFromEnv(): DmLimiter | null {
+  return dmLimitsOn() ? dbDmLimiter : null;
+}
+
+// The conditional update is the claim: a poll that loses the race sees count 0 and skips the row.
+async function leaseRow(id: string, now: Date): Promise<boolean> {
+  const until = new Date(now.getTime() + OUTBOX_LEASE_MS);
+  const won = await db().botOutbox.updateMany({ where: { id, status: "pending", nextAttemptAt: { lte: now } }, data: { nextAttemptAt: until } });
+  return won.count === 1;
+}
+
+// A held message moves to the reset time: it stays pending, stops sitting at the head of the due list, and is tried again when its window is open.
+async function deferRow(id: string, resetAt: Date): Promise<null> {
+  await db().botOutbox.updateMany({ where: { id, status: "pending" }, data: { nextAttemptAt: resetAt } });
+  return null;
+}
+
+async function claimRow(row: DueRow, now: Date, limiter: DmLimiter | null): Promise<OutboxItem | null> {
+  if (!limiter || !isDirectMessageKind(row.kind)) return (await leaseRow(row.id, now)) ? toItem(row) : null;
+  const slot = await limiter.take(row.slackId, now);
+  if (!slot.ok) return deferRow(row.id, slot.resetAt);
+  if (await leaseRow(row.id, now)) return toItem(row);
+  await limiter.giveBack(row.slackId, now);
+  return null;
+}
+
+export async function claimOutbox(now = new Date(), limiter: DmLimiter | null = limiterFromEnv()): Promise<OutboxItem[]> {
   const due = await db().botOutbox.findMany({
     where: { status: "pending", nextAttemptAt: { lte: now } },
     orderBy: { nextAttemptAt: "asc" },
     take: OUTBOX_CLAIM_MAX,
   });
-  const lease = new Date(now.getTime() + OUTBOX_LEASE_MS);
   const claimed: OutboxItem[] = [];
   for (const row of due) {
-    // The conditional update is the claim: a poll that loses the race sees count 0 and skips the row.
-    const won = await db().botOutbox.updateMany({
-      where: { id: row.id, status: "pending", nextAttemptAt: { lte: now } },
-      data: { nextAttemptAt: lease },
-    });
-    if (won.count === 1) claimed.push(toItem(row));
+    if (!(await validateDueRow(row, now))) continue;
+    const item = await claimRow(row, now, limiter);
+    if (item) claimed.push(item);
   }
   return claimed;
 }
@@ -125,7 +311,7 @@ export async function ackOutbox(id: string, slackTs: string | null, now = new Da
     // The conditional update is the ack: only the writer that actually flips a pending row to sent increments attempts or
     // stamps the ticket message. A second ack (or a fail that started just before it) sees count 0 and changes nothing.
     const won = await tx.botOutbox.updateMany({
-      where: { id, status: { not: "sent" } },
+      where: { id, status: { notIn: ["sent", "cancelled"] } },
       data: { status: "sent", sentAt: now, attempts: { increment: 1 }, lastError: null, nextAttemptAt: now },
     });
     if (won.count === 1 && messageId && slackTs) await tx.ticketMessage.updateMany({ where: { id: messageId }, data: { slackTs } });
@@ -144,7 +330,7 @@ export async function failOutbox(
     if (!row) return { ok: false, code: "not_found" };
     if (row.status !== "pending") return { ok: true, status: row.status };
     const attempts = row.attempts + 1;
-    const decision = failDecision(attempts, code, final);
+    const decision = failDecision(attempts, code, final || row.kind === ORDER_ALERT_KIND);
     const data =
       decision.status === "pending"
         ? { status: "pending", attempts, lastError: code, nextAttemptAt: new Date(now.getTime() + decision.delayMs) }
@@ -154,4 +340,14 @@ export async function failOutbox(
     const won = await db().botOutbox.updateMany({ where: { id, status: "pending", attempts: row.attempts }, data });
     if (won.count === 1) return { ok: true, status: data.status };
   }
+}
+
+// The retention sweep (session-cleanup). Sent rows past the keep time go. Failed rows stay, because queue-health counts them. Channel
+// invites stay too: their dedupe key is the once-per-person guard, so a removed row would let a backfill queue the same invite again.
+// Code host delivery deduplication lasts only as long as its sent row (7 days).
+export async function cleanupBotOutbox(now: Date): Promise<number> {
+  const result = await db().botOutbox.deleteMany({
+    where: { status: "sent", sentAt: { lt: sentRowsCutoff(now) }, NOT: { kind: { startsWith: CHANNEL_INVITE_PREFIX } } },
+  });
+  return result.count;
 }

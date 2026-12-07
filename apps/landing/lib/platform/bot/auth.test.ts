@@ -18,7 +18,29 @@ import {
   readJson,
   requireBot,
   botInvalid,
+  checkChannelSlackId,
+  checkPersonSlackId,
+  checkQueryKeys,
 } from "./auth";
+
+describe("person and channel ids, and query keys", () => {
+  test("a person id starts with U or W, a channel id with C or G", () => {
+    expect(checkPersonSlackId("U0123456789", "slackId")).toEqual({ ok: true, value: "U0123456789" });
+    expect(checkPersonSlackId("W0123456789", "slackId").ok).toBe(true);
+    expect(checkPersonSlackId("C0123456789", "slackId").ok).toBe(false);
+    expect(checkChannelSlackId("C0123456789", "channelId")).toEqual({ ok: true, value: "C0123456789" });
+    expect(checkChannelSlackId("G0123456789", "channelId").ok).toBe(true);
+    expect(checkChannelSlackId("U0123456789", "channelId").ok).toBe(false);
+  });
+
+  test("a query string holds only the named keys", () => {
+    const url = new URL("http://localhost/x?a=1&b=2");
+    expect(checkQueryKeys(url, ["a", "b"]).ok).toBe(true);
+    const refused = checkQueryKeys(url, ["a"]);
+    expect(refused.ok).toBe(false);
+    expect(refused.ok === false && refused.message).toContain("b");
+  });
+});
 
 const BOT_KEY = "b".repeat(40);
 const REVIEWER_KEY = "r".repeat(40);

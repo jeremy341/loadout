@@ -1,12 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { createMuteStore, MUTE_TTL_MS } from "./mute";
 import {
   eligible,
   escapeMrkdwn,
   isOnlyEmoji,
   looksNonEnglish,
   parseMacro,
-  parseMuteCommand,
   shouldAutoClose,
 } from "./rules";
 
@@ -96,39 +94,8 @@ describe("looksNonEnglish", () => {
   });
 });
 
-describe("parseMuteCommand", () => {
-  test("matches the exact name plus STOP or START", () => {
-    expect(parseMuteCommand("HannesSTOP", "Hannes")).toBe("stop");
-    expect(parseMuteCommand(" hannesstart ", "Hannes")).toBe("start");
-    expect(parseMuteCommand("HannesSTOP please", "Hannes")).toBeNull();
-    expect(parseMuteCommand("STOP", "Hannes")).toBeNull();
-  });
-});
-
 describe("escapeMrkdwn", () => {
   test("escapes the three mrkdwn control characters", () => {
     expect(escapeMrkdwn("a < b & c > d")).toBe("a &lt; b &amp; c &gt; d");
-  });
-});
-
-describe("createMuteStore", () => {
-  test("mutes a thread until the expiry and forgets it after", () => {
-    let t = 0;
-    const store = createMuteStore(() => t);
-    store.mute("C0000000001", "1.1");
-    expect(store.isMuted("C0000000001", "1.1")).toBe(true);
-    expect(store.isMuted("C0000000001", "2.2")).toBe(false);
-    t = MUTE_TTL_MS - 1;
-    expect(store.isMuted("C0000000001", "1.1")).toBe(true);
-    t = MUTE_TTL_MS;
-    expect(store.isMuted("C0000000001", "1.1")).toBe(false);
-    expect(store.size()).toBe(0);
-  });
-
-  test("unmute clears a thread early", () => {
-    const store = createMuteStore(() => 0);
-    store.mute("C0000000001", "1.1");
-    store.unmute("C0000000001", "1.1");
-    expect(store.isMuted("C0000000001", "1.1")).toBe(false);
   });
 });

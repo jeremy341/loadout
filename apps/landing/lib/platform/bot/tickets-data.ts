@@ -7,6 +7,7 @@
 //   addMessage(id, input) -> MessageResult       person and helper messages move lastMessageAt; bot posts do not
 //   listOpen() -> TicketRow[]                    open tickets, least recently active first
 //   similar(text) -> { id, title, url } | null   the best closed ticket among the last 60 (see ticketUrl for the link)
+//   ticketStats() -> TicketStats                 totals from one grouped read of every ticket; throws if the read fails
 import type { Prisma } from "../../generated/prisma/client";
 import { recordAudit } from "../audit";
 import { db } from "../db";
@@ -16,11 +17,13 @@ import {
   clipTitle,
   closedFields,
   SIMILAR_WINDOW,
+  statsFromCounts,
   statusChange,
   TICKET_TEXT_MAX,
   ticketUrl,
   toTicketRow,
   type TicketRow,
+  type TicketStats,
   type TicketStatus,
 } from "./tickets";
 
@@ -140,6 +143,12 @@ export async function addMessage(id: string, input: MessageInput, now = new Date
 export async function listOpen(): Promise<TicketRow[]> {
   const rows = await db().ticket.findMany({ where: { status: "open" }, orderBy: { lastMessageAt: "asc" }, take: 500 });
   return rows.map((row) => toTicketRow(row));
+}
+
+// One grouped read, so the three numbers always come from the same snapshot. asOf is taken after the read has returned.
+export async function ticketStats(): Promise<TicketStats> {
+  const groups = await db().ticket.groupBy({ by: ["status"], _count: { _all: true } });
+  return statsFromCounts(groups.map((group) => ({ status: group.status, count: group._count._all })), new Date());
 }
 
 export async function similar(text: string): Promise<{ id: string; title: string | null; url: string } | null> {

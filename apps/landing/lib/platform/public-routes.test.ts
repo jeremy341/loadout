@@ -73,6 +73,20 @@ describe("classifyRoute", () => {
     expect(classifyRoute("GET", "/API/Auth/HackClub/Start/")).toBe("public");
   });
 
+  test("the bot stats and audit routes need the service key", () => {
+    expect(classifyRoute("GET", "/api/internal/bot/tickets/stats")).toBe("service");
+    expect(classifyRoute("POST", "/api/internal/bot/audit")).toBe("service");
+  });
+
+  test("the bot's memory, style, facts and summary routes need the service key, and an extra segment is not matched", () => {
+    expect(classifyRoute("DELETE", "/api/internal/bot/memory")).toBe("service");
+    expect(classifyRoute("POST", "/api/internal/bot/memory/consent")).toBe("service");
+    expect(classifyRoute("PUT", "/api/internal/bot/style")).toBe("service");
+    expect(classifyRoute("POST", "/api/internal/bot/style/optouts")).toBe("service");
+    expect(classifyRoute("GET", "/api/internal/bot/facts")).toBe("service");
+    expect(classifyRoute("DELETE", "/api/internal/bot/summaries")).toBe("service");
+  });
+
   test("HEAD is answered like GET", () => {
     expect(classifyRoute("HEAD", "/api/auth/hackclub/start")).toBe("public");
   });
@@ -122,6 +136,7 @@ describe("routePatternOf", () => {
     expect(routePatternOf("/api/cron/fraud-precheck")).toBe("/api/cron/fraud-precheck");
     expect(routePatternOf("/api/internal/bot/tickets/open")).toBe("/api/internal/bot/tickets/open");
     expect(routePatternOf("/api/internal/bot/tickets/similar")).toBe("/api/internal/bot/tickets/similar");
+    expect(routePatternOf("/api/internal/bot/tickets/stats")).toBe("/api/internal/bot/tickets/stats");
   });
 
   test("prefers a static rule from another list over a dynamic one", () => {

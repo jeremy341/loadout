@@ -124,7 +124,7 @@ LOADOUT's own assets: 28 sprites (PNG, 32 by 32) were copied from `apps/landing/
 
 The 2026-10-14 entry above records that the Pixl owner said everything in Pixl is under the MIT licence. The repository itself shows exceptions, which the earlier text and `source-bases.md` did not list:
 
-- `apps/pixorpheus` is licensed GNU AGPL-3.0 (`apps/pixorpheus/LICENSE`). It is excluded from LOADOUT.
+- `apps/pixorpheus` is licensed GNU AGPL-3.0 (`apps/pixorpheus/LICENSE`). Its source is excluded from LOADOUT. See the [second-stage bot record](#slack-bot-second-stage-2026-12-07) for the behaviour work.
 - Third-party or purchased art, product photos, brand assets and fonts (including Phantom Sans and the other fonts Pixl serves) are not covered by the MIT text. They stay excluded unless the owner confirms that the permission below covers them. The eight prize photos already on the homepage belt and the Phantom Sans files are recorded under their own dated entries in this file.
 - Pixl's brand (name, logo, boot splash, colours and cursor art) is not carried over to LOADOUT's platform shell.
 
@@ -275,3 +275,57 @@ Pixl review queue (29 Nov 2026): the layout of the Review Queue page's pipeline 
 ## The project creation pencil, 2026-12-05
 
 The pencil that writes a new project's name (a flat SVG pencil and a clipped reveal, in `apps/landing/components/effects/creation/`) is original LOADOUT work. The 3D version of that pencil (`pencil-scene.ts`) is also original LOADOUT work. It uses three.js 0.187.0 (MIT licence, the `three` package), loaded only after a project is created. The owner approved the 3D pencil on 5 December 2026. The design-debt scanner exempts that one file from its ambient-motion rule because the animation loop is finite; the exemption is waiting for the owner's confirmation.
+
+## The Hannes pull request and the Slack bot, 2026-12-06
+
+**What was proposed.** Pull request #189, by fazin-ahamed, proposed a second Slack bot named Hannes (`apps/hannes`, branch `fix/hannes-rebase`, commit `f0b835ef`). Part of it was derived from `apps/pixorpheus` in the Pixl reference, which is AGPL-3.0 (Copyright Gabin); Pixl's MIT licence does not cover that app (see "Pixl" above). LOADOUT's source audit excludes `apps/pixorpheus` ([DECISIONS.md](DECISIONS.md): the Pixl line under the source versions, and "Owner decisions — 2026-10-20", item 1), so the pull request is **not merged**. Several Hannes files also say in their own headers that they were ported from Pixorpheus, and the branch's licence and README text describe an MIT lineage that does not hold for those files. Nothing from that wording is adopted. The pull request is to be closed with a pointer to this entry once the port below has merged.
+
+**First-stage port.** On 2026-12-06 the owner decided to bring the LOADOUT-original work by fazin-ahamed into `apps/bot`. The branch retains Docs retrieval and grounding, the published-facts reader, calculation logic and parts of the chat prompt. The first stage also included a standalone calculator, track advice and commands for recent Docs sources and gaps. Those were removed in `faf7b3e3`. The bot uses its own Slack integration, model gate and site client.
+
+**First-stage rebuild.** The output filter, safeguarding screen, escaping and model-call limits were built from behaviour specs. At this stage the help desk was already in LOADOUT. The second stage below records the additional features and the scope of the final similarity check.
+
+**How the derivation was measured.** The planner compared every file of `apps/hannes/src` at `f0b835ef` with the Pixorpheus tree of the Pixl submodule checkout (76 TypeScript files, 7,768 lines) on 6 December 2026, using three signals, because any one alone misleads:
+
+1. Line overlap: the share of a Hannes file's non-comment lines (at least 25 characters, whitespace-normalised) that occur identically in the same-named Pixorpheus file.
+2. Token ratio: `difflib.SequenceMatcher` over the comment-stripped token streams of the two files (1.00 is identical; above about 0.5 is a derivative; 0.25 to 0.5 is lightly adapted or structurally parallel).
+3. Eight-token overlap against the whole Pixorpheus tree (catches code moved between files), shared declared identifiers, and the file's own header.
+
+Where the evidence was unclear, a file was classed as derived. Limits: these are text-similarity heuristics, not a legal finding. Line overlap under-counts reformatted copies (`audit.ts` shares 25% of its lines but 92% by tokens), a token ratio says nothing about ideas that were re-expressed, and structure that follows the reference without sharing text (guard order, function names, flow) was judged by reading headers and declarations. The numbers were measured by the planner with scripts that are not in the repository.
+
+**Result for Hannes.** About 21 files (about 3,600 lines) are copies or near-copies, for example `memory/identityFilter.ts` (97% of lines, token ratio 1.00), `tickets/repo.ts` (0.98), `db/pgCompat.ts` (92% of lines, 0.95), `ai/types.ts` (0.95) and `audit.ts` (0.92 by tokens). About 14 more follow the reference's structure, and the output filter, the document HTML reader and the persona code are split between original and derived parts. The files measured as LOADOUT-original (0% to 6% line overlap, no shared declarations of note) are `loadout/*` (about 1,460 lines), the docs retrieval files `docs/{answer,bm25,conflicts,text,store,fetch}` (about 1,350), `ai/{pinned,supplement,synonyms}`, the persona prose and the ship-intake files.
+
+**Earlier screen of the first-stage bot, reported on 2026-12-07.** The check covered 93 new or changed non-test files in `apps/bot` (7,916 lines) and 67 test files against 81 reference files. It reported 0 qualifying lines in the 7,916 non-test lines, down from 8 of 5,815 lines in its first run. The report also recorded zero raw four-line matches in that snapshot. Its exact LOADOUT commit is unrecorded here. These figures describe the first-stage files only. The committed-tree screen below covers the later bot and site changes.
+
+**Exposure to the Hannes source during the port.** The instruction not to open `apps/pixorpheus` did not bar the Hannes branch, whose original parts were being ported. One implementer read the whole of its document HTML reader, a file measured as partly derived, and reports using only the original behaviour. Another ran a search across the Hannes working tree that returned file paths and excerpts. The port is therefore not a strict clean-room rebuild; the screen below measures the committed result.
+
+**Status.** Everything in `apps/bot` is [staging work](../development/staging-posture.md); no live service, and no claim of one, comes with this change.
+
+## Slack bot second stage, 2026-12-07
+
+The second stage implements selected reference behaviour in LOADOUT's existing bot and platform. The [owner decision](DECISIONS.md#owner-decisions--2026-12-07) records what ships in staging and what was left out. Pixorpheus is AGPL-3.0 at Pixl commit `1468ba6942b13add1ac50e1319541a033ee1df38`. LOADOUT's root licence is [MIT](../../LICENSE).
+
+**Exposure and the Docs rewrite.** The people who wrote the behaviour specs for each wave were allowed to read the reference. The specs were meant to carry behaviour only, with no reference code or wording. Implementers were instructed to avoid the reference and the inventory. The coordinator listed the reference's file and command names, saw the results of the shared-string comparison and made small branch fixes. One reviewer read both sides to compare them. The earlier exposure to the partly derived Hannes HTML reader is recorded above. The implementer of `4ccbc83b` rewrote the HTML reader using a behaviour description and the existing tests. That implementer opened neither the reference nor the previous reader.
+
+**Scope and method.** The screen read committed files at `4ccbc83bcbdd8a5a7e45e2207dc6968bd6b63528`. It selected files changed by the branch using the three-dot diff against `origin/main` at `ba5fac1ec61e5bba525d47a24a2a20430a9da3fc` (merge base `14858200cf0200c364265e09e0cd0c0b32cdec91`). Of 397 changed paths, 394 text files and 41,410 lines were scanned after excluding one deleted path and two environment files. The line and token comparisons used 205 source files (21,289 lines) and 176 test files (16,664 lines), against 80 reference source and test files (7,575 lines) under `src/` and `scripts/`. Source counts include changed files in full, including lines present on the base.
+
+- **Exact lines.** Count each line of at least 20 characters after trimming if it falls in a run of at least four raw identical lines. Four of 21,289 source lines qualified (0.019%), including one of 13,476 in the bot and three of 7,813 on the site. All four occur on `origin/main`. They are whitespace normalization in `modules/docs/text.ts` and `bot/qa.ts`, and notification formatting in `notifications.ts`. There were 51 matching raw four-line windows across 42 files, including short lines and overlapping windows. Tests account for 15 windows and zero qualifying lines. Trimming before matching adds six windows and leaves the qualifying count at four.
+- **Tokens and structure.** Six-token shingles use set Jaccard similarity against each reference file, with names, strings and numbers normalized and comments removed. The highest bot source scores were 0.200 for the ten-line `modules/docs/fallback.ts` and 0.181 for `modules/chat/steps.ts`. The highest site source score was 0.176 for `app/api/code-host/route.ts`. Six-line bot tests reached 0.659 on test scaffolding. The longest normalized line runs were 15 in bot source (`index.ts` and `modules/chat/prompt.ts`), 29 in site source (`privacy.ts`), and 34 in tests (`safeguard.test.ts`). The long runs match on structure after normalization.
+- **Literals and wording.** A syntax-tree check found four shared multi-word string literals and 13 shared regular expressions in TypeScript and JavaScript source, plus two strings and three expressions in tests. The strings are short labels, stock replies or test data. The four source strings already occur on the base. Eight changed Markdown files had zero shared runs of eight words against the reference Markdown and the text of the reference source and scripts. The same eight-word check found no matching sequence inside the compared source or test string literals. Single-word strings were outside the phrase check.
+
+| Docs file under `apps/bot/src/modules/docs/` | Lines | Raw four-line windows | Qualifying lines | Highest six-token similarity | Longest normalized run |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `html.ts` | 380 | 2 | 0 | 0.165 | 5 |
+| `text.ts` | 124 | 1 | 1 | 0.147 | 4 |
+| `httpSource.ts` | 153 | 1 | 0 | 0.158 | 4 |
+
+The prior screen flagged the HTML extraction in `text.ts` and `httpSource.ts`. Re-running the committed comparison at `163a3714be51a3b547be6838e5a061c43e0e96d5` covered 365 text files and 37,574 lines under the same exclusions. It found four qualifying lines out of 18,954 source lines (0.021%), with `text.ts` at 0.185 and `httpSource.ts` at 0.151. The earlier checker reported 378 files and 37,192 lines, with four qualifying lines out of 20,818 source lines (0.019%). Its counts describe a different file set. The new reader tokenizes the page before extracting sections. The shared expression in `html.ts` and `text.ts` collapses whitespace. The one in `httpSource.ts` trims a trailing slash. None of the three shares a multi-word literal. The remaining exact lines, short raw runs and normalized similarities gave no further rewrite candidates on review.
+
+After later readability changes and the wording changes of the same day, the line and token comparison was run again on 7 December 2026. It showed no new qualifying lines; the figures above describe the commits they name.
+
+This is a similarity screen. It cannot establish authorship, rule out derivation or decide licensing. The recorded exposure means this was not a strict clean-room rebuild.
+
+## Slack bot scope reduction, 2026-12-07
+
+Under the [later owner decision](DECISIONS.md#slack-bot-scope-decision--7-december-2026), the staging bot dropped general conversation, unprompted replies, slow-reply progress, chat reactions, chat calculations and stored prompt background. The ported Docs reader and answerer, active answer-cache code, and personal-fact collection and extraction no longer ship. The cut also removed thread mute, the silenced-channel readout, fixed community outbox delivery, and the site-only reviewer resubmission alert and preference.
+
+Safeguarding, the output checks and platform connection remain. The earlier attribution and similarity figures above describe the snapshots that were actually reviewed.

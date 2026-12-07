@@ -1,14 +1,15 @@
-// The desk module: connects the flow to Bolt. Routes messages (mute commands in any thread; questions and thread
-// replies in the help channel), the Resolve, Reopen and title buttons, and the title modal submission. Starts the
-// auto-close run at startup and every 24 hours.
+// The desk module: connects the flow to Bolt. Messages go through route.ts for questions and
+// thread replies in the help channel; the Resolve, Reopen and title buttons and the title modal submission are wired
+// here. Starts the auto-close run at startup and every 24 hours.
 // API: createDeskModule({ emoji, sleep?, now?, autoCloseEveryMs? }) -> BotModule;
 //      wireDesk(app, ctx, opts) -> { flow } (no timers; used by the smoke script and tests).
 import type { App } from "@slack/bolt";
 import type { BotModule, Ctx } from "../../types";
 import { getSlackWeb, type SlackWeb } from "../../slack/app";
-import { threadMutes } from "./mute";
-import { createDeskFlow, type DeskFlow, TITLE_CALLBACK } from "./flow";
-import { eligible, parseMuteCommand, type MessageLike } from "./rules";
+import { createDeskFlow, type DeskDeps, type DeskFlow, TITLE_CALLBACK } from "./flow";
+import { createDeskRouter } from "./route";
+import { createScreen } from "../safety/safeguard";
+import type { Safeguard, Screen } from "../../contracts/safety";
 
 export type DeskOptions = {
   emoji: { open: string; resolved: string };
@@ -17,18 +18,19 @@ export type DeskOptions = {
   autoCloseEveryMs?: number;
   // Overrides the shared Slack helper (the smoke script uses one without the real 1 s pacing).
   web?: SlackWeb;
+  screen?: Screen;
+  safeguard?: Safeguard;
 };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-type RawMessage = MessageLike & { channel?: string; ts?: string };
 type ActionBody = { user: { id: string }; channel?: { id: string }; trigger_id?: string };
+type Guard = (name: string, fn: () => Promise<void>) => Promise<void>;
 
 const defaultSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-export function wireDesk(app: App, ctx: Ctx, opts: DeskOptions): { flow: DeskFlow } {
-  const web = opts.web ?? getSlackWeb(app.client, ctx.log);
-  const flow = createDeskFlow({
+function flowDeps(ctx: Ctx, opts: DeskOptions, web: SlackWeb): DeskDeps {
+  return {
     helpChannel: ctx.config.helpChannelId,
     siteBaseUrl: ctx.config.siteBaseUrl,
     botUserId: ctx.botUserId,
@@ -40,51 +42,15 @@ export function wireDesk(app: App, ctx: Ctx, opts: DeskOptions): { flow: DeskFlo
     now: opts.now ?? ctx.now,
     sleep: opts.sleep ?? defaultSleep,
     isHelper: ctx.isHelper,
-    answer: ctx.answer,
-  });
-
-  const guard = async (name: string, fn: () => Promise<void>) => {
-    try {
-      await fn();
-    } catch (err) {
-      ctx.log.error("handler_failed", { handler: name, error: err });
-    }
   };
+}
 
-  // Mute commands work in any thread. The rest is for the help channel only.
-  async function route(raw: unknown): Promise<void> {
-    const m = raw as RawMessage;
-    if (!m.channel || !m.ts) return;
-    if (m.subtype || m.bot_id || !m.user || m.user === ctx.botUserId) return;
-    const text = m.text ?? "";
-    const threadTs = m.thread_ts && m.thread_ts !== m.ts ? m.thread_ts : undefined;
+function valueOf(action: unknown): string {
+  const value = (action as { value?: unknown }).value;
+  return typeof value === "string" ? value : "";
+}
 
-    if (threadTs) {
-      const mute = parseMuteCommand(text, ctx.config.botName);
-      if (mute === "stop") {
-        threadMutes.mute(m.channel, threadTs);
-        await web.post({ channel: m.channel, threadTs, text: `Muted here. Say ${ctx.config.botName}START to bring me back.` });
-        return;
-      }
-      if (mute === "start") {
-        threadMutes.unmute(m.channel, threadTs);
-        await web.post({ channel: m.channel, threadTs, text: "Back in this thread." });
-        return;
-      }
-    }
-
-    if (m.channel !== ctx.config.helpChannelId) return;
-    if (!threadTs) {
-      if (eligible(m)) await flow.handleQuestion({ channel: m.channel, ts: m.ts, user: m.user, text });
-      return;
-    }
-    await flow.handleThreadMessage({ channel: m.channel, ts: m.ts, thread_ts: threadTs, user: m.user, text });
-  }
-
-  app.event("message", async ({ event }) => {
-    await guard("message", () => route(event));
-  });
-
+function registerTicketButtons(app: App, flow: DeskFlow, guard: Guard): void {
   app.action("desk_resolve", async ({ ack, body, action }) => {
     await ack();
     const b = body as ActionBody;
@@ -96,7 +62,9 @@ export function wireDesk(app: App, ctx: Ctx, opts: DeskOptions): { flow: DeskFlo
     const b = body as ActionBody;
     await guard("desk_reopen", () => flow.reopenByButton(valueOf(action), b.user.id, b.channel?.id));
   });
+}
 
+function registerTitleHandlers(app: App, flow: DeskFlow, guard: Guard): void {
   app.action("desk_title_open", async ({ ack, body, action }) => {
     await ack();
     const b = body as ActionBody;
@@ -117,13 +85,28 @@ export function wireDesk(app: App, ctx: Ctx, opts: DeskOptions): { flow: DeskFlo
     const raw = values.title?.value?.value ?? "";
     await guard("desk_title_submit", () => flow.saveTitle(view.private_metadata, raw));
   });
-
-  return { flow };
 }
 
-function valueOf(action: unknown): string {
-  const value = (action as { value?: unknown }).value;
-  return typeof value === "string" ? value : "";
+export function wireDesk(app: App, ctx: Ctx, opts: DeskOptions): { flow: DeskFlow } {
+  const web = opts.web ?? getSlackWeb(app.client, ctx.log);
+  const flow = createDeskFlow(flowDeps(ctx, opts, web));
+  const route = createDeskRouter({ ctx, flow, screen: opts.screen ?? createScreen(), safeguard: opts.safeguard });
+
+  const guard: Guard = async (name, fn) => {
+    try {
+      await fn();
+    } catch (err) {
+      ctx.log.error("handler_failed", { handler: name, error: err });
+    }
+  };
+
+  app.event("message", async ({ event }) => {
+    await guard("message", () => route(event));
+  });
+  registerTicketButtons(app, flow, guard);
+  registerTitleHandlers(app, flow, guard);
+
+  return { flow };
 }
 
 export function createDeskModule(opts: DeskOptions): BotModule {

@@ -530,6 +530,9 @@ model Fulfiller {
   person      Person                  @relation(fields: [personId], references: [id], onDelete: Cascade)
   addedById   String
   addedAt     DateTime                @default(now())
+  // The fulfiller's opt-in to order alerts (a direct message when an order is placed). Off until they turn it on in Slack. Removing the
+  // fulfiller removes this row, so the opt-in goes with it.
+  alertsOn    Boolean                 @default(false)
   commitments FulfillmentCommitment[]
 }
 
@@ -975,7 +978,7 @@ model BotOutbox {
   text          String
   href          String?
   dedupeKey     String    @unique
-  // pending | sent | failed
+  // pending | sent | failed | cancelled
   status        String    @default("pending")
   attempts      Int       @default(0)
   nextAttemptAt DateTime  @default(now())
@@ -990,6 +993,61 @@ model BotHelper {
   slackId String   @id
   addedBy String
   addedAt DateTime @default(now())
+}
+
+// ---- Community facts, memory and summaries (lib/platform/bot/facts*, memory*, style*, summaries*) -----------------------------------
+// A short fact about the community, never about a person. At most 50 rows; the cap is checked under a lock (facts-data.ts).
+model BotFact {
+  id        String   @id @default(cuid())
+  text      String
+  addedBy   String
+  createdAt DateTime @default(now())
+}
+
+// Whether a person has let the bot remember facts about them. Keyed by Slack id, with no link to Person. No row means not opted in.
+model BotMemoryConsent {
+  slackId   String   @id
+  optedIn   Boolean
+  updatedAt DateTime @updatedAt
+}
+
+// A fact the bot remembered about one person, from the Slack message sourceTs. At most 100 a person (the oldest is dropped). Deleted
+// when the person opts out, and 180 days after it was last updated (session-cleanup).
+model BotMemoryFact {
+  id        String   @id @default(cuid())
+  slackId   String
+  text      String
+  sourceTs  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([slackId, createdAt])
+  @@index([updatedAt])
+}
+
+// The channel tone notes: one row, id "channel". notes is null once cleared.
+model BotStyleNote {
+  id        String   @id
+  notes     String?
+  updatedAt DateTime @updatedAt
+}
+
+// A person who has opted out of style learning. The row goes when they opt back in.
+model BotStyleOptOut {
+  slackId   String   @id
+  createdAt DateTime @default(now())
+}
+
+// A daily summary of one channel, bullets only. One row per channel and day; a write replaces it. Deleted 60 days after its day.
+model BotChannelSummary {
+  id        String   @id @default(cuid())
+  channelId String
+  day       DateTime @db.Date
+  bullets   String[]
+  createdAt DateTime @default(now())
+
+  @@unique([channelId, day])
+  @@index([day])
 }
 
 // ---- Scheduled work (lib/platform/jobs/*) --------------------------------------------------------------------------------------

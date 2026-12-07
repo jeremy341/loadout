@@ -12,6 +12,7 @@
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import type { FormState } from "./actions";
+import { queueReviewInvite } from "./bot/channel-invites-data";
 import { runDoubleDipCheck } from "./fraud/double-dip-data";
 import { db } from "./db";
 import { eligibilityRefusal } from "./eligibility-gate";
@@ -78,6 +79,8 @@ export async function submitShip(_prev: FormState, formData: FormData): Promise<
     },
   });
   if (result.count === 0) return error(CHANGED);
+  // The review channel invite, once per person (after the first shipped project). Never fails the submit.
+  await queueReviewInvite(viewer.id);
   // Double-dip evidence (lib/platform/fraud): compare the links with earlier credited work and leave a FraudCheck row for the desk.
   // It runs after the response so the archive lookup never makes the builder wait, and a failure here never fails the submit.
   try {

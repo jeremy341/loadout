@@ -4,13 +4,20 @@ import {
   checkHref,
   clipOutbox,
   failDecision,
+  isDirectMessageKind,
   messageIdFromDedupe,
   noticeKind,
   notificationText,
+  OUTBOX_SENT_KEEP_MS,
   OUTBOX_TEXT_MAX,
+  resolverText,
+  sentRowsCutoff,
   siteBase,
   ticketReplyDedupe,
   ticketReplyKind,
+  ticketResolvedDedupe,
+  ticketResolvedKind,
+  ticketThreadSyncOn,
 } from "./outbox";
 
 describe("failDecision (the backoff schedule)", () => {
@@ -99,5 +106,47 @@ describe("ticket reply encoding", () => {
   test("a key that is not a ticket reply has no message id", () => {
     expect(messageIdFromDedupe("notice:u1:ship-approved:abc")).toBeNull();
     expect(messageIdFromDedupe("ticket-reply:clx1")).toBeNull();
+  });
+});
+
+describe("ticket resolved encoding", () => {
+  test("the kind carries the ticket id and the dedupe key carries the closing time", () => {
+    expect(ticketResolvedKind("clx1")).toBe("ticket-resolved:clx1");
+    expect(ticketResolvedDedupe("clx1", 1765100000000)).toBe("ticket-resolved:clx1:1765100000000");
+  });
+
+  test("the resolver is named by Slack id, and anything that is not a person's id reads as resolved", () => {
+    expect(resolverText("U12345678")).toBe("U12345678");
+    expect(resolverText("W12345678")).toBe("W12345678");
+    expect(resolverText("C12345678")).toBe("resolved");
+    expect(resolverText("sample")).toBe("resolved");
+    expect(resolverText("")).toBe("resolved");
+  });
+
+  test("the switch is off unless it is exactly on", () => {
+    expect(ticketThreadSyncOn({ LOADOUT_TICKET_THREAD_SYNC: "on" })).toBe(true);
+    expect(ticketThreadSyncOn({ LOADOUT_TICKET_THREAD_SYNC: "true" })).toBe(false);
+    expect(ticketThreadSyncOn({})).toBe(false);
+  });
+});
+
+describe("direct message kinds", () => {
+  test("threads, resolved lines, channel posts and channel invites are never direct messages, so no limit applies to them", () => {
+    for (const kind of ["ticket-reply:t1", "ticket-resolved:t1", "channel-post:shop", "channel-post:code-host", "channel-invite:main", "channel-invite:review", "announcement"]) {
+      expect(isDirectMessageKind(kind)).toBe(false);
+    }
+  });
+
+  test("notices and order alerts are direct messages", () => {
+    expect(isDirectMessageKind("notice:ship-approved")).toBe(true);
+    expect(isDirectMessageKind("notice:order-alert")).toBe(true);
+  });
+});
+
+describe("outbox sweep cutoff", () => {
+  test("sent rows are kept for seven days", () => {
+    const now = new Date("2026-12-07T00:00:00.000Z");
+    expect(OUTBOX_SENT_KEEP_MS).toBe(7 * 86_400_000);
+    expect(sentRowsCutoff(now)).toEqual(new Date("2026-11-30T00:00:00.000Z"));
   });
 });

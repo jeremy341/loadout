@@ -1,17 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { ADMIN_ID, CHANNEL, HELP_CHANNEL, HELPER_ID, MEMBER_ID, fakeApp, fakeCtx } from "../_testkit";
-import commands from "./index";
-import { COMMANDS, createRateLimiter, helpText, latestShip, meText, parseAsk, parseMentionId, shipMessage, validateShipText } from "./rules";
-
-describe("rate limiter", () => {
-  test("allows 10 uses in a minute, then refuses until the window slides", () => {
-    const l = createRateLimiter({ limit: 10, windowMs: 60_000 });
-    for (let i = 0; i < 10; i += 1) expect(l.take("U1", 1000 + i)).toBe(true);
-    expect(l.take("U1", 1011)).toBe(false);
-    expect(l.take("U2", 1011)).toBe(true);
-    expect(l.take("U1", 61_000)).toBe(true);
-  });
-});
+import { createCatalog } from "./catalog";
+import { createCommandsModule } from "./index";
+import { COMMANDS, ensureCommands, latestShip, parseMentionId, shipMessage, validateShipText } from "./rules";
 
 describe("ship rules", () => {
   test("text must be present and at most 200 characters", () => {
@@ -29,56 +20,71 @@ describe("ship rules", () => {
 
   test("message shape", () => {
     const ship = { projectId: "p", title: "Synth", url: "https://site.test/p", approvedAt: "2026-01-01T00:00:00.000Z" };
-    expect(shipMessage("U0000000004", ship, "it works")).toBe("<@U0000000004> shipped Synth: it works https://site.test/p");
+    expect(shipMessage("U0000000004", ship, "it works")).toBe("<@U0000000004> shipped Synth: it works <https://site.test/p>");
+  });
+
+  test("builder text and the title cannot ping, link or break the message", () => {
+    const ship = { projectId: "p", title: "<!here> Synth", url: "https://site.test/p><!channel>", approvedAt: "2026-01-01T00:00:00.000Z" };
+    const text = shipMessage("U0000000004", ship, "<!channel> <@U0000000009> see evil.com <https://evil.test|click>");
+    expect(text).toBe("<@U0000000004> shipped &lt;!here&gt; Synth: &lt;!channel&gt; &lt;@U0000000009&gt; see evil[.]com &lt;https://evil[.]test|click&gt;");
+    expect(text.match(/</g)).toHaveLength(1);
   });
 });
 
-describe("ask and mention parsing", () => {
-  test("public is the first word only", () => {
-    expect(parseAsk("public how do I start")).toEqual({ isPublic: true, question: "how do I start" });
-    expect(parseAsk("PUBLIC")).toBeNull();
-    expect(parseAsk("how public is it")).toEqual({ isPublic: false, question: "how public is it" });
-    expect(parseAsk("   ")).toBeNull();
-  });
-
+describe("mention parsing", () => {
   test("mentions with or without a name, and bad ids", () => {
     expect(parseMentionId("<@U0000000004|name>")).toBe("U0000000004");
     expect(parseMentionId("<@U0000000004>")).toBe("U0000000004");
     expect(parseMentionId("<@u1>")).toBeNull();
     expect(parseMentionId("just text")).toBeNull();
   });
-});
 
-describe("me text", () => {
-  test("unlinked people are told how to link, with nothing else", () => {
-    expect(meText({ linked: false })).toBe("Link your Hack Club account on the site (Settings) so I can find you.");
+  test("a bare member id works too, because Slack sends a plain @name when link escaping is off", () => {
+    expect(parseMentionId("U0000000004")).toBe("U0000000004");
+    expect(parseMentionId("  W0000000004  ")).toBe("W0000000004");
+    expect(parseMentionId("@name")).toBeNull();
+    expect(parseMentionId("u0000000004")).toBeNull();
   });
 
-  test("linked people see handle, levels, total hours and Ore", () => {
-    const text = meText({
-      linked: true,
-      handle: "maker",
-      levels: [{ track: "Tools", level: 2, approvedHours: 40 }],
-      approvedHours: 40,
-      ore: 7,
-    });
-    expect(text).toBe("Handle: maker\nTools: level 2, 40 approved hours\nTotal approved hours: 40\nOre: 7");
+  test("exactly one person: extra words, two people, channels and bots are refused", () => {
+    expect(parseMentionId("<@U0000000004> please")).toBeNull();
+    expect(parseMentionId("<@U0000000004> <@U0000000005>")).toBeNull();
+    expect(parseMentionId("U0000000004 U0000000005")).toBeNull();
+    expect(parseMentionId("C0000000004")).toBeNull();
+    expect(parseMentionId("<#C0000000004|general>")).toBeNull();
+    expect(parseMentionId("B0000000004")).toBeNull();
   });
 });
 
 describe("command list", () => {
-  test("help lists every command name once", () => {
+  test("every command name is listed once", () => {
     const names = COMMANDS.map((c) => c.name);
     expect(new Set(names).size).toBe(names.length);
     for (const n of ["/loadout-remind", "/loadout-countdown", "/loadout-poll", "/loadout-addhelper"]) expect(names).toContain(n);
-    expect(helpText()).toContain("/loadout-addhelper @user (admins)");
+  });
+
+  test("ensureCommands adds once, accepts the same entry again and refuses a conflicting one", () => {
+    const catalog = createCatalog();
+    ensureCommands(catalog, COMMANDS);
+    ensureCommands(catalog, COMMANDS);
+    expect(catalog.size()).toBe(COMMANDS.length);
+    const first = COMMANDS[0]!;
+    expect(() => ensureCommands(catalog, [{ ...first, summary: "Something else." }])).toThrow();
   });
 });
 
 describe("command handlers", () => {
   const cmd = (name: string, text: string, user = MEMBER_ID) => ({ name, text, user_id: user, channel_id: CHANNEL });
 
-  async function run(app: ReturnType<typeof fakeApp>, name: string, c: ReturnType<typeof cmd>, ctx: ReturnType<typeof fakeCtx>) {
+  async function setup(opts: Parameters<typeof fakeCtx>[0] = {}) {
+    const app = fakeApp();
+    const ctx = fakeCtx(opts);
+    const catalog = createCatalog();
+    await createCommandsModule(catalog).register(app, ctx);
+    return { app, ctx, catalog };
+  }
+
+  async function run(app: ReturnType<typeof fakeApp>, name: string, c: ReturnType<typeof cmd>, respondFails = false) {
     const replies: { text: string; response_type?: string }[] = [];
     let acked = false;
     const handler = app.commands.get(name);
@@ -89,6 +95,7 @@ describe("command handlers", () => {
       },
       command: { text: c.text, user_id: c.user_id, channel_id: c.channel_id },
       respond: async (m: { text: string; response_type?: string }) => {
+        if (respondFails) throw new Error("expired response_url");
         replies.push(m);
       },
     });
@@ -96,67 +103,107 @@ describe("command handlers", () => {
     return replies;
   }
 
-  test("registers the commands and answers /loadout-me for an unlinked person", async () => {
-    const app = fakeApp();
-    const ctx = fakeCtx();
-    await commands.register(app, ctx);
-    expect(app.commands.has("/loadout-me")).toBe(true);
-    const replies = await run(app, "/loadout-me", cmd("/loadout-me", ""), ctx);
-    expect(replies[0]?.text).toContain("Link your Hack Club account");
+  test("registers the commands it owns, and no /loadout-me", async () => {
+    const { app, ctx } = await setup();
+    expect(app.commands.has("/loadout-lastship")).toBe(true);
+    expect(app.commands.has("/loadout-me")).toBe(false);
+    const replies = await run(app, "/loadout-lastship", cmd("/loadout-lastship", ""));
+    expect(replies[0]?.text).toBe("You have no approved ships yet.");
     expect(replies[0]?.response_type).toBe("ephemeral");
     expect(ctx.stats.commandsRun).toBe(1);
   });
 
+  test("help is built from the catalog at run time, so later registrations show up", async () => {
+    const { app, catalog } = await setup();
+    const before = await run(app, "/loadout-help", cmd("/loadout-help", ""));
+    expect(before[0]?.text).toContain("/loadout-addhelper @user (admins)");
+    expect(before[0]?.text).not.toContain("/loadout-late");
+    catalog.add({ name: "/loadout-late", usage: "/loadout-late <x> ...", summary: "Added later.", audience: "everyone" });
+    const after = await run(app, "/loadout-help", cmd("/loadout-help", ""));
+    expect(after[0]?.text).toContain("/loadout-late &lt;x&gt; ...: Added later.");
+  });
+
   test("ship refuses without an approved ship and posts with one", async () => {
-    const app = fakeApp();
-    const ctx = fakeCtx();
-    await commands.register(app, ctx);
-    const none = await run(app, "/loadout-ship", cmd("/loadout-ship", "it works"), ctx);
+    const { app, ctx } = await setup();
+    const none = await run(app, "/loadout-ship", cmd("/loadout-ship", "it works"));
     expect(none[0]?.text).toContain("approved ship");
     expect(ctx.says.length).toBe(0);
 
     ctx.site.ships = [{ projectId: "p", title: "Synth", url: "https://site.test/p", approvedAt: "2026-01-01T00:00:00.000Z" }];
-    await run(app, "/loadout-ship", cmd("/loadout-ship", "it works"), ctx);
-    expect(ctx.says[0]).toEqual({ channel: CHANNEL, text: `<@${MEMBER_ID}> shipped Synth: it works https://site.test/p` });
+    await run(app, "/loadout-ship", cmd("/loadout-ship", "it works"));
+    expect(ctx.says[0]).toEqual({ channel: CHANNEL, text: `<@${MEMBER_ID}> shipped Synth: it works <https://site.test/p>` });
+  });
+
+  test("a ship post made of builder text cannot ping the channel", async () => {
+    const { app, ctx } = await setup();
+    ctx.site.ships = [{ projectId: "p", title: "<!channel>", url: "https://site.test/p", approvedAt: "2026-01-01T00:00:00.000Z" }];
+    await run(app, "/loadout-ship", cmd("/loadout-ship", "<!channel> <!here> <@U0000000009> bit.ly/x"));
+    const text = ctx.says[0]?.text ?? "";
+    expect(text).not.toMatch(/<!/);
+    expect(text).not.toContain("<@U0000000009>");
+    expect(text).not.toContain("bit.ly");
+    expect(text.startsWith(`<@${MEMBER_ID}> shipped`)).toBe(true);
   });
 
   test("helpers list is for helpers only; add helper is for admins only", async () => {
-    const app = fakeApp();
-    const ctx = fakeCtx();
+    const { app, ctx } = await setup({ helpers: [HELPER_ID] });
     ctx.site.helpers = [HELPER_ID];
-    await commands.register(app, ctx);
-    const denied = await run(app, "/loadout-helpers", cmd("/loadout-helpers", "", MEMBER_ID), ctx);
+    const denied = await run(app, "/loadout-helpers", cmd("/loadout-helpers", "", MEMBER_ID));
     expect(denied[0]?.text).toContain("Only helpers");
-    const allowed = await run(app, "/loadout-helpers", cmd("/loadout-helpers", "", HELPER_ID), ctx);
+    const allowed = await run(app, "/loadout-helpers", cmd("/loadout-helpers", "", HELPER_ID));
     expect(allowed[0]?.text).toBe(`Helpers: <@${HELPER_ID}>`);
 
-    const notAdmin = await run(app, "/loadout-addhelper", cmd("/loadout-addhelper", `<@${HELPER_ID}>`, MEMBER_ID), ctx);
+    const notAdmin = await run(app, "/loadout-addhelper", cmd("/loadout-addhelper", `<@${HELPER_ID}>`, MEMBER_ID));
     expect(notAdmin[0]?.text).toContain("Only admins");
     expect(ctx.site.calls.some((c) => c.method === "addHelper")).toBe(false);
 
-    await run(app, "/loadout-addhelper", cmd("/loadout-addhelper", `<@${MEMBER_ID}|name>`, ADMIN_ID), ctx);
+    await run(app, "/loadout-addhelper", cmd("/loadout-addhelper", `<@${MEMBER_ID}|name>`, ADMIN_ID));
     expect(ctx.site.calls.find((c) => c.method === "addHelper")?.args).toEqual([ADMIN_ID, MEMBER_ID]);
   });
 
-  test("ask without a docs answer points at the help channel only when it is set", async () => {
-    const app = fakeApp();
-    const ctx = fakeCtx();
-    await commands.register(app, ctx);
-    const replies = await run(app, "/loadout-ask", cmd("/loadout-ask", "what is ore"), ctx);
-    expect(replies[0]?.text).toContain(`<#${HELP_CHANNEL}>`);
+  test("a bare member id works for add and remove, and a bad one says what is accepted", async () => {
+    const { app, ctx } = await setup();
+    await run(app, "/loadout-addhelper", cmd("/loadout-addhelper", MEMBER_ID, ADMIN_ID));
+    await run(app, "/loadout-removehelper", cmd("/loadout-removehelper", MEMBER_ID, ADMIN_ID));
+    expect(ctx.site.calls.filter((c) => c.method === "addHelper" || c.method === "removeHelper")).toHaveLength(2);
+    const bad = await run(app, "/loadout-addhelper", cmd("/loadout-addhelper", "@name", ADMIN_ID));
+    expect(bad[0]?.text).toContain("member ID");
+  });
 
-    const bare = fakeCtx({ config: { helpChannelId: "" } });
-    const app2 = fakeApp();
-    await commands.register(app2, bare);
-    const r2 = await run(app2, "/loadout-ask", cmd("/loadout-ask", "what is ore"), bare);
-    expect(r2[0]?.text).not.toContain("<#");
+  test("a failing respond is logged and never becomes a public post", async () => {
+    const { app, ctx } = await setup({ helpers: [HELPER_ID] });
+    ctx.site.ships = [{ projectId: "p", title: "Synth", url: "https://site.test/p", approvedAt: "2026-01-01T00:00:00.000Z" }];
+    for (const [name, text] of [["/loadout-lastship", ""], ["/loadout-helpers", ""], ["/loadout-ping", ""], ["/loadout-stats", ""]] as const) {
+      const replies = await run(app, name, cmd(name, text, HELPER_ID), true);
+      expect(replies).toHaveLength(0);
+    }
+    expect(ctx.says).toHaveLength(0);
+    expect(ctx.dms).toHaveLength(0);
+    expect(ctx.log.events.filter((e) => e.event === "command.respond_failed").length).toBeGreaterThanOrEqual(4);
+  });
+
+  test("a failing respond after a failing handler still does not throw", async () => {
+    const { app, ctx } = await setup({ site: { lastShip: async () => { throw new Error("boom"); } } });
+    await run(app, "/loadout-lastship", cmd("/loadout-lastship", ""), true);
+    expect(ctx.log.events.some((e) => e.event === "command.failed")).toBe(true);
+    expect(ctx.says).toHaveLength(0);
+  });
+
+  test("ten commands a minute per person, then a polite refusal", async () => {
+    const { app, ctx } = await setup();
+    for (let i = 0; i < 10; i += 1) await run(app, "/loadout-stats", cmd("/loadout-stats", ""));
+    const eleventh = await run(app, "/loadout-stats", cmd("/loadout-stats", ""));
+    expect(eleventh[0]?.text).toContain("Too many commands");
+    const other = await run(app, "/loadout-stats", cmd("/loadout-stats", "", HELPER_ID));
+    expect(other[0]?.text).toContain("Since the last restart");
+    ctx.clock.now = new Date(ctx.clock.now.getTime() + 61_000);
+    const later = await run(app, "/loadout-stats", cmd("/loadout-stats", ""));
+    expect(later[0]?.text).toContain("Since the last restart");
   });
 
   test("a site failure is answered politely and logged", async () => {
-    const app = fakeApp();
-    const ctx = fakeCtx({ site: { person: async () => { throw new Error("boom"); } } });
-    await commands.register(app, ctx);
-    const replies = await run(app, "/loadout-me", cmd("/loadout-me", ""), ctx);
+    const { app, ctx } = await setup({ site: { lastShip: async () => { throw new Error("boom"); } } });
+    const replies = await run(app, "/loadout-lastship", cmd("/loadout-lastship", ""));
     expect(replies[0]?.text).toContain("Something went wrong");
     expect(ctx.log.events.some((e) => e.event === "command.failed")).toBe(true);
   });

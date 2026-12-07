@@ -2,6 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { ConfigError, loadConfig, redact } from "./config";
 
 const KEY = "k".repeat(40);
+const LEAD = "U0000000LEAD";
+const WELCOME_CHANNEL = "C0000000WELCOME";
 const base = {
   SLACK_BOT_TOKEN: "xoxb-test-token",
   SLACK_SIGNING_SECRET: "0123456789abcdef0123456789abcdef",
@@ -27,7 +29,6 @@ describe("loadConfig", () => {
     expect(config.siteBaseUrl).toBe("https://site.example.test");
     expect(config.port).toBe(3000);
     expect(config.logLevel).toBe("info");
-    expect(config.chatEnabled).toBe(false);
     expect(config.helpChannelId).toBe("");
     expect(config.emoji).toEqual({ open: "eyes", resolved: "white_check_mark" });
     expect(config.orphanReply).toBe("thx orphan");
@@ -102,16 +103,42 @@ describe("loadConfig", () => {
     expect(problemsOf({ ...base, SITE_BASE_URL: "https://site.example.test?x=1" })).toHaveLength(1);
   });
 
-  test("validates booleans and numbers", () => {
-    expect(problemsOf({ ...base, CHAT_CHIME: "maybe" })).toEqual(["CHAT_CHIME must be true or false"]);
-    expect(problemsOf({ ...base, PORT: "70000" })).toEqual(["PORT must be a whole number from 1 to 65535"]);
-    expect(problemsOf({ ...base, PORT: "3.5" })).toHaveLength(1);
-    expect(loadConfig({ ...base, CHAT_CHIME: "YES" }).chatChime).toBe(true);
+  test("community facts default off and can be enabled explicitly", () => {
+    expect(loadConfig(base).communityFactsEnabled).toBe(false);
+    expect(loadConfig({ ...base, COMMUNITY_FACTS_ENABLED: "on" }).communityFactsEnabled).toBe(true);
   });
 
-  test("chat needs an Anthropic key when switched on", () => {
-    expect(problemsOf({ ...base, CHAT_ENABLED: "true" })).toEqual(["CHAT_ENABLED=true needs ANTHROPIC_API_KEY"]);
-    expect(loadConfig({ ...base, CHAT_ENABLED: "true", ANTHROPIC_API_KEY: "test-key" }).chatEnabled).toBe(true);
+  test("memory viewing defaults off and can be enabled explicitly", () => {
+    expect(loadConfig(base).memoryViewEnabled).toBe(false);
+    expect(loadConfig({ ...base, MEMORY_VIEW_ENABLED: "on" }).memoryViewEnabled).toBe(true);
+  });
+
+  test("validates booleans and numbers", () => {
+    expect(problemsOf({ ...base, WELCOME_ENABLED: "maybe" })).toEqual(["WELCOME_ENABLED must be true or false"]);
+    expect(problemsOf({ ...base, PORT: "70000" })).toEqual(["PORT must be a whole number from 1 to 65535"]);
+    expect(problemsOf({ ...base, PORT: "3.5" })).toHaveLength(1);
+    expect(loadConfig({ ...base, WELCOME_ENABLED: "YES", WELCOME_CHANNEL_ID: WELCOME_CHANNEL }).welcomeEnabled).toBe(true);
+  });
+
+  test("additional safeguarding channels are opt-in and accept only channel ids", () => {
+    expect(loadConfig(base).safeguardChannelIds).toEqual([]);
+    expect(loadConfig({ ...base, SAFEGUARD_CHANNEL_IDS: "C0000000001,G0000000002" }).safeguardChannelIds).toEqual(["C0000000001", "G0000000002"]);
+    expect(problemsOf({ ...base, SAFEGUARD_CHANNEL_IDS: LEAD })).toContain("SAFEGUARD_CHANNEL_IDS contains a value that is not a valid Slack channel id");
+  });
+
+  test("the lead list defaults to empty and reads several ids", () => {
+    expect(loadConfig({ ...base }).safeguardLeadSlackIds).toEqual([]);
+    expect(loadConfig({ ...base, SAFEGUARD_LEAD_SLACK_IDS: `${LEAD}, U0000000099` }).safeguardLeadSlackIds).toEqual([LEAD, "U0000000099"]);
+  });
+
+  test("model limits have defaults and bounds", () => {
+    const config = loadConfig({ ...base });
+    expect(config.aiDailyTokenBudget).toBe(200_000);
+    expect(config.aiUserRequestsPerHour).toBe(20);
+    const set = loadConfig({ ...base, AI_DAILY_TOKEN_BUDGET: "50000", AI_USER_REQUESTS_PER_HOUR: "5" });
+    expect([set.aiDailyTokenBudget, set.aiUserRequestsPerHour]).toEqual([50000, 5]);
+    expect(problemsOf({ ...base, AI_DAILY_TOKEN_BUDGET: "5" })).toEqual(["AI_DAILY_TOKEN_BUDGET must be a whole number from 1000 to 10000000"]);
+    expect(problemsOf({ ...base, AI_USER_REQUESTS_PER_HOUR: "0" })).toEqual(["AI_USER_REQUESTS_PER_HOUR must be a whole number from 1 to 500"]);
   });
 
   test("rejects an unknown log level and a bad emoji name", () => {
@@ -120,6 +147,38 @@ describe("loadConfig", () => {
     ]);
     expect(problemsOf({ ...base, DESK_EMOJI_OPEN: ":eyes:" })).toEqual([
       "DESK_EMOJI_OPEN must be a Slack emoji name (lower case, no colons)",
+    ]);
+  });
+});
+
+describe("loadConfig: coin, reaction, welcome and log settings", () => {
+  const LOG = "C0000000LOG";
+
+  test("every new setting is off by default", () => {
+    const config = loadConfig({ ...base });
+    expect(config.deleteReactionEmoji).toBe("");
+    expect(config.welcomeEnabled).toBe(false);
+    expect(config.welcomeChannelId).toBe("");
+    expect(config.logChannelId).toBe("");
+  });
+
+  test("reads the reaction name, the welcome switch and the two channel ids", () => {
+    const config = loadConfig({ ...base, DELETE_REACTION_EMOJI: "wastebasket", WELCOME_ENABLED: "true", WELCOME_CHANNEL_ID: WELCOME_CHANNEL, LOG_CHANNEL_ID: LOG });
+    expect(config.deleteReactionEmoji).toBe("wastebasket");
+    expect(config.welcomeEnabled).toBe(true);
+    expect(config.welcomeChannelId).toBe(WELCOME_CHANNEL);
+    expect(config.logChannelId).toBe(LOG);
+  });
+
+  test("welcome needs its channel when switched on", () => {
+    expect(problemsOf({ ...base, WELCOME_ENABLED: "true" })).toEqual(["WELCOME_ENABLED=true needs WELCOME_CHANNEL_ID"]);
+  });
+
+  test("the channel settings must be channel ids and the reaction a Slack emoji name", () => {
+    expect(problemsOf({ ...base, LOG_CHANNEL_ID: "U0000000001" })).toEqual(["LOG_CHANNEL_ID is not a valid Slack channel id"]);
+    expect(problemsOf({ ...base, WELCOME_CHANNEL_ID: "nope" })).toEqual(["WELCOME_CHANNEL_ID is not a valid Slack channel id"]);
+    expect(problemsOf({ ...base, DELETE_REACTION_EMOJI: ":x:" })).toEqual([
+      "DELETE_REACTION_EMOJI must be a Slack emoji name (lower case, no colons)",
     ]);
   });
 });

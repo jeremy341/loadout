@@ -86,7 +86,10 @@ describe("preferences", () => {
     const view = prefsView([{ kind: "follow", enabled: false }]);
     expect(view.follow).toBe(false);
     expect(view.kudos).toBe(true);
-    expect(Object.keys(view).length).toBe(9);
+    expect(Object.keys(view)).toEqual([
+      "kudos", "follow", "collab-invite", "collab-accepted", "idea-application",
+      "ship-approved", "ship-needs-changes", "order-update", "referral-qualified",
+    ]);
   });
   test("checkPrefKind accepts only known kinds", () => {
     expect(checkPrefKind("referral-qualified")).toBe("referral-qualified");

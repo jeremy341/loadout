@@ -50,7 +50,7 @@ export const JOBS: Readonly<Record<JobName, JobDefinition>> = Object.freeze({
     run: runQueueHealth,
   },
   "session-cleanup": {
-    description: "Deletes Session rows whose expiry has passed. Safe to run often; reports only the number removed.",
+    description: "Removes expired sessions, old bot cache rows, and other data past retention.",
     run: runSessionCleanup,
   },
   "rate-limit-cleanup": {

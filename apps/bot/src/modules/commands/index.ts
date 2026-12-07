@@ -1,158 +1,210 @@
-// Slash commands (spec section 7). Registers the /loadout-* commands except the tools ones (reminders, countdowns, polls).
-// API: default BotModule { name: "commands", register(app, ctx) }.
+// Slash commands (spec section 7). Registers the /loadout-* commands except the tools ones (reminders, countdowns, polls), and
+// /loadout-fact (community facts, in facts.ts), which shares this module's limiter.
+// API: default BotModule { name: "commands", register(app, ctx) }; createCommandsModule(catalog, options?) builds one over a given
+// catalog. options.facts is the screen and safeguard that /loadout-fact add needs (wiring passes them).
 // Every command acks first (Slack wants 3 seconds), is limited to 10 uses a minute per person, and answers ephemerally
 // unless it says otherwise. A failure in one command is logged and answered politely; it never reaches the process.
-import type { BotModule, Ctx } from "../../types";
+// A reply that Slack refuses is logged and dropped. It is never retried as a public post (the answer may be private).
+// /loadout-help lists the shared command catalog at run time, so commands other modules add later show up.
+import { recordStaffAction, reasonOf } from "../../audit";
+import { createAvatarCommand, DELETE_ACTION } from "../avatar/command";
+import { createWindowLimiter } from "../../limits";
+import { getSlackWeb } from "../../slack/app";
+import { createSlashReply, escapeText, joinSafe, mention, mrkdwn, safeLink, userText, type SafeText, type SlashReply } from "../../slack/egress";
+import type { AuditAction, BotModule, Ctx } from "../../types";
+import { commandCatalog, type CommandCatalog } from "./catalog";
+import { createFactCommand, type FactDeps } from "./facts";
+import { createShipLog, type ShipLog } from "./shiplog";
 import {
+  COMMANDS,
   COMMANDS_PER_MINUTE,
-  createRateLimiter,
-  helpText,
+  coinText,
+  ensureCommands,
+  helpStatsText,
   helpersText,
+  randomBit,
   latestShip,
-  meText,
-  parseAsk,
   parseMentionId,
   shipMessage,
   statsText,
   validateShipText,
 } from "./rules";
 
-type Respond = (message: { text: string; response_type?: "ephemeral" | "in_channel" }) => Promise<unknown>;
-type CommandInput = { text: string; user_id: string; channel_id: string };
-type Handler = (input: { command: CommandInput; respond: Respond; ctx: Ctx; ackMs: number }) => Promise<void>;
+type CommandInput = { text: string; user_id: string; channel_id: string; team_id?: string };
+type HandlerArgs = { command: CommandInput; reply: SlashReply; ctx: Ctx; ackMs: number; catalog: CommandCatalog; shipLog: ShipLog };
+type Handler = (args: HandlerArgs) => Promise<void>;
 
-const EPHEMERAL = "ephemeral" as const;
+const SOMETHING_WRONG = escapeText("Something went wrong on my side. Try again in a moment.");
+const TOO_MANY = escapeText("Too many commands in a minute. Wait a moment and try again.");
+const COULD_NOT_POST = escapeText("I could not post that. Try again in a moment.");
+const ADMIN_ONLY = escapeText("Only admins can change the helper list.");
+const STATS_HELPERS_ONLY = escapeText("Only helpers can see the ticket counts.");
+const STATS_UNAVAILABLE = escapeText("The ticket counts are unavailable right now. Try again later.");
 
-const SOMETHING_WRONG = "Something went wrong on my side. Try again in a moment.";
+// Fixed wording written in this file. It is escaped too, so a usage line such as "<question>" shows as typed.
+const copy = (text: string): SafeText => escapeText(text);
 
-const mod: BotModule = {
-  name: "commands",
-  register(app, ctx) {
-    const limiter = createRateLimiter({ limit: COMMANDS_PER_MINUTE, windowMs: 60_000 });
+async function help({ reply, catalog }: HandlerArgs): Promise<void> {
+  await reply({ text: copy(catalog.helpText()) });
+}
 
-    const define = (name: string, handler: Handler) => {
-      app.command(name, async ({ ack, command, respond }) => {
-        const t0 = Date.now();
-        await ack();
-        const ackMs = Date.now() - t0;
-        ctx.stats.commandsRun += 1;
-        const reply: Respond = (m) => respond({ text: m.text, response_type: m.response_type ?? EPHEMERAL });
-        if (!limiter.take(command.user_id, ctx.now().getTime())) {
-          await reply({ text: "Too many commands in a minute. Wait a moment and try again." });
-          return;
-        }
-        try {
-          await handler({ command, respond: reply, ctx, ackMs });
-        } catch (err) {
-          ctx.log.error("command.failed", { name, error: err instanceof Error ? err.name : "unknown" });
-          await reply({ text: SOMETHING_WRONG });
-        }
-      });
-    };
+async function ping({ reply, ctx, ackMs }: HandlerArgs): Promise<void> {
+  // The site call is the cheapest read the site offers; its timing is the site round trip.
+  const t0 = Date.now();
+  let site = "unreachable";
+  try {
+    await ctx.site.listHelpers();
+    site = `${Date.now() - t0} ms`;
+  } catch {
+    ctx.log.warn("ping.site_failed");
+  }
+  await reply({ text: copy(`Slack acknowledged in ${ackMs} ms. Site: ${site}.`) });
+}
 
-    define("/loadout-help", async ({ respond }) => {
-      await respond({ text: helpText() });
-    });
+async function ship({ command, reply, ctx, shipLog }: HandlerArgs): Promise<void> {
+  const valid = validateShipText(command.text);
+  if (!valid.ok) {
+    await reply({ text: copy(valid.error) });
+    return;
+  }
+  const latest = latestShip(await ctx.site.approvedShips(command.user_id));
+  if (!latest) {
+    await reply({ text: copy("You need an approved ship before you can post one.") });
+    return;
+  }
+  const posted = await ctx.say({ channel: command.channel_id, text: shipMessage(command.user_id, latest, valid.text) });
+  // The log line is written in the background: it never delays or changes the reply below.
+  if (posted) void shipLog.record(command.user_id, ctx.now());
+  await reply({ text: posted ? copy("Posted.") : COULD_NOT_POST });
+}
 
-    define("/loadout-ping", async ({ respond, ctx: c, ackMs }) => {
-      // The site call is the cheapest read the site offers; its timing is the site round trip.
-      const t0 = Date.now();
-      let site = "unreachable";
-      try {
-        await c.site.listHelpers();
-        site = `${Date.now() - t0} ms`;
-      } catch {
-        c.log.warn("ping.site_failed");
-      }
-      await respond({ text: `Slack acknowledged in ${ackMs} ms. Site: ${site}.` });
-    });
+async function lastShip({ command, reply, ctx }: HandlerArgs): Promise<void> {
+  const latest = await ctx.site.lastShip(command.user_id);
+  if (!latest) {
+    await reply({ text: copy("You have no approved ships yet.") });
+    return;
+  }
+  await reply({ text: joinSafe([mrkdwn`Your latest approved ship: ${userText(latest.title, { oneLine: true })}`, safeLink(latest.url)], " ") });
+}
 
-    define("/loadout-me", async ({ command, respond, ctx: c }) => {
-      const person = await c.site.person(command.user_id);
-      await respond({ text: meText(person) });
-    });
+async function stats({ reply, ctx }: HandlerArgs): Promise<void> {
+  await reply({ text: statsText(ctx.stats) });
+}
 
-    define("/loadout-ship", async ({ command, respond, ctx: c }) => {
-      const valid = validateShipText(command.text);
-      if (!valid.ok) {
-        await respond({ text: valid.error });
-        return;
-      }
-      const ship = latestShip(await c.site.approvedShips(command.user_id));
-      if (!ship) {
-        await respond({ text: "You need an approved ship before you can post one." });
-        return;
-      }
-      const posted = await c.say({ channel: command.channel_id, text: shipMessage(command.user_id, ship, valid.text) });
-      await respond({ text: posted ? "Posted." : "I could not post that. Try again in a moment." });
-    });
+async function helpers({ command, reply, ctx }: HandlerArgs): Promise<void> {
+  if (!(await ctx.isHelper(command.user_id))) {
+    await reply({ text: copy("Only helpers can see the helper list.") });
+    return;
+  }
+  await reply({ text: helpersText(await ctx.site.listHelpers()) });
+}
 
-    define("/loadout-lastship", async ({ command, respond, ctx: c }) => {
-      const ship = await c.site.lastShip(command.user_id);
-      await respond({ text: ship ? `Your latest approved ship: ${ship.title} ${ship.url}` : "You have no approved ships yet." });
-    });
+async function coinflip({ reply }: HandlerArgs): Promise<void> {
+  await reply({ text: coinText(randomBit()) });
+}
 
-    define("/loadout-ask", async ({ command, respond, ctx: c }) => {
-      const parsed = parseAsk(command.text);
-      if (!parsed) {
-        await respond({ text: "Use: /loadout-ask <question>, or /loadout-ask public <question> to post it in the channel." });
-        return;
-      }
-      const answer = await c.answer(parsed.question);
-      if (!answer) {
-        const where = c.config.helpChannelId ? `A helper can help in <#${c.config.helpChannelId}>. Post your question there.` : "A helper can answer that.";
-        await respond({ text: `I could not find that in the docs. ${where}` });
-        return;
-      }
-      const body = answer.links.length > 0 ? `${answer.text}\n${answer.links.join("\n")}` : answer.text;
-      if (parsed.isPublic) {
-        const posted = await c.say({ channel: command.channel_id, text: `<@${command.user_id}> asked: ${parsed.question}\n${body}` });
-        await respond({ text: posted ? "Posted." : "I could not post that. Try again in a moment." });
-        return;
-      }
-      await respond({ text: body });
-    });
+// Helpers only. A failed or refused read says so; it never shows part of the numbers.
+async function helpStats({ command, reply, ctx }: HandlerArgs): Promise<void> {
+  if (!(await ctx.isHelper(command.user_id))) {
+    await reply({ text: STATS_HELPERS_ONLY });
+    return;
+  }
+  try {
+    const stats = await ctx.site.ticketStats();
+    await reply({ text: helpStatsText(stats) });
+  } catch (err) {
+    ctx.log.warn("helpstats.unavailable", { code: reasonOf(err) });
+    await reply({ text: STATS_UNAVAILABLE });
+  }
+}
 
-    define("/loadout-stats", async ({ respond, ctx: c }) => {
-      await respond({ text: statsText(c.stats) });
-    });
+const MENTION_USAGE = (verb: string) => copy(`Give one person, as a mention or a member ID, like /loadout-${verb}helper @name or /loadout-${verb}helper U012ABCDEF.`);
 
-    define("/loadout-helpers", async ({ command, respond, ctx: c }) => {
-      if (!(await c.isHelper(command.user_id))) {
-        await respond({ text: "Only helpers can see the helper list." });
-        return;
-      }
-      await respond({ text: helpersText(await c.site.listHelpers()) });
-    });
+// Helper changes are staff actions. The site records a successful change itself, so the bot records only what the site cannot
+// see as a change: a refused non-admin and a failed attempt. The audit write runs in the background and never changes the reply.
+function helperChange(verb: "add" | "remove"): Handler {
+  const action: AuditAction = verb === "add" ? "helper_added" : "helper_removed";
+  return async ({ command, reply, ctx }) => {
+    const target = parseMentionId(command.text) ?? undefined;
+    if (!ctx.isAdmin(command.user_id)) {
+      void recordStaffAction(ctx.site, ctx.log, { actorSlackId: command.user_id, actorKind: "staff", action, targetSlackId: target, result: "denied", reason: "not_admin" });
+      await reply({ text: ADMIN_ONLY });
+      return;
+    }
+    if (!target) {
+      await reply({ text: MENTION_USAGE(verb) });
+      return;
+    }
+    await applyHelperChange(ctx, { verb, action, adminId: command.user_id, target });
+    await reply({ text: mrkdwn`${verb === "add" ? copy("Added") : copy("Removed")} ${mention(target)} as a helper.` });
+  };
+}
 
-    define("/loadout-addhelper", async ({ command, respond, ctx: c }) => {
-      if (!c.isAdmin(command.user_id)) {
-        await respond({ text: "Only admins can change the helper list." });
-        return;
-      }
-      const target = parseMentionId(command.text);
-      if (!target) {
-        await respond({ text: "Mention one person, like /loadout-addhelper @name." });
-        return;
-      }
-      await c.site.addHelper(command.user_id, target);
-      await respond({ text: `Added <@${target}> as a helper.` });
-    });
+async function applyHelperChange(ctx: Ctx, change: { verb: "add" | "remove"; action: AuditAction; adminId: string; target: string }): Promise<void> {
+  const { verb, action, adminId, target } = change;
+  try {
+    if (verb === "add") await ctx.site.addHelper(adminId, target);
+    else await ctx.site.removeHelper(adminId, target);
+  } catch (err) {
+    void recordStaffAction(ctx.site, ctx.log, { actorSlackId: adminId, actorKind: "staff", action, targetSlackId: target, result: "error", reason: reasonOf(err) });
+    throw err;
+  }
+}
 
-    define("/loadout-removehelper", async ({ command, respond, ctx: c }) => {
-      if (!c.isAdmin(command.user_id)) {
-        await respond({ text: "Only admins can change the helper list." });
-        return;
-      }
-      const target = parseMentionId(command.text);
-      if (!target) {
-        await respond({ text: "Mention one person, like /loadout-removehelper @name." });
-        return;
-      }
-      await c.site.removeHelper(command.user_id, target);
-      await respond({ text: `Removed <@${target}> as a helper.` });
-    });
-  },
+const HANDLERS: Record<string, Handler> = {
+  "/loadout-help": help,
+  "/loadout-ping": ping,
+  "/loadout-ship": ship,
+  "/loadout-lastship": lastShip,
+  "/loadout-stats": stats,
+  "/loadout-helpers": helpers,
+  "/loadout-addhelper": helperChange("add"),
+  "/loadout-removehelper": helperChange("remove"),
+  "/loadout-coinflip": coinflip,
+  "/loadout-helpstats": helpStats,
 };
 
-export default mod;
+// facts: the screen and safeguarding route for /loadout-fact's add. The production wiring passes them; without them adding is refused.
+export type CommandsOptions = { facts?: FactDeps };
+
+export function createCommandsModule(catalog: CommandCatalog, options: CommandsOptions = {}): BotModule {
+  return {
+    name: "commands",
+    register(app, ctx) {
+      ensureCommands(catalog, COMMANDS);
+      const shipLog = createShipLog({ channelId: ctx.config.logChannelId, web: getSlackWeb(app.client, ctx.log), log: ctx.log, now: () => ctx.now().getTime() });
+      void shipLog.join();
+      const limiter = createWindowLimiter({ limit: COMMANDS_PER_MINUTE, windowMs: 60_000 });
+      // The pixel avatar is a command of this module (so it shares the limit), and its delete button is registered with the commands.
+      const avatar = createAvatarCommand({ web: getSlackWeb(app.client, ctx.log), site: ctx.site, log: ctx.log, fetch: globalThis.fetch, isHelper: ctx.isHelper });
+      app.action(DELETE_ACTION, async ({ ack, body, action }) => {
+        await ack();
+        await avatar.onDelete(body, action);
+      });
+      // One limiter for every command in this module, so /loadout-fact shares the per-person limit with the rest.
+      const handlers: Record<string, Handler> = { ...HANDLERS, "/loadout-fact": createFactCommand(options.facts), "/loadout-pixelavatar": avatar.handle };
+
+      for (const [name, handler] of Object.entries(handlers)) {
+        app.command(name, async ({ ack, command, respond }) => {
+          const t0 = Date.now();
+          await ack();
+          const ackMs = Date.now() - t0;
+          ctx.stats.commandsRun += 1;
+          const reply = createSlashReply({ respond, log: ctx.log, name });
+          if (!limiter.take(command.user_id, ctx.now().getTime())) {
+            await reply({ text: TOO_MANY });
+            return;
+          }
+          try {
+            await handler({ command, reply, ctx, ackMs, catalog, shipLog });
+          } catch (err) {
+            ctx.log.error("command.failed", { name, error: err instanceof Error ? err.name : "unknown" });
+            await reply({ text: SOMETHING_WRONG });
+          }
+        });
+      }
+    },
+  };
+}
+
+export default createCommandsModule(commandCatalog);

@@ -6,6 +6,7 @@ import {
   ERASURE_DELAY_DAYS,
   ERASURE_KEPT_MODELS,
   ERASURE_REMOVED_MODELS,
+  ERASURE_SLACK_ID_MODELS,
   erasureScheduledFor,
   exportEnvelope,
   EXPORT_FORMAT,
@@ -69,6 +70,15 @@ describe("planErasure", () => {
     expect(plan.removed).toContain("Project");
     expect(plan.removed).toContain("LedgerEntry");
     expect(plan.kept).toContain("AuditEvent");
+    expect(plan.removedBySlackId).toEqual(ERASURE_SLACK_ID_MODELS);
+  });
+
+  test("the bot's Slack-keyed models are listed, and only those", async () => {
+    const bodies = await modelBodies();
+    for (const name of ERASURE_SLACK_ID_MODELS) expect(bodies.has(name)).toBe(true);
+    expect([...ERASURE_SLACK_ID_MODELS].sort()).toEqual(["BotMemoryConsent", "BotMemoryFact", "BotStyleOptOut"]);
+    const claimed = new Set([...ERASURE_REMOVED_MODELS, ...ERASURE_KEPT_MODELS]);
+    expect(ERASURE_SLACK_ID_MODELS.filter((m) => claimed.has(m))).toEqual([]);
   });
 
   test("no model is both removed and kept", () => {

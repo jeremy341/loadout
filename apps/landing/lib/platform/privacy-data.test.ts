@@ -10,6 +10,16 @@ test("a successful export writes an export_downloaded audit row", async () => {
   expect(text.indexOf('action: "person.export_downloaded"')).toBeLessThan(text.indexOf("return envelope"));
 });
 
+// The Slack bot's data (memory consent, remembered facts, style opt-out) is keyed by the person's Slack id and is read once, before the
+// bundle is built. The person's Slack id is part of the person select, and the bot part goes into the parts the envelope wraps.
+test("the export reads the bot's data by the person's Slack id and puts it in the bundle", async () => {
+  const text = await Bun.file(new URL("./privacy-data.ts", import.meta.url)).text();
+  expect(text).toContain("slackId: true,");
+  expect(text).toContain("const slackBot = await botExportFor(person.slackId);");
+  expect(text).toContain("slackBot,");
+  expect(text.indexOf("const slackBot = await botExportFor(person.slackId);")).toBeLessThan(text.indexOf("const envelope = exportEnvelope(parts, now)"));
+});
+
 describe("EXPORT_PROJECT_FIELDS", () => {
   test("a builder's own project export never carries a reviewer note", () => {
     expect(Object.keys(EXPORT_PROJECT_FIELDS)).not.toContain("reviewNote");

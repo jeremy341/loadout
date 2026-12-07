@@ -15,6 +15,8 @@ The mole is the interactive homepage mascot, also called Orry. It is an in-repo 
 
 **Contract.** Frame names in `frames.ts` are runtime identifiers. Before replacing the atlas, run `build-atlas.cjs` and compare the output bytes with the live `mole.png`. Do not edit files under `references/`; the mole is original LOADOUT art, not a reference asset.
 
-**Known gap.** The 64 px frames, palettes and slicer tools are being added to `assets/editable/mole/` in a pending pull request. The 11.5 MB raw sheets should not be committed without a deliberate source-storage choice. Until the frames are merged, a rebuild from the repository alone is not possible.
+**Rebuild.** The 64 px frames are in `assets/editable/mole/frames/`. `node build-atlas.cjs frames <out>` then `node cut-frames.cjs <out>/mole.png` rebuilds `mole.png` byte for byte (checked 2026-12-07). The frames were put on a clean pixel grid by `clean-frames.py`, which was run once on the original frames; those are in the git history before that change.
 
-Last verified: 2026-10-21.
+**Known gap.** The 11.5 MB raw sheets are not in the repository and should not be committed without a deliberate source-storage choice. The slicer needs them, so slicing from the sheets is not possible from the repository alone.
+
+Last verified: 2026-12-07.

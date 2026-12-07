@@ -35,6 +35,11 @@ jobs:
           bash .github/scripts/check-kept-files.test.sh
           bash .github/scripts/check-kept-files.sh
 
+      - name: Check sprites are on the pixel grid
+        run: |
+          bash .github/scripts/check-sprites.test.sh
+          node .github/scripts/check-sprites.cjs
+
       - name: Check whitespace and pinned references
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}

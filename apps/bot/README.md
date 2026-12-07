@@ -1,6 +1,6 @@
 # LOADOUT Slack bot (core)
 
-The staging Slack bot handles the help desk, staff and builder commands, reminders, polls, and platform delivery. See the [behaviour spec](../../plans/proposals/slack-bot-spec.md) for what it does.
+The staging Slack bot handles the help desk, staff and builder commands, reminders, polls, and platform delivery. It can also answer from the published Docs, run the program calculators and advise on a project idea; those three are off by default. See the [behaviour spec](../../plans/proposals/slack-bot-spec.md) for what it does.
 
 Stack: Bun, `@slack/bolt` v4 over the HTTP receiver (no Socket Mode), TypeScript strict.
 
@@ -39,11 +39,14 @@ Point Slack's request URLs at `https://<host>/slack/events`.
 | `ORPHAN_REPLY` | no | `thx orphan` | Text of the "thx" reply. |
 | `DESK_EMOJI_OPEN` | no | `eyes` | Reaction while a question is open (Slack emoji name, no colons). |
 | `DESK_EMOJI_RESOLVED` | no | `white_check_mark` | Reaction once resolved. |
-| `ANTHROPIC_API_KEY` | no | empty | Required for recaps, summaries and style training. |
+| `ANTHROPIC_API_KEY` | no | empty | Required for recaps, summaries and style training. Docs answers and the track advisor use it when they are on; without it they answer without the model. |
 | `SAFEGUARD_LEAD_SLACK_IDS` | no | empty | Comma list of Slack user ids told (link and time, never the message) when someone may need help. While empty the model gate refuses every call. |
 | `SAFEGUARD_CHANNEL_IDS` | no | empty | Comma list of channel ids whose ordinary messages the safeguarding listener screens. |
 | `COMMUNITY_FACTS_ENABLED` | no | `false` | Enables the private community facts command for helpers and admins. |
 | `MEMORY_VIEW_ENABLED` | no | `false` | Enables viewing historical facts and audited admin lookup. Deletion, opt-out and admin purge work with either setting. |
+| `DOCS_ANSWERS_ENABLED` | no | `false` | Answers from the published Docs in `/loadout-ask` and on new help desk questions (see Docs answers). |
+| `CALCULATORS_ENABLED` | no | `false` | Turns on `/loadout-calc` (see Calculators). |
+| `TRACK_ADVISOR_ENABLED` | no | `false` | Turns on `/loadout-advise` (see Track advisor). |
 | `AI_DAILY_TOKEN_BUDGET` | no | `200000` | Model tokens per UTC day across all lanes (1000 to 10000000). |
 | `AI_USER_REQUESTS_PER_HOUR` | no | `20` | Model requests per person per hour across lanes (1 to 500). |
 | `RECAP_CHANNEL_IDS` | no | empty (off) | Comma list of channel ids (`C...` or `G...`) where `<NAME>:recap` gets a private summary. Needs `ANTHROPIC_API_KEY` and `SAFEGUARD_LEAD_SLACK_IDS`. Never the help channel. |
@@ -89,7 +92,7 @@ Logs are one JSON object per line. They never contain tokens, keys, passwords or
 
 **Interactivity**: turn on, with the same request URL. Used by the Resolve, Reopen and title buttons, the title modal and the pixel avatar's delete button.
 
-**Slash commands**: add the `/loadout-*` commands (spec section 7) with the same request URL, including `/loadout-pixelavatar`. Register all 15 commands.
+**Slash commands**: add the `/loadout-*` commands (spec section 7) with the same request URL, including `/loadout-pixelavatar`. Register all 18 commands. `/loadout-ask`, `/loadout-calc` and `/loadout-advise` are registered with their features off too, and then say that they are turned off.
 
 Bots cannot delete messages posted by other people. The `?resolve`-style macro message is deleted when Slack allows
 it; if it refuses, the bot logs `macro_not_deleted` with the Slack error code and carries on.
@@ -169,10 +172,14 @@ Deploy the bot before turning on any platform switch that uses it (`LOADOUT_TICK
 - `src/silence.ts` holds the silenced and review channel rules.
 - `src/limits.ts` is the one sliding-window limiter and the daily token budget.
 - `src/ai/anthropic.ts` is the only code that calls the model provider (timeout, usage, no Slack ids or names sent).
-- `src/ai/gate.ts` serves the recap, summary and style lanes. It checks credentials, lead configuration, input size, spend and request limits.
+- `src/ai/gate.ts` serves the desk, ask, docs, advise, recap, summary and style lanes. It checks credentials, lead configuration, input size, spend and request limits.
 - `src/contracts/` holds the model, safeguarding, output filter and identity contracts and their test fakes.
 - `src/modules/memory/` handles private access to historical facts, opt-out, deletion and staff purge.
 - `src/modules/safety/` screens messages and filters generated output.
+- `src/modules/docs/` reads the published Docs from the site, finds the sections that fit a question and checks the answer against them.
+- `src/modules/program/` is the calculators and the published figures they use.
+- `src/modules/advisor/` is the track advisor.
+- `src/wiring.ts` builds the services the modules share, including the Docs answerer.
 - `src/log.ts` is the one-line JSON logger.
 - `src/site/` is the site client (`client.ts`) and the in-memory fake (`fake.ts`). The client has a method for every route of the wave 2
   contract (facts, memory, tone notes, summaries). The summary module calls the summary methods, and the memory and style modules call theirs; the fake enforces the platform's admin gate.
@@ -186,7 +193,7 @@ Deploy the bot before turning on any platform switch that uses it (`LOADOUT_TICK
 - `src/index.ts` builds everything and registers the modules in order; `src/startup.ts` holds the registration, warning and shutdown steps.
 - `scripts/smoke.ts` drives the desk and model gate against fakes.
 
-Optional modules (`commands`, `tools`, `notices`, `orphan`, `safety`, `recap`, `style`, `memory`, `reactdelete`, `welcome`, `summary`) are loaded only when their
+Optional modules (`commands`, `program`, `advisor`, `tools`, `notices`, `orphan`, `safety`, `recap`, `style`, `memory`, `reactdelete`, `welcome`, `summary`) are loaded only when their
 `index.ts` exists. Each exports `register(app, ctx)`.
 
 Slash commands are listed in one catalog, `src/modules/commands/catalog.ts`. A module adds its commands with
@@ -201,12 +208,16 @@ sent; Slack mentions and ids inside the text are replaced before the request lea
 API key, or no safeguarding lead, it is a gate that refuses every call. In tests use `createFakeModelGate()` from
 `src/contracts/fakes.ts`, or `createForbiddenModelGate()` to prove a path never reaches the model.
 
+With the three features on, this is what leaves the bot. Docs answers send the question (at most 1,000 characters) with the Docs sections found
+for it. The track advisor sends the matched technical words and the published track text, not the idea. The calculators send nothing.
+Names a person types are not detected.
+
 The bot's own ids: `ctx.botUserId` is for `event.user` and `ctx.botId` is for `event.bot_id`. `botId` is empty when Slack did not
 return one (this has not been checked against a live workspace).
 
 ## Stored data
 
-The desk keeps ticket and thread text on the platform. Historical answer-cache rows still expire after 90 days. The site's stored-text rules continue to use its scrubber.
+The desk keeps ticket and thread text on the platform. With Docs answers on, an answer may be cached on the platform under the normalised question, only when every word of the question is a number, an everyday word or a word of the Docs. Answer-cache rows expire after 90 days. The site's stored-text rules continue to use its scrubber.
 
 The channel recap stores nothing. Its messages are read, screened, labelled and sent to the model for that one request, and the
 summary is sent privately. No table, cache or log keeps the message text.
@@ -221,11 +232,25 @@ Historical memory facts stay on the platform until deletion or 180 days after th
 
 ## Safeguarding
 
-The listener screens human DMs and messages that address the bot by Slack mention or a configured trigger word. In the review channel it uses Slack mentions. It also checks recent messages in addressed channel threads and ordinary messages in `SAFEGUARD_CHANNEL_IDS`. It runs without a model key. The desk screens new questions and non-helper thread replies before storing them. Eligible community-fact additions, recap and summary history, and messages collected during staff tone training have their own screens.
+The listener screens human DMs and messages that address the bot by Slack mention or a configured trigger word. In the review channel it uses Slack mentions. It also checks recent messages in addressed channel threads and ordinary messages in `SAFEGUARD_CHANNEL_IDS`. It runs without a model key. The desk screens new questions and non-helper thread replies before storing them. `/loadout-ask` and `/loadout-advise` screen their text with their features on or off. Calculator input is not screened. Eligible community-fact additions, recap and summary history, and messages collected during staff tone training have their own screens.
 
 A hit sends the person a private reply and alerts the configured leads with the kind, time and message link when available. Leads never receive the message text. Shared deduplication prevents repeat private replies for the same Slack event, and a cooldown groups lead alerts. If `SAFEGUARD_REPLY` is empty, the bot warns at startup and uses its built-in line.
 
 ## Optional features
+
+Docs answers (off until `DOCS_ANSWERS_ENABLED=true`): `/loadout-ask <question>` answers privately from the published Docs, and
+`/loadout-ask public <question>` posts the question and the answer in the channel. A new help desk question gets an answer with up to
+three Docs links in place of the "a helper will answer" line; the ticket is created either way. Answers are checked against the
+retrieved sections and the output filter. Without a model key or a safeguarding lead the answer is quoted from the Docs.
+
+Calculators (off until `CALCULATORS_ENABLED=true`): `/loadout-calc <ore|xp|level|price|prize> ...` replies privately with values from
+the published Docs, at most 20 times a minute for one person. No model is called.
+
+Track advisor (off until `TRACK_ADVISOR_ENABLED=true`): `/loadout-advise <idea>` replies privately with the published track the idea
+most resembles and what to show. It is guidance, not a review decision.
+
+All three read the Docs from the site at `SITE_BASE_URL`, so deploy a site that serves `/docs/sitemap.xml` before turning one on. Docs
+answers also use `/api/internal/bot/qa` for the answer cache.
 
 Channel recap: `<NAME>:recap`, optionally with `30m`, `2h`, `1d` or `today`, in a channel listed in `RECAP_CHANNEL_IDS` gets a
 private summary (spec section 10). It uses the `recap` lane and needs `ANTHROPIC_API_KEY` and `SAFEGUARD_LEAD_SLACK_IDS`.

@@ -11,7 +11,7 @@ Running the bot (environment, Slack app, safeguarding setup, deployment order) i
 - Behaviour only: no code or copy from reference projects. [Source decisions](../../docs/source-audit/DECISIONS.md) and [attribution](../../docs/source-audit/ATTRIBUTION.md) own what was ported, rebuilt or left out.
 - No Slack ids in the repository. Every id comes from the environment.
 - The bot has no database and never reads the site database. It uses the service routes in section 9 and keeps only transient state in memory.
-- Users are 13 to 18. Optional features require explicit configuration. Style training, community facts and viewing historical memory default off. Stored community facts, tone notes and personal memory no longer influence generated replies.
+- Users are 13 to 18. Optional features require explicit configuration. Docs answers, the calculators, the track advisor, style training, community facts and viewing historical memory default off. Stored community facts, tone notes and personal memory no longer influence generated replies.
 
 ## 1. Modules
 
@@ -21,6 +21,9 @@ Running the bot (environment, Slack app, safeguarding setup, deployment order) i
 | `commands`, `tools` | Slash commands; reminders, countdowns, polls. |
 | `notices` | Delivers the site's outbox (channel posts, ticket resolve notices, channel invites) and takes the `orders` DM words. |
 | `safety` | Safeguarding screen and output filter. |
+| `docs` | Docs retrieval and answers (section 10), used by `/loadout-ask` and the desk. Off unless `DOCS_ANSWERS_ENABLED`. |
+| `program` | `/loadout-calc` (section 10). Off unless `CALCULATORS_ENABLED`. |
+| `advisor` | `/loadout-advise` (section 10). Off unless `TRACK_ADVISOR_ENABLED`. |
 | `recap` | Channel recap (section 10). On only when `RECAP_CHANNEL_IDS` lists a channel. |
 | `summary` | Daily channel summary (section 10, W2.6). On only when `SUMMARY_CHANNEL_IDS` lists a channel. Owns the `compact` and `yesterday` words and the admin delete. |
 | `style` | Style training (section 10). On only when `STYLE_TRAINING_CHANNEL_ID` is set. Also owns the `style off` and `style on` direct-message words. |
@@ -36,7 +39,7 @@ The variable table is in [the bot README](../../apps/bot/README.md). Startup rep
 ## 3. Help desk
 
 - **Trigger:** a top-level message from a person in the help channel, at least 8 characters and not only emoji.
-- **New question:** the safeguarding screen runs first (section 15). Then: a reaction, a placeholder reply in the thread, a ticket on the site (text up to 4,000 characters), a helper handoff (section 4), a link to a similar closed ticket when the site returns one, and the placeholder is edited into the reply with a resolve button. The author is offered a title for 3 minutes.
+- **New question:** the safeguarding screen runs first (section 15). Then: a reaction, a placeholder reply in the thread, a ticket on the site (text up to 4,000 characters), a helper handoff (section 4) or, with Docs answers on, an answer from the Docs, a link to a similar closed ticket when the site returns one, and the placeholder is edited into the reply with a resolve button. The author is offered a title for 3 minutes.
 - **Not English:** the placeholder asks for English until the reply replaces it; the ticket is still created.
 - **Thread replies:** stored on the ticket. Replies from non-helpers are screened first, and a hit is not stored.
 - **Resolve and reopen:** buttons (author or helper). Helper macros `?resolve`, `?close`, `?reopen`, `?faq` as the first word.
@@ -46,7 +49,7 @@ The variable table is in [the bot README](../../apps/bot/README.md). Startup rep
 
 ## 4. Help desk handoff
 
-The desk confirms that a helper will answer, with a Resolve button and a link to a similar closed ticket if the site found one. Helpers can use `?faq` to link the published FAQ. The Docs remain available on the site.
+By default, and whenever Docs answers have nothing to say, the desk confirms that a helper will answer. With `DOCS_ANSWERS_ENABLED` and an answer, the reply is that answer with up to three Docs links. Either way it has a Resolve button and a link to a similar closed ticket if the site found one. Helpers can use `?faq` to link the published FAQ. The Docs remain available on the site.
 
 ## 5. Notices
 
@@ -64,7 +67,7 @@ The site decides what to send; the bot polls the outbox about every 30 seconds, 
 
 ## 7. Slash commands
 
-The bot registers 15 slash commands.
+The bot registers 18 slash commands. Three of them belong to features that are off by default and say so until turned on.
 
 Replies are private unless stated, and a refused private reply is never posted publicly instead.
 
@@ -72,6 +75,9 @@ Replies are private unless stated, and a refused private reply is never posted p
 | --- | --- |
 | `/loadout-help`, `/loadout-ping`, `/loadout-stats` | Command list, round trip, counts since restart. |
 | `/loadout-lastship` | The person's latest approved ship. |
+| `/loadout-ask [public] <question>` | An answer from the published Docs (section 10). Private, or with `public` posted in the channel with the question. Off unless `DOCS_ANSWERS_ENABLED`. |
+| `/loadout-calc <ore\|xp\|level\|price\|prize> ...` | Program values from the published Docs. Off unless `CALCULATORS_ENABLED`. |
+| `/loadout-advise <idea>` | Track guidance for a project idea. Off unless `TRACK_ADVISOR_ENABLED`. |
 | `/loadout-ship <text>` | Posts an announcement of the person's approved ship in the channel. |
 | `/loadout-remind`, `/loadout-countdown`, `/loadout-poll` | Stored through the site, so they survive a restart. |
 | `/loadout-helpers` (helpers), `/loadout-addhelper`, `/loadout-removehelper` (admins) | Helper list. |
@@ -83,7 +89,7 @@ Replies are private unless stated, and a refused private reply is never posted p
 Staff features (wave 1): delete-by-reaction (helpers only, bot messages outside the help channel, nothing stored), the welcome direct message (in memory only), the ship log (one line per ship announcement in a staff channel) and the audit record of refused and failed helper changes and reaction deletions. Delete-by-reaction, the welcome and the ship log are off unless their setting is given; the coin flip, the helper counts and the audit record have no switch. See the [bot README](../../apps/bot/README.md#staff-features).
 
 
-Per-person limits: `/loadout-help`, `ping`, `ship`, `lastship`, `stats`, `coinflip`, `helpstats`, `helpers`, `addhelper`, `removehelper`, `fact` and `pixelavatar` share 10 a minute. Reminders and countdowns are limited only by how many are pending, and `/loadout-poll` has no limit. `/loadout-pixelavatar` also allows one picture per person per minute, a proposal the spec does not fix.
+Per-person limits: `/loadout-help`, `ping`, `ship`, `lastship`, `stats`, `coinflip`, `helpstats`, `helpers`, `addhelper`, `removehelper`, `fact`, `pixelavatar` and `ask` share 10 a minute. `/loadout-calc` allows 20 a minute, and `/loadout-advise` is limited by the model gate (section 14). Reminders and countdowns are limited only by how many are pending, and `/loadout-poll` has no limit. `/loadout-pixelavatar` also allows one picture per person per minute, a proposal the spec does not fix.
 
 The catalog caps registration at 25 commands. The three `/loadout-fact` subcommands count as one command.
 
@@ -95,12 +101,22 @@ A message from the configured other bot gets a short threaded reply, at most onc
 
 ## 9. Site routes
 
-All under `/api/internal/bot/`, with the `slack-bot` service key: `tickets` (with `open`, `similar`, `:id`, `:id/messages`), `helpers`, `person`, `ships/last`, `ships/approved`, `outbox` (with `ack`, `fail`), `jobs`, `tickets/stats` (read only, the three counts and the read time) and `audit` (write only, one entry per staff action), and `fulfiller-alerts` (`GET` with `slackId`; `PUT` with `slackId` and `on`). A change by someone who is not a fulfiller gets `403 not_fulfiller`.
+All under `/api/internal/bot/`, with the `slack-bot` service key: `tickets` (with `open`, `similar`, `:id`, `:id/messages`), `helpers`, `person`, `ships/last`, `ships/approved`, `outbox` (with `ack`, `fail`), `jobs`, `tickets/stats` (read only, the three counts and the read time) and `audit` (write only, one entry per staff action), `fulfiller-alerts` (`GET` with `slackId`; `PUT` with `slackId` and `on`) and `qa` (the answer cache: `POST` looks a question up, `PUT` stores an answer; used only with Docs answers on). A change by someone who is not a fulfiller gets `403 not_fulfiller`.
 
 Wave 2 routes (the client has a method for each; the fake site and the module test kit answer them too): `facts` (`GET` list; `POST` add with `adminSlackId` and `text`; `DELETE` remove with `adminSlackId` and `id`), `memory` (`GET` with `slackId`, `viewerSlackId` and an optional `reason`, which is required when the viewer is not the person; `DELETE` forget), `memory/consent` (`POST` opts out and deletes all personal facts in one transaction), `style` (`GET`, `PUT` notes, `DELETE` clear), `style/optouts` (`GET`, `POST`), and `summaries` (`GET` by `channelId` and `day`, `PUT`, `DELETE` by `adminSlackId`). The platform admin-only routes (fact add and remove, style clear, summary delete) check the platform's own admin list, which can differ from the bot's: an id not on it gets `403 forbidden`, and an empty list gets `503 admin_list_not_configured`. The `/loadout-fact` command calls the fact routes, the `memory` module calls the memory routes, and the `style` module calls the style routes. The `summary` module calls the summary routes: `GET` and `PUT` for a stored day, and the admin `DELETE`.
 
 ## 10. Optional features
 
+- **Docs answers.** `DOCS_ANSWERS_ENABLED` defaults to `false`. The question is screened first (section 15), then matched to sections of the
+  published `/docs` pages read from the site. A few questions are answered by quoting one section. Otherwise one model call writes an answer
+  from those sections; without a model key or a safeguarding lead the answer is quoted instead. The answer must be supported by the sections
+  and pass the output filter (section 16). An answer may be cached for questions made only of numbers, everyday words and words of the Docs,
+  and a cached answer is reused for up to 30 days. With the setting off, `/loadout-ask` still screens its text and then says answers are off.
+- **Calculators.** `CALCULATORS_ENABLED` defaults to `false`. `/loadout-calc` computes Ore, XP, level, price and prize values from figures
+  read from the published Docs. No model is called. The input is not screened.
+- **Track advisor.** `TRACK_ADVISOR_ENABLED` defaults to `false`. `/loadout-advise` screens the idea, matches its technical words to the
+  published track examples, and may add one model-written reason from the matched words and track text. It is guidance, not a review. With
+  the setting off the idea is still screened.
 - **Community facts.** `COMMUNITY_FACTS_ENABLED` defaults to `false`. Helpers can list facts and admins can add or remove them when enabled.
 - **Historical memory.** `MEMORY_VIEW_ENABLED` defaults to `false`. It enables `memory`, `memory show` and admin `memory lookup <@person> <reason>`. `memory delete <id>`, `memory delete all`, `memory off` and audited admin `memory purge <@person> <reason>` are always available in DMs. The bot no longer learns personal facts from conversations.
 - **Channel recap (W2.5).** It needs a model key and a safeguarding lead. A person's message in a channel listed in `RECAP_CHANNEL_IDS` (never the help channel) that starts with the
@@ -151,7 +167,7 @@ Wave 2 routes (the client has a method for each; the fake site and the module te
   in, and an opt-out drops their buffered messages at once. The notes are replaced at the next run, not at once. A restart turns training off.
 ## 11. Data kept for the bot
 
-The site holds tickets, ticket messages, helpers, jobs and the outbox. Historical answer-cache rows expire 90 days after creation or last confirmation, whichever comes first.
+The site holds tickets, ticket messages, helpers, jobs and the outbox. Answer-cache rows (written only with Docs answers on) hold the normalised question, the answer and its links, and expire 90 days after creation or last confirmation, whichever comes first.
 
 Retention runs in the site's `session-cleanup` job. Sent outbox rows are deleted seven days after they were sent, except channel invites, which are kept because their dedupe key is the once-per-person guard. Code host delivery deduplication lasts only while its sent row is retained. Failed outbox rows are kept for queue health, which excludes cancelled rows. Retention of tickets and the other stores is not set by this work.
 
@@ -180,7 +196,7 @@ Unit tests sit beside the code (`bun test src` in `apps/bot`); `bun run smoke` d
 
 ## 14. Model gate and lanes
 
-Every model call goes through one gate and one provider caller. The lanes are `recap`, `style` and `summary`. The `recap` lane allows 12 calls per channel per hour and 60 across the lane, and counts against each person's hourly limit. The `style` lane is a scheduled run, not a person's request, so it has no per-person limit and allows 2 calls per hour across the lane. These limits are proposals (section 17). The `summary` lane has no per-person limit and allows 60 calls an hour across the lane, enough for one summary of up to five calls per channel in a midnight run over several channels, and a backstop against a loop (a proposal).
+Every model call goes through one gate and one provider caller. The lanes are `desk`, `ask`, `docs`, `advise`, `recap`, `style` and `summary`. The `desk`, `ask`, `docs` and `advise` lanes count against each person's hourly limit; `desk` also allows 120 calls per channel per hour, and `docs` 300 across the lane (proposals, section 17). The `recap` lane allows 12 calls per channel per hour and 60 across the lane, and counts against each person's hourly limit. The `style` lane is a scheduled run, not a person's request, so it has no per-person limit and allows 2 calls per hour across the lane. These limits are proposals (section 17). The `summary` lane has no per-person limit and allows 60 calls an hour across the lane, enough for one summary of up to five calls per channel in a midnight run over several channels, and a backstop against a loop (a proposal).
 
 - Closed to all calls without a model key or without a safeguarding lead.
 - Also refuses oversized requests, calls over the daily token budget, and calls over per-person, per-channel or per-lane hourly limits. Values are in [`gate.ts`](../../apps/bot/src/ai/gate.ts) and [`limits.ts`](../../apps/bot/src/limits.ts).
@@ -189,7 +205,7 @@ Every model call goes through one gate and one provider caller. The lanes are `r
 
 A model-free screen for self-harm, abuse, grooming and unsafe-contact phrasings. It is best effort and will miss some wording.
 
-**Where it runs.** The listener screens DMs, mentions, bot-name triggers outside the review channel, recent messages in addressed channel threads, and ordinary messages in `SAFEGUARD_CHANNEL_IDS`. The desk screens help questions and non-helper replies in help threads. Eligible community-fact additions are screened even with fact commands disabled. Recaps and summaries screen the messages they read, and style training screens messages it would collect. The site outbox uses Slack escaping for its DM text.
+**Where it runs.** The listener screens DMs, mentions, bot-name triggers outside the review channel, recent messages in addressed channel threads, and ordinary messages in `SAFEGUARD_CHANNEL_IDS`. The desk screens help questions and non-helper replies in help threads. `/loadout-ask` and `/loadout-advise` text is screened with those features on or off. Eligible community-fact additions are screened even with fact commands disabled. Recaps and summaries screen the messages they read, and style training screens messages it would collect. The site outbox uses Slack escaping for its DM text.
 
 **On a hit:**
 
@@ -200,7 +216,7 @@ A model-free screen for self-harm, abuse, grooming and unsafe-contact phrasings.
 
 ## 16. Output filter and egress
 
-**Output filter** ([`filter.ts`](../../apps/bot/src/modules/safety/filter.ts)), applied to recap and summary output and style notes. It blocks the whole reply for: blocked words, links outside the site or to unknown Docs pages, money amounts, dates, claims that something is or will be accepted, numbers that are not published, and mass mentions. Other user and channel mentions are replaced.
+**Output filter** ([`filter.ts`](../../apps/bot/src/modules/safety/filter.ts)), applied to recap and summary output and style notes, and to Docs answers, advisor replies and calculator replies when those are on. It blocks the whole reply for: blocked words, links outside the site or to unknown Docs pages, money amounts, dates, claims that something is or will be accepted, numbers that are not published, and mass mentions. Other user and channel mentions are replaced.
 
 **Egress layer** ([`egress.ts`](../../apps/bot/src/slack/egress.ts)): text posted to Slack must be built as escaped `SafeText`, so words from people, models or the site cannot ping, hide a link or show a non-`https` link. An architecture test keeps other code from calling Slack's send methods directly.
 
@@ -221,4 +237,4 @@ A model-free screen for self-harm, abuse, grooming and unsafe-contact phrasings.
 
 **Silence, invites and order alerts (W3.3, W3.6, W3.7), open for the owner:** whether recap and summary requests by name should stay inert in silenced and review channels (built that way; a decision to confirm); whether a channel may be both silenced and the review channel (allowed now, with no refusal, and the silence then applies to replies); the invite scopes `channels:write.invites` and `groups:write.invites`, which are unverified against Slack's scope list; and the permanent invite refusals, which are the six fixed codes in `notices/outbox.ts`, while others such as `cant_invite` and `no_permission` are retried.
 
-**Open for the owner:** approved safeguarding reply wording; who the leads are; whether the private reply lists help resources; the model provider's data-handling position for 13 to 18 users; the differing Era-length wording in the public Docs; whether the 90-day retention periods stay; whether recaps should run in private channels (this needs `groups:history` and `message.groups`); the recap lane limits in section 14 (proposals, not owner-approved).
+**Open for the owner:** approved safeguarding reply wording; who the leads are; whether the private reply lists help resources; the model provider's data-handling position for 13 to 18 users; the differing Era-length wording in the public Docs; whether the 90-day retention periods stay; whether recaps should run in private channels (this needs `groups:history` and `message.groups`); the recap lane limits in section 14 (proposals, not owner-approved); the desk and docs lane limits there (also proposals); whether `/loadout-ask` and automatic help desk answers need separate switches.

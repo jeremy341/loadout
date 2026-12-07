@@ -26,6 +26,7 @@ export type DeskDeps = {
   now: () => Date;
   sleep: (ms: number) => Promise<void>;
   isHelper: Ctx["isHelper"];
+  answer: Ctx["answer"];
 };
 
 export type Incoming = { channel: string; ts: string; user: string; text: string };

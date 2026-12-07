@@ -57,7 +57,7 @@ describe("defangDomains", () => {
 
 describe("escapeText", () => {
   test("developer copy with angle brackets shows them literally", () => {
-    expect(escapeText("Use: /loadout-ship <text>")).toBe("Use: /loadout-ship &lt;text&gt;");
+    expect(escapeText("Use: /loadout-ask <question>")).toBe("Use: /loadout-ask &lt;question&gt;");
   });
 });
 

@@ -190,3 +190,12 @@ describe("redact", () => {
     expect(redact("")).toBe("");
   });
 });
+
+describe("restored features", () => {
+  test("Docs answers, calculators and the track advisor are off unless set", () => {
+    const off = loadConfig(base);
+    expect([off.docsAnswersEnabled, off.calculatorsEnabled, off.trackAdvisorEnabled]).toEqual([false, false, false]);
+    const on = loadConfig({ ...base, DOCS_ANSWERS_ENABLED: "true", CALCULATORS_ENABLED: "true", TRACK_ADVISOR_ENABLED: "true" });
+    expect([on.docsAnswersEnabled, on.calculatorsEnabled, on.trackAdvisorEnabled]).toEqual([true, true, true]);
+  });
+});

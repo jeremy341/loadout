@@ -106,6 +106,7 @@ async function summarise(env: RecapEnv, request: RecapRequest, messages: readonl
 function checkedBullets(env: RecapEnv, raw: string, people: People, sourceLines: readonly string[]): SafeText | null {
   if (mentionsKnownName(raw, people)) return null;
   const verdict = env.filter(raw, {
+    audience: "addressed",
     published: NO_PUBLISHED_FACTS,
     retrievedText: sourceLines.join(" "),
     siteBaseUrl: env.ctx.config.siteBaseUrl,

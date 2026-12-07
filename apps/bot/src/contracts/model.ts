@@ -6,7 +6,7 @@
 // recap is the channel recap (W2.5): one request for a summary of recent messages, limited per channel and per person.
 // style is the tone-notes run (W2.4): one request every few hours while training is on, limited across the lane only.
 // summary is the daily channel summary (W2.6): one request per part of a day, plus one merge, limited across the lane only.
-export const MODEL_LANES = ["recap", "style", "summary"] as const;
+export const MODEL_LANES = ["desk", "ask", "docs", "advise", "recap", "style", "summary"] as const;
 export type ModelLane = (typeof MODEL_LANES)[number];
 
 export type ModelRequest = {

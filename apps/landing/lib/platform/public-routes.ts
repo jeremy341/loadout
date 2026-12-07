@@ -85,6 +85,7 @@ export const SERVICE_ROUTES: readonly RouteRule[] = Object.freeze([
   { method: "*", pattern: "/api/internal/bot/outbox" },
   { method: "*", pattern: "/api/internal/bot/outbox/:id/ack" },
   { method: "*", pattern: "/api/internal/bot/outbox/:id/fail" },
+  { method: "*", pattern: "/api/internal/bot/qa" },
   { method: "*", pattern: "/api/internal/bot/jobs" },
   { method: "*", pattern: "/api/internal/bot/jobs/:id" },
   { method: "*", pattern: "/api/internal/bot/audit" },

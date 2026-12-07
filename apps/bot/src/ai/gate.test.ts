@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { MODEL_LANES, type ModelRequest } from "../contracts/model";
+import type { ModelRequest } from "../contracts/model";
 import { HOUR_MS } from "../limits";
 import type { Logger } from "../types";
 import { ModelError, type AnthropicCall, type AnthropicCaller } from "./anthropic";
@@ -47,7 +47,7 @@ function harness(opts: HarnessOptions = {}): Harness {
 }
 
 const req = (over: Partial<ModelRequest> = {}): ModelRequest => ({
-  lane: "recap",
+  lane: "ask",
   userId: "U0000000ASK1",
   channelId: "C0000000ASK1",
   system: "sys",
@@ -86,7 +86,7 @@ describe("model gate", () => {
   test("without a safeguarding lead no lane reaches the model", async () => {
     const { gate, calls } = harness({ config: { safeguardLeadSlackIds: [] } });
     expect(gate.enabled()).toBe(false);
-    for (const lane of MODEL_LANES) {
+    for (const lane of ["desk", "ask", "docs"] as const) {
       await expectRefusal(gate, req({ lane }), "no_lead");
     }
     expect(calls).toHaveLength(0);
@@ -100,21 +100,31 @@ describe("model gate", () => {
     expect((await gate.call(req())).ok).toBe(true);
   });
 
-  test("the recap user limit is per person and ends after an hour", async () => {
+  test("the per-user limit spans lanes, is per person and ends after an hour", async () => {
     const { gate, clock } = harness();
-    for (let i = 0; i < 3; i++) expect((await gate.call(req())).ok).toBe(true);
-    await expectRefusal(gate, req({ lane: "recap" }), "user_limit");
+    for (const lane of ["desk", "ask", "recap"] as const) expect((await gate.call(req({ lane }))).ok).toBe(true);
+    await expectRefusal(gate, req({ lane: "desk" }), "user_limit");
     expect((await gate.call(req({ userId: "U0000000ASK2" }))).ok).toBe(true);
     clock.now += HOUR_MS;
     expect((await gate.call(req())).ok).toBe(true);
   });
 
+  test("the docs lane limits no person, but has a lane-wide hourly ceiling", async () => {
+    const { gate, clock } = harness({ config: { aiUserRequestsPerHour: 1, aiDailyTokenBudget: 1_000_000 } });
+    for (let i = 0; i < 300; i++) expect((await gate.call(req({ lane: "docs" }))).ok).toBe(true);
+    await expectRefusal(gate, req({ lane: "docs" }), "lane_limit");
+    // The ceiling is the lane's alone: another lane still works, and the lane recovers after an hour.
+    expect((await gate.call(req({ lane: "ask" }))).ok).toBe(true);
+    clock.now += HOUR_MS;
+    expect((await gate.call(req({ lane: "docs" }))).ok).toBe(true);
+  });
+
   test("a channel cap in a lane refuses without charging the user", async () => {
     const { gate } = harness({ config: { aiUserRequestsPerHour: 2, aiDailyTokenBudget: 100_000 } });
-    const recapRequest = (n: number) => req({ lane: "recap", channelId: "C0000000BUSY", userId: `U000000USER${n}` });
-    for (let i = 0; i < 12; i++) await gate.call(recapRequest(i));
+    const deskRequest = (n: number) => req({ lane: "desk", channelId: "C0000000BUSY", userId: `U000000USER${n}` });
+    for (let i = 0; i < 120; i++) await gate.call(deskRequest(i % 60));
     // Pick a person who never asked: refused by the channel cap, so their own allowance is untouched.
-    await expectRefusal(gate, recapRequest(99), "channel_limit");
+    await expectRefusal(gate, deskRequest(99), "channel_limit");
     expect((await gate.call(req({ userId: "U000000USER99" }))).ok).toBe(true);
     expect((await gate.call(req({ userId: "U000000USER99" }))).ok).toBe(true);
   });

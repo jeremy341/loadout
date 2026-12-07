@@ -130,6 +130,7 @@ function checkBullet(env: RunEnv, text: string, people: People, sourceLines: rea
 // The filter gets the neutral lines as the retrieved text, so a number that is in the messages is allowed and one that is not is refused.
 function filterContext(env: RunEnv, sourceLines: readonly string[]): FilterContext {
   return {
+    audience: "addressed",
     published: NO_PUBLISHED_FACTS,
     retrievedText: sourceLines.join(" "),
     siteBaseUrl: env.siteBaseUrl,

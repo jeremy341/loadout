@@ -6,10 +6,11 @@ import type { PublishedFacts } from "./facts";
 export const FILTER_REASONS = ["banned_word", "url", "money", "date", "outcome_claim", "unpublished_number", "slack_syntax", "empty"] as const;
 export type FilterReason = (typeof FILTER_REASONS)[number];
 
-// A blocked reply is never posted partly redacted: callers can use their fixed fallback.
+// A blocked reply is never posted partly redacted: the caller says one neutral line (addressed) or posts nothing (chime).
 export type FilterVerdict = { ok: true; text: string } | { ok: false; reason: FilterReason };
 
 export type FilterContext = {
+  audience: "addressed" | "chime";
   published: PublishedFacts;
   // Text of the sections retrieved for this answer: numbers found there are allowed too.
   retrievedText: string;

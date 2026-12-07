@@ -7,6 +7,7 @@ import {
   dayBuckets,
   resolverRows,
   shouldAutoClose,
+  statsFromCounts,
   statusChange,
   ticketUrl,
   toTicketRow,
@@ -17,6 +18,24 @@ import {
 const DAY = 86_400_000;
 const NOW = new Date("2026-11-18T12:00:00.000Z");
 const daysAgo = (days: number) => new Date(NOW.getTime() - days * DAY);
+
+describe("statsFromCounts", () => {
+  test("derives total, open and resolved from one grouped count, with asOf as ISO text", () => {
+    const stats = statsFromCounts([{ status: "open", count: 3 }, { status: "closed", count: 7 }], NOW);
+    expect(stats).toEqual({ total: 10, open: 3, resolved: 7, asOf: "2026-11-18T12:00:00.000Z" });
+    expect(Object.keys(stats).sort()).toEqual(["asOf", "open", "resolved", "total"]);
+  });
+
+  test("total is always open plus resolved, and an empty table is all zeros", () => {
+    expect(statsFromCounts([], NOW)).toEqual({ total: 0, open: 0, resolved: 0, asOf: "2026-11-18T12:00:00.000Z" });
+    const one = statsFromCounts([{ status: "closed", count: 2 }], NOW);
+    expect(one.total).toBe(one.open + one.resolved);
+  });
+
+  test("a status we do not know throws rather than giving a partial count", () => {
+    expect(() => statsFromCounts([{ status: "open", count: 1 }, { status: "archived", count: 4 }], NOW)).toThrow();
+  });
+});
 
 describe("statusChange", () => {
   test("open to closed is a close, closed to open is a reopen", () => {

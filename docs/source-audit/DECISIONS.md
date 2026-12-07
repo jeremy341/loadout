@@ -118,6 +118,33 @@ The retired plan 17 (removed 25 Oct 2026) said the YSWS Template and Stardance "
 - Track fit is a needs-changes reason ("Does not fit the track"), not a new verdict.
 - The rules are owned by plans/01-product-and-program.md section 4.7 and plans/02-economy-and-rewards.md.
 
+## Owner decisions — 2026-12-06
+
+### Hannes (pull request #189) and the Slack bot
+
+- **Not merged.** Pull request #189 (author fazin-ahamed) proposed a bot named Hannes in `apps/hannes`. Part of it is derived from Pixl's `apps/pixorpheus`, which is AGPL-3.0 and excluded (see the Pixl line under the source versions above and item 1 of "Owner decisions — 2026-10-20"). The pull request is not merged and is to be closed with a pointer to the entry in [ATTRIBUTION.md](ATTRIBUTION.md) once the port below has merged.
+- **First-stage port.** The first stage brought in the LOADOUT-original Docs retrieval, calculators, facts, tracks and advisor from Hannes, with credit to fazin-ahamed. See the decision below for what remains in the branch.
+- **First-stage rebuild.** The output filter, safeguarding screen, escaping and model-call limits were rebuilt from behaviour specs. The existing desk already covered ticket intake, and the platform owned submit and review.
+- **Evidence.** The [first-stage screen](ATTRIBUTION.md#the-hannes-pull-request-and-the-slack-bot-2026-12-06) is historical. The [second-stage screen](ATTRIBUTION.md#slack-bot-second-stage-2026-12-07) covers the finished branch.
+- **Unchanged.** The bot is staging work. No eligibility, Ore, level, discount or prize policy changes; any value the bot states must come from the published docs, and provisional values carry that label.
+
+## Owner decisions — 2026-12-07
+
+The earlier port scope added behaviour from the reference bot and kept grounded Docs answers. The later decision below supersedes the earlier feature list and activation settings. The [attribution record](ATTRIBUTION.md#slack-bot-second-stage-2026-12-07) records the source boundary and similarity screen.
+
+- **Built in the earlier staging snapshot.** The bot adds staff controls and audit, a coin flip, a private welcome, a ship log, community facts, consent-based memory, opt-out style training, private recaps, daily summaries, chat placeholders and reactions, calculations from published figures in chat, tighter limits on unprompted chat replies, quiet and review channels, and pixel avatars. The site queues approval notices, code-host notices, shop changes, ticket resolves, order alerts and channel invites through the outbox. The signed `POST /api/code-host` route receives GitHub events. Shop notices originate in the catalog seed. Fulfiller order-alert preferences are saved on the platform, and the platform has its own tables for bot facts, consent, memory, style and summaries.
+- **Cut from the first stage.** The standalone commands `/loadout-calc`, `/loadout-advise`, `/loadout-sources`, `/loadout-gaps` and `/loadout-me`, and the Docs gap log. The surviving calculation path runs in chat and the platform still owns ship submission and review.
+- **Left out by decision.** Web search is not built: the reference bot has it written but never calls it, and it would send people's questions to another outside service. Inferred personality traits stay out unless the owner asks for them. The bot omits joke, general-purpose fact, roast and slang dictionary commands and a public new-member digest. The shop's signed inbound webhook and other inbound bot relay routes were omitted. The platform delivers through the outbox. The 90-day order-alert count record and safeguarding screening of site direct-message text were omitted. Site messages go through Slack escaping, and the platform has a separately configured outbox DM rate limit. The admin-managed community-facts command is built.
+- **Activation in the earlier staging snapshot.** Keep new behaviour off by default as staging work. Optional channel, chat and platform delivery features require configuration. The code has no independent off switch for `/loadout-coinflip`, `/loadout-helpstats`, `/loadout-fact`, staff audit writes or the outbox poller. The `orders`, `silenced channels` and memory-management DMs also have no independent switch. With chat enabled, the reply placeholder defaults on. Style training still requires an admin to start collection.
+- **Settled later the same day, at the owner's request.** The safeguarding screen has a written private reply. Memory has its explanation text and stays off until it is settled how people under 16 may agree. The pixel avatar works only on the requester's own picture. The review-channel backfill covers everyone who has submitted a project. Naming the safeguarding leads is still the owner's step.
+- **Earlier pull request.** Close [#189](https://github.com/jeremy341/loadout/pull/189) after this branch merges and point to the [attribution record](ATTRIBUTION.md#slack-bot-second-stage-2026-12-07). It was open and unmerged when checked on 2026-12-07.
+
+## Slack bot scope decision — 7 December 2026
+
+The owner decided to cut features the reference bot does not run. The cuts cover unprompted chat, delayed chat progress and chat reactions, the chat calculator, stored prompt background, general conversation in channels and DMs, thread mute controls, standalone and help desk Docs answers, active answer caching, personal-fact collection and learning, the silenced-channel readout, the fixed community outbox post, and the in-app reviewer resubmission alert and preference.
+
+Staff tone training, community facts and historical memory viewing stay available with default-off settings. Safeguarding and escalation, help tickets and FAQ, model limits and output checks, the platform connection and privacy controls continue to run on their respective paths. Stored community facts, tone notes and personal memory no longer influence generated replies. Historical answer-cache and personal-memory rows remain subject to the existing retention sweeps. The bot no longer collects personal memory, so the memory explanation and the under-16 question in the earlier entry no longer apply.
+
 ## Stardance behavior and test evidence
 
 - A countable Vote has four 1–9 values: originality, technicality, usability, and storytelling. Vote validation requires a reason of at least ten words, rejects self-votes, and enforces one voter per ship event. See app/models/vote.rb and test/models/vote_test.rb.

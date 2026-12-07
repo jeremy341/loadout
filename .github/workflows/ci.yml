@@ -103,12 +103,18 @@ jobs:
       - name: Unused files and dependencies
         if: steps.changed.outputs.app == 'true'
         run: bun run deadcode
+      - name: Bot typecheck
+        if: steps.changed.outputs.app == 'true'
+        run: bun run bot:typecheck
       - name: Design debt
         if: steps.changed.outputs.app == 'true'
         run: bun run design-debt
       - name: Unit tests
         if: steps.changed.outputs.app == 'true'
         run: bun run test
+      - name: Bot unit tests
+        if: steps.changed.outputs.app == 'true'
+        run: bun run bot:test
       - name: Production build
         if: steps.changed.outputs.app == 'true'
         run: bun run build

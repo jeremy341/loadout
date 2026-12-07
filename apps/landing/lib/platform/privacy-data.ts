@@ -9,10 +9,12 @@
 //   setStatsVisible(personId, on, now?) -> WriteResult  leaderboards and public stats; audited when it changes
 //   WriteResult = { ok: true } | { ok: false, message }
 //
-// The export keeps the person's own data. It never includes a key hash, a session token, a reviewer's note or a
+// The export keeps the person's own data, including what the Slack bot holds about them (see bot/export.ts). It never includes a key
+// hash, a session token, a reviewer's note or a
 // staff-only field (hold reasons, lapse addresses, ban reasons).
 import { recordAudit, type AuditInput } from "./audit";
 import { db } from "./db";
+import { botExportFor } from "./bot/export-data";
 import { canCancelErasure, canRequestErasure, erasureScheduledFor, exportEnvelope } from "./privacy";
 
 export type WriteResult = { ok: true } | { ok: false; message: string };
@@ -68,6 +70,7 @@ export async function buildExport(personId: string, now: Date = new Date()): Pro
       hcaSyncedAt: true,
       createdAt: true,
       statsVisible: true,
+      slackId: true,
     },
   });
   if (!person) return null;
@@ -145,6 +148,8 @@ export async function buildExport(personId: string, now: Date = new Date()): Pro
       db().referral.findMany({ where: { referrerId: personId }, select: { createdAt: true, qualifiedAt: true } }),
     ]);
 
+  // The Slack bot's data is keyed by the Slack id on the person row. A person with no Slack id gets the empty values.
+  const slackBot = await botExportFor(person.slackId);
   const parts = {
     profile: {
       id: person.id,
@@ -176,6 +181,7 @@ export async function buildExport(personId: string, now: Date = new Date()): Pro
     collaborations,
     ideas,
     referrals,
+    slackBot,
   };
   const envelope = exportEnvelope(parts, now);
   // The export itself is a privacy-relevant download. Record it after the bundle has been built successfully, so a failed

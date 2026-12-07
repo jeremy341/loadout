@@ -11,7 +11,8 @@
 //   erasureScheduledFor(now) -> Date
 //   canRequestErasure(openStatuses) -> boolean           false when a request is already open
 //   canCancelErasure(status) -> boolean                  only an open request can be cancelled
-//   planErasure(personId) -> { personId, removed, kept, revokesKeys }
+//   ERASURE_SLACK_ID_MODELS   bot models keyed by Person.slackId (no foreign key): removed by that id, not by the cascade
+//   planErasure(personId) -> { personId, removed, kept, removedBySlackId, revokesKeys }
 //   toExportJson(value) -> unknown                       Dates become ISO strings; undefined keys are dropped
 //   exportEnvelope(parts, now) -> object                 the top of the export bundle
 //   BUILDER_SHIP_FIELDS                                  the only review-payload fields a builder may see (a whitelist)
@@ -78,6 +79,10 @@ export const ERASURE_KEPT_MODELS: readonly string[] = Object.freeze([
   "Violation",
 ]);
 
+// Models the Slack bot keeps about a person, keyed by their Slack id (Person.slackId) with no foreign key. The Person cascade does not
+// reach them, so the deletion job must remove them by that id before it deletes the Person row (lib/platform/bot/erasure-data.ts).
+export const ERASURE_SLACK_ID_MODELS: readonly string[] = Object.freeze(["BotMemoryConsent", "BotMemoryFact", "BotStyleOptOut"]);
+
 export function erasureScheduledFor(now: Date): Date {
   return new Date(now.getTime() + ERASURE_DELAY_DAYS * DAY_MS);
 }
@@ -94,11 +99,12 @@ export type ErasurePlan = {
   personId: string;
   removed: readonly string[];
   kept: readonly string[];
+  removedBySlackId: readonly string[];
   revokesKeys: true;
 };
 
 export function planErasure(personId: string): ErasurePlan {
-  return { personId, removed: ERASURE_REMOVED_MODELS, kept: ERASURE_KEPT_MODELS, revokesKeys: true };
+  return { personId, removed: ERASURE_REMOVED_MODELS, kept: ERASURE_KEPT_MODELS, removedBySlackId: ERASURE_SLACK_ID_MODELS, revokesKeys: true };
 }
 
 // JSON cannot hold a Date or a bigint, and an undefined value is silently dropped by JSON.stringify anyway. This makes the shape

@@ -39,6 +39,9 @@ export const PUBLIC_ROUTES: readonly RouteRule[] = Object.freeze([
   { method: "*", pattern: "/api/cron/fraud-robert-sync" },
   // Signed fraud-outcome webhook. No session: the handler verifies an HMAC shared secret and answers 503 while it is unset.
   { method: "POST", pattern: "/api/fraud-outcome" },
+  // Signed code host webhook (GitHub's scheme, app/api/code-host). No session: the handler checks the HMAC over the raw body and
+  // answers 503 until its switch, secret and channel are set.
+  { method: "POST", pattern: "/api/code-host" },
 ] as const);
 
 // Needs a signed-in session cookie. Reviewer and admin routes also check the role inside the handler.
@@ -73,6 +76,7 @@ export const SERVICE_ROUTES: readonly RouteRule[] = Object.freeze([
   { method: "*", pattern: "/api/internal/bot/tickets/:id/messages" },
   { method: "*", pattern: "/api/internal/bot/tickets/open" },
   { method: "*", pattern: "/api/internal/bot/tickets/similar" },
+  { method: "*", pattern: "/api/internal/bot/tickets/stats" },
   { method: "*", pattern: "/api/internal/bot/helpers" },
   { method: "*", pattern: "/api/internal/bot/helpers/:slackId" },
   { method: "*", pattern: "/api/internal/bot/person" },
@@ -81,9 +85,16 @@ export const SERVICE_ROUTES: readonly RouteRule[] = Object.freeze([
   { method: "*", pattern: "/api/internal/bot/outbox" },
   { method: "*", pattern: "/api/internal/bot/outbox/:id/ack" },
   { method: "*", pattern: "/api/internal/bot/outbox/:id/fail" },
-  { method: "*", pattern: "/api/internal/bot/qa" },
   { method: "*", pattern: "/api/internal/bot/jobs" },
   { method: "*", pattern: "/api/internal/bot/jobs/:id" },
+  { method: "*", pattern: "/api/internal/bot/audit" },
+  { method: "*", pattern: "/api/internal/bot/facts" },
+  { method: "*", pattern: "/api/internal/bot/fulfiller-alerts" },
+  { method: "*", pattern: "/api/internal/bot/memory" },
+  { method: "*", pattern: "/api/internal/bot/memory/consent" },
+  { method: "*", pattern: "/api/internal/bot/style" },
+  { method: "*", pattern: "/api/internal/bot/style/optouts" },
+  { method: "*", pattern: "/api/internal/bot/summaries" },
 ] as const);
 
 // "/api/news" -> ["api", "news"]. Empty segments are kept so they never match anything.

@@ -1,0 +1,1 @@
+ALTER TABLE "Fulfiller" ADD COLUMN "alertsOn" BOOLEAN NOT NULL DEFAULT false;

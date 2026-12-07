@@ -2,12 +2,12 @@
 // API:
 //   createSlackApp(config, { log, customRoutes? }) -> App (HTTP receiver on /slack/events, no Socket Mode;
 //     drops repeated event ids; logs handler errors as one line).
-//   resolveBotUserId(client) -> the bot's own user id (auth.test).
 //   getSlackWeb(client, log) -> SlackWeb, one shared instance per client so every module shares the limiter.
 //     Every call goes through a 1 message per second limiter per channel and retries rate limits up to 3 times.
 //     Failures come back as { ok: false, code, final } (see pure.ts), never as thrown errors.
 import { App, LogLevel } from "@slack/bolt";
 import type { Config, Logger } from "../types";
+import type { SafeText } from "./egress";
 import { createRateLimiter, createSeenSet, describeSlackError, retryDelayMs, toFailure, type Failure } from "./pure";
 
 export type SlackClient = App["client"];
@@ -20,29 +20,51 @@ type CustomRoutes = CustomRoute[];
 
 export type Result<T> = { ok: true; value: T } | Failure;
 
+// What the bot needs of a Slack user: whether the account is a bot (or a workspace app account), and a name to show.
+export type UserInfo = { bot: boolean; name: string };
+
+// What the avatar command needs of a Slack user. Missing fields count as the less trusted value: no team id means no match,
+// and no picture means no avatar. guest covers restricted accounts and Slack Connect strangers.
+export type MemberProfile = { name: string; bot: boolean; deleted: boolean; guest: boolean; teamId: string; avatarUrl: string };
+
+// Slack file ids: F, then 8 to 20 capitals or digits.
+const FILE_ID = /^F[A-Z0-9]{8,20}$/;
+
 export type SlackWeb = {
   // Posts as the bot and returns the timestamp, or null when Slack refused (already logged).
-  say(args: { channel: string; text: string; threadTs?: string }): Promise<{ ts: string } | null>;
-  post(args: { channel: string; text: string; threadTs?: string; blocks?: SlackBlock[] }): Promise<Result<{ ts: string }>>;
-  update(args: { channel: string; ts: string; text: string; blocks?: SlackBlock[] }): Promise<Result<{ ts: string }>>;
+  say(args: { channel: string; text: SafeText; threadTs?: string }): Promise<{ ts: string } | null>;
+  post(args: { channel: string; text: SafeText; threadTs?: string; blocks?: SlackBlock[] }): Promise<Result<{ ts: string }>>;
+  update(args: { channel: string; ts: string; text: SafeText; blocks?: SlackBlock[] }): Promise<Result<{ ts: string }>>;
   remove(channel: string, ts: string): Promise<Result<null>>;
   react(channel: string, ts: string, name: string): Promise<Result<null>>;
   unreact(channel: string, ts: string, name: string): Promise<Result<null>>;
-  ephemeral(args: { channel: string; user: string; text: string; blocks?: SlackBlock[] }): Promise<Result<null>>;
+  ephemeral(args: { channel: string; user: string; text: SafeText; blocks?: SlackBlock[] }): Promise<Result<null>>;
   openModal(triggerId: string, view: SlackModal): Promise<Result<null>>;
-  dm(slackId: string, text: string): Promise<{ ok: true } | Failure>;
+  dm(slackId: string, text: SafeText): Promise<{ ok: true } | Failure>;
+  // Joins a public channel. Already being in it counts as joined.
+  join(channel: string): Promise<Result<null>>;
+  // Invites one person to a channel (conversations.invite). Already being in it counts as invited.
+  invite(channel: string, slackId: string): Promise<Result<null>>;
+  userInfo(slackId: string): Promise<Result<UserInfo>>;
+  member(slackId: string): Promise<Result<MemberProfile>>;
+  // Uploads a picture to a channel as the bot, with a fixed comment, and returns the file id.
+  uploadFile(args: { channel: string; file: Uint8Array; filename: string; comment: SafeText }): Promise<Result<{ fileId: string }>>;
+  deleteFile(fileId: string): Promise<Result<null>>;
 };
 
 export type SlackWebDeps = { log: Logger; now?: () => number; sleep?: (ms: number) => Promise<void> };
 
 const MAX_ATTEMPTS = 3;
 
-export function createSlackWeb(client: SlackClient, deps: SlackWebDeps): SlackWeb {
+type Call = <T>(op: string, key: string, fn: () => Promise<T>) => Promise<Result<T>>;
+
+// One Slack method call: paced per key, retried while rate limited, and a failure returned rather than thrown.
+function createCall(deps: SlackWebDeps): Call {
   const now = deps.now ?? (() => Date.now());
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   const limiter = createRateLimiter({ intervalMs: 1000, now, sleep });
 
-  async function call<T>(op: string, key: string, fn: () => Promise<T>): Promise<Result<T>> {
+  return async function call<T>(op: string, key: string, fn: () => Promise<T>): Promise<Result<T>> {
     for (let attempt = 0; ; attempt++) {
       await limiter.acquire(key);
       try {
@@ -57,8 +79,15 @@ export function createSlackWeb(client: SlackClient, deps: SlackWebDeps): SlackWe
         return toFailure(described.code);
       }
     }
-  }
+  };
+}
 
+// For methods whose caller needs only success or failure.
+function asVoid(result: Result<unknown>): Result<null> {
+  return result.ok ? { ok: true, value: null } : result;
+}
+
+function messageMethods(client: SlackClient, call: Call): Pick<SlackWeb, "say" | "post" | "update" | "remove" | "ephemeral"> {
   const post: SlackWeb["post"] = async (args) => {
     const r = await call("chat.postMessage", args.channel, () =>
       client.chat.postMessage({
@@ -89,10 +118,19 @@ export function createSlackWeb(client: SlackClient, deps: SlackWebDeps): SlackWe
     },
 
     async remove(channel, ts) {
-      const r = await call("chat.delete", channel, () => client.chat.delete({ channel, ts }));
-      return r.ok ? { ok: true, value: null } : r;
+      return asVoid(await call("chat.delete", channel, () => client.chat.delete({ channel, ts })));
     },
 
+    async ephemeral(args) {
+      return asVoid(await call("chat.postEphemeral", args.channel, () =>
+        client.chat.postEphemeral({ channel: args.channel, user: args.user, text: args.text, blocks: args.blocks }),
+      ));
+    },
+  };
+}
+
+function reactionMethods(client: SlackClient, call: Call): Pick<SlackWeb, "react" | "unreact"> {
+  return {
     async react(channel, ts, name) {
       const r = await call("reactions.add", channel, () => client.reactions.add({ channel, timestamp: ts, name }));
       if (r.ok || r.code === "already_reacted") return { ok: true, value: null };
@@ -104,17 +142,13 @@ export function createSlackWeb(client: SlackClient, deps: SlackWebDeps): SlackWe
       if (r.ok || r.code === "no_reaction") return { ok: true, value: null };
       return r;
     },
+  };
+}
 
-    async ephemeral(args) {
-      const r = await call("chat.postEphemeral", args.channel, () =>
-        client.chat.postEphemeral({ channel: args.channel, user: args.user, text: args.text, blocks: args.blocks }),
-      );
-      return r.ok ? { ok: true, value: null } : r;
-    },
-
+function conversationMethods(client: SlackClient, call: Call): Pick<SlackWeb, "openModal" | "dm"> {
+  return {
     async openModal(triggerId, view) {
-      const r = await call("views.open", triggerId, () => client.views.open({ trigger_id: triggerId, view }));
-      return r.ok ? { ok: true, value: null } : r;
+      return asVoid(await call("views.open", triggerId, () => client.views.open({ trigger_id: triggerId, view })));
     },
 
     async dm(slackId, text) {
@@ -127,6 +161,103 @@ export function createSlackWeb(client: SlackClient, deps: SlackWebDeps): SlackWe
       );
       return sent.ok ? { ok: true } : sent;
     },
+  };
+}
+
+// The fields of a users.info reply that these methods read. Slack's own type is wider; this keeps the reads explicit.
+type RawUser = {
+  name?: string;
+  real_name?: string;
+  team_id?: string;
+  is_bot?: boolean;
+  is_app_user?: boolean;
+  deleted?: boolean;
+  is_restricted?: boolean;
+  is_ultra_restricted?: boolean;
+  is_stranger?: boolean;
+  profile?: { display_name?: string; image_512?: string; image_192?: string; is_custom_image?: boolean };
+};
+
+function memberOf(raw: unknown): MemberProfile {
+  const user = (raw ?? {}) as RawUser;
+  const shown = user.profile?.display_name || user.real_name || user.name || "";
+  return {
+    name: shown,
+    bot: Boolean(user.is_bot || user.is_app_user),
+    deleted: Boolean(user.deleted),
+    guest: Boolean(user.is_restricted || user.is_ultra_restricted || user.is_stranger),
+    teamId: user.team_id ?? "",
+    // Only a picture the member uploaded counts. Slack's fallback image for a member with no photo is not a picture to pixelate,
+    // so the flag must be exactly true; a missing flag is treated as no picture (fail closed).
+    avatarUrl: user.profile?.is_custom_image === true ? user.profile.image_512 || user.profile.image_192 || "" : "",
+  };
+}
+
+// files.uploadV2 answers with the completed uploads; each one lists its files, and the first id is the picture.
+function firstFileId(result: unknown): string | undefined {
+  const completed = (result as { files?: { files?: { id?: string }[] }[] }).files ?? [];
+  return completed[0]?.files?.[0]?.id;
+}
+
+// Joining a channel, and a user's profile for the welcome check and the ship log's name.
+function memberMethods(client: SlackClient, call: Call): Pick<SlackWeb, "join" | "invite" | "userInfo" | "member"> {
+  return {
+    async join(channel) {
+      const r = await call("conversations.join", channel, () => client.conversations.join({ channel }));
+      if (r.ok || r.code === "already_in_channel") return { ok: true, value: null };
+      return r;
+    },
+
+    // One person per call, so a comma list can never invite a second person by accident.
+    async invite(channel, slackId) {
+      const r = await call("conversations.invite", channel, () => client.conversations.invite({ channel, users: slackId }));
+      if (r.ok || r.code === "already_in_channel") return { ok: true, value: null };
+      return r;
+    },
+
+    async userInfo(slackId) {
+      const r = await call("users.info", slackId, () => client.users.info({ user: slackId }));
+      if (!r.ok) return r;
+      const user = r.value.user;
+      const shown = user?.profile?.display_name || user?.real_name;
+      const name = shown || user?.name || "";
+      return { ok: true, value: { bot: Boolean(user?.is_bot || user?.is_app_user), name } };
+    },
+
+    async member(slackId) {
+      const r = await call("users.info", slackId, () => client.users.info({ user: slackId }));
+      return r.ok ? { ok: true, value: memberOf(r.value.user) } : r;
+    },
+  };
+}
+
+// Pictures the bot posts itself. A file is uploaded to a channel with a comment, and can be deleted later by its id.
+function fileMethods(client: SlackClient, call: Call): Pick<SlackWeb, "uploadFile" | "deleteFile"> {
+  return {
+    async uploadFile(args) {
+      const r = await call("files.uploadV2", args.channel, () =>
+        client.files.uploadV2({ channel_id: args.channel, file: Buffer.from(args.file), filename: args.filename, initial_comment: args.comment }),
+      );
+      if (!r.ok) return r;
+      const fileId = firstFileId(r.value);
+      return fileId ? { ok: true, value: { fileId } } : toFailure("no_file_id");
+    },
+
+    async deleteFile(fileId) {
+      if (!FILE_ID.test(fileId)) return toFailure("invalid_file_id");
+      return asVoid(await call("files.delete", fileId, () => client.files.delete({ file: fileId })));
+    },
+  };
+}
+
+export function createSlackWeb(client: SlackClient, deps: SlackWebDeps): SlackWeb {
+  const call = createCall(deps);
+  return {
+    ...messageMethods(client, call),
+    ...reactionMethods(client, call),
+    ...conversationMethods(client, call),
+    ...memberMethods(client, call),
+    ...fileMethods(client, call),
   };
 }
 
@@ -174,10 +305,4 @@ export function eventIdOf(body: unknown): string | undefined {
     return typeof id === "string" ? id : undefined;
   }
   return undefined;
-}
-
-export async function resolveBotUserId(client: SlackClient): Promise<string> {
-  const res = await client.auth.test();
-  if (!res.user_id) throw new Error("auth.test returned no user id");
-  return res.user_id;
 }

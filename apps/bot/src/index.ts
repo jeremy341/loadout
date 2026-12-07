@@ -1,17 +1,21 @@
 // Entry point. Loads and validates config, builds the Slack app and the site client (the in-memory fake when
 // BOT_FAKE_SITE=1), builds Ctx, registers the modules in order (desk, then the optional modules whose folders exist),
 // starts the HTTP server and shuts down cleanly on SIGINT or SIGTERM.
+// Builds ctx.ai (the one model gate, disabled without a key) and the bot's two ids for ctx.botUserId and ctx.botId.
 // Routes: POST /slack/events (Bolt), GET /health -> {"ok":true}.
 import { createAccess } from "./access";
-import { ConfigError, loadConfig, redact } from "./config";
+import { createModelGate } from "./ai/gate";
+import { createAnthropicCaller } from "./ai/anthropic";
+import { ConfigError, loadConfig, redact, type AppConfig } from "./config";
+import { resolveBotIdentity } from "./contracts/identity";
+import type { ModelGate } from "./contracts/model";
 import { createLogger } from "./log";
-import { createSlackApp, getSlackWeb, resolveBotUserId, type CustomRoute } from "./slack/app";
+import { createSlackApp, getSlackWeb, type CustomRoute } from "./slack/app";
 import { createFakeSite } from "./site/fake";
 import { createSiteClient } from "./site/client";
-import type { BotModule, Ctx, Stats } from "./types";
-import { createDeskModule } from "./modules/desk";
-import { threadMutes } from "./modules/desk/mute";
-import { createDocsAnswerer } from "./modules/docs/answer";
+import type { Ctx, Logger, SiteClient, Stats } from "./types";
+import { errorName, installShutdown, registerDesk, registerOptional, warnMissingSafeguardWording, type OptionalModule, type StartupTarget } from "./startup";
+import { buildProductionServices } from "./wiring";
 
 // Optional modules. Each folder default-exports a BotModule (or exports register(app, ctx)). A missing folder is skipped; any other import error stops startup.
 const OPTIONAL_MODULES = [
@@ -19,10 +23,14 @@ const OPTIONAL_MODULES = [
   "./modules/tools/index.ts",
   "./modules/notices/index.ts",
   "./modules/orphan/index.ts",
-  "./modules/chat/index.ts",
+  "./modules/safety/index.ts",
+  "./modules/recap/index.ts",
+  "./modules/style/index.ts",
+  "./modules/memory/index.ts",
+  "./modules/summary/index.ts",
+  "./modules/reactdelete/index.ts",
+  "./modules/welcome/index.ts",
 ] as const;
-
-type OptionalModule = Pick<BotModule, "register"> & { name?: string };
 
 async function loadOptional(path: string): Promise<OptionalModule | null> {
   try {
@@ -44,80 +52,79 @@ function isMissingModule(err: unknown, path: string): boolean {
   return missing && err.message.includes(target);
 }
 
-async function main(): Promise<void> {
-  let config: ReturnType<typeof loadConfig>;
+// Every model call goes through this gate. No API key, or no safeguarding lead, and it refuses every call.
+function createAiGate(config: AppConfig, log: Logger): ModelGate {
+  const caller = config.anthropicApiKey ? createAnthropicCaller({ apiKey: config.anthropicApiKey }) : null;
+  const gate = createModelGate({ caller, config, log, now: Date.now });
+  if (config.anthropicApiKey && !gate.enabled()) log.warn("ai_off_no_safeguard_lead");
+  return gate;
+}
+
+function loadConfigOrExit(): AppConfig {
   try {
-    config = loadConfig(process.env);
+    return loadConfig(process.env);
   } catch (err) {
     if (err instanceof ConfigError) {
-      console.error(`Config problems:\n${err.message}`);
+      console.error(`Config problems:
+${err.message}`);
       process.exit(1);
     }
     throw err;
   }
+}
 
-  const log = createLogger(config.logLevel);
-  const fakeSite = process.env.BOT_FAKE_SITE === "1";
-  const site = fakeSite ? createFakeSite() : createSiteClient({ baseUrl: config.siteBaseUrl, serviceKey: config.serviceKey });
+const HEALTH_ROUTE: CustomRoute = {
+  path: "/health",
+  method: ["GET"],
+  handler: (_req, res) => {
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end(JSON.stringify({ ok: true }));
+  },
+};
 
-  const health: CustomRoute = {
-    path: "/health",
-    method: ["GET"],
-    handler: (_req, res) => {
-      res.writeHead(200, { "content-type": "application/json" });
-      res.end(JSON.stringify({ ok: true }));
-    },
-  };
+type Runtime = { config: AppConfig; log: Logger; site: SiteClient };
 
-  const app = createSlackApp(config, { log, customRoutes: [health] });
-  const botUserId = await resolveBotUserId(app.client);
+async function buildContext({ config, log, site }: Runtime) {
+  const app = createSlackApp(config, { log, customRoutes: [HEALTH_ROUTE] });
+  const botIdentity = await resolveBotIdentity(app.client);
   const web = getSlackWeb(app.client, log);
   const acl = createAccess({ site, adminSlackIds: config.adminSlackIds, onError: (code) => log.warn("helpers_unavailable", { code }) });
 
-  const stats: Stats = { ticketsOpened: 0, answeredFromDocs: 0, autoClosed: 0, remindersSent: 0, commandsRun: 0 };
-  const answerer = createDocsAnswerer({
-    siteBaseUrl: config.siteBaseUrl,
-    anthropicApiKey: config.anthropicApiKey,
-    site,
-    fetch: globalThis.fetch,
-    now: () => Date.now(),
-    log,
-  });
-
+  const stats: Stats = { ticketsOpened: 0, autoClosed: 0, remindersSent: 0, commandsRun: 0 };
   const ctx: Ctx = {
     config,
     site,
     log,
     stats,
-    botUserId,
+    botUserId: botIdentity.userId,
+    botId: botIdentity.botId,
+    ai: createAiGate(config, log),
     now: () => new Date(),
     isHelper: acl.isHelper,
     isAdmin: acl.isAdmin,
-    answer: answerer,
     say: web.say,
     dm: web.dm,
   };
+  return { app, ctx };
+}
 
-  const registered: string[] = [];
-  if (config.helpChannelId) {
-    createDeskModule({ emoji: config.emoji }).register(app, ctx);
-    registered.push("desk");
-  }
-  for (const path of OPTIONAL_MODULES) {
-    let mod = await loadOptional(path);
-    if (!mod) continue;
-    // The chat module honours the desk's thread mutes, which a plain BotModule cannot carry; build it with the check instead.
-    if (path.includes("/chat/")) {
-      const { createChatModule } = await import("./modules/chat/index");
-      mod = createChatModule({ isMuted: (channel, threadTs) => threadMutes.isMuted(channel, threadTs) });
-    }
-    if (typeof mod.register !== "function") {
-      log.warn("module_has_no_register", { path });
-      continue;
-    }
-    await mod.register(app, ctx);
-    registered.push(mod.name ?? path);
-  }
+// Desk first, then the optional modules in the order listed.
+async function registerAll(target: StartupTarget): Promise<string[]> {
+  const registered = await registerDesk(target);
+  for (const path of OPTIONAL_MODULES) registered.push(...await registerOptional(target, path, loadOptional));
+  return registered;
+}
+
+async function main(): Promise<void> {
+  const config = loadConfigOrExit();
+  const log = createLogger(config.logLevel);
+  warnMissingSafeguardWording(log);
+  const fakeSite = process.env.BOT_FAKE_SITE === "1";
+  const site = fakeSite ? createFakeSite() : createSiteClient({ baseUrl: config.siteBaseUrl, serviceKey: config.serviceKey });
+
+  const { app, ctx } = await buildContext({ config, log, site });
+  const production = buildProductionServices(app, ctx, config.emoji);
+  const registered = await registerAll({ app, ctx, production, log });
 
   await app.start(config.port);
   log.info("started", {
@@ -127,24 +134,10 @@ async function main(): Promise<void> {
     fakeSite,
     modules: registered,
   });
-
-  let stopping = false;
-  const shutdown = async (signal: string) => {
-    if (stopping) return;
-    stopping = true;
-    log.info("shutdown", { signal });
-    try {
-      await app.stop();
-    } catch (err) {
-      log.warn("stop_failed", { error: err });
-    }
-    process.exit(0);
-  };
-  process.once("SIGINT", () => void shutdown("SIGINT"));
-  process.once("SIGTERM", () => void shutdown("SIGTERM"));
+  installShutdown(app, log);
 }
 
 main().catch((err: unknown) => {
-  console.error(JSON.stringify({ level: "error", event: "startup_failed", errorName: err instanceof Error ? err.name : "unknown" }));
+  console.error(JSON.stringify({ level: "error", event: "startup_failed", errorName: errorName(err) }));
   process.exit(1);
 });

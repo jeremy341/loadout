@@ -1,3 +1,4 @@
+import { storeSlackId } from "./bot/channel-invites-data";
 import { db } from "./db";
 import { releaseExpiredBan } from "./moderation-data";
 import {
@@ -106,11 +107,8 @@ export async function fetchIdentity(config: HcaConfig, accessToken: string): Pro
 async function refreshAvatar(personId: string, slackId: string | null): Promise<void> {
   if (!slackId) return;
   // The Slack id is kept on the person for the bot and DMs (unique; if another account already holds it, this one is left without).
-  try {
-    await db().person.update({ where: { id: personId }, data: { slackId } });
-  } catch {
-    // A unique clash or a failed write never blocks sign-in.
-  }
+  // storeSlackId also queues the main channel invite the first time the id is set (bot/channel-invites-data.ts).
+  await storeSlackId(personId, slackId);
   const avatar = await fetchSlackAvatar(slackId);
   if (!avatar) return;
   try {

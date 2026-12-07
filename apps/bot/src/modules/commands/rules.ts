@@ -1,55 +1,46 @@
-// Pure rules for the slash commands (spec section 7): the command list, the per-user limiter, argument parsing and
-// the message texts. No Slack or site calls here, so every rule is tested alone.
-// API: COMMANDS, createRateLimiter, validateShipText, shipMessage, latestShip, parseAsk, parseMentionId, meText,
-// helpersText, statsText, helpText.
-import type { PersonView, ShipView, Stats } from "../../types";
+// Pure rules for the slash commands (spec section 7): the command list, argument parsing and the message texts.
+// No Slack or site calls here, so every rule is tested alone. Every text that holds user, site or model words is built
+// with the egress helpers, so it comes out escaped (SafeText).
+// API: COMMANDS, ensureCommands(catalog, infos), validateShipText, shipMessage, latestShip, parseMentionId,
+// helpersText, statsText, coinText, randomBit, helpStatsText.
+import { escapeText, joinSafe, mention, mrkdwn, safeLink, userText, type SafeText } from "../../slack/egress";
+import type { ShipView, Stats, TicketStats } from "../../types";
+import type { CommandCatalog, CommandInfo } from "./catalog";
 
 export const SHIP_TEXT_MAX = 200;
 export const COMMANDS_PER_MINUTE = 10;
 
-export type CommandInfo = { name: string; usage: string; summary: string; audience: "everyone" | "helper" | "admin" };
-
-// One list for /loadout-help. The tools commands are listed here too so help is complete from one place.
+// The existing commands, including the tools ones (reminders, countdowns, polls), so help is complete from one place.
+// They are added to the shared catalog when the module registers; other modules add their own.
 export const COMMANDS: readonly CommandInfo[] = [
   { name: "/loadout-help", usage: "/loadout-help", summary: "List the commands.", audience: "everyone" },
   { name: "/loadout-ping", usage: "/loadout-ping", summary: "Check the round trip to Slack and the site.", audience: "everyone" },
-  { name: "/loadout-me", usage: "/loadout-me", summary: "Your handle, track levels, approved hours and Ore.", audience: "everyone" },
   { name: "/loadout-ship", usage: "/loadout-ship <text>", summary: "Announce your latest approved ship in this channel.", audience: "everyone" },
   { name: "/loadout-lastship", usage: "/loadout-lastship", summary: "Your most recent approved ship.", audience: "everyone" },
-  { name: "/loadout-ask", usage: "/loadout-ask [public] <question>", summary: "Answer from the docs. Add public to post it.", audience: "everyone" },
   { name: "/loadout-remind", usage: "/loadout-remind <time> <text>", summary: "DM yourself a reminder, for example 10min.", audience: "everyone" },
   { name: "/loadout-countdown", usage: "/loadout-countdown <time> <label>", summary: "Post to this channel when the time is up.", audience: "everyone" },
   { name: "/loadout-poll", usage: "/loadout-poll Question; A, B, C [, 10min]", summary: "Start a poll with number reactions.", audience: "everyone" },
   { name: "/loadout-stats", usage: "/loadout-stats", summary: "Counts since the last restart.", audience: "everyone" },
+  { name: "/loadout-coinflip", usage: "/loadout-coinflip", summary: "Flip a coin. Only you see the result.", audience: "everyone" },
+  { name: "/loadout-pixelavatar", usage: "/loadout-pixelavatar [size]", summary: "Post a pixel-art copy of your own avatar, where it is switched on.", audience: "everyone" },
+  { name: "/loadout-helpstats", usage: "/loadout-helpstats", summary: "Help desk ticket counts.", audience: "helper" },
+  { name: "/loadout-fact", usage: "/loadout-fact add <text> | remove <id> | list", summary: "Community facts. Admins add or remove; helpers list.", audience: "helper" },
   { name: "/loadout-helpers", usage: "/loadout-helpers", summary: "List the helpers.", audience: "helper" },
   { name: "/loadout-addhelper", usage: "/loadout-addhelper @user", summary: "Add a helper.", audience: "admin" },
   { name: "/loadout-removehelper", usage: "/loadout-removehelper @user", summary: "Remove a helper.", audience: "admin" },
 ];
 
-export function helpText(): string {
-  return COMMANDS.map((c) => {
-    const tag = c.audience === "everyone" ? "" : c.audience === "helper" ? " (helpers)" : " (admins)";
-    return `${c.usage}${tag}: ${c.summary}`;
-  }).join("\n");
-}
+const sameInfo = (a: CommandInfo, b: CommandInfo): boolean =>
+  a.usage === b.usage && a.summary === b.summary && a.audience === b.audience;
 
-// Sliding-window limiter. take() records a use and returns true when the key is under the limit.
-export function createRateLimiter(opts: { limit: number; windowMs: number }) {
-  const uses = new Map<string, number[]>();
-  return {
-    take(key: string, nowMs: number): boolean {
-      const recent = (uses.get(key) ?? []).filter((t) => nowMs - t < opts.windowMs);
-      if (recent.length >= opts.limit) {
-        uses.set(key, recent);
-        return false;
-      }
-      recent.push(nowMs);
-      uses.set(key, recent);
-      return true;
-    },
-    // Test and debug aid: how many keys are tracked.
-    size: () => uses.size,
-  };
+// Adds each command to the catalog. An entry that is already there unchanged is skipped, so registering twice is safe;
+// a different command under the same name throws, so two modules cannot quietly share one name.
+export function ensureCommands(catalog: CommandCatalog, infos: readonly CommandInfo[]): void {
+  for (const info of infos) {
+    const existing = catalog.list().find((c) => c.name === info.name);
+    if (!existing) catalog.add(info);
+    else if (!sameInfo(existing, info)) throw new Error(`command ${info.name} is already in the catalog with different details`);
+  }
 }
 
 export function validateShipText(raw: string): { ok: true; text: string } | { ok: false; error: string } {
@@ -68,49 +59,57 @@ export function latestShip(ships: readonly ShipView[]): ShipView | null {
   return best;
 }
 
-export function shipMessage(userId: string, ship: ShipView, text: string): string {
-  return `<@${userId}> shipped ${ship.title}: ${text} ${ship.url}`;
+// The builder's words are escaped and their domains defanged; the ship address is shown only when it is a plain https link.
+export function shipMessage(userId: string, ship: ShipView, text: string): SafeText {
+  const title = userText(ship.title, { oneLine: true });
+  const words = userText(text, { oneLine: true, defangDomains: true });
+  return joinSafe([mrkdwn`${mention(userId)} shipped ${title}: ${words}`, safeLink(ship.url)], " ");
 }
 
-export function parseAsk(raw: string): { isPublic: boolean; question: string } | null {
-  const text = raw.trim();
-  const m = /^(public)(?:\s+|$)/i.exec(text);
-  const isPublic = m !== null;
-  const question = m ? text.slice(m[0].length).trim() : text;
-  if (question.length === 0) return null;
-  return { isPublic, question };
-}
-
-// A Slack user mention as Slack sends it: <@U123ABC> or <@U123ABC|name>. Returns the id or null.
-const SLACK_ID_RE = /^[CGUBW][A-Z0-9]{8,20}$/;
+// One person, as Slack sends them: <@U123ABC>, <@U123ABC|name>, or a bare member id (a plain @name arrives when Slack's
+// "Escape channels, users, and links" setting is off, and then the id has to be typed). Anything else gives null.
+const MENTION_OR_ID = /^(?:<@([A-Z0-9]+)(?:\|[^<>@]*)?>|([A-Z0-9]+))$/;
+const MEMBER_ID_RE = /^[UW][A-Z0-9]{8,20}$/;
 export function parseMentionId(raw: string): string | null {
-  const m = /<@([A-Z0-9]+)(?:\|[^>]*)?>/.exec(raw);
-  const id = m?.[1];
-  if (!id || !SLACK_ID_RE.test(id)) return null;
-  return id;
+  const m = MENTION_OR_ID.exec(raw.trim());
+  const id = m?.[1] ?? m?.[2];
+  return id !== undefined && MEMBER_ID_RE.test(id) ? id : null;
 }
 
-export function meText(person: PersonView): string {
-  if (!person.linked) return "Link your Hack Club account on the site (Settings) so I can find you.";
-  const lines = [`Handle: ${person.handle ?? "unknown"}`];
-  for (const l of person.levels ?? []) lines.push(`${l.track}: level ${l.level}, ${l.approvedHours} approved hours`);
-  lines.push(`Total approved hours: ${person.approvedHours ?? 0}`);
-  lines.push(`Ore: ${person.ore ?? 0}`);
-  return lines.join("\n");
+export function helpersText(ids: readonly string[]): SafeText {
+  if (ids.length === 0) return escapeText("No helpers yet.");
+  return mrkdwn`Helpers: ${joinSafe(ids.map(mention), ", ")}`;
 }
 
-export function helpersText(ids: readonly string[]): string {
-  if (ids.length === 0) return "No helpers yet.";
-  return `Helpers: ${ids.map((id) => `<@${id}>`).join(", ")}`;
+// The coin flip: the side comes from one crypto random bit, so heads and tails are equally likely.
+export function coinText(bit: number): SafeText {
+  return escapeText(bit === 1 ? "Tails." : "Heads.");
 }
 
-export function statsText(stats: Stats): string {
-  return [
-    "Since the last restart:",
-    `Tickets opened: ${stats.ticketsOpened}`,
-    `Answered from docs: ${stats.answeredFromDocs}`,
-    `Auto-closed: ${stats.autoClosed}`,
-    `Reminders sent: ${stats.remindersSent}`,
-    `Commands run: ${stats.commandsRun}`,
-  ].join("\n");
+export function randomBit(): number {
+  return (globalThis.crypto.getRandomValues(new Uint8Array(1))[0] ?? 0) & 1;
+}
+
+// The desk's three totals and the time the site read them. The site has already checked every field.
+export function helpStatsText(stats: TicketStats): SafeText {
+  return escapeText(
+    [
+      `Tickets in total: ${stats.total}`,
+      `Open: ${stats.open}`,
+      `Resolved: ${stats.resolved}`,
+      `Counts read at ${new Date(stats.asOf).toISOString()}.`,
+    ].join("\n"),
+  );
+}
+
+export function statsText(stats: Stats): SafeText {
+  return escapeText(
+    [
+      "Since the last restart:",
+      `Tickets opened: ${stats.ticketsOpened}`,
+      `Auto-closed: ${stats.autoClosed}`,
+      `Reminders sent: ${stats.remindersSent}`,
+      `Commands run: ${stats.commandsRun}`,
+    ].join("\n"),
+  );
 }

@@ -14,6 +14,7 @@
 | LOADOUT IRL concept | [15 LOADOUT IRL Düsseldorf](15-loadout-irl-ruhr.md) | Parked: we have decided not to make it happen for now; the plan is kept if we revisit it. |
 | Locked visual system | [Design system](../docs/design/system/design-system.md) | Visual authority; design briefs do not override later owner decisions. |
 | Contribution and release workflow | [Contributor workflow](../docs/development/WORKFLOW.md) | Repository process; it is not participant-facing program content. |
+| Slack bot behaviour | [Slack bot spec](proposals/slack-bot-spec.md) | Proposal and staging implementation record; owns no program policy and claims no live service. |
 
 ## Current public page
 

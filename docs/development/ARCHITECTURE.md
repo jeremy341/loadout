@@ -1,6 +1,6 @@
 # Current application architecture
 
-Implemented public application: Next.js App Router in `apps/landing`. It serves the homepage and program-draft Docs. The same app holds the participant platform (`app/(platform)`) and reviewer desk (`app/(reviewer)`), and `apps/bot` is the Slack bot; those are [staging work](staging-posture.md), not live participant, economy, reviewer, order or event services. The rest of this page covers the public application.
+Implemented public application: Next.js App Router in `apps/landing`. It serves the homepage and program-draft Docs. The same app holds the participant platform (`app/(platform)`) and reviewer desk (`app/(reviewer)`), and `apps/bot` is the Slack bot; those are [staging work](staging-posture.md), not live participant, economy, reviewer, order or event services. The bot's behaviour is in [its spec](../../plans/proposals/slack-bot-spec.md) and its setup in [Slack bot operations](slack-bot-operations.md). The rest of this page covers the public application.
 
 ## Public Docs
 

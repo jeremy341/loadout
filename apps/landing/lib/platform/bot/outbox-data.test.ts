@@ -1,12 +1,31 @@
 import { afterAll, beforeEach, describe, expect, mock, test } from "bun:test";
 import * as realDb from "../db";
+import type { DmLimiter } from "./outbox-data";
 
 // A tiny in-memory stand-in for the Prisma client. The conditional updateMany is evaluated against the same rules the
 // database uses, so these tests prove the CAS actually guards the row rather than just checking the shape of the call.
-type Row = { id: string; status: string; attempts: number; dedupeKey: string; nextAttemptAt?: Date; lastError?: string | null; sentAt?: Date | null };
+type Row = {
+  id: string;
+  status: string;
+  attempts: number;
+  dedupeKey: string;
+  nextAttemptAt?: Date;
+  lastError?: string | null;
+  sentAt?: Date | null;
+  kind?: string;
+  slackId?: string;
+  text?: string;
+  href?: string | null;
+};
 
 let rows = new Map<string, Row>();
 let calls: Array<Record<string, unknown>> = [];
+let failWrites = false;
+let failDbResolution = false;
+let eligiblePerson: { id: string; slackId: string; bannedAt: Date | null } | null = null;
+let fulfiller: { personId: string; alertsOn: boolean; person: NonNullable<typeof eligiblePerson> } | null = null;
+let ticketState: { status: string; closedAt: Date | null } | null = null;
+let eligibilityReadFails = false;
 
 function applyData(row: Row, data: Record<string, unknown>): void {
   for (const [key, value] of Object.entries(data)) {
@@ -23,15 +42,28 @@ function matchesWhere(row: Row, where: Record<string, unknown>): boolean {
   if (where.attempts !== undefined && row.attempts !== where.attempts) return false;
   if (where.status !== undefined) {
     if (where.status !== null && typeof where.status === "object") {
-      const not = (where.status as { not?: string }).not;
-      if (not !== undefined && row.status === not) return false;
+      const { not, notIn, in: included } = where.status as { not?: string; notIn?: string[]; in?: string[] };
+      if (not === row.status || notIn?.includes(row.status)) return false;
+      if (included && !included.includes(row.status)) return false;
     } else if (row.status !== where.status) return false;
   }
   return true;
 }
 
 const client = {
+  person: {
+    findUnique: async ({ where }: { where: { id: string } }) => {
+      if (eligibilityReadFails) throw new Error("read failed");
+      return eligiblePerson?.id === where.id ? eligiblePerson : null;
+    },
+  },
+  fulfiller: {
+    findUnique: async ({ where }: { where: { personId: string } }) => fulfiller?.personId === where.personId ? fulfiller : null,
+  },
+  ticket: { findUnique: async () => ticketState },
   botOutbox: {
+    findMany: async ({ where }: { where: { nextAttemptAt: { lte: Date } } }) =>
+      [...rows.values()].filter((row) => row.status === "pending" && (row.nextAttemptAt === undefined || row.nextAttemptAt <= where.nextAttemptAt.lte)),
     findUnique: async ({ where }: { where: { id: string } }) => rows.get(where.id) ?? null,
     update: async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
       calls.push({ kind: "update", where, data });
@@ -42,10 +74,29 @@ const client = {
     },
     updateMany: async ({ where, data }: { where: Record<string, unknown>; data: Record<string, unknown> }) => {
       calls.push({ kind: "updateMany", where, data });
-      const row = rows.get(String(where.id));
+      const row = where.id ? rows.get(String(where.id)) : [...rows.values()].find((item) => item.dedupeKey === where.dedupeKey);
       if (!row || !matchesWhere(row, where)) return { count: 0 };
       applyData(row, data);
       return { count: 1 };
+    },
+    upsert: async ({ where, create }: { where: { dedupeKey: string }; create: Record<string, unknown> }) => {
+      calls.push({ kind: "upsert", where, create });
+      if (failWrites) throw new Error("database down");
+      const existing = [...rows.values()].find((row) => row.dedupeKey === where.dedupeKey);
+      if (existing) return { id: existing.id };
+      const id = `u${rows.size + 1}`;
+      rows.set(id, { id, status: "pending", attempts: 0, ...create } as Row);
+      return { id };
+    },
+    createMany: async ({ data }: { data: Record<string, unknown> }) => {
+      if ([...rows.values()].some((row) => row.dedupeKey === data.dedupeKey)) return { count: 0 };
+      const id = `u${rows.size + 1}`;
+      rows.set(id, { id, status: "pending", attempts: 0, ...data } as Row);
+      return { count: 1 };
+    },
+    deleteMany: async ({ where }: { where: Record<string, unknown> }) => {
+      calls.push({ kind: "deleteMany", where });
+      return { count: 3 };
     },
   },
   ticketMessage: {
@@ -57,14 +108,94 @@ const client = {
   $transaction: async (fn: (tx: typeof client) => Promise<unknown>) => fn(client),
 };
 
-mock.module("../db", () => ({ ...realDb, db: () => client }));
+mock.module("../db", () => ({ ...realDb, db: () => { if (failDbResolution) throw new Error("db resolved"); return client; } }));
 afterAll(() => mock.restore());
 
-const { ackOutbox, failOutbox } = await import("./outbox-data");
+const { ackOutbox, claimOutbox, cleanupBotOutbox, enqueue, enqueueChannelInvite, enqueueChannelPost, enqueueTicketResolved, failOutbox } = await import("./outbox-data");
 
 beforeEach(() => {
   rows = new Map();
   calls = [];
+  failWrites = false;
+  failDbResolution = false;
+  eligiblePerson = null;
+  fulfiller = null;
+  ticketState = null;
+  eligibilityReadFails = false;
+});
+
+const NOW = new Date("2026-12-07T10:00:00.000Z");
+const dm = (id: string): Row => ({ id, status: "pending", attempts: 0, dedupeKey: `d-${id}`, kind: "notice:kudos", slackId: "U12345678", text: "hi", href: null });
+
+// A limiter that answers the given verdict and records who it was asked about and who was given a slot back.
+function fakeLimiter(verdict: { ok: true } | { ok: false; resetAt: Date }, onTake?: () => void) {
+  const taken: string[] = [];
+  const given: string[] = [];
+  const limiter: DmLimiter = {
+    async take(slackId) {
+      onTake?.();
+      taken.push(slackId);
+      return verdict;
+    },
+    async giveBack(slackId) {
+      given.push(slackId);
+    },
+  };
+  return { limiter, taken, given };
+}
+
+describe("claimOutbox limits", () => {
+  test("a direct message over its limit waits until the window resets, and is not dropped or failed", async () => {
+    const resetAt = new Date("2026-12-07T10:01:00.000Z");
+    rows.set("r1", dm("r1"));
+    const { limiter, taken } = fakeLimiter({ ok: false, resetAt });
+    expect(await claimOutbox(NOW, limiter)).toEqual([]);
+    expect(taken).toEqual(["U12345678"]);
+    const row = rows.get("r1");
+    expect(row?.status).toBe("pending");
+    expect(row?.attempts).toBe(0);
+    expect(row?.nextAttemptAt).toEqual(resetAt);
+  });
+
+  test("a direct message with a slot is claimed and leased for two minutes", async () => {
+    rows.set("r1", dm("r1"));
+    const { limiter, given } = fakeLimiter({ ok: true });
+    expect((await claimOutbox(NOW, limiter)).map((item) => item.id)).toEqual(["r1"]);
+    expect(rows.get("r1")?.nextAttemptAt?.getTime()).toBe(NOW.getTime() + 120_000);
+    expect(given).toEqual([]);
+  });
+
+  test("when another poll wins the claim, the slot is given back", async () => {
+    rows.set("r1", dm("r1"));
+    const { limiter, given } = fakeLimiter({ ok: true }, () => {
+      const row = rows.get("r1");
+      if (row) row.status = "sent";
+    });
+    expect(await claimOutbox(NOW, limiter)).toEqual([]);
+    expect(given).toEqual(["U12345678"]);
+  });
+
+  test("ticket replies, retired rows and channel posts never take a direct-message slot", async () => {
+    rows.set("t", { ...dm("t"), kind: "ticket-reply:T1" });
+    rows.set("a", { ...dm("a"), kind: "announcement" });
+    rows.set("c", { ...dm("c"), kind: "channel-post:code-host" });
+    const { limiter, taken } = fakeLimiter({ ok: false, resetAt: NOW });
+    expect((await claimOutbox(NOW, limiter)).map((item) => item.id).sort()).toEqual(["a", "c", "t"]);
+    expect(taken).toEqual([]);
+  });
+
+  test("with no limiter (LOADOUT_BOT_DM_LIMITS is off) direct messages are claimed as before", async () => {
+    rows.set("r1", dm("r1"));
+    expect((await claimOutbox(NOW, null)).map((item) => item.id)).toEqual(["r1"]);
+  });
+});
+
+describe("enqueueChannelPost", () => {
+  test("is refused for anything that is not a channel id, and writes nothing", async () => {
+    const result = await enqueueChannelPost({ topic: "code-host", channelId: "U0123456789", text: "x", href: null, dedupeKey: "k" });
+    expect(result.ok).toBe(false);
+    expect(calls).toEqual([]);
+  });
 });
 
 describe("ackOutbox", () => {
@@ -79,7 +210,7 @@ describe("ackOutbox", () => {
     expect(await ackOutbox("o1", null)).toEqual({ ok: true });
     const writes = calls.filter((c) => c.kind === "updateMany");
     expect(writes).toHaveLength(1);
-    expect(writes[0].where).toEqual({ id: "o1", status: { not: "sent" } });
+    expect(writes[0].where).toEqual({ id: "o1", status: { notIn: ["sent", "cancelled"] } });
     expect(writes[0].data).toMatchObject({ status: "sent", attempts: { increment: 1 } });
     expect(calls.some((c) => c.kind === "update")).toBe(false);
     expect(rows.get("o1")).toMatchObject({ status: "sent", attempts: 2 });
@@ -163,4 +294,151 @@ describe("failOutbox", () => {
     expect(await failOutbox("missing", "boom", true, now)).toEqual({ ok: false, code: "not_found" });
     expect(calls).toEqual([]);
   });
+});
+
+describe("enqueueTicketResolved", () => {
+  const ticket = { id: "t1", channelId: "C12345678", messageTs: "1765100000.000100" };
+  const closedAt = new Date(1765100500000);
+  const original = process.env.LOADOUT_TICKET_THREAD_SYNC;
+
+  beforeEach(() => {
+    process.env.LOADOUT_TICKET_THREAD_SYNC = "on";
+  });
+  afterAll(() => {
+    if (original === undefined) delete process.env.LOADOUT_TICKET_THREAD_SYNC;
+    else process.env.LOADOUT_TICKET_THREAD_SYNC = original;
+  });
+
+  test("queues the resolved line in the ticket's thread, keyed by the closing time", async () => {
+    await enqueueTicketResolved(ticket, "U12345678", closedAt, client);
+    expect([...rows.values()]).toEqual([
+      expect.objectContaining({
+        kind: "ticket-resolved:t1",
+        slackId: "C12345678",
+        text: "U12345678",
+        href: "1765100000.000100",
+        dedupeKey: "ticket-resolved:t1:1765100500000",
+      }),
+    ]);
+  });
+
+  test("a resolver who is not a person reads as resolved", async () => {
+    await enqueueTicketResolved(ticket, "sample", closedAt, client);
+    expect([...rows.values()][0]?.text).toBe("resolved");
+  });
+
+  test("with the switch off, nothing is queued", async () => {
+    delete process.env.LOADOUT_TICKET_THREAD_SYNC;
+    await enqueueTicketResolved(ticket, "U12345678", closedAt, client);
+    expect(rows.size).toBe(0);
+  });
+
+  test("a failed write is logged and never thrown, so the resolve still stands", async () => {
+    failWrites = true;
+    await expect(enqueueTicketResolved(ticket, "U12345678", closedAt, client)).resolves.toBeUndefined();
+    expect(rows.size).toBe(0);
+  });
+});
+
+describe("enqueueChannelInvite", () => {
+  test("writes one invite per person and channel, with the text invite and no href", async () => {
+    await enqueueChannelInvite("main", "p1", "U12345678", { client });
+    await enqueueChannelInvite("main", "p1", "U12345678", { client });
+    expect([...rows.values()]).toEqual([
+      expect.objectContaining({ kind: "channel-invite:main", slackId: "U12345678", text: "invite", href: null, dedupeKey: "channel-invite:main:p1" }),
+    ]);
+  });
+});
+
+describe("cleanupBotOutbox", () => {
+  test("deletes sent rows older than seven days and never a channel invite; failed rows are not in the sweep", async () => {
+    const count = await cleanupBotOutbox(NOW);
+    expect(count).toBe(3);
+    expect(calls).toEqual([
+      {
+        kind: "deleteMany",
+        where: {
+          status: "sent",
+          sentAt: { lt: new Date("2026-11-30T10:00:00.000Z") },
+          NOT: { kind: { startsWith: "channel-invite:" } },
+        },
+      },
+    ]);
+  });
+});
+
+describe("claim-time eligibility", () => {
+  const invite = { ...dm("invite"), kind: "channel-invite:main", dedupeKey: "channel-invite:main:p1" };
+  const alert = { ...dm("alert"), kind: "notice:order-alert", dedupeKey: "notice:order-alert:ord:f1" };
+  const person = { id: "p1", slackId: "U12345678", bannedAt: null };
+
+  test.each([null, { ...person, bannedAt: NOW }, { ...person, slackId: "U00000009" }])(
+    "cancels an invite when its original recipient is ineligible (%j)", async (recipient) => {
+      eligiblePerson = recipient;
+      rows.set(invite.id, { ...invite });
+      expect(await claimOutbox(NOW, null)).toEqual([]);
+      expect(rows.get(invite.id)).toMatchObject({ status: "cancelled", attempts: 0 });
+      expect(await failOutbox(invite.id, "timeout", false, NOW)).toEqual({ ok: true, status: "cancelled" });
+      await ackOutbox(invite.id, null, NOW);
+      expect(rows.get(invite.id)?.status).toBe("cancelled");
+    },
+  );
+
+  test.each([
+    null,
+    { personId: "f1", alertsOn: false, person },
+    { personId: "f1", alertsOn: true, person: { ...person, bannedAt: NOW } },
+    { personId: "f1", alertsOn: true, person: { ...person, slackId: "U00000009" } },
+  ])("cancels an ineligible order alert before spending a DM slot (%j)", async (recipient) => {
+    fulfiller = recipient;
+    rows.set(alert.id, { ...alert });
+    const { limiter, taken } = fakeLimiter({ ok: true });
+    expect(await claimOutbox(NOW, limiter)).toEqual([]);
+    expect(taken).toEqual([]);
+    expect(rows.get(alert.id)).toMatchObject({ status: "cancelled", attempts: 0 });
+  });
+
+  test("claims only the current closure and preserves the bot item shape", async () => {
+    const kind = "ticket-resolved:t1";
+    rows.set("old", { ...dm("old"), kind, dedupeKey: `${kind}:${NOW.getTime() - 5000}` });
+    rows.set("new", { ...dm("new"), kind, dedupeKey: `${kind}:${NOW.getTime()}` });
+    ticketState = { status: "closed", closedAt: NOW };
+    expect(await claimOutbox(NOW, null)).toEqual([{ id: "new", kind, slackId: "U12345678", text: "hi", href: null }]);
+    expect(rows.get("old")?.status).toBe("cancelled");
+  });
+
+  test("cancels a resolve for a reopened ticket", async () => {
+    const kind = "ticket-resolved:t1";
+    rows.set("reopened", { ...dm("reopened"), kind, dedupeKey: `${kind}:${NOW.getTime()}` });
+    ticketState = { status: "open", closedAt: null };
+    expect(await claimOutbox(NOW, null)).toEqual([]);
+    expect(rows.get("reopened")?.status).toBe("cancelled");
+  });
+
+  test("an eligibility read failure leaves the row pending and does not stop the batch", async () => {
+    eligibilityReadFails = true;
+    eligiblePerson = person;
+    rows.set(invite.id, { ...invite });
+    rows.set("other", dm("other"));
+    expect((await claimOutbox(NOW, null)).map((item) => item.id)).toEqual(["other"]);
+    expect(rows.get(invite.id)).toMatchObject({ status: "pending", attempts: 0 });
+    eligibilityReadFails = false;
+    expect((await claimOutbox(NOW, null)).map((item) => item.id)).toEqual(["invite"]);
+  });
+
+  test("a failed order-alert send is final on its first report", async () => {
+    fulfiller = { personId: "f1", alertsOn: true, person };
+    rows.set(alert.id, { ...alert });
+    expect((await claimOutbox(NOW, null)).map((item) => item.id)).toEqual([alert.id]);
+    expect(await failOutbox(alert.id, "timeout", false, NOW)).toEqual({ ok: true, status: "failed" });
+    expect(rows.get(alert.id)).toMatchObject({ status: "failed", attempts: 1 });
+  });
+});
+
+test("invalid enqueue inputs are refused before resolving the default database", async () => {
+  failDbResolution = true;
+  await expect(enqueue({ kind: "notice:kudos", slackId: "U12345678", text: "hi", href: "https://example.com", dedupeKey: "x" }))
+    .resolves.toMatchObject({ ok: false });
+  await expect(enqueueChannelPost({ topic: "shop", channelId: "U12345678", text: "hi", href: null, dedupeKey: "x" }))
+    .resolves.toMatchObject({ ok: false });
 });

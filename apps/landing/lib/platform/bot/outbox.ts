@@ -15,7 +15,18 @@
 //   ticketReplyKind(ticketId) -> string        "ticket-reply:<ticketId>"
 //   ticketReplyDedupe(ticketId, messageId) -> string
 //   messageIdFromDedupe(dedupeKey) -> string | null    the TicketMessage id of a ticket reply, or null
+//   isDirectMessageKind(kind) -> boolean               true for every kind the bot sends as a DM (excludes thread replies, channel posts and retired rows)
+//   dmLimitsOn(env?) -> boolean                        LOADOUT_BOT_DM_LIMITS is exactly "on"
+//   dmWindows(slackId) -> DmWindow[]                   the three windows a direct message takes a slot in: all a minute, this person a minute, all a day
+//   DM_RECIPIENT_PER_MINUTE = 5, DM_GLOBAL_PER_MINUTE = 60, DM_DAILY = 1000
+//   ticketResolvedKind(ticketId) -> string                  "ticket-resolved:<ticketId>", the thread gets a resolved line
+//   ticketResolvedDedupe(ticketId, closedAtMs) -> string    one item per resolve (the closing time is part of the key)
+//   resolverText(slackId) -> string                         the resolver's Slack id, or "resolved" when it is not a person's id
+//   ticketThreadSyncOn(env?) -> boolean                     LOADOUT_TICKET_THREAD_SYNC is exactly "on"
+//   OUTBOX_SENT_KEEP_MS = 7 days; sentRowsCutoff(now) -> Date    sent rows older than the cutoff are swept (outbox-data.ts)
 import type { Check } from "./auth";
+import { CHANNEL_INVITE_PREFIX } from "./channel-invites";
+import { CHANNEL_POST_PREFIX } from "./channel-posts";
 import { clipText } from "./tickets";
 
 export const OUTBOX_TEXT_MAX = 600;
@@ -69,4 +80,61 @@ export function ticketReplyDedupe(ticketId: string, messageId: string): string {
 export function messageIdFromDedupe(dedupeKey: string): string | null {
   const match = /^ticket-reply:[^:]+:(.+)$/.exec(dedupeKey);
   return match ? match[1] : null;
+}
+
+export function ticketResolvedKind(ticketId: string): string {
+  return `ticket-resolved:${ticketId}`;
+}
+
+export function ticketResolvedDedupe(ticketId: string, closedAtMs: number): string {
+  return `ticket-resolved:${ticketId}:${closedAtMs}`;
+}
+
+const PERSON_ID = /^[UW][A-Z0-9]{8,20}$/;
+
+// The bot names the resolver in the thread. Anything that is not a person's Slack id (a sample id, an empty one) reads "resolved".
+export function resolverText(slackId: string): string {
+  return PERSON_ID.test(slackId) ? slackId : "resolved";
+}
+
+export function ticketThreadSyncOn(env: Record<string, string | undefined> = process.env): boolean {
+  return env.LOADOUT_TICKET_THREAD_SYNC === "on";
+}
+
+// Direct message limits (the relay). Off unless LOADOUT_BOT_DM_LIMITS is exactly "on". A message over a limit waits in the outbox
+// until its window resets; it is never dropped or failed for the limit.
+export const DM_RECIPIENT_PER_MINUTE = 5;
+export const DM_GLOBAL_PER_MINUTE = 60;
+export const DM_DAILY = 1000;
+const MINUTE_MS = 60_000;
+const DAY_MS = 86_400_000;
+export const OUTBOX_SENT_KEEP_MS = 7 * DAY_MS;
+
+export function sentRowsCutoff(now: Date): Date {
+  return new Date(now.getTime() - OUTBOX_SENT_KEEP_MS);
+}
+
+export type DmWindow = { key: string; limit: number; windowMs: number };
+
+// The kinds the bot does not send as a direct message: a thread reply, a resolved line, a channel post and a channel invite.
+const NON_DM_PREFIXES: readonly string[] = ["ticket-reply:", "ticket-resolved:", CHANNEL_POST_PREFIX, CHANNEL_INVITE_PREFIX];
+
+// The bot routes a ticket reply and a resolved line to the ticket's thread, a channel post to
+// its channel and an invite to its invite call. Every other kind is a direct message.
+export function isDirectMessageKind(kind: string): boolean {
+  // Historical community posts are claimed without spending a DM slot so the bot can reject them.
+  return kind !== "announcement" && !NON_DM_PREFIXES.some((prefix) => kind.startsWith(prefix));
+}
+
+export function dmLimitsOn(env: Record<string, string | undefined> = process.env): boolean {
+  return env.LOADOUT_BOT_DM_LIMITS === "on";
+}
+
+// In the order they are checked: everything in a minute, this recipient in a minute, everything in a day.
+export function dmWindows(slackId: string): DmWindow[] {
+  return [
+    { key: "outbox-dm:all:minute", limit: DM_GLOBAL_PER_MINUTE, windowMs: MINUTE_MS },
+    { key: `outbox-dm:to:${slackId}:minute`, limit: DM_RECIPIENT_PER_MINUTE, windowMs: MINUTE_MS },
+    { key: "outbox-dm:all:day", limit: DM_DAILY, windowMs: DAY_MS },
+  ];
 }

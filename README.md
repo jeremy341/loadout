@@ -24,7 +24,7 @@ Open <http://localhost:3000>. The homepage and Docs work without platform creden
 | Path | Contents |
 | --- | --- |
 | `apps/landing` | Next.js public site and Docs, plus the staging participant dashboard at `/dashboard` and the staff reviewer desk at `/reviewer` |
-| [`apps/bot`](apps/bot/README.md) | Staging Slack bot |
+| [`apps/bot`](apps/bot/README.md) | Staging Slack bot for help tickets, commands and platform delivery |
 | `content/docs/` | Public Docs Markdown; this folder is indexed by the site's Docs search |
 | [`plans/`](plans/00-index.md) | Working plans, policy owners, and status |
 | [`docs/`](docs/README.md) | Contributor workflow, design, operations, and source audit notes |

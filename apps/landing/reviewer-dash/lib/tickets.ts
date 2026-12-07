@@ -4,9 +4,10 @@
 //
 // Sample fallback: only in NODE_ENV=development and only while the Ticket table is empty, the page shows the sample tickets
 // (sample/ops.ts) so it is not blank. Production never reads them, and a reply or resolve in that mode changes only the sample store.
+import type { PrismaClient } from "@/lib/generated/prisma/client";
 import { recordAudit } from "@/lib/platform/audit";
 import { db } from "@/lib/platform/db";
-import { enqueueThreadReply } from "@/lib/platform/bot/outbox-data";
+import { enqueueThreadReply, enqueueTicketResolved } from "@/lib/platform/bot/outbox-data";
 import { dayBuckets, resolverRows, statusChange, type ActivityPoint, type ResolverRow, type TicketRecord } from "@/lib/platform/bot/tickets";
 import { opsStore, type PixlThreadMessage, type PixlTicket } from "./sample/ops";
 
@@ -44,14 +45,14 @@ function pixlTicket(row: TicketRecord): PixlTicket {
   };
 }
 
-async function sampleMode(): Promise<boolean> {
+async function sampleMode(client: PrismaClient = db()): Promise<boolean> {
   if (process.env.NODE_ENV !== "development") return false;
-  return (await db().ticket.count()) === 0;
+  return (await client.ticket.count()) === 0;
 }
 
 // The oldest ticket with this message time. The dashboard keys tickets by message time alone, so the first match wins.
-function byTs(ts: string) {
-  return db().ticket.findFirst({ where: { messageTs: ts }, orderBy: { createdAt: "asc" } });
+function byTs(ts: string, client: PrismaClient = db()) {
+  return client.ticket.findFirst({ where: { messageTs: ts }, orderBy: { createdAt: "asc" } });
 }
 
 export async function countOpenTickets(): Promise<number> {
@@ -176,16 +177,23 @@ export interface ResolveResult {
 
 export const PIXO_OFFLINE_RESOLVE_NOTICE = "Sample data. Nothing was saved.";
 
-export async function resolveTicketFromDash(ts: string, actor: { slackId: string; username: string }): Promise<ResolveResult> {
+export async function resolveTicketFromDash(
+  ts: string,
+  actor: { slackId: string; username: string },
+  client?: PrismaClient,
+): Promise<ResolveResult> {
   if (!isValidTicketTs(ts)) return { ok: false, error: "Invalid ticket id." };
-  if (await sampleMode()) return sampleResolve(ts, actor);
-  const ticket = await byTs(ts);
+  const c = client ?? db();
+  if (await sampleMode(c)) return sampleResolve(ts, actor);
+  const ticket = await byTs(ts, c);
   if (!ticket) return { ok: false, error: "No ticket found for this message." };
   const change = statusChange(ticket.status, "closed");
   if (change === "none") return { ok: true, alreadyClosed: true };
   const now = new Date();
-  await db().$transaction(async (tx) => {
-    await tx.ticket.update({ where: { id: ticket.id }, data: { status: "closed", closedAt: now, closedBy: actor.slackId } });
+  // The conditional write is the change: a concurrent resolve that closed the row first leaves this one with no row to change.
+  const closed = await c.$transaction(async (tx) => {
+    const won = await tx.ticket.updateMany({ where: { id: ticket.id, status: ticket.status }, data: { status: "closed", closedAt: now, closedBy: actor.slackId } });
+    if (won.count === 0) return false;
     await recordAudit(tx, {
       actorId: `slack:${actor.slackId}`,
       action: "bot.ticket.close",
@@ -193,7 +201,11 @@ export async function resolveTicketFromDash(ts: string, actor: { slackId: string
       targetId: ticket.id,
       reason: "Ticket resolved from the reviewer Tickets page",
     });
+    return true;
   });
+  if (!closed) return { ok: true, alreadyClosed: true };
+  // After the commit, and only for a real open-to-closed change. It never fails the resolve.
+  await enqueueTicketResolved(ticket, actor.slackId, now, c);
   return { ok: true };
 }
 

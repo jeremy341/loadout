@@ -20,6 +20,7 @@ import {
   type NotificationKind,
   pageOf,
   PAGE_SIZE,
+  NOTIFICATION_KINDS,
   parseCursor,
   prefsView,
   retentionCutoff,
@@ -63,7 +64,7 @@ export async function notify(personId: string, rawKind: NotificationKind, draft:
 export async function listNotifications(personId: string, rawCursor?: unknown): Promise<NotificationPage> {
   const cursor = parseCursor(rawCursor);
   const rows = await db().notification.findMany({
-    where: { personId },
+    where: { personId, kind: { in: [...NOTIFICATION_KINDS] } },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: PAGE_SIZE + 1,
     ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
@@ -85,7 +86,7 @@ export async function listNotifications(personId: string, rawCursor?: unknown): 
 }
 
 export async function unreadCount(personId: string): Promise<number> {
-  return db().notification.count({ where: { personId, readAt: null } });
+  return db().notification.count({ where: { personId, readAt: null, kind: { in: [...NOTIFICATION_KINDS] } } });
 }
 
 export async function markRead(personId: string, rawIds: unknown): Promise<WriteResult> {

@@ -24,6 +24,7 @@ import { checkReason, recordAudit } from "./audit";
 import { db } from "./db";
 import { checkLedgerEntry, clawbackPlan } from "./ledger";
 import { PARKED_STATUS } from "./review";
+import { announceApproval, announcesVerdict } from "./review-posts";
 import { loadDeskShip, minutesOf, type DeskShip } from "./review-data";
 import {
   mayAddNote,
@@ -485,6 +486,7 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
       await audit(tx, { actorId: actor.id, action: "review.ban", ship, reason: note, before, after: { ...base, verdict: "banned", status: "banned" } });
     });
     refresh(ship);
+    if (announcesVerdict(kind, { final, reroute })) await announceApproval({ id: ship.id, title: ship.title, ownerId: ship.owner.id }, now);
     const message =
       reroute ? "Saved. The ban proposal was overturned and the ship is back in the second pass."
       : kind === "approve" ? (final ? "Saved. Approved, and the Ore is confirmed." : "Saved. Parked until Robert's fraud score clears it. The Ore stays pending.")

@@ -1,159 +1,32 @@
-// The real SiteClient: service-key calls to the site's /api/internal/bot routes (spec section 9).
-// API: createSiteClient({ baseUrl, serviceKey, fetch?, timeoutMs?, retryDelayMs? }) -> SiteClient.
-// Every call sends x-loadout-service-key, has an 8 s timeout that covers reading the body, and sends JSON.
-// A GET is retried once on a network error, a timeout or a 5xx. Writes are never retried.
+// The real SiteClient: service-key calls to the site's /api/internal/bot routes (spec section 9). The HTTP rules (key,
+// timeout, retries, errors) are in transport.ts. API: createSiteClient({ baseUrl, serviceKey, fetch?, timeoutMs?, retryDelayMs? })
+// -> SiteClient.
 // Lookups that can legitimately miss (404) resolve to null. Every other failure throws SiteError(code, status).
 import {
-  SiteError,
+  type DailySummary,
   type JobKind,
   type JobRow,
+  type MemoryFact,
+  type MemoryView,
   type OutboxItem,
   type PersonView,
-  type QaRow,
+  type ServerFact,
   type ShipView,
   type SiteClient,
+  type StyleNotes,
   type TicketRow,
+  type TicketStats,
+  SiteError,
 } from "../types";
+import { createTransport, type Transport, type TransportOptions } from "./transport";
 
-export type SiteClientOptions = {
-  baseUrl: string;
-  serviceKey: string;
-  fetch?: typeof fetch;
-  timeoutMs?: number;
-  retryDelayMs?: number;
-};
+export type SiteClientOptions = TransportOptions;
 
-type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
-type Sent = { status: number; text: string };
+const enc = (id: string) => encodeURIComponent(id);
 
-const SHORT_CODE = /^[a-z_]{2,40}$/;
-const STATUS_CODES: Record<number, string> = {
-  400: "bad_request",
-  401: "unauthorized",
-  403: "forbidden",
-  404: "not_found",
-  409: "conflict",
-  422: "invalid",
-  429: "rate_limited",
-};
+type TicketCalls = Pick<SiteClient, "createTicket" | "getTicket" | "findTicketByMessage" | "updateTicket" | "addTicketMessage" | "listOpenTickets" | "similarTicket">;
 
-export function createSiteClient(options: SiteClientOptions): SiteClient {
-  const root = `${options.baseUrl.replace(/\/+$/, "")}/api/internal/bot/`;
-  const doFetch = options.fetch ?? fetch;
-  const timeoutMs = options.timeoutMs ?? 8000;
-  const retryDelayMs = options.retryDelayMs ?? 300;
-
-  const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
-
-  // One HTTP exchange with the timeout. Network failures and timeouts become SiteError codes.
-  async function attemptOnce(method: Method, url: string, body: unknown): Promise<Sent> {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
-    try {
-      const headers: Record<string, string> = {
-        "x-loadout-service-key": options.serviceKey,
-        accept: "application/json",
-      };
-      if (body !== undefined) headers["content-type"] = "application/json";
-      const res = await doFetch(url, {
-        method,
-        headers,
-        body: body === undefined ? undefined : JSON.stringify(body),
-        signal: controller.signal,
-      });
-      return { status: res.status, text: await res.text() };
-    } catch {
-      throw new SiteError(controller.signal.aborted ? "timeout" : "network", 0);
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-
-  // Applies the GET-only retry. Returns the last response even when it is a 5xx, so the caller maps it.
-  async function send(method: Method, url: string, body: unknown): Promise<Sent> {
-    const maxAttempts = method === "GET" ? 2 : 1;
-    let lastError: SiteError | undefined;
-    for (let attempt = 0; attempt < maxAttempts; attempt++) {
-      if (attempt > 0) await sleep(retryDelayMs);
-      try {
-        const sent = await attemptOnce(method, url, body);
-        if (sent.status >= 500 && attempt + 1 < maxAttempts) continue;
-        return sent;
-      } catch (err) {
-        if (!(err instanceof SiteError)) throw err;
-        lastError = err;
-      }
-    }
-    throw lastError ?? new SiteError("network", 0);
-  }
-
-  function errorCode(status: number, text: string): string {
-    try {
-      const body = JSON.parse(text) as { error?: unknown };
-      if (typeof body.error === "string" && SHORT_CODE.test(body.error)) return body.error;
-    } catch {
-      // Not JSON: fall through to the status mapping.
-    }
-    return STATUS_CODES[status] ?? (status >= 500 ? "server_error" : `http_${status}`);
-  }
-
-  function url(path: string, query?: Record<string, string | undefined>): string {
-    const search = new URLSearchParams();
-    for (const [key, value] of Object.entries(query ?? {})) {
-      if (value !== undefined) search.set(key, value);
-    }
-    const qs = search.toString();
-    return `${root}${path}${qs ? `?${qs}` : ""}`;
-  }
-
-  // Runs a request and returns the parsed body. 404 throws unless the caller asks for a lookup (see lookup).
-  async function call<T>(
-    method: Method,
-    path: string,
-    opts: { query?: Record<string, string | undefined>; body?: unknown } = {},
-  ): Promise<T> {
-    const sent = await send(method, url(path, opts.query), opts.body);
-    if (sent.status >= 400) throw new SiteError(errorCode(sent.status, sent.text), sent.status);
-    if (sent.text.trim() === "") return undefined as T;
-    try {
-      // The site contract in types.ts defines the shape; this is the single cast at the boundary.
-      return JSON.parse(sent.text) as T;
-    } catch {
-      throw new SiteError("bad_response", sent.status);
-    }
-  }
-
-  // The site wraps every answer in one named field ({ ticket }, { ship }, { qa }); `key` names it. A 404 or null field is "not found".
-  async function lookup<T>(path: string, query: Record<string, string | undefined> | undefined, key: string): Promise<T | null> {
-    const sent = await send("GET", url(path, query), undefined);
-    if (sent.status === 404) return null;
-    if (sent.status >= 400) throw new SiteError(errorCode(sent.status, sent.text), sent.status);
-    if (sent.text.trim() === "") return null;
-    try {
-      const body = JSON.parse(sent.text) as Record<string, unknown> | null;
-      const value = body?.[key];
-      return value === undefined || value === null ? null : (value as T);
-    } catch {
-      throw new SiteError("bad_response", sent.status);
-    }
-  }
-
-  // Pulls one named field out of an answer, failing loudly when it is missing.
-  function field<T>(value: unknown, key: string): T {
-    const inner = (value as Record<string, unknown> | null | undefined)?.[key];
-    if (inner === undefined) throw new SiteError("bad_response", 200);
-    return inner as T;
-  }
-
-  // Lists must be arrays. A non-array reply is a contract break, so it fails loudly instead of looking empty.
-  async function list<T>(path: string, key: string, query?: Record<string, string | undefined>): Promise<T[]> {
-    const value = field<unknown>(await call<unknown>("GET", path, { query }), key);
-    if (!Array.isArray(value)) throw new SiteError("bad_response", 200);
-    return value as T[];
-  }
-
-  const enc = (id: string) => encodeURIComponent(id);
-
+function ticketCalls({ call, lookup, list, field }: Transport): TicketCalls {
   return {
     createTicket: async (input) => {
       const body = await call<{ ticket: TicketRow; linked: boolean }>("POST", "tickets", { body: input });
@@ -167,20 +40,32 @@ export function createSiteClient(options: SiteClientOptions): SiteClient {
     },
     listOpenTickets: () => list<TicketRow>("tickets/open", "tickets"),
     similarTicket: (text) =>
-      lookup<{ id: string; title: string | null; url: string }>("tickets/similar", { text }, "ticket"),
+      lookup<{ id: string; title: string | null; url: string }>("tickets/similar", undefined, "ticket", { text }),
+  };
+}
 
+type PeopleCalls = Pick<SiteClient, "listHelpers" | "addHelper" | "removeHelper" | "person" | "lastShip" | "approvedShips">;
+
+function peopleCalls({ call, lookup, list }: Transport): PeopleCalls {
+  return {
     listHelpers: () => list<string>("helpers", "helpers"),
     addHelper: async (adminSlackId, slackId) => {
       await call<unknown>("POST", "helpers", { body: { slackId, adminSlackId } });
     },
     removeHelper: async (adminSlackId, slackId) => {
-      await call<unknown>("DELETE", `helpers/${enc(slackId)}`, { body: { adminSlackId } });
+      // The platform reads the admin id from the query on this route, because DELETE bodies are unreliable.
+      await call<unknown>("DELETE", `helpers/${enc(slackId)}`, { query: { adminSlackId } });
     },
-
     person: (slackId) => call<PersonView>("GET", "person", { query: { slackId } }),
     lastShip: (slackId) => lookup<ShipView>("ships/last", { slackId }, "ship"),
     approvedShips: (slackId) => list<ShipView>("ships/approved", "ships", { slackId }),
+  };
+}
 
+type OutboxCalls = Pick<SiteClient, "outbox" | "ackOutbox" | "failOutbox">;
+
+function outboxCalls({ call, list }: Transport): OutboxCalls {
+  return {
     outbox: () => list<OutboxItem>("outbox", "items"),
     ackOutbox: async (id) => {
       await call<unknown>("POST", `outbox/${enc(id)}/ack`);
@@ -188,12 +73,34 @@ export function createSiteClient(options: SiteClientOptions): SiteClient {
     failOutbox: async (id, code, final) => {
       await call<unknown>("POST", `outbox/${enc(id)}/fail`, { body: { code, final } });
     },
+  };
+}
 
-    qaGet: (question) => lookup<QaRow>("qa", { q: question }, "qa"),
-    qaPut: async (row) => {
-      await call<unknown>("PUT", "qa", { body: row });
+type FulfillerCalls = Pick<SiteClient, "fulfillerAlert" | "setFulfillerAlert">;
+
+// Both flags must be a boolean, or the whole answer is refused.
+function parseFulfiller(value: unknown): { fulfiller: boolean; on: boolean } {
+  const v = value as Partial<Record<"fulfiller" | "on", unknown>> | null | undefined;
+  if (!v || typeof v.fulfiller !== "boolean" || typeof v.on !== "boolean") throw new SiteError("bad_response", 200);
+  return { fulfiller: v.fulfiller, on: v.on };
+}
+
+function fulfillerCalls({ call }: Transport): FulfillerCalls {
+  return {
+    fulfillerAlert: async (slackId) => parseFulfiller(await call<unknown>("GET", "fulfiller-alerts", { query: { slackId } })),
+    // The site answers the setting it now holds. A reply that is not a fulfiller, or that is not the setting asked for, is a contract break.
+    setFulfillerAlert: async (slackId, on) => {
+      const parsed = parseFulfiller(await call<unknown>("PUT", "fulfiller-alerts", { body: { slackId, on } }));
+      if (!parsed.fulfiller || parsed.on !== on) throw new SiteError("bad_response", 200);
+      return { on: parsed.on };
     },
+  };
+}
 
+type JobCalls = Pick<SiteClient, "listJobs" | "createJob" | "finishJob" | "countJobs">;
+
+function jobCalls({ call, list, field }: Transport): JobCalls {
+  return {
     listJobs: () => list<JobRow>("jobs", "jobs"),
     createJob: async (input) => field<JobRow>(await call<unknown>("POST", "jobs", { body: input }), "job"),
     finishJob: async (id) => {
@@ -204,5 +111,144 @@ export function createSiteClient(options: SiteClientOptions): SiteClient {
       const jobs = await list<JobRow>("jobs", "jobs");
       return jobs.filter((job) => job.ownerSlackId === ownerSlackId && job.kind === kind).length;
     },
+  };
+}
+
+type StatsCalls = Pick<SiteClient, "ticketStats" | "recordAudit">;
+
+const isCount = (n: unknown): n is number => typeof n === "number" && Number.isSafeInteger(n) && n >= 0;
+
+// Every field is checked. One bad field fails the whole read, so a helper never sees part of the numbers.
+function parseStats(value: unknown): TicketStats {
+  const v = value as Partial<Record<keyof TicketStats, unknown>> | null | undefined;
+  if (!v) throw new SiteError("bad_response", 200);
+  if (!isCount(v.total) || !isCount(v.open)) throw new SiteError("bad_response", 200);
+  if (!isCount(v.resolved) || typeof v.asOf !== "string" || Number.isNaN(Date.parse(v.asOf))) throw new SiteError("bad_response", 200);
+  return { total: v.total, open: v.open, resolved: v.resolved, asOf: v.asOf };
+}
+
+function statsCalls({ call }: Transport): StatsCalls {
+  return {
+    ticketStats: async () => parseStats(await call<unknown>("GET", "tickets/stats")),
+    // Writes are never retried. The site answers { ok: true }; anything else is a contract break.
+    recordAudit: async (entry) => {
+      const body = await call<{ ok?: unknown } | undefined>("POST", "audit", { body: entry });
+      if (body?.ok !== true) throw new SiteError("bad_response", 200);
+    },
+  };
+}
+
+// A write answers { ok: true }. Anything else is a contract break, so it is never read as success.
+function requireOk(body: unknown): void {
+  if ((body as { ok?: unknown } | null | undefined)?.ok !== true) throw new SiteError("bad_response", 200);
+}
+
+// A write that counts what it changed answers { ok: true, <key>: count }.
+function countWrite(body: unknown, key: string): number {
+  requireOk(body);
+  const count = (body as Record<string, unknown>)[key];
+  if (!isCount(count)) throw new SiteError("bad_response", 200);
+  return count;
+}
+
+type ServerFactCalls = Pick<SiteClient, "listServerFacts" | "addServerFact" | "removeServerFact">;
+
+function serverFactCalls({ call, list }: Transport): ServerFactCalls {
+  return {
+    listServerFacts: () => list<ServerFact>("facts", "facts"),
+    addServerFact: async (adminSlackId, text) => {
+      const body = await call<unknown>("POST", "facts", { body: { adminSlackId, text } });
+      requireOk(body);
+      const id = (body as { id?: unknown }).id;
+      if (typeof id !== "string" || id === "") throw new SiteError("bad_response", 200);
+      return { id };
+    },
+    removeServerFact: async (adminSlackId, id) => {
+      requireOk(await call<unknown>("DELETE", "facts", { body: { adminSlackId, id } }));
+    },
+  };
+}
+
+// The memory read: the consent flag and the fact list must both have the right type, or the whole read fails.
+function parseMemory(value: unknown): MemoryView {
+  const v = value as Partial<Record<keyof MemoryView, unknown>> | null | undefined;
+  if (!v || typeof v.optedIn !== "boolean" || !Array.isArray(v.facts)) throw new SiteError("bad_response", 200);
+  return { optedIn: v.optedIn, facts: v.facts as MemoryFact[] };
+}
+
+type MemoryCalls = Pick<SiteClient, "memory" | "setMemoryConsent" | "forgetMemory">;
+
+function memoryCalls({ call }: Transport): MemoryCalls {
+  return {
+    memory: async (slackId, viewerSlackId, reason) => parseMemory(await call<unknown>("GET", "memory", { query: { slackId, viewerSlackId, reason } })),
+    setMemoryConsent: async (slackId, optedIn) => {
+      requireOk(await call<unknown>("POST", "memory/consent", { body: { slackId, optedIn } }));
+    },
+    forgetMemory: async (slackId, id) => ({ removed: countWrite(await call<unknown>("DELETE", "memory", { body: { slackId, id } }), "removed") }),
+  };
+}
+
+// The tone notes: both fields are a string or null, and a set updatedAt is a date.
+function parseStyle(value: unknown): StyleNotes {
+  const v = value as Partial<Record<keyof StyleNotes, unknown>> | null | undefined;
+  const notesOk = v?.notes === null || typeof v?.notes === "string";
+  const stampOk = v?.updatedAt === null || (typeof v?.updatedAt === "string" && !Number.isNaN(Date.parse(v.updatedAt)));
+  if (!v || !notesOk || !stampOk) throw new SiteError("bad_response", 200);
+  return { notes: v.notes as string | null, updatedAt: v.updatedAt as string | null };
+}
+
+type StyleCalls = Pick<SiteClient, "style" | "setStyle" | "clearStyle" | "styleOptOuts" | "setStyleOptOut">;
+
+function styleCalls({ call, list }: Transport): StyleCalls {
+  return {
+    style: async () => parseStyle(await call<unknown>("GET", "style")),
+    setStyle: async (notes) => {
+      requireOk(await call<unknown>("PUT", "style", { body: { notes } }));
+    },
+    clearStyle: async (adminSlackId) => {
+      requireOk(await call<unknown>("DELETE", "style", { body: { adminSlackId } }));
+    },
+    styleOptOuts: () => list<string>("style/optouts", "slackIds"),
+    setStyleOptOut: async (slackId, optedOut) => {
+      requireOk(await call<unknown>("POST", "style/optouts", { body: { slackId, optedOut } }));
+    },
+  };
+}
+
+// A day with no summary answers { summary: null }, which is a real answer. A 404 is not: it throws like any other failure.
+function parseSummary(value: unknown): DailySummary | null {
+  if (value === null) return null;
+  const v = value as Partial<Record<keyof DailySummary, unknown>> | undefined;
+  if (!v || !Array.isArray(v.bullets) || typeof v.createdAt !== "string") throw new SiteError("bad_response", 200);
+  return { bullets: v.bullets as string[], createdAt: v.createdAt };
+}
+
+type SummaryCalls = Pick<SiteClient, "summary" | "putSummary" | "deleteSummaries">;
+
+function summaryCalls({ call, field }: Transport): SummaryCalls {
+  return {
+    summary: async (channelId, day) => parseSummary(field<unknown>(await call<unknown>("GET", "summaries", { query: { channelId, day } }), "summary")),
+    putSummary: async (channelId, day, bullets) => {
+      requireOk(await call<unknown>("PUT", "summaries", { body: { channelId, day, bullets } }));
+    },
+    deleteSummaries: async (adminSlackId, channelId, day) => ({
+      removed: countWrite(await call<unknown>("DELETE", "summaries", { body: { adminSlackId, channelId, day } }), "removed"),
+    }),
+  };
+}
+
+export function createSiteClient(options: SiteClientOptions): SiteClient {
+  const transport = createTransport(options);
+  return {
+    ...ticketCalls(transport),
+    ...peopleCalls(transport),
+    ...outboxCalls(transport),
+    ...fulfillerCalls(transport),
+    ...jobCalls(transport),
+    ...statsCalls(transport),
+    ...serverFactCalls(transport),
+    ...memoryCalls(transport),
+    ...styleCalls(transport),
+    ...summaryCalls(transport),
   };
 }

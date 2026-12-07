@@ -1,6 +1,7 @@
 // Shop orders in the database. Server only (uses the database). The rules are in shop-rules.ts; this file runs them in transactions.
-//   placeOrder({ personId, lines, useRequisition?, region?, approved })  -> PlaceResult
-//   cancelOrder(orderId, personId)                                       buyer: placed only; restocks and refunds the stored total
+//   placeOrder({ personId, lines, useRequisition?, region?, approved })  -> PlaceResult; after the commit, queues the fulfiller order alerts
+//                                                                        (bot/order-alerts-data.ts; off unless LOADOUT_ORDER_ALERTS is "on")
+//   cancelOrder(orderId, personId)                                     buyer: placed only; restocks and refunds the stored total
 //   listOrdersFor(personId) / orderForPerson(personId, id)               the buyer's rows; tracking is on each shipped row
 //   isActivePerson(personId)                                             false for a missing or banned person
 //
@@ -31,6 +32,7 @@
 // quantity) that must match exactly one row. An order number that collides with a concurrent insert fails the unique index; the
 // transaction is retried, and nothing from it is kept.
 import type { Prisma } from "../generated/prisma/client";
+import { queueOrderAlerts } from "./bot/order-alerts-data";
 import { checkReason, recordAudit } from "./audit";
 import { db } from "./db";
 import { balances, checkLedgerEntry, type LedgerKind } from "./ledger";
@@ -147,9 +149,16 @@ export async function placeOrder(input: PlaceInput): Promise<PlaceResult> {
   const region = checkRegion(input.region);
   if (!region.ok) return region;
 
+  const result = await placeWithRetries(input, request.value, region.value);
+  // After the commit. The alerts never fail the order: queueOrderAlerts catches its own errors.
+  if (result.ok) await queueOrderAlerts(result.orderId, input.personId);
+  return result;
+}
+
+async function placeWithRetries(input: PlaceInput, lines: readonly MergedLine[], region: string | null): Promise<PlaceResult> {
   for (let attempt = 1; ; attempt += 1) {
     try {
-      const placed = await db().$transaction((tx) => placeInTx(tx, input, request.value, region.value), { timeout: 15_000 });
+      const placed = await db().$transaction((tx) => placeInTx(tx, input, lines, region), { timeout: 15_000 });
       return { ok: true, ...placed };
     } catch (error) {
       if (error instanceof Refused) return { ok: false, refusal: error.refusal };

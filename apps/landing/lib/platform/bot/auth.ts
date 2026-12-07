@@ -13,8 +13,11 @@
 //   optionalWith(raw, check)                   undefined stays undefined, otherwise the check runs
 //   nullableWith(raw, check)                   undefined or null becomes null, otherwise the check runs
 //   checkFields(body, allowed)                 a plain object with no unknown keys
+//   checkPersonSlackId(raw, field), checkChannelSlackId(raw, field)   U or W for a person, C or G for a channel
+//   checkQueryKeys(url, allowed)               a query string with no unknown parameter
 //   queryText(url, name, max, required?)       one query parameter, trimmed
 //   readJson(request, optional?)               at most MAX_BODY_CHARS; invalid JSON is refused
+//   readTextBody(request, spec)                readJson, checkFields, then the required text field, in that order
 //   botJson(id, body, status?), botError(id, status, code, message?), botInvalid(id, message)
 //   requireBot(request, deps?)                 401/403 JSON, or null when the caller may continue
 //   botGuard(request, route, deps?)            requireBot, then the per-route minute limit (429)
@@ -33,6 +36,8 @@ export type Check<T> = { ok: true; value: T } | { ok: false; message: string };
 export type BotAuthDeps = { env?: EnvSource; audit?: ServiceKeyAudit };
 
 const SLACK_ID = /^[CGUBW][A-Z0-9]{8,20}$/;
+const PERSON_ID = /^[UW][A-Z0-9]{8,20}$/;
+const CHANNEL_ID = /^[CG][A-Z0-9]{8,20}$/;
 const SLACK_TS = /^\d{10}\.\d{6}$/;
 const ROUTE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 const CODE = /^[a-z][a-z0-9_]{0,39}$/;
@@ -47,6 +52,24 @@ export function isSlackId(raw: unknown): raw is string {
 
 export function checkSlackId(raw: unknown, field: string): Check<string> {
   return isSlackId(raw) ? { ok: true, value: raw } : fail(`${field} must be a Slack id`);
+}
+
+// A person's Slack id (U or W). The memory, style and admin fields take people only, never a channel.
+export function checkPersonSlackId(raw: unknown, field: string): Check<string> {
+  return typeof raw === "string" && PERSON_ID.test(raw) ? { ok: true, value: raw } : fail(`${field} must be a person's Slack id`);
+}
+
+// A channel's Slack id (C or G). The summaries take channels only.
+export function checkChannelSlackId(raw: unknown, field: string): Check<string> {
+  return typeof raw === "string" && CHANNEL_ID.test(raw) ? { ok: true, value: raw } : fail(`${field} must be a channel's Slack id`);
+}
+
+// A query string with only the named keys, so a misspelt parameter is refused the way a misspelt body field is.
+export function checkQueryKeys(url: URL, allowed: readonly string[]): Check<true> {
+  for (const key of Array.from(new Set(url.searchParams.keys()))) {
+    if (!allowed.includes(key)) return fail(`unknown query parameter: ${key.slice(0, 40)}`);
+  }
+  return { ok: true, value: true };
 }
 
 export function checkSlackTs(raw: unknown, field: string): Check<string> {
@@ -81,8 +104,7 @@ export function checkOptionalText(raw: unknown, field: string, max: number): Che
 }
 
 export function checkOptionalSlackId(raw: unknown, field: string): Check<string | null | undefined> {
-  if (raw === undefined) return { ok: true, value: undefined };
-  if (raw === null) return { ok: true, value: null };
+  if (raw === undefined || raw === null) return { ok: true, value: raw };
   return checkSlackId(raw, field);
 }
 
@@ -92,6 +114,11 @@ export function checkEnum<T extends string>(raw: unknown, field: string, values:
 
 export function checkBool(raw: unknown, field: string): Check<boolean> {
   return typeof raw === "boolean" ? { ok: true, value: raw } : fail(`${field} must be true or false`);
+}
+
+export function isNonEmptyBatch(raw: unknown, max: number): raw is unknown[] {
+  if (!Array.isArray(raw)) return false;
+  return raw.length >= 1 && raw.length <= max;
 }
 
 export function optionalWith<T>(raw: unknown, check: (raw: unknown) => Check<T>): Check<T | undefined> {
@@ -131,6 +158,20 @@ export async function readJson(request: Request, optional = false): Promise<Chec
   } catch {
     return fail("body must be valid JSON");
   }
+}
+
+export type TextBodySpec = { field: string; max: number; others?: readonly string[] };
+export type TextBody = { text: string; fields: Record<string, unknown> };
+
+// A JSON body whose main field is a required text. `others` names the further keys the body may carry; the route checks them.
+export async function readTextBody(request: Request, spec: TextBodySpec): Promise<Check<TextBody>> {
+  const body = await readJson(request);
+  if (!body.ok) return body;
+  const fields = checkFields(body.value, [spec.field, ...(spec.others ?? [])]);
+  if (!fields.ok) return fields;
+  const text = checkText(fields.value[spec.field], spec.field, spec.max, true);
+  if (!text.ok) return text;
+  return { ok: true, value: { text: text.value, fields: fields.value } };
 }
 
 export function botJson(id: string, body: unknown, status = 200): Response {

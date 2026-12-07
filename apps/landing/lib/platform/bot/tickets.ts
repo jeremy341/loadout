@@ -16,8 +16,7 @@
 //   bestSimilar(query, candidates, min?) -> candidate | null      the best similarity at or above min; vague matches are ignored
 //   resolverRows(rows, now) -> ResolverRow[]          helpers ranked by resolved tickets
 //   dayBuckets(created, resolved, today, days?) -> ActivityPoint[]   UTC days, oldest first
-import { tokens } from "./qa";
-
+//   statsFromCounts(groups, asOf) -> TicketStats      total, open and resolved from one grouped count; an unknown status throws
 export const TICKET_TEXT_MAX = 4000;
 export const TITLE_MAX = 100;
 export const AUTO_CLOSE_DAYS = 5;
@@ -67,6 +66,19 @@ export type TicketRow = {
 
 export type ResolverRow = { slackId: string; total: number; last7d: number; last30d: number };
 export type ActivityPoint = { date: string; created: number; resolved: number };
+export type StatusCount = { status: string; count: number };
+export type TicketStats = { total: number; open: number; resolved: number; asOf: string };
+
+// The totals from one grouped count of tickets by status. An unknown status throws, so the caller answers with an error rather
+// than a count that leaves some tickets out. The total is open plus resolved by construction.
+export function statsFromCounts(groups: readonly StatusCount[], asOf: Date): TicketStats {
+  const counts = { open: 0, closed: 0 };
+  for (const group of groups) {
+    if (!isTicketStatus(group.status)) throw new Error("unknown ticket status");
+    counts[group.status] += group.count;
+  }
+  return { total: counts.open + counts.closed, open: counts.open, resolved: counts.closed, asOf: asOf.toISOString() };
+}
 
 export function toTicketRow(row: TicketRecord): TicketRow {
   return {
@@ -122,11 +134,16 @@ export function ticketUrl(id: string): string {
   return `/reviewer/tickets?t=${encodeURIComponent(id)}`;
 }
 
+function ticketWords(text: string): Set<string> {
+  const words = text.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}\s]+/gu, " ").trim().split(/\s+/).filter(Boolean);
+  return new Set(words);
+}
+
 // Shared words over the smaller of the two word sets. A long ticket that mentions a short question's words still scores well,
 // and two words must match at least, so one common word never counts as a match.
 export function similarity(query: string, text: string): number {
-  const left = new Set(tokens(query));
-  const right = new Set(tokens(text));
+  const left = ticketWords(query);
+  const right = ticketWords(text);
   let shared = 0;
   for (const word of left) if (right.has(word)) shared++;
   if (shared < 2) return 0;

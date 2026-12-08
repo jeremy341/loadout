@@ -32,6 +32,7 @@ import { refererClean, refererPath, withNotice } from "../lib/sample/referer";
 import { safeRedirectPath } from "../lib/safeUrl";
 import { allBans, allProposals, banLength, changes, nextModerationId } from "../lib/sample/moderation-data";
 import { content } from "../lib/sample/content-data";
+import { sampleActionRefusal } from "../lib/sample/availability";
 
 const NOT_SAVED = "Sample data. Nothing was saved.";
 const ACCOUNT_READ_ONLY = "A real account's name and email can't be edited from this site.";
@@ -565,11 +566,18 @@ export async function liftBan(formData: FormData): Promise<void> {
   redirect(withNotice(await refererClean(`/players/${userId}`), "ok", "Ban lifted."));
 }
 
+// The Ideas list is a sample-only exercise, so production never acts on it: the result is a visible refusal, not a silent success.
+function refuseProductionIdeaWrite(returnTo: string): void {
+  const message = sampleActionRefusal();
+  if (message) redirect(withNotice(returnTo, "error", message));
+}
+
 export async function banIdea(formData: FormData): Promise<void> {
   const access = await requirePage("owner");
   const ideaId = Number(formData.get("ideaId") ?? 0);
   const reason = String(formData.get("reason") ?? "").trim().slice(0, 1000);
   const returnTo = safeRedirectPath(formData.get("returnTo"), "/ideas");
+  refuseProductionIdeaWrite(returnTo);
   if (!ideaId) return;
   if (!reason) redirect(withNotice(returnTo, "error", "A reason is required to remove an idea."));
   const idea = content.ideas.find((row) => row.id === ideaId);
@@ -580,6 +588,7 @@ export async function banIdea(formData: FormData): Promise<void> {
 export async function unbanIdea(formData: FormData): Promise<void> {
   await requirePage("owner");
   const ideaId = Number(formData.get("ideaId") ?? 0);
+  refuseProductionIdeaWrite("/ideas");
   if (!ideaId) return;
   const idea = content.ideas.find((row) => row.id === ideaId);
   if (idea) Object.assign(idea, { banned_at: null, ban_reason: "", ban_by: "" });

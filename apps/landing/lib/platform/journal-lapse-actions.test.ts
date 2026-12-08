@@ -34,13 +34,16 @@ const tx = {
 
 const realDb = await import("./db");
 const realSession = await import("./session");
-mock.module("./db", () => ({ ...realDb, db: () => tx as never }));
-mock.module("./session", () => ({ ...realSession, requireViewer: async () => ({ id: "builder" }) }));
+// The doubles answer for this file only; once it is done the real modules take over, because later test files may have them linked.
+let active = true;
+mock.module("./db", () => ({ ...realDb, db: ((...args: Parameters<typeof realDb.db>) => (active ? (tx as never) : realDb.db(...args))) as typeof realDb.db }));
+mock.module("./session", () => ({
+  ...realSession,
+  requireViewer: ((...args: Parameters<typeof realSession.requireViewer>) => (active ? Promise.resolve({ id: "builder" }) : realSession.requireViewer(...args))) as typeof realSession.requireViewer,
+}));
 afterAll(() => {
+  active = false;
   mock.restore();
-  // mock.restore() leaves module mocks in place, which would reach later test files, so put the real modules back.
-  mock.module("./db", () => realDb);
-  mock.module("./session", () => realSession);
   mock.module("next/cache", () => realCache);
 });
 

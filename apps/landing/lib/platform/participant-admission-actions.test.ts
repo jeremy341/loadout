@@ -2,10 +2,11 @@ import { afterAll, beforeEach, describe, expect, mock, test } from "bun:test";
 
 const denial = "Not admitted yet. Participant changes are unavailable.";
 const viewer = { id: "person-1", email: "builder@example.test", displayName: "Builder" };
+// Modules loaded under these doubles stay loaded for later test files, and re-mocking them does not reach the copies already
+// linked. So each double answers for this file only while `active`, and hands over to the real module once the file is done.
+let active = true;
 const requireViewer = mock(async () => viewer);
-// Modules loaded under these mocks stay loaded for later test files, so the denial is switched off when this file is done.
-let denying = true;
-const rejectAdmission = mock(async () => (denying ? denial : null));
+const rejectAdmission = mock(async () => denial);
 const failDatabaseAccess = mock(() => { throw new Error("A denied write reached the database."); });
 
 const realDb = await import("./db");
@@ -15,29 +16,36 @@ const realOrdering = await import("./shop-ordering");
 const realCache = await import("next/cache");
 const realNavigation = await import("next/navigation");
 
-mock.module("./db", () => ({ ...realDb, db: failDatabaseAccess }));
-mock.module("@/lib/platform/db", () => ({ ...realDb, db: failDatabaseAccess }));
-mock.module("./session", () => ({ ...realSession, requireViewer }));
-mock.module("@/lib/platform/session", () => ({ ...realSession, requireViewer, readViewer: async () => viewer }));
-mock.module("./eligibility-gate", () => ({ ...realGate, admissionRefusal: rejectAdmission, eligibilityRefusal: async () => null }));
-mock.module("@/lib/platform/eligibility-gate", () => ({ ...realGate, admissionRefusal: rejectAdmission, eligibilityRefusal: async () => null }));
-mock.module("next/cache", () => ({ revalidatePath: mock(() => {}) }));
-mock.module("next/navigation", () => ({ redirect: mock((path: string) => { throw new Error("unexpected redirect to " + path); }) }));
-mock.module("@/lib/platform/shop-ordering", () => ({ shopOrderingOn: async () => true }));
+const doubleDb = { ...realDb, db: ((...args: Parameters<typeof realDb.db>) => (active ? failDatabaseAccess() : realDb.db(...args))) as typeof realDb.db };
+const doubleSession = {
+  ...realSession,
+  requireViewer: ((...args: Parameters<typeof realSession.requireViewer>) => (active ? requireViewer() : realSession.requireViewer(...args))) as typeof realSession.requireViewer,
+};
+const doubleGate = {
+  ...realGate,
+  admissionRefusal: ((...args: Parameters<typeof realGate.admissionRefusal>) => (active ? rejectAdmission() : realGate.admissionRefusal(...args))) as typeof realGate.admissionRefusal,
+  eligibilityRefusal: ((...args: Parameters<typeof realGate.eligibilityRefusal>) => (active ? Promise.resolve(null) : realGate.eligibilityRefusal(...args))) as typeof realGate.eligibilityRefusal,
+};
+
+mock.module("./db", () => doubleDb);
+mock.module("@/lib/platform/db", () => doubleDb);
+mock.module("./session", () => doubleSession);
+mock.module("@/lib/platform/session", () => ({ ...doubleSession, readViewer: async () => (active ? viewer : realSession.readViewer()) }));
+mock.module("./eligibility-gate", () => doubleGate);
+mock.module("@/lib/platform/eligibility-gate", () => doubleGate);
+mock.module("next/cache", () => ({ ...realCache, revalidatePath: (...args: Parameters<typeof realCache.revalidatePath>) => (active ? undefined : realCache.revalidatePath(...args)) }));
+mock.module("next/navigation", () => ({
+  ...realNavigation,
+  redirect: ((path: string) => {
+    if (active) throw new Error("unexpected redirect to " + path);
+    return realNavigation.redirect(path);
+  }) as typeof realNavigation.redirect,
+}));
+mock.module("@/lib/platform/shop-ordering", () => ({ ...realOrdering, shopOrderingOn: async () => (active ? true : realOrdering.shopOrderingOn()) }));
 
 afterAll(() => {
-  denying = false;
+  active = false;
   mock.restore();
-  // mock.restore() leaves module mocks in place, which would reach later test files, so put the real modules back.
-  mock.module("./db", () => realDb);
-  mock.module("@/lib/platform/db", () => realDb);
-  mock.module("./session", () => realSession);
-  mock.module("@/lib/platform/session", () => realSession);
-  mock.module("./eligibility-gate", () => realGate);
-  mock.module("@/lib/platform/eligibility-gate", () => realGate);
-  mock.module("next/cache", () => realCache);
-  mock.module("next/navigation", () => realNavigation);
-  mock.module("@/lib/platform/shop-ordering", () => realOrdering);
 });
 beforeEach(() => {
   requireViewer.mockClear();

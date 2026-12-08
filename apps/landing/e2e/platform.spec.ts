@@ -29,37 +29,51 @@ const PARTICIPANT_PAGES = [
 ];
 const STAFF_MODE = process.env.LOADOUT_E2E_STAFF === "true";
 
-// Track pages read approved hours from the database; nothing is invented for a builder with none. Two tests below need a
-// level to look at, so each gets one approved Tools project of 58 hours for the builder test account, removed afterwards.
-const NEEDS_TOOLS_HOURS = ["a track page opens its levels", "a level cell gives its hours by keyboard and by tap, and the row is one tab stop"];
-let removeToolsHours: (() => Promise<void>) | null = null;
+// Track pages and the Shop read approved hours from the database; nothing is invented for a builder with none. The tests
+// named here need levels to look at, so each gets approved projects for the builder test account (Tools 58 H, Systems 14 H,
+// Hardware 2 H), removed afterwards.
+const NEEDS_APPROVED_HOURS = [
+  "a track page opens its levels",
+  "a level cell gives its hours by keyboard and by tap, and the row is one tab stop",
+  "the Shop lists the proposed items with track tags, discounts and a plain notice that nothing can be ordered",
+  "a Shop item shows how its price is worked out and nothing to buy, and an unknown item is a 404",
+];
+const APPROVED_HOURS = [
+  ["Tools", 58],
+  ["Systems", 14],
+  ["Hardware", 2],
+] as const;
+let removeApprovedHours: (() => Promise<void>) | null = null;
 
-async function seedToolsHours(): Promise<() => Promise<void>> {
+async function seedApprovedHours(): Promise<() => Promise<void>> {
   const database = new Client({ connectionString: process.env.DATABASE_URL });
   await database.connect();
-  const id = `e2e_hours_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  const stamp = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  const ids = APPROVED_HOURS.map(([track]) => `e2e_hours_${track.toLowerCase()}_${stamp}`);
   const owner = await database.query<{ id: string }>('SELECT "id" FROM "Person" WHERE "email" = $1 LIMIT 1', ["builder@loadout.test"]);
-  await database.query('INSERT INTO "Project" ("id", "ownerId", "title", "track", "status", "approvedMinutes") VALUES ($1, $2, $3, $4, $5, $6)', [
-    id,
-    owner.rows[0].id,
-    "E2E approved hours",
-    "Tools",
-    "approved",
-    58 * 60,
-  ]);
+  for (const [index, [track, hours]] of APPROVED_HOURS.entries()) {
+    await database.query('INSERT INTO "Project" ("id", "ownerId", "title", "track", "status", "approvedMinutes") VALUES ($1, $2, $3, $4, $5, $6)', [
+      ids[index],
+      owner.rows[0].id,
+      `E2E approved hours ${track}`,
+      track,
+      "approved",
+      hours * 60,
+    ]);
+  }
   return async () => {
-    await database.query('DELETE FROM "Project" WHERE "id" = $1', [id]);
+    await database.query('DELETE FROM "Project" WHERE "id" = ANY($1::text[])', [ids]);
     await database.end();
   };
 }
 
 test.beforeEach(async () => {
-  if (NEEDS_TOOLS_HOURS.includes(test.info().title)) removeToolsHours = await seedToolsHours();
+  if (NEEDS_APPROVED_HOURS.includes(test.info().title)) removeApprovedHours = await seedApprovedHours();
 });
 
 test.afterEach(async () => {
-  await removeToolsHours?.();
-  removeToolsHours = null;
+  await removeApprovedHours?.();
+  removeApprovedHours = null;
 });
 
 async function setTheme(page: Page, width: number, height: number, scheme: (typeof SCHEMES)[number]) {

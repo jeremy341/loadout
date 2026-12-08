@@ -57,6 +57,7 @@ Separate public-site files:
 
 ## Participant platform: Expeditions, Community, Events, Orders and placeholders
 
+- [`custom-orders.md`](custom-orders.md): scoped request, review, quote and acceptance flow; uses the existing Field Zine and reviewer desk systems.
 - [`expeditions.md`](expeditions.md): Expeditions, Events, Referrals and Orders (6 Nov 2026). **List and detail parts superseded** by `expeditions-redesign.md`; the Orders, Referrals and Events parts stay.
 - [`expeditions-redesign.md`](expeditions-redesign.md): the Expeditions list and detail pages (17 Nov 2026). Replaces those parts of `expeditions.md`.
 - [`community.md`](community.md): the read-only Community hub (news, goals, leaderboard, Era). Fixture-driven.

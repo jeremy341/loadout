@@ -4,7 +4,7 @@
 
 Everything here is [staging work](../../docs/development/staging-posture.md). Nothing in it claims a live service. The bot owns no program policy: eligibility, Ore, levels, prices and prizes belong to the plans in [the plan index](../00-index.md) and the published Docs.
 
-Running the bot (environment, Slack app, safeguarding setup, deployment order) is in [Slack bot operations](../../docs/development/slack-bot-operations.md). Section numbers 2 to 12 are cited by comments in `apps/bot`, so keep them stable.
+Running the bot (environment, Slack app, deployment order) is in [Slack bot operations](../../docs/development/slack-bot-operations.md). Section numbers 2 to 12 are cited by comments in `apps/bot`, so keep them stable.
 
 ## 0. Build rules
 
@@ -20,7 +20,7 @@ Running the bot (environment, Slack app, safeguarding setup, deployment order) i
 | `desk` | Help desk. On only when a help channel is configured. |
 | `commands`, `tools` | Slash commands; reminders, countdowns, polls. |
 | `notices` | Delivers the site's outbox (channel posts, ticket resolve notices, channel invites) and takes the `orders` DM words. |
-| `safety` | Safeguarding screen and output filter. |
+| `safety` | Output filter. |
 | `docs` | Docs retrieval and answers (section 10), used by `/loadout-ask` and the desk. Off unless `DOCS_ANSWERS_ENABLED`. |
 | `program` | `/loadout-calc` (section 10). Off unless `CALCULATORS_ENABLED`. |
 | `advisor` | `/loadout-advise` (section 10). Off unless `TRACK_ADVISOR_ENABLED`. |
@@ -34,14 +34,14 @@ A module that fails to register is logged and the others still load.
 
 ## 2. Configuration
 
-The variable table is in [the bot README](../../apps/bot/README.md). Startup reports each invalid setting. Recap, summary and training need a model key and at least one safeguarding lead. Their configured channels exclude the help channel. Silenced and review channels cannot overlap the help, training or avatar channel.
+The variable table is in [the bot README](../../apps/bot/README.md). Startup reports each invalid setting. Recap, summary and training need a model key. Their configured channels exclude the help channel. Silenced and review channels cannot overlap the help, training or avatar channel.
 
 ## 3. Help desk
 
 - **Trigger:** a top-level message from a person in the help channel, at least 8 characters and not only emoji.
-- **New question:** the safeguarding screen runs first (section 15). Then: a reaction, a placeholder reply in the thread, a ticket on the site (text up to 4,000 characters), a helper handoff (section 4) or, with Docs answers on, an answer from the Docs, a link to a similar closed ticket when the site returns one, and the placeholder is edited into the reply with a resolve button. The author is offered a title for 3 minutes.
+- **New question:** a reaction, a placeholder reply in the thread, a ticket on the site (text up to 4,000 characters), a helper handoff (section 4) or, with Docs answers on, an answer from the Docs, a link to a similar closed ticket when the site returns one, and the placeholder is edited into the reply with a resolve button. The author is offered a title for 3 minutes.
 - **Not English:** the placeholder asks for English until the reply replaces it; the ticket is still created.
-- **Thread replies:** stored on the ticket. Replies from non-helpers are screened first, and a hit is not stored.
+- **Thread replies:** stored on the ticket.
 - **Resolve and reopen:** buttons (author or helper). Helper macros `?resolve`, `?close`, `?reopen`, `?faq` as the first word.
 - **Auto-close:** at startup and every 24 hours, tickets with no activity for 5 days are closed unless marked keep open.
 - **Helpers:** the site's list, cached for 60 seconds. Admins count as helpers.
@@ -63,7 +63,7 @@ The site decides what to send; the bot polls the outbox about every 30 seconds, 
 
 ## 6. Quiet channels
 
-`SILENCED_CHANNEL_IDS` suppresses recap, summary, orphan thanks and public pixel-avatar posts. Name-triggered recap and summary requests are also quiet in `REVIEW_CHANNEL_ID`. An explicit Slack mention addresses the safeguarding listener in the review channel. Outbox delivery, the safeguarding screen and private command replies remain available.
+`SILENCED_CHANNEL_IDS` suppresses recap, summary, orphan thanks and public pixel-avatar posts. Name-triggered recap and summary requests are also quiet in `REVIEW_CHANNEL_ID`. Outbox delivery and private command replies remain available.
 
 ## 7. Slash commands
 
@@ -84,7 +84,7 @@ Replies are private unless stated, and a refused private reply is never posted p
 | `/loadout-coinflip` | A heads or tails, visible only to the person who asked. Anyone may use it. |
 | `/loadout-pixelavatar [size]` | Wave 3 (W3.8). A pixel-art copy of the requester's own profile picture, posted in a channel listed in `AVATAR_CHANNEL_IDS`. Off unless listed. It cannot be used on anyone else, and the size is from 2 to 64 (default 8). Only members of the requester's team; bots, deactivated accounts and guests are refused. The requester gets a private note with a delete button, which only the requester or a helper can press; after a restart only helpers can. See the [bot README](../../apps/bot/README.md#pixel-avatar). |
 | `/loadout-helpstats` (helpers) | The help desk's total, open and resolved ticket counts, read live, with the read time. Unavailable means no numbers at all. |
-| `/loadout-fact add <text>`, `/loadout-fact remove <id>` (admins), `/loadout-fact list` (helpers) | The community facts (wave 2, W2.1). Each fact is screened before it is sent; a refused fact is never stored. Private replies only. Disabled unless `COMMUNITY_FACTS_ENABLED` is set. A reply says a change was made only when the platform confirmed it. |
+| `/loadout-fact add <text>`, `/loadout-fact remove <id>` (admins), `/loadout-fact list` (helpers) | The community facts (wave 2, W2.1). Each fact is checked against the content rules before it is sent; a refused fact is never stored. Private replies only. Disabled unless `COMMUNITY_FACTS_ENABLED` is set. A reply says a change was made only when the platform confirmed it. |
 
 Staff features (wave 1): delete-by-reaction (helpers only, bot messages outside the help channel, nothing stored), the welcome direct message (in memory only), the ship log (one line per ship announcement in a staff channel) and the audit record of refused and failed helper changes and reaction deletions. Delete-by-reaction, the welcome and the ship log are off unless their setting is given; the coin flip, the helper counts and the audit record have no switch. See the [bot README](../../apps/bot/README.md#staff-features).
 
@@ -107,19 +107,19 @@ Wave 2 routes (the client has a method for each; the fake site and the module te
 
 ## 10. Optional features
 
-- **Docs answers.** `DOCS_ANSWERS_ENABLED` defaults to `false`. The question is screened first (section 15), then matched to sections of the
+- **Docs answers.** `DOCS_ANSWERS_ENABLED` defaults to `false`. The question is matched to sections of the
   published `/docs` pages read from the site. A few questions are answered by quoting one section. Otherwise one model call writes an answer
-  from those sections; without a model key or a safeguarding lead the answer is quoted instead. The answer must be supported by the sections
+  from those sections; without a model key the answer is quoted instead. The answer must be supported by the sections
   and pass the output filter (section 16). An answer may be cached for questions made only of numbers, everyday words and words of the Docs,
-  and a cached answer is reused for up to 30 days. With the setting off, `/loadout-ask` still screens its text and then says answers are off.
+  and a cached answer is reused for up to 30 days. With the setting off, `/loadout-ask` says answers are off.
 - **Calculators.** `CALCULATORS_ENABLED` defaults to `false`. `/loadout-calc` computes Ore, XP, level, price and prize values from figures
-  read from the published Docs. No model is called. The input is not screened.
-- **Track advisor.** `TRACK_ADVISOR_ENABLED` defaults to `false`. `/loadout-advise` screens the idea, matches its technical words to the
+  read from the published Docs. No model is called.
+- **Track advisor.** `TRACK_ADVISOR_ENABLED` defaults to `false`. `/loadout-advise` matches its technical words to the
   published track examples, and may add one model-written reason from the matched words and track text. It is guidance, not a review. With
-  the setting off the idea is still screened.
+  the setting off the command says the feature is off.
 - **Community facts.** `COMMUNITY_FACTS_ENABLED` defaults to `false`. Helpers can list facts and admins can add or remove them when enabled.
 - **Historical memory.** `MEMORY_VIEW_ENABLED` defaults to `false`. It enables `memory`, `memory show` and admin `memory lookup <@person> <reason>`. `memory delete <id>`, `memory delete all`, `memory off` and audited admin `memory purge <@person> <reason>` are always available in DMs. The bot no longer learns personal facts from conversations.
-- **Channel recap (W2.5).** It needs a model key and a safeguarding lead. A person's message in a channel listed in `RECAP_CHANNEL_IDS` (never the help channel) that starts with the
+- **Channel recap (W2.5).** It needs a model key. A person's message in a channel listed in `RECAP_CHANNEL_IDS` (never the help channel) that starts with the
   `<botname>:recap` (matched without regard to case) asks for a summary. The timeframe is optional: `30m`, `2h`, `1d` or `today`
   (midnight Europe/Berlin). Without one the window is six hours, and the timeframe runs from five minutes to seven days. In a thread the
   recap covers that thread. Chat does not answer these requests. The reply is always private: an ephemeral message, or a direct message
@@ -127,8 +127,6 @@ Wave 2 routes (the client has a method for each; the fake site and the module te
   1. One recap per person every 10 minutes. The model gate's switch and daily budget apply.
   2. Read up to 100 of the window's most recent people's messages. Bots, joins, edits, empty messages and other recap requests are left
      out. The summary says when there were more.
-  3. Screen every message read (section 15). A hit makes no model call. The flagged message's author gets the safeguard route, and the
-     person who asked gets a plain refusal.
   4. Neutral labels: people become "Person 1", "Person 2" in order of first message. Mentions and known names are replaced, channel
      references, links and broadcasts are removed, and contact details are scrubbed.
   5. One model call in the `recap` lane, asked for three to six short bullets with no names, quotes, opinions, money, dates or links.
@@ -145,8 +143,6 @@ Wave 2 routes (the client has a method for each; the fake site and the module te
   1. One request per channel every 10 minutes. A request already being made for the same day is refused privately. The model gate's switch and budget apply.
   2. Read every page of the day's top-level messages, newest first, up to 5000. A day over the cap keeps its latest 5000 and says so. Bots, joins, edits, empty messages and summary requests are left out.
      If the cap is reached the summary says so. If any page fails, nothing is posted or stored.
-  3. Screen every message read (section 15). A flagged message goes to its author's safeguard route once and is left out of the model input, and it is
-     not counted in "covers N".
   4. Neutral labels from every author in the window, so a name typed in another message is covered too. A name Slack will not give fails the run.
   5. The day is cut into at most four parts of about 6000 characters of whole lines. A day with more is summarised from four parts spread evenly
      across it, and the summary says it covers part of the day. One model call per part, and one merge call when there is more than one part, in the
@@ -159,8 +155,7 @@ Wave 2 routes (the client has a method for each; the fake site and the module te
   Only the previous day is caught up on startup.
 - **Style training (W2.4):** off until `STYLE_TRAINING_CHANNEL_ID` is set, and never the help channel. An admin's `<botname>:train start`
   in that channel starts collection; `status`, `stop` and `stop clear` are the other admin words. Admin only, in that channel only, and every reply is
-  private. Collection takes only new messages from people (no bots, edits or joins, and no backfill), screens each one as it arrives (a hit goes to
-  the safeguard route and is not kept), and drops anyone who has opted out. Every six hours, with at least 20 messages, one model call in the
+  private. Collection takes only new messages from people (no bots, edits or joins, and no backfill), collects new messages and drops anyone who has opted out. Every six hours, with at least 20 messages, one model call in the
   `style` lane writes short style notes (at most 600 output tokens; the stored notes are cut to 1500 characters). The names are replaced with
   labels first, and the output is checked for a known name, a label, any digit, and then through the output filter. A run that fails keeps the
   previous notes; `stop clear` deletes them through the platform. A person writes `style off` or `style on` in a direct message to opt out or back
@@ -198,21 +193,9 @@ Unit tests sit beside the code (`bun test src` in `apps/bot`); `bun run smoke` d
 
 Every model call goes through one gate and one provider caller. The lanes are `desk`, `ask`, `docs`, `advise`, `recap`, `style` and `summary`. The `desk`, `ask`, `docs` and `advise` lanes count against each person's hourly limit; `desk` also allows 120 calls per channel per hour, and `docs` 300 across the lane (proposals, section 17). The `recap` lane allows 12 calls per channel per hour and 60 across the lane, and counts against each person's hourly limit. The `style` lane is a scheduled run, not a person's request, so it has no per-person limit and allows 2 calls per hour across the lane. These limits are proposals (section 17). The `summary` lane has no per-person limit and allows 60 calls an hour across the lane, enough for one summary of up to five calls per channel in a midnight run over several channels, and a backstop against a loop (a proposal).
 
-- Closed to all calls without a model key or without a safeguarding lead.
+- Closed to all calls without a model key.
 - Also refuses oversized requests, calls over the daily token budget, and calls over per-person, per-channel or per-lane hourly limits. Values are in [`gate.ts`](../../apps/bot/src/ai/gate.ts) and [`limits.ts`](../../apps/bot/src/limits.ts).
 
-## 15. Safeguarding
-
-A model-free screen for self-harm, abuse, grooming and unsafe-contact phrasings. It is best effort and will miss some wording.
-
-**Where it runs.** The listener screens DMs, mentions, bot-name triggers outside the review channel, recent messages in addressed channel threads, and ordinary messages in `SAFEGUARD_CHANNEL_IDS`. The desk screens help questions and non-helper replies in help threads. `/loadout-ask` and `/loadout-advise` text is screened with those features on or off. Eligible community-fact additions are screened even with fact commands disabled. Recaps and summaries screen the messages they read, and style training screens messages it would collect. The site outbox uses Slack escaping for its DM text.
-
-**On a hit:**
-
-- Flagged input is excluded from the applicable model or ticket path.
-- The person gets a private reply (`SAFEGUARD_REPLY`, written at the owner's request on 7 December 2026). It names a trusted adult, the local emergency number and a helpline directory, says the safety leads may be told, and never says anyone was reached.
-- Every configured lead is sent the kind, time, person, channel and a message link when one exists, never the message. Repeats for the same person and kind within 10 minutes are counted and reported with the next alert instead of sent again; the private reply is not held back.
-- With no lead configured, or none reachable, only a warning is logged. Nobody else is told.
 
 ## 16. Output filter and egress
 
@@ -231,10 +214,10 @@ A model-free screen for self-harm, abuse, grooming and unsafe-contact phrasings.
 **Scope decisions.** The platform owns ship submissions and review. GitHub deliveries use the signed code-host route in section 5, and the shop seed queues catalog changes directly. For web search, inferred personality traits, omitted commands and other outbox exclusions, see the [7 December source decisions](../../docs/source-audit/DECISIONS.md#owner-decisions--2026-12-07).
 
 
-**Daily summary (W2.6), open for the owner:** the summary lane's 60-an-hour ceiling, the four-part and 5000-message limits, the 10-minute request cooldown, the 30-minute retry, and the two notes ("covers part of the day" and the cap sentence) before the feature is switched on. Also open: whether a summary requested by `yesterday` should be posted in the thread or privately. The cooldown, the in-flight set and the seen set are held in memory, so a restart clears them: a flagged message may then be reported again by a later run, and a request may be made again straight after a restart. Model summaries may miss things, and the posted text says so.
+**Daily summary (W2.6), open for the owner:** the summary lane's 60-an-hour ceiling, the four-part and 5000-message limits, the 10-minute request cooldown, the 30-minute retry, and the two notes ("covers part of the day" and the cap sentence) before the feature is switched on. Also open: whether a summary requested by `yesterday` should be posted in the thread or privately. The cooldown and in-flight set are held in memory, so a restart clears them: Model summaries may miss things, and the posted text says so.
 
 **Pixel avatar (W3.8), open for the owner:** whether helpers should get a delete route of their own: the button is only in the requester's private note, so a helper cannot press it, and a helper's only route today is the reaction rule, which deletes the message (not verified for file posts) and may leave the file in the workspace; the one-minute cooldown and the two-at-once limit (proposals); the host list (`avatars.slack-edge.com` and `ca.slack-edge.com`, to be checked live), and whether Slack's default avatar for a member with no photo is served from another host (the lookup refuses any picture unless `profile.is_custom_image` is exactly true, so a default is refused as "no profile picture"; that flag's presence in `users.info` is not confirmed in Slack's reference, so a member with a real photo could be refused if it is missing, and this must be checked live); and whether the channel list may include a private channel (it may, as the other channel lists do).
 
 **Silence, invites and order alerts (W3.3, W3.6, W3.7), open for the owner:** whether recap and summary requests by name should stay inert in silenced and review channels (built that way; a decision to confirm); whether a channel may be both silenced and the review channel (allowed now, with no refusal, and the silence then applies to replies); the invite scopes `channels:write.invites` and `groups:write.invites`, which are unverified against Slack's scope list; and the permanent invite refusals, which are the six fixed codes in `notices/outbox.ts`, while others such as `cant_invite` and `no_permission` are retried.
 
-**Open for the owner:** approved safeguarding reply wording; who the leads are; whether the private reply lists help resources; the model provider's data-handling position for 13 to 18 users; the differing Era-length wording in the public Docs; whether the 90-day retention periods stay; whether recaps should run in private channels (this needs `groups:history` and `message.groups`); the recap lane limits in section 14 (proposals, not owner-approved); the desk and docs lane limits there (also proposals); whether `/loadout-ask` and automatic help desk answers need separate switches.
+**Open for the owner:** the model provider's data-handling position for 13 to 18 users; the differing Era-length wording in the public Docs; whether the 90-day retention periods stay; whether recaps should run in private channels (this needs `groups:history` and `message.groups`); the recap lane limits in section 14 (proposals, not owner-approved); the desk and docs lane limits there (also proposals); whether `/loadout-ask` and automatic help desk answers need separate switches.

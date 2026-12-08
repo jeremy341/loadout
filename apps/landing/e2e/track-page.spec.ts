@@ -98,11 +98,11 @@ test.describe("track page edge cases", () => {
   test("a track with no approved hours shows a not-started strip", async ({ page }) => {
     await page.goto("/dashboard/tracks/compute");
     await expect(page.getByRole("heading", { level: 1, name: "Compute" })).toBeVisible({ timeout: 30000 });
-    // Compute's sample is 0 approved and 0 pending hours: LV.0, the first level is next, and no coupon is reached.
+    // Compute has 0 approved hours for the builder: LV.0, the first level is next, and no coupon is reached.
     await expect(page.locator(".pf-strip-n")).toHaveText("LV.0");
     await expect(page.locator(".pf-strip-max")).toHaveCount(0);
     await expect(page.locator(".pf-strip-next")).toHaveText("1 H to LV.1");
-    await expect(page.locator(".pf-strip-hint")).toHaveCount(0);
+    await expect(page.locator(".pf-strip-hint")).toHaveText("0 XP");
     await expect(page.locator(".pf-strip-off-value")).toHaveText("0%");
     await expect(page.locator('.pf-strip-cells li[data-state="done"]')).toHaveCount(0);
     await expect(page.locator('.pf-strip-cells li[data-state="next"]')).toHaveCount(1);

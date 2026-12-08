@@ -81,6 +81,8 @@ test("Reviewed and the pending endpoint honor both single-queue roles", async ({
   for (const [kind, role] of [["hardware", "hardware-reviewer"], ["software", "software-reviewer"]] as const) {
     await actAs(context, role);
     await page.goto("/review/reviewed?size=100");
+    // The table streams in after the page loads; read the links only once the first row is there.
+    await expect(page.getByRole("table").locator('a[href^="/review/"]').first()).toBeVisible({ timeout: 30000 });
     const ids = await page.getByRole("table").locator('a[href^="/review/"]').evaluateAll((links) =>
       links.map((link) => link.getAttribute("href")!.split("/").at(-1)!),
     );

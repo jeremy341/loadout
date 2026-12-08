@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import type { FormState } from "@/lib/platform/actions";
 import { acceptCustomOrder, declineCustomOrderQuote, resubmitCustomOrder, submitCustomOrder } from "@/lib/platform/custom-orders-data";
+import { admissionRefusal } from "@/lib/platform/eligibility-gate";
 import { requireWritableViewer } from "@/lib/platform/session";
 
 const text = (formData: FormData, key: string) => String(formData.get(key) ?? "").trim();
@@ -17,6 +18,8 @@ const requestValues = (formData: FormData) => ({
 
 export async function saveCustomOrderRequestAction(_previous: FormState, formData: FormData): Promise<FormState> {
   const viewer = await requireWritableViewer();
+  const notAdmitted = await admissionRefusal(viewer);
+  if (notAdmitted) return { status: "error", message: notAdmitted };
   const orderId = text(formData, "orderId");
   const result = orderId
     ? await resubmitCustomOrder({ orderId, personId: viewer.id, request: requestValues(formData) })
@@ -29,6 +32,8 @@ export async function saveCustomOrderRequestAction(_previous: FormState, formDat
 
 export async function acceptCustomOrderAction(_previous: FormState, formData: FormData): Promise<FormState> {
   const viewer = await requireWritableViewer();
+  const notAdmitted = await admissionRefusal(viewer);
+  if (notAdmitted) return { status: "error", message: notAdmitted };
   const orderId = text(formData, "orderId");
   const quoteId = text(formData, "quoteId");
   if (!orderId || !quoteId) return { status: "error", message: "Review the current quote before responding." };
@@ -43,6 +48,8 @@ export async function acceptCustomOrderAction(_previous: FormState, formData: Fo
 
 export async function declineCustomOrderQuoteAction(_previous: FormState, formData: FormData): Promise<FormState> {
   const viewer = await requireWritableViewer();
+  const notAdmitted = await admissionRefusal(viewer);
+  if (notAdmitted) return { status: "error", message: notAdmitted };
   const orderId = text(formData, "orderId");
   const quoteId = text(formData, "quoteId");
   if (!orderId || !quoteId) return { status: "error", message: "Review the current quote before responding." };

@@ -403,8 +403,9 @@ test.describe("signed in", () => {
     await expect(async () => {
       await page.evaluate(() => document.documentElement.setAttribute("data-reading-size", "150"));
       await expect(page.locator(".docs-embedded .docs-inline-toc")).toBeVisible({ timeout: 1000 });
+      // Checked in the same attempt: the saved preference can overwrite the attribute between two separate checks.
+      await expect(page.locator(".docs-embedded .docs-toc")).toBeHidden({ timeout: 1000 });
     }).toPass({ timeout: 15000 });
-    await expect(page.locator(".docs-embedded .docs-toc")).toBeHidden();
   });
 
   test("the guide fits with no sideways scroll at 320, 390, 720 and 1440", async ({ page }) => {

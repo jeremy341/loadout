@@ -5,6 +5,7 @@ let project: Record<string, unknown> | null;
 let rows: Record<string, unknown>[];
 let entry: Record<string, unknown> | null;
 
+const realCache = await import("next/cache");
 const revalidatePath = mock((path: string) => calls.push({ name: "revalidatePath", args: path }));
 mock.module("next/cache", () => ({ revalidatePath }));
 
@@ -35,7 +36,13 @@ const realDb = await import("./db");
 const realSession = await import("./session");
 mock.module("./db", () => ({ ...realDb, db: () => tx as never }));
 mock.module("./session", () => ({ ...realSession, requireViewer: async () => ({ id: "builder" }) }));
-afterAll(() => mock.restore());
+afterAll(() => {
+  mock.restore();
+  // mock.restore() leaves module mocks in place, which would reach later test files, so put the real modules back.
+  mock.module("./db", () => realDb);
+  mock.module("./session", () => realSession);
+  mock.module("next/cache", () => realCache);
+});
 
 const actions = await import("./journal-actions");
 

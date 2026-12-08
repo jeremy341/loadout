@@ -9,6 +9,9 @@ const failDatabaseAccess = mock(() => { throw new Error("A denied write reached 
 const realDb = await import("./db");
 const realSession = await import("./session");
 const realGate = await import("./eligibility-gate");
+const realOrdering = await import("./shop-ordering");
+const realCache = await import("next/cache");
+const realNavigation = await import("next/navigation");
 
 mock.module("./db", () => ({ ...realDb, db: failDatabaseAccess }));
 mock.module("@/lib/platform/db", () => ({ ...realDb, db: failDatabaseAccess }));
@@ -20,7 +23,19 @@ mock.module("next/cache", () => ({ revalidatePath: mock(() => {}) }));
 mock.module("next/navigation", () => ({ redirect: mock((path: string) => { throw new Error("unexpected redirect to " + path); }) }));
 mock.module("@/lib/platform/shop-ordering", () => ({ shopOrderingOn: async () => true }));
 
-afterAll(() => mock.restore());
+afterAll(() => {
+  mock.restore();
+  // mock.restore() leaves module mocks in place, which would reach later test files, so put the real modules back.
+  mock.module("./db", () => realDb);
+  mock.module("@/lib/platform/db", () => realDb);
+  mock.module("./session", () => realSession);
+  mock.module("@/lib/platform/session", () => realSession);
+  mock.module("./eligibility-gate", () => realGate);
+  mock.module("@/lib/platform/eligibility-gate", () => realGate);
+  mock.module("next/cache", () => realCache);
+  mock.module("next/navigation", () => realNavigation);
+  mock.module("@/lib/platform/shop-ordering", () => realOrdering);
+});
 beforeEach(() => {
   requireViewer.mockClear();
   rejectAdmission.mockClear();

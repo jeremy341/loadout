@@ -13,6 +13,9 @@ const realLocalAccounts = await import("./local-accounts");
 mock.module("./local-accounts", () => ({ ...realLocalAccounts, localTestAccountsEnabled: () => false }));
 afterAll(() => {
   mock.restore();
+  // mock.restore() leaves module mocks in place, which would reach later test files, so put the real modules back.
+  mock.module("./db", () => realDb);
+  mock.module("./local-accounts", () => realLocalAccounts);
   if (savedAdmissionRequired === undefined) delete process.env.LOADOUT_ADMISSION_REQUIRED;
   else process.env.LOADOUT_ADMISSION_REQUIRED = savedAdmissionRequired;
   if (savedPilotEmails === undefined) delete process.env.LOADOUT_PILOT_COHORT_EMAILS;

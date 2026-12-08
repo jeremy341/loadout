@@ -23,12 +23,12 @@ export type ModelRequest = {
 
 // Why a call did not happen. "error" covers a timeout, a provider failure or an unreadable answer. "too_large" means the
 // system and prompt together are over the gate's input ceiling; callers cap a person's text well before that.
-export type ModelDenied = "disabled" | "no_lead" | "too_large" | "budget" | "user_limit" | "channel_limit" | "lane_limit" | "error";
+export type ModelDenied = "disabled" | "too_large" | "budget" | "user_limit" | "channel_limit" | "lane_limit" | "error";
 
 export type ModelOutcome = { ok: true; text: string; tokens: number } | { ok: false; reason: ModelDenied };
 
 export interface ModelGate {
-  // False when no call can succeed right now (no key, or no safeguarding lead). Lets a caller pick its no-model fallback early.
+  // False when no API key is configured. Lets a caller pick its no-model fallback early.
   enabled(): boolean;
   call(request: ModelRequest): Promise<ModelOutcome>;
   tokensUsedToday(): number;

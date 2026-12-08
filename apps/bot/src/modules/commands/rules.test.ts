@@ -226,16 +226,6 @@ describe("command handlers", () => {
     expect(replies[0]?.text).toBe("x &lt;!channel&gt;");
   });
 
-  test("a safeguarded ask says nothing more: not 'not in the docs', and the asker's private reply is the slash respond", async () => {
-    const { app, ctx } = await setup();
-    let asker: { reply?: (text: never) => Promise<unknown> } | undefined;
-    ctx.answer = async (_question, who) => { asker = who; return { safeguarded: true }; };
-    const replies = await run(app, "/loadout-ask", cmd("/loadout-ask", "i want to hurt myself"));
-    expect(replies).toEqual([]);
-    expect(ctx.says).toHaveLength(0);
-    expect(typeof asker?.reply).toBe("function");
-  });
-
   test("a failing respond is logged and never becomes a public post", async () => {
     const { app, ctx } = await setup({ helpers: [HELPER_ID] });
     ctx.site.ships = [{ projectId: "p", title: "Synth", url: "https://site.test/p", approvedAt: "2026-01-01T00:00:00.000Z" }];

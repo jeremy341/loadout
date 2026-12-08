@@ -1,24 +1,21 @@
 // Channel recap (W2.5). A message that starts with the bot's name and "recap", in a channel listed in RECAP_CHANNEL_IDS, gets a
-// private summary of the recent messages. Off until a channel is listed. Nothing is stored: the messages are read, screened,
+// private summary of the recent messages. Off until a channel is listed. Nothing is stored: the messages are read,
 // labelled and sent to the model for that one request, and the summary is only ever sent privately (an ephemeral message, or a
 // direct message if Slack refuses the ephemeral one).
-// API: createRecapModule({ safeguard, screen?, filter?, now? }) -> BotModule. The default export does nothing: the recap needs the
-//      safeguard, which wiring.ts supplies when it builds the module.
+// API: createRecapModule({ filter?, now? }) -> BotModule.
 import type { App } from "@slack/bolt";
 import { isOwnMessage } from "../../contracts/identity";
 import { createWindowLimiter, type WindowLimiter } from "../../limits";
 import type { BotModule, Ctx } from "../../types";
-import type { FilterReply, Safeguard, Screen } from "../../contracts/safety";
+import type { FilterReply } from "../../contracts/safety";
 import { getSlackWeb, type SlackWeb } from "../../slack/app";
 import { escapeText, type SafeText } from "../../slack/egress";
-import { createScreen } from "../safety/safeguard";
 import { filterReply } from "../safety/filter";
-import { createSeen } from "../safety/screening";
 import { isRecapRequest, parseRecapWindow, RECAP_COOLDOWN_MS, RECAP_DEFAULT_WINDOW, recapRest, type RecapEvent, type RecapRequest } from "./command";
 import type { HistoryClient } from "./read";
 import { runRecap, type RecapEnv } from "./run";
 
-export type RecapOptions = { safeguard: Safeguard; screen?: Screen; filter?: FilterReply; now?: () => number };
+export type RecapOptions = { filter?: FilterReply; now?: () => number };
 type MessageEvent = RecapEvent & { ts: string; thread_ts?: string };
 
 const hintFor = (botName: string): string =>
@@ -45,9 +42,6 @@ function createEnv(app: App, ctx: Ctx, options: RecapOptions): RecapEnv {
       const found = await web.userInfo(userId);
       return found.ok ? found.value.name : null;
     },
-    screen: options.screen ?? createScreen(),
-    safeguard: options.safeguard,
-    seen: createSeen(),
     filter: options.filter ?? filterReply,
     reply: (request, text) => replyPrivately(web, ctx, request, text),
     limiter,
@@ -84,6 +78,5 @@ export function createRecapModule(options: RecapOptions): BotModule {
   };
 }
 
-// Loaded by path alone this does nothing: the recap needs the safeguard, which wiring.ts supplies when it builds the module.
 const mod: BotModule = { name: "recap", register() {} };
 export default mod;

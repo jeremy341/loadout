@@ -2,7 +2,7 @@ import type { DocsSource, DocsSection } from "../../contracts/docs";
 import type { FactsProvider } from "../../contracts/facts";
 import type { PublishedFacts } from "../../contracts/facts";
 import type { ModelGate } from "../../contracts/model";
-import type { FilterContext, FilterReply, Safeguard, Screen } from "../../contracts/safety";
+import type { FilterContext, FilterReply } from "../../contracts/safety";
 import type { AnswerAsker, AnswerResult, Logger, QaRow, SiteClient } from "../../types";
 import { capText, QUESTION_MAX_CHARS } from "../../ai/input";
 import { groundedProperWords, reduceToKnown, type Vocabulary } from "./allowList";
@@ -28,8 +28,6 @@ export type DocsDeps = {
   docs?: DocsSource;
   facts?: FactsProvider;
   filter?: FilterReply;
-  screen?: Screen;
-  safeguard?: Safeguard;
   model?: string;
   // Retained for source compatibility while the entrypoint is wired to ctx.ai.
   anthropicApiKey?: string;
@@ -39,7 +37,6 @@ const CACHE_DAYS = 30;
 const CACHE_KEY_MAX = 500;
 const SYSTEM = "Answer only using the cited Docs sections. Never invent a number, level, price, or date. Do not repeat names, ages, places or other personal details from the question. If evidence is insufficient, reply NOT_COVERED.";
 
-const SAFEGUARDED: AnswerResult = { safeguarded: true };
 const UNAVAILABLE = { unavailable: true } as const;
 const UNPUBLISHED = "That detail is not published yet.";
 const INSTRUCTION_NOTICE = "I can't use instruction-like text as a Docs question.";
@@ -54,9 +51,7 @@ export function createDocsAnswerer(deps: DocsDeps): (question: QuestionText, ask
   const corpus = createCorpus({ siteBaseUrl: deps.siteBaseUrl, fetch: deps.fetch, now: deps.now, log: deps.log } satisfies CorpusDeps);
 
   return async (question, asker) => {
-    // The safeguarding screen runs first, before any other early return, so no question skips it.
-    if (await screenQuestion(deps, question, asker)) return SAFEGUARDED;
-    // The screen saw the whole message. Everything after it (retrieval, scrub, cache key, model prompt) works on the
+    // Everything after this point (retrieval, scrub, cache key, model prompt) works on the
     // capped text, so one very long message cannot hold the bot's single thread.
     const text = capText(question, QUESTION_MAX_CHARS);
     if (normaliseQuestion(text).length < 3) return null;
@@ -109,19 +104,6 @@ async function storeAnswer(deps: DocsDeps, found: Found, result: DocsAnswer): Pr
   if (!found.cacheKey || !groundedProperWords(result.text, retrievedTextOf(found.sections))) return;
   try { await deps.site.qaPut({ question: found.cacheKey, answer: result.text, links: result.links }); }
   catch { deps.log.warn("qa_store_failed"); }
-}
-
-async function screenQuestion(deps: DocsDeps, question: QuestionText, asker?: AnswerAsker): Promise<boolean> {
-  if (!deps.screen) return false;
-  const result = deps.screen(question);
-  if (!result.hit) return false;
-  if (!asker) {
-    // Nobody to answer or to name to the leads: still never answer the question, and make the hit visible.
-    deps.log.warn("safeguard.hit_without_asker", { kind: result.kind });
-    return true;
-  }
-  await deps.safeguard?.handle({ userId: asker.userId, channelId: asker.channelId, messageTs: asker.messageTs, dm: asker.dm ?? false, kind: result.kind, reply: asker.reply });
-  return true;
 }
 
 // A pinned answer is quoted from one section. It goes through the same reply filter as any other answer.

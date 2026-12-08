@@ -25,7 +25,6 @@ describe("loadConfig", () => {
   test("applies defaults and strips the trailing slash from the site url", () => {
     const config = loadConfig({ ...base });
     expect(config.botName).toBe("Hannes");
-    expect(config.triggerWords).toEqual(["hannes"]);
     expect(config.siteBaseUrl).toBe("https://site.example.test");
     expect(config.port).toBe(3000);
     expect(config.logLevel).toBe("info");
@@ -34,17 +33,15 @@ describe("loadConfig", () => {
     expect(config.orphanReply).toBe("thx orphan");
   });
 
-  test("reads optional ids, admin list and trigger words", () => {
+  test("reads optional ids and admin list", () => {
     const config = loadConfig({
       ...base,
       BOT_NAME: "Bolt",
-      BOT_TRIGGER_WORDS: "Bolt, helper ,",
       HELP_CHANNEL_ID: "C0000000001",
       ADMIN_SLACK_IDS: "U0000000001, U0000000002",
       PORT: "8080",
       LOG_LEVEL: "debug",
     });
-    expect(config.triggerWords).toEqual(["bolt", "helper"]);
     expect(config.helpChannelId).toBe("C0000000001");
     expect(config.adminSlackIds).toEqual(["U0000000001", "U0000000002"]);
     expect(config.port).toBe(8080);
@@ -118,17 +115,6 @@ describe("loadConfig", () => {
     expect(problemsOf({ ...base, PORT: "70000" })).toEqual(["PORT must be a whole number from 1 to 65535"]);
     expect(problemsOf({ ...base, PORT: "3.5" })).toHaveLength(1);
     expect(loadConfig({ ...base, WELCOME_ENABLED: "YES", WELCOME_CHANNEL_ID: WELCOME_CHANNEL }).welcomeEnabled).toBe(true);
-  });
-
-  test("additional safeguarding channels are opt-in and accept only channel ids", () => {
-    expect(loadConfig(base).safeguardChannelIds).toEqual([]);
-    expect(loadConfig({ ...base, SAFEGUARD_CHANNEL_IDS: "C0000000001,G0000000002" }).safeguardChannelIds).toEqual(["C0000000001", "G0000000002"]);
-    expect(problemsOf({ ...base, SAFEGUARD_CHANNEL_IDS: LEAD })).toContain("SAFEGUARD_CHANNEL_IDS contains a value that is not a valid Slack channel id");
-  });
-
-  test("the lead list defaults to empty and reads several ids", () => {
-    expect(loadConfig({ ...base }).safeguardLeadSlackIds).toEqual([]);
-    expect(loadConfig({ ...base, SAFEGUARD_LEAD_SLACK_IDS: `${LEAD}, U0000000099` }).safeguardLeadSlackIds).toEqual([LEAD, "U0000000099"]);
   });
 
   test("model limits have defaults and bounds", () => {

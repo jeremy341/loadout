@@ -20,7 +20,7 @@ describe("optional startup registration", () => {
   test("Docs model calls count the desk or chat asker in the shared user limiter", async () => {
     const config = loadConfig({
       SLACK_BOT_TOKEN: "xoxb-test", SLACK_SIGNING_SECRET: "0123456789abcdef0123456789abcdef",
-      SITE_BASE_URL: "https://site.test", SERVICE_KEY_SLACK_BOT: "s".repeat(40), SAFEGUARD_LEAD_SLACK_IDS: "U0000000005",
+      SITE_BASE_URL: "https://site.test", SERVICE_KEY_SLACK_BOT: "s".repeat(40),
       AI_USER_REQUESTS_PER_HOUR: "1",
     });
     const log = fakeCtx().log;

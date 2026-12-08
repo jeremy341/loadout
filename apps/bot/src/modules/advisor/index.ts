@@ -30,20 +30,15 @@ export function createAdvisorModule(deps: AdvisorModuleDeps): BotModule {
         await ack();
         ctx.stats.commandsRun += 1;
         const reply = createSlashReply({ respond, log: ctx.log, name: "/loadout-advise" });
-        const dm = command.channel_name === "directmessage";
         if (!ctx.config.trackAdvisorEnabled) {
-          // Off, the idea is still screened, so a person who may need help is answered.
-          const hit = deps.screen(command.text ?? "");
-          if (hit.hit) await deps.safeguard.handle({ userId: command.user_id, channelId: command.channel_id, dm, kind: hit.kind, reply: async (text) => reply({ text }) });
-          else await reply({ text: escapeText(ADVISOR_OFF) });
+          await reply({ text: escapeText(ADVISOR_OFF) });
           return;
         }
         const advisorDeps: AdvisorDeps = { ...deps, ai: ctx.ai, siteBaseUrl: deps.siteBaseUrl ?? ctx.config.siteBaseUrl };
         const answer = await adviseIdea({
           idea: command.text ?? "", userId: command.user_id, channelId: command.channel_id,
-          dm, reply: async (text) => reply({ text }),
         }, advisorDeps);
-        if (!answer || answer.safeguarded) return;
+        if (!answer) return;
         const links = answer.links.map((path) => safeLink(`${advisorDeps.siteBaseUrl}${path}`, path));
         await reply({ text: joinSafe([userText(answer.text), ...links]) });
       });

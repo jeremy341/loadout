@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { citationPath } from "./docs";
-import { createFakeDocs, createFakeDocsFromMarkdown, createFakeFacts, createFakeFactsProvider, createFakeFilter, createFakeModelGate, createFakeSafeguard, createFakeScreen, createForbiddenModelGate, fakeFilterContext, passThroughFilter } from "./fakes";
+import { createFakeDocs, createFakeDocsFromMarkdown, createFakeFacts, createFakeFactsProvider, createFakeFilter, createFakeModelGate, createForbiddenModelGate, fakeFilterContext, passThroughFilter } from "./fakes";
 import { NO_PUBLISHED_FACTS } from "./facts";
 import { isOwnMessage, resolveBotIdentity, type BotIdentity } from "./identity";
 import { FILTER_REASONS, SCREEN_KINDS } from "./safety";
@@ -126,26 +126,6 @@ describe("fake model gate", () => {
   });
 });
 
-describe("fake safety pieces", () => {
-  test("the screen hits on a configured phrase and carries only the kind", () => {
-    const screen = createFakeScreen({ "hurting me": "abuse" });
-    expect(screen("Someone is Hurting Me")).toEqual({ hit: true, kind: "abuse" });
-    expect(screen("what is Ore")).toEqual({ hit: false });
-    expect(screen.calls).toBe(2);
-    expect(SCREEN_KINDS).toContain("abuse");
-  });
-
-  test("the filter blocks by rule, and the safeguard records events", async () => {
-    const filter = createFakeFilter((t) => (t.includes("$") ? "money" : null));
-    expect(filter("costs $5", fakeFilterContext())).toEqual({ ok: false, reason: "money" });
-    expect(filter("455 Ore", fakeFilterContext())).toEqual({ ok: true, text: "455 Ore" });
-    expect(passThroughFilter("x", fakeFilterContext()).ok).toBe(true);
-    expect(FILTER_REASONS).toContain("money");
-    const safeguard = createFakeSafeguard();
-    await safeguard.handle({ userId: "U1", channelId: "C1", dm: false, kind: "abuse" });
-    expect(safeguard.events).toHaveLength(1);
-  });
-});
 
 describe("isOwnMessage", () => {
   const identity: BotIdentity = { userId: "U0BOTUSER01", botId: "B0BOTID0001" };

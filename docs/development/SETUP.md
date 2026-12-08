@@ -29,6 +29,7 @@ Optional public configuration is documented in `apps/landing/.env.example`; loca
 | NEXT_PUBLIC_LOADOUT_COMMUNITY_URL | Optional confirmed community destination. |
 | LOADOUT_ALLOW_INDEXING | Indexing only when true with a valid origin; Vercel previews remain excluded. |
 | LOADOUT_PLATFORM_PASSWORD | Optional shared admin password required before Hack Club Auth. When set, the sign-in page asks for it and `/api/auth/hackclub/start` checks a 7-day HMAC unlock cookie; unset disables the gate. |
+| LOADOUT_CUSTOM_ORDERS_ENABLED | Off unless exactly `on`. Opens the staged Custom Orders request, review, quote, and acceptance workflow. |
 
 The homepage and public Docs settings are existing, not new Docs credentials. Markdown and search need no secret or external search service.
 

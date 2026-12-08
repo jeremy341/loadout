@@ -6,8 +6,10 @@ const ownTrackProjects = mock(async (personId: string) => {
   return [];
 });
 
-mock.module("./api-v1/queries-data", () => ({ ownTrackProjects }));
-mock.module("./profile-data", () => ({ getOwnProfile: async () => ({ id: "person-1", handle: "builder", bio: null, joinedAt: new Date(0), avatar: null }) }));
+const realQueries = await import("./api-v1/queries-data");
+const realProfile = await import("./profile-data");
+mock.module("./api-v1/queries-data", () => ({ ...realQueries, ownTrackProjects }));
+mock.module("./profile-data", () => ({ ...realProfile, getOwnProfile: async () => ({ id: "person-1", handle: "builder", bio: null, joinedAt: new Date(0), avatar: null }) }));
 afterAll(() => mock.restore());
 
 const { approvedTrackHoursForPerson, trackProgressForPerson } = await import("./progress-data");

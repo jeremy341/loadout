@@ -39,6 +39,14 @@ describe("redactShipForBuilder", () => {
     expect(JSON.stringify(view)).not.toContain("birthday");
   });
 
+  test("a Lapse URL nested in a reviewer journal does not reach the builder", () => {
+    const payload = reviewerPayload();
+    payload.journals = [{ id: "j1", title: "Build", lapseUrl: "https://private.example.test/recording" }];
+    const view = redactShipForBuilder(payload);
+    expect(JSON.stringify(view)).not.toContain("private.example.test");
+    expect(view).not.toHaveProperty("journals");
+  });
+
   test("the whitelist and the reviewer-only list do not overlap", () => {
     const overlap = BUILDER_SHIP_FIELDS.filter((field) => REVIEWER_ONLY_SHIP_FIELDS.includes(field));
     expect(overlap).toEqual([]);

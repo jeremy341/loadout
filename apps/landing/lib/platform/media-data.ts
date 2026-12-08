@@ -44,16 +44,28 @@ export async function pendingPhotos(projectId: string): Promise<MediaPhoto[]> {
   });
 }
 
-// The entries as the ship gate reads them: hours and text, plus the photo count and whether the photo rule covers each entry.
-export async function shipJournals(entries: readonly { id: string; hours: number; body: string; createdAt: Date; keptMinutes?: number | null }[]): Promise<ShipJournal[]> {
-  const photos = await photosByEntry(entries.map((entry) => entry.id));
-  return entries.map((entry) => ({
+type ShipJournalSource = { id: string; hours: number; body: string; createdAt: Date; keptMinutes?: number | null; lapseUrl?: string | null };
+
+export function toShipJournal(entry: ShipJournalSource, photoCount: number): ShipJournal {
+  return {
     hours: entry.hours,
     body: entry.body,
-    photos: photos[entry.id]?.length ?? 0,
+    lapseUrl: entry.lapseUrl ?? null,
+    photos: photoCount,
     photoRule: photoRuleApplies(entry.createdAt),
     keptMinutes: entry.keptMinutes,
-  }));
+  };
+}
+
+// Lapse URLs travel only on the private ship-check path; public journal reads use listJournal, which never selects them.
+export async function shipJournals(entries: readonly ShipJournalSource[]): Promise<ShipJournal[]> {
+  const ids = entries.map((entry) => entry.id);
+  const [photos, lapseRows] = await Promise.all([
+    photosByEntry(ids),
+    ids.length === 0 ? Promise.resolve([]) : db().journalEntry.findMany({ where: { id: { in: ids } }, select: { id: true, lapseUrl: true } }),
+  ]);
+  const lapseByEntry = new Map(lapseRows.map((row) => [row.id, row.lapseUrl]));
+  return entries.map((entry) => toShipJournal({ ...entry, lapseUrl: lapseByEntry.get(entry.id) ?? null }, photos[entry.id]?.length ?? 0));
 }
 
 // ---- Writes -----------------------------------------------------------------------------------------------------------------------

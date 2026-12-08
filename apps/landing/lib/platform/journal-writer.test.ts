@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { hoursToOre } from "./ledger";
 import {
-  checkLapseUrl,
   checkPhotoAlt,
   draftKey,
   joinHours,
@@ -13,6 +12,7 @@ import {
   splitHours,
   uncoveredHours,
 } from "./journal-writer";
+import { checkLapseUrl } from "./lapse";
 
 describe("photosNeeded", () => {
   test("one photo per 4 hours, at least one, counted to 12 hours", () => {
@@ -69,11 +69,10 @@ describe("alt text and Lapse rules", () => {
     expect(checkPhotoAlt(undefined).ok).toBe(false);
     expect(checkPhotoAlt("x".repeat(201)).ok).toBe(false);
   });
-  test("a Lapse link is optional, https and on lapse.hackclub.com", () => {
+  test("a Lapse link is optional and accepts HTTPS when no host list is configured", () => {
     expect(checkLapseUrl("")).toEqual({ ok: true, value: null });
-    expect(checkLapseUrl("https://lapse.hackclub.com/timelapse/abc_123/")).toEqual({ ok: true, value: "https://lapse.hackclub.com/timelapse/abc_123" });
-    expect(checkLapseUrl("http://lapse.hackclub.com/timelapse/abc").ok).toBe(false);
-    expect(checkLapseUrl("https://evil.example/timelapse/abc").ok).toBe(false);
+    expect(checkLapseUrl("https://video.example.test/watch")).toEqual({ ok: true, value: "https://video.example.test/watch" });
+    expect(checkLapseUrl("http://video.example.test/watch").ok).toBe(false);
     expect(checkLapseUrl("javascript:alert(1)").ok).toBe(false);
   });
 });

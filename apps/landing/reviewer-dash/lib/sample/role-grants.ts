@@ -1,10 +1,5 @@
-// How the owner's team changes reach the viewer's own access. The Admins and Reviewer pages change the in-memory team roster
-// (lib/sample/people-data.ts, which keeps Pixl's permission strings and writes a log row for each change) AND persist the same
-// change to the database (RoleGrant, the source readViewer reads) with an audit row. getAccess in guard.ts lays the changes made
-// since the server started over those grants, keyed by the person's stable email, so a switch made on the Admins page changes what
-// that person may open on the next request (allow submission editing, move a reviewer to the hardware queue, remove a reviewer).
-// The overlay is immediate; the database row is what survives a restart and what the superadmin/impersonation gates read.
-// Pure functions, no Next, no database, so the rules can be tested.
+// Pixl-compatible role helpers. The sample roster and overlay are enabled only in local or explicit sample mode; production
+// authorization reads RoleGrant directly and never consults this module's sample log.
 import { AI_DRAFT, EDIT_SUBMISSION, FRAUD_REVIEW, FULFILLER, FULL_QUEUE, HARDWARE_ONLY, HELPER, NO_REVIEW, REVIEWER, SECOND_PASS, SOFTWARE_ONLY, STAFF_ROLES, staffRolesOnly } from "@/lib/reviewer/access";
 
 // Pixl keeps these in an admins row as permission strings; LOADOUT names them as grants. The Pixl-shaped pages read and write
@@ -22,9 +17,12 @@ const PIXL_PERMISSION: Record<string, string> = {
 };
 
 export function toPixlPermissions(roles: readonly string[]): string[] {
-  return staffRolesOnly(roles)
-    .map((role) => PIXL_PERMISSION[role])
-    .filter((permission): permission is string => Boolean(permission));
+  const permissions: string[] = [];
+  for (const role of staffRolesOnly(roles)) {
+    const permission = PIXL_PERMISSION[role] ?? (role === HELPER || role === FULFILLER ? role : null);
+    if (permission && !permissions.includes(permission)) permissions.push(permission);
+  }
+  return permissions;
 }
 
 export function fromPixlPermission(permission: string): string | null {
@@ -32,6 +30,10 @@ export function fromPixlPermission(permission: string): string | null {
 }
 
 const ADMIN_ROLES = Object.keys(PIXL_PERMISSION);
+
+export function sampleStaffEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.NODE_ENV !== "production" || env.LOADOUT_SAMPLE_STAFF === "1";
+}
 
 export type TeamLogEntry = {
   slack_id: string | null;
@@ -94,7 +96,7 @@ export function rolesAfterTeamLog(
 
 // Sample handles of the local test accounts (lib/platform/review.ts SAMPLE_PEOPLE), by email, so the owner list in Pixl's shape
 // (ownerSlackIds) can be built from LOADOUT_OWNER_EMAILS plus the local owners.
-export const HANDLE_BY_EMAIL: Record<string, string> = {
+const SAMPLE_HANDLE_BY_EMAIL: Record<string, string> = {
   "staff@loadout.test": "bellwether",
   "owner-norev@loadout.test": "ashdown",
   "reviewer@loadout.test": "tamsin",
@@ -104,6 +106,8 @@ export const HANDLE_BY_EMAIL: Record<string, string> = {
   "markers@loadout.test": "hartley",
   "integrity@loadout.test": "quill",
 };
+
+export const HANDLE_BY_EMAIL: Record<string, string> = sampleStaffEnabled() ? SAMPLE_HANDLE_BY_EMAIL : {};
 
 export function handleForEmail(email: string): string {
   const key = email.trim().toLowerCase();

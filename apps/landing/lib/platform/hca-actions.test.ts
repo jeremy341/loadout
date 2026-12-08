@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, test } from "bun:test";
+import { afterAll, beforeEach, describe, expect, mock, test } from "bun:test";
 import { attemptExpiry, sha256, type HcaIdentity } from "./hca";
 
 const T0 = new Date("2026-11-20T12:00:00.000Z");
@@ -17,6 +17,7 @@ let openBans: Array<{ id: string; liftedAt: Date | null; expiresAt: Date | null 
 let updateManyCount = 1;
 let transactions = 0;
 const linkWhere: Array<Record<string, unknown>> = [];
+const createdSessions: Array<Record<string, unknown>> = [];
 
 const fakePrisma = {
   $transaction: async (fn: (tx: typeof fakePrisma) => Promise<unknown>) => {
@@ -74,38 +75,110 @@ const fakePrisma = {
   auditEvent: {
     create: async () => ({}),
   },
+  session: {
+    create: async ({ data }: { data: Record<string, unknown> }) => {
+      createdSessions.push(data);
+      return data;
+    },
+  },
 };
 
-// db() caches its client on globalThis, so seeding that cache and a dummy DATABASE_URL gives the real modules a fake client
-// without replacing any module: other test files keep their real imports.
-const globalForDb = globalThis as unknown as { loadoutDbClientReview?: unknown };
+// Keep this flow test isolated from generated Prisma and any database service.
 const savedEnv = { ...process.env };
-const savedClient = globalForDb.loadoutDbClientReview;
 process.env.DATABASE_URL = "postgres://unused@localhost/loadout";
-globalForDb.loadoutDbClientReview = fakePrisma;
+mock.module("./db", () => ({
+  db: () => fakePrisma,
+  databaseConfigured: () => Boolean(process.env.DATABASE_URL),
+}));
 
 const { consumeAttempt, bindIdentity } = await import("./hca-actions");
 const { GET } = await import("../../app/api/auth/hackclub/start/route");
+const { GET: callback } = await import("../../app/api/auth/hackclub/callback/route");
 
 afterAll(() => {
-  for (const key of ["DATABASE_URL", "HCA_CLIENT_ID", "LOADOUT_TRUST_PROXY"] as const) {
+  for (const key of [
+    "DATABASE_URL",
+    "HCA_CLIENT_ID",
+    "HCA_CLIENT_SECRET",
+    "HCA_REDIRECT_URI",
+    "HCA_SCOPES",
+    "HCA_PKCE_ENABLED",
+    "NEXT_PUBLIC_LOADOUT_SITE_URL",
+    "LOADOUT_PLATFORM_PASSWORD",
+    "LOADOUT_TRUST_PROXY",
+    "NODE_ENV",
+  ] as const) {
     const value = savedEnv[key];
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;
   }
-  if (savedClient === undefined) delete globalForDb.loadoutDbClientReview;
-  else globalForDb.loadoutDbClientReview = savedClient;
 });
 
 // Re-establish the fake client before every case: the runner shares globalThis across test files,
 // and another file can replace the cached client between this file's cases.
 beforeEach(() => {
   process.env.DATABASE_URL = "postgres://unused@localhost/loadout";
-  globalForDb.loadoutDbClientReview = fakePrisma;
+  createdSessions.length = 0;
 });
 
 const startRequest = (ip: string) =>
   new Request("https://loadout.test/api/auth/hackclub/start", { headers: { "x-forwarded-for": ip } });
+
+const PKCE_COOKIE = "loadout_login_pkce";
+const NONCE_COOKIE = "loadout_login_nonce";
+const CALLBACK_URI = "https://loadout.test/api/auth/hackclub/callback";
+
+function setProductionHcaEnv(overrides: Record<string, string | undefined> = {}): void {
+  const values: Record<string, string | undefined> = {
+    NODE_ENV: "production",
+    DATABASE_URL: "postgres://unused@localhost/loadout",
+    HCA_CLIENT_ID: "test-client-id",
+    HCA_CLIENT_SECRET: "test-client-secret-value",
+    HCA_REDIRECT_URI: CALLBACK_URI,
+    HCA_SCOPES: "openid profile",
+    HCA_PKCE_ENABLED: "true",
+    NEXT_PUBLIC_LOADOUT_SITE_URL: "https://loadout.test",
+    LOADOUT_PLATFORM_PASSWORD: "",
+    LOADOUT_TRUST_PROXY: "true",
+    ...overrides,
+  };
+  for (const [key, value] of Object.entries(values)) {
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+  }
+}
+
+function callbackRequest(input: {
+  state?: string;
+  nonce?: string;
+  verifier?: string;
+  code?: string;
+  error?: string;
+}): Request {
+  const params = new URLSearchParams();
+  if (input.state) params.set("state", input.state);
+  if (input.code) params.set("code", input.code);
+  if (input.error) params.set("error", input.error);
+  const cookies = [
+    input.nonce ? `${NONCE_COOKIE}=${input.nonce}` : "",
+    input.verifier ? `${PKCE_COOKIE}=${input.verifier}` : "",
+  ].filter(Boolean).join("; ");
+  return new Request(`https://request.test/api/auth/hackclub/callback?${params}`, {
+    headers: cookies ? { cookie: cookies } : {},
+  });
+}
+
+async function startedSignIn() {
+  const response = await GET(startRequest("203.0.113.8"));
+  const authorizeUrl = new URL(response.headers.get("location") ?? "https://invalid.test");
+  return {
+    response,
+    authorizeUrl,
+    state: authorizeUrl.searchParams.get("state") ?? "",
+    nonce: response.cookies.get(NONCE_COOKIE)?.value ?? "",
+    verifier: response.cookies.get(PKCE_COOKIE)?.value ?? "",
+  };
+}
 
 describe("consumeAttempt", () => {
   beforeEach(() => {
@@ -204,8 +277,7 @@ describe("hackclub start route", () => {
   beforeEach(() => {
     hits.clear();
     attempts.clear();
-    process.env.HCA_CLIENT_ID = "test-client";
-    process.env.LOADOUT_TRUST_PROXY = "true";
+    setProductionHcaEnv({ HCA_CLIENT_ID: "test-client" });
   });
 
   test("applies the DB rate limiter before startAttempt and returns 429 with rate-limit headers", async () => {
@@ -221,5 +293,322 @@ describe("hackclub start route", () => {
     expect(limited.headers.get("Retry-After")).toBeTruthy();
     // The rejected request never called startAttempt: only the ten allowed ones wrote LoginAttempt rows.
     expect(attempts.size).toBe(10);
+  });
+});
+
+describe("Hack Club Auth configuration failures", () => {
+  beforeEach(() => {
+    setProductionHcaEnv();
+    attempts.clear();
+    hits.clear();
+  });
+
+  test.each([
+    ["client id", { HCA_CLIENT_ID: undefined }],
+    ["client secret", { HCA_CLIENT_SECRET: undefined }],
+    ["registered callback", { HCA_REDIRECT_URI: undefined }],
+    ["database", { DATABASE_URL: undefined }],
+  ] as const)("keeps sign-in disabled when the %s is missing", async (_label, missing) => {
+    setProductionHcaEnv(missing);
+    const response = await GET(startRequest("203.0.113.9"));
+    const location = new URL(response.headers.get("location") ?? "https://invalid.test");
+    expect(response.status).toBe(303);
+    expect(location.pathname).toBe("/dashboard/sign-in");
+    expect(location.searchParams.get("error")).toBe("not_configured");
+    expect(location.hostname).toBe("loadout.test");
+  });
+
+  test("rejects a callback host mismatch without redirecting to HCA", async () => {
+    setProductionHcaEnv({ HCA_REDIRECT_URI: "https://other.test/api/auth/hackclub/callback" });
+    const response = await GET(startRequest("203.0.113.10"));
+    const location = new URL(response.headers.get("location") ?? "https://invalid.test");
+    expect(location.searchParams.get("error")).toBe("not_configured");
+    expect(location.hostname).toBe("loadout.test");
+    expect(location.hostname).not.toBe("auth.hackclub.com");
+    expect(attempts.size).toBe(0);
+  });
+
+  test("does not fall back to a request or localhost origin for a production callback error", async () => {
+    setProductionHcaEnv({
+      HCA_CLIENT_ID: undefined,
+      HCA_REDIRECT_URI: undefined,
+      NEXT_PUBLIC_LOADOUT_SITE_URL: undefined,
+    });
+    const response = await callback(new Request(
+      "http://localhost:3010/api/auth/hackclub/callback?code=private-code&state=private-state",
+    ));
+    expect(response.status).toBe(503);
+    expect(response.headers.get("location")).toBeNull();
+    expect(await response.text()).toContain("Sign-in is not configured");
+  });
+});
+
+describe("Hack Club Auth callback route", () => {
+  beforeEach(() => {
+    setProductionHcaEnv();
+    attempts.clear();
+    hits.clear();
+    createdSessions.length = 0;
+  });
+
+  test("completes a PKCE sign-in through a fake provider using one exact redirect URI", async () => {
+    const previousFetch = globalThis.fetch;
+    const seenTokenRequests: URLSearchParams[] = [];
+    try {
+      globalThis.fetch = async (input, init) => {
+        const url = new URL(String(input));
+        if (url.pathname === "/oauth/token") {
+          const body = new URLSearchParams(String(init?.body ?? ""));
+          seenTokenRequests.push(body);
+          return new Response(JSON.stringify({ access_token: "fake-provider-access-token" }), { status: 200 });
+        }
+        if (url.pathname === "/api/v1/me") {
+          expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer fake-provider-access-token");
+          return new Response(JSON.stringify({ identity: {
+            id: "fake-hca-id",
+            primary_email: "builder@example.org",
+            first_name: "Build",
+            last_name: "Test",
+          } }), { status: 200 });
+        }
+        throw new Error("Unexpected fake provider request");
+      };
+
+      const started = await startedSignIn();
+      const expectedChallenge = Buffer.from(await crypto.subtle.digest(
+        "SHA-256",
+        new TextEncoder().encode(started.verifier),
+      )).toString("base64url");
+      expect(started.authorizeUrl.origin + started.authorizeUrl.pathname).toBe("https://auth.hackclub.com/oauth/authorize");
+      expect(started.authorizeUrl.searchParams.get("redirect_uri")).toBe(CALLBACK_URI);
+      expect(started.authorizeUrl.searchParams.get("code_challenge_method")).toBe("S256");
+      expect(started.authorizeUrl.searchParams.get("code_challenge")).toBe(expectedChallenge);
+      expect(started.authorizeUrl.searchParams.get("nonce")).toBe(started.nonce);
+      expect(started.authorizeUrl.searchParams.get("scope")).toBe("openid profile");
+      const setCookies = started.response.headers.get("set-cookie") ?? "";
+      expect(setCookies).toContain(`${PKCE_COOKIE}=${started.verifier}`);
+      expect(setCookies).toContain("HttpOnly");
+      expect(setCookies).toContain("Secure");
+      expect(setCookies.toLowerCase()).toContain("samesite=lax");
+      expect(setCookies).toContain("Path=/api/auth/hackclub/callback");
+      expect([...attempts.values()][0]).not.toHaveProperty("codeVerifier");
+      const response = await callback(callbackRequest({
+        state: started.state,
+        nonce: started.nonce,
+        verifier: started.verifier,
+        code: "fake-auth-code",
+      }));
+      expect(response.status).toBe(303);
+      expect(response.headers.get("location")).toBe("https://loadout.test/dashboard");
+      expect(seenTokenRequests).toHaveLength(1);
+      expect(seenTokenRequests[0]?.get("redirect_uri")).toBe(CALLBACK_URI);
+      expect(seenTokenRequests[0]?.get("code")).toBe("fake-auth-code");
+      expect(seenTokenRequests[0]?.get("code_verifier")).toBe(started.verifier);
+      expect(createdSessions).toHaveLength(1);
+      const replayed = await callback(callbackRequest({
+        state: started.state,
+        nonce: started.nonce,
+        verifier: started.verifier,
+        code: "fake-auth-code",
+      }));
+      expect(new URL(replayed.headers.get("location") ?? "https://invalid.test").searchParams.get("error"))
+        .toBe("invalid_state");
+      expect(seenTokenRequests).toHaveLength(1);
+      expect(createdSessions).toHaveLength(1);
+    } finally {
+      globalThis.fetch = previousFetch;
+    }
+  });
+
+  test("keeps PKCE and the OIDC nonce off unless the feature flag is explicitly enabled", async () => {
+    setProductionHcaEnv({ HCA_PKCE_ENABLED: undefined });
+    const started = await startedSignIn();
+    expect(started.authorizeUrl.searchParams.get("code_challenge")).toBeNull();
+    expect(started.authorizeUrl.searchParams.get("nonce")).toBeNull();
+    expect(started.verifier).toBe("");
+  });
+
+  test("rejects a callback from a browser with the wrong nonce cookie before contacting the provider", async () => {
+    const previousFetch = globalThis.fetch;
+    let providerCalls = 0;
+    try {
+      globalThis.fetch = async () => {
+        providerCalls++;
+        return new Response("unexpected", { status: 500 });
+      };
+      const started = await startedSignIn();
+      const response = await callback(callbackRequest({
+        state: started.state,
+        nonce: "another-browser-nonce",
+        verifier: started.verifier,
+        code: "fake-auth-code",
+      }));
+      expect(new URL(response.headers.get("location") ?? "https://invalid.test").searchParams.get("error"))
+        .toBe("invalid_state");
+      expect(providerCalls).toBe(0);
+      expect(attempts.size).toBe(1);
+    } finally {
+      globalThis.fetch = previousFetch;
+    }
+  });
+
+  test("requires the short-lived verifier cookie when PKCE is enabled", async () => {
+    const previousFetch = globalThis.fetch;
+    let providerCalls = 0;
+    try {
+      globalThis.fetch = async () => {
+        providerCalls++;
+        return new Response("unexpected", { status: 500 });
+      };
+      const started = await startedSignIn();
+      const response = await callback(callbackRequest({ state: started.state, nonce: started.nonce, code: "fake-auth-code" }));
+      expect(new URL(response.headers.get("location") ?? "https://invalid.test").searchParams.get("error"))
+        .toBe("invalid_state");
+      expect(providerCalls).toBe(0);
+    } finally {
+      globalThis.fetch = previousFetch;
+    }
+  });
+
+  test("provider denial consumes the state and does not exchange a code", async () => {
+    const previousFetch = globalThis.fetch;
+    let providerCalls = 0;
+    try {
+      globalThis.fetch = async () => {
+        providerCalls++;
+        return new Response("unexpected", { status: 500 });
+      };
+      const started = await startedSignIn();
+      const response = await callback(callbackRequest({ state: started.state, nonce: started.nonce, error: "access_denied" }));
+      expect(new URL(response.headers.get("location") ?? "https://invalid.test").searchParams.get("error")).toBe("denied");
+      expect(providerCalls).toBe(0);
+      expect(attempts.size).toBe(0);
+    } finally {
+      globalThis.fetch = previousFetch;
+    }
+  });
+
+  test("token failures never put credentials, token values, or authorization codes in logs or redirects", async () => {
+    const previousFetch = globalThis.fetch;
+    const previousWarn = console.warn;
+    const logged: string[] = [];
+    const sentinels = ["test-client-secret-value", "fake-access-token", "fake-auth-code"];
+    try {
+      console.warn = (...args: unknown[]) => logged.push(args.map(String).join(" "));
+      globalThis.fetch = async () => new Response(
+        `${sentinels[0]} ${sentinels[1]} ${sentinels[2]}`,
+        { status: 400 },
+      );
+      const started = await startedSignIn();
+      const response = await callback(callbackRequest({
+        state: started.state,
+        nonce: started.nonce,
+        verifier: started.verifier,
+        code: sentinels[2],
+      }));
+      const location = response.headers.get("location") ?? "";
+      expect(location).toContain("error=token_failed");
+      for (const sentinel of sentinels) {
+        expect(location).not.toContain(sentinel);
+        expect(logged.join(" ")).not.toContain(sentinel);
+      }
+    } finally {
+      globalThis.fetch = previousFetch;
+      console.warn = previousWarn;
+    }
+  });
+
+  test("userinfo failures return a fixed error without exposing the access token or provider body", async () => {
+    const previousFetch = globalThis.fetch;
+    try {
+      globalThis.fetch = async (input) => {
+        const url = new URL(String(input));
+        if (url.pathname === "/oauth/token") {
+          return new Response(JSON.stringify({ access_token: "fake-access-token" }), { status: 200 });
+        }
+        return new Response("fake-access-token provider detail", { status: 503 });
+      };
+      const started = await startedSignIn();
+      const response = await callback(callbackRequest({
+        state: started.state,
+        nonce: started.nonce,
+        verifier: started.verifier,
+        code: "fake-auth-code",
+      }));
+      const location = response.headers.get("location") ?? "";
+      expect(location).toContain("error=identity_failed");
+      expect(location).not.toContain("fake-access-token");
+      expect(location).not.toContain("provider detail");
+    } finally {
+      globalThis.fetch = previousFetch;
+    }
+  });
+
+  test("transport exceptions never put credentials, token values, or authorization codes in logs or redirects", async () => {
+    const previousFetch = globalThis.fetch;
+    const previousWarn = console.warn;
+    const logged: string[] = [];
+    const sentinels = ["test-client-secret-value", "fake-access-token", "fake-auth-code"];
+    try {
+      console.warn = (...args: unknown[]) => logged.push(args.map(String).join(" "));
+      globalThis.fetch = async () => {
+        throw new Error(sentinels.join(" "));
+      };
+      const started = await startedSignIn();
+      const response = await callback(callbackRequest({
+        state: started.state,
+        nonce: started.nonce,
+        verifier: started.verifier,
+        code: sentinels[2],
+      }));
+      const location = response.headers.get("location") ?? "";
+      expect(location).toContain("error=token_failed");
+      for (const sentinel of sentinels) {
+        expect(location).not.toContain(sentinel);
+        expect(logged.join(" ")).not.toContain(sentinel);
+      }
+    } finally {
+      globalThis.fetch = previousFetch;
+      console.warn = previousWarn;
+    }
+  });
+
+  test("expired and replayed callback state cannot open a session", async () => {
+    const previousFetch = globalThis.fetch;
+    let providerCalls = 0;
+    try {
+      globalThis.fetch = async () => {
+        providerCalls++;
+        return new Response("unexpected", { status: 500 });
+      };
+      const expiredState = "expired-state";
+      const expiredNonce = "expired-nonce";
+      attempts.set(sha256(expiredState), {
+        state: sha256(expiredState),
+        nonceHash: sha256(expiredNonce),
+        expiresAt: new Date(Date.now() - 1),
+      });
+      const expired = await callback(callbackRequest({
+        state: expiredState,
+        nonce: expiredNonce,
+        verifier: "expired-verifier",
+        code: "fake-auth-code",
+      }));
+      expect(new URL(expired.headers.get("location") ?? "https://invalid.test").searchParams.get("error"))
+        .toBe("expired_state");
+
+      const unknown = await callback(callbackRequest({
+        state: "unknown-state",
+        nonce: "unknown-nonce",
+        verifier: "unknown-verifier",
+        code: "fake-auth-code",
+      }));
+      expect(new URL(unknown.headers.get("location") ?? "https://invalid.test").searchParams.get("error"))
+        .toBe("invalid_state");
+      expect(providerCalls).toBe(0);
+      expect(createdSessions).toHaveLength(0);
+    } finally {
+      globalThis.fetch = previousFetch;
+    }
   });
 });

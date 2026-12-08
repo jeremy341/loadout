@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import * as hca from "./hca";
 import {
   attemptExpiry,
   buildAuthorizeUrl,
@@ -17,12 +18,37 @@ import {
 } from "./hca";
 
 describe("hcaConfig", () => {
-  test("is null without a client id, with the default redirect otherwise", () => {
+  const productionEnv = {
+    NODE_ENV: "production",
+    HCA_CLIENT_ID: "test-client-id",
+    HCA_CLIENT_SECRET: "test-client-secret",
+    HCA_REDIRECT_URI: "https://loadout.test/api/auth/hackclub/callback",
+    HCA_SCOPES: "openid profile",
+    NEXT_PUBLIC_LOADOUT_SITE_URL: "https://loadout.test",
+  } as NodeJS.ProcessEnv;
+
+  test("uses the local callback only in development", () => {
     expect(hcaConfig({} as NodeJS.ProcessEnv)).toBeNull();
     expect(hcaConfig({ HCA_CLIENT_ID: "  " } as NodeJS.ProcessEnv)).toBeNull();
-    const config = hcaConfig({ HCA_CLIENT_ID: "abc", HCA_CLIENT_SECRET: "s" } as NodeJS.ProcessEnv);
+    const config = hcaConfig({ NODE_ENV: "development", HCA_CLIENT_ID: "abc", HCA_CLIENT_SECRET: "s" } as NodeJS.ProcessEnv);
     expect(config?.redirectUri).toBe("http://localhost:3010/api/auth/hackclub/callback");
     expect(config?.clientSecret).toBe("s");
+    expect(config?.pkceEnabled).toBe(false);
+  });
+
+  test("fails closed in production when credentials, callback, scopes, or matching site host are missing", () => {
+    expect(hcaConfig(productionEnv)).not.toBeNull();
+    expect(hcaConfig({ ...productionEnv, HCA_CLIENT_ID: "" })).toBeNull();
+    expect(hcaConfig({ ...productionEnv, HCA_CLIENT_SECRET: "" })).toBeNull();
+    expect(hcaConfig({ ...productionEnv, HCA_REDIRECT_URI: "" })).toBeNull();
+    expect(hcaConfig({ ...productionEnv, HCA_SCOPES: "profile" })).toBeNull();
+    expect(hcaConfig({ ...productionEnv, HCA_REDIRECT_URI: "https://other.test/api/auth/hackclub/callback" })).toBeNull();
+    expect(hcaConfig({ ...productionEnv, HCA_REDIRECT_URI: "http://loadout.test/api/auth/hackclub/callback" })).toBeNull();
+  });
+
+  test("enables PKCE only when explicitly enabled", () => {
+    expect(hcaConfig({ ...productionEnv, HCA_PKCE_ENABLED: "true" })?.pkceEnabled).toBe(true);
+    expect(hcaConfig({ ...productionEnv, HCA_PKCE_ENABLED: "false" })?.pkceEnabled).toBe(false);
   });
 });
 
@@ -34,6 +60,92 @@ describe("buildAuthorizeUrl", () => {
     expect(url.searchParams.get("scope")).toBe("openid profile slack_id verification_status");
     expect(url.searchParams.get("state")).toBe("st");
     expect(url.searchParams.get("code_challenge")).toBeNull();
+    expect(url.searchParams.get("nonce")).toBeNull();
+  });
+
+  test("adds S256 PKCE and the OIDC nonce when supplied", () => {
+    const build = buildAuthorizeUrl as unknown as (
+      config: { clientId: string; redirectUri: string; baseUrl: string },
+      state: string,
+      security?: { nonce?: string; codeChallenge?: string },
+    ) => string;
+    const url = new URL(build(
+      { clientId: "abc", redirectUri: "https://loadout.test/cb", baseUrl: "https://auth.hackclub.com" },
+      "state-value",
+      { nonce: "nonce-value", codeChallenge: "challenge-value" },
+    ));
+    expect(url.searchParams.get("nonce")).toBe("nonce-value");
+    expect(url.searchParams.get("code_challenge")).toBe("challenge-value");
+    expect(url.searchParams.get("code_challenge_method")).toBe("S256");
+  });
+});
+
+describe("PKCE", () => {
+  test("derives the RFC 7636 S256 challenge", () => {
+    const createChallenge = (hca as unknown as Record<string, unknown>).pkceChallenge;
+    expect(typeof createChallenge).toBe("function");
+    if (typeof createChallenge !== "function") return;
+    expect((createChallenge as (verifier: string) => string)("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"))
+      .toBe("E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM");
+  });
+});
+
+describe("validateHcaEnvironment", () => {
+  const validate = (hca as unknown as Record<string, unknown>).validateHcaEnvironment;
+  const check = typeof validate === "function"
+    ? validate as (env: NodeJS.ProcessEnv) => Array<{ name: string; issue: string }>
+    : null;
+  const validEnv = {
+    HCA_CLIENT_ID: "private-client-id-placeholder",
+    HCA_CLIENT_SECRET: "private-client-secret-placeholder",
+    HCA_REDIRECT_URI: "https://loadout.test/api/auth/hackclub/callback",
+    HCA_SCOPES: "openid profile slack_id",
+    NEXT_PUBLIC_LOADOUT_SITE_URL: "https://loadout.test",
+  } as NodeJS.ProcessEnv;
+
+  test("accepts complete production configuration without returning its values", () => {
+    expect(typeof check).toBe("function");
+    if (!check) return;
+    expect(check(validEnv)).toEqual([]);
+  });
+
+  test("reports missing required variables by name and does not include supplied values", () => {
+    expect(typeof check).toBe("function");
+    if (!check) return;
+    const issues = check({} as NodeJS.ProcessEnv);
+    expect(issues.map(({ name }) => name)).toEqual(expect.arrayContaining([
+      "HCA_CLIENT_ID",
+      "HCA_CLIENT_SECRET",
+      "HCA_REDIRECT_URI",
+      "HCA_SCOPES",
+      "NEXT_PUBLIC_LOADOUT_SITE_URL",
+    ]));
+    expect(JSON.stringify(check(validEnv))).not.toContain("private-client");
+  });
+
+  test("rejects insecure, wrong-path, and mismatched redirect URIs and scopes without openid", () => {
+    expect(typeof check).toBe("function");
+    if (!check) return;
+    const invalid = check({
+      ...validEnv,
+      HCA_REDIRECT_URI: "http://other.test/not-the-callback",
+      HCA_SCOPES: "profile slack_id",
+    });
+    expect(invalid.some((issue) => issue.name === "HCA_REDIRECT_URI")).toBe(true);
+    expect(invalid.some((issue) => issue.name === "HCA_SCOPES")).toBe(true);
+  });
+
+  test("rejects client identifiers and secrets containing whitespace without echoing them", () => {
+    expect(typeof check).toBe("function");
+    if (!check) return;
+    const invalid = check({
+      ...validEnv,
+      HCA_CLIENT_ID: "private id placeholder",
+      HCA_CLIENT_SECRET: "private secret placeholder",
+    });
+    expect(invalid).toContainEqual({ name: "HCA_CLIENT_ID", issue: "invalid" });
+    expect(invalid).toContainEqual({ name: "HCA_CLIENT_SECRET", issue: "invalid" });
+    expect(JSON.stringify(invalid)).not.toContain("private");
   });
 });
 

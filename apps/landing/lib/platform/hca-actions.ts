@@ -56,7 +56,11 @@ export async function consumeAttempt(
 
 const FETCH_TIMEOUT_MS = 10_000;
 
-export async function exchangeCode(config: HcaConfig, code: string): Promise<{ accessToken: string } | { error: SignInError }> {
+export async function exchangeCode(
+  config: HcaConfig,
+  code: string,
+  codeVerifier?: string,
+): Promise<{ accessToken: string } | { error: SignInError }> {
   try {
     const response = await fetch(`${config.baseUrl}/oauth/token`, {
       method: "POST",
@@ -69,6 +73,7 @@ export async function exchangeCode(config: HcaConfig, code: string): Promise<{ a
         redirect_uri: config.redirectUri,
         code,
         grant_type: "authorization_code",
+        ...(codeVerifier ? { code_verifier: codeVerifier } : {}),
       }).toString(),
     });
     if (!response.ok) {
@@ -82,8 +87,8 @@ export async function exchangeCode(config: HcaConfig, code: string): Promise<{ a
     return typeof json.access_token === "string" && json.access_token
       ? { accessToken: json.access_token }
       : { error: "token_failed" };
-  } catch (error) {
-    console.warn("hca token exchange failed", error instanceof Error ? error.name : "unknown");
+  } catch {
+    console.warn("hca token exchange failed");
     return { error: "token_failed" };
   }
 }

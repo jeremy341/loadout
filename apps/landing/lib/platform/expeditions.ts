@@ -1,3 +1,4 @@
+import { communitySamplePreviewOn } from "./community";
 import { TRACKS, type Track } from "./progress";
 import { trackBySlug } from "./tracks";
 
@@ -7,6 +8,9 @@ import { trackBySlug } from "./tracks";
 // no map, no characters and no chance. Nothing is stored: the list below is a proposed fixture, the progress is a sample
 // and every reward is a draft until the owner sets it (plan 02 leaves mission and quest values open).
 
+export function expeditionsSamplePreviewOn(env: Parameters<typeof communitySamplePreviewOn>[0] = process.env): boolean {
+  return communitySamplePreviewOn(env);
+}
 export type Difficulty = "Beginner" | "Intermediate" | "Advanced";
 
 export type MissionStep = { title: string; detail: string };

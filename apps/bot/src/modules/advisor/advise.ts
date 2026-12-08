@@ -1,20 +1,17 @@
-// Project-fit advice. API: adviseIdea(input, deps) -> grounded private guidance, { safeguarded: true } after a safeguarding hit
-// (the person was already answered privately and the leads told), or null when nothing safe can be said.
+// Project-fit advice. API: adviseIdea(input, deps) -> grounded private guidance or null when nothing safe can be said.
 import type { DocsSource } from "../../contracts/docs";
 import { NO_PUBLISHED_FACTS } from "../../contracts/facts";
 import type { ModelGate } from "../../contracts/model";
-import type { FilterContext, FilterReply, Safeguard, Screen } from "../../contracts/safety";
+import type { FilterContext, FilterReply } from "../../contracts/safety";
 import { isGrounded } from "../docs/grounding";
 import { filterReply as defaultFilter } from "../safety/filter";
-import type { SafeText } from "../../slack/egress";
 import { classifyIdea, ideaTooThin } from "./classify";
 import { readTracks, FOUR_FIELDS_CITATION, type Track } from "./tracks";
 import { isResearchMode, RESEARCH_MODIFIER_LABEL } from "./research";
 
-export type AdvisorInput = { idea: string; userId: string; channelId: string; dm?: boolean; reply?: (text: SafeText) => Promise<unknown> };
-export type AdvisorAnswer = { track: Track | null; research: boolean; text: string; links: string[]; safeguarded?: false };
-export type AdvisorSafeguarded = { safeguarded: true };
-export type AdvisorDeps = { ai: ModelGate; docs: DocsSource; screen: Screen; safeguard: Safeguard; filter?: FilterReply; siteBaseUrl: string; model?: string };
+export type AdvisorInput = { idea: string; userId: string; channelId: string };
+export type AdvisorAnswer = { track: Track | null; research: boolean; text: string; links: string[] };
+export type AdvisorDeps = { ai: ModelGate; docs: DocsSource; filter?: FilterReply; siteBaseUrl: string; model?: string };
 
 const REVIEW_LABEL = "Guidance only: this is not a review decision or a promise of acceptance.";
 
@@ -29,13 +26,6 @@ function safeFallback(track: Track, evidence: string, research: boolean): string
 
 function filterContext(text: string, deps: AdvisorDeps): FilterContext {
   return { audience: "addressed", published: NO_PUBLISHED_FACTS, retrievedText: text, siteBaseUrl: deps.siteBaseUrl, knownDocPaths: new Set(["/docs/tracks"]), allowedUserIds: [], allowedChannelIds: [] };
-}
-
-async function privateScreen(input: AdvisorInput, deps: AdvisorDeps): Promise<boolean> {
-  const result = deps.screen(input.idea);
-  if (!result.hit) return false;
-  await deps.safeguard.handle({ userId: input.userId, channelId: input.channelId, dm: input.dm ?? false, kind: result.kind, reply: input.reply });
-  return true;
 }
 
 async function generatedReason(input: { ai: ModelGate; track: Track; builds: string; evidence: string; signals: string[]; userId: string; channelId: string; model?: string }): Promise<string> {
@@ -81,8 +71,7 @@ async function placedAdvice(input: AdvisorInput, deps: AdvisorDeps, placement: P
   return text === null ? null : { track: name, research, text, links: [FOUR_FIELDS_CITATION] };
 }
 
-export async function adviseIdea(input: AdvisorInput, deps: AdvisorDeps): Promise<AdvisorAnswer | AdvisorSafeguarded | null> {
-  if (await privateScreen(input, deps)) return { safeguarded: true };
+export async function adviseIdea(input: AdvisorInput, deps: AdvisorDeps): Promise<AdvisorAnswer | null> {
   const modelAvailable = deps.ai.enabled();
   const tracks = await readTracks(deps.docs);
   const thin = ideaTooThin(input.idea);

@@ -1,10 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { createFakeModelGate, type FakeModelGate } from "../../contracts/fakes";
 import type { ModelDenied } from "../../contracts/model";
-import type { SafeguardEvent, ScreenKind } from "../../contracts/safety";
 import { createWindowLimiter } from "../../limits";
 import { fakeCtx } from "../_testkit";
-import { createSeen } from "../safety/screening";
 import type { RecapRequest } from "./command";
 import type { RawMessage } from "./read";
 import { REPLY_COOLDOWN, REPLY_EMPTY, REPLY_FAILED, REPLY_PAUSED, REPLY_READ_FAILED, REPLY_UNAVAILABLE, runRecap, type RecapEnv } from "./run";
@@ -22,17 +20,14 @@ type Reply = { channel: string; user: string; text: string };
 type Options = {
   history?: RawMessage[];
   reply?: string;
-  flagged?: string;
   deny?: ModelDenied | null;
   readFails?: boolean;
   filterBlocks?: boolean;
   aiEnabled?: boolean;
-  kind?: ScreenKind;
 };
 
 function harness(opts: Options = {}) {
   const replies: Reply[] = [];
-  const hits: SafeguardEvent[] = [];
   const gate: FakeModelGate = createFakeModelGate({ reply: opts.reply ?? "- Someone talked about kites\n- Two people asked for help", deny: opts.deny ?? null, enabled: opts.aiEnabled ?? true });
   const ctx = fakeCtx({ ai: gate, now: new Date(NOW) });
   const counts = { reads: 0 };
@@ -51,9 +46,6 @@ function harness(opts: Options = {}) {
       },
     },
     names: async (id) => NAMES[id] ?? null,
-    screen: (text) => (opts.flagged && text.includes(opts.flagged) ? { hit: true, kind: opts.kind ?? "unsafe_other" } : { hit: false }),
-    safeguard: { async handle(event) { hits.push(event); } },
-    seen: createSeen(),
     filter: (text) => (opts.filterBlocks ? { ok: false, reason: "url" } : { ok: true, text }),
     reply: async (request, text) => {
       replies.push({ channel: request.channel, user: request.user, text });
@@ -61,7 +53,7 @@ function harness(opts: Options = {}) {
     limiter: createWindowLimiter({ limit: 1, windowMs: 10 * 60_000 }),
     now: () => NOW,
   };
-  return { env, ctx, gate, replies, hits, counts };
+  return { env, ctx, gate, replies, counts };
 }
 
 describe("a recap", () => {
@@ -89,22 +81,6 @@ describe("a recap", () => {
     const h = harness({ reply: "- Ada said kites are fun" });
     await runRecap(h.env, REQUEST);
     expect(h.replies[0]?.text).toBe(REPLY_FAILED);
-  });
-
-  test("a safeguarding hit means no model call, one report for its author, and the same neutral line", async () => {
-    const h = harness({ flagged: "can you help" });
-    await runRecap(h.env, REQUEST);
-    expect(h.gate.calls).toEqual([]);
-    expect(h.hits).toEqual([{ userId: "U000000GRC1", channelId: "C_RECAP", messageTs: "1700.20", dm: false, kind: "unsafe_other" }]);
-    expect(h.replies[0]?.text).toBe(REPLY_FAILED);
-  });
-
-  test("a message that was already reported is not reported again by a later recap", async () => {
-    const h = harness({ flagged: "can you help" });
-    await runRecap(h.env, REQUEST);
-    await runRecap(h.env, { ...REQUEST, user: "U0000000OTH1" });
-    expect(h.hits).toHaveLength(1);
-    expect(h.gate.calls).toEqual([]);
   });
 
   test("a spent daily budget says recaps are paused", async () => {

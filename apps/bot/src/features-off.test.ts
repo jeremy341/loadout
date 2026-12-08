@@ -1,10 +1,9 @@
 // With the switches off, the restored commands say so privately, read no Docs and reach no model.
 import { describe, expect, test } from "bun:test";
-import { createFakeDocs, createFakeSafeguard } from "./contracts/fakes";
+import { createFakeDocs } from "./contracts/fakes";
 import { ADVISOR_OFF, createAdvisorModule } from "./modules/advisor";
 import { createCommandsModule } from "./modules/commands/index";
 import { createCatalog } from "./modules/commands/catalog";
-import { createScreen } from "./modules/safety/safeguard";
 import { CALC_OFF, createProgramModule } from "./modules/program";
 import { CHANNEL, MEMBER_ID, fakeApp, fakeCtx } from "./modules/_testkit";
 import type { BotModule } from "./types";
@@ -29,8 +28,7 @@ describe("restored features switched off", () => {
   });
 
   test("/loadout-advise says it is off and calls no model", async () => {
-    const safeguard = createFakeSafeguard();
-    const module = createAdvisorModule({ docs: noDocs, screen: createScreen(), safeguard, catalog: createCatalog() });
+    const module = createAdvisorModule({ docs: noDocs, catalog: createCatalog() });
     const result = await run(module, "/loadout-advise", "a CLI that parses build logs");
     expect(result.sent).toContain(ADVISOR_OFF);
     expect(result.modelCalls).toBe(0);

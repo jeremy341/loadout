@@ -8,7 +8,6 @@ import { SiteError, type AuditEntry, type Config, type Ctx, type JobRow, type Lo
 
 export const BOT_USER_ID = "U0000000001";
 export const BOT_ID = "B0000000001";
-export const LEAD_ID = "U0000000005";
 export const ADMIN_ID = "U0000000002";
 export const HELPER_ID = "U0000000003";
 export const MEMBER_ID = "U0000000004";
@@ -18,7 +17,6 @@ export const CHANNEL = "C0000000003";
 export function fakeConfig(overrides: Partial<Config> = {}): Config {
   return {
     botName: "Hannes",
-    triggerWords: ["hannes"],
     slackBotToken: "xoxb-test",
     slackSigningSecret: "secret",
     siteBaseUrl: "https://site.test",
@@ -28,8 +26,6 @@ export function fakeConfig(overrides: Partial<Config> = {}): Config {
     orphanBotId: "",
     orphanReply: "thx orphan",
     anthropicApiKey: "",
-    safeguardChannelIds: [],
-    safeguardLeadSlackIds: [LEAD_ID],
     aiDailyTokenBudget: 200_000,
     aiUserRequestsPerHour: 20,
     deleteReactionEmoji: "",

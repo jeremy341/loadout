@@ -282,7 +282,7 @@ The pencil that writes a new project's name (a flat SVG pencil and a clipped rev
 
 **First-stage port.** On 2026-12-06 the owner decided to bring the LOADOUT-original work by fazin-ahamed into `apps/bot`. The branch retains Docs retrieval and grounding, the published-facts reader, calculation logic and parts of the chat prompt. The first stage also included a standalone calculator, track advice and commands for recent Docs sources and gaps. Those were removed in `faf7b3e3`. The bot uses its own Slack integration, model gate and site client.
 
-**First-stage rebuild.** The output filter, safeguarding screen, escaping and model-call limits were built from behaviour specs. At this stage the help desk was already in LOADOUT. The second stage below records the additional features and the scope of the final similarity check.
+**First-stage rebuild.** The output filter, safeguarding screen, escaping and model-call limits were built from behaviour specs. The safeguarding screen was then removed on 2026-12-08. At this stage the help desk was already in LOADOUT. The second stage below records the additional features and the scope of the final similarity check.
 
 **How the derivation was measured.** The planner compared every file of `apps/hannes/src` at `f0b835ef` with the Pixorpheus tree of the Pixl submodule checkout (76 TypeScript files, 7,768 lines) on 6 December 2026, using three signals, because any one alone misleads:
 
@@ -328,7 +328,7 @@ This is a similarity screen. It cannot establish authorship, rule out derivation
 
 Under the [later owner decision](DECISIONS.md#slack-bot-scope-decision--7-december-2026), the staging bot dropped general conversation, unprompted replies, slow-reply progress, chat reactions, chat calculations and stored prompt background. The ported Docs reader and answerer, active answer-cache code, and personal-fact collection and extraction no longer ship. The cut also removed thread mute, the silenced-channel readout, fixed community outbox delivery, and the site-only reviewer resubmission alert and preference.
 
-Safeguarding, the output checks and platform connection remain. The earlier attribution and similarity figures above describe the snapshots that were actually reviewed.
+The safeguarding screen was built then removed on 2026-12-08; the output checks and platform connection remain. The earlier attribution and similarity figures above describe the snapshots that were actually reviewed.
 
 ## Slack bot restored features, 2026-12-07
 

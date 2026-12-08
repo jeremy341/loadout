@@ -10,9 +10,10 @@ import { Callout } from "@/components/ui/Callout";
 import { DataList, DataRow } from "@/components/ui/Data";
 import { Status } from "@/components/ui/Status";
 import { formatDiscount } from "@/lib/platform/progress";
+import { approvedTrackHoursForPerson } from "@/lib/platform/progress-data";
 import { COUPON_LEVELS, requisitionOffer, requisitionReasonText, requisitionsAvailable, requisitionsEarned } from "@/lib/platform/requisitions";
 import { requireViewer } from "@/lib/platform/session";
-import { hoursOfWork, lockFor, priceFor, sampleApprovedHours, shopItemById } from "@/lib/platform/shop";
+import { hoursOfWork, lockFor, priceFor, shopItemById } from "@/lib/platform/shop";
 import { shopOrderingOn } from "@/lib/platform/shop-ordering";
 import { listSaved } from "@/lib/platform/wishlist-data";
 import { placeOrderAction } from "./actions";
@@ -42,9 +43,12 @@ export default async function ShopItemPage({
   const item = shopItemById(id);
   if (!item) notFound();
 
-  const ordering = await shopOrderingOn();
-  const saved = (await listSaved(viewer.id)).includes(item.id);
-  const approved = sampleApprovedHours();
+  const [ordering, savedItems, approved] = await Promise.all([
+    shopOrderingOn(),
+    listSaved(viewer.id),
+    approvedTrackHoursForPerson(viewer.id),
+  ]);
+  const saved = savedItems.includes(item.id);
   const price = priceFor(item, approved);
   const lock = lockFor(item, approved);
   // Requisitions are worked out from approved hours. No order has used one yet, so the used list is empty.
@@ -66,6 +70,10 @@ export default async function ShopItemPage({
           Back to Shop
         </Link>
       </div>
+
+      <Callout tone="warning" title="Provisional">
+        <p>Catalog details, price, level gates, and availability are draft values. Stock and fulfilment are not confirmed.</p>
+      </Callout>
 
       <div className="pf-shop-item">
         <div className="pf-shop-item-photo">

@@ -2,8 +2,8 @@
 
 // Server actions for the Shop item page. Each re-checks the signed-in viewer and the shop-ordering flag on the server.
 //   placeOrderAction   form fields: itemId, quantity (1 to 10), requisition ("1" to use a Field Requisition).
-//                      Prices come from the catalog and the viewer's approved hours (sampleApprovedHours until real hours exist),
-//                      never from the form. On success it redirects to the new order. A refusal comes back as an error message.
+//                      Prices come from the catalog and the viewer's approved project hours, never from the form.
+//                      On success it redirects to the new order. A refusal comes back as an error message.
 //   toggleSaveAction   form fields: itemId, intent ("save" or "remove"; anything else toggles). Saves the item to, or removes it from,
 //                      the viewer's wishlist. A save reserves no stock and locks no price, so this does not wait for the ordering switch.
 //                      Both intents are idempotent: saving a saved item, or removing one that is not saved, is not an error.
@@ -14,7 +14,8 @@ import { placeOrder } from "@/lib/platform/orders-data";
 import { admissionRefusal } from "@/lib/platform/eligibility-gate";
 import { requisitionOffer, requisitionsAvailable, requisitionsEarned } from "@/lib/platform/requisitions";
 import { requireWritableViewer } from "@/lib/platform/session";
-import { priceFor, sampleApprovedHours, shopItemById } from "@/lib/platform/shop";
+import { approvedTrackHoursForPerson } from "@/lib/platform/progress-data";
+import { priceFor, shopItemById } from "@/lib/platform/shop";
 import { shopOrderingOn } from "@/lib/platform/shop-ordering";
 import { ORDER_MAX_QUANTITY } from "@/lib/platform/shop-rules";
 import { listSaved, saveItem, unsaveItem } from "@/lib/platform/wishlist-data";
@@ -34,7 +35,7 @@ export async function placeOrderAction(_prev: FormState, formData: FormData): Pr
   const quantity = /^\d{1,2}$/.test(raw) ? Number(raw) : 0;
   if (quantity < 1 || quantity > ORDER_MAX_QUANTITY) return { status: "error", message: `Quantities are whole numbers from 1 to ${ORDER_MAX_QUANTITY}.` };
 
-  const approved = sampleApprovedHours();
+  const approved = await approvedTrackHoursForPerson(viewer.id);
   let useRequisition;
   if (text(formData.get("requisition")) === "1") {
     const offer = requisitionOffer(item, priceFor(item, approved), requisitionsAvailable(requisitionsEarned(approved), []));

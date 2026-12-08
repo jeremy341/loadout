@@ -1,0 +1,40 @@
+import { afterAll, describe, expect, mock, test } from "bun:test";
+
+const queriedPeople: string[] = [];
+const ownTrackProjects = mock(async (personId: string) => {
+  queriedPeople.push(personId);
+  return [];
+});
+
+mock.module("./api-v1/queries-data", () => ({ ownTrackProjects }));
+mock.module("./profile-data", () => ({ getOwnProfile: async () => ({ id: "person-1", handle: "builder", bio: null, joinedAt: new Date(0), avatar: null }) }));
+afterAll(() => mock.restore());
+
+const { approvedTrackHoursForPerson, trackProgressForPerson } = await import("./progress-data");
+
+function inProduction<T>(run: () => Promise<T>): Promise<T> {
+  const previous = process.env.NODE_ENV;
+  process.env.NODE_ENV = "production";
+  return run().finally(() => {
+    if (previous === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previous;
+  });
+}
+
+describe("participant progress data", () => {
+  test("production profile and track data has no fixture values when approved time is empty", async () => {
+    const progress = await inProduction(() => trackProgressForPerson("person-1"));
+
+    expect(queriedPeople.at(-1)).toBe("person-1");
+    expect(progress.map(({ level, approved, pending, xp }) => [level, approved, pending, xp])).toEqual(
+      Array.from({ length: 4 }, () => [0, 0, 0, 0]),
+    );
+  });
+
+  test("production shop progress has no fixture discounts when approved time is empty", async () => {
+    const hours = await inProduction(() => approvedTrackHoursForPerson("person-2"));
+
+    expect(queriedPeople.at(-1)).toBe("person-2");
+    expect(hours).toEqual({ Tools: 0, Systems: 0, Compute: 0, Hardware: 0 });
+  });
+});

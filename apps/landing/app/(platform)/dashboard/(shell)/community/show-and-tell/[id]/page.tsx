@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { Callout } from "@/components/ui/Callout";
 import { DataList, DataRow } from "@/components/ui/Data";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { CommunityHead } from "@/app/_components/platform/community/CommunityHead";
 import { BackLink } from "@/app/_components/platform/community/Parts";
 import { COMMUNITY_HOME, findSession } from "@/lib/platform/community";
@@ -17,7 +18,14 @@ export default async function ShowAndTellSessionPage({ params }: { params: Promi
   await requireViewer();
   const { id } = await params;
   const session = findSession(id);
-  if (!session) notFound();
+  if (!session) {
+    return (
+      <>
+        <CommunityHead title="Show & Tell" back={<BackLink href={`${COMMUNITY_HOME}/events#show-and-tell`}>Back to Events</BackLink>} />
+        <EmptyState className="pf-paper">Coming soon. There are no live Show &amp; Tell sessions yet.</EmptyState>
+      </>
+    );
+  }
 
   return (
     <>
@@ -25,6 +33,10 @@ export default async function ShowAndTellSessionPage({ params }: { params: Promi
         title={`Session ${session.number}: ${session.title}`}
         back={<BackLink href={`${COMMUNITY_HOME}/events#show-and-tell`}>Back to Show &amp; Tell</BackLink>}
       />
+
+      <Callout tone="info" title="Sample preview">
+        <p>This session and its builder/project details are examples, not a live event record.</p>
+      </Callout>
 
       <article className="cm-detail pf-paper pf-z-sheet">
         <p className="cm-detail-body">{session.summary}</p>

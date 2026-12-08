@@ -28,6 +28,7 @@ import {
   type ShopQuery,
   type TrackHours,
 } from "./shop";
+import { trackProgress } from "./progress";
 
 // The sample hours the Overview shows: Tools LV.6, Systems LV.3, Compute LV.0, Hardware LV.1.
 const approved: TrackHours = { Tools: 58, Systems: 14, Compute: 0, Hardware: 2 };
@@ -55,6 +56,23 @@ describe("catalog", () => {
 
   test("an unknown id is not an item", () => {
     expect(shopItemById("nope")).toBeNull();
+  });
+});
+
+describe("production shop progress", () => {
+  test("the catalog uses zero hours and no discount when approved-time data is empty", () => {
+    const previous = process.env.NODE_ENV;
+    process.env.NODE_ENV = "production";
+    try {
+      const rows = trackProgress([]);
+      const empty: TrackHours = Object.fromEntries(rows.map(({ track, approved }) => [track, approved])) as TrackHours;
+      expect(empty).toEqual({ Tools: 0, Systems: 0, Compute: 0, Hardware: 0 });
+      expect(priceFor(item("domain"), empty)).toEqual({ base: 25, track: null, percent: 0, final: 25 });
+      expect(lockFor(item("oscilloscope"), empty)).toEqual({ track: "Hardware", level: 8, hoursToGo: 58 });
+    } finally {
+      if (previous === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = previous;
+    }
   });
 });
 

@@ -71,20 +71,27 @@ describe("builderRedirect", () => {
 });
 
 describe("trackLevelCards", () => {
-  test("lists the four tracks in order with level and approved hours", async () => {
+  test("profile badges use the person's approved hours and XP", async () => {
     const { trackLevelCards } = await import("./profile-view");
-    const { sampleTrackHours, levelForHours, LEVEL_CAP } = await import("./progress");
-    const cards = trackLevelCards(sampleTrackHours);
+    const { trackProgress, LEVEL_CAP } = await import("./progress");
+    const progress = trackProgress([{ track: "Tools", approvedMinutes: 600 }]);
+    const cards = trackLevelCards((track) => progress.find((row) => row.track === track) ?? { approved: 0, xp: 0 });
     expect(cards.map((card) => card.track)).toEqual(["Tools", "Systems", "Compute", "Hardware"]);
-    for (const card of cards) {
-      expect(card.approved).toBe(sampleTrackHours(card.track).approved);
-      expect(card.level).toBe(levelForHours(card.approved));
-      expect(card.label).toBe(`LV.${card.level} of ${LEVEL_CAP}`);
-    }
+    expect(cards[0]).toMatchObject({ approved: 10, xp: 100, level: 3, label: `LV.3 of ${LEVEL_CAP}` });
+    expect(cards.slice(1).every((card) => card.approved === 0 && card.xp === 0 && card.level === 0)).toBe(true);
   });
-  test("zero hours is LV.0 and negative hours never go below zero", async () => {
+  test("production profile badges show no fixture values when approved time is empty", async () => {
     const { trackLevelCards } = await import("./profile-view");
-    const cards = trackLevelCards(() => ({ approved: -5 }));
-    expect(cards.every((card) => card.level === 0 && card.approved === 0)).toBe(true);
+    const { trackProgress } = await import("./progress");
+    const previous = process.env.NODE_ENV;
+    process.env.NODE_ENV = "production";
+    try {
+      const empty = trackProgress([]);
+      const cards = trackLevelCards((track) => empty.find((row) => row.track === track) ?? { approved: 0, xp: 0 });
+      expect(cards.every((card) => card.level === 0 && card.approved === 0 && card.xp === 0)).toBe(true);
+    } finally {
+      if (previous === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = previous;
+    }
   });
 });

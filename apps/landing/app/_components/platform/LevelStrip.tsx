@@ -15,8 +15,8 @@ import {
 // right (depth stays on the Overview), the twenty levels as one row of cells (reached filled, the next one part-filled
 // with hours waiting for review in a lighter fill; each cell shows its hours on hover, focus or tap), and the coupon levels
 // listed underneath in their own wrapping grid (not placed under the cells, so two captions can never meet). No per-level table and no per-level percentages: the docs only set the
-// milestones. The hours are sample values until approved hours exist.
-export function LevelStrip({ track, hours }: Readonly<{ track: string; hours: Hours }>) {
+// milestones. Approved hours and XP come from the builder's approved project rows.
+export function LevelStrip({ track, hours, xp }: Readonly<{ track: string; hours: Hours; xp: number }>) {
   const level = levelForHours(hours.approved);
   const next = level < LEVEL_CAP ? level + 1 : null;
   const missing = hoursToNextLevel(hours.approved);
@@ -51,6 +51,7 @@ export function LevelStrip({ track, hours }: Readonly<{ track: string; hours: Ho
               {pendingFill > 0 ? <span className="pf-strip-bar-pending" style={{ left: `${fill}%`, width: `${pendingFill}%` }} /> : null}
             </span>
             {hours.pending > 0 ? <span className="pf-strip-hint">{hours.pending} H waiting for review</span> : null}
+            <span className="pf-strip-hint">{xp} XP</span>
           </div>
         </div>
         <div className="pf-strip-off">

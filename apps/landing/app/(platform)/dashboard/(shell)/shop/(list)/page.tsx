@@ -4,8 +4,10 @@ import { ShopCard } from "@/app/_components/platform/ShopCard";
 import { ShopRail } from "@/app/_components/platform/ShopRails";
 import { ShopSearch } from "@/app/_components/platform/ShopSearch";
 import { WishlistStatus } from "@/app/_components/platform/ShopWishlist";
-import { discountForHours, formatDiscount, oreBalance, TRACKS } from "@/lib/platform/progress";
+import { discountForHours, formatDiscount, TRACKS } from "@/lib/platform/progress";
+import { approvedTrackHoursForPerson } from "@/lib/platform/progress-data";
 import { requireViewer } from "@/lib/platform/session";
+import { ledgerBalances } from "@/lib/platform/ledger-data";
 import { listSaved } from "@/lib/platform/wishlist-data";
 import {
   filterShopItems,
@@ -13,7 +15,6 @@ import {
   parseShopPage,
   parseShopQuery,
   recentlyAdded,
-  sampleApprovedHours,
   SHOP_ITEMS,
   SHOP_TAGS,
   shopHref,
@@ -23,6 +24,7 @@ import {
 import { trackSlug } from "@/lib/platform/tracks";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { Callout } from "@/components/ui/Callout";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Tabs } from "@/components/ui/Tabs";
 import "@/app/_components/platform/shop.css";
@@ -34,9 +36,13 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
   const raw = await searchParams;
   const query = parseShopQuery(raw);
   const page = parseShopPage(raw);
-  const approved = sampleApprovedHours();
-  const ore = oreBalance();
-  const savedIds = new Set(await listSaved(viewer.id));
+  const [approved, balance, saved] = await Promise.all([
+    approvedTrackHoursForPerson(viewer.id),
+    ledgerBalances(viewer.id),
+    listSaved(viewer.id),
+  ]);
+  const ore = balance.available;
+  const savedIds = new Set(saved);
   const items = filterShopItems(SHOP_ITEMS, query, approved, ore);
   const { shown, total, next } = visibleItems(items, page);
   const filtered = query.q !== "" || query.tag !== null || query.afford;
@@ -49,6 +55,9 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
     <div className="pf-shop-wide">
       <PageHeader title="Shop" lead="Parts, grants and gear, priced in Ore." />
       <WishlistStatus />
+      <Callout tone="warning" title="Provisional">
+        <p>Catalog items, prices, discounts, level gates, and availability are draft values. Stock and fulfilment are not confirmed.</p>
+      </Callout>
 
       <div className="pf-rows">
       <div className="pf-shop-controls">

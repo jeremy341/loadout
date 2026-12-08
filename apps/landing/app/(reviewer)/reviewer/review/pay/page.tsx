@@ -5,20 +5,31 @@ import { requirePage } from "@/reviewer-dash/lib/guard";
 import { REVIEWERS, countsTotal } from "@/lib/platform/review";
 import { PERK_REVIEWERS } from "@/lib/reviewer/desk/records-fixtures";
 import { PAY_PER_REVIEW, PERKS_PROVISIONAL, PERK_MILESTONES, perkProgress } from "@/lib/reviewer/desk/records-perks";
+import { reviewerSamplesOn } from "@/reviewer-dash/lib/sample/availability";
+import NotAvailableYet from "@/reviewer-dash/app/_ui/NotAvailableYet";
+import DataNote from "@/reviewer-dash/app/_ui/DataNote";
 import { Badge, Button, Card, CardHeader, Mono, Table } from "@/reviewer-dash/app/_ui/ui";
 
 export const metadata = { title: "Pay and perks" };
 export const dynamic = "force-dynamic";
 
-// Reviewer pay and milestone perks, owner only. Pay per review is not set, and the perks are provisional. Setting either opens with
-// the review service (a stub).
 export default async function ReviewPayPage({ searchParams }: { searchParams: Promise<Query> }) {
   await requirePage("owner");
+  if (!reviewerSamplesOn()) {
+    return (
+      <div className="flex flex-col gap-6">
+        <ReviewSettingsHeader active="pay" description="What reviewers are paid and the perks they earn at review milestones." />
+        <NotAvailableYet>Reviewer payment and milestone data is not connected to a live record source.</NotAvailableYet>
+      </div>
+    );
+  }
+
   const people = REVIEWERS.filter((person) => PERK_REVIEWERS.includes(person.id));
   const pagination = paginate(people, await searchParams);
   return (
     <div className="flex flex-col gap-6">
       <ReviewSettingsHeader active="pay" description="What reviewers are paid and the perks they earn at review milestones." />
+      <DataNote kind="sample">Pay, milestones, and reviewer progress are preview data. The controls remain unavailable.</DataNote>
       <Card>
         <CardHeader title="Pay per review" icon="payment" />
         <div className="flex flex-wrap items-center gap-3">
@@ -49,9 +60,7 @@ export default async function ReviewPayPage({ searchParams }: { searchParams: Pr
             const progress = perkProgress(countsTotal(person.verdicts.all));
             return (
               <tr key={person.id}>
-                <td className="font-bold">
-                  <Mono>@{person.handle}</Mono>
-                </td>
+                <td className="font-bold"><Mono>@{person.handle}</Mono></td>
                 <td className="hc-mono">{progress.reviews}</td>
                 <td>{progress.next ? `${progress.next.label}, ${progress.next.remaining} to go` : "Every milestone reached"}</td>
               </tr>

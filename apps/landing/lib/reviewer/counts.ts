@@ -2,10 +2,9 @@ import { REVIEW_SHIPS, tabCounts } from "../platform/review";
 import { queueAllows, type ReviewerAccess } from "./access";
 import { FULFILMENT_ORDERS, TICKETS } from "./fulfilment";
 import { reportCounts } from "./moderation";
+import { reviewerSamplesOn } from "@/reviewer-dash/lib/sample/availability";
 
-// The count badges in the top bar, as Pixl shows them: the review queue, open reports, open tickets and orders still to
-// fulfil. Each is best effort and shows only to a role that can open the page: a failing count must never take the bar down
-// with it (Pixl wraps each in a safe call for the same reason). These come from the sample fixtures, so they are not live counts.
+// The legacy count module has no database readers. Production hides these badges; the reviewer shell has its own live queue count.
 function safe(read: () => number): number {
   try {
     const value = read();
@@ -16,6 +15,7 @@ function safe(read: () => number): number {
 }
 
 export function navCounts(access: ReviewerAccess): Record<string, number> {
+  if (!reviewerSamplesOn()) return {};
   const reviewer = access.isOwner || access.isReviewer;
   return {
     "/review": reviewer ? safe(() => tabCounts(REVIEW_SHIPS.filter((ship) => queueAllows(access.reviewQueues, ship.kind))).pending) : 0,

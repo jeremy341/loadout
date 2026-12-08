@@ -1,5 +1,8 @@
 import { eraProgress, SAMPLE_ERA } from "@/lib/platform/community";
 import { requirePage } from "@/reviewer-dash/lib/guard";
+import { reviewerSamplesOn } from "@/reviewer-dash/lib/sample/availability";
+import NotAvailableYet from "@/reviewer-dash/app/_ui/NotAvailableYet";
+import DataNote from "@/reviewer-dash/app/_ui/DataNote";
 import { listVaultLevels, type VaultLevelRow } from "@/reviewer-dash/lib/db";
 import { addVaultLevel, updateVaultLevel, toggleVaultLevel, closeVaultLevel, deleteVaultLevel } from "@/reviewer-dash/app/actions";
 import {
@@ -32,6 +35,8 @@ export default async function CommunityGoalsPage({
   searchParams: Promise<{ error?: string; saved?: string }>;
 }) {
   await requirePage("owner");
+  if (!reviewerSamplesOn()) return <NotAvailableYet>Community Goals currently reads and edits a sample Era list; a live reader is not available yet.</NotAvailableYet>;
+  const productionPreview = process.env.NODE_ENV === "production";
   const { error, saved } = await searchParams;
   const levels = await listVaultLevels();
   const preview = eraProgress(SAMPLE_ERA);
@@ -45,6 +50,7 @@ export default async function CommunityGoalsPage({
         count={levels.length}
         description="One approved hour adds one point to the current Era. The owner chooses when to advance after the goal is reached. The settings below apply to the sample Era list."
       />
+      <DataNote kind="sample">Era settings and progress below are preview data.{productionPreview ? " This production preview is read-only." : " Changes stay in the local sample list."}</DataNote>
       <Flash error={error} ok={saved ? "Saved." : null} />
 
       <Card>
@@ -65,16 +71,15 @@ export default async function CommunityGoalsPage({
             <span className="block h-full bg-[var(--accent)]" style={{ width: `${preview.percent}%` }} />
           </div>
           <Muted className="text-sm">{preview.statusText}</Muted>
-          <Muted className="text-xs">Sample data. Matches the builder preview.</Muted>
         </div>
       </Card>
 
       <Card>
         <CardHeader title="Add an Era" icon="plus" />
         <form action={addVaultLevel} className="flex flex-col gap-3">
-          <LevelFields />
+          <LevelFields disabled={productionPreview} />
           <div>
-            <ActionButton pendingLabel="Adding...">Add Era</ActionButton>
+            <ActionButton disabled={productionPreview} pendingLabel="Adding...">Add Era</ActionButton>
           </div>
         </form>
       </Card>
@@ -93,12 +98,12 @@ export default async function CommunityGoalsPage({
                 {!l.active && <Badge tone="neutral">hidden</Badge>}
                 {l.unlocked_at && <Badge tone="success">closed</Badge>}
                 <div className="ml-auto">
-                  <ActionButton variant="outline" size="sm" pendingLabel="Saving...">
+                  <ActionButton disabled={productionPreview} variant="outline" size="sm" pendingLabel="Saving...">
                     Save
                   </ActionButton>
                 </div>
               </div>
-              <LevelFields level={l} />
+              <LevelFields level={l} disabled={productionPreview} />
               {l.unlocked_at && (
                 <Muted className="text-xs">Era closed {formatDate(l.unlocked_at)}. Editing the numbers above does not reopen it.</Muted>
               )}
@@ -108,6 +113,7 @@ export default async function CommunityGoalsPage({
                 <input type="hidden" name="id" value={l.id} />
                 <input type="hidden" name="active" value={l.active ? "0" : "1"} />
                 <ActionButton
+                  disabled={productionPreview}
                   variant="outline"
                   size="sm"
                   icon={l.active ? "view-hide" : "view"}
@@ -120,6 +126,7 @@ export default async function CommunityGoalsPage({
                 <form action={closeVaultLevel}>
                   <input type="hidden" name="id" value={l.id} />
                   <ActionButton
+                    disabled={productionPreview}
                     variant="outline"
                     size="sm"
                     icon="trophy"
@@ -133,6 +140,7 @@ export default async function CommunityGoalsPage({
               <form action={deleteVaultLevel}>
                 <input type="hidden" name="id" value={l.id} />
                 <ActionButton
+                  disabled={productionPreview}
                   variant="danger"
                   size="sm"
                   icon="delete"
@@ -158,15 +166,16 @@ export default async function CommunityGoalsPage({
 }
 
 // Shared by the add and edit forms; the field names are what the actions read.
-function LevelFields({ level: l }: { level?: VaultLevelRow }) {
+function LevelFields({ level: l, disabled = false }: { level?: VaultLevelRow; disabled?: boolean }) {
   return (
     <>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
         <Field label="Era #">
-          <Input name="level" type="number" min={l ? undefined : 1} required={!l} defaultValue={l?.level} placeholder="6" />
+          <Input disabled={disabled} name="level" type="number" min={l ? undefined : 1} required={!l} defaultValue={l?.level} placeholder="6" />
         </Field>
         <Field label="Approved hours needed">
           <Input
+            disabled={disabled}
             name="energy_required"
             type="number"
             min={l ? undefined : 0}
@@ -176,11 +185,12 @@ function LevelFields({ level: l }: { level?: VaultLevelRow }) {
           />
         </Field>
         <Field label="Name" className="sm:col-span-2">
-          <Input name="title" required={!l} maxLength={80} defaultValue={l?.title} placeholder="Automation" />
+          <Input disabled={disabled} name="title" required={!l} maxLength={80} defaultValue={l?.title} placeholder="Automation" />
         </Field>
       </div>
       <Field label="Description">
         <Input
+          disabled={disabled}
           name="blurb"
           maxLength={400}
           defaultValue={l?.blurb}
@@ -189,10 +199,10 @@ function LevelFields({ level: l }: { level?: VaultLevelRow }) {
       </Field>
       <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-[1fr_auto]">
         <Field label="Rewards" hint={REWARDS_HINT}>
-          <Textarea name="rewards" rows={3} defaultValue={l ? rewardsText(l) : undefined} />
+          <Textarea disabled={disabled} name="rewards" rows={3} defaultValue={l ? rewardsText(l) : undefined} />
         </Field>
         <Field label="Sort position">
-          <Input name="position" type="number" defaultValue={l?.position} placeholder="6" className="sm:w-28" />
+          <Input disabled={disabled} name="position" type="number" defaultValue={l?.position} placeholder="6" className="sm:w-28" />
         </Field>
       </div>
     </>

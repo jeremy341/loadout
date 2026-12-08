@@ -1,5 +1,7 @@
 import { notFound } from "next/navigation";
 import { requirePage } from "@/reviewer-dash/lib/guard";
+import { reviewerSamplesOn } from "@/reviewer-dash/lib/sample/availability";
+import NotAvailableYet from "@/reviewer-dash/app/_ui/NotAvailableYet";
 import { getShopOrder, buyerDetailsByUserId } from "@/reviewer-dash/lib/db";
 import { audit } from "@/reviewer-dash/lib/audit";
 import { canViewLabel } from "@/reviewer-dash/lib/fulfillmentAccess";
@@ -19,6 +21,7 @@ export default async function ShippingLabelPage({
   params: Promise<{ id: string }>;
 }) {
   const access = await requirePage("fulfiller");
+  if (!reviewerSamplesOn()) return <NotAvailableYet>Sample shipping labels do not use verified recipient data and are not available yet.</NotAvailableYet>;
   const { id } = await params;
   const orderId = Number(id);
   if (!Number.isSafeInteger(orderId) || orderId <= 0) notFound();

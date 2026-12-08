@@ -163,7 +163,7 @@ export function shopItemById(id: string): ShopItem | null {
   return SHOP_ITEMS.find((item) => item.id === id) ?? null;
 }
 
-// Approved hours per track, the sample figures the Overview and track pages show until real hours exist.
+// Approved hours per track for pricing. This helper is retained for reviewer-only fixtures; participant pages use database rows.
 export type TrackHours = Record<Track, number>;
 export function sampleApprovedHours(): TrackHours {
   return Object.fromEntries(TRACKS.map((track) => [track, sampleTrackHours(track).approved])) as TrackHours;

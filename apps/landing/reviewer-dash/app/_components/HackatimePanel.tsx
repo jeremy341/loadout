@@ -1,165 +1,121 @@
-"use client";
+import { Badge, EmptyState, formatDateTime, Muted } from "@/reviewer-dash/app/_ui/ui";
+import type { HackatimeFlag, HackatimeReport } from "@/reviewer-dash/lib/hackatimeEvidence";
 
-import { useState } from "react";
-import type { HackatimeReport, HackatimeBreakdown, LapseTimelapse } from "@/reviewer-dash/lib/hackatime";
-import { Badge, Button, EmptyState, formatDate, Muted, Stat, StatGrid } from "@/reviewer-dash/app/_ui/ui";
+const FLAG_LABEL: Record<HackatimeFlag["kind"], string> = {
+  suspicious: "High day compared with recent activity",
+  capped: "Daily time cap applied",
+  overlap: "Overlapping Hackatime projects mapped here",
+};
 
-function fmtDate(unix: number | null): string {
-  if (!unix) return "-";
-  return formatDate(unix * 1000);
+function formatHours(seconds: number): string {
+  const hours = seconds / 3600;
+  return `${Number.isInteger(hours) ? hours : hours.toFixed(1)}h`;
 }
 
-function fmtSecs(s: number): string {
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  return h > 0 ? `${h}h ${m}m` : `${m}m`;
+function syncStatus(report: HackatimeReport): string {
+  if (report.sample) return "Sample data";
+  if (!report.linked) return "Not linked";
+  if (!report.syncStatus) return "Never synced";
+  if (report.syncStatus === "ok") return "Synced";
+  return report.syncError ? `${report.syncStatus} (${report.syncError})` : report.syncStatus;
 }
 
-// One pie per breakdown, colored with Hackatime's own language colors. The
-// slices are a conic-gradient; whatever the top 10 don't cover stays sunken.
-function Breakdown({ title, items }: { title: string; items: HackatimeBreakdown[] }) {
-  const top = items.filter((i) => i.seconds > 0).slice(0, 10);
-  if (top.length === 0) return null;
-  const color = (i: HackatimeBreakdown) => i.color || "var(--hc-blue)";
-
-  let from = 0;
-  const stops = top.map((i) => {
-    const to = Math.min(from + i.percent, 100);
-    const stop = `${color(i)} ${from}% ${to}%`;
-    from = to;
-    return stop;
-  });
-  if (from < 100) stops.push(`var(--sunken) ${from}% 100%`);
+function AccountFacts({ report }: { report: HackatimeReport }) {
+  const accountBadge = report.sample ? (
+    <Badge tone="warning">Sample data</Badge>
+  ) : report.linked ? (
+    <Badge tone="success">Linked</Badge>
+  ) : (
+    <Badge outline>Not linked</Badge>
+  );
+  const lastSync = report.lastSyncAt
+    ? formatDateTime(report.lastSyncAt)
+    : <Muted>{report.sample ? "Sample evidence" : "Never"}</Muted>;
 
   return (
-    <div className="flex flex-col gap-2">
-      <p className="hc-eyebrow">{title}</p>
-      <div className="flex flex-wrap items-center gap-5">
-        <div
-          role="img"
-          aria-label={top.map((i) => `${i.name} ${i.percent}%`).join(", ")}
-          className="h-28 w-28 shrink-0 rounded-full"
-          style={{ background: `conic-gradient(${stops.join(", ")})` }}
-        />
-        <div className="flex flex-col gap-1">
-          {top.map((i, n) => (
-            <span key={n} className="flex items-center gap-1.5 text-xs">
-              <span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: color(i) }} />
-              <span>{i.name}</span>
-              <Muted className="tabular-nums">
-                {i.text} · {i.percent}%
-              </Muted>
-            </span>
-          ))}
-        </div>
+    <dl className="grid grid-cols-1 gap-3 border-b border-[var(--border)] p-4 sm:grid-cols-3">
+      <div>
+        <dt className="hc-eyebrow">Account</dt>
+        <dd className="mt-1 text-sm">{accountBadge}</dd>
       </div>
-    </div>
+      <div>
+        <dt className="hc-eyebrow">Last sync</dt>
+        <dd className="mt-1 text-sm">{lastSync}</dd>
+      </div>
+      <div>
+        <dt className="hc-eyebrow">Sync status</dt>
+        <dd className="mt-1 text-sm">{syncStatus(report)}</dd>
+      </div>
+    </dl>
   );
 }
 
-// Plays inline under the chip, so the reviewer stays on the review page.
-function LapseChip({ lapse }: { lapse: LapseTimelapse }) {
-  const [open, setOpen] = useState(false);
-
-  if (!lapse.playbackUrl) {
+function DailyEvidence({ report }: { report: HackatimeReport }) {
+  if (report.totalSeconds === null) {
+    const emptyMessage = report.sample
+      ? "No sample time is available for this entry."
+      : report.linked
+        ? report.scope === "project"
+          ? "There are no stored rows in this project window."
+          : "There are no stored Hackatime rows in the last 120 days."
+        : "This person has not linked Hackatime.";
     return (
-      <span title="Still processing">
-        <Badge outline>{lapse.name} (processing…)</Badge>
-      </span>
+      <div className="p-4">
+        <EmptyState title="No Hackatime data" icon="clock" />
+        <p className="hc-caption mt-2 text-sm">{emptyMessage}</p>
+      </div>
     );
   }
 
   return (
-    <div className="inline-flex flex-col items-start">
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        icon={open ? "down-caret" : "right-caret"}
-        onClick={() => setOpen((o) => !o)}
-        title={lapse.name}
-      >
-        {lapse.name}
-        {lapse.duration > 0 && <Muted className="tabular-nums">{fmtSecs(lapse.duration)}</Muted>}
-      </Button>
-      {open && (
-        <video
-          src={lapse.playbackUrl}
-          poster={lapse.thumbnailUrl ?? undefined}
-          controls
-          className="mt-1.5 w-48 rounded-md border border-[var(--border)] bg-black"
-        />
-      )}
+    <div className="flex flex-col gap-4 p-4">
+      <div>
+        <p className="hc-eyebrow">Total Hackatime hours</p>
+        <p className="hc-stat-value mt-1">{formatHours(report.totalSeconds)}</p>
+      </div>
+      <div>
+        <p className="hc-eyebrow mb-2">
+          {report.scope === "project" ? "Seconds by day in the project window" : "Seconds by day in the last 120 days"}
+        </p>
+        {report.days.length === 0 ? (
+          <p className="hc-caption text-sm">Daily rows are not available for this sample evidence.</p>
+        ) : (
+          <ul className="divide-y divide-[var(--border)]">
+            {report.days.map((row) => (
+              <li key={row.day} className="flex flex-col gap-1 py-3 first:pt-0 last:pb-0">
+                <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
+                  <time dateTime={row.day} className="hc-mono">{row.day}</time>
+                  <span className="hc-mono">{row.seconds} sec</span>
+                </div>
+                {row.flags.map((flag) => (
+                  <p key={`${row.day}-${flag.kind}`} className="text-sm">
+                    <Badge tone="warning">{FLAG_LABEL[flag.kind]}</Badge>
+                  </p>
+                ))}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </div>
   );
 }
 
 export function HackatimePanel({ report }: { report: HackatimeReport }) {
-  const linked = report.projects.filter((p) => p.linked);
-  const maxSecs = Math.max(1, ...report.projects.map((p) => p.seconds));
-  const linkedSeconds = linked.reduce((s, p) => s + (p.seconds || 0), 0);
-  const linkedSessions = linked.reduce((s, p) => s + (p.sessions || 0), 0);
-
   return (
     <div>
-      <div className="border-b border-[var(--border)] p-4">
-        <StatGrid>
-          <Stat label="Coded on this project" value={fmtSecs(linkedSeconds)} icon="clock" />
-          <Stat label="Coding sessions" value={linkedSessions} />
-        </StatGrid>
-      </div>
-
-      <div className="flex flex-col gap-4 border-b border-[var(--border)] p-4">
-        {report.languages.length > 0 ? (
-          <Breakdown
-            title={report.languagesScoped ? "Languages (this project)" : "Languages (all projects)"}
-            items={report.languages}
-          />
-        ) : (
-          <p className="hc-caption text-sm">No language breakdown available for this maker.</p>
-        )}
-        {report.editors.length > 0 && <Breakdown title="Editors" items={report.editors} />}
-        {report.operatingSystems.length > 0 && <Breakdown title="Operating systems" items={report.operatingSystems} />}
-        {report.machines.length > 0 && <Breakdown title="Machines" items={report.machines} />}
-      </div>
-
-      <p className="hc-eyebrow px-4 pt-4">Projects linked to this submission</p>
-      {linked.length === 0 ? (
-        <EmptyState title="No linked Hackatime projects" icon="clock" />
-      ) : (
-        <ul>
-          {linked.map((p) => (
-            <li key={p.name} className="flex flex-col gap-2 border-b border-[var(--border)] p-4 last:border-b-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-sm font-bold">{p.name}</span>
-                <Badge tone="success">linked</Badge>
-                <Badge>{p.text}</Badge>
-                <Muted className="ml-auto text-xs tabular-nums">{p.percent}% of all-time</Muted>
-              </div>
-              <div className="h-2 overflow-hidden rounded-full bg-[var(--sunken)]">
-                <div className="h-full bg-[var(--hc-blue)]" style={{ width: `${(p.seconds / maxSecs) * 100}%` }} />
-              </div>
-              <div className="hc-caption flex flex-wrap gap-x-5 gap-y-1 text-xs">
-                <span>
-                  {p.sessions > 0 ? `${p.sessions} coding session${p.sessions === 1 ? "" : "s"}` : "no session data"}
-                </span>
-                {p.firstActivity && <span>first activity {fmtDate(p.firstActivity)}</span>}
-                {p.lastActivity && <span>last activity {fmtDate(p.lastActivity)}</span>}
-              </div>
-              {p.lapses.length > 0 && (
-                <div className="flex flex-col gap-1.5 border-t border-[var(--border)] pt-2">
-                  <p className="hc-eyebrow">Lapses to watch ({p.lapses.length})</p>
-                  <div className="flex flex-wrap gap-2">
-                    {p.lapses.map((l) => (
-                      <LapseChip key={l.id} lapse={l} />
-                    ))}
-                  </div>
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
+      <AccountFacts report={report} />
+      {report.projectNames.length > 0 && (
+        <div className="border-b border-[var(--border)] px-4 py-3">
+          <p className="hc-eyebrow mb-2">
+            {report.scope === "project" ? "Mapped Hackatime projects" : "Hackatime project names"}
+          </p>
+          <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+            {report.projectNames.map((name) => <li key={name} className="break-all">{name}</li>)}
+          </ul>
+        </div>
       )}
+      <DailyEvidence report={report} />
     </div>
   );
 }

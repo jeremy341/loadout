@@ -542,7 +542,8 @@ function seed(): Store {
     entries: show.entries,
     referrals: buildReferrals(),
     vault: buildVault(),
-    ideas: buildIdeas(),
+    // Sample ideas stay absent in production because their current moderation actions are process-local.
+    ideas: process.env.NODE_ENV === "production" ? [] : buildIdeas(),
     nextId: 10_000,
   };
 }

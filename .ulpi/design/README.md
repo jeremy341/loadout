@@ -73,6 +73,7 @@ Read `reviewer-pixl-port.md` first for look, layout and page structure. The othe
 - [`reviewer-desk-parity.md`](reviewer-desk-parity.md): one track per project on the reviewer desk and the platform, and the Pixl review features the desk lacked, on sample data. Brief written 15 Nov 2026; not reviewed by the owner. Look and layout parts yield to `reviewer-pixl-port.md`.
 - [`reviewer-desk-staging-honesty.md`](reviewer-desk-staging-honesty.md): the 22 Nov 2026 staging pass on the reviewer desk and the Community pages: LOADOUT wording, Sample data and Not connected notes, palette fallback, keyboard shortcuts, a short approval celebration and clearer Community section dividers. Not reviewed by the owner.
 - [`reviewer-data-seams.md`](reviewer-data-seams.md): scoped 24 Nov 2026 data-provenance brief for the reviewer moderation and fulfillment pages; preserves the existing UI while clarifying the live-order/staging-field boundary.
+- [`reviewer-evidence-real-data.md`](reviewer-evidence-real-data.md): 8 Dec 2026 evidence provenance for Hackatime and Lapse on review, project, and player details.
 - [`reviewer-egg-restyle.md`](reviewer-egg-restyle.md): egg look with Pixl layout (16 Nov 2026). **Historical:** superseded the same day by Pixl's own design; see the "Superseded" section inside it.
 - [`reviewer-queues-v2.md`](reviewer-queues-v2.md) records the reviewer worklists, history and settings tools.
 - [`reviewer-roles.md`](reviewer-roles.md): the role levels ported from Pixl and how they gate each page. The rules live in code and tests.
@@ -114,3 +115,7 @@ Read `reviewer-pixl-port.md` first for look, layout and page structure. The othe
 The design system ([`docs/design/system/design-system.md`](../../docs/design/system/design-system.md)) and the asset catalog ([`docs/design/asset-catalog.md`](../../docs/design/asset-catalog.md)) remain the current visual references.
 - [`pilot-admission-state.md`](pilot-admission-state.md): scoped Account eligibility and participant-write admission state; preserves the existing Field Zine layout.
 - [`zine-shop-account.md`](zine-shop-account.md): 3 December 2026: page structure and layout of the Shop, orders, expeditions and account pages (ledger, profile, settings, notifications, referrals) on the zine classes.
+- [`participant-release-data.md`](participant-release-data.md): production data honesty for profile progress, track pages, Community previews, and the provisional Shop catalog.
+- [`era-points-and-expeditions-honesty.md`](era-points-and-expeditions-honesty.md): current Era points from approved project rows and production sample-data honesty (8 Dec 2026).
+
+- [Reviewer production data seams](reviewer-production-data-seams.md): 8 Dec 2026 — live reviewer records stay database-backed; sample-only screens and mutations are explicitly gated.

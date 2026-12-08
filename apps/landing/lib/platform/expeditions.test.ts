@@ -357,3 +357,20 @@ describe("equipping an expedition", () => {
     expect(progressWithEquips({}, [{ expeditionId: "nope", projectTrack: "Tools", approvedMinutes: 6000 }])).toEqual({});
   });
 });
+
+
+describe("sample-preview gate", () => {
+  test("production hides fixtures unless the explicit preview flag is enabled", async () => {
+    const { expeditionsSamplePreviewOn } = await import("./expeditions");
+
+    expect(expeditionsSamplePreviewOn({ NODE_ENV: "production" })).toBe(false);
+    expect(expeditionsSamplePreviewOn({ NODE_ENV: "production", NEXT_PUBLIC_LOADOUT_SAMPLE_PREVIEW: "1" })).toBe(true);
+  });
+
+  test("non-production keeps the labelled sample preview available", async () => {
+    const { expeditionsSamplePreviewOn } = await import("./expeditions");
+
+    expect(expeditionsSamplePreviewOn({ NODE_ENV: "development" })).toBe(true);
+    expect(expeditionsSamplePreviewOn({ NODE_ENV: "test", NEXT_PUBLIC_LOADOUT_SAMPLE_PREVIEW: "0" })).toBe(true);
+  });
+});

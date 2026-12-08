@@ -3,6 +3,9 @@ import { QueueFilters } from "./QueueFilters";
 import { QueuePagination } from "./QueuePagination";
 import { findQueueRows, paginate, queryValue, reviewHref, type Query } from "./queue-view";
 import { listIntegrityFlags } from "@/reviewer-dash/lib/sample/integrity";
+import { reviewerSamplesOn } from "@/reviewer-dash/lib/sample/availability";
+import NotAvailableYet from "@/reviewer-dash/app/_ui/NotAvailableYet";
+import DataNote from "@/reviewer-dash/app/_ui/DataNote";
 import { requirePage, requireGuidelinesAck } from "@/reviewer-dash/lib/guard";
 import { canSeeBuilderPII } from "@/reviewer-dash/lib/reviewAccess";
 import { countPendingByKind, listShippedProjects, listReviewAudits } from "@/reviewer-dash/lib/db";
@@ -56,8 +59,10 @@ export default async function ReviewListPage({
   const kind = access.reviewQueues === "both" ? requestedKind : access.reviewQueues;
   const search = queryValue(params.q)?.trim() ?? "";
   const sort = params.sort === "newest" ? "newest" : "oldest";
-  const flagged = access.canFraudReview && params.integrity === "flagged";
-  const flaggedIds = new Set(access.canFraudReview ? listIntegrityFlags().map((flag) => flag.projectId) : []);
+  const sampleIntegrityAvailable = reviewerSamplesOn();
+  const flagged = access.canFraudReview && sampleIntegrityAvailable && params.integrity === "flagged";
+  const integrityUnavailable = access.canFraudReview && params.integrity === "flagged" && !sampleIntegrityAvailable;
+  const flaggedIds = new Set(access.canFraudReview && sampleIntegrityAvailable ? listIntegrityFlags().map((flag) => flag.projectId) : []);
 
   // First-pass work only. Second passs are on the Second pass tab.
   // The per-queue split is for a reviewer who can open both queues; a one-queue reviewer is never shown the other queue's number.
@@ -101,6 +106,8 @@ export default async function ReviewListPage({
 
   return (
     <div className="flex flex-col gap-6">
+      {integrityUnavailable && <NotAvailableYet>Live integrity checks are not connected; the review queue below still uses live projects.</NotAvailableYet>}
+      {access.canFraudReview && sampleIntegrityAvailable && <DataNote kind="sample">The integrity filter above uses sample flags, not live risk checks.</DataNote>}
       {errorCopy && (
         <Callout tone="warning" icon="private">
           {errorCopy}
@@ -121,7 +128,7 @@ export default async function ReviewListPage({
                 ))}
               </nav>
             ) : <strong>{kind === "hardware" ? "Hardware queue" : "Software queue"}</strong>}
-            <QueueFilters path="/review" search={search} sort={sort} flags={flagged} canSeeFlags={access.canFraudReview}>
+            <QueueFilters path="/review" search={search} sort={sort} flags={flagged} canSeeFlags={access.canFraudReview && sampleIntegrityAvailable}>
               <input type="hidden" name="kind" value={kind} />
               <input type="hidden" name="size" value={size} />
               <NativeSelect name="type" defaultValue={typeFilter} key={typeFilter} aria-label="Project type">

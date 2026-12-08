@@ -1,6 +1,8 @@
 /* eslint-disable @next/next/no-img-element */
 import { requirePage } from "@/reviewer-dash/lib/guard";
-import { publicStats, publicGallery } from "@/reviewer-dash/lib/db";
+import { loadStats, type StatsPageData } from "@/reviewer-dash/lib/deskViews";
+import DataNote from "@/reviewer-dash/app/_ui/DataNote";
+import NotAvailableYet from "@/reviewer-dash/app/_ui/NotAvailableYet";
 import { GrowthChart } from "@/reviewer-dash/app/_components/GrowthChart";
 import { Card, Icon, Stat, StatGrid } from "@/reviewer-dash/app/_ui/ui";
 import { isAllowedImageSrc } from "@/reviewer-dash/lib/safeUrl";
@@ -15,8 +17,7 @@ export const metadata = {
 export default async function StatsPage() {
   // Pixl serves this page to everyone; here it is the owner's (the reviewer site is closed to anyone without a role).
   await requirePage("owner");
-  const [stats, gallery] = await Promise.all([publicStats(30), publicGallery(12)]);
-  const n = (v: number) => v.toLocaleString("en-US");
+  const loaded = await loadStats(30);
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-10">
@@ -28,6 +29,22 @@ export default async function StatsPage() {
         <p className="hc-caption mt-1">Teenagers building real tools, systems, compute and hardware, earning Ore for approved hours.</p>
       </header>
 
+      {loaded.source === "unavailable" ? (
+        <NotAvailableYet>No database is connected, so there are no figures to show yet.</NotAvailableYet>
+      ) : (
+        <>
+          {loaded.source === "sample" && <DataNote kind="sample">These figures count fixture records.</DataNote>}
+          <StatsBody stats={loaded.data.stats} gallery={loaded.data.gallery} />
+        </>
+      )}
+    </div>
+  );
+}
+
+function StatsBody({ stats, gallery }: StatsPageData) {
+  const n = (v: number) => v.toLocaleString("en-US");
+  return (
+    <>
       <StatGrid>
         <Stat label="Builders" value={n(stats.builders)} icon="people-3" />
         <Stat label="Projects approved" value={n(stats.approvedProjects)} icon="check-circle" tone="success" />
@@ -73,6 +90,6 @@ export default async function StatsPage() {
         </section>
       )}
 
-    </div>
+    </>
   );
 }

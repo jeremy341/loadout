@@ -1,6 +1,6 @@
 // Server only. What a builder has equipped, read once and turned into the progress the expedition pages show.
 import { db } from "./db";
-import { progressWithEquips, SAMPLE_PROGRESS, type EquippedRow, type Progress } from "./expeditions";
+import { expeditionsSamplePreviewOn, progressWithEquips, SAMPLE_PROGRESS, type EquippedRow, type Progress } from "./expeditions";
 
 export type EquippedView = {
   id: string;
@@ -40,6 +40,7 @@ export function progressFor(rows: readonly EquippedView[]): Progress {
 
 // The builder's progress and the rows that made it.
 export async function viewerExpeditions(personId: string): Promise<{ progress: Progress; equipped: EquippedView[] }> {
+  if (!expeditionsSamplePreviewOn()) return { progress: {}, equipped: [] };
   const equipped = await listEquipped(personId);
   return { progress: progressFor(equipped), equipped };
 }

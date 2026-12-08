@@ -8,12 +8,16 @@ import { CheckGlyph } from "@/app/_components/platform/expeditions/Flow";
 import { missionStatusKey } from "@/app/_components/platform/expeditions/mission-status";
 import { StepMeter } from "@/app/_components/platform/expeditions/StepMeter";
 import { TrackIcon } from "@/app/_components/platform/TrackIcon";
+import { Callout } from "@/components/ui/Callout";
 import { DataList, DataRow } from "@/components/ui/Data";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { PageHeader } from "@/components/ui/PageHeader";
 import { Status } from "@/components/ui/Status";
 import { db } from "@/lib/platform/db";
 import { viewerExpeditions } from "@/lib/platform/expedition-data";
 import {
   approvedHoursFromMinutes,
+  expeditionsSamplePreviewOn,
   canEquipExpedition,
   hoursToFinish,
   isDone,
@@ -35,6 +39,14 @@ export const metadata: Metadata = { title: "Expedition - LOADOUT" };
 // approved hours of the project that has it equipped count toward the steps. An unknown id is a plain 404.
 export default async function ExpeditionPage({ params }: { params: Promise<{ id: string }> }) {
   const viewer = await requireViewer();
+  if (!expeditionsSamplePreviewOn()) {
+    return (
+      <>
+        <PageHeader title="Expeditions" />
+        <EmptyState>Expeditions are not open yet.</EmptyState>
+      </>
+    );
+  }
   const { id } = await params;
   const mission = missionById(id);
   if (!mission) notFound();
@@ -70,6 +82,10 @@ export default async function ExpeditionPage({ params }: { params: Promise<{ id:
           Back to Expeditions
         </Link>
       </div>
+
+      <Callout tone="info" title="Sample preview">
+        <p>Mission details, rewards, and progress are examples, not live data.</p>
+      </Callout>
 
       <header className="ex-head pf-paper" data-track={track}>
         <TrackIcon track={mission.track} large />

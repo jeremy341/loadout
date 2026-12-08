@@ -19,6 +19,7 @@ import {
   upcomingSessions,
   visibleSnapshotRows,
   eraBannerText,
+  formatEraNumber,
   eraPointsFromMinutes,
   eraProgress,
   ERA_BONUS_PERCENT,
@@ -134,6 +135,44 @@ describe("eraProgress", () => {
 
   test("the banner text is one short line", () => {
     expect(eraBannerText()).toBe("Electrification Era: 1,240 of 2,000 Era Points, 62%");
+  });
+});
+
+describe("production community previews", () => {
+  test("production with no preview flag exposes no Era or Show & Tell fixtures", () => {
+    const previousNodeEnv = process.env.NODE_ENV;
+    const previousPreview = process.env.NEXT_PUBLIC_LOADOUT_SAMPLE_PREVIEW;
+    process.env.NODE_ENV = "production";
+    delete process.env.NEXT_PUBLIC_LOADOUT_SAMPLE_PREVIEW;
+    try {
+      expect(eraBannerText()).toBe("No live Era yet");
+      expect(pastSessions()).toEqual([]);
+      expect(upcomingSessions()).toEqual([]);
+      expect(findSession("session-1")).toBeUndefined();
+    } finally {
+      if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = previousNodeEnv;
+      if (previousPreview === undefined) delete process.env.NEXT_PUBLIC_LOADOUT_SAMPLE_PREVIEW;
+      else process.env.NEXT_PUBLIC_LOADOUT_SAMPLE_PREVIEW = previousPreview;
+    }
+  });
+
+  test("an explicit production preview flag keeps the sample Era and sessions available", () => {
+    const previousNodeEnv = process.env.NODE_ENV;
+    const previousPreview = process.env.NEXT_PUBLIC_LOADOUT_SAMPLE_PREVIEW;
+    process.env.NODE_ENV = "production";
+    process.env.NEXT_PUBLIC_LOADOUT_SAMPLE_PREVIEW = "1";
+    try {
+      expect(eraBannerText()).toContain("1,240 of 2,000");
+      expect(pastSessions()).toHaveLength(3);
+      expect(upcomingSessions()).toHaveLength(2);
+      expect(findSession("session-1")?.status).toBe("past");
+    } finally {
+      if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = previousNodeEnv;
+      if (previousPreview === undefined) delete process.env.NEXT_PUBLIC_LOADOUT_SAMPLE_PREVIEW;
+      else process.env.NEXT_PUBLIC_LOADOUT_SAMPLE_PREVIEW = previousPreview;
+    }
   });
 });
 
@@ -305,5 +344,13 @@ describe("goal figures", () => {
   test("the words carry the staff-written figures, formatted for reading", () => {
     expect(goalValueText({ current: 1240, target: 2000 })).toBe("1,240 of 2,000");
     expect(goalValueText({ current: 3, target: 4 })).toBe("3 of 4");
+  });
+});
+
+
+describe("Era point formatting", () => {
+  test("keeps fractional approved-hour points readable", () => {
+    expect(formatEraNumber(1.5)).toBe("1.5");
+    expect(formatEraNumber(1.666)).toBe("1.67");
   });
 });

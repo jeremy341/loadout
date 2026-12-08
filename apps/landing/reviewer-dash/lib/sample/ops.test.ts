@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { getShopOrder, listShopOrders, opsStore, type ShopOrderRow } from "./ops";
+import { buyerDetailsByUserId, getShopOrder, listShopOrders, opsStore, shopOrderStatusCounts, type ShopOrderRow } from "./ops";
 import { BUYER_COUNTRY } from "./ops-data";
 
 function seed(): ShopOrderRow {
@@ -103,4 +103,23 @@ describe("listShopOrders buyer privacy", () => {
       cleanup(row);
     }
   });
+});
+
+test("production does not return fixture orders or recipient placeholders", async () => {
+  const previousNode = process.env.NODE_ENV;
+  const previousSamples = process.env.LOADOUT_REVIEWER_SAMPLES;
+  process.env.NODE_ENV = "production";
+  delete process.env.LOADOUT_REVIEWER_SAMPLES;
+  try {
+    const sampleId = opsStore.orders.keys().next().value as number;
+    expect(await listShopOrders()).toEqual([]);
+    expect(await getShopOrder(sampleId)).toBeNull();
+    expect(await buyerDetailsByUserId(["u-sample"])).toEqual(new Map());
+    expect((await shopOrderStatusCounts()).all).toBe(0);
+  } finally {
+    if (previousNode === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previousNode;
+    if (previousSamples === undefined) delete process.env.LOADOUT_REVIEWER_SAMPLES;
+    else process.env.LOADOUT_REVIEWER_SAMPLES = previousSamples;
+  }
 });

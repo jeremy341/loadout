@@ -1,8 +1,8 @@
 // The Community section: the pure rules and fixtures for the pages under /dashboard/community. The parts that are stored read
 // the database through lib/platform/community-data.ts: goals (CommunityGoal rows, staff-written figures), news (News rows,
 // staff-authored), events (Event rows, with a live RSVP count from EventRsvp) and the leaderboard (the same nightly snapshot
-// the /api/v1 leaderboards/hours endpoint serves). The era strip and Show & Tell are still proposed content, and their
-// fixtures stay here; the pages carry no sample labels (owner decision). The reviewer fulfilment fixture (lib/reviewer/fulfilment.ts)
+// the /api/v1 leaderboards/hours endpoint serves). The Era and Show & Tell fixtures are previews only; participant pages gate
+// them to non-production or the explicit sample-preview flag and label them. The reviewer fulfilment fixture (lib/reviewer/fulfilment.ts)
 // still borrows BUILDERS, the invented team. The rules come from plans/11 (Community Eras), plans/02 (no shop suggestions or
 // voting, no permanent discounts for rank) and plans/proposals/future-platform-ui.md (no endless feed, no reposts).
 
@@ -48,8 +48,8 @@ export function isCommunityTabCurrent(pathname: string, href: string): boolean {
 }
 
 // ---- Community Era (plan 11) ----
-// The sequence of Eras and the four objectives are an example, not a launch order. The real Era Point calculation is not built,
-// so This Era reads a typed SAMPLE_ERA state (owner-approved sample numbers for the closed beta).
+// The sequence of Eras and the four objectives are an example, not a launch order. SAMPLE_ERA is preview data only; live Era points
+// come from the approved-project calculation in era-points-data.ts.
 // The rules the pages state come from the owner's Era decisions:
 //   - Era Points are one community total. A project adds Era Points equal to its approved hours, only at final approval, and
 //     they belong to the Era that is current then; they never carry into the next Era.
@@ -63,17 +63,24 @@ export const ERA_PREVIEW_INDEX = 1;
 export const ERA_BONUS_PERCENT = 10;
 export const ERA_OBJECTIVES = ["Measure", "Control", "Automate", "Optimize"] as const;
 
-export type EraState = {
-  // Index into COMMUNITY_ERAS.
-  stageIndex: number;
+type CommunityPreviewEnvironment = Readonly<{
+  NODE_ENV?: string;
+  NEXT_PUBLIC_LOADOUT_SAMPLE_PREVIEW?: string;
+}>;
+
+export function communitySamplePreviewOn(env: CommunityPreviewEnvironment = process.env): boolean {
+  return env.NODE_ENV !== "production" || env.NEXT_PUBLIC_LOADOUT_SAMPLE_PREVIEW === "1";
+}
+
+export type EraSummary = {
   name: string;
-  // The community total for this Era: approved hours of projects finally approved while it is current.
   points: number;
-  // The one fixed threshold the owner set for this Era.
   threshold: number;
-  // The threshold is met. The owner still advances the Era.
   ready: boolean;
+  targetProvisional?: boolean;
 };
+
+export type EraState = EraSummary & { stageIndex: number };
 
 export function isEraReady(input: Pick<EraState, "points" | "threshold">): boolean {
   return input.threshold > 0 && input.points >= input.threshold;
@@ -84,12 +91,16 @@ export function makeEraState(input: Omit<EraState, "name" | "ready">): EraState 
   return { ...input, name, ready: isEraReady(input) };
 }
 
-// SAMPLE figures for the closed beta. The values mirror the sample goal (1,240 of 2,000) so the two pages agree.
+// Sample-only preview figures. Production pages expose them only behind the explicit preview gate.
 export const SAMPLE_ERA: EraState = makeEraState({
   stageIndex: ERA_PREVIEW_INDEX,
   points: 1240,
   threshold: 2000,
 });
+
+export function eraPreviewFor(env: CommunityPreviewEnvironment = process.env): EraState | null {
+  return communitySamplePreviewOn(env) ? SAMPLE_ERA : null;
+}
 
 export type EraProgressStatus = "building" | "ready";
 
@@ -103,11 +114,11 @@ export type EraProgress = {
   current: string;
 };
 
-export const formatEraNumber = (value: number): string => Math.max(0, Math.round(value)).toLocaleString("en-GB");
+export const formatEraNumber = (value: number): string => (Number.isFinite(value) ? Math.max(0, value) : 0).toLocaleString("en-GB", { maximumFractionDigits: 2 });
 
 // Everything the Overview prints about the Era, derived from one state. The percentage is whole and rounded down, so the bar
 // never reads 100% before the threshold is met (goalPercent). READY TO ADVANCE only means the owner may confirm now.
-export function eraProgress(state: EraState): EraProgress {
+export function eraProgress(state: EraSummary): EraProgress {
   const percent = goalPercent(state.points, state.threshold);
   const remaining = Math.max(0, state.threshold - state.points);
   const ready = isEraReady(state);
@@ -134,8 +145,10 @@ export const eraPointsFromMinutes = (minutes: number): number => Math.max(0, Mat
 export const ERA_GOAL_KEY = "era-threshold";
 
 // The Era in one short line, for the slim banner on the other Community pages.
-export function eraBannerText(state: EraState = SAMPLE_ERA): string {
-  const progress = eraProgress(state);
+export function eraBannerText(state?: EraState, env: CommunityPreviewEnvironment = process.env): string {
+  const selected = state ?? eraPreviewFor(env);
+  if (!selected) return "No live Era yet";
+  const progress = eraProgress(selected);
   return `${progress.current} Era: ${progress.pointsText}, ${progress.percent}%`;
 }
 
@@ -282,16 +295,18 @@ export const SESSIONS: readonly Session[] = [
   },
 ];
 
-export function pastSessions(sessions: readonly Session[] = SESSIONS): Session[] {
-  return sessions.filter((session) => session.status === "past").sort((a, b) => b.number - a.number);
+export function pastSessions(sessions?: readonly Session[], env: CommunityPreviewEnvironment = process.env): Session[] {
+  const available = communitySamplePreviewOn(env) ? sessions ?? SESSIONS : [];
+  return available.filter((session) => session.status === "past").sort((a, b) => b.number - a.number);
 }
 
-export function upcomingSessions(sessions: readonly Session[] = SESSIONS): Session[] {
-  return sessions.filter((session) => session.status === "upcoming").sort((a, b) => a.number - b.number);
+export function upcomingSessions(sessions?: readonly Session[], env: CommunityPreviewEnvironment = process.env): Session[] {
+  const available = communitySamplePreviewOn(env) ? sessions ?? SESSIONS : [];
+  return available.filter((session) => session.status === "upcoming").sort((a, b) => a.number - b.number);
 }
 
-export function findSession(id: string): Session | undefined {
-  return SESSIONS.find((session) => session.id === id);
+export function findSession(id: string, env: CommunityPreviewEnvironment = process.env): Session | undefined {
+  return communitySamplePreviewOn(env) ? SESSIONS.find((session) => session.id === id) : undefined;
 }
 
 export const NEXT_SESSION_LINE = "Next session: date to be announced.";

@@ -2,6 +2,7 @@
 // request: the commits and README come from the sample ship that owns the repository address (lib/platform/review.ts).
 // Addresses in the samples are on .example hosts and nothing here resolves them. The types are Pixl's, from lib/commits.ts.
 import { REVIEW_SHIPS, type ReviewShip } from "@/lib/platform/review";
+import { reviewerSamplesOn } from "./reviewerSamples";
 
 export type GitProvider = "github" | "forgejo" | "gitlab";
 
@@ -50,7 +51,8 @@ export function parseRepoRef(url: string | null | undefined): RepoRef | null {
 const normal = (value: string | null | undefined): string =>
   (value ?? "").toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\.git$/, "").replace(/\/+$/, "");
 
-function shipForRepo(repoUrl: string | null): ReviewShip | null {
+function shipForRepo(repoUrl: string | null, env: NodeJS.ProcessEnv): ReviewShip | null {
+  if (!reviewerSamplesOn(env)) return null;
   const key = normal(repoUrl);
   if (!key) return null;
   return REVIEW_SHIPS.find((ship) => normal(ship.source) === key) ?? null;
@@ -83,17 +85,16 @@ function fullSha(short: string): string {
 
 export const DEFAULT_COMMIT_LIMIT = 100;
 
+export type CommitOptions = { env?: NodeJS.ProcessEnv };
+
 export async function fetchCommits(
   repoUrl: string | null,
   limit = DEFAULT_COMMIT_LIMIT,
-  pageOrDeps?: number | object,
-  deps?: object,
+  options: CommitOptions = {},
 ): Promise<CommitResult> {
   void limit;
-  void pageOrDeps;
-  void deps;
-  const ship = shipForRepo(repoUrl);
   const ref = parseRepoRef(repoUrl);
+  const ship = shipForRepo(repoUrl, options.env ?? process.env);
   if (!ship || !ref) return { repo: ref?.path ?? null, commits: [], error: "unsupported", host: ref?.host };
   const commits = ship.commits.map(
     (commit, index): Commit => ({
@@ -102,7 +103,7 @@ export async function fetchCommits(
       author: commit.author,
       date: dateFor(commit.day, index),
       url: `https://${ref.host}/${ref.path}/commit/${commit.sha}`,
-      // Pixl keeps tracked time in seconds. A commit with no record to compare with stays unknown.
+      // Sample tracked time is visible only alongside the reviewer sample notice.
       tracked: commit.codedMinutes === null ? undefined : commit.codedMinutes * 60,
       additions: commit.additions,
       deletions: commit.deletions,
@@ -111,8 +112,6 @@ export async function fetchCommits(
   );
   return { repo: ref.path, commits, error: null, provider: "forgejo", host: ref.host, hasMore: false };
 }
-
-// The sample commits already carry their line counts.
 export async function attachCommitStats(result: CommitResult, cap = 20): Promise<void> {
   void result;
   void cap;
@@ -147,9 +146,8 @@ export interface RepoReadme {
   error: string | null;
 }
 
-export async function fetchReadme(repoUrl: string | null, deps?: object): Promise<RepoReadme> {
-  void deps;
-  const ship = shipForRepo(repoUrl);
+export async function fetchReadme(repoUrl: string | null, options: CommitOptions = {}): Promise<RepoReadme> {
+  const ship = shipForRepo(repoUrl, options.env ?? process.env);
   if (!ship?.readme) return { kind: null, content: "", baseHref: null, error: "unsupported" };
   const body = [`# ${ship.readme.title}`, ...ship.readme.sections.map((section) => `## ${section.heading}\n\n${section.text}`)].join("\n\n");
   return { kind: "markdown", content: body, baseHref: null, error: null };

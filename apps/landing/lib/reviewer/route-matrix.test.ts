@@ -87,6 +87,22 @@ describe("the matrix covers every route, and only real ones", () => {
     expect(new Set(ROUTES.map((route) => route.path)).size).toBe(ROUTES.length);
     expect(new Set(ROUTES.map((route) => route.file)).size).toBe(ROUTES.length);
   });
+
+  test("Custom Orders pages are available to reviewers and owners, not other staff roles", () => {
+    const routes = ["/custom-orders", "/custom-orders/[id]"].map((path) => ROUTES.find((route) => route.path === path));
+    expect(routes.every(Boolean)).toBe(true);
+    const reviewer = resolveAccess({ id: "reviewer", email: "reviewer@example.test" }, { ownerEmails: [], roles: ["reviewer"], secondPassEmails: [] });
+    const owner = resolveAccess({ id: "owner", email: "owner@example.test" }, { ownerEmails: ["owner@example.test"], roles: [], secondPassEmails: [] });
+    const fulfiller = resolveAccess({ id: "fulfiller", email: "fulfiller@example.test" }, { ownerEmails: [], roles: ["fulfiller"], secondPassEmails: [] });
+    const helper = resolveAccess({ id: "helper", email: "helper@example.test" }, { ownerEmails: [], roles: ["helper"], secondPassEmails: [] });
+    for (const route of routes) {
+      expect(mayOpen(reviewer, route!)).toBe(true);
+      expect(mayOpen(owner, route!)).toBe(true);
+      expect(mayOpen(fulfiller, route!)).toBe(false);
+      expect(mayOpen(helper, route!)).toBe(false);
+      expect(mayOpen(null, route!)).toBe(false);
+    }
+  });
 });
 
 describe("every route is guarded, and the matrix says what the guard says", () => {

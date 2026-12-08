@@ -36,6 +36,7 @@ Separate public-site files:
 - [`m1-platform-shell.md`](m1-platform-shell.md): the M1 participant shell, builder overview and admin basics. Implemented on `feature/participant-platform-m1`. **Partly superseded:** the top-bar navigation is replaced by `redesign-phase-1-shell.md`, and the staff group moved to the reviewer site on 6 Nov 2026 (noted inside the brief). Track page and overview decisions in it still stand until a later brief changes them.
 - [`redesign-phase-1-shell.md`](redesign-phase-1-shell.md): the current shell spec. Left sidebar (a drawer on narrow screens), account panel and the one modal. Replaces the navigation in `m1-platform-shell.md`; owner changes after phase 1 are listed in the brief.
 - [`redesign-phase-2-wizard.md`](redesign-phase-2-wizard.md): the project creation wizard.
+- [`hackatime-link-consent.md`](hackatime-link-consent.md): the optional, consent-first Hackatime connection and project mapping states in the project wizard.
 - [`projects-empty-state.md`](projects-empty-state.md): 23 Nov 2026 — the zero-project page uses the full-size New project tile alone; the explanatory sentence is gone. Not reviewed by the owner.
 - [`wizard-focus-layout.md`](wizard-focus-layout.md): the 22 Nov 2026 focus route for the wizard: no shell, compact cards and the progress strip. The heading font is still Pixelify; the italic serif in the target needs owner approval. Not reviewed by the owner.
 - [`dashboard-minimal-pass.md`](dashboard-minimal-pass.md): the 18 Nov 2026 dashboard pass: fewer boxed buttons, calmer Ledger and Shop, raised small-text tiers. A later pass over the earlier participant briefs; where it differs on those points, it is the newer record.
@@ -58,6 +59,7 @@ Separate public-site files:
 
 ## Participant platform: Expeditions, Community, Events, Orders and placeholders
 
+- [`custom-orders.md`](custom-orders.md): scoped request, review, quote and acceptance flow; uses the existing Field Zine and reviewer desk systems.
 - [`expeditions.md`](expeditions.md): Expeditions, Events, Referrals and Orders (6 Nov 2026). **List and detail parts superseded** by `expeditions-redesign.md`; the Orders, Referrals and Events parts stay.
 - [`expeditions-redesign.md`](expeditions-redesign.md): the Expeditions list and detail pages (17 Nov 2026). Replaces those parts of `expeditions.md`.
 - [`community.md`](community.md): the read-only Community hub (news, goals, leaderboard, Era). Fixture-driven.
@@ -111,6 +113,10 @@ Read `reviewer-pixl-port.md` first for look, layout and page structure. The othe
 | `workbench-flows.md` | the lock-in sweep and hatching in the wizard, Ship as a project tab dialog, the journal writer and sign-in inside or beside the shell | 27 Nov 2026 workbench stage P1c and P1d; focus-shell tasks with a back control, one primary action and field errors |
 | `hca-sign-in-hardening.md` | Hack Club Auth sign-in availability and callback error states | 8 Dec 2026 scoped implementation brief; preserves the existing focus frame and shared primitives |
 | `review-queue-pixl.md` | the quiet pipeline summary under the Review Queue search | 29 Nov 2026 pipeline panel after Pixl's queue page |
+
+## Lapse recording gate
+
+- [`lapse-recording-gate.md`](lapse-recording-gate.md): Hardware journal recording management, the ship requirement, and reviewer-only links (8 Dec 2026).
 
 The design system ([`docs/design/system/design-system.md`](../../docs/design/system/design-system.md)) and the asset catalog ([`docs/design/asset-catalog.md`](../../docs/design/asset-catalog.md)) remain the current visual references.
 - [`pilot-admission-state.md`](pilot-admission-state.md): scoped Account eligibility and participant-write admission state; preserves the existing Field Zine layout.

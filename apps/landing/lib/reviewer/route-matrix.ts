@@ -85,6 +85,10 @@ export const ROUTES: readonly RouteEntry[] = [
   page("/projects", "projects/page.tsx", "reviewer"),
   page("/projects/[id]", "projects/[id]/page.tsx", "reviewer", "reviewer", { sample: "/projects/2041" }),
 
+  // Custom Orders: request data and quote decisions are shared by reviewers and owners, with every write audited.
+  page("/custom-orders", "custom-orders/page.tsx", "reviewer"),
+  page("/custom-orders/[id]", "custom-orders/[id]/page.tsx", "reviewer", "reviewer", { sample: "/custom-orders/sample-custom-order" }),
+
   // Owner pages.
   page("/players", "players/page.tsx", "owner"),
   page("/players/[id]", "players/[id]/page.tsx", "owner", "owner", { sample: "/players/u-kestrel42" }),

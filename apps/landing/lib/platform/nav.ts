@@ -1,4 +1,4 @@
-// The participant navigation: eight sidebar links, the same for everyone (Projects, Review Queue, Explore, Community, Shop, Expeditions, Orders, Docs). There
+// The participant navigation: nine sidebar links, the same for everyone (Projects, Review Queue, Explore, Community, Shop, Expeditions, Orders, Custom Orders, Docs). There
 // are no group headings. Everything else lives in the account area at the top right: the Ore chip links to the Ledger, the bell to
 // Notifications, and the account menu holds Profile, Ledger, Notifications, Orders, Referrals and Settings. Explore is a section
 // with its own tab row (EXPLORE_TABS) so Ideas is one step inside; Expeditions and Orders are sidebar links again.
@@ -14,6 +14,7 @@ export const SIDEBAR_LINKS: readonly NavItem[] = [
   { href: "/dashboard/shop", label: "Shop" },
   { href: "/dashboard/shop/expeditions", label: "Expeditions" },
   { href: "/dashboard/orders", label: "Orders" },
+  { href: "/dashboard/custom-orders", label: "Custom Orders" },
   { href: "/docs/start", label: "Docs" },
 ];
 

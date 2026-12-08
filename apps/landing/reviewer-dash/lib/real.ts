@@ -207,6 +207,8 @@ export const loadReal = cache(async (): Promise<RealSnapshot> => {
         deflation_reason: cut ? (entry.reviewReason ?? "") : null,
         created_at: entry.createdAt.toISOString(),
         edited_at: null,
+        lapse_url: entry.lapseUrl,
+        lapse_verified: entry.lapseVerified,
       };
     }),
   );

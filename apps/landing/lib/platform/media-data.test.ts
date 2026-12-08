@@ -1,9 +1,18 @@
 import { describe, expect, test } from "bun:test";
-import { deleteJournalMedia, MediaConflict, storeJournalMedia, type MediaWriteDeps } from "./media-data";
+import { deleteJournalMedia, MediaConflict, storeJournalMedia, toShipJournal, type MediaWriteDeps } from "./media-data";
 import type { ImageType } from "./uploads";
 
 const IMAGE = { bytes: Buffer.from([1, 2, 3]), type: "png" as ImageType, width: 8, height: 6 };
 const LOCK = 'lock:["journal-media:p1"]';
+
+test("the private ship journal mapping carries its Lapse URL to the gate", () => {
+  const mapped = toShipJournal(
+    { id: "j1", hours: 2, body: "Soldered the board", createdAt: new Date("2026-12-01T00:00:00Z"), lapseUrl: "https://clips.example.test/watch" },
+    1,
+  );
+  expect(mapped.lapseUrl).toBe("https://clips.example.test/watch");
+  expect(mapped.photos).toBe(1);
+});
 
 type Recorder = { events: string[]; removed: string[] };
 

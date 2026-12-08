@@ -7,13 +7,13 @@ status: draft
 ---
 
 **Deferred until after the first run.** Custom Orders are not open yet. The rules below are planned and may change.
-Sometimes the shop won't have the equipment your next build needs. Though you would wish to get it, Custom Orders solve exactly that problem. It lets you ask for the by sending an item link, explainomg the technical use and showing how it would support you. If we can approve the request, we'll send an Ore quote price though be prepared for an uprise in pricefor you to accept or decline.
+Sometimes the shop won't have the equipment your next build needs. Custom Orders let you ask for it by sending an item link, explaining its technical use and how it would support your work. If we can approve the request, we'll send you an Ore quote. Be prepared for the price to be higher than the supplier's listed price; you can accept or decline it.
 
-## Wha do I need to ask for a custom order?
+## What do I need to ask for a custom order?
 
-You need **reviewed work, the level or request tier required for the item, and enough Ore for the quote**. Meeting those requirements lets you ask, but that doesn't guarantee approval. We're still deciding the level requirements, so you wont have to worry about that for now 
+You need **reviewed work, the level or request tier required for the item, and enough Ore for the quote**. Meeting those requirements lets you ask, but that doesn't guarantee approval. We're still deciding the level requirements, so you won't have to worry about that for now.
 
-Explain the job the item will do. If you want a machine for a home server, tell us what you'll run on it and which requirements your current setup can't meet. That gives the team a reason to consider that machine instead of treating every expensive device as interchangeable. Though do not worry to much our team will make sure to approve most items that are technically useful and meet the level requirements even if they provide a little less technical value ,).
+Explain the job the item will do. If you want a machine for a home server, tell us what you'll run on it and which requirements your current setup can't meet. That gives the team a reason to consider that machine instead of treating every expensive device as interchangeable. Don't worry too much: our team will approve most items that are technically useful and meet the level requirements, even if they provide a little less technical value.
 
 ## From request to item
 
@@ -34,9 +34,9 @@ If the request is approved, the quote shows what that particular machine costs a
 
 ## Requisitions and changes
 
-A Requisition only applies if the quote says it is eligible, meets the minimum base price and matches the track. It won't bypass the item's level requirement, and you can use only one on an order so dont try to cheat the system ok?.
+A Requisition only applies if the quote says it is eligible, meets the minimum base price and matches the track. It won't bypass the item's level requirement, and you can use only one per order.
 
-If the supplier or specifications change, ask for an updated quote before accepting. Keep the version you accept so the agreed item, price and terms are in one place. Also notiify the team of any discounts so we can keep them in mind
+If the supplier or specifications change, ask for an updated quote before accepting. Keep the version you accept so the agreed item, price and terms are in one place. Also tell the team about any discounts so they can keep them in mind.
 
 ## Before you request {#current-status}
 

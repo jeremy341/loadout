@@ -13,7 +13,7 @@ import { FormErrorSummary } from "@/components/ui/FormErrorSummary";
 import { InlineError } from "@/components/ui/InlineError";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Panel } from "@/components/ui/Panel";
-import { JOURNAL_BODY_MAX, JOURNAL_HOURS_MAX, JOURNAL_TITLE_MAX, formatHours, timelapseAdvice } from "@/lib/platform/journal";
+import { JOURNAL_BODY_MAX, JOURNAL_HOURS_MAX, JOURNAL_TITLE_MAX, formatHours, lapseAdvice } from "@/lib/platform/journal";
 import { addJournalEntry, updateJournalEntry, type JournalFormState } from "@/lib/platform/journal-actions";
 import {
   MAX_PHOTOS_PER_ENTRY,
@@ -158,7 +158,7 @@ export function JournalWriter({ data, uploadsOn }: Readonly<{ data: WriterData; 
   const ore = hoursProblem ? null : oreEstimateLine(hours, true);
   const charsMet = textLen >= textNeed;
   const photosMet = !uploadsOn || photos.length >= photoNeed;
-  const advice = timelapseAdvice(hours);
+  const advice = lapseAdvice(hours, project.track ?? "");
   const err = (field: string) => (state.status === "error" && state.field === field ? state.message : undefined);
   const clientHoursError = hoursTouched && hoursProblem ? hoursProblem : undefined;
   const hoursError = clientHoursError ?? err("hours");
@@ -471,7 +471,7 @@ export function JournalWriter({ data, uploadsOn }: Readonly<{ data: WriterData; 
 
               {hardware ? (
                 <div className="pf-jw-section">
-                  <Field id={ids.lapse} label="Lapse timelapse (optional)" hint="Paste a Lapse timelapse link. Only reviewers see it. Visitors do not." error={err("lapseUrl")}>
+                  <Field id={ids.lapse} label="Lapse recording (optional per entry)" hint="Paste the recording for this entry. At least one valid recording is required across the Hardware project; only reviewers see it." error={err("lapseUrl")}>
                     <Input
                       name="lapseUrl"
                       type="url"
@@ -482,6 +482,9 @@ export function JournalWriter({ data, uploadsOn }: Readonly<{ data: WriterData; 
                       onKeyDown={blockEnter}
                     />
                   </Field>
+                  {state.status === "saved" && state.lapseVerified === false ? (
+                    <Callout tone="warning">The Lapse host list is not configured. This HTTPS link is accepted but unverified; reviewers will check it manually.</Callout>
+                  ) : null}
                 </div>
               ) : null}
 

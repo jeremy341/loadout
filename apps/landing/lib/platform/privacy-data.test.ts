@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { dataExportAudit, EXPORT_PROJECT_FIELDS } from "./privacy-data";
+import { dataExportAudit, EXPORT_JOURNAL_FIELDS, EXPORT_PROJECT_FIELDS } from "./privacy-data";
 
 // buildExport needs the database, so check that the successful-build path is wired to the audit helper in its source.
 test("a successful export writes an export_downloaded audit row", async () => {
@@ -25,6 +25,22 @@ describe("EXPORT_PROJECT_FIELDS", () => {
     expect(Object.keys(EXPORT_PROJECT_FIELDS)).not.toContain("reviewNote");
     expect(Object.keys(EXPORT_PROJECT_FIELDS)).toContain("changeNote");
   });
+});
+
+describe("EXPORT_JOURNAL_FIELDS", () => {
+  test("a personal export omits the reviewer-only Lapse URL", () => {
+    expect(Object.keys(EXPORT_JOURNAL_FIELDS)).not.toContain("lapseUrl");
+    expect(Object.keys(EXPORT_JOURNAL_FIELDS)).toContain("title");
+  });
+});
+
+test("a builder's export includes their Custom Order requests and quote history", async () => {
+  const text = await Bun.file(new URL("./privacy-data.ts", import.meta.url)).text();
+  expect(text).toContain("db().customOrder.findMany(");
+  expect(text).toContain("customOrders,");
+  expect(text).toContain("country: true");
+  expect(text).toContain("deliveryTerms: true");
+  expect(text).not.toContain("createdById: true");
 });
 
 describe("dataExportAudit", () => {

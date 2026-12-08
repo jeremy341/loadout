@@ -1,0 +1,321 @@
+// Server-only account erasure. Each request is finalized in one database transaction per person; physical media removal is
+// idempotent and happens before database deletes so a failed path leaves the request open for the next job run.
+import { randomUUID } from "node:crypto";
+import { Prisma, type PrismaClient } from "../generated/prisma/client";
+import { recordAudit } from "./audit";
+import { deleteBotDataForSlackIdInTransaction } from "./bot/erasure-data";
+import { db } from "./db";
+import { removeImage } from "./media-store";
+import { erasureGraceDays, isErasureEligible } from "./privacy";
+
+type Tx = Prisma.TransactionClient;
+type Client = Pick<PrismaClient, "$transaction">;
+type Dependencies = { client: Client; removeMedia: typeof removeImage };
+type ErasureReferences = {
+  apiKeyIds: string[];
+  projectIds: string[];
+  journalIds: string[];
+  ideaIds: string[];
+  orderIds: string[];
+  reportIds: string[];
+  ticketIds: string[];
+  slackId: string | null;
+};
+
+export type DueErasureRequest = {
+  id: string;
+  personId: string;
+  status: string;
+  requestedAt: Date;
+  scheduledFor: Date;
+};
+
+export async function listDueErasureRequests(
+  now: Date,
+  graceDays = erasureGraceDays(),
+): Promise<DueErasureRequest[]> {
+  const rows = await db().erasureRequest.findMany({
+    where: { status: "requested", scheduledFor: { lte: now } },
+    orderBy: { scheduledFor: "asc" },
+    select: { id: true, personId: true, status: true, requestedAt: true, scheduledFor: true },
+  });
+  return rows.filter((row) => isErasureEligible(row, now, graceDays));
+}
+
+async function removePersonMedia(tx: Tx, personId: string, removeMedia: typeof removeImage): Promise<number> {
+  const rows = await tx.journalMedia.findMany({
+    where: { OR: [{ project: { ownerId: personId } }, { entry: { authorId: personId } }] },
+    select: { path: true },
+  });
+  for (const row of rows) await removeMedia(row.path);
+  return rows.length;
+}
+
+async function scrubTickets(tx: Tx, personId: string, slackId: string | null): Promise<void> {
+  const tickets = await tx.ticket.findMany({
+    where: { OR: [{ authorPersonId: personId }, ...(slackId ? [{ authorSlackId: slackId }] : [])] },
+    select: { id: true },
+  });
+  const ticketIds = tickets.map(({ id }) => id);
+  for (const ticket of tickets) {
+    await tx.ticket.update({
+      where: { id: ticket.id },
+      data: {
+        channelId: "erased",
+        messageTs: `erased-${ticket.id}`,
+        authorSlackId: "erased",
+        authorPersonId: personId,
+        title: null,
+        text: "Account erased",
+        claimedBy: null,
+        closedBy: null,
+      },
+    });
+  }
+  if (ticketIds.length) {
+    await tx.ticketMessage.updateMany({
+      where: { ticketId: { in: ticketIds } },
+      data: { text: "Account erased", authorSlackId: null, slackTs: null },
+    });
+    const ticketKinds = ticketIds.flatMap((id) => [`ticket-reply:${id}`, `ticket-resolved:${id}`]);
+    await tx.botOutbox.deleteMany({ where: { kind: { in: ticketKinds } } });
+  }
+  if (slackId) {
+    await tx.ticketMessage.updateMany({
+      where: { authorSlackId: slackId },
+      data: { text: "Account erased", authorSlackId: null, slackTs: null },
+    });
+    await tx.ticket.updateMany({
+      where: { OR: [{ claimedBy: slackId }, { closedBy: slackId }] },
+      data: { claimedBy: null, closedBy: null },
+    });
+  }
+}
+
+async function deletePersonalRows(tx: Tx, personId: string): Promise<void> {
+  await tx.roleGrant.deleteMany({ where: { personId } });
+  await tx.session.deleteMany({ where: { personId } });
+  await tx.apiKey.deleteMany({ where: { personId } });
+  await tx.hackatimeLink.deleteMany({ where: { personId } });
+  await tx.hackatimeProject.deleteMany({ where: { personId } });
+  await tx.hoursDay.deleteMany({ where: { personId } });
+  await tx.projectBookmark.deleteMany({ where: { personId } });
+  await tx.projectKudos.deleteMany({ where: { personId } });
+  await tx.shopSave.deleteMany({ where: { personId } });
+  await tx.toolbeltBlock.deleteMany({ where: { OR: [{ makerId: personId }, { blockedId: personId }] } });
+  await tx.block.deleteMany({ where: { OR: [{ blockerId: personId }, { blockedId: personId }] } });
+  await tx.pollVote.deleteMany({ where: { personId } });
+  await tx.notification.deleteMany({ where: { personId } });
+  await tx.notificationPref.deleteMany({ where: { personId } });
+  await tx.follow.deleteMany({ where: { OR: [{ followerId: personId }, { followeeId: personId }] } });
+  await tx.ideaVote.deleteMany({ where: { personId } });
+  await tx.ideaCollabApplication.deleteMany({ where: { personId } });
+  await tx.idea.deleteMany({ where: { authorId: personId } });
+  await tx.projectCollaborator.deleteMany({ where: { personId } });
+  await tx.referral.deleteMany({ where: { OR: [{ referrerId: personId }, { referredId: personId }] } });
+  await tx.eventRsvp.deleteMany({ where: { personId } });
+  await tx.projectComment.deleteMany({ where: { authorId: personId } });
+  await tx.journalEntry.deleteMany({ where: { authorId: personId } });
+  await tx.project.deleteMany({ where: { ownerId: personId } });
+  await tx.impersonation.deleteMany({ where: { OR: [{ actorId: personId }, { subjectId: personId }] } });
+  await tx.formSubmission.deleteMany({ where: { personId } });
+  await tx.reportViewer.deleteMany({ where: { viewerId: personId } });
+}
+
+async function loadErasureReferences(tx: Tx, personId: string, slackId: string | null): Promise<ErasureReferences> {
+  const apiKeys = await tx.apiKey.findMany({ where: { personId }, select: { id: true } });
+  const projects = await tx.project.findMany({ where: { ownerId: personId }, select: { id: true } });
+  const journals = await tx.journalEntry.findMany({ where: { authorId: personId }, select: { id: true } });
+  const ideas = await tx.idea.findMany({ where: { authorId: personId }, select: { id: true } });
+  const ownedOrders = await tx.shopOrder.findMany({ where: { personId }, select: { id: true } });
+  const shippedOrders = await tx.shopOrder.findMany({ where: { shippedById: personId }, select: { id: true } });
+  const projectIds = projects.map(({ id }) => id);
+  const journalIds = journals.map(({ id }) => id);
+  const ideaIds = ideas.map(({ id }) => id);
+  const orderIds = [...new Set([...ownedOrders, ...shippedOrders].map(({ id }) => id))];
+  const reportTargets = [personId, ...projectIds, ...journalIds, ...ideaIds];
+  const reports = await tx.report.findMany({
+    where: { OR: [{ reporterId: personId }, { targetId: { in: reportTargets } }, { resolvedById: personId }] },
+    select: { id: true },
+  });
+  const tickets = await tx.ticket.findMany({
+    where: { OR: [{ authorPersonId: personId }, ...(slackId ? [{ authorSlackId: slackId }] : [])] },
+    select: { id: true },
+  });
+  return {
+    apiKeyIds: apiKeys.map(({ id }) => id),
+    projectIds,
+    journalIds,
+    ideaIds,
+    orderIds,
+    reportIds: reports.map(({ id }) => id),
+    ticketIds: tickets.map(({ id }) => id),
+    slackId,
+  };
+}
+
+function scrubLeaderboardData(data: Prisma.JsonValue, personId: string): Prisma.InputJsonValue | null {
+  if (!data || typeof data !== "object" || Array.isArray(data)) return null;
+  const record = data as Prisma.JsonObject;
+  if (!Array.isArray(record.rows)) return null;
+  const rows = record.rows as Prisma.JsonValue[];
+  const filtered = rows.filter((row) => !row || typeof row !== "object" || Array.isArray(row) || (row as Prisma.JsonObject).personId !== personId);
+  if (filtered.length === rows.length) return null;
+  const ranked = filtered.map((row, index) => row && typeof row === "object" && !Array.isArray(row) ? { ...row, rank: index + 1 } : row);
+  return { ...record, rows: ranked } as Prisma.InputJsonValue;
+}
+
+async function scrubStatSnapshots(tx: Tx, personId: string): Promise<void> {
+  const rows = await tx.statSnapshot.findMany({
+    where: { kind: { in: ["leaderboard-week", "leaderboard-all"] } },
+    select: { day: true, kind: true, data: true },
+  });
+  for (const row of rows) {
+    const data = scrubLeaderboardData(row.data, personId);
+    if (data) await tx.statSnapshot.updateMany({ where: { day: row.day, kind: row.kind }, data: { data } });
+  }
+}
+
+async function redactReports(tx: Tx, personId: string, references: ErasureReferences): Promise<void> {
+  const rows = await tx.report.findMany({
+    where: { id: { in: [...references.reportIds] } },
+    select: { id: true, reporterId: true, targetType: true, targetId: true, resolvedById: true },
+  });
+  for (const row of rows) {
+    const targetErased = [personId, ...references.projectIds, ...references.journalIds, ...references.ideaIds].includes(row.targetId);
+    await tx.report.update({
+      where: { id: row.id },
+      data: {
+        reporterId: row.reporterId === personId ? null : row.reporterId,
+        targetType: targetErased ? "erased" : row.targetType,
+        targetId: targetErased ? "erased" : row.targetId,
+        resolvedById: row.resolvedById === personId ? null : row.resolvedById,
+        detail: "",
+        anonymous: true,
+      },
+    });
+  }
+}
+
+function rateLimitKeys(personId: string, apiKeyIds: readonly string[], slackId: string | null): { key: string }[] {
+  const keys = [
+    { key: `export:${personId}:day` },
+    ...apiKeyIds.flatMap((id) => [{ key: `api-key:${id}:minute` }, { key: `api-key:${id}:day` }]),
+  ];
+  if (slackId) keys.push({ key: `outbox-dm:to:${slackId}:minute` });
+  return keys;
+}
+
+async function redactRetainedRows(
+  tx: Tx,
+  personId: string,
+  now: Date,
+  references: ErasureReferences,
+): Promise<void> {
+  await tx.ledgerEntry.updateMany({ where: { personId }, data: { reason: "Account erased", projectId: null } });
+  await tx.shopOrder.updateMany({
+    where: { personId },
+    data: { region: null, trackingNumber: null, carrier: null, supplier: null, shippedById: null },
+  });
+  await tx.shopOrder.updateMany({ where: { shippedById: personId }, data: { shippedById: null } });
+  await tx.orderStatusEvent.updateMany({ where: { actorId: personId }, data: { actorId: null } });
+  await tx.fulfiller.updateMany({ where: { personId }, data: { alertsOn: false } });
+  await tx.fulfiller.updateMany({ where: { addedById: personId }, data: { addedById: "system" } });
+  await tx.auditEvent.updateMany({
+    where: { OR: [
+      { actorId: personId },
+      ...(references.slackId ? [{ actorId: `slack:${references.slackId}` }, { targetId: references.slackId }] : []),
+      { targetId: { in: [personId, ...references.apiKeyIds, ...references.projectIds, ...references.journalIds, ...references.ideaIds, ...references.orderIds, ...references.reportIds] } },
+      { targetId: { in: references.ticketIds } },
+    ] },
+    data: { actorId: "system", targetType: "erasure", targetId: "account", reason: "Account data erased", before: Prisma.DbNull, after: Prisma.DbNull },
+  });
+  await tx.ageException.updateMany({
+    where: { OR: [{ personId }, { grantedById: personId }, { projectId: { in: [...references.projectIds] } }] },
+    data: { reason: "Account erased", projectId: null },
+  });
+  await tx.ban.updateMany({ where: { OR: [{ personId }, { bannedById: personId }, { liftedById: personId }] }, data: { reason: "Account erased" } });
+  await tx.banProposal.updateMany({
+    where: { OR: [{ personId }, { proposedById: personId }, { decidedById: personId }, { projectId: { in: [...references.projectIds] } }] },
+    data: { reason: "Account erased", projectId: null },
+  });
+  await tx.violation.updateMany({ where: { OR: [{ personId }, { createdById: personId }] }, data: { note: "Account erased" } });
+  await tx.modAction.updateMany({ where: { OR: [{ actorId: personId }, { personId }] }, data: { detail: "Account erased" } });
+  await tx.selfReviewException.updateMany({
+    where: { OR: [{ personId }, { grantedById: personId }, { projectId: { in: [...references.projectIds] } }] },
+    data: { reason: "Account erased", projectId: null },
+  });
+  await redactReports(tx, personId, references);
+  await tx.news.updateMany({ where: { authorId: personId }, data: { authorId: "system" } });
+  await tx.event.updateMany({ where: { createdById: personId }, data: { createdById: null } });
+  await scrubStatSnapshots(tx, personId);
+  await tx.person.update({
+    where: { id: personId },
+    data: {
+      email: `erased-${randomUUID()}@invalid.invalid`,
+      displayName: "Deleted account",
+      bannedAt: null,
+      banReason: null,
+      createdAt: now,
+      handle: null,
+      bio: null,
+      avatar: Prisma.DbNull,
+      hcaId: null,
+      birthday: null,
+      verificationStatus: null,
+      hcaSyncedAt: null,
+      statsVisible: false,
+      slackId: null,
+    },
+  });
+}
+
+async function completeRequest(tx: Tx, personId: string, now: Date): Promise<void> {
+  await tx.erasureRequest.updateMany({
+    where: { personId, status: "requested" },
+    data: { status: "done", completedAt: now },
+  });
+  await recordAudit(tx, {
+    actorId: "system",
+    action: "person.erasure_completed",
+    targetType: "system",
+    targetId: "account-erasure",
+    reason: "A scheduled account erasure was completed.",
+  });
+}
+
+export async function completeErasureRequest(
+  input: { requestId: string; now: Date; graceDays?: number },
+  overrides: Partial<Dependencies> = {},
+): Promise<boolean> {
+  const client = overrides.client ?? db();
+  const removeMedia = overrides.removeMedia ?? removeImage;
+  const graceDays = input.graceDays ?? erasureGraceDays();
+  return client.$transaction(async (tx) => {
+    const request = await tx.erasureRequest.findUnique({
+      where: { id: input.requestId },
+      select: { id: true, personId: true, status: true, requestedAt: true, scheduledFor: true },
+    });
+    if (!request || !isErasureEligible(request, input.now, graceDays)) return false;
+    await tx.$queryRaw`SELECT "id" FROM "Person" WHERE "id" = ${request.personId} FOR UPDATE`;
+    await tx.$queryRaw`SELECT "id" FROM "ErasureRequest" WHERE "id" = ${request.id} FOR UPDATE`;
+    const lockedRequest = await tx.erasureRequest.findUnique({
+      where: { id: request.id },
+      select: { id: true, personId: true, status: true, requestedAt: true, scheduledFor: true },
+    });
+    if (!lockedRequest || !isErasureEligible(lockedRequest, input.now, graceDays)) return false;
+
+    const person = await tx.person.findUnique({ where: { id: request.personId }, select: { id: true, slackId: true } });
+    if (person) {
+      const references = await loadErasureReferences(tx, person.id, person.slackId);
+      await tx.rateLimitHit.deleteMany({ where: { OR: rateLimitKeys(person.id, references.apiKeyIds, person.slackId) } });
+      await removePersonMedia(tx, person.id, removeMedia);
+      if (person.slackId) await deleteBotDataForSlackIdInTransaction(tx, person.slackId);
+      await scrubTickets(tx, person.id, person.slackId);
+      await redactRetainedRows(tx, person.id, input.now, references);
+      await deletePersonalRows(tx, person.id);
+    }
+    await completeRequest(tx, request.personId, input.now);
+    return true;
+  });
+}

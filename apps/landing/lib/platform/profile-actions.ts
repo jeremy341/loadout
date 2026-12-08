@@ -18,7 +18,7 @@ import type { FormState } from "./actions";
 import { db } from "./db";
 import { admissionRefusal } from "./eligibility-gate";
 import { checkBio, checkHandle, checkLinkUrl, checkPin } from "./profile";
-import { requireViewer } from "./session";
+import { requireWritableViewer } from "./session";
 import { isLocked, lockedReason, OPEN_STATUSES } from "./ship";
 import { canEquip, canRemoveUse, checkBlockTarget, checkUseNote, pendingToDecline } from "./toolbelt";
 
@@ -46,7 +46,7 @@ function refresh(handle?: string | null, projectId?: string) {
 const isUniqueViolation = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
 
 export async function saveProfile(_prev: FormState, formData: FormData): Promise<FormState> {
-  const viewer = await requireViewer();
+  const viewer = await requireWritableViewer();
   const notAdmitted = await admissionRefusal(viewer);
   if (notAdmitted) return error(notAdmitted);
   const handle = checkHandle(formData.get("handle"));
@@ -67,7 +67,7 @@ export async function saveProfile(_prev: FormState, formData: FormData): Promise
 }
 
 export async function pinProject(_prev: FormState, formData: FormData): Promise<FormState> {
-  const viewer = await requireViewer();
+  const viewer = await requireWritableViewer();
   const notAdmitted = await admissionRefusal(viewer);
   if (notAdmitted) return error(notAdmitted);
   const id = text(formData.get("id"));
@@ -100,7 +100,7 @@ export async function pinProject(_prev: FormState, formData: FormData): Promise<
 }
 
 export async function setProjectLinks(_prev: FormState, formData: FormData): Promise<FormState> {
-  const viewer = await requireViewer();
+  const viewer = await requireWritableViewer();
   const notAdmitted = await admissionRefusal(viewer);
   if (notAdmitted) return error(notAdmitted);
   const id = text(formData.get("id"));
@@ -120,7 +120,7 @@ export async function setProjectLinks(_prev: FormState, formData: FormData): Pro
 }
 
 export async function equipTool(_prev: FormState, formData: FormData): Promise<FormState> {
-  const viewer = await requireViewer();
+  const viewer = await requireWritableViewer();
   const notAdmitted = await admissionRefusal(viewer);
   if (notAdmitted) return error(notAdmitted);
   const projectId = text(formData.get("projectId"));
@@ -166,7 +166,7 @@ export async function equipTool(_prev: FormState, formData: FormData): Promise<F
 }
 
 export async function removeToolUse(_prev: FormState, formData: FormData): Promise<FormState> {
-  const viewer = await requireViewer();
+  const viewer = await requireWritableViewer();
   const notAdmitted = await admissionRefusal(viewer);
   if (notAdmitted) return error(notAdmitted);
   const useId = text(formData.get("useId"));
@@ -180,7 +180,7 @@ export async function removeToolUse(_prev: FormState, formData: FormData): Promi
 }
 
 export async function blockBuilder(_prev: FormState, formData: FormData): Promise<FormState> {
-  const viewer = await requireViewer();
+  const viewer = await requireWritableViewer();
   const notAdmitted = await admissionRefusal(viewer);
   if (notAdmitted) return error(notAdmitted);
   const blockedId = text(formData.get("blockedId"));
@@ -211,7 +211,7 @@ export async function blockBuilder(_prev: FormState, formData: FormData): Promis
 }
 
 export async function unblockBuilder(_prev: FormState, formData: FormData): Promise<FormState> {
-  const viewer = await requireViewer();
+  const viewer = await requireWritableViewer();
   const notAdmitted = await admissionRefusal(viewer);
   if (notAdmitted) return error(notAdmitted);
   const blockedId = text(formData.get("blockedId"));

@@ -33,6 +33,10 @@ export type Viewer = {
   impersonation?: { id: string; actorId: string; actorName: string };
 };
 
+export function canWriteAsViewer(viewer: Pick<Viewer, "impersonation">, env: NodeJS.ProcessEnv = process.env): boolean {
+  return !viewer.impersonation || env.LOADOUT_IMPERSONATION_WRITES === "1";
+}
+
 export function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
@@ -138,6 +142,18 @@ async function withExpiredBanCleared<T extends { id: string; bannedAt: Date | nu
   return cleared ? { ...person, bannedAt: null } : person;
 }
 
+export async function readSessionViewer(token: string, now = new Date()): Promise<Viewer | null> {
+  if (!token) return null;
+  const tokenHash = hashToken(token);
+  const [impersonation, session] = await Promise.all([
+    db().impersonation.findUnique({ where: { tokenHash }, select: { id: true } }),
+    db().session.findUnique({ where: { tokenHash }, include: { person: { include: { roles: true } } } }),
+  ]);
+  // A prior release also stored impersonation hashes in Session. Keep those credentials out of the participant reader too.
+  if (impersonation || !session || session.expiresAt <= now) return null;
+  return toViewer(await withExpiredBanCleared(session.person, now));
+}
+
 // A cookie Domain may only be a parent of the host that receives it. ".com" would be accepted by the browser's suffix rule as
 // a parent of every .com host, so a bare public suffix is refused here as well. Anything invalid is ignored and the cookie stays
 // host-only, which is safe and still works when both sites share one host.
@@ -217,18 +233,19 @@ export async function readViewer(now = new Date()): Promise<Viewer | null> {
   const store = await cookies();
   const token = store.get(SESSION_COOKIE)?.value;
   if (!token) return null;
-  const session = await db().session.findUnique({
-    where: { tokenHash: hashToken(token) },
-    include: { person: { include: { roles: true } } },
-  });
-  if (!session || session.expiresAt <= now) return null;
-  return toViewer(await withExpiredBanCleared(session.person, now));
+  return readSessionViewer(token, now);
 }
 
 // Pages behind the shell only render when a viewer exists; the shell layout shows the closed notice otherwise.
 export async function requireViewer(): Promise<Viewer> {
   const viewer = await readViewer();
   if (!viewer) notFound();
+  return viewer;
+}
+
+export async function requireWritableViewer(): Promise<Viewer> {
+  const viewer = await requireViewer();
+  if (!canWriteAsViewer(viewer)) notFound();
   return viewer;
 }
 

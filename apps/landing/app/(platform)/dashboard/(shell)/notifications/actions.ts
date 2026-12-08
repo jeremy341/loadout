@@ -4,7 +4,7 @@
 // signed-in person's own rows (the data layer takes the person id, never one from the browser).
 import { revalidatePath } from "next/cache";
 import { listNotifications, markAllRead, markRead, setPref, unreadCount } from "@/lib/platform/notifications-data";
-import { readViewer, requireViewer } from "@/lib/platform/session";
+import { readViewer, requireViewer, requireWritableViewer } from "@/lib/platform/session";
 
 export type NotificationItem = { id: string; title: string; body: string; href: string | null; read: boolean; createdAt: string };
 export type NotificationsMore = { items: NotificationItem[]; nextCursor: string | null };
@@ -26,18 +26,18 @@ export async function loadMoreNotifications(cursor: string): Promise<Notificatio
 }
 
 export async function markAllReadAction(): Promise<ActionResult> {
-  const viewer = await requireViewer();
+  const viewer = await requireWritableViewer();
   const result = await markAllRead(viewer.id);
   if (result.ok) revalidatePath("/dashboard/notifications");
   return result;
 }
 
 export async function markReadAction(id: string): Promise<ActionResult> {
-  const viewer = await requireViewer();
+  const viewer = await requireWritableViewer();
   return markRead(viewer.id, [id]);
 }
 
 export async function setPrefAction(kind: string, enabled: boolean): Promise<ActionResult> {
-  const viewer = await requireViewer();
+  const viewer = await requireWritableViewer();
   return setPref(viewer.id, kind, enabled === true);
 }

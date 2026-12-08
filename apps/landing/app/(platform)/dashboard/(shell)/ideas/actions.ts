@@ -12,6 +12,7 @@ import type { FormState } from "@/lib/platform/actions";
 import { applyToIdea, createIdea, decideApplication, setIdeaStatus, voteIdea, type VoteResult } from "@/lib/platform/ideas-data";
 import { admissionRefusal } from "@/lib/platform/eligibility-gate";
 import { requireViewer } from "@/lib/platform/session";
+import { requireWritableViewer } from "@/lib/platform/session";
 
 function text(formData: FormData, name: string): string {
   const raw = formData.get(name);
@@ -24,7 +25,7 @@ function refresh(ideaId?: string) {
 }
 
 export async function createIdeaAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  const viewer = await requireViewer();
+  const viewer = await requireWritableViewer();
   const notAdmitted = await admissionRefusal(viewer);
   if (notAdmitted) return { status: "error", message: notAdmitted };
   const result = await createIdea(viewer.id, { title: formData.get("title"), body: formData.get("body") });
@@ -35,7 +36,7 @@ export async function createIdeaAction(_prev: FormState, formData: FormData): Pr
 
 // The data layer authenticates, rate-limits, validates, and returns the persisted totals for add/change/remove.
 export async function voteAction(ideaId: string, value: number): Promise<VoteResult> {
-  const viewer = await requireViewer();
+  const viewer = await requireWritableViewer();
   const notAdmitted = await admissionRefusal(viewer);
   if (notAdmitted) return { ok: false, message: notAdmitted };
   const result = await voteIdea(viewer.id, ideaId, value);
@@ -44,7 +45,7 @@ export async function voteAction(ideaId: string, value: number): Promise<VoteRes
 }
 
 export async function applyAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  const viewer = await requireViewer();
+  const viewer = await requireWritableViewer();
   const notAdmitted = await admissionRefusal(viewer);
   if (notAdmitted) return { status: "error", message: notAdmitted };
   const ideaId = text(formData, "ideaId");
@@ -55,7 +56,7 @@ export async function applyAction(_prev: FormState, formData: FormData): Promise
 }
 
 export async function decideAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  const viewer = await requireViewer();
+  const viewer = await requireWritableViewer();
   const notAdmitted = await admissionRefusal(viewer);
   if (notAdmitted) return { status: "error", message: notAdmitted };
   const decision = text(formData, "decision");
@@ -66,7 +67,7 @@ export async function decideAction(_prev: FormState, formData: FormData): Promis
 }
 
 export async function setStatusAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  const viewer = await requireViewer();
+  const viewer = await requireWritableViewer();
   const notAdmitted = await admissionRefusal(viewer);
   if (notAdmitted) return { status: "error", message: notAdmitted };
   const status = text(formData, "status");

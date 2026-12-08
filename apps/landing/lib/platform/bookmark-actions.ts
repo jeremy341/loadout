@@ -15,11 +15,12 @@ import { checkBookmarkLimit } from "./bookmarks";
 import { db } from "./db";
 import { admissionRefusal } from "./eligibility-gate";
 import { requireViewer } from "./session";
+import { requireWritableViewer } from "./session";
 
 const NOT_FOUND: FormState = { status: "error", message: "That project was not found." };
 
 export async function toggleBookmark(_prev: FormState, formData: FormData): Promise<FormState> {
-  const viewer = await requireViewer();
+  const viewer = await requireWritableViewer();
   const notAdmitted = await admissionRefusal(viewer);
   if (notAdmitted) return { status: "error", message: notAdmitted };
   const raw = formData.get("projectId");

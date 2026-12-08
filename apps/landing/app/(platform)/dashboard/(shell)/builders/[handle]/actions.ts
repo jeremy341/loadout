@@ -9,11 +9,12 @@ import { blockBuilder, unblockBuilder } from "@/lib/platform/blocks-data";
 import { followBuilder, unfollowBuilder } from "@/lib/platform/follows-data";
 import { admissionRefusal } from "@/lib/platform/eligibility-gate";
 import { requireViewer } from "@/lib/platform/session";
+import { requireWritableViewer } from "@/lib/platform/session";
 
 type Result = { ok: true } | { ok: false; message: string };
 
 async function run(formData: FormData, saved: string, act: (viewerId: string, handle: string) => Promise<Result>): Promise<FormState> {
-  const viewer = await requireViewer();
+  const viewer = await requireWritableViewer();
   const notAdmitted = await admissionRefusal(viewer);
   if (notAdmitted) return { status: "error", message: notAdmitted };
   const raw = formData.get("handle");

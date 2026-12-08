@@ -13,6 +13,7 @@ import type { FormState } from "./actions";
 import { addProjectComment, deleteProjectComment } from "./comments-data";
 import { admissionRefusal } from "./eligibility-gate";
 import { requireViewer } from "./session";
+import { requireWritableViewer } from "./session";
 
 const NOT_FOUND: FormState = { status: "error", message: "That project was not found." };
 
@@ -23,7 +24,7 @@ function revalidateProject(projectId: string): void {
 }
 
 export async function addCommentAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  const viewer = await requireViewer();
+  const viewer = await requireWritableViewer();
   const notAdmitted = await admissionRefusal(viewer);
   if (notAdmitted) return { status: "error", message: notAdmitted };
   const rawProjectId = formData.get("projectId");
@@ -36,7 +37,7 @@ export async function addCommentAction(_prev: FormState, formData: FormData): Pr
 }
 
 export async function deleteCommentAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  const viewer = await requireViewer();
+  const viewer = await requireWritableViewer();
   const notAdmitted = await admissionRefusal(viewer);
   if (notAdmitted) return { status: "error", message: notAdmitted };
   const rawId = formData.get("id");

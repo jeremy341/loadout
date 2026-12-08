@@ -2,6 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { db } from "./db";
 import {
   hashToken,
+  canWriteAsViewer,
   impersonationCookieOptions,
   newToken,
   PREVIEW_EMAILS,
@@ -56,6 +57,20 @@ describe("session tokens", () => {
     expect("domain" in dev).toBe(false);
     const prod = sessionCookieOptions(expires, { NODE_ENV: "production", SESSION_COOKIE_DOMAIN: "example.com" });
     expect(prod).toMatchObject({ secure: true, domain: "example.com" });
+  });
+});
+
+describe("impersonation write policy", () => {
+  const viewer = { impersonation: { id: "imp-1", actorId: "staff-1", actorName: "Staff" } };
+
+  test("impersonated writes are blocked unless the exact opt-in is set", () => {
+    expect(canWriteAsViewer(viewer, {})).toBe(false);
+    expect(canWriteAsViewer(viewer, { LOADOUT_IMPERSONATION_WRITES: "true" })).toBe(false);
+    expect(canWriteAsViewer(viewer, { LOADOUT_IMPERSONATION_WRITES: "1" })).toBe(true);
+  });
+
+  test("ordinary participant sessions keep their existing write access", () => {
+    expect(canWriteAsViewer({ impersonation: undefined }, {})).toBe(true);
   });
 });
 

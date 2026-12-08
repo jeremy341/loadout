@@ -10,6 +10,7 @@ import type { FormState } from "@/lib/platform/actions";
 import { inviteCollaborator, removeCollaborator, respondToInvite } from "@/lib/platform/collaborators-data";
 import { admissionRefusal } from "@/lib/platform/eligibility-gate";
 import { requireViewer } from "@/lib/platform/session";
+import { requireWritableViewer } from "@/lib/platform/session";
 
 function text(formData: FormData, name: string): string {
   const raw = formData.get(name);
@@ -22,7 +23,7 @@ function refresh(projectId: string) {
 }
 
 export async function inviteAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  const viewer = await requireViewer();
+  const viewer = await requireWritableViewer();
   const notAdmitted = await admissionRefusal(viewer);
   if (notAdmitted) return { status: "error", message: notAdmitted };
   const projectId = text(formData, "projectId");
@@ -33,7 +34,7 @@ export async function inviteAction(_prev: FormState, formData: FormData): Promis
 }
 
 export async function removeAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  const viewer = await requireViewer();
+  const viewer = await requireWritableViewer();
   const notAdmitted = await admissionRefusal(viewer);
   if (notAdmitted) return { status: "error", message: notAdmitted };
   const projectId = text(formData, "projectId");
@@ -44,7 +45,7 @@ export async function removeAction(_prev: FormState, formData: FormData): Promis
 }
 
 export async function respondAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  const viewer = await requireViewer();
+  const viewer = await requireWritableViewer();
   const notAdmitted = await admissionRefusal(viewer);
   if (notAdmitted) return { status: "error", message: notAdmitted };
   const projectId = text(formData, "projectId");

@@ -1,79 +1,192 @@
-// Team role writes shared by the owner-only action files (app/actions-people.ts and app/actions-roles.ts).
-// This is a plain server module on purpose, NOT a "use server" file. setTeamPerms takes the caller's AdminAccess as an argument, so
-// if it were exported from a server-action file the client could post it directly with a forged access object and grant roles.
-// Callers must already have passed requirePage("owner") and pass the access it returned.
+// Plain server module: actions pass authenticated AdminAccess only after requirePage("owner").
 import { checkReason } from "@/lib/platform/audit";
+import { databaseConfigured } from "@/lib/platform/db";
+import { ownerEmails } from "@/lib/platform/session";
 import type { AdminAccess } from "./roles";
-import { peopleStore, persistTeamRoleChange } from "./sample/people-data";
-import { personKeyFor } from "./sample/role-grants";
+import {
+  DEFAULT_TEAM_CHANGE_REASON,
+  peopleStore,
+  persistTeamRoleChange,
+  readTeamRoleTarget,
+  type PersistedTeamRoleChange,
+  type TeamRoleTarget,
+} from "./sample/people-data";
+import { emailForHandle, personKeyFor, roleKeysForLog, sampleStaffEnabled, toPixlPermissions } from "./sample/role-grants";
 
-const actor = (access: AdminAccess): string => access.session.name;
+const actorId = (access: AdminAccess): string => access.session.personId;
+const actorName = (access: AdminAccess): string => access.session.name;
 
-// One entry of the team log: who changed, what they are called, the permissions before and after, and the label the log shows.
-// reason is the written reason for the audit row; a short one or none falls back to the standing team-change reason.
-export type TeamLogEntry = Readonly<{ slackId: string; name: string; label: string; before: string[]; after: string[]; reason?: string }>;
+export type TeamLogEntry = Readonly<{
+  slackId: string;
+  name: string;
+  label: string;
+  before: string[];
+  after: string[];
+  reason?: string;
+}>;
 
-// A request to give someone exactly these permissions. An empty list removes them from the team.
-export type TeamChange = Readonly<{ slackId: string; name: string; permissions: string[]; label: string; reason?: string }>;
+export type TeamPermissionUpdate = (permissions: readonly string[]) => readonly string[];
 
-export async function recordTeamChange(access: AdminAccess, entry: TeamLogEntry): Promise<void> {
-  const { slackId, name, label, before, after } = entry;
-  // A per-write stamp, not the sample module's single NOW: two writes in the same process must be orderable so a revocation
-  // newer than a grant wins. The overlay is keyed by the person's stable email, never by a display-name slug. When a database is
-  // configured the persistence lookup resolves the actual Person, so a real handle resolves to that person's email; the local
-  // test-account map is the fallback for sample-only development.
-  const fallbackKey = personKeyFor(slackId);
-  // The persisted grant and its audit row must carry a written reason of at least ten characters, like every other staff write.
-  // Several buttons pass a short label or nothing, so those fall back to the standing team-change reason.
-  const checked = checkReason(entry.reason ?? "");
-  const auditReason = checked.ok ? checked.reason : "Team role change from the Admins page.";
-  const person = await persistTeamRoleChange({ personKey: fallbackKey, before, after, actorId: actor(access), reason: auditReason, action: "team.role.change" });
-  // Log the stable Person id where there is one. The overlay is keyed by it; the email remains the fallback in sample-only
-  // development, where no Person row exists. A display name or handle is never the key.
-  const personKey = person?.id ?? fallbackKey;
+export type TeamChange = Readonly<{
+  slackId: string;
+  name: string;
+  permissions?: string[];
+  update?: TeamPermissionUpdate;
+  label: string;
+  reason?: string;
+}>;
+
+type ChangeRequest = Omit<TeamLogEntry, "before" | "after"> & { update: TeamPermissionUpdate };
+type SampleLogWrite = {
+  access: AdminAccess;
+  request: ChangeRequest;
+  saved: PersistedTeamRoleChange | null;
+  before: string[];
+  after: string[];
+  name: string;
+  reason: string;
+};
+
+function normalizedPermissions(values: readonly string[]): string[] {
+  return toPixlPermissions(roleKeysForLog(values));
+}
+
+function samplePermissions(slackId: string): string[] {
+  const permissions = peopleStore.admins.get(slackId)?.permissions ?? [];
+  return normalizedPermissions([
+    ...permissions,
+    ...(peopleStore.helpers.has(slackId) ? ["helper"] : []),
+    ...(peopleStore.fulfillers.has(slackId) ? ["fulfiller"] : []),
+  ]);
+}
+
+function sampleName(slackId: string, requestedName: string): string {
+  return requestedName || peopleStore.admins.get(slackId)?.name || slackId;
+}
+
+function saveSampleRoster(
+  access: AdminAccess,
+  slackId: string,
+  name: string,
+  permissions: readonly string[],
+): void {
+  const existing = peopleStore.admins.get(slackId);
+  const adminPermissions = permissions.filter((permission) => permission !== "helper" && permission !== "fulfiller");
+  if (adminPermissions.length === 0) peopleStore.admins.delete(slackId);
+  else {
+    peopleStore.admins.set(slackId, {
+      slack_id: slackId,
+      name,
+      permissions: [...adminPermissions],
+      added_by: existing?.added_by || actorName(access),
+      created_at: existing?.created_at || new Date().toISOString(),
+    });
+  }
+  if (permissions.includes("helper")) peopleStore.helpers.set(slackId, { slack_user_id: slackId, created_at: new Date().toISOString() });
+  else peopleStore.helpers.delete(slackId);
+  if (permissions.includes("fulfiller")) peopleStore.fulfillers.set(slackId, { slack_user_id: slackId, created_at: new Date().toISOString() });
+  else peopleStore.fulfillers.delete(slackId);
+}
+
+function appendSampleLog({ access, request, saved, before, after, name, reason }: SampleLogWrite): void {
+  if (before.length === after.length && before.every((permission, index) => permission === after[index])) return;
   peopleStore.nextLogId += 1;
   peopleStore.log.unshift({
     id: peopleStore.nextLogId,
+    ...(saved?.auditId ? { audit_id: saved.auditId } : {}),
     source: "audit",
-    slack_id: slackId,
-    person_key: personKey,
+    slack_id: request.slackId,
+    person_key: saved?.id ?? personKeyFor(request.slackId),
     name,
-    action: label,
+    action: request.label,
     before,
     after,
-    actor: actor(access),
-    reason: auditReason,
+    actor: actorName(access),
+    reason,
     created_at: new Date().toISOString(),
   });
 }
 
-// Writes the admins row. A row with no permissions is no row.
-function storeAdmin(access: AdminAccess, entry: TeamLogEntry, existing: { added_by?: string; created_at?: string } | undefined) {
-  const { slackId, name, after } = entry;
-  if (after.length === 0) {
-    peopleStore.admins.delete(slackId);
-    return;
+function auditReason(raw: string | undefined): string {
+  const checked = checkReason(raw ?? "");
+  return checked.ok ? checked.reason : DEFAULT_TEAM_CHANGE_REASON;
+}
+
+async function saveTeamChange(access: AdminAccess, request: ChangeRequest): Promise<void> {
+  const slackId = request.slackId.trim();
+  if (!slackId) throw new Error("A team target is required.");
+  const sampleMode = sampleStaffEnabled();
+  const reason = auditReason(request.reason);
+  let saved: PersistedTeamRoleChange | null = null;
+  if (databaseConfigured()) {
+    saved = await persistTeamRoleChange({
+      personKey: personKeyFor(slackId),
+      update: request.update,
+      actorId: actorId(access),
+      reason,
+      action: "team.role.change",
+    });
   }
-  peopleStore.admins.set(slackId, {
-    slack_id: slackId,
-    name,
-    permissions: after,
-    added_by: existing?.added_by || actor(access),
-    created_at: existing?.created_at || new Date().toISOString(),
+  if (!saved && !sampleMode) {
+    throw new Error(databaseConfigured() ? "Team target not found in the database." : "Database is not configured for staff changes.");
+  }
+  const before = saved?.before ?? samplePermissions(slackId);
+  const after = saved?.after ?? normalizedPermissions(request.update([...before]));
+  if (sampleMode) {
+    const name = saved?.displayName ?? sampleName(slackId, request.name);
+    saveSampleRoster(access, slackId, name, after);
+    appendSampleLog({ access, request, saved, before, after, name, reason });
+  }
+}
+
+export async function getTeamRoleTarget(slackId: string): Promise<TeamRoleTarget | null> {
+  const key = slackId.trim();
+  if (!key) return null;
+  if (databaseConfigured()) {
+    const target = await readTeamRoleTarget(personKeyFor(key));
+    if (target) return target;
+  }
+  if (!sampleStaffEnabled()) return null;
+  const permissions = samplePermissions(key);
+  if (permissions.length === 0) return null;
+  return {
+    id: personKeyFor(key),
+    email: emailForHandle(key) ?? (key.includes("@") ? key.toLowerCase() : ""),
+    displayName: sampleName(key, ""),
+    handle: key,
+    slackId: key,
+    permissions,
+  };
+}
+
+export async function isOwnerTarget(slackId: string): Promise<boolean> {
+  const target = await getTeamRoleTarget(slackId);
+  const email = target?.email ?? emailForHandle(slackId) ?? slackId;
+  const owners = new Set(ownerEmails().map((value) => value.trim().toLowerCase()));
+  return owners.has(email.trim().toLowerCase());
+}
+
+export async function setTeamPerms(access: AdminAccess, change: TeamChange): Promise<void> {
+  const update = change.update ?? (() => change.permissions ?? []);
+  await saveTeamChange(access, {
+    slackId: change.slackId,
+    name: change.name,
+    label: change.label,
+    reason: change.reason,
+    update,
   });
 }
 
-// Writes the admins row, logs the change and persists it to RoleGrant with an audit row.
-export async function setTeamPerms(access: AdminAccess, change: TeamChange): Promise<void> {
-  const existing = peopleStore.admins.get(change.slackId);
-  const entry: TeamLogEntry = {
-    slackId: change.slackId,
-    name: change.name || existing?.name || change.slackId,
-    label: change.label,
-    before: existing?.permissions ?? [],
-    after: [...new Set(change.permissions)],
-    reason: change.reason,
+export function rememberTeamChange(access: AdminAccess, entry: TeamLogEntry, saved: PersistedTeamRoleChange): void {
+  if (!sampleStaffEnabled()) return;
+  const request: ChangeRequest = {
+    slackId: entry.slackId,
+    name: entry.name,
+    label: entry.label,
+    reason: entry.reason,
+    update: () => entry.after,
   };
-  storeAdmin(access, entry, existing);
-  await recordTeamChange(access, entry);
+  const name = saved.displayName || entry.name;
+  saveSampleRoster(access, entry.slackId, name, saved.after);
+  appendSampleLog({ access, request, saved, before: saved.before, after: saved.after, name, reason: auditReason(entry.reason) });
 }

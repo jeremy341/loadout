@@ -2,26 +2,26 @@
 // transaction (lib/platform/audit.ts). Audit rows and results never carry a Hackatime user id or a response body.
 //
 // API:
-//   linkHackatime(personId, hackatimeUserId, now?) -> { ok: true } | { ok: false, code: "invalid-id" | "missing-person" | "banned" }
-//   unlinkHackatime(personId)                      -> { ok: true }   removes the link and that person's HackatimeProject and HoursDay rows
-//   mapProjectName(personId, name, projectId)      -> { ok: true } | { ok: false, code: "not-found" }   projectId null clears the mapping;
-//                                                     a project the person does not own is "not-found" too
+//   unlinkHackatime(personId)                      -> { ok: true }   removes link, tokens, consent, project rows, hours and pending attempts
+//   mapProjectNamesInTransaction(tx, personId, names, projectId) -> owner-scoped mapping for project creation
 //   syncPerson(personId, now)                      -> SyncResult     fetch, normalise, replace the 120 day window, update the link
 //   manualRefresh(personId, now)                   -> SyncResult     syncPerson behind a 10 minute limit (rate-limited, retryAt)
 //   listLinkedPersonIds()                          -> string[]       linked people who are not banned, oldest link first
 //   SyncResult: { ok: true, days, flagged } | { ok: false, code } where code is "not-linked" | "banned" | "rate-limited" | HackatimeErrorCode
+import type { Prisma } from "../../generated/prisma/client";
 import { recordAudit } from "../audit";
 import { db } from "../db";
 import {
   dailySecondsFor,
   fetchProjects,
   HackatimeApiError,
-  isValidHackatimeUserId,
   type DailyRow,
   type HackatimeErrorCode,
   type ProjectTotal,
 } from "./api";
 import { canManualRefresh, dayKey, addDays, HISTORY_DAYS, normaliseDays } from "./rules";
+import { accessTokenForSync } from "./oauth-data";
+import { hackatimeLinkEnabled, hackatimeOAuthConfig, HACKATIME_CONSENT_VERSION } from "./oauth";
 
 export type SyncResult =
   | { ok: true; days: number; flagged: number }
@@ -31,42 +31,16 @@ function dayDate(day: string): Date {
   return new Date(`${day}T00:00:00.000Z`);
 }
 
-export async function linkHackatime(
-  personId: string,
-  hackatimeUserId: string,
-  now: Date = new Date(),
-): Promise<{ ok: true } | { ok: false; code: "invalid-id" | "missing-person" | "banned" }> {
-  if (!isValidHackatimeUserId(hackatimeUserId)) return { ok: false, code: "invalid-id" };
-  const person = await db().person.findUnique({ where: { id: personId }, select: { bannedAt: true } });
-  if (!person) return { ok: false, code: "missing-person" };
-  if (person.bannedAt) return { ok: false, code: "banned" };
-
-  await db().$transaction(async (tx) => {
-    const existing = await tx.hackatimeLink.findUnique({ where: { personId }, select: { hackatimeUserId: true } });
-    // A different Hackatime account means the old account's hours must not survive the switch.
-    if (existing && existing.hackatimeUserId !== hackatimeUserId) {
-      await tx.hoursDay.deleteMany({ where: { personId } });
-      await tx.hackatimeProject.deleteMany({ where: { personId } });
-    }
-    await tx.hackatimeLink.upsert({
-      where: { personId },
-      create: { personId, hackatimeUserId, linkedAt: now },
-      update: { hackatimeUserId, lastError: null },
-    });
-    await recordAudit(tx, {
-      actorId: personId,
-      action: "hackatime.link",
-      targetType: "person",
-      targetId: personId,
-      reason: existing ? "Changed the linked Hackatime account" : "Linked a Hackatime account",
-      after: { relinked: Boolean(existing) },
-    });
-  });
-  return { ok: true };
+function totalsForWindow(rows: readonly DailyRow[]): Map<string, number> {
+  const totals = new Map<string, number>();
+  for (const row of rows) totals.set(row.name, (totals.get(row.name) ?? 0) + row.seconds);
+  return totals;
 }
 
 export async function unlinkHackatime(personId: string): Promise<{ ok: true }> {
   await db().$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT "id" FROM "Person" WHERE "id" = ${personId} FOR UPDATE`;
+    await tx.hackatimeOAuthAttempt.deleteMany({ where: { personId } });
     await tx.hoursDay.deleteMany({ where: { personId } });
     await tx.hackatimeProject.deleteMany({ where: { personId } });
     await tx.hackatimeLink.deleteMany({ where: { personId } });
@@ -81,35 +55,40 @@ export async function unlinkHackatime(personId: string): Promise<{ ok: true }> {
   return { ok: true };
 }
 
-export async function mapProjectName(
+export async function mapProjectNamesInTransaction(
+  tx: Prisma.TransactionClient,
   personId: string,
-  name: string,
-  projectId: string | null,
-): Promise<{ ok: true } | { ok: false; code: "not-found" }> {
-  // The project must be the person's own. Other people's projects answer "not-found" so ids cannot be probed.
-  if (projectId !== null) {
-    const project = await db().project.findUnique({ where: { id: projectId }, select: { ownerId: true } });
-    if (!project || project.ownerId !== personId) return { ok: false, code: "not-found" };
-  }
-  const row = await db().hackatimeProject.findUnique({
-    where: { personId_name: { personId, name } },
-    select: { id: true, projectId: true },
-  });
-  if (!row) return { ok: false, code: "not-found" };
+  names: readonly string[],
+  projectId: string,
+): Promise<{ ok: true; mapped: number } | { ok: false; code: "not-found" }> {
+  const uniqueNames = [...new Set(names.map((name) => name.trim()))];
+  if (
+    !hackatimeLinkEnabled() || uniqueNames.length === 0 || uniqueNames.length > 50 ||
+    uniqueNames.some((name) => !name || name.length > 200)
+  ) return { ok: false, code: "not-found" };
+  const [project, link, rows] = await Promise.all([
+    tx.project.findFirst({ where: { id: projectId, ownerId: personId }, select: { id: true } }),
+    tx.hackatimeLink.findUnique({ where: { personId }, select: { accessTokenEncrypted: true, consentedAt: true, consentVersion: true } }),
+    tx.hackatimeProject.findMany({ where: { personId, name: { in: uniqueNames } }, select: { id: true, projectId: true } }),
+  ]);
+  if (
+    !project || !link?.accessTokenEncrypted || !link.consentedAt || link.consentVersion !== HACKATIME_CONSENT_VERSION ||
+    rows.length !== uniqueNames.length
+  ) return { ok: false, code: "not-found" };
 
-  await db().$transaction(async (tx) => {
+  for (const row of rows) {
     await tx.hackatimeProject.update({ where: { id: row.id }, data: { projectId } });
     await recordAudit(tx, {
       actorId: personId,
       action: "hackatime.map-project",
       targetType: "hackatime-project",
       targetId: row.id,
-      reason: projectId ? "Mapped a Hackatime project to a LOADOUT project" : "Cleared a Hackatime project mapping",
+      reason: "Mapped a Hackatime project to a LOADOUT project",
       before: { projectId: row.projectId },
       after: { projectId },
     });
-  });
-  return { ok: true };
+  }
+  return { ok: true, mapped: rows.length };
 }
 
 // Project totals and per-day seconds for the window, one account at a time.
@@ -117,23 +96,42 @@ async function fetchWindow(
   hackatimeUserId: string,
   from: string,
   to: string,
+  token?: string,
 ): Promise<{ projects: ProjectTotal[]; daily: DailyRow[] }> {
-  const projects = await fetchProjects(hackatimeUserId);
-  const daily = await dailySecondsFor(hackatimeUserId, projects.map((p) => p.name), from, to);
+  const deps = token === undefined ? {} : { token };
+  const projects = await fetchProjects(hackatimeUserId, deps);
+  const daily = await dailySecondsFor(hackatimeUserId, projects.map((p) => p.name), from, to, deps);
   return { projects, daily };
 }
 
 export async function syncPerson(personId: string, now: Date): Promise<SyncResult> {
+  if (!hackatimeLinkEnabled() || !hackatimeOAuthConfig()) return { ok: false, code: "not-linked" };
   const link = await db().hackatimeLink.findUnique({
     where: { personId },
-    select: { hackatimeUserId: true, person: { select: { bannedAt: true } } },
+    select: {
+      hackatimeUserId: true,
+      accessTokenEncrypted: true,
+      refreshTokenEncrypted: true,
+      tokenExpiresAt: true,
+      consentedAt: true,
+      consentVersion: true,
+      person: { select: { bannedAt: true } },
+    },
   });
-  if (!link) return { ok: false, code: "not-linked" };
+  if (!link || !link.consentedAt || link.consentVersion !== HACKATIME_CONSENT_VERSION) return { ok: false, code: "not-linked" };
   if (link.person.bannedAt) return { ok: false, code: "banned" };
 
   const today = dayKey(now);
   const from = addDays(today, -HISTORY_DAYS);
-  const fetched = await fetchWindow(link.hackatimeUserId, from, today).then(
+  const fetched = await Promise.resolve().then(async () => {
+    const token = await accessTokenForSync({
+      personId,
+      accessTokenEncrypted: link.accessTokenEncrypted,
+      refreshTokenEncrypted: link.refreshTokenEncrypted,
+      tokenExpiresAt: link.tokenExpiresAt,
+    }, now);
+    return fetchWindow(link.hackatimeUserId, from, today, token);
+  }).then(
     (value) => ({ ok: true as const, value }),
     (error: unknown) => ({ ok: false as const, code: error instanceof HackatimeApiError ? error.code : ("network" as const) }),
   );
@@ -157,6 +155,7 @@ export async function syncPerson(personId: string, now: Date): Promise<SyncResul
     return { ok: false, code };
   }
   const { projects, daily } = fetched.value;
+  const totals = totalsForWindow(daily);
 
   const mapped = await db().hackatimeProject.findMany({ where: { personId }, select: { name: true, projectId: true } });
   const projectByName = new Map(mapped.map((m) => [m.name, m.projectId]));
@@ -169,8 +168,8 @@ export async function syncPerson(personId: string, now: Date): Promise<SyncResul
     for (const p of projects) {
       await tx.hackatimeProject.upsert({
         where: { personId_name: { personId, name: p.name } },
-        create: { personId, name: p.name, totalSeconds: Math.max(0, Math.round(p.seconds)) },
-        update: { totalSeconds: Math.max(0, Math.round(p.seconds)) },
+        create: { personId, name: p.name, totalSeconds: Math.max(0, Math.round(totals.get(p.name) ?? 0)) },
+        update: { totalSeconds: Math.max(0, Math.round(totals.get(p.name) ?? 0)) },
       });
     }
     // The 120 day window is rebuilt from the answer, so a day that dropped out of Hackatime is removed too. Rows older than the
@@ -206,8 +205,14 @@ export async function manualRefresh(personId: string, now: Date): Promise<SyncRe
 }
 
 export async function listLinkedPersonIds(): Promise<string[]> {
+  if (!hackatimeLinkEnabled() || !hackatimeOAuthConfig()) return [];
   const rows = await db().hackatimeLink.findMany({
-    where: { person: { bannedAt: null } },
+    where: {
+      consentedAt: { not: null },
+      consentVersion: HACKATIME_CONSENT_VERSION,
+      accessTokenEncrypted: { not: null },
+      person: { bannedAt: null },
+    },
     select: { personId: true },
     orderBy: { linkedAt: "asc" },
   });

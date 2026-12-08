@@ -46,6 +46,9 @@ export const PUBLIC_ROUTES: readonly RouteRule[] = Object.freeze([
 
 // Needs a signed-in session cookie. Reviewer and admin routes also check the role inside the handler.
 export const SESSION_ROUTES: readonly RouteRule[] = Object.freeze([
+  // Participant Hackatime connection: both endpoints bind to the initiating signed-in builder.
+  { method: "POST", pattern: "/api/auth/hackatime/start" },
+  { method: "GET", pattern: "/api/auth/hackatime/callback" },
   // Ends the signed in session (same-origin POST only, checked in the handler).
   { method: "POST", pattern: "/api/auth/signout" },
   { method: "*", pattern: "/api/journal-media" },

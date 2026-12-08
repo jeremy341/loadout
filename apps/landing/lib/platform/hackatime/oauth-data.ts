@@ -1,0 +1,252 @@
+import { createHash, randomBytes } from "node:crypto";
+import { decryptPIIWithRotation, encryptPII } from "@/reviewer-dash/lib/crypto";
+import { recordAudit } from "../audit";
+import { db } from "../db";
+import { HackatimeApiError, isValidHackatimeUserId } from "./api";
+import { addDays, dayKey, HISTORY_DAYS } from "./rules";
+import {
+  hackatimeLinkEnabled,
+  hackatimeOAuthConfig,
+  HACKATIME_CONSENT_VERSION,
+  refreshAccessToken,
+  type OAuthTokens,
+} from "./oauth";
+
+const ATTEMPT_TTL_MS = 10 * 60_000;
+const TOKEN_REFRESH_MARGIN_MS = 30_000;
+type Env = Record<string, string | undefined>;
+
+export type StartAttemptResult =
+  | { ok: true; state: string; nonce: string; codeVerifier: string | null; expiresAt: Date }
+  | { ok: false; code: "consent-required" | "missing-person" | "banned" };
+
+export type ConsumedAttempt = {
+  id: string;
+  personId: string;
+  consentedAt: Date;
+  consentVersion: string;
+  pkceEnabled: boolean;
+  expiresAt: Date;
+};
+
+function hash(value: string): string {
+  return createHash("sha256").update(value).digest("hex");
+}
+
+function randomValue(): string {
+  return randomBytes(32).toString("base64url");
+}
+
+export async function startOAuthAttempt(
+  personId: string,
+  consentAccepted: boolean,
+  pkceEnabled: boolean,
+  now: Date = new Date(),
+): Promise<StartAttemptResult> {
+  if (!consentAccepted) return { ok: false, code: "consent-required" };
+  const person = await db().person.findUnique({ where: { id: personId }, select: { bannedAt: true } });
+  if (!person) return { ok: false, code: "missing-person" };
+  if (person.bannedAt) return { ok: false, code: "banned" };
+
+  const state = randomValue();
+  const nonce = randomValue();
+  const codeVerifier = pkceEnabled ? randomValue() : null;
+  const expiresAt = new Date(now.getTime() + ATTEMPT_TTL_MS);
+  await db().$transaction(async (tx) => {
+    await tx.hackatimeOAuthAttempt.deleteMany({ where: { OR: [{ personId }, { expiresAt: { lt: now } }] } });
+    await tx.hackatimeOAuthAttempt.create({
+      data: {
+        id: randomBytes(18).toString("base64url"),
+        personId,
+        stateHash: hash(state),
+        nonceHash: hash(nonce),
+        consentedAt: now,
+        consentVersion: HACKATIME_CONSENT_VERSION,
+        pkceEnabled,
+        expiresAt,
+      },
+    });
+  });
+  return { ok: true, state, nonce, codeVerifier, expiresAt };
+}
+
+export async function consumeOAuthAttempt(
+  state: string | null,
+  nonce: string | null,
+  personId: string,
+  now: Date = new Date(),
+): Promise<{ ok: true; attempt: ConsumedAttempt } | { ok: false; code: "invalid-state" | "consent-required" }> {
+  if (!state || state.length > 200 || !nonce || nonce.length > 200) return { ok: false, code: "invalid-state" };
+  const rows = await db().$queryRaw<ConsumedAttempt[]>`
+    UPDATE "HackatimeOAuthAttempt"
+    SET "consumedAt" = ${now}
+    WHERE "stateHash" = ${hash(state)} AND "nonceHash" = ${hash(nonce)} AND "personId" = ${personId}
+      AND "expiresAt" > ${now} AND "consumedAt" IS NULL
+    RETURNING "id", "personId", "consentedAt", "consentVersion", "pkceEnabled", "expiresAt"`;
+  const attempt = rows[0];
+  if (!attempt) return { ok: false, code: "invalid-state" };
+  if (attempt.consentVersion !== HACKATIME_CONSENT_VERSION || attempt.consentedAt.getTime() > now.getTime()) {
+    await deleteOAuthAttempt(attempt.id);
+    return { ok: false, code: "consent-required" };
+  }
+  return { ok: true, attempt };
+}
+
+export async function deleteOAuthAttempt(id: string): Promise<void> {
+  await db().hackatimeOAuthAttempt.deleteMany({ where: { id } });
+}
+
+export async function completeOAuthLink(
+  input: { attemptId: string; personId: string; hackatimeUserId: string; tokens: OAuthTokens; now?: Date },
+  env?: Env,
+): Promise<{ ok: true; relinked: boolean } | { ok: false; code: "invalid-state" | "missing-person" | "banned" | "invalid-id" }> {
+  if (!isValidHackatimeUserId(input.hackatimeUserId)) return { ok: false, code: "invalid-id" };
+  const now = input.now ?? new Date();
+  const accessTokenEncrypted = encryptPII(input.tokens.accessToken, env);
+  const refreshTokenEncrypted = input.tokens.refreshToken ? encryptPII(input.tokens.refreshToken, env) : null;
+  return db().$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT "id" FROM "Person" WHERE "id" = ${input.personId} FOR UPDATE`;
+    const person = await tx.person.findUnique({ where: { id: input.personId }, select: { bannedAt: true } });
+    const attempt = await tx.hackatimeOAuthAttempt.findUnique({ where: { id: input.attemptId } });
+    if (!person) {
+      await tx.hackatimeOAuthAttempt.deleteMany({ where: { id: input.attemptId } });
+      return { ok: false, code: "missing-person" } as const;
+    }
+    if (person.bannedAt) {
+      await tx.hackatimeOAuthAttempt.deleteMany({ where: { id: input.attemptId } });
+      return { ok: false, code: "banned" } as const;
+    }
+    if (
+      !attempt || attempt.personId !== input.personId || !attempt.consumedAt || attempt.expiresAt <= now ||
+      attempt.consentVersion !== HACKATIME_CONSENT_VERSION || attempt.consentedAt > now
+    ) return { ok: false, code: "invalid-state" } as const;
+
+    const existing = await tx.hackatimeLink.findUnique({ where: { personId: input.personId }, select: { hackatimeUserId: true } });
+    const relinked = Boolean(existing && existing.hackatimeUserId !== input.hackatimeUserId);
+    if (relinked) {
+      await tx.hoursDay.deleteMany({ where: { personId: input.personId } });
+      await tx.hackatimeProject.deleteMany({ where: { personId: input.personId } });
+    }
+    const data = {
+      hackatimeUserId: input.hackatimeUserId,
+      accessTokenEncrypted,
+      refreshTokenEncrypted,
+      tokenExpiresAt: input.tokens.expiresAt,
+      consentedAt: attempt.consentedAt,
+      consentVersion: attempt.consentVersion,
+      lastError: null,
+      ...(relinked ? { linkedAt: now, lastSyncAt: null, lastStatus: null } : {}),
+    };
+    await tx.hackatimeLink.upsert({
+      where: { personId: input.personId },
+      create: { personId: input.personId, linkedAt: now, ...data },
+      update: data,
+    });
+    await tx.hackatimeOAuthAttempt.delete({ where: { id: input.attemptId } });
+    await recordAudit(tx, {
+      actorId: input.personId,
+      action: "hackatime.link",
+      targetType: "person",
+      targetId: input.personId,
+      reason: relinked ? "Changed the linked Hackatime account" : "Linked a Hackatime account",
+      after: { relinked },
+    });
+    return { ok: true, relinked } as const;
+  });
+}
+
+export type HackatimePanelData =
+  | { state: "disabled" | "not-configured"; hasStoredLink: boolean }
+  | { state: "ready" }
+  | { state: "linked"; projects: { name: string; hours: string; mappedProjectTitle: string | null }[]; lastError: string | null };
+
+export async function hackatimePanelData(personId: string): Promise<HackatimePanelData> {
+  const enabled = hackatimeLinkEnabled();
+  const config = enabled ? hackatimeOAuthConfig() : null;
+  if (!config) {
+    const stored = await db().hackatimeLink.findUnique({ where: { personId }, select: { personId: true } });
+    return { state: enabled ? "not-configured" : "disabled", hasStoredLink: Boolean(stored) };
+  }
+  const link = await db().hackatimeLink.findUnique({
+    where: { personId },
+    select: { accessTokenEncrypted: true, consentedAt: true, consentVersion: true, lastError: true },
+  });
+  if (
+    !link?.accessTokenEncrypted || !link.consentedAt || link.consentVersion !== HACKATIME_CONSENT_VERSION
+  ) return { state: "ready" };
+  const rows = await db().hackatimeProject.findMany({
+    where: { personId },
+    select: { name: true, project: { select: { title: true } } },
+    orderBy: { name: "asc" },
+  });
+  const from = addDays(dayKey(new Date()), -HISTORY_DAYS);
+  const totals = await db().hoursDay.groupBy({
+    by: ["hackatimeName"],
+    where: { personId, day: { gte: new Date(`${from}T00:00:00.000Z`) } },
+    _sum: { seconds: true },
+  });
+  const secondsByName = new Map(totals.map((row) => [row.hackatimeName, row._sum.seconds ?? 0]));
+  return {
+    state: "linked",
+    projects: rows.map((row) => ({
+      name: row.name,
+      hours: ((secondsByName.get(row.name) ?? 0) / 3600).toFixed(1),
+      mappedProjectTitle: row.project?.title ?? null,
+    })),
+    lastError: link.lastError,
+  };
+}
+
+export async function accessTokenForSync(
+  input: {
+    personId: string;
+    accessTokenEncrypted: string | null;
+    refreshTokenEncrypted: string | null;
+    tokenExpiresAt: Date | null;
+  },
+  now: Date,
+): Promise<string | undefined> {
+  if (!input.accessTokenEncrypted) return undefined;
+  const access = decryptPIIWithRotation(input.accessTokenEncrypted);
+  const refresh = decryptPIIWithRotation(input.refreshTokenEncrypted);
+  const expired = input.tokenExpiresAt !== null && input.tokenExpiresAt.getTime() <= now.getTime() + TOKEN_REFRESH_MARGIN_MS;
+  if (!expired) {
+    await rewriteRotatedTokens(input, access.reencryptedValue, refresh.reencryptedValue);
+    return access.value;
+  }
+  if (!refresh.value) throw new HackatimeApiError("unauthorized");
+  const config = hackatimeOAuthConfig();
+  if (!config) throw new HackatimeApiError("unauthorized");
+  const result = await refreshAccessToken(config, refresh.value, { now });
+  if (!result.ok) throw new HackatimeApiError(result.code);
+  const nextRefresh = result.value.refreshToken ?? refresh.value;
+  await db().hackatimeLink.update({
+    where: { personId: input.personId },
+    data: {
+      accessTokenEncrypted: encryptPII(result.value.accessToken),
+      refreshTokenEncrypted: encryptPII(nextRefresh),
+      tokenExpiresAt: result.value.expiresAt,
+      lastError: null,
+    },
+  });
+  return result.value.accessToken;
+}
+
+async function rewriteRotatedTokens(
+  input: { personId: string; accessTokenEncrypted: string | null; refreshTokenEncrypted: string | null },
+  access: string | null,
+  refresh: string | null,
+): Promise<void> {
+  if (!access && !refresh) return;
+  await db().hackatimeLink.updateMany({
+    where: {
+      personId: input.personId,
+      accessTokenEncrypted: input.accessTokenEncrypted,
+      refreshTokenEncrypted: input.refreshTokenEncrypted,
+    },
+    data: {
+      ...(access ? { accessTokenEncrypted: access } : {}),
+      ...(refresh ? { refreshTokenEncrypted: refresh } : {}),
+    },
+  });
+}

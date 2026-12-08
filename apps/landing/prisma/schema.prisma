@@ -49,6 +49,7 @@ model Person {
   slackId            String?                 @unique
   // Backend plan tables.
   hackatimeLink      HackatimeLink?
+  hackatimeAttempts  HackatimeOAuthAttempt[]
   hackatimeProjects  HackatimeProject[]
   hoursDays          HoursDay[]
   shopSaves          ShopSave[]
@@ -380,17 +381,40 @@ model RateLimitHit {
 // ---- P1: Hackatime and real hours ---------------------------------------------------------------------------------------------
 
 model HackatimeLink {
-  personId        String    @id
-  person          Person    @relation(fields: [personId], references: [id], onDelete: Cascade)
-  hackatimeUserId String
-  linkedAt        DateTime  @default(now())
-  lastSyncAt      DateTime?
+  personId              String    @id
+  person                Person    @relation(fields: [personId], references: [id], onDelete: Cascade)
+  hackatimeUserId       String
+  accessTokenEncrypted  String?
+  refreshTokenEncrypted String?
+  tokenExpiresAt        DateTime?
+  consentedAt           DateTime?
+  consentVersion        String?
+  linkedAt              DateTime  @default(now())
+  lastSyncAt            DateTime?
   // "ok" | "error" | "rate-limited". lastError is a short code, never a response body.
-  lastStatus      String?
-  lastError       String?
+  lastStatus            String?
+  lastError             String?
 }
 
-// A Hackatime project name seen for a person, optionally mapped to one LOADOUT project. totalSeconds is what Hackatime reported at the last sync.
+// One short-lived, single-use, consented Hackatime authorization attempt. State and browser nonce are stored only as hashes.
+model HackatimeOAuthAttempt {
+  id             String    @id
+  personId       String
+  person         Person    @relation(fields: [personId], references: [id], onDelete: Cascade)
+  stateHash      String    @unique
+  nonceHash      String
+  consentedAt    DateTime
+  consentVersion String
+  pkceEnabled    Boolean   @default(false)
+  expiresAt      DateTime
+  consumedAt     DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@index([personId])
+  @@index([expiresAt])
+}
+
+// A Hackatime project name seen for a person, optionally mapped to one LOADOUT project. totalSeconds is summed from the latest 120-day span window.
 model HackatimeProject {
   id           String   @id @default(cuid())
   personId     String

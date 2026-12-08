@@ -18,6 +18,8 @@ import { rememberTrack, type RememberedChoice } from "@/lib/platform/wizard-memo
 import { PfModal } from "./PfModal";
 import { ProjectPreviewCard } from "./ProjectPreviewCard";
 import { TrackIcon } from "./TrackIcon";
+import { HackatimeProjects } from "./HackatimeProjects";
+import type { HackatimePanelData } from "@/lib/platform/hackatime/oauth-data";
 import "./wizard.css";
 
 const idle: FormState = { status: "idle" };
@@ -282,7 +284,11 @@ function LeaveDialog({ open, onStay }: Readonly<{ open: boolean; onStay: () => v
   );
 }
 
-export function NewProjectCompact({ choice }: Readonly<{ choice: RememberedChoice }>) {
+export function NewProjectCompact({
+  choice,
+  hackatime,
+  hackatimeNotice,
+}: Readonly<{ choice: RememberedChoice; hackatime: HackatimePanelData; hackatimeNotice?: string | null }>) {
   const { draft, errors, setErrors, kind, set, pickKind, checkLink, onSubmit } = useDraft(choice);
   const { action, busy, serverMessage } = useCreate(setErrors);
   const [leaving, setLeaving] = useState(false);
@@ -299,6 +305,9 @@ export function NewProjectCompact({ choice }: Readonly<{ choice: RememberedChoic
           <KindAndTrack kind={kind} track={draft.track} trackError={errors.track} onKind={pickKind} onTrack={(key) => set("track", key)} />
           <IdeaAndName draft={draft} errors={errors} set={set} hardware={hardware} />
           <Links draft={draft} errors={errors} set={set} checkLink={checkLink} />
+          <div hidden={hardware}>
+            <HackatimeProjects data={hackatime} notice={hackatimeNotice} />
+          </div>
           <PublicNote hardware={hardware} />
         </div>
         <Preview draft={draft} />

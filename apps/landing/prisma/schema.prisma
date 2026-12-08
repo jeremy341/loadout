@@ -1192,3 +1192,82 @@ model AirbridgePreviewCheck {
   attemptedAt   DateTime
   verifiedAt    DateTime?
 }
+
+// ---- Custom Orders (lib/platform/custom-orders-data.ts) ----------------------------------------------------------------------
+// Staff-reviewed, quote-versioned requests. personId and actorId remain scalar identifiers, like AuditEvent, so this feature's
+// schema additions stay together here while the parallel platform schema work is in flight.
+model CustomOrder {
+  id              String                  @id @default(cuid())
+  personId        String
+  itemName        String?
+  supplierUrl     String?
+  specifications  String?
+  technicalUse    String?
+  projectUrl      String?
+  country         String?
+  status          String                  @default("submitted")
+  currentQuoteId  String?                 @unique
+  createdAt       DateTime                @default(now())
+  updatedAt       DateTime                @updatedAt
+  quotes          CustomOrderQuote[]      @relation("CustomOrderQuotes")
+  currentQuote    CustomOrderQuote?       @relation("CustomOrderCurrentQuote", fields: [currentQuoteId], references: [id], onDelete: SetNull)
+  events          CustomOrderEvent[]
+  acceptance      CustomOrderAcceptance?
+
+  @@index([personId, status, createdAt])
+  @@index([status, createdAt])
+}
+
+// Versions are created, never updated. Acceptance references one exact version so later quote edits cannot rewrite agreement.
+model CustomOrderQuote {
+  id                         String                  @id @default(cuid())
+  orderId                    String
+  order                      CustomOrder             @relation("CustomOrderQuotes", fields: [orderId], references: [id], onDelete: Cascade)
+  version                    Int
+  exactItem                  String
+  baseOre                    Int
+  tracks                     String[]                @default([])
+  discountPercent            Float
+  priceWithoutRequisitionOre Int
+  requisitionEligible        Boolean                 @default(false)
+  priceWithRequisitionOre    Int
+  discountNote               String
+  requisitionNote            String
+  deliveryTerms              String
+  createdById                String
+  createdAt                  DateTime                @default(now())
+  currentFor                 CustomOrder?            @relation("CustomOrderCurrentQuote")
+  acceptance                 CustomOrderAcceptance?  @relation("CustomOrderAcceptedQuote")
+
+  @@unique([orderId, version])
+  @@index([orderId, createdAt])
+}
+
+model CustomOrderEvent {
+  id            String      @id @default(cuid())
+  orderId       String
+  order         CustomOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  fromStatus    String?
+  toStatus      String
+  actorId       String
+  actorType     String
+  note          String?
+  quoteVersion  Int?
+  createdAt     DateTime    @default(now())
+
+  @@index([orderId, createdAt])
+}
+
+model CustomOrderAcceptance {
+  id               String          @id @default(cuid())
+  customOrderId    String          @unique
+  order            CustomOrder     @relation(fields: [customOrderId], references: [id], onDelete: Cascade)
+  quoteId          String          @unique
+  quote            CustomOrderQuote @relation("CustomOrderAcceptedQuote", fields: [quoteId], references: [id], onDelete: Cascade)
+  personId         String
+  totalOre         Int
+  requisitionTrack String?
+  acceptedAt       DateTime        @default(now())
+
+  @@index([personId, acceptedAt])
+}

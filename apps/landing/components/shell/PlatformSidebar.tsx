@@ -11,7 +11,7 @@ import { PlatformThemeToggle } from "@/app/_components/platform/PlatformThemeTog
 
 const DESKTOP = "(min-width: 900px)";
 
-// The participant navigation. From 900px up it is a sidebar that is always there: the wordmark, the six links and the theme switch.
+// The participant navigation. From 900px up it is a sidebar that is always there: the wordmark, the links and the theme switch.
 // The top bar over the page holds, at the right, the Display button (opens the accessibility dialog), the Ore chip (to the Ledger), the
 // notifications bell and the account menu. Below 900px the sidebar is a drawer: the top bar
 // also holds a Menu button on the left, and the button opens the same sidebar over the page. While the drawer is open the page behind it is inert, Tab stays inside,

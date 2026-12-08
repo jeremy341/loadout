@@ -32,9 +32,29 @@ jobs:
         working-directory: apps/landing
         run: bunx prisma generate
 
+      - name: Check host build configuration
+        env:
+          NEXT_PUBLIC_LOADOUT_SITE_URL: ${{ vars.NEXT_PUBLIC_LOADOUT_SITE_URL }}
+          LOADOUT_REVIEW_HOST: ${{ vars.LOADOUT_REVIEW_HOST }}
+        run: |
+          set -euo pipefail
+          for name in NEXT_PUBLIC_LOADOUT_SITE_URL LOADOUT_REVIEW_HOST; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::$name must be configured as a repository variable before enabling Nest deploys."
+              exit 1
+            fi
+          done
+
       - name: Build the production app
         working-directory: apps/landing
+        env:
+          NEXT_PUBLIC_LOADOUT_SITE_URL: ${{ vars.NEXT_PUBLIC_LOADOUT_SITE_URL }}
+          LOADOUT_REVIEW_HOST: ${{ vars.LOADOUT_REVIEW_HOST }}
         run: bun run build
+
+      - name: Verify the release artifact inventory
+        working-directory: apps/landing
+        run: bun run scripts/check-nest-artifact.ts "$GITHUB_WORKSPACE"
 
       - name: Create the immutable release archive
         env:
@@ -46,7 +66,7 @@ jobs:
             --exclude=apps/landing/.env.local \
             --exclude=apps/landing/test-results \
             --exclude=apps/landing/playwright-report \
-            -C . apps/landing node_modules package.json bun.lock
+            -C . apps/landing content/docs node_modules package.json bun.lock
 
       - name: Configure SSH
         env:

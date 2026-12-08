@@ -4,7 +4,9 @@ import { ShopCard } from "@/app/_components/platform/ShopCard";
 import { ShopRail } from "@/app/_components/platform/ShopRails";
 import { ShopSearch } from "@/app/_components/platform/ShopSearch";
 import { WishlistStatus } from "@/app/_components/platform/ShopWishlist";
-import { discountForHours, formatDiscount, oreBalance, TRACKS } from "@/lib/platform/progress";
+import { discountForHours, formatDiscount, TRACKS } from "@/lib/platform/progress";
+import { getEarnedShopProgress } from "@/lib/platform/earned-shop-progress";
+import { ledgerBalances } from "@/lib/platform/ledger-data";
 import { requireViewer } from "@/lib/platform/session";
 import { listSaved } from "@/lib/platform/wishlist-data";
 import {
@@ -13,7 +15,6 @@ import {
   parseShopPage,
   parseShopQuery,
   recentlyAdded,
-  sampleApprovedHours,
   SHOP_ITEMS,
   SHOP_TAGS,
   shopHref,
@@ -34,9 +35,13 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
   const raw = await searchParams;
   const query = parseShopQuery(raw);
   const page = parseShopPage(raw);
-  const approved = sampleApprovedHours();
-  const ore = oreBalance();
-  const savedIds = new Set(await listSaved(viewer.id));
+  const [{ approved }, balance, saved] = await Promise.all([
+    getEarnedShopProgress(viewer.id),
+    ledgerBalances(viewer.id),
+    listSaved(viewer.id),
+  ]);
+  const ore = balance.available;
+  const savedIds = new Set(saved);
   const items = filterShopItems(SHOP_ITEMS, query, approved, ore);
   const { shown, total, next } = visibleItems(items, page);
   const filtered = query.q !== "" || query.tag !== null || query.afford;

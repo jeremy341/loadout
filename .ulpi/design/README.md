@@ -53,6 +53,7 @@ Separate public-site files:
 - [`redesign-shop.md`](redesign-shop.md): the Shop as a parts counter. Read with the Shop part of `stardance-layout.md` and the Shop notes in `dashboard-minimal-pass.md`.
 - [`shop-hacker-items.md`](shop-hacker-items.md): catalog refresh (25 Nov 2026): new items, Apple pricing, replaced photos. Data and images only.
 - [`shop-paper-catalog.md`](shop-paper-catalog.md): compact Shop toolbar, paper category tabs, inline discounts and product-card hierarchy (3 December 2026).
+- [`earned-shop-values.md`](earned-shop-values.md): Shop prices, level locks, Requisition availability, affordability and wishlist values from persisted builder progress; no visual redesign.
 - [`ideas-board-refresh.md`](ideas-board-refresh.md): 29 Nov 2026 — the live Explore Ideas board, vote handling, search and sorting, submission flow, responsive layout and accessibility acceptance.
 
 ## Participant platform: Expeditions, Community, Events, Orders and placeholders

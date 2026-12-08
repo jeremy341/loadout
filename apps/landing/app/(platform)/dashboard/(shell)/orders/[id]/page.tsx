@@ -11,8 +11,8 @@ import { Status } from "@/components/ui/Status";
 import { CancelOrder } from "@/app/_components/platform/expeditions/CancelOrder";
 import { nextStepText, ORDER_STATUSES, orderStatusLabel, statusDay, statusIndex } from "@/lib/platform/orders";
 import { viewCount, viewLines, viewTotal } from "@/lib/platform/orders-view";
+import { getEarnedShopProgress } from "@/lib/platform/earned-shop-progress";
 import { requireViewer } from "@/lib/platform/session";
-import { sampleApprovedHours } from "@/lib/platform/shop";
 import { orderForViewer, shopOrderingOn } from "@/lib/platform/shop-ordering";
 import { cancelOrderAction } from "../actions";
 
@@ -33,7 +33,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   const cancelled = order.cancelled === true;
   const canCancel = !cancelled && order.status === "placed" && order.paid !== undefined && (await shopOrderingOn());
 
-  const approved = sampleApprovedHours();
+  const { approved } = await getEarnedShopProgress(viewer.id);
   const lines = viewLines(order, approved);
   const delivered = order.status === "delivered";
 

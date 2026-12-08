@@ -9,8 +9,8 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { Tabs } from "@/components/ui/Tabs";
 import "@/app/_components/platform/filter-rows.css";
 import { ORDERS_CLOSED_SENTENCE, ORDERS_TAB_LABELS, ORDERS_TABS, ordersHref, parseOrdersTab, wishlistEntries } from "@/lib/platform/orders";
+import { getEarnedShopProgress } from "@/lib/platform/earned-shop-progress";
 import { requireViewer } from "@/lib/platform/session";
-import { sampleApprovedHours } from "@/lib/platform/shop";
 import { ordersForViewer, savedForViewer, shopOrderingOn } from "@/lib/platform/shop-ordering";
 import { removeSavedAction } from "./actions";
 
@@ -24,8 +24,13 @@ export const metadata: Metadata = { title: "Orders - LOADOUT" };
 export default async function OrdersPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const viewer = await requireViewer();
   const tab = parseOrdersTab(await searchParams);
-  const approved = sampleApprovedHours();
-  const [orders, saved, ordering] = await Promise.all([ordersForViewer(viewer.id), savedForViewer(viewer.id), shopOrderingOn()]);
+  const [progress, orders, saved, ordering] = await Promise.all([
+    getEarnedShopProgress(viewer.id),
+    ordersForViewer(viewer.id),
+    savedForViewer(viewer.id),
+    shopOrderingOn(),
+  ]);
+  const { approved } = progress;
   const wishlist = wishlistEntries(saved, approved);
   const counts = { orders: orders.length, wishlist: wishlist.length };
 

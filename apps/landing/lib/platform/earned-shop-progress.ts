@@ -1,0 +1,46 @@
+// The shop's persisted view of a builder's approved progress and spent Field Requisitions.
+// Approved minutes are cumulative across approved ship/update cycles; pending time is not included.
+import { db } from "./db";
+import type { Prisma } from "../generated/prisma/client";
+import { TRACKS, type Track } from "./progress";
+import { usedFromRows } from "./shop-rules";
+import type { TrackHours } from "./shop";
+import type { UsedRequisition } from "./requisitions";
+
+export type EarnedShopProgress = { approved: TrackHours; usedRequisitions: UsedRequisition[] };
+type EarnedProgressReadClient = Pick<Prisma.TransactionClient, "project" | "requisitionUse">;
+
+export function approvedTrackHoursFromProjects(
+  projects: readonly { track: string | null; approvedMinutes: number }[],
+): TrackHours {
+  const minutes = { Tools: 0, Systems: 0, Compute: 0, Hardware: 0 };
+  for (const project of projects) {
+    if (!project.track || !(TRACKS as readonly string[]).includes(project.track)) continue;
+    const track = project.track as Track;
+    minutes[track] += Math.max(0, project.approvedMinutes);
+  }
+  return Object.fromEntries(TRACKS.map((track) => [track, minutes[track] / 60])) as TrackHours;
+}
+
+/**
+ * Read the viewer's actual shop progress. This deliberately does not use the sample
+ * hours shown in early UI prototypes. The checkout transaction re-reads both values
+ * while holding its per-person lock before pricing an order.
+ */
+export async function getEarnedShopProgress(personId: string, client: EarnedProgressReadClient = db()): Promise<EarnedShopProgress> {
+  const [projects, requisitionRows] = await Promise.all([
+    client.project.findMany({
+      where: { ownerId: personId, bannedAt: null, status: { not: "banned" } },
+      select: { track: true, approvedMinutes: true },
+    }),
+    client.requisitionUse.findMany({
+      where: {
+        personId,
+        OR: [{ orderId: null }, { order: { status: { not: "cancelled" } } }],
+      },
+      select: { track: true },
+    }),
+  ]);
+
+  return { approved: approvedTrackHoursFromProjects(projects), usedRequisitions: usedFromRows(requisitionRows) };
+}

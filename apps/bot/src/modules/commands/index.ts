@@ -10,7 +10,7 @@ import { recordStaffAction, reasonOf } from "../../audit";
 import { createAvatarCommand, DELETE_ACTION } from "../avatar/command";
 import { createWindowLimiter } from "../../limits";
 import { getSlackWeb } from "../../slack/app";
-import { createSlashReply, escapeText, joinSafe, mention, mrkdwn, safeLink, userText, type SafeText, type SlashReply } from "../../slack/egress";
+import { channelRef, createSlashReply, escapeText, joinSafe, mention, mrkdwn, safeLink, userText, type SafeText, type SlashReply } from "../../slack/egress";
 import type { AuditAction, BotModule, Ctx } from "../../types";
 import { commandCatalog, type CommandCatalog } from "./catalog";
 import { createFactCommand, type FactDeps } from "./facts";
@@ -24,6 +24,7 @@ import {
   helpersText,
   randomBit,
   latestShip,
+  parseAsk,
   parseMentionId,
   shipMessage,
   statsText,
@@ -36,6 +37,8 @@ type Handler = (args: HandlerArgs) => Promise<void>;
 
 const SOMETHING_WRONG = escapeText("Something went wrong on my side. Try again in a moment.");
 const TOO_MANY = escapeText("Too many commands in a minute. Wait a moment and try again.");
+// A public /loadout-ask echoes the question in the channel; a long one is cut.
+const ASK_ECHO_MAX = 300;
 const COULD_NOT_POST = escapeText("I could not post that. Try again in a moment.");
 const ADMIN_ONLY = escapeText("Only admins can change the helper list.");
 const STATS_HELPERS_ONLY = escapeText("Only helpers can see the ticket counts.");
@@ -85,6 +88,52 @@ async function lastShip({ command, reply, ctx }: HandlerArgs): Promise<void> {
     return;
   }
   await reply({ text: joinSafe([mrkdwn`Your latest approved ship: ${userText(latest.title, { oneLine: true })}`, safeLink(latest.url)], " ") });
+}
+
+const ASK_OFF = "Docs answers are turned off.";
+const ASK_USAGE = "Use: /loadout-ask <question>, or /loadout-ask public <question> to post it in the channel.";
+
+function notInDocs(ctx: Ctx): SafeText {
+  const where = ctx.config.helpChannelId ? mrkdwn`A helper can help in ${channelRef(ctx.config.helpChannelId)}. Post your question there.` : copy("A helper can answer that.");
+  return mrkdwn`I could not find that in the docs. ${where}`;
+}
+
+// The answer text is a model's or the docs' words, so it is escaped. Doc citations are site paths ("/docs/ore") and get
+// the site base URL; the links are shown only when they are plain https.
+function answerBody(answer: { text: string; links: string[] }, siteBaseUrl: string): SafeText {
+  const base = siteBaseUrl.replace(/\/+$/, "");
+  const links = answer.links.slice(0, 3).map((l) => safeLink(l.startsWith("/") ? `${base}${l}` : l));
+  return joinSafe([userText(answer.text), ...links]);
+}
+
+// A public answer repeats the question in the channel, and the asker is told privately whether it was posted.
+async function postAnswer({ command, reply, ctx }: HandlerArgs, question: string, body: SafeText): Promise<void> {
+  const echo = userText(question, { oneLine: true, defangDomains: true, max: ASK_ECHO_MAX });
+  const posted = await ctx.say({ channel: command.channel_id, text: mrkdwn`${mention(command.user_id)} asked: ${echo}\n${body}` });
+  await reply({ text: posted ? copy("Posted.") : COULD_NOT_POST });
+}
+
+async function ask(args: HandlerArgs): Promise<void> {
+  const { command, reply, ctx } = args;
+  const parsed = parseAsk(command.text);
+  if (!parsed) {
+    await reply({ text: copy(ASK_USAGE) });
+    return;
+  }
+  // A safeguarding hit is answered privately through this same ephemeral reply; the person is not told "not in the docs".
+  const answer = await ctx.answer(parsed.question, { lane: "ask", userId: command.user_id, channelId: command.channel_id, reply: async (text) => reply({ text }) });
+  if (answer?.safeguarded) return;
+  if (!ctx.config.docsAnswersEnabled) {
+    await reply({ text: copy(ASK_OFF) });
+    return;
+  }
+  if (!answer || answer.unavailable) {
+    await reply({ text: notInDocs(ctx) });
+    return;
+  }
+  const body = answerBody(answer, ctx.config.siteBaseUrl);
+  if (parsed.isPublic) await postAnswer(args, parsed.question, body);
+  else await reply({ text: body });
 }
 
 async function stats({ reply, ctx }: HandlerArgs): Promise<void> {
@@ -156,6 +205,7 @@ const HANDLERS: Record<string, Handler> = {
   "/loadout-ping": ping,
   "/loadout-ship": ship,
   "/loadout-lastship": lastShip,
+  "/loadout-ask": ask,
   "/loadout-stats": stats,
   "/loadout-helpers": helpers,
   "/loadout-addhelper": helperChange("add"),

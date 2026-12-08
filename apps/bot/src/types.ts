@@ -37,6 +37,9 @@ export type Config = {
   styleTrainingChannelId: string;
   communityFactsEnabled: boolean;
   memoryViewEnabled: boolean;
+  docsAnswersEnabled: boolean;
+  calculatorsEnabled: boolean;
+  trackAdvisorEnabled: boolean;
   // Daily channel summary (W2.6): the channels that get a stored summary each day, and the "today so far" and "yesterday" words.
   // Empty is off. It needs the model key and a safeguarding lead, as recap does, and is never the help channel.
   summaryChannelIds: readonly string[];
@@ -82,6 +85,7 @@ export type OutboxItem = { id: string; kind: string; slackId: string; text: stri
 export type JobKind = "reminder" | "countdown" | "poll";
 export type JobRow = { id: string; kind: JobKind; ownerSlackId: string; runAt: string; payload: Record<string, unknown> };
 
+export type QaRow = { question: string; answer: string; links: string[]; hits: number; confirmedAt: string };
 
 export type ShipView = { projectId: string; title: string; url: string; approvedAt: string };
 
@@ -140,6 +144,8 @@ export interface SiteClient {
   ackOutbox(id: string): Promise<void>;
   failOutbox(id: string, code: string, final: boolean): Promise<void>;
 
+  qaGet(question: string): Promise<QaRow | null>;
+  qaPut(row: { question: string; answer: string; links: string[] }): Promise<void>;
 
   listJobs(): Promise<JobRow[]>;
   createJob(input: { kind: JobKind; ownerSlackId: string; runAt: string; payload: Record<string, unknown> }): Promise<JobRow>;
@@ -194,7 +200,7 @@ export type Logger = {
 };
 
 // Shared counters for /loadout-stats, reset at restart.
-export type Stats = { ticketsOpened: number; autoClosed: number; remindersSent: number; commandsRun: number };
+export type Stats = { ticketsOpened: number; answeredFromDocs: number; autoClosed: number; remindersSent: number; commandsRun: number };
 
 export type Ctx = {
   config: Config;
@@ -205,15 +211,40 @@ export type Ctx = {
   // Use isOwnMessage in contracts/identity.ts instead of comparing by hand. botId is "" when Slack did not return one.
   botUserId: string;
   botId: string;
-  // The single gate for every model call (recap, style, memory, summary). Always present: a disabled gate refuses.
+  // The single gate for every model call (desk, ask, docs, recap, style, memory, summary). Always present: a disabled gate refuses.
   ai: ModelGate;
   now(): Date;
   // True for helpers and admins. Cached for 60 seconds.
   isHelper(slackId: string): Promise<boolean>;
   isAdmin(slackId: string): boolean;
+  // Docs answer for a question, or null. Provided by the docs module so desk and commands share it.
+  // asker says whose request this is, so the model gate can rate limit it and the safeguarding screen can run first.
+  // Without it the answerer can only use the docs lane, which only the daily budget limits.
+  // { safeguarded: true } means the screen hit: the person has already been answered privately and the leads told, so the
+  // caller must say nothing more (in particular not "not in the docs").
+  answer(question: string, asker?: AnswerAsker): Promise<AnswerResult>;
   // Posts as the bot. Rate limited and retried by the slack module.
   say(args: { channel: string; text: SafeText; threadTs?: string }): Promise<{ ts: string } | null>;
   dm(slackId: string, text: SafeText): Promise<{ ok: true } | { ok: false; code: string; final: boolean }>;
+};
+
+// notice: true marks a reply that is not a grounded answer ("That detail is not published yet."): fine for a person who asked,
+// but never posted unprompted. unavailable: true means the model call was refused or failed: not answered.
+export type AnswerResult =
+  | { text: string; links: string[]; safeguarded?: false; unavailable?: false; notice?: true }
+  | { safeguarded: true }
+  | { unavailable: true; safeguarded?: false }
+  | null;
+
+// Who is asking and where. The optional fields only matter when the screen hits: they say how to answer the person privately
+// (a slash command passes its ephemeral reply) and which message the leads' permalink points to.
+export type AnswerAsker = {
+  lane: "desk" | "ask";
+  userId: string;
+  channelId: string;
+  messageTs?: string;
+  dm?: boolean;
+  reply?: (text: SafeText) => Promise<unknown>;
 };
 
 export type TimeoutScheduler = {

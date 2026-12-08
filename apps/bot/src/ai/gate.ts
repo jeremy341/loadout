@@ -22,6 +22,8 @@ export type LanePolicy = {
   laneWidePerHour: number | null;
 };
 
+// The docs lane is for retrieval answers made for a request that desk or ask already counted, so no person is limited there; it has a
+// lane-wide ceiling instead, so a caller that passes no asker cannot run it without bound.
 // The recap lane is requested by people, so it counts against each person's hour, and its channel cap is the number of recaps a
 // channel can get in an hour (a proposal for the owner to confirm). Its lane-wide ceiling is a backstop across channels.
 // The style lane is one scheduled run for the training channel (about four a day at most), not a person's request, so no person is
@@ -30,6 +32,10 @@ export type LanePolicy = {
 // (four parts and a merge), so the lane-wide ceiling of 60 an hour is about twelve summaries an hour across every channel: enough for
 // the midnight run over several channels, and a backstop against a loop. No person is limited here.
 export const DEFAULT_LANES: Readonly<Record<ModelLane, LanePolicy>> = {
+  desk: { countsForUser: true, channelPerHour: 120, laneWidePerHour: null },
+  ask: { countsForUser: true, channelPerHour: null, laneWidePerHour: null },
+  docs: { countsForUser: false, channelPerHour: null, laneWidePerHour: 300 },
+  advise: { countsForUser: true, channelPerHour: null, laneWidePerHour: null },
   recap: { countsForUser: true, channelPerHour: 12, laneWidePerHour: 60 },
   style: { countsForUser: false, channelPerHour: null, laneWidePerHour: 2 },
   summary: { countsForUser: false, channelPerHour: null, laneWidePerHour: 60 },

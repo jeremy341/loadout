@@ -15,6 +15,7 @@ export const COPY = {
   titleClosed: escapeText("The title prompt has closed. A helper can add one."),
   resolveDenied: escapeText("Only the person who asked or a helper can do that."),
   faq: escapeText("Our FAQ is here:"),
+  readMore: escapeText("Read more:"),
 };
 
 export const section = (text: SafeText): SlackBlock => ({ type: "section", text: { type: "mrkdwn", text } });

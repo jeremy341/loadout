@@ -9,6 +9,7 @@
 // links, emails, phone numbers, Slack ids, school names). A capitalised word is never a name on its own, and a short list of
 // programme and everyday words is never replaced, so "General Requisition" and "Era Points" survive.
 //
+// This file exists twice, byte for byte: apps/bot/src/modules/docs/scrub.ts and apps/landing/lib/platform/bot/scrub.ts (the site cannot import the bot).
 // Keep both copies and both scrub.test.ts tables identical.
 const COMMON = new Set(("a an the and or but so if of to in on at by for from with about as is are am was be been it its this that these those " +
   "i me my we our you your they their he she him her what when where why who which how can could do does did will would should may might must " +

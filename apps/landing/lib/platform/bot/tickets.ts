@@ -17,6 +17,8 @@
 //   resolverRows(rows, now) -> ResolverRow[]          helpers ranked by resolved tickets
 //   dayBuckets(created, resolved, today, days?) -> ActivityPoint[]   UTC days, oldest first
 //   statsFromCounts(groups, asOf) -> TicketStats      total, open and resolved from one grouped count; an unknown status throws
+import { tokens } from "./qa";
+
 export const TICKET_TEXT_MAX = 4000;
 export const TITLE_MAX = 100;
 export const AUTO_CLOSE_DAYS = 5;
@@ -134,16 +136,11 @@ export function ticketUrl(id: string): string {
   return `/reviewer/tickets?t=${encodeURIComponent(id)}`;
 }
 
-function ticketWords(text: string): Set<string> {
-  const words = text.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}\s]+/gu, " ").trim().split(/\s+/).filter(Boolean);
-  return new Set(words);
-}
-
 // Shared words over the smaller of the two word sets. A long ticket that mentions a short question's words still scores well,
 // and two words must match at least, so one common word never counts as a match.
 export function similarity(query: string, text: string): number {
-  const left = ticketWords(query);
-  const right = ticketWords(text);
+  const left = new Set(tokens(query));
+  const right = new Set(tokens(text));
   let shared = 0;
   for (const word of left) if (right.has(word)) shared++;
   if (shared < 2) return 0;

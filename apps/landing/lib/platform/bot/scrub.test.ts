@@ -1,3 +1,4 @@
+// Identical to the copy in the other app (apps/bot/src/modules/docs/scrub.test.ts and apps/landing/lib/platform/bot/scrub.test.ts): both apps keep a copy of scrub.ts and must agree.
 import { describe, expect, test } from "bun:test";
 import { scrubQuestion } from "./scrub";
 

@@ -103,6 +103,15 @@ describe("createSiteClient: ticket stats and the audit record", () => {
 });
 
 describe("createSiteClient", () => {
+  test("looks up the QA cache with a POST body, so the question is never in the URL", async () => {
+    const row = { question: "what is ore", answer: "Ore is currency.", links: ["/docs/progress"], hits: 1, confirmedAt: "2026-12-01T00:00:00.000Z" };
+    const { site, seen } = client([{ status: 200, body: { qa: row } }]);
+    expect(await site.qaGet("what is ore")).toEqual(row);
+    expect(seen[0]?.method).toBe("POST");
+    expect(seen[0]?.url).toBe("https://site.example.test/api/internal/bot/qa");
+    expect(seen[0]?.body).toEqual({ question: "what is ore" });
+  });
+
   test("looks up a similar ticket with a POST body, retried once like the other lookups", async () => {
     const ticket = { id: "t1", title: "Login", url: "/review/tickets?t=t1" };
     const { site, seen } = client([{ status: 502 }, { status: 200, body: { ticket } }]);
@@ -111,6 +120,12 @@ describe("createSiteClient", () => {
     expect(seen[1]?.method).toBe("POST");
     expect(seen[1]?.url).toBe("https://site.example.test/api/internal/bot/tickets/similar");
     expect(seen[1]?.body).toEqual({ text: "my login fails" });
+  });
+
+  test("the QA lookup is retried once on a server error and resolves to null on a miss", async () => {
+    const { site, seen } = client([{ status: 502 }, { status: 200, body: { qa: null } }]);
+    expect(await site.qaGet("anything")).toBeNull();
+    expect(seen).toHaveLength(2);
   });
 
   test("posts JSON to the bot route with the service key header", async () => {

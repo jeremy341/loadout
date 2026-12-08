@@ -100,6 +100,7 @@ function checkedNotes(env: StyleRunEnv, raw: string, people: People, sourceLines
   const text = raw.trim();
   if (text === "" || isUnfit(text, people)) return null;
   const verdict = env.filter(text, {
+    audience: "addressed",
     published: NO_PUBLISHED_FACTS,
     retrievedText: sourceLines.join(" "),
     siteBaseUrl: env.ctx.config.siteBaseUrl,

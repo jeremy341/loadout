@@ -4,7 +4,6 @@
 // Builds ctx.ai (the one model gate, disabled without a key) and the bot's two ids for ctx.botUserId and ctx.botId.
 // Routes: POST /slack/events (Bolt), GET /health -> {"ok":true}.
 import { createAccess } from "./access";
-import { createModelGate } from "./ai/gate";
 import { createAnthropicCaller } from "./ai/anthropic";
 import { ConfigError, loadConfig, redact, type AppConfig } from "./config";
 import { resolveBotIdentity } from "./contracts/identity";
@@ -15,11 +14,13 @@ import { createFakeSite } from "./site/fake";
 import { createSiteClient } from "./site/client";
 import type { Ctx, Logger, SiteClient, Stats } from "./types";
 import { errorName, installShutdown, registerDesk, registerOptional, warnMissingSafeguardWording, type OptionalModule, type StartupTarget } from "./startup";
-import { buildProductionServices } from "./wiring";
+import { buildProductionServices, createProductionModelGate } from "./wiring";
 
 // Optional modules. Each folder default-exports a BotModule (or exports register(app, ctx)). A missing folder is skipped; any other import error stops startup.
 const OPTIONAL_MODULES = [
   "./modules/commands/index.ts",
+  "./modules/program/index.ts",
+  "./modules/advisor/index.ts",
   "./modules/tools/index.ts",
   "./modules/notices/index.ts",
   "./modules/orphan/index.ts",
@@ -55,7 +56,7 @@ function isMissingModule(err: unknown, path: string): boolean {
 // Every model call goes through this gate. No API key, or no safeguarding lead, and it refuses every call.
 function createAiGate(config: AppConfig, log: Logger): ModelGate {
   const caller = config.anthropicApiKey ? createAnthropicCaller({ apiKey: config.anthropicApiKey }) : null;
-  const gate = createModelGate({ caller, config, log, now: Date.now });
+  const gate = createProductionModelGate({ caller, config, log });
   if (config.anthropicApiKey && !gate.enabled()) log.warn("ai_off_no_safeguard_lead");
   return gate;
 }
@@ -90,7 +91,7 @@ async function buildContext({ config, log, site }: Runtime) {
   const web = getSlackWeb(app.client, log);
   const acl = createAccess({ site, adminSlackIds: config.adminSlackIds, onError: (code) => log.warn("helpers_unavailable", { code }) });
 
-  const stats: Stats = { ticketsOpened: 0, autoClosed: 0, remindersSent: 0, commandsRun: 0 };
+  const stats: Stats = { ticketsOpened: 0, answeredFromDocs: 0, autoClosed: 0, remindersSent: 0, commandsRun: 0 };
   const ctx: Ctx = {
     config,
     site,
@@ -102,6 +103,7 @@ async function buildContext({ config, log, site }: Runtime) {
     now: () => new Date(),
     isHelper: acl.isHelper,
     isAdmin: acl.isAdmin,
+    answer: async () => null,
     say: web.say,
     dm: web.dm,
   };

@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { ADMIN_ID, CHANNEL, HELP_CHANNEL, HELPER_ID, MEMBER_ID, fakeApp, fakeCtx } from "../_testkit";
 import { createCatalog } from "./catalog";
 import { createCommandsModule } from "./index";
-import { COMMANDS, ensureCommands, latestShip, parseMentionId, shipMessage, validateShipText } from "./rules";
+import { COMMANDS, ensureCommands, latestShip, parseAsk, parseMentionId, shipMessage, validateShipText } from "./rules";
 
 describe("ship rules", () => {
   test("text must be present and at most 200 characters", () => {
@@ -31,7 +31,14 @@ describe("ship rules", () => {
   });
 });
 
-describe("mention parsing", () => {
+describe("ask and mention parsing", () => {
+  test("public is the first word only", () => {
+    expect(parseAsk("public how do I start")).toEqual({ isPublic: true, question: "how do I start" });
+    expect(parseAsk("PUBLIC")).toBeNull();
+    expect(parseAsk("how public is it")).toEqual({ isPublic: false, question: "how public is it" });
+    expect(parseAsk("   ")).toBeNull();
+  });
+
   test("mentions with or without a name, and bad ids", () => {
     expect(parseMentionId("<@U0000000004|name>")).toBe("U0000000004");
     expect(parseMentionId("<@U0000000004>")).toBe("U0000000004");
@@ -78,7 +85,7 @@ describe("command handlers", () => {
 
   async function setup(opts: Parameters<typeof fakeCtx>[0] = {}) {
     const app = fakeApp();
-    const ctx = fakeCtx(opts);
+    const ctx = fakeCtx({ ...opts, config: { docsAnswersEnabled: true, ...opts.config } });
     const catalog = createCatalog();
     await createCommandsModule(catalog).register(app, ctx);
     return { app, ctx, catalog };
@@ -121,6 +128,7 @@ describe("command handlers", () => {
     catalog.add({ name: "/loadout-late", usage: "/loadout-late <x> ...", summary: "Added later.", audience: "everyone" });
     const after = await run(app, "/loadout-help", cmd("/loadout-help", ""));
     expect(after[0]?.text).toContain("/loadout-late &lt;x&gt; ...: Added later.");
+    expect(after[0]?.text).toContain("/loadout-ask [public] &lt;question&gt;");
   });
 
   test("ship refuses without an approved ship and posts with one", async () => {
@@ -170,10 +178,68 @@ describe("command handlers", () => {
     expect(bad[0]?.text).toContain("member ID");
   });
 
+  test("ask without a docs answer points at the help channel only when it is set", async () => {
+    const { app } = await setup();
+    const replies = await run(app, "/loadout-ask", cmd("/loadout-ask", "what is ore"));
+    expect(replies[0]?.text).toContain(`<#${HELP_CHANNEL}>`);
+
+    const bare = await setup({ config: { helpChannelId: "" } });
+    const r2 = await run(bare.app, "/loadout-ask", cmd("/loadout-ask", "what is ore"));
+    expect(r2[0]?.text).not.toContain("<#");
+  });
+
+  test("the public ask echo escapes the question and the answer", async () => {
+    const { app, ctx } = await setup();
+    ctx.answer = async () => ({ text: "Try <!channel> and <@U0000000009>", links: ["https://site.test/docs/ore", "https://site.test/x><!here>"] });
+    await run(app, "/loadout-ask", cmd("/loadout-ask", "public <!channel> what is bit.ly/x <#C0000000009>?"));
+    const text = ctx.says[0]?.text ?? "";
+    expect(text).not.toMatch(/<!/);
+    expect(text).not.toContain("<@U0000000009>");
+    expect(text).not.toContain("<#C0000000009>");
+    expect(text).not.toContain("bit.ly");
+    expect(text).toContain(`<@${MEMBER_ID}> asked:`);
+    expect(text).toContain("<https://site.test/docs/ore>");
+    expect(text).not.toContain("<!here>");
+  });
+
+  test("the public ask echo cuts a very long question", async () => {
+    const { app, ctx } = await setup();
+    ctx.answer = async () => ({ text: "Ore is earned.", links: [] });
+    await run(app, "/loadout-ask", cmd("/loadout-ask", `public what is ore ${"padding ".repeat(400)}`));
+    const text = ctx.says[0]?.text ?? "";
+    expect(text.length).toBeLessThan(500);
+    expect(text).toContain("what is ore");
+  });
+
+  test("a docs citation path becomes an absolute site link", async () => {
+    const { app, ctx } = await setup();
+    ctx.answer = async () => ({ text: "Ore is earned.", links: ["/docs/ore"] });
+    const replies = await run(app, "/loadout-ask", cmd("/loadout-ask", "what is ore"));
+    expect(replies[0]?.text).toContain("<https://site.test/docs/ore>");
+  });
+
+  test("a private ask answers only through respond and escapes the answer", async () => {
+    const { app, ctx } = await setup();
+    ctx.answer = async () => ({ text: "x <!channel>", links: [] });
+    const replies = await run(app, "/loadout-ask", cmd("/loadout-ask", "what is ore"));
+    expect(ctx.says).toHaveLength(0);
+    expect(replies[0]?.text).toBe("x &lt;!channel&gt;");
+  });
+
+  test("a safeguarded ask says nothing more: not 'not in the docs', and the asker's private reply is the slash respond", async () => {
+    const { app, ctx } = await setup();
+    let asker: { reply?: (text: never) => Promise<unknown> } | undefined;
+    ctx.answer = async (_question, who) => { asker = who; return { safeguarded: true }; };
+    const replies = await run(app, "/loadout-ask", cmd("/loadout-ask", "i want to hurt myself"));
+    expect(replies).toEqual([]);
+    expect(ctx.says).toHaveLength(0);
+    expect(typeof asker?.reply).toBe("function");
+  });
+
   test("a failing respond is logged and never becomes a public post", async () => {
     const { app, ctx } = await setup({ helpers: [HELPER_ID] });
     ctx.site.ships = [{ projectId: "p", title: "Synth", url: "https://site.test/p", approvedAt: "2026-01-01T00:00:00.000Z" }];
-    for (const [name, text] of [["/loadout-lastship", ""], ["/loadout-helpers", ""], ["/loadout-ping", ""], ["/loadout-stats", ""]] as const) {
+    for (const [name, text] of [["/loadout-lastship", ""], ["/loadout-helpers", ""], ["/loadout-ask", "what is ore"], ["/loadout-stats", ""]] as const) {
       const replies = await run(app, name, cmd(name, text, HELPER_ID), true);
       expect(replies).toHaveLength(0);
     }

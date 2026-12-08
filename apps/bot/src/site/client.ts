@@ -10,6 +10,7 @@ import {
   type MemoryView,
   type OutboxItem,
   type PersonView,
+  type QaRow,
   type ServerFact,
   type ShipView,
   type SiteClient,
@@ -93,6 +94,17 @@ function fulfillerCalls({ call }: Transport): FulfillerCalls {
       const parsed = parseFulfiller(await call<unknown>("PUT", "fulfiller-alerts", { body: { slackId, on } }));
       if (!parsed.fulfiller || parsed.on !== on) throw new SiteError("bad_response", 200);
       return { on: parsed.on };
+    },
+  };
+}
+
+type DocsCalls = Pick<SiteClient, "qaGet" | "qaPut">;
+
+function docsCalls({ call, lookup }: Transport): DocsCalls {
+  return {
+    qaGet: (question) => lookup<QaRow>("qa", undefined, "qa", { question }),
+    qaPut: async (row) => {
+      await call<unknown>("PUT", "qa", { body: row });
     },
   };
 }
@@ -244,6 +256,7 @@ export function createSiteClient(options: SiteClientOptions): SiteClient {
     ...peopleCalls(transport),
     ...outboxCalls(transport),
     ...fulfillerCalls(transport),
+    ...docsCalls(transport),
     ...jobCalls(transport),
     ...statsCalls(transport),
     ...serverFactCalls(transport),

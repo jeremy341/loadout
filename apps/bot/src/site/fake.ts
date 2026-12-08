@@ -11,6 +11,7 @@ import {
   type MemoryFact,
   type OutboxItem,
   type PersonView,
+  type QaRow,
   type ServerFact,
   type ShipView,
   type SiteClient,
@@ -45,6 +46,7 @@ export type FakeSite = SiteClient & {
     ships: Map<string, ShipView[]>;
     outbox: OutboxItem[];
     outboxFailures: { id: string; code: string; final: boolean }[];
+    qa: Map<string, QaRow>;
     jobs: Map<string, JobRow>;
     similar: { id: string; title: string | null; url: string } | null;
     audit: AuditEntry[];
@@ -217,6 +219,23 @@ function outboxFakes({ state, enter }: Store): Pick<SiteClient, "outbox" | "ackO
       enter("failOutbox");
       state.outboxFailures.push({ id, code, final });
       if (final) state.outbox = state.outbox.filter((item) => item.id !== id);
+    },
+  };
+}
+
+function docsFakes({ state, enter, nowIso }: Store): Pick<SiteClient, "qaGet" | "qaPut"> {
+  return {
+    async qaGet(question) {
+      enter("qaGet");
+      const row = state.qa.get(question);
+      if (!row) return null;
+      row.hits += 1;
+      return row;
+    },
+
+    async qaPut(row) {
+      enter("qaPut");
+      state.qa.set(row.question, { ...row, hits: (state.qa.get(row.question)?.hits ?? 0), confirmedAt: nowIso() });
     },
   };
 }
@@ -417,6 +436,7 @@ function emptyState(helpers: readonly string[]): FakeSite["state"] {
     ships: new Map(),
     outbox: [],
     outboxFailures: [],
+    qa: new Map(),
     jobs: new Map(),
     similar: null,
     audit: [],
@@ -478,6 +498,7 @@ export function createFakeSite(options: FakeSiteOptions = {}): FakeSite {
     ...ticketWriteFakes(store),
     ...peopleFakes(store),
     ...outboxFakes(store),
+    ...docsFakes(store),
     ...jobFakes(store),
     ...statsAndAuditFakes(store),
     ...factFakes(store),

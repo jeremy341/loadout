@@ -1,9 +1,9 @@
 // A new top-level question in the help channel (spec section 3, steps 1 to 6): reaction, placeholder, ticket (retried while the
-// site is down), a helper handoff and similar ticket edited into the placeholder, then the title prompt.
+// site is down), the Docs answer and similar ticket edited into the placeholder, then the title prompt.
 // API: createQuestionIntake(deps, promptTitle) -> handleQuestion(message).
-import { capText } from "../../ai/input";
+import { capText, QUESTION_MAX_CHARS } from "../../ai/input";
 import type { SlackBlock } from "../../slack/app";
-import { mrkdwn, safeLink, type SafeText } from "../../slack/egress";
+import { joinSafe, mrkdwn, safeLink, userText, type SafeText } from "../../slack/egress";
 import type { TicketRow } from "../../types";
 import { COPY, buttons, section } from "./copy";
 import type { DeskDeps, Incoming } from "./flow";
@@ -13,9 +13,9 @@ const MINUTE = 60_000;
 export const TICKET_RETRY_WINDOW_MS = 15 * MINUTE;
 export const TICKET_RETRY_EVERY_MS = MINUTE;
 export const TICKET_TEXT_MAX = 4000;
-const SIMILAR_QUERY_MAX = 1000;
 
 type Reply = { text: SafeText; blocks: SlackBlock[] };
+type Docs = { text: string; links: string[] } | null;
 
 // Creates the ticket, retrying every minute for 15 minutes. The placeholder changes on the first failure.
 async function createTicketWithRetry(d: DeskDeps, m: Incoming, onFirstFailure: () => Promise<void>): Promise<TicketRow | null> {
@@ -42,6 +42,17 @@ async function createTicketWithRetry(d: DeskDeps, m: Incoming, onFirstFailure: (
   }
 }
 
+async function answerSafely(d: DeskDeps, text: string, asker: { userId: string; channelId: string }) {
+  try {
+    const answer = await d.answer(text, { lane: "desk", userId: asker.userId, channelId: asker.channelId });
+    // A safeguarding hit was handled privately inside the answerer; the thread gets the plain "a helper will answer" line.
+    return answer?.safeguarded || answer?.unavailable ? null : answer;
+  } catch (err) {
+    d.log.warn("docs_answer_failed", { error: err });
+    return null;
+  }
+}
+
 async function similarSafely(d: DeskDeps, text: string) {
   try {
     return await d.site.similarTicket(text);
@@ -51,13 +62,20 @@ async function similarSafely(d: DeskDeps, text: string) {
   }
 }
 
-// Make site-relative ticket links absolute and accept only HTTPS destinations.
+// Doc citations arrive as site paths ("/docs/ore"); they get the site base URL and only https links are shown.
 function absoluteLink(d: DeskDeps, link: string): SafeText {
   return safeLink(link.startsWith("/") ? `${d.siteBaseUrl.replace(/\/+$/, "")}${link}` : link);
 }
 
-function replyFor(d: DeskDeps, similar: { url: string } | null, ticketId: string): Reply {
-  let body = COPY.helperWillAnswer;
+function docsBody(d: DeskDeps, docs: Docs): SafeText {
+  if (!docs) return COPY.helperWillAnswer;
+  const body = userText(docs.text);
+  const links = docs.links.slice(0, 3).map((l) => absoluteLink(d, l)).filter((l) => l !== "");
+  return links.length > 0 ? mrkdwn`${body}\n\n${COPY.readMore} ${joinSafe(links, " ")}` : body;
+}
+
+function replyFor(d: DeskDeps, docs: Docs, similar: { url: string } | null, ticketId: string): Reply {
+  let body = docsBody(d, docs);
   const similarLink = similar ? absoluteLink(d, similar.url) : null;
   if (similarLink) body = mrkdwn`${body}\n\n${COPY.similar} ${similarLink}`;
   return {
@@ -96,8 +114,12 @@ export function createQuestionIntake(d: DeskDeps, promptTitle: (ticket: TicketRo
     }
     d.stats.ticketsOpened++;
 
-    const similar = await similarSafely(d, capText(m.text, SIMILAR_QUERY_MAX));
-    await showReply(d, m, placeholderTs, replyFor(d, similar, ticket.id));
+    // Slack allows 40,000 characters. The answerer screens the text it is given in full, so it gets as much as the ticket keeps and
+    // caps what it works on itself; the similar-ticket lookup gets the short form.
+    const docs = await answerSafely(d, capText(m.text, TICKET_TEXT_MAX), { userId: m.user, channelId: m.channel });
+    if (docs) d.stats.answeredFromDocs++;
+    const similar = await similarSafely(d, capText(m.text, QUESTION_MAX_CHARS));
+    await showReply(d, m, placeholderTs, replyFor(d, docs, similar, ticket.id));
     await promptTitle(ticket, m.channel, m.user);
   };
 }

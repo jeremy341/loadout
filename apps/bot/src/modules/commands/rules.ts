@@ -1,7 +1,7 @@
 // Pure rules for the slash commands (spec section 7): the command list, argument parsing and the message texts.
 // No Slack or site calls here, so every rule is tested alone. Every text that holds user, site or model words is built
 // with the egress helpers, so it comes out escaped (SafeText).
-// API: COMMANDS, ensureCommands(catalog, infos), validateShipText, shipMessage, latestShip, parseMentionId,
+// API: COMMANDS, ensureCommands(catalog, infos), validateShipText, shipMessage, latestShip, parseAsk, parseMentionId,
 // helpersText, statsText, coinText, randomBit, helpStatsText.
 import { escapeText, joinSafe, mention, mrkdwn, safeLink, userText, type SafeText } from "../../slack/egress";
 import type { ShipView, Stats, TicketStats } from "../../types";
@@ -17,6 +17,7 @@ export const COMMANDS: readonly CommandInfo[] = [
   { name: "/loadout-ping", usage: "/loadout-ping", summary: "Check the round trip to Slack and the site.", audience: "everyone" },
   { name: "/loadout-ship", usage: "/loadout-ship <text>", summary: "Announce your latest approved ship in this channel.", audience: "everyone" },
   { name: "/loadout-lastship", usage: "/loadout-lastship", summary: "Your most recent approved ship.", audience: "everyone" },
+  { name: "/loadout-ask", usage: "/loadout-ask [public] <question>", summary: "Answer from the docs. Add public to post it.", audience: "everyone" },
   { name: "/loadout-remind", usage: "/loadout-remind <time> <text>", summary: "DM yourself a reminder, for example 10min.", audience: "everyone" },
   { name: "/loadout-countdown", usage: "/loadout-countdown <time> <label>", summary: "Post to this channel when the time is up.", audience: "everyone" },
   { name: "/loadout-poll", usage: "/loadout-poll Question; A, B, C [, 10min]", summary: "Start a poll with number reactions.", audience: "everyone" },
@@ -66,6 +67,15 @@ export function shipMessage(userId: string, ship: ShipView, text: string): SafeT
   return joinSafe([mrkdwn`${mention(userId)} shipped ${title}: ${words}`, safeLink(ship.url)], " ");
 }
 
+export function parseAsk(raw: string): { isPublic: boolean; question: string } | null {
+  const text = raw.trim();
+  const m = /^(public)(?:\s+|$)/i.exec(text);
+  const isPublic = m !== null;
+  const question = m ? text.slice(m[0].length).trim() : text;
+  if (question.length === 0) return null;
+  return { isPublic, question };
+}
+
 // One person, as Slack sends them: <@U123ABC>, <@U123ABC|name>, or a bare member id (a plain @name arrives when Slack's
 // "Escape channels, users, and links" setting is off, and then the id has to be typed). Anything else gives null.
 const MENTION_OR_ID = /^(?:<@([A-Z0-9]+)(?:\|[^<>@]*)?>|([A-Z0-9]+))$/;
@@ -107,6 +117,7 @@ export function statsText(stats: Stats): SafeText {
     [
       "Since the last restart:",
       `Tickets opened: ${stats.ticketsOpened}`,
+      `Answered from docs: ${stats.answeredFromDocs}`,
       `Auto-closed: ${stats.autoClosed}`,
       `Reminders sent: ${stats.remindersSent}`,
       `Commands run: ${stats.commandsRun}`,

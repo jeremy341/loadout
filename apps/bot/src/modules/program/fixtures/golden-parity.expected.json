@@ -1,0 +1,20 @@
+{
+  "legacyCalculatorEntryCount": 631,
+  "archivedFixture": "calculators.golden.json",
+  "individualSamples": {
+    "fmtHours 0": "0",
+    "fmtOre 0": "0",
+    "fmtHours 1.25": "1.25",
+    "fmtHours 1234.5678": "1,234.57",
+    "fmtOre 1234.5678": "1,234.6",
+    "fmtHours -0": "0",
+    "fmtHours 1e-7": "0",
+    "fmtHours NaN": "—"
+  },
+  "intentionalUnavailable": [
+    {
+      "reason": "The public Docs do not publish a maximum level fact; only specific approved-hour milestones are exposed.",
+      "key": "levels.max"
+    }
+  ]
+}

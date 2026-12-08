@@ -42,6 +42,7 @@ function flowDeps(ctx: Ctx, opts: DeskOptions, web: SlackWeb): DeskDeps {
     now: opts.now ?? ctx.now,
     sleep: opts.sleep ?? defaultSleep,
     isHelper: ctx.isHelper,
+    answer: ctx.answer,
   };
 }
 

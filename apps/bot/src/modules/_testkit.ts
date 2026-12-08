@@ -4,7 +4,7 @@ import type { App } from "@slack/bolt";
 import { createFakeModelGate } from "../contracts/fakes";
 import type { ModelGate } from "../contracts/model";
 import { newTicketRow } from "../site/fake";
-import { SiteError, type AuditEntry, type Config, type Ctx, type JobRow, type Logger, type OutboxItem, type PersonView, type ServerFact, type ShipView, type SiteClient, type Stats, type TicketStats } from "../types";
+import { SiteError, type AuditEntry, type Config, type Ctx, type JobRow, type Logger, type OutboxItem, type PersonView, type QaRow, type ServerFact, type ShipView, type SiteClient, type Stats, type TicketStats } from "../types";
 
 export const BOT_USER_ID = "U0000000001";
 export const BOT_ID = "B0000000001";
@@ -40,6 +40,9 @@ export function fakeConfig(overrides: Partial<Config> = {}): Config {
     styleTrainingChannelId: "",
     communityFactsEnabled: false,
     memoryViewEnabled: false,
+    docsAnswersEnabled: false,
+    calculatorsEnabled: false,
+    trackAdvisorEnabled: false,
     summaryChannelIds: [],
     avatarChannelIds: [],
     silencedChannelIds: [],
@@ -194,6 +197,18 @@ function outboxFakes(rec: Recorder, site: () => FakeSite): Pick<SiteClient, "out
   };
 }
 
+function docsFakes(rec: Recorder): Pick<SiteClient, "qaGet" | "qaPut"> {
+  return {
+    async qaGet(question): Promise<QaRow | null> {
+      rec("qaGet", [question]);
+      return null;
+    },
+    async qaPut(row) {
+      rec("qaPut", [row]);
+    },
+  };
+}
+
 function jobFakes(rec: Recorder, site: () => FakeSite): Pick<SiteClient, "listJobs" | "createJob" | "finishJob" | "countJobs"> {
   return {
     async listJobs() {
@@ -344,6 +359,7 @@ export function fakeSite(overrides: Partial<FakeSite> = {}): FakeSite {
     ...ticketFakes(rec),
     ...peopleFakes(rec, self),
     ...outboxFakes(rec, self),
+    ...docsFakes(rec),
     ...jobFakes(rec, self),
     ...statsFakes(rec, self),
     ...serverFactFakes(rec, self),
@@ -367,7 +383,7 @@ export function fakeCtx(opts: { config?: Partial<Config>; site?: Partial<FakeSit
   const dms: DmCall[] = [];
   const log = fakeLog();
   const helpers = new Set([...(opts.helpers ?? []), ...config.adminSlackIds, HELPER_ID]);
-  const stats: Stats = { ticketsOpened: 0, autoClosed: 0, remindersSent: 0, commandsRun: 0 };
+  const stats: Stats = { ticketsOpened: 0, answeredFromDocs: 0, autoClosed: 0, remindersSent: 0, commandsRun: 0 };
   const ctx: FakeCtx = {
     config,
     site,
@@ -383,6 +399,9 @@ export function fakeCtx(opts: { config?: Partial<Config>; site?: Partial<FakeSit
     },
     isAdmin(slackId) {
       return config.adminSlackIds.includes(slackId);
+    },
+    async answer() {
+      return null;
     },
     async say(args) {
       if (opts.say === false) return null;

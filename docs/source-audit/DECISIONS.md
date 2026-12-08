@@ -145,6 +145,16 @@ The owner decided to cut features the reference bot does not run. The cuts cover
 
 Staff tone training, community facts and historical memory viewing stay available with default-off settings. Safeguarding and escalation, help tickets and FAQ, model limits and output checks, the platform connection and privacy controls continue to run on their respective paths. Stored community facts, tone notes and personal memory no longer influence generated replies. Historical answer-cache and personal-memory rows remain subject to the existing retention sweeps. The bot no longer collects personal memory, so the memory explanation and the under-16 question in the earlier entry no longer apply.
 
+## Slack bot: three features restored — 7 December 2026
+
+Later the same day the owner decided to keep the features proposed in #189, switched off by default. This replaces the part of the scope decision above that cut them.
+
+- **Restored.** Docs answers (`/loadout-ask` and new help desk questions, with the answer cache), the calculators (`/loadout-calc`) and the track advisor (`/loadout-advise`). The [attribution record](ATTRIBUTION.md#slack-bot-restored-features-2026-12-07) records where the code came from.
+- **Off by default.** `DOCS_ANSWERS_ENABLED`, `CALCULATORS_ENABLED` and `TRACK_ADVISOR_ENABLED` are all `false` unless set. The commands are registered and listed in `/loadout-help` either way.
+- **Data.** Turning on Docs answers sends questions to the model provider and caches some answers. The provider's data-handling position for 13 to 18 users is still open ([spec section 17](../../plans/proposals/slack-bot-spec.md#17-status-deferred-and-open)).
+- **Still cut.** General conversation, unprompted replies, the chat calculator, personal-fact learning, the Docs gap log and `/loadout-sources`, `/loadout-gaps` and `/loadout-me`. Ship submission and review stay on the platform.
+- **Policy.** No eligibility, Ore, level, discount or prize policy changes. Figures the bot states come from the published Docs.
+
 ## Stardance behavior and test evidence
 
 - A countable Vote has four 1–9 values: originality, technicality, usability, and storytelling. Vote validation requires a reason of at least ten words, rejects self-votes, and enforces one voter per ship event. See app/models/vote.rb and test/models/vote_test.rb.

@@ -40,6 +40,13 @@ const client = {
       return { count: 0 };
     },
   },
+  botJob: { deleteMany: async ({ where }: { where: { ownerSlackId: string } }) => { calls.push(`jobs:${where.ownerSlackId}`); return { count: 0 }; } },
+  botOutbox: { deleteMany: async ({ where }: { where: { slackId: string } }) => { calls.push(`outbox:${where.slackId}`); return { count: 0 }; } },
+  botHelper: {
+    deleteMany: async ({ where }: { where: { slackId: string } }) => { calls.push(`helpers:${where.slackId}`); return { count: 0 }; },
+    updateMany: async ({ where }: { where: { addedBy: string } }) => { calls.push(`helper-authors:${where.addedBy}`); return { count: 0 }; },
+  },
+  botFact: { updateMany: async ({ where }: { where: { addedBy: string } }) => { calls.push(`fact-authors:${where.addedBy}`); return { count: 0 }; } },
 };
 
 mock.module("../db", () => ({ ...realDb, db: () => client }));
@@ -54,10 +61,20 @@ beforeEach(() => {
 });
 
 describe("deleteBotDataForSlackId", () => {
-  test("takes the person's lock, then removes the facts, the consent and the style opt-out in one transaction", async () => {
+  test("takes the person's lock and removes their Slack-keyed data in one transaction", async () => {
     const out = await deleteBotDataForSlackId("U0123456789");
     expect(transactions).toBe(1);
-    expect(calls).toEqual(["lock:bot-memory:U0123456789", "facts:U0123456789", "consent:U0123456789", "optout:U0123456789"]);
+    expect(calls).toEqual([
+      "lock:bot-memory:U0123456789",
+      "facts:U0123456789",
+      "consent:U0123456789",
+      "optout:U0123456789",
+      "jobs:U0123456789",
+      "outbox:U0123456789",
+      "helpers:U0123456789",
+      "helper-authors:U0123456789",
+      "fact-authors:U0123456789",
+    ]);
     expect(out).toEqual({ memoryFacts: 4, memoryConsent: 1, styleOptOut: 0 });
   });
 });

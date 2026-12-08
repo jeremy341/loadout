@@ -1,0 +1,221 @@
+import { describe, expect, test } from "bun:test";
+import type { db } from "./db";
+
+type Row = Record<string, unknown>;
+type State = Record<string, Row[]>;
+
+function matches(row: Row, where: Row = {}): boolean {
+  if (Array.isArray(where.OR) && !(where.OR as Row[]).some((part) => matches(row, part))) return false;
+  if (Array.isArray(where.AND) && !(where.AND as Row[]).every((part) => matches(row, part))) return false;
+  for (const [key, expected] of Object.entries(where)) {
+    if (key === "OR" || key === "AND") continue;
+    const actual = row[key];
+    if (expected && typeof expected === "object" && !(expected instanceof Date)) {
+      const filter = expected as Row;
+      if ("in" in filter && !(filter.in as unknown[]).includes(actual)) return false;
+      if ("lte" in filter && !(actual instanceof Date && filter.lte instanceof Date && actual <= filter.lte)) return false;
+      if ("lt" in filter && !(actual instanceof Date && filter.lt instanceof Date && actual < filter.lt)) return false;
+      if (Object.keys(filter).every((name) => ["in", "lte", "lt"].includes(name))) continue;
+    }
+    if (actual !== expected) return false;
+  }
+  return true;
+}
+
+function fakeClient(initial: State) {
+  let state = structuredClone(initial);
+  let transactions = 0;
+  const tx = new Proxy({
+    $queryRaw: async () => [],
+    $executeRaw: async () => 1,
+  }, {
+    get(target, key: string) {
+      if (key in target) return target[key as keyof typeof target];
+      return new Proxy({}, {
+        get(_model, method: string) {
+          return async (args: { where?: Row; data?: Row } = {}) => {
+            const rows = state[key] ?? (state[key] = []);
+            if (method === "findUnique") return rows.find((row) => matches(row, args.where)) ?? null;
+            if (method === "findMany") return key === "journalMedia" ? [...rows] : rows.filter((row) => matches(row, args.where));
+            if (method === "create") {
+              const row = { ...args.data };
+              rows.push(row);
+              return row;
+            }
+            if (method === "update") {
+              const row = rows.find((item) => matches(item, args.where));
+              if (!row) throw new Error("row missing");
+              Object.assign(row, args.data);
+              return row;
+            }
+            if (method === "updateMany") {
+              const found = rows.filter((row) => matches(row, args.where));
+              for (const row of found) Object.assign(row, args.data);
+              return { count: found.length };
+            }
+            if (method === "deleteMany") {
+              const remaining = rows.filter((row) => !matches(row, args.where));
+              const count = rows.length - remaining.length;
+              state[key] = remaining;
+              return { count };
+            }
+            throw new Error(`unexpected fake Prisma method ${key}.${method}`);
+          };
+        },
+      });
+    },
+  });
+  const client = {
+    $transaction: async <T>(run: (transaction: unknown) => Promise<T>): Promise<T> => {
+      transactions += 1;
+      const before = structuredClone(state);
+      try {
+        return await run(tx);
+      } catch (error) {
+        state = before;
+        throw error;
+      }
+    },
+  };
+  return {
+    client: client as unknown as ReturnType<typeof db>,
+    get state() { return state; },
+    get transactions() { return transactions; },
+  };
+}
+
+const NOW = new Date("2026-12-08T12:00:00.000Z");
+const requestedAt = new Date("2026-11-24T12:00:00.000Z");
+const initialState = (): State => ({
+  person: [{
+    id: "person-1", email: "builder@example.test", displayName: "Builder Name", handle: "builder", bio: "private bio",
+    birthday: new Date("2010-01-02T00:00:00.000Z"), hcaId: "hca-1", hcaSyncedAt: NOW, verificationStatus: "verified",
+    slackId: "U0123456789", avatar: { url: "private" }, statsVisible: true, bannedAt: null, banReason: null, createdAt: requestedAt,
+  }],
+  erasureRequest: [{ id: "request-1", personId: "person-1", status: "requested", requestedAt, scheduledFor: NOW, completedAt: null }],
+  session: [{ id: "session-1", personId: "person-1", tokenHash: "session-hash" }],
+  apiKey: [{ id: "key-1", personId: "person-1", hash: "key-hash" }],
+  hackatimeLink: [{ personId: "person-1", hackatimeUserId: "hackatime-1" }],
+  project: [{ id: "project-1", ownerId: "person-1", title: "private project" }],
+  journalMedia: [{ id: "media-1", path: "uploads/person-1.png", projectId: "project-1" }],
+  botMemoryFact: [{ id: "memory-1", slackId: "U0123456789", text: "private memory" }],
+  botMemoryConsent: [{ slackId: "U0123456789", optedIn: true }],
+  botStyleOptOut: [{ slackId: "U0123456789" }],
+  botJob: [{ id: "bot-job-1", ownerSlackId: "U0123456789", payload: { text: "private" } }],
+  botOutbox: [
+    { id: "dm-1", slackId: "U0123456789", kind: "notice", text: "private message" },
+    { id: "reply-1", slackId: "C0123456789", kind: "ticket-reply:ticket-1", text: "private ticket reply" },
+  ],
+  botHelper: [
+    { slackId: "U0123456789", addedBy: "owner" },
+    { slackId: "U0987654321", addedBy: "U0123456789" },
+  ],
+  botFact: [{ id: "fact-1", addedBy: "U0123456789", text: "program fact" }],
+  ticket: [{ id: "ticket-1", channelId: "C0123456789", messageTs: "1712345.000", authorSlackId: "U0123456789", authorPersonId: "person-1", title: "private title", text: "private ticket", status: "open", claimedBy: null, closedBy: null }],
+  ticketMessage: [{ id: "message-1", ticketId: "ticket-1", slackTs: "1712346.000", authorKind: "person", authorSlackId: "U0123456789", text: "private message" }],
+  ledgerEntry: [{ id: "ledger-1", personId: "person-1", amountOre: 45, status: "confirmed", kind: "credit", reason: "private reason", projectId: "project-1" }],
+  shopOrder: [{ id: "order-1", personId: "person-1", number: "ORD-1", region: "private region", trackingNumber: "private tracking", carrier: "private carrier", supplier: "private supplier", shippedById: "person-1" }],
+  rateLimitHit: [
+    { key: "export:person-1:day", windowStart: NOW, count: 1 },
+    { key: "api-key:key-1:minute", windowStart: NOW, count: 2 },
+    { key: "api-ip:203.0.113.1:minute", windowStart: NOW, count: 3 },
+  ],
+  statSnapshot: [{
+    day: new Date("2026-12-08T00:00:00.000Z"),
+    kind: "leaderboard-week",
+    data: { rows: [{ rank: 1, personId: "person-1", handle: "builder", hours: 2 }, { rank: 2, personId: "person-2", handle: "another", hours: 1 }] },
+  }],
+  report: [{ id: "report-1", reporterId: "person-2", targetType: "Project", targetId: "project-1", reason: "privacy", detail: "private report detail", anonymous: false }],
+  auditEvent: [
+    { id: "audit-1", actorId: "staff-1", action: "project.update", targetType: "project", targetId: "project-1", reason: "private project reason", before: { title: "private project" }, after: null },
+    { id: "audit-2", actorId: "slack:U0123456789", action: "bot.memory.view", targetType: "person", targetId: "U0123456789", reason: "private memory reason", before: null, after: { slackId: "U0123456789" } },
+  ],
+});
+
+const { completeErasureRequest } = await import("./privacy-erasure");
+
+describe("completeErasureRequest", () => {
+  test("completes once and makes a rerun a no-op", async () => {
+    const fake = fakeClient(initialState());
+    const removed: string[] = [];
+    const deps = { client: fake.client, removeMedia: async (path: string) => { removed.push(path); } };
+
+    expect(await completeErasureRequest({ requestId: "request-1", now: NOW, graceDays: 14 }, deps)).toBe(true);
+    expect(await completeErasureRequest({ requestId: "request-1", now: NOW, graceDays: 14 }, deps)).toBe(false);
+    expect(fake.state.erasureRequest[0]).toMatchObject({ status: "done", completedAt: NOW });
+    expect(fake.state.auditEvent).toHaveLength(3);
+    expect(fake.state.auditEvent.some((row) => row.action === "person.erasure_completed")).toBe(true);
+    expect(removed).toEqual(["uploads/person-1.png"]);
+    expect(fake.transactions).toBe(2);
+  });
+
+  test("leaves the request due when media deletion fails, then succeeds on retry", async () => {
+    const fake = fakeClient(initialState());
+    let attempts = 0;
+    const deps = {
+      client: fake.client,
+      removeMedia: async () => {
+        attempts += 1;
+        if (attempts === 1) throw new Error("storage unavailable");
+      },
+    };
+
+    await expect(completeErasureRequest({ requestId: "request-1", now: NOW, graceDays: 14 }, deps)).rejects.toThrow("storage unavailable");
+    expect(fake.state.erasureRequest[0].status).toBe("requested");
+    expect(fake.state.session).toHaveLength(1);
+    expect(fake.state.person[0].email).toBe("builder@example.test");
+    expect(await completeErasureRequest({ requestId: "request-1", now: NOW, graceDays: 14 }, deps)).toBe(true);
+    expect(attempts).toBe(2);
+    expect(fake.state.erasureRequest[0].status).toBe("done");
+  });
+
+  test("revokes credentials, keeps accounting rows, and anonymizes their personal fields", async () => {
+    const fake = fakeClient(initialState());
+    await completeErasureRequest({ requestId: "request-1", now: NOW, graceDays: 14 }, {
+      client: fake.client,
+      removeMedia: async () => {},
+    });
+
+    expect(fake.state.session).toEqual([]);
+    expect(fake.state.apiKey).toEqual([]);
+    expect(fake.state.hackatimeLink).toEqual([]);
+    expect(fake.state.botMemoryFact).toEqual([]);
+    expect(fake.state.botMemoryConsent).toEqual([]);
+    expect(fake.state.botStyleOptOut).toEqual([]);
+    expect(fake.state.botJob).toEqual([]);
+    expect(fake.state.botOutbox).toEqual([]);
+    expect(fake.state.botHelper).toEqual([{ slackId: "U0987654321", addedBy: "erased" }]);
+    expect(fake.state.botFact).toEqual([{ id: "fact-1", addedBy: "erased", text: "program fact" }]);
+    expect(fake.state.ticket[0]).toMatchObject({ channelId: "erased", messageTs: "erased-ticket-1", authorSlackId: "erased", title: null, text: "Account erased" });
+    expect(fake.state.ticketMessage[0]).toMatchObject({ slackTs: null, authorSlackId: null, text: "Account erased" });
+    expect(fake.state.ledgerEntry).toHaveLength(1);
+    expect(fake.state.ledgerEntry[0]).toMatchObject({ personId: "person-1", amountOre: 45, status: "confirmed", reason: "Account erased", projectId: null });
+    expect(fake.state.shopOrder).toHaveLength(1);
+    expect(fake.state.shopOrder[0]).toMatchObject({ personId: "person-1", number: "ORD-1", region: null, trackingNumber: null, carrier: null, supplier: null, shippedById: null });
+    expect(fake.state.person[0]).toMatchObject({ displayName: "Deleted account", handle: null, bio: null, birthday: null, hcaId: null, slackId: null, statsVisible: false });
+    expect(fake.state.person[0].email).toMatch(/@invalid\.invalid$/);
+    expect(fake.state.rateLimitHit.map(({ key }) => key)).toEqual(["api-ip:203.0.113.1:minute"]);
+    expect(fake.state.statSnapshot[0].data).toEqual({ rows: [{ rank: 1, personId: "person-2", handle: "another", hours: 1 }] });
+    expect(fake.state.report[0]).toMatchObject({ targetType: "erased", targetId: "erased", detail: "", anonymous: true });
+    expect(fake.state.auditEvent[0]).toMatchObject({ actorId: "system", targetType: "erasure", targetId: "account", reason: "Account data erased" });
+    expect(fake.state.auditEvent[1]).toMatchObject({ actorId: "system", targetType: "erasure", targetId: "account", reason: "Account data erased" });
+    expect(fake.state.auditEvent[2]).toMatchObject({ action: "person.erasure_completed", actorId: "system", targetType: "system", targetId: "account-erasure", reason: "A scheduled account erasure was completed." });
+    expect(JSON.stringify(fake.state.auditEvent)).not.toContain("person-1");
+    expect(JSON.stringify(fake.state.auditEvent)).not.toContain("U0123456789");
+    expect(JSON.stringify(fake.state.auditEvent)).not.toContain("request-1");
+    expect(JSON.stringify(fake.state.auditEvent)).not.toContain("private project");
+    expect(JSON.stringify(fake.state.auditEvent)).not.toContain("private memory");
+  });
+
+  test("does not process a request before the configured grace period", async () => {
+    const fake = fakeClient(initialState());
+    const dueAt = new Date(requestedAt.getTime() + 14 * 86_400_000);
+
+    expect(await completeErasureRequest({ requestId: "request-1", now: new Date(dueAt.getTime() - 1), graceDays: 14 }, {
+      client: fake.client,
+      removeMedia: async () => { throw new Error("must not touch media"); },
+    })).toBe(false);
+    expect(fake.state.erasureRequest[0].status).toBe("requested");
+    expect(fake.state.person[0].email).toBe("builder@example.test");
+  });
+});

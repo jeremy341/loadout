@@ -7,13 +7,14 @@
 // person id, a handle, a Hackatime id or an upstream response body.
 //
 // API:
-//   type JobName                          "hackatime-sync" | "stats-snapshot" | "queue-health" | "airbridge-preview" | "rate-limit-cleanup" | "session-cleanup"
+//   type JobName                          "hackatime-sync" | "stats-snapshot" | "queue-health" | "airbridge-preview" | "rate-limit-cleanup" | "session-cleanup" | "erasure"
 //   type JobSummary                       a small JSON value for JobRun.detail
 //   JOBS                                  the registry: name -> { description, run }
 //   JOB_NAMES                             the names in registration order
 //   isJobName(name)                       whether the route should look the name up at all
 import { runAirbridgePreviewSync } from "../../reviewer/airbridge-preview";
 import type { Prisma } from "../../generated/prisma/client";
+import { runErasureJob } from "./jobs/erasure";
 import { runHackatimeSync } from "./jobs/hackatime-sync";
 import { runQueueHealth } from "./jobs/queue-health";
 import { runRateLimitCleanup } from "./jobs/rate-limit-cleanup";
@@ -30,7 +31,7 @@ export type JobDefinition = {
   run: (now: Date) => Promise<JobSummary>;
 };
 
-export type JobName = "hackatime-sync" | "stats-snapshot" | "queue-health" | "airbridge-preview" | "rate-limit-cleanup" | "session-cleanup";
+export type JobName = "hackatime-sync" | "stats-snapshot" | "queue-health" | "airbridge-preview" | "rate-limit-cleanup" | "session-cleanup" | "erasure";
 
 export const JOBS: Readonly<Record<JobName, JobDefinition>> = Object.freeze({
   "hackatime-sync": {
@@ -56,6 +57,10 @@ export const JOBS: Readonly<Record<JobName, JobDefinition>> = Object.freeze({
   "rate-limit-cleanup": {
     description: "Drops RateLimitHit windows that ended more than a day ago. Reports only the number removed.",
     run: runRateLimitCleanup,
+  },
+  erasure: {
+    description: "Completes due account erasures; disabled unless LOADOUT_ERASURE_JOB_ENABLED is exactly 1.",
+    run: runErasureJob,
   },
 });
 

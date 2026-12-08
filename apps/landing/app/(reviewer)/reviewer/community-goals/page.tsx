@@ -1,5 +1,6 @@
-import { eraProgress, SAMPLE_ERA } from "@/lib/platform/community";
+import { eraPreviewFor, eraProgress, type EraSummary } from "@/lib/platform/community";
 import { requirePage } from "@/reviewer-dash/lib/guard";
+import { readCurrentEraPoints } from "@/lib/platform/era-points-data";
 import { listVaultLevels, type VaultLevelRow } from "@/reviewer-dash/lib/db";
 import { addVaultLevel, updateVaultLevel, toggleVaultLevel, closeVaultLevel, deleteVaultLevel } from "@/reviewer-dash/app/actions";
 import {
@@ -33,8 +34,19 @@ export default async function CommunityGoalsPage({
 }) {
   await requirePage("owner");
   const { error, saved } = await searchParams;
-  const levels = await listVaultLevels();
-  const preview = eraProgress(SAMPLE_ERA);
+  const [levels, currentEra] = await Promise.all([listVaultLevels(), readCurrentEraPoints()]);
+  const sampleState = currentEra ? null : eraPreviewFor();
+  const eraState: EraSummary | null = currentEra
+    ? {
+        name: currentEra.era.name,
+        points: currentEra.calculation.totalPoints,
+        threshold: currentEra.era.targetPoints,
+        ready: currentEra.calculation.readyToAdvance,
+        targetProvisional: currentEra.era.targetIsProvisional,
+      }
+    : sampleState;
+  const preview = eraState ? eraProgress(eraState) : null;
+  const samplePreview = currentEra === null && sampleState !== null;
   // The Era in progress: the first active one that has not been closed.
   const openId = levels.find((l) => l.active && !l.unlocked_at)?.id ?? null;
 
@@ -43,30 +55,34 @@ export default async function CommunityGoalsPage({
       <PageHeader
         title="Community Goals"
         count={levels.length}
-        description="One approved hour adds one point to the current Era. The owner chooses when to advance after the goal is reached. The settings below apply to the sample Era list."
+        description="The Era summary reads approved project hours. The settings below apply to a separate sample Era list."
       />
       <Flash error={error} ok={saved ? "Saved." : null} />
 
       <Card>
-        <CardHeader title={`${preview.current} Era preview`} icon="trophy" />
-        <div className="flex flex-col gap-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="font-bold">{preview.pointsText} · {preview.percent}%</span>
-            <Badge tone={preview.status === "ready" ? "success" : "info"}>{preview.statusLabel}</Badge>
+        <CardHeader title={eraState ? eraState.name + " Era" + (samplePreview ? " preview" : "") : "Current Era"} icon="trophy" />
+        {preview && eraState ? (
+          <div className="flex flex-col gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-bold">{preview.pointsText} · {preview.percent}%{eraState.targetProvisional ? " · Provisional target" : ""}</span>
+              <Badge tone={preview.status === "ready" ? "success" : "info"}>{preview.statusLabel}</Badge>
+            </div>
+            <div
+              role="progressbar"
+              aria-label={preview.current + " Era progress"}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={preview.percent}
+              className="h-2 overflow-hidden bg-[var(--border)]"
+            >
+              <span className="block h-full bg-[var(--accent)]" style={{ width: preview.percent + "%" }} />
+            </div>
+            <Muted className="text-sm">{preview.statusText}</Muted>
+            {samplePreview ? <Muted className="text-xs">Sample preview. These figures are examples, not live community data.</Muted> : null}
           </div>
-          <div
-            role="progressbar"
-            aria-label={`${preview.current} Era progress`}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={preview.percent}
-            className="h-2 overflow-hidden bg-[var(--border)]"
-          >
-            <span className="block h-full bg-[var(--accent)]" style={{ width: `${preview.percent}%` }} />
-          </div>
-          <Muted className="text-sm">{preview.statusText}</Muted>
-          <Muted className="text-xs">Sample data. Matches the builder preview.</Muted>
-        </div>
+        ) : (
+          <EmptyState title="No live Era yet" icon="trophy">There is no current Era configured.</EmptyState>
+        )}
       </Card>
 
       <Card>

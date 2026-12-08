@@ -19,6 +19,7 @@ import {
   upcomingSessions,
   visibleSnapshotRows,
   eraBannerText,
+  formatEraNumber,
   eraPointsFromMinutes,
   eraProgress,
   ERA_BONUS_PERCENT,
@@ -343,5 +344,13 @@ describe("goal figures", () => {
   test("the words carry the staff-written figures, formatted for reading", () => {
     expect(goalValueText({ current: 1240, target: 2000 })).toBe("1,240 of 2,000");
     expect(goalValueText({ current: 3, target: 4 })).toBe("3 of 4");
+  });
+});
+
+
+describe("Era point formatting", () => {
+  test("keeps fractional approved-hour points readable", () => {
+    expect(formatEraNumber(1.5)).toBe("1.5");
+    expect(formatEraNumber(1.666)).toBe("1.67");
   });
 });

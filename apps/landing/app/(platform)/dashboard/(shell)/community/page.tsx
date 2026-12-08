@@ -9,8 +9,9 @@ import { NextUp } from "@/app/_components/platform/community/NextUp";
 import { SharedGoals } from "@/app/_components/platform/community/SharedGoals";
 import { Callout } from "@/components/ui/Callout";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { COMMUNITY_HOME, ERA_GOAL_KEY, eraPreviewFor, eventStatus } from "@/lib/platform/community";
+import { COMMUNITY_HOME, ERA_GOAL_KEY, eraPreviewFor, eventStatus, type EraSummary } from "@/lib/platform/community";
 import { eraContributions, listEvents, listGoals, listNews } from "@/lib/platform/community-data";
+import { readCurrentEraPoints } from "@/lib/platform/era-points-data";
 import { requireViewer } from "@/lib/platform/session";
 
 export const metadata: Metadata = { title: "Community - LOADOUT" };
@@ -19,13 +20,24 @@ export const metadata: Metadata = { title: "Community - LOADOUT" };
 // team event, the other shared goals and the two latest programme notes. Each section links to its own page.
 export default async function CommunityPage() {
   const viewer = await requireViewer();
-  const era = eraPreviewFor();
-  const [events, goals, news, contributions] = await Promise.all([
+  const [events, goals, news, currentEra] = await Promise.all([
     listEvents(viewer.id),
     listGoals(),
     listNews(2),
-    era ? eraContributions(viewer.id) : Promise.resolve({ yours: 0, latest: [] }),
+    readCurrentEraPoints(viewer.id),
   ]);
+  const liveState: EraSummary | null = currentEra
+    ? {
+        name: currentEra.era.name,
+        points: currentEra.calculation.totalPoints,
+        threshold: currentEra.era.targetPoints,
+        ready: currentEra.calculation.readyToAdvance,
+        targetProvisional: currentEra.era.targetIsProvisional,
+      }
+    : null;
+  const era = liveState ?? eraPreviewFor();
+  const samplePreview = currentEra === null && era !== null;
+  const contributions = currentEra ?? (era ? await eraContributions(viewer.id) : { yours: 0, latest: [] });
   const next = events.find((event) => {
     const status = eventStatus({ startsAt: event.startsAt, endsAt: event.endsAt, stoppedAt: null });
     return status === "upcoming" || status === "live";
@@ -39,9 +51,11 @@ export default async function CommunityPage() {
 
       {era ? (
         <>
-          <Callout tone="info" title="Sample preview">
-            <p>These Era points, thresholds, and contribution records are examples, not live community data.</p>
-          </Callout>
+          {samplePreview ? (
+            <Callout tone="info" title="Sample preview">
+              <p>These Era points, thresholds, and contribution records are examples, not live community data.</p>
+            </Callout>
+          ) : null}
           <div className="cm-era-block">
             <EraHero state={era} />
             <EraSide yours={contributions.yours} latest={contributions.latest} state={era} />
@@ -71,7 +85,7 @@ export default async function CommunityPage() {
           <NewsList items={news} headingLevel={3} />
         )}
         <p className="cm-closed">
-          <Link href={`${COMMUNITY_HOME}/news`}>All news</Link>
+          <Link href={COMMUNITY_HOME + "/news"}>All news</Link>
         </p>
       </section>
     </>

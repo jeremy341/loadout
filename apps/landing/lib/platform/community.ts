@@ -48,8 +48,8 @@ export function isCommunityTabCurrent(pathname: string, href: string): boolean {
 }
 
 // ---- Community Era (plan 11) ----
-// The sequence of Eras and the four objectives are an example, not a launch order. The real Era Point calculation is not built,
-// so This Era reads a typed SAMPLE_ERA state (owner-approved sample numbers for the closed beta).
+// The sequence of Eras and the four objectives are an example, not a launch order. SAMPLE_ERA is preview data only; live Era points
+// come from the approved-project calculation in era-points-data.ts.
 // The rules the pages state come from the owner's Era decisions:
 //   - Era Points are one community total. A project adds Era Points equal to its approved hours, only at final approval, and
 //     they belong to the Era that is current then; they never carry into the next Era.
@@ -72,17 +72,15 @@ export function communitySamplePreviewOn(env: CommunityPreviewEnvironment = proc
   return env.NODE_ENV !== "production" || env.NEXT_PUBLIC_LOADOUT_SAMPLE_PREVIEW === "1";
 }
 
-export type EraState = {
-  // Index into COMMUNITY_ERAS.
-  stageIndex: number;
+export type EraSummary = {
   name: string;
-  // The community total for this Era: approved hours of projects finally approved while it is current.
   points: number;
-  // The one fixed threshold the owner set for this Era.
   threshold: number;
-  // The threshold is met. The owner still advances the Era.
   ready: boolean;
+  targetProvisional?: boolean;
 };
+
+export type EraState = EraSummary & { stageIndex: number };
 
 export function isEraReady(input: Pick<EraState, "points" | "threshold">): boolean {
   return input.threshold > 0 && input.points >= input.threshold;
@@ -116,11 +114,11 @@ export type EraProgress = {
   current: string;
 };
 
-export const formatEraNumber = (value: number): string => Math.max(0, Math.round(value)).toLocaleString("en-GB");
+export const formatEraNumber = (value: number): string => (Number.isFinite(value) ? Math.max(0, value) : 0).toLocaleString("en-GB", { maximumFractionDigits: 2 });
 
 // Everything the Overview prints about the Era, derived from one state. The percentage is whole and rounded down, so the bar
 // never reads 100% before the threshold is met (goalPercent). READY TO ADVANCE only means the owner may confirm now.
-export function eraProgress(state: EraState): EraProgress {
+export function eraProgress(state: EraSummary): EraProgress {
   const percent = goalPercent(state.points, state.threshold);
   const remaining = Math.max(0, state.threshold - state.points);
   const ready = isEraReady(state);

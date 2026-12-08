@@ -1,12 +1,12 @@
 import type { CSSProperties } from "react";
-import { eraProgress, formatEraNumber, type EraState } from "@/lib/platform/community";
+import { eraProgress, formatEraNumber, type EraSummary } from "@/lib/platform/community";
 import "../era-poster.css";
 
 const CELLS = 28;
 
 // This Era shows the current Era only. What came before and what comes next are never named: the next Era is a surprise
 // (owner, 5 December 2026).
-export function EraHero({ state }: Readonly<{ state: EraState }>) {
+export function EraHero({ state }: Readonly<{ state: EraSummary }>) {
   const era = eraProgress(state);
   const ready = era.status === "ready";
   const pointsNow = Math.min(state.points, state.threshold);
@@ -29,7 +29,7 @@ export function EraHero({ state }: Readonly<{ state: EraState }>) {
 
       <p className="cm-hero-points">
         <span className="cm-hero-big pf-z-figure">{formatEraNumber(state.points)}</span>{" "}
-        <span className="cm-hero-of pf-z-label">of {formatEraNumber(state.threshold)} Era Points, from everyone</span>
+        <span className="cm-hero-of pf-z-label">of {formatEraNumber(state.threshold)} Era Points, from everyone{state.targetProvisional ? ". Provisional target" : ""}</span>
       </p>
       <div
         className="cm-cells"

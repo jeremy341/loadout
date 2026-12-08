@@ -37,6 +37,20 @@ export const EXPORT_PROJECT_FIELDS = {
   firstShippedAt: true,
 } as const;
 
+export const EXPORT_JOURNAL_FIELDS = {
+  id: true,
+  projectId: true,
+  title: true,
+  body: true,
+  hours: true,
+  status: true,
+  keptMinutes: true,
+  reviewReason: true,
+  createdAt: true,
+  updatedAt: true,
+  media: { select: { kind: true, alt: true, width: true, height: true, byteSize: true, createdAt: true, deletedAt: true } },
+} as const;
+
 // One audit row for every data download, from Settings or the API. The actor can differ from the person whose data was
 // downloaded when staff are impersonating a builder; the API also records which key asked.
 export function dataExportAudit(
@@ -85,19 +99,7 @@ export async function buildExport(personId: string, now: Date = new Date()): Pro
       db().journalEntry.findMany({
         where: { authorId: personId },
         orderBy: { createdAt: "asc" },
-        select: {
-          id: true,
-          projectId: true,
-          title: true,
-          body: true,
-          hours: true,
-          status: true,
-          keptMinutes: true,
-          reviewReason: true,
-          createdAt: true,
-          updatedAt: true,
-          media: { select: { kind: true, alt: true, width: true, height: true, byteSize: true, createdAt: true, deletedAt: true } },
-        },
+        select: EXPORT_JOURNAL_FIELDS,
       }),
       db().hackatimeLink.findUnique({
         where: { personId },

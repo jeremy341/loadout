@@ -392,6 +392,8 @@ export interface JournalRow {
   deflation_reason: string | null;
   created_at: string;
   edited_at: string | null;
+  lapse_url?: string | null;
+  lapse_verified?: boolean | null;
 }
 
 export interface CollaboratorRow {

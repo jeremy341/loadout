@@ -10,7 +10,7 @@
 //   journalTextLength(body), journalTextNeeded(hours), DESCRIPTION_MIN
 //
 // Order: status, description, track, source, demo (optional), journal, journal text, 8 hour rule, update minimum (updates only), images (a blocker when uploads are on, else waiting), README,
-// eligibility, attestation, change note. Hackatime, Lapse and the bill of materials are marked waiting and never block.
+// eligibility, attestation, change note. Hardware needs one valid Lapse URL; Hackatime and the bill of materials still wait.
 import { entriesOwed, formatHours, journalDue } from "./journal";
 import { photosNeeded } from "./journal-writer";
 import { checkLinkUrl } from "./profile";
@@ -19,6 +19,7 @@ import { checkReadme, MIN_README_WORDS, type ReadmeGate } from "./readme";
 import { visibleTextLength } from "./text-evidence";
 import { checkChangeNote, updateMinimumMet } from "./review-rules";
 import { canonicalStatus, isLocked } from "./ship";
+import { LAPSE_HOSTS, validateLapseUrl } from "./lapse";
 
 export const DESCRIPTION_MIN = 40;
 
@@ -37,6 +38,7 @@ export type ShipProject = {
 export type ShipJournal = {
   hours: number;
   body: string;
+  lapseUrl?: string | null;
   photos?: number;
   photoRule?: boolean;
   // Minutes a reviewer decided to keep for an already-reviewed entry. Unreviewed entries leave this undefined and still count
@@ -56,6 +58,8 @@ export type ShipContext = {
   priorApprovedMinutes?: number;
   // True when the LOADOUT_UPLOADS flag is on. Off or undefined: the image check only waits and never blocks.
   uploadsOn?: boolean;
+  // Internal override for deterministic gate tests; production callers use LOADOUT_LAPSE_HOSTS by leaving it unset.
+  lapseHosts?: readonly string[];
 };
 
 export const SHIP_CODES = [
@@ -78,7 +82,7 @@ export const SHIP_CODES = [
   "attestation_required",
   "change_note_required",
   "hackatime_waiting",
-  "lapse_waiting",
+  "lapse_required",
   "bom_waiting",
 ] as const;
 export type ShipCode = (typeof SHIP_CODES)[number];
@@ -225,7 +229,9 @@ export function checkShip(project: ShipProject, journals: readonly ShipJournal[]
   }
 
   if (project.track === "Hardware") {
-    add("lapse_waiting", "Lapse recording", "waiting", "Waiting for Lapse. It does not block you yet.");
+    const hosts = context.lapseHosts ?? LAPSE_HOSTS;
+    const hasLapse = journals.some((entry) => entry.lapseUrl !== null && entry.lapseUrl !== undefined && validateLapseUrl(entry.lapseUrl, hosts).ok);
+    add("lapse_required", "Lapse recording", hasLapse ? "pass" : "fail", hasLapse ? "A valid Lapse recording is linked to a journal entry." : "Add at least one valid Lapse recording to a journal entry before shipping.");
     add("bom_waiting", "Bill of materials", "waiting", "Waiting for the bill of materials. It does not block you yet.");
   } else {
     add("hackatime_waiting", "Hackatime hours", "waiting", "Waiting for Hackatime. It does not block you yet.");

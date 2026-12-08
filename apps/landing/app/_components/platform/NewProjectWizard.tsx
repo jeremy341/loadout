@@ -549,7 +549,7 @@ function StepsWizard() {
                 <div className="pf-conn-head">
                   <span className="pf-conn-name">Lapse</span>
                 </div>
-                <p className="pf-conn-reason">Hardware projects use a Lapse recording. You will link it in your journal entry.</p>
+                <p className="pf-conn-reason">Hardware projects need at least one Lapse recording before shipping. Links are visible only to reviewers.</p>
                 <div className="pf-conn-body">
                   <Button href="https://lapse.hackclub.com" target="_blank" rel="noopener noreferrer">
                     Open Lapse

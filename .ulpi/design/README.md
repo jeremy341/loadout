@@ -109,5 +109,9 @@ Read `reviewer-pixl-port.md` first for look, layout and page structure. The othe
 | `workbench-flows.md` | the lock-in sweep and hatching in the wizard, Ship as a project tab dialog, the journal writer and sign-in inside or beside the shell | 27 Nov 2026 workbench stage P1c and P1d; focus-shell tasks with a back control, one primary action and field errors |
 | `review-queue-pixl.md` | the quiet pipeline summary under the Review Queue search | 29 Nov 2026 pipeline panel after Pixl's queue page |
 
+## Lapse recording gate
+
+- [`lapse-recording-gate.md`](lapse-recording-gate.md): Hardware journal recording management, the ship requirement, and reviewer-only links (8 Dec 2026).
+
 The design system ([`docs/design/system/design-system.md`](../../docs/design/system/design-system.md)) and the asset catalog ([`docs/design/asset-catalog.md`](../../docs/design/asset-catalog.md)) remain the current visual references.
 - [`zine-shop-account.md`](zine-shop-account.md): 3 December 2026: page structure and layout of the Shop, orders, expeditions and account pages (ledger, profile, settings, notifications, referrals) on the zine classes.

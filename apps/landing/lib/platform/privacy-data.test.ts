@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { dataExportAudit, EXPORT_PROJECT_FIELDS } from "./privacy-data";
+import { dataExportAudit, EXPORT_JOURNAL_FIELDS, EXPORT_PROJECT_FIELDS } from "./privacy-data";
 
 // buildExport needs the database, so check that the successful-build path is wired to the audit helper in its source.
 test("a successful export writes an export_downloaded audit row", async () => {
@@ -24,6 +24,13 @@ describe("EXPORT_PROJECT_FIELDS", () => {
   test("a builder's own project export never carries a reviewer note", () => {
     expect(Object.keys(EXPORT_PROJECT_FIELDS)).not.toContain("reviewNote");
     expect(Object.keys(EXPORT_PROJECT_FIELDS)).toContain("changeNote");
+  });
+});
+
+describe("EXPORT_JOURNAL_FIELDS", () => {
+  test("a personal export omits the reviewer-only Lapse URL", () => {
+    expect(Object.keys(EXPORT_JOURNAL_FIELDS)).not.toContain("lapseUrl");
+    expect(Object.keys(EXPORT_JOURNAL_FIELDS)).toContain("title");
   });
 });
 

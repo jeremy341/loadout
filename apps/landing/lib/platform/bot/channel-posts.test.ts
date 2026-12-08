@@ -41,6 +41,7 @@ describe("verdictPost", () => {
     const post = verdictPost("My <Rocket>", "ship123");
     expect(post.text).toBe("Approved on LOADOUT: My ‹Rocket›");
     expect(post.href).toBe("/dashboard/explore/ship123");
+    expect(Object.keys(post).sort()).toEqual(["href", "text"]);
   });
 
   test("encodes the id so the link stays a path on the site", () => {

@@ -331,6 +331,17 @@ export function ReviewDetailTabs({
                     className="hc-markdown text-sm"
                     dangerouslySetInnerHTML={{ __html: renderMarkdown(j.content) }}
                   />
+                  {j.lapse_url && (
+                    <p className="break-all text-sm">
+                      <span className="font-semibold">Lapse recording: </span>
+                      <a href={j.lapse_url} target="_blank" rel="noopener noreferrer" className="underline">
+                        {j.lapse_url}
+                      </a>
+                    </p>
+                  )}
+                  {j.lapse_url && j.lapse_verified === false && (
+                    <p className="text-sm">The host is unverified. Check the recording link manually.</p>
+                  )}
                   <JournalHoursForm
                     journalId={j.id}
                     projectId={projectId}

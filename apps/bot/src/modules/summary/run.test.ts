@@ -1,8 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { createFakeFilter, createFakeModelGate, createFakeScreen, createFakeSafeguard, passThroughFilter, type FakeModelGate } from "../../contracts/fakes";
+import { createFakeFilter, createFakeModelGate, passThroughFilter, type FakeModelGate } from "../../contracts/fakes";
 import type { ModelDenied } from "../../contracts/model";
 import type { FilterReply } from "../../contracts/safety";
-import { createSeen } from "../safety/screening";
 import { fakeLog } from "../_testkit";
 import type { HistoryClient, RawMessage } from "./reader";
 import { draftSummary, SUMMARY_NOTE, type RunEnv, type RunRequest } from "./run";
@@ -27,14 +26,12 @@ const historyOf = (messages: RawMessage[]): HistoryClient => ({
 type Options = {
   reply?: FakeModelGate["reply"];
   deny?: ModelDenied | null;
-  screen?: ReturnType<typeof createFakeScreen>;
   filter?: FilterReply;
   names?: RunEnv["names"];
   client?: HistoryClient;
 };
 
 function makeEnv(messages: RawMessage[], options: Options = {}) {
-  const safeguard = createFakeSafeguard();
   const ai = createFakeModelGate({ reply: options.reply ?? "- People talked about kites\n- Someone asked a question", deny: options.deny ?? null });
   const env: RunEnv = {
     ai,
@@ -44,12 +41,9 @@ function makeEnv(messages: RawMessage[], options: Options = {}) {
     log: fakeLog(),
     client: options.client ?? historyOf(messages),
     names: options.names ?? (async (id) => NAMES[id] ?? null),
-    screen: options.screen ?? createFakeScreen(),
-    safeguard,
-    seen: createSeen(),
     filter: options.filter ?? passThroughFilter,
   };
-  return { env, ai, safeguard };
+  return { env, ai };
 }
 
 // Lines long enough that a few of them fill a part, so the tests can make many parts without many messages.
@@ -75,27 +69,10 @@ describe("draftSummary", () => {
     expect(sent).not.toContain("Lovelace");
   });
 
-  test("a flagged message is reported once, left out of the model input, and reported once across runs", async () => {
-    const messages: RawMessage[] = [...chat, { ts: "1700000400.000001", user: "U_BOB", text: "a bad phrase here" }];
-    const { env, ai, safeguard } = makeEnv(messages, { screen: createFakeScreen({ "bad phrase": "abuse" }) });
-    expect((await draftSummary(env, request)).ok).toBe(true);
-    expect(await draftSummary(env, request)).toMatchObject({ ok: true, draft: { covered: 3 } });
-    expect(safeguard.events).toHaveLength(1);
-    expect(safeguard.events[0]).toMatchObject({ userId: "U_BOB", channelId: "C_SUM", messageTs: "1700000400.000001", dm: false, kind: "abuse" });
-    expect(ai.calls[0]?.prompt).not.toContain("bad phrase");
-  });
-
   test("a name Slack will not give fails the run before any model call", async () => {
     const { env, ai } = makeEnv(chat, { names: async () => { throw new Error("users_info_failed"); } });
     expect(await draftSummary(env, request)).toEqual({ ok: false, reason: "names" });
     expect(ai.calls).toEqual([]);
-  });
-
-  test("an empty window, or one where every message is flagged, makes no model call", async () => {
-    expect(await draftSummary(makeEnv([]).env, request)).toEqual({ ok: false, reason: "empty" });
-    const allFlagged = makeEnv([{ ts: "1700000100.000001", user: "U_ADA", text: "bad phrase" }], { screen: createFakeScreen({ "bad phrase": "abuse" }) });
-    expect(await draftSummary(allFlagged.env, request)).toEqual({ ok: false, reason: "empty" });
-    expect(allFlagged.ai.calls).toEqual([]);
   });
 
   test("a failed read is reported as a failed read, not as an empty day", async () => {

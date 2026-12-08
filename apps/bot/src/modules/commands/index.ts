@@ -1,7 +1,7 @@
 // Slash commands (spec section 7). Registers the /loadout-* commands except the tools ones (reminders, countdowns, polls), and
 // /loadout-fact (community facts, in facts.ts), which shares this module's limiter.
-// API: default BotModule { name: "commands", register(app, ctx) }; createCommandsModule(catalog, options?) builds one over a given
-// catalog. options.facts is the screen and safeguard that /loadout-fact add needs (wiring passes them).
+// API: default BotModule { name: "commands", register(app, ctx) }; createCommandsModule(catalog) builds one over a given
+// catalog.
 // Every command acks first (Slack wants 3 seconds), is limited to 10 uses a minute per person, and answers ephemerally
 // unless it says otherwise. A failure in one command is logged and answered politely; it never reaches the process.
 // A reply that Slack refuses is logged and dropped. It is never retried as a public post (the answer may be private).
@@ -13,7 +13,7 @@ import { getSlackWeb } from "../../slack/app";
 import { channelRef, createSlashReply, escapeText, joinSafe, mention, mrkdwn, safeLink, userText, type SafeText, type SlashReply } from "../../slack/egress";
 import type { AuditAction, BotModule, Ctx } from "../../types";
 import { commandCatalog, type CommandCatalog } from "./catalog";
-import { createFactCommand, type FactDeps } from "./facts";
+import { createFactCommand } from "./facts";
 import { createShipLog, type ShipLog } from "./shiplog";
 import {
   COMMANDS,
@@ -120,9 +120,7 @@ async function ask(args: HandlerArgs): Promise<void> {
     await reply({ text: copy(ASK_USAGE) });
     return;
   }
-  // A safeguarding hit is answered privately through this same ephemeral reply; the person is not told "not in the docs".
-  const answer = await ctx.answer(parsed.question, { lane: "ask", userId: command.user_id, channelId: command.channel_id, reply: async (text) => reply({ text }) });
-  if (answer?.safeguarded) return;
+  const answer = await ctx.answer(parsed.question, { lane: "ask", userId: command.user_id, channelId: command.channel_id });
   if (!ctx.config.docsAnswersEnabled) {
     await reply({ text: copy(ASK_OFF) });
     return;
@@ -214,10 +212,7 @@ const HANDLERS: Record<string, Handler> = {
   "/loadout-helpstats": helpStats,
 };
 
-// facts: the screen and safeguarding route for /loadout-fact's add. The production wiring passes them; without them adding is refused.
-export type CommandsOptions = { facts?: FactDeps };
-
-export function createCommandsModule(catalog: CommandCatalog, options: CommandsOptions = {}): BotModule {
+export function createCommandsModule(catalog: CommandCatalog): BotModule {
   return {
     name: "commands",
     register(app, ctx) {
@@ -232,7 +227,7 @@ export function createCommandsModule(catalog: CommandCatalog, options: CommandsO
         await avatar.onDelete(body, action);
       });
       // One limiter for every command in this module, so /loadout-fact shares the per-person limit with the rest.
-      const handlers: Record<string, Handler> = { ...HANDLERS, "/loadout-fact": createFactCommand(options.facts), "/loadout-pixelavatar": avatar.handle };
+      const handlers: Record<string, Handler> = { ...HANDLERS, "/loadout-fact": createFactCommand(), "/loadout-pixelavatar": avatar.handle };
 
       for (const [name, handler] of Object.entries(handlers)) {
         app.command(name, async ({ ack, command, respond }) => {

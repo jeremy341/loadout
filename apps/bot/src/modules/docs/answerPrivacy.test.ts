@@ -71,7 +71,7 @@ describe("the QA cache holds only known words", () => {
 });
 
 describe("a very long message", () => {
-  test("is screened in full but only a capped part is used afterwards, and it is handled quickly", async () => {
+  test("is capped to a bounded part and handled quickly", async () => {
     const { answer, ai } = build();
     const started = performance.now();
     await answer(`how many approved hours ${"a".repeat(40_000)}`, asker);

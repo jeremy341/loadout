@@ -1,5 +1,5 @@
 // Quiet-channel rules for recaps, summaries, orphan replies and avatars.
-// Private replies, safeguarding and outbox delivery can still run.
+// Private replies and outbox delivery can still run.
 
 export type SilenceSettings = { silencedChannelIds?: readonly string[]; reviewChannelId?: string };
 

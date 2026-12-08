@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { ModelGate } from "../../contracts/model";
 import { createFakeModelGate } from "../../contracts/fakes";
-import type { SafeguardEvent } from "../../contracts/safety";
 import { SiteError } from "../../types";
 import { ADMIN_ID, MEMBER_ID, CHANNEL, fakeApp, fakeCtx } from "../_testkit";
 import { STYLE_INTERVAL_MS, STYLE_MIN_MESSAGES } from "./command";
@@ -9,7 +8,6 @@ import { createStyleModule } from "./index";
 
 const TRAINING = "C0000000TRAIN";
 const DM = "D0000000DM01";
-const LEAD = "U0000000LEAD";
 const NOW = new Date("2026-12-07T10:00:00.000Z");
 const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
 
@@ -49,19 +47,18 @@ const adminText = (text: string, channel = TRAINING) => event({ channel, channel
 const memberText = (text: string, channel = TRAINING) => event({ channel, channel_type: "channel", user: MEMBER_ID, text });
 const memberDm = (text: string) => event({ channel: DM, channel_type: "im", user: MEMBER_ID, text });
 
-function setup(opts: { ai?: ModelGate; site?: Record<string, unknown>; screen?: (text: string) => { hit: false } | { hit: true; kind: "self_harm" } } = {}) {
+function setup(opts: { ai?: ModelGate; site?: Record<string, unknown> } = {}) {
   const app = fakeApp();
   const ai = createFakeModelGate({ reply: "- Short sentences.\n- Warm tone." });
   const ctx = fakeCtx({
-    config: { styleTrainingChannelId: TRAINING, anthropicApiKey: "sk-test", safeguardLeadSlackIds: [LEAD] },
+    config: { styleTrainingChannelId: TRAINING, anthropicApiKey: "sk-test", },
     ai: opts.ai ?? ai,
     site: opts.site as never,
   });
-  const safeguard = { events: [] as SafeguardEvent[], async handle(e: SafeguardEvent) { this.events.push(e); } };
-  const clock = fakeClock();
-  createStyleModule({ safeguard, screen: opts.screen ?? (() => ({ hit: false })), filter: (text) => ({ ok: true, text }), now: () => NOW.getTime(), timers: clock.timers }).register(app, ctx);
+    const clock = fakeClock();
+  createStyleModule({ filter: (text) => ({ ok: true, text }), now: () => NOW.getTime(), timers: clock.timers }).register(app, ctx);
   const send = async (e: Record<string, unknown>) => app.events.get("message")?.({ event: e });
-  return { app, ai, ctx, safeguard, clock, send };
+  return { app, ai, ctx, clock, send };
 }
 
 async function collect(s: ReturnType<typeof setup>, count: number): Promise<void> {
@@ -74,7 +71,7 @@ const lastPrivate = (app: ReturnType<typeof setup>["app"]) => app.ephemerals.at(
 describe("style training module", () => {
   test("registers nothing when no training channel is set", () => {
     const app = fakeApp();
-    createStyleModule({ safeguard: { async handle() {} } }).register(app, fakeCtx({ config: { styleTrainingChannelId: "" } }));
+    createStyleModule({}).register(app, fakeCtx({ config: { styleTrainingChannelId: "" } }));
     expect(app.events.size).toBe(0);
   });
 
@@ -155,16 +152,6 @@ describe("style training module", () => {
     await fireLatest(s.clock);
     expect(s.ctx.ai.calls).toHaveLength(1);
     expect(s.ctx.ai.calls[0]).toMatchObject({ lane: "style" });
-  });
-
-  test("a flagged message goes to the safeguard route and is never kept", async () => {
-    const s = setup({ screen: (text) => (text.includes("FLAGGED") ? { hit: true, kind: "self_harm" } : { hit: false }) });
-    await s.send(adminText("Hannes:train start"));
-    await collect(s, STYLE_MIN_MESSAGES - 1);
-    await s.send(memberText("FLAGGED words here"));
-    expect(s.safeguard.events).toEqual([{ userId: MEMBER_ID, channelId: TRAINING, messageTs: expect.any(String), dm: false, kind: "self_harm" }]);
-    await fireLatest(s.clock);
-    expect(s.ctx.ai.calls).toHaveLength(0);
   });
 
   test("a run saves the notes, and the status then says the last run did not fail", async () => {

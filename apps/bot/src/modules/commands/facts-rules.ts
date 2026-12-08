@@ -1,5 +1,5 @@
-// Pure rules for the /loadout-fact command: the subcommand, the screen a fact passes before the site gets it, and the list text.
-// No Slack, site or model calls here. The handler (facts.ts) runs the safeguarding screen, which is async, and then these rules.
+// Pure rules for the /loadout-fact command: the subcommand, the checks a fact passes before the site gets it, and the list text.
+// No Slack, site or model calls here. The handler (facts.ts) applies these rules before a write.
 // API: FACT_TEXT_MAX, FACT_USAGE, factVerb(raw) -> "add" | "remove" | "list" | null,
 //      parseFactCommand(raw) -> FactCommand | null, plainFactText(raw) -> the text as a person reads it, factScreenProblem(text, siteBaseUrl) -> the private reason, or null when the
 //      text may be sent, factListText(facts) -> SafeText.
@@ -65,8 +65,7 @@ const SPECIAL_MENTION = /<!\w/;
 const ADDRESS =
   /\b\d{1,5}[a-z]?,? (?:[A-Z][\w'.-]*\s){1,2}(?:Street|St|Road|Rd|Avenue|Ave|Lane|Drive|Close|Court|Place|Way|Platz|Strasse|Straße|Weg|Gasse|Allee)\b|\b[A-Z][\w'-]*(?:strasse|straße|gasse|allee|weg)\s?\d{1,5}[a-z]?\b/;
 
-// Returns the private reason a fact is refused, or null when it may be sent to the site. The safeguarding screen is not here: the
-// handler runs it first, and a hit goes to the safeguarding route instead.
+// Returns the private reason a fact is refused, or null when it may be sent to the site.
 //
 // What this catches: an email, a phone-like run of digits (so an ISO date such as 2026-12-07 counts as a long number), a Slack id
 // (bare or as a mention), a plain @name, a <!channel>-style token, a street address of the common forms, and any link that is not a

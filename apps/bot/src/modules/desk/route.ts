@@ -1,13 +1,11 @@
 // Where a message goes: a new question or a thread reply in the help channel, or nowhere.
-// The safeguarding screen runs here, before a help-channel message can reach the ticket or the model.
 // API: createDeskRouter(deps) -> route(rawEvent).
 import { isOwnMessage, type BotIdentity } from "../../contracts/identity";
-import type { Safeguard, Screen } from "../../contracts/safety";
 import type { Ctx } from "../../types";
 import type { DeskFlow } from "./flow";
 import { eligible, type MessageLike } from "./rules";
 
-export type DeskRouterDeps = { ctx: Ctx; flow: DeskFlow; screen: Screen; safeguard?: Safeguard };
+export type DeskRouterDeps = { ctx: Ctx; flow: DeskFlow };
 
 type RawMessage = MessageLike & { channel?: string; ts?: string };
 type HelpMessage = { channel: string; ts: string; user: string; text: string; threadTs: string | undefined; raw: RawMessage };
@@ -24,23 +22,12 @@ function parseIncoming(m: RawMessage, identity: BotIdentity): HelpMessage | null
   return { channel: m.channel, ts: m.ts, user: m.user, text: m.text ?? "", threadTs: replyThreadOf(m), raw: m };
 }
 
-// A hit is handled here (private reply and lead alert, by the safeguard) and the message goes no further: no ticket text, no model.
-async function screenHit(deps: DeskRouterDeps, m: HelpMessage): Promise<boolean> {
-  const result = deps.screen(m.text);
-  if (!result.hit) return false;
-  await deps.safeguard?.handle({ userId: m.user, channelId: m.channel, messageTs: m.ts, dm: false, kind: result.kind });
-  return true;
-}
-
 async function routeQuestion(deps: DeskRouterDeps, m: HelpMessage): Promise<void> {
-  if (!eligible(m.raw) || (await screenHit(deps, m))) return;
+  if (!eligible(m.raw)) return;
   await deps.flow.handleQuestion({ channel: m.channel, ts: m.ts, user: m.user, text: m.text });
 }
 
-// A follow-up in a help thread is where a person is likely to disclose, so replies are screened too. Helpers are not:
-// they may quote or ask about exactly the words the screen looks for.
 async function routeReply(deps: DeskRouterDeps, m: HelpMessage, threadTs: string): Promise<void> {
-  if (!(await deps.ctx.isHelper(m.user)) && (await screenHit(deps, m))) return;
   await deps.flow.handleThreadMessage({ channel: m.channel, ts: m.ts, thread_ts: threadTs, user: m.user, text: m.text });
 }
 

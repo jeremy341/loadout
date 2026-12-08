@@ -1,23 +1,19 @@
 // The /loadout-fact handler (wave 2, W2.1). Admins add and remove community facts; helpers and admins list them. Every reply is private.
-// Before the site gets a fact, the safeguarding screen runs: a hit goes to the safeguarding route, and nothing is stored or said about
-// the fact. Then the contact, link and address rules run (facts-rules.ts). A refused fact is never sent.
+// Before the site gets a fact, the contact, link and address rules run (facts-rules.ts). A refused fact is never sent.
 // A reply says a change was made only when the site confirmed it. When the outcome is unknown (a timeout, a network error, a bad answer)
 // it says so and points to the list. Refused and failed attempts are audited with a code; the fact text never goes into the audit or a log.
-// API: createFactCommand(deps?) -> handler({ command, reply, ctx }); deps = { screen, safeguard }. Without deps, adding is refused.
+// API: createFactCommand() -> handler({ command, reply, ctx }).
 import { reasonOf, recordStaffAction } from "../../audit";
-import type { Safeguard, Screen } from "../../contracts/safety";
 import { escapeText, mrkdwn, userText, type SafeText, type SlashReply } from "../../slack/egress";
 import type { AuditAction, Ctx } from "../../types";
 import { FACT_USAGE, factListText, factScreenProblem, factVerb, parseFactCommand, plainFactText } from "./facts-rules";
 
-export type FactDeps = { screen: Screen; safeguard: Safeguard };
-export type FactArgs = { command: { text: string; user_id: string; channel_id: string }; reply: SlashReply; ctx: Ctx };
+export type FactArgs = { command: { text: string; user_id: string }; reply: SlashReply; ctx: Ctx };
 export type FactHandler = (args: FactArgs) => Promise<void>;
 
 const FACTS_OFF = escapeText("Community facts are switched off.");
 const ADMIN_ONLY = escapeText("Only admins can add or remove community facts.");
 const HELPERS_ONLY = escapeText("Only helpers can list community facts.");
-const NO_SCREEN = escapeText("Community facts cannot be added here right now. Nothing was changed.");
 const LIST_UNAVAILABLE = escapeText("I could not read the community facts right now. Try again later.");
 const UNKNOWN_OUTCOME = escapeText("I could not confirm whether that change was saved. Run /loadout-fact list before you try again.");
 
@@ -49,20 +45,8 @@ async function sendWrite<T>(args: FactArgs, action: AuditAction, write: () => Pr
   }
 }
 
-async function addFact(args: FactArgs, deps: FactDeps | undefined, text: string): Promise<void> {
+async function addFact(args: FactArgs, text: string): Promise<void> {
   const { command, reply, ctx } = args;
-  if (!deps) {
-    if (ctx.config.communityFactsEnabled) ctx.log.warn("facts.screen_missing");
-    await reply({ text: ctx.config.communityFactsEnabled ? NO_SCREEN : FACTS_OFF });
-    return;
-  }
-  const hit = deps.screen(text);
-  if (hit.hit) {
-    // The person is answered privately by the safeguarding route, and the leads are told. Nothing is stored and nothing more is said.
-    await deps.safeguard.handle({ userId: command.user_id, channelId: command.channel_id, dm: false, kind: hit.kind, reply: (t) => reply({ text: t }) });
-    audit(ctx, command.user_id, "fact_added", { result: "denied", reason: "safeguard" });
-    return;
-  }
   if (!ctx.config.communityFactsEnabled) {
     await reply({ text: FACTS_OFF });
     return;
@@ -82,7 +66,7 @@ async function removeFact(args: FactArgs, id: string): Promise<void> {
 }
 
 // Admins only. The bot's own admin check comes first, so a person who is not an admin learns nothing from a usage line.
-async function changeFact(args: FactArgs, deps: FactDeps | undefined, verb: "add" | "remove"): Promise<void> {
+async function changeFact(args: FactArgs, verb: "add" | "remove"): Promise<void> {
   const { command, reply, ctx } = args;
   if (!ctx.isAdmin(command.user_id)) {
     if (!ctx.config.communityFactsEnabled) {
@@ -94,7 +78,7 @@ async function changeFact(args: FactArgs, deps: FactDeps | undefined, verb: "add
     return;
   }
   const parsed = parseFactCommand(command.text);
-  if (parsed?.verb === "add") await addFact(args, deps, plainFactText(parsed.text));
+  if (parsed?.verb === "add") await addFact(args, plainFactText(parsed.text));
   else if (parsed?.verb === "remove") await removeFact(args, parsed.id);
   else await reply({ text: ctx.config.communityFactsEnabled ? escapeText(FACT_USAGE) : FACTS_OFF });
 }
@@ -113,7 +97,7 @@ async function listFacts({ command, reply, ctx }: FactArgs): Promise<void> {
   }
 }
 
-export function createFactCommand(deps: FactDeps | undefined): FactHandler {
+export function createFactCommand(): FactHandler {
   return async (args) => {
     const verb = factVerb(args.command.text);
     if (!args.ctx.config.communityFactsEnabled && verb !== "add") {
@@ -125,6 +109,6 @@ export function createFactCommand(deps: FactDeps | undefined): FactHandler {
       return;
     }
     if (verb === "list") await listFacts(args);
-    else await changeFact(args, deps, verb);
+    else await changeFact(args, verb);
   };
 }

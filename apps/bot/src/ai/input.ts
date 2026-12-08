@@ -1,6 +1,6 @@
 // Caps on what a person's words may add to a model request, so one long message cannot spend the shared daily budget.
 // API: capText(text, max) -> text cut to max characters; fitLines(lines, budget, perLine) -> the newest lines that fit.
-// The caps apply to model input only. The safeguarding screen runs on the full text before any cap.
+// The caps apply to model input only.
 export const QUESTION_MAX_CHARS = 1000;
 
 export function capText(text: string, max: number): string {

@@ -47,11 +47,10 @@ describe("silenced channels, the review channel and the main invite channel", ()
   });
 
   test("refuses a silenced channel that is the training channel", () => {
-    // Training needs the model key and a safeguarding lead, so give both and only the overlap is refused.
+    // Training needs the model key, so give it and only the overlap is refused.
     const problems = problemsOf({
       ...base,
       ANTHROPIC_API_KEY: "sk-test",
-      SAFEGUARD_LEAD_SLACK_IDS: "U0000000LEAD",
       STYLE_TRAINING_CHANNEL_ID: TRAIN,
       SILENCED_CHANNEL_IDS: TRAIN,
     });
@@ -71,7 +70,6 @@ describe("silenced channels, the review channel and the main invite channel", ()
       problemsOf({
         ...base,
         ANTHROPIC_API_KEY: "sk-test",
-        SAFEGUARD_LEAD_SLACK_IDS: "U0000000LEAD",
         STYLE_TRAINING_CHANNEL_ID: TRAIN,
         REVIEW_CHANNEL_ID: TRAIN,
       }),

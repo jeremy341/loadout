@@ -1,6 +1,6 @@
 // The model gate (ctx.ai): one place that decides whether a model call may happen, then makes it.
 // API: createModelGate({ caller, config, now, log, lanes? }) -> ModelGate (contracts/model.ts).
-// Checks run in this order and the first refusal wins: disabled (no caller), no_lead (no safeguarding lead configured), too_large
+// Checks run in this order and the first refusal wins: disabled (no caller), too_large
 // (system plus prompt over MAX_REQUEST_CHARS), budget (the day's
 // tokens left cannot cover this call's estimate), user_limit (requests per hour across lanes),
 // channel_limit (per-lane requests per hour in one channel), lane_limit (per-lane requests per hour in total).
@@ -42,7 +42,6 @@ export const DEFAULT_LANES: Readonly<Record<ModelLane, LanePolicy>> = {
 };
 
 export type GateConfig = {
-  safeguardLeadSlackIds: readonly string[];
   aiDailyTokenBudget?: number;
   aiUserRequestsPerHour?: number;
 };
@@ -108,12 +107,7 @@ function userKey(state: GateState, request: ModelRequest): string | null {
   return state.lanes[request.lane].countsForUser ? request.userId : null;
 }
 
-function leadMissing(deps: GateDeps): boolean {
-  return deps.config.safeguardLeadSlackIds.length === 0;
-}
-
 const disabled: Check = (state) => (state.deps.caller ? null : "disabled");
-const noLead: Check = (state) => (leadMissing(state.deps) ? "no_lead" : null);
 const tooLarge: Check = (_state, r) => (r.system.length + r.prompt.length > MAX_REQUEST_CHARS ? "too_large" : null);
 const overBudget: Check = (state, r, t) => (state.budget.remaining(new Date(t)) >= estimateTokens(r) ? null : "budget");
 const overUserLimit: Check = (state, r, t) => {
@@ -124,7 +118,7 @@ const overChannelLimit: Check = (state, r, t) => (state.windowFor("channel", r.l
 const overLaneLimit: Check = (state, r, t) => (state.windowFor("lane", r.lane)?.has(LANE_KEY, t) === false ? "lane_limit" : null);
 
 // In the order the header describes: the first refusal wins.
-const CHECKS: readonly Check[] = [disabled, noLead, tooLarge, overBudget, overUserLimit, overChannelLimit, overLaneLimit];
+const CHECKS: readonly Check[] = [disabled, tooLarge, overBudget, overUserLimit, overChannelLimit, overLaneLimit];
 
 function firstRefusal(state: GateState, request: ModelRequest, nowMs: number): ModelDenied | null {
   for (const check of CHECKS) {
@@ -159,7 +153,7 @@ async function send({ deps, budget }: GateState, caller: AnthropicCaller, reques
 export function createModelGate(deps: GateDeps): ModelGate {
   const state = createState(deps);
   return {
-    enabled: () => deps.caller !== null && !leadMissing(deps),
+    enabled: () => deps.caller !== null,
     tokensUsedToday: () => state.budget.used(new Date(deps.now())),
     async call(request) {
       const nowMs = deps.now();

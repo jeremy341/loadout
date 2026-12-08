@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { ConfigError, loadConfig } from "./config";
 
-const LEAD = "U0000000LEAD";
 const SUMMARY = "C0000000SUMM0";
 const PRIVATE = "G0000000PRIV1";
 const HELP = "C0000000HELP0";
@@ -11,7 +10,6 @@ const base = {
   SITE_BASE_URL: "https://site.example.test/",
   SERVICE_KEY_SLACK_BOT: "k".repeat(40),
   ANTHROPIC_API_KEY: "sk-test-key",
-  SAFEGUARD_LEAD_SLACK_IDS: LEAD,
 };
 
 function problemsOf(env: Record<string, string | undefined>): string[] {
@@ -39,9 +37,8 @@ describe("summary channels", () => {
     ]);
   });
 
-  test("needs the model key and a safeguarding lead when a channel is listed", () => {
+  test("needs the model key when a channel is listed", () => {
     expect(problemsOf({ ...base, ANTHROPIC_API_KEY: "", SUMMARY_CHANNEL_IDS: SUMMARY })).toEqual(["SUMMARY_CHANNEL_IDS needs ANTHROPIC_API_KEY"]);
-    expect(problemsOf({ ...base, SAFEGUARD_LEAD_SLACK_IDS: "", SUMMARY_CHANNEL_IDS: SUMMARY })).toEqual(["SUMMARY_CHANNEL_IDS needs SAFEGUARD_LEAD_SLACK_IDS"]);
   });
 
   test("is never the help channel", () => {
@@ -49,6 +46,6 @@ describe("summary channels", () => {
   });
 
   test("an empty list needs none of the above", () => {
-    expect(problemsOf({ ...base, ANTHROPIC_API_KEY: "", SAFEGUARD_LEAD_SLACK_IDS: "" })).toEqual([]);
+    expect(problemsOf({ ...base, ANTHROPIC_API_KEY: "" })).toEqual([]);
   });
 });

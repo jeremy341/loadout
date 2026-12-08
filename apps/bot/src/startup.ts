@@ -1,9 +1,8 @@
 // The steps of startup that index.ts runs: registering the desk and the optional modules, and shutting down cleanly.
 // Separate from index.ts, which starts the bot as soon as it is imported.
 // API: moduleKey(path), registerDesk(target), registerOptional(target, path, load), installShutdown(app, log),
-//      warnMissingSafeguardWording(config, log, wording?).
+//      installShutdown(app, log).
 import type { App } from "@slack/bolt";
-import { SAFEGUARD_REPLY } from "./modules/safety/safeguard";
 import type { BotModule, Ctx, Logger } from "./types";
 import { createDeskModule, registerModulesSafely, type ProductionServices } from "./wiring";
 
@@ -51,11 +50,6 @@ export async function registerOptional(
     log.error("module_load_failed", { module: key, errorName: errorName(error) });
     return [];
   }
-}
-
-// The screening listener always runs. Warn if it will fall back to the built-in private reply.
-export function warnMissingSafeguardWording(log: Logger, wording: string = SAFEGUARD_REPLY): void {
-  if (wording.trim() === "") log.warn("safeguard_wording_missing");
 }
 
 export function installShutdown(app: Pick<App, "stop">, log: Logger): void {

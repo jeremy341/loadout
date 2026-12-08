@@ -1,5 +1,5 @@
 // The daily summary's pipeline (W2.6), shared by the scheduled job and the two requests. In order: the read of the window (a failed page
-// stops it), the safeguarding screen (a flagged message is reported once to its author's route and left out of the model input), the
+// stops it), the neutral labels, the model input, the
 // neutral labels (from every author in the window, flagged ones too), one model call per part and a merge when there is more than one
 // part, then the checks on the bullets (no name, no label, the output filter). A bullet that fails a check fails the run.
 // It returns the bullets and what they cover. It never posts or stores anything: the caller decides. RunEnv has no Slack send on purpose.
@@ -7,9 +7,8 @@
 import { capText } from "../../ai/input";
 import type { ModelGate } from "../../contracts/model";
 import { NO_PUBLISHED_FACTS } from "../../contracts/facts";
-import type { FilterContext, FilterReply, Safeguard, Screen, ScreenKind } from "../../contracts/safety";
+import type { FilterContext, FilterReply } from "../../contracts/safety";
 import type { Logger } from "../../types";
-import { messageKey, type Seen } from "../safety/screening";
 import { labelPeople, mentionsKnownName, neutraliseText, type People } from "../recap/neutral";
 import { readWindow, type HistoryClient, type RawMessage } from "./reader";
 import { chunkLines, pickParts } from "./chunks";
@@ -24,9 +23,6 @@ export type RunEnv = {
   client: HistoryClient;
   // A person's display name, or null when Slack has none. It throws when Slack cannot say, and the run then fails.
   names(userId: string): Promise<string | null>;
-  screen: Screen;
-  safeguard: Safeguard;
-  seen: Seen;
   filter: FilterReply;
 };
 
@@ -59,13 +55,12 @@ export async function draftSummary(env: RunEnv, request: RunRequest): Promise<Dr
 
 type Prepared = { people: People; lines: string[]; parts: string[][]; sampled: boolean; capped: boolean };
 
-// Reads the window, screens it, labels it and cuts it into the parts the model will read.
+// Reads the window, labels it and cuts it into the parts the model will read.
 async function prepare(env: RunEnv, request: RunRequest): Promise<Step<Prepared>> {
   const read = await readWindow(env.client, { channel: request.channel, oldestMs: request.oldestMs, latestMs: request.latestMs, skipTs: request.skipTs, botName: env.botName });
   if (!read) return stop("read");
   if (read.messages.length === 0) return stop("empty");
-  const kept = await screenAndReport(env, request.channel, read.messages);
-  if (kept.length === 0) return stop("empty");
+  const kept = read.messages;
   const people = await labelled(env, read.messages);
   if (!people) return stop("names");
   const lines = kept.map((message) => labelLine(message, people));
@@ -144,30 +139,6 @@ function filterContext(env: RunEnv, sourceLines: readonly string[]): FilterConte
 function withNote(bullets: readonly string[], partial: boolean): string[] {
   if (!partial) return bullets.slice(0, BULLETS_MAX);
   return [...bullets.slice(0, BULLETS_MAX - 1), SUMMARY_NOTE];
-}
-
-// Each flagged message is reported once to its author's route, and left out. Returns the messages that were not flagged.
-async function screenAndReport(env: RunEnv, channel: string, messages: readonly RawMessage[]): Promise<RawMessage[]> {
-  const kept: RawMessage[] = [];
-  let flagged = 0;
-  for (const message of messages) {
-    const result = env.screen(message.text ?? "");
-    if (result.hit) {
-      flagged += 1;
-      await reportOnce(env, channel, message, result.kind);
-    } else {
-      kept.push(message);
-    }
-  }
-  if (flagged > 0) env.log.info("summary.flagged", { count: flagged });
-  return kept;
-}
-
-async function reportOnce(env: RunEnv, channel: string, message: RawMessage, kind: ScreenKind): Promise<void> {
-  const key = messageKey(channel, message.ts);
-  if (env.seen.has(key)) return;
-  env.seen.add(key);
-  await env.safeguard.handle({ userId: message.user ?? "", channelId: channel, messageTs: message.ts, dm: false, kind });
 }
 
 // Names are looked up a few at a time. A name Slack will not give fails the run, so no unchecked name reaches the labels.

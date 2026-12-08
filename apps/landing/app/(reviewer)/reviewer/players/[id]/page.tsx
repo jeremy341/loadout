@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { requirePage } from "@/reviewer-dash/lib/guard";
 import { banIsActive, getPlayer, listReportsAgainst } from "@/reviewer-dash/lib/db";
 import { creditFor } from "@/lib/platform/review";
+import { impersonationEnabled } from "@/lib/platform/impersonation";
 import { banLength } from "@/reviewer-dash/lib/sample/moderation-data";
 import { isSafeUrl } from "@/reviewer-dash/lib/safeUrl";
 import { ImpersonateCard } from "./ImpersonateCard";
@@ -153,7 +154,7 @@ export default async function PlayerPage({
                 <EditInfoForm userId={user.id} displayName={user.display_name} email={user.email ?? ""} />
               )}
             </Card>
-            <ImpersonateCard playerId={user.id} name={user.display_name} />
+            {impersonationEnabled() && <ImpersonateCard playerId={user.id} name={user.display_name} />}
             <Card>
               <CardHeader title="Danger zone" icon="delete" />
               {live ? (

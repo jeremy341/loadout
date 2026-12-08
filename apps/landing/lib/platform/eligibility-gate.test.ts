@@ -1,0 +1,79 @@
+import { afterAll, beforeEach, describe, expect, mock, test } from "bun:test";
+
+type Person = { email: string; verificationStatus: string | null };
+let person: Person | null = null;
+const findUnique = mock(async () => person);
+const fakeDb = { person: { findUnique } };
+const savedAdmissionRequired = process.env.LOADOUT_ADMISSION_REQUIRED;
+const savedPilotEmails = process.env.LOADOUT_PILOT_COHORT_EMAILS;
+
+const realDb = await import("./db");
+mock.module("./db", () => ({ ...realDb, db: () => fakeDb as never }));
+const realLocalAccounts = await import("./local-accounts");
+mock.module("./local-accounts", () => ({ ...realLocalAccounts, localTestAccountsEnabled: () => false }));
+afterAll(() => {
+  mock.restore();
+  if (savedAdmissionRequired === undefined) delete process.env.LOADOUT_ADMISSION_REQUIRED;
+  else process.env.LOADOUT_ADMISSION_REQUIRED = savedAdmissionRequired;
+  if (savedPilotEmails === undefined) delete process.env.LOADOUT_PILOT_COHORT_EMAILS;
+  else process.env.LOADOUT_PILOT_COHORT_EMAILS = savedPilotEmails;
+});
+
+const { admissionRefusal, eligibilityFor, eligibilityRefusal } = await import("./eligibility-gate");
+const viewer = { id: "person-1", email: "builder@example.test" };
+
+beforeEach(() => {
+  delete process.env.LOADOUT_ADMISSION_REQUIRED;
+  delete process.env.LOADOUT_PILOT_COHORT_EMAILS;
+  person = { email: viewer.email, verificationStatus: "verified" };
+});
+
+describe("participant admission", () => {
+  test("the admission gate is off when unset", async () => {
+    person = { email: viewer.email, verificationStatus: "pending" };
+    expect(await eligibilityFor(viewer)).toBe("unverified");
+  });
+
+  test("the new admission refusal is off by default while existing verification refusal remains", async () => {
+    person = { email: viewer.email, verificationStatus: "pending" };
+    expect(await admissionRefusal(viewer)).toBeNull();
+    expect((await eligibilityRefusal(viewer))?.toLowerCase()).toContain("hack club auth has not verified");
+  });
+
+  test("the admission gate denies an unverified person with a clear state", async () => {
+    process.env.LOADOUT_ADMISSION_REQUIRED = "true";
+    person = { email: viewer.email, verificationStatus: "pending" };
+    expect(await eligibilityFor(viewer)).toBe("not_admitted");
+    expect((await eligibilityRefusal(viewer))?.toLowerCase()).toContain("not admitted yet");
+    expect((await admissionRefusal(viewer))?.toLowerCase()).toContain("not admitted yet");
+  });
+
+  test("the admission gate allows a verified person when no cohort list is configured", async () => {
+    process.env.LOADOUT_ADMISSION_REQUIRED = "true";
+    expect(await eligibilityFor(viewer)).toBe("ok");
+  });
+
+  test("the configured cohort list matches email case and surrounding whitespace", async () => {
+    process.env.LOADOUT_ADMISSION_REQUIRED = "true";
+    process.env.LOADOUT_PILOT_COHORT_EMAILS = "OTHER@example.test, BUILDER@example.test ";
+    person = { email: " Builder@Example.Test ", verificationStatus: "verified" };
+    expect(await eligibilityFor(viewer)).toBe("ok");
+  });
+
+  test("the admission gate denies a verified person outside the configured cohort", async () => {
+    process.env.LOADOUT_ADMISSION_REQUIRED = "true";
+    process.env.LOADOUT_PILOT_COHORT_EMAILS = "other@example.test";
+    expect(await eligibilityFor(viewer)).toBe("not_admitted");
+  });
+
+  test("a configured list with no usable addresses admits nobody", async () => {
+    process.env.LOADOUT_ADMISSION_REQUIRED = "true";
+    process.env.LOADOUT_PILOT_COHORT_EMAILS = ", ,";
+    expect(await eligibilityFor(viewer)).toBe("not_admitted");
+  });
+
+  test("the gate turns on only for the explicit true value", async () => {
+    process.env.LOADOUT_ADMISSION_REQUIRED = "1";
+    expect(await eligibilityFor(viewer)).toBe("ok");
+  });
+});

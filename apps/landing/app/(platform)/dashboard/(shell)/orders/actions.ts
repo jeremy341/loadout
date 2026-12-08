@@ -6,15 +6,18 @@
 import { revalidatePath } from "next/cache";
 import type { FormState } from "@/lib/platform/actions";
 import { db } from "@/lib/platform/db";
+import { admissionRefusal } from "@/lib/platform/eligibility-gate";
 import { cancelOrder } from "@/lib/platform/orders-data";
-import { requireViewer } from "@/lib/platform/session";
+import { requireWritableViewer } from "@/lib/platform/session";
 import { shopOrderingOn } from "@/lib/platform/shop-ordering";
 import { unsaveItem } from "@/lib/platform/wishlist-data";
 
 const text = (value: FormDataEntryValue | null) => (typeof value === "string" ? value.trim() : "");
 
 export async function cancelOrderAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  const viewer = await requireViewer();
+  const viewer = await requireWritableViewer();
+  const notAdmitted = await admissionRefusal(viewer);
+  if (notAdmitted) return { status: "error", message: notAdmitted };
   if (!(await shopOrderingOn())) return { status: "error", message: "Orders cannot be changed yet." };
   const number = text(formData.get("number")).toUpperCase();
   if (!/^LO-\d+$/.test(number)) return { status: "error", message: "That order does not exist." };
@@ -29,7 +32,7 @@ export async function cancelOrderAction(_prev: FormState, formData: FormData): P
 }
 
 export async function removeSavedAction(formData: FormData): Promise<void> {
-  const viewer = await requireViewer();
+  const viewer = await requireWritableViewer();
   if (!(await shopOrderingOn())) return;
   const itemId = text(formData.get("itemId"));
   if (itemId === "") return;

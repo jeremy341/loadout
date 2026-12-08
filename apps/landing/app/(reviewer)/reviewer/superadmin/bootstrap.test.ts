@@ -5,9 +5,13 @@ import { bootstrapDecision, bootstrapSecret, grantAdmin, mayBootstrap, secretMat
 
 const SECRET = "correct-horse-battery-staple";
 const signedIn = { id: "p1", hcaId: "hca_123" };
-const envWith = (value: string) => ({ LOADOUT_SUPERADMIN_BOOTSTRAP_SECRET: value }) as unknown as NodeJS.ProcessEnv;
+const envWith = (value: string) => ({ LOADOUT_IMPERSONATION_ENABLED: "1", LOADOUT_SUPERADMIN_BOOTSTRAP_SECRET: value }) as unknown as NodeJS.ProcessEnv;
 
 describe("bootstrapSecret (the environment switch)", () => {
+  test("the bootstrap stays hidden unless impersonation is explicitly enabled", () => {
+    expect(bootstrapSecret({ NODE_ENV: "production", LOADOUT_SUPERADMIN_BOOTSTRAP_SECRET: SECRET })).toBeNull();
+  });
+
   test("unset, empty and blank all mean the page does not exist", () => {
     expect(bootstrapSecret({})).toBeNull();
     expect(bootstrapSecret(envWith(""))).toBeNull();

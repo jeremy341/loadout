@@ -56,7 +56,11 @@ export async function consumeAttempt(
 
 const FETCH_TIMEOUT_MS = 10_000;
 
-export async function exchangeCode(config: HcaConfig, code: string): Promise<{ accessToken: string } | { error: SignInError }> {
+export async function exchangeCode(
+  config: HcaConfig,
+  code: string,
+  codeVerifier?: string,
+): Promise<{ accessToken: string } | { error: SignInError }> {
   try {
     const response = await fetch(`${config.baseUrl}/oauth/token`, {
       method: "POST",
@@ -69,6 +73,7 @@ export async function exchangeCode(config: HcaConfig, code: string): Promise<{ a
         redirect_uri: config.redirectUri,
         code,
         grant_type: "authorization_code",
+        ...(codeVerifier ? { code_verifier: codeVerifier } : {}),
       }).toString(),
     });
     if (!response.ok) {
@@ -82,8 +87,8 @@ export async function exchangeCode(config: HcaConfig, code: string): Promise<{ a
     return typeof json.access_token === "string" && json.access_token
       ? { accessToken: json.access_token }
       : { error: "token_failed" };
-  } catch (error) {
-    console.warn("hca token exchange failed", error instanceof Error ? error.name : "unknown");
+  } catch {
+    console.warn("hca token exchange failed");
     return { error: "token_failed" };
   }
 }
@@ -118,7 +123,7 @@ async function refreshAvatar(personId: string, slackId: string | null): Promise<
   }
 }
 
-// Finds, links or creates the Person for an identity and stores birthday and verification status as HCA gave them.
+// Finds, links or creates the Person for an identity and stores verification status as HCA gave it.
 // Returns the person id, or an error code. A banned person is refused here, as everywhere else. The read, the decision, the
 // conditional write and the final ban check all run in one transaction, so a concurrent sign-in or a ban cannot slip between them.
 export async function bindIdentity(identity: HcaIdentity, now = new Date()): Promise<{ personId: string } | { error: SignInError }> {
@@ -140,7 +145,6 @@ export async function bindIdentity(identity: HcaIdentity, now = new Date()): Pro
         return { error: "owner_email_unverified" };
       }
       const synced = {
-        birthday: identity.birthday,
         verificationStatus: identity.verificationStatus,
         hcaSyncedAt: now,
       };

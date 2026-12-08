@@ -9,9 +9,10 @@
 import { revalidatePath } from "next/cache";
 import type { FormState } from "./actions";
 import { db } from "./db";
+import { admissionRefusal } from "./eligibility-gate";
 import { listEquipped, progressFor } from "./expedition-data";
 import { approvedHoursFromMinutes, canEquipExpedition, isDone, missionById, MISSIONS, stepsDone, type Mission } from "./expeditions";
-import { requireViewer } from "./session";
+import { requireWritableViewer } from "./session";
 
 const text = (value: FormDataEntryValue | null): string => (typeof value === "string" ? value : "");
 const NOT_FOUND = "That project was not found.";
@@ -23,7 +24,9 @@ function refresh(projectId: string, expeditionId: string) {
 }
 
 export async function equipExpedition(_prev: FormState, formData: FormData): Promise<FormState> {
-  const viewer = await requireViewer();
+  const viewer = await requireWritableViewer();
+  const notAdmitted = await admissionRefusal(viewer);
+  if (notAdmitted) return { status: "error", message: notAdmitted };
   const projectId = text(formData.get("projectId"));
   const expeditionId = text(formData.get("expeditionId"));
   const mission = missionById(expeditionId);
@@ -48,7 +51,9 @@ export async function equipExpedition(_prev: FormState, formData: FormData): Pro
 }
 
 export async function unequipExpedition(_prev: FormState, formData: FormData): Promise<FormState> {
-  const viewer = await requireViewer();
+  const viewer = await requireWritableViewer();
+  const notAdmitted = await admissionRefusal(viewer);
+  if (notAdmitted) return { status: "error", message: notAdmitted };
   const projectId = text(formData.get("projectId"));
   const expeditionId = text(formData.get("expeditionId"));
   const mission = missionById(expeditionId);
@@ -67,7 +72,7 @@ export type ExpeditionPanel = { track: string | null; current: PanelCurrent[]; o
 
 // What the Toolbelt tab shows for one project: the expedition on it and the ones in its track that could be equipped.
 export async function loadExpeditionPanel(projectId: string): Promise<ExpeditionPanel> {
-  const viewer = await requireViewer();
+  const viewer = await requireWritableViewer();
   const project = await db().project.findFirst({ where: { id: projectId, ownerId: viewer.id }, select: { id: true, ownerId: true, track: true, approvedMinutes: true } });
   if (!project) return null;
   const rows = await listEquipped(viewer.id);

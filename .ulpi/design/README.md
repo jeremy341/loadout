@@ -29,6 +29,7 @@ Separate public-site files:
 
 ## Participant platform: shell, navigation and foundation
 
+- [`impersonation-safety.md`](impersonation-safety.md): persistent staff-impersonation warning, read-only status, and end action.
 - [Participant workbench paper sheets](boxed-paper-ui.md) — owner decision, 3 December 2026.
 - [`projects-zine-layout.md`](projects-zine-layout.md): 3 December 2026: page structure and layout of the Projects area (list, project page and tabs, public view, track page, wizard, ship page, journal writer) on the zine classes.
 - [`zine-theme.md`](zine-theme.md): 3 December 2026 — the Field Zine theme: page background, type, ornaments and page recipes from the sponsor zine. The values are in [the theme document](../../docs/design/system/ui-theme.md). Lets page layout follow those recipes, which `boxed-paper-ui.md` did not.
@@ -107,7 +108,9 @@ Read `reviewer-pixl-port.md` first for look, layout and page structure. The othe
 | `workbench-discover.md` | the Explore, Ideas, Community and Review Queue parts of earlier participant briefs (`community.md`, `stardance-layout.md`, `dashboard-minimal-pass.md`) | 27 Nov 2026 workbench stage: discover pages on the shared primitives; Community hub is a card grid |
 | `workbench-projects.md` | the Projects list, owner project page (Journal, Toolbelt, Settings), project cards, stage strip, track pages and level strip in `projects-empty-state.md`, `project-column` and the earlier participant briefs | 27 Nov 2026 workbench stage 4 (projects): primitives, one feature stylesheet each, the Now line (P2a), the first-empty Projects state |
 | `workbench-flows.md` | the lock-in sweep and hatching in the wizard, Ship as a project tab dialog, the journal writer and sign-in inside or beside the shell | 27 Nov 2026 workbench stage P1c and P1d; focus-shell tasks with a back control, one primary action and field errors |
+| `hca-sign-in-hardening.md` | Hack Club Auth sign-in availability and callback error states | 8 Dec 2026 scoped implementation brief; preserves the existing focus frame and shared primitives |
 | `review-queue-pixl.md` | the quiet pipeline summary under the Review Queue search | 29 Nov 2026 pipeline panel after Pixl's queue page |
 
 The design system ([`docs/design/system/design-system.md`](../../docs/design/system/design-system.md)) and the asset catalog ([`docs/design/asset-catalog.md`](../../docs/design/asset-catalog.md)) remain the current visual references.
+- [`pilot-admission-state.md`](pilot-admission-state.md): scoped Account eligibility and participant-write admission state; preserves the existing Field Zine layout.
 - [`zine-shop-account.md`](zine-shop-account.md): 3 December 2026: page structure and layout of the Shop, orders, expeditions and account pages (ledger, profile, settings, notifications, referrals) on the zine classes.

@@ -105,22 +105,24 @@ describe("ships snapshot", () => {
 });
 
 describe("erasure requests", () => {
-  test("scheduled seven days after the request", () => {
-    expect(ERASURE_DELAY_MS).toBe(7 * DAY);
-    expect(erasureScheduledFor(now).getTime()).toBe(now.getTime() + 7 * DAY);
+  test("scheduled fourteen days after the request by default", () => {
+    expect(ERASURE_DELAY_MS).toBe(14 * DAY);
+    expect(erasureScheduledFor(now).getTime()).toBe(now.getTime() + 14 * DAY);
   });
   test("due once the scheduled time has passed while still requested", () => {
     const scheduledFor = erasureScheduledFor(now);
-    expect(isErasureDue({ status: "requested", scheduledFor }, scheduledFor)).toBe(true);
-    expect(isErasureDue({ status: "requested", scheduledFor }, new Date(scheduledFor.getTime() - 1))).toBe(false);
-    expect(isErasureDue({ status: "cancelled", scheduledFor }, new Date(scheduledFor.getTime() + DAY))).toBe(false);
-    expect(isErasureDue({ status: "done", scheduledFor }, new Date(scheduledFor.getTime() + DAY))).toBe(false);
+    const request = { requestedAt: now, scheduledFor };
+    expect(isErasureDue({ ...request, status: "requested" }, scheduledFor)).toBe(true);
+    expect(isErasureDue({ ...request, status: "requested" }, new Date(scheduledFor.getTime() - 1))).toBe(false);
+    expect(isErasureDue({ ...request, status: "cancelled" }, new Date(scheduledFor.getTime() + DAY))).toBe(false);
+    expect(isErasureDue({ ...request, status: "done" }, new Date(scheduledFor.getTime() + DAY))).toBe(false);
   });
   test("cancel only while scheduled and not yet due", () => {
     const scheduledFor = erasureScheduledFor(now);
-    expect(canCancelErasure({ status: "requested", scheduledFor }, new Date(now.getTime() + DAY))).toBe(true);
-    expect(canCancelErasure({ status: "requested", scheduledFor }, scheduledFor)).toBe(false);
-    expect(canCancelErasure({ status: "cancelled", scheduledFor }, now)).toBe(false);
+    const request = { requestedAt: now, scheduledFor };
+    expect(canCancelErasure({ ...request, status: "requested" }, new Date(now.getTime() + DAY))).toBe(true);
+    expect(canCancelErasure({ ...request, status: "requested" }, scheduledFor)).toBe(false);
+    expect(canCancelErasure({ ...request, status: "cancelled" }, now)).toBe(false);
   });
 });
 

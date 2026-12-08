@@ -1,6 +1,8 @@
 import { afterAll, beforeEach, describe, expect, mock, test } from "bun:test";
+import * as realReact from "react";
 import * as realSession from "@/lib/platform/session";
 import * as realAudit from "./audit";
+import { peopleStore } from "./sample/people-data";
 
 // The guards decide access through the session, and write an audit row named after the action/route they wrap. Those three
 // edges are mocked so the tests can drive allow / wrong-role / no-session without a request or a database. The real exports
@@ -22,12 +24,16 @@ mock.module("@/lib/platform/session", () => ({
   readViewer: async () => viewer,
   ownerEmails: () => owners,
 }));
+mock.module("react", () => ({
+  ...realReact,
+  cache: <T extends (...args: never[]) => unknown>(fn: T): T => fn,
+}));
 mock.module("./audit", () => ({ ...realAudit, audit }));
 mock.module("next/navigation", () => ({ notFound, redirect }));
 
 afterAll(() => mock.restore());
 
-const { guardedAction, guardedRoute } = await import("./guard");
+const { guardedAction, guardedRoute, ownerSlackIds, requirePage } = await import("./guard");
 
 const person = (email: string, roles: string[] = []) => ({ id: "p1", email, displayName: "Test Person", roles, access: null });
 
@@ -103,4 +109,58 @@ describe("guardedRoute audit", () => {
     expect(audit).toHaveBeenCalledTimes(1);
     expect(audit.mock.calls[0][0]).toMatchObject({ action: "api.secret", result: "denied", actorType: "anonymous" });
   });
+});
+
+describe("production staff revocation", () => {
+  async function withStaleSampleGrant(run: () => Promise<void>): Promise<void> {
+    const oldNodeEnv = process.env.NODE_ENV;
+    const oldSampleFlag = process.env.LOADOUT_SAMPLE_STAFF;
+    const oldLog = peopleStore.log.slice();
+    process.env.NODE_ENV = "production";
+    delete process.env.LOADOUT_SAMPLE_STAFF;
+    peopleStore.log.unshift({
+      id: 900001,
+      source: "audit",
+      slack_id: "tamsin",
+      person_key: "reviewer@loadout.test",
+      name: "Reviewer",
+      action: "added",
+      before: [],
+      after: ["review"],
+      actor: "owner",
+      reason: "Prior worker grant",
+      created_at: new Date().toISOString(),
+    });
+    viewer = person("reviewer@loadout.test", []);
+    try {
+      await run();
+    } finally {
+      peopleStore.log.splice(0, peopleStore.log.length, ...oldLog);
+      if (oldNodeEnv === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = oldNodeEnv;
+      if (oldSampleFlag === undefined) delete process.env.LOADOUT_SAMPLE_STAFF;
+      else process.env.LOADOUT_SAMPLE_STAFF = oldSampleFlag;
+    }
+  }
+
+  test("a revoked DB viewer cannot use a stale worker grant for a server action", async () => {
+    await withStaleSampleGrant(async () => {
+      const handler = mock(async () => "ran");
+      const action = guardedAction("review.after-revoke", "reviewer", handler);
+
+      await expect(action()).rejects.toThrow("NOT_FOUND");
+      expect(handler).not.toHaveBeenCalled();
+    });
+  });
+
+  test("a revoked DB viewer cannot use a stale worker grant for a page load", async () => {
+    await withStaleSampleGrant(async () => {
+      await expect(requirePage("reviewer")).rejects.toThrow("NOT_FOUND");
+    });
+  });
+});
+
+test("the owner bootstrap list comes only from configured owner emails", () => {
+  owners = ["owner@example.test"];
+  expect(ownerSlackIds()).toEqual(["owner"]);
 });

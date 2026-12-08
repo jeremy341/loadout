@@ -15,9 +15,9 @@ test("sign-in page shows the not-connected block when the app keys are missing",
   test.skip(await serverHasAuthKeys(request), "the running server has the Hack Club Auth app keys");
   await page.goto("/dashboard/sign-in");
   await expect(page.getByRole("heading", { level: 1, name: "Sign in" })).toBeVisible({ timeout: 30000 });
-  const block = page.getByRole("group", { name: /Sign in with Hack Club Auth, Not connected/ });
+  const block = page.getByRole("group", { name: /Sign in with Hack Club Auth, Not configured/ });
   await expect(block).toBeVisible();
-  await expect(block.getByText("Not set up yet. The Hack Club Auth app is not configured on this server.")).toBeVisible();
+  await expect(block.getByText("Sign-in is not configured on this server yet.")).toBeVisible();
   await expect(block.getByRole("button", { name: "Sign in with Hack Club Auth" })).toBeDisabled();
 });
 

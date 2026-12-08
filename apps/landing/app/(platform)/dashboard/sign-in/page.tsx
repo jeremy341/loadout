@@ -18,7 +18,7 @@ export const metadata: Metadata = {
 
 // Public: this route sits outside the shell, so it never needs a signed-in builder.
 export default async function SignInPage({ searchParams }: { searchParams: Promise<{ error?: string | string[] }> }) {
-  const configured = hcaConfig() !== null;
+  const configured = hcaConfig() !== null && databaseConfigured();
   const { error } = await searchParams;
   const code = Array.isArray(error) ? error[0] : error;
   const message = isSignInError(code) ? SIGN_IN_ERROR_MESSAGES[code] : null;
@@ -52,8 +52,8 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
       ) : (
         <ConnectionPlaceholder
           name="Sign in with Hack Club Auth"
-          status="Not connected"
-          reason="Not set up yet. The Hack Club Auth app is not configured on this server."
+          status="Not configured"
+          reason="Sign-in is not configured on this server yet."
         >
           <Button variant="primary" size="lg" disabled>
             Sign in with Hack Club Auth

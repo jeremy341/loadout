@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { ageOn, eligibilityMessage, eligibilityState, isUnder19 } from "./eligibility";
+import { ageOn, eligibilityMessage, eligibilityState, isEligibleAge } from "./eligibility";
 
 const d = (s: string) => new Date(`${s}T00:00:00Z`);
 
@@ -18,13 +18,29 @@ describe("ageOn", () => {
   });
 });
 
-describe("isUnder19", () => {
+describe("isEligibleAge", () => {
   test("the day before the 19th birthday is under, the day itself is not", () => {
-    expect(isUnder19(d("2007-11-17"), d("2026-11-16"))).toBe(true);
-    expect(isUnder19(d("2007-11-16"), d("2026-11-16"))).toBe(false);
+    expect(isEligibleAge(d("2007-11-17"), d("2026-11-16"))).toBe(true);
+    expect(isEligibleAge(d("2007-11-16"), d("2026-11-16"))).toBe(false);
   });
   test("a future birthday is not under 19", () => {
-    expect(isUnder19(d("2030-01-01"), d("2026-11-16"))).toBe(false);
+    expect(isEligibleAge(d("2030-01-01"), d("2026-11-16"))).toBe(false);
+  });
+  test("accepts ages 13 through 18 and excludes ages 12 and 19", () => {
+    expect(isEligibleAge(d("2013-06-15"), d("2026-06-14"))).toBe(false);
+    expect(isEligibleAge(d("2013-06-14"), d("2026-06-14"))).toBe(true);
+    expect(isEligibleAge(d("2008-06-14"), d("2026-06-14"))).toBe(true);
+    expect(isEligibleAge(d("2007-06-14"), d("2026-06-14"))).toBe(false);
+  });
+  test("eligibility changes on the birthday, including leap-day birthdays", () => {
+    expect(isEligibleAge(d("2013-06-15"), d("2026-06-14"))).toBe(false);
+    expect(isEligibleAge(d("2013-06-15"), d("2026-06-15"))).toBe(true);
+    expect(isEligibleAge(d("2007-11-17"), d("2026-11-16"))).toBe(true);
+    expect(isEligibleAge(d("2007-11-17"), d("2026-11-17"))).toBe(false);
+    expect(isEligibleAge(d("2008-02-29"), d("2021-02-28"))).toBe(false);
+    expect(isEligibleAge(d("2008-02-29"), d("2021-03-01"))).toBe(true);
+    expect(isEligibleAge(d("2008-02-29"), d("2027-02-28"))).toBe(true);
+    expect(isEligibleAge(d("2008-02-29"), d("2027-03-01"))).toBe(false);
   });
 });
 

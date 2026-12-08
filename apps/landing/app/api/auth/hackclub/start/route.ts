@@ -2,7 +2,16 @@ import { NextResponse } from "next/server";
 import { clientIp, UNKNOWN_IP } from "@/lib/platform/client-ip";
 import { databaseConfigured } from "@/lib/platform/db";
 import { startAttempt } from "@/lib/platform/hca-actions";
-import { buildAuthorizeUrl, hcaConfig, NONCE_COOKIE, SIGN_IN_PATH, signInErrorPath } from "@/lib/platform/hca";
+import {
+  buildAuthorizeUrl,
+  hcaConfig,
+  newRandom,
+  NONCE_COOKIE,
+  PKCE_COOKIE,
+  pkceChallenge,
+  SIGN_IN_PATH,
+  signInErrorPath,
+} from "@/lib/platform/hca";
 import { publicUrl } from "@/lib/platform/public-origin";
 import { hasPlatformUnlock } from "@/lib/platform/platform-gate";
 import { checkLimit, rateLimitHeaders } from "@/lib/platform/rate-limit-db";
@@ -20,8 +29,8 @@ export async function GET(request: Request) {
   // A direct call to this route must not skip the shared-password step shown on the sign-in page.
   if (!(await hasPlatformUnlock())) return NextResponse.redirect(publicUrl(request, SIGN_IN_PATH), 303);
   const config = hcaConfig();
-  if (!config) return NextResponse.redirect(publicUrl(request, SIGN_IN_PATH), 303);
-  if (!databaseConfigured()) return NextResponse.redirect(publicUrl(request, signInErrorPath("server_error")), 303);
+  if (!config) return NextResponse.redirect(publicUrl(request, signInErrorPath("not_configured")), 303);
+  if (!databaseConfigured()) return NextResponse.redirect(publicUrl(request, signInErrorPath("not_configured")), 303);
   try {
     const ip = clientIp(request);
     const limit = await checkLimit({ key: `hca-start:${ip}:minute`, ...(ip === UNKNOWN_IP ? SHARED_PER_MINUTE : START_PER_MINUTE) });
@@ -32,7 +41,10 @@ export async function GET(request: Request) {
       });
     }
     const { state, nonce, expiresAt } = await startAttempt();
-    const response = NextResponse.redirect(buildAuthorizeUrl(config, state), 303);
+    const verifier = config.pkceEnabled ? newRandom() : null;
+    const security = verifier ? { nonce, codeChallenge: pkceChallenge(verifier) } : undefined;
+    const response = NextResponse.redirect(buildAuthorizeUrl(config, state, security), 303);
+    response.headers.set("Cache-Control", "no-store");
     response.cookies.set(NONCE_COOKIE, nonce, {
       httpOnly: true,
       sameSite: "lax",
@@ -40,9 +52,18 @@ export async function GET(request: Request) {
       path: "/api/auth/hackclub",
       expires: expiresAt,
     });
+    if (verifier) {
+      response.cookies.set(PKCE_COOKIE, verifier, {
+        httpOnly: true,
+        sameSite: "lax",
+        secure: process.env.NODE_ENV === "production",
+        path: "/api/auth/hackclub/callback",
+        expires: expiresAt,
+      });
+    }
     return response;
-  } catch (error) {
-    console.error("hca sign-in start failed", error instanceof Error ? error.name : "unknown");
+  } catch {
+    console.error("hca sign-in start failed");
     return NextResponse.redirect(publicUrl(request, signInErrorPath("server_error")), 303);
   }
 }

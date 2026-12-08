@@ -1,204 +1,173 @@
-// Pixl reads Hackatime (coding time) and Lapse (timelapses) over the network. LOADOUT sends no request: the report is built from
-// the sample ship's evidence (lib/platform/review.ts), so the Hackatime tab is filled with sample numbers and nothing is fetched.
-// The types are Pixl's, copied from lib/hackatime.ts.
+import { db } from "@/lib/platform/db";
+import { addDays, dayKey, HISTORY_DAYS, MEDIAN_DAYS } from "@/lib/platform/hackatime/rules";
 import { REVIEW_SHIPS, type ReviewShip } from "@/lib/platform/review";
+import { buildHackatimeReport, buildLapseEvidence, emptyHackatimeReport, sampleHackatimeReport, type HackatimeLinkRow, type HackatimePersonReport, type HackatimeProjectRow, type HackatimeHoursRow, type HackatimeReport, type LapseEvidence } from "./hackatimeEvidence";
+import { isRealReviewId, reviewerSamplesOn } from "./reviewerSamples";
 import { slackIdFor } from "./sample/index";
-import type { Commit } from "./commits";
-import type { ShippedProject } from "./db";
 
-export interface Span {
-  start: number;
-  end: number;
-}
+export type { HackatimePersonReport, HackatimeReport, LapseEvidence } from "./hackatimeEvidence";
 
-export interface TrustFactor {
-  level: string;
-  value: number;
-}
-
-export interface HackatimeBreakdown {
-  name: string;
-  seconds: number;
-  text: string;
-  percent: number;
-  color?: string;
-}
-
-export interface LapseTimelapse {
-  id: string;
-  name: string;
-  playbackUrl: string | null;
-  thumbnailUrl: string | null;
-  duration: number;
-}
-
-export interface HackatimeProjectReport {
-  name: string;
-  seconds: number;
-  text: string;
-  percent: number;
-  linked: boolean;
-  sessions: number;
-  firstActivity: number | null;
-  lastActivity: number | null;
-  /** Lapse timelapse videos of this project's coding sessions, if any. */
-  lapses: LapseTimelapse[];
-}
-
-export interface HackatimeReport {
-  ok: boolean;
-  /** Hackatime's own numeric user id. Empty when unavailable. */
-  hackatimeUserId: string;
-  totalSeconds: number;
-  humanReadableTotal: string;
-  dailyAverageSeconds: number;
-  rangeStart: string | null;
-  rangeEnd: string | null;
-  languages: HackatimeBreakdown[];
-  languagesScoped: boolean;
-  editors: HackatimeBreakdown[];
-  operatingSystems: HackatimeBreakdown[];
-  machines: HackatimeBreakdown[];
-  projects: HackatimeProjectReport[];
-}
-
-/** One contributor's Hackatime report. Collaborators track on their own account, so a multi-person ship has one per person. */
-export interface HackatimePersonReport {
+export type HackatimeContributor = {
   userId: string;
-  report: HackatimeReport;
-}
-
-function fmtSeconds(s: number): string {
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  return h > 0 ? `${h}h ${m}m` : `${m}m`;
-}
-
-const unavailable: HackatimeReport = {
-  ok: false,
-  hackatimeUserId: "",
-  totalSeconds: 0,
-  humanReadableTotal: "0m",
-  dailyAverageSeconds: 0,
-  rangeStart: null,
-  rangeEnd: null,
-  languages: [],
-  languagesScoped: false,
-  editors: [],
-  operatingSystems: [],
-  machines: [],
-  projects: [],
+  name?: string;
+  sampleIdentity?: string | null;
+  sampleProjectNames?: string[];
 };
 
-// The sample ship this builder's linked projects belong to.
-function shipFor(slackId: string | null | undefined, projects: string[]): ReviewShip | null {
-  if (!slackId) return null;
+export type HackatimeReadOptions = {
+  env?: NodeJS.ProcessEnv;
+  now?: Date;
+};
+
+function sampleShipFor(identity: string | null | undefined, names: string[]): ReviewShip | null {
+  if (!identity) return null;
   return (
     REVIEW_SHIPS.find((ship) => {
-      const mine = slackIdFor(ship.builder) === slackId || (ship.collaborators ?? []).some((mate) => slackIdFor(mate.handle) === slackId);
-      if (!mine) return false;
-      if (ship.evidence.source !== "hackatime") return ship.evidence.source === "lapse" && projects.length === 0;
-      return projects.length === 0 || ship.evidence.projects.some((item) => projects.includes(item.name));
+      const belongsToPerson =
+        slackIdFor(ship.builder) === identity ||
+        (ship.collaborators ?? []).some((collaborator) => slackIdFor(collaborator.handle) === identity);
+      if (!belongsToPerson || ship.evidence.source !== "hackatime") return false;
+      return names.length === 0 || ship.evidence.projects.some((project) => names.includes(project.name));
     }) ?? null
   );
 }
 
-export async function fetchUserSpans(slackId: string | null | undefined, token: string | null, projects: string[]): Promise<Span[] | null> {
-  void slackId;
-  void token;
-  void projects;
-  return null;
+function sampleReportFor(identity: string | null | undefined, names: string[], env: NodeJS.ProcessEnv): HackatimeReport {
+  if (!reviewerSamplesOn(env)) return emptyHackatimeReport();
+  const ship = sampleShipFor(identity, names);
+  if (!ship || ship.evidence.source !== "hackatime") return emptyHackatimeReport(true);
+  return sampleHackatimeReport(ship.evidence.projects, env);
 }
 
-export async function fetchTrackedSecondsSince(): Promise<number> {
-  return 0;
+function sampleReports(
+  contributors: HackatimeContributor[],
+  env: NodeJS.ProcessEnv,
+): HackatimePersonReport[] {
+  return contributors.map((person) => ({
+    userId: person.userId,
+    name: person.name ?? person.userId,
+    report: sampleReportFor(person.sampleIdentity, person.sampleProjectNames ?? [], env),
+  }));
 }
 
-export async function fetchTrustFactor(slackId: string | null | undefined): Promise<TrustFactor | null> {
-  if (!slackId) return null;
-  const ship = REVIEW_SHIPS.find((item) => slackIdFor(item.builder) === slackId && item.evidence.source === "hackatime");
-  if (!ship || ship.evidence.source !== "hackatime") return null;
-  return { level: ship.evidence.trust, value: ship.evidence.trust === "green" ? 0 : 1 };
+function dayDate(date: Date): Date {
+  return new Date(`${date.toISOString().slice(0, 10)}T00:00:00.000Z`);
 }
 
-export async function fetchLapsesForProject(): Promise<LapseTimelapse[]> {
-  return [];
-}
-
-export async function fetchHackatimeReport(
-  slackId: string | null | undefined,
-  token: string | null,
-  linkedProjects: string[],
-): Promise<HackatimeReport> {
-  void token;
-  const ship = shipFor(slackId, linkedProjects);
-  if (!ship) return unavailable;
-  const evidence = ship.evidence;
-  if (evidence.source === "hackatime") {
-    const total = evidence.projects.reduce((sum, item) => sum + item.minutes * 60, 0);
-    return {
-      ok: true,
-      hackatimeUserId: String(10_000 + (ship.id.length * 37 + ship.builder.length)),
-      totalSeconds: total,
-      humanReadableTotal: fmtSeconds(total),
-      dailyAverageSeconds: Math.round(total / 30),
-      rangeStart: null,
-      rangeEnd: null,
-      languages: evidence.languages.map((item) => ({ name: item.name, seconds: Math.round((total * item.percent) / 100), text: fmtSeconds(Math.round((total * item.percent) / 100)), percent: item.percent })),
-      languagesScoped: true,
-      editors: [],
-      operatingSystems: [],
-      machines: [],
-      projects: evidence.projects.map((item) => ({
-        name: item.name,
-        seconds: item.minutes * 60,
-        text: fmtSeconds(item.minutes * 60),
-        percent: total > 0 ? Math.round(((item.minutes * 60) / total) * 100) : 0,
-        linked: linkedProjects.length === 0 || linkedProjects.includes(item.name),
-        sessions: item.sessions,
-        firstActivity: null,
-        lastActivity: null,
-        lapses: [],
-      })),
-    };
+function projectContributors(
+  owner: { id: string; displayName: string },
+  collaborators: { personId: string; person: { displayName: string } }[],
+  requested: HackatimeContributor[],
+): HackatimeContributor[] {
+  const people = new Map(requested.map((person) => [person.userId, person]));
+  people.set(owner.id, { userId: owner.id, name: people.get(owner.id)?.name ?? owner.displayName });
+  for (const collaborator of collaborators) {
+    people.set(collaborator.personId, {
+      userId: collaborator.personId,
+      name: people.get(collaborator.personId)?.name ?? collaborator.person.displayName,
+    });
   }
-  // Hardware: Lapse recordings stand in for the tracked time. No video is attached.
-  const total = evidence.recordings.reduce((sum, item) => sum + item.minutes * 60, 0);
-  return {
-    ...unavailable,
-    ok: true,
-    hackatimeUserId: "20001",
-    totalSeconds: total,
-    humanReadableTotal: fmtSeconds(total),
-    projects: [
-      {
-        name: ship.title,
-        seconds: total,
-        text: fmtSeconds(total),
-        percent: 100,
-        linked: true,
-        sessions: evidence.recordings.length,
-        firstActivity: null,
-        lastActivity: null,
-        lapses: evidence.recordings.map((item, index) => ({ id: `${ship.id}-lapse-${index}`, name: `${item.day} recording`, playbackUrl: null, thumbnailUrl: null, duration: item.minutes * 60 })),
+  return [...people.values()];
+}
+
+export async function fetchHackatimeReportsForProject(
+  projectSeq: number,
+  requestedContributors: HackatimeContributor[],
+  options: HackatimeReadOptions = {},
+): Promise<HackatimePersonReport[]> {
+  const env = options.env ?? process.env;
+  if (!isRealReviewId(projectSeq)) return sampleReports(requestedContributors, env);
+
+  const project = await db().project.findUnique({
+    where: { seq: projectSeq },
+    select: {
+      id: true,
+      owner: { select: { id: true, displayName: true } },
+      collaborators: {
+        where: { status: "accepted" },
+        select: { personId: true, person: { select: { displayName: true } } },
       },
-    ],
-  };
+      createdAt: true,
+      submittedAt: true,
+    },
+  });
+  if (!project) return requestedContributors.map((person) => ({ userId: person.userId, name: person.name ?? person.userId, report: emptyHackatimeReport() }));
+
+  const contributors = projectContributors(project.owner, project.collaborators, requestedContributors);
+  const personIds = contributors.map((person) => person.userId);
+  if (personIds.length === 0) return [];
+  const window = { from: dayDate(project.createdAt), to: dayDate(project.submittedAt ?? options.now ?? new Date()) };
+  const ruleFrom = dayDate(new Date(`${addDays(dayKey(window.from), -MEDIAN_DAYS)}T00:00:00.000Z`));
+  const [links, mappings, hours] = await Promise.all([
+    db().hackatimeLink.findMany({
+      where: { personId: { in: personIds } },
+      select: { personId: true, lastSyncAt: true, lastStatus: true, lastError: true },
+    }),
+    db().hackatimeProject.findMany({
+      where: { personId: { in: personIds } },
+      select: { personId: true, name: true, projectId: true },
+    }),
+    db().hoursDay.findMany({
+      where: { personId: { in: personIds }, day: { gte: ruleFrom, lte: window.to }, source: "hackatime" },
+      select: { personId: true, hackatimeName: true, day: true, seconds: true },
+    }),
+  ]);
+  const linkRows = links as ({ personId: string } & HackatimeLinkRow)[];
+  const linkByPerson = new Map<string, HackatimeLinkRow>(linkRows.map((link) => [link.personId, link]));
+  const mappingRows = mappings as HackatimeProjectRow[];
+  const hourRows = hours as HackatimeHoursRow[];
+
+  return contributors.map((person) => ({
+    userId: person.userId,
+    name: person.name ?? person.userId,
+    report: buildHackatimeReport({
+      personId: person.userId,
+      projectId: project.id,
+      link: linkByPerson.get(person.userId) ?? null,
+      mappings: mappingRows,
+      hours: hourRows,
+      window,
+    }),
+  }));
 }
 
-export async function fetchHackatimeUserId(slackId: string | null | undefined, token: string | null): Promise<string | null> {
-  void token;
-  return slackId ? "10000" : null;
+export async function fetchHackatimeReportForPlayer(personId: string, options: HackatimeReadOptions = {}): Promise<HackatimeReport> {
+  const now = options.now ?? new Date();
+  const end = dayDate(now);
+  const start = dayDate(new Date(`${addDays(dayKey(end), -HISTORY_DAYS)}T00:00:00.000Z`));
+  const ruleStart = dayDate(new Date(`${addDays(dayKey(start), -MEDIAN_DAYS)}T00:00:00.000Z`));
+  const [link, mappings, hours] = await Promise.all([
+    db().hackatimeLink.findUnique({
+      where: { personId },
+      select: { lastSyncAt: true, lastStatus: true, lastError: true },
+    }),
+    db().hackatimeProject.findMany({
+      where: { personId },
+      select: { personId: true, name: true, projectId: true },
+    }),
+    db().hoursDay.findMany({
+      where: { personId, day: { gte: ruleStart, lte: end }, source: "hackatime" },
+      select: { personId: true, hackatimeName: true, day: true, seconds: true },
+    }),
+  ]);
+  return buildHackatimeReport({
+    personId,
+    projectId: null,
+    link,
+    mappings: mappings as HackatimeProjectRow[],
+    hours: hours as HackatimeHoursRow[],
+    window: { from: start, to: end },
+  });
 }
 
-export async function hackatimeUserIdsFor(rows: ShippedProject[]): Promise<Map<number, string>> {
-  const out = new Map<number, string>();
-  for (const row of rows) if (row.hackatime_projects.length > 0) out.set(row.id, "10000");
-  return out;
-}
-
-// The sample commits already carry their tracked time (see ./commits.ts), so there is nothing to attach.
-export function attachTrackedTime(commits: Commit[], spans: Span[]): void {
-  void commits;
-  void spans;
+export async function fetchLapsesForProject(projectSeq: number): Promise<LapseEvidence[]> {
+  if (!isRealReviewId(projectSeq)) return [];
+  const project = await db().project.findUnique({ where: { seq: projectSeq }, select: { id: true } });
+  if (!project) return [];
+  const rows = await db().journalEntry.findMany({
+    where: { projectId: project.id, lapseUrl: { not: null } },
+    select: { id: true, title: true, createdAt: true, lapseUrl: true },
+    orderBy: { createdAt: "asc" },
+  });
+  return buildLapseEvidence(rows);
 }

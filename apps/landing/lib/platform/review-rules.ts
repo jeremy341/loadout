@@ -3,7 +3,7 @@
 // (10 Ore per approved hour), and Pixl's internal dashboard where the spec says "Pixl, adopted".
 // The reviewer site's own status and desk rules stay in review.ts; this file adds the money, time and permission rules.
 import { TECHNICAL_FEATURES_MIN } from "@/reviewer-dash/lib/auditNote";
-import { AGE_LIMIT, ageOn } from "./eligibility";
+import { isEligibleAge } from "./eligibility";
 import { oreForMinutes, tenthsOfHour } from "./ledger";
 import { ORE_PER_HOUR, PARKED_STATUS, TRACK_XP_PER_HOUR, USD_PER_TEN_ORE, type ReviewStatus } from "./review";
 import { visibleTextLength } from "./text-evidence";
@@ -228,7 +228,7 @@ export function validateAuditSections(
 // it on the server from the stored birthday so a caller cannot drop the flag. Mirrors reviewer-dash/lib/db.ts.
 export function turnedNineteenSinceShipping(birthday: Date | null | undefined, shippedAt: Date | null | undefined, now: Date): boolean {
   if (!birthday || !shippedAt || Number.isNaN(birthday.getTime()) || Number.isNaN(shippedAt.getTime())) return false;
-  return ageOn(birthday, shippedAt) < AGE_LIMIT && ageOn(birthday, now) >= AGE_LIMIT;
+  return isEligibleAge(birthday, shippedAt) && !isEligibleAge(birthday, now);
 }
 
 // ---- Hold (Pixl, adopted: actions.ts holdReview and releaseHold, lines 3532 to 3660) ----

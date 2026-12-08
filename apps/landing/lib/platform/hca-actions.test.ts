@@ -18,6 +18,7 @@ let updateManyCount = 1;
 let transactions = 0;
 const linkWhere: Array<Record<string, unknown>> = [];
 const createdSessions: Array<Record<string, unknown>> = [];
+const personWrites: Array<Record<string, unknown>> = [];
 
 const fakePrisma = {
   $transaction: async (fn: (tx: typeof fakePrisma) => Promise<unknown>) => {
@@ -57,7 +58,8 @@ const fakePrisma = {
       if ("id" in where) return { id: where.id as string, bannedAt: bannedAtAfter };
       return null;
     },
-    updateMany: async (args: { where: Record<string, unknown> }) => {
+    updateMany: async (args: { where: Record<string, unknown>; data?: Record<string, unknown> }) => {
+      if (args.data) personWrites.push(args.data);
       // releaseExpiredBan clears the flag through its own updateMany; the link update has the hcaId/email conditions.
       if (args.where.bannedAt && typeof args.where.bannedAt === "object") {
         bannedAtAfter = null;
@@ -66,8 +68,8 @@ const fakePrisma = {
       linkWhere.push(args.where);
       return { count: updateManyCount };
     },
-    update: async () => ({}),
-    create: async () => ({ id: "new-person" }),
+    update: async ({ data }: { data: Record<string, unknown> }) => { personWrites.push(data); return {}; },
+    create: async ({ data }: { data: Record<string, unknown> }) => { personWrites.push(data); return { id: "new-person" }; },
   },
   ban: {
     findMany: async () => openBans,
@@ -218,7 +220,6 @@ const identity = (overrides: Partial<HcaIdentity> = {}): HcaIdentity => ({
   id: "hca-1",
   email: "a@b.org",
   displayName: "A",
-  birthday: null,
   verificationStatus: null,
   slackId: null,
   ...overrides,
@@ -233,6 +234,7 @@ describe("bindIdentity", () => {
     updateManyCount = 1;
     transactions = 0;
     linkWhere.length = 0;
+    personWrites.length = 0;
   });
 
   test("links in a transaction with a conditional update on hcaId, bannedAt and email", async () => {
@@ -268,8 +270,11 @@ describe("bindIdentity", () => {
     expect(await bindIdentity(identity(), T0)).toEqual({ error: "account_closed" });
   });
 
-  test("creates a person when nothing matches", async () => {
-    expect(await bindIdentity(identity(), T0)).toEqual({ personId: "new-person" });
+  test("does not write a birthday from the identity object", async () => {
+    const identityWithUnusedBirthday = { ...identity(), birthday: T0 } as HcaIdentity;
+    expect(await bindIdentity(identityWithUnusedBirthday, T0)).toEqual({ personId: "new-person" });
+    expect(personWrites).toHaveLength(1);
+    expect(personWrites[0]).not.toHaveProperty("birthday");
   });
 });
 

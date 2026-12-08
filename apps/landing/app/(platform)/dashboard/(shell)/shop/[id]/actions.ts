@@ -11,6 +11,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { FormState } from "@/lib/platform/actions";
 import { placeOrder } from "@/lib/platform/orders-data";
+import { admissionRefusal } from "@/lib/platform/eligibility-gate";
 import { requisitionOffer, requisitionsAvailable, requisitionsEarned } from "@/lib/platform/requisitions";
 import { requireViewer } from "@/lib/platform/session";
 import { priceFor, sampleApprovedHours, shopItemById } from "@/lib/platform/shop";
@@ -23,6 +24,8 @@ const text = (value: FormDataEntryValue | null) => (typeof value === "string" ? 
 
 export async function placeOrderAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const viewer = await requireViewer();
+  const notAdmitted = await admissionRefusal(viewer);
+  if (notAdmitted) return { status: "error", message: notAdmitted };
   if (!(await shopOrderingOn())) return CLOSED;
 
   const item = shopItemById(text(formData.get("itemId")));

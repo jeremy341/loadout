@@ -123,7 +123,7 @@ async function refreshAvatar(personId: string, slackId: string | null): Promise<
   }
 }
 
-// Finds, links or creates the Person for an identity and stores birthday and verification status as HCA gave them.
+// Finds, links or creates the Person for an identity and stores verification status as HCA gave it.
 // Returns the person id, or an error code. A banned person is refused here, as everywhere else. The read, the decision, the
 // conditional write and the final ban check all run in one transaction, so a concurrent sign-in or a ban cannot slip between them.
 export async function bindIdentity(identity: HcaIdentity, now = new Date()): Promise<{ personId: string } | { error: SignInError }> {
@@ -145,7 +145,6 @@ export async function bindIdentity(identity: HcaIdentity, now = new Date()): Pro
         return { error: "owner_email_unverified" };
       }
       const synced = {
-        birthday: identity.birthday,
         verificationStatus: identity.verificationStatus,
         hcaSyncedAt: now,
       };

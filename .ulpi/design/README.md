@@ -111,4 +111,5 @@ Read `reviewer-pixl-port.md` first for look, layout and page structure. The othe
 | `review-queue-pixl.md` | the quiet pipeline summary under the Review Queue search | 29 Nov 2026 pipeline panel after Pixl's queue page |
 
 The design system ([`docs/design/system/design-system.md`](../../docs/design/system/design-system.md)) and the asset catalog ([`docs/design/asset-catalog.md`](../../docs/design/asset-catalog.md)) remain the current visual references.
+- [`pilot-admission-state.md`](pilot-admission-state.md): scoped Account eligibility and participant-write admission state; preserves the existing Field Zine layout.
 - [`zine-shop-account.md`](zine-shop-account.md): 3 December 2026: page structure and layout of the Shop, orders, expeditions and account pages (ledger, profile, settings, notifications, referrals) on the zine classes.

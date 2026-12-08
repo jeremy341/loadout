@@ -14,6 +14,7 @@
 import { revalidatePath } from "next/cache";
 import type { FormState } from "./actions";
 import { db } from "./db";
+import { admissionRefusal } from "./eligibility-gate";
 import { checkJournalBody, checkJournalHours, checkJournalTitle, journalOpen } from "./journal";
 import { checkLapseUrl, checkPhotoAlt, MAX_PHOTOS_PER_ENTRY } from "./journal-writer";
 import { UNDECIDED_ENTRY } from "./media-limits";
@@ -82,6 +83,8 @@ async function dropOmittedPhotos(entryId: string, keepIds: string[]) {
 
 export async function addJournalEntry(_prev: JournalFormState, formData: FormData): Promise<JournalFormState> {
   const viewer = await requireViewer();
+  const notAdmitted = await admissionRefusal(viewer);
+  if (notAdmitted) return error(notAdmitted);
   const projectId = text(formData.get("projectId"));
   const title = checkJournalTitle(formData.get("title"));
   if (!title.ok) return error(title.message, "title");
@@ -116,6 +119,8 @@ export async function addJournalEntry(_prev: JournalFormState, formData: FormDat
 
 export async function updateJournalEntry(_prev: JournalFormState, formData: FormData): Promise<JournalFormState> {
   const viewer = await requireViewer();
+  const notAdmitted = await admissionRefusal(viewer);
+  if (notAdmitted) return error(notAdmitted);
   const entryId = text(formData.get("entryId"));
   const title = checkJournalTitle(formData.get("title"));
   if (!title.ok) return error(title.message, "title");
@@ -148,6 +153,8 @@ export async function updateJournalEntry(_prev: JournalFormState, formData: Form
 
 export async function deleteJournalEntry(_prev: FormState, formData: FormData): Promise<FormState> {
   const viewer = await requireViewer();
+  const notAdmitted = await admissionRefusal(viewer);
+  if (notAdmitted) return error(notAdmitted);
   const entryId = text(formData.get("entryId"));
   const entry = await db().journalEntry.findFirst({
     where: { id: entryId, authorId: viewer.id, project: { ownerId: viewer.id }, ...UNDECIDED_ENTRY },

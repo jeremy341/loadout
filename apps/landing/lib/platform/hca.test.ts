@@ -8,7 +8,6 @@ import {
   hcaConfig,
   isSignInError,
   newRandom,
-  parseBirthday,
   parseIdentity,
   placeholderEmail,
   sha256,
@@ -172,22 +171,6 @@ describe("checkAttempt", () => {
   });
 });
 
-describe("parseBirthday", () => {
-  test("real dates only", () => {
-    expect(parseBirthday("2010-02-28")?.toISOString()).toBe("2010-02-28T00:00:00.000Z");
-    expect(parseBirthday("2008-02-29")).not.toBeNull();
-    expect(parseBirthday("2010-02-29")).toBeNull();
-    expect(parseBirthday("2010-13-01")).toBeNull();
-    expect(parseBirthday("soon")).toBeNull();
-    expect(parseBirthday(20100101)).toBeNull();
-  });
-  test("a date-only claim with trailing text is not a birthday", () => {
-    expect(parseBirthday("2010-02-28junk")).toBeNull();
-    expect(parseBirthday("2010-02-28T00:00:00Z")).toBeNull();
-    expect(parseBirthday(" 2010-02-28 \t")).not.toBeNull();
-  });
-});
-
 describe("placeholderEmail", () => {
   test("is stable for one id and unique for ids that sanitize alike", () => {
     expect(placeholderEmail("abc!")).toBe(placeholderEmail("abc!"));
@@ -203,14 +186,15 @@ describe("parseIdentity", () => {
       identity: { id: "ident!abc123", primary_email: "A@B.org", first_name: "Sam", last_name: "Lee", birthday: "2010-05-05", verification_status: "verified" },
     });
     expect(identity).toMatchObject({ id: "ident!abc123", email: "a@b.org", displayName: "Sam Lee", verificationStatus: "verified" });
-    expect(identity?.birthday?.getUTCFullYear()).toBe(2010);
+    expect(identity).not.toHaveProperty("birthday");
   });
   test("survives missing and wrong typed fields", () => {
     expect(parseIdentity(null)).toBeNull();
     expect(parseIdentity({})).toBeNull();
     expect(parseIdentity({ identity: { id: 5 } })).toBeNull();
     const odd = parseIdentity({ identity: { id: "x1", primary_email: "not an email", birthday: 7, verification_status: {} } });
-    expect(odd).toMatchObject({ email: null, birthday: null, verificationStatus: null });
+    expect(odd).toMatchObject({ email: null, verificationStatus: null });
+    expect(odd).not.toHaveProperty("birthday");
     expect(odd?.displayName).toContain("Builder");
   });
 });

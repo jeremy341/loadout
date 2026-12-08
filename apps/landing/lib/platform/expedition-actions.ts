@@ -9,6 +9,7 @@
 import { revalidatePath } from "next/cache";
 import type { FormState } from "./actions";
 import { db } from "./db";
+import { admissionRefusal } from "./eligibility-gate";
 import { listEquipped, progressFor } from "./expedition-data";
 import { approvedHoursFromMinutes, canEquipExpedition, isDone, missionById, MISSIONS, stepsDone, type Mission } from "./expeditions";
 import { requireViewer } from "./session";
@@ -24,6 +25,8 @@ function refresh(projectId: string, expeditionId: string) {
 
 export async function equipExpedition(_prev: FormState, formData: FormData): Promise<FormState> {
   const viewer = await requireViewer();
+  const notAdmitted = await admissionRefusal(viewer);
+  if (notAdmitted) return { status: "error", message: notAdmitted };
   const projectId = text(formData.get("projectId"));
   const expeditionId = text(formData.get("expeditionId"));
   const mission = missionById(expeditionId);
@@ -49,6 +52,8 @@ export async function equipExpedition(_prev: FormState, formData: FormData): Pro
 
 export async function unequipExpedition(_prev: FormState, formData: FormData): Promise<FormState> {
   const viewer = await requireViewer();
+  const notAdmitted = await admissionRefusal(viewer);
+  if (notAdmitted) return { status: "error", message: notAdmitted };
   const projectId = text(formData.get("projectId"));
   const expeditionId = text(formData.get("expeditionId"));
   const mission = missionById(expeditionId);

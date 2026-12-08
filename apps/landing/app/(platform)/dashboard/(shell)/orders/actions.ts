@@ -6,6 +6,7 @@
 import { revalidatePath } from "next/cache";
 import type { FormState } from "@/lib/platform/actions";
 import { db } from "@/lib/platform/db";
+import { admissionRefusal } from "@/lib/platform/eligibility-gate";
 import { cancelOrder } from "@/lib/platform/orders-data";
 import { requireViewer } from "@/lib/platform/session";
 import { shopOrderingOn } from "@/lib/platform/shop-ordering";
@@ -15,6 +16,8 @@ const text = (value: FormDataEntryValue | null) => (typeof value === "string" ? 
 
 export async function cancelOrderAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const viewer = await requireViewer();
+  const notAdmitted = await admissionRefusal(viewer);
+  if (notAdmitted) return { status: "error", message: notAdmitted };
   if (!(await shopOrderingOn())) return { status: "error", message: "Orders cannot be changed yet." };
   const number = text(formData.get("number")).toUpperCase();
   if (!/^LO-\d+$/.test(number)) return { status: "error", message: "That order does not exist." };

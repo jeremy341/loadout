@@ -29,8 +29,14 @@ Optional public configuration is documented in `apps/landing/.env.example`; loca
 | NEXT_PUBLIC_LOADOUT_COMMUNITY_URL | Optional confirmed community destination. |
 | LOADOUT_ALLOW_INDEXING | Indexing only when true with a valid origin; Vercel previews remain excluded. |
 | LOADOUT_PLATFORM_PASSWORD | Optional shared admin password required before Hack Club Auth. When set, the sign-in page asks for it and `/api/auth/hackclub/start` checks a 7-day HMAC unlock cookie; unset disables the gate. |
+| LOADOUT_ADMISSION_REQUIRED | Participant-write admission gate. Unset or any value other than true leaves this new gate off in staging; set to true before a real pilot. |
+| LOADOUT_PILOT_COHORT_EMAILS | Optional comma-separated email allow-list used when admission is required. Unset or blank means no cohort allow-list. |
 
 The homepage and public Docs settings are existing, not new Docs credentials. Markdown and search need no secret or external search service.
+
+### Participant admission gate
+
+LOADOUT_ADMISSION_REQUIRED is off by default in staging. Before a real participant pilot, the owner must set it to true. With the gate on, participant writes require stored verified eligibility and, when LOADOUT_PILOT_COHORT_EMAILS is configured, an email match in that list. A blank cohort variable means that no cohort list is configured. The gate does not stop sign-in; the participant account page and sign-out remain available.
 
 ### Optional platform password gate
 

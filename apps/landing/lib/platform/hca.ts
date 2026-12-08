@@ -114,7 +114,6 @@ export type HcaIdentity = {
   id: string;
   email: string | null;
   displayName: string;
-  birthday: Date | null;
   verificationStatus: string | null;
   slackId: string | null;
 };
@@ -125,17 +124,6 @@ function text(value: unknown, max: number): string | null {
   return trimmed ? trimmed.slice(0, max) : null;
 }
 
-// Strict YYYY-MM-DD that is a real calendar date; anything else is no birthday. A trailing timestamp or stray text is not a
-// date-only claim, so it must not make someone eligible.
-export function parseBirthday(value: unknown): Date | null {
-  if (typeof value !== "string") return null;
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
-  if (!m) return null;
-  const [year, month, day] = [Number(m[1]), Number(m[2]), Number(m[3])];
-  const date = new Date(Date.UTC(year, month - 1, day));
-  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
-  return date;
-}
 
 // A Slack member id such as U0A2SJ7B739. Anything else is no id, so it is never put in a Slack API address.
 export function parseSlackId(value: unknown): string | null {
@@ -156,7 +144,6 @@ export function parseIdentity(body: unknown): HcaIdentity | null {
     id,
     email: email && /^[^\s@]+@[^\s@]+$/.test(email) ? email : null,
     displayName: name || `Builder ${id.replace(/[^a-zA-Z0-9]/g, "").slice(0, 6)}`,
-    birthday: parseBirthday(raw.birthday),
     verificationStatus: text(raw.verification_status, 60),
     slackId: parseSlackId(raw.slack_id),
   };

@@ -3,7 +3,9 @@ import { afterAll, beforeEach, describe, expect, mock, test } from "bun:test";
 const denial = "Not admitted yet. Participant changes are unavailable.";
 const viewer = { id: "person-1", email: "builder@example.test", displayName: "Builder" };
 const requireViewer = mock(async () => viewer);
-const rejectAdmission = mock(async () => denial);
+// Modules loaded under these mocks stay loaded for later test files, so the denial is switched off when this file is done.
+let denying = true;
+const rejectAdmission = mock(async () => (denying ? denial : null));
 const failDatabaseAccess = mock(() => { throw new Error("A denied write reached the database."); });
 
 const realDb = await import("./db");
@@ -24,6 +26,7 @@ mock.module("next/navigation", () => ({ redirect: mock((path: string) => { throw
 mock.module("@/lib/platform/shop-ordering", () => ({ shopOrderingOn: async () => true }));
 
 afterAll(() => {
+  denying = false;
   mock.restore();
   // mock.restore() leaves module mocks in place, which would reach later test files, so put the real modules back.
   mock.module("./db", () => realDb);

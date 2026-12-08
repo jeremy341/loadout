@@ -6,7 +6,7 @@ import { fakeLog } from "../modules/_testkit";
 test("the summary lane allows 60 calls an hour across every channel, then refuses", async () => {
   const gate = createModelGate({
     caller: async () => ({ text: "- a point", tokens: 1, inputTokens: 1, outputTokens: 0, truncated: false }),
-    config: { safeguardLeadSlackIds: ["U0000000LEAD"],  },
+    config: {  },
     now: () => 1,
     log: fakeLog(),
   });
@@ -20,7 +20,7 @@ test("the summary lane allows 60 calls an hour across every channel, then refuse
 test("the summary lane does not count against a person's hour", async () => {
   const gate = createModelGate({
     caller: async () => ({ text: "- a point", tokens: 1, inputTokens: 1, outputTokens: 0, truncated: false }),
-    config: { safeguardLeadSlackIds: ["U0000000LEAD"], aiUserRequestsPerHour: 1 },
+    config: { aiUserRequestsPerHour: 1 },
     now: () => 1,
     log: fakeLog(),
   });

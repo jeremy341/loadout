@@ -25,7 +25,7 @@ type Setup = { ctx: ReturnType<typeof fakeCtx>; ai: FakeModelGate; buffer: Messa
 // A context with a training channel and the given fake model. The env is the run's; tests change one piece at a time.
 function setup(gate: FakeModelGate = createFakeModelGate({ reply: "- Short sentences.\n- Warm tone." }), site: Record<string, unknown> = {}): Setup {
   const ctx = fakeCtx({
-    config: { styleTrainingChannelId: TRAINING, anthropicApiKey: "sk-test", safeguardLeadSlackIds: ["U0000000LEAD"] },
+    config: { styleTrainingChannelId: TRAINING, anthropicApiKey: "sk-test", },
     ai: gate,
     site: site as never,
   });

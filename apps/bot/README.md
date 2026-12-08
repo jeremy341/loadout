@@ -32,7 +32,6 @@ Point Slack's request URLs at `https://<host>/slack/events`.
 | `SITE_BASE_URL` | yes | | http or https, no query string. Trailing slash is dropped. |
 | `SERVICE_KEY_SLACK_BOT` | yes | | At least 32 characters. Sent as `x-loadout-service-key`. |
 | `BOT_NAME` | no | `Hannes` | Name used in recap, summary and training commands. |
-| `BOT_TRIGGER_WORDS` | no | the lower-cased name | Comma list of whole words that address the safeguarding listener. |
 | `HELP_CHANNEL_ID` | no | empty (desk off) | Slack channel id of the help channel. |
 | `ADMIN_SLACK_IDS` | no | empty | Comma list. Admins may add and remove helpers. |
 | `ORPHAN_BOT_ID` | no | empty (off) | The other bot the "thx" rule watches. |
@@ -40,8 +39,6 @@ Point Slack's request URLs at `https://<host>/slack/events`.
 | `DESK_EMOJI_OPEN` | no | `eyes` | Reaction while a question is open (Slack emoji name, no colons). |
 | `DESK_EMOJI_RESOLVED` | no | `white_check_mark` | Reaction once resolved. |
 | `ANTHROPIC_API_KEY` | no | empty | Required for recaps, summaries and style training. Docs answers and the track advisor use it when they are on; without it they answer without the model. |
-| `SAFEGUARD_LEAD_SLACK_IDS` | no | empty | Comma list of Slack user ids told (link and time, never the message) when someone may need help. While empty the model gate refuses every call. |
-| `SAFEGUARD_CHANNEL_IDS` | no | empty | Comma list of channel ids whose ordinary messages the safeguarding listener screens. |
 | `COMMUNITY_FACTS_ENABLED` | no | `false` | Enables the private community facts command for helpers and admins. |
 | `MEMORY_VIEW_ENABLED` | no | `false` | Enables viewing historical facts and audited admin lookup. Deletion, opt-out and admin purge work with either setting. |
 | `DOCS_ANSWERS_ENABLED` | no | `false` | Answers from the published Docs in `/loadout-ask` and on new help desk questions (see Docs answers). |
@@ -49,13 +46,13 @@ Point Slack's request URLs at `https://<host>/slack/events`.
 | `TRACK_ADVISOR_ENABLED` | no | `false` | Turns on `/loadout-advise` (see Track advisor). |
 | `AI_DAILY_TOKEN_BUDGET` | no | `200000` | Model tokens per UTC day across all lanes (1000 to 10000000). |
 | `AI_USER_REQUESTS_PER_HOUR` | no | `20` | Model requests per person per hour across lanes (1 to 500). |
-| `RECAP_CHANNEL_IDS` | no | empty (off) | Comma list of channel ids (`C...` or `G...`) where `<NAME>:recap` gets a private summary. Needs `ANTHROPIC_API_KEY` and `SAFEGUARD_LEAD_SLACK_IDS`. Never the help channel. |
-| `SUMMARY_CHANNEL_IDS` | no | empty (off) | Comma list of channel ids (`C...` or `G...`) where `<NAME>:compact` posts today so far in a thread and `<NAME>:yesterday` posts yesterday's summary, and where each previous day is stored at 00:05 Berlin time (see Daily channel summary). Needs `ANTHROPIC_API_KEY` and `SAFEGUARD_LEAD_SLACK_IDS`. Never the help channel. |
+| `RECAP_CHANNEL_IDS` | no | empty (off) | Comma list of channel ids (`C...` or `G...`) where `<NAME>:recap` gets a private summary. Needs `ANTHROPIC_API_KEY`. Never the help channel. |
+| `SUMMARY_CHANNEL_IDS` | no | empty (off) | Comma list of channel ids (`C...` or `G...`) where `<NAME>:compact` posts today so far in a thread and `<NAME>:yesterday` posts yesterday's summary, and where each previous day is stored at 00:05 Berlin time (see Daily channel summary). Needs `ANTHROPIC_API_KEY`. Never the help channel. |
 | `AVATAR_CHANNEL_IDS` | no | empty (off) | Comma list of channel ids (`C...` or `G...`) where `/loadout-pixelavatar` may post a pixel-art copy of the requester's own avatar (see Pixel avatar). Needs the `files:write` scope and no API key. Never the help channel. |
 | `SILENCED_CHANNEL_IDS` | no | empty (off) | Comma list of channel ids (`C...` or `G...`) where the bot starts no reply of its own (see Silenced and review channels). Never the help, training or avatar channel: startup refuses an overlap. |
-| `REVIEW_CHANNEL_ID` | no | empty (off) | Review invite destination. Recaps and summaries are quiet here, and a Slack mention addresses the safeguarding listener. Never the help, training or avatar channel: startup refuses an overlap. |
+| `REVIEW_CHANNEL_ID` | no | empty (off) | Review invite destination. Recaps and summaries are quiet here, . Never the help, training or avatar channel: startup refuses an overlap. |
 | `INVITE_MAIN_CHANNEL_ID` | no | empty (off) | One channel id that `channel-invite:main` items invite a person to (see Platform outbox). Needs the invite scopes below. |
-| `STYLE_TRAINING_CHANNEL_ID` | no | empty (off) | One channel id (`C...` or `G...`) where admins train the community's style notes (see Style training). Needs `ANTHROPIC_API_KEY` and `SAFEGUARD_LEAD_SLACK_IDS`. Never the help channel. |
+| `STYLE_TRAINING_CHANNEL_ID` | no | empty (off) | One channel id (`C...` or `G...`) where admins train the community's style notes (see Style training). Needs `ANTHROPIC_API_KEY`. Never the help channel. |
 | `DELETE_REACTION_EMOJI` | no | empty (off) | Slack emoji name. A helper who adds it to a bot message outside the help channel deletes that message. |
 | `WELCOME_ENABLED` | no | `false` | Sends each new member of `WELCOME_CHANNEL_ID` one direct message. Needs the channel. The wording is a placeholder until the owner approves it. |
 | `WELCOME_CHANNEL_ID` | no | empty | Channel id (`C...` or `G...`) whose joins are welcomed. |
@@ -81,12 +78,12 @@ Logs are one JSON object per line. They never contain tokens, keys, passwords or
 - `channels:read` (the `member_joined_channel` event for the welcome channel)
 - `channels:join` (the bot joins the ship log channel at startup)
 - `channels:write.invites` and `groups:write.invites` (the channel invites in the platform outbox, `conversations.invite` into `INVITE_MAIN_CHANNEL_ID` and `REVIEW_CHANNEL_ID`). **Unverified:** these are the scope names as Slack's `conversations.invite` page gives them, and that page does not say which one covers public and which private channels. Neither has been checked against a live workspace. Confirm both in the app's scope list before the platform switch `LOADOUT_CHANNEL_INVITES` is turned on.
-- `groups:history` (the recap reads a private channel listed in `RECAP_CHANNEL_IDS`, style training reads a private `STYLE_TRAINING_CHANNEL_ID`, safeguarding can screen messages in private channels, and the daily summary reads a private channel listed in `SUMMARY_CHANNEL_IDS`; not needed for public channels, which `channels:history` covers)
+- `groups:history` (the recap reads a private channel listed in `RECAP_CHANNEL_IDS`, style training reads a private `STYLE_TRAINING_CHANNEL_ID`, and the daily summary reads a private channel listed in `SUMMARY_CHANNEL_IDS`; not needed for public channels, which `channels:history` covers)
 
 **Event subscriptions** (request URL `https://<host>/slack/events`)
 
-- `message.channels` and `message.groups` for channels where the bot is a member. These events support the help desk, safeguarding, the orphan reply, recaps, summaries and training. Invite the bot to the channels you configure.
-- `message.im` for safeguarding, fulfiller order alerts, style opt-outs and historical memory management.
+- `message.channels` and `message.groups` for channels where the bot is a member. These events support the help desk, the orphan reply, recaps, summaries and training. Invite the bot to the channels you configure.
+- `message.im` for fulfiller order alerts, style opt-outs and historical memory management.
 - `reaction_added`: read only by the delete-by-reaction feature (`DELETE_REACTION_EMOJI`). The desk writes reactions and does not read them.
 - `member_joined_channel`: read only by the welcome message (`WELCOME_ENABLED`), for `WELCOME_CHANNEL_ID`.
 
@@ -113,10 +110,9 @@ it; if it refuses, the bot logs `macro_not_deleted` with the Slack error code an
 - Community facts (`/loadout-fact`, default off). `add <text>` and `remove <id>` are for admins, `list` is for helpers and admins. Every reply
   is private. A fact is at most 300 characters, and the site keeps at most 50. The reply says a change was made only when the site confirmed
   it. A timeout or a bad answer means the outcome is unknown, so the reply says so and points to `list`.
-  Before the site gets a fact, the bot runs the safeguarding screen (a hit goes to the safeguarding route, which tells the leads, and nothing
-  is stored) and then the contact rules in `src/modules/commands/facts-rules.ts`: an email, a phone-like run of digits (so an ISO date counts),
+  Before the site gets a fact, the bot applies the contact rules in `src/modules/commands/facts-rules.ts`: an email, a phone-like run of digits (so an ISO date counts),
   a Slack id or mention, a plain `@name`, a `<!channel>`-style token, a street address of the common forms, and any link that is not a plain
-  page on the site (a `/docs/` page is refused too). The screen is pattern based and cannot catch a claim about who a real person is, or a
+  page on the site (a `/docs/` page is refused too). These content checks are pattern based and cannot catch a claim about who a real person is, or a
   person named without an `@`. The site stores the text verbatim. The platform keeps its own admin list: an admin it does not list gets a reply
   that says so. The bot registers `/loadout-fact`. Add it to the Slack app's command settings too.
 - Audit record: refused and failed helper changes, and delete-by-reaction, are written to the site's audit record after the action (the site records successful helper changes itself),
@@ -140,7 +136,7 @@ A refused or failed daily-summary delete (`<NAME>:compact delete`) is written as
 
 ## Silenced and review channels
 
-`SILENCED_CHANNEL_IDS` suppresses recap and summary replies, orphan thanks and public pixel-avatar posts. `REVIEW_CHANNEL_ID` also suppresses name-triggered recaps and summaries. A Slack mention addresses the safeguarding listener in the review channel. Both settings leave outbox delivery, safeguarding and private command replies available. Startup refuses overlaps with the help, training or avatar channels.
+`SILENCED_CHANNEL_IDS` suppresses recap and summary replies, orphan thanks and public pixel-avatar posts. `REVIEW_CHANNEL_ID` also suppresses name-triggered recaps and summaries. Both settings leave private command replies and outbox delivery available. Startup refuses overlaps with the help, training or avatar channels.
 
 ## Platform outbox and order alerts
 
@@ -173,9 +169,9 @@ Deploy the bot before turning on any platform switch that uses it (`LOADOUT_TICK
 - `src/limits.ts` is the one sliding-window limiter and the daily token budget.
 - `src/ai/anthropic.ts` is the only code that calls the model provider (timeout, usage, no Slack ids or names sent).
 - `src/ai/gate.ts` serves the desk, ask, docs, advise, recap, summary and style lanes. It checks credentials, lead configuration, input size, spend and request limits.
-- `src/contracts/` holds the model, safeguarding, output filter and identity contracts and their test fakes.
+- `src/contracts/` holds the model, output filter and identity contracts and their test fakes.
 - `src/modules/memory/` handles private access to historical facts, opt-out, deletion and staff purge.
-- `src/modules/safety/` screens messages and filters generated output.
+- `src/modules/safety/` filters generated output.
 - `src/modules/docs/` reads the published Docs from the site, finds the sections that fit a question and checks the answer against them.
 - `src/modules/program/` is the calculators and the published figures they use.
 - `src/modules/advisor/` is the track advisor.
@@ -205,7 +201,7 @@ apps with more than 25 commands, so the catalog refuses a 26th.
 A module never calls the provider. It calls `ctx.ai.call({ lane, userId, channelId, system, prompt, maxTokens })`, which returns
 `{ ok: true, text, tokens }` or `{ ok: false, reason }` and never throws. The user and channel ids are rate-limit keys only and are not
 sent; Slack mentions and ids inside the text are replaced before the request leaves the process. `ctx.ai` always exists: with no
-API key, or no safeguarding lead, it is a gate that refuses every call. In tests use `createFakeModelGate()` from
+API key, it is a gate that refuses every call. In tests use `createFakeModelGate()` from
 `src/contracts/fakes.ts`, or `createForbiddenModelGate()` to prove a path never reaches the model.
 
 With the three features on, this is what leaves the bot. Docs answers send the question (at most 1,000 characters) with the Docs sections found
@@ -219,7 +215,7 @@ return one (this has not been checked against a live workspace).
 
 The desk keeps ticket and thread text on the platform. With Docs answers on, an answer may be cached on the platform under the normalised question, only when every word of the question is a number, an everyday word or a word of the Docs. Answer-cache rows expire after 90 days. The site's stored-text rules continue to use its scrubber.
 
-The channel recap stores nothing. Its messages are read, screened, labelled and sent to the model for that one request, and the
+The channel recap stores nothing. Its messages are read, labelled and sent to the model for that one request, and the
 summary is sent privately. No table, cache or log keeps the message text.
 
 The daily channel summary stores one row per listed channel per Berlin day: at most ten bullets, each at most 300 characters, with no names and no quotes. The row is kept 60 days and removed by the platform's `session-cleanup` job. A `<NAME>:compact` summary stores nothing, and an admin's delete removes the rows at once.
@@ -230,18 +226,13 @@ or when training stops. A restart empties them and turns training off.
 
 Historical memory facts stay on the platform until deletion or 180 days after the last update. Account privacy export and erasure remain available. The bot no longer learns personal facts from conversations.
 
-## Safeguarding
-
-The listener screens human DMs and messages that address the bot by Slack mention or a configured trigger word. In the review channel it uses Slack mentions. It also checks recent messages in addressed channel threads and ordinary messages in `SAFEGUARD_CHANNEL_IDS`. It runs without a model key. The desk screens new questions and non-helper thread replies before storing them. `/loadout-ask` and `/loadout-advise` screen their text with their features on or off. Calculator input is not screened. Eligible community-fact additions, recap and summary history, and messages collected during staff tone training have their own screens.
-
-A hit sends the person a private reply and alerts the configured leads with the kind, time and message link when available. Leads never receive the message text. Shared deduplication prevents repeat private replies for the same Slack event, and a cooldown groups lead alerts. If `SAFEGUARD_REPLY` is empty, the bot warns at startup and uses its built-in line.
 
 ## Optional features
 
 Docs answers (off until `DOCS_ANSWERS_ENABLED=true`): `/loadout-ask <question>` answers privately from the published Docs, and
 `/loadout-ask public <question>` posts the question and the answer in the channel. A new help desk question gets an answer with up to
 three Docs links in place of the "a helper will answer" line; the ticket is created either way. Answers are checked against the
-retrieved sections and the output filter. Without a model key or a safeguarding lead the answer is quoted from the Docs.
+retrieved sections and the output filter. Without a model key the answer is quoted from the Docs.
 
 Calculators (off until `CALCULATORS_ENABLED=true`): `/loadout-calc <ore|xp|level|price|prize> ...` replies privately with values from
 the published Docs, at most 20 times a minute for one person. No model is called.
@@ -253,9 +244,9 @@ All three read the Docs from the site at `SITE_BASE_URL`, so deploy a site that 
 answers also use `/api/internal/bot/qa` for the answer cache.
 
 Channel recap: `<NAME>:recap`, optionally with `30m`, `2h`, `1d` or `today`, in a channel listed in `RECAP_CHANNEL_IDS` gets a
-private summary (spec section 10). It uses the `recap` lane and needs `ANTHROPIC_API_KEY` and `SAFEGUARD_LEAD_SLACK_IDS`.
+private summary (spec section 10). It uses the `recap` lane and needs `ANTHROPIC_API_KEY`.
 
-Daily channel summary (W2.6, off until `SUMMARY_CHANNEL_IDS` lists a channel; never the help channel): `<NAME>:compact` posts today so far, from midnight Berlin time to now, in the thread of the request and stores nothing. `<NAME>:yesterday` posts the stored summary of yesterday, or makes and stores it when there is none. Admins may write `<NAME>:compact delete <YYYY-MM-DD>` or `<NAME>:compact delete all`; anyone else is told to ask a lead. Refusals, errors and the cooldown notice are private. One request per channel every 10 minutes. A request reads up to 5000 top-level messages, newest first and a page at a time, and a day over the cap keeps its latest 5000 and says so; any failed page means nothing is posted or stored. Screened messages are reported once and left out. The model sees neutral labels and no names: the day is split into at most four parts of about 6000 characters (sampled evenly when the day is larger), one call per part and one merge call, in the `summary` lane. Each bullet is checked for names, labels and the output filter, and a bullet that fails any check fails the run. The daily run stores each listed channel's previous Berlin day at 00:05 and posts nothing. A failed Slack read, model call or store is tried once more after 30 minutes. A budget refusal or an empty day skips the day, and a stored-summary check that cannot be read skips it too. A failed run stores nothing. A day too busy to read in full is stored with the note in its last bullet.
+Daily channel summary (W2.6, off until `SUMMARY_CHANNEL_IDS` lists a channel; never the help channel): `<NAME>:compact` posts today so far, from midnight Berlin time to now, in the thread of the request and stores nothing. `<NAME>:yesterday` posts the stored summary of yesterday, or makes and stores it when there is none. Admins may write `<NAME>:compact delete <YYYY-MM-DD>` or `<NAME>:compact delete all`; anyone else is told to ask a lead. Refusals, errors and the cooldown notice are private. One request per channel every 10 minutes. A request reads up to 5000 top-level messages, newest first and a page at a time, and a day over the cap keeps its latest 5000 and says so; any failed page means nothing is posted or stored. The model sees neutral labels and no names: the day is split into at most four parts of about 6000 characters (sampled evenly when the day is larger), one call per part and one merge call, in the `summary` lane. Each bullet is checked for names, labels and the output filter, and a bullet that fails any check fails the run. The daily run stores each listed channel's previous Berlin day at 00:05 and posts nothing. A failed Slack read, model call or store is tried once more after 30 minutes. A budget refusal or an empty day skips the day, and a stored-summary check that cannot be read skips it too. A failed run stores nothing. A day too busy to read in full is stored with the note in its last bullet.
 
 Style training (W2.4, off until `STYLE_TRAINING_CHANNEL_ID` is set): an admin writes `<NAME>:train start` in that channel, and the bot
 collects the new messages of people there (no bots, edits or joins, and never the history from before the start). Every six hours

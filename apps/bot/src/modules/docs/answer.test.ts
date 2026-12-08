@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { createFakeDocs, createFakeFilter, createFakeModelGate, createFakeScreen, createFakeSafeguard } from "../../contracts/fakes";
+import { createFakeDocs, createFakeFilter, createFakeModelGate } from "../../contracts/fakes";
 import type { Logger, QaRow, SiteClient } from "../../types";
 import { createDocsAnswerer } from "./answer";
 
@@ -53,15 +53,6 @@ describe("Docs grounding", () => {
     const { result } = answerer({ ai });
     await result("What counts toward a level?", asker);
     expect(ai.calls.map((call) => call.lane)).toEqual(["docs"]);
-  });
-
-  test("safeguarding runs before the docs model call", async () => {
-    const ai = createFakeModelGate();
-    const safeguard = createFakeSafeguard();
-    const { result } = answerer({ ai, screen: createFakeScreen({ danger: "self_harm" }), safeguard });
-    expect(await result("danger", asker)).toEqual({ safeguarded: true });
-    expect(ai.calls).toHaveLength(0);
-    expect(safeguard.events).toHaveLength(1);
   });
 
   test("instruction-like questions bypass the QA cache", async () => {

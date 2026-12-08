@@ -1,11 +1,11 @@
 // In-memory fakes for the contracts, so every stream tests against the same behaviour without the real module.
 // Test-only: production code never imports this file. Each fake records its calls and can be told to fail.
 // API: createFakeModelGate, createForbiddenModelGate, createFakeDocs, createFakeFacts, createFakeFactsProvider,
-//      createFakeScreen, createFakeSafeguard, createFakeFilter, passThroughFilter, fakeFilterContext.
+//      createFakeFilter, passThroughFilter, fakeFilterContext.
 import type { DocsHit, DocsPageRef, DocsSection, DocsSource, DocsTable } from "./docs";
 import type { Facts, FactEntry, FactsProvider, PublishedFacts } from "./facts";
 import type { ModelDenied, ModelGate, ModelOutcome, ModelRequest } from "./model";
-import type { FilterContext, FilterReason, FilterReply, FilterVerdict, Safeguard, SafeguardEvent, Screen, ScreenKind, ScreenResult } from "./safety";
+import type { FilterContext, FilterReason, FilterReply, FilterVerdict } from "./safety";
 
 // ---- model ----
 
@@ -36,7 +36,7 @@ export function createFakeModelGate(opts: { enabled?: boolean; reply?: FakeModel
   return gate;
 }
 
-// For "must not reach the model" tests (screen hit, unaddressed chime, no lead): any call throws, so the test fails loudly.
+// For "must not reach the model" tests (disabled features and invalid requests): any call throws, so the test fails loudly.
 export function createForbiddenModelGate(): ModelGate & { calls: ModelRequest[] } {
   const calls: ModelRequest[] = [];
   return {
@@ -199,32 +199,6 @@ export function createFakeFactsProvider(initial: Facts = createFakeFacts()): Fak
     },
   };
   return provider;
-}
-
-// ---- safety ----
-
-// A screen that hits when the text contains one of the given phrases. It records how many times it ran, never the text.
-export function createFakeScreen(phrases: Record<string, ScreenKind> = {}): Screen & { calls: number } {
-  const screen: Screen & { calls: number } = Object.assign(
-    (text: string): ScreenResult => {
-      screen.calls += 1;
-      const lower = text.toLowerCase();
-      const found = Object.entries(phrases).find(([phrase]) => lower.includes(phrase.toLowerCase()));
-      return found ? { hit: true, kind: found[1] } : { hit: false };
-    },
-    { calls: 0 },
-  );
-  return screen;
-}
-
-export function createFakeSafeguard(): Safeguard & { events: SafeguardEvent[] } {
-  const events: SafeguardEvent[] = [];
-  return {
-    events,
-    async handle(event) {
-      events.push(event);
-    },
-  };
 }
 
 // A filter that blocks when the rule returns a reason. With no rule it lets everything through.

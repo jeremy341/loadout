@@ -134,13 +134,9 @@ function readSlack(r: Reader): Pick<Config, "slackBotToken" | "slackSigningSecre
   return { slackBotToken: r.required("SLACK_BOT_TOKEN"), slackSigningSecret: signingSecret };
 }
 
-function readNames(r: Reader): Pick<Config, "botName" | "triggerWords"> {
+function readNames(r: Reader): Pick<Config, "botName"> {
   const botName = r.get("BOT_NAME") || "Hannes";
-  const words = r.get("BOT_TRIGGER_WORDS")
-    .split(",")
-    .map((s) => s.trim().toLowerCase())
-    .filter(Boolean);
-  return { botName, triggerWords: words.length > 0 ? words : [botName.toLowerCase()] };
+  return { botName };
 }
 
 function readChannels(r: Reader): Pick<Config, "helpChannelId" | "adminSlackIds" | "orphanBotId" | "orphanReply"> {
@@ -170,14 +166,11 @@ function readLogLevel(r: Reader): Config["logLevel"] {
   return "info";
 }
 
-type AiConfig = Pick<Config, "safeguardChannelIds" | "aiDailyTokenBudget" | "aiUserRequestsPerHour" | "anthropicApiKey" | "safeguardLeadSlackIds">;
+type AiConfig = Pick<Config, "aiDailyTokenBudget" | "aiUserRequestsPerHour" | "anthropicApiKey">;
 
 function readAi(r: Reader): AiConfig {
   return {
-    safeguardChannelIds: r.idList("SAFEGUARD_CHANNEL_IDS", CHANNEL_OR_GROUP_IDS),
     anthropicApiKey: r.get("ANTHROPIC_API_KEY"),
-    // Who is told when someone may need help. Empty means no model call happens anywhere (see ai/gate.ts).
-    safeguardLeadSlackIds: r.idList("SAFEGUARD_LEAD_SLACK_IDS", USER_IDS),
     aiDailyTokenBudget: r.integer("AI_DAILY_TOKEN_BUDGET", DEFAULT_DAILY_TOKEN_BUDGET, 1000, 10_000_000),
     aiUserRequestsPerHour: r.integer("AI_USER_REQUESTS_PER_HOUR", DEFAULT_USER_REQUESTS_PER_HOUR, 1, 500),
   };
@@ -185,14 +178,13 @@ function readAi(r: Reader): AiConfig {
 
 type RecapConfig = Pick<Config, "recapChannelIds">;
 
-// Channel recap (W2.5): off until a channel is listed. It needs the model key and a safeguarding lead, as other model features do, and it is
+// Channel recap (W2.5): off until a channel is listed. It needs the model key, and it is
 // never the help channel.
 function readRecap(r: Reader, ai: AiConfig, helpChannelId: string): RecapConfig {
   const recapChannelIds = r.idList("RECAP_CHANNEL_IDS", CHANNEL_OR_GROUP_IDS);
   const listed = recapChannelIds.length > 0;
   const refusals: [boolean, string][] = [
     [listed && !ai.anthropicApiKey, "RECAP_CHANNEL_IDS needs ANTHROPIC_API_KEY"],
-    [listed && ai.safeguardLeadSlackIds.length === 0, "RECAP_CHANNEL_IDS needs SAFEGUARD_LEAD_SLACK_IDS"],
     [helpChannelId !== "" && recapChannelIds.includes(helpChannelId), "RECAP_CHANNEL_IDS must not include HELP_CHANNEL_ID"],
   ];
   for (const [refused, problem] of refusals) {
@@ -203,14 +195,13 @@ function readRecap(r: Reader, ai: AiConfig, helpChannelId: string): RecapConfig 
 
 type StyleConfig = Pick<Config, "styleTrainingChannelId">;
 
-// Style training (W2.4): one channel, off until it is set. It needs the model key and a safeguarding lead, as recap does, and it is
+// Style training (W2.4): one channel, off until it is set. It needs the model key, as recap does, and it is
 // never the help channel.
 function readStyle(r: Reader, ai: AiConfig, helpChannelId: string): StyleConfig {
   const styleTrainingChannelId = r.optionalChannel("STYLE_TRAINING_CHANNEL_ID");
   const listed = styleTrainingChannelId !== "";
   const refusals: [boolean, string][] = [
     [listed && !ai.anthropicApiKey, "STYLE_TRAINING_CHANNEL_ID needs ANTHROPIC_API_KEY"],
-    [listed && ai.safeguardLeadSlackIds.length === 0, "STYLE_TRAINING_CHANNEL_ID needs SAFEGUARD_LEAD_SLACK_IDS"],
     [listed && styleTrainingChannelId === helpChannelId, "STYLE_TRAINING_CHANNEL_ID must not be HELP_CHANNEL_ID"],
   ];
   for (const [refused, problem] of refusals) {
@@ -221,14 +212,13 @@ function readStyle(r: Reader, ai: AiConfig, helpChannelId: string): StyleConfig 
 
 type SummaryConfig = Pick<Config, "summaryChannelIds">;
 
-// Daily channel summary (W2.6): off until a channel is listed. It needs the model key and a safeguarding lead, as recap does, and it is
+// Daily channel summary (W2.6): off until a channel is listed. It needs the model key, as recap does, and it is
 // never the help channel.
 function readSummary(r: Reader, ai: AiConfig, helpChannelId: string): SummaryConfig {
   const summaryChannelIds = r.idList("SUMMARY_CHANNEL_IDS", CHANNEL_OR_GROUP_IDS);
   const listed = summaryChannelIds.length > 0;
   const refusals: [boolean, string][] = [
     [listed && !ai.anthropicApiKey, "SUMMARY_CHANNEL_IDS needs ANTHROPIC_API_KEY"],
-    [listed && ai.safeguardLeadSlackIds.length === 0, "SUMMARY_CHANNEL_IDS needs SAFEGUARD_LEAD_SLACK_IDS"],
     [helpChannelId !== "" && summaryChannelIds.includes(helpChannelId), "SUMMARY_CHANNEL_IDS must not include HELP_CHANNEL_ID"],
   ];
   for (const [refused, problem] of refusals) {

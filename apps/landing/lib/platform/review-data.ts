@@ -25,6 +25,7 @@ import { teamFacts } from "./team-actions";
 import { selfReviewExceptionIds, type SelfReviewGrant } from "../reviewer/access";
 import { assignmentReminderDue, assignmentWindow } from "./review-rules";
 import { kindOfTrack, type DeskKind, type ShipFacts } from "./review-decisions";
+import { LAPSE_HOSTS, validateLapseUrl } from "./lapse";
 
 export const DESK_STATUSES = ["submitted", "in-review", "second-pass", "needs-changes", "approved", "banned"] as const;
 
@@ -43,6 +44,8 @@ export type DeskJournal = {
   reviewReason: string | null;
   authorId: string;
   createdAt: Date;
+  lapseUrl: string | null;
+  lapseVerified: boolean | null;
 };
 
 export type DeskShip = {
@@ -133,7 +136,7 @@ const baseSelect = {
   collaborators: { select: { personId: true, status: true } },
   journal: {
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-    select: { id: true, seq: true, title: true, body: true, hours: true, status: true, reviewAction: true, keptMinutes: true, reviewReason: true, authorId: true, createdAt: true },
+    select: { id: true, seq: true, title: true, body: true, hours: true, status: true, reviewAction: true, keptMinutes: true, reviewReason: true, authorId: true, createdAt: true, lapseUrl: true },
   },
 } satisfies Prisma.ProjectSelect;
 
@@ -150,8 +153,18 @@ function findOne(where: { id: string } | { seq: number }) {
 }
 
 // Pure mapping from a loaded project row to the reviewer payload. Exported so the tests can check what reaches reviewers.
-export function toDeskShip(row: DeskRow, exceptionIds: readonly string[] = []): DeskShip {
-  const journals: DeskJournal[] = row.journal.map((entry) => ({ ...entry, minutes: minutesOf(entry.hours) }));
+function reviewerJournal(entry: DeskRow["journal"][number], lapseHosts: readonly string[]): DeskJournal {
+  const link = entry.lapseUrl ? validateLapseUrl(entry.lapseUrl, lapseHosts) : null;
+  return {
+    ...entry,
+    minutes: minutesOf(entry.hours),
+    lapseUrl: link?.ok ? link.value : null,
+    lapseVerified: link?.ok ? link.verified : null,
+  };
+}
+
+export function toDeskShip(row: DeskRow, exceptionIds: readonly string[] = [], lapseHosts: readonly string[] = LAPSE_HOSTS): DeskShip {
+  const journals: DeskJournal[] = row.journal.map((entry) => reviewerJournal(entry, lapseHosts));
   const { journal: _journal, collaborators, claimedBy, claimedAt, claimHeartbeatAt, ownerId, ...rest } = row;
   void _journal;
   const team = teamFacts(collaborators);

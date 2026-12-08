@@ -321,12 +321,12 @@ for (const path of ["/dashboard/staff/users", "/dashboard/review", "/dashboard/r
 }
 
 // The sidebar has eight links and the account area holds the rest, and there is no staff group, whoever is signed in. A staff person sees what a builder sees.
-test("the sidebar has the eight participant links and no staff links", async ({ page }) => {
+test("the sidebar has the nine participant links and no staff links", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/dashboard/projects");
   const nav = page.getByRole("navigation", { name: "Participant" });
   await expect(nav).toBeVisible({ timeout: 30000 });
-  await expect(nav.getByRole("link")).toHaveText(["Projects", "Review Queue", "Explore", "Community", "Shop", "Expeditions", "Orders", "Docs"]);
+  await expect(nav.getByRole("link")).toHaveText(["Projects", "Review Queue", "Explore", "Community", "Shop", "Expeditions", "Orders", "Custom Orders", "Docs"]);
   for (const name of ["Referrals", "Ideas", "Profile", "Ledger", "Settings", "Events", "Users", "Review", "Reviewers", "Audit log", "Feature flags", "Flags"]) {
     await expect(nav.getByRole("link", { name, exact: true })).toHaveCount(0);
   }

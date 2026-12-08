@@ -18,12 +18,13 @@ function walk(dir: string, names: string[]): string[] {
 }
 
 const pageFiles = walk(join(APP, "app", "(reviewer)", "reviewer"), ["page.tsx"]).map(rel);
-// Public API routes that run before anyone has signed in, so they have no role guard by design. Each one is named here with its
-// reason; a new unguarded route must be added to this list on purpose, not slip through.
-const PUBLIC_API_ROUTES = new Set([
+// API routes without a reviewer-role guard. Each one is named with its handler-level access rule; new routes must be classified intentionally.
+const NON_REVIEWER_API_ROUTES = new Set([
   "app/api/review/queue/route.ts", // public participant queue
   "app/api/auth/hackclub/start/route.ts", // starts the Hack Club Auth sign-in (no session yet)
   "app/api/auth/hackclub/callback/route.ts", // finishes it (it creates the session)
+  "app/api/auth/hackatime/start/route.ts", // starts a consented participant link from an existing session
+  "app/api/auth/hackatime/callback/route.ts", // completes a participant link and requires the initiating session
   "app/api/auth/signout/route.ts", // ends the session; same-origin POST, no role guard needed
   "app/api/auth/platform-gate/route.ts", // checks the shared platform password before Hack Club Auth starts (no session yet)
   // Participant routes, not reviewer routes: each checks the signed in builder and the project owner itself (journal photos and covers).
@@ -41,7 +42,7 @@ const PUBLIC_API_ROUTES = new Set([
 // The Slack bot's internal routes (app/api/internal/bot) take the bot's service key, not a role; lib/platform/public-routes.ts lists them.
 const apiFiles = walk(join(APP, "app", "api"), ["route.ts"])
   .map(rel)
-  .filter((file) => !PUBLIC_API_ROUTES.has(file) && !file.startsWith("app/api/v1/") && !file.startsWith("app/api/internal/bot/"));
+  .filter((file) => !NON_REVIEWER_API_ROUTES.has(file) && !file.startsWith("app/api/v1/") && !file.startsWith("app/api/internal/bot/"));
 
 // What a file's own guard call asks for, read from the source. Pages call requirePage (Pixl's copies) or requireAccess (older ones); routes
 // call reviewApi or guardedRoute.
@@ -86,6 +87,22 @@ describe("the matrix covers every route, and only real ones", () => {
     for (const route of ROUTES) expect(files.has(route.file), `${route.path} -> ${route.file}`).toBe(true);
     expect(new Set(ROUTES.map((route) => route.path)).size).toBe(ROUTES.length);
     expect(new Set(ROUTES.map((route) => route.file)).size).toBe(ROUTES.length);
+  });
+
+  test("Custom Orders pages are available to reviewers and owners, not other staff roles", () => {
+    const routes = ["/custom-orders", "/custom-orders/[id]"].map((path) => ROUTES.find((route) => route.path === path));
+    expect(routes.every(Boolean)).toBe(true);
+    const reviewer = resolveAccess({ id: "reviewer", email: "reviewer@example.test" }, { ownerEmails: [], roles: ["reviewer"], secondPassEmails: [] });
+    const owner = resolveAccess({ id: "owner", email: "owner@example.test" }, { ownerEmails: ["owner@example.test"], roles: [], secondPassEmails: [] });
+    const fulfiller = resolveAccess({ id: "fulfiller", email: "fulfiller@example.test" }, { ownerEmails: [], roles: ["fulfiller"], secondPassEmails: [] });
+    const helper = resolveAccess({ id: "helper", email: "helper@example.test" }, { ownerEmails: [], roles: ["helper"], secondPassEmails: [] });
+    for (const route of routes) {
+      expect(mayOpen(reviewer, route!)).toBe(true);
+      expect(mayOpen(owner, route!)).toBe(true);
+      expect(mayOpen(fulfiller, route!)).toBe(false);
+      expect(mayOpen(helper, route!)).toBe(false);
+      expect(mayOpen(null, route!)).toBe(false);
+    }
   });
 });
 

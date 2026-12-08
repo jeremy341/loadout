@@ -98,6 +98,16 @@ html .pf .pf-wiz-tracks .pf-choice-name { font-size: var(--pf-text-22); padding-
 .pf .pf-wiz-hk-row:has(input:checked) { border-color: var(--pf-fg); background: var(--pf-field); }
 .pf .pf-wiz-hk-name { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pf .pf-wiz-hk-hours { flex: none; color: var(--pf-mut); font-variant-numeric: tabular-nums; }
+.pf .pf-wiz-hk-connect { display: grid; gap: var(--pf-space-3); margin-top: var(--pf-space-3); }
+.pf .pf-wiz-hk-consent-copy { max-width: 68ch; color: var(--pf-mut); font-size: var(--pf-text-14); line-height: 1.6; }
+.pf .pf-wiz-hk-consent-copy p { margin: 0 0 var(--pf-space-2); }
+.pf .pf-wiz-hk-consent { display: flex; align-items: flex-start; gap: var(--pf-space-3); min-height: max(44px, var(--pf-control)); padding: var(--pf-space-2) 0; cursor: pointer; }
+.pf .pf-wiz-hk-consent input { width: 18px; height: 18px; margin: 2px 0 0; flex: none; accent-color: var(--pf-link); }
+.pf .pf-wiz-hk-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-2); margin-top: var(--pf-space-3); }
+.pf .pf-wiz-hk-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-2); width: 100%; padding: var(--pf-space-3); border: var(--pf-bw-1) solid var(--pf-field-bd); background: var(--pf-field); }
+.pf .pf-wiz-hk-confirm p { flex: 1 1 100%; margin: 0; color: var(--pf-mut); font-size: var(--pf-text-14); }
+.pf .pf-wiz-hk-mapping { flex: 1 1 100%; margin-left: calc(18px + var(--pf-space-3)); color: var(--pf-mut); font-size: var(--pf-text-12); }
+.pf .pf-wiz-hk-message { margin: var(--pf-space-3) 0 0; color: var(--pf-err); font-size: var(--pf-text-14); }
 
 .pf .pf-wiz-compact .pf-wiz-top .pf-wiz-h1 { margin: 0; }
 .pf .pf-wiz-compact-body { display: grid; gap: var(--pf-space-5); }
@@ -137,6 +147,7 @@ html .pf .pf-wiz-tracks .pf-choice-name { font-size: var(--pf-text-22); padding-
   html .pf .pf-wiz-tracks .pf-choice-name { padding-inline-end: 0; }
   .pf .pf-wiz-tracks .pf-hint { grid-column: auto; }
   .pf .pf-wiz-hk-list { grid-template-columns: minmax(0, 1fr); max-height: 260px; }
+  .pf .pf-wiz-hk-actions > .ui-btn { flex: 1 1 100%; }
   .pf .pf-wiz-bar .ui-btn { flex: 1; }
   .pf .pf-wiz-bar .ui-btn[data-variant="primary"] { flex: 2; }
   html[data-reading-size="200"] .pf .pf-wiz-bar .ui-btn { flex: 1 1 100%; }

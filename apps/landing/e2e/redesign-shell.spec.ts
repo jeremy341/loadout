@@ -49,7 +49,7 @@ test("at 1440 the sidebar holds eight links and the theme switch, and the top ba
   const side = page.getByRole("complementary", { name: "Site" });
   await expect(side).toBeVisible();
   const nav = side.getByRole("navigation", { name: "Participant" });
-  await expect(nav.getByRole("link")).toHaveText(["Projects", "Review Queue", "Explore", "Community", "Shop", "Expeditions", "Orders", "Docs"]);
+  await expect(nav.getByRole("link")).toHaveText(["Projects", "Review Queue", "Explore", "Community", "Shop", "Expeditions", "Orders", "Custom Orders", "Docs"]);
   // Eight plain links: no group headings, no lists named after groups.
   await expect(nav.getByRole("list", { name: /Build|Discover|Me/ })).toHaveCount(0);
   await expect(side.locator(".pf-tab-heading")).toHaveCount(0);
@@ -177,7 +177,7 @@ test("the drawer opens, keeps Tab inside, closes on Escape and gives focus back 
   await expect(menu).toHaveAttribute("aria-expanded", "true");
   await expect(side.getByRole("button", { name: "Close" })).toBeFocused();
   await expect(page.locator("#platform-main")).toHaveAttribute("inert", "");
-  await expect(side.getByRole("navigation", { name: "Participant" }).getByRole("link")).toHaveText(["Projects", "Review Queue", "Explore", "Community", "Shop", "Expeditions", "Orders", "Docs"]);
+  await expect(side.getByRole("navigation", { name: "Participant" }).getByRole("link")).toHaveText(["Projects", "Review Queue", "Explore", "Community", "Shop", "Expeditions", "Orders", "Custom Orders", "Docs"]);
   // The drawer foot has the theme switch only; Display is under Settings.
   await expect(side.getByRole("button", { name: "Display" })).toHaveCount(0);
   await page.screenshot({ path: join(SHOTS, "shell-fu-390-drawer-dark.png") });

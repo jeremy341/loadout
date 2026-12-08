@@ -16,13 +16,17 @@ import type { FormState } from "./actions";
 import { db } from "./db";
 import { admissionRefusal } from "./eligibility-gate";
 import { checkJournalBody, checkJournalHours, checkJournalTitle, journalOpen } from "./journal";
-import { checkLapseUrl, checkPhotoAlt, MAX_PHOTOS_PER_ENTRY } from "./journal-writer";
+import { checkPhotoAlt, MAX_PHOTOS_PER_ENTRY } from "./journal-writer";
+import { checkLapseUrl, validateLapseUrl } from "./lapse";
 import { UNDECIDED_ENTRY } from "./media-limits";
 import { removeImage } from "./media-store";
-import { requireWritableViewer } from "./session";
+import { requireViewer, requireWritableViewer } from "./session";
 
 // A saved add or update also names the stored entry, so the project page can mark that one card.
-export type JournalFormState = FormState & { entryId?: string };
+export type JournalFormState = FormState & { entryId?: string; lapseVerified?: boolean };
+export type LapseJournalLink = { id: string; title: string; lapseUrl: string | null; verified: boolean | null; editable: boolean };
+export type LapseJournalList = { ok: true; open: boolean; entries: LapseJournalLink[] } | { ok: false; message: string };
+export type JournalLapseFormState = FormState & { entryId?: string; savedUrl?: string | null; verified?: boolean };
 
 const text = (value: FormDataEntryValue | null): string => (typeof value === "string" ? value : "");
 const error = (message: string, field?: string): FormState => ({ status: "error", message, field });
@@ -33,6 +37,7 @@ function refresh(projectId: string) {
   revalidatePath("/dashboard");
   revalidatePath("/dashboard/projects");
   revalidatePath(`/dashboard/projects/${projectId}`);
+  revalidatePath(`/dashboard/projects/${projectId}/ship`);
 }
 
 type PhotoInput = { id: string; alt: string };
@@ -58,6 +63,74 @@ function parsePhotos(raw: FormDataEntryValue | null): Parsed<PhotoInput[]> {
     out.push({ id, alt: alt.value });
   }
   return { ok: true, value: out };
+}
+
+function verifiedLapseLink(url: string | null): boolean | undefined {
+  if (!url) return undefined;
+  const checked = validateLapseUrl(url);
+  return checked.ok ? checked.verified : undefined;
+}
+
+export async function listJournalLapseEntries(projectId: string): Promise<LapseJournalList> {
+  const viewer = await requireViewer();
+  const project = await db().project.findFirst({
+    where: { id: projectId, ownerId: viewer.id, track: "Hardware" },
+    select: { status: true },
+  });
+  if (!project) return { ok: false, message: "That Hardware project was not found." };
+  const open = journalOpen(project.status);
+  const entries = await db().journalEntry.findMany({
+    where: { projectId, authorId: viewer.id, project: { ownerId: viewer.id, track: "Hardware" } },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    select: { id: true, title: true, lapseUrl: true, status: true, keptMinutes: true, reviewAction: true },
+  });
+  return {
+    ok: true,
+    open,
+    entries: entries.map((entry) => {
+      const link = entry.lapseUrl ? validateLapseUrl(entry.lapseUrl) : null;
+      return {
+        id: entry.id,
+        title: entry.title,
+        lapseUrl: link?.ok ? link.value : null,
+        verified: link?.ok ? link.verified : null,
+        editable: open && entry.status === "logged" && entry.keptMinutes === null && entry.reviewAction === null,
+      };
+    }),
+  };
+}
+
+export async function setJournalLapseUrl(_prev: JournalLapseFormState, formData: FormData): Promise<JournalLapseFormState> {
+  const viewer = await requireWritableViewer();
+  const notAdmitted = await admissionRefusal(viewer);
+  if (notAdmitted) return error(notAdmitted);
+  const projectId = text(formData.get("projectId"));
+  const entryId = text(formData.get("entryId"));
+  const remove = text(formData.get("remove")) === "true";
+  if (!projectId || !entryId) return error("Choose a journal entry first.");
+  const lapse = remove ? { ok: true as const, value: null, verified: false } : validateLapseUrl(formData.get("lapseUrl"));
+  if (!lapse.ok) return error(lapse.message, "lapseUrl");
+
+  const entry = await db().journalEntry.findFirst({
+    where: { id: entryId, projectId, authorId: viewer.id, project: { ownerId: viewer.id, track: "Hardware" }, ...UNDECIDED_ENTRY },
+    select: { id: true, projectId: true, project: { select: { status: true } } },
+  });
+  if (!entry) return error("That journal entry was not found.");
+  if (!journalOpen(entry.project.status)) return error(LOCKED);
+  const saved = await db().journalEntry.updateMany({
+    where: { id: entry.id, projectId: entry.projectId, authorId: viewer.id, ...UNDECIDED_ENTRY },
+    data: { lapseUrl: lapse.value },
+  });
+  if (saved.count === 0) return error("That journal entry was not found.");
+  refresh(entry.projectId);
+  return {
+    status: "saved",
+    message: remove ? "Lapse recording removed." : "Lapse recording saved.",
+    href: `/dashboard/projects/${entry.projectId}`,
+    entryId: entry.id,
+    savedUrl: lapse.value,
+    verified: lapse.verified,
+  };
 }
 
 // Attach the listed photos to the entry and store their alt text. Only the project's own live photos that are free or already on this entry.
@@ -114,7 +187,7 @@ export async function addJournalEntry(_prev: JournalFormState, formData: FormDat
   });
   await attachPhotos(project.id, created.id, photos.value);
   refresh(project.id);
-  return { status: "saved", message: "Entry added. Its hours count once a reviewer approves them.", href: `/dashboard/projects/${project.id}`, entryId: created.id };
+  return { status: "saved", message: "Entry added. Its hours count once a reviewer approves them.", href: `/dashboard/projects/${project.id}`, entryId: created.id, lapseVerified: verifiedLapseLink(lapse.value) };
 }
 
 export async function updateJournalEntry(_prev: JournalFormState, formData: FormData): Promise<JournalFormState> {
@@ -148,7 +221,7 @@ export async function updateJournalEntry(_prev: JournalFormState, formData: Form
   // The edit is authoritative: a photo the entry held that the form no longer lists is removed (record kept, file deleted).
   if (formData.has("photos")) await dropOmittedPhotos(entry.id, photos.value.map((photo) => photo.id));
   refresh(entry.projectId);
-  return { status: "saved", message: "Entry saved.", href: `/dashboard/projects/${entry.projectId}`, entryId: entry.id };
+  return { status: "saved", message: "Entry saved.", href: `/dashboard/projects/${entry.projectId}`, entryId: entry.id, lapseVerified: verifiedLapseLink(lapse.value) };
 }
 
 export async function deleteJournalEntry(_prev: FormState, formData: FormData): Promise<FormState> {

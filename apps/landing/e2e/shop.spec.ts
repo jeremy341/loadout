@@ -1,10 +1,19 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { seedApprovedHours } from "./approved-hours";
 
 // The Shop hub and item page (design spec .ulpi/design/stardance-layout.md, section G). The builder test account opens without
 // sign-in locally. Nothing can be ordered yet, so the page must say so and offer no way to buy.
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const SHOP = "/dashboard/shop";
+
+let removeApprovedHours: (() => Promise<void>) | null = null;
+test.beforeAll(async () => {
+  removeApprovedHours = await seedApprovedHours();
+});
+test.afterAll(async () => {
+  await removeApprovedHours?.();
+});
 
 async function noSideScroll(page: Page, context: string) {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -24,7 +33,8 @@ test("the hub starts with one toolbar, inline discounts and category tabs, then 
   expect(toolbarRows).toBe(1);
   const firstCard = await page.locator(".pf-shop-card").first().boundingBox();
   expect(firstCard).not.toBeNull();
-  expect(firstCard!.y).toBeLessThan(450);
+  // The Provisional notice sits above the toolbar, so the first card starts a little lower than it would without it.
+  expect(firstCard!.y).toBeLessThan(560);
   await expect(page.getByLabel("Your Ore")).toHaveCount(0);
 
   const discounts = page.getByRole("list", { name: "Your level discount by track" });
@@ -38,10 +48,10 @@ test("the hub starts with one toolbar, inline discounts and category tabs, then 
   await expect(chips).toHaveText(["All items", "Tools", "Systems", "Compute", "Hardware", "General"]);
   await expect(chips.first()).toHaveAttribute("aria-current", "page");
 
-  // Recently added holds every item flagged new; Within reach is left out while the Ore balance is zero.
+  // Recently added holds every item flagged new; Within reach follows the builder's real Ore balance (the local seed gives 170 Ore, so it is there).
   const recent = page.getByRole("region", { name: "Recently added" });
   await expect(recent.locator(".pf-shop-card")).toHaveCount(17);
-  await expect(page.getByRole("heading", { level: 2, name: "Within reach" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 2, name: "Within reach" })).toHaveCount(1);
 
   // The long list is 24 at a time, and Show more keeps what is shown.
   const all = page.getByRole("region", { name: "All items" });
@@ -86,7 +96,9 @@ test("a category, a search and the affordable filter show the list alone, with t
   await page.goto(`${SHOP}?sort=high`);
   await expect(page.locator(".pf-shop-grid .pf-shop-card").first().locator("h3")).toHaveText("Framework 16 laptop, prebuilt", { timeout: 30000 });
   await page.goto(`${SHOP}?afford=1`);
-  await expect(page.getByText(/Nothing you can afford yet/)).toBeVisible({ timeout: 30000 });
+  // The balance is the builder's real ledger (the local seed gives 170 Ore), so the filter lists what that covers.
+  await expect(page.locator(".pf-shop-grid .pf-shop-card").first()).toBeVisible({ timeout: 30000 });
+  await expect(page.getByText(/Nothing you can afford yet/)).toHaveCount(0);
   await page.goto(`${SHOP}?q=zzzz`);
   await expect(page.getByText("No items match.")).toBeVisible({ timeout: 30000 });
   await expect(page.getByRole("status")).toHaveText("0 items match.");
@@ -260,7 +272,7 @@ test("the grid shows four cards in a row at 1440, three at 900, two on a phone, 
     if (width === 390) {
       const first = await page.locator(".pf-shop-card").first().boundingBox();
       expect(first).not.toBeNull();
-      expect(first!.y, "products stay in the first phone viewport").toBeLessThan(550);
+      expect(first!.y, "products stay in the first phone viewport").toBeLessThan(760);
     }
     // The column keeps the normal maximum width: the grid is never wider than 1080px.
     const gridWidth = await page.locator(".pf-shop-grid").evaluate((node) => node.getBoundingClientRect().width);

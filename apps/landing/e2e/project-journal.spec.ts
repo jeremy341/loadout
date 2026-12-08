@@ -52,7 +52,7 @@ test("a builder adds a journal entry, sees the hours, is told off for a bad quar
   await expect(page.getByRole("heading", { level: 1, name: "New journal entry" })).toBeVisible({ timeout: 30000 });
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
-  // An empty title, then a bad quarter hour, then a long session that earns the timelapse advice.
+  // An empty title, then a bad quarter hour, then a long session, which only a Hardware project is reminded about.
   await page.getByRole("button", { name: "Save journal entry" }).click();
   await expect(page.locator(".ui-inline-error", { hasText: "Give the entry a title." })).toBeVisible();
   await page.getByLabel("Title").fill("Wired the first board");
@@ -66,7 +66,8 @@ test("a builder adds a journal entry, sees the hours, is told off for a bad quar
   await page.getByRole("button", { name: "Save journal entry" }).click();
   await expect(page.locator(".ui-inline-error", { hasText: "Enter the hours you worked." })).toBeVisible();
   await page.getByLabel("Hours", { exact: true }).fill("9");
-  await expect(page.getByText("A session over 7 hours is easier to review with a timelapse.", { exact: false })).toBeVisible();
+  // The Lapse reminder is for Hardware projects only; this one is Systems, so a long session shows no advice.
+  await expect(page.getByText("needs at least one Lapse recording", { exact: false })).toHaveCount(0);
 
   await page.getByLabel("Hours", { exact: true }).fill("2");
   await page.getByLabel("Minutes", { exact: true }).selectOption("30");

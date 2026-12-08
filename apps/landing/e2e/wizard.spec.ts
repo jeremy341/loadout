@@ -222,13 +222,13 @@ test("the preview card follows the name, the idea and the track", async ({ page 
   await page.evaluate(() => sessionStorage.removeItem("loadout-new-project"));
 });
 
-test("the links step is optional, checks the addresses and shows no Hackatime notice", async ({ page }) => {
+test("the links step is optional, checks the addresses and lists no invented Hackatime projects", async ({ page }) => {
   test.skip(STAFF_MODE, "participant pages are checked in builder mode");
   await setup(page, 1440, 900);
   await toStep(page, 3);
-  // No Hackatime notice and no invented projects or hours while it is not connected.
-  await expect(page.getByText(/Hackatime/i)).toHaveCount(0);
-  await expect(page.getByText(/\d+(\.\d+)? ?h\b/i)).toHaveCount(0);
+  // Hackatime says plainly that it is not connected here, and lists no invented projects or hours.
+  await expect(page.getByText("Project names and time are not being read.", { exact: false })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Your Hackatime projects" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Skip" })).toBeVisible();
   const repo = page.getByLabel("Source address");
   await repo.fill("http://github.com/example/router");
@@ -257,8 +257,8 @@ test("the hardware path shows the Lapse note instead of Hackatime", async ({ pag
   await next(page).click();
   await page.getByLabel("Project name").fill("Line bot");
   await next(page).click();
-  await expect(page.getByText("Hardware projects use a Lapse recording. You will link it in your journal entry.")).toBeVisible();
-  await expect(page.getByText("Hackatime is not connected yet.")).toHaveCount(0);
+  await expect(page.getByRole("group", { name: "Lapse" })).toContainText("Hardware projects need at least one Lapse recording before shipping.");
+  await expect(page.getByText("Project names and time are not being read.", { exact: false })).toBeHidden();
   await page.evaluate(() => sessionStorage.removeItem("loadout-new-project"));
 });
 

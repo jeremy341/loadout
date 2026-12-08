@@ -5,6 +5,7 @@ let project: Record<string, unknown> | null;
 let rows: Record<string, unknown>[];
 let entry: Record<string, unknown> | null;
 
+const realCache = await import("next/cache");
 const revalidatePath = mock((path: string) => calls.push({ name: "revalidatePath", args: path }));
 mock.module("next/cache", () => ({ revalidatePath }));
 
@@ -33,9 +34,18 @@ const tx = {
 
 const realDb = await import("./db");
 const realSession = await import("./session");
-mock.module("./db", () => ({ ...realDb, db: () => tx as never }));
-mock.module("./session", () => ({ ...realSession, requireViewer: async () => ({ id: "builder" }) }));
-afterAll(() => mock.restore());
+// The doubles answer for this file only; once it is done the real modules take over, because later test files may have them linked.
+let active = true;
+mock.module("./db", () => ({ ...realDb, db: ((...args: Parameters<typeof realDb.db>) => (active ? (tx as never) : realDb.db(...args))) as typeof realDb.db }));
+mock.module("./session", () => ({
+  ...realSession,
+  requireViewer: ((...args: Parameters<typeof realSession.requireViewer>) => (active ? Promise.resolve({ id: "builder" }) : realSession.requireViewer(...args))) as typeof realSession.requireViewer,
+}));
+afterAll(() => {
+  active = false;
+  mock.restore();
+  mock.module("next/cache", () => realCache);
+});
 
 const actions = await import("./journal-actions");
 

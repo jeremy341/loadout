@@ -8,11 +8,19 @@ const savedAdmissionRequired = process.env.LOADOUT_ADMISSION_REQUIRED;
 const savedPilotEmails = process.env.LOADOUT_PILOT_COHORT_EMAILS;
 
 const realDb = await import("./db");
-mock.module("./db", () => ({ ...realDb, db: () => fakeDb as never }));
-const realLocalAccounts = await import("./local-accounts");
-mock.module("./local-accounts", () => ({ ...realLocalAccounts, localTestAccountsEnabled: () => false }));
+// The double answers for this file only; once it is done the real database accessor takes over, because later test files may
+// have this module already linked.
+let active = true;
+mock.module("./db", () => ({ ...realDb, db: ((...args: Parameters<typeof realDb.db>) => (active ? (fakeDb as never) : realDb.db(...args))) as typeof realDb.db }));
+// Local test accounts read the environment, so switch them off there instead of replacing the module for every later test file.
+const savedLocalAccounts = process.env.LOADOUT_LOCAL_TEST_ACCOUNTS;
+delete process.env.LOADOUT_LOCAL_TEST_ACCOUNTS;
 afterAll(() => {
+  active = false;
   mock.restore();
+  // mock.restore() leaves module mocks in place, which would reach later test files, so put the real modules back.
+  if (savedLocalAccounts === undefined) delete process.env.LOADOUT_LOCAL_TEST_ACCOUNTS;
+  else process.env.LOADOUT_LOCAL_TEST_ACCOUNTS = savedLocalAccounts;
   if (savedAdmissionRequired === undefined) delete process.env.LOADOUT_ADMISSION_REQUIRED;
   else process.env.LOADOUT_ADMISSION_REQUIRED = savedAdmissionRequired;
   if (savedPilotEmails === undefined) delete process.env.LOADOUT_PILOT_COHORT_EMAILS;

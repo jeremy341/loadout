@@ -496,7 +496,8 @@ test("the writer accepts only quarter hours from a quarter hour up to twelve", a
     await expect(page.getByTestId("chars-count")).toContainText(" of 1200");
     if (uploads) await expect(page.getByTestId("photos-count")).toContainText("0 of 3");
     await expect(page.getByTestId("ore-line")).toContainText("About 120 Ore once approved.");
-    await expect(page.getByText("A session over 7 hours is easier to review with a timelapse.", { exact: false })).toBeVisible();
+    // The Lapse reminder is for Hardware projects only; this one is Tools.
+    await expect(page.getByText("needs at least one Lapse recording", { exact: false })).toHaveCount(0);
     await page.getByRole("button", { name: "Save journal entry" }).click();
     await expect(page).toHaveURL(new RegExp(`/dashboard/projects/${id}$`), { timeout: 15000 });
     await expect(page.getByTestId("journal-entry")).toContainText("12 hours logged");

@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { Callout } from "@/components/ui/Callout";
 import { DataList, DataRow } from "@/components/ui/Data";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { CommunityHead } from "@/app/_components/platform/community/CommunityHead";
 import { BackLink } from "@/app/_components/platform/community/Parts";
-import { COMMUNITY_HOME, findSession } from "@/lib/platform/community";
+import { COMMUNITY_HOME, communitySamplePreviewOn, findSession } from "@/lib/platform/community";
 import { requireViewer } from "@/lib/platform/session";
 import { trackSlug } from "@/lib/platform/tracks";
 
@@ -19,6 +20,8 @@ export default async function ShowAndTellSessionPage({ params }: { params: Promi
   const { id } = await params;
   const session = findSession(id);
   if (!session) {
+    // With the sample preview on, an id that is not a sample session is a plain 404. Without it there are no sessions at all.
+    if (communitySamplePreviewOn()) notFound();
     return (
       <>
         <CommunityHead title="Show & Tell" back={<BackLink href={`${COMMUNITY_HOME}/events#show-and-tell`}>Back to Events</BackLink>} />

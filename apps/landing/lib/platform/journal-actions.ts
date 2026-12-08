@@ -20,7 +20,7 @@ import { checkPhotoAlt, MAX_PHOTOS_PER_ENTRY } from "./journal-writer";
 import { checkLapseUrl, validateLapseUrl } from "./lapse";
 import { UNDECIDED_ENTRY } from "./media-limits";
 import { removeImage } from "./media-store";
-import { requireWritableViewer } from "./session";
+import { requireViewer, requireWritableViewer } from "./session";
 
 // A saved add or update also names the stored entry, so the project page can mark that one card.
 export type JournalFormState = FormState & { entryId?: string; lapseVerified?: boolean };
@@ -101,7 +101,9 @@ export async function listJournalLapseEntries(projectId: string): Promise<LapseJ
 }
 
 export async function setJournalLapseUrl(_prev: JournalLapseFormState, formData: FormData): Promise<JournalLapseFormState> {
-  const viewer = await requireViewer();
+  const viewer = await requireWritableViewer();
+  const notAdmitted = await admissionRefusal(viewer);
+  if (notAdmitted) return error(notAdmitted);
   const projectId = text(formData.get("projectId"));
   const entryId = text(formData.get("entryId"));
   const remove = text(formData.get("remove")) === "true";

@@ -1,12 +1,8 @@
 import { notFound } from "next/navigation";
 import { requirePage } from "@/reviewer-dash/lib/guard";
-import {
-  listFulfillerIds,
-  fulfillerStatsBySlackId,
-  listOrdersForFulfiller,
-  displayNamesBySlackId,
-  type FulfillerStats,
-} from "@/reviewer-dash/lib/db";
+import { listFulfillerIds } from "@/reviewer-dash/lib/db";
+import { loadFulfiller, type FulfillerView } from "@/reviewer-dash/lib/deskViews";
+import NotAvailableYet from "@/reviewer-dash/app/_ui/NotAvailableYet";
 import { removeFulfillerAction } from "@/reviewer-dash/app/actions";
 import DataNote from "@/reviewer-dash/app/_ui/DataNote";
 import { STAGE_LABEL, STAGE_TONE } from "../../fulfillment/shared";
@@ -29,16 +25,6 @@ import {
 } from "@/reviewer-dash/app/_ui/ui";
 
 export const dynamic = "force-dynamic";
-
-const EMPTY_STATS: FulfillerStats = {
-  claimed: 0,
-  shipped: 0,
-  done: 0,
-  inQueue: 0,
-  avgShipSeconds: 0,
-  lastActivity: null,
-  pixelsEarned: 0,
-};
 
 const HISTORY_LIMIT = 100;
 
@@ -66,22 +52,36 @@ export default async function FulfillerPage({ params }: { params: Promise<{ id: 
   const fulfillerIds = await listFulfillerIds();
   if (!fulfillerIds.includes(slackId)) notFound();
 
-  const [stats, orders, playerNames] = await Promise.all([
-    fulfillerStatsBySlackId(),
-    listOrdersForFulfiller(slackId, HISTORY_LIMIT),
-    displayNamesBySlackId([slackId]),
-  ]);
-  const s = stats.get(slackId) ?? EMPTY_STATS;
-  const name = playerNames.get(slackId) || slackId;
-
+  const loaded = await loadFulfiller(slackId, HISTORY_LIMIT);
+  if (loaded === null) notFound();
+  const back = (
+    <div>
+      <ButtonLink href="/fulfillment?status=fulfillers" variant="ghost" size="sm" icon="view-back">
+        Fulfillers
+      </ButtonLink>
+    </div>
+  );
+  if (loaded.source === "unavailable") {
+    return (
+      <div className="flex flex-col gap-6">
+        {back}
+        <PageHeader title={<SlackHandle id={slackId} fallback={slackId} />} />
+        <NotAvailableYet>No database is connected, so this fulfiller&rsquo;s orders are not available yet.</NotAvailableYet>
+      </div>
+    );
+  }
   return (
     <div className="flex flex-col gap-6">
-      <div>
-        <ButtonLink href="/fulfillment?status=fulfillers" variant="ghost" size="sm" icon="view-back">
-          Fulfillers
-        </ButtonLink>
-      </div>
+      {back}
+      <FulfillerBody slackId={slackId} view={loaded.data} sample={loaded.source === "sample"} />
+    </div>
+  );
+}
 
+function FulfillerBody({ slackId, view, sample }: { slackId: string; view: FulfillerView; sample: boolean }) {
+  const { name, orders, stats: s } = view;
+  return (
+    <>
       <PageHeader
         title={<SlackHandle id={slackId} fallback={name} />}
         description={
@@ -104,7 +104,7 @@ export default async function FulfillerPage({ params }: { params: Promise<{ id: 
         }
       />
 
-      <DataNote kind="sample">Stats and order history use fixture orders.</DataNote>
+      {sample && <DataNote kind="sample">Stats and order history use fixture orders.</DataNote>}
       <StatGrid>
         <Stat label="Orders claimed" value={s.claimed} />
         <Stat label="Shipped" value={s.shipped} />
@@ -114,33 +114,39 @@ export default async function FulfillerPage({ params }: { params: Promise<{ id: 
         <Stat label="Fulfiller pay" value="Not set" hint="The owner has not decided it" />
       </StatGrid>
 
-      <Card padding="flush">
-        <CardHeader
-          title={orders.length === HISTORY_LIMIT ? `Order history (last ${HISTORY_LIMIT})` : "Order history"}
-          icon="history"
-          count={orders.length}
-        />
-        <Table headers={["Item", "Builder", "Status", "Tracking", "Claimed", "Shipped"]}>
-          {orders.length === 0 && <EmptyRow colSpan={6} title="No orders claimed yet" icon="package" />}
-          {orders.map((o) => (
-            <tr key={o.id}>
-              <td className="font-bold">
-                {o.quantity > 1 ? `${o.quantity}x ` : ""}
-                {o.item_name || "(item removed)"}
-              </td>
-              <td>
-                <TextLink href={`/players/${o.user_id}`}>{o.player_name}</TextLink>
-              </td>
-              <td>
-                <Badge tone={STAGE_TONE[o.status] ?? "neutral"}>{STAGE_LABEL[o.status] ?? o.status}</Badge>
-              </td>
-              <td>{o.tracking ? <Mono>{o.tracking}</Mono> : <span className="hc-muted">-</span>}</td>
-              <td className="hc-muted whitespace-nowrap">{formatDateTime(o.claimed_at)}</td>
-              <td className="hc-muted whitespace-nowrap">{formatDateTime(o.shipped_at)}</td>
-            </tr>
-          ))}
-        </Table>
-      </Card>
-    </div>
+      <OrderHistory orders={orders} />
+    </>
+  );
+}
+
+function OrderHistory({ orders }: { orders: FulfillerView["orders"] }) {
+  return (
+    <Card padding="flush">
+      <CardHeader
+        title={orders.length === HISTORY_LIMIT ? `Order history (last ${HISTORY_LIMIT})` : "Order history"}
+        icon="history"
+        count={orders.length}
+      />
+      <Table headers={["Item", "Builder", "Status", "Tracking", "Claimed", "Shipped"]}>
+        {orders.length === 0 && <EmptyRow colSpan={6} title="No orders claimed yet" icon="package" />}
+        {orders.map((o) => (
+          <tr key={o.id}>
+            <td className="font-bold">
+              {o.quantity > 1 ? `${o.quantity}x ` : ""}
+              {o.item_name || "(item removed)"}
+            </td>
+            <td>
+              <TextLink href={`/players/${o.user_id}`}>{o.player_name}</TextLink>
+            </td>
+            <td>
+              <Badge tone={STAGE_TONE[o.status] ?? "neutral"}>{STAGE_LABEL[o.status] ?? o.status}</Badge>
+            </td>
+            <td>{o.tracking ? <Mono>{o.tracking}</Mono> : <span className="hc-muted">-</span>}</td>
+            <td className="hc-muted whitespace-nowrap">{formatDateTime(o.claimed_at)}</td>
+            <td className="hc-muted whitespace-nowrap">{formatDateTime(o.shipped_at)}</td>
+          </tr>
+        ))}
+      </Table>
+    </Card>
   );
 }

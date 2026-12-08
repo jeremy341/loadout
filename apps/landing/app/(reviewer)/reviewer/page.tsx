@@ -1,12 +1,9 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requirePage, can, landingFor } from "@/reviewer-dash/lib/guard";
-import {
-  getStats,
-  getGrowthSeries,
-  listViolations,
-  listActivityFeed,
-} from "@/reviewer-dash/lib/db";
+import { loadOverview, type OverviewData } from "@/reviewer-dash/lib/deskViews";
+import DataNote from "@/reviewer-dash/app/_ui/DataNote";
+import NotAvailableYet from "@/reviewer-dash/app/_ui/NotAvailableYet";
 import { GrowthChart } from "@/reviewer-dash/app/_components/GrowthChart";
 import {
   Badge,
@@ -49,19 +46,7 @@ export default async function Overview({
   const showModeration = can(access, "owner");
   const { range } = await searchParams;
   const days = RANGES.includes(Number(range)) ? Number(range) : 30;
-  const [stats, growth, recent, feed] = await Promise.all([
-    getStats(),
-    getGrowthSeries(days),
-    showModeration ? listViolations(8) : Promise.resolve([]),
-    listActivityFeed({
-      mod: showModeration,
-      review: can(access, "reviewer"),
-      team: access.isOwner,
-      pixels: false,
-      payouts: false,
-      limit: 8,
-    }),
-  ]);
+  const loaded = await loadOverview({ days, moderation: showModeration, review: can(access, "reviewer") });
 
   const rangePicker = (
     <nav className="hc-segmented" aria-label="Chart range">
@@ -78,44 +63,29 @@ export default async function Overview({
     </nav>
   );
 
+  const header = <PageHeader title="Overview" description="Everything happening across LOADOUT review." actions={rangePicker} />;
+  if (loaded.source === "unavailable") {
+    return (
+      <div className="flex flex-col gap-6">
+        {header}
+        <NotAvailableYet>No database is connected, so there are no figures to show yet.</NotAvailableYet>
+      </div>
+    );
+  }
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Overview" description="Everything happening across LOADOUT review." actions={rangePicker} />
+      {header}
+      {loaded.source === "sample" && <DataNote kind="sample">These figures count fixture records.</DataNote>}
+      <OverviewBody data={loaded.data} showModeration={showModeration} />
+    </div>
+  );
+}
 
-      <StatGrid>
-        <Stat
-          label="Builders"
-          value={stats.players.toLocaleString()}
-          icon="people-3"
-          href="/players"
-          hint={`+${stats.playersToday} today, +${stats.playersWeek} this week, +${stats.playersMonth} this month`}
-        />
-        <Stat
-          label="Projects"
-          value={stats.projects.toLocaleString()}
-          icon="rep"
-          href="/projects"
-          hint={stats.projectsWeek > 0 ? `+${stats.projectsWeek} this week` : undefined}
-        />
-        {showModeration && (
-          <>
-            <Stat
-              label="Violations, 7d"
-              value={stats.violations7d.toLocaleString()}
-              icon="important"
-              tone="warning"
-              href="/violations"
-            />
-            <Stat
-              label="Active bans"
-              value={stats.activeBans.toLocaleString()}
-              icon="private"
-              tone="danger"
-              href="/bans"
-            />
-          </>
-        )}
-      </StatGrid>
+function OverviewBody({ data, showModeration }: { data: OverviewData; showModeration: boolean }) {
+  const { stats, growth, recent, feed } = data;
+  return (
+    <>
+      <OverviewStats stats={stats} showModeration={showModeration} />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card className="min-w-0">
@@ -132,77 +102,123 @@ export default async function Overview({
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <Card padding="flush">
-          <CardHeader title="Recent activity" icon="history" />
-          {feed.length === 0 ? (
-            <EmptyState title="Nothing yet" icon="history" />
-          ) : (
-            <ul>
-              {feed.map((f, i) => {
-                const badge = FEED_BADGE[f.kind] ?? FEED_BADGE.mod;
-                return (
-                  <li key={i} className={ROW}>
-                    <div className="flex min-w-0 items-center gap-3">
-                      <Badge tone={badge.tone}>{badge.label}</Badge>
-                      <div className="min-w-0">
-                        {f.href ? (
-                          <TextLink href={f.href} className="font-bold">
-                            {f.text}
-                          </TextLink>
-                        ) : (
-                          <span className="font-bold">{f.text}</span>
-                        )}
-                        {f.detail && <div className="truncate text-sm hc-muted">{f.detail}</div>}
-                      </div>
-                    </div>
-                    <Muted className="shrink-0 text-xs">
-                      <Mono>{formatDateTime(f.when)}</Mono>
-                    </Muted>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </Card>
-
-        {showModeration && (
-          <Card padding="flush">
-            <CardHeader
-              title="Latest violations"
-              icon="important"
-              action={
-                <ButtonLink href="/violations" variant="ghost" size="sm">
-                  View all
-                </ButtonLink>
-              }
-            />
-            {recent.length === 0 ? (
-              <EmptyState title="Squeaky clean" icon="checkmark-all">
-                No violations yet.
-              </EmptyState>
-            ) : (
-              <ul>
-                {recent.map((v) => (
-                  <li key={v.id} className={ROW}>
-                    <div className="flex min-w-0 items-center gap-3">
-                      <Badge tone={v.kind === "chat" ? "warning" : "danger"}>{v.kind}</Badge>
-                      <div className="min-w-0">
-                        <TextLink href={`/players/${v.user_id}`} className="font-bold">
-                          {v.users?.real_name || v.users?.display_name || v.user_id}
-                        </TextLink>
-                        <div className="truncate text-sm hc-muted">&ldquo;{v.content}&rdquo;</div>
-                      </div>
-                    </div>
-                    <Muted className="shrink-0 text-xs">
-                      <Mono>{formatDateTime(v.created_at)}</Mono>
-                    </Muted>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Card>
-        )}
+        <RecentActivity feed={feed} />
+        {showModeration && <LatestViolations recent={recent} />}
       </div>
-    </div>
+    </>
+  );
+}
+
+function OverviewStats({ stats, showModeration }: { stats: OverviewData["stats"]; showModeration: boolean }) {
+  return (
+    <StatGrid>
+      <Stat
+        label="Builders"
+        value={stats.players.toLocaleString()}
+        icon="people-3"
+        href="/players"
+        hint={`+${stats.playersToday} today, +${stats.playersWeek} this week, +${stats.playersMonth} this month`}
+      />
+      <Stat
+        label="Projects"
+        value={stats.projects.toLocaleString()}
+        icon="rep"
+        href="/projects"
+        hint={stats.projectsWeek > 0 ? `+${stats.projectsWeek} this week` : undefined}
+      />
+      {showModeration && (
+        <>
+          <Stat label="Violations, 7d" value={stats.violations7d.toLocaleString()} icon="important" tone="warning" href="/violations" />
+          <Stat label="Active bans" value={stats.activeBans.toLocaleString()} icon="private" tone="danger" href="/bans" />
+        </>
+      )}
+    </StatGrid>
+  );
+}
+
+function FeedRow({ item }: { item: OverviewData["feed"][number] }) {
+  const badge = FEED_BADGE[item.kind] ?? FEED_BADGE.mod;
+  return (
+    <li className={ROW}>
+      <div className="flex min-w-0 items-center gap-3">
+        <Badge tone={badge.tone}>{badge.label}</Badge>
+        <div className="min-w-0">
+          {item.href ? (
+            <TextLink href={item.href} className="font-bold">
+              {item.text}
+            </TextLink>
+          ) : (
+            <span className="font-bold">{item.text}</span>
+          )}
+          {item.detail && <div className="truncate text-sm hc-muted">{item.detail}</div>}
+        </div>
+      </div>
+      <Muted className="shrink-0 text-xs">
+        <Mono>{formatDateTime(item.when)}</Mono>
+      </Muted>
+    </li>
+  );
+}
+
+function RecentActivity({ feed }: { feed: OverviewData["feed"] }) {
+  return (
+    <Card padding="flush">
+      <CardHeader title="Recent activity" icon="history" />
+      {feed.length === 0 ? (
+        <EmptyState title="Nothing yet" icon="history" />
+      ) : (
+        <ul>
+          {feed.map((item, i) => (
+            <FeedRow key={i} item={item} />
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+function ViolationRow({ v }: { v: OverviewData["recent"][number] }) {
+  return (
+    <li className={ROW}>
+      <div className="flex min-w-0 items-center gap-3">
+        <Badge tone={v.kind === "chat" ? "warning" : "danger"}>{v.kind}</Badge>
+        <div className="min-w-0">
+          <TextLink href={`/players/${v.user_id}`} className="font-bold">
+            {v.users?.real_name || v.users?.display_name || v.user_id}
+          </TextLink>
+          <div className="truncate text-sm hc-muted">&ldquo;{v.content}&rdquo;</div>
+        </div>
+      </div>
+      <Muted className="shrink-0 text-xs">
+        <Mono>{formatDateTime(v.created_at)}</Mono>
+      </Muted>
+    </li>
+  );
+}
+
+function LatestViolations({ recent }: { recent: OverviewData["recent"] }) {
+  return (
+    <Card padding="flush">
+      <CardHeader
+        title="Latest violations"
+        icon="important"
+        action={
+          <ButtonLink href="/violations" variant="ghost" size="sm">
+            View all
+          </ButtonLink>
+        }
+      />
+      {recent.length === 0 ? (
+        <EmptyState title="Squeaky clean" icon="checkmark-all">
+          No violations yet.
+        </EmptyState>
+      ) : (
+        <ul>
+          {recent.map((v) => (
+            <ViolationRow key={v.id} v={v} />
+          ))}
+        </ul>
+      )}
+    </Card>
   );
 }

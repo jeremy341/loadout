@@ -385,7 +385,7 @@ test.describe("signed in", () => {
     await expect.poll(() => page.locator(".docs-main").evaluate((node) => node.scrollTop)).toBeGreaterThan(0);
   });
 
-  test("the settings page opens the one accessibility dialog, returns focus, and nothing sits under a fixed tab", async ({ page }) => {
+  test("Display settings return focus and the saved reading size reflows signed-in Docs", async ({ page }) => {
     // The top bar has no Display button; the dialog opens from Settings > Display and focus comes back to the button.
     await openSignedIn(page, "/dashboard/settings?tab=display", 1440, 900);
     await expect(page.locator(".a11y-tab")).toHaveCount(0);
@@ -394,16 +394,15 @@ test.describe("signed in", () => {
     await page.keyboard.press("Enter");
     const dialog = page.getByRole("dialog", { name: "Accessibility settings" });
     await expect(dialog).toBeVisible();
+    await dialog.locator("summary").filter({ hasText: "Reading" }).click();
+    await dialog.getByRole("radio", { name: "150%", exact: true }).check();
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
     await expect(display).toBeFocused();
-    // The reading size still applies to the docs inside the platform.
+    // Use the preference saved by the dialog, not a DOM override that hydration can reset.
     await openSignedIn(page, "/docs/start", 1440, 900);
-    // The app applies the saved preferences after it loads, so set the attribute again until the page keeps it.
-    await expect(async () => {
-      await page.evaluate(() => document.documentElement.setAttribute("data-reading-size", "150"));
-      await expect(page.locator(".docs-embedded .docs-inline-toc")).toBeVisible({ timeout: 1000 });
-    }).toPass({ timeout: 15000 });
+    await expect(page.locator("html")).toHaveAttribute("data-reading-size", "150");
+    await expect(page.locator(".docs-embedded .docs-inline-toc")).toBeVisible();
     await expect(page.locator(".docs-embedded .docs-toc")).toBeHidden();
   });
 

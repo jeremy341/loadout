@@ -33,6 +33,7 @@ export const ERASURE_REMOVED_MODELS: readonly string[] = Object.freeze([
   "Fulfiller",
   "Follow",
   "HackatimeLink",
+  "HackatimeOAuthAttempt",
   "HackatimeProject",
   "HoursDay",
   "Impersonation",

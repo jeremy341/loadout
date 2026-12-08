@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { decryptPII, encryptPII } from "./crypto";
+import { decryptPII, decryptPIIWithRotation, encryptPII } from "./crypto";
 
 const KEY_HEX = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
+const NEXT_KEY_HEX = "ffeeddccbbaa99887766554433221100ffeeddccbbaa99887766554433221100";
 const env = { LOADOUT_PII_KEY: KEY_HEX };
 
 describe("PII encryption at rest", () => {
@@ -32,6 +33,15 @@ describe("PII encryption at rest", () => {
     const bytes = Buffer.from(sealed.slice("enc:v1:".length), "base64");
     bytes[bytes.length - 1] ^= 0x01;
     expect(() => decryptPII(`enc:v1:${bytes.toString("base64")}`, env)).toThrow();
+  });
+
+  test("reads a previous key during rotation and returns ciphertext under the current key", () => {
+    const oldValue = encryptPII("refresh-token", env);
+    const rotated = decryptPIIWithRotation(oldValue, { LOADOUT_PII_KEY: NEXT_KEY_HEX, LOADOUT_PII_PREVIOUS_KEY: KEY_HEX });
+    expect(rotated.value).toBe("refresh-token");
+    expect(typeof rotated.reencryptedValue).toBe("string");
+    expect(rotated.reencryptedValue).not.toBe(oldValue);
+    expect(decryptPII(rotated.reencryptedValue, { LOADOUT_PII_KEY: NEXT_KEY_HEX })).toBe("refresh-token");
   });
 
   test("legacy plain text passes through unchanged, and empty input reads as empty", () => {

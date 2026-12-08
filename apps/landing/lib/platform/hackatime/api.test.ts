@@ -73,6 +73,16 @@ describe("fetchProjects", () => {
     expect(calls[0].headers.Authorization).toBe("Bearer svc-token");
   });
 
+  test("rejects redirects so a per-user bearer token cannot follow a provider redirect", async () => {
+    let redirect: RequestRedirect | undefined;
+    const fetchImpl = (async (_input: string | URL | Request, init?: RequestInit) => {
+      redirect = init?.redirect;
+      return Response.json({ data: { projects: [] } });
+    }) as unknown as typeof fetch;
+    await fetchProjects("12345", { fetch: fetchImpl, token: "user-token" });
+    expect(redirect).toBe("error");
+  });
+
   test("maps status codes to short error codes", async () => {
     const cases: [number, string][] = [
       [401, "unauthorized"],

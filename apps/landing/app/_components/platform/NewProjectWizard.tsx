@@ -24,7 +24,8 @@ import {
   type WizardDraft,
 } from "@/lib/platform/wizard";
 import { readMemory, rememberedChoice, rememberTrack } from "@/lib/platform/wizard-memory";
-import { HackatimeProjects, type HackatimeProject } from "./HackatimeProjects";
+import { HackatimeProjects } from "./HackatimeProjects";
+import type { HackatimePanelData } from "@/lib/platform/hackatime/oauth-data";
 import { NewProjectCompact } from "./NewProjectCompact";
 import { PfModal } from "./PfModal";
 import { ProjectPreviewCard } from "./ProjectPreviewCard";
@@ -32,8 +33,6 @@ import { TrackIcon } from "./TrackIcon";
 import "./wizard.css";
 
 const STORAGE_KEY = "loadout-new-project";
-// Filled from Hackatime once it is connected. Empty until then, so no made-up projects or hours are shown.
-const HACKATIME_PROJECTS: readonly HackatimeProject[] = [];
 const idle: FormState = { status: "idle" };
 const DESCRIPTION_SHIP_MIN = 40;
 
@@ -114,7 +113,7 @@ function savedStep(text: string | null, draft: WizardDraft): number {
 
 // The five step creation page (design brief .ulpi/design/redesign-phase-2-wizard.md). All state is one reducer; the project is
 // posted once, at step 5. The server checks everything again (checkProjectInput), so the client never decides alone.
-function StepsWizard() {
+function StepsWizard({ hackatime, hackatimeNotice }: Readonly<{ hackatime: HackatimePanelData; hackatimeNotice?: string | null }>) {
   const router = useRouter();
   const [draft, dispatch] = useReducer(reduce, EMPTY_DRAFT);
   const [step, setStep] = useState(0);
@@ -507,8 +506,7 @@ function StepsWizard() {
           </div>
         ) : null}
 
-        {stepKey === "links" ? (
-          <div className="pf-wiz-pane">
+        <div className="pf-wiz-pane" hidden={stepKey !== "links"}>
             <p className="pf-wiz-sub">This step is optional. Skip it and add any of it from the project page later.</p>
             <div className="pf-wiz-links">
               <div className="pf-field">
@@ -544,7 +542,7 @@ function StepsWizard() {
                 <InlineError id="wiz-demo-url-error">{errors.demoUrl}</InlineError>
               </div>
             </div>
-            {kind === "hardware" ? (
+            {kind === "hardware" && (
               <div className="pf-conn" role="group" aria-label="Lapse">
                 <div className="pf-conn-head">
                   <span className="pf-conn-name">Lapse</span>
@@ -556,11 +554,11 @@ function StepsWizard() {
                   </Button>
                 </div>
               </div>
-            ) : (
-              <HackatimeProjects projects={HACKATIME_PROJECTS} />
             )}
-          </div>
-        ) : null}
+            <div hidden={kind === "hardware"}>
+              <HackatimeProjects data={hackatime} notice={hackatimeNotice} />
+            </div>
+        </div>
 
         {stepKey === "review" ? (
           <div className="pf-wiz-pane pf-wiz-review">
@@ -633,7 +631,10 @@ function StepsWizard() {
 // first project, or any browser where storage is blocked, gets the explanatory steps. The server renders the steps (it cannot read
 // localStorage), and a returning builder's browser swaps to the compact page once, as soon as the page is interactive. The memory is
 // read once per visit: writing it after a project is created must not swap the page away while it navigates.
-export function NewProjectWizard() {
+export function NewProjectWizard({
+  hackatime,
+  hackatimeNotice = null,
+}: Readonly<{ hackatime: HackatimePanelData; hackatimeNotice?: string | null }>) {
   const [remembered, setRemembered] = useState<string | null>(null);
   useEffect(() => {
     // Reading localStorage has to wait for the browser, so it can only happen here.
@@ -641,5 +642,7 @@ export function NewProjectWizard() {
     setRemembered(readMemory());
   }, []);
   const choice = rememberedChoice(remembered);
-  return choice ? <NewProjectCompact choice={choice} /> : <StepsWizard />;
+  return choice
+    ? <NewProjectCompact choice={choice} hackatime={hackatime} hackatimeNotice={hackatimeNotice} />
+    : <StepsWizard hackatime={hackatime} hackatimeNotice={hackatimeNotice} />;
 }

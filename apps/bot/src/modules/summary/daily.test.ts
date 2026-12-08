@@ -1,9 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { createFakeModelGate, createFakeScreen, createFakeSafeguard, passThroughFilter } from "../../contracts/fakes";
+import { createFakeModelGate, passThroughFilter } from "../../contracts/fakes";
 import type { ModelDenied } from "../../contracts/model";
 import type { DailySummary } from "../../types";
 import { fakeLog } from "../_testkit";
-import { createSeen } from "../safety/screening";
 import { nextDailyRunAt, SUMMARY_RETRY_MS } from "./command";
 import { createDailyJob, runDay, summariseAndStore, type DailyEnv } from "./daily";
 import type { HistoryClient, RawMessage } from "./reader";
@@ -59,9 +58,6 @@ function makeEnv(options: { deny?: ModelDenied | null; history?: HistoryCall[]; 
     log: fakeLog(),
     client,
     names: async (id) => (id === "U_ADA" ? "Ada Lovelace" : "Bob Builder"),
-    screen: createFakeScreen(),
-    safeguard: createFakeSafeguard(),
-    seen: createSeen(),
     filter: passThroughFilter,
     site,
   };

@@ -4,11 +4,10 @@ import { BOT_USER_ID, CHANNEL, MEMBER_ID, fakeApp, fakeCtx } from "../_testkit";
 import { createRecapModule, type RecapOptions } from "./index";
 import { REPLY_FAILED } from "./run";
 
-const silentSafeguard: RecapOptions["safeguard"] = { async handle() {} };
 const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
 
 function recapOptions(): RecapOptions {
-  return { safeguard: silentSafeguard, screen: () => ({ hit: false }), filter: (text) => ({ ok: true, text }) };
+  return { filter: (text) => ({ ok: true, text }) };
 }
 
 describe("recap module", () => {

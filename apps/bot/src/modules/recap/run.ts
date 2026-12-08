@@ -1,15 +1,13 @@
-// The recap pipeline. In order: the person's cooldown, the model switch, the read of the window, the safeguarding screen (a hit means
-// no model call, and each flagged message is reported once to its author's safeguard route), the neutral labels, the model gate, the
+// The recap pipeline. In order: the person's cooldown, the model switch, the read of the window, the neutral labels, the model gate, the
 // output checks, and then one private reply. A refusal at any step gives one neutral line. Nothing is posted in the channel and
 // nothing is stored.
 // API: runRecap(env, request) -> Promise<void>. The REPLY_* lines are the only text a refusal can show.
 import { fitLines } from "../../ai/input";
 import { NO_PUBLISHED_FACTS } from "../../contracts/facts";
-import type { FilterReply, Safeguard, Screen, ScreenKind } from "../../contracts/safety";
+import type { FilterReply } from "../../contracts/safety";
 import type { WindowLimiter } from "../../limits";
 import { escapeText, mrkdwn, userText, type SafeText } from "../../slack/egress";
 import type { Ctx } from "../../types";
-import { messageKey, type Seen } from "../safety/screening";
 import { RECAP_MAX_MESSAGES, windowName, windowStartMs, type RecapRequest } from "./command";
 import { labelPeople, mentionsKnownName, neutraliseText, type People } from "./neutral";
 import { buildRecapPrompt, RECAP_SYSTEM } from "./prompt";
@@ -32,9 +30,6 @@ export type RecapEnv = {
   ctx: Ctx;
   client: HistoryClient;
   names(userId: string): Promise<string | null>;
-  screen: Screen;
-  safeguard: Safeguard;
-  seen: Seen;
   filter: FilterReply;
   // The only way out: a private reply to the person who asked.
   reply(request: RecapRequest, text: SafeText): Promise<void>;
@@ -52,27 +47,7 @@ export async function runRecap(env: RecapEnv, request: RecapRequest): Promise<vo
   const read = await readRecapMessages(env.client, { request, oldestMs: windowStartMs(request.window, env.now()), botName: env.ctx.config.botName });
   if (!read) return say(env, request, REPLY_READ_FAILED);
   if (read.messages.length === 0) return say(env, request, REPLY_EMPTY);
-  if (await reportHits(env, request, read.messages)) return say(env, request, REPLY_FAILED);
   return summarise(env, request, read.messages, read.more);
-}
-
-// Every flagged message is reported once to its author's safeguard route. Returns true when any message was flagged.
-async function reportHits(env: RecapEnv, request: RecapRequest, messages: readonly RawMessage[]): Promise<boolean> {
-  let flagged = false;
-  for (const message of messages) {
-    const result = env.screen(message.text ?? "");
-    if (!result.hit) continue;
-    flagged = true;
-    await reportOnce(env, request.channel, message, result.kind);
-  }
-  return flagged;
-}
-
-async function reportOnce(env: RecapEnv, channel: string, message: RawMessage, kind: ScreenKind): Promise<void> {
-  const key = messageKey(channel, message.ts);
-  if (env.seen.has(key)) return;
-  env.seen.add(key);
-  await env.safeguard.handle({ userId: message.user ?? "", channelId: channel, messageTs: message.ts, dm: false, kind });
 }
 
 async function authorNames(env: RecapEnv, messages: readonly RawMessage[]): Promise<{ id: string; name: string | null }[]> {

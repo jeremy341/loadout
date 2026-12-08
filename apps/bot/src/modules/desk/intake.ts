@@ -45,8 +45,7 @@ async function createTicketWithRetry(d: DeskDeps, m: Incoming, onFirstFailure: (
 async function answerSafely(d: DeskDeps, text: string, asker: { userId: string; channelId: string }) {
   try {
     const answer = await d.answer(text, { lane: "desk", userId: asker.userId, channelId: asker.channelId });
-    // A safeguarding hit was handled privately inside the answerer; the thread gets the plain "a helper will answer" line.
-    return answer?.safeguarded || answer?.unavailable ? null : answer;
+    return answer?.unavailable ? null : answer;
   } catch (err) {
     d.log.warn("docs_answer_failed", { error: err });
     return null;
@@ -114,8 +113,7 @@ export function createQuestionIntake(d: DeskDeps, promptTitle: (ticket: TicketRo
     }
     d.stats.ticketsOpened++;
 
-    // Slack allows 40,000 characters. The answerer screens the text it is given in full, so it gets as much as the ticket keeps and
-    // caps what it works on itself; the similar-ticket lookup gets the short form.
+    // Slack allows 40,000 characters. The answerer caps the text to what the ticket keeps; the similar-ticket lookup gets the short form.
     const docs = await answerSafely(d, capText(m.text, TICKET_TEXT_MAX), { userId: m.user, channelId: m.channel });
     if (docs) d.stats.answeredFromDocs++;
     const similar = await similarSafely(d, capText(m.text, QUESTION_MAX_CHARS));

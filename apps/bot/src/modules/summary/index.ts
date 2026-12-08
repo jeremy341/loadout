@@ -3,18 +3,15 @@
 // the yesterday summary. A bot admin can delete stored summaries with "<botname>:compact delete <YYYY-MM-DD>" or "... delete all". A daily job
 // stores each listed channel's previous day at 00:05 in Berlin, and posts nothing. Off until SUMMARY_CHANNEL_IDS is set. One request per
 // channel per ten minutes. Refusals and errors are private.
-// API: createSummaryModule({ safeguard, screen?, filter?, now?, timers? }) -> BotModule. The default export does nothing: the module needs the
-//      safeguard, which wiring.ts supplies when it builds the module.
+// API: createSummaryModule({ filter?, now?, timers? }) -> BotModule.
 import type { App } from "@slack/bolt";
 import { recordStaffAction, reasonOf } from "../../audit";
 import { isOwnMessage } from "../../contracts/identity";
-import type { FilterReply, Safeguard, Screen } from "../../contracts/safety";
+import type { FilterReply } from "../../contracts/safety";
 import { createWindowLimiter, type WindowLimiter } from "../../limits";
 import { getSlackWeb, type SlackWeb } from "../../slack/app";
 import { escapeText, type SafeText } from "../../slack/egress";
 import type { BotModule, Ctx, DailySummary, TimeoutScheduler } from "../../types";
-import { createSeen } from "../safety/screening";
-import { createScreen } from "../safety/safeguard";
 import { filterReply } from "../safety/filter";
 import { isQuietChannel } from "../../silence";
 import { addDays, berlinDayOf, dayStartMs, dayWindow, parseSummaryCommand, summaryRequestOf, SUMMARY_COOLDOWN_MS, type SummaryEvent, type SummaryRequest } from "./command";
@@ -24,7 +21,7 @@ import type { HistoryClient } from "./reader";
 import { draftSummary } from "./run";
 
 // scheduled: false leaves the daily run and its startup catch-up off. Production never sets it; a test of the requests alone does.
-export type SummaryOptions = { safeguard: Safeguard; screen?: Screen; filter?: FilterReply; now?: () => number; timers?: TimeoutScheduler; scheduled?: boolean };
+export type SummaryOptions = { filter?: FilterReply; now?: () => number; timers?: TimeoutScheduler; scheduled?: boolean };
 type MessageEvent = SummaryEvent & { ts: string; thread_ts?: string };
 
 type Env = {
@@ -58,9 +55,6 @@ function createEnv(app: App, ctx: Ctx, options: SummaryOptions): Env {
       if (!found.ok) throw new Error("user_info_unavailable");
       return found.value.name || null;
     },
-    screen: options.screen ?? createScreen(),
-    safeguard: options.safeguard,
-    seen: createSeen(),
     filter: options.filter ?? filterReply,
   };
   return {
@@ -203,6 +197,6 @@ export function createSummaryModule(options: SummaryOptions): BotModule {
   };
 }
 
-// Loaded by path alone this does nothing: the module needs the safeguard, which wiring.ts supplies when it builds the module.
+// Loaded by path alone this module does nothing; production wiring supplies its dependencies.
 const mod: BotModule = { name: "summary", register() {} };
 export default mod;

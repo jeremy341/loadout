@@ -2,22 +2,20 @@
 // messages collected there since the last run. Off until STYLE_TRAINING_CHANNEL_ID is set. Nothing is backfilled, nothing is stored
 // except the notes, and training is in memory: a restart turns it off. Anyone can opt out with a direct message, "style off" (and
 // "style on" to come back). Every admin reply is private, and a start, a stop and a refused attempt at either are audited.
-// API: createStyleModule({ safeguard, screen?, filter?, now?, timers? }) -> BotModule. The default export does nothing: the module needs the
-//      safeguard, which wiring.ts supplies when it builds the module.
+// API: createStyleModule({ filter?, now?, timers? }) -> BotModule.
 import type { App } from "@slack/bolt";
 import { recordStaffAction, reasonOf } from "../../audit";
 import { isOwnMessage } from "../../contracts/identity";
-import type { FilterReply, Safeguard, Screen } from "../../contracts/safety";
+import type { FilterReply } from "../../contracts/safety";
 import { getSlackWeb, type SlackWeb } from "../../slack/app";
 import { escapeText } from "../../slack/egress";
 import type { BotModule, Ctx, TimeoutScheduler } from "../../types";
-import { createScreen } from "../safety/safeguard";
 import { filterReply } from "../safety/filter";
 import { createBuffer, type MessageBuffer } from "./buffer";
 import { isPersonEvent, parseTrainingCommand, STYLE_INTERVAL_MS, styleDmWord, trainingRest, type StyleDmWord, type StyleEvent, type TrainingCommand } from "./command";
 import { runStyle, type RunOutcome, type StyleRunEnv } from "./run";
 
-export type StyleOptions = { safeguard: Safeguard; screen?: Screen; filter?: FilterReply; now?: () => number; timers?: TimeoutScheduler };
+export type StyleOptions = { filter?: FilterReply; now?: () => number; timers?: TimeoutScheduler };
 
 type TrainingState = {
   on: boolean;
@@ -37,8 +35,6 @@ type Env = {
   channel: string;
   state: TrainingState;
   buffer: MessageBuffer;
-  screen: Screen;
-  safeguard: Safeguard;
   filter: FilterReply;
   now: () => number;
   timers: TimeoutScheduler;
@@ -261,16 +257,10 @@ async function handleStyleWord(env: Env, e: StyleEvent, word: StyleDmWord): Prom
   await env.ctx.say({ channel: e.channel, text: escapeText(optOutText(word, saved)) });
 }
 
-// A message in the training channel while training is on. Every one is screened first: a flagged message goes to the safeguarding
-// route and is never kept. Then it is kept unless its author has opted out.
+// A message in the training channel while training is on. It is kept unless its author has opted out.
 async function collect(env: Env, e: StyleEvent): Promise<void> {
   const text = e.text ?? "";
   if (!env.state.on || text.trim() === "") return;
-  const screened = env.screen(text);
-  if (screened.hit) {
-    await env.safeguard.handle({ userId: e.user ?? "", channelId: e.channel, messageTs: e.ts, dm: false, kind: screened.kind });
-    return;
-  }
   if (env.state.optedOut.has(e.user ?? "")) return;
   env.buffer.add({ user: e.user ?? "", ts: e.ts, text, at: env.now() });
 }
@@ -300,8 +290,6 @@ export function createStyleModule(options: StyleOptions): BotModule {
         channel,
         state: createState(),
         buffer: createBuffer(),
-        screen: options.screen ?? createScreen(),
-        safeguard: options.safeguard,
         filter: options.filter ?? filterReply,
         now: options.now ?? (() => ctx.now().getTime()),
         timers: options.timers ?? realTimers,
@@ -313,6 +301,6 @@ export function createStyleModule(options: StyleOptions): BotModule {
   };
 }
 
-// Loaded by path alone this does nothing: the module needs the safeguard, which wiring.ts supplies when it builds the module.
+// Loaded by path alone this module does nothing; production wiring supplies its dependencies.
 const mod: BotModule = { name: "style", register() {} };
 export default mod;

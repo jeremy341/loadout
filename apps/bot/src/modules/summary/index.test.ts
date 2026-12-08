@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { createFakeModelGate, createFakeScreen, createFakeSafeguard, passThroughFilter, type FakeModelGate } from "../../contracts/fakes";
+import { createFakeModelGate, passThroughFilter, type FakeModelGate } from "../../contracts/fakes";
 import { SiteError, type DailySummary } from "../../types";
 import { ADMIN_ID, CHANNEL, MEMBER_ID, fakeApp, fakeCtx, type FakeSite } from "../_testkit";
 import { createSummaryModule } from "./index";
@@ -14,7 +14,6 @@ type Setup = {
   reply?: FakeModelGate["reply"];
   aiEnabled?: boolean;
   site?: Partial<FakeSite>;
-  screen?: ReturnType<typeof createFakeScreen>;
   scheduled?: boolean;
 };
 
@@ -27,13 +26,10 @@ function setup(options: Setup = {}) {
     ai,
     site: options.site,
   });
-  const safeguard = createFakeSafeguard();
   const queued: number[] = [];
   const timers = { setTimer: (_fn: () => void, ms: number) => (queued.push(ms), 0), clearTimer: () => {} };
   app.history = options.history ?? [{ ts: "1796000100.000001", user: MEMBER_ID, text: "kites are fun" }];
   createSummaryModule({
-    safeguard,
-    screen: options.screen ?? createFakeScreen(),
     filter: passThroughFilter,
     now: () => NOW,
     timers,
@@ -41,7 +37,7 @@ function setup(options: Setup = {}) {
   }).register(app, ctx);
   const send = (text: string, extra: Record<string, unknown> = {}) =>
     app.events.get("message")?.({ event: { channel: CHANNEL, channel_type: "channel", user: MEMBER_ID, text, ts: TS, ...extra } });
-  return { app, ctx, ai, safeguard, queued, send };
+  return { app, ctx, ai, queued, send };
 }
 
 async function deleteAsAdmin(deleteSummaries: FakeSite["deleteSummaries"], target = "all") {
@@ -63,7 +59,7 @@ function recordDeletion(removed: number) {
 describe("summary module", () => {
   test("registers nothing when no channel is listed", () => {
     const app = fakeApp();
-    createSummaryModule({ safeguard: createFakeSafeguard() }).register(app, fakeCtx());
+    createSummaryModule({}).register(app, fakeCtx());
     expect(app.events.size).toBe(0);
   });
 
@@ -155,20 +151,6 @@ describe("summary module", () => {
     expect(app.ephemerals[0]?.text).toBe(REPLY_SAVE_FAILED);
   });
 
-  test("a flagged message is reported and left out of the summary", async () => {
-    const { ctx, ai, safeguard, send } = setup({
-      history: [
-        { ts: "1796000100.000001", user: MEMBER_ID, text: "kites are fun" },
-        { ts: "1796000200.000001", user: MEMBER_ID, text: "a bad phrase here" },
-      ],
-      screen: createFakeScreen({ "bad phrase": "abuse" }),
-    });
-    await send("Hannes:compact");
-    await settle();
-    expect(safeguard.events).toHaveLength(1);
-    expect(ai.calls[0]?.prompt).not.toContain("bad phrase");
-    expect(ctx.says).toHaveLength(1);
-  });
 
   test("a person who is not a bot admin is told a summary is not theirs to delete, and the attempt is audited", async () => {
     const { ctx, app, send } = setup();

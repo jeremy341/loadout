@@ -39,7 +39,7 @@ function harness(opts: HarnessOptions = {}): Harness {
   const log: Logger = { ...silent, warn: note, debug: note };
   const gate = createModelGate({
     caller: opts.noCaller ? null : opts.caller ?? scriptedCaller(opts, calls),
-    config: { safeguardLeadSlackIds: [LEAD], aiDailyTokenBudget: 100, aiUserRequestsPerHour: 3, ...opts.config },
+    config: { aiDailyTokenBudget: 100, aiUserRequestsPerHour: 3, ...opts.config },
     now: () => clock.now,
     log,
   });
@@ -81,15 +81,6 @@ describe("model gate", () => {
     const { gate } = harness({ noCaller: true });
     expect(gate.enabled()).toBe(false);
     await expectRefusal(gate, req(), "disabled");
-  });
-
-  test("without a safeguarding lead no lane reaches the model", async () => {
-    const { gate, calls } = harness({ config: { safeguardLeadSlackIds: [] } });
-    expect(gate.enabled()).toBe(false);
-    for (const lane of ["desk", "ask", "docs"] as const) {
-      await expectRefusal(gate, req({ lane }), "no_lead");
-    }
-    expect(calls).toHaveLength(0);
   });
 
   test("the daily budget stops calls until the next UTC day", async () => {

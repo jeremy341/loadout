@@ -28,7 +28,6 @@ const config = loadConfig({
   SERVICE_KEY_SLACK_BOT: "s".repeat(40),
   HELP_CHANNEL_ID: HELP,
   ADMIN_SLACK_IDS: ADMIN,
-  SAFEGUARD_LEAD_SLACK_IDS: "U0000000LED",
   AI_USER_REQUESTS_PER_HOUR: "2",
 });
 
@@ -280,7 +279,7 @@ async function stepSiteDown(): Promise<void> {
   check("the ticket is created once the site is back", [...site.state.tickets.values()].some((t) => t.messageTs === downTs));
 }
 
-// 10. The model gate: a request carries words only, the per-user limit holds, and no lead means no call.
+// 10. The model gate: a request carries words only and the per-user limit holds.
 async function stepModelGate(): Promise<void> {
   const ask = (userId: string, prompt: string) => ai.call({ lane: "recap", userId, channelId: HELP, system: "Answer briefly.", prompt, maxTokens: 20 });
   check("the gate lets a first question through", (await ask(ASKER, `Person: <@${ASKER}> what is Ore?`)).ok);
@@ -288,9 +287,6 @@ async function stepModelGate(): Promise<void> {
   await ask(ASKER, "second");
   const third = await ask(ASKER, "third");
   check("the third request in an hour is refused for that person", !third.ok && third.reason === "user_limit");
-  const noLead = createModelGate({ caller: createAnthropicCaller({ apiKey: "smoke-not-real", fetch: providerFetch }), config: { ...config, safeguardLeadSlackIds: [] }, now: () => clock, log });
-  const refused = await noLead.call({ lane: "recap", userId: HELPER, channelId: HELP, system: "s", prompt: "p", maxTokens: 5 });
-  check("with no safeguarding lead the gate refuses", !refused.ok && refused.reason === "no_lead");
 }
 
 async function main(): Promise<void> {

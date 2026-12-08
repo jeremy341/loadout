@@ -2,6 +2,8 @@
 
 [WORKFLOW.md](WORKFLOW.md) owns the branch pipeline. [vercel-preview.md](vercel-preview.md) records the project configuration and historical URLs.
 
+For the Nest release artifact path, use [Nest host setup](nest-host-setup.md) and the [backup and rollback runbook](backup-and-rollback.md).
+
 ## Release
 
 Use temporary branch → pull request → main with the required checks. Do not bypass checks, alter protections or use a direct production deployment to skip them.

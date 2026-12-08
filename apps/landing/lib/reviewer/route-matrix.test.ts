@@ -20,6 +20,8 @@ function walk(dir: string, names: string[]): string[] {
 const pageFiles = walk(join(APP, "app", "(reviewer)", "reviewer"), ["page.tsx"]).map(rel);
 // API routes without a reviewer-role guard. Each one is named with its handler-level access rule; new routes must be classified intentionally.
 const NON_REVIEWER_API_ROUTES = new Set([
+  "app/api/health/route.ts", // liveness check; it returns no user or staff data
+  "app/api/health/ready/route.ts", // readiness status and missing config names only
   "app/api/review/queue/route.ts", // public participant queue
   "app/api/auth/hackclub/start/route.ts", // starts the Hack Club Auth sign-in (no session yet)
   "app/api/auth/hackclub/callback/route.ts", // finishes it (it creates the session)

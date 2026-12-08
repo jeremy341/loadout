@@ -10,7 +10,6 @@ import { revalidatePath } from "next/cache";
 import type { FormState } from "./actions";
 import { toggleRsvp } from "./community-data";
 import { admissionRefusal } from "./eligibility-gate";
-import { requireViewer } from "./session";
 import { requireWritableViewer } from "./session";
 
 const NOT_FOUND: FormState = { status: "error", message: "That event is not taking RSVPs." };

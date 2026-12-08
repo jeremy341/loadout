@@ -9,7 +9,6 @@ import { revalidatePath } from "next/cache";
 import type { FormState } from "@/lib/platform/actions";
 import { inviteCollaborator, removeCollaborator, respondToInvite } from "@/lib/platform/collaborators-data";
 import { admissionRefusal } from "@/lib/platform/eligibility-gate";
-import { requireViewer } from "@/lib/platform/session";
 import { requireWritableViewer } from "@/lib/platform/session";
 
 function text(formData: FormData, name: string): string {

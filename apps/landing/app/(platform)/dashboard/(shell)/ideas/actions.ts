@@ -11,7 +11,6 @@ import { revalidatePath } from "next/cache";
 import type { FormState } from "@/lib/platform/actions";
 import { applyToIdea, createIdea, decideApplication, setIdeaStatus, voteIdea, type VoteResult } from "@/lib/platform/ideas-data";
 import { admissionRefusal } from "@/lib/platform/eligibility-gate";
-import { requireViewer } from "@/lib/platform/session";
 import { requireWritableViewer } from "@/lib/platform/session";
 
 function text(formData: FormData, name: string): string {

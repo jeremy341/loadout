@@ -8,7 +8,6 @@ import type { FormState } from "@/lib/platform/actions";
 import { blockBuilder, unblockBuilder } from "@/lib/platform/blocks-data";
 import { followBuilder, unfollowBuilder } from "@/lib/platform/follows-data";
 import { admissionRefusal } from "@/lib/platform/eligibility-gate";
-import { requireViewer } from "@/lib/platform/session";
 import { requireWritableViewer } from "@/lib/platform/session";
 
 type Result = { ok: true } | { ok: false; message: string };

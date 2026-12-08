@@ -12,7 +12,6 @@ import { revalidatePath } from "next/cache";
 import type { FormState } from "./actions";
 import { addProjectComment, deleteProjectComment } from "./comments-data";
 import { admissionRefusal } from "./eligibility-gate";
-import { requireViewer } from "./session";
 import { requireWritableViewer } from "./session";
 
 const NOT_FOUND: FormState = { status: "error", message: "That project was not found." };

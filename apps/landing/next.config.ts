@@ -66,7 +66,11 @@ const nextConfig: NextConfig = {
   },
   async rewrites() {
     return {
-      beforeFiles: [{ source: "/sitemap.xml", has: [{ type: "host", value: reviewHostPattern }], destination: "/not-found" }],
+      beforeFiles: ["/sitemap.xml", "/docs/sitemap.xml"].map((source) => ({
+        source,
+        has: [{ type: "host" as const, value: reviewHostPattern }],
+        destination: "/not-found",
+      })),
     };
   },
 };

@@ -168,10 +168,10 @@ Deploy the bot before turning on any platform switch that uses it (`LOADOUT_TICK
 - `src/silence.ts` holds the silenced and review channel rules.
 - `src/limits.ts` is the one sliding-window limiter and the daily token budget.
 - `src/ai/anthropic.ts` is the only code that calls the model provider (timeout, usage, no Slack ids or names sent).
-- `src/ai/gate.ts` serves the desk, ask, docs, advise, recap, summary and style lanes. It checks credentials, lead configuration, input size, spend and request limits.
+- `src/ai/gate.ts` serves the desk, ask, docs, advise, recap, summary and style lanes. It checks credentials, input size, spend and request limits.
 - `src/contracts/` holds the model, output filter and identity contracts and their test fakes.
 - `src/modules/memory/` handles private access to historical facts, opt-out, deletion and staff purge.
-- `src/modules/safety/` filters generated output.
+- `src/modules/safety/` holds the output filter, text normalising and Slack personal-data scrubbing helpers that other modules call. It is not a loadable module.
 - `src/modules/docs/` reads the published Docs from the site, finds the sections that fit a question and checks the answer against them.
 - `src/modules/program/` is the calculators and the published figures they use.
 - `src/modules/advisor/` is the track advisor.
@@ -189,7 +189,7 @@ Deploy the bot before turning on any platform switch that uses it (`LOADOUT_TICK
 - `src/index.ts` builds everything and registers the modules in order; `src/startup.ts` holds the registration, warning and shutdown steps.
 - `scripts/smoke.ts` drives the desk and model gate against fakes.
 
-Optional modules (`commands`, `program`, `advisor`, `tools`, `notices`, `orphan`, `safety`, `recap`, `style`, `memory`, `reactdelete`, `welcome`, `summary`) are loaded only when their
+Optional modules (`commands`, `program`, `advisor`, `tools`, `notices`, `orphan`, `recap`, `style`, `memory`, `reactdelete`, `welcome`, `summary`) are loaded only when their
 `index.ts` exists. Each exports `register(app, ctx)`.
 
 Slash commands are listed in one catalog, `src/modules/commands/catalog.ts`. A module adds its commands with

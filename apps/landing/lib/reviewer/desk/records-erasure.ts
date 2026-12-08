@@ -22,6 +22,7 @@ export function erasurePlan(handle: string): ErasureItem[] {
     { id: "messages", area: "Community messages", detail: "Their posts and replies, including their name on them.", action: "removed" },
     { id: "tickets", area: "Support tickets", detail: "Tickets they opened and the forms they sent.", action: "removed" },
     { id: "orders", area: "Shop orders", detail: "Delivery details on their orders. The order record stays for accounts, without the person.", action: "cleared" },
+    { id: "custom-orders", area: "Custom Orders", detail: "Request text, supplier and country are cleared; quote, acceptance and status history remain with account ids for the Ore audit.", action: "cleared" },
     { id: "audit", area: "Audit log", detail: "The network address and browser details on rows about them.", action: "cleared" },
   ];
 }

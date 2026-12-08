@@ -27,6 +27,15 @@ describe("EXPORT_PROJECT_FIELDS", () => {
   });
 });
 
+test("a builder's export includes their Custom Order requests and quote history", async () => {
+  const text = await Bun.file(new URL("./privacy-data.ts", import.meta.url)).text();
+  expect(text).toContain("db().customOrder.findMany(");
+  expect(text).toContain("customOrders,");
+  expect(text).toContain("country: true");
+  expect(text).toContain("deliveryTerms: true");
+  expect(text).not.toContain("createdById: true");
+});
+
 describe("dataExportAudit", () => {
   test("records the downloader, the person and the channel", () => {
     expect(dataExportAudit("p1", "settings", "actor1")).toEqual({

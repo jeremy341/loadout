@@ -75,7 +75,7 @@ export async function buildExport(personId: string, now: Date = new Date()): Pro
   });
   if (!person) return null;
 
-  const [projects, journal, hackatime, hours, ledger, orders, notifications, prefs, following, followers, blocks, bookmarks, kudos, keys, collaborations, ideas, referrals] =
+  const [projects, journal, hackatime, hours, ledger, orders, customOrders, notifications, prefs, following, followers, blocks, bookmarks, kudos, keys, collaborations, ideas, referrals] =
     await Promise.all([
       db().project.findMany({
         where: { ownerId: personId },
@@ -127,6 +127,43 @@ export async function buildExport(personId: string, now: Date = new Date()): Pro
           events: { select: { status: true, at: true } },
         },
       }),
+      db().customOrder.findMany({
+        where: { personId },
+        orderBy: { createdAt: "asc" },
+        select: {
+          itemName: true,
+          supplierUrl: true,
+          specifications: true,
+          technicalUse: true,
+          projectUrl: true,
+          country: true,
+          status: true,
+          createdAt: true,
+          updatedAt: true,
+          quotes: {
+            orderBy: { version: "asc" },
+            select: {
+              version: true,
+              exactItem: true,
+              baseOre: true,
+              tracks: true,
+              discountPercent: true,
+              priceWithoutRequisitionOre: true,
+              requisitionEligible: true,
+              priceWithRequisitionOre: true,
+              discountNote: true,
+              requisitionNote: true,
+              deliveryTerms: true,
+              createdAt: true,
+            },
+          },
+          events: {
+            orderBy: { createdAt: "asc" },
+            select: { fromStatus: true, toStatus: true, actorType: true, note: true, quoteVersion: true, createdAt: true },
+          },
+          acceptance: { select: { quoteId: true, totalOre: true, requisitionTrack: true, acceptedAt: true } },
+        },
+      }),
       db().notification.findMany({
         where: { personId },
         orderBy: { createdAt: "asc" },
@@ -170,6 +207,7 @@ export async function buildExport(personId: string, now: Date = new Date()): Pro
     hours: hours.map((h) => ({ project: h.hackatimeName, day: h.day.toISOString().slice(0, 10), seconds: h.seconds, source: h.source })),
     ledger,
     orders,
+    customOrders,
     notifications,
     notificationPreferences: prefs,
     following: following.map((f) => ({ handle: f.followee.handle, since: f.createdAt })),

@@ -39,3 +39,14 @@ describe("nav counts", () => {
     expect(fulfiller["/tickets"]).toBe(0);
   });
 });
+
+test("production does not return fixture-backed navigation counts", () => {
+  const previous = process.env.NODE_ENV;
+  process.env.NODE_ENV = "production";
+  try {
+    expect(navCounts(who("owner@loadout.test", []))).toEqual({});
+  } finally {
+    if (previous === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previous;
+  }
+});

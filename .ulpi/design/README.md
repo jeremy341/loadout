@@ -116,3 +116,5 @@ The design system ([`docs/design/system/design-system.md`](../../docs/design/sys
 - [`zine-shop-account.md`](zine-shop-account.md): 3 December 2026: page structure and layout of the Shop, orders, expeditions and account pages (ledger, profile, settings, notifications, referrals) on the zine classes.
 - [`participant-release-data.md`](participant-release-data.md): production data honesty for profile progress, track pages, Community previews, and the provisional Shop catalog.
 - [`era-points-and-expeditions-honesty.md`](era-points-and-expeditions-honesty.md): current Era points from approved project rows and production sample-data honesty (8 Dec 2026).
+
+- [Reviewer production data seams](reviewer-production-data-seams.md): 8 Dec 2026 — live reviewer records stay database-backed; sample-only screens and mutations are explicitly gated.

@@ -39,6 +39,8 @@ const SCOPES: readonly (readonly [RegExp, DataScope | null])[] = [
   [/^\/fulfil{1,2}ment(\/|$)/, null],
   [/^\/fulfillers(\/|$)/, null],
   [/^\/notify(\/|$)/, null],
+  // The stats page only reads and labels any fixture figures itself.
+  [/^\/stats(\/|$)/, null],
   // Team and roles, Reviewers and a reviewer's page carry the team notice beside their own edit controls (TeamDataNote), so the layout adds none.
   [/^\/(admins|reviewers)(\/|$)/, null],
   [/^\/settings(\/|$)/, { kind: "mixed", label: "Saved and sample", text: "Feature flags are saved to the database. Display preferences are kept in memory and are gone when the server restarts." }],
@@ -55,8 +57,8 @@ const SCOPES: readonly (readonly [RegExp, DataScope | null])[] = [
 /** The notice for a page address, or null when the page carries its own or has nothing to say. */
 export function dataScopeFor(path: string): DataScope | null {
   const clean = path.length > 1 ? path.replace(/\/+$/, "") : path;
-  // The Overview only reads, and counts whatever ships and builders the site holds (sample ones only in development).
-  if (clean === "/") return { kind: "mixed", label: "Read only", text: "Figures count the ships and builders this site holds. Sample records, shown only in development, are included." };
+  // The Overview only reads. In production its figures are database counts; fixture figures appear only in a local or preview run, under their own label.
+  if (clean === "/") return { kind: "mixed", label: "Read only", text: "Figures are counted from the database. Fixture records appear only in a local or preview run, and are labelled when they do." };
   for (const [pattern, scope] of SCOPES) if (pattern.test(clean)) return scope;
   return SAMPLE;
 }

@@ -1,0 +1,83 @@
+import { afterAll, beforeEach, describe, expect, mock, test } from "bun:test";
+import * as realApiGuard from "@/reviewer-dash/lib/apiGuard";
+import * as realGuard from "@/reviewer-dash/lib/guard";
+import * as realSampleIndex from "@/reviewer-dash/lib/sample/index";
+import * as realPeopleLive from "@/reviewer-dash/lib/sample/people-live";
+import type { AdminAccess } from "@/reviewer-dash/lib/roles";
+import type { ProjectRow, UserRow } from "@/reviewer-dash/lib/db";
+
+const access: AdminAccess = {
+  session: { slackId: "staff", personId: "staff-id", name: "Staff" },
+  isOwner: true,
+  isReviewer: true,
+  isHelper: false,
+  isFulfiller: false,
+  canSecondPass: false,
+  canEditSubmission: false,
+  canFraudReview: false,
+  canAiDraft: false,
+  canOpenFullQueue: false,
+  reviewQueues: "software",
+};
+const livePeople = [{ id: "person-live", display_name: "Live Person", slack_id: "live-handle" }] as UserRow[];
+const liveProjects = new Map<string, ProjectRow[]>([["person-live", [{ id: 42, name: "Live Project", kind: "software", status: "shipped" } as ProjectRow]]]);
+const samplePeople = [{ id: "u-sample", display_name: "Live Sample Person", slack_id: "sample-handle" }] as UserRow[];
+const sampleProjects = [{ id: 4, name: "Live Sample Project", kind: "software", status: "shipped" } as ProjectRow];
+
+mock.module("@/reviewer-dash/lib/apiGuard", () => ({
+  ...realApiGuard,
+  reviewApi: (_name: string, _requirement: unknown, handler: (access: AdminAccess, request: Request) => Promise<Response>) =>
+    (request: Request) => handler(access, request),
+}));
+mock.module("@/reviewer-dash/lib/guard", () => ({
+  ...realGuard,
+  can: (viewer: AdminAccess, requirement: string) => requirement === "owner" ? viewer.isOwner : requirement === "reviewer" ? viewer.isReviewer : false,
+}));
+mock.module("@/reviewer-dash/lib/sample/index", () => ({
+  ...realSampleIndex,
+  USERS: () => samplePeople,
+  PROJECTS: sampleProjects,
+}));
+mock.module("@/reviewer-dash/lib/sample/people-live", () => ({
+  ...realPeopleLive,
+  listLiveAccounts: async () => livePeople,
+  liveProjectsByOwner: async () => liveProjects,
+}));
+
+afterAll(() => {
+  mock.module("@/reviewer-dash/lib/apiGuard", () => realApiGuard);
+  mock.module("@/reviewer-dash/lib/guard", () => realGuard);
+  mock.module("@/reviewer-dash/lib/sample/index", () => realSampleIndex);
+  mock.module("@/reviewer-dash/lib/sample/people-live", () => realPeopleLive);
+  mock.restore();
+  restoreEnv("NODE_ENV", savedNodeEnv);
+});
+const savedNodeEnv = process.env.NODE_ENV;
+const restoreEnv = (key: string, value: string | undefined) => value === undefined ? delete process.env[key] : (process.env[key] = value);
+
+const { GET } = await import("./route");
+
+describe("GET /api/search", () => {
+  beforeEach(() => { process.env.NODE_ENV = "production"; });
+
+  test("returns live records and never adds fixture people or projects", async () => {
+    const response = await GET(new Request("https://review.loadout.test/api/search?q=live"));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      players: [{ id: "person-live", label: "Live Person", sub: "live-handle" }],
+      projects: [{ id: 42, label: "Live Project", sub: "#42" }],
+    });
+  });
+
+  test("still filters live projects through the viewer's queue and evidence access", async () => {
+    liveProjects.set("person-live", [
+      { id: 42, name: "Live Project", kind: "software", status: "shipped" } as ProjectRow,
+      { id: 43, name: "Live Hidden Hardware Project", kind: "hardware", status: "shipped" } as ProjectRow,
+      { id: 44, name: "Live Hidden Second Pass", kind: "software", status: "second_review" } as ProjectRow,
+    ]);
+    const response = await GET(new Request("https://review.loadout.test/api/search?q=live"));
+    const body = await response.json() as { projects: { id: number }[] };
+    expect(body.projects.map((project) => project.id)).toEqual([42]);
+    liveProjects.set("person-live", [{ id: 42, name: "Live Project", kind: "software", status: "shipped" } as ProjectRow]);
+  });
+});

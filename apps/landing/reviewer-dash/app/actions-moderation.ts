@@ -13,7 +13,8 @@ import * as live from "@/lib/platform/moderation-data";
 import { ownerEmails, readViewer } from "@/lib/platform/session";
 import { canDecide } from "@/lib/reviewer/moderation";
 import { iso } from "../lib/sample/index";
-import { allProposals, changes, knownPlayers, nextModerationId, type BanProposalRow } from "../lib/sample/moderation-data";
+import { allProposals, allReports, changes, knownPlayers, nextModerationId, type BanProposalRow } from "../lib/sample/moderation-data";
+import { sampleActionRefusal } from "../lib/sample/availability";
 
 const PROPOSED = "/bans?tab=proposed";
 const NO_DATABASE = "The database is not connected here, so nothing was saved.";
@@ -28,9 +29,11 @@ async function decideProposal(formData: FormData, decision: "confirm" | "overtur
   if (!viewer) redirect(withNotice(PROPOSED, "error", "Sign in again to decide this."));
   // A proposal on a sample builder has no Person row, so the database data layer cannot see it. Decide it in the same
   // in-memory store the Bans page reads, keeping the two-person rule: the proposer withdraws, someone else decides.
-  // Sample rows only exist in development (usesSampleRows), so the branch is limited to it as well.
-  const sample = process.env.NODE_ENV === "development" ? allProposals().find((p) => p.id === id && p.status === "pending") : undefined;
-  if (sample) {
+  // Sample mutations stay local; production preview records are refused before any write.
+  const sample = allProposals().find((p) => p.id === id && p.status === "pending" && p.user_id.startsWith("u-"));
+  const sampleRefusal = sample ? sampleActionRefusal() : null;
+  if (sampleRefusal) redirect(withNotice(PROPOSED, "error", sampleRefusal));
+  if (sample && process.env.NODE_ENV === "development") {
     const me = access.session.slackId;
     if (decision === "confirm" && !canDecide({ proposedBy: sample.proposed_by }, me)) {
       redirect(withNotice(PROPOSED, "error", "A different owner has to confirm it."));
@@ -107,6 +110,9 @@ export async function resolveReport(formData: FormData): Promise<void> {
   const back = `/reports/${id}`;
   const viewer = await readViewer();
   if (!viewer) redirect(withNotice(back, "error", "Sign in again to decide this."));
+  const sample = allReports().some((row) => row.id === id && row.target_id.startsWith("u-"));
+  const sampleRefusal = sample ? sampleActionRefusal() : null;
+  if (sampleRefusal) redirect(withNotice(back, "error", sampleRefusal));
   if (!databaseConfigured()) redirect(withNotice(back, "error", NO_DATABASE));
   const dismissed = formData.get("action") === "dismiss";
   const result = await live.decideReport({

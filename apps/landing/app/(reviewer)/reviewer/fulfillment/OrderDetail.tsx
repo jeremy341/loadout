@@ -159,6 +159,7 @@ export function OrderDetail({
   ownOrder,
   canManage,
   eligibility,
+  readOnlyPreview,
 }: {
   order: ShopOrderRow;
   buyer?: BuyerDetails;
@@ -170,6 +171,7 @@ export function OrderDetail({
   ownOrder: boolean;
   canManage: boolean;
   eligibility: EligibilityResult | null;
+  readOnlyPreview: boolean;
 }) {
   const actionable = o.status !== "done" && o.status !== "cancelled";
   const budget = usdBudget(o.price);
@@ -260,7 +262,7 @@ export function OrderDetail({
         </Callout>
       )}
 
-      {actionable && eligibility?.status !== "covered" && (
+      {actionable && eligibility && eligibility.status !== "covered" && (
         <Callout tone={eligibility?.status === "restricted" ? "danger" : "warning"} icon="important">
           <strong>Sample Ore check.</strong>{" "}
           {eligibility ? ELIGIBILITY_HINT[eligibility.status] : "The Ore check could not be loaded."}
@@ -271,8 +273,16 @@ export function OrderDetail({
       <div className="fw-cols">
         <div className="fw-col">
           <Panel title={grant ? "Grant recipient" : "Shipping info"} icon={grant ? "person" : "pin"}>
-            {buyer && <DataNote kind="sample" className="mb-2">Contact details are staging placeholders.</DataNote>}
-            <ShippingPanel order={o} buyer={buyer} country={country} />
+            {buyer ? (
+              <>
+                <DataNote kind="sample" className="mb-2">Contact details are staging placeholders.</DataNote>
+                <ShippingPanel order={o} buyer={buyer} country={country} />
+              </>
+            ) : canSee ? (
+              <p className="hc-caption text-sm"><strong>Not available yet.</strong> Verified recipient details are not connected for this order.</p>
+            ) : (
+              <ShippingPanel order={o} buyer={buyer} country={country} />
+            )}
           </Panel>
           {canSee && o.buyer_note && (
             <Panel title="Buyer note" icon="message">
@@ -322,7 +332,8 @@ export function OrderDetail({
         </div>
       </div>
 
-      {visible.any && (
+      {readOnlyPreview && <DataNote kind="sample">This production sample preview is read-only; fulfillment actions are unavailable.</DataNote>}
+      {!readOnlyPreview && visible.any && (
         <Panel title="Actions" icon="bolt">
           <div className="flex flex-col gap-3">
             {visible.primary && <OrderActions order={o} mine={mine} ownOrder={ownOrder} canManage={canManage} />}

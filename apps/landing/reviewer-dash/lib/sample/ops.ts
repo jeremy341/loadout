@@ -7,6 +7,7 @@ import { foldOrderCounts, STAGE_ALIASES, type OrderCounts } from "../fulfillment
 import { ORE_PER_HOUR } from "@/lib/platform/review";
 import { AUDITS, PROJECTS, USERS } from "./index";
 import { BUYER_COUNTRY, NOW, SEED_ORDERS, isoAgo, seedOperationEntries, seedTickets } from "./ops-data";
+import { reviewerSamplesOn } from "./availability";
 
 // Stored keys are Pixl's. LOADOUT shows New (pending), Claimed, Packed (credited; "ordered" is the same stage and no action sets it any more),
 // Shipped and Delivered (done), with Cancelled off to the side. shared.tsx holds the labels.
@@ -203,6 +204,7 @@ function forViewer(row: ShopOrderRow, opts: OrderSearchOptions): ShopOrderRow {
 }
 
 export function patchOrder(id: number, patch: Partial<ShopOrderRow>): ShopOrderRow | null {
+  if (!reviewerSamplesOn()) return null;
   const row = opsStore.orders.get(id);
   if (!row) return null;
   Object.assign(row, patch);
@@ -225,6 +227,7 @@ export async function listShopOrders(
   limit = 500,
   opts: OrderSearchOptions & { search?: string } = {},
 ): Promise<ShopOrderRow[]> {
+  if (!reviewerSamplesOn()) return [];
   let rows = [...opsStore.orders.values()];
   if (status === "flagged") rows = rows.filter((row) => row.flagged_at !== null);
   else if (status) rows = rows.filter((row) => (STAGE_ALIASES[status] ?? [status]).includes(row.status));
@@ -245,6 +248,7 @@ export async function listShopOrders(
 }
 
 export async function getShopOrder(id: number, opts: OrderSearchOptions = {}): Promise<ShopOrderRow | null> {
+  if (!reviewerSamplesOn()) return null;
   const row = opsStore.orders.get(id);
   return row ? forViewer(row, opts) : null;
 }
@@ -254,6 +258,7 @@ const handleOf = (userId: string): string => userId.replace(/^u-/, "");
 // Shipping details are invented placeholders: no real name, email, phone or street ever sits behind a handle.
 export async function buyerDetailsByUserId(userIds: string[]): Promise<Map<string, BuyerDetails>> {
   const out = new Map<string, BuyerDetails>();
+  if (!reviewerSamplesOn()) return out;
   for (const id of new Set(userIds)) {
     const country = BUYER_COUNTRY.get(id) ?? "";
     out.set(id, {
@@ -268,11 +273,13 @@ export async function buyerDetailsByUserId(userIds: string[]): Promise<Map<strin
 
 export async function buyerCountriesByUserId(userIds: string[]): Promise<Map<string, string>> {
   const out = new Map<string, string>();
+  if (!reviewerSamplesOn()) return out;
   for (const id of new Set(userIds)) out.set(id, BUYER_COUNTRY.get(id) ?? "");
   return out;
 }
 
 export async function shopOrderStatusCounts(): Promise<OrderCounts> {
+  if (!reviewerSamplesOn()) return foldOrderCounts([]);
   const tally = new Map<string, { n: number; flagged: number }>();
   for (const row of opsStore.orders.values()) {
     const have = tally.get(row.status) ?? { n: 0, flagged: 0 };
@@ -285,6 +292,7 @@ export async function shopOrderStatusCounts(): Promise<OrderCounts> {
 
 // Orders that reached Packed or later carry a recorded cost: the same cohort on both sides, as Pixl's summary.
 export async function shopEconomySummary(): Promise<ShopEconomySummary> {
+  if (!reviewerSamplesOn()) return { totalOre: 0, totalActualCostUsd: 0, ordersWithCost: 0 };
   const rows = [...opsStore.orders.values()].filter((row) => row.status !== "cancelled" && row.actual_cost_usd !== null);
   return {
     totalOre: rows.reduce((sum, row) => sum + row.price, 0),

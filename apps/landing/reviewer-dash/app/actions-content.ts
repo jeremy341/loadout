@@ -10,6 +10,7 @@ import { MAX_ORE_PRICE, parseOrePrice } from "../lib/amounts";
 import { serializeGroups } from "../lib/shopOptions";
 import type { FormState } from "@/lib/platform/actions";
 import { databaseConfigured } from "@/lib/platform/db";
+import { sampleActionRefusal } from "../lib/sample/availability";
 import { readViewer } from "@/lib/platform/session";
 import {
   createDbEvent,
@@ -580,9 +581,14 @@ function parseRewards(raw: string): { label: string }[] {
 }
 
 const goalsError = (message: string): never => redirect(`/community-goals?error=${encodeURIComponent(message)}`);
+const refuseProductionGoalWrite = (): void => {
+  const message = sampleActionRefusal();
+  if (message) goalsError(message);
+};
 
 export async function addVaultLevel(formData: FormData): Promise<void> {
   await requirePage("owner");
+  refuseProductionGoalWrite();
   const level = num(formData, "level");
   const title = text(formData, "title", 80);
   if (!level || !title) goalsError("A level needs a number and a title.");
@@ -604,6 +610,7 @@ export async function addVaultLevel(formData: FormData): Promise<void> {
 
 export async function updateVaultLevel(formData: FormData): Promise<void> {
   await requirePage("owner");
+  refuseProductionGoalWrite();
   const row = content.vault.find((l) => l.id === num(formData, "id"));
   if (!row) return;
   Object.assign(row, {
@@ -620,6 +627,7 @@ export async function updateVaultLevel(formData: FormData): Promise<void> {
 
 export async function toggleVaultLevel(formData: FormData): Promise<void> {
   await requirePage("owner");
+  refuseProductionGoalWrite();
   const row = content.vault.find((l) => l.id === num(formData, "id"));
   if (row) row.active = formData.get("active") === "1";
   refresh();
@@ -627,6 +635,7 @@ export async function toggleVaultLevel(formData: FormData): Promise<void> {
 
 export async function closeVaultLevel(formData: FormData): Promise<void> {
   await requirePage("owner");
+  refuseProductionGoalWrite();
   const row = content.vault.find((l) => l.id === num(formData, "id"));
   if (!row || row.unlocked_at) goalsError("That goal is already closed.");
   else row.unlocked_at = new Date().toISOString();
@@ -636,6 +645,7 @@ export async function closeVaultLevel(formData: FormData): Promise<void> {
 
 export async function deleteVaultLevel(formData: FormData): Promise<void> {
   await requirePage("owner");
+  refuseProductionGoalWrite();
   const id = num(formData, "id");
   const row = content.vault.find((l) => l.id === id);
   if (row?.unlocked_at) goalsError("A closed chapter can't be deleted.");

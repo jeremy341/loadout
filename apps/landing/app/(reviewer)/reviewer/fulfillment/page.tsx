@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requirePage } from "@/reviewer-dash/lib/guard";
+import { reviewerSamplesOn } from "@/reviewer-dash/lib/sample/availability";
+import NotAvailableYet from "@/reviewer-dash/app/_ui/NotAvailableYet";
 import { listShopOrders } from "@/reviewer-dash/lib/live-ops";
 import {
   listFulfillers,
@@ -109,7 +111,7 @@ async function FulfillmentLeaderboard() {
   );
 }
 
-async function FulfillerManager() {
+async function FulfillerManager({ readOnly }: { readOnly: boolean }) {
   const fulfillers = await listFulfillers();
   return (
     <Card padding="flush">
@@ -119,35 +121,33 @@ async function FulfillerManager() {
           Fulfillers (and owners) can claim orders and mark them packed or shipped. Nobody fulfils their own order, owners included.
           Marking an order delivered, reassigning it, and cancel &amp; refund stay owner-only.
         </p>
-        <TeamDataNote />
-        <form action={addFulfillerAction} className="flex flex-wrap items-end gap-2">
-          <Field label="Handle" className="w-full max-w-60">
-            <Input name="slackId" placeholder="handle" className="font-mono" required />
-          </Field>
-          <ActionButton pendingLabel="Adding..." icon="member-add">
-            Add fulfiller
-          </ActionButton>
-        </form>
+        {readOnly ? (
+          <DataNote kind="sample">This production preview is read-only; fulfiller changes are unavailable.</DataNote>
+        ) : (
+          <>
+            <TeamDataNote />
+            <form action={addFulfillerAction} className="flex flex-wrap items-end gap-2">
+              <Field label="Handle" className="w-full max-w-60">
+                <Input name="slackId" placeholder="handle" className="font-mono" required />
+              </Field>
+              <ActionButton pendingLabel="Adding..." icon="member-add">Add fulfiller</ActionButton>
+            </form>
+          </>
+        )}
       </div>
       <Table headers={["Fulfiller", "Handle", ""]}>
         {fulfillers.length === 0 && <EmptyRow colSpan={3} title="No fulfillers yet" icon="person" />}
         {fulfillers.map((f) => (
           <tr key={f.slack_user_id}>
-            <td>
-              <TextLink href={`/fulfillers/${f.slack_user_id}`} className="font-bold">
-                <SlackHandle id={f.slack_user_id} fallback={`@${f.slack_user_id}`} />
-              </TextLink>
-            </td>
-            <td>
-              <Mono>{f.slack_user_id}</Mono>
-            </td>
+            <td><TextLink href={`/fulfillers/${f.slack_user_id}`} className="font-bold"><SlackHandle id={f.slack_user_id} fallback={`@${f.slack_user_id}`} /></TextLink></td>
+            <td><Mono>{f.slack_user_id}</Mono></td>
             <td className="text-right">
-              <form action={removeFulfillerAction}>
-                <input type="hidden" name="slackId" value={f.slack_user_id} />
-                <ActionButton variant="danger" size="sm" pendingLabel="Removing...">
-                  Remove
-                </ActionButton>
-              </form>
+              {!readOnly && (
+                <form action={removeFulfillerAction}>
+                  <input type="hidden" name="slackId" value={f.slack_user_id} />
+                  <ActionButton variant="danger" size="sm" pendingLabel="Removing...">Remove</ActionButton>
+                </form>
+              )}
             </td>
           </tr>
         ))}
@@ -155,22 +155,23 @@ async function FulfillerManager() {
     </Card>
   );
 }
-
 export default async function FulfillmentPage({
   searchParams,
 }: {
   searchParams: Promise<{ status?: string; mine?: string; q?: string; order?: string; elig?: string; verify?: string; sort?: string; page?: string }>;
 }) {
   const access = await requirePage("fulfiller");
+  const sampleDataAvailable = reviewerSamplesOn();
+  const productionPreview = process.env.NODE_ENV === "production";
   const me = access.session.slackId;
   const { status, mine, q, order: orderParam, elig, verify, sort, page } = await searchParams;
   const pageNumber = Number(page ?? 1);
   const pageIndex = Number.isSafeInteger(pageNumber) && pageNumber > 0
     ? Math.min(pageNumber - 1, 10000) : 0;
   const pageSize = 200;
-  const eligFilter = parseEligibilityFilter(elig);
-  const verifyFilter = parseVerificationFilter(verify);
-  const sortKey = parseSort(sort);
+  const eligFilter = sampleDataAvailable ? parseEligibilityFilter(elig) : null;
+  const verifyFilter = sampleDataAvailable ? parseVerificationFilter(verify) : null;
+  const sortKey: SortKey = sampleDataAvailable ? parseSort(sort) : "newest";
   const active: TabKey = TAB_KEYS.includes(status as TabKey) ? (status as TabKey) : "pending";
   if (!canOpenFulfillmentTab(active, access)) redirect("/fulfillment");
   const keepMine = mine === "1";
@@ -178,6 +179,9 @@ export default async function FulfillmentPage({
   const showingFulfillers = active === "fulfillers";
   const showingLeaderboard = active === "leaderboard";
   const showingQueue = !showingFulfillers && !showingLeaderboard;
+  if (!sampleDataAvailable && (showingFulfillers || showingLeaderboard)) {
+    return <div className="flex flex-col gap-5"><PageHeader title="Fulfillment" /><NotAvailableYet>Fulfiller rosters and shipment rankings are not connected to live staff records yet.</NotAvailableYet></div>;
+  }
   const mineOnly = keepMine && showingQueue;
 
   // "My queue" is a fixed cross-stage view, not a filter on the selected tab:
@@ -200,7 +204,7 @@ export default async function FulfillmentPage({
 
   const nameFor = (o: ShopOrderRow) => (canSeeBuyerDetails(o, access) ? o.player_name : o.player_display_name);
   let eligibility = new Map<number, EligibilityResult>();
-  if (showingQueue && loaded.length > 0) {
+  if (sampleDataAvailable && showingQueue && loaded.length > 0) {
     try {
       eligibility = await evaluateOrders(loaded, { liveAirtable: false });
     } catch (e) {
@@ -209,8 +213,8 @@ export default async function FulfillmentPage({
   }
   const searched = loaded;
   const filtered = searched
-    .filter((o) => !eligFilter || (eligibility.get(Number(o.id))?.status ?? "unverified") === eligFilter)
-    .filter((o) => !verifyFilter || eligibility.get(Number(o.id))?.verification === verifyFilter);
+    .filter((o) => !sampleDataAvailable || !eligFilter || (eligibility.get(Number(o.id))?.status ?? "unverified") === eligFilter)
+    .filter((o) => !sampleDataAvailable || !verifyFilter || eligibility.get(Number(o.id))?.verification === verifyFilter);
   const orders =
     sortKey === "newest"
       ? filtered
@@ -223,15 +227,15 @@ export default async function FulfillmentPage({
   const selected = orders.find((o) => Number(o.id) === requestedId) ?? orders[0] ?? null;
   const explicitSelection = selected !== null && Number(selected.id) === requestedId;
 
-  const counts = showingQueue ? await shopOrderStatusCounts() : null;
+  const counts = showingQueue && sampleDataAvailable ? await shopOrderStatusCounts() : null;
 
   // Sample contact details follow the same visibility rule as the selected order.
   const selectedCanSee = selected ? canSeeBuyerDetails(selected, access) : false;
-  const buyerDetails = selected && selectedCanSee
+  const buyerDetails = selected && selectedCanSee && sampleDataAvailable
     ? await buyerDetailsByUserId([selected.user_id])
     : new Map<string, BuyerDetails>();
   // Owner-only: a financial rollup, not something a fulfiller needs to do the job.
-  const economy = access.isOwner ? await shopEconomySummary() : null;
+  const economy = access.isOwner && sampleDataAvailable ? await shopEconomySummary() : null;
 
   const pipelineStages = counts ? [
     { key: "pending" as const, label: "New", count: counts.pending },
@@ -258,9 +262,9 @@ export default async function FulfillmentPage({
     if (next.mine ?? keepMine) params.set("mine", "1");
     const qv = next.q ?? query;
     if (qv) params.set("q", qv);
-    const ev = next.elig === undefined ? eligFilter : next.elig;
+    const ev = sampleDataAvailable ? (next.elig === undefined ? eligFilter : next.elig) : null;
     if (ev) params.set("elig", ev);
-    const vv = next.verify === undefined ? verifyFilter : next.verify;
+    const vv = sampleDataAvailable ? (next.verify === undefined ? verifyFilter : next.verify) : null;
     if (vv) params.set("verify", vv);
     const sv = next.sort ?? sortKey;
     if (sv !== "newest") params.set("sort", sv);
@@ -344,6 +348,9 @@ export default async function FulfillmentPage({
         }
       />
 
+      {sampleDataAvailable && showingQueue && <DataNote kind="sample">Fulfilment totals, eligibility checks, recipient placeholders, and staffing lists use sample data.{productionPreview ? " This preview is read-only." : " The order queue below still reads live database records."}</DataNote>}
+      {!sampleDataAvailable && (elig || verify) && <NotAvailableYet>Sample eligibility and approval filters are not connected to live order data.</NotAvailableYet>}
+
       {showingQueue && counts && !mineOnly && (
         <section className="fw-pipeline" aria-label="Fulfilment pipeline">
           <div className="fw-pipeline-heading">
@@ -389,7 +396,7 @@ export default async function FulfillmentPage({
       )}
 
       {showingFulfillers ? (
-        <FulfillerManager />
+        <FulfillerManager readOnly={productionPreview} />
       ) : showingLeaderboard ? (
         <FulfillmentLeaderboard />
       ) : (
@@ -412,7 +419,7 @@ export default async function FulfillmentPage({
                     <Icon glyph="search" size={17} />
                   </button>
                 </form>
-                {showingQueue && (
+                {showingQueue && sampleDataAvailable && (
                   <div className="fw-filters-shell">
                     <details className="fw-filters">
                       <summary className="fw-filter-toggle">
@@ -507,6 +514,7 @@ export default async function FulfillmentPage({
                 canSee={(o) => canSeeBuyerDetails(o, access)}
                 now={Date.now()}
                 eligibility={eligibility}
+                checksAvailable={sampleDataAvailable}
               />
             )}
             {(hasNext || pageIndex > 0) && (
@@ -533,6 +541,7 @@ export default async function FulfillmentPage({
                 mine={selected.claimed_by_slack === me}
                 canManage={access.isOwner}
                 eligibility={eligibility.get(Number(selected.id)) ?? null}
+                readOnlyPreview={productionPreview}
               />
             ) : (
               <EmptyState title="No request selected" icon="package" />

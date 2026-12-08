@@ -4,6 +4,7 @@ import { REVIEW_SHIPS, undisclosedAiCommits } from "@/lib/platform/review";
 import { AI_CHECKS, doubleDipFor } from "@/lib/reviewer/desk/evidence-fixtures";
 import { compareAi } from "@/lib/reviewer/desk/evidence-ai";
 import { shipNumber } from "./index";
+import { reviewerSamplesOn } from "./availability";
 
 export type IntegrityFlag = {
   projectId: number;
@@ -15,7 +16,8 @@ export type IntegrityFlag = {
   detail: string;
 };
 
-export function listIntegrityFlags(): IntegrityFlag[] {
+export function listIntegrityFlags(env: NodeJS.ProcessEnv = process.env): IntegrityFlag[] {
+  if (!reviewerSamplesOn(env)) return [];
   const rows: IntegrityFlag[] = [];
   for (const ship of REVIEW_SHIPS) {
     const base = { projectId: shipNumber(ship.id), title: ship.title, builder: ship.builder, status: ship.status };

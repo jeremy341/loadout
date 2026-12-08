@@ -21,6 +21,8 @@ const pageFiles = walk(join(APP, "app", "(reviewer)", "reviewer"), ["page.tsx"])
 // Public API routes that run before anyone has signed in, so they have no role guard by design. Each one is named here with its
 // reason; a new unguarded route must be added to this list on purpose, not slip through.
 const PUBLIC_API_ROUTES = new Set([
+  "app/api/health/route.ts", // liveness check; it returns no user or staff data
+  "app/api/health/ready/route.ts", // readiness status and missing config names only
   "app/api/review/queue/route.ts", // public participant queue
   "app/api/auth/hackclub/start/route.ts", // starts the Hack Club Auth sign-in (no session yet)
   "app/api/auth/hackclub/callback/route.ts", // finishes it (it creates the session)

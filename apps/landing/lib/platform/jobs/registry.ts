@@ -7,7 +7,7 @@
 // person id, a handle, a Hackatime id or an upstream response body.
 //
 // API:
-//   type JobName                          "hackatime-sync" | "stats-snapshot" | "queue-health" | "airbridge-preview" | "rate-limit-cleanup" | "session-cleanup" | "erasure"
+//   type JobName                          Includes the scheduled platform jobs, the fail-closed fraud jobs and the gated erasure job.
 //   type JobSummary                       a small JSON value for JobRun.detail
 //   JOBS                                  the registry: name -> { description, run }
 //   JOB_NAMES                             the names in registration order
@@ -20,6 +20,9 @@ import { runQueueHealth } from "./jobs/queue-health";
 import { runRateLimitCleanup } from "./jobs/rate-limit-cleanup";
 import { runSessionCleanup } from "./jobs/session-cleanup";
 import { runStatsSnapshot } from "./jobs/stats-snapshot";
+import { sweepFraudy } from "../fraud/fraudy";
+import { sweepPrecheck } from "../fraud/precheck-data";
+import { syncRobert } from "../fraud/robert-sync";
 
 export type JobSummary = Prisma.InputJsonValue;
 
@@ -31,7 +34,34 @@ export type JobDefinition = {
   run: (now: Date) => Promise<JobSummary>;
 };
 
-export type JobName = "hackatime-sync" | "stats-snapshot" | "queue-health" | "airbridge-preview" | "rate-limit-cleanup" | "session-cleanup" | "erasure";
+export type JobName =
+  | "hackatime-sync"
+  | "stats-snapshot"
+  | "queue-health"
+  | "airbridge-preview"
+  | "rate-limit-cleanup"
+  | "session-cleanup"
+  | "fraud-precheck"
+  | "fraud-robert-sync"
+  | "erasure";
+
+function fraudSummary(result: PromiseSettledResult<unknown>): JobSummary {
+  if (result.status === "rejected") return { status: "failed" };
+  if (result.value && typeof result.value === "object" && "disabled" in result.value && result.value.disabled === true) {
+    return { status: "skipped: not configured" };
+  }
+  return result.value as JobSummary;
+}
+
+async function runFraudPrecheck(now: Date): Promise<JobSummary> {
+  const [precheck, fraudy] = await Promise.allSettled([sweepPrecheck({ now: () => now }), sweepFraudy({ now: () => now })]);
+  if (precheck.status === "rejected" && fraudy.status === "rejected") throw new Error("Fraud precheck services failed");
+  return { precheck: fraudSummary(precheck), fraudy: fraudSummary(fraudy) };
+}
+
+async function runFraudRobertSync(now: Date): Promise<JobSummary> {
+  return fraudSummary({ status: "fulfilled", value: await syncRobert({ now: () => now }) });
+}
 
 export const JOBS: Readonly<Record<JobName, JobDefinition>> = Object.freeze({
   "hackatime-sync": {
@@ -61,6 +91,14 @@ export const JOBS: Readonly<Record<JobName, JobDefinition>> = Object.freeze({
   erasure: {
     description: "Completes due account erasures; disabled unless LOADOUT_ERASURE_JOB_ENABLED is exactly 1.",
     run: runErasureJob,
+  },
+  "fraud-precheck": {
+    description: "Runs the configured fail-closed precheck and Fraudy sweeps; unconfigured services are recorded as skipped.",
+    run: runFraudPrecheck,
+  },
+  "fraud-robert-sync": {
+    description: "Syncs parked ships with Robert when its URL and key are configured; otherwise records a skipped run.",
+    run: runFraudRobertSync,
   },
 });
 

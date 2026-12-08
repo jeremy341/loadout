@@ -12,12 +12,12 @@ import { Prisma } from "../generated/prisma/client";
 import type { FormState } from "./actions";
 import { db } from "./db";
 import { canGiveKudos } from "./kudos";
-import { requireViewer } from "./session";
+import { requireWritableViewer } from "./session";
 
 const NOT_FOUND: FormState = { status: "error", message: "That project was not found." };
 
 export async function toggleKudos(_prev: FormState, formData: FormData): Promise<FormState> {
-  const viewer = await requireViewer();
+  const viewer = await requireWritableViewer();
   const raw = formData.get("projectId");
   const projectId = typeof raw === "string" ? raw : "";
   if (projectId === "") return NOT_FOUND;

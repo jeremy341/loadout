@@ -3,6 +3,7 @@ import { db } from "./db";
 import {
   ADMIN_ROLE,
   endImpersonation,
+  impersonationEnabled,
   IMPERSONATION_MINUTES,
   impersonationExpiry,
   mayImpersonate,
@@ -11,7 +12,7 @@ import {
   SUBJECT_REFUSAL_MESSAGE,
   subjectRefusal,
 } from "./impersonation";
-import { hashToken } from "./session";
+import { createSession, hashToken, readSessionViewer } from "./session";
 
 const OWNERS = ["boss@imp-test.example"];
 const person = (email: string, roles: string[]) => ({ id: email, email, roles });
@@ -40,9 +41,17 @@ describe("mayImpersonate (the owner's access matrix)", () => {
   });
 });
 
+describe("impersonationEnabled", () => {
+  test("production is off by default and only the explicit 1 enables the capability", () => {
+    expect(impersonationEnabled({ NODE_ENV: "production" })).toBe(false);
+    expect(impersonationEnabled({ NODE_ENV: "production", LOADOUT_IMPERSONATION_ENABLED: "true" })).toBe(false);
+    expect(impersonationEnabled({ NODE_ENV: "production", LOADOUT_IMPERSONATION_ENABLED: "1" })).toBe(true);
+  });
+});
+
 describe("subjectRefusal", () => {
   const actor = person("boss@imp-test.example", []);
-  const subject = (email: string, roles: string[] = [], bannedAt: Date | null = null) => ({ ...person(email, roles), bannedAt });
+  const subject = (email: string, roles: string[] = [], bannedAt: Date | null = null, erasureRequested = false) => ({ ...person(email, roles), bannedAt, erasureRequested });
 
   test("refuses yourself, an owner, an admin and a banned account, with the specific reason kept internal", () => {
     const refusals = [
@@ -51,8 +60,9 @@ describe("subjectRefusal", () => {
       subjectRefusal(actor, subject("OWNER2@imp-test.example"), ["owner2@imp-test.example"]),
       subjectRefusal(actor, subject("x@imp-test.example", [ADMIN_ROLE]), OWNERS),
       subjectRefusal(actor, subject("y@imp-test.example", [], new Date()), OWNERS),
+      subjectRefusal(actor, subject("z@imp-test.example", [], null, true), OWNERS),
     ];
-    const reasons = [/themselves/i, /themselves/i, /owner/i, /admin/i, /banned/i];
+    const reasons = [/themselves/i, /themselves/i, /owner/i, /admin/i, /banned/i, /erasure/i];
     refusals.forEach((refusal, i) => expect(refusal?.reason).toMatch(reasons[i]));
     // Every refusal yields exactly one generic message externally; none of the specific reasons leak into it.
     for (const refusal of refusals) expect(refusal?.message).toBe(SUBJECT_REFUSAL_MESSAGE);
@@ -79,6 +89,7 @@ const RUN = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}
 const email = (name: string) => `${name}-${RUN}@imp-test.example`;
 const ids: Record<string, string> = {};
 let savedOwners: string | undefined;
+let savedImpersonationEnabled: string | undefined;
 
 async function make(name: string, roles: string[], bannedAt: Date | null = null) {
   const created = await db().person.create({
@@ -94,7 +105,9 @@ const REASON = "Checking what the builder sees on the shop page.";
 describe.skipIf(!process.env.DATABASE_URL)("impersonation lifecycle", () => {
   beforeAll(async () => {
     savedOwners = process.env.LOADOUT_OWNER_EMAILS;
+    savedImpersonationEnabled = process.env.LOADOUT_IMPERSONATION_ENABLED;
     process.env.LOADOUT_OWNER_EMAILS = [email("owner"), email("owner2")].join(",");
+    process.env.LOADOUT_IMPERSONATION_ENABLED = "1";
     await make("owner", []);
     await make("owner2", []);
     await make("admin", ["reviewer", ADMIN_ROLE]);
@@ -108,23 +121,30 @@ describe.skipIf(!process.env.DATABASE_URL)("impersonation lifecycle", () => {
   afterAll(async () => {
     process.env.LOADOUT_OWNER_EMAILS = savedOwners;
     if (savedOwners === undefined) delete process.env.LOADOUT_OWNER_EMAILS;
+    process.env.LOADOUT_IMPERSONATION_ENABLED = savedImpersonationEnabled;
+    if (savedImpersonationEnabled === undefined) delete process.env.LOADOUT_IMPERSONATION_ENABLED;
     const all = Object.values(ids);
+    await db().erasureRequest.deleteMany({ where: { personId: { in: all } } });
     await db().auditEvent.deleteMany({ where: { OR: [{ actorId: { in: all } }, { targetId: { in: all } }] } });
     await db().person.deleteMany({ where: { id: { in: all } } });
   });
 
-  test("start issues a fresh subject session, an Impersonation row and an audit event", async () => {
+  test("start issues an impersonation-only credential and an audited actor-subject pair", async () => {
     const started = await startImpersonation({ actorId: ids.owner, subjectId: ids.builder, reason: REASON });
     if (!started.ok) throw new Error(started.message);
 
     const hash = hashToken(started.token);
-    const session = await db().session.findUnique({ where: { tokenHash: hash } });
-    expect(session?.personId).toBe(ids.builder);
-    expect(session?.expiresAt.getTime()).toBe(started.expiresAt.getTime());
+    expect(await db().session.findUnique({ where: { tokenHash: hash } })).toBeNull();
+    expect(await readSessionViewer(started.token)).toBeNull();
+
+    // Legacy rows from the shared-token implementation must not turn this credential into a participant Session.
+    await db().session.create({ data: { personId: ids.builder, tokenHash: hash, expiresAt: started.expiresAt } });
+    expect(await readSessionViewer(started.token)).toBeNull();
+    await db().session.deleteMany({ where: { tokenHash: hash } });
 
     const row = await db().impersonation.findUnique({ where: { tokenHash: hash } });
     expect(row).toMatchObject({ id: started.impersonationId, actorId: ids.owner, subjectId: ids.builder, reason: REASON, endedAt: null });
-    // The raw token is never stored, on the session or on the row.
+    // The raw token is never stored, on the Session or on the row.
     expect(JSON.stringify(row)).not.toContain(started.token);
 
     const [start] = await audits("impersonation.start", ids.owner);
@@ -134,7 +154,27 @@ describe.skipIf(!process.env.DATABASE_URL)("impersonation lifecycle", () => {
     expect(await db().session.count({ where: { personId: ids.owner } })).toBe(0);
   });
 
-  test("the banner session works while open, then end revokes it, stamps endedAt and audits", async () => {
+  test("an ordinary participant session token is not an impersonation credential", async () => {
+    const session = await createSession(ids.builder);
+    expect(await readImpersonation(session.token)).toBeNull();
+    await db().session.deleteMany({ where: { tokenHash: hashToken(session.token) } });
+  });
+
+  test("the feature switch blocks starts and reads when unset", async () => {
+    const started = await startImpersonation({ actorId: ids.owner, subjectId: ids.builder, reason: REASON });
+    if (!started.ok) throw new Error(started.message);
+    const enabled = process.env.LOADOUT_IMPERSONATION_ENABLED;
+    delete process.env.LOADOUT_IMPERSONATION_ENABLED;
+    try {
+      expect(await readImpersonation(started.token)).toBeNull();
+      expect(await startImpersonation({ actorId: ids.owner, subjectId: ids.builder, reason: REASON })).toMatchObject({ ok: false });
+    } finally {
+      process.env.LOADOUT_IMPERSONATION_ENABLED = enabled;
+    }
+    await endImpersonation(started.token);
+  });
+
+  test("the banner credential works while open, then end stamps endedAt and audits", async () => {
     const started = await startImpersonation({ actorId: ids.admin, subjectId: ids.builder2, reason: REASON });
     if (!started.ok) throw new Error(started.message);
 
@@ -152,8 +192,8 @@ describe.skipIf(!process.env.DATABASE_URL)("impersonation lifecycle", () => {
 
     const ends = await audits("impersonation.end", ids.admin);
     expect(ends).toHaveLength(1);
-    expect(ends[0]).toMatchObject({ targetId: ids.builder2 });
-    expect(ends[0].after).toMatchObject({ impersonationId: started.impersonationId });
+    expect(ends[0]).toMatchObject({ actorId: ids.admin, targetId: ids.builder2 });
+    expect(ends[0].after).toMatchObject({ impersonationId: started.impersonationId, subjectId: ids.builder2 });
 
     // Ending twice is a quiet no-op and writes nothing more.
     expect(await endImpersonation(started.token)).toBe(false);
@@ -208,6 +248,23 @@ describe.skipIf(!process.env.DATABASE_URL)("impersonation lifecycle", () => {
     expect(await db().session.count({ where: { personId: ids.builder } })).toBe(before);
   });
 
+  test("a target banned or scheduled for erasure after start stops impersonation reads", async () => {
+    const started = await startImpersonation({ actorId: ids.admin, subjectId: ids.builder, reason: REASON });
+    if (!started.ok) throw new Error("start failed");
+    expect(await readImpersonation(started.token)).not.toBeNull();
+
+    await db().person.update({ where: { id: ids.builder }, data: { bannedAt: new Date() } });
+    expect(await readImpersonation(started.token)).toBeNull();
+    await db().person.update({ where: { id: ids.builder }, data: { bannedAt: null } });
+
+    await db().erasureRequest.create({
+      data: { personId: ids.builder, status: "requested", scheduledFor: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000) },
+    });
+    expect(await readImpersonation(started.token)).toBeNull();
+    await db().erasureRequest.deleteMany({ where: { personId: ids.builder } });
+    await endImpersonation(started.token);
+  });
+
   test("starting again closes the staff member's earlier impersonation, so only one is open", async () => {
     const first = await startImpersonation({ actorId: ids.owner, subjectId: ids.builder, reason: REASON });
     const second = await startImpersonation({ actorId: ids.owner, subjectId: ids.builder2, reason: REASON });
@@ -236,7 +293,7 @@ describe.skipIf(!process.env.DATABASE_URL)("impersonation lifecycle", () => {
   });
 
   test("it stops working when the session lapses, the staff member loses the gate, or the subject is promoted", async () => {
-    // Lapsed session.
+    // Expired credential.
     const lapsed = await startImpersonation({ actorId: ids.owner, subjectId: ids.builder, reason: REASON });
     if (!lapsed.ok) throw new Error("start failed");
     expect(await readImpersonation(lapsed.token, new Date(lapsed.expiresAt.getTime() + 1))).toBeNull();

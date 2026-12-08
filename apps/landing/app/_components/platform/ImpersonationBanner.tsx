@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { endImpersonation } from "@/lib/platform/impersonation";
-import { clearImpersonationCookie, IMPERSONATION_COOKIE, readViewer } from "@/lib/platform/session";
+import { canWriteAsViewer, clearImpersonationCookie, IMPERSONATION_COOKIE, readViewer } from "@/lib/platform/session";
 
 // The "ACTING AS <person>" bar on every participant page while a staff member impersonates a builder.
 //
@@ -29,6 +29,7 @@ export async function ImpersonationBanner() {
   const viewer = await readViewer();
   const acting = viewer?.impersonation;
   if (!viewer || !acting) return null;
+  const writeState = canWriteAsViewer(viewer) ? "WRITES ENABLED" : "READ ONLY";
 
   // Inline styles on the platform tokens: this stream does not own the platform stylesheets. The bar is sticky so it stays in view
   // while scrolling, and uses the error colour so it can never be mistaken for the participant's own page.
@@ -53,7 +54,8 @@ export async function ImpersonationBanner() {
     >
       <span>
         ACTING AS <strong>{viewer.displayName}</strong>
-        <span style={{ fontWeight: 400 }}> (you are {acting.actorName}, staff)</span>
+        <span style={{ fontWeight: 400 }}> (you are {acting.actorName}, staff)</span>{" "}
+        <strong>{writeState}</strong>
       </span>
       <form action={endFromBanner}>
         <button type="submit" className="pf-btn">

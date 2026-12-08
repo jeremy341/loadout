@@ -8,7 +8,7 @@ import { processImage, UploadError } from "@/lib/platform/media-store";
 import { mediaUrl } from "@/lib/platform/media-url";
 import { checkLimit, rateLimitHeaders } from "@/lib/platform/rate-limit-db";
 import { sameOrigin } from "@/lib/platform/same-origin";
-import { readViewer } from "@/lib/platform/session";
+import { canWriteAsViewer, readViewer } from "@/lib/platform/session";
 import { isMediaKind, MAX_UPLOAD_BYTES, uploadsEnabled } from "@/lib/platform/uploads";
 
 // POST /api/journal-media  (multipart: file, projectId, kind = photo | cover, entryId optional)
@@ -25,6 +25,7 @@ export async function POST(request: Request) {
   if (!uploadsEnabled()) return fail("Uploads are turned off.", 404);
   const viewer = await readViewer();
   if (!viewer) return fail("Sign in first.", 401);
+  if (!canWriteAsViewer(viewer)) return fail("Impersonated sessions are read-only.", 403);
 
   const limit = await checkLimit({ key: `journal-upload:${viewer.id}:minute`, ...UPLOAD_RATE });
   if (!limit.ok) return fail("Too many uploads. Wait a minute and try again.", 429, rateLimitHeaders(limit));

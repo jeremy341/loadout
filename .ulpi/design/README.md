@@ -29,6 +29,7 @@ Separate public-site files:
 
 ## Participant platform: shell, navigation and foundation
 
+- [`impersonation-safety.md`](impersonation-safety.md): persistent staff-impersonation warning, read-only status, and end action.
 - [Participant workbench paper sheets](boxed-paper-ui.md) — owner decision, 3 December 2026.
 - [`projects-zine-layout.md`](projects-zine-layout.md): 3 December 2026: page structure and layout of the Projects area (list, project page and tabs, public view, track page, wizard, ship page, journal writer) on the zine classes.
 - [`zine-theme.md`](zine-theme.md): 3 December 2026 — the Field Zine theme: page background, type, ornaments and page recipes from the sponsor zine. The values are in [the theme document](../../docs/design/system/ui-theme.md). Lets page layout follow those recipes, which `boxed-paper-ui.md` did not.

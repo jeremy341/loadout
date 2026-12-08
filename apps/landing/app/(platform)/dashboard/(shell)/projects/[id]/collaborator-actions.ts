@@ -8,7 +8,7 @@
 import { revalidatePath } from "next/cache";
 import type { FormState } from "@/lib/platform/actions";
 import { inviteCollaborator, removeCollaborator, respondToInvite } from "@/lib/platform/collaborators-data";
-import { requireViewer } from "@/lib/platform/session";
+import { requireWritableViewer } from "@/lib/platform/session";
 
 function text(formData: FormData, name: string): string {
   const raw = formData.get(name);
@@ -21,7 +21,7 @@ function refresh(projectId: string) {
 }
 
 export async function inviteAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  const viewer = await requireViewer();
+  const viewer = await requireWritableViewer();
   const projectId = text(formData, "projectId");
   const result = await inviteCollaborator(viewer.id, projectId, formData.get("handle"));
   if (!result.ok) return { status: "error", message: result.message };
@@ -30,7 +30,7 @@ export async function inviteAction(_prev: FormState, formData: FormData): Promis
 }
 
 export async function removeAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  const viewer = await requireViewer();
+  const viewer = await requireWritableViewer();
   const projectId = text(formData, "projectId");
   const result = await removeCollaborator(viewer.id, projectId, formData.get("handle"));
   if (!result.ok) return { status: "error", message: result.message };
@@ -39,7 +39,7 @@ export async function removeAction(_prev: FormState, formData: FormData): Promis
 }
 
 export async function respondAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  const viewer = await requireViewer();
+  const viewer = await requireWritableViewer();
   const projectId = text(formData, "projectId");
   const decision = text(formData, "decision");
   const result = await respondToInvite(viewer.id, projectId, decision);

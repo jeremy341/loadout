@@ -16,7 +16,7 @@ export const metadata = { title: "Superadmin" };
 // 404 to a person with no role before this page is reached.
 //
 // The gates, in order (the route matrix says this page needs the "reviewer" role, like every other page on the desk):
-//   1. the secret is unset or weak: 404, so nothing answers while the switch is off;
+//   1. impersonation is off or the secret is unset or weak: 404, so nothing answers while the switch is off;
 //   2. requirePage("reviewer"): the desk's own gate, the same as every page. No role is a 404, a role that is not enough goes to its
 //      own landing page, and a reviewer removed on the Team page loses the page at once (the desk lays that change over the grants);
 //   3. mayBootstrap: only an owner or someone already holding the admin marker. This is who may use the page, and it is unchanged.

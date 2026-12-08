@@ -7,12 +7,12 @@ import { revalidatePath } from "next/cache";
 import type { FormState } from "@/lib/platform/actions";
 import { blockBuilder, unblockBuilder } from "@/lib/platform/blocks-data";
 import { followBuilder, unfollowBuilder } from "@/lib/platform/follows-data";
-import { requireViewer } from "@/lib/platform/session";
+import { requireWritableViewer } from "@/lib/platform/session";
 
 type Result = { ok: true } | { ok: false; message: string };
 
 async function run(formData: FormData, saved: string, act: (viewerId: string, handle: string) => Promise<Result>): Promise<FormState> {
-  const viewer = await requireViewer();
+  const viewer = await requireWritableViewer();
   const raw = formData.get("handle");
   const handle = typeof raw === "string" ? raw.trim().toLowerCase() : "";
   if (handle === "") return { status: "error", message: "That builder was not found." };

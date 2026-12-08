@@ -13,7 +13,7 @@ import { checkExpiry } from "@/lib/platform/api-keys";
 import { createApiKey, revokeApiKey } from "@/lib/platform/api-keys-data";
 import { db } from "@/lib/platform/db";
 import { cancelErasure, requestErasure, setStatsVisible } from "@/lib/platform/privacy-data";
-import { requireViewer } from "@/lib/platform/session";
+import { requireWritableViewer } from "@/lib/platform/session";
 
 const PATH = "/dashboard/settings";
 const DAY_MS = 86_400_000;
@@ -26,7 +26,7 @@ export type Result = { ok: true } | { ok: false; message: string };
 export type DeleteResult = { ok: true; scheduledFor: string } | { ok: false; message: string };
 
 export async function createKey(input: { name: unknown; scopes: unknown; expiry: unknown }): Promise<KeyResult> {
-  const viewer = await requireViewer();
+  const viewer = await requireWritableViewer();
   const days = typeof input.expiry === "string" ? EXPIRY_DAYS[input.expiry] : undefined;
   if (input.expiry !== "never" && days === undefined) return { ok: false, message: "Choose when the key expires." };
   const now = new Date();
@@ -40,7 +40,7 @@ export async function createKey(input: { name: unknown; scopes: unknown; expiry:
 }
 
 export async function revokeKey(id: unknown): Promise<Result> {
-  const viewer = await requireViewer();
+  const viewer = await requireWritableViewer();
   if (typeof id !== "string" || id.length === 0 || id.length > 64) return { ok: false, message: "That key was not found or is already revoked." };
   const done = await revokeApiKey(viewer.id, id);
   revalidatePath(PATH);
@@ -48,7 +48,7 @@ export async function revokeKey(id: unknown): Promise<Result> {
 }
 
 export async function setVisibility(on: unknown): Promise<Result> {
-  const viewer = await requireViewer();
+  const viewer = await requireWritableViewer();
   if (typeof on !== "boolean") return { ok: false, message: "That choice was not understood." };
   const done = await setStatsVisible(viewer.id, on);
   revalidatePath(PATH);
@@ -56,7 +56,7 @@ export async function setVisibility(on: unknown): Promise<Result> {
 }
 
 export async function requestDeletion(typedHandle: unknown): Promise<DeleteResult> {
-  const viewer = await requireViewer();
+  const viewer = await requireWritableViewer();
   const person = await db().person.findUnique({ where: { id: viewer.id }, select: { handle: true, email: true } });
   // A person with no handle yet types their email address instead.
   const expected = person?.handle ?? person?.email ?? "";
@@ -70,7 +70,7 @@ export async function requestDeletion(typedHandle: unknown): Promise<DeleteResul
 }
 
 export async function cancelDeletion(): Promise<Result> {
-  const viewer = await requireViewer();
+  const viewer = await requireWritableViewer();
   const done = await cancelErasure(viewer.id);
   revalidatePath(PATH);
   return done.ok ? { ok: true } : { ok: false, message: done.message };

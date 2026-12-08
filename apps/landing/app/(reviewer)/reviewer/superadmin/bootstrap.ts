@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { recordAudit } from "@/lib/platform/audit";
 import { db } from "@/lib/platform/db";
-import { ADMIN_ROLE } from "@/lib/platform/impersonation";
+import { ADMIN_ROLE, impersonationEnabled } from "@/lib/platform/impersonation";
 
 // The superadmin bootstrap: how the first admin grant gets written without a database console.
 //
@@ -10,7 +10,7 @@ import { ADMIN_ROLE } from "@/lib/platform/impersonation";
 //   app/api/superadmin/route.ts POST: 404 when SUPERADMIN_EMAIL is unset, 404 when nobody is signed in, 404 when the signed-in email
 //                               is not that email, 403 unless the person signed in through Hack Club Auth, then upsert the admin
 //                               role (grantedBy: themselves) and write the SUPERADMIN_GRANT audit row.
-// What is kept 1:1: the page does not exist (404) until the environment switch is set; a person who is not signed in gets the same
+// What is kept 1:1: the page does not exist (404) until the capability and secret switches are set; a person who is not signed in gets the same
 // 404; the grant needs a Hack Club Auth identity (Person.hcaId, relaxed only for local test accounts, which never run in
 // production); the grant is an upsert of the admin role on the signed-in person themselves; every use is audited.
 // What differs: Stasis names one allowed email in SUPERADMIN_EMAIL. LOADOUT names a secret (LOADOUT_SUPERADMIN_BOOTSTRAP_SECRET)
@@ -35,9 +35,10 @@ export function weakSecretReason(value: string): string | null {
   return null;
 }
 
-// The configured secret, or null when the switch is off. Blank, short and placeholder values all mean off; a weak value warns
+// The configured secret, or null when impersonation is off. Blank, short and placeholder values all mean off; a weak value warns
 // loudly rather than leaving a one-word switch guarding the admin grant.
 export function bootstrapSecret(env: NodeJS.ProcessEnv = process.env): string | null {
+  if (!impersonationEnabled(env)) return null;
   const value = env.LOADOUT_SUPERADMIN_BOOTSTRAP_SECRET?.trim();
   if (!value) return null;
   const weak = weakSecretReason(value);

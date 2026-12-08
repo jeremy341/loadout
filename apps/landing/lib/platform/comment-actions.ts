@@ -11,7 +11,7 @@
 import { revalidatePath } from "next/cache";
 import type { FormState } from "./actions";
 import { addProjectComment, deleteProjectComment } from "./comments-data";
-import { requireViewer } from "./session";
+import { requireWritableViewer } from "./session";
 
 const NOT_FOUND: FormState = { status: "error", message: "That project was not found." };
 
@@ -22,7 +22,7 @@ function revalidateProject(projectId: string): void {
 }
 
 export async function addCommentAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  const viewer = await requireViewer();
+  const viewer = await requireWritableViewer();
   const rawProjectId = formData.get("projectId");
   const projectId = typeof rawProjectId === "string" ? rawProjectId : "";
   if (projectId === "") return NOT_FOUND;
@@ -33,7 +33,7 @@ export async function addCommentAction(_prev: FormState, formData: FormData): Pr
 }
 
 export async function deleteCommentAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  const viewer = await requireViewer();
+  const viewer = await requireWritableViewer();
   const rawId = formData.get("id");
   const id = typeof rawId === "string" ? rawId : "";
   if (id === "") return { status: "error", message: "That comment is gone already." };

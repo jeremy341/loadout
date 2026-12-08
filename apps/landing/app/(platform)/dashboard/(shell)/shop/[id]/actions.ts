@@ -12,7 +12,7 @@ import { redirect } from "next/navigation";
 import type { FormState } from "@/lib/platform/actions";
 import { placeOrder } from "@/lib/platform/orders-data";
 import { requisitionOffer, requisitionsAvailable, requisitionsEarned } from "@/lib/platform/requisitions";
-import { requireViewer } from "@/lib/platform/session";
+import { requireWritableViewer } from "@/lib/platform/session";
 import { priceFor, sampleApprovedHours, shopItemById } from "@/lib/platform/shop";
 import { shopOrderingOn } from "@/lib/platform/shop-ordering";
 import { ORDER_MAX_QUANTITY } from "@/lib/platform/shop-rules";
@@ -22,7 +22,7 @@ const CLOSED: FormState = { status: "error", message: "Ordering opens later." };
 const text = (value: FormDataEntryValue | null) => (typeof value === "string" ? value.trim() : "");
 
 export async function placeOrderAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  const viewer = await requireViewer();
+  const viewer = await requireWritableViewer();
   if (!(await shopOrderingOn())) return CLOSED;
 
   const item = shopItemById(text(formData.get("itemId")));
@@ -48,7 +48,7 @@ export async function placeOrderAction(_prev: FormState, formData: FormData): Pr
 }
 
 export async function toggleSaveAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  const viewer = await requireViewer();
+  const viewer = await requireWritableViewer();
   const itemId = text(formData.get("itemId"));
   if (!shopItemById(itemId)) return { status: "error", message: "That item is not in the shop." };
 

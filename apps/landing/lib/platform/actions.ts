@@ -9,7 +9,7 @@ import { forgetFlag, isKnownFlag, KNOWN_FLAGS, writeFlag } from "./flags";
 import { removeImage } from "./media-store";
 import { checkProjectInput, deleteConfirmed } from "./projects";
 import { checkLimit } from "./rate-limit-db";
-import { requireAccess, requireViewer } from "./session";
+import { requireAccess, requireWritableViewer } from "./session";
 import { isLocked, lockedReason, OPEN_STATUSES } from "./ship";
 
 export type FormState =
@@ -21,7 +21,7 @@ const CREATE_RATE = { limit: 10, windowMs: 60_000 } as const;
 
 // A builder starts a project. Any signed-in, active builder can do this; it is not a staff write, so no audit row.
 export async function createProject(_prev: FormState, formData: FormData): Promise<FormState> {
-  const viewer = await requireViewer();
+  const viewer = await requireWritableViewer();
   const refusal = await eligibilityRefusal(viewer);
   if (refusal) return { status: "error", message: refusal };
   const checked = checkProjectInput({
@@ -55,7 +55,7 @@ export async function createProject(_prev: FormState, formData: FormData): Promi
 
 // A builder edits their own project. The owner check is part of the query, so another builder's id changes nothing.
 export async function updateProject(_prev: FormState, formData: FormData): Promise<FormState> {
-  const viewer = await requireViewer();
+  const viewer = await requireWritableViewer();
   const id = String(formData.get("id") ?? "");
   const checked = checkProjectInput({
     title: formData.get("title"),
@@ -79,7 +79,7 @@ export async function updateProject(_prev: FormState, formData: FormData): Promi
 
 // A builder deletes their own project. The name has to be typed back, and the project goes for good.
 export async function deleteProject(_prev: FormState, formData: FormData): Promise<FormState> {
-  const viewer = await requireViewer();
+  const viewer = await requireWritableViewer();
   const id = String(formData.get("id") ?? "");
   const project = await db().project.findFirst({ where: { id, ownerId: viewer.id }, select: { id: true, title: true, status: true } });
   if (!project) return { status: "error", message: "That project was not found." };

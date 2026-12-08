@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { createProjectViaWizard, openProjectTab, saveProjectSettings } from "./new-project-helper";
 import { expect, test, type Page } from "@playwright/test";
-import { Client } from "pg";
+import { seedApprovedHours } from "./approved-hours";
 
 // M1 participant platform. Local development opens without sign-in as the builder test account; the server reads
 // LOADOUT_PREVIEW_ROLE from .env.local. The staff, reviewer and admin pages are NOT part of this site: they live on the
@@ -29,43 +29,14 @@ const PARTICIPANT_PAGES = [
 ];
 const STAFF_MODE = process.env.LOADOUT_E2E_STAFF === "true";
 
-// Track pages and the Shop read approved hours from the database; nothing is invented for a builder with none. The tests
-// named here need levels to look at, so each gets approved projects for the builder test account (Tools 58 H, Systems 14 H,
-// Hardware 2 H), removed afterwards.
+// The tests named here need levels to look at; see e2e/approved-hours.ts.
 const NEEDS_APPROVED_HOURS = [
   "a track page opens its levels",
   "a level cell gives its hours by keyboard and by tap, and the row is one tab stop",
   "the Shop lists the proposed items with track tags, discounts and a plain notice that nothing can be ordered",
   "a Shop item shows how its price is worked out and nothing to buy, and an unknown item is a 404",
 ];
-const APPROVED_HOURS = [
-  ["Tools", 58],
-  ["Systems", 14],
-  ["Hardware", 2],
-] as const;
 let removeApprovedHours: (() => Promise<void>) | null = null;
-
-async function seedApprovedHours(): Promise<() => Promise<void>> {
-  const database = new Client({ connectionString: process.env.DATABASE_URL });
-  await database.connect();
-  const stamp = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-  const ids = APPROVED_HOURS.map(([track]) => `e2e_hours_${track.toLowerCase()}_${stamp}`);
-  const owner = await database.query<{ id: string }>('SELECT "id" FROM "Person" WHERE "email" = $1 LIMIT 1', ["builder@loadout.test"]);
-  for (const [index, [track, hours]] of APPROVED_HOURS.entries()) {
-    await database.query('INSERT INTO "Project" ("id", "ownerId", "title", "track", "status", "approvedMinutes") VALUES ($1, $2, $3, $4, $5, $6)', [
-      ids[index],
-      owner.rows[0].id,
-      `E2E approved hours ${track}`,
-      track,
-      "approved",
-      hours * 60,
-    ]);
-  }
-  return async () => {
-    await database.query('DELETE FROM "Project" WHERE "id" = ANY($1::text[])', [ids]);
-    await database.end();
-  };
-}
 
 test.beforeEach(async () => {
   if (NEEDS_APPROVED_HOURS.includes(test.info().title)) removeApprovedHours = await seedApprovedHours();

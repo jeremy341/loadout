@@ -233,7 +233,10 @@ test("the Shop lists the proposed items with track tags, discounts and a plain n
   await page.goto("/dashboard/shop?sort=high");
   await expect(cards.first().locator("h3")).toHaveText("Framework 16 laptop, prebuilt", { timeout: 30000 });
   await page.goto("/dashboard/shop?afford=1");
-  await expect(page.getByText(/Nothing you can afford yet/)).toBeVisible({ timeout: 30000 });
+  // The balance is the builder's real ledger (the local seed gives 170 Ore), so the filter lists what that covers; it never
+  // shows the empty message while something is affordable.
+  await expect(cards.first()).toBeVisible({ timeout: 30000 });
+  await expect(page.getByText(/Nothing you can afford yet/)).toHaveCount(0);
   await page.goto("/dashboard/shop?q=zzzz");
   await expect(page.getByText("No items match.")).toBeVisible({ timeout: 30000 });
   await page.getByRole("link", { name: "Clear the filters" }).click();

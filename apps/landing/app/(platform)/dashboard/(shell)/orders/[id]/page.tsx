@@ -11,8 +11,8 @@ import { Status } from "@/components/ui/Status";
 import { CancelOrder } from "@/app/_components/platform/expeditions/CancelOrder";
 import { nextStepText, ORDER_STATUSES, orderStatusLabel, statusDay, statusIndex } from "@/lib/platform/orders";
 import { viewCount, viewLines, viewTotal } from "@/lib/platform/orders-view";
+import { approvedTrackHoursForPerson } from "@/lib/platform/progress-data";
 import { requireViewer } from "@/lib/platform/session";
-import { sampleApprovedHours } from "@/lib/platform/shop";
 import { orderForViewer, shopOrderingOn } from "@/lib/platform/shop-ordering";
 import { cancelOrderAction } from "../actions";
 
@@ -28,12 +28,14 @@ const ore = (value: number) => `${value.toLocaleString("en-GB")} Ore`;
 export default async function OrderPage({ params }: { params: Promise<{ id: string }> }) {
   const viewer = await requireViewer();
   const { id } = await params;
-  const order = await orderForViewer(viewer.id, id);
+  const [order, approved] = await Promise.all([
+    orderForViewer(viewer.id, id),
+    approvedTrackHoursForPerson(viewer.id),
+  ]);
   if (!order) notFound();
   const cancelled = order.cancelled === true;
   const canCancel = !cancelled && order.status === "placed" && order.paid !== undefined && (await shopOrderingOn());
 
-  const approved = sampleApprovedHours();
   const lines = viewLines(order, approved);
   const delivered = order.status === "delivered";
 

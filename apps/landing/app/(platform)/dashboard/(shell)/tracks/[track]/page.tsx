@@ -7,22 +7,24 @@ import { LevelStrip } from "@/app/_components/platform/LevelStrip";
 import "@/app/_components/platform/tracks.css";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { SegmentedControl } from "@/components/ui/Tabs";
-import { sampleTrackHours, TRACKS } from "@/lib/platform/progress";
+import { TRACKS } from "@/lib/platform/progress";
+import { trackProgressForPerson } from "@/lib/platform/progress-data";
 import { requireViewer } from "@/lib/platform/session";
 import { trackBySlug, trackSlug } from "@/lib/platform/tracks";
 
 export const metadata: Metadata = { title: "Track - LOADOUT" };
 
-// One track: the name and what it is, a row to switch to another track, one wide level strip (the level, the hours to the next, the
+// One track: the name and what it is, a row to switch to another track, one wide level strip (the level, approved hours, XP, the
 // discount earned and the twenty levels sideways), then two links to the docs. The builder's projects are not repeated here: they live
-// on the Projects page. The hours are sample figures until approved hours exist.
+// on the Projects page.
 export default async function TrackPage({ params }: { params: Promise<{ track: string }> }) {
-  await requireViewer();
+  const viewer = await requireViewer();
   const { track: slug } = await params;
   const track = trackBySlug(slug);
   if (!track) notFound();
 
-  const hours = sampleTrackHours(track);
+  const progress = await trackProgressForPerson(viewer.id);
+  const hours = progress.find((row) => row.track === track) ?? { approved: 0, pending: 0, xp: 0 };
   const build = TRACK_BUILDS.find((item) => item.name === track);
 
   return (
@@ -38,7 +40,7 @@ export default async function TrackPage({ params }: { params: Promise<{ track: s
 
       <SegmentedControl label="Switch track" value={track} items={TRACKS.map((item) => ({ key: item, label: item, href: `/dashboard/tracks/${trackSlug(item)}` }))} />
 
-      <LevelStrip track={track} hours={hours} />
+      <LevelStrip track={track} hours={hours} xp={hours.xp} />
 
       <ul className="pf-track-links">
         <li>

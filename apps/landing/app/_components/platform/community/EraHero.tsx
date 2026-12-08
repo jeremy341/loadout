@@ -1,12 +1,12 @@
 import type { CSSProperties } from "react";
-import { SAMPLE_ERA, eraProgress, formatEraNumber, type EraState } from "@/lib/platform/community";
+import { eraProgress, formatEraNumber, type EraState } from "@/lib/platform/community";
 import "../era-poster.css";
 
 const CELLS = 28;
 
 // This Era shows the current Era only. What came before and what comes next are never named: the next Era is a surprise
 // (owner, 5 December 2026).
-export function EraHero({ state = SAMPLE_ERA }: Readonly<{ state?: EraState }>) {
+export function EraHero({ state }: Readonly<{ state: EraState }>) {
   const era = eraProgress(state);
   const ready = era.status === "ready";
   const pointsNow = Math.min(state.points, state.threshold);

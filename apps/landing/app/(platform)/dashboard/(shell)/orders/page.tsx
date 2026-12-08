@@ -4,13 +4,14 @@ import { WishlistRow } from "@/app/_components/platform/expeditions/WishlistRow"
 import "@/app/_components/platform/expeditions.css";
 import "@/app/_components/platform/orders-live.css";
 import { Button } from "@/components/ui/Button";
+import { Callout } from "@/components/ui/Callout";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Tabs } from "@/components/ui/Tabs";
 import "@/app/_components/platform/filter-rows.css";
 import { ORDERS_CLOSED_SENTENCE, ORDERS_TAB_LABELS, ORDERS_TABS, ordersHref, parseOrdersTab, wishlistEntries } from "@/lib/platform/orders";
+import { approvedTrackHoursForPerson } from "@/lib/platform/progress-data";
 import { requireViewer } from "@/lib/platform/session";
-import { sampleApprovedHours } from "@/lib/platform/shop";
 import { ordersForViewer, savedForViewer, shopOrderingOn } from "@/lib/platform/shop-ordering";
 import { removeSavedAction } from "./actions";
 
@@ -24,8 +25,12 @@ export const metadata: Metadata = { title: "Orders - LOADOUT" };
 export default async function OrdersPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const viewer = await requireViewer();
   const tab = parseOrdersTab(await searchParams);
-  const approved = sampleApprovedHours();
-  const [orders, saved, ordering] = await Promise.all([ordersForViewer(viewer.id), savedForViewer(viewer.id), shopOrderingOn()]);
+  const [approved, orders, saved, ordering] = await Promise.all([
+    approvedTrackHoursForPerson(viewer.id),
+    ordersForViewer(viewer.id),
+    savedForViewer(viewer.id),
+    shopOrderingOn(),
+  ]);
   const wishlist = wishlistEntries(saved, approved);
   const counts = { orders: orders.length, wishlist: wishlist.length };
 
@@ -66,6 +71,9 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
           <h2 id="wishlist-heading" className="pf-sr">
             Your wishlist
           </h2>
+          <Callout tone="warning" title="Provisional">
+            <p>Wishlist prices use the draft catalog. Prices, level gates, availability, stock, and fulfilment are not confirmed.</p>
+          </Callout>
           <div className="ex-tools">
             {ordering ? (
               <p className="ex-closed" id="wishlist-note">

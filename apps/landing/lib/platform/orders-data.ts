@@ -18,8 +18,8 @@
 //   updateShipmentInfo(orderId, actorId, { expectedStatus, ... })        owner: corrects tracking, carrier, supplier, cost after packing
 //   listStaffOrders()                                                    staff rows with the LOADOUT stage and Pixl's key for each
 //
-// `approved` is the person's approved hours per track. The caller must derive it on the server (sampleApprovedHours() until real
-// hours exist), never from form input. Prices are always re-read from the catalog: a line's price is never taken from the client.
+// `approved` is the person's approved hours per track. The caller derives it on the server from approved project time, never from
+// form input. Prices are always re-read from the catalog: a line's price is never taken from the client.
 //
 // Caller checks: the staff functions take the actor id from the server session, never from form input. The actor is checked against the
 // claim (fulfiller functions) and the owner role is checked by the action that calls the owner functions.

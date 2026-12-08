@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { Button } from "@/components/ui/Button";
-import { ERA_BONUS_PERCENT, SAMPLE_ERA, eraProgress, formatEraNumber, type EraState } from "@/lib/platform/community";
+import { ERA_BONUS_PERCENT, eraProgress, formatEraNumber, type EraState } from "@/lib/platform/community";
 import type { EraContribution } from "@/lib/platform/community-data";
 
 // Under the Era panel: what the viewer has added, the sealed box for what the goal opens, and the projects that added Era Points
 // most recently. None of it names another Era, and none of it ranks anyone.
-export function EraSide({ yours, latest, state = SAMPLE_ERA }: Readonly<{ yours: number; latest: readonly EraContribution[]; state?: EraState }>) {
+export function EraSide({ yours, latest, state }: Readonly<{ yours: number; latest: readonly EraContribution[]; state: EraState }>) {
   const ready = eraProgress(state).status === "ready";
   return (
     <>

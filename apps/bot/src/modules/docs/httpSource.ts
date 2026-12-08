@@ -56,7 +56,7 @@ function createSource(deps: Deps): Source {
 
 async function findPages({ base, origin, read, cache }: Source): Promise<DocsPageRef[]> {
   const sitemap = await read(`${base}/docs/sitemap.xml`) ?? await read(`${base}/sitemap.xml`);
-  const urls = sitemap ? parseSitemapLocs(sitemap).filter((url) => isDocUrl(url, origin)).slice(0, MAX_PAGES) : [];
+  const urls = sitemap ? parseSitemapLocs(sitemap).map((loc) => (loc.startsWith("/") ? `${origin}${loc}` : loc)).filter((url) => isDocUrl(url, origin)).slice(0, MAX_PAGES) : [];
   const refs = await mapBatches(urls, async (url) => {
     const html = await cache.page(url);
     if (!html) return null;

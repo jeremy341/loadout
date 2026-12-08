@@ -10,22 +10,19 @@
 // Status words: submitted and in-review are Pixl's "shipped" (a reviewer's lock is the claim, not a status); second-pass is
 // "second_review" (with first_pass_verdict "banned" for a ban proposal); needs-changes is "needs_changes".
 //
-// Sample ships: shown only when sampleShipsOn() is true (local test accounts, unless LOADOUT_REVIEW_SAMPLE_SHIPS=false, or set to
-// "true" anywhere). They are a development fixture; a production desk has real ships only.
+// Sample ships are shown outside production, or when LOADOUT_REVIEWER_SAMPLES=1 explicitly opts them into production.
+
 import { cache } from "react";
 import { deskViewer } from "@/lib/platform/review";
-import { localTestAccountsEnabled } from "@/lib/platform/local-accounts";
+import { isRealReviewId, REAL_REVIEW_ID_BASE, reviewerSamplesOn } from "./reviewerSamples";
 import { assignmentView, listDeskShips, listPersonNames, listShipAudits, type DeskShip, type ShipAudit } from "@/lib/platform/review-data";
 import type { JournalRow, ProjectNoteRow, ProjectRow, ReviewAuditRow, UserRow } from "./db";
 
-export const REAL_ID_BASE = 100_000;
-export const isRealId = (id: number): boolean => Number.isSafeInteger(id) && id >= REAL_ID_BASE;
+export const REAL_ID_BASE = REAL_REVIEW_ID_BASE;
+export const isRealId = isRealReviewId;
 
 export function sampleShipsOn(env: NodeJS.ProcessEnv = process.env): boolean {
-  // A test fixture switch must never populate a production desk, even if someone sets the flag in a shared environment.
-  if (env.LOADOUT_REVIEW_SAMPLE_SHIPS === "false") return false;
-  if (env.LOADOUT_REVIEW_SAMPLE_SHIPS === "true") return localTestAccountsEnabled(env);
-  return localTestAccountsEnabled(env);
+  return reviewerSamplesOn(env);
 }
 
 const NO_ACCESS = { isOwner: false, canSecondPass: false, reviewQueues: "both" } as const;

@@ -23,19 +23,12 @@ import { nextReviewArgs, nextReviewHref } from "@/reviewer-dash/lib/reviewNext";
 import { parseAuditNote } from "@/reviewer-dash/lib/auditNote";
 import { fetchCommits, attachCommitStats } from "@/reviewer-dash/lib/commits";
 import { fetchBomRows } from "@/reviewer-dash/lib/bom";
-import {
-  fetchUserSpans,
-  attachTrackedTime,
-  fetchTrustFactor,
-  fetchHackatimeReport,
-  type HackatimePersonReport,
-} from "@/reviewer-dash/lib/hackatime";
+import { fetchHackatimeReportsForProject, fetchLapsesForProject, type HackatimeContributor } from "@/reviewer-dash/lib/hackatime";
 import { yswsShipsForReview } from "@/reviewer-dash/lib/ysws";
 import { renderMarkdown } from "@/reviewer-dash/lib/markdown";
 import { computeClaimedHours, round1 } from "@/reviewer-dash/lib/hours";
 import { isAllowedImageSrc, isSafeUrl } from "@/reviewer-dash/lib/safeUrl";
 import { githubRepoOwnerProfile } from "@/reviewer-dash/lib/githubRepoOwner";
-import { db } from "@/reviewer-dash/lib/db";
 import { ReviewForm } from "@/reviewer-dash/app/_components/ReviewForm";
 import {
   beginReviewClaim,
@@ -90,7 +83,6 @@ import {
   formatDate,
   formatDateTime,
   type GlyphName,
-  type Tone,
 } from "@/reviewer-dash/app/_ui/ui";
 import Tabs from "@/reviewer-dash/app/_ui/Tabs";
 import { Await } from "./Await";
@@ -123,21 +115,6 @@ function ago(iso: string | null): string {
   const hrs = Math.floor(d / 3_600_000);
   if (hrs >= 1) return `${hrs}h ago`;
   return `${Math.floor(d / 60_000)}m ago`;
-}
-
-function trustTone(level: string): Tone {
-  if (level === "green") return "success";
-  if (level === "red" || level === "convicted") return "danger";
-  if (level === "yellow" || level === "suspected") return "warning";
-  return "neutral";
-}
-
-function trustText(level: string): string {
-  if (level === "green") return "No integrity flags on this account.";
-  if (level === "red" || level === "convicted")
-    return "Hackatime has flagged this account for fraud. Do not credit without digging.";
-  if (level === "yellow" || level === "suspected") return "Hackatime suspects this account. Verify carefully.";
-  return "Not scored yet.";
 }
 
 // A titled block of free text the builder (or the system) attached to the ship.
@@ -242,71 +219,38 @@ export default async function ReviewDetail({
   // overturn any of it.
   const firstPassAuditNote = isFinalStage && p.first_pass_by ? await getFirstPassAuditNote(projectId) : null;
 
-  // ---- Slow external lookups. Started here, never awaited by the page itself:
-  // each one streams into its own <Suspense> boundary below, so GitHub,
-  // Hackatime, Lapse and the YSWS archive can't hold up the reviewer's view.
-  const hackatimeProjects = p.hackatime_projects ?? [];
-  // Everyone who tracked time on this ship: the owner plus each accepted
-  // collaborator, each with their own handle and linked Hackatime projects.
-  // Collaborators log against their own Hackatime account, so every lookup
-  // below runs once per person, never just for the owner.
-  const hackatimeSources = [
-    { userId: p.user_id, slackId: p.users?.slack_id, projects: hackatimeProjects },
+  // ---- Read-only evidence lookups. Hackatime and Lapse come from stored rows; only the YSWS archive may be external.
+  const hackatimeSources: HackatimeContributor[] = [
+    {
+      userId: p.user_id,
+      name: p.users?.display_name ?? p.user_id,
+      sampleIdentity: p.users?.slack_id,
+      sampleProjectNames: p.hackatime_projects ?? [],
+    },
     ...allCollaborators
       .filter((c) => c.status === "accepted")
-      .map((c) => ({ userId: c.user_id, slackId: c.users?.slack_id, projects: c.hackatime_projects ?? [] })),
-  ].filter((s) => s.projects.length > 0);
-  // Promise.resolve turns the query builder's thenable into a real promise,
-  // so the token query runs once even though several lookups await it.
-  const tokensPromise: Promise<Map<string, string | null>> = hackatimeSources.length
-    ? Promise.resolve(
-        db
-          .from("users")
-          .select("id, hackatime_token")
-          .in(
-            "id",
-            hackatimeSources.map((s) => s.userId),
-          )
-          .then((r) => {
-            const rows = (r.data ?? []) as { id: string; hackatime_token?: string | null }[];
-            return new Map(rows.map((u) => [u.id, u.hackatime_token ?? null] as const));
-          }),
-      )
-    : Promise.resolve(new Map<string, string | null>());
-  // Commit stats and tracked time fill independent fields. Start both once
-  // the commit list arrives rather than waiting for one before the other.
+      .map((c) => ({
+        userId: c.user_id,
+        name: c.users?.display_name ?? c.user_id,
+        sampleIdentity: c.users?.slack_id,
+        sampleProjectNames: c.hackatime_projects ?? [],
+      })),
+  ];
+  const hackatimeReportsPromise = fetchHackatimeReportsForProject(p.id, hackatimeSources);
+  const hackatimeReports = await hackatimeReportsPromise;
+  const hackatimeByUser = new Map(hackatimeReports.map((person) => [person.userId, person.report]));
+  const hackatimeProjectNames = [...new Set(hackatimeReports.flatMap((person) => person.report.projectNames))];
+  const lapsesPromise = fetchLapsesForProject(p.id);
   const commitsPromise = (async () => {
     const commits = await fetchCommits(p.repo_url);
-    const spansPromise = (async () => {
-      if (commits.commits.length === 0 || hackatimeSources.length === 0) return;
-      const tokens = await tokensPromise;
-      const spanSets = await Promise.all(
-        hackatimeSources.map((s) => fetchUserSpans(s.slackId, tokens.get(s.userId) ?? null, s.projects)),
-      );
-      const spans = spanSets.flatMap((set) => set ?? []).sort((a, b) => a.start - b.start);
-      if (spans.length > 0) attachTrackedTime(commits.commits, spans);
-    })();
-    await Promise.all([attachCommitStats(commits), spansPromise]);
+    await attachCommitStats(commits);
     return commits;
   })();
-  const hackatimeReportsPromise: Promise<HackatimePersonReport[]> = tokensPromise.then((tokens) =>
-    Promise.all(
-      hackatimeSources.map(async (s) => ({
-        userId: s.userId,
-        report: await fetchHackatimeReport(s.slackId, tokens.get(s.userId) ?? null, s.projects),
-      })),
-    ),
-  );
-  const trustPromise = fetchTrustFactor(p.users?.slack_id);
   const yswsPromise = yswsShipsForReview(p.users?.slack_id, p.repo_url, p.demo_url);
   const ownerHandlePromise = slackHandle(p.users?.slack_id);
-  // Hardware ships carry a bill of materials; it is reviewed against the Lapse recordings.
+  // Hardware ships carry a bill of materials; reviewers read its parts alongside the stored Lapse links.
   const bomPromise = p.kind === "hardware" && p.bom_url ? fetchBomRows(p.bom_url) : null;
   const claimHandlePromise = claimedByOther ? slackHandle(claimedByOther) : null;
-  // includeClaimed so prev/next and the "Submission N of M" counter walk the
-  // same queue the list page shows. nextReviewId (the auto-advance after a
-  // verdict) deliberately keeps excluding them, since it picks work for you.
-  // Next follows the rule the redirect after a verdict follows (reviewNext.ts), so both land on the same ship. Prev still walks the list.
   const nextPromise = nextReviewId(nextReviewArgs(access, viewer, p.id, isFinalStage && !isReal ? "second_review" : "shipped")).then(nextReviewHref);
   const queuePromise = isFinalStage
     ? listSecondReviewProjects(viewer, undefined, { includeClaimed: true })
@@ -320,52 +264,43 @@ export default async function ReviewDetail({
     round1(rows.reduce((s, j) => s + (Number(approved ? (j.approved_hours ?? j.hours) : j.hours) || 0), 0));
   const ownerJournals = journals.filter((j) => j.user_id === p.user_id);
   const journalHours = sumHours(journals, true);
-  const rawTrackedHours = round1((p.hackatime_seconds ?? 0) / 3600);
-  // For a hardware ship, hackatime_seconds is never pure Hackatime time: the
-  // ship route folds the owner's raw journal hours into that column (see
-  // 0130_project_kind.sql). Subtract that RAW owner-only sum back out, not the
-  // live possibly-deflated journalHours, or a deflation edit would cancel out.
-  const rawOwnerJournalHours = sumHours(ownerJournals, false);
-  // The gap between raw and approved journal hours is exactly how much
-  // per-entry deflation has taken off the credited total.
   const rawJournalHours = sumHours(journals, false);
   const journalDeflatedHours = Math.max(0, round1(rawJournalHours - journalHours));
-  const hackatimeHours =
-    p.kind === "hardware" ? Math.max(0, round1(rawTrackedHours - rawOwnerJournalHours)) : rawTrackedHours;
-  // Shared claimed-hours calculator (lib/hours.ts), matching claimedHoursFor() in actions.ts.
+  const hasHackatimeData = hackatimeReports.some((person) => person.report.totalSeconds !== null);
+  const hackatimeTotalSeconds = hackatimeReports.reduce((sum, person) => sum + (person.report.totalSeconds ?? 0), 0);
+  const hackatimeHours = hasHackatimeData ? round1(hackatimeTotalSeconds / 3600) : null;
+  const ownerSeconds = hackatimeByUser.get(p.user_id)?.totalSeconds;
+  const ownerHackatimeHours = ownerSeconds == null ? null : round1(ownerSeconds / 3600);
+  // Evidence hours are display-only; claimed hours and verdict defaults keep their existing inputs.
   const hours = computeClaimedHours({
     hackatimeSeconds: p.hackatime_seconds,
     kind: p.kind,
     ownerUserId: p.user_id,
     journals,
   });
-  const htPct = hours > 0 ? Math.round((hackatimeHours / hours) * 100) : 0;
+  const htPct = hackatimeHours !== null && hours > 0 ? Math.round((hackatimeHours / hours) * 100) : 0;
   const payoutHours = hours;
-  // The owner's own journal hours only, so a collaborator's time stays visible
-  // on a multi-person ship.
   const ownerJournalHoursOnly = sumHours(ownerJournals, true);
 
   const acceptedCollaborators = allCollaborators.filter((c) => c.status === "accepted");
   const collaboratorHours = acceptedCollaborators.map((c) => {
-    const cJournalHours = sumHours(
-      journals.filter((j) => j.user_id === c.user_id),
-      true,
-    );
-    const cHackatimeHours = round1((c.hackatime_seconds ?? 0) / 3600);
+    const cJournalHours = sumHours(journals.filter((j) => j.user_id === c.user_id), true);
+    const cSeconds = hackatimeByUser.get(c.user_id)?.totalSeconds;
+    const cHackatimeHours = cSeconds == null ? null : round1(cSeconds / 3600);
     return {
       id: c.id,
       userId: c.user_id,
       name: builderNameFor(access, c.users, { fallback: c.user_id }),
       hackatimeHours: cHackatimeHours,
       journalHours: cJournalHours,
-      claimedHours: cHackatimeHours > 0 ? cHackatimeHours : cJournalHours,
+      claimedHours: cHackatimeHours !== null && cHackatimeHours > 0 ? cHackatimeHours : cJournalHours,
     };
   });
   // Legal name for owners/final reviewers only (builderNameFor); a first-pass
   // reviewer sees the Slack handle or display name.
   const ownerNameFor = (handle: string | null) => builderNameFor(access, p.users, { handle, fallback: p.user_id });
   const contributorsFor = (ownerName: string) => [
-    { userId: p.user_id, name: ownerName, hackatimeHours, journalHours: ownerJournalHoursOnly },
+    { userId: p.user_id, name: ownerName, hackatimeHours: ownerHackatimeHours, journalHours: ownerJournalHoursOnly },
     ...collaboratorHours,
   ];
 
@@ -430,8 +365,7 @@ export default async function ReviewDetail({
   const repoUrl = isSafeUrl(p.repo_url) ? p.repo_url : null;
   const githubOwnerProfile = githubRepoOwnerProfile(repoUrl);
   const demoUrl = isSafeUrl(p.demo_url) ? p.demo_url : null;
-  // Hardware reviews read Lapse recordings in place of Hackatime time.
-  const trackedLabel = p.kind === "hardware" ? "Lapse" : "Hackatime";
+  // Hardware reviews use stored Lapse links as build-process evidence.
   const track = (p.track ?? "Tools") as Track;
   const returnTo = `/review/${p.id}`;
 
@@ -504,11 +438,11 @@ export default async function ReviewDetail({
             </div>
             <p className="hc-caption mt-1 text-sm">
               Submitted {ago(p.shipped_at)} · {fmtHM(hours)} logged
-              {hackatimeSources.length > 0 && (
+              {hackatimeProjectNames.length > 0 && (
                 <>
                   {" · "}
                   <a href="#hackatime" className="hc-link">
-                    Hackatime: {[...new Set(hackatimeSources.flatMap((s) => s.projects))].join(", ")}
+                    Hackatime: {hackatimeProjectNames.join(", ")}
                   </a>
                 </>
               )}
@@ -522,7 +456,7 @@ export default async function ReviewDetail({
               items={contributors.map((c) => [
                 c.name,
                 <Mono key={c.userId}>
-                  {fmtHM(c.hackatimeHours)} {trackedLabel} · {fmtHM(c.journalHours)} journals
+                  {c.hackatimeHours === null ? "No Hackatime data" : `${fmtHM(c.hackatimeHours)} Hackatime`} · {fmtHM(c.journalHours)} journals
                 </Mono>,
               ])}
             />
@@ -896,7 +830,7 @@ export default async function ReviewDetail({
             <div
               className="h-full rounded-full"
               style={{ width: `${htPct}%`, background: HOURS_COLOR.hackatime }}
-              title={`${trackedLabel}: ${fmtHM(hackatimeHours)}`}
+              title={hackatimeHours === null ? "" : `Hackatime: ${fmtHM(hackatimeHours)}`}
             />
           )}
           {htPct < 100 && hours > 0 && (
@@ -908,10 +842,10 @@ export default async function ReviewDetail({
           )}
         </div>
         <div className="mt-4 flex flex-col gap-2 text-sm">
-          <a href="#hackatime" className="hc-link flex items-center gap-2" title={`See the full ${trackedLabel} breakdown`}>
+          <a href="#hackatime" className="hc-link flex items-center gap-2" title="See Hackatime evidence">
             <span className="hc-dot" style={{ background: HOURS_COLOR.hackatime }} />
-            {trackedLabel}
-            <span className="hc-mono ml-auto">{fmtHM(hackatimeHours)}</span>
+            Hackatime
+            <span className="ml-auto">{hackatimeHours === null ? "No Hackatime data" : <span className="hc-mono">{fmtHM(hackatimeHours)}</span>}</span>
           </a>
           <div className="flex items-center gap-2">
             <span className="hc-dot" style={{ background: HOURS_COLOR.journals }} />
@@ -925,21 +859,6 @@ export default async function ReviewDetail({
           </p>
         )}
       </Card>
-
-      <Suspense fallback={null}>
-        <Await promise={trustPromise}>
-          {(trust) =>
-            trust && (
-              <Card padding="compact">
-                <div className="flex items-center gap-3">
-                  <Badge tone={trustTone(trust.level)}>{trust.level === "blue" ? "unscored" : trust.level}</Badge>
-                  <span className="hc-caption text-sm">Hackatime trust factor. {trustText(trust.level)}</span>
-                </div>
-              </Card>
-            )
-          }
-        </Await>
-      </Suspense>
 
       <Card>
         <CardHeader title="Pipeline" icon="list-checked" />
@@ -1176,14 +1095,9 @@ export default async function ReviewDetail({
 
           <Suspense fallback={<CardSkeleton lines={6} />}>
             <Await
-              promise={Promise.all([
-                commitsPromise,
-                yswsPromise,
-                hackatimeReportsPromise,
-                ownerHandlePromise,
-              ])}
+              promise={Promise.all([commitsPromise, yswsPromise, ownerHandlePromise, lapsesPromise])}
             >
-              {([commits, yswsArchive, hackatimeReports, ownerHandle]) => (
+              {([commits, yswsArchive, ownerHandle, lapses]) => (
                 <ReviewDetailTabs
                   projectId={p.id}
                   commits={commits}
@@ -1204,6 +1118,7 @@ export default async function ReviewDetail({
                       : null
                   }
                   hackatimeReports={hackatimeReports}
+                  lapses={lapses}
                   repoUrl={p.repo_url ?? null}
                   usedAi={!!p.used_ai}
                   aiNotes={p.ai_notes ?? null}

@@ -6,6 +6,9 @@ import { requirePage, can } from "@/reviewer-dash/lib/guard";
 import { db, getProject, listCollaboratorsForProject, listProjectNotes } from "@/reviewer-dash/lib/db";
 import { builderNameFor, canReadReviewEvidence } from "@/reviewer-dash/lib/reviewAccess";
 import { fetchCommits, type CommitResult } from "@/reviewer-dash/lib/commits";
+import { fetchHackatimeReportsForProject, fetchLapsesForProject, type HackatimeContributor } from "@/reviewer-dash/lib/hackatime";
+import { HackatimePanel } from "@/reviewer-dash/app/_components/HackatimePanel";
+import { LapsePanel } from "@/reviewer-dash/app/_components/LapsePanel";
 import {
   reReviewProject,
   archiveProject,
@@ -157,6 +160,27 @@ export default async function ProjectPage({
           .then((r) => (r.data ?? []) as ReviewAuditRow[])
       : Promise.resolve([] as ReviewAuditRow[]),
   ]);
+  // Evidence reads use the stored rows for the owner and accepted collaborators.
+  const hackatimePeople: HackatimeContributor[] = [
+    {
+      userId: project.user_id,
+      name: project.users?.display_name ?? project.user_id,
+      sampleIdentity: project.users?.slack_id,
+      sampleProjectNames: project.hackatime_projects ?? [],
+    },
+    ...collaborators
+      .filter((person) => person.status === "accepted")
+      .map((person) => ({
+        userId: person.user_id,
+        name: person.users?.display_name ?? person.user_id,
+        sampleIdentity: person.users?.slack_id,
+        sampleProjectNames: person.hackatime_projects ?? [],
+      })),
+  ];
+  const [hackatimeReports, lapses] = await Promise.all([
+    fetchHackatimeReportsForProject(project.id, hackatimePeople),
+    fetchLapsesForProject(project.id),
+  ]);
   // Started now, awaited inside Suspense boundaries below.
   const commits = fetchCommits(project.repo_url);
 
@@ -164,8 +188,11 @@ export default async function ProjectPage({
   const track = trackOfProject(project.id);
   const trackOpen = ["draft", "logging", "needs_changes"].includes(project.status);
   const journalHours = Math.round(journals.reduce((s, j) => s + (Number(j.hours) || 0), 0) * 10) / 10;
-  const hackatimeHours = Math.round(((project.hackatime_seconds ?? 0) / 3600) * 10) / 10;
-  const totalHours = hackatimeHours > 0 ? hackatimeHours : journalHours;
+  const hasHackatimeData = hackatimeReports.some((person) => person.report.totalSeconds !== null);
+  const hackatimeSeconds = hackatimeReports.reduce((sum, person) => sum + (person.report.totalSeconds ?? 0), 0);
+  const hackatimeHours = hasHackatimeData ? Math.round((hackatimeSeconds / 3600) * 10) / 10 : null;
+  const totalHours = hackatimeHours ?? journalHours;
+  const mappedHackatimeNames = [...new Set(hackatimeReports.flatMap((person) => person.report.projectNames))];
 
   // Banning, archiving, rejecting and sending back are admin actions;
   // reviewers only grade. Owner-only.
@@ -296,7 +323,7 @@ export default async function ProjectPage({
 
       <StatGrid>
         <Stat
-          label={hackatimeHours > 0 ? "Hackatime hours" : "Logged hours"}
+          label={hackatimeHours !== null ? "Hackatime hours" : "Logged hours"}
           value={`${totalHours}h`}
           icon="clock"
           hint={project.approved_hours !== null ? `${project.approved_hours}h credited` : undefined}
@@ -348,8 +375,8 @@ export default async function ProjectPage({
                 Track: <span className="font-bold">{track}</span>. {trackOpen ? "Open until submit." : "Locked on submit."}
               </p>
             )}
-            {project.hackatime_projects?.length > 0 && (
-              <p className="mt-3 text-xs hc-muted">Hackatime: {project.hackatime_projects.join(", ")}</p>
+            {mappedHackatimeNames.length > 0 && (
+              <p className="mt-3 text-xs hc-muted">Hackatime: {mappedHackatimeNames.join(", ")}</p>
             )}
             {project.review_note && (
               <div className="hc-panel mt-4 text-sm">
@@ -366,6 +393,21 @@ export default async function ProjectPage({
             <Suspense fallback={<div role="status" aria-live="polite"><EmptyState title="Loading commits..." icon="github" /></div>}>
               <Commits commits={commits} projectId={project.id} />
             </Suspense>
+          </Card>
+
+          <Card padding="flush">
+            <CardHeader title="Hackatime" icon="clock" />
+            {hackatimeReports.map(({ userId, name, report }) => (
+              <div key={userId}>
+                {hackatimeReports.length > 1 && <p className="hc-eyebrow px-4 pt-4">{name}</p>}
+                <HackatimePanel report={report} />
+              </div>
+            ))}
+          </Card>
+
+          <Card padding="flush">
+            <CardHeader title="Lapse evidence" icon="external" />
+            <LapsePanel lapses={lapses} />
           </Card>
 
           <Card padding="flush">

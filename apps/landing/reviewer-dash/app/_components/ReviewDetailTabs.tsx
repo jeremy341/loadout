@@ -4,12 +4,13 @@ import { useEffect, useState, useTransition, type FormEvent, type KeyboardEvent 
 import { AiTimePanel } from "@/reviewer-dash/app/_components/AiTimePanel";
 import { ReadmePanel } from "@/reviewer-dash/app/_components/ReadmePanel";
 import type { CommitResult } from "@/reviewer-dash/lib/commits";
-import type { HackatimePersonReport } from "@/reviewer-dash/lib/hackatime";
+import type { HackatimePersonReport, LapseEvidence } from "@/reviewer-dash/lib/hackatimeEvidence";
 import type { JournalRow, ReviewAuditRow } from "@/reviewer-dash/lib/db";
 import type { YswsShip } from "@/reviewer-dash/lib/ysws";
 import { CommitList } from "@/reviewer-dash/app/_components/CommitList";
 import { renderMarkdown } from "@/reviewer-dash/lib/markdown";
 import { HackatimePanel } from "@/reviewer-dash/app/_components/HackatimePanel";
+import { LapsePanel } from "@/reviewer-dash/app/_components/LapsePanel";
 import DataNote from "@/reviewer-dash/app/_ui/DataNote";
 import { setJournalHours } from "@/reviewer-dash/app/actions";
 import { staffName } from "@/reviewer-dash/lib/staffName";
@@ -146,6 +147,7 @@ export function ReviewDetailTabs({
   yswsArchiveStatus,
   yswsImport,
   hackatimeReports,
+  lapses,
   repoUrl,
   usedAi,
   aiNotes,
@@ -163,6 +165,7 @@ export function ReviewDetailTabs({
   yswsImport: YswsImport | null;
   /** One report per contributor with linked Hackatime projects. */
   hackatimeReports: HackatimePersonReport[];
+  lapses: LapseEvidence[];
   repoUrl: string | null;
   usedAi: boolean;
   aiNotes: string | null;
@@ -173,8 +176,7 @@ export function ReviewDetailTabs({
   // A desk id below 100000 is a sample ship (REAL_ID_BASE in lib/real.ts, which a client file cannot import). Its commits and Hackatime
   // time come from the sample evidence, not from a repository or from Hackatime.
   const sampleShip = projectId < 100_000;
-  const okReports = hackatimeReports.filter((r) => r.report.ok);
-  const linkedProjects = okReports.flatMap((r) => r.report.projects.filter((p) => p.linked));
+  const sampleHackatime = hackatimeReports.some((person) => person.report.sample);
   const [commitsState, setCommitsState] = useState(commits);
 
   useEffect(() => {
@@ -184,15 +186,15 @@ export function ReviewDetailTabs({
   // The page header links to #hackatime.
   useEffect(() => {
     const open = () => {
-      if (location.hash === "#hackatime" && okReports.length > 0) setTab("hackatime");
+      if (location.hash === "#hackatime" && hackatimeReports.length > 0) setTab("hackatime");
     };
     open();
     window.addEventListener("hashchange", open);
     return () => window.removeEventListener("hashchange", open);
-  }, [okReports.length]);
+  }, [hackatimeReports.length]);
 
   const yswsMatches = yswsShips.filter((s) => s.urlMatch);
-  const multipleContributors = Object.keys(contributorNames).length > 1;
+  const multipleContributors = hackatimeReports.length > 1 || Object.keys(contributorNames).length > 1;
 
   const tabs: { key: TabKey; label: string; count?: number | string }[] = [
     {
@@ -202,24 +204,15 @@ export function ReviewDetailTabs({
     },
     ...(repoUrl ? [{ key: "readme" as const, label: "README" }] : []),
     { key: "journals", label: "Journals", count: journals.length },
-    ...(okReports.length > 0
-      ? [{ key: "hackatime" as const, label: "Hackatime", count: linkedProjects.length }]
-      : []),
+    { key: "hackatime", label: "Hackatime" },
     { key: "reviews", label: "Past reviews", count: reviewAudits.length },
     { key: "ysws", label: "Other YSWS", count: yswsMatches.length + (yswsImport ? 1 : 0) },
     ...(canViewAiTime ? [{ key: "ai_time" as const, label: "AI time" }] : []),
   ];
 
-  // The earliest/latest tracked Hackatime activity, so a reviewer can compare
-  // it against each other ship's approval date (the archive has no start date,
-  // so overlap can't be proven outright).
-  const trackedRange = (() => {
-    const linked = linkedProjects;
-    const firsts = linked.map((p) => p.firstActivity).filter((n): n is number => n != null);
-    const lasts = linked.map((p) => p.lastActivity).filter((n): n is number => n != null);
-    if (firsts.length === 0 || lasts.length === 0) return null;
-    return { first: Math.min(...firsts), last: Math.max(...lasts) };
-  })();
+  // Stored daily rows provide the observed range for the YSWS comparison.
+  const trackedDays = hackatimeReports.flatMap((person) => person.report.days.map((row) => row.day)).sort();
+  const trackedRange = trackedDays.length > 0 ? { first: trackedDays[0]!, last: trackedDays[trackedDays.length - 1]! } : null;
 
   // 1-9 open the tab at that position (same order as the strip). Ignored while
   // typing or with a modifier held, like ReviewShortcuts.
@@ -287,23 +280,25 @@ export function ReviewDetailTabs({
         <ReadmePanel projectId={projectId} active={tab === "readme"} />
       </div>
 
-      {hackatimeReports.length > 0 && (
-        <div role="tabpanel" hidden={tab !== "hackatime"}>
-          {sampleShip && (
-            <DataNote kind="sample" className="mx-4 mt-3">
-              This coding time is sample evidence. Hackatime is not connected on staging.
-            </DataNote>
-          )}
-          {hackatimeReports.map(({ userId, report }) => (
-            <div key={userId}>
-              {multipleContributors && (
-                <p className="hc-eyebrow px-4 pt-4">{contributorNames[userId] ?? "Contributor"}</p>
-              )}
-              <HackatimePanel report={report} />
-            </div>
-          ))}
-        </div>
-      )}
+      <div role="tabpanel" hidden={tab !== "hackatime"}>
+        {sampleHackatime && (
+          <DataNote kind="sample" className="mx-4 mt-3">
+            Sample data. Hackatime is not connected; no account was queried.
+          </DataNote>
+        )}
+        {hackatimeReports.map(({ userId, name, report }) => (
+          <div key={userId}>
+            {multipleContributors && (
+              <p className="hc-eyebrow px-4 pt-4">{contributorNames[userId] ?? name ?? "Contributor"}</p>
+            )}
+            <HackatimePanel report={report} />
+          </div>
+        ))}
+        <section className="border-t border-[var(--border)]">
+          <h3 className="hc-eyebrow px-4 pt-4">Lapse evidence</h3>
+          <LapsePanel lapses={lapses} />
+        </section>
+      </div>
 
       <div role="tabpanel" hidden={tab !== "journals"}>
         {journals.length === 0 ? (
@@ -391,8 +386,8 @@ export function ReviewDetailTabs({
                 <p className="hc-caption text-sm">
                   This project&apos;s own tracked coding time here:{" "}
                   <Mono>
-                    {formatDate(trackedRange.first * 1000)} to{" "}
-                    {formatDate(trackedRange.last * 1000)}
+                    {formatDate(trackedRange.first)} to{" "}
+                    {formatDate(trackedRange.last)}
                   </Mono>
                   . Compare it against each ship&apos;s approval date below to judge overlap.
                 </p>

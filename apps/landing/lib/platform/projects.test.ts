@@ -9,6 +9,7 @@ import {
   PROJECT_TITLE_MAX,
   projectStatusLabel,
   titleProblem,
+  trackForEdit,
   trackLocked,
 } from "./projects";
 
@@ -126,5 +127,16 @@ describe("trackLocked", () => {
 
   test("the track is locked once the project is submitted", () => {
     for (const status of ["submitted", "in-review", "approved", "rejected"]) expect(trackLocked(status)).toBe(true);
+  });
+});
+
+describe("trackForEdit", () => {
+  test("keeps approved progress attached to its original track, but allows other edits", () => {
+    expect(trackForEdit({ currentTrack: "Tools", approvedMinutes: 60, requestedTrack: "Hardware" })).toEqual({ track: "Tools", kept: true });
+    expect(trackForEdit({ currentTrack: "Tools", approvedMinutes: 60, requestedTrack: "Tools" })).toEqual({ track: "Tools", kept: false });
+  });
+
+  test("an uncredited draft can still change tracks", () => {
+    expect(trackForEdit({ currentTrack: "Tools", approvedMinutes: 0, requestedTrack: "Hardware" })).toEqual({ track: "Hardware", kept: false });
   });
 });

@@ -21,6 +21,13 @@ export type ProjectInputResult =
   | { ok: true; input: ProjectInput }
   | { ok: false; field: ProjectField; message: string };
 
+// Approved time is banked against the project's track. Keep that history attached to its original track, while letting an
+// uncredited draft change tracks as before.
+export function trackForEdit(input: { currentTrack: string | null; approvedMinutes: number; requestedTrack: Track | null }): { track: string | null; kept: boolean } {
+  const earned = input.approvedMinutes > 0;
+  return { track: earned ? input.currentTrack : input.requestedTrack, kept: earned && input.currentTrack !== input.requestedTrack };
+}
+
 // The kind is not stored. It follows from the track: Hardware is hardware, the other three are software.
 export type ProjectKind = "software" | "hardware";
 export const SOFTWARE_TRACKS = ["Tools", "Systems", "Compute"] as const satisfies readonly Track[];

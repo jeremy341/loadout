@@ -1,7 +1,7 @@
 // Shop orders in the database. Server only (uses the database). The rules are in shop-rules.ts; this file runs them in transactions.
-//   placeOrder({ personId, lines, useRequisition?, region?, approved })  -> PlaceResult; after the commit, queues the fulfiller order alerts
+//   placeOrder({ personId, lines, useRequisition?, region? })           -> PlaceResult; after the commit, queues fulfiller order alerts
 //                                                                        (bot/order-alerts-data.ts; off unless LOADOUT_ORDER_ALERTS is "on")
-//   cancelOrder(orderId, personId)                                     buyer: placed only; restocks and refunds the stored total
+//   cancelOrder(orderId, personId)                                        buyer: placed only; restocks and refunds the stored total
 //   listOrdersFor(personId) / orderForPerson(personId, id)               the buyer's rows; tracking is on each shipped row
 //   isActivePerson(personId)                                             false for a missing or banned person
 //
@@ -18,8 +18,8 @@
 //   updateShipmentInfo(orderId, actorId, { expectedStatus, ... })        owner: corrects tracking, carrier, supplier, cost after packing
 //   listStaffOrders()                                                    staff rows with the LOADOUT stage and Pixl's key for each
 //
-// `approved` is the person's approved hours per track. The caller derives it on the server from approved project time, never from
-// form input. Prices are always re-read from the catalog: a line's price is never taken from the client.
+// Approved hours and spent requisitions are read from persisted project/order data in the placement transaction, never supplied
+// by the caller. Prices are always re-read from the catalog: a line's price is never taken from the client.
 //
 // Caller checks: the staff functions take the actor id from the server session, never from form input. The actor is checked against the
 // claim (fulfiller functions) and the owner role is checked by the action that calls the owner functions.
@@ -35,11 +35,12 @@ import type { Prisma } from "../generated/prisma/client";
 import { queueOrderAlerts } from "./bot/order-alerts-data";
 import { checkReason, recordAudit } from "./audit";
 import { db } from "./db";
+import { getEarnedShopProgress } from "./earned-shop-progress";
 import { balances, checkLedgerEntry, type LedgerKind } from "./ledger";
 import type { OrderStatus } from "./orders";
 import type { Track } from "./progress";
 import { requisitionsAvailable, requisitionsEarned } from "./requisitions";
-import { shopItemById, type TrackHours } from "./shop";
+import { shopItemById } from "./shop";
 import {
   CHANGED_MESSAGE,
   checkAdvance,
@@ -64,7 +65,6 @@ import {
   priceOrder,
   shopItemFromRow,
   stockNeeds,
-  usedFromRows,
   fulfilmentStage,
   FULFILMENT_STAGE_LABELS,
   PIXL_STAGE_KEY,
@@ -83,7 +83,6 @@ export type PlaceInput = {
   lines: readonly OrderRequestLine[];
   useRequisition?: Track;
   region?: string | null;
-  approved: TrackHours;
 };
 
 export type PlaceResult = { ok: true; orderId: string; number: string; totalOre: number } | { ok: false; refusal: OrderRefusal };
@@ -196,16 +195,13 @@ async function placeInTx(
     };
   });
 
-  const used = await tx.requisitionUse.findMany({
-    where: { personId: input.personId, OR: [{ orderId: null }, { order: { status: { not: "cancelled" } } }] },
-    select: { track: true },
-  });
-  const available = requisitionsAvailable(requisitionsEarned(input.approved), usedFromRows(used));
+  const { approved, usedRequisitions } = await getEarnedShopProgress(input.personId, tx);
+  const available = requisitionsAvailable(requisitionsEarned(approved), usedRequisitions);
 
   const groups = await tx.ledgerEntry.groupBy({ by: ["status"], where: { personId: input.personId }, _sum: { amountOre: true } });
   const confirmedOre = balances(groups.map((group) => ({ status: group.status, amountOre: group._sum.amountOre ?? 0 }))).confirmed;
 
-  const priced = priceOrder({ items, approved: input.approved, available, requisitionTrack: input.useRequisition ?? null, confirmedOre });
+  const priced = priceOrder({ items, approved, available, requisitionTrack: input.useRequisition ?? null, confirmedOre });
   if (!priced.ok) throw new Refused(priced.refusal);
 
   for (const need of stockNeeds(priced.value.lines)) {

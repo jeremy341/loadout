@@ -162,7 +162,7 @@ test.describe("on a touch screen", () => {
   });
 });
 
-test("the Shop lists the proposed items with track tags, discounts and a plain notice that nothing can be ordered", async ({ page }) => {
+test("the Shop lists track tags and base prices for a builder with no discounts", async ({ page }) => {
   await page.goto("/dashboard/shop");
   await expect(page.getByText("Ordering opens in a later release.")).toHaveCount(0, { timeout: 30000 });
   // The hub lists 24 items at a time; the rest come with Show more. The layout is covered in e2e/shop.spec.ts.
@@ -184,14 +184,14 @@ test("the Shop lists the proposed items with track tags, discounts and a plain n
   await expect(tags).toHaveText(["All items", "Tools", "Systems", "Compute", "Hardware", "General"]);
   await expect(tags.nth(2)).toHaveAttribute("aria-current", "page");
 
-  // A multi-track item shows under every track it relates to, at the best related track discount.
+  // A multi-track item appears under its related tracks. This builder has not earned a discount.
   await expect(cards).toHaveCount(24);
   await expect(cards.filter({ hasText: "Raspberry Pi 5" })).toHaveCount(1);
   await expect(cards.filter({ hasText: "Hardware security key" })).toHaveCount(1);
   await expect(cards.filter({ hasText: "Framework 16 laptop" })).toHaveCount(1);
   const pi = cards.filter({ hasText: "Raspberry Pi 5" });
-  await expect(pi).toContainText("Was 490");
-  await expect(pi).toContainText(/now \d+/);
+  await expect(pi.locator(".pf-shop-amount")).toHaveText("490");
+  await expect(pi).not.toContainText("Was 490");
 
   // General items are open to everyone at the full price.
   await tags.filter({ hasText: "General" }).click();
@@ -203,9 +203,14 @@ test("the Shop lists the proposed items with track tags, discounts and a plain n
   // Sort and the affordable filter live in the address, with a message when nothing matches.
   await page.goto("/dashboard/shop?sort=high");
   await expect(cards.first().locator("h3")).toHaveText("Framework 16 laptop, prebuilt", { timeout: 30000 });
-  await page.goto("/dashboard/shop?afford=1");
-  // The balance is the builder's real ledger (the local seed gives 170 Ore), so the filter lists what that covers; it never
-  // shows the empty message while something is affordable.
+  await page.goto("/dashboard/shop?sort=high&afford=1");
+  const grant = cards.filter({ has: page.getByRole("heading", { name: "$50 technical conference grant" }) });
+  await expect(grant.locator(".pf-shop-amount")).toHaveText("115", { timeout: 30000 });
+  await expect(cards.filter({ hasText: "Framework 16 laptop, prebuilt" })).toHaveCount(0);
+  // The seeded builder has 170 confirmed Ore available, plus 80 pending Ore that cannot be spent.
+  for (const amount of await cards.locator(".pf-shop-amount").allTextContents()) {
+    expect(Number(amount.replaceAll(",", ""))).toBeLessThanOrEqual(170);
+  }
   await expect(cards.first()).toBeVisible({ timeout: 30000 });
   await expect(page.getByText(/Nothing you can afford yet/)).toHaveCount(0);
   await page.goto("/dashboard/shop?q=zzzz");
@@ -220,9 +225,10 @@ test("a Shop item shows how its price is worked out and nothing to buy, and an u
   await expect(page.getByRole("heading", { level: 1, name: "Enclosed 3D printer" })).toBeVisible({ timeout: 30000 });
   const price = page.getByRole("region", { name: "Your price" });
   await expect(price).toContainText("Base price1,020 Ore");
-  await expect(price).toContainText(/Hardware level discount−\d+(\.\d)?%/);
-  await expect(price).toContainText(/You pay[\d,]+ Ore/);
-  await expect(price.getByRole("checkbox", { name: /Field Requisition/ })).toBeVisible();
+  // The approved-hours fixture seeds two Hardware hours. Price details must use the persisted earned discount.
+  await expect(price).toContainText("Hardware level discount−0.1%");
+  await expect(price.locator(".pf-shop-total dd")).toHaveText("1,019 Ore");
+  await expect(price.getByRole("checkbox", { name: /Field Requisition/ })).toBeDisabled();
   await expect(price).toContainText("How prices are worked out");
   // The only order control is closed, with its reason.
   await expect(page.getByRole("button", { name: "Order opens later" })).toHaveAttribute("aria-disabled", "true");

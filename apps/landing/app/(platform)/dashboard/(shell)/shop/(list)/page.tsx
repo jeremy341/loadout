@@ -5,7 +5,7 @@ import { ShopRail } from "@/app/_components/platform/ShopRails";
 import { ShopSearch } from "@/app/_components/platform/ShopSearch";
 import { WishlistStatus } from "@/app/_components/platform/ShopWishlist";
 import { discountForHours, formatDiscount, TRACKS } from "@/lib/platform/progress";
-import { approvedTrackHoursForPerson } from "@/lib/platform/progress-data";
+import { getEarnedShopProgress } from "@/lib/platform/earned-shop-progress";
 import { requireViewer } from "@/lib/platform/session";
 import { ledgerBalances } from "@/lib/platform/ledger-data";
 import { listSaved } from "@/lib/platform/wishlist-data";
@@ -36,8 +36,8 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
   const raw = await searchParams;
   const query = parseShopQuery(raw);
   const page = parseShopPage(raw);
-  const [approved, balance, saved] = await Promise.all([
-    approvedTrackHoursForPerson(viewer.id),
+  const [{ approved }, balance, saved] = await Promise.all([
+    getEarnedShopProgress(viewer.id),
     ledgerBalances(viewer.id),
     listSaved(viewer.id),
   ]);

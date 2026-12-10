@@ -10,8 +10,8 @@ import { Callout } from "@/components/ui/Callout";
 import { DataList, DataRow } from "@/components/ui/Data";
 import { Status } from "@/components/ui/Status";
 import { formatDiscount } from "@/lib/platform/progress";
-import { approvedTrackHoursForPerson } from "@/lib/platform/progress-data";
 import { COUPON_LEVELS, requisitionOffer, requisitionReasonText, requisitionsAvailable, requisitionsEarned } from "@/lib/platform/requisitions";
+import { getEarnedShopProgress } from "@/lib/platform/earned-shop-progress";
 import { requireViewer } from "@/lib/platform/session";
 import { hoursOfWork, lockFor, priceFor, shopItemById } from "@/lib/platform/shop";
 import { shopOrderingOn } from "@/lib/platform/shop-ordering";
@@ -43,16 +43,16 @@ export default async function ShopItemPage({
   const item = shopItemById(id);
   if (!item) notFound();
 
-  const [ordering, savedItems, approved] = await Promise.all([
+  const [ordering, savedIds, progress] = await Promise.all([
     shopOrderingOn(),
     listSaved(viewer.id),
-    approvedTrackHoursForPerson(viewer.id),
+    getEarnedShopProgress(viewer.id),
   ]);
-  const saved = savedItems.includes(item.id);
+  const saved = savedIds.includes(item.id);
+  const { approved, usedRequisitions } = progress;
   const price = priceFor(item, approved);
   const lock = lockFor(item, approved);
-  // Requisitions are worked out from approved hours. No order has used one yet, so the used list is empty.
-  const offer = requisitionOffer(item, price, requisitionsAvailable(requisitionsEarned(approved), []));
+  const offer = requisitionOffer(item, price, requisitionsAvailable(requisitionsEarned(approved), usedRequisitions));
   const wanted = (Array.isArray(raw.requisition) ? raw.requisition[0] : raw.requisition) === "1";
   const using = offer.eligible && wanted;
   const final = using ? offer.priceWith : price.final;

@@ -7,7 +7,7 @@ import { db } from "./db";
 import { admissionRefusal, eligibilityRefusal } from "./eligibility-gate";
 import { forgetFlag, isKnownFlag, KNOWN_FLAGS, writeFlag } from "./flags";
 import { removeImage } from "./media-store";
-import { checkProjectInput, deleteConfirmed, SOFTWARE_TRACKS } from "./projects";
+import { checkProjectInput, deleteConfirmed, SOFTWARE_TRACKS, trackForEdit } from "./projects";
 import { mapProjectNamesInTransaction } from "./hackatime/data";
 import { checkLimit } from "./rate-limit-db";
 import { requireAccess, requireWritableViewer } from "./session";
@@ -89,17 +89,24 @@ export async function updateProject(_prev: FormState, formData: FormData): Promi
   }, "edit");
   if (!checked.ok) return { status: "error", field: checked.field, message: checked.message };
 
-  const current = await db().project.findFirst({ where: { id, ownerId: viewer.id }, select: { status: true } });
-  if (current && isLocked(current.status)) return { status: "error", message: lockedReason(current.status) ?? "This project can't change right now." };
+  const current = await db().project.findFirst({ where: { id, ownerId: viewer.id }, select: { status: true, track: true, approvedMinutes: true } });
+  if (!current) return { status: "error", message: "That project was not found." };
+  if (isLocked(current.status)) return { status: "error", message: lockedReason(current.status) ?? "This project can't change right now." };
+  const savedTrack = trackForEdit({ currentTrack: current.track, approvedMinutes: current.approvedMinutes, requestedTrack: checked.input.track });
   const result = await db().project.updateMany({
-    where: { id, ownerId: viewer.id, status: { in: [...OPEN_STATUSES] } },
-    data: { title: checked.input.title, description: checked.input.description, track: checked.input.track },
+    where: { id, ownerId: viewer.id, status: { in: [...OPEN_STATUSES] }, track: current.track, approvedMinutes: current.approvedMinutes },
+    data: { title: checked.input.title, description: checked.input.description, track: savedTrack.track },
   });
-  if (result.count === 0) return { status: "error", message: "That project was not found." };
+  if (result.count === 0) return { status: "error", message: "This project changed while you were editing. Reload it and try again." };
   revalidatePath("/dashboard");
   revalidatePath("/dashboard/projects");
   revalidatePath(`/dashboard/projects/${id}`);
-  return { status: "saved", message: "Project saved." };
+  return {
+    status: "saved",
+    message: savedTrack.kept
+      ? `Project saved. Its track stays ${savedTrack.track ?? "unchanged"} because approved progress is tied to it.`
+      : "Project saved.",
+  };
 }
 
 // A builder deletes their own project. The name has to be typed back, and the project goes for good.

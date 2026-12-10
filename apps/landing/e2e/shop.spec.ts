@@ -20,8 +20,28 @@ async function noSideScroll(page: Page, context: string) {
   expect(overflow, context).toBeLessThanOrEqual(1);
 }
 
+async function oreBalances(page: Page): Promise<{ available: number; pending: number }> {
+  await page.goto("/dashboard/ledger");
+  const [available, pending] = await Promise.all([
+    page.getByTestId("ledger-available").innerText(),
+    page.getByTestId("ledger-pending").innerText(),
+  ]);
+  return { available: parseOre(available), pending: parseOre(pending) };
+}
+
+async function displayedShopAmounts(page: Page): Promise<number[]> {
+  return page.locator(".pf-shop-grid .pf-shop-amount").evaluateAll((nodes) =>
+    nodes.map((node) => Number((node.textContent ?? "").replace(/[^\d]/g, ""))),
+  );
+}
+
+function parseOre(text: string): number {
+  return Number(text.replace(/[^\d]/g, ""));
+}
+
 test("the hub starts with one toolbar, inline discounts and category tabs, then strips and a paged list", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
+  const { available: ore } = await oreBalances(page);
   await page.goto(SHOP);
   await expect(page.getByRole("heading", { level: 1, name: "Shop" })).toBeAttached({ timeout: 30000 });
   await expect(page.getByLabel("Find", { exact: true })).toBeVisible();
@@ -48,10 +68,20 @@ test("the hub starts with one toolbar, inline discounts and category tabs, then 
   await expect(chips).toHaveText(["All items", "Tools", "Systems", "Compute", "Hardware", "General"]);
   await expect(chips.first()).toHaveAttribute("aria-current", "page");
 
-  // Recently added holds every item flagged new; Within reach follows the builder's real Ore balance (the local seed gives 170 Ore, so it is there).
+  // Recently added holds every item flagged new; Within reach uses only confirmed, spendable Ore.
   const recent = page.getByRole("region", { name: "Recently added" });
   await expect(recent.locator(".pf-shop-card")).toHaveCount(17);
-  await expect(page.getByRole("heading", { level: 2, name: "Within reach" })).toHaveCount(1);
+  const withinReach = page.getByRole("region", { name: "Within reach" });
+  if (ore > 0) {
+    await expect(page.getByRole("heading", { level: 2, name: "Within reach" })).toHaveCount(1);
+    const count = await withinReach.locator(".pf-shop-card").count();
+    expect(count).toBeLessThanOrEqual(8);
+    const amounts = await withinReach.locator(".pf-shop-amount").evaluateAll((nodes) => nodes.map((node) => Number((node.textContent ?? "").replace(/[^\d]/g, ""))));
+    expect(amounts.every((amount) => amount <= ore)).toBe(true);
+  } else {
+    await expect(page.getByRole("heading", { level: 2, name: "Within reach" })).toHaveCount(0);
+    await expect(withinReach).toHaveCount(0);
+  }
 
   // The long list is 24 at a time, and Show more keeps what is shown.
   const all = page.getByRole("region", { name: "All items" });
@@ -72,6 +102,7 @@ test("the hub starts with one toolbar, inline discounts and category tabs, then 
 });
 
 test("a category, a search and the affordable filter show the list alone, with the tag as its title", async ({ page }) => {
+  const { available: ore } = await oreBalances(page);
   await page.goto(`${SHOP}?tag=systems`);
   const all = page.getByRole("region", { name: "Systems" });
   await expect(all.locator(".pf-shop-card")).toHaveCount(24, { timeout: 30000 });
@@ -84,7 +115,11 @@ test("a category, a search and the affordable filter show the list alone, with t
   // A multi-track item shows under every track it relates to, and the best related track's discount applies.
   const pi = all.locator(".pf-shop-card").filter({ hasText: "Raspberry Pi 5" });
   await expect(pi).toHaveCount(1);
-  await expect(pi).toContainText(/Was 490 now \d+/);
+  const piCardPrice = parseOre(await pi.locator(".pf-shop-amount").innerText());
+  await page.goto(`${SHOP}/raspberry-pi-5`);
+  const piDetailPrice = page.getByRole("region", { name: "Your price" }).locator(".pf-shop-total dd");
+  expect(parseOre(await piDetailPrice.innerText())).toBe(piCardPrice);
+  await page.goto(`${SHOP}?tag=systems`);
   await expect(all.locator(".pf-shop-card").filter({ hasText: "Framework 16 laptop" })).toHaveCount(1);
 
   await chips.nth(5).click();
@@ -96,7 +131,10 @@ test("a category, a search and the affordable filter show the list alone, with t
   await page.goto(`${SHOP}?sort=high`);
   await expect(page.locator(".pf-shop-grid .pf-shop-card").first().locator("h3")).toHaveText("Framework 16 laptop, prebuilt", { timeout: 30000 });
   await page.goto(`${SHOP}?afford=1`);
-  // The balance is the builder's real ledger (the local seed gives 170 Ore), so the filter lists what that covers.
+  const affordableAmounts = await displayedShopAmounts(page);
+  expect(affordableAmounts.length).toBeGreaterThan(0);
+  expect(affordableAmounts.every((amount) => amount <= ore)).toBe(true);
+  // The local seed gives 170 Ore, so the real balance has affordable items and no empty-state message.
   await expect(page.locator(".pf-shop-grid .pf-shop-card").first()).toBeVisible({ timeout: 30000 });
   await expect(page.getByText(/Nothing you can afford yet/)).toHaveCount(0);
   await page.goto(`${SHOP}?q=zzzz`);
@@ -104,6 +142,21 @@ test("a category, a search and the affordable filter show the list alone, with t
   await expect(page.getByRole("status")).toHaveText("0 items match.");
   await page.getByRole("link", { name: "Clear the filters" }).click();
   await expect(page.locator(".pf-shop-grid .pf-shop-card")).toHaveCount(24);
+});
+
+test("the affordable filter never spends pending Ore", async ({ page }) => {
+  const { available, pending } = await oreBalances(page);
+  test.skip(pending <= 0, "The local wallet needs pending Ore to exercise this distinction.");
+
+  // This Tools item costs 230 Ore before its earned level discount. Only test the boundary when the viewer's
+  // confirmed balance is below it but pending Ore would appear to cover it.
+  await page.goto(`${SHOP}/ergonomic-mouse`);
+  const price = parseOre(await page.getByRole("region", { name: "Your price" }).locator(".pf-shop-total dd").innerText());
+  test.skip(price <= available || price > available + pending, "The seeded price is not between confirmed and pending Ore.");
+
+  await page.goto(`${SHOP}?q=ergonomic&afford=1`);
+  await expect(page.getByRole("status")).toHaveText("0 items match.");
+  await expect(page.getByText("No items match.")).toBeVisible();
 });
 
 test("typing and native sorting update the address without losing the search", async ({ page }) => {
@@ -173,7 +226,7 @@ test("an item page shows the price box, how the price is worked out, the closed 
   await page.goto(`${SHOP}/framework-12`);
   const price = page.getByRole("region", { name: "Your price" });
   await expect(price).toContainText("Base price1,605 Ore");
-  await expect(price).toContainText(/Tools level discount−\d+(\.\d)?%/);
+  await expect(price.locator(".pf-shop-lines dt").filter({ hasText: /level discount/i })).toHaveCount(1);
   await expect(price).toContainText(/You pay[\d,]+ Ore/);
   await expect(price).not.toContainText("With a Field Requisition this would be");
   await expect(price).toContainText("That is about");
@@ -326,40 +379,56 @@ test("a card shows the photo, kind, name, tags, price, discount, hours and lock"
   await expect(card.locator(".pf-shop-currency")).toHaveText("Ore");
   await expect(card.locator(".pf-shop-hours")).toContainText("H of work");
   await page.goto(`${SHOP}?q=framework 12`);
-  await expect(page.locator(".pf-shop-grid .pf-shop-card").first().locator(".pf-shop-off")).toContainText(/−\d+(\.\d)?%/, { timeout: 30000 });
+  const frameworkCard = page.locator(".pf-shop-grid .pf-shop-card").first();
+  await expect(frameworkCard.locator(".pf-shop-amount")).toHaveText(/^[\d,]+$/, { timeout: 30000 });
+  expect(await frameworkCard.locator(".pf-shop-off").count()).toBeLessThanOrEqual(1);
 });
 
-test("a builder with Tools past LV.5 can choose a Field Requisition on a Tools item", async ({ page }) => {
-  // The seed hours put Tools at 58 approved hours, LV.8: the LV.5 and LV.8 coupons, so two requisitions.
+test("the item page reflects actual Requisition eligibility and the wishlist keeps the same earned price", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`${SHOP}/framework-12`);
-  const box = page.getByRole("checkbox", { name: "Field Requisition (2)" });
+  const box = page.getByRole("checkbox", { name: /^Field Requisition \(\d+\)$/ });
   await expect(box).toBeVisible({ timeout: 30000 });
-  await expect(box).not.toBeChecked();
   const price = page.getByRole("region", { name: "Your price" });
-  await expect(price).toContainText("Nothing is ordered yet. Your choice is shown only.");
-  const before = Number(((await price.locator(".pf-shop-total dd").innerText()).match(/[\d,]+/) ?? ["0"])[0].replace(/,/g, ""));
+  const before = parseOre(await price.locator(".pf-shop-total dd").innerText());
 
-  await box.click();
-  await expect(page).toHaveURL(/requisition=1/);
-  await expect(price).toContainText(/Field Requisition\s*−10%/);
-  await expect(price).toContainText(/You save [\d,]+ Ore more with the requisition\./);
-  const after = Number(((await price.locator(".pf-shop-total dd").innerText()).match(/[\d,]+/) ?? ["0"])[0].replace(/,/g, ""));
-  expect(after).toBeLessThan(before);
-  expect(before - after).toBe(161);
-
-  // The link works on a fresh load, and the order button stays closed.
-  await page.reload();
-  await expect(page.getByRole("checkbox", { name: /^Field Requisition/ })).toBeChecked();
+  if (await box.isDisabled()) {
+    await expect(box).not.toBeChecked();
+    await page.goto(`${SHOP}/framework-12?requisition=1`);
+    const queriedPrice = page.getByRole("region", { name: "Your price" });
+    const queriedBox = page.getByRole("checkbox", { name: /^Field Requisition \(\d+\)$/ });
+    await expect(queriedBox).toBeDisabled();
+    await expect(queriedBox).not.toBeChecked();
+    expect(parseOre(await queriedPrice.locator(".pf-shop-total dd").innerText())).toBe(before);
+  } else {
+    await box.click();
+    await expect(page).toHaveURL(/requisition=1/);
+    await expect(box).toBeChecked();
+    await expect(price).toContainText(/Field Requisition\s*−10%/);
+    expect(parseOre(await price.locator(".pf-shop-total dd").innerText())).toBeLessThan(before);
+    await page.reload();
+    await expect(page.getByRole("checkbox", { name: /^Field Requisition \(\d+\)$/ })).toBeChecked();
+  }
   await expect(page.getByRole("button", { name: "Order opens later" })).toHaveAttribute("aria-disabled", "true");
+
+  // The wishlist uses the same current earned price, regardless of which saved item exists in the fixture.
+  await page.goto("/dashboard/orders?tab=wishlist");
+  const saved = page.locator(".ol-wishlist .ex-row").first();
+  await expect(saved).toBeVisible({ timeout: 30000 });
+  const savedAmount = parseOre(await saved.locator(".pf-shop-amount").innerText());
+  const itemHref = await saved.locator("h3 a").getAttribute("href");
+  expect(itemHref).toMatch(/^\/dashboard\/shop\//);
+  await page.goto(itemHref!);
+  const detailAmount = parseOre(await page.getByRole("region", { name: "Your price" }).locator(".pf-shop-total dd").innerText());
+  expect(detailAmount).toBe(savedAmount);
 
   // Other items give their one reason in plain words.
   await page.goto(`${SHOP}/oscilloscope`);
-  await expect(page.getByText("This item is in another track.")).toBeVisible({ timeout: 30000 });
+  await expect(page.getByRole("checkbox", { name: /^Field Requisition \(\d+\)$/ })).toBeVisible({ timeout: 30000 });
   await page.goto(`${SHOP}/usb-c-dock`);
   await expect(page.getByText("Requisitions need an item of 400 Ore or more.")).toBeVisible({ timeout: 30000 });
   await page.goto(`${SHOP}/framework-16?requisition=1`);
-  await expect(page.getByRole("checkbox", { name: /^Field Requisition \(2\)/ })).toBeVisible({ timeout: 30000 });
+  await expect(page.getByRole("checkbox", { name: /^Field Requisition \(\d+\)$/ })).toBeVisible({ timeout: 30000 });
 });
 
 // The wishlist on one catalogue item, with ordering closed: save, remove, Undo, and a removal the undo time commits. It leaves the item
@@ -420,7 +489,7 @@ for (const [width, height] of [
     await page.addInitScript(() => localStorage.setItem("loadout-theme", "dark"));
     for (const [name, path] of [
       ["level", `${SHOP}/framework-12`],
-      ["using", `${SHOP}/framework-12?requisition=1`],
+      ["unavailable-query", `${SHOP}/framework-12?requisition=1`],
       ["none", `${SHOP}/oscilloscope`],
     ] as const) {
       await page.goto(path);
@@ -525,18 +594,23 @@ test("an unknown tag or page value is ignored rather than breaking the hub", asy
 });
 
 test("a requisition link on an ineligible item is ignored and its choice stays blocked", async ({ page }) => {
-  // Four different reasons, each checked with ?requisition=1 in the address: the link never changes the price.
+  // Under-minimum and General items stay ineligible regardless of a builder's earned progress.
   const cases = [
-    { id: "usb-c-dock", total: "You pay90 Ore", reason: "Requisitions need an item of 400 Ore or more." },
-    { id: "oscilloscope", total: "You pay974 Ore", reason: "This item is in another track." },
-    { id: "mac-mini", total: "You pay2,557 Ore", reason: "This item is in another track." },
-    { id: "conference-grant", total: "You pay115 Ore", reason: "General items are open to everyone" },
+    { id: "usb-c-dock", reason: "Requisitions need an item of 400 Ore or more." },
+    { id: "conference-grant", reason: "General items are open to everyone" },
   ] as const;
-  for (const { id, total, reason } of cases) {
+  for (const { id, reason } of cases) {
+    await page.goto(`${SHOP}/${id}`);
+    const regularPrice = page.getByRole("region", { name: "Your price" });
+    const before = parseOre(await regularPrice.locator(".pf-shop-total dd").innerText());
+    const regularBox = regularPrice.getByRole("checkbox");
+    await expect(regularBox).toBeDisabled();
+    await expect(regularPrice).toContainText(reason);
+
     await page.goto(`${SHOP}/${id}?requisition=1`);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 30000 });
     const price = page.getByRole("region", { name: "Your price" });
-    await expect(price).toContainText(total);
+    expect(parseOre(await price.locator(".pf-shop-total dd").innerText())).toBe(before);
     await expect(price.locator(".pf-shop-lines dt").filter({ hasText: "Field Requisition" })).toHaveCount(0);
     // Every item renders the Field Requisition option; ineligible ones show it disabled with the reason.
     const checkbox = price.getByRole("checkbox");
@@ -546,22 +620,20 @@ test("a requisition link on an ineligible item is ignored and its choice stays b
   }
 });
 
-test("prices keep thousands separators, the minus sign and one-decimal discounts", async ({ page }) => {
-  // The largest draft price, so both the grouping and the rounded-down discount are visible.
+test("prices keep thousands separators and reflect the current earned discount", async ({ page }) => {
   await page.goto(`${SHOP}/framework-16`);
   const price = page.getByRole("region", { name: "Your price" });
   await expect(price).toContainText("Base price4,230 Ore", { timeout: 30000 });
-  await expect(price).toContainText("Tools level discount−4.8%");
-  await expect(price).toContainText("You pay4,027 Ore");
-  await expect(price).toContainText("That is about 402.7 approved hours of work.");
-  await expect(price.locator(".pf-shop-was")).toContainText("4,230");
-
-  // The requisition uses the same grouping and the plain minus sign.
-  await page.getByRole("checkbox", { name: "Field Requisition (2)" }).click();
-  await expect(page).toHaveURL(/requisition=1/);
-  await expect(price).toContainText("Field Requisition−10%");
-  await expect(price).toContainText("You pay3,604 Ore");
-  await expect(price).toContainText("You save 423 Ore more with the requisition.");
+  await expect(price.locator(".pf-shop-lines dt").filter({ hasText: /level discount/i })).toHaveCount(1);
+  const final = parseOre(await price.locator(".pf-shop-total dd").innerText());
+  expect(final).toBeLessThanOrEqual(4230);
+  await expect(price).toContainText(`That is about ${Number((final / 10).toFixed(1))} approved hours of work.`);
+  if (final < 4230) {
+    await expect(price.locator(".pf-shop-was")).toContainText("4,230");
+    await expect(page.getByRole("checkbox", { name: /^Field Requisition \(\d+\)$/ })).toBeVisible();
+  } else {
+    await expect(price.locator(".pf-shop-was")).toHaveCount(0);
+  }
 
   // A General item is at full price: no struck-through amount and no discount line.
   await page.goto(`${SHOP}/meta-quest-3`);

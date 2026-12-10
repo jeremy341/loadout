@@ -225,8 +225,9 @@ test("a Shop item shows how its price is worked out and nothing to buy, and an u
   await expect(page.getByRole("heading", { level: 1, name: "Enclosed 3D printer" })).toBeVisible({ timeout: 30000 });
   const price = page.getByRole("region", { name: "Your price" });
   await expect(price).toContainText("Base price1,020 Ore");
-  await expect(price).toContainText("Level discountNone yet");
-  await expect(price.locator(".pf-shop-total dd")).toHaveText("1,020 Ore");
+  // The approved-hours fixture seeds two Hardware hours. Price details must use the persisted earned discount.
+  await expect(price).toContainText("Hardware level discount−0.1%");
+  await expect(price.locator(".pf-shop-total dd")).toHaveText("1,019 Ore");
   await expect(price.getByRole("checkbox", { name: /Field Requisition/ })).toBeDisabled();
   await expect(price).toContainText("How prices are worked out");
   // The only order control is closed, with its reason.

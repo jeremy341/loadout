@@ -6,7 +6,7 @@ import { fakeLog } from "../modules/_testkit";
 test("the recap lane allows twelve calls a channel an hour, then refuses", async () => {
   const gate = createModelGate({
     caller: async () => ({ text: "- a point", tokens: 1, inputTokens: 1, outputTokens: 0, truncated: false }),
-    config: { safeguardLeadSlackIds: ["U0000000LEAD"],  },
+    config: {  },
     now: () => 1,
     log: fakeLog(),
   });

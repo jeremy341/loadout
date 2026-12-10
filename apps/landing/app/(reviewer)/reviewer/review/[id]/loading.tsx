@@ -1,9 +1,8 @@
 import { Bar, CardSkeleton } from "@/reviewer-dash/app/_components/Loading";
 import { Card } from "@/reviewer-dash/app/_ui/ui";
 
-// Shown while the review page's database reads run. The slow external
-// lookups (GitHub, Hackatime, YSWS) stream in afterwards behind their own
-// Suspense boundaries, so this only covers the first paint.
+// Shown while the review page's database reads run. Optional evidence
+// sections settle behind their own Suspense boundaries after the first paint.
 export default function Loading() {
   return (
     <div className="hc-review flex flex-col gap-6" aria-busy="true">

@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { createProjectViaWizard, openProjectTab, saveProjectSettings } from "./new-project-helper";
 import { expect, test, type Page } from "@playwright/test";
+import { seedApprovedHours } from "./approved-hours";
 
 // M1 participant platform. Local development opens without sign-in as the builder test account; the server reads
 // LOADOUT_PREVIEW_ROLE from .env.local. The staff, reviewer and admin pages are NOT part of this site: they live on the
@@ -27,6 +28,24 @@ const PARTICIPANT_PAGES = [
   "/dashboard/tracks/compute",
 ];
 const STAFF_MODE = process.env.LOADOUT_E2E_STAFF === "true";
+
+// The tests named here need levels to look at; see e2e/approved-hours.ts.
+const NEEDS_APPROVED_HOURS = [
+  "a track page opens its levels",
+  "a level cell gives its hours by keyboard and by tap, and the row is one tab stop",
+  "the Shop lists the proposed items with track tags, discounts and a plain notice that nothing can be ordered",
+  "a Shop item shows how its price is worked out and nothing to buy, and an unknown item is a 404",
+];
+let removeApprovedHours: (() => Promise<void>) | null = null;
+
+test.beforeEach(async () => {
+  if (NEEDS_APPROVED_HOURS.includes(test.info().title)) removeApprovedHours = await seedApprovedHours();
+});
+
+test.afterEach(async () => {
+  await removeApprovedHours?.();
+  removeApprovedHours = null;
+});
 
 async function setTheme(page: Page, width: number, height: number, scheme: (typeof SCHEMES)[number]) {
   await page.setViewportSize({ width, height });
@@ -56,16 +75,16 @@ test("Projects is the Stasis grid: no Next up box and no track levels, the Docs 
 test("a track page opens its levels", async ({ page }) => {
   await page.goto("/dashboard/tracks/tools");
   await expect(page.getByRole("heading", { level: 1, name: "Tools" })).toBeVisible({ timeout: 30000 });
-  // The Tools sample is 58 approved hours: level 8 of 20 (LV.8 starts at 58 H), 14 H short of LV.9 (72 H).
+  // The seeded Tools project has 58 approved hours: level 8 of 20 (LV.8 starts at 58 H), 14 H short of LV.9 (72 H).
   await expect(page.getByRole("img", { name: /^4\.8% off Tools prizes, at level 8/ })).toHaveText("4.8%");
   await expect(page.locator(".pf-strip-n")).toHaveText("LV.8");
   await expect(page.locator(".pf-strip-next")).toHaveText("14 H to LV.9");
-  await expect(page.locator(".pf-strip-hint")).toHaveText("6 H waiting for review");
+  await expect(page.locator(".pf-strip-hint")).toHaveText(/^\d+ XP$/);
   const cells = page.locator(".pf-strip-cells li");
   await expect(cells).toHaveCount(20);
   await expect(page.locator('.pf-strip-cells li[data-state="done"]')).toHaveCount(8);
   await expect(cells.nth(8)).toHaveAttribute("data-state", "next");
-  await expect(page.locator(".pf-strip-pending")).toHaveCount(1);
+  await expect(page.locator(".pf-strip-pending")).toHaveCount(0);
   const flags = page.locator(".pf-strip-rewards li");
   // Reward flags at LV.5, 8, 11, 15, 18 and 20. LV.5 and LV.8 are reached at 58 H; LV.11 is not.
   await expect(flags).toHaveCount(6);
@@ -192,6 +211,8 @@ test("the Shop lists track tags and base prices for a builder with no discounts"
   for (const amount of await cards.locator(".pf-shop-amount").allTextContents()) {
     expect(Number(amount.replaceAll(",", ""))).toBeLessThanOrEqual(170);
   }
+  await expect(cards.first()).toBeVisible({ timeout: 30000 });
+  await expect(page.getByText(/Nothing you can afford yet/)).toHaveCount(0);
   await page.goto("/dashboard/shop?q=zzzz");
   await expect(page.getByText("No items match.")).toBeVisible({ timeout: 30000 });
   await page.getByRole("link", { name: "Clear the filters" }).click();
@@ -305,12 +326,12 @@ for (const path of ["/dashboard/staff/users", "/dashboard/review", "/dashboard/r
 }
 
 // The sidebar has eight links and the account area holds the rest, and there is no staff group, whoever is signed in. A staff person sees what a builder sees.
-test("the sidebar has the eight participant links and no staff links", async ({ page }) => {
+test("the sidebar has the nine participant links and no staff links", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/dashboard/projects");
   const nav = page.getByRole("navigation", { name: "Participant" });
   await expect(nav).toBeVisible({ timeout: 30000 });
-  await expect(nav.getByRole("link")).toHaveText(["Projects", "Review Queue", "Explore", "Community", "Shop", "Expeditions", "Orders", "Docs"]);
+  await expect(nav.getByRole("link")).toHaveText(["Projects", "Review Queue", "Explore", "Community", "Shop", "Expeditions", "Orders", "Custom Orders", "Docs"]);
   for (const name of ["Referrals", "Ideas", "Profile", "Ledger", "Settings", "Events", "Users", "Review", "Reviewers", "Audit log", "Feature flags", "Flags"]) {
     await expect(nav.getByRole("link", { name, exact: true })).toHaveCount(0);
   }

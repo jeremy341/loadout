@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { checkJournalBody, checkJournalHours, checkJournalTitle, entriesOwed, formatHours, journalDue, journalOpen, timelapseAdvice, wordCount } from "./journal";
+import { checkJournalBody, checkJournalHours, checkJournalTitle, entriesOwed, formatHours, journalDue, journalOpen, lapseAdvice, wordCount } from "./journal";
 
 describe("checkJournalTitle", () => {
   it("trims and collapses spaces", () => {
@@ -74,17 +74,19 @@ describe("wordCount", () => {
   });
 });
 
-describe("timelapseAdvice", () => {
-  it("is silent up to 7 hours", () => {
-    expect(timelapseAdvice(0.25)).toBeNull();
-    expect(timelapseAdvice(7)).toBeNull();
-    expect(timelapseAdvice(Number.NaN)).toBeNull();
+describe("lapseAdvice", () => {
+  it("is silent up to 7 hours and for non-Hardware tracks", () => {
+    expect(lapseAdvice(0.25, "Hardware")).toBeNull();
+    expect(lapseAdvice(7, "Hardware")).toBeNull();
+    expect(lapseAdvice(Number.NaN, "Hardware")).toBeNull();
+    expect(lapseAdvice(8, "Tools")).toBeNull();
   });
-  it("recommends a timelapse over 7 hours, in plain words with no dashes", () => {
-    const advice = timelapseAdvice(7.25);
-    expect(advice).toContain("timelapse");
+  it("reminds Hardware builders about the project-level Lapse requirement", () => {
+    const advice = lapseAdvice(7.25, "Hardware");
+    expect(advice).toContain("at least one Lapse recording");
+    expect(advice).toContain("any one journal entry");
     expect(advice).not.toMatch(/[–—]|\s-\s/);
-    expect(timelapseAdvice(12)).toBe(advice);
+    expect(lapseAdvice(12, "Hardware")).toBe(advice);
   });
 });
 

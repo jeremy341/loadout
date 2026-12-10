@@ -1,3 +1,5 @@
+import { isEligibleAge } from "../../lib/platform/eligibility";
+
 // Pixl's row types, copied verbatim from references/pixl/apps/internal-dashboard/lib/db.ts. The reviewer site keeps Pixl's shapes (snake_case,
 // numeric ids, status strings) so the copied pages and components run unchanged; the data behind them is sample data.
 
@@ -392,6 +394,8 @@ export interface JournalRow {
   deflation_reason: string | null;
   created_at: string;
   edited_at: string | null;
+  lapse_url?: string | null;
+  lapse_verified?: boolean | null;
 }
 
 export interface CollaboratorRow {
@@ -460,15 +464,9 @@ export function turnedNineteenSinceShipping(
   const bday = new Date(birthday);
   const shipped = new Date(shippedAt);
   if (Number.isNaN(bday.getTime()) || Number.isNaN(shipped.getTime())) return false;
-  return ageOn(bday, shipped) < 19 && ageOn(bday, new Date()) >= 19;
+  return isEligibleAge(bday, shipped) && !isEligibleAge(bday, new Date());
 }
 
-function ageOn(birthday: Date, at: Date): number {
-  let age = at.getFullYear() - birthday.getFullYear();
-  const m = at.getMonth() - birthday.getMonth();
-  if (m < 0 || (m === 0 && at.getDate() < birthday.getDate())) age--;
-  return age;
-}
 
 // ---- Rows with the store laid over them ----
 

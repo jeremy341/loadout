@@ -8,8 +8,6 @@ import type { BotModule, Ctx } from "../../types";
 import { getSlackWeb, type SlackWeb } from "../../slack/app";
 import { createDeskFlow, type DeskDeps, type DeskFlow, TITLE_CALLBACK } from "./flow";
 import { createDeskRouter } from "./route";
-import { createScreen } from "../safety/safeguard";
-import type { Safeguard, Screen } from "../../contracts/safety";
 
 export type DeskOptions = {
   emoji: { open: string; resolved: string };
@@ -18,8 +16,6 @@ export type DeskOptions = {
   autoCloseEveryMs?: number;
   // Overrides the shared Slack helper (the smoke script uses one without the real 1 s pacing).
   web?: SlackWeb;
-  screen?: Screen;
-  safeguard?: Safeguard;
 };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -91,7 +87,7 @@ function registerTitleHandlers(app: App, flow: DeskFlow, guard: Guard): void {
 export function wireDesk(app: App, ctx: Ctx, opts: DeskOptions): { flow: DeskFlow } {
   const web = opts.web ?? getSlackWeb(app.client, ctx.log);
   const flow = createDeskFlow(flowDeps(ctx, opts, web));
-  const route = createDeskRouter({ ctx, flow, screen: opts.screen ?? createScreen(), safeguard: opts.safeguard });
+  const route = createDeskRouter({ ctx, flow });
 
   const guard: Guard = async (name, fn) => {
     try {

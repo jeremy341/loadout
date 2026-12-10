@@ -9,8 +9,8 @@ export const JOURNAL_HOURS_MIN = 0.25;
 export const JOURNAL_HOURS_MAX = 12;
 // One journal entry is due for every 8 hours logged.
 export const JOURNAL_HOURS_PER_ENTRY = 8;
-// Over this many hours in one entry, a timelapse is recommended.
-export const TIMELAPSE_ADVICE_OVER = 7;
+// Over this many hours in a Hardware entry, show the project-level Lapse reminder.
+export const LAPSE_ADVICE_OVER = 7;
 export type Checked<T> = { ok: true; value: T } | { ok: false; message: string };
 
 // The journal can change exactly while the project is not locked (isLocked in ship.ts: draft, logging, needs-changes).
@@ -52,10 +52,10 @@ export function checkJournalHours(raw: unknown): Checked<number> {
   return { ok: true, value: Math.round(hours * 4) / 4 };
 }
 
-// Advice shown under the hours field. Null when there is nothing to say.
-export function timelapseAdvice(hours: number): string | null {
-  if (!Number.isFinite(hours) || hours <= TIMELAPSE_ADVICE_OVER) return null;
-  return "A session over 7 hours is easier to review with a timelapse. Record one next time and link it in your entry.";
+// Advice shown under the hours field. A long Hardware entry reminds the builder of the project-level recording rule.
+export function lapseAdvice(hours: number, track: string): string | null {
+  if (track !== "Hardware" || !Number.isFinite(hours) || hours <= LAPSE_ADVICE_OVER) return null;
+  return "A Hardware project needs at least one Lapse recording before shipping. Link it to any one journal entry.";
 }
 
 // Hours not yet covered by journal entries: each entry covers 8 hours. journalDue(20, 1) is 12. Never negative.

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   discountForHours,
+  approvedHoursByTrack,
   depthMetres,
   formatDepth,
   formatDiscount,
@@ -10,10 +11,7 @@ import {
   LEVEL_HOURS,
   levelCells,
   levelForHours,
-  oreBalance,
   projectHours,
-  sampleTrackHours,
-  sampleTrackProgress,
   sumHours,
   trackProgress,
   trackStatus,
@@ -21,6 +19,45 @@ import {
 } from "./progress";
 
 describe("track progress", () => {
+  test("production profile progress is zero and Not started without approved-time rows", () => {
+    const previous = process.env.NODE_ENV;
+    process.env.NODE_ENV = "production";
+    try {
+      const rows = trackProgress([]);
+      expect(rows.map((row) => row.track)).toEqual([...TRACKS]);
+      for (const row of rows) {
+        expect(row.level).toBe(0);
+        expect(row.approved).toBe(0);
+        expect(row.pending).toBe(0);
+        expect(row.xp).toBe(0);
+        expect(trackStatus(row.level)).toBe("Not started");
+      }
+    } finally {
+      if (previous === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = previous;
+    }
+  });
+
+  test("track pages derive each track's approved hours, level, and XP from approved projects", () => {
+    const rows = trackProgress([
+      { track: "Tools", approvedMinutes: 600 },
+      { track: "Tools", approvedMinutes: 300 },
+      { track: "Hardware", approvedMinutes: 30 },
+      { track: "Compute", approvedMinutes: -20 },
+      { track: null, approvedMinutes: 6000 },
+    ]);
+    expect(rows).toEqual([
+      { track: "Tools", approvedMinutes: 900, level: 3, approved: 15, pending: 0, xp: 150 },
+      { track: "Systems", approvedMinutes: 0, level: 0, approved: 0, pending: 0, xp: 0 },
+      { track: "Compute", approvedMinutes: 0, level: 0, approved: 0, pending: 0, xp: 0 },
+      { track: "Hardware", approvedMinutes: 30, level: 0, approved: 0.5, pending: 0, xp: 5 },
+    ]);
+  });
+
+  test("shop hours keep the exact approved minutes for discount and level checks", () => {
+    expect(approvedHoursByTrack(trackProgress([{ track: "Tools", approvedMinutes: 1 }])).Tools).toBe(1 / 60);
+  });
+
   test("every track starts at level zero and shows Not started", () => {
     const rows = trackProgress();
     expect(rows.map((row) => row.track)).toEqual([...TRACKS]);
@@ -30,9 +67,6 @@ describe("track progress", () => {
     }
   });
 
-  test("Ore is zero until approved hours exist", () => {
-    expect(oreBalance()).toBe(0);
-  });
 });
 
 describe("depth", () => {
@@ -105,11 +139,6 @@ describe("level hours", () => {
     expect(hoursForLevel(20)).toBe(275);
   });
 
-  test("the sample hours give the levels the Overview shows", () => {
-    expect(sampleTrackProgress().map((row) => row.level)).toEqual([8, 3, 0, 1]);
-    expect(hoursToNextLevel(sampleTrackHours("Tools").approved)).toBe(14);
-    expect(hoursToNextLevel(sampleTrackHours("Systems").approved)).toBe(2);
-  });
 });
 
 describe("level discount", () => {

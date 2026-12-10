@@ -18,7 +18,7 @@ async function expectTrackLevels(card: Locator) {
   for (let i = 0; i < 4; i++) {
     await expect(rows.nth(i).locator(".pf-sp-level-name")).toHaveText(names[i]);
     await expect(rows.nth(i).locator(".pf-sp-level-lv")).toHaveText(/^LV\.\d+ of 20$/);
-    await expect(rows.nth(i).locator(".pf-sp-level-hours")).toHaveText(/^\d+ h approved$/);
+    await expect(rows.nth(i).locator(".pf-sp-level-hours")).toHaveText(/^\d+(\.\d+)? h approved · \d+ XP$/);
     await expect(rows.nth(i)).toHaveAttribute("data-track", names[i].toLowerCase());
   }
 }

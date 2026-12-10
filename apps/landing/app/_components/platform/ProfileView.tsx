@@ -8,7 +8,7 @@ import { ledgerBalances } from "@/lib/platform/ledger-data";
 import { listProfileProjects, listToolsUsedBy } from "@/lib/platform/profile-data";
 import { PUBLIC_LEVELS_ENABLED, topTrack, type ProfileTab } from "@/lib/platform/profile-view";
 import { readViewer } from "@/lib/platform/session";
-import { sampleTrackProgress } from "@/lib/platform/progress";
+import { trackProgressForPerson } from "@/lib/platform/progress-data";
 import { ProfileSections } from "./ProfileSections";
 import { ActivityHeatmap } from "./ActivityHeatmap";
 import { BuilderRelation } from "./BuilderRelation";
@@ -29,12 +29,13 @@ type Person = { id: string; handle: string | null; bio: string | null; joinedAt:
 export async function ProfileView({ person, own, tab }: Readonly<{ person: Person; own: boolean; tab: ProfileTab }>) {
   const now = new Date();
   const wantsProjects = tab === "overview" || tab === "projects";
-  const [rows, activity, balance, counts, tools] = await Promise.all([
+  const [rows, activity, balance, counts, tools, progress] = await Promise.all([
     wantsProjects ? listProfileProjects(person.id, own ? "all" : "public") : Promise.resolve([]),
     tab === "activity" ? listActivity(person.id, now, "all") : Promise.resolve(null),
     ledgerBalances(person.id),
     followCounts(person.id),
     tab === "toolbelt" ? listToolsUsedBy(person.id) : Promise.resolve([]),
+    trackProgressForPerson(person.id),
   ]);
 
   // The follow and block controls are for a visitor only: whether they follow this builder and whether they have blocked them.
@@ -50,8 +51,7 @@ export async function ProfileView({ person, own, tab }: Readonly<{ person: Perso
     }
   }
 
-  const levels = sampleTrackProgress();
-  const top = own || PUBLIC_LEVELS_ENABLED ? topTrack(levels) : null;
+  const top = own || PUBLIC_LEVELS_ENABLED ? topTrack(progress) : null;
   const base = own ? "/dashboard/profile" : `/dashboard/builders/${person.handle ?? ""}`;
 
   return (
@@ -72,7 +72,7 @@ export async function ProfileView({ person, own, tab }: Readonly<{ person: Perso
           <ProfileSections base={base} tab={tab}>
             {tab === "overview" ? (
               <>
-                <ProfileBadges />
+                <ProfileBadges progress={progress} />
                 <ProfileProjects rows={rows} own={own} limit={3} allHref={`${base}?tab=projects`} />
               </>
             ) : null}

@@ -68,23 +68,27 @@ export function ProjectExpedition({ projectId }: Readonly<{ projectId: string }>
     load();
   }, [load]);
 
-  const current = panel?.current[0];
+  const current = panel?.availability === "preview" ? panel.current[0] : undefined;
+  const equippedCount = current ? "1 of 1 equipped" : "0 of 1 equipped";
   return (
     <section className="pf-box ex-project" aria-labelledby="project-expedition-heading" id="expedition">
       <div className="pf-box-head">
         <h2 id="project-expedition-heading">Expedition</h2>
-        <span className="pf-hint">{current ? "1 of 1 equipped" : "0 of 1 equipped"}</span>
+        <span className="pf-hint">{panel?.availability === "preview" ? equippedCount : null}</span>
       </div>
       {panel === undefined ? (
         <p className="pf-hint" role="status">Loading expeditions.</p>
       ) : panel === null ? (
         <p className="pf-hint">This project was not found.</p>
+      ) : panel.availability === "closed" ? (
+        <p className="pf-hint">Expeditions are not open yet.</p>
       ) : (
         <>
+          <p className="pf-hint">Sample preview. Missions, rewards, and progress are examples, not live data.</p>
           {current ? (
             <div className="ex-opt">
               <div className="ex-opt-main">
-                <Link href={`/dashboard/shop/expeditions/${current.expeditionId}`} className="ex-opt-name">{current.name}</Link>
+                <Link href={"/dashboard/shop/expeditions/" + current.expeditionId} className="ex-opt-name">{current.name}</Link>
                 <div className="ex-progress">
                   <StepMeter done={current.stepsDone} total={current.steps} />
                   <span className="ex-progress-text">{current.stepsDone} of {current.steps} steps</span>
@@ -103,7 +107,7 @@ export function ProjectExpedition({ projectId }: Readonly<{ projectId: string }>
           ) : (
             <>
               <p className="pf-hint">{panel.track} expeditions. Approved hours on this project count toward the steps.</p>
-              <ul className="ex-opts" aria-label={`${panel.track} expeditions`}>
+              <ul className="ex-opts" aria-label={panel.track + " expeditions"}>
                 {panel.options.map((option) => (
                   <OptionRow key={option.id} projectId={projectId} option={option} onDone={load} />
                 ))}

@@ -37,6 +37,20 @@ export const EXPORT_PROJECT_FIELDS = {
   firstShippedAt: true,
 } as const;
 
+export const EXPORT_JOURNAL_FIELDS = {
+  id: true,
+  projectId: true,
+  title: true,
+  body: true,
+  hours: true,
+  status: true,
+  keptMinutes: true,
+  reviewReason: true,
+  createdAt: true,
+  updatedAt: true,
+  media: { select: { kind: true, alt: true, width: true, height: true, byteSize: true, createdAt: true, deletedAt: true } },
+} as const;
+
 // One audit row for every data download, from Settings or the API. The actor can differ from the person whose data was
 // downloaded when staff are impersonating a builder; the API also records which key asked.
 export function dataExportAudit(
@@ -75,7 +89,7 @@ export async function buildExport(personId: string, now: Date = new Date()): Pro
   });
   if (!person) return null;
 
-  const [projects, journal, hackatime, hours, ledger, orders, notifications, prefs, following, followers, blocks, bookmarks, kudos, keys, collaborations, ideas, referrals] =
+  const [projects, journal, hackatime, hours, ledger, orders, customOrders, notifications, prefs, following, followers, blocks, bookmarks, kudos, keys, collaborations, ideas, referrals] =
     await Promise.all([
       db().project.findMany({
         where: { ownerId: personId },
@@ -85,19 +99,7 @@ export async function buildExport(personId: string, now: Date = new Date()): Pro
       db().journalEntry.findMany({
         where: { authorId: personId },
         orderBy: { createdAt: "asc" },
-        select: {
-          id: true,
-          projectId: true,
-          title: true,
-          body: true,
-          hours: true,
-          status: true,
-          keptMinutes: true,
-          reviewReason: true,
-          createdAt: true,
-          updatedAt: true,
-          media: { select: { kind: true, alt: true, width: true, height: true, byteSize: true, createdAt: true, deletedAt: true } },
-        },
+        select: EXPORT_JOURNAL_FIELDS,
       }),
       db().hackatimeLink.findUnique({
         where: { personId },
@@ -125,6 +127,43 @@ export async function buildExport(personId: string, now: Date = new Date()): Pro
           updatedAt: true,
           lines: { select: { itemId: true, option: true, quantity: true, unitOre: true } },
           events: { select: { status: true, at: true } },
+        },
+      }),
+      db().customOrder.findMany({
+        where: { personId },
+        orderBy: { createdAt: "asc" },
+        select: {
+          itemName: true,
+          supplierUrl: true,
+          specifications: true,
+          technicalUse: true,
+          projectUrl: true,
+          country: true,
+          status: true,
+          createdAt: true,
+          updatedAt: true,
+          quotes: {
+            orderBy: { version: "asc" },
+            select: {
+              version: true,
+              exactItem: true,
+              baseOre: true,
+              tracks: true,
+              discountPercent: true,
+              priceWithoutRequisitionOre: true,
+              requisitionEligible: true,
+              priceWithRequisitionOre: true,
+              discountNote: true,
+              requisitionNote: true,
+              deliveryTerms: true,
+              createdAt: true,
+            },
+          },
+          events: {
+            orderBy: { createdAt: "asc" },
+            select: { fromStatus: true, toStatus: true, actorType: true, note: true, quoteVersion: true, createdAt: true },
+          },
+          acceptance: { select: { quoteId: true, totalOre: true, requisitionTrack: true, acceptedAt: true } },
         },
       }),
       db().notification.findMany({
@@ -170,6 +209,7 @@ export async function buildExport(personId: string, now: Date = new Date()): Pro
     hours: hours.map((h) => ({ project: h.hackatimeName, day: h.day.toISOString().slice(0, 10), seconds: h.seconds, source: h.source })),
     ledger,
     orders,
+    customOrders,
     notifications,
     notificationPreferences: prefs,
     following: following.map((f) => ({ handle: f.followee.handle, since: f.createdAt })),

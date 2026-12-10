@@ -1,6 +1,8 @@
 import { canDecide } from "@/lib/reviewer/moderation";
 import { requirePage, can } from "@/reviewer-dash/lib/guard";
 import { listBans, listBanLog, listBanProposals, banIsActive } from "@/reviewer-dash/lib/db";
+import { moderationSamplesOn } from "@/reviewer-dash/lib/sample/moderation";
+import DataNote from "@/reviewer-dash/app/_ui/DataNote";
 import { banLength } from "@/reviewer-dash/lib/sample/moderation-data";
 import { LiftBanForm } from "@/reviewer-dash/app/_components/Moderate";
 import { confirmBanProposal, rejectBanProposal } from "@/reviewer-dash/app/actions";
@@ -40,15 +42,18 @@ export default async function BansPage({
   const { tab, error, ok } = await searchParams;
   const me = access.session.slackId;
   const active = tab === "logs" ? "logs" : tab === "proposed" ? "proposed" : "bans";
-  const [bans, log, proposals] = await Promise.all([
+  const sampleTables = active === "bans" ? ["ban", "proposal"] as const : active === "logs" ? ["modAction", "proposal"] as const : ["proposal"] as const;
+  const [bans, log, proposals, samplePreview] = await Promise.all([
     active === "bans" ? listBans() : Promise.resolve([]),
     active === "logs" ? listBanLog() : Promise.resolve([]),
     listBanProposals("pending"),
+    moderationSamplesOn(sampleTables),
   ]);
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title="Bans" description={DESCRIPTIONS[active]} />
+      {samplePreview && <DataNote kind="sample">These moderation rows are preview records; changes stay in this server only.</DataNote>}
       <Flash error={error} ok={ok} />
 
       <Card padding="flush">

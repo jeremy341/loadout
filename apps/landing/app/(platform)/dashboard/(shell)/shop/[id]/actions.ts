@@ -2,8 +2,9 @@
 
 // Server actions for the Shop item page. Each re-checks the signed-in viewer and the shop-ordering flag on the server.
 //   placeOrderAction   form fields: itemId, quantity (1 to 10), requisition ("1" to use a Field Requisition).
-//                      The action sends intent only; checkout reloads current approved hours and requisitions in its transaction.
-//                      On success it redirects to the new order. A refusal comes back as an error message.
+//                      The action sends intent only; checkout re-reads current approved hours and requisitions in its transaction.
+//                      Prices come from the catalog, never from the form. On success it redirects to the new order. A refusal
+//                      comes back as an error message.
 //   toggleSaveAction   form fields: itemId, intent ("save" or "remove"; anything else toggles). Saves the item to, or removes it from,
 //                      the viewer's wishlist. A save reserves no stock and locks no price, so this does not wait for the ordering switch.
 //                      Both intents are idempotent: saving a saved item, or removing one that is not saved, is not an error.
@@ -12,9 +13,10 @@ import { redirect } from "next/navigation";
 import type { FormState } from "@/lib/platform/actions";
 import { getEarnedShopProgress } from "@/lib/platform/earned-shop-progress";
 import { placeOrder } from "@/lib/platform/orders-data";
+import { admissionRefusal } from "@/lib/platform/eligibility-gate";
 import { requisitionOffer, requisitionReasonText, requisitionsAvailable, requisitionsEarned } from "@/lib/platform/requisitions";
 import type { Track } from "@/lib/platform/progress";
-import { requireViewer } from "@/lib/platform/session";
+import { requireWritableViewer } from "@/lib/platform/session";
 import { priceFor, shopItemById } from "@/lib/platform/shop";
 import { shopOrderingOn } from "@/lib/platform/shop-ordering";
 import { ORDER_MAX_QUANTITY } from "@/lib/platform/shop-rules";
@@ -24,7 +26,9 @@ const CLOSED: FormState = { status: "error", message: "Ordering opens later." };
 const text = (value: FormDataEntryValue | null) => (typeof value === "string" ? value.trim() : "");
 
 export async function placeOrderAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  const viewer = await requireViewer();
+  const viewer = await requireWritableViewer();
+  const notAdmitted = await admissionRefusal(viewer);
+  if (notAdmitted) return { status: "error", message: notAdmitted };
   if (!(await shopOrderingOn())) return CLOSED;
 
   const item = shopItemById(text(formData.get("itemId")));
@@ -51,7 +55,7 @@ export async function placeOrderAction(_prev: FormState, formData: FormData): Pr
 }
 
 export async function toggleSaveAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  const viewer = await requireViewer();
+  const viewer = await requireWritableViewer();
   const itemId = text(formData.get("itemId"));
   if (!shopItemById(itemId)) return { status: "error", message: "That item is not in the shop." };
 

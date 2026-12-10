@@ -3,7 +3,10 @@ import { join } from "path";
 import {
   canCancelErasure,
   canRequestErasure,
+  ERASURE_ANONYMIZED_MODELS,
   ERASURE_DELAY_DAYS,
+  erasureGraceDays,
+  isErasureEligible,
   ERASURE_KEPT_MODELS,
   ERASURE_REMOVED_MODELS,
   ERASURE_SLACK_ID_MODELS,
@@ -29,20 +32,29 @@ async function modelBodies(): Promise<Map<string, string[]>> {
   return out;
 }
 
-// A relation to Person that cascades on delete: the model's row goes with the person.
-function cascadesFromPerson(body: string[]): boolean {
-  return body.some((line) => /^\s+\w+\s+Person\b/.test(line) && /onDelete: Cascade/.test(line));
-}
-
 // Plain text columns that hold a person id, with no foreign key.
 const PERSON_ID_COLUMN = /^\s+(personId|actorId|bannedById|liftedById|proposedById|decidedById|reviewerId|invitedById|authorId|fulfillerId|addedById|assignedTo|claimedBy|firstPassBy|heldBy|triageBy)\s+String/;
 
 const NOW = new Date("2026-11-18T09:00:00.000Z");
 
 describe("erasureScheduledFor", () => {
-  test("seven days after the request", () => {
-    expect(ERASURE_DELAY_DAYS).toBe(7);
-    expect(erasureScheduledFor(NOW).toISOString()).toBe("2026-11-25T09:00:00.000Z");
+  test("defaults to fourteen days and accepts a configured positive whole day count", () => {
+    expect(ERASURE_DELAY_DAYS).toBe(14);
+    expect(erasureGraceDays({})).toBe(14);
+    expect(erasureGraceDays({ LOADOUT_ERASURE_GRACE_DAYS: "21" })).toBe(21);
+    expect(erasureGraceDays({ LOADOUT_ERASURE_GRACE_DAYS: "0" })).toBe(14);
+    expect(erasureGraceDays({ LOADOUT_ERASURE_GRACE_DAYS: "bad" })).toBe(14);
+    expect(erasureScheduledFor(NOW).toISOString()).toBe("2026-12-02T09:00:00.000Z");
+    expect(erasureScheduledFor(NOW, 3).toISOString()).toBe("2026-11-21T09:00:00.000Z");
+  });
+});
+
+describe("isErasureEligible", () => {
+  test("waits for both the stored schedule and the currently configured grace period", () => {
+    const request = { status: "requested", requestedAt: new Date("2026-11-25T09:00:00.000Z"), scheduledFor: new Date("2026-12-02T09:00:00.000Z") };
+    expect(isErasureEligible(request, new Date("2026-12-08T08:59:59.999Z"), 14)).toBe(false);
+    expect(isErasureEligible(request, new Date("2026-12-09T09:00:00.000Z"), 14)).toBe(true);
+    expect(isErasureEligible({ ...request, status: "cancelled" }, new Date("2026-12-09T09:00:00.000Z"), 14)).toBe(false);
   });
 });
 
@@ -68,7 +80,9 @@ describe("planErasure", () => {
     expect(plan.personId).toBe("c123");
     expect(plan.revokesKeys).toBe(true);
     expect(plan.removed).toContain("Project");
-    expect(plan.removed).toContain("LedgerEntry");
+    expect(plan.removed).not.toContain("LedgerEntry");
+    expect(plan.kept).toContain("LedgerEntry");
+    expect(plan.anonymized).toContain("LedgerEntry");
     expect(plan.kept).toContain("AuditEvent");
     expect(plan.removedBySlackId).toEqual(ERASURE_SLACK_ID_MODELS);
   });
@@ -86,10 +100,20 @@ describe("planErasure", () => {
     expect(ERASURE_KEPT_MODELS.filter((m) => removed.has(m))).toEqual([]);
   });
 
-  test("the removed list is exactly the models that cascade from Person in the schema", async () => {
+  test("accounting rows remain and their person references are anonymized", () => {
+    const plan = planErasure("c123");
+    for (const name of ["LedgerEntry", "ShopOrder", "ShopOrderLine", "OrderStatusEvent"]) {
+      expect(plan.removed).not.toContain(name);
+      expect(plan.kept).toContain(name);
+    }
+    expect(plan.anonymized).toContain("ShopOrder");
+  });
+
+  test("every listed model exists in the schema", async () => {
     const bodies = await modelBodies();
-    const cascade = [...bodies.entries()].filter(([, body]) => cascadesFromPerson(body)).map(([name]) => name).sort();
-    expect([...ERASURE_REMOVED_MODELS].sort()).toEqual(cascade);
+    for (const name of [...ERASURE_REMOVED_MODELS, ...ERASURE_KEPT_MODELS, ...ERASURE_ANONYMIZED_MODELS]) {
+      expect(bodies.has(name)).toBe(true);
+    }
   });
 
   test("every model that holds a plain person id is listed as removed or kept", async () => {
@@ -102,6 +126,18 @@ describe("planErasure", () => {
       if (!removed.has(name) && !kept.has(name)) unlisted.push(name);
     }
     expect(unlisted).toEqual([]);
+  });
+
+  test("every model with a direct Person relation is classified", async () => {
+    const bodies = await modelBodies();
+    const removed = new Set(ERASURE_REMOVED_MODELS);
+    const kept = new Set(ERASURE_KEPT_MODELS);
+    const unlisted = [...bodies.entries()]
+      .filter(([, body]) => body.some((line) => /^\s+\w+\s+Person\b.*@relation/.test(line)))
+      .map(([name]) => name)
+      .filter((name) => !removed.has(name) && !kept.has(name));
+    expect(unlisted).toEqual([]);
+    expect(ERASURE_ANONYMIZED_MODELS.filter((name) => !kept.has(name))).toEqual([]);
   });
 
   test("the kept list only names models that exist", async () => {

@@ -1,0 +1,30 @@
+.pf .pf-co-page { display: grid; gap: var(--pf-space-6); min-width: 0; }
+.pf .pf-co-form { display: grid; gap: var(--pf-space-4); width: min(100%, var(--pf-narrow)); }
+.pf .pf-co-form-note { margin: 0; color: var(--pf-dim); }
+.pf .pf-co-form .ui-action-bar { margin-top: var(--pf-space-2); }
+.pf .pf-co-list { display: grid; gap: var(--pf-space-3); list-style: none; margin: 0; padding: 0; }
+.pf .pf-co-record { display: grid; gap: var(--pf-space-2); color: inherit; text-decoration: none; }
+.pf .pf-co-record:hover .pf-co-record-title,
+.pf .pf-co-record:focus-visible .pf-co-record-title { text-decoration: underline; text-underline-offset: 4px; }
+.pf .pf-co-record-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--pf-space-2) var(--pf-space-4); }
+.pf .pf-co-status { font-weight: 600; }
+.pf .pf-co-muted { color: var(--pf-mut); }
+.pf .pf-co-detail { display: grid; gap: var(--pf-space-6); min-width: 0; }
+.pf .pf-co-detail section { min-width: 0; }
+.pf .pf-co-detail h2 { margin: 0 0 var(--pf-space-3); }
+.pf .pf-co-dl { display: grid; gap: var(--pf-space-3); margin: 0; }
+.pf .pf-co-dl > div { display: grid; gap: var(--pf-space-1); min-width: 0; padding-bottom: var(--pf-space-3); border-bottom: var(--pf-bw-1) solid var(--pf-rule); }
+.pf .pf-co-dl > div:last-child { padding-bottom: 0; border-bottom: 0; }
+.pf .pf-co-dl dt { color: var(--pf-mut); font-size: var(--pf-text-14); }
+.pf .pf-co-dl dd { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.pf .pf-co-quote { display: grid; gap: var(--pf-space-4); min-width: 0; padding: var(--pf-space-4); background: var(--pf-paper-sunk); }
+.pf .pf-co-history { display: grid; gap: var(--pf-space-3); list-style: none; margin: 0; padding: 0; }
+.pf .pf-co-history li { display: grid; gap: var(--pf-space-2); padding: var(--pf-space-3) 0; border-top: var(--pf-bw-1) solid var(--pf-rule); }
+.pf .pf-co-response { display: grid; gap: var(--pf-space-4); }
+.pf .pf-co-response-form { display: grid; gap: var(--pf-space-3); }
+.pf .pf-co-response-form p { margin: 0; }
+.pf .pf-co-empty-link { margin-top: var(--pf-space-3); }
+
+@media (forced-colors: active) {
+  .pf .pf-co-quote { border: var(--pf-bw-1) solid CanvasText; }
+}

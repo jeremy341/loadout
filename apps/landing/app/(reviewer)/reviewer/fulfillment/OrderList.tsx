@@ -34,6 +34,7 @@ export function OrderList({
   canSee,
   now,
   eligibility,
+  checksAvailable,
 }: {
   orders: ShopOrderRow[];
   selectedId: number | null;
@@ -43,6 +44,7 @@ export function OrderList({
   canSee: (o: ShopOrderRow) => boolean;
   now: number;
   eligibility: Map<number, EligibilityResult>;
+  checksAvailable: boolean;
 }) {
   return (
     <div className="fw-request-list" role="list" aria-label="Fulfilment requests">
@@ -50,11 +52,13 @@ export function OrderList({
         const selected = o.id === selectedId;
         const funding = eligibility.get(Number(o.id)) ?? null;
         const age = ageLabel(lastUpdated(o), now);
-        const fundingStatus = funding?.status ?? "unverified";
-        const fundingLabel = funding ? ELIGIBILITY_SHORT[funding.status] : "Not loaded";
-        const fundingHint = funding
-          ? `${ELIGIBILITY_HINT[funding.status]}. ${funding.verificationSummary}`
-          : "The Ore check is unavailable. Review it before acting.";
+        const fundingStatus = checksAvailable ? funding?.status ?? "unverified" : "unavailable";
+        const fundingLabel = !checksAvailable ? "Not available yet" : funding ? ELIGIBILITY_SHORT[funding.status] : "Not loaded";
+        const fundingHint = !checksAvailable
+          ? "Live eligibility checks are not connected yet."
+          : funding
+            ? `${ELIGIBILITY_HINT[funding.status]}. ${funding.verificationSummary}`
+            : "The sample Ore check is unavailable. Review it before acting.";
         return (
           <Link
             key={o.id}
@@ -91,7 +95,7 @@ export function OrderList({
               <span className="fw-request-meta-separator" aria-hidden="true" />
               <span className="fw-request-check" data-status={fundingStatus} title={fundingHint}>
                 <span className="fw-request-check-dot" aria-hidden="true" />
-                Sample Ore: {fundingLabel}
+                {checksAvailable ? `Sample Ore: ${fundingLabel}` : `Ore check: ${fundingLabel}`}
               </span>
               {o.flagged_at && <span className="fw-request-flag">Over budget</span>}
             </span>

@@ -6,7 +6,6 @@ import type { SafeText } from "./slack/egress";
 
 export type Config = {
   botName: string;
-  triggerWords: readonly string[];
   slackBotToken: string;
   slackSigningSecret: string;
   siteBaseUrl: string;
@@ -17,10 +16,6 @@ export type Config = {
   orphanBotId: string;
   orphanReply: string;
   anthropicApiKey: string;
-  // Slack user ids of the safeguarding lead(s). Empty means no model call happens at all (fail closed, see contracts/model.ts).
-  // Channels where ordinary messages are screened, in addition to DMs and addressed messages.
-  safeguardChannelIds: readonly string[];
-  safeguardLeadSlackIds: readonly string[];
   aiDailyTokenBudget: number;
   aiUserRequestsPerHour: number;
   port: number;
@@ -41,12 +36,12 @@ export type Config = {
   calculatorsEnabled: boolean;
   trackAdvisorEnabled: boolean;
   // Daily channel summary (W2.6): the channels that get a stored summary each day, and the "today so far" and "yesterday" words.
-  // Empty is off. It needs the model key and a safeguarding lead, as recap does, and is never the help channel.
+  // Empty is off. It needs the model key and is never the help channel.
   summaryChannelIds: readonly string[];
   // Pixel-art avatar command: the channels where /loadout-pixelavatar works. Empty means the command is off. Never the help channel.
   avatarChannelIds: readonly string[];
   // Silenced channels (W3.3): the bot starts no reply there (no recap, summary, thanks or picture).
-  // Outbox posts, the safeguarding screen, DMs and private replies still work. Empty is off. Never the help, training or avatar channel.
+  // DMs, private replies and outbox posts still work. Empty is off. Never the help, training or avatar channel.
   silencedChannelIds: readonly string[];
   // The review channel (W3.3): name-triggered tools stay quiet there. Empty is off.
   reviewChannelId: string;
@@ -155,7 +150,7 @@ export interface SiteClient {
   ticketStats(): Promise<TicketStats>;
   recordAudit(entry: AuditEntry): Promise<void>;
 
-  // Community facts (W2.1). The fact text is stored verbatim, so the bot screens it before it gets here.
+  // Community facts (W2.1). The fact text is stored verbatim, so the bot checks its content rules before it gets here.
   listServerFacts(): Promise<ServerFact[]>;
   addServerFact(adminSlackId: string, text: string): Promise<{ id: string }>;
   removeServerFact(adminSlackId: string, id: string): Promise<void>;
@@ -218,10 +213,8 @@ export type Ctx = {
   isHelper(slackId: string): Promise<boolean>;
   isAdmin(slackId: string): boolean;
   // Docs answer for a question, or null. Provided by the docs module so desk and commands share it.
-  // asker says whose request this is, so the model gate can rate limit it and the safeguarding screen can run first.
+  // asker says whose request this is, so the model gate can rate limit it.
   // Without it the answerer can only use the docs lane, which only the daily budget limits.
-  // { safeguarded: true } means the screen hit: the person has already been answered privately and the leads told, so the
-  // caller must say nothing more (in particular not "not in the docs").
   answer(question: string, asker?: AnswerAsker): Promise<AnswerResult>;
   // Posts as the bot. Rate limited and retried by the slack module.
   say(args: { channel: string; text: SafeText; threadTs?: string }): Promise<{ ts: string } | null>;
@@ -231,20 +224,15 @@ export type Ctx = {
 // notice: true marks a reply that is not a grounded answer ("That detail is not published yet."): fine for a person who asked,
 // but never posted unprompted. unavailable: true means the model call was refused or failed: not answered.
 export type AnswerResult =
-  | { text: string; links: string[]; safeguarded?: false; unavailable?: false; notice?: true }
-  | { safeguarded: true }
-  | { unavailable: true; safeguarded?: false }
+  | { text: string; links: string[]; unavailable?: false; notice?: true }
+  | { unavailable: true }
   | null;
 
-// Who is asking and where. The optional fields only matter when the screen hits: they say how to answer the person privately
-// (a slash command passes its ephemeral reply) and which message the leads' permalink points to.
+// Who is asking and where, so the model gate can apply per-user and per-channel limits.
 export type AnswerAsker = {
   lane: "desk" | "ask";
   userId: string;
   channelId: string;
-  messageTs?: string;
-  dm?: boolean;
-  reply?: (text: SafeText) => Promise<unknown>;
 };
 
 export type TimeoutScheduler = {

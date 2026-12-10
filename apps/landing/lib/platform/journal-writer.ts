@@ -8,11 +8,12 @@
 //   oreEstimateLine(hours, owner)  -> "About 25 Ore once approved." for the owner, null for anyone else or for no hours
 //   uncoveredHours(others, hours)  -> hours not yet covered by an entry once this one counts
 //   checkPhotoAlt(raw)             -> alt text rule: required, 200 characters at most
-//   checkLapseUrl(raw)             -> Lapse address rule (Hardware entries only): empty is fine, else an https Lapse timelapse link
 //   previewEntry(input)            -> the model both the Preview and the public timeline draw an entry from
 //   draftKey(projectId, entryId)   -> the sessionStorage key for the unsent text
 import { formatHours, JOURNAL_HOURS_MAX, journalDue, type Checked } from "./journal";
 import { hoursToOre } from "./ledger";
+
+// Lapse URL validation lives in lapse.ts, outside this client-safe writer module.
 
 export const PHOTO_HOURS_PER_IMAGE = 4;
 export const MAX_PHOTOS_PER_ENTRY = 6;
@@ -54,20 +55,6 @@ export function checkPhotoAlt(raw: unknown): Checked<string> {
   if (alt.length === 0) return { ok: false, message: "Describe the photo for people who can't see it." };
   if (alt.length > PHOTO_ALT_MAX) return { ok: false, message: `Keep the description under ${PHOTO_ALT_MAX} characters.` };
   return { ok: true, value: alt };
-}
-
-export function checkLapseUrl(raw: unknown): Checked<string | null> {
-  const text = typeof raw === "string" ? raw.trim() : "";
-  if (text === "") return { ok: true, value: null };
-  try {
-    const url = new URL(text);
-    if (url.protocol === "https:" && url.hostname === "lapse.hackclub.com" && /^\/timelapse\/[A-Za-z0-9_-]+\/?$/.test(url.pathname)) {
-      return { ok: true, value: `https://lapse.hackclub.com${url.pathname.replace(/\/$/, "")}` };
-    }
-  } catch {
-    // fall through
-  }
-  return { ok: false, message: "Paste a Lapse link that looks like https://lapse.hackclub.com/timelapse/..." };
 }
 
 export type PreviewPhoto = { id: string; alt: string; width: number; height: number };

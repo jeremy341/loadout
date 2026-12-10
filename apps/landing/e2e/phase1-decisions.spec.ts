@@ -73,7 +73,7 @@ test("/dashboard redirects to Projects and the sidebar has no Overview", async (
   await page.goto("/dashboard");
   await expect(page).toHaveURL(/\/dashboard\/projects$/);
   const nav = page.getByRole("navigation", { name: "Participant" });
-  await expect(nav.getByRole("link")).toHaveText(["Projects", "Review Queue", "Explore", "Community", "Shop", "Expeditions", "Orders", "Docs"]);
+  await expect(nav.getByRole("link")).toHaveText(["Projects", "Review Queue", "Explore", "Community", "Shop", "Expeditions", "Orders", "Custom Orders", "Docs"]);
   await expect(nav.getByRole("link", { name: "Overview" })).toHaveCount(0);
   await expect(page.getByText("Only approved projects are public")).toHaveCount(0);
   await expect(page.getByText("Private until approved")).toHaveCount(0);

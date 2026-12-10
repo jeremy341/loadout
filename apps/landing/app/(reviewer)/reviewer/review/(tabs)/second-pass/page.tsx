@@ -3,6 +3,9 @@ import { redirect } from "next/navigation";
 import { requirePage, requireGuidelinesAck } from "@/reviewer-dash/lib/guard";
 import { listProposedBanProjects, listSecondPassProjects } from "@/reviewer-dash/lib/db";
 import { listIntegrityFlags } from "@/reviewer-dash/lib/sample/integrity";
+import { reviewerSamplesOn } from "@/reviewer-dash/lib/sample/availability";
+import NotAvailableYet from "@/reviewer-dash/app/_ui/NotAvailableYet";
+import DataNote from "@/reviewer-dash/app/_ui/DataNote";
 import { slackHandles } from "@/reviewer-dash/lib/slack";
 import { Card, Muted } from "@/reviewer-dash/app/_ui/ui";
 import { ReviewTable } from "@/reviewer-dash/app/_components/ReviewTable";
@@ -26,8 +29,10 @@ export default async function SecondPassPage({ searchParams }: { searchParams: P
   const kind = access.reviewQueues === "both" ? undefined : access.reviewQueues;
   const search = queryValue(params.q)?.trim() ?? "";
   const sort = params.sort === "newest" ? "newest" : "oldest";
-  const flagged = access.canFraudReview && params.integrity === "flagged";
-  const flaggedIds = new Set(access.canFraudReview ? listIntegrityFlags().map((flag) => flag.projectId) : []);
+  const sampleIntegrityAvailable = reviewerSamplesOn();
+  const flagged = access.canFraudReview && sampleIntegrityAvailable && params.integrity === "flagged";
+  const integrityUnavailable = access.canFraudReview && params.integrity === "flagged" && !sampleIntegrityAvailable;
+  const flaggedIds = new Set(access.canFraudReview && sampleIntegrityAvailable ? listIntegrityFlags().map((flag) => flag.projectId) : []);
   const source = view === "bans"
     ? await listProposedBanProjects(kind)
     : await listSecondPassProjects(access.session.slackId, kind, { includeClaimed: true });
@@ -39,7 +44,9 @@ export default async function SecondPassPage({ searchParams }: { searchParams: P
   const filters = { view: view === "bans" ? view : "", q: search, sort, integrity: flagged ? "flagged" : "" };
 
   return (
-    <div>
+    <div className="flex flex-col gap-4">
+      {integrityUnavailable && <NotAvailableYet>Live integrity checks are not connected; the second-pass queue below still uses live projects.</NotAvailableYet>}
+      {access.canFraudReview && sampleIntegrityAvailable && <DataNote kind="sample">The integrity filter uses sample flags, not live risk checks.</DataNote>}
       <Card padding="flush">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-[var(--border)] px-4 py-3">
           {access.isOwner && (
@@ -50,7 +57,7 @@ export default async function SecondPassPage({ searchParams }: { searchParams: P
                 aria-current={view === "bans" ? "page" : undefined} className="hc-segmented-item">Ban proposals</Link>
             </nav>
           )}
-          <QueueFilters path={path} search={search} sort={sort} flags={flagged} canSeeFlags={access.canFraudReview}>
+          <QueueFilters path={path} search={search} sort={sort} flags={flagged} canSeeFlags={access.canFraudReview && sampleIntegrityAvailable}>
             {view === "bans" && <input type="hidden" name="view" value={view} />}
             <input type="hidden" name="size" value={size} />
           </QueueFilters>

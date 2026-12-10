@@ -117,4 +117,20 @@ describe("toDeskShip: builder privacy in the reviewer payload", () => {
     expect(text).not.toContain("slackId");
     expect(Object.keys(ship.owner).sort()).toEqual(["birthday", "displayName", "id"]);
   });
+
+  test("reviewer journals carry safe Lapse links and mark unconfigured hosts", () => {
+    const ship = toDeskShip(row({
+      track: "Hardware",
+      journal: [{ id: "j1", seq: 1, title: "Build", body: "Soldered", hours: 1, status: "logged", reviewAction: null, keptMinutes: null, reviewReason: null, authorId: "owner-1", createdAt: new Date(), lapseUrl: "https://clips.example.test/watch" }],
+    }), [], []);
+    expect(ship.journals[0]).toMatchObject({ lapseUrl: "https://clips.example.test/watch", lapseVerified: false });
+  });
+
+  test("reviewer journals omit a Lapse URL that does not match configured hosts", () => {
+    const ship = toDeskShip(row({
+      track: "Hardware",
+      journal: [{ id: "j1", seq: 1, title: "Build", body: "Soldered", hours: 1, status: "logged", reviewAction: null, keptMinutes: null, reviewReason: null, authorId: "owner-1", createdAt: new Date(), lapseUrl: "https://clips.example.test/watch" }],
+    }), [], ["lapse.hackclub.com"]);
+    expect(ship.journals[0]).toMatchObject({ lapseUrl: null, lapseVerified: null });
+  });
 });

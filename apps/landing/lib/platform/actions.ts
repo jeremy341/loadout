@@ -4,12 +4,13 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { checkReason, recordAudit } from "./audit";
 import { db } from "./db";
-import { eligibilityRefusal } from "./eligibility-gate";
+import { admissionRefusal, eligibilityRefusal } from "./eligibility-gate";
 import { forgetFlag, isKnownFlag, KNOWN_FLAGS, writeFlag } from "./flags";
 import { removeImage } from "./media-store";
-import { checkProjectInput, deleteConfirmed, trackForEdit } from "./projects";
+import { checkProjectInput, deleteConfirmed, SOFTWARE_TRACKS, trackForEdit } from "./projects";
+import { mapProjectNamesInTransaction } from "./hackatime/data";
 import { checkLimit } from "./rate-limit-db";
-import { requireAccess, requireViewer } from "./session";
+import { requireAccess, requireWritableViewer } from "./session";
 import { isLocked, lockedReason, OPEN_STATUSES } from "./ship";
 
 export type FormState =
@@ -19,9 +20,13 @@ export type FormState =
 
 const CREATE_RATE = { limit: 10, windowMs: 60_000 } as const;
 
+class HackatimeMappingError extends Error {}
+
 // A builder starts a project. Any signed-in, active builder can do this; it is not a staff write, so no audit row.
 export async function createProject(_prev: FormState, formData: FormData): Promise<FormState> {
-  const viewer = await requireViewer();
+  const viewer = await requireWritableViewer();
+  const notAdmitted = await admissionRefusal(viewer);
+  if (notAdmitted) return { status: "error", message: notAdmitted };
   const refusal = await eligibilityRefusal(viewer);
   if (refusal) return { status: "error", message: refusal };
   const checked = checkProjectInput({
@@ -37,25 +42,45 @@ export async function createProject(_prev: FormState, formData: FormData): Promi
   const limit = await checkLimit({ key: `project-create:${viewer.id}:minute`, ...CREATE_RATE });
   if (!limit.ok) return { status: "error", message: "You're creating projects very quickly. Wait a minute and try again." };
 
-  const project = await db().project.create({
-    data: {
-      ownerId: viewer.id,
-      title: checked.input.title,
-      description: checked.input.description,
-      track: checked.input.track,
-      repoUrl: checked.input.repoUrl,
-      demoUrl: checked.input.demoUrl,
-    },
-    select: { id: true },
-  });
+  const names = typeof checked.input.track === "string" && (SOFTWARE_TRACKS as readonly string[]).includes(checked.input.track)
+    ? formData.getAll("hackatimeProjectName").filter((value): value is string => typeof value === "string")
+    : [];
+  let project: { id: string; mapped: number };
+  try {
+    project = await db().$transaction(async (tx) => {
+      const created = await tx.project.create({
+        data: {
+          ownerId: viewer.id,
+          title: checked.input.title,
+          description: checked.input.description,
+          track: checked.input.track,
+          repoUrl: checked.input.repoUrl,
+          demoUrl: checked.input.demoUrl,
+        },
+        select: { id: true },
+      });
+      if (names.length === 0) return { ...created, mapped: 0 };
+      const mapping = await mapProjectNamesInTransaction(tx, viewer.id, names, created.id);
+      if (!mapping.ok) throw new HackatimeMappingError();
+      return { ...created, mapped: mapping.mapped };
+    });
+  } catch (error) {
+    if (error instanceof HackatimeMappingError) {
+      return { status: "error", message: "Your Hackatime link changed. Refresh the page before creating this project." };
+    }
+    throw error;
+  }
   revalidatePath("/dashboard");
   revalidatePath("/dashboard/projects");
-  return { status: "saved", message: `${checked.input.title} is in your projects.`, href: `/dashboard/projects/${project.id}?created=1` };
+  const mappingNote = project.mapped ? ` ${project.mapped} Hackatime projects mapped.` : "";
+  return { status: "saved", message: `${checked.input.title} is in your projects.${mappingNote}`, href: `/dashboard/projects/${project.id}?created=1` };
 }
 
 // A builder edits their own project. The owner check is part of the query, so another builder's id changes nothing.
 export async function updateProject(_prev: FormState, formData: FormData): Promise<FormState> {
-  const viewer = await requireViewer();
+  const viewer = await requireWritableViewer();
+  const notAdmitted = await admissionRefusal(viewer);
+  if (notAdmitted) return { status: "error", message: notAdmitted };
   const id = String(formData.get("id") ?? "");
   const checked = checkProjectInput({
     title: formData.get("title"),
@@ -86,7 +111,9 @@ export async function updateProject(_prev: FormState, formData: FormData): Promi
 
 // A builder deletes their own project. The name has to be typed back, and the project goes for good.
 export async function deleteProject(_prev: FormState, formData: FormData): Promise<FormState> {
-  const viewer = await requireViewer();
+  const viewer = await requireWritableViewer();
+  const notAdmitted = await admissionRefusal(viewer);
+  if (notAdmitted) return { status: "error", message: notAdmitted };
   const id = String(formData.get("id") ?? "");
   const project = await db().project.findFirst({ where: { id, ownerId: viewer.id }, select: { id: true, title: true, status: true } });
   if (!project) return { status: "error", message: "That project was not found." };

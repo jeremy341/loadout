@@ -2,8 +2,13 @@ import { notFound } from "next/navigation";
 import { requirePage } from "@/reviewer-dash/lib/guard";
 import { banIsActive, getPlayer, listReportsAgainst } from "@/reviewer-dash/lib/db";
 import { creditFor } from "@/lib/platform/review";
+import { impersonationEnabled } from "@/lib/platform/impersonation";
 import { banLength } from "@/reviewer-dash/lib/sample/moderation-data";
 import { isSafeUrl } from "@/reviewer-dash/lib/safeUrl";
+import { fetchHackatimeReportForPlayer } from "@/reviewer-dash/lib/hackatime";
+import { emptyHackatimeReport } from "@/reviewer-dash/lib/hackatimeEvidence";
+import { HackatimePanel } from "@/reviewer-dash/app/_components/HackatimePanel";
+import { reviewerSamplesOn } from "@/reviewer-dash/lib/reviewerSamples";
 import { ImpersonateCard } from "./ImpersonateCard";
 import {
   BanForm,
@@ -54,9 +59,11 @@ export default async function PlayerPage({
   const owner = access.isOwner;
   const { id } = await params;
   const { ok, error } = await searchParams;
+  if (id.startsWith("u-") && !reviewerSamplesOn()) notFound();
   const data = await getPlayer(id);
-  if (!data) notFound();
+  if (!data || (!data.live && !reviewerSamplesOn())) notFound();
   const { user, live, projects, violations, bans, actions, proposals } = data;
+  const hackatime = live ? await fetchHackatimeReportForPlayer(user.id) : emptyHackatimeReport(true, "account");
   const activeBan = bans.find(banIsActive) ?? null;
   const reports = owner ? await listReportsAgainst(user.id) : [];
   const openReports = reports.filter((r) => r.status === "open").length;
@@ -153,7 +160,7 @@ export default async function PlayerPage({
                 <EditInfoForm userId={user.id} displayName={user.display_name} email={user.email ?? ""} />
               )}
             </Card>
-            <ImpersonateCard playerId={user.id} name={user.display_name} />
+            {impersonationEnabled() && <ImpersonateCard playerId={user.id} name={user.display_name} />}
             <Card>
               <CardHeader title="Danger zone" icon="delete" />
               {live ? (
@@ -171,6 +178,11 @@ export default async function PlayerPage({
           </div>
         </div>
       )}
+
+      <Card padding="flush">
+        <CardHeader title="Hackatime" icon="clock" />
+        <HackatimePanel report={hackatime} />
+      </Card>
 
       <Card padding="flush">
         <CardHeader title="Projects" icon="rep" count={projects.length} />

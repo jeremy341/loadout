@@ -9,9 +9,9 @@ const good: ShipProject = {
   repoUrl: "https://github.com/someone/log-table",
   demoUrl: null,
 };
-const entry = (hours = 2, length = 400): ShipJournal => ({ hours, body: "x".repeat(length) });
+const entry = (hours = 2, length = 400, lapseUrl: string | null = null): ShipJournal => ({ hours, body: "x".repeat(length), lapseUrl });
 const codes = (project: ShipProject, journals: ShipJournal[], context: ShipContext = {}) => checkShip(project, journals, NOW, context).blockers.map((b) => b.code);
-const ready: ShipContext = { attested: true, eligibilityRefusal: null };
+const ready: ShipContext = { attested: true, eligibilityRefusal: null, lapseHosts: [] };
 
 describe("checkShip", () => {
   it("passes a complete project", () => {
@@ -34,7 +34,10 @@ describe("checkShip", () => {
   it("needs one of the four tracks", () => {
     expect(codes({ ...good, track: null }, [entry()], ready)).toEqual(["track_required"]);
     expect(codes({ ...good, track: "Games" }, [entry()], ready)).toEqual(["track_required"]);
-    for (const track of ["Tools", "Systems", "Compute", "Hardware"]) expect(codes({ ...good, track }, [entry()], ready)).toEqual([]);
+    for (const track of ["Tools", "Systems", "Compute", "Hardware"]) {
+      const journals = track === "Hardware" ? [entry(2, 400, "https://clips.example.test/watch")] : [entry()];
+      expect(codes({ ...good, track }, journals, ready)).toEqual([]);
+    }
   });
 
   it("needs a public https source address", () => {
@@ -89,13 +92,22 @@ describe("checkShip", () => {
     expect(codes(good, [entry()], { ...ready, readmeText: Array(120).fill("word").join(" ") })).toEqual([]);
   });
 
-  it("marks uploads, Hackatime, Lapse and the bill of materials as waiting without blocking", () => {
+  it("requires one valid Lapse recording for Hardware and leaves Software unchanged", () => {
     const software = checkShip(good, [entry()], NOW, ready).items;
     expect(software.filter((i) => i.state === "waiting").map((i) => i.code)).toEqual(["images_waiting", "readme_waiting", "hackatime_waiting"]);
     const hardware = checkShip({ ...good, track: "Hardware" }, [entry()], NOW, ready);
-    expect(hardware.ok).toBe(true);
-    expect(hardware.items.filter((i) => i.state === "waiting").map((i) => i.code)).toEqual(["images_waiting", "readme_waiting", "lapse_waiting", "bom_waiting"]);
+    expect(hardware.blockers.map((blocker) => blocker.code)).toContain("lapse_required");
+    expect(hardware.items.filter((i) => i.state === "waiting").map((i) => i.code)).toEqual(["images_waiting", "readme_waiting", "bom_waiting"]);
+    const withLapse = checkShip({ ...good, track: "Hardware" }, [entry(2, 400, "https://clips.example.test/watch")], NOW, ready);
+    expect(withLapse.blockers.map((blocker) => blocker.code)).not.toContain("lapse_required");
+    expect(withLapse.items.find((item) => item.code === "lapse_required")?.state).toBe("pass");
+    expect(software.some((item) => item.code === "lapse_required")).toBe(false);
     expect(hardware.items.find((i) => i.code === "bom_waiting")?.message).toContain("Waiting for the bill of materials");
+  });
+
+  it("does not count an invalid Lapse URL for Hardware", () => {
+    const hardware = checkShip({ ...good, track: "Hardware" }, [entry(2, 400, "javascript:alert(1)")], NOW, ready);
+    expect(hardware.blockers.map((blocker) => blocker.code)).toContain("lapse_required");
   });
 
   it("refuses a locked project first", () => {

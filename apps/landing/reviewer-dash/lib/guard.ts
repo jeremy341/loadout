@@ -16,11 +16,10 @@ import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { readViewer, ownerEmails } from "@/lib/platform/session";
 import { describeRequirement, resolvePersonAccess } from "@/lib/reviewer/access";
-import { TEAM } from "@/lib/reviewer/people";
 import { sessionFor } from "./session";
 import { satisfies, type AdminAccess, type Requirement } from "./roles";
-import { handleForEmail, rolesAfterTeamLog } from "./sample/role-grants";
-import { peopleStore } from "./sample/people-data";
+import { handleForEmail, rolesAfterTeamLog, sampleStaffEnabled } from "./sample/role-grants";
+import { peopleStore, refreshTeamStoreFromDatabase } from "./sample/people-data";
 import { getGuidelinesAck } from "./db";
 import { GUIDELINES_SKIP_COOKIE, guidelinesSkipValue, GUIDELINES_VERSION } from "./guidelines";
 import { audit, type AuditResult } from "./audit";
@@ -32,10 +31,9 @@ const START_KEY = "__loadoutReviewerStarted";
 const startRoot = globalThis as unknown as Record<string, number | undefined>;
 const STARTED = (startRoot[START_KEY] ??= Date.now() - 2000);
 
-// Pixl's owner list, in handles: the owners of the invented team, plus the owners of this environment (LOADOUT_OWNER_EMAILS and,
-// in development, the local owner accounts). SECOND_PASS_SLACK_IDS is unset, so a final reviewer is a reviewer with second_pass, or an owner.
+// Display keys for configured owners only. Access itself is resolved from owner emails and DB grants below.
 export function ownerSlackIds(): string[] {
-  return [...new Set([...TEAM.filter((member) => member.roles.includes("owner")).map((member) => member.handle), ...ownerEmails().map(handleForEmail)])];
+  return [...new Set(ownerEmails().map(handleForEmail))];
 }
 
 export function secondPassSlackIds(): string[] {
@@ -50,12 +48,14 @@ export const getAccess = cache(async (): Promise<AdminAccess | null> => {
   // stable Person id, with the email accepted as well for entries written before ids were stored. A display name never decides
   // a role, so two people who share one cannot share a role change or a claim.
   const session = sessionFor(viewer);
+  const sampleMode = sampleStaffEnabled();
   const personKeys = [viewer.id, viewer.email.trim().toLowerCase()];
-  const roles = rolesAfterTeamLog(personKeys, viewer.roles, peopleStore.log, STARTED);
-  // The same resolution the session and the superadmin/impersonation gates use: a removal written to RoleGrant revokes the
-  // person's reviewer power here and in those gates on the same request.
-  const resolved = resolvePersonAccess({ id: viewer.id, email: viewer.email, roles }, ownerEmails());
+  const roles = sampleMode ? rolesAfterTeamLog(personKeys, viewer.roles, peopleStore.log, STARTED) : viewer.roles;
+  const resolved = resolvePersonAccess({ id: viewer.id, email: viewer.email, roles }, ownerEmails(), []);
   if (!resolved) return null;
+  // Legacy roster readers consume this in-memory projection. In production it is refreshed from DB grants and audit rows;
+  // it never participates in the authorization decision above.
+  if (resolved.isOwner && !sampleMode) await refreshTeamStoreFromDatabase();
   return {
     session,
     isOwner: resolved.isOwner,

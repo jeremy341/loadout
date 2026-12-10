@@ -28,12 +28,15 @@ const ore = (value: number) => `${value.toLocaleString("en-GB")} Ore`;
 export default async function OrderPage({ params }: { params: Promise<{ id: string }> }) {
   const viewer = await requireViewer();
   const { id } = await params;
-  const order = await orderForViewer(viewer.id, id);
+  const [order, progress] = await Promise.all([
+    orderForViewer(viewer.id, id),
+    getEarnedShopProgress(viewer.id),
+  ]);
   if (!order) notFound();
+  const { approved } = progress;
   const cancelled = order.cancelled === true;
   const canCancel = !cancelled && order.status === "placed" && order.paid !== undefined && (await shopOrderingOn());
 
-  const { approved } = await getEarnedShopProgress(viewer.id);
   const lines = viewLines(order, approved);
   const delivered = order.status === "delivered";
 

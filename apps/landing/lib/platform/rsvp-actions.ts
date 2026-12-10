@@ -9,14 +9,17 @@
 import { revalidatePath } from "next/cache";
 import type { FormState } from "./actions";
 import { toggleRsvp } from "./community-data";
-import { requireViewer } from "./session";
+import { admissionRefusal } from "./eligibility-gate";
+import { requireWritableViewer } from "./session";
 
 const NOT_FOUND: FormState = { status: "error", message: "That event is not taking RSVPs." };
 // The form's eventId is raw input: only an id of the shape the ids are written in may become part of a path.
 const EVENT_ID_SHAPE = /^[A-Za-z0-9_-]{1,64}$/;
 
 export async function toggleRsvpAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  const viewer = await requireViewer();
+  const viewer = await requireWritableViewer();
+  const notAdmitted = await admissionRefusal(viewer);
+  if (notAdmitted) return { status: "error", message: notAdmitted };
   const raw = formData.get("eventId");
   const eventId = typeof raw === "string" ? raw : "";
   if (eventId === "") return NOT_FOUND;

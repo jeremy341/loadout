@@ -15,14 +15,14 @@ import type { FormState } from "./actions";
 import { queueReviewInvite } from "./bot/channel-invites-data";
 import { runDoubleDipCheck } from "./fraud/double-dip-data";
 import { db } from "./db";
-import { eligibilityRefusal } from "./eligibility-gate";
+import { admissionRefusal, eligibilityRefusal } from "./eligibility-gate";
 import { listJournal } from "./journal-data";
 import { shipJournals } from "./media-data";
 import { uploadsEnabled } from "./uploads";
 import { fetchGithubReadme } from "./readme-source";
 import { checkShip, needsChangeNote } from "./ship-gate";
 import { builderMove, canonicalStatus } from "./ship";
-import { requireViewer } from "./session";
+import { requireWritableViewer } from "./session";
 
 const text = (value: FormDataEntryValue | null): string => (typeof value === "string" ? value : "");
 const error = (message: string, field?: string): FormState => ({ status: "error", message, field });
@@ -38,7 +38,9 @@ function refresh(projectId: string) {
 const FIELD_FOR_CODE: Record<string, string> = { attestation_required: "attested", change_note_required: "changeNote" };
 
 export async function submitShip(_prev: FormState, formData: FormData): Promise<FormState> {
-  const viewer = await requireViewer();
+  const viewer = await requireWritableViewer();
+  const notAdmitted = await admissionRefusal(viewer);
+  if (notAdmitted) return error(notAdmitted);
   const project = await db().project.findFirst({
     where: { id: text(formData.get("projectId")), ownerId: viewer.id },
     select: { id: true, status: true, description: true, track: true, repoUrl: true, demoUrl: true, isUpdate: true, resubmitCount: true, approvedMinutes: true, firstShippedAt: true },
@@ -94,7 +96,9 @@ export async function submitShip(_prev: FormState, formData: FormData): Promise<
 
 // Take a ship back. Only while it is plain submitted: once a reviewer has it, it is theirs until they decide.
 export async function unsubmitShip(_prev: FormState, formData: FormData): Promise<FormState> {
-  const viewer = await requireViewer();
+  const viewer = await requireWritableViewer();
+  const notAdmitted = await admissionRefusal(viewer);
+  if (notAdmitted) return error(notAdmitted);
   const projectId = text(formData.get("projectId"));
   const project = await db().project.findFirst({ where: { id: projectId, ownerId: viewer.id }, select: { id: true, status: true } });
   if (!project) return error(NOT_FOUND);
@@ -111,7 +115,9 @@ export async function unsubmitShip(_prev: FormState, formData: FormData): Promis
 
 // An approved project opens again as a draft for an update ship. The earlier approval stays banked (review-rules.md section 6).
 export async function requestUpdate(_prev: FormState, formData: FormData): Promise<FormState> {
-  const viewer = await requireViewer();
+  const viewer = await requireWritableViewer();
+  const notAdmitted = await admissionRefusal(viewer);
+  if (notAdmitted) return error(notAdmitted);
   const projectId = text(formData.get("projectId"));
   const project = await db().project.findFirst({ where: { id: projectId, ownerId: viewer.id }, select: { id: true, status: true } });
   if (!project) return error(NOT_FOUND);

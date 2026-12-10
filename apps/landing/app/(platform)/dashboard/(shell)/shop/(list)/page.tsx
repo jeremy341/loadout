@@ -6,8 +6,8 @@ import { ShopSearch } from "@/app/_components/platform/ShopSearch";
 import { WishlistStatus } from "@/app/_components/platform/ShopWishlist";
 import { discountForHours, formatDiscount, TRACKS } from "@/lib/platform/progress";
 import { getEarnedShopProgress } from "@/lib/platform/earned-shop-progress";
-import { ledgerBalances } from "@/lib/platform/ledger-data";
 import { requireViewer } from "@/lib/platform/session";
+import { ledgerBalances } from "@/lib/platform/ledger-data";
 import { listSaved } from "@/lib/platform/wishlist-data";
 import {
   filterShopItems,
@@ -24,6 +24,7 @@ import {
 import { trackSlug } from "@/lib/platform/tracks";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { Callout } from "@/components/ui/Callout";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Tabs } from "@/components/ui/Tabs";
 import "@/app/_components/platform/shop.css";
@@ -54,6 +55,9 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
     <div className="pf-shop-wide">
       <PageHeader title="Shop" lead="Parts, grants and gear, priced in Ore." />
       <WishlistStatus />
+      <Callout tone="warning" title="Provisional">
+        <p>Catalog items, prices, discounts, level gates, and availability are draft values. Stock and fulfilment are not confirmed.</p>
+      </Callout>
 
       <div className="pf-rows">
       <div className="pf-shop-controls">

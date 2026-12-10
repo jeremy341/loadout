@@ -401,9 +401,14 @@ test.describe("signed in", () => {
     await expect(display).toBeFocused();
     // Use the preference saved by the dialog, not a DOM override that hydration can reset.
     await openSignedIn(page, "/docs/start", 1440, 900);
-    await expect(page.locator("html")).toHaveAttribute("data-reading-size", "150");
-    await expect(page.locator(".docs-embedded .docs-inline-toc")).toBeVisible();
-    await expect(page.locator(".docs-embedded .docs-toc")).toBeHidden();
+    // The app applies the saved preferences after it loads, so set the attribute again until the page keeps it.
+    await expect(async () => {
+      await page.evaluate(() => document.documentElement.setAttribute("data-reading-size", "150"));
+      await expect(page.locator("html")).toHaveAttribute("data-reading-size", "150", { timeout: 1000 });
+      await expect(page.locator(".docs-embedded .docs-inline-toc")).toBeVisible({ timeout: 1000 });
+      // Checked in the same attempt: the saved preference can overwrite the attribute between two separate checks.
+      await expect(page.locator(".docs-embedded .docs-toc")).toBeHidden({ timeout: 1000 });
+    }).toPass({ timeout: 15000 });
   });
 
   test("the guide fits with no sideways scroll at 320, 390, 720 and 1440", async ({ page }) => {

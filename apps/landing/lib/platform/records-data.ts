@@ -4,13 +4,15 @@
 // erasure; it records the request and lists the ones that are due.
 import { checkReason, recordAudit } from "./audit";
 import { db } from "./db";
+import { erasureGraceDays, erasureScheduledFor as scheduleErasure, isErasureEligible } from "./privacy";
 import { USD_PER_TEN_ORE } from "./review";
 import { checkException } from "../reviewer/desk/records-age";
 import { normaliseHandle } from "../reviewer/desk/records-erasure";
 
 // ---- Pure rules ----
 
-export const ERASURE_DELAY_MS = 7 * 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+export const ERASURE_DELAY_MS = 14 * DAY_MS;
 export const SHIP_COUNT_KEY_MAX = 40;
 export const SHIP_COUNT_KEYS_MAX = 50;
 export const ACK_VERSION_MAX = 40;
@@ -132,18 +134,27 @@ export function validShipCounts(raw: unknown): Record<string, number> | null {
   return out;
 }
 
-export function erasureScheduledFor(requestedAt: Date): Date {
-  return new Date(requestedAt.getTime() + ERASURE_DELAY_MS);
+export function erasureScheduledFor(requestedAt: Date, graceDays = erasureGraceDays()): Date {
+  return scheduleErasure(requestedAt, graceDays);
 }
 
-// A request is due once its scheduled time has passed while it is still open. Due is the deletion job's cue; this module never deletes.
-export function isErasureDue(row: { status: string; scheduledFor: Date }, now: Date): boolean {
-  return row.status === "requested" && row.scheduledFor.getTime() <= now.getTime();
+// A request is due after both its stored schedule and the currently configured grace period. This also protects requests created
+// before the default was lengthened from seven to fourteen days.
+export function isErasureDue(
+  row: { status: string; requestedAt: Date; scheduledFor: Date },
+  now: Date,
+  graceDays = erasureGraceDays(),
+): boolean {
+  return isErasureEligible(row, now, graceDays);
 }
 
-// Cancel is allowed only while the request is open and not yet due. Once the scheduled time passes, the deletion may run, so it is refused.
-export function canCancelErasure(row: { status: string; scheduledFor: Date }, now: Date): boolean {
-  return row.status === "requested" && now.getTime() < row.scheduledFor.getTime();
+// Cancel is allowed until the request reaches the eligibility window, not merely until its stored schedule if configuration grew later.
+export function canCancelErasure(
+  row: { status: string; requestedAt: Date; scheduledFor: Date },
+  now: Date,
+  graceDays = erasureGraceDays(),
+): boolean {
+  return row.status === "requested" && !isErasureEligible(row, now, graceDays);
 }
 
 export type AgeExceptionRowLike = { id: string; reason: string; projectId?: string | null; person: { handle: string | null } };
@@ -300,6 +311,7 @@ export async function latestShipsSnapshot() {
 // One open request per person. The schema has no unique index, so the check and the create run in one transaction.
 export async function requestErasure(personId: string, actorId: string, now: Date = new Date()): Promise<{ id: string; scheduledFor: Date }> {
   return db().$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT "id" FROM "Person" WHERE "id" = ${personId} FOR UPDATE`;
     const open = await tx.erasureRequest.findFirst({ where: { personId, status: "requested" } });
     if (open) throw new Error("This person already has an erasure request waiting.");
     const scheduledFor = erasureScheduledFor(now);
@@ -309,7 +321,7 @@ export async function requestErasure(personId: string, actorId: string, now: Dat
       action: "erasure.request",
       targetType: "person",
       targetId: personId,
-      reason: "Staff requested erasure of a person's data; it waits seven days before it can run.",
+      reason: "Staff requested erasure of a person's data; it waits its configured grace period before it can run.",
       after: { requestId: row.id, scheduledFor: scheduledFor.toISOString() },
     });
     return { id: row.id, scheduledFor };
@@ -318,6 +330,9 @@ export async function requestErasure(personId: string, actorId: string, now: Dat
 
 export async function cancelErasure(id: string, actorId: string, now: Date = new Date()): Promise<void> {
   await db().$transaction(async (tx) => {
+    const first = await tx.erasureRequest.findUnique({ where: { id }, select: { personId: true } });
+    if (!first) throw new Error("That erasure request does not exist.");
+    await tx.$queryRaw`SELECT "id" FROM "Person" WHERE "id" = ${first.personId} FOR UPDATE`;
     const row = await tx.erasureRequest.findUnique({ where: { id } });
     if (!row) throw new Error("That erasure request does not exist.");
     if (!canCancelErasure(row, now)) throw new Error("Only a request that is still scheduled can be cancelled.");
@@ -336,7 +351,12 @@ export async function cancelErasure(id: string, actorId: string, now: Date = new
 
 // Requests whose scheduled time has passed and that are still open. Running the deletion is a separate job, not this module.
 export async function listDueErasures(now: Date = new Date()) {
-  return db().erasureRequest.findMany({ where: { status: "requested", scheduledFor: { lte: now } }, orderBy: { scheduledFor: "asc" } });
+  const graceDays = erasureGraceDays();
+  const requestedBefore = new Date(now.getTime() - graceDays * DAY_MS);
+  return db().erasureRequest.findMany({
+    where: { status: "requested", scheduledFor: { lte: now }, requestedAt: { lte: requestedBefore } },
+    orderBy: { scheduledFor: "asc" },
+  });
 }
 
 // Every request, newest first, for the records page. Read only.

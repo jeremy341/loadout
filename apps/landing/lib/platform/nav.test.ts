@@ -3,8 +3,8 @@ import { COMMUNITY_TABS } from "./community";
 import { ACCOUNT_MENU, currentLink, currentTab, EXPLORE_TABS, isBarePath, isLinkCurrent, LEDGER_HREF, legacyTarget, NOTIFICATIONS_HREF, reviewQueueHref, SIDEBAR_LINKS } from "./nav";
 
 describe("participant sidebar", () => {
-  test("has eight plain links and no groups", () => {
-    expect(SIDEBAR_LINKS.map((link) => link.label)).toEqual(["Projects", "Review Queue", "Explore", "Community", "Shop", "Expeditions", "Orders", "Docs"]);
+  test("has nine plain links and no groups", () => {
+    expect(SIDEBAR_LINKS.map((link) => link.label)).toEqual(["Projects", "Review Queue", "Explore", "Community", "Shop", "Expeditions", "Orders", "Custom Orders", "Docs"]);
     expect(SIDEBAR_LINKS.map((link) => link.href)).toEqual([
       "/dashboard/projects",
       "/review-queue",
@@ -13,6 +13,7 @@ describe("participant sidebar", () => {
       "/dashboard/shop",
       "/dashboard/shop/expeditions",
       "/dashboard/orders",
+      "/dashboard/custom-orders",
       "/docs/start",
     ]);
   });
@@ -92,6 +93,8 @@ describe("current link", () => {
     ["/dashboard/shop/expeditions/profile-it", "Expeditions"],
     ["/dashboard/orders", "Orders"],
     ["/dashboard/orders/abc", "Orders"],
+    ["/dashboard/custom-orders", "Custom Orders"],
+    ["/dashboard/custom-orders/abc", "Custom Orders"],
     ["/dashboard/ledger", null],
     ["/docs/start", "Docs"],
     ["/docs/progress", "Docs"],

@@ -13,7 +13,7 @@ import { createSlackApp, getSlackWeb, type CustomRoute } from "./slack/app";
 import { createFakeSite } from "./site/fake";
 import { createSiteClient } from "./site/client";
 import type { Ctx, Logger, SiteClient, Stats } from "./types";
-import { errorName, installShutdown, registerDesk, registerOptional, warnMissingSafeguardWording, type OptionalModule, type StartupTarget } from "./startup";
+import { errorName, installShutdown, registerDesk, registerOptional, type OptionalModule, type StartupTarget } from "./startup";
 import { buildProductionServices, createProductionModelGate } from "./wiring";
 
 // Optional modules. Each folder default-exports a BotModule (or exports register(app, ctx)). A missing folder is skipped; any other import error stops startup.
@@ -24,7 +24,6 @@ const OPTIONAL_MODULES = [
   "./modules/tools/index.ts",
   "./modules/notices/index.ts",
   "./modules/orphan/index.ts",
-  "./modules/safety/index.ts",
   "./modules/recap/index.ts",
   "./modules/style/index.ts",
   "./modules/memory/index.ts",
@@ -53,11 +52,10 @@ function isMissingModule(err: unknown, path: string): boolean {
   return missing && err.message.includes(target);
 }
 
-// Every model call goes through this gate. No API key, or no safeguarding lead, and it refuses every call.
+// Every model call goes through this gate. Without the API key it refuses every call.
 function createAiGate(config: AppConfig, log: Logger): ModelGate {
   const caller = config.anthropicApiKey ? createAnthropicCaller({ apiKey: config.anthropicApiKey }) : null;
   const gate = createProductionModelGate({ caller, config, log });
-  if (config.anthropicApiKey && !gate.enabled()) log.warn("ai_off_no_safeguard_lead");
   return gate;
 }
 
@@ -120,7 +118,6 @@ async function registerAll(target: StartupTarget): Promise<string[]> {
 async function main(): Promise<void> {
   const config = loadConfigOrExit();
   const log = createLogger(config.logLevel);
-  warnMissingSafeguardWording(log);
   const fakeSite = process.env.BOT_FAKE_SITE === "1";
   const site = fakeSite ? createFakeSite() : createSiteClient({ baseUrl: config.siteBaseUrl, serviceKey: config.serviceKey });
 

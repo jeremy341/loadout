@@ -1,6 +1,6 @@
 // Typed client for the Hackatime API (hackatime.hackclub.com). Server only.
-// Shapes follow Pixl's reference (references/pixl/apps/internal-dashboard/lib/hackatime.ts). Per-user endpoints answer without a
-// token; HACKATIME_API_TOKEN is sent as a bearer when set. Tokens and response bodies never appear in errors or logs.
+// Current per-user credentials are passed as a bearer for consented OAuth links; HACKATIME_API_TOKEN remains an optional fallback.
+// Tokens and response bodies never appear in errors or logs.
 //
 // API:
 //   fetchProjects(hackatimeUserId, deps?)                 -> { name, seconds }[]   /users/{id}/stats?features=projects
@@ -78,7 +78,7 @@ async function getJson(path: string, deps: ApiDeps): Promise<unknown> {
   try {
     let res: Response;
     try {
-      res = await doFetch(base + path, { headers, signal: controller.signal });
+      res = await doFetch(base + path, { headers, signal: controller.signal, redirect: "error", cache: "no-store" });
     } catch (e) {
       const name = (e as { name?: unknown })?.name;
       throw new HackatimeApiError(name === "TimeoutError" || name === "AbortError" || controller.signal.aborted ? "timeout" : "network");

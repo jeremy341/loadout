@@ -10,9 +10,69 @@ export const HCA_SCOPES = "openid profile slack_id verification_status";
 export const DEFAULT_REDIRECT_URI = "http://localhost:3010/api/auth/hackclub/callback";
 export const LOGIN_ATTEMPT_MINUTES = 10;
 export const NONCE_COOKIE = "loadout_login_nonce";
+export const PKCE_COOKIE = "loadout_login_pkce";
 export const SIGN_IN_PATH = "/dashboard/sign-in";
 
-export type HcaConfig = { clientId: string; clientSecret: string; redirectUri: string; baseUrl: string; scopes: string };
+export type HcaConfig = {
+  clientId: string;
+  clientSecret: string;
+  redirectUri: string;
+  baseUrl: string;
+  scopes: string;
+  pkceEnabled: boolean;
+};
+
+export type HcaConfigIssue = { name: string; issue: "missing" | "invalid" | "host_mismatch" };
+
+const CALLBACK_PATH = "/api/auth/hackclub/callback";
+
+function parseUrl(value: string | undefined): URL | null {
+  if (!value?.trim()) return null;
+  try {
+    return new URL(value.trim());
+  } catch {
+    return null;
+  }
+}
+
+function isCallbackUrl(url: URL, production: boolean): boolean {
+  if (url.pathname !== CALLBACK_PATH || url.search || url.hash || url.username || url.password) return false;
+  if (url.protocol === "https:") return true;
+  return !production && url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname);
+}
+
+function isScopeList(value: string): boolean {
+  const names = value.trim().split(/[\s,]+/);
+  return names.length > 0 && names.every((name) => /^[a-z_]+$/.test(name)) && names.includes("openid");
+}
+
+// Used by the pre-deploy checker. Issues contain environment variable names only, never supplied values.
+export function validateHcaEnvironment(env: NodeJS.ProcessEnv = process.env): HcaConfigIssue[] {
+  const issues: HcaConfigIssue[] = [];
+  for (const name of ["HCA_CLIENT_ID", "HCA_CLIENT_SECRET"] as const) {
+    const value = env[name]?.trim();
+    if (!value) issues.push({ name, issue: "missing" });
+    else if (/\s/.test(value)) issues.push({ name, issue: "invalid" });
+  }
+
+  const redirectValue = env.HCA_REDIRECT_URI?.trim();
+  const redirect = parseUrl(redirectValue);
+  if (!redirectValue) issues.push({ name: "HCA_REDIRECT_URI", issue: "missing" });
+  else if (!redirect || !isCallbackUrl(redirect, true)) issues.push({ name: "HCA_REDIRECT_URI", issue: "invalid" });
+
+  const siteValue = env.NEXT_PUBLIC_LOADOUT_SITE_URL?.trim();
+  const site = parseUrl(siteValue);
+  if (!siteValue) issues.push({ name: "NEXT_PUBLIC_LOADOUT_SITE_URL", issue: "missing" });
+  else if (!site || site.protocol !== "https:" || site.pathname !== "/" || site.search || site.hash || site.username || site.password) {
+    issues.push({ name: "NEXT_PUBLIC_LOADOUT_SITE_URL", issue: "invalid" });
+  }
+  if (redirect && site && redirect.host !== site.host) issues.push({ name: "HCA_REDIRECT_URI", issue: "host_mismatch" });
+
+  const scopes = env.HCA_SCOPES?.trim();
+  if (!scopes) issues.push({ name: "HCA_SCOPES", issue: "missing" });
+  else if (!isScopeList(scopes)) issues.push({ name: "HCA_SCOPES", issue: "invalid" });
+  return issues;
+}
 
 // Space separated scope names from HCA_SCOPES, or the default. Anything outside [a-z_ ] is dropped so a stray character cannot reach the URL.
 export function hcaScopes(env: NodeJS.ProcessEnv = process.env): string {
@@ -22,16 +82,25 @@ export function hcaScopes(env: NodeJS.ProcessEnv = process.env): string {
   return names.includes("openid") && names.length > 0 ? names.join(" ") : HCA_SCOPES;
 }
 
-// Null when the app is not set up. Only the client id decides whether sign-in is offered; the secret is checked where it is used.
+// Missing or invalid production settings keep sign-in unavailable. Development may use the local callback for preview work.
 export function hcaConfig(env: NodeJS.ProcessEnv = process.env): HcaConfig | null {
   const clientId = env.HCA_CLIENT_ID?.trim();
-  if (!clientId) return null;
+  const clientSecret = env.HCA_CLIENT_SECRET?.trim();
+  const production = env.NODE_ENV === "production";
+  if (!clientId || !clientSecret || /\s/.test(clientId) || /\s/.test(clientSecret)) return null;
+  if (production && validateHcaEnvironment(env).length > 0) return null;
+
+  const redirectUri = env.HCA_REDIRECT_URI?.trim() || (production ? "" : DEFAULT_REDIRECT_URI);
+  const redirect = parseUrl(redirectUri);
+  if (!redirect || !isCallbackUrl(redirect, production)) return null;
+
   return {
     clientId,
-    clientSecret: env.HCA_CLIENT_SECRET?.trim() ?? "",
-    redirectUri: env.HCA_REDIRECT_URI?.trim() || DEFAULT_REDIRECT_URI,
+    clientSecret,
+    redirectUri,
     baseUrl: HCA_BASE_URL,
     scopes: hcaScopes(env),
+    pkceEnabled: env.HCA_PKCE_ENABLED?.trim().toLowerCase() === "true",
   };
 }
 
@@ -44,17 +113,30 @@ export function newRandom(): string {
   return randomBytes(32).toString("base64url");
 }
 
+export function pkceChallenge(verifier: string): string {
+  return createHash("sha256").update(verifier).digest("base64url");
+}
+
 export function attemptExpiry(now: Date): Date {
   return new Date(now.getTime() + LOGIN_ATTEMPT_MINUTES * 60 * 1000);
 }
 
-export function buildAuthorizeUrl(config: Pick<HcaConfig, "clientId" | "redirectUri" | "baseUrl"> & { scopes?: string }, state: string): string {
+export function buildAuthorizeUrl(
+  config: Pick<HcaConfig, "clientId" | "redirectUri" | "baseUrl"> & { scopes?: string },
+  state: string,
+  security?: { nonce?: string; codeChallenge?: string },
+): string {
   const url = new URL("/oauth/authorize", config.baseUrl);
   url.searchParams.set("client_id", config.clientId);
   url.searchParams.set("redirect_uri", config.redirectUri);
   url.searchParams.set("response_type", "code");
   url.searchParams.set("scope", config.scopes ?? HCA_SCOPES);
   url.searchParams.set("state", state);
+  if (security?.nonce) url.searchParams.set("nonce", security.nonce);
+  if (security?.codeChallenge) {
+    url.searchParams.set("code_challenge", security.codeChallenge);
+    url.searchParams.set("code_challenge_method", "S256");
+  }
   return url.toString();
 }
 
@@ -73,7 +155,7 @@ export type SignInError =
   | "server_error";
 
 export const SIGN_IN_ERROR_MESSAGES: Record<SignInError, string> = {
-  not_configured: "Sign-in is not set up on this server yet.",
+  not_configured: "Sign-in is not configured on this server yet.",
   invalid_state: "That sign-in link was not valid. Start again.",
   expired_state: "Sign-in took too long. Start again.",
   denied: "Hack Club Auth did not give access, so you are not signed in.",
@@ -114,7 +196,6 @@ export type HcaIdentity = {
   id: string;
   email: string | null;
   displayName: string;
-  birthday: Date | null;
   verificationStatus: string | null;
   slackId: string | null;
 };
@@ -125,17 +206,6 @@ function text(value: unknown, max: number): string | null {
   return trimmed ? trimmed.slice(0, max) : null;
 }
 
-// Strict YYYY-MM-DD that is a real calendar date; anything else is no birthday. A trailing timestamp or stray text is not a
-// date-only claim, so it must not make someone eligible.
-export function parseBirthday(value: unknown): Date | null {
-  if (typeof value !== "string") return null;
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
-  if (!m) return null;
-  const [year, month, day] = [Number(m[1]), Number(m[2]), Number(m[3])];
-  const date = new Date(Date.UTC(year, month - 1, day));
-  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
-  return date;
-}
 
 // A Slack member id such as U0A2SJ7B739. Anything else is no id, so it is never put in a Slack API address.
 export function parseSlackId(value: unknown): string | null {
@@ -156,7 +226,6 @@ export function parseIdentity(body: unknown): HcaIdentity | null {
     id,
     email: email && /^[^\s@]+@[^\s@]+$/.test(email) ? email : null,
     displayName: name || `Builder ${id.replace(/[^a-zA-Z0-9]/g, "").slice(0, 6)}`,
-    birthday: parseBirthday(raw.birthday),
     verificationStatus: text(raw.verification_status, 60),
     slackId: parseSlackId(raw.slack_id),
   };

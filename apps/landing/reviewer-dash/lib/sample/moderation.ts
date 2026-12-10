@@ -6,6 +6,7 @@ import type { BanRow, ViolationRow } from "../db";
 import { databaseConfigured } from "@/lib/platform/db";
 import * as live from "@/lib/platform/moderation-data";
 import { usesSampleRows, proposalStoredStatus } from "@/lib/platform/moderation-rules";
+import type { CountedTable } from "@/lib/platform/moderation-data";
 import { readViewer } from "@/lib/platform/session";
 import {
   allBanLog,
@@ -22,10 +23,21 @@ import {
 export type { BanLogRow, BanProposalRow, ReportRow } from "./moderation-data";
 
 // The real rows when the database holds them. The sample only when usesSampleRows says so (development, no database or an empty table).
+async function sampleFallbackFor(table: CountedTable, configured: boolean): Promise<boolean> {
+  if (process.env.NODE_ENV !== "development") return false;
+  const tableEmpty = configured ? (await live.countRows(table)) === 0 : true;
+  return usesSampleRows({ nodeEnv: process.env.NODE_ENV, databaseConfigured: configured, tableEmpty });
+}
+
+export async function moderationSamplesOn(tables: readonly CountedTable[]): Promise<boolean> {
+  if (process.env.NODE_ENV !== "development") return false;
+  const configured = databaseConfigured();
+  const results = await Promise.all(tables.map((table) => sampleFallbackFor(table, configured)));
+  return results.some(Boolean);
+}
 async function rowsOr<T>(table: live.CountedTable, real: () => Promise<T[]>, sample: () => T[]): Promise<T[]> {
   const configured = databaseConfigured();
-  const tableEmpty = configured ? (await live.countRows(table)) === 0 : true;
-  if (usesSampleRows({ nodeEnv: process.env.NODE_ENV, databaseConfigured: configured, tableEmpty })) return sample();
+  if (await sampleFallbackFor(table, configured)) return sample();
   return configured ? real() : [];
 }
 

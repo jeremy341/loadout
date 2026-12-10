@@ -8,6 +8,8 @@ import {
   roleDelta,
   roleKeysForLog,
   rolesAfterTeamLog,
+  sampleStaffEnabled,
+  toPixlPermissions,
   type TeamLogEntry,
 } from "./role-grants";
 
@@ -84,6 +86,18 @@ describe("stable person keys", () => {
     expect(personKeyFor("some-real-handle")).toBe("some-real-handle");
     expect(emailForHandle("tamsin")).toBe(KEY);
     expect(emailForHandle("not-a-handle")).toBeNull();
+  });
+});
+
+describe("sample staff configuration", () => {
+  test("sample people and grants are off in production unless explicitly enabled", () => {
+    expect(sampleStaffEnabled({ NODE_ENV: "production" })).toBe(false);
+    expect(sampleStaffEnabled({ NODE_ENV: "production", LOADOUT_SAMPLE_STAFF: "1" })).toBe(true);
+    expect(sampleStaffEnabled({ NODE_ENV: "development" })).toBe(true);
+  });
+
+  test("database helper and fulfiller grants map to their roster permissions", () => {
+    expect(toPixlPermissions(["helper", "fulfiller", "reviewer"])).toEqual(["helper", "fulfiller", "review"]);
   });
 });
 

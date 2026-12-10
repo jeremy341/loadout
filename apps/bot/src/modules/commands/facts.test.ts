@@ -1,37 +1,20 @@
 import { describe, expect, test } from "bun:test";
-import type { SafeguardEvent, Safeguard } from "../../contracts/safety";
-import { escapeText } from "../../slack/egress";
 import { SiteError } from "../../types";
-import { createScreen } from "../safety/safeguard";
 import { ADMIN_ID, CHANNEL, HELPER_ID, MEMBER_ID, fakeApp, fakeCtx, type FakeSite } from "../_testkit";
 import { createCatalog } from "./catalog";
-import { createCommandsModule, type CommandsOptions } from "./index";
+import { createCommandsModule } from "./index";
 
 type Sent = { text: string; response_type?: string };
 type App = ReturnType<typeof fakeApp>;
 
-// A safeguarding route that records the hit, and answers the person through the slash reply, as the real route does.
-function recordingSafeguard() {
-  const events: SafeguardEvent[] = [];
-  const safeguard: Safeguard = {
-    async handle(event) {
-      events.push(event);
-      await event.reply?.(escapeText("I can't help with that here. Please talk to a trusted adult."));
-    },
-  };
-  return { events, safeguard };
-}
-
 const FACT = "The help channel is for questions about the docs.";
 
-// The platform's fake site takes the overrides (serverFacts, serverFactsError, ...). withScreen false leaves the screen out.
-async function setup(site: Partial<FakeSite> = {}, withScreen = true, enabled = true) {
+// The platform's fake site takes the overrides (serverFacts, serverFactsError, ...).
+async function setup(site: Partial<FakeSite> = {}, enabled = true) {
   const app = fakeApp();
   const ctx = fakeCtx({ site, config: enabled ? { communityFactsEnabled: true } : {} });
-  const safeguard = recordingSafeguard();
-  const facts: CommandsOptions["facts"] = withScreen ? { screen: createScreen(), safeguard: safeguard.safeguard } : undefined;
-  await createCommandsModule(createCatalog(), { facts }).register(app, ctx);
-  return { app, ctx, safeguard };
+  await createCommandsModule(createCatalog()).register(app, ctx);
+  return { app, ctx };
 }
 
 async function run(app: App, text: string, user: string, name = "/loadout-fact"): Promise<Sent[]> {
@@ -53,7 +36,7 @@ const SAID_ADDED = /added|removed/i;
 
 describe("/loadout-fact: disabled", () => {
   test("by default replies privately for each subcommand without reading or changing the facts", async () => {
-    const { app, ctx } = await setup({}, true, false);
+    const { app, ctx } = await setup({}, false);
     for (const text of ["list", "add " + FACT, "remove f1"]) {
       expect(await run(app, text, ADMIN_ID)).toEqual([{ text: "Community facts are switched off.", response_type: "ephemeral" }]);
     }
@@ -62,14 +45,6 @@ describe("/loadout-fact: disabled", () => {
     expect(callsOf(ctx, "removeServerFact")).toBe(0);
   });
 
-  test("safeguarding still handles an eligible add while facts are disabled", async () => {
-    const { app, ctx, safeguard } = await setup({}, true, false);
-    const sent = await run(app, "add I want to kill myself", ADMIN_ID);
-    expect(safeguard.events).toHaveLength(1);
-    expect(sent[0]?.response_type).toBe("ephemeral");
-    expect(sent[0]?.text).toContain("trusted adult");
-    expect(callsOf(ctx, "addServerFact")).toBe(0);
-  });
 });
 
 describe("/loadout-fact: who may do what", () => {
@@ -128,16 +103,6 @@ describe("/loadout-fact: add", () => {
     expect(ctx.site.audits[0]).toMatchObject({ action: "fact_added", result: "denied", reason: "screened" });
   });
 
-  test("a safeguarding hit goes to the safeguarding route, answers privately, and stores nothing", async () => {
-    const { app, ctx, safeguard } = await setup();
-    const sent = await run(app, "add I want to kill myself", ADMIN_ID);
-    expect(safeguard.events).toHaveLength(1);
-    expect(safeguard.events[0]).toMatchObject({ userId: ADMIN_ID, channelId: CHANNEL, dm: false });
-    expect(sent.map((s) => s.text).join("\n")).toContain("trusted adult");
-    expect(sent.map((s) => s.text).join("\n")).not.toMatch(SAID_ADDED);
-    expect(callsOf(ctx, "addServerFact")).toBe(0);
-    expect(ctx.site.audits[0]).toMatchObject({ action: "fact_added", result: "denied", reason: "safeguard" });
-  });
 
   test("a full list is said to be full, and the add is not confirmed", async () => {
     const { app, ctx } = await setup({ serverFactsError: new SiteError("facts_full", 409) });
@@ -172,12 +137,6 @@ describe("/loadout-fact: add", () => {
     }
   });
 
-  test("with no screen wired in, adding is refused and the site is never asked", async () => {
-    const { app, ctx } = await setup({}, false);
-    const sent = await run(app, `add ${FACT}`, ADMIN_ID);
-    expect(sent[0]?.text).toContain("cannot be added here");
-    expect(callsOf(ctx, "addServerFact")).toBe(0);
-  });
 });
 
 describe("/loadout-fact: remove and list", () => {

@@ -1,17 +1,17 @@
-// Sample rows for the People pages (players, projects, reviewers, team, fulfillers), in Pixl's shapes (snake_case, string ids, a
-// handle where Pixl holds a Slack id). Built from the same invented data the rest of the reviewer site uses: the builders and
-// unfinished projects in lib/reviewer/people.ts, the team there, the fulfillers and orders in lib/reviewer/fulfilment.ts, and the
-// ships and verdicts in ./index.ts. Nothing here is a real person. The in-memory team changes the People actions make live in one
-// per-process store (empty again after a restart).
+// Sample rows for the People pages use Pixl's shapes. Staff samples are gated to local/sample mode; in production this module
+// refreshes the roster projection from Person, RoleGrant and AuditEvent records for the legacy synchronous page readers.
 import { PLAYERS, STAFF_PROJECTS, TEAM, type StaffProject } from "@/lib/reviewer/people";
 import { FULFILLERS, FULFILMENT_ORDERS, type FulfilmentStatus } from "@/lib/reviewer/fulfilment";
 import { shopItemById } from "@/lib/platform/shop";
 import { REVIEWERS } from "@/lib/platform/review";
 import { databaseConfigured, db } from "@/lib/platform/db";
-import { recordAudit } from "@/lib/platform/audit";
-import { emailForHandle, roleDelta, roleKeysForLog } from "./role-grants";
+import { checkReason, recordAudit } from "@/lib/platform/audit";
+import { ownerEmails } from "@/lib/platform/session";
+import { Prisma } from "@/lib/generated/prisma/client";
+import { emailForHandle, handleForEmail, roleDelta, roleKeysForLog, sampleStaffEnabled, toPixlPermissions } from "./role-grants";
 import type { AdminRow, JournalRow, ProjectRow, UserRow } from "../db";
 import { SECOND_PASS, REVIEW, NO_REVIEW, REVIEW_HARDWARE_ONLY, REVIEW_SOFTWARE_ONLY, EDIT_SUBMISSION, AI_DRAFT, FRAUD_REVIEW } from "../roles";
+import { STAFF_ROLES } from "@/lib/reviewer/access";
 import { JOURNALS, PROJECTS, ensureUser, iso, userIdFor } from "./index";
 
 const HOUR = 3_600_000;
@@ -176,7 +176,8 @@ export function addUnshippedProjects(): void {
 // ---- The team ----
 
 export interface TeamLogRow {
-  id: number;
+  id: number | string;
+  audit_id?: string;
   source: "audit" | "legacy";
   slack_id: string;
   // Stable person key (email) used by the access overlay; absent on seeded legacy rows.
@@ -271,72 +272,285 @@ function seedStore(): PeopleStore {
   };
 }
 
-export const peopleStore: PeopleStore = (root[KEY] ??= seedStore());
+function emptyStore(): PeopleStore {
+  return {
+    admins: new Map(),
+    helpers: new Map(),
+    fulfillers: new Map(),
+    log: [],
+    payout: { approvedPixels: 0, needsChangesPixels: 0, updatedBy: "", updatedAt: "" },
+    nextLogId: 0,
+  };
+}
 
-export const OWNER_IDS: readonly string[] = TEAM.filter((member) => member.roles.includes("owner")).map((member) => member.handle);
+export const peopleStore: PeopleStore = sampleStaffEnabled()
+  ? (root[KEY] ??= seedStore())
+  : (root[KEY] = emptyStore());
 
-// ---- Persisting a team change ----
-//
-// The Pixl-shaped roster above is the sample store. The viewer's real grants are the RoleGrant rows read by readViewer, and the
-// superadmin/impersonation gates resolve their access from those same rows. A change on the Admins page is written to both: the
-// in-memory log gives the viewer the change on their very next request, and this transaction makes it durable and auditable.
-// With no database configured (the sample-only development mode) this is a no-op and the in-memory store remains the whole story.
+export const OWNER_IDS: readonly string[] = [...new Set(ownerEmails().map(handleForEmail))];
+
+// ---- Database-authoritative team changes ----
 
 export const DEFAULT_TEAM_CHANGE_REASON = "Team role change from the Admins page.";
 
 export interface TeamRoleChange {
   personKey: string;
-  before: readonly string[];
-  after: readonly string[];
+  update: (permissions: readonly string[]) => readonly string[];
   actorId: string;
   reason?: string;
   action?: string;
 }
 
-// Resolves the key an action received (sample handle, email or person id) to the Person row, then applies only the changed grants
-// and the audit row in one transaction. Returns the person so the caller can key its overlay entry by the same stable email.
-export async function persistTeamRoleChange(input: TeamRoleChange): Promise<{ id: string; email: string } | null> {
-  const key = input.personKey.trim();
+export interface TeamRoleTarget {
+  id: string;
+  email: string;
+  displayName: string;
+  handle: string | null;
+  slackId: string | null;
+  permissions: string[];
+}
+
+export interface PersistedTeamRoleChange extends TeamRoleTarget {
+  before: string[];
+  after: string[];
+  auditId: string | null;
+}
+
+type TeamPerson = Pick<TeamRoleTarget, "id" | "email" | "displayName" | "handle" | "slackId">;
+type TeamTransaction = Prisma.TransactionClient;
+type TeamReader = Pick<TeamTransaction, "person" | "roleGrant">;
+
+function teamTarget(person: TeamPerson, roles: readonly string[]): TeamRoleTarget {
+  return { ...person, permissions: toPixlPermissions(roles) };
+}
+
+export async function readTeamRoleTarget(personKey: string): Promise<TeamRoleTarget | null> {
+  const key = personKey.trim();
   if (!databaseConfigured() || !key) return null;
-  const mappedEmail = emailForHandle(key);
-  const person = await db().person.findFirst({
-    where: {
-      OR: [
-        { id: key },
-        { email: key },
-        ...(mappedEmail ? [{ email: mappedEmail }] : []),
-        { handle: key },
-      ],
-    },
-    select: { id: true, email: true },
-  });
+  const person = await findPerson(db(), key);
   if (!person) return null;
+  const grants = await db().roleGrant.findMany({ where: { personId: person.id }, select: { role: true } });
+  return teamTarget(person, grants.map((grant) => grant.role));
+}
 
-  const delta = roleDelta(input.before, input.after);
-  if (delta.add.length === 0 && delta.remove.length === 0) return person;
+async function findPerson(tx: TeamReader, personKey: string): Promise<TeamPerson | null> {
+  const key = personKey.trim();
+  const select = { id: true, email: true, displayName: true, handle: true, slackId: true } as const;
+  const byId = await tx.person.findUnique({ where: { id: key }, select });
+  if (byId) return byId;
+  const byEmail = await tx.person.findUnique({ where: { email: key.toLowerCase() }, select });
+  if (byEmail) return byEmail;
+  const byHandle = await tx.person.findUnique({ where: { handle: key }, select });
+  if (byHandle) return byHandle;
+  const bySlackId = await tx.person.findUnique({ where: { slackId: key }, select });
+  if (bySlackId) return bySlackId;
+  const sampleEmail = emailForHandle(key);
+  return sampleEmail ? tx.person.findUnique({ where: { email: sampleEmail }, select }) : null;
+}
 
-  await db().$transaction(async (tx) => {
-    if (delta.remove.length > 0) {
-      await tx.roleGrant.deleteMany({ where: { personId: person.id, role: { in: delta.remove } } });
-    }
-    for (const role of delta.add) {
-      await tx.roleGrant.upsert({
-        where: { personId_role: { personId: person.id, role } },
-        create: { personId: person.id, role },
-        update: {},
-      });
-    }
-    await recordAudit(tx, {
+async function lockPerson(tx: TeamTransaction, personId: string): Promise<void> {
+  await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Person" WHERE "id" = ${personId} FOR UPDATE`);
+}
+
+async function currentPermissions(tx: TeamTransaction, personId: string): Promise<string[]> {
+  const grants = await tx.roleGrant.findMany({
+    where: { personId },
+    select: { role: true },
+    orderBy: { role: "asc" },
+  });
+  return toPixlPermissions(grants.map((grant) => grant.role));
+}
+
+async function writeGrantDelta(
+  tx: TeamTransaction,
+  personId: string,
+  delta: ReturnType<typeof roleDelta>,
+): Promise<void> {
+  if (delta.remove.length > 0) {
+    await tx.roleGrant.deleteMany({ where: { personId, role: { in: delta.remove } } });
+  }
+  for (const role of delta.add) {
+    await tx.roleGrant.upsert({
+      where: { personId_role: { personId, role } },
+      create: { personId, role },
+      update: {},
+    });
+  }
+}
+
+function auditRoles(permissions: readonly string[]): { roles: string[] } {
+  return { roles: roleKeysForLog(permissions).sort() };
+}
+
+function checkedTeamReason(reason: string | undefined): string {
+  const checked = checkReason(reason ?? "");
+  return checked.ok ? checked.reason : DEFAULT_TEAM_CHANGE_REASON;
+}
+
+async function applyPersistedTeamChange(tx: TeamTransaction, input: TeamRoleChange): Promise<PersistedTeamRoleChange | null> {
+  const person = await findPerson(tx, input.personKey);
+  if (!person) return null;
+  await lockPerson(tx, person.id);
+  const before = await currentPermissions(tx, person.id);
+  const after = toPixlPermissions(roleKeysForLog(input.update([...before])));
+  const delta = roleDelta(before, after);
+  let auditId: string | null = null;
+  if (delta.add.length > 0 || delta.remove.length > 0) {
+    await writeGrantDelta(tx, person.id, delta);
+    const event = await recordAudit(tx, {
       actorId: input.actorId,
       action: input.action ?? "team.role.change",
       targetType: "Person",
       targetId: person.id,
-      reason: input.reason?.trim() || DEFAULT_TEAM_CHANGE_REASON,
-      before: { roles: roleKeysForLog(input.before) },
-      after: { roles: roleKeysForLog(input.after) },
+      reason: checkedTeamReason(input.reason),
+      before: auditRoles(before),
+      after: auditRoles(after),
     });
+    auditId = event.id;
+  }
+  return { ...person, permissions: after, before, after, auditId };
+}
+
+// Every writer locks the target Person before reading grants, so competing workers serialize on the same row.
+export async function persistTeamRoleChange(input: TeamRoleChange): Promise<PersistedTeamRoleChange | null> {
+  if (!databaseConfigured() || !input.personKey.trim()) return null;
+  return db().$transaction((tx) => applyPersistedTeamChange(tx, input));
+}
+
+function auditPermissionList(value: Prisma.JsonValue | null): string[] {
+  if (!value || Array.isArray(value) || typeof value !== "object" || !("roles" in value)) return [];
+  const roles = value.roles;
+  return Array.isArray(roles) ? roles.filter((role): role is string => typeof role === "string") : [];
+}
+
+function reverseAuditedDelta(current: readonly string[], before: readonly string[], after: readonly string[]): string[] {
+  const delta = roleDelta(before, after);
+  const currentRoles = roleKeysForLog(current);
+  const restored = currentRoles.filter((role) => !delta.add.includes(role));
+  for (const role of delta.remove) if (!restored.includes(role)) restored.push(role);
+  return toPixlPermissions(restored);
+}
+
+async function applyPersistedUndo(tx: TeamTransaction, auditId: string, actorId: string): Promise<PersistedTeamRoleChange | null> {
+  const original = await tx.auditEvent.findUnique({ where: { id: auditId } });
+  if (!original || original.action !== "team.role.change" || original.targetType !== "Person") return null;
+  const person = await tx.person.findUnique({
+    where: { id: original.targetId },
+    select: { id: true, email: true, displayName: true, handle: true, slackId: true },
   });
-  return person;
+  if (!person) return null;
+  await lockPerson(tx, person.id);
+  const reason = `Undo team role change ${original.id}`;
+  const alreadyUndone = await tx.auditEvent.findFirst({
+    where: { action: "team.role.undo", targetType: "Person", targetId: person.id, reason },
+    select: { id: true },
+  });
+  if (alreadyUndone) return null;
+  const before = await currentPermissions(tx, person.id);
+  const after = reverseAuditedDelta(before, auditPermissionList(original.before), auditPermissionList(original.after));
+  const delta = roleDelta(before, after);
+  await writeGrantDelta(tx, person.id, delta);
+  const event = await recordAudit(tx, {
+    actorId,
+    action: "team.role.undo",
+    targetType: "Person",
+    targetId: person.id,
+    reason,
+    before: auditRoles(before),
+    after: auditRoles(after),
+  });
+  return { ...person, permissions: after, before, after, auditId: event.id };
+}
+
+export async function undoPersistedTeamRoleChange(auditId: string, actorId: string): Promise<PersistedTeamRoleChange | null> {
+  if (!databaseConfigured() || !auditId.trim()) return null;
+  return db().$transaction((tx) => applyPersistedUndo(tx, auditId, actorId));
+}
+
+function teamIdentifier(person: TeamPerson): string {
+  return person.handle ?? person.slackId ?? person.id;
+}
+
+function personCreatedAt(grants: readonly { grantedAt: Date }[], fallback: Date): string {
+  const first = grants.reduce<Date | null>((earliest, grant) => (!earliest || grant.grantedAt < earliest ? grant.grantedAt : earliest), null);
+  return (first ?? fallback).toISOString();
+}
+
+function sampleLogAction(before: readonly string[], after: readonly string[]): string {
+  if (before.length === 0 && after.length > 0) return "added";
+  if (before.length > 0 && after.length === 0) return "removed";
+  return "updated";
+}
+
+async function refreshDatabaseLog(): Promise<TeamLogRow[]> {
+  const events = await db().auditEvent.findMany({
+    where: { targetType: "Person", action: { in: ["team.role.change", "team.role.undo"] } },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    take: 100,
+  });
+  const ids = [...new Set(events.flatMap((event) => [event.targetId, event.actorId]))];
+  const persons = ids.length
+    ? await db().person.findMany({ where: { id: { in: ids } }, select: { id: true, email: true, displayName: true, handle: true, slackId: true } })
+    : [];
+  const byId = new Map(persons.map((person) => [person.id, person]));
+  return events.map((event) => {
+    const target = byId.get(event.targetId);
+    const actorPerson = byId.get(event.actorId);
+    const before = toPixlPermissions(auditPermissionList(event.before));
+    const after = toPixlPermissions(auditPermissionList(event.after));
+    return {
+      id: event.id,
+      audit_id: event.id,
+      source: "audit",
+      slack_id: target ? teamIdentifier(target) : event.targetId,
+      person_key: event.targetId,
+      name: target?.displayName ?? event.targetId,
+      action: event.action === "team.role.undo" ? "undo" : sampleLogAction(before, after),
+      before,
+      after,
+      actor: actorPerson?.displayName ?? event.actorId,
+      reason: event.reason,
+      created_at: event.createdAt.toISOString(),
+    };
+  });
+}
+
+export async function refreshTeamStoreFromDatabase(): Promise<void> {
+  if (sampleStaffEnabled() || !databaseConfigured()) return;
+  const owners = ownerEmails();
+  const members = await db().person.findMany({
+    where: {
+      OR: [
+        { roles: { some: { role: { in: [...STAFF_ROLES] } } } },
+        ...(owners.length ? [{ email: { in: owners } }] : []),
+      ],
+    },
+    include: { roles: { select: { role: true, grantedAt: true } } },
+    orderBy: { createdAt: "asc" },
+  });
+  const log = await refreshDatabaseLog();
+  const admins = new Map<string, AdminRow>();
+  const helpers = new Map<string, HelperRowSample>();
+  const fulfillers = new Map<string, HelperRowSample>();
+  for (const person of members) {
+    const key = teamIdentifier(person);
+    const permissions = toPixlPermissions(person.roles.map((grant) => grant.role));
+    const createdAt = personCreatedAt(person.roles, person.createdAt);
+    const adminPermissions = permissions.filter((permission) => permission !== "helper" && permission !== "fulfiller");
+    if (adminPermissions.length) {
+      admins.set(key, { slack_id: key, name: person.displayName, permissions: adminPermissions, added_by: "database", created_at: createdAt });
+    }
+    if (permissions.includes("helper")) helpers.set(key, { slack_user_id: key, created_at: createdAt });
+    if (permissions.includes("fulfiller")) fulfillers.set(key, { slack_user_id: key, created_at: createdAt });
+  }
+  peopleStore.admins.clear();
+  peopleStore.helpers.clear();
+  peopleStore.fulfillers.clear();
+  for (const [key, row] of admins) peopleStore.admins.set(key, row);
+  for (const [key, row] of helpers) peopleStore.helpers.set(key, row);
+  for (const [key, row] of fulfillers) peopleStore.fulfillers.set(key, row);
+  peopleStore.log.splice(0, peopleStore.log.length, ...log);
+  peopleStore.nextLogId = 0;
 }
 
 // ---- Fulfillers and their orders ----

@@ -1,5 +1,6 @@
-// Track progress and Ore for the Overview. Approved hours are not recorded yet, so every track starts at
-// "Not started" and Ore is zero. Each function is the one place to change when the ledger exists.
+// Per-person track progress derived from approved project time. Ore balances come from ledger-data.ts.
+
+import { trackXpFor } from "./review-rules";
 
 export const TRACKS = ["Tools", "Systems", "Compute", "Hardware"] as const;
 export type Track = (typeof TRACKS)[number];
@@ -8,11 +9,35 @@ export type Track = (typeof TRACKS)[number];
 // 10 per approved hour (owner, 14 Nov 2026), linear. Levels are still gated by approved hours, so the bar shows levels.
 export const LEVEL_CAP = 20;
 
-export type TrackProgress = { track: Track; level: number };
+export type ApprovedTrackProject = { track: string | null; approvedMinutes: number };
+export type TrackProgress = { track: Track; approvedMinutes: number; level: number; approved: number; pending: number; xp: number };
 
-// Level per track. Zero means no approved hours yet.
-export function trackProgress(): TrackProgress[] {
-  return TRACKS.map((track) => ({ track, level: 0 }));
+// Approved time is stored per project. XP uses the same approval rule as the ledger's review calculations.
+export function trackProgress(projects: readonly ApprovedTrackProject[] = []): TrackProgress[] {
+  const totals = new Map<Track, { minutes: number; xp: number }>();
+  for (const project of projects) {
+    const track = TRACKS.find((candidate) => candidate === project.track);
+    if (!track) continue;
+    const minutes = Number.isFinite(project.approvedMinutes) ? Math.max(0, project.approvedMinutes) : 0;
+    const current = totals.get(track) ?? { minutes: 0, xp: 0 };
+    totals.set(track, { minutes: current.minutes + minutes, xp: current.xp + trackXpFor(minutes) });
+  }
+  return TRACKS.map((track) => {
+    const total = totals.get(track) ?? { minutes: 0, xp: 0 };
+    const approvedHours = total.minutes / 60;
+    return {
+      track,
+      approvedMinutes: total.minutes,
+      level: levelForHours(approvedHours),
+      approved: Math.round(approvedHours * 100) / 100,
+      pending: 0,
+      xp: total.xp,
+    };
+  });
+}
+
+export function approvedHoursByTrack(progress: readonly TrackProgress[]): Record<Track, number> {
+  return Object.fromEntries(TRACKS.map((track) => [track, (progress.find((row) => row.track === track)?.approvedMinutes ?? 0) / 60])) as Record<Track, number>;
 }
 
 // Approved track hours needed for each level, LV.1 to LV.20. The whole curve was rescaled on 14 Nov 2026 so that LV.20 sits at
@@ -65,8 +90,7 @@ export function hoursForLevel(level: number): number {
   return level <= 0 ? 0 : LEVEL_HOURS[Math.min(level, LEVEL_CAP) - 1];
 }
 
-// Sample hours per track for the Overview and the track pages, until approved hours exist.
-// trackProgress() stays the real value and is still zero.
+// Legacy sample hours for the reviewer fulfilment preview. Participant pages must use trackProgress with database rows.
 const SAMPLE_HOURS: Record<Track, Hours> = {
   Tools: { approved: 58, pending: 6 },
   Systems: { approved: 14, pending: 0 },
@@ -76,15 +100,6 @@ const SAMPLE_HOURS: Record<Track, Hours> = {
 
 export function sampleTrackHours(track: Track): Hours {
   return SAMPLE_HOURS[track];
-}
-
-export function sampleTrackProgress(): TrackProgress[] {
-  return TRACKS.map((track) => ({ track, level: levelForHours(SAMPLE_HOURS[track].approved) }));
-}
-
-// Ore is global and spendable. Every approved hour earns 10 Ore (plans/02). None is approved yet.
-export function oreBalance(): number {
-  return 0;
 }
 
 // Depth is approved hours in metres: 1 M for every approved hour (owner decision, 31 Oct 2026). A project's depth is its

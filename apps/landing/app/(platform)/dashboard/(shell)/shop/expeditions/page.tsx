@@ -6,10 +6,11 @@ import { ExpeditionFilters } from "@/app/_components/platform/expeditions/Expedi
 import { ExpeditionPager } from "@/app/_components/platform/expeditions/ExpeditionPager";
 import { MissionCard } from "@/app/_components/platform/expeditions/MissionCard";
 import { Button } from "@/components/ui/Button";
+import { Callout } from "@/components/ui/Callout";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { viewerExpeditions } from "@/lib/platform/expedition-data";
-import { expeditionsHref, filterMissions, missionStatus, MISSIONS, pageMissions, parseExpeditionsQuery, sortByState, statusCounts } from "@/lib/platform/expeditions";
+import { expeditionsHref, expeditionsSamplePreviewOn, filterMissions, missionStatus, MISSIONS, pageMissions, parseExpeditionsQuery, sortByState, statusCounts } from "@/lib/platform/expeditions";
 import { TRACKS } from "@/lib/platform/progress";
 import { requireViewer } from "@/lib/platform/session";
 import { trackSlug } from "@/lib/platform/tracks";
@@ -24,6 +25,15 @@ const TRACK_OPTIONS = TRACKS.map((track) => ({ value: trackSlug(track), label: t
 // A builder equips an expedition on a project; submissions open with the release. The missions are a proposed fixture.
 export default async function ExpeditionsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const viewer = await requireViewer();
+  if (!expeditionsSamplePreviewOn()) {
+    return (
+      <>
+        <PageHeader title="Expeditions" />
+        <EmptyState>Expeditions are not open yet.</EmptyState>
+      </>
+    );
+  }
+
   const raw = await searchParams;
   const query = parseExpeditionsQuery(raw);
   if (raw.status !== undefined) redirect(expeditionsHref({ track: query.track }));
@@ -38,12 +48,15 @@ export default async function ExpeditionsPage({ searchParams }: { searchParams: 
   return (
     <>
       <PageHeader title="Expeditions" lead="Guided missions, one skill at a time. Equip one on a project and its hours count." />
+      <Callout tone="info" title="Sample preview">
+        <p>Mission details, rewards, and progress are examples, not live data.</p>
+      </Callout>
 
       <ExpeditionFilters q={query.q} track={query.track ? trackSlug(query.track) : ""} tracks={TRACK_OPTIONS} />
 
       <p className="ex-count" role="status">
         {total} {total === 1 ? "expedition" : "expeditions"}
-        {total > 0 ? `. ${counts["in-progress"]} in progress, ${counts.available} ready, ${counts.locked} locked, ${counts.done} done.` : "."}
+        {total > 0 ? ". " + counts["in-progress"] + " in progress, " + counts.available + " ready, " + counts.locked + " locked, " + counts.done + " done." : "."}
       </p>
 
       {total === 0 ? (

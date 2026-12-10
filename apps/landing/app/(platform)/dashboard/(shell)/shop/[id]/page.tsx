@@ -71,6 +71,10 @@ export default async function ShopItemPage({
         </Link>
       </div>
 
+      <Callout tone="warning" title="Provisional">
+        <p>Catalog details, price, level gates, and availability are draft values. Stock and fulfilment are not confirmed.</p>
+      </Callout>
+
       <div className="pf-shop-item">
         <div className="pf-shop-item-photo">
           <div className="pf-shop-frame">

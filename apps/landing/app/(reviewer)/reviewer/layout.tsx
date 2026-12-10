@@ -13,7 +13,7 @@ import { PREVIEW_COOKIE, readViewer, viewAsRoleKey } from "@/lib/platform/sessio
 import { PREVIEW_ACCOUNTS, localTestAccountsEnabled } from "@/lib/platform/local-accounts";
 import { isReviewHost } from "@/lib/reviewer/host";
 import { getAccess } from "@/reviewer-dash/lib/guard";
-import { sampleShipsOn } from "@/reviewer-dash/lib/real";
+import { reviewerSamplesOn } from "@/reviewer-dash/lib/sample/availability";
 import { countPendingByKind, countReviewTabs, getStaffSettings } from "@/reviewer-dash/lib/db";
 import TopNav from "@/reviewer-dash/app/_ui/TopNav";
 import Sidebar from "@/reviewer-dash/app/_ui/Sidebar";
@@ -129,8 +129,8 @@ export default async function ReviewerLayout({ children }: { children: React.Rea
                   current={viewAsCurrent}
                 />
               )}
-              {/* Only where sample records can exist (local test accounts, development). Each page's own data note still says where its data lives. */}
-              {sampleShipsOn() && <SampleDataInfo />}
+              {/* The page note and this control explain the reviewer sample-preview boundary. */}
+              {reviewerSamplesOn() && <SampleDataInfo />}
               <ThemeToggle />
               <Link href="/settings" className="hc-btn hc-btn-ghost hc-btn-sm hc-btn-icon" title="Settings" aria-label="Settings">
                 <Icon glyph="settings" size={20} />

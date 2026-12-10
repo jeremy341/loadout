@@ -1,6 +1,9 @@
 import { requirePage } from "@/reviewer-dash/lib/guard";
 import { listIdeas } from "@/reviewer-dash/lib/db";
 import { IdeaBanForm, IdeaUnbanForm } from "@/reviewer-dash/app/_components/Moderate";
+import { reviewerSamplesOn } from "@/reviewer-dash/lib/sample/availability";
+import NotAvailableYet from "@/reviewer-dash/app/_ui/NotAvailableYet";
+import DataNote from "@/reviewer-dash/app/_ui/DataNote";
 import {
   Badge,
   Card,
@@ -22,6 +25,9 @@ export default async function IdeasPage({
   searchParams: Promise<{ q?: string; error?: string }>;
 }) {
   await requirePage("owner");
+  if (process.env.NODE_ENV === "production" || !reviewerSamplesOn()) {
+    return <NotAvailableYet>Ideas are a local sample exercise; a live reader and safe moderation action are not available yet.</NotAvailableYet>;
+  }
   const { q, error } = await searchParams;
   const ideas = await listIdeas(q);
 
@@ -32,51 +38,32 @@ export default async function IdeasPage({
         count={ideas.length}
         description="Practise removing and restoring ideas on sample posts. Changes apply only to this list and send no notifications."
       />
+      <DataNote kind="sample">Idea posts and moderation changes stay in this server's sample list.</DataNote>
       <Flash error={error} />
-
       <div>
         <FilterBar q={q} placeholder="Search by title" />
-
         <Card padding="flush">
           <Table headers={["Title", "Author", "Status", "Posted", ""]}>
             {ideas.map((idea) => (
               <tr key={idea.id}>
                 <td className="max-w-80">
                   <div className="truncate font-bold">{idea.title}</div>
-                  {idea.body && (
-                    <div className="truncate text-xs">
-                      <Muted>{idea.body}</Muted>
-                    </div>
-                  )}
+                  {idea.body && <div className="truncate text-xs"><Muted>{idea.body}</Muted></div>}
                 </td>
-                <td>
-                  <TextLink href={`/players/${idea.user_id}`} className="font-bold">
-                    {idea.users?.real_name || idea.users?.display_name || idea.user_id}
-                  </TextLink>
-                </td>
+                <td><TextLink href={`/players/${idea.user_id}`} className="font-bold">{idea.users?.real_name || idea.users?.display_name || idea.user_id}</TextLink></td>
                 <td>
                   {idea.banned_at ? (
                     <div>
                       <Badge tone="danger">removed</Badge>
-                      <div className="mt-1 max-w-56 truncate text-xs">
-                        <Muted>
-                          {idea.ban_by}: {idea.ban_reason}
-                        </Muted>
-                      </div>
+                      <div className="mt-1 max-w-56 truncate text-xs"><Muted>{idea.ban_by}: {idea.ban_reason}</Muted></div>
                     </div>
-                  ) : (
-                    <Badge tone="success">visible</Badge>
-                  )}
+                  ) : <Badge tone="success">visible</Badge>}
                 </td>
-                <td className="text-sm">
-                  <Muted>{formatDate(idea.created_at)}</Muted>
-                </td>
+                <td className="text-sm"><Muted>{formatDate(idea.created_at)}</Muted></td>
                 <td>{idea.banned_at ? <IdeaUnbanForm ideaId={idea.id} /> : <IdeaBanForm ideaId={idea.id} />}</td>
               </tr>
             ))}
-            {ideas.length === 0 && (
-              <EmptyRow colSpan={5} title={q ? "No ideas match that search" : "No sample ideas"} icon="lightbulb" />
-            )}
+            {ideas.length === 0 && <EmptyRow colSpan={5} title={q ? "No ideas match that search" : "No sample ideas"} icon="lightbulb" />}
           </Table>
         </Card>
       </div>

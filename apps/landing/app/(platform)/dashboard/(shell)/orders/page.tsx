@@ -4,6 +4,7 @@ import { WishlistRow } from "@/app/_components/platform/expeditions/WishlistRow"
 import "@/app/_components/platform/expeditions.css";
 import "@/app/_components/platform/orders-live.css";
 import { Button } from "@/components/ui/Button";
+import { Callout } from "@/components/ui/Callout";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Tabs } from "@/components/ui/Tabs";
@@ -71,6 +72,9 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
           <h2 id="wishlist-heading" className="pf-sr">
             Your wishlist
           </h2>
+          <Callout tone="warning" title="Provisional">
+            <p>Wishlist prices use the draft catalog. Prices, level gates, availability, stock, and fulfilment are not confirmed.</p>
+          </Callout>
           <div className="ex-tools">
             {ordering ? (
               <p className="ex-closed" id="wishlist-note">

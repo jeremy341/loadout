@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { mediaWriteDeps, MediaConflict, storeJournalMedia } from "@/lib/platform/media-data";
 import { db } from "@/lib/platform/db";
+import { admissionRefusal } from "@/lib/platform/eligibility-gate";
 import { journalOpen } from "@/lib/platform/journal";
 import { MAX_PHOTOS_PER_ENTRY } from "@/lib/platform/journal-writer";
 import { MAX_MEDIA_PER_PROJECT, MAX_STAGED_PHOTOS_PER_PROJECT, parseMultipart, readCappedBody, UNDECIDED_ENTRY, UPLOAD_RATE } from "@/lib/platform/media-limits";
@@ -8,7 +9,7 @@ import { processImage, UploadError } from "@/lib/platform/media-store";
 import { mediaUrl } from "@/lib/platform/media-url";
 import { checkLimit, rateLimitHeaders } from "@/lib/platform/rate-limit-db";
 import { sameOrigin } from "@/lib/platform/same-origin";
-import { readViewer } from "@/lib/platform/session";
+import { canWriteAsViewer, readViewer } from "@/lib/platform/session";
 import { isMediaKind, MAX_UPLOAD_BYTES, uploadsEnabled } from "@/lib/platform/uploads";
 
 // POST /api/journal-media  (multipart: file, projectId, kind = photo | cover, entryId optional)
@@ -25,6 +26,9 @@ export async function POST(request: Request) {
   if (!uploadsEnabled()) return fail("Uploads are turned off.", 404);
   const viewer = await readViewer();
   if (!viewer) return fail("Sign in first.", 401);
+  const notAdmitted = await admissionRefusal(viewer);
+  if (notAdmitted) return fail(notAdmitted, 403);
+  if (!canWriteAsViewer(viewer)) return fail("Impersonated sessions are read-only.", 403);
 
   const limit = await checkLimit({ key: `journal-upload:${viewer.id}:minute`, ...UPLOAD_RATE });
   if (!limit.ok) return fail("Too many uploads. Wait a minute and try again.", 429, rateLimitHeaders(limit));

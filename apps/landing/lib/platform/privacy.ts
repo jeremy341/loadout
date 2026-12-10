@@ -1,38 +1,41 @@
 // Privacy rules for 13 to 18 year olds: the data export, the erasure request and the plan for what erasure removes. Pure: no
 // database. Every function has a bun test (privacy.test.ts). The reads and writes are in privacy-data.ts.
 //
-// Erasure does not run here. A request waits ERASURE_DELAY_DAYS so it can be cancelled, and the deletion job (later) acts on it.
-// planErasure says what that job will remove and what it keeps as ids only; the test checks both lists against prisma/schema.prisma.
+// The request delay is configurable; the registered job owns execution and stays disabled until explicitly enabled.
+// planErasure records which rows are removed, retained for accounting/moderation, and scrubbed before retention.
 //
 // API:
-//   ERASURE_DELAY_DAYS 7, EXPORT_FORMAT "loadout-export", EXPORT_VERSION 1
-//   ERASURE_REMOVED_MODELS    models whose rows go when the Person row is deleted (direct cascade)
-//   ERASURE_KEPT_MODELS       models that keep a person id as plain text (audit and moderation history): ids only
+//   ERASURE_DELAY_DAYS 14 by default, configurable via LOADOUT_ERASURE_GRACE_DAYS
+//   EXPORT_FORMAT "loadout-export", EXPORT_VERSION 1
+//   ERASURE_REMOVED_MODELS    user content and access rows removed when the request completes
+//   ERASURE_KEPT_MODELS       rows retained for accounting, moderation, audit or program history
+//   ERASURE_ANONYMIZED_MODELS retained rows whose identifying references or free text are scrubbed
 //   erasureScheduledFor(now) -> Date
 //   canRequestErasure(openStatuses) -> boolean           false when a request is already open
 //   canCancelErasure(status) -> boolean                  only an open request can be cancelled
-//   ERASURE_SLACK_ID_MODELS   bot models keyed by Person.slackId (no foreign key): removed by that id, not by the cascade
-//   planErasure(personId) -> { personId, removed, kept, removedBySlackId, revokesKeys }
+//   ERASURE_SLACK_ID_MODELS   bot export models keyed by Person.slackId (no foreign key)
+//   planErasure(personId) -> { personId, removed, kept, anonymized, removedBySlackId, revokesKeys }
 //   toExportJson(value) -> unknown                       Dates become ISO strings; undefined keys are dropped
 //   exportEnvelope(parts, now) -> object                 the top of the export bundle
 //   BUILDER_SHIP_FIELDS                                  the only review-payload fields a builder may see (a whitelist)
 //   REVIEWER_ONLY_SHIP_FIELDS                            desk fields that must never reach a builder (the test checks they are not whitelisted)
 //   redactShipForBuilder(ship) -> object                 drops every field that is not on the builder whitelist
 //   builderReviewNotes(ship, viewerId) -> { reviewNote, reviewReason } | {}   a builder sees only their own ship's notes
-export const ERASURE_DELAY_DAYS = 7;
+export const ERASURE_DELAY_DAYS = 14;
 export const EXPORT_FORMAT = "loadout-export";
 export const EXPORT_VERSION = 1;
 
 const DAY_MS = 86_400_000;
 
-// Direct cascades from Person in prisma/schema.prisma. Tables below these (ShopOrderLine, JournalMedia, ...) go with their parent.
+// Rows removed directly or as children of account-owned content. Media paths are removed before the transaction commits.
 export const ERASURE_REMOVED_MODELS: readonly string[] = Object.freeze([
   "ApiKey",
   "Block",
   "EventRsvp",
-  "Fulfiller",
   "Follow",
+  "FormSubmission",
   "HackatimeLink",
+  "HackatimeOAuthAttempt",
   "HackatimeProject",
   "HoursDay",
   "Impersonation",
@@ -40,7 +43,7 @@ export const ERASURE_REMOVED_MODELS: readonly string[] = Object.freeze([
   "IdeaCollabApplication",
   "IdeaVote",
   "JournalEntry",
-  "LedgerEntry",
+  "JournalMedia",
   "Notification",
   "NotificationPref",
   "PollVote",
@@ -49,43 +52,77 @@ export const ERASURE_REMOVED_MODELS: readonly string[] = Object.freeze([
   "ProjectCollaborator",
   "ProjectComment",
   "ProjectKudos",
+  "ProjectExpedition",
   "Referral",
-  "RequisitionUse",
+  "ReportViewer",
+  "RateLimitHit",
+  "FraudCheck",
   "RoleGrant",
   "Session",
-  "ShopOrder",
   "ShopSave",
   "ToolbeltBlock",
+  "ToolbeltUse",
 ]);
 
-// Plain person-id columns with no foreign key. They stay so that moderation and audit history still makes sense; a removed person
-// shows only as an id, and nothing else about them is kept in these rows beyond what the record needs.
+// Rows retained as pseudonymous history. The Person row is retained as a login-disabled tombstone so foreign keys in accounting
+// records remain valid; its identifying fields are replaced by synthetic values.
 export const ERASURE_KEPT_MODELS: readonly string[] = Object.freeze([
   "AgeException",
   "AuditEvent",
   "Ban",
   "BanProposal",
+  "Event",
+  "CustomOrder",
+  "CustomOrderAcceptance",
+  "CustomOrderEvent",
   "ErasureRequest",
-  "FormSubmission",
+  "Fulfiller",
   "FulfillmentCommitment",
   "GuidelinesAck",
+  "LedgerEntry",
   "ModAction",
   "News",
   "OrderStatusEvent",
+  "Person",
+  "Report",
   "ReviewPayout",
+  "RequisitionUse",
   "SelfReviewException",
-  // Help-desk tickets outlive the account. The erasure job clears authorSlackId, authorPersonId and the text of the person's tickets and messages.
+  "ShopOrder",
+  "ShopOrderLine",
+  "StatSnapshot",
   "Ticket",
+  "TicketMessage",
   "Violation",
 ]);
 
-// Models the Slack bot keeps about a person, keyed by their Slack id (Person.slackId) with no foreign key. The Person cascade does not
-// reach them, so the deletion job must remove them by that id before it deletes the Person row (lib/platform/bot/erasure-data.ts).
-export const ERASURE_SLACK_ID_MODELS: readonly string[] = Object.freeze(["BotMemoryConsent", "BotMemoryFact", "BotStyleOptOut"]);
+export const ERASURE_ANONYMIZED_MODELS: readonly string[] = Object.freeze([
+  "AgeException",
+  "AuditEvent",
+  "Ban",
+  "BanProposal",
+  "Event",
+  "ErasureRequest",
+  "Fulfiller",
+  "GuidelinesAck",
+  "LedgerEntry",
+  "ModAction",
+  "News",
+  "OrderStatusEvent",
+  "Person",
+  "Report",
+  "ReviewPayout",
+  "RequisitionUse",
+  "SelfReviewException",
+  "ShopOrder",
+  "StatSnapshot",
+  "Ticket",
+  "TicketMessage",
+  "Violation",
+]);
 
-export function erasureScheduledFor(now: Date): Date {
-  return new Date(now.getTime() + ERASURE_DELAY_DAYS * DAY_MS);
-}
+// Models exported as the person's Slack-keyed memory, kept outside the Person relation. The completion job deletes these by Slack id.
+export const ERASURE_SLACK_ID_MODELS: readonly string[] = Object.freeze(["BotMemoryConsent", "BotMemoryFact", "BotStyleOptOut"]);
 
 export function canRequestErasure(openStatuses: readonly string[]): boolean {
   return !openStatuses.includes("requested");
@@ -99,12 +136,42 @@ export type ErasurePlan = {
   personId: string;
   removed: readonly string[];
   kept: readonly string[];
+  anonymized: readonly string[];
   removedBySlackId: readonly string[];
   revokesKeys: true;
 };
 
 export function planErasure(personId: string): ErasurePlan {
-  return { personId, removed: ERASURE_REMOVED_MODELS, kept: ERASURE_KEPT_MODELS, removedBySlackId: ERASURE_SLACK_ID_MODELS, revokesKeys: true };
+  return {
+    personId,
+    removed: ERASURE_REMOVED_MODELS,
+    kept: ERASURE_KEPT_MODELS,
+    anonymized: ERASURE_ANONYMIZED_MODELS,
+    removedBySlackId: ERASURE_SLACK_ID_MODELS,
+    revokesKeys: true,
+  };
+}
+
+export function erasureGraceDays(env: Record<string, string | undefined> = process.env): number {
+  const raw = env.LOADOUT_ERASURE_GRACE_DAYS?.trim();
+  if (!raw || !/^\d+$/.test(raw)) return ERASURE_DELAY_DAYS;
+  const days = Number(raw);
+  return Number.isSafeInteger(days) && days > 0 ? days : ERASURE_DELAY_DAYS;
+}
+
+export function erasureScheduledFor(now: Date, graceDays = erasureGraceDays()): Date {
+  const days = Number.isSafeInteger(graceDays) && graceDays > 0 ? graceDays : ERASURE_DELAY_DAYS;
+  return new Date(now.getTime() + days * DAY_MS);
+}
+
+export function isErasureEligible(
+  request: { status: string; requestedAt: Date; scheduledFor: Date },
+  now: Date,
+  graceDays = erasureGraceDays(),
+): boolean {
+  return request.status === "requested"
+    && request.scheduledFor.getTime() <= now.getTime()
+    && erasureScheduledFor(request.requestedAt, graceDays).getTime() <= now.getTime();
 }
 
 // JSON cannot hold a Date or a bigint, and an undefined value is silently dropped by JSON.stringify anyway. This makes the shape

@@ -2,11 +2,12 @@ import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { notBlockedWith } from "@/lib/platform/blocks-data";
 import { db } from "@/lib/platform/db";
+import { admissionRefusal } from "@/lib/platform/eligibility-gate";
 import { deleteJournalMedia, mediaWriteDeps } from "@/lib/platform/media-data";
 import { readImage } from "@/lib/platform/media-store";
 import { sameOrigin } from "@/lib/platform/same-origin";
 import { createRateLimiter } from "@/lib/platform/rate-limit";
-import { readViewer } from "@/lib/platform/session";
+import { canWriteAsViewer, readViewer } from "@/lib/platform/session";
 import { IMAGE_MIME, type ImageType } from "@/lib/platform/uploads";
 
 // GET /api/journal-media/[id]     the image, for any signed in builder who is not blocked either way with the owner. A deleted file
@@ -57,6 +58,9 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
   if (!sameOrigin(request)) return NextResponse.json({ error: "That request did not come from this site." }, { status: 403 });
   const viewer = await readViewer();
   if (!viewer) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
+  const notAdmitted = await admissionRefusal(viewer);
+  if (notAdmitted) return NextResponse.json({ error: notAdmitted }, { status: 403 });
+  if (!canWriteAsViewer(viewer)) return NextResponse.json({ error: "Impersonated sessions are read-only." }, { status: 403 });
   const { id } = await params;
   const result = await deleteJournalMedia({ id, viewerId: viewer.id }, mediaWriteDeps());
   if (!result.ok) return NextResponse.json({ error: result.message }, { status: result.status });

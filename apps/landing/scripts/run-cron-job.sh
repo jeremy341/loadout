@@ -9,7 +9,7 @@ job="${1:?job name is required}"
 env_file="${2:?shared env file is required}"
 
 case "$job" in
-  hackatime-sync|stats-snapshot|queue-health|airbridge-preview|rate-limit-cleanup|session-cleanup) ;;
+  hackatime-sync|stats-snapshot|queue-health|airbridge-preview|rate-limit-cleanup|session-cleanup|fraud-precheck|fraud-robert-sync) ;;
   *) echo "unknown job: $job"; exit 2 ;;
 esac
 
@@ -20,6 +20,15 @@ set +a
 if [ -z "${CRON_SECRET:-}" ]; then
   echo "CRON_SECRET is not set in $env_file; the cron endpoint refuses every request"
   exit 2
+fi
+
+# Still call disabled jobs so their authenticated route records a JobRun row. Missing service configuration stays a successful skip.
+if [ "$job" = "fraud-precheck" ]; then
+  if [ "${LOADOUT_PRECHECK:-off}" = "off" ]; then echo "fraud-precheck precheck: skipped: not configured"; fi
+  if [ -z "${LOADOUT_FRAUDY_KEY:-}" ]; then echo "fraud-precheck fraudy: skipped: not configured"; fi
+fi
+if [ "$job" = "fraud-robert-sync" ] && { [ -z "${LOADOUT_TELESCREEN_URL:-}" ] || [ -z "${LOADOUT_TELESCREEN_KEY:-}" ]; }; then
+  echo "fraud-robert-sync: skipped: not configured"
 fi
 
 # --fail makes a 409 (the job is still running) or a 500 show up in the cron log.

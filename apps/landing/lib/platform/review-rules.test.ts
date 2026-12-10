@@ -45,7 +45,9 @@ describe("turnedNineteenSinceShipping", () => {
   it("flags a builder who was under 19 at shipping and is 19 now", () => {
     expect(turnedNineteenSinceShipping(t("2007-12-01"), t("2026-11-01"), now)).toBe(true);
   });
-  it("does not flag a builder still under 19, already 19 at shipping, or with no dates", () => {
+  it("does not flag a ship made before age 13 as an age-out", () => {
+    expect(turnedNineteenSinceShipping(t("2007-12-01"), t("2020-11-01"), now)).toBe(false);
+  });  it("does not flag a builder still under 19, already 19 at shipping, or with no dates", () => {
     expect(turnedNineteenSinceShipping(t("2008-12-01"), t("2026-11-01"), now)).toBe(false);
     expect(turnedNineteenSinceShipping(t("2007-01-01"), t("2026-11-01"), now)).toBe(false);
     expect(turnedNineteenSinceShipping(null, t("2026-11-01"), now)).toBe(false);

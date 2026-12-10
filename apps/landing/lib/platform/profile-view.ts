@@ -62,12 +62,14 @@ export function builderRedirect(viewerId: string, profileId: string, param: stri
 
 // The Track levels card on a profile (it takes the place of Stasis's Badges card): the four tracks in order with the level and the
 // approved hours of each. Levels and hours are public, so a visitor sees the same card.
-export type TrackLevelCard = { track: Track; level: number; approved: number; label: string };
+export type TrackLevelCard = { track: Track; level: number; approved: number; xp: number; label: string };
 
-export function trackLevelCards(hoursFor: (track: Track) => { approved: number }): TrackLevelCard[] {
+export function trackLevelCards(hoursFor: (track: Track) => { approved: number; xp: number }): TrackLevelCard[] {
   return TRACKS.map((track) => {
-    const approved = Math.max(0, hoursFor(track).approved);
+    const data = hoursFor(track);
+    const approved = Math.max(0, data.approved);
+    const xp = Math.max(0, data.xp);
     const level = levelForHours(approved);
-    return { track, level, approved, label: `LV.${level} of ${LEVEL_CAP}` };
+    return { track, level, approved, xp, label: `LV.${level} of ${LEVEL_CAP}` };
   });
 }

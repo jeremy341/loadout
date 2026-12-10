@@ -1,0 +1,112 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { createHash } from "node:crypto";
+import { decryptPII } from "@/reviewer-dash/lib/crypto";
+import { db } from "../db";
+import { manualRefresh, mapProjectNamesInTransaction, unlinkHackatime } from "./data";
+import { completeOAuthLink, consumeOAuthAttempt, startOAuthAttempt } from "./oauth-data";
+import { HACKATIME_CONSENT_VERSION } from "./oauth";
+
+const RUN = `oauth-${Date.now().toString(36)}`;
+const KEY = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
+const cryptoEnv = { LOADOUT_PII_KEY: KEY };
+let personId = "";
+let previousFlag: string | undefined;
+const now = new Date("2026-12-08T10:00:00.000Z");
+
+async function linkAs(hackatimeUserId: string, at: Date) {
+  const started = await startOAuthAttempt(personId, true, true, at);
+  if (!started.ok) throw new Error("OAuth attempt was not created");
+  const attemptRow = await db().hackatimeOAuthAttempt.findUnique({
+    where: { stateHash: createHash("sha256").update(started.state).digest("hex") },
+  });
+  if (!attemptRow) throw new Error("OAuth attempt was not persisted");
+  const consumed = await consumeOAuthAttempt(started.state, started.nonce, personId, at);
+  if (!consumed.ok) throw new Error("OAuth attempt was not consumed");
+  return completeOAuthLink({
+    attemptId: consumed.attempt.id,
+    personId,
+    hackatimeUserId,
+    tokens: { accessToken: `access-${hackatimeUserId}`, refreshToken: `refresh-${hackatimeUserId}`, expiresAt: null },
+    now: at,
+  }, cryptoEnv);
+}
+
+describe.skipIf(!process.env.DATABASE_URL)("Hackatime OAuth persistence", () => {
+  beforeAll(async () => {
+    previousFlag = process.env.HACKATIME_LINK_ENABLED;
+    process.env.HACKATIME_LINK_ENABLED = "on";
+    const person = await db().person.create({ data: { email: `${RUN}@example.test`, displayName: "OAuth test" } });
+    personId = person.id;
+  });
+
+  afterAll(async () => {
+    if (personId) {
+      await db().auditEvent.deleteMany({ where: { actorId: personId } });
+      await db().person.deleteMany({ where: { id: personId } });
+    }
+    if (previousFlag === undefined) delete process.env.HACKATIME_LINK_ENABLED;
+    else process.env.HACKATIME_LINK_ENABLED = previousFlag;
+  });
+
+  test("hashes and consumes consented attempts once, encrypts tokens, replaces relink data, and unlinks it", async () => {
+    const notConsented = await startOAuthAttempt(personId, false, false, now);
+    expect(notConsented).toEqual({ ok: false, code: "consent-required" });
+
+    const first = await startOAuthAttempt(personId, true, true, now);
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
+    const firstRow = await db().hackatimeOAuthAttempt.findUnique({
+      where: { stateHash: createHash("sha256").update(first.state).digest("hex") },
+    });
+    expect(firstRow?.stateHash).not.toBe(first.state);
+    expect(firstRow?.nonceHash).not.toBe(first.nonce);
+    expect(firstRow).toMatchObject({ consentedAt: now, consentVersion: HACKATIME_CONSENT_VERSION, pkceEnabled: true });
+    expect(await consumeOAuthAttempt(first.state, "wrong-nonce", personId, now)).toEqual({ ok: false, code: "invalid-state" });
+    const consumed = await consumeOAuthAttempt(first.state, first.nonce, personId, now);
+    expect(consumed.ok).toBe(true);
+    if (!consumed.ok) return;
+    expect(await consumeOAuthAttempt(first.state, first.nonce, personId, now)).toEqual({ ok: false, code: "invalid-state" });
+
+    const linked = await completeOAuthLink({
+      attemptId: consumed.attempt.id,
+      personId,
+      hackatimeUserId: "12345",
+      tokens: { accessToken: "access-secret", refreshToken: "refresh-secret", expiresAt: new Date("2026-12-08T11:00:00Z") },
+      now,
+    }, cryptoEnv);
+    expect(linked).toEqual({ ok: true, relinked: false });
+    const stored = await db().hackatimeLink.findUnique({ where: { personId } });
+    expect(stored?.accessTokenEncrypted).toStartWith("enc:v1:");
+    expect(stored?.accessTokenEncrypted).not.toContain("access-secret");
+    expect(decryptPII(stored?.accessTokenEncrypted, cryptoEnv)).toBe("access-secret");
+    expect(stored).toMatchObject({ hackatimeUserId: "12345", consentedAt: now, consentVersion: HACKATIME_CONSENT_VERSION });
+
+    const project = await db().project.create({ data: { ownerId: personId, title: "Mapped project", track: "Tools" }, select: { id: true } });
+    await db().hackatimeProject.create({ data: { personId, name: "old-name", totalSeconds: 3600 } });
+    await db().hoursDay.create({ data: { personId, hackatimeName: "old-name", day: new Date("2026-12-07T00:00:00Z"), seconds: 3600 } });
+    const mapped = await db().$transaction((tx) => mapProjectNamesInTransaction(tx, personId, ["old-name"], project.id));
+    expect(mapped).toEqual({ ok: true, mapped: 1 });
+    expect((await db().hackatimeProject.findFirst({ where: { personId, name: "old-name" } }))?.projectId).toBe(project.id);
+
+    const relinked = await linkAs("67890", new Date(now.getTime() + 1_000));
+    expect(relinked).toEqual({ ok: true, relinked: true });
+    expect(await db().hackatimeProject.count({ where: { personId } })).toBe(0);
+    expect(await db().hoursDay.count({ where: { personId } })).toBe(0);
+    await db().hackatimeLink.update({ where: { personId }, data: { lastSyncAt: now } });
+    expect(await manualRefresh(personId, new Date(now.getTime() + 60_000))).toMatchObject({ ok: false, code: "rate-limited" });
+
+    await unlinkHackatime(personId);
+    expect(await db().hackatimeLink.findUnique({ where: { personId } })).toBeNull();
+    expect(await db().hackatimeOAuthAttempt.count({ where: { personId } })).toBe(0);
+
+    await linkAs("24680", new Date(now.getTime() + 120_000));
+    const pending = await startOAuthAttempt(personId, true, false, new Date(now.getTime() + 180_000));
+    expect(pending.ok).toBe(true);
+    const erasedPersonId = personId;
+    await db().person.delete({ where: { id: erasedPersonId } });
+    personId = "";
+    expect(await db().hackatimeLink.findUnique({ where: { personId: erasedPersonId } })).toBeNull();
+    expect(await db().hackatimeOAuthAttempt.count({ where: { personId: erasedPersonId } })).toBe(0);
+    await db().auditEvent.deleteMany({ where: { actorId: erasedPersonId } });
+  });
+});

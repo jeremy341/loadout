@@ -155,6 +155,10 @@ Later the same day the owner decided to keep the features proposed in #189, swit
 - **Still cut.** General conversation, unprompted replies, the chat calculator, personal-fact learning, the Docs gap log and `/loadout-sources`, `/loadout-gaps` and `/loadout-me`. Ship submission and review stay on the platform.
 - **Policy.** No eligibility, Ore, level, discount or prize policy changes. Figures the bot states come from the published Docs.
 
+## Slack bot safeguarding removal — 8 December 2026
+
+The owner decided to remove the Slack bot's safeguarding screen completely, including lead alerts, private safeguarding replies, screening-only code, the `SAFEGUARD_LEAD_SLACK_IDS` requirement, and startup/configuration checks tied to it. The model gate no longer requires a safeguarding lead. Model features remain off by default. If any model feature is enabled for people aged 13–18, the owner accepts that the bot has no automated screening. This decision concerns the Slack bot and does not change LOADOUT's separate age, participant-support, or event-safety policies.
+
 ## Stardance behavior and test evidence
 
 - A countable Vote has four 1–9 values: originality, technicality, usability, and storytelling. Vote validation requires a reason of at least ten words, rejects self-votes, and enforces one voter per ship event. See app/models/vote.rb and test/models/vote_test.rb.

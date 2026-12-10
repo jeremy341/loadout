@@ -29,12 +29,14 @@ Separate public-site files:
 
 ## Participant platform: shell, navigation and foundation
 
+- [`impersonation-safety.md`](impersonation-safety.md): persistent staff-impersonation warning, read-only status, and end action.
 - [Participant workbench paper sheets](boxed-paper-ui.md) — owner decision, 3 December 2026.
 - [`projects-zine-layout.md`](projects-zine-layout.md): 3 December 2026: page structure and layout of the Projects area (list, project page and tabs, public view, track page, wizard, ship page, journal writer) on the zine classes.
 - [`zine-theme.md`](zine-theme.md): 3 December 2026 — the Field Zine theme: page background, type, ornaments and page recipes from the sponsor zine. The values are in [the theme document](../../docs/design/system/ui-theme.md). Lets page layout follow those recipes, which `boxed-paper-ui.md` did not.
 - [`m1-platform-shell.md`](m1-platform-shell.md): the M1 participant shell, builder overview and admin basics. Implemented on `feature/participant-platform-m1`. **Partly superseded:** the top-bar navigation is replaced by `redesign-phase-1-shell.md`, and the staff group moved to the reviewer site on 6 Nov 2026 (noted inside the brief). Track page and overview decisions in it still stand until a later brief changes them.
 - [`redesign-phase-1-shell.md`](redesign-phase-1-shell.md): the current shell spec. Left sidebar (a drawer on narrow screens), account panel and the one modal. Replaces the navigation in `m1-platform-shell.md`; owner changes after phase 1 are listed in the brief.
 - [`redesign-phase-2-wizard.md`](redesign-phase-2-wizard.md): the project creation wizard.
+- [`hackatime-link-consent.md`](hackatime-link-consent.md): the optional, consent-first Hackatime connection and project mapping states in the project wizard.
 - [`projects-empty-state.md`](projects-empty-state.md): 23 Nov 2026 — the zero-project page uses the full-size New project tile alone; the explanatory sentence is gone. Not reviewed by the owner.
 - [`wizard-focus-layout.md`](wizard-focus-layout.md): the 22 Nov 2026 focus route for the wizard: no shell, compact cards and the progress strip. The heading font is still Pixelify; the italic serif in the target needs owner approval. Not reviewed by the owner.
 - [`dashboard-minimal-pass.md`](dashboard-minimal-pass.md): the 18 Nov 2026 dashboard pass: fewer boxed buttons, calmer Ledger and Shop, raised small-text tiers. A later pass over the earlier participant briefs; where it differs on those points, it is the newer record.
@@ -53,11 +55,11 @@ Separate public-site files:
 - [`redesign-shop.md`](redesign-shop.md): the Shop as a parts counter. Read with the Shop part of `stardance-layout.md` and the Shop notes in `dashboard-minimal-pass.md`.
 - [`shop-hacker-items.md`](shop-hacker-items.md): catalog refresh (25 Nov 2026): new items, Apple pricing, replaced photos. Data and images only.
 - [`shop-paper-catalog.md`](shop-paper-catalog.md): compact Shop toolbar, paper category tabs, inline discounts and product-card hierarchy (3 December 2026).
-- [`earned-shop-values.md`](earned-shop-values.md): Shop prices, level locks, Requisition availability, affordability and wishlist values from persisted builder progress; no visual redesign.
 - [`ideas-board-refresh.md`](ideas-board-refresh.md): 29 Nov 2026 — the live Explore Ideas board, vote handling, search and sorting, submission flow, responsive layout and accessibility acceptance.
 
 ## Participant platform: Expeditions, Community, Events, Orders and placeholders
 
+- [`custom-orders.md`](custom-orders.md): scoped request, review, quote and acceptance flow; uses the existing Field Zine and reviewer desk systems.
 - [`expeditions.md`](expeditions.md): Expeditions, Events, Referrals and Orders (6 Nov 2026). **List and detail parts superseded** by `expeditions-redesign.md`; the Orders, Referrals and Events parts stay.
 - [`expeditions-redesign.md`](expeditions-redesign.md): the Expeditions list and detail pages (17 Nov 2026). Replaces those parts of `expeditions.md`.
 - [`community.md`](community.md): the read-only Community hub (news, goals, leaderboard, Era). Fixture-driven.
@@ -73,6 +75,7 @@ Read `reviewer-pixl-port.md` first for look, layout and page structure. The othe
 - [`reviewer-desk-parity.md`](reviewer-desk-parity.md): one track per project on the reviewer desk and the platform, and the Pixl review features the desk lacked, on sample data. Brief written 15 Nov 2026; not reviewed by the owner. Look and layout parts yield to `reviewer-pixl-port.md`.
 - [`reviewer-desk-staging-honesty.md`](reviewer-desk-staging-honesty.md): the 22 Nov 2026 staging pass on the reviewer desk and the Community pages: LOADOUT wording, Sample data and Not connected notes, palette fallback, keyboard shortcuts, a short approval celebration and clearer Community section dividers. Not reviewed by the owner.
 - [`reviewer-data-seams.md`](reviewer-data-seams.md): scoped 24 Nov 2026 data-provenance brief for the reviewer moderation and fulfillment pages; preserves the existing UI while clarifying the live-order/staging-field boundary.
+- [`reviewer-evidence-real-data.md`](reviewer-evidence-real-data.md): 8 Dec 2026 evidence provenance for Hackatime and Lapse on review, project, and player details.
 - [`reviewer-egg-restyle.md`](reviewer-egg-restyle.md): egg look with Pixl layout (16 Nov 2026). **Historical:** superseded the same day by Pixl's own design; see the "Superseded" section inside it.
 - [`reviewer-queues-v2.md`](reviewer-queues-v2.md) records the reviewer worklists, history and settings tools.
 - [`reviewer-roles.md`](reviewer-roles.md): the role levels ported from Pixl and how they gate each page. The rules live in code and tests.
@@ -108,7 +111,17 @@ Read `reviewer-pixl-port.md` first for look, layout and page structure. The othe
 | `workbench-discover.md` | the Explore, Ideas, Community and Review Queue parts of earlier participant briefs (`community.md`, `stardance-layout.md`, `dashboard-minimal-pass.md`) | 27 Nov 2026 workbench stage: discover pages on the shared primitives; Community hub is a card grid |
 | `workbench-projects.md` | the Projects list, owner project page (Journal, Toolbelt, Settings), project cards, stage strip, track pages and level strip in `projects-empty-state.md`, `project-column` and the earlier participant briefs | 27 Nov 2026 workbench stage 4 (projects): primitives, one feature stylesheet each, the Now line (P2a), the first-empty Projects state |
 | `workbench-flows.md` | the lock-in sweep and hatching in the wizard, Ship as a project tab dialog, the journal writer and sign-in inside or beside the shell | 27 Nov 2026 workbench stage P1c and P1d; focus-shell tasks with a back control, one primary action and field errors |
+| `hca-sign-in-hardening.md` | Hack Club Auth sign-in availability and callback error states | 8 Dec 2026 scoped implementation brief; preserves the existing focus frame and shared primitives |
 | `review-queue-pixl.md` | the quiet pipeline summary under the Review Queue search | 29 Nov 2026 pipeline panel after Pixl's queue page |
 
+## Lapse recording gate
+
+- [`lapse-recording-gate.md`](lapse-recording-gate.md): Hardware journal recording management, the ship requirement, and reviewer-only links (8 Dec 2026).
+
 The design system ([`docs/design/system/design-system.md`](../../docs/design/system/design-system.md)) and the asset catalog ([`docs/design/asset-catalog.md`](../../docs/design/asset-catalog.md)) remain the current visual references.
+- [`pilot-admission-state.md`](pilot-admission-state.md): scoped Account eligibility and participant-write admission state; preserves the existing Field Zine layout.
 - [`zine-shop-account.md`](zine-shop-account.md): 3 December 2026: page structure and layout of the Shop, orders, expeditions and account pages (ledger, profile, settings, notifications, referrals) on the zine classes.
+- [`participant-release-data.md`](participant-release-data.md): production data honesty for profile progress, track pages, Community previews, and the provisional Shop catalog.
+- [`era-points-and-expeditions-honesty.md`](era-points-and-expeditions-honesty.md): current Era points from approved project rows and production sample-data honesty (8 Dec 2026).
+
+- [Reviewer production data seams](reviewer-production-data-seams.md): 8 Dec 2026 — live reviewer records stay database-backed; sample-only screens and mutations are explicitly gated.

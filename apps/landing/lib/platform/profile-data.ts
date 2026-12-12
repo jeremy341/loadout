@@ -31,6 +31,7 @@ export type ProfileProjectRow = {
   track: string | null;
   status: string;
   pinned: boolean;
+  approvedMinutes: number;
   repoUrl: string | null;
   demoUrl: string | null;
   createdAt: Date;
@@ -125,7 +126,7 @@ export async function listProfileProjects(personId: string, mode: "own" | "publi
     orderBy: { createdAt: "desc" },
     select: {
       id: true, title: true, description: true, track: true, status: true, pinned: true,
-      repoUrl: true, demoUrl: true, createdAt: true,
+      repoUrl: true, demoUrl: true, createdAt: true, approvedMinutes: true,
     },
   });
   const chosen = selectProfileProjects(projects, mode);

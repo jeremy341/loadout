@@ -14,6 +14,9 @@ import {
 
 const ATTEMPT_TTL_MS = 10 * 60_000;
 const TOKEN_REFRESH_MARGIN_MS = 30_000;
+// The transaction that holds the refresh lock also waits for it, and each refresh ahead of this one may take the token request's own
+// 10 second limit. Being cut off after the provider has rotated the tokens would lose them, so this leaves room for a few in a row.
+const REFRESH_TRANSACTION_TIMEOUT_MS = 60_000;
 type Env = Record<string, string | undefined>;
 
 export type StartAttemptResult =
@@ -197,39 +200,70 @@ export async function hackatimePanelData(personId: string): Promise<HackatimePan
   };
 }
 
+type SyncTokens = {
+  accessTokenEncrypted: string | null;
+  refreshTokenEncrypted: string | null;
+  tokenExpiresAt: Date | null;
+};
+
+function tokenExpired(expiresAt: Date | null, now: Date): boolean {
+  return expiresAt !== null && expiresAt.getTime() <= now.getTime() + TOKEN_REFRESH_MARGIN_MS;
+}
+
+// The access token for one sync. An expired token is refreshed under a per-person lock held until the new tokens are stored. Refresh
+// tokens rotate, so two refreshes from the same stored token cannot both succeed: the second would be refused and recorded as a failed
+// sync even though the first had just stored good tokens. A refresh that waited for the lock reads the stored tokens again and uses
+// them when they came from the same account and are still valid.
 export async function accessTokenForSync(
-  input: {
-    personId: string;
-    accessTokenEncrypted: string | null;
-    refreshTokenEncrypted: string | null;
-    tokenExpiresAt: Date | null;
-  },
+  input: SyncTokens & { personId: string; hackatimeUserId: string },
   now: Date,
 ): Promise<string | undefined> {
   if (!input.accessTokenEncrypted) return undefined;
   const access = decryptPIIWithRotation(input.accessTokenEncrypted);
   const refresh = decryptPIIWithRotation(input.refreshTokenEncrypted);
-  const expired = input.tokenExpiresAt !== null && input.tokenExpiresAt.getTime() <= now.getTime() + TOKEN_REFRESH_MARGIN_MS;
-  if (!expired) {
+  if (!tokenExpired(input.tokenExpiresAt, now)) {
     await rewriteRotatedTokens(input, access.reencryptedValue, refresh.reencryptedValue);
     return access.value;
   }
   if (!refresh.value) throw new HackatimeApiError("unauthorized");
   const config = hackatimeOAuthConfig();
   if (!config) throw new HackatimeApiError("unauthorized");
-  const result = await refreshAccessToken(config, refresh.value, { now });
-  if (!result.ok) throw new HackatimeApiError(result.code);
-  const nextRefresh = result.value.refreshToken ?? refresh.value;
-  await db().hackatimeLink.update({
-    where: { personId: input.personId },
-    data: {
-      accessTokenEncrypted: encryptPII(result.value.accessToken),
-      refreshTokenEncrypted: encryptPII(nextRefresh),
-      tokenExpiresAt: result.value.expiresAt,
-      lastError: null,
-    },
-  });
-  return result.value.accessToken;
+
+  // The provider call runs inside the transaction, so the lock covers it.
+  return db().$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`hackatime-refresh:${input.personId}`}))`;
+    const stored = await tx.hackatimeLink.findUnique({
+      where: { personId: input.personId },
+      select: { hackatimeUserId: true, accessTokenEncrypted: true, refreshTokenEncrypted: true, tokenExpiresAt: true },
+    });
+    const rotated = stored?.hackatimeUserId === input.hackatimeUserId && stored.refreshTokenEncrypted !== input.refreshTokenEncrypted;
+    const source: SyncTokens = rotated && stored ? stored : input;
+    if (rotated && !tokenExpired(source.tokenExpiresAt, now)) {
+      const token = decryptPIIWithRotation(source.accessTokenEncrypted).value;
+      if (token) return token;
+    }
+    const current = decryptPIIWithRotation(source.refreshTokenEncrypted).value;
+    if (!current) throw new HackatimeApiError("unauthorized");
+
+    const result = await refreshAccessToken(config, current, { now });
+    if (!result.ok) throw new HackatimeApiError(result.code);
+    const nextRefresh = result.value.refreshToken ?? current;
+    // Written only over the tokens this refresh started from: a relink that lands mid-refresh has stored the new account's own.
+    await tx.hackatimeLink.updateMany({
+      where: {
+        personId: input.personId,
+        accessTokenEncrypted: source.accessTokenEncrypted,
+        refreshTokenEncrypted: source.refreshTokenEncrypted,
+      },
+      data: {
+        accessTokenEncrypted: encryptPII(result.value.accessToken),
+        refreshTokenEncrypted: encryptPII(nextRefresh),
+        tokenExpiresAt: result.value.expiresAt,
+        lastError: null,
+      },
+    });
+    return result.value.accessToken;
+  }, { timeout: REFRESH_TRANSACTION_TIMEOUT_MS });
 }
 
 async function rewriteRotatedTokens(

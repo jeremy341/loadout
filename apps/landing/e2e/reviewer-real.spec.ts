@@ -1,6 +1,7 @@
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { actAs, REVIEW_BASE, type PreviewRole } from "./reviewer-helpers";
-import { addJournalEntryViaPage, createProjectViaWizard, openProjectTab, saveProjectSettings, submitFromShipPage } from "./new-project-helper";
+import { addJournalEntryViaPage, createProjectViaWizard, saveProjectSettings, submitFromShipPage } from "./new-project-helper";
+import { removeOwnedTestProjects } from "./test-data";
 import {
   signWebhook,
   WEBHOOK_SIGNATURE_HEADER,
@@ -12,15 +13,23 @@ const WEBHOOK_SECRET = "loadout-test-webhook-secret-123456";
 
 // The review desk against the database (lib/platform/review-actions.ts). A builder ships a project through the builder pages, a first
 // reviewer and a final reviewer (the local test accounts) work it on the review host, and the builder sees the result.
-// The test creates its own projects and deletes them through the builder pages at the end. The seeded accounts are untouched.
+// The test creates its own projects; the afterEach hook removes them from the database, because an approved or submitted project cannot be deleted from the UI. The seeded accounts are untouched.
 // Screenshots go to LOADOUT_SHOTS (default: the temp folder) as reviewer-*.png.
 const STAFF_MODE = process.env.LOADOUT_E2E_STAFF === "true";
 const SHOTS = process.env.LOADOUT_SHOTS ?? "C:/Users/jerem/AppData/Local/Temp/loadout-shots";
+const createdTestProjects: string[] = [];
 test.describe.configure({ mode: "serial" });
 test.setTimeout(240_000);
 const log = (message: string) => console.log(`[desk ${new Date().toISOString().slice(11, 19)}] ${message}`);
 
+test.afterEach(async () => {
+  const titles = [...createdTestProjects];
+  await removeOwnedTestProjects(titles);
+  createdTestProjects.length = 0;
+});
+
 async function createProject(page: Page, name: string) {
+  createdTestProjects.push(name);
   await createProjectViaWizard(page, name);
 }
 
@@ -42,15 +51,6 @@ async function shipProject(page: Page, name: string) {
   await submitFromShipPage(page);
   await expect(page.locator("#ship").getByText("Submitted.", { exact: false })).toBeVisible({ timeout: 15000 });
   log("submitted");
-}
-
-async function deleteProject(page: Page, name: string) {
-  await page.keyboard.press("Escape");
-  await openProjectTab(page, "settings");
-  await page.getByRole("button", { name: "Delete project..." }).click();
-  await page.getByLabel(/to confirm/).fill(name);
-  await page.getByRole("button", { name: "Permanently delete project" }).click();
-  await expect(page).toHaveURL(/\/dashboard\/projects$/, { timeout: 15000 });
 }
 
 async function staffPage(browser: Browser, role: PreviewRole): Promise<{ context: BrowserContext; page: Page }> {
@@ -199,8 +199,6 @@ test.describe("the review desk against the database", () => {
     } finally {
       await first.context.close();
       await final.context.close();
-      await page.goto(`${projectUrl}?tab=ship`);
-      await deleteProject(page, name).catch(() => undefined);
     }
   });
 
@@ -255,8 +253,6 @@ test.describe("the review desk against the database", () => {
     } finally {
       await first.context.close();
       await final.context.close();
-      await page.goto(`${projectUrl}?tab=ship`);
-      await deleteProject(page, name).catch(() => undefined);
     }
   });
 });

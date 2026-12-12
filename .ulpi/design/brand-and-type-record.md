@@ -213,6 +213,8 @@ Loaded for this change: `frontend-design-ui-ux` (this brief), `frontend-design`,
 4. The patch script, run on the unmodified font, reproduces the committed font byte for byte.
 5. The whole browser suite passes unchanged.
 
+Follow-up, 10 Dec 2026: the same script now also empties the font's f ligatures (fi, fl, ff, ffi, ffl), whose joined shapes did not read. See [`ui-leftovers.md`](ui-leftovers.md).
+
 
 ## Final pixel icon integration
 

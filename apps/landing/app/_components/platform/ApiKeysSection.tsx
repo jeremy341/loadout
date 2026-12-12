@@ -133,11 +133,8 @@ function CreateForm({ scopes, full, onCreated }: { scopes: ScopeInfo[]; full: bo
             key={s.scope}
             checked={picked.includes(s.scope)}
             onChange={(event) => setPicked((now) => (event.target.checked ? [...now, s.scope] : now.filter((x) => x !== s.scope)))}
-            label={
-              <>
-                <strong>{s.label}</strong> <span className="sa-meaning">{s.meaning}</span>
-              </>
-            }
+            label={<strong>{s.label}</strong>}
+            hint={s.meaning}
           />
         ))}
         <InlineError id={scopesErrorId}>{at("scopes")}</InlineError>

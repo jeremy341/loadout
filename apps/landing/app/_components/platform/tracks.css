@@ -8,6 +8,8 @@
 .pf .pf-lvstrip { margin: var(--pf-space-5) 0 0; padding: var(--pf-space-5); }
 .pf .pf-strip-top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--pf-space-4) var(--pf-space-7); }
 .pf .pf-strip-level { display: grid; flex: 1 1 320px; max-width: 560px; gap: var(--pf-space-3); min-width: 0; }
+/* The track's zine drawing names the sheet; it sits on the stamp's baseline and wraps above it when the column is narrow. */
+.pf .pf-strip-stamp { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--pf-space-2) var(--pf-space-4); min-width: 0; }
 .pf .pf-strip-n { margin: 0; color: var(--tk-ink); font: 400 clamp(3.5em, 8vw, 5.5em)/0.9 var(--pf-font-wordmark); }
 .pf .pf-strip-bar { display: grid; gap: var(--pf-space-2); }
 .pf .pf-strip-next { color: var(--pf-fg); font: 500 var(--pf-text-14) var(--pf-font-ui); }
@@ -52,7 +54,7 @@
   .pf .pf-strip-off { justify-items: start; text-align: left; }
   /* Two rows of ten: a cell is about 30px wide, a real touch size, instead of twenty slivers. */
   .pf .pf-strip-cells { grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 6px 3px; }
-  .pf .pf-strip-cell { height: 40px; }
+  .pf .pf-strip-cell { height: var(--pf-control); }
   .pf .pf-strip-num { font-size: var(--pf-text-12); }
   .pf .pf-strip-tip[data-edge] { left: 50%; right: auto; transform: translateX(-50%); }
   .pf .pf-strip-tip[data-edge-m="start"] { left: 0; transform: none; }

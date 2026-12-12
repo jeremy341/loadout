@@ -1,0 +1,2 @@
+/* Pixel art: no smoothing, and a square that global image rules cannot stretch. */
+.pf .pf-px { display: block; flex: none; width: var(--pf-px, 32px); height: var(--pf-px, 32px); max-width: none; image-rendering: pixelated; }

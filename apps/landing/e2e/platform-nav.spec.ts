@@ -181,30 +181,33 @@ for (const path of ["/dashboard/projects", "/dashboard/shop", "/dashboard/settin
     await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible({ timeout: 30000 });
     const scroll = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(scroll).toBeLessThanOrEqual(0);
-    // The focus page keeps its own Display button; the shell has none.
-    const inDrawer = path !== "/dashboard/projects/new";
-    if (inDrawer) {
+    // The shell keeps its drawer. The new-project room has no Display button, only its own Close, and it scrolls inside itself.
+    await expect(page.getByRole("button", { name: "Display" })).toHaveCount(0);
+    if (path !== "/dashboard/projects/new") {
       await expect(page.getByRole("button", { name: "Menu" })).toBeVisible();
     } else {
-      await expect(page.getByRole("button", { name: "Display" })).toBeVisible();
+      await expect(page.getByRole("link", { name: "Close" })).toBeVisible();
+      expect(await page.locator(".pf-wiz-scroll").evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
     }
   });
 }
 
-test("the wizard has a Display button and no gutter for an edge tab", async ({ page }) => {
+test("the wizard has a Close X a keyboard reaches first, no Display button and no gutter for an edge tab", async ({ page }) => {
   await setup(page, 390, 800);
   await page.goto("/dashboard/projects/new");
-  await expect(page.getByRole("heading", { level: 1, name: "What kind of project is it?" })).toBeVisible({ timeout: 30000 });
+  await expect(page.getByRole("heading", { level: 1, name: "Which track is it?" })).toBeVisible({ timeout: 30000 });
   await expect(page.locator(".a11y-tab, .a11y-shortcut")).toHaveCount(0);
-  const display = page.getByRole("button", { name: "Display" });
-  await expect(display).toBeEnabled({ timeout: 30000 });
-  await display.focus();
-  await page.keyboard.press("Enter");
-  const dialog = page.getByRole("dialog", { name: "Accessibility settings" });
-  await expect(dialog).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(dialog).toBeHidden();
-  await expect(display).toBeFocused();
+  await expect(page.getByRole("button", { name: "Display" })).toHaveCount(0);
   const column = await page.locator(".pf-focus-card").boundingBox();
-  expect(column && column.width).toBeGreaterThanOrEqual(390 - 32 - 1);
+  expect(column && Math.round(column.width)).toBe(390);
+  const close = page.getByRole("link", { name: "Close" });
+  const box = await close.boundingBox();
+  expect(box && box.width >= 44 && box.height >= 44).toBe(true);
+  // The skip link, then the X. Nothing is typed yet, so Enter leaves at once.
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(close).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/dashboard\/projects$/, { timeout: 15000 });
 });

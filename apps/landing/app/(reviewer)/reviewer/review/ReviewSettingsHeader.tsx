@@ -11,9 +11,11 @@ const tools = [
 export function ReviewSettingsHeader({
   active,
   description,
+  readOnlyNote = true,
 }: {
   active: typeof tools[number][0];
   description: string;
+  readOnlyNote?: boolean;
 }) {
   return (
     <div>
@@ -25,7 +27,9 @@ export function ReviewSettingsHeader({
           </Link>
         ))}
       </nav>
-      <p className="hc-caption mt-3 text-sm">{description} Controls on this page are read-only during staging.</p>
+      <p className="hc-caption mt-3 text-sm">
+        {description}{readOnlyNote && " Controls on this page are read-only during staging."}
+      </p>
     </div>
   );
 }

@@ -9,7 +9,7 @@
 //   checkOpenIdeaLimit(openCount) -> { ok: true } | { ok: false, message }
 //   checkVoteValue(raw) -> { ok: true, value: 1 | -1 } | { ok: false, message }
 //   canVote({ viewerId, idea }) -> { ok: true } | { ok: false, code: "own-idea" }
-//   ideaScore(values) -> number                  the sum of the votes, each clamped to -1 or 1
+//   voteTotalsOf(up, down) -> totals             score is up minus down
 //   rankIdeas(ideas) -> ideas                    a sorted copy: score high to low, then newest first, then id
 //   canApply({ viewerId, idea, alreadyApplied }) -> { ok: true } | { ok: false, code, message }
 //       code: "own-idea" | "not-open" | "already-applied". Applications need an open idea.
@@ -108,19 +108,10 @@ export function canVote({ viewerId, idea }: { viewerId: string; idea: { authorId
   return idea.authorId === viewerId ? { ok: false, code: "own-idea", message: "You cannot vote on your own idea." } : { ok: true };
 }
 
-export function ideaScore(values: readonly number[]): number {
-  return ideaVoteTotals(values).score;
-}
-
 export type IdeaVoteTotals = { score: number; up: number; down: number; count: number };
 
-export function ideaVoteTotals(values: readonly number[]): IdeaVoteTotals {
-  let up = 0;
-  let down = 0;
-  for (const value of values) {
-    if (value > 0) up += 1;
-    else if (value < 0) down += 1;
-  }
+// Totals from counts already grouped by the database.
+export function voteTotalsOf(up: number, down: number): IdeaVoteTotals {
   return { score: up - down, up, down, count: up + down };
 }
 

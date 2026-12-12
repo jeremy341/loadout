@@ -15,7 +15,6 @@
 @media (min-width: 640px) {
   .pf .sa-display { grid-template-columns: auto minmax(0, 1fr); }
   .pf .sa-display > .pf-z-icon { grid-row: span 3; }
-  .pf .sa-account .ui-data-row, .pf .sa-account .ui-data-row:not(:has(.ui-data-action)) { grid-template-columns: 8rem minmax(0, 1fr) auto; }
 }
 @media (min-width: 1100px) {
   .pf .sa-split { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
@@ -46,7 +45,8 @@
 .pf .sa-key { padding: var(--pf-space-3); }
 .pf .sa-key:nth-child(odd) { background: var(--pf-paper-sunk); }
 .pf .sa-key-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-1) var(--pf-space-4); }
-.pf .sa-key-name { font-weight: 600; }
+.pf .sa-key-head > * { min-width: 0; max-width: 100%; }
+.pf .sa-key-name { font-weight: 600; overflow-wrap: anywhere; }
 .pf .sa-key-prefix { font: 400 var(--pf-text-14) var(--pf-font-mono); color: var(--pf-mut); }
 .pf .sa-key-tag { color: var(--pf-mut); font: 500 var(--pf-text-14) var(--pf-font-ui); }
 .pf .sa-key-head .ui-btn { margin-left: auto; }
@@ -64,8 +64,10 @@
 /* ---- Create a key ---- */
 .pf .sa-fieldset { margin: 0 0 var(--pf-space-4); padding: 0; border: 0; min-width: 0; }
 .pf .sa-fieldset legend { padding: 0; margin-bottom: var(--pf-space-1); font-weight: 600; }
-.pf .sa-fieldset .ui-choice { margin: 0; }
-.pf .sa-meaning { color: var(--pf-mut); }
+/* Each scope is its name on the checkbox's line and what it reads as a hint under the name, so a narrow screen wraps the hint
+   instead of the whole row. */
+.pf .sa-fieldset .ui-choice { gap: 0; margin: 0 0 var(--pf-space-2); }
+.pf .sa-fieldset .ui-choice-hint { margin: 0; }
 .pf .sa-expiry { margin: 0 0 var(--pf-space-4); }
 .pf .sa-expiry .ui-field-label { margin: 0 0 var(--pf-space-1); }
 .pf .sa-form .sa-row { margin-top: var(--pf-space-3); }
@@ -74,4 +76,22 @@
 .pf .sa-form .sa-sub { color: var(--pf-paper-title); font: 700 var(--pf-text-18)/1.3 var(--pf-font-display); margin-bottom: var(--pf-space-3); }
 .pf .sa-account .ui-data-row { border: 0; padding-inline: var(--pf-space-3); }
 .pf .sa-account .ui-data-row:nth-child(odd) { background: var(--pf-paper-sunk); }
-.pf .sa-account { margin: 0; }
+.pf .sa-account { margin: 0; container-type: inline-size; }
+/* Label, value and action share a line only while the sheet is wide enough in text widths, so at the larger reading sizes they
+   stack instead of breaking an email mid-word. The label column grows with the reading size. */
+.pf .sa-account .ui-data-row, .pf .sa-account .ui-data-row:not(:has(.ui-data-action)) { grid-template-columns: minmax(0, 1fr); }
+@container (min-width: 28em) {
+  .pf .sa-account .ui-data-row, .pf .sa-account .ui-data-row:not(:has(.ui-data-action)) { grid-template-columns: calc(8rem * var(--reading-scale, 1)) minmax(0, 1fr) auto; }
+}
+/* The row's one link keeps its line but takes a full-height target. */
+.pf .sa-account .ui-data-action a { display: inline-block; margin-block: calc(-1 * var(--pf-space-3)); padding-block: var(--pf-space-3); }
+/* A long switch label moves under its switch when the two cannot share the line. */
+.pf .sa-privacy-panel .ui-choice-row { flex-wrap: wrap; }
+.pf .sa-privacy-panel .ui-choice-label { flex: 1 1 8em; min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 560px) {
+  html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .sa-privacy-panel .ui-choice:has(.ui-switch) .ui-choice-hint { padding-left: 0; overflow-wrap: anywhere; }
+  /* Phones: the API sheets give the text more of the width, and at the larger reading sizes a scope's hint runs the full width
+     under its name instead of a column beside the checkbox. */
+  .pf .sa-sheet, .pf .sa-form.pf-paper { padding-inline: var(--pf-space-4); }
+  html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .sa-fieldset .ui-choice-hint { padding-left: 0; }
+}

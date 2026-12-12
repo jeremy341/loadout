@@ -1,0 +1,84 @@
+/* The order rail (brief .ulpi/design/order-ore-cart.md): a mine track seen from the side, the ore cart standing on it and the
+   stages in words under four equal places. The drawing is made of the pixel sprites in public/loadout/sprites/, and --rail-px
+   is the size of one art pixel: 2px in the list, 4px on the order page, at every reading size. Only the words scale. */
+.pf .ol-rail {
+  --rail-px: 2px;
+  --pf-px: calc(16 * var(--rail-px));
+  container-type: inline-size;
+  min-width: 0;
+  /* The container queries below are in em, so they follow the reading size. */
+  font-size: var(--pf-text-12);
+}
+.pf .ol-rail[data-days] { --rail-px: 4px; font-size: var(--pf-text-14); }
+
+/* ---- The picture ---- */
+.pf .ol-rail-art { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: calc(20 * var(--rail-px)); }
+/* One rail all the way: gold as far as the order has come, dark steel ahead. */
+.pf .ol-rail-track {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: calc(5 * var(--rail-px));
+  background: var(--rail-tile) left bottom / calc(8 * var(--rail-px)) calc(5 * var(--rail-px)) repeat-x;
+  image-rendering: pixelated;
+}
+.pf .ol-rail-track[data-part="ahead"] { --rail-tile: url("/loadout/sprites/rail-ahead.png"); right: 0; }
+/* The steel piece is nearly the colour of a dark sheet, so the line looked cut off after the cart. Dark mode takes the dim piece
+   the New project rail uses. */
+html:not([data-display-theme="light"]) .pf .ol-rail-track[data-part="ahead"] { --rail-tile: url("/loadout/sprites/rail-ahead-dim.png"); }
+/* The rail reaches under both wheels. */
+.pf .ol-rail-track[data-part="done"] { --rail-tile: url("/loadout/sprites/rail-laid.png"); width: calc((var(--at) + 0.5) * 25% + 8 * var(--rail-px)); }
+/* A cancelled line stops under the barrier. */
+.pf .ol-rail[data-mode="cancelled"] .ol-rail-track[data-part="ahead"] { right: auto; width: calc((var(--at) + 1.5) * 25% + 8 * var(--rail-px)); }
+/* Where round() exists, a line that stops short ends on a whole length of track. */
+@supports (width: round(up, 3px, 2px)) {
+  .pf .ol-rail-track[data-part="done"] { width: round(up, calc((var(--at) + 0.5) * 25% + 8 * var(--rail-px)), calc(8 * var(--rail-px))); }
+  .pf .ol-rail[data-mode="cancelled"] .ol-rail-track[data-part="ahead"] { width: round(up, calc((var(--at) + 1.5) * 25% + 8 * var(--rail-px)), calc(8 * var(--rail-px))); }
+}
+.pf .ol-rail[data-mode="delivered"] .ol-rail-track[data-part="done"] { width: 100%; }
+/* The buffer at the end of the line. */
+.pf .ol-rail-end {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: calc(4 * var(--rail-px));
+  height: calc(10 * var(--rail-px));
+  background: url("/loadout/sprites/rail-end.png") 0 0 / 100% 100% no-repeat;
+  image-rendering: pixelated;
+}
+
+/* The wheels stand on the rail. */
+.pf .ol-rail-cart { position: relative; grid-area: 1 / 1; grid-column-start: calc(var(--at) + 1); justify-self: center; align-self: end; display: flex; align-items: flex-end; margin-bottom: calc(4 * var(--rail-px)); }
+/* Delivered: the empty cart and the parcel beside it share the last place, and stay clear of the buffer. */
+.pf .ol-rail[data-mode="delivered"] .ol-rail-cart { justify-self: end; margin-right: max(calc(6 * var(--rail-px)), calc(50% - 16 * var(--rail-px))); }
+.pf .ol-rail-boards { position: relative; grid-area: 1 / 1; grid-column-start: calc(var(--at) + 2); justify-self: center; align-self: end; margin-bottom: var(--rail-px); }
+
+/* ---- The stages in words ---- */
+.pf .ol-rail-stages { list-style: none; margin: var(--pf-space-2) 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.pf .ol-rail-stage { display: grid; align-content: start; justify-items: center; gap: 2px; min-width: 0; text-align: center; color: var(--pf-mut); font: 500 1em/1.4 var(--pf-font-ui); }
+.pf .ol-rail-stage[data-state="done"] { color: var(--pf-fg); }
+.pf .ol-rail-stage[data-state="current"] { color: var(--pf-paper-title); font-weight: 700; }
+.pf .ol-rail-stage[data-state="cancelled"] { color: var(--pf-err); font-weight: 700; }
+.pf .ol-rail-name { display: inline-flex; align-items: center; justify-content: center; gap: var(--pf-space-1); overflow-wrap: anywhere; }
+/* The marks are 12-unit pixel shapes: 12px, and 24px only once the text is twice the size. */
+.pf .ol-rail-mark { flex: none; width: 12px; height: 12px; }
+html[data-reading-size="200"] .pf .ol-rail-mark { width: 24px; height: 24px; }
+.pf .ol-rail-mark:empty { display: none; }
+.pf .ol-rail-mark svg { display: block; width: 100%; height: 100%; fill: currentColor; }
+.pf .ol-rail-day { color: var(--pf-mut); font: 400 1em/1.4 var(--pf-font-mono); font-variant-numeric: tabular-nums; }
+
+/* Tighter: each mark sits over its word, so the four places still fit. */
+@container (max-width: 27em) {
+  .pf .ol-rail-name { flex-direction: column; gap: 2px; }
+  .pf .ol-rail-mark:empty { display: block; }
+}
+/* Narrowest, or large text: one row for each stage under the same picture, so no word is split. */
+@container (max-width: 23em) {
+  .pf .ol-rail-stages { grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-1); }
+  .pf .ol-rail-stage { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--pf-space-3); text-align: start; }
+  .pf .ol-rail-name { flex-direction: row; gap: var(--pf-space-2); }
+}
+@container (max-width: 16em) {
+  .pf .ol-rail-day { flex-basis: 100%; padding-inline-start: calc(12px + var(--pf-space-2)); }
+  html[data-reading-size="200"] .pf .ol-rail-day { padding-inline-start: calc(24px + var(--pf-space-2)); }
+}

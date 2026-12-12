@@ -352,7 +352,7 @@ for (const path of WORK_SCREENS) {
     await expect(page.locator("html")).toHaveAttribute("data-ambient-koi", "false");
     await expect(page.locator(".pf-koi")).toHaveCount(0);
     await expect(page.locator(".pf-koi canvas")).toHaveCount(0);
-    await page.waitForTimeout(500);
+    await page.waitForLoadState("networkidle");
     expect(engineRequests).toEqual([]);
   });
 

@@ -8,7 +8,7 @@ let transactions = 0;
 let personSlackId: string | null = "U0123456789";
 
 const client = {
-  $transaction: async (fn: (tx: typeof client) => Promise<unknown>) => {
+  $transaction: async (fn: (tx: unknown) => Promise<unknown>) => {
     transactions += 1;
     return fn(client);
   },

@@ -107,10 +107,10 @@ export function sampleTrackHours(track: Track): Hours {
 // pending, and the interface shows them hatched next to the depth instead of counting them.
 export type Hours = { approved: number; pending: number };
 
-// Hours for one project. Hours are not recorded yet, so this is zero; it is the one place to change when they are.
-export function projectHours(projectId: string): Hours {
-  void projectId;
-  return { approved: 0, pending: 0 };
+// Hours for one project: the minutes a reviewer approved. Pending hours are not recorded yet, so they stay zero.
+export function projectHours(project: { approvedMinutes: number }): Hours {
+  const minutes = Number.isFinite(project.approvedMinutes) ? Math.max(0, project.approvedMinutes) : 0;
+  return { approved: Math.round((minutes / 60) * 100) / 100, pending: 0 };
 }
 
 export function sumHours(list: Hours[]): Hours {

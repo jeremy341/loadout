@@ -4,6 +4,8 @@ import * as realSession from "@/lib/platform/session";
 import * as realAudit from "./audit";
 import { peopleStore } from "./sample/people-data";
 
+const testEnv: Record<string, string | undefined> = process.env;
+
 // The guards decide access through the session, and write an audit row named after the action/route they wrap. Those three
 // edges are mocked so the tests can drive allow / wrong-role / no-session without a request or a database. The real exports
 // are spread in so other modules loaded in the same bun test process still see exports (e.g. purgeExpiredSessions) that this
@@ -11,7 +13,7 @@ import { peopleStore } from "./sample/people-data";
 let viewer: unknown = null;
 let owners: string[] = ["owner@test.local"];
 
-const audit = mock(async () => {});
+const audit = mock<(...args: unknown[]) => Promise<void>>(async () => {});
 const notFound = mock((): never => {
   throw new Error("NOT_FOUND");
 });
@@ -113,10 +115,10 @@ describe("guardedRoute audit", () => {
 
 describe("production staff revocation", () => {
   async function withStaleSampleGrant(run: () => Promise<void>): Promise<void> {
-    const oldNodeEnv = process.env.NODE_ENV;
+    const oldNodeEnv = testEnv.NODE_ENV;
     const oldSampleFlag = process.env.LOADOUT_SAMPLE_STAFF;
     const oldLog = peopleStore.log.slice();
-    process.env.NODE_ENV = "production";
+    testEnv.NODE_ENV = "production";
     delete process.env.LOADOUT_SAMPLE_STAFF;
     peopleStore.log.unshift({
       id: 900001,
@@ -136,8 +138,8 @@ describe("production staff revocation", () => {
       await run();
     } finally {
       peopleStore.log.splice(0, peopleStore.log.length, ...oldLog);
-      if (oldNodeEnv === undefined) delete process.env.NODE_ENV;
-      else process.env.NODE_ENV = oldNodeEnv;
+      if (oldNodeEnv === undefined) delete testEnv.NODE_ENV;
+      else testEnv.NODE_ENV = oldNodeEnv;
       if (oldSampleFlag === undefined) delete process.env.LOADOUT_SAMPLE_STAFF;
       else process.env.LOADOUT_SAMPLE_STAFF = oldSampleFlag;
     }

@@ -4,5 +4,5 @@ export function calculatePrice(input: { baseOre: number; discountPercent: number
   if (discountPercent === null || requisitionPercent === null) return null;
   if (capPercent === null || minimumOre === null) return null;
   const req = baseOre >= minimumOre ? requisitionPercent : 0;
-  return baseOre * (1 - Math.min(capPercent, discountPercent + req) / 100);
+  return Math.round(baseOre * (1 - Math.min(capPercent, discountPercent + req) / 100));
 }

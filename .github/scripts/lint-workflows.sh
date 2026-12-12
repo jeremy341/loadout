@@ -28,7 +28,8 @@ tar -xzf "${tool_dir}/${shellcheck_archive}" -C "$tool_dir" "shellcheck-v${shell
 "${tool_dir}/actionlint" -shellcheck="$shellcheck_path" -color
 shell_script_dir="${tool_dir}/shell-scripts"
 mkdir -p "$shell_script_dir"
-for source in "$repo_root"/.github/scripts/*.sh; do
+# Check the deployment and cron entry points alongside the repository helpers.
+for source in "$repo_root"/.github/scripts/*.sh "$repo_root"/apps/landing/scripts/*.sh; do
   script_name="$(basename "$source")"
   sed 's/\r$//' "$source" > "$shell_script_dir/$script_name"
 done

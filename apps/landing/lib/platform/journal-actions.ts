@@ -11,16 +11,20 @@
 //   deleteJournalEntry  entryId
 // Update and delete only touch an entry a reviewer has not decided (status "logged", nothing kept, no review action); any other
 // answers "not found".
+// Every write checks that the project is still open and makes its change under the project's journal lock (journal-lock.ts), so a
+// ship that submits the project at the same moment either sees this change or refuses it.
 import { revalidatePath } from "next/cache";
 import type { FormState } from "./actions";
 import { db } from "./db";
 import { admissionRefusal } from "./eligibility-gate";
 import { checkJournalBody, checkJournalHours, checkJournalTitle, journalOpen } from "./journal";
 import { checkPhotoAlt, MAX_PHOTOS_PER_ENTRY } from "./journal-writer";
+import { lockProjectJournal } from "./journal-lock";
 import { checkLapseUrl, validateLapseUrl } from "./lapse";
 import { UNDECIDED_ENTRY } from "./media-limits";
 import { removeImage } from "./media-store";
 import { requireViewer, requireWritableViewer } from "./session";
+import type { Prisma } from "../generated/prisma/client";
 
 // A saved add or update also names the stored entry, so the project page can mark that one card.
 export type JournalFormState = FormState & { entryId?: string; lapseVerified?: boolean };
@@ -31,6 +35,7 @@ export type JournalLapseFormState = FormState & { entryId?: string; savedUrl?: s
 const text = (value: FormDataEntryValue | null): string => (typeof value === "string" ? value : "");
 const error = (message: string, field?: string): FormState => ({ status: "error", message, field });
 const NOT_FOUND = "That project was not found.";
+const ENTRY_NOT_FOUND = "That entry was not found.";
 const LOCKED = "This project is submitted, so its journal can't change. If a reviewer asks for changes, it opens again.";
 
 function refresh(projectId: string) {
@@ -111,47 +116,66 @@ export async function setJournalLapseUrl(_prev: JournalLapseFormState, formData:
   const lapse = remove ? { ok: true as const, value: null, verified: false } : validateLapseUrl(formData.get("lapseUrl"));
   if (!lapse.ok) return error(lapse.message, "lapseUrl");
 
-  const entry = await db().journalEntry.findFirst({
-    where: { id: entryId, projectId, authorId: viewer.id, project: { ownerId: viewer.id, track: "Hardware" }, ...UNDECIDED_ENTRY },
-    select: { id: true, projectId: true, project: { select: { status: true } } },
+  const saved = await db().$transaction(async (tx) => {
+    await lockProjectJournal(tx, projectId);
+    const entry = await tx.journalEntry.findFirst({
+      where: { id: entryId, projectId, authorId: viewer.id, project: { ownerId: viewer.id, track: "Hardware" }, ...UNDECIDED_ENTRY },
+      select: { id: true, projectId: true, project: { select: { status: true } } },
+    });
+    if (!entry) return { ok: false as const, state: error(ENTRY_NOT_FOUND) };
+    if (!journalOpen(entry.project.status)) return { ok: false as const, state: error(LOCKED) };
+    const updated = await tx.journalEntry.updateMany({
+      where: { id: entry.id, projectId: entry.projectId, authorId: viewer.id, ...UNDECIDED_ENTRY },
+      data: { lapseUrl: lapse.value },
+    });
+    if (updated.count === 0) return { ok: false as const, state: error(ENTRY_NOT_FOUND) };
+    return { ok: true as const, projectId: entry.projectId, entryId: entry.id };
   });
-  if (!entry) return error("That journal entry was not found.");
-  if (!journalOpen(entry.project.status)) return error(LOCKED);
-  const saved = await db().journalEntry.updateMany({
-    where: { id: entry.id, projectId: entry.projectId, authorId: viewer.id, ...UNDECIDED_ENTRY },
-    data: { lapseUrl: lapse.value },
-  });
-  if (saved.count === 0) return error("That journal entry was not found.");
-  refresh(entry.projectId);
+  if (!saved.ok) return saved.state;
+  refresh(saved.projectId);
   return {
     status: "saved",
     message: remove ? "Lapse recording removed." : "Lapse recording saved.",
-    href: `/dashboard/projects/${entry.projectId}`,
-    entryId: entry.id,
+    href: `/dashboard/projects/${saved.projectId}`,
+    entryId: saved.entryId,
     savedUrl: lapse.value,
     verified: lapse.verified,
   };
 }
 
 // Attach the listed photos to the entry and store their alt text. Only the project's own live photos that are free or already on this entry.
-async function attachPhotos(projectId: string, entryId: string, photos: PhotoInput[]) {
+async function attachPhotos(tx: Prisma.TransactionClient, projectId: string, entryId: string, photos: PhotoInput[]) {
   for (const photo of photos) {
-    await db().journalMedia.updateMany({
+    await tx.journalMedia.updateMany({
       where: { id: photo.id, projectId, kind: "photo", deletedAt: null, OR: [{ entryId: null }, { entryId }] },
       data: { entryId, alt: photo.alt },
     });
   }
 }
 
-// Soft-deletes the live photos on the entry that are not in keepIds, then removes their files (best effort).
-async function dropOmittedPhotos(entryId: string, keepIds: string[]) {
-  const omitted = await db().journalMedia.findMany({
+// Soft-deletes the live photos on the entry that are not in keepIds. Returns their paths: the files are removed once the write has committed.
+async function dropOmittedPhotos(tx: Prisma.TransactionClient, entryId: string, keepIds: string[]): Promise<string[]> {
+  const omitted = await tx.journalMedia.findMany({
     where: { entryId, kind: "photo", deletedAt: null, id: { notIn: keepIds } },
     select: { id: true, path: true },
   });
-  if (omitted.length === 0) return;
-  await db().journalMedia.updateMany({ where: { id: { in: omitted.map((row) => row.id) } }, data: { deletedAt: new Date() } });
-  for (const row of omitted) await removeImage(row.path).catch(() => {});
+  if (omitted.length === 0) return [];
+  await tx.journalMedia.updateMany({ where: { id: { in: omitted.map((row) => row.id) } }, data: { deletedAt: new Date() } });
+  return omitted.map((row) => row.path);
+}
+
+// Best effort: a file that cannot be removed leaves an orphan, and the database no longer points at it.
+async function removeFiles(paths: string[]): Promise<void> {
+  for (const path of paths) await removeImage(path).catch(() => {});
+}
+
+// The project an entry belongs to, for the owner. Used only to choose which journal lock to take; the entry itself is checked under it.
+async function ownedEntryProject(entryId: string, viewerId: string): Promise<string | null> {
+  const entry = await db().journalEntry.findFirst({
+    where: { id: entryId, authorId: viewerId, project: { ownerId: viewerId } },
+    select: { projectId: true },
+  });
+  return entry?.projectId ?? null;
 }
 
 export async function addJournalEntry(_prev: JournalFormState, formData: FormData): Promise<JournalFormState> {
@@ -170,24 +194,34 @@ export async function addJournalEntry(_prev: JournalFormState, formData: FormDat
   const lapse = checkLapseUrl(formData.get("lapseUrl"));
   if (!lapse.ok) return error(lapse.message, "lapseUrl");
 
-  const project = await db().project.findFirst({ where: { id: projectId, ownerId: viewer.id }, select: { id: true, status: true, track: true } });
-  if (!project) return error(NOT_FOUND);
-  if (!journalOpen(project.status)) return error(LOCKED);
-
-  const created = await db().journalEntry.create({
-    data: {
-      projectId: project.id,
-      authorId: viewer.id,
-      title: title.value,
-      body: body.value,
-      hours: hours.value,
-      lapseUrl: project.track === "Hardware" ? lapse.value : null,
-    },
-    select: { id: true },
+  const created = await db().$transaction(async (tx) => {
+    await lockProjectJournal(tx, projectId);
+    const project = await tx.project.findFirst({ where: { id: projectId, ownerId: viewer.id }, select: { id: true, status: true, track: true } });
+    if (!project) return { ok: false as const, state: error(NOT_FOUND) };
+    if (!journalOpen(project.status)) return { ok: false as const, state: error(LOCKED) };
+    const entry = await tx.journalEntry.create({
+      data: {
+        projectId: project.id,
+        authorId: viewer.id,
+        title: title.value,
+        body: body.value,
+        hours: hours.value,
+        lapseUrl: project.track === "Hardware" ? lapse.value : null,
+      },
+      select: { id: true },
+    });
+    await attachPhotos(tx, project.id, entry.id, photos.value);
+    return { ok: true as const, projectId: project.id, entryId: entry.id };
   });
-  await attachPhotos(project.id, created.id, photos.value);
-  refresh(project.id);
-  return { status: "saved", message: "Entry added. Its hours count once a reviewer approves them.", href: `/dashboard/projects/${project.id}`, entryId: created.id, lapseVerified: verifiedLapseLink(lapse.value) };
+  if (!created.ok) return created.state;
+  refresh(created.projectId);
+  return {
+    status: "saved",
+    message: "Entry added. Its hours count once a reviewer approves them.",
+    href: `/dashboard/projects/${created.projectId}`,
+    entryId: created.entryId,
+    lapseVerified: verifiedLapseLink(lapse.value),
+  };
 }
 
 export async function updateJournalEntry(_prev: JournalFormState, formData: FormData): Promise<JournalFormState> {
@@ -206,22 +240,36 @@ export async function updateJournalEntry(_prev: JournalFormState, formData: Form
   const lapse = checkLapseUrl(formData.get("lapseUrl"));
   if (!lapse.ok) return error(lapse.message, "lapseUrl");
 
-  const entry = await db().journalEntry.findFirst({
-    where: { id: entryId, authorId: viewer.id, project: { ownerId: viewer.id }, ...UNDECIDED_ENTRY },
-    select: { id: true, projectId: true, project: { select: { status: true, track: true } } },
+  const projectId = await ownedEntryProject(entryId, viewer.id);
+  if (!projectId) return error(ENTRY_NOT_FOUND);
+  const saved = await db().$transaction(async (tx) => {
+    await lockProjectJournal(tx, projectId);
+    const entry = await tx.journalEntry.findFirst({
+      where: { id: entryId, authorId: viewer.id, project: { ownerId: viewer.id }, ...UNDECIDED_ENTRY },
+      select: { id: true, projectId: true, project: { select: { status: true, track: true } } },
+    });
+    if (!entry) return { ok: false as const, state: error(ENTRY_NOT_FOUND) };
+    if (!journalOpen(entry.project.status)) return { ok: false as const, state: error(LOCKED) };
+    const updated = await tx.journalEntry.updateMany({
+      where: { id: entry.id, authorId: viewer.id, ...UNDECIDED_ENTRY },
+      data: { title: title.value, body: body.value, hours: hours.value, lapseUrl: entry.project.track === "Hardware" ? lapse.value : null },
+    });
+    if (updated.count === 0) return { ok: false as const, state: error(ENTRY_NOT_FOUND) };
+    await attachPhotos(tx, entry.projectId, entry.id, photos.value);
+    // The edit is authoritative: a photo the entry held that the form no longer lists is removed (record kept, file deleted).
+    const omitted = formData.has("photos") ? await dropOmittedPhotos(tx, entry.id, photos.value.map((photo) => photo.id)) : [];
+    return { ok: true as const, projectId: entry.projectId, entryId: entry.id, omitted };
   });
-  if (!entry) return error("That entry was not found.");
-  if (!journalOpen(entry.project.status)) return error(LOCKED);
-  const saved = await db().journalEntry.updateMany({
-    where: { id: entry.id, authorId: viewer.id, ...UNDECIDED_ENTRY },
-    data: { title: title.value, body: body.value, hours: hours.value, lapseUrl: entry.project.track === "Hardware" ? lapse.value : null },
-  });
-  if (saved.count === 0) return error("That entry was not found.");
-  await attachPhotos(entry.projectId, entry.id, photos.value);
-  // The edit is authoritative: a photo the entry held that the form no longer lists is removed (record kept, file deleted).
-  if (formData.has("photos")) await dropOmittedPhotos(entry.id, photos.value.map((photo) => photo.id));
-  refresh(entry.projectId);
-  return { status: "saved", message: "Entry saved.", href: `/dashboard/projects/${entry.projectId}`, entryId: entry.id, lapseVerified: verifiedLapseLink(lapse.value) };
+  if (!saved.ok) return saved.state;
+  await removeFiles(saved.omitted);
+  refresh(saved.projectId);
+  return {
+    status: "saved",
+    message: "Entry saved.",
+    href: `/dashboard/projects/${saved.projectId}`,
+    entryId: saved.entryId,
+    lapseVerified: verifiedLapseLink(lapse.value),
+  };
 }
 
 export async function deleteJournalEntry(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -229,17 +277,24 @@ export async function deleteJournalEntry(_prev: FormState, formData: FormData): 
   const notAdmitted = await admissionRefusal(viewer);
   if (notAdmitted) return error(notAdmitted);
   const entryId = text(formData.get("entryId"));
-  const entry = await db().journalEntry.findFirst({
-    where: { id: entryId, authorId: viewer.id, project: { ownerId: viewer.id }, ...UNDECIDED_ENTRY },
-    select: { id: true, projectId: true, project: { select: { status: true } } },
+  const projectId = await ownedEntryProject(entryId, viewer.id);
+  if (!projectId) return error(ENTRY_NOT_FOUND);
+  const removed = await db().$transaction(async (tx) => {
+    await lockProjectJournal(tx, projectId);
+    const entry = await tx.journalEntry.findFirst({
+      where: { id: entryId, authorId: viewer.id, project: { ownerId: viewer.id }, ...UNDECIDED_ENTRY },
+      select: { id: true, projectId: true, project: { select: { status: true } } },
+    });
+    if (!entry) return { ok: false as const, state: error(ENTRY_NOT_FOUND) };
+    if (!journalOpen(entry.project.status)) return { ok: false as const, state: error(LOCKED) };
+    // The rows go with the entry (cascade); the files are removed after the deletion has committed.
+    const files = await tx.journalMedia.findMany({ where: { entryId: entry.id, deletedAt: null }, select: { path: true } });
+    const deleted = await tx.journalEntry.deleteMany({ where: { id: entry.id, authorId: viewer.id, ...UNDECIDED_ENTRY } });
+    if (deleted.count === 0) return { ok: false as const, state: error(ENTRY_NOT_FOUND) };
+    return { ok: true as const, projectId: entry.projectId, files: files.map((file) => file.path) };
   });
-  if (!entry) return error("That entry was not found.");
-  if (!journalOpen(entry.project.status)) return error(LOCKED);
-  // The rows go with the entry (cascade); the files are removed here.
-  const files = await db().journalMedia.findMany({ where: { entryId: entry.id, deletedAt: null }, select: { path: true } });
-  const removed = await db().journalEntry.deleteMany({ where: { id: entry.id, authorId: viewer.id, ...UNDECIDED_ENTRY } });
-  if (removed.count === 0) return error("That entry was not found.");
-  for (const file of files) await removeImage(file.path).catch(() => {});
-  refresh(entry.projectId);
+  if (!removed.ok) return removed.state;
+  await removeFiles(removed.files);
+  refresh(removed.projectId);
   return { status: "saved", message: "Entry deleted." };
 }

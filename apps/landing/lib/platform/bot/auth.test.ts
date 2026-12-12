@@ -154,7 +154,7 @@ describe("optional fields", () => {
     expect(checkEnum("gone", "status", ["open", "closed"] as const).ok).toBe(false);
     expect(checkBool(true, "keepOpen")).toEqual({ ok: true, value: true });
     expect(checkBool("yes", "keepOpen").ok).toBe(false);
-    expect(optionalWith(undefined, checkBool)).toEqual({ ok: true, value: undefined });
+    expect(optionalWith(undefined, (raw) => checkBool(raw, "keepOpen"))).toEqual({ ok: true, value: undefined });
     expect(nullableWith(undefined, (raw) => checkSlackId(raw, "x"))).toEqual({ ok: true, value: null });
   });
 });

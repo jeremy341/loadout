@@ -24,7 +24,7 @@ export function ShopPhoto({ item, large = false }: Readonly<{ item: ShopItem; la
   );
 }
 
-// An item's tags: the tracks it relates to, each with the track's colour, or General for everyone. Plain text, not badges.
+// An item's tags: the tracks it relates to, each written in its track's ink, or General for everyone. Plain text, not badges.
 export function ShopTags({ item, max }: Readonly<{ item: ShopItem; max?: number }>) {
   const shown = max ? item.tracks.slice(0, max) : item.tracks;
   const more = item.tracks.length - shown.length;
@@ -35,7 +35,6 @@ export function ShopTags({ item, max }: Readonly<{ item: ShopItem; max?: number 
       ) : (
         shown.map((track) => (
           <li key={track} className="pf-shop-tag" data-track={trackSlug(track)}>
-            <span className="pf-shop-swatch" aria-hidden="true" />
             {track}
           </li>
         ))
@@ -69,8 +68,8 @@ export function OrePrice({ base, final, large = false }: Readonly<{ base: number
   );
 }
 
-// The card is one link to the item, with the wishlist control beside it (never inside the link). The control shows on every card,
-// whether or not ordering is on.
+// The card is one link to the item, with the wishlist control beside it (never inside the link) as clickable text, not a box. The
+// control shows on every card, whether or not ordering is on.
 export function ShopCard({ item, approved, saved }: Readonly<{ item: ShopItem; approved: TrackHours; saved: boolean }>) {
   const price = priceFor(item, approved);
   const lock = lockFor(item, approved);
@@ -107,7 +106,7 @@ export function ShopCard({ item, approved, saved }: Readonly<{ item: ShopItem; a
           </span>
         </div>
       </Link>
-      <WishlistButton itemId={item.id} name={item.name} saved={saved} className="pf-shop-wish" />
+      <WishlistButton itemId={item.id} name={item.name} saved={saved} className="pf-shop-wish" quiet />
     </div>
   );
 }

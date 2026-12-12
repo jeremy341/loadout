@@ -166,6 +166,12 @@ describe("createSiteClient", () => {
     expect(seen.length).toBe(2);
   });
 
+  test("does not retry the outbox claim route because GET leases items", async () => {
+    const { site, seen } = client([{ status: 503 }, { status: 200, body: { items: [] } }]);
+    expect(await codeOf(site.outbox())).toBe("server_error");
+    expect(seen).toHaveLength(1);
+  });
+
   test("does not retry a write on a 5xx", async () => {
     const { site, seen } = client([{ status: 503, body: {} }, { status: 200, body: {} }]);
     expect(await codeOf(site.addTicketMessage("t1", { authorKind: "person", text: "x" }))).toBe("server_error");

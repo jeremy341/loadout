@@ -20,6 +20,9 @@ Index restructured 20 Nov 2026 (working entry, not an owner decision): every bri
 
 Separate public-site files:
 
+- [`mole-timer-lifecycle.md`](mole-timer-lifecycle.md): internal lifecycle contract for the homepage mascot's one-shot timers; preserves its appearance and interaction.
+- [`koi-engine-retry.md`](koi-engine-retry.md): retry contract for loading the opt-in ambient koi engine after a failed request.
+- [`public-css-hygiene.md`](public-css-hygiene.md): cascade-safe removal of repeated homepage and accessibility declarations.
 - [`prize-numbers.md`](prize-numbers.md): the prize and Ore number readouts in Jersey 10. Works with `prize-record.md`; listed separately because it was written after the merge plan. Header status reads "in progress ... uncommitted" (Oct 2026) and has not been refreshed.
 - [`irl-ticket-prize.md`](irl-ticket-prize.md): the Düsseldorf IRL ticket as one limited item in the shop belt, not open for registration. Same status note as `prize-numbers.md`.
 - [`review-queue.md`](review-queue.md): the public Review Queue and participant navigation. Audit pass of 19 Nov 2026 is recorded in the brief.
@@ -29,6 +32,7 @@ Separate public-site files:
 
 ## Participant platform: shell, navigation and foundation
 
+- [`sidebar-core-box.md`](sidebar-core-box.md): 9 December 2026 — the builder's depth as a drill core at the foot of the sidebar and drawer: approved hours by track and hours waiting for review. Not reviewed by the owner.
 - [`impersonation-safety.md`](impersonation-safety.md): persistent staff-impersonation warning, read-only status, and end action.
 - [Participant workbench paper sheets](boxed-paper-ui.md) — owner decision, 3 December 2026.
 - [`projects-zine-layout.md`](projects-zine-layout.md): 3 December 2026: page structure and layout of the Projects area (list, project page and tabs, public view, track page, wizard, ship page, journal writer) on the zine classes.
@@ -36,9 +40,11 @@ Separate public-site files:
 - [`m1-platform-shell.md`](m1-platform-shell.md): the M1 participant shell, builder overview and admin basics. Implemented on `feature/participant-platform-m1`. **Partly superseded:** the top-bar navigation is replaced by `redesign-phase-1-shell.md`, and the staff group moved to the reviewer site on 6 Nov 2026 (noted inside the brief). Track page and overview decisions in it still stand until a later brief changes them.
 - [`redesign-phase-1-shell.md`](redesign-phase-1-shell.md): the current shell spec. Left sidebar (a drawer on narrow screens), account panel and the one modal. Replaces the navigation in `m1-platform-shell.md`; owner changes after phase 1 are listed in the brief.
 - [`redesign-phase-2-wizard.md`](redesign-phase-2-wizard.md): the project creation wizard.
+- [`project-create.md`](project-create.md): 9 December 2026 — one flow and one track step for every builder; the compact page is retired; Hardware lists build files, not a Lapse link; coding hours are a neutral waiting row. Not reviewed by the owner yet beyond the spec's four decisions. 10 Dec 2026: the step progress became a mine rail with the ore cart over the current step, and every step is centred (section Mine rail).
 - [`hackatime-link-consent.md`](hackatime-link-consent.md): the optional, consent-first Hackatime connection and project mapping states in the project wizard.
 - [`projects-empty-state.md`](projects-empty-state.md): 23 Nov 2026 — the zero-project page uses the full-size New project tile alone; the explanatory sentence is gone. Not reviewed by the owner.
-- [`wizard-focus-layout.md`](wizard-focus-layout.md): the 22 Nov 2026 focus route for the wizard: no shell, compact cards and the progress strip. The heading font is still Pixelify; the italic serif in the target needs owner approval. Not reviewed by the owner.
+- [`forms-page.md`](forms-page.md): signed-in participant form at `/form/[key]`, built on the existing Field Zine focus frame and `FormSubmission` model.
+- The separate 22 Nov 2026 wizard focus-route brief (no shell, compact cards and a progress strip) was removed during the combined UI pass. Its no-shell layout is superseded by [`redesign-phase-2-wizard.md`](redesign-phase-2-wizard.md), which keeps the wizard inside the phase 1 shell; the proposed italic serif remained unapproved and is absent from the current brief.
 - [`dashboard-minimal-pass.md`](dashboard-minimal-pass.md): the 18 Nov 2026 dashboard pass: fewer boxed buttons, calmer Ledger and Shop, raised small-text tiers. A later pass over the earlier participant briefs; where it differs on those points, it is the newer record.
 - [`participant-ui-audit-followup.md`](participant-ui-audit-followup.md): participant Projects, Project and Shop audit fixes (19 Nov 2026).
 - [`ui-audit-followup.md`](ui-audit-followup.md): public, participant and staff UI audit fixes (19 Nov 2026). Pair with `ui-audit-public.md` and `participant-ui-audit-followup.md`.
@@ -46,6 +52,7 @@ Separate public-site files:
 ## Participant platform: profile, Toolbelt, projects, Explore and Shop
 
 - [`project-workbench-page.md`](project-workbench-page.md): 3 December 2026: the owner project page rebuilt as a build sheet (identity and cover, route with the one next step, journal-led tabs, side rail), after Stasis layout shapes. Replaces the owner-page layout in the two older project briefs. Not reviewed by the owner.
+- [`ship-record-fields-fit-gate.md`](ship-record-fields-fit-gate.md): scoped project and ship fields, plus the separate Stage 0 LOADOUT Fit Gate outcome panel (10 Dec 2026).
 - [`project-pages-stasis.md`](project-pages-stasis.md): owner-requested titled Panels for project headers, overview, tabs, journal, ship/privacy, public project, comments, covers and collaborators (29 Nov 2026); shared brief for three parallel implementation areas.
 
 - [`profile-and-toolbelt.md`](profile-and-toolbelt.md): the profile and Toolbelt contract (16 Nov 2026): data, rules and screens. **Partly superseded:** sections 3.14 and 3.15 (the Toolbelt UI) are replaced by section F of `stardance-layout.md`; sections 3.16 and 3.17 and the rules stay.
@@ -65,8 +72,13 @@ Separate public-site files:
 - [`community.md`](community.md): the read-only Community hub (news, goals, leaderboard, Era). Fixture-driven.
 - [`placeholders-and-funding.md`](placeholders-and-funding.md): the not-connected placeholders and the Hardware funding card. Brief not reviewed by the owner.
 - [`buyer-tracking-line.md`](buyer-tracking-line.md): the 22 Nov 2026 tracking or grant-reference entry in the buyer's order metadata box, read from the shipped-order row. Not reviewed by the owner.
+- [`ui-leftovers.md`](ui-leftovers.md): 10 Dec 2026: five participant defects closed at their cause: the pixel face's f ligatures, approved hours, the Settings API tab at 320px, the Expeditions search hint and the order Items table at reading size 200. Not reviewed by the owner.
+- [`ui-participant-polish.md`](ui-participant-polish.md): 10 Dec 2026: repair pass on the order rail in dark mode, narrow order screens, community goal overflow and buttons, public form spacing and the Toolbelt finder on phones. Not reviewed by the owner.
+- [`shop-loadout-feel.md`](shop-loadout-feel.md): 11 Dec 2026: Shop, Expeditions and Custom Orders brought in line with the field zine: track colours as ink only, an ink step meter, quiet wishlist controls on cards, Ore prices and paper rows on Custom Orders, house sprites in empty states. Not reviewed by the owner.
+- [`focus-loadout-feel.md`](focus-loadout-feel.md): 12 Dec 2026: the focus tasks (Ship, the journal writer, the signed-out gate) and sign-in: the gate pass sheet, plain checklist state words and the checks-left line, two-column AI choices, the ruled writing box and the Ore gem on the estimate. Not reviewed by the owner.
+- [`order-ore-cart.md`](order-ore-cart.md): 9 Dec 2026: the order steps as a mine rail with an ore cart carrying the parcel, for every order state, in the Orders list and the order page. Replaces the numbered stage strip for orders. Not reviewed by the owner.
 
-## Reviewer site (staff only, sample data)
+## Reviewer site (staff only; data scope is per-page)
 
 Read `reviewer-pixl-port.md` first for look, layout and page structure. The other reviewer briefs record features, parity tables and history.
 
@@ -76,6 +88,7 @@ Read `reviewer-pixl-port.md` first for look, layout and page structure. The othe
 - [`reviewer-desk-staging-honesty.md`](reviewer-desk-staging-honesty.md): the 22 Nov 2026 staging pass on the reviewer desk and the Community pages: LOADOUT wording, Sample data and Not connected notes, palette fallback, keyboard shortcuts, a short approval celebration and clearer Community section dividers. Not reviewed by the owner.
 - [`reviewer-data-seams.md`](reviewer-data-seams.md): scoped 24 Nov 2026 data-provenance brief for the reviewer moderation and fulfillment pages; preserves the existing UI while clarifying the live-order/staging-field boundary.
 - [`reviewer-evidence-real-data.md`](reviewer-evidence-real-data.md): 8 Dec 2026 evidence provenance for Hackatime and Lapse on review, project, and player details.
+- [`reviewer-age-exceptions.md`](reviewer-age-exceptions.md): 9 Dec 2026 scoped owner-only flow for live age-exception records; reuses existing validation, audit, and project-scope rules.
 - [`reviewer-egg-restyle.md`](reviewer-egg-restyle.md): egg look with Pixl layout (16 Nov 2026). **Historical:** superseded the same day by Pixl's own design; see the "Superseded" section inside it.
 - [`reviewer-queues-v2.md`](reviewer-queues-v2.md) records the reviewer worklists, history and settings tools.
 - [`reviewer-roles.md`](reviewer-roles.md): the role levels ported from Pixl and how they gate each page. The rules live in code and tests.
@@ -84,6 +97,7 @@ Read `reviewer-pixl-port.md` first for look, layout and page structure. The othe
   - [`reviewer-content.md`](reviewer-content.md): Shop, Ideas, Show & Tell, Events, Community goals, Referrals, Expeditions, Forms.
   - [`reviewer-moderation.md`](reviewer-moderation.md): Reports, Violations, Bans, Audit log.
   - [`reviewer-fulfilment.md`](reviewer-fulfilment.md): the Fulfilment group (pipeline, fulfillers, tickets).
+  - [`reviewer-own-order.md`](reviewer-own-order.md): owners may fulfil their own eligible orders; other fulfillers remain refused.
   - [`reviewer-operations.md`](reviewer-operations.md): what is left of Operations (Notify and Flags).
 - [`operations-airbridge.md`](operations-airbridge.md): the Operations dashboard and Airbridge preview on the reviewer desk (19 Nov 2026). Newer than `reviewer-operations.md`, which covers only Notify and Flags.
 
@@ -124,4 +138,6 @@ The design system ([`docs/design/system/design-system.md`](../../docs/design/sys
 - [`participant-release-data.md`](participant-release-data.md): production data honesty for profile progress, track pages, Community previews, and the provisional Shop catalog.
 - [`era-points-and-expeditions-honesty.md`](era-points-and-expeditions-honesty.md): current Era points from approved project rows and production sample-data honesty (8 Dec 2026).
 
-- [Reviewer production data seams](reviewer-production-data-seams.md): 8 Dec 2026 — live reviewer records stay database-backed; sample-only screens and mutations are explicitly gated.
+- [Reviewer production data seams](reviewer-production-data-seams.md): 8 Dec 2026 — live reviewer records stay database-backed; sample-only screens and mutations are explicitly gated. **Partly superseded:** Community Goals now read and write real `CommunityGoal` rows; see [Community goals management](community-goals-management.md).
+- [Community goals management](community-goals-management.md): scoped 9 Dec 2026 — owner-managed CommunityGoal records appear on the participant Community page; no goal rows are seeded.
+- [Discovery screens: LOADOUT feel pass](explore-loadout-feel.md): 11 Dec 2026, track drawing on the level sheet, depth wording on project cards, one filled button on a public project, the Ore gem on expedition rewards, shorter Explore covers on phones.

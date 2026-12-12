@@ -8,6 +8,7 @@ import { admissionRefusal, eligibilityRefusal } from "./eligibility-gate";
 import { forgetFlag, isKnownFlag, KNOWN_FLAGS, writeFlag } from "./flags";
 import { removeImage } from "./media-store";
 import { checkProjectInput, deleteConfirmed, SOFTWARE_TRACKS, trackForEdit } from "./projects";
+import { checkProjectRecordInput } from "./project-record";
 import { mapProjectNamesInTransaction } from "./hackatime/data";
 import { checkLimit } from "./rate-limit-db";
 import { requireAccess, requireWritableViewer } from "./session";
@@ -89,13 +90,23 @@ export async function updateProject(_prev: FormState, formData: FormData): Promi
   }, "edit");
   if (!checked.ok) return { status: "error", field: checked.field, message: checked.message };
 
+  const recordInput: Parameters<typeof checkProjectRecordInput>[0] = {};
+  if (formData.has("capabilityStatement")) recordInput.capabilityStatement = formData.get("capabilityStatement");
+  if (formData.has("openSourceLicense")) recordInput.openSourceLicense = formData.get("openSourceLicense");
+  if (formData.get("researchModePresent") === "1") {
+    recordInput.researchModePresent = true;
+    recordInput.researchMode = formData.get("researchMode");
+  }
+  const record = checkProjectRecordInput(recordInput);
+  if (!record.ok) return { status: "error", field: record.field, message: record.message };
+
   const current = await db().project.findFirst({ where: { id, ownerId: viewer.id }, select: { status: true, track: true, approvedMinutes: true } });
   if (!current) return { status: "error", message: "That project was not found." };
   if (isLocked(current.status)) return { status: "error", message: lockedReason(current.status) ?? "This project can't change right now." };
   const savedTrack = trackForEdit({ currentTrack: current.track, approvedMinutes: current.approvedMinutes, requestedTrack: checked.input.track });
   const result = await db().project.updateMany({
     where: { id, ownerId: viewer.id, status: { in: [...OPEN_STATUSES] }, track: current.track, approvedMinutes: current.approvedMinutes },
-    data: { title: checked.input.title, description: checked.input.description, track: savedTrack.track },
+    data: { title: checked.input.title, description: checked.input.description, track: savedTrack.track, ...record.input },
   });
   if (result.count === 0) return { status: "error", message: "This project changed while you were editing. Reload it and try again." };
   revalidatePath("/dashboard");

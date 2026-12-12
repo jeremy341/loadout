@@ -13,7 +13,8 @@
 //   decideJournal                ship, journalId (or journalSeq), action (approve-all | partial | clarify | reject), keptMinutes or hours, reason
 //   reviewVerdict                ship, verdict (approved | needs_changes | ban), note, reasonCode, auditNote, repoOpened ...
 //   placeHold / releaseHold      ship, reason
-//   correctApprovedHours         ship, hours (the corrected approved total), reason
+//   correctApprovedHours         ship, journalId (or journalSeq), hours (the entry's corrected approved hours), reason. A solo
+//                                ship may instead send only hours, the corrected approved total, as before team credit.
 //   unshipProject                ship, reason
 //   addReviewNote                ship, body
 import { revalidatePath } from "next/cache";
@@ -23,6 +24,7 @@ import type { FormState } from "./actions";
 import { checkReason, recordAudit } from "./audit";
 import { db } from "./db";
 import { checkLedgerEntry, clawbackPlan } from "./ledger";
+import { creditHolders, heldByPerson, lockPeople, releasePendingFor } from "./project-credit-data";
 import { PARKED_STATUS } from "./review";
 import { announceApproval, announcesVerdict } from "./review-posts";
 import { loadDeskShip, minutesOf, type DeskShip } from "./review-data";
@@ -35,12 +37,14 @@ import {
   mayHold,
   mayRelease,
   mayUnship,
+  authorizeShip,
   NOTE_STATUSES,
   reasonCodeOf,
   stageOf,
   type ReviewActor,
   type VerdictKind,
 } from "./review-decisions";
+import { FIT_GATE_OUTCOMES, parseFitGateOutcome } from "./fit-gate";
 import {
   CLAIM_AWAY_RELEASE_MINUTES,
   CLAIM_LOCK_MINUTES,
@@ -62,6 +66,7 @@ import {
   type ReviewPayoutKind,
 } from "./review-rules";
 import { requireAccess } from "./session";
+import { correctionPay, creditEntries, teamApprovalPay } from "./team-credit";
 
 const text = (value: FormDataEntryValue | null): string => (typeof value === "string" ? value : "");
 const error = (message: string, field?: string): FormState => ({ status: "error", message, field });
@@ -95,16 +100,66 @@ async function shipFrom(formData: FormData): Promise<DeskShip | null> {
   return raw ? loadDeskShip({ id: raw }) : null;
 }
 
+// Stage 0 is an independent reviewer record. It does not advance the project, decide hours, or write rewards.
+export async function recordFitGateOutcome(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { actor } = await context();
+  const ship = await shipFrom(formData);
+  if (!ship) return error(NOT_FOUND);
+
+  const access = authorizeShip(actor, ship.facts);
+  if (!access.ok) return error(access.message);
+  if (ship.facts.heldAt) return error("This project is on hold.");
+  if (ship.status !== "submitted" && ship.status !== "in-review") return error("The Fit Gate is recorded before hour review and scoring.");
+  // The same claim and reservation rules as taking the ship: not while another reviewer holds it or it is reserved for them.
+  const now = new Date();
+  const gate = mayClaim(actor, ship.facts, now);
+  if (!gate.ok) return error(gate.message);
+
+  const outcome = parseFitGateOutcome(formData.get("outcome"));
+  if (!outcome) return error("Choose one of the four LOADOUT Fit Gate outcomes.", "outcome");
+
+  const label = FIT_GATE_OUTCOMES.find((item) => item.value === outcome)?.label ?? outcome;
+  return run(async () => {
+    await db().$transaction(async (tx) => {
+      const changed = await tx.project.updateMany({
+        where: {
+          id: ship.id,
+          status: ship.status,
+          claimedBy: ship.facts.claimedBy,
+          assignedTo: ship.assignedTo,
+          reshippedAt: ship.reshippedAt,
+          fitGateOutcome: ship.fitGateOutcome,
+          fitGateAt: ship.fitGateAt,
+        },
+        data: { fitGateOutcome: outcome, fitGateAt: now },
+      });
+      must(changed);
+      await audit(tx, {
+        actorId: actor.id,
+        action: "review.fit_gate",
+        ship,
+        reason: `Stage 0 LOADOUT Fit Gate: ${label}.`,
+        before: { fitGateOutcome: ship.fitGateOutcome, fitGateAt: ship.fitGateAt?.toISOString() ?? null },
+        after: { fitGateOutcome: outcome, fitGateAt: now.toISOString() },
+      });
+    });
+    refresh(ship);
+    return { status: "saved", message: `Fit Gate outcome saved: ${label}.` };
+  });
+}
+
 function refresh(ship: Pick<DeskShip, "id">) {
   revalidatePath("/dashboard");
   revalidatePath("/dashboard/projects");
   revalidatePath(`/dashboard/projects/${ship.id}`);
 }
 
-// One Person-row lock for the rest of the transaction, exactly the lock placeOrder takes (orders-data.ts lockPerson). A balance
-// read and the ledger write that follows it must not interleave with a shop order or another clawback for the same builder.
-async function lockPerson(tx: Tx, personId: string): Promise<void> {
-  await tx.$queryRaw`SELECT "id" FROM "Person" WHERE "id" = ${personId} FOR UPDATE`;
+// The Person rows of everyone whose Ore a ship's review can move: the builder, every journal author (a teammate removed from the
+// project is still paid for approved work) and everyone already holding hour credit for it. Locked first, in id order, before
+// any project row or ledger write, the same order every path uses (project-credit-data.ts lockPeople). placeOrder takes the same
+// lock, so a balance read and the ledger write that follows it cannot interleave with a spend. Returns the ids in that order.
+async function lockShipPeople(tx: Tx, ship: Pick<DeskShip, "id" | "owner" | "journals">): Promise<string[]> {
+  return lockPeople(tx, [ship.owner.id, ...ship.journals.map((entry) => entry.authorId), ...(await creditHolders(tx, ship.id))]);
 }
 
 // A guarded write that throws when it matched nothing, so the surrounding transaction rolls back.
@@ -129,14 +184,10 @@ async function ledgerRow(tx: Tx, input: { personId: string; projectId: string; a
   });
 }
 
-// The pending Ore a ship holds is reversed (never edited: the ledger is append-only) when the ship leaves the pipeline or its
-// first-pass cycle starts over. The signed sum is reversed, so a leftover of either sign is cleared with a new row.
-async function releasePending(tx: Tx, ship: Pick<DeskShip, "id" | "title" | "owner">, why: string, now: Date): Promise<number> {
-  why = `${why.replace(/\.$/, "")} (${ship.title}).`;
-  const sum = await tx.ledgerEntry.aggregate({ where: { projectId: ship.id, personId: ship.owner.id, status: "pending", kind: { in: ["approved_hours", "adjustment"] } }, _sum: { amountOre: true } });
-  const pending = sum._sum.amountOre ?? 0;
-  if (pending !== 0) await ledgerRow(tx, { personId: ship.owner.id, projectId: ship.id, amountOre: -pending, status: "pending", kind: "adjustment", reason: why, now });
-  return pending;
+// The pending Ore a ship holds is reversed for each person (never edited: the ledger is append-only) when the ship leaves the
+// pipeline or its first-pass cycle starts over. people: the ids lockShipPeople locked.
+async function releasePending(tx: Tx, ship: Pick<DeskShip, "id" | "title">, people: readonly string[], why: string, now: Date): Promise<number> {
+  return releasePendingFor(tx, ship, people, why, now);
 }
 
 // One ReviewPayout row for the reviewer who gave a verdict (owner decision, 22 Nov 2026: 2 Ore approval or confirmed ban, 1 Ore needs
@@ -235,6 +286,8 @@ export async function pickUpShip(_prev: FormState, formData: FormData): Promise<
 async function pickUp(reviewer: { id: string; displayName: string }, ship: DeskShip, now: Date): Promise<FormState> {
   return run(async () => {
     await db().$transaction(async (tx) => {
+      // Any pending Ore below is reversed for each person, so their rows are locked first, as every credit path does.
+      const people = await lockShipPeople(tx, ship);
       must(
         await tx.project.updateMany({
           // The assignment a re-ship earned is part of the guard: if it changed after the gate read, this write matches nothing.
@@ -244,7 +297,7 @@ async function pickUp(reviewer: { id: string; displayName: string }, ship: DeskS
       );
       await tx.journalEntry.updateMany({ where: { projectId: ship.id, status: { not: "approved" } }, data: { reviewAction: null, keptMinutes: null, reviewReason: null } });
       // The fresh cycle clears the first-pass recommendation, so any pending Ore left from an earlier one goes with it.
-      await releasePending(tx, ship, "Pending Ore released: the review started again.", now);
+      await releasePending(tx, ship, people, "Pending Ore released: the review started again.", now);
       await audit(tx, { actorId: reviewer.id, action: "review.pickup", ship, reason: `Picked up ${ship.title}.`, before: { status: "submitted" }, after: { status: "in-review", claimedBy: reviewer.id, reviewer: reviewer.displayName } });
     });
     refresh(ship);
@@ -262,8 +315,9 @@ export async function releaseClaim(_prev: FormState, formData: FormData): Promis
       // The ship leaves first-pass review, so a pending row (there should be none: it is written only when the ship goes to the second
       // pass) is reversed with it. A ship in the second pass keeps its pending Ore: it is still waiting for the final verdict.
       const now = new Date();
+      const people = await lockShipPeople(tx, ship);
       const requeued = await tx.project.updateMany({ where: { id: ship.id, status: "in-review", claimedBy: actor.id }, data: { status: "submitted", statusChangedAt: now, ...CLEAR_CLAIM } });
-      if (requeued.count > 0) await releasePending(tx, ship, "Pending Ore released: the ship went back to the queue.", now);
+      if (requeued.count > 0) await releasePending(tx, ship, people, "Pending Ore released: the ship went back to the queue.", now);
       const unlocked = await tx.project.updateMany({ where: { id: ship.id, status: "second-pass", claimedBy: actor.id }, data: CLEAR_CLAIM });
       if (requeued.count > 0 || unlocked.count > 0) await audit(tx, { actorId: actor.id, action: "review.release_claim", ship, reason: `Released ${ship.title}.`, before: { claimedBy: actor.id, status: ship.status }, after: { released: true, requeued: requeued.count > 0, reviewer: viewer.displayName } });
     });
@@ -305,6 +359,7 @@ export async function heartbeat(_prev: FormState, formData: FormData): Promise<F
 // The human fraud triage and its second-pass gate are gone (plans/proposals/platform-parity-pixl.md, step 2.3). Robert's score is the
 // fraud signal. This export stays so the reviewer dashboard's import still compiles; it refuses every call and writes nothing.
 export async function recordTriage(_prev: FormState, _formData: FormData): Promise<FormState> {
+  await context();
   return error("The fraud triage has been removed. Robert's fraud score now decides whether a parked ship moves on.");
 }
 
@@ -421,7 +476,16 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
 
   return run(async () => {
     await db().$transaction(async (tx) => {
+      // Every affected person's row first, in the order unship and correction use. A ledger write later in this transaction
+      // takes a lock on it through the foreign key, so locking the project first could deadlock against them.
+      const people = await lockShipPeople(tx, ship);
       const before = { status: ship.status };
+      // Each author is paid for the minutes their own entries kept; the team's total is what one person would get for them.
+      const split = kind === "approve"
+        ? teamApprovalPay({ ownerId: ship.owner.id, priorApprovedMinutes: ship.approvedMinutes, totalMinutes: keptMinutes, entries: creditEntries(ship.journals), held: await heldByPerson(tx, ship.id, people) })
+        : { ore: 0, pays: [] };
+      const ore = split.ore;
+      const team = split.pays.length > 1 ? { split: Object.fromEntries(split.pays.map((pay) => [pay.personId, pay.ore])) } : {};
       if (reroute) {
         // Overturning a ban proposal with an approval: back to the second pass for the approval.
         must(await tx.project.updateMany({ where: guard, data: { proposedBanBy: null, proposedBanReason: null, triage: null, triageBy: null, triageNote: null, triageAt: null, ...reviewedAs } }));
@@ -436,9 +500,11 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
             data: { status: PARKED_STATUS, firstPassBy: actor.id, firstPassAt: now, firstPassNote: note, firstPassMinutes: keptMinutes, reviewNote: null, reviewReason: null, ...reviewedAs },
           }),
         );
-        if (credit.ore > 0) await ledgerRow(tx, { personId: ship.owner.id, projectId: ship.id, amountOre: credit.ore, status: "pending", kind: "approved_hours", reason: `Pending: ${hoursText(credit.newMinutes)} approved hours recommended at the first pass on ${ship.title}.`, now });
+        for (const pay of split.pays) {
+          if (pay.ore > 0) await ledgerRow(tx, { personId: pay.personId, projectId: ship.id, amountOre: pay.ore, status: "pending", kind: "approved_hours", reason: `Pending: ${hoursText(pay.newMinutes)} approved hours recommended at the first pass on ${ship.title}.`, now });
+        }
         await reviewerPay(tx, actor.id, ship, "first-pass-approve");
-        await audit(tx, { actorId: actor.id, action: "review.verdict", ship, reason: note, before, after: { ...base, verdict: "first_pass_approved", status: PARKED_STATUS, pendingOre: credit.ore } });
+        await audit(tx, { actorId: actor.id, action: "review.verdict", ship, reason: note, before, after: { ...base, verdict: "first_pass_approved", status: PARKED_STATUS, pendingOre: ore, ...team } });
         return;
       }
       if (kind === "approve") {
@@ -450,10 +516,12 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
           }),
         );
         await tx.journalEntry.updateMany({ where: { projectId: ship.id, reviewAction: { not: null } }, data: { status: "approved" } });
-        await releasePending(tx, ship, "Pending Ore released on final approval.", now);
-        if (credit.ore > 0) await ledgerRow(tx, { personId: ship.owner.id, projectId: ship.id, amountOre: credit.ore, status: "confirmed", kind: "approved_hours", reason: `Approved: ${hoursText(credit.newMinutes)} new hours on ${ship.title}.`, now });
+        await releasePending(tx, ship, people, "Pending Ore released on final approval.", now);
+        for (const pay of split.pays) {
+          if (pay.ore > 0) await ledgerRow(tx, { personId: pay.personId, projectId: ship.id, amountOre: pay.ore, status: "confirmed", kind: "approved_hours", reason: `Approved: ${hoursText(pay.newMinutes)} new hours on ${ship.title}.`, now });
+        }
         await reviewerPay(tx, actor.id, ship, "approve");
-        await audit(tx, { actorId: actor.id, action: "review.verdict", ship, reason: note, before, after: { ...base, verdict: "approved", status: "approved", ore: credit.ore, newMinutes: credit.newMinutes } });
+        await audit(tx, { actorId: actor.id, action: "review.verdict", ship, reason: note, before, after: { ...base, verdict: "approved", status: "approved", ore, newMinutes: credit.newMinutes, ...team } });
         return;
       }
       if (kind === "needs_changes") {
@@ -463,7 +531,7 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
             data: { status: "needs-changes", reviewNote: note, reviewReason: reasonCode, assignedTo: ship.assignedTo ?? actor.id, reshippedAt: null, assignmentRemindedAt: null, proposedBanBy: null, proposedBanReason: null, ...reviewedAs },
           }),
         );
-        await releasePending(tx, ship, "Pending Ore released: changes were requested.", now);
+        await releasePending(tx, ship, people, "Pending Ore released: changes were requested.", now);
         await reviewerPay(tx, actor.id, ship, "needs-changes");
         await audit(tx, { actorId: actor.id, action: "review.verdict", ship, reason: note, before, after: { ...base, verdict: "needs_changes", status: "needs-changes", reasonCode } });
         return;
@@ -481,7 +549,7 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
       }
       // A confirmed ban (owner only, checked by the gate).
       must(await tx.project.updateMany({ where: guard, data: { status: "banned", bannedAt: now, proposedBanReason: note, assignedTo: null, reshippedAt: null, ...reviewedAs } }));
-      await releasePending(tx, ship, "Pending Ore released: the project was banned.", now);
+      await releasePending(tx, ship, people, "Pending Ore released: the project was banned.", now);
       await reviewerPay(tx, actor.id, ship, "ban");
       await audit(tx, { actorId: actor.id, action: "review.ban", ship, reason: note, before, after: { ...base, verdict: "banned", status: "banned" } });
     });
@@ -541,17 +609,36 @@ export async function releaseHold(_prev: FormState, formData: FormData): Promise
 // ---- After approval ----
 
 // A correction after approval pays or claws back only the difference from what was already credited. Raising is allowed.
+// Hours are corrected per journal entry (owner decision, 10 Dec 2026): the whole change in Ore belongs to that entry's author.
+// A ship whose approved entries were all written by its builder may still send only the corrected total, as before.
 export async function correctApprovedHours(_prev: FormState, formData: FormData): Promise<FormState> {
   const { viewer, actor } = await context();
   const ship = await shipFrom(formData);
   if (!ship) return error(NOT_FOUND);
   const gate = mayCorrect(actor, ship.facts);
   if (!gate.ok) return error(gate.message);
-  const hours = Number(text(formData.get("hours")));
+  const rawHours = text(formData.get("hours")).trim();
+  if (rawHours === "") return error("Corrected hours must be a number from 0 to 2000.", "hours");
+  const hours = Number(rawHours);
   if (!Number.isFinite(hours) || hours < 0 || hours > 2000) return error("Corrected hours must be a number from 0 to 2000.", "hours");
   const reason = checkReason(formData.get("reason"));
   if (!reason.ok) return error(reason.message, "reason");
-  const correctedMinutes = minutesOf(hours);
+  const entries = creditEntries(ship.journals);
+  const journalId = text(formData.get("journalId")).trim();
+  const journalSeq = Number(text(formData.get("journalSeq")).trim());
+  const byEntry = journalId !== "" || (Number.isSafeInteger(journalSeq) && journalSeq > 0);
+  const entry = byEntry ? ship.journals.find((item) => (journalId ? item.id === journalId : item.seq === journalSeq)) : undefined;
+  if (byEntry && !entry) return error("That journal entry was not found on this project.", "journalId");
+  if (entry && entry.status !== "approved") return error("Only an approved journal entry can have its hours corrected.", "journalId");
+  if (!entry && entries.some((item) => item.authorId !== ship.owner.id)) {
+    return error("This is a team project, so pick the journal entry whose hours you are correcting.", "journalId");
+  }
+  // An entry keeps at most what it claimed, the same limit its review decision had.
+  const keptBefore = entry ? (entry.reviewAction ? (entry.keptMinutes ?? 0) : entry.minutes) : 0;
+  const keptAfter = entry ? minutesOf(hours) : 0;
+  if (entry && keptAfter > entry.minutes) return error(`This entry claimed ${hoursText(entry.minutes)} hours, so it can keep at most that.`, "hours");
+  const correctedMinutes = entry ? Math.max(0, ship.approvedMinutes - keptBefore + keptAfter) : minutesOf(hours);
+  const recipient = entry ? entry.authorId : ship.owner.id;
   const delta = correctionDelta({ previouslyCreditedOre: creditFor({ approvedMinutes: ship.approvedMinutes }), correctedOre: creditFor({ approvedMinutes: correctedMinutes }) });
   if (!delta.ok) return error(delta.message);
   return run(async () => {
@@ -560,23 +647,37 @@ export async function correctApprovedHours(_prev: FormState, formData: FormData)
     let shortfall = 0;
     let applied = delta.value.deltaOre;
     await db().$transaction(async (tx) => {
-      // A downward correction is a clawback, so it reads the builder's confirmed balance. Lock the Person row first, as
+      // A downward correction is a clawback, so it reads the author's confirmed balance. Lock every affected Person row first, as
       // placeOrder does, so the balance and the ledger row written from it cannot interleave with a concurrent spend.
-      await lockPerson(tx, ship.owner.id);
+      const people = await lockShipPeople(tx, ship);
       must(await tx.project.updateMany({ where: { id: ship.id, status: "approved", approvedMinutes: ship.approvedMinutes }, data: { approvedMinutes: correctedMinutes } }));
+      if (entry) {
+        // The entry keeps its corrected minutes, so a later update ship counts them, guarded on the decision just read.
+        must(await tx.journalEntry.updateMany({
+          where: { id: entry.id, projectId: ship.id, status: "approved", reviewAction: entry.reviewAction, keptMinutes: entry.keptMinutes },
+          data: { reviewAction: keptAfter >= entry.minutes ? "approve-all" : "partial", keptMinutes: keptAfter },
+        }));
+      }
+      if (delta.value.deltaOre > 0) {
+        applied = correctionPay({ ownerId: ship.owner.id, authorId: recipient, priorApprovedMinutes: ship.approvedMinutes, correctedMinutes, entries, held: await heldByPerson(tx, ship.id, people) });
+      }
       if (delta.value.deltaOre < 0) {
-        const held = await tx.ledgerEntry.aggregate({ where: { personId: ship.owner.id, status: "confirmed" }, _sum: { amountOre: true } });
+        const held = await tx.ledgerEntry.aggregate({ where: { personId: recipient, status: "confirmed" }, _sum: { amountOre: true } });
         const plan = clawbackPlan({ netEarnedOre: -delta.value.deltaOre, confirmedBalanceOre: held._sum.amountOre ?? 0 });
         clawback = plan.clawbackOre;
         shortfall = plan.shortfallOre;
         applied = -clawback;
       }
+      const from = entry ? keptBefore : ship.approvedMinutes;
+      const to = entry ? keptAfter : correctedMinutes;
+      const what = entry ? `${ship.title} journal entry ${entry.seq}` : ship.title;
       if (applied !== 0) {
         // The shortfall is already-spent Ore: it is named in the ledger reason and the audit row as well as the message.
         const tail = shortfall > 0 ? `: ${clawback} of ${-delta.value.deltaOre} Ore taken back, ${shortfall} Ore already spent.` : "";
-        await ledgerRow(tx, { personId: ship.owner.id, projectId: ship.id, amountOre: applied, status: "confirmed", kind: "adjustment", reason: `Hours corrected on ${ship.title} from ${hoursText(ship.approvedMinutes)} to ${hoursText(correctedMinutes)}: ${reason.reason}${tail}`, now });
+        await ledgerRow(tx, { personId: recipient, projectId: ship.id, amountOre: applied, status: "confirmed", kind: "adjustment", reason: `Hours corrected on ${what} from ${hoursText(from)} to ${hoursText(to)}: ${reason.reason}${tail}`, now });
       }
-      await audit(tx, { actorId: actor.id, action: "review.correction", ship, reason: reason.reason, before: { approvedMinutes: ship.approvedMinutes }, after: { approvedMinutes: correctedMinutes, deltaOre: applied, shortfallOre: shortfall, reviewer: viewer.displayName } });
+      const which = entry ? { journalSeq: entry.seq, personId: recipient, keptMinutesBefore: keptBefore, keptMinutesAfter: keptAfter } : {};
+      await audit(tx, { actorId: actor.id, action: "review.correction", ship, reason: reason.reason, before: { approvedMinutes: ship.approvedMinutes }, after: { approvedMinutes: correctedMinutes, deltaOre: applied, shortfallOre: shortfall, reviewer: viewer.displayName, ...which } });
     });
     refresh(ship);
     const message = shortfall > 0
@@ -602,9 +703,9 @@ export async function unshipProject(_prev: FormState, formData: FormData): Promi
     const now = new Date();
     let shortfall = 0;
     await db().$transaction(async (tx) => {
-      // The clawback reads the builder's confirmed balance below. Take the same Person-row lock placeOrder takes before that
-      // read, so a shop order cannot spend the balance between the check and the clawback ledger row.
-      await lockPerson(tx, ship.owner.id);
+      // The clawback reads each person's confirmed balance below. Take the same Person-row locks placeOrder takes before that
+      // read, every affected person in id order, so a shop order cannot spend a balance between the check and the clawback row.
+      const people = await lockShipPeople(tx, ship);
       must(
         await tx.project.updateMany({
           where: { id: ship.id, status: ship.status },
@@ -616,19 +717,28 @@ export async function unshipProject(_prev: FormState, formData: FormData): Promi
         }),
       );
       await tx.journalEntry.updateMany({ where: { projectId: ship.id }, data: { status: "logged", reviewAction: null, keptMinutes: null, reviewReason: null } });
-      await releasePending(tx, ship, "Pending Ore released: the project was unshipped.", now);
-      const credited = await tx.ledgerEntry.aggregate({ where: { projectId: ship.id, personId: ship.owner.id, status: "confirmed", kind: { in: ["approved_hours", "adjustment"] } }, _sum: { amountOre: true } });
-      const net = credited._sum.amountOre ?? 0;
-      // The clawback stops at what the builder still holds (confirmed earned minus spent, over every project), so the balance never
-      // goes negative silently. What was already spent is the shortfall: it is named in the ledger reason, the audit row and the message.
-      const held = await tx.ledgerEntry.aggregate({ where: { personId: ship.owner.id, status: "confirmed" }, _sum: { amountOre: true } });
-      const plan = clawbackPlan({ netEarnedOre: net, confirmedBalanceOre: held._sum.amountOre ?? 0 });
-      shortfall = plan.shortfallOre;
-      if (plan.clawbackOre > 0) {
-        const tail = plan.shortfallOre > 0 ? `: ${plan.clawbackOre} of ${net} Ore taken back, ${plan.shortfallOre} Ore already spent.` : `: ${plan.clawbackOre} Ore taken back.`;
-        await ledgerRow(tx, { personId: ship.owner.id, projectId: ship.id, amountOre: -plan.clawbackOre, status: "confirmed", kind: "adjustment", reason: `Unshipped ${ship.title.slice(0, 60)}${tail}`, now });
+      await releasePending(tx, ship, people, "Pending Ore released: the project was unshipped.", now);
+      // Each person gives back only the confirmed credit they hold for this ship themselves.
+      const held = await heldByPerson(tx, ship.id, people);
+      const clawed: Record<string, { clawedBackOre: number; shortfallOre: number }> = {};
+      let clawedBack = 0;
+      for (const personId of people) {
+        const net = held.get(personId) ?? 0;
+        if (personId !== ship.owner.id && net <= 0) continue;
+        // The clawback stops at what the person still holds (confirmed earned minus spent, over every project), so the balance never
+        // goes negative silently. What was already spent is the shortfall: it is named in the ledger reason, the audit row and the message.
+        const balance = await tx.ledgerEntry.aggregate({ where: { personId, status: "confirmed" }, _sum: { amountOre: true } });
+        const plan = clawbackPlan({ netEarnedOre: net, confirmedBalanceOre: balance._sum.amountOre ?? 0 });
+        shortfall += plan.shortfallOre;
+        clawedBack += plan.clawbackOre;
+        clawed[personId] = { clawedBackOre: plan.clawbackOre, shortfallOre: plan.shortfallOre };
+        if (plan.clawbackOre > 0) {
+          const tail = plan.shortfallOre > 0 ? `: ${plan.clawbackOre} of ${net} Ore taken back, ${plan.shortfallOre} Ore already spent.` : `: ${plan.clawbackOre} Ore taken back.`;
+          await ledgerRow(tx, { personId, projectId: ship.id, amountOre: -plan.clawbackOre, status: "confirmed", kind: "adjustment", reason: `Unshipped ${ship.title.slice(0, 60)}${tail}`, now });
+        }
       }
-      await audit(tx, { actorId: actor.id, action: "review.unship", ship, reason: reason.reason, before: { status: ship.status, approvedMinutes: ship.approvedMinutes }, after: { status: "draft", clawedBackOre: plan.clawbackOre, shortfallOre: plan.shortfallOre, reviewer: viewer.displayName } });
+      const team = Object.keys(clawed).length > 1 ? { split: clawed } : {};
+      await audit(tx, { actorId: actor.id, action: "review.unship", ship, reason: reason.reason, before: { status: ship.status, approvedMinutes: ship.approvedMinutes }, after: { status: "draft", clawedBackOre: clawedBack, shortfallOre: shortfall, reviewer: viewer.displayName, ...team } });
     });
     refresh(ship);
     return { status: "saved", message: shortfall > 0 ? `Saved. The project is a draft again. ${shortfall} Ore of what it earned was already spent, so that part was not taken back.` : "Saved. The project is a draft again." };

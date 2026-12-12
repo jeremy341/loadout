@@ -1,12 +1,13 @@
 /* The journal writer, a focus page. Tokens only: titled Panels for guidance, the compose form and locked state, with the text toolbar and
    one primary Save with its status beside it. Spacing and flat tints separate parts; there are no rules between them. */
 .pf .pf-jw { display: flex; flex-direction: column; gap: var(--pf-space-5); min-width: 0; }
-.pf .pf-jw > .pf-back { align-self: flex-start; }
+.pf .pf-jw > .pf-back { align-self: flex-start; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 .pf .pf-jw .pf-head { margin: 0; }
 .pf .pf-jw > .ui-panel { margin: 0; }
 .pf .pf-jw-form { display: grid; gap: var(--pf-space-5); min-width: 0; }
 .pf .pf-jw-guide { display: grid; gap: var(--pf-space-2); margin: 0; padding: 0; list-style: none; font-size: var(--pf-text-14); }
 .pf .pf-jw-guide-panel .ui-panel-head { flex-wrap: nowrap; }
+.pf .pf-jw-guide-panel .ui-panel-action { flex: none; }
 .pf .pf-jw-section { display: grid; gap: var(--pf-space-4); min-width: 0; }
 .pf .pf-jw-section + .pf-jw-section { margin-top: var(--pf-space-4); }
 .pf .pf-jw-section .ui-field, .pf .pf-jw-section .pf-field { margin: 0; }
@@ -14,12 +15,14 @@
 .pf .pf-jw-time-field { display: grid; gap: var(--pf-space-2); min-width: 0; }
 .pf .pf-jw-cap { margin: 0; color: var(--pf-mut); font-size: var(--pf-text-14); }
 .pf .pf-jw-time { display: flex; flex-wrap: wrap; gap: var(--pf-space-3); }
-.pf .pf-jw-unit { display: inline-flex; align-items: center; gap: var(--pf-space-2); font-size: var(--pf-text-14); }
-.pf .pf-jw-unit .ui-input { width: 120px; }
+.pf .pf-jw-unit { display: inline-flex; flex-wrap: wrap; max-width: 100%; align-items: center; gap: var(--pf-space-2); font-size: var(--pf-text-14); }
+.pf .pf-jw-unit .ui-input { width: 120px; max-width: 100%; }
 .pf .pf-jw-unit .ui-input[type="number"] { appearance: textfield; -moz-appearance: textfield; }
 .pf .pf-jw-unit .ui-input[type="number"]::-webkit-inner-spin-button,
 .pf .pf-jw-unit .ui-input[type="number"]::-webkit-outer-spin-button { appearance: none; -webkit-appearance: none; margin: 0; }
 .pf .pf-jw-note { margin: 0; font-size: var(--pf-text-14); }
+.pf .pf-jw-ore { display: flex; align-items: flex-start; gap: var(--pf-space-2); }
+.pf .pf-jw-ore .pf-ore-icon { width: 16px; height: 16px; margin-top: calc((1lh - 16px) / 2); }
 .pf .pf-jw-note-hot { padding-left: var(--pf-space-3); border-left: var(--pf-bw-2) solid var(--pf-warn); }
 
 /* The editor: one ruled box, the toolbar as words on top. */
@@ -30,6 +33,19 @@
 .pf .pf-jw-toolbar .pf-jw-toggle { margin-left: auto; }
 .pf .pf-jw-toolbar .pf-jw-toggle[aria-pressed="true"] { color: var(--pf-fg); text-decoration: underline; text-underline-offset: 6px; }
 .pf .pf-jw-editor .pf-jw-body { min-height: 360px; border: 0; background: transparent; resize: vertical; }
+/* The ruled column: one faint rule under each line of text, in the grid-line ink, scrolling with the text. Off with the grid, in the
+   contrast modes and in forced colours. */
+.pf .pf-jw-editor .pf-jw-body {
+  line-height: 1.5;
+  background-image: linear-gradient(to bottom, transparent calc(1.5em - 1px), var(--pf-ln) calc(1.5em - 1px));
+  background-size: 100% 1.5em;
+  background-position: 0 var(--pf-space-2);
+  background-attachment: local;
+}
+html:is([data-hide-grid="true"], [data-strong-contrast="true"], [data-system-contrast="true"]) .pf .pf-jw-editor .pf-jw-body { background-image: none; }
+@media (forced-colors: active) {
+  .pf .pf-jw-editor .pf-jw-body { background-image: none; }
+}
 .pf .pf-jw-body[hidden] { display: none; }
 .pf .pf-jw-preview { display: grid; gap: var(--pf-space-2); min-width: 0; padding: var(--pf-space-3); }
 .pf .pf-jw-preview .pf-hint { margin: 0; }

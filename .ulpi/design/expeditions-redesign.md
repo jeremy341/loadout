@@ -1,6 +1,6 @@
 # Expeditions redesign (scoped brief, 17 Nov 2026)
 
-Binds to `.ulpi/design/DESIGN.md` and `docs/design/system/design-system.md`. Review and decision: `plans/proposals/expeditions-redesign-review.md`. Replaces the list and detail parts of `.ulpi/design/expeditions.md`. Orders, Referrals and Events parts of that brief are unchanged.
+Binds to `.ulpi/design/DESIGN.md` and `docs/design/system/design-system.md`. The `expeditions-redesign-review.md` record cited here is absent from this checkout, so its approval cannot be independently verified here. This 17 Nov 2026 brief replaces the list and detail parts of `.ulpi/design/expeditions.md`; Orders, Referrals and Events in that brief are unchanged.
 
 Design read: guided mission board for builders aged 13 to 18, field manual look, a Stasis style search and card grid in our pixel language. Dials: variance 3, motion 1, density 5. No motion. No new fonts, colours, radii or icons. Skills loaded: frontend-design-ui-ux, frontend-design, design-taste-frontend, emilkowal-animations, svg-design, pixel-art-sprites, pixel-art-animator. The last four were consulted and gave no work: no motion, no new SVG, no new sprite.
 

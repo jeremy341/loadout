@@ -39,6 +39,13 @@ describe("FindLine", () => {
     expect(html(<FindLine label="Find" saved={{ href: "/dashboard/explore", count: 0, active: true }} />)).toContain('aria-current="page"');
   });
 
+  test("a hint is shown under the line and read with the box, next to any description the page gives", () => {
+    const out = html(<FindLine label="Search" inputId="ex-q" hint="Search by a name." inputProps={{ "aria-describedby": "other" }} />);
+    expect(out).toContain('<p class="ui-find-hint" id="ex-q-hint">Search by a name.</p>');
+    expect(out).toMatch(/<input [^>]*aria-describedby="other ex-q-hint"/);
+    expect(html(<FindLine label="Search" inputId="ex-q" />)).not.toContain("aria-describedby");
+  });
+
   test("keeps extra controls inside the form and a hidden label as the name", () => {
     const out = html(
       <FindLine label="Search ideas" hideLabel>

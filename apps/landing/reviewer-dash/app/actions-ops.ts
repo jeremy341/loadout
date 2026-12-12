@@ -67,13 +67,13 @@ async function transition(
 
 // Claim a new order for this fulfiller. One open claim per order, taken under a row lock.
 export const claimOrder = guardedAction("claimOrder", "fulfiller", async (access, formData: FormData): Promise<void> => {
-  const id = await transition("claim", access, formData, (orderId, personId) => fulfilment.commitOrder(orderId, personId));
+  const id = await transition("claim", access, formData, (orderId, personId) => fulfilment.commitOrder(orderId, personId, access.isOwner));
   redirect(`/fulfillment?mine=1&order=${id}`);
 });
 
 // An owner takes an order over from whoever holds the claim. The owner becomes the claim holder if they are a fulfiller.
 export const reassignOrder = guardedAction("reassignOrder", "owner", async (access, formData: FormData): Promise<void> => {
-  await transition("reassign", access, formData, (orderId, personId) => fulfilment.reassignCommitment(orderId, personId));
+  await transition("reassign", access, formData, (orderId, personId) => fulfilment.reassignCommitment(orderId, personId, access.isOwner));
 });
 
 // Over budget: the claim holder flags the order. It cannot be packed until an owner clears the flag. The note is the audit reason.
@@ -90,11 +90,11 @@ export const clearOrderFlag = guardedAction("clearOrderFlag", "owner", async (ac
 // Claimed -> packed: the claim holder records the real cost (dollars, audited) and where the item was bought.
 export const markOrderPacked = guardedAction("markOrderPacked", "fulfiller", async (access, formData: FormData): Promise<void> => {
   await transition("pack", access, formData, (orderId, personId) =>
-    orders.packOrder(orderId, personId, { supplier: formData.get("supplier"), costCents: costCents(formData) ?? null }),
+    orders.packOrder(orderId, personId, { supplier: formData.get("supplier"), costCents: costCents(formData) ?? null }, access.isOwner),
   );
 });
 
-// Packed -> shipped: the claim holder records the tracking number (required), the carrier and the supplier. Settles the payout.
+// Packed -> shipped: the claim holder records the tracking number (required), the carrier and the supplier. No payout for their own order.
 export const shipOrder = guardedAction("shipOrder", "fulfiller", async (access, formData: FormData): Promise<void> => {
   await transition("ship", access, formData, (orderId, personId) =>
     orders.shipOrder(orderId, personId, {
@@ -102,14 +102,14 @@ export const shipOrder = guardedAction("shipOrder", "fulfiller", async (access, 
       carrier: formData.get("carrier"),
       supplier: formData.get("supplier"),
       costCents: costCents(formData),
-    }),
+    }, access.isOwner),
   );
 });
 
-// A grant: the claim holder sends it as one step, with the grant reference. Settles the 1 Ore grant payout.
+// A grant: the claim holder sends it as one step, with the grant reference. No payout for their own order.
 export const sendGrant = guardedAction("sendGrant", "fulfiller", async (access, formData: FormData): Promise<void> => {
   await transition("grant", access, formData, (orderId, personId) =>
-    orders.grantOrder(orderId, personId, { grantRef: formData.get("grantRef"), costCents: costCents(formData) }),
+    orders.grantOrder(orderId, personId, { grantRef: formData.get("grantRef"), costCents: costCents(formData) }, access.isOwner),
   );
 });
 
@@ -121,7 +121,7 @@ export const convertOrderToGrant = guardedAction("convertOrderToGrant", "fulfill
 
 // Owner: shipped -> delivered.
 export const markOrderDone = guardedAction("markOrderDone", "owner", async (access, formData: FormData): Promise<void> => {
-  await transition("deliver", access, formData, (orderId, personId) => orders.advanceOrder(orderId, personId, "delivered"));
+  await transition("deliver", access, formData, (orderId, personId) => orders.advanceOrder(orderId, personId, "delivered", access.isOwner));
 });
 
 // Owner: cancel and refund, any time before it ships. Needs the confirm field and the status the form was opened on.

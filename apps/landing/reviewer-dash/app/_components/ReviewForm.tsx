@@ -1227,7 +1227,7 @@ export function ReviewForm({
                   </Button>
                 </div>
               </div>
-              {macroPromptError && <p className="mt-2 text-xs text-[var(--hc-red)]" role="alert">Could not dismiss the invitation. Try again.</p>}
+              {macroPromptError && <p className="mt-2 text-xs text-[var(--hc-red-ink)]" role="alert">Could not dismiss the invitation. Try again.</p>}
             </div>
           )}
           <Checkbox

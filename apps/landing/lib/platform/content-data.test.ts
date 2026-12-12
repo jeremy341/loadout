@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import * as contentData from "./content-data";
 import {
   canDecideSubmission,
   checkEventDraft,
@@ -17,6 +18,28 @@ import {
 
 const now = new Date("2026-11-18T12:00:00Z");
 const hour = 60 * 60 * 1000;
+
+type CommunityGoalDraft = {
+  key: unknown;
+  title: unknown;
+  body: unknown;
+  current: unknown;
+  target: unknown;
+  endsAt: unknown;
+  closedAt: unknown;
+};
+const checkCommunityGoalDraft = (contentData as unknown as {
+  checkCommunityGoalDraft?: (input: CommunityGoalDraft) => { ok: true } | { ok: false; reason: string };
+}).checkCommunityGoalDraft;
+const communityGoalDraft: CommunityGoalDraft = {
+  key: "weekly-builds",
+  title: "Weekly builds",
+  body: "A shared goal for the community.",
+  current: 0,
+  target: 12,
+  endsAt: null,
+  closedAt: null,
+};
 
 describe("events", () => {
   const start = new Date(now.getTime() + hour);
@@ -45,6 +68,23 @@ describe("events", () => {
       stopped_at: null,
       created_at: now.toISOString(),
     });
+  });
+});
+
+describe("community goals", () => {
+  test("validates the owner's goal fields, whole-number progress, and optional dates", () => {
+    expect(checkCommunityGoalDraft).toBeTypeOf("function");
+    if (!checkCommunityGoalDraft) return;
+
+    expect(checkCommunityGoalDraft(communityGoalDraft)).toEqual({ ok: true });
+    expect(checkCommunityGoalDraft({ ...communityGoalDraft, key: "Bad Key" }).ok).toBe(false);
+    expect(checkCommunityGoalDraft({ ...communityGoalDraft, title: "  " }).ok).toBe(false);
+    expect(checkCommunityGoalDraft({ ...communityGoalDraft, body: "  " }).ok).toBe(false);
+    expect(checkCommunityGoalDraft({ ...communityGoalDraft, current: -1 }).ok).toBe(false);
+    expect(checkCommunityGoalDraft({ ...communityGoalDraft, current: 1.5 }).ok).toBe(false);
+    expect(checkCommunityGoalDraft({ ...communityGoalDraft, target: 0 }).ok).toBe(false);
+    expect(checkCommunityGoalDraft({ ...communityGoalDraft, endsAt: new Date(Number.NaN) }).ok).toBe(false);
+    expect(checkCommunityGoalDraft({ ...communityGoalDraft, closedAt: new Date(Number.NaN) }).ok).toBe(false);
   });
 });
 

@@ -1,4 +1,5 @@
 import { LevelCells, type LevelCell } from "./LevelCells";
+import { TrackIcon } from "./TrackIcon";
 import {
   discountForHours,
   formatDiscount,
@@ -11,7 +12,7 @@ import {
   type Hours,
 } from "@/lib/platform/progress";
 
-// A track's level laid out sideways: the level and the hours to the next one on the left, the discount earned on the
+// A track's level laid out sideways: the track's own zine drawing beside the level stamp, the hours to the next one on the left, the discount earned on the
 // right (depth stays on the Overview), the twenty levels as one row of cells (reached filled, the next one part-filled
 // with hours waiting for review in a lighter fill; each cell shows its hours on hover, focus or tap), and the coupon levels
 // listed underneath in their own wrapping grid (not placed under the cells, so two captions can never meet). No per-level table and no per-level percentages: the docs only set the
@@ -40,9 +41,12 @@ export function LevelStrip({ track, hours, xp }: Readonly<{ track: string; hours
       </h2>
       <div className="pf-strip-top">
         <div className="pf-strip-level">
-          <span className="pf-strip-n">
-            LV.{level}
-            {level === LEVEL_CAP ? <span className="pf-strip-max">MAX</span> : null}
+          <span className="pf-strip-stamp">
+            <TrackIcon track={track} large />
+            <span className="pf-strip-n">
+              LV.{level}
+              {level === LEVEL_CAP ? <span className="pf-strip-max">MAX</span> : null}
+            </span>
           </span>
           <div className="pf-strip-bar">
             <span className="pf-strip-next">{missing === null ? "Top level reached" : `${missing} H to LV.${level + 1}`}</span>

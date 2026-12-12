@@ -33,7 +33,8 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
 
   return (
     <SignInFrame>
-      <h1>Sign in</h1>
+      <h1 className="pf-z-title">Sign in</h1>
+      <p className="pf-lead">The participant platform uses your Hack Club account.</p>
       {showAlert ? <Callout tone="error" live>{message}</Callout> : null}
       {!unlocked ? (
         <>

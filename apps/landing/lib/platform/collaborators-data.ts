@@ -10,9 +10,9 @@
 //   listInvitesFor(personId)                          -> InviteRow[]   pending invites for this builder, hiding banned owners and blocks
 //   WriteResult = { ok: true } | { ok: false, message }
 import { recordAudit } from "./audit";
-import { isBlockedEitherWay, notBlockedWith } from "./blocks-data";
+import { lockPairAndCheckBlock, notBlockedWith } from "./blocks-data";
 import { db } from "./db";
-import { acceptTitle, canInvite, canRemove, canRespond, countsTowardLimit, inviteTitle } from "./collaborators";
+import { acceptTitle, canInvite, canRemove, canRespond, inviteTitle, LIMIT_STATUSES } from "./collaborators";
 import { clipText } from "./notifications";
 import { notify } from "./notifications-data";
 import { createRateLimiter } from "./rate-limit";
@@ -22,8 +22,10 @@ export type InviteRow = { projectId: string; projectTitle: string; ownerHandle: 
 
 const writeLimiter = createRateLimiter({ limit: 20, windowMs: 60_000 });
 const SLOW_DOWN = "Slow down a little and try again.";
-const NOT_FOUND: WriteResult = { ok: false, message: "That project was not found." };
-const NOT_BUILDER: WriteResult = { ok: false, message: "That builder was not found." };
+const NOT_FOUND_MESSAGE = "That project was not found.";
+const NOT_BUILDER_MESSAGE = "That builder was not found.";
+const NOT_FOUND: WriteResult = { ok: false, message: NOT_FOUND_MESSAGE };
+const NOT_BUILDER: WriteResult = { ok: false, message: NOT_BUILDER_MESSAGE };
 
 function cleanHandle(raw: unknown): string {
   return typeof raw === "string" ? raw.trim().toLowerCase() : "";
@@ -35,36 +37,51 @@ export async function inviteCollaborator(ownerId: string, projectId: unknown, ra
   const handle = cleanHandle(rawHandle);
   if (handle === "") return NOT_BUILDER;
 
-  const project = await db().project.findUnique({
-    where: { id: projectId },
-    select: { ownerId: true, status: true, title: true, owner: { select: { handle: true } } },
-  });
-  if (!project) return NOT_FOUND;
+  const projectExists = await db().project.findUnique({ where: { id: projectId }, select: { id: true } });
+  if (!projectExists) return NOT_FOUND;
   const target = await db().person.findUnique({ where: { handle }, select: { id: true, bannedAt: true } });
   if (!target) return NOT_BUILDER;
 
-  const existing = await db().projectCollaborator.findUnique({
-    where: { projectId_personId: { projectId, personId: target.id } },
-    select: { status: true },
-  });
-  const rows = await db().projectCollaborator.findMany({ where: { projectId }, select: { status: true } });
-  const verdict = canInvite({
-    actorId: ownerId,
-    project,
-    target: { id: target.id, banned: target.bannedAt !== null },
-    blocked: await isBlockedEitherWay(ownerId, target.id),
-    existingStatus: existing?.status ?? null,
-    activeCount: rows.filter((row) => countsTowardLimit(row.status)).length,
-  });
-  if (!verdict.ok) return { ok: false, message: verdict.message };
+  const result = await db().$transaction(async (tx) => {
+    // Read under the pair's lock, so a block cannot commit between this check and the invite.
+    const blocked = await lockPairAndCheckBlock(tx, ownerId, target.id);
+    // Lock and read the project together, then keep the capacity check and insert under that lock.
+    const projects = await tx.$queryRaw<{ ownerId: string; status: string; title: string; ownerHandle: string | null }[]>`
+      SELECT p."ownerId", p."status", p."title", owner."handle" AS "ownerHandle"
+      FROM "Project" p
+      JOIN "Person" owner ON owner."id" = p."ownerId"
+      WHERE p."id" = ${projectId}
+      FOR UPDATE OF p`;
+    const project = projects[0];
+    if (!project) return { ok: false as const, message: NOT_FOUND_MESSAGE };
 
-  await db().projectCollaborator.upsert({
-    where: { projectId_personId: { projectId, personId: target.id } },
-    create: { projectId, personId: target.id, status: "invited", invitedById: ownerId },
-    update: { status: "invited", invitedById: ownerId },
+    const existing = await tx.projectCollaborator.findUnique({
+      where: { projectId_personId: { projectId, personId: target.id } },
+      select: { status: true },
+    });
+    const activeCount = await tx.projectCollaborator.count({
+      where: { projectId, status: { in: [...LIMIT_STATUSES] } },
+    });
+    const verdict = canInvite({
+      actorId: ownerId,
+      project,
+      target: { id: target.id, banned: target.bannedAt !== null },
+      blocked,
+      existingStatus: existing?.status ?? null,
+      activeCount,
+    });
+    if (!verdict.ok) return { ok: false as const, message: verdict.message };
+
+    await tx.projectCollaborator.upsert({
+      where: { projectId_personId: { projectId, personId: target.id } },
+      create: { projectId, personId: target.id, status: "invited", invitedById: ownerId },
+      update: { status: "invited", invitedById: ownerId },
+    });
+    return { ok: true as const, targetId: target.id, projectTitle: project.title, ownerHandle: project.ownerHandle };
   });
-  await notify(target.id, "collab-invite", {
-    title: inviteTitle(project.owner.handle, project.title),
+  if (!result.ok) return result;
+  await notify(result.targetId, "collab-invite", {
+    title: inviteTitle(result.ownerHandle, result.projectTitle),
     href: `/dashboard/projects/${projectId}`,
   });
   return { ok: true };
@@ -81,14 +98,23 @@ export async function respondToInvite(personId: string, projectId: unknown, rawD
   if (!row) return { ok: false, message: "That invite is not waiting for you." };
   const verdict = canRespond({ personId, row });
   if (!verdict.ok) return verdict;
-
   const status = rawDecision === "accept" ? "accepted" : "declined";
-  // The status guard keeps a double click from notifying the owner twice.
-  const moved = await db().projectCollaborator.updateMany({
-    where: { projectId, personId, status: "invited" },
-    data: { status },
+  const moved = await db().$transaction(async (tx) => {
+    // A banned project takes no new collaborators. A shared lock on the project, read under it: a ban writes this row, so it
+    // either committed first and is seen here, or waits for this accept. Declining stays open, so an invite can always be turned down.
+    if (status === "accepted") {
+      await tx.$queryRaw`SELECT "id" FROM "Project" WHERE "id" = ${projectId} FOR SHARE`;
+      const project = await tx.project.findUnique({ where: { id: projectId }, select: { status: true } });
+      if (project?.status === "banned") return 0;
+    }
+    // The status guard keeps a double click from notifying the owner twice.
+    const written = await tx.projectCollaborator.updateMany({
+      where: { projectId, personId, status: "invited" },
+      data: { status },
+    });
+    return written.count;
   });
-  if (moved.count === 0) return { ok: false, message: "That invite is not waiting for you." };
+  if (moved === 0) return { ok: false, message: "That invite is not waiting for you." };
 
   if (status === "accepted") {
     const me = await db().person.findUnique({ where: { id: personId }, select: { handle: true } });

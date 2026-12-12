@@ -1,15 +1,26 @@
 // Pure rules for the New project wizard: the five steps, what makes each one valid, and which step a server error belongs to.
 // No framework here, so every rule has a bun test.
 import { checkLinkUrl } from "./profile";
-import { descriptionProblem, kindOfTrack, titleProblem, type ProjectField } from "./projects";
+import { descriptionProblem, kindOfTrack, titleProblem, TRACK_REQUIRED_MESSAGE, type ProjectField } from "./projects";
 
+// Five steps for every builder. Kind is not a step: it follows from the track picked on the first one.
 export const WIZARD_STEPS = [
-  { key: "kind", label: "Kind", heading: "What kind of project is it?" },
+  { key: "track", label: "Track", heading: "Which track is it?" },
   { key: "idea", label: "Idea", heading: "What's your idea?" },
   { key: "name", label: "Name", heading: "What's it called?" },
   { key: "links", label: "Links", heading: "Link it up" },
-  { key: "review", label: "Review", heading: "Ready to start?" },
+  { key: "check", label: "Check", heading: "Ready to start?" },
 ] as const;
+
+export type WizardStepKey = (typeof WIZARD_STEPS)[number]["key"];
+export type WizardStep = { key: WizardStepKey; label: string; heading: string };
+
+// The steps for a track. The fourth step is the same place in the flow either way; for Hardware it lists build files, not links, so
+// its strip label and heading say so. Before a track is chosen it reads as the default, "Links".
+export function wizardSteps(track: string): readonly WizardStep[] {
+  if (kindOfTrack(track) !== "hardware") return WIZARD_STEPS;
+  return WIZARD_STEPS.map((step) => (step.key === "links" ? { key: step.key, label: "Build", heading: "Build files" } : step));
+}
 
 export type WizardDraft = {
   track: string;
@@ -23,7 +34,7 @@ export const EMPTY_DRAFT: WizardDraft = { track: "", description: "", title: "",
 
 // The message that stops a step, or null when the step is fine. Step numbers are 0 to 4.
 export function stepProblem(step: number, draft: WizardDraft): { field: ProjectField; message: string } | null {
-  if (step === 0) return kindOfTrack(draft.track) ? null : { field: "track", message: "Pick a kind, and a track if it is software." };
+  if (step === 0) return kindOfTrack(draft.track) ? null : { field: "track", message: TRACK_REQUIRED_MESSAGE };
   if (step === 1) {
     const message = descriptionProblem(draft.description);
     return message ? { field: "description", message } : null;
@@ -62,9 +73,12 @@ export function stepOfField(field: string | undefined): number {
   return 4;
 }
 
-// Has anything been typed or chosen? Used by the Close button to decide whether to ask.
-export function draftDirty(draft: WizardDraft): boolean {
-  return Object.values(draft).some((value) => value.trim().length > 0);
+// Has anything been typed or chosen? Used by the Close button to decide whether to ask. A track that was only put there from the
+// browser's memory (ignoreTrack) is not something the builder did, so it does not count.
+export function draftDirty(draft: WizardDraft, options: { ignoreTrack?: boolean } = {}): boolean {
+  const { track, ...rest } = draft;
+  const values = options.ignoreTrack ? Object.values(rest) : [track, ...Object.values(rest)];
+  return values.some((value) => value.trim().length > 0);
 }
 
 // Read a saved draft back from sessionStorage text. Anything unexpected gives an empty draft, never an error.

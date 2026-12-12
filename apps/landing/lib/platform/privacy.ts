@@ -73,6 +73,7 @@ export const ERASURE_KEPT_MODELS: readonly string[] = Object.freeze([
   "BanProposal",
   "Event",
   "CustomOrder",
+  "CustomOrderQuote",
   "CustomOrderAcceptance",
   "CustomOrderEvent",
   "ErasureRequest",
@@ -101,6 +102,9 @@ export const ERASURE_ANONYMIZED_MODELS: readonly string[] = Object.freeze([
   "AuditEvent",
   "Ban",
   "BanProposal",
+  "CustomOrder",
+  "CustomOrderEvent",
+  "CustomOrderQuote",
   "Event",
   "ErasureRequest",
   "Fulfiller",
@@ -200,6 +204,25 @@ export function exportEnvelope(parts: Record<string, unknown>, now: Date): Recor
     version: EXPORT_VERSION,
     exportedAt: now.toISOString(),
   };
+}
+
+export function exportedFormSubmission(input: { formId: string; data: unknown; createdAt: Date }): {
+  formKey: string;
+  answers: Record<string, string>;
+  status: "pending" | "accepted" | "rejected";
+  submittedAt: Date;
+} {
+  const data = input.data && typeof input.data === "object" && !Array.isArray(input.data)
+    ? input.data as Record<string, unknown>
+    : {};
+  const rawAnswers = data.answers && typeof data.answers === "object" && !Array.isArray(data.answers)
+    ? data.answers as Record<string, unknown>
+    : {};
+  const answers = Object.fromEntries(
+    Object.entries(rawAnswers).filter((entry): entry is [string, string] => typeof entry[1] === "string"),
+  );
+  const status = data.status === "accepted" || data.status === "rejected" ? data.status : "pending";
+  return { formKey: input.formId, answers, status, submittedAt: input.createdAt };
 }
 
 // ---- Builder view of a review payload ----

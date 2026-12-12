@@ -3,6 +3,8 @@ import * as realDatabase from "@/lib/platform/db";
 import * as realPeopleData from "./sample/people-data";
 import type { AdminAccess } from "./roles";
 
+const testEnv: Record<string, string | undefined> = process.env;
+
 const persistTeamRoleChange = mock(async (): Promise<unknown> => null);
 
 mock.module("@/lib/platform/db", () => ({ ...realDatabase, databaseConfigured: () => true }));
@@ -19,15 +21,15 @@ const originalReviewer = peopleStore.admins.get("tamsin");
 const originalLog = peopleStore.log.slice();
 
 async function inProduction(run: () => Promise<void>): Promise<void> {
-  const oldNodeEnv = process.env.NODE_ENV;
+  const oldNodeEnv = testEnv.NODE_ENV;
   const oldSampleFlag = process.env.LOADOUT_SAMPLE_STAFF;
-  process.env.NODE_ENV = "production";
+  testEnv.NODE_ENV = "production";
   delete process.env.LOADOUT_SAMPLE_STAFF;
   try {
     await run();
   } finally {
-    if (oldNodeEnv === undefined) delete process.env.NODE_ENV;
-    else process.env.NODE_ENV = oldNodeEnv;
+    if (oldNodeEnv === undefined) delete testEnv.NODE_ENV;
+    else testEnv.NODE_ENV = oldNodeEnv;
     if (oldSampleFlag === undefined) delete process.env.LOADOUT_SAMPLE_STAFF;
     else process.env.LOADOUT_SAMPLE_STAFF = oldSampleFlag;
   }

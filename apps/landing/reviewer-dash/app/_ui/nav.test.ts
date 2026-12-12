@@ -80,7 +80,7 @@ describe("isShipDesk", () => {
 
   test("REVIEW_PAGES is the matrix's static pages under /review", () => {
     const fromMatrix = ROUTES.filter((route) => route.kind === "page" && /^\/review\/[^/[]+$/.test(route.path)).map((route) => route.path.slice("/review/".length));
-    expect([...REVIEW_PAGES].sort()).toEqual(fromMatrix.sort());
+    expect<string[]>([...REVIEW_PAGES].sort()).toEqual(fromMatrix.sort());
   });
 });
 

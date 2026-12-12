@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { CoreBox } from "@/app/_components/platform/CoreBox";
 import { ImpersonationBanner } from "@/app/_components/platform/ImpersonationBanner";
 import { PlatformShell } from "@/components/shell/PlatformShell";
 import { PlatformNotice, PlatformPlain } from "@/app/_components/platform/PlatformNotice";
+import { coreForPerson } from "@/lib/platform/core-box-data";
 import { databaseConfigured } from "@/lib/platform/db";
 import { ledgerBalances } from "@/lib/platform/ledger-data";
 import { getOwnProfile } from "@/lib/platform/profile-data";
@@ -37,9 +39,9 @@ export default async function PlatformShellLayout({ children }: { children: Reac
       </PlatformPlain>
     );
   }
-  const [{ confirmed, pending }, profile] = await Promise.all([ledgerBalances(viewer.id), getOwnProfile(viewer.id)]);
+  const [{ confirmed, pending }, profile, core] = await Promise.all([ledgerBalances(viewer.id), getOwnProfile(viewer.id), coreForPerson(viewer.id)]);
   return (
-    <PlatformShell ore={confirmed} orePending={pending} handle={profile?.handle ?? null} avatar={profile?.avatar?.url ?? null}>
+    <PlatformShell ore={confirmed} orePending={pending} handle={profile?.handle ?? null} avatar={profile?.avatar?.url ?? null} core={<CoreBox core={core} />}>
       <ImpersonationBanner />
       {children}
     </PlatformShell>

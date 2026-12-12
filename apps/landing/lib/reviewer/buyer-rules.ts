@@ -3,7 +3,7 @@
 // supply the identity they compare (a person id or a Slack id) and whether the viewer has claimed the order.
 //
 // Buyer details (legal name, email, phone, mailing address) are visible to owners and to the fulfiller who claimed the order.
-// Nobody may claim or ship their own purchase, owners included.
+// The purchase matcher below is role-neutral; the fulfilment access helpers apply the owner exception.
 
 export function buyerDetailsVisible(viewer: { isOwner: boolean; claimedByViewer: boolean }): boolean {
   return viewer.isOwner || viewer.claimedByViewer;

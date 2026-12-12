@@ -28,18 +28,27 @@
 .pf .pf-finder-status[data-error="true"] { color: var(--pf-err); }
 
 .pf .pf-finder-pop { border: 1px solid var(--pf-fg); background: var(--pf-bg); }
-.pf .pf-finder-pop { --pf-row-h: 84px; }
+/* Rows have one height each, so the stars beside the list stay level with them. The height follows the reading size, and the
+   narrowest phones take a taller row because "by" and "Used by" no longer share a line there. */
+.pf .pf-finder-pop { --pf-row-h: calc(84px * var(--reading-scale, 1)); }
 @media (max-width: 599px) {
-  .pf .pf-finder-pop { --pf-row-h: 104px; }
+  .pf .pf-finder-pop { --pf-row-h: calc(104px * var(--reading-scale, 1)); }
 }
-.pf .pf-finder-scroll { max-height: 336px; overflow-y: auto; overscroll-behavior: contain; }
+@media (max-width: 370px) {
+  .pf .pf-finder-pop { --pf-row-h: calc(128px * var(--reading-scale, 1)); }
+}
+.pf .pf-finder-scroll { max-height: min(calc(336px * var(--reading-scale, 1)), max(336px, 70vh)); overflow-y: auto; overscroll-behavior: contain; }
 @media (max-width: 599px) {
-  .pf .pf-finder-scroll { max-height: 312px; }
+  .pf .pf-finder-scroll { max-height: min(calc(312px * var(--reading-scale, 1)), max(312px, 70vh)); }
 }
 .pf .pf-finder-cols { display: grid; grid-template-columns: minmax(0, 1fr) 52px; }
-.pf .pf-finder-group, .pf .pf-finder-group-gap { box-sizing: border-box; height: 32px; padding: 9px 12px 0; border-bottom: 1px solid var(--pf-rule); font: 500 var(--pf-text-14) var(--pf-font-ui); color: var(--pf-mut); }
+.pf .pf-finder-group, .pf .pf-finder-group-gap { box-sizing: border-box; height: calc(32px * var(--reading-scale, 1)); padding: 9px 12px 0; border-bottom: 1px solid var(--pf-rule); font: 500 var(--pf-text-14) var(--pf-font-ui); color: var(--pf-mut); }
 .pf .pf-finder-option { box-sizing: border-box; height: var(--pf-row-h); padding-left: 10px; overflow: hidden; cursor: pointer; }
 .pf .pf-finder-option .pf-result { height: 100%; box-sizing: border-box; }
+/* In a fixed row each fact keeps to one line and ends in an ellipsis; the option's accessible name carries the full text. The
+   column is capped, or the longest unwrapped line would set the row's width. */
+.pf .pf-finder-option .pf-result-text { grid-template-columns: minmax(0, 1fr); }
+.pf .pf-finder-option .pf-result-meta > span { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pf .pf-finder-option:hover { background: var(--pf-ln); }
 /* The active option: a left bar and an inset outline, so it is never colour alone. */
 .pf .pf-finder-option[data-active="true"] { background: var(--pf-ln); box-shadow: inset 4px 0 0 var(--pf-ac), inset 0 0 0 2px var(--pf-focus); }
@@ -96,6 +105,13 @@
 .pf .pf-belt-saved-head a { display: inline-flex; align-items: center; min-height: 44px; font: 500 var(--pf-text-14) var(--pf-font-ui); }
 .pf .pf-belt-saved-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--pf-rule); }
 .pf .pf-belt-saved-list .pf-result-save { padding-right: 4px; }
+
+/* On a phone the Equip button goes under the text, which otherwise had a few letters a line beside it. */
+@media (max-width: 560px) {
+  .pf .pf-belt-saved-list .pf-result { flex-wrap: wrap; row-gap: 0; }
+  .pf .pf-belt-saved-list .pf-result-main { flex-basis: 100%; }
+  .pf .pf-belt-saved-list .pf-result-save { padding: 0 4px var(--pf-space-3) 30px; }
+}
 
 /* The state of a use is a Status (components/ui); this wrapper only takes focus after an equip or a block. */
 .pf .pf-belt-chip { display: inline-flex; }

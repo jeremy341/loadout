@@ -20,7 +20,7 @@ test("reads the four published track descriptions and evidence from Docs tables"
 
   const tracks = await readTracks(docs);
 
-  expect(Object.keys(tracks)).toEqual(TRACKS);
+  expect(Object.keys(tracks)).toEqual([...TRACKS]);
   expect(tracks.hardware.evidence).toContain("Design files");
   expect(Object.keys(tracks)).not.toContain("research");
 });

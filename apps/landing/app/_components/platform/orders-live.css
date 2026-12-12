@@ -1,5 +1,5 @@
 /* Orders, the wishlist and the order controls (prefixes ol- and ex-; workbench stage 4, brief .ulpi/design/workbench-shop.md). Each
-   order is a sheet: its number and facts, the first item's sticker and numbered steps. The order page has stat sheets, a steps sheet
+   order is a sheet: its number and facts, the first item's sticker and the order rail (order-rail.css). The order page has stat sheets, a rail sheet
    and a table with alternating rows. Tokens only. */
 
 /* ---- Controls on the item page ---- */
@@ -43,10 +43,15 @@
 @media (min-width: 700px) {
   .pf .ol-bar { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name facts"; }
 }
+/* The narrowest phones: the three facts stay on one line, so "Items" is not left alone under the other two. */
+@media (max-width: 370px) {
+  .pf .ol-bar-facts { column-gap: var(--pf-space-3); }
+  .pf .ol-bar-facts dd { font-size: min(calc(22px * var(--reading-scale, 1)), max(36px, 11vw)); }
+}
 @media (min-width: 1024px) {
   .pf .ol-list > li.ex-order { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); column-gap: var(--pf-space-6); padding-inline: var(--pf-space-5); }
   .pf .ex-order > .ol-bar { grid-column: 1 / -1; }
-  .pf .ex-order > .ex-flow { align-self: center; }
+  .pf .ex-order > .ol-rail { align-self: center; }
 }
 
 /* Wishlist: the sticker beside the name, then the price and Remove. Two sheets across on a wide screen. */
@@ -79,7 +84,7 @@
 .pf .ex-wish-price .ex-label { color: var(--pf-mut); font: 400 var(--pf-text-14) var(--pf-font-mono); }
 .pf .ex-wish .ex-label:first-child { font: 500 var(--pf-text-12) var(--pf-font-ui); }
 
-/* ---- The numbered steps: Placed, Packed, Shipped, Delivered ---- */
+/* ---- The numbered steps (Referrals) ---- */
 .pf .ex-flow { display: grid; grid-template-columns: minmax(0, 1fr); list-style: none; margin: 0; padding: 0; }
 .pf .ex-flow-step { position: relative; align-content: start; display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 2px var(--pf-space-3); padding-bottom: var(--pf-space-4); }
 .pf .ex-flow-step:last-child { padding-bottom: 0; }
@@ -103,18 +108,6 @@
   .pf .ex-flow-label { align-self: start; }
 }
 
-/* The compact steps in the list: always across, the number and the word under it, no dates. */
-.pf .ex-flow[data-compact] { grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(70px * var(--reading-scale, 1))), 1fr)); row-gap: var(--pf-space-3); }
-.pf .ex-flow[data-compact] .ex-flow-step { grid-template-columns: minmax(0, 1fr); justify-items: start; gap: var(--pf-space-2); padding: 0 var(--pf-space-2) 0 0; }
-.pf .ex-flow[data-compact] .ex-node { grid-row: auto; width: 28px; height: 28px; }
-.pf .ex-flow[data-compact] .ex-flow-step:not(:last-child)::after { top: 13px; bottom: auto; left: 34px; right: 6px; width: auto; height: 2px; }
-.pf .ex-flow[data-compact] .ex-flow-label { align-self: start; font-size: var(--pf-text-12); overflow-wrap: anywhere; }
-/* Narrow phones: two across, so no word is split. */
-@media (max-width: 370px) {
-  .pf .ex-flow[data-compact] { grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(104px * var(--reading-scale, 1))), 1fr)); }
-  .pf .ex-flow[data-compact] .ex-flow-step::after { content: none; }
-}
-
 /* ---- Order page ---- */
 .pf .ol-detail { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-5); }
 .pf .ol-detail > .pf-crumbs { margin: 0; }
@@ -126,7 +119,7 @@
 .pf .ol-head .ol-facts .pf-z-figure { display: block; }
 .pf .ol-head .ol-facts .ol-tracking .ui-metric-value { font-size: var(--pf-text-18); overflow-wrap: anywhere; }
 .pf .ol-head .ol-facts .ui-metric-hint { order: -1; }
-.pf .ol-section { min-width: 0; padding: var(--pf-space-4) var(--pf-space-5) var(--pf-space-5); }
+.pf .ol-section { container: ol-items / inline-size; min-width: 0; padding: var(--pf-space-4) var(--pf-space-5) var(--pf-space-5); font-size: var(--pf-text-body); }
 .pf .ol-section h2 { margin: 0 0 var(--pf-space-4); }
 .pf .ol-section .ex-closed { margin: var(--pf-space-4) 0 0; color: var(--pf-mut); font-size: var(--pf-text-14); }
 .pf .ol-lines :is(th, td) { vertical-align: middle; }
@@ -138,4 +131,18 @@
 .pf .ol-lines .ol-right { text-align: right; white-space: nowrap; font-family: var(--pf-font-mono); font-variant-numeric: tabular-nums; }
 @media (max-width: 370px) {
   .pf .ol-lines :is(th, td) { padding-inline: var(--pf-space-2); }
+}
+/* A narrow sheet (a small phone, or larger text): three columns leave the item's name a few letters wide, so each line stacks. The
+   name takes the full width, and the quantity and the price sit under it. The query is in em, so it follows the reading size. The
+   header row stays for screen readers, and the table keeps its cells, so each value is still read with its column. */
+@container ol-items (max-width: 19em) {
+  .pf .ol-lines thead {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+  .pf .ol-lines tbody tr {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline;
+  }
+  .pf .ol-lines tbody th { grid-column: 1 / -1; padding-bottom: 0; }
+  .pf .ol-lines tbody td.ol-right:nth-of-type(1) { text-align: start; }
+  .pf .ol-lines tbody td.ol-right:nth-of-type(1)::before { content: "Qty " / ""; color: var(--pf-mut); }
 }

@@ -623,7 +623,7 @@ describe("stats", () => {
     const rows = reviewerRows(REVIEWERS);
     const totals = rows.map((row) => row.total);
     expect(totals).toEqual([...totals].sort((a, b) => b - a));
-    expect(rows[0].approved).toBe(REVIEWERS.find((item) => item.id === rows[0].id)?.verdicts.all.approved);
+    expect<number | undefined>(rows[0].approved).toBe(REVIEWERS.find((item) => item.id === rows[0].id)?.verdicts.all.approved);
   });
 
   test("the approve share is a whole percent and zero with no decisions", () => {

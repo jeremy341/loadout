@@ -11,7 +11,11 @@
 .pf .pf-kudos-count { font-variant-numeric: tabular-nums; min-width: 1ch; }
 .pf .pf-kudos[data-given="true"] { color: var(--pf-link); }
 .pf .pf-kudos-button { border: 1px solid var(--pf-fg); background: var(--pf-bg); min-height: 44px; padding: 0 14px; }
-.pf .pf-kudos-button[data-given="true"] { background: var(--pf-ac); border-color: var(--pf-ac); color: var(--pf-acf); }
+/* Given kudos: the solid heart, link ink and a rust lower edge, like Saved. Not the accent plate, which is the page's one primary button. */
+.pf .pf-kudos-button[data-given="true"] { box-shadow: inset 0 -3px 0 var(--pf-paper-title); }
+@media (forced-colors: active) {
+  .pf .pf-kudos-button[data-given="true"] { border-bottom: 3px solid Highlight; }
+}
 .pf .pf-kudos[aria-disabled="true"] { cursor: wait; }
 .pf .pf-kudos:focus-visible { outline: 2px solid var(--pf-focus); outline-offset: 2px; }
 .pf button.pf-kudos:hover:not([data-given="true"]) { color: var(--pf-link); }

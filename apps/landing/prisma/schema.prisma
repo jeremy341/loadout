@@ -128,6 +128,11 @@ model Project {
   owner                Person                @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   title                String
   description          String?
+  // Builder record fields from plans/01-product-and-program.md. Nullable for existing projects and drafts.
+  capabilityStatement  String?               @db.Text
+  openSourceLicense    String?               @db.Text
+  // Research Mode is an optional modifier, not a track. Null is an unfilled legacy value.
+  researchMode         Boolean?
   // One of the track names in lib/platform/progress.ts. Null until the builder picks one.
   track                String?
   status               String                @default("draft")
@@ -171,6 +176,9 @@ model Project {
   assignmentRemindedAt DateTime?
   // The reason code of the last needs-changes (track, readme, hours, ai, other).
   reviewReason         String?
+  // Stage 0 is recorded independently. Outcome changes do not move the project or write rewards.
+  fitGateOutcome       String?
+  fitGateAt            DateTime?
   // A first-pass reviewer proposed a ban; an owner confirms or overturns it.
   proposedBanBy        String?
   proposedBanReason    String?
@@ -179,6 +187,10 @@ model Project {
   // Public source and demo addresses (https only, checked in lib/platform/profile.ts).
   repoUrl              String?
   demoUrl              String?
+  // Current ship's AI declaration. Percentage is a report field; no threshold is stored or enforced.
+  aiUseCategories      String[]              @default([])
+  aiEstimatedPercent   Int?
+  aiGeneratedDescription String?             @db.Text
   pinned               Boolean               @default(false)
   // Toolbelt: tools this project equips, and projects that equip this one.
   equips               ToolbeltUse[]         @relation("ToolbeltEquipper")

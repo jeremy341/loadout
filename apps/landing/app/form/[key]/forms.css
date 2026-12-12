@@ -1,0 +1,26 @@
+.pf-form-page {
+  display: grid;
+  gap: var(--pf-space-5);
+  min-width: 0;
+}
+
+/* The page grid owns the spacing, so the header's own bottom margins do not add to it. */
+.pf .pf-form-page .pf-head,
+.pf .pf-form-page .ui-page-header-row {
+  margin: 0;
+}
+
+.pf-form-description {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.pf-form-fields {
+  display: grid;
+  gap: var(--pf-space-5);
+  min-width: 0;
+}
+
+.pf-form-field {
+  min-width: 0;
+}

@@ -283,7 +283,7 @@ export function canSeeBuyerDetails(order: OrderOwnership, viewer: Pick<ReviewerA
   return buyerDetailsVisible({ isOwner: viewer.isOwner, claimedByViewer: claimedBy(order, viewer.personId) });
 }
 
-// A fulfiller must never claim or ship their own order. Owners are not exempt.
-export function isOwnOrder(order: OrderOwnership, personId: string): boolean {
-  return isOwnPurchase(order.buyerId, personId);
+// Only an owner may claim or fulfil their own order.
+export function isOwnOrder(order: OrderOwnership, personId: string, isOwner = false): boolean {
+  return !isOwner && isOwnPurchase(order.buyerId, personId);
 }

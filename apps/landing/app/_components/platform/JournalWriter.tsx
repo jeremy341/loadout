@@ -284,7 +284,6 @@ export function JournalWriter({ data, uploadsOn }: Readonly<{ data: WriterData; 
               <li>Include your thoughts, failures and dead ends, not just the final steps.</li>
               <li>Write 100 characters for every hour you log, and at least 100. Images do not count.</li>
               <li>{uploadsOn ? "Add one photo for every 4 hours, and at least one." : "Photos are not required yet, because uploads are off on this site."}</li>
-              <li>Everything here is public. Visitors see your hours, never your Ore.</li>
             </ul>
           </Panel>
 
@@ -322,6 +321,7 @@ export function JournalWriter({ data, uploadsOn }: Readonly<{ data: WriterData; 
                         min={0}
                         max={JOURNAL_HOURS_MAX}
                         step={1}
+                        placeholder="0"
                         value={hoursPart}
                         onChange={(event) => setHoursPart(event.target.value)}
                         onBlur={() => setHoursTouched(true)}
@@ -350,7 +350,8 @@ export function JournalWriter({ data, uploadsOn }: Readonly<{ data: WriterData; 
                     </p>
                   ) : null}
                   {ore ? (
-                    <p className="pf-jw-note" data-testid="ore-line">
+                    <p className="pf-jw-note pf-jw-ore" data-testid="ore-line">
+                      <Image className="pf-ore-icon" src="/loadout/sprites/ore.png" alt="" width={32} height={32} unoptimized />
                       {ore} Only you see this.
                     </p>
                   ) : null}

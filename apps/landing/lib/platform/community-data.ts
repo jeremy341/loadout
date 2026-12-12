@@ -1,7 +1,7 @@
 // Community reads and writes. Server only (uses the database). The pure rules and the still-fixture parts live in
 // community.ts; this file only picks rows. The fronts it serves:
-//   - Goals (CommunityGoal): open goals first, closed ones after. The current figure and the target are staff-written; nothing
-//     counts up on its own, so a goal reads exactly as it was written (the reviewer site or the seed script writes it).
+//   - Goals (CommunityGoal): open goals first, closed ones after. The current figure and target are staff-written in the
+//     reviewer Community Goals desk; nothing counts up on its own, and the local seed script does not add goal rows.
 //   - News (News): the staff-authored programme notes, newest first, with the author's handle when they have one.
 //   - Events (Event) with the live RSVP count (EventRsvp): a stopped event is not listed, because a stop closes it for
 //     builders immediately (the reviewer site's Stop says so).

@@ -25,6 +25,9 @@ export type FindLineProps = Omit<ComponentPropsWithRef<"form">, "children" | "ro
   defaultValue?: string;
   onValueChange?: (value: string) => void;
   placeholder?: string;
+  // What can be searched for, shown under the line and read with the box. Use it instead of a placeholder when the words would
+  // not fit inside the box at the larger reading sizes.
+  hint?: ReactNode;
   maxLength?: number;
   inputId?: string;
   // Anything else for the input (aria-describedby, autoFocus, a ref is not included).
@@ -75,6 +78,7 @@ export function FindLine({
   defaultValue,
   onValueChange,
   placeholder,
+  hint,
   maxLength,
   inputId,
   inputProps,
@@ -89,6 +93,7 @@ export function FindLine({
 }: Readonly<FindLineProps>) {
   const generated = useId();
   const id = inputId ?? generated;
+  const hintId = `${id}-hint`;
   const { className: inputClass, onChange, ...input } = inputProps ?? {};
   // A function action (a server or client action) sets its own method.
   const sends = typeof action === "function" ? method : (method ?? "get");
@@ -102,6 +107,7 @@ export function FindLine({
             autoComplete="off"
             enterKeyHint="search"
             {...input}
+            aria-describedby={[input["aria-describedby"], hint ? hintId : undefined].filter(Boolean).join(" ") || undefined}
             id={id}
             className={cx("ui-find-input", inputClass)}
             type="search"
@@ -113,6 +119,7 @@ export function FindLine({
             onChange={changeHandler(onChange, onValueChange)}
           />
           <Button type="submit" className="ui-find-submit">{submitLabel}</Button>
+          {hint ? <p className="ui-find-hint" id={hintId}>{hint}</p> : null}
         </div>
         {children}
         <SavedLink saved={saved} />

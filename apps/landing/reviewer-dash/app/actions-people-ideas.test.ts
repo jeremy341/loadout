@@ -4,6 +4,8 @@ import * as realNavigation from "next/navigation";
 import type { AdminAccess } from "../lib/roles";
 import { content } from "../lib/sample/content-data";
 
+const testEnv: Record<string, string | undefined> = process.env;
+
 const real = { guard: { ...realGuard }, navigation: { ...realNavigation } };
 const access = {
   session: { slackId: "owner", personId: "owner-id", name: "Owner" },
@@ -26,7 +28,7 @@ afterAll(() => {
   restoreEnv("NODE_ENV", saved.node);
   restoreEnv("LOADOUT_REVIEWER_SAMPLES", saved.samples);
 });
-const saved = { node: process.env.NODE_ENV, samples: process.env.LOADOUT_REVIEWER_SAMPLES };
+const saved = { node: testEnv.NODE_ENV, samples: process.env.LOADOUT_REVIEWER_SAMPLES };
 const restoreEnv = (key: string, value: string | undefined) => value === undefined ? delete process.env[key] : (process.env[key] = value);
 
 const actions = await import("./actions-people");
@@ -54,7 +56,7 @@ describe("sample Ideas moderation actions", () => {
 
   test("production refuses to remove an idea, even with the sample preview flag", async () => {
     for (const flag of [undefined, "1"]) {
-      process.env.NODE_ENV = "production";
+      testEnv.NODE_ENV = "production";
       if (flag) process.env.LOADOUT_REVIEWER_SAMPLES = flag;
       else delete process.env.LOADOUT_REVIEWER_SAMPLES;
       await expect(actions.banIdea(ideaForm())).rejects.toThrow("REDIRECT");
@@ -64,7 +66,7 @@ describe("sample Ideas moderation actions", () => {
   });
 
   test("production refuses to restore an idea and leaves the record alone", async () => {
-    process.env.NODE_ENV = "production";
+    testEnv.NODE_ENV = "production";
     idea.banned_at = "2026-01-01T00:00:00.000Z";
     await expect(actions.unbanIdea(ideaForm())).rejects.toThrow("REDIRECT");
     expect(noticeError()).toContain("Not available yet");
@@ -72,13 +74,13 @@ describe("sample Ideas moderation actions", () => {
   });
 
   test("the refusal goes back to the page that asked", async () => {
-    process.env.NODE_ENV = "production";
+    testEnv.NODE_ENV = "production";
     await expect(actions.banIdea(ideaForm({ returnTo: "/ideas?tab=all" }))).rejects.toThrow("REDIRECT");
     expect(redirects.at(-1)!.startsWith("/ideas?tab=all")).toBe(true);
   });
 
   test("development still removes the sample idea", async () => {
-    process.env.NODE_ENV = "development";
+    testEnv.NODE_ENV = "development";
     await expect(actions.banIdea(ideaForm())).rejects.toThrow("REDIRECT");
     expect(redirects.at(-1)).toBe("/ideas");
     expect(idea.banned_at).not.toBeNull();

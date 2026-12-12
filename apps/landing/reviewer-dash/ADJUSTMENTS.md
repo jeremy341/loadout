@@ -26,7 +26,7 @@ it in `app/loadout.css`); its other rules are in `reviewer-dash/app/reviewer-roo
 | `lib/sample/index.ts` | n/a | Pixl-shaped rows built from `lib/platform/review*.ts` (ids are ship numbers: sh-2043 is 2043). |
 | `lib/sample/store.ts` | n/a | In-memory changes (claims, verdicts, notes, journal approvals, holds). Per process, empty after a restart. |
 | `lib/guard.ts`, `lib/session.ts` | `lib/guard.ts`, `lib/session.ts` | Over `readViewer` and `lib/reviewer/access.ts`. `AdminAccess` has Pixl's shape; `session.slackId` is the sample reviewer handle. No role is a plain 404. |
-| `app/actions.ts` | `app/actions.ts` | Same names and call shapes for the review area. Runs Pixl's input rules, writes only to the sample store. Robert, Airtable, Pixo and grant actions accept the form and do nothing. |
+| `app/actions.ts` | `app/actions.ts` | Same names and call shapes for the review area. Runs Pixl's input rules, writes only to the sample store. Robert and grant actions were removed (no callers). Airtable and Pixo have no actions here. |
 | `lib/slack.ts`, `lib/hackatime.ts`, `lib/commits.ts`, `lib/bom.ts`, `lib/fraudy.ts`, `lib/crypto.ts`, `lib/ysws.ts`, `lib/operations.ts`, `lib/operationsReview.ts`, `lib/reviewGrants.ts`, `lib/aiReview.ts` | the same modules | Types copied from Pixl. No network, no key. Hackatime and commits answer from the sample ship's evidence. |
 | `app/_generated/config.ts` | Pixl's generated config | Copy with the name, launch date and addresses replaced by placeholders (`loadout.invalid`). The economy maths (tiers, RE, pixels) is Pixl's and is only here so `ReviewForm` renders. |
 | `app/reviewer-root.css` | `app/globals.css` | Pixl's global rules scoped to `.reviewer-root`, plus resets for the landing app's element rules that would reach the dashboard (heading faces, button focus ring, `svg { width: 100% }` which overrides the icon size attributes). |
@@ -68,7 +68,7 @@ Product rules
 - Pixl-only: Beacon, Trials, Blackout, funding (a fixed $40 on every hardware ship), `Mark Beacon`, Fraud reviews tab, Robert submit and resend, level and tier regrade.
 
 Honesty
-- Controls that do nothing (Robert, Airtable, extend cutoff, grant claim, AI draft) accept the form and return quietly; some need the Local/Stub sentence.
+- Controls without a connected service must say that no change occurred. The reviewer action audit below updates the cutoff action and removes the unused Robert and food-grant exports. Airtable remains a stub where it is exposed.
 - The line under the top bar only says that each page names its own data source. The notice that says what is saved and what is sample sits in each page header (`app/_ui/DataScopeNote.tsx`, rules in `app/_ui/dataScope.ts`), because Operations, bans and reports, events and forms, feature flags and ship reviews write to the database while the rest is in-memory sample data. Change a page's source and its rule together.
 
 Layout and platform
@@ -184,7 +184,7 @@ Edits to copied files (all mechanical, nothing else in them changed):
 | --- | --- | --- |
 | `lib/budget.ts`, `lib/budgetPosition.ts` | `import { sql }` from `lib/pgCompat` to `lib/sample/opsSql` | no database; the queries stay Pixl's and are answered from the sample |
 | `lib/budgetCash.ts` | `loadCash` (an HCB fetch) and the cached reader removed; `getBudgetCash` returns an invented, reconciled ledger; `HCB_URL` points at `hcb.invalid`; `summarizeCash` and the types are Pixl's | no network |
-| `lib/eligibility/ships.ts`, `airbridgeCache.ts`, `shipsSnapshotStore.ts`, `evidence.ts` | replaced by stand-ins with Pixl's exported names and types (the Ships and Airbridge reads, the Postgres snapshot store and the evidence loader); `engine.ts`, `policy.ts`, `format.ts`, `shipsMatch.ts` are untouched, so the funding verdict is still Pixl's pure rules over sample evidence | third-party caches and network |
+| `lib/eligibility/ships.ts`, `airbridgeCache.ts`, `shipsSnapshotStore.ts`, `evidence.ts` | `ships.ts` keeps Pixl's type shapes only; its invented sample provider, refresh and cooldown were removed on 10 Dec 2026. `airbridgeCache.ts`, `shipsSnapshotStore.ts` and `evidence.ts` are stand-ins with Pixl's exported names and types (the Airbridge cache, the Postgres snapshot store and the evidence loader); `engine.ts`, `policy.ts`, `format.ts`, `shipsMatch.ts` are untouched, so the funding verdict is still Pixl's pure rules over sample evidence | third-party caches and network |
 | `app/(reviewer)/reviewer/operations/page.tsx` | `@/app/operations/actions` to `./actions` | the actions file sits beside the page here |
 | `app/(reviewer)/reviewer/fulfillment/airbridge-preview/page.tsx` | `sql` import as above | no database |
 | `app/(reviewer)/reviewer/removed/page.tsx` | Pixl logo image and the log-out form removed, `/login` redirect to `notFound()`, the button goes to `/` | no brand art, no login route here |
@@ -271,6 +271,10 @@ Fulfilment: stages are New, Claimed, Packed, Shipped, Delivered, Cancelled. Stor
 Operations (Blackout) and Removed: route files deleted; nav entry, route-matrix entries (`/operations`, `/removed`, `/fulfillment/airbridge-preview`) and their test lines removed. Tickets: Pixo banner, Slack wording and "Open in Slack" removed; "support requests". Budget: `BudgetView` reads `lib/reviewer/budget.ts` directly (platform $300 for 80 days, Ore owed, orders by month, Ore by track, "not decided" list, which includes the event budget as Not set); the SQL stand-in modules `lib/budget*.ts` were deleted (`opsSql.ts` stays for `pgCompat`). Settings: themes are System, Dark, Light (ThemeBridge now honours Dark and Light); Fonts section removed with Phantom Sans; the Pixo DM toggle removed; texts say the settings are kept for this server run. Stats page words and links changed (reachable only by the site's own /stats redirect rule).
 Not renamed (code identifiers, never shown): `PixlTicket`, `PixlThreadMessage`, `SlackHandle`, `SlackName`, `slack_id` fields, `player_*` order fields, `/players/` route, `lib/pixo*.ts`, `lib/airtable.ts`.
 
+## A4 adjustment (owner fulfilment of own orders)
+
+The 22 Nov owner decision supersedes A3's earlier note that nobody may fulfil their own order. Owners may claim, pack, ship, send grants and mark their own orders delivered; other fulfillers remain refused. Cancellation and refund, flags, shipment edits, reviews and other own-record guards stay unchanged. An owner receives no fulfiller payout for their own order; payout rates and settlement for other orders remain unchanged.
+
 ## A1 adjustment (review area, layout, nav, guidelines, macros)
 
 Words and units
@@ -308,7 +312,7 @@ Other fixes
 ## C2 e2e suite (reviewer.spec.ts, reviewer-roles.spec.ts)
 - The seven old reviewer specs (they tested the replaced UI) are replaced by `e2e/reviewer.spec.ts`, `e2e/reviewer-roles.spec.ts` and `e2e/reviewer-helpers.ts`.
 - Fix: the "Sample data" line and the light/dark switch used Pixl's `--muted` (#8492a6), 3.0:1 on the light page. They now use `--secondary` (`reviewer-root.css`, `.reviewer-theme-switch` in `ThemeToggle.tsx`).
-- Not fixed, skipped in the axe test with the reason in the spec: Pixl's palette fails `color-contrast` in places (white on #ec3750 at 4.0:1 on the active nav link, #8492a6 nav links on the light page at 3.0:1, info and danger badges, diff counts); the resize divider (`ReviewSplit.tsx`, Pixl's) is a focusable `role="separator"` without `aria-valuenow` (`aria-required-attr`).
+- Not fixed, skipped in the axe test with the reason in the spec: Pixl's palette fails `color-contrast` in places (white on #ec3750 at 4.0:1 on the active nav link, #8492a6 nav links on the light page at 3.0:1, info and danger badges, diff counts); the resize divider (`ReviewSplit.tsx`, Pixl's) is a focusable `role="separator"` without `aria-valuenow` (`aria-required-attr`). The `color-contrast` half is resolved and the rule is checked again (see "Desk colours").
 - The sample tickets are stamped relative to the server's clock, so `sample` timestamps in `route-matrix.ts` for `/api/tickets/[ts]/*` go stale after the server has run a while; the test reads a live one from `/api/tickets`.
 - The dev server answers a not-found page of the desk (a ship outside a one-queue reviewer's queue) with status 200 and empty content; the test checks the content.
 
@@ -354,7 +358,7 @@ Spec: `.ulpi/design/reviewer-people-v2.md`. Gates and who may do what did not ch
 
 | File | Change |
 | --- | --- |
-| `lib/sample/people-live.ts`, `lib/sample/people.ts` | `getPlayer` resolves a sample builder (`u-<handle>`), else the account by Person id or handle; `listPlayers` appends accounts (300 at most). A real person's projects are the ships the desk holds. Before this, every ban, violation, report and order link for a real person was a 404. |
+| `lib/sample/people-live.ts`, `lib/sample/people.ts` | `getPlayer` resolves a sample builder (`u-<handle>`), else the account by Person id or handle; `listPlayers` appends accounts (300 at most). A real person's projects are the ships the desk holds. Before this, every ban, violation, report and order link for a real person was a 404. Database read errors now propagate instead of becoming a 404, an empty list or zero project counts. |
 | `app/(reviewer)/reviewer/players/**` | A real account shows its name and email read only and no erase form; a "Sample" badge marks fixtures when both kinds are listed. `updatePlayerInfo` and `deletePlayerAccount` refuse a real account in the action too. |
 | `lib/teamNote.ts`, `app/_components/TeamDataNote.tsx`, `app/_ui/dataScope.ts` | One sample notice beside the team edit controls (Team and roles, Reviewers, a reviewer's page). The layout's generic notice is switched off on those pages so there is one. Tickets and Fulfillment cards still need it from their own files. |
 | `admins/page.tsx`, `reviewers/page.tsx` | Team log on Team and roles only (Reviewers links to it); the disabled Reviewer pay card is now a link to `/review/pay`; role labels aligned ("Edits submissions", "Final reviewer"); the Fulfillers card has its one-line description. |
@@ -365,7 +369,7 @@ Spec: `.ulpi/design/reviewer-people-v2.md`. Gates and who may do what did not ch
 
 - Tickets reloads through the existing reviewer gate when the list request loses access. The helper and fulfiller cards use the team roster notice.
 - Fulfillment's order rows and region come from the database. Stage counts, shop totals, Ore checks, contact details, label previews and the fulfiller leaderboard and history use fixtures and carry local sample labels. Label printouts identify themselves as samples. The fulfiller history uses the queue's stage names.
-- Notify supports composing and previewing with sending disabled. Ideas changes affect the sample list. Community Goals shows the participant Era preview alongside the sample Era settings. Builder form decisions are saved with their notes, and development sample decisions reset at restart.
+- The Notify page supports composing and previewing with sending disabled. The per-builder Notify action now returns a stub error and never reports delivery. Ideas changes affect the sample list. Community Goals shows the participant Era preview alongside the sample Era settings. Builder form decisions are saved with their notes, and development sample decisions reset at restart.
 - Operations and News explain the next action when the list is empty. The Operations and News pages use database records.
 
 ## Reviewer queues v2 (6 Dec 2026)
@@ -376,3 +380,40 @@ Spec: `.ulpi/design/reviewer-people-v2.md`. Gates and who may do what did not ch
 - The Review history page keeps its selection, filtering and formatting in `history/history-view.ts` (unit tested in `history-view.test.ts`), with the toolbar in `HistoryFilters.tsx` and the table, rows and disclosure in `HistoryTable.tsx`. The page checks access first, then reads the audit batch. Query handling, rows and markup are unchanged.
 - The queue pager keeps the selected filters and shows a range and page size. Reviewed and Second pass respect the viewer's queue scope, as does the pending endpoint.
 - Integrity-only reviewers can read flagged ship titles. Ship links require the reviewer role. Macros, Pay and perks, Age exceptions, and Erasure share a Review settings header and keep their owner gates.
+
+## Reviewer action audit (10 Dec 2026)
+
+- `app/actions-review.ts`: dismissing the macro setup prompt now persists its dismissed flag; the unavailable hours cutoff redirects with an error notice that nothing changed; the unused Robert and food-grant exports were removed.
+- `app/actions-moderation.ts`: the per-builder notification action redirects with an explicit notice that nothing was sent; it no longer returns a sent count without a delivery service.
+- `app/_components/NotifyForm.tsx`: a failed builder search shows "Builder search is unavailable" instead of "No builders found."; a reply to a query the user has since changed is dropped.
+- `lib/sample/people-live.ts`: account and project read failures propagate instead of becoming a missing account, an empty list or zero project counts. With no database configured the sample builders are unchanged.
+- `app/(reviewer)/reviewer/operations/page.tsx`: the schedule reads 25 rows per page from the URL and reports the full count. An unknown operation address falls back to the operation in progress, as before. The audit history stays at its newest 12 rows.
+- `app/_ui/admin.css`, `app/reviewer-root.css`, `app/_ui/rail.css`, `app/_ui/review-form.css`, `app/_ui/ViewAs.tsx`: reviewer text sizes follow the shared reading-size setting (`--reading-scale`), so 200% doubles them and 100% is unchanged; top-bar links, buttons and selects are at least 44px high. The colour change made with this pass reached its contrast figures by darkening the colours themselves (the dark primary went from `#ec3750` to `#bc445a`, the orange preset to a brown `#9a613a`), left the light-theme green button at 3.09:1 and light-theme cyan words at 4.0:1, and gave light muted, secondary and placeholder words nearly one colour. It is replaced by "Desk colours" below.
+- `lib/eligibility/ships.ts`: removed the invented sample provider, refresh, cooldown and URL-normalisation code, which nothing used; the type shapes `evidence.ts` imports stay.
+
+## Desk colours (10 Dec 2026)
+
+Brief: `.ulpi/design/reviewer-desk-contrast.md`.
+
+- A tone has two values in `app/_ui/admin.css`. `--hc-<tone>` is the colour as drawn (fills, borders, dots, meters, charts, tints): Hack Club red `#ec3750` and purple `#a633d6` in both themes, and the other tones as Pixl has them. `--hc-<tone>-ink` is for words in that tone.
+- Words on a solid accent are dark ink (`--on-primary`), 4.65 to 5.82:1 on the red, orange, green, cyan and blue presets. Purple keeps white (5.16:1; dark ink would be 3.62:1) and darkens on hover instead of brightening. So the buttons and counts that had white words on red now have dark words.
+- The red, orange, green, cyan, blue and purple presets are the colours the desk had before: `#ec3750`, `#e8590c`, `#12a37b`, `#1f8fb3`, `#338eda`, `#a633d6`.
+- Words in a tone are often not the drawn colour. On dark, red, blue and purple are lightened. On light, red, orange, yellow, green, cyan and blue are darkened (as drawn they are 1.5 to 3.5:1 on these surfaces) and purple slightly; orange, yellow and green words stay olive or brown on light, and no accessible value keeps them bright.
+- A badge's word is its tone mixed with the text colour, 70% tone on dark and 40% on light (`app/reviewer-root.css`). The lowest measured is 4.59:1 (purple on a hovered row on dark, yellow on a sunken row on light).
+- Text steps, lowest ratio over the four surfaces: dark 15.3 text, 8.8 secondary, 5.3 muted, and placeholder 4.84 on the input; light 12.4, 8.2, 5.7, and placeholder 4.54 on the input.
+- `e2e/reviewer.spec.ts` no longer skips axe's `color-contrast` rule.
+- Not checked: the editor themes in `app/_ui/themes.css`, which the settings page does not offer.
+
+## UI audit sweep (9 Dec 2026)
+
+Brief: `.ulpi/design/ui-audit-sweep.md`. This sweep left Pixl's `app/_ui/admin.css` untouched and put its overrides in `app/reviewer-root.css`; the badge shares and the green button's ink are superseded by "Desk colours" below.
+
+| File | Change | Why |
+| --- | --- | --- |
+| `app/reviewer-root.css` | Badge words mix their tone with the text colour (80% tone on dark, 45% on light). | Tone on its own 14% wash was 1.5 to 3.3:1 on the light page. |
+| `app/reviewer-root.css` | Dark ink on the green button fill. | White on green was 1.9:1. |
+| `app/reviewer-root.css` | The top bar is opaque. | The built CSS kept no standard `backdrop-filter`, so page text showed through the bar. |
+| `app/reviewer-root.css` | Segmented controls wrap as a flex row under 640px; card headers wrap; the data info panel and the Fulfillment filter panel stay on screen. | The chart range stacked into four rows and controls were cut off at 320px. |
+| `app/_ui/ViewAs.tsx`, `app/_ui/rail.css`, `app/(reviewer)/reviewer/layout.tsx` | The development-only account switcher moved beside the search; sizes moved from inline style to CSS. | It was pushed off the left edge of a phone screen. |
+| `app/(reviewer)/reviewer/forms/FormEditor.tsx`, `community-goals/page.tsx` | Question rows and Era actions wrap. | The question text field shrank to about 20px and Remove and Delete were cut off at 320px. |
+| `app/(reviewer)/reviewer/review/[id]/page.tsx` | The previous and next bar wraps. | "Next to review" was cut off at 320px. |

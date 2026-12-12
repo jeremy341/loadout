@@ -126,6 +126,7 @@ export async function syncPerson(personId: string, now: Date): Promise<SyncResul
   const fetched = await Promise.resolve().then(async () => {
     const token = await accessTokenForSync({
       personId,
+      hackatimeUserId: link.hackatimeUserId,
       accessTokenEncrypted: link.accessTokenEncrypted,
       refreshTokenEncrypted: link.refreshTokenEncrypted,
       tokenExpiresAt: link.tokenExpiresAt,
@@ -139,8 +140,9 @@ export async function syncPerson(personId: string, now: Date): Promise<SyncResul
     // Failures are recorded as a short code. lastSyncAt still moves, so a broken account cannot be hammered by refreshes.
     const { code } = fetched;
     await db().$transaction(async (tx) => {
-      await tx.hackatimeLink.update({
-        where: { personId },
+      // Only the account this sync fetched is marked, so a relink that landed during the fetch keeps its own status.
+      await tx.hackatimeLink.updateMany({
+        where: { personId, hackatimeUserId: link.hackatimeUserId },
         data: { lastSyncAt: now, lastStatus: code === "rate_limited" ? "rate-limited" : "error", lastError: code },
       });
       await recordAudit(tx, {
@@ -164,7 +166,12 @@ export async function syncPerson(personId: string, now: Date): Promise<SyncResul
     now,
   );
 
-  await db().$transaction(async (tx) => {
+  const written = await db().$transaction(async (tx) => {
+    // The fetch used the account the link pointed at when the sync began. A relink takes the Person row lock too, so the link is
+    // read again under that lock, and rows fetched for an account that is no longer linked are never written.
+    await tx.$queryRaw`SELECT "id" FROM "Person" WHERE "id" = ${personId} FOR UPDATE`;
+    const current = await tx.hackatimeLink.findUnique({ where: { personId }, select: { hackatimeUserId: true } });
+    if (current?.hackatimeUserId !== link.hackatimeUserId) return false;
     for (const p of projects) {
       await tx.hackatimeProject.upsert({
         where: { personId_name: { personId, name: p.name } },
@@ -193,7 +200,9 @@ export async function syncPerson(personId: string, now: Date): Promise<SyncResul
       reason: "Synced Hackatime hours",
       after: { days: rows.length, flagged: flags.length, projects: projects.length },
     });
+    return true;
   });
+  if (!written) return { ok: false, code: "not-linked" };
   return { ok: true, days: rows.length, flagged: flags.length };
 }
 

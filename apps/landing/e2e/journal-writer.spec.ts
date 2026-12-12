@@ -4,6 +4,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { loadSharp } from "../lib/platform/sharp-loader";
 import { addJournalEntryViaPage, createProjectViaWizard, openProjectTab, saveProjectSettings, submitFromShipPage } from "./new-project-helper";
+import { removeOwnedTestProjects } from "./test-data";
 
 // The full page journal writer and journal photos (plans/proposals/participant-redesign-decisions.md). Photos need the
 // LOADOUT_UPLOADS flag, which is on in local development (.env.local). The builder test account opens without sign-in locally.
@@ -13,6 +14,18 @@ mkdirSync(SHOTS, { recursive: true });
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const BODY = "Soldered the **header** and checked each pin with a meter.\n\n- Pin 1 is ground\n- Pin 2 is power\n\n<b>not bold</b> [bad](javascript:alert(1))";
 const LONG = "Read the log format, wrote a parser for the header lines and checked it against three sample files. The table now prints with aligned columns, a header row and a summary line.";
+const createdTestProjects: string[] = [];
+
+async function createTestProject(page: Page, name: string) {
+  createdTestProjects.push(name);
+  await createProjectViaWizard(page, name);
+}
+
+test.afterEach(async () => {
+  const titles = [...createdTestProjects];
+  await removeOwnedTestProjects(titles);
+  createdTestProjects.length = 0;
+});
 
 async function setup(page: Page, width: number, height: number, scheme: "dark" | "light" = "dark") {
   await page.setViewportSize({ width, height });
@@ -69,7 +82,7 @@ test("the writer is a full page: the guidelines and counts follow the hours, Pre
   test.skip(STAFF_MODE, "participant pages are checked in builder mode");
   test.setTimeout(120000);
   const name = `Writer check ${Date.now()}`;
-  await createProjectViaWizard(page, name);
+  await createTestProject(page, name);
   const id = await projectId(page);
 
   await page.getByRole("link", { name: "New journal entry" }).first().click();
@@ -78,7 +91,7 @@ test("the writer is a full page: the guidelines and counts follow the hours, Pre
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByRole("link", { name: `Back to ${name}` })).toBeVisible();
   await expect(page.getByTestId("save-status")).toHaveText("No changes yet");
-  await expect(page.getByText("Everything here is public.")).toBeVisible();
+  await expect(page.getByText("Everything here is public.")).toHaveCount(0);
   // No hours yet: nothing to estimate.
   await expect(page.getByTestId("ore-line")).toHaveCount(0);
 
@@ -146,7 +159,7 @@ test("unsent text comes back after a refresh and is cleared once the entry is sa
   test.skip(STAFF_MODE, "participant pages are checked in builder mode");
   test.setTimeout(90000);
   const name = `Draft check ${Date.now()}`;
-  await createProjectViaWizard(page, name);
+  await createTestProject(page, name);
   const id = await projectId(page);
 
   await page.goto(`/dashboard/projects/${id}/journal/new`);
@@ -177,10 +190,10 @@ test("unsent text comes back after a refresh and is cleared once the entry is sa
 test("photos upload, need a description, show on the public entry, and delete", async ({ page }) => {
   test.skip(STAFF_MODE, "participant pages are checked in builder mode");
   const jpeg = await makeJpeg();
-  test.skip(!jpeg, "needs sharp to make a test picture");
+  if (!jpeg) throw new Error("sharp could not make the required upload fixture.");
   test.setTimeout(120000);
   const name = `Photo check ${Date.now()}`;
-  await createProjectViaWizard(page, name);
+  await createTestProject(page, name);
   const id = await projectId(page);
 
   await page.goto(`/dashboard/projects/${id}/journal/new`);
@@ -268,10 +281,10 @@ test("photos upload, need a description, show on the public entry, and delete", 
 test("a cover uploads, shows on the project and the public page, and can be removed", async ({ page }) => {
   test.skip(STAFF_MODE, "participant pages are checked in builder mode");
   const jpeg = await makeJpeg(1200, 900);
-  test.skip(!jpeg, "needs sharp to make a test picture");
+  if (!jpeg) throw new Error("sharp could not make the required cover fixture.");
   test.setTimeout(90000);
   const name = `Cover check ${Date.now()}`;
-  await createProjectViaWizard(page, name);
+  await createTestProject(page, name);
   const id = await projectId(page);
 
   test.skip((await page.getByTestId("cover-upload").count()) === 0, "cover uploads are off here (LOADOUT_UPLOADS is not true)");
@@ -293,21 +306,29 @@ test("a cover uploads, shows on the project and the public page, and can be remo
   await deleteProject(page, name);
 });
 
-test("the upload route refuses a visitor, an unknown project and a bad kind", async ({ page, request }) => {
+test("the upload route refuses a visitor, an unknown project and a bad kind", async ({ page, request, baseURL }) => {
   test.skip(STAFF_MODE, "participant pages are checked in builder mode");
   const jpeg = await makeJpeg(40, 30);
-  test.skip(!jpeg, "needs sharp to make a test picture");
+  if (!jpeg) throw new Error("sharp could not make the required route fixture.");
   const file = { name: "x.jpg", mimeType: "image/jpeg", buffer: jpeg! };
   // The context request shares the signed in builder cookie with the page.
-  await page.goto("/dashboard/projects");
-  const unknown = await page.request.post("/api/journal-media", { multipart: { file, projectId: "no-such-project", kind: "photo" } });
-  // Uploads off: the route refuses every request before it looks at the project or kind, which is not what this test checks.
-  test.skip(unknown.status() === 403, "upload route is off here (LOADOUT_UPLOADS is not true)");
+  const name = `Upload route ${Date.now()}`;
+  await createTestProject(page, name);
+  const id = await projectId(page);
+  await page.goto(`/dashboard/projects/${id}/journal/new`);
+  const enabled = await uploadsOn(page);
+  // The route refuses any request without an Origin or Referer from this site before it reads the body, so send one as the browser does.
+  const headers = { origin: new URL(baseURL ?? "http://localhost:3001").origin };
+  const unknown = await page.request.post("/api/journal-media", { headers, multipart: { file, projectId: "no-such-project", kind: "photo" } });
   expect(unknown.status()).toBe(404);
-  const badKind = await page.request.post("/api/journal-media", { multipart: { file, projectId: "x", kind: "video" } });
-  expect(badKind.status()).toBe(400);
+  // With uploads off the route stops before it looks at anything else, so say which refusal this run saw. The checks behind the
+  // switch are proven with it on in app/api/journal-media/route.test.ts.
+  expect(await unknown.json()).toEqual({ error: enabled ? "That project was not found." : "Uploads are turned off." });
+  const badKind = await page.request.post("/api/journal-media", { headers, multipart: { file, projectId: "x", kind: "video" } });
+  expect(badKind.status()).toBe(enabled ? 400 : 404);
+  expect(await badKind.json()).toEqual({ error: enabled ? "Say whether this is a photo or a cover." : "Uploads are turned off." });
   // A request with no session at all.
-  const anonymous = await request.post("/api/journal-media", { multipart: { file, projectId: "x", kind: "photo" } });
+  const anonymous = await request.post("/api/journal-media", { headers, multipart: { file, projectId: "x", kind: "photo" } });
   expect([401, 404]).toContain(anonymous.status());
   const read = await request.get("/api/journal-media/does-not-exist");
   expect(read.status()).toBe(404);
@@ -319,7 +340,7 @@ for (const scheme of ["dark", "light"] as const) {
     test.setTimeout(180000);
     const name = `Layout check ${scheme} ${Date.now()}`;
     await setup(page, 1440, 900, scheme);
-    await createProjectViaWizard(page, name);
+    await createTestProject(page, name);
     const id = await projectId(page);
     const jpeg = await makeJpeg(640, 480);
 
@@ -368,17 +389,15 @@ for (const scheme of ["dark", "light"] as const) {
 }
 
 // Deterministic edge cases on the full-page writer. Each test owns a project through the wizard and removes it in finally.
-async function cleanupProject(page: Page, id: string, name: string) {
-  page.setDefaultTimeout(10000);
-  await page.goto(`/dashboard/projects/${id}`).catch(() => undefined);
-  await deleteProject(page, name).catch(() => undefined);
+async function cleanupProject(name: string) {
+  await removeOwnedTestProjects([name]);
 }
 
 test("a submitted project's journal writer is locked and shows no form", async ({ page }) => {
   test.skip(STAFF_MODE, "participant pages are checked in builder mode");
   test.setTimeout(120000);
   const name = `Locked writer check ${Date.now()}`;
-  await createProjectViaWizard(page, name);
+  await createTestProject(page, name);
   const id = await projectId(page);
   try {
     // Ship a complete draft through the same UI a builder uses, so the project really is locked.
@@ -405,7 +424,7 @@ test("a submitted project's journal writer is locked and shows no form", async (
     await expect(page.getByRole("button", { name: "Save journal entry" })).toHaveCount(0);
     await expect(page.getByLabel("Title")).toHaveCount(0);
   } finally {
-    await cleanupProject(page, id, name);
+    await cleanupProject(name);
   }
 });
 
@@ -413,7 +432,7 @@ test("an empty title or body is refused beside the field and the text is kept", 
   test.skip(STAFF_MODE, "participant pages are checked in builder mode");
   test.setTimeout(90000);
   const name = `Empty fields check ${Date.now()}`;
-  await createProjectViaWizard(page, name);
+  await createTestProject(page, name);
   const id = await projectId(page);
   try {
     await page.goto(`/dashboard/projects/${id}/journal/new`);
@@ -446,7 +465,7 @@ test("an empty title or body is refused beside the field and the text is kept", 
     await expect(page).toHaveURL(new RegExp(`/dashboard/projects/${id}$`), { timeout: 15000 });
     await expect(page.getByTestId("journal-entry").getByRole("heading", { level: 3, name: "A real title" })).toBeVisible();
   } finally {
-    await cleanupProject(page, id, name);
+    await cleanupProject(name);
   }
 });
 
@@ -454,7 +473,7 @@ test("the writer accepts only quarter hours from a quarter hour up to twelve", a
   test.skip(STAFF_MODE, "participant pages are checked in builder mode");
   test.setTimeout(90000);
   const name = `Hours boundary check ${Date.now()}`;
-  await createProjectViaWizard(page, name);
+  await createTestProject(page, name);
   const id = await projectId(page);
   try {
     await page.goto(`/dashboard/projects/${id}/journal/new`);
@@ -502,7 +521,7 @@ test("the writer accepts only quarter hours from a quarter hour up to twelve", a
     await expect(page).toHaveURL(new RegExp(`/dashboard/projects/${id}$`), { timeout: 15000 });
     await expect(page.getByTestId("journal-entry")).toContainText("12 hours logged");
   } finally {
-    await cleanupProject(page, id, name);
+    await cleanupProject(name);
   }
 });
 
@@ -510,7 +529,7 @@ test("the writing box stops at 5000 characters and the toolbar cannot push it ov
   test.skip(STAFF_MODE, "participant pages are checked in builder mode");
   test.setTimeout(90000);
   const name = `Body cap check ${Date.now()}`;
-  await createProjectViaWizard(page, name);
+  await createTestProject(page, name);
   const id = await projectId(page);
   try {
     await page.goto(`/dashboard/projects/${id}/journal/new`);
@@ -538,6 +557,6 @@ test("the writing box stops at 5000 characters and the toolbar cannot push it ov
     await page.getByRole("button", { name: "Bold" }).click();
     expect(await body.inputValue()).toBe(`**${"x".repeat(4996)}**`);
   } finally {
-    await cleanupProject(page, id, name);
+    await cleanupProject(name);
   }
 });

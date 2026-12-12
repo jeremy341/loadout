@@ -225,7 +225,7 @@ export function validateAuditSections(
 }
 
 // A builder who turned 19 between shipping and this review. The desk flags it and asks for a written age justification; derive
-// it on the server from the stored birthday so a caller cannot drop the flag. Mirrors reviewer-dash/lib/db.ts.
+// it on the server from the stored birthday so a caller cannot drop the flag. The desk page shows the same rule (reviewer-dash/lib/db.ts).
 export function turnedNineteenSinceShipping(birthday: Date | null | undefined, shippedAt: Date | null | undefined, now: Date): boolean {
   if (!birthday || !shippedAt || Number.isNaN(birthday.getTime()) || Number.isNaN(shippedAt.getTime())) return false;
   return isEligibleAge(birthday, shippedAt) && !isEligibleAge(birthday, now);
@@ -302,6 +302,13 @@ export function updateShipCredit({ priorApprovedMinutes, totalMinutes }: { prior
   const newMinutes = Math.max(0, total - prior);
   const ore = Math.max(0, creditFor({ approvedMinutes: total }) - creditFor({ approvedMinutes: prior }));
   return { newMinutes, ore };
+}
+
+// Ore still to pay when a ship's approved minutes rise to totalMinutes. A clawback stops at the builder's balance, so the
+// ledger can hold more for the ship (creditedOre) than its prior minutes are worth; that Ore is not paid a second time.
+export function oreOwed({ priorApprovedMinutes, totalMinutes, creditedOre }: { priorApprovedMinutes: number; totalMinutes: number; creditedOre: number }): number {
+  const held = Math.max(creditFor({ approvedMinutes: wholeMinutes(priorApprovedMinutes) }), creditedOre);
+  return Math.max(0, creditFor({ approvedMinutes: wholeMinutes(totalMinutes) }) - held);
 }
 
 // ---- Hardware funding at approval (owner confirmed 16 Nov 2026; Pixl: actions.ts line 937) ----

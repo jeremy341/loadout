@@ -4,6 +4,8 @@ import * as realGuard from "@/reviewer-dash/lib/guard";
 import * as realDataScopeNote from "@/reviewer-dash/app/_ui/DataScopeNote";
 import type { AdminAccess } from "@/reviewer-dash/lib/roles";
 
+const testEnv: Record<string, string | undefined> = process.env;
+
 const real = { ...realGuard };
 const access: AdminAccess = {
   session: { slackId: "staff", personId: "staff-id", name: "Staff" },
@@ -34,19 +36,17 @@ afterAll(() => {
   restoreEnv("LOADOUT_REVIEWER_SAMPLES", saved.samples);
 });
 
-const saved = { node: process.env.NODE_ENV, samples: process.env.LOADOUT_REVIEWER_SAMPLES };
+const saved = { node: testEnv.NODE_ENV, samples: process.env.LOADOUT_REVIEWER_SAMPLES };
 const restoreEnv = (key: string, value: string | undefined) => value === undefined ? delete process.env[key] : (process.env[key] = value);
 beforeEach(() => {
-  process.env.NODE_ENV = "production";
+  testEnv.NODE_ENV = "production";
   delete process.env.LOADOUT_REVIEWER_SAMPLES;
 });
 
 const sampleOnlyPages = [
   ["pay", async () => (await import("./review/pay/page")).default({ searchParams: Promise.resolve({}) })],
-  ["age exceptions", async () => (await import("./review/age-exceptions/page")).default({ searchParams: Promise.resolve({}) })],
   ["erasure", async () => (await import("./review/erasure/page")).default()],
   ["budget", async () => (await import("./budget/page")).default()],
-  ["community goals", async () => (await import("./community-goals/page")).default({ searchParams: Promise.resolve({}) })],
   ["ideas", async () => (await import("./ideas/page")).default({ searchParams: Promise.resolve({}) })],
   ["sample label", async () => (await import("./fulfillment/label/[id]/page")).default({ params: Promise.resolve({ id: "2001" }) })],
   ["integrity reviews", async () => (await import("./review/(tabs)/fraud-reviews/page")).default({ searchParams: Promise.resolve({}) })],
@@ -70,7 +70,7 @@ describe("sample-only reviewer pages", () => {
     expect(html).not.toContain("sample_builder");
   });
   test("local pay preview keeps a visible sample label and its sample rows", async () => {
-    process.env.NODE_ENV = "development";
+    testEnv.NODE_ENV = "development";
     const html = renderToStaticMarkup(await sampleOnlyPages[0][1]());
     expect(html).toContain("Sample data.");
     expect(html).toContain("bellwether");

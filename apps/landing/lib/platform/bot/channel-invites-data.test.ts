@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, test } from "bun:test";
+import { afterAll, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import type { PrismaClient } from "../../generated/prisma/client";
 import { backfillCandidates, queueChannelInvite, queueReviewInvite, runChannelInviteBackfill, storeSlackId } from "./channel-invites-data";
 
@@ -149,6 +149,19 @@ describe("queueChannelInvite", () => {
     failRead = true;
     await expect(queueChannelInvite("main", "p1", client)).resolves.toBe("failed");
     expect(outbox).toEqual([]);
+  });
+
+  test("a failure is logged by its kind, never by the database message", async () => {
+    persons = [person("p1", "U12345678")];
+    failRead = true;
+    const warn = spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      await queueChannelInvite("main", "p1", client);
+      expect(warn).toHaveBeenCalledWith("channel_invite.not_queued", "Error");
+      expect(JSON.stringify(warn.mock.calls)).not.toContain("must not leak");
+    } finally {
+      warn.mockRestore();
+    }
   });
 });
 

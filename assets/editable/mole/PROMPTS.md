@@ -1,6 +1,6 @@
 # Mole sprite sheets: the prompts
 
-The mole art was made with an image model (GPT) in October 2026. This file keeps the prompts, so the characters can be regenerated or extended in the same style and so the origin of the art is on record. Paste the style block first, attach the reference image to every later prompt, and generate one sheet per message. The sheets come back as JPEGs, so the slicer (`slice-sheets.cjs`) keys out the magenta, finds each sprite and shrinks it; the model cannot draw an exact 32 or 64 pixel grid itself.
+The mole art was made with an image model (GPT) in October 2026. This file keeps the prompts, so the characters can be regenerated or extended in the same style and so the origin of the art is on record. Paste the style block first, attach the reference image to every later prompt, and generate one sheet per message. The source sheets used by `slice-sheets.cjs` have mixed formats: 1–6 are JPEG, 7 and 13 are WebP, and 8–12 are PNG. The original sheets are not tracked. The slicer keys out the magenta, finds each sprite and shrinks it; the model cannot draw an exact 32 or 64 pixel grid itself.
 
 ## Style block
 

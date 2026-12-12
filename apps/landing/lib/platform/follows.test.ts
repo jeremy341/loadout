@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { canFollow, FOLLOW_LIST_MAX, followTitle, isFriend } from "./follows";
+import { canFollow, FOLLOW_LIST_MAX, followTitle } from "./follows";
 
 const target = { id: "other", handle: "ada", banned: false };
 
@@ -31,12 +31,7 @@ describe("followTitle", () => {
   });
 });
 
-describe("isFriend", () => {
-  test("only mutual follows are friends", () => {
-    expect(isFriend(true, true)).toBe(true);
-    expect(isFriend(true, false)).toBe(false);
-    expect(isFriend(false, true)).toBe(false);
-  });
+describe("follow list", () => {
   test("the list cap is 200", () => {
     expect(FOLLOW_LIST_MAX).toBe(200);
   });

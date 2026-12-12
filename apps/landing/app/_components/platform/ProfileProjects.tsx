@@ -28,7 +28,7 @@ export function ProfileProjects({ rows, own, limit, allHref }: Readonly<{ rows: 
         <>
           <ul className="pf-sp-grid">
             {shown.map((row) => {
-              const hours = projectHours(row.id);
+              const hours = projectHours(row);
               const card = projectCardModel({ id: row.id, track: row.track, status: row.status, hours, own });
               const titleId = `pf-sp-title-${row.id}`;
               const footId = `pf-sp-foot-${row.id}`;

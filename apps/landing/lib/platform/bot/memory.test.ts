@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
 import {
-  MEMORY_BATCH_MAX,
   MEMORY_RETENTION_DAYS,
   memoryFactView,
   memoryViewAuditRow,

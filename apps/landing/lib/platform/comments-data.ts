@@ -5,7 +5,6 @@
 //
 // API:
 //   listProjectComments(projectId)      -> CommentView[]   oldest first, at most COMMENTS_SHOWN, newest kept when cut
-//   countProjectComment(projectId)      -> number
 //   addProjectComment(viewerId, projectId, rawBody) -> WriteResult   writes only a public project's comment
 //   deleteProjectComment(viewerId, id)  -> WriteResult   the writer only (deleteMany carries the author check)
 import { db } from "./db";
@@ -44,10 +43,6 @@ export async function listProjectComments(projectId: string): Promise<{ items: C
     total,
     shown: Math.min(total, COMMENTS_SHOWN),
   };
-}
-
-export async function countProjectComments(projectId: string): Promise<number> {
-  return db().projectComment.count({ where: { projectId, author: { bannedAt: null } } });
 }
 
 // A signed-in builder comments on a public project (not banned, and its owner not banned — the same rule kudos follow).

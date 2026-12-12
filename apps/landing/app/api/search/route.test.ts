@@ -6,6 +6,8 @@ import * as realPeopleLive from "@/reviewer-dash/lib/sample/people-live";
 import type { AdminAccess } from "@/reviewer-dash/lib/roles";
 import type { ProjectRow, UserRow } from "@/reviewer-dash/lib/db";
 
+const testEnv: Record<string, string | undefined> = process.env;
+
 const access: AdminAccess = {
   session: { slackId: "staff", personId: "staff-id", name: "Staff" },
   isOwner: true,
@@ -41,7 +43,7 @@ mock.module("@/reviewer-dash/lib/sample/index", () => ({
 mock.module("@/reviewer-dash/lib/sample/people-live", () => ({
   ...realPeopleLive,
   listLiveAccounts: async () => livePeople,
-  liveProjectsByOwner: async () => liveProjects,
+  searchShipsByOwner: async () => liveProjects,
 }));
 
 afterAll(() => {
@@ -52,16 +54,16 @@ afterAll(() => {
   mock.restore();
   restoreEnv("NODE_ENV", savedNodeEnv);
 });
-const savedNodeEnv = process.env.NODE_ENV;
+const savedNodeEnv = testEnv.NODE_ENV;
 const restoreEnv = (key: string, value: string | undefined) => value === undefined ? delete process.env[key] : (process.env[key] = value);
 
 const { GET } = await import("./route");
 
 describe("GET /api/search", () => {
-  beforeEach(() => { process.env.NODE_ENV = "production"; });
+  beforeEach(() => { testEnv.NODE_ENV = "production"; });
 
   test("returns live records and never adds fixture people or projects", async () => {
-    const response = await GET(new Request("https://review.loadout.test/api/search?q=live"));
+    const response = await GET(new Request("https://review.loadout.test/api/search?q=live"), undefined);
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
       players: [{ id: "person-live", label: "Live Person", sub: "live-handle" }],
@@ -75,7 +77,7 @@ describe("GET /api/search", () => {
       { id: 43, name: "Live Hidden Hardware Project", kind: "hardware", status: "shipped" } as ProjectRow,
       { id: 44, name: "Live Hidden Second Pass", kind: "software", status: "second_review" } as ProjectRow,
     ]);
-    const response = await GET(new Request("https://review.loadout.test/api/search?q=live"));
+    const response = await GET(new Request("https://review.loadout.test/api/search?q=live"), undefined);
     const body = await response.json() as { projects: { id: number }[] };
     expect(body.projects.map((project) => project.id)).toEqual([42]);
     liveProjects.set("person-live", [{ id: 42, name: "Live Project", kind: "software", status: "shipped" } as ProjectRow]);

@@ -133,15 +133,14 @@ describe("route lists", () => {
 
 describe("routePatternOf", () => {
   test("prefers a static rule over a dynamic one in the same list", () => {
-    expect(routePatternOf("/api/cron/fraud-precheck")).toBe("/api/cron/fraud-precheck");
     expect(routePatternOf("/api/internal/bot/tickets/open")).toBe("/api/internal/bot/tickets/open");
     expect(routePatternOf("/api/internal/bot/tickets/similar")).toBe("/api/internal/bot/tickets/similar");
     expect(routePatternOf("/api/internal/bot/tickets/stats")).toBe("/api/internal/bot/tickets/stats");
   });
 
   test("prefers a static rule from another list over a dynamic one", () => {
-    // /api/cron/:job is public and /api/cron/fraud-robert-sync is also public; the static rule must win.
-    expect(routePatternOf("/api/cron/fraud-robert-sync")).toBe("/api/cron/fraud-robert-sync");
+    // /api/v1/* needs an API key; the public docs page is also under it, and its own rule must win.
+    expect(routePatternOf("/api/v1/docs")).toBe("/api/v1/docs");
   });
 
   test("still reports a parameter rule for a real id", () => {

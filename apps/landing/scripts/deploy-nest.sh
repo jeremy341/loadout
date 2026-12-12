@@ -62,9 +62,11 @@ bun run "$APP_DIR/scripts/check-nest-artifact.ts" "$RELEASE_DIR"
 # The environment lives outside the release so it survives every deploy.
 ln -sfn "$SHARED_ENV" "$APP_DIR/.env.local"
 
-set -a
-. "$SHARED_ENV"
-set +a
+# This file is created on the host from the operator's secret environment and is not in the repository. It is read the way the
+# app reads it, as dotenv text, never run as shell (see host-env.sh).
+# shellcheck source=/dev/null
+. "$APP_DIR/scripts/host-env.sh"
+load_host_env "$APP_DIR" "$SHARED_ENV" || exit 2
 
 # Required deployment settings are checked by name only; their values stay out of deployment output.
 require_release_config() {
@@ -114,7 +116,7 @@ start_and_verify() {
   local dir="$1" url="$2" attempt got=""
   pm2 delete loadout >/dev/null 2>&1 || true
   (cd "$dir" && pm2 start ecosystem.config.cjs --update-env)
-  for attempt in $(seq 1 30); do
+  for ((attempt = 1; attempt <= 30; attempt++)); do
     got="$(running_cwd)" || got=""
     if [ "$got" = "$dir" ] && curl --fail --silent --show-error --max-time 5 "$url" >/dev/null; then
       pm2 save || return 1
@@ -171,15 +173,17 @@ fi
 # The scheduled platform jobs (lib/platform/jobs/registry.ts). Nothing else runs them, so the deploy owns the schedule. Each line
 # calls the app's authenticated cron endpoint on this host through scripts/run-cron-job.sh. The file is rewritten on every deploy.
 install_cron() {
-  local cron_file="/etc/cron.d/loadout" tmp
+  local cron_file="/etc/cron.d/loadout" tmp node_dir
   if [ -z "${CRON_SECRET:-}" ]; then
     echo "CRON_SECRET is required to install the authenticated scheduler"
     return 1
   fi
+  # The cron runner reads the host file with this node, so cron's PATH must reach the same one the deploy uses.
+  node_dir="$(dirname "$(command -v node)")"
   tmp="$(mktemp)"
   cat > "$tmp" <<EOF
 SHELL=/bin/bash
-PATH=/usr/local/bin:/usr/bin:/bin
+PATH=$node_dir:/usr/local/bin:/usr/bin:/bin
 # Written by apps/landing/scripts/deploy-nest.sh on every deploy. Edit the deploy script, not this file.
 */10 * * * * root bash $CURRENT_LINK/apps/landing/scripts/run-cron-job.sh queue-health $SHARED_ENV >>/var/log/loadout-cron.log 2>&1
 17 * * * * root bash $CURRENT_LINK/apps/landing/scripts/run-cron-job.sh session-cleanup $SHARED_ENV >>/var/log/loadout-cron.log 2>&1

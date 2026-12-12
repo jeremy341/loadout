@@ -211,7 +211,9 @@ export async function markReviewPayoutPaid(id: string, actorId: string, now: Dat
     const row = await tx.reviewPayout.findUnique({ where: { id } });
     if (!row) throw new Error("That payout does not exist.");
     if (row.status !== "pending") throw new Error("Only a pending payout can be marked paid.");
-    const updated = await tx.reviewPayout.update({ where: { id }, data: { status: "paid", paidAt: now } });
+    const changed = await tx.reviewPayout.updateMany({ where: { id, status: "pending" }, data: { status: "paid", paidAt: now } });
+    if (changed.count !== 1) throw new Error("Only a pending payout can be marked paid.");
+    const updated = { ...row, status: "paid", paidAt: now };
     await recordAudit(tx, {
       actorId,
       action: "review_payout.mark_paid",
@@ -230,8 +232,12 @@ export async function listReviewPayouts(limit = 200): Promise<ReviewPayoutRow[]>
 }
 
 export async function reviewerPayoutTotalsFromDb(): Promise<Map<string, ReviewerPayoutTotal>> {
-  const rows = await db().reviewPayout.findMany({ select: { reviewerId: true, status: true, amountOre: true } });
-  return reviewerPayoutTotals(rows);
+  const groups = await db().reviewPayout.groupBy({
+    by: ["reviewerId", "status"],
+    where: { status: { in: ["paid", "pending"] } },
+    _sum: { amountOre: true },
+  });
+  return reviewerPayoutTotals(groups.map((group) => ({ reviewerId: group.reviewerId, status: group.status, amountOre: group._sum.amountOre ?? 0 })));
 }
 
 export async function acknowledgeGuidelines(personId: string, version: string, now: Date = new Date()): Promise<void> {
@@ -378,6 +384,7 @@ export async function grantAgeException(
     if (!person) throw new Error("No builder has that handle.");
     const check = checkAgeExceptionDraft(key, text, []);
     if (!check.ok) throw new Error(check.reason);
+    await tx.$queryRaw`SELECT "id" FROM "Person" WHERE "id" = ${person.id} FOR UPDATE`;
     const existing = await tx.ageException.findFirst({ where: { personId: person.id }, select: { id: true } });
     if (existing) throw new Error("This handle already has an exception.");
     if (projectId) {

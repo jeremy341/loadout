@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["node", "bun"],
+    "tsBuildInfoFile": "tsconfig.tests.tsbuildinfo"
+  },
+  "include": ["next-env.d.ts", "**/*.test.ts", "**/*.test.tsx", "**/*.test-helper.ts"],
+  "exclude": ["node_modules", "e2e", "lib/generated"]
+}

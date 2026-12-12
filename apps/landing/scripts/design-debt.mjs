@@ -369,8 +369,14 @@ export function compare(counts, baseline) {
   });
 }
 
-/** The baseline after `--update`: every existing rule keeps the smaller of its old and current count; a new rule is added. */
+/**
+ * The baseline after `--update`: every existing rule keeps the smaller of its old and current count; a new rule is added.
+ * @param {Record<string, number>} counts
+ * @param {Record<string, number>} baseline
+ * @returns {Record<string, number>}
+ */
 export function lowerBaseline(counts, baseline) {
+  /** @type {Record<string, number>} */
   const next = {};
   for (const rule of RULES) {
     const base = baseline[rule.id];

@@ -1,0 +1,78 @@
+.pf .pf-wiz-field-error {
+  font-size: var(--pf-text-body);
+  line-height: 1.6;
+}
+
+.pf .pf-wiz-state-notice {
+  margin: 0;
+  padding: var(--pf-space-4) var(--pf-space-5);
+  border: 0;
+  background: transparent;
+  font-size: var(--pf-text-body);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.pf .pf-wiz-callout {
+  flex: none;
+  max-width: 640px;
+  margin: 0 auto;
+}
+.pf .pf-wiz-state-notice .ui-callout-title {
+  margin: 0 0 var(--pf-space-2);
+  font: 600 var(--pf-text-18)/1.3 var(--pf-font-display);
+}
+.pf .pf-wiz-state-notice[data-tone="info"] .ui-callout-title {
+  color: var(--pf-paper-title);
+}
+.pf .pf-wiz-state-notice[data-tone="error"] .ui-callout-title {
+  color: var(--pf-err);
+}
+.pf .pf-wiz-callout-actions .ui-btn {
+  padding-inline: var(--pf-space-3);
+}
+
+/* The restored draft says its two words and offers its two actions, on the room's middle line; one row where it fits. */
+.pf .pf-wiz-callout.pf-wiz-restored {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0 var(--pf-space-4);
+  width: fit-content;
+  max-width: 100%;
+  padding-block: var(--pf-space-2);
+  text-align: center;
+}
+.pf .pf-wiz-restored .ui-callout-title,
+.pf .pf-wiz-restored .pf-wiz-callout-actions {
+  margin: 0;
+}
+.pf .pf-wiz-restored .pf-wiz-callout-actions {
+  justify-content: center;
+}
+
+.pf .pf-modal:has(.pf-wiz-leave) .pf-modal-head {
+  padding: var(--pf-space-5) var(--pf-space-5) 0;
+}
+.pf .pf-wiz-leave {
+  min-height: 0;
+  padding: var(--pf-space-4) var(--pf-space-5) var(--pf-space-5);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  font-size: var(--pf-text-body);
+  line-height: 1.6;
+}
+.pf .pf-wiz-leave p {
+  margin-bottom: var(--pf-space-4);
+}
+
+@media (max-width: 560px) {
+  .pf .pf-wiz-state-notice { padding: var(--pf-space-4); }
+  .pf .pf-modal:has(.pf-wiz-leave) .pf-modal-head {
+    padding: var(--pf-space-4) var(--pf-space-4) 0;
+  }
+  .pf .pf-wiz-leave { padding: var(--pf-space-4); }
+}
+
+/* The track step's error sits under the whole grid, on the room's middle line like the hint it replaces. */
+.pf .pf-wiz-body[data-step="track"] .pf-wiz-field-error { justify-content: center; text-align: center; }

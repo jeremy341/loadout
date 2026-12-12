@@ -167,11 +167,11 @@ export function OrderActions({
   }
 
   if (o.status === "pending") {
-    // claimOrder refuses your own order server-side too, owners included.
+    // Non-owners cannot claim their own order; the server action enforces the same rule.
     if (ownOrder) {
       return (
         <div className="flex flex-wrap items-center gap-2">
-          <Muted className="text-sm">This is your own order, so someone else has to fulfil it.</Muted>
+          <Muted className="text-sm">This is your own order. Ask an owner to fulfil it.</Muted>
           {cancelForm}
         </div>
       );

@@ -20,7 +20,7 @@ describe("GET /api/internal/bot/tickets/stats", () => {
     const body = (await res.json()) as Record<string, unknown>;
     expect(Object.keys(body).sort()).toEqual(["asOf", "open", "resolved", "total"]);
     expect(body).toEqual(STATS);
-    expect(new Date(body.asOf as string).toISOString()).toBe(body.asOf);
+    expect<unknown>(new Date(body.asOf as string).toISOString()).toBe(body.asOf);
   });
 
   test("a failed read answers 503 with no numbers and no error text", async () => {

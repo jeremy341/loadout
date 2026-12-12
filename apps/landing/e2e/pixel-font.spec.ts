@@ -44,6 +44,31 @@ async function openness(page: import("@playwright/test").Page, weight: number) {
   }, weight);
 }
 
+// The stock face joins "fi", "fl" and "ff" into one glyph that is narrower than the two letters and reads as a capital A
+// (.ulpi/design/ui-leftovers.md). Browsers join them by default, so the patched font has no f ligatures: each pair is as
+// wide as its two letters, give or take kerning. The joined glyph was about 73% of that width.
+test("the pixel face never joins f with i, l or f", async ({ page }) => {
+  await page.goto("/");
+  const ratios = await page.evaluate(async () => {
+    const chain = getComputedStyle(document.querySelector(".hero .h1")!)
+      .fontFamily.split(",")
+      .map((family) => family.trim())
+      .filter((family) => !/Fallback/i.test(family))
+      .join(", ");
+    const context = document.createElement("canvas").getContext("2d")!;
+    const result: Record<string, number> = {};
+    for (const weight of [400, 700]) {
+      const font = `${weight} 200px ${chain}`;
+      await document.fonts.load(font, "fil");
+      context.font = font;
+      const width = (text: string) => context.measureText(text).width;
+      for (const pair of ["fi", "fl", "ff"]) result[`${pair} ${weight}`] = width(pair) / (width(pair[0]) + width(pair[1]));
+    }
+    return result;
+  });
+  for (const [pair, ratio] of Object.entries(ratios)) expect(ratio, `${pair}: joined width over the two letters`).toBeGreaterThan(0.9);
+});
+
 for (const weight of [400, 700]) {
   test(`the pixel face's C and c stay open at weight ${weight}, and O and o stay closed`, async ({ page }) => {
     await page.goto("/");

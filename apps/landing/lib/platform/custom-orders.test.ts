@@ -200,7 +200,7 @@ function acceptanceState(confirmedOre = 500): FakeState {
   if (!price.ok) throw new Error("quote should be valid");
   return {
     status: "quoted",
-    quote: { id: "quote-1", version: 1, exactItem: "Mini PC, 16 GB RAM", tracks: ["Tools"], ...price },
+    quote: { id: "quote-1", version: 1, exactItem: "Mini PC, 16 GB RAM", ...price },
     personId: "person-1",
     confirmedOre,
     available: { Tools: 1, Systems: 0, Compute: 0, Hardware: 0 },

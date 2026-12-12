@@ -23,7 +23,7 @@ let calls: Array<Record<string, unknown>> = [];
 let failWrites = false;
 let failDbResolution = false;
 let eligiblePerson: { id: string; slackId: string; bannedAt: Date | null } | null = null;
-let fulfiller: { personId: string; alertsOn: boolean; person: NonNullable<typeof eligiblePerson> } | null = null;
+let fulfiller: { personId: string; alertsOn: boolean; person: { id: string; slackId: string; bannedAt: Date | null } } | null = null;
 let ticketState: { status: string; closedAt: Date | null } | null = null;
 let eligibilityReadFails = false;
 
@@ -40,6 +40,8 @@ function applyData(row: Row, data: Record<string, unknown>): void {
 function matchesWhere(row: Row, where: Record<string, unknown>): boolean {
   if (where.id !== undefined && row.id !== where.id) return false;
   if (where.attempts !== undefined && row.attempts !== where.attempts) return false;
+  const nextAttemptAt = where.nextAttemptAt as { lte?: Date } | undefined;
+  if (nextAttemptAt?.lte && row.nextAttemptAt && row.nextAttemptAt > nextAttemptAt.lte) return false;
   if (where.status !== undefined) {
     if (where.status !== null && typeof where.status === "object") {
       const { not, notIn, in: included } = where.status as { not?: string; notIn?: string[]; in?: string[] };
@@ -105,7 +107,7 @@ const client = {
       return { count: 1 };
     },
   },
-  $transaction: async (fn: (tx: typeof client) => Promise<unknown>) => fn(client),
+  $transaction: async (fn: (tx: unknown) => Promise<unknown>) => fn(client),
 };
 
 mock.module("../db", () => ({ ...realDb, db: () => { if (failDbResolution) throw new Error("db resolved"); return client; } }));
@@ -173,6 +175,34 @@ describe("claimOutbox limits", () => {
     });
     expect(await claimOutbox(NOW, limiter)).toEqual([]);
     expect(given).toEqual(["U12345678"]);
+  });
+
+  test("a stale rate-limit result cannot shorten a lease won by another poll", async () => {
+    rows.set("r1", dm("r1"));
+    const resetAt = new Date(NOW.getTime() + 60_000);
+    let markLeased!: () => void;
+    const leaseApplied = new Promise<void>((resolve) => { markLeased = resolve; });
+    const allowing: DmLimiter = { take: async () => ({ ok: true }), giveBack: async () => {} };
+    const deferring: DmLimiter = {
+      take: async () => { await leaseApplied; return { ok: false, resetAt }; },
+      giveBack: async () => {},
+    };
+    const originalUpdateMany = client.botOutbox.updateMany;
+    client.botOutbox.updateMany = async (args) => {
+      const result = await originalUpdateMany(args);
+      const until = (args.data as { nextAttemptAt?: Date }).nextAttemptAt;
+      if (until?.getTime() === NOW.getTime() + 120_000) markLeased();
+      return result;
+    };
+
+    try {
+      const [claimed, deferred] = await Promise.all([claimOutbox(NOW, allowing), claimOutbox(NOW, deferring)]);
+      expect(claimed.map((item) => item.id)).toEqual(["r1"]);
+      expect(deferred).toEqual([]);
+      expect(rows.get("r1")?.nextAttemptAt).toEqual(new Date(NOW.getTime() + 120_000));
+    } finally {
+      client.botOutbox.updateMany = originalUpdateMany;
+    }
   });
 
   test("ticket replies, retired rows and channel posts never take a direct-message slot", async () => {
@@ -310,7 +340,7 @@ describe("enqueueTicketResolved", () => {
   });
 
   test("queues the resolved line in the ticket's thread, keyed by the closing time", async () => {
-    await enqueueTicketResolved(ticket, "U12345678", closedAt, client);
+    await enqueueTicketResolved(ticket, "U12345678", closedAt);
     expect([...rows.values()]).toEqual([
       expect.objectContaining({
         kind: "ticket-resolved:t1",
@@ -323,27 +353,27 @@ describe("enqueueTicketResolved", () => {
   });
 
   test("a resolver who is not a person reads as resolved", async () => {
-    await enqueueTicketResolved(ticket, "sample", closedAt, client);
+    await enqueueTicketResolved(ticket, "sample", closedAt);
     expect([...rows.values()][0]?.text).toBe("resolved");
   });
 
   test("with the switch off, nothing is queued", async () => {
     delete process.env.LOADOUT_TICKET_THREAD_SYNC;
-    await enqueueTicketResolved(ticket, "U12345678", closedAt, client);
+    await enqueueTicketResolved(ticket, "U12345678", closedAt);
     expect(rows.size).toBe(0);
   });
 
   test("a failed write is logged and never thrown, so the resolve still stands", async () => {
     failWrites = true;
-    await expect(enqueueTicketResolved(ticket, "U12345678", closedAt, client)).resolves.toBeUndefined();
+    await expect(enqueueTicketResolved(ticket, "U12345678", closedAt)).resolves.toBeUndefined();
     expect(rows.size).toBe(0);
   });
 });
 
 describe("enqueueChannelInvite", () => {
   test("writes one invite per person and channel, with the text invite and no href", async () => {
-    await enqueueChannelInvite("main", "p1", "U12345678", { client });
-    await enqueueChannelInvite("main", "p1", "U12345678", { client });
+    await enqueueChannelInvite("main", "p1", "U12345678");
+    await enqueueChannelInvite("main", "p1", "U12345678");
     expect([...rows.values()]).toEqual([
       expect.objectContaining({ kind: "channel-invite:main", slackId: "U12345678", text: "invite", href: null, dedupeKey: "channel-invite:main:p1" }),
     ]);

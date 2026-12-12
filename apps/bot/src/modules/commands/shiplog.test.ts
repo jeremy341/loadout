@@ -30,11 +30,11 @@ function fakeWeb(opts: { refusePost?: boolean; refuseJoin?: boolean; userOk?: bo
 
 describe("shipLogLine", () => {
   test("names the person and the time in one short line, with no message text", () => {
-    expect(shipLogLine("Ada", AT)).toBe("Ship announced by Ada at 2026-12-07 10:00 UTC.");
+    expect<string>(shipLogLine("Ada", AT)).toBe("Ship announced by Ada at 2026-12-07 10:00 UTC.");
   });
 
   test("with no usable name the line still has the time", () => {
-    expect(shipLogLine("   ", AT)).toBe("Ship announced at 2026-12-07 10:00 UTC.");
+    expect<string>(shipLogLine("   ", AT)).toBe("Ship announced at 2026-12-07 10:00 UTC.");
   });
 
   test("a name made of characters that escape to many characters still keeps the line at most 200 characters", () => {

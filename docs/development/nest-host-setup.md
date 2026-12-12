@@ -32,6 +32,8 @@ The deploy preflight requires these names in the shared runtime environment:
 
 Keep values in the host secret store or the protected shared file. Do not put secret values in Git, workflow logs, cron entries, or this guide. The readiness response reports missing configuration names and never returns their values.
 
+The shared file is dotenv text (`NAME=value` lines, optional quotes), the same format the app reads for `.env.local`. The deploy and the cron runner read it through the app's own loader (`scripts/host-env.sh` and `scripts/print-host-env.mjs`), never as shell, so `&`, spaces and backticks in a value are just text. Avoid `$` in secrets: the app’s loader expands `$NAME` even inside single quotes. Cron runs `node` from the same directory the deploy uses.
+
 Fraud integrations remain opt-in. The deploy script sets `LOADOUT_PRECHECK` to `off` when it is absent. Set it intentionally to enable precheck work. Fraudy requires `LOADOUT_FRAUDY_KEY`; Robert requires both `LOADOUT_TELESCREEN_URL` and `LOADOUT_TELESCREEN_KEY`. When a service is not configured, its route records a `JobRun` and the cron log reports `skipped: not configured` without failing the scheduler.
 
 ## Readiness and scheduled jobs

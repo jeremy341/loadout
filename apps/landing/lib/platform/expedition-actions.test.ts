@@ -2,6 +2,8 @@
 // writing anything.
 import { afterAll, afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 
+const testEnv: Record<string, string | undefined> = process.env;
+
 const dbCall = mock(() => {
   throw new Error("the database must not be reached while Expeditions are closed");
 });
@@ -18,15 +20,15 @@ const form = new FormData();
 form.set("projectId", "project-1");
 form.set("expeditionId", "any");
 
-const previous = { nodeEnv: process.env.NODE_ENV, flag: process.env.NEXT_PUBLIC_LOADOUT_SAMPLE_PREVIEW };
+const previous = { nodeEnv: testEnv.NODE_ENV, flag: process.env.NEXT_PUBLIC_LOADOUT_SAMPLE_PREVIEW };
 const restore = (key: "NODE_ENV" | "NEXT_PUBLIC_LOADOUT_SAMPLE_PREVIEW", value: string | undefined) => {
-  if (value === undefined) delete process.env[key];
-  else process.env[key] = value;
+  if (value === undefined) delete testEnv[key];
+  else testEnv[key] = value;
 };
 
 beforeEach(() => {
   dbCall.mockClear();
-  process.env.NODE_ENV = "production";
+  testEnv.NODE_ENV = "production";
   delete process.env.NEXT_PUBLIC_LOADOUT_SAMPLE_PREVIEW;
 });
 afterEach(() => {

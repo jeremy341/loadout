@@ -30,3 +30,9 @@
   .pf .pf-ref > .pf-head, .pf .pf-ref > .ui-callout, .pf .pf-ref > .pf-ref-rule { grid-column: 1 / -1; }
   .pf .pf-ref > .pf-ref-section:not(.pf-ref-rule) { align-self: stretch; }
 }
+
+/* Enlarged text on a phone: the note takes the whole tile, so its longest word stays inside it. */
+@media (max-width: 560px) {
+  html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-ref .ex-flow-step { padding-inline: var(--pf-space-2); }
+  html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-ref .ex-flow-step .ex-flow-note { grid-column: 1 / -1; min-width: 0; overflow-wrap: anywhere; }
+}

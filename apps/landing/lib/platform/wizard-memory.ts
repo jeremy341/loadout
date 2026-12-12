@@ -1,9 +1,11 @@
-// What the New project wizard remembers between runs: the kind and track of the last project made, so a later project can open as one
-// compact page with them already chosen. Pure functions only; the wizard reads and writes localStorage inside try/catch and works
-// without it (no memory means the first-run steps).
+// What the New project wizard remembers between runs: the track of the last project made, so the next project opens with that
+// track already picked and labelled "Your last track". The steps are the same for everyone. Pure functions only; the wizard reads
+// and writes localStorage inside try/catch and works without it (no memory means nothing is picked).
 //   WIZARD_MEMORY_KEY            the localStorage key
 //   rememberedChoice(text)       the saved { kind, track }, or null for anything missing, old or invalid
 //   memoryText(track)            the text to save for a track, or null when the track is not one a project can have
+//   startingTrack(...)           the track a new page opens with: a restored draft wins, then the memory, then nothing
+//   LAST_TRACK_LABEL, isLastTrack  the label under the remembered part
 //   readMemory, rememberTrack   the guarded localStorage side (browser only)
 import { kindOfTrack, SOFTWARE_TRACKS, type ProjectKind } from "./projects";
 
@@ -23,6 +25,18 @@ export function rememberedChoice(text: string | null): RememberedChoice | null {
   } catch {
     return null;
   }
+}
+
+// Shown under the part that was picked for the last project.
+export const LAST_TRACK_LABEL = "Your last track";
+
+export const isLastTrack = (track: string, remembered: string | null): boolean => remembered !== null && remembered === track;
+
+// The track the page opens with. A draft restored from this session wins (even one with no track: its choice is its own), then the
+// remembered track, then nothing. Nothing is ever picked for a builder from an invalid memory.
+export function startingTrack(hasRestoredDraft: boolean, draftTrack: string, rememberedText: string | null): string {
+  if (hasRestoredDraft) return draftTrack;
+  return rememberedChoice(rememberedText)?.track ?? "";
 }
 
 export function memoryText(track: string): string | null {

@@ -13,7 +13,7 @@ bun run dev
 
 The local site defaults to http://localhost:3000. Docs are at /docs/start. Stop with Ctrl+C. If that port is busy, use `bun run --cwd apps/landing dev --port 3002`.
 
-Lint, typecheck, unit, build and browser commands are listed in WORKFLOW.md. Browser tests normally start their own server on 3001; LOADOUT_TEST_PORT overrides the port and LOADOUT_TEST_BASE_URL overrides its address. CI uses a production build and two workers per shard.
+Lint, typecheck, unit, build and browser commands are listed in WORKFLOW.md. Browser tests normally start their own server on 3001; LOADOUT_TEST_PORT overrides the port and LOADOUT_TEST_BASE_URL overrides its address. CI runs the browser suite against `next dev`, one worker per shard, because the local test accounts it signs in with are disabled in a production build.
 
 A local unsharded run defaults to two workers and `next dev`. `LOADOUT_E2E_WORKERS` overrides the worker count, but several specs mutate one shared seeded account, so higher counts need those specs isolated first. `LOADOUT_TEST_PROD=true` builds once and serves that build instead (`bun run build && bun run start`): the start is slower, but a long run avoids compiling every route on first use. `LOADOUT_E2E_MATCH` limits the run to named specs, and `LOADOUT_TEST_REUSE_SERVER=true` reuses an already-running server on the same port.
 

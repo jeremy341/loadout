@@ -45,16 +45,41 @@ async function runSteps(steps: readonly Step[]): Promise<Record<string, number>>
   return summary;
 }
 
-export async function runSessionCleanup(now: Date): Promise<JobSummary> {
-  const prisma = db();
+// The sweeps the job runs. The default is the real database and the real cleanups; a test passes its own so it never has to replace
+// these modules for the whole test process (Bun's module mocks outlive the file that sets them).
+export type SessionCleanupDeps = {
+  db: () => {
+    webhookReplay: { deleteMany(args: { where: { seenAt: { lt: Date } } }): Promise<{ count: number }> };
+    auditEvent: { deleteMany(args: { where: { createdAt: { lt: Date } } }): Promise<{ count: number }> };
+  };
+  purgeExpiredSessions: (now: Date) => Promise<number>;
+  cleanupOldNotifications: (now: Date) => Promise<number>;
+  cleanupBotQa: (now: Date) => Promise<number>;
+  cleanupBotMemory: (now: Date) => Promise<number>;
+  cleanupBotSummaries: (now: Date) => Promise<number>;
+  cleanupBotOutbox: (now: Date) => Promise<number>;
+};
+
+const defaultDeps: SessionCleanupDeps = {
+  db,
+  purgeExpiredSessions,
+  cleanupOldNotifications,
+  cleanupBotQa,
+  cleanupBotMemory,
+  cleanupBotSummaries,
+  cleanupBotOutbox,
+};
+
+export async function runSessionCleanup(now: Date, deps: SessionCleanupDeps = defaultDeps): Promise<JobSummary> {
+  const prisma = deps.db();
   return runSteps([
-    { name: "removed", run: () => purgeExpiredSessions(now) },
+    { name: "removed", run: () => deps.purgeExpiredSessions(now) },
     { name: "webhookReplays", run: async () => (await prisma.webhookReplay.deleteMany({ where: { seenAt: { lt: new Date(now.getTime() - WEBHOOK_REPLAY_KEEP_MS) } } })).count },
-    { name: "notifications", run: () => cleanupOldNotifications(now) },
+    { name: "notifications", run: () => deps.cleanupOldNotifications(now) },
     { name: "auditEvents", run: async () => (await prisma.auditEvent.deleteMany({ where: { createdAt: { lt: new Date(now.getTime() - AUDIT_RETENTION_DAYS * DAY_MS) } } })).count },
-    { name: "botQa", run: () => cleanupBotQa(now) },
-    { name: "botMemory", run: () => cleanupBotMemory(now) },
-    { name: "botSummaries", run: () => cleanupBotSummaries(now) },
-    { name: "botOutbox", run: () => cleanupBotOutbox(now) },
+    { name: "botQa", run: () => deps.cleanupBotQa(now) },
+    { name: "botMemory", run: () => deps.cleanupBotMemory(now) },
+    { name: "botSummaries", run: () => deps.cleanupBotSummaries(now) },
+    { name: "botOutbox", run: () => deps.cleanupBotOutbox(now) },
   ]);
 }

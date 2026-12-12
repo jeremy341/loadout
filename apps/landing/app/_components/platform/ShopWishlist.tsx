@@ -47,7 +47,8 @@ function Star({ filled }: Readonly<{ filled: boolean }>) {
   );
 }
 
-export function WishlistButton({ itemId, name, saved: serverSaved, className }: Readonly<{ itemId: string; name: string; saved: boolean; className?: string }>) {
+// `quiet` draws it as clickable text (star and words, no box) for the shop cards, where a box on every card crowds the grid.
+export function WishlistButton({ itemId, name, saved: serverSaved, className, quiet = false }: Readonly<{ itemId: string; name: string; saved: boolean; className?: string; quiet?: boolean }>) {
   const entry = wishlistEntry(itemId);
   const local = useWishlistLocal(entry, serverSaved);
   const errorId = useId();
@@ -60,7 +61,7 @@ export function WishlistButton({ itemId, name, saved: serverSaved, className }: 
       <div className="pf-wish-row">
         {mode === "removed" ? <span className="pf-wish-note">Removed.</span> : null}
         <Button
-          variant="secondary"
+          variant={quiet ? "text" : "secondary"}
           className="pf-wish-button"
           aria-label={NAMES[mode](name)}
           aria-disabled={busy || undefined}

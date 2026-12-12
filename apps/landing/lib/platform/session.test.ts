@@ -1,4 +1,5 @@
 import { afterAll, describe, expect, test } from "bun:test";
+import { processEnv } from "./process-env.test-helper";
 import { db } from "./db";
 import {
   hashToken,
@@ -64,13 +65,13 @@ describe("impersonation write policy", () => {
   const viewer = { impersonation: { id: "imp-1", actorId: "staff-1", actorName: "Staff" } };
 
   test("impersonated writes are blocked unless the exact opt-in is set", () => {
-    expect(canWriteAsViewer(viewer, {})).toBe(false);
-    expect(canWriteAsViewer(viewer, { LOADOUT_IMPERSONATION_WRITES: "true" })).toBe(false);
-    expect(canWriteAsViewer(viewer, { LOADOUT_IMPERSONATION_WRITES: "1" })).toBe(true);
+    expect(canWriteAsViewer(viewer, processEnv({}))).toBe(false);
+    expect(canWriteAsViewer(viewer, processEnv({ LOADOUT_IMPERSONATION_WRITES: "true" }))).toBe(false);
+    expect(canWriteAsViewer(viewer, processEnv({ LOADOUT_IMPERSONATION_WRITES: "1" }))).toBe(true);
   });
 
   test("ordinary participant sessions keep their existing write access", () => {
-    expect(canWriteAsViewer({ impersonation: undefined }, {})).toBe(true);
+    expect(canWriteAsViewer({ impersonation: undefined }, processEnv({}))).toBe(true);
   });
 });
 

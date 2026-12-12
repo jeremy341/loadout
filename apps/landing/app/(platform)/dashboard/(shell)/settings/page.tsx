@@ -69,7 +69,10 @@ async function AccountTab({ viewer }: { viewer: Viewer }) {
         <h2 id="account-heading" className="pf-z-heading">Account</h2>
         <DataList className="sa-account">
           <DataRow label="Name">{viewer.displayName}</DataRow>
-          <DataRow label="Email">{viewer.email}</DataRow>
+          <DataRow label="Email">
+            {/* A break point after each @, so a narrow line splits the address there and not inside a word. */}
+            {viewer.email.split("@").flatMap((part, index) => (index === 0 ? [part] : ["@", <wbr key={index} />, part]))}
+          </DataRow>
           <DataRow
             label="Handle"
             action={

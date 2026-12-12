@@ -23,11 +23,11 @@ export interface VerdictWindow {
 // Fixed color per category (never cycled), reused across every time window so
 // a bar's color always means the same verdict. Final and first-pass approvals
 // get separate colors on purpose: a chart needs them apart at a glance.
-const BUCKETS: { key: keyof VerdictCounts; label: string; color: string }[] = [
-  { key: "approved", label: "Approved (final)", color: "var(--hc-green)" },
-  { key: "firstPass", label: "Approved (first pass)", color: "var(--hc-cyan)" },
-  { key: "changes", label: "Changes requested", color: "var(--hc-orange)" },
-  { key: "rejected", label: "Rejected", color: "var(--hc-red)" },
+const BUCKETS: { key: keyof VerdictCounts; label: string; color: string; ink: string }[] = [
+  { key: "approved", label: "Approved (final)", color: "var(--hc-green)", ink: "var(--hc-green-ink)" },
+  { key: "firstPass", label: "Approved (first pass)", color: "var(--hc-cyan)", ink: "var(--hc-cyan-ink)" },
+  { key: "changes", label: "Changes requested", color: "var(--hc-orange)", ink: "var(--hc-orange-ink)" },
+  { key: "rejected", label: "Rejected", color: "var(--hc-red)", ink: "var(--hc-red-ink)" },
 ];
 
 function Figure({ value, label, title }: { value: string | number; label: string; title?: string }) {
@@ -79,7 +79,7 @@ function WindowPanel({ w }: { w: VerdictWindow }) {
                   style={{ width: `${Math.round((count / max) * 100)}%`, background: b.color }}
                 />
               </div>
-              <div className="hc-mono w-10 shrink-0 text-sm font-bold" style={{ color: b.color }}>
+              <div className="hc-mono w-10 shrink-0 text-sm font-bold" style={{ color: b.ink }}>
                 {count}
               </div>
             </div>

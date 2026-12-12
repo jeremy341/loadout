@@ -1,12 +1,20 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { actAs, REVIEW_BASE } from "./reviewer-helpers";
+import { removeTestBanProposals } from "./test-data";
 
 // The reviewer site (review.<host>): a copy of Pixl's internal dashboard over sample data. Access by role is in reviewer-roles.spec.ts.
 // The sample store lives in the server's memory and resets only when the server restarts, so nothing here counts rows or depends on a
 // clean store: tests that change state either undo it or use text that is unique to the run.
 test.use({ baseURL: REVIEW_BASE });
 test.beforeEach(async ({ context }) => actAs(context, "owner"));
+const testBanReasons: string[] = [];
+
+test.afterEach(async () => {
+  const reasons = [...testBanReasons];
+  await removeTestBanProposals(reasons);
+  testBanReasons.length = 0;
+});
 
 // Ship 2043 is a software ship of another builder with a possible undisclosed double dip; the owner (bellwether) may review it.
 const DESK = "/review/2043";
@@ -221,6 +229,7 @@ test("the light and dark switch changes the theme and keeps it after a reload", 
 
 test("a ban proposed on a builder page waits on Bans > Proposed with Withdraw and no Confirm for its proposer", async ({ page }) => {
   const reason = `E2E proposal ${Date.now()}`;
+  testBanReasons.push(reason);
   let proposed = false;
   // A builder who is not banned and has no proposal waiting (an earlier aborted run may have left one).
   for (const id of ["u-tessel", "u-cinderreed", "u-gorsewren", "u-emberreed", "u-larchlark", "u-kelpmoth", "u-birchlark", "u-juniperwren"]) {
@@ -267,19 +276,20 @@ test.describe("shop and fulfilment", () => {
       await expect(bar.getByRole("link", { name: new RegExp(`^${stage}\\s*\\d+`) })).toBeVisible();
     }
   });
+
+  test("the fulfilment desk says owners may fulfil their own orders", async ({ page }) => {
+    await page.goto("/fulfillment");
+    await expect(page.locator("main")).toContainText("Only owners may fulfil their own orders.");
+  });
 });
 
 test.describe("accessibility", () => {
   const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
   // Rules skipped because of markup copied from Pixl byte for byte (reviewer-dash/ADJUSTMENTS.md). Each entry needs the rule and the
   // reason. Serious and critical issues from any other source stay visible.
-  //   color-contrast: Pixl's own palette. The brand red #ec3750 carries white text at 4.01:1 on the active nav link and count, the
-  //     light-mode nav grey #8492a6 on #f9fafc is 3.02:1, and its info/danger badges and diff counts sit at 3.9 to 4.5:1. All come from
-  //     the copied stylesheet (reviewer-dash/app/_ui/admin.css), not from LOADOUT markup. LOADOUT's own additions (the sample note and
-  //     the light/dark switch) are still checked for contrast in the last test of this block.
   //   aria-required-attr: the resize divider on the desk is Pixl's ReviewSplit (role="separator", focusable) and has no aria-valuenow,
   //     which axe requires for a focusable separator. The copy keeps Pixl's markup; the arrow-key behaviour is covered above.
-  const SKIPPED = ["color-contrast", "aria-required-attr"];
+  const SKIPPED = ["aria-required-attr"];
 
   for (const scheme of ["dark", "light"] as const) {
     for (const [name, path] of [["queue", "/review"], ["desk", DESK]] as const) {

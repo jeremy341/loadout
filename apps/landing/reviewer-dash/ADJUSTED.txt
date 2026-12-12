@@ -18,6 +18,7 @@ reviewer-dash/app/_generated/config.ts
 # The reviewer root layout is the adapted Pixl app/layout.tsx.
 app/(reviewer)/reviewer/layout.tsx
 reviewer-dash/app/reviewer-root.css
+reviewer-dash/app/_ui/admin.css
 reviewer-dash/app/_ui/ThemeBridge.tsx
 reviewer-dash/app/_ui/ThemeToggle.tsx
 reviewer-dash/lib/sample/store.ts
@@ -29,6 +30,7 @@ reviewer-dash/lib/apiGuard.ts
 reviewer-dash/lib/sample/moderation.ts
 reviewer-dash/lib/sample/moderation-data.ts
 reviewer-dash/app/actions-moderation.ts
+reviewer-dash/app/actions-moderation.test.ts
 reviewer-dash/app/_components/NotifyForm.tsx
 app/(reviewer)/reviewer/notify/page.tsx
 # P3 content
@@ -68,6 +70,7 @@ reviewer-dash/lib/budgetCash.ts
 reviewer-dash/lib/eligibility/ships.ts
 reviewer-dash/lib/eligibility/evidence.ts
 app/(reviewer)/reviewer/operations/page.tsx
+app/(reviewer)/reviewer/desk-summary-pages.test.tsx
 app/(reviewer)/reviewer/fulfillment/airbridge-preview/page.tsx
 app/(reviewer)/reviewer/removed/page.tsx
 app/api/tickets/route.ts
@@ -195,6 +198,7 @@ reviewer-dash/lib/reviewActions.test.ts
 # People pages v2 (real builders on the Builders pages, one team notice). Hand-written; not in Pixl.
 reviewer-dash/lib/sample/people-live.ts
 reviewer-dash/lib/sample/people-live.test.ts
+reviewer-dash/lib/sample/people-live-errors.test.ts
 reviewer-dash/lib/teamNote.ts
 reviewer-dash/app/_components/TeamDataNote.tsx
 reviewer-dash/lib/peoplePages.test.ts
@@ -214,3 +218,10 @@ app/(reviewer)/reviewer/review/(tabs)/queue-view.ts
 app/(reviewer)/reviewer/review/(tabs)/queue-view.test.ts
 app/(reviewer)/reviewer/review/ReviewSettingsHeader.tsx
 app/api/review/pending/route.ts
+
+# UI audit sweep (9 Dec 2026)
+app/(reviewer)/reviewer/forms/FormEditor.tsx
+
+# Nav badge counts, moved out of the layout (10 Dec 2026)
+reviewer-dash/lib/nav-counts.ts
+reviewer-dash/lib/nav-counts.test.ts

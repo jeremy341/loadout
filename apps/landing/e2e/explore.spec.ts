@@ -8,8 +8,7 @@ import { expect, test, type Page } from "@playwright/test";
 // builder has saved Tinyparse, Orbit Sim and Tape Deck; Tinyparse has three journal entries. Saving and giving kudos change the local
 // database, so each test that does puts the seeded state back.
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
-// Lamp Bus's kudo and Saved flags, and the seeded saved count, are shared by several tests here. The runner otherwise puts
-// them in two workers at once, where one test's toggle changes what the next one reads.
+// The two mutation tests use the empty local `none` account but still toggle the same Lamp Bus rows; keep them from racing each other.
 test.describe.configure({ mode: "serial" });
 
 const grid = (page: Page) => page.locator(".pf-explore-grid");
@@ -29,13 +28,13 @@ async function resetLampBus(page: Page) {
   if ((await star.getAttribute("aria-pressed")) === "true") {
     await star.click();
     await expect(star).toHaveAttribute("aria-pressed", "false");
-    await page.waitForTimeout(500);
+    await expect(page.locator(".pf-saved-status")).toHaveText("Removed from Saved.", { timeout: 10000 });
   }
   const heart = page.getByRole("button", { name: /^Kudos for Lamp Bus/ });
   if ((await heart.getAttribute("aria-pressed")) === "true") {
     await heart.click();
     await expect(heart).toHaveAttribute("aria-pressed", "false");
-    await page.waitForTimeout(500);
+    await expect(page.locator(".pf-saved-status")).toHaveText("Kudos taken back.", { timeout: 10000 });
   }
 }
 
@@ -47,7 +46,9 @@ test("one title, one paragraph, one search and one grid with no rails", async ({
   await expect(page.locator("#platform-main").getByRole("heading", { level: 2 })).toHaveCount(0);
   await expect(grid(page)).toHaveCount(1);
   await expect(cards(page)).toHaveCount(21);
-  await expect(page.getByRole("link", { name: /^Saved \d+$/ })).toHaveText("Saved 3");
+  const savedLink = page.getByRole("link", { name: /^Saved \d+$/ });
+  await expect(savedLink).toHaveAttribute("href", "/dashboard/explore?saved=1");
+  await expect(savedLink).toHaveText("Saved 3");
   await expect(page.locator(".pf-explore-count")).toContainText(/^\d+ projects\./);
   // a card: check badge, kudos heart with its count, two line text, author chip, entries and the time of the last entry
   const tinyparse = cards(page).filter({ hasText: "Tinyparse" });
@@ -66,7 +67,7 @@ test("Load more adds the next cards, then says everything is shown", async ({ pa
   await page.goto("/dashboard/explore");
   await expect(cards(page)).toHaveCount(21, { timeout: 30000 });
   const total = Number((await page.locator(".pf-explore-count").textContent())?.trim().match(/^(\d+) projects/i)?.[1] ?? 0);
-  test.skip(total <= 21, "Run scripts/seed-local-explore.ts first: Explore needs more than 21 approved projects.");
+  expect(total).toBeGreaterThan(21);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.reload();
   const more = page.getByRole("button", { name: "Load more" });
@@ -96,7 +97,7 @@ test("scrolling to the end loads the next page by itself", async ({ page }) => {
   await page.goto("/dashboard/explore");
   await expect(cards(page)).toHaveCount(21, { timeout: 30000 });
   const total = Number((await page.locator(".pf-explore-count").textContent())?.trim().match(/^(\d+) projects/i)?.[1] ?? 0);
-  test.skip(total <= 21, "Run scripts/seed-local-explore.ts first.");
+  expect(total).toBeGreaterThan(21);
   // Each scroll to the end loads another page until the button disappears. Other specs add and delete projects in the
   // same database, so read the finished count from the page instead of pinning the total seen at the start.
   const shown = page.locator(".pf-explore-shown");
@@ -188,30 +189,32 @@ test("the Saved chip filters to the saved projects and says the list is private"
   await expect(grid(page).getByRole("link", { name: "Tinyparse" })).toBeVisible();
 });
 
-test("saving and unsaving from a card updates the count and survives a reload", async ({ page }) => {
+test("saving and unsaving from a card updates the count and survives a reload", async ({ page, baseURL }) => {
+  await page.context().addCookies([{ name: "loadout_preview_role", value: "none", url: baseURL ?? "http://localhost:3001" }]);
   try {
     await resetLampBus(page);
     await page.goto("/dashboard/explore?track=hardware");
     const star = grid(page).getByRole("button", { name: "Save Lamp Bus" });
     await expect(star).toHaveAttribute("aria-pressed", "false", { timeout: 30000 });
-    await expect(page.getByRole("link", { name: /^Saved \d+$/ })).toHaveText("Saved 3");
+    await expect(page.getByRole("link", { name: /^Saved \d+$/ })).toHaveText("Saved 0");
     await star.click();
     await expect(star).toHaveAttribute("aria-pressed", "true");
     await expect(star).toBeFocused();
     await expect(page.locator(".pf-saved-status")).toHaveText("Saved.", { timeout: 10000 });
-    await expect(page.getByRole("link", { name: /^Saved \d+$/ })).toHaveText("Saved 4", { timeout: 10000 });
+    await expect(page.getByRole("link", { name: /^Saved \d+$/ })).toHaveText("Saved 1", { timeout: 10000 });
     await expect(star).toHaveAccessibleName("Save Lamp Bus, saved");
     await page.reload();
     await expect(grid(page).getByRole("button", { name: /^Save Lamp Bus/ })).toHaveAttribute("aria-pressed", "true");
     await grid(page).getByRole("button", { name: /^Save Lamp Bus/ }).click();
     await expect(page.locator(".pf-saved-status")).toHaveText("Removed from Saved.", { timeout: 10000 });
-    await expect(page.getByRole("link", { name: /^Saved \d+$/ })).toHaveText("Saved 3", { timeout: 10000 });
+    await expect(page.getByRole("link", { name: /^Saved \d+$/ })).toHaveText("Saved 0", { timeout: 10000 });
   } finally {
     await resetLampBus(page);
   }
 });
 
-test("kudos from a card flips the heart and the count, survives a reload, and can be taken back", async ({ page }) => {
+test("kudos from a card flips the heart and the count, survives a reload, and can be taken back", async ({ page, baseURL }) => {
+  await page.context().addCookies([{ name: "loadout_preview_role", value: "none", url: baseURL ?? "http://localhost:3001" }]);
   try {
     // Tests run fully parallel in two workers, so start from the seeded state even if an earlier run left a kudo behind.
     await resetLampBus(page);

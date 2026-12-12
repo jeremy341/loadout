@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import { TRACKS } from "@/lib/platform/progress";
 import { approvedMinutes, REVIEWERS, REVIEW_SHIPS } from "@/lib/platform/review";
 import { STAFF_ROLES } from "@/lib/reviewer/access";
 import {
@@ -168,15 +167,17 @@ describe("players fixtures", () => {
   });
 
   test("approved hours cover the approved time on a builder's accepted ships", () => {
+    // A project has one track and all its approved time goes to it (one track per project). The count guards against a
+    // loop that checks nothing and passes.
+    let checked = 0;
     for (const ship of REVIEW_SHIPS) {
-      const allocation = ship.decision?.allocation;
       const minutes = approvedMinutes(ship);
-      if (!allocation || minutes === null) continue;
+      if (ship.status !== "approved" || minutes === null) continue;
+      checked += 1;
       const owner = playerById(ship.builder)!;
-      for (const track of TRACKS) {
-        expect(owner.approved[track]).toBeGreaterThanOrEqual(Math.floor((minutes / 60) * (allocation[track] / 100)));
-      }
+      expect(owner.approved[ship.track]).toBeGreaterThanOrEqual(Math.floor(minutes / 60));
     }
+    expect(checked).toBeGreaterThan(0);
   });
 
   test("ships and review history belong to the player", () => {

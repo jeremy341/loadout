@@ -72,6 +72,7 @@ import {
 
 // Person ids are generated per database, so these are only stand-ins for what requireAccess returns.
 const OWNER: FulfilmentViewer = { personId: "p-owner", isOwner: true, email: "staff@loadout.test" };
+const OWNER_BUYER: FulfilmentViewer = { personId: "p-fulfiller", isOwner: true, email: SAMPLE_FULFILLER_EMAIL };
 const FULFILLER: FulfilmentViewer = { personId: "p-fulfiller", isOwner: false, email: SAMPLE_FULFILLER_EMAIL };
 const OTHER_FULFILLER: FulfilmentViewer = { personId: "p-other", isOwner: false, email: "someone.else@loadout.test" };
 
@@ -225,11 +226,14 @@ describe("who sees the address", () => {
     expect(claimStateFor(order("lo-1062"), OTHER_FULFILLER)).toBe("others");
   });
 
-  test("a fulfiller's own order is theirs to see as a buyer but never to claim; an owner has none", () => {
+  test("a fulfiller cannot claim their own order, but an owner who placed it can", () => {
     expect(isOwnOrderFor(order("lo-1073"), FULFILLER)).toBe(true);
     expect(isOwnOrderFor(order("lo-1058"), FULFILLER)).toBe(false);
     expect(isOwnOrderFor(order("lo-1073"), OWNER)).toBe(false);
+    expect(isOwnOrderFor(order("lo-1073"), OWNER_BUYER)).toBe(false);
     expect(isOwnOrderFor(order("lo-1073"), OTHER_FULFILLER)).toBe(false);
+    expect(primaryAction({ status: "new", flagged: false, mine: false, ownOrder: isOwnOrderFor(order("lo-1073"), OWNER_BUYER), canManage: true })).toBe("claim");
+    expect(primaryAction({ status: "new", flagged: false, mine: false, ownOrder: isOwnOrderFor(order("lo-1073"), FULFILLER), canManage: false })).toBe("own");
   });
 });
 

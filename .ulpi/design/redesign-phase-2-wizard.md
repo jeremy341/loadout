@@ -1,6 +1,6 @@
 # Redesign phase 2: the project creation wizard
 
-Binds to `.ulpi/design/DESIGN.md` and `docs/design/system/design-system.md`. Plan: `plans/proposals/participant-redesign-plan.md` section 3.3 (kind cards, sparks and the step flow are owner approved, decisions rows 14 and 15), section 7 phase 2, section 8 tests. Shell it lives in: `.ulpi/design/redesign-phase-1-shell.md`. Written 16 Nov 2026, before code.
+Binds to `.ulpi/design/DESIGN.md` and `docs/design/system/design-system.md`. The earlier `participant-redesign-plan.md` and `participant-redesign-decisions.md` cited for sections 3.3, 7 and 8 and decision rows 14 and 15 are absent from this checkout, so their owner-approval record cannot be verified here. Current platform scope and release gates are in [future-platform-ui.md](../../plans/proposals/future-platform-ui.md) and [participant-platform-milestones.md](../../plans/proposals/participant-platform-milestones.md). Shell it lives in: `.ulpi/design/redesign-phase-1-shell.md`. Written 16 Nov 2026, before code.
 
 **Design read.** A product flow for teenage builders starting their first project. It must feel light (one question per screen) and keep out projects that are not technical. LOADOUT's own look stays: graphite and stone, Pixelify headings, IBM Plex Mono body, DotGothic16 step labels, square corners, 1px outlines, hard offset shadow, no blur, no glow, the track colours. The reference (five numbered steps, step header on top, a bar with Back and Next at the bottom, a live card on the name and review steps) gives the structure only. Its serif look is not copied. Dials: variance 3, motion 2, density 3.
 
@@ -30,7 +30,7 @@ WHAT KIND OF PROJECT IS IT?                           heading (focus lands here)
 
 Kind is not stored. It is derived from the track (`Hardware` is hardware, the other three are software). No "Decide later". Old projects with no track still open and edit as before.
 
-## Copy (owner approved, plan 3.3)
+## Copy (recorded as owner-approved in the absent plan; approval not verified here)
 
 - Software card: "Tools, systems and compute: command line tools, servers, databases, machine learning." Hardware card: "Circuits, boards, robots: anything you can hold in your hand."
 - Track row legend: "Which track? You can change it until you submit." Track text comes from `TRACK_BUILDS` (one source).

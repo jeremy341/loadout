@@ -171,7 +171,8 @@ describe("display preferences store", () => {
 describe("ambient koi preference", () => {
   test("is off by default and never turns on from an old Hide ASCII or Simplify decoration choice", () => {
     expect(DEFAULT_PREFERENCES.ambientKoi).toBe(false);
-    for (const initial of [{}, { "loadout-hide-ascii": "true" }, { "loadout-hide-ascii": "false" }, { "loadout-simplify-decoration": "true" }]) {
+    const cases: Record<string, string>[] = [{}, { "loadout-hide-ascii": "true" }, { "loadout-hide-ascii": "false" }, { "loadout-simplify-decoration": "true" }];
+    for (const initial of cases) {
       const storage = memoryStorage(initial);
       const store = createDisplayPreferencesStore(() => storage);
       const unsubscribe = store.subscribe(() => {});

@@ -30,7 +30,7 @@ export function lastUpdated(o: OrderStamps): string {
   return best ? best.raw : o.created_at;
 }
 
-// LOADOUT's stages: New, Claimed, Packed, Shipped, Delivered, Cancelled (plans: nobody fulfils their own order). Stored rows keep the older
+// LOADOUT's stages: New, Claimed, Packed, Shipped, Delivered, Cancelled (only owners may fulfil their own orders). Stored rows keep the older
 // keys; "ordered" and "credited" both count as Packed and "done" counts as Delivered.
 export type OrderCounts = Record<"pending" | "claimed" | "packed" | "shipped" | "delivered" | "cancelled" | "flagged" | "all", number>;
 

@@ -15,7 +15,7 @@
 //   runJob(name, trigger, now?)      checks the lock, records the run, executes the registry function
 import type { Prisma } from "../../generated/prisma/client";
 import { db } from "../db";
-import { holdsLock, lockReleaseAt } from "./lock";
+import { claimJobRun } from "./claim";
 import { isJobName, JOBS, type JobName } from "./registry";
 
 export type JobRunResult =
@@ -24,17 +24,6 @@ export type JobRunResult =
   | { code: "locked"; job: JobName; releaseAt: Date }
   | { code: "unknown-job" };
 
-// Every "running" row of this job is examined, not edited: one still inside the lock window means a run is in
-// progress (or its process died holding it), so a fresh start is refused.
-export async function recentRunningRows(job: string): Promise<Date[]> {
-  const rows = await db().jobRun.findMany({
-    where: { job, status: "running" },
-    select: { startedAt: true },
-    orderBy: { startedAt: "desc" },
-  });
-  return rows.map((row) => row.startedAt);
-}
-
 export async function runJob(
   name: string,
   trigger: "cron" | "manual",
@@ -42,18 +31,7 @@ export async function runJob(
 ): Promise<JobRunResult> {
   if (!isJobName(name)) return { code: "unknown-job" };
 
-  // The lock check and the insert used to be two statements, so two simultaneous requests could both see no active run and
-  // both execute the job. An advisory lock serializes the decision per job; the started rows stay an append-only log.
-  const claimed = await db().$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`job:${name}`}))`;
-    const rows = await tx.jobRun.findMany({ where: { job: name, status: "running" }, select: { startedAt: true }, orderBy: { startedAt: "desc" } });
-    const running = rows.map((row) => row.startedAt);
-    if (holdsLock(running.map((startedAt) => ({ startedAt })), now)) {
-      return { locked: true, releaseAt: lockReleaseAt(running[0]) } as const;
-    }
-    const row = await tx.jobRun.create({ data: { job: name, trigger, status: "running" } });
-    return { locked: false, row } as const;
-  });
+  const claimed = await claimJobRun(db(), name, trigger, now);
   if (claimed.locked) return { code: "locked", job: name, releaseAt: claimed.releaseAt };
   const run = claimed.row;
   try {

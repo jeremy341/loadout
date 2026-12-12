@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useActionState, useCallback, useEffect, useReducer, useRef, useState, type KeyboardEvent } from "react";
+import { useActionState, useCallback, useEffect, useReducer, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { TRACK_BUILDS } from "@/app/_components/home/tracks-data";
 import { Button } from "@/components/ui/Button";
 import { Callout } from "@/components/ui/Callout";
@@ -10,31 +10,41 @@ import { Input, Textarea } from "@/components/ui/Field";
 import { InlineError } from "@/components/ui/InlineError";
 import { showCreation } from "@/components/effects/creation/creation-store";
 import { createProject, type FormState } from "@/lib/platform/actions";
+import { CHECKLIST_COPY, hardwareChecklist } from "@/lib/platform/build-checklist";
 import { checkLinkUrl } from "@/lib/platform/profile";
-import { kindOfTrack, PROJECT_DESCRIPTION_MAX, PROJECT_TITLE_MAX, SOFTWARE_TRACKS, type ProjectField, type ProjectKind } from "@/lib/platform/projects";
+import { kindOfTrack, PROJECT_DESCRIPTION_MAX, PROJECT_TITLE_MAX } from "@/lib/platform/projects";
 import { SPARKS, sparkGroup, sparkPage, sparkText } from "@/lib/platform/sparks";
 import {
   draftDirty,
   EMPTY_DRAFT,
   parseDraft,
+  parseSavedStep,
+  reachableStep,
   stepOfField,
   stepProblem,
   stepValid,
-  WIZARD_STEPS,
+  wizardSteps,
   type WizardDraft,
 } from "@/lib/platform/wizard";
-import { readMemory, rememberedChoice, rememberTrack } from "@/lib/platform/wizard-memory";
+import { isLastTrack, LAST_TRACK_LABEL, readMemory, rememberedChoice, rememberTrack, startingTrack } from "@/lib/platform/wizard-memory";
+import { BuildChecklist } from "./BuildChecklist";
+import { CodingHoursRow } from "./CodingHoursRow";
 import { HackatimeProjects } from "./HackatimeProjects";
 import type { HackatimePanelData } from "@/lib/platform/hackatime/oauth-data";
-import { NewProjectCompact } from "./NewProjectCompact";
 import { PfModal } from "./PfModal";
 import { ProjectPreviewCard } from "./ProjectPreviewCard";
 import { TrackIcon } from "./TrackIcon";
+import { RAIL_TICK, WizardRailArt } from "./WizardRail";
 import "./wizard.css";
+import "./wizard-write.css";
+import "./wizard-finish.css";
+import "./wizard-states.css";
 
 const STORAGE_KEY = "loadout-new-project";
 const idle: FormState = { status: "idle" };
 const DESCRIPTION_SHIP_MIN = 40;
+// What a builder reads when the request itself failed (it threw, timed out or the browser is offline), as opposed to an answer from the server.
+const REQUEST_FAILED = "Could not create the project. Nothing was saved, and what you typed is still here. Check your connection and try again.";
 
 const NEXT_ARROW = (
   <svg viewBox="0 0 12 12" width="14" height="14" fill="currentColor" aria-hidden="true" focusable="false">
@@ -66,58 +76,28 @@ function readStorage(): string | null {
     return null;
   }
 }
-function writeStorage(draft: WizardDraft | null, step = 0) {
+function writeStorage(draft: WizardDraft | null, step = 0, keep = true) {
   try {
-    if (draft && draftDirty(draft)) window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ ...draft, step }));
+    if (draft && keep) window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ ...draft, step }));
     else window.sessionStorage.removeItem(STORAGE_KEY);
   } catch {
     // Nothing to do: the draft just will not survive a refresh.
   }
 }
 
-// Software has an extra step for its track, right after the kind. Hardware has the one track, so it skips that step. The lib's
-// The track step lives here. The strip shows six segments until a kind is chosen, and for software; hardware sets its track itself, so it shows five (owner, 23 Nov 2026).
-type StepKey = (typeof WIZARD_STEPS)[number]["key"] | "track";
-type StepItem = { key: StepKey; label: string; heading: string };
-const TRACK_STEP: StepItem = { key: "track", label: "Track", heading: "Which track is it?" };
-const stepsFor = (software: boolean): readonly StepItem[] => (software ? [WIZARD_STEPS[0], TRACK_STEP, ...WIZARD_STEPS.slice(1)] : WIZARD_STEPS);
-const isSoftwareTrack = (track: string) => (SOFTWARE_TRACKS as readonly string[]).includes(track);
+// Coding hours show as a neutral waiting row while Hackatime is off or not configured and nothing is stored. Every other state keeps
+// the connection panel, which owns consent, mapping, refresh and removal of stored data.
+const showsWaitingRow = (data: HackatimePanelData) => (data.state === "disabled" || data.state === "not-configured") && !data.hasStoredLink;
 
-// What stops a step, or null when it is fine.
-function problemAt(steps: readonly StepItem[], index: number, draft: WizardDraft, kind: ProjectKind | null): { field: ProjectField; message: string } | null {
-  const key = steps[index].key;
-  if (key === "kind") return kind ? null : { field: "track", message: "Pick a kind." };
-  if (key === "track") return isSoftwareTrack(draft.track) ? null : { field: "track", message: "Pick a track." };
-  return stepProblem(WIZARD_STEPS.findIndex((item) => item.key === key), draft);
-}
-
-// The last step that may be opened: every step before it is fine.
-function reachableIn(steps: readonly StepItem[], draft: WizardDraft, kind: ProjectKind | null): number {
-  for (let index = 0; index < steps.length - 1; index += 1) if (problemAt(steps, index, draft, kind)) return index;
-  return steps.length - 1;
-}
-
-// The step a saved draft was on, never past what the draft allows.
-function savedStep(text: string | null, draft: WizardDraft): number {
-  const kind = kindOfTrack(draft.track);
-  const steps = stepsFor(kind !== "hardware");
-  const reachable = reachableIn(steps, draft, kind);
-  try {
-    const raw = text ? (JSON.parse(text) as { step?: unknown }).step : undefined;
-    const step = typeof raw === "number" && Number.isInteger(raw) ? raw : reachable;
-    return Math.min(Math.max(step, 0), reachable);
-  } catch {
-    return reachable;
-  }
-}
-
-// The five step creation page (design brief .ulpi/design/redesign-phase-2-wizard.md). All state is one reducer; the project is
-// posted once, at step 5. The server checks everything again (checkProjectInput), so the client never decides alone.
-function StepsWizard({ hackatime, hackatimeNotice }: Readonly<{ hackatime: HackatimePanelData; hackatimeNotice?: string | null }>) {
+// The five step creation page, laid out as a full-screen room (design brief .ulpi/design/project-create.md). All state is one reducer; the project is posted once,
+// at step 5. The server checks everything again (checkProjectInput), so the client never decides alone.
+export function NewProjectWizard({
+  hackatime,
+  hackatimeNotice = null,
+}: Readonly<{ hackatime: HackatimePanelData; hackatimeNotice?: string | null }>) {
   const router = useRouter();
   const [draft, dispatch] = useReducer(reduce, EMPTY_DRAFT);
   const [step, setStep] = useState(0);
-  const [kindPick, setKindPick] = useState<ProjectKind | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [sparkIndex, setSparkIndex] = useState(0);
   const [undo, setUndo] = useState<string | null>(null);
@@ -125,8 +105,12 @@ function StepsWizard({ hackatime, hackatimeNotice }: Readonly<{ hackatime: Hacka
   const [done, setDone] = useState(false);
   // True after a draft from earlier in this session was put back, until the builder dismisses the notice or starts over.
   const [restored, setRestored] = useState(false);
+  // The track of the last project made in this browser, and whether the track now picked is that memory and not the builder's own pick.
+  const [remembered, setRemembered] = useState<string | null>(null);
+  const [preselected, setPreselected] = useState(false);
 
   const heading = useRef<HTMLHeadingElement>(null);
+  const serverNote = useRef<HTMLDivElement>(null);
   const focusField = useRef<string | null>(null);
   // False until the first storage effect has run, so the empty first draft never overwrites a saved one.
   const mounted = useRef(false);
@@ -135,30 +119,43 @@ function StepsWizard({ hackatime, hackatimeNotice }: Readonly<{ hackatime: Hacka
   const focusedStep = useRef(0);
   // True once the builder has actually moved step. A restored draft is not a move, so it must not pull focus.
   const userMoved = useRef(false);
-  const softwareRef = useRef(false);
   const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const [state, action, pending] = useActionState(async (previous: FormState, data: FormData) => {
-    const result = await createProject(previous, data);
-    if (result.status === "saved") {
-      rememberTrack(String(data.get("track") ?? ""));
-      // Plays over the page change below, so it never holds it back.
-      showCreation(String(data.get("title") ?? ""));
+  const [state, action, pending] = useActionState(async (previous: FormState, data: FormData): Promise<FormState> => {
+    try {
+      const result = await createProject(previous, data);
+      if (result.status === "saved") {
+        rememberTrack(String(data.get("track") ?? ""));
+        // Plays over the page change below, so it never holds it back.
+        showCreation(String(data.get("title") ?? ""));
+      }
+      return result;
+    } catch {
+      // A request that throws would otherwise leave the button busy with no word. The draft is still in the browser.
+      return { status: "error", message: REQUEST_FAILED };
     }
-    return result;
   }, idle);
 
-  // A saved draft comes back after a refresh. It is read after mount so the server and first client render agree.
+  // A saved draft comes back after a refresh, and without one the browser's remembered track is picked. Both are read after mount so
+  // the server and first client render agree. A restored draft wins over the memory.
   useEffect(() => {
     const text = readStorage();
     const saved = parseDraft(text);
+    const memoryText = readMemory();
     /* eslint-disable react-hooks/set-state-in-effect */
-    // A new draft starts with nothing chosen, so nothing is lit and Next waits for a pick.
-    if (!draftDirty(saved)) return;
+    setRemembered(rememberedChoice(memoryText)?.track ?? null);
+    if (!draftDirty(saved)) {
+      // Nothing is lit unless the browser remembers a track; then it is picked, labelled, and not counted as typed.
+      const track = startingTrack(false, "", memoryText);
+      if (track) {
+        dispatch({ type: "set", key: "track", value: track });
+        setPreselected(true);
+      }
+      return;
+    }
     // Reading sessionStorage has to wait for the browser, so the restore can only happen here.
     dispatch({ type: "restore", draft: saved });
-    setKindPick(kindOfTrack(saved.track));
-    const restoredStep = savedStep(text, saved);
+    const restoredStep = parseSavedStep(text, saved);
     // A restore is not a step change by the builder, so it does not pull focus to the heading either.
     focusedStep.current = restoredStep;
     setStep(restoredStep);
@@ -166,13 +163,16 @@ function StepsWizard({ hackatime, hackatimeNotice }: Readonly<{ hackatime: Hacka
     /* eslint-enable react-hooks/set-state-in-effect */
   }, []);
 
+  // Close asks only when the builder typed or picked something. A remembered track they have not touched is not that.
+  const dirty = draftDirty(draft, { ignoreTrack: preselected });
+
   useEffect(() => {
     if (!mounted.current) {
       mounted.current = true;
       return;
     }
-    writeStorage(draft, step);
-  }, [draft, step]);
+    writeStorage(draft, step, dirty);
+  }, [draft, step, dirty]);
 
   // Focus follows the step: the heading, or the field a server error names. Never on first load or a restore. Keyboard builders
   // still see the focus indicator (the heading and fields use :focus-visible, which a script's focus() shows after a key press).
@@ -189,7 +189,7 @@ function StepsWizard({ hackatime, hackatimeNotice }: Readonly<{ hackatime: Hacka
   }, [step]);
 
   // The server answered. A saved project clears the draft and opens its page. An error naming a field sends the builder to
-  // its step; any other error stays on the review step in the error block.
+  // its step; any other error stays on the check step in the error block.
   useEffect(() => {
     if (state.status === "saved") {
       writeStorage(null);
@@ -200,9 +200,11 @@ function StepsWizard({ hackatime, hackatimeNotice }: Readonly<{ hackatime: Hacka
       // The server's answer arrives after render, so showing it on the right step has to happen here.
       focusField.current = FIELD_ID[state.field] ?? null;
       setErrors({ [state.field]: state.message });
-      const core = stepOfField(state.field);
       userMoved.current = true;
-      setStep(softwareRef.current ? (state.field === "track" ? 1 : core >= 1 ? core + 1 : core) : core);
+      setStep(stepOfField(state.field));
+    } else if (state.status === "error" && state.message === REQUEST_FAILED) {
+      // A failed request is announced as an alert; focus goes to it so the next press of Create is one Tab away.
+      serverNote.current?.focus();
     }
   }, [state, router]);
 
@@ -213,15 +215,11 @@ function StepsWizard({ hackatime, hackatimeNotice }: Readonly<{ hackatime: Hacka
     [],
   );
 
-  const kind: ProjectKind | null = kindPick ?? kindOfTrack(draft.track);
-  const steps = stepsFor(kind !== "hardware");
+  const steps = wizardSteps(draft.track);
   const stepKey = steps[Math.min(step, steps.length - 1)].key;
-  const reachable = reachableIn(steps, draft, kind);
-  useEffect(() => {
-    softwareRef.current = kind === "software";
-  }, [kind]);
-  const sparks = sparkPage(SPARKS[sparkGroup(draft.track || (kind === "hardware" ? "Hardware" : null))], sparkIndex);
-  const dirty = draftDirty(draft);
+  const reachable = reachableStep(draft);
+  const kind = kindOfTrack(draft.track);
+  const sparks = sparkPage(SPARKS[sparkGroup(draft.track)], sparkIndex);
 
   const set = (key: keyof WizardDraft, value: string) => {
     dispatch({ type: "set", key, value });
@@ -236,10 +234,10 @@ function StepsWizard({ hackatime, hackatimeNotice }: Readonly<{ hackatime: Hacka
 
   const next = () => {
     if (step >= steps.length - 1) return;
-    const problem = problemAt(steps, step, draft, kind);
+    const problem = stepProblem(step, draft);
     if (problem) {
       setErrors({ [problem.field]: problem.message });
-      // The kind and track steps have no text field: focus lands on their first choice, which the error describes.
+      // The track step has no text field: focus lands on its first part, which the error describes.
       const target = FIELD_ID[problem.field] ? document.getElementById(FIELD_ID[problem.field]) : document.querySelector<HTMLElement>(".pf-wiz-body input[type=radio]");
       target?.focus();
       return;
@@ -249,13 +247,8 @@ function StepsWizard({ hackatime, hackatimeNotice }: Readonly<{ hackatime: Hacka
 
   const pickTrack = (name: string) => {
     set("track", name);
-  };
-
-  const pickKind = (value: ProjectKind) => {
-    setKindPick(value);
+    setPreselected(false);
     setSparkIndex(0);
-    if (value === "hardware") set("track", "Hardware");
-    else if (!(SOFTWARE_TRACKS as readonly string[]).includes(draft.track)) set("track", "");
   };
 
   const applySpark = (line: string) => {
@@ -292,11 +285,13 @@ function StepsWizard({ hackatime, hackatimeNotice }: Readonly<{ hackatime: Hacka
   const current = steps[Math.min(step, steps.length - 1)];
   const serverMessage = state.status === "error" && !state.field ? state.message : null;
 
-  // Drops the restored draft and begins again at the first step.
+  // Drops the restored draft and begins again at the first step. A returning builder gets their last track picked again.
   const startOver = () => {
     writeStorage(null);
     dispatch({ type: "reset" });
-    setKindPick(null);
+    const track = startingTrack(false, "", readMemory());
+    if (track) dispatch({ type: "set", key: "track", value: track });
+    setPreselected(track !== "");
     setErrors({});
     setUndo(null);
     setRestored(false);
@@ -311,203 +306,243 @@ function StepsWizard({ hackatime, hackatimeNotice }: Readonly<{ hackatime: Hacka
     router.push("/dashboard/projects");
   };
 
+  const stateWord = (index: number) => (index < step ? "done" : index === step ? "current step" : "not started");
+
   return (
-    <form className="pf-wiz" data-focus-width="creation" data-step={stepKey} action={action} noValidate onKeyDown={onKeyDown}>
+    <form className="pf-wiz" aria-label="New project" data-focus-width="creation" data-step={stepKey} action={action} noValidate onKeyDown={onKeyDown}>
       <input type="hidden" name="track" value={draft.track} />
       <input type="hidden" name="description" value={draft.description} />
       <input type="hidden" name="title" value={draft.title} />
       <input type="hidden" name="repoUrl" value={draft.repoUrl} />
       <input type="hidden" name="demoUrl" value={draft.demoUrl} />
 
-      <div className="pf-wiz-top">
-        <div>
-          <p className="pf-wiz-page-label">New project</p>
-          <p className="pf-wiz-intro">Build something of your own.</p>
-        </div>
-        <Link
-          className="pf-wiz-close"
-          aria-label="Close"
-          href="/dashboard/projects"
-          onClick={(event) => {
-            if (dirty) {
-              event.preventDefault();
-              setLeaving(true);
-            }
-          }}
-        >
-          <span aria-hidden="true">×</span>
-        </Link>
-      </div>
-
-      {restored ? (
-        <Callout tone="info" title="Draft restored" live className="pf-wiz-callout">
-          <p>Your draft from earlier in this session was restored.</p>
-          <div className="pf-wiz-callout-actions">
-            <Button variant="ghost" onClick={startOver}>Start over</Button>
-            <Button variant="ghost" onClick={() => setRestored(false)}>Dismiss</Button>
-          </div>
-        </Callout>
-      ) : null}
-
-      <ol className="pf-wiz-steps" aria-label="Steps">
-        {steps.map((item, index) => (
-          <li key={item.key}>
-            <button
-              type="button"
-              className="pf-wiz-step"
-              data-state={index < step ? "done" : index === step ? "current" : "todo"}
-              aria-current={index === step ? "step" : undefined}
-              disabled={index > reachable && index !== step}
-              onClick={() => go(index)}
-            >
-              <span className="pf-wiz-seg" aria-hidden="true" />
-              <span className="pf-wiz-step-label">
-                <span className="pf-wiz-step-n">{String(index + 1).padStart(2, "0")}</span>
-                <span className="pf-wiz-step-name"> {item.label.toLowerCase()}</span>
-              </span>
-            </button>
-          </li>
-        ))}
-      </ol>
-
-      <div className="pf-wiz-workspace">
-      <div className="pf-wiz-body pf-paper" key={step} data-step={stepKey}>
-        <p className="pf-wiz-position">Step {step + 1} of {steps.length}</p>
-        <h1 className="pf-wiz-h1 pf-z-title" ref={heading} tabIndex={-1}>{current.heading}</h1>
-
-        {stepKey === "kind" ? (
-          <div className="pf-wiz-pane">
-            <fieldset className="pf-choices pf-wiz-kinds" aria-describedby="wiz-next-hint wiz-track-error">
-              <legend className="pf-sr">Kind</legend>
-              <div className="pf-choice-grid">
-                <label className="pf-choice pf-wiz-kind">
-                  <input type="radio" name="kind" value="software" checked={kind === "software"} onChange={() => pickKind("software")} />
-                  <span className="pf-wiz-choice-art pf-z-ornament" aria-hidden="true"><TrackIcon track="Tools" large /></span>
-                  <span className="pf-choice-name">Software</span>
-                  <span className="pf-hint">Tools, systems and compute: command line tools, servers, databases, machine learning.</span>
-                </label>
-                <label className="pf-choice pf-wiz-kind">
-                  <input type="radio" name="kind" value="hardware" checked={kind === "hardware"} onChange={() => pickKind("hardware")} />
-                  <span className="pf-wiz-choice-art pf-z-ornament" aria-hidden="true"><TrackIcon track="Hardware" large /></span>
-                  <span className="pf-choice-name">Hardware</span>
-                  <span className="pf-hint">Circuits, boards, robots: anything you can hold in your hand.</span>
-                </label>
-              </div>
-            </fieldset>
-            {!kind && !errors.track ? <p className="pf-hint" id="wiz-next-hint">Pick one to continue.</p> : null}
-            <InlineError id="wiz-track-error">{stepKey === "kind" ? errors.track : null}</InlineError>
-          </div>
-        ) : null}
-
-        {stepKey === "track" ? (
-          <div className="pf-wiz-pane">
-            <p className="pf-wiz-sub">You can change it until you submit.</p>
-            <fieldset className="pf-choices pf-wiz-kinds pf-wiz-tracks" aria-describedby="wiz-next-hint wiz-track-error">
-              <legend className="pf-sr">Track</legend>
-              <div className="pf-choice-grid pf-wiz-track-grid">
-                {TRACK_BUILDS.filter((build) => isSoftwareTrack(build.name)).map((build) => (
-                  <label className="pf-choice pf-wiz-kind" data-track={build.name.toLowerCase()} key={build.name}>
-                    <input type="radio" name="track-pick" value={build.name} checked={draft.track === build.name} onChange={() => pickTrack(build.name)} />
-                    <span className="pf-wiz-choice-art pf-z-ornament" aria-hidden="true"><TrackIcon track={build.name} large /></span>
-                    <span className="pf-choice-name">{build.name}</span>
-                    <span className="pf-hint">{build.text}</span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-            {!isSoftwareTrack(draft.track) && !errors.track ? <p className="pf-hint" id="wiz-next-hint">Pick a track to continue.</p> : null}
-            <InlineError id="wiz-track-error">{errors.track}</InlineError>
-          </div>
-        ) : null}
-
-        {stepKey === "idea" ? (
-          <div className="pf-wiz-pane">
-            <p className="pf-wiz-sub">It does not have to be big, clever or finished. Just something you would enjoy building. A sentence or two is plenty.</p>
-            <div className="pf-field">
-              <label htmlFor={FIELD_ID.description} className="pf-sr">Your idea</label>
-              <Textarea
-                id={FIELD_ID.description}
-                className="pf-wiz-idea"
-                rows={4}
-                maxLength={PROJECT_DESCRIPTION_MAX}
-                placeholder={kind === "hardware" ? "A board that..." : "A command line tool that..."}
-                value={draft.description}
-                onChange={(event) => set("description", event.target.value)}
-                onBlur={() => {
-                  if (draft.description.trim() && !stepValid(1, draft)) setErrors({ description: stepProblem(1, draft)?.message ?? "" });
-                }}
-                aria-invalid={errors.description ? true : undefined}
-                aria-describedby="wiz-description-help wiz-description-error"
-              />
-              <div className="pf-wiz-meta">
-                <span className="pf-hint pf-wiz-description-help" id="wiz-description-help" data-reserve={`Add a bit more before you ship: ${DESCRIPTION_SHIP_MIN} characters is the minimum.`}>
-                  <span>{trimmedLength > 0 && trimmedLength < DESCRIPTION_SHIP_MIN
-                    ? `Add a bit more before you ship: ${DESCRIPTION_SHIP_MIN} characters is the minimum.`
-                    : "At least 10 characters."}</span>
-                </span>
-                <span className="pf-hint pf-wiz-count">{draft.description.length} / {PROJECT_DESCRIPTION_MAX}</span>
-              </div>
-              <InlineError id="wiz-description-error">{errors.description}</InlineError>
-            </div>
-
-            <div className="pf-wiz-sparks">
-              <div className="pf-wiz-sparks-head">
-                <h2>Need a spark?</h2>
-                <Button variant="ghost" className="pf-wiz-more" onClick={() => setSparkIndex((index) => index + 1)}>More ideas</Button>
-              </div>
-              <ul>
-                {sparks.map((line) => (
-                  <li key={line}>
-                    <button type="button" className="pf-wiz-spark" onClick={() => applySpark(line)}>{line}</button>
+      <header className="pf-wiz-top">
+        <div className="pf-wiz-top-row">
+          <Link
+            className="pf-wiz-close"
+            href="/dashboard/projects"
+            aria-label="Close"
+            onClick={(event) => {
+              if (dirty) {
+                event.preventDefault();
+                setLeaving(true);
+              }
+            }}
+          >
+            <svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="square" aria-hidden="true" focusable="false">
+              <path d="M4 4l12 12M16 4L4 16" />
+            </svg>
+          </Link>
+          <div className="pf-wiz-bar-wrap">
+            <p className="pf-sr">
+              Step {step + 1} of {steps.length}: {current.label}
+            </p>
+            <WizardRailArt count={steps.length} at={step} />
+            <ol className="pf-wiz-rail-steps" aria-label="Steps" style={{ "--n": steps.length } as CSSProperties}>
+              {steps.map((item, index) => {
+                const state = index < step ? "done" : index === step ? "current" : "todo";
+                return (
+                  <li key={item.key}>
+                    <button
+                      type="button"
+                      className="pf-wiz-rail-step"
+                      data-state={state}
+                      aria-current={index === step ? "step" : undefined}
+                      aria-label={`${item.label}, ${stateWord(index)}`}
+                      disabled={index > reachable && index !== step}
+                      onClick={() => go(index)}
+                    >
+                      {state === "done" ? (
+                        <span className="pf-wiz-rail-mark" aria-hidden="true">
+                          <svg viewBox="0 0 12 12" shapeRendering="crispEdges" focusable="false"><path d={RAIL_TICK} /></svg>
+                        </span>
+                      ) : null}
+                      <span className="pf-wiz-rail-name">{item.label}</span>
+                    </button>
                   </li>
-                ))}
-              </ul>
-              <div aria-live="polite">
-                {undo !== null ? (
-                  <button
-                    type="button"
-                    className="pf-wiz-undo"
-                    onClick={() => {
-                      set("description", undo);
-                      setUndo(null);
-                    }}
-                  >
-                    Undo
-                  </button>
-                ) : null}
-              </div>
-            </div>
+                );
+              })}
+            </ol>
           </div>
+          <span className="pf-wiz-top-spacer" aria-hidden="true" />
+        </div>
+      </header>
+
+      {/* The check step can be taller than the room and has nothing to focus, so its scroller takes a tab stop to be reachable by keyboard. */}
+      <div
+        className="pf-wiz-scroll"
+        ref={(node) => {
+          if (!node) return;
+          const updateEdges = () => {
+            node.dataset.scrollAbove = String(node.scrollTop > 1);
+            node.dataset.scrollBelow = String(node.scrollHeight - node.clientHeight - node.scrollTop > 1);
+          };
+          const observer = new ResizeObserver(updateEdges);
+          observer.observe(node);
+          for (const child of node.children) observer.observe(child);
+          node.addEventListener("scroll", updateEdges, { passive: true });
+          updateEdges();
+          return () => {
+            observer.disconnect();
+            node.removeEventListener("scroll", updateEdges);
+          };
+        }}
+        {...(stepKey === "check" ? { tabIndex: 0, role: "region", "aria-label": "Check your project" } : {})}
+      >
+        {restored ? (
+          <Callout tone="info" title="Draft restored" live className="pf-wiz-callout pf-wiz-state-notice pf-wiz-restored pf-paper">
+            <div className="pf-wiz-callout-actions">
+              <Button variant="ghost" onClick={startOver}>Start over</Button>
+              <Button variant="ghost" onClick={() => setRestored(false)}>Dismiss</Button>
+            </div>
+          </Callout>
         ) : null}
 
-        {stepKey === "name" ? (
-          <div className="pf-wiz-pane">
-            <p className="pf-wiz-sub">A working title is fine. You can rename it any time.</p>
-            <div className="pf-field">
-              <label htmlFor={FIELD_ID.title} className="pf-sr">Project name</label>
-              <Input
-                id={FIELD_ID.title}
-                className="pf-wiz-title"
-                type="text"
-                maxLength={PROJECT_TITLE_MAX}
-                placeholder="untitled"
-                value={draft.title}
-                onChange={(event) => set("title", event.target.value)}
-                aria-invalid={errors.title ? true : undefined}
-                aria-describedby="wiz-title-help wiz-title-error"
-              />
-              <div className="pf-wiz-meta">
-                <span className="pf-hint" id="wiz-title-help">Up to {PROJECT_TITLE_MAX} characters.</span>
-                <span className="pf-hint pf-wiz-count">{draft.title.length} / {PROJECT_TITLE_MAX}</span>
-              </div>
-              <InlineError id="wiz-title-error">{errors.title}</InlineError>
-            </div>
-            <p className="pf-hint pf-wiz-notice">Every project is public, including drafts and journals. Do not put personal details in them.</p>
-          </div>
-        ) : null}
+        <div className="pf-wiz-body" key={step} data-step={stepKey}>
+          <h1 className="pf-wiz-h1 pf-z-title" ref={heading} tabIndex={-1}>{current.heading}</h1>
 
-        <div className="pf-wiz-pane" hidden={stepKey !== "links"}>
-            <p className="pf-wiz-sub">This step is optional. Skip it and add any of it from the project page later.</p>
+          {stepKey === "track" ? (
+            <div className="pf-wiz-pane">
+              <p className="pf-wiz-sub">Approved hours count toward the one track you pick. You can change it until you submit.</p>
+              <fieldset className="pf-choices pf-wiz-kinds pf-wiz-tracks" aria-describedby="wiz-next-hint wiz-track-error">
+                <legend className="pf-sr">Track</legend>
+                <div className="pf-choice-grid pf-wiz-track-grid">
+                  {TRACK_BUILDS.map((build) => {
+                    const id = `wiz-track-${build.name.toLowerCase()}`;
+                    const chosen = draft.track === build.name;
+                    return (
+                      <label className="pf-choice pf-wiz-kind pf-paper" data-track={build.name.toLowerCase()} key={build.name}>
+                        {/* The radio is named by the track alone and described by its build line (and the last-track label). */}
+                        <input
+                          type="radio"
+                          name="track-pick"
+                          value={build.name}
+                          aria-label={build.name}
+                          aria-describedby={`${id}-text ${id}-last`}
+                          checked={chosen}
+                          onChange={() => pickTrack(build.name)}
+                        />
+                        <span className="pf-wiz-choice-head">
+                          <span className="pf-wiz-choice-art pf-z-ornament" aria-hidden="true"><TrackIcon track={build.name} /></span>
+                          <span className="pf-choice-name">{build.name}</span>
+                        </span>
+                        <span className="pf-hint" id={`${id}-text`}>{build.text}</span>
+                        <span className="pf-wiz-choice-meta">
+                          <span className="pf-wiz-tstate" aria-hidden="true">{chosen ? "Selected" : null}</span>
+                          <span className="pf-hint pf-wiz-last" id={`${id}-last`}>{isLastTrack(build.name, remembered) ? LAST_TRACK_LABEL : null}</span>
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </fieldset>
+              {!kind && !errors.track ? <p className="pf-hint" id="wiz-next-hint">Pick a track to continue.</p> : null}
+              <InlineError className="pf-wiz-field-error" id="wiz-track-error">{errors.track}</InlineError>
+            </div>
+          ) : null}
+
+          {stepKey === "idea" ? (
+            <div className="pf-wiz-pane">
+              <p className="pf-wiz-sub">It does not have to be big, clever or finished. A sentence or two is plenty.</p>
+              <div className="pf-field">
+                <label htmlFor={FIELD_ID.description} className="pf-sr">Your idea</label>
+                <Textarea
+                  id={FIELD_ID.description}
+                  className="pf-wiz-idea"
+                  rows={4}
+                  maxLength={PROJECT_DESCRIPTION_MAX}
+                  placeholder={kind === "hardware" ? "A board that..." : "A command line tool that..."}
+                  value={draft.description}
+                  onChange={(event) => set("description", event.target.value)}
+                  onBlur={() => {
+                    if (draft.description.trim() && !stepValid(1, draft)) setErrors({ description: stepProblem(1, draft)?.message ?? "" });
+                  }}
+                  aria-invalid={errors.description ? true : undefined}
+                  aria-describedby="wiz-description-help wiz-description-error"
+                />
+                <div className="pf-wiz-meta">
+                  {/* While the error says what is missing, the help line stays out of its way: two minimums at once read as a conflict. */}
+                  <span className="pf-hint" id="wiz-description-help">
+                    {errors.description
+                      ? null
+                      : trimmedLength > 0 && trimmedLength < DESCRIPTION_SHIP_MIN
+                        ? `Reviewers read at least ${DESCRIPTION_SHIP_MIN} characters before you submit.`
+                        : "At least 10 characters."}
+                  </span>
+                  <span className="pf-hint pf-wiz-count">{draft.description.length} / {PROJECT_DESCRIPTION_MAX}</span>
+                </div>
+                <InlineError className="pf-wiz-field-error" id="wiz-description-error">{errors.description}</InlineError>
+              </div>
+
+              <div className="pf-wiz-sparks">
+                <div className="pf-wiz-sparks-head">
+                  <h2>Need a spark?</h2>
+                  <Button variant="text" className="pf-wiz-more" onClick={() => setSparkIndex((index) => index + 1)}>More ideas</Button>
+                </div>
+                <ul>
+                  {sparks.map((line) => (
+                    <li key={line}>
+                      <button type="button" className="pf-wiz-spark" onClick={() => applySpark(line)}>{sparkText(line)}</button>
+                    </li>
+                  ))}
+                </ul>
+                <div className="pf-wiz-undo-slot" aria-live="polite">
+                  {undo !== null ? (
+                    <Button
+                      variant="text"
+                      className="pf-wiz-undo"
+                      onClick={() => {
+                        set("description", undo);
+                        setUndo(null);
+                      }}
+                    >
+                      Undo
+                    </Button>
+                  ) : null}
+                </div>
+              </div>
+            </div>
+          ) : null}
+
+          {stepKey === "name" ? (
+            <div className="pf-wiz-pane">
+              <p className="pf-wiz-sub">A working title is fine. You can rename it any time.</p>
+              <div className="pf-field">
+                <label htmlFor={FIELD_ID.title} className="pf-sr">Project name</label>
+                <Input
+                  id={FIELD_ID.title}
+                  className="pf-wiz-title"
+                  type="text"
+                  maxLength={PROJECT_TITLE_MAX}
+                  placeholder="untitled"
+                  value={draft.title}
+                  onChange={(event) => set("title", event.target.value)}
+                  aria-invalid={errors.title ? true : undefined}
+                  aria-describedby="wiz-title-help wiz-title-error"
+                />
+                <div className="pf-wiz-meta">
+                  <span className="pf-sr" id="wiz-title-help">Up to {PROJECT_TITLE_MAX} characters.</span>
+                  <span className="pf-hint pf-wiz-count">{draft.title.length} / {PROJECT_TITLE_MAX}</span>
+                </div>
+                <InlineError className="pf-wiz-field-error" id="wiz-title-error">{errors.title}</InlineError>
+              </div>
+              <aside className="pf-wiz-draft" aria-label="Project preview">
+                <ProjectPreviewCard title={draft.title} description={draft.description} track={draft.track} />
+              </aside>
+            </div>
+          ) : null}
+
+          <div className="pf-wiz-pane" hidden={stepKey !== "links"}>
+            {kind === "hardware" ? (
+              <>
+                <p className="pf-wiz-sub">{CHECKLIST_COPY.hardwareIntro}</p>
+                <div className="pf-wiz-build-files pf-paper">
+                  <BuildChecklist items={hardwareChecklist()} label="Build files" />
+                </div>
+              </>
+            ) : null}
+            {/* The hardware introduction above already says nothing here is needed to create the project. */}
+            {kind === "hardware" ? null : <p className="pf-wiz-sub pf-wiz-optional">This step is optional. Skip it and add any of it from the project page later.</p>}
             <div className="pf-wiz-links">
               <div className="pf-field">
                 <label htmlFor={FIELD_ID.repoUrl}>Source address</label>
@@ -523,7 +558,7 @@ function StepsWizard({ hackatime, hackatimeNotice }: Readonly<{ hackatime: Hacka
                   aria-invalid={errors.repoUrl ? true : undefined}
                   aria-describedby="wiz-repo-url-error"
                 />
-                <InlineError id="wiz-repo-url-error">{errors.repoUrl}</InlineError>
+                <InlineError className="pf-wiz-field-error" id="wiz-repo-url-error">{errors.repoUrl}</InlineError>
               </div>
               <div className="pf-field">
                 <label htmlFor={FIELD_ID.demoUrl}>Demo address</label>
@@ -539,110 +574,74 @@ function StepsWizard({ hackatime, hackatimeNotice }: Readonly<{ hackatime: Hacka
                   aria-invalid={errors.demoUrl ? true : undefined}
                   aria-describedby="wiz-demo-url-error"
                 />
-                <InlineError id="wiz-demo-url-error">{errors.demoUrl}</InlineError>
+                <InlineError className="pf-wiz-field-error" id="wiz-demo-url-error">{errors.demoUrl}</InlineError>
               </div>
             </div>
-            {kind === "hardware" && (
-              <div className="pf-conn" role="group" aria-label="Lapse">
-                <div className="pf-conn-head">
-                  <span className="pf-conn-name">Lapse</span>
-                </div>
-                <p className="pf-conn-reason">Hardware projects need at least one Lapse recording before shipping. Links are visible only to reviewers.</p>
-                <div className="pf-conn-body">
-                  <Button href="https://lapse.hackclub.com" target="_blank" rel="noopener noreferrer">
-                    Open Lapse
-                  </Button>
-                </div>
-              </div>
-            )}
-            <div hidden={kind === "hardware"}>
-              <HackatimeProjects data={hackatime} notice={hackatimeNotice} />
+            {/* The connection panel is hidden for hardware. The step body is keyed by step, so it remounts on every step change. */}
+            <div className="pf-wiz-hours-panel pf-paper" hidden={kind === "hardware"}>
+              {showsWaitingRow(hackatime) ? <CodingHoursRow notice={hackatimeNotice} /> : <HackatimeProjects data={hackatime} notice={hackatimeNotice} />}
             </div>
-        </div>
-
-        {stepKey === "review" ? (
-          <div className="pf-wiz-pane pf-wiz-review">
-            <p className="pf-wiz-sub">Check your project. Use the steps above to change anything.</p>
-            <dl className="pf-wiz-summary">
-              <div><dt>Project name</dt><dd>{draft.title}</dd></div>
-              <div><dt>Track</dt><dd className="pf-wiz-summary-track"><span className="pf-z-ornament" aria-hidden="true"><TrackIcon track={draft.track} /></span>{draft.track}</dd></div>
-              <div><dt>Your idea</dt><dd>{draft.description}</dd></div>
-              <div><dt>Source address</dt><dd>{draft.repoUrl.trim() || "Not added"}</dd></div>
-              <div><dt>Demo address</dt><dd>{draft.demoUrl.trim() || "Not added"}</dd></div>
-            </dl>
-            <p className="pf-wiz-public">Every project is public, including drafts and journals. Do not put personal details in them.</p>
           </div>
-        ) : null}
+
+          {stepKey === "check" ? (
+            <div className="pf-wiz-pane pf-wiz-review">
+              <div className="pf-wiz-draft pf-wiz-final">
+                <ProjectPreviewCard title={draft.title} description={draft.description} track={draft.track} />
+              </div>
+              <dl className="pf-wiz-summary pf-wiz-addresses">
+                <div><dt>Source address</dt><dd className="pf-wiz-val">{draft.repoUrl.trim() || "Not added"}</dd></div>
+                <div><dt>Demo address</dt><dd className="pf-wiz-val">{draft.demoUrl.trim() || "Not added"}</dd></div>
+              </dl>
+            </div>
+          ) : null}
+
+          {/* Errors without a field, and a request that failed. The wrapper takes focus after a failed request. */}
+          <div ref={serverNote} tabIndex={-1} className="pf-wiz-server-note">
+            {serverMessage ? <Callout tone="error" live className="pf-wiz-server pf-wiz-state-notice pf-paper">{serverMessage}</Callout> : null}
+          </div>
+        </div>
       </div>
 
-      <aside className="pf-wiz-draft" aria-label="Project preview">
-        <h2 className="pf-z-heading">Your project</h2>
-        <ProjectPreviewCard title={draft.title} description={draft.description} track={draft.track} />
-        <p className="pf-wiz-preview-note">{stepKey === "review" ? "Nothing is created until you choose Create project." : "Your card takes shape as you go."}</p>
-      </aside>
+      <p className="pf-sr" role="status">{pending || done ? "Creating project" : ""}</p>
 
       <div className="pf-wiz-footer">
-      {serverMessage ? <Callout tone="error" live className="pf-wiz-server">{serverMessage}</Callout> : null}
-
-      <div className="pf-wiz-bar">
-        {step > 0 ? (
-          <Button className="pf-wiz-back" onClick={() => go(step - 1)}>Back</Button>
-        ) : (
-          <span />
-        )}
-        {/* Next and Create are two different buttons with their own keys. If React reused one node and only changed its type,
-            the click on Next at step 4 would turn into a submit while the browser was still handling it. */}
-        {step < steps.length - 1 ? (
-          // aria-disabled instead of disabled: the button stays focusable and a press says what is missing and moves focus to it.
-          <Button
-            key="next"
-            variant="primary"
-            onClick={next}
-            aria-disabled={stepKey !== "links" && problemAt(steps, step, draft, kind) !== null ? true : undefined}
-            aria-describedby={(stepKey === "kind" || stepKey === "track") && problemAt(steps, step, draft, kind) ? "wiz-next-hint" : undefined}
-          >
-            {stepKey === "links" && !hasLinks ? "Skip" : "Next"}
-            {NEXT_ARROW}
-          </Button>
-        ) : (
-          <Button key="create" type="submit" variant="primary" loading={pending || done} loadingLabel="Creating">
-            Create project
-          </Button>
-        )}
-      </div>
-
-      </div>
+        <div className="pf-wiz-bar">
+          {step > 0 ? (
+            <Button variant="ghost" className="pf-wiz-back" onClick={() => go(step - 1)}>{NEXT_ARROW}Back</Button>
+          ) : (
+            <span />
+          )}
+          {/* Next and Create are two different buttons with their own keys. If React reused one node and only changed its type,
+              the click on Next at step 4 would turn into a submit while the browser was still handling it. */}
+          {step < steps.length - 1 ? (
+            // aria-disabled instead of disabled: the button stays focusable and a press says what is missing and moves focus to it.
+            <Button
+              key="next"
+              variant="primary"
+              onClick={next}
+              aria-disabled={stepKey !== "links" && stepProblem(step, draft) !== null ? true : undefined}
+              aria-describedby={stepKey === "track" && stepProblem(step, draft) ? "wiz-next-hint" : undefined}
+            >
+              {stepKey === "links" && !hasLinks ? "Skip" : "Next"}
+              {NEXT_ARROW}
+            </Button>
+          ) : (
+            <Button key="create" type="submit" variant="primary" loading={pending || done} loadingLabel="Creating project">
+              Create project
+            </Button>
+          )}
+        </div>
       </div>
 
       <PfModal open={leaving} onClose={() => setLeaving(false)} title="Leave without creating?" size="confirm" closeButton={false} initialFocus="button[data-stay]">
         <div className="pf-wiz-leave">
-          <p>Leave without creating? Nothing is saved.</p>
+          <p>Leaving clears what you typed here. No project is made.</p>
           <div className="pf-wiz-leave-actions">
-            <Button data-stay onClick={() => setLeaving(false)}>Stay</Button>
-            <Button variant="primary" onClick={leave}>Leave</Button>
+            <Button variant="primary" data-stay onClick={() => setLeaving(false)}>Stay</Button>
+            <Button variant="text" onClick={leave}>Leave</Button>
           </div>
         </div>
       </PfModal>
     </form>
   );
-}
-
-// The New project page. A builder with a project made in this browser gets one compact page with the kind and track already chosen; a
-// first project, or any browser where storage is blocked, gets the explanatory steps. The server renders the steps (it cannot read
-// localStorage), and a returning builder's browser swaps to the compact page once, as soon as the page is interactive. The memory is
-// read once per visit: writing it after a project is created must not swap the page away while it navigates.
-export function NewProjectWizard({
-  hackatime,
-  hackatimeNotice = null,
-}: Readonly<{ hackatime: HackatimePanelData; hackatimeNotice?: string | null }>) {
-  const [remembered, setRemembered] = useState<string | null>(null);
-  useEffect(() => {
-    // Reading localStorage has to wait for the browser, so it can only happen here.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setRemembered(readMemory());
-  }, []);
-  const choice = rememberedChoice(remembered);
-  return choice
-    ? <NewProjectCompact choice={choice} hackatime={hackatime} hackatimeNotice={hackatimeNotice} />
-    : <StepsWizard hackatime={hackatime} hackatimeNotice={hackatimeNotice} />;
 }

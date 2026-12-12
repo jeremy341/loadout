@@ -26,7 +26,7 @@ function matches(fact: Fact, where: Where = {}): boolean {
 const byAge = (a: Fact, b: Fact) => a.createdAt.getTime() - b.createdAt.getTime();
 
 const client = {
-  $transaction: async (fn: (tx: typeof client) => Promise<unknown>) => {
+  $transaction: async (fn: (tx: unknown) => Promise<unknown>) => {
     transactions += 1;
     return fn(client);
   },

@@ -60,10 +60,18 @@ const BASE_USER = {
   address_country: "",
 } as const;
 
-function projectRow(ship: DeskShip, handleOf: (id: string | null | undefined) => string): ProjectRow {
+// The status the reviewer pages show for a desk ship's own status. Search uses it too, so both read one mapping.
+export function reviewStatusOf(shipStatus: string): string {
+  if (shipStatus === "submitted" || shipStatus === "in-review") return "shipped";
+  if (shipStatus === "second-pass") return "second_review";
+  if (shipStatus === "needs-changes") return "needs_changes";
+  return shipStatus;
+}
+
+export function projectRow(ship: DeskShip, handleOf: (id: string | null | undefined) => string): ProjectRow {
   const second = ship.status === "second-pass";
   const proposedBan = second && !!ship.proposedBanBy;
-  const status = ship.status === "submitted" || ship.status === "in-review" ? "shipped" : second ? "second_review" : ship.status === "needs-changes" ? "needs_changes" : ship.status;
+  const status = reviewStatusOf(ship.status);
   const claimTouch = ship.facts.claimHeartbeatAt ?? ship.facts.claimedAt;
   const view = assignmentView(ship, new Date());
   const firstBy = handleOf(ship.firstPassBy);
@@ -73,6 +81,8 @@ function projectRow(ship: DeskShip, handleOf: (id: string | null | undefined) =>
     user_id: ship.owner.id,
     name: ship.title,
     description: ship.description,
+    capability_statement: ship.capabilityStatement,
+    open_source_license: ship.openSourceLicense,
     repo_url: ship.repoUrl,
     demo_url: ship.demoUrl,
     hackatime_projects: [],
@@ -86,7 +96,12 @@ function projectRow(ship: DeskShip, handleOf: (id: string | null | undefined) =>
     image_url: "",
     level: 1,
     track: ship.track,
-    research_mode: false,
+    research_mode: ship.researchMode,
+    ai_use_categories: ship.aiUseCategories,
+    ai_estimated_percent: ship.aiEstimatedPercent,
+    ai_generated_description: ship.aiGeneratedDescription,
+    fit_gate_outcome: ship.fitGateOutcome,
+    fit_gate_at: iso(ship.fitGateAt),
     project_type: null,
     is_game: false,
     kind: ship.kind,

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { db } from "./db";
+import { Prisma } from "../generated/prisma/client";
 
 type Row = Record<string, unknown>;
 type State = Record<string, Row[]>;
@@ -13,9 +14,10 @@ function matches(row: Row, where: Row = {}): boolean {
     if (expected && typeof expected === "object" && !(expected instanceof Date)) {
       const filter = expected as Row;
       if ("in" in filter && !(filter.in as unknown[]).includes(actual)) return false;
+      if ("startsWith" in filter && !(typeof actual === "string" && actual.startsWith(String(filter.startsWith)))) return false;
       if ("lte" in filter && !(actual instanceof Date && filter.lte instanceof Date && actual <= filter.lte)) return false;
       if ("lt" in filter && !(actual instanceof Date && filter.lt instanceof Date && actual < filter.lt)) return false;
-      if (Object.keys(filter).every((name) => ["in", "lte", "lt"].includes(name))) continue;
+      if (Object.keys(filter).every((name) => ["in", "startsWith", "lte", "lt"].includes(name))) continue;
     }
     if (actual !== expected) return false;
   }
@@ -96,7 +98,28 @@ const initialState = (): State => ({
   session: [{ id: "session-1", personId: "person-1", tokenHash: "session-hash" }],
   apiKey: [{ id: "key-1", personId: "person-1", hash: "key-hash" }],
   hackatimeLink: [{ personId: "person-1", hackatimeUserId: "hackatime-1" }],
-  project: [{ id: "project-1", ownerId: "person-1", title: "private project" }],
+  hackatimeOAuthAttempt: [{ id: "attempt-1", personId: "person-1" }, { id: "attempt-2", personId: "person-2" }],
+  project: [{
+    id: "project-1", ownerId: "person-1", title: "private project",
+    capabilityStatement: "A private technical claim", openSourceLicense: "MIT", researchMode: true,
+    aiUseCategories: ["code-generation"], aiEstimatedPercent: 82, aiGeneratedDescription: "Private declaration",
+  }],
+  customOrder: [{
+    id: "custom-order-1", personId: "person-1", itemName: "private item", supplierUrl: "https://private.example/item",
+    specifications: "private specifications", technicalUse: "private use", projectUrl: "https://private.example/project",
+    country: "DE", status: "accepted",
+  }],
+  customOrderQuote: [{ id: "quote-1", orderId: "custom-order-1", createdById: "person-1", exactItem: "quoted item", baseOre: 100 }],
+  customOrderAcceptance: [{ customOrderId: "custom-order-1", personId: "person-1", quoteId: "quote-1", totalOre: 100, requisitionTrack: null, acceptedAt: NOW }],
+  customOrderEvent: [
+    { id: "custom-event-1", orderId: "custom-order-1", actorId: "person-1", actorType: "participant", note: "private participant note" },
+    { id: "custom-event-2", orderId: "custom-order-1", actorId: "staff-1", actorType: "reviewer", note: "private reviewer note" },
+    { id: "custom-event-3", orderId: "custom-order-2", actorId: "person-1", actorType: "reviewer", note: "private staff note" },
+  ],
+  projectCollaborator: [
+    { projectId: "project-2", personId: "person-2", status: "accepted", invitedById: "person-1" },
+    { projectId: "project-3", personId: "person-1", status: "accepted", invitedById: "person-2" },
+  ],
   journalMedia: [{ id: "media-1", path: "uploads/person-1.png", projectId: "project-1" }],
   botMemoryFact: [{ id: "memory-1", slackId: "U0123456789", text: "private memory" }],
   botMemoryConsent: [{ slackId: "U0123456789", optedIn: true }],
@@ -105,6 +128,7 @@ const initialState = (): State => ({
   botOutbox: [
     { id: "dm-1", slackId: "U0123456789", kind: "notice", text: "private message" },
     { id: "reply-1", slackId: "C0123456789", kind: "ticket-reply:ticket-1", text: "private ticket reply" },
+    { id: "order-alert-1", slackId: "U0987654321", kind: "notice:order-alert", dedupeKey: "notice:order-alert:custom-order-1:fulfiller-1", text: "Custom Order: private item", status: "pending" },
   ],
   botHelper: [
     { slackId: "U0123456789", addedBy: "owner" },
@@ -129,6 +153,7 @@ const initialState = (): State => ({
   auditEvent: [
     { id: "audit-1", actorId: "staff-1", action: "project.update", targetType: "project", targetId: "project-1", reason: "private project reason", before: { title: "private project" }, after: null },
     { id: "audit-2", actorId: "slack:U0123456789", action: "bot.memory.view", targetType: "person", targetId: "U0123456789", reason: "private memory reason", before: null, after: { slackId: "U0123456789" } },
+    { id: "audit-3", actorId: "staff-1", action: "custom_order.submitted", targetType: "CustomOrder", targetId: "custom-order-1", reason: "private custom order reason", before: null, after: { itemName: "private item", country: "DE" } },
   ],
 });
 
@@ -143,7 +168,7 @@ describe("completeErasureRequest", () => {
     expect(await completeErasureRequest({ requestId: "request-1", now: NOW, graceDays: 14 }, deps)).toBe(true);
     expect(await completeErasureRequest({ requestId: "request-1", now: NOW, graceDays: 14 }, deps)).toBe(false);
     expect(fake.state.erasureRequest[0]).toMatchObject({ status: "done", completedAt: NOW });
-    expect(fake.state.auditEvent).toHaveLength(3);
+    expect(fake.state.auditEvent).toHaveLength(4);
     expect(fake.state.auditEvent.some((row) => row.action === "person.erasure_completed")).toBe(true);
     expect(removed).toEqual(["uploads/person-1.png"]);
     expect(fake.transactions).toBe(2);
@@ -179,6 +204,8 @@ describe("completeErasureRequest", () => {
     expect(fake.state.session).toEqual([]);
     expect(fake.state.apiKey).toEqual([]);
     expect(fake.state.hackatimeLink).toEqual([]);
+    expect(fake.state.project).toEqual([]);
+    expect(fake.state.hackatimeOAuthAttempt).toEqual([{ id: "attempt-2", personId: "person-2" }]);
     expect(fake.state.botMemoryFact).toEqual([]);
     expect(fake.state.botMemoryConsent).toEqual([]);
     expect(fake.state.botStyleOptOut).toEqual([]);
@@ -192,6 +219,22 @@ describe("completeErasureRequest", () => {
     expect(fake.state.ledgerEntry[0]).toMatchObject({ personId: "person-1", amountOre: 45, status: "confirmed", reason: "Account erased", projectId: null });
     expect(fake.state.shopOrder).toHaveLength(1);
     expect(fake.state.shopOrder[0]).toMatchObject({ personId: "person-1", number: "ORD-1", region: null, trackingNumber: null, carrier: null, supplier: null, shippedById: null });
+    expect(fake.state.customOrder).toEqual([{
+      id: "custom-order-1", personId: "person-1", itemName: null, supplierUrl: null, specifications: null,
+      technicalUse: null, projectUrl: null, country: null, status: "accepted",
+    }]);
+    expect(fake.state.customOrderQuote).toEqual([{ id: "quote-1", orderId: "custom-order-1", createdById: "system", exactItem: "quoted item", baseOre: 100 }]);
+    expect(fake.state.customOrderAcceptance).toEqual([
+      { customOrderId: "custom-order-1", personId: "person-1", quoteId: "quote-1", totalOre: 100, requisitionTrack: null, acceptedAt: NOW },
+    ]);
+    expect(fake.state.customOrderEvent).toEqual([
+      { id: "custom-event-1", orderId: "custom-order-1", actorId: "system", actorType: "participant", note: "Account erased" },
+      { id: "custom-event-2", orderId: "custom-order-1", actorId: "staff-1", actorType: "reviewer", note: "Account erased" },
+      { id: "custom-event-3", orderId: "custom-order-2", actorId: "system", actorType: "reviewer", note: "Account erased" },
+    ]);
+    expect(fake.state.projectCollaborator).toEqual([
+      { projectId: "project-2", personId: "person-2", status: "accepted", invitedById: "erased" },
+    ]);
     expect(fake.state.person[0]).toMatchObject({ displayName: "Deleted account", handle: null, bio: null, birthday: null, hcaId: null, slackId: null, statsVisible: false });
     expect(fake.state.person[0].email).toMatch(/@invalid\.invalid$/);
     expect(fake.state.rateLimitHit.map(({ key }) => key)).toEqual(["api-ip:203.0.113.1:minute"]);
@@ -199,12 +242,19 @@ describe("completeErasureRequest", () => {
     expect(fake.state.report[0]).toMatchObject({ targetType: "erased", targetId: "erased", detail: "", anonymous: true });
     expect(fake.state.auditEvent[0]).toMatchObject({ actorId: "system", targetType: "erasure", targetId: "account", reason: "Account data erased" });
     expect(fake.state.auditEvent[1]).toMatchObject({ actorId: "system", targetType: "erasure", targetId: "account", reason: "Account data erased" });
-    expect(fake.state.auditEvent[2]).toMatchObject({ action: "person.erasure_completed", actorId: "system", targetType: "system", targetId: "account-erasure", reason: "A scheduled account erasure was completed." });
+    expect(fake.state.auditEvent.find((row) => row.action === "person.erasure_completed")).toMatchObject({ actorId: "system", targetType: "system", targetId: "account-erasure", reason: "A scheduled account erasure was completed." });
+    const customOrderAudit = fake.state.auditEvent.find((row) => row.action === "custom_order.submitted");
+    expect(customOrderAudit).toMatchObject({ actorId: "system", targetType: "erasure", targetId: "account", reason: "Account data erased" });
+    expect(customOrderAudit?.before).toBe(Prisma.DbNull);
+    expect(customOrderAudit?.after).toBe(Prisma.DbNull);
     expect(JSON.stringify(fake.state.auditEvent)).not.toContain("person-1");
     expect(JSON.stringify(fake.state.auditEvent)).not.toContain("U0123456789");
     expect(JSON.stringify(fake.state.auditEvent)).not.toContain("request-1");
     expect(JSON.stringify(fake.state.auditEvent)).not.toContain("private project");
     expect(JSON.stringify(fake.state.auditEvent)).not.toContain("private memory");
+    expect(JSON.stringify(fake.state.auditEvent)).not.toContain("private item");
+    expect(JSON.stringify(fake.state.customOrder)).not.toContain("private");
+    expect(JSON.stringify(fake.state.customOrderEvent)).not.toContain("private");
   });
 
   test("does not process a request before the configured grace period", async () => {

@@ -14,8 +14,8 @@
 .pf .pf-hm-scroll { overflow-x: auto; padding: 0 0 8px; scrollbar-width: thin; }
 .pf .pf-hm-grid { display: flex; gap: var(--hm-gap); width: max-content; }
 .pf .pf-hm-col { display: flex; flex-direction: column; gap: var(--hm-gap); }
-.pf .pf-hm-month { position: relative; height: 16px; width: var(--hm-cell); overflow: visible; font: 400 var(--pf-text-12)/16px var(--pf-font-mono); color: var(--pf-mut); white-space: nowrap; }
-.pf .pf-hm-days { width: 36px; margin-right: 2px; }
+.pf .pf-hm-month { position: relative; height: calc(16px * var(--reading-scale, 1)); width: var(--hm-cell); overflow: visible; font: 400 var(--pf-text-12)/calc(16px * var(--reading-scale, 1)) var(--pf-font-mono); color: var(--pf-mut); white-space: nowrap; }
+.pf .pf-hm-days { width: max(36px, calc(24px * var(--reading-scale, 1))); margin-right: 2px; }
 .pf .pf-hm-day { height: var(--hm-cell); font: 400 var(--pf-text-12)/var(--hm-cell) var(--pf-font-mono); text-align: right; padding-right: 4px; color: var(--pf-mut); }
 
 .pf .pf-hm-cell { display: block; width: var(--hm-cell); height: var(--hm-cell); margin: 0; padding: 0; border: 0; border-radius: 0; background: var(--pf-ln); box-shadow: inset 0 0 0 1px var(--pf-rule); appearance: none; }

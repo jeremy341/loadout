@@ -32,11 +32,9 @@ export function canSeeBuyerDetails(order: OrderOwnership, viewer: FulfillmentVie
 // The printable address label: same rule (it's the address in large print).
 export const canViewLabel = canSeeBuyerDetails;
 
-// Nobody may claim or ship their own shop order: they would be sourcing and approving their own purchase. Pixl exempts owners (since
-// 2026-11-14); LOADOUT does not, so the owner flag is accepted and ignored. The handle stands in for the Slack id.
+// An owner may fulfil their own shop order (owner decision, 22 Nov 2026); other roles may not. The handle stands in for the Slack id.
 export function isOwnOrder(order: OrderOwnership, slackId: string, viewerIsOwner = false): boolean {
-  void viewerIsOwner;
-  return isOwnPurchase(order.player_slack, slackId);
+  return !viewerIsOwner && isOwnPurchase(order.player_slack, slackId);
 }
 
 // Flagging an order over budget is part of working it, so only the fulfiller
@@ -45,9 +43,7 @@ export function canFlagOrder(order: OrderOwnership, viewer: FulfillmentViewer): 
   return viewer.isOwner || claimedBy(order, viewer.session.slackId);
 }
 
-// The last two moves that can put an order in someone's hands (an owner taking a claim over,
-// and packing a claimed order) re-check the own-order rule. An owner who reassigned their own
-// order to themselves would otherwise be able to source and approve their own purchase.
+// Reassignment and packing re-check the own-order rule; owners are the one role allowed to work their own order.
 export function canReassignOrder(order: OrderOwnership & { status?: string }, viewer: FulfillmentViewer): boolean {
   return (
     viewer.isOwner &&

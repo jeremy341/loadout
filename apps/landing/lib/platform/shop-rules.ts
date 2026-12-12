@@ -251,17 +251,27 @@ export function canSave(savedCount: number, alreadySaved: boolean): Verdict {
 export type CommitCheck = {
   fulfillerId: string;
   isFulfiller: boolean;
+  isOwner: boolean;
   fulfillerBanned: boolean;
   orderPersonId: string;
   orderStatus: string;
   openCommitments: number;
 };
 
-// A fulfiller takes an order that is not yet delivered or cancelled, never their own, and only one fulfiller at a time.
+export function canFulfilOwnOrder(fulfillerId: string, orderPersonId: string, isOwner: boolean): boolean {
+  return fulfillerId !== orderPersonId || isOwner;
+}
+
+// The owner exception grants fulfilment permission, not a payout for working their own order.
+export function canReceiveFulfilmentPayout(fulfillerId: string, orderPersonId: string): boolean {
+  return fulfillerId !== orderPersonId;
+}
+
+// A fulfiller takes an order that is not yet delivered or cancelled, and only one fulfiller at a time. Only an owner may fulfil their own order.
 export function canCommit(check: CommitCheck): Verdict {
   if (!check.isFulfiller) return { ok: false, message: "Only a fulfiller can take an order." };
   if (check.fulfillerBanned) return { ok: false, message: "This account cannot take orders." };
-  if (check.fulfillerId === check.orderPersonId) return { ok: false, message: "You cannot fulfil your own order." };
+  if (!canFulfilOwnOrder(check.fulfillerId, check.orderPersonId, check.isOwner)) return { ok: false, message: "You cannot fulfil your own order." };
   if (check.orderStatus === "delivered" || check.orderStatus === "cancelled") {
     return { ok: false, message: `This order is ${check.orderStatus}, so nobody can take it.` };
   }
@@ -316,12 +326,13 @@ export type OrderTracking = { number: string; carrier: string | null };
 
 // The Order type from orders.ts, plus what a row adds: the total paid, the region, whether it was cancelled, the lines as paid
 // (option and unit price), and the tracking once it ships. A cancelled order keeps status "placed" so the tracker still reads,
-// and sets cancelled.
+// and sets cancelled and, from the cancel event, the day it happened.
 export type OrderRow = Order & {
   totalOre: number;
   region: string | null;
   placedAt: Date;
   cancelled: boolean;
+  cancelledOn?: string;
   paid: readonly OrderDbLine[];
   tracking: OrderTracking | null;
 };
@@ -333,6 +344,7 @@ export function orderRowFromDb(row: OrderDbRow): OrderRow {
   for (const line of row.lines) quantities.set(line.itemId, (quantities.get(line.itemId) ?? 0) + line.quantity);
   const lines: OrderLine[] = [...quantities].map(([itemId, quantity]) => ({ itemId, quantity }));
   const trackingNumber = row.trackingNumber?.trim();
+  const cancelEvent = cancelled ? row.events.find((event) => event.status === "cancelled") : undefined;
   return {
     id: row.number.toLowerCase(),
     number: row.number,
@@ -343,6 +355,7 @@ export function orderRowFromDb(row: OrderDbRow): OrderRow {
     region: row.region,
     placedAt: row.createdAt,
     cancelled,
+    ...(cancelEvent ? { cancelledOn: dayKey(cancelEvent.at) } : {}),
     paid: row.lines,
     tracking: trackingNumber ? { number: trackingNumber, carrier: row.carrier?.trim() || null } : null,
   };
@@ -353,7 +366,7 @@ export function orderRowFromDb(row: OrderDbRow): OrderRow {
 // status: it is a placed order with an open fulfiller claim (FulfillmentCommitment). Flags and the grant reference reuse existing
 // columns and rows (see orders-data.ts); none of them needs a new column for the staging build.
 
-export const OWN_ORDER_MESSAGE = "Nobody fulfils their own shop order, owners included.";
+export const OWN_ORDER_MESSAGE = "You cannot perform this action on your own order.";
 export const CHANGED_MESSAGE = "The order changed while you were looking. Reload and try again.";
 
 export const FULFILMENT_STAGE_LABELS = {

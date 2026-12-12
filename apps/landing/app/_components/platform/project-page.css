@@ -1,5 +1,6 @@
-/* The owner project page, the "build sheet" (.ulpi/design/project-workbench-page.md): the project's identity and cover, one route
-   sheet with the next step, the tabs and a side column. Everything shared with other pages is restyled only under .pf-wb. */
+/* The owner project page (.ulpi/design/project-page-loadout.md, after project-workbench-page.md): the project's identity and cover,
+   the route sheet with the next step, the Loadout sheet, then the tabs beside a side column. Everything shared with other pages is
+   restyled only under .pf-wb. */
 .pf .pf-column { display: flex; flex-direction: column; gap: var(--pf-space-4); max-width: var(--pf-wide); min-width: 0; margin-inline: auto; }
 .pf .pf-column > .pf-back { align-self: flex-start; margin: 0; }
 .pf .pf-column .ui-panel-title { font-family: var(--pf-font-display); overflow-wrap: anywhere; }
@@ -9,19 +10,21 @@
 .pf .pf-op-created p { margin: 0; }
 
 /* ---- The page grid: one copy of everything, moved by area ---- */
-.pf .pf-wb-grid { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "cover" "head" "main" "rail"; gap: var(--pf-space-5); align-items: start; min-width: 0; }
+.pf .pf-wb-grid { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "cover" "head" "route" "loadout" "main" "rail"; gap: var(--pf-space-5); align-items: start; min-width: 0; }
 .pf .pf-wb-grid > * { min-width: 0; }
 .pf .pf-wb-head { grid-area: head; }
 .pf .pf-wb-cover { grid-area: cover; }
+.pf .pf-wb-grid > .pf-wb-route { grid-area: route; }
+.pf .pf-wb-grid > .pf-ld { grid-area: loadout; }
 .pf .pf-wb-main { grid-area: main; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-5); align-content: start; }
 .pf .pf-wb-rail { grid-area: rail; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-5); align-content: start; align-items: start; }
 @media (min-width: 640px) {
-  .pf .pf-wb-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 240px); grid-template-areas: "head cover" "main main" "rail rail"; }
+  .pf .pf-wb-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 240px); grid-template-areas: "head cover" "route route" "loadout loadout" "main main" "rail rail"; }
   .pf .pf-wb-rail { grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
 }
 @media (min-width: 1100px) {
-  /* The cover spans the first two rows and the last row takes up the slack, so the route starts right under the identity. */
-  .pf .pf-wb-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 300px); grid-template-rows: auto auto 1fr; grid-template-areas: "head cover" "main cover" "main rail"; }
+  /* The route and the Loadout run the full width; the side column starts beside the tabs. */
+  .pf .pf-wb-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 300px); grid-template-areas: "head cover" "route route" "loadout loadout" "main rail"; }
   .pf .pf-wb-rail { grid-template-columns: minmax(0, 1fr); }
 }
 
@@ -40,12 +43,18 @@
 /* The cover is a picture mounted on a piece of paper. */
 .pf .pf-wb-cover { padding: var(--pf-space-2); }
 .pf .pf-wb .pf-op-cover > .pf-project-cover { aspect-ratio: 16 / 4; min-height: 0; border: 0; }
+/* No ruler on this page (owner): the cover keeps its paper, sticker and letter. */
+.pf .pf-wb .pf-cover-art::after { content: none; }
 @media (max-width: 639px) {
   /* Twice the 32px drawing, so its pixels stay square on the short banner. */
   .pf .pf-wb .pf-op-cover .pf-cover-sticker { width: 64px; }
 }
 @media (min-width: 640px) {
   .pf .pf-wb .pf-op-cover > .pf-project-cover { aspect-ratio: 16 / 10; }
+}
+@media (min-width: 1100px) {
+  /* As tall as the identity beside it, so no gap opens above the route. */
+  .pf .pf-wb .pf-op-cover > .pf-project-cover { aspect-ratio: 16 / 8; }
 }
 
 /* ---- The route: where the project stands, then the one next step ---- */
@@ -86,6 +95,16 @@
   .pf .pf-stage-step:not([data-here="true"]) .pf-stage-label { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .pf .pf-stage-step[data-here="true"] .pf-stage-label { margin-inline: var(--pf-space-2) var(--pf-space-1); font-size: var(--pf-text-12); text-align: start; }
 }
+
+/* From 1100px the route and the next step share one row: where it stands on the left, what to do on the right. */
+@media (min-width: 1100px) {
+  .pf .pf-wb-route { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); align-items: stretch; padding: var(--pf-space-2); }
+  /* Neighbouring stage words keep a gap; a long one wraps under its mark. */
+  .pf .pf-wb-route .pf-stage-label { padding-inline: var(--pf-space-1); }
+  .pf .pf-wb-route > .pf-op-progress { align-self: center; padding: var(--pf-space-3) var(--pf-space-2); }
+  .pf .pf-wb-route > .pf-op-next { align-content: center; }
+}
+html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-wb-route { grid-template-columns: minmax(0, 1fr); }
 
 /* A flat tinted block on the route sheet, so the next step reads first. */
 .pf .pf-op-next { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--pf-space-3) var(--pf-space-5); min-width: 0; padding: var(--pf-space-3) var(--pf-space-4) var(--pf-space-4); background: var(--pf-paper-sunk); }
@@ -240,7 +259,7 @@
 .pf .pf-wb-rail .pf-hm { --hm-cell: 14px; --hm-gap: 3px; }
 
 /* Larger reading sizes: everything in one column. */
-html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-wb-grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "cover" "head" "main" "rail"; }
+html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-wb-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "cover" "head" "route" "loadout" "main" "rail"; }
 html:is([data-reading-size="150"], [data-reading-size="200"]) .pf :is(.pf-wb-rail, .pf-wb-pair, .pf-wb-figures) { grid-template-columns: minmax(0, 1fr); }
 
 /* Doubled text on a phone: the route becomes a list with every word showing, and sheet headings stop growing before they break. */

@@ -11,12 +11,12 @@ import { PlatformThemeToggle } from "@/app/_components/platform/PlatformThemeTog
 
 const DESKTOP = "(min-width: 900px)";
 
-// The participant navigation. From 900px up it is a sidebar that is always there: the wordmark, the links and the theme switch.
+// The participant navigation. From 900px up it is a sidebar that is always there: the wordmark, the links, the core box and the theme switch.
 // The top bar over the page holds, at the right, the Display button (opens the accessibility dialog), the Ore chip (to the Ledger), the
 // notifications bell and the account menu. Below 900px the sidebar is a drawer: the top bar
 // also holds a Menu button on the left, and the button opens the same sidebar over the page. While the drawer is open the page behind it is inert, Tab stays inside,
 // Escape or the Close button or a press on the scrim closes it, and focus goes back to the Menu button.
-export function PlatformSidebar({ ore, oreTitle, handle, avatar = null, docs }: Readonly<{ ore: number; oreTitle: string; handle: string | null; avatar?: string | null; docs?: ReactNode }>) {
+export function PlatformSidebar({ ore, oreTitle, handle, avatar = null, docs, core }: Readonly<{ ore: number; oreTitle: string; handle: string | null; avatar?: string | null; docs?: ReactNode; core?: ReactNode }>) {
   const [open, setOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   const side = useRef<HTMLElement>(null);
@@ -116,6 +116,10 @@ export function PlatformSidebar({ ore, oreTitle, handle, avatar = null, docs }: 
           ) : (
             <PlatformNav links={SIDEBAR_LINKS} onNavigate={() => close(false)} />
           )}
+          {core ? (
+            // Takes only the room the links leave (core-box.css). Following it closes the drawer.
+            <div className="pf-corebox-slot" onClick={(event) => { if ((event.target as HTMLElement).closest("a[href]")) close(false); }}>{core}</div>
+          ) : null}
           <div className="pf-side-foot">
             <PlatformThemeToggle className="pf-side-theme" showLabel />
           </div>

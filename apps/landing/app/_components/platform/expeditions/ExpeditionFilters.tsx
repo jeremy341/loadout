@@ -32,6 +32,7 @@ export function ExpeditionFilters({ q, track, tracks }: Readonly<{ q: string; tr
   return (
     <FindLine
       ref={form}
+      className="ex-find"
       label="Search"
       action="/dashboard/shop/expeditions"
       aria-label="Expeditions"
@@ -39,7 +40,7 @@ export function ExpeditionFilters({ q, track, tracks }: Readonly<{ q: string; tr
       name="q"
       defaultValue={q}
       maxLength={EXPEDITIONS_QUERY_MAX}
-      placeholder="A name, a skill or a step"
+      hint="Search by a name, a skill or a step."
     >
       <PaperSelect label="Track" name="track" defaultValue={track} onChange={() => form.current?.requestSubmit()}>
         <option value="">All tracks</option>

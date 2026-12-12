@@ -7,7 +7,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requirePage } from "../lib/guard";
 import { safeRedirectPath } from "../lib/safeUrl";
-import { withNotice } from "../lib/sample/referer";
+import { refererPath, withNotice } from "../lib/sample/referer";
 import { databaseConfigured } from "@/lib/platform/db";
 import * as live from "@/lib/platform/moderation-data";
 import { ownerEmails, readViewer } from "@/lib/platform/session";
@@ -131,28 +131,11 @@ export async function sendNotification(formData: FormData): Promise<void> {
   await requirePage("owner");
   const title = String(formData.get("title") ?? "").trim().slice(0, 100);
   const body = String(formData.get("body") ?? "").trim().slice(0, 500);
-  const userId = String(formData.get("userId") ?? "").trim();
-  const playerName = String(formData.get("playerName") ?? "").trim();
-  // Empty stays empty (nothing to return to); a value that is not an address on this site falls back to /notify.
+  // Use the provided same-site address, or return to the page that invoked this unavailable stub.
   const rawBackTo = String(formData.get("backTo") ?? "");
-  const backTo = rawBackTo ? safeRedirectPath(rawBackTo, "/notify") : "";
-  const fail = (message: string): void => {
-    if (backTo) redirect(withNotice(backTo, "error", message));
-  };
-  if (!title || !body) return fail("Title and message are required.");
-
-  const players = knownPlayers();
-  let target = userId;
-  if (!target && playerName) {
-    const needle = playerName.toLowerCase();
-    const hits = players.filter((p) => p.name.toLowerCase().includes(needle));
-    if (hits.length !== 1) {
-      return fail(hits.length > 1 ? `Several builders match "${playerName}", be more specific.` : `No builder with the handle "${playerName}".`);
-    }
-    target = hits[0].id;
-  }
-  const count = target ? 1 : players.length;
-  if (backTo) redirect(withNotice(backTo, "sent", String(count)));
+  const backTo = rawBackTo ? safeRedirectPath(rawBackTo, "/notify") : await refererPath("/notify");
+  if (!title || !body) redirect(withNotice(backTo, "error", "Title and message are required."));
+  redirect(withNotice(backTo, "error", "Sample data. Notifications are not sent from this reviewer desk."));
 }
 
 export interface PlayerHit {

@@ -3,9 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 
-// A button that copies the address of this profile page and says "Link copied!" for two seconds. The change is also announced.
+// Copies the profile address and announces either success or failure for two seconds.
 export function ProfileShare() {
-  const [copied, setCopied] = useState(false);
+  const [result, setResult] = useState<"idle" | "copied" | "failed">("idle");
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(
@@ -16,23 +16,25 @@ export function ProfileShare() {
   );
 
   const share = async () => {
+    let next: "copied" | "failed";
     try {
       await navigator.clipboard.writeText(`${window.location.origin}${window.location.pathname}`);
+      next = "copied";
     } catch {
-      return;
+      next = "failed";
     }
-    setCopied(true);
+    setResult(next);
     if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => setCopied(false), 2000);
+    timer.current = setTimeout(() => setResult("idle"), 2000);
   };
 
   return (
     <>
       <Button variant="secondary" onClick={share}>
-        {copied ? "Link copied!" : "Copy profile link"}
+        {result === "copied" ? "Link copied!" : result === "failed" ? "Copy failed" : "Copy profile link"}
       </Button>
       <span className="pf-sr" role="status">
-        {copied ? "Link copied" : ""}
+        {result === "copied" ? "Link copied" : result === "failed" ? "Could not copy the link. Copy it from your address bar." : ""}
       </span>
     </>
   );

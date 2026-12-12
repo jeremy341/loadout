@@ -148,22 +148,47 @@ describe("scoreMoveFor", () => {
 // A FraudCheck table and a project list in memory, enough for one syncRobert run. Project rows keep their status, so a move is visible.
 function fakeSync(ships: Record<string, unknown>[]) {
   const rows: { id: string; projectId: string; kind: string; status: string; score: number | null; summary: string | null; detail: Record<string, unknown>; checkedAt: Date }[] = [];
+  const reads = { findFirst: 0, findMany: 0, groupBy: 0, hackatimeProjects: 0 };
   let tick = 0;
   const matchesStatus = (status: unknown, where: { status?: unknown }) =>
     typeof where.status === "string" ? where.status === status : ((where.status as { in: string[] } | undefined)?.in.includes(String(status)) ?? true);
   const client = {
     project: {
       findMany: async ({ where }: { where: { status?: unknown } }) => ships.filter((s) => matchesStatus(s.status, where)),
-      updateMany: async ({ where, data }: { where: { id: string; status: string }; data: Record<string, unknown> }) => {
-        const hit = ships.filter((s) => s.id === where.id && s.status === where.status);
+      updateMany: async ({ where, data }: { where: { id: string | { in: string[] }; status: string }; data: Record<string, unknown> }) => {
+        const hit = ships.filter((s) => (typeof where.id === "string" ? s.id === where.id : where.id.in.includes(String(s.id))) && s.status === where.status);
         for (const s of hit) Object.assign(s, data);
         return { count: hit.length };
       },
     },
-    hackatimeProject: { findMany: async () => [{ name: "thing" }] },
+    hackatimeProject: {
+      findMany: async ({ where }: { where: { projectId: { in: string[] } } }) => {
+        reads.hackatimeProjects += 1;
+        return ships.filter((ship) => where.projectId.in.includes(String(ship.id))).map((ship) => ({ projectId: ship.id, personId: ship.ownerId, name: "thing" }));
+      },
+    },
     fraudCheck: {
-      findFirst: async ({ where }: { where: { projectId: string; kind: string } }) => [...rows].reverse().find((r) => r.projectId === where.projectId && r.kind === where.kind) ?? null,
-      findMany: async ({ where }: { where: { kind: string } }) => [...rows].reverse().filter((r) => r.kind === where.kind),
+      findFirst: async ({ where }: { where: { projectId: string; kind: string } }) => {
+        reads.findFirst += 1;
+        return [...rows].reverse().find((r) => r.projectId === where.projectId && r.kind === where.kind) ?? null;
+      },
+      findMany: async ({ where }: { where: { kind?: string; OR?: { projectId: string; kind: string; checkedAt: Date }[] } }) => {
+        reads.findMany += 1;
+        const selected = where.OR
+          ? rows.filter((row) => where.OR!.some((condition) => row.projectId === condition.projectId && row.kind === condition.kind && row.checkedAt.getTime() === condition.checkedAt.getTime()))
+          : rows.filter((row) => row.kind === where.kind);
+        return [...selected].reverse();
+      },
+      groupBy: async ({ where }: { where: { projectId: { in: string[] }; kind: string } }) => {
+        reads.groupBy += 1;
+        const latest = new Map<string, Date>();
+        for (const row of rows) {
+          if (row.kind !== where.kind || !where.projectId.in.includes(row.projectId)) continue;
+          const current = latest.get(row.projectId);
+          if (!current || row.checkedAt > current) latest.set(row.projectId, row.checkedAt);
+        }
+        return [...latest].map(([projectId, checkedAt]) => ({ projectId, _max: { checkedAt } }));
+      },
       create: async ({ data }: { data: Record<string, unknown> }) => {
         const row = { id: `r${rows.length}`, score: null, summary: null, detail: {}, ...data, checkedAt: new Date(Date.UTC(2026, 10, 19, 10, 0, tick++)) } as (typeof rows)[number];
         rows.push(row);
@@ -171,7 +196,7 @@ function fakeSync(ships: Record<string, unknown>[]) {
       },
     },
   };
-  return { client: client as never, rows };
+  return { client: client as never, rows, reads };
 }
 
 describe("syncRobert", () => {
@@ -203,6 +228,46 @@ describe("syncRobert", () => {
     expect(rows.map((r) => `${r.status}:${r.score}`)).toEqual(["pending:null", "flagged:3"]);
     expect(rows[1].summary).not.toContain("looks fine");
     expect((rows[1].detail as { note: string }).note).toBe("looks fine");
+  });
+
+  test("loads latest Robert history for a batch instead of reading each ship twice", async () => {
+    const ships = Array.from({ length: 30 }, (_, index) => ({
+      ...ship("2026-11-19T09:00:00Z"),
+      id: `p${index}`,
+      seq: 100123 + index,
+      ownerId: `o${index}`,
+    }));
+    const { client, rows, reads } = fakeSync(ships);
+    for (const candidate of ships) {
+      const submittedAt = candidate.submittedAt as Date;
+      rows.push({
+        id: `pending-${candidate.id}`,
+        projectId: candidate.id as string,
+        kind: "robert",
+        status: "pending",
+        score: null,
+        summary: null,
+        detail: { externalId: robertExternalId(candidate.seq as number, submittedAt), attempts: 1 },
+        checkedAt: new Date("2026-11-19T10:00:00Z"),
+      });
+    }
+    const summary = await syncRobert({ env, client, fetch: answer(null, () => []), now: () => new Date("2026-11-19T12:00:00Z") });
+    expect(summary).toMatchObject({ submitted: 0, pending: 30 });
+    expect(reads.findFirst + reads.findMany + reads.groupBy).toBe(5);
+  });
+
+  test("loads mapped Hackatime names once for the submission batch", async () => {
+    const ships = Array.from({ length: 30 }, (_, index) => ({
+      ...ship("2026-11-19T09:00:00Z"),
+      id: `p${index}`,
+      seq: 100123 + index,
+      ownerId: `o${index}`,
+    }));
+    const { client, reads } = fakeSync(ships);
+    const sent: string[] = [];
+    const summary = await syncRobert({ env, client, fetch: answer(null, () => sent), now: () => new Date("2026-11-19T12:00:00Z") });
+    expect(summary).toMatchObject({ submitted: 30, pending: 30 });
+    expect(reads.hackatimeProjects).toBe(1);
   });
 
   test("a re-ship while the first submission is unscored is submitted and tracked as its own pending row", async () => {

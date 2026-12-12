@@ -219,8 +219,8 @@ test("the look is held after the pointer leaves, and a shaky hand does not turn 
   await page.mouse.move(x + side * 300, y);
   expect(await anim(page)).toBe(first);
   await page.mouse.move(x + side * 300, y - 10);
-  await page.waitForTimeout(1500);
-  if ((await state(page)) === "idle") expect(await anim(page)).toMatch(/^gaze/);
+  await expect.poll(() => state(page), { timeout: 5000 }).toBe("idle");
+  await expect.poll(() => anim(page), { timeout: 1000 }).toMatch(/^gaze/);
 });
 
 

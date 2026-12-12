@@ -166,7 +166,7 @@ test("the ship checklist lives on the ship page only; the Journal tab has one li
 
 test("the wizard opens with no sidebar and no top bar, and a Close control back to Projects", async ({ page }) => {
   await page.goto("/dashboard/projects/new");
-  await expect(page.getByRole("heading", { level: 1, name: "What kind of project is it?" })).toBeVisible({ timeout: 30000 });
+  await expect(page.getByRole("heading", { level: 1, name: "Which track is it?" })).toBeVisible({ timeout: 30000 });
   await expect(page.getByRole("complementary", { name: "Site" })).toHaveCount(0);
   await expect(page.getByRole("navigation", { name: "Participant" })).toHaveCount(0);
   await expect(page.locator(".pf-strip")).toHaveCount(0);
@@ -174,7 +174,7 @@ test("the wizard opens with no sidebar and no top bar, and a Close control back 
   await expect(page.getByRole("button", { name: "Account" })).toHaveCount(0);
   const close = page.getByRole("link", { name: /Close/ });
   await expect(close).toHaveAttribute("href", "/dashboard/projects");
-  await expect(page.getByRole("list", { name: "Steps" }).getByRole("listitem")).toHaveCount(6);
+  await expect(page.getByRole("list", { name: "Steps" }).getByRole("listitem")).toHaveCount(5);
   // The rest of the app keeps its sidebar.
   await page.goto("/dashboard/projects");
   await expect(page.getByRole("navigation", { name: "Participant" })).toBeVisible({ timeout: 30000 });

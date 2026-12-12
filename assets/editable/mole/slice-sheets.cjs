@@ -1,4 +1,4 @@
-// Slices GPT-made sprite sheets into clean pixel frames (usage: FX_SIZE=32 node slice-sheets.cjs <output folder> <folder with the sheets 1.jpg to 7.webp>): keys out the magenta, finds each sprite, anchors it on the ground,
+// Slices GPT-made sprite sheets into clean pixel frames (usage: node slice-sheets.cjs <output folder> <folder with 1.jpg-6.jpg, 7.webp, 8.png-12.png and 13.webp>): keys out the magenta, finds each sprite, anchors it on the ground,
 // shrinks it to the target size with a box filter, and locks the colours to one shared palette (k-means).
 const fs = require("fs");
 const path = require("path");

@@ -5,6 +5,7 @@ import {
   checkGrantRef,
   checkShipmentEdit,
   checkStaffCancel,
+  canReceiveFulfilmentPayout,
   FLAG_CLEARED_STATUS,
   FLAG_STATUS,
   fulfilmentPayoutOre,
@@ -81,6 +82,12 @@ describe("staff cancel", () => {
 });
 
 describe("payouts", () => {
+  test("a fulfiller cannot receive a payout for their own order", () => {
+    expect(canReceiveFulfilmentPayout("owner", "owner")).toBe(false);
+    expect(canReceiveFulfilmentPayout("fulfiller", "fulfiller")).toBe(false);
+    expect(canReceiveFulfilmentPayout("fulfiller", "buyer")).toBe(true);
+  });
+
   test("2 Ore per item shipped, counting each unit", () => {
     expect(fulfilmentPayoutOre({ items: 1, grant: false })).toBe(2);
     expect(fulfilmentPayoutOre({ items: 3, grant: false })).toBe(6);

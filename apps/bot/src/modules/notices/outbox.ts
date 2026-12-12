@@ -80,14 +80,14 @@ async function ackItem({ site }: DeliverDeps, item: OutboxItem): Promise<Outcome
   return "sent";
 }
 
-// A channel post that Slack refused is retried later.
-function settlePost(deps: DeliverDeps, item: OutboxItem, posted: unknown): Promise<Outcome> {
-  return posted ? ackItem(deps, item) : failItem(deps, item, "say_failed", false);
+// Preserve Slack's code and finality so the site applies the right retry decision.
+function settlePost(deps: DeliverDeps, item: OutboxItem, posted: Awaited<ReturnType<SlackWeb["post"]>>): Promise<Outcome> {
+  return posted.ok ? ackItem(deps, item) : failItem(deps, item, posted.code, posted.final);
 }
 
 async function deliverToThread(item: OutboxItem, route: { channel: string; threadTs: string | null }, deps: DeliverDeps): Promise<Outcome> {
   if (!route.threadTs) return failItem(deps, item, "bad_item", true);
-  const posted = await deps.ctx.say({ channel: route.channel, text: userText(item.text, { max: MAX_NOTICE_TEXT }), threadTs: route.threadTs });
+  const posted = await deps.web.post({ channel: route.channel, text: userText(item.text, { max: MAX_NOTICE_TEXT }), threadTs: route.threadTs });
   return settlePost(deps, item, posted);
 }
 
@@ -96,7 +96,7 @@ async function deliverToThread(item: OutboxItem, route: { channel: string; threa
 async function deliverChannelPost(item: OutboxItem, channel: string, deps: DeliverDeps): Promise<Outcome> {
   if (!CHANNEL_ID.test(channel)) return failItem(deps, item, "bad_item", true);
   const text = composeText(item.text, item.href, deps.ctx.config.siteBaseUrl, { defangDomains: true });
-  return settlePost(deps, item, await deps.ctx.say({ channel, text }));
+  return settlePost(deps, item, await deps.web.post({ channel, text }));
 }
 
 async function deliverDm(item: OutboxItem, deps: DeliverDeps): Promise<Outcome> {
@@ -175,7 +175,9 @@ export function createOutboxPoller(opts: {
         try {
           await deliverItem(item, { ctx, site: ctx.site, web: opts.web, emoji: opts.emoji });
         } catch {
-          ctx.log.warn("outbox.item_failed", { kind: item.kind });
+          const kind = typeof item?.kind === "string" ? item.kind : "unknown";
+          ctx.log.warn("outbox.item_failed", { kind });
+          if (typeof item?.id !== "string") continue;
           await ctx.site.failOutbox(item.id, "exception", false).catch(() => ctx.log.warn("outbox.fail_failed"));
         }
       }

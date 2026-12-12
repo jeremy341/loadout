@@ -17,9 +17,39 @@ import type { FetchImpl } from "./robert";
 
 const MAX_FILES_IN_PROMPT = 400;
 const MAX_README_CHARS = 15_000;
+const MAX_RAW_FILE_CHARS = 200_000;
 const USER_AGENT = "loadout-precheck";
 
 const send = (fetchImpl?: FetchImpl): FetchImpl => fetchImpl ?? ((input, init) => fetch(input, init));
+
+async function readTextPrefix(response: Response, maxChars: number): Promise<string> {
+  if (!response.body) return "";
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let text = "";
+  let truncated = false;
+  try {
+    while (text.length < maxChars) {
+      const { done, value } = await reader.read();
+      if (done) {
+        text += decoder.decode();
+        break;
+      }
+      const decoded = decoder.decode(value, { stream: true });
+      const remaining = maxChars - text.length;
+      text += decoded.slice(0, remaining);
+      if (decoded.length > remaining || text.length >= maxChars) {
+        truncated = true;
+        break;
+      }
+    }
+    text += decoder.decode();
+    return text.slice(0, maxChars);
+  } finally {
+    if (truncated) await reader.cancel();
+    reader.releaseLock();
+  }
+}
 
 export async function fetchRepoFiles(ref: RepoRef, token: string | null, fetchImpl?: FetchImpl): Promise<string[] | null> {
   const url = `https://api.github.com/repos/${ref.owner}/${ref.repo}/git/trees/${encodeURIComponent(ref.ref)}?recursive=1`;
@@ -49,7 +79,7 @@ export async function fetchRawFile(ref: RepoRef, file: string, fetchImpl?: Fetch
   try {
     const res = await send(fetchImpl)(url, { headers: { "User-Agent": USER_AGENT }, signal: AbortSignal.timeout(15_000), redirect: "error" });
     if (!res.ok) return null;
-    return (await res.text()).slice(0, 200_000);
+    return await readTextPrefix(res, MAX_RAW_FILE_CHARS);
   } catch {
     return null;
   }

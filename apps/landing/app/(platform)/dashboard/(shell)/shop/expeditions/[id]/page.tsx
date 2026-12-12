@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import "@/app/_components/platform/expeditions.css";
@@ -163,6 +164,7 @@ export default async function ExpeditionPage({ params }: { params: Promise<{ id:
         <div className="ex-terms-sheet pf-paper">
           <DataList className="ex-terms">
             <DataRow label="Reward">
+              {mission.reward.ore !== undefined ? <Image className="pf-ore-icon ex-ore" src="/loadout/sprites/ore.png" alt="" width={32} height={32} unoptimized /> : null}
               {rewardLine(mission.reward)}. <span className="ex-mut">A draft until the owner confirms it.</span>
             </DataRow>
             <DataRow label="Needs first">

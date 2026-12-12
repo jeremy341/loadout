@@ -1,5 +1,6 @@
 /* eslint-disable @next/next/no-img-element */
 import { DoubleDipBanner } from "@/reviewer-dash/app/_components/DoubleDipBanner";
+import { ProjectRecordSummary } from "@/reviewer-dash/app/_components/ProjectRecordSummary";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { requirePage, can } from "@/reviewer-dash/lib/guard";
@@ -284,6 +285,8 @@ export default async function ProjectPage({
           />
         </div>
       </div>
+
+      <ProjectRecordSummary project={project} />
 
       {(error || project.rejected_at || project.banned_at || project.system_note || project.hours_deflated_at) && (
         <div className="flex flex-col gap-2">

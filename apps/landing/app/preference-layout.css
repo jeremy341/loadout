@@ -480,6 +480,7 @@ html:is([data-more-spacing="true"], [data-reading-size="125"], [data-reading-siz
   }
   html:is([data-reading-size="150"], [data-reading-size="200"]) .home .docs-tab {
     position: static;
+    transform: none;
     max-width: 100%;
   }
   html:is([data-reading-size="150"], [data-reading-size="200"]) .home > nav[aria-label="Documentation shortcut"] {
@@ -591,10 +592,8 @@ html:is([data-reading-size="150"], [data-reading-size="200"]) .a11y-close {
     margin-block: 20px 0;
   }
   html:is([data-reading-size="150"], [data-reading-size="200"]) .home.rb-page .rb-path {
-    display: block;
-    max-width: 100%;
-    margin-block: 8px;
-    padding: 8px;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
     overflow-wrap: anywhere;
   }
 }

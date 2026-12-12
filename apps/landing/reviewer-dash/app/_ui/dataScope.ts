@@ -6,7 +6,7 @@
 // The sources: lib/real.ts (ships), lib/platform/moderation-data.ts (bans, proposals, reports), lib/platform/content-data.ts (events,
 // forms, news), lib/platform/flags.ts (flags), lib/tickets.ts (tickets), operations/actions.ts and superadmin/actions.ts. Several of
 // those fall back to sample rows only in development with an empty table, which is why the text says "shown only in development".
-// The fixture pages under /review (pay, age exceptions, erasure, macros, hardware) have no form at all.
+// The remaining fixture pages under /review (pay, erasure, macros, hardware) have no live write path.
 
 export type DataScopeKind = "saved" | "mixed" | "sample";
 export type DataScope = { kind: DataScopeKind; label: string; text: string };
@@ -44,9 +44,11 @@ const SCOPES: readonly (readonly [RegExp, DataScope | null])[] = [
   // Team and roles, Reviewers and a reviewer's page carry the team notice beside their own edit controls (TeamDataNote), so the layout adds none.
   [/^\/(admins|reviewers)(\/|$)/, null],
   [/^\/settings(\/|$)/, { kind: "mixed", label: "Saved and sample", text: "Feature flags are saved to the database. Display preferences are kept in memory and are gone when the server restarts." }],
-  [/^\/review\/(pay|macros|erasure|age-exceptions|hardware)(\/|$)/, READ_ONLY_SAMPLE],
+  [/^\/review\/age-exceptions(\/|$)/, { ...SAVED, text: "Exception grants are saved to the database and audited." }],
+  [/^\/review\/(pay|macros|erasure|hardware)(\/|$)/, READ_ONLY_SAMPLE],
   [/^\/tickets(\/|$)/, { kind: "mixed", label: "Saved and sample", text: "Replies and resolutions are saved to the database. Sample tickets, shown only in development, are kept in memory." }],
   [/^\/news(\/|$)/, { ...SAVED, text: "Published notes are saved to the database." }],
+  [/^\/community-goals(\/|$)/, { ...SAVED, text: "Community Goals are saved to the database and shown on the participant Community page." }],
   [/^\/review\/guidelines(\/|$)/, null],
   [/^\/review(\/|$)/, SHIPS],
   [/^\/(bans|reports|violations)(\/|$)/, MODERATION],

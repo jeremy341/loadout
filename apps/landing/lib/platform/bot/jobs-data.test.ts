@@ -10,7 +10,7 @@ let created: Array<Record<string, unknown>> = [];
 let transactions = 0;
 
 const client = {
-  $transaction: async (fn: (tx: typeof client) => Promise<unknown>) => {
+  $transaction: async (fn: (tx: unknown) => Promise<unknown>) => {
     transactions += 1;
     return fn(client);
   },

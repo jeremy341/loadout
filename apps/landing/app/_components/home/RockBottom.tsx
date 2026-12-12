@@ -54,7 +54,7 @@ export function RockBottom({ variant, lead, actions }: { variant: Variant; lead:
             <div className="hero-actions">{actions}</div>
           </div>
         </main>
-        <footer className="rb-foot"><p><span lang="de">Glück auf!</span> <span>LOADOUT, Revier edition</span> <span aria-hidden="true">·</span> <AccessibilityLink /></p></footer>
+        <footer className="rb-foot"><p><span lang="de">Glück auf!</span> <span>LOADOUT, Revier edition</span> <span className="rb-foot-link"><i aria-hidden="true">·</i> <AccessibilityLink /></span></p></footer>
       </div>
     </div>
   );

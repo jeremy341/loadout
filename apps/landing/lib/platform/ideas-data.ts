@@ -13,7 +13,7 @@
 //   setIdeaStatus(actorId, ideaId, rawStatus)    -> WriteResult    the author closes or reopens; "taken" comes only from accepting
 //   WriteResult = { ok: true } | { ok: false, message }
 import { recordAudit } from "./audit";
-import { notBlockedWith, isBlockedEitherWay } from "./blocks-data";
+import { notBlockedWith, isBlockedEitherWay, lockPairAndCheckBlock } from "./blocks-data";
 import { db } from "./db";
 import { clipText } from "./notifications";
 import { notify } from "./notifications-data";
@@ -28,12 +28,13 @@ import {
   checkOpenIdeaLimit,
   checkVoteValue,
   IDEA_STATUSES,
-  ideaVoteTotals,
   normalizeIdeaQuery,
   parseIdeaSort,
   type IdeaStatus,
   type IdeaSort,
   rankIdeas,
+  voteTotalsOf,
+  type IdeaVoteTotals,
 } from "./ideas";
 import { Prisma } from "../generated/prisma/client";
 
@@ -65,21 +66,39 @@ const voteLimiter = createRateLimiter({ limit: 30, windowMs: 60_000 });
 const SLOW_DOWN = "Slow down a little and try again.";
 const NOT_FOUND = "That idea was not found.";
 
+// Thrown inside a transaction so that a failed guard rolls the whole write back.
+class WriteRefused extends Error {
+  readonly refusal: string;
+  constructor(refusal: string) {
+    super(refusal);
+    this.refusal = refusal;
+  }
+}
+
 function isStatus(raw: unknown): raw is IdeaStatus {
   return IDEA_STATUSES.includes(raw as IdeaStatus);
+}
+
+// Locks the author's Person row until the transaction ends. Every open-idea count is taken under this lock, so concurrent posts and
+// reopenings cannot both take the last open slot.
+async function lockAuthor(tx: Prisma.TransactionClient, authorId: string): Promise<void> {
+  await tx.$queryRaw`SELECT "id" FROM "Person" WHERE "id" = ${authorId} FOR UPDATE`;
 }
 
 export async function createIdea(authorId: string, raw: { title?: unknown; body?: unknown }): Promise<CreateResult> {
   if (!writeLimiter.check(`idea:${authorId}`).ok) return { ok: false, message: SLOW_DOWN };
   const draft = checkIdeaDraft(raw);
   if (!draft.ok) return draft;
-  const author = await db().person.findUnique({ where: { id: authorId }, select: { bannedAt: true } });
-  if (!author || author.bannedAt) return { ok: false, message: "Your account cannot post ideas." };
-  const open = await db().idea.count({ where: { authorId, status: "open" } });
-  const limit = checkOpenIdeaLimit(open);
-  if (!limit.ok) return limit;
-  const idea = await db().idea.create({ data: { authorId, title: draft.title, body: draft.body }, select: { id: true } });
-  return { ok: true, id: idea.id };
+  return db().$transaction(async (tx) => {
+    await lockAuthor(tx, authorId);
+    const author = await tx.person.findUnique({ where: { id: authorId }, select: { bannedAt: true } });
+    if (!author || author.bannedAt) return { ok: false, message: "Your account cannot post ideas." } as const;
+    const open = await tx.idea.count({ where: { authorId, status: "open" } });
+    const limit = checkOpenIdeaLimit(open);
+    if (!limit.ok) return limit;
+    const idea = await tx.idea.create({ data: { authorId, title: draft.title, body: draft.body }, select: { id: true } });
+    return { ok: true, id: idea.id } as const;
+  });
 }
 
 export async function listIdeas(viewerId: string, options: IdeaListOptions = {}): Promise<IdeaRow[]> {
@@ -110,16 +129,16 @@ export async function listIdeas(viewerId: string, options: IdeaListOptions = {})
       status: true,
       createdAt: true,
       author: { select: { handle: true } },
-      votes: { select: { personId: true, value: true } },
       applications: { where: { personId: viewerId }, select: { id: true }, take: 1 },
     },
   });
-  const scored = rows.map((row) => ({
-    row,
-    ...ideaVoteTotals(row.votes.map((vote) => vote.value)),
-  }));
-  const ranked = rankIdeas(scored.map((s) => ({ id: s.row.id, score: s.score, voteCount: s.count, createdAt: s.row.createdAt, row: s.row, up: s.up, down: s.down })), sort);
-  return ranked.map(({ row, score, up, down }) => ({
+  const summaries = await voteSummaries(rows.map((row) => row.id), viewerId);
+  const scored = rows.map((row) => ({ row, summary: summaryOf(summaries, row.id) }));
+  const ranked = rankIdeas(
+    scored.map((s) => ({ id: s.row.id, score: s.summary.totals.score, voteCount: s.summary.totals.count, createdAt: s.row.createdAt, row: s.row, summary: s.summary })),
+    sort,
+  );
+  return ranked.map(({ row, summary }) => ({
     id: row.id,
     authorId: row.authorId,
     title: row.title,
@@ -127,12 +146,41 @@ export async function listIdeas(viewerId: string, options: IdeaListOptions = {})
     status: row.status as IdeaStatus,
     createdAt: row.createdAt,
     authorHandle: row.author.handle,
-    score,
-    up,
-    down,
-    myVote: (row.votes.find((vote) => vote.personId === viewerId)?.value ?? 0) as 1 | -1 | 0,
+    score: summary.totals.score,
+    up: summary.totals.up,
+    down: summary.totals.down,
+    myVote: summary.myVote,
     applied: row.applications.length > 0,
   }));
+}
+
+export type VoteSummary = { totals: IdeaVoteTotals; myVote: 1 | -1 | 0 };
+const NO_VOTES: VoteSummary = { totals: voteTotalsOf(0, 0), myVote: 0 };
+
+// Vote totals and the viewer's own vote for some ideas, from two grouped reads: one row per idea and value, and the viewer's own
+// rows. The rows read do not grow with the number of votes an idea has.
+export async function voteSummaries(ideaIds: readonly string[], viewerId: string): Promise<Map<string, VoteSummary>> {
+  const summaries = new Map<string, VoteSummary>();
+  if (ideaIds.length === 0) return summaries;
+  const [counts, mine] = await Promise.all([
+    db().ideaVote.groupBy({ by: ["ideaId", "value"], where: { ideaId: { in: [...ideaIds] } }, _count: { _all: true } }),
+    db().ideaVote.findMany({ where: { personId: viewerId, ideaId: { in: [...ideaIds] } }, select: { ideaId: true, value: true } }),
+  ]);
+  const up = new Map<string, number>();
+  const down = new Map<string, number>();
+  for (const row of counts) {
+    if (row.value > 0) up.set(row.ideaId, (up.get(row.ideaId) ?? 0) + row._count._all);
+    else if (row.value < 0) down.set(row.ideaId, (down.get(row.ideaId) ?? 0) + row._count._all);
+  }
+  const own = new Map(mine.map((vote) => [vote.ideaId, vote.value as 1 | -1]));
+  for (const id of ideaIds) {
+    summaries.set(id, { totals: voteTotalsOf(up.get(id) ?? 0, down.get(id) ?? 0), myVote: own.get(id) ?? 0 });
+  }
+  return summaries;
+}
+
+export function summaryOf(summaries: ReadonlyMap<string, VoteSummary>, ideaId: string): VoteSummary {
+  return summaries.get(ideaId) ?? NO_VOTES;
 }
 
 export async function voteIdea(viewerId: string, ideaId: unknown, rawValue: unknown): Promise<VoteResult> {
@@ -162,14 +210,13 @@ export async function voteIdea(viewerId: string, ideaId: unknown, rawValue: unkn
     });
   }
 
-  const votes = await db().ideaVote.findMany({ where: { ideaId }, select: { personId: true, value: true } });
-  const totals = ideaVoteTotals(votes.map((vote) => vote.value));
+  const summary = summaryOf(await voteSummaries([ideaId], viewerId), ideaId);
   return {
     ok: true,
-    score: totals.score,
-    up: totals.up,
-    down: totals.down,
-    myVote: (votes.find((vote) => vote.personId === viewerId)?.value ?? 0) as 1 | -1 | 0,
+    score: summary.totals.score,
+    up: summary.totals.up,
+    down: summary.totals.down,
+    myVote: summary.myVote,
   };
 }
 
@@ -192,8 +239,18 @@ export async function applyToIdea(viewerId: string, ideaId: unknown, rawMessage:
   if (!verdict.ok) return { ok: false, message: verdict.message };
 
   try {
-    await db().ideaCollabApplication.create({ data: { ideaId, personId: viewerId, message: message.message } });
+    await db().$transaction(async (tx) => {
+      // Checked again under the pair's lock: a block that committed since the check above refuses this application.
+      if (await lockPairAndCheckBlock(tx, viewerId, idea.authorId)) throw new WriteRefused(NOT_FOUND);
+      // A shared lock on the idea, read again under it: an accept takes the idea with an exclusive write, so it waits for this
+      // application and then declines it, and an accept that committed first is seen here as a refusal.
+      await tx.$queryRaw`SELECT "id" FROM "Idea" WHERE "id" = ${ideaId} FOR SHARE`;
+      const current = await tx.idea.findUnique({ where: { id: ideaId }, select: { status: true } });
+      if (current?.status !== "open") throw new WriteRefused("This idea is not taking applications.");
+      await tx.ideaCollabApplication.create({ data: { ideaId, personId: viewerId, message: message.message } });
+    });
   } catch (e) {
+    if (e instanceof WriteRefused) return { ok: false, message: e.refusal };
     // A double submit: the application exists, which is what the person asked for.
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") return { ok: true };
     throw e;
@@ -224,31 +281,39 @@ export async function decideApplication(authorId: string, applicationId: unknown
   if (!verdict.ok) return { ok: false, message: verdict.message };
 
   if (rawDecision === "decline") {
-    await db().ideaCollabApplication.updateMany({ where: { id: application.id, status: "pending" }, data: { status: "declined" } });
+    // The status is checked again in the write: an accept that committed after the read above leaves nothing to decline.
+    const declined = await db().ideaCollabApplication.updateMany({ where: { id: application.id, status: "pending" }, data: { status: "declined" } });
+    if (declined.count !== 1) return { ok: false, message: "This application was already answered." };
     return { ok: true };
   }
 
-  const outcome = await db().$transaction(async (tx) => {
-    // The conditional update is the race guard: only one accept can move the idea from open to taken.
-    const taken = await tx.idea.updateMany({ where: { id: application.idea.id, status: "open" }, data: { status: "taken" } });
-    if (taken.count !== 1) return "not-open" as const;
-    await tx.ideaCollabApplication.updateMany({ where: { id: application.id, status: "pending" }, data: { status: "accepted" } });
-    await tx.ideaCollabApplication.updateMany({
-      where: { ideaId: application.idea.id, status: "pending", NOT: { id: application.id } },
-      data: { status: "declined" },
+  try {
+    await db().$transaction(async (tx) => {
+      // Both conditional updates are race guards, and a refusal rolls back the lot. The idea must still be open: only one accept can
+      // move it to taken. It is written first, so a second accept waits here holding nothing the first still needs. The application
+      // must still be pending: a decline that committed first must not be followed by an accept.
+      const taken = await tx.idea.updateMany({ where: { id: application.idea.id, status: "open" }, data: { status: "taken" } });
+      if (taken.count !== 1) throw new WriteRefused("This idea is not taking applications.");
+      const answered = await tx.ideaCollabApplication.updateMany({ where: { id: application.id, status: "pending" }, data: { status: "accepted" } });
+      if (answered.count !== 1) throw new WriteRefused("This application was already answered.");
+      await tx.ideaCollabApplication.updateMany({
+        where: { ideaId: application.idea.id, status: "pending", NOT: { id: application.id } },
+        data: { status: "declined" },
+      });
+      await recordAudit(tx, {
+        actorId: authorId,
+        action: "idea.status",
+        targetType: "Idea",
+        targetId: application.idea.id,
+        reason: "Author accepted a collaborator, so the idea is taken.",
+        before: { status: "open" },
+        after: { status: "taken" },
+      });
     });
-    await recordAudit(tx, {
-      actorId: authorId,
-      action: "idea.status",
-      targetType: "Idea",
-      targetId: application.idea.id,
-      reason: "Author accepted a collaborator, so the idea is taken.",
-      before: { status: "open" },
-      after: { status: "taken" },
-    });
-    return "taken" as const;
-  });
-  if (outcome === "not-open") return { ok: false, message: "This idea is not taking applications." };
+  } catch (error) {
+    if (error instanceof WriteRefused) return { ok: false, message: error.refusal };
+    throw error;
+  }
 
   await notify(application.personId, "idea-application", {
     title: clipText(`Your application for "${application.idea.title}" was accepted`, 120),
@@ -260,15 +325,21 @@ export async function decideApplication(authorId: string, applicationId: unknown
 export async function setIdeaStatus(actorId: string, ideaId: unknown, rawStatus: unknown): Promise<WriteResult> {
   if (!writeLimiter.check(`status:${actorId}`).ok) return { ok: false, message: SLOW_DOWN };
   if (typeof ideaId !== "string" || ideaId === "") return { ok: false, message: NOT_FOUND };
-  const idea = await db().idea.findUnique({ where: { id: ideaId }, select: { id: true, authorId: true, status: true } });
-  if (!idea) return { ok: false, message: NOT_FOUND };
-  const openCount = await db().idea.count({ where: { authorId: idea.authorId, status: "open" } });
-  const verdict = canSetIdeaStatus({ actorId, idea, next: rawStatus, openCount });
-  if (!verdict.ok) return { ok: false, message: verdict.message };
+  const owner = await db().idea.findUnique({ where: { id: ideaId }, select: { authorId: true } });
+  if (!owner) return { ok: false, message: NOT_FOUND };
   const next = rawStatus as IdeaStatus;
 
-  await db().$transaction(async (tx) => {
-    await tx.idea.update({ where: { id: idea.id }, data: { status: next } });
+  return db().$transaction(async (tx) => {
+    // The author's lock comes first, as in createIdea, so the open count checked below cannot change before the write.
+    await lockAuthor(tx, owner.authorId);
+    const idea = await tx.idea.findUnique({ where: { id: ideaId }, select: { id: true, authorId: true, status: true } });
+    if (!idea) return { ok: false, message: NOT_FOUND } as const;
+    const openCount = await tx.idea.count({ where: { authorId: idea.authorId, status: "open" } });
+    const verdict = canSetIdeaStatus({ actorId, idea, next: rawStatus, openCount });
+    if (!verdict.ok) return { ok: false, message: verdict.message } as const;
+    // The write names the status it checked, so an acceptance that committed in between is not overwritten.
+    const moved = await tx.idea.updateMany({ where: { id: idea.id, status: idea.status }, data: { status: next } });
+    if (moved.count === 0) return { ok: false, message: "That idea changed while you were saving. Refresh the page and try again." } as const;
     await recordAudit(tx, {
       actorId,
       action: "idea.status",
@@ -278,6 +349,6 @@ export async function setIdeaStatus(actorId: string, ideaId: unknown, rawStatus:
       before: { status: idea.status },
       after: { status: next },
     });
+    return { ok: true } as const;
   });
-  return { ok: true };
 }

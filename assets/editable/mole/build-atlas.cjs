@@ -3,7 +3,7 @@
 //   fx.png    the effects, 32 px cells, 8 columns: 19 frames
 // Frame index = sheet position * 16 + (frame number - 1); see app/_components/mole/frames.ts.
 //   node assets/editable/mole/build-atlas.cjs <frames folder> <output folder>
-// The frames come from slicing the GPT sheets (see docs/design/asset-catalog.md); the sheets and the slicer are not in the repository.
+// The original GPT sheets are not tracked (see docs/design/asset-catalog.md). slice-sheets.cjs is included, but needs those source files.
 const fs = require("fs");
 const path = require("path");
 const K = require("./png.cjs");

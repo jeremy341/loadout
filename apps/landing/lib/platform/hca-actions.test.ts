@@ -1,5 +1,8 @@
 import { afterAll, beforeEach, describe, expect, mock, test } from "bun:test";
 import { attemptExpiry, sha256, type HcaIdentity } from "./hca";
+import { fetchStub } from "./fetch-stub.test-helper";
+
+const testEnv: Record<string, string | undefined> = process.env;
 
 const T0 = new Date("2026-11-20T12:00:00.000Z");
 
@@ -21,7 +24,7 @@ const createdSessions: Array<Record<string, unknown>> = [];
 const personWrites: Array<Record<string, unknown>> = [];
 
 const fakePrisma = {
-  $transaction: async (fn: (tx: typeof fakePrisma) => Promise<unknown>) => {
+  $transaction: async (fn: (tx: unknown) => Promise<unknown>) => {
     transactions++;
     return fn(fakePrisma);
   },
@@ -111,8 +114,8 @@ afterAll(() => {
     "NODE_ENV",
   ] as const) {
     const value = savedEnv[key];
-    if (value === undefined) delete process.env[key];
-    else process.env[key] = value;
+    if (value === undefined) delete testEnv[key];
+    else testEnv[key] = value;
   }
 });
 
@@ -145,8 +148,8 @@ function setProductionHcaEnv(overrides: Record<string, string | undefined> = {})
     ...overrides,
   };
   for (const [key, value] of Object.entries(values)) {
-    if (value === undefined) delete process.env[key];
-    else process.env[key] = value;
+    if (value === undefined) delete testEnv[key];
+    else testEnv[key] = value;
   }
 }
 
@@ -360,7 +363,7 @@ describe("Hack Club Auth callback route", () => {
     const previousFetch = globalThis.fetch;
     const seenTokenRequests: URLSearchParams[] = [];
     try {
-      globalThis.fetch = async (input, init) => {
+      globalThis.fetch = fetchStub(async (input, init) => {
         const url = new URL(String(input));
         if (url.pathname === "/oauth/token") {
           const body = new URLSearchParams(String(init?.body ?? ""));
@@ -377,7 +380,7 @@ describe("Hack Club Auth callback route", () => {
           } }), { status: 200 });
         }
         throw new Error("Unexpected fake provider request");
-      };
+      });
 
       const started = await startedSignIn();
       const expectedChallenge = Buffer.from(await crypto.subtle.digest(
@@ -437,10 +440,10 @@ describe("Hack Club Auth callback route", () => {
     const previousFetch = globalThis.fetch;
     let providerCalls = 0;
     try {
-      globalThis.fetch = async () => {
+      globalThis.fetch = fetchStub(async () => {
         providerCalls++;
         return new Response("unexpected", { status: 500 });
-      };
+      });
       const started = await startedSignIn();
       const response = await callback(callbackRequest({
         state: started.state,
@@ -461,10 +464,10 @@ describe("Hack Club Auth callback route", () => {
     const previousFetch = globalThis.fetch;
     let providerCalls = 0;
     try {
-      globalThis.fetch = async () => {
+      globalThis.fetch = fetchStub(async () => {
         providerCalls++;
         return new Response("unexpected", { status: 500 });
-      };
+      });
       const started = await startedSignIn();
       const response = await callback(callbackRequest({ state: started.state, nonce: started.nonce, code: "fake-auth-code" }));
       expect(new URL(response.headers.get("location") ?? "https://invalid.test").searchParams.get("error"))
@@ -479,10 +482,10 @@ describe("Hack Club Auth callback route", () => {
     const previousFetch = globalThis.fetch;
     let providerCalls = 0;
     try {
-      globalThis.fetch = async () => {
+      globalThis.fetch = fetchStub(async () => {
         providerCalls++;
         return new Response("unexpected", { status: 500 });
-      };
+      });
       const started = await startedSignIn();
       const response = await callback(callbackRequest({ state: started.state, nonce: started.nonce, error: "access_denied" }));
       expect(new URL(response.headers.get("location") ?? "https://invalid.test").searchParams.get("error")).toBe("denied");
@@ -500,10 +503,10 @@ describe("Hack Club Auth callback route", () => {
     const sentinels = ["test-client-secret-value", "fake-access-token", "fake-auth-code"];
     try {
       console.warn = (...args: unknown[]) => logged.push(args.map(String).join(" "));
-      globalThis.fetch = async () => new Response(
+      globalThis.fetch = fetchStub(async () => new Response(
         `${sentinels[0]} ${sentinels[1]} ${sentinels[2]}`,
         { status: 400 },
-      );
+      ));
       const started = await startedSignIn();
       const response = await callback(callbackRequest({
         state: started.state,
@@ -526,13 +529,13 @@ describe("Hack Club Auth callback route", () => {
   test("userinfo failures return a fixed error without exposing the access token or provider body", async () => {
     const previousFetch = globalThis.fetch;
     try {
-      globalThis.fetch = async (input) => {
+      globalThis.fetch = fetchStub(async (input) => {
         const url = new URL(String(input));
         if (url.pathname === "/oauth/token") {
           return new Response(JSON.stringify({ access_token: "fake-access-token" }), { status: 200 });
         }
         return new Response("fake-access-token provider detail", { status: 503 });
-      };
+      });
       const started = await startedSignIn();
       const response = await callback(callbackRequest({
         state: started.state,
@@ -556,9 +559,9 @@ describe("Hack Club Auth callback route", () => {
     const sentinels = ["test-client-secret-value", "fake-access-token", "fake-auth-code"];
     try {
       console.warn = (...args: unknown[]) => logged.push(args.map(String).join(" "));
-      globalThis.fetch = async () => {
+      globalThis.fetch = fetchStub(async () => {
         throw new Error(sentinels.join(" "));
-      };
+      });
       const started = await startedSignIn();
       const response = await callback(callbackRequest({
         state: started.state,
@@ -582,10 +585,10 @@ describe("Hack Club Auth callback route", () => {
     const previousFetch = globalThis.fetch;
     let providerCalls = 0;
     try {
-      globalThis.fetch = async () => {
+      globalThis.fetch = fetchStub(async () => {
         providerCalls++;
         return new Response("unexpected", { status: 500 });
-      };
+      });
       const expiredState = "expired-state";
       const expiredNonce = "expired-nonce";
       attempts.set(sha256(expiredState), {

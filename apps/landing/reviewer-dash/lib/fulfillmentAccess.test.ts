@@ -5,9 +5,9 @@ import type { FulfillmentViewer } from "./fulfillmentAccess";
 const viewer = (slackId: string, isOwner = false): FulfillmentViewer => ({ isOwner, session: { slackId } });
 
 describe("isOwnOrder", () => {
-  test("matches the buyer's handle and ignores the owner flag", () => {
+  test("only an owner may work their own order", () => {
     expect(isOwnOrder({ player_slack: "buyer" }, "buyer")).toBe(true);
-    expect(isOwnOrder({ player_slack: "buyer" }, "buyer", true)).toBe(true);
+    expect(isOwnOrder({ player_slack: "buyer" }, "buyer", true)).toBe(false);
     expect(isOwnOrder({ player_slack: "buyer" }, "someone")).toBe(false);
   });
 
@@ -24,8 +24,9 @@ describe("canReassignOrder", () => {
     expect(canReassignOrder(other, viewer("boss", true))).toBe(true);
   });
 
-  test("an owner may not take over their own order, even when someone else claimed it", () => {
-    expect(canReassignOrder(other, viewer("buyer", true))).toBe(false);
+  test("an owner may take over their own order, but a fulfiller may not", () => {
+    expect(canReassignOrder(other, viewer("buyer", true))).toBe(true);
+    expect(canReassignOrder(other, viewer("buyer"))).toBe(false);
   });
 
   test("refuses non-owners and orders that are not open", () => {
@@ -43,8 +44,10 @@ describe("canPackOrder", () => {
     expect(canPackOrder(claimed, viewer("filler"))).toBe(true);
   });
 
-  test("an owner who claimed their own order may not pack it", () => {
-    expect(canPackOrder({ ...claimed, claimed_by_slack: "buyer" }, viewer("buyer", true))).toBe(false);
+  test("an owner may pack their own claimed order, but a fulfiller may not", () => {
+    const ownClaim = { ...claimed, claimed_by_slack: "buyer" };
+    expect(canPackOrder(ownClaim, viewer("buyer", true))).toBe(true);
+    expect(canPackOrder(ownClaim, viewer("buyer"))).toBe(false);
   });
 
   test("nobody else may pack, and not before it is claimed", () => {

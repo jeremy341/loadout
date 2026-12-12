@@ -16,6 +16,7 @@ let voterId = "";
 let databaseConnected = false;
 const sortIdeaIds: string[] = [];
 const createdIdeaIds: string[] = [];
+const createdIdeaTitles: string[] = [];
 const database = new Client({ connectionString: process.env.DATABASE_URL });
 
 async function voteCount(): Promise<number> {
@@ -93,6 +94,10 @@ test.afterEach(async () => {
     await database.query('DELETE FROM "Idea" WHERE "id" = ANY($1::text[])', [createdIdeaIds]);
     createdIdeaIds.length = 0;
   }
+  if (createdIdeaTitles.length) {
+    await database.query('DELETE FROM "Idea" WHERE "authorId" = $1 AND "title" = ANY($2::text[])', [voterId, createdIdeaTitles]);
+    createdIdeaTitles.length = 0;
+  }
 });
 
 test.afterAll(async () => {
@@ -148,6 +153,7 @@ test("builders can add, change and remove one vote, and cannot vote on their own
   await expect(ownRow.getByRole("button", { name: /vote:/i })).toHaveCount(0);
   await expect(ownRow.locator(".pf-id-tally")).toHaveText("0 up · 0 down");
   await ownRow.getByRole("link", { name: ideaTitle }).click();
+  await expect(page.locator(".pf-id-detail")).toBeVisible();
   await expect(page.getByRole("button", { name: /vote:/i })).toHaveCount(0);
 
   await setRole(page, "owner");
@@ -183,6 +189,7 @@ test("builders can add, change and remove one vote, and cannot vote on their own
   expect(await voteCount()).toBe(0);
 
   await row.getByRole("link", { name: ideaTitle }).click();
+  await expect(page.locator(".pf-id-detail")).toBeVisible();
   const detailUp = page.getByRole("button", { name: `Upvote: ${ideaTitle}` });
   const detailDown = page.getByRole("button", { name: `Downvote: ${ideaTitle}` });
   const detailTarget = await detailUp.boundingBox();
@@ -218,7 +225,7 @@ test("Share idea opens a modal that keeps its draft and shares an idea", async (
     [voterId, "open"],
   );
   const openCount = Number(rows[0]?.count ?? 0);
-  test.skip(openCount >= 5, "The local owner account already has five open ideas.");
+  expect(openCount).toBeLessThan(5);
 
   await page.goto("/dashboard/ideas");
   const titleBox = page.getByRole("textbox", { name: "Title", exact: true });
@@ -242,6 +249,7 @@ test("Share idea opens a modal that keeps its draft and shares an idea", async (
   await opener.click();
   await expect(titleBox).toHaveValue(title);
   await expect(bodyBox).toHaveValue(body);
+  createdIdeaTitles.push(title);
   await dialog.getByRole("button", { name: "Share idea", exact: true }).click();
   await expect(dialog).toBeHidden({ timeout: 15000 });
 
@@ -257,7 +265,7 @@ test("the share form stops at the caps and says so without moving", async ({ pag
   await expect(page.getByRole("heading", { level: 1, name: "Ideas" })).toBeVisible({ timeout: 30000 });
   await page.getByRole("button", { name: "Share idea", exact: true }).click();
   const titleBox = page.getByRole("textbox", { name: "Title", exact: true });
-  test.skip((await titleBox.count()) === 0, "The local owner account already has five open ideas.");
+  await expect(titleBox).toBeVisible();
 
   const counter = page.locator(".pf-id-compose .pf-id-counter").first();
   const before = (await counter.boundingBox())?.height;

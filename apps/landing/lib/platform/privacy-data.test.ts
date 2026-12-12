@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { dataExportAudit, EXPORT_JOURNAL_FIELDS, EXPORT_PROJECT_FIELDS } from "./privacy-data";
+import { exportedFormSubmission } from "./privacy";
 
 // buildExport needs the database, so check that the successful-build path is wired to the audit helper in its source.
 test("a successful export writes an export_downloaded audit row", async () => {
@@ -21,9 +22,16 @@ test("the export reads the bot's data by the person's Slack id and puts it in th
 });
 
 describe("EXPORT_PROJECT_FIELDS", () => {
-  test("a builder's own project export never carries a reviewer note", () => {
+  test("includes builder record fields without exposing reviewer-only notes or fit decisions", () => {
     expect(Object.keys(EXPORT_PROJECT_FIELDS)).not.toContain("reviewNote");
     expect(Object.keys(EXPORT_PROJECT_FIELDS)).toContain("changeNote");
+    expect(Object.keys(EXPORT_PROJECT_FIELDS)).toContain("capabilityStatement");
+    expect(Object.keys(EXPORT_PROJECT_FIELDS)).toContain("openSourceLicense");
+    expect(Object.keys(EXPORT_PROJECT_FIELDS)).toContain("researchMode");
+    expect(Object.keys(EXPORT_PROJECT_FIELDS)).toContain("aiUseCategories");
+    expect(Object.keys(EXPORT_PROJECT_FIELDS)).toContain("aiEstimatedPercent");
+    expect(Object.keys(EXPORT_PROJECT_FIELDS)).toContain("aiGeneratedDescription");
+    expect(Object.keys(EXPORT_PROJECT_FIELDS)).not.toContain("fitGateOutcome");
   });
 });
 
@@ -41,6 +49,31 @@ test("a builder's export includes their Custom Order requests and quote history"
   expect(text).toContain("country: true");
   expect(text).toContain("deliveryTerms: true");
   expect(text).not.toContain("createdById: true");
+});
+
+test("a builder's export includes their own form submissions and answers", async () => {
+  const text = await Bun.file(new URL("./privacy-data.ts", import.meta.url)).text();
+  expect(text).toContain("db().formSubmission.findMany(");
+  expect(text).toContain("where: { personId }");
+  expect(text).toContain("exportedFormSubmission");
+  expect(text).toContain("formSubmissions,");
+});
+
+test("a form answer export omits staff-only review fields", () => {
+  const submittedAt = new Date("2026-12-09T12:00:00.000Z");
+  expect(exportedFormSubmission({
+    formId: "reviewer",
+    data: {
+      answers: { why: "I want to help." },
+      status: "accepted",
+      decided_by: "staff-person-id",
+      decision_note: "Staff-only note",
+      interesting_by: "staff-person-id",
+      slack_id: "U123",
+      name: "Builder",
+    },
+    createdAt: submittedAt,
+  })).toEqual({ formKey: "reviewer", answers: { why: "I want to help." }, status: "accepted", submittedAt });
 });
 
 describe("dataExportAudit", () => {

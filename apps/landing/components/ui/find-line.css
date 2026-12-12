@@ -16,4 +16,7 @@
 .pf .ui-find-saved-text { white-space: nowrap; }
 .pf .ui-find-saved-count { font-family: var(--pf-font-mono); font-variant-numeric: tabular-nums; }
 
+/* A hint takes its own line inside the search field, under the box. The other controls then line up with the box, not the hint. */
+.pf .ui-find-row:has(.ui-find-hint) { align-items: flex-start; }
+.pf .ui-find-hint { flex: 1 1 100%; margin: 0; color: var(--pf-mut); font-size: var(--pf-text-14); line-height: 1.4; }
 .pf .ui-find-count { margin: 0; color: var(--pf-mut); font-family: var(--pf-font-mono); font-size: var(--pf-text-14); line-height: 1.4; font-variant-numeric: tabular-nums; }

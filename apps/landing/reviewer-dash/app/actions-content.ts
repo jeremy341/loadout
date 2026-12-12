@@ -1,8 +1,7 @@
 "use server";
 // The Content group's server actions (shop, item details, events, forms, Show & Tell, community goals). Same names and call
-// shapes as Pixl's app/actions.ts. Each checks the owner role, runs Pixl's input rules, and changes only the in-memory sample
-// store (../lib/sample/content-data.ts), which is empty again when the server restarts. No Slack, image upload or other service
-// is called. The layout says "Sample data. Nothing was saved." once on every page. Re-exported from ./actions.ts.
+// shapes as Pixl's app/actions.ts. Sample-only edits stay in the in-memory store; events, forms, and Community Goals use the
+// real database where their pages promise a saved change. No Slack, image upload or other service is called. Re-exported from ./actions.ts.
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requirePage } from "../lib/guard";
@@ -10,15 +9,20 @@ import { MAX_ORE_PRICE, parseOrePrice } from "../lib/amounts";
 import { serializeGroups } from "../lib/shopOptions";
 import type { FormState } from "@/lib/platform/actions";
 import { databaseConfigured } from "@/lib/platform/db";
-import { sampleActionRefusal } from "../lib/sample/availability";
 import { readViewer } from "@/lib/platform/session";
 import {
+  checkCommunityGoalDraft,
+  createDbCommunityGoal,
   createDbEvent,
   decideDbSubmission,
+  deleteDbCommunityGoal,
   deleteDbEvent,
+  FORM_QUESTIONS_MAX,
   saveDbFormConfig,
   setDbSubmissionInterest,
   stopDbEvent,
+  updateDbCommunityGoal,
+  type CommunityGoalDraft,
 } from "@/lib/platform/content-data";
 import {
   content,
@@ -391,8 +395,6 @@ export async function deleteEvent(formData: FormData): Promise<void> {
 
 // ---- Forms ----
 
-const FORM_QUESTIONS_MAX = 30;
-
 type QuestionCheck = { ok: true; questions: { key: string; label: string }[] } | { ok: false; message: string };
 
 // Rows left completely blank are the editor's spare rows and are dropped. A row with only one half filled, a repeated key or
@@ -569,87 +571,99 @@ export async function removeShowNTellEntry(formData: FormData): Promise<void> {
   refresh();
 }
 
-// ---- Community goals (vault levels) ----
-
-function parseRewards(raw: string): { label: string }[] {
-  return String(raw ?? "")
-    .split("\n")
-    .map((l) => l.trim())
-    .filter(Boolean)
-    .slice(0, 8)
-    .map((l) => ({ label: l.slice(0, 80) }));
-}
+// ---- Community Goals ----
 
 const goalsError = (message: string): never => redirect(`/community-goals?error=${encodeURIComponent(message)}`);
-const refuseProductionGoalWrite = (): void => {
-  const message = sampleActionRefusal();
-  if (message) goalsError(message);
-};
 
-export async function addVaultLevel(formData: FormData): Promise<void> {
-  await requirePage("owner");
-  refuseProductionGoalWrite();
-  const level = num(formData, "level");
-  const title = text(formData, "title", 80);
-  if (!level || !title) goalsError("A level needs a number and a title.");
-  if (content.vault.some((l) => l.level === level)) goalsError("That level number is already used.");
-  content.vault.push({
-    id: nextContentId(),
-    level,
-    energy_required: num(formData, "energy_required"),
-    title,
-    blurb: text(formData, "blurb", 400),
-    rewards: parseRewards(String(formData.get("rewards") ?? "")),
-    position: Number(formData.get("position") ?? level) || level,
-    active: true,
-    unlocked_at: null,
-  });
+function goalTextField(formData: FormData, key: string): string {
+  const value = formData.get(key);
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function goalIntegerField(formData: FormData, key: string): number {
+  const raw = goalTextField(formData, key);
+  return /^-?\d+$/.test(raw) ? Number(raw) : Number.NaN;
+}
+
+function goalDateField(formData: FormData, key: string): Date | null {
+  const raw = goalTextField(formData, key);
+  if (!raw) return null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return new Date(Number.NaN);
+  const date = new Date(`${raw}T00:00:00.000Z`);
+  return Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== raw ? new Date(Number.NaN) : date;
+}
+
+function communityGoalDraft(formData: FormData): CommunityGoalDraft {
+  return {
+    key: goalTextField(formData, "key"),
+    title: goalTextField(formData, "title"),
+    body: goalTextField(formData, "body"),
+    current: goalIntegerField(formData, "current"),
+    target: goalIntegerField(formData, "target"),
+    endsAt: goalDateField(formData, "endsAt"),
+    closedAt: goalDateField(formData, "closedAt"),
+  };
+}
+
+function validCommunityGoalDraft(formData: FormData): CommunityGoalDraft {
+  const draft = communityGoalDraft(formData);
+  const check = checkCommunityGoalDraft(draft);
+  if (!check.ok) goalsError(check.reason);
+  return draft;
+}
+
+function goalWriteMessage(error: unknown): string {
+  const message = error instanceof Error ? error.message : "";
+  if (message === "That goal key is already in use." || message.startsWith("That Community Goal does not exist.")) return message;
+  return "The goal could not be saved. Check the fields and try again.";
+}
+
+function requireGoalDatabase(): void {
+  if (!databaseConfigured()) goalsError("The database is not connected, so nothing was saved.");
+}
+
+function requiredGoalId(formData: FormData): string {
+  const id = goalTextField(formData, "id");
+  if (!id || id.length > 128) goalsError("Choose a Community Goal.");
+  return id;
+}
+
+export async function createCommunityGoal(formData: FormData): Promise<void> {
+  const access = await requirePage("owner");
+  requireGoalDatabase();
+  const input = validCommunityGoalDraft(formData);
+  try {
+    await createDbCommunityGoal(input, access.session.personId);
+  } catch (error) {
+    goalsError(goalWriteMessage(error));
+  }
   refresh();
   redirect("/community-goals?saved=1");
 }
 
-export async function updateVaultLevel(formData: FormData): Promise<void> {
-  await requirePage("owner");
-  refuseProductionGoalWrite();
-  const row = content.vault.find((l) => l.id === num(formData, "id"));
-  if (!row) return;
-  Object.assign(row, {
-    level: num(formData, "level"),
-    energy_required: num(formData, "energy_required"),
-    title: text(formData, "title", 80),
-    blurb: text(formData, "blurb", 400),
-    position: num(formData, "position"),
-    rewards: parseRewards(String(formData.get("rewards") ?? "")),
-  });
+export async function updateCommunityGoal(formData: FormData): Promise<void> {
+  const access = await requirePage("owner");
+  requireGoalDatabase();
+  const id = requiredGoalId(formData);
+  const input = validCommunityGoalDraft(formData);
+  try {
+    await updateDbCommunityGoal(id, input, access.session.personId);
+  } catch (error) {
+    goalsError(goalWriteMessage(error));
+  }
   refresh();
   redirect("/community-goals?saved=1");
 }
 
-export async function toggleVaultLevel(formData: FormData): Promise<void> {
-  await requirePage("owner");
-  refuseProductionGoalWrite();
-  const row = content.vault.find((l) => l.id === num(formData, "id"));
-  if (row) row.active = formData.get("active") === "1";
-  refresh();
-}
-
-export async function closeVaultLevel(formData: FormData): Promise<void> {
-  await requirePage("owner");
-  refuseProductionGoalWrite();
-  const row = content.vault.find((l) => l.id === num(formData, "id"));
-  if (!row || row.unlocked_at) goalsError("That goal is already closed.");
-  else row.unlocked_at = new Date().toISOString();
-  refresh();
-  redirect("/community-goals?saved=1");
-}
-
-export async function deleteVaultLevel(formData: FormData): Promise<void> {
-  await requirePage("owner");
-  refuseProductionGoalWrite();
-  const id = num(formData, "id");
-  const row = content.vault.find((l) => l.id === id);
-  if (row?.unlocked_at) goalsError("A closed chapter can't be deleted.");
-  content.vault = content.vault.filter((l) => l.id !== id);
+export async function deleteCommunityGoal(formData: FormData): Promise<void> {
+  const access = await requirePage("owner");
+  requireGoalDatabase();
+  const id = requiredGoalId(formData);
+  try {
+    await deleteDbCommunityGoal(id, access.session.personId);
+  } catch (error) {
+    goalsError(goalWriteMessage(error));
+  }
   refresh();
   redirect("/community-goals?saved=1");
 }

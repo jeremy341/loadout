@@ -450,7 +450,7 @@ export function canSeeDetails(order: FulfilmentOrder, viewer: FulfilmentViewer):
 export const canViewLabel = canSeeDetails;
 
 export function isOwnOrderFor(order: FulfilmentOrder, viewer: FulfilmentViewer): boolean {
-  return isOwnOrder(ownershipFor(order, viewer), viewer.personId);
+  return isOwnOrder(ownershipFor(order, viewer), viewer.personId, viewer.isOwner);
 }
 
 export type ClaimState = "unclaimed" | "mine" | "others";
@@ -476,7 +476,7 @@ export function buyerDetailsFor(order: FulfilmentOrder): BuyerDetails {
 // ---- Actions ----
 
 // Pixl's visibleOrderActions, with the Slack contact button left out. Reassigning, cancelling with a refund and the final
-// "delivered" stay owner-only; a fulfiller works only the orders they claimed and never their own.
+// "delivered" stays owner-only; only an owner may fulfil their own order.
 export type OrderActionContext = { status: FulfilmentStatus; flagged: boolean; mine: boolean; ownOrder: boolean; canManage: boolean };
 export type VisibleOrderActions = { primary: boolean; flag: boolean; edit: boolean; any: boolean };
 
@@ -495,7 +495,7 @@ export function visibleOrderActions(context: OrderActionContext): VisibleOrderAc
 
 export type PrimaryAction = "claim" | "own" | "pack" | "ship" | "deliver" | "reassign" | "none";
 
-// The one main button for the order's stage. Claiming a new order is refused for a fulfiller's own order.
+// The one main button for the order's stage. Only an owner sees a claim action for their own order.
 export function primaryAction(context: OrderActionContext): PrimaryAction {
   if (isClosed(context.status)) return "none";
   if (context.status === "shipped") return context.canManage ? "deliver" : "none";

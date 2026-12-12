@@ -1,13 +1,22 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { createProjectViaWizard, openProjectTab, type WizardTrack } from "./new-project-helper";
+import { removeOwnedTestProjects } from "./test-data";
 
 // The own projects page, laid out after Stasis: header, stage and track rows as plain links, a grid with the dashed New project
 // tile first, cards that are one link each. Local development opens as the builder test account. Every project made here is
 // made through the wizard and deleted through the project page, so no rows are left behind.
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+const createdTestProjects: string[] = [];
+
+test.afterEach(async () => {
+  const titles = [...createdTestProjects];
+  await removeOwnedTestProjects(titles);
+  createdTestProjects.length = 0;
+});
 
 async function makeProject(page: Page, name: string, track: WizardTrack) {
+  createdTestProjects.push(name);
   await createProjectViaWizard(page, name, { track });
   await page.goto("/dashboard/projects");
   await expect(page.getByRole("link", { name: new RegExp(name) })).toBeVisible({ timeout: 30000 });
@@ -37,7 +46,7 @@ test("the dashed New project tile is the last tile and the card follows the Stas
     await expect(card.locator(".ui-status")).toHaveText("Draft");
     await expect(card.locator(".pf-sg-track")).toHaveText("Hardware");
     await expect(card.locator(".pf-sp-tag")).toHaveCount(0);
-    await expect(card.locator(".pf-sg-hours")).toHaveText("0.0h");
+    await expect(card.locator(".pf-sg-hours")).toHaveText("0 M");
     await expect(card).toHaveAccessibleDescription("0 H approved, 0 H pending");
     await expect(card).not.toContainText("H logged");
     // The Next up box and the four track levels are gone from this page.
@@ -86,11 +95,12 @@ for (const [width, height] of [
 }
 
 // A builder with no projects sees one calm empty state with one action, and no grid or tile.
-test("the empty Projects state is one EmptyState with one action", async ({ page }) => {
+test("the empty Projects state is one EmptyState with one action", async ({ page, baseURL }) => {
+  await page.context().addCookies([{ name: "loadout_preview_role", value: "none", url: baseURL ?? "http://localhost:3001" }]);
   await page.goto("/dashboard/projects");
   await expect(page.getByRole("heading", { level: 1, name: "Projects" })).toBeVisible({ timeout: 30000 });
   const tile = page.locator(".pf-sg-grid");
-  if ((await tile.count()) > 0) test.skip(true, "this test account already has projects");
+  await expect(tile).toHaveCount(0);
   await expect(page.getByTestId("new-project")).toHaveCount(1);
   await expect(page.getByRole("link", { name: "Start a project" })).toHaveAttribute("href", "/dashboard/projects/new");
   await expect(page.locator(".pf-art")).toHaveAttribute("aria-hidden", "true");

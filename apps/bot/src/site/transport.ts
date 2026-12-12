@@ -25,7 +25,7 @@ export type Transport = {
   // "not found". With a readBody the lookup is a retried POST.
   lookup<T>(path: string, query: Query | undefined, key: string, readBody?: unknown): Promise<T | null>;
   // Lists must be arrays. A non-array reply is a contract break, so it fails loudly instead of looking empty.
-  list<T>(path: string, key: string, query?: Query): Promise<T[]>;
+  list<T>(path: string, key: string, query?: Query, options?: { safeToRetry?: boolean }): Promise<T[]>;
   // Pulls one named field out of an answer, failing loudly when it is missing.
   field<T>(value: unknown, key: string): T;
 };
@@ -114,8 +114,8 @@ function buildUrl(root: string, path: string, query?: Query): string {
   return `${root}${path}${qs ? `?${qs}` : ""}`;
 }
 
-async function call<T>(settings: Settings, method: Method, path: string, opts: { query?: Query; body?: unknown } = {}): Promise<T> {
-  const sent = await send(settings, { method, url: buildUrl(settings.root, path, opts.query), body: opts.body });
+async function call<T>(settings: Settings, method: Method, path: string, opts: { query?: Query; body?: unknown; safeToRetry?: boolean } = {}): Promise<T> {
+  const sent = await send(settings, { method, url: buildUrl(settings.root, path, opts.query), body: opts.body }, opts.safeToRetry ?? method === "GET");
   checkStatus(sent);
   if (sent.text.trim() === "") return undefined as T;
   return parseBody<T>(sent);
@@ -149,8 +149,8 @@ export function createTransport(options: TransportOptions): Transport {
   return {
     call: (method, path, opts) => call(settings, method, path, opts),
     lookup: (path, query, key, readBody) => lookup(settings, buildUrl(settings.root, path, query), key, readBody),
-    list: async <T>(path: string, key: string, query?: Query) => {
-      const value = field<unknown>(await call<unknown>(settings, "GET", path, { query }), key);
+    list: async <T>(path: string, key: string, query?: Query, callOptions?: { safeToRetry?: boolean }) => {
+      const value = field<unknown>(await call<unknown>(settings, "GET", path, { query, safeToRetry: callOptions?.safeToRetry }), key);
       if (!Array.isArray(value)) throw new SiteError("bad_response", 200);
       return value as T[];
     },

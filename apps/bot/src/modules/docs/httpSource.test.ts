@@ -3,6 +3,11 @@ import { createHttpDocsSource } from "./httpSource";
 
 const logger = { debug() {}, info() {}, warn() {}, error() {} };
 
+// A fetch stand-in. Bun's typeof fetch also has preconnect, which these mocks never call.
+function fetchMock(impl: () => Promise<Response>): typeof fetch {
+  return Object.assign(impl, { preconnect: () => {} });
+}
+
 describe("HTTP Docs source", () => {
   test("turns published Docs pages into sections and caches them", async () => {
     let calls = 0;
@@ -29,10 +34,10 @@ describe("HTTP Docs source", () => {
   });
   test("fails closed on timeout, oversize, bad status and offline", async () => {
     const responses = [
-      (async () => { throw new DOMException("timeout", "TimeoutError"); }) as typeof fetch,
-      (async () => { throw new Error("offline"); }) as typeof fetch,
-      ((async () => new Response("x".repeat(32))) as typeof fetch),
-      ((async () => new Response("unavailable", { status: 503 })) as typeof fetch),
+      fetchMock(async () => { throw new DOMException("timeout", "TimeoutError"); }),
+      fetchMock(async () => { throw new Error("offline"); }),
+      fetchMock(async () => new Response("x".repeat(32))),
+      fetchMock(async () => new Response("unavailable", { status: 503 })),
     ];
     for (const fetch of responses) {
       const docs = createHttpDocsSource({ baseUrl: "https://site.test", fetch, log: logger, maxBytes: 16, timeoutMs: 1 });

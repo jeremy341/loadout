@@ -11,6 +11,7 @@ import { normalizeStatus } from "@/lib/platform/profile";
 import { fetchGithubReadme } from "@/lib/platform/readme-source";
 import { requireViewer } from "@/lib/platform/session";
 import { checkShip, firstTriggerBlocker, needsChangeNote } from "@/lib/platform/ship-gate";
+import { AI_USE_CATEGORIES, type AiUseCategory } from "@/lib/platform/project-record";
 import { uploadsEnabled } from "@/lib/platform/uploads";
 
 export const metadata: Metadata = { title: "Ship - LOADOUT" };
@@ -34,6 +35,8 @@ export default async function ShipPage({ params }: { params: Promise<{ id: strin
     priorApprovedMinutes: project.approvedMinutes,
     readmeText: await fetchGithubReadme(project.repoUrl),
   });
+  const knownAiUses = new Set<string>(AI_USE_CATEGORIES);
+  const aiUseCategories = project.aiUseCategories.filter((value): value is AiUseCategory => knownAiUses.has(value));
   const back = `/dashboard/projects/${project.id}?tab=ship`;
 
   return (
@@ -49,6 +52,11 @@ export default async function ShipPage({ params }: { params: Promise<{ id: strin
         projectId={project.id}
         projectTitle={project.title}
         track={project.track}
+        capabilityStatement={project.capabilityStatement}
+        researchMode={project.researchMode}
+        aiUseCategories={aiUseCategories}
+        aiEstimatedPercent={project.aiEstimatedPercent}
+        aiGeneratedDescription={project.aiGeneratedDescription}
         doneHref={back}
         status={status}
         items={ship.items}

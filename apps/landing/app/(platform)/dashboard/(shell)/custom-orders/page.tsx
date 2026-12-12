@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { OrePrice } from "@/app/_components/platform/ShopCard";
 import { CustomOrderRequestForm } from "@/app/_components/platform/custom-orders/RequestForm";
 import "@/app/_components/platform/custom-orders/custom-orders.css";
 import { Button } from "@/components/ui/Button";
@@ -8,7 +9,6 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { canSubmitCustomOrder, CUSTOM_ORDERS_CLOSED_NOTICE, customOrdersEnabled } from "@/lib/platform/custom-orders";
 import { customOrderEligibilityForPerson, listCustomOrdersForParticipant } from "@/lib/platform/custom-orders-data";
-import { formatOre } from "@/lib/platform/ledger";
 import { requireViewer } from "@/lib/platform/session";
 
 export const metadata: Metadata = { title: "Custom Orders - LOADOUT" };
@@ -49,7 +49,7 @@ export default async function CustomOrdersPage() {
       <section aria-labelledby="my-custom-orders">
         <h2 id="my-custom-orders" className="pf-z-heading">Your requests</h2>
         {orders.length === 0 ? (
-          <EmptyState>No Custom Orders yet.</EmptyState>
+          <EmptyState icon="parcel">No Custom Orders yet.</EmptyState>
         ) : (
           <ul className="pf-co-list">
             {orders.map((order) => (
@@ -60,8 +60,12 @@ export default async function CustomOrdersPage() {
                     <span className="pf-co-status">{labels[order.status] ?? "Request status"}</span>
                   </span>
                   <span className="pf-co-muted">Country: {order.country ?? "Removed"}</span>
-                  {order.currentQuote ? <span>Current quote: {formatOre(order.currentQuote.priceWithoutRequisitionOre)}</span> : null}
-                  <span className="pf-co-muted">Updated {order.updatedAt.toISOString().slice(0, 10)}</span>
+                  {order.currentQuote ? (
+                    <span className="pf-co-record-quote">
+                      Current quote <OrePrice base={order.currentQuote.priceWithoutRequisitionOre} final={order.currentQuote.priceWithoutRequisitionOre} />
+                    </span>
+                  ) : null}
+                  <span className="pf-co-muted pf-co-num">Updated {order.updatedAt.toISOString().slice(0, 10)}</span>
                 </Link>
               </li>
             ))}

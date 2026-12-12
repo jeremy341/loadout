@@ -2,57 +2,80 @@ import { ReviewSettingsHeader } from "../ReviewSettingsHeader";
 import { QueuePagination } from "../(tabs)/QueuePagination";
 import { paginate, type Query } from "../(tabs)/queue-view";
 import { requirePage } from "@/reviewer-dash/lib/guard";
-import { shipById } from "@/lib/platform/review";
-import { MIN_JUSTIFICATION } from "@/lib/reviewer/desk/records-age";
-import { AGE_EXCEPTIONS } from "@/lib/reviewer/desk/records-fixtures";
-import { reviewerSamplesOn } from "@/reviewer-dash/lib/sample/availability";
-import NotAvailableYet from "@/reviewer-dash/app/_ui/NotAvailableYet";
-import DataNote from "@/reviewer-dash/app/_ui/DataNote";
-import { Button, Card, CardHeader, EmptyState, Mono, TextLink, Table } from "@/reviewer-dash/app/_ui/ui";
+import { listAgeExceptions } from "@/lib/platform/records-data";
+import { MAX_JUSTIFICATION, MIN_JUSTIFICATION } from "@/lib/reviewer/desk/records-age";
+import { ActionButton, Card, CardHeader, EmptyState, Field, Flash, Input, Mono, Table, Textarea } from "@/reviewer-dash/app/_ui/ui";
+import { addAgeException } from "./actions";
 
 export const metadata = { title: "Age exceptions" };
 export const dynamic = "force-dynamic";
 
+const ERROR_MESSAGES: Record<string, string> = {
+  "invalid-handle": "Enter a handle.",
+  "short-justification": `Write a justification of at least ${MIN_JUSTIFICATION} characters.`,
+  "long-justification": `Keep the justification under ${MAX_JUSTIFICATION} characters.`,
+  "project-id-too-long": "Project IDs can be at most 64 characters.",
+  "unknown-builder": "No builder has that handle.",
+  duplicate: "This handle already has an exception.",
+  "unknown-project": "That project does not exist.",
+  "project-builder-mismatch": "That project belongs to someone else.",
+  failed: "Could not add that age exception. Check the details and try again.",
+};
+
 export default async function ReviewAgeExceptionsPage({ searchParams }: { searchParams: Promise<Query> }) {
   await requirePage("owner");
-  if (!reviewerSamplesOn()) {
-    return (
-      <div className="flex flex-col gap-6">
-        <ReviewSettingsHeader active="age-exceptions" description="Builders kept in the program outside ages 13 to 18, and why. Every exception needs a reason." />
-        <NotAvailableYet>Age exceptions do not have a live database reader yet.</NotAvailableYet>
-      </div>
-    );
-  }
-
-  const pagination = paginate(AGE_EXCEPTIONS, await searchParams);
+  const query = await searchParams;
+  const exceptions = await listAgeExceptions();
+  const pagination = paginate(exceptions, query);
+  const errorCode = typeof query.error === "string" ? query.error : "";
+  const error = ERROR_MESSAGES[errorCode] ?? null;
+  const created = query.created === "1";
   return (
     <div className="flex flex-col gap-6">
-      <ReviewSettingsHeader active="age-exceptions" description="Builders kept in the program outside ages 13 to 18, and why. Every exception needs a reason." />
-      <DataNote kind="sample">These exception records are preview data. Adding exceptions is not connected.</DataNote>
+      <ReviewSettingsHeader active="age-exceptions" description="Builders kept in the program outside ages 13 to 18, and why. Every exception needs a reason." readOnlyNote={false} />
+      {(error || created) && (
+        <div role={error ? "alert" : "status"}>
+          <Flash error={error} ok={created ? "Age exception added." : null} />
+        </div>
+      )}
       <Card padding="flush">
-        <CardHeader title="Age exceptions" icon="important" count={AGE_EXCEPTIONS.length} />
-        {AGE_EXCEPTIONS.length === 0 ? (
+        <CardHeader title="Age exceptions" icon="important" count={exceptions.length} />
+        {exceptions.length === 0 ? (
           <EmptyState title="No age exceptions" icon="checkmark" />
         ) : (
           <Table headers={["Builder", "Ship", "Justification"]}>
             {pagination.rows.map((item) => {
-              const ship = shipById(item.ship);
               return (
                 <tr key={item.id} className="align-top">
                   <td className="whitespace-nowrap font-bold"><Mono>@{item.handle}</Mono></td>
-                  <td className="whitespace-nowrap">{ship ? <TextLink href={`/review/${ship.id.replace(/^sh-/, "")}`}>{ship.title}</TextLink> : item.ship}</td>
+                  <td className="whitespace-nowrap">{item.ship ? <Mono>{item.ship}</Mono> : "—"}</td>
                   <td className="max-w-xl whitespace-normal">{item.justification}</td>
                 </tr>
               );
             })}
           </Table>
         )}
-        <div className="flex flex-wrap items-center gap-3 border-t border-[var(--border)] px-4 py-3">
-          <Button type="button" variant="outline" size="sm" disabled>Add an exception</Button>
-          <span className="hc-caption text-xs">A reason of at least {MIN_JUSTIFICATION} characters is required.</span>
-        </div>
       </Card>
       <QueuePagination pagination={pagination} path="/review/age-exceptions" />
+      <Card>
+        <CardHeader title="Add an exception" icon="plus" />
+        <form action={addAgeException} className="flex flex-col gap-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Field label="Builder handle">
+              <Input name="handle" autoComplete="off" maxLength={33} required />
+            </Field>
+            <Field label="Project ID (optional)" hint="Leave blank when it is not for one specific project.">
+              <Input name="projectId" autoComplete="off" maxLength={64} />
+            </Field>
+          </div>
+          <Field label="Justification" hint={`${MIN_JUSTIFICATION}–${MAX_JUSTIFICATION} characters`}>
+            <Textarea name="justification" minLength={MIN_JUSTIFICATION} maxLength={MAX_JUSTIFICATION} rows={4} required />
+          </Field>
+          <div>
+            <ActionButton variant="outline" pendingLabel="Adding...">Add exception</ActionButton>
+          </div>
+        </form>
+      </Card>
     </div>
   );
 }

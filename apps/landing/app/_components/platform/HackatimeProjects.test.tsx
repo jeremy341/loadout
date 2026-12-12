@@ -38,4 +38,18 @@ describe("Hackatime project connection panel", () => {
     expect(markup).toContain("Refresh projects");
     expect(markup).toContain("Unlink Hackatime");
   });
+
+  test("a failed last check shows no hours or project names, and offers Try again", () => {
+    const markup = renderToStaticMarkup(<HackatimeProjects data={{
+      state: "linked",
+      projects: [{ name: "small-tool", hours: "12.5", mappedProjectTitle: null }],
+      lastError: "provider-error",
+    }} />);
+    expect(markup).toContain("The last check did not get an answer.");
+    expect(markup).toContain("Try again");
+    expect(markup).not.toContain("small-tool");
+    expect(markup).not.toContain("12.5");
+    expect(markup).not.toContain("name=\"hackatimeProjectName\"");
+    expect(markup).toContain("Unlink Hackatime");
+  });
 });

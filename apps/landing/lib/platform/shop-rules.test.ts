@@ -390,7 +390,7 @@ describe("canSave", () => {
 });
 
 describe("canCommit", () => {
-  const base = { fulfillerId: "f1", isFulfiller: true, fulfillerBanned: false, orderPersonId: "b1", orderStatus: "placed", openCommitments: 0 };
+  const base = { fulfillerId: "f1", isFulfiller: true, isOwner: false, fulfillerBanned: false, orderPersonId: "b1", orderStatus: "placed", openCommitments: 0 };
 
   test("a fulfiller can take an open order", () => {
     expect(canCommit(base)).toEqual({ ok: true });
@@ -400,16 +400,21 @@ describe("canCommit", () => {
 
   test("only a fulfiller can take an order", () => {
     expect(canCommit({ ...base, isFulfiller: false }).ok).toBe(false);
+    expect(canCommit({ ...base, isFulfiller: false, isOwner: true }).ok).toBe(false);
   });
 
   test("a banned fulfiller cannot take an order", () => {
     expect(canCommit({ ...base, fulfillerBanned: true }).ok).toBe(false);
   });
 
-  test("a fulfiller cannot commit their own order", () => {
+  test("a non-owner fulfiller cannot commit their own order", () => {
     const result = canCommit({ ...base, fulfillerId: "b1", isFulfiller: true });
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.message).toContain("own order");
+  });
+
+  test("an owner fulfiller may commit their own order", () => {
+    expect(canCommit({ ...base, fulfillerId: "b1", isOwner: true })).toEqual({ ok: true });
   });
 
   test("delivered and cancelled orders cannot be taken", () => {
@@ -494,6 +499,13 @@ describe("orderRowFromDb", () => {
     expect(row.status).toBe("placed");
     expect(row.cancelled).toBe(true);
     expect(row.dates).toEqual({ placed: "2026-11-01" });
+  });
+
+  test("a cancelled order carries the day of its cancel event, and no other order does", () => {
+    const events = [...base.events, { status: "cancelled", at: new Date("2026-11-03T10:00:00Z") }];
+    expect(orderRowFromDb({ ...base, status: "cancelled", events }).cancelledOn).toBe("2026-11-03");
+    expect(orderRowFromDb({ ...base, status: "cancelled" }).cancelledOn).toBeUndefined();
+    expect(orderRowFromDb({ ...base, events }).cancelledOn).toBeUndefined();
   });
 
   test("an unknown stored status reads as placed", () => {

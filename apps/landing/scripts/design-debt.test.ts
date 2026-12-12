@@ -99,7 +99,7 @@ describe("parser", () => {
 describe("baseline handling", () => {
   test("update only lowers", () => {
     const counts = { ...countByRule([]), "raw-colour": 5, breakpoint: 1 };
-    const next = lowerBaseline(counts, { "raw-colour": 3, breakpoint: 4 });
+    const next: Record<string, number> = lowerBaseline(counts, { "raw-colour": 3, breakpoint: 4 });
     expect(next["raw-colour"]).toBe(3);
     expect(next.breakpoint).toBe(1);
   });

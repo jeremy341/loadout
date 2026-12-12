@@ -68,15 +68,16 @@
 .pf .pf-ledger-after, .pf .pf-ledger-uncounted { color: var(--pf-mut); font-size: var(--pf-text-14); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 
 /* Room for columns: what happened, the amount, then the balance after it. */
-@container (min-width: 700px) {
-  .pf .pf-ledger-row { grid-template-columns: auto minmax(0, 1fr) 8.5rem 8.5rem; column-gap: var(--pf-space-4); }
+/* In text widths (46em is 690px at the default size), so enlarged figures get the stacked row, never "+20" over "Ore". */
+@container (min-width: 46em) {
+  .pf .pf-ledger-row { grid-template-columns: auto minmax(0, 1fr) calc(8.5rem * var(--reading-scale, 1)) calc(8.5rem * var(--reading-scale, 1)); column-gap: var(--pf-space-4); }
   .pf .pf-ledger-row > .pf-ledger-stamp { grid-row: 1; }
   .pf .pf-ledger-row > .pf-ledger-what { grid-column: 2; grid-row: 1; }
   .pf .pf-ledger-row > .pf-ledger-sum { grid-column: 3; grid-row: 1; flex-direction: column; align-items: flex-end; text-align: right; }
   .pf .pf-ledger-row > :is(.pf-ledger-after, .pf-ledger-uncounted) { display: flex; flex-direction: column; align-items: flex-end; grid-column: 4; grid-row: 1; text-align: right; }
   .pf .pf-ledger-after span:last-child { color: var(--pf-fg); font-size: var(--pf-text-18); line-height: 1.6; }
 }
-@container (min-width: 900px) {
+@container (min-width: 60em) {
   .pf .pf-ledger-day { grid-template-columns: 10rem minmax(0, 1fr); }
   .pf .pf-ledger-day h3 { padding-top: var(--pf-space-4); }
 }

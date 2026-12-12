@@ -18,10 +18,12 @@ import {
   TRACKS,
 } from "./progress";
 
+const testEnv: Record<string, string | undefined> = process.env;
+
 describe("track progress", () => {
   test("production profile progress is zero and Not started without approved-time rows", () => {
-    const previous = process.env.NODE_ENV;
-    process.env.NODE_ENV = "production";
+    const previous = testEnv.NODE_ENV;
+    testEnv.NODE_ENV = "production";
     try {
       const rows = trackProgress([]);
       expect(rows.map((row) => row.track)).toEqual([...TRACKS]);
@@ -33,8 +35,8 @@ describe("track progress", () => {
         expect(trackStatus(row.level)).toBe("Not started");
       }
     } finally {
-      if (previous === undefined) delete process.env.NODE_ENV;
-      else process.env.NODE_ENV = previous;
+      if (previous === undefined) delete testEnv.NODE_ENV;
+      else testEnv.NODE_ENV = previous;
     }
   });
 
@@ -92,8 +94,11 @@ describe("depth", () => {
     expect(formatDepth(total.approved)).toBe("74 M");
   });
 
-  test("hours are zero until they are recorded, and they add up per account", () => {
-    expect(projectHours("any")).toEqual({ approved: 0, pending: 0 });
+  test("a project's hours come from its approved minutes, and they add up per account", () => {
+    expect(projectHours({ approvedMinutes: 3480 })).toEqual({ approved: 58, pending: 0 });
+    expect(projectHours({ approvedMinutes: 100 })).toEqual({ approved: 1.67, pending: 0 });
+    expect(projectHours({ approvedMinutes: -30 })).toEqual({ approved: 0, pending: 0 });
+    expect(projectHours({ approvedMinutes: Number.NaN })).toEqual({ approved: 0, pending: 0 });
     expect(sumHours([{ approved: 8, pending: 2 }, { approved: 16, pending: 0 }])).toEqual({ approved: 24, pending: 2 });
     expect(sumHours([])).toEqual({ approved: 0, pending: 0 });
   });

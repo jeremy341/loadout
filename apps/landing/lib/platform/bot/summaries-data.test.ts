@@ -8,7 +8,7 @@ let audits: Array<Record<string, unknown>> = [];
 let removed = 2;
 
 const client = {
-  $transaction: async (fn: (tx: typeof client) => Promise<unknown>) => fn(client),
+  $transaction: async (fn: (tx: unknown) => Promise<unknown>) => fn(client),
   botChannelSummary: {
     upsert: async (args: Record<string, unknown>) => {
       calls.push({ op: "upsert", args });

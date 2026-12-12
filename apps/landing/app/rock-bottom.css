@@ -91,7 +91,14 @@
 }
 
 .home .rb-foot { position: absolute; left: 0; right: 0; bottom: 20px; z-index: 1; margin: 0; text-align: center; font-size: 12px; line-height: 1.4; letter-spacing: .12em; text-transform: uppercase; color: var(--mut); }
-.home .rb-foot span { margin-left: 10px; opacity: .8; }
+.home .rb-foot span { display: inline-block; margin-left: 10px; opacity: .8; }
+.home .rb-foot .rb-foot-link { opacity: 1; }
+.home .rb-foot-link i { font-style: normal; opacity: .8; }
+/* Phones: one phrase to a line, with no separator left at the start of a line. */
+@media (max-width: 560px) {
+  .home.rb-page .rb-foot p > span { display: block; margin-left: 0; }
+  .home .rb-foot-link i { display: none; }
+}
 
 @media (max-width: 700px) {
   .home.rb-page { --rb-lamp: 190px; }

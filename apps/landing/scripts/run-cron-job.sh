@@ -13,9 +13,12 @@ case "$job" in
   *) echo "unknown job: $job"; exit 2 ;;
 esac
 
-set -a
-. "$env_file"
-set +a
+# This file is created on the host from the operator's secret environment and is not in the repository. It is read as data, not
+# sourced: see host-env.sh.
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=/dev/null
+. "$here/host-env.sh"
+load_host_env "$(dirname "$here")" "$env_file" || exit 2
 
 if [ -z "${CRON_SECRET:-}" ]; then
   echo "CRON_SECRET is not set in $env_file; the cron endpoint refuses every request"

@@ -2,6 +2,8 @@ import AxeBuilder from "@axe-core/playwright";
 import { createProjectViaWizard, openProjectTab, saveProjectSettings } from "./new-project-helper";
 import { expect, test, type Page } from "@playwright/test";
 import { seedApprovedHours } from "./approved-hours";
+import { removeOwnedTestProjects } from "./test-data";
+import { randomUUID } from "node:crypto";
 
 // M1 participant platform. Local development opens without sign-in as the builder test account; the server reads
 // LOADOUT_PREVIEW_ROLE from .env.local. The staff, reviewer and admin pages are NOT part of this site: they live on the
@@ -37,14 +39,21 @@ const NEEDS_APPROVED_HOURS = [
   "a Shop item shows how its price is worked out and nothing to buy, and an unknown item is a 404",
 ];
 let removeApprovedHours: (() => Promise<void>) | null = null;
+const createdTestProjects: string[] = [];
 
 test.beforeEach(async () => {
   if (NEEDS_APPROVED_HOURS.includes(test.info().title)) removeApprovedHours = await seedApprovedHours();
 });
 
 test.afterEach(async () => {
-  await removeApprovedHours?.();
-  removeApprovedHours = null;
+  try {
+    await removeApprovedHours?.();
+  } finally {
+    removeApprovedHours = null;
+    const titles = [...createdTestProjects];
+    await removeOwnedTestProjects(titles);
+    createdTestProjects.length = 0;
+  }
 });
 
 async function setTheme(page: Page, width: number, height: number, scheme: (typeof SCHEMES)[number]) {
@@ -393,7 +402,9 @@ async function openFirstProject(page: Page) {
   await expect(page.getByRole("heading", { level: 1, name: "Projects" })).toBeVisible({ timeout: 30000 });
   const cards = page.locator("a.pf-sg-card");
   if ((await cards.count()) === 0) {
-    await createProjectViaWizard(page, "Axe check project");
+    const name = `Axe check project ${randomUUID()}`;
+    createdTestProjects.push(name);
+    await createProjectViaWizard(page, name);
     await page.goto("/dashboard/projects");
     await expect(cards.first()).toBeVisible({ timeout: 30000 });
   }
@@ -424,6 +435,7 @@ test("a builder can edit a project and then delete it", async ({ page }) => {
   const first = `Edit check ${stamp}`;
   const renamed = `Edited ${stamp}`;
 
+  createdTestProjects.push(first, renamed);
   await createProjectViaWizard(page, first);
 
   // Edit in the Settings tab: new name, a description and the Tools track. There is no Edit project dialog any more.

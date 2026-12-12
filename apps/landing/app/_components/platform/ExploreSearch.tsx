@@ -28,6 +28,7 @@ export function ExploreSearch({ q, track, saved, savedCount }: Readonly<{ q: str
   const [pending, startTransition] = useTransition();
   // The picked track shows at once, and typing while that address loads keeps it.
   const [shownTrack, setShownTrack] = useOptimistic(track);
+  const normalizedValue = value.trim().replace(/\s+/g, " ");
 
   // An address change that did not come from this field.
   useEffect(() => {
@@ -38,15 +39,14 @@ export function ExploreSearch({ q, track, saved, savedCount }: Readonly<{ q: str
   }, [q]);
 
   useEffect(() => {
-    const text = value.trim().replace(/\s+/g, " ");
-    if (text === sent.current) return;
+    if (normalizedValue === sent.current) return;
     const pause = setTimeout(() => {
-      if (text === sent.current) return;
-      sent.current = text;
-      startTransition(() => router.replace(exploreHref({ q: text, track: shownTrack, saved }), { scroll: false }));
+      if (normalizedValue === sent.current) return;
+      sent.current = normalizedValue;
+      startTransition(() => router.replace(exploreHref({ q: normalizedValue, track: shownTrack, saved }), { scroll: false }));
     }, PAUSE_MS);
     return () => clearTimeout(pause);
-  }, [value, shownTrack, saved, router]);
+  }, [normalizedValue, shownTrack, saved, router]);
 
   return (
     <div className="pf-explore-tools">
@@ -61,7 +61,7 @@ export function ExploreSearch({ q, track, saved, savedCount }: Readonly<{ q: str
         placeholder="Search projects or builders"
         inputId={inputId}
         inputProps={{ "aria-describedby": hintId }}
-        saved={{ href: exploreHref({ q, track: shownTrack, saved: !saved }), count: savedCount, active: saved }}
+        saved={{ href: exploreHref({ q: normalizedValue, track: shownTrack, saved: !saved }), count: savedCount, active: saved }}
       >
         {value !== "" ? (
           <Button
@@ -84,11 +84,10 @@ export function ExploreSearch({ q, track, saved, savedCount }: Readonly<{ q: str
           value={shownTrack?.toLowerCase() ?? ""}
           onChange={(event) => {
             const nextTrack = event.target.value || null;
-            const text = value.trim().replace(/\s+/g, " ");
-            sent.current = text;
+            sent.current = normalizedValue;
             startTransition(() => {
               setShownTrack(nextTrack);
-              router.replace(exploreHref({ q: text, track: nextTrack, saved }), { scroll: false });
+              router.replace(exploreHref({ q: normalizedValue, track: nextTrack, saved }), { scroll: false });
             });
           }}
         >

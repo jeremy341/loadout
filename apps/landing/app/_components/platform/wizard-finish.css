@@ -1,0 +1,81 @@
+.pf .pf-wiz-checks { gap: var(--pf-space-1); margin: 0; }
+.pf .pf-wiz-checks > li { display: grid; grid-template-columns: var(--pf-space-5) minmax(0, 1fr) auto; align-items: start; gap: var(--pf-space-2); padding: var(--pf-space-2) var(--pf-space-3); font-size: var(--pf-text-body); line-height: 1.6; }
+.pf .pf-wiz-checks > li:nth-child(odd) { background: var(--pf-paper-sunk); }
+.pf .pf-wiz-check-mark, .pf .pf-wiz-check-mark .pf-z-icon { width: var(--pf-space-5); height: var(--pf-space-5); }
+.pf .pf-wiz-check-label { min-width: 0; overflow-wrap: anywhere; }
+.pf .pf-wiz-check-state { color: var(--pf-mut); font: 600 var(--pf-text-body)/1.6 var(--pf-font-mono); white-space: nowrap; }
+/* With nothing met there is no tick to line up, so the rows do not keep an empty column for one. */
+.pf .pf-wiz-checks:not(:has(> li[data-state="done"])) > li { grid-template-columns: minmax(0, 1fr) auto; }
+.pf .pf-wiz-checks:not(:has(> li[data-state="done"])) .pf-wiz-check-mark { display: none; }
+.pf .pf-wiz-checks > li[data-state="done"] .pf-wiz-check-state { color: var(--pf-fg); }
+.pf .pf-wiz-build-files { padding: var(--pf-space-3); }
+.pf .pf-wiz-build-check { display: grid; gap: var(--pf-space-3); margin: 0; padding: var(--pf-space-4) var(--pf-space-5) var(--pf-space-5); }
+.pf .pf-wiz-build-check h2, .pf .pf-wiz-hk h2 { margin: 0; font: 700 var(--pf-text-18)/1.3 var(--pf-font-display); color: var(--pf-paper-title); }
+.pf .pf-wiz-build-check > .pf-hint { margin: 0; }
+
+.pf .pf-wiz-optional { margin: 0; }
+.pf .pf-wiz-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: var(--pf-space-4); margin: 0; }
+.pf .pf-wiz-links .pf-field { min-width: 0; margin: 0; }
+.pf .pf-wiz-links label { display: block; margin-bottom: var(--pf-space-2); font-weight: 600; font-size: var(--pf-text-16); line-height: 1.3; }
+.pf .pf-wiz-hours-panel { margin-top: var(--pf-space-2); min-width: 0; }
+
+.pf .pf-wiz-body[data-step="check"] { max-width: 640px; }
+.pf .pf-wiz-body[data-step="check"] .pf-wiz-h1.pf-z-title { text-align: center; }
+.pf .pf-wiz-review { gap: var(--pf-space-5); align-items: center; text-align: center; }
+/* The card and the two addresses are one centred stack. */
+/* Both addresses stack label over value, so a long one and an empty one read the same way. */
+.pf .pf-wiz-addresses { gap: var(--pf-space-3); justify-items: center; }
+.pf .pf-wiz-review .pf-wiz-addresses > div { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 0; }
+.pf .pf-wiz-addresses .pf-wiz-val { overflow-wrap: anywhere; }
+.pf .pf-wiz-review .pf-wiz-final { width: min(300px, 100%); align-self: center; margin: 0; transform: none; text-align: left; }
+.pf .pf-wiz-final .pf-wiz-preview { background: transparent; box-shadow: none; }
+.pf .pf-wiz-final .pf-card-text { overflow-wrap: anywhere; }
+.pf .pf-wiz .pf-wiz-body:is([data-step="links"], [data-step="check"]) .pf-paper.pf-paper:hover::before { animation: none; }
+.pf .pf-wiz-summary { display: grid; gap: var(--pf-space-2); margin: 0; }
+.pf .pf-wiz-summary > div { display: grid; min-width: 0; font-size: var(--pf-text-body); line-height: 1.6; }
+.pf .pf-wiz-summary dt { color: var(--pf-mut); }
+.pf .pf-wiz-summary dd { min-width: 0; margin: 0; }
+.pf .pf-wiz-val { min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+
+.pf .pf-wiz-hk { display: grid; gap: var(--pf-space-3); min-width: 0; margin: 0; padding: var(--pf-space-4) var(--pf-space-5) var(--pf-space-5); }
+.pf .pf-wiz-hk > .pf-hint { margin: 0; }
+.pf .pf-wiz-hours-failed { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-2); }
+.pf .pf-wiz-hk-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-2); max-height: 320px; margin: 0; padding: var(--pf-space-2); list-style: none; overflow-y: auto; }
+.pf .pf-wiz-hk-list > li { min-width: 0; }
+.pf .pf-wiz-hk-row { display: grid; grid-template-columns: var(--pf-space-5) minmax(0, 1fr) auto; align-items: center; gap: var(--pf-space-2) var(--pf-space-3); min-height: var(--pf-control); padding: var(--pf-space-3); cursor: pointer; }
+.pf .pf-wiz-hk-list > li:nth-child(odd) .pf-wiz-hk-row { background: var(--pf-paper-sunk); }
+.pf .pf-wiz-hk-row input:not([type="hidden"]), .pf .pf-wiz-hk-consent input { width: var(--pf-space-5); height: var(--pf-space-5); margin: 0; accent-color: var(--pf-link); cursor: pointer; }
+.pf .pf-wiz-hk-row:hover .pf-wiz-hk-name { text-decoration: underline; text-underline-offset: var(--pf-space-1); }
+.pf .pf-wiz-hk-row:has(input:checked) { box-shadow: inset var(--pf-bw-2) 0 0 var(--pf-paper-title); }
+.pf .pf-wiz-hk-name { min-width: 0; overflow-wrap: anywhere; }
+.pf .pf-wiz-hk-hours { color: var(--pf-mut); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pf .pf-wiz-hk-connect { display: grid; gap: var(--pf-space-3); min-width: 0; }
+.pf .pf-wiz-hk-consent-copy { max-width: 68ch; color: var(--pf-mut); font-size: var(--pf-text-body); line-height: 1.6; }
+.pf .pf-wiz-hk-consent-copy p { margin: 0 0 var(--pf-space-2); }
+.pf .pf-wiz-hk-consent-copy p:last-child { margin-bottom: 0; }
+.pf .pf-wiz-hk-consent { display: grid; grid-template-columns: var(--pf-space-5) minmax(0, 1fr); align-items: start; gap: var(--pf-space-3); min-height: var(--pf-control); padding: var(--pf-space-2) 0; cursor: pointer; }
+.pf .pf-wiz-hk-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-2) var(--pf-space-3); }
+.pf .pf-wiz-hk-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-2); width: 100%; padding: var(--pf-space-3); background: var(--pf-paper-sunk); }
+.pf .pf-wiz-hk-confirm p { flex: 1 1 100%; margin: 0; color: var(--pf-mut); font-size: var(--pf-text-body); }
+.pf .pf-wiz-hk-mapping { grid-column: 2 / -1; min-width: 0; color: var(--pf-mut); font-size: var(--pf-text-14); overflow-wrap: anywhere; }
+.pf .pf-wiz-hk-message { margin: 0; color: var(--pf-err); font-size: var(--pf-text-body); }
+
+@media (max-width: 639px) {
+  .pf .pf-wiz-links { grid-template-columns: minmax(0, 1fr); }
+  .pf .pf-wiz-build-check, .pf .pf-wiz-hk { padding: var(--pf-space-4); }
+  .pf .pf-wiz-checks > li { padding-inline: var(--pf-space-2); }
+  .pf .pf-wiz-hk-actions > .ui-btn { flex: 1 1 100%; }
+}
+
+html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-wiz-links { grid-template-columns: minmax(0, 1fr); }
+html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-wiz-checks > li { grid-template-columns: var(--pf-space-5) minmax(0, 1fr); }
+html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-wiz-check-state { grid-column: 2; white-space: normal; }
+html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-wiz-checks:not(:has(> li[data-state="done"])) > li { grid-template-columns: minmax(0, 1fr); }
+html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-wiz-checks:not(:has(> li[data-state="done"])) .pf-wiz-check-state { grid-column: 1; }
+html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-wiz-hk-row { grid-template-columns: var(--pf-space-5) minmax(0, 1fr); }
+html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-wiz-hk-hours { grid-column: 2; }
+html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-wiz-hk-list { max-height: none; }
+
+@media (forced-colors: active) {
+  .pf .pf-wiz-hk-row:has(input:checked) { outline: var(--pf-bw-2) solid Highlight; }
+}

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { createSlackWeb, type SlackClient } from "../../slack/app";
+import { createSlackWeb, type SlackClient, type SlackWeb } from "../../slack/app";
 import { SiteError } from "../../types";
 import { newTicketRow } from "../../site/fake";
 import { fakeApp, fakeCtx, fakeSite, type FakeCtx } from "../_testkit";
@@ -60,9 +60,9 @@ describe("routing and text", () => {
   });
 
   test("site paths get the base URL, full links stay as they are", () => {
-    expect(composeText("Hi", "/dashboard", "https://site.test/")).toBe("Hi\n<https://site.test/dashboard>");
-    expect(composeText("Hi", "https://other.test/x", "https://site.test")).toBe("Hi\n<https://other.test/x>");
-    expect(composeText("Hi", null, "https://site.test")).toBe("Hi");
+    expect<string>(composeText("Hi", "/dashboard", "https://site.test/")).toBe("Hi\n<https://site.test/dashboard>");
+    expect<string>(composeText("Hi", "https://other.test/x", "https://site.test")).toBe("Hi\n<https://other.test/x>");
+    expect<string>(composeText("Hi", null, "https://site.test")).toBe("Hi");
   });
 });
 
@@ -84,8 +84,15 @@ describe("deliverItem", () => {
 
   test("ticket replies post into the thread", async () => {
     const h = harness();
+    const calls: Parameters<SlackWeb["post"]>[0][] = [];
+    const originalPost = h.web.post;
+    h.web.post = async (args) => {
+      calls.push(args);
+      return originalPost(args);
+    };
     await deliverItem(item({ kind: "ticket-reply:helper", slackId: "C0000000009", href: "1700.5", text: "Try this." }), h.deps);
-    expect(h.ctx.says[0]).toEqual({ channel: "C0000000009", text: "Try this.", threadTs: "1700.5" });
+    expect<unknown>(calls[0]).toEqual({ channel: "C0000000009", text: "Try this.", threadTs: "1700.5" });
+    expect(h.app.posts[0]).toEqual({ channel: "C0000000009", text: "Try this." });
     expect(h.ctx.dms).toEqual([]);
     expect(h.ctx.site.acked).toEqual(["o1"]);
   });
@@ -105,9 +112,9 @@ describe("channel posts", () => {
   test("goes into the named channel, with mentions and bare domains defused", async () => {
     const h = harness();
     await deliverItem(post(), h.deps);
-    expect(h.ctx.says[0]?.channel).toBe("C0000000042");
-    expect(h.ctx.says[0]?.text).not.toContain("<!channel>");
-    expect(h.ctx.says[0]?.text).not.toContain("evil.com");
+    expect(h.app.posts[0]?.channel).toBe("C0000000042");
+    expect(h.app.posts[0]?.text).not.toContain("<!channel>");
+    expect(h.app.posts[0]?.text).not.toContain("evil.com");
     expect(h.ctx.dms).toEqual([]);
     expect(h.ctx.site.acked).toEqual(["o1"]);
   });
@@ -116,7 +123,16 @@ describe("channel posts", () => {
     const h = harness();
     await deliverItem(post({ slackId: "U0000000004" }), h.deps);
     expect(h.ctx.says).toEqual([]);
+    expect(h.app.posts).toEqual([]);
     expect(h.ctx.site.failed).toEqual([{ id: "o1", code: "bad_item", final: true }]);
+  });
+
+  test("a Slack refusal keeps its code and finality in the outbox report", async () => {
+    const h = harness();
+    h.web.post = async () => ({ ok: false, code: "channel_not_found", final: true });
+    await deliverItem(post(), h.deps);
+    expect(h.ctx.site.failed).toEqual([{ id: "o1", code: "channel_not_found", final: true }]);
+    expect(h.ctx.site.acked).toEqual([]);
   });
 });
 
@@ -299,6 +315,14 @@ describe("poller", () => {
     expect(h.ctx.site.acked).toEqual(["b"]);
   });
 
+  test("a malformed row cannot reject the poll tick", async () => {
+    const site = fakeSite();
+    site.outbox = async () => [null as never];
+    const h = harness(fakeCtx({ site }));
+    const poller = createOutboxPoller({ ctx: h.ctx, web: h.web, emoji: EMOJI, random: () => 0, setTimer: () => 0, clearTimer: () => {} });
+    await expect(poller.tick()).resolves.toBeUndefined();
+  });
+
   test("the next poll is scheduled after the interval plus jitter, and stop cancels it", () => {
     const delays: number[] = [];
     const cleared: unknown[] = [];
@@ -374,7 +398,7 @@ describe("direct-message words", () => {
 
   test("orders words reach the site and the reply is the orders reply", async () => {
     const ctx = fakeCtx({ site: { fulfillers: ["U0000000004"] } });
-    expect(await dmReply(ctx, dm("orders on"))).toBe("Order alerts are on. Send orders off to stop.");
+    expect<string | null>(await dmReply(ctx, dm("orders on"))).toBe("Order alerts are on. Send orders off to stop.");
     expect(ctx.site.orderAlertsOn).toEqual(["U0000000004"]);
   });
 });
@@ -382,7 +406,7 @@ describe("direct-message words", () => {
 describe("notice text from the site is escaped", () => {
   test("a notice cannot ping the channel, hide a link or show a non-https link", () => {
     const text = composeText("<!channel> see <https://evil.test|click> evil.com", "http://plain.test/x", "https://site.test");
-    expect(text).toBe("&lt;!channel&gt; see &lt;https://evil.test|click&gt; evil.com");
-    expect(composeText("hello", "javascript:alert(1)", "https://site.test")).toBe("hello");
+    expect<string>(text).toBe("&lt;!channel&gt; see &lt;https://evil.test|click&gt; evil.com");
+    expect<string>(composeText("hello", "javascript:alert(1)", "https://site.test")).toBe("hello");
   });
 });

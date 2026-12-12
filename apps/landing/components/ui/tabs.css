@@ -76,6 +76,10 @@
   scroll-snap-align: start;
   transition: background-color var(--pf-dur-fast) var(--pf-ease), color var(--pf-dur-fast) var(--pf-ease);
 }
+/* The narrowest phones: a tighter tab, so a three-section row (the Community tabs) shows every label whole. */
+@media (max-width: 370px) {
+  .pf:is(.pf-workbench, .pf-focus) .ui-tabs[data-kind="tabs"] .ui-tab { padding-inline: var(--pf-space-2); }
+}
 .pf:is(.pf-workbench, .pf-focus) .ui-tabs[data-kind="tabs"] .ui-tab:is([aria-selected="true"], [aria-current="page"]) {
   background: var(--pf-paper);
   border-top-color: var(--pf-paper-title);

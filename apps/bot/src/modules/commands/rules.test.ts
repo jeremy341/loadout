@@ -20,13 +20,13 @@ describe("ship rules", () => {
 
   test("message shape", () => {
     const ship = { projectId: "p", title: "Synth", url: "https://site.test/p", approvedAt: "2026-01-01T00:00:00.000Z" };
-    expect(shipMessage("U0000000004", ship, "it works")).toBe("<@U0000000004> shipped Synth: it works <https://site.test/p>");
+    expect<string>(shipMessage("U0000000004", ship, "it works")).toBe("<@U0000000004> shipped Synth: it works <https://site.test/p>");
   });
 
   test("builder text and the title cannot ping, link or break the message", () => {
     const ship = { projectId: "p", title: "<!here> Synth", url: "https://site.test/p><!channel>", approvedAt: "2026-01-01T00:00:00.000Z" };
     const text = shipMessage("U0000000004", ship, "<!channel> <@U0000000009> see evil.com <https://evil.test|click>");
-    expect(text).toBe("<@U0000000004> shipped &lt;!here&gt; Synth: &lt;!channel&gt; &lt;@U0000000009&gt; see evil[.]com &lt;https://evil[.]test|click&gt;");
+    expect<string>(text).toBe("<@U0000000004> shipped &lt;!here&gt; Synth: &lt;!channel&gt; &lt;@U0000000009&gt; see evil[.]com &lt;https://evil[.]test|click&gt;");
     expect(text.match(/</g)).toHaveLength(1);
   });
 });

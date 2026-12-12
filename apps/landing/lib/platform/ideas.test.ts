@@ -13,14 +13,13 @@ import {
   IDEA_BODY_MAX_WORDS,
   clampWords,
   countWords,
-  ideaScore,
-  ideaVoteTotals,
   IDEA_QUERY_MAX,
   normalizeIdeaQuery,
   parseIdeaSort,
   IDEA_SORTS,
   MAX_OPEN_IDEAS,
   rankIdeas,
+  voteTotalsOf,
 } from "./ideas";
 
 const body = "I would like a tool that counts the hours on a shared build.";
@@ -67,14 +66,9 @@ describe("votes", () => {
     expect(canVote({ viewerId: "me", idea: { authorId: "me" } }).ok).toBe(false);
     expect(canVote({ viewerId: "me", idea: { authorId: "other" } }).ok).toBe(true);
   });
-  test("score sums the votes and clamps each one", () => {
-    expect(ideaScore([1, 1, -1, 1])).toBe(2);
-    expect(ideaScore([])).toBe(0);
-    expect(ideaScore([5, -9])).toBe(0);
-  });
-  test("the vote breakdown matches the score formula", () => {
-    expect(ideaVoteTotals([1, 1, -1, 1])).toEqual({ score: 2, up: 3, down: 1, count: 4 });
-    expect(ideaVoteTotals([])).toEqual({ score: 0, up: 0, down: 0, count: 0 });
+  test("the score is up votes minus down votes", () => {
+    expect(voteTotalsOf(3, 1)).toEqual({ score: 2, up: 3, down: 1, count: 4 });
+    expect(voteTotalsOf(0, 0)).toEqual({ score: 0, up: 0, down: 0, count: 0 });
   });
 });
 

@@ -1,6 +1,6 @@
-// Content domain for the reviewer site: events, forms (configs and submissions), news, polls and poll votes. The pure rules and the
-// row-to-page mappers come first and need no database (content-data.test.ts). The Prisma functions below them write through
-// one transaction each, with an AuditEvent (lib/platform/audit.ts) for staff changes.
+// Content domain for the reviewer site: events, forms (configs and submissions), news, polls, poll votes, and Community Goals.
+// The pure rules and row-to-page mappers come first and need no database (content-data.test.ts). The Prisma functions below them
+// write through one transaction each, with an AuditEvent (lib/platform/audit.ts) for staff changes.
 //
 // The reviewer pages keep Pixl's row shapes, which the mappers return. Three of those shapes carry fields the schema has no column
 // for, so they live in JSON columns: FormConfig.fields holds the description, questions and close time; FormSubmission.data holds the
@@ -61,8 +61,12 @@ export const POLL_OPTION_MAX = 120;
 export const POLL_QUESTION_MAX = 280;
 export const NEWS_TITLE_MAX = 140;
 export const NEWS_BODY_MAX = 10_000;
+export const COMMUNITY_GOAL_KEY_MAX = 50;
+export const COMMUNITY_GOAL_TITLE_MAX = 140;
+export const COMMUNITY_GOAL_BODY_MAX = 10_000;
 export const EVENT_NAME_MAX = 100;
 export const EVENT_NOTE_MAX = 500;
+export { FORM_QUESTIONS_MAX } from "./form-contract";
 
 // ---- Pure rules ----
 
@@ -153,6 +157,50 @@ export function checkNewsDraft(input: { title: unknown; body: unknown }): Check 
   if (title.length > NEWS_TITLE_MAX) return { ok: false, reason: `Keep the title under ${NEWS_TITLE_MAX} characters.` };
   if (!body) return { ok: false, reason: "Write the news." };
   if (body.length > NEWS_BODY_MAX) return { ok: false, reason: `Keep the body under ${NEWS_BODY_MAX} characters.` };
+  return { ok: true };
+}
+
+export type CommunityGoalDraft = {
+  key: string;
+  title: string;
+  body: string;
+  current: number;
+  target: number;
+  endsAt: Date | null;
+  closedAt: Date | null;
+};
+
+export function checkCommunityGoalDraft(input: {
+  key: unknown;
+  title: unknown;
+  body: unknown;
+  current: unknown;
+  target: unknown;
+  endsAt: unknown;
+  closedAt: unknown;
+}): Check {
+  const key = typeof input.key === "string" ? input.key.trim() : "";
+  const title = typeof input.title === "string" ? input.title.trim() : "";
+  const body = typeof input.body === "string" ? input.body.trim() : "";
+  if (!key || key.length > COMMUNITY_GOAL_KEY_MAX || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(key)) {
+    return { ok: false, reason: `Use a key of up to ${COMMUNITY_GOAL_KEY_MAX} lower-case letters, numbers, and dashes.` };
+  }
+  if (!title) return { ok: false, reason: "Give the goal a title." };
+  if (title.length > COMMUNITY_GOAL_TITLE_MAX) return { ok: false, reason: `Keep the goal title under ${COMMUNITY_GOAL_TITLE_MAX} characters.` };
+  if (!body) return { ok: false, reason: "Write the goal description." };
+  if (body.length > COMMUNITY_GOAL_BODY_MAX) return { ok: false, reason: `Keep the goal description under ${COMMUNITY_GOAL_BODY_MAX} characters.` };
+  if (typeof input.current !== "number" || !Number.isSafeInteger(input.current) || input.current < 0) {
+    return { ok: false, reason: "Current progress must be a whole number of zero or more." };
+  }
+  if (typeof input.target !== "number" || !Number.isSafeInteger(input.target) || input.target <= 0) {
+    return { ok: false, reason: "The target must be a whole number greater than zero." };
+  }
+  if (input.endsAt !== null && (!(input.endsAt instanceof Date) || Number.isNaN(input.endsAt.getTime()))) {
+    return { ok: false, reason: "Enter a valid end date or leave it blank." };
+  }
+  if (input.closedAt !== null && (!(input.closedAt instanceof Date) || Number.isNaN(input.closedAt.getTime()))) {
+    return { ok: false, reason: "Enter a valid met / closed date or leave it blank." };
+  }
   return { ok: true };
 }
 
@@ -325,17 +373,24 @@ export async function listDbFormSubmissions(formKey?: string): Promise<FormSubmi
   return rows.map(formSubmissionView);
 }
 
-// Writes one decision or interest flag onto a submission's JSON data, with its audit row.
-export async function patchDbSubmission(
+type SubmissionAction = "form_submission.decide" | "form_submission.interest" | "form_submission.uninterest";
+
+// Writes one decision or interest flag onto a submission's JSON data, with its audit row, in one transaction. The row is locked
+// first and `allowed` is checked on the data it holds at that moment, so two decisions for one submission cannot both be written.
+async function writeSubmissionPatch(
   id: string,
   patch: Record<string, unknown>,
-  action: "form_submission.decide" | "form_submission.interest" | "form_submission.uninterest",
+  action: SubmissionAction,
   actorId: string,
   reason: string,
+  allowed: ((view: FormSubmissionView) => boolean) | null,
+  refusal: string,
 ): Promise<void> {
   await db().$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT "id" FROM "FormSubmission" WHERE "id" = ${id} FOR UPDATE`;
     const row = await tx.formSubmission.findUnique({ where: { id } });
     if (!row) throw new Error("That submission does not exist.");
+    if (allowed && !allowed(formSubmissionView(row))) throw new Error(refusal);
     const current = asRecord(row.data);
     const next = { ...current, ...patch } as Prisma.InputJsonObject;
     await tx.formSubmission.update({ where: { id }, data: { data: next } });
@@ -351,6 +406,16 @@ export async function patchDbSubmission(
   });
 }
 
+export async function patchDbSubmission(
+  id: string,
+  patch: Record<string, unknown>,
+  action: SubmissionAction,
+  actorId: string,
+  reason: string,
+): Promise<void> {
+  await writeSubmissionPatch(id, patch, action, actorId, reason, null, "");
+}
+
 export async function decideDbSubmission(
   id: string,
   decision: "accepted" | "rejected",
@@ -358,27 +423,125 @@ export async function decideDbSubmission(
   actorId: string,
   now: Date = new Date(),
 ): Promise<void> {
-  const row = await db().formSubmission.findUnique({ where: { id } });
-  if (!row) throw new Error("That submission does not exist.");
-  if (!canDecideSubmission(formSubmissionView(row))) throw new Error("Only a pending submission can be decided.");
-  await patchDbSubmission(
+  await writeSubmissionPatch(
     id,
     { status: decision, decided_by: actorId, decided_at: now.toISOString(), decision_note: note.slice(0, 1000) },
     "form_submission.decide",
     actorId,
     `Owner ${decision} a form submission on the Forms page.`,
+    canDecideSubmission,
+    "Only a pending submission can be decided.",
   );
 }
 
 export async function setDbSubmissionInterest(id: string, on: boolean, actorId: string, now: Date = new Date()): Promise<void> {
-  const row = await db().formSubmission.findUnique({ where: { id } });
-  if (!row) throw new Error("That submission does not exist.");
   if (on) {
-    if (!canDecideSubmission(formSubmissionView(row))) throw new Error("Only a pending submission can be kept.");
-    await patchDbSubmission(id, { interesting_at: now.toISOString(), interesting_by: actorId }, "form_submission.interest", actorId, "Owner kept a form submission for later on the Forms page.");
+    await writeSubmissionPatch(
+      id,
+      { interesting_at: now.toISOString(), interesting_by: actorId },
+      "form_submission.interest",
+      actorId,
+      "Owner kept a form submission for later on the Forms page.",
+      canDecideSubmission,
+      "Only a pending submission can be kept.",
+    );
   } else {
-    await patchDbSubmission(id, { interesting_at: null, interesting_by: "" }, "form_submission.uninterest", actorId, "Owner removed a form submission from the kept list.");
+    await writeSubmissionPatch(id, { interesting_at: null, interesting_by: "" }, "form_submission.uninterest", actorId, "Owner removed a form submission from the kept list.", null, "");
   }
+}
+
+// ---- Database: Community Goals ----
+
+type CommunityGoalAuditFields = Pick<CommunityGoalDraft, "key" | "current" | "target" | "endsAt" | "closedAt">;
+
+function communityGoalAuditFields(goal: CommunityGoalAuditFields): Prisma.InputJsonObject {
+  return {
+    key: goal.key,
+    current: goal.current,
+    target: goal.target,
+    endsAt: goal.endsAt?.toISOString() ?? null,
+    closedAt: goal.closedAt?.toISOString() ?? null,
+  };
+}
+
+function isUniqueKeyError(error: unknown): boolean {
+  return typeof error === "object" && error !== null && (error as { code?: unknown }).code === "P2002";
+}
+
+function communityGoalInput(input: CommunityGoalDraft) {
+  const check = checkCommunityGoalDraft(input);
+  if (!check.ok) throw new Error(check.reason);
+  return {
+    key: input.key.trim(),
+    title: input.title.trim(),
+    body: input.body.trim(),
+    current: input.current,
+    target: input.target,
+    endsAt: input.endsAt,
+    closedAt: input.closedAt,
+  };
+}
+
+export async function createDbCommunityGoal(input: CommunityGoalDraft, actorId: string): Promise<{ id: string }> {
+  const data = communityGoalInput(input);
+  try {
+    return await db().$transaction(async (tx) => {
+      const row = await tx.communityGoal.create({ data });
+      await recordAudit(tx, {
+        actorId,
+        action: "community_goal.create",
+        targetType: "community_goal",
+        targetId: row.id,
+        reason: "Owner created a Community Goal on the Community Goals page.",
+        after: communityGoalAuditFields(row),
+      });
+      return { id: row.id };
+    });
+  } catch (error) {
+    if (isUniqueKeyError(error)) throw new Error("That goal key is already in use.");
+    throw error;
+  }
+}
+
+export async function updateDbCommunityGoal(id: string, input: CommunityGoalDraft, actorId: string): Promise<void> {
+  if (!id.trim()) throw new Error("Choose a Community Goal to update.");
+  const data = communityGoalInput(input);
+  try {
+    await db().$transaction(async (tx) => {
+      const before = await tx.communityGoal.findUnique({ where: { id } });
+      if (!before) throw new Error("That Community Goal does not exist.");
+      const after = await tx.communityGoal.update({ where: { id }, data });
+      await recordAudit(tx, {
+        actorId,
+        action: "community_goal.update",
+        targetType: "community_goal",
+        targetId: id,
+        reason: "Owner edited a Community Goal on the Community Goals page.",
+        before: communityGoalAuditFields(before),
+        after: communityGoalAuditFields(after),
+      });
+    });
+  } catch (error) {
+    if (isUniqueKeyError(error)) throw new Error("That goal key is already in use.");
+    throw error;
+  }
+}
+
+export async function deleteDbCommunityGoal(id: string, actorId: string): Promise<void> {
+  if (!id.trim()) throw new Error("Choose a Community Goal to delete.");
+  await db().$transaction(async (tx) => {
+    const row = await tx.communityGoal.findUnique({ where: { id } });
+    if (!row) throw new Error("That Community Goal does not exist.");
+    await tx.communityGoal.delete({ where: { id } });
+    await recordAudit(tx, {
+      actorId,
+      action: "community_goal.delete",
+      targetType: "community_goal",
+      targetId: id,
+      reason: "Owner deleted a Community Goal on the Community Goals page.",
+      before: communityGoalAuditFields(row),
+    });
+  });
 }
 
 // ---- Database: news, polls ----

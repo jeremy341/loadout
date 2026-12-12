@@ -56,7 +56,7 @@ describe("backfillMayApply", () => {
   test("--apply is refused unless the switch is exactly on", () => {
     expect(backfillMayApply({ apply: true }, {}).ok).toBe(false);
     expect(backfillMayApply({ apply: true }, { LOADOUT_CHANNEL_INVITES: "yes" }).ok).toBe(false);
-    expect(backfillMayApply({ channel: "review", apply: true }, { LOADOUT_CHANNEL_INVITES: "on" })).toEqual({ ok: true, value: true });
+    expect(backfillMayApply({ apply: true }, { LOADOUT_CHANNEL_INVITES: "on" })).toEqual({ ok: true, value: true });
   });
 });
 

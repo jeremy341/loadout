@@ -97,7 +97,26 @@ const findWaiting = (client: Store) =>
 
 type WaitingShip = Awaited<ReturnType<typeof findWaiting>>[number];
 
-const newestRobertRow = (client: Store, projectId: string) => client.fraudCheck.findFirst({ where: { projectId, kind: "robert" }, orderBy: { checkedAt: "desc" } });
+// Read the latest Robert row for a set of ships with two bounded queries: one grouped maximum and one lookup for those timestamps.
+// Loading every historical row for each project made a sweep issue one query per ship twice.
+async function latestRobertRows(client: Store, projectIds: readonly string[]) {
+  if (projectIds.length === 0) return new Map<string, { projectId: string; status: string; checkedAt: Date; detail: unknown }>();
+  const maxima = await client.fraudCheck.groupBy({
+    by: ["projectId"],
+    where: { projectId: { in: [...projectIds] }, kind: "robert" },
+    _max: { checkedAt: true },
+  });
+  const latest = maxima.flatMap((row) => row._max.checkedAt ? [{ projectId: row.projectId, kind: "robert", checkedAt: row._max.checkedAt }] : []);
+  if (latest.length === 0) return new Map();
+  const rows = await client.fraudCheck.findMany({
+    where: { OR: latest },
+    select: { id: true, projectId: true, status: true, checkedAt: true, detail: true },
+    orderBy: [{ projectId: "asc" }, { checkedAt: "desc" }, { id: "desc" }],
+  });
+  const byProject = new Map<string, (typeof rows)[number]>();
+  for (const row of rows) if (!byProject.has(row.projectId)) byProject.set(row.projectId, row);
+  return byProject;
+}
 
 // Writes one Robert row and counts a failed write.
 async function record(run: SyncRun, input: NewCheck): Promise<boolean> {
@@ -107,11 +126,10 @@ async function record(run: SyncRun, input: NewCheck): Promise<boolean> {
 }
 
 // Sends one ship to Telescreen and records the answer: pending when it was taken, error when it was not.
-async function submitShip(run: SyncRun, ship: WaitingShip, externalId: string, attempts: number): Promise<void> {
-  const names = await run.client.hackatimeProject.findMany({ where: { projectId: ship.id, personId: ship.ownerId }, select: { name: true } });
+async function submitShip(run: SyncRun, ship: WaitingShip, externalId: string, attempts: number, names: string[]): Promise<void> {
   const result = await submitProject(
     run.config,
-    { seq: ship.seq, name: ship.title, kind: "software", codeUrl: ship.repoUrl, demoUrl: ship.demoUrl, hackatimeProjects: names.map((n) => n.name), journal: [], submittedAt: ship.submittedAt },
+    { seq: ship.seq, name: ship.title, kind: "software", codeUrl: ship.repoUrl, demoUrl: ship.demoUrl, hackatimeProjects: names, journal: [], submittedAt: ship.submittedAt },
     { slackId: ship.owner.slackId },
     run.net,
   );
@@ -125,28 +143,62 @@ async function submitShip(run: SyncRun, ship: WaitingShip, externalId: string, a
 }
 
 // The attempt count a ship is sent with, or null when it is not sent this run.
-async function submissionAttempts(run: SyncRun, ship: WaitingShip, externalId: string): Promise<number | null> {
+function submissionAttempts(
+  ship: WaitingShip,
+  externalId: string,
+  now: Date,
+  latestByProject: ReadonlyMap<string, { status: string; checkedAt: Date; detail: unknown }>,
+): number | null {
   if (!isRobertCandidate(ship)) return null;
-  const plan = needsSubmission(await newestRobertRow(run.client, ship.id), externalId, run.now);
+  const plan = needsSubmission(latestByProject.get(ship.id) ?? null, externalId, now);
   return plan.submit ? plan.attempts : null;
 }
 
 // ---- Submit ----
-async function submitWaiting(run: SyncRun): Promise<void> {
-  const waiting = await findWaiting(run.client);
-  run.summary.candidates = waiting.length;
-  let sent = 0;
+type PlannedShip = { ship: WaitingShip; externalId: string; attempts: number };
+
+// The ships sent this run, in order, up to the batch size. Every other waiting ship counts as skipped.
+function planSubmissions(
+  run: SyncRun,
+  waiting: readonly WaitingShip[],
+  latestByProject: ReadonlyMap<string, { status: string; checkedAt: Date; detail: unknown }>,
+): PlannedShip[] {
+  const planned: PlannedShip[] = [];
   for (const ship of waiting) {
     const externalId = robertExternalId(ship.seq, ship.submittedAt);
-    // The batch cap is checked after the plan, as before: a ship over the cap still reads its newest row first.
-    const attempts = await submissionAttempts(run, ship, externalId);
-    if (attempts === null || sent >= ROBERT_SUBMIT_BATCH) {
+    const attempts = submissionAttempts(ship, externalId, run.now, latestByProject);
+    if (attempts === null || planned.length >= ROBERT_SUBMIT_BATCH) {
       run.summary.skipped += 1;
       continue;
     }
-    sent += 1;
-    await submitShip(run, ship, externalId, attempts);
+    planned.push({ ship, externalId, attempts });
   }
+  return planned;
+}
+
+// The Hackatime project names each ship's owner has mapped to it. A mapping made by anyone else is ignored.
+async function ownerMappedNames(client: Store, planned: readonly PlannedShip[]): Promise<Map<string, string[]>> {
+  const ownerByProject = new Map(planned.map(({ ship }) => [ship.id, ship.ownerId]));
+  const mappedNames = await client.hackatimeProject.findMany({
+    where: { projectId: { in: planned.map(({ ship }) => ship.id) } },
+    select: { projectId: true, personId: true, name: true },
+  });
+  const namesByProject = new Map<string, string[]>();
+  for (const row of mappedNames) {
+    if (!row.projectId || ownerByProject.get(row.projectId) !== row.personId) continue;
+    namesByProject.set(row.projectId, [...(namesByProject.get(row.projectId) ?? []), row.name]);
+  }
+  return namesByProject;
+}
+
+async function submitWaiting(run: SyncRun): Promise<void> {
+  const waiting = await findWaiting(run.client);
+  run.summary.candidates = waiting.length;
+  const latestByProject = await latestRobertRows(run.client, waiting.map((ship) => ship.id));
+  const toSubmit = planSubmissions(run, waiting, latestByProject);
+  if (toSubmit.length === 0) return;
+  const namesByProject = await ownerMappedNames(run.client, toSubmit);
+  for (const plan of toSubmit) await submitShip(run, plan.ship, plan.externalId, plan.attempts, namesByProject.get(plan.ship.id) ?? []);
 }
 
 // ---- Poll ----
@@ -196,9 +248,14 @@ async function pollPending(run: SyncRun): Promise<void> {
 // the poll, so a score written above is moved in the same run, and a failed move is retried here.
 async function advanceParked(run: SyncRun): Promise<void> {
   const parked = await run.client.project.findMany({ where: { status: PARKED_STATUS }, select: { id: true }, take: 200 });
-  for (const ship of parked) {
-    if (await advanceIfScored(run.client, ship.id, run.now)) run.summary.advanced += 1;
-  }
+  const latestByProject = await latestRobertRows(run.client, parked.map((ship) => ship.id));
+  const ids = parked.filter((ship) => advancesOn(latestByProject.get(ship.id)?.status ?? "")).map((ship) => ship.id);
+  if (ids.length === 0) return;
+  const moved = await run.client.project.updateMany({
+    where: { id: { in: ids }, status: PARKED_STATUS },
+    data: { status: "second-pass", statusChangedAt: run.now },
+  });
+  run.summary.advanced += moved.count;
 }
 
 export async function syncRobert(deps: RobertSyncDeps = {}): Promise<RobertSyncSummary> {

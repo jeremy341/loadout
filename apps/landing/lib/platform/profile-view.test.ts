@@ -1,3 +1,4 @@
+import { describe, expect, test } from "bun:test";
 import {
   builderRedirect,
   handleLabel,
@@ -9,6 +10,8 @@ import {
   summariseHandles,
   topTrack,
 } from "./profile-view";
+
+const testEnv: Record<string, string | undefined> = process.env;
 
 describe("isLegacyProfileTab", () => {
   test("the removed Journal tab is recognised so the page can redirect", () => {
@@ -83,15 +86,15 @@ describe("trackLevelCards", () => {
   test("production profile badges show no fixture values when approved time is empty", async () => {
     const { trackLevelCards } = await import("./profile-view");
     const { trackProgress } = await import("./progress");
-    const previous = process.env.NODE_ENV;
-    process.env.NODE_ENV = "production";
+    const previous = testEnv.NODE_ENV;
+    testEnv.NODE_ENV = "production";
     try {
       const empty = trackProgress([]);
       const cards = trackLevelCards((track) => empty.find((row) => row.track === track) ?? { approved: 0, xp: 0 });
       expect(cards.every((card) => card.level === 0 && card.approved === 0 && card.xp === 0)).toBe(true);
     } finally {
-      if (previous === undefined) delete process.env.NODE_ENV;
-      else process.env.NODE_ENV = previous;
+      if (previous === undefined) delete testEnv.NODE_ENV;
+      else testEnv.NODE_ENV = previous;
     }
   });
 });

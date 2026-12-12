@@ -1,6 +1,6 @@
 # Redesign: the profile, wide header and internal tabs
 
-Binds to `.ulpi/design/DESIGN.md` and `docs/design/system/design-system.md`. Plan: `plans/proposals/participant-redesign-plan.md` section 3.6, decisions 2 and 6 in `participant-redesign-decisions.md`. Replaces the layout in `.ulpi/design/profile-two-column.md` (its heatmap section stays true). Written 16 Nov 2026, before code. Skills loaded: frontend-design-ui-ux, frontend-design, design-taste-frontend.
+Binds to `.ulpi/design/DESIGN.md` and `docs/design/system/design-system.md`. The earlier `participant-redesign-plan.md`, `participant-redesign-decisions.md` and `profile-heatmap-comparison.md` cited here are absent from this checkout, so their approval and comparison record cannot be verified here. This 16 Nov 2026 pre-code brief records the earlier design direction; check the current implementation before reusing it. It replaces the layout in `.ulpi/design/profile-two-column.md` (its heatmap section stays true). Skills loaded: frontend-design-ui-ux, frontend-design, design-taste-frontend.
 
 **Design read.** A product page for builders, quiet LOADOUT plate style (graphite and stone, Pixelify headings, IBM Plex Mono body, square corners, 1px outlines, hard offset shadow). Owner feedback: the profile looks bad, the column is too narrow for what it shows and the page is one long wall. Dials: variance 3, motion 1, density 5. Nothing animates.
 
@@ -53,7 +53,7 @@ Axe clean at 390 and 1440, no horizontal scroll, both themes, focus ring visible
 
 ## Update 17 Nov 2026: look pass (owner: "looks weird", heatmap should read like Stasis or Pixl)
 
-Skills loaded: frontend-design-ui-ux, frontend-design, design-taste-frontend. Comparison: `plans/proposals/profile-heatmap-comparison.md`.
+Skills loaded: frontend-design-ui-ux, frontend-design, design-taste-frontend. The `profile-heatmap-comparison.md` source named for this pass is absent from this checkout; the comparison was not independently verified here.
 
 - **Header.** One band. Left: letter plate, handle, bio, Edit profile. Right: stats in one compact row with thin rules between them, no box, no fill. Under 900px the stats wrap under the identity.
 - **Depth.** Shown as "74 M", never negative. It is one metre per approved hour (`depthMetres`, floored at zero); pending hours stay hatched beside it. The old formatter printed a minus sign for "below the surface", which read as a bug.

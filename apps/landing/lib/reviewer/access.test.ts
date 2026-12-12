@@ -179,13 +179,15 @@ describe("self-review, ban proposals and buyer details", () => {
     expect(proposedBanDecision(owner, "ban", { own: false, proposedById: "x" }).kind).toBe("final");
   });
 
-  test("buyer details only for the claiming fulfiller or an owner, and nobody fulfils their own order", () => {
+  test("buyer details only for the claiming fulfiller or an owner, and only owners may fulfil their own order", () => {
     const order = { claimedById: "f1", buyerId: "b1" };
     expect(canSeeBuyerDetails(order, { isOwner: false, personId: "f1" })).toBe(true);
     expect(canSeeBuyerDetails(order, { isOwner: false, personId: "f2" })).toBe(false);
     expect(canSeeBuyerDetails(order, { isOwner: true, personId: "o" })).toBe(true);
     expect(canSeeBuyerDetails({ claimedById: null }, { isOwner: false, personId: "" })).toBe(false);
     expect(isOwnOrder(order, "b1")).toBe(true);
+    expect(isOwnOrder(order, "b1", true)).toBe(false);
+    expect(isOwnOrder(order, "b1", false)).toBe(true);
     expect(isOwnOrder(order, "f1")).toBe(false);
   });
 });

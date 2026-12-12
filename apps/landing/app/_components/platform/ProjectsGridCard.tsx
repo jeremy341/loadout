@@ -4,14 +4,14 @@ import { statusKeyFor } from "@/components/ui/statuses";
 import { cardFoot } from "@/lib/platform/project-card";
 import { profileProjectHref } from "@/lib/platform/profile-view";
 import { projectStatusLabel } from "@/lib/platform/projects";
-import { projectHours } from "@/lib/platform/progress";
+import { formatDepth, projectHours } from "@/lib/platform/progress";
 import { PinGlyph } from "./PinGlyph";
 import { ProjectCover } from "./ProjectCover";
 
-export type ProjectsGridCardData = { id: string; title: string; description: string | null; track: string | null; status: string; pinned?: boolean };
+export type ProjectsGridCardData = { id: string; title: string; description: string | null; track: string | null; status: string; approvedMinutes: number; pinned?: boolean };
 
 export function ProjectsGridCard({ project }: Readonly<{ project: ProjectsGridCardData }>) {
-  const hours = projectHours(project.id);
+  const hours = projectHours(project);
   const titleId = `pf-sg-title-${project.id}`;
   const footId = `pf-sg-foot-${project.id}`;
   const statusKey = statusKeyFor(project.status);
@@ -36,7 +36,10 @@ export function ProjectsGridCard({ project }: Readonly<{ project: ProjectsGridCa
         </span>
         {project.description ? <span className="pf-sg-desc">{project.description}</span> : null}
         <span className="pf-sg-bottom" aria-hidden="true">
-          <span className="pf-sg-hours">{(Math.round(hours.approved * 10) / 10).toFixed(1)}h</span>
+          <span className="pf-sg-depth">
+            <span className="pf-sg-hours">{formatDepth(hours.approved)}</span>
+            <span className="pf-sg-deep">deep</span>
+          </span>
           <span className="pf-sg-arrow">→</span>
         </span>
       </span>

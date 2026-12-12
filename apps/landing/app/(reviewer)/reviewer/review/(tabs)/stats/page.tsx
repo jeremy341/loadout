@@ -163,12 +163,12 @@ export default async function ReviewStatsPage({
                 </td>
                 <td className="hc-mono">{s.total}</td>
                 <td
-                  className={`hc-mono ${s.thisWeek >= WEEKLY_REVIEW_MINIMUM ? "font-bold text-[var(--hc-green)]" : ""}`}
+                  className={`hc-mono ${s.thisWeek >= WEEKLY_REVIEW_MINIMUM ? "font-bold text-[var(--hc-green-ink)]" : ""}`}
                   title={`Minimum is ${WEEKLY_REVIEW_MINIMUM} reviews a week`}
                 >
                   {s.thisWeek} / {WEEKLY_REVIEW_MINIMUM}
                 </td>
-                <td className="hc-mono font-bold text-[var(--hc-green)]">{s.approved}</td>
+                <td className="hc-mono font-bold text-[var(--hc-green-ink)]">{s.approved}</td>
                 <td className="hc-mono">{s.firstPass}</td>
                 <td className="hc-mono">{s.changes}</td>
                 <td className="hc-mono">{s.hoursCredited}h</td>

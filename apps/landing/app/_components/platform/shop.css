@@ -19,7 +19,6 @@
 .pf .pf-shop-discount-name, .pf .pf-shop-discount-value { color: var(--tk-ink); }
 .pf .pf-shop-discount-value { font-weight: 600; font-variant-numeric: tabular-nums; }
 .pf .pf-shop-discounts a:hover { text-decoration: underline; text-underline-offset: var(--pf-space-1); }
-.pf .pf-shop-swatch { flex: none; display: inline-block; width: 10px; height: 10px; background: var(--tk); }
 @media (max-width: 639px) {
   .pf .pf-shop-wide > .pf-rows { gap: var(--pf-space-4); }
   /* The rows already space the find line; its own margin would push the first products below the first screen. */
@@ -86,6 +85,8 @@
 .pf .pf-shop-need { color: var(--pf-fg); font: 400 var(--pf-text-12) var(--pf-font-mono); }
 .pf .pf-shop-tags { display: flex; flex-wrap: wrap; gap: var(--pf-space-1) var(--pf-space-3); margin: 0; padding: 0; list-style: none; }
 .pf .pf-shop-tag { display: inline-flex; align-items: center; gap: var(--pf-space-2); font: 500 var(--pf-text-12) var(--pf-font-ui); }
+/* Track colours are ink only: the track's name in its ink colour, no swatch. The word carries the meaning. */
+.pf .pf-shop-tag[data-track] { color: var(--tk-ink); font-weight: 600; }
 .pf .pf-shop-tags-one { flex-wrap: nowrap; overflow: hidden; width: 100%; min-height: 16px; }
 .pf .pf-shop-tags-one .pf-shop-tag { white-space: nowrap; flex: 0 1 auto; min-width: 0; }
 .pf .pf-shop-tag-more { color: var(--pf-mut); }

@@ -21,10 +21,22 @@ describe("dataScopeFor", () => {
     }
   });
 
+  test("age exceptions identify their database writes and audit trail", () => {
+    const scope = dataScopeFor("/review/age-exceptions");
+    expect(scope?.kind).toBe("saved");
+    expect(scope?.text).toContain("database");
+    expect(scope?.text).toContain("audit");
+  });
+
   test("tickets and news are saved, and the Overview never claims a write", () => {
     expect(dataScopeFor("/tickets")?.text).toContain("saved to the database");
     expect(dataScopeFor("/news")?.kind).toBe("saved");
     expect(dataScopeFor("/")?.label).toBe("Read only");
+  });
+
+  test("Community Goals says its participant-facing rows are saved", () => {
+    expect(dataScopeFor("/community-goals")?.kind).toBe("saved");
+    expect(dataScopeFor("/community-goals")?.text).toContain("participant Community page");
   });
 
   test("pages that carry their own notice get none", () => {

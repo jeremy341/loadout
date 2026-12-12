@@ -31,7 +31,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
 
   return (
     <>
-      <PageHeader title="Explore" lead="See what other builders are making. Every project is public, drafts included." />
+      <PageHeader title="Explore" lead="See what other builders are making." />
 
       <div className="pf-rows">
       <Tabs className="pf-section-tabs" label="Explore sections" items={EXPLORE_TABS.map((tab) => ({ key: tab.href, label: tab.label, href: tab.href }))} value="/dashboard/explore" />

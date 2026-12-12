@@ -143,8 +143,7 @@ describe.skipIf(!process.env.DATABASE_URL)("persisting a team change to RoleGran
     const reason = "Promoted to final reviewer.";
     const person = await persistTeamRoleChange({
       personKey: changedPersonId,
-      before: [],
-      after: ["review", "second_pass"],
+      update: () => ["review", "second_pass"],
       actorId: changedPersonId,
       reason,
       action: "team.role.change",

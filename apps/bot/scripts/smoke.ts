@@ -106,7 +106,7 @@ const fakeApp = {
 const site = createFakeSite({ helpers: [HELPER], admins: [ADMIN], clock: now });
 const web = createSlackWeb(fakeClient, { log, now: () => Date.now(), sleep: async () => undefined });
 const access = createAccess({ site, adminSlackIds: config.adminSlackIds });
-const stats: Stats = { ticketsOpened: 0, autoClosed: 0, remindersSent: 0, commandsRun: 0 };
+const stats: Stats = { ticketsOpened: 0, answeredFromDocs: 0, autoClosed: 0, remindersSent: 0, commandsRun: 0 };
 
 // The model gate over a fake provider: it records the request bodies so the checks below can look for ids.
 const providerBodies: string[] = [];
@@ -134,6 +134,8 @@ const ctx: Ctx = {
   isAdmin: access.isAdmin,
   say: web.say,
   dm: web.dm,
+  // Docs answers are off in the bot (see src/index.ts), so the smoke run never asks for one.
+  answer: async () => null,
 };
 
 const { flow } = wireDesk(fakeApp, ctx, {

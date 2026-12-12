@@ -14,7 +14,8 @@ import { PREVIEW_ACCOUNTS, localTestAccountsEnabled } from "@/lib/platform/local
 import { isReviewHost } from "@/lib/reviewer/host";
 import { getAccess } from "@/reviewer-dash/lib/guard";
 import { reviewerSamplesOn } from "@/reviewer-dash/lib/sample/availability";
-import { countPendingByKind, countReviewTabs, getStaffSettings } from "@/reviewer-dash/lib/db";
+import { getStaffSettings } from "@/reviewer-dash/lib/db";
+import { navCountsSafe } from "@/reviewer-dash/lib/nav-counts";
 import TopNav from "@/reviewer-dash/app/_ui/TopNav";
 import Sidebar from "@/reviewer-dash/app/_ui/Sidebar";
 import { RailProvider, RailToggle } from "@/reviewer-dash/app/_ui/RailState";
@@ -24,7 +25,6 @@ import ThemeBridge from "@/reviewer-dash/app/_ui/ThemeBridge";
 import ViewAs from "@/reviewer-dash/app/_ui/ViewAs";
 import SampleDataInfo from "@/reviewer-dash/app/_ui/SampleDataInfo";
 import { buildNav } from "@/reviewer-dash/app/_ui/nav";
-import type { AdminAccess } from "@/reviewer-dash/lib/roles";
 import { Icon, Mono } from "@/reviewer-dash/app/_ui/ui";
 
 // The reviewer site is staff-only and never indexed. The proxy already answers 404 for /reviewer on other hosts; the host is checked
@@ -35,37 +35,6 @@ export const metadata: Metadata = {
   title: { default: "LOADOUT Review", template: "%s - LOADOUT Review" },
   robots: { index: false, follow: false },
 };
-
-// Badge counts in the top bar. Each is best effort: a slow or failing count must never take the whole dashboard down with it.
-// The review count is the viewer's own queue (a hardware-only reviewer is never shown the software count). A viewer who can open both
-// queues gets the two added together, and the label says so: the queue page lists one queue at a time, so a bare "39" would read as
-// a contradiction beside its "29". The other counts (open reports, tickets, orders to fulfil) show only where the role can open the
-// page, from the same lists the pages use.
-async function navCounts(access: AdminAccess) {
-  const counts: Record<string, number> = {};
-  const labels: Record<string, string> = {};
-  if (access.isOwner || access.isReviewer) {
-    if (access.reviewQueues === "both") {
-      const by = await countPendingByKind();
-      counts["/review"] = by.software + by.hardware;
-      labels["/review"] = `${counts["/review"]} ships waiting for first review: ${by.software} software and ${by.hardware} hardware`;
-    } else {
-      counts["/review"] = (await countReviewTabs(access.reviewQueues)).pending;
-      labels["/review"] = `${counts["/review"]} ${access.reviewQueues} ships waiting for first review`;
-    }
-  }
-  return { counts, labels };
-}
-
-async function navCountsSafe(access: AdminAccess) {
-  // A failed count must never take the dashboard down. It also must not stream the layout: a page that then calls notFound() or
-  // redirect() has to set the real HTTP status, not a 200 with a meta refresh. So counts are awaited before any markup is sent.
-  try {
-    return await navCounts(access);
-  } catch {
-    return { counts: {}, labels: {} } as { counts: Record<string, number>; labels: Record<string, string> };
-  }
-}
 
 export default async function ReviewerLayout({ children }: { children: React.ReactNode }) {
   if (!isReviewHost((await headers()).get("host"))) notFound();
@@ -116,6 +85,13 @@ export default async function ReviewerLayout({ children }: { children: React.Rea
             <div className="rv-topbar-search">
               <CommandPalette nav={nav} />
             </div>
+            {/* Beside the search, not inside the end cluster: on a phone it shares the search row, so the cluster keeps its width. */}
+            {viewAs && (
+              <ViewAs
+                options={[{ key: "signed-out", label: "Signed out" }, ...PREVIEW_ACCOUNTS.map(({ key, label }) => ({ key, label }))]}
+                current={viewAsCurrent}
+              />
+            )}
             <div className="rv-topbar-end flex min-w-0 max-w-full items-center justify-end gap-2 sm:gap-3">
               <span className="hidden text-sm 2xl:inline">
                 <span className="font-bold">{firstName}</span>{" "}
@@ -123,12 +99,6 @@ export default async function ReviewerLayout({ children }: { children: React.Rea
                   (<Mono>{session.slackId}</Mono>)
                 </span>
               </span>
-              {viewAs && (
-                <ViewAs
-                  options={[{ key: "signed-out", label: "Signed out" }, ...PREVIEW_ACCOUNTS.map(({ key, label }) => ({ key, label }))]}
-                  current={viewAsCurrent}
-                />
-              )}
               {/* The page note and this control explain the reviewer sample-preview boundary. */}
               {reviewerSamplesOn() && <SampleDataInfo />}
               <ThemeToggle />

@@ -138,8 +138,13 @@ describe("matcher", () => {
     }
   });
   test("skips internals, the API, files and /loadout assets", () => {
-    for (const path of ["/_next/static/chunks/a.js", "/_next/image", "/api/health", "/favicon.ico", "/fonts/PixelifySans.ttf", "/loadout/sprites/ore.png", "/loadout/shop/a-1234.webp", "/robots.txt"]) {
+    for (const path of ["/_next/static/chunks/a.js", "/_next/image", "/api/health", "/favicon.ico", "/fonts/PixelifySans.ttf", "/loadout/sprites/ore.png", "/loadout/shop/a-1234.webp", "/robots.txt", "/sitemap.xml", "/icon.svg", "/apple-icon.png", "/opengraph-image.jpg", "/vendor/ascii-koi/LICENSE", "/vendor/ascii-koi/pond.js"]) {
       expect(pattern.test(path)).toBe(false);
+    }
+  });
+  test("runs on a page whose dynamic segment contains a dot", () => {
+    for (const path of ["/dashboard/projects/abc.def", "/dashboard/builders/first.last", "/form/sign-up.v2", "/reviewer/review/12.3", "/ship/abc.def"]) {
+      expect(pattern.test(path)).toBe(true);
     }
   });
 });

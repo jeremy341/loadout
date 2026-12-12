@@ -53,6 +53,14 @@ export type DeskShip = {
   seq: number;
   title: string;
   description: string | null;
+  capabilityStatement: string | null;
+  openSourceLicense: string | null;
+  researchMode: boolean | null;
+  aiUseCategories: string[];
+  aiEstimatedPercent: number | null;
+  aiGeneratedDescription: string | null;
+  fitGateOutcome: string | null;
+  fitGateAt: Date | null;
   track: string | null;
   kind: DeskKind;
   status: string;
@@ -100,6 +108,14 @@ const baseSelect = {
   ownerId: true,
   title: true,
   description: true,
+  capabilityStatement: true,
+  openSourceLicense: true,
+  researchMode: true,
+  aiUseCategories: true,
+  aiEstimatedPercent: true,
+  aiGeneratedDescription: true,
+  fitGateOutcome: true,
+  fitGateAt: true,
   track: true,
   status: true,
   repoUrl: true,

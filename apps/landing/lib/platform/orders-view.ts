@@ -7,6 +7,8 @@ import type { OrderDbLine, OrderTracking } from "./shop-rules";
 export type ViewOrder = Order & {
   totalOre?: number;
   cancelled?: boolean;
+  // The day a cancelled order was cancelled (YYYY-MM-DD).
+  cancelledOn?: string;
   paid?: readonly OrderDbLine[];
   // Present on real rows once the order has shipped; absent on fixtures. A grant stores its reference here with carrier "Grant".
   tracking?: OrderTracking | null;

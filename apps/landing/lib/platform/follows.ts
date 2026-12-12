@@ -7,7 +7,6 @@
 //       target: { id, handle, banned }. blocked: a Block exists in either direction.
 //       code: "self" | "not-found" | "blocked". A banned, handle-less or blocked builder reads as not found, so a block is not revealed.
 //   followTitle(handle) -> string                 notification title for the builder being followed (plain text, at most 120)
-//   isFriend(followsThem, followedByThem) -> boolean
 import { clipText } from "./notifications";
 
 export const FOLLOW_LIST_MAX = 200;
@@ -30,8 +29,4 @@ export function canFollow({ viewerId, target, blocked }: FollowInput): FollowRes
 
 export function followTitle(handle: string | null): string {
   return clipText(`${handle ?? "A builder"} followed you`, 120);
-}
-
-export function isFriend(followsThem: boolean, followedByThem: boolean): boolean {
-  return followsThem && followedByThem;
 }

@@ -1,21 +1,22 @@
 import { describe, expect, test } from "bun:test";
 import { isLoopbackHost, localTestAccountsEnabled, LOCAL_TEST_ACCOUNTS } from "./local-accounts";
+import { processEnv } from "./process-env.test-helper";
 
 describe("local test accounts", () => {
   test("are off unless the flag is set outside production", () => {
-    expect(localTestAccountsEnabled({ LOADOUT_LOCAL_TEST_ACCOUNTS: "true", NODE_ENV: "development" })).toBe(true);
-    expect(localTestAccountsEnabled({ NODE_ENV: "development" })).toBe(false);
-    expect(localTestAccountsEnabled({ LOADOUT_LOCAL_TEST_ACCOUNTS: "true", NODE_ENV: "production" })).toBe(false);
+    expect(localTestAccountsEnabled(processEnv({ LOADOUT_LOCAL_TEST_ACCOUNTS: "true", NODE_ENV: "development" }))).toBe(true);
+    expect(localTestAccountsEnabled(processEnv({ NODE_ENV: "development" }))).toBe(false);
+    expect(localTestAccountsEnabled(processEnv({ LOADOUT_LOCAL_TEST_ACCOUNTS: "true", NODE_ENV: "production" }))).toBe(false);
   });
 
   test("need NODE_ENV development or test, so an unset or production environment never qualifies", () => {
-    expect(localTestAccountsEnabled({ LOADOUT_LOCAL_TEST_ACCOUNTS: "true", NODE_ENV: "test" })).toBe(true);
-    expect(localTestAccountsEnabled({ LOADOUT_LOCAL_TEST_ACCOUNTS: "true" })).toBe(false);
-    expect(localTestAccountsEnabled({ LOADOUT_LOCAL_TEST_ACCOUNTS: "true", NODE_ENV: "staging" })).toBe(false);
+    expect(localTestAccountsEnabled(processEnv({ LOADOUT_LOCAL_TEST_ACCOUNTS: "true", NODE_ENV: "test" }))).toBe(true);
+    expect(localTestAccountsEnabled(processEnv({ LOADOUT_LOCAL_TEST_ACCOUNTS: "true" }))).toBe(false);
+    expect(localTestAccountsEnabled(processEnv({ LOADOUT_LOCAL_TEST_ACCOUNTS: "true", NODE_ENV: "staging" }))).toBe(false);
   });
 
   test("answer only on a local host when the request's host is known", () => {
-    const env = { LOADOUT_LOCAL_TEST_ACCOUNTS: "true", NODE_ENV: "development" };
+    const env = processEnv({ LOADOUT_LOCAL_TEST_ACCOUNTS: "true", NODE_ENV: "development" });
     expect(localTestAccountsEnabled(env, "localhost:3000")).toBe(true);
     expect(localTestAccountsEnabled(env, "review.localhost:3011")).toBe(true);
     expect(localTestAccountsEnabled(env, "192.168.1.20:3000")).toBe(true);

@@ -4,7 +4,8 @@
 // A signed in, active builder is required and the owner check is part of every query. Nothing here approves anything, writes a
 // ledger row or touches a reviewer field except to clear the note on an unsubmit: approval is the review desk's job.
 // Each status change is one updateMany that also names the status it expects, so a reviewer picking the ship up at the same
-// moment makes the change fail with "project state changed" instead of overwriting it.
+// moment makes the change fail with "project state changed" instead of overwriting it. A submit reads the journal and writes the
+// status under the project's journal lock (journal-lock.ts), so a journal write cannot land between the check and the submit.
 // Form fields:
 //   submitShip     projectId, attested ("on" when ticked), changeNote (a resubmit or an update ship)
 //   unsubmitShip   projectId
@@ -16,13 +17,15 @@ import { queueReviewInvite } from "./bot/channel-invites-data";
 import { runDoubleDipCheck } from "./fraud/double-dip-data";
 import { db } from "./db";
 import { admissionRefusal, eligibilityRefusal } from "./eligibility-gate";
-import { listJournal } from "./journal-data";
-import { shipJournals } from "./media-data";
+import { toShipJournal } from "./media-data";
+import { lockProjectJournal } from "./journal-lock";
 import { uploadsEnabled } from "./uploads";
 import { fetchGithubReadme } from "./readme-source";
-import { checkShip, needsChangeNote } from "./ship-gate";
+import { checkShip, needsChangeNote, type ShipBlocker } from "./ship-gate";
+import { checkProjectRecordInput } from "./project-record";
 import { builderMove, canonicalStatus } from "./ship";
 import { requireWritableViewer } from "./session";
+import type { Prisma } from "../generated/prisma/client";
 
 const text = (value: FormDataEntryValue | null): string => (typeof value === "string" ? value : "");
 const error = (message: string, field?: string): FormState => ({ status: "error", message, field });
@@ -36,51 +39,110 @@ function refresh(projectId: string) {
 }
 
 const FIELD_FOR_CODE: Record<string, string> = { attestation_required: "attested", change_note_required: "changeNote" };
+const SHIP_FIELDS = {
+  id: true,
+  status: true,
+  description: true,
+  track: true,
+  repoUrl: true,
+  demoUrl: true,
+  isUpdate: true,
+  resubmitCount: true,
+  approvedMinutes: true,
+  firstShippedAt: true,
+} as const;
+const JOURNAL_FIELDS = { id: true, hours: true, body: true, createdAt: true, keptMinutes: true, lapseUrl: true } as const;
+
+// Photos saved on each entry, counted in the same transaction as the journal they belong to.
+async function photoCounts(tx: Prisma.TransactionClient, entryIds: string[]): Promise<Map<string, number>> {
+  if (entryIds.length === 0) return new Map();
+  const rows = await tx.journalMedia.groupBy({
+    by: ["entryId"],
+    where: { entryId: { in: entryIds }, kind: "photo", deletedAt: null },
+    _count: { _all: true },
+  });
+  return new Map(rows.flatMap((row) => (row.entryId ? [[row.entryId, row._count._all] as const] : [])));
+}
+
+// The message for the first blocker, with a count of the rest.
+function blockedState(blockers: ShipBlocker[]): FormState {
+  const first = blockers[0];
+  const more = blockers.length - 1;
+  const message = more > 0 ? `${first.message} ${more} more ${more === 1 ? "thing needs" : "things need"} fixing.` : first.message;
+  return error(message, FIELD_FOR_CODE[first.code]);
+}
 
 export async function submitShip(_prev: FormState, formData: FormData): Promise<FormState> {
   const viewer = await requireWritableViewer();
   const notAdmitted = await admissionRefusal(viewer);
   if (notAdmitted) return error(notAdmitted);
-  const project = await db().project.findFirst({
-    where: { id: text(formData.get("projectId")), ownerId: viewer.id },
-    select: { id: true, status: true, description: true, track: true, repoUrl: true, demoUrl: true, isUpdate: true, resubmitCount: true, approvedMinutes: true, firstShippedAt: true },
-  });
+  const project = await db().project.findFirst({ where: { id: text(formData.get("projectId")), ownerId: viewer.id }, select: SHIP_FIELDS });
   if (!project) return error(NOT_FOUND);
 
   const move = builderMove(project.status, "submitted");
   if (!move) return error("This project can't be submitted right now. It is already with a reviewer, approved or banned.");
 
-  const now = new Date();
-  const journals = await listJournal(project.id);
-  const changeNote = text(formData.get("changeNote"));
-  const check = checkShip(project, await shipJournals(journals), now, {
-    uploadsOn: uploadsEnabled(),
-    eligibilityRefusal: await eligibilityRefusal(viewer),
-    readmeText: await fetchGithubReadme(project.repoUrl),
-    attested: text(formData.get("attested")) === "on",
-    changeNote,
-    priorApprovedMinutes: project.approvedMinutes,
-  });
-  if (!check.ok) {
-    const first = check.blockers[0];
-    const more = check.blockers.length - 1;
-    const message = more > 0 ? `${first.message} ${more} more ${more === 1 ? "thing needs" : "things need"} fixing.` : first.message;
-    return error(message, FIELD_FOR_CODE[first.code]);
+  const recordInput: Parameters<typeof checkProjectRecordInput>[0] = {};
+  if (formData.has("capabilityStatement")) recordInput.capabilityStatement = formData.get("capabilityStatement");
+  if (formData.get("researchModePresent") === "1") {
+    recordInput.researchModePresent = true;
+    recordInput.researchMode = formData.get("researchMode");
   }
+  if (formData.get("aiDeclarationPresent") === "1") {
+    recordInput.aiUseCategories = formData.getAll("aiUseCategories");
+    recordInput.aiEstimatedPercent = formData.get("aiEstimatedPercent");
+    recordInput.aiGeneratedDescription = formData.get("aiGeneratedDescription");
+  }
+  const record = checkProjectRecordInput(recordInput);
+  if (!record.ok) return error(record.message, record.field);
 
-  const noted = needsChangeNote({ ...project, status: canonicalStatus(project.status) });
-  const result = await db().project.updateMany({
-    where: { id: project.id, ownerId: viewer.id, status: project.status },
-    data: {
-      status: "submitted",
-      submittedAt: now,
-      statusChangedAt: now,
-      ...(move === "resubmit" ? { resubmitCount: { increment: 1 }, reshippedAt: now } : {}),
-      ...(project.firstShippedAt ? {} : { firstShippedAt: now }),
-      changeNote: noted ? changeNote.replace(/\s+/g, " ").trim() : null,
-    },
+  const now = new Date();
+  const changeNote = text(formData.get("changeNote"));
+  // The README and the account checks wait on other services, so they run before the journal lock is taken.
+  const readmeText = await fetchGithubReadme(project.repoUrl);
+  const eligibility = await eligibilityRefusal(viewer);
+  const uploadsOn = uploadsEnabled();
+  const attested = text(formData.get("attested")) === "on";
+
+  const submitted = await db().$transaction(async (tx) => {
+    // The lock comes before the journal is read: a journal write that is already under it commits first and is checked, and a later
+    // one waits and then finds the project submitted.
+    await lockProjectJournal(tx, project.id);
+    const current = await tx.project.findFirst({ where: { id: project.id, ownerId: viewer.id, status: project.status }, select: SHIP_FIELDS });
+    if (!current) return { ok: false as const, state: error(CHANGED) };
+    const entries = await tx.journalEntry.findMany({
+      where: { projectId: current.id, author: { bannedAt: null } },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      select: JOURNAL_FIELDS,
+    });
+    const photos = await photoCounts(tx, entries.map((entry) => entry.id));
+    const check = checkShip(current, entries.map((entry) => toShipJournal(entry, photos.get(entry.id) ?? 0)), now, {
+      uploadsOn,
+      eligibilityRefusal: eligibility,
+      readmeText,
+      attested,
+      changeNote,
+      priorApprovedMinutes: current.approvedMinutes,
+    });
+    if (!check.ok) return { ok: false as const, state: blockedState(check.blockers) };
+
+    const noted = needsChangeNote({ ...current, status: canonicalStatus(current.status) });
+    const result = await tx.project.updateMany({
+      where: { id: current.id, ownerId: viewer.id, status: current.status },
+      data: {
+        status: "submitted",
+        submittedAt: now,
+        statusChangedAt: now,
+        ...record.input,
+        ...(move === "resubmit" ? { resubmitCount: { increment: 1 }, reshippedAt: now } : {}),
+        ...(current.firstShippedAt ? {} : { firstShippedAt: now }),
+        changeNote: noted ? changeNote.replace(/\s+/g, " ").trim() : null,
+      },
+    });
+    if (result.count === 0) return { ok: false as const, state: error(CHANGED) };
+    return { ok: true as const };
   });
-  if (result.count === 0) return error(CHANGED);
+  if (!submitted.ok) return submitted.state;
   // The review channel invite, once per person (after the first shipped project). Never fails the submit.
   await queueReviewInvite(viewer.id);
   // Double-dip evidence (lib/platform/fraud): compare the links with earlier credited work and leave a FraudCheck row for the desk.

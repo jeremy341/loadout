@@ -4,9 +4,12 @@ import { randomUUID } from "node:crypto";
 import { Prisma, type PrismaClient } from "../generated/prisma/client";
 import { recordAudit } from "./audit";
 import { deleteBotDataForSlackIdInTransaction } from "./bot/erasure-data";
+import { ORDER_ALERT_KIND } from "./bot/order-alerts";
 import { db } from "./db";
 import { removeImage } from "./media-store";
 import { erasureGraceDays, isErasureEligible } from "./privacy";
+import { HOUR_CREDIT_KINDS, releasePendingFor } from "./project-credit-data";
+import { creditEntries } from "./team-credit";
 
 type Tx = Prisma.TransactionClient;
 type Client = Pick<PrismaClient, "$transaction">;
@@ -17,6 +20,7 @@ type ErasureReferences = {
   journalIds: string[];
   ideaIds: string[];
   orderIds: string[];
+  customOrderIds: string[];
   reportIds: string[];
   ticketIds: string[];
   slackId: string | null;
@@ -49,6 +53,33 @@ async function removePersonMedia(tx: Tx, personId: string, removeMedia: typeof r
   });
   for (const row of rows) await removeMedia(row.path);
   return rows.length;
+}
+
+// The person's hour credit on ships someone else owns (team credit). Their journal entries are deleted with the account, so their
+// minutes stop counting for the ship: its approved total drops by what their approved entries kept, so the next update and the
+// owner's progress are measured against the work that is left, and any pending Ore they were recommended is reversed with a new
+// row (the ledger is append-only). Confirmed Ore stays on their anonymized rows. Their own projects are deleted, as before.
+// Runs before the ledger rows lose their project link and before the entries are deleted.
+async function releaseTeamCredit(tx: Tx, personId: string, now: Date): Promise<void> {
+  const journals = await tx.journalEntry.findMany({
+    where: { authorId: personId, project: { ownerId: { not: personId } } },
+    select: { projectId: true, hours: true, status: true, reviewAction: true, keptMinutes: true },
+  });
+  const pending = await tx.ledgerEntry.findMany({
+    where: { personId, status: "pending", kind: { in: [...HOUR_CREDIT_KINDS] }, project: { ownerId: { not: personId } } },
+    select: { projectId: true },
+  });
+  const projectIds = [...new Set([...journals.map((entry) => entry.projectId), ...pending.map((row) => row.projectId ?? "")])].filter(Boolean).sort();
+  for (const projectId of projectIds) {
+    const project = await tx.project.findUnique({ where: { id: projectId }, select: { id: true, title: true } });
+    if (!project) continue;
+    await releasePendingFor(tx, project, [personId], "Pending Ore released: the author's account was erased", now);
+    const approved = journals
+      .filter((entry) => entry.projectId === projectId && entry.status === "approved")
+      .map((entry) => ({ authorId: personId, minutes: Math.round(entry.hours * 60), status: entry.status, reviewAction: entry.reviewAction, keptMinutes: entry.keptMinutes }));
+    const kept = creditEntries(approved).reduce((sum, entry) => sum + entry.keptMinutes, 0);
+    if (kept > 0) await tx.$executeRaw`UPDATE "Project" SET "approvedMinutes" = GREATEST(0, "approvedMinutes" - ${kept}) WHERE "id" = ${projectId}`;
+  }
 }
 
 async function scrubTickets(tx: Tx, personId: string, slackId: string | null): Promise<void> {
@@ -97,6 +128,7 @@ async function deletePersonalRows(tx: Tx, personId: string): Promise<void> {
   await tx.session.deleteMany({ where: { personId } });
   await tx.apiKey.deleteMany({ where: { personId } });
   await tx.hackatimeLink.deleteMany({ where: { personId } });
+  await tx.hackatimeOAuthAttempt.deleteMany({ where: { personId } });
   await tx.hackatimeProject.deleteMany({ where: { personId } });
   await tx.hoursDay.deleteMany({ where: { personId } });
   await tx.projectBookmark.deleteMany({ where: { personId } });
@@ -129,6 +161,7 @@ async function loadErasureReferences(tx: Tx, personId: string, slackId: string |
   const ideas = await tx.idea.findMany({ where: { authorId: personId }, select: { id: true } });
   const ownedOrders = await tx.shopOrder.findMany({ where: { personId }, select: { id: true } });
   const shippedOrders = await tx.shopOrder.findMany({ where: { shippedById: personId }, select: { id: true } });
+  const customOrders = await tx.customOrder.findMany({ where: { personId }, select: { id: true } });
   const projectIds = projects.map(({ id }) => id);
   const journalIds = journals.map(({ id }) => id);
   const ideaIds = ideas.map(({ id }) => id);
@@ -148,6 +181,7 @@ async function loadErasureReferences(tx: Tx, personId: string, slackId: string |
     journalIds,
     ideaIds,
     orderIds,
+    customOrderIds: customOrders.map(({ id }) => id),
     reportIds: reports.map(({ id }) => id),
     ticketIds: tickets.map(({ id }) => id),
     slackId,
@@ -212,6 +246,14 @@ async function redactRetainedRows(
   now: Date,
   references: ErasureReferences,
 ): Promise<void> {
+  // Keep the accepted quote and status history, but remove participant-entered request details and event notes.
+  await tx.customOrder.updateMany({
+    where: { personId },
+    data: { itemName: null, supplierUrl: null, specifications: null, technicalUse: null, projectUrl: null, country: null },
+  });
+  await tx.customOrderEvent.updateMany({ where: { orderId: { in: [...references.customOrderIds] } }, data: { note: "Account erased" } });
+  await tx.customOrderEvent.updateMany({ where: { actorId: personId }, data: { actorId: "system", note: "Account erased" } });
+  await tx.customOrderQuote.updateMany({ where: { createdById: personId }, data: { createdById: "system" } });
   await tx.ledgerEntry.updateMany({ where: { personId }, data: { reason: "Account erased", projectId: null } });
   await tx.shopOrder.updateMany({
     where: { personId },
@@ -221,11 +263,13 @@ async function redactRetainedRows(
   await tx.orderStatusEvent.updateMany({ where: { actorId: personId }, data: { actorId: null } });
   await tx.fulfiller.updateMany({ where: { personId }, data: { alertsOn: false } });
   await tx.fulfiller.updateMany({ where: { addedById: personId }, data: { addedById: "system" } });
+  // Invitations sent to other builders survive this person's erasure, so remove the scalar inviter reference from those rows.
+  await tx.projectCollaborator.updateMany({ where: { invitedById: personId }, data: { invitedById: "erased" } });
   await tx.auditEvent.updateMany({
     where: { OR: [
       { actorId: personId },
       ...(references.slackId ? [{ actorId: `slack:${references.slackId}` }, { targetId: references.slackId }] : []),
-      { targetId: { in: [personId, ...references.apiKeyIds, ...references.projectIds, ...references.journalIds, ...references.ideaIds, ...references.orderIds, ...references.reportIds] } },
+      { targetId: { in: [personId, ...references.apiKeyIds, ...references.projectIds, ...references.journalIds, ...references.ideaIds, ...references.orderIds, ...references.customOrderIds, ...references.reportIds] } },
       { targetId: { in: references.ticketIds } },
     ] },
     data: { actorId: "system", targetType: "erasure", targetId: "account", reason: "Account data erased", before: Prisma.DbNull, after: Prisma.DbNull },
@@ -311,7 +355,16 @@ export async function completeErasureRequest(
       await tx.rateLimitHit.deleteMany({ where: { OR: rateLimitKeys(person.id, references.apiKeyIds, person.slackId) } });
       await removePersonMedia(tx, person.id, removeMedia);
       if (person.slackId) await deleteBotDataForSlackIdInTransaction(tx, person.slackId);
+      if (references.customOrderIds.length > 0) {
+        await tx.botOutbox.deleteMany({
+          where: {
+            kind: ORDER_ALERT_KIND,
+            OR: references.customOrderIds.map((id) => ({ dedupeKey: { startsWith: `${ORDER_ALERT_KIND}:${id}:` } })),
+          },
+        });
+      }
       await scrubTickets(tx, person.id, person.slackId);
+      await releaseTeamCredit(tx, person.id, input.now);
       await redactRetainedRows(tx, person.id, input.now, references);
       await deletePersonalRows(tx, person.id);
     }

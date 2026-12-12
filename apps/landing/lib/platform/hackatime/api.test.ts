@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
   dailySecondsFor,
-  fetchDailySeconds,
   fetchProjects,
   HackatimeApiError,
   isValidHackatimeUserId,
@@ -132,7 +131,7 @@ describe("fetchProjects", () => {
   });
 });
 
-describe("dailySecondsFor and fetchDailySeconds", () => {
+describe("dailySecondsFor", () => {
   test("turns project spans into per-day rows and clips to the window", async () => {
     const nov10 = Date.parse("2026-11-10T00:00:00Z") / 1000;
     const { fn } = fakeFetch((url) => {
@@ -152,7 +151,7 @@ describe("dailySecondsFor and fetchDailySeconds", () => {
       }
       return { body: { data: { projects: [{ name: "pixel-app", total_seconds: 1 }] } } };
     });
-    const rows = await fetchDailySeconds("12345", "2026-11-10", "2026-11-11", { fetch: fn, token: null });
+    const rows = await dailySecondsFor("12345", ["pixel-app"], "2026-11-10", "2026-11-11", { fetch: fn, token: null });
     expect(rows).toEqual([
       { day: "2026-11-10", name: "pixel-app", seconds: 9000 },
       { day: "2026-11-11", name: "pixel-app", seconds: 1800 },

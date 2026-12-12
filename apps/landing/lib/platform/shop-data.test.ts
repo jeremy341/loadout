@@ -103,7 +103,7 @@ describe("seedShopFromStatic and the shop change post", () => {
 
   test("with the switch off, nothing is posted even when something changed", async () => {
     process.env.LOADOUT_SHOP_POSTS = "off";
-    stored = [{ id: "jetson-nano", name: "Jetson Nano", baseOre: 900, blurb: "old", active: true }];
+    stored = [{ id: "jetson-nano", name: "Jetson Nano", baseOre: 900, blurb: "old", limited: false, active: true }];
     await seedShopFromStatic(client);
     expect(outbox).toEqual([]);
   });

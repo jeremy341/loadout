@@ -49,9 +49,9 @@ body:has(.home):has(#theme:checked) { background:#DDD3BF }
 .home:has(#theme:checked) .pri, .home:has(#theme:checked) .tag { background:#E3C26B;color:#1A1714;border-color:#1A1714 }
 .home:has(#theme:checked) .nav .btn { background:#E3C26B!important;color:#1A1714!important;border-color:#1A1714!important }
 .home .tg { display:flex;align-items:center;gap:8px;border:1px solid var(--fg);padding:7px 10px;cursor:pointer;color:var(--fg) }
-.home .tg .su { opacity:.35 }
+.home .tg .su { opacity:.5 }
 .home:has(#theme:checked) .tg .su { opacity:1 }
-.home:has(#theme:checked) .tg .mo { opacity:.35 }
+.home:has(#theme:checked) .tg .mo { opacity:.5 }
 .home:has(#theme:focus-visible) .tg { outline:2px solid var(--ac);outline-offset:2px }
 .home { overflow:clip }
 @keyframes dep {from{--d:0}to{--d:9}}
@@ -221,7 +221,6 @@ html:has(.home) { scroll-behavior:smooth }
 .home .docs-tab { position: fixed; right: 24px; bottom: 0; z-index: 20; display: flex; align-items: center; min-height: 44px; padding: 12px 18px; color: var(--acf); background: var(--ac); border: 2px solid var(--fg); border-bottom: 0; box-shadow: 4px 0 0 var(--fg); font-family: var(--font-dot), monospace; font-size: 16px; line-height: 1; letter-spacing: .1em; text-decoration: none; transition: background-color 140ms ease, color 140ms ease; }
 .home .docs-tab:hover { background: var(--fg); color: var(--bg); }
 @media (max-width: 560px) { .home .docs-tab { right: 12px; font-size: 14px; } }
-@media (prefers-reduced-motion: reduce) { .home .docs-tab { transition: none; } }
 
 /* ASCII backdrops: larger and more legible on desktop, like the Stasis homepage art. */
 
@@ -262,9 +261,6 @@ html:has(.home) { scroll-behavior:smooth }
 .home .fq2-a { overflow: hidden; }
 .home .fq2-a p { margin: -6px 0 28px; max-width: 720px; font-size: 14px; line-height: 1.7; color: var(--fg); opacity: .85; }
 
-/* Nav: hides on scroll down, returns on scroll up. */
-@media (prefers-reduced-motion: reduce) { .home .nav { transition: none; } }
-
 /* Centered 1080px content column (as on main). The grid and strata behind it stay full width. */
 .home .in { width: min(1080px, 100% - 64px); margin: 0 auto; }
 .home .sect > .lab { justify-content: center; }
@@ -289,7 +285,6 @@ html:has(.home) { scroll-behavior:smooth }
 .home .docs-tab { font-size: 14px; }
 
 /* Layout and sizing matched to main (site-nav, hero, site-section, section-heading). */
-.home .sect { padding-top: 36px; }
 .home .sect > .h2 { font-size: 44px; line-height: .95; margin-bottom: 24px; }
 .home .sect > .lead { font-size: 13px; line-height: 1.45; margin-top: 10px; }
 @media (max-width: 900px) {
@@ -311,7 +306,6 @@ html:has(.home) { scroll-behavior:smooth }
 .home .fq2-q { padding: 16px 17px; min-height: 56px; font-size: 16px; }
 .home .fq2-a p { font-size: 14px; line-height: 1.65; padding: 4px 18px 18px; }
 .home .dsc { font-size: 12px; line-height: 1.5; }
-.home .lead { font-size: 14px; }
 @media (max-width: 800px) { .home .sect { padding-top: 48px; } }
 
 /* Second pass against main's components: section rhythm, reward cards, flow text, footer grid. */
@@ -385,7 +379,7 @@ html:has(.home) { scroll-behavior:smooth }
 .home .hero .hero-actions { width: min(900px, 100%); display: flex; justify-content: center; flex-wrap: wrap; gap: 18px; margin-top: 30px; }
 .home .hero .hero-btn { min-width: 280px; min-height: 64px; width: auto; padding: 0 28px; font-size: 25px; }
 .home .hero .hero-facts { width: min(900px, 100%); display: flex; justify-content: center; flex-wrap: wrap; gap: 20px; margin-top: 26px; font-family: var(--font-ui), monospace; font-size: 12px; line-height: 1.4; letter-spacing: 0; text-transform: none; color: var(--fg); }
-.home .hero .hero-sep { opacity: .4; }
+.home .hero .hero-sep { opacity: .6; }
 .home .hero .hero-cue { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); font-family: var(--font-pixel), monospace; font-size: 14px; line-height: 1.4; letter-spacing: .1em; color: var(--fg); }
 .home .hero .meta { position: absolute; top: 22px; font-size: 12px; line-height: 1.6; }
 .home .hero .meta-left { left: 20px; text-align: left; }
@@ -403,7 +397,6 @@ html:has(.home) { scroll-behavior:smooth }
   .home .hero .hero-badge { gap: 10px; }
   .home .hero .sl { width: 35px; height: 9px; }
   .home .hero .tag { font-size: 13px; padding: 5px 9px; }
-  .home .hero .hero-frame { padding: 17px 12px; }
   /* Phones: main's headline is 54px (Jersey, 5.6em wide); scale Pixelify to the same line width, with main's 89px box. */
   .home .hero .h1 { font-size: min(calc(clamp(54px, 11.6vw, 82px) * .6707), calc((100vw - 104px) / 8.6)); line-height: 1.223; }
   .home .hero .hero-frame > p { font-size: 14px; line-height: 1.55; margin-top: 16px; }
@@ -548,8 +541,6 @@ html:has(.home) { scroll-behavior:smooth }
 /* Cards: separate boxes with an 18px gap (main: .track-grid), 290px tall, 30px titles. */
 .home .row { gap: 18px; border: 0; background: none; }
 .home .card, .home .row > .card, .home .row > .card:last-child, .home .row.g2 > .card:nth-child(n) { border: 1px solid var(--fg); }
-.home .card.t { min-height: 290px; }
-.home .card.t .cn { font-size: 30px; }
 .home .card.t .dsc { min-height: 78px; }
 .home .fo { font-size: 10px; letter-spacing: .06em; }
 .home .strip { margin-top: 24px; padding: 24px; gap: 16px; }
@@ -591,7 +582,6 @@ html:has(.home) { scroll-behavior:smooth }
 .home .row.r3 .card.t .cn { font-size: 24px; }
 .home .row.r3 .card.t .dsc { min-height: 0; }
 .home .row.g2 { gap: 10px; }
-.home .card.sm { min-height: 180px; padding: 24px 16px; }
 .home .card.sm .cn, .home .card.sm .cn span { font-size: 24px !important; }
 
 /* Eras (main: .era-concept-rail and .era-facts, 900px, joined, 22px and 24px titles). */
@@ -684,7 +674,7 @@ html:has(.home) { scroll-behavior:smooth }
 /* Track XP rail: 64px markers, 26px levels with body line height. */
 .home .st { padding-right: 0; text-align: center; }
 .home .st .cn { line-height: 1.45; }
-@media (max-width: 700px) { .home .st { text-align: left; } .home .bd { margin: 0 0 18px; } }
+@media (max-width: 700px) { .home .st { text-align: left; } }
 
 /* Era steps and facts (main: number beside the name, 13px fact copy). */
 .home .era > div { display: flex; align-items: center; justify-content: center; gap: 12px; }
@@ -999,8 +989,6 @@ body:has(.home):not(:has(#theme:checked)) { background: #222627; }
   .home .ar-left { left: calc(12px - (100vw - 1080px) / 2); }
   .home .ar-right { right: calc(12px - (100vw - 1080px) / 2); }
 }
-.home .hero .ar-left { left: 5%; }
-.home .hero .ar-right { right: 5%; }
 @media (max-width: 639px) { .home .ar { display: none; } }
 @media (max-width: 1359px) {
   .home .hero .ar-left { top: 47% !important; }
@@ -1011,7 +999,6 @@ body:has(.home):not(:has(#theme:checked)) { background: #222627; }
 .home .ar { font-size: clamp(6px, .72vw, 10px); line-height: 1.15; }
 
 /* ===== Logo in main's button style: sand badge, 2px border, hard block shadow; name in Jersey 10 ===== */
-.home .lg { display: inline-flex; align-items: center; gap: 10px; }
 .home .lg-text { font-family: var(--font-display), monospace; line-height: 1; letter-spacing: -.02em; color: var(--fg); }
 .home .nav > a.logo .lg-text { font-size: 36px; }
 @media (max-width: 700px) {
@@ -1273,3 +1260,18 @@ html:has(#theme:checked) { scrollbar-color: #6B6354 #DDD3BF; }
    They are decoration; Hide extra markings still removes them everywhere. */
 @media (max-width: 1119px) { .home .hero .meta-left { left: 56px; } }
 @media (max-width: 380px), (max-height: 500px) { .home .hero .meta { display: none; } }
+
+/* ===== Floating Docs tab: clear of the content ===== */
+/* Tucked while the page scrolls down (DocsTab sets data-retracted). :where keeps the enlarged-reading rule, which puts the
+   tab in page flow, in charge. */
+.home .docs-tab:where([data-retracted="true"]:not(:focus-visible)) { transform: translateY(calc(100% + 12px)); }
+/* Phones: the scroll cue sits above the tab's corner, and on narrow ones beside it, where the hero can run past the screen. */
+@media (max-width: 560px) { .home .hero .hero-cue { bottom: 52px; } }
+@media (max-width: 370px) { .home .hero .hero-cue { left: 20px; transform: none; translate: none; } }
+/* Short narrow phones (320 by 568): the hero closes up so its last line is not under the tab. */
+@media (max-width: 370px) and (max-height: 640px) {
+  html:not([data-reading-layout="true"]) .home:not(.rb-page) .hero { padding-top: calc(var(--nav-clearance, 108px) - 24px); }
+  html:not([data-reading-layout="true"]) .home:not(.rb-page) .hero .hero-badge { margin-bottom: 8px; }
+  html:not([data-reading-layout="true"]) .home:not(.rb-page) .hero .hero-actions { margin-top: 16px; }
+  html:not([data-reading-layout="true"]) .home:not(.rb-page) .hero .hero-facts { margin-top: 12px; }
+}

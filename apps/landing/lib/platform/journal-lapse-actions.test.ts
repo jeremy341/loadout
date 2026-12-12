@@ -30,6 +30,9 @@ const tx = {
       return { count: 1 };
     }),
   },
+  // Writes run in a transaction under the project's journal lock: the double runs the transaction on itself and takes the lock as a no-op.
+  $transaction: mock(async (run: (client: unknown) => unknown) => run(tx)),
+  $executeRaw: mock(async () => 0),
 };
 
 const realDb = await import("./db");

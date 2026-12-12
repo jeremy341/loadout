@@ -1,5 +1,7 @@
 import { afterAll, describe, expect, mock, test } from "bun:test";
 
+const testEnv: Record<string, string | undefined> = process.env;
+
 const queriedPeople: string[] = [];
 const ownTrackProjects = mock(async (personId: string) => {
   queriedPeople.push(personId);
@@ -15,11 +17,11 @@ afterAll(() => mock.restore());
 const { approvedTrackHoursForPerson, trackProgressForPerson } = await import("./progress-data");
 
 function inProduction<T>(run: () => Promise<T>): Promise<T> {
-  const previous = process.env.NODE_ENV;
-  process.env.NODE_ENV = "production";
+  const previous = testEnv.NODE_ENV;
+  testEnv.NODE_ENV = "production";
   return run().finally(() => {
-    if (previous === undefined) delete process.env.NODE_ENV;
-    else process.env.NODE_ENV = previous;
+    if (previous === undefined) delete testEnv.NODE_ENV;
+    else testEnv.NODE_ENV = previous;
   });
 }
 

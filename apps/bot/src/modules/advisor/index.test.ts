@@ -8,7 +8,7 @@ test("registers the private /loadout-advise command and adds it to the shared ca
   const app = { command: (name: string) => { registered.push(name); } } as never;
   const catalog = { list: () => [], add: (command: { name: string }) => registered.push(`catalog:${command.name}`) } as never;
   const module = createAdvisorModule({
-    ai: createFakeModelGate({ enabled: false }), docs: createFakeDocs(),
+    docs: createFakeDocs(),
     filter: createFakeFilter(), siteBaseUrl: "https://site.test", catalog,
   });
   module.register(app, {} as never);
@@ -28,7 +28,7 @@ test("the model call uses the advise lane and the default model", async () => {
     ["Hardware", "Boards, enclosures and firmware", "Design files and bill of materials"],
   ] }] } });
   createAdvisorModule({
-    ai, docs, filter: createFakeFilter(), siteBaseUrl: "https://site.test", catalog,
+    docs, filter: createFakeFilter(), siteBaseUrl: "https://site.test", catalog,
   }).register(app, { stats: { commandsRun: 0 }, log: { warn() {} }, ai, config: { siteBaseUrl: "https://site.test", trackAdvisorEnabled: true } } as never);
   await handler?.({ ack: async () => undefined, command: { text: "I am building a CLI that parses CI logs", user_id: "U1", channel_id: "C1" }, respond: async () => undefined });
   expect(ai.calls.map((call) => [call.lane, call.model])).toEqual([["advise", undefined]]);

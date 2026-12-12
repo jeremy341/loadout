@@ -3,7 +3,7 @@ import type { NextRequest } from "next/server";
 import { SIGN_IN_PATH } from "@/lib/platform/hca";
 import { publicOrigin } from "@/lib/platform/public-origin";
 import { hasPlatformUnlockCookie, PLATFORM_GATE_COOKIE, platformGateEnabled } from "@/lib/platform/platform-gate";
-import { isPrivatePagePath, isReviewerRoute, isReviewHost, movedTo, reviewerRoute } from "@/lib/reviewer/host";
+import { isPrivatePagePath, isReviewerRoute, isReviewHost, isStaticFilePath, movedTo, reviewerRoute } from "@/lib/reviewer/host";
 
 // The reviewer site lives on its own host (review.<domain>), not inside the participant dashboard. On that host every
 // address is rewritten into the internal /reviewer route tree, so "/" is the queue and "/ship/abc" is a ship. On every
@@ -32,8 +32,8 @@ function isGateExempt(pathname: string, review: boolean): boolean {
   if (GATE_ROUTES.has(pathname)) return true;
   // API routes have their own session/key checks; the proxy matcher skips /api anyway.
   if (pathname.startsWith("/api/")) return true;
-  // Static assets, including Next's own chunks and the artwork under /loadout.
-  if (pathname.startsWith("/_next/") || pathname.startsWith("/loadout/") || /\.[^/]+$/.test(pathname)) return true;
+  // Static files: Next's own chunks, the public folders and the root metadata files. Any other dotted address is a page.
+  if (pathname.startsWith("/_next/") || isStaticFilePath(pathname)) return true;
   // Public pages stay public only on the main site. Every address on the review host is staff-only.
   if (!review && (pathname === "/" || pathname === "/docs" || pathname.startsWith("/docs/"))) return true;
   return false;
@@ -67,7 +67,7 @@ export function proxy(request: NextRequest) {
     }
 
     // The review site has no sitemap. sitemap.ts also answers empty here; this is the proxy-side guard for an explicit call.
-    // The production matcher skips dotted paths, so next.config.ts blocks /sitemap.xml on this host before the proxy runs.
+    // The matcher skips /sitemap.xml, so next.config.ts blocks it on this host before the proxy runs.
     if (pathname === "/sitemap.xml") {
       const target = request.nextUrl.clone();
       target.pathname = "/not-found";
@@ -106,7 +106,7 @@ export function proxy(request: NextRequest) {
 }
 
 // Next reads this statically, so it cannot be imported. lib/reviewer/host.test.ts checks the same pattern as PROXY_MATCHER.
-// It skips Next internals, the API, anything with a dot (static files) and the artwork under /loadout.
+// It skips Next internals, the API and the static files listed in host.ts. Every other address, dotted or not, is a page.
 export const config = {
-  matcher: ["/((?!_next|api|loadout/|.*\\..*).*)"],
+  matcher: ["/((?!_next|api|fonts/|vendor/|loadout/|robots\\.txt|sitemap\\.xml|icon\\.svg|apple-icon\\.png|opengraph-image\\.|twitter-image\\.|favicon\\.ico).*)"],
 };

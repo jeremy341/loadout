@@ -25,7 +25,7 @@ export function CommentForm({ projectId }: Readonly<{ projectId: string }>) {
         <div className="pf-field">
           <label htmlFor={bodyId}>Add a comment</label>
           <span className="pf-hint" id={hintId}>
-            Plain text, at most {COMMENT_MAX.toLocaleString("en-GB")} characters. Comments on a project are public.
+            Plain text, at most {COMMENT_MAX.toLocaleString("en-GB")} characters.
           </span>
           <textarea
             id={bodyId}

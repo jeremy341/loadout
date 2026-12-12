@@ -1,9 +1,16 @@
 import { describe, expect, test } from "bun:test";
 import { createFakeDocs, createFakeFilter, createFakeModelGate } from "../../contracts/fakes";
-import type { Logger, QaRow, SiteClient } from "../../types";
+import type { AnswerResult, Logger, QaRow, SiteClient } from "../../types";
 import { createDocsAnswerer } from "./answer";
 
 const silent: Logger = { debug() {}, info() {}, warn() {}, error() {} };
+
+// The answer, for a question that should get one. A refusal or no answer fails the test here, instead of passing
+// a comparison made on undefined.
+function answered(response: AnswerResult): Extract<AnswerResult, { text: string }> {
+  if (response === null || response.unavailable === true) throw new Error(`expected an answer, got ${JSON.stringify(response)}`);
+  return response;
+}
 const asker = { lane: "ask" as const, userId: "U0000000004", channelId: "C0000000003" };
 const now = Date.parse("2026-12-01T00:00:00Z");
 const docs = () => createFakeDocs({ "/docs/progress": { title: "Progress", sections: [
@@ -29,16 +36,16 @@ function answerer(overrides: Partial<Parameters<typeof createDocsAnswerer>[0]> =
 describe("Docs grounding", () => {
   test("retrieves citations as site paths and accepts them under the site's link rule", async () => {
     const { result, rows } = answerer();
-    const response = await result("What level after approved hours?");
-    expect(response?.links).toEqual(["/docs/progress#levels"]);
+    const response = answered(await result("What level after approved hours?"));
+    expect(response.links).toEqual(["/docs/progress#levels"]);
     expect(rows.get("what level after approved hours")?.links.every((link) => link.startsWith("/") && !link.startsWith("//") && link.length <= 300)).toBe(true);
   });
 
   test("refuses an ungrounded model number and never caches it", async () => {
     const { result, rows } = answerer({ ai: createFakeModelGate({ reply: "You reach level 99 after 420 hours." }) });
-    const response = await result("What level after approved hours?", asker);
-    expect(response?.text).toBe("That detail is not published yet.");
-    expect(response?.links).toEqual(["/docs/progress#levels"]);
+    const response = answered(await result("What level after approved hours?", asker));
+    expect(response.text).toBe("That detail is not published yet.");
+    expect(response.links).toEqual(["/docs/progress#levels"]);
     expect([...rows.values()].some((row) => row.answer.includes("99"))).toBe(false);
   });
 
@@ -67,7 +74,7 @@ describe("Docs grounding", () => {
     const cached: QaRow = { question: "does Ore convert to level", answer: "Poisoned", links: ["/docs/progress"], hits: 2, confirmedAt: new Date(now).toISOString() };
     const store = site([cached]);
     const result = createDocsAnswerer({ siteBaseUrl: "https://site.test", site: store.client, fetch, now: () => now, log: silent, docs: docs() });
-    expect((await result("does level convert to Ore"))?.text).not.toBe("Poisoned");
+    expect(answered(await result("does level convert to Ore")).text).not.toBe("Poisoned");
   });
 });
 

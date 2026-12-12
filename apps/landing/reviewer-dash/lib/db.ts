@@ -1,4 +1,4 @@
-import { isEligibleAge } from "../../lib/platform/eligibility";
+import { turnedNineteenSinceShipping as turnedNineteen } from "../../lib/platform/review-rules";
 
 // Pixl's row types, copied verbatim from references/pixl/apps/internal-dashboard/lib/db.ts. The reviewer site keeps Pixl's shapes (snake_case,
 // numeric ids, status strings) so the copied pages and components run unchanged; the data behind them is sample data.
@@ -64,6 +64,8 @@ export interface ProjectRow {
   user_id: string;
   name: string;
   description: string | null;
+  capability_statement?: string | null;
+  open_source_license?: string | null;
   repo_url: string | null;
   demo_url: string | null;
   hackatime_projects: string[];
@@ -79,7 +81,12 @@ export interface ProjectRow {
   /** The project's one track (Tools, Systems, Compute or Hardware). LOADOUT has no tiers: `level` is kept for the copied code and not shown. */
   track?: string | null;
   /** Research Mode is a modifier (a question, a method, measurements and a write-up). It earns no extra XP. */
-  research_mode?: boolean;
+  research_mode?: boolean | null;
+  ai_use_categories?: string[];
+  ai_estimated_percent?: number | null;
+  ai_generated_description?: string | null;
+  fit_gate_outcome?: string | null;
+  fit_gate_at?: string | null;
   project_type: string | null;
   is_game: boolean;
   kind: string;
@@ -455,16 +462,13 @@ import { isRealId, loadAudits, loadReal, sampleShipsOn } from "./real";
 
 export const db = sampleDb;
 
-// Birthdays are plain dates here. decryptPII (lib/crypto.ts) passes them through; no stored birthday is encrypted yet.
+// The desk's rows hold dates as text. Birthdays are plain dates: decryptPII (lib/crypto.ts) passes them through, as no stored
+// birthday is encrypted yet. The rule itself is the one the review action applies.
 export function turnedNineteenSinceShipping(
   birthday: string | null | undefined,
   shippedAt: string | null | undefined,
 ): boolean {
-  if (!birthday || !shippedAt) return false;
-  const bday = new Date(birthday);
-  const shipped = new Date(shippedAt);
-  if (Number.isNaN(bday.getTime()) || Number.isNaN(shipped.getTime())) return false;
-  return isEligibleAge(bday, shipped) && !isEligibleAge(bday, new Date());
+  return turnedNineteen(birthday ? new Date(birthday) : null, shippedAt ? new Date(shippedAt) : null, new Date());
 }
 
 

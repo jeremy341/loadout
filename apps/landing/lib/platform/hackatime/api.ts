@@ -4,7 +4,6 @@
 //
 // API:
 //   fetchProjects(hackatimeUserId, deps?)                 -> { name, seconds }[]   /users/{id}/stats?features=projects
-//   fetchDailySeconds(hackatimeUserId, fromDay, toDay, deps?) -> DailyRow[]      projects, then their spans split by UTC day
 //   dailySecondsFor(hackatimeUserId, names, fromDay, toDay, deps?) -> DailyRow[] same, for project names already fetched
 //   splitSpanByDay(startUnix, endUnix)                    -> { day, seconds }[]   pure, UTC days
 //   isValidHackatimeUserId(id)                            -> boolean
@@ -187,14 +186,4 @@ export async function dailySecondsFor(
     if (rounded > 0) rows.push({ day, name, seconds: rounded });
   }
   return rows.sort((a, b) => (a.day === b.day ? a.name.localeCompare(b.name) : a.day < b.day ? -1 : 1));
-}
-
-export async function fetchDailySeconds(
-  hackatimeUserId: string,
-  fromDay: string,
-  toDay: string,
-  deps: ApiDeps = {},
-): Promise<DailyRow[]> {
-  const projects = await fetchProjects(hackatimeUserId, deps);
-  return dailySecondsFor(hackatimeUserId, projects.map((p) => p.name), fromDay, toDay, deps);
 }

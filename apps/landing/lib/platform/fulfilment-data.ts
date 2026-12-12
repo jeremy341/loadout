@@ -7,8 +7,8 @@
 //   listCommitments(opts?)                        -> CommitmentRow[], newest first
 //
 // Caller checks: addFulfiller and removeFulfiller must be called from an owner action (requireAccess("owner") in actions.ts style);
-// the actor id is recorded in the audit row, not checked here. commitOrder and completeCommitment take the fulfiller's own id from the
-// session. A fulfiller cannot commit their own order (canCommit in shop-rules.ts).
+// the actor id is recorded in the audit row, not checked here. commitOrder takes the fulfiller id and owner role from the session;
+// completeCommitment takes the fulfiller id. Only an owner may commit their own order (canCommit in shop-rules.ts).
 //
 // Schema note: Fulfiller -> FulfillmentCommitment cascades on delete, so removal is refused while any commitment exists rather than
 // letting the history disappear.
@@ -77,14 +77,14 @@ export async function removeFulfiller(actorId: string, personId: string, reason:
   });
 }
 
-export async function commitOrder(orderId: string, fulfillerId: string): Promise<CommitResult> {
+export async function commitOrder(orderId: string, fulfillerId: string, isOwner: boolean): Promise<CommitResult> {
   return db().$transaction(async (tx): Promise<CommitResult> => {
     // Locks the order row so two fulfillers cannot both see "no open commitment" and both insert one.
     await tx.$queryRaw`SELECT "id" FROM "ShopOrder" WHERE "id" = ${orderId} FOR UPDATE`;
     const order = await tx.shopOrder.findUnique({ where: { id: orderId }, select: { personId: true, status: true } });
     if (!order) return { ok: false, message: "That order does not exist." };
 
-    const verdict = await commitCheck(tx, orderId, fulfillerId, order);
+    const verdict = await commitCheck(tx, orderId, fulfillerId, order, isOwner);
     if (!verdict.ok) return verdict;
 
     const commitment = await tx.fulfillmentCommitment.create({ data: { orderId, fulfillerId }, select: { id: true } });
@@ -101,9 +101,9 @@ export async function commitOrder(orderId: string, fulfillerId: string): Promise
   });
 }
 
-// Owner takes an order over: the open claim is closed and a new one is opened for the actor, in one transaction. Own orders are refused
-// and the usual fulfiller checks apply to the new holder (canCommit). Placed and packed orders only.
-export async function reassignCommitment(orderId: string, actorId: string): Promise<Result> {
+// Owner takes an order over: the open claim is closed and a new one is opened for the actor, in one transaction. The usual fulfiller
+// checks apply to the new holder (canCommit), including the owner exception for their own order. Placed and packed orders only.
+export async function reassignCommitment(orderId: string, actorId: string, isOwner: boolean): Promise<Result> {
   return db().$transaction(async (tx): Promise<Result> => {
     await tx.$queryRaw`SELECT "id" FROM "ShopOrder" WHERE "id" = ${orderId} FOR UPDATE`;
     const order = await tx.shopOrder.findUnique({ where: { id: orderId }, select: { number: true, personId: true, status: true } });
@@ -116,6 +116,7 @@ export async function reassignCommitment(orderId: string, actorId: string): Prom
     const verdict = canCommit({
       fulfillerId: actorId,
       isFulfiller: Boolean(fulfiller),
+      isOwner,
       fulfillerBanned: !person || Boolean(person.bannedAt),
       orderPersonId: order.personId,
       orderStatus: order.status,
@@ -145,6 +146,7 @@ async function commitCheck(
   orderId: string,
   fulfillerId: string,
   order: { personId: string; status: string },
+  isOwner: boolean,
 ): Promise<{ ok: true } | { ok: false; message: string }> {
   const fulfiller = await tx.fulfiller.findUnique({ where: { personId: fulfillerId }, select: { personId: true } });
   const person = await tx.person.findUnique({ where: { id: fulfillerId }, select: { bannedAt: true } });
@@ -152,6 +154,7 @@ async function commitCheck(
   return canCommit({
     fulfillerId,
     isFulfiller: Boolean(fulfiller),
+    isOwner,
     fulfillerBanned: !person || Boolean(person.bannedAt),
     orderPersonId: order.personId,
     orderStatus: order.status,

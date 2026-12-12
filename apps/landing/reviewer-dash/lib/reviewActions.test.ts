@@ -73,7 +73,7 @@ afterAll(() => {
 
 const actions = await import("../app/actions-review");
 const { store } = await import("./sample/store");
-const { getProject } = await import("./db");
+const { getProject, getStaffSettings } = await import("./db");
 
 const FIRST_PASS_FREE = 2043; // software, shipped, nobody reviewing
 const FIRST_PASS_HARDWARE = 2042; // hardware, shipped, nobody reviewing
@@ -278,5 +278,28 @@ describe("the verdict redirect and Next land on the same ship", () => {
       actions.reviewProject(form({ projectId: String(FIRST_PASS_FREE), verdict: "needs_changes", note: "Please add build steps to the README." })),
     ).rejects.toThrow(/REDIRECT .*error=/);
     expect(await statusOf(FIRST_PASS_FREE)).toBe("shipped");
+  });
+});
+
+describe("reviewer action feedback", () => {
+  test("dismissing the macro prompt persists the dismissed state", async () => {
+    const previous = store.settings.get("ada");
+    store.settings.delete("ada");
+    try {
+      expect(await actions.dismissReviewerMacroPrompt()).toEqual({ ok: true });
+      expect((await getStaffSettings("ada")).reviewMacroPromptDismissed).toBe(true);
+    } finally {
+      if (previous) store.settings.set("ada", previous);
+      else store.settings.delete("ada");
+    }
+  });
+
+  test("the unavailable hours cutoff reports that it did not run", async () => {
+    await expect(
+      actions.extendHoursCutoff(form({ projectId: String(FIRST_PASS_FREE), since: "2026-01-01", note: "x" })),
+    ).rejects.toThrow(/REDIRECT/);
+    const destination = new URL(redirects.at(-1)!, "http://localhost");
+    expect(destination.pathname).toBe(`/review/${FIRST_PASS_FREE}`);
+    expect(destination.searchParams.get("error")).toBeTruthy();
   });
 });

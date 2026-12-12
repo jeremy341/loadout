@@ -17,7 +17,7 @@ import type { ReviewerAccess } from "../reviewer/access";
 import { lengthLabel } from "../reviewer/moderation";
 import { checkReason, recordAudit } from "./audit";
 import { db } from "./db";
-import { checkLedgerEntry } from "./ledger";
+import { lockPeople, lockShipCredit, releasePendingFor } from "./project-credit-data";
 import {
   BAN_DAYS_MAX,
   BAN_DAYS_MIN,
@@ -719,6 +719,10 @@ export async function decideBanProposal(input: {
 
   try {
     const banId = await db().$transaction(async (tx) => {
+      // A confirmed ban of a project releases the pending Ore of everyone holding hour credit for it (every teammate, not only
+      // the person banned). Their Person rows, with every journal author's, are locked first in id order, as the review desk's
+      // credit paths lock them, and the holders are read again once locked so a verdict that committed meanwhile is covered.
+      const people = effective !== "confirm" ? [] : target.projectId ? await lockShipCredit(tx, target.projectId, [target.personId]) : await lockPeople(tx, [target.personId]);
       let proposalId: string;
       if (target.kind === "project") {
         // One row per flagged project, even when two owners click at once: the advisory lock serialises the check and the insert.
@@ -757,19 +761,7 @@ export async function decideBanProposal(input: {
           const projectId = target.projectId;
           // The same effect as the desk's confirmed ban: the project is banned and its pending Ore is reversed (never edited).
           must(await tx.project.updateMany({ where: { id: projectId, bannedAt: null }, data: { status: "banned", bannedAt: now, proposedBanReason: target.reason, assignedTo: null, reshippedAt: null, statusChangedAt: now } }));
-          const sum = await tx.ledgerEntry.aggregate({
-            where: { projectId, personId: target.personId, status: "pending", kind: { in: ["approved_hours", "adjustment"] } },
-            _sum: { amountOre: true },
-          });
-          const pending = sum._sum.amountOre ?? 0;
-          if (pending > 0) {
-            const why = `Pending Ore released: the project was banned (${target.projectTitle}).`.slice(0, 200);
-            const checked = checkLedgerEntry({ amountOre: -pending, status: "pending", kind: "adjustment", reason: why });
-            if (!checked.ok) throw new Error(checked.message);
-            await tx.ledgerEntry.create({
-              data: { personId: target.personId, projectId, amountOre: checked.entry.amountOre, status: checked.entry.status, kind: checked.entry.kind, reason: checked.entry.reason },
-            });
-          }
+          await releasePendingFor(tx, { id: projectId, title: target.projectTitle }, people, "Pending Ore released: the project was banned.", now, { onlyPositive: true });
         }
       } else {
         if (target.projectId) {

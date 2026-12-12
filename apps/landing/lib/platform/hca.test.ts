@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import * as hca from "./hca";
+import { processEnv } from "./process-env.test-helper";
 import {
   attemptExpiry,
   buildAuthorizeUrl,
@@ -17,19 +18,19 @@ import {
 } from "./hca";
 
 describe("hcaConfig", () => {
-  const productionEnv = {
+  const productionEnv = processEnv({
     NODE_ENV: "production",
     HCA_CLIENT_ID: "test-client-id",
     HCA_CLIENT_SECRET: "test-client-secret",
     HCA_REDIRECT_URI: "https://loadout.test/api/auth/hackclub/callback",
     HCA_SCOPES: "openid profile",
     NEXT_PUBLIC_LOADOUT_SITE_URL: "https://loadout.test",
-  } as NodeJS.ProcessEnv;
+  });
 
   test("uses the local callback only in development", () => {
-    expect(hcaConfig({} as NodeJS.ProcessEnv)).toBeNull();
-    expect(hcaConfig({ HCA_CLIENT_ID: "  " } as NodeJS.ProcessEnv)).toBeNull();
-    const config = hcaConfig({ NODE_ENV: "development", HCA_CLIENT_ID: "abc", HCA_CLIENT_SECRET: "s" } as NodeJS.ProcessEnv);
+    expect(hcaConfig(processEnv({}))).toBeNull();
+    expect(hcaConfig(processEnv({ HCA_CLIENT_ID: "  " }))).toBeNull();
+    const config = hcaConfig(processEnv({ NODE_ENV: "development", HCA_CLIENT_ID: "abc", HCA_CLIENT_SECRET: "s" }));
     expect(config?.redirectUri).toBe("http://localhost:3010/api/auth/hackclub/callback");
     expect(config?.clientSecret).toBe("s");
     expect(config?.pkceEnabled).toBe(false);
@@ -94,13 +95,13 @@ describe("validateHcaEnvironment", () => {
   const check = typeof validate === "function"
     ? validate as (env: NodeJS.ProcessEnv) => Array<{ name: string; issue: string }>
     : null;
-  const validEnv = {
+  const validEnv = processEnv({
     HCA_CLIENT_ID: "private-client-id-placeholder",
     HCA_CLIENT_SECRET: "private-client-secret-placeholder",
     HCA_REDIRECT_URI: "https://loadout.test/api/auth/hackclub/callback",
     HCA_SCOPES: "openid profile slack_id",
     NEXT_PUBLIC_LOADOUT_SITE_URL: "https://loadout.test",
-  } as NodeJS.ProcessEnv;
+  });
 
   test("accepts complete production configuration without returning its values", () => {
     expect(typeof check).toBe("function");
@@ -111,7 +112,7 @@ describe("validateHcaEnvironment", () => {
   test("reports missing required variables by name and does not include supplied values", () => {
     expect(typeof check).toBe("function");
     if (!check) return;
-    const issues = check({} as NodeJS.ProcessEnv);
+    const issues = check(processEnv({}));
     expect(issues.map(({ name }) => name)).toEqual(expect.arrayContaining([
       "HCA_CLIENT_ID",
       "HCA_CLIENT_SECRET",
@@ -233,13 +234,13 @@ describe("error redirects", () => {
 
 describe("hcaScopes", () => {
   test("uses the default when the variable is empty", () => {
-    expect(hcaScopes({} as NodeJS.ProcessEnv)).toBe("openid profile slack_id verification_status");
+    expect(hcaScopes(processEnv({}))).toBe("openid profile slack_id verification_status");
   });
   test("splits on spaces and commas and keeps only scope-shaped words", () => {
-    expect(hcaScopes({ HCA_SCOPES: "openid profile, slack_id  verification_status" } as NodeJS.ProcessEnv)).toBe("openid profile slack_id verification_status");
-    expect(hcaScopes({ HCA_SCOPES: "openid profile%20evil&x=1" } as NodeJS.ProcessEnv)).toBe("openid");
+    expect(hcaScopes(processEnv({ HCA_SCOPES: "openid profile, slack_id  verification_status" }))).toBe("openid profile slack_id verification_status");
+    expect(hcaScopes(processEnv({ HCA_SCOPES: "openid profile%20evil&x=1" }))).toBe("openid");
   });
   test("falls back to the default when openid is missing", () => {
-    expect(hcaScopes({ HCA_SCOPES: "profile slack_id" } as NodeJS.ProcessEnv)).toBe("openid profile slack_id verification_status");
+    expect(hcaScopes(processEnv({ HCA_SCOPES: "profile slack_id" }))).toBe("openid profile slack_id verification_status");
   });
 });

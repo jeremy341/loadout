@@ -5,12 +5,37 @@
 .reviewer-root {
   /* Pixl's code font is JetBrains Mono; the landing app loads it as --font-mono-art. */
   --font-jetbrains-mono: var(--font-mono-art);
+  --reviewer-reading-scale: var(--reading-scale, 1);
+  --text-xs: calc(0.75rem * var(--reviewer-reading-scale));
+  --text-sm: calc(0.875rem * var(--reviewer-reading-scale));
+  --text-base: calc(1rem * var(--reviewer-reading-scale));
+  --text-lg: calc(1.125rem * var(--reviewer-reading-scale));
+  --text-xl: calc(1.25rem * var(--reviewer-reading-scale));
+  --text-2xl: calc(1.5rem * var(--reviewer-reading-scale));
+  --text-3xl: calc(1.875rem * var(--reviewer-reading-scale));
+  --text-4xl: calc(2.25rem * var(--reviewer-reading-scale));
+  --text-5xl: calc(3rem * var(--reviewer-reading-scale));
+  --text-6xl: calc(3.75rem * var(--reviewer-reading-scale));
+  --text-7xl: calc(4.5rem * var(--reviewer-reading-scale));
+  --text-8xl: calc(6rem * var(--reviewer-reading-scale));
+  --text-9xl: calc(8rem * var(--reviewer-reading-scale));
 }
 
 html:has(.reviewer-root) {
   color-scheme: dark light;
   /* Always reserve the scrollbar's space, so pages don't shift sideways when one page scrolls and the next doesn't. */
   scrollbar-gutter: stable;
+}
+
+/* Keep the one-row desktop shell aligned to its 57px sticky offset while giving every header control a comfortable target. */
+.reviewer-root .rv-topbar-inner {
+  padding-block: 6px;
+}
+.reviewer-root .hc-topbar :is(a, button, summary, select) {
+  min-width: 44px;
+  min-height: 44px;
+  height: auto;
+  box-sizing: border-box;
 }
 
 /* Loading bar in app/_components/Loading.tsx */
@@ -36,9 +61,9 @@ html:has(.reviewer-root) {
 /* The site-wide sample-data sentence, opened from the info button in the top bar (app/_ui/SampleDataInfo.tsx). */
 .reviewer-sample-note {
   margin: 0;
-  /* --muted is 3.0:1 on the light page; --secondary changes with the theme and passes in both. */
+  /* The same secondary text token passes contrast in the dark and light dashboard themes. */
   color: var(--secondary);
-  font-size: 12px;
+  font-size: calc(12px * var(--reviewer-reading-scale, 1));
   line-height: 1.45;
 }
 /* A project row with no cover image: a track-coloured square with the project's first letter. */
@@ -53,13 +78,13 @@ html:has(.reviewer-root) {
   border-radius: 6px;
   background: color-mix(in srgb, var(--thumb) 14%, var(--sunken));
   color: var(--text);
-  font-size: 16px;
+  font-size: calc(16px * var(--reviewer-reading-scale, 1));
   font-weight: 700;
   line-height: 1;
 }
 .rv-thumb[data-tone="blue"] { --thumb: var(--hc-blue); }
 .rv-thumb[data-tone="green"] { --thumb: var(--hc-green); }
-.rv-thumb[data-tone="purple"] { --thumb: #c46ae8; }
+.rv-thumb[data-tone="purple"] { --thumb: var(--hc-purple); }
 .rv-thumb[data-tone="orange"] { --thumb: var(--hc-orange); }
 
 .rv-info {
@@ -141,7 +166,7 @@ html:has(.reviewer-root) {
   padding-left: 8px;
   border-left: 2px solid var(--border-strong);
   color: var(--secondary);
-  font-size: 12px;
+  font-size: calc(12px * var(--reviewer-reading-scale, 1));
   line-height: 1.45;
 }
 .rv-data-scope strong {
@@ -161,7 +186,7 @@ html:has(.reviewer-root) {
   flex-basis: 100%;
   padding-left: 28px;
   color: var(--secondary);
-  font-size: 12px;
+  font-size: calc(12px * var(--reviewer-reading-scale, 1));
   font-weight: 400;
   line-height: 1.35;
   white-space: normal;
@@ -194,6 +219,25 @@ html:has(.reviewer-root) {
     flex: 1 1 auto;
     height: 44px;
   }
+}
+
+/* Reading sizes at 150% and 200% must not clip the enlarged text inside fixed-height controls. */
+html:is([data-reading-size="150"], [data-reading-size="200"]) .reviewer-root :is(
+  .hc-btn,
+  .hc-btn-sm,
+  .hc-btn-lg,
+  .hc-input,
+  .hc-select-trigger,
+  .hc-nav-link,
+  .hc-check,
+  .hc-segmented-item
+) {
+  min-height: 44px;
+  height: auto;
+}
+html[data-reading-size="200"] .reviewer-root .hc-badge {
+  min-height: 26px;
+  height: auto;
 }
 
 /* Navigation tabs and queue switches are links with aria-current (no tab roles), so they take the selected look from it. */
@@ -236,16 +280,19 @@ html:has(.reviewer-root) {
 }
 
 @media (max-width: 640px) {
-  /* Segmented controls (queue, chart range) reflow into rows rather than forcing one row wider than the screen. */
+  /* Segmented controls (queue, chart range) stay in a row and wrap only when the row is full. A grid of auto-fit columns collapsed to
+     one column inside a shrink-wrapped parent (the page header's actions, w-fit), which stacked the chart range into four rows. */
   .hc-segmented:not(.hc-tabs-sticky) {
-    grid-auto-flow: row;
-    grid-template-columns: repeat(auto-fit, minmax(4.25rem, 1fr));
+    display: flex;
+    flex-wrap: wrap;
     max-width: 100%;
   }
   .hc-segmented:not(.hc-tabs-sticky) .hc-segmented-item {
+    flex: 1 1 auto;
+    min-width: 3.5rem;
     height: auto;
     min-height: 44px;
-    padding-block: 4px;
+    padding: 4px 6px;
     text-align: center;
   }
 }
@@ -293,7 +340,7 @@ html:has(.reviewer-root) {
   margin: 0;
   padding: 0 14px;
   color: var(--secondary);
-  font-size: 12px;
+  font-size: calc(12px * var(--reviewer-reading-scale, 1));
   line-height: 1.4;
 }
 .rv-search-note:not(:empty) {
@@ -326,7 +373,7 @@ html:has(.reviewer-root) {
 .rv-shortcuts-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 14px;
+  font-size: calc(14px * var(--reviewer-reading-scale, 1));
 }
 .rv-shortcuts-table th,
 .rv-shortcuts-table td {
@@ -358,7 +405,7 @@ html:has(.reviewer-root) {
   color: var(--text);
   border: 1px solid var(--border-strong);
   border-left: 4px solid var(--primary);
-  font-size: 14px;
+  font-size: calc(14px * var(--reviewer-reading-scale, 1));
   font-weight: 700;
   pointer-events: none;
 }
@@ -396,5 +443,56 @@ html:has(.reviewer-root) {
   /* The component does not render the squares at all under reduced motion; this is the belt for a late change of the setting. */
   .rv-cheer-burst {
     display: none;
+  }
+}
+
+/* ---- Readable state (.ulpi/design/ui-audit-sweep.md) ---- */
+
+/* A badge's word was drawn in its tone colour on a 14% wash of the same tone: 1.5 to 3.3:1 on the light page, and 3.9:1 for red on the
+   dark one. The word now takes enough of the text colour to pass 4.5:1; the wash and the edge keep the pure tone. */
+.reviewer-root .admin-shell {
+  --badge-tone-share: 70%;
+}
+@media (prefers-color-scheme: light) {
+  html:is([data-theme="system"], :not([data-theme])) .reviewer-root .admin-shell {
+    --badge-tone-share: 40%;
+  }
+}
+html[data-theme="light"] .reviewer-root .admin-shell {
+  --badge-tone-share: 40%;
+}
+.reviewer-root .hc-badge:not([data-variant="count"]) {
+  color: color-mix(in srgb, var(--tone) var(--badge-tone-share), var(--text));
+}
+
+/* admin.css blurs what scrolls under its see-through top bar, but the built CSS keeps only the -webkit- line, which Chromium ignores, so
+   page text read straight through the bar. The bar is opaque instead: adding the blur back would also make the bar the containing block
+   for the fixed approval message mounted inside it (ReviewCheer). */
+.reviewer-root .hc-topbar {
+  background: var(--background);
+}
+
+/* A card header's action drops under its title when both do not fit ("Stats and settings" was cut off at 320px). */
+.reviewer-root .hc-card-header {
+  flex-wrap: wrap;
+}
+
+@media (max-width: 760px) {
+  /* The info button sits near the left of the screen here, so a panel hung off its right edge started off-screen. Hang it off the
+     sticky top bar instead, with a 16px gutter each side. */
+  .hc-topbar .rv-info {
+    position: static;
+  }
+  .hc-topbar .rv-info-panel {
+    left: 16px;
+    right: 16px;
+    width: auto;
+  }
+}
+
+@media (max-width: 640px) {
+  /* The Fulfillment filter panel hangs off the right edge of its card, so it also has to give up the page and card gutters. */
+  .reviewer-root .fw-filter-body {
+    width: min(430px, calc(100vw - 64px));
   }
 }

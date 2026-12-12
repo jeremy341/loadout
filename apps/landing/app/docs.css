@@ -113,9 +113,9 @@ html[data-hide-grid="true"] .docs::before { --pf-page-line: transparent; }
 
 /* Theme switch, the same pixel icons as the homepage */
 .docs .tg { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 6px 10px; color: var(--ink); background: var(--panel-2); border: 2px solid var(--stroke); border-bottom-width: 4px; border-right-width: 4px; cursor: pointer; }
-.docs .tg .su { opacity: .35; }
+.docs .tg .su { opacity: .5; }
 .docs:has(#theme:checked) .tg .su { opacity: 1; }
-.docs:has(#theme:checked) .tg .mo { opacity: .35; }
+.docs:has(#theme:checked) .tg .mo { opacity: .5; }
 .docs .pxw { display: inline-block; position: relative; width: 14px; height: 14px; }
 .docs .pxw i { position: absolute; left: 0; top: 0; width: 2px; height: 2px; background: transparent; }
 .docs .pxw .a { box-shadow: 6px 0px 0 currentColor,2px 2px 0 currentColor,10px 2px 0 currentColor,4px 4px 0 currentColor,6px 4px 0 currentColor,8px 4px 0 currentColor,0px 6px 0 currentColor,4px 6px 0 currentColor,6px 6px 0 currentColor,8px 6px 0 currentColor,12px 6px 0 currentColor,4px 8px 0 currentColor,6px 8px 0 currentColor,8px 8px 0 currentColor,2px 10px 0 currentColor,10px 10px 0 currentColor,6px 12px 0 currentColor; }

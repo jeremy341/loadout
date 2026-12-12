@@ -206,6 +206,11 @@ html[data-underline-links="true"] :is(.doc-content a, .home main a:not(.btn), .h
   .a11y-shortcut:focus-within { transform: none; }
   body:has(.docs) .a11y-shortcut { bottom: env(safe-area-inset-bottom, 0px); }
 }
+/* Homepage up to 1100px: the content column reaches under the tab, so it tucks away on scroll-down as it does on phones. */
+@media (max-width: 1100px) {
+  .a11y-shortcut { transition: transform .2s cubic-bezier(.22, 1, .36, 1); }
+  .home > .a11y-shortcut[data-retracted="true"]:not(:focus-within) { transform: translateX(calc(-100% - 12px)); }
+}
 @media (prefers-reduced-motion: reduce) { .a11y-tab, .a11y-shortcut, .a11y-switch input::before { transition: none; } }
 @media (forced-colors: active) {
   .a11y-dialog, .a11y-shortcut { --a11y-ink: CanvasText; --a11y-paper: Canvas; --a11y-muted: CanvasText; --a11y-rule: CanvasText; --a11y-accent: ButtonFace; --a11y-button-ink: ButtonText; --a11y-edge: ButtonText; }
@@ -252,7 +257,6 @@ html:is([data-strong-contrast="true"], [data-system-contrast="true"]) :is(a, but
 html[data-native-scroll="true"] *, html[data-native-scroll="true"] *::before, html[data-native-scroll="true"] *::after { scroll-behavior: auto !important; }
 @media (forced-colors: active) {
   html .a11y-dialog, html .a11y-shortcut { --a11y-ink: CanvasText; --a11y-paper: Canvas; --a11y-muted: CanvasText; --a11y-rule: CanvasText; --a11y-accent: ButtonFace; --a11y-button-ink: ButtonText; }
-  .a11y-choice-options label:has(:checked) { color: HighlightText; background: Highlight; }
 }
 
 html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .a11y-switch input:focus-visible { outline-color: var(--a11y-ink, var(--fg)); }

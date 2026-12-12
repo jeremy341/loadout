@@ -27,7 +27,7 @@ describe("composeSummary", () => {
   });
 
   test("lays out a title, one bullet per line and a closing note", () => {
-    expect(composeSummary("Summary of 2026-12-06", ["one", "two"], "note")).toBe("*Summary of 2026-12-06*\n• one\n• two\n_note_");
+    expect<string>(composeSummary("Summary of 2026-12-06", ["one", "two"], "note")).toBe("*Summary of 2026-12-06*\n• one\n• two\n_note_");
   });
 });
 

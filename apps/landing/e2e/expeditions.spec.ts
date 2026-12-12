@@ -1,10 +1,23 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { createProjectViaWizard, openProjectTab } from "./new-project-helper";
+import { removeOwnedTestProjects } from "./test-data";
 
 // Expeditions (list and detail), Referrals and Orders (Events lives in community.spec.ts, under the Community tabs). These pages are read-only fixtures, so no database state is needed beyond the
 // local builder test account that opens the dashboard without sign-in (see platform.spec.ts).
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+const createdTestProjects: string[] = [];
+
+test.afterEach(async () => {
+  const titles = [...createdTestProjects];
+  await removeOwnedTestProjects(titles);
+  createdTestProjects.length = 0;
+});
+
+async function createTestProject(page: Page, name: string) {
+  createdTestProjects.push(name);
+  await createProjectViaWizard(page, name, { track: "Tools" });
+}
 const VIEWPORTS = [
   [375, 812],
   [1440, 900],
@@ -291,7 +304,7 @@ async function freeExpedition(page: Page, slug: string, title: string) {
 test("a builder equips an expedition on a project, sees it there, and a second equip is refused", async ({ page }) => {
   test.setTimeout(120000);
   const name = `Trial run ${Date.now()}`;
-  await createProjectViaWizard(page, name, { track: "Tools" });
+  await createTestProject(page, name);
   try {
     await freeExpedition(page, "toolmaker", "Ship a tool someone else uses");
     // An expedition in another track cannot be equipped: Bare metal is Systems and locked besides.
@@ -371,7 +384,7 @@ test("a builder equips an expedition on a project, sees it there, and a second e
     await expect(section).toContainText("A project carries one expedition at a time");
     await expect(section.getByRole("button", { name: /^Equip / })).toHaveCount(0);
   } finally {
-    await deleteProject(page, name).catch(() => undefined);
+    await deleteProject(page, name);
   }
 });
 
@@ -380,7 +393,7 @@ test("captures the trials screens", async ({ page }) => {
   test.skip(!process.env.LOADOUT_TRIALS_SHOTS, "captures only on request");
   test.setTimeout(240000);
   const name = `Shots run ${Date.now()}`;
-  await createProjectViaWizard(page, name, { track: "Tools" });
+  await createTestProject(page, name);
   try {
     const out = "C:/Users/jerem/AppData/Local/Temp/loadout-shots";
     for (const [width, height] of [[1440, 900], [390, 844]] as const) {
@@ -413,7 +426,7 @@ test("captures the trials screens", async ({ page }) => {
       }
     }
   } finally {
-    await deleteProject(page, name).catch(() => undefined);
+    await deleteProject(page, name);
   }
 });
 
@@ -459,16 +472,62 @@ test("Orders lists three sample orders and opens one", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1, name: "Order LO-1057" })).toBeVisible({ timeout: 30000 });
   const strip = page.getByRole("list", { name: "Order progress" }).getByRole("listitem");
   await expect(strip).toHaveText([/Placed/, /Packed/, /Shipped/, /Delivered/]);
-  await expect(page.locator('.ex-flow-step[data-state="done"]')).toHaveCount(2);
-  await expect(page.locator('.ex-flow-step[data-state="active"]')).toContainText("Shipped");
+  await expect(page.locator('.ol-rail-stage[data-state="done"]')).toHaveCount(2);
+  await expect(page.locator('.ol-rail-stage[aria-current="step"]')).toContainText("Shipped");
   await expect(page.getByRole("link", { name: "Hot-swap mechanical keyboard" })).toHaveAttribute("href", "/dashboard/shop/mechanical-keyboard");
 });
 
 test("a delivered order has every step done", async ({ page }) => {
   await page.goto("/dashboard/orders/lo-1042");
   await expect(page.getByRole("heading", { level: 1, name: "Order LO-1042" })).toBeVisible({ timeout: 30000 });
-  await expect(page.locator('.ex-flow-step[data-state="done"]')).toHaveCount(4);
+  await expect(page.locator('.ol-rail-stage[data-state="done"]')).toHaveCount(4);
 });
+
+test("the order rail stands a loaded cart at the current stage, and sets the parcel down on a delivered order", async ({ page, request }) => {
+  for (const name of ["ore-cart-loaded", "ore-cart", "parcel", "barrier", "rail-laid", "rail-ahead", "rail-ahead-dim", "rail-end"]) {
+    expect((await request.get(`/loadout/sprites/${name}.png`)).status(), name).toBe(200);
+  }
+
+  await page.goto("/dashboard/orders");
+  const shipped = page.locator(".ex-order").filter({ hasText: "LO-1057" });
+  await expect(shipped.locator('[data-sprite="ore-cart-loaded"]')).toBeVisible({ timeout: 30000 });
+  await expect(shipped.locator('[data-sprite="parcel"]')).toHaveCount(0);
+  // The default theme is dark, where the steel piece ahead has no contrast.
+  await expect(shipped.locator('.ol-rail-track[data-part="ahead"]')).toHaveCSS("background-image", /rail-ahead-dim\.png/);
+  // The cart stands over the stage the words name.
+  const cart = await shipped.locator('[data-sprite="ore-cart-loaded"]').boundingBox();
+  // Two screen pixels to one art pixel, never a fraction.
+  expect([cart!.width, cart!.height]).toEqual([32, 32]);
+  const stage = await shipped.locator('.ol-rail-stage[aria-current="step"]').boundingBox();
+  expect(Math.abs(cart!.x + cart!.width / 2 - (stage!.x + stage!.width / 2))).toBeLessThanOrEqual(2);
+
+  const delivered = page.locator(".ex-order").filter({ hasText: "LO-1042" });
+  await expect(delivered.locator('[data-sprite="ore-cart"]')).toBeVisible();
+  await expect(delivered.locator('[data-sprite="parcel"]')).toBeVisible();
+  // The picture is hidden from screen readers; the list says it all.
+  await expect(delivered.getByRole("list", { name: "Progress of order LO-1042" }).getByRole("listitem")).toHaveText([
+    /Placed, done/,
+    /Packed, done/,
+    /Shipped, done/,
+    /Delivered, done/,
+  ]);
+});
+
+// A narrow sheet gives the item name the whole line, with the quantity and price under it: at 320 wide, and at 200% text.
+for (const [width, readingSize] of [[320, "100"], [390, "200"]] as const) {
+  test(`an order line stacks at ${width} wide, reading size ${readingSize}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.addInitScript((size) => localStorage.setItem("loadout-reading-size", size), readingSize);
+    await page.goto("/dashboard/orders/lo-1057");
+    const line = page.locator(".ol-lines tbody tr").first();
+    await expect(line).toBeVisible({ timeout: 30000 });
+    // The reading size is applied after the page loads; measure once it is.
+    await expect(page.locator("html")).toHaveAttribute("data-reading-size", readingSize);
+    const [row, name, price] = await Promise.all([line.boundingBox(), line.locator("th").boundingBox(), line.locator("td").last().boundingBox()]);
+    expect(name!.width).toBeGreaterThanOrEqual(row!.width - 2);
+    expect(price!.y).toBeGreaterThanOrEqual(name!.y + name!.height - 1);
+  });
+}
 
 test("an unknown order is a 404", async ({ page }) => {
   const response = await page.goto("/dashboard/orders/lo-0000");

@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { precheckConfig } from "./config";
 import { needsPrecheck, precheckShip, PRECHECK_MAX_ATTEMPTS, PRECHECK_RETRY_GAP_MS, sweepPrecheck, type PrecheckSources } from "./precheck-data";
 import { BLOCKING, evaluate, findReadme, hardwareFileNotes, parseAiAnswer, parseGithubRef, readmeImages, requirementsFor, scopeFiles, summaryLine } from "./precheck-rules";
-import { buildPrompt, fetchRepoFiles } from "./precheck-sources";
+import { buildPrompt, fetchRawFile, fetchRepoFiles } from "./precheck-sources";
 
 const SOFTWARE = requirementsFor("software");
 const IMG_README = "# Thing\n\n![screenshot](docs/shot.png)\n\nIt does stuff.";
@@ -116,6 +116,32 @@ describe("fetchRepoFiles", () => {
   });
 });
 
+describe("fetchRawFile", () => {
+  test("stops reading the body at the stored text bound", async () => {
+    const ref = { owner: "o", repo: "r", ref: "HEAD", path: "" };
+    const chunk = new TextEncoder().encode("x".repeat(100_000));
+    let pulls = 0;
+    let bytesRead = 0;
+    let cancelled = false;
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        if (pulls === 10) {
+          controller.close();
+          return;
+        }
+        pulls += 1;
+        bytesRead += chunk.byteLength;
+        controller.enqueue(chunk);
+      },
+      cancel() { cancelled = true; },
+    }, { highWaterMark: 0 });
+    const text = await fetchRawFile(ref, "README.md", async () => new Response(body));
+    expect(text?.length).toBe(200_000);
+    expect(bytesRead).toBe(200_000);
+    expect(cancelled).toBe(true);
+  });
+});
+
 describe("precheckShip", () => {
   const ship = { name: "T", description: "", kind: "software" as const, ref: { owner: "o", repo: "r", ref: "HEAD", path: "" } };
   test("a repo that cannot be read at all is an error row, not a clear one", async () => {
@@ -169,7 +195,10 @@ describe("sweepPrecheck", () => {
     const client = {
       project: { findMany: async () => ships },
       fraudCheck: {
-        findMany: async ({ where }: { where: { projectId: string } }) => written.filter((r) => r.projectId === where.projectId).reverse().map((r) => ({ ...r, checkedAt: new Date("2026-11-19T11:59:00Z") })),
+        findMany: async ({ where }: { where: { OR: { projectId: string; checkedAt: { gte: Date } }[] } }) => written
+          .filter((r) => where.OR.some((condition) => r.projectId === condition.projectId && new Date("2026-11-19T11:59:00Z") >= condition.checkedAt.gte))
+          .reverse()
+          .map((r) => ({ ...r, checkedAt: new Date("2026-11-19T11:59:00Z") })),
         findFirst: async ({ where }: { where: { projectId: string } }) => [...written].reverse().find((r) => r.projectId === where.projectId) ?? null,
         create: async ({ data }: { data: { projectId: string; status: string; summary: string | null } }) => {
           written.push(data);
@@ -185,5 +214,36 @@ describe("sweepPrecheck", () => {
     const second = await sweepPrecheck({ env: {}, client: client as never, sources, now });
     expect(second).toEqual({ disabled: false, considered: 1, checked: 0, flagged: 0, failed: 0, skipped: 1, writeFailed: 0 });
     expect(written.length).toBe(2);
+  });
+
+  test("reads all selected ship histories in one query instead of one query per ship", async () => {
+    const submittedAt = new Date("2026-11-19T09:00:00Z");
+    const ships = Array.from({ length: 15 }, (_, index) => ({
+      id: `ship-${index}`,
+      title: `Ship ${index}`,
+      description: null,
+      track: "Tools",
+      repoUrl: `https://github.com/o/r${index}`,
+      submittedAt,
+    }));
+    let historyReads = 0;
+    const client = {
+      project: { findMany: async () => ships },
+      fraudCheck: {
+        findMany: async () => { historyReads += 1; return []; },
+        findFirst: async () => null,
+        create: async ({ data }: { data: { projectId: string; kind: string; status: string; summary: string | null } }) => ({
+          id: `${data.projectId}-${data.status}`,
+          score: null,
+          detail: null,
+          checkedAt: submittedAt,
+          ...data,
+        }),
+      },
+    };
+    const sources: PrecheckSources = { inputs: async () => ({ files: ["README.md"], readme: IMG_README }), ask: async () => null };
+    const summary = await sweepPrecheck({ env: {}, client: client as never, sources, now: () => new Date("2026-11-19T12:00:00Z") });
+    expect(summary).toMatchObject({ considered: 10, checked: 10, failed: 0 });
+    expect(historyReads).toBe(1);
   });
 });

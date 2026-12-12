@@ -67,7 +67,7 @@ describe("poll results", () => {
 
   test("text", () => {
     expect(pollText("Pizza?", ["Yes", "No"])).toContain("1. Yes\n2. No");
-    expect(formatResults("Pizza?", ["Yes", "No"], [2, 1])).toBe("Poll closed: Pizza?\n1. Yes: 2 votes\n2. No: 1 vote");
+    expect<string>(formatResults("Pizza?", ["Yes", "No"], [2, 1])).toBe("Poll closed: Pizza?\n1. Yes: 2 votes\n2. No: 1 vote");
   });
 });
 

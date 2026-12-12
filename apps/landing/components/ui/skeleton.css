@@ -8,9 +8,9 @@
 }
 .pf .pf-skel-line { height: 14px; width: 100%; margin: 0 0 10px; }
 .pf .pf-skel-short { width: 60%; }
-.pf .pf-skel-block { min-height: 64px; width: 100%; }
-.pf .pf-skel-card { padding: 0 0 16px; border: 1px solid var(--pf-rule); background-color: var(--pf-panel); background-image: none; }
-.pf .pf-skel-card .pf-skel-line { margin: 0 16px 10px; width: calc(100% - 32px); }
+.pf .pf-skel-block { min-height: var(--pf-space-8); width: 100%; }
+.pf .pf-skel-card { padding: 0 0 var(--pf-space-4); border: var(--pf-bw-1) solid var(--pf-rule); background-color: var(--pf-panel); background-image: none; }
+.pf .pf-skel-card .pf-skel-line { margin: 0 var(--pf-space-4) 10px; width: calc(100% - var(--pf-space-6)); }
 .pf .pf-skel-card .pf-skel-short { width: 60%; }
 .pf .pf-skel-cover { display: block; height: 132px; margin-bottom: 14px; background-color: var(--pf-cell-off); background-image: repeating-conic-gradient(var(--pf-ln) 0 25%, transparent 0 50%); background-size: 8px 8px; }
 @media (prefers-reduced-motion: no-preference) {

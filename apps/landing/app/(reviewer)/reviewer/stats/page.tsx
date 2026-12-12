@@ -22,7 +22,7 @@ export default async function StatsPage() {
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-10">
       <header className="text-center">
-        <span className="hc-title inline-block" style={{ color: "var(--primary)" }}>
+        <span className="hc-title inline-block" style={{ color: "var(--primary-text)" }}>
           LOADOUT
         </span>
         <h1 className="hc-heading mt-2 text-xl">Stats</h1>

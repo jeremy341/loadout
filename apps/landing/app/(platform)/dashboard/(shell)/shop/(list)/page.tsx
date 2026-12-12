@@ -115,13 +115,13 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
 
         {items.length === 0 ? (
           query.afford && query.q === "" && query.tag === null ? (
-            <EmptyState action={<Button variant="secondary" href={shopHref({ ...query, afford: false })}>Show everything</Button>}>
+            <EmptyState icon="ore-cart" action={<Button variant="secondary" href={shopHref({ ...query, afford: false })}>Show everything</Button>}>
               Nothing you can afford yet. Every approved hour earns {ORE_PER_HOUR} Ore.
             </EmptyState>
           ) : filtered ? (
-            <EmptyState action={<Button variant="secondary" href="/dashboard/shop">Clear the filters</Button>}>No items match.</EmptyState>
+            <EmptyState icon="ore-cart" action={<Button variant="secondary" href="/dashboard/shop">Clear the filters</Button>}>No items match.</EmptyState>
           ) : (
-            <EmptyState>The catalog is empty.</EmptyState>
+            <EmptyState icon="ore-cart">The catalog is empty.</EmptyState>
           )
         ) : (
           <>

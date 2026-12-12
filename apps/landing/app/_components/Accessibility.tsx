@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { LOADOUT_HELP_URL, siteConfig } from "../site-config";
 import { useDisplayPreferences, type ColorVisionProfile } from "./display-preferences";
 import { useMotionPreference } from "./motion-preference";
+import { useScrollRetract } from "./useScrollRetract";
 
 type AccessibilityContextValue = {
   openDialog: (opener: HTMLElement) => void;
@@ -137,7 +138,8 @@ export function AccessibilityButton({ className, children = "Display" }: { class
 export function AccessibilityTab() {
   const tabRef = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
-  const [retracted, setRetracted] = useState(false);
+  // Phones and tablets: below 1100px the tab sits on the content column's left edge.
+  const [retracted, setRetracted] = useScrollRetract(tabRef, "(max-width: 1100px)");
 
   useEffect(() => {
     const tab = tabRef.current;
@@ -151,43 +153,6 @@ export function AccessibilityTab() {
     observer.observe(nav);
     return () => observer.disconnect();
   }, [pathname]);
-
-  useEffect(() => {
-    const phone = window.matchMedia("(max-width: 560px)");
-    const docsMain = document.querySelector<HTMLElement>(".docs-main");
-    const scrollTarget: HTMLElement | Window = docsMain ?? window;
-    const scrollPosition = () => scrollTarget === window ? window.scrollY : (scrollTarget as HTMLElement).scrollTop;
-    let last = scrollPosition();
-    let frame = 0;
-    const updateForViewport = () => {
-      last = scrollPosition();
-      const tab = tabRef.current;
-      const heldOpen = tab?.contains(document.activeElement) || document.querySelector(".a11y-dialog[open]");
-      setRetracted(phone.matches && last > 120 && !heldOpen);
-    };
-    const onScroll = () => {
-      if (!phone.matches || frame) return;
-      frame = requestAnimationFrame(() => {
-        const y = scrollPosition();
-        const tab = tabRef.current;
-        const heldOpen = Boolean(tab?.contains(document.activeElement) || document.querySelector(".a11y-dialog[open]"));
-        if (heldOpen || y <= 120 || y < last - 4) setRetracted(false);
-        else if (y > last + 4) setRetracted(true);
-        last = y;
-        frame = 0;
-      });
-    };
-    phone.addEventListener("change", updateForViewport);
-    window.addEventListener("resize", updateForViewport);
-    scrollTarget.addEventListener("scroll", onScroll, { passive: true });
-    updateForViewport();
-    return () => {
-      phone.removeEventListener("change", updateForViewport);
-      window.removeEventListener("resize", updateForViewport);
-      scrollTarget.removeEventListener("scroll", onScroll);
-      cancelAnimationFrame(frame);
-    };
-  }, []);
 
   return (
     <div className="a11y-shortcut" data-retracted={retracted} ref={tabRef} onFocusCapture={() => setRetracted(false)}>

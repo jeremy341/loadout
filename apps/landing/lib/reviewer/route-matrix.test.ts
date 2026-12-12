@@ -34,9 +34,7 @@ const NON_REVIEWER_API_ROUTES = new Set([
   "app/api/journal-media/[id]/route.ts", // GET: a signed in builder reads an image; DELETE: the owner removes it
   // Cron jobs, not reviewer routes: each one answers only a Bearer CRON_SECRET request and 403s while the env is unset
   // (lib/platform/jobs and lib/platform/fraud own the guard; lib/platform/public-routes.ts lists them for the /api classifier).
-  "app/api/cron/[job]/route.ts", // the generic job runner (hackatime-sync, stats-snapshot, queue-health)
-  "app/api/cron/fraud-precheck/route.ts", // pre-check and Fraudy sweep of freshly shipped projects
-  "app/api/cron/fraud-robert-sync/route.ts", // submits to the fraud desk and polls outcomes into FraudCheck rows
+  "app/api/cron/[job]/route.ts", // the job runner for every scheduled job (lib/platform/jobs/registry.ts)
   "app/api/fraud-outcome/route.ts", // signed webhook: verifies an HMAC shared secret, no role guard, 503 while unconfigured
   "app/api/code-host/route.ts", // signed code host webhook: verifies an HMAC over the raw body, no role guard, 503 while unconfigured
 ]);

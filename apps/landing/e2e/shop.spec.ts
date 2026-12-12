@@ -528,6 +528,9 @@ test("the strip arrows scroll a rail and are disabled at its ends", async ({ pag
   await page.goto(SHOP);
   const left = page.getByRole("button", { name: "Scroll Recently added left" });
   const right = page.getByRole("button", { name: "Scroll Recently added right" });
+  const stripId = await right.getAttribute("aria-controls");
+  expect(stripId).toBeTruthy();
+  const strip = page.locator(`[id="${stripId}"]`);
   await expect(left).toBeDisabled({ timeout: 30000 });
   await expect(right).toBeEnabled();
   await right.click();
@@ -535,9 +538,9 @@ test("the strip arrows scroll a rail and are disabled at its ends", async ({ pag
   // One press moves less than a full view, and the rail holds every new item, so allow plenty of presses.
   for (let step = 0; step < 30; step += 1) {
     if (await right.isDisabled()) break;
+    const before = await strip.evaluate((element) => element.scrollLeft);
     await right.click();
-    // The strip scrolls, then the arrow state follows the scroll position, so give it a moment between presses.
-    await page.waitForTimeout(150);
+    await expect.poll(() => strip.evaluate((element) => element.scrollLeft), { timeout: 5000 }).toBeGreaterThan(before);
   }
   await expect(right).toBeDisabled({ timeout: 10000 });
 });

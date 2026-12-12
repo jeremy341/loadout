@@ -9,13 +9,13 @@
 //   pendingToDecline(uses) -> ids of pending uses a block marks declined
 //   canRemoveUse(status), checkBlockTarget(makerId, blockedId), publicToolUses(rows)
 //
-// The reward numbers are PROVISIONAL (the owner has not confirmed them in Plan 02). Show them as provisional and never as a
-// promise: nothing is paid by the platform yet.
+// Plan 02 confirms the reward amounts. The review gate and payout workflow are not implemented, so these are planned values;
+// nothing is paid by the platform yet.
 import { isPublicProject, normalizeStatus } from "./profile";
 
 export const TOOLBELT_MAX_PER_PROJECT = 2;
 export const TOOLBELT_MIN_HOURS = 25;
-// PROVISIONAL reward values (Ore). Display only, with a provisional label.
+// Owner-approved reward values (Ore). Display only until payout settlement is implemented.
 export const TOOLBELT_USER_ORE = 50;
 export const TOOLBELT_MAKER_ORE = 10;
 export const TOOLBELT_MAKER_CAP_ORE = 500;

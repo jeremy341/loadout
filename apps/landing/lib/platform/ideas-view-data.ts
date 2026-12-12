@@ -8,7 +8,8 @@
 // Handles only: no email, age, name or Slack id.
 import { notBlockedWith } from "./blocks-data";
 import { db } from "./db";
-import { ideaVoteTotals, type IdeaStatus } from "./ideas";
+import type { IdeaStatus } from "./ideas";
+import { summaryOf, voteSummaries } from "./ideas-data";
 
 export type IdeaDetail = {
   id: string;
@@ -39,12 +40,11 @@ export async function getIdea(viewerId: string, ideaId: string): Promise<IdeaDet
       createdAt: true,
       authorId: true,
       author: { select: { handle: true } },
-      votes: { select: { personId: true, value: true } },
       applications: { where: { personId: viewerId }, select: { id: true }, take: 1 },
     },
   });
   if (!row) return null;
-  const totals = ideaVoteTotals(row.votes.map((vote) => vote.value));
+  const summary = summaryOf(await voteSummaries([row.id], viewerId), row.id);
   return {
     id: row.id,
     title: row.title,
@@ -53,10 +53,10 @@ export async function getIdea(viewerId: string, ideaId: string): Promise<IdeaDet
     createdAt: row.createdAt,
     authorId: row.authorId,
     authorHandle: row.author.handle,
-    score: totals.score,
-    up: totals.up,
-    down: totals.down,
-    myVote: (row.votes.find((vote) => vote.personId === viewerId)?.value ?? 0) as 1 | -1 | 0,
+    score: summary.totals.score,
+    up: summary.totals.up,
+    down: summary.totals.down,
+    myVote: summary.myVote,
     applied: row.applications.length > 0,
   };
 }

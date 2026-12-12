@@ -10,47 +10,15 @@ async function fillLinks(page: Page, links: ProjectLinks, repoLabel: string | Re
   if (links.demoUrl) await page.getByLabel(demoLabel).fill(links.demoUrl);
 }
 
-async function chooseOnCompactPage(page: Page, track: WizardTrack) {
-  if (track === "Hardware") {
-    await page.getByRole("radio", { name: "Hardware", exact: true }).click();
-    return;
-  }
-  await page.getByRole("radio", { name: "Software", exact: true }).click();
-  await page.getByRole("radio", { name: track, exact: true }).click();
-}
-
-// The one-page form a returning browser gets. The first click is retried until the page has loaded its script.
-async function fillCompactPage(page: Page, project: NewProject) {
-  await expect(page.getByTestId("wizard-compact")).toBeVisible({ timeout: 30000 });
-  await expect(async () => {
-    await chooseOnCompactPage(page, project.track);
-    await expect(page.getByRole("radio", { name: project.track, exact: true })).toHaveAttribute("aria-checked", "true", { timeout: 1000 });
-  }).toPass({ timeout: 15000 });
-  await page.getByLabel("Your idea").fill(project.idea);
-  await page.getByLabel("Project name").fill(project.name);
-  await fillLinks(page, project, /^Source address/, /^Demo address/);
-}
-
-async function chooseInSteps(page: Page, track: WizardTrack) {
-  if (track === "Hardware") {
-    await page.getByRole("radio", { name: /^Hardware/ }).check();
-    return;
-  }
-  // Software has its own Track step after the kind step.
-  const software = page.getByRole("radio", { name: /^Software/ });
-  if (await software.isVisible()) {
-    await software.check();
-    await page.getByRole("button", { name: /^(Next|Skip)$/ }).click();
-  }
-  await page.getByRole("radio", { name: new RegExp(`^${track}`) }).check();
-}
-
-// The six steps a fresh browser gets, up to the review step.
+// The five steps every builder gets, up to the check step: track, idea, name, links (build files for Hardware), check. A browser that
+// has made a project before opens with its last track already picked, so the track is always picked explicitly here, and the
+// click is retried until the page has loaded its script (a click before that does nothing).
 async function walkSteps(page: Page, project: NewProject) {
   const next = page.getByRole("button", { name: /^(Next|Skip)$/ });
-  await expect(page.getByRole("heading", { level: 1, name: "What kind of project is it?" })).toBeVisible({ timeout: 30000 });
+  await expect(page.getByRole("heading", { level: 1, name: "Which track is it?" })).toBeVisible({ timeout: 30000 });
   await expect(async () => {
-    await chooseInSteps(page, project.track);
+    await page.getByRole("radio", { name: project.track, exact: true }).check();
+    await expect(page.getByRole("radio", { name: project.track, exact: true })).toBeChecked({ timeout: 1000 });
     await expect(next).toBeEnabled({ timeout: 1000 });
   }).toPass({ timeout: 15000 });
   await next.click();
@@ -71,9 +39,7 @@ export async function createProjectViaWizard(
 ) {
   const project: NewProject = { ...options, name, track: options.track ?? "Systems", idea: options.idea ?? "A small test project." };
   await page.goto("/dashboard/projects/new");
-  // A browser that has made a project before remembers its kind and track and opens the compact page; a fresh one gets the steps.
-  const remembered = await page.evaluate(() => window.localStorage.getItem("loadout-new-project-last")).catch(() => null);
-  await (remembered ? fillCompactPage(page, project) : walkSteps(page, project));
+  await walkSteps(page, project);
   // The click starts a navigation to the new page; do not wait for it here, the heading below does.
   await page.getByRole("button", { name: "Create project" }).click({ noWaitAfter: true });
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible({ timeout: 30000 });
@@ -94,10 +60,14 @@ export async function openProjectTab(page: Page, tab: ProjectTab) {
 }
 
 // Fills the Settings tab form. Only the fields given are changed. Does not press Save.
-export async function fillProjectSettings(page: Page, fields: { name?: string; description?: string; repoUrl?: string; demoUrl?: string; track?: WizardTrack }) {
+export async function fillProjectSettings(page: Page, fields: { name?: string; description?: string; capabilityStatement?: string; openSourceLicense?: string; researchMode?: boolean; repoUrl?: string; demoUrl?: string; track?: WizardTrack }) {
   const form = page.getByRole("region", { name: "Project details" });
   if (fields.name !== undefined) await form.getByLabel("Project name").fill(fields.name);
   if (fields.description !== undefined) await form.getByLabel(/^Description/).fill(fields.description);
+  if (fields.capabilityStatement !== undefined) await form.getByLabel("Capability Statement").fill(fields.capabilityStatement);
+  if (fields.openSourceLicense !== undefined) await form.getByLabel("Open-source licence").fill(fields.openSourceLicense);
+  if (fields.researchMode === true) await form.getByLabel("Research Mode").check();
+  else if (fields.researchMode === false) await form.getByLabel("Research Mode").uncheck();
   if (fields.repoUrl !== undefined) await form.getByLabel(/^Source code address/).fill(fields.repoUrl);
   if (fields.demoUrl !== undefined) await form.getByLabel(/^Demo address/).fill(fields.demoUrl);
   if (fields.track) await form.getByRole("radio", { name: new RegExp(`^${fields.track}`) }).check();

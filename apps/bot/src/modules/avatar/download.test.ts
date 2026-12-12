@@ -10,7 +10,7 @@ type Seen = { url: string; init: RequestInit | undefined };
 function scripted(responses: (() => Response | Promise<Response>)[]): { fetch: typeof fetch; seen: Seen[] } {
   const seen: Seen[] = [];
   let next = 0;
-  const fake = async (input: RequestInfo | URL, init?: RequestInit) => {
+  const fake = async (input: string | URL | Request, init?: RequestInit) => {
     seen.push({ url: String(input), init });
     const answer = responses[next++];
     if (!answer) throw new Error("no more scripted responses");

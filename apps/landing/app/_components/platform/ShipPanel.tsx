@@ -8,10 +8,13 @@ import { queueSubmissionStamp } from "@/components/effects/stamp/submission-stam
 import { ActionBar } from "@/components/ui/ActionBar";
 import { Button } from "@/components/ui/Button";
 import { Callout } from "@/components/ui/Callout";
-import { Checkbox, Field, Textarea } from "@/components/ui/Field";
+import { Checkbox, Field, Input, Textarea } from "@/components/ui/Field";
+import { InlineError } from "@/components/ui/InlineError";
 import { Panel } from "@/components/ui/Panel";
 import type { FormState } from "@/lib/platform/actions";
+import { shipChecksLeft, shipChecksLine } from "@/lib/platform/project-tabs";
 import { checkChangeNote } from "@/lib/platform/review-rules";
+import { AI_DESCRIPTION_MAX, AI_USE_CATEGORIES, CAPABILITY_STATEMENT_MAX, type AiUseCategory } from "@/lib/platform/project-record";
 import { requestUpdate, submitShip, unsubmitShip } from "@/lib/platform/ship-actions";
 import type { ShipItem } from "@/lib/platform/ship-gate";
 import "./ship.css";
@@ -34,6 +37,15 @@ const REASON_STEP: Record<string, string> = {
 };
 
 const WAIT_SR: Record<ShipItem["state"], string> = { pass: ", done", fail: ", blocked", waiting: ", waiting" };
+const AI_USE_LABELS: Record<AiUseCategory, string> = {
+  "no-ai": "No AI",
+  "research-explanation": "Research / explanation",
+  debugging: "Debugging",
+  autocomplete: "Autocomplete",
+  "code-generation": "Code generation",
+  "asset-generation": "Asset generation",
+  other: "Other",
+};
 
 // One line per check, drawn from the same list the server uses to refuse a submit. Done is a tick, not done is an empty square in the
 // text colour (a to do, not an error), waiting is a dashed square and never blocks.
@@ -94,6 +106,11 @@ type DraftProps = Readonly<{
   projectId: string;
   projectTitle: string;
   track: string | null;
+  capabilityStatement: string | null;
+  researchMode: boolean | null;
+  aiUseCategories: AiUseCategory[];
+  aiEstimatedPercent: number | null;
+  aiGeneratedDescription: string | null;
   doneHref: string;
   items: readonly ShipItem[];
   triggerReason: string | null;
@@ -107,7 +124,7 @@ type DraftProps = Readonly<{
 // The submission itself, in two steps on one page. "Check": the checklist, the change note when one is needed and the confirmation;
 // the one primary action opens the review. "Review": what will be sent, then the one primary action sends it. Missing pieces show at
 // their field and take focus. The server checks every rule again (checkShip), so nothing here decides alone.
-function DraftFlow({ projectId, projectTitle, track, doneHref, items, triggerReason, needsNote, reviewNote, reviewReason, needsChanges, isUpdate }: DraftProps) {
+function DraftFlow({ projectId, projectTitle, track, capabilityStatement: initialCapabilityStatement, researchMode: initialResearchMode, aiUseCategories: initialAiUseCategories, aiEstimatedPercent: initialAiEstimatedPercent, aiGeneratedDescription: initialAiGeneratedDescription, doneHref, items, triggerReason, needsNote, reviewNote, reviewReason, needsChanges, isUpdate }: DraftProps) {
   const router = useRouter();
   // A saved ship leaves for the project's Ship tab from here, not from an effect: the page re-renders as "submitted" the moment the
   // server answers, which unmounts this component before an effect could run.
@@ -123,6 +140,11 @@ function DraftFlow({ projectId, projectTitle, track, doneHref, items, triggerRea
   const [stage, setStage] = useState<"check" | "review">("check");
   const [note, setNote] = useState("");
   const [attested, setAttested] = useState(false);
+  const [capabilityStatement, setCapabilityStatement] = useState(initialCapabilityStatement ?? "");
+  const [researchMode, setResearchMode] = useState(Boolean(initialResearchMode));
+  const [aiUseCategories, setAiUseCategories] = useState<AiUseCategory[]>(initialAiUseCategories);
+  const [aiEstimatedPercent, setAiEstimatedPercent] = useState(initialAiEstimatedPercent === null ? "" : String(initialAiEstimatedPercent));
+  const [aiGeneratedDescription, setAiGeneratedDescription] = useState(initialAiGeneratedDescription ?? "");
   const [noteError, setNoteError] = useState<string | null>(null);
   const [tickError, setTickError] = useState<string | null>(null);
   const noteId = useId();
@@ -139,6 +161,8 @@ function DraftFlow({ projectId, projectTitle, track, doneHref, items, triggerRea
     } else if (state.status === "error" && state.field === "attested") {
       setStage("check");
       setTickError(state.message);
+    } else if (state.status === "error" && ["capabilityStatement", "researchMode", "aiUseCategories", "aiEstimatedPercent", "aiGeneratedDescription"].includes(state.field ?? "")) {
+      setStage("check");
     }
     /* eslint-enable react-hooks/set-state-in-effect */
   }, [state]);
@@ -172,7 +196,13 @@ function DraftFlow({ projectId, projectTitle, track, doneHref, items, triggerRea
     }
   };
 
+  // The same "N ship checks left." line as the project's Ship tab, following what is typed and ticked here.
+  const checksLine = shipChecksLine(shipChecksLeft(live));
   const serverMessage = state.status === "error" && !state.field ? state.message : null;
+  const recordFieldError = (field: string) => state.status === "error" && state.field === field ? state.message : undefined;
+  const selectedAiLabels = aiUseCategories.map((category) => AI_USE_LABELS[category]).join(", ");
+  const hasAiDetails = aiUseCategories.length > 0 || aiEstimatedPercent.trim() !== "" || aiGeneratedDescription.trim() !== "";
+  const aiUseSummary = selectedAiLabels || (hasAiDetails ? "No categories selected" : "No declaration supplied");
 
   if (stage === "review") {
     return (
@@ -180,6 +210,13 @@ function DraftFlow({ projectId, projectTitle, track, doneHref, items, triggerRea
         <input type="hidden" name="projectId" value={projectId} />
         <input type="hidden" name="changeNote" value={needsNote ? note : ""} />
         <input type="hidden" name="attested" value={attested ? "on" : ""} />
+        <input type="hidden" name="capabilityStatement" value={capabilityStatement} />
+        <input type="hidden" name="researchModePresent" value="1" />
+        <input type="hidden" name="researchMode" value={researchMode ? "on" : "false"} />
+        <input type="hidden" name="aiDeclarationPresent" value="1" />
+        {aiUseCategories.map((category) => <input key={category} type="hidden" name="aiUseCategories" value={category} />)}
+        <input type="hidden" name="aiEstimatedPercent" value={aiEstimatedPercent} />
+        <input type="hidden" name="aiGeneratedDescription" value={aiGeneratedDescription} />
         <Panel
           title={<h2 className="pf-ship-review-title" ref={heading} tabIndex={-1}>Review before you submit</h2>}
           as="div"
@@ -195,6 +232,22 @@ function DraftFlow({ projectId, projectTitle, track, doneHref, items, triggerRea
             <div>
               <dt>Track</dt>
               <dd>{track ?? "Not picked"}</dd>
+            </div>
+            <div>
+              <dt>Capability Statement</dt>
+              <dd className="pf-ship-summary-note">{capabilityStatement.trim() || "Not supplied"}</dd>
+            </div>
+            <div>
+              <dt>Research Mode</dt>
+              <dd>{researchMode ? "Marked" : "Not marked"}</dd>
+            </div>
+            <div>
+              <dt>AI use</dt>
+              <dd className="pf-ship-summary-note">
+                {aiUseSummary}
+                {aiEstimatedPercent.trim() ? ` · ${aiEstimatedPercent.trim()}% estimated AI-generated implementation` : ""}
+                {aiGeneratedDescription.trim() ? ` · ${aiGeneratedDescription.trim()}` : ""}
+              </dd>
             </div>
             {needsNote ? (
               <div>
@@ -240,11 +293,53 @@ function DraftFlow({ projectId, projectTitle, track, doneHref, items, triggerRea
           </div>
         </Panel>
       ) : null}
-      <Panel title={<StepTitle step={1}>Requirements</StepTitle>} tone={live.some((item) => item.state === "fail") ? "warning" : live.every((item) => item.state === "pass") ? "success" : "accent"} className="pf-ship-panel pf-ship-requirements" bodyClassName="pf-ship-panel-body">
+      <Panel title={<StepTitle step={1}>Requirements</StepTitle>} action={checksLine ? <p className="pf-ship-left">{checksLine}</p> : null} tone={live.some((item) => item.state === "fail") ? "warning" : live.every((item) => item.state === "pass") ? "success" : "accent"} className="pf-ship-panel pf-ship-requirements" bodyClassName="pf-ship-panel-body">
         <ShipChecklist items={live} id="ship-checklist" />
       </Panel>
       <Panel title={<StepTitle step={2}>Submit</StepTitle>} tone={triggerReason ? "warning" : "accent"} className="pf-ship-panel pf-ship-submit" bodyClassName="pf-ship-panel-body">
         {isUpdate ? <p className="pf-hint">This is an update ship. Add a note on what changed. Only new hours pay.</p> : null}
+        <Field
+          label="Capability Statement"
+          hint="What new technical capability does this project create, expose, improve, automate, accelerate, or make easier?"
+          error={recordFieldError("capabilityStatement")}
+        >
+          <Textarea name="capabilityStatement" rows={4} maxLength={CAPABILITY_STATEMENT_MAX} value={capabilityStatement} onChange={(event) => setCapabilityStatement(event.target.value)} />
+        </Field>
+        <Checkbox
+          name="researchMode"
+          label="Research Mode"
+          hint="A modifier for a technical experiment, reproduction, benchmark, reverse-engineering effort, or investigation. It stays in the selected technical track."
+          checked={researchMode}
+          onChange={(event) => setResearchMode(event.target.checked)}
+          error={recordFieldError("researchMode")}
+        />
+        <div className="ui-field" role="group" aria-labelledby="pf-ship-ai-label" aria-describedby={recordFieldError("aiUseCategories") ? "pf-ship-ai-hint pf-ship-ai-error" : "pf-ship-ai-hint"}>
+          <p className="ui-field-label" id="pf-ship-ai-label">How did you use AI?</p>
+          <p className="ui-field-hint" id="pf-ship-ai-hint">Select the categories that apply. The plan does not set a percentage limit.</p>
+          <div className="pf-ship-ai-choices">
+            {AI_USE_CATEGORIES.map((category) => (
+              <Checkbox
+                key={category}
+                name="aiUseCategories"
+                value={category}
+                label={AI_USE_LABELS[category]}
+                checked={aiUseCategories.includes(category)}
+                onChange={(event) => setAiUseCategories((current) => event.target.checked ? [...current, category] : current.filter((value) => value !== category))}
+              />
+            ))}
+          </div>
+          <InlineError id="pf-ship-ai-error">{recordFieldError("aiUseCategories")}</InlineError>
+        </div>
+        <Field
+          label="Estimated AI-generated implementation (%)"
+          hint="Enter a whole percentage from 0 to 100. This estimate does not enforce a limit."
+          error={recordFieldError("aiEstimatedPercent")}
+        >
+          <Input type="number" min="0" max="100" step="1" name="aiEstimatedPercent" value={aiEstimatedPercent} onChange={(event) => setAiEstimatedPercent(event.target.value)} />
+        </Field>
+        <Field label="Describe what AI generated" error={recordFieldError("aiGeneratedDescription")}>
+          <Textarea name="aiGeneratedDescription" rows={3} maxLength={AI_DESCRIPTION_MAX} value={aiGeneratedDescription} onChange={(event) => setAiGeneratedDescription(event.target.value)} />
+        </Field>
         {needsNote ? (
           <Field
             id={noteId}
@@ -285,6 +380,11 @@ export function ShipPanel({
   projectId,
   projectTitle,
   track,
+  capabilityStatement,
+  researchMode,
+  aiUseCategories,
+  aiEstimatedPercent,
+  aiGeneratedDescription,
   doneHref,
   status,
   items,
@@ -298,6 +398,11 @@ export function ShipPanel({
   projectId: string;
   projectTitle: string;
   track: string | null;
+  capabilityStatement: string | null;
+  researchMode: boolean | null;
+  aiUseCategories: AiUseCategory[];
+  aiEstimatedPercent: number | null;
+  aiGeneratedDescription: string | null;
   // Where a saved submission goes: the project's Ship tab.
   doneHref: string;
   status: string;
@@ -358,6 +463,11 @@ export function ShipPanel({
       projectId={projectId}
       projectTitle={projectTitle}
       track={track}
+      capabilityStatement={capabilityStatement}
+      researchMode={researchMode}
+      aiUseCategories={aiUseCategories}
+      aiEstimatedPercent={aiEstimatedPercent}
+      aiGeneratedDescription={aiGeneratedDescription}
       doneHref={doneHref}
       items={items}
       triggerReason={triggerReason}

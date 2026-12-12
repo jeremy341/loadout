@@ -1,0 +1,83 @@
+/* The sidebar core box (.ulpi/design/sidebar-core-box.md). The slot is only the room left between the links and the theme switch
+   (flex basis 0, no block padding), so it can never push either one. Its own height decides what the box shows. The queries are in
+   em of the slot, so they grow with the reading size. Nothing here moves. */
+.pf .pf-corebox-slot {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  /* "safe": if the box were ever taller than the room, the bottom rows are cut and the figure stays. */
+  justify-content: safe flex-end;
+  /* Wider than the column by the focus ring, so the box lines up with the theme switch and the ring is not cut off. */
+  margin-inline: -5px;
+  padding-inline: 5px;
+  overflow: hidden;
+  container: pf-corebox / size;
+  font-size: var(--pf-text-body);
+  /* In the drawer the list scrolls anyway, so the figure always keeps its place. */
+  min-height: 4.4em;
+}
+.pf .pf-corebox-slot + .pf-side-foot { margin-top: 0; padding-top: var(--pf-space-1); }
+@media (min-width: 900px) {
+  .pf .pf-corebox-slot { min-height: 0; }
+}
+
+/* A flat tint on the sidebar sheet, the same as a sheet inside a sheet. The 14px sides put its text on the links' line. */
+.pf .pf-corebox { display: block; flex: none; min-height: var(--pf-control); margin-block: 5px; padding: var(--pf-space-1) 14px; color: var(--pf-fg); text-decoration: none; }
+.pf .pf-corebox-body { display: flex; flex-direction: column; gap: var(--pf-space-1); font: 400 var(--pf-text-14)/1.35 var(--pf-font-ui); }
+.pf .pf-corebox-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--pf-space-2); }
+/* Like page titles, the heading and figure are capped by width (cqi is of the slot), so they keep to one line at 200%. */
+.pf .pf-corebox-label { color: var(--pf-paper-title); font: 700 min(var(--pf-text-16), 11cqi)/1.2 var(--pf-font-display); }
+.pf .pf-corebox:hover .pf-corebox-label { text-decoration: underline; text-underline-offset: 3px; }
+.pf .pf-corebox-figure { font: 400 min(var(--pf-text-36), 20cqi)/0.9 var(--pf-font-wordmark); white-space: nowrap; }
+
+/* The core: a lit top edge and a shaded underside make each layer a round of drilled rock, not a progress bar. The gaps are the
+   breaks between layers. */
+.pf .pf-corebox-core { display: flex; gap: 2px; height: 14px; }
+.pf .pf-corebox-layer {
+  flex-basis: 0;
+  min-width: 4px;
+  background-color: var(--tk, var(--pf-mut));
+  background-image: linear-gradient(color-mix(in srgb, white 34%, transparent) 0 3px, transparent 3px calc(100% - 4px), color-mix(in srgb, black 30%, transparent) calc(100% - 4px));
+}
+.pf .pf-corebox-core[data-empty="true"] { border: var(--pf-bw-1) dashed var(--pf-mut); }
+/* Waiting is hatched, as everywhere else on the platform (.pf-depth-pending), in the stronger ink so a thin piece still reads. */
+.pf :is(.pf-corebox-layer, .pf-corebox-key).pf-corebox-hatch {
+  background-color: transparent;
+  background-image: repeating-linear-gradient(135deg, transparent 0 3px, var(--pf-mut) 3px 5px);
+  box-shadow: inset 0 0 0 1px var(--pf-mut);
+}
+
+.pf .pf-corebox-rows { display: flex; flex-direction: column; color: var(--pf-mut); }
+/* A figure with no room beside its name drops to the next line rather than running into it (reading size 200%). */
+.pf .pf-corebox-row { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--pf-space-2); }
+.pf .pf-corebox-key { flex: none; width: 10px; height: 10px; background: var(--tk, var(--pf-mut)); }
+.pf .pf-corebox-value { margin-left: auto; color: var(--pf-fg); white-space: nowrap; }
+
+/* Steps down as the room shrinks: first the track rows (one threshold per number of rows), then the waiting row, then the core,
+   and last the box. The figure is the part that stays. Rows are text, so their steps are in em; the figure and the core barely
+   grow with the reading size, so theirs are in px. */
+@container pf-corebox (min-height: 13em) {
+  .pf .pf-corebox { margin-bottom: var(--pf-space-2); padding-block: var(--pf-space-2); }
+  .pf .pf-corebox-body { gap: var(--pf-space-2); }
+}
+@container pf-corebox (max-height: 11.2em) { .pf .pf-corebox-body[data-rows="5"] .pf-corebox-track { display: none; } }
+@container pf-corebox (max-height: 9.9em) { .pf .pf-corebox-body[data-rows="4"] .pf-corebox-track { display: none; } }
+@container pf-corebox (max-height: 8.65em) { .pf .pf-corebox-body[data-rows="3"] .pf-corebox-track { display: none; } }
+@container pf-corebox (max-height: 7.35em) { .pf .pf-corebox-body[data-rows="2"] .pf-corebox-track { display: none; } }
+/* At 200% each figure drops under its name, so three or more rows need about twice the room. */
+@container pf-corebox (max-height: 14.6em) { html[data-reading-size="200"] .pf .pf-corebox-body:is([data-rows="3"], [data-rows="4"], [data-rows="5"]) .pf-corebox-track { display: none; } }
+@container pf-corebox (max-height: 6.05em) { .pf .pf-corebox-rows { display: none; } }
+@container pf-corebox (max-height: 79px) { .pf .pf-corebox-core { display: none; } }
+@container pf-corebox (max-height: 61px) { .pf .pf-corebox { display: none; } }
+
+@media (forced-colors: active) {
+  /* One system ink: the gaps and the fixed order separate the layers, and the track swatches would all look alike. */
+  .pf .pf-corebox-layer { forced-color-adjust: none; background: CanvasText; }
+  .pf .pf-corebox-key { visibility: hidden; }
+  .pf :is(.pf-corebox-layer, .pf-corebox-key).pf-corebox-hatch {
+    visibility: visible;
+    forced-color-adjust: none;
+    background: repeating-linear-gradient(135deg, Canvas 0 3px, CanvasText 3px 5px);
+    box-shadow: inset 0 0 0 1px CanvasText;
+  }
+}

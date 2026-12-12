@@ -74,6 +74,32 @@ describe("toDeskShip: team facts come from ProjectCollaborator", () => {
   });
 });
 
+describe("toDeskShip: project and Stage 0 fields", () => {
+  test("carries the stored builder declarations and latest fit outcome to reviewers", () => {
+    const ship = toDeskShip(row({
+      capabilityStatement: "A small compiler that converts trace data into a compact runtime.",
+      openSourceLicense: "MIT",
+      researchMode: true,
+      aiUseCategories: ["research-explanation", "code-generation"],
+      aiEstimatedPercent: 72,
+      aiGeneratedDescription: "Generated the parser tests.",
+      fitGateOutcome: "partially-eligible-scope",
+      fitGateAt: new Date("2026-12-10T12:00:00Z"),
+    }));
+
+    expect(ship).toMatchObject({
+      capabilityStatement: "A small compiler that converts trace data into a compact runtime.",
+      openSourceLicense: "MIT",
+      researchMode: true,
+      aiUseCategories: ["research-explanation", "code-generation"],
+      aiEstimatedPercent: 72,
+      aiGeneratedDescription: "Generated the parser tests.",
+      fitGateOutcome: "partially-eligible-scope",
+      fitGateAt: new Date("2026-12-10T12:00:00Z"),
+    });
+  });
+});
+
 describe("factsForReviewer: SelfReviewException", () => {
   const withTeam = () =>
     toDeskShip(

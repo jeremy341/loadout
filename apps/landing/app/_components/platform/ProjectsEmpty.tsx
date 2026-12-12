@@ -16,7 +16,7 @@ export function ProjectsEmpty() {
           </Button>
         }
       >
-        Pick a kind and say what it is. Your first project shows up here.
+        Pick a track and say what it is. Your first project shows up here.
       </EmptyState>
     </div>
   );

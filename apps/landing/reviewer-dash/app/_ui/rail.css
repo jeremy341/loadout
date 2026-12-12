@@ -12,7 +12,7 @@
   color: var(--text);
   border: 2px solid var(--primary);
   border-radius: var(--radius);
-  font-size: 14px;
+  font-size: calc(14px * var(--reviewer-reading-scale, 1));
   font-weight: 700;
   text-decoration: none;
 }
@@ -56,6 +56,44 @@
 }
 .rv-topbar-end {
   flex: none;
+}
+
+/* The development-only account switcher (ViewAs.tsx). Its size lives here, not inline, so the phone rule can widen it. */
+.rv-viewas {
+  flex: none;
+}
+.rv-viewas select.hc-input {
+  width: auto;
+  max-width: 140px;
+  height: auto;
+  min-height: 44px;
+  padding: 0 8px;
+  font-size: calc(13px * var(--reviewer-reading-scale, 1));
+}
+/* On a phone the bar is three rows: brand, then search and the switcher, then the end controls on a row of their own. Before this the
+   end cluster could not wrap, so the switcher was pushed off the left edge of the screen. */
+@media (max-width: 760px) {
+  .rv-topbar-search {
+    flex-basis: calc(100% - 9.5rem);
+  }
+  /* The wordmark link and the search trigger were 18px and 36px tall; the rest of the bar is already 44px here. */
+  .rv-topbar-inner > a,
+  .rv-topbar-search .hc-search-trigger {
+    min-height: 44px;
+  }
+  .rv-viewas {
+    flex: 0 1 8.5rem;
+    min-width: 0;
+  }
+  .rv-viewas select.hc-input {
+    width: 100%;
+    max-width: none;
+    height: 44px;
+    min-height: 44px;
+  }
+  .hc-topbar .rv-topbar-end {
+    flex: 1 0 100%;
+  }
 }
 
 /* ---- Slim bar (every role but the owner) ---- */
@@ -170,7 +208,7 @@
   background: transparent;
   color: var(--secondary);
   font: inherit;
-  font-size: 14px;
+  font-size: calc(14px * var(--reviewer-reading-scale, 1));
   text-align: left;
   text-decoration: none;
   cursor: pointer;
@@ -293,7 +331,7 @@
   min-width: 16px;
   height: 16px;
   padding: 0 3px;
-  font-size: 10px;
+  font-size: calc(10px * var(--reviewer-reading-scale, 1));
   line-height: 16px;
 }
 

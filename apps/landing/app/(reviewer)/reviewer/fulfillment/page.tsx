@@ -118,7 +118,7 @@ async function FulfillerManager({ readOnly }: { readOnly: boolean }) {
       <CardHeader title="Fulfillers" icon="person" count={fulfillers.length} />
       <div className="flex flex-col gap-3 px-4 py-4">
         <p className="hc-caption text-sm">
-          Fulfillers (and owners) can claim orders and mark them packed or shipped. Nobody fulfils their own order, owners included.
+          Fulfillers and owners can claim orders and mark them packed or shipped. Only owners may fulfil their own orders, which do not earn a fulfiller payout.
           Marking an order delivered, reassigning it, and cancel &amp; refund stay owner-only.
         </p>
         {readOnly ? (
@@ -293,7 +293,7 @@ export default async function FulfillmentPage({
     <div className="fw-page flex flex-col gap-5" data-explicit={showingQueue && explicitSelection ? "true" : undefined}>
       <PageHeader
         title={mineOnly ? "My queue" : "Fulfillment"}
-        description="Find what needs attention, source within budget, and track each request through delivery. Nobody fulfils their own order."
+        description="Find what needs attention, source within budget, and track each request through delivery. Only owners may fulfil their own orders."
         actions={
           <div className="fw-header-actions">
             <ButtonLink href="/fulfillment/airbridge-preview" variant="outline" size="sm">Airbridge preview</ButtonLink>

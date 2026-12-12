@@ -9,8 +9,10 @@ describe("canSendGrant", () => {
     expect(canSendGrant(grant, viewer("filler"))).toBe(true);
   });
 
-  test("an owner who claimed their own grant may not send it", () => {
-    expect(canSendGrant({ ...grant, claimed_by_slack: "buyer" }, viewer("buyer", true))).toBe(false);
+  test("an owner may send their own claimed grant, but a fulfiller may not", () => {
+    const ownClaim = { ...grant, claimed_by_slack: "buyer" };
+    expect(canSendGrant(ownClaim, viewer("buyer", true))).toBe(true);
+    expect(canSendGrant(ownClaim, viewer("buyer"))).toBe(false);
   });
 
   test("refuses a grant claimed by someone else, a non-grant, and a wrong stage", () => {

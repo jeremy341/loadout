@@ -189,7 +189,11 @@ export class MoleEngine {
   }
 
   private later(task: () => void, ms: number) {
-    this.timers.push(window.setTimeout(task, ms));
+    const timer = window.setTimeout(() => {
+      this.timers = this.timers.filter((pending) => pending !== timer);
+      task();
+    }, ms);
+    this.timers.push(timer);
   }
 
   // ---- when he turns up -------------------------------------------------------------------------------------------

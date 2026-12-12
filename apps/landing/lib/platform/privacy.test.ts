@@ -75,6 +75,10 @@ describe("canRequestErasure and canCancelErasure", () => {
 });
 
 describe("planErasure", () => {
+  test("removes participant form submissions", () => {
+    expect(ERASURE_REMOVED_MODELS).toContain("FormSubmission");
+  });
+
   test("names the person, the removed and kept lists, and that keys are revoked", () => {
     const plan = planErasure("c123");
     expect(plan.personId).toBe("c123");
@@ -107,6 +111,15 @@ describe("planErasure", () => {
       expect(plan.kept).toContain(name);
     }
     expect(plan.anonymized).toContain("ShopOrder");
+  });
+
+  test("custom order rows are retained and their request details are anonymized", () => {
+    const plan = planErasure("c123");
+    for (const name of ["CustomOrder", "CustomOrderQuote", "CustomOrderAcceptance", "CustomOrderEvent"]) {
+      expect(plan.removed).not.toContain(name);
+      expect(plan.kept).toContain(name);
+    }
+    for (const name of ["CustomOrder", "CustomOrderQuote", "CustomOrderEvent"]) expect(plan.anonymized).toContain(name);
   });
 
   test("every listed model exists in the schema", async () => {

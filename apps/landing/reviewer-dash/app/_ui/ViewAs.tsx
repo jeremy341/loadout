@@ -7,11 +7,10 @@ export type ViewAsOption = { key: string; label: string };
 
 export default function ViewAs({ options, current }: { options: readonly ViewAsOption[]; current: string }) {
   return (
-    <label className="flex items-center gap-1.5 text-xs">
+    <label className="rv-viewas flex items-center gap-1.5 text-xs">
       <span className="hc-muted hidden xl:inline">View as</span>
       <select
         className="hc-input"
-        style={{ width: "auto", minHeight: 0, height: 32, paddingBlock: 0, paddingInline: 8, fontSize: 13, maxWidth: 140 }}
         value={current}
         aria-label="View the reviewer site as a test account (development only)"
         onChange={(event) => {

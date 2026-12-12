@@ -32,6 +32,9 @@ export function trackForEdit(input: { currentTrack: string | null; approvedMinut
 export type ProjectKind = "software" | "hardware";
 export const SOFTWARE_TRACKS = ["Tools", "Systems", "Compute"] as const satisfies readonly Track[];
 
+// The one message for a missing track, on the screen and from the server.
+export const TRACK_REQUIRED_MESSAGE = "Pick a track to continue.";
+
 export function kindOfTrack(track: string | null | undefined): ProjectKind | null {
   if (track === "Hardware") return "hardware";
   return (SOFTWARE_TRACKS as readonly string[]).includes(track ?? "") ? "software" : null;
@@ -75,7 +78,7 @@ export function checkProjectInput(
   if (track !== "" && !(TRACKS as readonly string[]).includes(track)) {
     return { ok: false, field: "track", message: "Pick one of the four tracks." };
   }
-  if (mode === "create" && track === "") return { ok: false, field: "track", message: "Pick a track to go on." };
+  if (mode === "create" && track === "") return { ok: false, field: "track", message: TRACK_REQUIRED_MESSAGE };
 
   let repoUrl: string | null = null;
   let demoUrl: string | null = null;

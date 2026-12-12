@@ -14,7 +14,7 @@ html .pf :is(.pf-section, .pf-nt, .pf-invites, .pf-id) { max-width: var(--pf-nar
 .pf .pf-has-side { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
 
 /* ---- The top bar over the page, at every width: Menu and the wordmark on the left (narrow only), Ore and the account menu on the right ---- */
-.pf .pf-strip { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 16px; border-bottom: 1px solid var(--pf-fg); background: var(--pf-panel); position: sticky; top: 0; z-index: 20; }
+.pf .pf-strip { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 16px; border-bottom: 1px solid var(--pf-fg); background: var(--pf-panel); position: sticky; top: 0; z-index: var(--pf-z-bar); }
 .pf .pf-strip .pf-btn { min-height: 44px; padding: 0 16px; }
 .pf .pf-strip-end { margin-left: auto; display: flex; align-items: center; gap: 8px; min-width: 0; }
 .pf .pf-brand { color: var(--pf-fg); text-decoration: none; display: inline-flex; min-height: 44px; align-items: center; }
@@ -23,7 +23,7 @@ html .pf :is(.pf-section, .pf-nt, .pf-invites, .pf-id) { max-width: var(--pf-nar
 .pf .pf-side {
   position: fixed;
   inset: 0 auto 0 0;
-  z-index: 40;
+  z-index: var(--pf-z-drawer);
   display: flex;
   flex-direction: column;
   width: min(300px, calc(100vw - 48px));
@@ -56,7 +56,8 @@ html .pf :is(.pf-section, .pf-nt, .pf-invites, .pf-id) { max-width: var(--pf-nar
   display: flex;
   align-items: center;
   min-height: 44px;
-  padding: 0 12px;
+  /* The block padding only shows when a label wraps (reading size 200%): it keeps a two-line link apart from its neighbours. */
+  padding: var(--pf-space-1) var(--pf-space-3);
   border-left: 2px solid transparent;
   color: var(--pf-fg);
   font: 500 var(--pf-text-16)/1.2 var(--pf-font-ui);
@@ -67,7 +68,7 @@ html .pf :is(.pf-section, .pf-nt, .pf-invites, .pf-id) { max-width: var(--pf-nar
 
 /* The bottom of the sidebar: the theme switch. */
 .pf .pf-side-foot { display: grid; gap: 8px; margin-top: auto; padding-top: 16px; border-top: 1px solid var(--pf-rule); }
-.pf .pf-side-theme { width: 100%; justify-content: flex-start; box-shadow: none; }
+.pf .pf-side-theme { width: 100%; justify-content: flex-start; box-shadow: none; text-align: start; }
 
 /* The account button: the square user icon and the handle. The panel opens downward from the top right. */
 .pf .pf-strip .pf-account-button { width: 44px; height: 44px; flex: none; justify-content: center; padding: 0; }
@@ -88,7 +89,8 @@ html .pf :is(.pf-section, .pf-nt, .pf-invites, .pf-id) { max-width: var(--pf-nar
   .pf .pf-has-side { grid-template-columns: var(--pf-side-w) minmax(0, 1fr); grid-template-rows: auto 1fr; }
   .pf .pf-strip-menu, .pf .pf-strip-brand, .pf .pf-scrim, .pf .pf-side-close { display: none; }
   /* Desktop: the top bar is only Display, the Ore chip, the bell and the account menu, pinned to the top right while the page scrolls. */
-  .pf .pf-strip { grid-column: 2; grid-row: 1; justify-content: flex-end; min-height: 0; padding: 14px 20px 0; border-bottom: 0; background: none; position: sticky; top: 0; z-index: 20; }
+  /* auto, not 0: with 0 the grid sizes the page row as if this bar had no height, and every page scrolls by an empty 44px. */
+  .pf .pf-strip { grid-column: 2; grid-row: 1; justify-content: flex-end; min-height: auto; padding: 14px 20px 0; border-bottom: 0; background: none; position: sticky; top: 0; z-index: var(--pf-z-bar); }
   .pf .pf-side { position: sticky; top: 0; z-index: 10; grid-column: 1; grid-row: 1 / span 2; width: auto; height: 100dvh; transform: none; visibility: visible; }
   .pf .pf-has-side > .pf-main { grid-column: 2; grid-row: 2; }
   .pf .lg-text { font-size: 36px; }

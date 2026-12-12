@@ -55,6 +55,8 @@ export function CoverUpload({ projectId, title, enabled, cover, locked = false }
       if (res.status === 409) setLockedNow(true);
       if (!res.ok) setMessage(res.status === 409 ? "This project is submitted, so its cover can't change." : "The cover could not be removed. Try again.");
       else router.refresh();
+    } catch {
+      setMessage("The cover could not be removed. Check your connection and try again.");
     } finally {
       setBusy(false);
     }

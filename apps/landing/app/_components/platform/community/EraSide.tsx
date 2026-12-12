@@ -17,7 +17,7 @@ export function EraSide({ yours, latest, state }: Readonly<{ yours: number; late
             <span className="pf-z-label">{yours === 1 ? "Era Point" : "Era Points"} from your approved hours</span>
           </p>
           <p>Era projects will earn +{ERA_BONUS_PERCENT}% Ore when they are approved.</p>
-          <Button variant="primary" href="/dashboard/projects/new">Start a project</Button>
+          <Button variant="secondary" href="/dashboard/projects/new">Start a project</Button>
         </section>
 
         <section className="pf-paper pf-z-sheet cm-sealed" aria-labelledby="cm-sealed-title">

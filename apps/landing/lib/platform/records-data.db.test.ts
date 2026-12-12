@@ -1,0 +1,84 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { randomUUID } from "node:crypto";
+import { db } from "./db";
+import { grantAgeException, reviewerPayoutTotalsFromDb } from "./records-data";
+
+const REVIEWER_ID = `audit-payout-${Date.now().toString(36)}`;
+const ROW_COUNT = 200;
+const where = { status: { in: ["paid", "pending"] } };
+
+describe.skipIf(!process.env.DATABASE_URL)("reviewer payout aggregation database behavior", () => {
+  afterAll(async () => {
+    await db().reviewPayout.deleteMany({ where: { reviewerId: REVIEWER_ID } });
+  });
+
+  test("returns grouped totals while transferring two rows for a 200-row fixture", async () => {
+    const beforeRows = await db().reviewPayout.findMany({ select: { reviewerId: true, status: true, amountOre: true } });
+    const beforeGroups = await db().reviewPayout.groupBy({ by: ["reviewerId", "status"], where, _sum: { amountOre: true } });
+    await db().reviewPayout.createMany({
+      data: Array.from({ length: ROW_COUNT }, (_, index) => ({
+        id: `${REVIEWER_ID}-${index}`,
+        reviewerId: REVIEWER_ID,
+        projectId: null,
+        kind: "audit-fixture",
+        amountOre: index < ROW_COUNT / 2 ? 2 : 3,
+        status: index < ROW_COUNT / 2 ? "paid" : "pending",
+      })),
+    });
+
+    const allRows = await db().reviewPayout.findMany({ select: { reviewerId: true, status: true, amountOre: true } });
+    const groups = await db().reviewPayout.groupBy({ by: ["reviewerId", "status"], where, _sum: { amountOre: true } });
+    const totals = await reviewerPayoutTotalsFromDb();
+
+    expect(allRows.length - beforeRows.length).toBe(ROW_COUNT);
+    expect(groups.length - beforeGroups.length).toBe(2);
+    expect(totals.get(REVIEWER_ID)).toEqual({
+      paidOre: 200,
+      pendingOre: 300,
+      paidUsdCents: 8700,
+      pendingUsdCents: 13050,
+    });
+  });
+});
+
+const HANDLE = `age-${randomUUID().replaceAll("-", "").slice(0, 12)}`;
+const JUSTIFICATION = "Race test: builder shipped before turning nineteen.";
+let personId = "";
+
+describe.skipIf(!process.env.DATABASE_URL)("age exception database writes", () => {
+  beforeAll(async () => {
+    const person = await db().person.create({
+      data: {
+        email: `${HANDLE}@example.test`,
+        displayName: "Age exception race test",
+        handle: HANDLE,
+      },
+      select: { id: true },
+    });
+    personId = person.id;
+  });
+
+  afterAll(async () => {
+    if (!personId) return;
+    await db().ageException.deleteMany({ where: { personId } });
+    await db().auditEvent.deleteMany({ where: { action: "age_exception.grant", targetId: personId } });
+    await db().person.deleteMany({ where: { id: personId } });
+  });
+
+  test("concurrent grants for one builder create one exception and one audit event", async () => {
+    const results = await Promise.allSettled([
+      grantAgeException(HANDLE, JUSTIFICATION, personId),
+      grantAgeException(HANDLE, JUSTIFICATION, personId),
+    ]);
+
+    expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+    expect(results.filter((result) => result.status === "rejected")).toHaveLength(1);
+
+    const [exceptions, audits] = await Promise.all([
+      db().ageException.findMany({ where: { personId } }),
+      db().auditEvent.findMany({ where: { action: "age_exception.grant", targetId: personId } }),
+    ]);
+    expect(exceptions).toHaveLength(1);
+    expect(audits).toHaveLength(1);
+  });
+});

@@ -1,0 +1,42 @@
+.pf .pf-wiz-body:is([data-step="idea"], [data-step="name"]) .pf-field { min-width: 0; gap: var(--pf-space-2); margin: 0; }
+.pf .pf-wiz-body .pf-wiz-idea { min-width: 0; min-height: calc(var(--pf-space-8) * 2); }
+.pf .pf-wiz-meta { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: var(--pf-space-2) var(--pf-space-3); }
+.pf .pf-wiz-meta > .pf-hint { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.pf .pf-wiz .pf-hint.pf-wiz-count { justify-self: end; white-space: nowrap; font: 400 var(--pf-text-22)/1 var(--pf-font-wordmark); color: var(--pf-paper-title); font-variant-numeric: tabular-nums; }
+/* The name is centred, so its counter and error sit under its middle. */
+.pf .pf-wiz-body[data-step="name"] .pf-wiz-meta { grid-template-columns: minmax(0, 1fr); }
+.pf .pf-wiz .pf-wiz-body[data-step="name"] .pf-hint.pf-wiz-count { justify-self: center; }
+.pf .pf-wiz-body[data-step="name"] .pf-wiz-field-error { justify-content: center; text-align: center; }
+.pf .pf-wiz-sparks { display: flex; flex-direction: column; gap: var(--pf-space-2); }
+.pf .pf-wiz-sparks-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--pf-space-2) var(--pf-space-4); }
+.pf .pf-wiz-sparks-head h2 { margin: 0; font: 400 var(--pf-text-16)/1.4 var(--pf-font-display); color: var(--pf-mut); }
+.pf .pf-wiz-sparks ul { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.pf .pf-wiz-sparks li { min-width: 0; max-width: 100%; }
+.pf .pf-wiz-spark { width: 100%; max-width: 100%; min-height: var(--pf-control); padding: var(--pf-space-3) 0; border: 0; border-bottom: var(--pf-bw-1) dashed var(--pf-field-bd); background: transparent; color: var(--pf-link); font: 400 var(--pf-text-body)/1.4 var(--pf-font-ui); text-align: center; overflow-wrap: anywhere; cursor: pointer; }
+.pf .pf-wiz-spark:hover { text-decoration: underline; text-underline-offset: var(--pf-space-1); }
+.pf .pf-wiz-sparks .pf-wiz-more, .pf .pf-wiz-sparks .pf-wiz-undo { padding-inline: 0; }
+.pf .pf-wiz-undo-slot { display: flex; justify-content: center; min-height: var(--pf-control); }
+
+.pf .pf-wiz-body .pf-wiz-title { min-width: 0; min-height: var(--pf-space-8); padding: var(--pf-space-2) 0 var(--pf-space-3); border-width: 0 0 var(--pf-bw-2); border-radius: 0; background: transparent; box-shadow: none; font: 400 min(calc(var(--pf-text-28) * 2), max(var(--pf-text-36), 9vw), 20vw)/1.1 var(--pf-font-display); }
+/* A double underline keeps keyboard focus visible without framing the name. */
+.pf .pf-wiz-body .pf-wiz-title:focus-visible { outline: none; border-bottom: var(--pf-space-1) double var(--pf-focus); padding-bottom: calc(var(--pf-space-3) - var(--pf-bw-2)); }
+
+.pf .pf-wiz-draft { width: min(340px, 100%); min-width: 0; margin-top: var(--pf-space-1); transform: rotate(-1.2deg); }
+.pf .pf-wiz-body[data-step="name"] .pf-wiz-pane { gap: var(--pf-space-3); }
+.pf .pf-wiz-body[data-step="name"] .pf-wiz-draft { align-self: center; width: min(340px, calc(100% - var(--pf-space-2))); margin-block: var(--pf-space-1) 0; }
+.pf .pf-wiz-body[data-step="name"] .pf-wiz-preview { background: transparent; box-shadow: none; }
+html body .pf .pf-wiz-body[data-step="name"] .pf-wiz-preview.pf-paper:hover::before { animation: none; }
+.pf .pf-wiz-body[data-step="name"] .pf-projects-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pf .pf-wiz-body[data-step="name"] .pf-card-text { overflow-wrap: anywhere; }
+@media (forced-colors: active) {
+  .pf .pf-wiz-body .pf-wiz-title:focus-visible { border-bottom-color: Highlight; }
+}
+.pf .pf-wiz-final { transform: none; }
+.pf .pf-wiz-preview { border: 0; overflow: visible; padding: var(--pf-space-2); }
+/* The cover is cut as the Projects grid cuts it, which also lets the name step fit a 900px screen. */
+.pf .pf-wiz-preview .pf-project-cover { aspect-ratio: 16 / 6; min-height: 0; }
+.pf .pf-wiz-preview .pf-project-body { padding: var(--pf-space-4) var(--pf-space-3); min-width: 0; }
+.pf .pf-wiz-preview .pf-project-body > span { display: block; }
+.pf .pf-wiz-preview .pf-projects-title { font-family: var(--pf-font-display); font-weight: 700; }
+.pf .pf-wiz-preview .pf-project-body > .pf-clamp { display: -webkit-box; min-height: 4.8em; line-height: 1.6; -webkit-line-clamp: 3; }
+.pf .pf-wiz-preview [data-empty="true"] { color: var(--pf-mut); }

@@ -32,7 +32,7 @@ test("only plain decimal numbers are accepted", () => {
 });
 
 test("absurdly large numbers get an explicit too-large result, never Infinity", () => {
-  const tooLarge = { kind: "invalid", reason: "too-large" };
+  const tooLarge = { kind: "invalid", reason: "too-large" } as const;
   expect(parseCalc(`ore ${MAX_HOURS + 1}`)).toEqual(tooLarge);
   expect(parseCalc(`ore ${MAX_HOURS}`)).toMatchObject({ kind: "ore", hours: MAX_HOURS });
   expect(parseCalc(`xp ${MAX_HOURS + 1} Tools`)).toEqual(tooLarge);

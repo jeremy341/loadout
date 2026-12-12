@@ -158,15 +158,17 @@ test("Edit profile opens the dialog and saves the bio", async ({ page }) => {
   await expect(dialog).toBeVisible();
   const bio = dialog.getByRole("textbox", { name: /Bio/ });
   const before = await bio.inputValue();
-  await bio.fill("Bio from the card.");
-  await dialog.getByRole("button", { name: "Save changes" }).click();
-  await expect(dialog).toBeHidden();
-  await expect(page.locator(".pf-sp-profile").getByText("Bio from the card.")).toBeVisible();
-  // restore
-  await page.getByRole("button", { name: "Edit profile" }).click();
-  await dialog.getByRole("textbox", { name: /Bio/ }).fill(before);
-  await dialog.getByRole("button", { name: "Save changes" }).click();
-  await expect(dialog).toBeHidden();
+  try {
+    await bio.fill("Bio from the card.");
+    await dialog.getByRole("button", { name: "Save changes" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.locator(".pf-sp-profile").getByText("Bio from the card.")).toBeVisible();
+  } finally {
+    if (!(await dialog.isVisible())) await page.getByRole("button", { name: "Edit profile" }).click();
+    await dialog.getByRole("textbox", { name: /Bio/ }).fill(before);
+    await dialog.getByRole("button", { name: "Save changes" }).click();
+    await expect(dialog).toBeHidden();
+  }
 });
 
 test("the Projects card is one grid with no filter rows, and shows every project", async ({ page }) => {
@@ -195,7 +197,8 @@ test("a visitor sees the same cards and every project, but no private fields", a
   // no picture is stored for the seeded builders, so the letter plate shows
   await expect(page.locator(".pf-sp-plate-letter")).toHaveText("J");
   await expect(page.locator(".pf-sp-photo")).toHaveCount(0);
-  for (const gone of ["Top track", "Depth", "Joined"]) await expect(page.getByText(gone, { exact: true })).toHaveCount(0);
+  // Scoped to the page: the sidebar's core box says "Depth" for the signed-in builder, not for the one being visited.
+  for (const gone of ["Top track", "Depth", "Joined"]) await expect(page.locator("#platform-main").getByText(gone, { exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Edit profile|Edit bio/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Copy profile link" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Pin to profile|Unpin|Hide from profile/ })).toHaveCount(0);
@@ -275,12 +278,25 @@ test("saving the profile closes the dialog, says so and puts focus on the headin
   const dialog = page.getByRole("dialog", { name: "Edit profile" });
   await expect(dialog.getByRole("textbox", { name: "Handle" })).toHaveValue("test_builder");
   await expect(dialog.getByText("Changing your handle changes your profile address.")).toBeVisible();
-  await dialog.getByRole("textbox", { name: /Bio/ }).fill("The local test builder. Not a real person.");
-  await expect(dialog.getByText("42 of 160")).toBeVisible();
-  await dialog.getByRole("button", { name: "Save changes" }).click();
-  await expect(dialog).toBeHidden();
-  await expect(page.getByRole("status").filter({ hasText: "Profile saved." })).toBeVisible();
-  await expect(page.getByRole("heading", { level: 1, name: "test_builder" })).toBeFocused();
+  const bio = dialog.getByRole("textbox", { name: /Bio/ });
+  const before = await bio.inputValue();
+  try {
+    await bio.fill("The local test builder. Not a real person.");
+    await expect(dialog.getByText("42 of 160")).toBeVisible();
+    await dialog.getByRole("button", { name: "Save changes" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole("status").filter({ hasText: "Profile saved." })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "test_builder" })).toBeFocused();
+    await page.reload();
+    await expect(page.locator(".pf-sp-profile")).toContainText("The local test builder. Not a real person.");
+  } finally {
+    await page.goto("/dashboard/profile");
+    await page.getByRole("button", { name: "Edit profile" }).click();
+    const restore = page.getByRole("dialog", { name: "Edit profile" });
+    await restore.getByRole("textbox", { name: /Bio/ }).fill(before);
+    await restore.getByRole("button", { name: "Save changes" }).click();
+    await expect(restore).toBeHidden();
+  }
 });
 
 test("the profile has no Pin control; a pinned project shows a pin glyph, and Pin and Unpin run in the project Settings tab", async ({ page }) => {

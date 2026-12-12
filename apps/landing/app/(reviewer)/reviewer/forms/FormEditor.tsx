@@ -8,7 +8,7 @@ import type { FormConfigRow, FormQuestion } from "@/reviewer-dash/lib/db";
 
 const idle: FormState = { status: "idle" };
 const invalidStyle = { borderColor: "var(--hc-red)" } as const;
-const errorStyle = { color: "var(--hc-red)" } as const;
+const errorStyle = { color: "var(--hc-red-ink)" } as const;
 
 type RowErrors = { key?: string; label?: string; duplicate?: boolean };
 
@@ -151,8 +151,8 @@ export function FormEditor({ config }: { config: FormConfigRow }) {
             const keyId = `${baseId}-${i}-key`;
             const labelId = `${baseId}-${i}-label`;
             return (
-              <div key={i} className="flex flex-col gap-1">
-                <div className="flex items-start gap-2">
+              <div key={i} className="flex flex-col gap-1 max-sm:pb-3">
+                <div className="flex flex-wrap items-start gap-2">
                   <Input
                     id={keyId}
                     aria-label={`Question ${i + 1} key`}
@@ -161,7 +161,7 @@ export function FormEditor({ config }: { config: FormConfigRow }) {
                     placeholder="key (e.g. message)"
                     value={q.key}
                     onChange={(e) => updateQuestion(i, { key: e.target.value })}
-                    className="hc-mono w-40 shrink-0"
+                    className="hc-mono w-full shrink-0 sm:w-40"
                     style={keyError ? invalidStyle : undefined}
                   />
                   <Input
@@ -172,7 +172,7 @@ export function FormEditor({ config }: { config: FormConfigRow }) {
                     placeholder="Question shown to the submitter"
                     value={q.label}
                     onChange={(e) => updateQuestion(i, { label: e.target.value })}
-                    className="flex-1"
+                    className="min-w-0 flex-1 basis-24"
                     style={labelError ? invalidStyle : undefined}
                   />
                   <Button

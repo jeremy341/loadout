@@ -17,10 +17,13 @@ let viewer: Record<string, unknown>;
 const revalidatePath = mock(() => {});
 mock.module("next/cache", () => ({ revalidatePath }));
 
-const tx: Record<string, unknown> = {
+// The count a guarded project write reports. A stale write reports 0; a test sets it for one call and the next test restores 1.
+let projectUpdateCount = 1;
+
+const tx = {
   $queryRaw: mock(async (strings: TemplateStringsArray, ...values: unknown[]) => { record("$queryRaw", [strings.join("?"), ...values]); return []; }),
   project: {
-    updateMany: mock(async (args: unknown) => { record("project.updateMany", [args]); return { count: 1 }; }),
+    updateMany: mock(async (args: unknown) => { record("project.updateMany", [args]); return { count: projectUpdateCount }; }),
     count: mock(async (args: unknown) => { record("project.count", [args]); return 1; }),
   },
   journalEntry: { updateMany: mock(async (args: unknown) => { record("journalEntry.updateMany", [args]); return { count: 1 }; }) },
@@ -28,6 +31,7 @@ const tx: Record<string, unknown> = {
   ledgerEntry: {
     aggregate: mock(async (args: unknown) => { record("ledgerEntry.aggregate", [args]); return { _sum: { amountOre: 0 } }; }),
     create: mock(async (args: unknown) => { record("ledgerEntry.create", [args]); return {}; }),
+    findMany: mock(async (args: unknown) => { record("ledgerEntry.findMany", [args]); return []; }),
   },
   auditEvent: { create: mock(async (args: unknown) => { record("auditEvent.create", [args]); return {}; }) },
   $transaction: mock(async (fn: (client: typeof tx) => Promise<unknown>) => fn(tx)),
@@ -83,7 +87,7 @@ function makeShip(over: Record<string, unknown> = {}) {
     heldAt: null, heldBy: null, holdReason: null, assignedTo: null, assignmentRemindedAt: null,
     proposedBanBy: null, proposedBanReason: null,
     owner: { id: "builder", displayName: "Builder", birthday: null },
-    journals, claimedMinutes: 600, facts,
+    journals, claimedMinutes: 600,
     ...over,
     // Keep the facts in sync with the top-level columns the guarded writes compare.
     facts: { ...facts, ...(over.facts as Record<string, unknown> ?? {}) },
@@ -117,7 +121,7 @@ beforeEach(() => {
   viewer = makeViewer();
   revalidatePath.mockClear();
   (tx.$queryRaw as ReturnType<typeof mock>).mockImplementation(async (strings: TemplateStringsArray, ...values: unknown[]) => { record("$queryRaw", [strings.join("?"), ...values]); return []; });
-  (tx.project.updateMany as { mockImplementation: (fn: (args: unknown) => Promise<unknown>) => void }).mockImplementation(async (args: unknown) => { record("project.updateMany", [args]); return { count: 1 }; });
+  (tx.project.updateMany as { mockImplementation: (fn: (args: unknown) => Promise<unknown>) => void }).mockImplementation(async (args: unknown) => { record("project.updateMany", [args]); return { count: projectUpdateCount }; });
   (tx.ledgerEntry.aggregate as { mockImplementation: (fn: (args: unknown) => Promise<unknown>) => void }).mockImplementation(async (args: unknown) => { record("ledgerEntry.aggregate", [args]); return { _sum: { amountOre: 0 } }; });
   requireAccess.mockImplementation(async () => viewer);
 });
@@ -158,6 +162,116 @@ describe("claim, pick up, release and heartbeat", () => {
     const result = await A.releaseClaim(IDLE, form({}));
     expect(result.status).toBe("saved");
     expect(auditActions()).toContain("review.release_claim");
+  });
+});
+
+describe("LOADOUT Fit Gate outcome", () => {
+  it("records the outcome separately without changing status or touching the ledger", async () => {
+    ship = makeShip({
+      status: "submitted",
+      fitGateOutcome: null,
+      facts: { status: "submitted", claimedBy: null, claimedAt: null, claimHeartbeatAt: null },
+    });
+
+    const result = await A.recordFitGateOutcome(IDLE, form({ outcome: "fits-loadout" }));
+
+    expect(result.status).toBe("saved");
+    const update = call("project.updateMany")?.args[0] as { where: Record<string, unknown>; data: Record<string, unknown> };
+    expect(update.where).toMatchObject({ id: "p1", status: "submitted", fitGateOutcome: null });
+    expect(update.data.fitGateOutcome).toBe("fits-loadout");
+    expect(update.data.fitGateAt).toBeInstanceOf(Date);
+    expect(update.data).not.toHaveProperty("status");
+    expect(auditActions()).toContain("review.fit_gate");
+    expect(callsOf("ledgerEntry.create")).toHaveLength(0);
+    expect(callsOf("reviewPayout.create")).toHaveLength(0);
+  });
+
+  it("refuses an outcome not listed in Plan 01 without writing", async () => {
+    const result = await A.recordFitGateOutcome(IDLE, form({ outcome: "approved" }));
+
+    expect(result.status).toBe("error");
+    expect(callsOf("project.updateMany")).toHaveLength(0);
+    expect(callsOf("auditEvent.create")).toHaveLength(0);
+  });
+});
+
+describe("LOADOUT Fit Gate refusals", () => {
+  // Each refusal must leave the ship, the audit trail and the ledger untouched.
+  function expectNoWrite() {
+    expect(callsOf("project.updateMany")).toHaveLength(0);
+    expect(callsOf("auditEvent.create")).toHaveLength(0);
+    expect(callsOf("ledgerEntry.create")).toHaveLength(0);
+  }
+
+  it("refuses a viewer who is not a reviewer", async () => {
+    viewer = makeViewer({ access: { isOwner: false, isReviewer: false, canSecondPass: false, reviewQueues: "both" } });
+    const result = await A.recordFitGateOutcome(IDLE, form({ outcome: "fits-loadout" }));
+    expect(result.status).toBe("error");
+    expectNoWrite();
+  });
+
+  it("refuses the builder and a collaborator on their own ship", async () => {
+    ship = makeShip({ facts: { ownerId: "rev" } });
+    expect((await A.recordFitGateOutcome(IDLE, form({ outcome: "fits-loadout" }))).status).toBe("error");
+    ship = makeShip({ facts: { collaboratorIds: ["rev"] } });
+    expect((await A.recordFitGateOutcome(IDLE, form({ outcome: "fits-loadout" }))).status).toBe("error");
+    expectNoWrite();
+  });
+
+  it("refuses a held ship", async () => {
+    ship = makeShip({ facts: { heldAt: ago(1000) } });
+    const result = await A.recordFitGateOutcome(IDLE, form({ outcome: "fits-loadout" }));
+    expect(result).toMatchObject({ status: "error", message: "This project is on hold." });
+    expectNoWrite();
+  });
+
+  it("refuses a ship that has already moved past the Fit Gate stage", async () => {
+    ship = makeShip({ status: "second-pass", facts: { status: "second-pass" } });
+    const result = await A.recordFitGateOutcome(IDLE, form({ outcome: "fits-loadout" }));
+    expect(result.status).toBe("error");
+    expectNoWrite();
+  });
+
+  it("refuses a ship another reviewer is holding", async () => {
+    ship = makeShip({ status: "in-review", facts: { status: "in-review", claimedBy: "someone-else", claimedAt: ago(60_000), claimHeartbeatAt: ago(1000) } });
+    const result = await A.recordFitGateOutcome(IDLE, form({ outcome: "fits-loadout" }));
+    expect(result).toMatchObject({ status: "error", message: "Another reviewer is already reviewing this." });
+    expectNoWrite();
+  });
+
+  it("writes only while the claim and reservation it checked still stand", async () => {
+    const reshippedAt = ago(60_000);
+    ship = makeShip({
+      status: "in-review",
+      assignedTo: "rev",
+      reshippedAt,
+      fitGateOutcome: null,
+      fitGateAt: null,
+      facts: { status: "in-review", claimedBy: "rev", claimedAt: ago(60_000), claimHeartbeatAt: ago(1000), assignedTo: "rev", reshippedAt },
+    });
+    expect((await A.recordFitGateOutcome(IDLE, form({ outcome: "fits-loadout" }))).status).toBe("saved");
+    const update = call("project.updateMany")?.args[0] as { where: Record<string, unknown> };
+    expect(update.where).toEqual({ id: "p1", status: "in-review", claimedBy: "rev", assignedTo: "rev", reshippedAt, fitGateOutcome: null, fitGateAt: null });
+  });
+
+  it("refuses a ship reserved for the reviewer who asked for changes", async () => {
+    viewer = makeViewer({ access: { isOwner: false, isReviewer: true, canSecondPass: false, reviewQueues: "both" } });
+    ship = makeShip({ status: "submitted", facts: { status: "submitted", claimedBy: null, claimedAt: null, claimHeartbeatAt: null, assignedTo: "someone-else", reshippedAt: ago(60_000) } });
+    const result = await A.recordFitGateOutcome(IDLE, form({ outcome: "fits-loadout" }));
+    expect(result).toMatchObject({ status: "error", message: expect.stringContaining("reserved for the reviewer") });
+    expectNoWrite();
+  });
+
+  it("reports a stale write as a conflict and records no audit row", async () => {
+    projectUpdateCount = 0;
+    try {
+      const result = await A.recordFitGateOutcome(IDLE, form({ outcome: "not-eligible" }));
+      expect(result).toMatchObject({ status: "error" });
+      expect(callsOf("project.updateMany")).toHaveLength(1);
+      expect(callsOf("auditEvent.create")).toHaveLength(0);
+    } finally {
+      projectUpdateCount = 1;
+    }
   });
 });
 
@@ -214,8 +328,29 @@ describe("clawback balance reads", () => {
     const after = (call("auditEvent.create")?.args[0] as { data: { after: { shortfallOre: number; deltaOre: number } } }).data.after;
     expect(after.shortfallOre).toBe(50);
     expect(after.deltaOre).toBe(-40);
-    expect(result.message).toContain("50 Ore was already spent");
+    expect(result).toMatchObject({ message: expect.stringContaining("50 Ore was already spent") });
     expect(indexOf("$queryRaw")).toBeLessThan(indexOf("ledgerEntry.create"));
+  });
+
+  it("a verdict locks the builder before it writes anything, in the order unship and correction use", async () => {
+    viewer = makeViewer({ access: { isOwner: true, isReviewer: true, canSecondPass: true, reviewQueues: "both" } });
+    ship = makeShip({ status: "second-pass", facts: { status: "second-pass" } });
+    const result = await A.reviewVerdict(IDLE, form({ verdict: "approve", note: "Approved after reviewing the repo and demo.", auditNote: fullAuditNote() }));
+    expect(result.status).toBe("saved");
+    expect(String(call("$queryRaw")?.args[0])).toContain("FOR UPDATE");
+    expect(call("$queryRaw")?.args).toContain("builder");
+    expect(indexOf("$queryRaw")).toBeLessThan(indexOf("project.updateMany"));
+  });
+
+  it("rejects an empty corrected-hours value instead of treating it as zero", async () => {
+    ship = makeShip({ status: "approved", approvedMinutes: 600, facts: { status: "approved" } });
+    viewer = makeViewer({ access: { isOwner: true, isReviewer: true, canSecondPass: true, reviewQueues: "both" } });
+
+    const result = await A.correctApprovedHours(IDLE, form({ hours: "", reason: REASON }));
+
+    expect(result.status).toBe("error");
+    expect(callsOf("project.updateMany")).toHaveLength(0);
+    expect(callsOf("ledgerEntry.create")).toHaveLength(0);
   });
 
   it("correctApprovedHours leaves an upward correction unchanged", async () => {
@@ -225,7 +360,7 @@ describe("clawback balance reads", () => {
     expect(result.status).toBe("saved");
     const created = (call("ledgerEntry.create")?.args[0] as { data: { amountOre: number } }).data;
     expect(created.amountOre).toBe(10);
-    expect(result.message).toContain("Paid 10 Ore");
+    expect(result).toMatchObject({ message: expect.stringContaining("Paid 10 Ore") });
   });
 });
 
@@ -283,6 +418,41 @@ describe("reviewVerdict audit-note validation", () => {
     calls.length = 0;
     const saved = await A.reviewVerdict(IDLE, verdictForm(fullAuditNote()));
     expect(saved.status).toBe("saved");
+  });
+});
+
+// A clawback stops at the builder's balance, so the ledger can still hold Ore for a ship above what its approved minutes
+// are worth. Raising the hours again must not pay that Ore a second time.
+describe("Ore a clawback could not take back", () => {
+  const ownerViewer = () => makeViewer({ access: { isOwner: true, isReviewer: true, canSecondPass: true, reviewQueues: "both" } });
+  const shipHolds = (ore: number) =>
+    (tx.ledgerEntry.aggregate as { mockImplementation: (fn: (args: unknown) => Promise<unknown>) => void }).mockImplementation(async (args: unknown) => {
+      record("ledgerEntry.aggregate", [args]);
+      const where = (args as { where: { projectId?: string; status: string } }).where;
+      return { _sum: { amountOre: where.projectId && where.status === "confirmed" ? ore : 0 } };
+    });
+  const written = () => callsOf("ledgerEntry.create").map((entry) => (entry.args[0] as { data: { amountOre: number } }).data.amountOre);
+  const approve = () => A.reviewVerdict(IDLE, form({ verdict: "approve", note: "Approved after reviewing the repo and demo.", auditNote: fullAuditNote() }));
+
+  it("an upward correction pays only what the ledger no longer holds", async () => {
+    // 100 Ore were paid for 10 hours, the correction to 1 hour took back 40 and left 60 with the builder.
+    ship = makeShip({ status: "approved", approvedMinutes: 60, claimedMinutes: 600, facts: { status: "approved" } });
+    viewer = ownerViewer();
+    shipHolds(60);
+    const result = await A.correctApprovedHours(IDLE, form({ hours: "10", reason: REASON }));
+    expect(result.status).toBe("saved");
+    expect(written()).toEqual([40]);
+    expect(result.status === "saved" && result.message).toContain("Paid 40 Ore");
+  });
+
+  it("approving again after an unship does not pay the spent Ore twice", async () => {
+    viewer = ownerViewer();
+    ship = makeShip({ status: "second-pass", approvedMinutes: 0, facts: { status: "second-pass" } });
+    shipHolds(100);
+    expect((await approve()).status).toBe("saved");
+    expect(written()).toEqual([]);
+    const after = (call("auditEvent.create")?.args[0] as { data: { after: { ore: number } } }).data.after;
+    expect(after.ore).toBe(0);
   });
 });
 
@@ -345,6 +515,14 @@ describe("verdict routing, parking and reviewer pay (plans step 2.1, 2.3, 2.7)",
     ship = makeShip({ status: "second-pass", facts: { status: "second-pass", claimedBy: "rev" } });
     const result = await A.recordTriage(IDLE, form({ decision: "not-fraud", note: "Looks fine." }));
     expect(result).toMatchObject({ status: "error" });
+    expect(calls.filter((entry) => entry.name.startsWith("project."))).toEqual([]);
+  });
+
+  it("requires reviewer access before refusing the retired triage action", async () => {
+    const denied = new Error("Reviewer access required.");
+    requireAccess.mockImplementationOnce(async () => { throw denied; });
+
+    await expect(A.recordTriage(IDLE, form({}))).rejects.toBe(denied);
     expect(calls.filter((entry) => entry.name.startsWith("project."))).toEqual([]);
   });
 });

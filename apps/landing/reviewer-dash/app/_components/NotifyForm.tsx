@@ -11,6 +11,7 @@ export function NotifyForm() {
   const [hits, setHits] = useState<PlayerHit[]>([]);
   const [open, setOpen] = useState(false);
   const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState(false);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const boxRef = useRef<HTMLDivElement>(null);
@@ -18,6 +19,8 @@ export function NotifyForm() {
   useEffect(() => {
     if (selected && player === selected.name) {
       setOpen(false);
+      setSearching(false);
+      setSearchError(false);
       return;
     }
     const q = player.trim();
@@ -25,20 +28,32 @@ export function NotifyForm() {
       setHits([]);
       setOpen(false);
       setSearching(false);
+      setSearchError(false);
       return;
     }
+    setHits([]);
+    setSearchError(false);
     setSearching(true);
     setOpen(true);
+    // A reply to a query the user has since changed is dropped, so an older search cannot overwrite the current one.
+    let stale = false;
     const t = setTimeout(async () => {
       try {
-        setHits(await searchPlayers(q));
+        const result = await searchPlayers(q);
+        if (!stale) setHits(result);
       } catch {
-        setHits([]);
+        if (!stale) {
+          setHits([]);
+          setSearchError(true);
+        }
       } finally {
-        setSearching(false);
+        if (!stale) setSearching(false);
       }
     }, 220);
-    return () => clearTimeout(t);
+    return () => {
+      stale = true;
+      clearTimeout(t);
+    };
   }, [player, selected]);
 
   useEffect(() => {
@@ -121,7 +136,7 @@ export function NotifyForm() {
                       ))}
                       {!searching && hits.length === 0 && (
                         <div className="px-3 py-2 text-sm">
-                          <Muted>No builders found.</Muted>
+                          <Muted>{searchError ? "Builder search is unavailable. Try again." : "No builders found."}</Muted>
                         </div>
                       )}
                     </div>

@@ -13,16 +13,16 @@ import {
 // the shared goals and the two latest notes. Events holds the team's real events, then a Show & Tell section of sample sessions.
 // Leaderboard is real data. Three tabs sit on every page and mark the page's own tab. Builder ideas live on the Ideas board,
 // linked from This Era. Events, notes and goals are read from the database; the Era numbers and the sessions are sample content
-// with no label on the page.
+// with no label on the page. Goal rows are entered in the reviewer desk and intentionally do not come from the local seed script.
 // Local development opens without sign-in as the builder test account (see platform.spec.ts), so these tests need the same
-// local Postgres and the rows scripts/seed-community.ts writes.
+// local Postgres and the event/news fixtures scripts/seed-community.ts writes.
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const VIEWPORTS = [
   [390, 844],
   [1440, 900],
 ] as const;
 const SCHEMES = ["dark", "light"] as const;
-const SEED_HINT = "Community reads the database. Run scripts/seed-community.ts first.";
+const SEED_HINT = "Community reads the database. Run scripts/seed-community.ts for event and news fixtures.";
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 // The three tabs, in order, with the address each one opens.
@@ -49,7 +49,7 @@ const seeded = {
   goalCount: 0,
 };
 
-// Every Community page the tests visit. `needs` names the seeded row the address carries, so a missing row is a skip with its reason.
+// Every Community page the tests visit. `needs` names the seeded row the address carries, so a missing row fails the test and names the reason.
 type Route = { name: string; path: () => string; tab: Tab; needs?: "event" | "pastEvent" | "news" };
 const ROUTES: readonly Route[] = [
   { name: "This Era", path: () => "/dashboard/community", tab: "This Era" },
@@ -84,7 +84,10 @@ test.beforeAll(async () => {
   const news = await database.query<{ id: string; title: string; body: string; authorHandle: string | null }>(
     'SELECT n."id", n."title", n."body", p."handle" AS "authorHandle" FROM "News" n LEFT JOIN "Person" p ON p."id" = n."authorId" AND p."bannedAt" IS NULL ORDER BY n."publishedAt" DESC, n."id" DESC',
   );
-  const goals = await database.query<{ count: string }>('SELECT COUNT(*) AS "count" FROM "CommunityGoal"');
+  const goals = await database.query<{ count: string }>(
+    'SELECT COUNT(*) AS "count" FROM "CommunityGoal" WHERE "key" <> $1',
+    ["era-threshold"],
+  );
   seeded.eventId = event.rows[0]?.id ?? "";
   seeded.pastEventId = past.rows[0]?.id ?? "";
   seeded.newsId = news.rows[0]?.id ?? "";
@@ -144,6 +147,8 @@ test("This Era has the three tabs, the Era, Next up, the shared goals and the tw
   await expect(bar).toHaveAttribute("aria-valuetext", "1,240 of 2,000 Era Points, 62%");
   // The page order: the Era, the viewer's part, the sealed box, the latest points, Next up, Shared goals, News.
   await expect(page.getByRole("link", { name: "Start a project" })).toHaveAttribute("href", "/dashboard/projects/new");
+  // One filled button on the screen: RSVP in Next up, so starting a project is the quieter one.
+  await expect(page.getByRole("link", { name: "Start a project" })).toHaveAttribute("data-variant", "secondary");
   await expect(page.locator(".cm-sealed")).toContainText("What comes next is a surprise.");
   await expect(page.locator("main").getByRole("heading", { level: 2 })).toHaveText(["This Era", "Your part", "When the goal is hit", "Latest power added", "Next up", "Shared goals", "News"]);
   await expect(page.getByText("More in Community")).toHaveCount(0);
@@ -177,7 +182,7 @@ test("This Era has the three tabs, the Era, Next up, the shared goals and the tw
 
 test("exactly the three Community tabs, and the right one is current on every page, detail pages included", async ({ page }) => {
   const missing = ROUTES.map(missingRow).find((reason) => reason !== null);
-  test.skip(missing !== undefined, missing ?? "");
+  expect(missing, SEED_HINT).toBeUndefined();
   for (const route of ROUTES) {
     await page.goto(route.path());
     await expect(page.getByRole("heading", { level: 1 }).first()).toBeAttached({ timeout: 30000 });
@@ -209,7 +214,7 @@ test("the removed addresses redirect: goals to This Era's shared goals, Show & T
 });
 
 test("Events lists the team's events with real RSVPs, and a press takes the place back", async ({ page }) => {
-  test.skip(!seeded.eventId, SEED_HINT);
+  expect(seeded.eventId, SEED_HINT).not.toBe("");
   await page.goto("/dashboard/community/events");
   await expect(page.getByRole("heading", { level: 1, name: "Events" })).toBeVisible({ timeout: 30000 });
   await expect(page.getByRole("navigation", { name: "Community", exact: true }).locator('[aria-current="page"]')).toHaveText(["Events"]);
@@ -251,7 +256,7 @@ test("Events lists the team's events with real RSVPs, and a press takes the plac
 });
 
 test("an event opens from its title with its facts, and its RSVP takes and gives back on its own page", async ({ page }) => {
-  test.skip(!seeded.eventId, SEED_HINT);
+  expect(seeded.eventId, SEED_HINT).not.toBe("");
   await page.goto("/dashboard/community/events");
   await page.locator(".cm-event-title a", { hasText: UPCOMING_EVENT }).click();
   await expect(page).toHaveURL(new RegExp(`/dashboard/community/events/${seeded.eventId}$`), { timeout: 30000 });
@@ -282,7 +287,7 @@ test("an event opens from its title with its facts, and its RSVP takes and gives
 });
 
 test("an ended event's page says RSVP is closed and offers no control", async ({ page }) => {
-  test.skip(!seeded.pastEventId, SEED_HINT);
+  expect(seeded.pastEventId, SEED_HINT).not.toBe("");
   await page.goto(`/dashboard/community/events/${seeded.pastEventId}`);
   await expect(page.getByRole("heading", { level: 1, name: PAST_EVENT })).toBeVisible({ timeout: 30000 });
   await expect(page.getByText(/Show & Tell, Ended/)).toBeVisible();
@@ -353,7 +358,7 @@ test("Show & Tell is a section of Events: its sessions, with sign-up disabled", 
 });
 
 test("news lists the notes newest first with their dates, and a note opens in full", async ({ page }) => {
-  test.skip(seeded.newsCount === 0, SEED_HINT);
+  expect(seeded.newsCount, SEED_HINT).toBeGreaterThan(0);
   await page.goto("/dashboard/community/news");
   const notes = page.locator(".cm-news > li");
   await expect(notes).toHaveCount(seeded.newsCount, { timeout: 30000 });
@@ -412,20 +417,23 @@ test("Community is in the main navigation, and its link is current on its pages"
   await expect(current).toHaveCount(1);
 });
 
-test("the shared goals are plain bars with the figures written out, without the goal the Era meter already shows", async ({ page }) => {
-  test.skip(seeded.goalCount < 2, SEED_HINT);
+test("the shared goals show database rows without the goal the Era meter already shows", async ({ page }) => {
   await page.goto("/dashboard/community#goals");
   const goals = page.locator("#goals");
   const bars = goals.getByRole("progressbar");
-  await expect(bars).toHaveCount(seeded.goalCount - 1, { timeout: 30000 });
-  await expect(bars.first()).toHaveAttribute("aria-valuetext", /^[\d,]+ of [\d,]+, \d+%$/);
+  await expect(bars).toHaveCount(seeded.goalCount, { timeout: 30000 });
+  if (seeded.goalCount === 0) {
+    await expect(goals).toContainText("No community goal is set yet.");
+  } else {
+    await expect(bars.first()).toHaveAttribute("aria-valuetext", /^[\d,]+ of [\d,]+, \d+%$/);
+  }
   await expect(goals.getByText("Meet the Era threshold")).toHaveCount(0);
   await expect(page.getByText(/approved hours from every builder/i)).toHaveCount(0);
 });
 
 test("the slim Era banner is gone from every Community page, and no page carries a sample label", async ({ page }) => {
   const missing = ROUTES.map(missingRow).find((reason) => reason !== null);
-  test.skip(missing !== undefined, missing ?? "");
+  expect(missing, SEED_HINT).toBeUndefined();
   for (const route of ROUTES) {
     await page.goto(route.path());
     await expect(page.getByRole("heading", { level: 1 }).first()).toBeAttached({ timeout: 30000 });
@@ -438,7 +446,7 @@ test("the slim Era banner is gone from every Community page, and no page carries
 
 test("no Community page links to Slack or carries a comment form", async ({ page }) => {
   const missing = ROUTES.map(missingRow).find((reason) => reason !== null);
-  test.skip(missing !== undefined, missing ?? "");
+  expect(missing, SEED_HINT).toBeUndefined();
   // Every route is read before the verdict, so one report lists each page that breaks the rule.
   const offenders: string[] = [];
   for (const route of ROUTES) {
@@ -457,7 +465,7 @@ test("no Community page links to Slack or carries a comment form", async ({ page
 });
 
 test("event cards use the full width: text on the left, date and RSVP on the right", async ({ page }) => {
-  test.skip(!seeded.eventId, SEED_HINT);
+  expect(seeded.eventId, SEED_HINT).not.toBe("");
   await setTheme(page, 1440, 900, "dark");
   await page.goto("/dashboard/community/events");
   await expect(page.getByRole("heading", { level: 1, name: "Events" })).toBeVisible({ timeout: 30000 });
@@ -477,7 +485,7 @@ test("event cards use the full width: text on the left, date and RSVP on the rig
 for (const width of [320, 375, 390]) {
   test(`community pages do not scroll sideways at ${width}px`, async ({ page }) => {
     const missing = ROUTES.map(missingRow).find((reason) => reason !== null);
-    test.skip(missing !== undefined, missing ?? "");
+    expect(missing, SEED_HINT).toBeUndefined();
     await setTheme(page, width, 844, "dark");
     for (const route of ROUTES) {
       await page.goto(route.path());
@@ -491,7 +499,7 @@ for (const width of [320, 375, 390]) {
 for (const route of ROUTES.filter((route) => /^(Event|Past event|Show & Tell session|Next Show & Tell session)$/.test(route.name))) {
   test(`${route.name} reads as one sheet with an unboxed fact list`, async ({ page }) => {
     const reason = missingRow(route);
-    test.skip(reason !== null, reason ?? "");
+    expect(reason, SEED_HINT).toBeNull();
     await page.goto(route.path());
     const sheet = page.locator("main article.cm-detail.pf-paper");
     await expect(sheet).toBeVisible({ timeout: 30000 });
@@ -508,7 +516,7 @@ test.describe("every Community page is WCAG 2.2 AA clean at both widths in both 
       for (const scheme of SCHEMES) {
         test(`${route.name} has no WCAG 2.2 AA violations at ${width}px, ${scheme}`, async ({ page }) => {
           const reason = missingRow(route);
-          test.skip(reason !== null, reason ?? "");
+          expect(reason, SEED_HINT).toBeNull();
           await setTheme(page, width, height, scheme);
           await page.goto(route.path());
           await expect(page.getByRole("heading", { level: 1 }).first()).toBeAttached({ timeout: 30000 });

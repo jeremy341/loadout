@@ -3,7 +3,7 @@ import { citationPath } from "./docs";
 import { createFakeDocs, createFakeDocsFromMarkdown, createFakeFacts, createFakeFactsProvider, createFakeFilter, createFakeModelGate, createForbiddenModelGate, fakeFilterContext, passThroughFilter } from "./fakes";
 import { NO_PUBLISHED_FACTS } from "./facts";
 import { isOwnMessage, resolveBotIdentity, type BotIdentity } from "./identity";
-import { FILTER_REASONS, SCREEN_KINDS } from "./safety";
+import { FILTER_REASONS } from "./safety";
 
 const PAGES = {
   "/docs/progress": {

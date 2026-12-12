@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { createProjectViaWizard, openProjectTab } from "./new-project-helper";
+import { removeOwnedTestProjects } from "./test-data";
 
 // Toolbelt on the project page (design specs .ulpi/design/profile-and-toolbelt.md and stardance-layout.md section F) and the source
 // and demo address fields of Edit project. The builder test account opens without sign-in locally. Seeded tools: Tinyparse and
@@ -8,11 +9,19 @@ import { createProjectViaWizard, openProjectTab } from "./new-project-helper";
 // builder has saved Tinyparse, Tape Deck and Orbit Sim. Each test makes its own project through the creation wizard and deletes
 // it through the UI at the end.
 const STAFF_MODE = process.env.LOADOUT_E2E_STAFF === "true";
+const createdTestProjects: string[] = [];
 // The Saved set belongs to the one builder test account in the shared database, and two tests here toggle it. Keep this
 // file in one worker so its own Save test cannot race its keyboard and axe tests.
 test.describe.configure({ mode: "serial" });
 
+test.afterEach(async () => {
+  const titles = [...createdTestProjects];
+  await removeOwnedTestProjects(titles);
+  createdTestProjects.length = 0;
+});
+
 async function createProject(page: Page, name: string) {
+  createdTestProjects.push(name);
   await createProjectViaWizard(page, name);
   // The Toolbelt is its own tab on the project page.
   await openProjectTab(page, "toolbelt");
@@ -302,8 +311,8 @@ test("the Save star in a result flips at once, reports in the status line and pu
       // A time limit, so a missing result fails here instead of hiding the step that failed above.
       if ((await star.getAttribute("aria-pressed", { timeout: 5000 })) !== String(wantSaved)) await star.click();
     };
-    await restore("orbit", "Save Orbit Sim", true).catch(() => undefined);
-    await restore("gridl", "Save Gridlock", false).catch(() => undefined);
+    await restore("orbit", "Save Orbit Sim", true);
+    await restore("gridl", "Save Gridlock", false);
     await deleteProject(page, name);
   }
 });
@@ -417,7 +426,7 @@ test("an approved project shows closed slots with a reason and the maker view wi
   test.skip(STAFF_MODE, "participant pages are checked in builder mode");
   await page.goto("/dashboard/projects");
   const card = page.getByRole("link", { name: /Cable Tidy/ });
-  test.skip((await card.count()) === 0, "needs the seeded approved project Cable Tidy");
+  await expect(card).toBeVisible({ timeout: 30000 });
   await card.first().click();
   await expect(page.getByRole("heading", { level: 1, name: "Cable Tidy" })).toBeVisible({ timeout: 30000 });
   await openProjectTab(page, "toolbelt");

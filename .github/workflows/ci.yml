@@ -40,6 +40,9 @@ jobs:
           bash .github/scripts/check-sprites.test.sh
           node .github/scripts/check-sprites.cjs
 
+      - name: Validate the local database Compose file
+        run: docker compose -f apps/landing/compose.yaml config --quiet
+
       - name: Check whitespace and pinned references
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
@@ -73,6 +76,22 @@ jobs:
     name: Landing quality
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # The unit tests that need a database are skipped without DATABASE_URL, so this job gives them an
+    # empty Postgres, migrated before the tests run. The same database serves every test in the job.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: loadout
+          POSTGRES_PASSWORD: loadout-local
+          POSTGRES_DB: loadout_dev
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U loadout -d loadout_dev"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -94,6 +113,12 @@ jobs:
         if: steps.changed.outputs.app == 'true'
         working-directory: apps/landing
         run: bunx prisma generate
+      - name: Migrate the unit-test database
+        if: steps.changed.outputs.app == 'true'
+        working-directory: apps/landing
+        env:
+          DATABASE_URL: postgresql://loadout:loadout-local@localhost:5432/loadout_dev
+        run: bunx prisma migrate deploy
       - name: Lint
         if: steps.changed.outputs.app == 'true'
         run: bun run lint
@@ -111,6 +136,8 @@ jobs:
         run: bun run design-debt
       - name: Unit tests
         if: steps.changed.outputs.app == 'true'
+        env:
+          DATABASE_URL: postgresql://loadout:loadout-local@localhost:5432/loadout_dev
         run: bun run test
       - name: Bot unit tests
         if: steps.changed.outputs.app == 'true'

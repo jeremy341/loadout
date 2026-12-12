@@ -5,7 +5,12 @@
   border: 0; cursor: pointer; font: 500 var(--pf-text-14) var(--pf-font-ui);
 }
 .pf .pf-save-button { border: 1px solid var(--pf-fg); padding: 0 14px; background: var(--pf-bg); }
-.pf .pf-save-button[data-saved="true"] { background: var(--pf-ac); color: var(--pf-acf); }
+/* Saved is a pressed toggle, not the page's main action: the paper box stays, the star turns solid and a rust lower edge marks it,
+   as on a chosen filter. The accent plate is kept for the one primary button. */
+.pf .pf-save-button[data-saved="true"] { box-shadow: inset 0 -3px 0 var(--pf-paper-title); }
+@media (forced-colors: active) {
+  .pf .pf-save-button[data-saved="true"] { border-bottom: 3px solid Highlight; }
+}
 .pf .pf-save-star { width: 24px; height: 24px; display: block; }
 .pf .pf-save[aria-disabled="true"] { cursor: wait; }
 .pf .pf-save:focus-visible { outline: 2px solid var(--pf-focus); outline-offset: 2px; }

@@ -4,6 +4,7 @@
 // lowered, the audit sections), and then writes NOTHING real: a change is kept in the in-memory sample store
 // (reviewer-dash/lib/sample/store.ts), which is empty again when the server restarts. No Slack, Airtable, Pixo or other service
 // is called. The layout says "Sample data" once on every page.
+import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { requireGuidelinesAck, requirePage } from "../lib/guard";
@@ -31,6 +32,7 @@ import {
   decideJournal,
   heartbeat,
   placeHold,
+  recordFitGateOutcome as recordFitGateOutcomeReal,
   releaseClaim,
   releaseHold,
   reviewVerdict,
@@ -61,6 +63,19 @@ async function real(projectId: number, formData: FormData, action: (prev: FormSt
   const result = await action(IDLE, formData);
   if (result.status === "error") bounce(projectId, result.message);
   return result.status === "saved" ? result.message : "";
+}
+
+export async function recordFitGateOutcome(_previous: FormState, formData: FormData): Promise<FormState> {
+  await requireReviewAction("reviewer");
+  const projectId = Number(formData.get("ship") ?? 0);
+  if (!isRealId(projectId)) return { status: "error", message: NOT_FOR_REAL };
+
+  const fd = new FormData();
+  fd.set("ship", String(projectId));
+  fd.set("outcome", String(formData.get("outcome") ?? ""));
+  const result = await recordFitGateOutcomeReal(IDLE, fd);
+  revalidatePath("/", "layout");
+  return result;
 }
 
 // Pixl's authorizeProjectAction, for every action that touches one project (R roles). The role gate of the action says who may
@@ -423,7 +438,12 @@ export async function saveReviewDraft(projectId: number, draft: Record<string, s
 export async function dismissReviewerMacroPrompt(): Promise<{ ok: boolean }> {
   const access = await requireReviewAction("reviewer");
   const settings = await getStaffSettings(access.session.slackId);
-  return { ok: await saveStaffSettingsRow(access.session.slackId, settings) };
+  return {
+    ok: await saveStaffSettingsRow(access.session.slackId, {
+      ...settings,
+      reviewMacroPromptDismissed: true,
+    }),
+  };
 }
 
 export async function saveReviewerMacros(input: unknown): Promise<{ ok: boolean }> {
@@ -608,35 +628,15 @@ export async function banProject(formData: FormData): Promise<void> {
   redirect(returnTo);
 }
 
-// ---- Things LOADOUT has no service for: they accept the form and do nothing ----
+// ---- Things LOADOUT has no service for: report that no change occurred ----
 
-async function quiet(formData: FormData, fallback: string): Promise<void> {
+async function reportUnavailable(formData: FormData, fallback: string): Promise<void> {
   await requireReviewAction("reviewer");
   const projectId = Number(formData.get("projectId") ?? 0);
-  redirect(await refererPath(projectId ? back(projectId) : fallback));
+  const returnTo = await refererPath(projectId ? back(projectId) : fallback);
+  redirect(withNotice(returnTo, "error", "Sample data. This action is not available in the LOADOUT reviewer desk; nothing changed."));
 }
 
 export async function extendHoursCutoff(formData: FormData): Promise<void> {
-  await quiet(formData, "/review");
-}
-
-export async function skipRobertPass(formData: FormData): Promise<void> {
-  await quiet(formData, "/review");
-}
-
-export async function submitHardwareToRobert(formData: FormData): Promise<void> {
-  await quiet(formData, "/review");
-}
-
-export async function resendToRobert(formData: FormData): Promise<void> {
-  await quiet(formData, "/review");
-}
-
-export async function bulkRobertAction(formData: FormData): Promise<void> {
-  await quiet(formData, "/review/fraud-reviews");
-}
-
-export async function claimReviewerFoodGrant(): Promise<void> {
-  await requireReviewAction("reviewer");
-  redirect(`/review/stats?error=${encodeURIComponent("Sample data. There is no grant to claim.")}`);
+  await reportUnavailable(formData, "/review");
 }

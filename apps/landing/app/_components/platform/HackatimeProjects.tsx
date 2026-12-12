@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
 import { Callout } from "@/components/ui/Callout";
+import { FailedCheckLine, hackatimeNoticeTone } from "./CodingHoursRow";
 import { refreshHackatimeAction, unlinkHackatimeAction } from "./hackatime-actions";
 import type { HackatimePanelData } from "@/lib/platform/hackatime/oauth-data";
 
@@ -222,12 +223,16 @@ function LinkedPanel({
 }>) {
   return (
     <>
-      <p className="pf-hint">Choose the Hackatime projects that belong to this LOADOUT project.</p>
-      {data.lastError && <Callout tone="warning">LOADOUT could not refresh your latest Hackatime data. You can try again.</Callout>}
-      {data.projects.length === 0
-        ? <p className="pf-hint">No Hackatime projects were returned yet. Track a session, then refresh.</p>
-        : <ProjectList projects={data.projects} picked={picked} onPick={onPick} />}
-      {picked.length > 0 && <p className="pf-hint">Selected projects map to this LOADOUT project when you create it.</p>}
+      {/* A failed last check never shows an old number or a project: the row says so and offers Try again. */}
+      {data.lastError ? <FailedCheckLine busy={updating} onTryAgain={onRefresh} /> : (
+        <>
+          <p className="pf-hint">Choose the Hackatime projects that belong to this LOADOUT project.</p>
+          {data.projects.length === 0
+            ? <p className="pf-hint">No Hackatime projects were returned yet. Track a session, then refresh.</p>
+            : <ProjectList projects={data.projects} picked={picked} onPick={onPick} />}
+          {picked.length > 0 && <p className="pf-hint">Selected projects map to this LOADOUT project when you create it.</p>}
+        </>
+      )}
       <LinkActions
         updating={updating}
         confirmUnlink={confirmUnlink}
@@ -371,11 +376,10 @@ export function HackatimeProjects({
       );
   }
 
-  const noticeTone = notice?.startsWith("Hackatime is connected") ? "info" : "warning";
   return (
     <section className="pf-wiz-hk" aria-labelledby="wiz-hk-heading">
       <h2 id="wiz-hk-heading">Hackatime projects</h2>
-      {notice && <Callout tone={noticeTone}>{notice}</Callout>}
+      {notice && <Callout tone={hackatimeNoticeTone(notice)}>{notice}</Callout>}
       {panel}
       {message && <Callout tone="error" live>{message}</Callout>}
     </section>

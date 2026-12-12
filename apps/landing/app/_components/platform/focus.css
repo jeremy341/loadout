@@ -41,5 +41,12 @@
 }
 .pf-focus-main:has([data-focus-width="wide"]) .pf-focus-tools { max-width: 760px; }
 
-.pf-focus-card:has(> [data-focus-width="creation"]),
-.pf-focus-main:has([data-focus-width="creation"]) .pf-focus-tools { max-width: var(--pf-wide); }
+/* The New project room (brief .ulpi/design/project-create.md): the card is the whole viewport, below the impersonation bar when one shows,
+   and the Display row is hidden because the room carries its own Display and Close controls. Nothing from the frame shows behind it. */
+.pf-focus-main:has([data-focus-width="creation"]) { align-content: stretch; justify-items: stretch; padding: 0; }
+.pf-focus-main:has([data-focus-width="creation"]) .pf-focus-tools { display: none; }
+.pf-focus-card:has(> [data-focus-width="creation"]) { display: flex; flex-direction: column; gap: 0; max-width: none; height: 100dvh; }
+
+/* The signed-out gate: the shared page title, then the one primary action at its own width. */
+.pf-focus-card > .pf-focus-gate-action { justify-self: start; }
+.pf .pf-focus-card:has(> .pf-focus-gate-action) > .pf-head { margin: 0; }

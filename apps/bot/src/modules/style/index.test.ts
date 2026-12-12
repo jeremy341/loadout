@@ -147,11 +147,11 @@ describe("style training module", () => {
     await s.send(memberText("a message elsewhere", CHANNEL));
     await s.send(adminText("Hannes:train status"));
     await fireLatest(s.clock);
-    expect(s.ctx.ai.calls).toHaveLength(0);
+    expect(s.ai.calls).toHaveLength(0);
     await s.send(memberText("the twentieth message"));
     await fireLatest(s.clock);
-    expect(s.ctx.ai.calls).toHaveLength(1);
-    expect(s.ctx.ai.calls[0]).toMatchObject({ lane: "style" });
+    expect(s.ai.calls).toHaveLength(1);
+    expect(s.ai.calls[0]).toMatchObject({ lane: "style" });
   });
 
   test("a run saves the notes, and the status then says the last run did not fail", async () => {
@@ -201,7 +201,7 @@ describe("style training module", () => {
     expect(s.ctx.says.at(-1)?.text).toContain("will no longer be used");
     await collect(s, 3);
     await fireLatest(s.clock);
-    expect(s.ctx.ai.calls).toHaveLength(0);
+    expect(s.ai.calls).toHaveLength(0);
   });
 
   test("'style on' saves the opt-in and collection resumes", async () => {
@@ -213,7 +213,7 @@ describe("style training module", () => {
     expect(s.ctx.says.at(-1)?.text).toBe("Your messages can be used for style notes again.");
     await collect(s, STYLE_MIN_MESSAGES);
     await fireLatest(s.clock);
-    expect(s.ctx.ai.calls).toHaveLength(1);
+    expect(s.ai.calls).toHaveLength(1);
   });
 
   test("the opt-out words in a channel are ordinary messages", async () => {
@@ -231,7 +231,7 @@ describe("style training module", () => {
     expect(s.ctx.says.at(-1)?.text).toContain("I could not save that on the platform");
     await collect(s, STYLE_MIN_MESSAGES);
     await fireLatest(s.clock);
-    expect(s.ctx.ai.calls).toHaveLength(0);
+    expect(s.ai.calls).toHaveLength(0);
   });
 
   test("a non-admin's stop sent in a direct message is refused and audited", async () => {

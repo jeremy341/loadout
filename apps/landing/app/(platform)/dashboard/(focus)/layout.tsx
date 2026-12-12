@@ -1,5 +1,6 @@
-import Link from "next/link";
 import { FocusFrame } from "@/components/shell/FocusFrame";
+import { Button } from "@/components/ui/Button";
+import { PageHeader } from "@/components/ui/PageHeader";
 import { ImpersonationBanner } from "@/app/_components/platform/ImpersonationBanner";
 import { PlatformNotice } from "@/app/_components/platform/PlatformNotice";
 import { databaseConfigured } from "@/lib/platform/db";
@@ -22,11 +23,10 @@ export default async function FocusLayout({ children }: { children: React.ReactN
   if (!viewer) {
     return (
       <FocusFrame>
-        <h1>Sign in to continue</h1>
-        <p className="pf-lead">The participant platform uses your Hack Club account.</p>
-        <Link className="pf-btn pri" href="/dashboard/sign-in">
+        <PageHeader title="Sign in to continue" lead="The participant platform uses your Hack Club account." />
+        <Button variant="primary" href="/dashboard/sign-in" className="pf-focus-gate-action">
           Go to sign-in
-        </Link>
+        </Button>
       </FocusFrame>
     );
   }

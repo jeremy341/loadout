@@ -41,10 +41,19 @@ function loadEngine(): Promise<Engine> {
     script.onload = () => {
       const engine = (window as unknown as { AsciiKoi?: Engine }).AsciiKoi;
       if (engine) resolve(engine);
-      else reject(new Error("The koi engine did not start."));
+      else {
+        script.remove();
+        reject(new Error("The koi engine did not start."));
+      }
     };
-    script.onerror = () => reject(new Error("The koi engine did not load."));
+    script.onerror = () => {
+      script.remove();
+      reject(new Error("The koi engine did not load."));
+    };
     document.head.appendChild(script);
+  }).catch((error: unknown) => {
+    loading = null;
+    throw error;
   });
   return loading;
 }

@@ -274,15 +274,18 @@ async function leaseRow(id: string, now: Date): Promise<boolean> {
 }
 
 // A held message moves to the reset time: it stays pending, stops sitting at the head of the due list, and is tried again when its window is open.
-async function deferRow(id: string, resetAt: Date): Promise<null> {
-  await db().botOutbox.updateMany({ where: { id, status: "pending" }, data: { nextAttemptAt: resetAt } });
+async function deferRow(id: string, resetAt: Date, now: Date): Promise<null> {
+  await db().botOutbox.updateMany({
+    where: { id, status: "pending", nextAttemptAt: { lte: now } },
+    data: { nextAttemptAt: resetAt },
+  });
   return null;
 }
 
 async function claimRow(row: DueRow, now: Date, limiter: DmLimiter | null): Promise<OutboxItem | null> {
   if (!limiter || !isDirectMessageKind(row.kind)) return (await leaseRow(row.id, now)) ? toItem(row) : null;
   const slot = await limiter.take(row.slackId, now);
-  if (!slot.ok) return deferRow(row.id, slot.resetAt);
+  if (!slot.ok) return deferRow(row.id, slot.resetAt, now);
   if (await leaseRow(row.id, now)) return toItem(row);
   await limiter.giveBack(row.slackId, now);
   return null;

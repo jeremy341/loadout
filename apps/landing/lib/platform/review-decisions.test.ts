@@ -239,7 +239,7 @@ describe("journal decisions, corrections and unship", () => {
 
 describe("reasonCodeOf", () => {
   it("keeps the five reasons and defaults the rest to other", () => {
-    for (const code of ["track", "readme", "hours", "ai", "other"]) expect(reasonCodeOf(code)).toBe(code);
+    for (const code of ["track", "readme", "hours", "ai", "other"]) expect<string>(reasonCodeOf(code)).toBe(code);
     expect(reasonCodeOf("nope")).toBe("other");
     expect(reasonCodeOf(null)).toBe("other");
   });

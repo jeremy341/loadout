@@ -31,6 +31,8 @@ import {
 } from "./community";
 import { TRACKS } from "./progress";
 
+const testEnv: Record<string, string | undefined> = process.env;
+
 describe("tabs", () => {
   const ERA = "/dashboard/community";
   const EVENTS = "/dashboard/community/events";
@@ -100,7 +102,7 @@ describe("sample Era state", () => {
   });
 
   test("makeEraState names the Era from its stage and sets the ready flag", () => {
-    const state = makeEraState({ stageIndex: 2, points: 3000, threshold: 3000, viewerPoints: 0 });
+    const state = makeEraState({ stageIndex: 2, points: 3000, threshold: 3000 });
     expect(state.name).toBe("Computing");
     expect(state.ready).toBe(true);
   });
@@ -140,9 +142,9 @@ describe("eraProgress", () => {
 
 describe("production community previews", () => {
   test("production with no preview flag exposes no Era or Show & Tell fixtures", () => {
-    const previousNodeEnv = process.env.NODE_ENV;
+    const previousNodeEnv = testEnv.NODE_ENV;
     const previousPreview = process.env.NEXT_PUBLIC_LOADOUT_SAMPLE_PREVIEW;
-    process.env.NODE_ENV = "production";
+    testEnv.NODE_ENV = "production";
     delete process.env.NEXT_PUBLIC_LOADOUT_SAMPLE_PREVIEW;
     try {
       expect(eraBannerText()).toBe("No live Era yet");
@@ -150,17 +152,17 @@ describe("production community previews", () => {
       expect(upcomingSessions()).toEqual([]);
       expect(findSession("session-1")).toBeUndefined();
     } finally {
-      if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
-      else process.env.NODE_ENV = previousNodeEnv;
+      if (previousNodeEnv === undefined) delete testEnv.NODE_ENV;
+      else testEnv.NODE_ENV = previousNodeEnv;
       if (previousPreview === undefined) delete process.env.NEXT_PUBLIC_LOADOUT_SAMPLE_PREVIEW;
       else process.env.NEXT_PUBLIC_LOADOUT_SAMPLE_PREVIEW = previousPreview;
     }
   });
 
   test("an explicit production preview flag keeps the sample Era and sessions available", () => {
-    const previousNodeEnv = process.env.NODE_ENV;
+    const previousNodeEnv = testEnv.NODE_ENV;
     const previousPreview = process.env.NEXT_PUBLIC_LOADOUT_SAMPLE_PREVIEW;
-    process.env.NODE_ENV = "production";
+    testEnv.NODE_ENV = "production";
     process.env.NEXT_PUBLIC_LOADOUT_SAMPLE_PREVIEW = "1";
     try {
       expect(eraBannerText()).toContain("1,240 of 2,000");
@@ -168,8 +170,8 @@ describe("production community previews", () => {
       expect(upcomingSessions()).toHaveLength(2);
       expect(findSession("session-1")?.status).toBe("past");
     } finally {
-      if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
-      else process.env.NODE_ENV = previousNodeEnv;
+      if (previousNodeEnv === undefined) delete testEnv.NODE_ENV;
+      else testEnv.NODE_ENV = previousNodeEnv;
       if (previousPreview === undefined) delete process.env.NEXT_PUBLIC_LOADOUT_SAMPLE_PREVIEW;
       else process.env.NEXT_PUBLIC_LOADOUT_SAMPLE_PREVIEW = previousPreview;
     }

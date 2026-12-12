@@ -105,13 +105,14 @@ html[data-larger-controls="true"] .pf .pf-prof-tab { min-height: 48px; }
 .pf .pf-rel { display: contents; }
 .pf .pf-rel-note { margin: 0; color: var(--pf-mut); }
 .pf .pf-rel-msg { flex-basis: 100%; margin: 0; }
+/* The Ore figure stands beside the handle only at the default reading size: enlarged, the handle needs the whole line. */
 @media (min-width: 1100px) {
-  .pf .pf-sp-who { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name ore" "bio ore" "counts ore" "actions actions"; column-gap: var(--pf-space-5); }
-  .pf .pf-sp-name { grid-area: name; }
-  .pf .pf-sp-bio { grid-area: bio; }
-  .pf .pf-sp-counts { grid-area: counts; }
-  .pf .pf-sp-ore { grid-area: ore; align-self: start; min-width: 220px; padding: var(--pf-space-4) var(--pf-space-5); }
-  .pf .pf-sp-actions { grid-area: actions; }
+  html:not([data-reading-size="125"], [data-reading-size="150"], [data-reading-size="200"]) .pf .pf-sp-who { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name ore" "bio ore" "counts ore" "actions actions"; column-gap: var(--pf-space-5); }
+  html:not([data-reading-size="125"], [data-reading-size="150"], [data-reading-size="200"]) .pf .pf-sp-name { grid-area: name; }
+  html:not([data-reading-size="125"], [data-reading-size="150"], [data-reading-size="200"]) .pf .pf-sp-bio { grid-area: bio; }
+  html:not([data-reading-size="125"], [data-reading-size="150"], [data-reading-size="200"]) .pf .pf-sp-counts { grid-area: counts; }
+  html:not([data-reading-size="125"], [data-reading-size="150"], [data-reading-size="200"]) .pf .pf-sp-ore { grid-area: ore; align-self: start; min-width: 220px; padding: var(--pf-space-4) var(--pf-space-5); }
+  html:not([data-reading-size="125"], [data-reading-size="150"], [data-reading-size="200"]) .pf .pf-sp-actions { grid-area: actions; }
 }
 /* On a phone the picture stands beside the handle, so the sheet is short and the view tabs are near the top. A handle too long to
    share the line moves under the picture. The four view tabs take less side padding so all of them fit the row. */
@@ -159,6 +160,13 @@ html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .pf .pf-sp
 @media (min-width: 700px) { .pf .pf-sp-levels { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (min-width: 900px) { .pf .pf-sp-levels { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (min-width: 1024px) { .pf .pf-sp-levels { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* Enlarged text: a track name never breaks inside the word. */
+@media (max-width: 700px) {
+  html:is([data-reading-size="125"], [data-reading-size="150"], [data-reading-size="200"]) .pf .pf-sp-levels { grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(150px * var(--reading-scale, 1))), 1fr)); }
+}
+@media (min-width: 700px) {
+  html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-sp-levels { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 
 /* Projects: a grid of whole-card links. The response to a pointer or the keyboard is the title underline, a focus ring and the arrow,
    never a lift. */

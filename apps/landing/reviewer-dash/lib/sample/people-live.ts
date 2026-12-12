@@ -3,9 +3,9 @@
 // person ended in a 404. These functions read the account by the same keys the moderation actions already accept (builderTarget in
 // app/actions-people.ts and impersonate.ts): the Person id, or the lower-case handle with an optional u- prefix.
 //
-// Nothing here writes. With no database configured, or when the database cannot be reached, every function answers "nothing", so the
-// sample builders keep working exactly as before. A real person's projects are the ships the review desk holds (lib/real.ts); drafts
-// that were never shipped are not on the desk and are not listed.
+// Nothing here writes. With no database configured, account lookups are empty so sample builders keep working. Read failures propagate
+// instead of making a broken database look like an empty list or a missing account. A real person's projects are the ships the review
+// desk holds (lib/real.ts); drafts that were never shipped are not on the desk and are not listed.
 import { databaseConfigured, db } from "@/lib/platform/db";
 import type { ProjectRow, UserRow } from "../db";
 
@@ -61,49 +61,61 @@ export function accountToUserRow(account: AccountRecord): UserRow {
 
 const SELECT = { id: true, displayName: true, email: true, handle: true, slackId: true, createdAt: true, birthday: true } as const;
 
-// The account an address segment names, or null. Never throws: a database that cannot be reached reads as "no such account".
+// The account an address segment names, or null when the key is invalid or no account exists.
 export async function liveAccount(raw: string): Promise<UserRow | null> {
   const key = accountKey(raw);
   if (!key || !databaseConfigured()) return null;
-  try {
-    const found = await db().person.findFirst({ where: { OR: [{ id: key.id }, { handle: key.handle }] }, select: SELECT });
-    return found ? accountToUserRow(found) : null;
-  } catch {
-    return null;
-  }
+  const found = await db().person.findFirst({ where: { OR: [{ id: key.id }, { handle: key.handle }] }, select: SELECT });
+  return found ? accountToUserRow(found) : null;
 }
 
 // Accounts for the list, newest first, narrowed by the search words when there are any.
 export async function listLiveAccounts(needle: string): Promise<UserRow[]> {
   if (!databaseConfigured()) return [];
-  try {
-    const rows = await db().person.findMany({
-      where: needle
-        ? { OR: [{ displayName: { contains: needle, mode: "insensitive" } }, { handle: { contains: needle, mode: "insensitive" } }] }
-        : undefined,
-      orderBy: { createdAt: "desc" },
-      take: LIVE_PLAYER_LIMIT,
-      select: SELECT,
-    });
-    return rows.map(accountToUserRow);
-  } catch {
-    return [];
-  }
+  const rows = await db().person.findMany({
+    where: needle
+      ? { OR: [{ displayName: { contains: needle, mode: "insensitive" } }, { handle: { contains: needle, mode: "insensitive" } }] }
+      : undefined,
+    orderBy: { createdAt: "desc" },
+    take: LIVE_PLAYER_LIMIT,
+    select: SELECT,
+  });
+  return rows.map(accountToUserRow);
 }
 
-// The ships the desk holds, grouped by owner. Empty when the desk cannot be read.
+// The ships the desk holds, grouped by owner. A read failure propagates so a broken query is not shown as zero projects.
 export async function liveProjectsByOwner(): Promise<Map<string, ProjectRow[]>> {
   const byOwner = new Map<string, ProjectRow[]>();
-  try {
-    // Imported here so the pure helpers above load without the review desk's data layer (the unit tests rely on that).
-    const { loadReal } = await import("../real");
-    for (const project of (await loadReal()).projects) {
-      const list = byOwner.get(project.user_id) ?? [];
-      list.push(project);
-      byOwner.set(project.user_id, list);
-    }
-  } catch {
-    // The list still shows the accounts; their project counts read as zero.
+  // Imported here so the pure helpers above load without the review desk's data layer (the unit tests rely on that).
+  const { loadReal } = await import("../real");
+  for (const project of (await loadReal()).projects) {
+    const list = byOwner.get(project.user_id) ?? [];
+    list.push(project);
+    byOwner.set(project.user_id, list);
+  }
+  return byOwner;
+}
+
+// The fields a project search reads: the title and number it matches on, and the kind and status the evidence check uses.
+export type SearchShip = Pick<ProjectRow, "id" | "name" | "kind" | "status">;
+
+// The same ships as liveProjectsByOwner, in the same order and grouped the same way, read with four columns instead of a full
+// snapshot (journals, collaborators, grants, names). A search runs on every keystroke, so it must not load the whole desk.
+// The query's ordering and status filter are the ones listDeskShips uses; lib/real.ts maps the status and kind the same way.
+export async function searchShipsByOwner(): Promise<Map<string, SearchShip[]>> {
+  const { DESK_STATUSES } = await import("@/lib/platform/review-data");
+  const { kindOfTrack } = await import("@/lib/platform/review-decisions");
+  const { reviewStatusOf } = await import("../real");
+  const rows = await db().project.findMany({
+    where: { status: { in: [...DESK_STATUSES] } },
+    select: { seq: true, title: true, track: true, status: true, ownerId: true },
+    orderBy: [{ firstShippedAt: "asc" }, { submittedAt: "asc" }, { seq: "asc" }],
+  });
+  const byOwner = new Map<string, SearchShip[]>();
+  for (const row of rows) {
+    const list = byOwner.get(row.ownerId) ?? [];
+    list.push({ id: row.seq, name: row.title, kind: kindOfTrack(row.track), status: reviewStatusOf(row.status) });
+    byOwner.set(row.ownerId, list);
   }
   return byOwner;
 }

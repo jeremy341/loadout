@@ -9,9 +9,6 @@
 .pf .cm-when { color: var(--pf-mut); font-family: var(--pf-font-mono); font-size: var(--pf-text-14); }
 .pf .cm-sessions, .pf .cm-showcases, .pf .cm-list { margin: 0; padding: 0; list-style: none; }
 
-/* The pixel face joins "fi" into a shape that reads as a capital F, so the headings placed here keep the two letters apart. */
-.pf :is(.cm-hero, .cm-sessions, .cm-next, .cm-plain, .cm-showcases, .cm-facts, .cm-section) { font-variant-ligatures: none; }
-
 .pf .cm-era-block + .cm-closed { margin: var(--pf-space-2) 0 var(--pf-space-5); }
 /* The links under the Era sit on one row, each a full-height target. */
 .pf .cm-era-links { display: flex; flex-wrap: wrap; gap: 0 var(--pf-space-5); }

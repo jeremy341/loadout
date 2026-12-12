@@ -52,6 +52,8 @@ import { ReviewSplit } from "./ReviewSplit";
 import { ReviewShortcuts } from "./ReviewShortcuts";
 import { getStaffSettings } from "@/reviewer-dash/lib/db";
 import { ReviewHeartbeat } from "@/reviewer-dash/app/_components/ReviewHeartbeat";
+import { FitGatePanel } from "@/reviewer-dash/app/_components/FitGatePanel";
+import { ProjectRecordSummary } from "@/reviewer-dash/app/_components/ProjectRecordSummary";
 import { activeReviewClaim } from "@/reviewer-dash/lib/reviewClaimState";
 import { ProjectNotes } from "@/reviewer-dash/app/_components/ProjectNotes";
 import { TrackBadge, TypeBadge, ShipBadges, StatusBadge } from "@/reviewer-dash/app/_components/ProjectBadges";
@@ -507,7 +509,7 @@ export default async function ReviewDetail({
       className="border-[color-mix(in_srgb,var(--hc-yellow)_45%,var(--border))] bg-[color-mix(in_srgb,var(--hc-yellow)_7%,var(--surface))]"
     >
       <div className="flex items-start gap-3">
-        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[color-mix(in_srgb,var(--hc-yellow)_18%,transparent)] text-[var(--hc-yellow)]">
+        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[color-mix(in_srgb,var(--hc-yellow)_18%,transparent)] text-[var(--hc-yellow-ink)]">
           <Icon glyph="rep" size={20} />
         </span>
         <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2">
@@ -574,7 +576,7 @@ export default async function ReviewDetail({
         )}
       </p>
       {firstPassDeflated > 0 && (
-        <p className="mt-1 text-sm text-[var(--hc-red)]">
+        <p className="mt-1 text-sm text-[var(--hc-red-ink)]">
           Deflated {firstPassDeflated}h{firstPassCutPct > 0 ? ` (-${firstPassCutPct}%)` : ""}
         </p>
       )}
@@ -977,6 +979,9 @@ export default async function ReviewDetail({
 
           {projectLinks}
 
+          {isReal ? <ProjectRecordSummary project={p} showFitGateOutcome={false} /> : null}
+          {isReal ? <FitGatePanel shipId={p.id} currentOutcome={p.fit_gate_outcome ?? null} canDecide={access.isReviewer && p.status === "shipped" && !isOwn && !isHeld} /> : null}
+
           <DoubleDipBanner systemNote={p.system_note} />
           <PrecheckCallout view={precheckView(p)} />
           {/* The automated checks LOADOUT runs itself (lib/platform/fraud): pre-check, double dip, Telescreen and Fraudy. Read-only. */}
@@ -1189,7 +1194,7 @@ export default async function ReviewDetail({
         </aside>
       </ReviewSplit>
 
-      <nav className="sticky bottom-0 z-10 -mx-6 flex items-center justify-between gap-4 border-t border-[var(--border)] bg-[var(--background)] px-6 py-3">
+      <nav className="sticky bottom-0 z-10 -mx-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 [&>:last-child]:ml-auto border-t border-[var(--border)] bg-[var(--background)] px-6 py-3">
         <ReviewShortcuts />
         <Suspense fallback={<QueueNav prevId={null} nextHref={null} index={-1} total={0} />}>
           <Await promise={Promise.all([queuePromise, nextPromise])}>

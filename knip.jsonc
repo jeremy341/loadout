@@ -4,6 +4,8 @@
   // knip's Bun plugin reads the landing test script's file argument as a directory and crashes.
   "bun": false,
   "ignore": [
+    // Pinned upstream submodules (references/), not application code. They are not checked out in CI.
+    "references/**",
     // Data layer for referrals, which plan 02 lists as planned. Not wired up yet.
     "apps/landing/lib/platform/referrals-data.ts",
     // Loaded by URL from KoiPond.tsx, not imported.
@@ -15,8 +17,8 @@
     ".": {},
     "apps/landing": {
       "entry": ["**/*.test.{ts,tsx}", "scripts/**/*.{ts,mjs}", "e2e/**/*.{ts,mts,mjs}", "ecosystem.config.cjs", "reviewer-dash/scripts/**/*.mjs"],
-      // Used by the generated Prisma client and its pg adapter, which knip does not read because the client is not in Git.
-      "ignoreDependencies": ["@prisma/client", "pg", "@types/pg"]
+      // Used by the generated Prisma client, which knip does not read because the client is not in Git.
+      "ignoreDependencies": ["@prisma/client"]
     },
     "apps/bot": {
       "entry": ["src/{main,index}.ts", "src/modules/*/index.ts", "scripts/**/*.ts", "**/*.test.ts"]

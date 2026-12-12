@@ -2,6 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { resolveAccess, type ReviewerAccess } from "./access";
 import { navCounts } from "./counts";
 
+const testEnv: Record<string, string | undefined> = process.env;
+
 const who = (email: string, roles: string[]): ReviewerAccess => {
   const access = resolveAccess({ id: email, email }, { ownerEmails: ["owner@loadout.test"], roles });
   if (!access) throw new Error("expected access");
@@ -41,12 +43,12 @@ describe("nav counts", () => {
 });
 
 test("production does not return fixture-backed navigation counts", () => {
-  const previous = process.env.NODE_ENV;
-  process.env.NODE_ENV = "production";
+  const previous = testEnv.NODE_ENV;
+  testEnv.NODE_ENV = "production";
   try {
     expect(navCounts(who("owner@loadout.test", []))).toEqual({});
   } finally {
-    if (previous === undefined) delete process.env.NODE_ENV;
-    else process.env.NODE_ENV = previous;
+    if (previous === undefined) delete testEnv.NODE_ENV;
+    else testEnv.NODE_ENV = previous;
   }
 });

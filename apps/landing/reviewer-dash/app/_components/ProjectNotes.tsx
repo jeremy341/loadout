@@ -6,7 +6,7 @@ import { isAllowedImageSrc, isSafeUrl } from "@/reviewer-dash/lib/safeUrl";
 
 // One steady color per author, so a thread between a few reviewers is easy to
 // follow at a glance.
-const AUTHOR_COLORS = ["var(--hc-red)", "var(--hc-blue)", "var(--hc-green)", "var(--hc-orange)", "var(--hc-purple)", "var(--hc-cyan)"];
+const AUTHOR_COLORS = ["var(--hc-red)", "var(--hc-blue)", "var(--hc-green)", "var(--hc-orange)", "color-mix(in srgb, var(--hc-purple) 75%, var(--hc-white))", "var(--hc-cyan)"];
 
 function authorColor(author: string): string {
   let hash = 0;

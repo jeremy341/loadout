@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
+import { OrePrice } from "@/app/_components/platform/ShopCard";
 import { CustomOrderRequestForm } from "@/app/_components/platform/custom-orders/RequestForm";
 import { CustomOrderResponseForm } from "@/app/_components/platform/custom-orders/ResponseForm";
 import "@/app/_components/platform/custom-orders/custom-orders.css";
-import { Button } from "@/components/ui/Button";
 import { Callout } from "@/components/ui/Callout";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { customOrdersEnabled, CUSTOM_ORDERS_CLOSED_NOTICE } from "@/lib/platform/custom-orders";
@@ -40,7 +41,15 @@ export default async function CustomOrderDetailPage({ params }: { params: Promis
 
   return (
     <div className="pf-co-page">
-      <PageHeader title="Custom Orders" lead="Request details, status, and quote history." action={<Button variant="secondary" href="/dashboard/custom-orders">All requests</Button>} />
+      <div className="pf-crumbs">
+        <Link className="pf-back" href="/dashboard/custom-orders">
+          <svg viewBox="0 0 12 12" width="16" height="16" shapeRendering="crispEdges" aria-hidden="true" focusable="false">
+            <path d="M1 5h10v2H1zM3 3h2v2H3zM3 7h2v2H3z" />
+          </svg>
+          Back to Custom Orders
+        </Link>
+      </div>
+      <PageHeader title="Custom Orders" lead="Request details, status, and quote history." />
       {!enabled ? <Callout title="Deferred until after the first run">{CUSTOM_ORDERS_CLOSED_NOTICE}</Callout> : null}
       {enabled ? <Callout title="Staging workflow">An accepted quote records an Ore debit here. It does not place an external supplier order or guarantee delivery.</Callout> : null}
 
@@ -76,11 +85,11 @@ export default async function CustomOrderDetailPage({ params }: { params: Promis
             <div className="pf-co-quote">
               <dl className="pf-co-dl">
                 <div><dt>Exact item</dt><dd>{quote.exactItem}</dd></div>
-                <div><dt>Base Ore price</dt><dd>{formatOre(quote.baseOre)}</dd></div>
-                <div><dt>Working level discount</dt><dd>{quote.discountPercent}% — {quote.discountNote}</dd></div>
-                <div><dt>Price without a Requisition</dt><dd><strong>{formatOre(quote.priceWithoutRequisitionOre)}</strong></dd></div>
+                <div><dt>Base Ore price</dt><dd className="pf-co-num">{formatOre(quote.baseOre)}</dd></div>
+                <div><dt>Working level discount</dt><dd>{quote.discountPercent}%: {quote.discountNote}</dd></div>
+                <div className="pf-co-total"><dt>Price without a Requisition</dt><dd><OrePrice base={quote.priceWithoutRequisitionOre} final={quote.priceWithoutRequisitionOre} /></dd></div>
                 <div><dt>Requisition eligibility</dt><dd>{quote.requisitionNote}</dd></div>
-                {quote.requisitionEligible ? <div><dt>Price with one eligible Requisition</dt><dd><strong>{formatOre(quote.priceWithRequisitionOre)}</strong></dd></div> : null}
+                {quote.requisitionEligible ? <div className="pf-co-total"><dt>Price with one eligible Requisition</dt><dd><OrePrice base={quote.priceWithRequisitionOre} final={quote.priceWithRequisitionOre} /></dd></div> : null}
                 <div><dt>Delivery terms</dt><dd>{quote.deliveryTerms}</dd></div>
               </dl>
             </div>

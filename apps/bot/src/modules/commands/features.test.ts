@@ -44,7 +44,7 @@ describe("coin flip", () => {
     const sent = await run(app, "/loadout-coinflip", "");
     expect(sent).toHaveLength(1);
     expect(sent[0]?.response_type).toBe("ephemeral");
-    expect(["Heads.", "Tails."]).toContain(sent[0]?.text);
+    expect(["Heads.", "Tails."]).toContain(String(sent[0]?.text));
   });
 
   test("the side comes from a crypto random bit, and both sides can come up", () => {
@@ -55,8 +55,8 @@ describe("coin flip", () => {
       seen.add(bit);
     }
     expect(seen.size).toBe(2);
-    expect(coinText(0)).toBe("Heads.");
-    expect(coinText(1)).toBe("Tails.");
+    expect<string>(coinText(0)).toBe("Heads.");
+    expect<string>(coinText(1)).toBe("Tails.");
   });
 
   test("the command is listed for everyone and shares the per-person limit", async () => {

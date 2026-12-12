@@ -5,11 +5,6 @@
    here one step higher; sizes and colours stay low so a page can still adjust them. */
 html body .pf.pf :is(.pf-z-title, .pf-z-heading) { font-family: var(--pf-font-display); font-weight: 700; }
 
-/* The pixel face joins "f" and "i" into one shape that is hard to read. The zine turns ligatures off, so the platform does too.
-   The feature setting is used because the `font` shorthand resets font-variant-ligatures; form controls are named because they
-   do not inherit it. The face's own lowercase "f" still looks much like its capital. */
-.pf, .pf :is(button, input, select, textarea) { font-feature-settings: "liga" 0, "clig" 0, "dlig" 0; }
-
 /* Forced colours drop the ink fill, so the step badge keeps an outline. */
 @media (forced-colors: active) { .pf .pf-z-step { border: var(--pf-bw-1) solid CanvasText; } }
 

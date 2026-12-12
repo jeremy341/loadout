@@ -101,12 +101,31 @@ export async function sweepPrecheck(deps: PrecheckSweepDeps = {}): Promise<Prech
     orderBy: { submittedAt: "asc" },
     take: 200,
   });
-  for (const ship of ships) {
-    if (summary.checked + summary.failed >= PRECHECK_BATCH) break;
+  const applicable = ships.flatMap((ship) => {
     const ref = parseGithubRef(ship.repoUrl ?? "");
-    if (!ref) continue;
+    return ref ? [{ ship, ref }] : [];
+  });
+  const priorChecks = applicable.length
+    ? await client.fraudCheck.findMany({
+        where: {
+          kind: "precheck",
+          OR: applicable.map(({ ship }) => ({ projectId: ship.id, checkedAt: { gte: ship.submittedAt as Date } })),
+        },
+        select: { projectId: true, status: true, checkedAt: true },
+        orderBy: { checkedAt: "desc" },
+      })
+    : [];
+  const checksByProject = new Map<string, { status: string; checkedAt: Date }[]>();
+  for (const row of priorChecks) {
+    const rows = checksByProject.get(row.projectId) ?? [];
+    rows.push({ status: row.status, checkedAt: row.checkedAt });
+    checksByProject.set(row.projectId, rows);
+  }
+
+  for (const { ship, ref } of applicable) {
+    if (summary.checked + summary.failed >= PRECHECK_BATCH) break;
     summary.considered += 1;
-    const rows = await client.fraudCheck.findMany({ where: { projectId: ship.id, kind: "precheck", checkedAt: { gte: ship.submittedAt as Date } }, orderBy: { checkedAt: "desc" } });
+    const rows = checksByProject.get(ship.id) ?? [];
     if (!needsPrecheck(rows, now)) {
       summary.skipped += 1;
       continue;

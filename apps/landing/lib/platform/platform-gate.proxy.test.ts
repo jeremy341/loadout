@@ -61,6 +61,15 @@ describe("platform gate in the proxy", () => {
     });
   });
 
+  test("a page address with a dot in a segment is gated like any other page", () => {
+    withGate(() => {
+      for (const path of ["/dashboard/projects/abc.def", "/dashboard/builders/first.last", "/form/sign-up.v2", "/reviewer/review/12.3"]) {
+        const response = run(`http://localhost:3011${path}`);
+        expect({ path, status: response.status }).toEqual({ path, status: 307 });
+      }
+    });
+  });
+
   test("the gate itself, OAuth, static files and public pages pass through", () => {
     withGate(() => {
       for (const path of [

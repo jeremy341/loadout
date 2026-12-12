@@ -10,7 +10,7 @@ This document owns all rules that affect XP, Ore, reward pricing, specialization
 
 ## Decisions recorded through 2026-11-25
 
-This table is the current decision summary and supersedes conflicting legacy prose below. This plan owns rates, Ore, prizes, and economic limits. Peer review was removed on 22 Oct 2026. The future platform and review service are not implemented. The calibration worksheet contains candidate calculations but does not override this plan.
+This table is the current decision summary and supersedes conflicting legacy prose below. This plan owns rates, Ore, prizes, and economic limits. Peer review was removed on 22 Oct 2026. The production participant platform and review service are not live; the repository contains staging implementations described in [staging posture](../docs/development/staging-posture.md). The calibration worksheet contains candidate calculations but does not override this plan.
 
 | Topic | Agreed direction |
 |---|---|

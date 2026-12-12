@@ -1,0 +1,76 @@
+/* The Loadout sheet of the owner's project page (.ulpi/design/project-page-loadout.md). The signature is the slot: solid in the track
+   colour when packed, dashed when free or missing, hatched while it waits (the hatch of pending hours in the sidebar core box). The
+   three compartments are flat tints on one sheet, never sheets of their own. The meter and the level rows reuse project-page.css. */
+.pf .pf-ld { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-3); min-width: 0; padding: var(--pf-space-4) var(--pf-space-5) var(--pf-space-5); }
+.pf .pf-ld > .pf-z-heading { margin: 0; }
+.pf .pf-ld-tray { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-3); min-width: 0; }
+@media (min-width: 640px) {
+  .pf .pf-ld-tray { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pf .pf-ld-kit { grid-column: 1 / -1; }
+}
+@media (min-width: 1100px) {
+  /* The kit is the widest: it names what is still missing. */
+  .pf .pf-ld-tray { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr); }
+  .pf .pf-ld-kit { grid-column: auto; }
+}
+
+.pf .pf-ld-box { display: flex; flex-direction: column; align-items: flex-start; gap: var(--pf-space-3); min-width: 0; padding: var(--pf-space-3) var(--pf-space-4) var(--pf-space-4); background: var(--pf-paper-sunk); }
+.pf .pf-ld-box > * { max-width: 100%; }
+.pf .pf-ld-box > a { display: inline-flex; align-items: center; min-height: var(--pf-control); margin-block: calc(var(--pf-space-2) * -1); }
+.pf .pf-ld-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--pf-space-1) var(--pf-space-3); align-self: stretch; }
+.pf .pf-ld-heading { margin: 0; color: var(--pf-fg); font: 700 var(--pf-text-16)/1.3 var(--pf-font-display); }
+.pf .pf-ld-count { color: var(--pf-mut); font-size: var(--pf-text-14); }
+
+/* ---- Slots ---- */
+.pf .pf-ld-slot { display: inline-grid; place-items: center; flex: none; box-sizing: border-box; width: 16px; height: 16px; border: var(--pf-bw-2) solid var(--tk, var(--pf-fg)); }
+.pf .pf-ld-slot[data-state="packed"] { background: var(--tk, var(--pf-fg)); }
+.pf .pf-ld-slot[data-state="missing"] { border-style: dashed; border-color: var(--pf-field-bd); }
+.pf .pf-ld-slot[data-state="waiting"] { border-color: var(--pf-mut); background: repeating-linear-gradient(135deg, transparent 0 3px, var(--pf-mut) 3px 5px); }
+/* The track drawing at twice its file size, in a slot with 8px of paper around it. */
+.pf .pf-ld-slot-lg { width: 80px; height: 80px; }
+.pf .pf-ld-slot-lg[data-state="packed"] { border-color: var(--tk-ink, var(--pf-fg)); background: var(--pf-paper); }
+
+/* ---- Track ---- */
+.pf .pf-ld-track .pf-wb-meter { align-self: stretch; margin: 0; }
+.pf .pf-ld-track .pf-wb-level { align-self: stretch; }
+.pf .pf-ld-track-id { display: flex; align-items: center; gap: var(--pf-space-4); min-width: 0; }
+.pf .pf-ld-track-id > .pf-op-note { margin: 0; }
+.pf .pf-ld-track-name { display: grid; gap: var(--pf-space-1); min-width: 0; margin: 0; }
+.pf .pf-ld-track-word { color: var(--tk-ink, var(--pf-fg)); font: 700 var(--pf-text-18)/1.2 var(--pf-font-display); overflow-wrap: anywhere; }
+
+/* ---- Toolbelt: two slots as rows ---- */
+.pf .pf-ld-belt-slots { display: grid; gap: var(--pf-space-2); align-self: stretch; margin: 0; padding: 0; list-style: none; }
+.pf .pf-ld-belt-slot { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--pf-space-1) var(--pf-space-3); min-height: var(--pf-control); box-sizing: border-box; padding: var(--pf-space-1) var(--pf-space-3); border: var(--pf-bw-2) solid var(--tk-ink, var(--pf-fg)); background: var(--pf-paper); overflow-wrap: anywhere; }
+.pf .pf-ld-belt-slot[data-state="waiting"] { padding-left: calc(var(--pf-space-3) + 10px); border-color: var(--pf-mut); }
+.pf .pf-ld-belt-slot[data-state="waiting"]::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 10px; background: repeating-linear-gradient(135deg, transparent 0 3px, var(--pf-mut) 3px 5px); }
+.pf .pf-ld-belt-slot[data-state="missing"] { border-style: dashed; border-color: var(--pf-field-bd); background: transparent; color: var(--pf-mut); font-size: var(--pf-text-14); }
+.pf .pf-ld-belt-title { min-width: 0; font-weight: 600; }
+
+/* ---- Ship kit ---- */
+.pf .pf-ld-kit-slots { display: flex; flex-wrap: wrap; gap: var(--pf-space-1); }
+.pf .pf-ld-kit .pf-op-requirements { margin: 0; }
+/* Each missing check is a line led by its empty slot, the same dashed square as in the row above. */
+.pf .pf-ld-missing { display: grid; gap: var(--pf-space-1); margin: 0; padding: 0; list-style: none; font-size: var(--pf-text-14); line-height: 1.4; }
+.pf .pf-ld-missing > li { display: flex; align-items: flex-start; gap: var(--pf-space-2); min-width: 0; overflow-wrap: anywhere; }
+.pf .pf-ld-missing > li::before { content: ""; flex: none; box-sizing: border-box; width: 12px; height: 12px; margin-top: 0.25em; border: var(--pf-bw-2) dashed var(--pf-field-bd); }
+.pf .pf-ld-shipped { margin: 0; font-weight: 600; }
+
+/* Phones: the same three compartments, packed tighter so the tabs stay close. The drawing drops to its own size. */
+@media (max-width: 639px) {
+  .pf .pf-ld { gap: var(--pf-space-2); padding: var(--pf-space-3) var(--pf-space-3) var(--pf-space-4); }
+  .pf .pf-ld-tray { gap: var(--pf-space-2); }
+  .pf .pf-ld-box { gap: var(--pf-space-2); padding: var(--pf-space-3); }
+  .pf .pf-ld-slot-lg { width: 48px; height: 48px; }
+  .pf .pf-ld-slot-lg .pf-z-icon { width: 32px; height: 32px; }
+  .pf .pf-ld-track-id { gap: var(--pf-space-3); }
+  .pf .pf-ld-belt-slots { grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); }
+}
+
+html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-ld-tray { grid-template-columns: minmax(0, 1fr); }
+html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-ld-kit { grid-column: auto; }
+
+@media (forced-colors: active) {
+  .pf .pf-ld-slot[data-state="packed"]:not(.pf-ld-slot-lg) { background: CanvasText; }
+  .pf .pf-ld-slot, .pf .pf-ld-belt-slot, .pf .pf-ld-missing > li::before { border-color: CanvasText; }
+  .pf .pf-ld-slot[data-state="waiting"], .pf .pf-ld-belt-slot[data-state="waiting"]::before { background: none; outline: var(--pf-bw-1) dotted CanvasText; }
+}

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { guardedRoute } from "@/reviewer-dash/lib/ticketsApi";
+import { sameOrigin } from "@/lib/platform/same-origin";
 import { isValidTicketTs, ticketReply } from "@/reviewer-dash/lib/tickets";
 
 export const dynamic = "force-dynamic";
@@ -7,7 +8,9 @@ export const dynamic = "force-dynamic";
 type Ctx = { params: Promise<{ ts: string }> };
 
 // Adds a reply to a sample ticket's thread in the in-memory store. Nothing is posted anywhere.
+// The origin is checked after the role, so a caller with no role still gets the plain 404 and learns nothing about the route.
 export const POST = guardedRoute<Ctx>("api.tickets.reply", "helper", async (access, req, { params }) => {
+  if (!sameOrigin(req)) return NextResponse.json({ error: "forbidden" }, { status: 403 });
   const { ts } = await params;
   if (!isValidTicketTs(ts)) return NextResponse.json({ error: "invalid ticket id" }, { status: 400 });
   const body = (await req.json().catch(() => ({}))) as { text?: string };

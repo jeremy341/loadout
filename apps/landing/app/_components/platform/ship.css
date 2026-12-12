@@ -7,7 +7,7 @@
 .pf .pf-ship-flow { display: grid; gap: var(--pf-space-5); min-width: 0; }
 .pf .pf-ship-panel.ui-panel { margin: 0; }
 .pf .pf-ship-panel-body { display: grid; gap: var(--pf-space-4); }
-.pf .pf-ship-step-title { display: inline-flex; align-items: center; gap: var(--pf-space-3); }
+.pf .pf-ship-step-title { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-3); }
 .pf .pf-ship-checks { display: grid; margin: 0; padding: 0; list-style: none; }
 .pf .pf-ship-checks li { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: start; gap: var(--pf-space-1) var(--pf-space-3); padding: var(--pf-space-3); font-size: var(--pf-text-14); }
 .pf .pf-ship-checks li:nth-child(odd) { background: var(--pf-paper-sunk); }
@@ -16,11 +16,12 @@
 .pf .pf-ship-checks li:not([data-state="pass"]) .pf-ship-box { width: 18px; height: 18px; margin: 3px; box-sizing: border-box; border: var(--pf-bw-2) solid var(--pf-fg); }
 .pf .pf-ship-checks li[data-state="waiting"] { color: var(--pf-mut); }
 .pf .pf-ship-checks li[data-state="waiting"] .pf-ship-box { border-style: dashed; border-color: var(--pf-mut); }
-.pf .pf-ship-check-main { min-width: 0; overflow-wrap: anywhere; line-height: 24px; }
-.pf .pf-ship-check-state { padding: var(--pf-space-1) var(--pf-space-2); border: var(--pf-bw-1) solid var(--pf-rule); color: var(--pf-fg); font: 500 var(--pf-text-12) var(--pf-font-mono); white-space: nowrap; }
-.pf .pf-ship-check-state[data-state="pass"] { border-color: var(--pf-ok); }
-.pf .pf-ship-check-state[data-state="fail"] { border-color: var(--pf-warn); }
-.pf .pf-ship-check-state[data-state="waiting"] { border-style: dashed; }
+.pf .pf-ship-check-main { min-width: 0; overflow-wrap: anywhere; line-height: max(24px, 1.35em); }
+/* The state word, without a box: the tick or square and the word carry it, the ink only repeats it. */
+.pf .pf-ship-check-state { color: var(--pf-ok); font: 500 var(--pf-text-14)/max(24px, 1.35em) var(--pf-font-mono); white-space: nowrap; }
+.pf .pf-ship-check-state[data-state="fail"] { color: var(--pf-warn); font-weight: 600; }
+.pf .pf-ship-check-state[data-state="waiting"] { color: var(--pf-mut); text-decoration: underline dashed; text-underline-offset: 4px; }
+.pf .pf-ship-left { margin: 0; color: var(--pf-mut); font: 500 var(--pf-text-14) var(--pf-font-mono); }
 .pf .pf-ship-reason { display: block; margin-top: 2px; color: var(--pf-mut); line-height: 1.5; overflow-wrap: anywhere; }
 @media (max-width: 560px) {
   /* The state word drops under the label, so a reason keeps the width of the sheet. */
@@ -34,7 +35,14 @@
 .pf .pf-ship-note { display: grid; gap: var(--pf-space-1); }
 .pf .pf-ship-note p { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
 .pf .pf-ship-note .pf-ship-note-title { font: 500 var(--pf-text-14) var(--pf-font-ui); color: var(--pf-fg); }
-.pf .pf-ship-panel .ui-panel-title { font-family: var(--pf-font-display); }
+/* The viewport cap only bites with enlarged text on a phone, where "Requirements" would otherwise break inside the word. */
+.pf .pf-ship-panel .ui-panel-title { font-family: var(--pf-font-display); font-size: min(var(--pf-text-18), 8.5vw); }
+/* The AI use choices: two columns where the sheet is wide enough, one on phones. Rows keep their 44px target, without the gap under each. */
+.pf .pf-ship-ai-choices { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 var(--pf-space-4); }
+.pf .pf-ship-ai-choices > .ui-choice { margin: 0; }
+@media (min-width: 560px) {
+  .pf .pf-ship-ai-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .pf .pf-ship-review-title { margin: 0; font: 600 var(--pf-text-16) var(--pf-font-display); }
 .pf .pf-ship-review-title:focus-visible { outline: 2px solid var(--pf-focus); outline-offset: 6px; }
 

@@ -1,11 +1,9 @@
 import { db } from "../lib/platform/db";
 import { localTestAccountsEnabled } from "../lib/platform/local-accounts";
 
-// Local development only, after `bun run db:seed:local` (and `bun run seed:local-explore` for the Explore side). Writes the
-// rows the Community section reads: the community goals a staff member would configure (the current figures are examples,
-// so the bars are visible in dev), a few programme notes by the local staff account, and two Show & Tell events — one
-// upcoming, so the RSVP control has something to press, and one past. Idempotent: goals upsert by key, and a note or event
-// that is already there (by title) is left alone.
+// Local development only, after `bun run db:seed:local` (and `bun run seed:local-explore` for the Explore side). Writes a few
+// programme notes by the local staff account and two Show & Tell events — one upcoming, so the RSVP control has something to
+// press, and one past. CommunityGoal rows are not seeded; the owner creates those through the reviewer desk.
 if (!localTestAccountsEnabled()) {
   console.error("Set LOADOUT_LOCAL_TEST_ACCOUNTS=true (and not NODE_ENV=production) to seed local community data.");
   process.exit(1);
@@ -17,20 +15,6 @@ const author = await db().person.findUnique({ where: { email: "staff@loadout.tes
 if (!author) {
   console.error("No local staff account (staff@loadout.test). Run `bun run db:seed:local` first.");
   process.exit(1);
-}
-
-// Community goals. current is what staff wrote (nothing counts up on its own); the values are local-dev stand-ins.
-const goals = [
-  { key: "era-threshold", title: "Meet the Era threshold", body: "Era Points from every finally approved project count toward the current Era. Once the goal is hit, the owner advances the Era whenever they choose.", current: 1240, target: 2000, endsAt: new Date("2027-05-01T00:00:00.000Z") },
-  { key: "all-four-tracks", title: "An approved project in every track", body: "Tools, Systems, Compute and Hardware each need at least one approved project in the current Era.", current: 3, target: 4, endsAt: null },
-  { key: "show-and-tell-reach", title: "Builders who showed a project", body: "Counts builders who have presented in a Show & Tell session.", current: 14, target: 20, endsAt: null },
-];
-for (const goal of goals) {
-  await db().communityGoal.upsert({
-    where: { key: goal.key },
-    create: { ...goal },
-    update: { title: goal.title, body: goal.body, current: goal.current, target: goal.target, endsAt: goal.endsAt },
-  });
 }
 
 // Programme notes, newest last, by the staff account. Plain rows: the audit trail is for real staff writes, not seeds.
@@ -84,5 +68,5 @@ if (upcoming && locals.length > 0) {
   }
 }
 
-console.log(`Seeded ${goals.length} community goals, ${newsWritten} news notes, ${eventsWritten} events and ${rsvpsWritten} RSVPs.`);
+console.log(`Seeded ${newsWritten} news notes, ${eventsWritten} events and ${rsvpsWritten} RSVPs. Community goals were not seeded.`);
 await db().$disconnect();

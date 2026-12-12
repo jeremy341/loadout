@@ -28,12 +28,20 @@ function isSubmittedProject(project: { status: string; firstShippedAt: Date | nu
   return project.firstShippedAt !== null || SUBMITTED_STATUSES.includes(canonicalStatus(project.status));
 }
 
+// The log names the kind of failure only. A database message can carry a row's values, so it is never written to the log.
+function failureKind(error: unknown): string {
+  if (!(error instanceof Error)) return "unknown";
+  const code = (error as { code?: unknown }).code;
+  return typeof code === "string" ? `${error.name}:${code}` : error.name;
+}
+
 async function writeSlackId(personId: string, slackId: string, client?: PrismaClient): Promise<boolean> {
   try {
     await (client ?? db()).person.update({ where: { id: personId }, data: { slackId } });
     return true;
-  } catch {
-    // A unique clash (another account holds this Slack id) or a failed write never blocks sign-in.
+  } catch (error) {
+    // A unique clash (another account holds this Slack id) or a failed write never blocks sign-in, but it is logged.
+    console.warn("channel_invite.slack_id_not_stored", failureKind(error));
     return false;
   }
 }
@@ -76,8 +84,8 @@ export async function queueChannelInvite(channel: InviteChannel, personId: strin
     const slackId = await eligibleInviteSlackId(personId, c);
     if (!slackId) return "skipped";
     return await enqueueChannelInvite(channel, personId, slackId, { client: c });
-  } catch {
-    console.warn("channel_invite.not_queued");
+  } catch (error) {
+    console.warn("channel_invite.not_queued", failureKind(error));
     return "failed";
   }
 }
@@ -89,8 +97,8 @@ export async function queueReviewInvite(personId: string, client?: PrismaClient)
     const c = client ?? db();
     const shipped = await c.project.count({ where: { ownerId: personId, firstShippedAt: { not: null } } });
     if (shipped > 0) await queueChannelInvite("review", personId, c);
-  } catch {
-    console.warn("channel_invite.review_not_queued");
+  } catch (error) {
+    console.warn("channel_invite.review_not_queued", failureKind(error));
   }
 }
 

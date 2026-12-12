@@ -15,7 +15,7 @@
 import { recordAudit, type AuditInput } from "./audit";
 import { db } from "./db";
 import { botExportFor } from "./bot/export-data";
-import { canCancelErasure, canRequestErasure, erasureScheduledFor, exportEnvelope } from "./privacy";
+import { canCancelErasure, canRequestErasure, erasureScheduledFor, exportEnvelope, exportedFormSubmission } from "./privacy";
 
 export type WriteResult = { ok: true } | { ok: false; message: string };
 
@@ -25,6 +25,12 @@ export const EXPORT_PROJECT_FIELDS = {
   id: true,
   title: true,
   description: true,
+  capabilityStatement: true,
+  openSourceLicense: true,
+  researchMode: true,
+  aiUseCategories: true,
+  aiEstimatedPercent: true,
+  aiGeneratedDescription: true,
   track: true,
   status: true,
   isUpdate: true,
@@ -35,6 +41,7 @@ export const EXPORT_PROJECT_FIELDS = {
   createdAt: true,
   submittedAt: true,
   firstShippedAt: true,
+  expeditions: { select: { expeditionId: true, equippedAt: true, unequippedAt: true } },
 } as const;
 
 export const EXPORT_JOURNAL_FIELDS = {
@@ -85,11 +92,45 @@ export async function buildExport(personId: string, now: Date = new Date()): Pro
       createdAt: true,
       statsVisible: true,
       slackId: true,
+      avatar: true,
     },
   });
   if (!person) return null;
 
-  const [projects, journal, hackatime, hours, ledger, orders, customOrders, notifications, prefs, following, followers, blocks, bookmarks, kudos, keys, collaborations, ideas, referrals] =
+  const [
+    projects,
+    journal,
+    hackatime,
+    hours,
+    ledger,
+    orders,
+    customOrders,
+    notifications,
+    prefs,
+    following,
+    followers,
+    blocks,
+    bookmarks,
+    kudos,
+    keys,
+    collaborations,
+    collaboratorInvitations,
+    ideas,
+    referrals,
+    referralsReceived,
+    formSubmissions,
+    pollVotes,
+    eventRsvps,
+    projectComments,
+    ideaVotes,
+    ideaApplications,
+    guidelinesAcknowledged,
+    requisitionUses,
+    hackatimeProjects,
+    shopSaves,
+    toolbeltBlocks,
+    supportTickets,
+  ] =
     await Promise.all([
       db().project.findMany({
         where: { ownerId: personId },
@@ -183,8 +224,71 @@ export async function buildExport(personId: string, now: Date = new Date()): Pro
         select: { id: true, name: true, prefix: true, scopes: true, createdAt: true, lastUsedAt: true, expiresAt: true, revokedAt: true },
       }),
       db().projectCollaborator.findMany({ where: { personId }, select: { projectId: true, status: true, createdAt: true } }),
+      db().projectCollaborator.findMany({
+        where: { invitedById: personId },
+        orderBy: { createdAt: "asc" },
+        select: { status: true, createdAt: true, project: { select: { title: true } }, person: { select: { handle: true } } },
+      }),
       db().idea.findMany({ where: { authorId: personId }, orderBy: { createdAt: "asc" }, select: { title: true, body: true, status: true, createdAt: true } }),
       db().referral.findMany({ where: { referrerId: personId }, select: { createdAt: true, qualifiedAt: true } }),
+      db().referral.findMany({
+        where: { referredId: personId },
+        select: { createdAt: true, qualifiedAt: true, referrer: { select: { handle: true } } },
+      }),
+      db().formSubmission.findMany({
+        where: { personId },
+        orderBy: { createdAt: "asc" },
+        select: { formId: true, data: true, createdAt: true, form: { select: { name: true } } },
+      }),
+      db().pollVote.findMany({
+        where: { personId },
+        orderBy: { votedAt: "asc" },
+        select: { pollId: true, option: true, votedAt: true, poll: { select: { question: true, options: true } } },
+      }),
+      db().eventRsvp.findMany({
+        where: { personId },
+        orderBy: { createdAt: "asc" },
+        select: { createdAt: true, event: { select: { title: true, startsAt: true } } },
+      }),
+      db().projectComment.findMany({
+        where: { authorId: personId },
+        orderBy: { createdAt: "asc" },
+        select: { body: true, createdAt: true, project: { select: { id: true, title: true } } },
+      }),
+      db().ideaVote.findMany({
+        where: { personId },
+        orderBy: { votedAt: "asc" },
+        select: { value: true, votedAt: true, idea: { select: { title: true } } },
+      }),
+      db().ideaCollabApplication.findMany({
+        where: { personId },
+        orderBy: { createdAt: "asc" },
+        select: { message: true, status: true, createdAt: true, idea: { select: { title: true } } },
+      }),
+      db().guidelinesAck.findMany({ where: { personId }, orderBy: { ackedAt: "asc" }, select: { version: true, ackedAt: true } }),
+      db().requisitionUse.findMany({ where: { personId }, orderBy: { usedAt: "asc" }, select: { orderId: true, track: true, usedAt: true } }),
+      db().hackatimeProject.findMany({ where: { personId }, orderBy: { name: "asc" }, select: { name: true, projectId: true, totalSeconds: true, updatedAt: true } }),
+      db().shopSave.findMany({
+        where: { personId },
+        orderBy: { createdAt: "asc" },
+        select: { itemId: true, createdAt: true, item: { select: { name: true } } },
+      }),
+      db().toolbeltBlock.findMany({
+        where: { makerId: personId },
+        orderBy: { createdAt: "asc" },
+        select: { createdAt: true, blocked: { select: { handle: true } } },
+      }),
+      db().ticket.findMany({
+        where: { OR: [{ authorPersonId: personId }, ...(person.slackId ? [{ authorSlackId: person.slackId }] : [])] },
+        orderBy: { createdAt: "asc" },
+        select: {
+          title: true,
+          text: true,
+          status: true,
+          createdAt: true,
+          messages: { orderBy: { createdAt: "asc" }, select: { authorKind: true, text: true, createdAt: true } },
+        },
+      }),
     ]);
 
   // The Slack bot's data is keyed by the Slack id on the person row. A person with no Slack id gets the empty values.
@@ -200,8 +304,10 @@ export async function buildExport(personId: string, now: Date = new Date()): Pro
       hackClubAuthId: person.hcaId,
       verificationStatus: person.verificationStatus,
       hackClubAuthSyncedAt: person.hcaSyncedAt,
+      slackId: person.slackId,
       joinedAt: person.createdAt,
       statsVisible: person.statsVisible,
+      avatar: person.avatar,
     },
     projects,
     journal,
@@ -219,8 +325,61 @@ export async function buildExport(personId: string, now: Date = new Date()): Pro
     kudos,
     apiKeys: keys,
     collaborations,
+    collaboratorInvitations: collaboratorInvitations.map((invitation) => ({
+      projectTitle: invitation.project.title,
+      collaboratorHandle: invitation.person.handle,
+      status: invitation.status,
+      createdAt: invitation.createdAt,
+    })),
     ideas,
     referrals,
+    referralsReceived: referralsReceived.map((referral) => ({
+      createdAt: referral.createdAt,
+      qualifiedAt: referral.qualifiedAt,
+      otherHandle: referral.referrer.handle,
+    })),
+    formSubmissions: formSubmissions.map((submission) => ({ ...exportedFormSubmission(submission), formName: submission.form.name })),
+    pollVotes: pollVotes.map((vote) => ({
+      pollId: vote.pollId,
+      question: vote.poll.question,
+      options: vote.poll.options,
+      option: vote.option,
+      votedAt: vote.votedAt,
+    })),
+    eventRsvps: eventRsvps.map((rsvp) => ({
+      title: rsvp.event.title,
+      startsAt: rsvp.event.startsAt,
+      createdAt: rsvp.createdAt,
+    })),
+    projectComments: projectComments.map((comment) => ({
+      projectId: comment.project.id,
+      title: comment.project.title,
+      body: comment.body,
+      createdAt: comment.createdAt,
+    })),
+    ideaVotes: ideaVotes.map((vote) => ({
+      ideaTitle: vote.idea.title,
+      value: vote.value,
+      votedAt: vote.votedAt,
+    })),
+    ideaApplications: ideaApplications.map((application) => ({
+      ideaTitle: application.idea.title,
+      message: application.message,
+      status: application.status,
+      createdAt: application.createdAt,
+    })),
+    guidelinesAcknowledged,
+    requisitionUses,
+    hackatimeProjects,
+    shopSaves: shopSaves.map((save) => ({ itemId: save.itemId, itemName: save.item.name, createdAt: save.createdAt })),
+    toolbeltBlocks: toolbeltBlocks.map((block) => ({ handle: block.blocked.handle, createdAt: block.createdAt })),
+    supportTickets: supportTickets.map((ticket) => ({
+      title: ticket.title,
+      text: ticket.text,
+      status: ticket.status,
+      createdAt: ticket.createdAt,
+      messages: ticket.messages.map((message) => ({ authorKind: message.authorKind, text: message.text, createdAt: message.createdAt })),
+    })),
     slackBot,
   };
   const envelope = exportEnvelope(parts, now);

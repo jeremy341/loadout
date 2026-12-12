@@ -1,4 +1,5 @@
-/* Sign-in frame (brief .ulpi/design/workbench-flows.md): no topbar, no sidebar, one centred column and one primary action. Tokens only. */
+/* Sign-in frame (briefs .ulpi/design/workbench-flows.md and focus-loadout-feel.md): no topbar, no sidebar, one centred paper sheet
+   with the helmet mark and wordmark, the title, one lead line and one primary action. Tokens only. */
 .pf.pf-signin { min-height: 100dvh; display: grid; position: relative; }
 
 .pf-signin-main {
@@ -11,15 +12,15 @@
   box-sizing: border-box;
 }
 
-.pf-signin-card { width: 100%; max-width: 440px; display: grid; gap: var(--pf-space-5); justify-items: center; text-align: center; }
-.pf .pf-signin-brand { margin: 0; color: var(--pf-fg); font: 500 var(--pf-text-14)/1 var(--pf-font-ui); }
-.pf-signin-card h1 { margin: 0; color: var(--pf-fg); font: 600 clamp(2rem, 5vw, 2.75rem)/1.05 var(--pf-font-ui); }
-.pf-signin-card .pf-lead { margin: 0; max-width: 48ch; }
+.pf .pf-signin-card { width: 100%; max-width: 480px; box-sizing: border-box; display: grid; gap: var(--pf-space-4); padding: var(--pf-space-5) var(--pf-space-5) var(--pf-space-6); }
+.pf .pf-signin-brand { margin: 0 0 var(--pf-space-2); color: var(--pf-fg); }
+.pf .pf-signin-card .pf-lead { margin: 0; max-width: 48ch; }
 
 .pf .pf-signin-card .pf-form { display: grid; gap: var(--pf-space-4); width: 100%; }
-.pf .pf-signin-card .ui-field { margin: 0; text-align: left; }
+.pf .pf-signin-card .ui-field { margin: 0; }
 .pf .pf-signin-card .ui-btn { width: 100%; }
 
 @media (max-width: 560px) {
   .pf-signin-main { padding: var(--pf-space-6) var(--pf-space-4); place-items: start center; }
+  .pf .pf-signin-card { padding: var(--pf-space-4) var(--pf-space-4) var(--pf-space-5); }
 }

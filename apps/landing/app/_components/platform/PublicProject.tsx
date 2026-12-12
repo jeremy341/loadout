@@ -33,7 +33,7 @@ export async function PublicProject({ id, viewerId, embedded = false }: Readonly
   const project = await db().project.findFirst({
     where: { id, status: { not: "banned" }, owner: { bannedAt: null } },
     select: {
-      id: true, title: true, description: true, track: true, status: true, repoUrl: true, demoUrl: true, createdAt: true,
+      id: true, title: true, description: true, track: true, status: true, repoUrl: true, demoUrl: true, createdAt: true, approvedMinutes: true,
       owner: { select: { id: true, handle: true } },
     },
   });
@@ -51,7 +51,7 @@ export async function PublicProject({ id, viewerId, embedded = false }: Readonly
   const confirmedUsers = users.filter((use) => use.status === "confirmed");
   const { shown: shownUsers, more: moreUsers } = summariseHandles(confirmedUsers);
   const equipped = equippedByOwner.filter((use) => use.project.id === project.id);
-  const hours = projectHours(project.id);
+  const hours = projectHours(project);
   const trackSlug = trackSlugOf(project.track);
   const notice = visitorNotice(project.status);
   const handle = project.owner.handle;

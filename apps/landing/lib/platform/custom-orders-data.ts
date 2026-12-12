@@ -17,29 +17,64 @@ export type CustomOrderActionResult =
 const fail = (code: string, message: string, field?: string): CustomOrderActionResult => ({ ok: false, code, message, ...(field ? { field } : {}) });
 const emptyHours = (): TrackHours => ({ Tools: 0, Systems: 0, Compute: 0, Hardware: 0 });
 
-type ProjectReader = Pick<Prisma.TransactionClient, "project">;
-type RequisitionReader = Pick<Prisma.TransactionClient, "project" | "requisitionUse">;
+type ProjectReader = Pick<Prisma.TransactionClient, "$queryRaw">;
+type RequisitionReader = Pick<Prisma.TransactionClient, "$queryRaw" | "requisitionUse">;
 
+// Approved track hours go to whoever did the work (owner decision, 10 Dec 2026): a journal author is credited the minutes their
+// approved entries kept, and the builder the project's approved minutes less their teammates' share. A solo ship counts exactly
+// as before. The count stays the builder's own approved projects; team projects do not add to a teammate's count.
 async function approvedProgress(client: ProjectReader, personId: string): Promise<{ count: number; hours: TrackHours }> {
-  const rows = await client.project.findMany({
-    where: { ownerId: personId, status: "approved" },
-    select: { track: true, approvedMinutes: true },
-  });
+  const [row] = await client.$queryRaw<{
+    count: bigint | number;
+    toolsMinutes: bigint | number | null;
+    systemsMinutes: bigint | number | null;
+    computeMinutes: bigint | number | null;
+    hardwareMinutes: bigint | number | null;
+  }[]>`
+    WITH "credited" AS (
+      SELECT p."track", p."ownerId" = ${personId} AS "owned",
+        CASE WHEN p."ownerId" = ${personId}
+          THEN GREATEST(p."approvedMinutes" - COALESCE((
+            SELECT SUM(COALESCE(j."keptMinutes", FLOOR(j."hours" * 60 + 0.5))) FROM "JournalEntry" j
+            WHERE j."projectId" = p."id" AND j."status" = 'approved' AND j."authorId" <> ${personId}), 0), 0)
+          ELSE COALESCE((
+            SELECT SUM(COALESCE(j."keptMinutes", FLOOR(j."hours" * 60 + 0.5))) FROM "JournalEntry" j
+            WHERE j."projectId" = p."id" AND j."status" = 'approved' AND j."authorId" = ${personId}), 0)
+        END AS "minutes"
+      FROM "Project" p
+      WHERE p."status" = 'approved' AND (p."ownerId" = ${personId} OR EXISTS (
+        SELECT 1 FROM "JournalEntry" j WHERE j."projectId" = p."id" AND j."status" = 'approved' AND j."authorId" = ${personId}))
+    )
+    SELECT
+      COUNT(*) FILTER (WHERE "owned") AS "count",
+      COALESCE(SUM("minutes") FILTER (WHERE "track" = 'Tools'), 0)::bigint AS "toolsMinutes",
+      COALESCE(SUM("minutes") FILTER (WHERE "track" = 'Systems'), 0)::bigint AS "systemsMinutes",
+      COALESCE(SUM("minutes") FILTER (WHERE "track" = 'Compute'), 0)::bigint AS "computeMinutes",
+      COALESCE(SUM("minutes") FILTER (WHERE "track" = 'Hardware'), 0)::bigint AS "hardwareMinutes"
+    FROM "credited"
+  `;
   const hours = emptyHours();
-  for (const row of rows) {
-    if (TRACKS.includes(row.track as Track)) hours[row.track as Track] += Math.max(0, row.approvedMinutes) / 60;
-  }
-  return { count: rows.length, hours };
+  if (!row) return { count: 0, hours };
+  hours.Tools = Number(row.toolsMinutes ?? 0) / 60;
+  hours.Systems = Number(row.systemsMinutes ?? 0) / 60;
+  hours.Compute = Number(row.computeMinutes ?? 0) / 60;
+  hours.Hardware = Number(row.hardwareMinutes ?? 0) / 60;
+  return { count: Number(row.count), hours };
 }
 
 async function availableRequisitionsFor(client: RequisitionReader, personId: string): Promise<RequisitionCounts> {
   const progress = await approvedProgress(client, personId);
   // An accepted Custom Order writes a RequisitionUse row (no ShopOrder), so shop checkout and Custom Orders share one count.
-  const uses = await client.requisitionUse.findMany({
+  const uses = await client.requisitionUse.groupBy({
+    by: ["track"],
     where: { personId, OR: [{ orderId: null }, { order: { status: { not: "cancelled" } } }] },
-    select: { track: true },
+    _count: { _all: true },
   });
-  const used = uses.flatMap((row) => TRACKS.includes(row.track as Track) ? [{ track: row.track as Track }] : []);
+  const used = emptyHours();
+  for (const row of uses) {
+    const track = TRACKS.find((candidate) => candidate === row.track);
+    if (track) used[track] = row._count._all;
+  }
   return requisitionsAvailable(requisitionsEarned(progress.hours), used);
 }
 
@@ -379,7 +414,12 @@ function acceptanceTx(tx: Prisma.TransactionClient, personId: string): AcceptCus
 
 export async function acceptCustomOrder(input: { orderId: string; personId: string; quoteId: string; useRequisition: boolean }, env: Record<string, string | undefined> = process.env): Promise<CustomOrderActionResult> {
   if (!customOrdersEnabled(env)) return fail("feature_off", "Custom Orders are paused while the feature flag is off.");
-  const result = await db().$transaction((tx) => acceptCustomOrderQuote(acceptanceTx(tx, input.personId), input), { timeout: 15_000 });
+  // Null when the account is missing or banned: the transaction then writes nothing.
+  const result = await db().$transaction(async (tx) => {
+    if (!(await lockPerson(tx, input.personId))) return null;
+    return acceptCustomOrderQuote(acceptanceTx(tx, input.personId), input);
+  }, { timeout: 15_000 });
+  if (!result) return fail("account_unavailable", "This account cannot accept a Custom Order right now.");
   if (result.ok && !result.alreadyAccepted) {
     await notifyBuilder(input.personId, input.orderId, "Custom Order accepted", `${result.totalOre.toLocaleString("en-US")} Ore was debited from your confirmed balance.`);
     return { ok: true, id: input.orderId, totalOre: result.totalOre, alreadyAccepted: false };

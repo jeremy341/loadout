@@ -2,24 +2,45 @@ import Link from "next/link";
 import { db } from "@/lib/platform/db";
 import { operationStatus } from "@/lib/reviewer/program-operations";
 import { requirePage } from "@/reviewer-dash/lib/guard";
-import { ActionButton, Badge, Callout, Card, CardHeader, Details, EmptyRow, EmptyState, Field, Input, Mono, PageHeader, Table } from "@/reviewer-dash/app/_ui/ui";
+import { ActionButton, Badge, Callout, Card, CardHeader, Details, EmptyRow, EmptyState, Field, Input, Mono, PageHeader, Pagination, Table } from "@/reviewer-dash/app/_ui/ui";
 import { controlOperation, createOperation } from "./actions";
 
 const dateTime = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
 const AUDIT_LIMIT = 12;
+const PAGE_SIZE = 25;
 const tone = { Scheduled: "info", Active: "success", Paused: "warning", Ended: "neutral" } as const;
 
 export default async function OperationsPage({ searchParams }: {
-  searchParams: Promise<{ slug?: string; ok?: string; error?: string }>;
+  searchParams: Promise<{ slug?: string; page?: string; ok?: string; error?: string }>;
 }) {
   await requirePage("owner");
   const query = await searchParams;
-  const operations = await db().programOperation.findMany({ orderBy: [{ startsAt: "desc" }, { slug: "asc" }] });
   const now = new Date();
+  const [total, active] = await Promise.all([
+    db().programOperation.count(),
+    db().programOperation.findFirst({
+      where: {
+        endsAt: { gt: now },
+        endedAt: null,
+        OR: [{ pausedAt: { not: null } }, { startsAt: { lte: now } }],
+      },
+      orderBy: [{ startsAt: "desc" }, { slug: "asc" }],
+    }),
+  ]);
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const page = Math.min(Math.max(parseInt(query.page ?? "1", 10) || 1, 1), totalPages);
+  const start = (page - 1) * PAGE_SIZE;
+  const [operations, requested] = await Promise.all([
+    db().programOperation.findMany({
+      skip: start,
+      take: PAGE_SIZE,
+      orderBy: [{ startsAt: "desc" }, { slug: "asc" }],
+    }),
+    query.slug ? db().programOperation.findUnique({ where: { slug: query.slug } }) : Promise.resolve(null),
+  ]);
   // With no ?slug, open the one in progress (Active or Paused) rather than the latest to start, which may be a future one.
-  const selected = operations.find((operation) => operation.slug === query.slug)
-    ?? operations.find((operation) => ["Active", "Paused"].includes(operationStatus(operation, now)))
-    ?? operations[0];
+  const selected = requested ?? active ?? operations[0];
+  const hrefFor = (nextPage: number) => `/operations?page=${nextPage}${selected ? `&slug=${encodeURIComponent(selected.slug)}` : ""}`;
   const audit = selected ? await db().auditEvent.findMany({
     where: { targetType: "operation", targetId: selected.id },
     orderBy: { createdAt: "desc" },
@@ -39,30 +60,36 @@ export default async function OperationsPage({ searchParams }: {
       {query.ok ? <Callout tone="success">{query.ok}</Callout> : null}
       {operations.length ? (
         <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
-          <Card padding="flush">
-            <CardHeader title="Operation schedule" count={operations.length} />
-            <ul aria-label="Operations">
-              {operations.map((operation) => {
-                const state = operationStatus(operation, now);
-                const current = operation.id === selected?.id;
-                return (
-                  <li key={operation.id} className="border-b border-[var(--border)] last:border-b-0">
-                    <Link
-                      href={`/operations?slug=${encodeURIComponent(operation.slug)}`}
-                      aria-current={current ? "page" : undefined}
-                      className="flex flex-col gap-1 px-4 py-3 hover:bg-[var(--surface-hover)] aria-[current=page]:bg-[var(--surface-hover)] aria-[current=page]:shadow-[inset_3px_0_0_var(--primary)]"
-                    >
-                      <span className="flex items-center justify-between gap-3">
-                        <span className="min-w-0 truncate font-bold">{operation.name}</span>
-                        <Badge tone={tone[state]}>{state}</Badge>
-                      </span>
-                      <span className="hc-muted text-xs">{dateTime.format(operation.startsAt)} to {dateTime.format(operation.endedAt ?? operation.endsAt)} UTC</span>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          </Card>
+          <div className="flex min-w-0 flex-col gap-3">
+            <Card padding="flush">
+              <CardHeader title="Operation schedule" count={total} />
+              <ul aria-label="Operations">
+                {operations.map((operation) => {
+                  const state = operationStatus(operation, now);
+                  const current = operation.id === selected?.id;
+                  return (
+                    <li key={operation.id} className="border-b border-[var(--border)] last:border-b-0">
+                      <Link
+                        href={`/operations?page=${page}&slug=${encodeURIComponent(operation.slug)}`}
+                        aria-current={current ? "page" : undefined}
+                        className="flex flex-col gap-1 px-4 py-3 hover:bg-[var(--surface-hover)] aria-[current=page]:bg-[var(--surface-hover)] aria-[current=page]:shadow-[inset_3px_0_0_var(--primary)]"
+                      >
+                        <span className="flex items-center justify-between gap-3">
+                          <span className="min-w-0 truncate font-bold">{operation.name}</span>
+                          <Badge tone={tone[state]}>{state}</Badge>
+                        </span>
+                        <span className="hc-muted text-xs">{dateTime.format(operation.startsAt)} to {dateTime.format(operation.endedAt ?? operation.endsAt)} UTC</span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </Card>
+            {total > 0 ? (
+              <p className="hc-caption text-sm">Showing {start + 1} to {Math.min(start + PAGE_SIZE, total)} of {total}</p>
+            ) : null}
+            {totalPages > 1 ? <Pagination page={page} totalPages={totalPages} hrefFor={hrefFor} /> : null}
+          </div>
           {selected && status ? (
             <div className="flex min-w-0 flex-col gap-5">
               <Card>

@@ -1,13 +1,22 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { addJournalEntryViaPage, createProjectViaWizard, openProjectTab, openShipPage, saveProjectSettings, SHIP_ATTESTATION } from "./new-project-helper";
+import { removeOwnedTestProjects } from "./test-data";
 
 // The journal on the project page (plans/proposals/platform-gap-analysis.md A4). The builder test account opens without sign-in
 // locally. Each test makes its own draft project through the creation wizard and deletes it through the UI at the end.
 const STAFF_MODE = process.env.LOADOUT_E2E_STAFF === "true";
 const AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+const createdTestProjects: string[] = [];
+
+test.afterEach(async () => {
+  const titles = [...createdTestProjects];
+  await removeOwnedTestProjects(titles);
+  createdTestProjects.length = 0;
+});
 
 async function createProject(page: Page, name: string) {
+  createdTestProjects.push(name);
   await createProjectViaWizard(page, name);
 }
 
@@ -127,8 +136,7 @@ test("a builder adds a journal entry, sees the hours, is told off for a bad quar
 test("a submitted or approved project shows its journal locked", async ({ page }) => {
   test.skip(STAFF_MODE, "participant pages are checked in builder mode");
   await page.goto("/dashboard/projects/seed-cable-tidy");
-  const missing = (await page.getByRole("heading", { level: 1, name: "Cable Tidy" }).count()) === 0;
-  test.skip(missing, "needs the seeded approved project Cable Tidy");
+  await expect(page.getByRole("heading", { level: 1, name: "Cable Tidy" })).toBeVisible({ timeout: 30000 });
   await expect(page.locator(".ui-callout", { hasText: "its journal is locked" })).toBeVisible();
   await expect(page.getByRole("button", { name: "New journal entry" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "New journal entry" })).toHaveCount(0);
@@ -139,7 +147,7 @@ test("a logging project lists its entries newest first", async ({ page }) => {
   test.skip(STAFF_MODE, "participant pages are checked in builder mode");
   await page.goto("/dashboard/projects/seed-mini-router");
   const entries = page.getByTestId("journal-entry");
-  test.skip((await entries.count()) < 2, "needs the seeded sample journal entries");
+  await expect(entries).toHaveCount(2);
   await expect(entries.first().getByRole("heading", { level: 3 })).toHaveText(/routing table/i);
 });
 

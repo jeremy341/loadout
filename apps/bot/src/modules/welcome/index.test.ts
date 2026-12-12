@@ -103,7 +103,7 @@ describe("welcome direct message", () => {
     const h = harness();
     const welcome = createWelcome(h.deps);
     await welcome.onJoin(join(MEMBER_ID, HELP_CHANNEL));
-    await welcome.onJoin({ type: "member_joined_channel", channel: WELCOME_CHANNEL });
+    await welcome.onJoin({ channel: WELCOME_CHANNEL });
     expect(h.dms).toEqual([]);
     expect(h.lookups).toEqual([]);
   });

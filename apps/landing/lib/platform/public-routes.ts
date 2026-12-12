@@ -34,12 +34,10 @@ export const PUBLIC_ROUTES: readonly RouteRule[] = Object.freeze([
   // Static API documentation: no data about anyone, no script, no key needed.
   { method: "GET", pattern: "/api/v1/docs" },
   { method: "GET", pattern: "/api/v1/openapi.yaml" },
-  // The cron endpoints (lib/platform/jobs, lib/platform/fraud). No session and no service key: each handler
+  // The cron endpoint (lib/platform/jobs). No session and no service key: each handler
   // answers only a Bearer CRON_SECRET request and 403s when the env is unset (fail closed), so the route layer
   // stays public the way the OAuth endpoints do. One entry per route file, like the bot list below.
   { method: "*", pattern: "/api/cron/:job" },
-  { method: "*", pattern: "/api/cron/fraud-precheck" },
-  { method: "*", pattern: "/api/cron/fraud-robert-sync" },
   // Signed fraud-outcome webhook. No session: the handler verifies an HMAC shared secret and answers 503 while it is unset.
   { method: "POST", pattern: "/api/fraud-outcome" },
   // Signed code host webhook (GitHub's scheme, app/api/code-host). No session: the handler checks the HMAC over the raw body and
@@ -160,8 +158,8 @@ function dynamicScore(pattern: string): number {
 }
 
 // The most specific rule that names this path (for example "/api/internal/bot/tickets/:id"), or null. Safe to store or log:
-// it is one of our own strings, never the caller's text. A static rule beats a dynamic one: /api/cron/fraud-precheck reports
-// itself rather than /api/cron/:job, and /api/internal/bot/tickets/open rather than /api/internal/bot/tickets/:id.
+// it is one of our own strings, never the caller's text. A static rule beats a dynamic one: /api/v1/docs reports
+// itself rather than /api/v1/*, and /api/internal/bot/tickets/open rather than /api/internal/bot/tickets/:id.
 export function routePatternOf(path: string): string | null {
   const p = normalizePath(path);
   const matched = [...SERVICE_ROUTES, ...PUBLIC_ROUTES, ...API_KEY_ROUTES, ...SESSION_ROUTES].filter((r) => matches(r.pattern, p));

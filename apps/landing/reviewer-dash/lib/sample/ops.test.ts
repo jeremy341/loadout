@@ -2,6 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { buyerDetailsByUserId, getShopOrder, listShopOrders, opsStore, shopOrderStatusCounts, type ShopOrderRow } from "./ops";
 import { BUYER_COUNTRY } from "./ops-data";
 
+const testEnv: Record<string, string | undefined> = process.env;
+
 function seed(): ShopOrderRow {
   const row: ShopOrderRow = {
     id: 9_900_001,
@@ -106,9 +108,9 @@ describe("listShopOrders buyer privacy", () => {
 });
 
 test("production does not return fixture orders or recipient placeholders", async () => {
-  const previousNode = process.env.NODE_ENV;
+  const previousNode = testEnv.NODE_ENV;
   const previousSamples = process.env.LOADOUT_REVIEWER_SAMPLES;
-  process.env.NODE_ENV = "production";
+  testEnv.NODE_ENV = "production";
   delete process.env.LOADOUT_REVIEWER_SAMPLES;
   try {
     const sampleId = opsStore.orders.keys().next().value as number;
@@ -117,8 +119,8 @@ test("production does not return fixture orders or recipient placeholders", asyn
     expect(await buyerDetailsByUserId(["u-sample"])).toEqual(new Map());
     expect((await shopOrderStatusCounts()).all).toBe(0);
   } finally {
-    if (previousNode === undefined) delete process.env.NODE_ENV;
-    else process.env.NODE_ENV = previousNode;
+    if (previousNode === undefined) delete testEnv.NODE_ENV;
+    else testEnv.NODE_ENV = previousNode;
     if (previousSamples === undefined) delete process.env.LOADOUT_REVIEWER_SAMPLES;
     else process.env.LOADOUT_REVIEWER_SAMPLES = previousSamples;
   }

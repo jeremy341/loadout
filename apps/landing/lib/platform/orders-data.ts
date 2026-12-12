@@ -5,13 +5,13 @@
 //   listOrdersFor(personId) / orderForPerson(personId, id)               the buyer's rows; tracking is on each shipped row
 //   isActivePerson(personId)                                             false for a missing or banned person
 //
-// Staff transitions. Each one runs in one transaction, locks the order row, checks the claim and the own-order rule, moves the status
+// Staff transitions. Each one runs in one transaction, locks the order row, checks the claim and the role-aware own-order rule, moves the status
 // with a compare-and-set (updateMany where status = the status it read), and writes one audit row inside the same transaction.
 //   resolveOrderId(ref)                                                  "LO-1101" (any case) or the row id -> { id, number } | null
 //   packOrder(orderId, fulfillerId, { supplier?, costCents })            placed -> packed; the open claim holder only; not while flagged
 //   shipOrder(orderId, fulfillerId, { trackingNumber, carrier?, supplier?, costCents? })
-//                                                                        packed -> shipped; the claim holder only; settles the payout
-//   grantOrder(orderId, fulfillerId, { grantRef, costCents? })           placed -> delivered in one step; settles the grant payout
+//                                                                        packed -> shipped; claim holder only; no self-payout
+//   grantOrder(orderId, fulfillerId, { grantRef, costCents? })           placed -> delivered in one step; no self-payout
 //   advanceOrder(orderId, actorId, "delivered")                          owner: shipped -> delivered. Other steps have their own functions.
 //   cancelOrderAsStaff(orderId, actorId, expectedStatus)                 owner: placed or packed -> cancelled; restocks; refunds through the ledger
 //   flagOrder / clearOrderFlag                                           over-budget flag, kept as order status events
@@ -56,6 +56,8 @@ import {
   FLAG_STATUS,
   fulfilmentPayoutOre,
   GRANT_CARRIER,
+  canFulfilOwnOrder,
+  canReceiveFulfilmentPayout,
   isFlaggedFromEvents,
   itemCountOf,
   mergeRequestLines,
@@ -264,12 +266,12 @@ export async function resolveOrderId(ref: string): Promise<{ id: string; number:
 }
 
 // Owner: shipped -> delivered. Packing and shipping have their own functions, because they check the claim and record the shipment.
-export async function advanceOrder(orderId: string, actorId: string, next: OrderStatus): Promise<Result> {
+export async function advanceOrder(orderId: string, actorId: string, next: OrderStatus, isOwner: boolean): Promise<Result> {
   if (next !== "delivered") return no("use_action", "Pack and ship orders with their own actions, so the claim and the tracking are recorded.");
   return db().$transaction(async (tx): Promise<Result> => {
     const order = await lockedOrder(tx, orderId);
     if (!order) return no("not_found", "That order does not exist.");
-    if (order.personId === actorId) return no("own_order", OWN_ORDER_MESSAGE);
+    if (!canFulfilOwnOrder(actorId, order.personId, isOwner)) return no("own_order", OWN_ORDER_MESSAGE);
     const verdict = checkAdvance(order.status, next);
     if (!verdict.ok) return no("wrong_status", verdict.message);
 
@@ -296,6 +298,7 @@ export async function packOrder(
   orderId: string,
   fulfillerId: string,
   input: { supplier?: unknown; costCents: unknown },
+  isOwner: boolean,
 ): Promise<Result> {
   const cost = checkCostCents(input.costCents);
   if (!cost.ok) return no("cost_required", cost.message);
@@ -306,7 +309,7 @@ export async function packOrder(
   return db().$transaction(async (tx): Promise<Result> => {
     const order = await lockedOrder(tx, orderId);
     if (!order) return no("not_found", "That order does not exist.");
-    if (order.personId === fulfillerId) return no("own_order", OWN_ORDER_MESSAGE);
+    if (!canFulfilOwnOrder(fulfillerId, order.personId, isOwner)) return no("own_order", OWN_ORDER_MESSAGE);
     if (!(await hasOpenClaim(tx, orderId, fulfillerId))) return no("not_claimer", "Only the fulfiller who claimed this order can pack it.");
     const events = await tx.orderStatusEvent.findMany({ where: { orderId, status: { in: [FLAG_STATUS, FLAG_CLEARED_STATUS] } }, select: { status: true, at: true } });
     if (isFlaggedFromEvents(events)) return no("flagged", "This order is flagged over budget. An owner must clear the flag before it is packed.");
@@ -333,12 +336,14 @@ export async function packOrder(
   });
 }
 
-// Packed -> shipped. The claim holder records the tracking number (required), the carrier and the supplier, and is paid the shipment
-// payout (2 Ore per item) in the same transaction. The compare-and-set on the status stops a double ship from paying twice.
+// Packed -> shipped. The claim holder records the tracking number (required), the carrier and the supplier. Eligible fulfillers get
+// the shipment payout (2 Ore per item) in the same transaction; nobody is paid for fulfilling their own order. The compare-and-set
+// on the status stops a double ship from paying twice.
 export async function shipOrder(
   orderId: string,
   actorId: string,
   input: { trackingNumber: unknown; carrier?: unknown; supplier?: unknown; costCents?: unknown },
+  isOwner: boolean,
 ): Promise<Result> {
   const checked = checkShipment(input);
   if (!checked.ok) return no("bad_shipment", checked.message);
@@ -347,9 +352,13 @@ export async function shipOrder(
   if (!cost.ok) return no("bad_cost", cost.message);
 
   return db().$transaction(async (tx): Promise<Result> => {
+    // The payout row below locks the fulfiller's Person row through its foreign key. Taking that lock before the order's keeps
+    // the Person-then-row order every other path uses, so a team verdict holding the fulfiller and a staff cancel holding the
+    // buyer cannot wait on this transaction in a cycle.
+    await lockPerson(tx, actorId);
     const order = await lockedOrder(tx, orderId);
     if (!order) return no("not_found", "That order does not exist.");
-    if (order.personId === actorId) return no("own_order", OWN_ORDER_MESSAGE);
+    if (!canFulfilOwnOrder(actorId, order.personId, isOwner)) return no("own_order", OWN_ORDER_MESSAGE);
     if (!(await hasOpenClaim(tx, orderId, actorId))) return no("not_claimer", "Only the fulfiller who claimed this order can ship it.");
     const verdict = checkAdvance(order.status, "shipped");
     if (!verdict.ok) return no("wrong_status", verdict.message);
@@ -371,7 +380,7 @@ export async function shipOrder(
     await closeClaim(tx, orderId, actorId, now);
 
     const items = itemCountOf(order.lines);
-    const payout = fulfilmentPayoutOre({ items, grant: false });
+    const payout = canReceiveFulfilmentPayout(actorId, order.personId) ? fulfilmentPayoutOre({ items, grant: false }) : 0;
     if (payout > 0) await appendLedger(tx, actorId, { amountOre: payout, kind: "fulfilment_payout", reason: `Shipped ${order.number}, ${items} item${items === 1 ? "" : "s"}` });
 
     await recordAudit(tx, {
@@ -387,12 +396,13 @@ export async function shipOrder(
   });
 }
 
-// A grant skips the item pipeline: placed -> delivered in one step, with the grant reference and the 1 Ore grant payout. The claim
-// holder sends it, the same as a shipment.
+// A grant skips the item pipeline: placed -> delivered in one step, with the grant reference and the 1 Ore payout when the fulfiller
+// is not the buyer. The claim holder sends it, the same as a shipment.
 export async function grantOrder(
   orderId: string,
   fulfillerId: string,
   input: { grantRef: unknown; costCents?: unknown },
+  isOwner: boolean,
 ): Promise<Result> {
   const ref = checkGrantRef(input.grantRef);
   if (!ref.ok) return no("ref_required", ref.message);
@@ -400,9 +410,11 @@ export async function grantOrder(
   if (!cost.ok) return no("bad_cost", cost.message);
 
   return db().$transaction(async (tx): Promise<Result> => {
+    // The fulfiller's Person row before the order's, as shipOrder: the payout row locks it through its foreign key.
+    await lockPerson(tx, fulfillerId);
     const order = await lockedOrder(tx, orderId);
     if (!order) return no("not_found", "That order does not exist.");
-    if (order.personId === fulfillerId) return no("own_order", OWN_ORDER_MESSAGE);
+    if (!canFulfilOwnOrder(fulfillerId, order.personId, isOwner)) return no("own_order", OWN_ORDER_MESSAGE);
     if (!(await hasOpenClaim(tx, orderId, fulfillerId))) return no("not_claimer", "Only the fulfiller who claimed this order can send the grant.");
     if (order.status !== "placed") return no("wrong_status", "Only a new or claimed order can be sent as a grant.");
 
@@ -416,8 +428,8 @@ export async function grantOrder(
     await tx.orderStatusEvent.create({ data: { orderId, status: "delivered", actorId: fulfillerId, at: now } });
     await closeClaim(tx, orderId, fulfillerId, now);
 
-    const payout = fulfilmentPayoutOre({ items: 0, grant: true });
-    await appendLedger(tx, fulfillerId, { amountOre: payout, kind: "fulfilment_payout", reason: `Grant for ${order.number}` });
+    const payout = canReceiveFulfilmentPayout(fulfillerId, order.personId) ? fulfilmentPayoutOre({ items: 0, grant: true }) : 0;
+    if (payout > 0) await appendLedger(tx, fulfillerId, { amountOre: payout, kind: "fulfilment_payout", reason: `Grant for ${order.number}` });
 
     await recordAudit(tx, {
       actorId: fulfillerId,

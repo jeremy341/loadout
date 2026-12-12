@@ -3,6 +3,8 @@ import { db } from "@/lib/platform/db";
 import { resolvePersonAccess } from "@/lib/reviewer/access";
 import { persistTeamRoleChange, readTeamRoleTarget, undoPersistedTeamRoleChange } from "./people-data";
 
+const testEnv: Record<string, string | undefined> = process.env;
+
 const RUN = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 let personId = "";
 
@@ -14,13 +16,13 @@ async function setRoles(roles: string[]): Promise<void> {
 }
 
 test("production does not seed staff fixtures unless the sample flag is explicit", async () => {
-  const oldNodeEnv = process.env.NODE_ENV;
+  const oldNodeEnv = testEnv.NODE_ENV;
   const oldSampleFlag = process.env.LOADOUT_SAMPLE_STAFF;
   const globalStore = globalThis as unknown as Record<string, unknown>;
   const storeKey = "__loadoutReviewerPeopleStore";
   const previousStore = globalStore[storeKey];
   try {
-    process.env.NODE_ENV = "production";
+    testEnv.NODE_ENV = "production";
     delete process.env.LOADOUT_SAMPLE_STAFF;
     delete globalStore[storeKey];
     const productionPeople = await import(`./people-data.ts?prod-off=${RUN}`);
@@ -40,8 +42,8 @@ test("production does not seed staff fixtures unless the sample flag is explicit
   } finally {
     if (previousStore === undefined) delete globalStore[storeKey];
     else globalStore[storeKey] = previousStore;
-    if (oldNodeEnv === undefined) delete process.env.NODE_ENV;
-    else process.env.NODE_ENV = oldNodeEnv;
+    if (oldNodeEnv === undefined) delete testEnv.NODE_ENV;
+    else testEnv.NODE_ENV = oldNodeEnv;
     if (oldSampleFlag === undefined) delete process.env.LOADOUT_SAMPLE_STAFF;
     else process.env.LOADOUT_SAMPLE_STAFF = oldSampleFlag;
   }
@@ -72,7 +74,7 @@ describe.skipIf(!process.env.DATABASE_URL)("persistTeamRoleChange", () => {
   test("reads its before-image inside the transaction and audits the committed delta", async () => {
     const result = await persistTeamRoleChange({
       personKey: personId,
-      update: (roles) => roles.filter((role) => role !== "review"),
+      update: (roles: readonly string[]) => roles.filter((role) => role !== "review"),
       actorId: personId,
       reason: "Removed from the review team.",
     });
@@ -114,7 +116,7 @@ describe.skipIf(!process.env.DATABASE_URL)("persistTeamRoleChange", () => {
   test("undo restores the DB before-image once and audits the actual current state", async () => {
     const changed = await persistTeamRoleChange({
       personKey: personId,
-      update: (roles) => roles.filter((role) => role !== "review"),
+      update: (roles: readonly string[]) => roles.filter((role) => role !== "review"),
       actorId: personId,
       reason: "Removed from the review team.",
     });
@@ -159,7 +161,7 @@ describe.skipIf(!process.env.DATABASE_URL)("persistTeamRoleChange", () => {
     const workerTwo = await import(`./people-data.ts?worker-two=${RUN}`);
     await workerOne.persistTeamRoleChange({
       personKey: personId,
-      update: (roles) => roles.filter((role) => role !== "review"),
+      update: (roles: readonly string[]) => roles.filter((role) => role !== "review"),
       actorId: personId,
       reason: "Revoked reviewer permissions.",
     });
@@ -179,7 +181,7 @@ describe.skipIf(!process.env.DATABASE_URL)("persistTeamRoleChange", () => {
     });
     const remove = persistTeamRoleChange({
       personKey: personId,
-      update: (roles) => roles.filter((role) => role !== "review"),
+      update: (roles: readonly string[]) => roles.filter((role) => role !== "review"),
       actorId: personId,
       reason: "Removed reviewer permissions.",
     });

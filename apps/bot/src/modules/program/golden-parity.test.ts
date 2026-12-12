@@ -25,11 +25,18 @@ async function publicFacts() {
   return extractFacts(createFakeDocsFromMarkdown(pages));
 }
 
+// A golden sample that is missing from the fixture fails the test, instead of comparing against undefined.
+function sample(key: string): string {
+  const value = expected.individualSamples[key];
+  if (value === undefined) throw new Error(`golden sample is missing: ${key}`);
+  return value;
+}
+
 test("archived calculator fixture scope and exposed formatting examples remain stable", () => {
   expect(expected.legacyCalculatorEntryCount).toBe(631);
-  expect(formatNumber(0)).toBe(expected.individualSamples["fmtHours 0"]);
-  expect(formatNumber(1.25)).toBe(expected.individualSamples["fmtHours 1.25"]);
-  expect(formatNumber(1234.5678)).toBe(expected.individualSamples["fmtHours 1234.5678"]);
+  expect(formatNumber(0)).toBe(sample("fmtHours 0"));
+  expect(formatNumber(1.25)).toBe(sample("fmtHours 1.25"));
+  expect(formatNumber(1234.5678)).toBe(sample("fmtHours 1234.5678"));
 });
 
 test("published Docs drive calculator outputs and the expected unavailable facts", async () => {

@@ -14,8 +14,7 @@ export function isGrantOrder(order: GrantShaped): boolean {
 }
 
 // A grant is sent from Claimed by the fulfiller who claimed it. The own-order rule is checked
-// again here: an owner who reassigned a grant for their own order to themselves must not be
-// able to send it.
+// again here: only an owner may send a grant for their own order.
 export function canSendGrant(
   order: GrantShaped & OrderOwnership & { status: string },
   viewer: FulfillmentViewer,

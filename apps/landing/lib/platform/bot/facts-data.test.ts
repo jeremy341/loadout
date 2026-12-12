@@ -10,7 +10,7 @@ let audits: Array<Record<string, unknown>> = [];
 let nextId = 1;
 
 const client = {
-  $transaction: async (fn: (tx: typeof client) => Promise<unknown>) => fn(client),
+  $transaction: async (fn: (tx: unknown) => Promise<unknown>) => fn(client),
   $executeRaw: (_strings: TemplateStringsArray, ...values: unknown[]) => {
     calls.push(`lock:${String(values[0])}`);
     return Promise.resolve(0);

@@ -7,7 +7,7 @@
 .pf .pf-projects-card .pf-project-body > .pf-sp-tags { display: flex; flex-wrap: wrap; gap: 4px; }
 .pf .pf-projects-title { display: flex; align-items: center; gap: 8px; }
 .pf .pf-projects-card .pf-project-body > .pf-projects-title { display: flex; }
-/* One line: the hours foot never wraps; a very narrow card trims it instead. */
+/* One line where it fits; a narrow card or enlarged text wraps it, never trims it. */
 .pf .pf-sp-foot,
-.pf .pf-projects-foot > span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 500 var(--pf-text-14) var(--pf-font-ui); text-transform: none; }
+.pf .pf-projects-foot > span { display: block; overflow-wrap: anywhere; font: 500 var(--pf-text-14) var(--pf-font-ui); text-transform: none; }
 .pf .pf-sp-foot { color: var(--pf-mut); }

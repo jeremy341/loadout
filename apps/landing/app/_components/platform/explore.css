@@ -29,6 +29,8 @@
 .pf .pf-explore-media { position: relative; }
 /* The box the notebook cover fills. */
 .pf .pf-explore-cover { position: relative; display: block; height: 132px; }
+/* On a phone a lower cover keeps the feed readable: the sticker and letter still fit (the letter only drops under 80px). */
+@media (max-width: 560px) { .pf .pf-explore-cover { height: 96px; } }
 /* top left: the track name (the cover's letter sits bottom left); top right: the kudos heart and count; bottom right: the Save star */
 .pf .pf-explore-kudos, .pf .pf-explore-star { position: absolute; z-index: var(--pf-z-base); display: inline-flex; background: color-mix(in srgb, var(--pf-bg) 82%, transparent); }
 .pf .pf-explore-kudos { right: var(--pf-space-1); top: var(--pf-space-1); }
@@ -41,8 +43,7 @@
 }
 .pf .pf-explore-track .pf-swatch { width: 12px; height: 12px; }
 .pf .pf-explore-card-body { display: flex; flex-direction: column; gap: var(--pf-space-2); flex: 1; min-width: 0; padding: var(--pf-space-4) var(--pf-space-4) var(--pf-space-3); }
-/* Ligatures off: the pixel face joins "fi" into a shape that reads as a capital F. */
-.pf .pf-explore-card-title.pf-z-heading { display: flex; align-items: baseline; justify-content: space-between; gap: var(--pf-space-2); margin: 0; min-width: 0; font-variant-ligatures: none; }
+.pf .pf-explore-card-title.pf-z-heading { display: flex; align-items: baseline; justify-content: space-between; gap: var(--pf-space-2); margin: 0; min-width: 0; }
 /* the title link covers the whole card; the controls above it have z-index 1 */
 .pf .pf-explore-card-link { display: -webkit-box; flex: 1; min-width: 0; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; color: var(--pf-paper-title); text-decoration: none; }
 .pf .pf-explore-card-link::after { content: ""; position: absolute; inset: 0; }

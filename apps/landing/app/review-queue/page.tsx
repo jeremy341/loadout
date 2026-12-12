@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { CoreBox } from "@/app/_components/platform/CoreBox";
 import { PlatformPlain } from "@/app/_components/platform/PlatformNotice";
 import { PlatformShell } from "@/components/shell/PlatformShell";
 import { PlatformThemeToggle } from "@/app/_components/platform/PlatformThemeToggle";
 import { AccessibilityTab } from "@/app/_components/Accessibility";
 import { docsViewer } from "@/app/docs/docs-viewer";
+import { coreForPerson } from "@/lib/platform/core-box-data";
 import { ledgerBalances } from "@/lib/platform/ledger-data";
 import { getOwnProfile } from "@/lib/platform/profile-data";
 import { ReviewQueue } from "./ReviewQueue";
@@ -49,9 +51,9 @@ export default async function ReviewQueuePage({
       </PlatformPlain>
     );
   }
-  const [{ confirmed, pending }, profile] = await Promise.all([ledgerBalances(viewer.id), getOwnProfile(viewer.id)]);
+  const [{ confirmed, pending }, profile, core] = await Promise.all([ledgerBalances(viewer.id), getOwnProfile(viewer.id), coreForPerson(viewer.id)]);
   return (
-    <PlatformShell ore={confirmed} orePending={pending} handle={profile?.handle ?? null} avatar={profile?.avatar?.url ?? null}>
+    <PlatformShell ore={confirmed} orePending={pending} handle={profile?.handle ?? null} avatar={profile?.avatar?.url ?? null} core={<CoreBox core={core} />}>
       {content}
     </PlatformShell>
   );

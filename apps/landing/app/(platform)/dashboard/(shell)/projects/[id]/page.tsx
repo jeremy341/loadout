@@ -13,6 +13,7 @@ import { ProjectJournal } from "@/app/_components/platform/ProjectJournal";
 import { PinSetting } from "@/app/_components/platform/ProjectVisibilityControls";
 import { ProjectTabLink, ProjectTabs, type ProjectTabItem } from "@/app/_components/platform/ProjectTabs";
 import { ProjectCover } from "@/app/_components/platform/ProjectCover";
+import { ProjectLoadout } from "@/app/_components/platform/ProjectLoadout";
 import { ProjectSettingsForm } from "@/app/_components/platform/ProjectSettingsForm";
 import { Button } from "@/components/ui/Button";
 import { Panel } from "@/components/ui/Panel";
@@ -36,6 +37,7 @@ import { uploadsEnabled } from "@/lib/platform/uploads";
 import { listUsersOfTool, listUsesForProject, usedByCounts } from "@/lib/platform/profile-data";
 import { normalizeStatus } from "@/lib/platform/profile";
 import { discountForHours, formatDiscount, hoursToNextLevel, LEVEL_CAP, levelForHours, projectHours } from "@/lib/platform/progress";
+import { trackProgressForPerson } from "@/lib/platform/progress-data";
 import { dueHint } from "@/lib/platform/project-page";
 import { listCollaborators } from "@/lib/platform/collaborators-data";
 import { parseProjectTab, projectTabHref, shipChecksLeft, shipChecksLine, type ProjectTabKey } from "@/lib/platform/project-tabs";
@@ -69,10 +71,12 @@ export default async function ProjectPage({
   const project = await db().project.findFirst({ where: { id, ownerId: viewer.id }, include: { owner: { select: { handle: true } } } });
   if (!project) notFound();
 
-  const hours = projectHours(project.id);
-  const trackLevel = levelForHours(hours.approved);
-  const hoursToNextTrackLevel = hoursToNextLevel(hours.approved);
-  const trackDiscount = formatDiscount(discountForHours(hours.approved));
+  const hours = projectHours(project);
+  // A level belongs to the whole track, so it counts the approved hours of all the builder's projects on it.
+  const trackHours = (await trackProgressForPerson(viewer.id)).find((row) => row.track === project.track)?.approved ?? 0;
+  const trackLevel = levelForHours(trackHours);
+  const hoursToNextTrackLevel = hoursToNextLevel(trackHours);
+  const trackDiscount = formatDiscount(discountForHours(trackHours));
   const status = normalizeStatus(project.status);
   const hardware = project.track === "Hardware";
   const open = journalOpen(status);
@@ -222,7 +226,7 @@ export default async function ProjectPage({
       panel: (
         <>
           <Panel title="Project details" className="pf-op-tab-panel">
-            <ProjectSettingsForm project={{ id: project.id, title: project.title, description: project.description, track: project.track, status: project.status, repoUrl: project.repoUrl, demoUrl: project.demoUrl }} />
+            <ProjectSettingsForm project={{ id: project.id, title: project.title, description: project.description, capabilityStatement: project.capabilityStatement, openSourceLicense: project.openSourceLicense, researchMode: project.researchMode, track: project.track, status: project.status, repoUrl: project.repoUrl, demoUrl: project.demoUrl }} />
           </Panel>
           <div className="pf-wb-pair">
             <Panel title="Collaborator management" className="pf-op-tab-panel">
@@ -251,7 +255,7 @@ export default async function ProjectPage({
 
       {justCreated ? (
         <Panel title="Project created" tone="success" className="pf-op-created">
-          <p role="status">Project created. It is public. Write your first journal entry when you start work.</p>
+          <p role="status">Project created. Write your first journal entry when you start work.</p>
         </Panel>
       ) : null}
 
@@ -279,28 +283,42 @@ export default async function ProjectPage({
           </div>
         </div>
 
-        <div className="pf-wb-main">
-          <div className="pf-wb-route pf-paper">
-            <section className="pf-op-progress" aria-labelledby="pf-op-progress-title">
-              <h2 id="pf-op-progress-title" className="pf-sr">Project progress</h2>
-              <StageProgress status={project.status} track={project.track} />
-            </section>
-            <section className="pf-op-next" data-action={nextAction} aria-labelledby="pf-op-next-title">
-              <div className="pf-wb-next-text">
-                <h2 id="pf-op-next-title" className="pf-z-heading">Next step</h2>
-                <p>{nextStepText}</p>
-              </div>
-              <div className="pf-op-actions">
-                {nextAction === "journal" ? <Button variant="primary" href={journalNewHref}>New journal entry</Button> : null}
-                {nextAction === "details" ? <ProjectTabLink tab="settings" href={projectTabHref(base, "settings")} variant="primary">Edit project details</ProjectTabLink> : null}
-                {nextAction === "ship" ? <Button variant="primary" href={`${base}/ship`}>Review and ship</Button> : null}
-                {nextAction === "changes" ? <Button variant="primary" href={`${base}/ship`}>See what to change</Button> : null}
-                {open && nextAction !== "journal" ? <Button href={journalNewHref}>New journal entry</Button> : null}
-                {nextAction !== "ship" ? <ProjectTabLink tab="ship" href={projectTabHref(base, "ship")}>Open Ship</ProjectTabLink> : null}
-              </div>
-            </section>
-          </div>
+        <div className="pf-wb-route pf-paper">
+          <section className="pf-op-progress" aria-labelledby="pf-op-progress-title">
+            <h2 id="pf-op-progress-title" className="pf-sr">Project progress</h2>
+            <StageProgress status={project.status} track={project.track} />
+          </section>
+          <section className="pf-op-next" data-action={nextAction} aria-labelledby="pf-op-next-title">
+            <div className="pf-wb-next-text">
+              <h2 id="pf-op-next-title" className="pf-z-heading">Next step</h2>
+              <p>{nextStepText}</p>
+            </div>
+            <div className="pf-op-actions">
+              {nextAction === "journal" ? <Button variant="primary" href={journalNewHref}>New journal entry</Button> : null}
+              {nextAction === "details" ? <ProjectTabLink tab="settings" href={projectTabHref(base, "settings")} variant="primary">Edit project details</ProjectTabLink> : null}
+              {nextAction === "ship" ? <Button variant="primary" href={`${base}/ship`}>Review and ship</Button> : null}
+              {nextAction === "changes" ? <Button variant="primary" href={`${base}/ship`}>See what to change</Button> : null}
+              {open && nextAction !== "journal" ? <Button href={journalNewHref}>New journal entry</Button> : null}
+              {nextAction !== "ship" ? <ProjectTabLink tab="ship" href={projectTabHref(base, "ship")}>Open Ship</ProjectTabLink> : null}
+            </div>
+          </section>
+        </div>
 
+        <ProjectLoadout
+          base={base}
+          track={project.track}
+          level={trackLevel}
+          levelCap={LEVEL_CAP}
+          hoursToNextLevel={hoursToNextTrackLevel}
+          discount={trackDiscount}
+          slots={activeUses(uses).map((use) => ({ id: use.id, status: use.status, tool: { title: use.tool.title } }))}
+          slotsClosed={!EQUIP_STATUSES.includes(status)}
+          open={open}
+          checks={ship.items.map(({ code, label, state }) => ({ code, label, state }))}
+          checksSummary={shipRequirementsSummary}
+        />
+
+        <div className="pf-wb-main">
           <ProjectTabs<ProjectTabKey> items={items} initial={tab} base={base} defaultKey="journal" label="Project sections" idPrefix="pf-project" />
         </div>
 
@@ -318,35 +336,6 @@ export default async function ProjectPage({
                   </div>
                 ))}
               </dl>
-            </section>
-
-            <section aria-labelledby="pf-op-level-title">
-              <h2 id="pf-op-level-title" className="pf-z-heading">Track level</h2>
-              {project.track ? (
-                <>
-                  <span className="pf-wb-meter" aria-hidden="true">
-                    {Array.from({ length: LEVEL_CAP }, (_, index) => (
-                      <span key={index} data-on={index < trackLevel ? "true" : undefined} />
-                    ))}
-                  </span>
-                  <dl className="pf-wb-level">
-                    <div>
-                      <dt>Current level</dt>
-                      <dd>LV.{trackLevel}</dd>
-                    </div>
-                    <div>
-                      <dt>Hours to next level</dt>
-                      <dd>{hoursToNextTrackLevel === null ? "Top level reached" : `${hoursToNextTrackLevel} H`}</dd>
-                    </div>
-                    <div>
-                      <dt>Prize discount</dt>
-                      <dd>{trackDiscount} off {project.track} prizes</dd>
-                    </div>
-                  </dl>
-                </>
-              ) : (
-                <p className="pf-op-note">Choose a track in Settings to see level progress. <ProjectTabLink tab="settings" href={projectTabHref(base, "settings")}>Open Settings</ProjectTabLink></p>
-              )}
             </section>
 
             <section aria-labelledby="pf-op-links-title">
@@ -372,14 +361,7 @@ export default async function ProjectPage({
                 {!project.repoUrl && !project.demoUrl && !hardware ? <p className="pf-op-muted">No links added yet.</p> : null}
               </div>
             </section>
-          </div>
 
-          <div className="pf-wb-sheet pf-paper">
-            <section aria-labelledby="pf-op-reqs-title">
-              <h2 id="pf-op-reqs-title" className="pf-z-heading">Ship requirements</h2>
-              <p className="pf-op-requirements" data-testid="project-requirements-summary">{shipRequirementsSummary}</p>
-              <ProjectTabLink tab="ship" href={projectTabHref(base, "ship")}>Review ship requirements</ProjectTabLink>
-            </section>
             <section aria-labelledby="pf-op-collab-title">
               <h2 id="pf-op-collab-title" className="pf-z-heading">Collaborators</h2>
               <p className="pf-op-collab-count">

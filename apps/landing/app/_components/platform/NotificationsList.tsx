@@ -56,8 +56,20 @@ export function NotificationsList({ initialItems, initialCursor }: Readonly<{ in
   }
 
   function opened(id: string) {
+    const readBefore = items.find((item) => item.id === id)?.read ?? false;
     setItems((current) => current.map((item) => (item.id === id ? { ...item, read: true } : item)));
-    void markReadAction(id).then(() => window.dispatchEvent(new Event("pf-unread-changed")), () => {});
+    setMessage("");
+    void markReadAction(id).then((result) => {
+      if (!result.ok) {
+        setItems((current) => current.map((item) => (item.id === id ? { ...item, read: readBefore } : item)));
+        setMessage(result.message);
+        return;
+      }
+      window.dispatchEvent(new Event("pf-unread-changed"));
+    }, () => {
+      setItems((current) => current.map((item) => (item.id === id ? { ...item, read: readBefore } : item)));
+      setMessage("Could not mark this notification read. Try again.");
+    });
   }
 
   if (items.length === 0) {

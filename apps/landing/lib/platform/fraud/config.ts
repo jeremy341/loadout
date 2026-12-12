@@ -3,7 +3,7 @@
 // process.env) so a test hands in a plain object instead of mutating the process.
 //
 // Keys (all optional; see .env.example):
-//   CRON_SECRET                     bearer for the /api/cron/fraud-* endpoints (job.ts); unset: they answer 403
+//   CRON_SECRET                     bearer for /api/cron/* (lib/platform/jobs/guard.ts); unset: it answers 403
 //   LOADOUT_TELESCREEN_URL          Robert's API base, e.g. https://telescreen.hackclub.com/api/v1/ysws   } both, or Robert is off
 //   LOADOUT_TELESCREEN_KEY          Robert's bearer key (server only; never logged or returned)            }
 //   LOADOUT_FRAUDY_KEY              Fraudy bearer key; unset: Fraudy is off

@@ -203,7 +203,7 @@ describe.skipIf(!process.env.DATABASE_URL)("impersonation lifecycle", () => {
   test("guard rails: yourself, an owner, an admin, a banned account, a missing person", async () => {
     const before = await db().impersonation.count({ where: { actorId: ids.owner } });
     const refusals = [
-      { subjectId: ids.owner, reason: /yourself/i },
+      { subjectId: ids.owner, reason: /themselves/i },
       { subjectId: ids.owner2, reason: /owner/i },
       { subjectId: ids.admin, reason: /admin/i },
       { subjectId: ids.banned, reason: /banned/i },

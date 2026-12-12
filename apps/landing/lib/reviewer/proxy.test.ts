@@ -43,6 +43,11 @@ describe("proxy", () => {
     expect(run("http://review.localhost:3011/reviewer/users", "review.localhost:3011").rewrite?.pathname).toBe("/reviewer/reviewer/users");
   });
 
+  test("a dotted address on the review host is rewritten into the reviewer tree too", () => {
+    expect(run("http://review.localhost:3011/review/abc.def", "review.localhost:3011").rewrite?.pathname).toBe("/reviewer/review/abc.def");
+    expect(run("http://review.localhost:3011/dashboard/projects/abc.def", "review.localhost:3011").rewrite?.pathname).toBe("/reviewer/dashboard/projects/abc.def");
+  });
+
   test("other hosts cannot reach /reviewer", () => {
     for (const [url, host] of [
       ["http://localhost:3011/reviewer", "localhost:3011"],

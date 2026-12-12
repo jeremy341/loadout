@@ -67,7 +67,8 @@ type OutboxCalls = Pick<SiteClient, "outbox" | "ackOutbox" | "failOutbox">;
 
 function outboxCalls({ call, list }: Transport): OutboxCalls {
   return {
-    outbox: () => list<OutboxItem>("outbox", "items"),
+    // GET /outbox claims and leases rows, so retrying it after a lost response could claim a second batch.
+    outbox: () => list<OutboxItem>("outbox", "items", undefined, { safeToRetry: false }),
     ackOutbox: async (id) => {
       await call<unknown>("POST", `outbox/${enc(id)}/ack`);
     },

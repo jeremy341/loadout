@@ -21,8 +21,11 @@ export const MAX_COLLABORATORS = 4;
 export const COLLABORATOR_STATUSES = ["invited", "accepted", "declined"] as const;
 export type CollaboratorStatus = (typeof COLLABORATOR_STATUSES)[number];
 
+// The statuses the limit counts. The database invite path filters on this same list.
+export const LIMIT_STATUSES = ["invited", "accepted"] as const;
+
 export function countsTowardLimit(status: string): boolean {
-  return status === "invited" || status === "accepted";
+  return (LIMIT_STATUSES as readonly string[]).includes(status);
 }
 
 export type InviteCode = "not-owner" | "not-found" | "self" | "unavailable" | "already-invited" | "already-collaborating" | "full";

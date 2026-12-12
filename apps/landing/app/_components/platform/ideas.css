@@ -38,7 +38,7 @@ html .pf .pf-id .pf-id-tabs[data-kind][data-kind] .ui-tab { min-width: var(--pf-
 .pf .pf-id-meta .ui-status { align-self: center; }
 /* A short name still gets a full target: the room is added around it without moving the words. */
 .pf .pf-id-meta a { display: inline-flex; align-items: center; min-height: var(--pf-control); padding-inline: var(--pf-space-3); margin-inline: calc(-1 * var(--pf-space-3)); color: var(--pf-paper-title); font-weight: 600; text-underline-offset: var(--pf-space-1); }
-.pf .pf-id-title.pf-z-heading { margin: 0; max-width: 100%; font-variant-ligatures: none; overflow-wrap: anywhere; }
+.pf .pf-id-title.pf-z-heading { margin: 0; max-width: 100%; overflow-wrap: anywhere; }
 .pf .pf-id-title a { display: flex; align-items: center; min-height: var(--pf-control); color: inherit; text-decoration: none; text-underline-offset: var(--pf-space-1); }
 .pf .pf-id-title a:hover { color: var(--pf-link); text-decoration: underline; }
 .pf .pf-id-body { margin: 0; max-width: 66ch; color: var(--pf-fg); overflow-wrap: anywhere; }

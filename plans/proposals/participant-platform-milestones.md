@@ -1,20 +1,20 @@
 # Participant platform: milestones and gates
 
-**Status:** Planning only. Nothing in this file is built or approved for build. It sits under the approved feature scope in [future-platform-ui.md](future-platform-ui.md), which remains the authority for what is planned. Each milestone below starts only after its gate is met.
+**Status:** Planning only for a production rollout. Participant and reviewer code exists as staging work, but the milestones below have not been accepted as complete for a live service. This plan gates future production implementation, not the existing staging prototype. It sits under the approved feature scope in [future-platform-ui.md](future-platform-ui.md), which remains the authority for what is planned. Each milestone below starts only after its gate is met.
 
-**Branch:** `feature/participant-platform-scope`, from `origin/development`. Not pushed.
+**Historical branch note:** This plan was drafted on `feature/participant-platform-scope` from `origin/development` and marked not pushed. The `development` lane is retired; use the [current workflow](../../docs/development/WORKFLOW.md) before choosing a branch.
 
 ## What exists today
 
-- The public homepage and program-draft Docs in `apps/landing`. No accounts, no database, no participant data, no admin.
-- The earlier Pixl-derived preview was removed. Its dashboard, shop and tab set are history, not a base to restore.
+- `apps/landing` contains the public homepage and program-draft Docs plus participant dashboard and reviewer-desk staging code. The prototype includes account/auth flows, PostgreSQL/Prisma persistence, reviewer/admin surfaces and staged or test data; it is not a live participant or reviewer service. See [staging posture](../../docs/development/staging-posture.md).
+- The earlier Pixl-derived browser preview was removed. Its dashboard, shop and tab set are history, not a base to restore; the current staging implementation is separate work.
 
-## Gates before any code
+## Gates before production implementation
 
 | Gate | Blocks | Owner | Status |
 |---|---|---|---|
-| G1. Hack Club teen verification and account integration confirmed | Every participant surface | Owner, with Hack Club | Open |
-| G2. Data store and auth decided (one database, one auth path, least-privilege roles) | M1 onward | Owner and maintainers | Open |
+| G1. Live Hack Club teen verification and account operation confirmed | Every participant surface | Owner, with Hack Club | Open; staging HCA sign-in exists, live approval is unverified |
+| G2. Production data store, auth path and least-privilege roles approved | M1 onward | Owner and maintainers | Open; staging uses PostgreSQL/Prisma and HCA, production approval remains unresolved |
 | G3. Peer review model confirmed as removed; team acceptance is the only ship gate | Admin review queue | Owner | Decided 22–25 Oct 2026 (Plan 22 removed) |
 | G4. Per-surface UI spec in `.ulpi/design/` | Each UI milestone | Implementer | Required before each surface |
 | G5. Per-service data contract and privacy review (minors) | Each service | Owner | Required before each service |
@@ -60,7 +60,7 @@ Feature flags: a small database table, read by the app, used to stage shop votin
 
 ## Open questions for the owner
 
-1. G1: Is teen verification through Hack Club's account integration confirmed, and when?
-2. G2: Which database and auth path? (Pixl used Postgres; Orry uses SQLite. Neither is decided for LOADOUT.)
-3. Should M1 start before G1 is closed, using a local test account only?
+1. G1: Is the staging Hack Club Auth integration approved for live teen verification, and when?
+2. G2: Are PostgreSQL/Prisma and Hack Club Auth the production data and auth choices, or will either change?
+3. Does the existing staging prototype remain non-production work until G1 and G2 are closed?
 4. Is an Orry-style help bot wanted for LOADOUT support, or is team acceptance enough for now?

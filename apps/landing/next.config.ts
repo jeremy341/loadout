@@ -25,8 +25,8 @@ const securityHeaders = [
   ...(process.env.NODE_ENV === "production" ? [{ key: "Strict-Transport-Security", value: "max-age=31536000" }] : []),
 ];
 
-// The review site has no sitemap. It shares this app, and proxy's matcher skips dotted paths such as /sitemap.xml, so the
-// review host's sitemap is blocked here instead. With LOADOUT_REVIEW_HOST set, only those exact hosts match; otherwise any
+// The review site has no sitemap. It shares this app, and proxy's matcher skips the static /sitemap.xml, so the review host's
+// sitemap is blocked here instead. With LOADOUT_REVIEW_HOST set, only those exact hosts match; otherwise any
 // "review." host matches in development, mirroring lib/reviewer/host.ts.
 const reviewHosts = (process.env.LOADOUT_REVIEW_HOST ?? "")
   .split(",")

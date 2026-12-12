@@ -1,6 +1,6 @@
 # Redesign: the Shop
 
-Binds to `.ulpi/design/DESIGN.md` and `docs/design/system/design-system.md`. Plan: `plans/proposals/participant-redesign-plan.md` (Shop parts) and `plans/proposals/participant-redesign-decisions.md`. Comparison: `plans/proposals/shop-redesign-comparison.md`. Written 16 Nov 2026, before code.
+Binds to `.ulpi/design/DESIGN.md` and `docs/design/system/design-system.md`. The earlier `participant-redesign-plan.md`, `participant-redesign-decisions.md` and `shop-redesign-comparison.md` cited here are absent from this checkout, so their approval and comparison records cannot be verified here. This 16 Nov 2026 pre-code brief records the earlier Shop design direction; check current code and the canonical economy plan before reusing it.
 
 **Design read.** A parts counter for teenage builders: scan many items fast, see what each costs in Ore and in hours, and see at once what is locked. LOADOUT's look stays: graphite and stone, Pixelify headings, IBM Plex Mono body, DotGothic16 labels, square corners, 1px outlines, hard offset shadow, no blur or glow, track colours. Dials: variance 2, motion 1, density 4. Only layout is taken from Pixl and Stardance. No new asset, no new icon.
 

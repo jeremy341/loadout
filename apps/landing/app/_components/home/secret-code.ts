@@ -22,14 +22,19 @@ const TYPING_TAGS = new Set(["INPUT", "TEXTAREA", "SELECT"]);
 export function isTypingTarget(target: SecretKeyEvent["target"]): boolean {
   if (!target || typeof target !== "object") return false;
   const node = target as { tagName?: unknown; isContentEditable?: unknown };
-  return (typeof node.tagName === "string" && TYPING_TAGS.has(node.tagName.toUpperCase())) || node.isContentEditable === true;
+  if (node.isContentEditable === true) return true;
+  return typeof node.tagName === "string" && TYPING_TAGS.has(node.tagName.toUpperCase());
+}
+
+/** Held keys and shortcut chords are never part of a secret sequence. */
+function isShortcutOrRepeat(event: SecretKeyEvent): boolean {
+  if (event.repeat) return true;
+  return [event.ctrlKey, event.metaKey, event.altKey].some(Boolean);
 }
 
 /** The key a sequence should see, or null when the event must be ignored (held keys, shortcuts, typing in a field). */
 export function secretKey(event: SecretKeyEvent): string | null {
-  if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return null;
-  if (isTypingTarget(event.target)) return null;
-  if (!event.key) return null;
+  if (isShortcutOrRepeat(event) || isTypingTarget(event.target) || !event.key) return null;
   return event.key.length === 1 ? event.key.toLowerCase() : event.key;
 }
 

@@ -758,7 +758,7 @@ test("the LOADOUT Docs tab has a direct keyboard and pointer route", async ({ pa
 test("Community Eras keeps its main wording and has no leaked Era rules elsewhere", async ({ page }) => {
   await page.goto("/");
   const eras = page.locator("#eras");
-  await expect(eras.getByRole("heading", { name: "Build the next Era together." })).toBeVisible();
+  await expect(eras.getByRole("heading", { name: "Community Eras" })).toBeVisible();
   await expect(eras).toContainText("Era Points are separate from Ore and Track XP.");
   await expect(eras).not.toContainText(/Steam|Electrification|Computing|Networks|Acceleration|14 days|weekly reset|target|Season/i);
   for (const selector of ["#process", "#progression"]) {

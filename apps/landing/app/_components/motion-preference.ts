@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { useDisplayPreferences } from "./display-preferences";
 
 const listeners = new Set<() => void>();
@@ -42,8 +42,11 @@ export function useMotionPreference() {
 
 export function MotionPreference() {
   const { paused } = useMotionPreference();
+  const hydrated = useRef(false);
 
   useEffect(() => {
+    // The hydration pass still carries the server value; the inline layout script has already set the real one.
+    if (!hydrated.current) { hydrated.current = true; return; }
     document.documentElement.dataset.motionPaused = String(paused);
   }, [paused]);
 

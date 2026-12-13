@@ -35,8 +35,19 @@ export function SiteNav({ anchorBase = "" }: { anchorBase?: string }) {
   const [hidden, setHidden] = useState(false);
   const [open, setOpen] = useState(false);
   const [focused, setFocused] = useState(false);
+  // One filled button per screen: while the page's own hero primary is in view, the nav RSVP is the quiet paper button.
+  // The homepage opens on its hero, so the server render starts quiet there; elsewhere it starts filled.
+  const [quietAction, setQuietAction] = useState(anchorBase === "");
   const toggle = useRef<HTMLButtonElement>(null);
   const header = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const heroAction = header.current?.closest(".home")?.querySelector<HTMLElement>(".hero .btn.pri");
+    if (!heroAction) return;
+    const observer = new IntersectionObserver(([entry]) => setQuietAction(Boolean(entry?.isIntersecting)));
+    observer.observe(heroAction);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     const nav = header.current;
@@ -125,7 +136,7 @@ export function SiteNav({ anchorBase = "" }: { anchorBase?: string }) {
           <span className="pxw su" aria-hidden="true"><i className="a" /></span>
         </label>
         {siteConfig.loginUrl && <a href={siteConfig.loginUrl}>LOGIN</a>}
-        <a className="btn pri" href={RSVP_URL}>{RSVP_ENABLED ? "RSVP NOW" : "EXPLORE TRACKS"}</a>
+        <a className={`btn pri${quietAction ? " nav-action-quiet" : ""}`} href={RSVP_URL}>{RSVP_ENABLED ? "RSVP NOW" : "EXPLORE TRACKS"}</a>
       </div>
       {open && (
         <nav className="nav-sheet" id="mobile-navigation" aria-label="Mobile navigation">

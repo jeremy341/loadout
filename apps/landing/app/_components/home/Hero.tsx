@@ -72,7 +72,7 @@ export function Hero() {
           <span>technical stack.</span>
         </h1>
         <p>
-          <span className="hero-copy-full">Build something technical, ship it, and earn Ore for it. Spend the Ore on gear for your next build.</span>
+          <span className="hero-copy-full">Build tools, servers, GPU projects or hardware. Earn Ore for approved work and spend it on your next build.</span>
           <span className="hero-copy-compact">Build projects. Earn Ore. Get gear for your next build.</span>
         </p>
       </div>
@@ -83,11 +83,14 @@ export function Hero() {
             {RSVP_ENABLED ? "RSVP NOW →" : "EXPLORE TRACKS →"}
           </a>
         </MagneticCorners>
-        <MagneticCorners>
-          <a className="btn hero-btn" href="#tracks">
-            EXPLORE TRACKS
-          </a>
-        </MagneticCorners>
+        {/* With the join link off, the primary button already goes to the tracks, so a second one would repeat it. */}
+        {RSVP_ENABLED && (
+          <MagneticCorners>
+            <a className="btn hero-btn" href="#tracks">
+              EXPLORE TRACKS
+            </a>
+          </MagneticCorners>
+        )}
       </div>
 
       <p className="hero-credit">

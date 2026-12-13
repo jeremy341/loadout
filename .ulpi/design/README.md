@@ -27,6 +27,10 @@ Separate public-site files:
 - [`irl-ticket-prize.md`](irl-ticket-prize.md): the Düsseldorf IRL ticket as one limited item in the shop belt, not open for registration. Same status note as `prize-numbers.md`.
 - [`review-queue.md`](review-queue.md): the public Review Queue and participant navigation. Audit pass of 19 Nov 2026 is recorded in the brief.
 - [`ui-audit-public.md`](ui-audit-public.md): public site, Docs and Review Queue audit fixes (19 Nov 2026).
+- [`homepage-loadout-fit.md`](homepage-loadout-fit.md): 12 Dec 2026 — the homepage after the LOADOUT feel work: one filled button on the first screen, a 12px label floor, 44px nav controls, Toolbelt values labelled as working numbers, ASCII hidden in forced colours. Identity kept; paper sheets on the homepage left to the owner. Not reviewed by the owner.
+- [`homepage-sheet-levels.md`](homepage-sheet-levels.md): 13 Dec 2026 — the homepage Levels section on the dashboard's wavy paper: a sheet with two flat compartments, a 20-cell level bar, ink `LV.n` figures and the platform's row style. Facts, numbers and effects unchanged. Not reviewed by the owner.
+- [`homepage-less-vibed.md`](homepage-less-vibed.md): 12 Dec 2026 — a small pass on three critiques that the homepage reads as generated: the motion flag set before first paint, no hover on static cards, readable depth markers, one left edge, no counters that number nothing, the worked example as one line, restored owner-approved hero and Era lines. Test-blocked and owner items listed, unbuilt. Not reviewed by the owner.
+- [`homepage-sheet-toolbelt.md`](homepage-sheet-toolbelt.md): 12 Dec 2026 — a bridge test: the homepage Toolbelt section drawn as the dashboard's wavy paper sheet, with the steps as slots and the rewards beside the Ore gem. Facts and effects unchanged; the slot count is not shown. Not reviewed by the owner.
 
 - [`workbench-community-pass.md`](workbench-community-pass.md): Community navigation and page hierarchy pass (29 Nov 2026).
 
@@ -141,3 +145,4 @@ The design system ([`docs/design/system/design-system.md`](../../docs/design/sys
 - [Reviewer production data seams](reviewer-production-data-seams.md): 8 Dec 2026 — live reviewer records stay database-backed; sample-only screens and mutations are explicitly gated. **Partly superseded:** Community Goals now read and write real `CommunityGoal` rows; see [Community goals management](community-goals-management.md).
 - [Community goals management](community-goals-management.md): scoped 9 Dec 2026 — owner-managed CommunityGoal records appear on the participant Community page; no goal rows are seeded.
 - [Discovery screens: LOADOUT feel pass](explore-loadout-feel.md): 11 Dec 2026, track drawing on the level sheet, depth wording on project cards, one filled button on a public project, the Ore gem on expedition rewards, shorter Explore covers on phones.
+- [Homepage Toolbelt drawn like Levels](homepage-toolbelt-like-levels.md): 13 Dec 2026, the Toolbelt section reuses the Levels paper sheet, one shared definition in home.css; the Levels Track level bar is removed.

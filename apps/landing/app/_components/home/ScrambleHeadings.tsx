@@ -9,6 +9,10 @@ const LETTER = /[A-Za-z0-9]/;
 
 const randomChar = () => CHARSET[Math.floor(Math.random() * CHARSET.length)];
 
+// Settles once the heading's own entrance animations have ended (at once if it has none), so the scramble starts after
+// the hero title's drop lands instead of running while the title is still moving. A cancelled animation counts as ended.
+const entranceDone = (heading: HTMLElement) => Promise.allSettled(heading.getAnimations().map((animation) => animation.finished));
+
 // The advance of every character in a text node, read from the real text with its kerning, so
 // letters placed at these widths land exactly where the real letters would. Read before anything
 // changes. `scale` is the heading's entrance scale: dividing by it keeps the advances in layout pixels.
@@ -138,9 +142,10 @@ export function ScrambleHeadings({ selector, duration = 1600 }: { selector: stri
           // Measure the letters only once the real font is in place. The heading is in view
           // on the first paint, before the pixel font has loaded, so measuring then would fix
           // every letter box to the fallback font's width, and the title would jump when the
-          // real font swapped in.
+          // real font swapped in. Then wait for the heading's entrance to land, so the title is
+          // never moving and unreadable at the same time.
           const heading = entry.target as HTMLElement;
-          void document.fonts.ready.then(() => {
+          void document.fonts.ready.then(() => entranceDone(heading)).then(() => {
             if (disposed) return;
             const stop = scramble(heading, duration, () => running.delete(stop));
             running.add(stop);

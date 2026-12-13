@@ -18,8 +18,11 @@
     pointer-events: none;
     opacity: 0;
     background: radial-gradient(ellipse 90% 85% at 50% 50%, var(--depth-core) 35%, var(--depth-rim) 100%);
-    animation: depth-descend linear both;
-    animation-timeline: scroll(root);
+    /* !important outranks the reduced-motion and Reduce motion blankets (motion.css, home.css): this is a shade that
+       follows the scroll position, nothing moves, so the motion record keeps it for those readers too. */
+    animation: depth-descend linear both !important;
+    animation-duration: auto !important;
+    animation-timeline: scroll(root) !important;
   }
 }
 

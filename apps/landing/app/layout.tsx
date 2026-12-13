@@ -49,8 +49,13 @@ export const metadata: Metadata = {
   },
 };
 
+// Sets the motion flag from the system setting and the stored Reduce motion choice before the first paint, so the hero
+// entrance runs once instead of restarting when the client takes over. The server keeps rendering "true" for no-JS visitors.
+const MOTION_FLAG_SCRIPT = "try{document.documentElement.dataset.motionPaused=String(matchMedia('(prefers-reduced-motion: reduce)').matches||localStorage.getItem('loadout-reduce-motion')==='true')}catch(e){}";
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return <html lang="en" data-motion-paused="true" suppressHydrationWarning className={`${display.variable} ${pixel.variable} ${mono.variable} ${dot.variable} ${artMono.variable}`}>
+    <head><script dangerouslySetInnerHTML={{ __html: MOTION_FLAG_SCRIPT }} /></head>
     <body><AccessibilityProvider><DisplayPreferencesEffects /><MotionPreference /><SmoothScroll>{children}</SmoothScroll><CreationEffectHost /></AccessibilityProvider></body>
   </html>;
 }

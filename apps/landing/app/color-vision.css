@@ -86,7 +86,6 @@ html[data-color-vision]:not([data-color-vision="standard"]) .home:has(#theme:che
 }
 html[data-color-vision]:not([data-color-vision="standard"]) .home:has(#theme:checked) .ft-mark-lit { color: var(--ac); }
 html[data-color-vision]:not([data-color-vision="standard"]) .home:has(#theme:checked) :is(.lnks a, .era small, .hero-credit a, .art:hover .asc) { color: var(--hl); }
-html[data-color-vision]:not([data-color-vision="standard"]) .home:not(:has(#theme:checked)) .art:hover .asc { color: var(--hl); }
 
 /* Form controls use each page's active accent, including in the shared dialog. */
 html[data-color-vision]:not([data-color-vision="standard"]) .a11y-dialog .a11y-option input { accent-color: var(--a11y-accent); }

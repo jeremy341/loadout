@@ -8,7 +8,7 @@ import { useDisplayPreferences } from "../display-preferences";
 // them, then light around the pointer, as the footer wordmark does. Deeper markers light more strongly: each
 // marker gets --depth-light from its numeral, 40% of the glow at the shallowest and 100% at the deepest. The
 // glow runs only on devices with a fine pointer. Positions go into CSS variables, so moving the mouse never
-// re-renders React. Touch screens see the faint markers only.
+// re-renders React. Touch screens get no glow; home.css rests their markers in the muted text colour instead.
 export function DepthGlow() {
   const { paused } = useMotionPreference();
   const { hideMarkings } = useDisplayPreferences();

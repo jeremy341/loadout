@@ -18,9 +18,31 @@ Keep those records as you build. If you leave them until shipping day, you'll ha
 | Journal | What you tried, changed and decided during that time. |
 | Approved work | The eligible contribution the evidence supports. |
 
-These figures can differ. If a session is unclear, we may ask about it or approve only the part we can verify. Hackatime is required for software projects; Lapse is required for Hardware projects. Their LOADOUT connections are not live yet; [Time tracking setup](/docs/time-setup) explains the planned setup.
+These figures can differ. If a session is unclear, we may ask about it or approve only the part we can verify. Hackatime is required for software projects; Lapse is required for Hardware projects. Their LOADOUT connections are not live yet. The setup section below explains the planned steps.
 
 Each builder must add a journal entry for every eight hours of development on each project. Hardware ships also require a bill of materials. Project pages and journals are public by default; Lapse recordings are visible only to reviewers.
+
+## Setting up your trackers {#setup}
+
+LOADOUT requires Hackatime for software projects and Lapse for Hardware projects. The LOADOUT connections aren't live yet, and the eligible-work start date is still to be confirmed. This section describes the required tools, not a working account setup. A tracker record is evidence; it does not guarantee payout approval.
+
+### Hackatime for code {#hackatime}
+
+For code, Hackatime records time from your editor. Once the LOADOUT connection is available, check that a session appears under the right project before relying on the total. Finding out straight away that the tracker used the wrong name is much easier to fix than discovering it after weeks of work.
+
+Keep using that project name as you build. Moving a folder or changing editor settings can leave your time split across different names, so make a note if that happens. Then, when you submit, you can explain which records belong to the same project.
+
+### Lapse for hardware {#lapse}
+
+For Hardware work such as soldering, assembly, printing and testing, record sessions with Lapse. Begin and end the recording with the work you're claiming, keep the project name consistent with your journal, and remember that Lapse recordings are visible only to reviewers.
+
+The footage and entry should explain the same session. For example, photos of an assembled board can accompany the entry about soldering and testing it; they won't explain unrelated coding hours.
+
+### Either way {#either}
+
+Whichever tracker you use, check it after a session. Does the project name look right, and does the record match what you were doing? If something is missing, make a note of the gap. We can look at what happened with you, but we need an honest record to do that.
+
+Final setup and account-linking instructions will follow once the integrations and eligible-time rules are ready.
 
 ## What a useful journal says
 

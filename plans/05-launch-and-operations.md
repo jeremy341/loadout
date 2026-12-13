@@ -248,7 +248,7 @@ Before Season 00, publish these rules clearly:
 20. Custom Orders require **level + Ore + program fit + fulfillment approval**.
 21. Imported/prior YSWS work cannot generate a second payout for the same work.
 
-Era launch rules are planned separately in `11_LOADOUT_ERAS_AND_COMMUNITY_PROGRESSION.md`. Before enabling an Era, operators must approve its theme, objective set, weekly-reset timezone, minimum-duration/threshold configuration, reviewer criteria, and audit/correction path. An unconfigured Era must not show live progress, a countdown, or a payout bonus.
+Era launch rules are planned separately in [11-eras-and-community-progression.md](11-eras-and-community-progression.md). Before enabling an Era, operators must approve its theme, objective set, weekly-reset timezone, minimum-duration/threshold configuration, reviewer criteria, and audit/correction path. An unconfigured Era must not show live progress, a countdown, or a payout bonus.
 
 The niche and economy must remain strict enough that a builder can understand both **why a project belongs** and **why a shop price is what it is**.
 
@@ -266,7 +266,7 @@ Determine:
 - expected approved hours
 - average approved hours per builder
 - total Ore liability
-- LV.1–15 XP thresholds
+- LV.1–20 XP thresholds
 - per-track reward balance
 - cross-track markups
 - permanent discount curve
@@ -320,6 +320,8 @@ Public beta.
 
 Suggested:
 **4 weeks**
+
+The program run is 80 days, and the platform budget is $300 for the run (owner, 25 Oct 2026). Whether this season sits inside the 80-day run is an open owner question.
 
 Keep stock controlled and observe the economy closely.
 

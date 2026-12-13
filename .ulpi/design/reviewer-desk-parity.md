@@ -2,7 +2,7 @@
 
 **Status:** brief written 15 Nov 2026 on `feature/participant-platform-m1`, before implementation. Sample data only: no review tables, no network calls, no keys. Not reviewed by the owner yet.
 **Owner of the rules:** `plans/proposals/platform-roadmap.md` sections 2 (P0) and 5a (P2b); `plans/01-product-and-program.md` sections 4.7, 6.4 and 8; `plans/02-economy-and-rewards.md`.
-**Structural reference:** `references/pixl/apps/internal-dashboard` at `1468ba69` (MIT, see `docs/source-audit/DECISIONS.md`). Pixl's look, wording, sounds and art are not used. Rules are rewritten for LOADOUT.
+**Structural reference:** `references/pixl/apps/internal-dashboard`, the port source at `1468ba69` (historical; the current Pixl pin is `ac9f0b46`) (MIT, see `docs/source-audit/DECISIONS.md`). Pixl's look, wording, sounds and art are not used. Rules are rewritten for LOADOUT.
 **Binds to:** `.ulpi/design/DESIGN.md`, `docs/design/system/design-system.md`, and the review area in `reviewer-site.md`. This brief supersedes the "drop" rows of `reviewer-site.md` for heartbeat, celebration, AI draft, AI time, other-YSWS check and reviewer perks, as the roadmap's section 5a asks. The shell, the nav model and the tab row are not redesigned.
 
 ## Design read

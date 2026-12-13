@@ -1,6 +1,6 @@
 # Account erasure inventory
 
-**Internal implementation inventory, 8 Dec 2026.** This describes the current `apps/landing` schema and platform stores and the provisional completion behavior. It is not an approved retention schedule. The executor stays disabled unless `LOADOUT_ERASURE_JOB_ENABLED=1`; the request grace period defaults to 14 days and can be set with `LOADOUT_ERASURE_GRACE_DAYS`.
+**Internal implementation inventory, 8 Dec 2026; rows for ten further models added 13 Dec 2026.** This describes the current `apps/landing` schema and platform stores and the provisional completion behavior. It is not an approved retention schedule. The executor stays disabled unless `LOADOUT_ERASURE_JOB_ENABLED=1`; the request grace period defaults to 14 days and can be set with `LOADOUT_ERASURE_GRACE_DAYS`.
 
 The schema requires a `Person` row for ledger, order, and fulfiller foreign keys. Completion therefore keeps the same internal ID as a pseudonymous tombstone, clears identity fields, disables access, and uses that row for retained accounting and moderation references. No schema change or new identity mapping is used.
 
@@ -77,6 +77,16 @@ The schema requires a `Person` row for ledger, order, and fulfiller foreign keys
 | `BotChannelSummary` | No per-person update. Bullets pass through the bot's scrubber and rows expire after the existing 60-day window. | A channel/day summary has no participant key, so selective deletion is not reliable. **Owner must decide whether this is sufficient before enabling the job.** |
 | `BotQaCache` | No per-person update. Questions are scrubbed for names, ages, handles, and links; rows use the existing 90-day cleanup. | Global documentation cache without a person key. **Retention: OWNER TO DECIDE.** |
 | `BotStyleNote` | No per-person update. | Global style configuration without a person key. Review if it ever contains an individual-specific note. **Retention: OWNER TO DECIDE.** |
+| `ShopSave` | Delete the person's saved wishlist items. Included in the account export. | Person-keyed wishlist (`personId`, cascade). Erased by `privacy-erasure.ts` and exported by `privacy-data.ts`. **Owner to approve retention.** |
+| `WebhookReplay` | No per-person update. Rows are keyed by webhook signature and removed by the session-cleanup job after the webhook tolerance. | Replay guard with no person key. **Owner to approve retention.** |
+| `FeatureFlag` | No per-person update. | Global feature switches with no person key. **Owner to approve retention.** |
+| `ShopItem` | No per-person update. Order rows keep their item references, as above. | Shop catalog with no person key. **Owner to approve retention.** |
+| `ShopOptionStock` | No per-person update. | Stock counts per item option with no person key. **Owner to approve retention.** |
+| `FormConfig` | No per-person update. Participant answers are in `FormSubmission`, which is erased by person. | Owner-authored form definitions with no person key. **Owner to approve retention.** |
+| `Poll` | No per-person update. Individual votes are in `PollVote`, which is erased by person. | Poll definitions with no person key. **Owner to approve retention.** |
+| `CommunityGoal` | No per-person update. | Community goals with no person key. **Owner to approve retention.** |
+| `ProgramOperation` | No per-person update. | Program operation windows (slug, name, dates) with no person key. **Owner to approve retention.** |
+| `AirbridgePreviewCheck` | Not handled by the erasure job. Rows are keyed by project number and an external `unifiedId`, with no link to `Person`. | Disposition not decided. **Owner to decide.** |
 
 ## Other stores and limits
 

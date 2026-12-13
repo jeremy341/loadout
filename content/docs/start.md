@@ -24,7 +24,7 @@ You don't have to start from scratch every time. Ship a first version, learn wha
 
 How much would your project earn? That depends on the hours we approve. Every approved hour earns **10 Ore**, so ten approved hours earn 100 Ore. There's no multiplier at launch.
 
-For something to aim at, the working catalog lists an ESP32 starter kit at 50 Ore. That would take five approved hours, before any discount. The [prize list](/docs/prizes) has the other examples; [Ore, XP & levels](/docs/progress) explains how the rewards work.
+For something to aim at, the working catalog lists an ESP32 starter kit at 30 Ore. That would take three approved hours, before any discount. The [prize list](/docs/prizes) has the other examples; [Ore, XP & levels](/docs/progress) explains how the rewards work.
 
 ## How you join {#join}
 

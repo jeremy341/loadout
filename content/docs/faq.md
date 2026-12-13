@@ -64,7 +64,7 @@ Yes, you can. Use a [Custom Order](/docs/custom-orders) to explain what you want
 
 ### Does an Era reset my levels?
 
-No. You keep your Ore, Track XP, levels and accepted work when a theme changes. [Eras](/docs/eras) are shared themes that each run for two weeks.
+No. You keep your Ore, Track XP, levels and accepted work when a theme changes. [Eras](/docs/eras) are shared themes. The owner moves to the next one when they choose.
 
 ### Is this a real Hack Club program?
 

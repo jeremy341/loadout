@@ -1,7 +1,7 @@
 # Reviewer evidence from stored data
 
 **Status:** Scoped implementation brief, 8 Dec 2026. Preserve the existing reviewer dashboard layout; owner review remains pending.
-**Binds to:** [`DESIGN.md`](DESIGN.md), the [design system](../../docs/design/system/design-system.md), [`reviewer-pixl-port.md`](reviewer-pixl-port.md), and [`reviewer-data-seams.md`](reviewer-data-seams.md).
+**Binds to:** [`DESIGN.md`](DESIGN.md), the [design system](../../docs/design/system/design-system.md), [`reviewer-pixl-port.md`](reviewer-pixl-port.md), and [`reviewer-production-data-seams.md`](reviewer-production-data-seams.md).
 **Surface:** `/reviewer/review/[id]`, `/reviewer/projects/[id]`, and `/reviewer/players/[id]`.
 **Audience:** Authorized reviewer staff and owners.
 **Skills consulted:** `frontend-design-ui-ux`, `frontend-design`, `design-taste-frontend`, `emilkowal-animations`, `svg-design`, `pixel-art-sprites`, and `Pixel Art Animator`. The change reuses existing reviewer styling and adds no motion or visual assets.

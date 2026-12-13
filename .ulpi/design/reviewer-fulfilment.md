@@ -1,6 +1,6 @@
 # Reviewer site: Fulfilment group (staff only, sample data)
 
-**Status:** rebuilt on `feature/participant-platform-m1`, 7 Nov 2026 (round 4), against Pixl's internal dashboard at commit 330ac8a2 (`apps/internal-dashboard/app/{fulfillment,fulfillers,tickets}`, `lib/fulfillment*.ts`, `lib/tickets.ts`, `docs/fulfillment-eligibility.md`). Round 3 was built against the older `apps/dashboard`. Read only, not reviewed by the owner yet. Pixl's look is not used.
+**Status:** rebuilt on `feature/participant-platform-m1`, 7 Nov 2026 (round 4), against Pixl's internal dashboard at commit 330ac8a2, the pin at the time (the current pin is `ac9f0b46`) (`apps/internal-dashboard/app/{fulfillment,fulfillers,tickets}`, `lib/fulfillment*.ts`, `lib/tickets.ts`, `docs/fulfillment-eligibility.md`). Round 3 was built against the older `apps/dashboard`. Read only, not reviewed by the owner yet. Pixl's look is not used.
 
 ## Parity table (Pixl feature, ours before, action)
 
@@ -14,7 +14,7 @@
 | Buyer details only for the claiming fulfiller or an owner, country otherwise (`canSeeBuyerDetails`, `isOwnOrder`) | Country only everywhere | **Match**: `lib/reviewer/access.ts` rule with the viewer's person id from `requireAccess`; label page 404s for anyone else |
 | Action bar: claim and place order, mark credited (HCB link, cost, source), mark shipped (tracking), flag over budget with a note, clear flag (owner), reassign (owner), cancel and refund (owner), mark done (owner), edit info (owner), contact buyer on Slack | Buy label, assign | **Adapt**: Claim order, Mark packed (actual cost, bought from), Mark shipped (carrier, tracking), Flag over budget with a reason, Clear flag, Reassign to me, Cancel and refund, Mark delivered, Edit record. Same visibility rules as `visibleOrderActions`. HCB link and Slack contact dropped. All disabled |
 | Funding disclosure, collapsed by default (verdict, balance, order, after, meter, evidence of projects, Ships, Airtable, reviewer payouts) | none | **Adapt**: LOADOUT Ore. Earned = approved hours x 10, minus Ore already spent; hours in review never count. Verdicts Covered, Short, Unverified, Review required. Evidence: hours by track, earlier orders. No Ships, Airtable, payout ledger, pixels |
-| Budget rules popover ($ per pixel), Shop economy popover (owner) | none | **Adapt**: $4.25 per 10 Ore, redeemed Ore and value against spent, net (owner only) |
+| Budget rules popover ($ per pixel), Shop economy popover (owner) | none | **Adapt**: $4.35 per 10 Ore, redeemed Ore and value against spent, net (owner only) |
 | Printable label, A6, only for the claiming fulfiller or an owner | Label with order rail and disabled Buy label and Assign | **Match**: print button, the label, contents. Rail controls removed (not in Pixl). Cancelled orders have no label |
 | Fulfillers panel (owner): add by Slack id, remove; leaderboard by pixels | Roster and disabled assign | **Adapt**: roster with in queue, shipped and last active, disabled add. Leaderboard **dropped** (ranked by pixel payouts) |
 | Fulfiller page: stats (claimed, shipped, closed, in queue, average claim to ship, pixels), order history, remove | Facts, open and shipped lists, assign form | **Match**: five stats (no pixels), history table, disabled remove. The assign form is **dropped** (Pixl reassigns from the order) |

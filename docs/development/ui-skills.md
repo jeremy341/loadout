@@ -10,7 +10,7 @@ The owner requires all seven named skills to be loaded before any LOADOUT UI cha
 4. **`emilkowal-animations`** — consult for transitions, easing, gestures, hover/press states, scroll reveals, and reduced-motion behavior. Motion should serve the interaction and remain accessible.
 5. **`svg-design`** — consult when creating or editing SVG icons, marks, illustrations, or animated vector assets. Follow its accessibility and optimization guidance.
 6. **`pixel-art-sprites`** — consult for pixel-art assets, sprites, tiles, sprite sheets, and constrained palettes. Check silhouettes at their intended display size.
-7. **`Pixel Art Animator`** — consult when creating or editing frame-based sprite animation, frame timing, loop tags, linked cels, or animation exports. Ordinary CSS/Framer UI motion is not a sprite task by itself.
+7. **`pixel-art-animator`** (Pixel Art Animator): consult when creating or editing frame-based sprite animation, frame timing, loop tags, linked cels, or animation exports. Ordinary CSS/Framer UI motion is not a sprite task by itself.
 
 All seven skills are part of the UI preflight. Apply creation/editing instructions in their specialist domain. Do not add an unrelated sprite task to a layout or copy change.
 
@@ -25,4 +25,4 @@ All seven skills are part of the UI preflight. Apply creation/editing instructio
 
 ## Availability across contributor machines
 
-Skill names are portable; absolute files under one person's `C:\Users\...` directory are not. Resolve the seven names in each contributor's Codex skill catalog and install/enable any missing skill in that contributor's environment before UI implementation. Never claim an unavailable skill was used. The project-owned source of truth remains `.ulpi/design/DESIGN.md`, `docs/design/system/design-system.md`, and this guide.
+Skill names are portable; absolute files under one person's `C:\Users\...` directory are not. Resolve the seven names in each contributor's agent skill catalog and install/enable any missing skill in that contributor's environment before UI implementation. Never claim an unavailable skill was used. The project-owned source of truth remains `.ulpi/design/DESIGN.md`, `docs/design/system/design-system.md`, and this guide.

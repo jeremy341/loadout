@@ -29,7 +29,7 @@ The event uses the **same shared global Era** as online participants. It does no
 
 - Continue using the four LOADOUT tracks: **Tools, Systems, Compute, Hardware**. Research Mode is an optional project modifier, not a fifth track.
 - Approved event projects contribute to the normal global Era Points total under Plan 11. Their points are not spendable currency or Track XP.
-- Apply the existing Era build-bonus rule without an event-specific variant: a separate reviewer decision determines whether a project qualifies for the planned **+10% of its approved base Ore award**. It adds **no Track XP** and does not change the four quality dimensions.
+- Apply the existing Era build-bonus rule without an event-specific variant: a builder marks an event project as an Era project, and it earns the planned **+10% of its approved base Ore award** once (Plan 11). It adds **no Track XP** and does not change the four quality dimensions.
 - Reaching the Era's threshold makes it **ADVANCEMENT READY**; the owner advances it whenever they choose, with no minimum duration (Plan 11).
 - An event contribution does not force an Era transition. If the threshold is crossed, the event can show that the Era is ready for the owner to advance.
 
@@ -45,11 +45,11 @@ LOADOUT IRL CONTRIBUTION
 ERA BUILD BONUS
 +10% ORE
 
-NEXT ADVANCEMENT CHECK
-MONDAY
+OWNER ADVANCE
+WHEN CONFIRMED
 ```
 
-If the shared threshold is reached at the event, the Sunday close can say **ADVANCEMENT READY** and identify the next Era as unlocking at the next weekly reset, but only when backed by configured state. No local event counter may override the global value or reset schedule.
+If the shared threshold is reached at the event, the Sunday close can say **ADVANCEMENT READY** and the owner confirms the advance; nothing advances on a timer (Plan 11). This applies only when backed by configured state. No local event counter may override the global value or reset schedule.
 
 ## 3. Location strategy
 
@@ -59,6 +59,8 @@ If the shared threshold is reached at the event, the Sunday close can say **ADVA
 2. **Essen** — backup: Zollverein or another industrial venue in/around the Zollverein complex. It best combines industrial identity and LOADOUT's technical theme.
 3. **Duisburg** — alternative concept: Landschaftspark Duisburg-Nord, with a strong industrial setting.
 4. **Bochum** — especially viable if a university or technical partner can provide an affordable practical venue.
+
+Owner decisions recorded 25 Oct 2026 (provisional; no event is booked): a team of five; chaperones at 1:10; transport at EUR 28 per group of five.
 
 If NRW proves impractical, **Hamburg** is the current non-NRW alternative because of its engineering, port, logistics, and industrial identity.
 
@@ -105,7 +107,7 @@ Use the same track definitions as the online program. Zones, signs, mentors, wor
 - **Compute:** GPU compute, ML systems, graphics, simulation, FPGA compute, optimization, parallel computing.
 - **Hardware:** microcontrollers, PCBs, electronics, robotics, sensors, fabrication, test equipment.
 
-Projects may span tracks under normal LOADOUT XP-allocation rules. Reviewers allocate XP to the work actually shipped. Research Mode remains a modifier for technical questions, experiments, reproductions, benchmarks, or investigations; it is not an alternate event track.
+Each project has one track (Plan 01, section 4.7), and reviewers do not allocate XP. A builder who wants progress in two fields makes two projects. Research Mode remains a modifier for technical questions, experiments, reproductions, benchmarks, or investigations; it is not an alternate event track.
 
 ## 6. Awards and review
 

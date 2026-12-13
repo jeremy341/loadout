@@ -2,7 +2,7 @@
 
 **Status:** Internal 22 Nov 2026 gap snapshot. Owner decisions: the eight original open questions answered "same as Pixl", plus reviewer pay settled as 2 Ore on approval or ban and 1 Ore on needs-changes. This plan records what those decisions meant, the gaps found by three read-only mappings of `references/pixl` against `apps/landing`, and the proposed work order. The repository now has participant and reviewer staging implementations; several gaps below have since changed. Full production parity has not been verified, and this plan claims no live service. Plans 01, 02, 05 and 11 keep ownership of their own policy; this plan owns only the parity work and points at them.
 
-`references/pixl` is a pinned submodule at upstream `1468ba69`. Reading it is fine; nothing in it is edited.
+`references/pixl` is pinned to upstream `ac9f0b46ac594be3a7fd712851408311662ce544` (hackclub/pixl main, 13 Dec 2026). The reviewer desk port was copied from `1468ba69`, and the comparisons below keep that historical value. Reading it is fine; nothing in it is edited.
 
 ## 1. How the comparison was made
 
@@ -106,7 +106,7 @@ This sequence was proposed on 22 Nov, not recorded as a current task list. Check
 1. Fill `collaboratorIds` and `pendingInviteIds` from `ProjectCollaborator`, and enforce self-review against them, with `SelfReviewException` as the documented exception. Exceptions are project-scoped and lift accepted collaborators and pending invitees for that viewer only; an owner may never review their own ship, and a person-wide or expired grant does not count.
 2. Write a per-action audit row for review and team actions. The second-pass list is the `second_pass` role grant plus an optional `LOADOUT_SECOND_PASS_EMAILS` override that can only promote someone who is already a reviewer and never overrides `no_review`. Slack profile links are staff-only; DMs are outbox placeholders marked not live until the integration is real.
 3. Confirm builder privacy redaction in the review payloads.
-4. Record the owner-fulfil change (#7) in the rule, the desk copy and the tests.
+4. Record the owner-fulfil change (#7) in the desk copy and the tests. The rule already lets an owner fulfil their own order (`canFulfilOwnOrder` in `apps/landing/lib/platform/shop-rules.ts`).
 
 ### Step 4: Money
 

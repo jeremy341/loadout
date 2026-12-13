@@ -23,7 +23,7 @@
 
 **M0. Contracts, no UI.** Data contracts for accounts, projects, journals, ships, Ore ledger, orders, catalog, drops, workshops and votes. Privacy review of what a minor's record holds. Audit-log shape. No pages ship in M0.
 
-**M1. Shell and builder dashboard, real data only.** One navigation shell in four groups of the loop: Build, Ship, Earn, Community, plus the profile. The dashboard shows only configured data. Before a count, balance or rank exists, the page shows an empty state, not a sample number. Accessibility defaults and display settings from the design system apply. Admin: the audit log exists from this milestone.
+**M1. Shell and builder dashboard, real data only.** One navigation shell in four groups of the loop: Build, Ship, Earn, Community, plus the profile. Layout, type and controls follow the [design system](../../docs/design/system/design-system.md). The dashboard shows only configured data. Before a count, balance or rank exists, the page shows an empty state, not a sample number. Accessibility defaults and display settings from the design system apply. Admin: the audit log exists from this milestone.
 
 **M2. Projects, journals and team acceptance.** Project pages with Hackatime (software) or Lapse (hardware) links. Journal entries at least every 8 hours of development. Hardware bill of materials. Team acceptance queue for admins, with a written accept-or-reject reason. Public project pages and journals. Notification bridge for "your ship was accepted" and similar, built as LOADOUT's own Slack app, not the Netic-owned Orry bot.
 
@@ -37,7 +37,7 @@
 
 Queue-first. Home shows what needs attention: ships to accept, orders to fulfil, verification pending. Records open in a side panel rather than their own page. Every admin write records an audit event with the actor and a reason.
 
-Taken from the earlier audit and kept: user roles and bans, project state with reason, ledger adjustments with reason, fulfilment queue, catalog and coupon config, mission authoring, moderation reports, notify templates, audit log, feature flags.
+Taken from the earlier audit and kept: user roles and bans, project state with reason, ledger adjustments with reason, fulfilment queue, catalog and Requisition ticket config, mission authoring, moderation reports, notify templates, audit log, feature flags.
 
 Dropped: Blazer-style raw SQL access to participant data; impersonation (defer until the audit trail has been proven); Pixl's game currencies, Trials and NPCs; Stardance raffles, daily rolls and super stars; the pixelate command; Stasis event-lab inventory.
 
@@ -49,7 +49,7 @@ Feature flags: a small database table, read by the app, used to stage shop votin
 
 - **Notifications** (ship accepted, order shipped): a small authenticated service that sends Slack DMs with per-user and global rate limits. This is the pixo-dm pattern, built fresh for LOADOUT. Lands in M2.
 - **GitHub notifications for the repo:** later, not in a milestone yet.
-- **Orry and Goose Lee** stay separate Netic-owned Slack bots. LOADOUT does not send through them.
+- **Orry** is a separate Netic-owned Slack bot. **Goose Lee** is a separate community bot whose owner is still to be confirmed. LOADOUT does not send through either.
 
 ## Rules that apply to every milestone
 

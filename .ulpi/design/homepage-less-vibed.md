@@ -4,7 +4,7 @@
 
 **Surface:** the public homepage at `/` only: `app/page.tsx`, `app/layout.tsx` (one inline script), `app/_components/motion-preference.ts`, `app/_components/SmoothScroll.tsx`, `app/_components/home/`, `app/home.css`, `app/motion.css`, `app/depth-dark.css`. Not the participant platform, not the Docs pages. The mole, its look, interaction and timer lifecycle ([`mole-timer-lifecycle.md`](mole-timer-lifecycle.md)) are untouched.
 
-**Binds to:** [`DESIGN.md`](DESIGN.md), the design system, [`homepage-copy-record.md`](homepage-copy-record.md), [`homepage-layout-motion-record.md`](homepage-layout-motion-record.md) and [`public-css-hygiene.md`](public-css-hygiene.md). Existing tokens, faces and sprites only (the Raspberry Pi photo already on the prize belt is reused). No new colour, font, sprite, dependency, schema, fact, number, date or eligibility wording. Draft values stay labelled.
+**Binds to:** [`DESIGN.md`](DESIGN.md), the design system, [`homepage-copy-record.md`](homepage-copy-record.md) and [`homepage-layout-motion-record.md`](homepage-layout-motion-record.md). Existing tokens, faces and sprites only (the Raspberry Pi photo already on the prize belt is reused). No new colour, font, sprite, dependency, schema, fact, number, date or eligibility wording. Draft values stay labelled.
 
 **Sources:** a reviewer said the page reads as generated. Three critiques in `internal/reports/codebase-audit-2026-12-10/`: `homepage-vibed-craft.md` (the revised version, which keeps every effect), `homepage-vibed-visual.md`, `homepage-vibed-copy.md`. The owner asked to improve it "a bit": this pass takes the craft critique's "do these first" bugs first, then the owner-approved copy, one commit each, and leaves the rest.
 

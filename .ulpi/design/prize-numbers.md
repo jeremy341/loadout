@@ -11,7 +11,7 @@ Reading this as: a landing page for teenage builders, in the locked industrial s
 
 - In: the number readout in the How it works calculation (`.we-calc b`), the Ore figure on each planned prize card, one new prize card (flight grant, 20 Ore, shown with the ticket sprite), and the prizes table in `content/docs/prizes.md`.
 - Out: headings, buttons, body copy, the belt's motion and controls.
-- Visitors see Ore only. The base rate (10 Ore = $4.25) is internal, so no USD figure appears on the homepage or in the docs. The flight card's "$10" is the grant's value, which is what the item is.
+- Visitors see Ore only. The base rate (10 Ore = $4.35) is internal, so no USD figure appears on the homepage or in the docs. The flight card's "$10" is the grant's value, which is what the item is.
 - Owner price change, 25 Oct 2026: the two 3D printers go up 20%. Bambu Lab A1 Mini 525 to 630 Ore, enclosed 3D printer 870 to 1,045 Ore (rounded to the nearest 5). The other values are unchanged, and the price basis for them is still open.
 
 ## Decisions

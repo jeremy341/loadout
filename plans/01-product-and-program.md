@@ -298,7 +298,7 @@ Compute    LV.9 / 20
 Hardware   LV.3 / 20
 ```
 
-**Track levels cap at 15.** They persist across seasons. Seasonal leaderboards may reset, but track progression never does.
+**Track levels cap at LV.20,** at about 275 approved hours in one track (owner, 14 Nov 2026). They persist across seasons. Seasonal leaderboards may reset, but track progression never does.
 
 Eras are a different progression layer from Seasons. They advance the shared technical-era theme from approved community work; they never create a fifth Track or reset lifetime Track XP. See Plan 11 for the approved cadence and boundaries.
 
@@ -524,7 +524,7 @@ This keeps the track a builder's own choice and removes any track mix for review
 
 Recommended:
 - XP is awarded only from approved LOADOUT-eligible work.
-- Larger or stronger ships award more Track XP.
+- Track XP is 10 per approved hour, rounded down, all to the project's one track (Plan 02).
 - Track XP is lifetime and cannot be spent.
 - Levels persist across seasons.
 - Each track caps at **LV.20**.
@@ -863,7 +863,7 @@ AI cannot be the main builder.
 
 Recommended maximum:
 
-# **40% AI-generated implementation**
+# AI-generated implementation (no numerical limit yet)
 
 **Unselected earlier candidate.** The public rule permits declared AI help and reviews the builder's own contribution. A numerical AI limit and its assessment method remain open; do not publish 40% as a current requirement.
 
@@ -938,6 +938,8 @@ Do not rely solely on AI detectors.
 ---
 
 # 15. Projects Over the AI Limit
+
+This section applies once the owner sets a numerical limit.
 
 Do not instantly ban the participant.
 
@@ -1037,10 +1039,10 @@ TRACK
 Compute
 
 ORE
-+589 Ore
++388 Ore
 
 TRACK XP
-+820 to Compute
++388 to Compute
 ```
 
 Team actions:

@@ -12,7 +12,7 @@ For your first project, pick one job you'd like it to do. Let's say you keep mak
 
 Before opening your editor, write down what would make that first version useful. For the configuration checker, reading one file format and reporting the error might be enough. You don't have to support every format or build an interface before someone can try it.
 
-Make a project folder and set up [Git](/docs/git) so you can keep checkpoints as you go. Read the [tracking setup plan](/docs/time-setup) too, and start taking notes from your first session. A short note written today will be much more useful than trying to reconstruct the whole week before shipping.
+Make a project folder and set up [Git](/docs/git) so you can keep checkpoints as you go. Read [how to set up your trackers](/docs/tracking#setup) too, and start taking notes from your first session. A short note written today will be much more useful than trying to reconstruct the whole week before shipping.
 
 ## The steps {#steps}
 

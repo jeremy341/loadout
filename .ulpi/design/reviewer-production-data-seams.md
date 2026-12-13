@@ -1,7 +1,7 @@
 # Reviewer production data seams
 
 **Status:** Scoped implementation brief, 8 Dec 2026.
-**Binds to:** [`DESIGN.md`](DESIGN.md), the [design system](../../docs/design/system/design-system.md), [`reviewer-pixl-port.md`](reviewer-pixl-port.md), [`reviewer-desk-staging-honesty.md`](reviewer-desk-staging-honesty.md), and [`reviewer-data-seams.md`](reviewer-data-seams.md).
+**Binds to:** [`DESIGN.md`](DESIGN.md), the [design system](../../docs/design/system/design-system.md), [`reviewer-pixl-port.md`](reviewer-pixl-port.md), [`reviewer-desk-staging-honesty.md`](reviewer-desk-staging-honesty.md).
 **Surface:** Reviewer search, review and moderation tools, Ideas, Community Goals, Budget, and Fulfillment.
 **Audience:** Authorized reviewer staff.
 **Scope:** Production data provenance and honest unavailable states only. Role checks and authorization stay as they are.

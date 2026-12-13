@@ -1,6 +1,6 @@
 # Reviewer site roles
 
-Ported from Pixl's internal dashboard (`hackclub/pixl`, `apps/internal-dashboard`, pinned at `1468ba69`; Pixl's role history read at 330ac8a2). Sources:
+Ported from Pixl's internal dashboard (`hackclub/pixl`, `apps/internal-dashboard`, the port source copied at `1468ba69`; Pixl's role history was read at `330ac8a2`; the current Pixl pin is `ac9f0b46`). Sources:
 `lib/roles.ts`, `lib/guard.ts`, `lib/reviewAccess.ts`, `lib/fulfillmentAccess.ts`, `app/_ui/nav.ts`, `app/admins`, `app/reviewers/[id]`. Updated 16 Nov 2026
 for the owner's instruction: "we also need the different role levels Pixl has (org, reviewer, participant and the others) so that ours only shows what
 the different review levels allow", and "map all the different roles of Pixl onto our system".

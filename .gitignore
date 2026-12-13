@@ -30,3 +30,13 @@ Thumbs.db
 # Local media store for journal photos and covers (apps/landing/lib/platform/media-store.ts)
 .uploads/
 **/.uploads/
+
+# Internal notebook (plans, reports, raw art); never part of this repository
+/internal/
+
+# Playwright traces, local databases and logs
+**/trace.zip
+*.db
+*.sqlite
+*.sqlite3
+*.log

@@ -23,6 +23,7 @@ Optional public configuration is documented in `apps/landing/.env.example`; loca
 
 | Name | Purpose |
 | --- | --- |
+| DATABASE_URL | PostgreSQL connection string. Required for the platform, sign-in and the database-backed tests. The homepage and Docs work without platform credentials. |
 | NEXT_PUBLIC_LOADOUT_SITE_URL | Valid HTTPS origin for metadata/indexing configuration. |
 | NEXT_PUBLIC_LOADOUT_JOIN_URL | RSVP destination; defaults to the public interest form. |
 | NEXT_PUBLIC_LOADOUT_LOGIN_URL | Optional confirmed login destination; leave unset while unavailable. |

@@ -2,7 +2,7 @@
 
 Skills loaded for this change: `frontend-design`, `design-taste-frontend`, `frontend-design-ui-ux`. The other four named in `docs/development/ui-skills.md` do not apply: no motion, SVG or sprite work is added.
 
-Binds to the locked identity in `.ulpi/design/DESIGN.md` and `.ulpi/design/reviewer-egg-restyle.md` (quiet egg-style reviewer desk, Pixl layout). No paper look, no `--pf-*` tokens. Every value below uses the existing `hc-*` classes and `reviewer-dash/app/_ui/ui.tsx` primitives.
+Binds to the locked identity in `.ulpi/design/DESIGN.md` and `.ulpi/design/reviewer-pixl-port.md` (quiet reviewer desk look, Pixl layout). No paper look, no `--pf-*` tokens. Every value below uses the existing `hc-*` classes and `reviewer-dash/app/_ui/ui.tsx` primitives.
 
 ## Design read
 

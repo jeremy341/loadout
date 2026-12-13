@@ -107,3 +107,9 @@
   .home .rb .hero-btn { font-size: 22px; }
   .home .rb .h1 { font-size: min(54px, calc((100vw - 100px) / 6.4), 11vh); }
 }
+
+/* The 404 that knows names (.ulpi/design/mine-marker-pass.md): the "Meet Orry" style link at the end of the lead is
+   inline text in the copy's ink with an accent underline, so it keeps the copy's contrast in both themes. */
+.home .rb-meet { color: var(--fg); text-decoration: underline; text-decoration-color: var(--ac); text-decoration-thickness: 2px; text-underline-offset: 4px; white-space: nowrap; }
+.home .rb-meet:hover { text-decoration-thickness: 3px; }
+.home .rb-meet:focus-visible { outline: 2px solid var(--ac); outline-offset: 3px; }

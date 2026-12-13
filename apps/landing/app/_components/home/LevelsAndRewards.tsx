@@ -3,15 +3,15 @@ import { ART } from "./art";
 import { AsciiField } from "./AsciiField";
 
 // Levels and rewards in one section: the level rail (one marker per Field Requisition milestone), then the savings rules as plain
-// rows. Ore and Track XP are taught once, in How it works, so this section only holds the numbers. The rail and the rows sit on
+// rows in everyday words; the full rules live in the Pricing doc. Ore and Track XP are taught once, in How it works, so this section only holds the numbers. The rail and the rows sit on
 // one paper sheet like the dashboard's Loadout sheet (.ulpi/design/homepage-sheet-levels.md); the Toolbelt section draws the same sheet.
 const MILESTONES = ["LV.5", "LV.8", "LV.11", "LV.15", "LV.18", "LV.20"] as const;
 
 const SAVINGS = [
-  { term: "Level discount", text: "Up to 20% off prizes in a track, at LV.20." },
-  { term: "Field Requisition", text: "One use: 10% off the base price of a matching prize worth at least 400 Ore.", id: "requisitions" },
-  { term: "Together", text: "Up to 40% off in total; a General Requisition only comes through a Flagship." },
-  { term: "Price", text: "You see the final price before you order." },
+  { term: "Your level", text: "The higher your level in a track, the cheaper its prizes: up to 20% off at LV.20." },
+  { term: "Field Requisition", text: "A one-use ticket from the levels above: 10% off one prize that costs 400 Ore or more.", id: "requisitions" },
+  { term: "Most you can save", text: "Up to 40% off in total, with every discount counted." },
+  { term: "At checkout", text: "You see the final price before you order." },
 ] as const;
 
 export function LevelsAndRewards() {
@@ -34,7 +34,7 @@ export function LevelsAndRewards() {
           and rewards
         </h2>
         <p className="lead">
-          Your levels never reset, and LV.20 takes about 275 approved hours in one track.
+          Approved hours level up your track, and your levels never reset. LV.20 takes about 275 hours in one track.
         </p>
         <div className="lv-sheet">
           <div className="lv-box">
@@ -51,9 +51,12 @@ export function LevelsAndRewards() {
                 </div>
               ))}
             </div>
+            <p className="lv-hint">
+              Each level here gives you a Requisition, a one-use savings ticket.
+            </p>
           </div>
           <div className="lv-box">
-            <h3 className="lv-heading">Savings</h3>
+            <h3 className="lv-heading">What you save</h3>
             <dl className="facts">
               {SAVINGS.map((row) => (
                 <div key={row.term} id={"id" in row ? row.id : undefined}>

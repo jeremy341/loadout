@@ -149,3 +149,48 @@ test("on a phone the actions stay reachable and the page passes the accessibilit
   await expect(page.getByRole("link", { name: /read the guides/i })).toBeVisible();
   expect(await seriousViolations(page)).toEqual([]);
 });
+
+// The 404 that knows names (.ulpi/design/mine-marker-pass.md).
+const names = [
+  ["/orry", "This tunnel is Orry’s", "Meet Orry", "/docs/characters#orry"],
+  ["/goose", "Goose Lee is a duck", "Meet Goose Lee", "/docs/characters#goose-lee"],
+  ["/hannes", "He taught Orry to mark safe routes", "Read about Hannes", "/docs/characters#orry"],
+] as const;
+
+for (const [path, line, link, href] of names) {
+  test(`${path} is still a 404, with a line of its own and a link to the characters page`, async ({ page }) => {
+    const response = await page.goto(path);
+    expect(response?.status()).toBe(404);
+    await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+    const main = page.getByRole("main");
+    await expect(main).toContainText(line);
+    await expect(main).toContainText(path);
+    await expect(main).not.toContainText("The only way back is up.");
+    await expect(main.getByRole("link", { name: link })).toHaveAttribute("href", href);
+    await expect(page.getByRole("link", { name: /back to the surface/i })).toHaveAttribute("href", "/");
+  });
+}
+
+test("the other names have a line and no link, and any case works", async ({ page }) => {
+  for (const [path, line] of [["/jerry", "Jerry isn’t on this level."], ["/DIG", "You can stop digging."], ["/shaft", "Wrong shaft."], ["/mole", "Orry’s"], ["/duck", "Goose Lee is a duck"]]) {
+    expect((await page.goto(path))?.status()).toBe(404);
+    await expect(page.getByRole("main")).toContainText(line);
+  }
+  await expect(page.getByRole("main").getByRole("link", { name: /meet/i })).toHaveCount(1);
+  await page.goto("/jerry");
+  await expect(page.getByRole("main").getByRole("link", { name: /meet|read about/i })).toHaveCount(0);
+});
+
+for (const [width, height] of [[375, 812], [1440, 900]] as const) {
+  for (const theme of ["dark", "light"] as const) {
+    test(`a name page passes the accessibility scan at ${width}px, ${theme}`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.setViewportSize({ width, height });
+      await page.addInitScript((value) => localStorage.setItem("loadout-theme", value), theme);
+      await page.goto("/orry");
+      await expect(page.getByRole("link", { name: "Meet Orry" })).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      expect(await seriousViolations(page)).toEqual([]);
+    });
+  }
+}

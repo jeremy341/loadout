@@ -18,11 +18,10 @@ export function Eras() {
       <div className="sect" id="eras">
         <AsciiField html={ART["eras"]} side="right" top="60px" />
         <h2 className="h2">
-          Build the next
-          Era together.
+          Community Eras
         </h2>
         <p className="lead">
-          A shared technical theme advanced by approved projects across the four tracks.
+          A technical theme the whole community works toward. Approved projects, in any of the four tracks, move it forward.
         </p>
         <div className="era">
           <div>
@@ -51,9 +50,9 @@ export function Eras() {
                 SHARED PROGRESS
               </span>
             </div>
-            <div className="cn">
+            <h3 className="cn">
               Era Points
-            </div>
+            </h3>
             <div className="m dsc">
               Era Points are separate from Ore and Track XP.
             </div>
@@ -64,9 +63,9 @@ export function Eras() {
                 AT LAUNCH
               </span>
             </div>
-            <div className="cn">
+            <h3 className="cn">
               Ore bonus
-            </div>
+            </h3>
             <div className="m dsc">
               Qualifying projects may earn it on the approved base award.
             </div>

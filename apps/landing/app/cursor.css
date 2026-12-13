@@ -18,7 +18,7 @@
   }
 
   /* Nested labels and decorative hover text keep the cursor of their surface. */
-  html:not([data-system-cursor="true"]) .home :is(.hs, .art),
+  html:not([data-system-cursor="true"]) .home .hs,
   html:not([data-system-cursor="true"]) :is(.home, body:has(.home) .a11y-dialog, body:has(.home) .a11y-shortcut) :is(a[href], button, label, summary, [role="button"]) :is(span, strong, small, svg, path) {
     cursor: inherit;
   }

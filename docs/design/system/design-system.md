@@ -8,12 +8,11 @@
 - Docs tokens and layout: `apps/landing/app/docs.css`
 - Fonts: `apps/landing/app/layout.tsx`, `apps/landing/app/docs/layout.tsx`, and the files in `apps/landing/public/fonts/`
 - Grain: `apps/landing/app/grain.css` and `apps/landing/app/_components/NoiseGrain.tsx`
-- Rulers: `apps/landing/app/ruler.css` and `apps/landing/app/_components/SheetRuler.tsx`
 - Icons: `apps/landing/app/_components/home/art.ts` and `apps/landing/public/loadout/sprites/`
 
 ## Identity
 
-LOADOUT looks like an industrial field manual for builders: an engineering-paper grid, measured rulers, depth markers down a mine section, pixel display type, and one accent per theme. It is plain and factual. It should not look like a game, a generic SaaS page or a glass dashboard. The signed-in participant platform takes its look from the sponsor zine instead: paper sheets, pixel headlines and blunt figures ([Field Zine](ui-theme.md)).
+LOADOUT looks like an industrial field manual for builders: an engineering-paper grid, depth markers down a mine section, pixel display type, and one accent per theme. It is plain and factual. It should not look like a game, a generic SaaS page or a glass dashboard. The signed-in participant platform takes its look from the sponsor zine instead: paper sheets, pixel headlines and blunt figures ([Field Zine](ui-theme.md)).
 
 ## Themes
 
@@ -71,7 +70,7 @@ Track and process-card titles are semantic h3 headings with the existing `.cn` t
 | Headings | Pixelify Sans 400 to 700 (`--font-pixel`) | Homepage headings and card titles. Docs h1 46px/700, h2 30px/600, h3 14px uppercase/600 |
 | Buttons | Pixelify Sans | Homepage buttons (the hero and nav buttons were checked) |
 | Body and lead | IBM Plex Mono 400 and 600 (`--font-ui`) | Homepage body text, leads, notes, nav links (11px), hero side labels (14px) and depth markers |
-| Rulers | DotGothic16 (`--font-dot`) | Ruler numbers (11px) |
+| Labels | DotGothic16 (`--font-dot`) | Small homepage labels such as card labels, chips, tags and FAQ questions, at 12px or more. It also set the ruler numbers until the rulers were removed in #80 (`ae29162c`) |
 | ASCII art | JetBrains Mono (`--font-mono-art`) | ASCII fields, loaded through `next/font/google` |
 | Docs body | IBM Plex Mono 400 and 600 (`--font-ui`; `--pf-font-ui` inside the platform), the same reading face as the platform body. Docs headings use the pixel face, as the dashboard does. Docs code is set in the same face. | The Docs, both the public layout and the Docs inside the platform. Poppins is no longer loaded. |
 | Optional readable mode | Phantom Sans | Loaded locally only when the visitor enables the font preference |
@@ -117,19 +116,17 @@ This list is the homepage and the Docs. Participant surfaces are in [Field Zine]
 
 - Corners are square. A few small details use a 2px or 3px radius, and the theme knob is round.
 - Cards and panels have a 1px outline. Docs controls use a 2px border with a 4px right and bottom edge, which lifts on hover.
-- Cards lift on hover. On narrower layouts the hover adds a 4px offset shadow. Do not use blurred elevation.
+- With a mouse, cards slide up-left on hover with a 4px offset shadow and sink 1px on press. Every card hover rule sits inside `@media (hover: hover)`, so a tap on a touch screen never leaves a card lifted. Do not use blurred elevation.
 - Primary homepage buttons are at least 52px tall, with 36px side padding, uppercase text and 0.1em letter spacing.
 - Touch targets are at least 44px for primary controls.
 - At normal text settings, the phone navbar keeps the full logo, menu, theme chooser and RSVP on one row across 320–430px phone widths. It uses an 8px outer inset and compact horizontal spacing; the wordmark scales from 26px at 320px to 31px at 390px. Controls remain at least 44px tall. Increased text size or spacing can reflow the bar, and the hero reserves space based on its measured height.
 - Focus is a visible `:focus-visible` outline in the accent colour, offset 2 to 3px. Never remove it.
 
-## Depth markers and rulers
+## Depth markers
 
 - A depth marker divides two sections: two dashed rules over a hatched band, with the depth numeral on the left (for example "−300 M") and a label on the right in Jersey 10, the wordmark face (for example "1. SOHLE / LEVELS & REWARDS", up to 44px on desktop, down to 28px on tablets and 20px on phones). Both the numeral and label use text-clipped backgrounds, leaving the hatching visible behind them without a solid plate.
-- The hatching, the numeral and the label are faint at rest: the hatching at 6% of the rule colour, the numeral and label at 3% of the text colour. Within 150px of the pointer they light to the glow colour: blue in dark mode at 60%, amber-red `#D9661F` in light mode at 85%, for the deepest marker. Deeper markers light more strongly: `DepthGlow` sets `--depth-light` on each marker from its numeral, from 40% of that strength at the shallowest to 100% at the deepest. The glow runs only on devices with a fine pointer (`hover: hover` and `pointer: fine`); touch screens see the faint marker only. The rules are `DepthGlow` and the `.home .pit` rules in `home.css`.
-- The top ruler is in pixels: a tick every 32px and a number every 160px.
-- The left ruler is in metres: a tick every 10 m, a number every 50 m, and a heavier mark at each depth strip. Markers are pinned to those strips.
-- Homepage depth navigation uses the same metre stops as the ruler. On wide, tall screens it sits in the left gutter; on narrower or short screens it becomes a compact bottom-left section picker beside the Docs tab. The current stop has a visible accent marker and `aria-current="location"`. Links retain native section hashes; the compact list has bounded internal scrolling, keyboard focus and Escape behavior. Absent sections are omitted without renumbering later depths. These controls describe page position, not live program progress (brief: `.ulpi/design/homepage-copy-record.md`).
+- The hatching, the numeral and the label are faint at rest: the hatching at 6% of the rule colour, the numeral and label at 3% of the text colour. Within 150px of the pointer they light to the glow colour: blue in dark mode at 60%, amber-red `#D9661F` in light mode at 85%, for the deepest marker. Deeper markers light more strongly: `DepthGlow` sets `--depth-light` on each marker from its numeral, from 40% of that strength at the shallowest to 100% at the deepest. The glow runs only on devices with a fine pointer (`hover: hover` and `pointer: fine`); touch screens (`hover: none` or `pointer: coarse`) instead rest the numeral and label in the muted text colour (`--mut`, at least 3:1 in both themes), so the depth reads without a lamp. The rules are `DepthGlow` and the `.home .pit` rules in `home.css`.
+- The homepage has no rulers and no depth navigation rail or section picker: they were removed in #80 (`ae29162c`). Section links are the six anchors in the nav bar (Tracks, How it works, Toolbelt, Prizes, Levels, FAQ). The depth markers between sections are decoration and do not show live program progress.
 - The homepage gets darker the deeper you scroll (`app/depth-dark.css`, brief `.ulpi/design/homepage-layout-motion-record.md`). One fixed, `aria-hidden` layer behind the content follows the scroll position through a CSS scroll-driven animation: nothing at the top, the full shade at the footer. In the dark theme the shade ends near the 404's black (`#0e1112`) with a darker rim; in the light theme the paper stays and only the rim deepens. It darkens the backdrop, never the text or the cards. A browser without scroll-driven animations shows the page as before. The 404, the cave-in page and the Docs do not use it.
 
 ## Grain and paper
@@ -190,7 +187,7 @@ This list is the homepage and the Docs. Participant surfaces are in [Field Zine]
 - The browser suites run axe checks on the homepage, the Docs and the participant platform (`e2e/homepage.spec.ts`, `e2e/docs.spec.ts` and `e2e/platform.spec.ts`). A new colour must pass them in both themes.
 - The real text is always in the page. Scrambled letters are decorative, and the heading keeps its real text as its accessible name while it runs.
 
-- Rulers, grain, ASCII art and decorative icons are `aria-hidden`.
+- Grain, ASCII art and decorative icons are `aria-hidden`.
 - Every control is reachable by keyboard and shows a visible focus state.
 
 ## Participant platform

@@ -39,7 +39,8 @@ export function SmoothScroll({ children }: { children: React.ReactNode }) {
         return;
       }
       if (!active || currentGeneration !== generation || preference.matches) return;
-      lenis = new LenisConstructor({ anchors: { offset: -90 }, duration: 0.7 });
+      // No extra anchor offset: Lenis already honours the page's scroll-padding-top, as native anchors do.
+      lenis = new LenisConstructor({ anchors: true, duration: 0.7 });
       function raf(time: number) {
         lenis?.raf(time);
         frame = requestAnimationFrame(raf);

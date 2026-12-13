@@ -3,7 +3,7 @@ html[data-hide-grid="true"] :is(.home, .a11y-dialog, .a11y-page) {
   background-image: none !important;
 }
 
-html[data-hide-ascii="true"] .home :is(.ar, .art) {
+html[data-hide-ascii="true"] .home .ar {
   display: none !important;
 }
 

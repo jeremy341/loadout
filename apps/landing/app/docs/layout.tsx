@@ -7,6 +7,7 @@ import { docsViewer } from "./docs-viewer";
 import { DocsShell } from "./docs-shell";
 import { getDocsGroups } from "./docs-source";
 import "./docs-embedded.css";
+import { ConsoleGreeting } from "../_components/home/ConsoleGreeting";
 
 // The Docs use the platform's faces (IBM Plex Mono for reading, Pixelify Sans for headings), loaded once by the root layout. Poppins is no
 // longer loaded: nothing else on the site used it.
@@ -27,5 +28,5 @@ export default async function DocsLayout({ children }: { children: React.ReactNo
       </div>
     );
   }
-  return <div style={{ display: "contents" }}><DocsShell groups={groups}>{children}</DocsShell></div>;
+  return <div style={{ display: "contents" }}><DocsShell groups={groups}>{children}</DocsShell><ConsoleGreeting /></div>;
 }

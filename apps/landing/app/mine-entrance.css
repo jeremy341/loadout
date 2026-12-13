@@ -1,0 +1,66 @@
+/* The Marker pass and the shift stamp (.ulpi/design/mine-marker-pass.md). Colours come from the homepage tokens in
+   home.css and depth-dark.css. Both are decoration: no text, no pointer events, never focusable. */
+
+/* Marker pass: on the first homepage load in a tab, one depth marker (dashed rule, hatching, dashed rule) sweeps from
+   just above the screen to below it in 520 ms. The part it has not reached yet sits under a light shade that travels with
+   it, so the page stays readable and is uncovered from the top. The pre-paint script sets html[data-entering="1"]
+   (entrance-script.ts); without it, and for every motion or contrast preference below, the layer is not drawn at all.
+   Transform and opacity only. */
+.home { --mine-shade: color-mix(in srgb, var(--depth-rim) 35%, transparent); }
+.home:has(#theme:checked) { --mine-shade: color-mix(in srgb, var(--fg) 16%, transparent); }
+.home .mine-pass { display: none; }
+html[data-entering="1"] .home .mine-pass { display: block; position: fixed; inset: 0; z-index: 60; overflow: hidden; pointer-events: none; }
+.home .mine-pass-band {
+  position: absolute; top: 0; left: 0; right: 0; height: 56px;
+  border-top: 1px dashed var(--mut); border-bottom: 1px dashed var(--mut);
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--fg) 10%, transparent) 0 2px, transparent 2px 14px), var(--bg);
+  opacity: 0; transform: translateY(-56px);
+  animation: mine-pass 520ms linear both;
+}
+/* The lamp lights the middle of the marker as it passes, as DepthGlow lights a marker near the pointer. */
+.home .mine-pass-band::before {
+  content: ""; position: absolute; inset: 0;
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--glow) var(--glow-strength), transparent) 0 2px, transparent 2px 14px);
+  -webkit-mask-image: radial-gradient(ellipse 34% 160% at 50% 50%, #000 0%, transparent 100%);
+  mask-image: radial-gradient(ellipse 34% 160% at 50% 50%, #000 0%, transparent 100%);
+}
+.home .mine-pass-band::after { content: ""; position: absolute; left: 0; right: 0; top: calc(100% + 1px); height: 100vh; background: var(--mine-shade); }
+@keyframes mine-pass {
+  0% { opacity: 0; transform: translateY(-56px); }
+  15% { opacity: 1; transform: translateY(-56px); animation-timing-function: cubic-bezier(.45, 0, .2, 1); }
+  92%, 100% { opacity: 1; transform: translateY(100vh); }
+}
+html:is([data-motion-paused="true"], [data-strong-contrast="true"], [data-system-contrast="true"], [data-hide-markings="true"]) .home .mine-pass { display: none !important; }
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .home .mine-pass { display: none !important; }
+}
+
+/* Shift stamp: the footer stamp's ink (.stp in home.css, which also lends the ink its worn pixel mask) pressed onto the
+   middle of the screen. The outer layer is a plain paper backing, so the worn holes show paper, not the page text under
+   it. ShiftStamp.tsx mounts it only while it shows. Paused motion leaves it at rest, with no press or fade. */
+.home .shift-stamp {
+  position: fixed; left: 50%; top: 50%; z-index: 60; max-width: calc(100vw - 32px); background: var(--bg);
+  transform: translate(-50%, -50%) rotate(-7deg); pointer-events: none;
+  animation: shift-stamp-press 300ms var(--ease) both;
+}
+.home .shift-stamp-ink {
+  display: block; padding: 16px 24px 14px; border: 3px solid var(--ac); color: var(--ac);
+  box-shadow: inset 0 0 0 3px var(--bg), inset 0 0 0 5px var(--ac);
+  font: 700 32px/1 var(--font-pixel), monospace; letter-spacing: .14em; text-align: center; text-transform: uppercase; white-space: nowrap;
+}
+.home .shift-stamp small { display: block; margin-top: 8px; font: 400 12px var(--font-dot), var(--font-mono-art), monospace; letter-spacing: .2em; }
+/* Rust on the beige page is 3.3:1: enough for the 32px name, not for the 12px line, which takes the ink instead. */
+.home:has(#theme:checked) .shift-stamp small { color: var(--fg); }
+.home .shift-stamp[data-leaving] { animation: shift-stamp-lift 200ms ease-out both; }
+@keyframes shift-stamp-press {
+  from { opacity: 0; transform: translate(-50%, -50%) rotate(-14deg) scale(1.5); }
+  to { opacity: 1; transform: translate(-50%, -50%) rotate(-7deg); }
+}
+@keyframes shift-stamp-lift { to { opacity: 0; } }
+@media (max-width: 560px) {
+  .home .shift-stamp-ink { padding: 14px 18px 12px; font-size: 24px; }
+}
+html[data-strong-contrast="true"] .home .shift-stamp-ink { -webkit-mask-image: none; mask-image: none; }
+@media (forced-colors: active) {
+  .home .shift-stamp-ink { border-color: CanvasText; color: CanvasText; background: Canvas; box-shadow: none; -webkit-mask-image: none; mask-image: none; }
+}

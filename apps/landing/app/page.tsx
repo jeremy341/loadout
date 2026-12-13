@@ -18,6 +18,9 @@ import { Faq } from "./_components/home/Faq";
 import { HackClub } from "./_components/home/HackClub";
 import { SiteFooter } from "./_components/home/SiteFooter";
 import { Mole } from "./_components/mole/Mole";
+import { MineEntrance } from "./_components/home/MineEntrance";
+import { ShiftStamp } from "./_components/home/ShiftStamp";
+import { ConsoleGreeting } from "./_components/home/ConsoleGreeting";
 
 export default function Home() {
   return (
@@ -47,6 +50,9 @@ export default function Home() {
       <SiteFooter />
       <DocsTab />
       <Mole />
+      <ShiftStamp />
+      <MineEntrance />
+      <ConsoleGreeting />
     </div>
   );
 }

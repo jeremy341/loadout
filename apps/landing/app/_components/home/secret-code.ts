@@ -34,7 +34,9 @@ function isShortcutOrRepeat(event: SecretKeyEvent): boolean {
 
 /** The key a sequence should see, or null when the event must be ignored (held keys, shortcuts, typing in a field). */
 export function secretKey(event: SecretKeyEvent): string | null {
-  if (isShortcutOrRepeat(event) || isTypingTarget(event.target) || !event.key) return null;
+  if (isShortcutOrRepeat(event)) return null;
+  if (isTypingTarget(event.target)) return null;
+  if (!event.key) return null;
   return event.key.length === 1 ? event.key.toLowerCase() : event.key;
 }
 

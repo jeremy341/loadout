@@ -265,7 +265,7 @@ Removed the sheet's pale paper-colored pixels from each icon's art so the SVGs r
 
 Recorded 2026-10-04 before implementation. The inventory below preserves that planning evidence; the execution record at the end describes the verified 2026-10-05 result.
 
-Pixl pin: `ac9f0b46ac594be3a7fd712851408311662ce544` (latest upstream `main`, 13 Dec 2026), MIT. The committed gitlink still records `8141b992e92e05583246fd914c63a101100f6fe4`, and the local checkout at `references/pixl/` is at `1468ba6942b13add1ac50e1319541a033ee1df38`. Source paths below are relative to that checkout. LOADOUT paths are relative to its repository root.
+Pixl pin: `ac9f0b46ac594be3a7fd712851408311662ce544` (latest upstream `main`, 13 Dec 2026), MIT. The port itself was copied from `1468ba6942b13add1ac50e1319541a033ee1df38` and the Stage A landing baseline from `8141b992e92e05583246fd914c63a101100f6fe4`. Source paths below are relative to `references/pixl/`. LOADOUT paths are relative to its repository root.
 
 ## RSVP evidence
 

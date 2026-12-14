@@ -7,8 +7,8 @@ import { shopItemById, type ShopItem } from "@/lib/platform/shop";
 // from the shop catalog, so the belt cannot drift from it.
 const PRIZES = [
   { category: "Embedded boards", id: "esp32-starter-kit", photo: "esp32", width: 500, height: 484, icon: false },
-  { category: "Tools", id: "soldering-iron-kit", photo: "soldering-iron", width: 508, height: 525, icon: false },
-  { category: "Compute", id: "raspberry-pi-5", photo: "rpi", width: 800, height: 592, icon: false },
+  { category: "Bench and lab", id: "soldering-iron-kit", photo: "soldering-iron", width: 508, height: 525, icon: false },
+  { category: "Single-board computers", id: "raspberry-pi-5", photo: "rpi", width: 800, height: 592, icon: false },
   { category: "Domains", id: "domain", photo: "domain-grant", width: 800, height: 800, icon: false },
   { category: "Fabrication", id: "bambu-a1-mini", photo: "a1-mini", width: 666, height: 800, icon: false },
   { category: "Developer hardware", id: "framework-16", photo: "framework-16", width: 548, height: 560, icon: false },

@@ -68,7 +68,7 @@ export function Toolbelt() {
               ))}
             </dl>
             <p className="tb-hint">
-              Working numbers.
+              Working numbers. Nothing is paid yet.
             </p>
           </div>
         </div>

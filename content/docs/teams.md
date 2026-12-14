@@ -35,6 +35,6 @@ Each person describes their own contribution, and reviewers look at who did what
 
 ## What isn't decided yet? {#open}
 
-Today only the owner can add journal entries in LOADOUT. Whether teammates can add their own is still being decided, and until it is, every entry is the owner's. Whether a team project counts toward a teammate's Custom Order eligibility, and how a ban affects a teammate's credit, are also open.
+Today only the owner can add journal entries in LOADOUT. Whether teammates can add their own is still being decided, and until it is, every entry is the owner's. Whether a team project counts toward a teammate's Custom Order eligibility is also open. A banned teammate's share is frozen with them; see [Bans & appeals](/docs/bans#team).
 
 See [Your project journal](/docs/journal) for the entry rules.

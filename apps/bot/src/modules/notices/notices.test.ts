@@ -315,6 +315,49 @@ describe("poller", () => {
     expect(h.ctx.site.acked).toEqual(["b"]);
   });
 
+  test("a post that succeeds is acknowledged with retries and never failed, so it is not posted twice", async () => {
+    let ackCalls = 0;
+    const h = harness(
+      fakeCtx({
+        site: {
+          outboxItems: [item({ id: "a", kind: "channel-post:ship", slackId: "C0000000099", text: "Shipped" })],
+          ackOutbox: async () => {
+            ackCalls += 1;
+            if (ackCalls < 3) throw new SiteError("network", 0);
+          },
+        },
+      }),
+    );
+    const poller = createOutboxPoller({ ctx: h.ctx, web: h.web, emoji: EMOJI, random: () => 0, setTimer: () => 0, clearTimer: () => {}, sleep: async () => {} });
+    await poller.tick();
+    expect(h.app.posts).toHaveLength(1);
+    expect(ackCalls).toBe(3);
+    expect(h.ctx.site.failed).toEqual([]);
+  });
+
+  test("when every ack attempt fails after a successful post, the item is left for the lease, not failed for a resend", async () => {
+    let ackCalls = 0;
+    const h = harness(
+      fakeCtx({
+        site: {
+          outboxItems: [item({ id: "a" }), item({ id: "b", slackId: "U0000000005" })],
+          ackOutbox: async (id: string) => {
+            ackCalls += 1;
+            if (id === "a") throw new SiteError("upstream", 502);
+            h.ctx.site.acked.push(id);
+          },
+        },
+      }),
+    );
+    const poller = createOutboxPoller({ ctx: h.ctx, web: h.web, emoji: EMOJI, random: () => 0, setTimer: () => 0, clearTimer: () => {}, sleep: async () => {} });
+    await poller.tick();
+    expect(h.ctx.dms).toHaveLength(2);
+    expect(h.ctx.site.failed).toEqual([]);
+    expect(h.ctx.site.acked).toEqual(["b"]);
+    expect(ackCalls).toBe(4);
+    expect(h.ctx.log.events.some((e) => e.event === "outbox.ack_failed")).toBe(true);
+  });
+
   test("a malformed row cannot reject the poll tick", async () => {
     const site = fakeSite();
     site.outbox = async () => [null as never];

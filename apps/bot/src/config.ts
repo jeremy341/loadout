@@ -96,6 +96,9 @@ function createReader(env: Env): Reader {
 function readSite(r: Reader): Pick<Config, "siteBaseUrl" | "serviceKey"> {
   const serviceKey = r.required("SERVICE_KEY_SLACK_BOT");
   if (serviceKey && serviceKey.length < 32) r.problems.push("SERVICE_KEY_SLACK_BOT must be at least 32 characters");
+  else if (serviceKey && isPlaceholderSecret(serviceKey)) {
+    r.problems.push("SERVICE_KEY_SLACK_BOT must be a random key, not the placeholder from .env.example");
+  }
   return { siteBaseUrl: readSiteUrl(r), serviceKey };
 }
 
@@ -131,7 +134,12 @@ function readSlack(r: Reader): Pick<Config, "slackBotToken" | "slackSigningSecre
   if (signingSecret && isPlaceholderSecret(signingSecret)) {
     r.problems.push("SLACK_SIGNING_SECRET must be the 32-character signing secret from the Slack app, not a placeholder");
   }
-  return { slackBotToken: r.required("SLACK_BOT_TOKEN"), slackSigningSecret: signingSecret };
+  // A bot token starts with xoxb-. The example file's value is a placeholder with that prefix, so it is refused by name.
+  const botToken = r.required("SLACK_BOT_TOKEN");
+  if (botToken && (!botToken.startsWith("xoxb-") || /^xoxb-replace/i.test(botToken))) {
+    r.problems.push("SLACK_BOT_TOKEN must be the bot token (xoxb-...) from the Slack app, not a placeholder");
+  }
+  return { slackBotToken: botToken, slackSigningSecret: signingSecret };
 }
 
 function readNames(r: Reader): Pick<Config, "botName"> {

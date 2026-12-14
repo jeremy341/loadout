@@ -49,9 +49,13 @@ function digest(value: string): Buffer {
   return createHash("sha256").update(value, "utf8").digest();
 }
 
+// The .env.example files hold placeholders that start with "replace" ("replace-with-at-least-32-characters-..."). One long enough to
+// pass the length rule is still treated as unset, so a copied example file can never authenticate.
+const PLACEHOLDER_KEY = /^replace[-_]/i;
+
 // Compares sha256 digests so timingSafeEqual always sees equal-length buffers and the key length does not leak.
 function keyMatches(given: string, expected: string | undefined): boolean {
-  if (!expected || expected.length < MIN_SERVICE_KEY_LENGTH) return false;
+  if (!expected || expected.length < MIN_SERVICE_KEY_LENGTH || PLACEHOLDER_KEY.test(expected)) return false;
   return timingSafeEqual(digest(given), digest(expected));
 }
 

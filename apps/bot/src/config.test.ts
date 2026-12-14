@@ -80,6 +80,14 @@ describe("loadConfig", () => {
     expect(problems.join(" ")).not.toContain("short-secret-value");
   });
 
+  test("refuses the example placeholders for the service key and the bot token", () => {
+    expect(problemsOf({ ...base, SERVICE_KEY_SLACK_BOT: "replace-with-at-least-32-characters-of-random-text" })).toEqual([
+      "SERVICE_KEY_SLACK_BOT must be a random key, not the placeholder from .env.example",
+    ]);
+    expect(problemsOf({ ...base, SLACK_BOT_TOKEN: "xoxb-replace-me" })).toEqual(["SLACK_BOT_TOKEN must be the bot token (xoxb-...) from the Slack app, not a placeholder"]);
+    expect(problemsOf({ ...base, SLACK_BOT_TOKEN: "xoxp-user-token-value" })).toEqual(["SLACK_BOT_TOKEN must be the bot token (xoxb-...) from the Slack app, not a placeholder"]);
+  });
+
   test("checks Slack id shape for every id input", () => {
     const problems = problemsOf({
       ...base,

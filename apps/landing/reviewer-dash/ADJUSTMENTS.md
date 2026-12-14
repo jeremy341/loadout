@@ -417,3 +417,7 @@ Brief: `.ulpi/design/ui-audit-sweep.md`. This sweep left Pixl's `app/_ui/admin.c
 | `app/_ui/ViewAs.tsx`, `app/_ui/rail.css`, `app/(reviewer)/reviewer/layout.tsx` | The development-only account switcher moved beside the search; sizes moved from inline style to CSS. | It was pushed off the left edge of a phone screen. |
 | `app/(reviewer)/reviewer/forms/FormEditor.tsx`, `community-goals/page.tsx` | Question rows and Era actions wrap. | The question text field shrank to about 20px and Remove and Delete were cut off at 320px. |
 | `app/(reviewer)/reviewer/review/[id]/page.tsx` | The previous and next bar wraps. | "Next to review" was cut off at 320px. |
+
+## Black and white staff area (14 Dec 2026)
+
+Brief: `.ulpi/design/staff-monochrome.md`. `app/_ui/admin.css`, `app/_ui/tokens.css` (new), `app/reviewer-root.css`, `app/_ui/rail.css` and `app/_ui/review-form.css` no longer track Pixl: the staff area is strict black and white, and `copy-from-pixl.mjs` no longer copies `admin.css` or `themes.css`. `themes.css` (the editor themes) is deleted, and so are the accent picker and the `data-accent` rules. The class names (`hc-*`, `rv-*`, `rf-*`) and token names are unchanged, so the components and pages still work.

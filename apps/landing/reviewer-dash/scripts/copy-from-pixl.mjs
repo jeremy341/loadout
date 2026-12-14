@@ -23,8 +23,9 @@ const list = process.argv.includes("--list");
 const ROUTE_DIRS = ["review", "admins", "bans", "budget", "community-goals", "events", "forms", "fulfillers", "fulfillment", "ideas", "notify", "operations", "players", "projects", "referrals", "removed", "reports", "reviewers", "settings", "shop", "shop-detail", "show-n-tell", "stats", "tickets", "violations"];
 // Single route files copied the same way. layout.tsx is hand-adapted (see ADJUSTED.txt), page.tsx is the overview.
 const ROUTE_FILES = ["page.tsx"];
-// Extra non-route roots to follow.
-const ROOTS = ["app/_ui/ui.tsx", "app/_ui/Tabs.tsx", "app/_ui/PaginatedTable.tsx", "app/_ui/SlackName.tsx", "app/_ui/SubmitButton.tsx", "app/_ui/CommandPalette.tsx", "app/_ui/TopNav.tsx", "app/_ui/Tooltips.tsx", "app/_ui/nav.ts", "app/_ui/glyphs.ts", "app/_ui/actionError.ts", "app/_ui/admin.css", "app/_ui/themes.css", "app/_ui/fonts.css"];
+// Extra non-route roots to follow. app/_ui/admin.css and themes.css are not copied any more: the staff area is black and white and those
+// files are LOADOUT's own (app/_ui/tokens.css, admin.css; .ulpi/design/staff-monochrome.md). A copy would overwrite them.
+const ROOTS = ["app/_ui/ui.tsx", "app/_ui/Tabs.tsx", "app/_ui/PaginatedTable.tsx", "app/_ui/SlackName.tsx", "app/_ui/SubmitButton.tsx", "app/_ui/CommandPalette.tsx", "app/_ui/TopNav.tsx", "app/_ui/Tooltips.tsx", "app/_ui/nav.ts", "app/_ui/glyphs.ts", "app/_ui/actionError.ts", "app/_ui/fonts.css"];
 // Pure-module tests that run without a database, copied next to their module.
 const TESTS = ["reviewMacros", "pagination", "queueWait", "reviewAssignment", "reviewAccess", "reviewClaimState", "reviewStats", "reviewReward", "doubleDip", "githubRepoOwner", "reviewTypeFilter", "reviewCycleDisplay", "auditReviewerView", "hours", "safeUrl", "unship"].map((n) => `lib/${n}.test.ts`).concat(["app/_ui/actionError.test.ts", "app/_ui/nav.test.ts"]);
 

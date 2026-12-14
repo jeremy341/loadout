@@ -6,10 +6,10 @@ This index records where LOADOUT-owned art lives, whether the website uses it, a
 
 ### Fonts
 
-The homepage uses Jersey 10 for the wordmark, Pixelify Sans for headings and buttons, IBM Plex Mono for body and utility text, and DotGothic16 for rulers. JetBrains Mono (ASCII art) and Poppins (Docs body) load through `next/font/google`. The self-hosted files under `apps/landing/public/fonts/` are Jersey 10, Pixelify Sans and IBM Plex Mono, with their OFL notices. The current font roles are in [the design system](../design/system/design-system.md).
+The homepage uses Jersey 10 for the wordmark, Pixelify Sans for headings and buttons, IBM Plex Mono for body and utility text, and DotGothic16 for small labels. JetBrains Mono (ASCII art) and DotGothic16 load through `next/font/google`. The self-hosted files under `apps/landing/public/fonts/` are Jersey 10, Pixelify Sans and IBM Plex Mono, with their OFL notices. The current font roles are in [the design system](../design/system/design-system.md).
 
 
-Official SIL Open Font License notices are included beside the self-hosted files: `Jersey10-OFL.txt`, `PixelifySans-OFL.txt` and `IBMPlexMono-OFL.txt`. JetBrains Mono and Poppins are fetched by the framework under their own licences from [Google Fonts](https://github.com/google/fonts).
+Official SIL Open Font License notices are included beside the self-hosted files: `Jersey10-OFL.txt`, `PixelifySans-OFL.txt` and `IBMPlexMono-OFL.txt`. JetBrains Mono and DotGothic16 are fetched by the framework under their own licences from [Google Fonts](https://github.com/google/fonts).
 
 The optional Phantom Sans setting uses the Regular, Bold and Italic WOFF2 files in `apps/landing/public/fonts/phantom-sans/`. They were copied from Pixl's live site at `https://pixl.hackclub.com/fonts/phantom-sans/` and are loaded locally only when a visitor enables the setting. This provenance does not establish a license for the WOFF2 files: the MIT license recorded for the pinned Pixl repository does not, by itself, document coverage of these live font assets, and this repository records no separate font permission. Do not present the pinned repository license as covering these files.
 
@@ -27,7 +27,7 @@ The optional Phantom Sans setting uses the Regular, Bold and Italic WOFF2 files 
 
 ### Prize photos
 
-`apps/landing/public/loadout/prizes/` holds eight product photos for the proposed-prizes belt: `framework-16`, `esp32`, `rpi`, `soldering-iron`, `samsung-t7-ssd`, `a1-mini`, `domain-grant` and `centauri-carbon`, all `.webp`, about 310 KB together. They come from Pixl's shop and are used under the Pixl owner's permission and MIT licence; each source path is in `docs/source-audit/ATTRIBUTION.md`. They show products made by other companies as examples, not as promises. `PlannedPrizes.tsx` lists them.
+`apps/landing/public/loadout/prizes/` holds eight product photos: `framework-16`, `esp32`, `rpi`, `soldering-iron`, `samsung-t7-ssd`, `a1-mini`, `domain-grant` and `centauri-carbon`, all `.webp`, about 310 KB together. They come from Pixl's shop and are used under the Pixl owner's permission and MIT licence; each source path is in `docs/source-audit/ATTRIBUTION.md`. They show products made by other companies as examples, not as promises. The homepage belt (`PlannedPrizes.tsx`) shows six of them. `samsung-t7-ssd` and `centauri-carbon` are not on the belt; the prize-photo e2e spec (`apps/landing/e2e/prize-photos.spec.ts`) lists all eight.
 
 ### Shop photos
 

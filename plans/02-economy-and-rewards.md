@@ -10,8 +10,7 @@ This document owns all rules that affect XP, Ore, reward pricing, specialization
 
 ## Decisions recorded through 2026-11-25
 
-This table is the current decision summary and supersedes conflicting legacy prose below. This plan owns rates, Ore, prizes, and economic limits. Peer review was removed on 22 Oct 2026. The production participant platform and review service are not live; the repository contains staging implementations described in [staging posture](../docs/development/staging-posture.md). The calibration worksheet contains candidate calculations but does not override this plan.
-
+This table is the current decision summary and supersedes conflicting legacy prose below. This plan owns rates, Ore, prizes, and economic limits. Peer review was removed on 22 Oct 2026. The production participant platform and review service are not live; the repository contains staging implementations described in [staging posture](../docs/development/staging-posture.md).
 | Topic | Agreed direction |
 |---|---|
 | Who it is for | High-school students aged 13–18. Use Hack Club teen verification; integration and operating details remain to be confirmed. |
@@ -20,7 +19,7 @@ This table is the current decision summary and supersedes conflicting legacy pro
 | Review input | The team checks LOADOUT fit, validity, and evidence, then accepts or rejects each ship with a short written reason. Originality, Technical Depth, Execution, and Documentation guide that reason and produce no score. All projects, including Hardware, use the same team decision. |
 | Review gate | Team acceptance only. There is no peer-review count, reviewer debt, journal-age gate, flag window, or penalty. |
 | Rate | Every approved hour earns a fixed 10 Ore. There is no multiplier, percentile curve, or quality-based rate. Ore = approved hours × 10, before separate bonuses or deductions. |
-| Track XP (owner, 14 Nov 2026) | Linear: 10 Track XP per approved hour, split across the tracks the ship uses, as before. Levels stay gated by approved hours, so XP does not set level speed. XP is not given for equipping a tool. A usage bonus, if any, is a percentage of the next ship's own XP. |
+| Track XP (owner, 14 Nov 2026) | Linear: 10 Track XP per approved hour, rounded down, all to the project's one track (owner, 15 Nov 2026). Levels stay gated by approved hours, so XP does not set level speed. XP is not given for equipping a tool. |
 | Toolbelt rewards (owner, 14 Nov 2026) | Equipping builder: 50 Ore once per tool/project after the significant-use gate (the equipping project needs 25 approved hours). Maker: 10 Ore per verified user who passes the gate, capped at 500 Ore per tool/project per season. No Usage Milestones, no badges, no checkpoints, no seasonal pool. No Track XP from equipping. Detail in section 19 and [toolbelt.md](proposals/toolbelt.md). |
 | General Requisition stacking (owner, 14 Nov 2026) | A General Requisition is a second ticket that works in any track (not track-bound) and stacks with the track discount and one Field Requisition. Combined cap 40%. It is earned only through a Flagship (reviewer-decided standout award), one per Flagship. One General Requisition per order; the 400 Ore minimum applies to both tickets. |
 | Ore value (owner, 14 Nov 2026) | 10 Ore = $4.35 internal, up from $4.25. Shop Ore prices were repriced by 4.25 ÷ 4.35, rounded to 5 Ore, with items already at 400 or more held at 400 or more so Requisition eligibility is kept. This replaces the 15 Oct price values in the catalogue. |
@@ -139,7 +138,7 @@ Twenty approved hours earn 200 base Ore. If the project qualifies for the Era bo
 
 Ore is global and spendable. A completed purchase reduces the available Ore balance. Spending does not remove XP, accepted projects or levels.
 
-Track XP is one non-spendable award divided across the fields shown by the work. The split cannot duplicate the award. LV.15 is about 178 approved hours after the 14 Nov 2026 rescale (the earlier 2,750 Track XP and 275 hours figures no longer match, and the XP curve is open). The exact XP award equation is still open. Do not publish an exact award as a current rule.
+Track XP is a non-spendable award of 10 per approved hour, rounded down, all to the project's one track (owner, 15 Nov 2026). LV.15 is about 178 approved hours and LV.20 is about 275 after the 14 Nov 2026 rescale. The XP equation for intermediate levels is still open. Do not publish an exact award as a current rule.
 
 ---
 
@@ -240,6 +239,8 @@ Lifetime Ore, Digital Loadout artifacts, Track XP, and project history persist.
 Competitive season rankings reset.
 
 ## Recommended Length
+
+The program run is 80 days, and the platform budget is $300 for the run (owner, 25 Oct 2026). How the season lengths below fit inside that run is still open.
 
 Launch:
 - **Season 00: 4 weeks**
@@ -583,8 +584,7 @@ But someone who has invested in Hardware should get a better deal.
 
 ## 26.5 Permanent Track Discount
 
-Related track levels give an ongoing discount, reaching 15% at LV.15 and 20% at LV.20 (owner, 14 Nov 2026). The precise intermediate curve remains open. The calibration proposal's exponent-1.2 curve is a candidate; its public milestone figures are working estimates.
-
+Related track levels give an ongoing discount, reaching 15% at LV.15 and 20% at LV.20 (owner, 14 Nov 2026). The precise intermediate curve remains open.
 Use the best related discount for a multi-track item. Never add two track discounts. Discounts change the purchase price, not the Ore earned by a ship.
 
 ## 26.6 Expensive-Item Savings Cap
@@ -751,7 +751,7 @@ Custom Orders require:
 
 ## 28.1 Track-Based Custom Order Tiers
 
-Because track levels cap at 15, use the same progression scale:
+Track levels cap at LV.20. The tier levels below are candidates on that scale, not approved values:
 
 ### FIELD — LV.4
 Small custom requests / unusual dev tools.
@@ -1019,8 +1019,7 @@ These sample prices are working examples for planning copy, not final price prom
 | Enclosed printer | 1,020 | 102 |
 | Framework 16 | 4,230 | 423 |
 
-The enclosed printer and Framework 16 have no level requirement in this working catalog. Other specialist equipment gates and additional item prices remain undecided. The calibration worksheet keeps additional candidate items for internal comparison.
-
+The enclosed printer and Framework 16 have no level requirement in this working catalog. Other specialist equipment gates and additional item prices remain undecided.
 **Historical sample catalog (superseded 20 Nov 2026, kept for the record).** The earlier illustration read: ESP32 starter kit 50, soldering iron kit 60, Raspberry Pi 5 200, Samsung T7 SSD 160, domain 24, A1 Mini printer 500, enclosed printer 1,000, Framework 16 5,000 Ore. Do not use these as current prices.
 
 ---
@@ -1034,7 +1033,7 @@ This section exists so implementation does not accidentally revive an older draf
 Use the decision table at the top of this document and current sections 10, 11, 17, and 26 as the rule owners:
 
 - Four tracks, Research Mode as a modifier, twenty lifetime levels (LV.16 to LV.20 added 14 Nov 2026).
-- Spendable global Ore; a single XP award split across demonstrated fields.
+- Spendable global Ore; Track XP of 10 per approved hour, all to the project's one track.
 - Approved hours × 10 Ore.
 - Every accepted project is open source. First meaningful external contribution grants the project achievement and +50 Ore.
 - Hardware ships require a bill of materials. Hackatime is required for software, Lapse for Hardware, and journals are required at least every eight development hours.
@@ -1057,7 +1056,7 @@ No older example, fallback default or unpublished candidate silently changes the
 
 ## Working Values To Pilot-Test
 
-The following remain open: intermediate discount and XP curves, the XP quality equation, any Research XP bonus, cross-track markup, Usage Milestone thresholds/rewards, referral reward values, the Flagship reviewer checklist, Custom Order tier values, and buyer-refund terms. Limited Drops and sponsor drops/challenges remain open ideas, not approved program features. See the calibration worksheet (removed; see git history). Do not treat an open item as an entitlement.
+The following remain open: intermediate discount and XP curves, the XP quality equation, any Research XP bonus, cross-track markup, referral reward values, the Flagship reviewer checklist, Custom Order tier values, and buyer-refund terms. Limited Drops and sponsor drops/challenges remain open ideas, not approved program features. See the calibration worksheet (removed; see git history). Do not treat an open item as an entitlement.
 
 ---
 
@@ -1066,7 +1065,7 @@ The following remain open: intermediate discount and XP curves, the XP quality e
 1. Exact XP award formula and intermediate thresholds. (Track allocation precision was resolved on 15 Nov 2026: one track per project, no split.)
 2. Research bonus amount and qualification criteria.
 3. Full level-discount curve, rounding and cross-track pricing.
-4. Usage Milestone qualification/evidence and referral reward configuration.
+4. Referral reward configuration.
 5. The Flagship reviewer checklist and General Requisition ticket records; determine if and when open drop/sponsor ideas receive a separate approval.
 6. Custom Order tiers, limits, landed-cost formula, quote validity and cancellation/refund terms.
 7. Confirmed inventory, regional delivery/tax terms and operational launch readiness.

@@ -8,7 +8,7 @@ Daily participant controls in Field Zine: unframed filter rows, quiet paper labe
 
 ## Scope and flow
 
-FilterGroup, segmented choices, Button/IconButton styling, the sheet boil and their owning documentation. The filter portion is revised by shop-paper-catalog.md; Shop now uses a native sort select rather than segmented links. Section tabs remain unchanged. URL filters navigate exactly as before, keep their navigation labels and aria-current, and preserve refresh/back behaviour. State-mode segmented controls remain radio groups with their existing keyboard handling. No new optional props are required.
+FilterGroup, segmented choices, Button/IconButton styling, the sheet boil and their owning documentation. The filter portion is revised by shop-paper-v2.md; Shop now uses a native sort select rather than segmented links. Section tabs remain unchanged. URL filters navigate exactly as before, keep their navigation labels and aria-current, and preserve refresh/back behaviour. State-mode segmented controls remain radio groups with their existing keyboard handling. No new optional props are required.
 
 ## Components and states
 

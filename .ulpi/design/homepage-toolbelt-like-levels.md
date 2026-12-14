@@ -4,7 +4,7 @@
 
 **Surface:** the Levels and rewards (`#progression`) and Toolbelt (`#toolbelt`) sections of the public homepage: `app/_components/home/LevelsAndRewards.tsx`, `app/_components/home/Toolbelt.tsx` and the paper-sheet block in `app/home.css`. Nothing else on the page.
 
-**Binds to:** [`homepage-sheet-levels.md`](homepage-sheet-levels.md) and [`homepage-sheet-toolbelt.md`](homepage-sheet-toolbelt.md), which this brief supersedes where it differs, and [`homepage-less-vibed.md`](homepage-less-vibed.md) (the effects stay). No new colour, font, sprite, dependency, fact, number, date or eligibility wording.
+**Binds to:** [`homepage-sheet-levels.md`](homepage-sheet-levels.md), which this brief supersedes where it differs, and [`homepage-less-vibed.md`](homepage-less-vibed.md) (the effects stay). The rejected Toolbelt bridge test was removed on 13 Dec 2026 (see git history). No new colour, font, sprite, dependency, fact, number, date or eligibility wording.
 
 ## Design read
 

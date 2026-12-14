@@ -29,7 +29,7 @@ LOADOUT looks like an industrial field manual for builders: an engineering-paper
 | --- | --- | --- | --- |
 | Canvas `--bg` | `#222627` | `#DDD3BF` | Page background |
 | Text `--fg` | `#E9EBE7` | `#1A1714` | Text, rules and outlines |
-| Muted `--mut` | `#A7AEAB` | `#6B6354` | Secondary text and labels |
+| Muted `--mut` | `#A7AEAB` | `#463F34` | Secondary text and labels |
 | Accent `--ac` | `#5E9EF4` blue | `#C4491F` rust | Logo, links and markers |
 | Accent text `--acf` | `#16191A` | `#FBF3E4` | Text on the accent |
 | Surfaces `--pl1`, `--pl2` | `#2C3132` | `#FBF3E4`, `#EEE5D5` | Cards, panels and track plates |
@@ -81,7 +81,7 @@ Rules:
 - The optional Phantom Sans setting applies the readable and display font stacks to all site text and controls. The default font setting remains unchanged and ASCII illustration stays monospaced.
 - Homepage section headings are pixel, uppercase, 44px on desktop. Leads are 16px with a 1.65 line height, centred under the heading and no wider than 720px.
 - Essential body copy is 16px on the homepage and the Docs, and 15px on the participant platform (Participant platform roles, below). Do not shrink it further to fit.
-- Fonts are self-hosted, except JetBrains Mono, which loads through the framework, with `display: swap`.
+- Fonts are self-hosted, except DotGothic16 and JetBrains Mono, which load through `next/font/google`, with `display: swap`.
 - The scramble on the hero title measures its letters only after the pixel font has loaded.
 - `PixelifySans.ttf` is a patched copy of the stock font: the capital C and the lowercase c have a wider opening, because in the stock font a C differs from an O only by a one-pixel notch that shrinks to a hairline in the bold weights ("ROCK" read "ROOK"). The patch also empties the standard ligature rules for fi, fl, ff, ffi and ffl, because the joined "fi" reads as a capital A; browsers apply those rules by default, so no CSS has to turn ligatures off. Nothing else in the font changed, and the advance widths are identical, so no text reflows. The stock font and the script that makes the patched one are in `assets/editable/fonts/` (brief: `.ulpi/design/brand-and-type-record.md`). Regenerate with `python assets/editable/fonts/patch-pixelify-c.py` and check with `--check`.
 
@@ -97,7 +97,7 @@ The table above is the homepage and the Docs. The signed-in platform has its own
 | Figures and wordmark text | `--pf-font-wordmark` | Jersey 10 (`--font-display`) | Big figures (`pf-z-figure`) and the text wordmark |
 
 - Type scale tokens, each `calc(Npx * var(--reading-scale, 1))` so the reading-size setting still scales them and nested text does not compound: `--pf-text-12`, `-14`, `-16`, `-18`, `-22`, `-28`, `-36`. 12 is the floor (status pills, table column headers and chart axis labels), 14 is labels and metadata, 16 is buttons, tabs and form controls, and 18 to 36 are headings and figures. Body text has its own token, `--pf-text-body`, 15px (owner, 5 December 2026), set on the shell, the focus frame and sign-in; Docs keep 16px.
-- Spacing scale tokens (multiples of 4): `--pf-space-1` to `--pf-space-7` = 4, 8, 12, 16, 24, 32, 48. New platform CSS uses these instead of loose values.
+- Spacing scale tokens (multiples of 4): `--pf-space-1` to `--pf-space-8` = 4, 8, 12, 16, 24, 32, 48, 64. New platform CSS uses these instead of loose values.
 - Weights: 400 body, 500 labels and tabs, 600 buttons and the current item, 700 for pixel page titles and sheet headings only.
 - Platform text is sentence case. There are no letter-spaced capitals; the one exception is table column headers (`th`), 12px capitals with 0.04em tracking. DotGothic16 is not used by any platform stylesheet; it and JetBrains Mono stay in the root layout for the homepage, the Docs and the shared Accessibility dialog. Page titles are in the pixel face at 34px, 44px from 700px. Big figures (balances, hours, stat rows) are Jersey 10 (`pf-z-figure`); figures in rows and tables stay IBM Plex Mono.
 - The optional Phantom Sans preference still wins: it replaces the legacy `--font-ui`, `--font-pixel` and `--font-display` stacks on `html`, and the platform tokens read them (the UI token has its own `html[data-phantom-sans="true"] .pf` rule), so every role becomes Phantom Sans, as before. The reviewer site reuses a few `.pf` rules and overrides the legacy stacks with Geist.
@@ -106,7 +106,7 @@ The table above is the homepage and the Docs. The signed-in platform has its own
 
 - Homepage content sits in a centre column 1080px wide. Section padding is set per breakpoint in `home.css`; change it there.
 - Spacing uses multiples of 4px.
-- The participant platform (and the Docs inside it) reserves no rail or gutter for the Accessibility tab: the fixed edge tab is not drawn there (22 Nov 2026 workbench pass, brief `.ulpi/design/workbench-nav-display.md`). A Display button in the top bar opens the same dialog (see Participant platform, Navigation). From 900px the sidebar is 248px (`--pf-side-w`) and the page uses the rest; below 900px the sidebar is the drawer and the page has its normal 16px padding. The wizard frame has 16px side padding. The visitor Review Queue, the homepage and the public Docs keep the fixed tab as described under Display preferences. Participant pages use two content widths from `shell.css`/`platform.css`: `--pf-wide` (1080px, the page grid) and `--pf-narrow` (760px, reading columns). Work screens are static: no koi or other ambient ASCII is mounted on them (see ASCII art and Motion). The koi are an opt-in display preference (`KoiPond.tsx`, off by default). Brief: `.ulpi/design/platform-shell-layout-fixes.md`.
+- The participant platform (and the Docs inside it) reserves no rail or gutter for the Accessibility tab: the fixed edge tab is not drawn there (22 Nov 2026 workbench pass, brief `.ulpi/design/workbench-nav-display.md`). A Display button in the top bar opens the same dialog (see Participant platform, Navigation). From 900px the sidebar is 248px (`--pf-side-w`) and the page uses the rest; below 900px the sidebar is the drawer and the page has its normal 16px padding. The wizard frame has 16px side padding. The visitor Review Queue, the homepage and the public Docs keep the fixed tab as described under Display preferences. Participant pages use two content widths from `shell.css`/`platform.css`: `--pf-wide` (1080px, the page grid) and `--pf-narrow` (760px, reading columns). Work screens are static: no koi or other ambient ASCII is mounted on them (see ASCII art and Motion). The koi are an opt-in display preference (`KoiPond.tsx`, off by default).
 - The public Docs use a boxed 300px sidebar, a reading column and a contents rail. Each H2 section of an article is one cut-paper sheet with the platform's wavy edge. Inside the platform the Docs use the dashboard's sidebar sheet (the same wavy edge and shadow, no 1px rule) with the list scrolling inside it, and an "On this page" column beside the article.
 - Breakpoints in use are 360, 370, 560, 639, 640, 700, 800, 820, 900, 1024, 1080, 1100, 1359, 1360 and 1420px. Use the nearest existing breakpoint before adding one. The browser suite checks 320, 390, 471, 700, 900 and 1440px, and checks for horizontal scroll.
 
@@ -196,7 +196,7 @@ This list is the homepage and the Docs. Participant surfaces are in [Field Zine]
 
 ### Navigation (workbench pass)
 
-- Eight sidebar links, no group headings: Projects, Review Queue, Explore, Community, Shop, Expeditions, Orders, Docs. Links are sentence case with no letter-spacing and no marker. The current link has `aria-current="page"` and one signal, a heavier weight with a 2px indicator on its left; there is no plate or bar as well. Targets stay 44px (52px with Larger controls). The sidebar is 248px from 900px; below that it is the drawer (scrim, inert page, focus trap, 180ms slide, no motion under reduced motion), unchanged.
+- Nine sidebar links, no group headings: Projects, Review Queue, Explore, Community, Shop, Expeditions, Orders, Custom Orders, Docs. Links are sentence case with no letter-spacing and no marker. The current link has `aria-current="page"` and one signal, a heavier weight with a 2px indicator on its left; there is no plate or bar as well. Targets stay 44px (52px with Larger controls). The sidebar is 248px from 900px; below that it is the drawer (scrim, inert page, focus trap, 180ms slide, no motion under reduced motion), unchanged.
 - Everything else is in the account area at the top right: the Display button, the Ore chip (links to Ledger), a notifications bell with the unread count (links to Notifications), and the account menu (Profile, Ledger, Notifications, Orders, Referrals, Settings). Under 640px the Display button moves to the foot of the drawer; the dialog then returns focus to Menu.
 - Shop is a section with a tab row (Items, Expeditions, Orders; the wishlist is a tab inside Orders). Explore has a Builders and Ideas row; Ideas is the builder idea board at `/dashboard/ideas` and keeps Explore current in the sidebar. Community has no ideas or suggestions page of its own; This Era links to the Ideas board and the old addresses redirect there. `/dashboard/expeditions` still redirects permanently.
 - The core box sits above the theme switch at the foot of the sidebar and drawer: depth in metres (1 M is 1 approved hour), a core stick by track (solid is approved, hatched is waiting for review) and the named hours, as one link to the profile. It only uses the room left under the links, drops detail as that room shrinks and, from 900px, never makes the sidebar scroll. The Docs sidebar does not have it. Brief `.ulpi/design/sidebar-core-box.md`.
@@ -271,7 +271,7 @@ The shared controls of the participant platform live in `apps/landing/components
 | Shadow | `--pf-shadow-0` none, `--pf-shadow-3` raised action, `--pf-shadow-6` overlay; hard offsets, no blur |
 | Layer | `--pf-z-base` 1, `-sticky` 10, `-bar` 20, `-drawer` 40, `-overlay` 60 |
 | Control size and motion | `--pf-control` 44px (52px with Larger controls), `--pf-control-lg` 52px, `--pf-dur-fast` 120ms, `--pf-dur` 180ms |
-| Warning colour | `--pf-warn` (`#E3B341` dark, `#7A4F00` light): real state only, next to `--pf-err` and `--pf-ok` |
+| Warning colour | `--pf-warn` (`#E3B341` dark, `#7A4F00` light, `#664200` on the light workbench, focus and sign-in surfaces): real state only, next to `--pf-err` and `--pf-ok` |
 
 **Focus.** One rule in `styles/platform/base.css`: `.pf :focus-visible` draws a 2px accent outline 3px off the edge (system Highlight in forced colors). A primitive never removes or restyles it. Older feature stylesheets still carry their own focus rules; each goes when its feature moves to the primitives.
 

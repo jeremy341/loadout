@@ -6,8 +6,9 @@ Nest hosting is a staging path. This guide describes the checked-in release cont
 
 ## Host and artifact contract
 
-- The workflow builds on Ubuntu Linux x64 with Bun 1.3.14 and Node 24. The host needs compatible Linux x64 native modules, Node 24, Bun 1.3.14, PM2, Bash, `curl`, `tar`, and write access to the release root, the PM2 home, `/etc/cron.d`, and the cron log.
-- The workflow sends releases to `/srv/loadout`. Fill and verify the host and account in the repository’s `NEST_HOST` and `NEST_USER` secrets before enabling `NEST_DEPLOY_ENABLED`.
+- The workflow runs on pushes to `main` on Ubuntu Linux x64. It installs Bun 1.3.14 through the install action. It does not pin Node, so the build uses the runner's Node version. The host needs compatible Linux x64 native modules, Node 24 (`deploy-nest.sh` puts `/opt/node24/bin` on the PATH), Bun 1.3.14, PM2, Bash, `curl`, `tar`, and write access to the release root, the PM2 home, `/etc/cron.d`, and the cron log.
+- The workflow does nothing unless the repository variable `NEST_DEPLOY_ENABLED` is `true`. Before enabling it, set these repository secrets: `NEST_HOST` and `NEST_USER` (the host and account), `NEST_DEPLOY_KEY` (the SSH key for that account), and `NEST_KNOWN_HOSTS` (the pinned host key). Set these repository variables: `NEXT_PUBLIC_LOADOUT_SITE_URL` and `LOADOUT_REVIEW_HOST`. The workflow checks the two variables before it builds. Keep values in GitHub and on the host, never in this guide or in logs.
+- The workflow sends releases to `/srv/loadout`.
 - The archive contains `apps/landing`, the repository-root `content/docs`, root `node_modules`, the root package manifest, and `bun.lock`. The build inventory checks Docs Markdown, Prisma migrations, public assets, `.next/static`, Next SWC, and Sharp native packages before packaging and again after extraction.
 - The app serves on port 3001 behind the host’s HTTPS reverse proxy. Keep direct public ingress to the app restricted. Deployment readiness starts a candidate on loopback port 3002 before moving release pointers or replacing PM2.
 - The shared host environment file is `/srv/loadout/shared/loadout.env`; the deploy script links it as the release’s `.env.local`. The script stores uploads under `/srv/loadout/shared/uploads` unless `LOADOUT_UPLOAD_DIR` is set.

@@ -6,11 +6,10 @@ This page describes a recommended local layout for people who work on LOADOUT wi
 
 ```text
 workspace/                    local folder, not versioned
-  loadout/                    this repository; keep it on development
-  worktrees/                  one task worktree per open pull request
-  orry/                       Orry bot and site checkouts (their own repositories)
-  goose-lee/                  Goose Lee checkout (its own repository)
-  internal/                   plans, reports, art sources and archives (git-ignored inside loadout/)
+  loadout/                    this repository, checked out on main
+    internal/                 plans, reports, art sources and archives (local only, see below)
+  worktrees/                  one short-lived worktree per pull request, removed after it merges
+  <companion checkouts>/      Orry, Goose Lee and others, each in its own repository
 ```
 
 Nothing in this layout is required by the application. Do not add a sibling folder to a build path, import or CI configuration.
@@ -25,6 +24,7 @@ cd loadout
 git submodule update --init
 git submodule status
 git fetch origin main
+git switch main
 bun install --frozen-lockfile
 bun run dev
 ```
@@ -33,13 +33,13 @@ Use Bun 1.3.14. Do not use `--recursive` or `--recurse-submodules`: Stardance de
 
 ## Worktrees for tasks
 
-Keep `loadout/` on `development` and do task work in a separate worktree. One branch per worktree; never check out `development` in two places.
+Keep the `loadout/` checkout on `main`, updated with `git pull --ff-only`, and do task work in a worktree in `worktrees/`. One branch per worktree. Never check out the same branch in two places; git refuses it.
 
 ```powershell
 cd loadout
 git fetch origin
-git worktree add ..\worktrees\fix-nav-20261021 -b fix/nav origin/main
-cd ..\worktrees\fix-nav-20261021
+git worktree add ..\worktrees\fix-nav -b fix/nav origin/main
+cd ..\worktrees\fix-nav
 git submodule update --init
 bun install --frozen-lockfile
 ```
@@ -47,18 +47,18 @@ bun install --frozen-lockfile
 Each worktree needs its own dependencies and, for the landing app, its own dev port. Remove a worktree only after its pull request has merged and `git status` is clean:
 
 ```powershell
-git worktree remove ..\worktrees\fix-nav-20261021
+git worktree remove ..\worktrees\fix-nav
 git worktree prune
 ```
 
-Never remove a worktree you did not create.
+Never remove a worktree you did not create. Do not keep worktrees for merged pull requests.
 
 ## Keeping the main checkout clean
 
 ```powershell
 cd loadout
 git fetch origin
-git switch development
+git switch main
 git pull --ff-only
 ```
 
@@ -72,7 +72,7 @@ If local branches show commits that `origin` no longer has (the history rewrite 
 
 ## Local-only material
 
-Audits, Playwright output, review captures and PR drafts belong in the workspace's `internal/` folder. Keep them out of version control. In the local clone, add `/internal/` to `.git/info/exclude` so they can't be committed by accident. `.env*`, `.vercel/`, `.claude/`, `.superpowers/`, `node_modules/`, `.next/` and test output stay ignored here. Never commit a database, browser profile or trace.
+Audits, Playwright output, review captures and PR drafts belong in `internal/` inside the `loadout/` checkout. Keep them out of version control. `.gitignore` does not list `/internal/`, so add it to `.git/info/exclude` in each clone to keep it from being committed by accident. `.env*`, `.vercel/`, the local tool state folders listed in `.gitignore`, `node_modules/`, `.next/` and test output stay ignored. Never commit a database, browser profile or trace.
 
 ## Common failures
 
@@ -86,4 +86,4 @@ Audits, Playwright output, review captures and PR drafts belong in the workspace
 
 Update this file when the recommended layout, tool versions or companion projects change, and refresh the date below. Do not list personal paths or machines.
 
-Last verified: 2026-10-21.
+Last verified: 2026-12-13.

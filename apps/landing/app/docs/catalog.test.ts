@@ -9,8 +9,8 @@ describe('participant documentation scope', () => {
   const pages = getDocs();
   test('all public draft topics have a unique source and ordered directory', () => {
     expect(getDocsGroups().map((group) => group.label)).toEqual([...docsGroupLabels]);
-    expect(pages).toHaveLength(25);
-    expect(new Set(pages.map((page) => page.slug)).size).toBe(25);
+    expect(pages).toHaveLength(24);
+    expect(new Set(pages.map((page) => page.slug)).size).toBe(24);
     for (const slug of ['start','projects','shipping','review','progress','prizes','eras','faq']) expect(pages.some((page) => page.slug === slug)).toBe(true);
     expect(pages.every((page) => page.status === 'draft')).toBe(true);
   });
@@ -43,6 +43,10 @@ describe('participant documentation scope', () => {
     expect(text).toContain('Technical Depth');
     expect(text).toContain('Execution');
     expect(text).toContain('Documentation');
+  });
+  test('does not state a fixed Era length', () => {
+    const text = pages.map((page) => page.body).join(' ');
+    expect(text).not.toMatch(/\bEras?\b[^.]*\btwo weeks\b/i);
   });
   test('rejects metadata that could accidentally expose a nonpublic document', () => {
     const source = '---\ntitle: Test\ndescription: Test page\ngroup: START HERE\norder: 1\nstatus: draft\n---\n## Overview\nBody';

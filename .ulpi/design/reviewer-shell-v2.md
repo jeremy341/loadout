@@ -1,6 +1,6 @@
 # Reviewer desk shell v2: sidebar for owners, slim bar for everyone else
 
-**Status:** owner approved 6 Dec 2026 (build everything in the shell audit). Scope: the frame of the reviewer site only (`app/(reviewer)/reviewer/layout.tsx`, `reviewer-dash/app/_ui/{nav.ts,TopNav.tsx,Sidebar*}`). Binds to `reviewer-egg-restyle.md`: Pixl layout, quiet look, the `hc-*` tokens in `reviewer-dash/app/_ui/admin.css`. It does NOT use the paper look or `--pf-*` tokens, and it adds no new identity, colour or font.
+**Status:** owner approved 6 Dec 2026 (build everything in the shell audit). Scope: the frame of the reviewer site only (`app/(reviewer)/reviewer/layout.tsx`, `reviewer-dash/app/_ui/{nav.ts,TopNav.tsx,Sidebar*}`). Binds to `reviewer-pixl-port.md`: Pixl layout, quiet look, the `hc-*` tokens in `reviewer-dash/app/_ui/admin.css`. It does NOT use the paper look or `--pf-*` tokens, and it adds no new identity, colour or font.
 
 ## Design read
 

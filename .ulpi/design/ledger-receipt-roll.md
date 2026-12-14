@@ -1,6 +1,6 @@
 # Ledger: tally and receipt roll
 
-Status: scoped presentation pass, 3 December 2026. Binds to [ui-theme.md](../../docs/design/system/ui-theme.md). Supersedes the Ledger paragraph of `explore-ideas-ledger-compact.md`. No change to data, rules, filter, URL parameters or pagination.
+Status: scoped presentation pass, 3 December 2026. Binds to [ui-theme.md](../../docs/design/system/ui-theme.md). Supersedes the Ledger paragraph of an earlier Explore brief, removed on 13 Dec 2026 (see git history). No change to data, rules, filter, URL parameters or pagination.
 
 ## Design read
 

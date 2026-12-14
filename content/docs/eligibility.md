@@ -8,11 +8,11 @@ status: draft
 
 LOADOUT is for high-school students aged **13 to 18**. You don't need to belong to a club or know an organizer to take part. Before you plan a build around the program, though, check the launch status below: we haven't opened submissions or orders yet.
 
-## Who can take part in this GREAT EVENT? {#who}
+## Who can take part? {#who}
 
 Anyone, regardless of their experience level. You can be new to building or already have several projects behind you. What matters at review is the work you submit and the evidence behind it.
 
- As for age and shipping, we will need to confirm age verification and check which countries we can deliver prizes to. We'll publish those details before launch so you can check your eligibility before committing time to an expected reward.
+Age checks and the countries we can deliver prizes to are still being confirmed. We'll publish those details before launch so you can check your eligibility before committing time to an expected reward.
 
 ## Where do things stand right now? {#where-things-stand}
 
@@ -23,10 +23,10 @@ Some rules are settled, while others still need a decision:
 | Topic | Decided | Still to finish |
 | --- | --- | --- |
 | Progress | Four lifetime tracks. LV.15 is about 178 hours of solid work in one track, and LV.20 is about 275. | The XP equation, intermediate level thresholds and Research bonus. |
-| Discounts | Your track level gives a permanent discount. Six Requisitions per track, at levels 5, 8, 11, 15, 18 and 20, each add 10% on one eligible prize. Eligible prizes start at 400 Ore, and combined savings cap at 40%. | The maximum permanent discount, intermediate discounts and Custom Order tiers. |
+| Discounts | Your track level gives a permanent discount: 15% at LV.15 and 20% at LV.20. Six Requisitions per track, at levels 5, 8, 11, 15, 18 and 20, each add 10% on one eligible prize. Eligible prizes start at 400 Ore, and combined savings cap at 40%. | Intermediate discounts and Custom Order tiers. |
 | Building | Any number of real projects. A repeat ship needs at least five new approved hours. | Account, tracking and submission integrations. |
 | Prizes | Eight examples with working Ore prices. | Final catalog, stock, delivery and tax terms. |
-| Eras | 10% extra Ore for qualifying projects. | Era Points rules, themes and targets. |
+| Eras | 10% extra Ore for qualifying projects. | Themes, targets and point values. |
 | Launch | The online program is being developed. | Acceptance, funding and dates. |
 
 The working prices and milestones may be tuned before launch. They're useful for understanding the program, but listing an item doesn't reserve stock for you.

@@ -12,13 +12,13 @@ Required to start: `SLACK_BOT_TOKEN`, `SLACK_SIGNING_SECRET`, `SITE_BASE_URL`, `
 | `SERVICE_KEY_SLACK_BOT` | The same value on the site and the bot, at least 32 characters. |
 | `ADMIN_SLACK_IDS` (bot), `BOT_ADMIN_SLACK_IDS` (site) | Must hold the same list. |
 | `ANTHROPIC_API_KEY` | Needed for any model call. |
-
 | `COMMUNITY_FACTS_ENABLED` | Defaults to `false`. Enables `/loadout-fact` for helpers and admins.  |
 | `MEMORY_VIEW_ENABLED` | Defaults to `false`. Enables viewing historical facts and audited admin lookup. Self-deletion, opt-out and admin purge work with either setting. |
 | `DOCS_ANSWERS_ENABLED` | Defaults to `false`. Docs answers in `/loadout-ask` and on new help desk questions. Questions then go to the model provider, so leave off until the owner turns it on. |
 | `CALCULATORS_ENABLED` | Defaults to `false`. Turns on `/loadout-calc`. No model is called. |
 | `TRACK_ADVISOR_ENABLED` | Defaults to `false`. Turns on `/loadout-advise`. Only matched technical words and published track text go to the model provider. |
 | `DELETE_REACTION_EMOJI` | Empty is off. Helpers (admins included) may delete, and only bot messages outside the help channel. The pixel avatar has a separate delete button for the requester. |
+| `AVATAR_CHANNEL_IDS` | Empty is off. Channel ids where `/loadout-pixelavatar` may post a pixel-art copy of the requester's own avatar. Needs the `files:write` scope and no model key. Never the help channel. See the bot README (pixel avatar). |
 | `WELCOME_ENABLED`, `WELCOME_CHANNEL_ID` | Leave off until the owner approves the welcome wording (a placeholder is in `apps/bot/src/modules/welcome/rules.ts`). |
 | `LOG_CHANNEL_ID` | The staff log channel. Empty is off. The bot tries to join this channel at startup. A private channel cannot be joined that way, so invite the bot to it. |
 | `RECAP_CHANNEL_IDS` | Leave empty unless the owner turns it on. Each listed channel needs the bot invited. A private channel needs `groups:history` and `message.groups`. Needs the model key. |

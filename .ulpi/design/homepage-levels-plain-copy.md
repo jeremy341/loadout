@@ -22,3 +22,7 @@ Plain words first, numbers unchanged (LV.20 about 275 approved hours, 20% level 
 
 1. Levels reads top to bottom without needing to know Requisition first; no number or wording on policy changes.
 2. `homepage.spec.ts` still passes (four `.facts` rows in `#progression`, `#requisitions` text "Field Requisition").
+
+## Open items from the removed Toolbelt bridge test
+
+The rejected `homepage-sheet-toolbelt` brief (removed on 13 Dec 2026, see git history) left one open item. It withheld the slot count ("N of M slots in use" and an empty-slot box) from the public homepage. The owner has not decided whether a count belongs on the public page. Draft values stay labelled.

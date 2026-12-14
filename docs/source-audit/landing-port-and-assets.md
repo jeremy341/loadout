@@ -1,6 +1,6 @@
 # Landing port, assets, and motion record
 
-This is the implementation record for LOADOUT's public landing site. The audit records the pinned Pixl baseline and how the resulting LOADOUT site adapted its composition, assets, and motion. The dated sections below are historical snapshots; the active PNG sprite set and current scenery paths are listed in the [asset catalog](../design/asset-catalog.md), and current behavior comes from the application code. Licensing and attribution live in [source bases](source-bases.md) and [attribution](ATTRIBUTION.md).
+This is the implementation record for LOADOUT's public landing site. The audit records the pinned Pixl baseline and how the resulting LOADOUT site adapted its composition, assets, and motion. The dated sections below are historical snapshots; the active PNG sprite set and current scenery paths are listed in the [asset catalog](../design/asset-catalog.md), and current behavior comes from the application code. Licensing and attribution live in [source bases](reference-audits.md#source-bases-and-versions) and [attribution](ATTRIBUTION.md).
 
 Currency and implementation descriptions in the dated snapshots below are historical records. They may use the former name Bolts; current program currency is Ore. The mobile shortcut and color-vision follow-up is documented in `.ulpi/design/accessibility-record.md`; its implementation is included with the internal-docs update for promotion through the current release lanes.
 
@@ -121,7 +121,7 @@ ESLint, TypeScript, and production build pass through the host runner. Manual re
 
 ### Copy clarification follow-up
 
-The user approved the visual result and requested a plain-language rewrite. The new brief is .ulpi/design/archive/homepage-copy-clarity.md. The reopened browser resolves the earlier error-tab blocker. The current wording was manually inspected at desktop and 390/320px mobile, including the Requisition example and expanded Custom Order FAQ; no horizontal page overflow was observed. No styles, assets, motion, routes, or source reuse decisions changed in the copy follow-up. Automated tests, lint/typecheck/build suites, CI, and publication were not run for the string-only revision; previous build evidence applies to the preceding code revision.
+The user approved the visual result and requested a plain-language rewrite. The new brief was .ulpi/design/archive/homepage-copy-clarity.md, which is no longer in the tree. The reopened browser resolves the earlier error-tab blocker. The current wording was manually inspected at desktop and 390/320px mobile, including the Requisition example and expanded Custom Order FAQ; no horizontal page overflow was observed. No styles, assets, motion, routes, or source reuse decisions changed in the copy follow-up. Automated tests, lint/typecheck/build suites, CI, and publication were not run for the string-only revision; previous build evidence applies to the preceding code revision.
 
 
 ## Asset inventory and rights
@@ -132,7 +132,7 @@ Historical Stage A source: `references/pixl/apps/landing/public` at Pixl SHA `81
 
 ## Current LOADOUT assets
 
-- Current homepage icons: 38 independent transparent 32×32 SVGs from the 2026-10-05 sprite design sheet in `apps/landing/public/loadout/icons/`, wired through `LoadoutIcon.tsx` and `LevelBadge.tsx`. The nut logo, wordmark, lockup, and `app/icon.svg` favicon remain unchanged. The three moving scene-cloud SVGs remain unchanged. The old public URLs `loadout/bolt.svg`, `scroll-down.svg`, `skyline.svg`, and `slashes.svg` are kept and now use sheet-derived art.
+- Homepage icons at the time of this port (on 13 Dec 2026 those 38 SVGs are not in `apps/landing/public/loadout/icons/`, which holds two Docs PNGs, `docs-close.png` and `docs-guides.png`): 38 independent transparent 32×32 SVGs from the 2026-10-05 sprite design sheet in `apps/landing/public/loadout/icons/`, wired through `LoadoutIcon.tsx` and `LevelBadge.tsx`. The nut logo, wordmark, lockup, and `app/icon.svg` favicon remain unchanged. The three moving scene-cloud SVGs remain unchanged. The old public URLs `loadout/bolt.svg`, `scroll-down.svg`, `skyline.svg`, and `slashes.svg` are kept and now use sheet-derived art.
 - Fonts: `public/fonts/Jersey10-Regular.ttf`, `PixelifySans.ttf`, `IBMPlexMono-Regular.ttf`, and `IBMPlexMono-SemiBold.ttf`. They are self-hosted official Google Fonts files under SIL Open Font License 1.1; the family-specific OFL notices are included beside them. Sources: [Jersey 10](https://github.com/google/fonts/tree/main/ofl/jersey10), [Pixelify Sans](https://github.com/google/fonts/tree/main/ofl/pixelifysans), [IBM Plex Mono](https://github.com/google/fonts/tree/main/ofl/ibmplexmono).
 - The shop uses labeled planned category icons. It contains no copied product photos, invented prices, stock, or fulfillment claims.
 - Bolt and XP now use the Bolt and star cells from the sprite design sheet. The earlier user-supplied Bolt SVG remains in the user's Downloads folder and is not the active homepage icon.
@@ -265,7 +265,7 @@ Removed the sheet's pale paper-colored pixels from each icon's art so the SVGs r
 
 Recorded 2026-10-04 before implementation. The inventory below preserves that planning evidence; the execution record at the end describes the verified 2026-10-05 result.
 
-Pixl pin: `8141b992e92e05583246fd914c63a101100f6fe4`, MIT, clean local checkout at `references/pixl/`. Source paths below are relative to that checkout. LOADOUT paths are relative to its repository root.
+Pixl pin: `ac9f0b46ac594be3a7fd712851408311662ce544` (latest upstream `main`, 13 Dec 2026), MIT. The port itself was copied from `1468ba6942b13add1ac50e1319541a033ee1df38` and the Stage A landing baseline from `8141b992e92e05583246fd914c63a101100f6fe4`. Source paths below are relative to `references/pixl/`. LOADOUT paths are relative to its repository root.
 
 ## RSVP evidence
 
@@ -339,6 +339,8 @@ LOADOUT-owned clouds now render up to 560px desktop/260px mobile, using ±112px/
 Two ports landed as part of the participant-platform workstreams. Neither copies upstream styling, branding, fonts or media; only behavior and logic were adapted, with upstream explanatory comments kept where they still describe the behavior. Files were uncommitted working-tree additions at implementation time; this section records the mapping.
 
 ### Fraud automation from Pixl (SHA 1468ba6942b13add1ac50e1319541a033ee1df38)
+
+Port source: the checkout at `1468ba6942b13add1ac50e1319541a033ee1df38`, not the pinned commit.
 
 LOADOUT files in [apps/landing](../../apps/landing) unless noted; Pixl sources relative to `references/pixl/`.
 

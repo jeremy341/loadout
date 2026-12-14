@@ -18,7 +18,7 @@
 - [ ] Set `HCA_CLIENT_ID`, `HCA_CLIENT_SECRET`, `HCA_REDIRECT_URI`, `HCA_SCOPES`, `NEXT_PUBLIC_LOADOUT_SITE_URL`, and `DATABASE_URL` in the intended environment.
 - [ ] Make sure `HCA_REDIRECT_URI` is HTTPS and its host matches `NEXT_PUBLIC_LOADOUT_SITE_URL` exactly.
 - [ ] Leave `HCA_PKCE_ENABLED` unset or false until HCA confirms both PKCE S256 and nonce support. Turn it on only for a controlled smoke after that confirmation.
-- [ ] Run `bun run scripts/check-hca.ts` from `apps/landing`. It prints configuration names and statuses, not configured values. It also checks HCA discovery reachability.
+- [ ] Run `bun run scripts/check-hca.ts` from `apps/landing`. It prints configuration names and statuses, not configured values. It also reports whether `DATABASE_URL` is set, because sign-in stores its attempt and session in the database, and checks HCA discovery reachability.
 - [ ] Confirm the checker fails when any required setting is missing, the redirect URI is not HTTPS or has the wrong host/path, or `HCA_SCOPES` omits `openid`.
 
 ## Use approved test accounts

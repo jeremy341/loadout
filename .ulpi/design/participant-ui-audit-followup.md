@@ -1,6 +1,6 @@
 # Participant UI audit follow-up (19 Nov 2026)
 
-Scope: participant dashboard only, from `ui-audit-followup.md`. Binds to `DESIGN.md` and `docs/design/system/design-system.md`. Owned paths: `apps/landing/app/(platform)`, `apps/landing/app/_components/platform` and participant tests. No policy, data or Review Queue link changes.
+Scope: participant dashboard only, from the 19 Nov 2026 UI audit. Binds to `DESIGN.md` and `docs/design/system/design-system.md`. Owned paths: `apps/landing/app/(platform)`, `apps/landing/app/_components/platform` and participant tests. No policy, data or Review Queue link changes.
 
 Design read: an industrial field manual for builders, kept as it is. Quiet text controls, hairlines, one filled action per screen (`dashboard-minimal-pass.md`). Dials: variance 3, motion 1, density 5. No new motion, no new assets (svg-design, pixel-art-sprites and pixel-art-animator were consulted; nothing in this change is an icon, sprite or animation).
 

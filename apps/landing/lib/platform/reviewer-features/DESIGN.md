@@ -1,8 +1,9 @@
 # Reviewer features: rules and table shapes
 
-Status: pure rules are built and tested (`bun test lib/platform/reviewer-features`). The schema is **not** changed. The shapes
-below are proposals for the platform owner to approve before any migration (`prisma/schema.prisma` and `prisma/migrations` are
-out of this task's scope). Each rule module lists its API in its header.
+Status: pure rules are built and tested (`bun test lib/platform/reviewer-features`). The schema has two of the shapes
+below, `BanProposal` and `AgeException`, added by the migrations `20261118210000_backend_foundations` and
+`20261118230000_moderation_and_event_columns` (in `apps/landing/prisma/`). The other shapes below are proposals for the
+platform owner to approve before any migration. Each rule module lists its API in its header.
 
 ## What is built (pure, no database)
 
@@ -24,7 +25,7 @@ out of this task's scope). Each rule module lists its API in its header.
 | Reviewer stats and pay | `records.ts` | Four counted outcomes; pay 2 Ore approval or ban, 1 Ore needs-changes, rejected unsettled. |
 | Erasure, age exceptions | `admin-rules.ts` | Owner only; erasure needs typed confirmation. Ledger and audit handling is an open owner decision. |
 
-## Proposed table shapes (not built)
+## Table shapes (not built unless marked)
 
 - **ReviewMacro** `{ id, trigger (unique, lowercase), body (<= 1000), updatedById, updatedAt }`
 - **ShipClaim** `{ shipId (unique), reviewerId, claimedAt, lastHeartbeatAt, hiddenSince? }`. Could sit on the ship row instead.
@@ -33,9 +34,9 @@ out of this task's scope). Each rule module lists its API in its header.
 - **Ship** new columns: `assignedReviewerId?`, `firstShippedAt`, `reshippedAt?`, `requestedChangesById?`, `requestedChangesAt?`, `resubmitNoticeAt?`, `approvedAt?`, `updatedAt`.
 - **ShipHold** `{ id, shipId, reason, placedById, placedAt, releasedAt? }`
 - **ProjectNote** `{ id, projectId, authorId, body, createdAt }` and **ProjectNoteImage** `{ id, noteId, mediaId }`
-- **BanProposal** `{ id, builderId, proposerId, reason, status (pending|approved|declined), decidedById?, decidedAt? }`
+- **BanProposal** `{ id, builderId, proposerId, reason, status (pending|approved|declined), decidedById?, decidedAt? }` (built)
 - **GuidelineAck** `{ reviewerId, pageKey, version, ackedAt }` with a `Guideline` record giving the current version per page.
-- **AgeException** `{ id, builderId, justification, grantedById, grantedAt, revokedAt? }`
+- **AgeException** `{ id, builderId, justification, grantedById, grantedAt, revokedAt? }` (built)
 - **ErasureLog** `{ id, requestedById, completedAt, scope[] }`. Stores no builder id or content after completion.
 
 Outcome counts can be derived from the existing review log, so no separate stats table is needed.

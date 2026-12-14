@@ -3,7 +3,7 @@
 Owner request (9 Dec 2026): fix the problems a UI audit flagged across the site, and show before and after screenshots.
 
 ## Design read
-This is a repair pass, not a redesign. Layouts, copy, colours and the cut-paper look stay as they are. The participant platform follows `docs/design/system/design-system.md` and the paper-box rules. The reviewer desk follows its own briefs (`reviewer-egg-restyle.md`, `reviewer-pixl-port.md`, `reviewer-shell-v2.md`), never the participant look.
+This is a repair pass, not a redesign. Layouts, copy, colours and the cut-paper look stay as they are. The participant platform follows `docs/design/system/design-system.md` and the paper-box rules. The reviewer desk follows its own briefs (`reviewer-pixl-port.md`, `reviewer-shell-v2.md`), never the participant look.
 
 ## What counts as a defect
 - Text that overlaps, breaks mid-word or is clipped, at 320px wide or at reading size 200% with larger controls.

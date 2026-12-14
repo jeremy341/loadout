@@ -1,8 +1,8 @@
 # Reviewer site: a 1:1 port of Pixl's internal dashboard
 
-**Status:** owner direction 16 Nov 2026. "Copy the Pixl dash 1 to 1, from UI to features, then remove and adjust. Copy the code 1 to 1 so we get good formatting." This replaces the hand-built reviewer UI (the LOADOUT-styled build, then the egg-styled build). The earlier `reviewer-desk-parity.md` and `reviewer-egg-restyle.md` describe features and history; where they conflict with this file, this file wins for look, layout and page structure.
+**Status:** owner direction 16 Nov 2026. "Copy the Pixl dash 1 to 1, from UI to features, then remove and adjust. Copy the code 1 to 1 so we get good formatting." This replaces the hand-built reviewer UI (the LOADOUT-styled build, then the egg-styled build). The earlier `reviewer-desk-parity.md` describes features and history, and the egg restyle brief (removed on 13 Dec 2026, see git history) did too; where they conflict with this file, this file wins for look, layout and page structure.
 
-**Source:** `references/pixl/apps/internal-dashboard` at `1468ba69` (read only). Pixl is MIT, copyright (c) 2026 Pixl. MIT does not cover third-party or purchased art, product photos, brand assets or fonts (Phantom Sans), nor `apps/pixorpheus` (AGPL). The owner states permission to reuse all four references (evidence pending, see `docs/source-audit/DECISIONS.md`). Keep Pixl's copyright notice in a `reviewer-dash/PIXL-LICENSE.md` (copy the root MIT text) and note the origin in `docs/source-audit/ATTRIBUTION.md` or its equivalent.
+**Source:** `references/pixl/apps/internal-dashboard`, the port source copied at `1468ba69` (historical; the current Pixl pin is `ac9f0b46`) (read only). Pixl is MIT, copyright (c) 2026 Pixl. MIT does not cover third-party or purchased art, product photos, brand assets or fonts (Phantom Sans), nor `apps/pixorpheus` (AGPL). The owner states permission to reuse all four references (evidence pending, see `docs/source-audit/DECISIONS.md`). Keep Pixl's copyright notice in a `reviewer-dash/PIXL-LICENSE.md` (copy the root MIT text) and note the origin in `docs/source-audit/ATTRIBUTION.md` or its equivalent.
 
 ## What "1 to 1" means here
 

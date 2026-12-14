@@ -24,7 +24,7 @@ Phantom Sans (optional preference) still wins: it sets the legacy `--font-ui`, `
 ## Scales (tokens on `.pf`, scale with the reading-size setting)
 
 - Type: 12, 14, 16, 18, 22, 28, 36 (`--pf-text-12` ... `--pf-text-36`). Each is `calc(Npx * var(--reading-scale, 1))`, so 125/150/200% reading size keeps working and nested elements do not compound.
-- 12px is the floor: status pills, table column headers (the one place small caps stay) and chart axis labels. Reading text is 16px. Labels, metadata and helper text are 14px.
+- 12px is the floor: status pills, table column headers (the one place small caps stay) and chart axis labels. Platform body text is 15px. Labels, metadata and helper text are 14px.
 - Spacing: 4, 8, 12, 16, 24, 32, 48 (`--pf-space-1` ... `--pf-space-7`).
 - Weights: 400 body, 500 labels and tabs, 600 titles, buttons and current items. No 700 on Plex Sans (not loaded).
 

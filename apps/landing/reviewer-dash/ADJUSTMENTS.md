@@ -1,6 +1,6 @@
 # Reviewer site: changes to the copy of Pixl's internal dashboard
 
-Source: `references/pixl/apps/internal-dashboard` at `1468ba6942b13add1ac50e1319541a033ee1df38` (MIT, see `PIXL-LICENSE.md`). The plan is
+Source: `references/pixl/apps/internal-dashboard`. The copy was made from Pixl commit `1468ba6942b13add1ac50e1319541a033ee1df38`, which is kept here as the port source (history). That copy is MIT, see `PIXL-LICENSE.md`. The current Pixl pin is `ac9f0b46ac594be3a7fd712851408311662ce544` (hackclub/pixl main, 13 Dec 2026). The plan is
 `.ulpi/design/reviewer-pixl-port.md`. Re-run `node reviewer-dash/scripts/copy-from-pixl.mjs` to copy again; `--list` shows the file closure
 without copying. Files in `ADJUSTED.txt` are never overwritten.
 
@@ -98,7 +98,7 @@ Hand-written: `lib/sample/moderation.ts` (reads, re-exported by the end of `lib/
 
 Edits to copied files
 - `app/(reviewer)/reviewer/notify/page.tsx`: the "Sent to N players." flash gets "Sample data. Nothing was saved." after it, so the page never claims a real send.
-- `reviewer-dash/app/_components/NotifyForm.tsx`: the preview's `<img src="/logo.png">` (Pixl's logo, an image asset the port does not carry) is removed.
+- `reviewer-dash/app/_components/NotifyForm.tsx`: the preview's Pixl logo image (an image asset the port does not carry) is removed.
 
 For the adjustment pass (seen, not changed)
 - Words: "Players flagged by other players", "Bans: every ban ever issued... removes all active bans for that player", "Pixl inbox", "in-game inbox (the [N] menu)", "Meanness likelihood", "OpenRouter or Slack keys are not configured", "No Slack linked / can't DM / No Slack, no DM", `SlackName`, `Banned from Pixl`. Player to builder, Slack to handle, in-game inbox to LOADOUT's own notice area.

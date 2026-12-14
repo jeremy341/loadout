@@ -9,7 +9,7 @@ This is the authoritative contribution workflow for people and AI. Repository: `
 3. Check status, branch and recent commits. Preserve existing user work.
 4. Post the scope and temporary branch in `#loadout-development`. If no Slack tool is available, ask a maintainer to post; do not claim it was sent.
 5. Start a temporary `feature/`, `fix/`, `refactor/`, `docs/`, `experiment/` or `chore/` branch from `origin/main`: `git switch -c fix/short-name origin/main`.
-6. Implement only the authorized scope. Several small commits on your branch are fine: the squash merge turns them into one commit on main.
+6. Implement only the authorized scope. Make one commit per change before you push, as [agent commit rules](agent-commits.md) describe. The squash merge then gives `main` one commit.
 
 For dirty checkouts, classify tracked and untracked deltas against the live base before interpreting a raw diff. Use an isolated worktree when needed; do not silently reset, stash or delete the user's files.
 
@@ -27,16 +27,16 @@ bun install --frozen-lockfile
 bun run dev
 ```
 
-Do not use `--recursive` or `--recurse-submodules`: Stardance's nested secrets repository was unavailable during audit. The four top-level references remain pinned; see [source bases](../source-audit/source-bases.md). Tracked images under `docs/design/references/` arrive with the clone.
+Do not use `--recursive` or `--recurse-submodules`: Stardance's nested secrets repository was unavailable during audit. The four top-level references remain pinned; see [source bases](../source-audit/reference-audits.md#source-bases-and-versions). Tracked images under `docs/design/references/` arrive with the clone.
 
 Use Bun 1.3.14. See [local setup](SETUP.md) for ports, environment names and Windows execution notes.
 
 ## Merge path
 
-There is one lane. A pull request from a short-lived branch goes straight into `main`, is checked once, and is squash-merged. Vercel deploys `main`, so merging is publishing.
+There is one lane. A pull request from a short-lived branch goes straight into `main`, is checked once, and is squash-merged. Vercel deploys `main`, and the Nest workflow deploys it too when `NEST_DEPLOY_ENABLED` is `true`, so merging is publishing.
 
 ```text
-short-lived branch → PR → checks → squash merge → main (Vercel deploys)
+short-lived branch → PR → checks → squash merge → main (Vercel and Nest deploy)
 ```
 
 ```powershell
@@ -49,9 +49,9 @@ gh pr create --base main --head fix/short-name --title "Short summary" --body "W
 gh pr merge <number> --squash --auto
 ```
 
-The required checks are listed once in [the required-check contract](required-checks.md). That contract describes workflow configuration, not proof of GitHub branch protection; see [branch protection setup](branch-protection-setup.md) for dated settings evidence.
+The required checks are listed once in [the required-check contract](required-checks.md). That contract describes workflow configuration, not proof of GitHub branch protection; its [live settings](required-checks.md#live-settings) section records the dated evidence.
 
-All of the checks start at the same moment and run in parallel: Repository integrity, Landing quality (lint, typecheck, unused files and dependencies, unit tests and the production build), and twelve browser runners that cover the suite exactly once. A pull request normally finishes in about three minutes. Vercel also builds a preview for every pull request, so check the change there before you merge.
+All of the checks start at the same moment and run in parallel: Repository integrity, Landing quality (lint, typecheck, unused files and dependencies, bot typecheck, design debt, unit tests, bot unit tests and the production build), and twelve browser runners that cover the suite exactly once. A pull request normally finishes in about three minutes. Vercel also builds a preview for every pull request, so check the change there before you merge.
 
 Rules that keep the history short:
 
@@ -59,13 +59,13 @@ Rules that keep the history short:
 - **Stay current by rebasing, not merging.** Do not merge `main` into your branch and do not press "Update branch". Run `git fetch origin && git rebase origin/main`, then `git push --force-with-lease` on your own branch.
 - **Batch small tweaks.** Fold a run of tweaks (a value changed a few times, copy cuts plus a colour) into one branch and one PR, not a PR per tweak.
 - **Pushes.** A push to a feature branch runs no CI; open the PR to run the checks. Nothing reruns after the merge, because the pull request already checked the same tree.
-- **Skips.** `app-changed.sh` ignores only internal `docs/`, `plans/`, `.ulpi/`, `assets/` and root `README.md`, `AGENTS.md`, `PRODUCT.md` and `LICENSE` ([the rule](../../.github/scripts/app-changed.sh)). Those changes skip Landing quality's lint, typecheck, unit, and build steps and skip the browser runners; the stable `Landing browser` aggregator still reports. Public `content/docs/` is not on that ignore list, so public Docs edits are app-affecting and run the app checks. The Playwright container marks its checkout safe before Git checks. `[skip ci]` is not used.
+- **Skips.** `app-changed.sh` ignores only internal `docs/`, `plans/`, `.ulpi/`, `assets/`, `references/` and root `README.md`, `AGENTS.md`, `PRODUCT.md` and `LICENSE` ([the rule](../../.github/scripts/app-changed.sh)). Those changes skip Landing quality's lint, typecheck, unit, and build steps and skip the browser runners; the stable `Landing browser` aggregator still reports. Public `content/docs/` is not on that ignore list, so public Docs edits are app-affecting and run the app checks. The Playwright container marks its checkout safe before Git checks. `[skip ci]` is not used.
 - **No AI co-author lines.** Do not add co-author lines that name an AI tool to commit messages. Commit grouping and the pre-commit check are in [agent commit rules](agent-commits.md).
 - **Never rewrite `main`.** No force-pushes, no `git reset` of `main`, no amended `main` commits. Repair `main` with a normal revert.
 
 Either trusted maintainer may open, review and merge a check-green PR while another is offline. Human review is optional. Do not add Jeremy-only, owner-only, CODEOWNER-only or latest-pusher approval gates.
 
-GitHub's personal-repository rules cannot constrain `main` pushes to named write collaborators. Check live protections rather than treating this guide as proof; [branch protection setup](branch-protection-setup.md) records dated evidence.
+GitHub's personal-repository rules cannot constrain `main` pushes to named write collaborators. Check live protections rather than treating this guide as proof; the [live settings](required-checks.md#live-settings) section records dated evidence.
 
 History note: on 2026-10-11 the lanes were aligned to one commit and the co-author lines were removed from history. Commit SHAs from before that date are gone from origin. If your local branches show SHAs that origin no longer has, save your work, switch away from the branch, and run `git fetch origin && git branch -f main origin/main`.
 
@@ -92,7 +92,7 @@ Review the actual diff and stage explicit paths if unrelated work exists. Docs s
 
 Open a PR into `main` from your branch, wait for the required checks, and squash-merge it (or turn on auto-merge). Do not bypass a failed check.
 
-Vercel Production follows main at [loadout.dino.icu](https://loadout.dino.icu/). Preview URLs are deployment-specific. Verify commit, readiness and stable URL before announcing publication; see [deployment and rollback](deployment-and-rollback.md).
+Vercel Production follows main at [loadout.dino.icu](https://loadout.dino.icu/), and the Nest release follows main when it is enabled. Preview URLs are deployment-specific. Verify commit, readiness and stable URL before announcing publication; see [deployment and rollback](deployment-and-rollback.md).
 
 ## Authenticated GitHub CLI
 

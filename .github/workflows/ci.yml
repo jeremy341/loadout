@@ -65,7 +65,7 @@ jobs:
   # The landing jobs always run and always report, so a required check is never "skipped" by
   # accident. Documentation-only and reference-pin-only changes finish after the change-detection
   # step. Public Docs and app changes get the full set (lint, typecheck, unit tests, production
-  # build, browser suite), so one green commit is good enough for every lane.
+  # build, browser suite), so one green run is enough to merge into main.
   #
   # The browser suite is the long pole, so it is spread across twelve runners that run at the same
   # time as the quality job. Shards are separate runners rather than more Playwright workers on one
@@ -341,7 +341,7 @@ jobs:
               printf 'The browser jobs finished successfully; any shard that had tests to run passed them.\n'
               ;;
             skipped)
-              # Either a documentation-only change or a tree that already passed on its lane.
+              # Either a documentation-only change, or no shard had any work to run.
               printf 'Browser shards were not needed for this change.\n'
               ;;
             *)

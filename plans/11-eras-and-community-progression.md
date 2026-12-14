@@ -39,7 +39,7 @@ Store each Era's start, threshold, ready time, and the owner's confirmation (act
 Owner decisions, 22 Nov 2026.
 
 - **1 approved hour of an Era project = 1 Era Point.** Points are added to the shared community total.
-- Points are added **only at final approval**, after the first pass, the fraud review, and the second pass have all cleared. An approved project cannot be unshipped, so there is no reversal for a normal approval.
+- Points are added **only at final approval**, after the first pass, the fraud review, and the second pass have all cleared. An owner can unship a ship from fraud review, the second pass or approved (`mayUnship`). Its pending Ore is released, and any confirmed Ore is clawed back up to the builder's remaining balance. Era Points leave the current total with the ship, because the current total counts approved ships only (`apps/landing/lib/platform/era-points-data.ts`). Whether a finished Era keeps its closing total after a later unship is to be decided.
 - Points belong to the Era that is current when the project is approved. Each Era starts at zero; **nothing carries over**.
 - If a builder is banned, their Era Points are removed from the **current** Era. A finished Era keeps its closing total.
 - Era Points are a distinct progress measure, separate from global spendable Ore and lifetime per-track XP. They cannot be transferred, purchased, or spent.

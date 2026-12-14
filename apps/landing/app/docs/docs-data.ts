@@ -4,5 +4,5 @@ export type DocsHeading = { id: string; text: string; depth: 2 | 3 };
 export type DocsPage = DocsItem & { body: string; headings: DocsHeading[] };
 export const docsGroupLabels = ['START HERE', 'BUILD & REVIEW', 'PROGRESS & PRIZES', 'COMMUNITY'] as const;
 export const docsAliases: Record<string, string> = {
-  fit: 'projects', workflow: 'shipping', rewards: 'progress', levels: 'progress', seasons: 'eras',
+  fit: 'projects', workflow: 'shipping', rewards: 'progress', levels: 'progress', seasons: 'eras', 'time-setup': 'tracking',
 };

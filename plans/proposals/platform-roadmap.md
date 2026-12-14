@@ -1,6 +1,6 @@
 # Participant platform roadmap — proposal
 
-> Status: **working draft, 15 Nov 2026.** Written after the one-track decision. Nothing here changes a policy owner; Ore values, hours and dates stay with [Plan 02](../02-economy-and-rewards.md). Draft values are provisional.
+> Status: **working draft, 15 Nov 2026.** Written after the one-track decision. The code part of P0 is done: no allocation types remain, and "Does not fit the track" is in the review form. The plan text was corrected in the 13 Dec 2026 cleanup; the public Docs wording stays open. Nothing here changes a policy owner; Ore values, hours and dates stay with [Plan 02](../02-economy-and-rewards.md). Draft values are provisional.
 
 ## 1. Decisions this plan rests on
 
@@ -19,7 +19,7 @@ Assumption to confirm: to qualify, a Toolbelt tool/project must be an accepted, 
 Small, and first, because the reviewer desk is built on the wrong model.
 
 - **Docs** (`content/docs`): `progress.md`, `tracks.md`, `projects.md`, `ai-teams.md`, `team.md`, `faq.md`. Replace the split wording with "one track per project, locked on submit".
-- **Plans:** 01 §4.7, 02 (the Track XP row, the §"divided" paragraph, the summary line), 11 line 76. Note it in the DECISIONS log.
+- **Plans:** 01 §4.7, 02 (the Track XP row, the Track XP paragraph in §11, the summary line). Note it in the DECISIONS log.
 - **Reviewer code:** remove `TrackShare`, `Allocation`, `ALLOCATION_*`, `checkAllocation`, `allocationFromProposal`, `allocationLine`, `formatProposal` and the `proposal` field in `lib/platform/review.ts`. Replace with `track: Track` on the ship. Update `TrackChips`, `ReviewForm`, `ActionsTab`, `guidelines-pages.tsx`, the fixtures and the tests.
 - **New needs-changes reason** in the review form: "Does not fit the track", with a short note to the builder. It comes as a macro `/track` and a preset reason chip.
 - **Platform:** the edit dialog warns that the track locks on submit; the project page shows a locked track after submit.
@@ -128,7 +128,7 @@ Our reviewer desk (the separate reviewer site) already has the screens, built on
 4. Helpers: macros editor, AI drafts, notes, shortcuts, draft autosave.
 5. Records: log, audit, stats, perks, announcements, guidelines gate, erasure.
 
-Each item gets a check against Pixl's current code (`references/pixl` is at `1468ba69`) and a LOADOUT-worded spec before it is built.
+Each item gets a check against Pixl's current code (`references/pixl` is pinned at `ac9f0b46ac594be3a7fd712851408311662ce544`, the latest hackclub/pixl main commit as of 13 Dec 2026; the reviewer desk was ported from `1468ba69`) and a LOADOUT-worded spec before it is built.
 
 ## 6. P4 — Rest of the platform
 

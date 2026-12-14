@@ -30,7 +30,7 @@ Projects list (`/dashboard/projects`), the owner project page (`/dashboard/proje
 
 ## Responsive and accessibility
 
-Checked widths 320, 390, 700, 900 and 1440; no horizontal scroll; targets 44px; one global focus rule; reading text 16px; text under 13px limited to the 12px floor on cell numbers and chips. Forced colours and reduced motion are unchanged (nothing here animates; the level bar no longer has an entry animation). Cards are one link named by the title, described by the hours line, with a direction arrow in the foot and a border and background response (no lift). Statuses are words.
+Checked widths 320, 390, 700, 900 and 1440; no horizontal scroll; targets 44px; one global focus rule; reading text 15px; text under 13px limited to the 12px floor on cell numbers and chips. Forced colours and reduced motion are unchanged (nothing here animates; the level bar no longer has an entry animation). Cards are one link named by the title, described by the hours line, with a direction arrow in the foot and a border and background response (no lift). Statuses are words.
 
 ## Acceptance criteria
 

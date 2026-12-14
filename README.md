@@ -28,6 +28,8 @@ Open <http://localhost:3000>. The homepage and Docs work without platform creden
 | `content/docs/` | Public Docs Markdown; this folder is indexed by the site's Docs search |
 | [`plans/`](plans/00-index.md) | Working plans, policy owners, and status |
 | [`docs/`](docs/README.md) | Contributor workflow, design, operations, and source audit notes |
+| `references/` | Pinned upstream submodules (Pixl, YSWS Template, Stardance, Stasis). Do not edit their contents |
+| `assets/` | Editable art sources and generator scripts. Images served by the website live in `apps/landing/public/loadout/` |
 
 Read [AGENTS.md](AGENTS.md) and [the development workflow](docs/development/WORKFLOW.md) before contributing. The workflow lists the lint, typecheck, unit, build and browser checks and explains how to make a change without publishing internal notes. The [design system](docs/design/system/design-system.md) is the UI reference.
 

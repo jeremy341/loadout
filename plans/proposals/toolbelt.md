@@ -42,14 +42,14 @@ There are no separate checkpoints. Builders mention their tool use in the projec
 
 Removed on 14 Nov (the six-week rule and checkpoints too): Usage Milestone bonuses, the "Field-tested" and "Widely used" badges, the per-builder equip cap, and per-checkpoint Ore. The Keystone tile is kept as a recognition for the most-equipped tool/project in each track, unless you want it removed too.
 
-## 8. Privacy and safety (ages 13–18)
+## 7. Privacy and safety (ages 13–18)
 
 - Handles only, no real names, schools or locations.
 - Equips and journal entries about tool use are public, like journals. Reviewer-only evidence is allowed where the existing attachment rule applies.
 - No direct messages in v1.
 - A maker can block a builder from equipping their tool/project.
 
-## 9. Open items
+## 8. Open items
 
 1. The reviewer's significant-use checklist, including what counts as a journal entry about tool use.
 2. Whether the Keystone tile stays.
@@ -57,5 +57,4 @@ Removed on 14 Nov (the six-week rule and checkpoints too): Usage Milestone bonus
 ## Related
 
 - [rewards-and-recognition.md](rewards-and-recognition.md): rewards and the Flagship award.
-- [field-use.md](field-use.md): the earlier working draft. Its one-tool, equip-cap and badge rules are superseded by this file.
 - [Plan 01](../01-product-and-program.md), [Plan 02](../02-economy-and-rewards.md), [Plan 11](../11-eras-and-community-progression.md).

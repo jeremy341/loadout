@@ -18,7 +18,7 @@ This proposal records the future participant surfaces selected during the featur
 - **Shop:** reward catalog, Field and General Requisitions, Custom Orders, and personal wishlists. Shop suggestions/voting are excluded. Ore prices remain uniform across regions; availability and delivery may vary.
 - **Referrals and Usage Milestones:** a referral qualifies only after the referred builder verifies, tracks and journals real work, and earns a first approved ship. Toolbelt use is rewarded under the Toolbelt rules instead of Usage Milestones's public-reach measures.
 - **External-contributor achievement:** the first meaningful external contribution earns a one-time +50 Ore achievement.
-- **Orry and Goose Lee:** Orry is the existing interactive pet-care companion on the homepage. Goose Lee is planned as a Slack community bot. No separate Tamagotchi-style pet system is needed.
+- **Orry and Goose Lee:** Orry is the existing interactive pet-care companion on the homepage; it is a Netic-owned bot, not a LOADOUT service. Goose Lee is planned as a Slack community bot; its owner is still to be confirmed. No separate Tamagotchi-style pet system is needed.
 
 ## Deferred, excluded, and open ideas
 

@@ -37,7 +37,7 @@ A Flagship needs **clear** on at least four of the six, including depth or impre
 - It is worth **10%** of the base price, on an item of **400 Ore or more**, one per order.
 - **Earned only through a Flagship**, one per Flagship. So the number of General Requisitions is the number of Flagships.
 - The combined cap with LV.20, a Field Requisition and a General Requisition is **40%**.
-- The shop's requisition preview now supports General Requisitions. Holding a ticket and applying it in a real order still needs a ticket record, which isn't built yet.
+- No General Requisition is issued yet, because Flagships are not built (`apps/landing/lib/platform/requisitions.ts`). Holding a ticket and applying it in a real order also needs a ticket record, which is not built yet.
 
 ## 4. Open items
 

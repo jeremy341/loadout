@@ -377,7 +377,7 @@ Keep the established field-manual design system. The palette control is a compac
 - Add `characters.md` under COMMUNITY. Mark the profiles as fiction and write from the friend-facing source files. Use internal backstories only to verify details; do not publish open questions, unconfirmed accident mechanics, or private notes.
 - Keep identity respectful and explicit: Goose Lee's mistaken belief that his background gives him Bruce Lee's martial-arts talent is his own misconception, not a claim about Asian people.
 - Make the `start.md` overview explain the proposed program and its distinct loop plainly, while keeping its development/not-open status accurate.
-- Explain the fixed rate in `progress.md`: every approved hour earns 10 Ore, so 10 approved hours earn 100 Ore. Keep the separate +10% Era example labeled planned and do not invent a stacking rule or an XP formula.
+- Explain the fixed rate in `plans/02-economy-and-rewards.md`: every approved hour earns 10 Ore, so 10 approved hours earn 100 Ore. Keep the separate +10% Era example labeled planned and do not invent a stacking rule or an XP formula.
 
 ### Component and content states
 

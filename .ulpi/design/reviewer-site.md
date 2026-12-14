@@ -1,6 +1,6 @@
 # Reviewer site (staff only, sample data)
 
-**Status:** built on `feature/participant-platform-m1`, 6 Nov 2026; moved onto its own host the same day (owner, 12 Nov session: reviewer and admin stuff is separate from the application users see). Round 4 (7 Nov 2026) brought the site to parity with Pixl's latest internal dashboard (`references/pixl/apps/internal-dashboard`, commit 330ac8a2): its nav, command palette, paths, Overview, Settings and Budget. Not reviewed by the owner yet. Everything is sample data and read only: no writes, no migrations.
+**Status:** built on `feature/participant-platform-m1`, 6 Nov 2026; moved onto its own host the same day (owner, 12 Nov session: reviewer and admin stuff is separate from the application users see). Round 4 (7 Nov 2026) brought the site to parity with Pixl's latest internal dashboard (`references/pixl/apps/internal-dashboard`, commit 330ac8a2 at the time; the current pin is `ac9f0b46`): its nav, command palette, paths, Overview, Settings and Budget. Not reviewed by the owner yet. Everything is sample data and read only: no writes, no migrations.
 **Owner of the rules:** `plans/01-product-and-program.md` sections 4.5, 4.7, 5, 6.4, 8 and 35. Pixl's pages are the structural reference; its look is not used.
 
 ## Host model (a separate site)
@@ -74,7 +74,7 @@ The review-defaults checkboxes and "Save defaults" on Settings. Search, the More
 
 ---
 
-# The review area (round 4, matched to Pixl 330ac8a2)
+# The review area (round 4, matched to Pixl 330ac8a2 at the time; current pin ac9f0b46)
 
 Pixl references: `apps/internal-dashboard/app/review/**`, `app/_components/{ReviewTabs,ReviewTable,ReviewDetailTabs,ReviewForm,...}`, `lib/{reviewAssignment,reviewStats,reviewTypeFilter,queueWait,reviewMacros,reviewAccess}.ts`, `lib/db.ts` (stage queries) and `reviewProject` in `app/actions.ts`. Direction: the queue and the verdict history are ruled rows in one bordered block; the desk is two columns, the project and its evidence on the left in tabs, the verdict panel on the right. Look stays LOADOUT's (hard rules, square corners, pixel headings, `--pf-*`, no nested cards). Routes are under `app/(reviewer)/reviewer/review/` and are seen on the review host as `/review/...`.
 

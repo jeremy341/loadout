@@ -130,8 +130,9 @@ export function shouldAutoClose(ticket: { status: string; keepOpen: boolean; cre
   return ticket.createdAt.getTime() <= cutoff && ticket.lastMessageAt.getTime() <= cutoff;
 }
 
-// Placeholder: the reviewer page does not read `?t=` yet. The bot shows this as the link to a similar ticket, so once the page
-// reads the parameter the link works without a bot change.
+// Placeholder: the reviewer page does not read `?t=` yet, and /reviewer/* is not served on the main host. The current bot no longer
+// shows this link (apps/bot/src/modules/desk/intake.ts); it stays in the similar-ticket answer for older bots until the owner decides
+// on that route (see the 2026-12-14 bot audit, F19).
 export function ticketUrl(id: string): string {
   return `/reviewer/tickets?t=${encodeURIComponent(id)}`;
 }

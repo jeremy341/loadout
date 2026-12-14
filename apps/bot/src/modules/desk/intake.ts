@@ -1,7 +1,8 @@
 // A new top-level question in the help channel (spec section 3, steps 1 to 6): reaction, placeholder, ticket (retried while the
-// site is down), the Docs answer and similar ticket edited into the placeholder, then the title prompt.
+// site is down), the Docs answer edited into the placeholder, then the title prompt. There is no similar-ticket link: the site's link
+// pointed at a staff page that does not read it, so it was removed until a page a participant can open exists.
 // API: createQuestionIntake(deps, promptTitle) -> handleQuestion(message).
-import { capText, QUESTION_MAX_CHARS } from "../../ai/input";
+import { capText } from "../../ai/input";
 import type { SlackBlock } from "../../slack/app";
 import { joinSafe, mrkdwn, safeLink, userText, type SafeText } from "../../slack/egress";
 import type { TicketRow } from "../../types";
@@ -52,15 +53,6 @@ async function answerSafely(d: DeskDeps, text: string, asker: { userId: string; 
   }
 }
 
-async function similarSafely(d: DeskDeps, text: string) {
-  try {
-    return await d.site.similarTicket(text);
-  } catch (err) {
-    d.log.warn("similar_lookup_failed", { error: err });
-    return null;
-  }
-}
-
 // Doc citations arrive as site paths ("/docs/ore"); they get the site base URL and only https links are shown.
 function absoluteLink(d: DeskDeps, link: string): SafeText {
   return safeLink(link.startsWith("/") ? `${d.siteBaseUrl.replace(/\/+$/, "")}${link}` : link);
@@ -73,10 +65,8 @@ function docsBody(d: DeskDeps, docs: Docs): SafeText {
   return links.length > 0 ? mrkdwn`${body}\n\n${COPY.readMore} ${joinSafe(links, " ")}` : body;
 }
 
-function replyFor(d: DeskDeps, docs: Docs, similar: { url: string } | null, ticketId: string): Reply {
-  let body = docsBody(d, docs);
-  const similarLink = similar ? absoluteLink(d, similar.url) : null;
-  if (similarLink) body = mrkdwn`${body}\n\n${COPY.similar} ${similarLink}`;
+function replyFor(d: DeskDeps, docs: Docs, ticketId: string): Reply {
+  const body = docsBody(d, docs);
   return {
     text: body,
     blocks: [section(body), buttons([{ id: "desk_resolve", label: "Mark as resolved", value: ticketId }])],
@@ -113,11 +103,10 @@ export function createQuestionIntake(d: DeskDeps, promptTitle: (ticket: TicketRo
     }
     d.stats.ticketsOpened++;
 
-    // Slack allows 40,000 characters. The answerer caps the text to what the ticket keeps; the similar-ticket lookup gets the short form.
+    // Slack allows 40,000 characters. The answerer caps the text to what the ticket keeps.
     const docs = await answerSafely(d, capText(m.text, TICKET_TEXT_MAX), { userId: m.user, channelId: m.channel });
     if (docs) d.stats.answeredFromDocs++;
-    const similar = await similarSafely(d, capText(m.text, QUESTION_MAX_CHARS));
-    await showReply(d, m, placeholderTs, replyFor(d, docs, similar, ticket.id));
+    await showReply(d, m, placeholderTs, replyFor(d, docs, ticket.id));
     await promptTitle(ticket, m.channel, m.user);
   };
 }

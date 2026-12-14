@@ -31,6 +31,20 @@ export function balances(entries: readonly Pick<LedgerLike, "amountOre" | "statu
   return { confirmed, pending, available: confirmed };
 }
 
+// The Ledger page's two totals, from confirmed rows. Spending is a purchase or a funding deduction, net of refunds; everything else
+// is earning, net of corrections and clawbacks (an unship's clawback reverses earnings, it is not spending). Earned less spent is
+// always the confirmed balance.
+const SPEND_KINDS: readonly string[] = ["shop_purchase", "shop_refund", "funding_deduction"] satisfies readonly LedgerKind[];
+export function earnedAndSpent(rows: readonly { kind: string; amountOre: number }[]): { earned: number; spent: number } {
+  let earned = 0;
+  let spent = 0;
+  for (const row of rows) {
+    if (SPEND_KINDS.includes(row.kind)) spent -= row.amountOre;
+    else earned += row.amountOre;
+  }
+  return { earned, spent };
+}
+
 // ---- The one Ore conversion (owner decision, 16 Nov 2026) ----
 // Hours round to 0.1 first (as tenths of an hour), then the Ore rounds UP to a whole Ore. Every display estimate, the review
 // rules and the ledger rows use this one version (review-rules.ts creditFor, review.ts creditFor and hoursToOre call it).

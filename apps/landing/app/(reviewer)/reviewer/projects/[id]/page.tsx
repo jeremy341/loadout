@@ -569,7 +569,7 @@ export default async function ProjectPage({
                 {project.rejected_at && (
                   <form action={unrejectProject}>
                     <input type="hidden" name="projectId" value={project.id} />
-                    <ActionButton variant="success" size="sm" pendingLabel="Restoring...">
+                    <ActionButton variant="outline" size="sm" pendingLabel="Restoring...">
                       Restore (un-reject)
                     </ActionButton>
                   </form>
@@ -577,7 +577,7 @@ export default async function ProjectPage({
                 {project.banned_at && (
                   <form action={unbanProject}>
                     <input type="hidden" name="projectId" value={project.id} />
-                    <ActionButton variant="success" size="sm" pendingLabel="Lifting...">
+                    <ActionButton variant="outline" size="sm" pendingLabel="Lifting...">
                       Lift ban
                     </ActionButton>
                   </form>

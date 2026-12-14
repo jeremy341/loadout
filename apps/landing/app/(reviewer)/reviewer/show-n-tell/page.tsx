@@ -1,3 +1,4 @@
+import "@/reviewer-dash/app/_ui/stacked-table.css";
 import { requirePage } from "@/reviewer-dash/lib/guard";
 import { listShowNTellRounds, listShowNTellEntries, searchShippableProjects } from "@/reviewer-dash/lib/db";
 import {
@@ -67,6 +68,7 @@ export default async function ShowNTellPage({
 
       <Card padding="flush">
         <CardHeader title="Rounds" icon="event-code" count={rounds.length} />
+        <div className="stk">
         <Table headers={["Round", "Status", "When", ""]}>
           {rounds.map((r) => (
             <tr key={r.id}>
@@ -92,7 +94,7 @@ export default async function ShowNTellPage({
                       : `created ${formatDate(r.created_at)}`}
                 </Muted>
               </td>
-              <td>
+              <td data-end>
                 <div className="flex justify-end">
                   {r.is_open ? (
                     <form action={closeShowNTellRound}>
@@ -104,7 +106,7 @@ export default async function ShowNTellPage({
                   ) : (
                     <form action={openShowNTellRound}>
                       <input type="hidden" name="id" value={r.id} />
-                      <ActionButton variant="success" size="sm" pendingLabel="Opening...">
+                      <ActionButton variant="outline" size="sm" pendingLabel="Opening...">
                         Open
                       </ActionButton>
                     </form>
@@ -119,6 +121,7 @@ export default async function ShowNTellPage({
             </EmptyRow>
           )}
         </Table>
+        </div>
       </Card>
 
       {selectedRound && (
@@ -192,6 +195,7 @@ export default async function ShowNTellPage({
               icon="list"
               count={entries.length}
             />
+            <div className="stk">
             <Table headers={["Project", "Votes", "Added by", ""]}>
               {sortedEntries.map((e) => (
                 <tr key={e.id}>
@@ -226,10 +230,10 @@ export default async function ShowNTellPage({
                       {e.vote_count} vote{e.vote_count === 1 ? "" : "s"}
                     </Badge>
                   </td>
-                  <td className="text-sm">
+                  <td className="text-sm" data-label="Added by">
                     <Muted>{e.added_by}</Muted>
                   </td>
-                  <td>
+                  <td data-end>
                     <div className="flex justify-end">
                       <form action={removeShowNTellEntry}>
                         <input type="hidden" name="id" value={e.id} />
@@ -247,6 +251,7 @@ export default async function ShowNTellPage({
                 </EmptyRow>
               )}
             </Table>
+            </div>
           </Card>
         </>
       )}

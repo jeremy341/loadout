@@ -1,4 +1,5 @@
 import { discountForHours, LEVEL_HOURS, levelForHours, sampleTrackHours, shownDiscount, TRACKS, type Track } from "./progress";
+import { ORE_PER_APPROVED_HOUR } from "./ledger";
 
 // The shop catalog and its rules. Every item here is a proposed item at a draft price (the working list in the Docs and on
 // the homepage, content/docs/prizes.md): nothing can be ordered yet. The rules follow plans/02 section 26: Ore prices are
@@ -35,7 +36,8 @@ export type ShopItem = {
   credit?: { by: string; licence: string; url: string };
 };
 
-export const ORE_PER_HOUR = 10;
+// The one Ore rate lives in ledger.ts; this name is kept for the callers that read it here.
+export const ORE_PER_HOUR = ORE_PER_APPROVED_HOUR;
 export const APPLE_PRICE_FACTOR = 1.25;
 // Items taken out of the catalog. The seed switches their database rows off, which deleting the entry alone would not do.
 export const RETIRED_SHOP_IDS: readonly string[] = ["jetson-nano"];

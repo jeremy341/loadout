@@ -96,25 +96,6 @@ export async function addAgeException(handle: string, justification: string, pro
   return records.grantAgeException(normaliseHandle(handle), justification, await signedInViewerId(), projectId);
 }
 
-// ---- Erasure requests (records only: a request waits seven days, and nothing here deletes data) ----
-
-export async function listErasureRequests(): Promise<Awaited<ReturnType<typeof records.listErasureRequests>>> {
-  if (!databaseConfigured()) return [];
-  return records.listErasureRequests();
-}
-
-export async function requestErasureFor(handle: string): Promise<{ id: string; scheduledFor: Date }> {
-  requireDatabase();
-  const person = await db().person.findUnique({ where: { handle: normaliseHandle(handle) }, select: { id: true } });
-  if (!person) throw new Error("No builder has that handle.");
-  return records.requestErasure(person.id, await signedInViewerId());
-}
-
-export async function cancelErasureRequest(id: string): Promise<void> {
-  requireDatabase();
-  await records.cancelErasure(id, await signedInViewerId());
-}
-
 // ---- Self-review exceptions (time-limited; the review gate does not consult these yet) ----
 
 export async function selfReviewExceptionsFor(personId: string) {

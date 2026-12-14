@@ -11,10 +11,37 @@ import {
   UNDECIDED,
 } from "@/lib/reviewer/budget";
 import { config } from "@/reviewer-dash/app/_generated/config";
-import { Callout, Card, CardHeader, EmptyRow, PageHeader, Stat, StatGrid, Table } from "@/reviewer-dash/app/_ui/ui";
+import type { GlyphName } from "@hackclub/icons";
+import { Callout, Card, CardHeader, EmptyRow, Icon, PageHeader } from "@/reviewer-dash/app/_ui/ui";
 import type { ReactNode } from "react";
 import { BudgetCharts } from "./BudgetCharts";
 import "./budget.css";
+
+// The shared Stat puts a dt inside a div inside a dl, which a screen reader reads as a broken list (axe: definition-list, dlitem). Each tile
+// here is its own definition list, so the structure is valid; the look is the shared hc-card and hc-stat classes.
+function StatTile({ icon, label, value, hint }: { icon: GlyphName; label: string; value: string; hint: string }) {
+  return (
+    <div className="hc-card" data-density="compact">
+      <dl className="hc-stat m-0 flex flex-col gap-3">
+        <dt className="hc-eyebrow flex items-center gap-1"><Icon glyph={icon} size={18} />{label}</dt>
+        <dd className="hc-stat-value m-0">{value}</dd>
+        <dd className="hc-caption m-0 text-xs">{hint}</dd>
+      </dl>
+    </div>
+  );
+}
+
+// A table that scrolls sideways on a phone must be reachable by keyboard and named, so it is a labelled, focusable region.
+function Table({ label, headers, children }: { label: string; headers: string[]; children: ReactNode }) {
+  return (
+    <div className="hc-table-wrap" role="region" aria-label={label} tabIndex={0}>
+      <table className="hc-table">
+        <thead><tr>{headers.map((header) => <th key={header} scope="col">{header}</th>)}</tr></thead>
+        <tbody>{children}</tbody>
+      </table>
+    </div>
+  );
+}
 
 // children: a note shown directly under the page header (the sample-data note), so the title stays first on the page.
 export function BudgetView({ children }: { children?: ReactNode } = {}) {
@@ -28,12 +55,12 @@ export function BudgetView({ children }: { children?: ReactNode } = {}) {
       {children}
       <p className="hc-caption text-sm">{BUDGET_SAMPLE_NOTE}</p>
 
-      <StatGrid>
-        <Stat icon="bank" label="Platform budget" value={formatUsd(PLATFORM_BUDGET_CENTS)} hint={`For the whole ${RUN_DAYS}-day run`} />
-        <Stat icon="payment" label="Per day of the run" value={formatUsd(platformCentsPerDay())} hint={`${formatUsd(PLATFORM_BUDGET_CENTS)} over ${RUN_DAYS} days`} />
-        <Stat icon="package" label="Owed to builders" value={formatUsd(owed.totalCents)} hint={`${formatOre(owed.totalOre)}, counted once`} />
-        <Stat icon="payment" label="Remaining estimate" value="Not set" hint="There is no cash ledger to take it from" />
-      </StatGrid>
+      <div className="hc-stat-grid">
+        <StatTile icon="bank" label="Platform budget" value={formatUsd(PLATFORM_BUDGET_CENTS)} hint={`For the whole ${RUN_DAYS}-day run`} />
+        <StatTile icon="payment" label="Per day of the run" value={formatUsd(platformCentsPerDay())} hint={`${formatUsd(PLATFORM_BUDGET_CENTS)} over ${RUN_DAYS} days`} />
+        <StatTile icon="package" label="Owed to builders" value={formatUsd(owed.totalCents)} hint={`${formatOre(owed.totalOre)}, counted once`} />
+        <StatTile icon="payment" label="Remaining estimate" value="Not set" hint="There is no cash ledger to take it from" />
+      </div>
 
       <Callout tone="info" icon="info">
         <strong>10 Ore = {formatUsd(config.economy.oreValueUsd * 1000)}.</strong> This is the internal rate for budgeting. It is never shown to builders as a cash value.
@@ -43,7 +70,7 @@ export function BudgetView({ children }: { children?: ReactNode } = {}) {
         <Card className="min-w-0">
           <CardHeader title="What we still need to cover" icon="bank" />
           <BudgetCharts kind="obligations" rows={owed.lines.map((line) => ({ label: line.label, value: line.cents }))} />
-          <Table headers={["Reserve", "Ore", "USD equivalent"]}>
+          <Table label="Reserves" headers={["Reserve", "Ore", "USD equivalent"]}>
             {owed.lines.map((line) => (
               <tr key={line.id}>
                 <td>{line.label}</td>
@@ -74,7 +101,7 @@ export function BudgetView({ children }: { children?: ReactNode } = {}) {
       <Card className="min-w-0">
         <CardHeader title="Orders over time" icon="analytics" />
         <BudgetCharts kind="months" rows={[...months].reverse().map((row) => ({ label: row.month, value: row.cents }))} />
-        <Table headers={["Month", "Orders", "Ore", "USD equivalent"]}>
+        <Table label="Orders by month" headers={["Month", "Orders", "Ore", "USD equivalent"]}>
           {months.map((row) => (
             <tr key={row.month}><td>{row.month}</td><td>{row.orders}</td><td className="tabular-nums">{formatOre(row.ore)}</td><td className="tabular-nums">{formatUsd(row.cents)}</td></tr>
           ))}
@@ -85,7 +112,7 @@ export function BudgetView({ children }: { children?: ReactNode } = {}) {
 
       <Card className="min-w-0">
         <CardHeader title="Ore earned by track" icon="checkmark" />
-        <Table headers={["Track", "Builders", "Hours", "Ore", "USD equivalent"]}>
+        <Table label="Ore earned by track" headers={["Track", "Builders", "Hours", "Ore", "USD equivalent"]}>
           {tracks.map((row) => (
             <tr key={row.track}><td className="font-bold">{row.track}</td><td>{row.builders}</td><td className="tabular-nums">{row.hours.toLocaleString("en-GB")}</td><td className="tabular-nums">{formatOre(row.ore)}</td><td className="tabular-nums">{formatUsd(row.cents)}</td></tr>
           ))}

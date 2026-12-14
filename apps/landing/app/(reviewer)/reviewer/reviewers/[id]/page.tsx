@@ -131,7 +131,7 @@ export default async function ReviewerPage({
   const hasFullQueue = !!admin?.permissions.includes("full_queue");
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6 [&>header]:mb-0">
       <div>
         <ButtonLink href="/reviewers" variant="ghost" size="sm" icon="view-back">
           Reviewers
@@ -147,10 +147,10 @@ export default async function ReviewerPage({
         }
         actions={
           <>
-            {isSuper && <Badge tone="danger">Owner</Badge>}
-            {(hasSecondPass || envGrantsSecondPass) && <Badge tone="success">Final reviewer</Badge>}
-            {admin?.permissions.includes(EDIT_SUBMISSION) && <Badge tone="info">Edits submissions</Badge>}
-            {(hasAiDraft || isSuper) && <Badge tone="info">Prepared draft note</Badge>}
+            {isSuper && <Badge outline>Owner</Badge>}
+            {(hasSecondPass || envGrantsSecondPass) && <Badge outline>Final reviewer</Badge>}
+            {admin?.permissions.includes(EDIT_SUBMISSION) && <Badge outline>Edits submissions</Badge>}
+            {(hasAiDraft || isSuper) && <Badge outline>Prepared draft note</Badge>}
           </>
         }
       />
@@ -159,7 +159,7 @@ export default async function ReviewerPage({
 
       <StatGrid>
         <Stat label="Reviews all-time" value={s.reviews} />
-        <Stat label="Final approvals" value={s.approved} tone="success" />
+        <Stat label="Final approvals" value={s.approved} />
         <Stat label="First passes" value={s.firstPass} />
         <Stat label="Needs changes" value={s.needsChanges} />
         <Stat label="Hours credited" value={Math.round(s.hoursApproved * 10) / 10} />
@@ -173,7 +173,7 @@ export default async function ReviewerPage({
         />
       </StatGrid>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
         <Card padding="flush">
           <CardHeader
             title={audits.length === 100 ? "Review history (last 100)" : "Review history"}
@@ -270,12 +270,14 @@ export default async function ReviewerPage({
                   <input type="hidden" name="name" value={display} />
                   <input type="hidden" name="scope" value={scope.key} />
                   <ActionButton
-                    variant={queueScope === scope.key ? "primary" : "outline"}
+                    variant="outline"
                     size="sm"
+                    icon={queueScope === scope.key ? "checkmark" : undefined}
                     pendingLabel="Saving..."
                     disabled={queueScope === scope.key}
                   >
                     {scope.label}
+                    {queueScope === scope.key && <span className="sr-only"> (current)</span>}
                   </ActionButton>
                 </form>
               ))}
@@ -301,7 +303,7 @@ export default async function ReviewerPage({
                       Remove final reviewer
                     </ActionButton>
                   ) : (
-                    <ActionButton variant="success" size="sm" pendingLabel="Saving...">
+                    <ActionButton variant="outline" size="sm" pendingLabel="Saving...">
                       Make final reviewer
                     </ActionButton>
                   )}
@@ -370,7 +372,10 @@ export default async function ReviewerPage({
             <CardHeader title="Remove reviewer" icon="member-remove" />
             <form action={removeReviewer} className="flex flex-col gap-3">
               <input type="hidden" name="slackId" value={slackId} />
-              <Field label="Reason" hint="Kept in the team log.">
+              <p className="hc-caption text-sm">
+                Takes {display} off the review team. The change goes in the team log, where an owner can undo it.
+              </p>
+              <Field label="Reason" hint="Required. Kept in the team log.">
                 <Input name="reason" required maxLength={500} />
               </Field>
               <div>

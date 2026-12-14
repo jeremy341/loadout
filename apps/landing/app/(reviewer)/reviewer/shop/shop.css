@@ -1,0 +1,45 @@
+/* Shop, item details and personal items (staff look: .ulpi/design/staff-monochrome.md). Scoped to .sp-page so nothing leaks. */
+
+/* An absolutely positioned screen-reader label inside a scrolling table would otherwise widen the whole page on a phone. */
+.sp-page .hc-table-wrap { position: relative; }
+.sp-page { min-width: 0; max-width: 100%; }
+.sp-page > * { min-width: 0; max-width: 100%; }
+
+/* Tabs scroll sideways on a phone instead of wrapping onto a second line. */
+.sp-page .hc-tabs-wrap { flex-wrap: nowrap; max-width: 100%; }
+
+.sp-thumb {
+  display: grid;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  border: var(--hair) solid var(--border);
+  border-radius: var(--r-control);
+  background: var(--sunken);
+}
+.sp-thumb-sm { width: 40px; height: 40px; border-radius: var(--r-tile); }
+
+/* One item: tile, words, actions. The edit form is a flat disclosure under a hairline, not a box inside the card. */
+.sp-item-top { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 16px; align-items: start; }
+.sp-item-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.sp-item > .hc-details,
+.sp-add > .hc-details { background: transparent; border: 0; border-radius: 0; }
+.sp-item > .hc-details { margin-top: 12px; border-top: var(--hair) solid var(--border); }
+.sp-item > .hc-details > summary,
+.sp-add > .hc-details > summary { padding-inline: 0; min-height: 40px; }
+.sp-add { padding-block: var(--s-1); }
+.sp-add > .hc-details + .hc-details { border-top: var(--hair) solid var(--border); }
+.sp-add > .hc-details[open] > .hc-details-body { padding: 4px 0 16px; }
+
+/* A hidden item is dashed, not dimmed: dimming would drop its words under the contrast floor. */
+.sp-item-hidden { border-style: dashed; border-color: var(--border-strong); box-shadow: none; }
+
+@media (max-width: 640px) {
+  .sp-item-top { grid-template-columns: 40px minmax(0, 1fr); gap: 12px; }
+  .sp-item-top .sp-thumb { width: 40px; height: 40px; border-radius: var(--r-tile); }
+  .sp-item-actions { grid-column: 1 / -1; }
+}
+.sp-detail-top { grid-template-columns: 48px minmax(0, 1fr); }
+.sp-personal .hc-table td:first-child { min-width: 16rem; }
+.sp-personal .hc-table td:not(:first-child) { white-space: nowrap; }

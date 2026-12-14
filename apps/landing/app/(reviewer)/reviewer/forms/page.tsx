@@ -73,7 +73,7 @@ function SubmissionCard({
         <input type="hidden" name="id" value={s.id} />
         <Textarea name="note" placeholder="Optional note, kept with the decision (nothing is sent)..." rows={2} />
         <div className="flex flex-wrap gap-2">
-          <ActionButton name="decision" value="accepted" size="sm" variant="success" icon="checkmark" pendingLabel="Accepting...">
+          <ActionButton name="decision" value="accepted" size="sm" variant="outline" icon="checkmark" pendingLabel="Accepting...">
             Accept
           </ActionButton>
           <ActionButton name="decision" value="rejected" size="sm" variant="danger" pendingLabel="Rejecting...">
@@ -126,8 +126,9 @@ export default async function FormsPage() {
         description="Decisions and notes on builder submissions are saved. Decisions on development sample submissions reset with the server. Nothing is sent to submitters."
       />
 
+      {/* The settings are edited rarely and are long; the submissions below are the daily work. Closed by default, one click to edit. */}
+      <Details summary={`Form settings (${configs.length} form${configs.length === 1 ? "" : "s"})`}>
       <section className="flex flex-col gap-3">
-        <h2 className="hc-eyebrow">Form settings</h2>
         {configs.map((c) => (
           <FormEditor key={c.form_key} config={c} />
         ))}
@@ -147,6 +148,7 @@ export default async function FormsPage() {
           </form>
         </Card>
       </section>
+      </Details>
 
       <Submissions submissions={submissions} labels={questionLabelsByForm} />
     </div>

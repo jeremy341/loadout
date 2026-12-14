@@ -7,8 +7,9 @@ import { ActionButton, Badge, Button, Callout, Card, Code, Field, Input, Muted, 
 import type { FormConfigRow, FormQuestion } from "@/reviewer-dash/lib/db";
 
 const idle: FormState = { status: "idle" };
-const invalidStyle = { borderColor: "var(--hc-red)" } as const;
-const errorStyle = { color: "var(--hc-red-ink)" } as const;
+// A field in error gets a doubled ink border, and its message is semibold ink: the word says what is wrong, the weight says it matters.
+const invalidStyle = { borderColor: "var(--text)", boxShadow: "inset 0 0 0 1px var(--text)" } as const;
+const errorStyle = { color: "var(--text)", fontWeight: "var(--w-strong)" } as const;
 
 type RowErrors = { key?: string; label?: string; duplicate?: boolean };
 

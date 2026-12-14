@@ -261,3 +261,7 @@ reviewer-dash/lib/safeUrl.ts
 reviewer-dash/lib/auditTarget.ts
 reviewer-dash/lib/eligibility/engine.ts
 reviewer-dash/lib/hours.ts
+
+# Tombstones: removed on purpose in the 14 Dec 2026 cleanup (no importer). The lines stop a re-run from recreating them.
+reviewer-dash/lib/reviewReward.ts
+reviewer-dash/lib/reviewReward.test.ts

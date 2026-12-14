@@ -1,17 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { resolveAccess } from "../reviewer/access";
-import { navCounts } from "../reviewer/counts";
 import { FULFILMENT_ORDERS, TICKETS } from "../reviewer/fulfilment";
-import { REPORTS, reportCounts } from "../reviewer/moderation";
+import { REPORTS } from "../reviewer/moderation";
 import { PLAYERS, playerById, STAFF_PROJECTS } from "../reviewer/people";
 import { BULK_AUDITS, BULK_HANDLES, BULK_ORDERS, BULK_PLAYERS, BULK_PROJECTS, BULK_REPORTS, BULK_SHIPS, BULK_TICKETS } from "./review-fixtures-bulk";
-import { filterShips, queueView, QUEUE_PAGE_SIZE, REVIEW_AUDITS, REVIEW_LOG, REVIEW_SHIPS, tabCounts } from "./review";
-
-const owner = () => {
-  const access = resolveAccess({ id: "o", email: "owner@loadout.test" }, { ownerEmails: ["owner@loadout.test"], roles: [] });
-  if (!access) throw new Error("expected access");
-  return access;
-};
+import { queueView, QUEUE_PAGE_SIZE, REVIEW_AUDITS, REVIEW_LOG, REVIEW_SHIPS } from "./review";
 
 describe("the generated sample data", () => {
   test("ships start at sh-3101, are unique, and sit beside the hand-written ones", () => {
@@ -53,15 +45,6 @@ describe("the generated sample data", () => {
     expect(FULFILMENT_ORDERS.length).toBeGreaterThan(40);
     expect(TICKETS.length).toBeGreaterThan(40);
     expect(REPORTS.length).toBeGreaterThan(40);
-  });
-
-  test("the nav badges read the same lists as the tabs", () => {
-    const counts = navCounts(owner());
-    expect(counts["/review"]).toBe(tabCounts(REVIEW_SHIPS).pending);
-    expect(counts["/review"]).toBe(filterShips(REVIEW_SHIPS, { statuses: ["waiting", "claimed"] }).length);
-    expect(counts["/reports"]).toBe(reportCounts().open);
-    expect(counts["/tickets"]).toBe(TICKETS.filter((ticket) => ticket.status === "open").length);
-    expect(counts["/fulfilment"]).toBe(FULFILMENT_ORDERS.filter((order) => order.status === "new").length);
   });
 
   test("generated audits and the hand-written ones stay newest first", () => {

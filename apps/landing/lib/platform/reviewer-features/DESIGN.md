@@ -1,11 +1,11 @@
 # Reviewer features: rules and table shapes
 
-Status: pure rules are built and tested (`bun test lib/platform/reviewer-features`). The schema has two of the shapes
+Status: the pure rule modules this note describes (`macros.ts`, `claim.ts`, `queue.ts` and the rest of this folder) were removed in the 14 Dec 2026 cleanup because nothing imported them. They stay in git history (last present at commit `30b4da33`). This note is kept as the written reviewer-tools plan; the tables below describe what the modules did. The schema has two of the shapes
 below, `BanProposal` and `AgeException`, added by the migrations `20261118210000_backend_foundations` and
 `20261118230000_moderation_and_event_columns` (in `apps/landing/prisma/`). The other shapes below are proposals for the
-platform owner to approve before any migration. Each rule module lists its API in its header.
+platform owner to approve before any migration.
 
-## What is built (pure, no database)
+## What was built (pure, no database; since removed, see the status line)
 
 | Roadmap item | Module | Notes |
 | --- | --- | --- |

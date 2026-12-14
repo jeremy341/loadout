@@ -80,7 +80,7 @@ Callouts: danger has a 2px solid ink border; warning has a dashed border; info a
 
 ## Components and classes
 
-The primitives are the existing `hc-*` classes (see the generated list in the report). New in phase 1: `hc-problem`, `hc-strike`, `hc-dot[data-state]`, `hc-skeleton`, `hc-spinner`, `hc-btn[aria-busy]` loading state, `hc-btn-secondary` (alias of outline), `hc-surface-sunken`, `hc-nav-link[aria-current]`/`[data-active]` as the selected row (quiet fill, medium weight, edge bar; never a black slab).
+The primitives are the existing `hc-*` classes (see the generated list in the report). New in phase 1: `hc-problem`, `hc-strike`, `hc-dot[data-state]`, `hc-skeleton`, `hc-spinner`, `hc-btn[aria-busy]` loading state, `hc-btn-secondary` (alias of outline), `hc-rv-floating` (glass look for any new floating panel), `hc-nav-link[aria-current]`/`[data-active]` as the selected row (quiet fill, medium weight, edge bar; never a black slab).
 
 Selected is its own token (`--surface-active`) and never `--primary`. Solid ink is reserved for the one primary button, the danger badge and tooltips.
 

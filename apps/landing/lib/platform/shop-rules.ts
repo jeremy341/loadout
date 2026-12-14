@@ -12,10 +12,9 @@
 //   canCommit(check) / canRemoveFulfiller(n)  fulfilment rules
 //   datesFromEvents(events) / orderRowFromDb  the order rows the Orders pages read
 //   shopItemFromRow(row, base)                a ShopItem row merged with its static catalog entry (photo, need, credit)
-//   fulfilmentStage(status, claimed)          LOADOUT stage (New, Claimed, Packed, Shipped, Delivered, Cancelled); PIXL_STAGE_KEY maps to Pixl's keys
 //   isFlaggedFromEvents(events)               over-budget flag: the newest flag event decides
 //   checkStaffCancel / checkFlaggable         which statuses staff can cancel or flag
-//   checkGrantRef / checkShipmentEdit         grant reference; shipment edits that never clear a field
+//   checkShipmentEdit                         shipment edits that never clear a field
 //   fulfilmentPayoutOre({ items, grant })     2 Ore per item shipped, 1 Ore per grant (settled at ship in orders-data.ts)
 
 import { formatOre, dayKey } from "./ledger";
@@ -279,10 +278,10 @@ export function canCommit(check: CommitCheck): Verdict {
   return { ok: true };
 }
 
-// Removing a fulfiller would cascade-delete their commitments, so it is refused while any exist.
-export function canRemoveFulfiller(commitments: number): Verdict {
-  if (commitments > 0) {
-    return { ok: false, message: "This fulfiller has worked on orders. Their history is kept, so they cannot be removed yet." };
+// A fulfiller still holding open claims cannot be removed: an owner takes those orders over (or they finish them) first.
+export function canRemoveFulfiller(openClaims: number): Verdict {
+  if (openClaims > 0) {
+    return { ok: false, message: `Take over or finish their ${openClaims} open order${openClaims === 1 ? "" : "s"} first.` };
   }
   return { ok: true };
 }
@@ -361,51 +360,11 @@ export function orderRowFromDb(row: OrderDbRow): OrderRow {
   };
 }
 
-// ---- Staff stages, flags, grants, payouts, edits ----
-// Pixl's stored order keys map onto LOADOUT's stage names here, so every reviewer page reads one mapping. "claimed" is not a database
-// status: it is a placed order with an open fulfiller claim (FulfillmentCommitment). Flags and the grant reference reuse existing
-// columns and rows (see orders-data.ts); none of them needs a new column for the staging build.
+// ---- Staff flags, grants, payouts, edits ----
+// The desk's stage names are in fulfilment-desk.ts. Flags and older grant references reuse existing columns and rows (see orders-data.ts).
 
 export const OWN_ORDER_MESSAGE = "You cannot perform this action on your own order.";
 export const CHANGED_MESSAGE = "The order changed while you were looking. Reload and try again.";
-
-export const FULFILMENT_STAGE_LABELS = {
-  new: "New",
-  claimed: "Claimed",
-  packed: "Packed",
-  shipped: "Shipped",
-  delivered: "Delivered",
-  cancelled: "Cancelled",
-} as const;
-export type FulfilmentStage = keyof typeof FULFILMENT_STAGE_LABELS;
-
-// Pixl's stored key for each LOADOUT stage. Packed is Pixl's "credited", Delivered is Pixl's "done", New is "pending".
-export const PIXL_STAGE_KEY: Record<FulfilmentStage, string> = {
-  new: "pending",
-  claimed: "claimed",
-  packed: "credited",
-  shipped: "shipped",
-  delivered: "done",
-  cancelled: "cancelled",
-};
-
-// The LOADOUT stage of an order. Null for a status the database should never hold.
-export function fulfilmentStage(status: string, claimed: boolean): FulfilmentStage | null {
-  switch (status) {
-    case "placed":
-      return claimed ? "claimed" : "new";
-    case "packed":
-      return "packed";
-    case "shipped":
-      return "shipped";
-    case "delivered":
-      return "delivered";
-    case "cancelled":
-      return "cancelled";
-    default:
-      return null;
-  }
-}
 
 // A flag is an order status event with one of these statuses. The newest flag event decides whether the order is flagged.
 export const FLAG_STATUS = "flagged";
@@ -432,20 +391,13 @@ export function checkFlaggable(status: string): Verdict {
   return { ok: false, message: `Only a placed or packed order can be flagged. This one is ${status}.` };
 }
 
-// A grant has no parcel. Its reference goes in the tracking field, with the carrier set to GRANT_CARRIER, so the buyer reads it the
-// same way as a tracking number.
+// A grant has no parcel. Older grant orders keep the reference in the tracking field, with the carrier set to GRANT_CARRIER, so the
+// buyer reads it the same way as a tracking number. The desk no longer sends new grants.
 export const GRANT_CARRIER = "Grant";
 
-export function checkGrantRef(raw: unknown): { ok: true; value: string } | { ok: false; message: string } {
-  const text = typeof raw === "string" ? raw.trim() : "";
-  if (text === "") return { ok: false, message: "Enter the grant reference before sending the grant." };
-  if (text.length > ORDER_TRACKING_MAX) return { ok: false, message: `The grant reference is at most ${ORDER_TRACKING_MAX} characters.` };
-  return { ok: true, value: text };
-}
-
 // Fulfiller payouts, settled when the order ships: 2 Ore per item, and 1 Ore per grant (owner, 22 Nov 2026).
-export const FULFILMENT_PAYOUT_ORE_PER_ITEM = 2;
-export const FULFILMENT_PAYOUT_ORE_PER_GRANT = 1;
+const FULFILMENT_PAYOUT_ORE_PER_ITEM = 2;
+const FULFILMENT_PAYOUT_ORE_PER_GRANT = 1;
 
 export function itemCountOf(lines: readonly { quantity: number }[]): number {
   return lines.reduce((sum, line) => sum + Math.max(0, Math.trunc(line.quantity)), 0);

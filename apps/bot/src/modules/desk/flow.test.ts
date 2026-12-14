@@ -5,12 +5,16 @@ import type { SlackWeb } from "../../slack/app";
 import type { Ctx } from "../../types";
 
 // A desk flow over fakes: the Slack side accepts everything, and the answer function is the one a test supplies.
-function flowWith(ctx: ReturnType<typeof fakeCtx>, answer: Ctx["answer"], sent: unknown[] = []) {
+function flowWith(ctx: ReturnType<typeof fakeCtx>, answer: Ctx["answer"], sent: unknown[] = [], opts: { updateFails?: boolean } = {}) {
   const web = {
     unreact: async () => ({ ok: true, value: null }),
     say: async () => ({ ts: "1700.2" }),
     post: async (args: unknown) => { sent.push(args); return { ok: true, value: { ts: "1700.2" } }; },
-    update: async (args: unknown) => { sent.push(args); return { ok: true, value: { ts: "1700.2" } }; }, ephemeral: async () => ({ ok: true, value: null }),
+    update: async (args: unknown) => {
+      if (opts.updateFails) return { ok: false, code: "message_not_found", final: false };
+      sent.push(args);
+      return { ok: true, value: { ts: "1700.2" } };
+    }, ephemeral: async () => ({ ok: true, value: null }),
     dm: async () => ({ ok: true }), remove: async () => ({ ok: true, value: null }),
     openModal: async () => ({ ok: true, value: null }), react: async () => ({ ok: true, value: null }),
   } as unknown as SlackWeb;
@@ -55,5 +59,16 @@ describe("desk model asker", () => {
     expect(lookups).toBe(0);
     expect(sent.length).toBeGreaterThan(0);
     expect(JSON.stringify(sent)).not.toContain("/reviewer/tickets");
+  });
+
+  test("when the placeholder cannot be edited, the reply with its Resolve button is posted in the thread instead", async () => {
+    const ctx = fakeCtx();
+    const sent: unknown[] = [];
+    const flow = flowWith(ctx, async () => null, sent, { updateFails: true });
+    await flow.handleQuestion({ channel: CHANNEL, ts: "1700.1", user: MEMBER_ID, text: "How do I flash the firmware?" });
+    const posted = sent as { channel: string; threadTs?: string; blocks?: unknown }[];
+    expect(posted).toHaveLength(1);
+    expect(posted[0]).toMatchObject({ channel: CHANNEL, threadTs: "1700.1" });
+    expect(JSON.stringify(posted[0]?.blocks)).toContain("desk_resolve");
   });
 });

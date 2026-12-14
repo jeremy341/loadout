@@ -74,10 +74,15 @@ function replyFor(d: DeskDeps, docs: Docs, ticketId: string): Reply {
 }
 
 // Edits the placeholder in place. If it never got posted, the reply goes in the thread instead.
+// If the edit fails, the reply is posted in the thread so the answer and the Resolve button are not lost. Should the edit have landed
+// after all, the thread shows the reply twice, which is less harmful than none.
 async function showReply(d: DeskDeps, m: Incoming, placeholderTs: string | undefined, reply: Reply): Promise<void> {
-  const result = placeholderTs
-    ? await d.web.update({ channel: m.channel, ts: placeholderTs, text: reply.text, blocks: reply.blocks })
-    : await d.web.post({ channel: m.channel, threadTs: m.ts, text: reply.text, blocks: reply.blocks });
+  if (placeholderTs) {
+    const edited = await d.web.update({ channel: m.channel, ts: placeholderTs, text: reply.text, blocks: reply.blocks });
+    if (edited.ok) return;
+    d.log.warn("reply_edit_failed", { code: edited.code });
+  }
+  const result = await d.web.post({ channel: m.channel, threadTs: m.ts, text: reply.text, blocks: reply.blocks });
   if (!result.ok) d.log.warn("reply_failed", { code: result.code });
 }
 

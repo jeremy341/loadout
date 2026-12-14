@@ -1707,6 +1707,14 @@ html:has(.admin-shell)::-webkit-scrollbar-corner,
   font-size: calc(16px * var(--reviewer-reading-scale, 1));
 }
 
+/* The palette's own field has no box ring; focus shows as a 2px ink bar under the row (3:1 against the panel, see the focus rule). */
+.admin-shell .hc-search-input input:focus-visible {
+  outline: none;
+}
+.hc-search-input:focus-within {
+  box-shadow: inset 0 -2px 0 var(--text);
+}
+
 .hc-search-input input::placeholder {
   color: var(--placeholder);
 }
@@ -1945,6 +1953,10 @@ html[data-density="compact"] .hc-main {
   border-radius: 3px;
   background: var(--p-text);
   opacity: 0.35;
+}
+
+.hc-setting-row:first-child {
+  border-top: 0;
 }
 
 .hc-setting-row {

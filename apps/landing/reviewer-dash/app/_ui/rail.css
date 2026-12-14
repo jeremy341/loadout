@@ -25,6 +25,10 @@
 .rv-topbar-inner {
   min-height: 56px;
 }
+/* The wordmark link gets a rounded focus ring like every other control. */
+.rv-topbar-inner > a {
+  border-radius: var(--r-control);
+}
 @media (min-width: 761px) {
   .rv-topbar-inner {
     flex-wrap: nowrap;

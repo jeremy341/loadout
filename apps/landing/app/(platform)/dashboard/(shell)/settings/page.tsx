@@ -7,6 +7,7 @@ import { PrivacySection } from "@/app/_components/platform/PrivacySection";
 import { API_SCOPES, MAX_ACTIVE_KEYS } from "@/lib/platform/api-keys";
 import { listApiKeys } from "@/lib/platform/api-keys-data";
 import { db } from "@/lib/platform/db";
+import { erasureGraceDays, erasureJobEnabled } from "@/lib/platform/privacy";
 import { erasureStatus } from "@/lib/platform/privacy-data";
 import { eligibilityFor } from "@/lib/platform/eligibility-gate";
 import { eligibilityMessage } from "@/lib/platform/eligibility";
@@ -121,7 +122,13 @@ async function PrivacyTab({ viewerId }: { viewerId: string }) {
   return (
     <section aria-labelledby="privacy-heading">
       <h2 id="privacy-heading" className="pf-z-heading">Privacy and data</h2>
-      <PrivacySection statsVisible={person?.statsVisible ?? false} handle={profile?.handle ?? ""} scheduledFor={erasure ? date(erasure.scheduledFor) : null} />
+      <PrivacySection
+        statsVisible={person?.statsVisible ?? false}
+        handle={profile?.handle ?? ""}
+        scheduledFor={erasure ? date(erasure.scheduledFor) : null}
+        graceDays={erasureGraceDays()}
+        deletionRuns={erasureJobEnabled()}
+      />
     </section>
   );
 }

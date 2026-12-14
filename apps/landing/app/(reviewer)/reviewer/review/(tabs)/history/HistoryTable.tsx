@@ -65,8 +65,8 @@ function HistoryRow({ row, ids }: { row: ReviewAuditRow; ids: Map<string, string
   return (
     <tr className="align-top">
       <td>
-        <TextLink href={`/projects/${row.project_id}`} className="font-bold">{row.project_name}</TextLink>
-        <div className="hc-caption text-xs">by <TextLink href={`/players/${row.user_id}`}>{row.player_name}</TextLink></div>
+        <TextLink href={`/projects/${row.project_id}`} className="inline-flex min-h-6 items-center font-bold">{row.project_name}</TextLink>
+        <div className="hc-caption text-xs">by <TextLink href={`/players/${row.user_id}`} className="inline-flex min-h-6 items-center">{row.player_name}</TextLink></div>
       </td>
       <td><Badge tone={badge.tone}>{badge.label}</Badge></td>
       <td data-label="Reviewer"><ReviewerCell row={row} ids={ids} /></td>

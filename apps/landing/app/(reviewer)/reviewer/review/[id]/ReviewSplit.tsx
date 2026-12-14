@@ -2,7 +2,7 @@
 
 import { useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { saveReviewPanelWidth } from "@/reviewer-dash/app/actions";
-import { DEFAULT_STAFF_SETTINGS, clampReviewPanelWidth } from "@/reviewer-dash/lib/staffSettings";
+import { DEFAULT_STAFF_SETTINGS, REVIEW_PANEL_MAX, REVIEW_PANEL_MIN, clampReviewPanelWidth } from "@/reviewer-dash/lib/staffSettings";
 
 // The review page's two columns with a draggable divider. Dragging it left
 // widens the verdict panel and narrows the project side. The width is saved
@@ -35,6 +35,9 @@ export function ReviewSplit({ initialWidth, children }: { initialWidth: number; 
       <div
         role="separator"
         aria-orientation="vertical"
+        aria-valuenow={width}
+        aria-valuemin={REVIEW_PANEL_MIN}
+        aria-valuemax={REVIEW_PANEL_MAX}
         aria-label="Resize the review panel"
         title="Drag to resize. Double-click to reset."
         tabIndex={0}

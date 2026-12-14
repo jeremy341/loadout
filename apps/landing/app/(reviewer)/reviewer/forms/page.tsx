@@ -1,3 +1,4 @@
+import "@/reviewer-dash/app/_ui/stacked-table.css";
 import { Suspense, cache } from "react";
 import { requirePage } from "@/reviewer-dash/lib/guard";
 import { listFormSubmissions, listFormConfigs, type FormSubmissionRow } from "@/reviewer-dash/lib/db";
@@ -227,6 +228,7 @@ function Submissions({
       {accepted.length > 0 && (
         <Card padding="flush">
           <CardHeader title="Accepted, to follow up later" icon="checkmark" count={accepted.length} />
+          <div className="stk">
           <Table headers={["Submitter", "Form", "Decided"]}>
             {accepted.map((s) => (
               <tr key={s.id}>
@@ -260,12 +262,14 @@ function Submissions({
               </tr>
             ))}
           </Table>
+          </div>
         </Card>
       )}
 
       {rejected.length > 0 && (
         <Card padding="flush">
           <CardHeader title="Rejected" icon="view-close" count={rejected.length} />
+          <div className="stk">
           <Table headers={["Submitter", "Form", "Decided"]}>
             {rejected.map((s) => (
               <tr key={s.id}>
@@ -288,6 +292,7 @@ function Submissions({
               </tr>
             ))}
           </Table>
+          </div>
         </Card>
       )}
     </>

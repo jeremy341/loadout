@@ -1,3 +1,4 @@
+import "@/reviewer-dash/app/_ui/stacked-table.css";
 import { ReviewSettingsHeader } from "../ReviewSettingsHeader";
 import { requirePage } from "@/reviewer-dash/lib/guard";
 import { ERASURE_SAMPLE_HANDLE, erasurePlan } from "@/lib/reviewer/desk/records-erasure";
@@ -27,15 +28,17 @@ export default async function ReviewErasurePage() {
       <DataNote kind="sample">This erasure plan is a preview. No account data is removed.</DataNote>
       <Card padding="flush">
         <CardHeader title={`What removing @${ERASURE_SAMPLE_HANDLE} takes away`} icon="private" count={plan.length} />
+        <div className="stk">
         <Table headers={["Area", "What", "Result"]}>
           {plan.map((item) => (
             <tr key={item.id} className="align-top">
               <td className="whitespace-nowrap font-bold">{item.area}</td>
-              <td className="max-w-lg whitespace-normal">{item.detail}</td>
+              <td className="max-w-lg whitespace-normal" data-wide>{item.detail}</td>
               <td><Badge tone={item.action === "removed" ? "danger" : "neutral"}>{item.action}</Badge></td>
             </tr>
           ))}
         </Table>
+        </div>
       </Card>
       <Card>
         <CardHeader title="Confirm" icon="important" />

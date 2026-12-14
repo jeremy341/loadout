@@ -125,6 +125,7 @@ export default async function ReviewStatsPage({
         <div
           className="mb-3 h-2 w-full overflow-hidden rounded-full bg-[var(--sunken)] shadow-[inset_0_0_0_1px_var(--border-strong)]"
           role="progressbar"
+          aria-label={`Reviews this week, of ${WEEKLY_REVIEW_MINIMUM} needed`}
           aria-valuenow={myWeekPct}
           aria-valuemin={0}
           aria-valuemax={100}

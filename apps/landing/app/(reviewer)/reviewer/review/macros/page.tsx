@@ -1,3 +1,4 @@
+import "@/reviewer-dash/app/_ui/stacked-table.css";
 import Link from "next/link";
 import { ReviewSettingsHeader } from "../ReviewSettingsHeader";
 import { requirePage } from "@/reviewer-dash/lib/guard";
@@ -17,6 +18,7 @@ export default async function ReviewMacrosPage() {
       />
       <Card padding="flush">
         <CardHeader title="Built-in macros" icon="docs" count={REVIEW_MACROS.length} />
+        <div className="stk">
         <Table headers={["Trigger", "Name", "Text"]}>
           {REVIEW_MACROS.map((macro) => (
             <tr key={macro.trigger} className="align-top">
@@ -24,12 +26,13 @@ export default async function ReviewMacrosPage() {
                 <Mono>{macro.trigger}</Mono>
               </td>
               <td className="whitespace-nowrap font-bold">{macro.label}</td>
-              <td className="max-w-xl whitespace-normal">
+              <td className="max-w-xl whitespace-normal" data-wide>
                 <span className="whitespace-pre-wrap break-words text-sm">{macro.text}</span>
               </td>
             </tr>
           ))}
         </Table>
+        </div>
         <p className="hc-caption px-4 py-3 text-sm">
           <Mono>{"{track}"}</Mono> in a macro becomes the ship&apos;s one track. Reviewers add their own macros in{" "}
           <Link href="/settings#review" className="hc-link">

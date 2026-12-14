@@ -138,7 +138,7 @@ const initialState = (): State => ({
   ticket: [{ id: "ticket-1", channelId: "C0123456789", messageTs: "1712345.000", authorSlackId: "U0123456789", authorPersonId: "person-1", title: "private title", text: "private ticket", status: "open", claimedBy: null, closedBy: null }],
   ticketMessage: [{ id: "message-1", ticketId: "ticket-1", slackTs: "1712346.000", authorKind: "person", authorSlackId: "U0123456789", text: "private message" }],
   ledgerEntry: [{ id: "ledger-1", personId: "person-1", amountOre: 45, status: "confirmed", kind: "credit", reason: "private reason", projectId: "project-1" }],
-  shopOrder: [{ id: "order-1", personId: "person-1", number: "ORD-1", region: "private region", trackingNumber: "private tracking", carrier: "private carrier", supplier: "private supplier", shippedById: "person-1" }],
+  shopOrder: [{ id: "order-1", personId: "person-1", number: "ORD-1", region: "private region", shipTo: "sealed address", trackingNumber: "private tracking", carrier: "private carrier", supplier: "private supplier", shippedById: "person-1" }],
   rateLimitHit: [
     { key: "export:person-1:day", windowStart: NOW, count: 1 },
     { key: "api-key:key-1:minute", windowStart: NOW, count: 2 },
@@ -218,7 +218,7 @@ describe("completeErasureRequest", () => {
     expect(fake.state.ledgerEntry).toHaveLength(1);
     expect(fake.state.ledgerEntry[0]).toMatchObject({ personId: "person-1", amountOre: 45, status: "confirmed", reason: "Account erased", projectId: null });
     expect(fake.state.shopOrder).toHaveLength(1);
-    expect(fake.state.shopOrder[0]).toMatchObject({ personId: "person-1", number: "ORD-1", region: null, trackingNumber: null, carrier: null, supplier: null, shippedById: null });
+    expect(fake.state.shopOrder[0]).toMatchObject({ personId: "person-1", number: "ORD-1", region: null, shipTo: null, trackingNumber: null, carrier: null, supplier: null, shippedById: null });
     expect(fake.state.customOrder).toEqual([{
       id: "custom-order-1", personId: "person-1", itemName: null, supplierUrl: null, specifications: null,
       technicalUse: null, projectUrl: null, country: null, status: "accepted",

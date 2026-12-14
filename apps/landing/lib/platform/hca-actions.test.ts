@@ -225,6 +225,7 @@ const identity = (overrides: Partial<HcaIdentity> = {}): HcaIdentity => ({
   displayName: "A",
   verificationStatus: null,
   slackId: null,
+  shipTo: null,
   ...overrides,
 });
 

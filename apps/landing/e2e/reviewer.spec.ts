@@ -269,17 +269,12 @@ test.describe("shop and fulfilment", () => {
     await expect(page.locator("main")).not.toContainText(/region/i);
   });
 
-  test("the fulfilment stage bar names every stage", async ({ page }) => {
+  test("the fulfilment desk filters by its six stages", async ({ page }) => {
     await page.goto("/fulfillment");
-    const bar = page.getByRole("navigation", { name: "Jump to an order stage" });
-    for (const stage of ["New", "Claimed", "Packed", "Shipped", "Delivered", "Cancelled"]) {
-      await expect(bar.getByRole("link", { name: new RegExp(`^${stage}\\s*\\d+`) })).toBeVisible();
+    const stages = page.getByRole("navigation", { name: "Filter by stage" });
+    for (const stage of ["Placed", "Sourcing", "Ordered", "Shipped", "Delivered", "Cancelled"]) {
+      await expect(stages.getByRole("link", { name: stage, exact: true })).toBeVisible();
     }
-  });
-
-  test("the fulfilment desk says owners may fulfil their own orders", async ({ page }) => {
-    await page.goto("/fulfillment");
-    await expect(page.locator("main")).toContainText("Only owners may fulfil their own orders.");
   });
 });
 

@@ -12,16 +12,20 @@ import {
 } from "@/lib/reviewer/budget";
 import { config } from "@/reviewer-dash/app/_generated/config";
 import { Callout, Card, CardHeader, EmptyRow, PageHeader, Stat, StatGrid, Table } from "@/reviewer-dash/app/_ui/ui";
+import type { ReactNode } from "react";
 import { BudgetCharts } from "./BudgetCharts";
+import "./budget.css";
 
-export function BudgetView() {
+// children: a note shown directly under the page header (the sample-data note), so the title stays first on the page.
+export function BudgetView({ children }: { children?: ReactNode } = {}) {
   const owed = reserves();
   const months = ordersByMonth();
   const tracks = oreByTrack();
 
   return (
-    <div className="flex min-w-0 flex-col gap-6 [&>*]:min-w-0">
+    <div className="bud-page flex min-w-0 flex-col gap-6 [&>*]:min-w-0">
       <PageHeader title="Budget" description="The platform budget for the run, the Ore builders hold, and what open orders will cost. Dollar amounts are USD planning figures." />
+      {children}
       <p className="hc-caption text-sm">{BUDGET_SAMPLE_NOTE}</p>
 
       <StatGrid>

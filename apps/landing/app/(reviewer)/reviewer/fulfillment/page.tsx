@@ -53,7 +53,9 @@ function Money({ row }: { row: DeskRow }) {
 function Claimer({ row }: { row: DeskRow }) {
   if (row.kind === "custom") return <span className="hc-muted">n/a</span>;
   if (row.claimedByViewer) return <strong>You</strong>;
-  return row.claimerName ? <span>{row.claimerName}</span> : <span className="hc-muted">Unclaimed</span>;
+  if (row.claimerName) return <span>{row.claimerName}</span>;
+  // A claim closes when the order ships or is cancelled, so only a placed order is waiting for one.
+  return <span className="hc-muted">{row.stage === "placed" ? "Unclaimed" : "No open claim"}</span>;
 }
 
 function StageCell({ row }: { row: DeskRow }) {
@@ -98,12 +100,12 @@ export default async function FulfilmentListPage({ searchParams }: { searchParam
           <Link
             href={deskHref(filters, { mine: !filters.mine })}
             className={buttonClass(filters.mine ? "primary" : "outline", "sm")}
-            aria-pressed={filters.mine}
+            aria-current={filters.mine ? "true" : undefined}
           >
             <Icon glyph="list" size={16} />
             My queue
           </Link>
-          <Link href={deskHref(filters, { flagged: !filters.flagged })} className={buttonClass(filters.flagged ? "primary" : "outline", "sm")} aria-pressed={filters.flagged}>
+          <Link href={deskHref(filters, { flagged: !filters.flagged })} className={buttonClass(filters.flagged ? "primary" : "outline", "sm")} aria-current={filters.flagged ? "true" : undefined}>
             <Icon glyph="important" size={16} />
             Over budget
           </Link>
@@ -153,7 +155,7 @@ export default async function FulfilmentListPage({ searchParams }: { searchParam
         <EmptyState title={emptyTitle(filters)} icon="package" />
       ) : (
         <>
-          <div className="hc-table-wrap fd-table">
+          <div className="hc-table-wrap fd-table" role="region" aria-label="Orders" tabIndex={0}>
             <table className="hc-table">
               <caption className="sr-only">Orders, newest first</caption>
               <thead>

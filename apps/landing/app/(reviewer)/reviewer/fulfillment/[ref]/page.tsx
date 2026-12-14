@@ -75,7 +75,7 @@ async function ShopOrderPage({ number, access }: { number: string; access: Admin
 
           <section className="fd-panel" aria-labelledby="fd-items-title">
             <h2 id="fd-items-title" className="hc-heading text-base">Items</h2>
-            <div className="hc-table-wrap">
+            <div className="hc-table-wrap" role="region" aria-labelledby="fd-items-title" tabIndex={0}>
               <table className="hc-table">
                 <thead>
                   <tr>

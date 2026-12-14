@@ -93,16 +93,31 @@
 }
 
 @media print {
-  body:has(.fd-label) :is(header, nav, aside, footer, .fd-page > :not(.fd-label)) { display: none !important; }
-  body:has(.fd-label) * { visibility: hidden; }
-  body:has(.fd-label) .fd-label,
-  body:has(.fd-label) .fd-label * { visibility: visible; }
+  /* Only the label and the boxes that hold it are laid out: anything else, even hidden, would push the label onto a second page.
+     The holders give up their spacing, so the label is the first and only box and starts the fd-label page. */
+  body:has(.fd-label) *:not(:has(.fd-label), .fd-label, .fd-label *) { display: none !important; }
+  html:has(.fd-label),
+  body:has(.fd-label),
+  body:has(.fd-label) :has(.fd-label) {
+    display: block !important;
+    position: static !important;
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    background: none !important;
+    overflow: visible !important;
+  }
   .fd-label {
     page: fd-label;
     display: flex;
     flex-direction: column;
     width: 105mm;
-    height: 148mm;
+    /* A hair under 148mm, so rounding can never spill onto a second sheet. */
+    height: 147.5mm;
     padding: 9mm 8mm;
     box-sizing: border-box;
     background: Canvas;

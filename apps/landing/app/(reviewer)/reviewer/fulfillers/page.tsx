@@ -46,7 +46,7 @@ export default async function FulfillersPage() {
       {rows.length === 0 ? (
         <EmptyState title="No fulfillers yet." icon="person" />
       ) : (
-        <div className="hc-table-wrap">
+        <div className="hc-table-wrap" role="region" aria-label="Fulfillers" tabIndex={0}>
           <table className="hc-table fd-roster">
             <caption className="sr-only">Fulfillers</caption>
             <thead>

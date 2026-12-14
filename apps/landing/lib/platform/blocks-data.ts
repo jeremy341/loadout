@@ -11,6 +11,7 @@
 //   notBlockedWith(viewerId)             -> Prisma where fragment for a Person relation: spread it into a `person` / `owner` / `author`
 //                                           filter so the row is hidden when either builder has blocked the other.
 //   WriteResult = { ok: true } | { ok: false, message }
+import { cleanHandle } from "./clean-handle";
 import { recordAudit } from "./audit";
 import { BLOCK_REASON, canBlock } from "./blocks";
 import { db } from "./db";
@@ -22,10 +23,6 @@ export type WriteResult = { ok: true } | { ok: false; message: string };
 const writeLimiter = createRateLimiter({ limit: 20, windowMs: 60_000 });
 const SLOW_DOWN: WriteResult = { ok: false, message: "Slow down a little and try again." };
 const NOT_FOUND: WriteResult = { ok: false, message: "That builder was not found." };
-
-function cleanHandle(raw: unknown): string {
-  return typeof raw === "string" ? raw.trim().toLowerCase() : "";
-}
 
 export function notBlockedWith(viewerId: string) {
   return {

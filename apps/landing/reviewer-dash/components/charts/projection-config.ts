@@ -5,6 +5,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
+import { getChildComponentName } from "./chart-child-name";
 import { isChartClipPassthrough } from "./chart-child-passthrough";
 import type { ProjectionPoint } from "./projection-utils";
 import {
@@ -21,13 +22,6 @@ export interface ProjectionLineConfig {
 interface ProjectionLineConfigProps {
   data?: ProjectionPoint[];
   yAxisId?: string | number;
-}
-
-function getChildComponentName(child: ReactElement) {
-  const childType = child.type as { displayName?: string; name?: string };
-  return typeof child.type === "function"
-    ? childType.displayName || childType.name || ""
-    : "";
 }
 
 function isProjectionLineElement(child: ReactElement): boolean {

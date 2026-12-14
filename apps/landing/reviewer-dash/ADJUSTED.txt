@@ -265,3 +265,12 @@ reviewer-dash/lib/hours.ts
 # Tombstones: removed on purpose in the 14 Dec 2026 cleanup (no importer). The lines stop a re-run from recreating them.
 reviewer-dash/lib/reviewReward.ts
 reviewer-dash/lib/reviewReward.test.ts
+
+# Dead static-preview switch removed (no provider ever rendered it); the shell is hand-edited and the context file is a tombstone.
+reviewer-dash/components/charts/time-series-chart-shell.tsx
+reviewer-dash/components/charts/static-chart-preview-context.tsx
+
+# Chart config files that now share getChildComponentName from chart-child-name.ts (cleanup, 14 Dec 2026).
+reviewer-dash/components/charts/band-config.ts
+reviewer-dash/components/charts/projection-config.ts
+reviewer-dash/components/charts/reference-area-config.ts

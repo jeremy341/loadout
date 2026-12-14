@@ -9,6 +9,7 @@
 //   listCollaborators(projectId, viewerId)            -> { handle, status }[]   accepted only, plus pending invites for the owner
 //   listInvitesFor(personId)                          -> InviteRow[]   pending invites for this builder, hiding banned owners and blocks
 //   WriteResult = { ok: true } | { ok: false, message }
+import { cleanHandle } from "./clean-handle";
 import { recordAudit } from "./audit";
 import { lockPairAndCheckBlock, notBlockedWith } from "./blocks-data";
 import { db } from "./db";
@@ -26,10 +27,6 @@ const NOT_FOUND_MESSAGE = "That project was not found.";
 const NOT_BUILDER_MESSAGE = "That builder was not found.";
 const NOT_FOUND: WriteResult = { ok: false, message: NOT_FOUND_MESSAGE };
 const NOT_BUILDER: WriteResult = { ok: false, message: NOT_BUILDER_MESSAGE };
-
-function cleanHandle(raw: unknown): string {
-  return typeof raw === "string" ? raw.trim().toLowerCase() : "";
-}
 
 export async function inviteCollaborator(ownerId: string, projectId: unknown, rawHandle: unknown): Promise<WriteResult> {
   if (!writeLimiter.check(`invite:${ownerId}`).ok) return { ok: false, message: SLOW_DOWN };

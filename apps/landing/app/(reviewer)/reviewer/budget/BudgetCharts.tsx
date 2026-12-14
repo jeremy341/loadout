@@ -52,20 +52,3 @@ export function BudgetCharts({ kind, rows }: { kind: "obligations" | "expenses" 
     </li>)}</ul>
   </div>;
 }
-
-export function RemainingBudget({ cashCents, reservedCents }: { cashCents: number | null; reservedCents: number }) {
-  const [extra, setExtra] = useState("");
-  const valid = extra === "" || (/^\d+(\.\d{0,2})?$/.test(extra) && Number.isFinite(Number(extra)) && Number(extra) <= 1_000_000_000);
-  const remaining = cashCents !== null && valid ? cashCents - reservedCents - Math.round(Number(extra || 0) * 100) : null;
-  return <div>
-    <dl className="space-y-4 text-sm">
-      <div className="flex justify-between gap-4"><dt>Cash in HCB</dt><dd className="font-bold tabular-nums">{cashCents === null ? "Unavailable" : money(cashCents)}</dd></div>
-      <div className="flex justify-between gap-4"><dt>Reward reserves</dt><dd className="tabular-nums">−{money(reservedCents)}</dd></div>
-    </dl>
-    <label className="mt-6 block text-sm font-bold" htmlFor="budget-extra">Additional unpaid costs (USD)</label>
-    <p id="budget-extra-help" className="hc-caption mt-1 text-xs">Optional scenario for a bounty, invoice or shipping cost not in HCB yet. Blank means no extra scenario cost, not that unknown bills are zero.</p>
-    <input id="budget-extra" type="text" inputMode="decimal" placeholder="e.g. 900.00" value={extra} onChange={(event) => setExtra(event.target.value)} aria-invalid={!valid} aria-describedby="budget-extra-help budget-extra-error" className="mt-2 w-full rounded-lg border border-current/25 bg-transparent px-3 py-2 tabular-nums" />
-    <p id="budget-extra-error" className="mt-1 text-sm" role={valid ? undefined : "alert"}>{!valid && "Enter a non-negative USD amount with up to two decimal places."}</p>
-    <div className="mt-6 border-t border-current/15 pt-5" aria-live="polite"><p className="hc-caption text-xs">{extra ? "Remaining after scenario cost" : "Remaining before unknown costs"}</p><p className="mt-1 text-4xl font-bold tabular-nums" style={remaining !== null && remaining < 0 ? { color: "var(--hc-red-ink)" } : undefined}>{remaining === null ? "Unavailable" : money(remaining)}</p></div>
-  </div>;
-}

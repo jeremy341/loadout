@@ -159,6 +159,9 @@ jobs:
       DATABASE_URL: postgresql://loadout:loadout-local@postgres:5432/loadout_dev
       NODE_ENV: development
       LOADOUT_LOCAL_TEST_ACCOUNTS: "true"
+      # The seed scripts accept only loopback hosts unless one is named here (lib/platform/seed-guard.ts).
+      LOADOUT_SEED_ALLOW_HOST: postgres
+      LOADOUT_SEED_DATABASE: loadout_dev
       LOADOUT_E2E_WORKERS: "1"
       # The README gate reads GitHub's API. The workflow token lifts that limit above the shared 60-an-hour anonymous allowance.
       LOADOUT_GITHUB_TOKEN: ${{ github.token }}

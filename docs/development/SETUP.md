@@ -33,6 +33,8 @@ Optional public configuration is documented in `apps/landing/.env.example`; loca
 | LOADOUT_ADMISSION_REQUIRED | Participant-write admission gate. Unset or any value other than true leaves this new gate off in staging; set to true before a real pilot. |
 | LOADOUT_PILOT_COHORT_EMAILS | Optional comma-separated email allow-list used when admission is required. Unset or blank means no cohort allow-list. |
 | LOADOUT_CUSTOM_ORDERS_ENABLED | Off unless exactly `on`. Opens the staged Custom Orders request, review, quote, and acceptance workflow. |
+| LOADOUT_SEED_DATABASE | Required by the seed scripts (`scripts/seed-*.ts`): must repeat the database name in `DATABASE_URL` (`loadout_dev` locally). The seeds also refuse any host other than `localhost`, `127.0.0.1` or `::1`. |
+| LOADOUT_SEED_ALLOW_HOST | Optional single extra database host the seed scripts accept, for a throwaway database only (CI names its `postgres` service). |
 
 The homepage and public Docs settings are existing, not new Docs credentials. Markdown and search need no secret or external search service.
 
@@ -46,7 +48,7 @@ LOADOUT_ADMISSION_REQUIRED is off by default in staging. Before a real participa
 
 ### Hackatime participant link
 
-The participant link stays off unless `HACKATIME_LINK_ENABLED` is exactly `on`. Before enabling it, the owner must get Hackatime's current OAuth contract and supply the client ID and secret, exact registered callback URI, authorization and token endpoints, user-info endpoint, account-ID field path in that response, and approved scopes. These values have no code defaults; the UI remains “not connected” while any required input is missing. Set `HACKATIME_OAUTH_PKCE` to `on` only if Hackatime confirms S256 PKCE support. Keep the existing `LOADOUT_PII_KEY` configured so per-user tokens can be encrypted. During key rotation, set the former key as `LOADOUT_PII_PREVIOUS_KEY`; keep it until each linked account has synced and its token ciphertext has been rewritten with the current key. No provider values belong in this repository.
+The participant link stays off unless `HACKATIME_LINK_ENABLED` is exactly `on`. Before enabling it, the owner must get Hackatime's current OAuth contract and supply the client ID and secret, exact registered callback URI, authorization and token endpoints, user-info endpoint, account-ID field path in that response, and approved scopes. These values have no code defaults; the UI remains “not connected” while any required input is missing. If Hackatime offers a token revocation endpoint (RFC 7009), set it as `HACKATIME_OAUTH_REVOKE_URL`: account erasure revokes the stored grant there after deleting the tokens. Set `HACKATIME_OAUTH_PKCE` to `on` only if Hackatime confirms S256 PKCE support. Keep the existing `LOADOUT_PII_KEY` configured so per-user tokens can be encrypted. During key rotation, set the former key as `LOADOUT_PII_PREVIOUS_KEY`; keep it until each linked account has synced and its token ciphertext has been rewritten with the current key. No provider values belong in this repository.
 
 ## Windows notes
 

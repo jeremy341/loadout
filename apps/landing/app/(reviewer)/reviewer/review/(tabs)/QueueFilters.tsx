@@ -19,7 +19,7 @@ export function QueueFilters({
   return (
     <form action={path} className="flex min-w-0 flex-wrap items-center gap-2">
       {children}
-      <Input type="search" name="q" defaultValue={search} key={search} aria-label="Search ships" placeholder="Ship name or #" className="w-40 max-w-full" />
+      <Input type="search" name="q" defaultValue={search} key={search} aria-label="Search ships" placeholder="Ship name or #" className="min-w-36 flex-1 sm:w-40 sm:flex-none" />
       <NativeSelect name="sort" defaultValue={sort} key={sort} aria-label="Sort by wait">
         <option value="oldest">Longest wait</option>
         <option value="newest">Shortest wait</option>

@@ -114,9 +114,6 @@ export default async function ReviewListPage({
           {errorCopy}
         </Callout>
       )}
-      <div className="flex justify-end">
-        <ButtonLink href="/custom-orders" variant="outline" size="sm">Custom Orders</ButtonLink>
-      </div>
       <div>
         <Card padding="flush">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-[var(--border)] px-4 py-3">
@@ -139,9 +136,10 @@ export default async function ReviewListPage({
                 {types.map((filter) => <option key={filter.id} value={filter.id}>{filter.label} ({filter.count})</option>)}
               </NativeSelect>
             </QueueFilters>
-            <div className="ml-auto flex items-center gap-3">
+            <div className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-2">
               <Muted className="text-sm">{total.toLocaleString()} of {rowsAll.length.toLocaleString()} ships</Muted>
               <LiveReview />
+              <ButtonLink href="/custom-orders" variant="outline" size="sm">Custom Orders</ButtonLink>
             </div>
           </div>
           <ReviewTable makerLinks={access.isOwner}

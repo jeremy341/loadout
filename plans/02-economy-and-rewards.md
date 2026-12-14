@@ -150,6 +150,28 @@ Agreed protections:
 
 Keep the team's written reason short and specific.
 
+## 12.1 A ban freezes Ore
+
+Owner decision, 14 Dec 2026. A ban freezes Ore; it never takes Ore back. This is the rule the code follows (`project-credit-data.ts`, `review-actions.ts`, `moderation-data.ts`, `credited-progress-data.ts`), and the wording public text should use is "frozen", not "taken back".
+
+**A banned person.**
+- Nothing they hold is taken: confirmed Ore stays on their ledger and no ban writes a clawback.
+- Their Ore cannot be spent: shop orders, order changes, Custom Orders and funding requests are refused while the ban holds.
+- Their pending Ore is held: it is neither reversed nor confirmed while they are banned. A reviewer cannot approve a ship that would pay them (their own ship, or a team ship with their share), and a review step that would normally reverse pending Ore (changes requested, a fresh review cycle, back to the queue) leaves theirs in place.
+- Nothing claws back their Ore while they are banned: an unship or an hours correction that would take Ore from them waits.
+- Lifting the ban, or a temporary ban running out, unfreezes everything. Nothing has to be restored, because nothing was moved; their ships can be approved again and their balance can be spent.
+
+**A banned teammate.** Their share is frozen with them. Because a team ship's approval would confirm their share, the whole approval waits until their ban is lifted; the other teammates' pending Ore stays pending meanwhile and is not lost. Reviewers can still ask for changes or ban the project.
+
+**A banned project** (the review desk's confirmed ban, or a confirmed ban proposal, which also bans the person).
+- Confirmed Ore it paid stays with whoever holds it.
+- Its pending Ore stays pending (held), for every teammate. It is not confirmed while the project is banned; there is no project unban yet, so it stays held until the owner decides otherwise.
+- Its approved hours stop counting anywhere: levels, Track XP, shop discounts and requisitions, Custom Order eligibility and hours.
+
+**Other times Ore moves are unchanged.** An unship or a downward hours correction of someone who is not banned still claws back up to their balance, as before. Account erasure still reverses the erased person's pending Ore.
+
+Open for the owner: whether a team ship should instead pay its unbanned teammates and hold only the banned teammate's share (that needs a step that confirms held Ore when a ban is lifted), and what happens to Ore held on a banned project if a project ban is ever reversed.
+
 ---
 
 ---

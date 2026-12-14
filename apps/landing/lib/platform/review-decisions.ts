@@ -40,7 +40,12 @@ export type ShipFacts = {
   // Loaded from ProjectCollaborator: accepted collaborators and pending invites. Self-review is refused against both.
   collaboratorIds: readonly string[];
   pendingInviteIds: readonly string[];
+  // The builder is banned now. A ban freezes their Ore (plans/02-economy-and-rewards.md section 12.1), so the ship cannot be
+  // approved until the ban is lifted.
+  ownerBanned?: boolean;
 };
+
+export const BANNED_BUILDER_MESSAGE = "The builder is banned, so their Ore is frozen. Approve this ship once the ban is lifted; you can still ask for changes or ban the project.";
 
 export type Stage = "queue" | "first-pass" | "second-pass" | "proposed-ban" | "closed";
 
@@ -135,6 +140,9 @@ export function mayGiveVerdict(actor: ReviewActor, ship: ShipFacts, kind: Verdic
   if (ship.heldAt) return deny(HOLD_MESSAGE);
   if (stage === "first-pass" && assignmentLocked(actor, ship, now)) return deny("This project is reserved for the reviewer who requested its changes.");
   if (!holdsClaim(actor, ship, now)) return deny("Start reviewing first, or reclaim this project if your lock expired.");
+  // An approval recommends or confirms Ore for the builder, so it waits while they are banned. The verdict transaction checks every
+  // person it would pay again under their row locks (review-actions.ts); this is the early, readable refusal.
+  if (kind === "approve" && ship.ownerBanned) return deny(BANNED_BUILDER_MESSAGE);
 
   if (stage === "first-pass") {
     return yes({ stage, final: false, proposal: kind === "banned", reroute: false });

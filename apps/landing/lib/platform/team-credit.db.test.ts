@@ -18,7 +18,7 @@ const { ownTrackProjects } = await import("./api-v1/queries-data");
 const { customOrderRequisitionsForPerson } = await import("./custom-orders-data");
 const { requisitionsEarned } = await import("./requisitions");
 const { lockPeople } = await import("./project-credit-data");
-const { decideBanProposal } = await import("./moderation-data");
+const { banPerson: moderationBan, decideBanProposal, liftBans } = await import("./moderation-data");
 const { numericIdFor } = await import("./moderation-rules");
 const { completeErasureRequest } = await import("./privacy-erasure");
 const { seedShopFromStatic } = await import("./shop-data");
@@ -336,7 +336,7 @@ describe.skipIf(!HAS_DB)("team credit against the database", () => {
     expect(await shipTotal([owner, mate], ship.id)).toBe(100);
   });
 
-  test("a confirmed ban proposal racing a first-pass approval releases every teammate's pending Ore (S8)", async () => {
+  test("a confirmed ban proposal racing a first-pass approval holds every teammate's pending Ore (S8)", async () => {
     const owner = await person("owner");
     const mate = await person("mate");
     const proposer = await person("proposer");
@@ -358,8 +358,11 @@ describe.skipIf(!HAS_DB)("team credit against the database", () => {
       }, { timeout: 15_000 });
       expect((await ban!).ok).toBe(true);
       expect((await db().project.findUniqueOrThrow({ where: { id: ship.id }, select: { status: true } })).status).toBe("banned");
-      expect(await pending(owner, ship.id)).toBe(0);
-      expect(await pending(mate, ship.id)).toBe(0);
+      // A ban freezes Ore, it does not take it (owner decision, 14 Dec 2026): the pending rows written by the approval that
+      // committed while the ban waited are held, neither reversed nor confirmed.
+      expect(await pending(owner, ship.id)).toBe(50);
+      expect(await pending(mate, ship.id)).toBe(50);
+      expect(await held(owner, ship.id)).toBe(0);
     } finally {
       await db().ban.deleteMany({ where: { personId: owner } });
       await db().modAction.deleteMany({ where: { personId: owner } });
@@ -503,7 +506,10 @@ describe.skipIf(!HAS_DB)("team credit against the database", () => {
     expect(await customOrderRequisitionsForPerson(owner)).toEqual(requisitionsEarned({ ...ZERO_HOURS, Tools: 5 }));
   });
 
-  test("a confirmed ban keeps Ore already confirmed and releases every teammate's pending Ore", async () => {
+  // Until 14 Dec 2026 this test pinned that a ban kept confirmed Ore but released (reversed) every teammate's pending Ore. The
+  // owner then decided that a ban freezes Ore and takes nothing (plans/02-economy-and-rewards.md section 12.1), so pending Ore is
+  // now held as well: it stays pending, is not confirmed while the project is banned, and the project's hours stop counting.
+  test("a confirmed ban keeps Ore already confirmed, holds every teammate's pending Ore, and the hours stop counting", async () => {
     const { owner, mate, ship } = await approvedTeam(300, 300);
     await db().journalEntry.create({ data: { projectId: ship.id, authorId: mate, title: "More", body: "More work.", hours: 5, reviewAction: "approve-all", keptMinutes: 300 } });
     const now = new Date();
@@ -512,8 +518,96 @@ describe.skipIf(!HAS_DB)("team credit against the database", () => {
     expect(await pending(mate, ship.id)).toBe(50);
     await db().project.update({ where: { id: ship.id }, data: { status: "second-pass", proposedBanBy: reviewerId, claimedBy: reviewerId, claimedAt: now, claimHeartbeatAt: now } });
     expect((await A.reviewVerdict(IDLE, form(ship.seq, { verdict: "ban", note: "Confirmed: the update copies another project." }))).status).toBe("saved");
-    expect(await pending(mate, ship.id)).toBe(0);
+    expect(await pending(mate, ship.id)).toBe(50);
     expect(await held(mate, ship.id)).toBe(50);
     expect(await held(owner, ship.id)).toBe(50);
+    expect((await ownTrackProjects(mate)).filter((row) => row.approvedMinutes > 0)).toEqual([]);
+    expect((await ownTrackProjects(owner)).filter((row) => row.approvedMinutes > 0)).toEqual([]);
+  });
+
+  // ---- A person ban freezes their Ore (owner decision, 14 Dec 2026; plans/02-economy-and-rewards.md section 12.1) ----
+
+  const OWNER_ACCESS = () => ({ personId: reviewerId, isOwner: true, isReviewer: true, canSecondPass: true }) as never;
+  async function banPerson(personId: string): Promise<void> {
+    const banned = await moderationBan({ access: OWNER_ACCESS(), actorId: reviewerId, personId, ownerEmails: [], reason: "Confirmed fraud on another project.", days: null });
+    expect(banned.ok).toBe(true);
+  }
+  async function liftBan(personId: string): Promise<void> {
+    expect((await liftBans({ access: OWNER_ACCESS(), actorId: reviewerId, personId, reason: "Appeal accepted after checking the evidence." })).ok).toBe(true);
+  }
+  async function clearBans(personId: string): Promise<void> {
+    await db().ban.deleteMany({ where: { personId } });
+    await db().modAction.deleteMany({ where: { personId } });
+    await db().person.update({ where: { id: personId }, data: { bannedAt: null, banReason: null } });
+  }
+
+  test("a person ban takes nothing, blocks spending and the final approval, and lifting it unfreezes the Ore", async () => {
+    const owner = await person("frozen");
+    await db().ledgerEntry.create({ data: { personId: owner, amountOre: 200, status: "confirmed", kind: "dev_seed", reason: "Test balance", confirmedAt: new Date() } });
+    const ship = await project(owner, [], [{ authorId: owner, minutes: 600 }]);
+    expect((await approve(ship.seq)).status).toBe("saved");
+    expect(await pending(owner, ship.id)).toBe(100);
+    await toSecondPass(ship.id);
+    try {
+      await banPerson(owner);
+      // Nothing is taken: the confirmed balance and the pending Ore are where they were.
+      expect(await balance(owner)).toBe(200);
+      expect(await pendingAnywhere(owner)).toBe(100);
+      // Frozen: no spending, and the pending Ore is not confirmed while the ban holds.
+      expect(await placeOrder({ personId: owner, lines: [{ itemId: SPEND_ITEM, quantity: 1 }] })).toMatchObject({ ok: false, refusal: { code: "person_unavailable" } });
+      const refused = await approve(ship.seq);
+      expect(refused).toMatchObject({ status: "error", message: expect.stringContaining("banned") });
+      expect(await pending(owner, ship.id)).toBe(100);
+      expect(await held(owner, ship.id)).toBe(0);
+
+      // Lifting the ban unfreezes: the ship can be approved, and the Ore is confirmed and spendable.
+      await liftBan(owner);
+      await toSecondPass(ship.id);
+      expect((await approve(ship.seq)).status).toBe("saved");
+      expect(await pending(owner, ship.id)).toBe(0);
+      expect(await held(owner, ship.id)).toBe(100);
+      expect(await balance(owner)).toBe(300);
+      expect((await placeOrder({ personId: owner, lines: [{ itemId: SPEND_ITEM, quantity: 1 }] })).ok).toBe(true);
+    } finally {
+      await clearBans(owner);
+    }
+  });
+
+  test("a banned teammate's share is frozen with them: the approval waits, and changes requested keep their pending Ore", async () => {
+    const owner = await person("owner");
+    const mate = await person("mate");
+    const ship = await project(owner, [mate], [{ authorId: owner, minutes: 300 }, { authorId: mate, minutes: 300 }]);
+    expect((await approve(ship.seq)).status).toBe("saved");
+    await toSecondPass(ship.id);
+    try {
+      await banPerson(mate);
+      const refused = await approve(ship.seq);
+      expect(refused).toMatchObject({ status: "error", message: expect.stringContaining("banned") });
+      expect(await held(owner, ship.id)).toBe(0);
+      expect(await held(mate, ship.id)).toBe(0);
+      // Changes requested: the owner's recommendation is reversed as usual, the banned teammate's is held.
+      expect((await A.reviewVerdict(IDLE, form(ship.seq, { verdict: "needs_changes", note: "The README is missing the build steps.", reasonCode: "readme" }))).status).toBe("saved");
+      expect(await pending(owner, ship.id)).toBe(0);
+      expect(await pending(mate, ship.id)).toBe(50);
+    } finally {
+      await clearBans(mate);
+    }
+  });
+
+  test("while a teammate is banned their Ore is not clawed back: unship and a correction of their entry wait", async () => {
+    const { owner, mate, ship } = await approvedTeam(300, 300);
+    const mateEntry = (await db().journalEntry.findFirstOrThrow({ where: { projectId: ship.id, authorId: mate }, select: { id: true } })).id;
+    try {
+      await banPerson(mate);
+      const unship = await A.unshipProject(IDLE, form(ship.seq, { reason: REASON }));
+      expect(unship).toMatchObject({ status: "error", message: expect.stringContaining("banned") });
+      const cut = await A.correctApprovedHours(IDLE, form(ship.seq, { journalId: mateEntry, hours: "1", reason: REASON }));
+      expect(cut).toMatchObject({ status: "error", message: expect.stringContaining("banned") });
+      expect(await held(mate, ship.id)).toBe(50);
+      expect(await held(owner, ship.id)).toBe(50);
+      expect((await db().project.findUniqueOrThrow({ where: { id: ship.id }, select: { status: true, approvedMinutes: true } }))).toEqual({ status: "approved", approvedMinutes: 600 });
+    } finally {
+      await clearBans(mate);
+    }
   });
 });

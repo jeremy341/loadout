@@ -11,7 +11,7 @@
 // - Approved minutes are cumulative and stay on the project through an update: a project counts while its update is a draft, in the
 //   queue or in review, not only while its status is "approved". A first ship has no approved minutes until its final approval.
 // - A banned project counts nowhere: not for its builder and not for a teammate. The Ore it already paid stays on the ledger (a ban
-//   takes nothing back); see plans/ban-freeze-rules.md.
+//   takes nothing back); see plans/02-economy-and-rewards.md section 12.1.
 import type { Prisma } from "../generated/prisma/client";
 
 export type CreditedProject = { track: string | null; approvedMinutes: number; owned: boolean };

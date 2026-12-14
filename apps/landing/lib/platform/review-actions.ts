@@ -24,7 +24,7 @@ import type { FormState } from "./actions";
 import { checkReason, recordAudit } from "./audit";
 import { db } from "./db";
 import { checkLedgerEntry, clawbackPlan } from "./ledger";
-import { creditHolders, heldByPerson, lockPeople, releasePendingFor } from "./project-credit-data";
+import { bannedAmong, creditHolders, heldByPerson, lockPeople, releasePendingFor } from "./project-credit-data";
 import { PARKED_STATUS } from "./review";
 import { announceApproval, announcesVerdict } from "./review-posts";
 import { loadDeskShip, minutesOf, type DeskShip } from "./review-data";
@@ -167,11 +167,22 @@ function must(result: { count: number }): void {
   if (result.count === 0) throw new Race();
 }
 
+// A ban freezes a person's Ore (plans/02-economy-and-rewards.md section 12.1): nothing may confirm, pay or claw back hour credit
+// for a banned person. Thrown inside the transaction, after the Person locks, so a ban that landed after the gate read still stops the write.
+class Frozen extends Error {}
+async function refuseIfFrozen(tx: Tx, ship: Pick<DeskShip, "owner">, ids: Iterable<string>, waiting: string): Promise<void> {
+  const banned = await bannedAmong(tx, ids);
+  if (banned.length === 0) return;
+  const who = banned.includes(ship.owner.id) ? "The builder is" : banned.length === 1 ? "A teammate on this ship is" : "Teammates on this ship are";
+  throw new Frozen(`${who} banned, so their Ore is frozen. ${waiting}`);
+}
+
 async function run(work: () => Promise<FormState>): Promise<FormState> {
   try {
     return await work();
   } catch (caught) {
     if (caught instanceof Race) return error(CHANGED);
+    if (caught instanceof Frozen) return error(caught.message);
     throw caught;
   }
 }
@@ -185,9 +196,10 @@ async function ledgerRow(tx: Tx, input: { personId: string; projectId: string; a
 }
 
 // The pending Ore a ship holds is reversed for each person (never edited: the ledger is append-only) when the ship leaves the
-// pipeline or its first-pass cycle starts over. people: the ids lockShipPeople locked.
+// pipeline or its first-pass cycle starts over. A banned person's pending Ore is held, not reversed: a ban freezes Ore
+// (plans/02-economy-and-rewards.md section 12.1). people: the ids lockShipPeople locked.
 async function releasePending(tx: Tx, ship: Pick<DeskShip, "id" | "title">, people: readonly string[], why: string, now: Date): Promise<number> {
-  return releasePendingFor(tx, ship, people, why, now);
+  return releasePendingFor(tx, ship, people, why, now, { holdBanned: true });
 }
 
 // One ReviewPayout row for the reviewer who gave a verdict (owner decision, 22 Nov 2026: 2 Ore approval or confirmed ban, 1 Ore needs
@@ -486,6 +498,10 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
         : { ore: 0, pays: [] };
       const ore = split.ore;
       const team = split.pays.length > 1 ? { split: Object.fromEntries(split.pays.map((pay) => [pay.personId, pay.ore])) } : {};
+      // An approval waits while the builder or anyone it would pay is banned: their share is frozen with them.
+      if (kind === "approve" && !reroute) {
+        await refuseIfFrozen(tx, ship, [ship.owner.id, ...split.pays.filter((pay) => pay.ore > 0).map((pay) => pay.personId)], "Approve this ship once the ban is lifted.");
+      }
       if (reroute) {
         // Overturning a ban proposal with an approval: back to the second pass for the approval.
         must(await tx.project.updateMany({ where: guard, data: { proposedBanBy: null, proposedBanReason: null, triage: null, triageBy: null, triageNote: null, triageAt: null, ...reviewedAs } }));
@@ -547,9 +563,10 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
         await audit(tx, { actorId: actor.id, action: "review.verdict", ship, reason: note, before, after: { ...base, verdict: "first_pass_banned", status: "second-pass", proposedBy: actor.id } });
         return;
       }
-      // A confirmed ban (owner only, checked by the gate).
+      // A confirmed ban (owner only, checked by the gate). A ban freezes Ore and takes nothing (plans/02-economy-and-rewards.md
+      // section 12.1): confirmed Ore stays with whoever holds it, and pending Ore stays pending, neither reversed nor confirmed. The
+      // project's hours stop counting toward progress (credited-progress-data.ts).
       must(await tx.project.updateMany({ where: guard, data: { status: "banned", bannedAt: now, proposedBanReason: note, assignedTo: null, reshippedAt: null, ...reviewedAs } }));
-      await releasePending(tx, ship, people, "Pending Ore released: the project was banned.", now);
       await reviewerPay(tx, actor.id, ship, "ban");
       await audit(tx, { actorId: actor.id, action: "review.ban", ship, reason: note, before, after: { ...base, verdict: "banned", status: "banned" } });
     });
@@ -650,6 +667,7 @@ export async function correctApprovedHours(_prev: FormState, formData: FormData)
       // A downward correction is a clawback, so it reads the author's confirmed balance. Lock every affected Person row first, as
       // placeOrder does, so the balance and the ledger row written from it cannot interleave with a concurrent spend.
       const people = await lockShipPeople(tx, ship);
+      await refuseIfFrozen(tx, ship, [recipient], "Correct these hours once the ban is lifted.");
       must(await tx.project.updateMany({ where: { id: ship.id, status: "approved", approvedMinutes: ship.approvedMinutes }, data: { approvedMinutes: correctedMinutes } }));
       if (entry) {
         // The entry keeps its corrected minutes, so a later update ship counts them, guarded on the decision just read.
@@ -706,6 +724,8 @@ export async function unshipProject(_prev: FormState, formData: FormData): Promi
       // The clawback reads each person's confirmed balance below. Take the same Person-row locks placeOrder takes before that
       // read, every affected person in id order, so a shop order cannot spend a balance between the check and the clawback row.
       const people = await lockShipPeople(tx, ship);
+      // An unship claws back what each holder earned, so it waits while the builder or a holder is banned.
+      await refuseIfFrozen(tx, ship, [ship.owner.id, ...(await creditHolders(tx, ship.id))], "Unship this project once the ban is lifted.");
       must(
         await tx.project.updateMany({
           where: { id: ship.id, status: ship.status },

@@ -34,6 +34,8 @@ const tx = {
     findMany: mock(async (args: unknown) => { record("ledgerEntry.findMany", [args]); return []; }),
   },
   auditEvent: { create: mock(async (args: unknown) => { record("auditEvent.create", [args]); return {}; }) },
+  // The ban read (project-credit-data.ts bannedAmong): nobody in these tests is banned.
+  person: { findMany: mock(async (args: unknown) => { record("person.findMany", [args]); return []; }) },
   $transaction: mock(async (fn: (client: typeof tx) => Promise<unknown>) => fn(tx)),
 };
 const realDb = await import("./db");

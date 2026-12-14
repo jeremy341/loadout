@@ -64,7 +64,7 @@ Yes. Explain where it helped, what you changed and what you checked yourself. We
 
 ### What happens to someone who cheats?
 
-Fraud means a permanent ban from this event. A ban freezes your Ore, so you can't spend it, and nothing is taken away. [Bans & appeals](/docs/bans) explains what a ban does, and [Project review](/docs/review#fraud) describes fake hours, copied work and invented evidence.
+Fraud means a permanent ban from this event. A ban freezes your Ore, so you can't spend it and pending Ore is held, and nothing is taken away. Lifting the ban unfreezes it. [Bans & appeals](/docs/bans) explains what a ban does, and [Project review](/docs/review#fraud) describes fake hours, copied work and invented evidence.
 
 ### Is Research Mode a fifth track?
 

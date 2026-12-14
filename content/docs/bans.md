@@ -18,19 +18,24 @@ A reviewer can **propose** a ban when they check a ship. They can't make it fina
 
 ## What happens to my Ore? {#ore}
 
-Your Ore is **frozen**:
+Your Ore is **frozen**. Nothing you hold is taken away, and a ban never writes a clawback.
 
-- You can't spend it, and you can't use it for orders.
-- Ore that is still pending isn't released or confirmed while the ban lasts.
-- Nothing is taken away from you.
-- If the ban is lifted, your Ore unfreezes.
+- **You can't spend it.** Shop orders, order changes, Custom Orders and funding requests are refused while the ban holds.
+- **Pending Ore is held.** It isn't released or confirmed while you're banned.
+- **Nothing is taken away.** A ban never claws back Ore you already have.
+- **Lifting the ban unfreezes it.** The same goes for a temporary ban that runs out. Nothing needs restoring: your balance can be spent again, and your ships can be approved again.
+
+## What if a project is banned? {#project}
+
+- Confirmed Ore stays with whoever holds it. Nothing is taken away.
+- Pending Ore isn't released or confirmed while the project is banned.
+- A banned project takes no new collaborators, and its comments aren't shown.
 
 ## What else changes? {#else}
 
 - A banned project stops appearing on public pages.
-- You can't place or change shop orders, and your ledger isn't shown.
+- You can't place or change shop orders, and your ledger shows nothing.
 - Your API keys stop working.
-- Your Era Points leave the current Era. See [Eras](/docs/eras#advance).
 - A banned builder can't be invited to a project team.
 
 ## Can I appeal? {#appeal}

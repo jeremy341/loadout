@@ -29,12 +29,12 @@ function themeVars(): Record<string, string> {
   };
   const dark = shell ? getComputedStyle(shell).colorScheme.includes("dark") && !getComputedStyle(shell).colorScheme.includes("light") : true;
   return {
-    text: probe("--text", "#f5f5f5"),
-    muted: probe("--muted", "#999999"),
-    surface: probe("--surface", "#0c0c0c"),
-    sunken: probe("--sunken", "#000000"),
-    border: probe("--border", "#2e2e2e"),
-    accent: probe("--text", "#f5f5f5"),
+    text: probe("--text", "#e8e8e8"),
+    muted: probe("--muted", "#9e9e9e"),
+    surface: probe("--surface", "#212121"),
+    sunken: probe("--sunken", "#191919"),
+    border: probe("--border", "#404040"),
+    accent: probe("--text", "#e8e8e8"),
     scheme: dark ? "dark" : "light",
   };
 }

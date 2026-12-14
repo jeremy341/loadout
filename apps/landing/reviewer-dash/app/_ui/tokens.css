@@ -9,17 +9,17 @@
   accent-color: var(--primary);
 
   /* ---- Surfaces ---- */
-  --background: light-dark(#f5f5f5, #141414);
-  --surface: light-dark(#ffffff, #1e1e1e);
-  --surface-hover: light-dark(#efefef, #292929);
+  --background: light-dark(#f5f5f5, #171717);
+  --surface: light-dark(#ffffff, #212121);
+  --surface-hover: light-dark(#efefef, #2b2b2b);
   /* Selected rows and pressed controls. Never --primary: solid ink is for the one primary button. */
   --surface-active: light-dark(#e6e6e6, #333333);
-  --sunken: light-dark(#f2f2f2, #101010);
+  --sunken: light-dark(#f2f2f2, #191919);
 
   /* ---- Text: three tones. --secondary and --muted are the old four names folded onto them. ---- */
-  --fg: light-dark(#0a0a0a, #ededed);
-  --fg-muted: light-dark(#4d4d4d, #b3b3b3);
-  --fg-faint: light-dark(#666666, #9a9a9a);
+  --fg: light-dark(#0a0a0a, #e8e8e8);
+  --fg-muted: light-dark(#4d4d4d, #b0b0b0);
+  --fg-faint: light-dark(#666666, #9e9e9e);
   --text: var(--fg);
   --secondary: var(--fg-muted);
   --muted: var(--fg-faint);
@@ -34,9 +34,9 @@
   --control-border: light-dark(#808080, #7d7d7d);
 
   /* ---- The one solid fill ---- */
-  --primary: light-dark(#0a0a0a, #ededed);
+  --primary: light-dark(#0a0a0a, #e8e8e8);
   --on-primary: light-dark(#ffffff, #000000);
-  --primary-hover: light-dark(#2e2e2e, #dcdcdc);
+  --primary-hover: light-dark(#2e2e2e, #d2d2d2);
   --primary-lift: 1;
   /* Links, focus and anything that used to be accent-coloured is now ink. */
   --accent: var(--text);
@@ -48,11 +48,11 @@
   --on-cream: var(--on-ink);
 
   /* ---- Raw grays under the old palette names (fixed, not theme-flipping) ---- */
-  --hc-darker: #000000;
-  --hc-dark: #0c0c0c;
-  --hc-darkless: #1c1c1c;
+  --hc-darker: #121212;
+  --hc-dark: #171717;
+  --hc-darkless: #212121;
   --hc-black: #0a0a0a;
-  --hc-steel: #262626;
+  --hc-steel: #2b2b2b;
   --hc-slate: #4d4d4d;
   --hc-muted-source: #8a8a8a;
   --hc-muted: var(--fg-faint);
@@ -157,8 +157,8 @@ html[data-theme="dark"] .admin-shell {
 /* The page behind the shell (overscroll, the scrollbar track) is the same gray as the frame. */
 html:has(.admin-shell) {
   color-scheme: dark;
-  background: #141414;
-  scrollbar-color: #7d7d7d #141414;
+  background: #171717;
+  scrollbar-color: #7d7d7d #171717;
 }
 @media (prefers-color-scheme: light) {
   html:is([data-theme="system"], :not([data-theme])):has(.admin-shell) {
@@ -174,6 +174,6 @@ html[data-theme="light"]:has(.admin-shell) {
 }
 html[data-theme="dark"]:has(.admin-shell) {
   color-scheme: dark;
-  background: #141414;
-  scrollbar-color: #7d7d7d #141414;
+  background: #171717;
+  scrollbar-color: #7d7d7d #171717;
 }

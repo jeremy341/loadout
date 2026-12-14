@@ -10,7 +10,7 @@
 
 ## Design read
 
-A staff tool read for hours by a few dozen people. The only colour on screen is evidence people judge from (screenshots, project covers, avatars); everything we draw is grayscale. Hierarchy comes from weight, tone, shape and whitespace. Dials: variance 2, motion 2, density 7. Register: product. Light is white surfaces with black ink; dark is black surfaces with white ink. No hue anywhere in the chrome.
+A staff tool read for hours by a few dozen people. The only colour on screen is evidence people judge from (screenshots, project covers, avatars); everything we draw is grayscale. Hierarchy comes from weight, tone, shape and whitespace. Dials: variance 2, motion 2, density 7. Register: product. Light is white surfaces with black ink; dark is neutral-gray surfaces (frame `#171717`, card `#212121`, hover `#2b2b2b`, selected `#333333`) with soft off-white ink, never pure black on pure white. No hue anywhere in the chrome.
 
 The design principles come from Hack Club's Orchard dashboard (`apps/frontend/DESIGN.md`). Orchard is AGPL-3.0: only principles and numbers are used here. No code, CSS, components or fonts are copied.
 
@@ -37,26 +37,26 @@ All names live in `reviewer-dash/app/_ui/tokens.css`. Existing variable names ar
 
 | Token | Light | Dark | Use |
 | --- | --- | --- | --- |
-| `--background` | `#f5f5f5` | `#000000` | page frame |
-| `--surface` | `#ffffff` | `#0c0c0c` | cards, menus, dialogs |
-| `--surface-hover` | `#efefef` | `#1c1c1c` | hovered row or control |
-| `--surface-active` | `#e6e6e6` | `#2a2a2a` | selected row, pressed control (new) |
-| `--sunken` | `#f2f2f2` | `#000000` | inputs, table heads, trays |
-| `--text` (`--fg`) | `#0a0a0a` | `#f5f5f5` | primary text |
-| `--secondary` (`--fg-muted`) | `#4d4d4d` | `#b8b8b8` | secondary text |
-| `--muted` (`--fg-faint`), `--placeholder` | `#666666` | `#999999` | tertiary text, icons, placeholders |
-| `--border` | black 10% | white 12% | decorative hairline |
-| `--border-strong` | black 22% | white 26% | rings on floating chrome |
-| `--control-border` | `#808080` | `#737373` | inputs, checkboxes, switch (3:1) |
-| `--primary` | `#0a0a0a` | `#f5f5f5` | the one solid fill |
+| `--background` | `#f5f5f5` | `#171717` | page frame |
+| `--surface` | `#ffffff` | `#212121` | cards, menus, dialogs |
+| `--surface-hover` | `#efefef` | `#2b2b2b` | hovered row or control |
+| `--surface-active` | `#e6e6e6` | `#333333` | selected row, pressed control (new) |
+| `--sunken` | `#f2f2f2` | `#191919` | inputs, table heads, trays |
+| `--text` (`--fg`) | `#0a0a0a` | `#e8e8e8` | primary text |
+| `--secondary` (`--fg-muted`) | `#4d4d4d` | `#b0b0b0` | secondary text |
+| `--muted` (`--fg-faint`), `--placeholder` | `#666666` | `#9e9e9e` | tertiary text, icons, placeholders |
+| `--border` | black 10% | white 14% | decorative hairline |
+| `--border-strong` | black 22% | white 30% | rings on floating chrome |
+| `--control-border` | `#808080` | `#7d7d7d` | inputs, checkboxes, switch (3:1) |
+| `--primary` | `#0a0a0a` | `#e8e8e8` | the one solid fill |
 | `--on-primary` | `#ffffff` | `#000000` | words on it |
-| `--primary-hover` | `#2e2e2e` | `#dcdcdc` | hovered primary |
+| `--primary-hover` | `#2e2e2e` | `#d2d2d2` | hovered primary |
 | `--accent`, `--primary-text` | = `--text` | = `--text` | links, focus, ink-coloured words |
 | `--hc-red/orange/yellow/green/cyan/blue/purple` (+ `-ink`) | grays | grays | kept as names only; every hue is a gray now |
 | `--focus-ring` | 2px `--text`, 2px gap | same | every focus-visible |
 | `--shadow-raised/floating/overlay` | soft layered black | stronger black | lift |
 
-Contrast, measured on page, card, sunken, hovered and selected surfaces in both themes: `--text` 13:1 or more, `--secondary` 6.7:1 or more, `--muted` 4.6:1 or more (text and placeholders), `--control-border` 3.0:1 or more (WCAG 1.4.11), focus ring 3:1 or more. The `reviewer-desk-contrast.md` thresholds still hold: words 4.5:1, meaningful icons and focus outlines 3:1, axe reports no colour-contrast violation.
+Contrast, measured on page, card, sunken, hovered and selected surfaces in both themes: `--text` 10:1 or more, `--secondary` 5.8:1 or more, `--muted` 4.7:1 or more (text and placeholders), `--control-border` 3.0:1 or more (WCAG 1.4.11), focus ring 3:1 or more. Dark never goes below `#121212` in the chrome: pure black reads as a hole and makes white text glare. The `reviewer-desk-contrast.md` thresholds still hold: words 4.5:1, meaningful icons and focus outlines 3:1, axe reports no colour-contrast violation.
 
 ### Radius scale
 

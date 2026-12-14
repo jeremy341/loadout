@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { databaseConfigured } from "@/lib/platform/db";
 import { publicOrigin } from "@/lib/platform/public-origin";
-import { readViewer } from "@/lib/platform/session";
+import { canWriteAsViewer, readViewer } from "@/lib/platform/session";
 import { syncPerson } from "@/lib/platform/hackatime/data";
 import {
   exchangeConsentedIdentity,
@@ -13,7 +13,7 @@ import { completeOAuthLink, consumeOAuthAttempt, deleteOAuthAttempt } from "@/li
 
 export const dynamic = "force-dynamic";
 
-type CallbackStatus = "connected" | "sync-failed" | "not-configured" | "server-error" | "session-expired" | "invalid-state" | "denied" | "provider-failed";
+type CallbackStatus = "connected" | "sync-failed" | "not-configured" | "server-error" | "session-expired" | "read-only" | "invalid-state" | "denied" | "provider-failed";
 
 function cookieValue(request: Request, wanted: string): string | null {
   for (const part of (request.headers.get("cookie") ?? "").split(";")) {
@@ -40,6 +40,8 @@ export async function GET(request: Request) {
   if (!databaseConfigured()) return fail("server-error");
   const viewer = await readViewer();
   if (!viewer) return fail("session-expired");
+  // Impersonation is read-only: the attempt is left to expire rather than linked to the builder.
+  if (!canWriteAsViewer(viewer)) return fail("read-only");
 
   const params = new URL(request.url).searchParams;
   const consumed = await consumeOAuthAttempt(params.get("state"), cookieValue(request, HACKATIME_NONCE_COOKIE), viewer.id);

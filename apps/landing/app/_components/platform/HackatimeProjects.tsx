@@ -11,6 +11,7 @@ function connectionMessage(code: string | null): string {
   if (code === "rate-limited") return "You refreshed Hackatime recently. Try again in about 10 minutes.";
   if (code === "not-configured") return "Hackatime linking is not configured in this staging environment.";
   if (code === "not-authenticated") return "Your session ended. Sign in again before changing this link.";
+  if (code === "read-only") return "This is a read-only view of the builder's account. The Hackatime link was not changed.";
   return "LOADOUT could not refresh Hackatime right now. Try again later.";
 }
 
@@ -18,6 +19,7 @@ function startErrorMessage(code: string | null): string {
   if (code === "rate_limited") return "Too many connection attempts. Wait a minute and try again.";
   if (code === "not_configured") return "Hackatime linking is not configured in this staging environment.";
   if (code === "consent_required") return "Review the data use details and accept before connecting.";
+  if (code === "read_only") return "This is a read-only view of the builder's account. The Hackatime link was not changed.";
   return "LOADOUT could not start the Hackatime connection. Try again later.";
 }
 

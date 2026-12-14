@@ -25,6 +25,8 @@ const tx = {
   project: {
     updateMany: mock(async (args: unknown) => { record("project.updateMany", [args]); return { count: projectUpdateCount }; }),
     count: mock(async (args: unknown) => { record("project.count", [args]); return 1; }),
+    // The stored Era base read at final approval (era-points.ts eraBaseForApproval): none stored.
+    findUnique: mock(async (args: unknown) => { record("project.findUnique", [args]); return null; }),
   },
   journalEntry: { updateMany: mock(async (args: unknown) => { record("journalEntry.updateMany", [args]); return { count: 1 }; }) },
   reviewPayout: { create: mock(async (args: unknown) => { record("reviewPayout.create", [args]); return {}; }) },

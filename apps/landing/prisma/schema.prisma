@@ -153,6 +153,11 @@ model Project {
   firstShippedAt       DateTime?
   // Cumulative minutes the reviewers have approved over every approved cycle. The prior total for an update ship.
   approvedMinutes      Int                   @default(0)
+  // Era Points (lib/platform/era-points.ts eraBaseForApproval): the approved minutes the project already had when it was first
+  // approved in the Era that started at eraBaseStartedAt. The Era counts approvedMinutes less this base, so minutes approved in an
+  // earlier Era do not carry over. Written at final approval while an Era is configured; reset by an unship.
+  eraBaseMinutes       Int                   @default(0)
+  eraBaseStartedAt     DateTime?
   // The reviewer who has the ship open: a 30 minute lock kept alive by a heartbeat.
   claimedBy            String?
   claimedAt            DateTime?

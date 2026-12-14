@@ -1,6 +1,6 @@
 // Server reader for the configured current Era. CommunityGoal has no Era start or current name, so the complete live definition
 // is supplied by environment configuration until a persisted current-Era record exists.
-import { calculateEraPoints, eraPointsForApproval, type ApprovedHourRecord, type EraPointCalculation, type EraWindow } from "./era-points";
+import { calculateEraPoints, eraMinutesFor, eraPointsForApproval, type ApprovedHourRecord, type EraPointCalculation, type EraWindow } from "./era-points";
 import { db } from "./db";
 
 type EraEnvironment = Readonly<Record<string, string | undefined>>;
@@ -46,6 +46,8 @@ type ApprovalRow = {
   title: string;
   track: string | null;
   approvedMinutes: number;
+  eraBaseMinutes?: number;
+  eraBaseStartedAt?: Date | null;
   statusChangedAt: Date | null;
   owner: { handle: string | null; bannedAt: Date | null };
 };
@@ -58,7 +60,8 @@ type CurrentApproval = {
   record: ApprovedHourRecord;
 };
 
-function approvalFromRow(row: ApprovalRow): CurrentApproval | null {
+// Only the minutes approved in this Era count (eraMinutesFor): a project re-approved here does not bring an earlier Era's minutes.
+function approvalFromRow(row: ApprovalRow, eraStart: Date): CurrentApproval | null {
   if (!row.statusChangedAt) return null;
   return {
     id: row.id,
@@ -67,7 +70,7 @@ function approvalFromRow(row: ApprovalRow): CurrentApproval | null {
     handle: row.owner.handle,
     record: {
       approvedAt: row.statusChangedAt,
-      approvedHours: row.approvedMinutes / 60,
+      approvedHours: eraMinutesFor({ approvedMinutes: row.approvedMinutes, eraBaseStartedAt: row.eraBaseStartedAt ?? null, eraBaseMinutes: row.eraBaseMinutes ?? 0 }, eraStart) / 60,
       personBanned: row.owner.bannedAt !== null,
       track: row.track,
     },
@@ -91,12 +94,14 @@ export async function readCurrentEraPoints(
       title: true,
       track: true,
       approvedMinutes: true,
+      eraBaseMinutes: true,
+      eraBaseStartedAt: true,
       statusChangedAt: true,
       owner: { select: { handle: true, bannedAt: true } },
     },
   });
   const approvals = (rows as ApprovalRow[]).flatMap((row) => {
-    const approval = approvalFromRow(row);
+    const approval = approvalFromRow(row, era.startedAt);
     return approval ? [approval] : [];
   });
   const calculation = calculateEraPoints(approvals.map((approval) => approval.record), window);

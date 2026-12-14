@@ -25,6 +25,8 @@ import { checkReason, recordAudit } from "./audit";
 import { db } from "./db";
 import { checkLedgerEntry, clawbackPlan } from "./ledger";
 import { bannedAmong, creditHolders, heldByPerson, lockPeople, releasePendingFor } from "./project-credit-data";
+import { eraBaseForApproval } from "./era-points";
+import { eraConfigFromEnvironment } from "./era-points-data";
 import { PARKED_STATUS } from "./review";
 import { announceApproval, announcesVerdict } from "./review-posts";
 import { loadDeskShip, minutesOf, type DeskShip } from "./review-data";
@@ -524,11 +526,14 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
         return;
       }
       if (kind === "approve") {
-        // The second pass: the Ore becomes confirmed. The pending row is reversed, then the confirmed row is written.
+        // The second pass: the Ore becomes confirmed. The pending row is reversed, then the confirmed row is written. The Era base
+        // records what was approved before this Era, so Era Points count only this Era's minutes (era-points.ts).
+        const stored = await tx.project.findUnique({ where: { id: ship.id }, select: { eraBaseMinutes: true, eraBaseStartedAt: true } });
+        const eraBase = eraBaseForApproval({ eraStart: eraConfigFromEnvironment()?.startedAt ?? null, storedFor: stored?.eraBaseStartedAt ?? null, storedMinutes: stored?.eraBaseMinutes ?? 0, priorApprovedMinutes: ship.approvedMinutes });
         must(
           await tx.project.updateMany({
             where: guard,
-            data: { status: "approved", approvedMinutes: keptMinutes, reviewNote: note, reviewReason: null, isUpdate: false, assignedTo: null, reshippedAt: null, assignmentRemindedAt: null, proposedBanBy: null, proposedBanReason: null, ...reviewedAs },
+            data: { status: "approved", approvedMinutes: keptMinutes, ...eraBase, reviewNote: note, reviewReason: null, isUpdate: false, assignedTo: null, reshippedAt: null, assignmentRemindedAt: null, proposedBanBy: null, proposedBanReason: null, ...reviewedAs },
           }),
         );
         await tx.journalEntry.updateMany({ where: { projectId: ship.id, reviewAction: { not: null } }, data: { status: "approved" } });
@@ -730,7 +735,7 @@ export async function unshipProject(_prev: FormState, formData: FormData): Promi
         await tx.project.updateMany({
           where: { id: ship.id, status: ship.status },
           data: {
-            status: "draft", submittedAt: null, statusChangedAt: now, reviewNote: null, reviewReason: null, approvedMinutes: 0, isUpdate: false, changeNote: null, resubmitCount: 0, firstShippedAt: null, reshippedAt: null,
+            status: "draft", submittedAt: null, statusChangedAt: now, reviewNote: null, reviewReason: null, approvedMinutes: 0, eraBaseMinutes: 0, eraBaseStartedAt: null, isUpdate: false, changeNote: null, resubmitCount: 0, firstShippedAt: null, reshippedAt: null,
             firstPassBy: null, firstPassAt: null, firstPassNote: null, firstPassMinutes: null, triage: null, triageBy: null, triageNote: null, triageAt: null,
             assignedTo: null, assignmentRemindedAt: null, proposedBanBy: null, proposedBanReason: null, heldAt: null, heldBy: null, holdReason: null, ...CLEAR_CLAIM,
           },

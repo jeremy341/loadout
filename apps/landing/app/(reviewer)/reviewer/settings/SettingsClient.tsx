@@ -69,8 +69,8 @@ function ThemeCard({ theme, selected, onPick }: { theme: Theme; selected: boolea
       </span>
       <span className="flex items-center justify-between gap-2 px-1">
         <span className="min-w-0">
-          <span className="block truncate text-sm font-bold">{info.label}</span>
-          <span className="hc-caption block truncate text-xs">{info.note}</span>
+          <span className="block text-sm font-bold">{info.label}</span>
+          <span className="hc-caption block text-xs">{info.note}</span>
         </span>
         {selected && <Icon glyph="checkmark" size={20} aria-hidden />}
       </span>
@@ -155,7 +155,7 @@ export default function SettingsClient({
           <>
             <Card>
               <h2 className="hc-heading text-base">Theme</h2>
-              <p className="hc-caption mt-1 mb-4 text-sm">The whole reviewer site switches as soon as you pick one.</p>
+              <p className="hc-caption mt-1 mb-5 text-sm">The whole reviewer site switches as soon as you pick one.</p>
               <div className="hc-theme-grid">
                 {THEMES.map((theme) => (
                   <ThemeCard

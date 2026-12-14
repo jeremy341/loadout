@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { ActionsHeader } from "@/reviewer-dash/app/_components/ActionsHeader";
 import {
   requirePage,
   ownerSlackIds,
@@ -56,8 +57,8 @@ function SlackIdForm({
 }) {
   return (
     <form action={action} className="flex flex-wrap items-end gap-2 p-4">
-      {withName && <Input name="name" placeholder="Name (optional)" className="max-w-48" />}
-      <Input name="slackId" required placeholder="Handle" className="hc-mono max-w-56" />
+      {withName && <Input name="name" placeholder="Name (optional)" aria-label="Name (optional)" className="max-w-48" />}
+      <Input name="slackId" required placeholder="Handle" aria-label={`${label}, handle`} className="hc-mono max-w-56" />
       <ActionButton icon="member-add" pendingLabel="Adding...">
         {label}
       </ActionButton>
@@ -87,7 +88,7 @@ function PeopleCard({
       <CardHeader title={title} icon={icon} count={ids.length} />
       <SlackIdForm action={add} label={addLabel} />
       {note && <p className="hc-caption px-4 pb-4 text-sm">{note}</p>}
-      <Table headers={["Handle", ""]}>
+      <Table headers={["Handle", <ActionsHeader key="a" />]}>
         {ids.map((id) => (
           <tr key={id}>
             <td className="font-bold">
@@ -119,7 +120,7 @@ export default async function AdminsPage() {
   );
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6 [&>header]:mb-0">
       <PageHeader
         title="Team & roles"
         description="Owners can do everything. Reviewers only work the review queue, helpers only work tickets, fulfillers only work the order queue. Every change here is written to the team log."
@@ -132,7 +133,7 @@ export default async function AdminsPage() {
 
       <TeamDataNote />
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
         <Card padding="flush">
           <CardHeader title="Owners" icon="admin-badge" count={owners.length} />
           <Table headers={["Owner"]}>
@@ -171,7 +172,7 @@ export default async function AdminsPage() {
             Final reviewer, queue scope (software or hardware), edit-submission access, prepared draft notes
             and removal are on each reviewer&apos;s page.
           </p>
-          <Table headers={["Reviewer", "Handle", "Access", ""]}>
+          <Table headers={["Reviewer", "Handle", "Access", <ActionsHeader key="a" />]}>
             {reviewers.map((r) => {
               const scope = reviewQueueScopeFor(r.permissions);
               const finalReviewer = r.permissions.includes(SECOND_PASS) || secondPassIds.includes(r.slack_id);
@@ -188,7 +189,7 @@ export default async function AdminsPage() {
                   </td>
                   <td>
                     <div className="flex flex-wrap gap-1">
-                      {finalReviewer && <Badge tone="success">Final reviewer</Badge>}
+                      {finalReviewer && <Badge outline>Final reviewer</Badge>}
                       {scope !== "both" && (
                         <Badge outline>
                           <span className="capitalize">{scope}</span> only

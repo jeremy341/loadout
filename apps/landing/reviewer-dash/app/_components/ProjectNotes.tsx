@@ -4,14 +4,18 @@ import { ActionButton, Card, CardHeader, EmptyState, Field, Textarea, formatDate
 import type { ProjectNoteRow } from "@/reviewer-dash/lib/db";
 import { isAllowedImageSrc, isSafeUrl } from "@/reviewer-dash/lib/safeUrl";
 
-// One steady color per author, so a thread between a few reviewers is easy to
-// follow at a glance.
-const AUTHOR_COLORS = ["var(--hc-red)", "var(--hc-blue)", "var(--hc-green)", "var(--hc-orange)", "color-mix(in srgb, var(--hc-purple) 75%, var(--hc-white))", "var(--hc-cyan)"];
+// One steady gray per author (the staff area has no hue), so a thread between a few reviewers is easy to
+// follow at a glance. The initial in the circle is what tells people apart; the fill is a second cue.
+const AUTHOR_STYLES = [
+  { background: "var(--primary)", color: "var(--on-primary)" },
+  { background: "var(--surface-active)", color: "var(--text)" },
+  { background: "var(--secondary)", color: "var(--surface)" },
+];
 
-function authorColor(author: string): string {
+function authorStyle(author: string) {
   let hash = 0;
   for (const ch of author) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
-  return AUTHOR_COLORS[hash % AUTHOR_COLORS.length];
+  return AUTHOR_STYLES[hash % AUTHOR_STYLES.length];
 }
 
 // Free-form internal notes any reviewer can leave on a project. Not tied to a
@@ -41,7 +45,7 @@ export function ProjectNotes({
           <ol className="hc-chat">
             {thread.map((n) => (
               <li key={n.id} className="hc-chat-message">
-                <span className="hc-chat-avatar" style={{ background: authorColor(n.author) }} aria-hidden>
+                <span className="hc-chat-avatar" style={authorStyle(n.author)} aria-hidden>
                   {(n.author.trim()[0] ?? "?").toUpperCase()}
                 </span>
                 <div className="min-w-0">

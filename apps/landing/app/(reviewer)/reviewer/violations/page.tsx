@@ -64,7 +64,7 @@ export default async function ViolationsPage({
   };
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6 [&>header]:mb-0">
       <PageHeader
         title="Violations"
         count={all.length}
@@ -91,7 +91,7 @@ export default async function ViolationsPage({
               })),
             ]}
           />
-          <Table headers={["Builder", "What happened", "Rule", "When", "Moderate"]}>
+          <Table headers={["Builder", "What happened", "Rule", "When", "Action"]}>
             {slice.map((v) => {
               const name = v.users?.display_name || v.user_id;
               return (
@@ -105,16 +105,25 @@ export default async function ViolationsPage({
                     <Quote>{v.content}</Quote>
                   </td>
                   <td>
-                    <Badge tone="warning">{v.kind}</Badge>
+                    <Badge>{v.kind}</Badge>
                   </td>
                   <td className="whitespace-nowrap">
                     <Muted>{formatDateTime(v.created_at)}</Muted>
                   </td>
                   <td>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <WarnForm userId={v.user_id} compact />
-                      <BanForm userId={v.user_id} compact />
-                    </div>
+                    {/* The warn and ban forms are the same ones as before; they sit behind a disclosure so a long list reads as a list. */}
+                    <details className="group w-fit max-w-full">
+                      <summary
+                        className="hc-btn hc-btn-outline hc-btn-sm cursor-pointer list-none before:hidden [&::-webkit-details-marker]:hidden"
+                        aria-label={`Moderate ${name}`}
+                      >
+                        Moderate
+                      </summary>
+                      <div className="mt-2 flex flex-col gap-2">
+                        <WarnForm userId={v.user_id} compact />
+                        <BanForm userId={v.user_id} compact />
+                      </div>
+                    </details>
                   </td>
                 </tr>
               );

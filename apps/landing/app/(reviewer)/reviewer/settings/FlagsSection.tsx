@@ -52,7 +52,7 @@ function FlagCard({ flag }: { flag: FlagRow }) {
         <p className="hc-caption mt-3 text-sm">This flag is no longer in the code, so it can&apos;t be changed here.</p>
       )}
       {state.status === "error" && (
-        <p className="mt-2 text-sm" role="alert" style={{ color: "var(--hc-red-ink)" }}>
+        <p className="hc-problem mt-2 text-sm" role="alert">
           {state.message}
         </p>
       )}

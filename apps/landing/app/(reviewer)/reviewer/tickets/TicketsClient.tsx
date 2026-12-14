@@ -287,6 +287,7 @@ export function TicketsClient() {
               searchTimer.current = setTimeout(() => setSearch(v), 300);
             }}
             placeholder="Search tickets"
+            aria-label="Search tickets"
           />
         </div>
       </div>
@@ -315,11 +316,13 @@ export function TicketsClient() {
                   type="button"
                   onClick={() => toggle(t.msg_ts)}
                   aria-expanded={open}
-                  className="flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left"
+                  className="flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left focus-visible:-outline-offset-2"
                 >
                   <Icon glyph={open ? "down-caret" : "right-caret"} size={18} className="hc-muted shrink-0" />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-bold">{t.description || "[no text]"}</span>
+                    <span className="line-clamp-2 block text-sm font-bold break-words" title={t.description || undefined}>
+                      {t.description || "[no text]"}
+                    </span>
                     <Muted className="text-xs">Opened by @{t.opened_by_slack_id}</Muted>
                   </span>
                   <Badge tone={t.status === "open" ? "warning" : "success"}>
@@ -333,7 +336,7 @@ export function TicketsClient() {
                     <div className="flex flex-wrap items-center gap-2">
                       {t.status === "open" && (
                         <Button
-                          variant="success"
+                          variant="outline"
                           size="sm"
                           icon="checkmark"
                           onClick={() => resolve(t.msg_ts)}
@@ -382,6 +385,7 @@ export function TicketsClient() {
                           value={draft}
                           onChange={(e) => setDraft(e.target.value)}
                           placeholder="Reply in the thread as you"
+                          aria-label="Reply in the thread"
                           rows={2}
                         />
                         <div className="flex flex-wrap items-center gap-2">

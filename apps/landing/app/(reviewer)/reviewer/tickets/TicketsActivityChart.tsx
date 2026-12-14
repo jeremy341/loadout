@@ -10,9 +10,11 @@ import type { ActivityPoint } from "@/reviewer-dash/lib/tickets";
 import { chartUtcDate, dateLabel } from "@/reviewer-dash/lib/bklitDates";
 import { BKLIT_THEME } from "@/reviewer-dash/app/_components/bklitTheme";
 
+// Two grays tell the series apart: the darker, heavier line is Created, the lighter, thinner one is Resolved. The legend repeats it
+// with a filled disc and a ring, so neither colour nor shade is the only cue.
 const SERIES = [
-  { key: "created", label: "Created", color: "var(--hc-red)" },
-  { key: "resolved", label: "Resolved", color: "var(--hc-green)" },
+  { key: "created", label: "Created", color: "var(--text)", width: 2.5, opacity: 0.14 },
+  { key: "resolved", label: "Resolved", color: "var(--muted)", width: 1.5, opacity: 0.1 },
 ] as const;
 
 export function TicketsActivityChart({ points }: { points: ActivityPoint[] }) {
@@ -30,7 +32,7 @@ export function TicketsActivityChart({ points }: { points: ActivityPoint[] }) {
             <Grid horizontal numTicksRows={4} />
             {SERIES.map((s) => (
               <Area key={s.key} dataKey={s.key} stroke={s.color} fill={s.color}
-                fillOpacity={0.24} animate={!reduced} />
+                strokeWidth={s.width} fillOpacity={s.opacity} animate={!reduced} />
             ))}
             <XAxis numTicks={3} labels={labels} />
             <YAxis numTicks={4} formatLargeNumbers={false} />
@@ -42,7 +44,11 @@ export function TicketsActivityChart({ points }: { points: ActivityPoint[] }) {
       </div>
       <ul className="mt-2 flex flex-wrap justify-center gap-x-5 gap-y-2 text-xs" aria-label="Ticket activity legend">
         {SERIES.map((s) => <li key={s.key} className="flex items-center gap-2">
-          <span className="size-2.5 rounded-full" style={{ backgroundColor: s.color }} aria-hidden="true" />
+          <span
+            className="size-3 rounded-full border-2"
+            style={{ borderColor: s.color, backgroundColor: s.key === "created" ? s.color : "transparent" }}
+            aria-hidden="true"
+          />
           <span>{s.label}</span>
         </li>)}
       </ul>

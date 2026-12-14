@@ -48,6 +48,12 @@ function safeEndpoint(value: string | undefined): string | null {
   }
 }
 
+// The provider's token revocation endpoint (RFC 7009), used when an account is erased. Optional: unset, nothing is revoked upstream
+// and the erasure still deletes the stored tokens. It is only read while the link itself is configured (hackatimeOAuthConfig).
+export function hackatimeRevokeUrl(env: Env = process.env): string | null {
+  return safeEndpoint(env.HACKATIME_OAUTH_REVOKE_URL);
+}
+
 function safeRedirect(value: string | undefined): string | null {
   const uri = safeEndpoint(value);
   if (!uri) return null;
@@ -251,4 +257,36 @@ export async function exchangeConsentedIdentity(
   if (!tokens.ok) return tokens;
   const identity = await fetchVerifiedUserId(config, tokens.value.accessToken, deps);
   return identity.ok ? { ok: true, value: { tokens: tokens.value, hackatimeUserId: identity.value } } : identity;
+}
+
+export type RevokeHint = "access_token" | "refresh_token";
+
+// RFC 7009: a 200 means the token is revoked or was already invalid. The response body is not read.
+export async function revokeToken(
+  config: Pick<HackatimeOAuthConfig, "clientId" | "clientSecret">,
+  revokeUrl: string,
+  token: string,
+  hint: RevokeHint,
+  deps: ProviderDeps = {},
+): Promise<OAuthResult<true>> {
+  if (!token.trim() || token.length > TOKEN_MAX_LENGTH) return { ok: false, code: "bad_response" };
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), deps.timeoutMs ?? OAUTH_TIMEOUT_MS);
+  try {
+    const response = await (deps.fetch ?? fetch)(revokeUrl, {
+      method: "POST",
+      headers: { Accept: "application/json", "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ token, token_type_hint: hint, client_id: config.clientId, client_secret: config.clientSecret }),
+      signal: controller.signal,
+      redirect: "error",
+      cache: "no-store",
+    });
+    await response.body?.cancel().catch(() => undefined);
+    return response.ok ? { ok: true, value: true } : { ok: false, code: responseError(response.status) };
+  } catch (error) {
+    const name = (error as { name?: unknown })?.name;
+    return { ok: false, code: name === "AbortError" || controller.signal.aborted ? "timeout" : "network" };
+  } finally {
+    clearTimeout(timer);
+  }
 }

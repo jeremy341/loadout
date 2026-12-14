@@ -32,6 +32,8 @@ Each Era has a points target. Once the community reaches it, the Era is ready to
 
 Points count toward the Era that is current when your project is approved, and nothing carries over: each Era starts at zero. A finished Era keeps the total it closed with. If someone is banned, their points leave the current Era. Themes, targets and point values haven't been published yet.
 
+The [Community pages](/docs/community) show the Era meter, shared goals, news and events.
+
 ## Eras and your own levels {#xp}
 
 When the theme changes, you keep your Ore, Track XP, levels and accepted projects. You can follow the new objective or continue the project you were already building. [Ore, XP & levels](/docs/progress) explains that lifetime progress.

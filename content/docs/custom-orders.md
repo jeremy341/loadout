@@ -11,7 +11,7 @@ Sometimes the shop won't have the equipment your next build needs. Custom Orders
 
 ## What do I need to ask for a custom order?
 
-You need **reviewed work, the level or request tier required for the item, and enough Ore for the quote**. Meeting those requirements lets you ask, but that doesn't guarantee approval. We're still deciding the level requirements, so you won't have to worry about that for now.
+You need **reviewed work, the level or request tier required for the item, and enough Ore for the quote**. Meeting those requirements lets you ask, but that doesn't guarantee approval. We haven't decided the level or request tier yet, so there's no number to aim for.
 
 Explain the job the item will do. If you want a machine for a home server, tell us what you'll run on it and which requirements your current setup can't meet. That gives the team a reason to consider that machine instead of treating every expensive device as interchangeable.
 

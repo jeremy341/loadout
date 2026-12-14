@@ -22,7 +22,7 @@ Seen the mole on the homepage? That's Orry, who also has a job in Slack. Netic d
 
 ## Kernel, co-organizer and community lead {#kernel}
 
-Kernel is a co-organizer and is responsible for the community. He looks after the Slack community and develops Goose Lee, the duck you'll meet there. Alongside the bot, he works on community ideas and events so people have places to share what they're making and get to know the other builders.
+Kernel is a co-organizer and is responsible for the community. They look after the Slack community and develop Goose Lee, the duck you'll meet there. Alongside the bot, they work on community ideas and events so people have places to share what they're making and get to know the other builders.
 
 ## Hack Club {#hack-club}
 

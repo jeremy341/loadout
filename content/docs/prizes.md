@@ -43,8 +43,8 @@ If you're saving for a printer, for instance, it could be worth keeping a ticket
 
 ## Custom Orders {#custom-orders}
 
-Can't find the equipment you need? [Custom Orders](/docs/custom-orders) let you request an item outside the shop. Explain what you'll use it for and send a supplier link. If we can support the request, you'll get a quote to accept or decline, with the requirements and discounts shown.
+Can't find the equipment you need? [Custom Orders](/docs/custom-orders) are planned for after the first run, so they aren't open yet. The plan is that you'll explain what you'll use an item for and send a supplier link, and if we can support the request, you'll get a quote to accept or decline, with the requirements and discounts shown.
 
 ## Availability
 
-These are working catalog examples, with final stock and delivery arrangements still to come. [Program status](/docs/eligibility#where-things-stand) explains what has opened. Before accepting an order, read its price and delivery terms so you know exactly what you're agreeing to.
+These are working catalog examples, with final stock and delivery arrangements still to come. [Program status](/docs/eligibility#where-things-stand) explains what has opened. Before accepting an order, read its price and delivery terms so you know exactly what you're agreeing to. [Shop orders & wishlist](/docs/orders) explains how saving, ordering and cancelling are planned to work.

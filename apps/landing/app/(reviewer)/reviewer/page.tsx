@@ -13,13 +13,11 @@ import {
   EmptyState,
   Mono,
   Muted,
-  Icon,
   PageHeader,
   TextLink,
   formatDateTime,
-  type GlyphName,
-  type Tone,
 } from "@/reviewer-dash/app/_ui/ui";
+import { StatTile, StatTiles } from "@/reviewer-dash/app/_components/StatTiles";
 
 // What kind of event a feed row is. This is a category, not a status, so every kind is a plain label: a status shape here would
 // say "done" or "problem" about an event that is neither.
@@ -115,50 +113,17 @@ function OverviewBody({ data, showModeration }: { data: OverviewData; showModera
   );
 }
 
-// One figure with its label. The link wraps a small definition list, so the list holds only dt and dd (a link directly inside a dl is
-// invalid markup and axe flags it). The shape in front of a warning or danger figure comes from data-tone in the stylesheet.
-function OverviewStat({
-  label,
-  value,
-  icon,
-  tone,
-  href,
-  hint,
-}: {
-  label: string;
-  value: string;
-  icon: GlyphName;
-  tone?: Tone;
-  href: string;
-  hint?: string;
-}) {
-  return (
-    <li className="flex">
-      <Link href={href} className="hc-card min-w-0 flex-1" data-variant="interactive" data-density="compact">
-        <dl className="hc-stat m-0 flex flex-col gap-3" data-tone={tone}>
-          <dt className="hc-eyebrow flex items-center gap-1">
-            <Icon glyph={icon} size={18} />
-            {label}
-          </dt>
-          <dd className="hc-stat-value m-0">{value}</dd>
-          {hint && <dd className="hc-caption m-0 text-xs">{hint}</dd>}
-        </dl>
-      </Link>
-    </li>
-  );
-}
-
 function OverviewStats({ stats, showModeration }: { stats: OverviewData["stats"]; showModeration: boolean }) {
   return (
-    <ul className="hc-stat-grid list-none p-0" aria-label="Totals">
-      <OverviewStat
+    <StatTiles>
+      <StatTile
         label="Builders"
         value={stats.players.toLocaleString()}
         icon="people-3"
         href="/players"
         hint={`+${stats.playersToday} today, +${stats.playersWeek} this week, +${stats.playersMonth} this month`}
       />
-      <OverviewStat
+      <StatTile
         label="Projects"
         value={stats.projects.toLocaleString()}
         icon="rep"
@@ -167,11 +132,11 @@ function OverviewStats({ stats, showModeration }: { stats: OverviewData["stats"]
       />
       {showModeration && (
         <>
-          <OverviewStat label="Violations, 7d" value={stats.violations7d.toLocaleString()} icon="important" tone="warning" href="/violations" />
-          <OverviewStat label="Active bans" value={stats.activeBans.toLocaleString()} icon="private" tone="danger" href="/bans" />
+          <StatTile label="Violations, 7d" value={stats.violations7d.toLocaleString()} icon="important" tone="warning" href="/violations" />
+          <StatTile label="Active bans" value={stats.activeBans.toLocaleString()} icon="private" tone="danger" href="/bans" />
         </>
       )}
-    </ul>
+    </StatTiles>
   );
 }
 

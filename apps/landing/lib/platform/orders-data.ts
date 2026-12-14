@@ -123,6 +123,13 @@ async function hasOpenClaim(tx: Prisma.TransactionClient, orderId: string, fulfi
   return (await tx.fulfillmentCommitment.count({ where: { orderId, fulfillerId, doneAt: null } })) > 0;
 }
 
+// Whether the order is flagged over budget now. Read inside the caller's transaction, after the order row is locked: flagOrder takes
+// the same lock, so a flag cannot land between this read and the caller's status write.
+async function isFlagged(tx: Prisma.TransactionClient, orderId: string): Promise<boolean> {
+  const events = await tx.orderStatusEvent.findMany({ where: { orderId, status: { in: [FLAG_STATUS, FLAG_CLEARED_STATUS] } }, select: { status: true, at: true } });
+  return isFlaggedFromEvents(events);
+}
+
 // Appends one confirmed ledger entry. checkLedgerEntry validates the sign and the kind before the write.
 async function appendLedger(tx: Prisma.TransactionClient, personId: string, input: { amountOre: number; kind: LedgerKind; reason: string }): Promise<void> {
   const entry = checkLedgerEntry({ amountOre: input.amountOre, status: "confirmed", kind: input.kind, reason: input.reason });
@@ -311,8 +318,7 @@ export async function packOrder(
     if (!order) return no("not_found", "That order does not exist.");
     if (!canFulfilOwnOrder(fulfillerId, order.personId, isOwner)) return no("own_order", OWN_ORDER_MESSAGE);
     if (!(await hasOpenClaim(tx, orderId, fulfillerId))) return no("not_claimer", "Only the fulfiller who claimed this order can pack it.");
-    const events = await tx.orderStatusEvent.findMany({ where: { orderId, status: { in: [FLAG_STATUS, FLAG_CLEARED_STATUS] } }, select: { status: true, at: true } });
-    if (isFlaggedFromEvents(events)) return no("flagged", "This order is flagged over budget. An owner must clear the flag before it is packed.");
+    if (await isFlagged(tx, orderId)) return no("flagged", "This order is flagged over budget. An owner must clear the flag before it is packed.");
     const verdict = checkAdvance(order.status, "packed");
     if (!verdict.ok) return no("wrong_status", verdict.message);
 
@@ -360,6 +366,9 @@ export async function shipOrder(
     if (!order) return no("not_found", "That order does not exist.");
     if (!canFulfilOwnOrder(actorId, order.personId, isOwner)) return no("own_order", OWN_ORDER_MESSAGE);
     if (!(await hasOpenClaim(tx, orderId, actorId))) return no("not_claimer", "Only the fulfiller who claimed this order can ship it.");
+    // A packed order can still be flagged (checkFlaggable), so the flag is checked again here: a flagged order is not shipped and
+    // its fulfiller is not paid until an owner clears the flag.
+    if (await isFlagged(tx, orderId)) return no("flagged", "This order is flagged over budget. An owner must clear the flag before it is shipped.");
     const verdict = checkAdvance(order.status, "shipped");
     if (!verdict.ok) return no("wrong_status", verdict.message);
 
@@ -416,6 +425,7 @@ export async function grantOrder(
     if (!order) return no("not_found", "That order does not exist.");
     if (!canFulfilOwnOrder(fulfillerId, order.personId, isOwner)) return no("own_order", OWN_ORDER_MESSAGE);
     if (!(await hasOpenClaim(tx, orderId, fulfillerId))) return no("not_claimer", "Only the fulfiller who claimed this order can send the grant.");
+    if (await isFlagged(tx, orderId)) return no("flagged", "This order is flagged over budget. An owner must clear the flag before the grant is sent.");
     if (order.status !== "placed") return no("wrong_status", "Only a new or claimed order can be sent as a grant.");
 
     const moved = await tx.shopOrder.updateMany({
@@ -548,7 +558,7 @@ async function cancelOrderAsStaffOnce(orderId: string, actorId: string, expected
   });
 }
 
-// Over budget: the claim holder flags the order, and it cannot be packed until an owner clears the flag. The note is the audit reason.
+// Over budget: the claim holder flags the order, and it cannot be packed, shipped or granted until an owner clears the flag. The note is the audit reason.
 export async function flagOrder(orderId: string, fulfillerId: string, note: unknown): Promise<Result> {
   const checked = checkReason(note);
   if (!checked.ok) return no("note_required", checked.message);
@@ -577,7 +587,7 @@ export async function flagOrder(orderId: string, fulfillerId: string, note: unkn
   });
 }
 
-// Owner: clears the over-budget flag so the order can be packed.
+// Owner: clears the over-budget flag so the order can be packed, shipped or granted.
 export async function clearOrderFlag(orderId: string, actorId: string, reason: string): Promise<Result> {
   return db().$transaction(async (tx): Promise<Result> => {
     const order = await lockedOrder(tx, orderId);

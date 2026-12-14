@@ -6,6 +6,6 @@ export * from "./actions-review";
 export * from "./actions-moderation";
 export * from "./actions-content";
 export * from "./actions-people";
-export * from "./actions-ops";
+export * from "./actions-settings";
 
 export * from "./actions-roles";

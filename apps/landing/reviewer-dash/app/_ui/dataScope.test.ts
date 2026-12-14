@@ -40,15 +40,14 @@ describe("dataScopeFor", () => {
   });
 
   test("pages that carry their own notice get none", () => {
-    expect(dataScopeFor("/fulfillment/airbridge-preview")).toBeNull();
     expect(dataScopeFor("/notify")).toBeNull();
     expect(dataScopeFor("/review/guidelines")).toBeNull();
     for (const path of ["/admins", "/reviewers", "/reviewers/lintel"]) expect(dataScopeFor(path), path).toBeNull();
   });
 
-  test("Fulfillment labels its sample fixtures in the page", () => {
-    for (const path of ["/fulfillment", "/fulfilment", "/fulfillment/label/2001", "/fulfillers/deskcrate"]) {
-      expect(dataScopeFor(path), path).toBeNull();
+  test("the fulfilment desk and roster say their changes are saved", () => {
+    for (const path of ["/fulfillment", "/fulfilment", "/fulfillment/lo-1101", "/fulfillers"]) {
+      expect(dataScopeFor(path)?.kind, path).toBe("saved");
     }
   });
 

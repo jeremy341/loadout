@@ -18,7 +18,7 @@ function QuoteForm({ orderId }: { orderId: string }) {
   return (
     <form action={action} className="space-y-3">
       <input type="hidden" name="orderId" value={orderId} />
-      <p className="hc-caption">The base Ore price must come from the reviewer. Nothing is prefilled.</p>
+      <p className="hc-caption">The base Ore price must come from staff. Nothing is prefilled.</p>
       <Field label="Exact item">
         <Input name="exactItem" required maxLength={200} />
       </Field>
@@ -67,11 +67,11 @@ function ReasonForm({ orderId, mode }: { orderId: string; mode: "changes" | "dec
 }
 
 export function CustomOrderDecisionForms({ orderId, status, enabled }: Readonly<{ orderId: string; status: string; enabled: boolean }>) {
-  if (!enabled) return <Callout><strong>Custom Orders are paused.</strong> Turn the feature flag on to make reviewer decisions.</Callout>;
+  if (!enabled) return <Callout><strong>Custom Orders are paused.</strong> Turn the feature flag on to make decisions.</Callout>;
   return (
     <div className="space-y-5">
       {status === "submitted" || status === "quoted" ? (
-        <section className="hc-card p-4" aria-labelledby="custom-order-quote-form-heading">
+        <section className="fd-sub" aria-labelledby="custom-order-quote-form-heading">
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <h2 id="custom-order-quote-form-heading" className="hc-heading">{status === "quoted" ? "Replace quote" : "Approve with a quote"}</h2>
             <Badge tone="warning">Provisional pricing</Badge>
@@ -80,12 +80,12 @@ export function CustomOrderDecisionForms({ orderId, status, enabled }: Readonly<
         </section>
       ) : null}
       {status === "submitted" ? (
-        <div className="grid gap-4 lg:grid-cols-2">
-          <section className="hc-card p-4" aria-labelledby="custom-order-changes-heading">
+        <div className="space-y-5">
+          <section className="fd-sub" aria-labelledby="custom-order-changes-heading">
             <h2 id="custom-order-changes-heading" className="hc-heading mb-3">Ask for changes</h2>
             <ReasonForm orderId={orderId} mode="changes" />
           </section>
-          <section className="hc-card p-4" aria-labelledby="custom-order-decline-heading">
+          <section className="fd-sub" aria-labelledby="custom-order-decline-heading">
             <h2 id="custom-order-decline-heading" className="hc-heading mb-3">Decline request</h2>
             <ReasonForm orderId={orderId} mode="decline" />
           </section>

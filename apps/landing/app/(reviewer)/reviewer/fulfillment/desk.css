@@ -1,0 +1,119 @@
+/* The fulfilment desk (brief: .ulpi/design/fulfilment-desk.md). Only the staff hc-* tokens from reviewer-dash/app/_ui/admin.css.
+   Everything is under .fd-* so the desk can be deleted with this folder. */
+
+.fd-page { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.fd-back { align-self: flex-start; font-size: 14px; }
+
+.fd-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 16px; }
+.fd-head-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* ---- List tools ---- */
+.fd-tools { display: flex; flex-direction: column; gap: 10px; }
+.fd-search { display: flex; gap: 8px; max-width: 420px; }
+.fd-search .hc-input { flex: 1; min-width: 0; }
+.fd-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.fd-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text);
+  font-size: 14px;
+  text-decoration: none;
+}
+.fd-chip:hover { background: var(--surface-hover); }
+.fd-chip[aria-current="page"] { background: var(--primary); border-color: var(--primary); color: var(--on-primary); font-weight: 600; }
+.fd-active-filter { font-size: 14px; }
+
+/* ---- The list: a table on wide screens, stacked rows on phones ---- */
+.fd-ref { font-family: var(--font-monospace); font-weight: 600; white-space: nowrap; }
+.fd-stage-cell { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.fd-rows { display: none; margin: 0; padding: 0; list-style: none; }
+.fd-row { display: flex; flex-direction: column; gap: 4px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+.fd-row-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 15px; }
+.fd-pager { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.fd-pager-links { display: flex; gap: 8px; }
+
+@media (max-width: 640px) {
+  .fd-table { display: none; }
+  .fd-rows { display: block; }
+  .fd-chip { min-height: 44px; }
+  .fd-search { max-width: none; }
+}
+
+/* ---- The order page ---- */
+.fd-order-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.fd-order { display: grid; gap: 24px; min-width: 0; }
+.fd-main { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.fd-side { min-width: 0; }
+
+@media (min-width: 1024px) {
+  .fd-order { grid-template-columns: minmax(0, 1fr) 340px; align-items: start; }
+  .fd-main { grid-column: 1; grid-row: 1; }
+  .fd-side { grid-column: 2; grid-row: 1; position: sticky; top: 72px; }
+}
+
+.fd-next { display: flex; flex-direction: column; gap: 12px; }
+.fd-next-sentence { font-size: 15px; font-weight: 600; line-height: 1.45; }
+.fd-secondary { display: flex; flex-direction: column; gap: 6px; padding-top: 10px; border-top: 1px solid var(--border); }
+.fd-sub { display: flex; flex-direction: column; gap: 8px; }
+
+.fd-form { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
+.fd-form > .hc-btn { align-self: flex-start; }
+.fd-inline-form { flex-direction: row; flex-wrap: wrap; align-items: flex-end; }
+.fd-inline-form > .hc-label { flex: 1 1 220px; }
+
+.fd-panel { display: flex; flex-direction: column; gap: 10px; padding-top: 16px; border-top: 1px solid var(--border); }
+.fd-panel-body { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.fd-address { display: flex; flex-direction: column; font-size: 16px; font-style: normal; line-height: 1.5; }
+.fd-total { align-self: flex-end; }
+
+.fd-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.fd-steps > li { display: flex; flex-direction: column; gap: 2px; padding-top: 8px; border-top: 3px solid var(--border); color: var(--muted); font-size: 14px; }
+.fd-steps > li[data-done="true"] { border-top-color: var(--primary); color: var(--text); }
+.fd-steps > li[data-cancelled="true"] { border-top-color: var(--hc-red); }
+.fd-steps > li[aria-current="step"] .fd-step-name { font-weight: 700; }
+.fd-step-mark { display: inline-flex; height: 16px; }
+.fd-step-at { font-variant-numeric: tabular-nums; }
+
+.fd-history { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.fd-history > li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+
+.fd-roster-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 12px; }
+.fd-roster-actions .fd-form { gap: 4px; }
+
+/* ---- The A6 label: never on screen; the only thing printed from an order page that has one ---- */
+.fd-label { display: none; }
+
+@page fd-label {
+  size: 105mm 148mm;
+  margin: 0;
+}
+
+@media print {
+  body:has(.fd-label) :is(header, nav, aside, footer, .fd-page > :not(.fd-label)) { display: none !important; }
+  body:has(.fd-label) * { visibility: hidden; }
+  body:has(.fd-label) .fd-label,
+  body:has(.fd-label) .fd-label * { visibility: visible; }
+  .fd-label {
+    page: fd-label;
+    display: flex;
+    flex-direction: column;
+    width: 105mm;
+    height: 148mm;
+    padding: 9mm 8mm;
+    box-sizing: border-box;
+    background: Canvas;
+    color: CanvasText;
+    font-family: var(--font-body);
+    break-inside: avoid;
+  }
+  .fd-label p { margin: 0; }
+  .fd-label-brand { font-size: 14pt; font-weight: 800; letter-spacing: 0.18em; }
+  .fd-label-to { margin-top: 10mm !important; font-size: 8pt; letter-spacing: 0.12em; text-transform: uppercase; }
+  .fd-label-address { flex: 1; margin-top: 2mm; font-size: 13pt; line-height: 1.45; }
+  .fd-label-address p:first-child { font-size: 15pt; font-weight: 700; }
+  .fd-label-foot { font-size: 8pt; }
+}

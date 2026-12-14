@@ -60,7 +60,8 @@ export function LiveReview() {
     >
       <span
         className={`hc-dot ${flash ? "animate-ping" : live ? "animate-pulse" : ""}`}
-        style={live ? { background: "var(--hc-green)" } : undefined}
+        data-state={live ? "done" : "active"}
+        aria-hidden="true"
       />
       {flash ? "Updating..." : live ? "Live" : "Paused"}
     </span>

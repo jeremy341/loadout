@@ -1,14 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
-import { mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { SHOTS } from "./shots";
 
 // Phase 1 of the participant redesign: the running app matches the owner's decisions of 16 Nov 2026.
 //   every project is public, drafts included; visitors see pending and approved hours, and Ore only as the balance on a profile; Overview is gone;
 //   the profile has two tabs; Pin, Unpin and Delete live in the project Settings tab; the wizard opens with no sidebar.
 // Local development opens as the builder test account (handle test_builder). Seeded by `bun run db:seed:local` and
 // `bun run scripts/seed-local-explore.ts`. Screenshots go to the scratch folder, never into the repository.
-const SHOTS = process.env.LOADOUT_SHOT_DIR ?? "C:/Users/jerem/AppData/Local/Temp/loadout-shots";
-mkdirSync(SHOTS, { recursive: true });
 const STAFF_MODE = process.env.LOADOUT_E2E_STAFF === "true";
 
 async function setup(page: Page, width: number, height: number) {

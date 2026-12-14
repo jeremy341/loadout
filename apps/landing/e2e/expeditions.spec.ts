@@ -2,6 +2,8 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { createProjectViaWizard, openProjectTab } from "./new-project-helper";
 import { removeOwnedTestProjects } from "./test-data";
+import { join } from "node:path";
+import { SHOTS } from "./shots";
 
 // Expeditions (list and detail), Referrals and Orders (Events lives in community.spec.ts, under the Community tabs). These pages are read-only fixtures, so no database state is needed beyond the
 // local builder test account that opens the dashboard without sign-in (see platform.spec.ts).
@@ -395,7 +397,7 @@ test("captures the trials screens", async ({ page }) => {
   const name = `Shots run ${Date.now()}`;
   await createTestProject(page, name);
   try {
-    const out = "C:/Users/jerem/AppData/Local/Temp/loadout-shots";
+    const out = SHOTS;
     for (const [width, height] of [[1440, 900], [390, 844]] as const) {
       for (const scheme of SCHEMES) {
         await page.setViewportSize({ width, height });
@@ -574,7 +576,7 @@ for (const path of EXPEDITION_PAGES) {
         expect(overflow).toBeLessThanOrEqual(0);
         if (width === 1440 || width === 390) {
           const name = path.replace(/^\/dashboard\/shop\/expeditions\/?/, "").replace(/[^a-z0-9]+/gi, "-") || "list";
-          await page.screenshot({ path: `C:/Users/jerem/AppData/Local/Temp/loadout-shots/expeditions-e2e-${name}-${width}-${scheme}.png`, fullPage: true });
+          await page.screenshot({ path: join(SHOTS, `expeditions-e2e-${name}-${width}-${scheme}.png`), fullPage: true });
         }
       });
     }

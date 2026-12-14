@@ -7,6 +7,7 @@ import {
   WEBHOOK_SIGNATURE_HEADER,
   WEBHOOK_TIMESTAMP_HEADER,
 } from "../lib/platform/integrations/webhook-signature";
+import { SHOTS } from "./shots";
 
 // The webServer in playwright.config.ts gives the app this test-only secret. It is not a production credential.
 const WEBHOOK_SECRET = "loadout-test-webhook-secret-123456";
@@ -14,9 +15,8 @@ const WEBHOOK_SECRET = "loadout-test-webhook-secret-123456";
 // The review desk against the database (lib/platform/review-actions.ts). A builder ships a project through the builder pages, a first
 // reviewer and a final reviewer (the local test accounts) work it on the review host, and the builder sees the result.
 // The test creates its own projects; the afterEach hook removes them from the database, because an approved or submitted project cannot be deleted from the UI. The seeded accounts are untouched.
-// Screenshots go to LOADOUT_SHOTS (default: the temp folder) as reviewer-*.png.
+// Screenshots go to LOADOUT_SHOT_DIR (default: the temp folder) as reviewer-*.png.
 const STAFF_MODE = process.env.LOADOUT_E2E_STAFF === "true";
-const SHOTS = process.env.LOADOUT_SHOTS ?? "C:/Users/jerem/AppData/Local/Temp/loadout-shots";
 const createdTestProjects: string[] = [];
 test.describe.configure({ mode: "serial" });
 test.setTimeout(240_000);

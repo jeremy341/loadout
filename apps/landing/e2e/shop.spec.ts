@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { seedApprovedHours } from "./approved-hours";
+import { SHOTS } from "./shots";
 
 // The Shop hub and item page (design spec .ulpi/design/stardance-layout.md, section G). The builder test account opens without
 // sign-in locally. Nothing can be ordered yet, so the page must say so and offer no way to buy.
@@ -478,7 +479,6 @@ test("a wishlist save, a removal with Undo, and a removal the undo time commits,
   }
 });
 
-const SHOTS = "C:/Users/jerem/AppData/Local/Temp/loadout-shots";
 for (const [width, height] of [
   [1440, 900],
   [390, 844],

@@ -1,14 +1,12 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { SHOTS } from "./shots";
 
 // Builder profiles (own and public), the account control and the Explore handle changes. Local development opens as the
 // builder test account (handle test_builder). Seeded builders: juniper_dev, kestrel, pixel-fox, bolt_nine. The test account
 // "none" has no handle. Needs the local database with `bun run db:seed:local`.
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
-const SHOTS = process.env.LOADOUT_SHOT_DIR ?? "C:/Users/jerem/AppData/Local/Temp/loadout-shots";
-mkdirSync(SHOTS, { recursive: true });
 const NO_HANDLE = { name: "loadout_preview_role", value: "none", url: "http://localhost:3010" };
 
 async function expectTrackLevels(card: Locator) {

@@ -1,3 +1,4 @@
+import { StatTile, StatTiles } from "@/reviewer-dash/app/_components/StatTiles";
 /* eslint-disable @next/next/no-img-element */
 import { DoubleDipBanner } from "@/reviewer-dash/app/_components/DoubleDipBanner";
 import { ProjectRecordSummary } from "@/reviewer-dash/app/_components/ProjectRecordSummary";
@@ -39,8 +40,6 @@ import {
   Input,
   Muted,
   PageHeader,
-  Stat,
-  StatGrid,
   StatusBadge,
   TextLink,
   Textarea,
@@ -324,15 +323,15 @@ export default async function ProjectPage({
         </div>
       )}
 
-      <StatGrid>
-        <Stat
+      <StatTiles>
+        <StatTile
           label={hackatimeHours !== null ? "Hackatime hours" : "Logged hours"}
           value={`${totalHours}h`}
           icon="clock"
           hint={project.approved_hours !== null ? `${project.approved_hours}h credited` : undefined}
         />
-        <Stat label="Journal entries" value={journals.length} icon="docs" />
-        <Stat
+        <StatTile label="Journal entries" value={journals.length} icon="docs" />
+        <StatTile
           label="Recent commits"
           value={
             <Suspense fallback={<Muted>...</Muted>}>
@@ -341,7 +340,7 @@ export default async function ProjectPage({
           }
           icon="github"
         />
-      </StatGrid>
+      </StatTiles>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="flex min-w-0 flex-col gap-6">
@@ -569,7 +568,7 @@ export default async function ProjectPage({
                 {project.rejected_at && (
                   <form action={unrejectProject}>
                     <input type="hidden" name="projectId" value={project.id} />
-                    <ActionButton variant="success" size="sm" pendingLabel="Restoring...">
+                    <ActionButton variant="outline" size="sm" pendingLabel="Restoring...">
                       Restore (un-reject)
                     </ActionButton>
                   </form>
@@ -577,7 +576,7 @@ export default async function ProjectPage({
                 {project.banned_at && (
                   <form action={unbanProject}>
                     <input type="hidden" name="projectId" value={project.id} />
-                    <ActionButton variant="success" size="sm" pendingLabel="Lifting...">
+                    <ActionButton variant="outline" size="sm" pendingLabel="Lifting...">
                       Lift ban
                     </ActionButton>
                   </form>

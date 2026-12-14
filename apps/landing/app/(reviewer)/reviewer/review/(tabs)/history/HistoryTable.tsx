@@ -1,3 +1,4 @@
+import "@/reviewer-dash/app/_ui/stacked-table.css";
 import type { ReviewAuditRow } from "@/reviewer-dash/lib/db";
 import { staffName } from "@/reviewer-dash/lib/staffName";
 import { Badge, EmptyRow, Muted, Table, TextLink, formatDateTime } from "@/reviewer-dash/app/_ui/ui";
@@ -64,18 +65,18 @@ function HistoryRow({ row, ids }: { row: ReviewAuditRow; ids: Map<string, string
   return (
     <tr className="align-top">
       <td>
-        <TextLink href={`/projects/${row.project_id}`} className="font-bold">{row.project_name}</TextLink>
-        <div className="hc-caption text-xs">by <TextLink href={`/players/${row.user_id}`}>{row.player_name}</TextLink></div>
+        <TextLink href={`/projects/${row.project_id}`} className="inline-flex min-h-6 items-center font-bold">{row.project_name}</TextLink>
+        <div className="hc-caption text-xs">by <TextLink href={`/players/${row.user_id}`} className="inline-flex min-h-6 items-center">{row.player_name}</TextLink></div>
       </td>
       <td><Badge tone={badge.tone}>{badge.label}</Badge></td>
-      <td><ReviewerCell row={row} ids={ids} /></td>
-      <td className="whitespace-nowrap">
+      <td data-label="Reviewer"><ReviewerCell row={row} ids={ids} /></td>
+      <td className="whitespace-nowrap" data-label="Hours">
         <div>{formatHours(row.claimed_hours)} claimed</div>
         <Muted>{formatHours(row.approved_hours)} approved</Muted>
       </td>
-      <td>{formatDuration(row.total_seconds)}</td>
-      <td className="whitespace-nowrap"><Muted>{formatDateTime(row.created_at)}</Muted></td>
-      <td className="min-w-36 max-w-sm"><HistoryDetails row={row} /></td>
+      <td data-label="Review time">{formatDuration(row.total_seconds)}</td>
+      <td className="whitespace-nowrap" data-label="When"><Muted>{formatDateTime(row.created_at)}</Muted></td>
+      <td className="min-w-36 max-w-sm" data-wide><HistoryDetails row={row} /></td>
     </tr>
   );
 }
@@ -97,9 +98,11 @@ export function HistoryReviewerSummary({ selected }: { selected: HistorySelectio
 
 export function HistoryTable({ rows, ids, view }: { rows: ReviewAuditRow[]; ids: Map<string, string>; view: HistoryView }) {
   return (
-    <Table headers={["Project", "Verdict", "Reviewer", "Hours", "Review time", "When", "Details"]}>
-      {rows.map((row) => <HistoryRow key={row.id} row={row} ids={ids} />)}
-      {!rows.length && <EmptyRow colSpan={7} title={EMPTY_TITLE[view]} icon="history" />}
-    </Table>
+    <div className="stk">
+      <Table headers={["Project", "Verdict", "Reviewer", "Hours", "Review time", "When", "Details"]}>
+        {rows.map((row) => <HistoryRow key={row.id} row={row} ids={ids} />)}
+        {!rows.length && <EmptyRow colSpan={7} title={EMPTY_TITLE[view]} icon="history" />}
+      </Table>
+    </div>
   );
 }

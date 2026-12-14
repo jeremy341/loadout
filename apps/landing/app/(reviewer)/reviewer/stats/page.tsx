@@ -4,7 +4,8 @@ import { loadStats, type StatsPageData } from "@/reviewer-dash/lib/deskViews";
 import DataNote from "@/reviewer-dash/app/_ui/DataNote";
 import NotAvailableYet from "@/reviewer-dash/app/_ui/NotAvailableYet";
 import { GrowthChart } from "@/reviewer-dash/app/_components/GrowthChart";
-import { Card, Icon, Stat, StatGrid } from "@/reviewer-dash/app/_ui/ui";
+import { Card, Icon } from "@/reviewer-dash/app/_ui/ui";
+import { StatTile, StatTiles } from "@/reviewer-dash/app/_components/StatTiles";
 import { isAllowedImageSrc } from "@/reviewer-dash/lib/safeUrl";
 
 export const dynamic = "force-dynamic";
@@ -45,14 +46,14 @@ function StatsBody({ stats, gallery }: StatsPageData) {
   const n = (v: number) => v.toLocaleString("en-US");
   return (
     <>
-      <StatGrid>
-        <Stat label="Builders" value={n(stats.builders)} icon="people-3" />
-        <Stat label="Projects approved" value={n(stats.approvedProjects)} icon="check-circle" tone="success" />
-        <Stat label="In review right now" value={n(stats.inReview)} icon="view" tone="warning" />
-        <Stat label="Hours of making" value={n(stats.totalHours)} icon="clock" />
-        <Stat label="Ore earned" value={n(stats.oreEarned)} icon="grid" tone="info" />
-        <Stat label="Reviews done" value={n(stats.reviews)} icon="checkmark-all" />
-      </StatGrid>
+      <StatTiles>
+        <StatTile label="Builders" value={n(stats.builders)} icon="people-3" />
+        <StatTile label="Projects approved" value={n(stats.approvedProjects)} icon="check-circle" tone="success" />
+        <StatTile label="In review right now" value={n(stats.inReview)} icon="view" tone="warning" />
+        <StatTile label="Hours of making" value={n(stats.totalHours)} icon="clock" />
+        <StatTile label="Ore earned" value={n(stats.oreEarned)} icon="grid" tone="info" />
+        <StatTile label="Reviews done" value={n(stats.reviews)} icon="checkmark-all" />
+      </StatTiles>
 
       <Card>
         <GrowthChart

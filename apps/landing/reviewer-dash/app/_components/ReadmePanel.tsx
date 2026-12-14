@@ -13,19 +13,29 @@ const ERRORS: Record<string, string> = {
   unsupported: "Can't read a README from this repo link.",
 };
 
-// The page's theme, read off the shell so the frame matches dark, light and
-// the accent color. A sandboxed frame can't see the parent's CSS variables.
+// The page's theme, read off the shell so the frame matches dark and light. A sandboxed frame can't see the parent's CSS variables, and
+// the staff tokens are light-dark() pairs, so each one is resolved to the colour the page actually paints (a probe element's computed
+// colour) instead of being copied as text. The fallbacks are pure grays.
 function themeVars(): Record<string, string> {
   const shell = document.querySelector(".admin-shell");
-  const css = shell ? getComputedStyle(shell) : null;
-  const v = (name: string, fallback: string) => css?.getPropertyValue(name).trim() || fallback;
+  const probe = (name: string, fallback: string) => {
+    if (!shell) return fallback;
+    const el = document.createElement("span");
+    el.style.cssText = `position:absolute;visibility:hidden;color:var(${name})`;
+    shell.appendChild(el);
+    const resolved = getComputedStyle(el).color;
+    el.remove();
+    return resolved || fallback;
+  };
+  const dark = shell ? getComputedStyle(shell).colorScheme.includes("dark") && !getComputedStyle(shell).colorScheme.includes("light") : true;
   return {
-    text: v("--text", "#f4f4f6"),
-    muted: v("--muted", "#8492a6"),
-    surface: v("--surface", "#17171d"),
-    sunken: v("--sunken", "#121217"),
-    border: v("--border", "#26262d"),
-    accent: v("--accent", "#5bc0de"),
+    text: probe("--text", "#f5f5f5"),
+    muted: probe("--muted", "#999999"),
+    surface: probe("--surface", "#0c0c0c"),
+    sunken: probe("--sunken", "#000000"),
+    border: probe("--border", "#2e2e2e"),
+    accent: probe("--text", "#f5f5f5"),
+    scheme: dark ? "dark" : "light",
   };
 }
 
@@ -40,7 +50,7 @@ function frameDoc(html: string, baseHref: string | null): string {
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https: data:; style-src 'unsafe-inline'; media-src https:">
 ${base}
 <style>
-  :root { color-scheme: dark light; }
+  :root { color-scheme: ${t.scheme}; }
   body { margin: 0; padding: 20px 24px 32px; background: ${t.surface}; color: ${t.text};
     font: 15px/1.65 "Phantom Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow-wrap: anywhere; }
   article > :first-child, body > :first-child { margin-top: 0; }

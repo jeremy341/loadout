@@ -222,12 +222,12 @@ describe.skipIf(!HAS_DB)("team credit against the database", () => {
 
   test("an update pays only the authors of the new minutes", async () => {
     const { owner, mate, ship } = await approvedTeam(300, 300);
-    await db().journalEntry.create({ data: { projectId: ship.id, authorId: mate, title: "More", body: "More work.", hours: 3, reviewAction: "approve-all", keptMinutes: 180 } });
+    await db().journalEntry.create({ data: { projectId: ship.id, authorId: mate, title: "More", body: "More work.", hours: 5, reviewAction: "approve-all", keptMinutes: 300 } });
     const now = new Date();
     await db().project.update({ where: { id: ship.id }, data: { status: "second-pass", isUpdate: true, claimedBy: reviewerId, claimedAt: now, claimHeartbeatAt: now } });
     expect((await approve(ship.seq)).status).toBe("saved");
     expect(await held(owner, ship.id)).toBe(50);
-    expect(await held(mate, ship.id)).toBe(80);
+    expect(await held(mate, ship.id)).toBe(100);
   });
 
   test("a correction is made on one journal entry and changes only its author's Ore, never paying spent Ore twice", async () => {
@@ -505,11 +505,11 @@ describe.skipIf(!HAS_DB)("team credit against the database", () => {
 
   test("a confirmed ban keeps Ore already confirmed and releases every teammate's pending Ore", async () => {
     const { owner, mate, ship } = await approvedTeam(300, 300);
-    await db().journalEntry.create({ data: { projectId: ship.id, authorId: mate, title: "More", body: "More work.", hours: 3, reviewAction: "approve-all", keptMinutes: 180 } });
+    await db().journalEntry.create({ data: { projectId: ship.id, authorId: mate, title: "More", body: "More work.", hours: 5, reviewAction: "approve-all", keptMinutes: 300 } });
     const now = new Date();
     await db().project.update({ where: { id: ship.id }, data: { status: "in-review", isUpdate: true, claimedBy: reviewerId, claimedAt: now, claimHeartbeatAt: now } });
     expect((await approve(ship.seq)).status).toBe("saved");
-    expect(await pending(mate, ship.id)).toBe(30);
+    expect(await pending(mate, ship.id)).toBe(50);
     await db().project.update({ where: { id: ship.id }, data: { status: "second-pass", proposedBanBy: reviewerId, claimedBy: reviewerId, claimedAt: now, claimHeartbeatAt: now } });
     expect((await A.reviewVerdict(IDLE, form(ship.seq, { verdict: "ban", note: "Confirmed: the update copies another project." }))).status).toBe("saved");
     expect(await pending(mate, ship.id)).toBe(0);

@@ -1,5 +1,8 @@
 // The shop's persisted view of a builder's approved progress and spent Field Requisitions.
-// Approved minutes are cumulative across approved ship/update cycles; pending time is not included.
+// Approved minutes are cumulative across approved ship/update cycles; pending time is not included. The minutes come from
+// creditedProjects, the same read track progress and Custom Orders use: a teammate's approved work counts for the teammate, not the
+// builder (team-credit decision 5), and a banned project counts for nobody.
+import { creditedProjects } from "./credited-progress-data";
 import { db } from "./db";
 import type { Prisma } from "../generated/prisma/client";
 import { TRACKS, type Track } from "./progress";
@@ -8,7 +11,7 @@ import type { TrackHours } from "./shop";
 import type { UsedRequisition } from "./requisitions";
 
 export type EarnedShopProgress = { approved: TrackHours; usedRequisitions: UsedRequisition[] };
-type EarnedProgressReadClient = Pick<Prisma.TransactionClient, "project" | "requisitionUse">;
+type EarnedProgressReadClient = Pick<Prisma.TransactionClient, "$queryRaw" | "requisitionUse">;
 
 export function approvedTrackHoursFromProjects(
   projects: readonly { track: string | null; approvedMinutes: number }[],
@@ -29,10 +32,7 @@ export function approvedTrackHoursFromProjects(
  */
 export async function getEarnedShopProgress(personId: string, client: EarnedProgressReadClient = db()): Promise<EarnedShopProgress> {
   const [projects, requisitionRows] = await Promise.all([
-    client.project.findMany({
-      where: { ownerId: personId, bannedAt: null, status: { not: "banned" } },
-      select: { track: true, approvedMinutes: true },
-    }),
+    creditedProjects(client, personId),
     client.requisitionUse.findMany({
       where: {
         personId,

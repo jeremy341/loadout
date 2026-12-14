@@ -1,0 +1,179 @@
+/* The staff area's tokens: strict black and white, one definition per token (light-dark picks by the theme's color-scheme).
+   Brief: .ulpi/design/staff-monochrome.md. Pure grayscale only: every channel of every colour here is equal. `bun run staff-mono` checks that.
+   The names the old dashboard used (--background, --surface, --text, --secondary, --muted, --primary, --hc-*) are kept and remapped, so
+   nothing that reads them breaks. Principles come from Hack Club's Orchard dashboard; nothing here is copied from it. */
+
+.admin-shell {
+  /* The default is dark; the blocks at the end of this file switch to light. */
+  color-scheme: dark;
+  accent-color: var(--primary);
+
+  /* ---- Surfaces ---- */
+  --background: light-dark(#f5f5f5, #000000);
+  --surface: light-dark(#ffffff, #0c0c0c);
+  --surface-hover: light-dark(#efefef, #1c1c1c);
+  /* Selected rows and pressed controls. Never --primary: solid ink is for the one primary button. */
+  --surface-active: light-dark(#e6e6e6, #2a2a2a);
+  --sunken: light-dark(#f2f2f2, #000000);
+
+  /* ---- Text: three tones. --secondary and --muted are the old four names folded onto them. ---- */
+  --fg: light-dark(#0a0a0a, #f5f5f5);
+  --fg-muted: light-dark(#4d4d4d, #b8b8b8);
+  --fg-faint: light-dark(#666666, #999999);
+  --text: var(--fg);
+  --secondary: var(--fg-muted);
+  --muted: var(--fg-faint);
+  --placeholder: var(--fg-faint);
+
+  /* ---- Lines ---- */
+  /* A decorative hairline (cards, rules, table rows). Black or white at low alpha is still pure gray. */
+  --border: light-dark(rgb(0 0 0 / 0.1), rgb(255 255 255 / 0.12));
+  /* A ring on floating chrome (menus, dialogs, the palette). */
+  --border-strong: light-dark(rgb(0 0 0 / 0.22), rgb(255 255 255 / 0.26));
+  /* The edge of an input, checkbox or switch: 3:1 against every surface (WCAG 1.4.11). Not for decoration. */
+  --control-border: light-dark(#808080, #737373);
+
+  /* ---- The one solid fill ---- */
+  --primary: light-dark(#0a0a0a, #f5f5f5);
+  --on-primary: light-dark(#ffffff, #000000);
+  --primary-hover: light-dark(#2e2e2e, #dcdcdc);
+  --primary-lift: 1;
+  /* Links, focus and anything that used to be accent-coloured is now ink. */
+  --accent: var(--text);
+  --primary-text: var(--text);
+  /* A solid inverse chip (tooltips, the danger badge). Same as --primary on purpose: ink on paper, paper on ink. */
+  --ink: var(--primary);
+  --on-ink: var(--on-primary);
+  --hc-cream: var(--ink);
+  --on-cream: var(--on-ink);
+
+  /* ---- Raw grays under the old palette names (fixed, not theme-flipping) ---- */
+  --hc-darker: #000000;
+  --hc-dark: #0c0c0c;
+  --hc-darkless: #1c1c1c;
+  --hc-black: #0a0a0a;
+  --hc-steel: #262626;
+  --hc-slate: #4d4d4d;
+  --hc-muted-source: #8a8a8a;
+  --hc-muted: var(--fg-faint);
+  --hc-smoke: #e0e0e0;
+  --hc-snow: #f5f5f5;
+  --hc-white: #ffffff;
+
+  /* ---- The old hues are gray now. Status is a word plus a shape (see the status marks in admin.css), never colour. ----
+     A tone's -ink is for words; the plain value is for fills, rings and chart ink. Danger gets the strongest ink. */
+  --hc-red: var(--fg);
+  --hc-orange: var(--fg-muted);
+  --hc-yellow: var(--fg-faint);
+  --hc-green: var(--fg-muted);
+  --hc-cyan: var(--fg-faint);
+  --hc-blue: var(--fg-muted);
+  --hc-purple: var(--fg-faint);
+  --hc-red-ink: var(--fg);
+  --hc-orange-ink: var(--fg-muted);
+  --hc-yellow-ink: var(--fg-muted);
+  --hc-green-ink: var(--fg-muted);
+  --hc-cyan-ink: var(--fg-muted);
+  --hc-blue-ink: var(--fg-muted);
+  --hc-purple-ink: var(--fg-muted);
+
+  /* ---- Radius scale: panel 18, card 14, control 10, tile 8, times the corner scale ---- */
+  --corner: superellipse(1.4);
+  --corner-scale: 1;
+  --r-panel: calc(18px * var(--corner-scale));
+  --r-card: calc(14px * var(--corner-scale));
+  --r-control: calc(10px * var(--corner-scale));
+  --r-tile: calc(8px * var(--corner-scale));
+  /* An inner surface near the corner of an outer one: inner = outer - gap, never below 4px. Use calc(var(--outer-r) - var(--gap)). */
+  --r-floor: 4px;
+  /* The names the old CSS and Tailwind's rounded-* read. */
+  --radius-sm: var(--r-tile);
+  --radius: var(--r-control);
+  --radius-md: var(--r-control);
+  --radius-lg: var(--r-card);
+  --radius-xl: var(--r-panel);
+  --radius-2xl: var(--r-panel);
+
+  /* ---- Space: the 4px grid ---- */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-6: 24px;
+  --s-8: 32px;
+  --s-12: 48px;
+  --s-16: 64px;
+  --hair: 1px;
+
+  /* ---- Elevation: a soft layered shadow, no hard box. Light from above. ---- */
+  --shadow-raised: 0 1px 2px light-dark(rgb(0 0 0 / 0.06), rgb(0 0 0 / 0.5)), 0 1px 1px light-dark(rgb(0 0 0 / 0.04), rgb(0 0 0 / 0.4));
+  --shadow-floating:
+    0 4px 8px -2px light-dark(rgb(0 0 0 / 0.08), rgb(0 0 0 / 0.55)), 0 12px 24px -6px light-dark(rgb(0 0 0 / 0.12), rgb(0 0 0 / 0.6));
+  --shadow-overlay:
+    0 8px 16px -4px light-dark(rgb(0 0 0 / 0.12), rgb(0 0 0 / 0.6)), 0 24px 56px -12px light-dark(rgb(0 0 0 / 0.24), rgb(0 0 0 / 0.75));
+  /* The faint top highlight that makes a raised control read as lit from above. */
+  --lit: inset 0 1px 0 light-dark(rgb(255 255 255 / 0.14), rgb(255 255 255 / 0.5));
+  --scrim: light-dark(rgb(0 0 0 / 0.4), rgb(0 0 0 / 0.65));
+
+  /* ---- Weights: three. system-ui has no 450 or 550, so the steps are 400, 500, 600. ---- */
+  --w-regular: 400;
+  --w-medium: 500;
+  --w-strong: 600;
+
+  /* ---- Motion: transform and opacity move; colour changes are quick ---- */
+  --t-quick: 100ms;
+  --t-press: 90ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+
+  /* ---- Focus: a solid ink ring with a gap, never the soft browser glow. Inside scrollers use -2px offset. ---- */
+  --focus-width: 2px;
+  --focus-offset: 2px;
+  --focus-ring: var(--focus-width) solid var(--text);
+
+  --font-body: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-monospace: var(--font-jetbrains-mono), ui-monospace, Menlo, Consolas, monospace;
+}
+
+/* Continuous corners where the browser can draw them: the radius grows 25% and the corner turns into a superellipse. */
+@supports (corner-shape: superellipse(1.4)) {
+  .admin-shell {
+    --corner-scale: 1.25;
+  }
+}
+
+/* Light: when the OS asks for it (theme "system", or no theme set) or when forced. */
+@media (prefers-color-scheme: light) {
+  html:is([data-theme="system"], :not([data-theme])) .admin-shell {
+    color-scheme: light;
+  }
+}
+html[data-theme="light"] .admin-shell {
+  color-scheme: light;
+}
+html[data-theme="dark"] .admin-shell {
+  color-scheme: dark;
+}
+
+/* The page behind the shell (overscroll, the scrollbar track) is the same gray as the frame. */
+html:has(.admin-shell) {
+  color-scheme: dark;
+  background: #000000;
+  scrollbar-color: #737373 #000000;
+}
+@media (prefers-color-scheme: light) {
+  html:is([data-theme="system"], :not([data-theme])):has(.admin-shell) {
+    color-scheme: light;
+    background: #f5f5f5;
+    scrollbar-color: #808080 #f5f5f5;
+  }
+}
+html[data-theme="light"]:has(.admin-shell) {
+  color-scheme: light;
+  background: #f5f5f5;
+  scrollbar-color: #808080 #f5f5f5;
+}
+html[data-theme="dark"]:has(.admin-shell) {
+  color-scheme: dark;
+  background: #000000;
+  scrollbar-color: #737373 #000000;
+}

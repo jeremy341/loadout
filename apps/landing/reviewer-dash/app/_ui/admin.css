@@ -1,129 +1,67 @@
+/* The staff area's components: the hc-* classes. Strict black and white; the tokens are in tokens.css, the brief is
+   .ulpi/design/staff-monochrome.md. Hack Club's Orchard dashboard is the source of the principles (radius scale, hairlines, bold
+   budget, status shapes); no code is copied from it. Selected is --surface-active, never --primary: solid ink is for the one
+   primary button. Status is a word plus a shape plus weight, never colour. */
+
 .admin-shell {
-  --hc-darker: #121217;
-  --hc-dark: #17171d;
-  --hc-darkless: #252429;
-  --hc-black: #1f2d3d;
-  --hc-steel: #273444;
-  --hc-slate: #3c4858;
-  --hc-muted-source: #8492a6;
-  --hc-muted: var(--hc-muted-source);
-  --hc-smoke: #e0e6ed;
-  --hc-snow: #f9fafc;
-  --hc-white: #ffffff;
-  /* Tones as drawn: fills, borders, dots, meters, charts and tints. Words in a tone use the -ink value below. */
-  --hc-red: #ec3750;
-  --hc-orange: #ff8c37;
-  --hc-yellow: #f1c40f;
-  --hc-green: #33d6a6;
-  --hc-cyan: #5bc0de;
-  --hc-blue: #338eda;
-  --hc-purple: #a633d6;
-  /* Tones for text: at least 4.5:1 on every dashboard surface and on the tone's own 12% tint. */
-  --hc-red-ink: color-mix(in srgb, var(--hc-red) 80%, var(--text));
-  --hc-orange-ink: var(--hc-orange);
-  --hc-yellow-ink: var(--hc-yellow);
-  --hc-green-ink: var(--hc-green);
-  --hc-cyan-ink: var(--hc-cyan);
-  --hc-blue-ink: color-mix(in srgb, var(--hc-blue) 90%, var(--text));
-  --hc-purple-ink: color-mix(in srgb, var(--hc-purple) 70%, var(--text));
-  --hc-cream: #fdf6e8;
-
-  --background: #131418;
-  --surface: var(--hc-dark);
-  --surface-hover: #1d1d24;
-  --sunken: var(--hc-darker);
-  --border: #26262d;
-  --border-strong: #34343c;
-  --text: #f4f4f6;
-  --secondary: #b5bcc8;
-  --muted: var(--hc-muted);
-  --placeholder: color-mix(in srgb, #5c6676 80%, var(--text));
-  /* A theme's own accent (app/_ui/themes.css), else Hack Club red. */
-  --primary: var(--theme-primary, var(--hc-red));
-  /* Words on a solid accent are dark ink: white is 4.02:1 on the red and 3.2 to 3.7:1 on the other presets. */
-  --on-primary: var(--hc-darker);
-  /* Words in the accent colour on a dashboard surface. */
-  --primary-text: color-mix(in srgb, var(--primary) 70%, var(--text));
-  /* A solid accent brightens on hover. */
-  --primary-lift: 1.1;
-  --accent: var(--hc-cyan);
-  --on-cream: #1b1b20;
-
-  --radius-sm: 4px;
-  --radius: 6px;
-  --radius-lg: 8px;
-
-  --font-body: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
-    sans-serif;
-  --font-monospace: var(--font-jetbrains-mono), ui-monospace, Menlo, Consolas, monospace;
-
   min-height: 100vh;
   background: var(--background);
   color: var(--text);
   font-family: var(--font-body);
-  font-size: calc(15px * var(--reviewer-reading-scale, 1));
-  font-weight: 400;
+  font-size: calc(14px * var(--reviewer-reading-scale, 1));
+  font-weight: var(--w-regular);
   line-height: 1.5;
+  font-variant-numeric: tabular-nums;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Light theme: when the OS asks for it (theme "system") or when forced. The
-   editor themes in themes.css never follow the OS. */
-@media (prefers-color-scheme: light) {
-  html:is([data-theme="system"], :not([data-theme])) .admin-shell {
-    --background: var(--hc-snow);
-    --surface: var(--hc-white);
-    --surface-hover: #f2f4f8;
-    --sunken: #eef1f5;
-    --border: var(--hc-smoke);
-    --border-strong: #cfd6df;
-    --text: var(--hc-black);
-    --secondary: var(--hc-slate);
-    --hc-muted: color-mix(in srgb, var(--hc-muted-source) 50%, var(--text));
-    --hc-red-ink: color-mix(in srgb, var(--hc-red) 72%, var(--text));
-    --hc-orange-ink: color-mix(in srgb, var(--hc-orange) 49%, var(--text));
-    --hc-yellow-ink: color-mix(in srgb, var(--hc-yellow) 41%, var(--text));
-    --hc-green-ink: color-mix(in srgb, var(--hc-green) 42%, var(--text));
-    --hc-cyan-ink: color-mix(in srgb, var(--hc-cyan) 45%, var(--text));
-    --hc-blue-ink: color-mix(in srgb, var(--hc-blue) 62%, var(--text));
-    --hc-purple-ink: color-mix(in srgb, var(--hc-purple) 86%, var(--text));
-    --placeholder: color-mix(in srgb, var(--hc-muted-source) 65%, var(--text));
-    --accent: var(--hc-blue-ink);
-    --primary-text: color-mix(in srgb, var(--primary) 60%, var(--text));
-    --hc-cream: var(--hc-black);
-    --on-cream: var(--hc-white);
-  }
+/* Continuous corners on everything that has a radius (a zero-specificity default, so any class can still say otherwise). Browsers
+   without corner-shape ignore it and draw plain round corners at scale 1. Circles stay circles. */
+.admin-shell :where(*, *::before, *::after) {
+  corner-shape: var(--corner);
 }
-
-html[data-theme="light"] .admin-shell {
-  --background: var(--hc-snow);
-  --surface: var(--hc-white);
-  --surface-hover: #f2f4f8;
-  --sunken: #eef1f5;
-  --border: var(--hc-smoke);
-  --border-strong: #cfd6df;
-  --text: var(--hc-black);
-  --secondary: var(--hc-slate);
-  --hc-muted: color-mix(in srgb, var(--hc-muted-source) 50%, var(--text));
-  --hc-red-ink: color-mix(in srgb, var(--hc-red) 72%, var(--text));
-  --hc-orange-ink: color-mix(in srgb, var(--hc-orange) 49%, var(--text));
-  --hc-yellow-ink: color-mix(in srgb, var(--hc-yellow) 41%, var(--text));
-  --hc-green-ink: color-mix(in srgb, var(--hc-green) 42%, var(--text));
-  --hc-cyan-ink: color-mix(in srgb, var(--hc-cyan) 45%, var(--text));
-  --hc-blue-ink: color-mix(in srgb, var(--hc-blue) 62%, var(--text));
-  --hc-purple-ink: color-mix(in srgb, var(--hc-purple) 86%, var(--text));
-  --placeholder: color-mix(in srgb, var(--hc-muted-source) 65%, var(--text));
-  --accent: var(--hc-blue-ink);
-  --primary-text: color-mix(in srgb, var(--primary) 60%, var(--text));
-  --hc-cream: var(--hc-black);
-  --on-cream: var(--hc-white);
+.hc-dot,
+.hc-avatar,
+.hc-switch,
+.hc-switch::after,
+.hc-spinner,
+.hc-live-pill::before,
+.rv-rail-dot,
+.rounded-full,
+.hc-badge::before,
+.hc-stat-value::before,
+.hc-save-status::before,
+.hc-timeline li::after,
+.hc-chat-avatar,
+.hc-empty-icon {
+  corner-shape: round;
 }
 
 .admin-shell ::selection {
-  background: var(--hc-red);
-  color: var(--hc-darker);
+  background: var(--text);
+  color: var(--background);
+}
+
+/* Bold budget: semibold is for the page title and for genuine problems. Everything else, even where a screen asked for bold, is medium. */
+.admin-shell :is(.font-bold, .font-semibold, .font-extrabold, .font-black, strong, b) {
+  font-weight: var(--w-medium);
+}
+.admin-shell .hc-problem {
+  font-weight: var(--w-strong);
+}
+/* A cancelled or withdrawn thing is struck through: shape, not colour. */
+.hc-strike {
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+  color: var(--muted);
+}
+
+/* Focus: a solid ink ring with a gap, on every control. It never relies on the browser's own glow, and it is seen in both themes. */
+.admin-shell :is(a, button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
 }
 
 .hc-mono {
@@ -134,33 +72,35 @@ html[data-theme="light"] .admin-shell {
 .hc-code {
   font-family: var(--font-monospace);
   font-size: 0.85em;
-  color: var(--hc-purple-ink);
+  color: var(--text);
   background: var(--sunken);
-  border-radius: var(--radius-sm);
+  box-shadow: inset 0 0 0 1px var(--border);
+  border-radius: calc(var(--r-tile) - 2px);
   padding: 1px 4px;
 }
 
+/* The page title is the one semibold thing on a screen (besides genuine problems). */
 .hc-title {
-  font-weight: 700;
-  font-size: calc(26px * var(--reviewer-reading-scale, 1));
-  line-height: 1.15;
-  letter-spacing: -0.009em;
+  font-weight: var(--w-strong);
+  font-size: calc(22px * var(--reviewer-reading-scale, 1));
+  line-height: 1.2;
+  letter-spacing: -0.012em;
 }
 
 .hc-heading {
-  font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: 0.009em;
+  font-weight: var(--w-medium);
+  line-height: 1.25;
+  letter-spacing: 0;
   margin: 0;
 }
 
+/* A small label above a group: sentence case, faint, medium. No capitals (nothing to shout about). */
 .hc-eyebrow {
   color: var(--muted);
-  font-weight: 700;
-  font-size: calc(11px * var(--reviewer-reading-scale, 1));
-  letter-spacing: 0.06em;
-  line-height: 1.25;
-  text-transform: uppercase;
+  font-weight: var(--w-medium);
+  font-size: calc(12px * var(--reviewer-reading-scale, 1));
+  letter-spacing: 0;
+  line-height: 1.3;
 }
 
 .hc-caption {
@@ -172,26 +112,29 @@ html[data-theme="light"] .admin-shell {
   color: var(--muted);
 }
 
+/* A link in running text is underlined (colour alone is not enough in black and white); the line darkens on hover. */
 .hc-link {
   color: var(--text);
-  text-decoration: none;
-  transition: color 0.1s ease;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 3px;
+  transition: text-decoration-color var(--t-quick) ease;
 }
 
 .hc-link:hover,
 .hc-link:focus-visible {
-  color: var(--primary-text);
-  text-decoration: underline;
-  text-decoration-style: wavy;
-  text-underline-offset: 3px;
+  color: var(--text);
+  text-decoration-color: var(--text);
 }
 
+/* The top bar is opaque: a blur would make it the containing block of the fixed approval message mounted inside it (ReviewCheer). */
 .hc-topbar {
-  background: color-mix(in srgb, var(--background) 82%, transparent);
-  backdrop-filter: saturate(180%) blur(16px);
-  -webkit-backdrop-filter: saturate(180%) blur(16px);
-  border-bottom: 1px solid var(--border);
+  background: var(--background);
+  border-bottom: var(--hair) solid var(--border);
 }
+
+/* ---- Navigation links (the top bar, menus) ---- */
 
 .hc-nav-link {
   display: inline-flex;
@@ -199,14 +142,15 @@ html[data-theme="light"] .admin-shell {
   gap: 6px;
   height: 32px;
   padding: 0 10px;
-  border-radius: var(--radius);
+  border-radius: var(--r-control);
   font-size: calc(14px * var(--reviewer-reading-scale, 1));
-  color: var(--muted);
+  font-weight: var(--w-regular);
+  color: var(--secondary);
   text-decoration: none;
   white-space: nowrap;
   transition:
-    background 0.1s ease,
-    color 0.1s ease;
+    background-color var(--t-quick) ease,
+    color var(--t-quick) ease;
 }
 
 .hc-nav-link:hover {
@@ -214,27 +158,35 @@ html[data-theme="light"] .admin-shell {
   background: var(--surface-hover);
 }
 
-.hc-nav-link[data-active] {
-  color: var(--on-primary);
-  background: var(--primary);
+/* The page you are on: a quiet fill, a hairline ring and medium weight. Never solid ink. */
+.hc-nav-link[data-active],
+.hc-nav-link[aria-current="page"] {
+  color: var(--text);
+  background: var(--surface-active);
+  font-weight: var(--w-medium);
+  box-shadow: inset 0 0 0 1px var(--border);
 }
 
-.hc-nav-link[data-active]:hover {
-  color: var(--on-primary);
-  background: var(--primary);
-  filter: brightness(var(--primary-lift));
+.hc-nav-link[data-active]:hover,
+.hc-nav-link[aria-current="page"]:hover {
+  color: var(--text);
+  background: var(--surface-active);
 }
+
+/* ---- Cards ---- */
 
 .hc-card {
+  --outer-r: var(--r-card);
   background: var(--surface);
   color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  padding: 20px;
+  border: var(--hair) solid var(--border);
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow-raised);
+  padding: var(--s-4);
 }
 
 .hc-card[data-density="compact"] {
-  padding: 14px 16px;
+  padding: var(--s-3) var(--s-4);
 }
 
 .hc-card[data-density="flush"] {
@@ -242,122 +194,173 @@ html[data-theme="light"] .admin-shell {
   overflow: clip;
 }
 
-.hc-card[data-variant="sunken"] {
+/* A sunken tray holds raised cards; a card never sits bordered inside a bordered card. */
+.hc-card[data-variant="sunken"],
+.hc-card .hc-card {
   background: var(--sunken);
+  border-color: transparent;
+  box-shadow: inset 0 0 0 1px var(--border);
+  border-radius: var(--r-control);
 }
 
 .hc-card[data-variant="interactive"] {
   display: block;
   text-decoration: none;
   transition:
-    border-color 0.1s ease,
-    background 0.1s ease;
+    background-color var(--t-quick) ease,
+    transform var(--t-press) var(--ease);
 }
 
 .hc-card[data-variant="interactive"]:hover,
 .hc-card[data-variant="interactive"]:focus-visible {
-  border-color: var(--border-strong);
   background: var(--surface-hover);
+}
+
+.hc-card[data-variant="interactive"]:active {
+  transform: scale(0.99);
 }
 
 .hc-card-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 14px;
+  gap: var(--s-3);
+  margin-bottom: var(--s-3);
 }
 
 .hc-card[data-density="flush"] .hc-card-header {
   margin: 0;
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--border);
+  padding: var(--s-3) var(--s-4);
+  border-bottom: var(--hair) solid var(--border);
 }
+
+/* ---- Buttons: primary (solid ink), secondary (outline), ghost, danger. One primary per view. ---- */
 
 .hc-btn {
   cursor: pointer;
-  font-family: var(--font-monospace);
-  font-weight: 600;
+  font-family: var(--font-body);
+  font-weight: var(--w-medium);
   font-size: calc(13px * var(--reviewer-reading-scale, 1));
   line-height: 1;
   height: 32px;
-  padding: 0 12px;
-  border-radius: var(--radius);
+  padding: 0 var(--s-3);
+  border-radius: var(--r-control);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  border: 1px solid transparent;
+  border: var(--hair) solid transparent;
   color: var(--on-primary);
   background-color: var(--primary);
+  box-shadow:
+    var(--lit),
+    var(--shadow-raised);
   text-decoration: none;
   white-space: nowrap;
   -webkit-tap-highlight-color: transparent;
   transition:
-    background-color 0.1s ease,
-    border-color 0.1s ease,
-    filter 0.1s ease;
+    background-color var(--t-quick) ease,
+    color var(--t-quick) ease,
+    transform var(--t-press) var(--ease);
 }
 
-.hc-btn:hover:not(:disabled) {
-  filter: brightness(var(--primary-lift));
+.hc-btn:hover:not(:disabled, [aria-disabled="true"]) {
+  background-color: var(--primary-hover);
 }
 
-.hc-btn:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+.hc-btn:active:not(:disabled, [aria-disabled="true"]) {
+  transform: scale(0.96);
 }
 
+/* Disabled: the fill drops out and the words go faint; it also says so in the cursor. No lift. */
 .hc-btn:disabled {
-  opacity: 0.5;
   cursor: not-allowed;
+  background-color: var(--surface-hover);
+  color: var(--muted);
+  border-color: var(--border);
+  box-shadow: none;
+}
+
+/* Loading: the form's SubmitButton sets aria-busy and swaps the label; a small ring turns in front of it. */
+.hc-btn[aria-busy="true"] {
+  cursor: progress;
+}
+.hc-btn[aria-busy="true"]::before {
+  content: "";
+  flex: none;
+  width: 12px;
+  height: 12px;
+  box-sizing: border-box;
+  border: 1.5px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  corner-shape: round;
+  animation: hc-spin 0.7s linear infinite;
 }
 
 .hc-btn svg {
   margin-left: -3px;
 }
 
-.hc-btn-cream {
-  background: var(--hc-cream);
-  color: var(--on-cream);
-}
-
-.hc-btn-outline {
-  background: transparent;
+/* Secondary: a raised surface with a hairline ring. "outline" and "cream" are the same look; "secondary" is the plain-English alias. */
+.hc-btn-cream,
+.hc-btn-outline,
+.hc-btn-secondary {
+  background-color: var(--surface);
   color: var(--text);
   border-color: var(--border-strong);
+  box-shadow: var(--shadow-raised);
 }
 
-.hc-btn-outline:hover:not(:disabled) {
-  filter: none;
-  background: var(--surface-hover);
+.hc-btn-cream:hover:not(:disabled, [aria-disabled="true"]),
+.hc-btn-outline:hover:not(:disabled, [aria-disabled="true"]),
+.hc-btn-secondary:hover:not(:disabled, [aria-disabled="true"]) {
+  background-color: var(--surface-hover);
 }
 
 .hc-btn-ghost {
   background: transparent;
-  color: var(--muted);
+  color: var(--secondary);
+  border-color: transparent;
+  box-shadow: none;
 }
 
-.hc-btn-ghost:hover:not(:disabled) {
-  filter: none;
+.hc-btn-ghost:hover:not(:disabled, [aria-disabled="true"]) {
   color: var(--text);
-  background: var(--surface-hover);
+  background-color: var(--surface-hover);
 }
 
+.hc-btn-ghost:disabled {
+  background: transparent;
+  border-color: transparent;
+}
+
+/* "Success" was a green fill; it is now the primary look. A confirmation is the primary action, so it does not need its own colour. */
 .hc-btn-success {
-  background: var(--hc-green);
-  color: var(--hc-dark);
+  background-color: var(--primary);
+  color: var(--on-primary);
 }
 
+/* Danger: a heavy ink ring and semibold words (a genuine problem spends the bold). It fills with ink on hover. */
 .hc-btn-danger {
   background: transparent;
-  color: var(--hc-red-ink);
-  border-color: color-mix(in srgb, var(--hc-red) 45%, transparent);
+  color: var(--text);
+  font-weight: var(--w-strong);
+  border: 1.5px solid var(--text);
+  box-shadow: none;
 }
 
-.hc-btn-danger:hover:not(:disabled) {
-  filter: none;
-  background: color-mix(in srgb, var(--hc-red) 12%, transparent);
+.hc-btn-danger:hover:not(:disabled, [aria-disabled="true"]) {
+  background-color: var(--primary);
+  color: var(--on-primary);
+}
+
+/* The current page in a pager is selected, not primary: a quiet fill and a heavy ring. */
+.hc-btn[aria-current="page"] {
+  background-color: var(--surface-active);
+  color: var(--text);
+  border-color: var(--text);
+  box-shadow: none;
 }
 
 .hc-btn-sm {
@@ -367,77 +370,185 @@ html[data-theme="light"] .admin-shell {
 }
 
 .hc-btn-lg {
-  height: 38px;
-  padding: 0 16px;
-  font-size: calc(15px * var(--reviewer-reading-scale, 1));
+  height: 40px;
+  padding: 0 var(--s-4);
+  font-size: calc(14px * var(--reviewer-reading-scale, 1));
 }
+
+@keyframes hc-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* A small ring that turns: for a block that is loading (inside a control, use the button's aria-busy instead). */
+.hc-spinner {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  box-sizing: border-box;
+  border: 1.5px solid var(--muted);
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: hc-spin 0.7s linear infinite;
+}
+
+/* A placeholder block for a load that lands within about a second. Only its opacity moves. */
+.hc-skeleton {
+  display: block;
+  min-height: 1em;
+  border-radius: var(--r-tile);
+  background: var(--surface-hover);
+  animation: hc-skeleton 1.4s ease-in-out infinite;
+}
+@keyframes hc-skeleton {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+/* ---- Status marks: one language, shared by badges, dots, stat values and save lines ----
+   The mark is drawn in the text's own colour. Each shape means one thing, so status survives without colour:
+   disc = done, half disc = in progress, ring = queued, dashed ring = not connected, diamond = problem. */
+
+:is(.hc-badge, .hc-dot, .hc-stat, .hc-save-status)[data-tone="success"],
+.hc-dot[data-state="done"] {
+  --mk-bg: currentColor;
+  --mk-display: inline-block;
+}
+:is(.hc-badge, .hc-dot, .hc-stat, .hc-save-status)[data-tone="warning"],
+:is(.hc-badge, .hc-dot, .hc-stat, .hc-save-status)[data-tone="yellow"],
+.hc-dot[data-state="partial"] {
+  --mk-bg: linear-gradient(90deg, currentColor 50%, transparent 50%);
+  --mk-display: inline-block;
+}
+:is(.hc-badge, .hc-dot, .hc-stat, .hc-save-status)[data-tone="info"],
+:is(.hc-badge, .hc-dot, .hc-stat, .hc-save-status)[data-tone="cyan"],
+.hc-dot[data-state="active"] {
+  --mk-bg: transparent;
+  --mk-display: inline-block;
+}
+:is(.hc-badge, .hc-dot, .hc-stat, .hc-save-status)[data-tone="purple"],
+.hc-dot[data-state="idle"] {
+  --mk-bg: transparent;
+  --mk-line: dashed;
+  --mk-display: inline-block;
+}
+:is(.hc-badge, .hc-dot, .hc-stat, .hc-save-status)[data-tone="danger"],
+.hc-dot[data-state="problem"] {
+  --mk-bg: currentColor;
+  --mk-rot: 45deg;
+  --mk-r: 1.5px;
+  --mk-size: 7px;
+  --mk-display: inline-block;
+}
+
+.hc-dot,
+:is(.hc-badge, .hc-stat-value, .hc-save-status)::before {
+  flex: none;
+  box-sizing: border-box;
+  width: var(--mk-size, 8px);
+  height: var(--mk-size, 8px);
+  border: 1.5px var(--mk-line, solid) currentColor;
+  border-radius: var(--mk-r, 50%);
+  background: var(--mk-bg, transparent);
+  transform: rotate(var(--mk-rot, 0deg));
+}
+:is(.hc-badge, .hc-stat-value, .hc-save-status)::before {
+  content: "";
+  display: var(--mk-display, none);
+}
+.hc-stat-value::before {
+  margin-right: 8px;
+  vertical-align: 0.12em;
+}
+.hc-save-status::before {
+  margin-right: 6px;
+}
+
+/* A dot with no state is a quiet filled disc; the hc-dot[data-tone] values map to the same shapes as badges. */
+.hc-dot {
+  display: inline-block;
+  --mk-bg: currentColor;
+  color: var(--muted);
+}
+
+/* ---- Badges ---- */
 
 .hc-badge {
-  --tone: var(--hc-muted);
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   height: 22px;
-  border-radius: var(--radius-sm);
-  padding: 0 7px;
-  font-family: var(--font-monospace);
-  font-size: calc(11.5px * var(--reviewer-reading-scale, 1));
-  font-weight: 700;
+  border-radius: calc(var(--r-tile) - 1px);
+  padding: 0 8px;
+  font-family: var(--font-body);
+  font-size: calc(12px * var(--reviewer-reading-scale, 1));
+  font-weight: var(--w-medium);
   line-height: 1;
   white-space: nowrap;
-  color: var(--tone);
-  background: color-mix(in srgb, var(--tone) 14%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 28%, transparent);
+  color: var(--text);
+  background: var(--sunken);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
 }
 
-.hc-badge[data-tone="info"] { --tone: var(--hc-blue); }
-.hc-badge[data-tone="cyan"] { --tone: var(--hc-cyan); }
-.hc-badge[data-tone="warning"] { --tone: var(--hc-orange); }
-.hc-badge[data-tone="yellow"] { --tone: var(--hc-yellow); }
-.hc-badge[data-tone="success"] { --tone: var(--hc-green); }
-.hc-badge[data-tone="danger"] { --tone: var(--hc-red); }
-.hc-badge[data-tone="purple"] { --tone: var(--hc-purple); }
+/* A problem is the loudest badge: an ink fill, paper words, semibold. */
+.hc-badge[data-tone="danger"] {
+  background: var(--ink);
+  color: var(--on-ink);
+  font-weight: var(--w-strong);
+  box-shadow: none;
+}
 
 .hc-badge[data-variant="outline"] {
   background: transparent;
-  font-weight: 400;
+  font-weight: var(--w-regular);
+}
+.hc-badge[data-variant="outline"][data-tone="danger"] {
+  color: var(--text);
+  box-shadow: inset 0 0 0 1.5px var(--text);
 }
 
 .hc-badge[data-variant="count"] {
   height: 20px;
   padding: 0 6px;
-  color: var(--muted);
+  color: var(--secondary);
   background: var(--sunken);
   box-shadow: inset 0 0 0 1px var(--border);
   font-variant-numeric: tabular-nums;
 }
+.hc-badge[data-variant="count"]::before {
+  display: none;
+}
+
+/* ---- Stats ---- */
 
 .hc-stat-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 12px;
+  gap: var(--s-3);
   margin: 0;
 }
 
 .hc-stat dt {
-  font-family: var(--font-monospace);
-  letter-spacing: 0.02em;
+  font-family: var(--font-body);
+  font-weight: var(--w-medium);
 }
 
 .hc-stat-value {
   font-family: var(--font-monospace);
-  font-size: calc(30px * var(--reviewer-reading-scale, 1));
-  font-weight: 700;
+  font-size: calc(28px * var(--reviewer-reading-scale, 1));
+  font-weight: var(--w-medium);
   line-height: 1;
-  letter-spacing: -0.009em;
+  letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
 }
 
-.hc-stat[data-tone="danger"] .hc-stat-value { color: var(--hc-red-ink); }
-.hc-stat[data-tone="warning"] .hc-stat-value { color: var(--hc-orange-ink); }
-.hc-stat[data-tone="success"] .hc-stat-value { color: var(--hc-green-ink); }
-.hc-stat[data-tone="info"] .hc-stat-value { color: var(--accent); }
-.hc-stat[data-tone="purple"] .hc-stat-value { color: var(--hc-purple-ink); }
+.hc-stat[data-tone="danger"] .hc-stat-value {
+  font-weight: var(--w-strong);
+}
+
+/* ---- Tables ---- */
 
 .hc-table-wrap {
   overflow-x: auto;
@@ -453,16 +564,14 @@ html[data-theme="light"] .admin-shell {
 .hc-table th,
 .hc-table td {
   text-align: left;
-  padding: 10px 16px;
-  border-bottom: 1px solid var(--border);
+  padding: var(--s-2) var(--s-4);
+  border-bottom: var(--hair) solid var(--border);
 }
 
 .hc-table th {
   color: var(--muted);
-  font-size: calc(11px * var(--reviewer-reading-scale, 1));
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  font-size: calc(12px * var(--reviewer-reading-scale, 1));
+  font-weight: var(--w-medium);
   background: var(--sunken);
   white-space: nowrap;
 }
@@ -472,16 +581,36 @@ html[data-theme="light"] .admin-shell {
 }
 
 .hc-table tbody tr {
-  transition: background 0.1s ease;
+  transition: background-color var(--t-quick) ease;
 }
 
 .hc-table tbody tr:hover {
   background: var(--surface-hover);
 }
 
-.hc-table tbody tr:last-child td {
+.hc-table tbody tr:last-child :is(td, th) {
   border-bottom: 0;
 }
+
+/* A row header (th scope=row inside tbody) reads like a cell, not like the column heads. */
+.hc-table tbody th {
+  background: transparent;
+  color: var(--text);
+  font-size: inherit;
+  font-weight: var(--w-medium);
+}
+
+/* A link that is a whole cell needs no underline until it is hovered (it is not a link inside a sentence). */
+.hc-table .hc-link {
+  text-decoration-color: transparent;
+  font-weight: var(--w-medium);
+}
+.hc-table .hc-link:hover,
+.hc-table .hc-link:focus-visible {
+  text-decoration-color: var(--text);
+}
+
+/* ---- Forms: labels stack above full-width controls ---- */
 
 .hc-label {
   color: var(--secondary);
@@ -490,11 +619,11 @@ html[data-theme="light"] .admin-shell {
   gap: 6px;
   text-align: left;
   font-size: calc(13px * var(--reviewer-reading-scale, 1));
-  font-weight: 700;
+  font-weight: var(--w-medium);
 }
 
 .hc-label-hint {
-  font-weight: 400;
+  font-weight: var(--w-regular);
   font-size: calc(13px * var(--reviewer-reading-scale, 1));
   color: var(--muted);
 }
@@ -504,15 +633,15 @@ html[data-theme="light"] .admin-shell {
   background: var(--sunken);
   color: var(--text);
   font-family: inherit;
-  font-weight: 400;
+  font-weight: var(--w-regular);
   font-size: calc(14px * var(--reviewer-reading-scale, 1));
-  border-radius: var(--radius);
-  border: 1px solid var(--border);
+  border-radius: var(--r-control);
+  border: var(--hair) solid var(--control-border);
   padding: 0 10px;
-  height: 34px;
+  height: 32px;
   -webkit-appearance: none;
   appearance: none;
-  transition: border-color 0.1s ease;
+  transition: border-color var(--t-quick) ease;
 }
 
 /* Full width by default, but in Tailwind's components layer so a width
@@ -531,7 +660,7 @@ html[data-theme="light"] .admin-shell {
 
 .hc-textarea {
   height: auto;
-  padding: 8px 10px;
+  padding: var(--s-2) 10px;
   line-height: 1.5;
 }
 
@@ -542,14 +671,28 @@ html[data-theme="light"] .admin-shell {
 
 .hc-input:hover,
 .hc-textarea:hover {
-  border-color: var(--border-strong);
+  border-color: var(--text);
+}
+
+.hc-input:disabled,
+.hc-textarea:disabled,
+.hc-native-select:disabled {
+  cursor: not-allowed;
+  background: var(--surface-hover);
+  color: var(--muted);
+  border-style: dashed;
 }
 
 .hc-input:focus,
 .hc-textarea:focus {
-  outline: none;
-  border-color: var(--primary);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 20%, transparent);
+  border-color: var(--text);
+}
+
+/* A field with a problem has a heavy ink border and the words say what (aria-invalid). */
+.hc-input[aria-invalid="true"],
+.hc-textarea[aria-invalid="true"] {
+  border-width: 1.5px;
+  border-color: var(--text);
 }
 
 .hc-dl {
@@ -581,7 +724,7 @@ html[data-theme="light"] .admin-shell {
 
 .hc-timeline li {
   position: relative;
-  padding: 0 0 16px 22px;
+  padding: 0 0 var(--s-4) 22px;
 }
 
 .hc-timeline li::before {
@@ -611,28 +754,38 @@ html[data-theme="light"] .admin-shell {
   height: 9px;
   border-radius: 50%;
   background: var(--surface);
-  border: 2px solid var(--primary);
+  border: 2px solid var(--text);
 }
 
+/* ---- Notices (callouts and the ?error= / ?ok= messages) ----
+   The words and the icon say what it is; the edge says how much it matters. Danger is a heavy solid ink border, warning is dashed,
+   info and success are a hairline. */
+
 .hc-callout {
-  --tone: var(--hc-orange);
-  --tone-ink: var(--hc-orange-ink);
-  border-radius: var(--radius-lg);
-  padding: 12px 14px;
+  --outer-r: var(--r-card);
+  border-radius: var(--r-card);
+  padding: var(--s-3) var(--s-4);
   font-size: calc(14px * var(--reviewer-reading-scale, 1));
   color: var(--text);
-  background: color-mix(in srgb, var(--tone) 10%, var(--surface));
-  border: 1px solid color-mix(in srgb, var(--tone) 35%, transparent);
+  background: var(--surface);
+  border: var(--hair) dashed var(--text);
 }
 
 .hc-callout > svg {
-  color: var(--tone-ink);
+  color: var(--text);
 }
 
-.hc-callout[data-tone="danger"] { --tone: var(--hc-red); --tone-ink: var(--hc-red-ink); }
-.hc-callout[data-tone="info"] { --tone: var(--hc-blue); --tone-ink: var(--hc-blue-ink); }
-.hc-callout[data-tone="success"] { --tone: var(--hc-green); --tone-ink: var(--hc-green-ink); }
-.hc-callout[data-tone="neutral"] { --tone: var(--hc-muted); --tone-ink: var(--hc-muted); }
+.hc-callout[data-tone="danger"] {
+  border: 2px solid var(--text);
+}
+.hc-callout[data-tone="info"],
+.hc-callout[data-tone="success"] {
+  border: var(--hair) solid var(--border-strong);
+}
+.hc-callout[data-tone="neutral"] {
+  border: var(--hair) solid var(--border);
+  background: var(--sunken);
+}
 
 .hc-avatar {
   border-radius: 50%;
@@ -643,16 +796,18 @@ html[data-theme="light"] .admin-shell {
 }
 
 .hc-quote {
-  border-left: 2px solid var(--primary);
-  padding-left: 12px;
+  border-left: 2px solid var(--border-strong);
+  padding-left: var(--s-3);
   color: var(--secondary);
 }
+
+/* ---- Empty state: words and one action, no coloured tile ---- */
 
 .hc-empty {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 48px 16px;
+  padding: var(--s-12) var(--s-4);
   text-align: center;
 }
 
@@ -660,27 +815,29 @@ html[data-theme="light"] .admin-shell {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 64px;
-  height: 64px;
+  width: 48px;
+  height: 48px;
   border-radius: 50%;
-  background: var(--surface-hover);
-  border: 1px solid var(--border);
+  background: var(--sunken);
+  box-shadow: inset 0 0 0 1px var(--border);
   color: var(--secondary);
-  margin-bottom: 16px;
+  margin-bottom: var(--s-3);
 }
 
 .hc-empty-title {
-  font-weight: 700;
-  font-size: calc(18px * var(--reviewer-reading-scale, 1));
+  font-weight: var(--w-medium);
+  font-size: calc(16px * var(--reviewer-reading-scale, 1));
   color: var(--text);
 }
 
 .hc-empty-body {
-  margin-top: 4px;
+  margin-top: var(--s-1);
   max-width: 380px;
   font-size: calc(14px * var(--reviewer-reading-scale, 1));
   color: var(--muted);
 }
+
+/* ---- Select (custom listbox) and floating menus: glass is for floating chrome only ---- */
 
 .hc-select {
   position: relative;
@@ -691,19 +848,19 @@ html[data-theme="light"] .admin-shell {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--s-2);
   width: 100%;
-  height: 34px;
-  padding: 0 8px 0 10px;
+  height: 32px;
+  padding: 0 var(--s-2) 0 10px;
   background: var(--sunken);
   color: var(--text);
   font-family: inherit;
   font-size: calc(14px * var(--reviewer-reading-scale, 1));
   text-align: left;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border: var(--hair) solid var(--control-border);
+  border-radius: var(--r-control);
   cursor: pointer;
-  transition: border-color 0.1s ease;
+  transition: border-color var(--t-quick) ease;
 }
 
 .hc-select-trigger svg {
@@ -711,30 +868,36 @@ html[data-theme="light"] .admin-shell {
   flex-shrink: 0;
 }
 
-.hc-select-trigger:hover {
-  border-color: var(--border-strong);
+.hc-select-trigger:hover,
+.hc-select-trigger[aria-expanded="true"] {
+  border-color: var(--text);
 }
 
-.hc-select-trigger:focus-visible,
-.hc-select-trigger[aria-expanded="true"] {
-  outline: none;
-  border-color: var(--primary);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 20%, transparent);
+.hc-select-menu,
+.hc-nav-menu-panel,
+.hc-rv-floating {
+  --outer-r: var(--r-card);
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  border: var(--hair) solid var(--border-strong);
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow-floating);
 }
 
 .hc-select-menu {
   position: absolute;
   z-index: 20;
-  top: calc(100% + 4px);
+  top: calc(100% + var(--s-1));
   left: 0;
   right: 0;
   margin: 0;
-  padding: 4px;
+  padding: var(--s-1);
   list-style: none;
-  background: var(--surface);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-lg);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  display: flex;
+  flex-direction: column;
+  /* Highlights never touch: a hovered row and the selected one keep 4px between them. */
+  gap: var(--s-1);
   max-height: 280px;
   overflow-y: auto;
 }
@@ -743,40 +906,43 @@ html[data-theme="light"] .admin-shell {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--s-2);
   width: 100%;
   height: 32px;
-  padding: 0 8px;
+  padding: 0 var(--s-2);
   background: transparent;
   color: var(--secondary);
   font-family: inherit;
   font-size: calc(14px * var(--reviewer-reading-scale, 1));
   text-align: left;
   border: 0;
-  border-radius: var(--radius-sm);
+  /* Concentric: the menu's radius minus its 4px padding. */
+  border-radius: max(var(--r-floor), calc(var(--r-card) - var(--s-1)));
   cursor: pointer;
 }
 
 .hc-select-option:hover,
 .hc-select-option:focus-visible {
-  outline: none;
   background: var(--surface-hover);
   color: var(--text);
 }
 
-.hc-select-option[aria-selected="true"] {
-  color: var(--text);
-  font-weight: 700;
+.hc-select-option:focus-visible {
+  outline-offset: -2px;
 }
 
-.hc-select-option[aria-selected="true"] svg {
-  color: var(--primary);
+.hc-select-option[aria-selected="true"] {
+  color: var(--text);
+  font-weight: var(--w-medium);
+  background: var(--surface-active);
 }
+
+/* ---- Tabs and the segmented control ---- */
 
 .hc-tabs {
   display: flex;
-  gap: 4px;
-  padding: 0 12px;
+  gap: var(--s-1);
+  padding: 0 var(--s-3);
   box-shadow: inset 0 -1px 0 var(--border);
   overflow-x: auto;
   overflow-y: hidden;
@@ -798,7 +964,7 @@ html[data-theme="light"] .admin-shell {
   top: 57px;
   z-index: 5;
   background: var(--surface);
-  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  border-radius: var(--r-card) var(--r-card) 0 0;
 }
 
 .hc-tab {
@@ -809,10 +975,10 @@ html[data-theme="light"] .admin-shell {
   background: transparent;
   border: 0;
   border-bottom: 2px solid transparent;
-  color: var(--muted);
-  font-family: var(--font-monospace);
+  color: var(--secondary);
+  font-family: var(--font-body);
   font-size: calc(13px * var(--reviewer-reading-scale, 1));
-  font-weight: 700;
+  font-weight: var(--w-medium);
   white-space: nowrap;
   cursor: pointer;
 }
@@ -821,20 +987,26 @@ html[data-theme="light"] .admin-shell {
   color: var(--text);
 }
 
-.hc-tab[aria-selected="true"] {
-  color: var(--text);
-  border-bottom-color: var(--primary);
+.hc-tab:focus-visible {
+  outline-offset: -2px;
 }
 
+.hc-tab[aria-selected="true"] {
+  color: var(--text);
+  border-bottom-color: var(--text);
+}
+
+/* The segmented control: a sunken tray holding one raised segment. The gap inside the tray is 4px, so the radius inside is the tray's minus 4. */
 .hc-segmented {
+  --outer-r: var(--r-control);
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: 1fr;
-  gap: 4px;
-  padding: 4px;
+  gap: var(--s-1);
+  padding: var(--s-1);
   background: var(--sunken);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
+  box-shadow: inset 0 0 0 1px var(--border);
+  border-radius: var(--r-control);
 }
 
 .hc-segmented-item {
@@ -842,25 +1014,38 @@ html[data-theme="light"] .admin-shell {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  height: 30px;
+  height: 28px;
   background: transparent;
   border: 0;
-  border-radius: var(--radius);
-  color: var(--muted);
-  font-family: var(--font-monospace);
+  border-radius: max(var(--r-floor), calc(var(--r-control) - var(--s-1)));
+  color: var(--secondary);
+  font-family: var(--font-body);
   font-size: calc(13px * var(--reviewer-reading-scale, 1));
-  font-weight: 700;
+  font-weight: var(--w-medium);
   cursor: pointer;
+  transition:
+    background-color var(--t-quick) ease,
+    transform var(--t-press) var(--ease);
 }
 
 .hc-segmented-item:hover {
   color: var(--text);
 }
 
+.hc-segmented-item:active {
+  transform: scale(0.96);
+}
+
+.hc-segmented-item:focus-visible {
+  outline-offset: -2px;
+}
+
 .hc-segmented-item[aria-selected="true"] {
   background: var(--surface);
   color: var(--text);
-  box-shadow: inset 0 0 0 1px var(--border-strong);
+  box-shadow:
+    inset 0 0 0 1px var(--border-strong),
+    var(--shadow-raised);
 }
 
 .hc-step {
@@ -868,10 +1053,10 @@ html[data-theme="light"] .admin-shell {
   align-items: center;
   height: 24px;
   padding: 0 10px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--r-tile);
   font-size: calc(13px * var(--reviewer-reading-scale, 1));
-  font-weight: 700;
-  color: var(--muted);
+  font-weight: var(--w-medium);
+  color: var(--secondary);
 }
 
 .hc-step {
@@ -880,8 +1065,8 @@ html[data-theme="light"] .admin-shell {
   font-family: inherit;
   cursor: pointer;
   transition:
-    background 0.1s ease,
-    color 0.1s ease;
+    background-color var(--t-quick) ease,
+    color var(--t-quick) ease;
 }
 
 .hc-step:hover:not(:disabled) {
@@ -890,31 +1075,40 @@ html[data-theme="light"] .admin-shell {
 }
 
 .hc-step:disabled {
-  opacity: 0.45;
+  color: var(--muted);
+  border: 1px dashed var(--border-strong);
   cursor: not-allowed;
 }
 
 .hc-step[data-active],
 .hc-step[data-active]:hover {
-  background: var(--primary);
-  color: var(--on-primary);
+  background: var(--surface-active);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
 }
+
+/* ---- Disclosure ---- */
 
 .hc-details {
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
+  border: var(--hair) solid var(--border);
+  border-radius: var(--r-card);
 }
 
 .hc-details > summary {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 12px 14px;
+  gap: var(--s-2);
+  padding: var(--s-3) var(--s-4);
   font-size: calc(14px * var(--reviewer-reading-scale, 1));
-  font-weight: 700;
+  font-weight: var(--w-medium);
   cursor: pointer;
   list-style: none;
+  border-radius: var(--r-card);
+}
+
+.hc-details > summary:focus-visible {
+  outline-offset: -2px;
 }
 
 .hc-details > summary::-webkit-details-marker {
@@ -933,7 +1127,7 @@ html[data-theme="light"] .admin-shell {
   opacity: 1;
   transform: none;
   color: var(--muted);
-  transition: transform 0.1s ease;
+  transition: transform var(--t-quick) ease;
 }
 
 .hc-details[open] > summary::before {
@@ -941,29 +1135,21 @@ html[data-theme="light"] .admin-shell {
 }
 
 .hc-details-body {
-  padding: 0 14px 14px;
+  padding: 0 var(--s-4) var(--s-4);
 }
 
 .hc-card .hc-details {
   background: var(--sunken);
 }
 
-.hc-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--hc-muted);
-}
-
-.hc-dot[data-tone="warning"] { background: var(--hc-orange); }
-.hc-dot[data-tone="danger"] { background: var(--hc-red); }
-
 .hc-panel {
   background: var(--sunken);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  padding: 12px 14px;
+  box-shadow: inset 0 0 0 1px var(--border);
+  border-radius: var(--r-control);
+  padding: var(--s-3) var(--s-4);
 }
+
+/* ---- Checkboxes ---- */
 
 .hc-check {
   display: flex;
@@ -974,11 +1160,53 @@ html[data-theme="light"] .admin-shell {
   cursor: pointer;
 }
 
-.hc-check input {
+/* Drawn, not native: a 3:1 edge, ink when checked, a tick shape inside. */
+.hc-check input[type="checkbox"],
+.hc-table input[type="checkbox"] {
+  -webkit-appearance: none;
+  appearance: none;
+  position: relative;
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  margin: 3px 0 0;
+  background: var(--sunken);
+  border: var(--hair) solid var(--control-border);
+  border-radius: 5px;
+  cursor: pointer;
+  transition:
+    background-color var(--t-quick) ease,
+    transform var(--t-press) var(--ease);
+}
+.hc-check input[type="checkbox"]:active {
+  transform: scale(0.92);
+}
+.hc-check input[type="checkbox"]:checked,
+.hc-table input[type="checkbox"]:checked {
+  background: var(--primary);
+  border-color: var(--primary);
+}
+.hc-check input[type="checkbox"]:checked::after,
+.hc-table input[type="checkbox"]:checked::after {
+  content: "";
+  position: absolute;
+  left: 4.5px;
+  top: 1.5px;
+  width: 4px;
+  height: 8px;
+  border: solid var(--on-primary);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.hc-check input[type="checkbox"]:disabled {
+  cursor: not-allowed;
+  border-style: dashed;
+}
+.hc-check input[type="radio"] {
   margin-top: 3px;
-  width: 15px;
-  height: 15px;
-  accent-color: var(--hc-red);
+  width: 16px;
+  height: 16px;
+  accent-color: var(--primary);
   flex-shrink: 0;
   cursor: pointer;
 }
@@ -987,22 +1215,27 @@ html[data-theme="light"] .admin-shell {
   color: var(--text);
 }
 
+/* A counter that is still short reads as a plain count; once it is met it gets a tick. */
 .hc-counter {
   align-self: flex-end;
   font-family: var(--font-monospace);
   font-size: calc(11px * var(--reviewer-reading-scale, 1));
-  font-weight: 400;
-  color: var(--hc-red-ink);
+  font-weight: var(--w-regular);
+  color: var(--secondary);
 }
 
 .hc-counter[data-done] {
-  color: var(--hc-green-ink);
+  color: var(--text);
+  font-weight: var(--w-medium);
+}
+.hc-counter[data-done]::before {
+  content: "\2713\00a0";
 }
 
 .hc-file {
   font-family: inherit;
   font-size: calc(13px * var(--reviewer-reading-scale, 1));
-  font-weight: 400;
+  font-weight: var(--w-regular);
   color: var(--muted);
 }
 
@@ -1012,13 +1245,15 @@ html[data-theme="light"] .admin-shell {
   padding: 0 10px;
   font-family: inherit;
   font-size: calc(13px * var(--reviewer-reading-scale, 1));
-  font-weight: 700;
+  font-weight: var(--w-medium);
   color: var(--text);
-  background: var(--surface-hover);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
+  background: var(--surface);
+  border: var(--hair) solid var(--border-strong);
+  border-radius: var(--r-control);
   cursor: pointer;
 }
+
+/* ---- Rendered markdown (content, so strong stays semibold and links stay underlined) ---- */
 
 .hc-markdown {
   font-size: calc(15px * var(--reviewer-reading-scale, 1));
@@ -1027,16 +1262,20 @@ html[data-theme="light"] .admin-shell {
 }
 
 .hc-markdown > * + * {
-  margin-top: 12px;
+  margin-top: var(--s-3);
 }
 
 .hc-markdown h1,
 .hc-markdown h2,
 .hc-markdown h3,
 .hc-markdown h4 {
-  font-weight: 700;
+  font-weight: var(--w-medium);
   line-height: 1.25;
   margin-top: 20px;
+}
+
+.hc-markdown :is(strong, b) {
+  font-weight: var(--w-strong);
 }
 
 .hc-markdown h1 { font-size: calc(22px * var(--reviewer-reading-scale, 1)); }
@@ -1044,7 +1283,7 @@ html[data-theme="light"] .admin-shell {
 .hc-markdown h3 { font-size: calc(16px * var(--reviewer-reading-scale, 1)); }
 
 .hc-markdown a {
-  color: var(--accent);
+  color: var(--text);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
@@ -1058,15 +1297,15 @@ html[data-theme="light"] .admin-shell {
 .hc-markdown ol { list-style: decimal; }
 
 .hc-markdown li + li {
-  margin-top: 4px;
+  margin-top: var(--s-1);
 }
 
 .hc-markdown code {
   font-family: var(--font-monospace);
   font-size: 0.85em;
   background: var(--sunken);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  box-shadow: inset 0 0 0 1px var(--border);
+  border-radius: calc(var(--r-tile) - 2px);
   padding: 1px 4px;
 }
 
@@ -1074,27 +1313,27 @@ html[data-theme="light"] .admin-shell {
   font-family: var(--font-monospace);
   font-size: calc(13px * var(--reviewer-reading-scale, 1));
   background: var(--sunken);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 12px;
+  box-shadow: inset 0 0 0 1px var(--border);
+  border-radius: var(--r-control);
+  padding: var(--s-3);
   overflow-x: auto;
 }
 
 .hc-markdown pre code {
   background: none;
-  border: 0;
+  box-shadow: none;
   padding: 0;
 }
 
 .hc-markdown blockquote {
   border-left: 2px solid var(--border-strong);
-  padding-left: 12px;
+  padding-left: var(--s-3);
   color: var(--secondary);
 }
 
 .hc-markdown img {
   max-width: 100%;
-  border-radius: var(--radius);
+  border-radius: var(--r-control);
 }
 
 .hc-markdown table {
@@ -1104,65 +1343,47 @@ html[data-theme="light"] .admin-shell {
 
 .hc-markdown th,
 .hc-markdown td {
-  border: 1px solid var(--border);
+  border: var(--hair) solid var(--border-strong);
   padding: 6px 10px;
 }
 
 .hc-markdown hr {
   border: 0;
-  border-top: 1px solid var(--border);
+  border-top: var(--hair) solid var(--border);
 }
 
+/* ---- The review page reads like a document: regular weight, the body face, no extra bold ---- */
+
 .hc-review {
-  font-weight: 400;
+  font-weight: var(--w-regular);
 }
 
 .hc-review .font-bold,
 .hc-review strong,
 .hc-review b {
-  font-weight: 400;
+  font-weight: var(--w-regular);
 }
 
-/* Review page type: Phantom Sans for headings, labels, steps and section
-   headers so it scans like a document; JetBrains Mono stays on buttons and on
-   data (IDs, numbers, code via .hc-mono/.hc-code). Phantom Sans ships only
-   400 and 700. */
 .hc-review .hc-title {
-  font-family: var(--font-body);
-  font-size: calc(26px * var(--reviewer-reading-scale, 1));
-  font-weight: 700;
-  letter-spacing: -0.01em;
+  font-size: calc(22px * var(--reviewer-reading-scale, 1));
+  font-weight: var(--w-strong);
+  letter-spacing: -0.012em;
 }
 
 .hc-review .hc-heading {
-  font-family: var(--font-body);
   font-size: calc(16px * var(--reviewer-reading-scale, 1));
-  font-weight: 700;
+  font-weight: var(--w-medium);
   letter-spacing: 0;
 }
 
-.hc-review .hc-eyebrow {
-  font-family: var(--font-body);
-  font-weight: 700;
-  letter-spacing: 0.04em;
-}
-
 .hc-review .hc-label {
-  font-family: var(--font-body);
   font-size: calc(14px * var(--reviewer-reading-scale, 1));
-  font-weight: 700;
+  font-weight: var(--w-medium);
 }
 
 .hc-review .hc-label-hint {
-  font-family: var(--font-body);
   font-size: calc(13px * var(--reviewer-reading-scale, 1));
-  font-weight: 400;
-}
-
-.hc-review .hc-btn {
-  font-family: var(--font-monospace);
-  font-size: calc(13px * var(--reviewer-reading-scale, 1));
-  font-weight: 600;
+  font-weight: var(--w-regular);
 }
 
 .hc-review .hc-btn-sm {
@@ -1170,21 +1391,18 @@ html[data-theme="light"] .admin-shell {
 }
 
 .hc-review .hc-step {
-  font-family: var(--font-body);
   font-size: calc(14px * var(--reviewer-reading-scale, 1));
-  font-weight: 700;
+  font-weight: var(--w-medium);
 }
 
 .hc-review .hc-details > summary {
-  font-family: var(--font-body);
   font-size: calc(14px * var(--reviewer-reading-scale, 1));
-  font-weight: 700;
+  font-weight: var(--w-medium);
 }
 
 .hc-review .hc-table th,
 .hc-review .hc-dl dt {
-  font-family: var(--font-body);
-  font-weight: 700;
+  font-weight: var(--w-medium);
 }
 
 .hc-review .hc-dl dt {
@@ -1192,17 +1410,15 @@ html[data-theme="light"] .admin-shell {
 }
 
 .hc-review .hc-empty-title {
-  font-family: var(--font-body);
   font-size: calc(16px * var(--reviewer-reading-scale, 1));
-  font-weight: 700;
+  font-weight: var(--w-medium);
 }
 
 .hc-review .hc-markdown h1,
 .hc-review .hc-markdown h2,
 .hc-review .hc-markdown h3,
 .hc-review .hc-markdown h4 {
-  font-family: var(--font-body);
-  font-weight: 700;
+  font-weight: var(--w-medium);
 }
 
 .hc-review .hc-markdown h1 { font-size: calc(19px * var(--reviewer-reading-scale, 1)); }
@@ -1220,29 +1436,27 @@ html[data-theme="light"] .admin-shell {
 }
 
 .hc-save-status {
-  font-family: var(--font-monospace);
-  font-size: calc(11.5px * var(--reviewer-reading-scale, 1));
+  font-family: var(--font-body);
+  font-size: calc(12px * var(--reviewer-reading-scale, 1));
   color: var(--muted);
 }
 
 .hc-save-status[data-tone="success"] {
-  color: var(--hc-green-ink);
+  color: var(--text);
 }
 
 .hc-save-status[data-tone="danger"] {
-  color: var(--hc-red-ink);
+  color: var(--text);
+  font-weight: var(--w-strong);
 }
+
+/* ---- Scrollbars: thin, gray, only as visible as they need to be ---- */
 
 html:has(.admin-shell),
 .admin-shell,
 .admin-shell * {
   scrollbar-width: thin;
-  scrollbar-color: var(--border-strong) transparent;
-}
-
-html:has(.admin-shell) {
-  background: #131418;
-  scrollbar-color: #34343c #131418;
+  scrollbar-color: var(--control-border) transparent;
 }
 
 html:has(.admin-shell):hover,
@@ -1263,7 +1477,7 @@ html:has(.admin-shell)::-webkit-scrollbar-track,
 
 html:has(.admin-shell)::-webkit-scrollbar-thumb,
 .admin-shell ::-webkit-scrollbar-thumb {
-  background: var(--border-strong, #34343c);
+  background: var(--control-border, #808080);
   border: 3px solid transparent;
   border-radius: 999px;
   background-clip: padding-box;
@@ -1271,7 +1485,7 @@ html:has(.admin-shell)::-webkit-scrollbar-thumb,
 
 html:has(.admin-shell)::-webkit-scrollbar-thumb:hover,
 .admin-shell ::-webkit-scrollbar-thumb:hover {
-  background: var(--muted, #8492a6);
+  background: var(--muted, #666666);
   background-clip: padding-box;
 }
 
@@ -1280,41 +1494,30 @@ html:has(.admin-shell)::-webkit-scrollbar-corner,
   background: transparent;
 }
 
-@media (prefers-color-scheme: light) {
-  html:is([data-theme="system"], :not([data-theme])):has(.admin-shell) {
-    background: var(--hc-snow, #f9fafc);
-    scrollbar-color: #cfd6df #f9fafc;
-  }
-}
-
-html[data-theme="light"]:has(.admin-shell) {
-  background: var(--hc-snow, #f9fafc);
-  scrollbar-color: #cfd6df #f9fafc;
-}
-
 .hc-tabs,
 .hc-tabs:hover {
   scrollbar-width: none;
 }
 
 .hc-nav-count {
-  font-family: var(--font-monospace);
+  font-family: var(--font-body);
   font-size: calc(11px * var(--reviewer-reading-scale, 1));
-  font-weight: 700;
+  font-weight: var(--w-medium);
   line-height: 18px;
   min-width: 18px;
   height: 18px;
   padding: 0 5px;
-  border-radius: var(--radius-sm);
-  background: var(--primary);
-  color: var(--on-primary);
+  border-radius: calc(var(--r-tile) - 2px);
+  background: var(--sunken);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+  color: var(--text);
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
 
-.hc-nav-link[data-active] .hc-nav-count {
-  background: var(--on-primary);
-  color: var(--primary);
+.hc-nav-link[data-active] .hc-nav-count,
+.hc-nav-link[aria-current="page"] .hc-nav-count {
+  background: var(--surface);
 }
 
 /* ---- Pixl additions (same tokens and feel as the Wonders kit) ---- */
@@ -1339,7 +1542,8 @@ html[data-theme="light"]:has(.admin-shell) {
 
 .hc-nav-menu[data-active] > summary {
   color: var(--text);
-  background: var(--surface-hover);
+  background: var(--surface-active);
+  font-weight: var(--w-medium);
 }
 
 .hc-nav-menu-panel {
@@ -1349,12 +1553,8 @@ html[data-theme="light"]:has(.admin-shell) {
   left: 0;
   min-width: 210px;
   margin: 0;
-  padding: 4px;
+  padding: var(--s-1);
   list-style: none;
-  background: var(--surface);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-lg);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
 }
 
 .hc-nav-menu-panel .hc-nav-link {
@@ -1367,10 +1567,10 @@ html[data-theme="light"]:has(.admin-shell) {
   color: var(--text);
   font-family: inherit;
   font-size: calc(14px * var(--reviewer-reading-scale, 1));
-  height: 34px;
+  height: 32px;
   padding: 0 28px 0 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border: var(--hair) solid var(--control-border);
+  border-radius: var(--r-control);
   -webkit-appearance: none;
   appearance: none;
   background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%),
@@ -1379,42 +1579,56 @@ html[data-theme="light"]:has(.admin-shell) {
   background-size: 5px 5px;
   background-repeat: no-repeat;
 }
+.hc-native-select:hover {
+  border-color: var(--text);
+}
 
 .hc-native-select:focus {
-  outline: none;
-  border-color: var(--primary);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 20%, transparent);
+  border-color: var(--text);
 }
 
 .hc-live-pill {
-  font-family: var(--font-monospace);
-  font-size: calc(11.5px * var(--reviewer-reading-scale, 1));
-  font-weight: 700;
-  color: var(--hc-red-ink);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-body);
+  font-size: calc(12px * var(--reviewer-reading-scale, 1));
+  font-weight: var(--w-medium);
+  color: var(--text);
+}
+.hc-live-pill::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
 }
 
 .hc-kbd {
   font-family: var(--font-monospace);
   font-size: calc(11px * var(--reviewer-reading-scale, 1));
   padding: 1px 5px;
-  border-radius: var(--radius-sm);
+  border-radius: calc(var(--r-tile) - 2px);
   background: var(--sunken);
-  box-shadow: inset 0 0 0 1px var(--border);
-  color: var(--muted);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+  color: var(--secondary);
 }
 
 .hc-dialog {
-  background: var(--surface);
+  --outer-r: var(--r-panel);
+  background: color-mix(in srgb, var(--surface) 96%, transparent);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
   color: var(--text);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-lg);
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.5);
+  border: var(--hair) solid var(--border-strong);
+  border-radius: var(--r-panel);
+  box-shadow: var(--shadow-overlay);
   padding: 0;
   width: min(560px, calc(100vw - 32px));
 }
 
 .hc-dialog::backdrop {
-  background: rgba(0, 0, 0, 0.55);
+  background: var(--scrim);
 }
 
 /* Images inside rendered player markdown (lib/markdown.ts) */
@@ -1423,23 +1637,7 @@ html[data-theme="light"]:has(.admin-shell) {
   display: block;
 }
 
-/* Row actions inside tables are solid red, so they read as buttons at a glance.
-   Destructive ones keep their red outline and confirm styles stay green. */
-.hc-table .hc-btn-outline,
-.hc-table .hc-btn-ghost,
-.hc-table .hc-btn-cream {
-  background: var(--primary);
-  color: var(--on-primary);
-  border-color: transparent;
-}
 
-.hc-table .hc-btn-outline:hover:not(:disabled),
-.hc-table .hc-btn-ghost:hover:not(:disabled),
-.hc-table .hc-btn-cream:hover:not(:disabled) {
-  background: var(--primary);
-  color: var(--on-primary);
-  filter: brightness(var(--primary-lift));
-}
 
 /* More menu: one panel, a column per group */
 .hc-nav-mega {
@@ -1460,46 +1658,42 @@ html[data-theme="light"]:has(.admin-shell) {
 .hc-search-trigger {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--s-2);
   width: 100%;
   max-width: 560px;
-  height: 36px;
-  padding: 0 8px 0 12px;
+  height: 32px;
+  padding: 0 var(--s-2) 0 var(--s-3);
   background: var(--sunken);
   color: var(--muted);
   font-family: inherit;
   font-size: calc(14px * var(--reviewer-reading-scale, 1));
-  border: 1px solid var(--border);
-  border-radius: 999px;
+  border: var(--hair) solid var(--control-border);
+  border-radius: var(--r-control);
   cursor: pointer;
   transition:
-    border-color 0.1s ease,
-    color 0.1s ease;
+    border-color var(--t-quick) ease,
+    color var(--t-quick) ease;
 }
 
 .hc-search-trigger:hover {
-  border-color: var(--border-strong);
+  border-color: var(--text);
   color: var(--text);
 }
 
-.hc-search-trigger:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
 
 .hc-search-dialog {
   width: min(640px, calc(100vw - 32px));
   margin: 12vh auto auto;
   overflow: hidden;
-  border-radius: 12px;
+  border-radius: var(--r-panel);
 }
 
 .hc-search-input {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 12px 14px;
-  border-bottom: 1px solid var(--border);
+  padding: var(--s-3) var(--s-4);
+  border-bottom: var(--hair) solid var(--border);
 }
 
 .hc-search-input input {
@@ -1525,16 +1719,19 @@ html[data-theme="light"]:has(.admin-shell) {
 .hc-search-results {
   list-style: none;
   margin: 0;
-  padding: 6px;
+  padding: var(--s-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
   max-height: min(52vh, 460px);
   overflow-y: auto;
 }
 
 .hc-search-group {
-  padding: 10px 10px 4px;
+  padding: 10px 10px var(--s-1);
   color: var(--muted);
   font-size: calc(12px * var(--reviewer-reading-scale, 1));
-  font-weight: 700;
+  font-weight: var(--w-medium);
 }
 
 .hc-search-item {
@@ -1542,7 +1739,7 @@ html[data-theme="light"]:has(.admin-shell) {
   align-items: center;
   gap: 10px;
   width: 100%;
-  height: 38px;
+  height: 36px;
   padding: 0 10px;
   background: transparent;
   color: var(--secondary);
@@ -1550,7 +1747,8 @@ html[data-theme="light"]:has(.admin-shell) {
   font-size: calc(14px * var(--reviewer-reading-scale, 1));
   text-align: left;
   border: 0;
-  border-radius: var(--radius-lg);
+  /* Concentric: the panel's radius minus the results' 8px padding. */
+  border-radius: max(var(--r-floor), calc(var(--r-panel) - var(--s-2)));
   cursor: pointer;
 }
 
@@ -1560,19 +1758,20 @@ html[data-theme="light"]:has(.admin-shell) {
 }
 
 .hc-search-item[aria-selected="true"] {
-  background: var(--surface-hover);
+  background: var(--surface-active);
   color: var(--text);
+  font-weight: var(--w-medium);
 }
 
 .hc-search-item[aria-selected="true"] svg {
-  color: var(--primary);
+  color: var(--text);
 }
 
 .hc-search-footer {
   display: flex;
-  gap: 16px;
-  padding: 8px 14px;
-  border-top: 1px solid var(--border);
+  gap: var(--s-4);
+  padding: var(--s-2) var(--s-4);
+  border-top: var(--hair) solid var(--border);
   background: var(--sunken);
   color: var(--muted);
   font-size: calc(12px * var(--reviewer-reading-scale, 1));
@@ -1580,14 +1779,6 @@ html[data-theme="light"]:has(.admin-shell) {
 
 /* ---- Settings (app/settings): accents, density, swatches, switches ---- */
 
-/* "theme" has no rule: it keeps the theme's own --primary. */
-html[data-accent="red"] .admin-shell { --primary: var(--hc-red); }
-html[data-accent="orange"] .admin-shell { --primary: #e8590c; }
-html[data-accent="green"] .admin-shell { --primary: #12a37b; }
-html[data-accent="cyan"] .admin-shell { --primary: #1f8fb3; }
-html[data-accent="blue"] .admin-shell { --primary: var(--hc-blue); }
-/* The one preset dark ink fails on (3.6:1): white is 5.17:1, so it stays white and darkens on hover instead. */
-html[data-accent="purple"] .admin-shell { --primary: var(--hc-purple); --on-primary: var(--hc-white); --primary-lift: 0.92; }
 
 html[data-density="compact"] .admin-shell {
   font-size: calc(14px * var(--reviewer-reading-scale, 1));
@@ -1641,14 +1832,14 @@ html[data-density="compact"] .hc-main {
   align-items: center;
   gap: 10px;
   height: 36px;
-  padding: 0 12px;
+  padding: 0 var(--s-3);
   border: 0;
-  border-radius: var(--radius);
+  border-radius: var(--r-control);
   background: transparent;
   color: var(--secondary);
   font: inherit;
   font-size: calc(14px * var(--reviewer-reading-scale, 1));
-  font-weight: 700;
+  font-weight: var(--w-medium);
   text-align: left;
   cursor: pointer;
 }
@@ -1659,9 +1850,9 @@ html[data-density="compact"] .hc-main {
 }
 
 .hc-settings-nav-item[aria-current="page"] {
-  background: var(--surface);
+  background: var(--surface-active);
   color: var(--text);
-  box-shadow: inset 3px 0 0 var(--primary), inset 0 0 0 1px var(--border);
+  box-shadow: inset 0 0 0 1px var(--border);
 }
 
 @media (max-width: 760px) {
@@ -1685,16 +1876,20 @@ html[data-density="compact"] .hc-main {
 .hc-theme-card {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 8px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
+  gap: var(--s-2);
+  padding: var(--s-2);
+  border: var(--hair) solid var(--border);
+  border-radius: var(--r-card);
   background: var(--surface);
+  box-shadow: var(--shadow-raised);
   color: var(--text);
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: border-color 0.12s ease, box-shadow 0.12s ease;
+  transition: transform var(--t-press) var(--ease);
+}
+.hc-theme-card:active {
+  transform: scale(0.98);
 }
 
 .hc-theme-card:hover {
@@ -1702,8 +1897,8 @@ html[data-density="compact"] .hc-main {
 }
 
 .hc-theme-card[aria-pressed="true"] {
-  border-color: var(--primary);
-  box-shadow: 0 0 0 1px var(--primary);
+  border-color: var(--text);
+  box-shadow: 0 0 0 1px var(--text);
 }
 
 /* The mini window in each card: --p-* come from THEME_INFO previews. */
@@ -1712,9 +1907,9 @@ html[data-density="compact"] .hc-main {
   flex-direction: column;
   gap: 6px;
   height: 76px;
-  padding: 8px;
-  border: 1px solid rgb(127 127 127 / 0.25);
-  border-radius: var(--radius);
+  padding: var(--s-2);
+  border: var(--hair) solid var(--border-strong);
+  border-radius: var(--r-control);
   background: var(--p-bg);
 }
 
@@ -1756,38 +1951,15 @@ html[data-density="compact"] .hc-main {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: var(--s-4);
   padding: 10px 0;
-  border-top: 1px solid var(--border);
+  border-top: var(--hair) solid var(--border);
   font-size: calc(14px * var(--reviewer-reading-scale, 1));
 }
 
-.hc-swatch {
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  border: 2px solid transparent;
-  background: var(--swatch);
-  cursor: pointer;
-  transition: transform 0.1s ease;
-}
 
-.hc-swatch:hover {
-  transform: scale(1.1);
-}
 
-.hc-swatch[aria-pressed="true"] {
-  border-color: var(--surface);
-  box-shadow: 0 0 0 2px var(--swatch);
-}
 
-.hc-swatch[data-accent="theme"] { --swatch: var(--theme-primary, var(--hc-red)); }
-.hc-swatch[data-accent="red"] { --swatch: var(--hc-red); }
-.hc-swatch[data-accent="orange"] { --swatch: #e8590c; }
-.hc-swatch[data-accent="green"] { --swatch: #12a37b; }
-.hc-swatch[data-accent="cyan"] { --swatch: #1f8fb3; }
-.hc-swatch[data-accent="blue"] { --swatch: var(--hc-blue); }
-.hc-swatch[data-accent="purple"] { --swatch: var(--hc-purple); }
 
 .hc-switch {
   -webkit-appearance: none;
@@ -1798,9 +1970,9 @@ html[data-density="compact"] .hc-main {
   height: 22px;
   margin: 0;
   border-radius: 999px;
-  background: var(--border-strong);
+  background: var(--control-border);
   cursor: pointer;
-  transition: background 0.15s ease;
+  transition: background-color var(--t-quick) ease;
 }
 
 .hc-switch::after {
@@ -1811,28 +1983,28 @@ html[data-density="compact"] .hc-main {
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: var(--hc-white);
-  transition: transform 0.15s ease;
+  background: var(--surface);
+  box-shadow: var(--shadow-raised);
+  transition: transform var(--t-quick) var(--ease);
 }
 
 .hc-switch:checked {
   background: var(--primary);
+}
+.hc-switch:checked::after {
+  background: var(--on-primary);
 }
 
 .hc-switch:checked::after {
   transform: translateX(16px);
 }
 
-.hc-switch:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
 
 /* Segmented tabs that stay put while their own panel scrolls (the review
    page's right column). */
 .hc-segmented.hc-tabs-sticky {
   top: 0;
-  border-radius: var(--radius-lg);
+  border-radius: var(--r-control);
   background: var(--sunken);
 }
 
@@ -1856,7 +2028,8 @@ html[data-density="compact"] .hc-main {
 }
 
 .hc-commit-toggle:hover {
-  color: var(--primary-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .hc-diff {
@@ -1900,28 +2073,30 @@ html[data-density="compact"] .hc-main {
 }
 
 .hc-diff-file pre span[data-kind="add"] {
-  background: color-mix(in srgb, var(--hc-green) 16%, transparent);
+  background: light-dark(rgb(0 0 0 / 0.07), rgb(255 255 255 / 0.12));
 }
 
 .hc-diff-file pre span[data-kind="del"] {
-  background: color-mix(in srgb, var(--hc-red) 16%, transparent);
+  color: var(--secondary);
+  background: repeating-linear-gradient(135deg, light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.12)) 0 2px, transparent 2px 6px);
 }
 
 .hc-diff-file pre span[data-kind="hunk"] {
-  color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  color: var(--muted);
+  font-style: italic;
+  background: var(--surface-hover);
 }
 
 .hc-diff-popover {
   position: absolute;
   z-index: 30;
   top: calc(100% - 6px);
-  left: 12px;
+  left: var(--s-3);
   width: min(820px, 70vw);
   white-space: normal;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-lg);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  border: var(--hair) solid var(--border-strong);
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow-floating);
   overflow: hidden;
 }
 
@@ -1937,14 +2112,14 @@ html[data-density="compact"] .hc-main {
   max-width: 320px;
   padding: 6px 10px;
   transform: translate(-50%, -100%);
-  background: var(--hc-cream);
-  color: var(--on-cream);
+  background: var(--ink);
+  color: var(--on-ink);
   font-size: calc(12.5px * var(--reviewer-reading-scale, 1));
-  font-weight: 400;
+  font-weight: var(--w-regular);
   line-height: 1.4;
   text-align: center;
-  border-radius: var(--radius);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  border-radius: var(--r-control);
+  box-shadow: var(--shadow-floating);
   pointer-events: none;
   animation: hc-tooltip-in 0.12s ease-out;
 }
@@ -1960,14 +2135,14 @@ html[data-density="compact"] .hc-main {
   top: 100%;
   margin-left: -5px;
   border: 5px solid transparent;
-  border-top-color: var(--hc-cream);
+  border-top-color: var(--ink);
 }
 
 .hc-tooltip[data-below]::after {
   top: auto;
   bottom: 100%;
   border-top-color: transparent;
-  border-bottom-color: var(--hc-cream);
+  border-bottom-color: var(--ink);
 }
 
 @keyframes hc-tooltip-in {
@@ -2032,7 +2207,7 @@ html[data-density="compact"] .hc-main {
   .hc-review-handle:hover > span,
   .hc-review-handle:focus-visible > span,
   .hc-review-split[data-dragging] .hc-review-handle > span {
-    background: var(--primary);
+    background: var(--text);
     height: 88px;
   }
 

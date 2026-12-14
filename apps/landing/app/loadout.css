@@ -122,3 +122,26 @@ h3 {
   font-weight:700;
   line-height:1.15
 }
+
+/* Colour names for the staff area's shadcn components (reviewer-dash/components/ui). They point at the staff tokens in
+   reviewer-dash/app/_ui/tokens.css, which only exist inside .admin-shell, so nothing outside the staff area changes. No radius names are
+   mapped here: the public site uses rounded-md and rounded-lg, and the staff components set their radius from the staff scale. */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--fg);
+  --color-card: var(--surface);
+  --color-card-foreground: var(--fg);
+  --color-popover: var(--surface);
+  --color-popover-foreground: var(--fg);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--on-primary);
+  --color-secondary: var(--surface-hover);
+  --color-secondary-foreground: var(--fg);
+  --color-muted: var(--surface-hover);
+  --color-muted-foreground: var(--fg-muted);
+  --color-accent: var(--surface-hover);
+  --color-accent-foreground: var(--fg);
+  --color-destructive: var(--fg);
+  --color-input: var(--control-border);
+  --color-ring: var(--fg);
+}

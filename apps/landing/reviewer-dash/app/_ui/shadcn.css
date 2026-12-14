@@ -1,0 +1,4 @@
+/* Base rules the shadcn components expect, scoped to the staff area. The colour names themselves are in app/loadout.css (@theme inline). */
+.admin-shell [data-slot] {
+  border-color: var(--border);
+}

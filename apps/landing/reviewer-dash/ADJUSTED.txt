@@ -47,6 +47,7 @@ app/(reviewer)/reviewer/fulfillers/[id]/page.tsx
 
 reviewer-dash/app/_ui/nav.ts
 app/(reviewer)/reviewer/review/hardware/page.tsx
+# Tombstone: this page was removed on purpose. The line stops a re-run of the copy script from recreating it.
 app/(reviewer)/reviewer/removed/page.tsx
 app/(reviewer)/reviewer/stats/page.tsx
 app/(reviewer)/reviewer/review/(tabs)/layout.tsx
@@ -64,6 +65,7 @@ reviewer-dash/app/actions-ops.ts
 reviewer-dash/lib/tickets.ts
 reviewer-dash/lib/ticketsApi.ts
 reviewer-dash/lib/airtable.ts
+# Tombstones: these three budget libraries were removed on purpose. The lines stop a re-run from recreating them.
 reviewer-dash/lib/budget.ts
 reviewer-dash/lib/budgetPosition.ts
 reviewer-dash/lib/budgetCash.ts
@@ -72,7 +74,6 @@ reviewer-dash/lib/eligibility/evidence.ts
 app/(reviewer)/reviewer/operations/page.tsx
 app/(reviewer)/reviewer/desk-summary-pages.test.tsx
 app/(reviewer)/reviewer/fulfillment/airbridge-preview/page.tsx
-app/(reviewer)/reviewer/removed/page.tsx
 app/api/tickets/route.ts
 app/api/tickets/[ts]/thread/route.ts
 app/api/tickets/[ts]/resolve/route.ts
@@ -142,6 +143,7 @@ app/(reviewer)/reviewer/review/(tabs)/guidelines/page.tsx
 app/(reviewer)/reviewer/review/(tabs)/log/page.tsx
 app/(reviewer)/reviewer/review/(tabs)/proposed-bans/page.tsx
 app/(reviewer)/reviewer/review/(tabs)/reviewed/page.tsx
+# Tombstone: this page was removed on purpose. The line stops a re-run of the copy script from recreating it.
 app/(reviewer)/reviewer/review/(tabs)/spot-check/page.tsx
 app/(reviewer)/reviewer/review/(tabs)/stats/page.tsx
 app/(reviewer)/reviewer/review/[id]/page.tsx
@@ -189,7 +191,6 @@ reviewer-dash/app/_components/ReviewVerdictBar.tsx
 reviewer-dash/app/_ui/review-form.css
 reviewer-dash/lib/reviewGates.ts
 reviewer-dash/lib/reviewGates.test.ts
-reviewer-dash/lib/reviewGates.reference.test-helper.ts
 reviewer-dash/lib/reviewNext.ts
 reviewer-dash/lib/reviewNext.test.ts
 reviewer-dash/lib/reviewVerdictBar.test.ts
@@ -225,3 +226,38 @@ app/(reviewer)/reviewer/forms/FormEditor.tsx
 # Nav badge counts, moved out of the layout (10 Dec 2026)
 reviewer-dash/lib/nav-counts.ts
 reviewer-dash/lib/nav-counts.test.ts
+
+# Hand-edited copies found by the 14 Dec 2026 cleanup audit (report 3, F1). A re-run would have overwritten them.
+# The last three (auditTarget.ts, eligibility/engine.ts, hours.ts) differ because the Pixl pin moved after the port, not by hand: they hold the port version until the owner decides.
+reviewer-dash/app/_components/CommitList.tsx
+reviewer-dash/app/_components/GrowthChart.tsx
+reviewer-dash/app/_components/HackatimePanel.tsx
+reviewer-dash/app/_components/Loading.tsx
+reviewer-dash/app/_components/MassSelect.tsx
+reviewer-dash/app/_components/ProjectNotes.tsx
+reviewer-dash/app/_components/ReadmePanel.tsx
+reviewer-dash/app/_components/ReviewMacroEditor.tsx
+reviewer-dash/app/_components/ReviewVerdictChart.tsx
+reviewer-dash/app/_ui/Tabs.tsx
+reviewer-dash/app/_ui/ui.tsx
+app/(reviewer)/reviewer/operations/actions.ts
+app/(reviewer)/reviewer/review/(tabs)/loading.tsx
+app/(reviewer)/reviewer/review/[id]/Await.tsx
+app/(reviewer)/reviewer/review/[id]/loading.tsx
+reviewer-dash/components/charts/bar-chart.tsx
+reviewer-dash/components/charts/chart-context.tsx
+reviewer-dash/components/charts/path-stroke-utils.ts
+reviewer-dash/components/charts/tooltip/chart-tooltip.tsx
+reviewer-dash/components/charts/tooltip/tooltip-box.tsx
+reviewer-dash/lib/audit.ts
+reviewer-dash/lib/eligibility/policy.ts
+reviewer-dash/lib/githubRepoOwner.test.ts
+reviewer-dash/lib/markdown.ts
+reviewer-dash/lib/reviewAccess.test.ts
+reviewer-dash/lib/reviewAccess.ts
+reviewer-dash/lib/roles.ts
+reviewer-dash/lib/safeUrl.test.ts
+reviewer-dash/lib/safeUrl.ts
+reviewer-dash/lib/auditTarget.ts
+reviewer-dash/lib/eligibility/engine.ts
+reviewer-dash/lib/hours.ts

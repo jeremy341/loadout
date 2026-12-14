@@ -6,7 +6,6 @@ import "@/reviewer-dash/app/_ui/admin.css";
 import "@/reviewer-dash/app/_ui/tokens.css";
 import "@/reviewer-dash/app/reviewer-root.css";
 import "@/reviewer-dash/app/_ui/rail.css";
-import "@/reviewer-dash/app/_ui/shadcn.css";
 import ReviewerNotice from "@/reviewer-dash/app/_ui/ReviewerNotice";
 import ThemeToggle from "@/reviewer-dash/app/_ui/ThemeToggle";
 import { databaseConfigured } from "@/lib/platform/db";

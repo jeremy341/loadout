@@ -272,8 +272,14 @@ export function getSlackWeb(client: SlackClient, log: Logger): SlackWeb {
   return web;
 }
 
+// The Slack client's defaults are no timeout and ten retries over about thirty minutes: a stuck call could stall the outbox poller
+// with no log line, and a retried post after a network error could reach Slack twice. Here a call gives up after ten seconds, the
+// client retries nothing itself, and a rate limit is raised as an error so createCall waits out Retry-After and tries again.
+export const SLACK_CLIENT_OPTIONS = { timeout: 10_000, retryConfig: { retries: 0 }, rejectRateLimitedCalls: true } as const;
+
 export function createSlackApp(config: Config, opts: { log: Logger; customRoutes?: CustomRoutes }): App {
   const app = new App({
+    clientOptions: { ...SLACK_CLIENT_OPTIONS, retryConfig: { ...SLACK_CLIENT_OPTIONS.retryConfig } },
     token: config.slackBotToken,
     signingSecret: config.slackSigningSecret,
     endpoints: "/slack/events",

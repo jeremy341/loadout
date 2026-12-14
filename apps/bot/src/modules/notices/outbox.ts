@@ -221,7 +221,8 @@ export function createOutboxPoller(opts: {
     if (stopped) return;
     const delay = POLL_INTERVAL_MS + Math.floor(opts.random() * POLL_JITTER_MS);
     handle = opts.setTimer(() => {
-      void tick().then(schedule);
+      // finally, so a rejected tick can never stop the poller.
+      void tick().finally(schedule);
     }, delay);
   };
 

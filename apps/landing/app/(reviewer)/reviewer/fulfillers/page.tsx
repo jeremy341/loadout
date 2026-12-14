@@ -46,7 +46,7 @@ export default async function FulfillersPage() {
       {rows.length === 0 ? (
         <EmptyState title="No fulfillers yet." icon="person" />
       ) : (
-        <div className="hc-table-wrap" role="region" aria-label="Fulfillers" tabIndex={0}>
+        <div className="hc-table-wrap fd-roster-wrap" role="region" aria-label="Fulfillers" tabIndex={0}>
           <table className="hc-table fd-roster">
             <caption className="sr-only">Fulfillers</caption>
             <thead>
@@ -75,7 +75,7 @@ export default async function FulfillersPage() {
                       <Link href={`/fulfillment?stage=all&fulfiller=${row.personId}`} className="hc-link">
                         Orders<span className="sr-only"> of {row.name}</span>
                       </Link>
-                      <DeskForm action={removeRosterFulfiller} submit="Remove" pending="Removing…" variant="danger" className="fd-inline-form">
+                      <DeskForm action={removeRosterFulfiller} submit="Remove" pending="Removing…" variant="outline" className="fd-inline-form">
                         <input type="hidden" name="personId" value={row.personId} />
                       </DeskForm>
                     </div>

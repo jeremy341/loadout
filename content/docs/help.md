@@ -30,7 +30,7 @@ Check any images or logs before sharing them. The channel is public, so remove p
 
 ## Keeping up with changes
 
-**#loadout-docs** shares guide updates with links to the current pages. Keep questions in [#loadout-help](https://app.slack.com/client/E09V59WQY1E/C0C6XBLM0M7) so they can be discussed there.
+Keep questions in [#loadout-help](https://app.slack.com/client/E09V59WQY1E/C0C6XBLM0M7) so they can be discussed there.
 
 If you're reading an old screenshot or a copied message, open its linked guide as well. That is where a correction or changed rule should appear.
 

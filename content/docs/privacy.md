@@ -20,7 +20,7 @@ Your handle and your approved hours can appear on public stats and the [leaderbo
 
 You can ask to delete your account at any time. Type your handle to confirm.
 
-1. **A waiting period starts.** Settings shows the date your account will be deleted. Until then nothing is removed, so you can change your mind and cancel.
+1. **A waiting period starts.** The waiting period is 14 days. Settings shows the date your account will be deleted. Until then nothing is removed, so you can change your mind and cancel.
 2. **Your API keys stop working straight away.** See [API keys](/docs/api).
 3. **When the date arrives,** your account is deleted. Deleted data can't be brought back.
 

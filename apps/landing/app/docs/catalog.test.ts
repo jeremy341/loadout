@@ -36,7 +36,8 @@ describe('participant documentation scope', () => {
     // Public on purpose: the planned 10% Era Ore bonus (approved 2026-10-14, Plan 19), and the rate of 10 Ore an hour, the level discount,
     // the 10% Field Requisition (so up to 30% off in total) and the planned prices (approved by the owner 2026-10-15, Plan 21).
     // Other calibration stays out.
-    expect(text).not.toMatch(/GitHub CLI|CodeScene|branch protection|promotion PR|bootstrap prompt|PLAN\/|\b14 days\b/);
+    // "14 days" is the owner-decided account deletion window (lib/platform/privacy.ts default), so it may appear.
+    expect(text).not.toMatch(/GitHub CLI|CodeScene|branch protection|promotion PR|bootstrap prompt|PLAN\//);
     expect(pages.find((page) => page.slug === 'eras')?.body).toMatch(/10% extra Ore/);
     for (const slug of ['contributing','architecture','references','operations','library','plans']) expect(pages.some((page) => page.slug === slug)).toBe(false);
     expect(text).toContain('Originality');

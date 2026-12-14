@@ -52,7 +52,7 @@ export default async function ReportDetailPage({
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6 [&>header]:mb-0">
       <div>
         <TextLink href="/reports" className="inline-flex items-center gap-1 text-sm">
           <Icon glyph="view-back" size={18} />
@@ -79,7 +79,7 @@ export default async function ReportDetailPage({
 
       <Flash error={error} ok={ok} />
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="flex min-w-0 flex-col gap-6">
           <Card>
             <CardHeader title="Reason given" icon="message-simple" action={<Badge tone="neutral">{report.rule}</Badge>} />
@@ -162,25 +162,25 @@ export default async function ReportDetailPage({
                   <form action={resolveReport}>
                     <input type="hidden" name="id" value={report.id} />
                     <input type="hidden" name="action" value="dismiss" />
-                    <ActionButton variant="ghost" size="sm" pendingLabel="Dismissing...">
+                    <ActionButton variant="outline" size="sm" pendingLabel="Dismissing..." confirm={`Dismiss this report on ${report.target_name}? It leaves the open list.`}>
                       Dismiss
                     </ActionButton>
                   </form>
                 </div>
               )}
 
-              <div className="flex flex-col gap-2">
+              <div className="flex flex-col gap-2 border-t border-[var(--border)] pt-4">
                 <p className="hc-eyebrow">On {report.target_name}</p>
-                <div className="flex flex-wrap items-center gap-3">
+                <div className="flex flex-col gap-2">
                   <WarnForm userId={report.target_id} compact />
                   <BanForm userId={report.target_id} compact />
                 </div>
               </div>
 
               {revealReporter && (
-                <div className="flex flex-col gap-2">
+                <div className="flex flex-col gap-2 border-t border-[var(--border)] pt-4">
                   <p className="hc-eyebrow">On the reporter, for false or abusive reports</p>
-                  <div className="flex flex-wrap items-center gap-3">
+                  <div className="flex flex-col gap-2">
                     <WarnForm userId={report.reporter_id} compact />
                     <BanForm userId={report.reporter_id} compact />
                   </div>

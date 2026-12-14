@@ -1,11 +1,10 @@
-// Database readers for the reviewer desk's overview, stats and fulfiller pages. Server only (uses the database). Every figure is a count or
+// Database readers for the reviewer desk's overview and stats pages. Server only (uses the database). Every figure is a count or
 // a sum over rows the platform already stores; there is no fixture here, and an empty database yields zeros, not invented numbers.
 //   readDeskCounts(now?)             -> DeskCounts          builders, projects, violations in 7 days, active bans
 //   readDeskGrowth(days, now?)       -> DeskGrowth          cumulative builders and projects, daily violations
 //   readPublicTotals()               -> PublicTotals        approved projects, approved hours, Ore from approved hours, reviews
 //   readShipsSeries(days, now?)      -> DailyPoint[]        projects first shipped per day
 //   readApprovedGallery(limit)       -> ApprovedProject[]   latest approved projects
-//   readFulfillerCommitments(id)     -> FulfillerOrder[]    the orders a fulfiller took, newest first
 import { db } from "./db";
 import { dailySeries, seriesStart, type DailyPoint } from "./desk-summary";
 
@@ -112,54 +111,5 @@ export async function readApprovedGallery(limit: number): Promise<ApprovedProjec
     description: row.description ?? "",
     approvedHours: row.approvedMinutes > 0 ? Math.round((row.approvedMinutes / 60) * 10) / 10 : null,
     owner: row.owner.displayName,
-  }));
-}
-
-type FulfillerOrder = {
-  commitmentId: string;
-  orderNumber: string;
-  orderStatus: string;
-  buyerId: string;
-  buyerName: string;
-  items: string;
-  quantity: number;
-  tracking: string;
-  committedAt: Date;
-  doneAt: Date | null;
-  shippedAt: Date | null;
-};
-
-export async function readFulfillerCommitments(personId: string): Promise<FulfillerOrder[]> {
-  const rows = await db().fulfillmentCommitment.findMany({
-    where: { fulfillerId: personId },
-    orderBy: { committedAt: "desc" },
-    select: {
-      id: true,
-      committedAt: true,
-      doneAt: true,
-      order: {
-        select: {
-          number: true,
-          status: true,
-          trackingNumber: true,
-          person: { select: { id: true, displayName: true } },
-          lines: { select: { quantity: true, item: { select: { name: true } } } },
-          events: { where: { status: "shipped" }, orderBy: { at: "asc" }, take: 1, select: { at: true } },
-        },
-      },
-    },
-  });
-  return rows.map((row) => ({
-    commitmentId: row.id,
-    orderNumber: row.order.number,
-    orderStatus: row.order.status,
-    buyerId: row.order.person.id,
-    buyerName: row.order.person.displayName,
-    items: row.order.lines.map((line) => line.item.name).join(", "),
-    quantity: row.order.lines.length === 1 ? row.order.lines[0].quantity : 1,
-    tracking: row.order.trackingNumber ?? "",
-    committedAt: row.committedAt,
-    doneAt: row.doneAt,
-    shippedAt: row.order.events[0]?.at ?? null,
   }));
 }

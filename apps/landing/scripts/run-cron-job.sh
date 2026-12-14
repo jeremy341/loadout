@@ -9,7 +9,7 @@ job="${1:?job name is required}"
 env_file="${2:?shared env file is required}"
 
 case "$job" in
-  hackatime-sync|stats-snapshot|queue-health|airbridge-preview|rate-limit-cleanup|session-cleanup|fraud-precheck|fraud-robert-sync) ;;
+  hackatime-sync|stats-snapshot|queue-health|rate-limit-cleanup|session-cleanup|fraud-precheck|fraud-robert-sync) ;;
   *) echo "unknown job: $job"; exit 2 ;;
 esac
 

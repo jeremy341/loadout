@@ -297,30 +297,6 @@ html[data-reading-size="200"] .reviewer-root .hc-badge {
   }
 }
 
-/* Fulfillment on a phone: once a request is selected (?order=), it comes first, straight under the page title, ahead of the pipeline
-   and the list. Only the visual order moves; the document order is unchanged, and "Back to the requests list" jumps to the list. */
-.fw-page > header {
-  order: -2;
-}
-.fw-back-to-list {
-  display: none;
-}
-@media (max-width: 1179.98px) {
-  .fw-page[data-explicit="true"] > .fw-grid {
-    display: contents;
-  }
-  .fw-page[data-explicit="true"] .fw-pane {
-    order: -1;
-  }
-  .fw-page[data-explicit="true"] .fw-back-to-list {
-    display: inline-flex;
-    margin: 10px 14px 0;
-  }
-  .fw-list {
-    scroll-margin-top: 72px;
-  }
-}
-
 /* ---- Staging honesty, shortcuts and cheer (.ulpi/design/reviewer-desk-staging-honesty.md) ---- */
 
 /* "Not connected" notes read differently from "Sample data" ones by more than the word: a dashed rule instead of a solid one. */
@@ -487,12 +463,5 @@ html[data-theme="light"] .reviewer-root .admin-shell {
     left: 16px;
     right: 16px;
     width: auto;
-  }
-}
-
-@media (max-width: 640px) {
-  /* The Fulfillment filter panel hangs off the right edge of its card, so it also has to give up the page and card gutters. */
-  .reviewer-root .fw-filter-body {
-    width: min(430px, calc(100vw - 64px));
   }
 }

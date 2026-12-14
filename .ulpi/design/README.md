@@ -133,7 +133,7 @@ Read `reviewer-shell-v2.md` for the shell and layout, the v2 briefs for pages, `
 - [`reviewer-desk-staging-honesty.md`](reviewer-desk-staging-honesty.md): the 22 Nov 2026 staging pass on the reviewer desk: LOADOUT wording, sample data and not-connected notes, keyboard shortcuts. Not reviewed by the owner.
 - [`reviewer-site.md`](reviewer-site.md): the base brief for the separate reviewer host: rules, roles and sample data, with the round 4 parity notes.
 - [`reviewer-moderation.md`](reviewer-moderation.md): Reports, Violations, Bans and Audit log (round 4 parity notes; page ownership rules).
-- [`reviewer-fulfilment.md`](reviewer-fulfilment.md): the Fulfilment group (pipeline, fulfillers, tickets) from round 4.
+- [`fulfilment-desk.md`](fulfilment-desk.md): the slim LOADOUT-owned fulfilment desk (14 Dec 2026): one list, one order page, the roster, HCA addresses. Replaces the round 4 Pixl-ported Fulfilment group.
 - [`reviewer-own-order.md`](reviewer-own-order.md): owners may fulfil their own eligible orders; other fulfillers remain refused.
 - [`reviewer-age-exceptions.md`](reviewer-age-exceptions.md): the owner-only flow for live age-exception records (9 Dec 2026).
 - [`reviewer-evidence-real-data.md`](reviewer-evidence-real-data.md): evidence provenance for Hackatime and Lapse on review, project and player details (8 Dec 2026).

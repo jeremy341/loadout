@@ -262,6 +262,8 @@ test.describe("shop and fulfilment", () => {
     await page.goto("/shop");
     await expect(page.getByRole("heading", { name: "Shop", exact: true })).toBeVisible();
     await expect(page.getByText(/\d+ Ore/).first()).toBeVisible();
+    // The add form folds into a disclosure above the list, so open it to read its price field.
+    await page.getByText("Add an item", { exact: true }).click();
     await expect(page.getByText(/Base price \(Ore\)/).first()).toBeVisible();
     await expect(page.locator("main")).not.toContainText(/region/i);
     await page.goto("/shop-detail");

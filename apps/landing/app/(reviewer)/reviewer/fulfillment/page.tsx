@@ -43,9 +43,9 @@ function emptyTitle(filters: DeskFilters): string {
 function Money({ row }: { row: DeskRow }) {
   if (row.totalOre === null) return <span className="hc-muted">Not quoted</span>;
   return (
-    <span className="tabular-nums">
-      {row.totalOre.toLocaleString("en-GB")} Ore
-      {row.budgetCents !== null ? <span className="hc-muted"> · {formatUsd(row.budgetCents)}</span> : null}
+    <span className="fd-money tabular-nums">
+      <span>{row.totalOre.toLocaleString("en-GB")} Ore</span>
+      {row.budgetCents !== null ? <span className="hc-muted fd-money-sub">{formatUsd(row.budgetCents)}</span> : null}
     </span>
   );
 }
@@ -129,20 +129,26 @@ export default async function FulfilmentListPage({ searchParams }: { searchParam
           <input id="fd-q" name="q" type="search" className="hc-input" defaultValue={filters.q} maxLength={100} placeholder="Order number, item or handle" />
           <button type="submit" className={buttonClass("outline", "sm")}>Search</button>
         </form>
-        <nav className="fd-chips" aria-label="Filter by stage">
-          {STAGE_CHIPS.map((chip) => (
-            <Link key={chip.key} href={deskHref(filters, { stage: chip.key })} className="fd-chip" aria-current={filters.stage === chip.key ? "page" : undefined}>
-              {chip.label}
-            </Link>
-          ))}
-        </nav>
-        <nav className="fd-chips" aria-label="Filter by type">
-          {TYPE_CHIPS.map((chip) => (
-            <Link key={chip.key} href={deskHref(filters, { type: chip.key })} className="fd-chip" aria-current={filters.type === chip.key ? "page" : undefined}>
-              {chip.label}
-            </Link>
-          ))}
-        </nav>
+        <div className="fd-chip-row">
+          <span className="fd-chip-label" aria-hidden="true">Stage</span>
+          <nav className="fd-chips" aria-label="Filter by stage">
+            {STAGE_CHIPS.map((chip) => (
+              <Link key={chip.key} href={deskHref(filters, { stage: chip.key })} className="fd-chip" aria-current={filters.stage === chip.key ? "page" : undefined}>
+                {chip.label}
+              </Link>
+            ))}
+          </nav>
+        </div>
+        <div className="fd-chip-row">
+          <span className="fd-chip-label" aria-hidden="true">Type</span>
+          <nav className="fd-chips" aria-label="Filter by type">
+            {TYPE_CHIPS.map((chip) => (
+              <Link key={chip.key} href={deskHref(filters, { type: chip.key })} className="fd-chip" aria-current={filters.type === chip.key ? "page" : undefined}>
+                {chip.label}
+              </Link>
+            ))}
+          </nav>
+        </div>
         {filters.fulfiller ? (
           <p className="fd-active-filter">
             Orders claimed or shipped by <strong>{fulfillerName ?? "a former fulfiller"}</strong>.{" "}
@@ -152,7 +158,13 @@ export default async function FulfilmentListPage({ searchParams }: { searchParam
       </section>
 
       {rows.length === 0 ? (
-        <EmptyState title={emptyTitle(filters)} icon="package" />
+        <EmptyState title={emptyTitle(filters)} icon="package">
+          {filters.q || filters.mine || filters.flagged || filters.fulfiller || filters.type !== "all" || filters.stage !== "open" ? (
+            <Link href="/fulfillment" className="hc-link">Back to open orders</Link>
+          ) : (
+            "New orders appear here as builders place them."
+          )}
+        </EmptyState>
       ) : (
         <>
           <div className="hc-table-wrap fd-table" role="region" aria-label="Orders" tabIndex={0}>
@@ -193,7 +205,7 @@ export default async function FulfilmentListPage({ searchParams }: { searchParam
                   <Link href={`/fulfillment/${row.ref}`} className="hc-link fd-ref">{row.label}</Link>
                   <StageCell row={row} />
                 </h2>
-                <p>{row.item}</p>
+                <p className="fd-row-item">{row.item}</p>
                 <p className="hc-caption">
                   {row.country ?? "Country not given"} · <Money row={row} /> · <Claimer row={row} />
                 </p>

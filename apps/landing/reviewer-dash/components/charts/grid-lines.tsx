@@ -81,7 +81,7 @@ interface GridLinesBaseProps<Value> extends GridLineSvgProps {
   /** Extra pixel offset added to every line. */
   offset?: number;
   lineStyle?: CSSProperties;
-  /** Default: `#eaf0f6` (visx). */
+  /** Default: the staff hairline token (gray in both themes). */
   stroke?: string;
   /** Default: 1 */
   strokeWidth?: string | number;
@@ -160,7 +160,7 @@ export function GridRows<Value>({
   left = 0,
   scale,
   width,
-  stroke = "#eaf0f6",
+  stroke = "var(--border)",
   strokeWidth = 1,
   strokeDasharray,
   className,
@@ -188,7 +188,7 @@ export function GridColumns<Value>({
   left = 0,
   scale,
   height,
-  stroke = "#eaf0f6",
+  stroke = "var(--border)",
   strokeWidth = 1,
   strokeDasharray,
   className,

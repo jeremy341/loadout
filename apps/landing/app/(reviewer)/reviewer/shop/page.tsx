@@ -21,7 +21,6 @@ import {
   Badge,
   ButtonLink,
   Card,
-  CardHeader,
   Checkbox,
   Details,
   EmptyState,
@@ -36,6 +35,8 @@ import {
   Pagination,
 } from "@/reviewer-dash/app/_ui/ui";
 
+import "./shop.css";
+
 export const dynamic = "force-dynamic";
 
 const PER = 8;
@@ -44,8 +45,8 @@ const GENERAL = "General";
 // Items have no photo here: LOADOUT carries no shop imagery on the reviewer site, so every item shows the same plain tile.
 function ItemThumb() {
   return (
-    <span className="hc-muted grid h-20 w-20 shrink-0 place-items-center rounded-md border border-[var(--border)] bg-[var(--sunken)]">
-      <Icon glyph="bag" size={32} />
+    <span className="sp-thumb hc-muted" aria-hidden="true">
+      <Icon glyph="bag" size={24} />
     </span>
   );
 }
@@ -90,7 +91,7 @@ export default async function ShopPage({
   const tabLabel = tab === "all" ? "the shop" : tab;
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="sp-page flex flex-col gap-6">
       <PageHeader
         title="Shop"
         description="Items in the LOADOUT shop. Each has one base Ore price, the same everywhere, and names the tracks it relates to. Level discounts and Requisitions are rules, shown here only as notes."
@@ -132,17 +133,16 @@ export default async function ShopPage({
           </form>
         </div>
 
-        <Card>
-          <CardHeader title="Add an item" icon="plus" />
-          <AddShopItemForm action={addShopItem} />
-          <div className="mt-5">
-            <Details summary="Bulk upload from CSV">
-              <BulkUploadShopItemsForm />
-            </Details>
-          </div>
+        <Card className="sp-add">
+          <Details summary="Add an item" open={Boolean(shopError)}>
+            <AddShopItemForm action={addShopItem} />
+          </Details>
+          <Details summary="Bulk upload from CSV">
+            <BulkUploadShopItemsForm />
+          </Details>
         </Card>
 
-        <h2 className="hc-heading flex items-center gap-2 text-base">
+        <h2 className="hc-heading flex flex-wrap items-center gap-x-2 text-base">
           {allItems.length} item{allItems.length === 1 ? "" : "s"} in {tabLabel}
           {query && <Muted className="text-sm font-normal">matching &quot;{q}&quot;</Muted>}
         </h2>
@@ -158,12 +158,12 @@ export default async function ShopPage({
             {items.map((item) => {
               const stock = stockByItem.get(item.id) ?? [];
               return (
-                <Card key={item.id} className={item.active ? "" : "opacity-60"}>
-                  <div className="flex gap-4">
+                <Card key={item.id} className={item.active ? "sp-item" : "sp-item sp-item-hidden"}>
+                  <div className="sp-item-top">
                     <ItemThumb />
-                    <div className="min-w-0 flex-1">
+                    <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="hc-heading text-lg">{item.name}</span>
+                        <h3 className="hc-heading text-base [overflow-wrap:anywhere]">{item.name}</h3>
                         <Badge tone="success">{item.price.toLocaleString("en-GB")} Ore</Badge>
                         <Badge outline>${(item.price * config.economy.oreValueUsd).toFixed(2)} budget</Badge>
                         <Badge>{SHOP_CATEGORY_LABELS[item.category] ?? SHOP_CATEGORY_LABELS.other}</Badge>
@@ -206,29 +206,27 @@ export default async function ShopPage({
                           ))}
                         </div>
                       )}
-                      <div className="mt-3 flex items-center gap-2">
-                        <ToggleForm item={item} />
-                        <form action={deleteShopItem}>
-                          <input type="hidden" name="id" value={item.id} />
-                          <ActionButton
-                            variant="danger"
-                            size="sm"
-                            icon="delete"
-                            pendingLabel="Deleting..."
-                            confirm={`Delete "${item.name}" from the shop? This can't be undone.`}
-                          >
-                            Delete
-                          </ActionButton>
-                        </form>
-                      </div>
+                    </div>
+                    <div className="sp-item-actions">
+                      <ToggleForm item={item} />
+                      <form action={deleteShopItem}>
+                        <input type="hidden" name="id" value={item.id} />
+                        <ActionButton
+                          variant="danger"
+                          size="sm"
+                          icon="delete"
+                          pendingLabel="Deleting..."
+                          confirm={`Delete "${item.name}" from the shop? This can't be undone.`}
+                        >
+                          Delete
+                        </ActionButton>
+                      </form>
                     </div>
                   </div>
 
-                  <div className="mt-4 flex flex-col gap-3">
-                    <Details summary="Edit item">
-                      <EditItemForm item={item} />
-                    </Details>
-                  </div>
+                  <Details summary="Edit item">
+                    <EditItemForm item={item} />
+                  </Details>
                 </Card>
               );
             })}

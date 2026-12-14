@@ -9,17 +9,17 @@
   accent-color: var(--primary);
 
   /* ---- Surfaces ---- */
-  --background: light-dark(#f5f5f5, #000000);
-  --surface: light-dark(#ffffff, #0c0c0c);
-  --surface-hover: light-dark(#efefef, #1c1c1c);
+  --background: light-dark(#f5f5f5, #141414);
+  --surface: light-dark(#ffffff, #1e1e1e);
+  --surface-hover: light-dark(#efefef, #292929);
   /* Selected rows and pressed controls. Never --primary: solid ink is for the one primary button. */
-  --surface-active: light-dark(#e6e6e6, #2a2a2a);
-  --sunken: light-dark(#f2f2f2, #000000);
+  --surface-active: light-dark(#e6e6e6, #333333);
+  --sunken: light-dark(#f2f2f2, #101010);
 
   /* ---- Text: three tones. --secondary and --muted are the old four names folded onto them. ---- */
-  --fg: light-dark(#0a0a0a, #f5f5f5);
-  --fg-muted: light-dark(#4d4d4d, #b8b8b8);
-  --fg-faint: light-dark(#666666, #999999);
+  --fg: light-dark(#0a0a0a, #ededed);
+  --fg-muted: light-dark(#4d4d4d, #b3b3b3);
+  --fg-faint: light-dark(#666666, #9a9a9a);
   --text: var(--fg);
   --secondary: var(--fg-muted);
   --muted: var(--fg-faint);
@@ -27,14 +27,14 @@
 
   /* ---- Lines ---- */
   /* A decorative hairline (cards, rules, table rows). Black or white at low alpha is still pure gray. */
-  --border: light-dark(rgb(0 0 0 / 0.1), rgb(255 255 255 / 0.12));
+  --border: light-dark(rgb(0 0 0 / 0.1), rgb(255 255 255 / 0.14));
   /* A ring on floating chrome (menus, dialogs, the palette). */
-  --border-strong: light-dark(rgb(0 0 0 / 0.22), rgb(255 255 255 / 0.26));
+  --border-strong: light-dark(rgb(0 0 0 / 0.22), rgb(255 255 255 / 0.3));
   /* The edge of an input, checkbox or switch: 3:1 against every surface (WCAG 1.4.11). Not for decoration. */
-  --control-border: light-dark(#808080, #737373);
+  --control-border: light-dark(#808080, #7d7d7d);
 
   /* ---- The one solid fill ---- */
-  --primary: light-dark(#0a0a0a, #f5f5f5);
+  --primary: light-dark(#0a0a0a, #ededed);
   --on-primary: light-dark(#ffffff, #000000);
   --primary-hover: light-dark(#2e2e2e, #dcdcdc);
   --primary-lift: 1;
@@ -112,7 +112,7 @@
   --shadow-overlay:
     0 8px 16px -4px light-dark(rgb(0 0 0 / 0.12), rgb(0 0 0 / 0.6)), 0 24px 56px -12px light-dark(rgb(0 0 0 / 0.24), rgb(0 0 0 / 0.75));
   /* The faint top highlight that makes a raised control read as lit from above. */
-  --lit: inset 0 1px 0 light-dark(rgb(255 255 255 / 0.14), rgb(255 255 255 / 0.5));
+  --lit: inset 0 1px 0 light-dark(rgb(255 255 255 / 0.14), rgb(255 255 255 / 0.08));
   --scrim: light-dark(rgb(0 0 0 / 0.4), rgb(0 0 0 / 0.65));
 
   /* ---- Weights: three. system-ui has no 450 or 550, so the steps are 400, 500, 600. ---- */
@@ -157,8 +157,8 @@ html[data-theme="dark"] .admin-shell {
 /* The page behind the shell (overscroll, the scrollbar track) is the same gray as the frame. */
 html:has(.admin-shell) {
   color-scheme: dark;
-  background: #000000;
-  scrollbar-color: #737373 #000000;
+  background: #141414;
+  scrollbar-color: #7d7d7d #141414;
 }
 @media (prefers-color-scheme: light) {
   html:is([data-theme="system"], :not([data-theme])):has(.admin-shell) {
@@ -174,6 +174,6 @@ html[data-theme="light"]:has(.admin-shell) {
 }
 html[data-theme="dark"]:has(.admin-shell) {
   color-scheme: dark;
-  background: #000000;
-  scrollbar-color: #737373 #000000;
+  background: #141414;
+  scrollbar-color: #7d7d7d #141414;
 }

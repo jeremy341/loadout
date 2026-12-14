@@ -13,18 +13,20 @@ import {
   EmptyState,
   Mono,
   Muted,
+  Icon,
   PageHeader,
-  Stat,
-  StatGrid,
   TextLink,
   formatDateTime,
+  type GlyphName,
   type Tone,
 } from "@/reviewer-dash/app/_ui/ui";
 
-const FEED_BADGE: Record<string, { label: string; tone: Tone }> = {
-  mod: { label: "Mod", tone: "warning" },
-  team: { label: "Team", tone: "danger" },
-  review: { label: "Review", tone: "success" },
+// What kind of event a feed row is. This is a category, not a status, so every kind is a plain label: a status shape here would
+// say "done" or "problem" about an event that is neither.
+const FEED_BADGE: Record<string, { label: string }> = {
+  mod: { label: "Mod" },
+  team: { label: "Team" },
+  review: { label: "Review" },
 };
 
 export const metadata = { title: "Overview" };
@@ -32,7 +34,11 @@ export const dynamic = "force-dynamic";
 
 const RANGES = [14, 30, 60, 90];
 
-const ROW = "flex items-center justify-between gap-4 border-b border-[var(--border)] px-4 py-3 last:border-b-0";
+// A feed row is a badge, the words, and the time. On a phone the time drops under the words (the words get the whole width);
+// from 640px up the three sit on one line.
+const ROW =
+  "grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-1 border-b border-[var(--border)] px-4 py-3 last:border-b-0 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center sm:gap-x-4";
+const WHEN = "col-start-2 text-xs sm:col-start-3";
 
 export default async function Overview({
   searchParams,
@@ -109,17 +115,50 @@ function OverviewBody({ data, showModeration }: { data: OverviewData; showModera
   );
 }
 
+// One figure with its label. The link wraps a small definition list, so the list holds only dt and dd (a link directly inside a dl is
+// invalid markup and axe flags it). The shape in front of a warning or danger figure comes from data-tone in the stylesheet.
+function OverviewStat({
+  label,
+  value,
+  icon,
+  tone,
+  href,
+  hint,
+}: {
+  label: string;
+  value: string;
+  icon: GlyphName;
+  tone?: Tone;
+  href: string;
+  hint?: string;
+}) {
+  return (
+    <li className="flex">
+      <Link href={href} className="hc-card min-w-0 flex-1" data-variant="interactive" data-density="compact">
+        <dl className="hc-stat m-0 flex flex-col gap-3" data-tone={tone}>
+          <dt className="hc-eyebrow flex items-center gap-1">
+            <Icon glyph={icon} size={18} />
+            {label}
+          </dt>
+          <dd className="hc-stat-value m-0">{value}</dd>
+          {hint && <dd className="hc-caption m-0 text-xs">{hint}</dd>}
+        </dl>
+      </Link>
+    </li>
+  );
+}
+
 function OverviewStats({ stats, showModeration }: { stats: OverviewData["stats"]; showModeration: boolean }) {
   return (
-    <StatGrid>
-      <Stat
+    <ul className="hc-stat-grid list-none p-0" aria-label="Totals">
+      <OverviewStat
         label="Builders"
         value={stats.players.toLocaleString()}
         icon="people-3"
         href="/players"
         hint={`+${stats.playersToday} today, +${stats.playersWeek} this week, +${stats.playersMonth} this month`}
       />
-      <Stat
+      <OverviewStat
         label="Projects"
         value={stats.projects.toLocaleString()}
         icon="rep"
@@ -128,11 +167,11 @@ function OverviewStats({ stats, showModeration }: { stats: OverviewData["stats"]
       />
       {showModeration && (
         <>
-          <Stat label="Violations, 7d" value={stats.violations7d.toLocaleString()} icon="important" tone="warning" href="/violations" />
-          <Stat label="Active bans" value={stats.activeBans.toLocaleString()} icon="private" tone="danger" href="/bans" />
+          <OverviewStat label="Violations, 7d" value={stats.violations7d.toLocaleString()} icon="important" tone="warning" href="/violations" />
+          <OverviewStat label="Active bans" value={stats.activeBans.toLocaleString()} icon="private" tone="danger" href="/bans" />
         </>
       )}
-    </StatGrid>
+    </ul>
   );
 }
 
@@ -140,20 +179,18 @@ function FeedRow({ item }: { item: OverviewData["feed"][number] }) {
   const badge = FEED_BADGE[item.kind] ?? FEED_BADGE.mod;
   return (
     <li className={ROW}>
-      <div className="flex min-w-0 items-center gap-3">
-        <Badge tone={badge.tone}>{badge.label}</Badge>
-        <div className="min-w-0">
-          {item.href ? (
-            <TextLink href={item.href} className="font-bold">
-              {item.text}
-            </TextLink>
-          ) : (
-            <span className="font-bold">{item.text}</span>
-          )}
-          {item.detail && <div className="truncate text-sm hc-muted">{item.detail}</div>}
-        </div>
+      <Badge outline>{badge.label}</Badge>
+      <div className="min-w-0">
+        {item.href ? (
+          <TextLink href={item.href} className="font-bold break-words">
+            {item.text}
+          </TextLink>
+        ) : (
+          <span className="font-bold break-words">{item.text}</span>
+        )}
+        {item.detail && <div className="line-clamp-2 text-sm hc-muted sm:truncate">{item.detail}</div>}
       </div>
-      <Muted className="shrink-0 text-xs">
+      <Muted className={WHEN}>
         <Mono>{formatDateTime(item.when)}</Mono>
       </Muted>
     </li>
@@ -180,16 +217,14 @@ function RecentActivity({ feed }: { feed: OverviewData["feed"] }) {
 function ViolationRow({ v }: { v: OverviewData["recent"][number] }) {
   return (
     <li className={ROW}>
-      <div className="flex min-w-0 items-center gap-3">
-        <Badge tone={v.kind === "chat" ? "warning" : "danger"}>{v.kind}</Badge>
-        <div className="min-w-0">
-          <TextLink href={`/players/${v.user_id}`} className="font-bold">
-            {v.users?.real_name || v.users?.display_name || v.user_id}
-          </TextLink>
-          <div className="truncate text-sm hc-muted">&ldquo;{v.content}&rdquo;</div>
-        </div>
+      <Badge outline>{v.kind}</Badge>
+      <div className="min-w-0">
+        <TextLink href={`/players/${v.user_id}`} className="font-bold break-words">
+          {v.users?.real_name || v.users?.display_name || v.user_id}
+        </TextLink>
+        <div className="line-clamp-2 text-sm hc-muted sm:truncate">&ldquo;{v.content}&rdquo;</div>
       </div>
-      <Muted className="shrink-0 text-xs">
+      <Muted className={WHEN}>
         <Mono>{formatDateTime(v.created_at)}</Mono>
       </Muted>
     </li>

@@ -1,5 +1,6 @@
 "use client";
 
+import type { CSSProperties } from "react";
 import Tabs from "@/reviewer-dash/app/_ui/Tabs";
 import { Badge, EmptyState } from "@/reviewer-dash/app/_ui/ui";
 
@@ -20,14 +21,22 @@ export interface VerdictWindow {
   reviewerList: { name: string; reviews: number }[];
 }
 
-// Fixed color per category (never cycled), reused across every time window so
-// a bar's color always means the same verdict. Final and first-pass approvals
-// get separate colors on purpose: a chart needs them apart at a glance.
-const BUCKETS: { key: keyof VerdictCounts; label: string; color: string; ink: string }[] = [
-  { key: "approved", label: "Approved (final)", color: "var(--hc-green)", ink: "var(--hc-green-ink)" },
-  { key: "firstPass", label: "Approved (first pass)", color: "var(--hc-cyan)", ink: "var(--hc-cyan-ink)" },
-  { key: "changes", label: "Changes requested", color: "var(--hc-orange)", ink: "var(--hc-orange-ink)" },
-  { key: "rejected", label: "Rejected", color: "var(--hc-red)", ink: "var(--hc-red-ink)" },
+// Each verdict has one fixed fill, reused across every time window so a bar always means the same verdict. The staff area is black and
+// white, so the fills differ by pattern as well as by tone: solid ink, solid gray, diagonal stripes, dots. Every bar also carries its
+// label and its count, so nothing depends on telling the fills apart.
+const BUCKETS: { key: keyof VerdictCounts; label: string; fill: CSSProperties }[] = [
+  { key: "approved", label: "Approved (final)", fill: { background: "var(--text)" } },
+  { key: "firstPass", label: "Approved (first pass)", fill: { background: "var(--muted)" } },
+  {
+    key: "changes",
+    label: "Changes requested",
+    fill: { background: "repeating-linear-gradient(135deg, var(--text) 0 1.5px, transparent 1.5px 7px)", boxShadow: "inset 0 0 0 1px var(--text)" },
+  },
+  {
+    key: "rejected",
+    label: "Rejected",
+    fill: { background: "radial-gradient(circle, var(--text) 1.3px, transparent 1.6px) 0 0 / 6px 6px", boxShadow: "inset 0 0 0 1px var(--text)" },
+  },
 ];
 
 function Figure({ value, label, title }: { value: string | number; label: string; title?: string }) {
@@ -72,16 +81,14 @@ function WindowPanel({ w }: { w: VerdictWindow }) {
           const count = w.counts[b.key];
           return (
             <div key={b.key} className="flex items-center gap-3" title={`${b.label}: ${count}`}>
-              <div className="hc-caption w-44 shrink-0 text-right text-sm">{b.label}</div>
-              <div className="h-6 flex-1 overflow-hidden rounded-md bg-[var(--sunken)]">
+              <div className="hc-caption w-28 shrink-0 text-right text-sm sm:w-44">{b.label}</div>
+              <div className="h-6 min-w-0 flex-1 overflow-hidden rounded-md bg-[var(--sunken)] shadow-[inset_0_0_0_1px_var(--border)]">
                 <div
                   className="h-full rounded-md transition-[width]"
-                  style={{ width: `${Math.round((count / max) * 100)}%`, background: b.color }}
+                  style={{ width: `${Math.round((count / max) * 100)}%`, ...b.fill }}
                 />
               </div>
-              <div className="hc-mono w-10 shrink-0 text-sm font-bold" style={{ color: b.ink }}>
-                {count}
-              </div>
+              <div className="hc-mono w-10 shrink-0 text-right text-sm font-bold">{count}</div>
             </div>
           );
         })}

@@ -1,5 +1,6 @@
 // Age exceptions (area E, owner only). Internal age policy is 13-18. An exception is a person who would otherwise fall outside
-// it for a stated reason (for example, turned 19 after shipping). Each one needs a justification. Adding is a Stub.
+// it for a stated reason (for example, turned 19 after shipping). Each one needs a justification. The owner adds them on the
+// age-exceptions page (app/(reviewer)/reviewer/review/age-exceptions), which writes through lib/platform/records-data.ts.
 
 export type AgeException = { id: string; handle: string; ship: string; justification: string };
 
@@ -9,7 +10,7 @@ export const MAX_JUSTIFICATION = 400;
 export type ExceptionDraft = { handle: string; justification: string };
 export type ExceptionCheck = { ok: true } | { ok: false; reason: string };
 
-// What adding one would check. The form is disabled for now, so this runs only in tests.
+// What adding one checks. grantAgeException (lib/platform/records-data.ts) runs it before the row is written.
 export function checkException(draft: ExceptionDraft, existing: readonly Pick<AgeException, "handle">[] = []): ExceptionCheck {
   const handle = draft.handle.trim().replace(/^@/, "").toLowerCase();
   const text = draft.justification.trim();

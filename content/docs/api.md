@@ -26,7 +26,7 @@ You can read your own profile, projects, hours, ledger, activity, track progress
 
 ## Limits {#limits}
 
-Each key gets **60 requests a minute and 5,000 a day**. Data exports are limited to two a day. If you go over, the API answers with a 429 and tells you when to try again.
+Each key gets **60 requests a minute and 5,000 a day**. Every caller's IP address also gets **20 requests a minute**, including calls made with a key. Data exports are limited to **two a day**, and the Settings download uses the same allowance. When you go over a limit, the API answers with a 429 and a `Retry-After` header that says how long to wait.
 
 ## Keep your key safe {#safety}
 

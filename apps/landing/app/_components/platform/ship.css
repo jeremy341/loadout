@@ -69,8 +69,4 @@
 .pf .pf-ship-entry p { margin: 0; max-width: 70ch; }
 .pf .pf-ship-entry-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-3); }
 
-/* Cover area: the cover, then the upload placeholder under it. */
-.pf .pf-column-cover { flex-direction: column; gap: 10px; }
-.pf .pf-column-cover .pf-conn { margin: 0; }
-
 .pf .pf-ship-summary > div:nth-child(odd) { background: var(--pf-paper-sunk); }

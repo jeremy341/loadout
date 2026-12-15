@@ -16,10 +16,6 @@
   gap: var(--pf-space-1) var(--pf-space-3);
   min-width: 0;
 }
-.pf .pf-fg-label { display: flex; align-items: center; min-height: var(--pf-control); margin: 0; color: var(--pf-mut); font: 600 var(--pf-text-14)/1.4 var(--pf-font-ui); }
-.pf .pf-fg-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-2); min-width: 0; }
-.pf .pf-fg-row > * { min-width: 0; max-width: 100%; }
-.pf .pf-fg-row > .ui-tabs[data-kind] { margin: 0; }
 
 /* A single filter link stays a link; the two-position drawing adds no accessible text. */
 .pf :is(.pf-filter-toggle, .pf-fg :is(.pf-fg-row, .pf-fg-row > nav:not(.ui-tabs)) > a:only-child) {

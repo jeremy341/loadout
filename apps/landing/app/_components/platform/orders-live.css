@@ -8,9 +8,6 @@
 .pf .ol-order .ol-qty .ui-input { width: auto; min-width: 88px; font-family: var(--pf-font-mono); }
 .pf .ol-live { min-height: 0; color: var(--pf-mut); font-size: var(--pf-text-14); }
 .pf .ol-live:empty, .pf .ol-live .ui-inline-error { margin: 0; }
-.pf .ol-save { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-1) var(--pf-space-3); }
-.pf .ol-save .ui-btn { padding: 0 var(--pf-space-2); }
-.pf .ol-save .ui-btn[aria-pressed="true"] { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
 .pf .ol-meta-actions { display: flex; gap: var(--pf-space-1) var(--pf-space-4); margin-top: var(--pf-space-3); }
 
 /* ---- The list: one sheet per order or saved item ---- */

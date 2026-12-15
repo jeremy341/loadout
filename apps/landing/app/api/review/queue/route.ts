@@ -21,11 +21,10 @@ function toHour(at: Date): string {
 
 type Waiting = { at: number; row: QueueRow };
 
-// Placed by the exact wait start (kept only here), published rounded down to the hour. final_checks stays an empty list so a reader
-// that still expects the key keeps working; final_checks_count carries the number.
+// Placed by the exact wait start (kept only here), published rounded down to the hour. Final checks are a count, never a list.
 function publicQueue(queue: { waiting: Waiting[]; final_checks_count: number }) {
   const waiting = [...queue.waiting].sort((a, b) => a.at - b.at || a.row.id - b.row.id).map((entry) => entry.row);
-  return { waiting, final_checks: [] as QueueRow[], final_checks_count: queue.final_checks_count };
+  return { waiting, final_checks_count: queue.final_checks_count };
 }
 
 type QueueRow = {

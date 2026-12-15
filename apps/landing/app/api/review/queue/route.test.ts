@@ -38,4 +38,18 @@ describe("the public review queue", () => {
     expect(queues.software.final_checks_count).toBe(2);
     expect(queues.hardware.final_checks_count).toBe(1);
   });
+
+  // The page read an always-empty final_checks list and showed "Final checks: 0". The count is the only thing the route publishes.
+  test("final checks are published as a count only, with no list and no names", async () => {
+    projects = [row(3, "second-pass"), row(4, "fraud-review", "Hardware"), row(5, "submitted")];
+    const body = await (await GET(new Request("https://loadout.example/api/review/queue"))).json();
+    for (const kind of ["software", "hardware"]) {
+      expect(Object.keys(body.queues[kind]).sort()).toEqual(["final_checks_count", "waiting"]);
+      expect(typeof body.queues[kind].final_checks_count).toBe("number");
+    }
+    expect(body.queues.software.final_checks_count).toBe(1);
+    expect(body.queues.hardware.final_checks_count).toBe(1);
+    expect(JSON.stringify(body)).not.toContain("Ship 3");
+    expect(JSON.stringify(body)).not.toContain("Ship 4");
+  });
 });

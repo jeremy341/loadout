@@ -12,7 +12,7 @@ Looking for one answer without reading the whole guide? Start here. Each answer 
 
 ### Who can join?
 
-High-school students aged **13 to 18**, including people who haven't shipped a project before. [Eligibility](/docs/eligibility) covers the age-check and delivery decisions still to be confirmed.
+High-school students aged **13 to 18**, including people who haven't shipped a project before. Eligibility is decided from your Hack Club Auth verification status. LOADOUT doesn't ask for your birthday. [Eligibility](/docs/eligibility) has the details.
 
 ### Has LOADOUT launched?
 
@@ -28,7 +28,7 @@ As many as you like. You can also [ship an updated version](/docs/shipping#versi
 
 ### How do I earn Ore?
 
-Multiply your approved hours by **10 Ore**. The rate is fixed, so ten approved hours earn 100 Ore. There's no multiplier at launch. [Ore, XP & levels](/docs/progress#work) explains the rate and how Track XP works.
+Multiply your approved hours by **10 Ore**. The rate is fixed, so ten approved hours earn 100 Ore. There's no multiplier right now. [Ore, XP & levels](/docs/progress#work) explains the rate and how Track XP works.
 
 ### Is Ore the same as XP?
 
@@ -36,11 +36,11 @@ No, you spend Ore on gear and Track XP stays in the track you shipped in and bui
 
 ### What can I buy, and what does it cost?
 
-The [working prize list](/docs/prizes) includes boards, tools, storage, printers and laptops, from a 25-Ore domain to a 4,230-Ore Framework 16. These are provisional example prices before discounts; final prices, stock and delivery arrangements are not confirmed.
+The [working prize list](/docs/prizes) includes boards, tools, storage, printers and laptops, from a 15-Ore Raspberry Pi Pico W to a 4,230-Ore Framework 16. These are provisional example prices before discounts; final prices, stock and delivery arrangements are not confirmed.
 
 ### What does a Requisition do?
 
-It saves another **10% of the base price** on one matching prize worth at least **400 Ore**. You earn six tickets per track at levels 5, 8, 11, 15, 18 and 20 and can use one per order. [Field Requisitions](/docs/requisitions) shows how that combines with your level discount.
+It saves another **10% of the base price** on one matching prize worth at least **400 Ore**. You earn one per track at each of levels 5, 8, 11, 15, 18 and 20. [Field Requisitions](/docs/requisitions) shows how that combines with your level discount.
 
 ### What is Toolbelt?
 
@@ -48,7 +48,7 @@ It lets you equip another builder's finished, open-source project inside your ow
 
 ### Can I download or delete my data?
 
-Yes. In Settings you can download everything LOADOUT holds about you, or start deleting your account, which waits before it happens so you can cancel. [Privacy & your data](/docs/privacy) explains what is removed and what stays without your name.
+Yes. In Settings you can download everything LOADOUT holds about you, or start deleting your account. Deletion waits 14 days, and you can cancel during that time. [Privacy & your data](/docs/privacy) explains what is removed and what stays without your name.
 
 ### Can I get my stats through an API?
 
@@ -64,11 +64,11 @@ Yes. Explain where it helped, what you changed and what you checked yourself. We
 
 ### What happens to someone who cheats?
 
-Fraud means a permanent ban from this event. A ban freezes your Ore, so you can't spend it and pending Ore is held, and nothing is taken away. Lifting the ban unfreezes it. [Bans & appeals](/docs/bans) explains what a ban does, and [Project review](/docs/review#fraud) describes fake hours, copied work and invented evidence.
+Fraud, such as fake hours, copied work or invented evidence, can lead to a ban. A ban can run for a set number of days or have no end date. While it holds, your Ore is frozen: you can't spend it, pending Ore is held, and nothing is taken away. Lifting the ban unfreezes it. [Bans & appeals](/docs/bans) explains what a ban does, and [Project review](/docs/review#fraud) describes fake hours, copied work and invented evidence.
 
 ### Is Research Mode a fifth track?
 
-No. Your research belongs in the one track of its project. [Research Mode](/docs/research) explains how to submit an experiment, benchmark or finding other people can reproduce.
+No. Research Mode is a modifier on a project, and the research belongs in that project's one track. The research bonus is planned, and research isn't folded into the platform yet. [Research Mode](/docs/research) explains how to submit an experiment, benchmark or finding other people can reproduce.
 
 ### Can I ask for something that isn't in the catalog?
 

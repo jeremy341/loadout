@@ -53,7 +53,9 @@ describe("Status", () => {
     expect(statusKeyFor("needs-changes")).toBe("changes-requested");
     expect(statusKeyFor(" Approved ")).toBe("approved");
     expect(statusKeyFor("in-review")).toBe("in-review");
-    expect(statusKeyFor("fraud-review")).toBeNull();
+    // A ship parked for its final checks reads as In review to the builder.
+    expect(statusKeyFor("fraud-review")).toBe("in-review");
+    expect(statusKeyFor("almost")).toBeNull();
     expect(statusKeyFor("")).toBeNull();
   });
 

@@ -3,14 +3,14 @@ import Link from "next/link";
 import { SubmissionStamp } from "@/components/effects/stamp/SubmissionStamp";
 import { Button } from "@/components/ui/Button";
 import { reviewQueueHref } from "@/lib/platform/nav";
+import { NOT_SUBMITTABLE_STATUSES, phaseOf, STATUS } from "@/lib/platform/project-status";
 import { shipChecksLine } from "@/lib/platform/project-tabs";
 import "./ship.css";
 
-// Every status the ship page offers a submission for: anything that is not already with a reviewer, approved or banned.
-const NOT_SUBMITTABLE = ["submitted", "in-review", "second-pass", "approved", "banned"];
 const LINE: Record<string, string> = {
   submitted: "Submitted. Nobody has picked it up yet.",
   "in-review": "A reviewer is looking at your ship.",
+  "fraud-review": STATUS["fraud-review"].line,
   "second-pass": "Second pass: a reviewer is checking it.",
   approved: "Approved.",
   banned: "This project was banned. Ask support.",
@@ -27,7 +27,7 @@ export function ShipTabEntry({
   hardware,
   primary = true,
 }: Readonly<{ projectId: string; status: string; checksLeft: number; seq: number; hardware: boolean; primary?: boolean }>) {
-  const submittable = !NOT_SUBMITTABLE.includes(status);
+  const submittable = !NOT_SUBMITTABLE_STATUSES.includes(status);
   const line = shipChecksLine(checksLeft);
   return (
     <section className="pf-ship-entry" aria-labelledby="requirements-heading" id="ship">
@@ -48,7 +48,7 @@ export function ShipTabEntry({
           <Button variant={primary ? "primary" : undefined} href={`/dashboard/projects/${projectId}/ship`}>
             {submittable ? "Review and submit" : "View ship status"}
           </Button>
-          {["submitted", "in-review", "second-pass"].includes(status) ? (
+          {phaseOf(status) === "waiting" ? (
             <Link className="pf-meta-link" href={reviewQueueHref(seq, hardware)}>View in Review Queue</Link>
           ) : null}
         </div>

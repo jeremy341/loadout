@@ -43,4 +43,8 @@ describe("next step", () => {
   test("everything approved: start the next project", () => {
     expect(nextStep([project("a", "approved")])).toMatchObject({ title: "Start your next project", label: "New project" });
   });
+
+  test("a ship parked after first review is in the review queue, not 'start your next project'", () => {
+    expect(nextStep([project("a", "fraud-review")])).toMatchObject({ title: "You're in the review queue" });
+  });
 });

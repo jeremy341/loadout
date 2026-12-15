@@ -1,10 +1,11 @@
 // The builder's depth as a drill core: approved time in metres, what it is made of by track, and the time still waiting for a
 // reviewer. Pure: the rows come from core-box-data.ts. The layers are in the fixed track order, not in the order the time was
 // approved, because no approval date is stored.
+import { WAITING_STATUSES } from "./project-status";
 import { depthMetres, formatDepth, TRACKS, type ApprovedTrackProject, type Track } from "./progress";
 
-// A project in one of these states has been sent in and has no final verdict. A draft or a sent-back project waits for the builder.
-export const WAITING_STATUSES = ["submitted", "in-review", "fraud-review", "second-pass"] as const;
+// Sent in with no final verdict: the waiting statuses of project-status.ts. A draft or a sent-back project waits for the builder.
+export { WAITING_STATUSES };
 
 // track is null for approved time on a project with no track, so the layers still add up to the depth.
 export type CoreLayer = { track: Track | null; minutes: number; metres: number };

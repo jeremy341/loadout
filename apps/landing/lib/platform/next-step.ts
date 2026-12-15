@@ -1,3 +1,4 @@
+import { phaseOf } from "./project-status";
 import { canonicalStatus } from "./ship";
 
 export type StepProject = { id: string; title: string; status: string; track: string | null };
@@ -38,7 +39,7 @@ export function nextStep(projects: StepProject[]): NextStep {
     };
   }
 
-  if (projects.some((project) => ["submitted", "in-review", "second-pass"].includes(canonicalStatus(project.status)))) {
+  if (projects.some((project) => phaseOf(project.status) === "waiting")) {
     return {
       title: "You're in the review queue",
       text: "Nothing to do but wait. Start the next one while you're here.",

@@ -1,5 +1,6 @@
 import { clientIp, UNKNOWN_IP } from "@/lib/platform/client-ip";
 import { db } from "@/lib/platform/db";
+import { WAITING_STATUSES } from "@/lib/platform/project-status";
 import { checkLimit, rateLimitHeaders } from "@/lib/platform/rate-limit-db";
 import { waitStart } from "@/lib/platform/review-rules";
 
@@ -7,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 // Public by design (the Review Queue page and anyone looking up a place in line), so it shows as little as the page needs:
 // first-review rows only, with the project title and the builder handle, and times rounded down to the hour. Rows in final
-// checks (second pass) are not listed; only their count is. Each address may ask 60 times a minute. When no proxy is trusted every
+// checks (parked for the fraud score, or second pass) are not listed; only their count is. Each address may ask 60 times a minute. When no proxy is trusted every
 // caller shares the "unknown" address (lib/platform/client-ip.ts), so that one bucket is sized for the whole audience.
 const QUEUE_PER_MINUTE = { limit: 60, windowMs: 60_000 } as const;
 const SHARED_PER_MINUTE = { limit: 1200, windowMs: 60_000 } as const;
@@ -50,7 +51,7 @@ export async function GET(request: Request) {
   const [projects, verdicts] = await Promise.all([
     database.project.findMany({
       where: {
-        status: { in: ["submitted", "in-review", "second-pass"] },
+        status: { in: WAITING_STATUSES },
         submittedAt: { not: null },
         bannedAt: null,
         owner: { bannedAt: null, handle: { not: null } },
@@ -87,7 +88,7 @@ export async function GET(request: Request) {
       isUpdate: project.isUpdate,
     }) ?? project.submittedAt;
     const queue = project.track?.toLowerCase() === "hardware" ? queues.hardware : queues.software;
-    if (project.status === "second-pass") {
+    if (project.status === "second-pass" || project.status === "fraud-review") {
       // Not listed: who is in final checks is not public. The count stays, for the pipeline summary.
       queue.final_checks_count++;
       continue;

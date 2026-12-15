@@ -28,12 +28,12 @@ When photo uploads are switched on, an entry needs **one photo for every 4 hours
 
 ## Hardware and Lapse {#lapse}
 
-A Hardware project needs at least one valid **Lapse recording** linked to a journal entry before it ships. Link it to any one entry. Lapse recordings are visible only to reviewers, and the LOADOUT connection to Lapse itself is still coming.
+A Hardware project needs at least one valid **Lapse recording** linked to a journal entry before it ships. Link it to any one entry. Reviewers see the Lapse links. They aren't shown on the public project page. The LOADOUT connection to Lapse isn't live yet.
 
 ## When can I edit? {#locks}
 
 You can add and edit entries while your project is a draft, being logged, or sent back for changes. Once you submit, the journal locks until a reviewer asks for changes. After a reviewer has decided on an entry, you can't edit that entry.
 
-Journals are public by default, so keep passwords, tokens and private details out of your write-up and screenshots.
+Journal entries appear on the project's public page. Keep passwords, tokens and private details out of your write-up and screenshots.
 
 Right now the owner of a project writes its entries. Whether teammates can write their own is still being decided; [Teams & credit](/docs/teams) explains how credit works for team projects.

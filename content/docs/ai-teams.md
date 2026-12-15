@@ -22,9 +22,9 @@ As for using any dependencies, try to credit the original authors of code, desig
 
 ## Can I build with a teammate? {#can-i-build-with-a-teammate}
 
-Yes, you can build together in the same repository, but each person keeps their own hours and journal, describing the contribution they made.
+Yes, you can build together on one project. Each person's approved hours count for that person. Right now only the project's owner writes journal entries and submits the ship. Whether teammates can write their own entries is still being decided.
 
-Suppose one person designs the board and another writes the firmware. They can submit work on the same device, with different evidence. The ship shares one track, and all its Track XP goes to it. The board designer should show the circuit decisions and measurements; the firmware developer should explain the code and its tests. Neither person gets paid for the other's hours.
+Suppose one person designs the board and another writes the firmware. The ship has one track, and all its Track XP goes to that track. Put each person's part in the journal and README. The board designer shows the circuit decisions and measurements; the firmware developer explains the code and its tests. Neither person gets paid for the other's hours.
 
 When you work on the same task together, explain the collaboration. Describe who investigated, implemented or tested each part instead of claiming the whole implementation independently.
 

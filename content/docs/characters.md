@@ -48,6 +48,8 @@ A lead to hidden treasure gave them a reason to work together again. Goose wante
 
 Now how do you guys think the treasure hunt will go? Will they find the treasure, or will their rivalry get in the way?
 
-## Two different Slack bots {#bots}
+## Orry and Goose Lee in Slack {#bots}
 
-Orry is LOADOUT's mining-mole mascot and program Q&A character. Goose Lee is the community duck. For a real question about the program, start with [the Docs](/docs/start) or ask in [#loadout-help](https://app.slack.com/client/E09V59WQY1E/C0C6XBLM0M7).
+Orry is the mole on the LOADOUT homepage. The Orry help bot in Slack is run by Netic, a separate team, and it answers questions from these Docs. Goose Lee is the community duck. The Goose Lee bot runs in the LOADOUT Slack channel and keeps its own points, which are not Ore.
+
+Neither bot is a LOADOUT service. Neither decides eligibility, Ore, levels or prizes. For a real question about the program, start with [the Docs](/docs/start) or ask in [#loadout-help](https://app.slack.com/client/E09V59WQY1E/C0C6XBLM0M7).

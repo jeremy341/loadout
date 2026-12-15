@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { createProjectViaWizard, openProjectTab } from "./new-project-helper";
 import { removeOwnedTestProjects } from "./test-data";
 
-// Toolbelt on the project page (design specs .ulpi/design/profile-and-toolbelt.md and stardance-layout.md section F) and the source
+// Toolbelt on the project page (design record .ulpi/design/profile-and-toolbelt.md) and the source
 // and demo address fields of Edit project. The builder test account opens without sign-in locally. Seeded tools: Tinyparse and
 // Palette Forge by juniper_dev, Orbit Sim and Gridlock by kestrel, Pocket Synth by pixel-fox, Tape Deck by bolt_nine. The test
 // builder has saved Tinyparse, Tape Deck and Orbit Sim. Each test makes its own project through the creation wizard and deletes

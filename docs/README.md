@@ -13,7 +13,6 @@ This repository has separate public, contributor, and planning material. Use the
 | [`development/ui-skills.md`](development/ui-skills.md) | UI contributors and AI agents | Required UI skills, scoped design brief and accessibility evidence for any UI change | Current operating rule |
 | [`development/ARCHITECTURE.md`](development/ARCHITECTURE.md) | Developers | Application boundaries and runtime architecture | Current implementation reference |
 | [`development/slack-bot-operations.md`](development/slack-bot-operations.md) | Maintainers of the Slack bot | Bot setup, deployment order and retention job; behaviour is owned by the [bot spec](../plans/proposals/slack-bot-spec.md) | Staging guide; live behaviour unverified |
-| [`development/workspace.md`](development/workspace.md) | Contributors | Recommended local layout, worktrees and companion checkouts | Current layout guide |
 | [`development/required-checks.md`](development/required-checks.md) | Maintainers and contributors | Required check names, the single `main` lane, and the last dated live-settings record | Current contract; live settings unverified since 2026-10-11 |
 | [`development/erasure-inventory.md`](development/erasure-inventory.md) | Maintainers and owner | Account erasure inventory by table and store | Internal inventory; retention and disposition decisions open |
 | [`superpowers/specs/2026-12-09-team-credit-design.md`](superpowers/specs/2026-12-09-team-credit-design.md) | Maintainers and owner | Team credit owner decisions and open questions | Decision record; open questions remain |

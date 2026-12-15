@@ -64,6 +64,56 @@ This gate is temporary and will be replaced. `LOADOUT_PLATFORM_PASSWORD` is opti
 
 The participant link stays off unless `HACKATIME_LINK_ENABLED` is exactly `on`. Before enabling it, the owner must get Hackatime's current OAuth contract and supply the client ID and secret, exact registered callback URI, authorization and token endpoints, user-info endpoint, account-ID field path in that response, and approved scopes. These values have no code defaults; the UI remains “not connected” while any required input is missing. If Hackatime offers a token revocation endpoint (RFC 7009), set it as `HACKATIME_OAUTH_REVOKE_URL`: account erasure revokes the stored grant there after deleting the tokens. Set `HACKATIME_OAUTH_PKCE` to `on` only if Hackatime confirms S256 PKCE support. Keep the existing `LOADOUT_PII_KEY` configured so per-user tokens can be encrypted. During key rotation, set the former key as `LOADOUT_PII_PREVIOUS_KEY`; keep it until each linked account has synced and its token ciphertext has been rewritten with the current key. No provider values belong in this repository.
 
+## Checkout layout
+
+A recommended local layout for people with more than one checkout or task. It is a convenience, not a build requirement. A fresh clone is fully usable on its own. Nothing in the layout is read by the application, so do not add a sibling folder to a build path, import or CI configuration.
+
+```text
+workspace/                    local folder, not versioned
+  loadout/                    this repository, checked out on main
+    internal/                 local-only notes, reports and art sources (see below)
+  worktrees/                  one short-lived worktree per pull request, removed after it merges
+  <companion checkouts>/      Orry, Goose Lee and others, each in its own repository
+```
+
+Companion projects have their own repositories. Keep them outside this repository, and never vendor their code, tokens, databases or `.env` files here.
+
+## Worktrees and the main checkout
+
+Keep the `loadout/` checkout on `main`, updated with `git pull --ff-only`, and do task work in a worktree. One branch per worktree. Never check out the same branch in two places; git refuses it.
+
+```powershell
+cd loadout
+git fetch origin
+git worktree add ..\worktrees\fix-nav -b fix/nav origin/main
+cd ..\worktrees\fix-nav
+git submodule update --init
+bun install --frozen-lockfile
+```
+
+Each worktree needs its own dependencies and, for the landing app, its own dev port. Remove a worktree only after its pull request has merged and `git status` is clean. Never remove a worktree you did not create.
+
+```powershell
+git worktree remove ..\worktrees\fix-nav
+git worktree prune
+```
+
+If the main checkout is dirty, classify tracked and untracked changes against the live base before you touch anything. Do not reset, stash or delete someone else's files. See [WORKFLOW.md](WORKFLOW.md).
+
+If local branches show commits that `origin` no longer has (the history rewrite of 11 October 2026), save any unique work, switch away, then run `git fetch origin && git branch -f main origin/main`.
+
+## Local-only material
+
+Audits, Playwright output, review captures and PR drafts belong in an `internal/` folder inside the checkout. The root `.gitignore` lists `/internal/`, so git ignores it. Keep those files out of version control anyway. `.env*`, `.vercel/`, `node_modules/`, `.next/` and test output stay ignored. Never commit a database, browser profile or trace.
+
+## Common failures
+
+- An empty reference folder in a new worktree: run `git submodule update --init` there.
+- A Stardance nested `secrets` error: you used recursive initialization. Re-run without `--recursive`.
+- Stale commit SHAs from before 11 October 2026: see the history note above.
+- `next-env.d.ts` changes after a build: leave generated-only changes out of commits.
+- Credential warnings in a sandbox: verify the host-backed environment instead of repeating `gh auth login`. Never print a token.
+
 ## Windows notes
 
 A sandbox may report stale gh credentials or block Bun filesystem access. Verify the host-backed environment rather than repeating login; see WORKFLOW.md. Do not print credentials. Install failures are environment evidence, not proof of a code defect.

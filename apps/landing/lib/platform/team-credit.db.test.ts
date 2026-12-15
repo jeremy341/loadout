@@ -425,6 +425,23 @@ describe.skipIf(!HAS_DB)("team credit against the database", () => {
     expect(await pendingAnywhere(owner)).toBe(0);
   });
 
+  test("erasing a banned teammate still reverses their pending Ore: the freeze does not outlive the account", async () => {
+    const owner = await person("owner");
+    const mate = await person("mate");
+    const ship = await project(owner, [mate], [{ authorId: owner, minutes: 300 }, { authorId: mate, minutes: 300 }]);
+    expect((await approve(ship.seq)).status).toBe("saved");
+    expect(await pending(mate, ship.id)).toBe(50);
+    const banned = await moderationBan({ access: { personId: reviewerId, isOwner: true, isReviewer: true, canSecondPass: true } as never, actorId: reviewerId, personId: mate, ownerEmails: [], reason: "Confirmed fraud on another project.", days: null });
+    expect(banned.ok).toBe(true);
+    try {
+      await erase(mate);
+      expect(await pendingAnywhere(mate)).toBe(0);
+    } finally {
+      await db().ban.deleteMany({ where: { personId: mate } });
+      await db().modAction.deleteMany({ where: { personId: mate } });
+    }
+  });
+
   test("a teammate erased after approval does not block or shrink the owner's next update (S6b)", async () => {
     const { owner, mate, ship } = await approvedTeam(300, 300);
     await erase(mate);
@@ -589,6 +606,54 @@ describe.skipIf(!HAS_DB)("team credit against the database", () => {
       expect((await A.reviewVerdict(IDLE, form(ship.seq, { verdict: "needs_changes", note: "The README is missing the build steps.", reasonCode: "readme" }))).status).toBe("saved");
       expect(await pending(owner, ship.id)).toBe(0);
       expect(await pending(mate, ship.id)).toBe(50);
+    } finally {
+      await clearBans(mate);
+    }
+  });
+
+  test("lifting a teammate's ban lets the team approval through and pays both, with nothing held twice", async () => {
+    const owner = await person("owner");
+    const mate = await person("mate");
+    const ship = await project(owner, [mate], [{ authorId: owner, minutes: 300 }, { authorId: mate, minutes: 300 }]);
+    expect((await approve(ship.seq)).status).toBe("saved");
+    await toSecondPass(ship.id);
+    try {
+      await banPerson(mate);
+      expect(await approve(ship.seq)).toMatchObject({ status: "error", message: expect.stringContaining("banned") });
+      await liftBan(mate);
+      expect((await approve(ship.seq)).status).toBe("saved");
+      expect(await held(owner, ship.id)).toBe(50);
+      expect(await held(mate, ship.id)).toBe(50);
+      expect(await pendingAnywhere(owner)).toBe(0);
+      expect(await pendingAnywhere(mate)).toBe(0);
+    } finally {
+      await clearBans(mate);
+    }
+  });
+
+  test("Ore held for a banned teammate through a cancelled cycle is cleared once they are unbanned, and paid once", async () => {
+    const owner = await person("owner");
+    const mate = await person("mate");
+    const ship = await project(owner, [mate], [{ authorId: owner, minutes: 300 }, { authorId: mate, minutes: 300 }]);
+    expect((await approve(ship.seq)).status).toBe("saved");
+    await toSecondPass(ship.id);
+    try {
+      await banPerson(mate);
+      expect((await A.reviewVerdict(IDLE, form(ship.seq, { verdict: "needs_changes", note: "The README is missing the build steps.", reasonCode: "readme" }))).status).toBe("saved");
+      expect(await pending(mate, ship.id)).toBe(50);
+      await liftBan(mate);
+      // The builder fixes it and re-ships; the next reviewer picks it up, which starts a fresh cycle.
+      await db().project.update({ where: { id: ship.id }, data: { status: "submitted", claimedBy: null, claimedAt: null, claimHeartbeatAt: null, assignedTo: null, reshippedAt: null } });
+      expect((await A.pickUpShip(IDLE, form(ship.seq, {}))).status).toBe("saved");
+      expect(await pending(mate, ship.id)).toBe(0);
+      // The fresh cycle cleared the per-entry decisions, so the reviewer decides them again.
+      await db().journalEntry.updateMany({ where: { projectId: ship.id }, data: { reviewAction: "approve-all", keptMinutes: 300 } });
+      expect((await approve(ship.seq)).status).toBe("saved");
+      await toSecondPass(ship.id);
+      expect((await approve(ship.seq)).status).toBe("saved");
+      expect(await held(mate, ship.id)).toBe(50);
+      expect(await held(owner, ship.id)).toBe(50);
+      expect(await pendingAnywhere(mate)).toBe(0);
     } finally {
       await clearBans(mate);
     }

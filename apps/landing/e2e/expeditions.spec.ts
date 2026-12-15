@@ -121,9 +121,13 @@ test("search matches names and step titles, and works from the address", async (
   await expect(page.locator(".ex-card")).toHaveCount(1, { timeout: 30000 });
   await expect(page.locator(".ex-card")).toContainText("Profile before you optimise");
   await expect(page.getByRole("searchbox", { name: "Search" })).toHaveValue("hot spot");
-  await page.getByRole("searchbox", { name: "Search" }).fill("pcb");
-  await page.getByRole("button", { name: "Search" }).click();
-  await expect(page).toHaveURL(/q=pcb/);
+  // The page puts the address's search text back into the box when it finishes loading its script. Type and press again until the
+  // address changes, so a press that landed before that does not fail the search this test is here to check.
+  await expect(async () => {
+    await page.getByRole("searchbox", { name: "Search" }).fill("pcb");
+    await page.getByRole("button", { name: "Search" }).click();
+    await expect(page).toHaveURL(/q=pcb/, { timeout: 3000 });
+  }).toPass({ timeout: 20000 });
   await expect(page.locator(".ex-card")).toHaveCount(1);
   await expect(page.locator(".ex-card")).toContainText("Design your first PCB");
 });

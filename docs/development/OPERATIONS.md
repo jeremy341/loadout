@@ -15,9 +15,11 @@ Vercel preview URLs are generated per deployment. They do not replace the stable
 
 ## Vercel project
 
+The project, its domains, its environment variables and its Node.js version are held in Vercel, not in this repository. The facts below come from the record of 2026-10-19 and were not re-checked against Vercel.
+
 - Vercel project `jerry-team1/loadout-ysws`, linked to the repository `jeremy341/loadout`.
 - Application root `apps/landing`; framework Next.js; Production branch `main`.
-- Stable Production domain: `https://loadout.dino.icu/`. The Vercel hostname `loadout-ysws.vercel.app` is kept as a redirecting alias.
+- Stable Production domain: `https://loadout.dino.icu/`. The Vercel hostname `loadout-ysws.vercel.app` is kept as a redirecting alias (record of 2026-10-19).
 - Deleting the Vercel project removes its deployments, domains, environment variables and settings. Do not delete it as a rollback step.
 - Vercel's Node.js version is a project setting. It is not in this repository. [owner: confirm the value]
 
@@ -80,7 +82,7 @@ Record the `main` SHA, the Vercel deployment link and the smoke-check result bef
 
 ### Application content
 
-Prepare a targeted revert on a temporary branch from current `main`. Inspect the diff to preserve unrelated later work, run the relevant checks, and use the same pull request route to `main`. A content rollback may also need a corrected release-feed post and a Netics source refresh.
+Prepare a targeted revert on a temporary branch from current `main`. Inspect the diff to preserve unrelated later work, run the relevant checks, and use the same pull request route to `main`. A content rollback may also need a corrected release-feed post and a Netics source refresh. [owner: confirm what the source refresh involves]
 
 Do not delete the Vercel project, rewrite shared Git history, remove secrets or change domains as a rollback shortcut. Keep URL redirects and old heading aliases where possible, so published links keep working.
 

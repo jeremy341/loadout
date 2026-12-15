@@ -1,6 +1,6 @@
 # Quality integrations and current evidence
 
-**Code base:** `main` at `30b4da33`, checked 15 Dec 2026. Each observation keeps its own date below. External configuration may have changed since then. Do not store credential values here.
+**Code base checked:** the `chore/docs-refresh` base at `306d5f44` (15 Dec 2026). That base is `main` at `30b4da33` plus 55 commits. The checks ran on that base, not on `main`. Each observation keeps its own date below. External configuration may have changed since then. Do not store credential values here.
 
 | Integration | Observed state | Evidence and role |
 |---|---|---|

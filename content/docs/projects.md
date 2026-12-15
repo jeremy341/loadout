@@ -16,7 +16,7 @@ Start by explaining what you want the project to do, then tell us which parts yo
 
 For example, “a notes app” tells us very little. “A notes app whose sync engine recovers after two devices edit offline” gives us a specific problem to look at. You could show the merge behavior, explain a conflict you had to resolve and include tests for losing the connection halfway through a save.
 
-With that explanation, a reviewer can look at the problem you solved and the work behind it. They'll still need to review the actual implementation before approving it.
+With that explanation, a reviewer can look at the problem you solved and the work behind it. A reviewer still checks the implementation before approving it.
 
 ## The four tracks {#tracks}
 

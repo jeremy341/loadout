@@ -2,7 +2,7 @@
 
 **Internal implementation inventory, 8 Dec 2026; rows for ten further models added 13 Dec 2026.** This describes the current `apps/landing` schema and platform stores and the provisional completion behavior. It is not an approved retention schedule. The executor stays disabled unless `LOADOUT_ERASURE_JOB_ENABLED=1`; the request grace period defaults to 14 days and can be set with `LOADOUT_ERASURE_GRACE_DAYS` (`erasureGraceDays` in `lib/platform/privacy.ts`, which the Settings page also reads). While the executor is disabled, the Settings page shows a request as "requested", not "scheduled", and says nothing is removed yet. Updated 14 Dec 2026 for Hackatime tokens and the request copy.
 
-The schema requires a `Person` row for ledger, order, and fulfiller foreign keys. Completion therefore keeps the same internal ID as a pseudonymous tombstone, clears identity fields, disables access, and uses that row for retained accounting and moderation references. No schema change or new identity mapping is used.
+The schema requires a `Person` row for ledger, order, and fulfiller foreign keys. Completion therefore keeps the same internal ID as a pseudonymous tombstone, clears identity fields, disables access, and uses that row for retained accounting and moderation references. No new identity mapping is used. The foreign keys from `LedgerEntry`, `ShopOrder`, `RequisitionUse` and `Fulfiller` to `Person`, and from `FulfillmentCommitment` to `Fulfiller`, are `ON DELETE RESTRICT` (migration `20261214130000_keep_accounting_rows_on_person_delete`), so a hard delete of the `Person` is refused instead of removing that history.
 
 ## Database tables
 
@@ -50,7 +50,7 @@ The schema requires a `Person` row for ledger, order, and fulfiller foreign keys
 | `CustomOrderQuote`, `CustomOrderAcceptance` | Keep the quoted item, amounts and tombstone reference; replace a quote author who is the erased person with `system`. | The accepted quote records what was bought. Whether the quoted item name should also be cleared is **OWNER TO DECIDE.** |
 | `HackatimeOAuthAttempt` | Delete the person's rows. | Short-lived sign-in state with no accounting use. |
 | `RequisitionUse` | Preserve track, time, order link, and tombstone reference. | Keeps historical requisition usage with retained orders; it does not link a future account back to this tombstone. **Retention and policy basis: OWNER TO DECIDE.** |
-| `Fulfiller` | Preserve the row for order history, set alerts off, and replace `addedById` when it names the person. | `FulfillmentCommitment` requires this row; removing it would cascade away fulfillment history. The tombstone cannot sign in. **Retention: OWNER TO DECIDE.** |
+| `Fulfiller` | Preserve the row for order history, set alerts off, and replace `addedById` when it names the person. | `FulfillmentCommitment` requires this row, and the database refuses to delete it while commitments exist. The tombstone cannot sign in. **Retention: OWNER TO DECIDE.** |
 | `FulfillmentCommitment` | Preserve order, fulfiller, and completion times. | Part of the order fulfillment record. **Retention: OWNER TO DECIDE.** |
 | `ReviewPayout` | Preserve amount, status, kind, dates, and pseudonymous reviewer reference. | Needed for payout accounting. **Accounting retention: OWNER TO DECIDE.** |
 | `GuidelinesAck` | Preserve acknowledged version and time with a tombstone reference. | Retains a record of which rules version was acknowledged. **Retention: OWNER TO DECIDE.** |

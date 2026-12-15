@@ -311,7 +311,7 @@ model FeatureFlag {
 model LedgerEntry {
   id          String    @id @default(cuid())
   personId    String
-  person      Person    @relation(fields: [personId], references: [id], onDelete: Cascade)
+  person      Person    @relation(fields: [personId], references: [id], onDelete: Restrict)
   amountOre   Int
   status      String    @default("confirmed")
   kind        String
@@ -501,7 +501,7 @@ model ShopOrder {
   // The number shown to people ("LO-1042"); the address uses it in lower case.
   number       String                  @unique
   personId     String
-  person       Person                  @relation(fields: [personId], references: [id], onDelete: Cascade)
+  person       Person                  @relation(fields: [personId], references: [id], onDelete: Restrict)
   // placed | packed | shipped | delivered | cancelled
   status       String                  @default("placed")
   totalOre     Int
@@ -552,7 +552,7 @@ model OrderStatusEvent {
 model RequisitionUse {
   id       String     @id @default(cuid())
   personId String
-  person   Person     @relation(fields: [personId], references: [id], onDelete: Cascade)
+  person   Person     @relation(fields: [personId], references: [id], onDelete: Restrict)
   orderId  String?
   order    ShopOrder? @relation(fields: [orderId], references: [id], onDelete: SetNull)
   track    String
@@ -563,7 +563,7 @@ model RequisitionUse {
 
 model Fulfiller {
   personId    String                  @id
-  person      Person                  @relation(fields: [personId], references: [id], onDelete: Cascade)
+  person      Person                  @relation(fields: [personId], references: [id], onDelete: Restrict)
   addedById   String
   addedAt     DateTime                @default(now())
   // The fulfiller's opt-in to order alerts (a direct message when an order is placed). Off until they turn it on in Slack. Removing the
@@ -577,7 +577,7 @@ model FulfillmentCommitment {
   orderId     String
   order       ShopOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
   fulfillerId String
-  fulfiller   Fulfiller @relation(fields: [fulfillerId], references: [personId], onDelete: Cascade)
+  fulfiller   Fulfiller @relation(fields: [fulfillerId], references: [personId], onDelete: Restrict)
   committedAt DateTime  @default(now())
   doneAt      DateTime?
 

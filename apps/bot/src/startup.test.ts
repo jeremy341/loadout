@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { fakeApp, fakeCtx } from "./modules/_testkit";
-import { errorName, moduleKey, registerDesk, registerOptional, type StartupTarget } from "./startup";
+import { errorName, moduleKey, registerDesk, registerOptional, shutdownSteps, type StartupTarget } from "./startup";
 
 function target(helpChannelId = ""): StartupTarget {
   const ctx = fakeCtx({ config: { helpChannelId } });
@@ -39,5 +39,18 @@ describe("startup", () => {
     expect(await registerOptional(t, path, async () => null)).toEqual([]);
     expect(await registerOptional(t, path, async () => ({}) as never)).toEqual([]);
     expect(await registerOptional(t, path, async () => { throw new Error("broken import"); })).toEqual([]);
+  });
+});
+
+describe("shutdown", () => {
+  test("the drain hooks run before the app stops, and a failing hook does not stop the shutdown", async () => {
+    const order: string[] = [];
+    const ctx = fakeCtx();
+    await shutdownSteps({ stop: async () => { order.push("stop"); } }, ctx.log, [
+      async () => { order.push("drain-outbox"); },
+      async () => { throw new Error("boom"); },
+    ]);
+    expect(order).toEqual(["drain-outbox", "stop"]);
+    expect(ctx.log.events.some((e) => e.event === "shutdown_hook_failed")).toBe(true);
   });
 });

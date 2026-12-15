@@ -273,6 +273,53 @@ describe("channel invites", () => {
 });
 
 describe("poller", () => {
+  // A restart must not cut between a Slack post and its ack, or the item is posted again after the lease.
+  test("drain lets the item in flight finish its post and ack, starts no further item, and stops the poll", async () => {
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    let acks = 0;
+    const h = harness(fakeCtx({
+      site: {
+        outboxItems: [item({ id: "a" }), item({ id: "b" })],
+        ackOutbox: async () => {
+          acks += 1;
+          if (acks === 1) await held;
+        },
+      },
+    }));
+    let cleared = 0;
+    const poller = createOutboxPoller({ ctx: h.ctx, web: h.web, emoji: EMOJI, random: () => 0, setTimer: () => 1, clearTimer: () => { cleared += 1; } });
+    poller.start();
+    const ticking = poller.tick();
+    await Bun.sleep(5);
+    let drained = false;
+    const draining = poller.drain(1_000).then(() => { drained = true; });
+    await Bun.sleep(5);
+    expect(drained).toBe(false);
+    release();
+    await draining;
+    await ticking;
+    expect(acks).toBe(1);
+    expect(cleared).toBe(1);
+  });
+
+  test("drain gives up after its bound when an item hangs", async () => {
+    const h = harness(fakeCtx({ site: { outboxItems: [item({ id: "a" })], ackOutbox: () => new Promise<void>(() => {}) } }));
+    const poller = createOutboxPoller({ ctx: h.ctx, web: h.web, emoji: EMOJI, random: () => 0, setTimer: () => 1, clearTimer: () => {} });
+    void poller.tick();
+    await Bun.sleep(5);
+    const started = Date.now();
+    await poller.drain(30);
+    expect(Date.now() - started).toBeLessThan(1_000);
+    expect(h.ctx.log.events.some((e) => e.event === "outbox.drain_timeout")).toBe(true);
+  });
+
+  test("drain with nothing in flight returns at once", async () => {
+    const h = harness();
+    const poller = createOutboxPoller({ ctx: h.ctx, web: h.web, emoji: EMOJI, random: () => 0, setTimer: () => 1, clearTimer: () => {} });
+    await poller.drain(1_000);
+  });
+
   test("tick delivers every item and survives a failing fetch", async () => {
     const h = harness(fakeCtx({ site: { outboxItems: [item({ id: "a" }), item({ id: "b" })] } }));
     const poller = createOutboxPoller({ ctx: h.ctx, web: h.web, emoji: EMOJI, random: () => 0, setTimer: () => 0, clearTimer: () => {} });

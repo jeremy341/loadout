@@ -169,7 +169,11 @@ export async function deliverItem(item: OutboxItem, deps: DeliverDeps): Promise<
   return deliverDm(item, deps);
 }
 
-export type Poller = { tick(): Promise<void>; start(): void; stop(): void };
+// drain(boundMs): stops polling, lets the item in flight finish (its post and ack) without starting another, and gives up after the bound.
+export type Poller = { tick(): Promise<void>; start(): void; stop(): void; drain(boundMs: number): Promise<void> };
+
+// How long a shutdown waits for the item in flight. A process manager's kill timeout must be longer than this.
+export const OUTBOX_DRAIN_MS = 4_000;
 
 export function createOutboxPoller(opts: {
   ctx: Ctx;
@@ -184,36 +188,43 @@ export function createOutboxPoller(opts: {
   let running = false;
   let stopped = false;
   let handle: unknown = null;
+  let current: Promise<void> | null = null;
 
   // Never throws: a bad item or a failed fetch is logged and the next poll still happens.
-  const tick = async (): Promise<void> => {
-    if (running) return;
+  const tick = (): Promise<void> => {
+    if (running) return Promise.resolve();
     running = true;
-    try {
-      let items: OutboxItem[];
-      try {
-        items = await ctx.site.outbox();
-      } catch {
-        ctx.log.warn("outbox.fetch_failed");
-        return;
-      }
-      for (const item of items) {
-        try {
-          await deliverItem(item, { ctx, site: ctx.site, web: opts.web, emoji: opts.emoji, sleep: opts.sleep });
-        } catch (error) {
-          const kind = typeof item?.kind === "string" ? item.kind : "unknown";
-          if (error instanceof AckFailedError) {
-            // Delivered but unconfirmed: failing it would send it again. The site lease brings it back if the ack truly never landed.
-            ctx.log.warn("outbox.ack_failed", { kind });
-            continue;
-          }
-          ctx.log.warn("outbox.item_failed", { kind });
-          if (typeof item?.id !== "string") continue;
-          await ctx.site.failOutbox(item.id, "exception", false).catch(() => ctx.log.warn("outbox.fail_failed"));
-        }
-      }
-    } finally {
+    current = runTick().finally(() => {
       running = false;
+      current = null;
+    });
+    return current;
+  };
+
+  const runTick = async (): Promise<void> => {
+    let items: OutboxItem[];
+    try {
+      items = await ctx.site.outbox();
+    } catch {
+      ctx.log.warn("outbox.fetch_failed");
+      return;
+    }
+    for (const item of items) {
+      // Stopping: the item in flight finishes, no new one starts.
+      if (stopped) break;
+      try {
+        await deliverItem(item, { ctx, site: ctx.site, web: opts.web, emoji: opts.emoji, sleep: opts.sleep });
+      } catch (error) {
+        const kind = typeof item?.kind === "string" ? item.kind : "unknown";
+        if (error instanceof AckFailedError) {
+          // Delivered but unconfirmed: failing it would send it again. The site lease brings it back if the ack truly never landed.
+          ctx.log.warn("outbox.ack_failed", { kind });
+          continue;
+        }
+        ctx.log.warn("outbox.item_failed", { kind });
+        if (typeof item?.id !== "string") continue;
+        await ctx.site.failOutbox(item.id, "exception", false).catch(() => ctx.log.warn("outbox.fail_failed"));
+      }
     }
   };
 
@@ -226,15 +237,29 @@ export function createOutboxPoller(opts: {
     }, delay);
   };
 
+  const stop = (): void => {
+    stopped = true;
+    if (handle !== null) opts.clearTimer(handle);
+  };
+
   return {
     tick,
     start() {
       stopped = false;
       schedule();
     },
-    stop() {
-      stopped = true;
-      if (handle !== null) opts.clearTimer(handle);
+    stop,
+    async drain(boundMs) {
+      stop();
+      const inFlight = current;
+      if (!inFlight) return;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const timedOut = new Promise<"timeout">((resolve) => {
+        timer = setTimeout(() => resolve("timeout"), boundMs);
+      });
+      const result = await Promise.race([inFlight.then(() => "done" as const), timedOut]);
+      clearTimeout(timer);
+      if (result === "timeout") ctx.log.warn("outbox.drain_timeout", { boundMs });
     },
   };
 }

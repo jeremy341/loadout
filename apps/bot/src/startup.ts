@@ -1,9 +1,10 @@
 // The steps of startup that index.ts runs: registering the desk and the optional modules, and shutting down cleanly.
 // Separate from index.ts, which starts the bot as soon as it is imported.
-// API: moduleKey(path), registerDesk(target), registerOptional(target, path, load), installShutdown(app, log),
+// API: moduleKey(path), registerDesk(target), registerOptional(target, path, load), shutdownSteps(app, log, hooks),
 //      installShutdown(app, log).
 import type { App } from "@slack/bolt";
 import type { BotModule, Ctx, Logger } from "./types";
+import { shutdownHooks, type ShutdownHook } from "./shutdown";
 import { createDeskModule, registerModulesSafely, type ProductionServices } from "./wiring";
 
 export type OptionalModule = Pick<BotModule, "register"> & { name?: string };
@@ -61,17 +62,29 @@ export async function registerOptional(
   }
 }
 
+// The drain hooks first (each bounds its own wait, and a failing one is logged), then the app stops taking events.
+export async function shutdownSteps(app: Pick<App, "stop">, log: Logger, hooks: readonly ShutdownHook[]): Promise<void> {
+  for (const hook of hooks) {
+    try {
+      await hook();
+    } catch (error) {
+      log.warn("shutdown_hook_failed", { errorName: errorName(error) });
+    }
+  }
+  try {
+    await app.stop();
+  } catch (err) {
+    log.warn("stop_failed", { error: err });
+  }
+}
+
 export function installShutdown(app: Pick<App, "stop">, log: Logger): void {
   let stopping = false;
   const shutdown = async (signal: string) => {
     if (stopping) return;
     stopping = true;
     log.info("shutdown", { signal });
-    try {
-      await app.stop();
-    } catch (err) {
-      log.warn("stop_failed", { error: err });
-    }
+    await shutdownSteps(app, log, shutdownHooks());
     process.exit(0);
   };
   process.once("SIGINT", () => void shutdown("SIGINT"));

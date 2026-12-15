@@ -187,10 +187,12 @@ Deploy the bot before turning on any platform switch that uses it (`LOADOUT_TICK
 - `src/modules/recap/` is the channel recap: the trigger and window, the history read, neutral labels, the prompt and the one model call.
 - `src/modules/summary/` is the daily channel summary (W2.6): the triggers and Berlin day windows (`command.ts`), its own paged read (`reader.ts`), the parts and merge (`chunks.ts`, `prompt.ts`, `run.ts`), the daily run (`daily.ts`), the replies and the Bolt wiring (`index.ts`).
 - `src/index.ts` builds everything and registers the modules in order; `src/startup.ts` holds the registration, warning and shutdown steps.
+  On SIGINT or SIGTERM the outbox lets the item in flight finish its post and ack (at most 4 seconds, `OUTBOX_DRAIN_MS`) before the app
+  stops, so a restart does not post it twice. A process manager's kill timeout must be longer than that.
 - `scripts/smoke.ts` drives the desk and model gate against fakes.
 
-Optional modules (`commands`, `program`, `advisor`, `tools`, `notices`, `orphan`, `recap`, `style`, `memory`, `reactdelete`, `welcome`, `summary`) are loaded only when their
-`index.ts` exists. Each exports `register(app, ctx)`.
+Optional modules (`commands`, `program`, `advisor`, `tools`, `notices`, `orphan`, `recap`, `style`, `memory`, `reactdelete`, `welcome`, `summary`) are loaded at
+startup. Each exports `register(app, ctx)`; one that fails to load is logged as `module_load_failed` and skipped.
 
 Slash commands are listed in one catalog, `src/modules/commands/catalog.ts`. A module adds its commands with
 `commandCatalog.add(...)` while it registers, and `/loadout-help` reads the catalog when it runs. Slack's import screen has refused

@@ -30,7 +30,9 @@ The bonus doesn't add Track XP or change the four quality dimensions. How it wou
 
 Each Era has a points target. Once the community reaches it, the Era is ready to advance and the owner moves on to the next one whenever they choose. There's no minimum number of days, and nothing advances on a timer.
 
-Points count toward the Era that is current when your project is approved, and nothing carries over: each Era starts at zero. A finished Era keeps the total it closed with. If someone is banned, their points leave the current Era. Themes, targets and point values haven't been published yet.
+Points count toward the Era that is current when your project is approved, and nothing carries over: each Era starts at zero. A finished Era is meant to keep the total it closed with, but that record isn't built yet. If a project is banned, its points leave the current Era. Themes, targets and point values haven't been published yet.
+
+The [Community pages](/docs/community) show the Era meter, shared goals, news and events.
 
 ## Eras and your own levels {#xp}
 

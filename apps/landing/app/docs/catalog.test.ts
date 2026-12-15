@@ -9,9 +9,9 @@ describe('participant documentation scope', () => {
   const pages = getDocs();
   test('all public draft topics have a unique source and ordered directory', () => {
     expect(getDocsGroups().map((group) => group.label)).toEqual([...docsGroupLabels]);
-    expect(pages).toHaveLength(24);
-    expect(new Set(pages.map((page) => page.slug)).size).toBe(24);
-    for (const slug of ['start','projects','shipping','review','progress','prizes','eras','faq']) expect(pages.some((page) => page.slug === slug)).toBe(true);
+    expect(pages).toHaveLength(33);
+    expect(new Set(pages.map((page) => page.slug)).size).toBe(33);
+    for (const slug of ['start','projects','shipping','review','progress','prizes','eras','faq','toolbelt','journal','teams','bans','orders','community','ideas','privacy','api']) expect(pages.some((page) => page.slug === slug)).toBe(true);
     expect(pages.every((page) => page.status === 'draft')).toBe(true);
   });
   test('preserves existing heading links and redirects', () => {
@@ -36,7 +36,8 @@ describe('participant documentation scope', () => {
     // Public on purpose: the planned 10% Era Ore bonus (approved 2026-10-14, Plan 19), and the rate of 10 Ore an hour, the level discount,
     // the 10% Field Requisition (so up to 30% off in total) and the planned prices (approved by the owner 2026-10-15, Plan 21).
     // Other calibration stays out.
-    expect(text).not.toMatch(/GitHub CLI|CodeScene|branch protection|promotion PR|bootstrap prompt|PLAN\/|\b14 days\b/);
+    // "14 days" is the owner-decided account deletion window (lib/platform/privacy.ts default), so it may appear.
+    expect(text).not.toMatch(/GitHub CLI|CodeScene|branch protection|promotion PR|bootstrap prompt|PLAN\//);
     expect(pages.find((page) => page.slug === 'eras')?.body).toMatch(/10% extra Ore/);
     for (const slug of ['contributing','architecture','references','operations','library','plans']) expect(pages.some((page) => page.slug === slug)).toBe(false);
     expect(text).toContain('Originality');
@@ -47,6 +48,14 @@ describe('participant documentation scope', () => {
   test('does not state a fixed Era length', () => {
     const text = pages.map((page) => page.body).join(' ');
     expect(text).not.toMatch(/\bEras?\b[^.]*\btwo weeks\b/i);
+  });
+  test('keeps owner-decided wording: bans freeze Ore, no dollar rate, no live research bonus', () => {
+    const text = pages.map((page) => page.body).join(' ');
+    expect(text).not.toMatch(/taken back|\$4\.35|4\.35 ?USD/i);
+    expect(text).toMatch(/freezes your Ore/);
+    expect(pages.find((page) => page.slug === 'bans')?.body).toMatch(/nothing is taken away/i);
+    expect(pages.find((page) => page.slug === 'research')?.body).toMatch(/Research bonus is planned/);
+    expect(text).not.toMatch(/bonus Track XP/i);
   });
   test('rejects metadata that could accidentally expose a nonpublic document', () => {
     const source = '---\ntitle: Test\ndescription: Test page\ngroup: START HERE\norder: 1\nstatus: draft\n---\n## Overview\nBody';

@@ -8,8 +8,8 @@ const STEPS = [
 ] as const;
 
 const REWARDS = [
-  { term: "Builder who equips", text: "50 Ore, once per tool." },
-  { term: "Maker of the tool", text: "10 Ore for each verified user, capped at 500 Ore per tool per season." },
+  { term: "Builder who equips", text: "Ore planned, once per tool. Nothing is paid yet." },
+  { term: "Maker of the tool", text: "Ore planned for each verified user. Nothing is paid yet." },
 ] as const;
 
 export function Toolbelt() {
@@ -30,7 +30,7 @@ export function Toolbelt() {
           Toolbelt
         </h2>
         <p className="lead">
-          Use other builders&apos; finished projects in your own, and both of you earn Ore.
+          Use other builders&apos; finished projects in your own, and both of you are credited. Ore rewards are planned, and nothing is paid yet.
         </p>
         <div className="lv-sheet">
           <div className="lv-box">
@@ -68,7 +68,7 @@ export function Toolbelt() {
               ))}
             </dl>
             <p className="tb-hint">
-              Working numbers.
+              Working numbers. Nothing is paid yet.
             </p>
           </div>
         </div>

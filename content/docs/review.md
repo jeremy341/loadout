@@ -43,7 +43,7 @@ Payout only comes from accepted ships. The timing of payouts is still being set.
 
 ## Cheating {#fraud}
 
-Fake or padded hours, copied work presented as your own, and invented evidence are fraud. The consequence is a **permanent ban, with everything earned or bought taken back**. There is no second chance.
+Fake or padded hours, copied work presented as your own, and invented evidence are fraud. The consequence is a **permanent ban**. A ban freezes your Ore: you can't spend it or use it for orders, and nothing is taken away. There is no second chance. [Bans & appeals](/docs/bans) has the details.
 
 If something took longer than expected, explain the problem and keep the record of the attempts. An honest failed experiment is something we can discuss; invented progress isn't.
 

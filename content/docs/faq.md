@@ -42,6 +42,18 @@ The [working prize list](/docs/prizes) includes boards, tools, storage, printers
 
 It saves another **10% of the base price** on one matching prize worth at least **400 Ore**. You earn six tickets per track at levels 5, 8, 11, 15, 18 and 20 and can use one per order. [Field Requisitions](/docs/requisitions) shows how that combines with your level discount.
 
+### What is Toolbelt?
+
+It lets you equip another builder's finished, open-source project inside your own and say where it helps. A reviewer confirms the use. Rewards are planned, but nothing is paid yet. [Toolbelt](/docs/toolbelt) has the rules.
+
+### Can I download or delete my data?
+
+Yes. In Settings you can download everything LOADOUT holds about you, or start deleting your account, which waits before it happens so you can cancel. [Privacy & your data](/docs/privacy) explains what is removed and what stays without your name.
+
+### Can I get my stats through an API?
+
+Yes, with a read-only key you make in Settings. [API keys & the API](/docs/api) explains the permissions and limits.
+
 ### Do I need a team?
 
 No. Build solo or with friends. If you work together, each person records and gets credit for [their own contribution](/docs/ai-teams#can-i-build-with-a-teammate).
@@ -52,7 +64,7 @@ Yes. Explain where it helped, what you changed and what you checked yourself. We
 
 ### What happens to someone who cheats?
 
-Fraud means a permanent ban from this event, with everything earned or bought taken back. [Project review](/docs/review#fraud) describes fake hours, copied work and invented evidence.
+Fraud means a permanent ban from this event. A ban freezes your Ore, so you can't spend it and pending Ore is held, and nothing is taken away. Lifting the ban unfreezes it. [Bans & appeals](/docs/bans) explains what a ban does, and [Project review](/docs/review#fraud) describes fake hours, copied work and invented evidence.
 
 ### Is Research Mode a fifth track?
 
@@ -60,7 +72,7 @@ No. Your research belongs in the one track of its project. [Research Mode](/docs
 
 ### Can I ask for something that isn't in the catalog?
 
-Yes, you can. Use a [Custom Order](/docs/custom-orders) to explain what you want and what you'll build with it. You'll need the required progress, our approval and enough Ore for the quote.
+Not yet. [Custom Orders](/docs/custom-orders) are planned for after the first run, so they aren't open. When they open, you'll explain what you want and what you'll build with it, and you'll need our approval and enough Ore for the quote.
 
 ### Does an Era reset my levels?
 

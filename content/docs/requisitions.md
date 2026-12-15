@@ -24,7 +24,7 @@ Let's see what that ticket saves. It takes **10% of the item's base Ore price** 
 | Requisition (10%) | −100 |
 | **Before your level discount** | **900** |
 
-Your level discount then comes off the same base price. Together, the two savings can reach at most **30%** of the base price. With a General Requisition as well, the cap is **40%**. There's no Ore savings cap beyond that. The item's base price must be **400 Ore or more** for a ticket to apply.
+Your level discount then comes off the same base price. Together, the two savings can reach at most **30%** of the base price. With a General Requisition as well, the cap is **40%**, but General Requisitions aren't issued yet. The item's base price must be **400 Ore or more** for a ticket to apply.
 
 ## Using one
 
@@ -34,12 +34,12 @@ Once you use it, that ticket is gone. Your level discount stays, though, so futu
 
 ## The limits
 
-- Only **one Requisition per order**. You can't stack several tickets for a bigger reduction.
+- Only **one Field Requisition per order**. You can't stack several Field Requisitions for a bigger reduction.
 - The ticket belongs to you and can't be transferred. There's no coupon code to share.
 - It reduces a purchase price; it doesn't add Ore to your balance.
 - You still need the item's track and level requirements, and we must be able to buy and deliver it.
 - If we cancel the order, the Requisition is returned to you.
 
-[Pricing](/docs/pricing) covers the calculation. [Custom Orders](/docs/custom-orders) covers requests that need an individual quote, once they open.
+[Pricing](/docs/pricing) covers the calculation, and [Shop orders & wishlist](/docs/orders) explains how an order uses a Requisition. [Custom Orders](/docs/custom-orders) covers requests that need an individual quote, once they open.
 
-Rare General Requisitions for exceptional community contributions are still being considered. They aren't an announced way to earn extra tickets.
+General Requisitions, a separate and rarer kind, aren't issued yet, and there's no announced way to earn one.

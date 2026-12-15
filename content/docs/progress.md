@@ -25,13 +25,13 @@ Every approved hour earns **10 Ore**. The rate is fixed:
 base Ore = approved hours × 10
 ```
 
-So ten approved hours earn 100 Ore, and twenty earn 200. There's no multiplier, no peer score and no bonus on top at launch. The team checks your hours and decides whether to accept the ship; the rate itself doesn't change.
+So ten approved hours earn 100 Ore, and twenty earn 200. Approved time is counted to the nearest tenth of an hour first, and then the Ore is rounded up to a whole Ore. For example, 100 approved minutes count as 1.7 hours and earn 17 Ore. There's no multiplier, no peer score and no bonus on top at launch. The team checks your hours and decides whether to accept the ship; the rate itself doesn't change.
 
 ## How an hour becomes Track XP {#xp}
 
 A project has exactly one track. You pick it when you create the project, and all the Track XP from a ship goes to that track. A board and the service that runs on it are two different projects if you want both fields to count, each with its own track.
 
-Each approved hour gives **10 Track XP** to the one track its project is in. XP is a straight count of your approved hours, so the hours you've logged tell you your XP. Your level depends on your approved hours in one track, not on XP.
+Each approved hour gives **10 Track XP** to the one track its project is in. XP is a straight count of your approved hours, so the hours that were approved tell you your XP. Hours you've only logged in a journal don't count until they're approved. Your level depends on your approved hours in one track, not on XP.
 
 ## Your field levels {#levels}
 
@@ -41,7 +41,7 @@ If the ship also qualifies for the [Era bonus](/docs/eras#bonus), add 10% of its
 
 Your permanent discount on related gear grows with your track level, reaching **15% at LV.15** and **20% at LV.20**. Along the way, levels **5, 8, 11, 15, 18 and 20** each give you a [Field Requisition](/docs/requisitions) for an extra 10% off one larger purchase.
 
-We're still setting the intermediate XP thresholds and discount percentages. The milestones above don't imply a published percentage at every level, and leveling up doesn't change the Ore you earn per hour.
+We're still setting the intermediate XP thresholds and discount percentages. If you see a discount for the hours in between the milestones while the platform is still being built, treat it as a draft: it isn't a published percentage, and it may change. Leveling up doesn't change the Ore you earn per hour.
 
 ## Do my levels ever reset? {#what-stays-with-you}
 
@@ -51,4 +51,4 @@ Eras have no fixed length. The owner starts each new Era, and changing the share
 
 ## Where progress pays off
 
-When you're ready to spend Ore, [Pricing](/docs/pricing) shows how your level and a Requisition change the total. [Custom Orders](/docs/custom-orders) explain how to request something outside the catalog once they open.
+When you're ready to spend Ore, [Pricing](/docs/pricing) shows how your level and a Requisition change the total, and [Shop orders & wishlist](/docs/orders) explains placing and following an order. [Custom Orders](/docs/custom-orders) explain how to request something outside the catalog once they open. If you've built on another builder's project, see [Toolbelt](/docs/toolbelt).

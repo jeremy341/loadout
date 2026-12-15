@@ -18,6 +18,24 @@ Once you've got a version working, take a moment to look at it as someone who ha
 
 Different builds need different evidence. [Project types](/docs/project-types) covers the files and demos for yours; [Submitting](/docs/submitting#outline) gives you an outline for bringing them together.
 
+## What the Ship button checks {#ship-check}
+
+Before you can submit, LOADOUT checks a few things for you. Each one that isn't ready tells you what to fix:
+
+| Check | What it needs |
+| --- | --- |
+| Description | At least 40 characters explaining the project. |
+| Track | One track chosen. |
+| Source | A public `https` link to your source code. A demo link is optional, but if you add one it must be public too. |
+| Journal | At least one entry, enough entries to cover your hours, and enough text in each. [Your project journal](/docs/journal) has the numbers. |
+| README | A README of at least 100 words. Badges, links and code don't count. |
+| Eligibility | Your account is eligible to take part. |
+| Your statement | You confirm the work isn't school work and isn't paid Hack Club work. |
+| Update note | For a repeat ship, a note of at least 100 characters about what changed. |
+| Hardware | At least one Lapse recording linked to a journal entry. |
+
+Hackatime hours and the Hardware bill of materials are shown as waiting for now, and they don't block you yet.
+
 ## Examples {#examples}
 
 What does all of that look like in a submission? We'll start with a real project you can open, then walk through an invented sensor board. The board example includes a description, evidence and a journal entry, so you can see how each helps explain the others.
@@ -82,4 +100,4 @@ Want to keep working on it after the first ship? You can come back with another 
 
 Each accepted ship earns Ore at 10 Ore per approved hour. Twenty hours earn 200 Ore. If a later version adds twelve approved hours, that version earns another 120 Ore. The first payout stays as it was.
 
-If we return a submission for fixes, correct the unpaid work and resubmit it in the same window. Your hours stay recorded; we still need enough evidence to approve them.
+If we return a submission for fixes, correct the unpaid work and resubmit it. Your hours stay recorded; we still need enough evidence to approve them.

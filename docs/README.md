@@ -4,7 +4,7 @@ This repository has separate public, contributor, and planning material. Use the
 
 | Source | Audience | Authority | Status |
 |---|---|---|---|
-| [`content/docs/`](../content/docs/) | Builders and visitors | Public explanation of the current program draft | Draft; no live submission or reward services |
+| [`content/docs/`](../content/docs/) | Builders and visitors | Public explanation of the current program draft, including the rules pages for the journal, teams, Toolbelt, shop orders, bans, privacy and the API | Draft; no live submission or reward services |
 | [`development/WORKFLOW.md`](development/WORKFLOW.md) | Contributors and AI agents | Contribution, branch, review, verification, and release process | Current operating policy |
 | [`development/agent-commits.md`](development/agent-commits.md) | Contributors and AI agents | Commit messages, co-author lines and grouping commits | Current operating rule |
 | [`development/SETUP.md`](development/SETUP.md) | Developers | Local setup, environment names and the optional platform password gate | Current implementation reference |

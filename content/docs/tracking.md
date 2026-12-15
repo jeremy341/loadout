@@ -18,9 +18,9 @@ Keep those records as you build. If you leave them until shipping day, you'll ha
 | Journal | What you tried, changed and decided during that time. |
 | Approved work | The eligible contribution the evidence supports. |
 
-These figures can differ. If a session is unclear, we may ask about it or approve only the part we can verify. Hackatime is required for software projects; Lapse is required for Hardware projects. Their LOADOUT connections are not live yet. The setup section below explains the planned steps.
+These figures can differ. If a session is unclear, we may ask about it or approve only the part we can verify. Hackatime is required for software projects; Lapse is required for Hardware projects. The Hackatime connection to LOADOUT is not live yet, and neither is a Lapse account link. For Hardware you already paste a Lapse recording link into a [journal entry](/docs/journal#lapse). The setup section below explains the planned steps.
 
-Each builder must add a journal entry for every eight hours of development on each project. Hardware ships also require a bill of materials. Project pages and journals are public by default; Lapse recordings are visible only to reviewers.
+Each builder must add a journal entry for every eight hours of development on each project; [Your project journal](/docs/journal) has the other entry rules. Hardware ships also require a bill of materials. Project pages and journals are public by default; Lapse recordings are visible only to reviewers.
 
 ## Setting up your trackers {#setup}
 
@@ -42,7 +42,7 @@ The footage and entry should explain the same session. For example, photos of an
 
 Whichever tracker you use, check it after a session. Does the project name look right, and does the record match what you were doing? If something is missing, make a note of the gap. We can look at what happened with you, but we need an honest record to do that.
 
-Final setup and account-linking instructions will follow once the integrations and eligible-time rules are ready.
+When the Hackatime connection opens, you'll choose which Hackatime projects belong to each LOADOUT project, and you can unlink at any time to remove the copy LOADOUT holds. Synced time is checked before it counts: a day counts at most 16 hours, time from two Hackatime projects mapped to one LOADOUT project on the same day is counted once, and reviewers see days that look unusual. Final setup instructions will follow once the integrations and eligible-time rules are ready.
 
 ## What a useful journal says
 

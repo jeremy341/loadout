@@ -15,7 +15,7 @@ const NOTES = {
   submitted: "Your ship is in. A reviewer will pick it up.",
   "in-review": "A reviewer is looking at your ship.",
   "second-pass": "Second pass: a reviewer is checking it.",
-  approved: "Approved. Your Ore and track hours are on their way.",
+  approved: "Approved. Your Ore and Track XP are on their way.",
   "needs-changes": "A reviewer asked for changes. Your journal and track are open again. Update them, then ship again.",
   rejected: "This ship was not approved. The reason will show here once reviews open on the platform.",
   banned: "This project was banned. Ask support.",

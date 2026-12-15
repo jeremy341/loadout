@@ -15,7 +15,7 @@ const STEPS: Step[] = [
 // it is what spending Ore buys, so it belongs to the upgrade step below.
 const OUTCOMES: Step[] = [
   { icon: "ore", nudge: true, title: "Ore to spend", text: "Approved hours times 10 Ore. Ten approved hours earn 100 Ore." },
-  { icon: "xp-star", title: "Track XP to keep", text: "Your levels. They never reset, and they take money off prizes." },
+  { icon: "xp-star", title: "Track XP to keep", text: "Your levels. They never reset, and they make prizes cheaper." },
   { icon: "document", title: "Digital Loadout", text: "Every accepted project goes on your profile." },
 ];
 

@@ -1,6 +1,7 @@
 import {
   requirePage,
   EDIT_SUBMISSION,
+  REVIEW,
   ownerSlackIds,
   secondPassSlackIds,
   NO_REVIEW,
@@ -55,7 +56,7 @@ export default async function ReviewersPage({
   const { q, page } = await searchParams;
 
   const [admins, stats] = await Promise.all([listAdmins(), reviewerStatsBySlackId()]);
-  const tableReviewers = admins.filter((a) => a.permissions.includes("review"));
+  const tableReviewers = admins.filter((a) => a.permissions.includes(REVIEW));
   const inTable = new Set(tableReviewers.map((r) => r.slack_id));
   const blocked = new Set(admins.filter((a) => a.permissions.includes(NO_REVIEW)).map((a) => a.slack_id));
   // Owners review whether or not they have a team row.

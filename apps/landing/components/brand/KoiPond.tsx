@@ -6,7 +6,7 @@ import "./koi.css";
 // A brand component, mounted only through AmbientKoi when the "Ambient koi" preference is on (off by default). It is not part of the
 // default platform, so the engine script is not requested until then.
 // ASCII koi swimming over the whole platform as one pond: behind the sidebar, behind the page, and from one to the other without a break.
-// The engine is the vendored MIT ascii-koi pond (public/vendor/ascii-koi, see NOTICE.md), drawn on a transparent canvas with no water
+// The engine is the vendored MIT ascii-koi pond (public/vendor/ascii-koi, see public/vendor/ascii-koi/NOTICE.md), drawn on a transparent canvas with no water
 // texture, so the fish bring their own pixels and the page grid is left alone. It is decoration only: aria-hidden, never takes focus
 // or clicks, off when "Hide ASCII drawings" is on, still under reduced motion or "Reduce motion", and paused by the browser while the
 // tab is hidden. Where text sits over the water the fish fade to a ghost so the words stay readable.

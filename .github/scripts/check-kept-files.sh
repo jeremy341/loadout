@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Fails when a file the owner asked us to keep is missing or empty. The Repository integrity job runs this on every
-# pull request to development, testing and main. Rule: AGENTS.md, "Kept files".
+# Fails when a file the owner asked us to keep is missing or empty. The Repository integrity job (ci.yml) runs this on every
+# pull request to main. Rule: AGENTS.md, "Kept files".
 set -euo pipefail
 
 repo_root="${KEPT_FILES_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"

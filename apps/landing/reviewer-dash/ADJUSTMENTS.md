@@ -209,8 +209,8 @@ For the adjustment pass (not changed):
   candidates for removal; Operations (Blackout) is a Pixl-only campaign and the plan lists it under exclusions, so the page may go entirely. The public Stats page is the owner's here; Pixl
   shows it to everyone. A grant order (conference and book grants) uses Pixl's grant flow ("grant link" is an HCB link).
 - Honesty: Operations, Budget and Fulfilment need the one "Sample data" line the layout shows; the budget figures (cash, wallets, reviewer earnings, rates) are invented and not LOADOUT's
-  decided numbers (platform $300 for the run, 10 Ore = $4.35 in `lib/reviewer/budget.ts` are not used by the page). Reviewers are not paid in Ore in LOADOUT, so the "Reviewer earnings" table is
-  Pixl-only.
+  decided numbers. [Budget and rate figures removed from this note pending owner review.] [owner: confirm] Whether reviewers are paid in Ore is open (see `lib/platform/reviewer-features/DESIGN.md`,
+  open question 6). Until it is settled, the "Reviewer earnings" table is treated as Pixl-only.
 - Removed: the page only shows to someone with no role and the layout 404s those, so with a role it redirects to `/` and cannot be seen. It renders for nobody here.
 - Tickets: the thread, reply and resolve calls work on the sample in memory. Names in a thread are handles, with no avatar.
 - Funding/eligibility: no buyer is "Unverified" (every buyer has a confirmed sample project when they have approved hours; 38 orders are Covered, 2 Insufficient, 22 Review required).

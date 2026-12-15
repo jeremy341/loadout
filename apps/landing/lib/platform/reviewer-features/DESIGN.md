@@ -22,7 +22,7 @@ platform owner to approve before any migration.
 | Proposed bans | `proposed-bans.ts` | Reviewer proposes, owner decides, never the proposer. Builder is told privately only on approval. |
 | Guidelines gate | `guidelines.ts` | Read time scales with length (200 words/min, 15 s–5 min); a version change forces a re-read. |
 | Announcements | `records.ts` | Only approved, needs-changes and rejected are posted. Bans never. |
-| Reviewer stats and pay | `records.ts` | Four counted outcomes; pay 2 Ore approval or ban, 1 Ore needs-changes, rejected unsettled. |
+| Reviewer stats and pay | `records.ts` | Four counted outcomes; pay 2 Ore approval or ban, 1 Ore needs-changes, rejected unsettled. **[owner: confirm]** The code marked these rates settled (22 Nov 2026), but `reviewer-dash/ADJUSTMENTS.md` said reviewers are not paid in Ore. See open question 6. |
 | Erasure, age exceptions | `admin-rules.ts` | Owner only; erasure needs typed confirmation. Ledger and audit handling is an open owner decision. |
 
 ## Table shapes (not built unless marked)
@@ -48,3 +48,4 @@ Outcome counts can be derived from the existing review log, so no separate stats
 3. Do ledger and audit rows get removed or anonymised on erasure?
 4. Should a hidden-tab claim release at 5 minutes from when the tab was hidden (as built) or from the last heartbeat?
 5. Research Mode as a ship modifier has no spec beyond the roadmap line; nothing is built.
+6. [owner: confirm] Are reviewers paid in Ore at all? `records.ts` paid 2 Ore on approval or ban and 1 Ore on needs-changes, marked settled on 22 Nov 2026. `reviewer-dash/ADJUSTMENTS.md` said reviewers are not paid in Ore in LOADOUT. One of the two is out of date.

@@ -4,7 +4,7 @@
 
 Record of candidate art for the custom cursor (Plan 19, removed 25 Oct 2026, workstream A). Nothing here was served by the website; the tiles in use are in `assets/editable/cursors/source/`. Any future use must copy or redraw the file to its final path under `apps/landing/public/loadout/` and record it in `docs/source-audit/ATTRIBUTION.md` and `docs/design/asset-catalog.md`.
 
-All packs arrived from the owner's downloads on 2026-10-14. Licence status means what the files themselves prove: **file** means the archive contains a licence text, **listing** means only the author's itch.io page said so and the archive has no licence file. Treat **listing** as unverified until the owner re-checks the page.
+All packs arrived from the owner's downloads on 2026-10-14. The folder and file names in the table are as the packs arrived: those folders were removed on 2026-10-20, so `License.txt` and `README.txt` are no longer in the repo (the Kenney licence kept for the tiles in use is `assets/editable/cursors/source/kenney-LICENSE.txt`). Licence status means what the files themselves prove: **file** means the archive contains a licence text, **listing** means only the author's itch.io page said so and the archive has no licence file. Treat **listing** as unverified until the owner re-checks the page.
 
 | Folder | Author and source | Licence | Status | Stored | Left out |
 |---|---|---|---|---|---|

@@ -45,4 +45,4 @@ Fraud integrations remain opt-in. The deploy script sets `LOADOUT_PRECHECK` to `
 
 The installer schedules `fraud-precheck` at minutes 10 and 40 each hour and `fraud-robert-sync` at minutes 25 and 55. Each request uses `Authorization: Bearer CRON_SECRET`; the route writes a `JobRun` row, while stdout and errors go to `/var/log/loadout-cron.log`. Other schedules are kept in `apps/landing/scripts/deploy-nest.sh`.
 
-Use the [backup and rollback runbook](backup-and-rollback.md) to set host-specific recovery details and rehearse a restore before a real release.
+Set host-specific recovery details and rehearse a restore before a real release.

@@ -50,4 +50,4 @@ bun run docs:release-summary -- <previous-main-sha> <new-main-sha>
 
 Maintainers manually post that summary to #loadout-docs. Link the deployed topics and mark the program as a draft. Questions go to #loadout-help. The feed is not a separately edited full-document mirror.
 
-Follow [rivet-handoff.md](rivet-handoff.md) before changing bot sources.
+Changes to the bot's sources are a separate handoff, owned outside this repository. Check with the owner before you change what the bot reads from the Docs.

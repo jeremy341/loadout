@@ -1,6 +1,6 @@
 # Workspace guide
 
-This page describes a recommended local layout for people who work on LOADOUT with more than one checkout, task or companion project. It is a convenience, not a build requirement: a fresh clone of this repository is fully usable on its own. [WORKFLOW.md](WORKFLOW.md) owns process, [SETUP.md](SETUP.md) owns installation, and [Related projects](../related-projects/README.md) owns companion repositories.
+This page describes a recommended local layout for people who work on LOADOUT with more than one checkout, task or companion project. It is a convenience, not a build requirement: a fresh clone of this repository is fully usable on its own. [WORKFLOW.md](WORKFLOW.md) owns process, [SETUP.md](SETUP.md) owns installation, and companion repositories are kept outside this repository.
 
 ## Recommended layout
 
@@ -68,7 +68,7 @@ If local branches show commits that `origin` no longer has (the history rewrite 
 
 ## Companion projects
 
-[Orry](../related-projects/orry.md), [Goose Lee](../related-projects/goose-lee.md) and [Mole art](../related-projects/mole-art.md) have their own repositories or source folders. Keep them outside this repository, and never vendor their code, tokens, databases or `.env` files here. The Orry bot reads `content/docs/` from GitHub, not from a local path.
+Orry, Goose Lee and the mole art kit have their own repositories or source folders. Keep them outside this repository, and never vendor their code, tokens, databases or `.env` files here. The Orry bot reads `content/docs/` from GitHub, not from a local path.
 
 ## Local-only material
 

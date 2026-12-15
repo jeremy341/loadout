@@ -8,7 +8,7 @@
 | CodeScene | Connected and advisory. Not a required check and not an approval gate. | PR24 (2026-10-07) and PR #32 (2026-10-10) had successful Code Health Reviews. PR #71 (2026-10-13) failed the new-file gate at 9.69 against the 10.00 it asked for. Open owner decision: see [CodeScene gate](#codescene-gate). |
 | Codecov | Not implemented. | `ci.yml` has no coverage-generation or Codecov upload step. A secret alone would not make coverage work. |
 | Vercel | Combined status for `main` commit `2c642a9` was success on 2026-10-18. | Status evidence only, not a visual smoke test. Stable domain and project settings: [deployment and rollback](deployment-and-rollback.md). |
-| Rivet | Last checked 2026-10-10: separate bot repository. | Its LOADOUT config then pointed at an older website URL. See the [Rivet handoff](rivet-handoff.md). No bot changes were made in this cleanup. |
+| Rivet | Last checked 2026-10-10: separate bot repository. | Its LOADOUT config then pointed at an older website URL. The handoff is kept outside this repository. No bot changes were made in this cleanup. |
 
 For new evidence, record the exact commit or PR, result, date, and link. Distinguish configuration, a successful check, and user-visible production behaviour.
 

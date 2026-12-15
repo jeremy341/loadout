@@ -1,6 +1,6 @@
 # Deployment and rollback
 
-[WORKFLOW.md](WORKFLOW.md) owns the branch pipeline. [Nest host setup](nest-host-setup.md) owns the Nest host and artifact contract. The [backup and rollback runbook](backup-and-rollback.md) owns database and binary recovery.
+[WORKFLOW.md](WORKFLOW.md) owns the branch pipeline. [Nest host setup](nest-host-setup.md) owns the Nest host and artifact contract. Database and binary recovery are operator tasks, covered under "Roll back" below.
 
 ## Pipelines from main
 
@@ -46,4 +46,4 @@ Prepare a targeted revert on a temporary branch from current `main`. Inspect the
 
 A content rollback may also need a corrected release-feed post and a Netics source refresh. Do not delete the Vercel project, rewrite shared Git history, remove secrets or change domains as a rollback shortcut.
 
-For a change that touches the database schema, follow the [backup and rollback runbook](backup-and-rollback.md). A binary rollback does not reverse migrations. Retain URL redirects and old heading aliases when possible so published links continue to work.
+For a change that touches the database schema, confirm the operator backup and restore path before release. A binary rollback does not reverse migrations. Retain URL redirects and old heading aliases when possible so published links continue to work.

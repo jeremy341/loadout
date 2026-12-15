@@ -6,7 +6,7 @@
 
 ## Pixl
 
-Hack Club Pixl is the PRIMARY ENGINEERING BASE. Its pin is the latest upstream `main` commit `ac9f0b46ac594be3a7fd712851408311662ce544` (13 Dec 2026). The committed gitlink records this commit; the existing copies were taken from `8141b992e92e05583246fd914c63a101100f6fe4`. Its upstream root license is MIT, "Copyright (c) 2026 Pixl"; the full original notice remains in `references/pixl/LICENSE` and is reproduced below. MIT does not cover everything in the Pixl repository; see "Pixl licence exceptions — 2026-10-20" below. The top-level LOADOUT `LICENSE` retains both the Jerry and Pixl copyright notices. Exact source/target mappings and final reuse decisions are in `landing-port-and-assets.md`; owned SVGs and licensed fonts are recorded in `landing-port-and-assets.md`. Pixl and Hack Club do not endorse LOADOUT by virtue of this reuse.
+Hack Club Pixl is the PRIMARY ENGINEERING BASE. Its pin is the latest upstream `main` commit `ac9f0b46ac594be3a7fd712851408311662ce544` (13 Dec 2026). The committed gitlink records this commit; the existing copies were taken from `8141b992e92e05583246fd914c63a101100f6fe4`. Its upstream root license is MIT, "Copyright (c) 2026 Pixl"; the full original notice remains in `references/pixl/LICENSE` and is reproduced below. MIT does not cover everything in the Pixl repository; see "Pixl licence exceptions — 2026-10-20" below. The top-level LOADOUT `LICENSE` retains both the Jerry and Pixl copyright notices. Final reuse decisions are recorded in this file. Owned SVGs and licensed fonts are recorded in the [asset catalog](../design/asset-catalog.md). Pixl and Hack Club do not endorse LOADOUT by virtue of this reuse.
 
 ## YSWS Template
 

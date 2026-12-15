@@ -2,6 +2,8 @@
 
 **Status:** Current navigation and ownership map for LOADOUT product policy, public wording, and proposals. This index and the numbered plans are internal. `content/docs/` owns the participant-facing explanations.
 
+**Location, 15 Dec 2026:** the plans were moved out of the public repository into the internal workspace (`internal/plans/`, not in git). The public status page is `plans/ROADMAP.md` in the repository. Links between the files below work inside this folder.
+
 ## Authority
 
 | Topic | Canonical owner | Boundary |
@@ -53,4 +55,8 @@ Plan 22 (peer review and ship multipliers, removed 25 Oct 2026 because peer revi
 
 Plans 03, 04, 07, 09, 10, 12, 13, 14, 16, and completed Plan 18 were reconciled into the design system, Plans 01/02/06/11, and focused source-audit/development records. Plan 03's distinct future product UI ideas remain in the unapproved proposal above. The retired plans are not executable tasks. The old plan README and bootstrap prompts were merged into this index, current owners, and source-audit records, then retired. Git history remains the record of their original text.
 
-`plans/` is canonical. The parent workspace snapshot, if present, is a one-time review copy and does not synchronize automatically.
+## Moved out of the repository (15 Dec 2026)
+
+The repository `jeremy341/loadout` is public. On 15 Dec 2026 every file in `plans/` moved here, because several plans hold sponsor, budget, staff-pay and procurement detail. The public status page is `plans/ROADMAP.md`. Git history still holds the original text in the repository; scrubbing that history is a separate owner decision.
+
+`internal/plans/` is canonical. The parent workspace snapshot, if present, is a one-time review copy and does not synchronize automatically.

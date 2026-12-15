@@ -2,7 +2,9 @@
 
 > **Build your own technical stack.**
 
-This document owns the definition of LOADOUT itself: who/what qualifies, how projects are tracked and reviewed, and what the builder experience means. Economy details live in `02_LOADOUT_ECONOMY_AND_REWARDS.md`.
+This document owns the definition of LOADOUT itself: who/what qualifies, how projects are tracked and reviewed, and what the builder experience means. Economy details live in `02-economy-and-rewards.md`.
+
+> **Status check, 15 Dec 2026** (against `apps/landing/lib/platform`). Built: one track per project; eligibility for 13 to 18 rests on the Hack Club Auth `verification_status` only (owner, 15 Dec 2026; `hca.ts`, `eligibility.ts`); journal entries take quarter-hour steps from 0.25 to 12 hours, and one entry is due for every 8 logged hours (`journal.ts`). Account erasure waits 14 days (`ERASURE_DELAY_DAYS`); the completion job runs only when `LOADOUT_ERASURE_JOB_ENABLED` is `1`. Combined discount cap: 40% only with a General Requisition, otherwise 30% (`shop.ts`, owner decision 14 Nov 2026). Still open: the AI-use limit (none is set); whether reviewers decide Era qualification (see plan 11); reviewer payment, where the code and this plan disagree (owner question).
 
 
 ---
@@ -180,7 +182,7 @@ Three lifetime records grow with approved work:
 2. **Track XP / Levels** — persistent proof of technical depth across the four tracks.
 3. **Ore** — spendable currency from approved work.
 
-Community Eras add a separate, non-spendable Era Points progress counter. Era Points do not replace or mix with those three records, do not change the four tracks, and do not change the four quality dimensions. Era behavior and the separate 10% qualifying-project Ore bonus are defined in `11_LOADOUT_ERAS_AND_COMMUNITY_PROGRESSION.md`.
+Community Eras add a separate, non-spendable Era Points progress counter. Era Points do not replace or mix with those three records, do not change the four tracks, and do not change the four quality dimensions. Era behavior and the separate 10% qualifying-project Ore bonus are defined in `11-eras-and-community-progression.md`.
 
 The parked `LOADOUT IRL // Düsseldorf` concept (see Plan 15) would use the same four tracks and global Community Era. It creates no IRL-only progression or attendance advantage; event projects follow the ordinary online project/review/economy rules. See [Plan 15](15-loadout-irl-ruhr.md); this concept does not authorize building or announcing an event.
 

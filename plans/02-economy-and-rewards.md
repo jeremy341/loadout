@@ -8,6 +8,11 @@ This document owns all rules that affect XP, Ore, reward pricing, specialization
 
 > **Depth gives leverage. Breadth gives flexibility. Mastery gives access.**
 
+> **Status check, 15 Dec 2026** (against `apps/landing/lib/platform`).
+> - Matches code: the fixed 10 Ore per approved hour, rounded up after hours are rounded to 0.1 (`ledger.ts`); 10 Track XP per approved hour (`review.ts`); LV.20 as the cap, with the set level hours (`progress.ts`); the 15% at LV.15 rising to 20% at LV.20 (`progress.ts`); the 5 hour minimum for a repeat ship (`review-rules.ts`, `UPDATE_MIN_MINUTES = 300`; a resubmit after needs changes has no hour minimum); the ban freeze in section 12.1 (`review-actions.ts`, `moderation-data.ts`, `credited-progress-data.ts`); the Field Requisitions at LV.5, 8, 11, 15, 18 and 20, each 10% (`requisitions.ts`); the 400 Ore minimum and the 40% cap (`shop.ts`); the Toolbelt limits of two tools, 25 approved hours and the Ore amounts (`toolbelt.ts`).
+> - Not built or not paid yet: the Era +10% bonus (no Era project tick, no payout); Toolbelt rewards (no code path pays them; `toolbelt_reward` is unused); General Requisitions and Flagships; the Research Mode bonus (no rule or numbers in code; research is not folded into the platform yet); Referral rewards; the Hackatime link (behind `HACKATIME_LINK_ENABLED`; its OAuth is not live, so Hackatime hours show as waiting).
+> - Differs from the decision text: the discount between set levels is linear in approved hours (`discountForHours`), not one point per level. Owner to confirm.
+
 ## Decisions recorded through 2026-11-25
 
 This table is the current decision summary and supersedes conflicting legacy prose below. This plan owns rates, Ore, prizes, and economic limits. Peer review was removed on 22 Oct 2026. The production participant platform and review service are not live; the repository contains staging implementations described in [staging posture](../docs/development/staging-posture.md).
@@ -380,7 +385,7 @@ WIN
 → EASIER TO WIN AGAIN
 ```
 
-Use rare **General Requisitions** instead. They are significant, but one-use. General Requisitions are included in LOADOUT's planned community-reward system and may be earned through community actions or achievements; specific triggers and amounts remain open.
+Use rare **General Requisitions** instead. They are significant, but one-use. General Requisitions are part of LOADOUT's planned community-reward system. They are earned only through a Flagship (owner, 14 Nov 2026); the earlier wording that allowed community actions or achievements is superseded. The ticket is 10% (`REQUISITION_PERCENT`). Flagships are not built.
 
 A General Requisition is earned only through a Flagship (14 Nov 2026), so seasons and leaderboard places do not award one. The earlier tiered season structure was removed; see git history. A track winner may still be considered for a Field Requisition in that track.
 

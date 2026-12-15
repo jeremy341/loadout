@@ -2,6 +2,8 @@
 
 **Status:** Approved product direction, recorded 2026-10-05. The planned Era-project bonus is +10% of base Ore; stacking, operations and implementation remain open and are not part of this change.
 
+**Status check, 15 Dec 2026** (against `community.ts`, `era-points.ts`, `era-points-data.ts`). Built: one Era Point per approved hour (`ERA_POINTS_PER_APPROVED_HOUR = 1`); one fixed target per Era; "ready to advance" once the total reaches it, with no minimum number of days and no automatic change. The Era is set by configuration (`LOADOUT_ERA_NAME`, `LOADOUT_ERA_STARTED_AT`, `LOADOUT_ERA_TARGET_POINTS`). Not built yet: the Era project tick on submit; the +10% bonus payout (the Era panel already says it will be paid, which is a copy issue); a stored total for a finished Era. Open owner questions: whether reviewers decide Era qualification (the integrity section assigns reviewer Era decisions; the qualification section says none); and where a finished Era's total is kept.
+
 **Canonical owner:** This plan owns Era cadence, advancement, Era Points, the Era Ore bonus, Era objectives, and the selected mission structure. Plan 01 owns product meaning, Plan 02 owns the economy formula, Plan 05 owns launch operations, Plan 06 owns the compact public explanation, and the future platform proposal records selected surfaces. If copies disagree, this plan governs Era-specific behavior.
 
 ## Product decision

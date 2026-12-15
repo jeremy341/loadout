@@ -4,6 +4,8 @@ This document owns how LOADOUT is funded, fulfilled, launched, measured, moderat
 
 It does not redefine product/economy rules.
 
+> **Status check, 15 Dec 2026.** Step 3 (the participant platform) is built in staging and is not live. The order chain below is the planned chain. The code's order states are `placed`, `packed`, `shipped`, `delivered` and `cancelled` (`orders.ts`, `schema.prisma`), and the order-state canon is an open owner question. The 80-day run and the platform budget (25 Oct 2026) are internal figures and stay in this file only.
+
 
 ---
 
@@ -92,7 +94,7 @@ Physical:
 - sponsor fulfillment
 - HCB-compatible purchasing where applicable
 
-Order status:
+Order status (planned chain; see the status check above):
 
 ```text
 ORDER RECEIVED
@@ -278,7 +280,7 @@ Determine:
 
 Do not launch with one generic discount formula applied blindly to every product.
 
-## Step 3 — Build the Participant Platform
+## Step 3 — Build the Participant Platform (built in staging; not live)
 Design and implement the approved future-platform features as separate reviewed releases. Reuse reference products as design evidence only; do not copy code or assets without a license. Keep the current public homepage and Docs separate from participant services until each service has an approved data, privacy, accessibility, and release plan.
 
 ## Step 4 — Build First Vertical Slice

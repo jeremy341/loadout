@@ -84,7 +84,6 @@ body:has(.home):has(#theme:checked) { background:#DDD3BF }
 .home #progression > .lnks { display: flex; justify-content: center; flex-wrap: wrap; gap: 16px; margin-top: 24px; text-align: center; }
 .home #progression > .lnks a { margin-right: 0; font-size: 14px; line-height: 1.6; }
 .home .loop { margin-top:14px;font-size:12px;letter-spacing:.14em;color:var(--mut);text-transform:uppercase }
-.home .asd h4 { margin:2px 0 6px;font:700 22px var(--font-pixel),monospace }
 .home .sig { font-size:11px;letter-spacing:.14em;color:var(--mut);text-transform:uppercase }
 .home .l3 { grid-template-columns:repeat(3,1fr) }
 .home .era { display:flex;align-items:stretch;flex-wrap:wrap }
@@ -111,21 +110,12 @@ body:has(.home):has(#theme:checked) { background:#DDD3BF }
 .home .led dt { font-weight:700;font-size:14px }
 .home .led dd { margin:0;font-size:14px;line-height:1.6;opacity:.85 }
 .home .callout { margin:14px 0;padding:16px 20px;border-left:4px solid var(--ac);background:var(--ln) }
-.home .asd a { display:block;color:var(--ac);text-decoration:underline;font-size:14px;padding:4px 0 }
-.home .asd { border:1px solid var(--fg);padding:28px 30px;background:var(--bg) }
-.home:has(#d-start:checked) #pn-start { display:block }
 .home:has(#d-start:checked) .dn label[for=d-start] { border-left-color:var(--ac);background:var(--ln);color:var(--ac) }
-.home:has(#d-projects:checked) #pn-projects { display:block }
 .home:has(#d-projects:checked) .dn label[for=d-projects] { border-left-color:var(--ac);background:var(--ln);color:var(--ac) }
-.home:has(#d-shipping:checked) #pn-shipping { display:block }
 .home:has(#d-shipping:checked) .dn label[for=d-shipping] { border-left-color:var(--ac);background:var(--ln);color:var(--ac) }
-.home:has(#d-review:checked) #pn-review { display:block }
 .home:has(#d-review:checked) .dn label[for=d-review] { border-left-color:var(--ac);background:var(--ln);color:var(--ac) }
-.home:has(#d-progress:checked) #pn-progress { display:block }
 .home:has(#d-progress:checked) .dn label[for=d-progress] { border-left-color:var(--ac);background:var(--ln);color:var(--ac) }
-.home:has(#d-prizes:checked) #pn-prizes { display:block }
 .home:has(#d-prizes:checked) .dn label[for=d-prizes] { border-left-color:var(--ac);background:var(--ln);color:var(--ac) }
-.home:has(#d-eras:checked) #pn-eras { display:block }
 .home:has(#d-eras:checked) .dn label[for=d-eras] { border-left-color:var(--ac);background:var(--ln);color:var(--ac) }
 @media(max-width:800px) {
   .home .br2 { grid-template-columns:1fr }
@@ -357,9 +347,6 @@ body:has(.home):has(#theme:checked) { background:#DDD3BF }
 .home .hero .x-top { top: -32px; left: -30px; }
 .home .hero .x-mid { top: 150px; right: -30px; }
 .home .hero .x-low { bottom: 90px; left: -30px; }
-.home .hero .art-left { left: -10px; bottom: 60px; }
-.home .hero .art-right { right: -6px; bottom: 60px; }
-.home .hero .art-hint { display: block; margin-top: 8px; font-size: 9px; }
 @media (max-width: 1100px) { .home .hero .hero-side { display: none; } }
 @media (max-width: 700px) {
   .home .hero { padding: 110px 20px 110px; margin-inline: -16px; }
@@ -541,9 +528,6 @@ body:has(.home):has(#theme:checked) { background:#DDD3BF }
 .home .lad { gap: 24px; padding-block: 24px 40px; }
 .home .st .cn { font-size: 26px !important; }
 .home .st .dsc { font-size: 16px; }
-.home .asd { padding: 32px; }
-.home #progression .asd { max-width: 760px; margin: 40px auto 0 !important; text-align: center; }
-.home #progression .asd .cn { font-size: 26px !important; }
 
 /* Reward cards, planned prizes, custom orders (main: reward-rule 20px, shop-card 24px/16px, order-steps joined). */
 .home .row.r3 { gap: 16px; }
@@ -604,8 +588,6 @@ body:has(.home):has(#theme:checked) { background:#DDD3BF }
   .home .fc { height: 48px; }
   .home .fq2-q { padding: 12px 14px; min-height: 48px; }
   .home .hero .hero-cue { font-size: 13px; }
-}
-@media (max-width: 360px) {
 }
 
 /* ===== Second final pass: inner block sizes matched to main (measured at 1440 and 390) ===== */
@@ -881,8 +863,6 @@ body:has(.home):has(#theme:checked) { background:#DDD3BF }
 @media (max-width: 700px) { .home #process .fl > .fn .ct > :is(span, svg) { grid-row: 1; } }
 
 /* Choose where to grow: plain centred text like main's progression note, no box. */
-.home #progression .asd { border: 0; padding: 0; background: none; max-width: 760px; margin: 32px auto 0 !important; }
-.home #progression .asd .cn { display: block; font-family: var(--font-ui), monospace; font-size: 16px !important; font-weight: 700; line-height: 1.65; text-transform: none; margin-bottom: 8px; }
 
 /* Era steps and facts at main's heights (78px steps, 112px facts). */
 .home .era > div { font-size: 20px; padding: 22px 12px; line-height: 1.45; }
@@ -905,7 +885,6 @@ body:has(.home):has(#theme:checked) { background:#DDD3BF }
 @media (max-width: 700px) {
   .home .strip { padding: 20px 18px; }
   .home .st { padding-bottom: 30px; }
-  .home #progression .asd { margin-top: 24px !important; }
 }
 
 .home #eras .row.r2 .card { padding: 12px 16px; gap: 2px; }
@@ -1062,7 +1041,6 @@ html:has(#theme:checked) { scrollbar-color: #6B6354 #DDD3BF; }
 @media (prefers-reduced-motion: reduce) { .home .ic.nudge, .home .era > div + div { animation: none; } }
 .home .st .cn { display: block; }
 .home .st .dsc { display: block; margin-top: 8px; }
-.home #progression .asd { background: none !important; }
 
 /* ===== Paper sheet: the Levels and Toolbelt sections on the dashboard's wavy paper (.ulpi/design/homepage-sheet-levels.md,
    homepage-toolbelt-like-levels.md) =====

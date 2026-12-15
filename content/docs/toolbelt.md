@@ -6,7 +6,7 @@ order: 135
 status: draft
 ---
 
-Did a builder finish a library, a CLI or a board design you'd like to use in your own project? Toolbelt lets you **equip** it. You say where it helps, a reviewer checks that it does real work, and both of you are credited. The Ore rewards are planned, but **nothing is paid yet**.
+Did a builder finish a library, a CLI or a board design you'd like to use in your own project? Toolbelt lets you **equip** it. You say where it helps, and a reviewer then confirms that it does real work. **The reviewer step that confirms a use isn't built yet.** Until it is, no use is confirmed and nothing is paid. The rewards below are planned.
 
 ## What can I equip? {#equip}
 
@@ -27,7 +27,7 @@ A use is confirmed only when all four of these are true:
 1. Your project has **25 approved hours**.
 2. The tool is used in a core part of your project, and your note names where.
 3. Your journal shows what the tool did, not only that you used it.
-4. A reviewer confirms it after you submit.
+4. A reviewer confirms it after you submit. This step isn't built yet.
 
 Until then a use stays pending. Pending and declined uses don't count. You can remove a pending or declined use and equip it again later, but a confirmed use has been reviewed, so it stays on the record.
 
@@ -44,6 +44,6 @@ Equipping never gives Track XP. The way the 500 Ore cap resets hasn't been settl
 
 ## Where it shows {#public}
 
-A confirmed use appears on both builders' profiles and in the “used by” list for the tool on Explore, when both projects are public.
+A confirmed use appears on both builders' profiles and in the “used by” list for the tool on Explore. A project that is banned is hidden from both.
 
 Next, read how [Ore and levels](/docs/progress) work, or how a [project is reviewed](/docs/review).

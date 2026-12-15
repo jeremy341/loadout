@@ -1,7 +1,7 @@
 import { lockFor, priceFor, shopItemById, type ShopItem, type ShopPrice, type TrackHours } from "./shop";
 
 // A builder's order history and wishlist for the Shop. Pixl's dashboard has no builder orders page, so this is designed from
-// plans/02 (a personal wishlist that does not reserve stock or lock a price; delivery may vary by region). Nothing can be
+// plans/ROADMAP.md (a personal wishlist that does not reserve stock or lock a price; delivery may vary by region). Nothing can be
 // ordered yet: the orders below are fixture rows with fictional numbers that point at real catalog ids, and the wishlist is
 // a list of catalog ids. Prices come from the shop's own `priceFor`, so a row can never disagree with the shop.
 
@@ -15,7 +15,7 @@ export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   delivered: "Delivered",
 };
 
-// What happens after each status, in plain words. Delivery times vary by region (plans/02), so none is promised.
+// What happens after each status, in plain words. Delivery times vary by region (plans/ROADMAP.md), so none is promised.
 const NEXT: Record<OrderStatus, string> = {
   placed: "The team packs your order next.",
   packed: "Your order goes to the carrier next.",

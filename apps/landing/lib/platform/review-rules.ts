@@ -1,4 +1,4 @@
-// Review rules as pure logic (plans/proposals/review-rules.md). No database, no UI, no clock: every function takes what it needs.
+// Review rules as pure logic (plans/ROADMAP.md). No database, no UI, no clock: every function takes what it needs.
 // The reviewer desk and the real verdict writes call these, then write the result. Sources: Plan 01 section 6 and 8, Plan 02
 // (10 Ore per approved hour), and Pixl's internal dashboard where the spec says "Pixl, adopted".
 // The reviewer site's own status and desk rules stay in review.ts; this file adds the money, time and permission rules.
@@ -396,7 +396,7 @@ export function assignmentReminderDue({ reshippedAt, reminderSentAt, now }: { re
 
 // ---- Fraud triage (retired) ----
 
-// The human fraud triage and its second-pass gate are gone (plans/proposals/platform-parity-pixl.md, step 2.3). Robert's score is
+// The human fraud triage and its second-pass gate are gone (plans/ROADMAP.md). Robert's score is
 // the fraud signal, and it decides whether a parked ship moves on (robert-outcome.ts). FraudTriage is kept only because
 // review-decisions.ts still imports it, and canGiveSecondPassVerdict only because that file still calls it. Both come out with
 // review-decisions.ts's triage gate.
@@ -407,7 +407,7 @@ export function canGiveSecondPassVerdict(_triage: { triage: FraudTriage | null |
   return { ok: true, value: true };
 }
 
-// ---- Reviewer pay (owner decision, 22 Nov 2026; plans/proposals/platform-parity-pixl.md, step 2.7) ----
+// ---- Reviewer pay (owner decision, 22 Nov 2026; plans/ROADMAP.md) ----
 
 // Every verdict a reviewer gives writes one ReviewPayout row: 2 Ore for an approval or a confirmed ban, 1 Ore for needs changes. A
 // first-pass approval's row stays pending until the final verdict settles it, and nothing is cut: an overturned first pass keeps its
@@ -418,7 +418,7 @@ export function reviewPayoutFor(kind: ReviewPayoutKind): ReviewPayoutRow {
   return { kind, amountOre: kind === "needs-changes" ? 1 : 2, status: "pending" };
 }
 
-// ---- Unship (plans/proposals/platform-parity-pixl.md, step 2.6) ----
+// ---- Unship (plans/ROADMAP.md) ----
 
 // The ship states an owner may unship, back to a draft. Approved ships, and ships still in review (parked for the fraud score, or
 // in the second pass). Clawback only ever takes back Ore the ship earned as confirmed credit; a pending first-pass amount is simply

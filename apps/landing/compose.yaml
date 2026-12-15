@@ -1,5 +1,5 @@
 # Local development database only. Not for deployment: the production host is an open decision
-# (see plans/proposals/participant-platform-infrastructure.md). The password is a local dev value.
+# (see plans/ROADMAP.md). The password is a local dev value.
 services:
   postgres:
     image: postgres:16

@@ -119,7 +119,7 @@ export async function searchShippableProjects(query: string): Promise<{ id: numb
 }
 
 // ---- Referrals ----
-// LOADOUT has no referral reward (plans/02 section 16): a referral counts once the invited builder has a first approved ship, and
+// LOADOUT has no referral reward (plans/ROADMAP.md): a referral counts once the invited builder has a first approved ship, and
 // the reward values are still open. The page is a read-only list of who invited whom, so nothing here is paid or computed in Ore.
 
 export async function listReferrals(limit = 500): Promise<ReferralRow[]> {

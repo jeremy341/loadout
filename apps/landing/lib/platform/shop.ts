@@ -2,7 +2,7 @@ import { discountForHours, LEVEL_HOURS, levelForHours, sampleTrackHours, shownDi
 import { ORE_PER_APPROVED_HOUR } from "./ledger";
 
 // The shop catalog and its rules. Every item here is a proposed item at a draft price (the working list in the Docs and on
-// the homepage, content/docs/prizes.md): nothing can be ordered yet. The rules follow plans/02 section 26: Ore prices are
+// the homepage, content/docs/prizes.md): nothing can be ordered yet. The rules follow plans/ROADMAP.md: Ore prices are
 // the same everywhere, each item names the tracks it relates to, the best related track's level discount applies and two
 // track discounts are never added. An item with no track is General: open to everyone, at the full price. A Field
 // Requisition needs a matching track, so General items cannot use one either.

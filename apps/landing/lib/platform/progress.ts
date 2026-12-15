@@ -5,7 +5,7 @@ import { trackXpFor } from "./review-rules";
 export const TRACKS = ["Tools", "Systems", "Compute", "Hardware"] as const;
 export type Track = (typeof TRACKS)[number];
 
-// Lifetime levels run from LV.1 to LV.20 (plans/02-economy-and-rewards.md; LV.16 to LV.20 added 14 Nov 2026). Track XP is
+// Lifetime levels run from LV.1 to LV.20 (plans/ROADMAP.md; LV.16 to LV.20 added 14 Nov 2026). Track XP is
 // 10 per approved hour (owner, 14 Nov 2026), linear. Levels are still gated by approved hours, so the bar shows levels.
 export const LEVEL_CAP = 20;
 
@@ -42,7 +42,7 @@ export function approvedHoursByTrack(progress: readonly TrackProgress[]): Record
 
 // Approved track hours needed for each level, LV.1 to LV.20. The whole curve was rescaled on 14 Nov 2026 so that LV.20 sits at
 // 275 hours (the owner's request). The set levels LV.5, 8, 11, 15, 18 and 20 are 23, 58, 104, 178, 236 and 275 hours. The XP curve
-// between them is still open (plans/02).
+// between them is still open (plans/ROADMAP.md).
 export const LEVEL_HOURS = [1, 4, 9, 16, 23, 34, 45, 58, 72, 87, 104, 122, 140, 159, 178, 197, 217, 236, 256, 275] as const;
 
 // Rewards at the set levels. A draft, like the hours: the discount plan is provisional.

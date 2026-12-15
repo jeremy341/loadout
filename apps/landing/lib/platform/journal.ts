@@ -1,4 +1,4 @@
-// Journal rules (plans/proposals/platform-gap-analysis.md A4). Pure: no database. A journal entry holds self-reported hours.
+// Journal rules (plans/ROADMAP.md). Pure: no database. A journal entry holds self-reported hours.
 // Those hours are "logged", not approved: only a reviewer approves hours, and only approved hours earn Ore or levels.
 
 import { isLocked } from "./ship";

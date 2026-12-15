@@ -36,7 +36,7 @@ import { trackSlug } from "@/lib/platform/tracks";
 export const metadata: Metadata = { title: "Expedition - LOADOUT" };
 
 // One expedition: a header sheet, then the numbered steps with what it pays, what it needs first and what to send in beside them
-// (below them on narrow screens), with a single Equip button. Expeditions are LOADOUT's version of Pixl's Trials (plans/proposals/trials-as-expeditions.md): the
+// (below them on narrow screens), with a single Equip button. Expeditions are LOADOUT's version of Pixl's Trials (plans/ROADMAP.md): the
 // approved hours of the project that has it equipped count toward the steps. An unknown id is a plain 404.
 export default async function ExpeditionPage({ params }: { params: Promise<{ id: string }> }) {
   const viewer = await requireViewer();

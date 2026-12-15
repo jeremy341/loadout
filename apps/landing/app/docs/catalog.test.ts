@@ -33,8 +33,8 @@ describe('participant documentation scope', () => {
   });
   test('excludes internal documents and unpublished economy calibration', () => {
     const text = pages.map((page) => page.body).join(' ');
-    // Public on purpose: the planned 10% Era Ore bonus (approved 2026-10-14, Plan 19), and the rate of 10 Ore an hour, the level discount,
-    // the 10% Field Requisition (so up to 30% off in total) and the planned prices (approved by the owner 2026-10-15, Plan 21).
+    // Public on purpose: the planned 10% Era Ore bonus (approved 2026-10-14), and the rate of 10 Ore an hour, the level discount,
+    // the 10% Field Requisition (so up to 30% off in total) and the planned prices (approved by the owner 2026-10-15).
     // Other calibration stays out.
     // "14 days" is the owner-decided account deletion window (lib/platform/privacy.ts default), so it may appear.
     expect(text).not.toMatch(/GitHub CLI|CodeScene|branch protection|promotion PR|bootstrap prompt|PLAN\//);

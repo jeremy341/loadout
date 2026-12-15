@@ -22,7 +22,7 @@ export const dynamic = "force-dynamic";
 
 const PER = 10;
 
-// One page for the supplier side of every item: its one Ore price (the same everywhere, plans/02), the link the team priced it from and
+// One page for the supplier side of every item: its one Ore price (the same everywhere, plans/ROADMAP.md), the link the team priced it from and
 // an alternate. It replaces Pixl's regional pricing page: LOADOUT has no regional prices to audit. See updateShopItemDetails in
 // app/actions-content.ts for the save side.
 export default async function ShopDetailPage({

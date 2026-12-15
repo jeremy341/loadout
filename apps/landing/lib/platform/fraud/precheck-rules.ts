@@ -11,7 +11,7 @@
 // Not carried over from Pixl, because they act on the project or on the builder rather than inform the reviewer: the send-back to
 // needs_changes, the review note and Slack DM wording (reviewNoteFor, dmFor), and the 100-word README length gate (LOADOUT's own
 // README gate is lib/platform/readme.ts). Hardware file rules (BOM csv, .step, CAD source) are Pixl's own hardware requirements;
-// LOADOUT asks hardware ships for design files and a bill of materials but names no formats (plans/01, plans/02), so those three
+// LOADOUT asks hardware ships for design files and a bill of materials but names no formats (plans/ROADMAP.md), so those three
 // checks produce NOTES for the reviewer here and never a flag. Two Pixl hardware questions without a LOADOUT counterpart
 // (why_made, build_media) are not asked.
 

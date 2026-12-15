@@ -4,7 +4,7 @@
 // inline in the dashboard) and the last page is a recap of the rules that
 // matter most for reviewing.
 //
-// The content is a draft summary of LOADOUT's review rules (plans/01 sections 4.7, 6, 8 and 35). When the rules
+// The content is a draft summary of LOADOUT's review rules (plans/ROADMAP.md). When the rules
 // change, refresh guidelinesContent.tsx and bump GUIDELINES_VERSION so every reviewer is forced to read the changes again.
 // The rewrite for LOADOUT did not bump it: the gate runs on sample data, where every reviewer has acknowledged version 1.
 export const GUIDELINES_VERSION = 1;

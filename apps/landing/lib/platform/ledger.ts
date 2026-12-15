@@ -1,4 +1,4 @@
-// Ore ledger rules (plans/02-economy-and-rewards.md). Pure: no database. Ore is global and spendable. Every approved hour earns
+// Ore ledger rules (plans/ROADMAP.md). Pure: no database. Ore is global and spendable. Every approved hour earns
 // 10 Ore. The ledger is append-only: nothing here edits or removes an entry; a correction is a new "adjustment" entry.
 // Amounts are signed whole Ore: positive earned, negative spent. "confirmed" counts toward the balance; "pending" is shown apart.
 // The internal rate is 10 Ore = $4.35 (owner, 14 Nov 2026). It is staff facing; the participant UI does not show dollars.

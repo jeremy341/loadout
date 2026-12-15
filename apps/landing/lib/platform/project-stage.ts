@@ -1,4 +1,4 @@
-// The stage stepper of a project page (Stasis project page, section 2 of plans/proposals/platform-gap-analysis.md). Pure: no database.
+// The stage stepper of a project page (the Stasis project page layout). Pure: no database.
 // Five positions: Draft, Logging, Submitted, In review (a ship parked for its final checks and a second pass sit here too), then the outcome. The outcome shows Approved, Needs changes, Banned or
 // Rejected, so a sent-back or rejected project has its own state and never falls back to the first step.
 import { normalizeStatus } from "./profile";

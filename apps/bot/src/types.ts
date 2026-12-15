@@ -1,4 +1,4 @@
-// The contracts every bot module builds against (plans/proposals/slack-bot-spec.md). Pure types and one tiny helper: no Slack or network
+// The contracts every bot module builds against (apps/bot/README.md). Pure types and one tiny helper: no Slack or network
 // code lives here, so modules can be written and tested in parallel against fakes.
 import type { App } from "@slack/bolt";
 import type { ModelGate } from "./contracts/model";

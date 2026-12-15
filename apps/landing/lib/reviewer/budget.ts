@@ -12,7 +12,7 @@ import { PLAYERS, approvedTotal, type Player } from "./people";
 // bought. Pixl's pixel wallets, reviewer payouts and Trial rewards do not exist here, so those lines are left out.
 //
 // Decided (owner, 25 Oct 2026): the platform costs $300 for the run, and the run is 80 days. 10 Ore = $4.35 (owner, 14 Nov 2026),
-// an internal budgeting rate that is never promised to builders as a cash value (plans/02). Everything else is "not set".
+// an internal budgeting rate that is never promised to builders as a cash value (plans/ROADMAP.md). Everything else is "not set".
 
 export const PLATFORM_BUDGET_CENTS = 30_000;
 export const RUN_DAYS = 80;

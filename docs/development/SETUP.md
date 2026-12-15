@@ -13,6 +13,20 @@ bun run dev
 
 The local site defaults to http://localhost:3000. Docs are at /docs/start. Stop with Ctrl+C. If that port is busy, use `bun run --cwd apps/landing dev --port 3002`.
 
+## Tool versions
+
+What the repository pins, and what it does not. Each line names the file that holds the value.
+
+| Tool | Pinned here | Where it is set | Note |
+| --- | --- | --- | --- |
+| Bun | 1.3.14 | `package.json` (`packageManager`); `.github/actions/install-landing/action.yml` | CI and the Nest deploy workflow install this version through that action. |
+| Node | Not pinned | No `engines` field, `.nvmrc` or `.node-version` in the repository | CI does not run `setup-node`, so it uses the runner's Node. The Nest host puts Node 24 on its PATH (`apps/landing/scripts/deploy-nest.sh`). The Node version for Vercel is set in the Vercel project settings, not here. [owner: confirm the Vercel value] |
+| Next.js | 16.5.1 | `apps/landing/package.json` | |
+| Playwright | `^1.56.1` in the package; 1.63.0 in the lockfile | `apps/landing/package.json`; `bun.lock` | CI runs the browser jobs in `mcr.microsoft.com/playwright:v1.63.0-noble`. Change the package and the image together. |
+| PostgreSQL | 16 locally | `apps/landing/compose.yaml` | CI uses `postgres:17` for its service containers (`.github/workflows/ci.yml`). The two differ today. |
+
+CI runs one Repository integrity job, one Landing quality job and twelve browser jobs (one per Orry file, plus ten shards of the rest of the suite). See [the required-check contract](required-checks.md).
+
 Lint, typecheck, unit, build and browser commands are listed in WORKFLOW.md. Browser tests normally start their own server on 3001; LOADOUT_TEST_PORT overrides the port and LOADOUT_TEST_BASE_URL overrides its address. CI runs the browser suite against `next dev`, one worker per shard, because the local test accounts it signs in with are disabled in a production build.
 
 A local unsharded run defaults to two workers and `next dev`. `LOADOUT_E2E_WORKERS` overrides the worker count, but several specs mutate one shared seeded account, so higher counts need those specs isolated first. `LOADOUT_TEST_PROD=true` builds once and serves that build instead (`bun run build && bun run start`): the start is slower, but a long run avoids compiling every route on first use. `LOADOUT_E2E_MATCH` limits the run to named specs, and `LOADOUT_TEST_REUSE_SERVER=true` reuses an already-running server on the same port.
@@ -29,8 +43,8 @@ Optional public configuration is documented in `apps/landing/.env.example`; loca
 | NEXT_PUBLIC_LOADOUT_LOGIN_URL | Optional confirmed login destination; leave unset while unavailable. |
 | NEXT_PUBLIC_LOADOUT_COMMUNITY_URL | Optional confirmed community destination. |
 | LOADOUT_ALLOW_INDEXING | Indexing only when true with a valid origin; Vercel previews remain excluded. |
-| LOADOUT_PLATFORM_PASSWORD | Optional shared admin password required before Hack Club Auth. When set, the sign-in page asks for it and `/api/auth/hackclub/start` checks a 7-day HMAC unlock cookie; unset disables the gate. |
-| LOADOUT_ADMISSION_REQUIRED | Participant-write admission gate. Unset or any value other than true leaves this new gate off in staging; set to true before a real pilot. |
+| LOADOUT_PLATFORM_PASSWORD | Temporary. Optional shared admin password required before Hack Club Auth. When set, the sign-in page asks for it and `/api/auth/hackclub/start` checks a 7-day HMAC unlock cookie; unset disables the gate. |
+| LOADOUT_ADMISSION_REQUIRED | Temporary. Participant-write admission gate. Unset or any value other than true leaves this gate off in staging; set to true before a real pilot. |
 | LOADOUT_PILOT_COHORT_EMAILS | Optional comma-separated email allow-list used when admission is required. Unset or blank means no cohort allow-list. |
 | LOADOUT_CUSTOM_ORDERS_ENABLED | Off unless exactly `on`. Opens the staged Custom Orders request, review, quote, and acceptance workflow. |
 | LOADOUT_SEED_DATABASE | Required by the seed scripts (`scripts/seed-*.ts`): must repeat the database name in `DATABASE_URL` (`loadout_dev` locally). The seeds also refuse any host other than `localhost`, `127.0.0.1` or `::1`. |
@@ -44,7 +58,7 @@ LOADOUT_ADMISSION_REQUIRED is off by default in staging. Before a real participa
 
 ### Optional platform password gate
 
-`LOADOUT_PLATFORM_PASSWORD` is optional and off when unset or blank. When set, `POST /api/auth/platform-gate` accepts the shared password (same-origin, rate limited per IP) and sets a 7-day unlock cookie. After that the person still signs in with Hack Club Auth as usual. The gate covers only the platform sign-in; the public homepage and Docs stay open with or without it. Keep the value in the ignored local env file or the host's environment settings, never in Git, logs or chat. Working note (20 Nov 2026): the gate is a pre-launch access control, not a confirmed live-service claim.
+This gate is temporary and will be replaced. `LOADOUT_PLATFORM_PASSWORD` is optional and off when unset or blank. When set, `POST /api/auth/platform-gate` accepts the shared password (same-origin, rate limited per IP) and sets a 7-day unlock cookie. After that the person still signs in with Hack Club Auth as usual. The gate covers only the platform sign-in; the public homepage and Docs stay open with or without it. Keep the value in the ignored local env file or the host's environment settings, never in Git, logs or chat. Working note (20 Nov 2026): the gate is a pre-launch access control, not a confirmed live-service claim.
 
 ### Hackatime participant link
 

@@ -8,7 +8,7 @@ The interest form is an RSVP, not registration. The project isn't announcing eli
 
 ## Run the website locally
 
-Use Bun 1.3.14.
+Use Bun 1.3.14 (pinned in `package.json`). The repository does not pin a Node version; see [tool versions](docs/development/SETUP.md#tool-versions).
 
 ```sh
 git clone https://github.com/jeremy341/loadout.git

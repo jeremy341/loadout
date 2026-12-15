@@ -76,14 +76,7 @@ html .pf div.pf-nt { max-width: none; }
 .pf .pf-bell .pf-unread { position: absolute; top: -8px; right: -8px; padding: 0 4px; border: 1px solid var(--pf-bg); background: var(--pf-link); color: var(--pf-bg); font: 600 var(--pf-text-12)/18px var(--pf-font-ui); min-width: 20px; text-align: center; }
 @media (forced-colors: active) { .pf .pf-bell .pf-unread { border-color: CanvasText; background: Highlight; color: HighlightText; } }
 
-/* ---- Collaborators block (Settings tab) and the invites notice on Projects ---- */
-.pf .pf-collab { margin: 32px 0 0; max-width: 560px; }
-.pf .pf-collab-list { list-style: none; margin: 0; padding: 0; }
-.pf .pf-collab-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; border-bottom: 1px solid var(--pf-rule); }
-.pf .pf-collab-state { color: var(--pf-mut); font: 500 var(--pf-text-12) var(--pf-font-ui); }
-.pf .pf-collab-invite { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
-.pf .pf-collab-invite input { flex: 1 1 180px; min-width: 0; min-height: 44px; padding: 0 0 0 2px; border: 0; border-bottom: 1px solid var(--pf-fg); border-radius: 0; background: transparent; color: var(--pf-fg); font: inherit; }
-.pf .pf-collab-invite input:focus-visible { outline: 2px solid var(--pf-focus); outline-offset: 2px; }
+/* ---- The invites notice on Projects ---- */
 .pf .pf-invites { margin: 0 0 24px; max-width: 760px; }
 .pf .pf-invites ul { list-style: none; margin: 0; padding: 0; }
 .pf .pf-invites li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; min-height: 44px; border-bottom: 1px solid var(--pf-rule); }

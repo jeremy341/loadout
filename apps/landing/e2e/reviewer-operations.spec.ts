@@ -58,11 +58,11 @@ test("notify previews a draft with delivery disabled", async ({ context, page })
   await expect(page.getByText("A builder update", { exact: true })).toBeVisible();
 });
 
-test("the owner creates, edits, and deletes a participant-visible community goal", async ({ context, page }) => {
+test("the owner creates, edits, and deletes a participant-visible community goal", async ({ context, page }, testInfo) => {
   test.setTimeout(90_000);
   const key = `e2e-${randomUUID().replaceAll("-", "")}`;
   const appBase = process.env.LOADOUT_TEST_BASE_URL ?? `http://localhost:${process.env.LOADOUT_TEST_PORT ?? "3001"}`;
-  const screenshotDir = resolve("C:/Users/jerem/Documents/ysws/loadout/internal/reports/project-create-screen-2026-12-09/features/community-goals");
+  const screenshotDir = testInfo.outputPath("community-goals");
   mkdirSync(screenshotDir, { recursive: true });
   const database = new Client({ connectionString: localDatabaseUrl() });
   await database.connect();

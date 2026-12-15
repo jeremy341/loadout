@@ -1,11 +1,11 @@
 # Reviewer features: rules and table shapes
 
-Status: pure rules are built. Test files exist only for claim, journal verdicts, macros, queue and records (`bun test lib/platform/reviewer-features`); the other modules have no test file here. The schema has two of the shapes
+Status: the pure rule modules this note describes (`macros.ts`, `claim.ts`, `queue.ts` and the rest of this folder) were removed in the 14 Dec 2026 cleanup because nothing imported them. They stay in git history (last present at commit `30b4da33`). This note is kept as the written reviewer-tools plan; the tables below describe what the modules did. The schema has two of the shapes
 below, `BanProposal` and `AgeException`, added by the migrations `20261118210000_backend_foundations` and
 `20261118230000_moderation_and_event_columns` (in `apps/landing/prisma/`). The other shapes below are proposals for the
-platform owner to approve before any migration. Each rule module lists its API in its header.
+platform owner to approve before any migration.
 
-## What is built (pure, no database)
+## What was built (pure, no database; since removed, see the status line)
 
 | Roadmap item | Module | Notes |
 | --- | --- | --- |
@@ -22,7 +22,7 @@ platform owner to approve before any migration. Each rule module lists its API i
 | Proposed bans | `proposed-bans.ts` | Reviewer proposes, owner decides, never the proposer. Builder is told privately only on approval. |
 | Guidelines gate | `guidelines.ts` | Read time scales with length (200 words/min, 15 s–5 min); a version change forces a re-read. |
 | Announcements | `records.ts` | Only approved, needs-changes and rejected are posted. Bans never. |
-| Reviewer stats and pay | `records.ts` | Four counted outcomes; pay 2 Ore approval or ban, 1 Ore needs-changes, rejected unsettled. **[owner: confirm]** The code marks these rates settled (22 Nov 2026), but `reviewer-dash/ADJUSTMENTS.md` says reviewers are not paid in Ore. See open question 6. |
+| Reviewer stats and pay | `records.ts` | Four counted outcomes; pay 2 Ore approval or ban, 1 Ore needs-changes, rejected unsettled. |
 | Erasure, age exceptions | `admin-rules.ts` | Owner only; erasure needs typed confirmation. Ledger and audit handling is an open owner decision. |
 
 ## Table shapes (not built unless marked)
@@ -48,4 +48,3 @@ Outcome counts can be derived from the existing review log, so no separate stats
 3. Do ledger and audit rows get removed or anonymised on erasure?
 4. Should a hidden-tab claim release at 5 minutes from when the tab was hidden (as built) or from the last heartbeat?
 5. Research Mode as a ship modifier has no spec beyond the roadmap line; nothing is built.
-6. [owner: confirm] Are reviewers paid in Ore at all? `records.ts` pays 2 Ore on approval or ban and 1 Ore on needs-changes, marked settled on 22 Nov 2026. `reviewer-dash/ADJUSTMENTS.md` says reviewers are not paid in Ore in LOADOUT. One of the two is out of date.

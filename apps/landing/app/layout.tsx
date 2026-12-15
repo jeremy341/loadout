@@ -29,8 +29,8 @@ import { PRE_PAINT_SCRIPT } from "./_components/entrance-script";
 const display = localFont({ src: "../public/fonts/Jersey10-Regular.ttf", variable: "--font-display", display: "swap" });
 const pixel = localFont({ src: "../public/fonts/PixelifySans.ttf", variable: "--font-pixel-base", weight: "400 700", display: "swap" });
 const mono = localFont({ src: [
-  { path: "../public/fonts/IBMPlexMono-Regular.ttf", weight: "400" },
-  { path: "../public/fonts/IBMPlexMono-SemiBold.ttf", weight: "600" },
+  { path: "../public/fonts/IBMPlexMono-Regular.woff2", weight: "400" },
+  { path: "../public/fonts/IBMPlexMono-SemiBold.woff2", weight: "600" },
 ], variable: "--font-ui", display: "swap" });
 const dot = DotGothic16({ subsets: ["latin"], weight: "400", variable: "--font-dot", display: "swap" });
 const artMono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-mono-art", display: "swap" });

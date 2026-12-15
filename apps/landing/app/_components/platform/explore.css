@@ -71,17 +71,6 @@
 .pf .pf-explore-notice { margin: 0 0 var(--pf-space-4); }
 .pf .pf-explore-notice .ui-callout { margin: 0; }
 
-/* The public journal entries also style the comment list on the project page (ProjectComments uses these four classes). */
-.pf .pf-explore-entry { position: relative; padding: 0 0 24px 28px; }
-.pf .pf-explore-entry:last-child { padding-bottom: 0; }
-.pf .pf-explore-entry::before { content: ""; position: absolute; left: 0; top: 5px; width: 11px; height: 11px; background: var(--tk, var(--pf-mut)); border: 1px solid var(--pf-fg); }
-.pf .pf-explore-entry::after { content: ""; position: absolute; left: 5px; top: 22px; bottom: 6px; width: 1px; background: var(--pf-rule); }
-.pf .pf-explore-entry:last-child::after { display: none; }
-.pf .pf-explore-entry-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin: 0 0 6px; }
-.pf .pf-explore-entry-head h3 { margin: 0; min-width: 0; overflow-wrap: anywhere; font: 600 var(--pf-text-16)/1.3 var(--pf-font-ui); }
-.pf .pf-explore-entry-meta { display: flex; gap: 14px; margin: 0; font: 400 var(--pf-text-14) var(--pf-font-mono); color: var(--pf-mut); }
-.pf .pf-explore-entry-body { margin: 0; max-width: 70ch; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
-
 @media (forced-colors: active) {
   .pf .pf-explore-card { border-color: CanvasText; }
   .pf .pf-explore-card:is(:hover, :focus-within) { border-color: Highlight; }

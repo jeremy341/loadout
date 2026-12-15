@@ -1,5 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { join } from "node:path";
+import { SHOTS } from "./shots";
 
 // The Ore ledger page and the top bar chip. Local development opens as the builder test account, which has sample entries
 // from `bun run db:seed:local` (confirmed and pending, all of kind "dev_seed").
@@ -113,7 +115,7 @@ for (const scheme of ["dark", "light"] as const) {
       await expect(page.getByRole("heading", { level: 1, name: "Ledger" })).toBeVisible({ timeout: 30000 });
       const results = await new AxeBuilder({ page }).withTags(TAGS).analyze();
       expect(results.violations).toEqual([]);
-      await page.screenshot({ path: `C:/Users/jerem/AppData/Local/Temp/loadout-shots/ledger-new-${width}-${scheme}.png`, fullPage: true });
+      await page.screenshot({ path: join(SHOTS, `ledger-new-${width}-${scheme}.png`), fullPage: true });
     });
   }
 }

@@ -1,12 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { mkdirSync } from "node:fs";
+import { SHOTS } from "./shots";
+import { join } from "node:path";
 
 // The specs below check the public documentation, which is what a visitor sees. Local development opens as a signed-in test
 // account, which shows the docs inside the platform instead, so the "visitor" preview cookie asks for the public layout.
 // The cookie does nothing when the local test accounts are off. The signed-in specs are at the end of this file.
-const SHOTS = process.env.LOADOUT_SHOT_DIR ?? "C:\\Users\\jerem\\AppData\\Local\\Temp\\loadout-shots";
-mkdirSync(SHOTS, { recursive: true });
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 test.beforeEach(async ({ context, baseURL }) => {
@@ -461,7 +460,7 @@ test.describe("signed in", () => {
           await expect(page.getByRole("heading", { level: 1, name: "What is LOADOUT?" })).toBeVisible({ timeout: 30000 });
           await expect(page.locator(who === "visitor" ? ".docs-nav" : ".pf-side")).toHaveCount(1);
           await page.waitForTimeout(400);
-          await page.screenshot({ path: `${SHOTS}\\docs-platform-${who}-${width}-${scheme}.png` });
+          await page.screenshot({ path: join(SHOTS, `docs-platform-${who}-${width}-${scheme}.png`) });
           await context.close();
         }
       }

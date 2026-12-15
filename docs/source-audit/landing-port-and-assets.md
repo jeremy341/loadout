@@ -227,6 +227,8 @@ SHA-256 of the vendored files on 2026-10-04:
 | Jersey10-Regular.ttf | db9cbd091617048a145d249daa2b815fe7083be6ab66ac26626e21a4e01c3e82 |
 | PixelifySans.ttf | 9ba86cd010a4de309d263ceff8e8044092c9db7efda869620cb9ff1c4389e8a5 |
 
+On 15 Dec 2026 the two IBM Plex Mono files were converted to lossless WOFF2 (`public/fonts/IBMPlexMono-Regular.woff2` and `IBMPlexMono-SemiBold.woff2`). The hashes above are of the original TTFs, which stay in git history. `PixelifySans.ttf` has also been patched since this table was written (see `docs/design/asset-catalog.md`).
+
 Verified upstream Google Fonts commit: 
 9710da1eacb3be272583c3224dcb70f9da6eadbb
 . All four font files and three OFL notices match that immutable revision byte-for-byte.

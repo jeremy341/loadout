@@ -7,21 +7,6 @@
 html .pf * { scrollbar-width: thin; scrollbar-color: var(--pf-mut) transparent; }
 
 /* ---- Text controls: filters, sorts and tabs are words, not boxes. The active one is underlined and full strength. ---- */
-html .pf .pf-explore-filters { gap: 0 4px; margin: 0 0 20px; }
-html .pf .pf-explore-filters a {
-  min-height: 44px;
-  padding: 0 12px;
-  border: 0;
-  background: transparent;
-  color: var(--pf-mut);
-  font: 500 var(--pf-text-14) var(--pf-font-ui);
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 8px;
-  text-decoration-color: transparent;
-}
-html .pf .pf-explore-filters a:hover { color: var(--pf-link); text-decoration-color: var(--pf-link); }
-html .pf .pf-explore-filters a[aria-current="page"] { border: 0; background: transparent; color: var(--pf-fg); text-decoration-color: var(--pf-fg); }
 
 /* Secondary actions inside dialogs and the wizard read as text; the one primary action stays a button. */
 html .pf :is(.pf-modal-x, .pf-confirm-actions [data-cancel]) {
@@ -38,20 +23,6 @@ html .pf :is(.pf-modal-x, .pf-confirm-actions [data-cancel]) {
   box-shadow: none;
 }
 html .pf :is(.pf-modal-x, .pf-confirm-actions [data-cancel]):hover { color: var(--pf-fg); text-decoration-color: var(--pf-fg); box-shadow: none; }
-html .pf .pf-modal-actions .pf-btn:not(.pri):not(.pf-btn-danger) {
-  min-height: 44px;
-  padding: 0 10px;
-  border: 0;
-  background: transparent;
-  color: var(--pf-mut);
-  font: 500 var(--pf-text-14) var(--pf-font-ui);
-  text-decoration: underline;
-  text-decoration-color: transparent;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 8px;
-  box-shadow: none;
-}
-html .pf .pf-modal-actions .pf-btn:not(.pri):not(.pf-btn-danger):hover { color: var(--pf-fg); text-decoration-color: var(--pf-fg); box-shadow: none; }
 html .pf .pf-modal-actions, html .pf .pf-confirm-actions { grid-template-columns: auto 1fr; align-items: center; }
 
 
@@ -64,9 +35,7 @@ html .pf .pf-modal-form .pf-field > label { font-size: var(--pf-text-14); }
 /* Journal tab */
 html .pf .pf-journal-locked { position: relative; padding: 0 0 0 20px; border: 0; color: var(--pf-mut); }
 html .pf .pf-journal-locked::before { content: ""; position: absolute; left: 0; top: 3px; bottom: 3px; width: 8px; background: repeating-linear-gradient(45deg, var(--pf-mut) 0 2px, transparent 2px 5px); }
-html .pf .pf-journal-due { border: 0; padding: 0 0 0 12px; border-left: 3px solid var(--pf-link); }
 html .pf .pf-spp-entry { padding: 18px 20px; background: var(--pf-panel); }
-html .pf .pf-spp-entry-title { font-size: 1.25em; }
 html .pf .pf-spp-line { background: var(--pf-rule); }
 
 
@@ -80,7 +49,6 @@ html .pf .pf-conn::before { content: ""; position: absolute; left: 0; top: 2px; 
 html .pf .pf-conn-status { border: 0; padding: 0; color: var(--pf-mut); }
 
 /* ---- Orders and other ruled lists: no frame, hairlines between rows ---- */
-html .pf .ex-list { border: 0; background: transparent; box-shadow: none; }
 
 
 
@@ -116,30 +84,18 @@ html .pf :is(.pf-flat .pf-box, .pf-spp-box) { margin: 0; padding: 0; border: 0; 
 html .pf :is(.pf-flat .pf-box, .pf-spp-box) > h2, html .pf :is(.pf-flat, .pf-spp) .pf-box-head h2 { margin: 0; font: 500 var(--pf-text-14) var(--pf-font-ui); color: var(--pf-mut); }
 html .pf :is(.pf-flat .pf-box, .pf-spp-box) > h2 { padding-bottom: 8px; border-bottom: 1px solid var(--pf-fg); margin-bottom: 16px; }
 html .pf :is(.pf-flat, .pf-spp) .pf-box-head { padding-bottom: 8px; border-bottom: 1px solid var(--pf-fg); margin-bottom: 16px; }
-html .pf .pf-flat > .pf-box + .pf-box, html .pf .pf-flat > .ex-section, html .pf .pf-spp > .pf-spp-box + .pf-spp-box { margin-top: 40px; }
-html .pf .pf-spp-box h2 { margin: 0; padding-bottom: 8px; border-bottom: 1px solid var(--pf-fg); margin-bottom: 16px; font: 500 var(--pf-text-14) var(--pf-font-ui); color: var(--pf-mut); }
-html .pf .pf-flat .ex-invite input { border-radius: 0; }
-html .pf .pf-flat > .pf-project-head + .pf-box, html .pf .pf-flat > .pf-event-line + .pf-box { margin-top: 40px; }
 
-html .pf .pf-project-head + .pf-box, html .pf .pf-flat > .pf-project-head { margin-bottom: 0; }
-html .pf .pf-flat .pf-meta-box { margin-top: 16px; }
 
 
 /* ---- Public project page: less air between sections ---- */
 html .pf .pf-spp > .pf-back { margin: 0; }
 html .pf .pf-spp > .pf-explore-saved-status:empty { margin: -10px 0; }
-html .pf .pf-spp > .pf-spp-box + .pf-spp-box, html .pf .pf-spp > .pf-spp-head + .pf-spp-box { margin-top: 12px; }
-html .pf .pf-spp-box h2 { margin-bottom: 12px; }
-html .pf .pf-spp-box .pf-prof-handles { margin: 0; }
 
 
 /* ---- Fixes from the 1440 review ---- */
 /* The tab row scrolled sideways only; a tab's own height overflowed it and gave it a tiny vertical scrollbar. */
-html .pf .pf-tabs-line .pf-prof-tablist, html .pf .pf-prof-tablist { overflow-y: hidden; overscroll-behavior: contain; }
 
 
 /* ---- Participant UI audit follow-up (.ulpi/design/participant-ui-audit-followup.md, 19 Nov 2026) ---- */
 
 
-@media (max-width: 559px) {
-}

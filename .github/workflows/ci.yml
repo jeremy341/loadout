@@ -138,6 +138,8 @@ jobs:
         if: steps.changed.outputs.app == 'true'
         env:
           DATABASE_URL: postgresql://loadout:loadout-local@localhost:5432/loadout_dev
+          # Lets the disposable-database money test run (lib/platform/earned-shop-progress.test.ts). It needs this to equal DATABASE_URL and point at loopback.
+          LOADOUT_TEST_DATABASE_URL: postgresql://loadout:loadout-local@localhost:5432/loadout_dev
         run: bun run test
       - name: Bot unit tests
         if: steps.changed.outputs.app == 'true'

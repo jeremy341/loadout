@@ -2,9 +2,9 @@ import {
   Children,
   Fragment,
   isValidElement,
-  type ReactElement,
   type ReactNode,
 } from "react";
+import { getChildComponentName } from "./chart-child-name";
 import { isChartClipPassthrough } from "./chart-child-passthrough";
 import type { BandConfig } from "./chart-context";
 import { normalizeYAxisId } from "./y-axis-scales";
@@ -48,13 +48,6 @@ function bandConfigFromProps(
       : defaultBandLabel(props.upperKey, props.lowerKey),
     showInTooltip: props.showInTooltip !== false,
   };
-}
-
-function getChildComponentName(child: ReactElement) {
-  const childType = child.type as { displayName?: string; name?: string };
-  return typeof child.type === "function"
-    ? childType.displayName || childType.name || ""
-    : "";
 }
 
 /** Collect `<Band>` props from chart children so band edges extend the y-domain. */

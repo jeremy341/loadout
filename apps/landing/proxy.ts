@@ -108,5 +108,5 @@ export function proxy(request: NextRequest) {
 // Next reads this statically, so it cannot be imported. lib/reviewer/host.test.ts checks the same pattern as PROXY_MATCHER.
 // It skips Next internals, the API and the static files listed in host.ts. Every other address, dotted or not, is a page.
 export const config = {
-  matcher: ["/((?!_next|api|fonts/|vendor/|loadout/|robots\\.txt|sitemap\\.xml|icon\\.svg|apple-icon\\.png|opengraph-image\\.|twitter-image\\.|favicon\\.ico).*)"],
+  matcher: ["/((?!_next|api|fonts/|vendor/|loadout/|robots\\.txt|sitemap\\.xml|icon\\.svg|apple-icon\\.png|opengraph-image\\.|favicon\\.ico).*)"],
 };

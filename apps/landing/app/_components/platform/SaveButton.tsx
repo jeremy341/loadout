@@ -25,7 +25,7 @@ export function onSaveStatus(handler: (detail: SaveStatusDetail) => void): () =>
   return () => window.removeEventListener(SAVE_STATUS_EVENT, listener);
 }
 
-function announce(detail: SaveStatusDetail) {
+export function announce(detail: SaveStatusDetail) {
   window.dispatchEvent(new CustomEvent<SaveStatusDetail>(SAVE_STATUS_EVENT, { detail }));
 }
 

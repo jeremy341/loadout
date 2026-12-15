@@ -4,6 +4,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
+import { getChildComponentName } from "./chart-child-name";
 import { normalizeYAxisId } from "./y-axis-scales";
 
 export interface ReferenceAreaConfig {
@@ -18,13 +19,6 @@ interface ReferenceAreaConfigProps {
   y1?: number;
   y2?: number;
   axisLabelColor?: string;
-}
-
-function getChildComponentName(child: ReactElement) {
-  const childType = child.type as { displayName?: string; name?: string };
-  return typeof child.type === "function"
-    ? childType.displayName || childType.name || ""
-    : "";
 }
 
 function isReferenceAreaElement(child: ReactElement): boolean {

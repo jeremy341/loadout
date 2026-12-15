@@ -463,7 +463,7 @@ import { isRealId, loadAudits, loadReal, sampleShipsOn } from "./real";
 
 export const db = sampleDb;
 
-// The desk's rows hold dates as text. Birthdays are plain dates: decryptPII (lib/crypto.ts) passes them through, as no stored
+// The desk's rows hold dates as text. Birthdays are plain dates: decryptPII (lib/platform/pii-crypto.ts) passes them through, as no stored
 // birthday is encrypted yet. The rule itself is the one the review action applies.
 export function turnedNineteenSinceShipping(
   birthday: string | null | undefined,

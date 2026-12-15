@@ -24,9 +24,9 @@ Events lists what the team has planned. You can open an event and RSVP; the page
 
 ## Leaderboard {#leaderboard}
 
-The leaderboard ranks builders by approved hours. It's **off for you until you turn it on**. In Settings, under Privacy and data, switch on “Show me on public stats and leaderboards”. Then the board shows your handle and your hours, and nothing else. Turn it off and you leave the board straight away.
+The leaderboard ranks builders by the hours synced from Hackatime, over this week or all time. It doesn't use approved hours. It's **off for you until you turn it on**. In Settings, under Privacy and data, switch on “Show me on public stats and leaderboards”. Then the board shows your handle and your hours, and nothing else. Turn it off and you leave the board straight away.
 
-The numbers come from a snapshot taken each night, so a new approval can take a day to appear. Builders with the same hours share a rank. A leaderboard rank never earns a discount or any other reward.
+The board comes from a snapshot taken each night, so a change can take a day to appear. The Hackatime link isn't live yet, so there are no synced hours to rank until it is. Builders with the same hours share a rank. A leaderboard rank never earns a discount or any other reward.
 
 ## What's coming {#coming}
 

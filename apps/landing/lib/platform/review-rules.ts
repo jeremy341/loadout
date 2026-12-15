@@ -138,7 +138,7 @@ function claimedOf(journals: readonly JournalForVerdict[]): number {
 //
 // An update ship (a project approved before: `priorApprovedMinutes` above zero) is approved only for NEW kept minutes. The kept
 // total counts the already-approved entries too, so the check is kept minus what was approved before, and it must reach
-// UPDATE_MIN_MINUTES (2.5 hours, the same minimum the ship gate asks of the builder). Otherwise the approval is refused and
+// UPDATE_MIN_MINUTES (5 hours, the same minimum the ship gate asks of the builder). Otherwise the approval is refused and
 // the reviewer is pointed to "needs changes", so an approval never pays nothing.
 export function verdictEffect(verdict: Verdict, journals: readonly JournalForVerdict[], opts: { stage: ReviewStage; held?: boolean; priorApprovedMinutes?: number }): Checked<VerdictEffect> {
   if (opts.held) return { ok: false, message: "This ship is on hold. Release the hold before giving a verdict." };
@@ -154,7 +154,7 @@ export function verdictEffect(verdict: Verdict, journals: readonly JournalForVer
       if (prior > 0) {
         const added = updateMinimumMet({ priorApprovedMinutes: prior, totalMinutes: kept });
         if (!added.met) {
-          return { ok: false, message: `This is an update to an approved project, and it needs at least 2.5 new approved hours. These decisions keep ${added.newMinutes} new minutes. Choose "needs changes" instead of approving.` };
+          return { ok: false, message: `This is an update to an approved project, and it needs at least ${UPDATE_MIN_HOURS} new approved hours. These decisions keep ${added.newMinutes} new minutes. Choose "needs changes" instead of approving.` };
         }
       }
       const second = opts.stage === "second-pass";
@@ -284,10 +284,12 @@ export function checkChangeNote(raw: unknown): Checked<string> {
   return { ok: true, value: note };
 }
 
-// An update ship (a repeat ship of an approved project) must add at least 2.5 new approved hours. Owner decision, 16 Nov 2026
-// ("reship needs 2.5h minimum"). Pixl has no such rule; LOADOUT adds it. A resubmit after needs changes keeps Pixl's rule and
-// has no hour minimum. The new minutes are the total claimed minutes minus the minutes already approved.
-export const UPDATE_MIN_MINUTES = 150;
+// An update ship (a repeat ship of an approved project) must add at least 5 new approved hours. Owner decision, 14 Dec 2026
+// (raised from the 2.5 hours set on 16 Nov 2026, to match the public Docs). Pixl has no such rule; LOADOUT adds it. A resubmit
+// after needs changes keeps Pixl's rule and has no hour minimum. The new minutes are the total claimed minutes minus the minutes
+// already approved. Every message about the minimum reads UPDATE_MIN_HOURS, so the number is written in one place.
+export const UPDATE_MIN_MINUTES = 300;
+export const UPDATE_MIN_HOURS = UPDATE_MIN_MINUTES / 60;
 export function updateMinimumMet({ priorApprovedMinutes, totalMinutes }: { priorApprovedMinutes: number; totalMinutes: number }): { met: boolean; newMinutes: number; missingMinutes: number } {
   const newMinutes = Math.max(0, wholeMinutes(totalMinutes) - wholeMinutes(priorApprovedMinutes));
   return { met: newMinutes >= UPDATE_MIN_MINUTES, newMinutes, missingMinutes: Math.max(0, UPDATE_MIN_MINUTES - newMinutes) };

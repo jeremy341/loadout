@@ -158,11 +158,12 @@ const baseSelect = {
 
 // Both loads take the owner's name and birthday: the action needs the birthday to derive the age-justification flag, and the
 // reviewer dash needs it for the same flag it shows to final reviewers.
-const projectSelect = { ...baseSelect, owner: { select: { id: true, displayName: true, birthday: true } } } satisfies Prisma.ProjectSelect;
-const listSelect = { ...baseSelect, owner: { select: { id: true, displayName: true, birthday: true } } } satisfies Prisma.ProjectSelect;
+// The owner's ban flag feeds facts.ownerBanned only (a banned builder's ship cannot be approved); the date itself is not passed on.
+const projectSelect = { ...baseSelect, owner: { select: { id: true, displayName: true, birthday: true, bannedAt: true } } } satisfies Prisma.ProjectSelect;
+const listSelect = { ...baseSelect, owner: { select: { id: true, displayName: true, birthday: true, bannedAt: true } } } satisfies Prisma.ProjectSelect;
 
 type Loaded = NonNullable<Awaited<ReturnType<typeof findOne>>>;
-type DeskRow = Omit<Loaded, "owner"> & { owner: { id: string; displayName: string; birthday?: Date | null } };
+type DeskRow = Omit<Loaded, "owner"> & { owner: { id: string; displayName: string; birthday?: Date | null; bannedAt?: Date | null } };
 
 function findOne(where: { id: string } | { seq: number }) {
   return db().project.findUnique({ where, select: projectSelect });
@@ -207,6 +208,7 @@ export function toDeskShip(row: DeskRow, exceptionIds: readonly string[] = [], l
       proposedBanBy: row.proposedBanBy,
       collaboratorIds: team.collaboratorIds,
       pendingInviteIds: team.pendingInviteIds,
+      ownerBanned: Boolean(row.owner.bannedAt),
     },
   };
 }

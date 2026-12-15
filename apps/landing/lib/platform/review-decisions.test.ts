@@ -185,6 +185,21 @@ describe("mayGiveVerdict, second pass and proposed ban", () => {
   });
 });
 
+describe("mayGiveVerdict, a banned builder (a ban freezes their Ore)", () => {
+  it("refuses an approval at either pass while the builder is banned, so no Ore is recommended or confirmed for them", () => {
+    const first = ship({ ownerBanned: true });
+    const second = ship({ ownerBanned: true, status: "second-pass", claimedBy: "fin" });
+    expect(mayGiveVerdict(reviewer, first, "approve", NOW)).toMatchObject({ ok: false, message: expect.stringContaining("banned") });
+    expect(mayGiveVerdict(finalReviewer, second, "approve", NOW)).toMatchObject({ ok: false, message: expect.stringContaining("banned") });
+    expect(mayGiveVerdict(finalReviewer, { ...second, proposedBanBy: "rev" }, "approve", NOW).ok).toBe(false);
+  });
+  it("still lets a reviewer ask for changes or ban the project, and approves again once the ban is lifted", () => {
+    expect(mayGiveVerdict(reviewer, ship({ ownerBanned: true }), "needs_changes", NOW).ok).toBe(true);
+    expect(mayGiveVerdict(owner, ship({ ownerBanned: true, status: "second-pass", claimedBy: "own" }), "banned", NOW).ok).toBe(true);
+    expect(mayGiveVerdict(reviewer, ship({ ownerBanned: false }), "approve", NOW).ok).toBe(true);
+  });
+});
+
 describe("hold rules", () => {
   it("lets any reviewer hold with a reason, the ship's owner too, but not a collaborator or an invitee", () => {
     expect(mayHold(reviewer, ship(), "Waiting on the repo owner to answer.", NOW).ok).toBe(true);

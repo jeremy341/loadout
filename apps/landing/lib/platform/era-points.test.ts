@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { calculateEraPoints, ERA_POINTS_PER_APPROVED_HOUR, type ApprovedHourRecord, type EraWindow } from "./era-points";
+import { calculateEraPoints, ERA_POINTS_PER_APPROVED_HOUR, eraBaseForApproval, eraMinutesFor, type ApprovedHourRecord, type EraWindow } from "./era-points";
 
 const start = new Date("2026-12-01T00:00:00.000Z");
 const baseWindow: EraWindow = { start, targetPoints: 4 };
@@ -94,5 +94,33 @@ describe("Era points", () => {
     ];
 
     expect(calculateEraPoints(approvals, baseWindow).totalPoints).toBe(0);
+  });
+});
+
+describe("Era base: only minutes approved in the current Era count (nothing carries over)", () => {
+  const era1 = new Date("2026-11-01T00:00:00.000Z");
+  const era2 = new Date("2026-12-01T00:00:00.000Z");
+
+  test("a first approval in an Era starts from the minutes approved before it", () => {
+    expect(eraBaseForApproval({ eraStart: era1, storedFor: null, storedMinutes: 0, priorApprovedMinutes: 0 })).toEqual({ eraBaseStartedAt: era1, eraBaseMinutes: 0 });
+    // Re-approved in a new Era: the 120 minutes approved in Era 1 are the base, so they do not count again.
+    expect(eraBaseForApproval({ eraStart: era2, storedFor: era1, storedMinutes: 0, priorApprovedMinutes: 120 })).toEqual({ eraBaseStartedAt: era2, eraBaseMinutes: 120 });
+  });
+
+  test("a second approval in the same Era keeps the Era's base, so both approvals count", () => {
+    expect(eraBaseForApproval({ eraStart: era2, storedFor: new Date(era2), storedMinutes: 120, priorApprovedMinutes: 300 })).toEqual({ eraBaseStartedAt: era2, eraBaseMinutes: 120 });
+  });
+
+  test("with no Era configured the stored base is left alone", () => {
+    expect(eraBaseForApproval({ eraStart: null, storedFor: era1, storedMinutes: 60, priorApprovedMinutes: 300 })).toEqual({ eraBaseStartedAt: era1, eraBaseMinutes: 60 });
+  });
+
+  test("the Era's minutes are the approved total less the base, never below zero", () => {
+    expect(eraMinutesFor({ approvedMinutes: 180, eraBaseStartedAt: era2, eraBaseMinutes: 120 }, era2)).toBe(60);
+    // A correction or an erasure lowered the total below the base: nothing is counted, never a negative.
+    expect(eraMinutesFor({ approvedMinutes: 100, eraBaseStartedAt: era2, eraBaseMinutes: 120 }, era2)).toBe(0);
+    // A base recorded for another Era, or none (an approval made while no Era was configured): the whole total counts, as before.
+    expect(eraMinutesFor({ approvedMinutes: 180, eraBaseStartedAt: era1, eraBaseMinutes: 120 }, era2)).toBe(180);
+    expect(eraMinutesFor({ approvedMinutes: 180, eraBaseStartedAt: null, eraBaseMinutes: 0 }, era2)).toBe(180);
   });
 });

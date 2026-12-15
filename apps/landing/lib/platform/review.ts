@@ -1,5 +1,5 @@
 import type { ReviewQueueScope, ReviewerAccess } from "../reviewer/access";
-import { oreForMinutes, tenthsOfHour } from "./ledger";
+import { ORE_PER_APPROVED_HOUR, oreForMinutes, tenthsOfHour } from "./ledger";
 import type { Track } from "./progress";
 import { REVIEW_AUDITS, REVIEW_LOG, REVIEW_SHIPS, REVIEWERS } from "./review-fixtures";
 
@@ -439,7 +439,8 @@ export function creditDefaultMinutes(ship: ReviewShip): number {
 }
 
 // What the builder receives for approved hours (plan 01: 10 Ore per approved hour, 10 Ore = $4.35, depth 1 m per hour).
-export const ORE_PER_HOUR = 10;
+// The one Ore rate lives in ledger.ts; this name is kept for the callers that read it here.
+export const ORE_PER_HOUR = ORE_PER_APPROVED_HOUR;
 export const USD_PER_TEN_ORE = 4.35;
 // Track XP per approved hour, all to the project's one track (plans/02, owner 14 Nov 2026). Not spendable.
 export const TRACK_XP_PER_HOUR = 10;

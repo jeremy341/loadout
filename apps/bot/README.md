@@ -10,10 +10,11 @@ Stack: Bun, `@slack/bolt` v4 over the HTTP receiver (no Socket Mode), TypeScript
 cd apps/bot
 bun install
 cp .env.example .env        # then fill in the values; never commit .env
-bun test src                # unit tests
-bunx tsc --noEmit           # typecheck
-bun run smoke               # exercises the desk and model gate against fakes
+bun test src                # unit tests (package script: test)
+bun run typecheck           # tsc --noEmit (package script: typecheck)
+bun run smoke               # exercises the desk and model gate against fakes; SMOKE_VERBOSE=1 prints each step
 bun run start               # starts the bot on PORT (default 3000)
+bun run dev                 # the same, restarting when a file changes
 ```
 
 Startup fails fast and prints one line per problem if the environment is wrong.
@@ -94,6 +95,27 @@ Logs are one JSON object per line. They never contain tokens, keys, passwords or
 Bots cannot delete messages posted by other people. The `?resolve`-style macro message is deleted when Slack allows
 it; if it refuses, the bot logs `macro_not_deleted` with the Slack error code and carries on.
 
+## Command limits
+
+Each limit counts uses per person in a sliding window. A refused use gets a private reply and nothing runs. The numbers are in code, not in the environment.
+
+| Command or feature | Limit | Code |
+| --- | --- | --- |
+| `/loadout-help`, `/loadout-ping`, `/loadout-ship`, `/loadout-lastship`, `/loadout-ask`, `/loadout-stats`, `/loadout-helpers`, `/loadout-addhelper`, `/loadout-removehelper`, `/loadout-coinflip`, `/loadout-helpstats`, `/loadout-fact`, `/loadout-pixelavatar` | 10 uses a minute, one limit shared by all of them | `COMMANDS_PER_MINUTE`, `src/modules/commands/` |
+| `/loadout-remind`, `/loadout-countdown`, `/loadout-poll` | 10 uses a minute, one limit shared by the three (separate from the one above) | `src/modules/tools/index.ts` |
+| `/loadout-remind` | 20 reminders waiting per person | `MAX_PENDING_REMINDERS` |
+| `/loadout-countdown` | 5 countdowns waiting per person | `MAX_PENDING_COUNTDOWNS` |
+| `/loadout-poll` | no cap on polls waiting | none |
+| `/loadout-advise` | 10 uses a minute per person, checked before any model call (and only when `TRACK_ADVISOR_ENABLED=true`) | `src/modules/advisor/index.ts` |
+| `/loadout-calc` | 20 uses a minute per person (only when `CALCULATORS_ENABLED=true`) | `CALC_REQUESTS_PER_WINDOW`, `src/modules/program/index.ts` |
+| Channel recap (`<NAME>:recap`) | one per person every 10 minutes | `RECAP_COOLDOWN_MS` |
+| Daily summary (`<NAME>:compact`, `<NAME>:yesterday`) | one per channel every 10 minutes | `SUMMARY_COOLDOWN_MS` |
+| Pixel avatar | one per person a minute, at most two being made at once | `src/modules/avatar/command.ts` |
+| Welcome messages | 20 a minute, across everyone | `WELCOMES_PER_MINUTE` |
+| Model calls | `AI_USER_REQUESTS_PER_HOUR` per person per hour for the lanes that count against a person, and `AI_DAILY_TOKEN_BUDGET` tokens a UTC day | `src/ai/gate.ts` |
+
+The Docs answer lane does not count against a person; it has a ceiling of 300 calls an hour across everyone.
+
 ## Staff features
 
 - Channel posts: the site may queue a post into a named channel (final approvals, code-host notices and shop catalog changes). They are switched on in the site's settings, see [operations](../../docs/development/slack-bot-operations.md#environment). The bot must be in the channel. Channel invites and order alerts are described under Platform outbox.
@@ -171,6 +193,10 @@ Deploy the bot before turning on any platform switch that uses it (`LOADOUT_TICK
 - `src/ai/gate.ts` serves the desk, ask, docs, advise, recap, summary and style lanes. It checks credentials, input size, spend and request limits.
 - `src/contracts/` holds the model, output filter and identity contracts and their test fakes.
 - `src/modules/memory/` handles private access to historical facts, opt-out, deletion and staff purge.
+- `src/modules/commands/` holds the `/loadout-*` commands, the command catalog (`catalog.ts`) and the shared per-person limit.
+- `src/modules/tools/` holds reminders, countdowns and polls; `src/modules/avatar/` the pixel avatar; `src/modules/style/` style training.
+- `src/modules/welcome/`, `src/modules/reactdelete/`, `src/modules/orphan/` and `src/modules/notices/` hold the welcome message, delete-by-reaction, the "thx" reply and the platform outbox.
+- `src/shutdown.ts` holds the shutdown hooks; the outbox registers one so an item in flight finishes before the process exits.
 - `src/modules/safety/` holds the output filter, text normalising and Slack personal-data scrubbing helpers that other modules call. It is not a loadable module.
 - `src/modules/docs/` reads the published Docs from the site, finds the sections that fit a question and checks the answer against them.
 - `src/modules/program/` is the calculators and the published figures they use.
@@ -246,7 +272,7 @@ All three read the Docs from the site at `SITE_BASE_URL`, so deploy a site that 
 answers also use `/api/internal/bot/qa` for the answer cache.
 
 Channel recap: `<NAME>:recap`, optionally with `30m`, `2h`, `1d` or `today`, in a channel listed in `RECAP_CHANNEL_IDS` gets a
-private summary (spec section 10). It uses the `recap` lane and needs `ANTHROPIC_API_KEY`.
+private summary (spec section 10). With no timeframe it covers the last six hours. It uses the `recap` lane and needs `ANTHROPIC_API_KEY`.
 
 Daily channel summary (W2.6, off until `SUMMARY_CHANNEL_IDS` lists a channel; never the help channel): `<NAME>:compact` posts today so far, from midnight Berlin time to now, in the thread of the request and stores nothing. `<NAME>:yesterday` posts the stored summary of yesterday, or makes and stores it when there is none. Admins may write `<NAME>:compact delete <YYYY-MM-DD>` or `<NAME>:compact delete all`; anyone else is told to ask a lead. Refusals, errors and the cooldown notice are private. One request per channel every 10 minutes. A request reads up to 5000 top-level messages, newest first and a page at a time, and a day over the cap keeps its latest 5000 and says so; any failed page means nothing is posted or stored. The model sees neutral labels and no names: the day is split into at most four parts of about 6000 characters (sampled evenly when the day is larger), one call per part and one merge call, in the `summary` lane. Each bullet is checked for names, labels and the output filter, and a bullet that fails any check fails the run. The daily run stores each listed channel's previous Berlin day at 00:05 and posts nothing. A failed Slack read, model call or store is tried once more after 30 minutes. A budget refusal or an empty day skips the day, and a stored-summary check that cannot be read skips it too. A failed run stores nothing. A day too busy to read in full is stored with the note in its last bullet.
 

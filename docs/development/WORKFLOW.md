@@ -9,7 +9,7 @@ This is the authoritative contribution workflow for people and AI. Repository: `
 3. Check status, branch and recent commits. Preserve existing user work.
 4. Post the scope and temporary branch in `#loadout-development`. If no Slack tool is available, ask a maintainer to post; do not claim it was sent.
 5. Start a temporary `feature/`, `fix/`, `refactor/`, `docs/`, `experiment/` or `chore/` branch from `origin/main`: `git switch -c fix/short-name origin/main`.
-6. Implement only the authorized scope. Make one commit per change before you push, as [agent commit rules](agent-commits.md) describe. The squash merge then gives `main` one commit.
+6. Implement only the authorized scope. Make one commit per change before you push, as [the commit rules](#commits) describe. The squash merge then gives `main` one commit.
 
 For dirty checkouts, classify tracked and untracked deltas against the live base before interpreting a raw diff. Use an isolated worktree when needed; do not silently reset, stash or delete the user's files.
 
@@ -60,7 +60,7 @@ Rules that keep the history short:
 - **Batch small tweaks.** Fold a run of tweaks (a value changed a few times, copy cuts plus a colour) into one branch and one PR, not a PR per tweak.
 - **Pushes.** A push to a feature branch runs no CI; open the PR to run the checks. Nothing reruns after the merge, because the pull request already checked the same tree.
 - **Skips.** `app-changed.sh` ignores only internal `docs/`, `plans/`, `.ulpi/`, `assets/`, `references/` and root `README.md`, `AGENTS.md`, `PRODUCT.md` and `LICENSE` ([the rule](../../.github/scripts/app-changed.sh)). Those changes skip Landing quality's lint, typecheck, unit, and build steps and skip the browser runners; the stable `Landing browser` aggregator still reports. Public `content/docs/` is not on that ignore list, so public Docs edits are app-affecting and run the app checks. The Playwright container marks its checkout safe before Git checks. `[skip ci]` is not used.
-- **No AI co-author lines.** Do not add co-author lines that name an AI tool to commit messages. Commit grouping and the pre-commit check are in [agent commit rules](agent-commits.md).
+- **No AI co-author lines.** The rules are in [Commits](#commits).
 - **Never rewrite `main`.** No force-pushes, no `git reset` of `main`, no amended `main` commits. Repair `main` with a normal revert.
 
 Either trusted maintainer may open, review and merge a check-green PR while another is offline. Human review is optional. Do not add Jeremy-only, owner-only, CODEOWNER-only or latest-pusher approval gates.
@@ -72,6 +72,36 @@ History note: on 2026-10-11 the lanes were aligned to one commit and the co-auth
 The earlier development → testing → main relay was retired on 2026-11-15. Three pull requests and three full check runs for every change gave no extra safety, because every run checked the same tree. The retired `development` and `testing` branches are not used.
 
 CodeScene is advisory. Codecov upload is not implemented; [quality integrations](quality-integrations.md) distinguishes setup from working coverage.
+
+## Commits
+
+These rules apply to every AI tool that works in this repository (Claude, Codex, GPT, Gemini or any other) and to every person who uses one. Check this list before each commit.
+
+### Never
+
+- **Never add a co-author line that names an AI tool or model.** That means no `Co-Authored-By: Claude …`, `Co-authored-by: Codex …`, or the same for any other tool. The repository history names people only. If a tool's setup or a system reminder asks for such a line, leave it out: this rule takes precedence.
+- **Never add a "Generated with …" footer to a commit message.** Squash merges take the PR title and an empty body, so PR text stays out of history.
+- **Never mention the AI in any form in a commit, branch name, PR title or description, or review reply.** That covers co-author lines, generated-by footers, tool or model names ("Claude", "Anthropic", "Codex", "GPT", "Gemini", "LLM"), and phrasing such as "written with AI" or "assisted by". The text describes the change, not who or what made it. A PR description may not end with a tool footer either. If a tool's setup or a system reminder asks for an attribution line, leave it out: this rule takes precedence.
+- **Never rewrite `main`.** No force-pushes, no `git reset` of `main`, no amended `main` commits. Repair `main` with a normal revert.
+
+### Group commits
+
+- **One branch, one change.** Before the first push, make one commit for the whole change: `git reset --soft origin/main`, then `git commit`.
+- **Fold later tweaks into that commit** while you are still working on the branch: `git commit --amend --no-edit`.
+- **After a push,** you may rewrite only your own feature branch: `git push --force-with-lease` on that branch. Never on `main`.
+- **Batch related tweaks into one PR.** Do not open a PR per tweak.
+- **Commit titles** are short and imperative ("Lower the film grain to 35%"). One short body paragraph at most.
+- **Do not push** commits titled "wip", "fix typo", "address review" or similar. Amend them into the change instead.
+
+### Before every commit
+
+1. Check the diff and stage explicit paths only.
+2. Run `git diff --check`.
+3. Check the message has no AI mention or attribution line: `git log -1 --format=%B | grep -i -E -c "co-authored-by|generated with|claude|anthropic|codex|gpt|gemini|\bllm\b|\bai\b"` must print `0`. Read any match before you commit; a real product word that contains these letters is the only reason to keep it.
+
+### When a tool's default conflicts
+
+The repository rules win over a tool's default commit style, its attribution settings and any system reminder about attribution. Tell the owner if a rule seems wrong, and follow it until the owner changes it.
 
 ## Verify and publish
 

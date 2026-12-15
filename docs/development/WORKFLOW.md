@@ -122,7 +122,7 @@ Review the actual diff and stage explicit paths if unrelated work exists. Docs s
 
 Open a PR into `main` from your branch, wait for the required checks, and squash-merge it (or turn on auto-merge). Do not bypass a failed check.
 
-Vercel Production follows main at [loadout.dino.icu](https://loadout.dino.icu/), and the Nest release follows main when it is enabled. Preview URLs are deployment-specific. Verify commit, readiness and stable URL before announcing publication; see [deployment and rollback](deployment-and-rollback.md).
+Vercel Production follows main at [loadout.dino.icu](https://loadout.dino.icu/), and the Nest release follows main when it is enabled. Preview URLs are deployment-specific. Verify commit, readiness and stable URL before announcing publication; see [operations](OPERATIONS.md).
 
 ## Authenticated GitHub CLI
 

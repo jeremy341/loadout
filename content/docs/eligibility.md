@@ -12,7 +12,7 @@ LOADOUT is for high-school students aged **13 to 18**. You don't need to belong 
 
 Anyone, regardless of their experience level. You can be new to building or already have several projects behind you. What matters at review is the work you submit and the evidence behind it.
 
-Age checks and the countries we can deliver prizes to are still being confirmed. We'll publish those details before launch so you can check your eligibility before committing time to an expected reward.
+Eligibility is decided from your [Hack Club Auth](https://auth.hackclub.com) verification status. LOADOUT doesn't ask for your birthday. The countries we can deliver prizes to are still being confirmed, and we'll publish them before launch.
 
 ## Where do things stand right now? {#where-things-stand}
 
@@ -22,11 +22,11 @@ Some rules are settled, while others still need a decision:
 
 | Topic | Decided | Still to finish |
 | --- | --- | --- |
-| Progress | Four lifetime tracks. LV.15 is about 178 hours of solid work in one track, and LV.20 is about 275. | The XP equation, intermediate level thresholds and Research bonus. |
+| Progress | Four lifetime tracks. LV.15 is about 178 hours of solid work in one track, and LV.20 is about 275. | Intermediate level thresholds. The Research bonus is planned; research isn't in the platform yet. |
 | Discounts | Your track level gives a permanent discount: 15% at LV.15 and 20% at LV.20. Six Requisitions per track, at levels 5, 8, 11, 15, 18 and 20, each add 10% on one eligible prize. Eligible prizes start at 400 Ore. Combined savings cap at 30% with a Field Requisition; 40% needs a General Requisition, which isn't issued yet. | Intermediate discounts and Custom Order tiers. |
 | Building | Any number of real projects. A repeat ship needs at least five new approved hours. | Account, tracking and submission integrations. |
-| Prizes | Eight examples with working Ore prices. | Final catalog, stock, delivery and tax terms. |
-| Eras | 10% extra Ore for qualifying projects. | Themes, targets and point values. |
+| Prizes | A working catalog with provisional Ore prices. | Final catalog, stock, delivery and tax terms. |
+| Eras | A planned 10% Ore bonus for projects marked as Era projects. The marking isn't built yet. | Themes, targets, point values and which projects count toward Era Points. |
 | Launch | The online program is being developed. | Acceptance, funding and dates. |
 
 The working prices and milestones may be tuned before launch. They're useful for understanding the program, but listing an item doesn't reserve stock for you.

@@ -200,6 +200,13 @@ These are not decided. Do not answer them in public copy. Each one needs an owne
   - Line 11 names a model setting for agents. The repository cannot confirm it. [owner: confirm]
   - Line 27 says reuse of all four references is permitted. `references/README.md` says the YSWS Template and Stardance have no reuse licence identified. See item 1 under "Owner decisions — 2026-10-20".
 
+- **Sensitive records in git history.** The partner handoff, privacy draft, partner profiles and port audit were removed from tracking on 15 Dec 2026, with copies kept in the internal folder. The finished restructure manifest was removed on the same date. The earlier commits still hold them, and the repository is public. Decide whether to rewrite history, rotate anything the files named, or accept the exposure. Nothing has been rewritten. [owner: confirm]
+- **Vercel Node version.** The Node.js version is a Vercel project setting and is not in the repository. [owner: confirm] (`OPERATIONS.md`)
+- **Release archive dependencies.** The Nest archive ships the full `node_modules`, including development dependencies. Should it ship production dependencies only? [owner: confirm] (`OPERATIONS.md`)
+- **PixelifySans font.** The file on disk does not match the checksum recorded in `design/asset-catalog.md`. Which upstream revision is correct? [owner: confirm]
+- **Design reference images.** Keep or remove the 2026-10-05 and 2026-10-06 images under `design/references/`? [owner: confirm]
+- **Erasure inventory location.** `development/erasure-inventory.md` is cited by a code comment and a migration, so it stays in place. Moving it needs a code change. [owner: confirm]
+
 ## Stardance behavior and test evidence
 
 - A countable Vote has four 1–9 values: originality, technicality, usability, and storytelling. Vote validation requires a reason of at least ten words, rejects self-votes, and enforces one voter per ship event. See app/models/vote.rb and test/models/vote_test.rb.

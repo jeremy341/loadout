@@ -16,7 +16,7 @@ mock.module("@/lib/platform/bot/auth", () => ({ ...realAuth, botGuard }));
 mock.module("@/lib/platform/bot/memory-data", () => ({ ...realMemoryData, memoryFor, recordMemoryView, forgetFacts }));
 afterAll(() => mock.restore());
 
-const { GET, DELETE } = await import("./route");
+const { GET, POST, DELETE } = await import("./route");
 const URL_BASE = "http://localhost/api/internal/bot/memory";
 const read = (query: string) => new Request(`${URL_BASE}${query}`);
 const send = (method: string, body: unknown) => new Request(URL_BASE, { method, body: JSON.stringify(body) });
@@ -64,6 +64,46 @@ describe("GET /api/internal/bot/memory", () => {
 
   test("an unknown query parameter is refused", async () => {
     expect((await GET(read(`?slackId=${PERSON}&viewerSlackId=${PERSON}&all=1`))).status).toBe(400);
+  });
+});
+
+// The current bot reads with POST so the reason never sits in a URL. GET stays for a bot that has not been updated yet.
+describe("POST /api/internal/bot/memory", () => {
+  test("someone else with a reason in the body writes the audit row before the facts are read", async () => {
+    memoryFor.mockImplementationOnce(async () => {
+      order.push("read");
+      return { optedIn: false, facts: [] };
+    });
+    const res = await POST(send("POST", { slackId: PERSON, viewerSlackId: VIEWER, reason: "Checking a report" }));
+    expect(res.status).toBe(200);
+    expect(order).toEqual(["audit", "read"]);
+    expect(recordMemoryView).toHaveBeenCalledWith(VIEWER, PERSON, "Checking a report");
+  });
+
+  test("a person reading their own memory gets it with no audit row", async () => {
+    const res = await POST(send("POST", { slackId: PERSON, viewerSlackId: PERSON }));
+    expect(res.status).toBe(200);
+    expect((await res.json()).optedIn).toBe(true);
+    expect(recordMemoryView).not.toHaveBeenCalled();
+  });
+
+  test("someone else without a reason, or a body that is not JSON, is refused and nothing is read", async () => {
+    expect((await POST(send("POST", { slackId: PERSON, viewerSlackId: VIEWER }))).status).toBe(400);
+    expect((await POST(new Request(URL_BASE, { method: "POST", body: "not json" }))).status).toBe(400);
+    expect(memoryFor).not.toHaveBeenCalled();
+  });
+
+  test("when the audit row cannot be written the facts are not returned", async () => {
+    recordMemoryView.mockRejectedValueOnce(new Error("down"));
+    const res = await POST(send("POST", { slackId: PERSON, viewerSlackId: VIEWER, reason: "Checking" }));
+    expect(res.status).toBe(503);
+    expect(memoryFor).not.toHaveBeenCalled();
+  });
+
+  test("a denied guard answers before anything else", async () => {
+    botGuard.mockResolvedValueOnce({ id: "req", denied: new Response(null, { status: 401 }) });
+    expect((await POST(send("POST", { slackId: PERSON, viewerSlackId: PERSON }))).status).toBe(401);
+    expect(memoryFor).not.toHaveBeenCalled();
   });
 });
 

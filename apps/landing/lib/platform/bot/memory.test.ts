@@ -6,6 +6,7 @@ import {
   parseConsent,
   parseMemoryDelete,
   parseMemoryRead,
+  parseMemoryReadBody,
 } from "./memory";
 import { storedText } from "./stored-text";
 
@@ -37,6 +38,29 @@ describe("parseMemoryRead", () => {
     expect(parseMemoryRead(url(`?slackId=${PERSON}&viewerSlackId=${PERSON}&limit=5`)).ok).toBe(false);
     expect(parseMemoryRead(url(`?slackId=C0123456789&viewerSlackId=${PERSON}`)).ok).toBe(false);
     expect(parseMemoryRead(url(`?slackId=${PERSON}`)).ok).toBe(false);
+  });
+});
+
+describe("parseMemoryReadBody", () => {
+  test("the same rules as the query, read from a JSON body", () => {
+    expect(parseMemoryReadBody({ slackId: PERSON, viewerSlackId: PERSON })).toEqual({
+      ok: true,
+      value: { slackId: PERSON, viewerSlackId: PERSON, reason: null },
+    });
+    expect(parseMemoryReadBody({ slackId: PERSON, viewerSlackId: VIEWER, reason: " Staff check " })).toEqual({
+      ok: true,
+      value: { slackId: PERSON, viewerSlackId: VIEWER, reason: "Staff check" },
+    });
+    expect(parseMemoryReadBody({ slackId: PERSON, viewerSlackId: VIEWER }).ok).toBe(false);
+    expect(parseMemoryReadBody({ slackId: PERSON, viewerSlackId: VIEWER, reason: "  " }).ok).toBe(false);
+    expect(parseMemoryReadBody({ slackId: PERSON, viewerSlackId: VIEWER, reason: "x".repeat(201) }).ok).toBe(false);
+  });
+
+  test("refuses unknown fields, a reason that is not text, and a body that is not an object", () => {
+    expect(parseMemoryReadBody({ slackId: PERSON, viewerSlackId: PERSON, limit: 5 }).ok).toBe(false);
+    expect(parseMemoryReadBody({ slackId: PERSON, viewerSlackId: VIEWER, reason: 7 }).ok).toBe(false);
+    expect(parseMemoryReadBody({ slackId: "C0123456789", viewerSlackId: PERSON }).ok).toBe(false);
+    expect(parseMemoryReadBody([PERSON]).ok).toBe(false);
   });
 });
 

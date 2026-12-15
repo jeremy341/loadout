@@ -193,7 +193,9 @@ type MemoryCalls = Pick<SiteClient, "memory" | "setMemoryConsent" | "forgetMemor
 
 function memoryCalls({ call }: Transport): MemoryCalls {
   return {
-    memory: async (slackId, viewerSlackId, reason) => parseMemory(await call<unknown>("GET", "memory", { query: { slackId, viewerSlackId, reason } })),
+    // A POST so the reason (free text that can name the person) is never in a URL. A read, so it is retried like a GET.
+    memory: async (slackId, viewerSlackId, reason) =>
+      parseMemory(await call<unknown>("POST", "memory", { body: { slackId, viewerSlackId, reason }, safeToRetry: true })),
     setMemoryConsent: async (slackId, optedIn) => {
       requireOk(await call<unknown>("POST", "memory/consent", { body: { slackId, optedIn } }));
     },

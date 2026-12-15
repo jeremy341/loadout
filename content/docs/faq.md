@@ -44,7 +44,7 @@ It saves another **10% of the base price** on one matching prize worth at least 
 
 ### What is Toolbelt?
 
-It lets you equip another builder's finished, open-source project inside your own and say where it helps. A reviewer confirms the use. Rewards are planned, but nothing is paid yet. [Toolbelt](/docs/toolbelt) has the rules.
+It lets you equip another builder's finished, open-source project inside your own and say where it helps. A reviewer will confirm the use. The review step and rewards are planned, and nothing is paid yet. [Toolbelt](/docs/toolbelt) has the rules.
 
 ### Can I download or delete my data?
 

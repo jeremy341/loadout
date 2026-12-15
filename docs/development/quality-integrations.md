@@ -1,6 +1,6 @@
 # Quality integrations and current evidence
 
-**Evidence reviewed:** 13 Dec 2026, against `main` at `f45856b8`. Each observation keeps its own date below. External configuration may have changed since then. Do not store credential values here.
+**Code base:** `main` at `30b4da33`, checked 15 Dec 2026. Each observation keeps its own date below. External configuration may have changed since then. Do not store credential values here.
 
 | Integration | Observed state | Evidence and role |
 |---|---|---|

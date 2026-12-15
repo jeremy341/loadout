@@ -4,31 +4,12 @@
 
 ## Environment
 
-Required to start: `SLACK_BOT_TOKEN`, `SLACK_SIGNING_SECRET`, `SITE_BASE_URL`, `SERVICE_KEY_SLACK_BOT`.
+The bot's variables, defaults, required flags and Slack scopes are in the [bot README environment section](../../apps/bot/README.md#environment). This page does not repeat them. Two values must match across the bot and the site:
 
-| Setting | Operating note |
-| --- | --- |
-| `SITE_BASE_URL` | The main site host for the bot service routes. |
-| `SERVICE_KEY_SLACK_BOT` | The same value on the site and the bot, at least 32 characters. |
-| `ADMIN_SLACK_IDS` (bot), `BOT_ADMIN_SLACK_IDS` (site) | Must hold the same list. |
-| `ANTHROPIC_API_KEY` | Needed for any model call. |
-| `COMMUNITY_FACTS_ENABLED` | Defaults to `false`. Enables `/loadout-fact` for helpers and admins.  |
-| `MEMORY_VIEW_ENABLED` | Defaults to `false`. Enables viewing historical facts and audited admin lookup. Self-deletion, opt-out and admin purge work with either setting. |
-| `DOCS_ANSWERS_ENABLED` | Defaults to `false`. Docs answers in `/loadout-ask` and on new help desk questions. Questions then go to the model provider, so leave off until the owner turns it on. |
-| `CALCULATORS_ENABLED` | Defaults to `false`. Turns on `/loadout-calc`. No model is called. |
-| `TRACK_ADVISOR_ENABLED` | Defaults to `false`. Turns on `/loadout-advise`. Only matched technical words and published track text go to the model provider. |
-| `DELETE_REACTION_EMOJI` | Empty is off. Helpers (admins included) may delete, and only bot messages outside the help channel. The pixel avatar has a separate delete button for the requester. |
-| `AVATAR_CHANNEL_IDS` | Empty is off. Channel ids where `/loadout-pixelavatar` may post a pixel-art copy of the requester's own avatar. Needs the `files:write` scope and no model key. Never the help channel. See the bot README (pixel avatar). |
-| `WELCOME_ENABLED`, `WELCOME_CHANNEL_ID` | Leave off until the owner approves the welcome wording (a placeholder is in `apps/bot/src/modules/welcome/rules.ts`). |
-| `LOG_CHANNEL_ID` | The staff log channel. Empty is off. The bot tries to join this channel at startup. A private channel cannot be joined that way, so invite the bot to it. |
-| `RECAP_CHANNEL_IDS` | Leave empty unless the owner turns it on. Each listed channel needs the bot invited. A private channel needs `groups:history` and `message.groups`. Needs the model key. |
-| `SUMMARY_CHANNEL_IDS` | Leave empty until the owner approves the summary limits, notes and 60-day retention. The bot must be invited to each channel (a private channel needs `groups:history` and `message.groups`). Needs the model key. Never the help channel. Commands are `<NAME>:compact`, `<NAME>:yesterday` and, for admins, `<NAME>:compact delete`. The 00:05 Berlin daily run stores the previous day for each listed channel and posts nothing. |
-| `STYLE_TRAINING_CHANNEL_ID` | Leave empty unless the owner turns it on, and the owner names the channel. The bot must be invited there (a private channel needs `groups:history` and `message.groups`). Needs the model key. Never the help channel. Training is in memory: a restart turns it off, so tell the admins after any restart. Admins start it with `<NAME>:train start` and stop with `<NAME>:train stop clear` if the notes should go. |
-| `SILENCED_CHANNEL_IDS` | Empty is off. Leave empty unless the owner names a channel to be quiet. Startup refuses a listed channel that is also the help, training or avatar channel. A silenced channel still gets outbox posts and private replies (see the bot README). |
-| `REVIEW_CHANNEL_ID` | Empty is off. Recap and summary requests are quiet here. Never the help, training or avatar channel: startup refuses an overlap. |
-| `INVITE_MAIN_CHANNEL_ID` | Empty is off. The channel that `channel-invite:main` items invite a person to. Needs the invite scopes, which are unverified (see Slack app). Set it before `LOADOUT_CHANNEL_INVITES` is turned on. |
+- `SERVICE_KEY_SLACK_BOT` is the same value on the site and the bot, at least 32 characters.
+- `ADMIN_SLACK_IDS` (bot) and `BOT_ADMIN_SLACK_IDS` (site) hold the same list.
 
-These are set on the site (`apps/landing`), not the bot, and are off unless the value is exactly `on`. Deploy the bot before turning on any switch below: an older bot does not route the `channel-post:`, `ticket-resolved:` or `channel-invite:` kinds, and the older `orders` command kept preferences in memory only.
+The switches in the site table below are set on `apps/landing`, not the bot. Each is off unless its value is exactly `on`. Deploy the bot before turning on any of them: an older bot does not route the `channel-post:`, `ticket-resolved:` or `channel-invite:` kinds, and the older `orders` command kept preferences in memory only.
 
 | Site setting | Operating note |
 | --- | --- |

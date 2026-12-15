@@ -40,6 +40,7 @@ A banned teammate's share is frozen with them. Approving a team ship would confi
 ## What else changes? {#else}
 
 - A banned project stops appearing on public pages.
+- You're signed out everywhere when the ban is made. The site doesn't accept your sessions while the ban holds.
 - You can't place or change shop orders.
 - Your API keys stop working.
 - A banned builder can't be invited to a project team.

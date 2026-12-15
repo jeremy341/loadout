@@ -10,6 +10,8 @@ export type Config = {
   slackSigningSecret: string;
   siteBaseUrl: string;
   serviceKey: string;
+  // BOT_FAKE_SITE=1: the in-memory site, for local testing. loadConfig refuses it unless SITE_BASE_URL is this machine.
+  fakeSite: boolean;
   // Optional ids. An empty string means the feature is off. Never hard code an id anywhere.
   helpChannelId: string;
   adminSlackIds: readonly string[];

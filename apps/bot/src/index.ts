@@ -1,5 +1,5 @@
 // Entry point. Loads and validates config, builds the Slack app and the site client (the in-memory fake when
-// BOT_FAKE_SITE=1), builds Ctx, registers the modules in order (desk, then the optional modules whose folders exist),
+// BOT_FAKE_SITE=1, local only), builds Ctx, registers the modules in order (desk, then the optional modules),
 // starts the HTTP server and shuts down cleanly on SIGINT or SIGTERM.
 // Builds ctx.ai (the one model gate, disabled without a key) and the bot's two ids for ctx.botUserId and ctx.botId.
 // Routes: POST /slack/events (Bolt), GET /health -> {"ok":true}.
@@ -108,7 +108,7 @@ async function registerAll(target: StartupTarget): Promise<string[]> {
 async function main(): Promise<void> {
   const config = loadConfigOrExit();
   const log = createLogger(config.logLevel);
-  const fakeSite = process.env.BOT_FAKE_SITE === "1";
+  const fakeSite = config.fakeSite;
   const site = fakeSite ? createFakeSite() : createSiteClient({ baseUrl: config.siteBaseUrl, serviceKey: config.serviceKey });
 
   const { app, ctx } = await buildContext({ config, log, site });

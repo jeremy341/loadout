@@ -93,13 +93,25 @@ function createReader(env: Env): Reader {
   };
 }
 
-function readSite(r: Reader): Pick<Config, "siteBaseUrl" | "serviceKey"> {
+function readSite(r: Reader): Pick<Config, "siteBaseUrl" | "serviceKey" | "fakeSite"> {
   const serviceKey = r.required("SERVICE_KEY_SLACK_BOT");
   if (serviceKey && serviceKey.length < 32) r.problems.push("SERVICE_KEY_SLACK_BOT must be at least 32 characters");
   else if (serviceKey && isPlaceholderSecret(serviceKey)) {
     r.problems.push("SERVICE_KEY_SLACK_BOT must be a random key, not the placeholder from .env.example");
   }
-  return { siteBaseUrl: readSiteUrl(r), serviceKey };
+  const siteBaseUrl = readSiteUrl(r);
+  // The in-memory site keeps helpers, tickets, jobs and the outbox in memory, so a stray flag on a real host would lose them and
+  // never drain the real outbox. It runs only when the site address is this machine.
+  const fakeSite = r.bool("BOT_FAKE_SITE", false);
+  if (fakeSite && siteBaseUrl && !isLocalUrl(siteBaseUrl)) {
+    r.problems.push("BOT_FAKE_SITE=1 is for local testing only: SITE_BASE_URL must be localhost, 127.0.0.1 or [::1]");
+  }
+  return { siteBaseUrl, serviceKey, fakeSite };
+}
+
+function isLocalUrl(value: string): boolean {
+  const host = new URL(value).hostname;
+  return host === "localhost" || host === "127.0.0.1" || host === "[::1]";
 }
 
 function isPlainWebUrl(value: string): boolean {

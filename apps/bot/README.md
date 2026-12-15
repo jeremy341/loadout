@@ -18,7 +18,7 @@ bun run start               # starts the bot on PORT (default 3000)
 
 Startup fails fast and prints one line per problem if the environment is wrong.
 
-Set `BOT_FAKE_SITE=1` to run against the in-memory site instead of the real one (local testing only).
+Set `BOT_FAKE_SITE=1` to run against the in-memory site instead of the real one (local testing only; `SITE_BASE_URL` must then point at this machine).
 
 Routes: `POST /slack/events` (Slack events, interactivity and commands) and `GET /health` (returns `{"ok":true}`).
 Point Slack's request URLs at `https://<host>/slack/events`.
@@ -59,7 +59,7 @@ Point Slack's request URLs at `https://<host>/slack/events`.
 | `LOG_CHANNEL_ID` | no | empty (off) | Staff channel that gets one line per ship announcement. The bot tries to join it at startup; a private channel needs the bot invited. |
 | `PORT` | no | `3000` | HTTP port. |
 | `LOG_LEVEL` | no | `info` | `debug`, `info`, `warn` or `error`. |
-| `BOT_FAKE_SITE` | no | `0` | `1` uses the in-memory site. Local testing only. |
+| `BOT_FAKE_SITE` | no | `0` | `1` uses the in-memory site. Local testing only: startup refuses it unless `SITE_BASE_URL` is `localhost`, `127.0.0.1` or `[::1]`. |
 
 Logs are one JSON object per line. They never contain tokens, keys, passwords or message text, and ids are shortened.
 

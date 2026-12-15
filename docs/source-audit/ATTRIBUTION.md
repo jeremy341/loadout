@@ -10,11 +10,11 @@ Hack Club Pixl is the PRIMARY ENGINEERING BASE. Its pin is the latest upstream `
 
 ## YSWS Template
 
-EDRipper/ysws-template at `1ac191fa5eee1e57983b29ab7101f700c166e207` on `master` is the GENERAL YSWS OPERATIONS / INFRASTRUCTURE REFERENCE. The checkout has no root license or README, no reported repository license, and backend package metadata says `UNLICENSED`. Its Git submodule is a link to the upstream repository; no source files or assets are copied into LOADOUT. As of 2026-10-20 the owner states that reuse is permitted (see "Reuse permission statement — 2026-10-20"; written evidence pending). Log every copied file in `docs/archive/platform-preview-20261020/pixl-platform-port-map.md` and keep any notice the file carries.
+EDRipper/ysws-template at `1ac191fa5eee1e57983b29ab7101f700c166e207` on `master` is the GENERAL YSWS OPERATIONS / INFRASTRUCTURE REFERENCE. The checkout has no root license or README, no reported repository license, and backend package metadata says `UNLICENSED`. Its Git submodule is a link to the upstream repository; no source files or assets are copied into LOADOUT. As of 2026-10-20 the owner states that reuse is permitted (see "Reuse permission statement — 2026-10-20"; written evidence pending). Log every copied file in the Pixl port map (removed from the repository; see git history) and keep any notice the file carries.
 
 ## Stardance
 
-Hack Club Stardance at `5b6bfb86462e0edc68592d6985168d09543f00d5` on `main` is the PEER REVIEW / QUALITY SCORING / MULTIPLIER / VIRALITY / COMMUNITY POLL REFERENCE. The newest pin also contains a poll popup, which LOADOUT has not selected. The checkout has no LICENSE file and no reported repository license. Its Git submodule is a link to the upstream repository; no source files or assets are copied into LOADOUT. LOADOUT retains its own four rating areas, Ore currency, and product rules; any adopted mechanics are reimplemented independently unless the owner decides to copy code under the 2026-10-20 permission statement below, in which case the files are logged in `docs/archive/platform-preview-20261020/pixl-platform-port-map.md`.
+Hack Club Stardance at `5b6bfb86462e0edc68592d6985168d09543f00d5` on `main` is the PEER REVIEW / QUALITY SCORING / MULTIPLIER / VIRALITY / COMMUNITY POLL REFERENCE. The newest pin also contains a poll popup, which LOADOUT has not selected. The checkout has no LICENSE file and no reported repository license. Its Git submodule is a link to the upstream repository; no source files or assets are copied into LOADOUT. LOADOUT retains its own four rating areas, Ore currency, and product rules; any adopted mechanics are reimplemented independently unless the owner decides to copy code under the 2026-10-20 permission statement below, in which case the files are logged in the Pixl port map (removed from the repository; see git history).
 
 ## Stasis
 
@@ -22,7 +22,7 @@ Hack Club Stasis at `7a230ced9ad793f0ad4cda30a7d71c02a58da6b6` on `main` is a ha
 
 ## Future additions
 
-Before copying code, text, or assets from any reference, preserve required notices, record the exact source SHA and paths (in `docs/archive/platform-preview-20261020/pixl-platform-port-map.md` for the platform port), and update the source bases section of `reference-audits.md` and `DECISIONS.md`. For a reference without an identified licence, the basis is the owner-stated permission recorded below, with evidence pending; replace that statement with the written grants when they are attached.
+Before copying code, text, or assets from any reference, preserve required notices, record the exact source SHA and paths (in the Pixl port map for the platform port, removed from the repository; see git history), and update the source bases section of `reference-audits.md` and `DECISIONS.md`. For a reference without an identified licence, the basis is the owner-stated permission recorded below, with evidence pending; replace that statement with the written grants when they are attached.
 
 ## Phantom Sans WOFF2 provenance — 2026-10-18
 
@@ -138,7 +138,7 @@ Owner statement, recorded as stated and not verified: the repository owner says 
 
 Effect on this record:
 
-- Where earlier entries say a reference has "no reuse basis", "reference-only" or "no identified licence", the working basis is now this owner statement, with evidence pending. Copied files must still be logged in `docs/archive/platform-preview-20261020/pixl-platform-port-map.md` (or the landing record) with their source path and SHA, and any notice they carry must be kept.
+- Where earlier entries say a reference has "no reuse basis", "reference-only" or "no identified licence", the working basis is now this owner statement, with evidence pending. Copied files must still be logged in the Pixl port map (removed from the repository; see git history) or the landing record with their source path and SHA, and any notice they carry must be kept.
 - Pixl stays MIT with the exceptions listed above. The statement does not widen them until the owner confirms it covers the non-MIT assets.
 - Product decisions in `DECISIONS.md` still stand. Permission to copy does not mean LOADOUT adopts the other project's rules, currency, copy or branding.
 

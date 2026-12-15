@@ -4,7 +4,7 @@ import { precheckView, type PrecheckView } from "@/reviewer-dash/lib/precheck";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { requirePage, requireGuidelinesAck } from "@/reviewer-dash/lib/guard";
-import { decryptPII } from "@/reviewer-dash/lib/crypto";
+import { decryptPII } from "@/lib/platform/pii-crypto";
 import { builderDetailsView, builderNameFor, canSeeBuilderPII } from "@/reviewer-dash/lib/reviewAccess";
 import {
   getProject,
@@ -322,7 +322,7 @@ export default async function ReviewDetail({
   const ageFlag = turnedNineteenSinceShipping(p.users?.birthday, shippedAt);
 
   // ---- Builder details for the eligibility check.
-  // Builder PII is shown from plaintext today: no stored column is encrypted yet (see reviewer-dash/lib/crypto.ts). decryptPII
+  // Builder PII is shown from plaintext today: no stored column is encrypted yet (see lib/platform/pii-crypto.ts). decryptPII
   // passes plaintext through, so this reads the same either way.
   // Name/email/birth date/address are for final reviewers and owners only
   // (canSeeBuilderPII); a first-pass reviewer gets the age plus "on file" /

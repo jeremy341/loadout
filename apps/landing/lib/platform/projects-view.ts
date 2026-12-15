@@ -12,6 +12,7 @@
 //   gridItems(rows, page, size)         -> { items, paging }        the projects, then the New project tile last on every page
 //   statusFigures(projects)             -> [{ key, count, label }]  the summary above the grid; "changes requested" only when any
 import { normalizeStatus, statusTabs, STATUS_TABS, type StatusTab } from "./profile";
+import { WAITING_STATUSES } from "./project-status";
 import { TRACKS, type Track } from "./progress";
 
 export const PROJECTS_PAGE_SIZE = 24;
@@ -83,7 +84,7 @@ export function statusFigures(projects: readonly { status: string }[]): StatusFi
   const count = (...keys: string[]) => states.filter((state) => keys.includes(state)).length;
   const figures: StatusFigure[] = [
     { key: "draft", count: count("draft", "logging"), label: "Not shipped yet" },
-    { key: "review", count: count("submitted", "in-review", "second-pass"), label: "Waiting for review" },
+    { key: "review", count: count(...WAITING_STATUSES), label: "Waiting for review" },
     { key: "approved", count: count("approved"), label: "Approved" },
   ];
   const changes = count("needs-changes");

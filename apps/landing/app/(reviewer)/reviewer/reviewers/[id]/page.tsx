@@ -4,6 +4,7 @@ import {
   ownerSlackIds,
   secondPassSlackIds,
   reviewQueueScopeFor,
+  REVIEW,
   NO_REVIEW,
   SECOND_PASS,
   EDIT_SUBMISSION,
@@ -107,7 +108,7 @@ export default async function ReviewerPage({
 
   const admin = await getAdmin(slackId);
   const isSuper = ownerSlackIds().includes(slackId);
-  const inTable = !!admin?.permissions.includes("review");
+  const inTable = !!admin?.permissions.includes(REVIEW);
   const blocked = !!admin?.permissions.includes(NO_REVIEW);
   const implied = isSuper && !blocked;
   if (!inTable && !implied) notFound();

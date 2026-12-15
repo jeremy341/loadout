@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { piiKey } from "@/reviewer-dash/lib/crypto";
+import { piiKey } from "@/lib/platform/pii-crypto";
 import { isValidHackatimeUserId } from "./api";
 
 type Env = Record<string, string | undefined>;

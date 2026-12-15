@@ -1,35 +1,27 @@
 // Pixl-compatible role helpers. The sample roster and overlay are enabled only in local or explicit sample mode; production
 // authorization reads RoleGrant directly and never consults this module's sample log.
-import { AI_DRAFT, EDIT_SUBMISSION, FRAUD_REVIEW, FULFILLER, FULL_QUEUE, HARDWARE_ONLY, HELPER, NO_REVIEW, REVIEWER, SECOND_PASS, SOFTWARE_ONLY, STAFF_ROLES, staffRolesOnly } from "@/lib/reviewer/access";
+import { FULFILLER, HARDWARE_ONLY, HELPER, REVIEWER, SOFTWARE_ONLY, STAFF_ROLES, staffRolesOnly } from "@/lib/reviewer/access";
 
-// Pixl keeps these in an admins row as permission strings; LOADOUT names them as grants. The Pixl-shaped pages read and write
-// Pixl's strings, so the two are translated here and nowhere else.
-const PIXL_PERMISSION: Record<string, string> = {
-  [REVIEWER]: "review",
-  [SECOND_PASS]: "second_pass",
-  [HARDWARE_ONLY]: "review_hardware_only",
-  [SOFTWARE_ONLY]: "review_software_only",
-  [EDIT_SUBMISSION]: "edit_submission",
-  [AI_DRAFT]: "ai_draft",
-  [FULL_QUEUE]: "full_queue",
-  [NO_REVIEW]: "no_review",
-  [FRAUD_REVIEW]: "fraud_review",
+// The desk's team pages used to carry Pixl's permission strings ("review", "review_hardware_only", "review_software_only") and this
+// module translated them to LOADOUT's grants. There is one vocabulary now, the grants in lib/reviewer/access.ts, so a permission IS a
+// grant and nothing translates. The old spellings are still read, so a team log row written before the change keeps its meaning.
+const OLD_SPELLING: Record<string, string> = {
+  review: REVIEWER,
+  review_hardware_only: HARDWARE_ONLY,
+  review_software_only: SOFTWARE_ONLY,
 };
 
 export function toPixlPermissions(roles: readonly string[]): string[] {
-  const permissions: string[] = [];
-  for (const role of staffRolesOnly(roles)) {
-    const permission = PIXL_PERMISSION[role] ?? (role === HELPER || role === FULFILLER ? role : null);
-    if (permission && !permissions.includes(permission)) permissions.push(permission);
-  }
-  return permissions;
+  return staffRolesOnly(roles);
 }
 
 export function fromPixlPermission(permission: string): string | null {
-  return Object.entries(PIXL_PERMISSION).find(([, value]) => value === permission)?.[0] ?? null;
+  if ((STAFF_ROLES as readonly string[]).includes(permission)) return permission;
+  return OLD_SPELLING[permission] ?? null;
 }
 
-const ADMIN_ROLES = Object.keys(PIXL_PERMISSION);
+// The roles an admins row can hold: every grant except helper and fulfiller, which have their own tables on the desk's pages.
+const ADMIN_ROLES: readonly string[] = STAFF_ROLES.filter((role) => role !== HELPER && role !== FULFILLER);
 
 export function sampleStaffEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
   return env.NODE_ENV !== "production" || env.LOADOUT_SAMPLE_STAFF === "1";
@@ -127,12 +119,12 @@ export function personKeyFor(idOrHandle: string): string {
   return emailForHandle(key) ?? (key.includes("@") ? key.toLowerCase() : key);
 }
 
-// Pixl permission strings (the team store) to the RoleGrant values readViewer uses. Values already in STAFF_ROLES, such as
-// helper and fulfiller, pass through; unknown values are dropped.
+// Team log tokens to the RoleGrant values readViewer uses. Values already in STAFF_ROLES pass through, the old Pixl spellings are
+// mapped, and unknown values are dropped.
 export function roleKeysForLog(tokens: readonly string[]): string[] {
   const roles: string[] = [];
   for (const token of tokens) {
-    const role = fromPixlPermission(token) ?? ((STAFF_ROLES as readonly string[]).includes(token) ? token : null);
+    const role = fromPixlPermission(token);
     if (role && !roles.includes(role)) roles.push(role);
   }
   return roles;

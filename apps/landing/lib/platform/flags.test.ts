@@ -34,11 +34,19 @@ describe("createFlagReader", () => {
 });
 
 describe("KNOWN_FLAGS", () => {
-  test("names only lowercase snake_case keys with a label", () => {
+  test("names only lowercase keys with a label", () => {
     for (const [name, label] of Object.entries(KNOWN_FLAGS)) {
-      expect(name).toMatch(/^[a-z][a-z_]*$/);
+      expect(name).toMatch(/^[a-z][a-z_-]*$/);
       expect(label.length).toBeGreaterThan(0);
     }
+  });
+
+  // Every flag listed here is a switch the owner sees, so each one must have a reader. The only flag with a reader is the one that
+  // gates real ordering (shop-ordering.ts). A flag comes back with its first consumer, in the same change.
+  test("lists the flag that gates ordering and nothing nobody reads", () => {
+    expect(Object.keys(KNOWN_FLAGS)).toEqual(["shop-ordering"]);
+    expect(isKnownFlag("shop-ordering")).toBe(true);
+    for (const name of ["shop_voting", "limited_drops", "workshops"]) expect(isKnownFlag(name)).toBe(false);
   });
 });
 

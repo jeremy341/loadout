@@ -97,7 +97,7 @@ describe("sample staff configuration", () => {
   });
 
   test("database helper and fulfiller grants map to their roster permissions", () => {
-    expect(toPixlPermissions(["helper", "fulfiller", "reviewer"])).toEqual(["helper", "fulfiller", "review"]);
+    expect(toPixlPermissions(["helper", "fulfiller", "reviewer"])).toEqual(["helper", "fulfiller", "reviewer"]);
   });
 });
 

@@ -8,6 +8,7 @@
 //   readFulfillerCommitments(id)     -> FulfillerOrder[]    the orders a fulfiller took, newest first
 import { db } from "./db";
 import { dailySeries, seriesStart, type DailyPoint } from "./desk-summary";
+import { WAITING_STATUSES } from "./project-status";
 
 const DAY_MS = 86_400_000;
 const since = (now: Date, days: number): Date => new Date(now.getTime() - days * DAY_MS);
@@ -66,14 +67,12 @@ export async function readDeskGrowth(days: number, now: Date = new Date()): Prom
 
 type PublicTotals = { builders: number; approvedProjects: number; inReview: number; approvedHours: number; oreEarned: number; reviews: number };
 
-const IN_REVIEW = ["submitted", "in-review", "second-pass"];
-
 export async function readPublicTotals(): Promise<PublicTotals> {
   const client = db();
   const [builders, approvedProjects, inReview, minutes, ore, reviews] = await Promise.all([
     client.person.count(),
     client.project.count({ where: { status: "approved" } }),
-    client.project.count({ where: { status: { in: IN_REVIEW } } }),
+    client.project.count({ where: { status: { in: WAITING_STATUSES } } }),
     client.project.aggregate({ _sum: { approvedMinutes: true } }),
     client.ledgerEntry.aggregate({ where: { kind: "approved_hours", status: "confirmed" }, _sum: { amountOre: true } }),
     client.auditEvent.count({ where: { targetType: "project", action: "review.verdict" } }),

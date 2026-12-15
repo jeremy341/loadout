@@ -159,6 +159,10 @@ Later the same day the owner decided to keep the features proposed in #189, swit
 
 The owner decided to remove the Slack bot's safeguarding screen completely, including lead alerts, private safeguarding replies, screening-only code, the `SAFEGUARD_LEAD_SLACK_IDS` requirement, and startup/configuration checks tied to it. The model gate no longer requires a safeguarding lead. Model features remain off by default. If any model feature is enabled for people aged 13–18, the owner accepts that the bot has no automated screening. This decision concerns the Slack bot and does not change LOADOUT's separate age, participant-support, or event-safety policies.
 
+## Age eligibility rests on Hack Club Auth verification — 15 December 2026
+
+The owner decided on 15 December 2026 that eligibility for the 13–18 age limit rests on the Hack Club Auth `verification_status` alone. LOADOUT does not request a birthday: the sign-in asks for `openid profile slack_id verification_status` only, and eligibility is decided from the verified state (`apps/landing/lib/platform/hca.ts`, `apps/landing/lib/platform/eligibility.ts`). This does not change the 13–18 policy itself, only how it is checked. Any wording that says LOADOUT asks for or checks a birthday is out of date.
+
 ## Stardance behavior and test evidence
 
 - A countable Vote has four 1–9 values: originality, technicality, usability, and storytelling. Vote validation requires a reason of at least ten words, rejects self-votes, and enforces one voter per ship event. See app/models/vote.rb and test/models/vote_test.rb.

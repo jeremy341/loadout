@@ -136,7 +136,7 @@ model Project {
   // One of the track names in lib/platform/progress.ts. Null until the builder picks one.
   track                String?
   status               String                @default("draft")
-  // Ship state (lib/platform/ship.ts): draft, logging, submitted, in-review, second-pass, needs-changes, approved, banned.
+  // Ship state (lib/platform/project-status.ts): draft, logging, submitted, in-review, fraud-review, second-pass, needs-changes, approved, banned.
   submittedAt          DateTime?
   resubmitCount        Int                   @default(0)
   // The reviewer's reason, shown to the builder. At most 1000 characters. Written by the review desk, never by the builder.

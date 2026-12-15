@@ -1,11 +1,10 @@
 import type { Prisma } from "../generated/prisma/client";
 import { db } from "./db";
 
-// Flags the platform knows about. A flag with no stored row is off. Milestones add entries here.
+// Flags the platform knows about: the owner's Flags page lists these and only these. A flag with no stored row is off. Add a flag in the
+// same change as the code that reads it, so no switch is ever offered that does nothing.
 export const KNOWN_FLAGS = {
-  shop_voting: "Shop voting (M3)",
-  limited_drops: "Limited drops (M3)",
-  workshops: "Online workshops (M4)",
+  "shop-ordering": "Real shop ordering",
 } as const;
 
 export type FlagName = keyof typeof KNOWN_FLAGS;
@@ -42,6 +41,7 @@ const reader = createFlagReader(async (name) => {
   return row?.enabled ?? false;
 });
 
+// The one reader of flags. A failed read throws; the caller decides what that means for its own flag.
 export function isFlagOn(name: FlagName): Promise<boolean> {
   return reader.isOn(name);
 }

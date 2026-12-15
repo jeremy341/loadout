@@ -7,52 +7,47 @@
 //              There is no table that grants it, so nothing written to the
 //              database (by a dashboard bug or a stolen DATABASE_URL) can
 //              mint an owner.
-// - Reviewer:  an `admins` row holding "review". The row may also carry the
+// - Reviewer:  a "reviewer" role grant. It may also carry the
 //              review markers below and nothing else.
-// - Fraud reviewer: an `admins` row holding "fraud_review" and no "review".
+// - Fraud reviewer: a "fraud_review" grant and no "reviewer".
 //              Sees the Fraud reviews tab and nothing else - no queue, no
 //              verdicts. Final reviewers and owners see that tab anyway.
-// - Helper:    `helpers` table (tickets).
-// - Fulfiller: `fulfillers` table (shop-order queue).
+// - Helper:    a "helper" grant (tickets).
+// - Fulfiller: a "fulfiller" grant (shop-order queue).
 
-export const REVIEW = "review";
-// Takes reviewing away from an owner, whose review right is otherwise implied.
-export const NO_REVIEW = "no_review";
-// Promotes a reviewer to final (second-pass) reviewer.
-export const SECOND_PASS = "second_pass";
-// Lets a reviewer edit a submission's title/image/links/description.
-export const EDIT_SUBMISSION = "edit_submission";
-// Lets a reviewer generate the AI draft of review notes (owners always can).
-export const AI_DRAFT = "ai_draft";
-// Restrict a reviewer to one queue. Neither marker = both queues.
-export const REVIEW_HARDWARE_ONLY = "review_hardware_only";
-export const REVIEW_SOFTWARE_ONLY = "review_software_only";
-// Read-only access to the Fraud reviews tab (Robert's scores).
-export const FRAUD_REVIEW = "fraud_review";
-// Lets a reviewer open any project in the first-pass queue, not just its first
-// page (owners always can). See lib/reviewAssignment.ts.
-export const FULL_QUEUE = "full_queue";
-
-// The only values an admins.permissions array may hold. Anything else is
-// ignored here and stripped by migration 0215_owner_only_admins.sql.
-export const REVIEWER_PERMISSIONS = [
-  REVIEW,
-  SECOND_PASS,
-  REVIEW_HARDWARE_ONLY,
-  REVIEW_SOFTWARE_ONLY,
-  EDIT_SUBMISSION,
+import {
   AI_DRAFT,
-  NO_REVIEW,
+  EDIT_SUBMISSION,
   FRAUD_REVIEW,
+  FULFILLER,
   FULL_QUEUE,
-] as const;
+  HARDWARE_ONLY,
+  HELPER,
+  NO_REVIEW,
+  REVIEWER,
+  SECOND_PASS,
+  SOFTWARE_ONLY,
+  STAFF_ROLES,
+  idsFromEnv,
+  reviewQueueScopeFor as scopeFor,
+  type ReviewQueueScope,
+} from "@/lib/reviewer/access";
 
-export type ReviewQueueScope = "software" | "hardware" | "both";
+// The role strings are defined once, in lib/reviewer/access.ts, and are the ones stored in RoleGrant. This file used to spell some of
+// them differently ("review", "review_hardware_only", "review_software_only"); it now only re-exports them under the desk's old names,
+// so every import path keeps working and nothing translates between two vocabularies.
+export { AI_DRAFT, EDIT_SUBMISSION, FRAUD_REVIEW, FULL_QUEUE, NO_REVIEW, SECOND_PASS };
+export const REVIEW = REVIEWER;
+export const REVIEW_HARDWARE_ONLY = HARDWARE_ONLY;
+export const REVIEW_SOFTWARE_ONLY = SOFTWARE_ONLY;
 
-export function reviewQueueScopeFor(permissions?: string[]): ReviewQueueScope {
-  if (permissions?.includes(REVIEW_HARDWARE_ONLY)) return "hardware";
-  if (permissions?.includes(REVIEW_SOFTWARE_ONLY)) return "software";
-  return "both";
+// The values a reviewer's permissions array may hold (the staff roles that sit on a reviewer, without helper and fulfiller).
+export const REVIEWER_PERMISSIONS = STAFF_ROLES.filter((role) => role !== HELPER && role !== FULFILLER);
+
+export type { ReviewQueueScope };
+
+export function reviewQueueScopeFor(permissions?: readonly string[]): ReviewQueueScope {
+  return scopeFor(permissions ?? []);
 }
 
 export function reviewerPermsOnly(permissions: string[] | null | undefined): string[] {
@@ -60,12 +55,7 @@ export function reviewerPermsOnly(permissions: string[] | null | undefined): str
   return [...new Set((permissions ?? []).filter((p) => allowed.includes(p)))];
 }
 
-export function idsFromEnv(raw: string | undefined): string[] {
-  return (raw ?? "")
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean);
-}
+export { idsFromEnv };
 
 export interface Session {
   // Display/fixture id only. Never used for an access decision.

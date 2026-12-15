@@ -11,7 +11,7 @@ import { reviewQueueHref } from "@/lib/platform/nav";
 
 type QueueKind = "software" | "hardware";
 type Row = { id: number; name: string; owner_name: string | null; project_type: string | null; wait_start: string; shipped_at: string };
-type Queue = { waiting: Row[]; final_checks: Row[] };
+type Queue = { waiting: Row[]; final_checks_count: number };
 type Snapshot = {
   generated_at: string;
   reviewed_24h: { approved: number; needs_changes: number };
@@ -49,14 +49,12 @@ export function ReviewQueue({ initialSearch, visitor = false }: { initialSearch:
     const waitingRows = snapshot?.queues[queueKind].waiting ?? [];
     return waitingRows.map((row, index) => ({ kind: queueKind, row, position: index + 1, length: waitingRows.length })).filter(({ row }) => matches(row, term));
   });
-  const final = (["software", "hardware"] as const).flatMap((queueKind) => snapshot?.queues[queueKind].final_checks.filter((row) => matches(row, term)) ?? []);
   const result = term && hits.length === 1 ? hits[0] : undefined;
   const kind = result?.kind ?? "software";
   const generatedAt = snapshot?.generated_at;
   const resultId = result?.row.id;
   const position = result?.position;
   const resultKey = resultId === undefined ? "" : `${kind}:${resultId}`;
-  const shareId = resultId ?? (term && !hits.length && final.length === 1 ? final[0].id : undefined);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -137,7 +135,7 @@ export function ReviewQueue({ initialSearch, visitor = false }: { initialSearch:
 
   const software = snapshot?.queues.software.waiting.length ?? 0;
   const hardware = snapshot?.queues.hardware.waiting.length ?? 0;
-  const checked = snapshot ? snapshot.queues.software.final_checks.length + snapshot.queues.hardware.final_checks.length : 0;
+  const checked = snapshot ? snapshot.queues.software.final_checks_count + snapshot.queues.hardware.final_checks_count : 0;
   const total = software + hardware + checked;
   const firstReviews = [
     { label: "Software", count: software },
@@ -169,7 +167,7 @@ export function ReviewQueue({ initialSearch, visitor = false }: { initialSearch:
         <p className="pf-rq-hint" id="review-search-hint">Search by project name, builder handle or #ID. Press / to jump here.</p>
         <div aria-live="polite" aria-atomic="true">
           {term ? (
-            <div className="pf-rq-result" data-state={!snapshot ? (offline ? "error" : "loading") : result || final.length ? "found" : "empty"}>
+            <div className="pf-rq-result" data-state={!snapshot ? (offline ? "error" : "loading") : result ? "found" : "empty"}>
               {!snapshot ? (
                 <div className="pf-rq-result-body">
                   <strong>{offline ? "Search is unavailable" : "Looking for your project…"}</strong>
@@ -188,19 +186,13 @@ export function ReviewQueue({ initialSearch, visitor = false }: { initialSearch:
                   <strong>{hits.length} projects match</strong>
                   <p>Use an exact #ID to narrow your search.</p>
                 </div>
-              ) : final.length ? (
-                <div className="pf-rq-result-body">
-                  <Status status="second-pass" />
-                  <strong>Passed first review, awaiting final checks</strong>
-                  <p>{final.length === 1 ? "This project is past the first-review queue." : "Matching projects are past the first-review queue."}</p>
-                </div>
               ) : (
                 <div className="pf-rq-result-body">
                   <strong>No matching project in the queue</strong>
                   <p>Try a project name, builder handle or exact #ID.</p>
                 </div>
               )}
-              {shareId !== undefined ? <Button onClick={() => void copyLink(shareId)}>Copy link</Button> : null}
+              {resultId !== undefined ? <Button onClick={() => void copyLink(resultId)}>Copy link</Button> : null}
             </div>
           ) : null}
         </div>

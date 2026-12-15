@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { decryptPIIWithRotation, encryptPII } from "@/reviewer-dash/lib/crypto";
+import { decryptPIIWithRotation, encryptPII } from "@/lib/platform/pii-crypto";
 import { recordAudit } from "../audit";
 import { db } from "../db";
 import { HackatimeApiError, isValidHackatimeUserId } from "./api";

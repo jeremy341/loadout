@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { decryptPIIWithRotation, encryptPII } from "@/reviewer-dash/lib/crypto";
+import { decryptPIIWithRotation, encryptPII } from "@/lib/platform/pii-crypto";
 import { db } from "../db";
 import { syncPerson } from "./data";
 import { HACKATIME_CONSENT_VERSION } from "./oauth";

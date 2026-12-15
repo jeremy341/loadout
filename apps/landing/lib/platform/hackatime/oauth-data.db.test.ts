@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { decryptPII } from "@/reviewer-dash/lib/crypto";
+import { decryptPII } from "@/lib/platform/pii-crypto";
 import { db } from "../db";
 import { manualRefresh, mapProjectNamesInTransaction, unlinkHackatime } from "./data";
 import { completeOAuthLink, consumeOAuthAttempt, startOAuthAttempt } from "./oauth-data";

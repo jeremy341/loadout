@@ -4,11 +4,14 @@ import { ActionButton, Badge, Card, CardHeader, Muted, Table, formatDateTime, ty
 
 // The stored grants in words (Pixl's fraud_review is the integrity reviewer here).
 const PERM_WORDS: Record<string, string> = {
+  reviewer: "reviewer",
   review: "reviewer",
   second_pass: "final reviewer",
   edit_submission: "edit submission",
   ai_draft: "prepared draft note",
   fraud_review: "integrity reviewer",
+  reviewer_hardware_only: "hardware queue only",
+  reviewer_software_only: "software queue only",
   review_hardware_only: "hardware queue only",
   review_software_only: "software queue only",
   full_queue: "full queue",

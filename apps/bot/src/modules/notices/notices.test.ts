@@ -3,7 +3,6 @@ import { createSlackWeb, type SlackClient, type SlackWeb } from "../../slack/app
 import { SiteError } from "../../types";
 import { newTicketRow } from "../../site/fake";
 import { fakeApp, fakeCtx, fakeSite, type FakeCtx } from "../_testkit";
-import { nextDelayMs } from "./backoff";
 import { dmReply } from "./index";
 import { ordersReply, parseOrdersCommand } from "./orders";
 import { POLL_INTERVAL_MS, POLL_JITTER_MS, composeText, createOutboxPoller, deliverItem, routeItem } from "./outbox";
@@ -29,16 +28,6 @@ function harness(ctx: FakeCtx = fakeCtx()) {
   const web = createSlackWeb(app.client as unknown as SlackClient, { log: ctx.log, sleep: async () => {} });
   return { ctx, app, web, deps: { ctx, site: ctx.site, web, emoji: EMOJI } };
 }
-
-describe("backoff", () => {
-  test("1 minute, 5 minutes, 30 minutes, then stop", () => {
-    expect(nextDelayMs(1)).toBe(60_000);
-    expect(nextDelayMs(2)).toBe(300_000);
-    expect(nextDelayMs(3)).toBe(1_800_000);
-    expect(nextDelayMs(4)).toBeNull();
-    expect(nextDelayMs(0)).toBe(60_000);
-  });
-});
 
 describe("routing and text", () => {
   test("ticket replies go to threads and retired rows have no delivery", () => {

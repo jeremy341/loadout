@@ -84,7 +84,7 @@ export function movedTo(pathname: string): string | null {
 // The static files the proxy lets through: the folders under public/ and the root metadata files (robots, sitemap, icons and the
 // social images). A dot does not make a file. A dynamic segment such as a handle, a form key or a slug can hold one, and that is a
 // page, so it goes through the gate and the review host like any other.
-const STATIC_FILE_PATH = /^\/(?:fonts|vendor|loadout)\/|^\/(?:robots\.txt|sitemap\.xml|icon\.svg|apple-icon\.png|opengraph-image\.|twitter-image\.|favicon\.ico)/;
+const STATIC_FILE_PATH = /^\/(?:fonts|vendor|loadout)\/|^\/(?:robots\.txt|sitemap\.xml|icon\.svg|apple-icon\.png|opengraph-image\.|favicon\.ico)/;
 
 export function isStaticFilePath(pathname: string): boolean {
   return STATIC_FILE_PATH.test(pathname);
@@ -92,4 +92,4 @@ export function isStaticFilePath(pathname: string): boolean {
 
 // The matcher for proxy.ts. It skips Next internals, the API and the static files above. It has to be a constant there, so proxy.ts
 // repeats it and a test keeps the two equal.
-export const PROXY_MATCHER = "/((?!_next|api|fonts/|vendor/|loadout/|robots\\.txt|sitemap\\.xml|icon\\.svg|apple-icon\\.png|opengraph-image\\.|twitter-image\\.|favicon\\.ico).*)";
+export const PROXY_MATCHER = "/((?!_next|api|fonts/|vendor/|loadout/|robots\\.txt|sitemap\\.xml|icon\\.svg|apple-icon\\.png|opengraph-image\\.|favicon\\.ico).*)";

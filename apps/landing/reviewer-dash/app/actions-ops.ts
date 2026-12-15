@@ -149,7 +149,8 @@ export const updateOrderFulfillmentInfo = guardedAction("updateOrderFulfillmentI
   });
 });
 
-// Staff settings are kept per handle in the staff settings table.
+// Staff settings have no table yet: outside production they are kept per handle for this server run, and in production a save returns
+// ok: false (see staffSettingsKept in lib/db.ts), so the page never says "saved" for something a restart would lose.
 export const saveStaffSettings = guardedAction("saveStaffSettings", "staff", async (access, input: StaffSettings): Promise<{ ok: boolean }> => {
   const ok = await saveStaffSettingsRow(access.session.slackId, parseStaffSettings(input));
   return { ok };

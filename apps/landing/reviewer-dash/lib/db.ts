@@ -456,6 +456,7 @@ import { pickNextShip } from "./reviewNext";
 import { DEFAULT_STAFF_SETTINGS, type StaffSettings } from "./staffSettings";
 import { reForHours } from "@/reviewer-dash/app/_generated/config";
 import { sampleDb } from "./sample/query";
+import { sampleActionRefusal } from "./sample/availability";
 import { store } from "./sample/store";
 import { AUDITS, COLLABORATORS, JOURNALS, NOTES, PROJECTS, USERS } from "./sample/index";
 import { isRealId, loadAudits, loadReal, sampleShipsOn } from "./real";
@@ -755,11 +756,19 @@ export async function lifetimeRe(userId: string, excludeProjectId?: number): Pro
 
 // ---- Staff settings and the guidelines acknowledgement ----
 
+// There is no staff settings table. A setting is held in the sample store (sample/store.ts), which lives in this server process and is empty
+// again on a restart, and a sample write is never available in production (sample/availability.ts). So outside production a save is kept
+// for this server run, and in production it is refused: false means "not kept", and the Settings page says so.
+export function staffSettingsKept(env: NodeJS.ProcessEnv = process.env): boolean {
+  return sampleActionRefusal(env) === null;
+}
+
 export async function getStaffSettings(slackId: string): Promise<StaffSettings> {
   return store.settings.get(slackId) ?? DEFAULT_STAFF_SETTINGS;
 }
 
 export async function saveStaffSettingsRow(slackId: string, settings: StaffSettings): Promise<boolean> {
+  if (!staffSettingsKept()) return false;
   store.settings.set(slackId, settings);
   return true;
 }

@@ -95,12 +95,15 @@ export default function SettingsClient({
   account,
   canEditReviewMacros,
   flags,
+  kept,
 }: {
   initial: StaffSettings;
   account: { name: string; slackId: string };
   canEditReviewMacros: boolean;
   // The feature flags, for owners; null for everyone else, who then get no Flags section.
   flags: FlagRow[] | null;
+  // False when a save is refused (production, where staff settings are not stored yet): the page then says so up front.
+  kept: boolean;
 }) {
   const [settings, setSettings] = useState(initial);
   const [section, setSection] = useState<Section>("appearance");
@@ -141,9 +144,9 @@ export default function SettingsClient({
     });
   }
 
-  let status = "Kept for this server run only.";
+  let status = kept ? "Kept for this server run only." : "Not stored yet. Changes apply until you reload.";
   if (saving) status = "Saving...";
-  else if (failed) status = "Couldn't keep that. It will reset when you reload.";
+  else if (failed && kept) status = "Couldn't keep that. It will reset when you reload.";
 
   return (
     <div className="hc-settings-layout">

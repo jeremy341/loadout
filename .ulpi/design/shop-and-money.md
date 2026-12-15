@@ -201,7 +201,7 @@ Participant `custom-orders/` (list, `[id]`, `actions.ts`); reviewer `reviewer/cu
 - **Ledger pending wording.** The source brief worded pending rows "Not in balance yet". That phrase is not in the code. The claim stub already says: "Pending Ore is waiting for a reviewer to approve your hours. It becomes spendable when they do." Keep the code's wording unless the owner wants the brief's.
 - **Expedition rewards.** The source brief labelled reward lines "Draft reward" and said the board notice says so. Neither string is in the code. Reward figures are still placeholders until Plan 02 sets them.
 - **Expedition backlog.** The "Not built" list from the expeditions brief is not carried here. It belongs in the plans backlog (D4).
-- **Stardance-era shop (section G of `stardance-layout.md`).** Its rules that still hold are the price-box rule, the "Within reach" and "Recently added" rails, and the item-page order button. Its wishlist copy ("Wishlists open with the Shop release") and its "Popular" rail are gone from the code and are not carried.
+- **Stardance-era shop (the Stardance-era Shop section G, removed 15 Dec 2026).** Its rules that still hold are the price-box rule, the "Within reach" and "Recently added" rails, and the item-page order button. Its wishlist copy ("Wishlists open with the Shop release") and its "Popular" rail are gone from the code and are not carried.
 
 ## 11. Dropped from the source briefs
 

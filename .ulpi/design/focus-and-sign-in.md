@@ -47,6 +47,13 @@ One flow for every builder. The wizard has five steps: Track, Idea, Name, Links 
 - **Motion.** None. The rail redraws on a step change; the old progress fill transition is gone.
 - **Responsive.** 320 to 1440 with no sideways scroll. The question is 32px at 360px wide and below (40px with large reading text). Targets are 44px.
 
+### Keyboard and focus (wizard)
+
+- Enter in a one-line field or on a radio moves to the next step when the step is valid. When it is not valid, Enter shows what is wrong and stays. Enter never submits the form.
+- Enter in the idea box is a new line. The builder moves on with Next.
+- Focus moves to the step heading (`tabindex="-1"`) on each step change, and not on first load. Errors are announced in place.
+- A keyboard alone can finish all five steps. Targets are 44px or more, and the focus ring is the global one.
+
 ## Ship
 
 The Ship tab on the project page is an entry: a stage strip, one status sentence, the count of checks left, and one primary link. The primary link is "Review and submit", or "View ship status" when nothing can be submitted. "View in Review Queue" shows while submitted. Hardware keeps its Lapse and funding sections ([projects.md](projects.md)).

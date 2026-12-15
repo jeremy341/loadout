@@ -21,7 +21,7 @@ The builder's own project, read as a working record. The list is a calm grid. Th
 
 ## Owner page
 
-Direction B (`project-page-loadout.md`, 10 Dec 2026) is the page that ships. Direction A, the build sheet, is removed; its record went with it.
+Direction B (the loadout page, 10 Dec 2026) is the page that ships. Direction A, the build sheet, is removed; its record went with it.
 
 - **Header.** Back link to the list, status, track as plain text, handle, the started date, and the cover at the right (the cover is beside the identity only). The title is the page's one `h1`. The description follows.
 - **Route and next step.** The stage strip (`StageProgress.tsx`) reads Draft, Logging, Submitted, In review, then Approved or a returned outcome. The next-step block carries the one filled button on the page.
@@ -32,7 +32,7 @@ Direction B (`project-page-loadout.md`, 10 Dec 2026) is the page that ships. Dir
 - **Tabs.** Journal, Ship, Toolbelt and Settings (`ProjectTabs.tsx`). The open tab is `?tab=`, changed in place without a navigation. Arrow keys, Home and End move between tabs.
 - **Rail.** Stats, links, collaborators, the cover upload, and the activity heatmap (`ActivityHeatmap.tsx`).
 - **Layout.** Two columns only from 1100px, from the tabs down: the main column and a 300px rail. From 640px to 1099px, track and Toolbelt sit side by side and Ship kit is full width below them. Under 640px everything stacks in DOM order. At 150% and 200% reading size, one column everywhere.
-- **Panels.** Each distinct area is one shared `Panel` with its own title, and a Panel is never placed inside another Panel (rule from `project-pages-stasis.md`, 29 Nov). The Journal tab's timeline and entries sit in their own titled Panel. The heatmap has its own titled Panel.
+- **Panels.** Each distinct area is one shared `Panel` with its own title, and a Panel is never placed inside another Panel (rule from the 29 Nov 2026 project pages brief). The Journal tab's timeline and entries sit in their own titled Panel. The heatmap has its own titled Panel.
 - **Accessibility.** Heading outline: `h1` title; `h2` for Next step, Loadout, Project stats, Project links and Collaborators; `h3` for Track level, Toolbelt and Ship kit. The slots and the meter are `aria-hidden`. Colour is never the only signal: packed, missing and waiting differ by fill, dashed border and hatch. Forced colours: packed slots take `CanvasText`, missing ones dashed `CanvasText`, waiting ones an outline.
 - **States.** Draft with and without entries, needs changes, submitted, in review, approved, rejected, banned, no track, no tools, one tool pending, both slots used, equips closed, every check packed, Hardware (Lapse and bill-of-materials checks), uploads on and off, and created notice.
 

@@ -75,7 +75,7 @@ Note: the header comment in `PlatformNav.tsx` says "six sidebar links". The data
 
 ## Controls and paper
 
-From `shared-paper-controls.md`, which still describes the current controls:
+Control rules, current on this base:
 
 - Filter rows have no enclosing panel or left rule. Muted labels share a wrapping row with their choices.
 - A segmented filter has readable 16px pixel labels, no outline per option, and a bold paper fill with a rust lower edge for the current choice. Hover underlines the words. Selection is never colour alone; forced colours keep an underline and the shared focus ring.
@@ -85,10 +85,12 @@ From `shared-paper-controls.md`, which still describes the current controls:
 - Sheets boil only on hover, with a fine pointer and motion allowed. Only the edge's phase changes. Soft shadow, clipping and position never change. Touch, reduced motion, paused motion, higher contrast and forced colours stay still.
 - Targets are 44px at least (52px with Larger controls). The focus ring is the global 2px outline.
 - Dialogs keep their native `<dialog>` handling. The dashboard's `.pf-dialog` rules are replaced by `.pf-modal`.
+- A find line (`FindLine`) takes an optional `hint`, shown as muted text under the box and read with it. Put the guidance there, not in the placeholder: at reading size 200 a long placeholder cannot fit in any box. The Expeditions find line says "Search by a name, a skill or a step."
+- A Settings scope row (API keys) is the scope's name as the checkbox label, with its meaning as the hint on its own line under the name, read through `aria-describedby`. At reading sizes 150 and 200 the hint runs the full width instead of an indented column.
 
 ## Page tops and the order of a page
 
-From `page-tops-paper-v2.md` and `participant-page-rows.md`, which still hold:
+Page-top rules, current on this base:
 
 1. One `h1` (the `PageHeader`) and one lead line of about 90 characters at most. No second heading that repeats the page name.
 2. Section tabs, where the page has sections (the `Tabs` component in link mode, `aria-current="page"`). A filter row for what the person narrows by (`SegmentedControl` or a native select). Tabs and filters are different components on purpose, so a reader can tell where they are from what they are narrowing.
@@ -103,7 +105,7 @@ The Ledger's kind filter is a `PaperSelect` labelled "Show". The Notifications p
 
 ## Data states
 
-From `participant-release-data.md` and the honesty rule in `era-points-and-expeditions-honesty.md`. The principle:
+Data-honesty rules, current on this base. The principle:
 
 - **Every displayed value says its source and status.** Production shows real values or an honest empty state. It never shows a sample number, a fixture, a made-up level or a made-up price.
 - **Sample preview is off in production.** Fixture data (Community Era and Show & Tell, Expeditions missions and rewards) appears only outside production or when `NEXT_PUBLIC_LOADOUT_SAMPLE_PREVIEW=1` is set. Each enabled preview surface carries a visible "Sample preview" label, including a direct Show & Tell or Expedition page.
@@ -175,7 +177,7 @@ Two versions, both answer 404 with `noindex`:
 
 ## Audit checklist
 
-From `ui-audit-sweep.md` (9 Dec 2026). A UI audit's defects are fixed, not reproducible, or declined with a reason. A defect is one of:
+Audit checklist (from the 9 Dec 2026 repair pass). A UI audit's defects are fixed, not reproducible, or declined with a reason. A defect is one of:
 
 - text that overlaps, breaks mid-word or is clipped, at 320px wide or at 200% reading size with larger controls;
 - a control whose state cannot be told apart, a focus ring that cannot be seen, or a target under 44px;

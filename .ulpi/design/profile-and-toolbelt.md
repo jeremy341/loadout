@@ -191,7 +191,7 @@ A builder's service record on the core wall: plain, measured and factual. A prof
 | Styles | `apps/landing/app/_components/platform/profile.css`, `toolbelt.css` |
 | Schema | `apps/landing/prisma/migrations/20261116120000_profile_and_toolbelt`, `20261118120000_drop_hidden_and_show_building` |
 
-The earlier `EquipDialog.tsx`, `ProfilePins.tsx` and `page-head.css` references are gone from the tree. The equip dialog was replaced by the finder, and the pins are part of `ProfileProjects`.
+The equip dialog was replaced by the finder (`ToolFinder.tsx`). Profile pins are part of the profile projects panel.
 
 ## Still open
 

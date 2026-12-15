@@ -5,7 +5,8 @@
 // planErasure records which rows are removed, retained for accounting/moderation, and scrubbed before retention.
 //
 // API:
-//   ERASURE_DELAY_DAYS 14 by default, configurable via LOADOUT_ERASURE_GRACE_DAYS
+//   ERASURE_DELAY_DAYS 14 by default, configurable via LOADOUT_ERASURE_GRACE_DAYS (erasureGraceDays reads it; the Settings page shows it)
+//   erasureJobEnabled(env) -> boolean                    the completion job runs only when LOADOUT_ERASURE_JOB_ENABLED is exactly "1"
 //   EXPORT_FORMAT "loadout-export", EXPORT_VERSION 1
 //   ERASURE_REMOVED_MODELS    user content and access rows removed when the request completes
 //   ERASURE_KEPT_MODELS       rows retained for accounting, moderation, audit or program history
@@ -154,6 +155,10 @@ export function planErasure(personId: string): ErasurePlan {
     removedBySlackId: ERASURE_SLACK_ID_MODELS,
     revokesKeys: true,
   };
+}
+
+export function erasureJobEnabled(env: Record<string, string | undefined> = process.env): boolean {
+  return env.LOADOUT_ERASURE_JOB_ENABLED === "1";
 }
 
 export function erasureGraceDays(env: Record<string, string | undefined> = process.env): number {

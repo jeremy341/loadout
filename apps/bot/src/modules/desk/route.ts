@@ -3,7 +3,7 @@
 import { isOwnMessage, type BotIdentity } from "../../contracts/identity";
 import type { Ctx } from "../../types";
 import type { DeskFlow } from "./flow";
-import { eligible, type MessageLike } from "./rules";
+import { eligible, isPersonSubtype, type MessageLike } from "./rules";
 
 export type DeskRouterDeps = { ctx: Ctx; flow: DeskFlow };
 
@@ -14,10 +14,11 @@ function replyThreadOf(m: RawMessage): string | undefined {
   return m.thread_ts && m.thread_ts !== m.ts ? m.thread_ts : undefined;
 }
 
-// Null for anything that is not a person's own new message: no channel or ts, an edit or join, or the bot itself.
+// Null for anything that is not a person's own new message: no channel or ts, an edit or join, or the bot itself. A message with a
+// file (file_share) or a reply sent also to the channel (thread_broadcast) is a person's own message and is kept.
 function parseIncoming(m: RawMessage, identity: BotIdentity): HelpMessage | null {
   if (!m.channel || !m.ts) return null;
-  if (m.subtype || !m.user) return null;
+  if (!isPersonSubtype(m.subtype) || !m.user) return null;
   if (isOwnMessage(m, identity)) return null;
   return { channel: m.channel, ts: m.ts, user: m.user, text: m.text ?? "", threadTs: replyThreadOf(m), raw: m };
 }

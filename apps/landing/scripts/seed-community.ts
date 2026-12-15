@@ -1,9 +1,15 @@
 import { db } from "../lib/platform/db";
 import { localTestAccountsEnabled } from "../lib/platform/local-accounts";
+import { seedRefusal } from "../lib/platform/seed-guard";
 
-// Local development only, after `bun run db:seed:local` (and `bun run seed:local-explore` for the Explore side). Writes a few
+// Local development only, after `bun run db:seed:local` (and `bun run scripts/seed-local-explore.ts` for the Explore side). Writes a few
 // programme notes by the local staff account and two Show & Tell events — one upcoming, so the RSVP control has something to
 // press, and one past. CommunityGoal rows are not seeded; the owner creates those through the reviewer desk.
+const refusal = seedRefusal();
+if (refusal) {
+  console.error(refusal);
+  process.exit(1);
+}
 if (!localTestAccountsEnabled()) {
   console.error("Set LOADOUT_LOCAL_TEST_ACCOUNTS=true (and not NODE_ENV=production) to seed local community data.");
   process.exit(1);

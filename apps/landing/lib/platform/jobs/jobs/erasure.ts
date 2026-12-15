@@ -2,7 +2,7 @@
 // disabled; a failed account stays requested so a later scheduled run retries the idempotent transaction.
 import type { JobSummary } from "../registry";
 import { completeErasureRequest, listDueErasureRequests, type DueErasureRequest } from "../../privacy-erasure";
-import { erasureGraceDays } from "../../privacy";
+import { erasureGraceDays, erasureJobEnabled } from "../../privacy";
 
 type CompleteInput = { requestId: string; now: Date; graceDays: number };
 type Runtime = {
@@ -30,7 +30,7 @@ function uniqueRequestsByPerson(requests: readonly DueErasureRequest[]): DueEras
 
 export async function runErasureJob(now: Date, overrides: Partial<Runtime> = {}): Promise<JobSummary> {
   const env = overrides.env ?? process.env;
-  if (env.LOADOUT_ERASURE_JOB_ENABLED !== "1") return { enabled: false, due: 0, completed: 0 };
+  if (!erasureJobEnabled(env)) return { enabled: false, due: 0, completed: 0 };
 
   const graceDays = erasureGraceDays(env);
   const listDue = overrides.listDue ?? listDueErasureRequests;

@@ -97,7 +97,7 @@ const initialState = (): State => ({
   erasureRequest: [{ id: "request-1", personId: "person-1", status: "requested", requestedAt, scheduledFor: NOW, completedAt: null }],
   session: [{ id: "session-1", personId: "person-1", tokenHash: "session-hash" }],
   apiKey: [{ id: "key-1", personId: "person-1", hash: "key-hash" }],
-  hackatimeLink: [{ personId: "person-1", hackatimeUserId: "hackatime-1" }],
+  hackatimeLink: [{ personId: "person-1", hackatimeUserId: "hackatime-1", accessTokenEncrypted: "enc-access", refreshTokenEncrypted: "enc-refresh" }],
   hackatimeOAuthAttempt: [{ id: "attempt-1", personId: "person-1" }, { id: "attempt-2", personId: "person-2" }],
   project: [{
     id: "project-1", ownerId: "person-1", title: "private project",
@@ -163,7 +163,7 @@ describe("completeErasureRequest", () => {
   test("completes once and makes a rerun a no-op", async () => {
     const fake = fakeClient(initialState());
     const removed: string[] = [];
-    const deps = { client: fake.client, removeMedia: async (path: string) => { removed.push(path); } };
+    const deps = { client: fake.client, removeMedia: async (path: string) => { removed.push(path); }, revokeHackatime: async () => {} };
 
     expect(await completeErasureRequest({ requestId: "request-1", now: NOW, graceDays: 14 }, deps)).toBe(true);
     expect(await completeErasureRequest({ requestId: "request-1", now: NOW, graceDays: 14 }, deps)).toBe(false);
@@ -267,5 +267,56 @@ describe("completeErasureRequest", () => {
     })).toBe(false);
     expect(fake.state.erasureRequest[0].status).toBe("requested");
     expect(fake.state.person[0].email).toBe("builder@example.test");
+  });
+});
+
+describe("Hackatime grant on erasure", () => {
+  test("the stored tokens are deleted and handed to the upstream revoke once the erasure has committed", async () => {
+    const fake = fakeClient(initialState());
+    const revoked: unknown[] = [];
+    expect(await completeErasureRequest({ requestId: "request-1", now: NOW, graceDays: 14 }, {
+      client: fake.client,
+      removeMedia: async () => {},
+      revokeHackatime: async (tokens) => {
+        expect(fake.state.erasureRequest[0].status).toBe("done");
+        revoked.push(tokens);
+      },
+    })).toBe(true);
+    expect(fake.state.hackatimeLink).toEqual([]);
+    expect(revoked).toEqual([{ accessTokenEncrypted: "enc-access", refreshTokenEncrypted: "enc-refresh" }]);
+  });
+
+  test("nothing is revoked when the erasure does not commit", async () => {
+    const fake = fakeClient(initialState());
+    const revoked: unknown[] = [];
+    await expect(completeErasureRequest({ requestId: "request-1", now: NOW, graceDays: 14 }, {
+      client: fake.client,
+      removeMedia: async () => { throw new Error("storage unavailable"); },
+      revokeHackatime: async (tokens) => { revoked.push(tokens); },
+    })).rejects.toThrow("storage unavailable");
+    expect(revoked).toEqual([]);
+    expect(fake.state.hackatimeLink).toHaveLength(1);
+  });
+
+  test("a failed upstream revoke does not undo the erasure", async () => {
+    const fake = fakeClient(initialState());
+    expect(await completeErasureRequest({ requestId: "request-1", now: NOW, graceDays: 14 }, {
+      client: fake.client,
+      removeMedia: async () => {},
+      revokeHackatime: async () => { throw new Error("provider down"); },
+    })).toBe(true);
+    expect(fake.state.erasureRequest[0].status).toBe("done");
+    expect(fake.state.hackatimeLink).toEqual([]);
+  });
+
+  test("a person with no Hackatime link needs no revoke", async () => {
+    const fake = fakeClient({ ...initialState(), hackatimeLink: [] });
+    let calls = 0;
+    await completeErasureRequest({ requestId: "request-1", now: NOW, graceDays: 14 }, {
+      client: fake.client,
+      removeMedia: async () => {},
+      revokeHackatime: async () => { calls += 1; },
+    });
+    expect(calls).toBe(0);
   });
 });

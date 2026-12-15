@@ -407,6 +407,8 @@ describe.skipIf(!HAS_DB)("team credit against the database", () => {
       expect((await db().shopOrder.findUniqueOrThrow({ where: { id: order.id }, select: { status: true } })).status).toBe("cancelled");
       expect(await db().ledgerEntry.count({ where: { personId: lo, kind: "fulfilment_payout" } })).toBe(0);
     } finally {
+      // A fulfiller with commitments cannot be removed, so the commitments go first.
+      await db().fulfillmentCommitment.deleteMany({ where: { fulfillerId: lo } });
       await db().fulfiller.deleteMany({ where: { personId: lo } });
     }
   });

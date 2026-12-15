@@ -3,8 +3,9 @@
 // The RSVP toggle for events, in the shape of lib/platform/kudos-actions.ts: (previous state, FormData), a FormState out.
 // The person acting is always the signed-in viewer, and a banned viewer never reaches this (the session refuses them). The
 // write itself is one EventRsvp row at most per person and event (the unique pair in the schema), so a second press flips
-// the first; the window rules (not ended, not stopped) are checked inside the write, so a stale page cannot push a
-// late RSVP in. Revalidates every Community page that shows the live count: This Era (its next event), the Events list and the
+// the first. The window rules (not ended, not stopped) are checked on the server just before the write (toggleRsvp in
+// community-data.ts), so a stale page cannot push a late RSVP in; the check and the write are not one transaction, so an event that
+// stops in the same instant can still take one. Revalidates every Community page that shows the live count: This Era (its next event), the Events list and the
 // event's own page.
 import { revalidatePath } from "next/cache";
 import type { FormState } from "./actions";

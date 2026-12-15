@@ -5,7 +5,7 @@
 //   getSlackWeb(client, log) -> SlackWeb, one shared instance per client so every module shares the limiter.
 //     Every call goes through a 1 message per second limiter per channel and retries rate limits up to 3 times.
 //     Failures come back as { ok: false, code, final } (see pure.ts), never as thrown errors.
-import { App, LogLevel } from "@slack/bolt";
+import { App, LogLevel, type AppOptions } from "@slack/bolt";
 import type { Config, Logger } from "../types";
 import type { SafeText } from "./egress";
 import { createRateLimiter, createSeenSet, describeSlackError, retryDelayMs, toFailure, type Failure } from "./pure";
@@ -272,14 +272,25 @@ export function getSlackWeb(client: SlackClient, log: Logger): SlackWeb {
   return web;
 }
 
-export function createSlackApp(config: Config, opts: { log: Logger; customRoutes?: CustomRoutes }): App {
-  const app = new App({
+// The Slack client's defaults are no timeout and ten retries over about thirty minutes: a stuck call could stall the outbox poller
+// with no log line, and a retried post after a network error could reach Slack twice. Here a call gives up after ten seconds, the
+// client retries nothing itself, and a rate limit is raised as an error so createCall waits out Retry-After and tries again.
+export const SLACK_CLIENT_OPTIONS = { timeout: 10_000, retryConfig: { retries: 0 }, rejectRateLimitedCalls: true } as const;
+
+// The options the Bolt app is built with. Separate so a test can check them without constructing an app, which calls Slack.
+export function slackAppOptions(config: Config, opts: { customRoutes?: CustomRoutes } = {}): AppOptions {
+  return {
+    clientOptions: { ...SLACK_CLIENT_OPTIONS, retryConfig: { ...SLACK_CLIENT_OPTIONS.retryConfig } },
     token: config.slackBotToken,
     signingSecret: config.slackSigningSecret,
     endpoints: "/slack/events",
     customRoutes: opts.customRoutes,
     logLevel: LogLevel.ERROR,
-  });
+  };
+}
+
+export function createSlackApp(config: Config, opts: { log: Logger; customRoutes?: CustomRoutes }): App {
+  const app = new App(slackAppOptions(config, opts));
 
   // Slack retries an event it thinks was lost; the retry keeps the same event_id, so one copy is enough.
   const seen = createSeenSet(1000);

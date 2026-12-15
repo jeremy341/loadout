@@ -311,17 +311,26 @@ describe("createSiteClient: community facts (W2.1)", () => {
 describe("createSiteClient: memory, tone notes and summaries (W2.2, W2.4, W2.6)", () => {
   const memoryFact = { id: "m1", text: "Builds synths.", sourceTs: "1700000000.000100", createdAt: "2026-12-07T10:00:00.000Z", updatedAt: "2026-12-07T10:00:00.000Z" };
 
-  test("reads one person's memory with the viewer and the reason as query fields", async () => {
+  // The reason is free text that can name the person under review, so it goes in the body, never in a URL a proxy could log.
+  test("reads one person's memory with the viewer and the reason in a POST body", async () => {
     const { site, seen } = client([{ status: 200, body: { optedIn: true, facts: [memoryFact] } }]);
-    expect(await site.memory("U0000000004", ADMIN, "review")).toEqual({ optedIn: true, facts: [memoryFact] });
-    expect(seen[0]?.method).toBe("GET");
-    expect(seen[0]?.url).toBe(`${BASE}/memory?slackId=U0000000004&viewerSlackId=${ADMIN}&reason=review`);
+    expect(await site.memory("U0000000004", ADMIN, "review of a report")).toEqual({ optedIn: true, facts: [memoryFact] });
+    expect(seen[0]?.method).toBe("POST");
+    expect(seen[0]?.url).toBe(`${BASE}/memory`);
+    expect(seen[0]?.body).toEqual({ slackId: "U0000000004", viewerSlackId: ADMIN, reason: "review of a report" });
   });
 
-  test("a read by the person has no reason in the query", async () => {
+  test("a read by the person sends no reason", async () => {
     const { site, seen } = client([{ status: 200, body: { optedIn: false, facts: [] } }]);
     expect(await site.memory("U0000000004", "U0000000004")).toEqual({ optedIn: false, facts: [] });
-    expect(seen[0]?.url).toBe(`${BASE}/memory?slackId=U0000000004&viewerSlackId=U0000000004`);
+    expect(seen[0]?.url).toBe(`${BASE}/memory`);
+    expect(seen[0]?.body).toEqual({ slackId: "U0000000004", viewerSlackId: "U0000000004" });
+  });
+
+  test("a memory read is retried once on a 5xx, like the GET it replaces", async () => {
+    const { site, seen } = client([{ status: 503 }, { status: 200, body: { optedIn: false, facts: [] } }]);
+    expect(await site.memory("U0000000004", "U0000000004")).toEqual({ optedIn: false, facts: [] });
+    expect(seen).toHaveLength(2);
   });
 
   test("a memory answer with a wrong shape is a bad_response", async () => {

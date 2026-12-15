@@ -9,7 +9,6 @@
 //   claimShip / pickUpShip       ship
 //   releaseClaim                 ship
 //   heartbeat                    ship, awayMinutes (5 or more releases the claim)
-//   recordTriage                 retired: refuses every call (the human fraud triage is gone; Robert's score decides)
 //   decideJournal                ship, journalId (or journalSeq), action (approve-all | partial | clarify | reject), keptMinutes or hours, reason
 //   reviewVerdict                ship, verdict (approved | needs_changes | ban), note, reasonCode, auditNote, repoOpened ...
 //   placeHold / releaseHold      ship, reason
@@ -366,15 +365,6 @@ export async function heartbeat(_prev: FormState, formData: FormData): Promise<F
     refresh(ship);
     return { status: "saved", message: "Saved." };
   });
-}
-
-// ---- Fraud triage (retired) ----
-
-// The human fraud triage and its second-pass gate are gone (plans/proposals/platform-parity-pixl.md, step 2.3). Robert's score is the
-// fraud signal. This export stays so the reviewer dashboard's import still compiles; it refuses every call and writes nothing.
-export async function recordTriage(_prev: FormState, _formData: FormData): Promise<FormState> {
-  await context();
-  return error("The fraud triage has been removed. Robert's fraud score now decides whether a parked ship moves on.");
 }
 
 // ---- Journal decisions ----

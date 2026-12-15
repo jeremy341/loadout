@@ -32,3 +32,23 @@ describe("tools replies go through the slash reply and are escaped", () => {
     expect(sent[0]?.text).toContain("&lt;time&gt;");
   });
 });
+
+// Reminders, countdowns and polls share one limit of 10 uses a minute per person, like the other /loadout-* commands. A poll is a
+// public post with reactions, so without it one person could flood a channel.
+describe("tools commands are rate limited per person", () => {
+  test("the eleventh tools command in a minute is refused, whichever command it is, and another person is not affected", async () => {
+    const app = fakeApp();
+    await tools.register(app, fakeCtx());
+    const call = async (name: string, user = MEMBER_ID) => {
+      const sent: { text: string }[] = [];
+      await app.commands.get(name)!({ ack: async () => undefined, command: { text: "", user_id: user, channel_id: "C0000000003" }, respond: async (m: { text: string }) => { sent.push(m); } });
+      return sent[0]?.text ?? "";
+    };
+    for (let i = 0; i < 4; i += 1) expect(await call("/loadout-remind")).toContain("Use:");
+    for (let i = 0; i < 3; i += 1) expect(await call("/loadout-countdown")).toContain("&lt;time&gt;");
+    for (let i = 0; i < 3; i += 1) expect(await call("/loadout-poll")).not.toContain("Too many");
+    expect(await call("/loadout-poll")).toBe("Too many commands in a minute. Wait a moment and try again.");
+    expect(await call("/loadout-remind")).toBe("Too many commands in a minute. Wait a moment and try again.");
+    expect(await call("/loadout-remind", "U0000000099")).toContain("Use:");
+  });
+});

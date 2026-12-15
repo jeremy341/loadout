@@ -6,7 +6,8 @@ import { escapeText, type SafeText } from "../../slack/egress";
 import type { BotModule, Ctx } from "../../types";
 import type { EmojiNames } from "../desk/resolve-slack";
 import { ordersReply, parseOrdersCommand } from "./orders";
-import { createOutboxPoller } from "./outbox";
+import { createOutboxPoller, OUTBOX_DRAIN_MS } from "./outbox";
+import { onShutdown } from "../../shutdown";
 
 type DmEvent = { channel: string; channel_type?: string; subtype?: string; bot_id?: string; user?: string; text?: string };
 type PersonDm = DmEvent & { user: string };
@@ -38,6 +39,7 @@ export function createNoticesModule(options: { emoji: EmojiNames }): BotModule {
         clearTimer: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
       });
       poller.start();
+      onShutdown(() => poller.drain(OUTBOX_DRAIN_MS));
 
       app.event("message", async ({ event }) => {
         const e = event as unknown as DmEvent;

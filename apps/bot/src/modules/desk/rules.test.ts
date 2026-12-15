@@ -26,6 +26,15 @@ describe("eligible", () => {
     expect(eligible({ ts: "1.1", text: "a real question" })).toBe(false); // no user
   });
 
+  test("a question with a file attached counts; other subtypes still do not", () => {
+    expect(eligible({ ...human, text: "Why does my board not boot?", subtype: "file_share" })).toBe(true);
+    expect(eligible({ ...human, text: "", subtype: "file_share" })).toBe(false); // a file with no words is not a question
+    expect(eligible({ ...human, text: "a real question", subtype: "bot_message" })).toBe(false);
+    expect(eligible({ ...human, text: "a real question", subtype: "channel_join" })).toBe(false);
+    // "Also send to channel" is a thread reply, so it is never a new question.
+    expect(eligible({ ...human, text: "a real question", subtype: "thread_broadcast", thread_ts: "1700000000.000001" })).toBe(false);
+  });
+
   test("a thread parent that is the message itself is still top level", () => {
     expect(eligible({ ...human, text: "a real question", thread_ts: human.ts })).toBe(true);
   });

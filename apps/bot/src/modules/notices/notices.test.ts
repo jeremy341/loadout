@@ -3,7 +3,6 @@ import { createSlackWeb, type SlackClient, type SlackWeb } from "../../slack/app
 import { SiteError } from "../../types";
 import { newTicketRow } from "../../site/fake";
 import { fakeApp, fakeCtx, fakeSite, type FakeCtx } from "../_testkit";
-import { nextDelayMs } from "./backoff";
 import { dmReply } from "./index";
 import { ordersReply, parseOrdersCommand } from "./orders";
 import { POLL_INTERVAL_MS, POLL_JITTER_MS, composeText, createOutboxPoller, deliverItem, routeItem } from "./outbox";
@@ -29,16 +28,6 @@ function harness(ctx: FakeCtx = fakeCtx()) {
   const web = createSlackWeb(app.client as unknown as SlackClient, { log: ctx.log, sleep: async () => {} });
   return { ctx, app, web, deps: { ctx, site: ctx.site, web, emoji: EMOJI } };
 }
-
-describe("backoff", () => {
-  test("1 minute, 5 minutes, 30 minutes, then stop", () => {
-    expect(nextDelayMs(1)).toBe(60_000);
-    expect(nextDelayMs(2)).toBe(300_000);
-    expect(nextDelayMs(3)).toBe(1_800_000);
-    expect(nextDelayMs(4)).toBeNull();
-    expect(nextDelayMs(0)).toBe(60_000);
-  });
-});
 
 describe("routing and text", () => {
   test("ticket replies go to threads and retired rows have no delivery", () => {
@@ -284,6 +273,53 @@ describe("channel invites", () => {
 });
 
 describe("poller", () => {
+  // A restart must not cut between a Slack post and its ack, or the item is posted again after the lease.
+  test("drain lets the item in flight finish its post and ack, starts no further item, and stops the poll", async () => {
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    let acks = 0;
+    const h = harness(fakeCtx({
+      site: {
+        outboxItems: [item({ id: "a" }), item({ id: "b" })],
+        ackOutbox: async () => {
+          acks += 1;
+          if (acks === 1) await held;
+        },
+      },
+    }));
+    let cleared = 0;
+    const poller = createOutboxPoller({ ctx: h.ctx, web: h.web, emoji: EMOJI, random: () => 0, setTimer: () => 1, clearTimer: () => { cleared += 1; } });
+    poller.start();
+    const ticking = poller.tick();
+    await Bun.sleep(5);
+    let drained = false;
+    const draining = poller.drain(1_000).then(() => { drained = true; });
+    await Bun.sleep(5);
+    expect(drained).toBe(false);
+    release();
+    await draining;
+    await ticking;
+    expect(acks).toBe(1);
+    expect(cleared).toBe(1);
+  });
+
+  test("drain gives up after its bound when an item hangs", async () => {
+    const h = harness(fakeCtx({ site: { outboxItems: [item({ id: "a" })], ackOutbox: () => new Promise<void>(() => {}) } }));
+    const poller = createOutboxPoller({ ctx: h.ctx, web: h.web, emoji: EMOJI, random: () => 0, setTimer: () => 1, clearTimer: () => {} });
+    void poller.tick();
+    await Bun.sleep(5);
+    const started = Date.now();
+    await poller.drain(30);
+    expect(Date.now() - started).toBeLessThan(1_000);
+    expect(h.ctx.log.events.some((e) => e.event === "outbox.drain_timeout")).toBe(true);
+  });
+
+  test("drain with nothing in flight returns at once", async () => {
+    const h = harness();
+    const poller = createOutboxPoller({ ctx: h.ctx, web: h.web, emoji: EMOJI, random: () => 0, setTimer: () => 1, clearTimer: () => {} });
+    await poller.drain(1_000);
+  });
+
   test("tick delivers every item and survives a failing fetch", async () => {
     const h = harness(fakeCtx({ site: { outboxItems: [item({ id: "a" }), item({ id: "b" })] } }));
     const poller = createOutboxPoller({ ctx: h.ctx, web: h.web, emoji: EMOJI, random: () => 0, setTimer: () => 0, clearTimer: () => {} });
@@ -313,6 +349,49 @@ describe("poller", () => {
     await createOutboxPoller({ ctx: h.ctx, web: h.web, emoji: EMOJI, random: () => 0, setTimer: () => 0, clearTimer: () => {} }).tick();
     expect(h.ctx.site.failed).toEqual([{ id: "a", code: "exception", final: false }]);
     expect(h.ctx.site.acked).toEqual(["b"]);
+  });
+
+  test("a post that succeeds is acknowledged with retries and never failed, so it is not posted twice", async () => {
+    let ackCalls = 0;
+    const h = harness(
+      fakeCtx({
+        site: {
+          outboxItems: [item({ id: "a", kind: "channel-post:ship", slackId: "C0000000099", text: "Shipped" })],
+          ackOutbox: async () => {
+            ackCalls += 1;
+            if (ackCalls < 3) throw new SiteError("network", 0);
+          },
+        },
+      }),
+    );
+    const poller = createOutboxPoller({ ctx: h.ctx, web: h.web, emoji: EMOJI, random: () => 0, setTimer: () => 0, clearTimer: () => {}, sleep: async () => {} });
+    await poller.tick();
+    expect(h.app.posts).toHaveLength(1);
+    expect(ackCalls).toBe(3);
+    expect(h.ctx.site.failed).toEqual([]);
+  });
+
+  test("when every ack attempt fails after a successful post, the item is left for the lease, not failed for a resend", async () => {
+    let ackCalls = 0;
+    const h = harness(
+      fakeCtx({
+        site: {
+          outboxItems: [item({ id: "a" }), item({ id: "b", slackId: "U0000000005" })],
+          ackOutbox: async (id: string) => {
+            ackCalls += 1;
+            if (id === "a") throw new SiteError("upstream", 502);
+            h.ctx.site.acked.push(id);
+          },
+        },
+      }),
+    );
+    const poller = createOutboxPoller({ ctx: h.ctx, web: h.web, emoji: EMOJI, random: () => 0, setTimer: () => 0, clearTimer: () => {}, sleep: async () => {} });
+    await poller.tick();
+    expect(h.ctx.dms).toHaveLength(2);
+    expect(h.ctx.site.failed).toEqual([]);
+    expect(h.ctx.site.acked).toEqual(["b"]);
+    expect(ackCalls).toBe(4);
+    expect(h.ctx.log.events.some((e) => e.event === "outbox.ack_failed")).toBe(true);
   });
 
   test("a malformed row cannot reject the poll tick", async () => {

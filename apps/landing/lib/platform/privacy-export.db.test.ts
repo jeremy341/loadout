@@ -102,6 +102,8 @@ describe.skipIf(!process.env.DATABASE_URL)("personal data export records", () =>
     if (personId) {
       await db().ticket.deleteMany({ where: { authorPersonId: personId } });
       await db().guidelinesAck.deleteMany({ where: { personId } });
+      // Accounting rows block a person delete, so they go first.
+      await db().requisitionUse.deleteMany({ where: { personId } });
       await db().auditEvent.deleteMany({ where: { actorId: personId } });
       await db().person.deleteMany({ where: { id: { in: [personId, otherPersonId] } } });
     }

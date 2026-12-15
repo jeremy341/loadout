@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { fakeApp, fakeCtx } from "./modules/_testkit";
-import { moduleKey, registerDesk, registerOptional, type StartupTarget } from "./startup";
+import { errorName, moduleKey, registerDesk, registerOptional, shutdownSteps, type StartupTarget } from "./startup";
 
 function target(helpChannelId = ""): StartupTarget {
   const ctx = fakeCtx({ config: { helpChannelId } });
@@ -8,6 +8,16 @@ function target(helpChannelId = ""): StartupTarget {
 }
 
 describe("startup", () => {
+  // Bun's failed dynamic import is a ResolveMessage, not an Error: the log should still say which failure it was.
+  test("a startup error is named by its name, or by the code or name of a value that is not an Error", () => {
+    expect(errorName(new TypeError("boom"))).toBe("TypeError");
+    expect(errorName({ code: "ERR_MODULE_NOT_FOUND", message: "Cannot find module './x' from 'index.ts'" })).toBe("ERR_MODULE_NOT_FOUND");
+    expect(errorName({ name: "ResolveMessage" })).toBe("ResolveMessage");
+    expect(errorName({ code: "contains spaces and a path /home/me" })).toBe("unknown");
+    expect(errorName("a plain string")).toBe("unknown");
+    expect(errorName(null)).toBe("unknown");
+  });
+
   test("a module is keyed by its folder", () => {
     expect(moduleKey("./modules/tools/index.ts")).toBe("tools");
   });
@@ -29,5 +39,18 @@ describe("startup", () => {
     expect(await registerOptional(t, path, async () => null)).toEqual([]);
     expect(await registerOptional(t, path, async () => ({}) as never)).toEqual([]);
     expect(await registerOptional(t, path, async () => { throw new Error("broken import"); })).toEqual([]);
+  });
+});
+
+describe("shutdown", () => {
+  test("the drain hooks run before the app stops, and a failing hook does not stop the shutdown", async () => {
+    const order: string[] = [];
+    const ctx = fakeCtx();
+    await shutdownSteps({ stop: async () => { order.push("stop"); } }, ctx.log, [
+      async () => { order.push("drain-outbox"); },
+      async () => { throw new Error("boom"); },
+    ]);
+    expect(order).toEqual(["drain-outbox", "stop"]);
+    expect(ctx.log.events.some((e) => e.event === "shutdown_hook_failed")).toBe(true);
   });
 });

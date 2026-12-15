@@ -514,19 +514,4 @@ describe("verdict routing, parking and reviewer pay (plans step 2.1, 2.3, 2.7)",
     expect(refused.status).toBe("error");
     expect(payouts()).toEqual([]);
   });
-
-  it("the retired triage action refuses every call and writes nothing", async () => {
-    ship = makeShip({ status: "second-pass", facts: { status: "second-pass", claimedBy: "rev" } });
-    const result = await A.recordTriage(IDLE, form({ decision: "not-fraud", note: "Looks fine." }));
-    expect(result).toMatchObject({ status: "error" });
-    expect(calls.filter((entry) => entry.name.startsWith("project."))).toEqual([]);
-  });
-
-  it("requires reviewer access before refusing the retired triage action", async () => {
-    const denied = new Error("Reviewer access required.");
-    requireAccess.mockImplementationOnce(async () => { throw denied; });
-
-    await expect(A.recordTriage(IDLE, form({}))).rejects.toBe(denied);
-    expect(calls.filter((entry) => entry.name.startsWith("project."))).toEqual([]);
-  });
 });

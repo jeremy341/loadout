@@ -18,7 +18,7 @@ bun run start               # starts the bot on PORT (default 3000)
 
 Startup fails fast and prints one line per problem if the environment is wrong.
 
-Set `BOT_FAKE_SITE=1` to run against the in-memory site instead of the real one (local testing only).
+Set `BOT_FAKE_SITE=1` to run against the in-memory site instead of the real one (local testing only; `SITE_BASE_URL` must then point at this machine).
 
 Routes: `POST /slack/events` (Slack events, interactivity and commands) and `GET /health` (returns `{"ok":true}`).
 Point Slack's request URLs at `https://<host>/slack/events`.
@@ -50,7 +50,7 @@ Point Slack's request URLs at `https://<host>/slack/events`.
 | `SUMMARY_CHANNEL_IDS` | no | empty (off) | Comma list of channel ids (`C...` or `G...`) where `<NAME>:compact` posts today so far in a thread and `<NAME>:yesterday` posts yesterday's summary, and where each previous day is stored at 00:05 Berlin time (see Daily channel summary). Needs `ANTHROPIC_API_KEY`. Never the help channel. |
 | `AVATAR_CHANNEL_IDS` | no | empty (off) | Comma list of channel ids (`C...` or `G...`) where `/loadout-pixelavatar` may post a pixel-art copy of the requester's own avatar (see Pixel avatar). Needs the `files:write` scope and no API key. Never the help channel. |
 | `SILENCED_CHANNEL_IDS` | no | empty (off) | Comma list of channel ids (`C...` or `G...`) where the bot starts no reply of its own (see Silenced and review channels). Never the help, training or avatar channel: startup refuses an overlap. |
-| `REVIEW_CHANNEL_ID` | no | empty (off) | Review invite destination. Recaps and summaries are quiet here, . Never the help, training or avatar channel: startup refuses an overlap. |
+| `REVIEW_CHANNEL_ID` | no | empty (off) | Review invite destination. Recaps and summaries are quiet here. Never the help, training or avatar channel: startup refuses an overlap. |
 | `INVITE_MAIN_CHANNEL_ID` | no | empty (off) | One channel id that `channel-invite:main` items invite a person to (see Platform outbox). Needs the invite scopes below. |
 | `STYLE_TRAINING_CHANNEL_ID` | no | empty (off) | One channel id (`C...` or `G...`) where admins train the community's style notes (see Style training). Needs `ANTHROPIC_API_KEY`. Never the help channel. |
 | `DELETE_REACTION_EMOJI` | no | empty (off) | Slack emoji name. A helper who adds it to a bot message outside the help channel deletes that message. |
@@ -59,7 +59,7 @@ Point Slack's request URLs at `https://<host>/slack/events`.
 | `LOG_CHANNEL_ID` | no | empty (off) | Staff channel that gets one line per ship announcement. The bot tries to join it at startup; a private channel needs the bot invited. |
 | `PORT` | no | `3000` | HTTP port. |
 | `LOG_LEVEL` | no | `info` | `debug`, `info`, `warn` or `error`. |
-| `BOT_FAKE_SITE` | no | `0` | `1` uses the in-memory site. Local testing only. |
+| `BOT_FAKE_SITE` | no | `0` | `1` uses the in-memory site. Local testing only: startup refuses it unless `SITE_BASE_URL` is `localhost`, `127.0.0.1` or `[::1]`. |
 
 Logs are one JSON object per line. They never contain tokens, keys, passwords or message text, and ids are shortened.
 
@@ -187,10 +187,12 @@ Deploy the bot before turning on any platform switch that uses it (`LOADOUT_TICK
 - `src/modules/recap/` is the channel recap: the trigger and window, the history read, neutral labels, the prompt and the one model call.
 - `src/modules/summary/` is the daily channel summary (W2.6): the triggers and Berlin day windows (`command.ts`), its own paged read (`reader.ts`), the parts and merge (`chunks.ts`, `prompt.ts`, `run.ts`), the daily run (`daily.ts`), the replies and the Bolt wiring (`index.ts`).
 - `src/index.ts` builds everything and registers the modules in order; `src/startup.ts` holds the registration, warning and shutdown steps.
+  On SIGINT or SIGTERM the outbox lets the item in flight finish its post and ack (at most 4 seconds, `OUTBOX_DRAIN_MS`) before the app
+  stops, so a restart does not post it twice. A process manager's kill timeout must be longer than that.
 - `scripts/smoke.ts` drives the desk and model gate against fakes.
 
-Optional modules (`commands`, `program`, `advisor`, `tools`, `notices`, `orphan`, `recap`, `style`, `memory`, `reactdelete`, `welcome`, `summary`) are loaded only when their
-`index.ts` exists. Each exports `register(app, ctx)`.
+Optional modules (`commands`, `program`, `advisor`, `tools`, `notices`, `orphan`, `recap`, `style`, `memory`, `reactdelete`, `welcome`, `summary`) are loaded at
+startup. Each exports `register(app, ctx)`; one that fails to load is logged as `module_load_failed` and skipped.
 
 Slash commands are listed in one catalog, `src/modules/commands/catalog.ts`. A module adds its commands with
 `commandCatalog.add(...)` while it registers, and `/loadout-help` reads the catalog when it runs. Slack's import screen has refused

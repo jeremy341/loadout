@@ -1,5 +1,5 @@
 // Entry point. Loads and validates config, builds the Slack app and the site client (the in-memory fake when
-// BOT_FAKE_SITE=1), builds Ctx, registers the modules in order (desk, then the optional modules whose folders exist),
+// BOT_FAKE_SITE=1, local only), builds Ctx, registers the modules in order (desk, then the optional modules),
 // starts the HTTP server and shuts down cleanly on SIGINT or SIGTERM.
 // Builds ctx.ai (the one model gate, disabled without a key) and the bot's two ids for ctx.botUserId and ctx.botId.
 // Routes: POST /slack/events (Bolt), GET /health -> {"ok":true}.
@@ -16,7 +16,8 @@ import type { Ctx, Logger, SiteClient, Stats } from "./types";
 import { errorName, installShutdown, registerDesk, registerOptional, type OptionalModule, type StartupTarget } from "./startup";
 import { buildProductionServices, createProductionModelGate } from "./wiring";
 
-// Optional modules. Each folder default-exports a BotModule (or exports register(app, ctx)). A missing folder is skipped; any other import error stops startup.
+// Optional modules. Each folder default-exports a BotModule (or exports register(app, ctx)). A module that fails to import or register
+// is logged as module_load_failed and skipped; the others still start.
 const OPTIONAL_MODULES = [
   "./modules/commands/index.ts",
   "./modules/program/index.ts",
@@ -32,24 +33,13 @@ const OPTIONAL_MODULES = [
   "./modules/welcome/index.ts",
 ] as const;
 
-async function loadOptional(path: string): Promise<OptionalModule | null> {
-  try {
-    // A variable path on purpose: the folders may not exist yet, and tsc must not need them to.
-    const loaded = (await import(path)) as { default?: OptionalModule } & Partial<OptionalModule>;
-    // Modules default-export a BotModule; a named register export is accepted too.
-    return (loaded.default ?? (loaded as OptionalModule)) as OptionalModule;
-  } catch (err) {
-    if (isMissingModule(err, path)) return null;
-    throw err;
-  }
-}
-
-// Only "this exact file is missing" counts as missing. A broken import inside an existing module still fails.
-function isMissingModule(err: unknown, path: string): boolean {
-  if (!(err instanceof Error)) return false;
-  const missing = ("code" in err && err.code === "ERR_MODULE_NOT_FOUND") || /Cannot find (module|package)|Module not found/.test(err.message);
-  const target = path.replace(/^\.\//, "").replace(/\.ts$/, "");
-  return missing && err.message.includes(target);
+// A failed import (a missing folder included) is thrown to registerOptional, which logs module_load_failed with the error's code
+// and carries on with the other modules.
+async function loadOptional(path: string): Promise<OptionalModule> {
+  // A variable path on purpose, so tsc does not need every module folder.
+  const loaded = (await import(path)) as { default?: OptionalModule } & Partial<OptionalModule>;
+  // Modules default-export a BotModule; a named register export is accepted too.
+  return (loaded.default ?? (loaded as OptionalModule)) as OptionalModule;
 }
 
 // Every model call goes through this gate. Without the API key it refuses every call.
@@ -118,7 +108,7 @@ async function registerAll(target: StartupTarget): Promise<string[]> {
 async function main(): Promise<void> {
   const config = loadConfigOrExit();
   const log = createLogger(config.logLevel);
-  const fakeSite = process.env.BOT_FAKE_SITE === "1";
+  const fakeSite = config.fakeSite;
   const site = fakeSite ? createFakeSite() : createSiteClient({ baseUrl: config.siteBaseUrl, serviceKey: config.serviceKey });
 
   const { app, ctx } = await buildContext({ config, log, site });

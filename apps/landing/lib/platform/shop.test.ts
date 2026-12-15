@@ -79,7 +79,7 @@ describe("production shop progress", () => {
 });
 
 describe("pricing rules", () => {
-  // The USD working prices behind the Apple entries (the values this test checks against; see the owner's open question on working prices).
+  // The USD working prices behind the Apple entries, which the Ore prices below are checked against.
   test("Apple computers carry the Apple factor on top of 10 Ore = $4.35, rounded to 5", () => {
     expect(APPLE_PRICE_FACTOR).toBe(1.25);
     const usd = { "mac-mini": 899, "macbook-air": 1299, "macbook-neo": 699, "mac-grant": 50 };

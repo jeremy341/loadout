@@ -10,7 +10,7 @@ Got a tool you wish existed, a server you want to run, or a board you want to bu
 
 ## Who it's for {#program}
 
-LOADOUT is a You Ship, We Ship program for high-school students aged **13 to 18**. You can come with friends or build on your own, and your first project doesn't have to be huge. A useful command-line tool is a perfectly good place to start.
+LOADOUT is a You Ship, We Ship program for high-school students aged **13 to 18**. You sign in with Hack Club Auth, and your account has to be verified there. LOADOUT doesn't ask for your birthday. You can come with friends or build on your own, and your first project doesn't have to be huge. A useful command-line tool is a perfectly good place to start.
 
 The four tracks are **Tools, Systems, Compute and Hardware**. They're broad enough for a debugger, a database component, a renderer or a sensor board, but the important part is the work you do yourself. If you're building an app, tell us about the interesting engineering inside it. [What can I build?](/docs/projects) is a question which will help you work out whether your idea fits.
 

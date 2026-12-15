@@ -6,35 +6,38 @@ order: 175
 status: draft
 ---
 
-LOADOUT is for people aged 13 to 18, so you stay in control of your data. Everything below is in **Settings**, under **Privacy and data**. The full privacy notice and how long we keep different records are still being finalized, so this page covers what these controls do. LOADOUT hasn't opened to participants, so no real account has been deleted yet.
+Everything on this page is in **Settings**, under **Privacy and data**. LOADOUT hasn't opened to participants, so no real account has been deleted yet. [owner: confirm] The full privacy notice and retention periods are still being finalised, so this page covers what the controls do.
 
 ## Public stats {#stats}
 
-Your handle and your approved hours can appear on public stats and the [leaderboard](/docs/community#leaderboard), but only if you turn it on. It starts **off**. When it's on, people see your handle and your hours and nothing else. Switch it off and it takes effect straight away.
+Your handle and your hours can appear on the [leaderboard](/docs/community#leaderboard) and in public stats, but only if you turn that on. It starts **off**. When it's on, people see your handle and your hours and nothing else. Turning it off takes effect straight away. [owner: confirm] the leaderboard counts synced tracker hours, not approved hours.
 
 ## Download your data {#export}
 
-“Download my data” gives you everything LOADOUT holds about you in one JSON file. You can download it twice a day.
+“Download my data” gives you everything LOADOUT holds about you in one JSON file. You can download it up to twice a day. The file leaves out reviewer notes, staff-only fields, and key or session secrets.
 
 ## Delete your account {#delete}
 
-You can ask to delete your account at any time. Type your handle to confirm.
+You can ask to delete your account at any time. Type your handle to confirm, or your email address if you haven't chosen a handle.
 
-1. **A waiting period starts.** The waiting period is 14 days. Settings shows the date your account will be deleted. Until then nothing is removed, so you can change your mind and cancel.
+1. **A waiting period starts.** It lasts 14 days. Settings shows the date your account will be deleted. Until then nothing is removed, and you can cancel.
 2. **Your API keys stop working straight away.** See [API keys](/docs/api).
-3. **When the date arrives,** your account is deleted. Deleted data can't be brought back.
+3. **On that date, deletion runs.** A scheduled job carries it out, and the team switches that job on. Until it's on, a request waits and nothing is removed. Deleted data can't be brought back.
 
 ### What is removed {#removed}
 
-Your projects, journal entries and photos, comments, kudos, ideas and votes, bookmarks, wishlist, follows, notifications, sessions, API keys, Toolbelt uses and any linked tracker data. If your approved hours were on a project someone else owns, those hours stop counting toward that project.
+Your projects, journal entries and photos, comments, kudos, ideas and votes, bookmarks, wishlist, follows and blocks, notifications, sessions, API keys, Toolbelt uses, event RSVPs, poll votes, referrals, collaborator links, and any linked tracker data such as synced Hackatime time.
+
+If your approved hours were on a project someone else owns, those hours stop counting toward that project. Pending Ore you were due from that project is reversed.
 
 ### What is kept, without your name {#kept}
 
-Some records have to stay so the program's books and safety records add up:
+Some records have to stay so the program's books and safety records add up. Your name and links to you are removed from them:
 
-- Your Ore ledger and your shop orders, with your name and links to your projects removed.
+- Your Ore ledger and your shop orders.
+- Custom Orders, support tickets and reviewer payouts.
 - Moderation records such as reports, bans and the audit log.
-- A blank account shell that can't sign in, so those records still make sense.
+- A blank account record that can't sign in, so those records still make sense.
 
 A Hackatime connection isn't live yet. When it is, deleting your account will remove the tokens we hold for it.
 

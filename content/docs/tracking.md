@@ -18,9 +18,9 @@ Keep those records as you build. If you leave them until shipping day, you'll ha
 | Journal | What you tried, changed and decided during that time. |
 | Approved work | The eligible contribution the evidence supports. |
 
-These figures can differ. If a session is unclear, we may ask about it or approve only the part we can verify. Hackatime is required for software projects; Lapse is required for Hardware projects. The Hackatime connection to LOADOUT is not live yet, and neither is a Lapse account link. For Hardware you already paste a Lapse recording link into a [journal entry](/docs/journal#lapse). The setup section below explains the planned steps.
+These figures can differ. If a session is unclear, we may ask about it or approve only the part we can verify. Software projects need Hackatime, and the ship check shows it as waiting until the connection is live. Hardware projects need a Lapse recording, and the ship check blocks a Hardware ship without one. The Hackatime connection to LOADOUT is not live yet, and neither is a Lapse account link. For Hardware you already paste a Lapse recording link into a [journal entry](/docs/journal#lapse). The setup section below explains the planned steps.
 
-Each builder must add a journal entry for every eight hours of development on each project; [Your project journal](/docs/journal) has the other entry rules. Hardware ships also require a bill of materials. Project pages and journals are public by default; Lapse recordings are visible only to reviewers.
+A journal entry covers up to 8 hours, so a project needs one entry for every 8 hours logged. [Your project journal](/docs/journal) has the other entry rules. Hardware ships also need a bill of materials, though the ship check doesn't block on it yet. Project pages are public, drafts included. Only a banned project is hidden. Lapse links are shown to reviewers, not on public pages.
 
 ## Setting up your trackers {#setup}
 
@@ -34,7 +34,7 @@ Keep using that project name as you build. Moving a folder or changing editor se
 
 ### Lapse for hardware {#lapse}
 
-For Hardware work such as soldering, assembly, printing and testing, record sessions with Lapse. Begin and end the recording with the work you're claiming, keep the project name consistent with your journal, and remember that Lapse recordings are visible only to reviewers.
+For Hardware work such as soldering, assembly, printing and testing, record sessions with Lapse. Begin and end the recording with the work you're claiming, keep the project name consistent with your journal, and remember that reviewers see your Lapse recordings, and other builders don't.
 
 The footage and entry should explain the same session. For example, photos of an assembled board can accompany the entry about soldering and testing it; they won't explain unrelated coding hours.
 
@@ -42,7 +42,7 @@ The footage and entry should explain the same session. For example, photos of an
 
 Whichever tracker you use, check it after a session. Does the project name look right, and does the record match what you were doing? If something is missing, make a note of the gap. We can look at what happened with you, but we need an honest record to do that.
 
-When the Hackatime connection opens, you'll choose which Hackatime projects belong to each LOADOUT project, and you can unlink at any time to remove the copy LOADOUT holds. Synced time is checked before it counts: a day counts at most 16 hours, time from two Hackatime projects mapped to one LOADOUT project on the same day is counted once, and reviewers see days that look unusual. Final setup instructions will follow once the integrations and eligible-time rules are ready.
+When the Hackatime connection opens, you'll choose which Hackatime projects belong to each LOADOUT project, and you can unlink at any time to remove the copy LOADOUT holds. Synced time is checked before it counts. A day counts at most 16 hours. If two Hackatime projects map to one LOADOUT project on the same day, only the larger of the two counts for that day. Reviewers see days that look unusual. Final setup instructions will follow once the integrations and eligible-time rules are ready.
 
 ## What a useful journal says
 
@@ -62,7 +62,7 @@ Match the evidence to the claim. For a benchmark, include inputs and conditions;
 
 Count each stretch of work once. If a session covered two tasks, split its time between them instead of assigning the full session to both.
 
-Team members record their own contributions. When you ship an update, include the new hours since the earlier ship; work already approved and paid doesn't earn again.
+A team's hours follow the journal entries each person has approved. See [Teams & credit](/docs/teams). When you ship an update, include the new hours since the earlier ship. Work already approved and paid doesn't earn again.
 
 ## What if I'm missing a record? {#when-evidence-has-gaps}
 

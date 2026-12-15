@@ -1,4 +1,4 @@
-/* The order rail (brief .ulpi/design/order-ore-cart.md): a mine track seen from the side, the ore cart standing on it and the
+/* The order rail (brief .ulpi/design/shop-and-money.md): a mine track seen from the side, the ore cart standing on it and the
    stages in words under four equal places. The drawing is made of the pixel sprites in public/loadout/sprites/, and --rail-px
    is the size of one art pixel: 2px in the list, 4px on the order page, at every reading size. Only the words scale. */
 .pf .ol-rail {

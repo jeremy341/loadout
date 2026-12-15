@@ -89,7 +89,7 @@ function writeStorage(draft: WizardDraft | null, step = 0, keep = true) {
 // the connection panel, which owns consent, mapping, refresh and removal of stored data.
 const showsWaitingRow = (data: HackatimePanelData) => (data.state === "disabled" || data.state === "not-configured") && !data.hasStoredLink;
 
-// The five step creation page, laid out as a full-screen room (design brief .ulpi/design/project-create.md). All state is one reducer; the project is posted once,
+// The five step creation page, laid out as a full-screen room (design brief .ulpi/design/focus-and-sign-in.md). All state is one reducer; the project is posted once,
 // at step 5. The server checks everything again (checkProjectInput), so the client never decides alone.
 export function NewProjectWizard({
   hackatime,

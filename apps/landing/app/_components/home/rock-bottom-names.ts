@@ -1,4 +1,4 @@
-// The 404 that knows names (.ulpi/design/mine-marker-pass.md). A few addresses get one line of their own in place of
+// The 404 that knows names (.ulpi/design/site-navigation-record.md). A few addresses get one line of their own in place of
 // the 404's second sentence. Every statement comes from content/docs/characters.md or the design system: Orry turns up
 // at the bottom of the homepage, Goose Lee is a duck despite his name, Hannes taught Orry to mark safe routes. Nothing
 // here is about the Slack bots, the mine accident or anyone's real role.

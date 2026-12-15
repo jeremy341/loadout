@@ -2,7 +2,7 @@ import Image from "next/image";
 import { shopItemById, type ShopItem } from "@/lib/platform/shop";
 
 // Proposed prizes: each planned category shows one example on a slow belt
-// (.ulpi/design/prize-record.md, .ulpi/design/prize-record.md). The examples are ideas, not a catalog, and none can be
+// (.ulpi/design/prize-record.md). The examples are ideas, not a catalog, and none can be
 // ordered yet. Photos are from Pixl (MIT, permission recorded in docs/source-audit/ATTRIBUTION.md). Names and prices come
 // from the shop catalog, so the belt cannot drift from it.
 const PRIZES = [

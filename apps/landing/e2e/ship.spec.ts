@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { addJournalEntryViaPage, createProjectViaWizard, openProjectTab, openShipPage, saveProjectSettings, SHIP_ATTESTATION } from "./new-project-helper";
 import { removeOwnedTestProjects } from "./test-data";
 
-// The builder side of shipping (plans/proposals/platform-full-roadmap.md P2) as a focus task (brief .ulpi/design/workbench-flows.md): the
+// The builder side of shipping (plans/proposals/platform-full-roadmap.md P2) as a focus task (brief .ulpi/design/focus-and-sign-in.md): the
 // Ship tab is an entry, the ship page holds the checklist, the two steps (check, then review), the lock that follows, and taking a ship
 // back. Nothing here approves anything. The builder test account opens without sign-in locally. Each test makes its own draft project; the
 // afterEach hook removes it from the database, because a submitted or approved project cannot be deleted from the UI.

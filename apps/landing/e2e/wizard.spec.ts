@@ -4,7 +4,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { createProjectViaWizard, openProjectTab } from "./new-project-helper";
 
-// The project creation wizard at /dashboard/projects/new (briefs .ulpi/design/redesign-phase-2-wizard.md and project-create.md): one
+// The project creation wizard at /dashboard/projects/new (brief .ulpi/design/focus-and-sign-in.md): one
 // flow of five steps for every builder.
 // Local development opens without sign-in as the builder test account. Every project made here is deleted through the project
 // page at the end, so no rows are left behind. Screenshots go to the scratch folder, never into the repository.
@@ -804,7 +804,7 @@ test("a project made once opens the same steps next time with its track picked, 
   }
 });
 
-// The steps run on a mine rail (brief .ulpi/design/project-create.md): a drawing screen readers skip, the step names in words under it.
+// The steps run on a mine rail (brief .ulpi/design/focus-and-sign-in.md): a drawing screen readers skip, the step names in words under it.
 const railParts = (page: Page) =>
   page.locator(".pf-wiz-rail-art").evaluate((art) => {
     const box = (selector: string) => art.querySelector(selector)!.getBoundingClientRect();

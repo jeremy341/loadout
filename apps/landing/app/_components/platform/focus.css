@@ -1,5 +1,5 @@
 /* Focused task pages (the project wizard, Ship, the journal writer): no sidebar, no topbar, no koi, one centred column. Briefs
-   .ulpi/design/wizard-focus-layout.md and .ulpi/design/workbench-flows.md. Each page's own rules live in its feature stylesheet
+   .ulpi/design/focus-and-sign-in.md. Each page's own rules live in its feature stylesheet
    (wizard.css, ship.css, journal-writer.css). */
 
 .pf.pf-focus {
@@ -41,7 +41,7 @@
 }
 .pf-focus-main:has([data-focus-width="wide"]) .pf-focus-tools { max-width: 760px; }
 
-/* The New project room (brief .ulpi/design/project-create.md): the card is the whole viewport, below the impersonation bar when one shows,
+/* The New project room (brief .ulpi/design/focus-and-sign-in.md): the card is the whole viewport, below the impersonation bar when one shows,
    and the Display row is hidden because the room carries its own Display and Close controls. Nothing from the frame shows behind it. */
 .pf-focus-main:has([data-focus-width="creation"]) { align-content: stretch; justify-items: stretch; padding: 0; }
 .pf-focus-main:has([data-focus-width="creation"]) .pf-focus-tools { display: none; }

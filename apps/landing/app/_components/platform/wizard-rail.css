@@ -1,4 +1,4 @@
-/* The step rail of the new-project room (brief .ulpi/design/project-create.md), made of the order rail's sprites in
+/* The step rail of the new-project room (brief .ulpi/design/focus-and-sign-in.md), made of the order rail's sprites in
    public/loadout/sprites/. --rail-px is one art pixel: 2px at every size, so the cart is 32px and the track 10px. --n is the
    number of steps and --at the current one; the cart stands over the middle of its step. */
 .pf .pf-wiz-rail-art {

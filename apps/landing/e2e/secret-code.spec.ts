@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
-// The shift stamp (.ulpi/design/mine-marker-pass.md): the Konami code, or five taps on the header logo, presses a
+// The shift stamp (.ulpi/design/homepage.md): the Konami code, or five taps on the header logo, presses a
 // "Glück auf" stamp onto the homepage. Reduced motion here keeps the Marker pass out of the way of these checks.
 test.beforeEach(async ({ context, baseURL }) => {
   await context.addCookies([{ name: "loadout_preview_role", value: "visitor", url: baseURL ?? "http://localhost:3001" }]);

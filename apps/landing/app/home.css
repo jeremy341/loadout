@@ -1064,8 +1064,8 @@ html:has(#theme:checked) { scrollbar-color: #6B6354 #DDD3BF; }
 .home .st .dsc { display: block; margin-top: 8px; }
 .home #progression .asd { background: none !important; }
 
-/* ===== Paper sheet: the Levels and Toolbelt sections on the dashboard's wavy paper (.ulpi/design/homepage-sheet-levels.md,
-   homepage-toolbelt-like-levels.md) =====
+/* ===== Paper sheet: the Levels and Toolbelt sections on the dashboard's wavy paper (.ulpi/design/homepage.md,
+   homepage.md) =====
    One definition serves both sections: the stock values, the edge shape, the compartments, the heading, the rows, the ink-edged slot, the
    hover boil and the contrast fallbacks. The stock values and the edge recipe are the platform's (styles/platform/tokens.css, paper.css),
    copied here because they reach only .pf; app/paper-sheet.test.ts fails if the copy drifts. Everything is scoped to #progression and
@@ -1178,7 +1178,7 @@ html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .home :is(
 /* Reading size 150 and 200: the savings and rewards rows stack, label over value, at any width. */
 html:is([data-reading-size="150"], [data-reading-size="200"]) .home :is(#progression, #toolbelt) .lv-sheet .facts > div { grid-template-columns: minmax(0, 1fr); }
 
-/* ===== Toolbelt on the same sheet (.ulpi/design/homepage-toolbelt-like-levels.md) =====
+/* ===== Toolbelt on the same sheet (.ulpi/design/homepage.md) =====
    The sheet, compartments, heading, rows and slot above are shared. This adds only what Toolbelt has and Levels does not: the four steps as
    slots, two by two, the Ore gem in a medal-sized slot beside the Rewards heading, and the "Working numbers." hint under the rows. */
 .home #toolbelt .lv-sheet { text-align: left; color: var(--fg); font: 400 calc(15px * var(--reading-scale, 1))/1.6 var(--font-ui), monospace; letter-spacing: 0; }

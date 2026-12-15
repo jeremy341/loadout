@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { siteConfig } from "../../site-config";
 
-// A plain hello for anyone who opens the developer console on the homepage or the public Docs (.ulpi/design/mine-marker-pass.md).
+// A plain hello for anyone who opens the developer console on the homepage or the public Docs (.ulpi/design/homepage.md).
 // Once per page load: the flag survives client navigation between pages that both mount it.
 let greeted = false;
 

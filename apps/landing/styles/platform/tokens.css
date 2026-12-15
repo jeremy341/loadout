@@ -2,7 +2,7 @@
    file adds the named scales every primitive in components/ui reads, plus the one status colour the platform did not have
    (warning). A value is chosen from a scale; it is not invented in a component. Imported by the platform shell and the focus frame. */
 .pf {
-  /* Type roles (workbench P0d, brief .ulpi/design/workbench-type-roles.md). UI is the reading and control face, mono is for data, display is the
+  /* Type roles (workbench P0d, brief .ulpi/design/platform-shell.md). UI is the reading and control face, mono is for data, display is the
      pixel face for level and track stamps, wordmark is the logo face. The reviewer site and the optional Phantom Sans preference override the
      legacy --font-* stacks these read (the type and spacing scales live here with the other scales), so both keep their look, and
      Phantom Sans replaces all four roles in the html[data-phantom-sans] rule further down. */

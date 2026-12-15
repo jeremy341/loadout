@@ -6,7 +6,7 @@ import { requireViewer } from "@/lib/platform/session";
 
 export const metadata: Metadata = { title: "New project - LOADOUT" };
 
-// The project creation wizard: five steps on one page (design brief .ulpi/design/redesign-phase-2-wizard.md). Old projects with no
+// The project creation wizard: five steps on one page (design brief .ulpi/design/focus-and-sign-in.md). Old projects with no
 // track are not affected; a new project always has one.
 function connectionNotice(value: string | string[] | undefined): string | null {
   if (typeof value !== "string") return null;

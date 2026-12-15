@@ -1,5 +1,5 @@
-/* Expeditions: the list, the page, the equip sheet and the Toolbelt panel (prefix ex-; briefs .ulpi/design/workbench-shop.md and
-   zine-shop-account.md). Tokens only. The track colour is --tk (set by data-track). Cards are paper sheets that open with the track's
+/* Expeditions: the list, the page, the equip sheet and the Toolbelt panel (prefix ex-; brief .ulpi/design/shop-and-money.md and
+   shop-and-money.md). Tokens only. The track colour is --tk (set by data-track). Cards are paper sheets that open with the track's
    pixel icon, with no lift; hover and focus underline the name and show an arrow. The state of an expedition is a Status. */
 
 /* ---- Parts ---- */

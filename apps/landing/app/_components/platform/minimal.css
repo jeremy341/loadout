@@ -1,4 +1,4 @@
-/* The minimal pass (brief .ulpi/design/dashboard-minimal-pass.md, 18 Nov 2026). Quieter chrome on the same --pf-* tokens:
+/* The minimal pass (brief .ulpi/design/platform-shell.md, 18 Nov 2026). Quieter chrome on the same --pf-* tokens:
    text controls for filters and secondary actions, fewer boxes, themed scrollbars, overlay headers with a LOADOUT motif,
    a calmer Ledger and a richer new-project page. Selectors start with `html .pf` so they win over the older rules whatever
    the load order. Only opacity and transform animate, never under reduced motion or when motion is paused. */
@@ -138,7 +138,7 @@ html .pf .pf-spp-box .pf-prof-handles { margin: 0; }
 html .pf .pf-tabs-line .pf-prof-tablist, html .pf .pf-prof-tablist { overflow-y: hidden; overscroll-behavior: contain; }
 
 
-/* ---- Participant UI audit follow-up (.ulpi/design/participant-ui-audit-followup.md, 19 Nov 2026) ---- */
+/* ---- Participant UI audit follow-up (.ulpi/design/platform-shell.md, 19 Nov 2026) ---- */
 
 
 @media (max-width: 559px) {

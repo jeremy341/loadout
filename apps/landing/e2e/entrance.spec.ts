@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
-// The Marker pass (.ulpi/design/mine-marker-pass.md): one depth-marker band sweeps down the homepage on the first load in
+// The Marker pass (.ulpi/design/homepage.md): one depth-marker band sweeps down the homepage on the first load in
 // a tab. The pre-paint script sets html[data-entering="1"]; MineEntrance removes it when the sweep ends. An init script
 // records every value the attribute takes, because the whole sweep lasts about half a second.
 test.beforeEach(async ({ context, baseURL }) => {

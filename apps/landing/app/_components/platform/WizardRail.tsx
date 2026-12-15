@@ -2,7 +2,7 @@ import type { CSSProperties } from "react";
 import { PixelSprite } from "./PixelSprite";
 import "./wizard-rail.css";
 
-// The new-project steps as a mine rail (brief .ulpi/design/project-create.md): one track under the step names, gold as far as the
+// The new-project steps as a mine rail (brief .ulpi/design/focus-and-sign-in.md): one track under the step names, gold as far as the
 // builder has come and dark steel ahead, the buffer at the end of the line and the ore cart standing over the current step. The
 // picture is decoration; the list of step buttons under it says everything in words.
 export function WizardRailArt({ count, at }: Readonly<{ count: number; at: number }>) {

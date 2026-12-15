@@ -1,5 +1,5 @@
 // Toolbelt: use other builders' finished LOADOUT projects in your own work. The numbers are working numbers. It sits on the same paper
-// sheet as Levels and rewards (the lv- classes in home.css; .ulpi/design/homepage-toolbelt-like-levels.md).
+// sheet as Levels and rewards (the lv- classes in home.css; .ulpi/design/homepage.md).
 const STEPS = [
   { label: "STEP 01", title: "Build and ship", text: "Get an open-source project accepted." },
   { label: "STEP 02", title: "Equip it", text: "Another builder uses your tool in their own project." },

@@ -446,7 +446,7 @@ html[data-reading-size="200"] .reviewer-root .hc-badge {
   }
 }
 
-/* ---- Readable state (.ulpi/design/ui-audit-sweep.md) ---- */
+/* ---- Readable state (.ulpi/design/platform-shell.md) ---- */
 
 /* A badge's word was drawn in its tone colour on a 14% wash of the same tone: 1.5 to 3.3:1 on the light page, and 3.9:1 for red on the
    dark one. The word now takes enough of the text colour to pass 4.5:1; the wash and the edge keep the pure tone. */

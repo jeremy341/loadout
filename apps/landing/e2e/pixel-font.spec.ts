@@ -45,7 +45,7 @@ async function openness(page: import("@playwright/test").Page, weight: number) {
 }
 
 // The stock face joins "fi", "fl" and "ff" into one glyph that is narrower than the two letters and reads as a capital A
-// (.ulpi/design/ui-leftovers.md). Browsers join them by default, so the patched font has no f ligatures: each pair is as
+// (.ulpi/design/brand-and-type-record.md). Browsers join them by default, so the patched font has no f ligatures: each pair is as
 // wide as its two letters, give or take kerning. The joined glyph was about 73% of that width.
 test("the pixel face never joins f with i, l or f", async ({ page }) => {
   await page.goto("/");

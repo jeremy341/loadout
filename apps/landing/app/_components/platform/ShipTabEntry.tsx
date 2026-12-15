@@ -18,7 +18,7 @@ const LINE: Record<string, string> = {
 };
 
 // The Ship tab on the project page: where the project stands and one way into the ship page, where the checklist and the submission
-// live (brief .ulpi/design/workbench-flows.md). It decides nothing; the ship page and the server check every rule.
+// live (brief .ulpi/design/focus-and-sign-in.md). It decides nothing; the ship page and the server check every rule.
 export function ShipTabEntry({
   projectId,
   status,

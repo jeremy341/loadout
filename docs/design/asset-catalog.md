@@ -121,3 +121,19 @@ The four self-hosted font files in `apps/landing/public/fonts/` are official Goo
 | `PixelifySans.ttf` | Recorded: `9ba86cd010a4de309d263ceff8e8044092c9db7efda869620cb9ff1c4389e8a5` | Does not match. The file on disk hashes to `830af6039ea72ceebd6f502120ea2ebfe56607dfeccd3424571a636f70f71621`. [owner: confirm the upstream revision and which file is correct] |
 
 Until that is confirmed, the all-four-match statement above is not verified.
+
+## Mole art kit
+
+The mole is the interactive homepage mascot, also called Orry. It is original LOADOUT art, not a reference asset. Only the built atlas ships in the app. The kit that builds it is in the repository.
+
+| Fact | Value |
+| --- | --- |
+| Runtime | `apps/landing/app/_components/mole/` |
+| Built atlas | `apps/landing/public/loadout/mole/mole.png` and `fx.png` |
+| Animation contract | `apps/landing/app/_components/mole/frames.ts` (frame names are runtime identifiers) |
+| Editable source | `assets/editable/mole/`: build kit, prompts, slice and atlas scripts |
+| Frames | `assets/editable/mole/frames/` (64 px) |
+| Raw sheets | Not in the repository (about 11.5 MB). The owner decides where they are kept. |
+| Design brief | [`.ulpi/design/mole-record.md`](../../.ulpi/design/mole-record.md) |
+
+Before you replace the atlas, run `node build-atlas.cjs frames <out>`, then `node cut-frames.cjs <out>/mole.png`, and compare the output with the live `mole.png`. The rebuild matched byte for byte when it was checked on 7 December 2026. The slicer needs the raw sheets, so slicing from the sheets is not possible from the repository alone.

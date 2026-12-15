@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { fakeApp, fakeCtx } from "./modules/_testkit";
-import { moduleKey, registerDesk, registerOptional, type StartupTarget } from "./startup";
+import { errorName, moduleKey, registerDesk, registerOptional, type StartupTarget } from "./startup";
 
 function target(helpChannelId = ""): StartupTarget {
   const ctx = fakeCtx({ config: { helpChannelId } });
@@ -8,6 +8,16 @@ function target(helpChannelId = ""): StartupTarget {
 }
 
 describe("startup", () => {
+  // Bun's failed dynamic import is a ResolveMessage, not an Error: the log should still say which failure it was.
+  test("a startup error is named by its name, or by the code or name of a value that is not an Error", () => {
+    expect(errorName(new TypeError("boom"))).toBe("TypeError");
+    expect(errorName({ code: "ERR_MODULE_NOT_FOUND", message: "Cannot find module './x' from 'index.ts'" })).toBe("ERR_MODULE_NOT_FOUND");
+    expect(errorName({ name: "ResolveMessage" })).toBe("ResolveMessage");
+    expect(errorName({ code: "contains spaces and a path /home/me" })).toBe("unknown");
+    expect(errorName("a plain string")).toBe("unknown");
+    expect(errorName(null)).toBe("unknown");
+  });
+
   test("a module is keyed by its folder", () => {
     expect(moduleKey("./modules/tools/index.ts")).toBe("tools");
   });

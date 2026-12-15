@@ -9,8 +9,17 @@ import { createDeskModule, registerModulesSafely, type ProductionServices } from
 export type OptionalModule = Pick<BotModule, "register"> & { name?: string };
 export type StartupTarget = { app: App; ctx: Ctx; production: ProductionServices; log: Logger };
 
+// A short identifier for the log, never the message (which can carry a path or user text). Bun's failed dynamic import is a
+// ResolveMessage with a code, not an Error, so a value's own code or name is used when it looks like an identifier.
+const IDENTIFIER = /^[A-Za-z_][\w.-]{0,63}$/;
+
 export function errorName(error: unknown): string {
-  return error instanceof Error ? error.name : "unknown";
+  if (error instanceof Error) return error.name;
+  if (error && typeof error === "object") {
+    const { code, name } = error as { code?: unknown; name?: unknown };
+    for (const value of [code, name]) if (typeof value === "string" && IDENTIFIER.test(value)) return value;
+  }
+  return "unknown";
 }
 
 // "./modules/<key>/index.ts" is known by its folder.

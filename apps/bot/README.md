@@ -58,7 +58,7 @@ Point Slack's request URLs at `https://<host>/slack/events`.
 | `WELCOME_ENABLED` | no | `false` | Sends each new member of `WELCOME_CHANNEL_ID` one direct message. Needs the channel. The wording is a placeholder until the owner approves it. |
 | `WELCOME_CHANNEL_ID` | no | empty | Channel id (`C...` or `G...`) whose joins are welcomed. |
 | `LOG_CHANNEL_ID` | no | empty (off) | Staff channel that gets one line per ship announcement. The bot tries to join it at startup; a private channel needs the bot invited. |
-| `PORT` | no | `3000` | HTTP port. |
+| `PORT` | no | `3000` | HTTP port. The landing app's dev server also uses 3000, so set `PORT` when you run both. |
 | `LOG_LEVEL` | no | `info` | `debug`, `info`, `warn` or `error`. |
 | `BOT_FAKE_SITE` | no | `0` | `1` uses the in-memory site. Local testing only: startup refuses it unless `SITE_BASE_URL` is `localhost`, `127.0.0.1` or `[::1]`. |
 
@@ -201,6 +201,7 @@ Deploy the bot before turning on any platform switch that uses it (`LOADOUT_TICK
 - `src/modules/docs/` reads the published Docs from the site, finds the sections that fit a question and checks the answer against them.
 - `src/modules/program/` is the calculators and the published figures they use.
 - `src/modules/advisor/` is the track advisor.
+- `src/modules/avatar/` is the pixel avatar: it fetches the requester's own Slack picture from the allowed hosts and posts a pixel-art copy (see Pixel avatar).
 - `src/wiring.ts` builds the services the modules share, including the Docs answerer.
 - `src/log.ts` is the one-line JSON logger.
 - `src/site/` is the site client (`client.ts`) and the in-memory fake (`fake.ts`). The client has a method for every route of the wave 2

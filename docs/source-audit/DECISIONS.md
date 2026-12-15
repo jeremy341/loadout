@@ -2,7 +2,7 @@
 
 Paths in source rows are relative to their upstream repository root; local roots are `references/pixl/`, `references/ysws-template/`, and `references/stardance/`.
 
-Each row records a source-derived idea considered for LOADOUT. Exact commit/license bases are in the source bases section of [reference-audits.md](reference-audits.md). Current LOADOUT decisions are owned by Plans 01, 02, 11 and 15 (Plan 22 removed 25 Oct 2026); later owner decisions supersede earlier “not adopted” or “not decided” rows. The four repositories remain pinned submodules. A temporary Pixl subset was verified in Stage A and replaced in Stage B; the final landing adapts only its composition and scrolling/navigation/motion patterns. YSWS Template, Stardance, and Stasis code/media remain reference-only in the rows below, and no source code from them is copied yet. Update 2026-10-20: the owner states reuse of all four references is permitted (evidence pending); see "Owner decisions — 2026-10-20" below. [`landing-port-and-assets.md`](landing-port-and-assets.md) records final landing source/target paths.
+Each row records a source-derived idea considered for LOADOUT. Exact commit/license bases are in the source bases section of [reference-audits.md](reference-audits.md). Current LOADOUT decisions are owned by Plans 01, 02, 11 and 15 (Plan 22 removed 25 Oct 2026); later owner decisions supersede earlier “not adopted” or “not decided” rows. The four repositories remain pinned submodules. A temporary Pixl subset was verified in Stage A and replaced in Stage B; the final landing adapts only its composition and scrolling/navigation/motion patterns. YSWS Template, Stardance, and Stasis code/media remain reference-only in the rows below, and no source code from them is copied yet. Update 2026-10-20: the owner states reuse of all four references is permitted (evidence pending); see "Owner decisions — 2026-10-20" below. The final landing source and target paths are kept in the port record outside this repository.
 
 The source name in each row maps to these exact versions and permission bases:
 
@@ -162,6 +162,50 @@ The owner decided to remove the Slack bot's safeguarding screen completely, incl
 ## Age eligibility rests on Hack Club Auth verification — 15 December 2026
 
 The owner decided on 15 December 2026 that eligibility for the 13–18 age limit rests on the Hack Club Auth `verification_status` alone. LOADOUT does not request a birthday: the sign-in asks for `openid profile slack_id verification_status` only, and eligibility is decided from the verified state (`apps/landing/lib/platform/hca.ts`, `apps/landing/lib/platform/eligibility.ts`). This does not change the 13–18 policy itself, only how it is checked. Any wording that says LOADOUT asks for or checks a birthday is out of date.
+
+## Owner decisions — 14 December 2026
+
+These were recorded in the cleanup brief of 14 December 2026. They are stated here as decided. Code and public copy must match them.
+
+- **A ban freezes Ore.** A banned person keeps their Ore but cannot spend it. Pending Ore is held: it is not released, not confirmed and not taken back while the ban is on. Lifting the ban unfreezes it. A banned teammate's share is frozen with them, so the whole team's approval waits. For a banned project, pending Ore is held for every teammate and its hours stop counting. Public text says "frozen", not "taken back". Code: `refuseIfFrozen` in `apps/landing/lib/platform/review-actions.ts`.
+- **Repeat ships need at least 5 approved hours.** An update to an approved project must add 5 new approved hours. Code: `UPDATE_MIN_MINUTES` (300) in `apps/landing/lib/platform/review-rules.ts`. The first ship has its own rule in the same code.
+- **Hackatime is not live yet, but it is needed.** The participant link stays off until its OAuth contract is confirmed (`HACKATIME_LINK_ENABLED`). The code stays. Account erasure deletes stored Hackatime tokens and, when `HACKATIME_OAUTH_REVOKE_URL` is set, revokes the grant upstream. Do not describe the link as live.
+- **The staff password gate is temporary.** `LOADOUT_PLATFORM_PASSWORD` and the admission flag (`LOADOUT_ADMISSION_REQUIRED`) are stopgaps and will change. Do not describe them as the permanent design.
+- **The research bonus is planned.** It should exist, but research is not folded into the platform yet and no code awards it. Public text says it is planned, with no numbers and no promise of bonus Track XP now.
+- **Account erasure waits 14 days.** The default is `ERASURE_DELAY_DAYS` (14) in `apps/landing/lib/platform/privacy.ts`. Production may set `LOADOUT_ERASURE_GRACE_DAYS`. The erasure job completes deletions only when `LOADOUT_ERASURE_JOB_ENABLED` is exactly `1`. Accounting rows (ledger, orders, requisitions and fulfiller rows) are kept, with identifying fields cleared.
+
+## Owner decisions — recorded 15 December 2026
+
+The docs refresh brief of 15 December 2026 records these. The decision dates are not written in the brief.
+
+- **Toolbelt rewards are planned, not live.** The public Toolbelt page (`content/docs/toolbelt.md`) must match the code.
+- **Staff settings are not stored yet.** In production the save is refused, and the settings page says "Not stored yet". Code: `apps/landing/app/(reviewer)/reviewer/settings/SettingsClient.tsx`.
+- **The `shop-ordering` flag controls ordering.** Ordering stays closed until the owner switches the flag on. Code: `apps/landing/lib/platform/shop-ordering.ts`.
+
+## Open owner questions
+
+These are not decided. Do not answer them in public copy. Each one needs an owner decision.
+
+- **Reviewer pay.** The code and the reviewer notes disagree about whether reviewers are paid in Ore. The amounts are not recorded in this repository. [owner: confirm]
+- **Reviewer queue.** Should `GET /api/review/queue` be public? The route exists in `apps/landing/app/api/review/queue/route.ts`. [owner: confirm]
+- **Closed Era totals.** Where should closed Era totals be stored? [owner: confirm]
+- **Era Points scope.** Do Era Points count only the Era project, or all approved projects? [owner: confirm]
+- **Order-state canon.** Which order states are the canonical set? The schema and the plans differ. [owner: confirm]
+- **Licences.** Still open: the Phantom Sans WOFF2 files, the four reference repositories (the written grants are not attached), product photos, the Bolt SVG's origin, and the owner-supplied design reference PNGs. See [ATTRIBUTION.md](ATTRIBUTION.md).
+- **Usage Milestones.** No code implements them. Are they still planned? [owner: confirm]
+- **Publication of `plans/` and internal notes.** The repository is public, so tracked `plans/` files are world-readable. The workspace rule says plans are not for the public repo. [owner: confirm]
+- **Root `AGENTS.md`, four lines.** The workspace rule and these lines disagree, or the line cannot be checked from the repository. The rule text is unchanged here.
+  - Line 8 asks agents to post the task scope to `#loadout-development`. The workspace rule says do not post to Slack unless asked.
+  - Line 10 bans any mention of an AI tool in commits, branch names and PR text. The workspace rule lets a PR description end with a tool line.
+  - Line 11 names a model setting for agents. The repository cannot confirm it. [owner: confirm]
+  - Line 27 says reuse of all four references is permitted. `references/README.md` says the YSWS Template and Stardance have no reuse licence identified. See item 1 under "Owner decisions — 2026-10-20".
+
+- **Sensitive records in git history.** The partner handoff, privacy draft, partner profiles and port audit were removed from tracking on 15 Dec 2026, with copies kept in the internal folder. The finished restructure manifest was removed on the same date. The earlier commits still hold them, and the repository is public. Decide whether to rewrite history, rotate anything the files named, or accept the exposure. Nothing has been rewritten. [owner: confirm]
+- **Vercel Node version.** The Node.js version is a Vercel project setting and is not in the repository. [owner: confirm] (`OPERATIONS.md`)
+- **Release archive dependencies.** The Nest archive ships the full `node_modules`, including development dependencies. Should it ship production dependencies only? [owner: confirm] (`OPERATIONS.md`)
+- **PixelifySans font.** The file on disk does not match the checksum recorded in `design/asset-catalog.md`. Which upstream revision is correct? [owner: confirm]
+- **Design reference images.** Keep or remove the 2026-10-05 and 2026-10-06 images under `design/references/`? [owner: confirm]
+- **Erasure inventory location.** `development/erasure-inventory.md` is cited by a code comment and a migration, so it stays in place. Moving it needs a code change. [owner: confirm]
 
 ## Stardance behavior and test evidence
 

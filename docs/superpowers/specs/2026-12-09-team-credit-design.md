@@ -1,6 +1,6 @@
 # Team credit design brief
 
-**Status: decided by the owner on 10 Dec 2026 and implemented on the local branch `feat/team-credit`.** This brief records the credit path map, the owner's answers to the six decisions, how each path now works, and the questions still open. No schema migration was needed.
+**Status: decided by the owner on 10 Dec 2026. The implementation is on `main` (the `feat/team-credit` branch named in earlier versions of this brief no longer exists).** This brief records the credit path map, the owner's answers to the six decisions, how each path now works, and the questions still open. No schema migration was needed.
 
 ## Intent
 

@@ -22,8 +22,7 @@ Update 2026-10-20: the owner states reuse of all four references is permitted (e
 
 ### LOADOUT starting shape
 
-The repo has a minimal Bun workspace and a Next.js public homepage under `apps/landing`. The verified Stage A Pixl baseline was redesigned in the same application, preserving useful scrolling, navigation, motion, and container patterns. The site is a static public explanation with optional confirmed links and preview-safe metadata. Participant, admin, economy, review, and shop backends remain outside this slice. Exact source mappings are in `landing-port-and-assets.md`.
-
+The repo has a minimal Bun workspace and a Next.js public homepage under `apps/landing`. The verified Stage A Pixl baseline was redesigned in the same application, preserving useful scrolling, navigation, motion, and container patterns. The site is a static public explanation with optional confirmed links and preview-safe metadata. Participant, admin, economy, review, and shop backends remain outside this slice.
 ### Data, identity, and permission boundaries
 
 Pixl's server retains compatibility code shaped like supabase-js while its current adapter talks directly to Postgres. The source also has a Drizzle migration layer and an old Supabase import script; these are distinct historical paths, not one settled contract. Authentication and application administrator roles are separate from GitHub repository roles. Any future user-facing access must be least-privilege and LOADOUT-specific.
@@ -176,7 +175,7 @@ To populate the top-level reference folders in a fresh clone, run `git submodule
 
 ### Scope boundaries
 
-Pixl remains the primary engineering reference. A temporary landing subset was ported for Stage A verification, then replaced with the LOADOUT public homepage in the same Next.js app. Final source reuse is limited to the landing composition and adapted scrolling/navigation/motion patterns recorded in `landing-port-and-assets.md`. The temporary Pixl media and source-only pages were removed. YSWS Template, Stardance, and Stasis were reference-only until a reuse basis existed. Since 2026-10-20 the basis is the owner's stated permission (evidence pending; DECISIONS.md, ATTRIBUTION.md). Stasis has not received a comparative architecture audit.
+Pixl remains the primary engineering reference. A temporary landing subset was ported for Stage A verification, then replaced with the LOADOUT public homepage in the same Next.js app. Final source reuse is limited to the landing composition and adapted scrolling/navigation/motion patterns recorded in the landing port record, which is kept outside this repository. The temporary Pixl media and source-only pages were removed. YSWS Template, Stardance, and Stasis were reference-only until a reuse basis existed. Since 2026-10-20 the basis is the owner's stated permission (evidence pending; DECISIONS.md, ATTRIBUTION.md). Stasis has not received a comparative architecture audit.
 
 The Stardance audit is reference-only and does not authorize Rails or source-code reuse. Its current public guide documents an external Virality Bonus: Good gives a flat Stardust bonus and rewards, while Great raises the hourly payout ceiling from 20 to 30. The submission path is behind the `virality_bonus` feature flag; inspection found a claim form and stored review fields, but no complete reviewer-resolution/payout path in the audited source. LOADOUT had selected an adapted Good/Great Signal policy in Plans 02 and 22, with its own Ore rewards and 30× Great ceiling; Signal was removed on 14 Nov 2026 (plan 02 §17), so those rewards no longer apply. No Stardance implementation or assets are copied.
 

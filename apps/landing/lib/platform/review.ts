@@ -12,9 +12,9 @@ export { REVIEW_AUDITS, REVIEW_LOG, REVIEW_SHIPS, REVIEWERS };
 //   a first-pass "request changes" goes straight back to the builder; a first-pass "ban" is only a proposal that an owner
 //   confirms or overturns in Proposed bans.
 // There are no scores in the desk's own rules, no multipliers and no peer review: the four quality dimensions guide a written
-// reason (plans/01 sections 6.4, 8 and 35).
+// reason (plans/ROADMAP.md).
 
-// The parking state between the first pass and the second pass (plans/proposals/platform-parity-pixl.md, step 2.1). A first-pass
+// The parking state between the first pass and the second pass (plans/ROADMAP.md). A first-pass
 // approval writes this word to Project.status. A Robert score above 4 moves the ship on to "second-pass"; a score of 4 or less keeps
 // it parked, and the flagged FraudCheck row is the alert. It is not in ReviewStatus: review-decisions.ts reads it as "closed" (no
 // claim, no verdict), so the desk shows nothing for it until the desk's labels are added.
@@ -442,7 +442,7 @@ export function creditDefaultMinutes(ship: ReviewShip): number {
 // The one Ore rate lives in ledger.ts; this name is kept for the callers that read it here.
 export const ORE_PER_HOUR = ORE_PER_APPROVED_HOUR;
 export const USD_PER_TEN_ORE = 4.35;
-// Track XP per approved hour, all to the project's one track (plans/02, owner 14 Nov 2026). Not spendable.
+// Track XP per approved hour, all to the project's one track (plans/ROADMAP.md, owner 14 Nov 2026). Not spendable.
 export const TRACK_XP_PER_HOUR = 10;
 export function creditFor(minutes: number): { hours: number; ore: number; usd: number; depth: number } {
   // The single rules version (ledger.ts): hours to 0.1, then the Ore rounds up. Callers pass hours * 60, so float noise is rounded off.

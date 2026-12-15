@@ -763,7 +763,7 @@ export async function decideBanProposal(input: {
         if (target.projectId && target.projectTitle !== null) {
           const projectId = target.projectId;
           // The same effect as the desk's confirmed ban: the project is banned. A ban freezes Ore and takes nothing
-          // (plans/02-economy-and-rewards.md section 12.1), so its confirmed and pending Ore both stay where they are.
+          // (plans/ROADMAP.md, bans), so its confirmed and pending Ore both stay where they are.
           must(await tx.project.updateMany({ where: { id: projectId, bannedAt: null }, data: { status: "banned", bannedAt: now, proposedBanReason: target.reason, assignedTo: null, reshippedAt: null, statusChangedAt: now } }));
         }
       } else {

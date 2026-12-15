@@ -168,7 +168,7 @@ function must(result: { count: number }): void {
   if (result.count === 0) throw new Race();
 }
 
-// A ban freezes a person's Ore (plans/02-economy-and-rewards.md section 12.1): nothing may confirm, pay or claw back hour credit
+// A ban freezes a person's Ore (plans/ROADMAP.md, bans): nothing may confirm, pay or claw back hour credit
 // for a banned person. Thrown inside the transaction, after the Person locks, so a ban that landed after the gate read still stops the write.
 class Frozen extends Error {}
 async function refuseIfFrozen(tx: Tx, ship: Pick<DeskShip, "owner">, ids: Iterable<string>, waiting: string): Promise<void> {
@@ -198,7 +198,7 @@ async function ledgerRow(tx: Tx, input: { personId: string; projectId: string; a
 
 // The pending Ore a ship holds is reversed for each person (never edited: the ledger is append-only) when the ship leaves the
 // pipeline or its first-pass cycle starts over. A banned person's pending Ore is held, not reversed: a ban freezes Ore
-// (plans/02-economy-and-rewards.md section 12.1). people: the ids lockShipPeople locked.
+// (plans/ROADMAP.md, bans). people: the ids lockShipPeople locked.
 async function releasePending(tx: Tx, ship: Pick<DeskShip, "id" | "title">, people: readonly string[], why: string, now: Date): Promise<number> {
   return releasePendingFor(tx, ship, people, why, now, { holdBanned: true });
 }
@@ -558,7 +558,7 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
         await audit(tx, { actorId: actor.id, action: "review.verdict", ship, reason: note, before, after: { ...base, verdict: "first_pass_banned", status: "second-pass", proposedBy: actor.id } });
         return;
       }
-      // A confirmed ban (owner only, checked by the gate). A ban freezes Ore and takes nothing (plans/02-economy-and-rewards.md
+      // A confirmed ban (owner only, checked by the gate). A ban freezes Ore and takes nothing (plans/ROADMAP.md
       // section 12.1): confirmed Ore stays with whoever holds it, and pending Ore stays pending, neither reversed nor confirmed. The
       // project's hours stop counting toward progress (credited-progress-data.ts).
       must(await tx.project.updateMany({ where: guard, data: { status: "banned", bannedAt: now, proposedBanReason: note, assignedTo: null, reshippedAt: null, ...reviewedAs } }));

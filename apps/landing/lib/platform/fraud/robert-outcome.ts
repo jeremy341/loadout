@@ -1,7 +1,7 @@
 // What a scored review from Robert means for a ship. Pure. Ported from Pixl's apps/internal-dashboard/lib/robertOutcome.ts at
 // upstream 1468ba6942b13add1ac50e1319541a033ee1df38.
 //
-// Robert's score gates progression (plans/proposals/platform-parity-pixl.md, step 2.2). A first-pass approval parks the ship in
+// Robert's score gates progression (plans/ROADMAP.md). A first-pass approval parks the ship in
 // PARKED_STATUS; any real 1-10 score moves it on to the second pass. A score above 4 is "cleared", and 4 or less is "flagged": the
 // flagged FraudCheck row is the alert the final reviewer reads, not a park. Pixl does the same — a low score never bans or rejects on
 // its own. There is no human fraud triage.

@@ -1,4 +1,4 @@
-// Pure Toolbelt rules (plans/proposals/toolbelt.md, 14 Nov 2026). No database; every function has a bun test.
+// Pure Toolbelt rules (plans/ROADMAP.md, 14 Nov 2026). No database; every function has a bun test.
 //
 // API:
 //   canEquip({ equipper, project, tool, existingUses, blocks }) -> { ok: true } | { ok: false, code, reason }

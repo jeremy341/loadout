@@ -1,6 +1,6 @@
 # LOADOUT Slack bot (core)
 
-The staging Slack bot handles the help desk, staff and builder commands, reminders, polls, and platform delivery. It can also answer from the published Docs, run the program calculators and advise on a project idea; those three are off by default. See the [behaviour spec](../../plans/proposals/slack-bot-spec.md) for what it does.
+The staging Slack bot handles the help desk, staff and builder commands, reminders, polls, and platform delivery. It can also answer from the published Docs, run the program calculators and advise on a project idea; those three are off by default. See [the command catalogue](src/modules/commands/catalog.ts) for what it does, and [the operations notes](../../docs/development/slack-bot-operations.md) for how it runs.
 
 Stack: Bun, `@slack/bolt` v4 over the HTTP receiver (no Socket Mode), TypeScript strict.
 

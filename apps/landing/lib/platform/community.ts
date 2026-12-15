@@ -3,8 +3,8 @@
 // staff-authored), events (Event rows, with a live RSVP count from EventRsvp) and the leaderboard (the same nightly snapshot
 // the /api/v1 leaderboards/hours endpoint serves). The Era and Show & Tell fixtures are previews only; participant pages gate
 // them to non-production or the explicit sample-preview flag and label them. The reviewer fulfilment fixture (lib/reviewer/fulfilment.ts)
-// still borrows BUILDERS, the invented team. The rules come from plans/11 (Community Eras), plans/02 (no shop suggestions or
-// voting, no permanent discounts for rank) and plans/proposals/future-platform-ui.md (no endless feed, no reposts).
+// still borrows BUILDERS, the invented team. The rules come from plans/ROADMAP.md: Community Eras, no shop suggestions or
+// voting, no permanent discounts for rank, no endless feed, no reposts.
 
 import { formatDepth, type Track } from "./progress";
 

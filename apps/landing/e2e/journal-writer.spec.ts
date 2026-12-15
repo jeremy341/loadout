@@ -6,7 +6,7 @@ import { loadSharp } from "../lib/platform/sharp-loader";
 import { addJournalEntryViaPage, createProjectViaWizard, openProjectTab, saveProjectSettings, submitFromShipPage } from "./new-project-helper";
 import { removeOwnedTestProjects } from "./test-data";
 
-// The full page journal writer and journal photos (plans/proposals/participant-redesign-decisions.md). Photos need the
+// The full page journal writer and journal photos (plans/ROADMAP.md). Photos need the
 // LOADOUT_UPLOADS flag, which is on in local development (.env.local). The builder test account opens without sign-in locally.
 const STAFF_MODE = process.env.LOADOUT_E2E_STAFF === "true";
 const SHOTS = process.env.LOADOUT_SHOT_DIR ?? "C:\\Users\\jerem\\AppData\\Local\\Temp\\loadout-shots";

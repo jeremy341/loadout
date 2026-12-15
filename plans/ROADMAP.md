@@ -34,7 +34,7 @@ LOADOUT is a ship-it program for high-school students aged 13 to 18. Builders ma
 
 ## The shop and Requisitions
 
-- Ore prices are the same in every region. Availability and delivery can vary.
+- Ore prices are the same in every region. Availability and delivery can vary. A personal wishlist reserves no stock and locks no price.
 - Ordering is off until the owner turns shop ordering on (the `shop-ordering` flag).
 - The track discount rises with approved hours: 15% at LV.15 and 20% at LV.20. The curve between those levels is still open.
 - A **Field Requisition** is a 10% ticket. Builders earn one at LV.5, LV.8, LV.11, LV.15, LV.18 and LV.20, in each track. It needs a matching track and an item of at least 400 Ore.
@@ -99,6 +99,7 @@ These are owner decisions. Nothing here is settled by the code.
 - Hackatime: go-live and the provider contract.
 - Order states and their names.
 - Reviewer payments.
+- Review: the fraud-score threshold for a first-pass approval; clawback when a ship is unshipped at an earlier stage; how first-pass payouts settle.
 - A limit on AI use, if any.
 - Journal media storage; public handle rules.
 - Season length and cadence.

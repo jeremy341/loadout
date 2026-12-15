@@ -128,7 +128,7 @@ model Project {
   owner                Person                @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   title                String
   description          String?
-  // Builder record fields from plans/01-product-and-program.md. Nullable for existing projects and drafts.
+  // Builder record fields from plans/ROADMAP.md. Nullable for existing projects and drafts.
   capabilityStatement  String?               @db.Text
   openSourceLicense    String?               @db.Text
   // Research Mode is an optional modifier, not a track. Null is an unfilled legacy value.
@@ -141,7 +141,7 @@ model Project {
   resubmitCount        Int                   @default(0)
   // The reviewer's reason, shown to the builder. At most 1000 characters. Written by the review desk, never by the builder.
   reviewNote           String?
-  // A hold is a flag, not a status (plans/proposals/review-rules.md). Reviewers only; the builder never sees it.
+  // A hold is a flag, not a status (plans/ROADMAP.md). Reviewers only; the builder never sees it.
   heldAt               DateTime?
   statusChangedAt      DateTime?
   // True while an approved project is open again for an update ship.
@@ -244,7 +244,7 @@ model ProjectKudos {
   @@index([projectId])
 }
 
-// Toolbelt (plans/proposals/toolbelt.md): an equipping project uses another builder's approved open-source project.
+// Toolbelt (plans/ROADMAP.md): an equipping project uses another builder's approved open-source project.
 // status is "pending" | "confirmed" | "declined". At most two pending or confirmed rows per projectId (enforced in code).
 model ToolbeltUse {
   id        String    @id @default(cuid())
@@ -379,7 +379,7 @@ model JournalMedia {
 }
 
 // ===================================================================================================================================
-// Backend plan (plans/proposals/backend-and-api-plan.md). Every table below is new and additive. A Person FK cascades so an
+// Backend plan (plans/ROADMAP.md). Every table below is new and additive. A Person FK cascades so an
 // erasure request removes the person's rows; actor and reviewer columns are plain ids so history survives an actor's removal.
 // ===================================================================================================================================
 
@@ -513,7 +513,7 @@ model ShopOrder {
   region       String?
   // Fulfilment, recorded when the order ships. The tracking number is what the buyer reads, so it is never cleared by a
   // later edit. The supplier is where the item was bought; the shipper is the person who moved it to shipped.
-  // Owner: plans/proposals/platform-parity-pixl.md step 1.
+  // Owner: plans/ROADMAP.md
   trackingNumber String?
   carrier        String?
   supplier       String?
@@ -945,7 +945,7 @@ model StatSnapshot {
   @@id([day, kind])
 }
 
-// ---- Slack bot (plans/proposals/slack-bot-spec.md) -----------------------------------------------------------------------------
+// ---- Slack bot (apps/bot/README.md) -----------------------------------------------------------------------------
 // Ids here are plain text on purpose: a ticket outlives its author's account, and the erasure job scrubs authorSlackId and text.
 
 model Ticket {

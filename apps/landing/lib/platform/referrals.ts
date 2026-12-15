@@ -1,4 +1,4 @@
-// Referrals (plans/02 section 16, plans/proposals/future-platform-ui.md). A referral counts real builders, not accounts: it
+// Referrals (plans/ROADMAP.md). A referral counts real builders, not accounts: it
 // qualifies only after the referred builder verifies, tracks and journals real work, and earns a first approved ship. The
 // reward amounts and the milestone ladder are open, so nothing here states one. The page has no invite link and no referred
 // builders yet, and it says so.

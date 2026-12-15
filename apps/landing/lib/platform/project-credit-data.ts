@@ -58,7 +58,7 @@ export async function heldByPerson(tx: Tx, projectId: string, ids: readonly stri
   return held;
 }
 
-// A ban freezes a person's Ore (owner decision, 14 Dec 2026; plans/02-economy-and-rewards.md section 12.1): while they are
+// A ban freezes a person's Ore (owner decision, 14 Dec 2026; plans/ROADMAP.md, bans): while they are
 // banned, nothing confirms, reverses or claws back their hour credit, and lifting the ban unfreezes it. Callers read this under the Person locks they already
 // hold, so a ban (which updates the Person row) cannot land between this read and their ledger writes.
 export async function bannedAmong(tx: Tx, ids: Iterable<string>): Promise<string[]> {

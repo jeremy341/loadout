@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { addJournalEntryViaPage, createProjectViaWizard, openProjectTab, openShipPage, saveProjectSettings, SHIP_ATTESTATION } from "./new-project-helper";
 import { removeOwnedTestProjects } from "./test-data";
 
-// The journal on the project page (plans/proposals/platform-gap-analysis.md A4). The builder test account opens without sign-in
+// The journal on the project page (plans/ROADMAP.md). The builder test account opens without sign-in
 // locally. Each test makes its own draft project through the creation wizard and deletes it through the UI at the end.
 const STAFF_MODE = process.env.LOADOUT_E2E_STAFF === "true";
 const AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];

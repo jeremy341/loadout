@@ -1,7 +1,7 @@
 // Who may do what to one ship, and what each move leads to. Pure: no database, no clock of its own (the caller passes `now`).
 // The server actions in review-actions.ts load the facts, call these, then write. Pixl's authorizeProjectAction, reviewProject
 // gates, holdReview and releaseHold (references/pixl/apps/internal-dashboard/app/actions.ts) are the source; the owner's choices
-// are in plans/proposals/review-rules.md. Every function answers { ok: true, ... } or { ok: false, message } in plain words.
+// are in plans/ROADMAP.md. Every function answers { ok: true, ... } or { ok: false, message } in plain words.
 //
 // API:
 //   kindOfTrack(track)                       "hardware" for the Hardware track, else "software" (the desk's two queues)
@@ -40,7 +40,7 @@ export type ShipFacts = {
   // Loaded from ProjectCollaborator: accepted collaborators and pending invites. Self-review is refused against both.
   collaboratorIds: readonly string[];
   pendingInviteIds: readonly string[];
-  // The builder is banned now. A ban freezes their Ore (plans/02-economy-and-rewards.md section 12.1), so the ship cannot be
+  // The builder is banned now. A ban freezes their Ore (plans/ROADMAP.md, bans), so the ship cannot be
   // approved until the ban is lifted.
   ownerBanned?: boolean;
 };

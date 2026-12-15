@@ -2,7 +2,7 @@ import { communitySamplePreviewOn } from "./community";
 import { TRACKS, type Track } from "./progress";
 import { trackBySlug } from "./tracks";
 
-// Expeditions are LOADOUT's guided missions (plans/11 "Missions"): a curated sequence of steps toward a defined project or
+// Expeditions are LOADOUT's guided missions (plans/ROADMAP.md, Expeditions): a curated sequence of steps toward a defined project or
 // skill, with prerequisites where they help, a submission for review, and a configured achievement or Ore reward. They are
 // not seasonal quests (short optional challenges) and not Era objectives (themes of the active Community Era), and there is
 // no map, no characters and no chance. Nothing is stored: the list below is a proposed fixture, the progress is a sample
@@ -389,7 +389,7 @@ export function rewardLine(reward: MissionReward): string {
   return parts.length > 0 ? parts.join(" and ") : "No reward set";
 }
 
-// ---- Equipping (plans/proposals/trials-as-expeditions.md) ----
+// ---- Equipping (plans/ROADMAP.md) ----
 //
 // Expeditions are LOADOUT's version of Pixl's Trials. A builder equips one expedition on one of their projects, and that
 // project's approved hours count toward it, the way a project's tracked hours count toward a Pixl Trial's minimum. The mission's

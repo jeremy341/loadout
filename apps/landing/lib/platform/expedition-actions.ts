@@ -1,6 +1,6 @@
 "use server";
 
-// Server actions for equipping an expedition on a project (plans/proposals/trials-as-expeditions.md).
+// Server actions for equipping an expedition on a project (plans/ROADMAP.md).
 //   equipExpedition     projectId, expeditionId
 //   unequipExpedition   projectId, expeditionId   (only while it is not finished)
 //   loadExpeditionPanel projectId                 (read: what the project's Toolbelt tab shows)

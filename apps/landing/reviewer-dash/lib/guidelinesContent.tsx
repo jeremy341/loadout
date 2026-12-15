@@ -15,8 +15,7 @@ import {
 import { REVIEW_MACROS } from "@/reviewer-dash/lib/reviewMacros";
 
 // The LOADOUT review guidelines, rendered inline in the review onboarding gate (Pixl keeps a snapshot of the YSWS guidelines here; the
-// layout, the callout and the gate behaviour are Pixl's, the words are LOADOUT's). The plans own the rules (plans/01 sections 4.5,
-// 4.7, 5, 6, 8 and 35, plans/02): these pages are a draft summary of them, so they are labelled as a draft. The last page is a recap
+// layout, the callout and the gate behaviour are Pixl's, the words are LOADOUT's). The rules are summarised in plans/ROADMAP.md; the full text is kept outside the repository. These pages are a draft summary of them, so they are labelled as a draft. The last page is a recap
 // of the rules that decide most reviews. Bump GUIDELINES_VERSION in guidelines.ts when the rules change.
 
 export interface GuidelinePage {

@@ -19,7 +19,7 @@ export const metadata: Metadata = { title: "Expeditions - LOADOUT" };
 
 const TRACK_OPTIONS = TRACKS.map((track) => ({ value: trackSlug(track), label: track }));
 
-// Expeditions: guided missions a builder follows to learn a skill (plans/11 "Missions"). The layout follows Stasis Discover
+// Expeditions: guided missions a builder follows to learn a skill (plans/ROADMAP.md, Expeditions). The layout follows Stasis Discover
 // (one search, one card grid, pages by link) in our pixel style. Open work comes first, so the state of each expedition is
 // a word on its card and there are no group headings or status filter. The old ?status= address goes back to the list.
 // A builder equips an expedition on a project; submissions open with the release. The missions are a proposed fixture.

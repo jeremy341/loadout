@@ -1,5 +1,5 @@
 // Ship state rules. Pure: no database, no clock. projects.ts and journal.ts import it, so it imports only the status model
-// (project-status.ts, a leaf). Statuses (Pixl's and plans/proposals/review-rules.md): draft, logging, submitted, in-review,
+// (project-status.ts, a leaf). Statuses (Pixl's): draft, logging, submitted, in-review,
 // fraud-review, second-pass, needs-changes, approved, banned. The list lives in project-status.ts. A hold is a flag (Project.heldAt), not a status. This file covers the builder's moves only; the reviewer's
 // moves are listed as reserved and belong to the review desk batch.
 //

@@ -1,4 +1,4 @@
-// Starter ideas for the New project wizard (plans/proposals/participant-redesign-plan.md 3.3a; owner approved the wording on
+// Starter ideas for the New project wizard (plans/ROADMAP.md; owner approved the wording on
 // 16 Nov 2026). Pure data and pure rotation, so it has a bun test. Every line is a technical project, so the list never
 // invites a portfolio site or a game. Software covers Tools, Systems and Compute; hardware is the Hardware track.
 

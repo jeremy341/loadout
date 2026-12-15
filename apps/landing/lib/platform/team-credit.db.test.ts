@@ -526,7 +526,7 @@ describe.skipIf(!HAS_DB)("team credit against the database", () => {
   });
 
   // Until 14 Dec 2026 this test pinned that a ban kept confirmed Ore but released (reversed) every teammate's pending Ore. The
-  // owner then decided that a ban freezes Ore and takes nothing (plans/02-economy-and-rewards.md section 12.1), so pending Ore is
+  // owner then decided that a ban freezes Ore and takes nothing (plans/ROADMAP.md, bans), so pending Ore is
   // now held as well: it stays pending, is not confirmed while the project is banned, and the project's hours stop counting.
   test("a confirmed ban keeps Ore already confirmed, holds every teammate's pending Ore, and the hours stop counting", async () => {
     const { owner, mate, ship } = await approvedTeam(300, 300);
@@ -544,7 +544,7 @@ describe.skipIf(!HAS_DB)("team credit against the database", () => {
     expect((await ownTrackProjects(owner)).filter((row) => row.approvedMinutes > 0)).toEqual([]);
   });
 
-  // ---- A person ban freezes their Ore (owner decision, 14 Dec 2026; plans/02-economy-and-rewards.md section 12.1) ----
+  // ---- A person ban freezes their Ore (owner decision, 14 Dec 2026; plans/ROADMAP.md, bans) ----
 
   const OWNER_ACCESS = () => ({ personId: reviewerId, isOwner: true, isReviewer: true, canSecondPass: true }) as never;
   async function banPerson(personId: string): Promise<void> {

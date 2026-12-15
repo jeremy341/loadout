@@ -159,9 +159,9 @@ For the adjustment pass (not changed):
 - Words: "players", "in-game", "Pixl shop", "Pixo/Slack" (the Save silently boxes), "DMs them directly", "pixl.hackclub.com/form/*" (Forms description),
   "Restoration Energy" and "Core Vault" (Community Goals; LOADOUT has eras and goals measured in approved hours), "Trophies", "Trials", "Beacon-locked",
   "XP", "Slack ID or exact in-game name" (personal items), "Mystery Merchant" and "Review Blitz" event wording, "idea playground".
-- Referrals: the reward tiers, the milestone (83 px every 10th) and the +4 px/h boost are Pixl's numbers kept so the page renders; plans/02 sets no
+- Referrals: the reward tiers, the milestone (83 px every 10th) and the +4 px/h boost are Pixl's numbers kept so the page renders; plans/ROADMAP.md sets no
   referral reward. Replace the sentence with `NO_REWARD_SENTENCE` and remove the amounts, or leave the page showing counts only.
-- Shop: regions are Pixl's eight (US, Asia, North America, ...); LOADOUT Ore prices are the same everywhere (plans/02 s26), so the regional price table
+- Shop: regions are Pixl's eight (US, Asia, North America, ...); LOADOUT Ore prices are the same everywhere (plans/ROADMAP.md), so the regional price table
   and the "Regional pricing" page may go. Categories (Grants, Merch, Tech, 3D Printers, Software, Kits, Other) are Pixl's; LOADOUT groups by track and
   kind. Items have no image (no brand assets); the placeholder tile shows. "Edit price in every region" and the CSV upload stay stubs on the in-memory list.
 - Events: only Show and Tell exists on the participant side; the five Pixl types are samples. Community goal progress is computed, not counted.

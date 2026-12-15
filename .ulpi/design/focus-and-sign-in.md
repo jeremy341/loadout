@@ -33,18 +33,19 @@ Every old address still resolves. The Ship tab on the project page is an entry t
 
 ## New project wizard
 
-The wizard has one job: make a project with a kind, a track, an idea, a name and optional links.
+One flow for every builder. The wizard has five steps: Track, Idea, Name, Links (Build for Hardware) and Check (`lib/platform/wizard.ts`). Kind is not a step; it follows from the track picked on the first one. The compact first-run and repeat-run paths of the autumn briefs are gone (`NewProjectCompact` is not in the code).
 
-- **First run** (nothing remembered): six steps in order: kind, track, idea, name, links, review. The column is 880px wide. A Close control is always there. A chosen tile shows its choice by its border, a filled marker and the radio itself. There is no entrance sweep, no lock-in animation and no hover lift on the choice tiles. Software adds a Track step after the kind; Hardware skips it.
-- **Repeat run** (a kind and track are remembered in the browser): one compact page, in the same order top to bottom: kind and track (the remembered ones selected, still changeable), idea, name, optional links, and "Create project". The remembered choice is written after a project is created. The first-run path is unchanged.
-- **Draft recovery** uses `sessionStorage` and is unchanged on the first-run path. A restored draft shows a Callout with "Start over" and "Dismiss".
-- **Links step.** Hackatime is wired through `HackatimeProjects.tsx`, which draws nothing while its project list is empty. Hackatime is not connected on this base: the coding-hours row shows a neutral waiting line while Hackatime is off or not configured and nothing is stored (see [projects.md](projects.md)).
-- **States.** Idle, pending ("Creating"), field error (at the field; the first one takes focus), server error (a Callout above the action), blocked storage, restored draft.
-- **Review step.** The project card (cover, name, track badge, description), with Back and Create project. Back and the step bar are the way to change an answer.
-- **Spacing.** The space above the step bar and between the bar and the question is small on every step (page top padding `clamp(8px, 3vh, 28px)`, body top padding `clamp(4px, 1.5vh, 16px)`).
-- **Responsive.** 320 to 1440 with no sideways scroll; targets 44px; the action bar stacks on phones.
-
-**Not in the code, not carried as current:** the 18 Nov kind-tile lock-in effect (a hatched sweep, registration marks and a track rise), the Phantom-style hover lift, and the sparks list and preview card. They were tried in the minimal pass and are gone from the wizard.
+- **Room layout.** The wizard is a full-screen room. The focus card takes the viewport and the Display row is hidden for this route. The top row, in a 760px column, has a Close control and the mine rail (`WizardRail.tsx`): an ore cart rides one rail over the five step names, and the rail is gold as far as the builder has come. Each step's question is the page's `h1`, centred in the pixel face. A lede sits under it, then the answer in one 640px column. The footer has Back (ghost; absent on step 1) and Next (the one yellow primary). On the last step Next reads "Create project".
+- **Track.** Four paper cards in a 2 by 2 grid (one column under 700px). Each card has its track drawing, the track name and one line of build text. Only the chosen card carries the word "Selected".
+- **Idea.** One textarea of 10 to 500 characters (provisional). "Need a spark?" offers three suggestions as plain rows, and "More ideas" is a text link. Undo is available.
+- **Name.** One large underlined field, 1 to 80 characters (provisional), and the live project card (`ProjectPreviewCard`) under it. There is no public-project notice.
+- **Links.** Two address fields side by side (one column on phones), then the coding-hours row, or the Hackatime list when it is connected (see [projects.md](projects.md)). For Hardware this step is Build: a build-file checklist.
+- **Check.** Centred: the headline, the project card, and the two addresses under it. No build check here; the build check runs at ship.
+- **Remembered track.** A returning builder's last track is applied once after mount, labelled "Your last track", only when no draft is being restored. It is not a draft: it does not make Close ask, and it is replaced the moment the builder picks.
+- **Keyboard and screen readers.** Arrow keys move between the parts of a choice, Space selects, and Enter advances without submitting (Enter in the idea box is a new line). Focus moves to the step heading on each change, and to the first field or part on error. Escape on a changed form opens the leave sheet, where Stay is the filled button and Leave is text.
+- **States.** Empty, partial, field error, server error on Check (a Callout above the action), request failed ("Could not create the project", an alert Callout; the draft stays), saving ("Creating project", busy, with a polite status line), restored draft (a centred notice with its two actions), rate limited, not eligible.
+- **Motion.** None. The rail redraws on a step change; the old progress fill transition is gone.
+- **Responsive.** 320 to 1440 with no sideways scroll. The question is 32px at 360px wide and below (40px with large reading text). Targets are 44px.
 
 ## Ship
 
@@ -115,5 +116,5 @@ Rules that bind the sign-in work:
 
 ## Owner questions
 
-1. Whether the wizard should keep its first-run and repeat-run split, or always show the six steps. **[owner: confirm]**
-2. Whether the focus gate's "Sign in to continue" should name the platform or stay as it is. **[owner: confirm]**
+1. Whether the focus gate's "Sign in to continue" should name the platform or stay as it is. **[owner: confirm]**
+2. Whether the Links step should show the Hackatime list before the Hackatime link is switched on. **[owner: confirm]**

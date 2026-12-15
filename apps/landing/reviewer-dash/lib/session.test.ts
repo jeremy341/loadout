@@ -29,7 +29,7 @@ describe("stable reviewer identity", () => {
         person_key: sa.personId,
         action: "added",
         before: [],
-        after: ["review"],
+        after: ["reviewer"],
         created_at: new Date(SINCE + 1000).toISOString(),
       },
     ];

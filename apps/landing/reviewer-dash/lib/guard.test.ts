@@ -128,7 +128,7 @@ describe("production staff revocation", () => {
       name: "Reviewer",
       action: "added",
       before: [],
-      after: ["review"],
+      after: ["reviewer"],
       actor: "owner",
       reason: "Prior worker grant",
       created_at: new Date().toISOString(),

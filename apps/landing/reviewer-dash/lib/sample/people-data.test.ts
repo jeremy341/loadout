@@ -74,11 +74,11 @@ describe.skipIf(!process.env.DATABASE_URL)("persistTeamRoleChange", () => {
   test("reads its before-image inside the transaction and audits the committed delta", async () => {
     const result = await persistTeamRoleChange({
       personKey: personId,
-      update: (roles: readonly string[]) => roles.filter((role) => role !== "review"),
+      update: (roles: readonly string[]) => roles.filter((role) => role !== "reviewer"),
       actorId: personId,
       reason: "Removed from the review team.",
     });
-    expect(result).toMatchObject({ id: personId, before: ["helper", "review"], after: ["helper"] });
+    expect(result).toMatchObject({ id: personId, before: ["helper", "reviewer"], after: ["helper"] });
 
     const roles = (await db().roleGrant.findMany({ where: { personId }, select: { role: true } }))
       .map((grant) => grant.role)
@@ -95,7 +95,7 @@ describe.skipIf(!process.env.DATABASE_URL)("persistTeamRoleChange", () => {
     await setRoles([]);
     await persistTeamRoleChange({
       personKey: personId,
-      update: () => ["review", "second_pass"],
+      update: () => ["reviewer", "second_pass"],
       actorId: personId,
       reason: "Granted reviewer permissions.",
     });
@@ -106,7 +106,7 @@ describe.skipIf(!process.env.DATABASE_URL)("persistTeamRoleChange", () => {
     delete stores[storeKey];
     try {
       const restarted = await import(`./people-data.ts?restart=${RUN}`);
-      expect(await restarted.readTeamRoleTarget(personId)).toMatchObject({ permissions: ["review", "second_pass"] });
+      expect(await restarted.readTeamRoleTarget(personId)).toMatchObject({ permissions: ["reviewer", "second_pass"] });
     } finally {
       if (previousStore === undefined) delete stores[storeKey];
       else stores[storeKey] = previousStore;
@@ -116,13 +116,13 @@ describe.skipIf(!process.env.DATABASE_URL)("persistTeamRoleChange", () => {
   test("undo restores the DB before-image once and audits the actual current state", async () => {
     const changed = await persistTeamRoleChange({
       personKey: personId,
-      update: (roles: readonly string[]) => roles.filter((role) => role !== "review"),
+      update: (roles: readonly string[]) => roles.filter((role) => role !== "reviewer"),
       actorId: personId,
       reason: "Removed from the review team.",
     });
     expect(changed?.auditId).toBeTruthy();
     const undone = await undoPersistedTeamRoleChange(changed?.auditId ?? "", personId);
-    expect(undone).toMatchObject({ before: ["helper"], after: ["helper", "review"] });
+    expect(undone).toMatchObject({ before: ["helper"], after: ["helper", "reviewer"] });
     expect(await undoPersistedTeamRoleChange(changed?.auditId ?? "", personId)).toBeNull();
 
     const grants = (await db().roleGrant.findMany({ where: { personId }, select: { role: true } }))
@@ -142,7 +142,7 @@ describe.skipIf(!process.env.DATABASE_URL)("persistTeamRoleChange", () => {
     try {
       const saved = await persistTeamRoleChange({
         personKey: key,
-        update: () => ["review"],
+        update: () => ["reviewer"],
         actorId: personId,
         reason: "Granted reviewer permissions.",
       });
@@ -161,7 +161,7 @@ describe.skipIf(!process.env.DATABASE_URL)("persistTeamRoleChange", () => {
     const workerTwo = await import(`./people-data.ts?worker-two=${RUN}`);
     await workerOne.persistTeamRoleChange({
       personKey: personId,
-      update: (roles: readonly string[]) => roles.filter((role) => role !== "review"),
+      update: (roles: readonly string[]) => roles.filter((role) => role !== "reviewer"),
       actorId: personId,
       reason: "Revoked reviewer permissions.",
     });
@@ -175,13 +175,13 @@ describe.skipIf(!process.env.DATABASE_URL)("persistTeamRoleChange", () => {
     await setRoles([]);
     const grant = persistTeamRoleChange({
       personKey: personId,
-      update: (roles) => [...roles, "review"],
+      update: (roles) => [...roles, "reviewer"],
       actorId: personId,
       reason: "Granted reviewer permissions.",
     });
     const remove = persistTeamRoleChange({
       personKey: personId,
-      update: (roles: readonly string[]) => roles.filter((role) => role !== "review"),
+      update: (roles: readonly string[]) => roles.filter((role) => role !== "reviewer"),
       actorId: personId,
       reason: "Removed reviewer permissions.",
     });
@@ -190,10 +190,10 @@ describe.skipIf(!process.env.DATABASE_URL)("persistTeamRoleChange", () => {
 
     expect(granted?.auditId).toBeTruthy();
     if (removed?.auditId) {
-      expect(removed.before).toContain("review");
-      expect(final?.permissions).not.toContain("review");
+      expect(removed.before).toContain("reviewer");
+      expect(final?.permissions).not.toContain("reviewer");
     } else {
-      expect(final?.permissions).toContain("review");
+      expect(final?.permissions).toContain("reviewer");
     }
   });
 });

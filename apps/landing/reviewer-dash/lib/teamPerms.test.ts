@@ -75,7 +75,7 @@ describe("team role writes", () => {
         setTeamPerms(owner, {
           slackId: "missing-target",
           name: "Missing target",
-          permissions: ["review"],
+          permissions: ["reviewer"],
           label: "added",
         }),
       ).rejects.toThrow(/target/i);

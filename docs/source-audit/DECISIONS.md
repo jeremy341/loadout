@@ -165,7 +165,7 @@ The owner decided on 15 December 2026 that eligibility for the 13–18 age limit
 
 ## Owner decisions — 14 December 2026
 
-These were recorded in the cleanup brief of 14 December 2026. They are stated here as decided. Code and public copy must match them.
+These were recorded in the cleanup brief of 14 December 2026 (internal brief, no longer in this repo). They are stated here as decided. Code and public copy must match them.
 
 - **A ban freezes Ore.** A banned person keeps their Ore but cannot spend it. Pending Ore is held: it is not released, not confirmed and not taken back while the ban is on. Lifting the ban unfreezes it. A banned teammate's share is frozen with them, so the whole team's approval waits. For a banned project, pending Ore is held for every teammate and its hours stop counting. Public text says "frozen", not "taken back". Code: `refuseIfFrozen` in `apps/landing/lib/platform/review-actions.ts`.
 - **Repeat ships need at least 5 approved hours.** An update to an approved project must add 5 new approved hours. Code: `UPDATE_MIN_MINUTES` (300) in `apps/landing/lib/platform/review-rules.ts`. The first ship has its own rule in the same code.
@@ -176,7 +176,7 @@ These were recorded in the cleanup brief of 14 December 2026. They are stated he
 
 ## Owner decisions — recorded 15 December 2026
 
-The docs refresh brief of 15 December 2026 records these. The decision dates are not written in the brief.
+The docs refresh brief of 15 December 2026 (internal brief, no longer in this repo) records these. The decision dates are not written in the brief.
 
 - **Toolbelt rewards are planned, not live.** The public Toolbelt page (`content/docs/toolbelt.md`) must match the code.
 - **Staff settings are not stored yet.** In production the save is refused, and the settings page says "Not stored yet". Code: `apps/landing/app/(reviewer)/reviewer/settings/SettingsClient.tsx`.

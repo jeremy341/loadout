@@ -45,6 +45,14 @@ The wizard's steps, the room layout and its states are in [focus-and-sign-in.md]
 - Hardware Build step: a build-file checklist. Creation never requires build files. Unmet items say "Not yet" in words; met items show the tick and say "Done". The ship gate is not changed by this step.
 - A track step is not a draft. The remembered track is never written into the session draft.
 
+### Creation effect (the pencil)
+
+After a project is created, a paper slip shows a pencil writing the new project's name. The page already says the project was created, so the slip is decoration: it is hidden from assistive technology and takes no pointer input. It is one of the three paper effects the platform allows (owner decision, 5 Dec 2026; the other two are the ship stamp and the journal tape).
+
+- The 3D pencil is downloaded only when the builder has not paused motion. A failed download leaves the flat pencil (`FlatPencil`), which is not an error.
+- With reduced motion, from the system or the builder's setting, the slip does not animate (`still` in `CreationSlip.tsx`).
+- The effect is mounted once in the root layout and draws nothing until a project has just been created. It sits in an error boundary that renders nothing, so a failure never reaches the error screen (`apps/landing/components/effects/creation/`).
+
 ## Hackatime link (consent and mapping)
 
 Hackatime is connected through the Links step only, and only when `HACKATIME_LINK_ENABLED` and the provider configuration are complete (`lib/platform/hackatime/oauth.ts`). On this base the link is not live (owner decision: Hackatime OAuth not live); the Links step shows the honest "not connected" placeholder.

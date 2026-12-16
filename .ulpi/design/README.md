@@ -77,4 +77,4 @@ These belong to the reviewer desk and the staff stream. They were not edited in 
 - [`DESIGN.md`](DESIGN.md): the entrypoint and the brief rules.
 - [`docs/design/system/design-system.md`](../../docs/design/system/design-system.md): tokens, type, colour, grain, rulers, icons and motion.
 - [`docs/design/system/ui-theme.md`](../../docs/design/system/ui-theme.md): the Field Zine theme for participant pages.
-- `plans/`: product plans. Plans 01 and 02 own eligibility, rewards and the economy.
+- `plans/`: the public roadmap (`plans/ROADMAP.md`). The full product plans are kept internal, outside the public repository.

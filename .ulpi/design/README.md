@@ -7,7 +7,7 @@ Updated 15 Dec 2026 (docs refresh, D5). The briefs were merged into one record p
 ## Owner decisions that the briefs must match
 
 - Levels run to LV.20 at about 275 approved hours in one track. The level discount reaches 20% at LV.20, with a 40% combined cap.
-- Ore: 10 Ore = $4.35 internally [owner: confirm]. Visitors see Ore only.
+- Ore: 10 Ore per approved hour (`lib/platform/review-rules.ts`). Visitors see Ore only. The internal money conversion is kept out of this repository [owner: confirm].
 - Each project has one track. Research Mode is a modifier, not a fifth track.
 - Ages 13 to 18.
 - No forum, threads or chat on Community. The shop takes no requests and has no voting.

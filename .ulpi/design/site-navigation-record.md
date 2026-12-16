@@ -4,7 +4,7 @@ Merged on 25 Oct 2026 from 6 design briefs. Each section keeps its original text
 
 ## Restore the compact mobile navbar
 
-_Merged from `mobile-nav-single-row.md`._
+_Merged from `mobile-nav-single-row.md` (removed brief, see git history)._
 
 ### Problem and scope
 
@@ -29,7 +29,7 @@ A UI engineer implements only home.css and the appropriate existing navigation r
 
 ## Docs on phones: Guides drawer
 
-_Merged from `docs-phone-guides-drawer.md`._
+_Merged from `docs-phone-guides-drawer.md` (removed brief, see git history)._
 
 Status: implemented locally. The icons await licence confirmation before any commit. Scope: the LOADOUT Docs routes (`/docs/...`) at 820px wide and below. Desktop is unchanged.
 Binds to: [DESIGN.md](DESIGN.md) and the [design system](../../docs/design/system/design-system.md). Supersedes the in-page "Guides" row and the Topics sheet from this session (both were built and rejected).
@@ -119,7 +119,7 @@ Built in this session against this brief, by the same agent that wrote it. The `
 
 ## Docs sidebar (the Docs directory)
 
-_Merged from `docs-sidebar-paper.md` (its decisions kept; its dated status removed)._
+_Merged from `docs-sidebar-paper.md` (removed brief, see git history) (its decisions kept; its dated status removed)._
 
 The Docs are stream S4's area. Coordinate before touching them. The Docs sidebar is the dashboard sidebar with a longer list, not a separate product: one cut-paper sheet with the dashboard's wavy right edge and drop shadow. Its controls are text, not boxes. The current guide is marked the way the dashboard marks its current page: heavier weight and a 2px left indicator, never a filled slab.
 
@@ -136,7 +136,7 @@ The Docs are stream S4's area. Coordinate before touching them. The Docs sidebar
 
 ## Rock bottom: the 404 and cave-in pages
 
-_Merged from `rock-bottom-404.md`._
+_Merged from `rock-bottom-404.md` (removed brief, see git history)._
 
 Status: implemented on the site-polish branch, awaiting owner check.
 Binds to: [DESIGN.md](DESIGN.md) and the [design system](../../docs/design/system/design-system.md).
@@ -231,7 +231,7 @@ Loaded for this change: `frontend-design-ui-ux` (this spec), `frontend-design`, 
 
 ### 404 names: the paths that know a name
 
-_Merged from `mine-marker-pass.md`, section 4 ("The 404 knows names")._
+_Merged from `mine-marker-pass.md` (removed brief, see git history), section 4 ("The 404 knows names")._
 
 The 404 is unchanged for every other path. For these paths (case-insensitive, one segment), the second sentence of the lead becomes one line. Where Docs has a section, a text link is added at the end of the lead.
 
@@ -250,7 +250,7 @@ The 404 is unchanged for every other path. For these paths (case-insensitive, on
 
 ## Restore main's Era and footer revision panel
 
-_Merged from `restore-main-era-footer.md`._
+_Merged from `restore-main-era-footer.md` (removed brief, see git history)._
 
 Status: owner-approved bounded restoration, 2026-10-16. Source: freshly fetched `origin/main`, commit `16ed4c3`. User explicitly limits this change to Era and footer; no other audit findings or prize strip changes.
 
@@ -277,7 +277,7 @@ Restored locally. Era component matches fetched main after line-ending normaliza
 
 ## FAQ question readability
 
-_Merged from `faq-question-readability.md`._
+_Merged from `faq-question-readability.md` (removed brief, see git history)._
 
 **Status:** Implemented.
 
@@ -300,7 +300,7 @@ Question labels are a little easier to read while the FAQ rows, content, and int
 
 ## Community channel links
 
-_Merged from `community-channel-links.md`._
+_Merged from `community-channel-links.md` (removed brief, see git history)._
 
 Status: owner-approved local implementation, 2026-10-16. The owner explicitly forbids sending messages; no Slack kickoff or post is authorized.
 

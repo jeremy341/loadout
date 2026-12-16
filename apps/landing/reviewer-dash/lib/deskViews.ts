@@ -1,14 +1,12 @@
-// What the overview, stats and fulfiller pages show, and where it came from. In production (without the private sample switch) each page
+// What the overview and stats pages show, and where it came from. In production (without the private sample switch) each page
 // reads real counts from the database or says that nothing is available; the fixture readers run only when reviewerSamplesOn() allows
 // them. A result is "live" (database figures), "sample" (fixture figures that the page must label) or "unavailable" (no database, so no
 // figures at all). Nothing here writes.
 import { databaseConfigured } from "@/lib/platform/db";
-import { foldFulfillerWork, stageOfOrder } from "@/lib/platform/desk-summary";
 import {
   readApprovedGallery,
   readDeskCounts,
   readDeskGrowth,
-  readFulfillerCommitments,
   readPublicTotals,
   readShipsSeries,
 } from "@/lib/platform/desk-summary-data";
@@ -16,9 +14,6 @@ import {
   getGrowthSeries,
   getStats,
   listActivityFeed,
-  displayNamesBySlackId,
-  fulfillerStatsBySlackId,
-  listOrdersForFulfiller,
   listViolations,
   publicGallery,
   publicStats,
@@ -27,7 +22,6 @@ import {
 } from "./db";
 import { loadAudits } from "./real";
 import { reviewerSamplesOn } from "./sample/availability";
-import { readTeamRoleTarget } from "./sample/people-data";
 
 type Loaded<T> = { source: "live" | "sample"; data: T } | { source: "unavailable" };
 
@@ -133,60 +127,4 @@ export async function loadStats(days: number): Promise<Loaded<StatsPageData>> {
   if (source === "live") return { source, data: await liveStats(days) };
   const [stats, gallery] = await Promise.all([publicStats(days), publicGallery(12)]);
   return { source, data: { stats, gallery } };
-}
-
-type FulfillerHistoryRow = {
-  id: string | number;
-  user_id: string;
-  item_name: string;
-  quantity: number;
-  status: "pending" | "claimed" | "ordered" | "credited" | "shipped" | "done" | "cancelled";
-  tracking: string;
-  claimed_at: string | null;
-  shipped_at: string | null;
-  player_name: string;
-};
-export type FulfillerView = {
-  name: string;
-  stats: { claimed: number; shipped: number; done: number; inQueue: number; avgShipSeconds: number; lastActivity: string | null };
-  orders: FulfillerHistoryRow[];
-};
-
-const EMPTY_WORK = { claimed: 0, shipped: 0, done: 0, inQueue: 0, avgShipSeconds: 0, lastActivity: null };
-
-async function sampleFulfiller(slackId: string, limit: number): Promise<FulfillerView> {
-  const [stats, orders, names] = await Promise.all([fulfillerStatsBySlackId(), listOrdersForFulfiller(slackId, limit), displayNamesBySlackId([slackId])]);
-  return { name: names.get(slackId) || slackId, stats: stats.get(slackId) ?? EMPTY_WORK, orders };
-}
-
-// The fulfiller's real work: every figure is counted from the orders they committed to. A person who is no longer a fulfiller gives null.
-async function liveFulfiller(slackId: string, limit: number): Promise<FulfillerView | null> {
-  const target = await readTeamRoleTarget(slackId);
-  if (!target?.permissions.includes("fulfiller")) return null;
-  const rows = await readFulfillerCommitments(target.id);
-  const work = foldFulfillerWork(rows);
-  return {
-    name: target.displayName || slackId,
-    stats: { ...work, done: work.delivered, lastActivity: work.lastActivity?.toISOString() ?? null },
-    orders: rows.slice(0, limit).map((row) => ({
-      id: row.commitmentId,
-      user_id: row.buyerId,
-      item_name: row.items,
-      quantity: row.quantity,
-      status: stageOfOrder(row.orderStatus),
-      tracking: row.tracking,
-      claimed_at: row.committedAt.toISOString(),
-      shipped_at: row.shippedAt?.toISOString() ?? null,
-      player_name: row.buyerName,
-    })),
-  };
-}
-
-// null: the person is not a fulfiller, so the page is a 404.
-export async function loadFulfiller(slackId: string, limit: number): Promise<Loaded<FulfillerView> | null> {
-  const source = sourceNow();
-  if (source === "unavailable") return UNAVAILABLE;
-  if (source === "sample") return { source, data: await sampleFulfiller(slackId, limit) };
-  const data = await liveFulfiller(slackId, limit);
-  return data ? { source, data } : null;
 }

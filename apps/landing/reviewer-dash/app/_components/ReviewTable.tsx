@@ -14,6 +14,7 @@ import { isAllowedImageSrc } from "@/reviewer-dash/lib/safeUrl";
 import { projectInitial, thumbTone } from "@/reviewer-dash/lib/projectThumb";
 import { RowSelect, SelectAllBox } from "@/reviewer-dash/app/_components/MassSelect";
 import { Badge, EmptyRow, Mono, Muted, Table } from "@/reviewer-dash/app/_ui/ui";
+import "@/reviewer-dash/app/_ui/review-queue.css";
 
 function fmtHM(hours: number): string {
   const h = Math.floor(hours);
@@ -69,6 +70,7 @@ export function ReviewTable({
   ];
 
   return (
+    <div className="rq">
     <Table headers={headers}>
       {rows.map((p) => {
         // Never the legal name: these rows are client props, and the queue
@@ -92,7 +94,7 @@ export function ReviewTable({
             title={lockLabel ?? undefined}
           >
             {selectName && (
-              <td onClick={(e) => e.stopPropagation()}>
+              <td data-col="select" onClick={(e) => e.stopPropagation()}>
                 <RowSelect id={String(p.id)} name={selectName} label={`Select ${p.name}`} />
               </td>
             )}
@@ -100,7 +102,7 @@ export function ReviewTable({
                 keyboard navigation working; the row's onClick covers the rest.
                 The overlay is scoped to this <td> because position:relative on
                 a <tr> isn't a reliable containing block across browsers. */}
-            <td className="relative">
+            <td className="relative" data-col="project">
               {!lock && <Link href={href} prefetch={false} aria-label={p.name} className="absolute inset-0 z-10" />}
               <div className="flex min-w-0 items-center gap-3">
                 {isAllowedImageSrc(p.image_url) ? (
@@ -132,7 +134,7 @@ export function ReviewTable({
                 </div>
               </div>
             </td>
-            <td>
+            <td data-col="maker">
               {makerLinks ? (
                 <Link
                   href={`/players/${p.user_id}`}
@@ -146,7 +148,7 @@ export function ReviewTable({
                 <span className="block max-w-[220px] truncate">{maker}</span>
               )}
             </td>
-            <td>
+            <td data-col="status">
               <div className="flex flex-wrap items-center gap-1.5">
                 <StatusBadge status={p.status} />
                 {flaggedIds?.includes(Number(p.id)) && <Badge tone="warning">Integrity flag</Badge>}
@@ -171,7 +173,7 @@ export function ReviewTable({
               </div>
             </td>
             {showFirstPass && (
-              <td>
+              <td data-col="first">
                 {hasCurrentFirstPass(p) ? (
                   <>
                     <span className="block max-w-[180px] truncate">{staffName(p.first_pass_by, "-")}</span>
@@ -186,7 +188,7 @@ export function ReviewTable({
                 ) : <Muted>-</Muted>}
               </td>
             )}
-            <td className="whitespace-nowrap">
+            <td className="whitespace-nowrap" data-col="wait">
               <div className="font-bold">{waited(queueWaitSince(p))}</div>
               <Muted className="text-xs">{fmtHM(p.hours)} logged</Muted>
             </td>
@@ -195,5 +197,6 @@ export function ReviewTable({
       })}
       {rows.length === 0 && <EmptyRow colSpan={headers.length} title={emptyLabel} icon="checkmark" />}
     </Table>
+    </div>
   );
 }

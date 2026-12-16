@@ -6,6 +6,7 @@ import { recordAudit } from "./audit";
 import { deleteBotDataForSlackIdInTransaction } from "./bot/erasure-data";
 import { ORDER_ALERT_KIND } from "./bot/order-alerts";
 import { db } from "./db";
+import { revokeStoredHackatimeGrant, type StoredHackatimeTokens } from "./hackatime/oauth-data";
 import { removeImage } from "./media-store";
 import { erasureGraceDays, isErasureEligible } from "./privacy";
 import { HOUR_CREDIT_KINDS, releasePendingFor } from "./project-credit-data";
@@ -13,7 +14,11 @@ import { creditEntries } from "./team-credit";
 
 type Tx = Prisma.TransactionClient;
 type Client = Pick<PrismaClient, "$transaction">;
-type Dependencies = { client: Client; removeMedia: typeof removeImage };
+type Dependencies = {
+  client: Client;
+  removeMedia: typeof removeImage;
+  revokeHackatime: (tokens: StoredHackatimeTokens) => Promise<unknown>;
+};
 type ErasureReferences = {
   apiKeyIds: string[];
   projectIds: string[];
@@ -257,7 +262,7 @@ async function redactRetainedRows(
   await tx.ledgerEntry.updateMany({ where: { personId }, data: { reason: "Account erased", projectId: null } });
   await tx.shopOrder.updateMany({
     where: { personId },
-    data: { region: null, trackingNumber: null, carrier: null, supplier: null, shippedById: null },
+    data: { region: null, shipTo: null, trackingNumber: null, carrier: null, supplier: null, shippedById: null },
   });
   await tx.shopOrder.updateMany({ where: { shippedById: personId }, data: { shippedById: null } });
   await tx.orderStatusEvent.updateMany({ where: { actorId: personId }, data: { actorId: null } });
@@ -334,20 +339,24 @@ export async function completeErasureRequest(
 ): Promise<boolean> {
   const client = overrides.client ?? db();
   const removeMedia = overrides.removeMedia ?? removeImage;
+  const revokeHackatime = overrides.revokeHackatime ?? revokeStoredHackatimeGrant;
   const graceDays = input.graceDays ?? erasureGraceDays();
-  return client.$transaction(async (tx) => {
+  // The Hackatime tokens are read inside the transaction that deletes them, and revoked upstream only after it commits: no
+  // provider call holds the row locks, and a request that is not completed revokes nothing.
+  const outcome = await client.$transaction(async (tx): Promise<{ done: boolean; hackatime: StoredHackatimeTokens | null }> => {
+    let hackatime: StoredHackatimeTokens | null = null;
     const request = await tx.erasureRequest.findUnique({
       where: { id: input.requestId },
       select: { id: true, personId: true, status: true, requestedAt: true, scheduledFor: true },
     });
-    if (!request || !isErasureEligible(request, input.now, graceDays)) return false;
+    if (!request || !isErasureEligible(request, input.now, graceDays)) return { done: false, hackatime };
     await tx.$queryRaw`SELECT "id" FROM "Person" WHERE "id" = ${request.personId} FOR UPDATE`;
     await tx.$queryRaw`SELECT "id" FROM "ErasureRequest" WHERE "id" = ${request.id} FOR UPDATE`;
     const lockedRequest = await tx.erasureRequest.findUnique({
       where: { id: request.id },
       select: { id: true, personId: true, status: true, requestedAt: true, scheduledFor: true },
     });
-    if (!lockedRequest || !isErasureEligible(lockedRequest, input.now, graceDays)) return false;
+    if (!lockedRequest || !isErasureEligible(lockedRequest, input.now, graceDays)) return { done: false, hackatime };
 
     const person = await tx.person.findUnique({ where: { id: request.personId }, select: { id: true, slackId: true } });
     if (person) {
@@ -363,12 +372,20 @@ export async function completeErasureRequest(
           },
         });
       }
+      const link = await tx.hackatimeLink.findUnique({
+        where: { personId: person.id },
+        select: { accessTokenEncrypted: true, refreshTokenEncrypted: true },
+      });
+      if (link) hackatime = { accessTokenEncrypted: link.accessTokenEncrypted, refreshTokenEncrypted: link.refreshTokenEncrypted };
       await scrubTickets(tx, person.id, person.slackId);
       await releaseTeamCredit(tx, person.id, input.now);
       await redactRetainedRows(tx, person.id, input.now, references);
       await deletePersonalRows(tx, person.id);
     }
     await completeRequest(tx, request.personId, input.now);
-    return true;
+    return { done: true, hackatime };
   });
+  // Best effort: the only stored copy of the tokens is already gone, so a failed revoke leaves a grant nobody holds.
+  if (outcome.done && outcome.hackatime) await revokeHackatime(outcome.hackatime).catch(() => undefined);
+  return outcome.done;
 }

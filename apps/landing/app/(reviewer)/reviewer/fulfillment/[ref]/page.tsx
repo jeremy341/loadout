@@ -1,0 +1,248 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { requirePage, type AdminAccess } from "@/reviewer-dash/lib/guard";
+import { audit } from "@/reviewer-dash/lib/audit";
+import { Badge, Callout, Card, CardHeader, DescriptionList, Timeline, formatDate, formatDateTime } from "@/reviewer-dash/app/_ui/ui";
+import { customOrdersEnabled } from "@/lib/platform/custom-orders";
+import { customOrderForStaff } from "@/lib/platform/custom-orders-data";
+import { addressState, CUSTOM_STATUS_LABEL, formatUsd, nextStep, parseDeskRef } from "@/lib/platform/fulfilment-desk";
+import { deskShopOrder, type DeskShopOrder } from "@/lib/platform/fulfilment-desk-data";
+import { formatOre } from "@/lib/platform/ledger";
+import { USD_PER_TEN_ORE } from "@/lib/platform/review";
+import { CustomOrderDecisionForms } from "../CustomOrderDecisions";
+import { History, NextStepPanel, ShippingLabel, ShipToPanel, StageBadge, Steps } from "../parts";
+import "../desk.css";
+
+export const dynamic = "force-dynamic";
+
+function BackLink() {
+  return (
+    <Link href="/fulfillment" className="hc-link fd-back">
+      ← All orders
+    </Link>
+  );
+}
+
+function BudgetLine({ order }: { order: DeskShopOrder }) {
+  const budget = formatUsd(order.budgetCents);
+  const rate = `${order.totalOre.toLocaleString("en-GB")} Ore at $${USD_PER_TEN_ORE.toFixed(2)} per 10 Ore`;
+  if (order.paidCents === null) return <p>Budget <strong>{budget}</strong>: {rate}.</p>;
+  const difference = order.budgetCents - order.paidCents;
+  return (
+    <p>
+      Budget <strong>{budget}</strong> ({rate}). Paid <strong>{formatUsd(order.paidCents)}</strong>,{" "}
+      {difference >= 0 ? `${formatUsd(difference)} under budget.` : `${formatUsd(-difference)} over budget, approved by an owner.`}
+    </p>
+  );
+}
+
+async function ShopOrderPage({ number, access }: { number: string; access: AdminAccess }) {
+  const viewer = { personId: access.session.personId, isOwner: access.isOwner };
+  const order = await deskShopOrder(number, viewer);
+  if (!order) notFound();
+  const state = addressState({ stage: order.stage, canSee: order.canSeeBuyer, hasAddress: order.shipTo !== null });
+  // An address view is audited with the order only, never the address.
+  if (state === "available") await audit({ action: "fulfillment.address_view", result: "ok", slackId: access.session.slackId, target: `order:${order.number}` });
+  const next = nextStep({
+    stage: order.stage,
+    viewerIsOwner: access.isOwner,
+    viewerIsClaimer: order.claim?.personId === viewer.personId,
+    viewerIsBuyer: order.buyer.id === viewer.personId,
+    claimerName: order.claim?.name ?? null,
+    flagged: order.flagged,
+    budget: formatUsd(order.budgetCents),
+  });
+  const removedAs = order.stage === "delivered" || order.stage === "cancelled" ? order.stage : null;
+
+  return (
+    <div className="fd-page">
+      <BackLink />
+      <header className="fd-order-head">
+        <h1 className="hc-title">{order.number}</h1>
+        <StageBadge stage={order.stage} />
+        {order.flagged ? <Badge tone="danger" icon="important">Over budget</Badge> : null}
+        {order.grant ? <Badge tone="neutral">Sent as a grant</Badge> : null}
+        <span className="hc-caption">Shop order · placed {formatDate(order.createdAt)}</span>
+      </header>
+
+      <div className="fd-order">
+        <aside className="fd-side" aria-label="Next step">
+          <NextStepPanel order={order} next={next} />
+        </aside>
+        <div className="fd-main">
+          <Steps order={order} />
+          <ShipToPanel state={state} order={order} removedAs={removedAs} />
+
+          <section className="fd-panel" aria-labelledby="fd-items-title">
+            <h2 id="fd-items-title" className="hc-heading text-base">Items</h2>
+            <div className="hc-table-wrap" role="region" aria-labelledby="fd-items-title" tabIndex={0}>
+              <table className="hc-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Item</th>
+                    <th scope="col">Option</th>
+                    <th scope="col">Quantity</th>
+                    <th scope="col">Ore each</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {order.lines.map((line, index) => (
+                    <tr key={index}>
+                      <td>{line.name}</td>
+                      <td>{line.option || <span className="hc-muted">None</span>}</td>
+                      <td className="tabular-nums">{line.quantity}</td>
+                      <td className="tabular-nums">{line.unitOre.toLocaleString("en-GB")}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="fd-total">Total <strong>{formatOre(order.totalOre)}</strong></p>
+          </section>
+
+          <section className="fd-panel" aria-labelledby="fd-budget-title">
+            <h2 id="fd-budget-title" className="hc-heading text-base">Budget</h2>
+            <BudgetLine order={order} />
+            {order.supplier ? <p className="hc-caption">Bought from {order.supplier}.</p> : null}
+            {order.tracking ? (
+              <p className="hc-caption">
+                Tracking: {order.tracking.carrier ? `${order.tracking.carrier} ` : ""}
+                <span className="font-mono">{order.tracking.number}</span>
+              </p>
+            ) : null}
+          </section>
+
+          <section className="fd-panel" aria-labelledby="fd-buyer-title">
+            <h2 id="fd-buyer-title" className="hc-heading text-base">Buyer</h2>
+            <DescriptionList
+              items={[
+                ["Handle", order.buyer.handle ? `@${order.buyer.handle}` : "None yet"],
+                ["Name", order.canSeeBuyer ? order.buyer.displayName : "Shown to the fulfiller who claims it"],
+                ["Country", order.country ?? "Not given"],
+                ["Claimed by", order.claim ? `${order.claim.name}, since ${formatDate(order.claim.since)}` : "Nobody"],
+              ]}
+            />
+          </section>
+
+          <History events={order.events} />
+        </div>
+      </div>
+      {state === "available" && order.shipTo ? <ShippingLabel order={order} address={order.shipTo} /> : null}
+    </div>
+  );
+}
+
+async function CustomOrderPage({ id, access }: { id: string; access: AdminAccess }) {
+  const order = await customOrderForStaff(id);
+  if (!order) notFound();
+  const enabled = customOrdersEnabled();
+  const mayDecide = access.isOwner || access.isReviewer;
+  const short = order.id.slice(-6).toUpperCase();
+
+  return (
+    <div className="fd-page">
+      <BackLink />
+      <header className="fd-order-head">
+        <h1 className="hc-title">Custom {short}</h1>
+        <Badge tone="info" outline>{CUSTOM_STATUS_LABEL[order.status] ?? "Unknown status"}</Badge>
+        <span className="hc-caption">Custom Order · submitted {formatDate(order.createdAt)}</span>
+      </header>
+
+      <div className="fd-order">
+        <aside className="fd-side" aria-label="Decision">
+          <Card className="fd-next">
+            <CardHeader title="Next step" />
+            {order.status === "accepted" ? (
+              <p className="fd-next-sentence">Accepted. Custom Orders are not fulfilled through this desk yet; arrange it with the owner.</p>
+            ) : !enabled ? (
+              <Callout tone="warning"><strong>Custom Orders are paused.</strong> This record is read-only while the feature flag is off.</Callout>
+            ) : mayDecide ? (
+              <CustomOrderDecisionForms orderId={order.id} status={order.status} enabled={enabled} />
+            ) : (
+              <p className="fd-next-sentence">An owner quotes, asks for changes or declines Custom Orders.</p>
+            )}
+          </Card>
+        </aside>
+        <div className="fd-main">
+          <section className="fd-panel" aria-labelledby="fd-request-title">
+            <h2 id="fd-request-title" className="hc-heading text-base">Request</h2>
+            <DescriptionList
+              items={[
+                ["Item requested", order.itemName ?? "Request details removed"],
+                ["Participant", `${order.participant?.displayName ?? "Unknown participant"}${order.participant?.handle ? ` (@${order.participant.handle})` : ""}`],
+                ["Country", order.country ?? "Removed"],
+                ["Supplier", order.supplierUrl ? <a key="supplier" href={order.supplierUrl} target="_blank" rel="noopener noreferrer" className="hc-link">{order.supplierUrl}</a> : "Removed"],
+                ["Key specifications", order.specifications ?? "Removed"],
+                ["Technical use", order.technicalUse ?? "Removed"],
+                ["Project link", order.projectUrl ? (order.projectUrl.startsWith("https:") ? <a key="project" href={order.projectUrl} target="_blank" rel="noopener noreferrer" className="hc-link">{order.projectUrl}</a> : <Link key="project" href={order.projectUrl} className="hc-link">{order.projectUrl}</Link>) : "Not supplied"],
+                ["Submitted", formatDateTime(order.createdAt)],
+              ]}
+            />
+          </section>
+
+          {order.currentQuote ? (
+            <section className="fd-panel" aria-labelledby="fd-quote-title">
+              <h2 id="fd-quote-title" className="hc-heading text-base">Current quote, version {order.currentQuote.version}</h2>
+              <DescriptionList
+                items={[
+                  ["Exact item", order.currentQuote.exactItem],
+                  ["Base Ore price", formatOre(order.currentQuote.baseOre)],
+                  ["Related tracks", order.currentQuote.tracks.length ? order.currentQuote.tracks.join(", ") : "General item"],
+                  ["Working level discount", `${order.currentQuote.discountPercent}% — ${order.currentQuote.discountNote}`],
+                  ["Price without Requisition", formatOre(order.currentQuote.priceWithoutRequisitionOre)],
+                  ["Requisition eligibility", order.currentQuote.requisitionNote],
+                  ["Price with Requisition", order.currentQuote.requisitionEligible ? formatOre(order.currentQuote.priceWithRequisitionOre) : "Not eligible"],
+                  ["Delivery terms", order.currentQuote.deliveryTerms],
+                ]}
+              />
+              {order.acceptance ? (
+                <Callout tone="success">
+                  <strong>Accepted.</strong> {formatOre(order.acceptance.totalOre)} was debited. {order.acceptance.requisitionTrack ? `${order.acceptance.requisitionTrack} Requisition used.` : "No Requisition used."}
+                </Callout>
+              ) : null}
+            </section>
+          ) : null}
+
+          {order.quotes.length > 1 ? (
+            <section className="fd-panel" aria-labelledby="fd-quotes-title">
+              <h2 id="fd-quotes-title" className="hc-heading text-base">Quote history</h2>
+              <ol className="fd-history">
+                {order.quotes.map((quote) => (
+                  <li key={quote.id}>
+                    <span>Version {quote.version}: {quote.exactItem}{quote.id === order.currentQuoteId ? " (current)" : ""}</span>
+                    <span className="hc-caption">{formatOre(quote.priceWithoutRequisitionOre)} without Requisition · {formatDateTime(quote.createdAt)}</span>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          ) : null}
+
+          <section className="fd-panel" aria-labelledby="fd-status-title">
+            <h2 id="fd-status-title" className="hc-heading text-base">History</h2>
+            <Timeline
+              empty="No status changes yet"
+              entries={order.events.map((event) => ({
+                key: event.id,
+                title: <span>{CUSTOM_STATUS_LABEL[event.toStatus] ?? event.toStatus}{event.quoteVersion ? ` · quote v${event.quoteVersion}` : ""}</span>,
+                meta: `${event.actorType === "reviewer" ? "Staff" : "Participant"} · ${formatDateTime(event.createdAt)}`,
+                body: event.note,
+              }))}
+            />
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export async function generateMetadata({ params }: { params: Promise<{ ref: string }> }) {
+  const ref = parseDeskRef((await params).ref);
+  return { title: ref?.kind === "shop" ? ref.number : "Custom Order" };
+}
+
+export default async function FulfilmentOrderPage({ params }: { params: Promise<{ ref: string }> }) {
+  const access = await requirePage("fulfiller");
+  const ref = parseDeskRef((await params).ref);
+  if (!ref) notFound();
+  return ref.kind === "shop" ? <ShopOrderPage number={ref.number} access={access} /> : <CustomOrderPage id={ref.id} access={access} />;
+}

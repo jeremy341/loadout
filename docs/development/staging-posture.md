@@ -1,4 +1,4 @@
-# Staging posture (owner, 22 Nov 2026)
+# Owner record: staging posture (22 Nov 2026)
 
 **Internal. Not public copy.** This record states why the platform is being built and what it is allowed to claim while it is being prepared.
 

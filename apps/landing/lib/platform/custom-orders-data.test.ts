@@ -1,12 +1,15 @@
 import { afterAll, beforeEach, describe, expect, mock, test } from "bun:test";
 
-const projectGroups = [{
-  count: BigInt(4),
-  toolsMinutes: BigInt(1380),
-  systemsMinutes: BigInt(1380),
-  computeMinutes: BigInt(1380),
-  hardwareMinutes: BigInt(1380),
-}];
+// One row per credited project (credited-progress-data.ts), never the journal or ledger history behind it. The teammate's project
+// adds hours but not to the approved project count, and an owned project with no approved time yet does not count either.
+const projectGroups = [
+  { track: "Tools", approvedMinutes: BigInt(1380), owned: true },
+  { track: "Systems", approvedMinutes: BigInt(1380), owned: true },
+  { track: "Compute", approvedMinutes: BigInt(1380), owned: true },
+  { track: "Hardware", approvedMinutes: BigInt(1200), owned: true },
+  { track: "Hardware", approvedMinutes: BigInt(180), owned: false },
+  { track: "Tools", approvedMinutes: BigInt(0), owned: true },
+];
 const projectFindMany = mock(async () => [
   { track: "Tools", approvedMinutes: 1380 },
   { track: "Systems", approvedMinutes: 1380 },

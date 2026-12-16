@@ -1,5 +1,7 @@
 # Reviewer desk: brighter colours that still read
 
+> **Superseded 14 Dec 2026 by `staff-monochrome.md`.** The desk is black and white now, so there are no colour tones to brighten; the contrast thresholds in its Acceptance section are carried into the new brief and still bind.
+
 Scope: colour tokens of the staff desk only (`apps/landing/reviewer-dash`, `app/(reviewer)`). The desk keeps its quiet, minimal look.
 No layout, copy, motion, icon or feature change.
 

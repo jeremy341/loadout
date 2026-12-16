@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { databaseConfigured } from "@/lib/platform/db";
 import { bindIdentity, consumeAttempt, exchangeCode, fetchIdentity } from "@/lib/platform/hca-actions";
+import { sealShipTo } from "@/lib/platform/ship-to";
 import {
+  hcaAddressOn,
   hcaConfig,
   NONCE_COOKIE,
   PKCE_COOKIE,
@@ -82,7 +84,9 @@ async function completeCallback(request: Request, config: NonNullable<ReturnType
   const bound = await bindIdentity(fetched.identity);
   if ("error" in bound) return fail(bound.error);
 
-  const { token: sessionToken, expires } = await createSession(bound.personId);
+  // The address is sealed onto the session only when the scope is on; sealShipTo stores nothing without LOADOUT_PII_KEY.
+  const shipTo = hcaAddressOn() ? sealShipTo(fetched.identity.shipTo) : null;
+  const { token: sessionToken, expires } = await createSession(bound.personId, new Date(), shipTo);
   const response = NextResponse.redirect(new URL("/dashboard", origin ?? config.redirectUri), 303);
   response.cookies.set(SESSION_COOKIE, sessionToken, sessionCookieOptions(expires));
   response.cookies.delete({ name: NONCE_COOKIE, path: "/api/auth/hackclub" });

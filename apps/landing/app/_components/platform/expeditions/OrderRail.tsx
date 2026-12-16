@@ -24,7 +24,7 @@ function Mark({ state }: Readonly<{ state: RailStageState }>) {
   );
 }
 
-// An order's stages as a mine rail (brief .ulpi/design/order-ore-cart.md): the picture, which screen readers skip, and the
+// An order's stages as a mine rail (brief .ulpi/design/shop-and-money.md): the picture, which screen readers skip, and the
 // stages in words, which carry all of it. The cart stands where the order is. `days` adds the day under each stage (the
 // order page); the list shows the names only.
 export function OrderRail({ order, label, days = false }: Readonly<{ order: ViewOrder; label: string; days?: boolean }>) {

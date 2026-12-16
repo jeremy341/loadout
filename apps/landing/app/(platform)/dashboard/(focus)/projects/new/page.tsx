@@ -6,7 +6,7 @@ import { requireViewer } from "@/lib/platform/session";
 
 export const metadata: Metadata = { title: "New project - LOADOUT" };
 
-// The project creation wizard: five steps on one page (design brief .ulpi/design/redesign-phase-2-wizard.md). Old projects with no
+// The project creation wizard: five steps on one page (design brief .ulpi/design/focus-and-sign-in.md). Old projects with no
 // track are not affected; a new project always has one.
 function connectionNotice(value: string | string[] | undefined): string | null {
   if (typeof value !== "string") return null;
@@ -14,6 +14,7 @@ function connectionNotice(value: string | string[] | undefined): string | null {
   if (value === "sync-failed") return "Hackatime is connected, but LOADOUT could not read project data yet. Try Refresh.";
   if (value === "denied") return "You cancelled the Hackatime connection.";
   if (value === "session-expired") return "Your session expired. Sign in again before connecting Hackatime.";
+  if (value === "read-only") return "This is a read-only view of the builder's account. The Hackatime link was not changed.";
   if (value === "not-configured") return "Hackatime linking is not configured in this staging environment.";
   if (value === "server-error") return "LOADOUT could not start the Hackatime connection. Try again later.";
   if (value === "invalid-state" || value === "provider-failed") return "Hackatime could not be connected. Try again later.";

@@ -1,24 +1,25 @@
 // The switch for real ordering, and what the Orders pages read for the signed-in person. Server only (uses the database).
-//   shopOrderingOn()          the FeatureFlag row "shop-ordering"; no row, or a failed read, is off
+//   shopOrderingOn()          the FeatureFlag row "shop-ordering" (listed in KNOWN_FLAGS, so the owner's Flags page can switch it); no row, or a failed read, is off
 //   ordersForViewer(id)       the person's real orders; none and NODE_ENV=development shows the fixture orders so local screens are not empty
 //   orderForViewer(id, slug)  one order by its lower-case number, with the same development fallback
 //   savedForViewer(id)        the person's saved catalog ids, with the same fallback for the wishlist
 // Production never shows fixtures. Ordering stays closed until the owner switches the flag on.
-import { db } from "./db";
+import { isFlagOn, type FlagName } from "./flags";
 import { ORDERS, orderById, WISHLIST_IDS } from "./orders";
 import { listOrdersFor, orderForPerson } from "./orders-data";
 import type { ViewOrder } from "./orders-view";
 import { listSaved } from "./wishlist-data";
 
-export const SHOP_ORDERING_FLAG = "shop-ordering";
+export const SHOP_ORDERING_FLAG = "shop-ordering" satisfies FlagName;
 
 const showFixtures = () => process.env.NODE_ENV === "development";
 
 export async function shopOrderingOn(): Promise<boolean> {
   try {
-    const row = await db().featureFlag.findUnique({ where: { name: SHOP_ORDERING_FLAG } });
-    return row?.enabled ?? false;
-  } catch {
+    return await isFlagOn(SHOP_ORDERING_FLAG);
+  } catch (error) {
+    // Closed on purpose when the database cannot answer, but say so: a quiet "ordering is closed" hides an outage.
+    console.error("shop_ordering.flag_read_failed", (error as Error)?.name ?? "error");
     return false;
   }
 }

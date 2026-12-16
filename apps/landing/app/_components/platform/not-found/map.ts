@@ -1,6 +1,6 @@
 import { ACCOUNT_MENU, SIDEBAR_LINKS, type NavItem } from "@/lib/platform/nav";
 
-// The pure parts of the participant 404 (brief .ulpi/design/not-found-paper-v2.md): which places the map shows, how the trails
+// The pure parts of the participant 404 (brief .ulpi/design/platform-shell.md): which places the map shows, how the trails
 // run between them and how the address that was asked for is written out.
 
 export type Place = NavItem & { note: string };

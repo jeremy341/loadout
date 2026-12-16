@@ -21,6 +21,7 @@
 //   snapshotsBetween(kind, from, to)            -> { day, data }[]
 //   visibleStatsPeople(personIds)               -> Map<personId, handle>   only people who turned stats on, not banned
 import { notBlockedWith } from "../blocks-data";
+import { creditedProjects } from "../credited-progress-data";
 import { db } from "../db";
 import { parseSearchQuery } from "../search";
 import type { SelfPerson } from "./serializers";
@@ -94,25 +95,12 @@ export async function ownHoursWindow(
   };
 }
 
-// Every project the person owns, and every project where they wrote an approved journal entry. Approved time goes to whoever did
-// the work (owner decision, 10 Dec 2026): an author gets the minutes their approved entries kept, the builder the project's approved
-// minutes less their teammates' share. A solo project gives its builder its approved minutes, as before.
+// Every project the person owns, and every project where they wrote an approved journal entry, with the approved minutes that are
+// theirs. One rule for every reader of approved time (credited-progress-data.ts): whoever did the work gets it, an update in progress
+// keeps counting, and a banned project counts nowhere.
 export async function ownTrackProjects(personId: string): Promise<{ track: string | null; approvedMinutes: number }[]> {
-  const rows = await db().$queryRaw<{ track: string | null; approvedMinutes: number | bigint }[]>`
-    SELECT p."track",
-      CASE WHEN p."ownerId" = ${personId}
-        THEN GREATEST(p."approvedMinutes" - COALESCE((
-          SELECT SUM(COALESCE(j."keptMinutes", FLOOR(j."hours" * 60 + 0.5))) FROM "JournalEntry" j
-          WHERE j."projectId" = p."id" AND j."status" = 'approved' AND j."authorId" <> ${personId}), 0), 0)
-        ELSE COALESCE((
-          SELECT SUM(COALESCE(j."keptMinutes", FLOOR(j."hours" * 60 + 0.5))) FROM "JournalEntry" j
-          WHERE j."projectId" = p."id" AND j."status" = 'approved' AND j."authorId" = ${personId}), 0)
-      END::int AS "approvedMinutes"
-    FROM "Project" p
-    WHERE p."ownerId" = ${personId} OR EXISTS (
-      SELECT 1 FROM "JournalEntry" j WHERE j."projectId" = p."id" AND j."status" = 'approved' AND j."authorId" = ${personId})
-  `;
-  return rows.map((row) => ({ track: row.track, approvedMinutes: Number(row.approvedMinutes) }));
+  const rows = await creditedProjects(db(), personId);
+  return rows.map(({ track, approvedMinutes }) => ({ track, approvedMinutes }));
 }
 
 export async function ownHackatimeTracks(personId: string): Promise<Map<string, string | null>> {

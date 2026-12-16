@@ -1,4 +1,4 @@
-/* The Marker pass and the shift stamp (.ulpi/design/mine-marker-pass.md). Colours come from the homepage tokens in
+/* The Marker pass and the shift stamp (.ulpi/design/homepage.md). Colours come from the homepage tokens in
    home.css and depth-dark.css. Both are decoration: no text, no pointer events, never focusable. */
 
 /* Marker pass: on the first homepage load in a tab, one depth marker (dashed rule, hatching, dashed rule) sweeps from

@@ -64,7 +64,7 @@ export default async function PlayersPage({
         <Card>
           <CardHeader title="Mass action" icon="people-3" />
           <p className="hc-caption mb-4 text-sm">Tick builders below, then apply the action to all of them at once.</p>
-          <div className="flex flex-wrap items-end gap-3">
+          <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 xl:grid-cols-[9rem_minmax(0,1fr)_16rem_9rem_auto]">
             <Field label="Action">
               <NativeSelect name="massAction" defaultValue={defaultAction}>
                 {canWarn && <option value="warn">Warn</option>}
@@ -73,13 +73,13 @@ export default async function PlayersPage({
                 {canBan && <option value="unban">Lift bans</option>}
               </NativeSelect>
             </Field>
-            <Field label="Message / reason" hint="Required for ban and notify" className="min-w-56 flex-1">
+            <Field label="Message / reason" hint="Required for ban and notify" className="sm:col-span-2 xl:col-span-1">
               <Input name="message" maxLength={1000} placeholder="Sent to every selected builder" />
             </Field>
-            <Field label="Title" hint="Notify only" className="w-44">
+            <Field label="Title" hint="Notify only">
               <Input name="title" maxLength={100} placeholder="Message from the LOADOUT team" />
             </Field>
-            <Field label="Ban length" hint="Proposals only" className="w-36">
+            <Field label="Ban length" hint="Proposals only">
               <NativeSelect name="days" defaultValue="7">
                 <option value="1">1 day</option>
                 <option value="7">7 days</option>
@@ -87,12 +87,16 @@ export default async function PlayersPage({
                 <option value="0">Permanent</option>
               </NativeSelect>
             </Field>
-            <MassActionButton noun="builder" variant="danger" pendingLabel="Applying..." />
+            <div className="sm:col-span-2 xl:col-span-1 [&>button]:w-full xl:[&>button]:w-auto">
+              <MassActionButton noun="builder" variant="danger" pendingLabel="Applying..." />
+            </div>
           </div>
         </Card>
 
         <div>
           <Card padding="flush">
+            {/* On a phone the Projects and Joined columns drop out, so Builder, Violations and Status fit without sideways scrolling. */}
+            <div className="max-sm:[&_td:nth-child(3)]:hidden max-sm:[&_td:nth-child(6)]:hidden max-sm:[&_th:nth-child(3)]:hidden max-sm:[&_th:nth-child(6)]:hidden">
             <Table headers={[<SelectAllBox key="all" />, "Builder", "Projects", "Violations", "Status", "Joined"]}>
               {players.map((p) => (
                 <tr key={p.id}>
@@ -114,7 +118,7 @@ export default async function PlayersPage({
                   </td>
                   <td className="tabular-nums">{p.projectCount}</td>
                   <td className="tabular-nums">
-                    {p.violationCount > 0 ? <Badge tone="warning">{p.violationCount}</Badge> : <Muted>0</Muted>}
+                    {p.violationCount > 0 ? <Badge>{p.violationCount}</Badge> : <Muted>0</Muted>}
                   </td>
                   <td>{p.activeBan ? <Badge tone="danger">Banned</Badge> : <Badge tone="success">OK</Badge>}</td>
                   <td>
@@ -130,6 +134,7 @@ export default async function PlayersPage({
                 </EmptyRow>
               )}
             </Table>
+            </div>
           </Card>
           {total > 0 && (
             <p className="hc-caption mt-3 text-sm">

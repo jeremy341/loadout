@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { decryptPIIWithRotation, encryptPII } from "@/reviewer-dash/lib/crypto";
+import { decryptPIIWithRotation, encryptPII } from "@/lib/platform/pii-crypto";
 import { recordAudit } from "../audit";
 import { db } from "../db";
 import { HackatimeApiError, isValidHackatimeUserId } from "./api";
@@ -7,9 +7,12 @@ import { addDays, dayKey, HISTORY_DAYS } from "./rules";
 import {
   hackatimeLinkEnabled,
   hackatimeOAuthConfig,
+  hackatimeRevokeUrl,
   HACKATIME_CONSENT_VERSION,
   refreshAccessToken,
+  revokeToken,
   type OAuthTokens,
+  type RevokeHint,
 } from "./oauth";
 
 const ATTEMPT_TTL_MS = 10 * 60_000;
@@ -283,4 +286,36 @@ async function rewriteRotatedTokens(
       ...(refresh ? { refreshTokenEncrypted: refresh } : {}),
     },
   });
+}
+
+export type StoredHackatimeTokens = { accessTokenEncrypted: string | null; refreshTokenEncrypted: string | null };
+export type RevokeOutcome = "revoked" | "not-configured" | "no-token" | "failed";
+
+// Revokes a stored grant upstream, for account erasure. Hackatime linking is not live yet: unless the link is configured and a
+// revocation endpoint is set, nothing is sent. The refresh token goes first, since revoking it ends the grant at most providers.
+// Never throws; the caller deletes the stored tokens whatever the outcome.
+export async function revokeStoredHackatimeGrant(
+  stored: StoredHackatimeTokens,
+  deps: { env?: Record<string, string | undefined>; fetch?: typeof fetch } = {},
+): Promise<RevokeOutcome> {
+  const env = deps.env ?? process.env;
+  const config = hackatimeOAuthConfig(env);
+  const revokeUrl = hackatimeRevokeUrl(env);
+  if (!config || !revokeUrl) return "not-configured";
+  try {
+    const tokens: [string, RevokeHint][] = [
+      [decryptPIIWithRotation(stored.refreshTokenEncrypted, env).value, "refresh_token"],
+      [decryptPIIWithRotation(stored.accessTokenEncrypted, env).value, "access_token"],
+    ];
+    const present = tokens.filter(([token]) => token);
+    if (present.length === 0) return "no-token";
+    let failed = false;
+    for (const [token, hint] of present) {
+      const result = await revokeToken(config, revokeUrl, token, hint, { fetch: deps.fetch });
+      if (!result.ok) failed = true;
+    }
+    return failed ? "failed" : "revoked";
+  } catch {
+    return "failed";
+  }
 }

@@ -23,7 +23,7 @@ const SOURCE_EXT = /\.(css|tsx?|jsx?|mjs)$/;
 const SKIP_FILE = /\.(test|spec)\.[a-z]+$/;
 const SKIP_DIR = new Set(["node_modules", ".next", "__snapshots__"]);
 
-/** Breakpoints the platform stylesheets may use (plan 8.3, rule 4). */
+/** Breakpoints the platform stylesheets may use (the list in docs/design/system/design-system.md, Layout). */
 export const ALLOWED_BREAKPOINTS = new Set([360, 370, 560, 639, 640, 700, 800, 820, 900, 1024, 1080, 1100, 1359, 1360, 1420]);
 /** z-index literals that are not debt. Bigger layers come from a token. */
 export const ALLOWED_Z_INDEX = new Set([-1, 0, 1, 2, 10]);

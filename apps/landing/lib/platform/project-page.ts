@@ -17,6 +17,7 @@ export function visitorNotice(status: string): string | null {
       return "This project is in progress. The builder is logging work.";
     case "submitted":
     case "in-review":
+    case "fraud-review":
     case "second-pass":
       return "This project is waiting for review.";
     case "needs-changes":

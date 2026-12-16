@@ -6,6 +6,7 @@ import {
   ERASURE_ANONYMIZED_MODELS,
   ERASURE_DELAY_DAYS,
   erasureGraceDays,
+  erasureJobEnabled,
   isErasureEligible,
   ERASURE_KEPT_MODELS,
   ERASURE_REMOVED_MODELS,
@@ -46,6 +47,14 @@ describe("erasureScheduledFor", () => {
     expect(erasureGraceDays({ LOADOUT_ERASURE_GRACE_DAYS: "bad" })).toBe(14);
     expect(erasureScheduledFor(NOW).toISOString()).toBe("2026-12-02T09:00:00.000Z");
     expect(erasureScheduledFor(NOW, 3).toISOString()).toBe("2026-11-21T09:00:00.000Z");
+  });
+});
+
+describe("erasureJobEnabled", () => {
+  test("is on only for exactly 1", () => {
+    expect(erasureJobEnabled({})).toBe(false);
+    expect(erasureJobEnabled({ LOADOUT_ERASURE_JOB_ENABLED: "true" })).toBe(false);
+    expect(erasureJobEnabled({ LOADOUT_ERASURE_JOB_ENABLED: "1" })).toBe(true);
   });
 });
 

@@ -1,3 +1,5 @@
+import "@/reviewer-dash/app/_ui/stacked-table.css";
+import { StatTile, StatTiles } from "@/reviewer-dash/app/_components/StatTiles";
 import { requirePage } from "@/reviewer-dash/lib/guard";
 import { listReferrals, referrerLeaderboard } from "@/reviewer-dash/lib/db";
 import { NO_REWARD_SENTENCE } from "@/lib/platform/referrals";
@@ -7,8 +9,6 @@ import {
   CardHeader,
   EmptyRow,
   PageHeader,
-  Stat,
-  StatGrid,
   Table,
   formatDate,
 } from "@/reviewer-dash/app/_ui/ui";
@@ -16,7 +16,7 @@ import PaginatedTable from "@/reviewer-dash/app/_ui/PaginatedTable";
 
 export const dynamic = "force-dynamic";
 
-// A read-only list. LOADOUT has no referral reward (plans/02 section 16), so there are no amounts, tiers, milestones or boosts
+// A read-only list. LOADOUT has no referral reward (plans/ROADMAP.md), so there are no amounts, tiers, milestones or boosts
 // here: a referral counts when the invited builder has a first approved ship, and nothing is paid for it.
 export default async function ReferralsPage() {
   await requirePage("owner");
@@ -33,11 +33,11 @@ export default async function ReferralsPage() {
         description={`${NO_REWARD_SENTENCE} A referral counts once the invited builder has a first approved ship. This list only shows who invited whom.`}
       />
 
-      <StatGrid>
-        <Stat label="Total referrals" value={referrals.length} icon="friend" />
-        <Stat label="Qualified" value={qualified.length} icon="checkmark" tone="success" />
-        <Stat label="Waiting" value={referrals.length - qualified.length} icon="clock" />
-      </StatGrid>
+      <StatTiles>
+        <StatTile label="Total referrals" value={referrals.length} icon="friend" />
+        <StatTile label="Qualified" value={qualified.length} icon="checkmark" tone="success" />
+        <StatTile label="Waiting" value={referrals.length - qualified.length} icon="clock" />
+      </StatTiles>
 
       <Card padding="flush">
         <CardHeader title="Top referrers" icon="leader" count={Math.min(25, leaderboard.length)} />
@@ -61,7 +61,7 @@ export default async function ReferralsPage() {
             <EmptyRow colSpan={4} title="No referrals yet" icon="friend" />
           </Table>
         ) : (
-          <PaginatedTable
+          <div className="stk"><PaginatedTable
             pageSize={25}
             headers={["Referrer", "Referred", "Created", "Status"]}
             rows={referrals.map((r) => (
@@ -80,7 +80,7 @@ export default async function ReferralsPage() {
                 </td>
               </tr>
             ))}
-          />
+          /></div>
         )}
       </Card>
     </div>

@@ -30,10 +30,10 @@ Check any images or logs before sharing them. The channel is public, so remove p
 
 ## Keeping up with changes
 
-**#loadout-docs** shares guide updates with links to the current pages. Keep questions in [#loadout-help](https://app.slack.com/client/E09V59WQY1E/C0C6XBLM0M7) so they can be discussed there.
+Keep questions in [#loadout-help](https://app.slack.com/client/E09V59WQY1E/C0C6XBLM0M7) so they can be discussed there.
 
 If you're reading an old screenshot or a copied message, open its linked guide as well. That is where a correction or changed rule should appear.
 
 ## What isn't there yet
 
-We haven't promised a response time. We haven't decided on a formal appeal route yet. For help understanding a published rule, include the page and decision reference. [Project review](/docs/review) explains the current process; [Program status](/docs/eligibility) lists what hasn't opened.
+We haven't promised a response time. We haven't decided on a formal appeal route yet. For help understanding a published rule, include the page and decision reference. [Project review](/docs/review) explains the current process, [Bans & appeals](/docs/bans) explains what to send about a ban, [Privacy & your data](/docs/privacy) covers downloading or deleting your data, and [Program status](/docs/eligibility) lists what hasn't opened.

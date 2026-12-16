@@ -1,5 +1,6 @@
-// Reminders, countdowns and polls (spec section 7). Registers /loadout-remind, /loadout-countdown and /loadout-poll.
+// Reminders, countdowns and polls. Registers /loadout-remind, /loadout-countdown and /loadout-poll.
 // API: default BotModule { name: "tools", register(app, ctx) }.
+// The three commands share one limit of COMMANDS_PER_MINUTE uses a minute per person, checked before anything is parsed or posted.
 // Flow: a command acks at once, validates, stores the job through the site, then schedules it in memory.
 // At startup the pending jobs are loaded from the site and scheduled again, so a restart loses nothing.
 import { createSlashReply, escapeText, mention, mrkdwn, userText } from "../../slack/egress";
@@ -8,6 +9,8 @@ import type { App } from "@slack/bolt";
 import { DURATION_ERROR_TEXT, POLL_ERROR_TEXT, isCountdownPayload, isPollPayload, isReminderPayload, parseDuration, parsePoll } from "./parse";
 import { NUMBER_REACTIONS, countVotes, formatResults, pollText, type SlackReaction } from "./poll";
 import { createScheduler, realTimers, type Scheduler } from "./scheduler";
+import { createWindowLimiter, type WindowLimiter } from "../../limits";
+import { COMMANDS_PER_MINUTE, TOO_MANY_COMMANDS_TEXT } from "../commands/rules";
 
 export const MAX_PENDING_REMINDERS = 20;
 export const MAX_PENDING_COUNTDOWNS = 5;
@@ -54,7 +57,12 @@ type PollClient = {
   };
 };
 
-type CommandDeps = { ctx: Ctx; client: PollClient; scheduler: Scheduler };
+type CommandDeps = { ctx: Ctx; client: PollClient; scheduler: Scheduler; limiter: WindowLimiter };
+
+// False (and the person told) when they have used up this minute's tools commands.
+function withinLimit({ ctx, limiter }: CommandDeps, userId: string): boolean {
+  return limiter.take(userId, ctx.now().getTime());
+}
 
 // What differs between /loadout-remind and /loadout-countdown.
 type TimedCommand = {
@@ -137,6 +145,10 @@ function registerTimedCommand(app: App, deps: CommandDeps, spec: TimedCommand): 
     await ack();
     const reply = createSlashReply({ respond, log: ctx.log, name: spec.command });
     ctx.stats.commandsRun += 1;
+    if (!withinLimit(deps, command.user_id)) {
+      await reply({ text: escapeText(TOO_MANY_COMMANDS_TEXT) });
+      return;
+    }
     const request = readTimed(command.text, spec);
     if ("problem" in request) {
       await reply({ text: escapeText(request.problem) });
@@ -179,6 +191,10 @@ function registerPollCommand(app: App, deps: CommandDeps): void {
     await ack();
     const reply = createSlashReply({ respond, log: ctx.log, name: "/loadout-poll" });
     ctx.stats.commandsRun += 1;
+    if (!withinLimit(deps, command.user_id)) {
+      await reply({ text: escapeText(TOO_MANY_COMMANDS_TEXT) });
+      return;
+    }
     const parsed = parsePoll(command.text);
     if ("error" in parsed) {
       await reply({ text: escapeText(POLL_ERROR_TEXT[parsed.error]) });
@@ -216,7 +232,8 @@ const mod: BotModule = {
       timers: realTimers,
       log: ctx.log,
     });
-    const deps: CommandDeps = { ctx, client, scheduler };
+    const limiter = createWindowLimiter({ limit: COMMANDS_PER_MINUTE, windowMs: 60_000 });
+    const deps: CommandDeps = { ctx, client, scheduler, limiter };
     for (const spec of TIMED_COMMANDS) registerTimedCommand(app, deps, spec);
     registerPollCommand(app, deps);
     // Registered first so commands are live at once.

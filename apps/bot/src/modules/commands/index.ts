@@ -1,8 +1,9 @@
-// Slash commands (spec section 7). Registers the /loadout-* commands except the tools ones (reminders, countdowns, polls), and
+// Slash commands. Registers the /loadout-* commands except the tools ones (reminders, countdowns, polls), and
 // /loadout-fact (community facts, in facts.ts), which shares this module's limiter.
 // API: default BotModule { name: "commands", register(app, ctx) }; createCommandsModule(catalog) builds one over a given
 // catalog.
-// Every command acks first (Slack wants 3 seconds), is limited to 10 uses a minute per person, and answers ephemerally
+// Every command acks first (Slack wants 3 seconds), is limited to 10 uses a minute per person (one count for this module's commands;
+// the tools and advisor modules keep their own count at the same limit, and /loadout-calc has its own window), and answers ephemerally
 // unless it says otherwise. A failure in one command is logged and answered politely; it never reaches the process.
 // A reply that Slack refuses is logged and dropped. It is never retried as a public post (the answer may be private).
 // /loadout-help lists the shared command catalog at run time, so commands other modules add later show up.
@@ -18,6 +19,7 @@ import { createShipLog, type ShipLog } from "./shiplog";
 import {
   COMMANDS,
   COMMANDS_PER_MINUTE,
+  TOO_MANY_COMMANDS_TEXT,
   coinText,
   ensureCommands,
   helpStatsText,
@@ -36,7 +38,7 @@ type HandlerArgs = { command: CommandInput; reply: SlashReply; ctx: Ctx; ackMs: 
 type Handler = (args: HandlerArgs) => Promise<void>;
 
 const SOMETHING_WRONG = escapeText("Something went wrong on my side. Try again in a moment.");
-const TOO_MANY = escapeText("Too many commands in a minute. Wait a moment and try again.");
+const TOO_MANY = escapeText(TOO_MANY_COMMANDS_TEXT);
 // A public /loadout-ask echoes the question in the channel; a long one is cut.
 const ASK_ECHO_MAX = 300;
 const COULD_NOT_POST = escapeText("I could not post that. Try again in a moment.");

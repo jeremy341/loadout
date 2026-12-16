@@ -127,5 +127,5 @@ $foreground.Dispose(); $muted.Dispose(); $taglineFont.Dispose(); $tracksFont.Dis
 $codec = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object MimeType -eq 'image/jpeg' | Select-Object -First 1
 $encoding = [System.Drawing.Imaging.EncoderParameters]::new(1)
 $encoding.Param[0] = [System.Drawing.Imaging.EncoderParameter]::new([System.Drawing.Imaging.Encoder]::Quality, [long]91)
-foreach ($filename in 'opengraph-image.jpg', 'twitter-image.jpg') { $canvas.Save((Join-Path $appRoot $filename), $codec, $encoding) }
+$canvas.Save((Join-Path $appRoot 'opengraph-image.jpg'), $codec, $encoding)
 $encoding.Dispose(); $canvas.Dispose()

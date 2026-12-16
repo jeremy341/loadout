@@ -2,47 +2,18 @@ import { describe, expect, test } from "bun:test";
 import {
   checkCostCents,
   checkFlaggable,
-  checkGrantRef,
   checkShipmentEdit,
   checkStaffCancel,
   canReceiveFulfilmentPayout,
   FLAG_CLEARED_STATUS,
   FLAG_STATUS,
   fulfilmentPayoutOre,
-  fulfilmentStage,
-  FULFILMENT_STAGE_LABELS,
   GRANT_CARRIER,
   isFlaggedFromEvents,
   itemCountOf,
   ORDER_TRACKING_MAX,
-  PIXL_STAGE_KEY,
 } from "./shop-rules";
 import { checkLedgerEntry, LEDGER_KINDS, kindLabel } from "./ledger";
-
-describe("LOADOUT stages over Pixl's keys", () => {
-  test("a placed order without a claim is New; with an open claim it is Claimed", () => {
-    expect(fulfilmentStage("placed", false)).toBe("new");
-    expect(fulfilmentStage("placed", true)).toBe("claimed");
-  });
-
-  test("packed, shipped, delivered and cancelled keep their names", () => {
-    expect(fulfilmentStage("packed", false)).toBe("packed");
-    expect(fulfilmentStage("shipped", true)).toBe("shipped");
-    expect(fulfilmentStage("delivered", false)).toBe("delivered");
-    expect(fulfilmentStage("cancelled", false)).toBe("cancelled");
-  });
-
-  test("an unknown status is no stage at all", () => {
-    expect(fulfilmentStage("lost", false)).toBeNull();
-  });
-
-  test("the reviewer pages' Pixl keys: Packed is credited, Delivered is done, New is pending", () => {
-    expect(PIXL_STAGE_KEY).toEqual({ new: "pending", claimed: "claimed", packed: "credited", shipped: "shipped", delivered: "done", cancelled: "cancelled" });
-    expect(FULFILMENT_STAGE_LABELS.packed).toBe("Packed");
-    expect(FULFILMENT_STAGE_LABELS.shipped).toBe("Shipped");
-    expect(FULFILMENT_STAGE_LABELS.delivered).toBe("Delivered");
-  });
-});
 
 describe("flags", () => {
   const at = (ms: number) => new Date(1_700_000_000_000 + ms);
@@ -118,16 +89,9 @@ describe("payouts", () => {
   });
 });
 
-describe("grant reference", () => {
-  test("a grant carries the reference as its tracking and the carrier Grant", () => {
+describe("grant orders", () => {
+  test("an older grant carries the reference as its tracking and the carrier Grant", () => {
     expect(GRANT_CARRIER).toBe("Grant");
-    expect(checkGrantRef("  CODE-123  ")).toEqual({ ok: true, value: "CODE-123" });
-  });
-
-  test("it is required and bounded", () => {
-    expect(checkGrantRef("   ").ok).toBe(false);
-    expect(checkGrantRef(42).ok).toBe(false);
-    expect(checkGrantRef("x".repeat(ORDER_TRACKING_MAX + 1)).ok).toBe(false);
   });
 });
 

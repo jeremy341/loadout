@@ -8,15 +8,14 @@
 // Staff transitions. Each one runs in one transaction, locks the order row, checks the claim and the role-aware own-order rule, moves the status
 // with a compare-and-set (updateMany where status = the status it read), and writes one audit row inside the same transaction.
 //   resolveOrderId(ref)                                                  "LO-1101" (any case) or the row id -> { id, number } | null
-//   packOrder(orderId, fulfillerId, { supplier?, costCents })            placed -> packed; the open claim holder only; not while flagged
+//   packOrder(orderId, fulfillerId, { supplier?, costCents })            placed -> packed; the open claim holder only; refused over budget
+//                                                                        unless an owner approved it (fulfilment-desk.ts checkOrderedCost)
 //   shipOrder(orderId, fulfillerId, { trackingNumber, carrier?, supplier?, costCents? })
 //                                                                        packed -> shipped; claim holder only; no self-payout
-//   grantOrder(orderId, fulfillerId, { grantRef, costCents? })           placed -> delivered in one step; no self-payout
 //   advanceOrder(orderId, actorId, "delivered")                          owner: shipped -> delivered. Other steps have their own functions.
 //   cancelOrderAsStaff(orderId, actorId, expectedStatus)                 owner: placed or packed -> cancelled; restocks; refunds through the ledger
 //   flagOrder / clearOrderFlag                                           over-budget flag, kept as order status events
 //   updateShipmentInfo(orderId, actorId, { expectedStatus, ... })        owner: corrects tracking, carrier, supplier, cost after packing
-//   listStaffOrders()                                                    staff rows with the LOADOUT stage and Pixl's key for each
 //
 // Approved hours and spent requisitions are read from persisted project/order data in the placement transaction, never supplied
 // by the caller. Prices are always re-read from the catalog: a line's price is never taken from the client.
@@ -24,8 +23,8 @@
 // Caller checks: the staff functions take the actor id from the server session, never from form input. The actor is checked against the
 // claim (fulfiller functions) and the owner role is checked by the action that calls the owner functions.
 //
-// Storage notes (no new columns for the staging build): the real cost is written to the audit row only; a grant's reference is the
-// tracking number with the carrier "Grant"; flags are OrderStatusEvent rows with status "flagged" or "flag_cleared".
+// Storage notes: shipTo holds the buyer's sealed address (ship-to.ts) until delivered or cancelled; the real cost is written to the audit row only; older grant orders keep their
+// reference as the tracking number with the carrier "Grant"; flags are OrderStatusEvent rows with status "flagged" or "flag_cleared".
 //
 // Concurrency: each placement and cancellation first locks the Person row, so one person's balance check and ledger debit cannot
 // interleave with another order from them. Staff transitions lock the ShopOrder row. Stock is taken with a guarded update (stock >=
@@ -34,6 +33,7 @@
 import type { Prisma } from "../generated/prisma/client";
 import { queueOrderAlerts } from "./bot/order-alerts-data";
 import { checkReason, recordAudit } from "./audit";
+import { checkOrderedCost, overBudgetApproved } from "./fulfilment-desk";
 import { db } from "./db";
 import { getEarnedShopProgress } from "./earned-shop-progress";
 import { balances, checkLedgerEntry, type LedgerKind } from "./ledger";
@@ -47,7 +47,6 @@ import {
   checkCancel,
   checkCostCents,
   checkFlaggable,
-  checkGrantRef,
   checkRegion,
   checkShipment,
   checkShipmentEdit,
@@ -55,7 +54,6 @@ import {
   FLAG_CLEARED_STATUS,
   FLAG_STATUS,
   fulfilmentPayoutOre,
-  GRANT_CARRIER,
   canFulfilOwnOrder,
   canReceiveFulfilmentPayout,
   isFlaggedFromEvents,
@@ -67,10 +65,6 @@ import {
   priceOrder,
   shopItemFromRow,
   stockNeeds,
-  fulfilmentStage,
-  FULFILMENT_STAGE_LABELS,
-  PIXL_STAGE_KEY,
-  type FulfilmentStage,
   type MergedLine,
   type OrderRefusal,
   type OrderRequestLine,
@@ -85,6 +79,8 @@ export type PlaceInput = {
   lines: readonly OrderRequestLine[];
   useRequisition?: Track;
   region?: string | null;
+  // The sealed Hack Club Auth address from the buyer's own session (ship-to.ts), or null. Stored as is; never read here.
+  shipTo?: string | null;
 };
 
 export type PlaceResult = { ok: true; orderId: string; number: string; totalOre: number } | { ok: false; refusal: OrderRefusal };
@@ -121,6 +117,13 @@ async function lockedOrder(tx: Prisma.TransactionClient, orderId: string) {
 
 async function hasOpenClaim(tx: Prisma.TransactionClient, orderId: string, fulfillerId: string): Promise<boolean> {
   return (await tx.fulfillmentCommitment.count({ where: { orderId, fulfillerId, doneAt: null } })) > 0;
+}
+
+// Whether the order is flagged over budget now. Read inside the caller's transaction, after the order row is locked: flagOrder takes
+// the same lock, so a flag cannot land between this read and the caller's status write.
+async function isFlagged(tx: Prisma.TransactionClient, orderId: string): Promise<boolean> {
+  const events = await tx.orderStatusEvent.findMany({ where: { orderId, status: { in: [FLAG_STATUS, FLAG_CLEARED_STATUS] } }, select: { status: true, at: true } });
+  return isFlaggedFromEvents(events);
 }
 
 // Appends one confirmed ledger entry. checkLedgerEntry validates the sign and the kind before the write.
@@ -227,6 +230,7 @@ async function placeInTx(
       status: "placed",
       totalOre: priced.value.totalOre,
       region,
+      ...(input.shipTo ? { shipTo: input.shipTo } : {}),
       lines: {
         create: priced.value.lines.map((line) => ({ itemId: line.itemId, option: line.option, quantity: line.quantity, unitOre: line.unitOre })),
       },
@@ -275,7 +279,8 @@ export async function advanceOrder(orderId: string, actorId: string, next: Order
     const verdict = checkAdvance(order.status, next);
     if (!verdict.ok) return no("wrong_status", verdict.message);
 
-    const moved = await tx.shopOrder.updateMany({ where: { id: orderId, status: order.status }, data: { status: next } });
+    // Delivered is the end of the order's life on the desk, so the buyer's address goes in the same write (ship-to.ts).
+    const moved = await tx.shopOrder.updateMany({ where: { id: orderId, status: order.status }, data: { status: next, shipTo: null } });
     if (moved.count !== 1) return no("changed", CHANGED_MESSAGE);
 
     await tx.orderStatusEvent.create({ data: { orderId, status: next, actorId } });
@@ -312,7 +317,9 @@ export async function packOrder(
     if (!canFulfilOwnOrder(fulfillerId, order.personId, isOwner)) return no("own_order", OWN_ORDER_MESSAGE);
     if (!(await hasOpenClaim(tx, orderId, fulfillerId))) return no("not_claimer", "Only the fulfiller who claimed this order can pack it.");
     const events = await tx.orderStatusEvent.findMany({ where: { orderId, status: { in: [FLAG_STATUS, FLAG_CLEARED_STATUS] } }, select: { status: true, at: true } });
-    if (isFlaggedFromEvents(events)) return no("flagged", "This order is flagged over budget. An owner must clear the flag before it is packed.");
+    // The over-budget check (fulfilment-desk.ts): above the budget only after an owner approved it, and never while flagged.
+    const budget = checkOrderedCost({ costCents: cost.value, totalOre: order.totalOre, flagged: isFlaggedFromEvents(events), approved: overBudgetApproved(events) });
+    if (!budget.ok) return no(budget.code, budget.message);
     const verdict = checkAdvance(order.status, "packed");
     if (!verdict.ok) return no("wrong_status", verdict.message);
 
@@ -360,6 +367,9 @@ export async function shipOrder(
     if (!order) return no("not_found", "That order does not exist.");
     if (!canFulfilOwnOrder(actorId, order.personId, isOwner)) return no("own_order", OWN_ORDER_MESSAGE);
     if (!(await hasOpenClaim(tx, orderId, actorId))) return no("not_claimer", "Only the fulfiller who claimed this order can ship it.");
+    // A packed order can still be flagged (checkFlaggable), so the flag is checked again here: a flagged order is not shipped and
+    // its fulfiller is not paid until an owner clears the flag.
+    if (await isFlagged(tx, orderId)) return no("flagged", "This order is flagged over budget. An owner must clear the flag before it is shipped.");
     const verdict = checkAdvance(order.status, "shipped");
     if (!verdict.ok) return no("wrong_status", verdict.message);
 
@@ -396,54 +406,6 @@ export async function shipOrder(
   });
 }
 
-// A grant skips the item pipeline: placed -> delivered in one step, with the grant reference and the 1 Ore payout when the fulfiller
-// is not the buyer. The claim holder sends it, the same as a shipment.
-export async function grantOrder(
-  orderId: string,
-  fulfillerId: string,
-  input: { grantRef: unknown; costCents?: unknown },
-  isOwner: boolean,
-): Promise<Result> {
-  const ref = checkGrantRef(input.grantRef);
-  if (!ref.ok) return no("ref_required", ref.message);
-  const cost = input.costCents === undefined ? { ok: true as const, value: null } : checkCostCents(input.costCents);
-  if (!cost.ok) return no("bad_cost", cost.message);
-
-  return db().$transaction(async (tx): Promise<Result> => {
-    // The fulfiller's Person row before the order's, as shipOrder: the payout row locks it through its foreign key.
-    await lockPerson(tx, fulfillerId);
-    const order = await lockedOrder(tx, orderId);
-    if (!order) return no("not_found", "That order does not exist.");
-    if (!canFulfilOwnOrder(fulfillerId, order.personId, isOwner)) return no("own_order", OWN_ORDER_MESSAGE);
-    if (!(await hasOpenClaim(tx, orderId, fulfillerId))) return no("not_claimer", "Only the fulfiller who claimed this order can send the grant.");
-    if (order.status !== "placed") return no("wrong_status", "Only a new or claimed order can be sent as a grant.");
-
-    const moved = await tx.shopOrder.updateMany({
-      where: { id: orderId, status: "placed" },
-      data: { status: "delivered", trackingNumber: ref.value, carrier: GRANT_CARRIER, shippedById: fulfillerId },
-    });
-    if (moved.count !== 1) return no("changed", CHANGED_MESSAGE);
-
-    const now = new Date();
-    await tx.orderStatusEvent.create({ data: { orderId, status: "delivered", actorId: fulfillerId, at: now } });
-    await closeClaim(tx, orderId, fulfillerId, now);
-
-    const payout = canReceiveFulfilmentPayout(fulfillerId, order.personId) ? fulfilmentPayoutOre({ items: 0, grant: true }) : 0;
-    if (payout > 0) await appendLedger(tx, fulfillerId, { amountOre: payout, kind: "fulfilment_payout", reason: `Grant for ${order.number}` });
-
-    await recordAudit(tx, {
-      actorId: fulfillerId,
-      action: "shop.order.granted",
-      targetType: "ShopOrder",
-      targetId: orderId,
-      reason: `Grant sent for order ${order.number}.`,
-      before: { status: "placed" },
-      after: { status: "delivered", grantRef: ref.value, costCents: cost.value, payoutOre: payout },
-    });
-    return { ok: true };
-  });
-}
-
 // A builder cancels their own order while it is placed. Stock goes back and the stored total is refunded as a positive ledger
 // entry. The requisition row stays linked to the order; availability ignores requisitions whose order is cancelled, so it can be spent again.
 // A stock row that is missing would lose the units while the refund still happens. The cancel rolls back and says so instead (L11).
@@ -474,8 +436,10 @@ async function cancelOrderOnce(orderId: string, personId: string): Promise<Resul
     const verdict = checkCancel(order.status);
     if (!verdict.ok) return no("wrong_status", verdict.message);
 
-    const moved = await tx.shopOrder.updateMany({ where: { id: orderId, status: "placed" }, data: { status: "cancelled" } });
+    const moved = await tx.shopOrder.updateMany({ where: { id: orderId, status: "placed" }, data: { status: "cancelled", shipTo: null } });
     if (moved.count !== 1) return no("changed", CHANGED_MESSAGE);
+    // A fulfiller may be sourcing it already; their claim ends with the order.
+    await tx.fulfillmentCommitment.updateMany({ where: { orderId, doneAt: null }, data: { doneAt: new Date() } });
 
     for (const need of stockNeeds(order.lines)) {
       const back = await tx.shopOptionStock.updateMany({
@@ -520,7 +484,7 @@ async function cancelOrderAsStaffOnce(orderId: string, actorId: string, expected
     if (!verdict.ok) return no("wrong_status", verdict.message);
     if (expectedStatus !== order.status) return no("status_changed", "The order has moved on since the form was opened. Reload and check it first.");
 
-    const moved = await tx.shopOrder.updateMany({ where: { id: orderId, status: order.status }, data: { status: "cancelled" } });
+    const moved = await tx.shopOrder.updateMany({ where: { id: orderId, status: order.status }, data: { status: "cancelled", shipTo: null } });
     if (moved.count !== 1) return no("changed", CHANGED_MESSAGE);
 
     for (const need of stockNeeds(order.lines)) {
@@ -548,7 +512,7 @@ async function cancelOrderAsStaffOnce(orderId: string, actorId: string, expected
   });
 }
 
-// Over budget: the claim holder flags the order, and it cannot be packed until an owner clears the flag. The note is the audit reason.
+// Over budget: the claim holder flags the order, and it cannot be packed, shipped or granted until an owner clears the flag. The note is the audit reason.
 export async function flagOrder(orderId: string, fulfillerId: string, note: unknown): Promise<Result> {
   const checked = checkReason(note);
   if (!checked.ok) return no("note_required", checked.message);
@@ -577,7 +541,7 @@ export async function flagOrder(orderId: string, fulfillerId: string, note: unkn
   });
 }
 
-// Owner: clears the over-budget flag so the order can be packed.
+// Owner: clears the over-budget flag so the order can be packed, shipped or granted.
 export async function clearOrderFlag(orderId: string, actorId: string, reason: string): Promise<Result> {
   return db().$transaction(async (tx): Promise<Result> => {
     const order = await lockedOrder(tx, orderId);
@@ -656,61 +620,4 @@ export async function orderForPerson(personId: string, id: string): Promise<Orde
   if (!/^LO-\d+$/.test(number)) return null;
   const row = await db().shopOrder.findFirst({ where: { personId, number }, include: ORDER_INCLUDE });
   return row ? orderRowFromDb(row) : null;
-}
-
-// One row per order for the staff pages. The stage is LOADOUT's name; pixlKey is Pixl's stored key for the same stage.
-// Caller checks: staff only (the reviewer pages call it from a guarded page).
-export type StaffOrderRow = {
-  id: string;
-  number: string;
-  stage: FulfilmentStage;
-  stageLabel: string;
-  pixlKey: string;
-  status: string;
-  buyerId: string;
-  totalOre: number;
-  itemCount: number;
-  region: string | null;
-  placedAt: Date;
-  claimedById: string | null;
-  flagged: boolean;
-  grant: boolean;
-  tracking: { number: string; carrier: string | null } | null;
-  supplier: string | null;
-};
-
-export async function listStaffOrders(): Promise<StaffOrderRow[]> {
-  const rows = await db().shopOrder.findMany({
-    include: {
-      lines: { select: { quantity: true } },
-      events: { select: { status: true, at: true } },
-      commitments: { where: { doneAt: null }, select: { fulfillerId: true }, take: 1 },
-    },
-    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-  });
-  const out: StaffOrderRow[] = [];
-  for (const row of rows) {
-    const claimedById = row.commitments[0]?.fulfillerId ?? null;
-    const stage = fulfilmentStage(row.status, claimedById !== null);
-    if (!stage) continue;
-    out.push({
-      id: row.id,
-      number: row.number,
-      stage,
-      stageLabel: FULFILMENT_STAGE_LABELS[stage],
-      pixlKey: PIXL_STAGE_KEY[stage],
-      status: row.status,
-      buyerId: row.personId,
-      totalOre: row.totalOre,
-      itemCount: itemCountOf(row.lines),
-      region: row.region,
-      placedAt: row.createdAt,
-      claimedById,
-      flagged: isFlaggedFromEvents(row.events),
-      grant: row.carrier === GRANT_CARRIER,
-      tracking: row.trackingNumber ? { number: row.trackingNumber, carrier: row.carrier ?? null } : null,
-      supplier: row.supplier ?? null,
-    });
-  }
-  return out;
 }

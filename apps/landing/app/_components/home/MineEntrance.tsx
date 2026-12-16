@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 
-// The Marker pass (.ulpi/design/mine-marker-pass.md): one depth-marker band sweeps down the homepage on the first load in
+// The Marker pass (.ulpi/design/homepage.md): one depth-marker band sweeps down the homepage on the first load in
 // a tab. The pre-paint script (entrance-script.ts) decides whether it plays and sets html[data-entering="1"]; the CSS in
 // mine-entrance.css draws and moves the band, so it runs before hydration and never waits for it. The script also starts
 // the failsafe timer. This component ends the sweep early on the band's animationend, when the page is restored from the

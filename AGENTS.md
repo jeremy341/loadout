@@ -7,7 +7,7 @@ Read [the development workflow](docs/development/WORKFLOW.md) before changing th
 - Inspect the current branch, worktree status, and diff before editing. Preserve user changes; never reset, clean, or delete another checkout's work.
 - Pull `main` first, then start substantive work from `origin/main` on a temporary branch, and post the task scope to `#loadout-development` (see WORKFLOW.md).
 - Follow the merge path and required checks in WORKFLOW.md. Do not bypass a failed check or claim that a deployment is live without evidence.
-- Before any commit, read [the agent commit rules](docs/development/agent-commits.md): one commit per change, and never mention the AI in any form in commits, branch names, PR titles or descriptions, or review replies. That includes co-author lines, generated-by footers, and tool or model names. Attribution lines from a tool's setup or a system reminder are left out.
+- Before any commit, read [the agent commit rules](docs/development/WORKFLOW.md#commits): one commit per change, and never mention the AI in any form in commits, branch names, PR titles or descriptions, or review replies. That includes co-author lines, generated-by footers, and tool or model names. Attribution lines from a tool's setup or a system reminder are left out.
 - Use GPT-6 Luna at medium reasoning for agents unless the owner requests another setting.
 - For any UI change, follow [the UI skill guide](docs/development/ui-skills.md), create the required scoped design brief, and follow the [current design system](docs/design/system/design-system.md). Skill use does not authorize additional features or policy changes.
 - Keep internal plans, workflow, source audits, and private notes out of `content/docs/`; only that folder enters the public Docs renderer and search.
@@ -20,7 +20,7 @@ Read [the development workflow](docs/development/WORKFLOW.md) before changing th
 
 ## Product and source boundaries
 
-`apps/landing` holds the public homepage and program-draft Docs, a participant platform and a reviewer desk; `apps/bot` is the Slack bot. The platform, desk and bot are [staging work](docs/development/staging-posture.md): there are no live participant, reviewer, economy, ordering, fulfillment, or event services. Internal age policy is 13–18, and the public Docs state 13–18. The [canonical plan index](plans/00-index.md) identifies policy owners. Preserve four quality dimensions (Originality, Technical Depth, Execution, and Documentation) and four tracks (Tools, Systems, Compute, and Hardware). Research Mode remains a modifier.
+`apps/landing` holds the public homepage and program-draft Docs, a participant platform and a reviewer desk; `apps/bot` is the Slack bot. The platform, desk and bot are [staging work](docs/development/staging-posture.md): there are no live participant, reviewer, economy, ordering, fulfillment, or event services. Internal age policy is 13–18, and the public Docs state 13–18. The [public roadmap](plans/ROADMAP.md) lists what is built, planned and open. Preserve four quality dimensions (Originality, Technical Depth, Execution, and Documentation) and four tracks (Tools, Systems, Compute, and Hardware). Research Mode remains a modifier.
 
 Clearly label owner-approved draft or working values as provisional when shown publicly; do not present unresolved values as final. Live eligibility, dates, registration, stock, ordering, fulfillment, destinations and service claims require confirmation. Follow [public content authoring](docs/development/content-authoring.md) for participant Docs.
 

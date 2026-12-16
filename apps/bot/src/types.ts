@@ -1,4 +1,4 @@
-// The contracts every bot module builds against (plans/proposals/slack-bot-spec.md). Pure types and one tiny helper: no Slack or network
+// The contracts every bot module builds against (apps/bot/README.md). Pure types and one tiny helper: no Slack or network
 // code lives here, so modules can be written and tested in parallel against fakes.
 import type { App } from "@slack/bolt";
 import type { ModelGate } from "./contracts/model";
@@ -10,6 +10,8 @@ export type Config = {
   slackSigningSecret: string;
   siteBaseUrl: string;
   serviceKey: string;
+  // BOT_FAKE_SITE=1: the in-memory site, for local testing. loadConfig refuses it unless SITE_BASE_URL is this machine.
+  fakeSite: boolean;
   // Optional ids. An empty string means the feature is off. Never hard code an id anywhere.
   helpChannelId: string;
   adminSlackIds: readonly string[];
@@ -114,7 +116,7 @@ export type StyleNotes = { notes: string | null; updatedAt: string | null };
 // One channel's summary for one day (wave 2, W2.6): bullets only.
 export type DailySummary = { bullets: string[]; createdAt: string };
 
-// The site routes under /api/internal/bot (spec section 9). Every method resolves, or throws SiteError with a short code.
+// The site routes under /api/internal/bot. Every method resolves, or throws SiteError with a short code.
 // Admin-gated methods (addServerFact, removeServerFact, clearStyle, deleteSummaries) take the admin's Slack id; the platform checks it
 // against its own admin list, which can differ from the bot's ADMIN_SLACK_IDS. A refusal is SiteError("forbidden", 403), and an empty
 // platform list is SiteError("admin_list_not_configured", 503).

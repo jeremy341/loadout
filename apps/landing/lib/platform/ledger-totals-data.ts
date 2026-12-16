@@ -1,19 +1,17 @@
 // Totals for the Ledger page. Server only, read only. Zeros for a banned person.
 import { db } from "./db";
+import { earnedAndSpent } from "./ledger";
 
 async function active(personId: string): Promise<boolean> {
   const person = await db().person.findUnique({ where: { id: personId }, select: { bannedAt: true } });
   return Boolean(person) && !person?.bannedAt;
 }
 
-// Earned: confirmed entries above zero. Spent: confirmed entries below zero, returned as a positive number.
+// Earned and spent from the confirmed rows, grouped by kind (ledger.ts earnedAndSpent): a clawback lowers earned, a refund lowers spent.
 export async function ledgerEarnedSpent(personId: string): Promise<{ earned: number; spent: number }> {
   if (!(await active(personId))) return { earned: 0, spent: 0 };
-  const [earned, spent] = await Promise.all([
-    db().ledgerEntry.aggregate({ where: { personId, status: "confirmed", amountOre: { gt: 0 } }, _sum: { amountOre: true } }),
-    db().ledgerEntry.aggregate({ where: { personId, status: "confirmed", amountOre: { lt: 0 } }, _sum: { amountOre: true } }),
-  ]);
-  return { earned: earned._sum.amountOre ?? 0, spent: -(spent._sum.amountOre ?? 0) };
+  const groups = await db().ledgerEntry.groupBy({ by: ["kind"], where: { personId, status: "confirmed" }, _sum: { amountOre: true } });
+  return earnedAndSpent(groups.map((group) => ({ kind: group.kind, amountOre: group._sum.amountOre ?? 0 })));
 }
 
 // The confirmed amounts of every entry newer than `row` (the list is newest first, ties broken by id). Lets a page of the

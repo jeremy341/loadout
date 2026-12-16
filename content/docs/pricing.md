@@ -19,15 +19,16 @@ Both discounts use the original price. Together they can't go above **40% of the
 
 ## An example
 
-Say you're saving for a matching item listed at 1,000 Ore, and you have a Requisition saved up. Using it takes 100 Ore off that base price first:
+Say you're at LV.15 and buying a matching item listed at 1,000 Ore, and you have a Requisition saved up. Both discounts are worked out from the 1,000 Ore base price:
 
 | Line | Ore |
 | --- | --- |
 | Base price | 1,000 |
+| Level discount at LV.15 (15%) | −150 |
 | Requisition (10%) | −100 |
-| **Before your level discount** | **900** |
+| **You pay** | **750** |
 
-Your level discount then comes off the same 1,000 base price. At LV.15 that is another 150 Ore, so you'd pay 750 Ore in total, the most the two discounts can save at LV.15. At LV.20 the most is 30% with a Field Requisition, and 40% with a General Requisition as well. If you don't use the ticket yet, keep it for a later purchase. Requisitions only work on items with a **base price of at least 400 Ore**, so a smaller purchase can use your level discount while leaving the ticket untouched.
+Together they save 25%. At LV.20 the level discount is 20%, so a Field Requisition brings the total to 30%, and a General Requisition, when one is issued, brings it to 40%. If you don't use the Requisition yet, keep it for a later purchase. Requisitions only work on items with a **base price of at least 400 Ore**. A smaller purchase can use your level discount and leave the Requisition unused.
 
 ## When an item relates to two tracks
 

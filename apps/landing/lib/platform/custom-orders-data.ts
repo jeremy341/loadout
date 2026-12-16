@@ -2,7 +2,9 @@ import type { Prisma } from "../generated/prisma/client";
 import { recordAudit } from "./audit";
 import { alertRecipients, orderAlertDedupe, orderAlertText, orderAlertsOn, ORDER_ALERT_KIND } from "./bot/order-alerts";
 import { enqueue } from "./bot/outbox-data";
+import { approvedProjectCount, creditedProjects } from "./credited-progress-data";
 import { db } from "./db";
+import { approvedTrackHoursFromProjects } from "./earned-shop-progress";
 import { balances } from "./ledger";
 import { notify } from "./notifications-data";
 import { acceptCustomOrderQuote, canSubmitCustomOrder, calculateCustomQuote, checkCustomOrderQuote, checkCustomOrderRequest, customOrdersEnabled, requestEligibility, transitionCustomOrder, type AcceptCustomOrderTx, type CustomOrderQuoteSnapshot, type CustomOrderStatus, type Eligibility } from "./custom-orders";
@@ -20,46 +22,12 @@ const emptyHours = (): TrackHours => ({ Tools: 0, Systems: 0, Compute: 0, Hardwa
 type ProjectReader = Pick<Prisma.TransactionClient, "$queryRaw">;
 type RequisitionReader = Pick<Prisma.TransactionClient, "$queryRaw" | "requisitionUse">;
 
-// Approved track hours go to whoever did the work (owner decision, 10 Dec 2026): a journal author is credited the minutes their
-// approved entries kept, and the builder the project's approved minutes less their teammates' share. A solo ship counts exactly
-// as before. The count stays the builder's own approved projects; team projects do not add to a teammate's count.
+// Approved track hours and the approved project count, from the same read the shop and track progress use (credited-progress-data.ts):
+// whoever did the work gets the minutes, a project keeps counting while its update is a draft or in review, and a banned project
+// counts nowhere. The count stays the builder's own projects with approved time; team projects do not add to a teammate's count.
 async function approvedProgress(client: ProjectReader, personId: string): Promise<{ count: number; hours: TrackHours }> {
-  const [row] = await client.$queryRaw<{
-    count: bigint | number;
-    toolsMinutes: bigint | number | null;
-    systemsMinutes: bigint | number | null;
-    computeMinutes: bigint | number | null;
-    hardwareMinutes: bigint | number | null;
-  }[]>`
-    WITH "credited" AS (
-      SELECT p."track", p."ownerId" = ${personId} AS "owned",
-        CASE WHEN p."ownerId" = ${personId}
-          THEN GREATEST(p."approvedMinutes" - COALESCE((
-            SELECT SUM(COALESCE(j."keptMinutes", FLOOR(j."hours" * 60 + 0.5))) FROM "JournalEntry" j
-            WHERE j."projectId" = p."id" AND j."status" = 'approved' AND j."authorId" <> ${personId}), 0), 0)
-          ELSE COALESCE((
-            SELECT SUM(COALESCE(j."keptMinutes", FLOOR(j."hours" * 60 + 0.5))) FROM "JournalEntry" j
-            WHERE j."projectId" = p."id" AND j."status" = 'approved' AND j."authorId" = ${personId}), 0)
-        END AS "minutes"
-      FROM "Project" p
-      WHERE p."status" = 'approved' AND (p."ownerId" = ${personId} OR EXISTS (
-        SELECT 1 FROM "JournalEntry" j WHERE j."projectId" = p."id" AND j."status" = 'approved' AND j."authorId" = ${personId}))
-    )
-    SELECT
-      COUNT(*) FILTER (WHERE "owned") AS "count",
-      COALESCE(SUM("minutes") FILTER (WHERE "track" = 'Tools'), 0)::bigint AS "toolsMinutes",
-      COALESCE(SUM("minutes") FILTER (WHERE "track" = 'Systems'), 0)::bigint AS "systemsMinutes",
-      COALESCE(SUM("minutes") FILTER (WHERE "track" = 'Compute'), 0)::bigint AS "computeMinutes",
-      COALESCE(SUM("minutes") FILTER (WHERE "track" = 'Hardware'), 0)::bigint AS "hardwareMinutes"
-    FROM "credited"
-  `;
-  const hours = emptyHours();
-  if (!row) return { count: 0, hours };
-  hours.Tools = Number(row.toolsMinutes ?? 0) / 60;
-  hours.Systems = Number(row.systemsMinutes ?? 0) / 60;
-  hours.Compute = Number(row.computeMinutes ?? 0) / 60;
-  hours.Hardware = Number(row.hardwareMinutes ?? 0) / 60;
-  return { count: Number(row.count), hours };
+  const projects = await creditedProjects(client, personId);
+  return { count: approvedProjectCount(projects), hours: approvedTrackHoursFromProjects(projects) };
 }
 
 async function availableRequisitionsFor(client: RequisitionReader, personId: string): Promise<RequisitionCounts> {
@@ -463,32 +431,6 @@ export async function listCustomOrdersForParticipant(personId: string) {
 
 export async function customOrderForParticipant(personId: string, orderId: string) {
   return db().customOrder.findFirst({ where: { id: orderId, personId }, select: { ...participantOrderSelect, supplierUrl: true, specifications: true, technicalUse: true, projectUrl: true } });
-}
-
-export async function listCustomOrdersForStaff() {
-  const rows = await db().customOrder.findMany({
-    orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
-    select: {
-      id: true,
-      personId: true,
-      itemName: true,
-      supplierUrl: true,
-      specifications: true,
-      technicalUse: true,
-      projectUrl: true,
-      country: true,
-      status: true,
-      createdAt: true,
-      updatedAt: true,
-      currentQuote: { select: quoteSelect },
-      quotes: { orderBy: { version: "asc" }, select: quoteSelect },
-      events: { orderBy: { createdAt: "asc" }, select: { id: true, fromStatus: true, toStatus: true, actorType: true, note: true, quoteVersion: true, createdAt: true } },
-      acceptance: { select: { quoteId: true, totalOre: true, requisitionTrack: true, acceptedAt: true } },
-    },
-  });
-  const people = await db().person.findMany({ where: { id: { in: [...new Set(rows.map((row) => row.personId))] } }, select: { id: true, displayName: true, handle: true } });
-  const byId = new Map(people.map((person) => [person.id, person]));
-  return rows.map((row) => ({ ...row, participant: byId.get(row.personId) ?? null }));
 }
 
 export async function customOrderForStaff(orderId: string) {

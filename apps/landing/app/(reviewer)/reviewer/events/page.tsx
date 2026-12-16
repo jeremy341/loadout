@@ -1,3 +1,4 @@
+import "@/reviewer-dash/app/_ui/stacked-table.css";
 import { requirePage } from "@/reviewer-dash/lib/guard";
 import { listEvents, EVENT_TYPES, type DashEventRow } from "@/reviewer-dash/lib/db";
 import { createEvent, stopEvent, deleteEvent } from "@/reviewer-dash/app/actions";
@@ -70,6 +71,7 @@ export default async function EventsPage({
 
       <Card padding="flush">
         <CardHeader title="All events" icon="event-code" count={events.length} />
+        <div className="stk">
         <Table headers={["Event", "Status", "Window (UTC)", ""]}>
           {events.map((ev) => {
             const st = status(ev);
@@ -92,7 +94,7 @@ export default async function EventsPage({
                 <td>
                   <Badge tone={STATUS_TONE[st]}>{st}</Badge>
                 </td>
-                <td className="text-sm">
+                <td className="text-sm" data-wide>
                   <div>
                     {fmt(ev.starts_at)} to {fmt(ev.ends_at)}
                   </div>
@@ -102,7 +104,7 @@ export default async function EventsPage({
                     </div>
                   )}
                 </td>
-                <td>
+                <td data-end>
                   <div className="flex items-center justify-end gap-2">
                     {(st === "live" || st === "upcoming") && (
                       <form action={stopEvent}>
@@ -142,6 +144,7 @@ export default async function EventsPage({
             </EmptyRow>
           )}
         </Table>
+        </div>
       </Card>
     </div>
   );

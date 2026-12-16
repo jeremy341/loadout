@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { databaseConfigured } from "@/lib/platform/db";
-import { readViewer } from "@/lib/platform/session";
+import { canWriteAsViewer, readViewer } from "@/lib/platform/session";
 import { checkLimit, rateLimitHeaders } from "@/lib/platform/rate-limit-db";
 import {
   buildAuthorizeUrl,
@@ -26,6 +26,8 @@ export async function POST(request: Request) {
   if (!databaseConfigured()) return errorResponse(503, "not_configured");
   const viewer = await readViewer();
   if (!viewer) return errorResponse(404, "not_found");
+  // Impersonation is read-only: staff acting as a builder cannot link an account to the builder.
+  if (!canWriteAsViewer(viewer)) return errorResponse(403, "read_only");
   const config = hackatimeOAuthConfig();
   if (!config) return errorResponse(503, "not_configured");
   if (!sameOrigin(request, config.redirectUri)) return errorResponse(403, "origin_rejected");

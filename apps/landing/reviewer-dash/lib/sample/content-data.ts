@@ -134,7 +134,7 @@ export interface ReferralRow {
   referrer_id: string;
   referred_id: string;
   created_at: string;
-  // When the referred builder first got a project approved (the qualification point, plans/02 section 16). Null until then.
+  // When the referred builder first got a project approved (the qualification point, plans/ROADMAP.md). Null until then.
   qualified_at: string | null;
   referrer_name: string;
   referred_name: string;
@@ -180,7 +180,7 @@ const staff = (i: number): string => STAFF[((i % STAFF.length) + STAFF.length) %
 
 // ---- Shop ----
 // One row for every item in LOADOUT's proposed catalogue (lib/platform/shop.ts). The price is the item's base Ore price, the same
-// everywhere (plans/02 section 26); the tracks and the requisition rule are read from the catalogue, never typed in a second place.
+// everywhere (plans/ROADMAP.md); the tracks and the requisition rule are read from the catalogue, never typed in a second place.
 const OPTIONS: Record<string, string[]> = {
   "api-credits": ["Provider: Provider A, Provider B"],
   "mechanical-keyboard": ["Layout: ANSI, ISO", "Switch: Linear, Tactile, Clicky"],
@@ -188,7 +188,7 @@ const OPTIONS: Record<string, string[]> = {
   "macropad-kit": ["Switches: Red, Brown, Blue"],
 };
 
-// Whether an item can take a Requisition: a matching track and a base price of at least 400 Ore (plans/02). Shown as a note only.
+// Whether an item can take a Requisition: a matching track and a base price of at least 400 Ore (plans/ROADMAP.md). Shown as a note only.
 export function requisitionNote(row: Pick<ShopItemRow, "price" | "tracks">): string {
   if (row.price < REQUISITION_MIN_ORE) return `Below ${REQUISITION_MIN_ORE} Ore: no Requisition applies.`;
   return row.tracks.length > 0 ? `Field Requisition eligible (${row.tracks.join(", ")}). General Requisition eligible.` : "General Requisition eligible. No Field Requisition: the item has no track.";
@@ -417,7 +417,7 @@ function buildShow(): { rounds: ShowNTellRound[]; entries: ShowNTellEntry[] } {
 
 // ---- Referrals ----
 // A referral is a builder who joined through another builder's link. It qualifies at the invited builder's first approved ship
-// (plans/02 section 16). No reward is set, so there is no reward in the rows.
+// (plans/ROADMAP.md). No reward is set, so there is no reward in the rows.
 function buildReferrals(): ReferralRow[] {
   const pool = [...HANDLES];
   const referred = ["emberlark", "cobaltmoth", "fennelbyte", "gridsparrow", "hexwillow", "ironpetal", "juniperbit", "kelpvolt", "lumenfox", "marlpine", "nickelwren", "oakcircuit", "pewterlynx", "quillbolt", "rustfinch", "sablegear", "tarnhare", "umberbyte", "violetpin", "wickerlamp", "yarrowcpu", "zincmoth", "alderwatt", "birchsolder", "cedarflux", "duskresistor", "elmtrace", "flintping", "gorsebit", "hazelcore", "indigovia", "jasperlink", "knotweed", "larchbyte", "mossdiode", "nettlefan", "olivetick", "pineslot", "quartzbit", "reedpulse"];

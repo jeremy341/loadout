@@ -1,6 +1,6 @@
 // Fulfillers and order commitments in the database. Server only (uses the database).
-//   addFulfiller(actorId, personId, reason)      -> Result; audited
-//   removeFulfiller(actorId, personId, reason)   -> Result; audited; refused while the fulfiller has any commitment
+//   addFulfiller(actorId, personId, reason)      -> Result; grants the fulfiller role and makes their Fulfiller row; audited
+//   removeFulfiller(actorId, personId, reason)   -> Result; takes the role away, alerts off, history kept; refused while a claim is open
 //   commitOrder(orderId, fulfillerId)            -> CommitResult; one open commitment per order; audited in the same transaction
 //   reassignCommitment(orderId, actorId)         -> Result; owner takes the claim: closes the open one, opens one for the actor
 //   completeCommitment(commitmentId, fulfillerId) -> Result; marks the fulfiller's own commitment done
@@ -10,12 +10,15 @@
 // the actor id is recorded in the audit row, not checked here. commitOrder takes the fulfiller id and owner role from the session;
 // completeCommitment takes the fulfiller id. Only an owner may commit their own order (canCommit in shop-rules.ts).
 //
-// Schema note: Fulfiller -> FulfillmentCommitment cascades on delete, so removal is refused while any commitment exists rather than
-// letting the history disappear.
+// Schema note: Fulfiller -> FulfillmentCommitment cascades on delete, so the Fulfiller row is never deleted here; removal only takes
+// the role away.
 import type { Prisma } from "../generated/prisma/client";
 import { checkReason, recordAudit } from "./audit";
 import { db } from "./db";
 import { canCommit, canRemoveFulfiller } from "./shop-rules";
+
+// The role grant value lib/reviewer/access.ts reads as FULFILLER.
+const FULFILLER_ROLE = "fulfiller";
 
 export type Result = { ok: true } | { ok: false; message: string };
 export type CommitResult = { ok: true; commitmentId: string } | { ok: false; message: string };
@@ -30,6 +33,8 @@ export type CommitmentRow = {
   doneAt: Date | null;
 };
 
+// The roster is data: a fulfiller is a person holding the "fulfiller" role grant (what lets them open the desk), and their Fulfiller row
+// keeps their claims and alert opt-in. Adding writes both in one audited transaction. Re-adding someone keeps their old row.
 export async function addFulfiller(actorId: string, personId: string, reason: unknown): Promise<Result> {
   const checked = checkReason(reason);
   if (!checked.ok) return { ok: false, message: checked.message };
@@ -37,10 +42,11 @@ export async function addFulfiller(actorId: string, personId: string, reason: un
   return db().$transaction(async (tx): Promise<Result> => {
     const person = await tx.person.findUnique({ where: { id: personId }, select: { bannedAt: true } });
     if (!person || person.bannedAt) return { ok: false, message: "That person cannot be a fulfiller." };
-    const existing = await tx.fulfiller.findUnique({ where: { personId }, select: { personId: true } });
-    if (existing) return { ok: true };
+    const granted = await tx.roleGrant.findUnique({ where: { personId_role: { personId, role: FULFILLER_ROLE } }, select: { id: true } });
+    if (granted) return { ok: false, message: "That person is already a fulfiller." };
 
-    await tx.fulfiller.create({ data: { personId, addedById: actorId } });
+    await tx.roleGrant.create({ data: { personId, role: FULFILLER_ROLE } });
+    await tx.fulfiller.upsert({ where: { personId }, create: { personId, addedById: actorId }, update: {} });
     await recordAudit(tx, {
       actorId,
       action: "fulfiller.added",
@@ -53,18 +59,21 @@ export async function addFulfiller(actorId: string, personId: string, reason: un
   });
 }
 
+// Removing takes the role away and turns their order alerts off. Their Fulfiller row and claim history stay. Refused while they still
+// hold an open claim, so no order is left with a holder who can no longer open it.
 export async function removeFulfiller(actorId: string, personId: string, reason: unknown): Promise<Result> {
   const checked = checkReason(reason);
   if (!checked.ok) return { ok: false, message: checked.message };
 
   return db().$transaction(async (tx): Promise<Result> => {
-    const existing = await tx.fulfiller.findUnique({ where: { personId }, select: { personId: true } });
-    if (!existing) return { ok: false, message: "That person is not a fulfiller." };
-    const commitments = await tx.fulfillmentCommitment.count({ where: { fulfillerId: personId } });
-    const verdict = canRemoveFulfiller(commitments);
+    const granted = await tx.roleGrant.findUnique({ where: { personId_role: { personId, role: FULFILLER_ROLE } }, select: { id: true } });
+    if (!granted) return { ok: false, message: "That person is not a fulfiller." };
+    const open = await tx.fulfillmentCommitment.count({ where: { fulfillerId: personId, doneAt: null } });
+    const verdict = canRemoveFulfiller(open);
     if (!verdict.ok) return verdict;
 
-    await tx.fulfiller.delete({ where: { personId } });
+    await tx.roleGrant.delete({ where: { id: granted.id } });
+    await tx.fulfiller.updateMany({ where: { personId }, data: { alertsOn: false } });
     await recordAudit(tx, {
       actorId,
       action: "fulfiller.removed",
@@ -72,21 +81,25 @@ export async function removeFulfiller(actorId: string, personId: string, reason:
       targetId: personId,
       reason: checked.reason,
       before: { fulfiller: true },
+      after: { fulfiller: false },
     });
     return { ok: true };
   });
 }
 
-export async function commitOrder(orderId: string, fulfillerId: string, isOwner: boolean): Promise<CommitResult> {
+// isFulfiller comes from the session (the "fulfiller" role grant, or an owner): the role is the roster. The Fulfiller row that holds
+// claims and the alert opt-in is created on the first claim, so a role granted from Team & roles works straight away.
+export async function commitOrder(orderId: string, fulfillerId: string, isOwner: boolean, isFulfiller = true): Promise<CommitResult> {
   return db().$transaction(async (tx): Promise<CommitResult> => {
     // Locks the order row so two fulfillers cannot both see "no open commitment" and both insert one.
     await tx.$queryRaw`SELECT "id" FROM "ShopOrder" WHERE "id" = ${orderId} FOR UPDATE`;
     const order = await tx.shopOrder.findUnique({ where: { id: orderId }, select: { personId: true, status: true } });
     if (!order) return { ok: false, message: "That order does not exist." };
 
-    const verdict = await commitCheck(tx, orderId, fulfillerId, order, isOwner);
+    const verdict = await commitCheck(tx, orderId, fulfillerId, order, isOwner, isFulfiller);
     if (!verdict.ok) return verdict;
 
+    await ensureFulfillerRow(tx, fulfillerId);
     const commitment = await tx.fulfillmentCommitment.create({ data: { orderId, fulfillerId }, select: { id: true } });
     await recordAudit(tx, {
       actorId: fulfillerId,
@@ -103,19 +116,18 @@ export async function commitOrder(orderId: string, fulfillerId: string, isOwner:
 
 // Owner takes an order over: the open claim is closed and a new one is opened for the actor, in one transaction. The usual fulfiller
 // checks apply to the new holder (canCommit), including the owner exception for their own order. Placed and packed orders only.
-export async function reassignCommitment(orderId: string, actorId: string, isOwner: boolean): Promise<Result> {
+export async function reassignCommitment(orderId: string, actorId: string, isOwner: boolean, isFulfiller = true): Promise<Result> {
   return db().$transaction(async (tx): Promise<Result> => {
     await tx.$queryRaw`SELECT "id" FROM "ShopOrder" WHERE "id" = ${orderId} FOR UPDATE`;
     const order = await tx.shopOrder.findUnique({ where: { id: orderId }, select: { number: true, personId: true, status: true } });
     if (!order) return { ok: false, message: "That order does not exist." };
     if (order.status !== "placed" && order.status !== "packed") return { ok: false, message: "Only a new or packed order can change its claim." };
 
-    const fulfiller = await tx.fulfiller.findUnique({ where: { personId: actorId }, select: { personId: true } });
     const person = await tx.person.findUnique({ where: { id: actorId }, select: { bannedAt: true } });
     // The open claim is closed first, so the check below sees no open commitment and the new one is the only one.
     const verdict = canCommit({
       fulfillerId: actorId,
-      isFulfiller: Boolean(fulfiller),
+      isFulfiller: isFulfiller || isOwner,
       isOwner,
       fulfillerBanned: !person || Boolean(person.bannedAt),
       orderPersonId: order.personId,
@@ -124,6 +136,7 @@ export async function reassignCommitment(orderId: string, actorId: string, isOwn
     });
     if (!verdict.ok) return verdict;
 
+    await ensureFulfillerRow(tx, actorId);
     const now = new Date();
     const previous = await tx.fulfillmentCommitment.findMany({ where: { orderId, doneAt: null }, select: { fulfillerId: true } });
     await tx.fulfillmentCommitment.updateMany({ where: { orderId, doneAt: null }, data: { doneAt: now } });
@@ -147,19 +160,24 @@ async function commitCheck(
   fulfillerId: string,
   order: { personId: string; status: string },
   isOwner: boolean,
+  isFulfiller: boolean,
 ): Promise<{ ok: true } | { ok: false; message: string }> {
-  const fulfiller = await tx.fulfiller.findUnique({ where: { personId: fulfillerId }, select: { personId: true } });
   const person = await tx.person.findUnique({ where: { id: fulfillerId }, select: { bannedAt: true } });
   const openCommitments = await tx.fulfillmentCommitment.count({ where: { orderId, doneAt: null } });
   return canCommit({
     fulfillerId,
-    isFulfiller: Boolean(fulfiller),
+    isFulfiller: isFulfiller || isOwner,
     isOwner,
     fulfillerBanned: !person || Boolean(person.bannedAt),
     orderPersonId: order.personId,
     orderStatus: order.status,
     openCommitments,
   });
+}
+
+// The Fulfiller row is the FK target for claims. Created once, by the person themself (addedById), never changed here.
+async function ensureFulfillerRow(tx: Prisma.TransactionClient, personId: string): Promise<void> {
+  await tx.fulfiller.upsert({ where: { personId }, create: { personId, addedById: personId }, update: {} });
 }
 
 export async function completeCommitment(commitmentId: string, fulfillerId: string): Promise<Result> {

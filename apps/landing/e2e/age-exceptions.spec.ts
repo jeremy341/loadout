@@ -57,6 +57,9 @@ test("an owner can grant an age exception after server validation", async ({ con
     expect(Number(exceptionRows.rows[0]?.count)).toBe(1);
     expect(Number(auditRows.rows[0]?.count)).toBe(1);
 
+    // Buttons ease their colours over 100 ms. Right after the redirect axe can read a colour half way between two values (1.15:1 in CI),
+    // so the scan runs with transitions off.
+    await page.addStyleTag({ content: "*, *::before, *::after { transition: none !important; animation: none !important; }" });
     const accessibility = await new AxeBuilder({ page }).include("main").analyze();
     expect(accessibility.violations).toEqual([]);
 

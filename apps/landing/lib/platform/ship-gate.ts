@@ -17,7 +17,7 @@ import { checkLinkUrl } from "./profile";
 import { TRACKS } from "./progress";
 import { checkReadme, MIN_README_WORDS, type ReadmeGate } from "./readme";
 import { visibleTextLength } from "./text-evidence";
-import { checkChangeNote, updateMinimumMet } from "./review-rules";
+import { checkChangeNote, UPDATE_MIN_HOURS, updateMinimumMet } from "./review-rules";
 import { canonicalStatus, isLocked } from "./ship";
 import { LAPSE_HOSTS, validateLapseUrl } from "./lapse";
 
@@ -180,9 +180,9 @@ export function checkShip(project: ShipProject, journals: readonly ShipJournal[]
     const rule = updateMinimumMet({ priorApprovedMinutes: context.priorApprovedMinutes ?? 0, totalMinutes: Math.round(updateTotalMinutes) });
     add(
       "update_minimum",
-      "At least 2.5 new hours",
+      `At least ${UPDATE_MIN_HOURS} new hours`,
       rule.met ? "pass" : "fail",
-      `An update needs at least 2.5 new hours of work since the last approval. You have ${formatHours(rule.newMinutes / 60)} so far. Log ${formatHours(rule.missingMinutes / 60)} more and write them up in your journal.`,
+      `An update needs at least ${UPDATE_MIN_HOURS} new hours of work since the last approval. You have ${formatHours(rule.newMinutes / 60)} so far. Log ${formatHours(rule.missingMinutes / 60)} more and write them up in your journal.`,
     );
   }
 

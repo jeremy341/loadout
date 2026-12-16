@@ -1,10 +1,10 @@
-// Ship state rules. Pure: no database, no clock. A leaf module: projects.ts and journal.ts import it, so it imports nothing local.
-// Statuses (Pixl's and plans/proposals/review-rules.md): draft, logging, submitted, in-review, second-pass, needs-changes,
-// approved, banned. A hold is a flag (Project.heldAt), not a status. This file covers the builder's moves only; the reviewer's
+// Ship state rules. Pure: no database, no clock. projects.ts and journal.ts import it, so it imports only the status model
+// (project-status.ts, a leaf). Statuses (Pixl's): draft, logging, submitted, in-review,
+// fraud-review, second-pass, needs-changes, approved, banned. The list lives in project-status.ts. A hold is a flag (Project.heldAt), not a status. This file covers the builder's moves only; the reviewer's
 // moves are listed as reserved and belong to the review desk batch.
 //
 // API:
-//   SHIP_STATUSES                    the eight status names
+//   SHIP_STATUSES                    the status names (PROJECT_STATUSES)
 //   canonicalStatus(status)          lower case, "_" turned into "-"
 //   OPEN_STATUSES                    the three states a project can change in (for query filters)
 //   isLocked(status)                 true when the track, links, description and journal are frozen (fail closed: unknown is locked)
@@ -13,17 +13,17 @@
 //   canUnsubmit(status)              true only while plain submitted
 //   RESERVED_REVIEWER_MOVES          the moves the review batch will own
 
-export const SHIP_STATUSES = ["draft", "logging", "submitted", "in-review", "second-pass", "needs-changes", "approved", "banned"] as const;
-export type ShipStatus = (typeof SHIP_STATUSES)[number];
+import { canonicalStatus, PROJECT_STATUSES, statusesIn, type ProjectStatus } from "./project-status";
+
+export const SHIP_STATUSES = PROJECT_STATUSES;
+export type ShipStatus = ProjectStatus;
 export type ShipActor = "builder" | "reviewer";
 export type BuilderMove = "submit" | "resubmit" | "unsubmit" | "update";
 
-export function canonicalStatus(status: string): string {
-  return status.trim().toLowerCase().replace(/_/g, "-");
-}
+export { canonicalStatus };
 
 // The states where the project can still change. Everything else is frozen, including a status nobody knows (fail closed).
-export const OPEN_STATUSES = ["draft", "logging", "needs-changes"] as const;
+export const OPEN_STATUSES = statusesIn("open");
 const OPEN: readonly string[] = OPEN_STATUSES;
 
 export function isLocked(status: string): boolean {
@@ -80,6 +80,7 @@ export function lockedReason(status: string): string | null {
     case "submitted":
       return "This project is submitted, so it can't change. Take it back to edit it, or wait for a reviewer.";
     case "in-review":
+    case "fraud-review":
     case "second-pass":
       return "A reviewer is looking at this project, so it can't change right now.";
     case "approved":

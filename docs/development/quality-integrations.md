@@ -1,14 +1,14 @@
 # Quality integrations and current evidence
 
-**Evidence reviewed:** 13 Dec 2026, against `main` at `f45856b8`. Each observation keeps its own date below. External configuration may have changed since then. Do not store credential values here.
+**Code base checked:** the `chore/docs-refresh` base at `306d5f44` (15 Dec 2026). That base is `main` at `30b4da33` plus 55 commits. The checks ran on that base, not on `main`. Each observation keeps its own date below. External configuration may have changed since then. Do not store credential values here.
 
 | Integration | Observed state | Evidence and role |
 |---|---|---|
-| GitHub Actions | One workflow, `.github/workflows/ci.yml`, runs on pull requests into `main`. Merging into `main` also starts the Nest deploy workflow when it is enabled (see [deployment and rollback](deployment-and-rollback.md)). | Required check names are in [required checks](required-checks.md). `.github/scripts/check_required_checks.py` validates them against `ci.yml`. Live protection settings were last read in full on 2026-10-11. The detailed endpoint returned HTTP 403 on 2026-10-18 and 2026-10-19. |
+| GitHub Actions | One workflow, `.github/workflows/ci.yml`, runs on pull requests into `main`. Merging into `main` also starts the Nest deploy workflow when it is enabled (see [operations](OPERATIONS.md)). | Required check names are in [required checks](required-checks.md). `.github/scripts/check_required_checks.py` validates them against `ci.yml`. Live protection settings were last read in full on 2026-10-11. The detailed endpoint returned HTTP 403 on 2026-10-18 and 2026-10-19. |
 | CodeScene | Connected and advisory. Not a required check and not an approval gate. | PR24 (2026-10-07) and PR #32 (2026-10-10) had successful Code Health Reviews. PR #71 (2026-10-13) failed the new-file gate at 9.69 against the 10.00 it asked for. Open owner decision: see [CodeScene gate](#codescene-gate). |
 | Codecov | Not implemented. | `ci.yml` has no coverage-generation or Codecov upload step. A secret alone would not make coverage work. |
-| Vercel | Combined status for `main` commit `2c642a9` was success on 2026-10-18. | Status evidence only, not a visual smoke test. Stable domain and project settings: [deployment and rollback](deployment-and-rollback.md). |
-| Rivet | Last checked 2026-10-10: separate bot repository. | Its LOADOUT config then pointed at an older website URL. See the [Rivet handoff](rivet-handoff.md). No bot changes were made in this cleanup. |
+| Vercel | Combined status for `main` commit `2c642a9` was success on 2026-10-18. | Status evidence only, not a visual smoke test. Stable domain and project settings: [operations](OPERATIONS.md). |
+| Rivet | Last checked 2026-10-10: separate bot repository. | Its LOADOUT config then pointed at an older website URL. The handoff is kept outside this repository. No bot changes were made in this cleanup. |
 
 For new evidence, record the exact commit or PR, result, date, and link. Distinguish configuration, a successful check, and user-visible production behaviour.
 

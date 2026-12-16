@@ -77,10 +77,7 @@
 .pf .pf-md hr { margin: 12px 0; border: 0; border-top: 1px solid var(--pf-rule); }
 .pf .pf-md img { display: block; max-width: 100%; max-height: 256px; margin: 8px 0; border: 1px solid var(--pf-rule); }
 
-/* Journal write form: Preview button and preview box. */
-.pf .pf-journal-bodyhead { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.pf .pf-journal-preview-btn { min-height: 44px; padding: 0 14px; }
-.pf .pf-journal-preview { min-height: 140px; padding: 12px; border: 1px solid var(--pf-rule); background: var(--pf-bg); }
+/* Journal write form. */
 .pf .pf-journal-body[hidden] { display: none; }
 
 /* A cover image fills the cover box; photos on an entry sit in a wrapping row under the text, each inside its card. */

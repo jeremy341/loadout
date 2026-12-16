@@ -93,7 +93,6 @@
 
 @media (forced-colors: active) {
   .pf .cm-bar-fill { background: Highlight; }
-  .pf .cm-state[data-ready="true"] { border: 2px solid Highlight; color: CanvasText; }
   .pf .cm-bar { border-color: CanvasText; }
 }
 .pf .cm-tool .ui-tabs[data-kind="segmented"] { margin: 0; }

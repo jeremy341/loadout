@@ -159,9 +159,9 @@ For the adjustment pass (not changed):
 - Words: "players", "in-game", "Pixl shop", "Pixo/Slack" (the Save silently boxes), "DMs them directly", "pixl.hackclub.com/form/*" (Forms description),
   "Restoration Energy" and "Core Vault" (Community Goals; LOADOUT has eras and goals measured in approved hours), "Trophies", "Trials", "Beacon-locked",
   "XP", "Slack ID or exact in-game name" (personal items), "Mystery Merchant" and "Review Blitz" event wording, "idea playground".
-- Referrals: the reward tiers, the milestone (83 px every 10th) and the +4 px/h boost are Pixl's numbers kept so the page renders; plans/02 sets no
+- Referrals: the reward tiers, the milestone (83 px every 10th) and the +4 px/h boost are Pixl's numbers kept so the page renders; plans/ROADMAP.md sets no
   referral reward. Replace the sentence with `NO_REWARD_SENTENCE` and remove the amounts, or leave the page showing counts only.
-- Shop: regions are Pixl's eight (US, Asia, North America, ...); LOADOUT Ore prices are the same everywhere (plans/02 s26), so the regional price table
+- Shop: regions are Pixl's eight (US, Asia, North America, ...); LOADOUT Ore prices are the same everywhere (plans/ROADMAP.md), so the regional price table
   and the "Regional pricing" page may go. Categories (Grants, Merch, Tech, 3D Printers, Software, Kits, Other) are Pixl's; LOADOUT groups by track and
   kind. Items have no image (no brand assets); the placeholder tile shows. "Edit price in every region" and the CSV upload stay stubs on the in-memory list.
 - Events: only Show and Tell exists on the participant side; the five Pixl types are samples. Community goal progress is computed, not counted.
@@ -209,8 +209,8 @@ For the adjustment pass (not changed):
   candidates for removal; Operations (Blackout) is a Pixl-only campaign and the plan lists it under exclusions, so the page may go entirely. The public Stats page is the owner's here; Pixl
   shows it to everyone. A grant order (conference and book grants) uses Pixl's grant flow ("grant link" is an HCB link).
 - Honesty: Operations, Budget and Fulfilment need the one "Sample data" line the layout shows; the budget figures (cash, wallets, reviewer earnings, rates) are invented and not LOADOUT's
-  decided numbers (platform $300 for the run, 10 Ore = $4.35 in `lib/reviewer/budget.ts` are not used by the page). Reviewers are not paid in Ore in LOADOUT, so the "Reviewer earnings" table is
-  Pixl-only.
+  decided numbers. [Budget and rate figures removed from this note pending owner review.] [owner: confirm] Whether reviewers are paid in Ore is open (see `lib/platform/reviewer-features/DESIGN.md`,
+  open question 6). Until it is settled, the "Reviewer earnings" table is treated as Pixl-only.
 - Removed: the page only shows to someone with no role and the layout 404s those, so with a role it redirects to `/` and cannot be seen. It renders for nobody here.
 - Tickets: the thread, reply and resolve calls work on the sample in memory. Names in a thread are handles, with no avatar.
 - Funding/eligibility: no buyer is "Unverified" (every buyer has a confirmed sample project when they have approved hours; 38 orders are Covered, 2 Insufficient, 22 Review required).
@@ -406,7 +406,7 @@ Brief: `.ulpi/design/reviewer-desk-contrast.md`.
 
 ## UI audit sweep (9 Dec 2026)
 
-Brief: `.ulpi/design/ui-audit-sweep.md`. This sweep left Pixl's `app/_ui/admin.css` untouched and put its overrides in `app/reviewer-root.css`; the badge shares and the green button's ink are superseded by "Desk colours" below.
+Brief: `.ulpi/design/platform-shell.md` (the audit checklist from the former ui-audit-sweep brief, now merged there). This sweep left Pixl's `app/_ui/admin.css` untouched and put its overrides in `app/reviewer-root.css`; the badge shares and the green button's ink are superseded by "Desk colours" below.
 
 | File | Change | Why |
 | --- | --- | --- |
@@ -417,3 +417,7 @@ Brief: `.ulpi/design/ui-audit-sweep.md`. This sweep left Pixl's `app/_ui/admin.c
 | `app/_ui/ViewAs.tsx`, `app/_ui/rail.css`, `app/(reviewer)/reviewer/layout.tsx` | The development-only account switcher moved beside the search; sizes moved from inline style to CSS. | It was pushed off the left edge of a phone screen. |
 | `app/(reviewer)/reviewer/forms/FormEditor.tsx`, `community-goals/page.tsx` | Question rows and Era actions wrap. | The question text field shrank to about 20px and Remove and Delete were cut off at 320px. |
 | `app/(reviewer)/reviewer/review/[id]/page.tsx` | The previous and next bar wraps. | "Next to review" was cut off at 320px. |
+
+## Black and white staff area (14 Dec 2026)
+
+Brief: `.ulpi/design/staff-monochrome.md`. `app/_ui/admin.css`, `app/_ui/tokens.css` (new), `app/reviewer-root.css`, `app/_ui/rail.css` and `app/_ui/review-form.css` no longer track Pixl: the staff area is strict black and white, and `copy-from-pixl.mjs` no longer copies `admin.css` or `themes.css`. `themes.css` (the editor themes) is deleted, and so are the accent picker and the `data-accent` rules. The class names (`hc-*`, `rv-*`, `rf-*`) and token names are unchanged, so the components and pages still work.

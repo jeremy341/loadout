@@ -45,7 +45,7 @@ describe("mergeFlagRows", () => {
 // runs the same writes it makes, in the same order, against the local database: the flag row and its audit event in one
 // transaction, then the cache forgotten. It proves the audit shape the Flags section relies on, that the section's list shows the
 // new state, and that forgetting makes a reader see the new value at once.
-const NAME = "workshops" as const;
+const NAME = "shop-ordering" as const;
 let before: { enabled: boolean } | null = null;
 let actorId = "";
 

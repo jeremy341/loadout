@@ -4,7 +4,8 @@
 //   creditHolders(tx, projectId)                 everyone with hour-credit rows (pending or confirmed) on the ship
 //   lockShipCredit(tx, projectId, ids)           lockPeople for ids, the ship's owner, its journal authors and its credit holders
 //   heldByPerson(tx, projectId, ids)             confirmed hour credit each person holds for the ship
-//   releasePendingFor(tx, ship, ids, why, now)   reverses each person's pending hour credit with a new row
+//   releasePendingFor(tx, ship, ids, why, now)   reverses each person's pending hour credit with a new row (holdBanned: a banned person's is held)
+//   bannedAmong(tx, ids)                         the ids whose Person is banned now (their Ore is frozen)
 import type { Prisma } from "../generated/prisma/client";
 import { checkLedgerEntry } from "./ledger";
 
@@ -57,12 +58,26 @@ export async function heldByPerson(tx: Tx, projectId: string, ids: readonly stri
   return held;
 }
 
+// A ban freezes a person's Ore (owner decision, 14 Dec 2026; plans/ROADMAP.md, bans): while they are
+// banned, nothing confirms, reverses or claws back their hour credit, and lifting the ban unfreezes it. Callers read this under the Person locks they already
+// hold, so a ban (which updates the Person row) cannot land between this read and their ledger writes.
+export async function bannedAmong(tx: Tx, ids: Iterable<string>): Promise<string[]> {
+  const wanted = [...new Set(ids)].filter(Boolean);
+  if (wanted.length === 0) return [];
+  const rows = await tx.person.findMany({ where: { id: { in: wanted }, bannedAt: { not: null } }, select: { id: true } });
+  return (rows ?? []).map((row) => row.id).sort();
+}
+
 // Pending Ore is reversed, never edited: the ledger is append-only. The signed sum is reversed, so a leftover of either sign is
-// cleared (onlyPositive keeps moderation's rule of reversing only a positive sum). Returns the total reversed.
-export async function releasePendingFor(tx: Tx, ship: { id: string; title: string }, ids: readonly string[], why: string, now: Date, opts: { onlyPositive?: boolean } = {}): Promise<number> {
+// cleared (onlyPositive reverses only a positive sum). With holdBanned (every review-desk step), a banned person's pending Ore is
+// held instead: it stays pending, neither reversed nor confirmed, until the ban is lifted and a later review step settles it.
+// Account erasure leaves holdBanned off: the person is leaving, so nothing is left held for them. Returns the total reversed.
+export async function releasePendingFor(tx: Tx, ship: { id: string; title: string }, ids: readonly string[], why: string, now: Date, opts: { onlyPositive?: boolean; holdBanned?: boolean } = {}): Promise<number> {
   const reason = `${why.replace(/\.$/, "")} (${ship.title}).`.slice(0, 200);
+  const frozen = new Set(opts.holdBanned ? await bannedAmong(tx, ids) : []);
   let total = 0;
   for (const personId of ids) {
+    if (frozen.has(personId)) continue;
     const sum = await tx.ledgerEntry.aggregate({ where: { projectId: ship.id, personId, status: "pending", kind: { in: [...HOUR_CREDIT_KINDS] } }, _sum: { amountOre: true } });
     const pending = sum._sum.amountOre ?? 0;
     if (pending === 0 || (opts.onlyPositive && pending < 0)) continue;

@@ -14,10 +14,12 @@ import { chartUtcDate, dateLabel } from "@/reviewer-dash/lib/bklitDates";
 import { Details, Muted, Table } from "@/reviewer-dash/app/_ui/ui";
 import { BKLIT_THEME } from "./bklitTheme";
 
+// The staff area is black and white. Each chart here plots one series under its own title, so the series is ink; nothing needs a
+// colour to be told apart.
 const SERIES_COLOR: Record<"players" | "projects" | "violations", string> = {
-  players: "var(--hc-cyan)",
-  projects: "var(--hc-green)",
-  violations: "var(--hc-red)",
+  players: "var(--text)",
+  projects: "var(--text)",
+  violations: "var(--text)",
 };
 
 const fmt = (n: number) => n.toLocaleString("en-US");
@@ -50,7 +52,7 @@ export function GrowthChart({
         <h3 className="hc-heading text-base">{title}</h3>
         <Muted className="text-xs">{kind === "cumulative" ? "Total over time" : "Per day"}</Muted>
       </div>
-      <div className="h-[200px] w-full min-w-0 overflow-hidden" style={BKLIT_THEME} aria-hidden={empty ? undefined : "true"}>
+      <div className={`${empty ? "h-24" : "h-[200px]"} w-full min-w-0 overflow-hidden`} style={BKLIT_THEME} aria-hidden={empty ? undefined : "true"}>
         {empty ? (
           <div className="hc-muted flex h-full items-center justify-center px-4 text-center text-sm">
             {kind === "cumulative" ? `No ${title.toLowerCase()} yet in this range.` : `No ${title.toLowerCase()} recorded in this range.`}
@@ -65,7 +67,7 @@ export function GrowthChart({
             margin={{ top: 14, right: 16, bottom: 32, left: 48 }}
           >
             <Grid horizontal numTicksRows={4} />
-            <Area dataKey="value" stroke={color} fill={color} fillOpacity={0.25} animate={!reduced} />
+            <Area dataKey="value" stroke={color} fill={color} fillOpacity={0.14} animate={!reduced} />
             <XAxis numTicks={3} labels={labels} />
             <YAxis numTicks={4} formatValue={fmt} />
             <ChartTooltip dateLabels={labels} rows={tooltipRows} />

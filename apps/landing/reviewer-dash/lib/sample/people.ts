@@ -18,14 +18,10 @@ import { listBans, listViolations, moderationForPlayer, reportsAgainstOwner } fr
 import { listLiveAccounts, liveAccount, liveProjectsByOwner } from "./people-live";
 import {
   OWNER_IDS,
-  fulfillerStats,
-  ordersOf,
   peopleStore,
   playerById,
   playerRows,
   addUnshippedProjects,
-  type FulfillerOrderRow,
-  type FulfillerStatsRow,
   type HelperRowSample,
   type TeamLogRow,
   type PayoutSettings,
@@ -33,8 +29,6 @@ import {
 
 addUnshippedProjects();
 
-export type FulfillerStats = FulfillerStatsRow;
-type ShopOrderRow = FulfillerOrderRow;
 type HelperRow = HelperRowSample;
 type FulfillerRow = HelperRowSample;
 export type ReviewPayoutSettings = PayoutSettings;
@@ -154,10 +148,6 @@ export async function listFulfillers(): Promise<FulfillerRow[]> {
   return [...peopleStore.fulfillers.values()].sort((a, b) => a.created_at.localeCompare(b.created_at));
 }
 
-export async function listFulfillerIds(): Promise<string[]> {
-  return [...peopleStore.fulfillers.keys()];
-}
-
 export async function getTeamChange(id: number): Promise<TeamLogRow | null> {
   return peopleStore.log.find((row) => row.id === id) ?? null;
 }
@@ -173,16 +163,6 @@ export async function getReviewPayoutSettings(): Promise<ReviewPayoutSettings> {
 export const teamOwnerIds = (): string[] => [...OWNER_IDS];
 
 // ---- Stats ----
-
-export async function listOrdersForFulfiller(slackId: string, limit = 100): Promise<ShopOrderRow[]> {
-  return ordersOf(slackId).slice(0, limit);
-}
-
-export async function fulfillerStatsBySlackId(): Promise<Map<string, FulfillerStats>> {
-  const map = new Map<string, FulfillerStats>();
-  for (const id of peopleStore.fulfillers.keys()) map.set(id, fulfillerStats(id));
-  return map;
-}
 
 // Who a review audit belongs to: the "Name (id)" label the audits carry holds the id in brackets.
 const reviewerIdOf = (label: string): string => /\(([^)]+)\)\s*$/.exec(label)?.[1] ?? label;

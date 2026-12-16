@@ -5,14 +5,12 @@ import * as realDataScopeNote from "@/reviewer-dash/app/_ui/DataScopeNote";
 import * as realPlatformDb from "@/lib/platform/db";
 import * as realModeration from "@/lib/platform/moderation-data";
 import * as realReal from "@/reviewer-dash/lib/real";
-import * as realSlackHandle from "@/app/(reviewer)/reviewer/fulfillment/SlackHandle";
 import type { AdminAccess } from "@/reviewer-dash/lib/roles";
 import { PROJECTS } from "@/reviewer-dash/lib/sample/index";
-import { peopleStore } from "@/reviewer-dash/lib/sample/people-data";
 
 const testEnv: Record<string, string | undefined> = process.env;
 
-const real = { guard: { ...realGuard }, note: { ...realDataScopeNote }, db: { ...realPlatformDb }, moderation: { ...realModeration }, real: { ...realReal }, slack: { ...realSlackHandle } };
+const real = { guard: { ...realGuard }, note: { ...realDataScopeNote }, db: { ...realPlatformDb }, moderation: { ...realModeration }, real: { ...realReal } };
 const access: AdminAccess = {
   session: { slackId: "owner", personId: "owner-id", name: "Owner" },
   isOwner: true, isReviewer: true, isHelper: false, isFulfiller: false,
@@ -36,21 +34,16 @@ mock.module("@/reviewer-dash/app/_ui/DataScopeNote", () => ({ ...real.note, defa
 mock.module("@/lib/platform/db", () => ({ ...real.db, databaseConfigured: () => connected, db: () => client as never }));
 mock.module("@/lib/platform/moderation-data", () => ({ ...real.moderation, listViolationRows: async () => [] }));
 mock.module("@/reviewer-dash/lib/real", () => ({ ...real.real, loadAudits: async () => ({ audits: [], notes: [] }) }));
-mock.module("@/app/(reviewer)/reviewer/fulfillment/SlackHandle", () => ({ SlackHandle: ({ id, fallback }: { id: string; fallback?: string }) => <span>{fallback ?? id}</span> }));
 
 const saved = { node: testEnv.NODE_ENV, samples: process.env.LOADOUT_REVIEWER_SAMPLES };
 const restoreEnv = (key: string, value: string | undefined) => (value === undefined ? delete process.env[key] : (process.env[key] = value));
-const rosterBefore = new Map(peopleStore.fulfillers);
 afterAll(() => {
   mock.module("@/reviewer-dash/lib/guard", () => real.guard);
   mock.module("@/reviewer-dash/app/_ui/DataScopeNote", () => real.note);
   mock.module("@/lib/platform/db", () => real.db);
   mock.module("@/lib/platform/moderation-data", () => real.moderation);
   mock.module("@/reviewer-dash/lib/real", () => real.real);
-  mock.module("@/app/(reviewer)/reviewer/fulfillment/SlackHandle", () => real.slack);
   mock.restore();
-  peopleStore.fulfillers.clear();
-  for (const [key, row] of rosterBefore) peopleStore.fulfillers.set(key, row);
   restoreEnv("NODE_ENV", saved.node);
   restoreEnv("LOADOUT_REVIEWER_SAMPLES", saved.samples);
 });
@@ -67,7 +60,6 @@ const overview = async () => renderToStaticMarkup(await (await import("./page"))
 const stats = async () => renderToStaticMarkup(await (await import("./stats/page")).default());
 const operations = async (searchParams: Record<string, string> = {}) =>
   renderToStaticMarkup(await (await import("./operations/page")).default({ searchParams: Promise.resolve(searchParams) }));
-const fulfiller = async (id: string) => renderToStaticMarkup(await (await import("./fulfillers/[id]/page")).default({ params: Promise.resolve({ id }) }));
 const fixtureProject = PROJECTS[0].name;
 
 describe("overview", () => {
@@ -179,59 +171,5 @@ describe("operations schedule", () => {
     const html = await operations({ slug: "no-such-operation" });
 
     expect(html).toContain("Operation Active");
-  });
-});
-
-describe("fulfiller", () => {
-  const person = { id: "p-ful", email: "ful@loadout.test", displayName: "Real Fulfiller", handle: "realful", slackId: null };
-  const commitment = {
-    id: "c1",
-    committedAt: new Date("2026-12-02T00:00:00Z"),
-    doneAt: null,
-    order: { number: "LO-1042", status: "shipped", trackingNumber: "TRK-REAL-1", person: { id: "buyer1", displayName: "Grace" }, lines: [{ quantity: 1, item: { name: "Sticker pack" } }], events: [{ at: new Date("2026-12-03T00:00:00Z") }] },
-  };
-  beforeEach(() => {
-    peopleStore.fulfillers.clear();
-    peopleStore.fulfillers.set("realful", { slack_user_id: "realful", created_at: "2026-11-01T00:00:00.000Z" });
-    answers["person.findUnique"] = person;
-    answers["roleGrant.findMany"] = [{ role: "fulfiller" }];
-  });
-
-  test("production shows the fulfiller's real orders and no fixture note", async () => {
-    answers["fulfillmentCommitment.findMany"] = [commitment];
-    const html = await fulfiller("realful");
-    expect(html).toContain("Sticker pack");
-    expect(html).toContain("TRK-REAL-1");
-    expect(html).toContain("Grace");
-    expect(html).not.toContain("fixture");
-  });
-
-  test("production with no commitments says so instead of showing fixture orders", async () => {
-    const html = await fulfiller("realful");
-    expect(html).toContain("No orders claimed yet");
-    expect(html).not.toContain("fixture");
-  });
-
-  test("production does not show the page for someone who is not a fulfiller in the database", async () => {
-    answers["roleGrant.findMany"] = [];
-    await expect(fulfiller("realful")).rejects.toThrow();
-  });
-
-  test("production never reads the sample orders for a fixture assignee", async () => {
-    const { FULFILMENT_ORDERS } = await import("@/lib/reviewer/fulfilment");
-    const assignee = FULFILMENT_ORDERS.find((order) => order.assignee)!.assignee!;
-    peopleStore.fulfillers.set(assignee, { slack_user_id: assignee, created_at: "2026-11-01T00:00:00.000Z" });
-    answers["person.findUnique"] = { ...person, handle: assignee };
-    const html = await fulfiller(assignee);
-    expect(html).toContain("No orders claimed yet");
-  });
-
-  test("development shows the labelled fixture orders", async () => {
-    testEnv.NODE_ENV = "development";
-    const { FULFILMENT_ORDERS } = await import("@/lib/reviewer/fulfilment");
-    const assignee = FULFILMENT_ORDERS.find((order) => order.assignee)!.assignee!;
-    peopleStore.fulfillers.set(assignee, { slack_user_id: assignee, created_at: "2026-11-01T00:00:00.000Z" });
-    const html = await fulfiller(assignee);
-    expect(html).toContain("Sample data");
   });
 });

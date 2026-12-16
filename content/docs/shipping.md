@@ -18,13 +18,32 @@ Once you've got a version working, take a moment to look at it as someone who ha
 
 Different builds need different evidence. [Project types](/docs/project-types) covers the files and demos for yours; [Submitting](/docs/submitting#outline) gives you an outline for bringing them together.
 
+## What the Ship button checks {#ship-check}
+
+Before you can submit, LOADOUT checks a few things for you. Each one that isn't ready tells you what to fix:
+
+| Check | What it needs |
+| --- | --- |
+| Description | At least 40 characters explaining the project. |
+| Track | One track chosen. |
+| Source | A public `https` link to your source code. A demo link is optional. If you add one, it must also be a public `https` link. |
+| Journal | At least one entry, and one entry for every 8 hours logged. Each entry needs 100 characters of text for every hour it logs, and at least 100. Images don't count as text. [Your project journal](/docs/journal) has the rest. |
+| Photos | Waiting for uploads. Once uploads are on, each entry needs one photo for every 4 hours it logs, and at least one. |
+| README | A README of at least 100 words. Badges, links and code don't count. |
+| Eligibility | Your account is eligible to take part. |
+| Your statement | You confirm the work isn't school work and isn't paid Hack Club work. |
+| Update note | For an update, or a resubmit after changes, a note of at least 100 characters about what changed. |
+| Hardware | At least one Lapse recording linked to a journal entry. |
+
+Hackatime hours and the Hardware bill of materials show as waiting for now. They don't block you yet.
+
 ## Examples {#examples}
 
 What does all of that look like in a submission? We'll start with a real project you can open, then walk through an invented sensor board. The board example includes a description, evidence and a journal entry, so you can see how each helps explain the others.
 
 ### A real project: Poorup {#poorup}
 
-Jerry made [Poorup](https://poorup.tech), a multiplayer property-trading game in the browser. Its server checks player moves and lets players reconnect after dropping out. You can open the [public code](https://github.com/jeremy341/Poorup) to inspect the implementation and automated tests.
+Jerry made [Poorup](https://poorup.tech), a multiplayer property-trading game in the browser. Its server owns the game state, and players can reconnect after dropping out. You can open the [public code](https://github.com/jeremy341/Poorup) to inspect the implementation and automated tests.
 
 Jerry's example shows the payout math. **The team hasn't accepted this project for a payout**, so treat the numbers as an illustration:
 
@@ -34,7 +53,7 @@ Jerry's example shows the payout math. **The team hasn't accepted this project f
 | Payout | 100 hours × 10 Ore = 1,000 Ore. |
 | Catalog comparison | An enclosed printer at 1,020 Ore and an A1 Mini at 615 Ore, using working prices. |
 
-Use the project as something to inspect, rather than a promise about your own payout. Each ship goes through the team's check, and catalog availability still needs to be confirmed.
+Use the project as something to inspect, not as a promise about your own payout. Each ship goes through the team's check, and catalog availability still needs to be confirmed.
 
 ### An invented example: a sensor board {#example}
 
@@ -78,8 +97,8 @@ Notice how the entry follows the problem from finding the gaps to checking the f
 
 ## Shipping again {#versions}
 
-Want to keep working on it after the first ship? You can come back with another version once you have something new to show and **at least five new approved hours**. Tell us what's changed and include the journal entries since the last ship. That way, we can follow the new work without having to guess which parts you've already shown us.
+Want to keep working on it after the first ship? You can come back with another version once you have something new to show and **at least five new approved hours**. The five-hour minimum applies to an update of an approved project. A resubmit after changes has no hour minimum, and neither does a first ship. Tell us what's changed and include the journal entries since the last ship. That way, we can follow the new work without having to guess which parts you've already shown us.
 
 Each accepted ship earns Ore at 10 Ore per approved hour. Twenty hours earn 200 Ore. If a later version adds twelve approved hours, that version earns another 120 Ore. The first payout stays as it was.
 
-If we return a submission for fixes, correct the unpaid work and resubmit it in the same window. Your hours stay recorded; we still need enough evidence to approve them.
+If we return a submission for fixes, correct the unpaid work and resubmit it. Your hours stay recorded; we still need enough evidence to approve them.

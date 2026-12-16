@@ -1,7 +1,7 @@
 # Reviewer site (staff only, sample data)
 
 **Status:** built on `feature/participant-platform-m1`, 6 Nov 2026; moved onto its own host the same day (owner, 12 Nov session: reviewer and admin stuff is separate from the application users see). Round 4 (7 Nov 2026) brought the site to parity with Pixl's latest internal dashboard (`references/pixl/apps/internal-dashboard`, commit 330ac8a2 at the time; the current pin is `ac9f0b46`): its nav, command palette, paths, Overview, Settings and Budget. Not reviewed by the owner yet. Everything is sample data and read only: no writes, no migrations.
-**Owner of the rules:** `plans/01-product-and-program.md` sections 4.5, 4.7, 5, 6.4, 8 and 35. Pixl's pages are the structural reference; its look is not used.
+**Owner of the rules:** the code, mainly `apps/landing/lib/platform/review-rules.ts` and `review.ts`, with the public summary in the [roadmap](../../plans/ROADMAP.md). The internal plan 01 sections it cited (4.5, 4.7, 5, 6.4, 8 and 35) are no longer in this repo. Pixl's pages are the structural reference; its look is not used.
 
 ## Host model (a separate site)
 

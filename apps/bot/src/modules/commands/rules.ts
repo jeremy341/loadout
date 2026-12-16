@@ -1,4 +1,4 @@
-// Pure rules for the slash commands (spec section 7): the command list, argument parsing and the message texts.
+// Pure rules for the slash commands: the command list, argument parsing and the message texts.
 // No Slack or site calls here, so every rule is tested alone. Every text that holds user, site or model words is built
 // with the egress helpers, so it comes out escaped (SafeText).
 // API: COMMANDS, ensureCommands(catalog, infos), validateShipText, shipMessage, latestShip, parseAsk, parseMentionId,
@@ -8,7 +8,9 @@ import type { ShipView, Stats, TicketStats } from "../../types";
 import type { CommandCatalog, CommandInfo } from "./catalog";
 
 export const SHIP_TEXT_MAX = 200;
+// Every /loadout-* command module limits each person to this many uses a minute (calc has its own, stricter window).
 export const COMMANDS_PER_MINUTE = 10;
+export const TOO_MANY_COMMANDS_TEXT = "Too many commands in a minute. Wait a moment and try again.";
 
 // The existing commands, including the tools ones (reminders, countdowns, polls), so help is complete from one place.
 // They are added to the shared catalog when the module registers; other modules add their own.

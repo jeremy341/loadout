@@ -3,8 +3,8 @@
 // staff-authored), events (Event rows, with a live RSVP count from EventRsvp) and the leaderboard (the same nightly snapshot
 // the /api/v1 leaderboards/hours endpoint serves). The Era and Show & Tell fixtures are previews only; participant pages gate
 // them to non-production or the explicit sample-preview flag and label them. The reviewer fulfilment fixture (lib/reviewer/fulfilment.ts)
-// still borrows BUILDERS, the invented team. The rules come from plans/11 (Community Eras), plans/02 (no shop suggestions or
-// voting, no permanent discounts for rank) and plans/proposals/future-platform-ui.md (no endless feed, no reposts).
+// still borrows BUILDERS, the invented team. The Era rules are in plans/ROADMAP.md. The other rules here (no shop suggestions or
+// voting, no permanent discounts for rank, no endless feed, no reposts) are in the internal plans.
 
 import { formatDepth, type Track } from "./progress";
 
@@ -47,7 +47,7 @@ export function isCommunityTabCurrent(pathname: string, href: string): boolean {
   return communityTabFor(pathname) === href;
 }
 
-// ---- Community Era (plan 11) ----
+// ---- Community Era ----
 // The sequence of Eras and the four objectives are an example, not a launch order. SAMPLE_ERA is preview data only; live Era points
 // come from the approved-project calculation in era-points-data.ts.
 // The rules the pages state come from the owner's Era decisions:
@@ -56,7 +56,7 @@ export function isCommunityTabCurrent(pathname: string, href: string): boolean {
 //   - Each Era has one fixed threshold (the goal). Once it is hit the Era is READY TO ADVANCE, and the owner advances it
 //     whenever they choose. There is no minimum number of days, and nothing advances on its own (owner, 5 December 2026).
 //   - A finished Era keeps the total it had when it closed. A ban removes that builder's points from the current Era.
-//   - A project marked as an Era project (a checkbox on submit) earns +10% of its approved Ore, once, at final approval.
+//   - A project marked as an Era project (a checkbox on submit) would earn +10% of its approved Ore, once, at final approval. The bonus is planned and not paid yet (plans/ROADMAP.md).
 export const ERA_RULES_HREF = "/docs/eras";
 export const COMMUNITY_ERAS = ["Steam", "Electrification", "Computing", "Networks", "Acceleration"] as const;
 export const ERA_PREVIEW_INDEX = 1;

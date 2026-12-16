@@ -17,7 +17,7 @@ import type { ReviewerAccess } from "../reviewer/access";
 import { lengthLabel } from "../reviewer/moderation";
 import { checkReason, recordAudit } from "./audit";
 import { db } from "./db";
-import { lockPeople, lockShipCredit, releasePendingFor } from "./project-credit-data";
+import { lockPeople, lockShipCredit } from "./project-credit-data";
 import {
   BAN_DAYS_MAX,
   BAN_DAYS_MIN,
@@ -685,7 +685,7 @@ async function findDecidable(number: number): Promise<DecidableProposal | null> 
 }
 
 // Confirms, overturns or withdraws a proposal. A confirmed ban is the same as a direct ban, and a project-linked proposal also moves the
-// project the way the review desk's confirmed ban does (lib/platform/review-actions.ts): status banned, the pending Ore released. An
+// project the way the review desk's confirmed ban does (lib/platform/review-actions.ts): status banned, its Ore frozen, not taken. An
 // overturn clears the project's proposed-ban flag and triage, as the desk's reroute does.
 export async function decideBanProposal(input: {
   access: ReviewerAccess | null;
@@ -719,10 +719,13 @@ export async function decideBanProposal(input: {
 
   try {
     const banId = await db().$transaction(async (tx) => {
-      // A confirmed ban of a project releases the pending Ore of everyone holding hour credit for it (every teammate, not only
-      // the person banned). Their Person rows, with every journal author's, are locked first in id order, as the review desk's
-      // credit paths lock them, and the holders are read again once locked so a verdict that committed meanwhile is covered.
-      const people = effective !== "confirm" ? [] : target.projectId ? await lockShipCredit(tx, target.projectId, [target.personId]) : await lockPeople(tx, [target.personId]);
+      // A confirmed ban locks the Person rows of everyone holding hour credit for the project (every teammate, not only the person
+      // banned), with every journal author's, in id order, as the review desk's credit paths lock them. The ban moves no Ore (a ban
+      // freezes it), but a verdict on the project then runs wholly before or after the ban, and reads the ban once it has its locks.
+      if (effective === "confirm") {
+        if (target.projectId) await lockShipCredit(tx, target.projectId, [target.personId]);
+        else await lockPeople(tx, [target.personId]);
+      }
       let proposalId: string;
       if (target.kind === "project") {
         // One row per flagged project, even when two owners click at once: the advisory lock serialises the check and the insert.
@@ -759,9 +762,9 @@ export async function decideBanProposal(input: {
         });
         if (target.projectId && target.projectTitle !== null) {
           const projectId = target.projectId;
-          // The same effect as the desk's confirmed ban: the project is banned and its pending Ore is reversed (never edited).
+          // The same effect as the desk's confirmed ban: the project is banned. A ban freezes Ore and takes nothing
+          // (plans/ROADMAP.md, bans), so its confirmed and pending Ore both stay where they are.
           must(await tx.project.updateMany({ where: { id: projectId, bannedAt: null }, data: { status: "banned", bannedAt: now, proposedBanReason: target.reason, assignedTo: null, reshippedAt: null, statusChangedAt: now } }));
-          await releasePendingFor(tx, { id: projectId, title: target.projectTitle }, people, "Pending Ore released: the project was banned.", now, { onlyPositive: true });
         }
       } else {
         if (target.projectId) {

@@ -197,19 +197,21 @@ export async function requireBot(request: Request, deps: BotAuthDeps = {}): Prom
   return authorise(request, requestId(request), deps);
 }
 
-// The auth check, then the per-route limit. Returns the request id so the route can echo it on its own responses.
+// The auth check, then the per-address and per-route limits. Returns the request id so the route can echo it on its own responses.
 export async function botGuard(request: Request, route: string, deps: BotAuthDeps = {}): Promise<{ id: string; denied: Response | null }> {
   const id = requestId(request);
+  // The key is checked first. It is a digest compare with no database write (a refused key is audited behind an in-memory throttle),
+  // so a flood of wrong or missing keys writes no rate-limit row and cannot use up the address bucket the bot's own calls share.
+  const denied = await authorise(request, id, deps);
+  if (denied) return { id, denied };
   // Loaded lazily: the limiter needs the database client, which the pure tests must never reach.
   const limits = await import("../rate-limit-db");
-  // A ceiling per address, checked before any key lookup. A flood of wrong keys is refused here and never spends the route budget
-  // that the live bot shares. The bot reaches the site from one address, so this sits well above its normal traffic.
+  // A ceiling per address for callers that hold the bot key. The bot reaches the site from one address, so this sits well above its
+  // normal traffic.
   const address = await limits.checkLimit({ key: `bot-ip:${clientIp(request)}:minute`, limit: BOT_ADDRESS_LIMIT, windowMs: MINUTE_MS });
   if (!address.ok) {
     return { id, denied: Response.json({ error: "rate_limited" }, { status: 429, headers: { ...limits.rateLimitHeaders(address), "x-request-id": id } }) };
   }
-  const denied = await authorise(request, id, deps);
-  if (denied) return { id, denied };
   // The route budget is shared by every caller that holds the bot key. Rotating that key is the remedy for a leak.
   const result = await limits.checkLimit({ key: `bot:${route}:minute`, limit: BOT_ROUTE_LIMIT, windowMs: MINUTE_MS });
   if (!result.ok) {

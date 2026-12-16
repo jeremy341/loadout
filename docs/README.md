@@ -4,31 +4,26 @@ This repository has separate public, contributor, and planning material. Use the
 
 | Source | Audience | Authority | Status |
 |---|---|---|---|
-| [`content/docs/`](../content/docs/) | Builders and visitors | Public explanation of the current program draft | Draft; no live submission or reward services |
-| [`development/WORKFLOW.md`](development/WORKFLOW.md) | Contributors and AI agents | Contribution, branch, review, verification, and release process | Current operating policy |
-| [`development/agent-commits.md`](development/agent-commits.md) | Contributors and AI agents | Commit messages, co-author lines and grouping commits | Current operating rule |
+| [`content/docs/`](../content/docs/) | Builders and visitors | Public explanation of the current program draft, including the rules pages for the journal, teams, Toolbelt, shop orders, bans, privacy and the API | Draft; no live submission or reward services |
+| [`development/WORKFLOW.md`](development/WORKFLOW.md) | Contributors and AI agents | Contribution, branch, commit, review, and verification rules | Current operating policy |
+| [`development/OPERATIONS.md`](development/OPERATIONS.md) | Maintainers | How a merged change reaches Vercel and the Nest host, verification, release, rollback, and the Hack Club Auth sign-in smoke checklist | Current runbook; the Hack Club Auth smoke is owner-run and not verified in this repository |
 | [`development/SETUP.md`](development/SETUP.md) | Developers | Local setup, environment names and the optional platform password gate | Current implementation reference |
-| [`development/hca-live-smoke.md`](development/hca-live-smoke.md) | Maintainers | Owner-run Hack Club Auth registration, configuration, and live sign-in checklist | Pending HCA registration and owner approval; not verified by mocked tests |
-| [development/participant-privacy-notice-draft.md](development/participant-privacy-notice-draft.md) | Owner and privacy/legal reviewers | Pilot data inventory, visibility and retention questions | Internal draft; consent and retention unresolved |
 | [`development/staging-posture.md`](development/staging-posture.md) | Contributors and organisers | Why the app is being built and what staging may claim | Owner record, 22 Nov 2026; not public copy |
 | [`development/ui-skills.md`](development/ui-skills.md) | UI contributors and AI agents | Required UI skills, scoped design brief and accessibility evidence for any UI change | Current operating rule |
 | [`development/ARCHITECTURE.md`](development/ARCHITECTURE.md) | Developers | Application boundaries and runtime architecture | Current implementation reference |
-| [`development/slack-bot-operations.md`](development/slack-bot-operations.md) | Maintainers of the Slack bot | Bot setup, deployment order and retention job; behaviour is owned by the [bot spec](../plans/proposals/slack-bot-spec.md) | Staging guide; live behaviour unverified |
-| [`development/workspace.md`](development/workspace.md) | Contributors | Recommended local layout, worktrees and companion checkouts | Current layout guide |
+| [`development/slack-bot-operations.md`](development/slack-bot-operations.md) | Maintainers of the Slack bot | Bot setup, deployment order and retention job; behaviour is in the [bot README](../apps/bot/README.md) | Staging guide; live behaviour unverified |
 | [`development/required-checks.md`](development/required-checks.md) | Maintainers and contributors | Required check names, the single `main` lane, and the last dated live-settings record | Current contract; live settings unverified since 2026-10-11 |
 | [`development/erasure-inventory.md`](development/erasure-inventory.md) | Maintainers and owner | Account erasure inventory by table and store | Internal inventory; retention and disposition decisions open |
 | [`superpowers/specs/2026-12-09-team-credit-design.md`](superpowers/specs/2026-12-09-team-credit-design.md) | Maintainers and owner | Team credit owner decisions and open questions | Decision record; open questions remain |
-| [`related-projects/`](related-projects/README.md) | Maintainers | Outside projects that connect to LOADOUT, their owners and contracts | Current registry; confirm unverified owners |
 | [`design/system/design-system.md`](design/system/design-system.md) | Designers and UI contributors | Shared visual tokens, layout, motion, and asset rules | Current design authority; per-change design briefs under `.ulpi/design/` record what was specified and shipped, and the design system wins where they differ |
 | [`design/system/ui-theme.md`](design/system/ui-theme.md) | Designers and UI contributors | The participant platform theme: colour, type, paper sheets, page recipes, ornaments and class reference | Current for the signed-in participant platform; wins over the design system there |
 | [`design/asset-catalog.md`](design/asset-catalog.md) | Designers and UI contributors | Where artwork belongs | Current asset home list |
 | [`development/content-authoring.md`](development/content-authoring.md) | Docs maintainers | Public Markdown source and publication gate | Current publishing guide |
-| [`development/deployment-and-rollback.md`](development/deployment-and-rollback.md), [`development/nest-host-setup.md`](development/nest-host-setup.md), [`development/backup-and-rollback.md`](development/backup-and-rollback.md), [`development/quality-integrations.md`](development/quality-integrations.md) | Maintainers | Hosting, release packaging, recovery, CI, integrations, and evidence | Operational records; fill host-specific recovery details before use |
-| [`development/rivet-handoff.md`](development/rivet-handoff.md) | Rivet maintainers | Handoff between the website and Rivet's public Docs source | Website-side handoff only; bot changes are separate |
+| [`development/quality-integrations.md`](development/quality-integrations.md) | Maintainers | GitHub Actions, Vercel and other integration evidence | Operational record; dated status evidence, not live verification |
+| [`keepsakes/`](keepsakes/) | Owner | Kept reference image; `.github/scripts/check-kept-files.sh` fails if it is removed | Do not delete |
 | [`source-audit/`](source-audit/) | Engineers and reviewers | Reference pins, licenses, attribution, and comparative audits | Preserve source boundaries; upstream repos stay pinned |
-| [`../plans/00-index.md`](../plans/00-index.md) | Organizers and maintainers | Product decisions, proposals, and plan status | Product rules are not automatically public copy |
+| [`../plans/ROADMAP.md`](../plans/ROADMAP.md) | Anyone | What LOADOUT is, what is built, planned or open, checked against the code | The working plans are internal and not in this repository. Product rules are not automatically public copy |
 | [`.ulpi/design/DESIGN.md`](../.ulpi/design/DESIGN.md), [briefs index](../.ulpi/design/README.md), [`design/references/README.md`](design/references/README.md) | UI contributors | Tool entrypoint, brief status, and visual references | Design references are not product facts |
-| [`archive/`](archive/) (only the 10 Oct 2026 restructure manifest; other records were removed, see git history) | Maintainers | Completed records and one-time audits, with their current owners | Read-only by convention; not current policy |
 
 ## Publication boundary
 

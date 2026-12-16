@@ -7,11 +7,11 @@ status: draft
 ---
 
 **Deferred until after the first run.** Custom Orders are not open yet. The rules below are planned and may change.
-Sometimes the shop won't have the equipment your next build needs. Custom Orders let you ask for it by sending an item link, explaining its technical use and how it would support your work. If we can approve the request, we'll send you an Ore quote. Be prepared for the price to be higher than the supplier's listed price; you can accept or decline it.
+Sometimes the shop won't have the equipment your next build needs. Custom Orders let you ask for it by sending an item link, explaining its technical use and how it would support your work. If we approve the request, we'll send you an Ore quote. You can accept or decline the quote.
 
 ## What do I need to ask for a custom order?
 
-You need **reviewed work, the level or request tier required for the item, and enough Ore for the quote**. Meeting those requirements lets you ask, but that doesn't guarantee approval. We're still deciding the level requirements, so you won't have to worry about that for now.
+You'll need reviewed work and enough Ore for the quote. Some items may also need a level or request tier. We haven't set those tiers yet, so there's no number to aim for. Meeting the requirements lets you ask, but doesn't guarantee approval.
 
 Explain the job the item will do. If you want a machine for a home server, tell us what you'll run on it and which requirements your current setup can't meet. That gives the team a reason to consider that machine instead of treating every expensive device as interchangeable.
 

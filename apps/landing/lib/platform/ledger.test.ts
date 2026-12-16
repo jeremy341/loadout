@@ -1,5 +1,5 @@
-import { describe, expect, it } from "bun:test";
-import { balances, canSpend, checkLedgerEntry, dayKey, formatOre, groupByDay, clawbackPlan, hoursToOre, oreForMinutes, tenthsOfHour, isLedgerKind, kindLabel, LEDGER_KINDS, runningBalance, statusLabel } from "./ledger";
+import { describe, expect, it, test } from "bun:test";
+import { balances, canSpend, earnedAndSpent, checkLedgerEntry, dayKey, formatOre, groupByDay, clawbackPlan, hoursToOre, oreForMinutes, tenthsOfHour, isLedgerKind, kindLabel, LEDGER_KINDS, runningBalance, statusLabel } from "./ledger";
 
 const at = (iso: string) => new Date(iso);
 const e = (amountOre: number, status: string, iso: string) => ({ amountOre, status, createdAt: at(iso) });
@@ -205,5 +205,25 @@ describe("checkLedgerEntry", () => {
     expect(checkLedgerEntry({ ...ok, kind: "shop_purchase", amountOre: -5 }).ok).toBe(true);
     expect(checkLedgerEntry({ ...ok, kind: "adjustment", amountOre: -5 }).ok).toBe(true);
     expect(checkLedgerEntry({ ...ok, kind: "adjustment", amountOre: 5, status: "pending" }).ok).toBe(true);
+  });
+});
+
+describe("earnedAndSpent (the Ledger page totals)", () => {
+  test("a clawback lowers what was earned and a refund lowers what was spent, so earned less spent is the balance", () => {
+    const rows = [
+      { kind: "approved_hours", amountOre: 100 },
+      { kind: "adjustment", amountOre: -30 }, // an unship clawback: a reversal of earnings, not spending
+      { kind: "fulfilment_payout", amountOre: 4 },
+      { kind: "shop_purchase", amountOre: -50 },
+      { kind: "shop_refund", amountOre: 20 }, // a cancelled order: a reversal of spending, not earnings
+      { kind: "funding_deduction", amountOre: -10 },
+    ];
+    const totals = earnedAndSpent(rows);
+    expect(totals).toEqual({ earned: 74, spent: 40 });
+    expect(totals.earned - totals.spent).toBe(balances(rows.map((row) => ({ ...row, status: "confirmed" }))).confirmed);
+  });
+
+  test("no rows is zero on both sides", () => {
+    expect(earnedAndSpent([])).toEqual({ earned: 0, spent: 0 });
   });
 });

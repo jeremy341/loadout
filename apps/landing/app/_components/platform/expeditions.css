@@ -1,67 +1,8 @@
 /* What Events and Referrals still read (prefix ex-). The expedition, order and wishlist rules moved to expedition-missions.css and
-   orders-live.css in the Shop stage (brief .ulpi/design/workbench-shop.md). Events and Referrals fold the rest into their own
+   orders-live.css in the Shop stage (brief .ulpi/design/shop-and-money.md). Events and Referrals fold the rest into their own
    stylesheets when they are migrated; this file then goes. Built on the platform tokens (--pf-*). Nothing here animates. */
 
 /* ---- Shared parts ---- */
 .pf .ex-label { font: 500 var(--pf-text-14) var(--pf-font-ui); color: var(--pf-mut); }
 .pf .ex-num { font-variant-numeric: tabular-nums; }
 .pf .ex-closed { margin: 10px 0 0; font-size: var(--pf-text-14); line-height: 1.5; color: var(--pf-mut); }
-.pf .ex-section { margin: 0 0 32px; }
-.pf .ex-section > h2 { margin: 0 0 12px; font: 600 var(--pf-text-22)/1.2 var(--pf-font-ui); overflow-wrap: anywhere; }
-.pf .ex-section > .ex-lead { margin: -4px 0 14px; max-width: 64ch; font-size: var(--pf-text-14); color: var(--pf-mut); }
-
-/* A ruled sheet of rows. The sheet has the one border; the rows are divided by rules. */
-.pf .ex-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--pf-fg); background: var(--pf-panel); box-shadow: 4px 4px 0 var(--pf-edge); }
-.pf .ex-list > li + li { border-top: 1px solid var(--pf-rule); }
-
-/* ---- Events ---- */
-.pf .ex-event { display: grid; gap: 24px; margin: 0 0 32px; }
-.pf .ex-event-grid { display: grid; gap: 24px; }
-@media (min-width: 900px) {
-  .pf .ex-event-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 36px; align-items: start; }
-}
-.pf .ex-event-title { margin: 6px 0 0; font: 600 var(--pf-text-28)/1.15 var(--pf-font-ui); color: var(--pf-fg); overflow-wrap: anywhere; }
-.pf .ex-event-line { margin: 4px 0 0; font: 500 var(--pf-text-14) var(--pf-font-ui); color: var(--pf-link); }
-.pf .ex-event-text { margin: 14px 0 0; max-width: 56ch; line-height: 1.65; }
-.pf .ex-event-actions { margin-top: 18px; }
-.pf .ex-event-actions .pf-btn { width: 100%; min-height: 52px; }
-@media (min-width: 560px) {
-  .pf .ex-event-actions .pf-btn { width: auto; }
-}
-.pf .ex-open { margin: 0; }
-.pf .ex-open h3 { margin: 0 0 8px; font: 600 var(--pf-text-16)/1.2 var(--pf-font-ui); color: var(--pf-link); }
-.pf .ex-open dl { margin: 0; }
-.pf .ex-open dl > div { display: grid; gap: 2px 16px; padding: 10px 0; border-top: 1px solid var(--pf-rule); }
-.pf .ex-open dt { font: 500 var(--pf-text-14) var(--pf-font-ui); }
-.pf .ex-open dd { margin: 0; font-size: var(--pf-text-14); color: var(--pf-mut); }
-@media (min-width: 560px) {
-  .pf .ex-open dl > div { grid-template-columns: 170px minmax(0, 1fr); }
-}
-.pf .ex-shifts { display: grid; grid-template-columns: minmax(0, 1fr); list-style: none; margin: 0; padding: 0; border: 1px solid var(--pf-fg); background: var(--pf-panel); box-shadow: 4px 4px 0 var(--pf-edge); }
-.pf .ex-shifts > li { display: grid; gap: 6px; align-content: start; padding: 16px 18px; }
-.pf .ex-shifts > li + li { border-top: 1px solid var(--pf-rule); }
-.pf .ex-shift-day { font: 600 var(--pf-text-28)/1 var(--pf-font-mono); }
-.pf .ex-shift-name { font: 500 var(--pf-text-14) var(--pf-font-ui); color: var(--pf-link); }
-.pf .ex-shift-text { margin: 0; font-size: var(--pf-text-14); line-height: 1.55; }
-@media (min-width: 720px) {
-  .pf .ex-shifts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .pf .ex-shifts > li + li { border-top: 0; border-left: 1px solid var(--pf-rule); }
-}
-.pf .ex-rules { list-style: none; margin: 0; padding: 0; max-width: 64ch; }
-.pf .ex-rules li { display: flex; gap: 12px; padding: 9px 0; border-top: 1px solid var(--pf-rule); line-height: 1.5; }
-.pf .ex-rules li::before { content: ""; flex: none; width: 8px; height: 8px; margin-top: 0.5em; background: var(--pf-ac); }
-.pf .ex-event-row { grid-template-columns: minmax(0, 1fr); }
-@media (min-width: 720px) {
-  .pf .ex-event-row { grid-template-columns: minmax(0, 1fr) auto; }
-}
-
-/* ---- Referrals ---- */
-.pf .ex-invite { display: flex; flex-wrap: wrap; gap: 10px; align-items: stretch; }
-.pf .ex-invite input { flex: 1 1 260px; min-width: 0; min-height: 52px; padding: 0 16px; border: 1px solid var(--pf-rule); border-radius: 0; background: var(--pf-bg); color: var(--pf-mut); font: inherit; }
-.pf .ex-invite .pf-btn { min-height: 52px; }
-.pf .ex-field-label { display: block; margin: 0 0 6px; font-weight: 600; }
-.pf .ex-split { display: grid; gap: 24px; margin: 0 0 32px; }
-.pf .ex-split > .pf-box { margin: 0; }
-.pf .ex-lines td, .pf .ex-lines th { vertical-align: middle; }
-.pf .ex-lines tbody th { font: 400 var(--pf-text-16) var(--pf-font-ui); letter-spacing: 0; text-transform: none; color: var(--pf-fg); border-bottom-color: var(--pf-rule); }
-.pf .ex-lines tbody tr:last-child th { border-bottom: 0; }

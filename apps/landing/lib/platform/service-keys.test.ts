@@ -47,6 +47,12 @@ describe("matchServiceKey", () => {
     expect(matchServiceKey(exact, { SERVICE_KEY_REVIEWER: exact })).toBe("reviewer");
   });
 
+  test("treats the example placeholder as unset, so a copied .env.example can never authenticate", () => {
+    const placeholder = "replace-with-at-least-32-characters-of-random-text";
+    expect(matchServiceKey(placeholder, { SERVICE_KEY_SLACK_BOT: placeholder })).toBeNull();
+    expect(matchServiceKey("REPLACE_ME_with_a_long_enough_value_1234", { SERVICE_KEY_REVIEWER: "REPLACE_ME_with_a_long_enough_value_1234" })).toBeNull();
+  });
+
   test("ignores services with no key configured", () => {
     expect(matchServiceKey(REVIEWER_KEY, { SERVICE_KEY_SLACK_BOT: SLACK_KEY })).toBeNull();
     expect(matchServiceKey("", {})).toBeNull();

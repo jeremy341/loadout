@@ -12,7 +12,6 @@
 //   JOBS                                  the registry: name -> { description, run }
 //   JOB_NAMES                             the names in registration order
 //   isJobName(name)                       whether the route should look the name up at all
-import { runAirbridgePreviewSync } from "../../reviewer/airbridge-preview";
 import type { Prisma } from "../../generated/prisma/client";
 import { runErasureJob } from "./jobs/erasure";
 import { runHackatimeSync } from "./jobs/hackatime-sync";
@@ -38,7 +37,6 @@ export type JobName =
   | "hackatime-sync"
   | "stats-snapshot"
   | "queue-health"
-  | "airbridge-preview"
   | "rate-limit-cleanup"
   | "session-cleanup"
   | "fraud-precheck"
@@ -71,10 +69,6 @@ export const JOBS: Readonly<Record<JobName, JobDefinition>> = Object.freeze({
   "stats-snapshot": {
     description: "Writes today's StatSnapshot rows (overview, tracks, both leaderboards). Safe to run twice a day.",
     run: runStatsSnapshot,
-  },
-  "airbridge-preview": {
-    description: "Refreshes cached Airbridge approval evidence for configured LOADOUT projects.",
-    run: runAirbridgePreviewSync,
   },
   "queue-health": {
     description: "Counts the review-queue ships waiting too long and the failing or stuck BotOutbox rows. Reads only.",

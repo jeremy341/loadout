@@ -14,7 +14,6 @@
     "test": "bun run --filter @loadout/landing test",
     "test:e2e": "bun run --filter @loadout/landing test:e2e",
     "docs:release-summary": "bun run apps/landing/scripts/docs-release-summary.ts",
-    "bot:dev": "bun run --filter @loadout/bot dev",
     "bot:typecheck": "bun run --filter @loadout/bot typecheck",
     "bot:test": "bun run --filter @loadout/bot test",
     "deadcode": "knip --include files,dependencies",
@@ -22,5 +21,8 @@
   },
   "devDependencies": {
     "knip": "5.88.1"
+  },
+  "overrides": {
+    "effect": "3.22.6"
   }
 }

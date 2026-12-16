@@ -1,6 +1,6 @@
 # Research Mode builder benefit
 
-**Status:** Proposal only. Do not publish or implement a Research Mode XP bonus unless the canonical product/economy plans explicitly approve it. Plans 01/02 own eligibility and rewards; Plan 06 owns homepage copy.
+**Status:** Planned, not built. No Research Mode bonus exists in the code. The bonus needs the owner's approval before it is built or shown. It is an open decision in the [public roadmap](../../plans/ROADMAP.md) (Research Mode bonus: values and criteria). Flagged to D4 and the owner (D5 decision C, 15 Dec 2026). Do not publish it as a launch feature.
 
 ## Decision
 

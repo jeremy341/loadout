@@ -27,24 +27,24 @@ The enclosed printer and Framework are longer-term goals with steeper prices. Ne
 
 ## Can I get any laptop? {#laptops}
 
-Any laptop can be a prize. Apple computers cost more Ore for the same dollar price: their working price is **1.25 times** what another computer costs at that price. That covers MacBooks and Mac desktops, but not iPads or the Apple Developer Program. There are separate grants too, one toward a PC laptop and a dearer one toward a Mac. The PC grant can't pay for a Mac, and the same goes for a Custom Order quote.
+Any laptop can be a prize. Apple computers cost more Ore for the same dollar price: their working price is **1.25 times** what another computer costs at that price. That covers MacBooks and Mac desktops, but not iPads or the Apple Developer Program. There are two grants too: a PC laptop grant at 115 Ore and a Mac grant at 145 Ore. The PC grant can't pay for Apple hardware.
 
 ## Does my track affect what I can buy? {#pricing}
 
 For most prizes, you're free to spend Ore from any track. If you earned it designing a board but now want a domain, go ahead. What changes is the discount: that uses your level in the item's related track. Building more in one field makes its equipment cheaper, while leaving you free to try something else.
 
-The permanent discount grows with your level, up to 15% at LV.15 and 20% at LV.20. Some specialist prizes can have their own level requirements; a discount doesn't skip those. [Pricing](/docs/pricing) explains how the final total is worked out.
+The permanent discount grows with your level in the item's track: up to 15% at LV.15 and 20% at LV.20. Some specialist prizes have their own level requirements, and a discount doesn't skip those. [Pricing](/docs/pricing) explains how the final total is worked out.
 
 ## Field Requisitions {#requisitions}
 
 Your level discount isn't the only saving. At certain track milestones you'll also earn a Field Requisition, which takes **another 10% of the base price** off one matching prize worth at least **400 Ore**. You can use one ticket on an order, alongside the permanent discount you've earned.
 
-If you're saving for a printer, for instance, it could be worth keeping a ticket for that purchase. [Field Requisitions](/docs/requisitions) explains when you earn them and how they combine with your level discount.
+If you're saving for a printer, for instance, you can hold a ticket for that purchase. [Field Requisitions](/docs/requisitions) explains when you earn them and how they combine with your level discount.
 
 ## Custom Orders {#custom-orders}
 
-Can't find the equipment you need? [Custom Orders](/docs/custom-orders) let you request an item outside the shop. Explain what you'll use it for and send a supplier link. If we can support the request, you'll get a quote to accept or decline, with the requirements and discounts shown.
+Can't find the equipment you need? [Custom Orders](/docs/custom-orders) are planned for after the first run, so they aren't open yet. The plan is that you'll explain what you'll use an item for and send a supplier link, and if we can support the request, you'll get a quote to accept or decline, with the requirements and discounts shown.
 
 ## Availability
 
-These are working catalog examples, with final stock and delivery arrangements still to come. [Program status](/docs/eligibility#where-things-stand) explains what has opened. Before accepting an order, read its price and delivery terms so you know exactly what you're agreeing to.
+These are working catalog examples, with final stock and delivery arrangements still to come. [Program status](/docs/eligibility#where-things-stand) explains what has opened. Before accepting an order, read its price and delivery terms so you know exactly what you're agreeing to. [Shop orders & wishlist](/docs/orders) explains how saving, ordering and cancelling are planned to work.

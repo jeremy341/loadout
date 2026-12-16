@@ -18,7 +18,7 @@ import { removeSavedAction } from "./actions";
 export const metadata: Metadata = { title: "Orders - LOADOUT" };
 
 // The builder's orders and wishlist for the Shop. Pixl's dashboard has no builder orders page, so this is designed from
-// plans/02: a history with a status, and a personal wishlist that reserves nothing. Real rows are read for the signed-in
+// plans/ROADMAP.md: a history with a status, and a personal wishlist that reserves nothing. Real rows are read for the signed-in
 // person (what they paid is never re-priced). With no real rows, local development keeps showing the fixture rows so the
 // screens are not empty; production shows the empty state. Removing a wishlist item needs the shop-ordering flag. The tab is
 // in the address (?tab=wishlist).

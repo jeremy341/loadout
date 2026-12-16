@@ -2,16 +2,18 @@ import { currentFirstPassAt } from "@/reviewer-dash/lib/reviewCycleDisplay";
 
 type StepState = "done" | "current" | "upcoming";
 
-const DOT: Record<StepState, string> = {
-  done: "var(--hc-green)",
-  current: "var(--hc-purple)",
-  upcoming: "var(--border-strong)",
+// A step is a shape as well as a word: a filled disc once done, a half disc while it is the current step, a ring while it is still
+// ahead. The shapes come from the shared hc-dot states, so the pipeline reads in black and white.
+const DOT_STATE: Record<StepState, "done" | "partial" | "active"> = {
+  done: "done",
+  current: "partial",
+  upcoming: "active",
 };
 
 function Step({ label, state }: { label: string; state: StepState }) {
   return (
     <div className="flex items-center gap-1.5" aria-current={state === "current" ? "step" : undefined}>
-      <span className="hc-dot shrink-0" style={{ background: DOT[state] }} />
+      <span className={`hc-dot shrink-0 ${state === "upcoming" ? "" : "text-[var(--text)]"}`} data-state={DOT_STATE[state]} aria-hidden="true" />
       <span className={`text-xs ${state === "upcoming" ? "hc-muted" : "font-bold"}`}>{label}</span>
     </div>
   );

@@ -68,6 +68,8 @@ const MOVED: Record<string, string> = {
   "/proposed-bans": "/review/proposed-bans",
   "/goals": "/community-goals",
   "/show-and-tell": "/show-n-tell",
+  // The Custom Orders desk joined the fulfilment desk (14 Dec 2026).
+  "/custom-orders": "/fulfillment",
 };
 
 // Where an old address now lives, or null when the address has not moved. A ship's address, /ship/abc, becomes /review/abc.
@@ -77,6 +79,11 @@ export function movedTo(pathname: string): string | null {
   // Ship numbers follow Pixl's: sh-2041 is now 2041 (the desk is /review/2041), so the old sh- form still lands.
   const old = /^\/(?:ship|review)\/sh-(\d+)$/.exec(path);
   if (old) return `/review/${old[1]}`;
+  // The old Custom Order and label addresses open the one order page.
+  const custom = /^\/custom-orders\/([a-z0-9]+)$/i.exec(path);
+  if (custom) return `/fulfillment/co-${custom[1]}`;
+  const label = /^\/fulfillment\/label\/(\d+)$/.exec(path);
+  if (label) return `/fulfillment/lo-${label[1]}`;
   const ship = /^\/ship\/([^/]+)$/.exec(path);
   return ship ? `/review/${ship[1]}` : null;
 }
@@ -84,7 +91,7 @@ export function movedTo(pathname: string): string | null {
 // The static files the proxy lets through: the folders under public/ and the root metadata files (robots, sitemap, icons and the
 // social images). A dot does not make a file. A dynamic segment such as a handle, a form key or a slug can hold one, and that is a
 // page, so it goes through the gate and the review host like any other.
-const STATIC_FILE_PATH = /^\/(?:fonts|vendor|loadout)\/|^\/(?:robots\.txt|sitemap\.xml|icon\.svg|apple-icon\.png|opengraph-image\.|twitter-image\.|favicon\.ico)/;
+const STATIC_FILE_PATH = /^\/(?:fonts|vendor|loadout)\/|^\/(?:robots\.txt|sitemap\.xml|icon\.svg|apple-icon\.png|opengraph-image\.|favicon\.ico)/;
 
 export function isStaticFilePath(pathname: string): boolean {
   return STATIC_FILE_PATH.test(pathname);
@@ -92,4 +99,4 @@ export function isStaticFilePath(pathname: string): boolean {
 
 // The matcher for proxy.ts. It skips Next internals, the API and the static files above. It has to be a constant there, so proxy.ts
 // repeats it and a test keeps the two equal.
-export const PROXY_MATCHER = "/((?!_next|api|fonts/|vendor/|loadout/|robots\\.txt|sitemap\\.xml|icon\\.svg|apple-icon\\.png|opengraph-image\\.|twitter-image\\.|favicon\\.ico).*)";
+export const PROXY_MATCHER = "/((?!_next|api|fonts/|vendor/|loadout/|robots\\.txt|sitemap\\.xml|icon\\.svg|apple-icon\\.png|opengraph-image\\.|favicon\\.ico).*)";

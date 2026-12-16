@@ -2,6 +2,8 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { createProjectViaWizard, openProjectTab } from "./new-project-helper";
 import { removeOwnedTestProjects } from "./test-data";
+import { join } from "node:path";
+import { SHOTS } from "./shots";
 
 // Expeditions (list and detail), Referrals and Orders (Events lives in community.spec.ts, under the Community tabs). These pages are read-only fixtures, so no database state is needed beyond the
 // local builder test account that opens the dashboard without sign-in (see platform.spec.ts).
@@ -119,9 +121,13 @@ test("search matches names and step titles, and works from the address", async (
   await expect(page.locator(".ex-card")).toHaveCount(1, { timeout: 30000 });
   await expect(page.locator(".ex-card")).toContainText("Profile before you optimise");
   await expect(page.getByRole("searchbox", { name: "Search" })).toHaveValue("hot spot");
-  await page.getByRole("searchbox", { name: "Search" }).fill("pcb");
-  await page.getByRole("button", { name: "Search" }).click();
-  await expect(page).toHaveURL(/q=pcb/);
+  // The page puts the address's search text back into the box when it finishes loading its script. Type and press again until the
+  // address changes, so a press that landed before that does not fail the search this test is here to check.
+  await expect(async () => {
+    await page.getByRole("searchbox", { name: "Search" }).fill("pcb");
+    await page.getByRole("button", { name: "Search" }).click();
+    await expect(page).toHaveURL(/q=pcb/, { timeout: 3000 });
+  }).toPass({ timeout: 20000 });
   await expect(page.locator(".ex-card")).toHaveCount(1);
   await expect(page.locator(".ex-card")).toContainText("Design your first PCB");
 });
@@ -395,7 +401,7 @@ test("captures the trials screens", async ({ page }) => {
   const name = `Shots run ${Date.now()}`;
   await createTestProject(page, name);
   try {
-    const out = "C:/Users/jerem/AppData/Local/Temp/loadout-shots";
+    const out = SHOTS;
     for (const [width, height] of [[1440, 900], [390, 844]] as const) {
       for (const scheme of SCHEMES) {
         await page.setViewportSize({ width, height });
@@ -574,7 +580,7 @@ for (const path of EXPEDITION_PAGES) {
         expect(overflow).toBeLessThanOrEqual(0);
         if (width === 1440 || width === 390) {
           const name = path.replace(/^\/dashboard\/shop\/expeditions\/?/, "").replace(/[^a-z0-9]+/gi, "-") || "list";
-          await page.screenshot({ path: `C:/Users/jerem/AppData/Local/Temp/loadout-shots/expeditions-e2e-${name}-${width}-${scheme}.png`, fullPage: true });
+          await page.screenshot({ path: join(SHOTS, `expeditions-e2e-${name}-${width}-${scheme}.png`), fullPage: true });
         }
       });
     }

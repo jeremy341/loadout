@@ -25,6 +25,8 @@ const tx = {
   project: {
     updateMany: mock(async (args: unknown) => { record("project.updateMany", [args]); return { count: projectUpdateCount }; }),
     count: mock(async (args: unknown) => { record("project.count", [args]); return 1; }),
+    // The stored Era base read at final approval (era-points.ts eraBaseForApproval): none stored.
+    findUnique: mock(async (args: unknown) => { record("project.findUnique", [args]); return null; }),
   },
   journalEntry: { updateMany: mock(async (args: unknown) => { record("journalEntry.updateMany", [args]); return { count: 1 }; }) },
   reviewPayout: { create: mock(async (args: unknown) => { record("reviewPayout.create", [args]); return {}; }) },
@@ -34,6 +36,8 @@ const tx = {
     findMany: mock(async (args: unknown) => { record("ledgerEntry.findMany", [args]); return []; }),
   },
   auditEvent: { create: mock(async (args: unknown) => { record("auditEvent.create", [args]); return {}; }) },
+  // The ban read (project-credit-data.ts bannedAmong): nobody in these tests is banned.
+  person: { findMany: mock(async (args: unknown) => { record("person.findMany", [args]); return []; }) },
   $transaction: mock(async (fn: (client: typeof tx) => Promise<unknown>) => fn(tx)),
 };
 const realDb = await import("./db");
@@ -186,7 +190,7 @@ describe("LOADOUT Fit Gate outcome", () => {
     expect(callsOf("reviewPayout.create")).toHaveLength(0);
   });
 
-  it("refuses an outcome not listed in Plan 01 without writing", async () => {
+  it("refuses an outcome not listed in FIT_GATE_OUTCOMES without writing", async () => {
     const result = await A.recordFitGateOutcome(IDLE, form({ outcome: "approved" }));
 
     expect(result.status).toBe("error");
@@ -509,20 +513,5 @@ describe("verdict routing, parking and reviewer pay (plans step 2.1, 2.3, 2.7)",
     const refused = await A.reviewVerdict(IDLE, form({ verdict: "ban", note: "Not an owner, so this must not confirm." }));
     expect(refused.status).toBe("error");
     expect(payouts()).toEqual([]);
-  });
-
-  it("the retired triage action refuses every call and writes nothing", async () => {
-    ship = makeShip({ status: "second-pass", facts: { status: "second-pass", claimedBy: "rev" } });
-    const result = await A.recordTriage(IDLE, form({ decision: "not-fraud", note: "Looks fine." }));
-    expect(result).toMatchObject({ status: "error" });
-    expect(calls.filter((entry) => entry.name.startsWith("project."))).toEqual([]);
-  });
-
-  it("requires reviewer access before refusing the retired triage action", async () => {
-    const denied = new Error("Reviewer access required.");
-    requireAccess.mockImplementationOnce(async () => { throw denied; });
-
-    await expect(A.recordTriage(IDLE, form({}))).rejects.toBe(denied);
-    expect(calls.filter((entry) => entry.name.startsWith("project."))).toEqual([]);
   });
 });

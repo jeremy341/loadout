@@ -1,8 +1,7 @@
 // Sample rows for the People pages use Pixl's shapes. Staff samples are gated to local/sample mode; in production this module
 // refreshes the roster projection from Person, RoleGrant and AuditEvent records for the legacy synchronous page readers.
 import { PLAYERS, STAFF_PROJECTS, TEAM, type StaffProject } from "@/lib/reviewer/people";
-import { FULFILLERS, FULFILMENT_ORDERS, type FulfilmentStatus } from "@/lib/reviewer/fulfilment";
-import { shopItemById } from "@/lib/platform/shop";
+import { FULFILLERS } from "@/lib/reviewer/fulfilment";
 import { REVIEWERS } from "@/lib/platform/review";
 import { databaseConfigured, db } from "@/lib/platform/db";
 import { checkReason, recordAudit } from "@/lib/platform/audit";
@@ -14,7 +13,6 @@ import { SECOND_PASS, REVIEW, NO_REVIEW, REVIEW_HARDWARE_ONLY, REVIEW_SOFTWARE_O
 import { STAFF_ROLES } from "@/lib/reviewer/access";
 import { JOURNALS, PROJECTS, ensureUser, iso, userIdFor } from "./index";
 
-const HOUR = 3_600_000;
 
 // ---- Builders (the "players" of Pixl) ----
 
@@ -551,82 +549,4 @@ export async function refreshTeamStoreFromDatabase(): Promise<void> {
   for (const [key, row] of fulfillers) peopleStore.fulfillers.set(key, row);
   peopleStore.log.splice(0, peopleStore.log.length, ...log);
   peopleStore.nextLogId = 0;
-}
-
-// ---- Fulfillers and their orders ----
-
-export type OrderStatus = "pending" | "claimed" | "ordered" | "credited" | "shipped" | "done" | "cancelled";
-
-export interface FulfillerOrderRow {
-  id: number;
-  user_id: string;
-  item_name: string;
-  quantity: number;
-  status: OrderStatus;
-  tracking: string;
-  claimed_at: string | null;
-  shipped_at: string | null;
-  player_name: string;
-}
-
-const STATUS_OF: Record<FulfilmentStatus, OrderStatus> = {
-  new: "pending",
-  claimed: "claimed",
-  packed: "ordered",
-  shipped: "shipped",
-  delivered: "done",
-  cancelled: "cancelled",
-};
-
-export function ordersOf(slackId: string): FulfillerOrderRow[] {
-  return FULFILMENT_ORDERS.filter((order) => order.assignee === slackId)
-    .map((order) => {
-      const names = order.lines.map((line) => shopItemById(line.itemId)?.name ?? line.itemId);
-      return {
-        id: Number(order.number.replace(/\D/g, "")),
-        user_id: userIdFor(order.buyer),
-        item_name: names.join(", "),
-        quantity: order.lines.length === 1 ? order.lines[0].quantity : 1,
-        status: STATUS_OF[order.status],
-        tracking: order.tracking ?? "",
-        claimed_at: order.claimedHoursAgo != null ? new Date(Date.now() - order.claimedHoursAgo * HOUR).toISOString() : null,
-        shipped_at: order.shippedHoursAgo != null ? new Date(Date.now() - order.shippedHoursAgo * HOUR).toISOString() : null,
-        player_name: order.buyer,
-        placed: order.placedHoursAgo,
-      };
-    })
-    .sort((a, b) => a.placed - b.placed)
-    .map(({ placed, ...row }) => {
-      void placed;
-      return row;
-    });
-}
-
-export interface FulfillerStatsRow {
-  claimed: number;
-  shipped: number;
-  done: number;
-  inQueue: number;
-  avgShipSeconds: number;
-  lastActivity: string | null;
-  pixelsEarned: number;
-}
-
-export function fulfillerStats(slackId: string): FulfillerStatsRow {
-  const mine = FULFILMENT_ORDERS.filter((order) => order.assignee === slackId);
-  const shipped = mine.filter((order) => order.status === "shipped" || order.status === "delivered");
-  const spans = shipped
-    .filter((order) => order.claimedHoursAgo != null && order.shippedHoursAgo != null)
-    .map((order) => ((order.claimedHoursAgo as number) - (order.shippedHoursAgo as number)) * 3600);
-  const stamps = mine.flatMap((order) => [order.placedHoursAgo, order.claimedHoursAgo, order.packedHoursAgo, order.shippedHoursAgo, order.deliveredHoursAgo]).filter((value): value is number => typeof value === "number");
-  return {
-    claimed: mine.filter((order) => order.status !== "new" && order.status !== "cancelled").length,
-    shipped: shipped.length,
-    done: mine.filter((order) => order.status === "delivered").length,
-    inQueue: mine.filter((order) => order.status === "claimed" || order.status === "packed").length,
-    avgShipSeconds: spans.length ? Math.round(spans.reduce((sum, value) => sum + value, 0) / spans.length) : 0,
-    lastActivity: stamps.length ? new Date(Date.now() - Math.min(...stamps) * HOUR).toISOString() : null,
-    // Ore paid to a fulfiller for shipping an order: a flat 25 here.
-    pixelsEarned: shipped.length * 25,
-  };
 }

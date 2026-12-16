@@ -35,31 +35,7 @@ html[data-larger-controls="true"] .pf :is(.pf-account-menu a, .pf-prof-handle, .
 /* ---- Frame ---- */
 .pf .pf-prof-saved { margin: 0; }
 
-/* ---- Internal tabs ---- */
-.pf .pf-prof-tablist { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 24px; }
-.pf .pf-prof-tab {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  padding: 0 18px;
-  border: 1px solid var(--pf-fg);
-  background: transparent;
-  color: var(--pf-fg);
-  font: 600 var(--pf-text-16) var(--pf-font-ui);
-  cursor: pointer;
-}
-.pf .pf-prof-tab:hover { border-color: var(--pf-link); }
-.pf .pf-prof-tab[aria-selected="true"] { background: var(--pf-ln); border-color: var(--pf-link); color: var(--pf-link); text-decoration: underline; text-underline-offset: 5px; }
 .pf .pf-prof-n { font: 400 var(--pf-text-14) var(--pf-font-mono); opacity: 0.85; }
-.pf .pf-prof-panel:focus-visible { outline: 2px solid var(--pf-focus); outline-offset: 6px; }
-html[data-larger-controls="true"] .pf .pf-prof-tab { min-height: 48px; }
-.pf .pf-prof-live { margin: 0 0 8px; }
-.pf .pf-prof-live:empty { margin: 0; }
-.pf .pf-prof-pinform { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.pf .pf-prof-btn { padding: 0 14px; font-size: var(--pf-text-14); }
-.pf .pf-prof-btn[aria-disabled="true"] { opacity: 0.6; cursor: not-allowed; }
-.pf .pf-prof-pinform .pf-hint { font-size: var(--pf-text-14); }
 
 /* ---- Toolbelt on a profile ---- */
 .pf .pf-prof-tools { margin: 0; padding: 0; list-style: none; display: grid; gap: 14px; }
@@ -71,14 +47,7 @@ html[data-larger-controls="true"] .pf .pf-prof-tab { min-height: 48px; }
 /* ---- Edit profile dialog ---- */
 .pf .pf-prof-count { white-space: nowrap; }
 .pf .pf-pin-glyph { flex: none; }
-
-/* The underlined tab row (the project page): one slim line of tabs, scrolls sideways on a phone and never wraps. */
-.pf .pf-tabs-line .pf-prof-tablist { flex-wrap: nowrap; gap: 0; margin: 0 0 20px; overflow-x: auto; border-bottom: 1px solid var(--pf-rule); scrollbar-width: thin; }
-.pf .pf-tabs-line .pf-prof-tab { flex: none; border: 0; border-bottom: 3px solid transparent; margin-bottom: -1px; padding: 0 16px; background: transparent; }
-.pf .pf-tabs-line .pf-prof-tab:hover { border-bottom-color: var(--pf-rule); }
-.pf .pf-tabs-line .pf-prof-tab[aria-selected="true"] { background: transparent; border-bottom-color: var(--pf-link); text-decoration: none; }
 .pf svg.pf-pin-glyph { width: 14px; height: 14px; max-width: 14px; flex: none; }
-.pf .pf-prof-pinform .pf-btn { width: auto; flex-direction: row; display: inline-flex; align-items: center; gap: 8px; }
 
 /* ---- Profile page ---- */
 .pf .pf-pr { display: grid; gap: var(--pf-space-5); min-width: 0; }

@@ -64,3 +64,15 @@ describe("visitorNotice", () => {
     }
   });
 });
+
+describe("a ship that passed first review", () => {
+  test("the stepper stays on In review with its own note, not on Draft", () => {
+    const view = stageView("fraud-review");
+    expect(view.steps.map((s) => s.state)).toEqual(["done", "done", "done", "active", "todo"]);
+    expect(view.note).toBe("Your ship passed its first review and is waiting for its final checks.");
+  });
+  test("a visitor is told it is waiting for review", () => {
+    expect(visitorNotice("fraud-review")).toBe("This project is waiting for review.");
+    expect(visitorNotice("fraud_review")).toBe("This project is waiting for review.");
+  });
+});

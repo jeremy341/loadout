@@ -78,30 +78,3 @@ describe("readApprovedGallery", () => {
     delete answers["project.findMany"];
   });
 });
-
-describe("readFulfillerCommitments", () => {
-  test("lists the fulfiller's own commitments with the shipped time from the order events", async () => {
-    answers["fulfillmentCommitment.findMany"] = [
-      {
-        id: "c1",
-        committedAt: new Date("2026-12-02T00:00:00Z"),
-        doneAt: null,
-        order: {
-          number: "LO-1042",
-          status: "shipped",
-          trackingNumber: "TRK1",
-          person: { id: "buyer1", displayName: "Grace" },
-          lines: [{ quantity: 2, item: { name: "Sticker pack" } }],
-          events: [{ at: new Date("2026-12-03T00:00:00Z") }],
-        },
-      },
-    ];
-    calls.length = 0;
-    const rows = await data.readFulfillerCommitments("fulfiller1");
-    expect(where("fulfillmentCommitment", "findMany")).toEqual({ fulfillerId: "fulfiller1" });
-    expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ orderNumber: "LO-1042", buyerId: "buyer1", items: "Sticker pack", quantity: 2, tracking: "TRK1" });
-    expect(rows[0].shippedAt?.toISOString()).toBe("2026-12-03T00:00:00.000Z");
-    delete answers["fulfillmentCommitment.findMany"];
-  });
-});

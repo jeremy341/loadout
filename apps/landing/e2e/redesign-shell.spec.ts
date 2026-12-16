@@ -1,15 +1,13 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { SHOTS } from "./shots";
 
 // Redesign phase 1 and its follow-up: the six-link sidebar (900px and up), the top bar with Display, Ore, the bell and the account menu at the top right,
 // the drawer (under 900px), the one modal (the Projects filter) and the old addresses. Local development
 // opens without sign-in as the builder test account (see platform.spec.ts).
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const WIDTHS = [320, 390, 471, 700, 900, 1440] as const;
-const SHOTS = process.env.LOADOUT_SHOT_DIR ?? "C:\\Users\\jerem\\AppData\\Local\\Temp\\loadout-shots";
-mkdirSync(SHOTS, { recursive: true });
 
 async function setup(page: Page, width: number, height: number, scheme: "dark" | "light" = "dark") {
   await page.setViewportSize({ width, height });
@@ -390,7 +388,7 @@ test("Ambient koi is under Effects in the display settings, off by default, and 
   await expect(page.locator(".pf-koi")).toHaveCount(0);
 });
 
-// Workbench P0d, type roles (brief .ulpi/design/workbench-type-roles.md): the UI face for navigation, buttons, forms and body;
+// Workbench P0d, type roles (brief .ulpi/design/platform-shell.md): the UI face for navigation, buttons, forms and body;
 // the data face for figures; the pixel and dot faces off everyday text; sentence case instead of letter-spaced capitals.
 async function fontOf(page: Page, selector: string) {
   return page.locator(selector).first().evaluate((element) => {

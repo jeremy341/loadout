@@ -46,7 +46,14 @@ function Visibility({ initial }: { initial: boolean }) {
   );
 }
 
-function DeleteAccount({ handle, scheduledFor }: { handle: string; scheduledFor: string | null }) {
+// What erasure does is in lib/platform/privacy-erasure.ts: projects, journal, hours, Hackatime link, keys and profile details are
+// removed; the Ore ledger and orders are kept for accounting with identifying fields cleared. The wait is the configured grace period
+// (lib/platform/privacy.ts). The job that completes requests runs only when it is switched on, so until then a request is "requested",
+// never "scheduled".
+const NOT_RUNNING =
+  "Automatic deletion is not switched on in this environment yet. A request is recorded and your API keys stop working, but nothing is removed until the LOADOUT team switches deletion on.";
+
+function DeleteAccount({ handle, scheduledFor, graceDays, deletionRuns }: { handle: string; scheduledFor: string | null; graceDays: number; deletionRuns: boolean }) {
   const [open, setOpen] = useState(false);
   const [cancelling, start] = useTransition();
   const [message, setMessage] = useState("");
@@ -54,8 +61,9 @@ function DeleteAccount({ handle, scheduledFor }: { handle: string; scheduledFor:
   const typeId = useId();
   const action = useCallback(async (_prev: FormState, formData: FormData): Promise<FormState> => {
     const done = await requestDeletion(formData.get("typed"));
-    return done.ok ? { status: "saved", message: "Deletion scheduled." } : { status: "error", message: done.message };
-  }, []);
+    if (!done.ok) return { status: "error", message: done.message };
+    return { status: "saved", message: deletionRuns ? "Deletion scheduled." : "Deletion requested." };
+  }, [deletionRuns]);
   const cancel = () => {
     setMessage("");
     start(async () => {
@@ -67,10 +75,17 @@ function DeleteAccount({ handle, scheduledFor }: { handle: string; scheduledFor:
   if (scheduledFor) {
     return (
       <div className="sa-block">
-        <Callout tone="warning" title="Deletion scheduled">
-          <p>Your account is scheduled to be deleted on {scheduledFor}.</p>
-          <p className="sa-hint">Until then nothing is removed, but your API keys no longer work. You can still cancel.</p>
-        </Callout>
+        {deletionRuns ? (
+          <Callout tone="warning" title="Deletion scheduled">
+            <p>Your account is scheduled to be deleted on {scheduledFor}.</p>
+            <p className="sa-hint">Until then nothing is removed, but your API keys no longer work. You can still cancel.</p>
+          </Callout>
+        ) : (
+          <Callout tone="warning" title="Deletion requested">
+            <p>Your deletion request is recorded. The earliest it can happen is {scheduledFor}.</p>
+            <p className="sa-hint">{NOT_RUNNING} You can still cancel.</p>
+          </Callout>
+        )}
         <div className="sa-row">
           <Button onClick={cancel} loading={cancelling} loadingLabel="Cancelling">Cancel deletion</Button>
         </div>
@@ -82,8 +97,9 @@ function DeleteAccount({ handle, scheduledFor }: { handle: string; scheduledFor:
   return (
     <div className="sa-block">
       <p className="sa-hint">
-        Deleting your account waits 7 days, so you can change your mind. After that it removes your projects, journal entries, hours, ledger, orders and API keys, and your profile. Records moderators need, such as the audit log, stay without your name on them. Deleted data cannot be brought back.
+        Deleting your account waits {graceDays} days, so you can change your mind. After that it removes your projects, journal entries, hours, Hackatime link, API keys and profile details. Your Ore ledger and your orders are kept for accounting, with your name and details cleared from them. Records moderators need, such as the audit log, stay without your name on them. Deleted data cannot be brought back.
       </p>
+      {deletionRuns ? null : <p className="sa-hint">{NOT_RUNNING}</p>}
       <div className="sa-row">
         <Button variant="danger" onClick={() => setOpen(true)}>Delete my account</Button>
       </div>
@@ -94,7 +110,7 @@ function DeleteAccount({ handle, scheduledFor }: { handle: string; scheduledFor:
         title="Delete your account?"
         body={
           <>
-            <p>This starts a 7 day wait. When it ends we remove your projects, journal, hours, orders and keys. Your API keys stop working now. You can cancel any time before the date.</p>
+            <p>This starts a {graceDays} day wait. When it ends we remove your projects, journal, hours and keys; your ledger and orders are kept without your details. Your API keys stop working now. You can cancel any time before the date.</p>
             <Field label={`Type ${handle ? `“${handle}”` : "your email address"} to confirm`} id={typeId}>
               <Input name="typed" autoComplete="off" autoCapitalize="none" spellCheck={false} />
             </Field>
@@ -108,7 +124,13 @@ function DeleteAccount({ handle, scheduledFor }: { handle: string; scheduledFor:
   );
 }
 
-export function PrivacySection({ statsVisible, handle, scheduledFor }: Readonly<{ statsVisible: boolean; handle: string; scheduledFor: string | null }>) {
+export function PrivacySection({ statsVisible, handle, scheduledFor, graceDays, deletionRuns }: Readonly<{
+  statsVisible: boolean;
+  handle: string;
+  scheduledFor: string | null;
+  graceDays: number;
+  deletionRuns: boolean;
+}>) {
   return (
     <div className="sa-privacy-panels">
       <Panel title="Public stats" as="h3" className="sa-privacy-panel" bodyClassName="sa-privacy-panel-body">
@@ -122,7 +144,7 @@ export function PrivacySection({ statsVisible, handle, scheduledFor }: Readonly<
         </div>
       </Panel>
       <Panel title="Delete my account" as="h3" tone="error" className="sa-privacy-panel sa-privacy-danger" bodyClassName="sa-privacy-panel-body">
-        <DeleteAccount handle={handle} scheduledFor={scheduledFor} />
+        <DeleteAccount handle={handle} scheduledFor={scheduledFor} graceDays={graceDays} deletionRuns={deletionRuns} />
       </Panel>
     </div>
   );

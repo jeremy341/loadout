@@ -76,7 +76,7 @@ export default async function PlayerPage({
   const credit = creditFor(approvedHours * 60);
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6 [&>header]:mb-0">
       <div>
         <ButtonLink href="/players" variant="ghost" size="sm" icon="view-back">
           Builders
@@ -115,7 +115,7 @@ export default async function PlayerPage({
       <Flash error={error} ok={ok} />
 
       <StatGrid>
-        <Stat label="Ore" value={fmt(credit.ore)} icon="purse-fill" tone="warning" hint={`$${credit.usd.toFixed(2)}`} />
+        <Stat label="Ore" value={fmt(credit.ore)} icon="purse-fill" hint={`$${credit.usd.toFixed(2)}`} />
         <Stat label="Approved hours" value={`${fmt(approvedHours)}h`} icon="clock" />
         <Stat label="Projects" value={projects.length} icon="rep" />
         <Stat label="Violations" value={violations.length} icon="important" tone={violations.length > 0 ? "warning" : undefined} />
@@ -132,14 +132,34 @@ export default async function PlayerPage({
       </StatGrid>
 
       {owner && (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
           <Card>
             <CardHeader title="Moderate" icon="admin-badge" />
-            <div className="flex flex-col gap-3">
-              <WarnForm userId={user.id} />
-              <BanForm userId={user.id} isBanned={!!activeBan} isProposed={proposals.length > 0} />
-              {activeBan && <LiftBanForm userId={user.id} />}
-              <NotifyForm userId={user.id} />
+            <div className="flex flex-col divide-y divide-[var(--border)] [&>section]:py-4 [&>section:first-child]:pt-0 [&>section:last-child]:pb-0">
+              <section aria-labelledby="mod-warn">
+                <h3 id="mod-warn" className="hc-eyebrow mb-3 leading-5">
+                  Warn
+                </h3>
+                <WarnForm userId={user.id} />
+              </section>
+              <section aria-labelledby="mod-ban">
+                <h3 id="mod-ban" className="hc-eyebrow leading-5">
+                  Ban
+                </h3>
+                <p className="hc-caption mb-3 text-xs">A ban is proposed here. A different owner confirms it on Bans.</p>
+                <BanForm userId={user.id} isBanned={!!activeBan} isProposed={proposals.length > 0} />
+                {activeBan && (
+                  <div className="mt-3">
+                    <LiftBanForm userId={user.id} name={user.display_name} />
+                  </div>
+                )}
+              </section>
+              <section aria-labelledby="mod-notify">
+                <h3 id="mod-notify" className="hc-eyebrow mb-3 leading-5">
+                  Notify
+                </h3>
+                <NotifyForm userId={user.id} />
+              </section>
             </div>
           </Card>
 
@@ -198,7 +218,7 @@ export default async function PlayerPage({
                   </TextLink>
                   <StatusBadge status={p.status} />
                   {p.status === "approved" && p.approved_hours != null && (
-                    <Badge tone="warning">{fmt(Number(p.approved_hours))}h credited</Badge>
+                    <Badge>{fmt(Number(p.approved_hours))}h credited</Badge>
                   )}
                 </div>
                 {p.description && <div className="mt-1 break-words text-sm hc-muted">{p.description}</div>}
@@ -259,8 +279,8 @@ export default async function PlayerPage({
             <ul>
               {violations.map((v) => (
                 <li key={v.id} className={`${ROW} flex items-baseline gap-3`}>
-                  <Badge tone="warning">{v.kind}</Badge>
-                  <span className="flex-1 break-words text-sm">{v.content}</span>
+                  <Badge>{v.kind}</Badge>
+                  <span className="min-w-0 flex-1 break-words text-sm">{v.content}</span>
                   <Muted className="shrink-0 text-xs">
                     <Mono>{formatDateTime(v.created_at)}</Mono>
                   </Muted>

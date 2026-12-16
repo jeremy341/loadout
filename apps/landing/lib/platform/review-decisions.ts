@@ -1,7 +1,7 @@
 // Who may do what to one ship, and what each move leads to. Pure: no database, no clock of its own (the caller passes `now`).
 // The server actions in review-actions.ts load the facts, call these, then write. Pixl's authorizeProjectAction, reviewProject
 // gates, holdReview and releaseHold (references/pixl/apps/internal-dashboard/app/actions.ts) are the source; the owner's choices
-// are in plans/proposals/review-rules.md. Every function answers { ok: true, ... } or { ok: false, message } in plain words.
+// are in plans/ROADMAP.md. Every function answers { ok: true, ... } or { ok: false, message } in plain words.
 //
 // API:
 //   kindOfTrack(track)                       "hardware" for the Hardware track, else "software" (the desk's two queues)
@@ -40,7 +40,12 @@ export type ShipFacts = {
   // Loaded from ProjectCollaborator: accepted collaborators and pending invites. Self-review is refused against both.
   collaboratorIds: readonly string[];
   pendingInviteIds: readonly string[];
+  // The builder is banned now. A ban freezes their Ore (plans/ROADMAP.md, bans), so the ship cannot be
+  // approved until the ban is lifted.
+  ownerBanned?: boolean;
 };
+
+export const BANNED_BUILDER_MESSAGE = "The builder is banned, so their Ore is frozen. Approve this ship once the ban is lifted; you can still ask for changes or ban the project.";
 
 export type Stage = "queue" | "first-pass" | "second-pass" | "proposed-ban" | "closed";
 
@@ -135,6 +140,9 @@ export function mayGiveVerdict(actor: ReviewActor, ship: ShipFacts, kind: Verdic
   if (ship.heldAt) return deny(HOLD_MESSAGE);
   if (stage === "first-pass" && assignmentLocked(actor, ship, now)) return deny("This project is reserved for the reviewer who requested its changes.");
   if (!holdsClaim(actor, ship, now)) return deny("Start reviewing first, or reclaim this project if your lock expired.");
+  // An approval recommends or confirms Ore for the builder, so it waits while they are banned. The verdict transaction checks every
+  // person it would pay again under their row locks (review-actions.ts); this is the early, readable refusal.
+  if (kind === "approve" && ship.ownerBanned) return deny(BANNED_BUILDER_MESSAGE);
 
   if (stage === "first-pass") {
     return yes({ stage, final: false, proposal: kind === "banned", reroute: false });
@@ -164,7 +172,7 @@ export function mayGiveVerdict(actor: ReviewActor, ship: ShipFacts, kind: Verdic
   return yes({ stage, final: true, proposal: false, reroute: false });
 }
 
-// Any reviewer may hold; the ship's own owner may, a collaborator may not (review-rules.md section 3).
+// Any reviewer may hold; the ship's own owner may, a collaborator may not (see `canHold` in review-rules.ts).
 export function mayHold(actor: ReviewActor, ship: ShipFacts, reason: string, now: Date): Checked<Hold> {
   const own = authorizeShip(actor, ship, { allowOwn: true });
   if (!own.ok) return own;

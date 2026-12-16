@@ -4,7 +4,7 @@ Merged on 25 Oct 2026 from 6 design briefs. Each section keeps its original text
 
 ## Restore the compact mobile navbar
 
-_Merged from `mobile-nav-single-row.md`._
+_Merged from `mobile-nav-single-row.md` (removed brief, see git history)._
 
 ### Problem and scope
 
@@ -29,7 +29,7 @@ A UI engineer implements only home.css and the appropriate existing navigation r
 
 ## Docs on phones: Guides drawer
 
-_Merged from `docs-phone-guides-drawer.md`._
+_Merged from `docs-phone-guides-drawer.md` (removed brief, see git history)._
 
 Status: implemented locally. The icons await licence confirmation before any commit. Scope: the LOADOUT Docs routes (`/docs/...`) at 820px wide and below. Desktop is unchanged.
 Binds to: [DESIGN.md](DESIGN.md) and the [design system](../../docs/design/system/design-system.md). Supersedes the in-page "Guides" row and the Topics sheet from this session (both were built and rejected).
@@ -117,9 +117,26 @@ Licence: the pack came from `Downloads/1-bit_Pixel_Icons.zip`, which has no lice
 Built in this session against this brief, by the same agent that wrote it. The `docs-shell.tsx`, `docs.css` and `docs.spec.ts` changes implement it exactly; nothing here authorises a redesign of the desktop sidebar.
 
 
+## Docs sidebar (the Docs directory)
+
+_Merged from `docs-sidebar-paper.md` (removed brief, see git history) (its decisions kept; its dated status removed)._
+
+The Docs are stream S4's area. Coordinate before touching them. The Docs sidebar is the dashboard sidebar with a longer list, not a separate product: one cut-paper sheet with the dashboard's wavy right edge and drop shadow. Its controls are text, not boxes. The current guide is marked the way the dashboard marks its current page: heavier weight and a 2px left indicator, never a filled slab.
+
+- **Sheet.** `.pf .pf-side.pf-paper` (`shell.css`, `paper.css`), with the paper edge copied onto the side, because the shared shell is not edited. The list scrolls inside `.pf-side-docs` (`app/docs/docs-embedded.css`). The sheet edge, the head and the foot stay where they are.
+- **Links.** 44px tall, 16px weight 500, sentence case, no marker. The current link has a 2px left border in the link colour and weight 600, with no background. Hover adds a quiet background only.
+- **Back to projects.** A plain 44px text link with a left arrow and the pixel face, no box. Its accessible name is "Back to projects".
+- **Search.** The field keeps its one-line label, "Search documentation" (`app/docs/DocsSearch.tsx`). The idle helper is visually hidden but stays in the DOM. Loading, results and errors still show. Keyboard: arrows, Home and End, Escape, Enter.
+- **Group labels.** 14px pixel face, full ink, 1px letter-spacing.
+- **On this page.** The article and the contents start at 72px on wide screens, below the account chips (58px), so the heading no longer sits under them.
+- **Type.** The Docs use the reading face (IBM Plex Mono on the platform, `--font-ui` on the public Docs) for body, lists, tables and code. The pixel face is used for headings, the eyebrow, labels and the sidebar. Body stays 16px.
+- **Public Docs.** The boxed Pixl sidebar and the Pixl back button stay. `apps/landing/e2e/homepage.spec.ts` (lines 629 and 645) pins them. Changing either means changing that spec, which is outside this area.
+- **Phone drawer.** Open, close, Escape and focus behave as before. No new motion.
+- **Acceptance.** No horizontal scroll at 1440 and 390. No axe serious or critical findings. Each link keeps its order and accessible name. `aria-current` marks the current guide. Targets are 44px. No raw colour outside the tokens and the paper values `docs.css` already holds for the public surface. The design-debt counts do not rise.
+
 ## Rock bottom: the 404 and cave-in pages
 
-_Merged from `rock-bottom-404.md`._
+_Merged from `rock-bottom-404.md` (removed brief, see git history)._
 
 Status: implemented on the site-polish branch, awaiting owner check.
 Binds to: [DESIGN.md](DESIGN.md) and the [design system](../../docs/design/system/design-system.md).
@@ -212,9 +229,28 @@ Loaded for this change: `frontend-design-ui-ux` (this spec), `frontend-design`, 
 10. The lead says "The only way back is up." The title lines animate (`rb-glitch-a`, `rb-glitch-b`) only after the depth has landed and never under reduced motion.
 
 
+### 404 names: the paths that know a name
+
+_Merged from `mine-marker-pass.md` (removed brief, see git history), section 4 ("The 404 knows names")._
+
+The 404 is unchanged for every other path. For these paths (case-insensitive, one segment), the second sentence of the lead becomes one line. Where Docs has a section, a text link is added at the end of the lead.
+
+| Path | Line | Link |
+| --- | --- | --- |
+| `/orry`, `/mole` | "This tunnel is Orry’s, and he is not sharing it. He digs near the bottom of the homepage and turns up when he feels like it." | Meet Orry → `/docs/characters#orry` |
+| `/goose`, `/duck` | "No goose down here. Goose Lee is a duck, and he isn’t down here either." | Meet Goose Lee → `/docs/characters#goose-lee` |
+| `/hannes` | "Hannes isn’t on this level. He taught Orry to mark safe routes, so take one back up." | Read about Hannes → `/docs/characters#orry` |
+| `/jerry` | "Jerry isn’t on this level. Whoever you’re after, the way back is up." | none |
+| `/dig` | "You can stop digging. This is as deep as it goes." | none |
+| `/shaft` | "Wrong shaft. This one only goes down." | none |
+
+- Every statement must already be in `content/docs/characters.md` or the design system. Nothing about the Slack bots, the mine accident, the treasure hunt or Jerry's role goes here.
+- The server render keeps the default copy, because the server does not know the path. The browser swaps in the name line after hydration. The tag, title, buttons, numeral, lamp and status code do not change.
+- Code: `apps/landing/app/_components/home/rock-bottom-names.ts`, and the "Meet" link style in `apps/landing/app/rock-bottom.css`. The `/docs/characters` anchors belong to the Docs (stream D3's content).
+
 ## Restore main's Era and footer revision panel
 
-_Merged from `restore-main-era-footer.md`._
+_Merged from `restore-main-era-footer.md` (removed brief, see git history)._
 
 Status: owner-approved bounded restoration, 2026-10-16. Source: freshly fetched `origin/main`, commit `16ed4c3`. User explicitly limits this change to Era and footer; no other audit findings or prize strip changes.
 
@@ -241,7 +277,7 @@ Restored locally. Era component matches fetched main after line-ending normaliza
 
 ## FAQ question readability
 
-_Merged from `faq-question-readability.md`._
+_Merged from `faq-question-readability.md` (removed brief, see git history)._
 
 **Status:** Implemented.
 
@@ -264,7 +300,7 @@ Question labels are a little easier to read while the FAQ rows, content, and int
 
 ## Community channel links
 
-_Merged from `community-channel-links.md`._
+_Merged from `community-channel-links.md` (removed brief, see git history)._
 
 Status: owner-approved local implementation, 2026-10-16. The owner explicitly forbids sending messages; no Slack kickoff or post is authorized.
 

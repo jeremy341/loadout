@@ -1,4 +1,4 @@
-// The real SiteClient: service-key calls to the site's /api/internal/bot routes (spec section 9). The HTTP rules (key,
+// The real SiteClient: service-key calls to the site's /api/internal/bot routes. The HTTP rules (key,
 // timeout, retries, errors) are in transport.ts. API: createSiteClient({ baseUrl, serviceKey, fetch?, timeoutMs?, retryDelayMs? })
 // -> SiteClient.
 // Lookups that can legitimately miss (404) resolve to null. Every other failure throws SiteError(code, status).
@@ -193,7 +193,9 @@ type MemoryCalls = Pick<SiteClient, "memory" | "setMemoryConsent" | "forgetMemor
 
 function memoryCalls({ call }: Transport): MemoryCalls {
   return {
-    memory: async (slackId, viewerSlackId, reason) => parseMemory(await call<unknown>("GET", "memory", { query: { slackId, viewerSlackId, reason } })),
+    // A POST so the reason (free text that can name the person) is never in a URL. A read, so it is retried like a GET.
+    memory: async (slackId, viewerSlackId, reason) =>
+      parseMemory(await call<unknown>("POST", "memory", { body: { slackId, viewerSlackId, reason }, safeToRetry: true })),
     setMemoryConsent: async (slackId, optedIn) => {
       requireOk(await call<unknown>("POST", "memory/consent", { body: { slackId, optedIn } }));
     },

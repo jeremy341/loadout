@@ -1,7 +1,7 @@
 // The script the root layout runs in <head>, before the first paint. It does two things:
 // 1. Sets the motion flag from the system setting and the stored Reduce motion choice, so the hero entrance runs once
 //    instead of restarting when the client takes over. The server keeps rendering "true" for no-JS visitors.
-// 2. Decides whether the Marker pass plays (.ulpi/design/mine-marker-pass.md): one depth-marker band sweeping down the
+// 2. Decides whether the Marker pass plays (.ulpi/design/homepage.md): one depth-marker band sweeping down the
 //    homepage on the first load in a tab. It sets html[data-entering="1"] only when shouldEnter() allows it, and writes the
 //    session key at that moment so a fast reload cannot replay it. The attribute comes off when the sweep ends
 //    (MineEntrance, on animationend) or at the latest after ENTRANCE_FAILSAFE_MS, a timer started here so it never waits

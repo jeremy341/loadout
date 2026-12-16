@@ -1,9 +1,10 @@
 "use server";
 // The reviewer site's server actions. Same exported names and call shapes as Pixl's app/actions.ts for what the review area
-// calls. Each one checks the role, runs the same input rules Pixl runs (feedback required, hours a number, a reason when hours are
-// lowered, the audit sections), and then writes NOTHING real: a change is kept in the in-memory sample store
+// calls. Each one checks the role and runs the same input rules Pixl runs (feedback required, hours a number, a reason when hours
+// are lowered, the audit sections). A real ship (Project.seq 100000 and up) is then handed to lib/platform/review-actions.ts, which
+// writes to the database (see "Real ships" below). A sample ship (a development fixture) is kept in the in-memory sample store
 // (reviewer-dash/lib/sample/store.ts), which is empty again when the server restarts. No Slack, Airtable, Pixo or other service
-// is called. The layout says "Sample data" once on every page.
+// is called.
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";

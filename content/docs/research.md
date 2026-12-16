@@ -38,4 +38,6 @@ An abandoned attempt still needs enough investigation and evidence to stand on i
 
 Keep tracking and journaling while you investigate. Research goes through the usual fit, authorship, evidence and quality checks, so the [shipping checklist](/docs/shipping#checklist) still applies.
 
-[Project review](/docs/review) explains how we'll check the work itself.
+[Project review](/docs/review) explains how the work itself is checked.
+
+A Research bonus is planned. Research isn't part of the platform yet, so nothing extra is paid for research today.

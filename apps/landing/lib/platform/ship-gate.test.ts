@@ -122,24 +122,25 @@ describe("checkShip", () => {
     expect(codes({ ...good, status: "needs-changes" }, [entry()], ready)).toEqual(["change_note_required"]);
     expect(codes({ ...good, status: "needs-changes" }, [entry()], { ...ready, changeNote: "n".repeat(99) })).toEqual(["change_note_required"]);
     expect(codes({ ...good, status: "needs-changes" }, [entry()], { ...ready, changeNote: note })).toEqual([]);
-    expect(codes({ ...good, isUpdate: true }, [entry(3)], ready)).toEqual(["change_note_required"]);
+    expect(codes({ ...good, isUpdate: true }, [entry(5, 500)], ready)).toEqual(["change_note_required"]);
     expect(codes({ ...good, resubmitCount: 1 }, [entry()], ready)).toEqual(["change_note_required"]);
     expect(needsChangeNote(good)).toBe(false);
   });
 
-  it("refuses an update with fewer than 2.5 new hours, counting from the prior approved minutes", () => {
+  it("refuses an update with fewer than 5 new hours, counting from the prior approved minutes", () => {
     const update = { ...good, isUpdate: true };
     const note = "n".repeat(100);
-    // 4 hours logged in all, 2 hours (120 minutes) already approved: 2 new hours, short by half an hour.
-    const short = checkShip(update, [entry(4, 500)], NOW, { ...ready, changeNote: note, priorApprovedMinutes: 120 });
+    // 6.5 hours logged in all, 2 hours (120 minutes) already approved: 4.5 new hours, short by half an hour.
+    const short = checkShip(update, [entry(6.5, 800)], NOW, { ...ready, changeNote: note, priorApprovedMinutes: 120 });
     expect(short.blockers.map((b) => b.code)).toEqual(["update_minimum"]);
-    expect(short.blockers[0].message).toContain("2.5 new hours");
-    // 4.5 hours in all: exactly 2.5 new hours passes.
-    expect(codes(update, [entry(4.5, 500)], { ...ready, changeNote: note, priorApprovedMinutes: 120 })).toEqual([]);
-    // No prior minutes: the whole journal counts.
-    expect(codes(update, [entry(2, 300)], { ...ready, changeNote: note })).toEqual(["update_minimum"]);
+    expect(short.blockers[0].message).toContain("5 new hours");
+    expect(short.blockers[0].message).toContain("Log 0.5 hours more"); // the gap is counted against 5 hours, not the old 2.5
+    // 7 hours in all: exactly 5 new hours passes.
+    expect(codes(update, [entry(7, 800)], { ...ready, changeNote: note, priorApprovedMinutes: 120 })).toEqual([]);
+    // No prior minutes: the whole journal counts. 4.5 hours was enough under the old 2.5 hour rule and is not now.
+    expect(codes(update, [entry(4.5, 800)], { ...ready, changeNote: note })).toEqual(["update_minimum"]);
     // A reviewed entry's claimed hours can exceed what the reviewer kept. Only kept minutes count as new work.
-    const partiallyKept: ShipJournal = { ...entry(4, 500), keptMinutes: 120 };
+    const partiallyKept: ShipJournal = { ...entry(7, 800), keptMinutes: 120 };
     expect(codes(update, [partiallyKept], { ...ready, changeNote: note, priorApprovedMinutes: 120 })).toEqual(["update_minimum"]);
   });
 

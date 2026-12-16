@@ -1,6 +1,4 @@
 import { Checkbox, Field, Input } from "@/components/ui/Field";
-import { usdToOre } from "@/lib/platform/funding";
-import { USD_PER_TEN_ORE } from "@/lib/platform/review";
 import "./funding.css";
 
 // Hardware funding in Pixl's form: an amount taken from the ship's Ore payout and sent as parts through a fulfilment order.
@@ -9,7 +7,7 @@ export function HardwareFunding() {
   return (
     <div className="pf-fund">
       <Checkbox label="I need funding for parts and shipping" disabled aria-describedby="fund-status" />
-      <Field label="Amount in dollars" id="fund-amount" hint={`${usdToOre(0)} Ore at the current rate (10 Ore = $${USD_PER_TEN_ORE.toFixed(2)}). Amounts round up to a whole Ore.`}>
+      <Field label="Amount in dollars" id="fund-amount" hint="The amount is turned into Ore and rounded up to a whole Ore.">
         <Input className="pf-fund-input" type="number" inputMode="decimal" min={0} step={0.01} disabled aria-describedby="fund-status" />
       </Field>
       <p className="pf-fund-rules">

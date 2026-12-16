@@ -4,6 +4,7 @@
 // API:
 //   MEMORY_RETENTION_DAYS = 180 (counted from when the fact was last updated)
 //   parseMemoryRead(url) -> Check<MemoryRead>        { slackId, viewerSlackId, reason }; a reason is required when the viewer is not the person
+//   parseMemoryReadBody(body) -> Check<MemoryRead>   the same, from the POST body the current bot sends (the reason stays out of the URL)
 //   parseMemoryDelete(body) -> Check<MemoryDelete>   { slackId, id | null }
 //   parseConsent(body) -> Check<ConsentWrite>        { slackId, optedIn }
 //   memoryFactView(row) -> MemoryFactView
@@ -33,14 +34,23 @@ export function parseMemoryRead(url: URL): Check<MemoryRead> {
   if (!slackId.ok) return slackId;
   const viewer = checkPersonSlackId(url.searchParams.get("viewerSlackId"), "viewerSlackId");
   if (!viewer.ok) return viewer;
-  return readReason(url, { slackId: slackId.value, viewerSlackId: viewer.value });
+  return readReason(url.searchParams.get("reason") ?? undefined, { slackId: slackId.value, viewerSlackId: viewer.value });
+}
+
+export function parseMemoryReadBody(body: unknown): Check<MemoryRead> {
+  const fields = checkFields(body, READ_KEYS);
+  if (!fields.ok) return fields;
+  const slackId = checkPersonSlackId(fields.value.slackId, "slackId");
+  if (!slackId.ok) return slackId;
+  const viewer = checkPersonSlackId(fields.value.viewerSlackId, "viewerSlackId");
+  if (!viewer.ok) return viewer;
+  return readReason(fields.value.reason, { slackId: slackId.value, viewerSlackId: viewer.value });
 }
 
 // Someone reading another person's memory must say why. A person reading their own needs no reason; one given is still checked.
-function readReason(url: URL, readers: Omit<MemoryRead, "reason">): Check<MemoryRead> {
+function readReason(raw: unknown, readers: Omit<MemoryRead, "reason">): Check<MemoryRead> {
   const other = readers.viewerSlackId !== readers.slackId;
-  const raw = url.searchParams.get("reason");
-  if (raw === null && !other) return { ok: true, value: { ...readers, reason: null } };
+  if ((raw === undefined || raw === null) && !other) return { ok: true, value: { ...readers, reason: null } };
   const reason = checkText(raw ?? "", "reason", MEMORY_REASON_MAX, other);
   if (!reason.ok) return reason;
   return { ok: true, value: { ...readers, reason: reason.value || null } };

@@ -1,14 +1,18 @@
 import { listTeamLog, type TeamLogRow } from "@/reviewer-dash/lib/db";
+import { ActionsHeader } from "@/reviewer-dash/app/_components/ActionsHeader";
 import { undoTeamChange } from "@/reviewer-dash/app/actions";
 import { ActionButton, Badge, Card, CardHeader, Muted, Table, formatDateTime, type Tone } from "@/reviewer-dash/app/_ui/ui";
 
 // The stored grants in words (Pixl's fraud_review is the integrity reviewer here).
 const PERM_WORDS: Record<string, string> = {
+  reviewer: "reviewer",
   review: "reviewer",
   second_pass: "final reviewer",
   edit_submission: "edit submission",
   ai_draft: "prepared draft note",
   fraud_review: "integrity reviewer",
+  reviewer_hardware_only: "hardware queue only",
+  reviewer_software_only: "software queue only",
   review_hardware_only: "hardware queue only",
   review_software_only: "software queue only",
   full_queue: "full queue",
@@ -56,10 +60,10 @@ export async function TeamLog() {
   return (
     <Card padding="flush">
       <CardHeader title="Team log" icon="history" />
-      <Table headers={["Change", "By", ""]}>
+      <Table headers={["Change", "By", <ActionsHeader key="a" />]}>
         {rows.map((row) => (
           <tr key={`${row.source}-${row.id}`} className="align-top">
-            <td className="whitespace-normal">
+            <td className="min-w-64 whitespace-normal">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-bold">{row.name || row.slack_id}</span>
                 <Badge tone={ACTION_TONE[row.action] ?? "neutral"}>{row.action}</Badge>

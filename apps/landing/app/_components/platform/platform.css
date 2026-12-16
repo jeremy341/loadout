@@ -105,7 +105,6 @@ html[data-larger-controls="true"] .pf :is(.pf-nav a, .pf-pager a, .pf-who a, .pf
   align-items: center;
   min-height: 48px;
 }
-html[data-larger-controls="true"] .pf .pf-nav a { min-height: 48px; }
 html[data-larger-controls="true"] .pf .pf-btn { min-height: 52px; }
 
 html:is([data-strong-contrast="true"], [data-system-contrast="true"]):not([data-display-theme="light"]) .pf {
@@ -192,8 +191,6 @@ html[data-display-theme="light"][data-color-vision="achromatopsia"] .pf {
   html:not([data-motion-paused="true"]) .pf a:hover .lg-lamp { animation: pf-lamp 0.9s steps(1, end) 1; }
 }
 
-.pf-who { font-size: var(--pf-text-14); color: var(--pf-mut); display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
-
 /* Profile icon placeholder, top right. A square with a pixel head and shoulders, drawn in the ink colour. */
 .pf .pf-profile-slot {
   display: inline-flex;
@@ -230,7 +227,6 @@ html[data-display-theme="light"][data-color-vision="achromatopsia"] .pf {
 .pf .pf-ore-icon { display: block; flex: none; width: 24px; height: 24px; image-rendering: pixelated; }
 html:not([data-display-theme="light"]) .pf .pf-ore-icon { filter: hue-rotate(170deg) saturate(0.95); }
 .pf .pf-ore-value { font: 600 var(--pf-text-22) var(--pf-font-mono); }
-.pf-who a { min-height: 44px; display: inline-flex; align-items: center; }
 
 /* ---- Buttons: the homepage .btn, hard offset shadow and press ---- */
 .pf-btn {
@@ -250,38 +246,6 @@ html:not([data-display-theme="light"]) .pf .pf-ore-icon { filter: hue-rotate(170
 .pf-btn.pri { min-height: 52px; padding: 0 32px; background: var(--pf-btn-bg); color: var(--pf-btn-fg); border-color: var(--pf-btn-bd); }
 .pf-btn:disabled { opacity: 0.6; cursor: not-allowed; }
 
-/* ---- Navigation ----
-   Phone: the menu button sits in the top bar and opens a full-width vertical list under it. */
-/* Phones: the menu button sits at the far right, after the Ore chip and the user icon. */
-.pf-nav-toggle { display: inline-flex; order: 4; min-height: 44px; margin-left: auto; padding: 0 12px; }
-.pf-who { order: 3; width: 100%; }
-.pf-nav { display: none; order: 5; width: 100%; border-top: 1px solid var(--pf-rule); padding: 12px 0 4px; }
-.pf-nav[data-open="true"] { display: block; }
-.pf-nav ul { list-style: none; margin: 0; padding: 0; }
-.pf-nav-group { margin-bottom: 14px; }
-.pf-nav-group h2 {
-  margin: 0 0 6px;
-  font: 600 var(--pf-text-14) var(--pf-font-ui);
-  color: var(--pf-mut);
-}
-.pf .pf-nav a {
-  display: block;
-  min-height: 44px;
-  line-height: 44px;
-  color: var(--pf-fg);
-  text-decoration: none;
-  border-left: 3px solid transparent;
-  padding-left: 12px;
-  overflow-wrap: anywhere;
-}
-.pf .pf-nav a[aria-current="page"] {
-  border-left-color: var(--pf-fg);
-  background: var(--pf-cur-bg);
-  color: var(--pf-cur-fg);
-  font-weight: 600;
-}
-.pf .pf-nav a:hover { text-decoration: underline; text-underline-offset: 4px; }
-
 /* ---- Main column, headings, rules ---- */
 /* The two content widths of the participant pages. Wide: the page grid (cards, tables, boards). Narrow: reading columns (settings,
    ledger sections, notifications, the idea board). A page uses one of these and defines no width of its own. */
@@ -300,8 +264,6 @@ html:not([data-display-theme="light"]) .pf .pf-ore-icon { filter: hue-rotate(170
 }
 .pf-lead { color: var(--pf-fg); opacity: 0.85; max-width: 65ch; margin: 0 0 28px; line-height: 1.7; }
 .pf-section { border-top: 1px solid var(--pf-fg); padding: 28px 0; }
-/* The Overview separates its sections with space, not a rule. */
-.pf .pf-section-plain { border-top: 0; padding: 24px 0 0; }
 .pf-section h2 {
   font-family: var(--pf-font-ui);
   font-weight: 600;
@@ -321,8 +283,6 @@ html:not([data-display-theme="light"]) .pf .pf-ore-icon { filter: hue-rotate(170
   box-shadow: inset 0 0 0 1px var(--pf-ln), 4px 4px 0 var(--pf-edge);
 }
 
-
-.pf-panel { padding: 22px; margin-top: 20px; }
 .pf-sign { max-width: 520px; padding: 24px; }
 
 /* ---- Forms ---- */
@@ -359,8 +319,6 @@ html:not([data-display-theme="light"]) .pf .pf-ore-icon { filter: hue-rotate(170
   border-bottom: 1px solid var(--pf-rule);
   overflow-wrap: break-word;
 }
-/* Long unbroken values (emails, ids, reasons) may break anywhere, so short words in the other columns stay whole. */
-.pf-table .pf-break { overflow-wrap: anywhere; }
 @media (max-width: 560px) {
   .pf-table { font-size: var(--pf-text-14); }
   .pf-table th, .pf-table td { padding: 10px 6px; }
@@ -369,7 +327,6 @@ html:not([data-display-theme="light"]) .pf .pf-ore-icon { filter: hue-rotate(170
 .pf-table th { font: 600 var(--pf-text-12) var(--pf-font-ui); letter-spacing: 0.04em; text-transform: uppercase; color: var(--pf-mut); border-bottom-color: var(--pf-fg); }
 .pf-table tbody tr:last-child td { border-bottom: 0; }
 
-.pf-pager { display: flex; gap: 16px; align-items: center; margin-top: 20px; font-size: var(--pf-text-14); }
 .pf-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 
 /* ---- Pointer feedback ----
@@ -414,58 +371,12 @@ html:not([data-display-theme="light"]) .pf .pf-ore-icon { filter: hue-rotate(170
 /* ---- Wide screens: the pages sit in the top bar as tokens, the current one in brackets ---- */
 @media (min-width: 900px) {
   .pf-top { padding-inline: 24px; gap: 4px 28px; }
-  .pf-nav-toggle { display: none; }
-  .pf-who { order: 3; width: auto; margin-left: 0; }
-  .pf-nav {
-    display: flex;
-    order: 2;
-    flex: 1 1 auto;
-    flex-wrap: wrap;
-    align-items: center;
-    width: auto;
-    border: 0;
-    padding: 0;
-  }
-  .pf-nav-group { display: flex; align-items: center; margin: 0; }
-  .pf-nav ul { display: flex; flex-wrap: wrap; align-items: center; gap: 0 2px; }
-  /* No group label is shown here; screen readers still hear each group's heading. */
-  .pf-nav-group h2 {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-  .pf .pf-nav a {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    line-height: 1.2;
-    padding: 0 10px;
-    border-left: 0;
-    background: none;
-    color: var(--pf-mut);
-    font: 400 var(--pf-text-14) var(--pf-font-ui);
-    white-space: nowrap;
-  }
-  .pf .pf-nav a:hover { color: var(--pf-fg); }
-  .pf .pf-nav a[aria-current="page"] {
-    border-left-color: transparent;
-    background: none;
-    color: var(--pf-link);
-    font-weight: 600;
-  }
-  /* Brackets mark the current page without relying on colour. They are decoration, so they have no spoken text. */
-  .pf .pf-nav a[aria-current="page"]::before { content: "[ "; content: "[ " / ""; white-space: pre; }
-  .pf .pf-nav a[aria-current="page"]::after { content: " ]"; content: " ]" / ""; white-space: pre; }
   .pf-main { padding: 36px 24px 72px; }
   .pf .lg-text { font-size: 36px; }
 }
 
 @media (forced-colors: active) {
   .pf-btn, .pf-panel, .pf-sign, .pf-table-wrap { border: 1px solid CanvasText; box-shadow: none; }
-  .pf .pf-nav a[aria-current="page"] { border-left-color: Highlight; color: Highlight; }
 }
 
 /* Reduced motion: no transform, no animation, no transition. The depth layer stays at rest. */
@@ -493,22 +404,9 @@ html:not([data-display-theme="light"]) .pf .pf-ore-icon { filter: hue-rotate(170
 .pf-card h3 { margin: 0; font: 600 var(--pf-text-28)/1 var(--pf-font-ui); overflow-wrap: anywhere; }
 .pf-card-text { flex: 1; margin: 0; font-size: var(--pf-text-16); line-height: 1.6; }
 .pf .pf-muted { color: var(--pf-mut); }
-.pf-track-status { margin-top: auto; padding-top: 12px; border-top: 1px dashed var(--pf-rule); font-size: var(--pf-text-14); color: var(--pf-mut); }
-.pf-start-text { margin: 0; max-width: 60ch; }
-.pf .pf-start-link { margin: 12px 0 0; }
-.pf-status-list { list-style: none; margin: 0; padding: 0; max-width: 60ch; }
-.pf-status-list li { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--pf-rule); }
-@media (min-width: 900px) {
-  .pf-project-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
 
 /* Hidden steps and panels stay hidden even where a rule above sets display. */
 .pf [hidden] { display: none !important; }
-
-/* Sample level bars on the track cards: twenty cells, filled up to the level. */
-.pf .pf-cells { display: grid; grid-template-columns: repeat(20, minmax(0, 1fr)); gap: 3px; margin-top: 4px; }
-.pf .pf-cell { height: 12px; border: 1px solid var(--pf-fg); background: transparent; }
-.pf .pf-cell.on { background: var(--pf-state); }
 
 /* Track strata. Each track has a fill, a text ink and a cover pair. Light mode darkens the fills and inks so text keeps
    4.5:1 on the panel. The pairs come from the Paper draft (E - Projects). */
@@ -530,31 +428,7 @@ html[data-display-theme="light"] .pf [data-track="tools"] { --tk-deep: #A9C3E8; 
 html[data-display-theme="light"] .pf [data-track="systems"] { --tk-deep: #A8D1C7; --tk-dither: #92C2B6; }
 html[data-display-theme="light"] .pf [data-track="compute"] { --tk-deep: #C2C6C4; --tk-dither: #B0B5B3; }
 html[data-display-theme="light"] .pf [data-track="hardware"] { --tk-deep: #E2CB87; --tk-dither: #D3B96C; }
-.pf .pf-tag { flex: none; border: 1px solid var(--pf-fg); padding: 3px 10px; font: 500 var(--pf-text-12) var(--pf-font-ui); }
 
-/* Journal and events panels. */
-.pf .pf-split { display: grid; grid-template-columns: 1fr; gap: 24px; margin: 0 0 28px; }
-@media (min-width: 900px) {
-  .pf .pf-split { grid-template-columns: 1fr 1fr; }
-}
-.pf .pf-plain-panel {
-  min-width: 0;
-  padding: 18px 22px 20px;
-  border: 1px solid var(--pf-fg);
-  background: var(--pf-panel);
-  box-shadow: 4px 4px 0 var(--pf-edge);
-}
-.pf .pf-plain-panel h2 { margin: 0 0 14px; font: 600 var(--pf-text-18)/1.2 var(--pf-font-ui); color: var(--pf-link); }
-.pf .pf-plain-panel p { margin: 0; padding-top: 12px; border-top: 1px solid var(--pf-rule); color: var(--pf-mut); }
-
-/* Projects grid. The New Project card is first and stretches to the height of the project card beside it. */
-.pf .pf-project-grid { display: grid; grid-template-columns: 1fr; gap: 20px; list-style: none; margin: 0; padding: 0; }
-@media (min-width: 560px) {
-  .pf .pf-project-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-.pf .pf-project-grid > li { display: flex; min-width: 0; }
-.pf .pf-project-grid > li > * { flex: 1; min-width: 0; }
-.pf .pf-empty-line { margin: 24px 0 0; color: var(--pf-mut); }
 .pf .pf-clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 
 /* Project card: a dithered strata cover in the track's colours, then the title, description and evidence footer. */
@@ -591,33 +465,7 @@ html[data-display-theme="light"] .pf [data-track="hardware"] { --tk-deep: #E2CB8
   color: var(--pf-fg);
 }
 .pf .pf-project-card .pf-card-text { flex: none; font-size: var(--pf-text-14); line-height: 1.6; }
-.pf .pf-project-foot {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 11px 18px;
-  border-top: 1px solid var(--pf-rule);
-  font: 500 var(--pf-text-14) var(--pf-font-ui);
-  color: var(--pf-mut);
-}
 
-.pf .pf-steps { display: flex; flex: none; border-bottom: 1px solid var(--pf-rule); }
-.pf .pf-step {
-  flex: 1;
-  min-height: 44px;
-  padding: 0 12px;
-  border: 0;
-  border-right: 1px solid var(--pf-rule);
-  background: transparent;
-  color: var(--pf-mut);
-  font: 500 var(--pf-text-12) var(--pf-font-ui);
-  cursor: pointer;
-}
-.pf .pf-step:last-child { border-right: 0; }
-.pf .pf-step[aria-current="step"] { color: var(--pf-fg); box-shadow: inset 0 -3px 0 var(--pf-state); }
-.pf .pf-step:disabled { opacity: 0.5; cursor: not-allowed; }
-.pf .pf-wide { width: 100%; }
-.pf .pf-step-pane { padding-bottom: 22px; }
 .pf .pf-choices { min-width: 0; margin: 0 0 12px; padding: 0; border: 0; }
 .pf .pf-choices legend { padding: 0; margin-bottom: 12px; font: 500 var(--pf-text-14) var(--pf-font-ui); }
 .pf .pf-choice-grid { display: grid; grid-template-columns: 1fr; gap: 10px; margin-bottom: 10px; }
@@ -660,41 +508,9 @@ html[data-display-theme="light"] .pf [data-track="hardware"] { --tk-deep: #E2CB8
 .pf .pf-back svg { flex: none; width: 16px; height: 16px; fill: currentColor; }
 .pf .pf-back:hover { text-decoration: underline; }
 
-.pf .pf-project-head { display: grid; grid-template-columns: 1fr; gap: 24px; margin: 0 0 28px; }
-@media (min-width: 900px) {
-  .pf .pf-project-head { grid-template-columns: minmax(0, 1fr) 288px; gap: 32px; }
-}
-.pf .pf-project-head-main { display: grid; gap: 20px; align-content: start; min-width: 0; }
-.pf .pf-project-head-main h1 { margin: 0; }
 .pf .pf-project-lead { margin: 0; max-width: 64ch; font-size: 1rem; line-height: 1.6; }
-.pf .pf-meta-box {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 14px 36px;
-  width: fit-content;
-  max-width: 100%;
-  margin: 0;
-  padding: 14px 20px;
-  border: 1px solid var(--pf-rule);
-  background: var(--pf-panel);
-}
-.pf .pf-meta-box > div { display: grid; gap: 4px; }
-.pf .pf-meta-box dt { font: 500 var(--pf-text-14) var(--pf-font-ui); color: var(--pf-mut); }
-.pf .pf-meta-box dd { margin: 0; font: 600 var(--pf-text-18) var(--pf-font-ui); }
-.pf .pf-actions { display: grid; gap: 10px; }
-.pf .pf-actions-row { display: flex; flex-wrap: wrap; gap: 12px; }
-.pf .pf-actions .pf-btn { min-height: 52px; }
-@media (max-width: 559px) {
-  .pf .pf-actions .pf-btn { width: 100%; }
-}
 .pf .pf-actions p, .pf .pf-box-note { margin: 0; }
-.pf .pf-project-head-side { display: grid; gap: 12px; align-content: start; min-width: 0; }
 .pf .pf-project-cover-lg { min-height: 176px; border: 1px solid var(--pf-fg); }
-.pf .pf-side-track { display: grid; gap: 6px; padding: 12px 14px; border: 1px solid var(--pf-rule); background: var(--pf-panel); }
-.pf .pf-side-label { font: 500 var(--pf-text-14) var(--pf-font-ui); color: var(--pf-mut); }
-.pf .pf-side-name { display: flex; align-items: center; gap: 8px; font: 600 var(--pf-text-18) var(--pf-font-ui); }
-.pf .pf-side-track[data-track] .pf-side-name::before { content: ""; flex: none; width: 12px; height: 12px; background: var(--tk); }
-.pf .pf-side-text { font-size: var(--pf-text-14); line-height: 1.5; color: var(--pf-mut); }
 
 /* A framed block with a pixel heading, used for the stage strip's neighbours and the timeline. */
 .pf .pf-box {
@@ -705,33 +521,11 @@ html[data-display-theme="light"] .pf [data-track="hardware"] { --tk-deep: #E2CB8
   background: var(--pf-panel);
   box-shadow: 4px 4px 0 var(--pf-edge);
 }
-.pf .pf-split > .pf-box { margin: 0; }
 .pf .pf-box h2 { margin: 0 0 14px; font: 600 var(--pf-text-18)/1.2 var(--pf-font-ui); color: var(--pf-link); }
-.pf .pf-split:has(> .pf-box) { margin-bottom: 24px; }
-
-.pf .pf-panel-lead { font-size: var(--pf-text-14); line-height: 1.6; color: var(--pf-mut); }
-.pf .pf-link-slot {
-  display: flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0 14px;
-  border: 1px dashed var(--pf-mut);
-  color: var(--pf-mut);
-  font-size: var(--pf-text-14);
-}
-
-/* Timeline. */
-.pf .pf-timeline { list-style: none; margin: 0; padding: 0; }
-.pf .pf-timeline li { display: flex; align-items: center; gap: 14px; padding: 14px 0; border-top: 1px solid var(--pf-rule); }
-.pf .pf-timeline-empty { color: var(--pf-mut); }
-.pf .pf-timeline-plus { flex: none; width: 20px; height: 20px; fill: var(--pf-mut); }
-.pf .pf-timeline time { font: 400 var(--pf-text-14) var(--pf-font-mono); color: var(--pf-mut); }
 
 /* Edit and delete on the project page. */
 .pf .pf-crumbs { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin: 0 0 12px; }
 .pf .pf-crumbs .pf-back { margin: 0; }
-.pf .pf-btn-danger { border-color: var(--pf-err); color: var(--pf-err); }
-.pf .pf-btn-danger:not(:disabled):hover { background: var(--pf-err); color: var(--pf-bg); }
 
 /* Light and dark switch, as on the homepage: the pixel moon and sun, the one for the other mode dimmed. */
 .pf .pf-theme {
@@ -755,12 +549,6 @@ html[data-display-theme="light"] .pf [data-track="hardware"] { --tk-deep: #E2CB8
 .pf .pf-theme[aria-checked="true"] .su { opacity: 1; }
 .pf .pf-theme[aria-checked="true"] .mo { opacity: 0.35; }
 .pf .pf-theme-label { font: 500 var(--pf-text-14) var(--pf-font-ui); }
-.pf .pf-theme-top { display: none; }
-.pf .pf-nav-theme { padding: 12px 0 4px; border-top: 1px solid var(--pf-rule); }
-@media (min-width: 900px) {
-  .pf .pf-theme-top { display: inline-flex; }
-  .pf .pf-nav-theme { display: none; }
-}
 
 /* Depth readout: approved hours in metres, with pending hours hatched beside it. */
 .pf .pf-depth-value { display: inline-flex; align-items: baseline; gap: 8px; }
@@ -771,49 +559,19 @@ html[data-display-theme="light"] .pf [data-track="hardware"] { --tk-deep: #E2CB8
   font: 500 var(--pf-text-14) var(--pf-font-ui);
   color: var(--pf-fg);
 }
-.pf .pf-depth-note { margin: -8px 0 0; }
 
 .pf .pf-swatch { flex: none; width: 20px; height: 20px; background: var(--tk); }
 
-.pf .pf-tile-note { font-size: var(--pf-text-12); color: var(--pf-mut); }
-.pf .pf-box .pf-panel-lead { margin: 0 0 14px; }
 .pf .pf-box-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 10px; }
 .pf .pf-box-head h2 { margin: 0; }
 .pf .pf-box-head a { font: 500 var(--pf-text-14) var(--pf-font-ui); text-decoration: none; }
 
-/* Overview: the next step, three numbers and the four tracks. Plain cards, like the Pixl and Stasis dashboards. */
-.pf .pf-accent { color: var(--pf-link); font-weight: 600; }
-.pf .pf-event-line { display: flex; align-items: flex-start; line-height: 1.5; gap: 10px; margin: 0 0 22px; color: var(--pf-mut); font-size: var(--pf-text-14); }
-.pf .pf-event-dot { flex: none; width: 8px; height: 8px; margin-top: 0.4em; background: var(--pf-mut); }
+/* Overview: the four tracks. */
 .pf .pf-track-list { list-style: none; margin: 14px 0 0; padding: 0 20px; border: 1px solid var(--pf-fg); background: var(--pf-panel); box-shadow: 4px 4px 0 var(--pf-edge); }
 .pf .pf-track-list > li + li { border-top: 1px solid var(--pf-rule); }
-.pf .pf-track-line { display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 12px 0; color: inherit; text-decoration: none; }
-.pf .pf-track-line .pf-swatch { width: 12px; height: 12px; }
-.pf .pf-line-name { flex: 0 0 130px; font: 700 var(--pf-text-18)/1.2 var(--pf-font-display); overflow-wrap: anywhere; }
-.pf .pf-line-lv { flex: 0 0 70px; font: 400 var(--pf-text-28)/1 var(--pf-font-display); color: var(--tk-ink); }
-.pf .pf-track-line .pf-cells { flex: 1 1 0; min-width: 0; max-width: 380px; margin-top: 0; }
-.pf .pf-track-line .pf-cell.on { background: var(--tk); border-color: var(--tk); }
-.pf .pf-line-hours { margin-left: auto; color: var(--pf-mut); font-size: var(--pf-text-14); text-align: right; }
-.pf .pf-line-off { color: var(--pf-fg); font-weight: 600; }
-.pf .pf-line-arrow { flex: none; width: 20px; text-align: right; color: var(--pf-mut); }
-.pf .pf-track-line:hover .pf-line-name, .pf .pf-track-line:hover .pf-line-arrow { color: var(--pf-link); }
 @media (max-width: 719px) {
   .pf .pf-track-list { padding: 0 14px; }
-  .pf .pf-line-name { flex-basis: auto; }
-  .pf .pf-line-lv { flex-basis: auto; }
-  .pf .pf-track-line { flex-wrap: wrap; row-gap: 8px; }
-  .pf .pf-track-line .pf-cells { order: 5; flex: 1 1 100%; max-width: none; margin-left: 26px; }
-  .pf .pf-line-lv { margin-left: auto; }
-  .pf .pf-line-hours { order: 6; flex: 1 1 100%; margin-left: 26px; text-align: left; }
-  .pf .pf-line-arrow { order: 4; }
 }
 
-/* Explore: a search box, the track filters and a grid of public projects. */
-.pf .pf-explore-input { flex: 1 1 260px; min-width: 0; min-height: 52px; padding: 0 16px; border: 1px solid var(--pf-fg); border-radius: 0; background: var(--pf-panel); color: var(--pf-fg); font: inherit; }
-.pf .pf-explore-input::placeholder { color: var(--pf-mut); opacity: 1; }
-.pf .pf-explore-filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 24px; }
-.pf .pf-explore-filters a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1px solid var(--pf-fg); background: var(--pf-panel); color: var(--pf-fg); font: 500 var(--pf-text-14) var(--pf-font-ui); text-decoration: none; }
-.pf .pf-explore-filters a:hover { color: var(--pf-link); }
-.pf .pf-explore-filters a[aria-current="page"] { border-color: var(--pf-btn-bd); background: var(--pf-btn-bg); color: var(--pf-btn-fg); }
 /* The link in a box head ("See all", "+ Start one") is a real 44px target, not a 12px line of text. */
 .pf .pf-box-head a { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 4px; margin-right: -4px; }

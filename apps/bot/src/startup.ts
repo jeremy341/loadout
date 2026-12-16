@@ -1,16 +1,26 @@
 // The steps of startup that index.ts runs: registering the desk and the optional modules, and shutting down cleanly.
 // Separate from index.ts, which starts the bot as soon as it is imported.
-// API: moduleKey(path), registerDesk(target), registerOptional(target, path, load), installShutdown(app, log),
+// API: moduleKey(path), registerDesk(target), registerOptional(target, path, load), shutdownSteps(app, log, hooks),
 //      installShutdown(app, log).
 import type { App } from "@slack/bolt";
 import type { BotModule, Ctx, Logger } from "./types";
+import { shutdownHooks, type ShutdownHook } from "./shutdown";
 import { createDeskModule, registerModulesSafely, type ProductionServices } from "./wiring";
 
 export type OptionalModule = Pick<BotModule, "register"> & { name?: string };
 export type StartupTarget = { app: App; ctx: Ctx; production: ProductionServices; log: Logger };
 
+// A short identifier for the log, never the message (which can carry a path or user text). Bun's failed dynamic import is a
+// ResolveMessage with a code, not an Error, so a value's own code or name is used when it looks like an identifier.
+const IDENTIFIER = /^[A-Za-z_][\w.-]{0,63}$/;
+
 export function errorName(error: unknown): string {
-  return error instanceof Error ? error.name : "unknown";
+  if (error instanceof Error) return error.name;
+  if (error && typeof error === "object") {
+    const { code, name } = error as { code?: unknown; name?: unknown };
+    for (const value of [code, name]) if (typeof value === "string" && IDENTIFIER.test(value)) return value;
+  }
+  return "unknown";
 }
 
 // "./modules/<key>/index.ts" is known by its folder.
@@ -52,17 +62,29 @@ export async function registerOptional(
   }
 }
 
+// The drain hooks first (each bounds its own wait, and a failing one is logged), then the app stops taking events.
+export async function shutdownSteps(app: Pick<App, "stop">, log: Logger, hooks: readonly ShutdownHook[]): Promise<void> {
+  for (const hook of hooks) {
+    try {
+      await hook();
+    } catch (error) {
+      log.warn("shutdown_hook_failed", { errorName: errorName(error) });
+    }
+  }
+  try {
+    await app.stop();
+  } catch (err) {
+    log.warn("stop_failed", { error: err });
+  }
+}
+
 export function installShutdown(app: Pick<App, "stop">, log: Logger): void {
   let stopping = false;
   const shutdown = async (signal: string) => {
     if (stopping) return;
     stopping = true;
     log.info("shutdown", { signal });
-    try {
-      await app.stop();
-    } catch (err) {
-      log.warn("stop_failed", { error: err });
-    }
+    await shutdownSteps(app, log, shutdownHooks());
     process.exit(0);
   };
   process.once("SIGINT", () => void shutdown("SIGINT"));

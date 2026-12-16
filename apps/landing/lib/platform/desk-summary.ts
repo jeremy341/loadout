@@ -1,4 +1,4 @@
-// Pure folds behind the reviewer desk's overview, stats and fulfiller pages. The database readers are in desk-summary-data.ts; these
+// Pure folds behind the reviewer desk's overview and stats pages. The database readers are in desk-summary-data.ts; these
 // functions turn their rows into the figures a page shows, so a count never depends on a fixture.
 export type DailyPoint = { date: string; total: number; added: number };
 
@@ -23,52 +23,4 @@ export function dailySeries(input: { before: number; dates: readonly Date[]; day
     total += day;
     return { date, total, added: day };
   });
-}
-
-export type CommitmentFact = { orderStatus: string; committedAt: Date; doneAt: Date | null; shippedAt: Date | null };
-type FulfillerWork = {
-  claimed: number;
-  shipped: number;
-  delivered: number;
-  inQueue: number;
-  avgShipSeconds: number;
-  lastActivity: Date | null;
-};
-
-const SHIPPED = new Set(["shipped", "delivered"]);
-const OPEN = new Set(["placed", "packed"]);
-
-function claimToShipSeconds(row: CommitmentFact): number | null {
-  if (!row.shippedAt || row.shippedAt < row.committedAt) return null;
-  return (row.shippedAt.getTime() - row.committedAt.getTime()) / 1000;
-}
-
-function latest(rows: readonly CommitmentFact[]): Date | null {
-  const stamps = rows.flatMap((row) => [row.committedAt, row.doneAt, row.shippedAt]).filter((stamp): stamp is Date => stamp !== null);
-  return stamps.length ? new Date(Math.max(...stamps.map((stamp) => stamp.getTime()))) : null;
-}
-
-// What one fulfiller has handled, counted from their real commitments to orders. Nothing is estimated: no commitment, no figure.
-export function foldFulfillerWork(rows: readonly CommitmentFact[]): FulfillerWork {
-  const live = rows.filter((row) => row.orderStatus !== "cancelled");
-  const spans = live.map(claimToShipSeconds).filter((span): span is number => span !== null);
-  return {
-    claimed: live.length,
-    shipped: live.filter((row) => SHIPPED.has(row.orderStatus)).length,
-    delivered: live.filter((row) => row.orderStatus === "delivered").length,
-    inQueue: live.filter((row) => row.doneAt === null && OPEN.has(row.orderStatus)).length,
-    avgShipSeconds: spans.length ? Math.round(spans.reduce((sum, span) => sum + span, 0) / spans.length) : 0,
-    lastActivity: latest(rows),
-  };
-}
-
-type DeskStage = "claimed" | "credited" | "shipped" | "done" | "cancelled";
-
-// The desk's stage word for an order a fulfiller has committed to: a committed order is already claimed.
-export function stageOfOrder(status: string): DeskStage {
-  if (status === "packed") return "credited";
-  if (status === "shipped") return "shipped";
-  if (status === "delivered") return "done";
-  if (status === "cancelled") return "cancelled";
-  return "claimed";
 }

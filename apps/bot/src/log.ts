@@ -1,4 +1,4 @@
-// One-line JSON logger (spec section 12). API: createLogger(level, write?, now?) -> Logger.
+// One-line JSON logger. API: createLogger(level, write?, now?) -> Logger.
 // Fields whose key looks like a secret or like message text are dropped before writing, so tokens, keys and
 // message text never reach the logs. Errors are reduced to their name and code (their message can echo input).
 import type { Logger } from "./types";

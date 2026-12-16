@@ -6,15 +6,15 @@
 
 ## Pixl
 
-Hack Club Pixl is the PRIMARY ENGINEERING BASE. Its pin is the latest upstream `main` commit `ac9f0b46ac594be3a7fd712851408311662ce544` (13 Dec 2026). The committed gitlink records this commit; the existing copies were taken from `8141b992e92e05583246fd914c63a101100f6fe4`. Its upstream root license is MIT, "Copyright (c) 2026 Pixl"; the full original notice remains in `references/pixl/LICENSE` and is reproduced below. MIT does not cover everything in the Pixl repository; see "Pixl licence exceptions — 2026-10-20" below. The top-level LOADOUT `LICENSE` retains both the Jerry and Pixl copyright notices. Exact source/target mappings and final reuse decisions are in `landing-port-and-assets.md`; owned SVGs and licensed fonts are recorded in `landing-port-and-assets.md`. Pixl and Hack Club do not endorse LOADOUT by virtue of this reuse.
+Hack Club Pixl is the PRIMARY ENGINEERING BASE. Its pin is the latest upstream `main` commit `ac9f0b46ac594be3a7fd712851408311662ce544` (13 Dec 2026). The committed gitlink records this commit; the existing copies were taken from `8141b992e92e05583246fd914c63a101100f6fe4`. Its upstream root license is MIT, "Copyright (c) 2026 Pixl"; the full original notice remains in `references/pixl/LICENSE` and is reproduced below. MIT does not cover everything in the Pixl repository; see "Pixl licence exceptions — 2026-10-20" below. The top-level LOADOUT `LICENSE` retains both the Jerry and Pixl copyright notices. Final reuse decisions are recorded in this file. Owned SVGs and licensed fonts are recorded in the [asset catalog](../design/asset-catalog.md). Pixl and Hack Club do not endorse LOADOUT by virtue of this reuse.
 
 ## YSWS Template
 
-EDRipper/ysws-template at `1ac191fa5eee1e57983b29ab7101f700c166e207` on `master` is the GENERAL YSWS OPERATIONS / INFRASTRUCTURE REFERENCE. The checkout has no root license or README, no reported repository license, and backend package metadata says `UNLICENSED`. Its Git submodule is a link to the upstream repository; no source files or assets are copied into LOADOUT. As of 2026-10-20 the owner states that reuse is permitted (see "Reuse permission statement — 2026-10-20"; written evidence pending). Log every copied file in `docs/archive/platform-preview-20261020/pixl-platform-port-map.md` and keep any notice the file carries.
+EDRipper/ysws-template at `1ac191fa5eee1e57983b29ab7101f700c166e207` on `master` is the GENERAL YSWS OPERATIONS / INFRASTRUCTURE REFERENCE. The checkout has no root license or README, no reported repository license, and backend package metadata says `UNLICENSED`. Its Git submodule is a link to the upstream repository; no source files or assets are copied into LOADOUT. As of 2026-10-20 the owner states that reuse is permitted (see "Reuse permission statement — 2026-10-20"; written evidence pending). Log every copied file in the Pixl port map (removed from the repository; see git history) and keep any notice the file carries.
 
 ## Stardance
 
-Hack Club Stardance at `5b6bfb86462e0edc68592d6985168d09543f00d5` on `main` is the PEER REVIEW / QUALITY SCORING / MULTIPLIER / VIRALITY / COMMUNITY POLL REFERENCE. The newest pin also contains a poll popup, which LOADOUT has not selected. The checkout has no LICENSE file and no reported repository license. Its Git submodule is a link to the upstream repository; no source files or assets are copied into LOADOUT. LOADOUT retains its own four rating areas, Ore currency, and product rules; any adopted mechanics are reimplemented independently unless the owner decides to copy code under the 2026-10-20 permission statement below, in which case the files are logged in `docs/archive/platform-preview-20261020/pixl-platform-port-map.md`.
+Hack Club Stardance at `5b6bfb86462e0edc68592d6985168d09543f00d5` on `main` is the PEER REVIEW / QUALITY SCORING / MULTIPLIER / VIRALITY / COMMUNITY POLL REFERENCE. The newest pin also contains a poll popup, which LOADOUT has not selected. The checkout has no LICENSE file and no reported repository license. Its Git submodule is a link to the upstream repository; no source files or assets are copied into LOADOUT. LOADOUT retains its own four rating areas, Ore currency, and product rules; any adopted mechanics are reimplemented independently unless the owner decides to copy code under the 2026-10-20 permission statement below, in which case the files are logged in the Pixl port map (removed from the repository; see git history).
 
 ## Stasis
 
@@ -22,7 +22,7 @@ Hack Club Stasis at `7a230ced9ad793f0ad4cda30a7d71c02a58da6b6` on `main` is a ha
 
 ## Future additions
 
-Before copying code, text, or assets from any reference, preserve required notices, record the exact source SHA and paths (in `docs/archive/platform-preview-20261020/pixl-platform-port-map.md` for the platform port), and update the source bases section of `reference-audits.md` and `DECISIONS.md`. For a reference without an identified licence, the basis is the owner-stated permission recorded below, with evidence pending; replace that statement with the written grants when they are attached.
+Before copying code, text, or assets from any reference, preserve required notices, record the exact source SHA and paths (in the Pixl port map for the platform port, removed from the repository; see git history), and update the source bases section of `reference-audits.md` and `DECISIONS.md`. For a reference without an identified licence, the basis is the owner-stated permission recorded below, with evidence pending; replace that statement with the written grants when they are attached.
 
 ## Phantom Sans WOFF2 provenance — 2026-10-18
 
@@ -94,7 +94,7 @@ Not copied: Pixl's session, login, token handoff and server-API files, its Docs 
 
 ## Platform preview pages — 2026-10-20
 
-By owner instruction on 2026-10-20 every internal tab of `apps/platform` was a working preview feature on labelled sample data (see `DECISIONS.md`). The pages were under `apps/platform/components/pages/`. Each folder had a `SOURCES.md` with the same facts as this section. No source text, markup, CSS, copy or art from any reference was pasted; the rules and flows were rewritten in React and TypeScript against LOADOUT's plans and tokens. The adapted-files table in the shell section above is unchanged.
+By owner instruction on 2026-10-20 every internal tab of `apps/platform` was a working preview feature on labelled sample data (see `DECISIONS.md`). The pages were under `apps/platform/components/pages/`. Each folder had a `SOURCES.md` (removed with the preview; see git history) with the same facts as this section. No source text, markup, CSS, copy or art from any reference was pasted; the rules and flows were rewritten in React and TypeScript against LOADOUT's plans and tokens. The adapted-files table in the shell section above is unchanged.
 
 Suggested attribution lines, one per reference. Reuse of Stardance and Stasis rests on the owner-stated permission (2026-10-20, evidence pending). Pixl is MIT and its notice, reproduced in the shell section above, stays with it.
 
@@ -122,7 +122,7 @@ LOADOUT's own assets: 28 sprites (PNG, 32 by 32) were copied from `apps/landing/
 
 ## Pixl licence exceptions — 2026-10-20
 
-The 2026-10-14 entry above records that the Pixl owner said everything in Pixl is under the MIT licence. The repository itself shows exceptions, which the earlier text and `source-bases.md` did not list:
+The 2026-10-14 entry above records that the Pixl owner said everything in Pixl is under the MIT licence. The repository itself shows exceptions, which the earlier text and `source-bases.md` (merged into `reference-audits.md`) did not list:
 
 - `apps/pixorpheus` is licensed GNU AGPL-3.0 (`apps/pixorpheus/LICENSE`). Its source is excluded from LOADOUT. See the [second-stage bot record](#slack-bot-second-stage-2026-12-07) for the behaviour work.
 - Third-party or purchased art, product photos, brand assets and fonts (including Phantom Sans and the other fonts Pixl serves) are not covered by the MIT text. They stay excluded unless the owner confirms that the permission below covers them. The eight prize photos already on the homepage belt and the Phantom Sans files are recorded under their own dated entries in this file.
@@ -138,7 +138,7 @@ Owner statement, recorded as stated and not verified: the repository owner says 
 
 Effect on this record:
 
-- Where earlier entries say a reference has "no reuse basis", "reference-only" or "no identified licence", the working basis is now this owner statement, with evidence pending. Copied files must still be logged in `docs/archive/platform-preview-20261020/pixl-platform-port-map.md` (or the landing record) with their source path and SHA, and any notice they carry must be kept.
+- Where earlier entries say a reference has "no reuse basis", "reference-only" or "no identified licence", the working basis is now this owner statement, with evidence pending. Copied files must still be logged in the Pixl port map (removed from the repository; see git history) or the landing record with their source path and SHA, and any notice they carry must be kept.
 - Pixl stays MIT with the exceptions listed above. The statement does not widen them until the owner confirms it covers the non-MIT assets.
 - Product decisions in `DECISIONS.md` still stand. Permission to copy does not mean LOADOUT adopts the other project's rules, currency, copy or branding.
 
@@ -209,7 +209,7 @@ The owner asked for the shop to use the references' own pictures first, with eve
 
 **Processing:** the 27 pictures that still had a background (the Commons photos, Pixl's PCB, Framework 13 and the template's flight stipend) were cut out locally with the IMG.LY `@imgly/background-removal-node` 1.4.5 model, run on this machine from a scratch folder outside the repository (nothing was uploaded and none of its code was added to the repo; the library is AGPL-3.0, and the pictures it produced are data, not part of it). Every picture was then trimmed of empty margin, fitted inside 800 px and saved as WebP with `sharp`. Pixl's logo-only images and the Tamagotchi photo were not used.
 
-**Added to the catalog from Stardance's prize list:** a MacBook Air, an AMD Radeon RX 9060 XT graphics card (it replaces the $200 GPU upgrade grant and keeps the Compute LV.8 gate), an iPad, a Meta Quest 3, a Nintendo Switch, AirPods Pro, a Kindle, a compact 4K camera, a mini thermal sticker printer and a Blåhaj plush. All are General items at the full price. Plan 02 keeps entertainment, merch and unrelated consumer electronics out of the shop, so the owner's request overrides it for these items; they sit in one block at the end of `shop.ts` and are easy to remove.
+**Added to the catalog from Stardance's prize list:** a MacBook Air, an AMD Radeon RX 9060 XT graphics card (it replaces the $200 GPU upgrade grant and keeps the Compute LV.8 gate), an iPad, a Meta Quest 3, a Nintendo Switch, AirPods Pro, a Kindle, a compact 4K camera, a mini thermal sticker printer and a Blåhaj plush. All are General items at the full price. Plan 02 (internal plan, no longer in this repo) keeps entertainment, merch and unrelated consumer electronics out of the shop, so the owner's request overrides it for these items; they sit in one block at the end of `shop.ts` and are easy to remove.
 
 ## Shop pictures, more from Stardance and the references — 2026-11-01
 

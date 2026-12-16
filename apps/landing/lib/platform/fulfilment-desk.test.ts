@@ -1,0 +1,206 @@
+import { describe, expect, test } from "bun:test";
+import {
+  addressState,
+  budgetCents,
+  checkOrderedCost,
+  customOrderOpen,
+  deskHref,
+  deskRefFor,
+  deskStage,
+  formatUsd,
+  nextStep,
+  overBudgetApproved,
+  parseDeskFilters,
+  parseDeskRef,
+  stagesForFilter,
+  statusesFor,
+  type NextStepInput,
+} from "./fulfilment-desk";
+import { USD_PER_TEN_ORE } from "./review";
+
+const at = (minutes: number) => new Date(Date.UTC(2026, 11, 14, 12, minutes));
+
+describe("stages", () => {
+  test("a placed order is Placed until someone claims it, then Sourcing", () => {
+    expect(deskStage("placed", false)).toBe("placed");
+    expect(deskStage("placed", true)).toBe("sourcing");
+  });
+
+  test("the stored status packed reads as Ordered, and the rest keep their names", () => {
+    expect(deskStage("packed", true)).toBe("ordered");
+    expect(deskStage("packed", false)).toBe("ordered");
+    expect(deskStage("shipped", false)).toBe("shipped");
+    expect(deskStage("delivered", false)).toBe("delivered");
+    expect(deskStage("cancelled", true)).toBe("cancelled");
+  });
+
+  test("a status the database should never hold is no stage", () => {
+    expect(deskStage("lost", false)).toBeNull();
+  });
+
+  test("each stage filters on the stored statuses behind it", () => {
+    expect(statusesFor("placed")).toEqual(["placed"]);
+    expect(statusesFor("sourcing")).toEqual(["placed"]);
+    expect(statusesFor("ordered")).toEqual(["packed"]);
+    expect(statusesFor("delivered")).toEqual(["delivered"]);
+  });
+
+  test("Open is every stage still waiting on someone; All is every stage", () => {
+    expect(stagesForFilter("open")).toEqual(["placed", "sourcing", "ordered", "shipped"]);
+    expect(stagesForFilter("all")).toHaveLength(6);
+    expect(stagesForFilter("ordered")).toEqual(["ordered"]);
+  });
+});
+
+describe("budget", () => {
+  test("the budget is the order's Ore at the internal rate, rounded down to the cent", () => {
+    const centsPerTen = Math.round(USD_PER_TEN_ORE * 100);
+    expect(budgetCents(100)).toBe(centsPerTen * 10);
+    expect(budgetCents(7)).toBe(Math.floor((7 * centsPerTen) / 10));
+    expect(budgetCents(-5)).toBe(0);
+  });
+
+  test("money reads as dollars with two decimals", () => {
+    expect(formatUsd(4350)).toBe("$43.50");
+    expect(formatUsd(5)).toBe("$0.05");
+    expect(formatUsd(-125)).toBe("-$1.25");
+  });
+
+  test("a cost within the budget goes through, and so does the exact budget", () => {
+    const budget = budgetCents(100);
+    expect(checkOrderedCost({ costCents: budget - 1, totalOre: 100, flagged: false, approved: false }).ok).toBe(true);
+    expect(checkOrderedCost({ costCents: budget, totalOre: 100, flagged: false, approved: false }).ok).toBe(true);
+  });
+
+  test("a cost over the budget is refused with the overage, unless an owner approved it", () => {
+    const budget = budgetCents(100);
+    const refused = checkOrderedCost({ costCents: budget + 250, totalOre: 100, flagged: false, approved: false });
+    expect(refused).toMatchObject({ ok: false, code: "over_budget" });
+    if (!refused.ok) expect(refused.message).toContain("$2.50 over");
+    expect(checkOrderedCost({ costCents: budget + 250, totalOre: 100, flagged: false, approved: true }).ok).toBe(true);
+  });
+
+  test("a flagged order cannot be bought at any price", () => {
+    expect(checkOrderedCost({ costCents: 1, totalOre: 100, flagged: true, approved: false })).toMatchObject({ ok: false, code: "flagged" });
+  });
+
+  test("the approval is the newest flag event being a clear", () => {
+    expect(overBudgetApproved([])).toBe(false);
+    expect(overBudgetApproved([{ status: "flagged", at: at(1) }])).toBe(false);
+    expect(overBudgetApproved([{ status: "flagged", at: at(1) }, { status: "flag_cleared", at: at(2) }])).toBe(true);
+    expect(overBudgetApproved([{ status: "flag_cleared", at: at(2) }, { status: "flagged", at: at(3) }])).toBe(false);
+    expect(overBudgetApproved([{ status: "placed", at: at(9) }, { status: "flag_cleared", at: at(2) }])).toBe(true);
+  });
+});
+
+describe("what the viewer does next", () => {
+  const base: NextStepInput = { stage: "placed", viewerIsOwner: false, viewerIsClaimer: false, viewerIsBuyer: false, claimerName: null, flagged: false, budget: "$43.50" };
+  const step = (patch: Partial<NextStepInput>) => nextStep({ ...base, ...patch });
+
+  test("anyone may claim a placed order except its buyer", () => {
+    expect(step({}).primary).toBe("claim");
+    const own = step({ viewerIsBuyer: true });
+    expect(own.primary).toBeNull();
+    expect(own.sentence).toContain("your own order");
+  });
+
+  test("the claimer sources within the budget and may flag; another fulfiller only reads", () => {
+    const mine = step({ stage: "sourcing", viewerIsClaimer: true });
+    expect(mine).toMatchObject({ primary: "mark_ordered", flag: true, takeOver: false });
+    expect(mine.sentence).toContain("$43.50");
+    const theirs = step({ stage: "sourcing", claimerName: "Tamsin" });
+    expect(theirs).toMatchObject({ primary: null, flag: false });
+    expect(theirs.sentence).toBe("Tamsin is sourcing this.");
+  });
+
+  test("a flagged order waits for an owner, who approves or cancels", () => {
+    const fulfiller = step({ stage: "sourcing", viewerIsClaimer: true, flagged: true });
+    expect(fulfiller).toMatchObject({ primary: null, flag: false });
+    const owner = step({ stage: "sourcing", viewerIsOwner: true, flagged: true, claimerName: "Tamsin" });
+    expect(owner).toMatchObject({ primary: "approve_budget", approve: false, cancel: true, takeOver: true });
+  });
+
+  test("an owner never acts on their own order", () => {
+    const own = step({ stage: "sourcing", viewerIsOwner: true, viewerIsBuyer: true, flagged: true });
+    expect(own).toMatchObject({ primary: null, approve: false, cancel: false, takeOver: false, correct: false });
+  });
+
+  test("the claimer ships what they ordered; an owner marks it delivered", () => {
+    expect(step({ stage: "ordered", viewerIsClaimer: true }).primary).toBe("mark_shipped");
+    expect(step({ stage: "ordered", viewerIsClaimer: true }).flag).toBe(false);
+    expect(step({ stage: "shipped", viewerIsClaimer: true }).primary).toBeNull();
+    expect(step({ stage: "shipped", viewerIsOwner: true })).toMatchObject({ primary: "mark_delivered", correct: true, cancel: false });
+  });
+
+  test("a finished order has nothing left to do except an owner's correction", () => {
+    expect(step({ stage: "delivered", viewerIsOwner: true })).toMatchObject({ primary: null, correct: true, cancel: false });
+    expect(step({ stage: "cancelled", viewerIsOwner: true })).toMatchObject({ primary: null, correct: false, cancel: false });
+  });
+});
+
+describe("the address panel", () => {
+  test("only someone allowed to see it gets the address, and only while the order is open", () => {
+    expect(addressState({ stage: "sourcing", canSee: false, hasAddress: true })).toBe("hidden");
+    expect(addressState({ stage: "sourcing", canSee: true, hasAddress: true })).toBe("available");
+    expect(addressState({ stage: "ordered", canSee: true, hasAddress: false })).toBe("unavailable");
+    expect(addressState({ stage: "delivered", canSee: true, hasAddress: true })).toBe("removed");
+    expect(addressState({ stage: "cancelled", canSee: false, hasAddress: false })).toBe("removed");
+  });
+});
+
+describe("order addresses", () => {
+  test("lo-<number> is a shop order and co-<id> a Custom Order, in any case", () => {
+    expect(parseDeskRef("lo-1101")).toEqual({ kind: "shop", number: "LO-1101" });
+    expect(parseDeskRef("LO-1101")).toEqual({ kind: "shop", number: "LO-1101" });
+    expect(parseDeskRef("co-cm4abcdef123")).toEqual({ kind: "custom", id: "cm4abcdef123" });
+  });
+
+  test("anything else is no order", () => {
+    for (const raw of ["1101", "lo-", "lo-12a", "co-short", "co-has space123", "co-../../etc", "label"]) expect(parseDeskRef(raw), raw).toBeNull();
+  });
+
+  test("a parsed address writes back the same way", () => {
+    expect(deskRefFor({ kind: "shop", number: "LO-1101" })).toBe("lo-1101");
+    expect(deskRefFor({ kind: "custom", id: "cm4abcdef123" })).toBe("co-cm4abcdef123");
+    expect(parseDeskRef(deskRefFor({ kind: "shop", number: "LO-42" }))).toEqual({ kind: "shop", number: "LO-42" });
+  });
+});
+
+describe("list filters", () => {
+  test("the defaults are open orders of every type, page one", () => {
+    expect(parseDeskFilters({}, false)).toEqual({ stage: "open", type: "all", mine: false, flagged: false, q: "", fulfiller: null, page: 1 });
+  });
+
+  test("unknown values fall back, and the search and page are bounded", () => {
+    const filters = parseDeskFilters({ stage: "lost", type: "grant", page: "99999", q: ` ${"x".repeat(150)} ` }, false);
+    expect(filters).toMatchObject({ stage: "open", type: "all", page: 1000 });
+    expect(filters.q).toHaveLength(100);
+    expect(parseDeskFilters({ page: "-3" }, false).page).toBe(1);
+    expect(parseDeskFilters({ page: "2.5" }, false).page).toBe(1);
+  });
+
+  test("only an owner may filter by fulfiller", () => {
+    expect(parseDeskFilters({ fulfiller: "cm4abcdef123" }, false).fulfiller).toBeNull();
+    expect(parseDeskFilters({ fulfiller: "cm4abcdef123" }, true).fulfiller).toBe("cm4abcdef123");
+    expect(parseDeskFilters({ fulfiller: "../x" }, true).fulfiller).toBeNull();
+  });
+
+  test("a repeated parameter uses its first value", () => {
+    expect(parseDeskFilters({ stage: ["shipped", "placed"], mine: ["1", "0"] }, false)).toMatchObject({ stage: "shipped", mine: true });
+  });
+
+  test("links leave the defaults out and go back to page one when a filter changes", () => {
+    const filters = parseDeskFilters({ stage: "shipped", page: "3" }, false);
+    expect(deskHref(parseDeskFilters({}, false))).toBe("/fulfillment");
+    expect(deskHref(filters)).toBe("/fulfillment?stage=shipped");
+    expect(deskHref(filters, { page: 3 })).toBe("/fulfillment?stage=shipped&page=3");
+    expect(deskHref(filters, { mine: true, q: "lo 11" })).toBe("/fulfillment?stage=shipped&mine=1&q=lo+11");
+  });
+});
+
+describe("Custom Orders in the list", () => {
+  test("a Custom Order is open while someone still has a decision to make", () => {
+    for (const status of ["submitted", "changes_requested", "quoted"]) expect(customOrderOpen(status), status).toBe(true);
+    for (const status of ["accepted", "declined", "offer_declined"]) expect(customOrderOpen(status), status).toBe(false);
+  });
+});

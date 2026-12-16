@@ -10,6 +10,7 @@
 //   listFollowing(personId, viewerId)          -> { handle }[]   same rules
 //   WriteResult = { ok: true } | { ok: false, message }
 import { Prisma } from "../generated/prisma/client";
+import { cleanHandle } from "./clean-handle";
 import { isBlockedEitherWay, lockPairAndCheckBlock, notBlockedWith } from "./blocks-data";
 import { canFollow, FOLLOW_LIST_MAX, followTitle } from "./follows";
 import { db } from "./db";
@@ -22,10 +23,6 @@ export type ListedBuilder = { handle: string };
 const writeLimiter = createRateLimiter({ limit: 60, windowMs: 60_000 });
 const SLOW_DOWN: WriteResult = { ok: false, message: "Slow down a little and try again." };
 const NOT_FOUND: WriteResult = { ok: false, message: "That builder was not found." };
-
-function cleanHandle(raw: unknown): string {
-  return typeof raw === "string" ? raw.trim().toLowerCase() : "";
-}
 
 export async function followBuilder(viewerId: string, rawHandle: unknown): Promise<WriteResult> {
   if (!writeLimiter.check(`follow:${viewerId}`).ok) return SLOW_DOWN;

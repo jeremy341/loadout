@@ -1,5 +1,5 @@
 // Pure help-desk rules, no I/O.
-// API: eligible(message) -> is this a new question; isOnlyEmoji(text); parseMacro(text, isHelper) -> resolve | reopen | faq | null;
+// API: eligible(message) -> is this a new question; isPersonSubtype(subtype) -> a person's own message despite a subtype; isOnlyEmoji(text); parseMacro(text, isHelper) -> resolve | reopen | faq | null;
 //      shouldAutoClose(ticket, now) -> quiet for 5 days; looksNonEnglish(text);
 //      escapeMrkdwn(text) for Slack mrkdwn bodies.
 import type { TicketRow } from "../../types";
@@ -13,9 +13,17 @@ export type MessageLike = {
   thread_ts?: string;
 };
 
-// Spec section 3: a human, top-level message of at least 8 characters that is not only emoji or whitespace.
+// Subtypes Slack gives a person's own new message: a message with a file, and a thread reply sent "also to channel". Edits, joins,
+// deletions, bot_message and the rest are not a person writing something new.
+const PERSON_SUBTYPES = new Set(["file_share", "thread_broadcast"]);
+
+export function isPersonSubtype(subtype: string | undefined): boolean {
+  return subtype === undefined || PERSON_SUBTYPES.has(subtype);
+}
+
+// A human, top-level message of at least 8 characters that is not only emoji or whitespace.
 export function eligible(message: MessageLike): boolean {
-  if (message.subtype) return false; // edits, joins, bot_message and the like
+  if (!isPersonSubtype(message.subtype)) return false; // edits, joins, bot_message and the like
   if (message.bot_id || !message.user) return false;
   if (message.thread_ts && message.thread_ts !== message.ts) return false;
   const text = (message.text ?? "").trim();
@@ -53,7 +61,7 @@ export function parseMacro(text: string, isHelper: boolean): Macro | null {
 const DAY_MS = 24 * 60 * 60 * 1000;
 export const AUTO_CLOSE_IDLE_DAYS = 5;
 
-// Spec section 3: open for 5 days or more, the last thread message is 5 days or older, and not marked keep open.
+// Open for 5 days or more, the last thread message is 5 days or older, and not marked keep open.
 export function shouldAutoClose(
   ticket: Pick<TicketRow, "status" | "keepOpen" | "createdAt" | "lastMessageAt">,
   now: Date | number,
@@ -67,7 +75,7 @@ export function shouldAutoClose(
   return at - created >= idle && at - lastMessage >= idle;
 }
 
-// Spec section 3: a question that is clearly not English gets a "please write in English" placeholder.
+// A question that is clearly not English gets a "please write in English" placeholder.
 // Judged on letters only: if most letters are not basic Latin, it is not English.
 export function looksNonEnglish(text: string): boolean {
   const letters = [...text].filter((c) => /\p{L}/u.test(c));

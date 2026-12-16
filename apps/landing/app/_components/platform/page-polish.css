@@ -1,4 +1,4 @@
-/* Page-specific polish from the 1440px review of the participant pages (brief: .ulpi/design/participant-page-polish.md).
+/* Page-specific polish from the 1440px review of the participant pages (brief: .ulpi/design/platform-shell.md).
    Every rule reads the --pf-* tokens, so both themes and the colour-vision palettes follow. Nothing here animates. The selectors
    start with `html body .pf` so they sit above the flat-page rules in minimal.css without !important. */
 

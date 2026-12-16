@@ -80,6 +80,10 @@ describe("statusFigures", () => {
     const figures = statusFigures([p("draft"), p("logging"), p("submitted"), p("in_review"), p("second-pass"), p("approved"), p("rejected")]);
     expect(figures.map((figure) => [figure.key, figure.count])).toEqual([["draft", 2], ["review", 3], ["approved", 1]]);
   });
+  test("a ship parked after first review still counts as waiting for review", () => {
+    const figures = statusFigures([p("submitted"), p("fraud-review")]);
+    expect(figures.find((figure) => figure.key === "review")?.count).toBe(2);
+  });
   test("adds changes requested when a project needs changes", () => {
     expect(statusFigures([p("needs_changes")]).at(-1)).toEqual({ key: "changes", count: 1, label: "Changes requested" });
   });

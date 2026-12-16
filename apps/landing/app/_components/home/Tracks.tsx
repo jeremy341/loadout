@@ -57,11 +57,11 @@ export function Tracks() {
               Research Mode
             </b>
             <div className="m dsc">
-              Publish a reproducible report with a project for bonus Track XP. It is not a fifth track.
+              Publish a reproducible report with a project. It is not a fifth track. A Research bonus is planned and coming later.
             </div>
           </div>
           <span className="chip">
-            {"Bonus Track XP // report required"}
+            {"Research bonus // coming"}
           </span>
         </div>
       </div>

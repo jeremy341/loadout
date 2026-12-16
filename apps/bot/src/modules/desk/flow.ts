@@ -1,4 +1,4 @@
-// The help desk flow (spec sections 3 and 12): a new question, thread replies, macros, resolve and reopen,
+// The help desk flow: a new question, thread replies, macros, resolve and reopen,
 // the title prompt and auto-close. Pure rules are in rules.ts; Slack calls go through SlackWeb and site calls
 // through SiteClient, both injected so the flow can be driven by fakes. A new question is in intake.ts, the title
 // prompt in titles.ts, and resolve, reopen and auto-close in lifecycle.ts.

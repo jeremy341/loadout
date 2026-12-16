@@ -8,6 +8,7 @@ import { eligibilityRefusal } from "@/lib/platform/eligibility-gate";
 import { listJournal } from "@/lib/platform/journal-data";
 import { shipJournals } from "@/lib/platform/media-data";
 import { normalizeStatus } from "@/lib/platform/profile";
+import { NOT_SUBMITTABLE_STATUSES } from "@/lib/platform/project-status";
 import { fetchGithubReadme } from "@/lib/platform/readme-source";
 import { requireViewer } from "@/lib/platform/session";
 import { checkShip, firstTriggerBlocker, needsChangeNote } from "@/lib/platform/ship-gate";
@@ -16,9 +17,7 @@ import { uploadsEnabled } from "@/lib/platform/uploads";
 
 export const metadata: Metadata = { title: "Ship - LOADOUT" };
 
-const NOT_SUBMITTABLE = ["submitted", "in-review", "second-pass", "approved", "banned"];
-
-// Shipping a project, as a focus task (brief .ulpi/design/workbench-flows.md): a way back, the checklist, one primary action, then a
+// Shipping a project, as a focus task (brief .ulpi/design/focus-and-sign-in.md): a way back, the checklist, one primary action, then a
 // review step before anything is sent. The rules are the project page's own (checkShip); only where they are shown moved. Only the
 // owner can open it; any other id is a plain 404.
 export default async function ShipPage({ params }: { params: Promise<{ id: string }> }) {
@@ -47,7 +46,7 @@ export default async function ShipPage({ params }: { params: Promise<{ id: strin
         </svg>
         Back to {project.title}
       </Link>
-      <PageHeader title={!NOT_SUBMITTABLE.includes(status) ? "Submit for review" : "Ship status"} lead={project.title} />
+      <PageHeader title={!NOT_SUBMITTABLE_STATUSES.includes(status) ? "Submit for review" : "Ship status"} lead={project.title} />
       <ShipPanel
         projectId={project.id}
         projectTitle={project.title}

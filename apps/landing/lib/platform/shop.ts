@@ -1,7 +1,8 @@
 import { discountForHours, LEVEL_HOURS, levelForHours, sampleTrackHours, shownDiscount, TRACKS, type Track } from "./progress";
+import { ORE_PER_APPROVED_HOUR } from "./ledger";
 
 // The shop catalog and its rules. Every item here is a proposed item at a draft price (the working list in the Docs and on
-// the homepage, content/docs/prizes.md): nothing can be ordered yet. The rules follow plans/02 section 26: Ore prices are
+// the homepage, content/docs/prizes.md): nothing can be ordered yet. The rules follow plans/ROADMAP.md: Ore prices are
 // the same everywhere, each item names the tracks it relates to, the best related track's level discount applies and two
 // track discounts are never added. An item with no track is General: open to everyone, at the full price. A Field
 // Requisition needs a matching track, so General items cannot use one either.
@@ -21,7 +22,7 @@ export type ShopItem = {
   // Shows under "Recently added". Set it on new entries and clear it when they stop being news.
   isNew?: boolean;
   // A level needed in one track before the item can be bought. Only the oscilloscope and the RX 9060 XT have one, and both are
-  // proposals (plan 02 keeps the equipment gates open); the card and the item page show it.
+  // proposals (the equipment gates are not settled; see the shop in plans/ROADMAP.md); the card and the item page show it.
   need?: { track: Track; level: number };
   photo: string;
   width: number;
@@ -35,7 +36,8 @@ export type ShopItem = {
   credit?: { by: string; licence: string; url: string };
 };
 
-export const ORE_PER_HOUR = 10;
+// The one Ore rate lives in ledger.ts; this name is kept for the callers that read it here.
+export const ORE_PER_HOUR = ORE_PER_APPROVED_HOUR;
 export const APPLE_PRICE_FACTOR = 1.25;
 // Items taken out of the catalog. The seed switches their database rows off, which deleting the entry alone would not do.
 export const RETIRED_SHOP_IDS: readonly string[] = ["jetson-nano"];
@@ -53,12 +55,12 @@ const sprite = (name: string) => ({ photo: `/loadout/sprites/${name}.png`, width
 // A photo from Wikimedia Commons under an open licence; the item page credits the photographer.
 const commons = (file: string, by: string, licence: string) => ({ by, licence, url: `https://commons.wikimedia.org/wiki/File:${file}` });
 
-// The proposed catalog, grouped by kind: the working prizes from the Docs and the homepage, and more ideas that pass plan
-// 02's test of helping someone build, test, run or learn harder technical things. Pixl's, Arcade's and Stasis's lists, Flavortown's
-// categories and plan 02's departments were the starting points; food, fashion and general entertainment stay out. Prices
-// are drafts at the working rate of 10 Ore = $4.35, rounded to a tidy figure. Apple computers (MacBooks and Mac desktops,
+// The proposed catalog, grouped by kind: the working prizes from the Docs and the homepage, and more ideas that pass the
+// test of helping someone build, test, run or learn harder technical things. Pixl's, Arcade's and Stasis's lists, Flavortown's
+// categories and the departments in the internal shop plan (no longer in this repo) were the starting points; food, fashion and general entertainment stay out. Prices
+// are drafts, rounded to a tidy figure. Apple computers (MacBooks and Mac desktops,
 // not iPads or the developer membership) are priced at that figure times APPLE_PRICE_FACTOR; the factor is already in baseOre
-// (plan 02 section 26.2), so pricing code treats them like any other item. Photos come from Pixl's shop (the owner says the
+// so pricing code treats them like any other item. Photos come from Pixl's shop (the owner says the
 // reuse permission covers them, see docs/source-audit/ATTRIBUTION.md) or from Wikimedia Commons with a credit; tickets,
 // grants and anything without a photo yet use LOADOUT's own sprites. Limited items first.
 export const SHOP_ITEMS: readonly ShopItem[] = [
@@ -70,7 +72,7 @@ export const SHOP_ITEMS: readonly ShopItem[] = [
   { id: "cable-kit", name: "Cable and adapter kit", kind: "Bench and lab", blurb: "USB-C, HDMI and jumper cables and adapters, the ones every build ends up needing.", tracks: [], baseOre: 50, photo: "/loadout/shop/usb-c-cable.aa1489ff.webp", width: 476, height: 274, credit: commons("USB-C_cable_2017_A.jpg", "Fructibus", "CC0") },
   // Tools
   { id: "domain", name: "A domain for your project", kind: "Domains and hosting", blurb: "Register a domain so your tool or service has an address of its own.", tracks: ["Tools"], baseOre: 25, photo: "/loadout/shop/domain.8d536c5c.webp", width: 625, height: 625 },
-  { id: "api-credits", name: "$10 API credits", kind: "Software", blurb: "Credits for an AI or developer API to use in what you build. Stack as many as you need.", tracks: ["Tools", "Compute"], baseOre: 25, ...sprite("code") },
+  { id: "api-credits", name: "$10 API credits", kind: "Software", blurb: "Credits for an AI or developer API to use in what you build. You can order up to 10 at a time.", tracks: ["Tools", "Compute"], baseOre: 25, ...sprite("code") },
   { id: "mechanical-keyboard", name: "Hot-swap mechanical keyboard", kind: "Desk", blurb: "A compact keyboard you can re-switch and re-map to how you type.", tracks: ["Tools"], baseOre: 85, photo: "/loadout/shop/mechanical-keyboard.8e8af13b.webp", width: 677, height: 235 },
   { id: "ergonomic-mouse", name: "Ergonomic wireless mouse", kind: "Desk", blurb: "A comfortable mouse with programmable buttons for long sessions in an editor.", tracks: ["Tools"], baseOre: 230, photo: "/loadout/shop/ergonomic-mouse.4eaaaf05.webp", width: 800, height: 453 },
   { id: "usb-c-dock", name: "USB-C dock", kind: "Desk", blurb: "One cable for power, a screen and every device on your desk.", tracks: ["Tools"], baseOre: 95, photo: "/loadout/shop/usb-c-dock.f9aa4ca2.webp", width: 439, height: 321, credit: commons("ALMIGHTY_DOCK_C1.jpg", "しろうるり", "Public domain") },
@@ -85,12 +87,12 @@ export const SHOP_ITEMS: readonly ShopItem[] = [
   { id: "google-play", name: "Google Play developer registration", kind: "Software", blurb: "The one-time fee to publish apps on Google Play.", tracks: ["Tools"], baseOre: 60, photo: "/loadout/shop/google-play.974c1f0d.webp", width: 550, height: 550 },
   // Systems
   { id: "vps-year", name: "A year of a small VPS", kind: "Cloud", blurb: "A server of your own, always on, to host what you build.", tracks: ["Systems"], baseOre: 135, photo: "/loadout/shop/hosting-grant.4af66c3d.webp", width: 600, height: 575 },
-  { id: "hosting-grant", name: "$10 hosting grant", kind: "Cloud", blurb: "Toward hosting for something you built. Stack as many as you need.", tracks: ["Systems"], baseOre: 25, ...sprite("cloud") },
-  { id: "server-grant", name: "$25 dedicated server grant", kind: "Cloud", blurb: "Rent bare metal for kernels, virtual machines and benchmarks. Stack as many as you need.", tracks: ["Systems", "Compute"], baseOre: 60, ...sprite("storage"), isNew: true },
+  { id: "hosting-grant", name: "$10 hosting grant", kind: "Cloud", blurb: "Toward hosting for something you built. You can order up to 10 at a time.", tracks: ["Systems"], baseOre: 25, ...sprite("cloud") },
+  { id: "server-grant", name: "$25 dedicated server grant", kind: "Cloud", blurb: "Rent bare metal for kernels, virtual machines and benchmarks. You can order up to 10 at a time.", tracks: ["Systems", "Compute"], baseOre: 60, ...sprite("storage"), isNew: true },
   { id: "cloud-db-credits", name: "$25 cloud database and storage credits", kind: "Cloud", blurb: "Credits for a managed database and object storage.", tracks: ["Systems"], baseOre: 60, ...sprite("storage") },
   { id: "network-switch", name: "Managed switch and router for a homelab", kind: "Home server", blurb: "Split your network into parts, then learn what each part is doing.", tracks: ["Systems"], baseOre: 135, photo: "/loadout/shop/network-router.51b89b04.webp", width: 500, height: 472, credit: commons("Ubiquiti_edgerouter_x_router.jpg", "Kent Madsen", "CC BY 4.0") },
   { id: "nas", name: "2-bay NAS", kind: "Home server", blurb: "Network storage for backups and shared files. Drives not included.", tracks: ["Systems"], baseOre: 340, photo: "/loadout/shop/nas.b2edeea9.webp", width: 699, height: 682, credit: commons("Synology_Disk_Station_DS223J_-_NAS-Server.jpg", "DYVER", "CC BY-SA 4.0") },
-  { id: "hdd-grant", name: "$50 hard drive grant", kind: "Storage", blurb: "Toward drives for a NAS or home server. Stack as many as you need.", tracks: ["Systems"], baseOre: 115, ...sprite("storage"), isNew: true },
+  { id: "hdd-grant", name: "$50 hard drive grant", kind: "Storage", blurb: "Toward drives for a NAS or home server. You can order up to 10 at a time.", tracks: ["Systems"], baseOre: 115, ...sprite("storage"), isNew: true },
   { id: "kvm-over-ip", name: "KVM over IP", kind: "Home server", blurb: "Control a headless server from the BIOS up, from another room.", tracks: ["Systems"], baseOre: 235, ...sprite("terminal"), isNew: true },
   { id: "used-mini-pc", name: "Used 1-litre mini PC", kind: "Home server", blurb: "A small used office PC to run Proxmox, containers or a cluster node.", tracks: ["Systems", "Compute"], baseOre: 460, photo: "/loadout/shop/mini-pc.37d1c4e9.webp", width: 800, height: 438, credit: commons("Dell_OptiPlex_3060_Micro_(1).jpg", "Cjp24", "CC BY-SA 4.0"), isNew: true },
   { id: "mac-mini", name: "Mac mini", kind: "Home server", blurb: "A small, quiet Mac to run builds, servers and test devices.", tracks: ["Systems", "Compute"], baseOre: 2585, photo: "/loadout/shop/mac-mini.cb87c7aa.webp", width: 529, height: 210 },
@@ -98,17 +100,17 @@ export const SHOP_ITEMS: readonly ShopItem[] = [
   { id: "raspberry-pi-5", name: "Raspberry Pi 5, 8GB", kind: "Boards", blurb: "A small Linux computer for servers, robots and anything that needs to stay on.", tracks: ["Hardware", "Systems"], baseOre: 490, photo: "/loadout/shop/raspberry-pi-5.3ef17562.webp", width: 495, height: 386 },
   { id: "pi-zero-2-w", name: "Raspberry Pi Zero 2 W", kind: "Boards", blurb: "A fingernail-sized Linux computer for small always-on projects.", tracks: ["Hardware", "Systems"], baseOre: 35, photo: "/loadout/shop/pi-zero-2-w.e3342cf0.webp", width: 486, height: 282, credit: commons("Raspberry_Pi_Zero_2_W.jpg", "Laserlicht", "CC BY-SA 4.0") },
   // Compute
-  { id: "gpu-cloud-credits", name: "$50 of GPU cloud credits", kind: "Cloud", blurb: "Rent a real GPU for a training run or a render. Stack as many as you need.", tracks: ["Compute"], baseOre: 115, photo: "/loadout/shop/gpu-grant.6329de62.webp", width: 675, height: 450 },
-  { id: "cpu-cloud-credits", name: "$25 CPU cloud credits", kind: "Cloud", blurb: "Compute time for builds, simulations and batch jobs. Stack as many as you need.", tracks: ["Compute"], baseOre: 60, photo: "/loadout/shop/cpu-grant.f9fb6cc0.webp", width: 600, height: 600 },
-  { id: "pc-upgrade-grant", name: "$50 PC upgrade grant", kind: "Upgrades", blurb: "Toward RAM, an SSD or a CPU for the machine you build on. Stack as many as you need.", tracks: ["Compute", "Systems"], baseOre: 115, photo: "/loadout/shop/ram-grant.5fd6af2a.webp", width: 600, height: 450 },
+  { id: "gpu-cloud-credits", name: "$50 of GPU cloud credits", kind: "Cloud", blurb: "Rent a real GPU for a training run or a render. You can order up to 10 at a time.", tracks: ["Compute"], baseOre: 115, photo: "/loadout/shop/gpu-grant.6329de62.webp", width: 675, height: 450 },
+  { id: "cpu-cloud-credits", name: "$25 CPU cloud credits", kind: "Cloud", blurb: "Compute time for builds, simulations and batch jobs. You can order up to 10 at a time.", tracks: ["Compute"], baseOre: 60, photo: "/loadout/shop/cpu-grant.f9fb6cc0.webp", width: 600, height: 600 },
+  { id: "pc-upgrade-grant", name: "$50 PC upgrade grant", kind: "Upgrades", blurb: "Toward RAM, an SSD or a CPU for the machine you build on. You can order up to 10 at a time.", tracks: ["Compute", "Systems"], baseOre: 115, photo: "/loadout/shop/ram-grant.5fd6af2a.webp", width: 600, height: 450 },
   { id: "fpga-starter-board", name: "FPGA starter board", kind: "Boards", blurb: "Describe a circuit in code and watch it run as real logic.", tracks: ["Hardware", "Compute"], baseOre: 60, photo: "/loadout/shop/fpga-starter-board.33a5f6df.webp", width: 800, height: 259, credit: commons("Sipeed_Tang_Nano_9K_FPGA.jpg", "Popolon", "CC0") },
   { id: "jetson-orin-nano", name: "NVIDIA Jetson Orin Nano Super developer kit", kind: "Boards", blurb: "A small board for running local models and robot vision on a real GPU.", tracks: ["Compute", "Hardware"], baseOre: 915, ...sprite("cpu"), isNew: true },
   { id: "rx-9060", name: "AMD Radeon RX 9060 XT graphics card", kind: "Upgrades", blurb: "A modern graphics card for training models, rendering and testing games at home.", tracks: ["Compute"], baseOre: 805, need: { track: "Compute", level: 8 }, photo: "/loadout/shop/rx-9060.0852d55e.webp", width: 285, height: 172 },
   { id: "framework-12", name: "Framework 12 laptop, prebuilt", kind: "Laptops", blurb: "A compact convertible laptop you can open, repair and upgrade.", tracks: ["Tools", "Systems", "Compute"], baseOre: 1605, photo: "/loadout/shop/framework-12.2b1fc3d1.webp", width: 737, height: 634 },
   { id: "framework-16", name: "Framework 16 laptop, prebuilt", kind: "Laptops", blurb: "A laptop you can open, repair and upgrade, for serious developer work.", tracks: ["Tools", "Systems", "Compute"], baseOre: 4230, photo: "/loadout/shop/framework-16.97b12534.webp", width: 601, height: 503 },
-  { id: "laptop-grant", name: "$50 PC laptop grant", kind: "Laptops", blurb: "Toward any non-Apple laptop, new or refurbished. Stack as many as you need.", tracks: ["Tools", "Systems", "Compute"], baseOre: 115, ...sprite("laptop") },
+  { id: "laptop-grant", name: "$50 PC laptop grant", kind: "Laptops", blurb: "Toward any non-Apple laptop, new or refurbished. You can order up to 10 at a time.", tracks: ["Tools", "Systems", "Compute"], baseOre: 115, ...sprite("laptop") },
   { id: "thinkpad-refurb", name: "$350 refurbished ThinkPad grant", kind: "Laptops", blurb: "Toward a refurbished ThinkPad T14 class laptop with 16 GB of memory.", tracks: ["Tools", "Systems", "Compute"], baseOre: 805, photo: "/loadout/shop/thinkpad.e24b921f.webp", width: 800, height: 601, credit: commons("ThinkPad_T14.jpg", "Edvard10", "CC0"), isNew: true },
-  { id: "mac-grant", name: "$50 Mac grant", kind: "Laptops", blurb: "Toward any Mac. Apple computers cost more Ore, so this grant does too. Stack as many as you need.", tracks: ["Tools", "Systems", "Compute"], baseOre: 145, ...sprite("laptop"), isNew: true },
+  { id: "mac-grant", name: "$50 Mac grant", kind: "Laptops", blurb: "Toward any Mac. Apple computers cost more Ore, so this grant does too. You can order up to 10 at a time.", tracks: ["Tools", "Systems", "Compute"], baseOre: 145, ...sprite("laptop"), isNew: true },
   { id: "macbook-neo", name: "MacBook Neo", kind: "Laptops", blurb: "The smallest MacBook, for building and testing on macOS.", tracks: ["Tools", "Systems", "Compute"], baseOre: 2010, photo: "/loadout/shop/macbook-neo.04d44cbc.webp", width: 800, height: 602, credit: commons("MacBook_Neo_in_Citrus.jpg", "Padgriffin", "CC BY 4.0"), isNew: true },
   // Hardware: boards and modules
   { id: "pico-w", name: "Raspberry Pi Pico W", kind: "Boards", blurb: "A tiny, cheap microcontroller with Wi-Fi. Good for a first sensor or a sixth one.", tracks: ["Hardware"], baseOre: 15, photo: "/loadout/shop/pico-w.d04e511d.webp", width: 427, height: 266, credit: commons("RPI_PICO_W_1.jpg", "SparkFun Electronics", "CC BY 2.0") },
@@ -143,9 +145,9 @@ export const SHOP_ITEMS: readonly ShopItem[] = [
   { id: "rtl-sdr", name: "RTL-SDR radio", kind: "Bench and lab", blurb: "A USB radio receiver for satellites, aircraft and anything else in the air.", tracks: ["Hardware"], baseOre: 95, photo: "/loadout/shop/rtl-sdr.d3f19a14.webp", width: 695, height: 165, credit: commons("Rtl-sdr.jpg", "Joeceads", "CC BY-SA 4.0") },
   { id: "oscilloscope", name: "Digital oscilloscope", kind: "Bench and lab", blurb: "Four channels to measure signals as they change. A serious step up for hardware debugging.", tracks: ["Hardware"], baseOre: 975, need: { track: "Hardware", level: 8 }, photo: "/loadout/shop/oscilloscope.2997558f.webp", width: 800, height: 507, credit: commons("RIGOL_DS1054Z_Digital_Storage_Oscilloscope.jpg", "Draconichiaro", "CC BY-SA 4.0") },
   // Hardware: fabrication
-  { id: "pcb-grant", name: "$10 PCB fabrication grant", kind: "Fabrication", blurb: "Have a board you designed made and posted to you. Stack as many as you need.", tracks: ["Hardware"], baseOre: 25, ...sprite("board") },
-  { id: "pcba-grant", name: "$25 PCB assembly grant", kind: "Fabrication", blurb: "Have the surface-mount parts on your board soldered by the fab. Stack as many as you need.", tracks: ["Hardware"], baseOre: 60, ...sprite("board"), isNew: true },
-  { id: "parts-grant", name: "$10 electronics parts grant", kind: "Fabrication", blurb: "Chips, connectors and passives for a design of your own. Stack as many as you need.", tracks: ["Hardware"], baseOre: 25, ...sprite("equipment-box"), isNew: true },
+  { id: "pcb-grant", name: "$10 PCB fabrication grant", kind: "Fabrication", blurb: "Have a board you designed made and posted to you. You can order up to 10 at a time.", tracks: ["Hardware"], baseOre: 25, ...sprite("board") },
+  { id: "pcba-grant", name: "$25 PCB assembly grant", kind: "Fabrication", blurb: "Have the surface-mount parts on your board soldered by the fab. You can order up to 10 at a time.", tracks: ["Hardware"], baseOre: 60, ...sprite("board"), isNew: true },
+  { id: "parts-grant", name: "$10 electronics parts grant", kind: "Fabrication", blurb: "Chips, connectors and passives for a design of your own. You can order up to 10 at a time.", tracks: ["Hardware"], baseOre: 25, ...sprite("equipment-box"), isNew: true },
   { id: "filament", name: "1 kg of 3D printer filament", kind: "Fabrication", blurb: "A spool of PLA for enclosures, brackets and test parts.", tracks: ["Hardware"], baseOre: 50, photo: "/loadout/shop/filament.78d80551.webp", width: 331, height: 369, credit: commons("ABS_filament_spool.jpg", "Tatár Lehel", "CC BY-SA 3.0") },
   { id: "ender-3-v3", name: "Creality Ender 3 V3 printer", kind: "Fabrication", blurb: "A fast, affordable printer to start making your own parts.", tracks: ["Hardware"], baseOre: 440, photo: "/loadout/shop/ender-3-v3.d19d8be9.webp", width: 377, height: 432 },
   { id: "bambu-a1-mini", name: "Bambu Lab A1 Mini 3D printer", kind: "Fabrication", blurb: "A compact printer for enclosures, brackets and test parts.", tracks: ["Hardware"], baseOre: 615, photo: "/loadout/shop/bambu-a1-mini.65f7dc38.webp", width: 594, height: 730 },

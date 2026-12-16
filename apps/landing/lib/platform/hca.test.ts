@@ -15,6 +15,9 @@ import {
   signInErrorPath,
   SIGN_IN_ERROR_MESSAGES,
   hcaScopes,
+  hcaAddressOn,
+  HCA_ADDRESS_SCOPE,
+  parseShipTo,
 } from "./hca";
 
 describe("hcaConfig", () => {
@@ -198,6 +201,40 @@ describe("parseIdentity", () => {
     expect(odd).not.toHaveProperty("birthday");
     expect(odd?.displayName).toContain("Builder");
   });
+  test("has no address unless Hack Club Auth sent one", () => {
+    const identity = parseIdentity({ identity: { id: "ident!abc123", first_name: "Sam" } });
+    expect(identity?.shipTo).toBeNull();
+  });
+  test("keeps the primary address and never the phone number", () => {
+    const identity = parseIdentity({
+      identity: {
+        id: "ident!abc123",
+        first_name: "Sam",
+        last_name: "Lee",
+        addresses: [
+          { primary: false, first_name: "Old", last_name: "Place", line_1: "1 Old Road", city: "Leeds", country: "GB" },
+          { primary: true, line_1: "2 New Street", line_2: "Flat 3", city: "York", state: "North Yorkshire", postal_code: "YO1 7HH", country: "GB", phone_number: "+44 1234" },
+        ],
+      },
+    });
+    expect(identity?.shipTo).toEqual({ name: "Sam Lee", line1: "2 New Street", line2: "Flat 3", city: "York", region: "North Yorkshire", postcode: "YO1 7HH", country: "GB" });
+    expect(JSON.stringify(identity?.shipTo)).not.toContain("1234");
+  });
+});
+
+describe("parseShipTo", () => {
+  test("takes the first address when none is marked primary, and the address's own name when it has one", () => {
+    expect(parseShipTo([{ first_name: "Ada", line_1: "9 Lane", city: "Oslo", country: "NO" }], "Fallback")).toMatchObject({ name: "Ada", line1: "9 Lane", line2: null, region: null, postcode: null });
+    expect(parseShipTo([{ line_1: "9 Lane", city: "Oslo", country: "NO" }], "Fallback")?.name).toBe("Fallback");
+  });
+  test("refuses an address without a street, town or country, and anything that is not a list", () => {
+    expect(parseShipTo([{ line_1: "9 Lane", city: "Oslo" }])).toBeNull();
+    expect(parseShipTo([{ city: "Oslo", country: "NO" }])).toBeNull();
+    expect(parseShipTo([{ line_1: 7, city: "Oslo", country: "NO" }])).toBeNull();
+    expect(parseShipTo([])).toBeNull();
+    expect(parseShipTo({ line_1: "9 Lane", city: "Oslo", country: "NO" })).toBeNull();
+    expect(parseShipTo(null)).toBeNull();
+  });
 });
 
 describe("decideBinding", () => {
@@ -242,5 +279,13 @@ describe("hcaScopes", () => {
   });
   test("falls back to the default when openid is missing", () => {
     expect(hcaScopes(processEnv({ HCA_SCOPES: "profile slack_id" }))).toBe("openid profile slack_id verification_status");
+  });
+  test("asks for the address only when LOADOUT_HCA_ADDRESS is on, because HCA refuses a scope the app page has not ticked", () => {
+    expect(hcaAddressOn(processEnv({}))).toBe(false);
+    expect(hcaAddressOn(processEnv({ LOADOUT_HCA_ADDRESS: "yes" }))).toBe(false);
+    expect(hcaAddressOn(processEnv({ LOADOUT_HCA_ADDRESS: " ON " }))).toBe(true);
+    expect(hcaScopes(processEnv({ LOADOUT_HCA_ADDRESS: "off" }))).not.toContain(HCA_ADDRESS_SCOPE);
+    expect(hcaScopes(processEnv({ LOADOUT_HCA_ADDRESS: "on" }))).toBe(`openid profile slack_id verification_status ${HCA_ADDRESS_SCOPE}`);
+    expect(hcaScopes(processEnv({ LOADOUT_HCA_ADDRESS: "on", HCA_SCOPES: "openid address" }))).toBe("openid address");
   });
 });

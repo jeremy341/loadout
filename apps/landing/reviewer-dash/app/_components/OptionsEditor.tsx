@@ -44,19 +44,19 @@ export function OptionsEditor({
         <Muted className="text-sm">No options yet. Add a group like Color, Storage or RAM.</Muted>
       )}
       {rows.map((r, i) => (
-        <div key={i} className="flex items-center gap-2">
+        <div key={i} className="flex flex-wrap items-center gap-2">
           <Input
             placeholder="Group (e.g. Color)"
             value={r.name}
             onChange={(e) => update(i, { name: e.target.value })}
             maxLength={40}
-            className="w-40 shrink-0"
+            className="w-40 max-w-full shrink-0"
           />
           <Input
             placeholder="Choices, comma-separated (e.g. 256GB, 512GB, 1TB)"
             value={r.choices}
             onChange={(e) => update(i, { choices: e.target.value })}
-            className="flex-1"
+            className="min-w-[12rem] flex-1"
           />
           <Button
             type="button"

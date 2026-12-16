@@ -29,7 +29,24 @@ test("the model call uses the advise lane and the default model", async () => {
   ] }] } });
   createAdvisorModule({
     docs, filter: createFakeFilter(), siteBaseUrl: "https://site.test", catalog,
-  }).register(app, { stats: { commandsRun: 0 }, log: { warn() {} }, ai, config: { siteBaseUrl: "https://site.test", trackAdvisorEnabled: true } } as never);
+  }).register(app, { stats: { commandsRun: 0 }, log: { warn() {} }, ai, now: () => new Date(), config: { siteBaseUrl: "https://site.test", trackAdvisorEnabled: true } } as never);
   await handler?.({ ack: async () => undefined, command: { text: "I am building a CLI that parses CI logs", user_id: "U1", channel_id: "C1" }, respond: async () => undefined });
   expect(ai.calls.map((call) => [call.lane, call.model])).toEqual([["advise", undefined]]);
+});
+
+test("the eleventh /loadout-advise in a minute is refused before any model call", async () => {
+  let handler: ((args: Record<string, unknown>) => Promise<void>) | undefined;
+  const app = { command: (_name: string, fn: typeof handler) => { handler = fn; } } as never;
+  const catalog = { list: () => [], add: () => undefined } as never;
+  const ai = createFakeModelGate({ reply: "Tools." });
+  createAdvisorModule({ docs: createFakeDocs(), filter: createFakeFilter(), siteBaseUrl: "https://site.test", catalog })
+    .register(app, { stats: { commandsRun: 0 }, log: { warn() {} }, ai, now: () => new Date(), config: { siteBaseUrl: "https://site.test", trackAdvisorEnabled: true } } as never);
+  const sent: string[] = [];
+  const ask = () => handler?.({ ack: async () => undefined, command: { text: "a CLI", user_id: "U1", channel_id: "C1" }, respond: async (m: { text: string }) => { sent.push(m.text); } });
+  for (let i = 0; i < 10; i += 1) await ask();
+  const callsBefore = ai.calls.length;
+  sent.length = 0;
+  await ask();
+  expect(sent).toEqual(["Too many commands in a minute. Wait a moment and try again."]);
+  expect(ai.calls.length).toBe(callsBefore);
 });

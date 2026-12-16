@@ -12,6 +12,7 @@ import { Checkbox, Field, Input, Textarea } from "@/components/ui/Field";
 import { InlineError } from "@/components/ui/InlineError";
 import { Panel } from "@/components/ui/Panel";
 import type { FormState } from "@/lib/platform/actions";
+import { STATUS } from "@/lib/platform/project-status";
 import { shipChecksLeft, shipChecksLine } from "@/lib/platform/project-tabs";
 import { checkChangeNote } from "@/lib/platform/review-rules";
 import { AI_DESCRIPTION_MAX, AI_USE_CATEGORIES, CAPABILITY_STATEMENT_MAX, type AiUseCategory } from "@/lib/platform/project-record";
@@ -426,10 +427,10 @@ export function ShipPanel({
       </div>
     );
   }
-  if (status === "in-review" || status === "second-pass") {
+  if (status === "in-review" || status === "fraud-review" || status === "second-pass") {
     return (
       <Panel title="Review status" tone="accent" className="pf-ship-panel pf-ship-status" bodyClassName="pf-ship-panel-body">
-        <p className="pf-ship-state" data-ship={status}>{status === "second-pass" ? "Second pass: a reviewer is checking it." : "A reviewer is looking at your ship. It can't change until they decide."}</p>
+        <p className="pf-ship-state" data-ship={status}>{status === "second-pass" ? "Second pass: a reviewer is checking it." : status === "fraud-review" ? `${STATUS["fraud-review"].line} It can't change until they decide.` : "A reviewer is looking at your ship. It can't change until they decide."}</p>
       </Panel>
     );
   }

@@ -1,4 +1,4 @@
-/* The Loadout sheet of the owner's project page (.ulpi/design/project-page-loadout.md). The signature is the slot: solid in the track
+/* The Loadout sheet of the owner's project page (.ulpi/design/projects.md). The signature is the slot: solid in the track
    colour when packed, dashed when free or missing, hatched while it waits (the hatch of pending hours in the sidebar core box). The
    three compartments are flat tints on one sheet, never sheets of their own. The meter and the level rows reuse project-page.css. */
 .pf .pf-ld { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-3); min-width: 0; padding: var(--pf-space-4) var(--pf-space-5) var(--pf-space-5); }

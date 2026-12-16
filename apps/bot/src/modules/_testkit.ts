@@ -21,6 +21,7 @@ export function fakeConfig(overrides: Partial<Config> = {}): Config {
     slackSigningSecret: "secret",
     siteBaseUrl: "https://site.test",
     serviceKey: "k".repeat(32),
+    fakeSite: false,
     helpChannelId: HELP_CHANNEL,
     adminSlackIds: [ADMIN_ID],
     orphanBotId: "",

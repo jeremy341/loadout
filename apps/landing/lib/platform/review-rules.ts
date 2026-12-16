@@ -1,5 +1,5 @@
-// Review rules as pure logic (plans/proposals/review-rules.md). No database, no UI, no clock: every function takes what it needs.
-// The reviewer desk and the real verdict writes call these, then write the result. Sources: Plan 01 section 6 and 8, Plan 02
+// Review rules as pure logic (plans/ROADMAP.md). No database, no UI, no clock: every function takes what it needs.
+// The reviewer desk and the real verdict writes call these, then write the result. Sources: plans/ROADMAP.md, and the owner's decisions recorded beside each rule,
 // (10 Ore per approved hour), and Pixl's internal dashboard where the spec says "Pixl, adopted".
 // The reviewer site's own status and desk rules stay in review.ts; this file adds the money, time and permission rules.
 import { TECHNICAL_FEATURES_MIN } from "@/reviewer-dash/lib/auditNote";
@@ -26,12 +26,12 @@ export function creditFor({ approvedMinutes, ratePerHourOre = ORE_PER_HOUR }: { 
 }
 
 // Track XP for approved minutes: 10 per approved hour on the same 0.1 hour rounding, rounded down, all to the project one
-// track (Plan 02). Not spendable.
+// track (plans/ROADMAP.md). Not spendable.
 export function trackXpFor(approvedMinutes: number): number {
   return Math.floor((tenthsOfHour(approvedMinutes) * TRACK_XP_PER_HOUR) / 10);
 }
 
-// ---- Per-journal decisions (Plan 01 section 6.4) ----
+// ---- Per-journal decisions ----
 
 export type JournalActionKind = "approve-all" | "partial" | "clarify" | "reject";
 export type JournalDecision = { action: JournalActionKind; keptMinutes: number; resolved: boolean };
@@ -138,7 +138,7 @@ function claimedOf(journals: readonly JournalForVerdict[]): number {
 //
 // An update ship (a project approved before: `priorApprovedMinutes` above zero) is approved only for NEW kept minutes. The kept
 // total counts the already-approved entries too, so the check is kept minus what was approved before, and it must reach
-// UPDATE_MIN_MINUTES (2.5 hours, the same minimum the ship gate asks of the builder). Otherwise the approval is refused and
+// UPDATE_MIN_MINUTES (5 hours, the same minimum the ship gate asks of the builder). Otherwise the approval is refused and
 // the reviewer is pointed to "needs changes", so an approval never pays nothing.
 export function verdictEffect(verdict: Verdict, journals: readonly JournalForVerdict[], opts: { stage: ReviewStage; held?: boolean; priorApprovedMinutes?: number }): Checked<VerdictEffect> {
   if (opts.held) return { ok: false, message: "This ship is on hold. Release the hold before giving a verdict." };
@@ -154,7 +154,7 @@ export function verdictEffect(verdict: Verdict, journals: readonly JournalForVer
       if (prior > 0) {
         const added = updateMinimumMet({ priorApprovedMinutes: prior, totalMinutes: kept });
         if (!added.met) {
-          return { ok: false, message: `This is an update to an approved project, and it needs at least 2.5 new approved hours. These decisions keep ${added.newMinutes} new minutes. Choose "needs changes" instead of approving.` };
+          return { ok: false, message: `This is an update to an approved project, and it needs at least ${UPDATE_MIN_HOURS} new approved hours. These decisions keep ${added.newMinutes} new minutes. Choose "needs changes" instead of approving.` };
         }
       }
       const second = opts.stage === "second-pass";
@@ -284,10 +284,12 @@ export function checkChangeNote(raw: unknown): Checked<string> {
   return { ok: true, value: note };
 }
 
-// An update ship (a repeat ship of an approved project) must add at least 2.5 new approved hours. Owner decision, 16 Nov 2026
-// ("reship needs 2.5h minimum"). Pixl has no such rule; LOADOUT adds it. A resubmit after needs changes keeps Pixl's rule and
-// has no hour minimum. The new minutes are the total claimed minutes minus the minutes already approved.
-export const UPDATE_MIN_MINUTES = 150;
+// An update ship (a repeat ship of an approved project) must add at least 5 new approved hours. Owner decision, 14 Dec 2026
+// (raised from the 2.5 hours set on 16 Nov 2026, to match the public Docs). Pixl has no such rule; LOADOUT adds it. A resubmit
+// after needs changes keeps Pixl's rule and has no hour minimum. The new minutes are the total claimed minutes minus the minutes
+// already approved. Every message about the minimum reads UPDATE_MIN_HOURS, so the number is written in one place.
+export const UPDATE_MIN_MINUTES = 300;
+export const UPDATE_MIN_HOURS = UPDATE_MIN_MINUTES / 60;
 export function updateMinimumMet({ priorApprovedMinutes, totalMinutes }: { priorApprovedMinutes: number; totalMinutes: number }): { met: boolean; newMinutes: number; missingMinutes: number } {
   const newMinutes = Math.max(0, wholeMinutes(totalMinutes) - wholeMinutes(priorApprovedMinutes));
   return { met: newMinutes >= UPDATE_MIN_MINUTES, newMinutes, missingMinutes: Math.max(0, UPDATE_MIN_MINUTES - newMinutes) };
@@ -394,7 +396,7 @@ export function assignmentReminderDue({ reshippedAt, reminderSentAt, now }: { re
 
 // ---- Fraud triage (retired) ----
 
-// The human fraud triage and its second-pass gate are gone (plans/proposals/platform-parity-pixl.md, step 2.3). Robert's score is
+// The human fraud triage and its second-pass gate are gone (plans/ROADMAP.md). Robert's score is
 // the fraud signal, and it decides whether a parked ship moves on (robert-outcome.ts). FraudTriage is kept only because
 // review-decisions.ts still imports it, and canGiveSecondPassVerdict only because that file still calls it. Both come out with
 // review-decisions.ts's triage gate.
@@ -405,7 +407,7 @@ export function canGiveSecondPassVerdict(_triage: { triage: FraudTriage | null |
   return { ok: true, value: true };
 }
 
-// ---- Reviewer pay (owner decision, 22 Nov 2026; plans/proposals/platform-parity-pixl.md, step 2.7) ----
+// ---- Reviewer pay (owner decision, 22 Nov 2026; plans/ROADMAP.md) ----
 
 // Every verdict a reviewer gives writes one ReviewPayout row: 2 Ore for an approval or a confirmed ban, 1 Ore for needs changes. A
 // first-pass approval's row stays pending until the final verdict settles it, and nothing is cut: an overturned first pass keeps its
@@ -416,7 +418,7 @@ export function reviewPayoutFor(kind: ReviewPayoutKind): ReviewPayoutRow {
   return { kind, amountOre: kind === "needs-changes" ? 1 : 2, status: "pending" };
 }
 
-// ---- Unship (plans/proposals/platform-parity-pixl.md, step 2.6) ----
+// ---- Unship (plans/ROADMAP.md) ----
 
 // The ship states an owner may unship, back to a draft. Approved ships, and ships still in review (parked for the fraud score, or
 // in the second pass). Clawback only ever takes back Ore the ship earned as confirmed credit; a pending first-pass amount is simply
@@ -484,7 +486,7 @@ export function goesToSecondPass(firstPassVerdict: "approve" | "needs_changes" |
   return firstPassVerdict === "approve";
 }
 
-// The equip gate: the equipping project needs 25 approved hours (Plan 02). Decided by the lead, 16 Nov 2026: the gate is a
+// The equip gate: the equipping project needs 25 approved hours (plans/ROADMAP.md, Toolbelt). Decided by the lead, 16 Nov 2026: the gate is a
 // count of approved hours, so it fires whenever they reach 25 on any ship, including an update ship.
 export const EQUIP_GATE_MINUTES = 25 * 60;
 export function equipGateMet(totalApprovedMinutes: number): boolean {

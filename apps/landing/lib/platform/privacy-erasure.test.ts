@@ -97,7 +97,7 @@ const initialState = (): State => ({
   erasureRequest: [{ id: "request-1", personId: "person-1", status: "requested", requestedAt, scheduledFor: NOW, completedAt: null }],
   session: [{ id: "session-1", personId: "person-1", tokenHash: "session-hash" }],
   apiKey: [{ id: "key-1", personId: "person-1", hash: "key-hash" }],
-  hackatimeLink: [{ personId: "person-1", hackatimeUserId: "hackatime-1" }],
+  hackatimeLink: [{ personId: "person-1", hackatimeUserId: "hackatime-1", accessTokenEncrypted: "enc-access", refreshTokenEncrypted: "enc-refresh" }],
   hackatimeOAuthAttempt: [{ id: "attempt-1", personId: "person-1" }, { id: "attempt-2", personId: "person-2" }],
   project: [{
     id: "project-1", ownerId: "person-1", title: "private project",
@@ -138,7 +138,7 @@ const initialState = (): State => ({
   ticket: [{ id: "ticket-1", channelId: "C0123456789", messageTs: "1712345.000", authorSlackId: "U0123456789", authorPersonId: "person-1", title: "private title", text: "private ticket", status: "open", claimedBy: null, closedBy: null }],
   ticketMessage: [{ id: "message-1", ticketId: "ticket-1", slackTs: "1712346.000", authorKind: "person", authorSlackId: "U0123456789", text: "private message" }],
   ledgerEntry: [{ id: "ledger-1", personId: "person-1", amountOre: 45, status: "confirmed", kind: "credit", reason: "private reason", projectId: "project-1" }],
-  shopOrder: [{ id: "order-1", personId: "person-1", number: "ORD-1", region: "private region", trackingNumber: "private tracking", carrier: "private carrier", supplier: "private supplier", shippedById: "person-1" }],
+  shopOrder: [{ id: "order-1", personId: "person-1", number: "ORD-1", region: "private region", shipTo: "sealed address", trackingNumber: "private tracking", carrier: "private carrier", supplier: "private supplier", shippedById: "person-1" }],
   rateLimitHit: [
     { key: "export:person-1:day", windowStart: NOW, count: 1 },
     { key: "api-key:key-1:minute", windowStart: NOW, count: 2 },
@@ -163,7 +163,7 @@ describe("completeErasureRequest", () => {
   test("completes once and makes a rerun a no-op", async () => {
     const fake = fakeClient(initialState());
     const removed: string[] = [];
-    const deps = { client: fake.client, removeMedia: async (path: string) => { removed.push(path); } };
+    const deps = { client: fake.client, removeMedia: async (path: string) => { removed.push(path); }, revokeHackatime: async () => {} };
 
     expect(await completeErasureRequest({ requestId: "request-1", now: NOW, graceDays: 14 }, deps)).toBe(true);
     expect(await completeErasureRequest({ requestId: "request-1", now: NOW, graceDays: 14 }, deps)).toBe(false);
@@ -218,7 +218,7 @@ describe("completeErasureRequest", () => {
     expect(fake.state.ledgerEntry).toHaveLength(1);
     expect(fake.state.ledgerEntry[0]).toMatchObject({ personId: "person-1", amountOre: 45, status: "confirmed", reason: "Account erased", projectId: null });
     expect(fake.state.shopOrder).toHaveLength(1);
-    expect(fake.state.shopOrder[0]).toMatchObject({ personId: "person-1", number: "ORD-1", region: null, trackingNumber: null, carrier: null, supplier: null, shippedById: null });
+    expect(fake.state.shopOrder[0]).toMatchObject({ personId: "person-1", number: "ORD-1", region: null, shipTo: null, trackingNumber: null, carrier: null, supplier: null, shippedById: null });
     expect(fake.state.customOrder).toEqual([{
       id: "custom-order-1", personId: "person-1", itemName: null, supplierUrl: null, specifications: null,
       technicalUse: null, projectUrl: null, country: null, status: "accepted",
@@ -267,5 +267,56 @@ describe("completeErasureRequest", () => {
     })).toBe(false);
     expect(fake.state.erasureRequest[0].status).toBe("requested");
     expect(fake.state.person[0].email).toBe("builder@example.test");
+  });
+});
+
+describe("Hackatime grant on erasure", () => {
+  test("the stored tokens are deleted and handed to the upstream revoke once the erasure has committed", async () => {
+    const fake = fakeClient(initialState());
+    const revoked: unknown[] = [];
+    expect(await completeErasureRequest({ requestId: "request-1", now: NOW, graceDays: 14 }, {
+      client: fake.client,
+      removeMedia: async () => {},
+      revokeHackatime: async (tokens) => {
+        expect(fake.state.erasureRequest[0].status).toBe("done");
+        revoked.push(tokens);
+      },
+    })).toBe(true);
+    expect(fake.state.hackatimeLink).toEqual([]);
+    expect(revoked).toEqual([{ accessTokenEncrypted: "enc-access", refreshTokenEncrypted: "enc-refresh" }]);
+  });
+
+  test("nothing is revoked when the erasure does not commit", async () => {
+    const fake = fakeClient(initialState());
+    const revoked: unknown[] = [];
+    await expect(completeErasureRequest({ requestId: "request-1", now: NOW, graceDays: 14 }, {
+      client: fake.client,
+      removeMedia: async () => { throw new Error("storage unavailable"); },
+      revokeHackatime: async (tokens) => { revoked.push(tokens); },
+    })).rejects.toThrow("storage unavailable");
+    expect(revoked).toEqual([]);
+    expect(fake.state.hackatimeLink).toHaveLength(1);
+  });
+
+  test("a failed upstream revoke does not undo the erasure", async () => {
+    const fake = fakeClient(initialState());
+    expect(await completeErasureRequest({ requestId: "request-1", now: NOW, graceDays: 14 }, {
+      client: fake.client,
+      removeMedia: async () => {},
+      revokeHackatime: async () => { throw new Error("provider down"); },
+    })).toBe(true);
+    expect(fake.state.erasureRequest[0].status).toBe("done");
+    expect(fake.state.hackatimeLink).toEqual([]);
+  });
+
+  test("a person with no Hackatime link needs no revoke", async () => {
+    const fake = fakeClient({ ...initialState(), hackatimeLink: [] });
+    let calls = 0;
+    await completeErasureRequest({ requestId: "request-1", now: NOW, graceDays: 14 }, {
+      client: fake.client,
+      removeMedia: async () => {},
+      revokeHackatime: async () => { calls += 1; },
+    });
+    expect(calls).toBe(0);
   });
 });

@@ -8,7 +8,6 @@ export const COPY = {
   english: escapeText("Please write in English so a helper can follow. Your question is logged."),
   unreachable: escapeText("I could not reach the help desk, a helper will look at this. I will keep trying for a few minutes."),
   helperWillAnswer: escapeText("A helper will answer this one."),
-  similar: escapeText("A similar question was closed earlier:"),
   resolved: escapeText("Marked as resolved. Reopen if you still need help."),
   autoClose: escapeText("Closed because it was quiet for 5 days. Post again if you still need help."),
   titleAsk: escapeText("Want to give this a short title? It helps helpers find it."),

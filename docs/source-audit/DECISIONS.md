@@ -2,7 +2,7 @@
 
 Paths in source rows are relative to their upstream repository root; local roots are `references/pixl/`, `references/ysws-template/`, and `references/stardance/`.
 
-Each row records a source-derived idea considered for LOADOUT. Exact commit/license bases are in the source bases section of [reference-audits.md](reference-audits.md). Current LOADOUT decisions are owned by Plans 01, 02, 11 and 15 (Plan 22 removed 25 Oct 2026); later owner decisions supersede earlier “not adopted” or “not decided” rows. The four repositories remain pinned submodules. A temporary Pixl subset was verified in Stage A and replaced in Stage B; the final landing adapts only its composition and scrolling/navigation/motion patterns. YSWS Template, Stardance, and Stasis code/media remain reference-only in the rows below, and no source code from them is copied yet. Update 2026-10-20: the owner states reuse of all four references is permitted (evidence pending); see "Owner decisions — 2026-10-20" below. [`landing-port-and-assets.md`](landing-port-and-assets.md) records final landing source/target paths.
+Each row records a source-derived idea considered for LOADOUT. Exact commit/license bases are in the source bases section of [reference-audits.md](reference-audits.md). Current LOADOUT decisions are owned by Plans 01, 02, 11 and 15 (internal plans, no longer in this repo; the public summary is `plans/ROADMAP.md`) (Plan 22 removed 25 Oct 2026); later owner decisions supersede earlier “not adopted” or “not decided” rows. The four repositories remain pinned submodules. A temporary Pixl subset was verified in Stage A and replaced in Stage B; the final landing adapts only its composition and scrolling/navigation/motion patterns. YSWS Template, Stardance, and Stasis code/media remain reference-only in the rows below, and no source code from them is copied yet. Update 2026-10-20: the owner states reuse of all four references is permitted (evidence pending); see "Owner decisions — 2026-10-20" below. The final landing source and target paths are kept in the port record outside this repository.
 
 The source name in each row maps to these exact versions and permission bases:
 
@@ -29,7 +29,7 @@ Recorded for the first participant-platform shell port. The owner stated these d
 - **Copy Pixl's participant shell.** Structure and code, minus the game and everything coupled to it. Restyle with the LOADOUT design system: LOADOUT tokens, type, square corners and pixel signage. Pixl colours, fonts, logo and images do not carry over.
 - **New app.** The shell lived in `apps/platform`, a separate Next app from `apps/landing`. A modular monolith behind it comes later (draft plan, Phase 0 still open).
 - **23 tabs, all routed.** The shell shipped all 23 tabs from `apps/platform/components/shell/nav-data.ts` (Build 6, Community 7, Gear 6, You 4; Pixl's Report tab excluded). Each tab routed to an honest "not available yet" page until its module read real LOADOUT records. Superseded the same day by item 6: every internal tab is now a working preview feature on sample data.
-- **Override of the draft plan, first milestone only.** The draft spec, the draft plan and `plans/proposals/future-platform-ui.md` say not to show navigation to unimplemented modules. For this milestone only, the owner instructed otherwise. After this milestone the rule applies again: a tab either gets a working route or leaves the navigation. No product policy changes. Item 6 widens the override for the preview milestone and records how it ends.
+- **Override of the draft plan, first milestone only.** The draft spec, the draft plan and `plans/proposals/future-platform-ui.md` (internal proposal, no longer in this repo) say not to show navigation to unimplemented modules. For this milestone only, the owner instructed otherwise. After this milestone the rule applies again: a tab either gets a working route or leaves the navigation. No product policy changes. Item 6 widens the override for the preview milestone and records how it ends.
 - **Slack.** The scope post to `#loadout-development` has not been sent; no Slack tool was available. A maintainer must post it (see [WORKFLOW.md](../development/WORKFLOW.md)).
 - **Not in this change.** Sign-in, data, a backend, and the full Accessibility preferences dialog (the shell links to the landing's accessibility page; only `loadout-theme` is shared).
 
@@ -40,9 +40,9 @@ This file marks `apps/server/src/routes/auth.ts` and `auth/session.ts`, `routes/
 | Pixl file | Before here | In reference-audits.md (comparison section) | Resolved |
 |---|---|---|---|
 | `routes/auth.ts`, `auth/session.ts` | REFERENCE ONLY | ADAPT after security review | ADAPT allowed after security review. Not copyable verbatim: Pixl OAuth callbacks, its JWT/token contract and token-in-URL handoff |
-| `routes/hackatime.ts`, `hackatime/api.ts` | REFERENCE ONLY | ADAPT | ADAPT allowed, as a narrow integration once scope, consent and eligible-time rules are approved (Plan 01). Not verbatim: Pixl OAuth app configuration and cutoff dates |
+| `routes/hackatime.ts`, `hackatime/api.ts` | REFERENCE ONLY | ADAPT | ADAPT allowed, as a narrow integration once scope, consent and eligible-time rules are approved (Plan 01, internal plan no longer in this repo). Not verbatim: Pixl OAuth app configuration and cutoff dates |
 | `routes/projects.ts`, `routes/collaborators.ts` | REFERENCE ONLY | ADAPT | ADAPT allowed for allowlists, validation and collaborator patterns. Not verbatim: tier, payout and Pixels fields. The LOADOUT project and ship models stay LOADOUT's own |
-| `routes/shop.ts` | IGNORE | ADAPT | ADAPT allowed for catalog and order-flow structure only. Not verbatim: Pixels per hour economics and Pixl regional pricing. LOADOUT uses global Ore (Plan 02) |
+| `routes/shop.ts` | IGNORE | ADAPT | ADAPT allowed for catalog and order-flow structure only. Not verbatim: Pixels per hour economics and Pixl regional pricing. LOADOUT uses global Ore (Plan 02, internal plan no longer in this repo) |
 
 None of these files is copied in the first platform change; it has no server. When one is, it is logged in the port map.
 
@@ -52,12 +52,12 @@ Pixl's `apps/dashboard` is the internal moderation and operations dashboard (its
 
 ### 5. Stale statement in a canonical plan (not edited here)
 
-The retired plan 17 (removed 25 Oct 2026) said the YSWS Template and Stardance "have no identified reuse license in this checkout; do not copy their code or media". The plan's owner should add a pointer to item 1 above. This change does not edit canonical plans.
+The retired plan 17 (internal plan, removed 25 Oct 2026, no longer in this repo) said the YSWS Template and Stardance "have no identified reuse license in this checkout; do not copy their code or media". The plan's owner should add a pointer to item 1 above. This change does not edit canonical plans.
 
 ### 6. Preview milestone ships working features on sample data (2026-10-20)
 
 - **Instruction.** The owner said on 2026-10-20: "remove all the not available yet and add real functions and placeholders so add all real functionality". The first commit (`8a3bb44`) had routed every tab to a "not available yet" page. Every one of the 22 internal tabs (Docs links out to the landing site) was a fully working feature that ran in the browser on clearly labelled sample data ("placeholders"). State was saved in `localStorage` (`apps/platform/lib/preview-store.ts`). There is no backend, no sign-in and no network call to LOADOUT.
-- **What this overrides, for the preview milestone only.** The draft plan's rules "show only real records", "no fake balances", "no seeded sample data outside tests" and "do not ship placeholder pages", in `docs/superpowers/plans/2026-10-19-pixl-shell-platform.md` (removed; see git history) (Global constraints), the matching rule in the design spec (removed; see git history) (section 6 and the non-goal on fake balances), and the "unimplemented modules" rule in [`plans/proposals/future-platform-ui.md`](../../plans/proposals/future-platform-ui.md). Canonical plans 01, 02, 11, 15 and 22 are not changed and are not overridden. Where they settle a rule, the preview implements it as written. Where they leave a rule open, the preview uses a value labelled "Draft preview rule" and the value is listed in `platform-preview-open-questions.md` (removed; see git history).
+- **What this overrides, for the preview milestone only.** The draft plan's rules "show only real records", "no fake balances", "no seeded sample data outside tests" and "do not ship placeholder pages", in `docs/superpowers/plans/2026-10-19-pixl-shell-platform.md` (removed; see git history) (Global constraints), the matching rule in the design spec (removed; see git history) (section 6 and the non-goal on fake balances), and the "unimplemented modules" rule in `plans/proposals/future-platform-ui.md` (internal proposal, no longer in this repo). Canonical plans 01, 02, 11, 15 and 22 (internal plans, no longer in this repo) are not changed and are not overridden. Where they settle a rule, the preview implements it as written. Where they leave a rule open, the preview uses a value labelled "Draft preview rule" and the value is listed in `platform-preview-open-questions.md` (removed; see git history).
 - **Safeguards that stay in force.**
   - A `PreviewNote` on every page says what is sample and that changes are saved only in this browser.
   - A "Preview: sample data" chip is in the top rail, and the Ore chip shows a sample balance.
@@ -99,7 +99,7 @@ The retired plan 17 (removed 25 Oct 2026) said the YSWS Template and Stardance "
 | Stardance | app/jobs/vote/auto_discard_job.rb; test/jobs/vote/auto_discard_job_test.rb; Secrets::VoteAutoDiscarder | IGNORE until verified | The job delegates to a Secrets implementation absent from this checkout; detector quality and false-positive controls are unknown. |
 | Stardance | app/controllers/admin/payout_reviews_controller.rb; app/policies/admin/payout_review_policy.rb; test/controllers/admin/payout_reviews_controller_test.rb; test/policies/admin/payout_review_policy_test.rb | ADAPT | Keep review/reporting interfaces read-only where possible and authorize admin overrides explicitly. |
 | Stardance | app/models/post/ship_event/payouts.rb; app/models/vote.rb; test/models/vote_test.rb | DROPPED | Not implemented. Peer review was removed from the plans on 22 Oct 2026. Do not copy Stardance's Rails code. |
-| Stardance | app/views/guides/topics/virality_bonus.md; app/models/project_mention.rb; app/controllers/projects/mentions_controller.rb; config/game_constants.yml | ADAPT | Superseded: Plan 02 §17 removed Signal on 14 Nov 2026, so the Signal terms below no longer apply. LOADOUT had adopted Good/Great external-traction tiers, Stardance's published thresholds, +50 Ore for Good, and a Great achievement; the 30× hourly cap went with the multiplier on 22 Oct 2026. Total Signal is capped at 5,000 Ore per project. Reimplement claims/review/rewards independently. Stardance's claim UI is feature-flagged and no complete reviewer-resolution/payout path was found in inspected source. |
+| Stardance | app/views/guides/topics/virality_bonus.md; app/models/project_mention.rb; app/controllers/projects/mentions_controller.rb; config/game_constants.yml | ADAPT | Superseded: Plan 02 §17 (internal plan, no longer in this repo) removed Signal on 14 Nov 2026, so the Signal terms below no longer apply. LOADOUT had adopted Good/Great external-traction tiers, Stardance's published thresholds, +50 Ore for Good, and a Great achievement; the 30× hourly cap went with the multiplier on 22 Oct 2026. Total Signal is capped at 5,000 Ore per project. Reimplement claims/review/rewards independently. Stardance's claim UI is feature-flagged and no complete reviewer-resolution/payout path was found in inspected source. |
 | Stardance | Gemfile; config/application.rb; config/database.yml; config/puma.rb | IGNORE | Do not adopt Rails, its persistence stack, or its deployment architecture. |
 | Stasis | lib/scramble.ts (`useScramble`); app/page.tsx (`ScrambleText`) | ADAPT (implemented) | `ScrambleHeadings.tsx`: dependency-free, section headings only, each letter keeps a box fixed to its real width, the heading's accessible name is the real text while it runs, and reduced motion leaves headings untouched. No GSAP. |
 | Stasis | app/components/MagneticCorners.tsx | ADAPT (implemented) | `MagneticCorners.tsx` on the two hero buttons: CSS-variable corner brackets, no React re-render on pointer move, fine pointers only, reduced motion turns off the pull. No click-forwarding hitbox. |
@@ -116,7 +116,7 @@ The retired plan 17 (removed 25 Oct 2026) said the YSWS Template and Stardance "
 
 - One track per project. It is picked at creation, can be changed while the project is a draft or in "needs changes", and locks on submit. All Track XP goes to that track; there is no percent split.
 - Track fit is a needs-changes reason ("Does not fit the track"), not a new verdict.
-- The rules are owned by plans/01-product-and-program.md section 4.7 and plans/02-economy-and-rewards.md.
+- The rules were owned by internal plans 01 (section 4.7) and 02, which are no longer in this repo. The public summary is `plans/ROADMAP.md`.
 
 ## Owner decisions — 2026-12-06
 
@@ -151,13 +151,61 @@ Later the same day the owner decided to keep the features proposed in #189, swit
 
 - **Restored.** Docs answers (`/loadout-ask` and new help desk questions, with the answer cache), the calculators (`/loadout-calc`) and the track advisor (`/loadout-advise`). The [attribution record](ATTRIBUTION.md#slack-bot-restored-features-2026-12-07) records where the code came from.
 - **Off by default.** `DOCS_ANSWERS_ENABLED`, `CALCULATORS_ENABLED` and `TRACK_ADVISOR_ENABLED` are all `false` unless set. The commands are registered and listed in `/loadout-help` either way.
-- **Data.** Turning on Docs answers sends questions to the model provider and caches some answers. The provider's data-handling position for 13 to 18 users is still open ([spec section 17](../../plans/proposals/slack-bot-spec.md#17-status-deferred-and-open)).
+- **Data.** Turning on Docs answers sends questions to the model provider and caches some answers. The provider's data-handling position for 13 to 18 users is still open (the bot spec's section 17, an internal proposal no longer in this repo; the same question is open in `plans/ROADMAP.md`).
 - **Still cut.** General conversation, unprompted replies, the chat calculator, personal-fact learning, the Docs gap log and `/loadout-sources`, `/loadout-gaps` and `/loadout-me`. Ship submission and review stay on the platform.
 - **Policy.** No eligibility, Ore, level, discount or prize policy changes. Figures the bot states come from the published Docs.
 
 ## Slack bot safeguarding removal — 8 December 2026
 
 The owner decided to remove the Slack bot's safeguarding screen completely, including lead alerts, private safeguarding replies, screening-only code, the `SAFEGUARD_LEAD_SLACK_IDS` requirement, and startup/configuration checks tied to it. The model gate no longer requires a safeguarding lead. Model features remain off by default. If any model feature is enabled for people aged 13–18, the owner accepts that the bot has no automated screening. This decision concerns the Slack bot and does not change LOADOUT's separate age, participant-support, or event-safety policies.
+
+## Age eligibility rests on Hack Club Auth verification — 15 December 2026
+
+The owner decided on 15 December 2026 that eligibility for the 13–18 age limit rests on the Hack Club Auth `verification_status` alone. LOADOUT does not request a birthday: the sign-in asks for `openid profile slack_id verification_status` only, and eligibility is decided from the verified state (`apps/landing/lib/platform/hca.ts`, `apps/landing/lib/platform/eligibility.ts`). This does not change the 13–18 policy itself, only how it is checked. Any wording that says LOADOUT asks for or checks a birthday is out of date.
+
+## Owner decisions — 14 December 2026
+
+These were recorded in the cleanup brief of 14 December 2026 (internal brief, no longer in this repo). They are stated here as decided. Code and public copy must match them.
+
+- **A ban freezes Ore.** A banned person keeps their Ore but cannot spend it. Pending Ore is held: it is not released, not confirmed and not taken back while the ban is on. Lifting the ban unfreezes it. A banned teammate's share is frozen with them, so the whole team's approval waits. For a banned project, pending Ore is held for every teammate and its hours stop counting. Public text says "frozen", not "taken back". Code: `refuseIfFrozen` in `apps/landing/lib/platform/review-actions.ts`.
+- **Repeat ships need at least 5 approved hours.** An update to an approved project must add 5 new approved hours. Code: `UPDATE_MIN_MINUTES` (300) in `apps/landing/lib/platform/review-rules.ts`. The first ship has its own rule in the same code.
+- **Hackatime is not live yet, but it is needed.** The participant link stays off until its OAuth contract is confirmed (`HACKATIME_LINK_ENABLED`). The code stays. Account erasure deletes stored Hackatime tokens and, when `HACKATIME_OAUTH_REVOKE_URL` is set, revokes the grant upstream. Do not describe the link as live.
+- **The staff password gate is temporary.** `LOADOUT_PLATFORM_PASSWORD` and the admission flag (`LOADOUT_ADMISSION_REQUIRED`) are stopgaps and will change. Do not describe them as the permanent design.
+- **The research bonus is planned.** It should exist, but research is not folded into the platform yet and no code awards it. Public text says it is planned, with no numbers and no promise of bonus Track XP now.
+- **Account erasure waits 14 days.** The default is `ERASURE_DELAY_DAYS` (14) in `apps/landing/lib/platform/privacy.ts`. Production may set `LOADOUT_ERASURE_GRACE_DAYS`. The erasure job completes deletions only when `LOADOUT_ERASURE_JOB_ENABLED` is exactly `1`. Accounting rows (ledger, orders, requisitions and fulfiller rows) are kept, with identifying fields cleared.
+
+## Owner decisions — recorded 15 December 2026
+
+The docs refresh brief of 15 December 2026 (internal brief, no longer in this repo) records these. The decision dates are not written in the brief.
+
+- **Toolbelt rewards are planned, not live.** The public Toolbelt page (`content/docs/toolbelt.md`) must match the code.
+- **Staff settings are not stored yet.** In production the save is refused, and the settings page says "Not stored yet". Code: `apps/landing/app/(reviewer)/reviewer/settings/SettingsClient.tsx`.
+- **The `shop-ordering` flag controls ordering.** Ordering stays closed until the owner switches the flag on. Code: `apps/landing/lib/platform/shop-ordering.ts`.
+
+## Open owner questions
+
+These are not decided. Do not answer them in public copy. Each one needs an owner decision.
+
+- **Reviewer pay.** The code and the reviewer notes disagree about whether reviewers are paid in Ore. The amounts are not recorded in this repository. [owner: confirm]
+- **Reviewer queue.** Should `GET /api/review/queue` be public? The route exists in `apps/landing/app/api/review/queue/route.ts`. [owner: confirm]
+- **Closed Era totals.** Where should closed Era totals be stored? [owner: confirm]
+- **Era Points scope.** Do Era Points count only the Era project, or all approved projects? [owner: confirm]
+- **Order-state canon.** Which order states are the canonical set? The schema and the plans differ. [owner: confirm]
+- **Licences.** Still open: the Phantom Sans WOFF2 files, the four reference repositories (the written grants are not attached), product photos, the Bolt SVG's origin, and the owner-supplied design reference PNGs. See [ATTRIBUTION.md](ATTRIBUTION.md).
+- **Usage Milestones.** No code implements them. Are they still planned? [owner: confirm]
+- **Publication of `plans/` and internal notes.** The repository is public, so tracked `plans/` files are world-readable. The workspace rule says plans are not for the public repo. [owner: confirm] Update 15 Dec 2026: the full plans were moved out of this repository; only `plans/ROADMAP.md` is tracked.
+- **Root `AGENTS.md`, four lines.** The workspace rule and these lines disagree, or the line cannot be checked from the repository. The rule text is unchanged here.
+  - Line 8 asks agents to post the task scope to `#loadout-development`. The workspace rule says do not post to Slack unless asked.
+  - Line 10 bans any mention of an AI tool in commits, branch names and PR text. The workspace rule lets a PR description end with a tool line.
+  - Line 11 names a model setting for agents. The repository cannot confirm it. [owner: confirm]
+  - Line 27 says reuse of all four references is permitted. `references/README.md` says the YSWS Template and Stardance have no reuse licence identified. See item 1 under "Owner decisions — 2026-10-20".
+
+- **Sensitive records in git history.** The partner handoff, privacy draft, partner profiles and port audit were removed from tracking on 15 Dec 2026, with copies kept in the internal folder. The finished restructure manifest was removed on the same date. The earlier commits still hold them, and the repository is public. Decide whether to rewrite history, rotate anything the files named, or accept the exposure. Nothing has been rewritten. [owner: confirm]
+- **Vercel Node version.** The Node.js version is a Vercel project setting and is not in the repository. [owner: confirm] (`OPERATIONS.md`)
+- **Release archive dependencies.** The Nest archive ships the full `node_modules`, including development dependencies. Should it ship production dependencies only? [owner: confirm] (`OPERATIONS.md`)
+- **PixelifySans font.** The file on disk does not match the checksum recorded in `design/asset-catalog.md`. Which upstream revision is correct? [owner: confirm]
+- **Design reference images.** Keep or remove the 2026-10-05 and 2026-10-06 images under `design/references/`? [owner: confirm]
+- **Erasure inventory location.** `development/erasure-inventory.md` is cited by a code comment and a migration, so it stays in place. Moving it needs a code change. [owner: confirm]
 
 ## Stardance behavior and test evidence
 

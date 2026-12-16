@@ -39,7 +39,7 @@ The order progress rail is built from pixel sprites in `apps/landing/public/load
 
 ### Logo and share image
 
-The miner's helmet mark is drawn in `apps/landing/app/_components/home/Logo.tsx`. `apps/landing/app/icon.svg` and `apple-icon.png` are the favicon and touch icon. `opengraph-image.jpg` and `twitter-image.jpg` in `apps/landing/app` are identical 1200 by 630 share images (under 300 KB), each with its `.alt.txt`. They preserve main's original background and details; its blue label is centered above the wordmark, the helmet is removed, and the enlarged bottom logo variant—with dirt-colored details—sits above centered Jersey 10 tagline and track names. The depth-strip readout is softened. `assets/editable/logo/build-share-preview.ps1` reproduces the exports from `share-preview-main-base.jpg`. The owner's 2304 by 768 presentation of both variants is `assets/editable/logo/wordmark-composite-2304.png`; the 192 by 64 PNGs remain the pixel masters. Exact source revisions and unused logo alternatives are recorded in that folder's README.
+The miner's helmet mark is drawn in `apps/landing/app/_components/home/Logo.tsx`. `apps/landing/app/icon.svg` and `apple-icon.png` are the favicon and touch icon. `opengraph-image.jpg` in `apps/landing/app` is the 1200 by 630 share image (under 300 KB), with its `.alt.txt`; Next.js reuses it for the Twitter card, so there is no separate `twitter-image.jpg`. They preserve main's original background and details; its blue label is centered above the wordmark, the helmet is removed, and the enlarged bottom logo variant—with dirt-colored details—sits above centered Jersey 10 tagline and track names. The depth-strip readout is softened. `assets/editable/logo/build-share-preview.ps1` reproduces the exports from `share-preview-main-base.jpg`. The owner's 2304 by 768 presentation of both variants is `assets/editable/logo/wordmark-composite-2304.png`; the 192 by 64 PNGs remain the pixel masters. Exact source revisions and unused logo alternatives are recorded in that folder's README.
 
 ### Current icon sprites
 
@@ -103,8 +103,37 @@ The abandoned hero workshop background (31 PNGs, six scenery SVGs, `HeroWorkshop
 - `assets/editable/homepage/rail-components-source.ase` is the editable rail source.
 - `assets/archive/homepage-variants/` holds distinct older and alternate structures/workbench images. The three byte-identical old copies removed earlier are not included.
 
-New art starts in `assets/inbox/`. After approval, move it to its final runtime or source location, update this catalog, and remove the inbox copy. Never keep two identical runtime exports in separate folders.
+New art is prepared outside the repository until it is approved. After approval, move it to its final runtime or source location and update this catalog. Never keep two identical runtime exports in separate folders.
 
 ## Asset naming and provenance
 
-Use lowercase kebab-case names that describe subject and role. Keep numbered sequences only where order matters. Record original filenames and content hashes in the restructure manifest so an export can be traced to its source. Source license and third-party reuse rules remain owned by `docs/source-audit/` and `references/README.md`.
+Use lowercase kebab-case names that describe subject and role. Keep numbered sequences only where order matters. Record the original filename and content hash in the commit that adds the asset, so an export can be traced to its source. Source license and third-party reuse rules remain owned by `docs/source-audit/` and `references/README.md`.
+
+## Font files and checksums
+
+The four self-hosted font files in `apps/landing/public/fonts/` are official Google Fonts files. Jersey 10, Pixelify Sans and IBM Plex Mono are under the SIL Open Font License 1.1. Each family's OFL notice sits beside its files. The record of 4 October 2026 gave the SHA-256 values below and said all four matched Google Fonts revision `9710da1eacb3be272583c3224dcb70f9da6eadbb`. The files were checked again on 15 December 2026.
+
+| File | SHA-256 | Check on 15 Dec 2026 |
+| --- | --- | --- |
+| `IBMPlexMono-Regular.ttf` | `6a3412f058c7d8dfd9170c41e85ade48e5156ecb89356110ca57a0a27734af46` | Matches |
+| `IBMPlexMono-SemiBold.ttf` | `d3c38e55c78f5b0f28009fddba4834ec503278936a5986032424c9bd2d23aa46` | Matches |
+| `Jersey10-Regular.ttf` | `db9cbd091617048a145d249daa2b815fe7083be6ab66ac26626e21a4e01c3e82` | Matches |
+| `PixelifySans.ttf` | Recorded: `9ba86cd010a4de309d263ceff8e8044092c9db7efda869620cb9ff1c4389e8a5` | Does not match. The file on disk hashes to `830af6039ea72ceebd6f502120ea2ebfe56607dfeccd3424571a636f70f71621`. [owner: confirm the upstream revision and which file is correct] |
+
+Until that is confirmed, the all-four-match statement above is not verified.
+
+## Mole art kit
+
+The mole is the interactive homepage mascot, also called Orry. It is original LOADOUT art, not a reference asset. Only the built atlas ships in the app. The kit that builds it is in the repository.
+
+| Fact | Value |
+| --- | --- |
+| Runtime | `apps/landing/app/_components/mole/` |
+| Built atlas | `apps/landing/public/loadout/mole/mole.png` and `fx.png` |
+| Animation contract | `apps/landing/app/_components/mole/frames.ts` (frame names are runtime identifiers) |
+| Editable source | `assets/editable/mole/`: build kit, prompts, slice and atlas scripts |
+| Frames | `assets/editable/mole/frames/` (64 px) |
+| Raw sheets | Not in the repository (about 11.5 MB). The owner decides where they are kept. |
+| Design brief | [`.ulpi/design/mole-record.md`](../../.ulpi/design/mole-record.md) |
+
+Before you replace the atlas, run `node build-atlas.cjs frames <out>`, then `node cut-frames.cjs <out>/mole.png`, and compare the output with the live `mole.png`. The rebuild matched byte for byte when it was checked on 7 December 2026. The slicer needs the raw sheets, so slicing from the sheets is not possible from the repository alone.

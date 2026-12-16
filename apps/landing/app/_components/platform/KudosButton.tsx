@@ -3,7 +3,7 @@
 import { useRef, useState, useTransition } from "react";
 import { toggleKudos } from "@/lib/platform/kudos-actions";
 import { kudosLabel } from "@/lib/platform/kudos";
-import { SAVE_STATUS_EVENT, type SaveStatusDetail } from "./SaveButton";
+import { announce } from "./SaveButton";
 import "./kudos.css";
 
 // Kudos on a project: a pixel heart and the count. Native button; aria-pressed carries "you gave kudos" and the accessible name
@@ -49,10 +49,6 @@ function Heart({ filled }: { filled: boolean }) {
       <path d={filled ? FILLED : OUTLINE} fill="currentColor" />
     </svg>
   );
-}
-
-function announce(detail: SaveStatusDetail) {
-  window.dispatchEvent(new CustomEvent<SaveStatusDetail>(SAVE_STATUS_EVENT, { detail }));
 }
 
 export function KudosButton({

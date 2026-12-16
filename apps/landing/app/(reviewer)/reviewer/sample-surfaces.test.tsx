@@ -48,7 +48,6 @@ const sampleOnlyPages = [
   ["erasure", async () => (await import("./review/erasure/page")).default()],
   ["budget", async () => (await import("./budget/page")).default()],
   ["ideas", async () => (await import("./ideas/page")).default({ searchParams: Promise.resolve({}) })],
-  ["sample label", async () => (await import("./fulfillment/label/[id]/page")).default({ params: Promise.resolve({ id: "2001" }) })],
   ["integrity reviews", async () => (await import("./review/(tabs)/fraud-reviews/page")).default({ searchParams: Promise.resolve({}) })],
 ] as const;
 

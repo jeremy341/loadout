@@ -1,4 +1,4 @@
-// The "thx" reply to the other bot's messages (spec section 8).
+// The "thx" reply to the other bot's messages.
 // API: default BotModule { name: "orphan", register(app, ctx) }. Registers nothing when config.orphanBotId is empty.
 // State: the last time per channel, in memory only. A restart may thank once more, which the spec allows.
 import { userText } from "../../slack/egress";

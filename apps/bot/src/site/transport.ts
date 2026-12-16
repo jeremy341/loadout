@@ -1,7 +1,7 @@
 // The HTTP side of the real SiteClient. API: createTransport(options) -> { call, lookup, list, field }.
 // Every call sends x-loadout-service-key, has a timeout that covers reading the body, and sends JSON.
-// A GET is retried once on a network error, a timeout or a 5xx, and so are the read-only qa and similar-ticket lookups (POSTs, so
-// the question text is never in a URL that a proxy or host could log). Writes are never retried.
+// A GET is retried once on a network error, a timeout or a 5xx, and so are the read-only qa and similar-ticket lookups and the
+// memory read (POSTs, so the question text or the reason is never in a URL that a proxy or host could log). Writes are never retried.
 import { SiteError } from "../types";
 
 export type TransportOptions = {
@@ -20,7 +20,8 @@ type Settings = { root: string; serviceKey: string; doFetch: typeof fetch; timeo
 
 export type Transport = {
   // Runs a request and returns the parsed body. 404 throws unless the caller asks for a lookup (see lookup).
-  call<T>(method: Method, path: string, opts?: { query?: Query; body?: unknown }): Promise<T>;
+  // safeToRetry marks a POST that is a read (the memory read), retried like a GET.
+  call<T>(method: Method, path: string, opts?: { query?: Query; body?: unknown; safeToRetry?: boolean }): Promise<T>;
   // The site wraps every answer in one named field ({ ticket }, { ship }, { qa }); `key` names it. A 404 or null field is
   // "not found". With a readBody the lookup is a retried POST.
   lookup<T>(path: string, query: Query | undefined, key: string, readBody?: unknown): Promise<T | null>;

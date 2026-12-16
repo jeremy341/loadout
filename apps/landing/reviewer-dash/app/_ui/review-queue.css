@@ -1,0 +1,76 @@
+/* The review queue's phone layout. On a wide screen the queue is an ordinary table (see admin.css). Under 760px the five columns would
+   scroll sideways and hide who made the ship, its status and how long it has waited, so each row becomes a small block instead:
+   the project first, then the maker and status on the left and the wait on the right. Markup is unchanged; only the display changes.
+   Colours, radii and fonts all come from the shared tokens. Prefix rq-. */
+
+@media (max-width: 759.98px) {
+  .admin-shell .rq .hc-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .admin-shell .rq .hc-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: var(--s-3);
+    row-gap: var(--s-1);
+    padding: var(--s-3) var(--s-4);
+    border-bottom: var(--hair) solid var(--border);
+  }
+
+  .admin-shell .rq .hc-table tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .admin-shell .rq .hc-table tbody td {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .admin-shell .rq td[data-col="select"],
+  .admin-shell .rq td[data-col="project"],
+  .admin-shell .rq td[data-col="first"] {
+    grid-column: 1 / -1;
+  }
+
+  .admin-shell .rq td[data-col="maker"] {
+    grid-column: 1;
+    font-size: calc(13px * var(--reviewer-reading-scale, 1));
+  }
+
+  .admin-shell .rq td[data-col="maker"] > * {
+    display: inline;
+    max-width: none;
+  }
+
+  .admin-shell .rq td[data-col="maker"]::before {
+    content: "by ";
+    color: var(--muted);
+  }
+
+  .admin-shell .rq td[data-col="status"] {
+    grid-column: 1;
+  }
+
+  .admin-shell .rq td[data-col="wait"] {
+    grid-column: 2;
+    grid-row: 2 / span 2;
+    align-self: start;
+    text-align: right;
+  }
+
+  .admin-shell .rq td[data-col="first"] {
+    font-size: calc(13px * var(--reviewer-reading-scale, 1));
+  }
+
+  .admin-shell .rq td[data-col="first"]::before {
+    content: "First pass: ";
+    color: var(--muted);
+  }
+}

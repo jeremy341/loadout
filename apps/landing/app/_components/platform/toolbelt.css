@@ -1,4 +1,4 @@
-/* The Toolbelt on the project page (stardance-layout.md F, profile-and-toolbelt.md 3.16 and 3.17): the finder, the inline step, two
+/* The Toolbelt on the project page (profile-and-toolbelt.md, the Toolbelt): the finder, the inline step, two
    compact slots and the gate card. Existing platform tokens only; both themes follow the --pf-* values.
    Motion: a 120 ms fade on result rows (discover.css) and a 160 ms fade and 4 px rise on the step, both off under reduced motion. */
 
@@ -95,7 +95,6 @@
 .pf .pf-belt > .pf-hint.pf-belt-reason { margin: 0 0 12px; }
 .pf .pf-belt-status { margin: 0 0 12px; min-height: 1.4em; }
 .pf .pf-belt-status:empty { min-height: 0; margin: 0; }
-.pf .pf-belt-alert { margin-bottom: 12px; }
 .pf .pf-belt-counter { display: inline-block; margin-left: 4px; white-space: nowrap; }
 
 /* Saved tools: up to three result rows with an Equip button each. */

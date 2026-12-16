@@ -4,13 +4,13 @@ import { AsciiField } from "./AsciiField";
 
 // Levels and rewards in one section: the level rail (one marker per Field Requisition milestone), then the savings rules as plain
 // rows in everyday words; the full rules live in the Pricing doc. Ore and Track XP are taught once, in How it works, so this section only holds the numbers. The rail and the rows sit on
-// one paper sheet like the dashboard's Loadout sheet (.ulpi/design/homepage-sheet-levels.md); the Toolbelt section draws the same sheet.
+// one paper sheet like the dashboard's Loadout sheet (.ulpi/design/homepage.md); the Toolbelt section draws the same sheet.
 const MILESTONES = ["LV.5", "LV.8", "LV.11", "LV.15", "LV.18", "LV.20"] as const;
 
 const SAVINGS = [
   { term: "Your level", text: "The higher your level in a track, the cheaper its prizes: up to 20% off at LV.20." },
   { term: "Field Requisition", text: "A one-use ticket from the levels above: 10% off one prize that costs 400 Ore or more.", id: "requisitions" },
-  { term: "Most you can save", text: "Up to 40% off in total, with every discount counted." },
+  { term: "Most you can save", text: "Up to 30% off with a Field Requisition. 40% needs a General Requisition, and none are issued yet." },
   { term: "At checkout", text: "You see the final price before you order." },
 ] as const;
 

@@ -1,4 +1,4 @@
-// Pure triggers for the homepage shift stamp (.ulpi/design/mine-marker-pass.md). ShiftStamp.tsx is the thin host that
+// Pure triggers for the homepage shift stamp (.ulpi/design/homepage.md). ShiftStamp.tsx is the thin host that
 // feeds them real events. Nothing here calls preventDefault, stores anything or reads the clock itself.
 
 export const KONAMI = ["ArrowUp", "ArrowUp", "ArrowDown", "ArrowDown", "ArrowLeft", "ArrowRight", "ArrowLeft", "ArrowRight", "b", "a"] as const;

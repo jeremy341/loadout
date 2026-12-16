@@ -1,6 +1,6 @@
 # LOADOUT Slack bot (core)
 
-The staging Slack bot handles the help desk, staff and builder commands, reminders, polls, and platform delivery. It can also answer from the published Docs, run the program calculators and advise on a project idea; those three are off by default. See the [behaviour spec](../../plans/proposals/slack-bot-spec.md) for what it does.
+The staging Slack bot handles the help desk, staff and builder commands, reminders, polls, and platform delivery. It can also answer from the published Docs, run the program calculators and advise on a project idea; those three are off by default. See [the command catalogue](src/modules/commands/catalog.ts) for what it does, and [the operations notes](../../docs/development/slack-bot-operations.md) for how it runs.
 
 Stack: Bun, `@slack/bolt` v4 over the HTTP receiver (no Socket Mode), TypeScript strict.
 
@@ -10,15 +10,16 @@ Stack: Bun, `@slack/bolt` v4 over the HTTP receiver (no Socket Mode), TypeScript
 cd apps/bot
 bun install
 cp .env.example .env        # then fill in the values; never commit .env
-bun test src                # unit tests
-bunx tsc --noEmit           # typecheck
-bun run smoke               # exercises the desk and model gate against fakes
+bun test src                # unit tests (package script: test)
+bun run typecheck           # tsc --noEmit (package script: typecheck)
+bun run smoke               # exercises the desk and model gate against fakes; SMOKE_VERBOSE=1 prints each step
 bun run start               # starts the bot on PORT (default 3000)
+bun run dev                 # the same, restarting when a file changes
 ```
 
 Startup fails fast and prints one line per problem if the environment is wrong.
 
-Set `BOT_FAKE_SITE=1` to run against the in-memory site instead of the real one (local testing only).
+Set `BOT_FAKE_SITE=1` to run against the in-memory site instead of the real one (local testing only; `SITE_BASE_URL` must then point at this machine).
 
 Routes: `POST /slack/events` (Slack events, interactivity and commands) and `GET /health` (returns `{"ok":true}`).
 Point Slack's request URLs at `https://<host>/slack/events`.
@@ -50,16 +51,16 @@ Point Slack's request URLs at `https://<host>/slack/events`.
 | `SUMMARY_CHANNEL_IDS` | no | empty (off) | Comma list of channel ids (`C...` or `G...`) where `<NAME>:compact` posts today so far in a thread and `<NAME>:yesterday` posts yesterday's summary, and where each previous day is stored at 00:05 Berlin time (see Daily channel summary). Needs `ANTHROPIC_API_KEY`. Never the help channel. |
 | `AVATAR_CHANNEL_IDS` | no | empty (off) | Comma list of channel ids (`C...` or `G...`) where `/loadout-pixelavatar` may post a pixel-art copy of the requester's own avatar (see Pixel avatar). Needs the `files:write` scope and no API key. Never the help channel. |
 | `SILENCED_CHANNEL_IDS` | no | empty (off) | Comma list of channel ids (`C...` or `G...`) where the bot starts no reply of its own (see Silenced and review channels). Never the help, training or avatar channel: startup refuses an overlap. |
-| `REVIEW_CHANNEL_ID` | no | empty (off) | Review invite destination. Recaps and summaries are quiet here, . Never the help, training or avatar channel: startup refuses an overlap. |
+| `REVIEW_CHANNEL_ID` | no | empty (off) | Review invite destination. Recaps and summaries are quiet here. Never the help, training or avatar channel: startup refuses an overlap. |
 | `INVITE_MAIN_CHANNEL_ID` | no | empty (off) | One channel id that `channel-invite:main` items invite a person to (see Platform outbox). Needs the invite scopes below. |
 | `STYLE_TRAINING_CHANNEL_ID` | no | empty (off) | One channel id (`C...` or `G...`) where admins train the community's style notes (see Style training). Needs `ANTHROPIC_API_KEY`. Never the help channel. |
 | `DELETE_REACTION_EMOJI` | no | empty (off) | Slack emoji name. A helper who adds it to a bot message outside the help channel deletes that message. |
 | `WELCOME_ENABLED` | no | `false` | Sends each new member of `WELCOME_CHANNEL_ID` one direct message. Needs the channel. The wording is a placeholder until the owner approves it. |
 | `WELCOME_CHANNEL_ID` | no | empty | Channel id (`C...` or `G...`) whose joins are welcomed. |
 | `LOG_CHANNEL_ID` | no | empty (off) | Staff channel that gets one line per ship announcement. The bot tries to join it at startup; a private channel needs the bot invited. |
-| `PORT` | no | `3000` | HTTP port. |
+| `PORT` | no | `3000` | HTTP port. The landing app's dev server also uses 3000, so set `PORT` when you run both. |
 | `LOG_LEVEL` | no | `info` | `debug`, `info`, `warn` or `error`. |
-| `BOT_FAKE_SITE` | no | `0` | `1` uses the in-memory site. Local testing only. |
+| `BOT_FAKE_SITE` | no | `0` | `1` uses the in-memory site. Local testing only: startup refuses it unless `SITE_BASE_URL` is `localhost`, `127.0.0.1` or `[::1]`. |
 
 Logs are one JSON object per line. They never contain tokens, keys, passwords or message text, and ids are shortened.
 
@@ -89,10 +90,31 @@ Logs are one JSON object per line. They never contain tokens, keys, passwords or
 
 **Interactivity**: turn on, with the same request URL. Used by the Resolve, Reopen and title buttons, the title modal and the pixel avatar's delete button.
 
-**Slash commands**: add the `/loadout-*` commands (spec section 7) with the same request URL, including `/loadout-pixelavatar`. Register all 18 commands. `/loadout-ask`, `/loadout-calc` and `/loadout-advise` are registered with their features off too, and then say that they are turned off.
+**Slash commands**: add the `/loadout-*` commands with the same request URL, including `/loadout-pixelavatar`. Register all 18 commands. `/loadout-ask`, `/loadout-calc` and `/loadout-advise` are registered with their features off too, and then say that they are turned off.
 
 Bots cannot delete messages posted by other people. The `?resolve`-style macro message is deleted when Slack allows
 it; if it refuses, the bot logs `macro_not_deleted` with the Slack error code and carries on.
+
+## Command limits
+
+Each limit counts uses per person in a sliding window. A refused use gets a private reply and nothing runs. The numbers are in code, not in the environment.
+
+| Command or feature | Limit | Code |
+| --- | --- | --- |
+| `/loadout-help`, `/loadout-ping`, `/loadout-ship`, `/loadout-lastship`, `/loadout-ask`, `/loadout-stats`, `/loadout-helpers`, `/loadout-addhelper`, `/loadout-removehelper`, `/loadout-coinflip`, `/loadout-helpstats`, `/loadout-fact`, `/loadout-pixelavatar` | 10 uses a minute, one limit shared by all of them | `COMMANDS_PER_MINUTE`, `src/modules/commands/` |
+| `/loadout-remind`, `/loadout-countdown`, `/loadout-poll` | 10 uses a minute, one limit shared by the three (separate from the one above) | `src/modules/tools/index.ts` |
+| `/loadout-remind` | 20 reminders waiting per person | `MAX_PENDING_REMINDERS` |
+| `/loadout-countdown` | 5 countdowns waiting per person | `MAX_PENDING_COUNTDOWNS` |
+| `/loadout-poll` | no cap on polls waiting | none |
+| `/loadout-advise` | 10 uses a minute per person, checked before any model call (and only when `TRACK_ADVISOR_ENABLED=true`) | `src/modules/advisor/index.ts` |
+| `/loadout-calc` | 20 uses a minute per person (only when `CALCULATORS_ENABLED=true`) | `CALC_REQUESTS_PER_WINDOW`, `src/modules/program/index.ts` |
+| Channel recap (`<NAME>:recap`) | one per person every 10 minutes | `RECAP_COOLDOWN_MS` |
+| Daily summary (`<NAME>:compact`, `<NAME>:yesterday`) | one per channel every 10 minutes | `SUMMARY_COOLDOWN_MS` |
+| Pixel avatar | one per person a minute, at most two being made at once | `src/modules/avatar/command.ts` |
+| Welcome messages | 20 a minute, across everyone | `WELCOMES_PER_MINUTE` |
+| Model calls | `AI_USER_REQUESTS_PER_HOUR` per person per hour for the lanes that count against a person, and `AI_DAILY_TOKEN_BUDGET` tokens a UTC day | `src/ai/gate.ts` |
+
+The Docs answer lane does not count against a person; it has a ceiling of 300 calls an hour across everyone.
 
 ## Staff features
 
@@ -171,10 +193,15 @@ Deploy the bot before turning on any platform switch that uses it (`LOADOUT_TICK
 - `src/ai/gate.ts` serves the desk, ask, docs, advise, recap, summary and style lanes. It checks credentials, input size, spend and request limits.
 - `src/contracts/` holds the model, output filter and identity contracts and their test fakes.
 - `src/modules/memory/` handles private access to historical facts, opt-out, deletion and staff purge.
+- `src/modules/commands/` holds the `/loadout-*` commands, the command catalog (`catalog.ts`) and the shared per-person limit.
+- `src/modules/tools/` holds reminders, countdowns and polls; `src/modules/avatar/` the pixel avatar; `src/modules/style/` style training.
+- `src/modules/welcome/`, `src/modules/reactdelete/`, `src/modules/orphan/` and `src/modules/notices/` hold the welcome message, delete-by-reaction, the "thx" reply and the platform outbox.
+- `src/shutdown.ts` holds the shutdown hooks; the outbox registers one so an item in flight finishes before the process exits.
 - `src/modules/safety/` holds the output filter, text normalising and Slack personal-data scrubbing helpers that other modules call. It is not a loadable module.
 - `src/modules/docs/` reads the published Docs from the site, finds the sections that fit a question and checks the answer against them.
 - `src/modules/program/` is the calculators and the published figures they use.
 - `src/modules/advisor/` is the track advisor.
+- `src/modules/avatar/` is the pixel avatar: it fetches the requester's own Slack picture from the allowed hosts and posts a pixel-art copy (see Pixel avatar).
 - `src/wiring.ts` builds the services the modules share, including the Docs answerer.
 - `src/log.ts` is the one-line JSON logger.
 - `src/site/` is the site client (`client.ts`) and the in-memory fake (`fake.ts`). The client has a method for every route of the wave 2
@@ -187,10 +214,12 @@ Deploy the bot before turning on any platform switch that uses it (`LOADOUT_TICK
 - `src/modules/recap/` is the channel recap: the trigger and window, the history read, neutral labels, the prompt and the one model call.
 - `src/modules/summary/` is the daily channel summary (W2.6): the triggers and Berlin day windows (`command.ts`), its own paged read (`reader.ts`), the parts and merge (`chunks.ts`, `prompt.ts`, `run.ts`), the daily run (`daily.ts`), the replies and the Bolt wiring (`index.ts`).
 - `src/index.ts` builds everything and registers the modules in order; `src/startup.ts` holds the registration, warning and shutdown steps.
+  On SIGINT or SIGTERM the outbox lets the item in flight finish its post and ack (at most 4 seconds, `OUTBOX_DRAIN_MS`) before the app
+  stops, so a restart does not post it twice. A process manager's kill timeout must be longer than that.
 - `scripts/smoke.ts` drives the desk and model gate against fakes.
 
-Optional modules (`commands`, `program`, `advisor`, `tools`, `notices`, `orphan`, `recap`, `style`, `memory`, `reactdelete`, `welcome`, `summary`) are loaded only when their
-`index.ts` exists. Each exports `register(app, ctx)`.
+Optional modules (`commands`, `program`, `advisor`, `tools`, `notices`, `orphan`, `recap`, `style`, `memory`, `reactdelete`, `welcome`, `summary`) are loaded at
+startup. Each exports `register(app, ctx)`; one that fails to load is logged as `module_load_failed` and skipped.
 
 Slash commands are listed in one catalog, `src/modules/commands/catalog.ts`. A module adds its commands with
 `commandCatalog.add(...)` while it registers, and `/loadout-help` reads the catalog when it runs. Slack's import screen has refused
@@ -244,7 +273,7 @@ All three read the Docs from the site at `SITE_BASE_URL`, so deploy a site that 
 answers also use `/api/internal/bot/qa` for the answer cache.
 
 Channel recap: `<NAME>:recap`, optionally with `30m`, `2h`, `1d` or `today`, in a channel listed in `RECAP_CHANNEL_IDS` gets a
-private summary (spec section 10). It uses the `recap` lane and needs `ANTHROPIC_API_KEY`.
+private summary. With no timeframe it covers the last six hours. It uses the `recap` lane and needs `ANTHROPIC_API_KEY`.
 
 Daily channel summary (W2.6, off until `SUMMARY_CHANNEL_IDS` lists a channel; never the help channel): `<NAME>:compact` posts today so far, from midnight Berlin time to now, in the thread of the request and stores nothing. `<NAME>:yesterday` posts the stored summary of yesterday, or makes and stores it when there is none. Admins may write `<NAME>:compact delete <YYYY-MM-DD>` or `<NAME>:compact delete all`; anyone else is told to ask a lead. Refusals, errors and the cooldown notice are private. One request per channel every 10 minutes. A request reads up to 5000 top-level messages, newest first and a page at a time, and a day over the cap keeps its latest 5000 and says so; any failed page means nothing is posted or stored. The model sees neutral labels and no names: the day is split into at most four parts of about 6000 characters (sampled evenly when the day is larger), one call per part and one merge call, in the `summary` lane. Each bullet is checked for names, labels and the output filter, and a bullet that fails any check fails the run. The daily run stores each listed channel's previous Berlin day at 00:05 and posts nothing. A failed Slack read, model call or store is tried once more after 30 minutes. A budget refusal or an empty day skips the day, and a stored-summary check that cannot be read skips it too. A failed run stores nothing. A day too busy to read in full is stored with the note in its last bullet.
 

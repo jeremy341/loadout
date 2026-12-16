@@ -1,4 +1,4 @@
-/* The owner project page (.ulpi/design/project-page-loadout.md, after project-workbench-page.md): the project's identity and cover,
+/* The owner project page (.ulpi/design/projects.md): the project's identity and cover,
    the route sheet with the next step, the Loadout sheet, then the tabs beside a side column. Everything shared with other pages is
    restyled only under .pf-wb. */
 .pf .pf-column { display: flex; flex-direction: column; gap: var(--pf-space-4); max-width: var(--pf-wide); min-width: 0; margin-inline: auto; }

@@ -32,10 +32,10 @@ For the [sensor board](/docs/shipping#example), “evidence” means more than a
 
 We open the files and demo, check that the project fits LOADOUT, and look for evidence that the claimed work and hours are yours. If something is missing, the feedback should tell you what to fix or provide.
 
-Once those checks pass, the team looks at Originality, Technical Depth, Execution and Documentation when it accepts or sends back the ship. Accepted ships earn 10 Ore per approved hour. [Project review](/docs/review) explains the decision.
+Once those checks pass, the team looks at Originality, Technical Depth, Execution and Documentation when it accepts or sends back the ship. An accepted ship earns 10 Ore per approved hour. [Project review](/docs/review) explains the decision.
 
 ## Credit and AI disclosure {#disclosure}
 
 As you explain the project, say where you had help. For example, you might have used a vendor driver unchanged but written the storage layer yourself. Mentioning that alongside the storage explanation helps the reviewer understand your part much more than “used some libraries” at the bottom of the page.
 
-Name the designs, tutorials and AI tools you used, follow the relevant licenses and explain what you added. For a team build, each person describes their own contribution and records their own hours. [AI & team contributions](/docs/ai-teams) includes examples.
+Name the designs, tutorials and AI tools you used, follow the relevant licenses and explain what you added. For a team build, each person describes their own contribution. [Teams & credit](/docs/teams) explains how Ore is split and who can write journal entries today. [AI & team contributions](/docs/ai-teams) includes examples.

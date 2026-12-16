@@ -13,6 +13,8 @@
 //   statusTabs(list)            -> [{ key, label, count }] for All plus each status, counts over the list given
 //   checkPin(project, pinnedElsewhere) -> { ok } | { ok: false, message }
 
+import { canonicalStatus as normalizeStatus } from "./project-status";
+
 export const HANDLE_MIN = 3;
 export const HANDLE_MAX = 24;
 export const BIO_MAX = 160;
@@ -127,9 +129,8 @@ export type ProfileProject = {
   pinned: boolean;
 };
 
-export function normalizeStatus(status: string): string {
-  return status.trim().toLowerCase().replace(/_/g, "-");
-}
+// The one canonicaliser lives in project-status.ts; this name stays for the callers that already import it from here.
+export { normalizeStatus };
 
 // What a visitor may see: every project, whatever its stage. Drafts, logging, submitted, in review, needs changes and approved
 // projects are all public (owner decision, 16 Nov 2026). Only a banned project is withheld.

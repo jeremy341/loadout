@@ -3,7 +3,7 @@
 // Server actions for the Shop item page. Each re-checks the signed-in viewer and the shop-ordering flag on the server.
 //   placeOrderAction   form fields: itemId, quantity (1 to 10), requisition ("1" to use a Field Requisition).
 //                      The action sends intent only; checkout re-reads current approved hours and requisitions in its transaction.
-//                      Prices come from the catalog, never from the form. On success it redirects to the new order. A refusal
+//                      Prices come from the catalog, never from the form. The shipping address comes from the session (HCA), never the form. On success it redirects to the new order. A refusal
 //                      comes back as an error message.
 //   toggleSaveAction   form fields: itemId, intent ("save" or "remove"; anything else toggles). Saves the item to, or removes it from,
 //                      the viewer's wishlist. A save reserves no stock and locks no price, so this does not wait for the ordering switch.
@@ -16,7 +16,8 @@ import { placeOrder } from "@/lib/platform/orders-data";
 import { admissionRefusal } from "@/lib/platform/eligibility-gate";
 import { requisitionOffer, requisitionReasonText, requisitionsAvailable, requisitionsEarned } from "@/lib/platform/requisitions";
 import type { Track } from "@/lib/platform/progress";
-import { requireWritableViewer } from "@/lib/platform/session";
+import { requireWritableViewer, sessionShipTo } from "@/lib/platform/session";
+import { openShipTo } from "@/lib/platform/ship-to";
 import { priceFor, shopItemById } from "@/lib/platform/shop";
 import { shopOrderingOn } from "@/lib/platform/shop-ordering";
 import { ORDER_MAX_QUANTITY } from "@/lib/platform/shop-rules";
@@ -45,7 +46,11 @@ export async function placeOrderAction(_prev: FormState, formData: FormData): Pr
     else return { status: "error", message: requisitionReasonText(offer.reason) ?? "That Field Requisition is no longer available." };
   }
 
-  const result = await placeOrder({ personId: viewer.id, lines: [{ itemId: item.id, quantity }], useRequisition });
+  // The Hack Club Auth address held on this sign-in session, if any (lib/platform/ship-to.ts). Its country is the order's region,
+  // which every fulfiller sees; the full address is stored sealed for the claiming fulfiller.
+  const shipTo = await sessionShipTo(viewer.id);
+  const region = openShipTo(shipTo)?.country ?? null;
+  const result = await placeOrder({ personId: viewer.id, lines: [{ itemId: item.id, quantity }], useRequisition, shipTo, region });
   if (!result.ok) return { status: "error", message: result.refusal.message };
 
   revalidatePath("/dashboard/orders");

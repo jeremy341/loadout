@@ -1,4 +1,4 @@
-/* Participant platform base rules shared by every primitive and page (Workbench plan 6.6, 8.2).
+/* Participant platform base rules shared by every primitive and page (see docs/design/system/design-system.md, Participant primitives).
    The one focus rule: an accent outline, 2px wide, 3px off the edge. Component CSS does not remove or restyle it. A component
    that must draw the ring somewhere else (a stretched card link) points the ring at a pseudo-element and keeps this width. */
 .pf :focus-visible { outline: var(--pf-bw-2) solid var(--pf-focus); outline-offset: 3px; }

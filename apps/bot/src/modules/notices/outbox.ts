@@ -1,7 +1,10 @@
-// Outbox delivery (spec section 5). The site decides what to send; this module polls, delivers and acknowledges.
+// Outbox delivery. The site decides what to send; this module polls, delivers and acknowledges.
 // API: routeItem(item), composeText(text, href, siteBaseUrl), deliverItem(item, deps), createOutboxPoller(opts).
 // Why: routing and text composition are pure and tested. The poller never overlaps: the next poll is scheduled only
 // after the current one finishes, with 0 to 5 seconds of jitter so several bot instances do not poll in lockstep.
+// Delivery is at least once: once Slack has accepted a message, only the ack is retried (ACK_RETRY_DELAYS_MS) and the item is never
+// failed, because a failed item is sent again. If every ack attempt fails, the row stays leased on the site and comes back after the
+// lease, so a crash or a long site outage between post and ack can still repeat a message.
 // Kinds: ticket-reply:* (a ticket thread), channel-post:* (a channel), ticket-resolved:<ticketId> (the Slack side of a
 // resolve the site has already recorded), channel-invite:main or channel-invite:review (an invite, W3.7). Anything else is a DM.
 // A malformed item of one of the new families fails final as bad_item and is never sent as a DM.
@@ -14,6 +17,8 @@ import type { Ctx, OutboxItem, SiteClient } from "../../types";
 export const POLL_INTERVAL_MS = 30_000;
 export const POLL_JITTER_MS = 5_000;
 export const MAX_NOTICE_TEXT = 600;
+// Waits before the second and third ack attempt. The site's ack is idempotent, so a repeat is safe.
+export const ACK_RETRY_DELAYS_MS: readonly number[] = [500, 2_000];
 const CHANNEL_ID = /^[CG][A-Z0-9]{8,20}$/;
 const USER_ID = /^[UW][A-Z0-9]{8,20}$/;
 const TICKET_ID = /^[A-Za-z0-9_-]{1,100}$/;
@@ -66,7 +71,19 @@ export type DeliverDeps = {
   site: Pick<SiteClient, "ackOutbox" | "failOutbox" | "getTicket">;
   web: SlackWeb;
   emoji: EmojiNames;
+  // Waits between ack attempts; tests pass one that returns at once.
+  sleep?: (ms: number) => Promise<void>;
 };
+
+// Thrown when Slack accepted the message but the site never confirmed the ack. The poller must not fail the item for a resend.
+export class AckFailedError extends Error {
+  constructor() {
+    super("outbox ack failed after a successful delivery");
+    this.name = "AckFailedError";
+  }
+}
+
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 type Outcome = "sent" | "failed";
 
@@ -75,9 +92,17 @@ async function failItem({ site }: DeliverDeps, item: OutboxItem, code: string, f
   return "failed";
 }
 
-async function ackItem({ site }: DeliverDeps, item: OutboxItem): Promise<Outcome> {
-  await site.ackOutbox(item.id);
-  return "sent";
+async function ackItem({ site, sleep = wait }: DeliverDeps, item: OutboxItem): Promise<Outcome> {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      await site.ackOutbox(item.id);
+      return "sent";
+    } catch {
+      const delay = ACK_RETRY_DELAYS_MS[attempt];
+      if (delay === undefined) throw new AckFailedError();
+      await sleep(delay);
+    }
+  }
 }
 
 // Preserve Slack's code and finality so the site applies the right retry decision.
@@ -144,7 +169,11 @@ export async function deliverItem(item: OutboxItem, deps: DeliverDeps): Promise<
   return deliverDm(item, deps);
 }
 
-export type Poller = { tick(): Promise<void>; start(): void; stop(): void };
+// drain(boundMs): stops polling, lets the item in flight finish (its post and ack) without starting another, and gives up after the bound.
+export type Poller = { tick(): Promise<void>; start(): void; stop(): void; drain(boundMs: number): Promise<void> };
+
+// How long a shutdown waits for the item in flight. A process manager's kill timeout must be longer than this.
+export const OUTBOX_DRAIN_MS = 4_000;
 
 export function createOutboxPoller(opts: {
   ctx: Ctx;
@@ -153,36 +182,49 @@ export function createOutboxPoller(opts: {
   random: () => number;
   setTimer: (fn: () => void, ms: number) => unknown;
   clearTimer: (handle: unknown) => void;
+  sleep?: (ms: number) => Promise<void>;
 }): Poller {
   const { ctx } = opts;
   let running = false;
   let stopped = false;
   let handle: unknown = null;
+  let current: Promise<void> | null = null;
 
   // Never throws: a bad item or a failed fetch is logged and the next poll still happens.
-  const tick = async (): Promise<void> => {
-    if (running) return;
+  const tick = (): Promise<void> => {
+    if (running) return Promise.resolve();
     running = true;
-    try {
-      let items: OutboxItem[];
-      try {
-        items = await ctx.site.outbox();
-      } catch {
-        ctx.log.warn("outbox.fetch_failed");
-        return;
-      }
-      for (const item of items) {
-        try {
-          await deliverItem(item, { ctx, site: ctx.site, web: opts.web, emoji: opts.emoji });
-        } catch {
-          const kind = typeof item?.kind === "string" ? item.kind : "unknown";
-          ctx.log.warn("outbox.item_failed", { kind });
-          if (typeof item?.id !== "string") continue;
-          await ctx.site.failOutbox(item.id, "exception", false).catch(() => ctx.log.warn("outbox.fail_failed"));
-        }
-      }
-    } finally {
+    current = runTick().finally(() => {
       running = false;
+      current = null;
+    });
+    return current;
+  };
+
+  const runTick = async (): Promise<void> => {
+    let items: OutboxItem[];
+    try {
+      items = await ctx.site.outbox();
+    } catch {
+      ctx.log.warn("outbox.fetch_failed");
+      return;
+    }
+    for (const item of items) {
+      // Stopping: the item in flight finishes, no new one starts.
+      if (stopped) break;
+      try {
+        await deliverItem(item, { ctx, site: ctx.site, web: opts.web, emoji: opts.emoji, sleep: opts.sleep });
+      } catch (error) {
+        const kind = typeof item?.kind === "string" ? item.kind : "unknown";
+        if (error instanceof AckFailedError) {
+          // Delivered but unconfirmed: failing it would send it again. The site lease brings it back if the ack truly never landed.
+          ctx.log.warn("outbox.ack_failed", { kind });
+          continue;
+        }
+        ctx.log.warn("outbox.item_failed", { kind });
+        if (typeof item?.id !== "string") continue;
+        await ctx.site.failOutbox(item.id, "exception", false).catch(() => ctx.log.warn("outbox.fail_failed"));
+      }
     }
   };
 
@@ -190,8 +232,14 @@ export function createOutboxPoller(opts: {
     if (stopped) return;
     const delay = POLL_INTERVAL_MS + Math.floor(opts.random() * POLL_JITTER_MS);
     handle = opts.setTimer(() => {
-      void tick().then(schedule);
+      // finally, so a rejected tick can never stop the poller.
+      void tick().finally(schedule);
     }, delay);
+  };
+
+  const stop = (): void => {
+    stopped = true;
+    if (handle !== null) opts.clearTimer(handle);
   };
 
   return {
@@ -200,9 +248,18 @@ export function createOutboxPoller(opts: {
       stopped = false;
       schedule();
     },
-    stop() {
-      stopped = true;
-      if (handle !== null) opts.clearTimer(handle);
+    stop,
+    async drain(boundMs) {
+      stop();
+      const inFlight = current;
+      if (!inFlight) return;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const timedOut = new Promise<"timeout">((resolve) => {
+        timer = setTimeout(() => resolve("timeout"), boundMs);
+      });
+      const result = await Promise.race([inFlight.then(() => "done" as const), timedOut]);
+      clearTimeout(timer);
+      if (result === "timeout") ctx.log.warn("outbox.drain_timeout", { boundMs });
     },
   };
 }

@@ -16,8 +16,8 @@ const snapshot = {
   generated_at: new Date(now).toISOString(),
   reviewed_24h: { approved: 10, needs_changes: 8 },
   queues: {
-    software: { waiting: [row(101, "Sync engine", "ada", "software"), row(102, "Ray tracer", "linus", "software")], final_checks: [row(90, "Package manager", "dennis", "software")] },
-    hardware: { waiting: [row(201, "Sensor board", "mae", "hardware")], final_checks: [] },
+    software: { waiting: [row(101, "Sync engine", "ada", "software"), row(102, "Ray tracer", "linus", "software")], final_checks_count: 1 },
+    hardware: { waiting: [row(201, "Sensor board", "mae", "hardware")], final_checks_count: 0 },
   },
 };
 

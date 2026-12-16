@@ -281,26 +281,26 @@ describe("verdictEffect", () => {
     const update = (newEntry: { minutes: number; action: "approve-all" | "reject" | "partial"; keptMinutes?: number }, stage: typeof first | typeof second) =>
       verdictEffect({ kind: "approve" }, [prior, newEntry], { ...stage, priorApprovedMinutes: 600 });
     it("refuses when the only new entry is rejected, even though the old minutes were kept", () => {
-      const result = update({ minutes: 150, action: "reject" }, second);
+      const result = update({ minutes: 300, action: "reject" }, second);
       expect(result.ok).toBe(false);
       if (result.ok) return;
       expect(result.message).toContain("needs changes");
-      expect(update({ minutes: 150, action: "reject" }, first).ok).toBe(false);
+      expect(update({ minutes: 300, action: "reject" }, first).ok).toBe(false);
     });
     it("refuses 10 new kept minutes", () => {
-      expect(update({ minutes: 150, action: "partial", keptMinutes: 10 }, second).ok).toBe(false);
+      expect(update({ minutes: 300, action: "partial", keptMinutes: 10 }, second).ok).toBe(false);
       expect(update({ minutes: 10, action: "approve-all" }, first).ok).toBe(false);
     });
-    it("refuses 149 and accepts exactly 150 new kept minutes (the ship gate minimum)", () => {
-      expect(UPDATE_MIN_MINUTES).toBe(150);
-      expect(update({ minutes: 150, action: "partial", keptMinutes: 149 }, second).ok).toBe(false);
-      const ok = update({ minutes: 150, action: "approve-all" }, second);
+    it("refuses 299 and accepts exactly 300 new kept minutes (the ship gate minimum)", () => {
+      expect(UPDATE_MIN_MINUTES).toBe(300);
+      expect(update({ minutes: 300, action: "partial", keptMinutes: 299 }, second).ok).toBe(false);
+      const ok = update({ minutes: 300, action: "approve-all" }, second);
       expect(ok.ok).toBe(true);
       if (!ok.ok) return;
-      expect(ok.value).toMatchObject({ minutes: 750, state: "approved", oreStatus: "confirmed" });
+      expect(ok.value).toMatchObject({ minutes: 900, state: "approved", oreStatus: "confirmed" });
     });
-    it("accepts 150 new kept minutes at the first pass too", () => {
-      const ok = update({ minutes: 150, action: "approve-all" }, first);
+    it("accepts 300 new kept minutes at the first pass too", () => {
+      const ok = update({ minutes: 300, action: "approve-all" }, first);
       expect(ok.ok && ok.value.state).toBe("fraud-review");
     });
     it("a first ship (no prior approved minutes) has no minimum", () => {
@@ -308,7 +308,7 @@ describe("verdictEffect", () => {
       expect(verdictEffect({ kind: "approve" }, [{ minutes: 10, action: "approve-all" }], second).ok).toBe(true);
     });
     it("does not stop needs changes on an update ship", () => {
-      expect(verdictEffect({ kind: "needs_changes", reason: "More work" }, [prior, { minutes: 150, action: "reject" }], { ...second, priorApprovedMinutes: 600 }).ok).toBe(true);
+      expect(verdictEffect({ kind: "needs_changes", reason: "More work" }, [prior, { minutes: 300, action: "reject" }], { ...second, priorApprovedMinutes: 600 }).ok).toBe(true);
     });
   });
 });
@@ -697,15 +697,16 @@ describe("unship states (plans step 2.6)", () => {
   });
 });
 
-describe("updateMinimumMet (owner decision, 16 Nov 2026: reship needs 2.5h minimum)", () => {
-  it("needs 150 new minutes over the prior approved minutes", () => {
-    expect(UPDATE_MIN_MINUTES).toBe(150);
-    expect(updateMinimumMet({ priorApprovedMinutes: 600, totalMinutes: 749 })).toEqual({ met: false, newMinutes: 149, missingMinutes: 1 });
-    expect(updateMinimumMet({ priorApprovedMinutes: 600, totalMinutes: 750 })).toEqual({ met: true, newMinutes: 150, missingMinutes: 0 });
-    expect(updateMinimumMet({ priorApprovedMinutes: 0, totalMinutes: 150 }).met).toBe(true);
+describe("updateMinimumMet (owner decision: a repeat ship needs 5 new approved hours)", () => {
+  it("needs 300 new minutes over the prior approved minutes", () => {
+    expect(UPDATE_MIN_MINUTES).toBe(300);
+    expect(updateMinimumMet({ priorApprovedMinutes: 600, totalMinutes: 899 })).toEqual({ met: false, newMinutes: 299, missingMinutes: 1 });
+    expect(updateMinimumMet({ priorApprovedMinutes: 600, totalMinutes: 900 })).toEqual({ met: true, newMinutes: 300, missingMinutes: 0 });
+    expect(updateMinimumMet({ priorApprovedMinutes: 0, totalMinutes: 300 }).met).toBe(true);
+    expect(updateMinimumMet({ priorApprovedMinutes: 0, totalMinutes: 150 }).met).toBe(false); // the old 2.5 hour minimum no longer passes
   });
   it("never counts negative or unreadable input as new time", () => {
-    expect(updateMinimumMet({ priorApprovedMinutes: 600, totalMinutes: 300 })).toEqual({ met: false, newMinutes: 0, missingMinutes: 150 });
+    expect(updateMinimumMet({ priorApprovedMinutes: 600, totalMinutes: 300 })).toEqual({ met: false, newMinutes: 0, missingMinutes: 300 });
     expect(updateMinimumMet({ priorApprovedMinutes: Number.NaN, totalMinutes: Number.NaN }).newMinutes).toBe(0);
   });
 });

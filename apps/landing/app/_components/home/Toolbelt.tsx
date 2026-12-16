@@ -1,5 +1,5 @@
 // Toolbelt: use other builders' finished LOADOUT projects in your own work. The numbers are working numbers. It sits on the same paper
-// sheet as Levels and rewards (the lv- classes in home.css; .ulpi/design/homepage-toolbelt-like-levels.md).
+// sheet as Levels and rewards (the lv- classes in home.css; .ulpi/design/homepage.md).
 const STEPS = [
   { label: "STEP 01", title: "Build and ship", text: "Get an open-source project accepted." },
   { label: "STEP 02", title: "Equip it", text: "Another builder uses your tool in their own project." },
@@ -8,8 +8,8 @@ const STEPS = [
 ] as const;
 
 const REWARDS = [
-  { term: "Builder who equips", text: "50 Ore, once per tool." },
-  { term: "Maker of the tool", text: "10 Ore for each verified user, capped at 500 Ore per tool per season." },
+  { term: "Builder who equips", text: "Ore planned, once per tool. Nothing is paid yet." },
+  { term: "Maker of the tool", text: "Ore planned for each verified user. Nothing is paid yet." },
 ] as const;
 
 export function Toolbelt() {
@@ -30,7 +30,7 @@ export function Toolbelt() {
           Toolbelt
         </h2>
         <p className="lead">
-          Use other builders&apos; finished projects in your own, and both of you earn Ore.
+          Use other builders&apos; finished projects in your own, and both of you are credited. Ore rewards are planned, and nothing is paid yet.
         </p>
         <div className="lv-sheet">
           <div className="lv-box">
@@ -68,7 +68,7 @@ export function Toolbelt() {
               ))}
             </dl>
             <p className="tb-hint">
-              Working numbers.
+              Working numbers. Nothing is paid yet.
             </p>
           </div>
         </div>

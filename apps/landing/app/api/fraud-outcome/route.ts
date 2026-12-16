@@ -81,9 +81,10 @@ function findSeq(body: OutcomeBody): number | null {
 }
 
 type Applied = { recorded: boolean; advanced: boolean; state: string };
+type Store = Parameters<Parameters<ReturnType<typeof db>["$transaction"]>[0]>[0];
 
-async function applyOutcome(seq: number, reading: Reading, reviewedAt: string): Promise<Applied> {
-  const project = await db().project.findFirst({ where: { seq }, select: { id: true } });
+async function applyOutcome(client: Store, seq: number, reading: Reading, reviewedAt: string): Promise<Applied> {
+  const project = await client.project.findFirst({ where: { seq }, select: { id: true } });
   if (!project) return { recorded: false, advanced: false, state: "unmatched_project" };
   const written = await recordCheck(
     {
@@ -94,29 +95,30 @@ async function applyOutcome(seq: number, reading: Reading, reviewedAt: string): 
       summary: reading.summary,
       detail: { source: "webhook", reviewedAt },
     },
-    db(),
+    client,
   );
-  const advanced = await advanceIfScored(db(), project.id, new Date());
+  const advanced = await advanceIfScored(client, project.id, new Date());
   return { recorded: written.ok, advanced, state: "applied" };
 }
 
-// True the first time a verified delivery signature is seen. A captured request that is replayed inside the timestamp tolerance
-// finds its signature already stored and is not processed again (L3). Called only after the signature checks out.
-async function firstDelivery(signature: string): Promise<boolean> {
-  if (!databaseConfigured()) return true;
+const isDuplicate = (error: unknown) => (error as { code?: string } | null)?.code === "P2002";
+
+// The verified signature is stored in the same transaction as the outcome it carries. A captured request replayed inside the
+// timestamp tolerance finds its signature already stored and is not processed again (L3). If applying fails, the transaction
+// rolls back the signature with it, so the sender's retry of the same request is applied instead of being called a duplicate.
+// Two identical deliveries at once: the second waits on the unique key and then sees the first one's row.
+async function applyOnce(signature: string, seq: number | null, reading: Reading, reviewedAt: string): Promise<Applied | "duplicate"> {
+  if (!databaseConfigured()) return { recorded: false, advanced: false, state: seq === null ? "unmatched" : "no_database" };
   try {
-    await db().webhookReplay.create({ data: { signature } });
-    return true;
+    return await db().$transaction(async (tx) => {
+      await tx.webhookReplay.create({ data: { signature } });
+      if (seq === null) return { recorded: false, advanced: false, state: "unmatched" };
+      return applyOutcome(tx, seq, reading, reviewedAt);
+    });
   } catch (error) {
-    if ((error as { code?: string }).code === "P2002") return false;
+    if (isDuplicate(error)) return "duplicate";
     throw error;
   }
-}
-
-async function applyIfMatched(seq: number | null, reading: Reading, reviewedAt: string): Promise<Applied> {
-  if (seq === null) return { recorded: false, advanced: false, state: "unmatched" };
-  if (!databaseConfigured()) return { recorded: false, advanced: false, state: "no_database" };
-  return applyOutcome(seq, reading, reviewedAt);
 }
 
 function readOutcome(body: OutcomeBody): { reading: Reading; reviewedAt: string } | null {
@@ -141,10 +143,6 @@ export async function POST(req: Request) {
   const refusal = signatureRefusal(req, rawBody);
   if (refusal) return refusal;
 
-  // Only a verified signature is recorded, so an attacker cannot fill the replay table without the secret.
-  const signature = req.headers.get(WEBHOOK_SIGNATURE_HEADER) ?? "";
-  if (!(await firstDelivery(signature))) return reply({ ok: true, duplicate: true }, 200);
-
   const body = parseBody(rawBody);
   if (!body) return reply({ ok: false, error: "Body is not valid JSON." }, 400);
 
@@ -155,7 +153,18 @@ export async function POST(req: Request) {
   if (!outcome) return reply({ ok: false, error: "No usable score in the outcome." }, 400);
   const { reading, reviewedAt } = outcome;
 
-  const { recorded, advanced, state } = await applyIfMatched(findSeq(body), reading, reviewedAt);
+  // Only a verified signature is recorded, so an attacker cannot fill the replay table without the secret.
+  const signature = req.headers.get(WEBHOOK_SIGNATURE_HEADER) ?? "";
+  let applied: Applied | "duplicate";
+  try {
+    applied = await applyOnce(signature, findSeq(body), reading, reviewedAt);
+  } catch (error) {
+    // Nothing was kept, so the sender may retry the same request. Only the error name is logged; a message can carry row data.
+    console.error("fraud-outcome: apply failed", (error as { name?: string } | null)?.name ?? "unknown");
+    return reply({ ok: false, error: "The outcome could not be applied. Retry the delivery." }, 500);
+  }
+  if (applied === "duplicate") return reply({ ok: true, duplicate: true }, 200);
+  const { recorded, advanced, state } = applied;
 
   // 202: the signature was verified. "applied" says whether a row or a status move actually happened; a staging reply never claims more.
   return reply({ ok: true, applied: recorded || advanced, state, recorded, advanced, score: reading.score, fraudStatus: reading.status }, 202);

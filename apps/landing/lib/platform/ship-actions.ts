@@ -175,7 +175,7 @@ export async function unsubmitShip(_prev: FormState, formData: FormData): Promis
   return { status: "saved", message: "Taken back. The project is a draft again." };
 }
 
-// An approved project opens again as a draft for an update ship. The earlier approval stays banked (review-rules.md section 6).
+// An approved project opens again as a draft for an update ship. The earlier approval stays banked (see `updateShipCredit` in review-rules.ts).
 export async function requestUpdate(_prev: FormState, formData: FormData): Promise<FormState> {
   const viewer = await requireWritableViewer();
   const notAdmitted = await admissionRefusal(viewer);

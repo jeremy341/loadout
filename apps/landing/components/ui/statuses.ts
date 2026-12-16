@@ -42,8 +42,9 @@ export const STATUSES = {
 
 export type StatusKey = keyof typeof STATUSES;
 
-// The data layer calls "changes requested" `needs-changes` (project status, review outcome). Anything else must already be a key.
-const ALIASES: Readonly<Record<string, StatusKey>> = { "needs-changes": "changes-requested", needs_changes: "changes-requested", in_review: "in-review" };
+// The data layer calls "changes requested" `needs-changes` (project status, review outcome), and a ship parked for its final checks
+// `fraud-review`, which a builder sees as "In review". Anything else must already be a key.
+const ALIASES: Readonly<Record<string, StatusKey>> = { "needs-changes": "changes-requested", needs_changes: "changes-requested", in_review: "in-review", "fraud-review": "in-review" };
 
 /** Maps a status string from the data layer to a key, or null when it is not one of the set (show plain text then). */
 export function statusKeyFor(raw: string): StatusKey | null {

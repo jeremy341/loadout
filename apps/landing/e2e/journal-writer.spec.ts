@@ -1,16 +1,14 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { loadSharp } from "../lib/platform/sharp-loader";
 import { addJournalEntryViaPage, createProjectViaWizard, openProjectTab, saveProjectSettings, submitFromShipPage } from "./new-project-helper";
 import { removeOwnedTestProjects } from "./test-data";
+import { SHOTS } from "./shots";
 
-// The full page journal writer and journal photos (plans/proposals/participant-redesign-decisions.md). Photos need the
+// The full page journal writer and journal photos (plans/ROADMAP.md). Photos need the
 // LOADOUT_UPLOADS flag, which is on in local development (.env.local). The builder test account opens without sign-in locally.
 const STAFF_MODE = process.env.LOADOUT_E2E_STAFF === "true";
-const SHOTS = process.env.LOADOUT_SHOT_DIR ?? "C:\\Users\\jerem\\AppData\\Local\\Temp\\loadout-shots";
-mkdirSync(SHOTS, { recursive: true });
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const BODY = "Soldered the **header** and checked each pin with a meter.\n\n- Pin 1 is ground\n- Pin 2 is power\n\n<b>not bold</b> [bad](javascript:alert(1))";
 const LONG = "Read the log format, wrote a parser for the header lines and checked it against three sample files. The table now prints with aligned columns, a header row and a summary line.";

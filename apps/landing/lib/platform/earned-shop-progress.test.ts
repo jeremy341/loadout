@@ -98,8 +98,13 @@ describe.skipIf(!useLocalDatabase)("getEarnedShopProgress (disposable local Post
       expect(progress.approved.Tools).not.toBe(14); // logged journal hours must not leak into approved progression
       expect(progress.usedRequisitions.map(({ track }) => track).sort()).toEqual(["Hardware", "Tools"]);
     } finally {
-      // Person deletion cascades the fixture's projects, journal, orders, and requisition rows.
-      await db().person.deleteMany({ where: { id: { in: [owner.id, other.id] } } });
+      // Accounting rows (requisitions, orders, ledger) block a person delete, so they go first. Person deletion then cascades the
+      // fixture's projects and journal.
+      const ids = [owner.id, other.id];
+      await db().requisitionUse.deleteMany({ where: { personId: { in: ids } } });
+      await db().shopOrder.deleteMany({ where: { personId: { in: ids } } });
+      await db().ledgerEntry.deleteMany({ where: { personId: { in: ids } } });
+      await db().person.deleteMany({ where: { id: { in: ids } } });
     }
   });
 
@@ -173,6 +178,10 @@ describe.skipIf(!useLocalDatabase)("getEarnedShopProgress (disposable local Post
       expect(await db().ledgerEntry.count({ where: { personId: owner.id, kind: "shop_refund" } })).toBe(1);
       expect(await db().ledgerEntry.count({ where: { personId: owner.id, kind: "shop_purchase" } })).toBe(1);
     } finally {
+      // Accounting rows block a person delete, so they go first; the orders take their lines with them, which frees the item.
+      await db().requisitionUse.deleteMany({ where: { personId: owner.id } });
+      await db().shopOrder.deleteMany({ where: { personId: owner.id } });
+      await db().ledgerEntry.deleteMany({ where: { personId: owner.id } });
       await db().person.deleteMany({ where: { id: owner.id } });
       await db().shopItem.deleteMany({ where: { id: itemId } });
     }

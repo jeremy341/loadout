@@ -80,6 +80,14 @@ describe("loadConfig", () => {
     expect(problems.join(" ")).not.toContain("short-secret-value");
   });
 
+  test("refuses the example placeholders for the service key and the bot token", () => {
+    expect(problemsOf({ ...base, SERVICE_KEY_SLACK_BOT: "replace-with-at-least-32-characters-of-random-text" })).toEqual([
+      "SERVICE_KEY_SLACK_BOT must be a random key, not the placeholder from .env.example",
+    ]);
+    expect(problemsOf({ ...base, SLACK_BOT_TOKEN: "xoxb-replace-me" })).toEqual(["SLACK_BOT_TOKEN must be the bot token (xoxb-...) from the Slack app, not a placeholder"]);
+    expect(problemsOf({ ...base, SLACK_BOT_TOKEN: "xoxp-user-token-value" })).toEqual(["SLACK_BOT_TOKEN must be the bot token (xoxb-...) from the Slack app, not a placeholder"]);
+  });
+
   test("checks Slack id shape for every id input", () => {
     const problems = problemsOf({
       ...base,
@@ -98,6 +106,20 @@ describe("loadConfig", () => {
     ]);
     expect(problemsOf({ ...base, SITE_BASE_URL: "ftp://site.example.test" })).toHaveLength(1);
     expect(problemsOf({ ...base, SITE_BASE_URL: "https://site.example.test?x=1" })).toHaveLength(1);
+  });
+
+  // The in-memory site loses helpers, tickets, jobs and the outbox on restart, so it is refused anywhere but a local site address.
+  test("the fake site is off by default and runs only against a local site address", () => {
+    expect(loadConfig(base).fakeSite).toBe(false);
+    expect(loadConfig({ ...base, BOT_FAKE_SITE: "0" }).fakeSite).toBe(false);
+    expect(loadConfig({ ...base, BOT_FAKE_SITE: "1", SITE_BASE_URL: "http://localhost:3000" }).fakeSite).toBe(true);
+    expect(loadConfig({ ...base, BOT_FAKE_SITE: "1", SITE_BASE_URL: "http://127.0.0.1:3000/" }).fakeSite).toBe(true);
+    expect(loadConfig({ ...base, BOT_FAKE_SITE: "1", SITE_BASE_URL: "http://[::1]:3000" }).fakeSite).toBe(true);
+    expect(problemsOf({ ...base, BOT_FAKE_SITE: "1" })).toEqual([
+      "BOT_FAKE_SITE=1 is for local testing only: SITE_BASE_URL must be localhost, 127.0.0.1 or [::1]",
+    ]);
+    expect(problemsOf({ ...base, BOT_FAKE_SITE: "1", SITE_BASE_URL: "http://localhost.example.test" })).toHaveLength(1);
+    expect(problemsOf({ ...base, BOT_FAKE_SITE: "maybe" })).toEqual(["BOT_FAKE_SITE must be true or false"]);
   });
 
   test("community facts default off and can be enabled explicitly", () => {

@@ -7,6 +7,20 @@ export const HCA_BASE_URL = "https://auth.hackclub.com";
 // only ticked scopes are requested. The Slack id gives the profile picture and verification_status gives the verified state.
 // Eligibility depends only on verification_status (lib/platform/eligibility.ts); the app does not request or read a birthday.
 export const HCA_SCOPES = "openid profile slack_id verification_status";
+// The shipping address scope. Off by default: HQ must tick it on the HCA app page first, or HCA refuses every sign-in. With
+// LOADOUT_HCA_ADDRESS=on it is added to whatever scopes are configured, and the primary address is read for the fulfilment desk
+// (lib/platform/ship-to.ts). The address is never logged.
+export const HCA_ADDRESS_SCOPE = "address";
+
+export function hcaAddressOn(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.LOADOUT_HCA_ADDRESS?.trim().toLowerCase() === "on";
+}
+
+function withAddressScope(scopes: string, env: NodeJS.ProcessEnv): string {
+  if (!hcaAddressOn(env)) return scopes;
+  const names = scopes.split(" ");
+  return names.includes(HCA_ADDRESS_SCOPE) ? scopes : [...names, HCA_ADDRESS_SCOPE].join(" ");
+}
 export const DEFAULT_REDIRECT_URI = "http://localhost:3010/api/auth/hackclub/callback";
 export const LOGIN_ATTEMPT_MINUTES = 10;
 export const NONCE_COOKIE = "loadout_login_nonce";
@@ -77,9 +91,9 @@ export function validateHcaEnvironment(env: NodeJS.ProcessEnv = process.env): Hc
 // Space separated scope names from HCA_SCOPES, or the default. Anything outside [a-z_ ] is dropped so a stray character cannot reach the URL.
 export function hcaScopes(env: NodeJS.ProcessEnv = process.env): string {
   const raw = env.HCA_SCOPES?.trim();
-  if (!raw) return HCA_SCOPES;
+  if (!raw) return withAddressScope(HCA_SCOPES, env);
   const names = raw.split(/[\s,]+/).filter((name) => /^[a-z_]+$/.test(name));
-  return names.includes("openid") && names.length > 0 ? names.join(" ") : HCA_SCOPES;
+  return withAddressScope(names.includes("openid") && names.length > 0 ? names.join(" ") : HCA_SCOPES, env);
 }
 
 // Missing or invalid production settings keep sign-in unavailable. Development may use the local callback for preview work.
@@ -198,6 +212,18 @@ export type HcaIdentity = {
   displayName: string;
   verificationStatus: string | null;
   slackId: string | null;
+  // The primary shipping address, only when the address scope was granted and HCA returned one. Never logged.
+  shipTo: ShipTo | null;
+};
+
+export type ShipTo = {
+  name: string;
+  line1: string;
+  line2: string | null;
+  city: string;
+  region: string | null;
+  postcode: string | null;
+  country: string;
 };
 
 function text(value: unknown, max: number): string | null {
@@ -228,6 +254,30 @@ export function parseIdentity(body: unknown): HcaIdentity | null {
     displayName: name || `Builder ${id.replace(/[^a-zA-Z0-9]/g, "").slice(0, 6)}`,
     verificationStatus: text(raw.verification_status, 60),
     slackId: parseSlackId(raw.slack_id),
+    shipTo: parseShipTo(raw.addresses, name),
+  };
+}
+
+// HCA lists addresses as objects with first_name, last_name, line_1, line_2, city, state, postal_code and country. The one marked
+// primary wins, else the first. Anything without a first line, a city and a country is no address. The phone number is not read.
+export function parseShipTo(value: unknown, fallbackName = ""): ShipTo | null {
+  if (!Array.isArray(value)) return null;
+  const entries = value.filter((entry): entry is Record<string, unknown> => Boolean(entry) && typeof entry === "object");
+  const chosen = entries.find((entry) => entry.primary === true) ?? entries[0];
+  if (!chosen) return null;
+  const line1 = text(chosen.line_1, 200);
+  const city = text(chosen.city, 120);
+  const country = text(chosen.country, 80);
+  if (!line1 || !city || !country) return null;
+  const name = [text(chosen.first_name, 100), text(chosen.last_name, 100)].filter(Boolean).join(" ") || fallbackName;
+  return {
+    name: name.slice(0, 200),
+    line1,
+    line2: text(chosen.line_2, 200),
+    city,
+    region: text(chosen.state, 120),
+    postcode: text(chosen.postal_code, 40),
+    country,
   };
 }
 

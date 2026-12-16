@@ -123,13 +123,14 @@ export default async function ReviewStatsPage({
           00:00 UTC to Friday 23:59 UTC.
         </p>
         <div
-          className="mb-2 h-2 w-full overflow-hidden rounded-full bg-[var(--border)]"
+          className="mb-3 h-2 w-full overflow-hidden rounded-full bg-[var(--sunken)] shadow-[inset_0_0_0_1px_var(--border-strong)]"
           role="progressbar"
+          aria-label={`Reviews this week, of ${WEEKLY_REVIEW_MINIMUM} needed`}
           aria-valuenow={myWeekPct}
           aria-valuemin={0}
           aria-valuemax={100}
         >
-          <div className="h-full bg-[var(--hc-green)]" style={{ width: `${myWeekPct}%` }} />
+          <div className="h-full rounded-full bg-[var(--text)]" style={{ width: `${myWeekPct}%` }} />
         </div>
         <p className="text-sm font-bold">
           {myWeek >= WEEKLY_REVIEW_MINIMUM
@@ -163,12 +164,12 @@ export default async function ReviewStatsPage({
                 </td>
                 <td className="hc-mono">{s.total}</td>
                 <td
-                  className={`hc-mono ${s.thisWeek >= WEEKLY_REVIEW_MINIMUM ? "font-bold text-[var(--hc-green-ink)]" : ""}`}
+                  className={`hc-mono ${s.thisWeek >= WEEKLY_REVIEW_MINIMUM ? "font-bold" : "hc-muted"}`}
                   title={`Minimum is ${WEEKLY_REVIEW_MINIMUM} reviews a week`}
                 >
                   {s.thisWeek} / {WEEKLY_REVIEW_MINIMUM}
                 </td>
-                <td className="hc-mono font-bold text-[var(--hc-green-ink)]">{s.approved}</td>
+                <td className="hc-mono font-bold">{s.approved}</td>
                 <td className="hc-mono">{s.firstPass}</td>
                 <td className="hc-mono">{s.changes}</td>
                 <td className="hc-mono">{s.hoursCredited}h</td>

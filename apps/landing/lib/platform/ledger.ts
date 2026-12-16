@@ -1,4 +1,4 @@
-// Ore ledger rules (plans/02-economy-and-rewards.md). Pure: no database. Ore is global and spendable. Every approved hour earns
+// Ore ledger rules (plans/ROADMAP.md). Pure: no database. Ore is global and spendable. Every approved hour earns
 // 10 Ore. The ledger is append-only: nothing here edits or removes an entry; a correction is a new "adjustment" entry.
 // Amounts are signed whole Ore: positive earned, negative spent. "confirmed" counts toward the balance; "pending" is shown apart.
 // The internal rate is 10 Ore = $4.35 (owner, 14 Nov 2026). It is staff facing; the participant UI does not show dollars.
@@ -29,6 +29,20 @@ export function balances(entries: readonly Pick<LedgerLike, "amountOre" | "statu
     else if (entry.status === "pending") pending += entry.amountOre;
   }
   return { confirmed, pending, available: confirmed };
+}
+
+// The Ledger page's two totals, from confirmed rows. Spending is a purchase or a funding deduction, net of refunds; everything else
+// is earning, net of corrections and clawbacks (an unship's clawback reverses earnings, it is not spending). Earned less spent is
+// always the confirmed balance.
+const SPEND_KINDS: readonly string[] = ["shop_purchase", "shop_refund", "funding_deduction"] satisfies readonly LedgerKind[];
+export function earnedAndSpent(rows: readonly { kind: string; amountOre: number }[]): { earned: number; spent: number } {
+  let earned = 0;
+  let spent = 0;
+  for (const row of rows) {
+    if (SPEND_KINDS.includes(row.kind)) spent -= row.amountOre;
+    else earned += row.amountOre;
+  }
+  return { earned, spent };
 }
 
 // ---- The one Ore conversion (owner decision, 16 Nov 2026) ----

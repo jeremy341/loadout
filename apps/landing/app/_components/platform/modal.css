@@ -47,19 +47,7 @@
 .pf .pf-modal-form { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 20px 22px 0; }
 .pf .pf-modal-form .pf-field > label { font: 500 var(--pf-text-14) var(--pf-font-ui); }
 .pf .pf-modal-form .pf-field { margin-bottom: 16px; gap: 6px; }
-.pf .pf-modal-form .pf-input { width: 100%; min-height: 48px; }
 .pf .pf-modal-form .pf-textarea { min-height: 88px; }
-.pf .pf-modal-actions {
-  position: sticky;
-  bottom: 0;
-  display: grid;
-  grid-template-columns: 1fr 2fr;
-  gap: 12px;
-  margin-top: auto;
-  padding: 12px 0 18px;
-  margin-bottom: 4px;
-  background: var(--pf-paper);
-}
 /* Footers sit on the sheet itself: no rule and no second background. */
 .pf .pf-modal .ui-dialog-actions { border-top: 0; background: transparent; padding-bottom: var(--pf-space-5); }
 @media (max-width: 479px) {
@@ -88,14 +76,3 @@ html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .pf .pf-mo
 .pf .pf-confirm-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 12px 0 18px; }
 
 /* One square choice for every radio and checkbox inside a modal: a square box, a filled square when chosen, a 44px row. */
-.pf .pf-pick { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 2px 12px; align-items: start; min-height: 44px; padding: 10px 14px; box-sizing: border-box; border: 1px solid var(--pf-fg); border-radius: 0; background: var(--pf-panel); cursor: pointer; }
-.pf .pf-pick input { grid-row: span 2; flex: none; appearance: none; -webkit-appearance: none; width: 24px; height: 24px; margin: 0; box-sizing: border-box; border: 2px solid var(--pf-fg); border-radius: 0; background: var(--pf-bg); display: grid; place-items: center; cursor: inherit; }
-.pf .pf-pick input::after { content: ""; width: 12px; height: 12px; background: var(--pf-ac); transform: scale(0); }
-.pf .pf-pick input:checked::after { transform: scale(1); }
-.pf .pf-pick input:focus-visible { outline: 2px solid var(--pf-focus); outline-offset: 2px; }
-.pf .pf-pick input:disabled { border-color: var(--pf-rule); }
-.pf .pf-pick:has(input:checked) { outline: 2px solid var(--pf-ac); outline-offset: -2px; }
-.pf .pf-pick:has(input:disabled) { cursor: not-allowed; }
-.pf .pf-pick.pf-pick-plain { border-color: transparent; background: transparent; padding-left: 0; padding-right: 0; }
-.pf .pf-pick.pf-pick-plain:has(input:checked) { outline: 0; }
-@media (forced-colors: active) { .pf .pf-pick input:checked::after { background: Highlight; } }

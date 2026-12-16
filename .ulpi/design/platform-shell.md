@@ -1,6 +1,6 @@
 # Participant platform: shell, controls and states
 
-**Status:** record of the signed-in participant shell as it is built on this base, written from the code on 15 Dec 2026. It replaces the shell, controls and state briefs of Nov and Dec 2026 (see the index in [README.md](README.md)). Where a dated brief and the code disagree, the code wins and the disagreement is noted. Items the owner has not settled are marked **[owner: confirm]**. The tokens and the public-surface rules stay with [DESIGN.md](DESIGN.md) and the design system (`docs/design/system/design-system.md`, `ui-theme.md`).
+**Status:** record of the signed-in participant shell as it is built on this base, written from the code on 15 Dec 2026. It replaces the shell, controls and state briefs of Nov and Dec 2026 (removed; see git history). Where a dated brief and the code disagree, the code wins and the disagreement is noted. Items the owner has not settled are marked **[owner: confirm]**. The tokens and the public-surface rules stay with [DESIGN.md](DESIGN.md) and the design system (`docs/design/system/design-system.md`, `ui-theme.md`).
 
 **Surface:** the signed-in participant area under `apps/landing/app/(platform)/dashboard/`, its shell in `apps/landing/components/shell/`, and the platform components in `apps/landing/app/_components/platform/`. Not the homepage (see [homepage.md](homepage.md)), not the reviewer desk (a separate site on its own host, `lib/reviewer/host.ts`), and not the public Docs.
 

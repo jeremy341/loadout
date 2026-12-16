@@ -1,6 +1,6 @@
 # Accessibility record
 
-**Status:** Area record, 15 Dec 2026. Written from the code on this base. It replaces the dated accessibility briefs (listed in the [README](README.md) index). Verification logs, owner correction rounds and agent ownership lists are history and stay in git.
+**Status:** Area record, 15 Dec 2026. Written from the code on this base. It replaces the dated accessibility briefs (removed; see git history). Verification logs, owner correction rounds and agent ownership lists are history and stay in git.
 **Binds to:** [DESIGN.md](DESIGN.md) and the [design system](../../docs/design/system/design-system.md) "Accessibility" section, which should carry the same standard (handoff to D3). [Field Zine theme](../../docs/design/system/ui-theme.md).
 **Code:** `apps/landing/app/_components/Accessibility.tsx` (tab, dialog, full page), `apps/landing/app/_components/display-preferences.ts` (shared store), `apps/landing/app/accessibility.css`, `apps/landing/app/color-vision.css`, `apps/landing/e2e/accessibility.spec.ts`.
 
@@ -100,7 +100,7 @@ Each palette is an opt-in preset, not a clinical simulation, and essential infor
 ## Mascot and motion
 
 - No visitor-facing pause button exists, and no saved pause state. Reduce motion is the stop mechanism.
-- The mascot ("Orry" in the mole brief) is optional decorative play. It never takes focus, and no essential document function needs it. Automatic appearances honour reduced motion.
+- The mascot ("Orry" in the earlier mole brief, removed; see git history) is optional decorative play. It never takes focus, and no essential document function needs it. Automatic appearances honour reduced motion.
 - The footer has no mascot control section.
 - Reveal content shows when motion is reduced. It is not frozen invisible.
 - Timers and listeners are cleaned up on navigation.

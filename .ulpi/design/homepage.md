@@ -1,6 +1,6 @@
 # Homepage (`/`)
 
-**Status:** record of the public homepage as it is built on this base, written from the code on 15 Dec 2026. It replaces the homepage briefs of Oct to Dec 2026 (see the index in [README.md](README.md)). Items the owner has not settled are marked **[owner: confirm]**. The tokens and the public-surface rules stay with [DESIGN.md](DESIGN.md) and the design system.
+**Status:** record of the public homepage as it is built on this base, written from the code on 15 Dec 2026. It replaces the homepage briefs of Oct to Dec 2026 (removed; see git history). Items the owner has not settled are marked **[owner: confirm]**. The tokens and the public-surface rules stay with [DESIGN.md](DESIGN.md) and the design system.
 
 **Surface:** `apps/landing/app/page.tsx`, `apps/landing/app/_components/home/`, `apps/landing/app/home.css`, `apps/landing/app/motion.css`, `apps/landing/app/depth-dark.css`, and the one inline script in `apps/landing/app/layout.tsx`. Not the platform, not the Docs, and not the 404 or cave-in pages (they keep their own darkness, see [site-navigation-record.md](site-navigation-record.md)).
 
@@ -131,7 +131,7 @@ Not on the page: a Track-level bar, per-level hours, a "Hours to next level" val
 
 ## Words the owner has not settled
 
-From the proposals in the Oct to Dec briefs. None are built; the current copy stays until the owner decides:
+From the proposals in the Oct to Dec briefs (removed; see git history). None are built; the current copy stays until the owner decides:
 
 - the Era bonus number and worked example (the code says "Ore bonus", "planned", no number beyond the copy)
 - "your rates start low"

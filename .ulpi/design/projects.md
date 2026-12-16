@@ -1,6 +1,6 @@
 # Projects: list, create, project page, journal and ship
 
-**Status:** record of the participant projects area as it is built on this base, written from the code on 15 Dec 2026. It replaces the project, wizard, journal, Lapse, Hackatime and ship-field briefs of Nov and Dec 2026 (see the index in [README.md](README.md)). Where a dated brief and the code disagree, the code wins. Items the owner has not settled are marked **[owner: confirm]**. The shell and the shared controls are in [platform-shell.md](platform-shell.md); the focus pages (wizard, ship, journal writer) are described in [focus-and-sign-in.md](focus-and-sign-in.md).
+**Status:** record of the participant projects area as it is built on this base, written from the code on 15 Dec 2026. It replaces the project, wizard, journal, Lapse, Hackatime and ship-field briefs of Nov and Dec 2026 (removed; see git history). Where a dated brief and the code disagree, the code wins. Items the owner has not settled are marked **[owner: confirm]**. The shell and the shared controls are in [platform-shell.md](platform-shell.md); the focus pages (wizard, ship, journal writer) are described in [focus-and-sign-in.md](focus-and-sign-in.md).
 
 **Surface:** `/dashboard/projects` (list), `/dashboard/projects/[id]` (owner page and its tabs), `/dashboard/projects/new` (wizard, a focus page), `/dashboard/projects/[id]/ship` and the journal writer (focus pages), `/dashboard/tracks/[track]` (track page), and the public project view (`PublicProject.tsx`). Components are in `apps/landing/app/_components/platform/`; rules are in `apps/landing/lib/platform/`.
 
@@ -17,7 +17,7 @@ The builder's own project, read as a working record. The list is a calm grid. Th
 - A dashed "New project" tile sits last in the grid.
 - Empty: one `EmptyState` (`ProjectsEmpty.tsx`) with one primary action, "Start a project" (test id `new-project`). A small static ASCII drawing is decoration, `aria-hidden`, and hidden by the Hide ASCII drawings preference. The grid and tile are not rendered.
 - Loading: a header-shaped skeleton and card skeletons (`loading.tsx`).
-- **Not built:** the "Now line" in the workbench-projects brief, one line above the grid with the longest wait for review or the next missing check. The code has no such line. **[owner: confirm]** whether it is still wanted.
+- **Not built:** the "Now line" in the removed Projects brief (see git history), one line above the grid with the longest wait for review or the next missing check. The code has no such line. **[owner: confirm]** whether it is still wanted.
 
 ## Owner page
 
@@ -32,7 +32,7 @@ Direction B (the loadout page, 10 Dec 2026) is the page that ships. Direction A,
 - **Tabs.** Journal, Ship, Toolbelt and Settings (`ProjectTabs.tsx`). The open tab is `?tab=`, changed in place without a navigation. Arrow keys, Home and End move between tabs.
 - **Rail.** Stats, links, collaborators, the cover upload, and the activity heatmap (`ActivityHeatmap.tsx`).
 - **Layout.** Two columns only from 1100px, from the tabs down: the main column and a 300px rail. From 640px to 1099px, track and Toolbelt sit side by side and Ship kit is full width below them. Under 640px everything stacks in DOM order. At 150% and 200% reading size, one column everywhere.
-- **Panels.** Each distinct area is one shared `Panel` with its own title, and a Panel is never placed inside another Panel (rule from the 29 Nov 2026 project pages brief). The Journal tab's timeline and entries sit in their own titled Panel. The heatmap has its own titled Panel.
+- **Panels.** Each distinct area is one shared `Panel` with its own title, and a Panel is never placed inside another Panel (rule from the 29 Nov 2026 project pages brief, removed; see git history). The Journal tab's timeline and entries sit in their own titled Panel. The heatmap has its own titled Panel.
 - **Accessibility.** Heading outline: `h1` title; `h2` for Next step, Loadout, Project stats, Project links and Collaborators; `h3` for Track level, Toolbelt and Ship kit. The slots and the meter are `aria-hidden`. Colour is never the only signal: packed, missing and waiting differ by fill, dashed border and hatch. Forced colours: packed slots take `CanvasText`, missing ones dashed `CanvasText`, waiting ones an outline.
 - **States.** Draft with and without entries, needs changes, submitted, in review, approved, rejected, banned, no track, no tools, one tool pending, both slots used, equips closed, every check packed, Hardware (Lapse and bill-of-materials checks), uploads on and off, and created notice.
 

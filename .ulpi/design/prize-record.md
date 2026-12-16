@@ -1,6 +1,6 @@
 # Prize record
 
-**Status:** Area record, 15 Dec 2026. Written from the code on this base. Replaces the dated prize briefs (listed in the [README](README.md) index). The first prize belt and the photo set are live; the card list is an open question (see Owner questions).
+**Status:** Area record, 15 Dec 2026. Written from the code on this base. Replaces the dated prize briefs (removed; see git history). The first prize belt and the photo set are live; the card list is an open question (see Owner questions).
 **Binds to:** [DESIGN.md](DESIGN.md) and the [design system](../../docs/design/system/design-system.md), sections "Motion", "Cards and rivets" and "Depth markers and rulers".
 **Code:** `apps/landing/app/_components/home/PlannedPrizes.tsx` (the belt and its card list), `apps/landing/app/prize-belt.css`, photos in `apps/landing/public/loadout/prizes/`.
 
@@ -59,10 +59,10 @@ There is **no pause button**. Pointer hover and keyboard focus are the pause con
 
 ## Owner questions
 
-- **Card list.** The code shows six examples. The 25 October brief described eight categories (adding Storage with a Samsung T7 SSD and Custom equipment with an enclosed 3D printer), and its one new card was a flight grant at 20 Ore. The flight grant card is not in the code. Confirm the list.
-- **Heading.** The 5 December photo brief asked for the heading "Proposed prizes". The code labels the section "Prizes". Confirm which is wanted.
-- **Printer prices.** The 25 October brief raised the two 3D printers by 20% (Bambu Lab A1 Mini 525 to 630 Ore; enclosed 3D printer 870 to 1,045 Ore). Check the shop catalogue for the current figures. The belt reads them from there.
-- **Numerals.** The October brief set Ore figures on the homepage in Jersey 10 for legibility. Check whether the figures use that face before the next style pass.
+- **Card list.** The code shows six examples. The 25 October brief (removed; see git history) described eight categories (adding Storage with a Samsung T7 SSD and Custom equipment with an enclosed 3D printer), and its one new card was a flight grant at 20 Ore. The flight grant card is not in the code. Confirm the list.
+- **Heading.** The 5 December photo brief (removed; see git history) asked for the heading "Proposed prizes". The code labels the section "Prizes". Confirm which is wanted.
+- **Printer prices.** The 25 October brief (removed; see git history) raised the two 3D printers by 20% (Bambu Lab A1 Mini 525 to 630 Ore; enclosed 3D printer 870 to 1,045 Ore). Check the shop catalogue for the current figures. The belt reads them from there.
+- **Numerals.** The October brief (removed; see git history) set Ore figures on the homepage in Jersey 10 for legibility. Check whether the figures use that face before the next style pass.
 
 ## Skills and motion
 

@@ -1,6 +1,6 @@
 # Shop and money
 
-**Status:** Area brief, 15 Dec 2026. Written from the code on this base. Where a dated brief disagreed with the code, the code won. Replaces nine dated briefs (listed in the [README](README.md) index). The [design system](../../docs/design/system/design-system.md) section "Shop, Expeditions and Orders" and the [Field Zine theme](../../docs/design/system/ui-theme.md) remain the visual authority.
+**Status:** Area brief, 15 Dec 2026. Written from the code on this base. Where a dated brief disagreed with the code, the code won. Replaces nine dated briefs (removed; see git history). The [design system](../../docs/design/system/design-system.md) section "Shop, Expeditions and Orders" and the [Field Zine theme](../../docs/design/system/ui-theme.md) remain the visual authority.
 **Binds to:** [DESIGN.md](DESIGN.md), [prize-record.md](prize-record.md) (working prices), [community.md](community.md) (Events and Show & Tell), and the [Custom Orders docs](../../content/docs/custom-orders.md).
 **Code:** pages under `apps/landing/app/(platform)/dashboard/(shell)/`, shared parts in `apps/landing/app/_components/platform/`, rules in `apps/landing/lib/platform/`.
 
@@ -198,16 +198,16 @@ Participant `custom-orders/` (list, `[id]`, `actions.ts`); reviewer `reviewer/cu
 ## 10. Owner questions and open items
 
 - **Ore rate.** 10 Ore per approved hour is in code (`review-rules.ts`). [owner: confirm] before the price is shown as final.
-- **Custom Orders level or tier requirement.** The source brief required a level or tier to submit. `custom-orders-data.ts` has no such check. Decide whether it is wanted.
-- **Ledger pending wording.** The source brief worded pending rows "Not in balance yet". That phrase is not in the code. The claim stub already says: "Pending Ore is waiting for a reviewer to approve your hours. It becomes spendable when they do." Keep the code's wording unless the owner wants the brief's.
-- **Expedition rewards.** The source brief labelled reward lines "Draft reward" and said the board notice says so. Neither string is in the code. Reward figures are still placeholders until the owner sets them (`lib/platform/expeditions.ts`).
-- **Expedition backlog.** The "Not built" list from the expeditions brief is not carried here. It belongs in the plans backlog (D4).
-- **Stardance-era shop (the Stardance-era Shop section G, removed 15 Dec 2026).** Its rules that still hold are the price-box rule, the "Within reach" and "Recently added" rails, and the item-page order button. Its wishlist copy ("Wishlists open with the Shop release") and its "Popular" rail are gone from the code and are not carried.
+- **Custom Orders level or tier requirement.** The source brief (removed, see git history) required a level or tier to submit. `custom-orders-data.ts` has no such check. Decide whether it is wanted.
+- **Ledger pending wording.** The source brief (removed, see git history) worded pending rows "Not in balance yet". That phrase is not in the code. The claim stub already says: "Pending Ore is waiting for a reviewer to approve your hours. It becomes spendable when they do." Keep the code's wording unless the owner wants the brief's.
+- **Expedition rewards.** The source brief (removed, see git history) labelled reward lines "Draft reward" and said the board notice says so. Neither string is in the code. Reward figures are still placeholders until the owner sets them (`lib/platform/expeditions.ts`).
+- **Expedition backlog.** The "Not built" list from the removed expeditions brief (see git history) is not carried here. Open product items are in `plans/ROADMAP.md`.
+- **Stardance-era shop (removed 15 Dec 2026; see git history).** Its rules that still hold are the price-box rule, the "Within reach" and "Recently added" rails, and the item-page order button. Its wishlist copy ("Wishlists open with the Shop release") and its "Popular" rail are gone from the code and are not carried.
 
-## 11. Dropped from the source briefs
+## 11. Dropped from the source briefs (removed briefs, see git history)
 
-- The "Why the first mock was weak" and "What feels generic or off" sections (order-ore-cart, shop-loadout-feel). Both are history.
-- "Implementation notes (5 Dec 2026)" (shop-paper-v2) and "Formatting pass" (expeditions).
-- The "Layout", "Hub" and "Item page" sections of `redesign-shop`, which `shop-paper-v2` and `workbench-shop` replaced.
-- The "Expeditions" section of `expeditions`, which `workbench-shop` replaced.
-- The "Acceptance" sections of the source briefs. Their behaviour rules are kept above in each part (for example, quote immutability and the single ledger debit in Custom Orders).
+- The "Why the first mock was weak" and "What feels generic or off" sections (order-ore-cart, shop-loadout-feel; removed briefs, see git history). Both are history.
+- "Implementation notes (5 Dec 2026)" (shop-paper-v2, removed brief, see git history) and "Formatting pass" (expeditions, removed brief, see git history).
+- The "Layout", "Hub" and "Item page" sections of `redesign-shop` (removed brief, see git history), which the removed `shop-paper-v2` and `workbench-shop` briefs replaced.
+- The "Expeditions" section of `expeditions` (removed brief, see git history), which the removed `workbench-shop` brief replaced.
+- The "Acceptance" sections of the source briefs (removed; see git history). Their behaviour rules are kept above in each part (for example, quote immutability and the single ledger debit in Custom Orders).

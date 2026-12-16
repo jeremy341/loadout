@@ -2,7 +2,7 @@
 
 [`DESIGN.md`](DESIGN.md) is the tool-compatible entrypoint and links to the canonical [design system](../../docs/design/system/design-system.md), which is the only current source for tokens, type, colour, grain, rulers, icons and motion. The records below hold what was decided and built. A record does not authorize a change, and where a record disagrees with the design system, the design system wins.
 
-Updated 15 Dec 2026 (docs refresh, D5). The briefs were merged into one record per area: six new area records, four kept records, and the staff-stream briefs left as they were. Where a dated brief disagreed with the code on this base, the code won. The 67 briefs removed on 15 Dec 2026 are listed by name in that commit's message (`git log`).
+Updated 15 Dec 2026 (docs refresh, D5). The briefs were merged into one record per area: six new area records, seven kept records, and the staff-stream briefs left as they were. Where a dated brief disagreed with the code on this base, the code won. The 67 briefs removed on 15 Dec 2026 are listed by name in that commit's message (`git log`).
 
 ## Owner decisions that the briefs must match
 

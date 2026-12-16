@@ -1,6 +1,6 @@
 # Explore, Ideas and the public Review Queue
 
-**Status:** record of the discovery screens as they are built on this base, written from the code on 15 Dec 2026. It replaces the Explore, Ideas, Review Queue and discover briefs of Nov and Dec 2026 (see the index in [README.md](README.md)). Where a dated brief and the code disagree, the code wins. Items the owner has not settled are marked **[owner: confirm]**. The shell is in [platform-shell.md](platform-shell.md); the Community pages are in [community.md](community.md).
+**Status:** record of the discovery screens as they are built on this base, written from the code on 15 Dec 2026. It replaces the Explore, Ideas, Review Queue and discover briefs of Nov and Dec 2026 (removed; see git history). Where a dated brief and the code disagree, the code wins. Items the owner has not settled are marked **[owner: confirm]**. The shell is in [platform-shell.md](platform-shell.md); the Community pages are in [community.md](community.md).
 
 **Surface:** `/dashboard/explore` (the builders feed) and `/dashboard/explore/[id]` (a public project), `/dashboard/ideas` and `/dashboard/ideas/[id]` (the live idea board), and `/review-queue` (public, in the visitor frame and the signed-in frame). Components are in `apps/landing/app/_components/platform/` (`ExploreFeed.tsx`, `ExploreSearch.tsx`, `ExploreCard.tsx`, `IdeaBoard.tsx`, `IdeaControls.tsx`, `IdeaSheets.tsx`, `IdeaPageView.tsx`, `IdeaSearch.tsx`) and `apps/landing/app/review-queue/` (`ReviewQueue.tsx`, `queue.css`).
 
@@ -71,7 +71,7 @@ The public queue was ported from the Eraxty ReviewQ interface, with the owner's 
 
 ## Carried from the 11 Dec feel pass, recorded elsewhere
 
-The 11 Dec pass (`explore-loadout-feel`) also changed three things that belong to other records, and they are not re-checked here:
+The 11 Dec pass (`explore-loadout-feel`, removed brief, see git history) also changed three things that belong to other records, and they are not re-checked here:
 
 - The track page shows the track's drawing beside its `LV.n` stamp. See [projects.md](projects.md) (track page).
 - Project cards on the Projects list show "N M deep" in place of a bare figure, and the first empty state is one sheet. See [projects.md](projects.md).

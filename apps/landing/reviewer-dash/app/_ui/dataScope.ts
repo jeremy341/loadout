@@ -35,9 +35,9 @@ const READ_ONLY_SAMPLE: DataScope = { kind: "sample", label: "Sample data", text
 const SCOPES: readonly (readonly [RegExp, DataScope | null])[] = [
   [/^\/operations(\/|$)/, { ...SAVED, text: "Operations are saved to the database. Every change is recorded in the audit history." }],
   [/^\/superadmin(\/|$)/, { ...SAVED, text: "The grant is saved to the database and every attempt is recorded." }],
-  // The fulfilment pages label their fixture data next to the figures.
-  [/^\/fulfil{1,2}ment(\/|$)/, null],
-  [/^\/fulfillers(\/|$)/, null],
+  // The fulfilment desk and its roster read and write real orders, claims and role grants (lib/platform/fulfilment-desk-data.ts).
+  [/^\/fulfil{1,2}ment(\/|$)/, { ...SAVED, text: "Orders, claims and fulfiller changes are saved to the database. Every change is recorded in the audit history." }],
+  [/^\/fulfillers(\/|$)/, { ...SAVED, text: "Fulfiller changes are saved to the database. Every change is recorded in the audit history." }],
   [/^\/notify(\/|$)/, null],
   // The stats page only reads and labels any fixture figures itself.
   [/^\/stats(\/|$)/, null],

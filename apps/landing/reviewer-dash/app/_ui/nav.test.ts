@@ -114,7 +114,7 @@ function legacyHrefs(access: ReviewerAccess): string[] {
 
 // The pages the sidebar added for owners, each with the gate its page already has (owner), and nothing else.
 const ADDED_FOR_OWNERS = [
-  "/fulfillment?status=fulfillers",
+  "/fulfillers",
   "/news",
   "/operations",
   "/review/macros",
@@ -214,9 +214,9 @@ describe("the nav offers each role exactly what it did, plus the new owner pages
     expect(labels(by(["reviewer", "reviewer_software_only"]))).toEqual(["My stats", "Review", "Projects"]);
     expect(labels(by(["fraud_review"]))).toEqual(["Integrity reviews"]);
     expect(labels(by(["helper"]))).toEqual(["Tickets"]);
-    expect(labels(by(["fulfiller"]))).toEqual(["Fulfillment"]);
+    expect(labels(by(["fulfiller"]))).toEqual(["Fulfilment"]);
     expect(labels(by(["reviewer", "helper"]))).toEqual(["My stats", "Review", "Projects", "Tickets"]);
-    expect(labels(by(["helper", "fulfiller"]))).toEqual(["Tickets", "Fulfillment"]);
+    expect(labels(by(["helper", "fulfiller"]))).toEqual(["Tickets", "Fulfilment"]);
   });
 
   test("the integrity-only reviewer is offered one link, the page they can open", () => {
@@ -225,10 +225,10 @@ describe("the nav offers each role exactly what it did, plus the new owner pages
 
   test("the owner's rail", () => {
     const owner = buildNav(toAdmin(by([], true)));
-    expect(owner.primary.map((item) => item.label)).toEqual(["Overview", "Review", "Projects", "Tickets", "Fulfillment"]);
+    expect(owner.primary.map((item) => item.label)).toEqual(["Overview", "Review", "Projects", "Tickets", "Fulfilment"]);
     expect(owner.groups.map((group) => group.label)).toEqual(["People", "Moderation", "Shop and content", "Programme", "Review settings"]);
     // The no-review marker takes reviewing from an owner but not their menu, as before.
-    expect(buildNav(toAdmin(by(["no_review"], true))).primary.map((item) => item.label)).toEqual(["Overview", "Review", "Projects", "Tickets", "Fulfillment"]);
+    expect(buildNav(toAdmin(by(["no_review"], true))).primary.map((item) => item.label)).toEqual(["Overview", "Review", "Projects", "Tickets", "Fulfilment"]);
   });
 
   test("no group or link is empty, and every group has an id", () => {

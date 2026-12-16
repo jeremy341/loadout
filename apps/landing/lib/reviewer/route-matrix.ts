@@ -86,8 +86,6 @@ export const ROUTES: readonly RouteEntry[] = [
   page("/projects/[id]", "projects/[id]/page.tsx", "reviewer", "reviewer", { sample: "/projects/2041" }),
 
   // Custom Orders: request data and quote decisions are shared by reviewers and owners, with every write audited.
-  page("/custom-orders", "custom-orders/page.tsx", "reviewer"),
-  page("/custom-orders/[id]", "custom-orders/[id]/page.tsx", "reviewer", "reviewer", { sample: "/custom-orders/sample-custom-order" }),
 
   // Owner pages.
   page("/players", "players/page.tsx", "owner"),
@@ -95,7 +93,7 @@ export const ROUTES: readonly RouteEntry[] = [
   page("/reviewers", "reviewers/page.tsx", "owner"),
   page("/reviewers/[id]", "reviewers/[id]/page.tsx", "owner", "owner", { sample: "/reviewers/tamsin" }),
   page("/admins", "admins/page.tsx", "owner"),
-  page("/fulfillers/[id]", "fulfillers/[id]/page.tsx", "owner", "owner", { sample: "/fulfillers/deskcrate" }),
+  page("/fulfillers", "fulfillers/page.tsx", "owner"),
   page("/reports", "reports/page.tsx", "owner"),
   page("/reports/[id]", "reports/[id]/page.tsx", "owner", "owner", { sample: "/reports/312" }),
   page("/violations", "violations/page.tsx", "owner"),
@@ -116,9 +114,8 @@ export const ROUTES: readonly RouteEntry[] = [
 
   // Queues of the helper and the fulfiller. Owners pass every gate.
   page("/tickets", "tickets/page.tsx", "helper"),
-  page("/fulfillment", "fulfillment/page.tsx", "fulfiller", "fulfiller", { inPage: "the Fulfillers tab is the owner's (canOpenFulfillmentTab)" }),
-  page("/fulfillment/airbridge-preview", "fulfillment/airbridge-preview/page.tsx", "fulfiller"),
-  page("/fulfillment/label/[id]", "fulfillment/label/[id]/page.tsx", "fulfiller", "fulfiller", { sample: "/fulfillment/label/2001", inPage: "buyer details only for the fulfiller who claimed the order, or an owner" }),
+  page("/fulfillment", "fulfillment/page.tsx", "fulfiller", "fulfiller", { inPage: "the fulfiller filter is the owner's (parseDeskFilters)" }),
+  page("/fulfillment/[ref]", "fulfillment/[ref]/page.tsx", "fulfiller", "fulfiller", { sample: "/fulfillment/lo-1101", inPage: "the address and label only for the fulfiller who claimed the order, or an owner; Custom Order decisions for reviewers and owners" }),
 
   // JSON endpoints the review components call. Plain 404 without a role, 403 with a role that is not enough.
   api("/api/review/pending", "review/pending/route.ts", "reviewer"),

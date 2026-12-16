@@ -18,6 +18,8 @@ import {
   Pagination,
 } from "@/reviewer-dash/app/_ui/ui";
 
+import "../shop/shop.css";
+
 export const dynamic = "force-dynamic";
 
 const PER = 10;
@@ -42,7 +44,7 @@ export default async function ShopDetailPage({
   const qParam = q ? `&q=${encodeURIComponent(q)}` : "";
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="sp-page flex flex-col gap-6">
       <PageHeader
         title="Item details"
         count={items.length}
@@ -68,13 +70,13 @@ export default async function ShopDetailPage({
         const options = parseOptionGroups(item.options);
         return (
           <Card key={item.id}>
-            <div className="flex gap-4">
-              <span className="hc-muted grid h-16 w-16 shrink-0 place-items-center rounded-md border border-[var(--border)] bg-[var(--sunken)]">
-                <Icon glyph="bag" size={28} />
+            <div className="sp-item-top sp-detail-top">
+              <span className="sp-thumb hc-muted" aria-hidden="true">
+                <Icon glyph="bag" size={24} />
               </span>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="hc-heading text-lg">{item.name}</span>
+                  <h2 className="hc-heading text-base [overflow-wrap:anywhere]">{item.name}</h2>
                   <Badge>{SHOP_CATEGORY_LABELS[item.category] ?? SHOP_CATEGORY_LABELS.other}</Badge>
                   {item.tracks.length === 0 ? (
                     <Badge outline>General</Badge>
@@ -116,7 +118,7 @@ export default async function ShopDetailPage({
               <Field label="Alternate link">
                 <Input name="alt_source" type="url" defaultValue={item.alt_source_url ?? ""} placeholder="https://..." />
               </Field>
-              <ActionButton pendingLabel="Saving...">Save</ActionButton>
+              <ActionButton variant="outline" pendingLabel="Saving...">Save</ActionButton>
             </form>
           </Card>
         );

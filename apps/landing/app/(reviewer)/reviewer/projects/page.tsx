@@ -1,3 +1,4 @@
+import "@/reviewer-dash/app/_ui/stacked-table.css";
 import { requirePage, can } from "@/reviewer-dash/lib/guard";
 import { listProjects, collaboratorsByProject } from "@/reviewer-dash/lib/db";
 import { builderNameFor, canReadReviewEvidence, redactBuilderUser } from "@/reviewer-dash/lib/reviewAccess";
@@ -99,6 +100,7 @@ export default async function ProjectsPage({
       </FilterBar>
 
       <Card padding="flush">
+        <div className="stk">
         <Table headers={headers}>
           {visible.map((p) => {
             const collabCount = collaborators.get(p.id)?.length ?? 0;
@@ -118,7 +120,7 @@ export default async function ProjectsPage({
                     {p.archived_at && <Badge>Archived</Badge>}
                   </div>
                 </td>
-                <td>
+                <td data-label="Builder">
                   {p.users ? (
                     <TextLink href={`/players/${p.user_id}`} className="font-bold">
                       {builderNameFor(access, p.users)}
@@ -132,8 +134,8 @@ export default async function ProjectsPage({
                     </div>
                   )}
                 </td>
-                <td>
-                  <div className="flex gap-3">
+                <td data-label="Links">
+                  <div className="inline-flex gap-3 align-middle">
                     {isSafeUrl(p.repo_url) && (
                       <TextLink href={p.repo_url} external>
                         Repo
@@ -147,10 +149,10 @@ export default async function ProjectsPage({
                     {!isSafeUrl(p.repo_url) && !isSafeUrl(p.demo_url) && <Muted>-</Muted>}
                   </div>
                 </td>
-                <td className="text-sm">
+                <td className="text-sm" data-label="Hackatime">
                   {p.hackatime_projects?.length ? p.hackatime_projects.join(", ") : <Muted>-</Muted>}
                 </td>
-                <td>
+                <td data-label="Created">
                   <Muted>
                     <Mono>{formatDate(p.created_at)}</Mono>
                   </Muted>
@@ -164,6 +166,7 @@ export default async function ProjectsPage({
             </EmptyRow>
           )}
         </Table>
+        </div>
       </Card>
       {total > 0 && (
         <p className="hc-caption mt-3 text-sm">

@@ -1,5 +1,5 @@
 /* eslint-disable @next/next/no-img-element */
-import { Suspense, type ReactNode } from "react";
+import { Suspense, type CSSProperties, type ReactNode } from "react";
 import { precheckView, type PrecheckView } from "@/reviewer-dash/lib/precheck";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -139,7 +139,12 @@ function NoteCallout({
   );
 }
 
-const HOURS_COLOR = { hackatime: "var(--hc-blue)", journals: "#e0701f" };
+// The two sources of logged hours, told apart without colour: Hackatime is solid ink, journals are ink stripes on the sunken track.
+// The legend swatches below use the same fills, and each row also names its source and its hours.
+const HOURS_FILL: Record<"hackatime" | "journals", CSSProperties> = {
+  hackatime: { background: "var(--text)" },
+  journals: { background: "repeating-linear-gradient(135deg, var(--text) 0 2px, transparent 2px 5px)", boxShadow: "inset 0 0 0 1px var(--text)" },
+};
 
 export default async function ReviewDetail({
   params,
@@ -506,10 +511,9 @@ export default async function ReviewDetail({
   const flagshipCard = !isOwn && access.isReviewer && (
     <Card
       padding="compact"
-      className="border-[color-mix(in_srgb,var(--hc-yellow)_45%,var(--border))] bg-[color-mix(in_srgb,var(--hc-yellow)_7%,var(--surface))]"
     >
       <div className="flex items-start gap-3">
-        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[color-mix(in_srgb,var(--hc-yellow)_18%,transparent)] text-[var(--hc-yellow-ink)]">
+        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--surface-active)] text-[var(--text)]">
           <Icon glyph="rep" size={20} />
         </span>
         <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2">
@@ -576,7 +580,7 @@ export default async function ReviewDetail({
         )}
       </p>
       {firstPassDeflated > 0 && (
-        <p className="mt-1 text-sm text-[var(--hc-red-ink)]">
+        <p className="hc-problem mt-1 text-sm">
           Deflated {firstPassDeflated}h{firstPassCutPct > 0 ? ` (-${firstPassCutPct}%)` : ""}
         </p>
       )}
@@ -825,32 +829,30 @@ export default async function ReviewDetail({
         <p className="mt-1 mb-3">
           <span className="hc-stat-value">{fmtHM(hours)}</span> <Muted className="text-sm">logged</Muted>
         </p>
-        {/* Blue vs a deepened orange: checked for colorblind
-            separation and contrast on both themes (blue/purple wasn't). */}
-        <div className="flex h-2 gap-0.5 rounded-full bg-[var(--sunken)]">
+        <div className="flex h-2 gap-0.5 rounded-full bg-[var(--sunken)] shadow-[inset_0_0_0_1px_var(--border)]">
           {htPct > 0 && (
             <div
               className="h-full rounded-full"
-              style={{ width: `${htPct}%`, background: HOURS_COLOR.hackatime }}
+              style={{ width: `${htPct}%`, ...HOURS_FILL.hackatime }}
               title={hackatimeHours === null ? "" : `Hackatime: ${fmtHM(hackatimeHours)}`}
             />
           )}
           {htPct < 100 && hours > 0 && (
             <div
               className="h-full rounded-full"
-              style={{ width: `${100 - htPct}%`, background: HOURS_COLOR.journals }}
+              style={{ width: `${100 - htPct}%`, ...HOURS_FILL.journals }}
               title={`Journals: ${fmtHM(journalHours)}`}
             />
           )}
         </div>
         <div className="mt-4 flex flex-col gap-2 text-sm">
           <a href="#hackatime" className="hc-link flex items-center gap-2" title="See Hackatime evidence">
-            <span className="hc-dot" style={{ background: HOURS_COLOR.hackatime }} />
+            <span className="inline-block size-2.5 shrink-0 rounded-[3px]" style={HOURS_FILL.hackatime} aria-hidden="true" />
             Hackatime
             <span className="ml-auto">{hackatimeHours === null ? "No Hackatime data" : <span className="hc-mono">{fmtHM(hackatimeHours)}</span>}</span>
           </a>
           <div className="flex items-center gap-2">
-            <span className="hc-dot" style={{ background: HOURS_COLOR.journals }} />
+            <span className="inline-block size-2.5 shrink-0 rounded-[3px]" style={HOURS_FILL.journals} aria-hidden="true" />
             Journals
             <span className="hc-mono ml-auto">{fmtHM(journalHours)}</span>
           </div>

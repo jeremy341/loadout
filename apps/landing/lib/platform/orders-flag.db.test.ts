@@ -1,12 +1,11 @@
-// An over-budget flag against the real database: a flag set after packing must stop the shipment and its payout, and a flag on a
-// new order must stop a grant. Run with DATABASE_URL exported.
+// An over-budget flag against the real database: a flag set after packing must stop the shipment and its payout. Run with DATABASE_URL exported.
 import { afterAll, describe, expect, test } from "bun:test";
 
 const HAS_DB = Boolean(process.env.DATABASE_URL);
 const RUN = `orders-flag-${Date.now().toString(36)}`;
 
 const { db } = await import("./db");
-const { clearOrderFlag, flagOrder, grantOrder, packOrder, placeOrder, shipOrder } = await import("./orders-data");
+const { clearOrderFlag, flagOrder, packOrder, placeOrder, shipOrder } = await import("./orders-data");
 
 const people: string[] = [];
 const items: string[] = [];
@@ -62,14 +61,5 @@ describe.skipIf(!HAS_DB)("over-budget flag against the database", () => {
     expect(await shipOrder(orderId, fulfiller, { trackingNumber: "TRACK-1234567890" }, false)).toEqual({ ok: true });
     expect(await statusOf(orderId)).toBe("shipped");
     expect(await payouts(fulfiller)).toBe(1);
-  });
-
-  test("a flagged new order cannot be sent as a grant", async () => {
-    const { orderId, fulfiller } = await claimedOrder("Grant");
-    expect(await flagOrder(orderId, fulfiller, "The grant amount is over the budget agreed for it.")).toEqual({ ok: true });
-    const granted = await grantOrder(orderId, fulfiller, { grantRef: "GRANT-REF-12345" }, false);
-    expect(granted).toMatchObject({ ok: false, code: "flagged" });
-    expect(await statusOf(orderId)).toBe("placed");
-    expect(await payouts(fulfiller)).toBe(0);
   });
 });

@@ -6,7 +6,6 @@ describe("the job registry", () => {
     expect([...JOB_NAMES]).toEqual([
       "hackatime-sync",
       "stats-snapshot",
-      "airbridge-preview",
       "queue-health",
       "session-cleanup",
       "rate-limit-cleanup",

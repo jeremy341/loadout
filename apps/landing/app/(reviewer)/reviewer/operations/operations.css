@@ -1,0 +1,24 @@
+/* Operations (staff look: .ulpi/design/staff-monochrome.md). Scoped to .ops-page. */
+.ops-page { min-width: 0; max-width: 100%; }
+.ops-page > * { min-width: 0; max-width: 100%; }
+.ops-page .hc-table-wrap { position: relative; }
+.ops-page form > .hc-btn { align-self: flex-start; }
+
+/* The schedule: rows 4px apart would be too tight for a flush list, so selection is a fill plus an ink edge, never the hover colour alone. */
+.ops-row { display: flex; flex-direction: column; gap: 4px; padding: 12px 16px; transition: background-color var(--t-quick) ease; }
+.ops-row:hover { background: var(--surface-hover); }
+.ops-row:active { background: var(--surface-active); }
+.ops-row[aria-current="page"] { background: var(--surface-active); box-shadow: inset 3px 0 0 var(--text); }
+.ops-row:focus-visible { outline-offset: -2px; }
+.ops-when { font-variant-numeric: tabular-nums; }
+
+/* The less common controls are a flat list of disclosures, not boxes inside the card. */
+.ops-secondary { display: flex; flex-direction: column; border-top: var(--hair) solid var(--border); }
+.ops-secondary .hc-details,
+.ops-flat .hc-details { background: transparent; border: 0; border-radius: 0; }
+.ops-secondary .hc-details { border-bottom: var(--hair) solid var(--border); }
+.ops-secondary .hc-details:last-child { border-bottom: 0; }
+.ops-secondary .hc-details > summary,
+.ops-flat .hc-details > summary { padding-inline: 0; min-height: 40px; }
+.ops-secondary .hc-details-body { padding: 0 0 12px; }
+.ops-flat { padding-block: var(--s-1); }

@@ -190,7 +190,6 @@ PATH=$node_dir:/usr/local/bin:/usr/bin:/bin
 23 * * * * root bash $CURRENT_LINK/apps/landing/scripts/run-cron-job.sh rate-limit-cleanup $SHARED_ENV >>/var/log/loadout-cron.log 2>&1
 5 */12 * * * root bash $CURRENT_LINK/apps/landing/scripts/run-cron-job.sh stats-snapshot $SHARED_ENV >>/var/log/loadout-cron.log 2>&1
 15 3 * * * root bash $CURRENT_LINK/apps/landing/scripts/run-cron-job.sh hackatime-sync $SHARED_ENV >>/var/log/loadout-cron.log 2>&1
-30 4 * * * root bash $CURRENT_LINK/apps/landing/scripts/run-cron-job.sh airbridge-preview $SHARED_ENV >>/var/log/loadout-cron.log 2>&1
 10,40 * * * * root bash $CURRENT_LINK/apps/landing/scripts/run-cron-job.sh fraud-precheck $SHARED_ENV >>/var/log/loadout-cron.log 2>&1
 25,55 * * * * root bash $CURRENT_LINK/apps/landing/scripts/run-cron-job.sh fraud-robert-sync $SHARED_ENV >>/var/log/loadout-cron.log 2>&1
 EOF

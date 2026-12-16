@@ -2,8 +2,9 @@ import Link from "next/link";
 import { db } from "@/lib/platform/db";
 import { operationStatus } from "@/lib/reviewer/program-operations";
 import { requirePage } from "@/reviewer-dash/lib/guard";
-import { ActionButton, Badge, Callout, Card, CardHeader, Details, EmptyRow, EmptyState, Field, Input, Mono, PageHeader, Pagination, Table } from "@/reviewer-dash/app/_ui/ui";
+import { ActionButton, Badge, Callout, Card, CardHeader, Checkbox, Details, EmptyRow, EmptyState, Field, Input, Mono, PageHeader, Pagination, Table } from "@/reviewer-dash/app/_ui/ui";
 import { controlOperation, createOperation } from "./actions";
+import "./operations.css";
 
 const dateTime = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
 const AUDIT_LIMIT = 12;
@@ -54,7 +55,7 @@ export default async function OperationsPage({ searchParams }: {
   const status = selected ? operationStatus(selected, now) : null;
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="ops-page flex flex-col gap-5">
       <PageHeader title="Operations" description="Schedule operations and track their status and audit history. All times are UTC." />
       {query.error ? <Callout tone="danger">{query.error}</Callout> : null}
       {query.ok ? <Callout tone="success">{query.ok}</Callout> : null}
@@ -72,13 +73,13 @@ export default async function OperationsPage({ searchParams }: {
                       <Link
                         href={`/operations?page=${page}&slug=${encodeURIComponent(operation.slug)}`}
                         aria-current={current ? "page" : undefined}
-                        className="flex flex-col gap-1 px-4 py-3 hover:bg-[var(--surface-hover)] aria-[current=page]:bg-[var(--surface-hover)] aria-[current=page]:shadow-[inset_3px_0_0_var(--primary)]"
+                        className="ops-row"
                       >
                         <span className="flex items-center justify-between gap-3">
-                          <span className="min-w-0 truncate font-bold">{operation.name}</span>
+                          <span className="min-w-0 truncate font-medium">{operation.name}</span>
                           <Badge tone={tone[state]}>{state}</Badge>
                         </span>
-                        <span className="hc-muted text-xs">{dateTime.format(operation.startsAt)} to {dateTime.format(operation.endedAt ?? operation.endsAt)} UTC</span>
+                        <span className="hc-muted ops-when text-xs">{dateTime.format(operation.startsAt)} to {dateTime.format(operation.endedAt ?? operation.endsAt)} UTC</span>
                       </Link>
                     </li>
                   );
@@ -98,15 +99,16 @@ export default async function OperationsPage({ searchParams }: {
                   <Badge tone={tone[status]}>{status}</Badge>
                   <Mono>{selected.slug}</Mono>
                 </div>
-                <p className="my-2">{dateTime.format(selected.startsAt)} to {dateTime.format(selected.endedAt ?? selected.endsAt)} UTC</p>
-                {selected.pausedAt && status === "Paused" ? <p className="hc-muted mb-2 text-sm">Paused since {dateTime.format(selected.pausedAt)} UTC.</p> : null}
+                <p className="mt-3 mb-1">{dateTime.format(selected.startsAt)} to {dateTime.format(selected.endedAt ?? selected.endsAt)} UTC</p>
+                {selected.pausedAt && status === "Paused" ? <p className="hc-muted mb-1 text-sm">Paused since {dateTime.format(selected.pausedAt)} UTC.</p> : null}
                 {status !== "Ended" ? (
-                  <div className="flex flex-col gap-3">
-                    <form action={controlOperation}>
+                  <div className="ops-controls mt-4 flex flex-col gap-4">
+                    <form action={controlOperation} className="flex flex-col gap-3">
                       <OperationFields slug={selected.slug} version={selected.version} control={status === "Paused" ? "resume" : "pause"} />
                       <ReasonField />
                       <ActionButton variant="outline">{status === "Paused" ? "Resume operation" : "Pause operation"}</ActionButton>
                     </form>
+                    <div className="ops-secondary">
                     <Details summary="Edit schedule or name">
                       <form action={controlOperation} className="flex flex-col gap-3">
                         <OperationFields slug={selected.slug} version={selected.version} control="edit" />
@@ -129,18 +131,19 @@ export default async function OperationsPage({ searchParams }: {
                       <Details summary="End operation now">
                         <form action={controlOperation} className="flex flex-col gap-3">
                           <OperationFields slug={selected.slug} version={selected.version} control="end" />
-                          <label><input type="checkbox" name="confirmEnd" value="yes" required /> Confirm early end</label>
+                          <Checkbox name="confirmEnd" value="yes" required label="Confirm early end" />
                           <ReasonField />
                           <ActionButton variant="danger">End operation</ActionButton>
                         </form>
                       </Details>
                     )}
+                    </div>
                   </div>
                 ) : <p className="hc-muted text-sm">This operation has ended and can no longer be changed.</p>}
               </Card>
               <Card padding="flush">
                 <CardHeader title="Audit history" count={audit.length} />
-                <p className="hc-muted px-4 pt-3 text-sm">Changes to {selected.name}, newest first. The latest {AUDIT_LIMIT} are shown.</p>
+                <p className="hc-muted px-4 py-3 text-sm">Changes to {selected.name}, newest first. The latest {AUDIT_LIMIT} are shown.</p>
                 <Table headers={["Time (UTC)", "Action", "Changed by", "Reason"]}>
                   {!audit.length ? <EmptyRow colSpan={4} title="No changes recorded for this operation" /> : null}
                   {audit.map((event) => (
@@ -162,7 +165,7 @@ export default async function OperationsPage({ searchParams }: {
         </Card>
       )}
       {operations.length ? (
-        <Card>
+        <Card className="ops-flat">
           <Details summary="Schedule a new operation" open={Boolean(query.error) && !query.slug}>
             <div className="pt-3">
               <form action={createOperation} className="flex flex-col gap-3">

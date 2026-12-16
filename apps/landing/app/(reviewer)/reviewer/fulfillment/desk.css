@@ -1,0 +1,227 @@
+/* The fulfilment desk (brief: .ulpi/design/fulfilment-desk.md, look: .ulpi/design/staff-monochrome.md). Only the staff hc-* tokens from
+   reviewer-dash/app/_ui/admin.css. Everything is under .fd-* so the desk can be deleted with this folder. */
+
+.fd-page { display: flex; flex-direction: column; gap: var(--s-5, 20px); width: 100%; min-width: 0; max-width: 100%; }
+.fd-page > * { min-width: 0; max-width: 100%; }
+.fd-back { align-self: flex-start; font-size: 14px; }
+
+.fd-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 16px; }
+.fd-head-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* ---- List tools: one search row, then the two filter rows as quiet, scrollable chips ---- */
+.fd-tools { display: flex; flex-direction: column; gap: 8px; }
+.fd-search { display: flex; gap: 8px; max-width: 420px; }
+.fd-search .hc-input { flex: 1; min-width: 0; }
+.fd-chip-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.fd-chip-label { flex: none; width: 40px; color: var(--muted); font-size: 12px; font-weight: var(--w-medium); }
+.fd-chips { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.fd-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 12px;
+  border: var(--hair) solid var(--border-strong);
+  border-radius: var(--r-control);
+  background: var(--surface);
+  color: var(--secondary);
+  font-size: 13px;
+  font-weight: var(--w-medium);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color var(--t-quick) ease, color var(--t-quick) ease, transform var(--t-press) var(--ease);
+}
+.fd-chip:hover { background: var(--surface-hover); color: var(--text); }
+.fd-chip:active { background: var(--surface-active); transform: scale(0.96); }
+.fd-chip[aria-current="page"] { background: var(--surface-active); border-color: var(--text); color: var(--text); }
+.fd-active-filter { font-size: 14px; }
+
+/* ---- The list: a table in a hairline panel on wide screens, one stacked panel on phones ---- */
+.fd-table {
+  position: relative;
+  border: var(--hair) solid var(--border);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-raised);
+}
+.fd-table:focus-visible { outline-offset: 2px; }
+.fd-table .hc-table :is(th, td) { padding-block: 10px; }
+.fd-table .hc-table :is(th, td) { padding-inline: var(--s-3); }
+.fd-table .hc-table :is(th, td):first-child { padding-left: var(--s-4); }
+.fd-table .hc-table :is(th, td):last-child { padding-right: var(--s-4); }
+/* Only the item column and the stage badges may wrap; every other cell stays on one line so a row is one or two lines high. */
+.fd-table .hc-table td:not(:nth-child(2), :nth-child(3)) { white-space: nowrap; }
+.fd-table .hc-table td:nth-child(2) { min-width: 14rem; max-width: 24rem; overflow-wrap: anywhere; }
+.fd-money { display: inline-flex; flex-direction: column; }
+.fd-money-sub::before { content: " · "; }
+.fd-table .fd-money-sub::before { content: none; }
+.fd-table .fd-money-sub { font-size: 12px; }
+.fd-ref { font-family: var(--font-monospace); font-weight: var(--w-medium); white-space: nowrap; }
+.fd-stage-cell { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.fd-rows {
+  display: none;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: var(--hair) solid var(--border);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-raised);
+  overflow: clip;
+}
+.fd-row { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 12px 16px; border-bottom: var(--hair) solid var(--border); }
+.fd-row:last-child { border-bottom: 0; }
+.fd-row:active { background: var(--surface-active); }
+/* The reference link covers the whole row, so the target is the row, not a 20px word. */
+.fd-row .fd-ref::after { content: ""; position: absolute; inset: 0; }
+.fd-row:has(.fd-ref:focus-visible) { outline: var(--focus-ring, 2px solid var(--text)); outline-offset: -2px; }
+.fd-row .fd-ref:focus-visible { outline: none; }
+.fd-row-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 15px; }
+.fd-row-item { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.fd-pager { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.fd-pager-links { display: flex; gap: 8px; }
+
+@media (max-width: 640px) {
+  .fd-table { display: none; }
+  .fd-rows { display: block; }
+  /* Phone targets stay 44px; the chip rows scroll sideways instead of stacking into four lines. */
+  .fd-chip { min-height: 44px; }
+  .fd-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-block: 2px; margin-inline: -16px; padding-inline: 16px; scroll-padding-inline: 16px; }
+  .fd-chips::-webkit-scrollbar { display: none; }
+  .fd-chips .fd-chip:focus-visible { outline-offset: -2px; }
+  .fd-chip-row { flex-direction: column; align-items: stretch; gap: 2px; }
+  .fd-chip-label { width: auto; }
+  .fd-search { max-width: none; }
+}
+
+/* ---- The order page ---- */
+.fd-order-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.fd-order-head .hc-title { overflow-wrap: anywhere; }
+.fd-order { display: grid; gap: 16px; min-width: 0; }
+.fd-main { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.fd-side { min-width: 0; }
+
+@media (min-width: 1024px) {
+  .fd-order { grid-template-columns: minmax(0, 1fr) 340px; align-items: start; }
+  .fd-main { grid-column: 1; grid-row: 1; }
+  .fd-side { grid-column: 2; grid-row: 1; position: sticky; top: 72px; }
+}
+
+.fd-next { display: flex; flex-direction: column; gap: 12px; }
+.fd-next-sentence { font-size: 15px; font-weight: var(--w-medium); line-height: 1.45; }
+.fd-sub { display: flex; flex-direction: column; gap: 8px; }
+
+/* The less common actions are a flat list of disclosures inside the card, not boxes inside a box. */
+.fd-secondary { display: flex; flex-direction: column; border-top: var(--hair) solid var(--border); }
+.fd-secondary .hc-details { background: transparent; border: 0; border-radius: 0; border-bottom: var(--hair) solid var(--border); }
+.fd-secondary .hc-details:last-child { border-bottom: 0; }
+.fd-secondary .hc-details > summary { padding-inline: 0; min-height: 40px; border-radius: var(--r-tile); }
+.fd-secondary .hc-details-body { display: flex; flex-direction: column; gap: 10px; padding: 0 0 12px; }
+
+.fd-form { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
+.fd-form > .hc-btn { align-self: flex-start; }
+.fd-inline-form { flex-direction: row; flex-wrap: wrap; align-items: flex-end; }
+.fd-inline-form > .hc-label { flex: 1 1 220px; }
+.fd-inline-form > .hc-btn { align-self: flex-end; }
+
+/* Each section of an order is its own panel: one hairline, one soft shadow, one radius. */
+.fd-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: var(--s-4);
+  border: var(--hair) solid var(--border);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-raised);
+}
+.fd-panel > .hc-table-wrap { position: relative; border: var(--hair) solid var(--border); border-radius: var(--r-tile); }
+.fd-panel-body { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.fd-panel-body > * { max-width: 100%; }
+.fd-address {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  padding: 12px 16px;
+  border: var(--hair) solid var(--border);
+  border-radius: var(--r-tile);
+  background: var(--sunken);
+  font-size: 16px;
+  font-style: normal;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.fd-panel .hc-table td:first-child { min-width: 12rem; overflow-wrap: anywhere; }
+.fd-panel .hc-table td:not(:first-child) { white-space: nowrap; }
+.fd-total { align-self: flex-end; font-variant-numeric: tabular-nums; }
+
+/* Progress: four-pixel bars that fill in order. Done is ink, not yet is a faint bar, cancelled is dashed. */
+.fd-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.fd-steps > li { display: flex; flex-direction: column; gap: 2px; color: var(--muted); font-size: 14px; min-width: 0; }
+.fd-steps > li::before { content: ""; order: -1; height: 4px; margin-bottom: 8px; border-radius: 2px; background: var(--border-strong); }
+.fd-steps > li[data-done="true"] { color: var(--text); }
+.fd-steps > li[data-done="true"]::before { background: var(--text); }
+.fd-steps > li[data-cancelled="true"]::before { background: repeating-linear-gradient(90deg, var(--text) 0 6px, transparent 6px 10px); }
+.fd-steps > li[aria-current="step"] .fd-step-name { font-weight: var(--w-medium); }
+.fd-step-mark { display: inline-flex; height: 16px; }
+.fd-step-at { font-variant-numeric: tabular-nums; }
+
+.fd-history { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.fd-history > li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 8px 0; border-bottom: var(--hair) solid var(--border); }
+.fd-history > li:last-child { border-bottom: 0; padding-bottom: 0; }
+.fd-history > li:first-child { padding-top: 0; }
+
+.fd-roster-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 12px; }
+.fd-roster-actions .fd-form { gap: 4px; }
+.fd-roster-wrap { position: relative; border: var(--hair) solid var(--border); border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-raised); }
+.fd-roster-wrap:focus-visible { outline-offset: 2px; }
+.fd-roster :is(th, td) { padding-block: 10px; }
+.fd-roster :is(th, td):first-child { padding-left: var(--s-4); }
+
+/* ---- The A6 label: never on screen; the only thing printed from an order page that has one ---- */
+.fd-label { display: none; }
+
+@page fd-label {
+  size: 105mm 148mm;
+  margin: 0;
+}
+
+@media print {
+  /* Only the label and the boxes that hold it are laid out: anything else, even hidden, would push the label onto a second page.
+     The holders give up their spacing, so the label is the first and only box and starts the fd-label page. */
+  body:has(.fd-label) *:not(:has(.fd-label), .fd-label, .fd-label *) { display: none !important; }
+  html:has(.fd-label),
+  body:has(.fd-label),
+  body:has(.fd-label) :has(.fd-label) {
+    display: block !important;
+    position: static !important;
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    background: none !important;
+    overflow: visible !important;
+  }
+  .fd-label {
+    page: fd-label;
+    display: flex;
+    flex-direction: column;
+    width: 105mm;
+    /* A hair under 148mm, so rounding can never spill onto a second sheet. */
+    height: 147.5mm;
+    padding: 9mm 8mm;
+    box-sizing: border-box;
+    background: Canvas;
+    color: CanvasText;
+    font-family: var(--font-body);
+    break-inside: avoid;
+  }
+  .fd-label p { margin: 0; }
+  .fd-label-brand { font-size: 14pt; font-weight: 800; letter-spacing: 0.18em; }
+  .fd-label-to { margin-top: 10mm !important; font-size: 8pt; letter-spacing: 0.12em; text-transform: uppercase; }
+  .fd-label-address { flex: 1; margin-top: 2mm; font-size: 13pt; line-height: 1.45; }
+  .fd-label-address p:first-child { font-size: 15pt; font-weight: 700; }
+  .fd-label-foot { font-size: 8pt; }
+}

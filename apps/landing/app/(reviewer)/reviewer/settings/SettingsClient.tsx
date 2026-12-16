@@ -8,7 +8,6 @@ import { Card, DescriptionList, Mono } from "@/reviewer-dash/app/_ui/ui";
 import FlagsSection from "./FlagsSection";
 import type { FlagRow } from "./flag-rows";
 import {
-  ACCENTS,
   THEME_INFO,
   THEMES,
   type StaffSettings,
@@ -22,16 +21,6 @@ const SECTIONS = [
   { id: "account", label: "Account", glyph: "person" },
 ] as const;
 type Section = (typeof SECTIONS)[number]["id"];
-
-const ACCENT_LABEL: Record<(typeof ACCENTS)[number], string> = {
-  theme: "Match theme",
-  red: "Red",
-  orange: "Orange",
-  green: "Green",
-  cyan: "Cyan",
-  blue: "Blue",
-  purple: "Purple",
-};
 
 function Toggle({
   label,
@@ -80,8 +69,8 @@ function ThemeCard({ theme, selected, onPick }: { theme: Theme; selected: boolea
       </span>
       <span className="flex items-center justify-between gap-2 px-1">
         <span className="min-w-0">
-          <span className="block truncate text-sm font-bold">{info.label}</span>
-          <span className="hc-caption block truncate text-xs">{info.note}</span>
+          <span className="block text-sm font-bold">{info.label}</span>
+          <span className="hc-caption block text-xs">{info.note}</span>
         </span>
         {selected && <Icon glyph="checkmark" size={20} aria-hidden />}
       </span>
@@ -130,7 +119,6 @@ export default function SettingsClient({
     // Apply right away; the server renders the same attributes on the next load.
     const el = document.documentElement;
     el.dataset.theme = next.theme;
-    el.dataset.accent = next.accent;
     el.dataset.font = next.font;
     el.dataset.monoFont = next.monoFont;
     el.dataset.density = next.compact ? "compact" : "normal";
@@ -170,7 +158,7 @@ export default function SettingsClient({
           <>
             <Card>
               <h2 className="hc-heading text-base">Theme</h2>
-              <p className="hc-caption mt-1 mb-4 text-sm">The whole reviewer site switches as soon as you pick one.</p>
+              <p className="hc-caption mt-1 mb-5 text-sm">The whole reviewer site switches as soon as you pick one.</p>
               <div className="hc-theme-grid">
                 {THEMES.map((theme) => (
                   <ThemeCard
@@ -178,27 +166,6 @@ export default function SettingsClient({
                     theme={theme}
                     selected={settings.theme === theme}
                     onPick={() => update({ theme })}
-                  />
-                ))}
-              </div>
-            </Card>
-
-            <Card>
-              <h2 className="hc-heading text-base">Accent color</h2>
-              <p className="hc-caption mt-1 mb-4 text-sm">
-                Buttons, links and highlights. Match theme uses the theme&apos;s own color.
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {ACCENTS.map((accent) => (
-                  <button
-                    key={accent}
-                    type="button"
-                    className="hc-swatch"
-                    data-accent={accent}
-                    aria-pressed={settings.accent === accent}
-                    aria-label={ACCENT_LABEL[accent]}
-                    title={ACCENT_LABEL[accent]}
-                    onClick={() => update({ accent })}
                   />
                 ))}
               </div>

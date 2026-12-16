@@ -13,9 +13,8 @@ export default async function BudgetPage() {
     return <NotAvailableYet>Budget, Ore balances, and order totals do not have a live ledger reader yet.</NotAvailableYet>;
   }
   return (
-    <div className="flex flex-col gap-6">
+    <BudgetView>
       <DataNote kind="sample">Budget figures, balances, and order totals below are preview data.</DataNote>
-      <BudgetView />
-    </div>
+    </BudgetView>
   );
 }

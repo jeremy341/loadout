@@ -65,14 +65,25 @@ export function sessionCookieOptions(expires: Date, env: NodeJS.ProcessEnv = pro
   return secure && domain ? { ...options, domain } : options;
 }
 
-// Creates a session for a person and returns the raw token for the cookie. Only its hash is stored.
-export async function createSession(personId: string, now = new Date()): Promise<{ token: string; expires: Date }> {
+// Creates a session for a person and returns the raw token for the cookie. Only its hash is stored. shipTo is the sealed Hack Club
+// Auth address (lib/platform/ship-to.ts), held only as long as the session.
+export async function createSession(personId: string, now = new Date(), shipTo: string | null = null): Promise<{ token: string; expires: Date }> {
   const token = newToken();
   const expires = sessionExpiry(now);
   await db().session.create({
-    data: { personId, tokenHash: hashToken(token), expiresAt: expires },
+    data: { personId, tokenHash: hashToken(token), expiresAt: expires, ...(shipTo ? { shipTo } : {}) },
   });
   return { token, expires };
+}
+
+// The sealed shipping address on the signed-in session, if that session belongs to personId and is still live. An impersonating
+// owner's own session never matches the builder, so an order never takes the wrong person's address.
+export async function sessionShipTo(personId: string, now = new Date()): Promise<string | null> {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  if (!token) return null;
+  const session = await db().session.findUnique({ where: { tokenHash: hashToken(token) }, select: { personId: true, expiresAt: true, shipTo: true } });
+  if (!session || session.personId !== personId || session.expiresAt <= now) return null;
+  return session.shipTo ?? null;
 }
 
 export async function destroySession(token: string): Promise<void> {

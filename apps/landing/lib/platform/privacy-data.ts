@@ -10,14 +10,24 @@
 //   WriteResult = { ok: true } | { ok: false, message }
 //
 // The export keeps the person's own data, including what the Slack bot holds about them (see bot/export.ts). It never includes a key
-// hash, a session token, a reviewer's note or a
-// staff-only field (hold reasons, lapse addresses, ban reasons).
+// hash, a session token, a reviewer's note or a staff-only field (hold reasons, lapse addresses, ban reasons). For a shipping
+// address it says whether one is held for each order and for how long, not the address itself (SHIPPING_ADDRESS_HELD).
 import { recordAudit, type AuditInput } from "./audit";
 import { db } from "./db";
 import { botExportFor } from "./bot/export-data";
 import { canCancelErasure, canRequestErasure, erasureScheduledFor, exportEnvelope, exportedFormSubmission } from "./privacy";
 
 export type WriteResult = { ok: true } | { ok: false; message: string };
+
+// A shipping address is held, sealed, on an open order only (ship-to.ts), and cleared when the order is delivered or cancelled. The
+// export says so rather than copying the address into a file an API key can also download: it is the person's own Hack Club Auth
+// address, which they can read there.
+export const SHIPPING_ADDRESS_HELD =
+  "Held, encrypted, for this order until it is delivered or cancelled: a copy of the primary address on your Hack Club Auth account, shown only to the fulfiller who claimed the order and to owners.";
+
+function shippingAddressNote(sealed: string | null): string | null {
+  return sealed ? SHIPPING_ADDRESS_HELD : null;
+}
 
 // A reviewer's note is never part of a builder's export, not even on the builder's own projects. Keeping the field list here
 // makes that easy to check (privacy-data.test.ts).
@@ -164,6 +174,7 @@ export async function buildExport(personId: string, now: Date = new Date()): Pro
           status: true,
           totalOre: true,
           region: true,
+          shipTo: true,
           createdAt: true,
           updatedAt: true,
           lines: { select: { itemId: true, option: true, quantity: true, unitOre: true } },
@@ -314,7 +325,7 @@ export async function buildExport(personId: string, now: Date = new Date()): Pro
     hackatime: hackatime ? { linked: true, ...hackatime } : { linked: false },
     hours: hours.map((h) => ({ project: h.hackatimeName, day: h.day.toISOString().slice(0, 10), seconds: h.seconds, source: h.source })),
     ledger,
-    orders,
+    orders: orders.map(({ shipTo, ...order }) => ({ ...order, shippingAddress: shippingAddressNote(shipTo) })),
     customOrders,
     notifications,
     notificationPreferences: prefs,

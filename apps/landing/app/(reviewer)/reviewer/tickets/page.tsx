@@ -1,4 +1,5 @@
 import { requirePage } from "@/reviewer-dash/lib/guard";
+import { ActionsHeader } from "@/reviewer-dash/app/_components/ActionsHeader";
 import { ticketStats, ticketActivity, resolverLeaderboard } from "@/reviewer-dash/lib/tickets";
 import { listHelpers } from "@/reviewer-dash/lib/db";
 import { addHelperAction, removeHelperAction } from "@/reviewer-dash/app/actions";
@@ -34,13 +35,13 @@ async function HelperManager() {
         </p>
         <TeamDataNote />
         <form action={addHelperAction} className="flex flex-wrap gap-2">
-          <Input name="slackId" placeholder="Handle" className="hc-mono max-w-56" required />
+          <Input name="slackId" placeholder="Handle" aria-label="Helper handle" className="hc-mono max-w-56" required />
           <ActionButton icon="member-add" pendingLabel="Adding...">
             Add helper
           </ActionButton>
         </form>
       </div>
-      <Table headers={["Helper", "Handle", ""]}>
+      <Table headers={["Helper", "Handle", <ActionsHeader key="a" />]}>
         {helpers.map((h) => (
           <tr key={h.slack_user_id}>
             <td className="font-bold">
@@ -52,7 +53,7 @@ async function HelperManager() {
             <td className="text-right">
               <form action={removeHelperAction}>
                 <input type="hidden" name="slackId" value={h.slack_user_id} />
-                <ActionButton variant="ghost" size="sm" pendingLabel="Removing...">
+                <ActionButton variant="ghost" size="sm" pendingLabel="Removing..." confirm={`Remove ${h.slack_user_id} as a helper?`}>
                   Remove
                 </ActionButton>
               </form>
@@ -95,7 +96,7 @@ export default async function TicketsPage() {
   const [stats, activity] = await Promise.all([ticketStats(), ticketActivity()]);
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6 [&>header]:mb-0">
       <PageHeader
         title="Tickets"
         count={stats.open}
@@ -104,8 +105,8 @@ export default async function TicketsPage() {
 
       <StatGrid>
         <Stat label="Total" value={stats.total} icon="list-bulleted" />
-        <Stat label="Open" value={stats.open} icon="message-exclamation" tone="warning" />
-        <Stat label="Resolved" value={stats.resolved} icon="checkmark" tone="success" />
+        <Stat label="Open" value={stats.open} icon="message-exclamation" />
+        <Stat label="Resolved" value={stats.resolved} icon="checkmark" />
       </StatGrid>
 
       <Card>
@@ -115,7 +116,7 @@ export default async function TicketsPage() {
 
       <TicketsClient />
 
-      <div className={`grid grid-cols-1 gap-6 ${access.isOwner ? "lg:grid-cols-2" : ""}`}>
+      <div className={`grid grid-cols-1 items-start gap-6 ${access.isOwner ? "lg:grid-cols-2" : ""}`}>
         <ResolverLeaderboard />
         {access.isOwner && <HelperManager />}
       </div>

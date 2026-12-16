@@ -87,8 +87,8 @@ export function PaletteFooter({ onShortcuts }: { onShortcuts: () => void }) {
       <span>
         <kbd className="hc-kbd">Esc</kbd> to close
       </span>
-      <button type="button" className="hc-kbd" onClick={onShortcuts}>
-        ? shortcuts
+      <button type="button" className="hc-btn hc-btn-ghost hc-btn-sm" onClick={onShortcuts}>
+        <kbd className="hc-kbd">?</kbd> Shortcuts
       </button>
     </div>
   );

@@ -31,7 +31,7 @@ function StatusBadge({ item }: { item: PersonalShopItem }) {
 // own shop, can be bought once, and stay hidden until activated.
 export function PersonalShopItems({ items, error }: { items: PersonalShopItem[]; error?: string }) {
   return (
-    <Card padding="flush">
+    <Card padding="flush" className="sp-personal">
       <CardHeader title="Personal items" icon="person" count={items.length} />
       <div className="flex flex-col gap-4 px-4 py-4">
         <p className="hc-caption max-w-3xl text-sm">
@@ -77,13 +77,13 @@ export function PersonalShopItems({ items, error }: { items: PersonalShopItem[];
         </Details>
       </div>
 
-      <Table headers={["Item", "For", "Status", ""]}>
+      <Table headers={["Item", "For", "Status", <span key="actions" className="sr-only">Actions</span>]}>
         {items.length === 0 && <EmptyRow colSpan={4} title="No personal items yet" icon="bag" />}
         {items.map((item) => (
           <tr key={item.id} className={item.active || item.purchase ? "" : "opacity-70"}>
             <td>
               <div className="flex items-center gap-3">
-                <span className="hc-muted grid h-10 w-10 shrink-0 place-items-center rounded-md border border-[var(--border)]">
+                <span className="sp-thumb sp-thumb-sm hc-muted" aria-hidden="true">
                   <Icon glyph="bag" size={22} />
                 </span>
                 <div className="min-w-0">
@@ -118,7 +118,7 @@ export function PersonalShopItems({ items, error }: { items: PersonalShopItem[];
                   </form>
                   <form action={deletePersonalShopItem}>
                     <input type="hidden" name="id" value={item.id} />
-                    <ActionButton variant="danger" size="sm" pendingLabel="Deleting..." confirm={`Delete "${item.name}"?`}>
+                    <ActionButton variant="outline" size="sm" pendingLabel="Deleting..." confirm={`Delete "${item.name}"?`}>
                       Delete
                     </ActionButton>
                   </form>

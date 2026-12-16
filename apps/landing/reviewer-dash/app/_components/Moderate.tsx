@@ -19,7 +19,7 @@ export function WarnForm({ userId, compact = false }: { userId: string; compact?
   return (
     <form action={warnPlayer} className="flex items-center gap-2">
       <input type="hidden" name="userId" value={userId} />
-      {!compact && <Input name="message" placeholder="Note to the builder (optional)" className="min-w-0 flex-1" />}
+      {!compact && <Input name="message" placeholder="Note to the builder (optional)" aria-label="Note to the builder" className="min-w-0 flex-1" />}
       <ActionButton variant="outline" size="sm" icon="important" pendingLabel="Warning...">
         Warn
       </ActionButton>
@@ -45,6 +45,7 @@ export function BanForm({
       <Input
         name="reason"
         placeholder="Reason"
+        aria-label="Ban reason"
         maxLength={1000}
         className={compact ? "w-32" : "min-w-32 flex-1"}
         required
@@ -67,8 +68,8 @@ export function NotifyForm({ userId }: { userId: string }) {
   return (
     <form action={sendNotification} className="flex flex-wrap items-center gap-2">
       <input type="hidden" name="userId" value={userId} />
-      <Input name="title" placeholder="Title" maxLength={100} className="w-40" required />
-      <Input name="body" placeholder="Message" maxLength={500} className="min-w-40 flex-1" required />
+      <Input name="title" placeholder="Title" aria-label="Notification title" maxLength={100} className="w-40" required />
+      <Input name="body" placeholder="Message" aria-label="Notification message" maxLength={500} className="min-w-40 flex-1" required />
       <ActionButton variant="outline" size="sm" icon="send" pendingLabel="Sending...">
         Notify
       </ActionButton>
@@ -76,11 +77,16 @@ export function NotifyForm({ userId }: { userId: string }) {
   );
 }
 
-export function LiftBanForm({ userId }: { userId: string }) {
+export function LiftBanForm({ userId, name }: { userId: string; name?: string }) {
   return (
     <form action={liftBan}>
       <input type="hidden" name="userId" value={userId} />
-      <ActionButton variant="success" size="sm" pendingLabel="Lifting...">
+      <ActionButton
+        variant="outline"
+        size="sm"
+        pendingLabel="Lifting..."
+        confirm={`Lift every active ban on ${name ?? "this builder"}? They can sign in again straight away.`}
+      >
         Lift ban
       </ActionButton>
     </form>

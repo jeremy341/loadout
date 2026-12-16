@@ -3,7 +3,7 @@ import { cookies, headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import "@/reviewer-dash/app/_ui/admin.css";
-import "@/reviewer-dash/app/_ui/themes.css";
+import "@/reviewer-dash/app/_ui/tokens.css";
 import "@/reviewer-dash/app/reviewer-root.css";
 import "@/reviewer-dash/app/_ui/rail.css";
 import ReviewerNotice from "@/reviewer-dash/app/_ui/ReviewerNotice";
@@ -68,7 +68,7 @@ export default async function ReviewerLayout({ children }: { children: React.Rea
 
   return (
     <div className="reviewer-root">
-      <ThemeBridge theme={settings.theme} accent={settings.accent} font={settings.font} monoFont={settings.monoFont} density={settings.compact ? "compact" : "normal"} />
+      <ThemeBridge theme={settings.theme} font={settings.font} monoFont={settings.monoFont} density={settings.compact ? "compact" : "normal"} />
       <div className="admin-shell">
         <Tooltips />
         <a className="rv-skip" href="#main">

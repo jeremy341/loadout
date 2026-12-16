@@ -5,7 +5,7 @@ export const BKLIT_THEME = {
   "--foreground": "var(--text)",
   "--chart-label": "var(--secondary)",
   "--chart-grid": "var(--border-strong)",
-  "--chart-line-primary": "var(--hc-cyan)",
+  "--chart-line-primary": "var(--text)",
   "--chart-foreground-muted": "var(--muted)",
   "--card": "var(--surface)",
   "--muted-foreground": "var(--secondary)",

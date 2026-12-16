@@ -12,7 +12,7 @@
 }
 
 .rf-claim[data-state="refused"] {
-  border-bottom-color: var(--hc-red);
+  border-bottom: 2px solid var(--text);
 }
 
 .rf-claim-refused {
@@ -78,7 +78,7 @@
 }
 
 .rf-bar-countdown {
-  font-weight: 700;
+  font-weight: var(--w-medium);
 }
 
 .rf-bar-actions {
@@ -113,7 +113,7 @@
 .rf-hints kbd {
   padding: 0 4px;
   border: 1px solid var(--border);
-  border-radius: 2px;
+  border-radius: calc(var(--r-tile) - 4px);
   background: var(--sunken);
   font-size: calc(11px * var(--reviewer-reading-scale, 1));
 }

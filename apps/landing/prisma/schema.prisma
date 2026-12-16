@@ -108,6 +108,9 @@ model Session {
   tokenHash String   @unique
   expiresAt DateTime
   createdAt DateTime @default(now())
+  // The buyer's Hack Club Auth shipping address, sealed (lib/platform/ship-to.ts). Only with LOADOUT_HCA_ADDRESS=on; goes with
+  // the session. Copied to an order when one is placed.
+  shipTo    String?
 
   @@index([personId])
   @@index([expiresAt])
@@ -518,6 +521,9 @@ model ShopOrder {
   carrier        String?
   supplier       String?
   shippedById    String?
+  // The sealed shipping address copied from the buyer's session at placement (lib/platform/ship-to.ts). Cleared in the same
+  // transaction that marks the order delivered or cancelled. Only the claiming fulfiller and owners may read it.
+  shipTo         String?
   createdAt    DateTime                @default(now())
   updatedAt    DateTime                @updatedAt
   lines        ShopOrderLine[]

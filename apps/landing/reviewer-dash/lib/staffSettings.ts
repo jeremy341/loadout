@@ -4,8 +4,9 @@ import { parseCustomReviewMacros, type CustomReviewMacro } from "./reviewMacros"
 
 // Light and dark only. Pixl's editor themes (JetBrains, Cursor, Tokyo Night and the rest) are not offered here; "system" follows the site.
 export const THEMES = ["system", "dark", "light"] as const;
-// "theme" uses the theme's own accent (red for System, Dark and Light).
-export const ACCENTS = ["theme", "red", "orange", "green", "cyan", "blue", "purple"] as const;
+// The staff area is black and white: there is one accent (ink) and no picker. The list stays so a row stored with an old colour still parses
+// (anything unknown falls back to "theme").
+export const ACCENTS = ["theme"] as const;
 
 // The interface and code fonts. Pixl offers a picker; LOADOUT has one system stack and one code font, so each list has one entry
 // (the Settings page no longer shows a Fonts section). The fields stay so a stored row still parses.
@@ -49,7 +50,7 @@ export interface StaffSettings {
   reviewMacroPromptDismissed: boolean;
 }
 
-// What the settings page shows for each theme. The colours themselves live in app/_ui/themes.css; `preview` is only the little card
+// What the settings page shows for each theme. The colours themselves live in app/_ui/tokens.css; `preview` is only the little card
 // in the picker.
 export const THEME_INFO: Record<
   Theme,
@@ -58,10 +59,10 @@ export const THEME_INFO: Record<
   system: {
     label: "System",
     note: "Follows the site's light or dark setting",
-    preview: { bg: "#131418", surface: "#f9fafc", text: "#8492a6", primary: "#ec3750" },
+    preview: { bg: "#171717", surface: "#f5f5f5", text: "#808080", primary: "#808080" },
   },
-  dark: { label: "Dark", note: "Always dark", preview: { bg: "#131418", surface: "#17171d", text: "#f4f4f6", primary: "#ec3750" } },
-  light: { label: "Light", note: "Always light", preview: { bg: "#f9fafc", surface: "#ffffff", text: "#1f2d3d", primary: "#ec3750" } },
+  dark: { label: "Dark", note: "Always dark", preview: { bg: "#171717", surface: "#212121", text: "#e8e8e8", primary: "#e8e8e8" } },
+  light: { label: "Light", note: "Always light", preview: { bg: "#f5f5f5", surface: "#ffffff", text: "#0a0a0a", primary: "#0a0a0a" } },
 };
 
 export const DEFAULT_STAFF_SETTINGS: StaffSettings = {

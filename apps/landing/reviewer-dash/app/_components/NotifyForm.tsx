@@ -171,8 +171,13 @@ export function NotifyForm() {
             />
           </Field>
 
-          <div>
-            <Button type="submit" icon="send-fill" disabled>Sending unavailable</Button>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button type="submit" icon="send-fill" disabled aria-describedby="notify-unavailable">
+              Sending unavailable
+            </Button>
+            <Muted className="text-sm">
+              <span id="notify-unavailable">Nothing is sent from this site yet. This is a draft and preview only.</span>
+            </Muted>
           </div>
         </form>
       </Card>

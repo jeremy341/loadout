@@ -45,7 +45,7 @@ export function buildNav(access: AdminAccess): NavModel {
     [!reviewer && access.canFraudReview, { href: "/review/fraud-reviews", label: "Integrity reviews", glyph: "view" }],
     [reviewer, { href: "/projects", label: "Projects", glyph: "rep" }],
     [owner || access.isHelper, { href: "/tickets", label: "Tickets", glyph: "support" }],
-    [owner || access.isFulfiller, { href: "/fulfillment", label: "Fulfillment", glyph: "package" }],
+    [owner || access.isFulfiller, { href: "/fulfillment", label: "Fulfilment", glyph: "package" }],
   ]);
 
   // Grouped by what the page is for. Every link is a page that exists on this site. Only owners have groups.
@@ -57,8 +57,8 @@ export function buildNav(access: AdminAccess): NavModel {
       items: pick([
         [owner, { href: "/players", label: "Builders", glyph: "people-3" }],
         [owner, { href: "/reviewers", label: "Reviewers", glyph: "checkmark" }],
-        // The Fulfillers list is a tab of the Fulfillment page, which only an owner may open (canOpenFulfillmentTab).
-        [owner, { href: "/fulfillment?status=fulfillers", label: "Fulfillers", glyph: "package", also: ["/fulfillers"] }],
+        // The fulfiller roster (owners), next to the desk it staffs.
+        [owner, { href: "/fulfillers", label: "Fulfillers", glyph: "package" }],
         [owner, { href: "/admins", label: "Team & roles", glyph: "person" }],
       ]),
     },

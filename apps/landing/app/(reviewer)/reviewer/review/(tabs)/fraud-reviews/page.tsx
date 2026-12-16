@@ -1,3 +1,4 @@
+import "@/reviewer-dash/app/_ui/stacked-table.css";
 import { QueuePagination } from "../QueuePagination";
 import { paginate, type Query } from "../queue-view";
 import { requirePage, requireGuidelinesAck } from "@/reviewer-dash/lib/guard";
@@ -39,6 +40,7 @@ export default async function IntegrityReviewsPage({ searchParams }: { searchPar
       </p>
       <Card padding="flush">
         <CardHeader title="Integrity reviews" icon="private" count={total} />
+        <div className="stk">
         <Table headers={["Project", "Flag", "What was found", "Status"]}>
           {rows.map((row, index) => (
             <tr key={`${row.projectId}-${start + index}`} className="align-top">
@@ -47,11 +49,12 @@ export default async function IntegrityReviewsPage({ searchParams }: { searchPar
                 <div className="hc-caption mt-1 text-xs"><Mono>#{row.projectId}</Mono> by {row.builder}</div>
               </td>
               <td><Badge tone={row.kind === "double-dip" ? "danger" : "warning"}>{KIND_LABEL[row.kind]}</Badge></td>
-              <td className="max-w-md whitespace-normal"><div className="font-bold">{row.headline}</div><Muted className="text-xs">{row.detail}</Muted></td>
+              <td className="max-w-md whitespace-normal" data-wide><div className="font-bold">{row.headline}</div><Muted className="text-xs">{row.detail}</Muted></td>
               <td><StatusBadge status={STATUS_OF[row.status] ?? row.status} /></td>
             </tr>
           ))}
         </Table>
+        </div>
         {rows.length === 0 && <EmptyState title="No integrity flags" icon="private" />}
       </Card>
       <QueuePagination pagination={pagination} path="/review/fraud-reviews" />

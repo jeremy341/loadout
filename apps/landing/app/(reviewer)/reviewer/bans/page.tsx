@@ -1,4 +1,5 @@
 import { canDecide } from "@/lib/reviewer/moderation";
+import { ActionsHeader } from "@/reviewer-dash/app/_components/ActionsHeader";
 import { requirePage, can } from "@/reviewer-dash/lib/guard";
 import { listBans, listBanLog, listBanProposals, banIsActive } from "@/reviewer-dash/lib/db";
 import { moderationSamplesOn } from "@/reviewer-dash/lib/sample/moderation";
@@ -51,7 +52,7 @@ export default async function BansPage({
   ]);
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6 [&>header]:mb-0">
       <PageHeader title="Bans" description={DESCRIPTIONS[active]} />
       {samplePreview && <DataNote kind="sample">These moderation rows are preview records; changes stay in this server only.</DataNote>}
       <Flash error={error} ok={ok} />
@@ -72,7 +73,7 @@ export default async function BansPage({
         />
 
         {active === "bans" && (
-          <Table headers={["Builder", "Reason", "Banned by", "Ends", "Status", "Issued", ""]}>
+          <Table headers={["Builder", "Reason", "Banned by", "Ends", "Status", "Issued", <ActionsHeader key="a" />]}>
             {bans.map((b) => {
               const isActive = banIsActive(b);
               return (
@@ -82,8 +83,14 @@ export default async function BansPage({
                       {b.users?.display_name || b.user_id}
                     </TextLink>
                   </td>
-                  <td className="max-w-64">
-                    <div className="truncate">{b.reason || <Muted>-</Muted>}</div>
+                  <td className="max-w-72 min-w-48 whitespace-normal">
+                    {b.reason ? (
+                      <div className="line-clamp-2 break-words" title={b.reason}>
+                        {b.reason}
+                      </div>
+                    ) : (
+                      <Muted>-</Muted>
+                    )}
                   </td>
                   <td>{b.banned_by}</td>
                   <td className="whitespace-nowrap">
@@ -101,7 +108,7 @@ export default async function BansPage({
                   <td className="whitespace-nowrap">
                     <Muted>{formatDate(b.created_at)}</Muted>
                   </td>
-                  <td>{isActive && <LiftBanForm userId={b.user_id} />}</td>
+                  <td className="text-right">{isActive && <LiftBanForm userId={b.user_id} name={b.users?.display_name || b.user_id} />}</td>
                 </tr>
               );
             })}
@@ -110,7 +117,7 @@ export default async function BansPage({
         )}
 
         {active === "proposed" && (
-          <Table headers={["Builder", "Reason", "Length", "Proposed", ""]}>
+          <Table headers={["Builder", "Reason", "Length", "Proposed", <ActionsHeader key="a" />]}>
             {proposals.map((p) => {
               const name = p.users?.display_name || p.user_id;
               const own = !canDecide({ proposedBy: p.proposed_by }, me);
@@ -125,7 +132,11 @@ export default async function BansPage({
                   <td className="whitespace-nowrap">{banLength(p.days)}</td>
                   <td>
                     {p.proposed_by}
-                    {own && <div className="text-xs">You proposed this</div>}
+                    {own && (
+                      <div className="mt-1">
+                        <Badge outline>You proposed this</Badge>
+                      </div>
+                    )}
                     <div className="text-xs">
                       <Muted>{formatDateTime(p.created_at)}</Muted>
                     </div>

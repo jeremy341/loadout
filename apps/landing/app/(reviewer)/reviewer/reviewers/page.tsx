@@ -103,7 +103,7 @@ export default async function ReviewersPage({
   );
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6 [&>header]:mb-0">
       <PageHeader
         title="Reviewers"
         count={allReviewers.length}
@@ -112,15 +112,15 @@ export default async function ReviewersPage({
 
       <StatGrid>
         <Stat label="Reviews all-time" value={totals.reviews} icon="checkmark" />
-        <Stat label="Final approvals" value={totals.approved} icon="checkmark-all" tone="success" />
+        <Stat label="Final approvals" value={totals.approved} icon="checkmark-all" />
         <Stat label="Hours credited" value={Math.round(totals.hours * 10) / 10} icon="clock" />
       </StatGrid>
 
       <Card>
         <CardHeader title="Add a reviewer" icon="member-add" />
         <form action={addReviewer} className="grid grid-cols-1 items-end gap-4 sm:grid-cols-[1fr_1fr_auto]">
-          <Field label="Display name">
-            <Input name="name" placeholder="Optional" />
+          <Field label="Display name" hint="Optional">
+            <Input name="name" placeholder="e.g. Lanternfly" />
           </Field>
           <Field label="Handle">
             <Input name="slackId" required placeholder="e.g. lanternfly" className="hc-mono" />
@@ -151,9 +151,9 @@ export default async function ReviewersPage({
                       <TextLink href={`/reviewers/${r.slack_id}`} className="font-bold">
                         {displayFor(r)}
                       </TextLink>
-                      {owners.has(r.slack_id) && <Badge tone="danger">Owner</Badge>}
-                      {isFinalReviewer(r.slack_id, r.permissions) && <Badge tone="success">Final reviewer</Badge>}
-                      {r.permissions.includes(EDIT_SUBMISSION) && <Badge tone="info">Edits submissions</Badge>}
+                      {owners.has(r.slack_id) && <Badge outline>Owner</Badge>}
+                      {isFinalReviewer(r.slack_id, r.permissions) && <Badge outline>Final reviewer</Badge>}
+                      {r.permissions.includes(EDIT_SUBMISSION) && <Badge outline>Edits submissions</Badge>}
                     </div>
                     <Muted className="text-xs">
                       <Mono>{handle}</Mono>

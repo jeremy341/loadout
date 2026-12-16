@@ -1,3 +1,4 @@
+import "@/reviewer-dash/app/_ui/stacked-table.css";
 import { requirePage } from "@/reviewer-dash/lib/guard";
 import { listIdeas } from "@/reviewer-dash/lib/db";
 import { IdeaBanForm, IdeaUnbanForm } from "@/reviewer-dash/app/_components/Moderate";
@@ -43,14 +44,15 @@ export default async function IdeasPage({
       <div>
         <FilterBar q={q} placeholder="Search by title" />
         <Card padding="flush">
+          <div className="stk">
           <Table headers={["Title", "Author", "Status", "Posted", ""]}>
             {ideas.map((idea) => (
               <tr key={idea.id}>
-                <td className="max-w-80">
+                <td className="max-w-80 sm:max-w-80">
                   <div className="truncate font-bold">{idea.title}</div>
                   {idea.body && <div className="truncate text-xs"><Muted>{idea.body}</Muted></div>}
                 </td>
-                <td><TextLink href={`/players/${idea.user_id}`} className="font-bold">{idea.users?.real_name || idea.users?.display_name || idea.user_id}</TextLink></td>
+                <td data-label="Author"><TextLink href={`/players/${idea.user_id}`} className="font-bold">{idea.users?.real_name || idea.users?.display_name || idea.user_id}</TextLink></td>
                 <td>
                   {idea.banned_at ? (
                     <div>
@@ -59,12 +61,13 @@ export default async function IdeasPage({
                     </div>
                   ) : <Badge tone="success">visible</Badge>}
                 </td>
-                <td className="text-sm"><Muted>{formatDate(idea.created_at)}</Muted></td>
-                <td>{idea.banned_at ? <IdeaUnbanForm ideaId={idea.id} /> : <IdeaBanForm ideaId={idea.id} />}</td>
+                <td className="text-sm" data-label="Posted"><Muted>{formatDate(idea.created_at)}</Muted></td>
+                <td data-end>{idea.banned_at ? <IdeaUnbanForm ideaId={idea.id} /> : <IdeaBanForm ideaId={idea.id} />}</td>
               </tr>
             ))}
             {ideas.length === 0 && <EmptyRow colSpan={5} title={q ? "No ideas match that search" : "No sample ideas"} icon="lightbulb" />}
           </Table>
+          </div>
         </Card>
       </div>
     </div>

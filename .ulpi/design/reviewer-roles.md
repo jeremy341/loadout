@@ -64,9 +64,9 @@ Y = opens it. R = redirected to their own page. Owner passes every gate. Builder
 | `/review/proposed-bans`, `/review/log`, `/review/audit` | Y | R | R | R | R | R | R |
 | `/review/macros`, `/review/pay`, `/review/erasure`, `/review/age-exceptions` | Y | R | R | R | R | R | R |
 | `/projects`, `/projects/[id]` | Y | Y | Y | Y, own queue | R | R | R |
-| `/players`, `/reviewers`, `/admins`, `/fulfillers/[id]`, `/reports`, `/violations`, `/bans`, `/ideas`, `/notify`, `/forms`, `/budget`, `/operations`, `/shop`, `/shop-detail`, `/events`, `/referrals`, `/community-goals`, `/show-n-tell`, `/stats` | Y | R | R | R | R | R | R |
+| `/players`, `/reviewers`, `/admins`, `/fulfillers`, `/reports`, `/violations`, `/bans`, `/ideas`, `/notify`, `/forms`, `/budget`, `/operations`, `/shop`, `/shop-detail`, `/events`, `/referrals`, `/community-goals`, `/show-n-tell`, `/stats` | Y | R | R | R | R | R | R |
 | `/tickets` | Y | R | R | R | R | Y | R |
-| `/fulfillment`, `/fulfillment/label/[id]`, `/fulfillment/airbridge-preview` | Y | R | R | R | R | R | Y |
+| `/fulfillment`, `/fulfillment/[ref]` (see fulfilment-desk.md) | Y | R | R | R | R | R | Y |
 
 Inside the pages: the verdict form, claim and Flagship mark show only for a ship the viewer may review (their queue, not their own, and they are not `no_review`); owner-only controls show only to owners; final-stage actions only to final reviewers and owners; a fulfiller sees buyer details only for an order they claimed (owners see all); only an owner opens the Fulfillers tab. The exact list, with the API routes, is `lib/reviewer/route-matrix.ts`.
 

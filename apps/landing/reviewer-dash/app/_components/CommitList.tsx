@@ -119,8 +119,8 @@ function DiffView({ projectId, sha }: { projectId: number; sha: string }) {
             <Mono>{file.path}</Mono>
             {file.status !== "modified" && <Badge>{file.status}</Badge>}
             <span className="hc-mono ml-auto shrink-0 text-xs tabular-nums">
-              <span className="text-[var(--hc-green-ink)]">+{file.additions}</span>{" "}
-              <span className="text-[var(--hc-red-ink)]">-{file.deletions}</span>
+              <span>+{file.additions}</span>{" "}
+              <span className="hc-muted">-{file.deletions}</span>
             </span>
           </summary>
           {file.patch ? (
@@ -248,8 +248,8 @@ function CommitRow({
                 className={`hc-mono text-xs tabular-nums ${dump ? "font-bold" : ""}`}
                 title={dump ? "Huge amount of code vs almost no tracked coding time: possible paste or AI dump." : "Lines added / removed"}
               >
-                <span className="text-[var(--hc-green-ink)]">+{c.additions}</span>{" "}
-                <span className="text-[var(--hc-red-ink)]">-{c.deletions ?? 0}</span>
+                <span>+{c.additions}</span>{" "}
+                <span className="hc-muted">-{c.deletions ?? 0}</span>
               </span>
             )}
           </td>
@@ -463,7 +463,7 @@ export function CommitList({
         </nav>
       )}
       {loadError && (
-        <div className="px-4 py-2 text-sm text-[var(--hc-red-ink)] border-t border-[var(--border)]">
+        <div className="hc-problem px-4 py-2 text-sm border-t border-[var(--border)]">
           {loadError}
         </div>
       )}

@@ -38,7 +38,7 @@ export default async function ReportsPage({
   const rows = activeStatus === "all" ? all : all.filter((r) => r.status === activeStatus);
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6 [&>header]:mb-0">
       <PageHeader
         title="Reports"
         count={openCount}
@@ -63,7 +63,7 @@ export default async function ReportsPage({
             const reporterFlagged = (reporterCounts.get(r.reporter_id) ?? 0) >= REPEAT_THRESHOLD;
             return (
               <tr key={r.id}>
-                <td className="max-w-md">
+                <td className="max-w-md min-w-56 whitespace-normal">
                   <div className="flex flex-wrap items-center gap-2">
                     <TextLink href={`/reports/${r.id}`} className="font-bold">
                       {r.target_name}

@@ -60,7 +60,7 @@ These belong to the reviewer desk and the staff stream. They were not edited in 
 | [`reviewer-roles.md`](reviewer-roles.md) | Untouched |
 | [`reviewer-site.md`](reviewer-site.md) | Untouched |
 | [`reviewer-moderation.md`](reviewer-moderation.md) | Untouched |
-| [`reviewer-fulfilment.md`](reviewer-fulfilment.md) | Untouched |
+| [`fulfilment-desk.md`](fulfilment-desk.md) | Fulfilment desk rebuild |
 | [`reviewer-own-order.md`](reviewer-own-order.md) | Untouched |
 | [`reviewer-age-exceptions.md`](reviewer-age-exceptions.md) | Untouched |
 | [`reviewer-evidence-real-data.md`](reviewer-evidence-real-data.md) | Untouched |

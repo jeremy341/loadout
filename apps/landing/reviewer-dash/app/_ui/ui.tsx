@@ -401,8 +401,14 @@ export function Avatar({ src, size = 32 }: { src: string | null | undefined; siz
   return <img src={src} alt="" width={size} height={size} className="hc-avatar" />;
 }
 
-export function StatGrid({ children }: { children: ReactNode }) {
-  return <dl className="hc-stat-grid">{children}</dl>;
+// A row of figures. The grid is a list and every figure is a list item holding its own small definition list, so dt and dd are always direct
+// children of a dl (a link or a div between a dl and its dt is invalid and fails the accessibility check).
+export function StatGrid({ children, label = "Totals" }: { children: ReactNode; label?: string }) {
+  return (
+    <ul className="hc-stat-grid list-none p-0" aria-label={label}>
+      {children}
+    </ul>
+  );
 }
 
 export function Stat({
@@ -421,23 +427,28 @@ export function Stat({
   hint?: ReactNode;
 }) {
   const body = (
-    <div className="hc-stat flex flex-col gap-3" data-tone={tone}>
+    <dl className="hc-stat m-0 flex flex-col gap-3" data-tone={tone}>
       <dt className="hc-eyebrow flex items-center gap-1">
         {icon && <Icon glyph={icon} size={18} />}
         {label}
       </dt>
       <dd className="hc-stat-value m-0">{value}</dd>
       {hint && <dd className="hc-caption m-0 text-xs">{hint}</dd>}
-    </div>
+    </dl>
   );
-  if (!href) {
-    return (
-      <div className="hc-card" data-density="compact">
-        {body}
-      </div>
-    );
-  }
-  return <CardLink href={href}>{body}</CardLink>;
+  return (
+    <li className="flex">
+      {href ? (
+        <Link href={href} className="hc-card min-w-0 flex-1" data-variant="interactive" data-density="compact">
+          {body}
+        </Link>
+      ) : (
+        <div className="hc-card min-w-0 flex-1" data-density="compact">
+          {body}
+        </div>
+      )}
+    </li>
+  );
 }
 
 export function Table({ headers, children }: { headers: ReactNode[]; children: ReactNode }) {

@@ -433,32 +433,6 @@ export async function customOrderForParticipant(personId: string, orderId: strin
   return db().customOrder.findFirst({ where: { id: orderId, personId }, select: { ...participantOrderSelect, supplierUrl: true, specifications: true, technicalUse: true, projectUrl: true } });
 }
 
-export async function listCustomOrdersForStaff() {
-  const rows = await db().customOrder.findMany({
-    orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
-    select: {
-      id: true,
-      personId: true,
-      itemName: true,
-      supplierUrl: true,
-      specifications: true,
-      technicalUse: true,
-      projectUrl: true,
-      country: true,
-      status: true,
-      createdAt: true,
-      updatedAt: true,
-      currentQuote: { select: quoteSelect },
-      quotes: { orderBy: { version: "asc" }, select: quoteSelect },
-      events: { orderBy: { createdAt: "asc" }, select: { id: true, fromStatus: true, toStatus: true, actorType: true, note: true, quoteVersion: true, createdAt: true } },
-      acceptance: { select: { quoteId: true, totalOre: true, requisitionTrack: true, acceptedAt: true } },
-    },
-  });
-  const people = await db().person.findMany({ where: { id: { in: [...new Set(rows.map((row) => row.personId))] } }, select: { id: true, displayName: true, handle: true } });
-  const byId = new Map(people.map((person) => [person.id, person]));
-  return rows.map((row) => ({ ...row, participant: byId.get(row.personId) ?? null }));
-}
-
 export async function customOrderForStaff(orderId: string) {
   const row = await db().customOrder.findUnique({
     where: { id: orderId },

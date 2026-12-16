@@ -1,6 +1,6 @@
 # Reviewer desk: owner fulfilment of own orders
 
-**Status:** scoped implementation brief, 9 Dec 2026. Binds to [the Pixl reviewer design](reviewer-pixl-port.md) and [the fulfilment brief](reviewer-fulfilment.md). This changes one permission and the copy that describes it; it does not restyle the desk.
+**Status:** scoped implementation brief, 9 Dec 2026. Binds to [the Pixl reviewer design](reviewer-pixl-port.md) and [the fulfilment brief](fulfilment-desk.md), which now owns the desk. This changes one permission and the copy that describes it; it does not restyle the desk.
 
 ## Design read
 

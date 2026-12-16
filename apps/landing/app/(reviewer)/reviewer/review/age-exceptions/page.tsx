@@ -56,15 +56,15 @@ export default async function ReviewAgeExceptionsPage({ searchParams }: { search
           </Table>
         )}
       </Card>
-      <QueuePagination pagination={pagination} path="/review/age-exceptions" />
+      {exceptions.length > 0 && <QueuePagination pagination={pagination} path="/review/age-exceptions" />}
       <Card>
         <CardHeader title="Add an exception" icon="plus" />
         <form action={addAgeException} className="flex flex-col gap-4">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Field label="Builder handle">
+          <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2">
+            <Field label="Builder handle" hint="The handle they sign in with.">
               <Input name="handle" autoComplete="off" maxLength={33} required />
             </Field>
-            <Field label="Project ID (optional)" hint="Leave blank when it is not for one specific project.">
+            <Field label="Project ID (optional)" hint="Leave blank for a builder-wide exception.">
               <Input name="projectId" autoComplete="off" maxLength={64} />
             </Field>
           </div>

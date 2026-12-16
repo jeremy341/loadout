@@ -140,3 +140,4 @@ Before a change that touches the schema, confirm three things: the migration can
 
 - [ ] Record the HCA app registration owner, approved callback host, scopes, claim meanings, PKCE/nonce support, test-account identifiers in the approved private system, and the date of the live smoke.
 - [ ] Keep provider and privacy decisions open until the owner confirms the verification claim contract and whether an ID-token validation step is required before nonce can be treated as a security check.
+- [ ] Shipping addresses for the fulfilment desk are opt-in. Only after HQ ticks the `address` scope on the HCA app page, set `LOADOUT_HCA_ADDRESS=on` (and `LOADOUT_PII_KEY`): the app then adds `address` to the requested scopes. With the variable on and the scope unticked, HCA refuses every sign-in, so turn the variable off again first if the scope is ever removed. With it off, fulfillers see "Address not available" and ask the buyer in Slack.

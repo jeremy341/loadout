@@ -2,13 +2,13 @@
 
 **Status:** Scoped implementation brief, 10 Dec 2026. Edited 15 Dec 2026: the participant half (Capability Statement, licence, Research Mode, the per-ship AI declaration, and the Ship and Settings flow) moved to [projects.md](projects.md), "The ship record fields". This file keeps the reviewer half only. It is a staff-stream file, so the staff branches may conflict with this edit.
 **Built on this base:** the panel is `apps/landing/reviewer-dash/app/_components/FitGatePanel.tsx` (the reviewer dashboard, not `apps/landing/app`), the outcomes are in `apps/landing/lib/platform/fit-gate.ts`, and the schema is in migration `20261210130000_project_ship_record_fields_fit_gate`.
-**Binds to:** [`DESIGN.md`](DESIGN.md), the [design system](../../docs/design/system/design-system.md), [Field Zine](../../docs/design/system/ui-theme.md), the reviewer briefs [reviewer-pixl-port.md](reviewer-pixl-port.md), [reviewer-production-data-seams.md](reviewer-production-data-seams.md) and [reviewer-evidence-real-data.md](reviewer-evidence-real-data.md), Plan 01 sections 3, 7 and 8. There is no `reviewer.md` on this base.
+**Binds to:** [`DESIGN.md`](DESIGN.md), the [design system](../../docs/design/system/design-system.md), [Field Zine](../../docs/design/system/ui-theme.md), the reviewer briefs [reviewer-pixl-port.md](reviewer-pixl-port.md), [reviewer-production-data-seams.md](reviewer-production-data-seams.md) and [reviewer-evidence-real-data.md](reviewer-evidence-real-data.md). The four outcomes are `FIT_GATE_OUTCOMES` in `apps/landing/lib/platform/fit-gate.ts`.
 **Surface:** Authorized reviewer ship detail.
 **Audience:** Reviewers.
 
 ## Design read
 
-Keep the reviewer experience in the existing Pixl-derived desk. The reviewer records one of Plan 01's four exact outcomes, and the panel is distinct by its heading and position, not by a new badge, icon or colour. It uses the desk's existing `hc-*` controls. No new tokens, fonts, assets or motion.
+Keep the reviewer experience in the existing Pixl-derived desk. The reviewer records one of the four exact outcomes in `FIT_GATE_OUTCOMES`, and the panel is distinct by its heading and position, not by a new badge, icon or colour. It uses the desk's existing `hc-*` controls. No new tokens, fonts, assets or motion.
 
 ## Flow and states
 
@@ -18,7 +18,7 @@ Keep the reviewer experience in the existing Pixl-derived desk. The reviewer rec
 2. The panel shows the Capability Statement, primary track, Research Mode and licence. Absent text reads "Not supplied", and a null Research Mode reads "Not marked". The AI disclosure reads as supplied, or "No declaration supplied".
 3. An authorized reviewer saves exactly one current outcome: **Fits LOADOUT**, **Clarification requested**, **Partially eligible scope**, or **Not eligible for LOADOUT**.
 4. Saving records the outcome and its time, plus the existing review audit event. It does not change project status, approved hours, Ore, XP or the ledger.
-5. The existing review form stays available on its own until Plan 01 says what each outcome does to later review stages.
+5. The existing review form stays available on its own until the owner decides what each outcome does to later review stages.
 
 ### Reviewer states
 
@@ -55,9 +55,9 @@ Keep the reviewer experience in the existing Pixl-derived desk. The reviewer rec
 
 ## Open policy boundaries
 
-- Plan 01 names the Fit Gate outcomes but does not define their effect on later review, status, eligible hours, Ore, XP or the ledger. The panel records and displays an outcome without changing any of those.
+- The outcomes are named in `FIT_GATE_OUTCOMES`, but their effect is not defined on later review, status, eligible hours, Ore, XP or the ledger. The panel records and displays an outcome without changing any of those.
 - The data model has no per-version ship-history row. The latest outcome is stored on the current Project row. Earlier outcomes are not versioned.
-- Plan 01 says "reviewers verify". The reviewer role is therefore the implementation authority. Which review stage or role records Stage 0 is not specified.
+- The internal plan 01 (no longer in this repo) said "reviewers verify". The reviewer role is therefore the implementation authority. Which review stage or role records Stage 0 is not specified.
 
 ## Acceptance
 

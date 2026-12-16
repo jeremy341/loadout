@@ -143,6 +143,7 @@ At 560px and below, at reading sizes 150% and 200%, each order row stacks. The n
 
 Participant `custom-orders/` (list, `[id]`, `actions.ts`); reviewer `reviewer/custom-orders/`; components in `_components/platform/custom-orders/` (`RequestForm.tsx`, `ResponseForm.tsx`, `custom-orders.css`).
 
+- **Reviewer brief.** No reviewer brief covers Custom Orders separately. The reviewer rules are in the **Reviewer** bullet below.
 - **Flag.** `LOADOUT_CUSTOM_ORDERS_ENABLED`. Only the value `on` opens the feature (`lib/platform/custom-orders.ts`). When it is off, the participant page says: "Custom Orders open after the first run." Existing requests stay visible.
 - **Request form.** Item name, an HTTPS supplier link, key specifications, technical use, an optional project link, and country. Submitting needs at least one approved project.
 - **Builder states.** Submitted, changes requested, quoted, accepted, staff declined, builder declined. A request with changes requested can be edited and resubmitted.
@@ -199,7 +200,7 @@ Participant `custom-orders/` (list, `[id]`, `actions.ts`); reviewer `reviewer/cu
 - **Ore rate.** 10 Ore per approved hour is in code (`review-rules.ts`). [owner: confirm] before the price is shown as final.
 - **Custom Orders level or tier requirement.** The source brief required a level or tier to submit. `custom-orders-data.ts` has no such check. Decide whether it is wanted.
 - **Ledger pending wording.** The source brief worded pending rows "Not in balance yet". That phrase is not in the code. The claim stub already says: "Pending Ore is waiting for a reviewer to approve your hours. It becomes spendable when they do." Keep the code's wording unless the owner wants the brief's.
-- **Expedition rewards.** The source brief labelled reward lines "Draft reward" and said the board notice says so. Neither string is in the code. Reward figures are still placeholders until Plan 02 sets them.
+- **Expedition rewards.** The source brief labelled reward lines "Draft reward" and said the board notice says so. Neither string is in the code. Reward figures are still placeholders until the owner sets them (`lib/platform/expeditions.ts`).
 - **Expedition backlog.** The "Not built" list from the expeditions brief is not carried here. It belongs in the plans backlog (D4).
 - **Stardance-era shop (the Stardance-era Shop section G, removed 15 Dec 2026).** Its rules that still hold are the price-box rule, the "Within reach" and "Recently added" rails, and the item-page order button. Its wishlist copy ("Wishlists open with the Shop release") and its "Popular" rail are gone from the code and are not carried.
 

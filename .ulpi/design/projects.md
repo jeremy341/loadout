@@ -74,7 +74,7 @@ These fields sit in the project Settings form (`ProjectSettingsForm.tsx`) and in
 
 | Field | Rule |
 | --- | --- |
-| Capability Statement | Plain text, 500 characters at most. Hint: the Plan 01 question, "What new technical capability does this project create, expose, improve, automate, accelerate, or make easier?" |
+| Capability Statement | Plain text, 500 characters at most. Hint: "What new technical capability does this project create, expose, improve, automate, accelerate, or make easier?" (`ProjectSettingsForm.tsx` and `ShipPanel.tsx`) |
 | Open-source licence | Plain text, 100 characters at most. No licence catalogue and no whitelist. |
 | Research Mode | An optional checkbox. A modifier, never a fifth track. |
 | AI use categories | Seven, exactly: No AI; Research / explanation; Debugging; Autocomplete; Code generation; Asset generation; Other. |
@@ -99,8 +99,9 @@ These fields sit in the project Settings form (`ProjectSettingsForm.tsx`) and in
 ## Lapse recording (Hardware)
 
 - Hardware ships need at least one valid Lapse URL on a journal entry (`lib/platform/ship-gate.ts`). Software ships are unaffected.
-- One valid recording per Hardware project is the rule until the cadence is decided. The plan does not state one.
+- One valid recording per Hardware project is the rule until the cadence is decided. Neither the code nor `plans/ROADMAP.md` sets a cadence.
 - Lapse links are private evidence. The participant who manages an entry sees its URL. Reviewers see submitted URLs. Public viewers and other participants do not, and the links never appear in public project pages, profiles, API responses or exports to other people.
+- The reviewer side of Lapse (evidence on the desk, and links shown to reviewers only) is in [reviewer-evidence-real-data.md](reviewer-evidence-real-data.md).
 - `LOADOUT_LAPSE_HOSTS` is a comma-separated hostname allowlist (`lib/platform/lapse.ts`). While it is empty, an HTTPS URL is accepted and labelled "not verified; check manually". **[owner: confirm]** the official host list.
 - Invalid schemes, user information in the URL, overlong URLs and host mismatches are rejected.
 - States: loading ("recording links are loading"); no entries (explain that a recording attaches to an entry, and link to create one); entry without a link (labelled field, save, inline error, saved status); entry with a link (saved URL, edit field, remove); host list empty (accepted but unverified); locked or reviewed entry (read only); failure to load or save (a plain retryable error that keeps the existing evidence).

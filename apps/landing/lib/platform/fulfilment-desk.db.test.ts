@@ -44,9 +44,12 @@ describe.skipIf(!HAS_DB)("the fulfilment desk against the database", () => {
   afterAll(async () => {
     if (savedStock !== null) await db().shopOptionStock.updateMany({ where: { itemId: ITEM, option: "" }, data: { stock: savedStock } });
     await db().requisitionUse.deleteMany({ where: { personId: { in: people } } });
+    // Accounting rows are kept on person delete (restrict), so the test clears the fulfiller rows and commitments before the people.
+    await db().fulfillmentCommitment.deleteMany({ where: { fulfillerId: { in: people } } });
     await db().shopOrder.deleteMany({ where: { personId: { in: people } } });
     await db().auditEvent.deleteMany({ where: { OR: [{ actorId: { in: people } }, { targetId: { in: people } }] } });
     await db().ledgerEntry.deleteMany({ where: { personId: { in: people } } });
+    await db().fulfiller.deleteMany({ where: { personId: { in: people } } });
     await db().person.deleteMany({ where: { id: { in: people } } });
   });
 

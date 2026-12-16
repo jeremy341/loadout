@@ -43,12 +43,11 @@ Written from the code on this base. Each names its routes and code, and says wha
 | Brief | Status | Note |
 | --- | --- | --- |
 | [`ship-record-fields-fit-gate.md`](ship-record-fields-fit-gate.md) | Staff stream, reviewer half only | The LOADOUT Fit Gate panel. Built in `reviewer-dash`. The participant fields moved to `projects.md` on 15 Dec 2026 |
-| [`research-mode-builder-benefit.md`](research-mode-builder-benefit.md) | Proposal: planned, not built | A Research Mode bonus needs the owner's approval in Plans 01 and 02 first |
-| [`paper-platform-v2.md`](paper-platform-v2.md) | Kept until D3 checks it | Owner decisions for the paper platform. Its decisions go to `docs/design/system/ui-theme.md` (a D3 change) before this file is removed |
+| [`research-mode-builder-benefit.md`](research-mode-builder-benefit.md) | Proposal: planned, not built | A Research Mode bonus needs the owner's approval first (open decision in `plans/ROADMAP.md`) |
 
 ## Staff-stream briefs (open or untouched)
 
-These belong to the reviewer desk and the staff stream. They were not edited in the 15 Dec 2026 refresh. There is no `reviewer.md` on this base.
+These belong to the reviewer desk and the staff stream. They were not edited in the 15 Dec 2026 refresh. No brief named `reviewer.md` exists. The Custom Orders reviewer rules are in [shop-and-money.md](shop-and-money.md), section 8; no reviewer brief covers them separately.
 
 | Brief | Status |
 | --- | --- |

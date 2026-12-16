@@ -15,7 +15,7 @@ A working surface for builders, on a laptop or a phone. It keeps LOADOUT's field
 ## Shell layout
 
 - **Top bar** (every width, `PlatformShell.tsx`, `PlatformSidebar.tsx`). At the right: the Display button (opens the accessibility dialog), the Ore chip (confirmed Ore; it links to the Ledger), the notifications bell (`PlatformBell.tsx`) and the account control. On phones under 900px the top bar also holds a Menu button on the left and the wordmark.
-- **Sidebar** (900px and up). The wordmark, the links, the core box (below) and the theme switch. It is always there.
+- **Sidebar** (900px and up). The wordmark, the links, the core box (below) and the theme switch. It is always there. Owner decision, 5 December 2026: keep the sidebar as it is; no change to navigation structure.
 - **Drawer** (under 900px). The Menu button opens the same sidebar over the page, from the left, with a scrim. It closes on Close, a press on the scrim, Escape, or following a link. While it is open the page behind is inert, Tab stays inside, and focus goes back to the Menu button on close. If the window grows past 900px while it is open, it closes.
 - **Focus frame** (`FocusFrame.tsx`). A focused task page (the project wizard, the ship page, the form page, sign-in) has no sidebar and no top bar: the LOADOUT grid, the film grain, one centred column, and a Display button in a short row above it. See [focus-and-sign-in.md](focus-and-sign-in.md).
 

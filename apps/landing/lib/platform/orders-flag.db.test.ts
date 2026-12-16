@@ -40,6 +40,9 @@ describe.skipIf(!HAS_DB)("over-budget flag against the database", () => {
     if (!HAS_DB) return;
     await db().fulfillmentCommitment.deleteMany({ where: { fulfillerId: { in: people } } });
     await db().fulfiller.deleteMany({ where: { personId: { in: people } } });
+    // Accounting rows are kept on person delete (restrict), so the test clears them before the people.
+    await db().shopOrder.deleteMany({ where: { personId: { in: people } } });
+    await db().ledgerEntry.deleteMany({ where: { personId: { in: people } } });
     await db().person.deleteMany({ where: { id: { in: people } } });
     await db().shopItem.deleteMany({ where: { id: { in: items } } });
   });

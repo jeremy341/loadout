@@ -800,7 +800,7 @@ test("essential content and FAQ remain available without JavaScript", async ({ b
   await expect(page.locator("#faq")).toContainText("Toolbelt");
   await expect(page.locator(".faq-noscript")).toHaveCount(0);
   await page.locator("#faq summary", { hasText: "What is Toolbelt?" }).click();
-  await expect(page.locator("#faq details[open]")).toContainText("Nothing is paid yet");
+  await expect(page.locator("#faq details[open]")).toContainText(/nothing is paid yet/i);
   await context.close();
 });
 

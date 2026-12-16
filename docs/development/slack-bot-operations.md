@@ -1,6 +1,6 @@
 # Slack bot operations
 
-**Internal.** How to set up and run `apps/bot`. The bot is [staging work](staging-posture.md): nothing here claims a live service. What the bot does is in [the behaviour spec](../../plans/proposals/slack-bot-spec.md); commands to run it and the full variable table are in [the bot README](../../apps/bot/README.md).
+**Internal.** How to set up and run `apps/bot`. The bot is [staging work](staging-posture.md): nothing here claims a live service. The bot's behaviour, its command limits and the full variable table are in [the bot README](../../apps/bot/README.md).
 
 ## Environment
 
@@ -35,7 +35,7 @@ Summaries write `summaries_deleted` for a refused or failed admin delete of stor
 
 - Endpoint for events, interactivity and commands: `https://<host>/slack/events`. Health check: `GET /health`.
 - Scopes and event subscriptions: [bot README](../../apps/bot/README.md#slack-app-setup). `message.channels` is not only for the help channel: the "thx" rule, recap and daily summary read messages from other public channels the bot is in.
-- Slash commands: register all 18 in [spec section 7](../../plans/proposals/slack-bot-spec.md#7-slash-commands) (`/loadout-fact` included; it is one command with three subcommands). Turn on "Escape channels, users, and links" so helper commands receive member ids.
+- Slash commands: register every command the [bot README](../../apps/bot/README.md) lists (`/loadout-fact` included; it is one command with three subcommands). Turn on "Escape channels, users, and links" so helper commands receive member ids.
 - Wave 3 scope: `files:write` is new, for the pixel avatar (`files.uploadV2` posts its picture and `files.delete` removes it when asked). Its member lookup also uses `users:read`, which the bot already has. The spec names `files:read` as well, but the code never reads a file back, so it is not requested; confirm in Slack's method docs before adding it. The pixel avatar's delete button uses interactivity, which is already on.
 - Channel invites (W3.7): `channels:write.invites` and `groups:write.invites`. **Unverified:** these are the names as Slack's `conversations.invite` page gives them. That page does not say which covers public and which private channels, and neither has been checked against the app's scope list. Confirm both before turning on `LOADOUT_CHANNEL_INVITES`.
 
@@ -56,7 +56,7 @@ Limits, the token budget and alert grouping are held in each process's memory, s
 
 ## Retention job
 
-The site's `session-cleanup` job deletes answer-cache rows past 90 days, per-person memory facts 180 days after their last update, and daily channel summaries 60 days after their day ([spec section 11](../../plans/proposals/slack-bot-spec.md#11-data-kept-for-the-bot)).
+The site's `session-cleanup` job deletes answer-cache rows past 90 days, per-person memory facts 180 days after their last update, and daily channel summaries 60 days after their day (see `QA_RETENTION_DAYS` in `apps/landing/lib/platform/bot/qa.ts`, `MEMORY_RETENTION_DAYS` in `apps/landing/lib/platform/bot/memory.ts`, and the sweep in `apps/landing/lib/platform/jobs/jobs/session-cleanup.ts`).
 
 - Sent outbox rows are swept after seven days, so code host delivery deduplication lasts only while its sent row is retained. Sent channel invites are kept to deduplicate by person and channel. Failed rows are kept for queue health, which excludes cancelled rows.
 - The Nest deploy script schedules it hourly, only when `CRON_SECRET` is set. On another host, schedule an authenticated call to `/api/cron/session-cleanup`.

@@ -124,7 +124,7 @@ describe("current link", () => {
   });
 });
 
-// Appendix A of the workbench plan: every participant destination with a fixed address stays within two interactions of any page that
+// Every participant destination with a fixed address stays within two interactions of any page that
 // has the shell. One interaction is a click on a sidebar link, the Ore chip or the bell. Two is a sidebar link then a tab in its
 // section, the account menu then a link, Community's tab row, or the All news link on This Era. Addresses with an id are reached from a
 // list page and are covered by the browser test (e2e/platform-nav.spec.ts).

@@ -35,11 +35,11 @@ Each approved hour gives **10 Track XP** in that track. Hours you've only logged
 
 ## Your field levels {#levels}
 
-Each track has **20 levels**. Levels are set by approved hours in that track. The working figures are about **178 hours** for LV.15, **236 hours** for LV.18 and **275 hours** for LV.20. These are drafts. If you work in two tracks, reaching LV.15 in both is about 356 hours in total.
+Each track has **20 levels**. Levels are set by approved hours in that track. LV.15 is a target of about **178 approved hours** in one track, LV.18 about **236 hours** and LV.20 about **275 hours**. These are drafts. If you work in two tracks, reaching LV.15 in both is about 356 hours in total.
 
 Levels **5, 8, 11, 15, 18 and 20** each give you a [Field Requisition](/docs/requisitions): an extra 10% off one purchase worth 400 Ore or more.
 
-Your permanent discount on related gear grows with your track level. It reaches **15% at LV.15** and **20% at LV.20**. The discount between those points rises with your approved hours. The intermediate steps are still being set, so treat any figure between the milestones as a draft.
+Your permanent discount on related gear grows with your track level. It keeps growing, reaching **15% at LV.15** and **20% at LV.20**. The discount between those points rises with your approved hours. The intermediate steps are still being set, so treat any figure between the milestones as a draft.
 
 The planned Era bonus adds 10% to the base Ore of an Era project when it's approved. It isn't paid yet. See [Eras](/docs/eras#bonus).
 

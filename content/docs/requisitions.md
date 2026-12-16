@@ -10,7 +10,7 @@ As you level up a track, you earn **Field Requisitions**: one-use tickets that t
 
 ## How do I get one? {#how-you-earn-one}
 
-Each track gives you a Requisition at **LV.5, LV.8, LV.11, LV.15, LV.18 and LV.20**: six per track. They all give the same **extra 10%**.
+Each track gives you a Requisition at **LV.5, LV.8, LV.11, LV.15, LV.18 and LV.20**: six per track. They all give the same **extra 10% discount**.
 
 You earn them by reaching those levels, which come from your approved hours in that track. See [Ore, XP & levels](/docs/progress#levels). A Requisition doesn't cost Ore, and earning one doesn't take Track XP away.
 
@@ -24,7 +24,7 @@ Suppose you want an item with a base price of 1,000 Ore:
 | Requisition (10%) | −100 |
 | **Before your level discount** | **900** |
 
-Your level discount applies to the same base price, so the two savings add together. Together they reach at most **30%** of the base price (LV.20's 20% plus 10%). A General Requisition would raise the cap to 40%, but General Requisitions aren't issued yet. The item's base price must be **400 Ore or more** for a ticket to apply.
+Your level discount applies to the same base price, so the two savings add together. Together they reach at most **30%** of the base price (LV.20's 20% plus 10%). With a General Requisition as well, the cap is **40%**, but General Requisitions aren't issued yet. The item's base price must be **400 Ore or more** for a ticket to apply.
 
 ## Using one
 

@@ -406,7 +406,7 @@ Brief: `.ulpi/design/reviewer-desk-contrast.md`.
 
 ## UI audit sweep (9 Dec 2026)
 
-Brief: `.ulpi/design/ui-audit-sweep.md`. This sweep left Pixl's `app/_ui/admin.css` untouched and put its overrides in `app/reviewer-root.css`; the badge shares and the green button's ink are superseded by "Desk colours" below.
+Brief: `.ulpi/design/platform-shell.md` (the audit checklist from the former ui-audit-sweep brief, now merged there). This sweep left Pixl's `app/_ui/admin.css` untouched and put its overrides in `app/reviewer-root.css`; the badge shares and the green button's ink are superseded by "Desk colours" below.
 
 | File | Change | Why |
 | --- | --- | --- |

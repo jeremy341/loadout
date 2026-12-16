@@ -1,4 +1,4 @@
-// M1 participant platform data. Milestone scope: docs/plans participant-platform-milestones.md.
+// M1 participant platform data. Milestone scope was in an internal plan (participant-platform-milestones.md, no longer in this repo).
 // Keep this file to the M1 tables; later milestones add their own migrations.
 
 generator client {
@@ -262,7 +262,7 @@ model ToolbeltUse {
   @@index([toolId])
 }
 
-// An expedition equipped on a project (lib/platform/expeditions.ts, trials-as-expeditions.md). expeditionId is a fixture id, so
+// An expedition equipped on a project (lib/platform/expeditions.ts). expeditionId is a fixture id, so
 // it has no foreign key. A row with unequippedAt set is history: it is kept so a finished expedition cannot be taken again.
 model ProjectExpedition {
   id           String    @id @default(cuid())

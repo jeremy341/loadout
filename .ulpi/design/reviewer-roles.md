@@ -90,7 +90,7 @@ The top bar shows the same: owner: Overview, Review, Projects, Players and a Mor
 | 9 | Participant (player) | A `users` row with no dashboard access | Builder: no grant. Participant platform only; 404 on the reviewer host | Nothing here | Implemented |
 | 10 | Project owner and collaborator | `projects.user_id`, `project_collaborators` (accepted and pending) | Project owner and team member: a reviewer may never review, claim, hold, flag or edit-level a ship they own or collaborate on, owners included | n/a | Implemented in the desk and every project action (`authorize`). Pixl's time-limited self-review exception (`grantSelfReviewException`) is not built |
 | 11 | Sponsor (label for `review` + `second_pass`) | A label on the Admins page, not a role | Not a separate role: it is a final reviewer | n/a | Out of scope |
-| 12 | Beacon nomination | Any reviewer (`reviewer` gate), not on their own or a collaborator's project | Flagship award mark: any reviewer who may review that ship (`canFlagship`); hidden from everyone else | The Flagship card on the desk | Implemented (the mark only; the award itself is in `plans/proposals/rewards-and-recognition.md`) |
+| 12 | Beacon nomination | Any reviewer (`reviewer` gate), not on their own or a collaborator's project | Flagship award mark: any reviewer who may review that ship (`canFlagship`); hidden from everyone else | The Flagship card on the desk | Implemented (the mark only; `canFlagship` in `apps/landing/lib/reviewer/access.ts`). The award is planned: see General Requisitions and Flagships in the [roadmap](../../plans/ROADMAP.md) |
 
 ### Removed by Pixl in migration 0215, not ported
 

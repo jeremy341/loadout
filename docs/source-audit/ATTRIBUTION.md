@@ -94,7 +94,7 @@ Not copied: Pixl's session, login, token handoff and server-API files, its Docs 
 
 ## Platform preview pages — 2026-10-20
 
-By owner instruction on 2026-10-20 every internal tab of `apps/platform` was a working preview feature on labelled sample data (see `DECISIONS.md`). The pages were under `apps/platform/components/pages/`. Each folder had a `SOURCES.md` with the same facts as this section. No source text, markup, CSS, copy or art from any reference was pasted; the rules and flows were rewritten in React and TypeScript against LOADOUT's plans and tokens. The adapted-files table in the shell section above is unchanged.
+By owner instruction on 2026-10-20 every internal tab of `apps/platform` was a working preview feature on labelled sample data (see `DECISIONS.md`). The pages were under `apps/platform/components/pages/`. Each folder had a `SOURCES.md` (removed with the preview; see git history) with the same facts as this section. No source text, markup, CSS, copy or art from any reference was pasted; the rules and flows were rewritten in React and TypeScript against LOADOUT's plans and tokens. The adapted-files table in the shell section above is unchanged.
 
 Suggested attribution lines, one per reference. Reuse of Stardance and Stasis rests on the owner-stated permission (2026-10-20, evidence pending). Pixl is MIT and its notice, reproduced in the shell section above, stays with it.
 
@@ -122,7 +122,7 @@ LOADOUT's own assets: 28 sprites (PNG, 32 by 32) were copied from `apps/landing/
 
 ## Pixl licence exceptions — 2026-10-20
 
-The 2026-10-14 entry above records that the Pixl owner said everything in Pixl is under the MIT licence. The repository itself shows exceptions, which the earlier text and `source-bases.md` did not list:
+The 2026-10-14 entry above records that the Pixl owner said everything in Pixl is under the MIT licence. The repository itself shows exceptions, which the earlier text and `source-bases.md` (merged into `reference-audits.md`) did not list:
 
 - `apps/pixorpheus` is licensed GNU AGPL-3.0 (`apps/pixorpheus/LICENSE`). Its source is excluded from LOADOUT. See the [second-stage bot record](#slack-bot-second-stage-2026-12-07) for the behaviour work.
 - Third-party or purchased art, product photos, brand assets and fonts (including Phantom Sans and the other fonts Pixl serves) are not covered by the MIT text. They stay excluded unless the owner confirms that the permission below covers them. The eight prize photos already on the homepage belt and the Phantom Sans files are recorded under their own dated entries in this file.
@@ -209,7 +209,7 @@ The owner asked for the shop to use the references' own pictures first, with eve
 
 **Processing:** the 27 pictures that still had a background (the Commons photos, Pixl's PCB, Framework 13 and the template's flight stipend) were cut out locally with the IMG.LY `@imgly/background-removal-node` 1.4.5 model, run on this machine from a scratch folder outside the repository (nothing was uploaded and none of its code was added to the repo; the library is AGPL-3.0, and the pictures it produced are data, not part of it). Every picture was then trimmed of empty margin, fitted inside 800 px and saved as WebP with `sharp`. Pixl's logo-only images and the Tamagotchi photo were not used.
 
-**Added to the catalog from Stardance's prize list:** a MacBook Air, an AMD Radeon RX 9060 XT graphics card (it replaces the $200 GPU upgrade grant and keeps the Compute LV.8 gate), an iPad, a Meta Quest 3, a Nintendo Switch, AirPods Pro, a Kindle, a compact 4K camera, a mini thermal sticker printer and a Blåhaj plush. All are General items at the full price. Plan 02 keeps entertainment, merch and unrelated consumer electronics out of the shop, so the owner's request overrides it for these items; they sit in one block at the end of `shop.ts` and are easy to remove.
+**Added to the catalog from Stardance's prize list:** a MacBook Air, an AMD Radeon RX 9060 XT graphics card (it replaces the $200 GPU upgrade grant and keeps the Compute LV.8 gate), an iPad, a Meta Quest 3, a Nintendo Switch, AirPods Pro, a Kindle, a compact 4K camera, a mini thermal sticker printer and a Blåhaj plush. All are General items at the full price. Plan 02 (internal plan, no longer in this repo) keeps entertainment, merch and unrelated consumer electronics out of the shop, so the owner's request overrides it for these items; they sit in one block at the end of `shop.ts` and are easy to remove.
 
 ## Shop pictures, more from Stardance and the references — 2026-11-01
 

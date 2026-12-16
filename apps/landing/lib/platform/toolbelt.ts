@@ -9,7 +9,7 @@
 //   pendingToDecline(uses) -> ids of pending uses a block marks declined
 //   canRemoveUse(status), checkBlockTarget(makerId, blockedId), publicToolUses(rows)
 //
-// Plan 02 confirms the reward amounts. The review gate and payout workflow are not implemented, so these are planned values;
+// The reward amounts are planned values (plans/ROADMAP.md, Toolbelt rewards). The review gate and payout workflow are not implemented;
 // nothing is paid by the platform yet.
 import { isPublicProject, normalizeStatus } from "./profile";
 

@@ -69,7 +69,7 @@ const eslintConfig = defineConfig([
       "react/no-unescaped-entities": "off",
     },
   },
-  // Workbench component layers (plan 8.1): the primitives never import brand art, and pages import it only from the allow-list in
+  // Component layers (see docs/design/system/design-system.md, Participant primitives): the primitives never import brand art, and pages import it only from the allow-list in
   // components/brand/allowed-importers.mjs. components/shell and components/brand themselves are not restricted.
   {
     files: ["components/ui/**"],

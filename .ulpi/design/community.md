@@ -1,7 +1,7 @@
 # Community section (participant platform)
 
-**Status:** Area brief, 15 Dec 2026. Written from the code on this base; where a dated brief disagreed with the code, the code won. The three-tab layout is live. Replaces the Community parts of the Era poster, era-points and participant-release-data briefs (see the [README](README.md) index).
-**Binds to:** [`docs/design/system/ui-theme.md`](../../docs/design/system/ui-theme.md) (Field Zine: paper sheets, pixel headings, one filled button per screen), plan 11 (Community Eras), plan 02 (no shop requests or voting; the shop rule is in [shop-and-money.md](shop-and-money.md)).
+**Status:** Area brief, 15 Dec 2026. Written from the code on this base; where a dated brief disagreed with the code, the code won. The three-tab layout is live. Replaces the Community parts of the Era poster, era-points and participant-release-data briefs (removed; see git history).
+**Binds to:** [`docs/design/system/ui-theme.md`](../../docs/design/system/ui-theme.md) (Field Zine: paper sheets, pixel headings, one filled button per screen), the Community Eras rules in the [public roadmap](../../plans/ROADMAP.md), and no shop requests or voting (the shop rule is in [shop-and-money.md](shop-and-money.md)).
 
 ## Owner rule (overrides everything else here)
 

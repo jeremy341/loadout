@@ -105,6 +105,7 @@ Keep fills on sheets. The track name is always written out; colour is never the 
 - **Body text is 15px** (owner, 5 December 2026): `--pf-text-body`, set on the shell, the focus frame and sign-in in `styles/platform/base.css`. Docs, including Docs opened inside the shell, keep 16px. Buttons, tabs, sidebar links and form controls stay at 16px (`--pf-text-16`); a field under 16px makes iOS zoom in on focus. Page styles for reading copy use `--pf-text-body`, not `--pf-text-16`.
 - Every size follows the reading-size setting. Titles and figures are also capped by viewport width so they fit a 320px screen at 200%.
 - Do not set `font-size` on `pf-z-title` or `pf-z-figure` in a page stylesheet: that removes the cap. Use `data-size="md"` for a smaller figure.
+- **No handwriting face.** Owner decision, 5 December 2026: `augiepixel` and Shantell Sans were withdrawn after review. No handwriting face on the platform or the Docs. Titles keep Pixelify Sans.
 - Sentence case. No letter-spaced capitals, except 12px table column headers.
 - A title may end in a rust phrase (`accent`). One per page, and only when it says something. Most titles are plain ink.
 
@@ -161,6 +162,8 @@ Start every page with the title block, then pick what the content needs. Keep on
 **Page rows.** Participant pages use a title block, section tabs, filter rows and content. The rows sit in `pf-rows` (`app/_components/platform/filter-rows.css`), with one 24px gap between unrelated rows. Consecutive `FilterGroup` rows sit closer together without a panel, rule or boxed choices. A muted label ("Track", "Sort", "Show") shares a wrapping row with the choices, not a fixed column; it is not a heading. A single direct filter link, or the sole link in a plain nav inside the group, gets a squared two-position toggle drawing with no outer frame: left and muted when off, right on a state-coloured track when `aria-current="page"` or `"true"`. It stays a link, with its accessible name and address unchanged. `.pf-filter-toggle` exposes the same drawing outside a group.
 
 **Shop controls.** One GET toolbar holds search, its submit button, a native sort select and Affordable only. All four data-derived level discounts sit in a compact text list, followed by category paper tabs directly above the products. The toolbar wraps on phones; only the category strip scrolls sideways. Cards keep the full item name, all track labels and a mono price with a visible Ore unit.
+
+**Docs article.** One paper sheet per H2 section (`.doc-sheet` in `app/docs.css`). Code blocks stay dark in both themes, for contrast on paper (`.doc-content pre`). The Docs search is a quiet boxed field with the word Search inside it (owner decision, 5 December 2026).
 
 **Find line.** `FindLine` is the one search row (Explore, Shop, Ideas, Expeditions; owner, 5 December 2026): a labelled 16px box, a quiet paper Search button (never the filled one), then any extra controls on the same line, an underlined "Saved N" link with a pixel star, and the result count below. It is a GET form with `role="search"`, so Enter works without script. It wraps on phones and never scrolls sideways.
 
@@ -295,4 +298,4 @@ Existing names are a contract between pages: refine values, never rename or remo
 | `PaperSelect` | `label`, `hideLabel`, then the native select's own props |
 | `Tabs`, `SegmentedControl` | Sections (`Tabs`) are paper index tabs on a rail; filters and sort (`SegmentedControl`) are unframed, wrapping paper labels with a rust selection edge. Items take `key`, `label`, `href` (links) and an optional `count`. See Tabs above |
 
-The reasons and the brief: [`.ulpi/design/zine-theme.md`](../../../.ulpi/design/zine-theme.md) and [`.ulpi/design/boxed-paper-ui.md`](../../../.ulpi/design/boxed-paper-ui.md).
+The reasons are the owner decisions of 3 December 2026, recorded in the sections above (Paper sheets, Page recipes).

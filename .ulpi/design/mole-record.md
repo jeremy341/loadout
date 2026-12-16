@@ -315,4 +315,4 @@ Still open (not decided; do not treat as settled):
 
 ## One-shot timers
 
-Each one-shot timer is tracked and cleared once. `engine-timers.test.ts` covers the contract. This is the lifecycle rule that the old mole-timer brief held.
+Each one-shot timer is tracked and cleared once. `engine-timers.test.ts` covers the contract. This is the lifecycle rule that the old mole-timer brief (removed; see git history) held.

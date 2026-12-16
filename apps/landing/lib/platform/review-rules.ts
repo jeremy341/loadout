@@ -1,5 +1,5 @@
 // Review rules as pure logic (plans/ROADMAP.md). No database, no UI, no clock: every function takes what it needs.
-// The reviewer desk and the real verdict writes call these, then write the result. Sources: Plan 01 section 6 and 8, Plan 02
+// The reviewer desk and the real verdict writes call these, then write the result. Sources: plans/ROADMAP.md, and the owner's decisions recorded beside each rule,
 // (10 Ore per approved hour), and Pixl's internal dashboard where the spec says "Pixl, adopted".
 // The reviewer site's own status and desk rules stay in review.ts; this file adds the money, time and permission rules.
 import { TECHNICAL_FEATURES_MIN } from "@/reviewer-dash/lib/auditNote";
@@ -26,12 +26,12 @@ export function creditFor({ approvedMinutes, ratePerHourOre = ORE_PER_HOUR }: { 
 }
 
 // Track XP for approved minutes: 10 per approved hour on the same 0.1 hour rounding, rounded down, all to the project one
-// track (Plan 02). Not spendable.
+// track (plans/ROADMAP.md). Not spendable.
 export function trackXpFor(approvedMinutes: number): number {
   return Math.floor((tenthsOfHour(approvedMinutes) * TRACK_XP_PER_HOUR) / 10);
 }
 
-// ---- Per-journal decisions (Plan 01 section 6.4) ----
+// ---- Per-journal decisions ----
 
 export type JournalActionKind = "approve-all" | "partial" | "clarify" | "reject";
 export type JournalDecision = { action: JournalActionKind; keptMinutes: number; resolved: boolean };
@@ -486,7 +486,7 @@ export function goesToSecondPass(firstPassVerdict: "approve" | "needs_changes" |
   return firstPassVerdict === "approve";
 }
 
-// The equip gate: the equipping project needs 25 approved hours (Plan 02). Decided by the lead, 16 Nov 2026: the gate is a
+// The equip gate: the equipping project needs 25 approved hours (plans/ROADMAP.md, Toolbelt). Decided by the lead, 16 Nov 2026: the gate is a
 // count of approved hours, so it fires whenever they reach 25 on any ship, including an update ship.
 export const EQUIP_GATE_MINUTES = 25 * 60;
 export function equipGateMet(totalApprovedMinutes: number): boolean {

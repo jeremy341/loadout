@@ -2,7 +2,7 @@
 
 [`DESIGN.md`](DESIGN.md) is the tool-compatible entrypoint and links to the canonical [design system](../../docs/design/system/design-system.md), which is the only current source for tokens, type, colour, grain, rulers, icons and motion. The records below hold what was decided and built. A record does not authorize a change, and where a record disagrees with the design system, the design system wins.
 
-Updated 15 Dec 2026 (docs refresh, D5). The briefs were merged into one record per area: six new area records, four kept records, and the staff-stream briefs left as they were. Where a dated brief disagreed with the code on this base, the code won. The 67 briefs removed on 15 Dec 2026 are listed by name in that commit's message (`git log`).
+Updated 15 Dec 2026 (docs refresh, D5). The briefs were merged into one record per area: six new area records, seven kept records, and the staff-stream briefs left as they were. Where a dated brief disagreed with the code on this base, the code won. The 67 briefs removed on 15 Dec 2026 are listed by name in that commit's message (`git log`).
 
 ## Owner decisions that the briefs must match
 
@@ -43,12 +43,11 @@ Written from the code on this base. Each names its routes and code, and says wha
 | Brief | Status | Note |
 | --- | --- | --- |
 | [`ship-record-fields-fit-gate.md`](ship-record-fields-fit-gate.md) | Staff stream, reviewer half only | The LOADOUT Fit Gate panel. Built in `reviewer-dash`. The participant fields moved to `projects.md` on 15 Dec 2026 |
-| [`research-mode-builder-benefit.md`](research-mode-builder-benefit.md) | Proposal: planned, not built | A Research Mode bonus needs the owner's approval in Plans 01 and 02 first |
-| [`paper-platform-v2.md`](paper-platform-v2.md) | Kept until D3 checks it | Owner decisions for the paper platform. Its decisions go to `docs/design/system/ui-theme.md` (a D3 change) before this file is removed |
+| [`research-mode-builder-benefit.md`](research-mode-builder-benefit.md) | Proposal: planned, not built | A Research Mode bonus needs the owner's approval first (open decision in `plans/ROADMAP.md`) |
 
 ## Staff-stream briefs (open or untouched)
 
-These belong to the reviewer desk and the staff stream. They were not edited in the 15 Dec 2026 refresh. There is no `reviewer.md` on this base.
+These belong to the reviewer desk and the staff stream. They were not edited in the 15 Dec 2026 refresh. No brief named `reviewer.md` exists. The Custom Orders reviewer rules are in [shop-and-money.md](shop-and-money.md), section 8; no reviewer brief covers them separately.
 
 | Brief | Status |
 | --- | --- |

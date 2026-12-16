@@ -1,4 +1,4 @@
-/* Participant platform scales (Workbench plan 8.2). The colour tokens (--pf-bg, --pf-fg, --pf-ac ...) stay in platform.css; this
+/* Participant platform scales (see docs/design/system/design-system.md, Participant primitives). The colour tokens (--pf-bg, --pf-fg, --pf-ac ...) stay in platform.css; this
    file adds the named scales every primitive in components/ui reads, plus the one status colour the platform did not have
    (warning). A value is chosen from a scale; it is not invented in a component. Imported by the platform shell and the focus frame. */
 .pf {

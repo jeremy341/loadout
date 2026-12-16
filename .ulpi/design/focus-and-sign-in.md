@@ -1,6 +1,6 @@
 # Focus tasks and sign-in
 
-**Status:** record of the focus pages and the sign-in gate as they are built on this base, written from the code on 15 Dec 2026. It replaces the focus, wizard, ship, journal and sign-in briefs of Nov and Dec 2026 (see the index in [README.md](README.md)). Where a dated brief and the code disagree, the code wins. Items the owner has not settled are marked **[owner: confirm]**. The tokens and the rules for the platform stay with [platform-shell.md](platform-shell.md), [DESIGN.md](DESIGN.md) and `docs/design/system/ui-theme.md`.
+**Status:** record of the focus pages and the sign-in gate as they are built on this base, written from the code on 15 Dec 2026. It replaces the focus, wizard, ship, journal and sign-in briefs of Nov and Dec 2026 (removed; see git history). Where a dated brief and the code disagree, the code wins. Items the owner has not settled are marked **[owner: confirm]**. The tokens and the rules for the platform stay with [platform-shell.md](platform-shell.md), [DESIGN.md](DESIGN.md) and `docs/design/system/ui-theme.md`.
 
 **Surface:** the focus route group `apps/landing/app/(platform)/dashboard/(focus)/`, the sign-in page `apps/landing/app/(platform)/dashboard/sign-in/page.tsx`, `SignInFrame.tsx`, and the task components in `apps/landing/app/_components/platform/` (`NewProjectWizard.tsx`, `ShipPanel.tsx`, `JournalWriter.tsx`, `wizard*.css`, `ship.css`, `journal-writer.css`, `signin.css`). Not the project page, the Projects list or the Explore pages.
 

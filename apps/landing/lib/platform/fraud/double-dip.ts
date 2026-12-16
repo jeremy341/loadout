@@ -9,7 +9,7 @@
 //   2. The Hack Club YSWS archive (ships.hackclub.com), when LOADOUT_YSWS_ARCHIVE_URL is set. One archive row per credited person,
 //      so a team's earlier submission shows up as several rows, which the per-person breakdown below keeps apart.
 // The same project's own earlier approval is NOT a match: that is an update ship, and the review desk already carries the prior hours
-// for it (Project.approvedMinutes, review-rules.md section 6). Pixl treats "approved in this very program before" as a re-ship; here
+// for it (Project.approvedMinutes; see `updateShipCredit` in review-rules.ts). Pixl treats "approved in this very program before" as a re-ship; here
 // that case is excluded by project id before it reaches this file.
 //
 // What is "flagged". Pixl flags one situation only: the link is in somebody else's program and the player did not say so. LOADOUT

@@ -47,7 +47,7 @@ export function isCommunityTabCurrent(pathname: string, href: string): boolean {
   return communityTabFor(pathname) === href;
 }
 
-// ---- Community Era (plan 11) ----
+// ---- Community Era ----
 // The sequence of Eras and the four objectives are an example, not a launch order. SAMPLE_ERA is preview data only; live Era points
 // come from the approved-project calculation in era-points-data.ts.
 // The rules the pages state come from the owner's Era decisions:
@@ -56,7 +56,7 @@ export function isCommunityTabCurrent(pathname: string, href: string): boolean {
 //   - Each Era has one fixed threshold (the goal). Once it is hit the Era is READY TO ADVANCE, and the owner advances it
 //     whenever they choose. There is no minimum number of days, and nothing advances on its own (owner, 5 December 2026).
 //   - A finished Era keeps the total it had when it closed. A ban removes that builder's points from the current Era.
-//   - A project marked as an Era project (a checkbox on submit) earns +10% of its approved Ore, once, at final approval.
+//   - A project marked as an Era project (a checkbox on submit) would earn +10% of its approved Ore, once, at final approval. The bonus is planned and not paid yet (plans/ROADMAP.md).
 export const ERA_RULES_HREF = "/docs/eras";
 export const COMMUNITY_ERAS = ["Steam", "Electrification", "Computing", "Networks", "Acceleration"] as const;
 export const ERA_PREVIEW_INDEX = 1;

@@ -11,7 +11,7 @@ This repository has separate public, contributor, and planning material. Use the
 | [`development/staging-posture.md`](development/staging-posture.md) | Contributors and organisers | Why the app is being built and what staging may claim | Owner record, 22 Nov 2026; not public copy |
 | [`development/ui-skills.md`](development/ui-skills.md) | UI contributors and AI agents | Required UI skills, scoped design brief and accessibility evidence for any UI change | Current operating rule |
 | [`development/ARCHITECTURE.md`](development/ARCHITECTURE.md) | Developers | Application boundaries and runtime architecture | Current implementation reference |
-| [`development/slack-bot-operations.md`](development/slack-bot-operations.md) | Maintainers of the Slack bot | Bot setup, deployment order and retention job; behaviour is owned by the [bot spec](../plans/proposals/slack-bot-spec.md) | Staging guide; live behaviour unverified |
+| [`development/slack-bot-operations.md`](development/slack-bot-operations.md) | Maintainers of the Slack bot | Bot setup, deployment order and retention job; behaviour is in the [bot README](../apps/bot/README.md) | Staging guide; live behaviour unverified |
 | [`development/required-checks.md`](development/required-checks.md) | Maintainers and contributors | Required check names, the single `main` lane, and the last dated live-settings record | Current contract; live settings unverified since 2026-10-11 |
 | [`development/erasure-inventory.md`](development/erasure-inventory.md) | Maintainers and owner | Account erasure inventory by table and store | Internal inventory; retention and disposition decisions open |
 | [`superpowers/specs/2026-12-09-team-credit-design.md`](superpowers/specs/2026-12-09-team-credit-design.md) | Maintainers and owner | Team credit owner decisions and open questions | Decision record; open questions remain |
@@ -22,7 +22,7 @@ This repository has separate public, contributor, and planning material. Use the
 | [`development/quality-integrations.md`](development/quality-integrations.md) | Maintainers | GitHub Actions, Vercel and other integration evidence | Operational record; dated status evidence, not live verification |
 | [`keepsakes/`](keepsakes/) | Owner | Kept reference image; `.github/scripts/check-kept-files.sh` fails if it is removed | Do not delete |
 | [`source-audit/`](source-audit/) | Engineers and reviewers | Reference pins, licenses, attribution, and comparative audits | Preserve source boundaries; upstream repos stay pinned |
-| [`../plans/00-index.md`](../plans/00-index.md) | Organizers and maintainers | Product decisions, proposals, and plan status | Product rules are not automatically public copy |
+| [`../plans/ROADMAP.md`](../plans/ROADMAP.md) | Anyone | What LOADOUT is, what is built, planned or open, checked against the code | The working plans are internal and not in this repository. Product rules are not automatically public copy |
 | [`.ulpi/design/DESIGN.md`](../.ulpi/design/DESIGN.md), [briefs index](../.ulpi/design/README.md), [`design/references/README.md`](design/references/README.md) | UI contributors | Tool entrypoint, brief status, and visual references | Design references are not product facts |
 
 ## Publication boundary

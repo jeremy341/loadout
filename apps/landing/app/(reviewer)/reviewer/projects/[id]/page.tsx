@@ -185,7 +185,7 @@ export default async function ProjectPage({
   // Started now, awaited inside Suspense boundaries below.
   const commits = fetchCommits(project.repo_url);
 
-  // One track per project: picked at creation, open until it is submitted, locked from then on (plan 01 section 4.7).
+  // One track per project: picked at creation, open until it is submitted, locked from then on.
   const track = trackOfProject(project.id);
   const trackOpen = ["draft", "logging", "needs_changes"].includes(project.status);
   const journalHours = Math.round(journals.reduce((s, j) => s + (Number(j.hours) || 0), 0) * 10) / 10;

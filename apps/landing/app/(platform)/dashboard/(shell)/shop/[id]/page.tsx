@@ -24,8 +24,8 @@ export const metadata: Metadata = { title: "Item - LOADOUT" };
 
 const ore = (value: number) => `${value.toLocaleString("en-GB")} Ore`;
 
-// One proposed item. The photo as a cut-out sticker on the page and the About sheet on the left; on the right a price column that stays in view (plan 02 section
-// 26.10: base price, level discount, final price, and what a Field Requisition would add), on one sheet with alternating rows.
+// One proposed item. The photo as a cut-out sticker on the page and the About sheet on the left; on the right a price column that stays in view (
+// base price, level discount, final price, and what a Field Requisition would add), on one sheet with alternating rows.
 // There is no Related rail: it was removed on purpose. Availability is a Status only where the data has it (Limited, Locked). While the
 // shop-ordering flag is off there is nothing to buy, so the one primary button says so and why. With it on, the one primary button is
 // Order (quantity 1 to 10, the chosen requisition). Under it, in both states, the wishlist control: a save reserves nothing, so it

@@ -1,6 +1,6 @@
 # Projects: list, create, project page, journal and ship
 
-**Status:** record of the participant projects area as it is built on this base, written from the code on 15 Dec 2026. It replaces the project, wizard, journal, Lapse, Hackatime and ship-field briefs of Nov and Dec 2026 (see the index in [README.md](README.md)). Where a dated brief and the code disagree, the code wins. Items the owner has not settled are marked **[owner: confirm]**. The shell and the shared controls are in [platform-shell.md](platform-shell.md); the focus pages (wizard, ship, journal writer) are described in [focus-and-sign-in.md](focus-and-sign-in.md).
+**Status:** record of the participant projects area as it is built on this base, written from the code on 15 Dec 2026. It replaces the project, wizard, journal, Lapse, Hackatime and ship-field briefs of Nov and Dec 2026 (removed; see git history). Where a dated brief and the code disagree, the code wins. Items the owner has not settled are marked **[owner: confirm]**. The shell and the shared controls are in [platform-shell.md](platform-shell.md); the focus pages (wizard, ship, journal writer) are described in [focus-and-sign-in.md](focus-and-sign-in.md).
 
 **Surface:** `/dashboard/projects` (list), `/dashboard/projects/[id]` (owner page and its tabs), `/dashboard/projects/new` (wizard, a focus page), `/dashboard/projects/[id]/ship` and the journal writer (focus pages), `/dashboard/tracks/[track]` (track page), and the public project view (`PublicProject.tsx`). Components are in `apps/landing/app/_components/platform/`; rules are in `apps/landing/lib/platform/`.
 
@@ -17,7 +17,7 @@ The builder's own project, read as a working record. The list is a calm grid. Th
 - A dashed "New project" tile sits last in the grid.
 - Empty: one `EmptyState` (`ProjectsEmpty.tsx`) with one primary action, "Start a project" (test id `new-project`). A small static ASCII drawing is decoration, `aria-hidden`, and hidden by the Hide ASCII drawings preference. The grid and tile are not rendered.
 - Loading: a header-shaped skeleton and card skeletons (`loading.tsx`).
-- **Not built:** the "Now line" in the workbench-projects brief, one line above the grid with the longest wait for review or the next missing check. The code has no such line. **[owner: confirm]** whether it is still wanted.
+- **Not built:** the "Now line" in the removed Projects brief (see git history), one line above the grid with the longest wait for review or the next missing check. The code has no such line. **[owner: confirm]** whether it is still wanted.
 
 ## Owner page
 
@@ -32,7 +32,7 @@ Direction B (the loadout page, 10 Dec 2026) is the page that ships. Direction A,
 - **Tabs.** Journal, Ship, Toolbelt and Settings (`ProjectTabs.tsx`). The open tab is `?tab=`, changed in place without a navigation. Arrow keys, Home and End move between tabs.
 - **Rail.** Stats, links, collaborators, the cover upload, and the activity heatmap (`ActivityHeatmap.tsx`).
 - **Layout.** Two columns only from 1100px, from the tabs down: the main column and a 300px rail. From 640px to 1099px, track and Toolbelt sit side by side and Ship kit is full width below them. Under 640px everything stacks in DOM order. At 150% and 200% reading size, one column everywhere.
-- **Panels.** Each distinct area is one shared `Panel` with its own title, and a Panel is never placed inside another Panel (rule from the 29 Nov 2026 project pages brief). The Journal tab's timeline and entries sit in their own titled Panel. The heatmap has its own titled Panel.
+- **Panels.** Each distinct area is one shared `Panel` with its own title, and a Panel is never placed inside another Panel (rule from the 29 Nov 2026 project pages brief, removed; see git history). The Journal tab's timeline and entries sit in their own titled Panel. The heatmap has its own titled Panel.
 - **Accessibility.** Heading outline: `h1` title; `h2` for Next step, Loadout, Project stats, Project links and Collaborators; `h3` for Track level, Toolbelt and Ship kit. The slots and the meter are `aria-hidden`. Colour is never the only signal: packed, missing and waiting differ by fill, dashed border and hatch. Forced colours: packed slots take `CanvasText`, missing ones dashed `CanvasText`, waiting ones an outline.
 - **States.** Draft with and without entries, needs changes, submitted, in review, approved, rejected, banned, no track, no tools, one tool pending, both slots used, equips closed, every check packed, Hardware (Lapse and bill-of-materials checks), uploads on and off, and created notice.
 
@@ -74,7 +74,7 @@ These fields sit in the project Settings form (`ProjectSettingsForm.tsx`) and in
 
 | Field | Rule |
 | --- | --- |
-| Capability Statement | Plain text, 500 characters at most. Hint: the Plan 01 question, "What new technical capability does this project create, expose, improve, automate, accelerate, or make easier?" |
+| Capability Statement | Plain text, 500 characters at most. Hint: "What new technical capability does this project create, expose, improve, automate, accelerate, or make easier?" (`ProjectSettingsForm.tsx` and `ShipPanel.tsx`) |
 | Open-source licence | Plain text, 100 characters at most. No licence catalogue and no whitelist. |
 | Research Mode | An optional checkbox. A modifier, never a fifth track. |
 | AI use categories | Seven, exactly: No AI; Research / explanation; Debugging; Autocomplete; Code generation; Asset generation; Other. |
@@ -99,8 +99,9 @@ These fields sit in the project Settings form (`ProjectSettingsForm.tsx`) and in
 ## Lapse recording (Hardware)
 
 - Hardware ships need at least one valid Lapse URL on a journal entry (`lib/platform/ship-gate.ts`). Software ships are unaffected.
-- One valid recording per Hardware project is the rule until the cadence is decided. The plan does not state one.
+- One valid recording per Hardware project is the rule until the cadence is decided. Neither the code nor `plans/ROADMAP.md` sets a cadence.
 - Lapse links are private evidence. The participant who manages an entry sees its URL. Reviewers see submitted URLs. Public viewers and other participants do not, and the links never appear in public project pages, profiles, API responses or exports to other people.
+- The reviewer side of Lapse (evidence on the desk, and links shown to reviewers only) is in [reviewer-evidence-real-data.md](reviewer-evidence-real-data.md).
 - `LOADOUT_LAPSE_HOSTS` is a comma-separated hostname allowlist (`lib/platform/lapse.ts`). While it is empty, an HTTPS URL is accepted and labelled "not verified; check manually". **[owner: confirm]** the official host list.
 - Invalid schemes, user information in the URL, overlong URLs and host mismatches are rejected.
 - States: loading ("recording links are loading"); no entries (explain that a recording attaches to an entry, and link to create one); entry without a link (labelled field, save, inline error, saved status); entry with a link (saved URL, edit field, remove); host list empty (accepted but unverified); locked or reviewed entry (read only); failure to load or save (a plain retryable error that keeps the existing evidence).

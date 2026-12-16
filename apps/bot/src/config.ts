@@ -1,4 +1,4 @@
-// Reads and validates the environment (spec section 2).
+// Reads and validates the environment.
 // API: loadConfig(env) -> AppConfig (the Config contract plus the desk emoji names), or throws ConfigError whose
 // message has one readable line per problem. redact(id) shortens a Slack id for logs.
 // Secret values are never echoed in an error message.

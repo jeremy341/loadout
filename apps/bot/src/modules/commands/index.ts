@@ -1,4 +1,4 @@
-// Slash commands (spec section 7). Registers the /loadout-* commands except the tools ones (reminders, countdowns, polls), and
+// Slash commands. Registers the /loadout-* commands except the tools ones (reminders, countdowns, polls), and
 // /loadout-fact (community facts, in facts.ts), which shares this module's limiter.
 // API: default BotModule { name: "commands", register(app, ctx) }; createCommandsModule(catalog) builds one over a given
 // catalog.

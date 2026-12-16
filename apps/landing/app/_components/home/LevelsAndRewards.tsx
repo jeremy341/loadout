@@ -4,7 +4,7 @@ import { AsciiField } from "./AsciiField";
 
 // Levels and rewards in one section: the level rail (one marker per Field Requisition milestone), then the savings rules as plain
 // rows in everyday words; the full rules live in the Pricing doc. Ore and Track XP are taught once, in How it works, so this section only holds the numbers. The rail and the rows sit on
-// one paper sheet like the dashboard's Loadout sheet (.ulpi/design/homepage-sheet-levels.md); the Toolbelt section draws the same sheet.
+// one paper sheet like the dashboard's Loadout sheet (.ulpi/design/homepage.md); the Toolbelt section draws the same sheet.
 const MILESTONES = ["LV.5", "LV.8", "LV.11", "LV.15", "LV.18", "LV.20"] as const;
 
 const SAVINGS = [

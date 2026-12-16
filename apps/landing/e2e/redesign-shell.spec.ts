@@ -388,7 +388,7 @@ test("Ambient koi is under Effects in the display settings, off by default, and 
   await expect(page.locator(".pf-koi")).toHaveCount(0);
 });
 
-// Workbench P0d, type roles (brief .ulpi/design/workbench-type-roles.md): the UI face for navigation, buttons, forms and body;
+// Workbench P0d, type roles (brief .ulpi/design/platform-shell.md): the UI face for navigation, buttons, forms and body;
 // the data face for figures; the pixel and dot faces off everyday text; sentence case instead of letter-spaced capitals.
 async function fontOf(page: Page, selector: string) {
   return page.locator(selector).first().evaluate((element) => {

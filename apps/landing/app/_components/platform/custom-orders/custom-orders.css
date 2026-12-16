@@ -1,5 +1,5 @@
-/* Custom Orders: the request form, the list of requests and one request with its quotes (brief .ulpi/design/custom-orders.md,
-   look in shop-loadout-feel.md). Tokens only. Sheets are paper; facts are alternating paper rows, as on a Shop item page, not ruled
+/* Custom Orders: the request form, the list of requests and one request with its quotes (brief .ulpi/design/shop-and-money.md,
+   look in shop-and-money.md). Tokens only. Sheets are paper; facts are alternating paper rows, as on a Shop item page, not ruled
    lines; Ore totals use the shared Ore price (the gem and the figure). */
 .pf .pf-co-page { display: grid; gap: var(--pf-space-5); min-width: 0; }
 .pf .pf-co-page > :is(.pf-crumbs, .pf-head, .ui-callout) { margin: 0; }

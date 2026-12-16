@@ -17,7 +17,7 @@ import { uploadsEnabled } from "@/lib/platform/uploads";
 
 export const metadata: Metadata = { title: "Ship - LOADOUT" };
 
-// Shipping a project, as a focus task (brief .ulpi/design/workbench-flows.md): a way back, the checklist, one primary action, then a
+// Shipping a project, as a focus task (brief .ulpi/design/focus-and-sign-in.md): a way back, the checklist, one primary action, then a
 // review step before anything is sent. The rules are the project page's own (checkShip); only where they are shown moved. Only the
 // owner can open it; any other id is a plain 404.
 export default async function ShipPage({ params }: { params: Promise<{ id: string }> }) {

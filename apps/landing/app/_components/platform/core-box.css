@@ -1,4 +1,4 @@
-/* The sidebar core box (.ulpi/design/sidebar-core-box.md). The slot is only the room left between the links and the theme switch
+/* The sidebar core box (.ulpi/design/platform-shell.md). The slot is only the room left between the links and the theme switch
    (flex basis 0, no block padding), so it can never push either one. Its own height decides what the box shows. The queries are in
    em of the slot, so they grow with the reading size. Nothing here moves. */
 .pf .pf-corebox-slot {

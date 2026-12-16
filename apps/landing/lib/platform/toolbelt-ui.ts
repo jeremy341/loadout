@@ -54,7 +54,7 @@ export function meterPercents(approved: number, pending: number): { done: number
 
 export const handleLabel = (handle: string | null | undefined): string => (handle ? handle : "a builder");
 
-// ---- Find a tool combobox (stardance-layout.md, F.3 and F.4) ----
+// ---- Find a tool combobox (profile-and-toolbelt.md, the Toolbelt finder) ----
 //
 //   finderReduce(state, action)     list open/closed and the active option index (-1 = none) as the keys move it
 //       open        opens the list, no option active          close   closes it, no option active

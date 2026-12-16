@@ -33,7 +33,7 @@ function Glass() {
   );
 }
 
-// "Find a tool" (stardance-layout.md F.3 and F.4): an ARIA 1.2 editable combobox with list autocomplete. The list sits in the page flow
+// "Find a tool" (profile-and-toolbelt.md, the Toolbelt finder): an ARIA 1.2 editable combobox with list autocomplete. The list sits in the page flow
 // under the field, so there is no layer and no focus trap. Focus stays in the input while the arrows move the active option
 // (aria-activedescendant). The Save star is never inside an option or the listbox: the stars sit in a column beside it.
 export function ToolFinder({

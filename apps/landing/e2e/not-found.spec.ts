@@ -150,7 +150,7 @@ test("on a phone the actions stay reachable and the page passes the accessibilit
   expect(await seriousViolations(page)).toEqual([]);
 });
 
-// The 404 that knows names (.ulpi/design/mine-marker-pass.md).
+// The 404 that knows names (.ulpi/design/site-navigation-record.md).
 const names = [
   ["/orry", "This tunnel is Orry’s", "Meet Orry", "/docs/characters#orry"],
   ["/goose", "Goose Lee is a duck", "Meet Goose Lee", "/docs/characters#goose-lee"],

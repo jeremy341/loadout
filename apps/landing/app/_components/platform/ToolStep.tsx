@@ -16,7 +16,7 @@ import "./toolbelt.css";
 const idle: FormState = { status: "idle" };
 const NOTE_EXAMPLE = "Name the file or feature that uses the tool. Example: calls the parser in src/build.ts to read every config file.";
 
-// The inline equip step (stardance-layout.md F.5). It replaces the old Equip dialog: it opens under the finder when a result is
+// The inline equip step (profile-and-toolbelt.md, the Toolbelt). It replaces the old Equip dialog: it opens under the finder when a result is
 // chosen, puts focus in the note, shows the server's own messages next to the field, and closes on Cancel or Escape.
 export function ToolStep({
   projectId,

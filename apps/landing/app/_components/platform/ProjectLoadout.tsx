@@ -10,7 +10,7 @@ import "./project-loadout.css";
 type Slot = { id: string; status: string; tool: { title: string } };
 type Check = { code: string; label: string; state: "pass" | "fail" | "waiting" };
 
-// The Loadout sheet of the owner's project page (.ulpi/design/project-page-loadout.md): what the build carries and what it still has
+// The Loadout sheet of the owner's project page (.ulpi/design/projects.md): what the build carries and what it still has
 // to pack. Every value comes from the page; this only draws it. A slot is packed (solid), free or missing (dashed) or waiting
 // (hatched); the slots repeat the words beside them, so they are hidden from screen readers. The compartments are plain groups under
 // their h3, not regions: the Toolbelt tab already owns the "Toolbelt" region.

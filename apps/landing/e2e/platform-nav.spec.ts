@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 // The quiet navigation (eight sidebar links, an account area, an Explore tab row) and the Display button that replaced the fixed
 // accessibility tab on the participant pages. Local development opens without sign-in as the builder test account (see platform.spec.ts).
-// Brief: .ulpi/design/workbench-nav-display.md.
+// Brief: .ulpi/design/platform-shell.md.
 
 async function setup(page: Page, width: number, height: number) {
   await page.setViewportSize({ width, height });

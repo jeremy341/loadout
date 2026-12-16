@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useDisplayPreferences } from "../display-preferences";
 import { KONAMI, LOGO_TAPS, createSequenceMatcher, createTapCounter, secretKey } from "./secret-code";
 
-// The shift stamp (.ulpi/design/mine-marker-pass.md): ↑ ↑ ↓ ↓ ← → ← → B A, or five taps on the header logo, presses a
+// The shift stamp (.ulpi/design/homepage.md): ↑ ↑ ↓ ↓ ← → ← → B A, or five taps on the header logo, presses a
 // "Glück auf" ink stamp onto the middle of the homepage for about four seconds. It is decoration: aria-hidden, no
 // pointer events, never focused, so the page keeps scrolling and taking clicks underneath. A status region says
 // "Glück auf!" for screen readers. Escape or any click ends it early. Hide extra markings turns it off; Reduce motion

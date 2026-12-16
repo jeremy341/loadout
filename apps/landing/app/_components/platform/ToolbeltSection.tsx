@@ -49,7 +49,7 @@ function MakerLine({ handle }: { handle: string | null }) {
   );
 }
 
-// The Toolbelt on an owner's project page (stardance-layout.md F): a search to find a tool, an inline step to say how it is used,
+// The Toolbelt on an owner's project page (profile-and-toolbelt.md): a search to find a tool, an inline step to say how it is used,
 // two compact slots, the declined lines, the gate card and the one provisional rewards note. The page refreshes in place after a
 // server action and focus goes where the spec says, because the element that had it is often replaced.
 export function ToolbeltSection({

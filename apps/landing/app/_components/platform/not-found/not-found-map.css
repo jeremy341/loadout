@@ -1,4 +1,4 @@
-/* The participant 404 map (brief .ulpi/design/not-found-paper-v2.md). Tokens only. The sheet, the title and the buttons are the
+/* The participant 404 map (brief .ulpi/design/platform-shell.md). Tokens only. The sheet, the title and the buttons are the
    shared ones; this file lays the map out and draws the trails. */
 .pf .pf-nf { min-width: 0; }
 .pf .pf-nf[data-variant="shell"] { max-width: var(--pf-narrow, 760px); }

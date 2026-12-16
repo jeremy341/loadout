@@ -13,7 +13,7 @@ function Trail({ className, paths }: Readonly<{ className: string; paths: readon
   );
 }
 
-// The participant 404 (brief .ulpi/design/not-found-paper-v2.md): the title, then a map of the real sections on one sheet.
+// The participant 404 (brief .ulpi/design/platform-shell.md): the title, then a map of the real sections on one sheet.
 // Pointing at a place, or tabbing to it, inks the trail there. Each trail follows its link in the markup, so the style sheet
 // alone does that. `variant` says which frame it sits in: the sidebar shell or a focus page.
 export function PlatformNotFound({ variant }: Readonly<{ variant: "shell" | "focus" }>) {

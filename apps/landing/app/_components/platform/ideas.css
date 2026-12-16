@@ -1,4 +1,4 @@
-/* Ideas: board controls and plain paper sheets with votes. See .ulpi/design/ideas-pinboard.md. */
+/* Ideas: board controls and plain paper sheets with votes. See .ulpi/design/explore.md. */
 html .pf .pf-id { max-width: var(--pf-wide); }
 .pf .pf-id-note { margin: 0; color: var(--pf-mut); font-size: var(--pf-text-14); }
 

@@ -1,5 +1,5 @@
 /* What Events and Referrals still read (prefix ex-). The expedition, order and wishlist rules moved to expedition-missions.css and
-   orders-live.css in the Shop stage (brief .ulpi/design/workbench-shop.md). Events and Referrals fold the rest into their own
+   orders-live.css in the Shop stage (brief .ulpi/design/shop-and-money.md). Events and Referrals fold the rest into their own
    stylesheets when they are migrated; this file then goes. Built on the platform tokens (--pf-*). Nothing here animates. */
 
 /* ---- Shared parts ---- */

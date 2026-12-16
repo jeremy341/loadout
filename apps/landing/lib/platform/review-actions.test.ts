@@ -190,7 +190,7 @@ describe("LOADOUT Fit Gate outcome", () => {
     expect(callsOf("reviewPayout.create")).toHaveLength(0);
   });
 
-  it("refuses an outcome not listed in Plan 01 without writing", async () => {
+  it("refuses an outcome not listed in FIT_GATE_OUTCOMES without writing", async () => {
     const result = await A.recordFitGateOutcome(IDLE, form({ outcome: "approved" }));
 
     expect(result.status).toBe("error");

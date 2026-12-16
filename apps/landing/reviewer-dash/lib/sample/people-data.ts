@@ -550,4 +550,3 @@ export async function refreshTeamStoreFromDatabase(): Promise<void> {
   peopleStore.log.splice(0, peopleStore.log.length, ...log);
   peopleStore.nextLogId = 0;
 }
-

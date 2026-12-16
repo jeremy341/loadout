@@ -6,4 +6,3 @@
 .pf .ex-label { font: 500 var(--pf-text-14) var(--pf-font-ui); color: var(--pf-mut); }
 .pf .ex-num { font-variant-numeric: tabular-nums; }
 .pf .ex-closed { margin: 10px 0 0; font-size: var(--pf-text-14); line-height: 1.5; color: var(--pf-mut); }
-

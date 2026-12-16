@@ -116,7 +116,7 @@ export type StyleNotes = { notes: string | null; updatedAt: string | null };
 // One channel's summary for one day (wave 2, W2.6): bullets only.
 export type DailySummary = { bullets: string[]; createdAt: string };
 
-// The site routes under /api/internal/bot (spec section 9). Every method resolves, or throws SiteError with a short code.
+// The site routes under /api/internal/bot. Every method resolves, or throws SiteError with a short code.
 // Admin-gated methods (addServerFact, removeServerFact, clearStyle, deleteSummaries) take the admin's Slack id; the platform checks it
 // against its own admin list, which can differ from the bot's ADMIN_SLACK_IDS. A refusal is SiteError("forbidden", 403), and an empty
 // platform list is SiteError("admin_list_not_configured", 503).

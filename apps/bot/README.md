@@ -90,7 +90,7 @@ Logs are one JSON object per line. They never contain tokens, keys, passwords or
 
 **Interactivity**: turn on, with the same request URL. Used by the Resolve, Reopen and title buttons, the title modal and the pixel avatar's delete button.
 
-**Slash commands**: add the `/loadout-*` commands (spec section 7) with the same request URL, including `/loadout-pixelavatar`. Register all 18 commands. `/loadout-ask`, `/loadout-calc` and `/loadout-advise` are registered with their features off too, and then say that they are turned off.
+**Slash commands**: add the `/loadout-*` commands with the same request URL, including `/loadout-pixelavatar`. Register all 18 commands. `/loadout-ask`, `/loadout-calc` and `/loadout-advise` are registered with their features off too, and then say that they are turned off.
 
 Bots cannot delete messages posted by other people. The `?resolve`-style macro message is deleted when Slack allows
 it; if it refuses, the bot logs `macro_not_deleted` with the Slack error code and carries on.
@@ -273,7 +273,7 @@ All three read the Docs from the site at `SITE_BASE_URL`, so deploy a site that 
 answers also use `/api/internal/bot/qa` for the answer cache.
 
 Channel recap: `<NAME>:recap`, optionally with `30m`, `2h`, `1d` or `today`, in a channel listed in `RECAP_CHANNEL_IDS` gets a
-private summary (spec section 10). With no timeframe it covers the last six hours. It uses the `recap` lane and needs `ANTHROPIC_API_KEY`.
+private summary. With no timeframe it covers the last six hours. It uses the `recap` lane and needs `ANTHROPIC_API_KEY`.
 
 Daily channel summary (W2.6, off until `SUMMARY_CHANNEL_IDS` lists a channel; never the help channel): `<NAME>:compact` posts today so far, from midnight Berlin time to now, in the thread of the request and stores nothing. `<NAME>:yesterday` posts the stored summary of yesterday, or makes and stores it when there is none. Admins may write `<NAME>:compact delete <YYYY-MM-DD>` or `<NAME>:compact delete all`; anyone else is told to ask a lead. Refusals, errors and the cooldown notice are private. One request per channel every 10 minutes. A request reads up to 5000 top-level messages, newest first and a page at a time, and a day over the cap keeps its latest 5000 and says so; any failed page means nothing is posted or stored. The model sees neutral labels and no names: the day is split into at most four parts of about 6000 characters (sampled evenly when the day is larger), one call per part and one merge call, in the `summary` lane. Each bullet is checked for names, labels and the output filter, and a bullet that fails any check fails the run. The daily run stores each listed channel's previous Berlin day at 00:05 and posts nothing. A failed Slack read, model call or store is tried once more after 30 minutes. A budget refusal or an empty day skips the day, and a stored-summary check that cannot be read skips it too. A failed run stores nothing. A day too busy to read in full is stored with the note in its last bullet.
 

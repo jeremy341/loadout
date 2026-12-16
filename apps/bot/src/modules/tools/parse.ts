@@ -1,4 +1,4 @@
-// Pure parsing for /loadout-remind, /loadout-countdown and /loadout-poll (spec section 7).
+// Pure parsing for /loadout-remind, /loadout-countdown and /loadout-poll.
 // API: parseDuration(text) -> { ms } | { error }, parsePoll(text) -> { question, options, durationMs? } | { error }.
 // Why: the parsing is the part most likely to be wrong, so it has no Slack or site dependency and is tested alone.
 

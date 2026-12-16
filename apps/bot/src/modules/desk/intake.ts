@@ -1,4 +1,4 @@
-// A new top-level question in the help channel (spec section 3, steps 1 to 6): reaction, placeholder, ticket (retried while the
+// A new top-level question in the help channel: reaction, placeholder, ticket (retried while the
 // site is down), the Docs answer edited into the placeholder, then the title prompt. There is no similar-ticket link: the site's link
 // pointed at a staff page that does not read it, so it was removed until a page a participant can open exists.
 // API: createQuestionIntake(deps, promptTitle) -> handleQuestion(message).

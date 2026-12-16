@@ -1,4 +1,4 @@
-// The public docs corpus (spec section 4). API: createCorpus({ siteBaseUrl, fetch, now, log }) -> { passages() }.
+// The public docs corpus. API: createCorpus({ siteBaseUrl, fetch, now, log }) -> { passages() }.
 // Lists pages from /docs/sitemap.xml (falling back to /sitemap.xml), keeps only same-origin /docs pages (never plans),
 // fetches them with redirects refused, and turns them into passages. Cached for 6 hours; an empty result is retried
 // after 5 minutes so a site blip does not blank the answers for hours.

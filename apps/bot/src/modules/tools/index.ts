@@ -1,4 +1,4 @@
-// Reminders, countdowns and polls (spec section 7). Registers /loadout-remind, /loadout-countdown and /loadout-poll.
+// Reminders, countdowns and polls. Registers /loadout-remind, /loadout-countdown and /loadout-poll.
 // API: default BotModule { name: "tools", register(app, ctx) }.
 // The three commands share one limit of COMMANDS_PER_MINUTE uses a minute per person, checked before anything is parsed or posted.
 // Flow: a command acks at once, validates, stores the job through the site, then schedules it in memory.

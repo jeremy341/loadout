@@ -79,7 +79,7 @@ async function closeQuietTicket(d: DeskDeps, t: TicketRow): Promise<boolean> {
   }
 }
 
-// Spec section 3: one note per quiet ticket, closed through the site, reaction flipped. Returns how many closed.
+// One note per quiet ticket, closed through the site, reaction flipped. Returns how many closed.
 async function runAutoClose(d: DeskDeps): Promise<number> {
   let closed = 0;
   for (const t of await listOpenSafely(d)) {

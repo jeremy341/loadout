@@ -1,4 +1,4 @@
-// The "thx" rule decision (spec section 8). Pure: it reads the last-thanked times and says whether to reply.
+// The "thx" rule decision. Pure: it reads the last-thanked times and says whether to reply.
 // API: shouldThank(event, { config, lastThanked, now, identity? }) -> boolean, THANK_COOLDOWN_MS.
 // Why the whole help channel is skipped: the bot cannot tell a ticket thread from other help-channel posts
 // without a site call, so it never thanks inside the help channel at all. That is the safe side of the spec.

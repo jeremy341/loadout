@@ -1,4 +1,4 @@
-// Fulfiller order-alert opt-in, switched by DM: "orders on", "orders off", "orders status" (W3.6, spec section 5).
+// Fulfiller order-alert opt-in, switched by DM: "orders on", "orders off", "orders status" (W3.6).
 // The setting is kept on the site (its fulfiller-alerts route), so it survives a restart. Only a person with the fulfiller role can change
 // or read it there. The reply reports only what the site confirmed: when the site cannot be reached or its answer is unclear, the reply
 // says so and claims no change.

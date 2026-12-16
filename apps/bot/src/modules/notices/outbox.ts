@@ -1,4 +1,4 @@
-// Outbox delivery (spec section 5). The site decides what to send; this module polls, delivers and acknowledges.
+// Outbox delivery. The site decides what to send; this module polls, delivers and acknowledges.
 // API: routeItem(item), composeText(text, href, siteBaseUrl), deliverItem(item, deps), createOutboxPoller(opts).
 // Why: routing and text composition are pure and tested. The poller never overlaps: the next poll is scheduled only
 // after the current one finishes, with 0 to 5 seconds of jitter so several bot instances do not poll in lockstep.

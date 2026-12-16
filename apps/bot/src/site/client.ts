@@ -1,4 +1,4 @@
-// The real SiteClient: service-key calls to the site's /api/internal/bot routes (spec section 9). The HTTP rules (key,
+// The real SiteClient: service-key calls to the site's /api/internal/bot routes. The HTTP rules (key,
 // timeout, retries, errors) are in transport.ts. API: createSiteClient({ baseUrl, serviceKey, fetch?, timeoutMs?, retryDelayMs? })
 // -> SiteClient.
 // Lookups that can legitimately miss (404) resolve to null. Every other failure throws SiteError(code, status).

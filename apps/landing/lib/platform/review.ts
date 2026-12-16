@@ -88,7 +88,7 @@ export function isDecided(status: ReviewStatus): boolean {
 export type ReviewOutcome = "approved" | "needs-changes" | "banned";
 export const OUTCOME_LABELS: Record<ReviewOutcome, string> = { approved: "Approved", "needs-changes": "Needs changes", banned: "Banned" };
 
-// What a reviewer does with the time one journal entry claims (plan 01 section 6.4).
+// What a reviewer does with the time one journal entry claims.
 export type JournalAction = "approve-all" | "partial" | "clarify" | "reject";
 export const JOURNAL_ACTIONS: readonly JournalAction[] = ["approve-all", "partial", "clarify", "reject"];
 export const JOURNAL_ACTION_LABELS: Record<JournalAction, string> = {
@@ -139,7 +139,7 @@ export type ReviewDecision = {
   hoursAgo: number;
   // The note the builder sees.
   reason: string;
-  // Why changes were asked for. "track" means the work does not fit the project's track (plan 01 section 4.7).
+  // Why changes were asked for. "track" means the work does not fit the project's track.
   reasonCode?: ChangeReason;
 };
 
@@ -399,7 +399,7 @@ export function trackedMinutes(ship: ReviewShip): number {
     : ship.evidence.recordings.reduce((sum, item) => sum + item.minutes, 0);
 }
 
-// The time the builder assigned to journal entries. Each tracked minute can be assigned only once (plan 01 section 6.6),
+// The time the builder assigned to journal entries. Each tracked minute can be assigned only once,
 // so this is never more than the tracked time.
 export function journaledMinutes(ship: ReviewShip): number {
   return ship.journals.reduce((sum, item) => sum + item.minutes, 0);
@@ -438,7 +438,7 @@ export function creditDefaultMinutes(ship: ReviewShip): number {
   return journaledMinutes(ship);
 }
 
-// What the builder receives for approved hours (plan 01: 10 Ore per approved hour, 10 Ore = $4.35, depth 1 m per hour).
+// What the builder receives for approved hours (10 Ore per approved hour; depth 1 m per hour).
 // The one Ore rate lives in ledger.ts; this name is kept for the callers that read it here.
 export const ORE_PER_HOUR = ORE_PER_APPROVED_HOUR;
 export const USD_PER_TEN_ORE = 4.35;
@@ -466,7 +466,7 @@ export function hoursSplit(ship: ReviewShip): { tracked: number; journaled: numb
   return { tracked, journaled, trackedPercent: total === 0 ? 0 : Math.round((tracked / total) * 100) };
 }
 
-// ---- Track (plan 01 section 4.7) ----
+// ---- Track ----
 
 // The track is the builder's. It locks on submit and is open again once the ship is in "needs changes".
 export function trackLockedFor(status: ReviewStatus): boolean {
@@ -478,7 +478,7 @@ export function unlocksTrack(decision: Pick<ReviewDecision, "outcome" | "reasonC
   return decision?.outcome === "needs-changes" && decision.reasonCode === "track";
 }
 
-// ---- Validity checklist (plan 01 section 8, Stage 1) ----
+// ---- Validity checklist (Stage 1) ----
 
 export type ValidityCheck = { id: string; label: string; hint: string };
 

@@ -172,7 +172,7 @@ export function mayGiveVerdict(actor: ReviewActor, ship: ShipFacts, kind: Verdic
   return yes({ stage, final: true, proposal: false, reroute: false });
 }
 
-// Any reviewer may hold; the ship's own owner may, a collaborator may not (review-rules.md section 3).
+// Any reviewer may hold; the ship's own owner may, a collaborator may not (see `canHold` in review-rules.ts).
 export function mayHold(actor: ReviewActor, ship: ShipFacts, reason: string, now: Date): Checked<Hold> {
   const own = authorizeShip(actor, ship, { allowOwn: true });
   if (!own.ok) return own;

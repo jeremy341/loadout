@@ -559,7 +559,7 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
         return;
       }
       // A confirmed ban (owner only, checked by the gate). A ban freezes Ore and takes nothing (plans/ROADMAP.md
-      // section 12.1): confirmed Ore stays with whoever holds it, and pending Ore stays pending, neither reversed nor confirmed. The
+      // Bans, erasure and privacy): confirmed Ore stays with whoever holds it, and pending Ore stays pending, neither reversed nor confirmed. The
       // project's hours stop counting toward progress (credited-progress-data.ts).
       must(await tx.project.updateMany({ where: guard, data: { status: "banned", bannedAt: now, proposedBanReason: note, assignedTo: null, reshippedAt: null, ...reviewedAs } }));
       await reviewerPay(tx, actor.id, ship, "ban");

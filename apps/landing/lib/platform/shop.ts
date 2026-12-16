@@ -22,7 +22,7 @@ export type ShopItem = {
   // Shows under "Recently added". Set it on new entries and clear it when they stop being news.
   isNew?: boolean;
   // A level needed in one track before the item can be bought. Only the oscilloscope and the RX 9060 XT have one, and both are
-  // proposals (plan 02 keeps the equipment gates open); the card and the item page show it.
+  // proposals (the equipment gates are not settled; see the shop in plans/ROADMAP.md); the card and the item page show it.
   need?: { track: Track; level: number };
   photo: string;
   width: number;
@@ -55,12 +55,12 @@ const sprite = (name: string) => ({ photo: `/loadout/sprites/${name}.png`, width
 // A photo from Wikimedia Commons under an open licence; the item page credits the photographer.
 const commons = (file: string, by: string, licence: string) => ({ by, licence, url: `https://commons.wikimedia.org/wiki/File:${file}` });
 
-// The proposed catalog, grouped by kind: the working prizes from the Docs and the homepage, and more ideas that pass plan
-// 02's test of helping someone build, test, run or learn harder technical things. Pixl's, Arcade's and Stasis's lists, Flavortown's
-// categories and plan 02's departments were the starting points; food, fashion and general entertainment stay out. Prices
-// are drafts at the working rate of 10 Ore = $4.35, rounded to a tidy figure. Apple computers (MacBooks and Mac desktops,
+// The proposed catalog, grouped by kind: the working prizes from the Docs and the homepage, and more ideas that pass the
+// test of helping someone build, test, run or learn harder technical things. Pixl's, Arcade's and Stasis's lists, Flavortown's
+// categories and the departments in the internal shop plan (no longer in this repo) were the starting points; food, fashion and general entertainment stay out. Prices
+// are drafts, rounded to a tidy figure. Apple computers (MacBooks and Mac desktops,
 // not iPads or the developer membership) are priced at that figure times APPLE_PRICE_FACTOR; the factor is already in baseOre
-// (plan 02 section 26.2), so pricing code treats them like any other item. Photos come from Pixl's shop (the owner says the
+// so pricing code treats them like any other item. Photos come from Pixl's shop (the owner says the
 // reuse permission covers them, see docs/source-audit/ATTRIBUTION.md) or from Wikimedia Commons with a credit; tickets,
 // grants and anything without a photo yet use LOADOUT's own sprites. Limited items first.
 export const SHOP_ITEMS: readonly ShopItem[] = [

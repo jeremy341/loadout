@@ -6,7 +6,7 @@ import { trackBySlug } from "./tracks";
 // skill, with prerequisites where they help, a submission for review, and a configured achievement or Ore reward. They are
 // not seasonal quests (short optional challenges) and not Era objectives (themes of the active Community Era), and there is
 // no map, no characters and no chance. Nothing is stored: the list below is a proposed fixture, the progress is a sample
-// and every reward is a draft until the owner sets it (plan 02 leaves mission and quest values open).
+// and every reward is a draft until the owner sets it (the owner has not set the mission and quest values).
 
 export function expeditionsSamplePreviewOn(env: Parameters<typeof communitySamplePreviewOn>[0] = process.env): boolean {
   return communitySamplePreviewOn(env);
@@ -15,7 +15,7 @@ export type Difficulty = "Beginner" | "Intermediate" | "Advanced";
 
 export type MissionStep = { title: string; detail: string };
 
-// A draft reward. Achievement names come from plan 02 section 21; the Ore figures are placeholders and the pages say so.
+// A draft reward. Achievement names are drafts; the Ore figures are placeholders and the pages say so.
 export type MissionReward = { ore?: number; achievement?: string };
 
 export type Mission = {

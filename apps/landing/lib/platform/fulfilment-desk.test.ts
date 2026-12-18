@@ -120,6 +120,15 @@ describe("what the viewer does next", () => {
     expect(owner).toMatchObject({ primary: "approve_budget", approve: false, cancel: true, takeOver: true });
   });
 
+  test("a flagged packed order never offers the claimer a ship that the server refuses", () => {
+    const claimer = step({ stage: "ordered", viewerIsClaimer: true, flagged: true });
+    expect(claimer).toMatchObject({ primary: null, approve: false, flag: false });
+    expect(claimer.sentence).toContain("flagged over budget");
+    const owner = step({ stage: "ordered", viewerIsOwner: true, flagged: true, claimerName: "Tamsin" });
+    expect(owner).toMatchObject({ primary: "approve_budget", approve: false, cancel: true });
+    expect(step({ stage: "ordered", viewerIsClaimer: true, flagged: false }).primary).toBe("mark_shipped");
+  });
+
   test("an owner never acts on their own order", () => {
     const own = step({ stage: "sourcing", viewerIsOwner: true, viewerIsBuyer: true, flagged: true });
     expect(own).toMatchObject({ primary: null, approve: false, cancel: false, takeOver: false, correct: false });
@@ -157,6 +166,10 @@ describe("order addresses", () => {
 
   test("anything else is no order", () => {
     for (const raw of ["1101", "lo-", "lo-12a", "co-short", "co-has space123", "co-../../etc", "label"]) expect(parseDeskRef(raw), raw).toBeNull();
+  });
+
+  test("a malformed percent-escape is no order instead of a thrown error", () => {
+    for (const raw of ["co-%E0%A4%A", "%", "lo-%ZZ"]) expect(parseDeskRef(raw), raw).toBeNull();
   });
 
   test("a parsed address writes back the same way", () => {

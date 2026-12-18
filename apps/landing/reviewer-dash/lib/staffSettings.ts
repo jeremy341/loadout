@@ -59,9 +59,9 @@ export const THEME_INFO: Record<
   system: {
     label: "System",
     note: "Follows the site's light or dark setting",
-    preview: { bg: "#171717", surface: "#f5f5f5", text: "#808080", primary: "#808080" },
+    preview: { bg: "#202020", surface: "#f5f5f5", text: "#808080", primary: "#808080" },
   },
-  dark: { label: "Dark", note: "Always dark", preview: { bg: "#171717", surface: "#212121", text: "#e8e8e8", primary: "#e8e8e8" } },
+  dark: { label: "Dark", note: "Always dark", preview: { bg: "#202020", surface: "#292929", text: "#ececec", primary: "#ececec" } },
   light: { label: "Light", note: "Always light", preview: { bg: "#f5f5f5", surface: "#ffffff", text: "#0a0a0a", primary: "#0a0a0a" } },
 };
 

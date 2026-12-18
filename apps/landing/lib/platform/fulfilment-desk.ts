@@ -139,6 +139,11 @@ export function nextStep(input: NextStepInput): NextStep {
       if (claimer) return { ...base, sentence: `Find it for ${input.budget} or less, buy it, then record what you paid.`, primary: "mark_ordered" };
       return { ...base, sentence: `${who} is sourcing this.` };
     case "ordered":
+      // A packed order can be flagged too (checkFlaggable), and a flagged order is not shipped until an owner clears it.
+      if (flagged) {
+        if (owner && !input.viewerIsBuyer) return { ...base, sentence: `${claimer ? "You" : who} flagged this over budget. Approve it or cancel and refund.`, primary: "approve_budget", approve: false };
+        return { ...base, sentence: "Waiting for an owner: this order is flagged over budget." };
+      }
       if (claimer) return { ...base, sentence: "Bought. Ship it and add the tracking number.", primary: "mark_shipped" };
       return { ...base, sentence: `${who} has bought this and will ship it.` };
     case "shipped":
@@ -167,7 +172,13 @@ export type DeskRef = { kind: "shop"; number: string } | { kind: "custom"; id: s
 
 // "lo-1234" is a shop order, "co-<id>" a Custom Order. Anything else is no order.
 export function parseDeskRef(raw: string): DeskRef | null {
-  const text = decodeURIComponent(raw).trim();
+  let text: string;
+  try {
+    text = decodeURIComponent(raw).trim();
+  } catch {
+    // A malformed percent-escape is no order, not a crash.
+    return null;
+  }
   const shop = /^lo-(\d{1,9})$/i.exec(text);
   if (shop) return { kind: "shop", number: `LO-${shop[1]}` };
   const custom = /^co-([a-z0-9]{8,40})$/i.exec(text);

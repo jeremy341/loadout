@@ -239,3 +239,11 @@ html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .home.zine
 .home.zine .nav { min-height: 66px; padding: 10px 24px; }
 @media (max-width: 700px) { .home.zine .nav { min-height: 58px; padding: 8px 14px; } }
 @media (max-width: 430px) { .home.zine .nav { padding-inline: 10px; } }
+/* At 200% reading size on a 320px screen the 30px track names ("Hardware" in pixel type)
+   grew wider than their tile. Large reading sizes keep the names within the screen width,
+   and long words in a tile may break rather than spill past the grid. */
+.home .ztrack { overflow-wrap: anywhere; }
+html:is([data-reading-size="150"], [data-reading-size="200"]) .home .ztrack .zh3 { font-size: min(calc(30px * var(--reading-scale, 1)), 11vw); }
+@media (max-width: 430px) {
+  html:is([data-reading-size="150"], [data-reading-size="200"]) .home .ztrack { padding-inline: 16px; }
+}

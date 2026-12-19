@@ -53,7 +53,7 @@ test("the tracks, the flow chart and the levels say the core idea", async ({ pag
   await expect(page.locator("#tracks .ztrack h3")).toHaveText(["Tools", "Systems", "Compute", "Hardware"]);
   await expect(page.locator("#tracks")).toContainText("One track per project.");
   await expect(page.locator("#process .fl > .fn .cn")).toHaveText(["Pick something to build", "Build it and keep a journal", "Ship it", "The team accepts it", "Spend your Ore", "Build again"]);
-  await expect(page.locator("#process .fc")).toHaveCount(6);
+  await expect(page.locator("#process .fc")).toHaveCount(7);
   await expect(page.locator("#process .we-calc")).toHaveAttribute("aria-label", /49 approved hours .* 490 Ore/);
   const loop = page.locator("#loop");
   await expect(loop).toContainText("up to 20% off at LV.20");
@@ -103,9 +103,11 @@ test("the FAQ asks six questions and points to the full Docs FAQ", async ({ page
   await expect(page.locator('#faq a[href="/docs/faq"]')).toHaveCount(1);
 });
 
-test("every section's content sits on the dashboard's paper sheet", async ({ page }) => {
+test("every section but the flow chart sits on the dashboard's paper sheet", async ({ page }) => {
   await page.goto("/");
-  for (const id of ["tracks", "process", "loop", "shop", "faq"]) {
+  // How it works is the owner's flow chart, restored as it was on 19 Dec 2026, so it keeps its own cards.
+  await expect(page.locator("#process .zsheet")).toHaveCount(0);
+  for (const id of ["tracks", "loop", "shop", "faq"]) {
     const sheet = page.locator(`#${id} .zsheet`).first();
     await expect(sheet, id).toBeVisible();
     expect(await sheet.evaluate((element) => getComputedStyle(element, "::before").maskImage || getComputedStyle(element, "::before").webkitMaskImage), id).toContain("data:image/svg+xml");
@@ -131,7 +133,8 @@ test("essential content and the FAQ remain available without JavaScript", async 
   const page = await context.newPage();
   await page.goto(baseURL!);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  for (const id of ["tracks", "process", "loop", "shop"]) await expect(page.locator(`#${id} .zsheet`).first(), id).toBeVisible();
+  for (const id of ["tracks", "loop", "shop"]) await expect(page.locator(`#${id} .zsheet`).first(), id).toBeVisible();
+  await expect(page.locator("#process .fl")).toBeVisible();
   await expect(page.locator("#faq details")).toHaveCount(6);
   await page.locator("#faq summary", { hasText: "Can I use AI?" }).click();
   await expect(page.locator("#faq details[open]")).toContainText("Say where you used it");

@@ -35,7 +35,7 @@ export function PlannedPrizes() {
               </span>
               <span className="zprize-name">{name}</span>
               <span className="zprize-price">
-                <b>{baseOre.toLocaleString("en-US")} Ore</b> · about {Math.round(baseOre / 10).toLocaleString("en-US")} h
+                <b>{baseOre.toLocaleString("en-US")} Ore</b> · <span className="zprize-hours">about {Math.round(baseOre / 10).toLocaleString("en-US")} h</span>
               </span>
             </li>
           );

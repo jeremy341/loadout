@@ -78,7 +78,9 @@ html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .home .zsh
 
 /* ===== Hero ===== */
 .home .zhero { display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px; align-items: center; padding-top: calc(var(--nav-clearance, 120px) + 24px); }
-@media (min-width: 900px) { .home .zhero { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); min-height: min(760px, 100vh); } }
+/* Owner, 19 Dec 2026: the hero fills the first screen at every width. .home has 24px of top padding, so take it off. */
+.home .zhero { min-height: calc(100vh - 24px); min-height: calc(100svh - 24px); align-content: center; padding-bottom: 48px; }
+@media (min-width: 900px) { .home .zhero { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); } }
 .home .zhero-title { margin: 16px 0 20px; font: 700 clamp(44px, 6.4vw, 84px)/1.02 var(--font-pixel), monospace; color: var(--fg); overflow-wrap: anywhere; }
 .home .zhero-line, .home .zhero-accent { display: block; }
 .home .zhero-accent { margin-top: 12px; font-size: .48em; line-height: 1.15; color: var(--ac); }
@@ -107,13 +109,21 @@ html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .home .zsh
 .home .ztracks { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; margin: 0; padding: 0; list-style: none; }
 @media (min-width: 640px) { .home .ztracks { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (min-width: 1024px) { .home .ztracks { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-.home .ztrack { display: flex; flex-direction: column; gap: 12px; padding-top: 28px; }
-.home .ztrack::after { content: ""; position: absolute; top: 10px; left: 24px; right: 24px; height: 6px; background: var(--tk, var(--ac)); }
+.home .ztrack { display: flex; flex-direction: column; gap: 10px; margin-top: 18px; padding: 28px 24px 26px; }
+.home .ztrack:nth-child(odd) { transform: rotate(-1.2deg); }
+.home .ztrack:nth-child(even) { transform: rotate(.9deg) translateY(6px); }
+/* The numbered tab in ink, sticking out above the sheet like a binder divider. Owner, 19 Dec 2026: no coloured stripes. */
+.home .ztrack::after { content: "TRACK " attr(data-n); position: absolute; top: -16px; left: 20px; padding: 3px 10px 2px; background: var(--fg); color: var(--bg); font: 700 12px/1.3 var(--font-pixel), monospace; letter-spacing: .08em; }
+.home .ztrack .ic.l { position: absolute; top: 18px; right: 20px; width: 56px; height: 56px; opacity: .9; }
+.home .ztrack .zh3 { font-size: calc(30px * var(--reading-scale, 1)); line-height: 1.1; }
+.home .ztrack p { padding-right: 8px; color: var(--fg); }
+.home .ztrack-eg { color: var(--mut); font-family: var(--font-pixel), monospace; }
 .home .ztrack[data-track="tools"] { --tk: var(--tk-tools); }
 .home .ztrack[data-track="systems"] { --tk: var(--tk-systems); }
 .home .ztrack[data-track="compute"] { --tk: var(--tk-compute); }
 .home .ztrack[data-track="hardware"] { --tk: var(--tk-hardware); }
-@media (forced-colors: active) { .home .ztrack::after { background: CanvasText; } }
+@media (forced-colors: active) { .home .ztrack::after { background: CanvasText; color: Canvas; } }
+html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .home .ztrack { transform: none; }
 
 /* ===== How it works ===== */
 .home .zsteps { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px 40px; }
@@ -143,6 +153,7 @@ html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .home .zsh
 .home .zprize-limited { margin-left: 8px; padding: 0 6px; border: 1px solid var(--mut); }
 .home .zprize-name { font: 600 calc(15px * var(--reading-scale, 1))/1.35 var(--font-ui), monospace; color: var(--fg); }
 .home .zprize-price { color: var(--mut); font-size: calc(14px * var(--reading-scale, 1)); }
+.home .zprize-hours { white-space: nowrap; }
 .home .zprize-price b { font: 400 calc(22px * var(--reading-scale, 1))/1 var(--font-display), monospace; color: var(--ac); }
 
 /* ===== FAQ on paper ===== */
@@ -150,6 +161,9 @@ html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .home .zsh
 .home.zine .zfaq .fq2-list { max-width: none; margin: 0; border: 0; }
 .home.zine .zfaq .fq2 { margin: 0; border: 0; border-bottom: 1px dashed var(--mut); }
 .home.zine .zfaq .fq2:last-child { border-bottom: 0; }
+/* The old homepage lifted each question like a button (home.css); on the paper sheet that drew a stray box, so it stays flat. */
+.home.zine .zfaq .fq2, .home.zine .zfaq .fq2:has(.fq2-q:hover), .home.zine .zfaq .fq2:active { transform: none; box-shadow: none; background: transparent; transition: none; }
+.home.zine .zfaq .fq2-q:hover { color: var(--ac); }
 .home.zine .zfaq .fq2-q { padding: 18px 0; font: 600 calc(16px * var(--reading-scale, 1))/1.4 var(--font-ui), monospace; letter-spacing: 0; text-transform: none; }
 .home.zine .zfaq .fq2-a p { margin: 0; padding: 0 0 18px; max-width: 760px; }
 

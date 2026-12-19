@@ -124,6 +124,9 @@ html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .home .zsh
 .home .ztrack[data-track="hardware"] { --tk: var(--tk-hardware); }
 @media (forced-colors: active) { .home .ztrack::after { background: CanvasText; color: Canvas; } }
 html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .home .ztrack { transform: none; }
+/* The tilt pokes a few pixels past the grid; the inline padding keeps it inside, and large text drops the tilt. */
+.home .ztracks { padding-inline: 12px; }
+html:is([data-reading-size="150"], [data-reading-size="200"]) .home .ztrack { transform: none; }
 
 /* ===== How it works ===== */
 .home .zsteps { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px 40px; }

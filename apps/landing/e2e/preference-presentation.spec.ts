@@ -20,26 +20,22 @@ test("decoration layers can be chosen independently and persist", async ({ page 
   await dialog.locator("summary").filter({ hasText: "Effects" }).click();
   await expect(page.locator(".home")).not.toHaveCSS("background-image", "none");
   await dialog.getByRole("checkbox", { name: "Hide ASCII drawings", exact: true }).check();
-  await expect(page.locator(".ar")).toHaveCount(0);
+  await expect(page.locator("html")).toHaveAttribute("data-hide-ascii", "true");
   await expect(page.locator(".mole-layer")).toHaveCount(1);
-  await expect(page.locator("canvas.grain")).toHaveCount(1);
   await expect(page.locator(".home")).not.toHaveCSS("background-image", "none");
   await dialog.getByRole("checkbox", { name: "Hide background grid", exact: true }).check();
   await expect(page.locator(".home")).toHaveCSS("background-image", "none");
   await dialog.getByRole("checkbox", { name: "Hide ASCII drawings", exact: true }).uncheck();
-  await expect(page.locator(".ar").first()).toBeAttached();
+  await expect(page.locator("html")).toHaveAttribute("data-hide-ascii", "false");
   await dialog.getByRole("checkbox", { name: "Hide mascot", exact: true }).check();
   await expect(page.locator(".mole-layer")).toHaveCount(0);
   await dialog.getByRole("checkbox", { name: "Hide extra markings", exact: true }).check();
-  await expect(page.locator(".ft-mark")).toHaveCount(0);
-  await expect(page.locator("canvas.grain")).toHaveCount(1);
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-hide-grid", "true");
   await expect(page.locator("html")).toHaveAttribute("data-hide-ascii", "false");
   await expect(page.locator("html")).toHaveAttribute("data-ambient-koi", "false");
   await expect(page.locator("html")).toHaveAttribute("data-hide-mascot", "true");
   await expect(page.locator("html")).toHaveAttribute("data-hide-markings", "true");
-  await expect(page.locator("canvas.grain")).toHaveCount(1);
   const restored = await openSettings(page);
   await restored.getByRole("button", { name: "Reset display settings" }).click();
   await expect(page.locator(".home")).not.toHaveCSS("background-image", "none");
@@ -77,9 +73,7 @@ for (const width of [320, 390, 900, 1440]) {
       await expect(page.locator("html")).toHaveAttribute("data-reading-size", "200");
       await expect(page.locator("html")).toHaveAttribute("data-more-spacing", "true");
       const overflow = await page.evaluate(() => {
-        // The prize belt intentionally has a clipped, repeating track. Check reading
-        // containers independently so that intentional carousel overflow is excluded.
-        const selectors = [".hero-frame > p", ".hero .h1", ".hc", "#tracks .row", ".docs-main", ".doc", ".a11y-sheet"];
+        const selectors = [".zhero-title", ".ztracks", ".fl", ".zloop", ".zprizes", ".docs-main", ".doc", ".a11y-sheet"];
         return selectors.flatMap(selector => [...document.querySelectorAll<HTMLElement>(selector)]
           .filter(element => element.scrollWidth > element.clientWidth + 1)
           .map(() => selector));
@@ -164,33 +158,6 @@ test("spacing keeps choice labels and narrow Effects headings on one line", asyn
   })).toBe(1);
 });
 
-test("reading layouts keep the hero badge and heading clear of decoration", async ({ page }) => {
-  await page.addInitScript(() => {
-    localStorage.setItem("loadout-reading-size", "200");
-    localStorage.setItem("loadout-more-spacing", "true");
-  });
-  for (const width of [320, 390, 1440, 1920]) {
-    await page.setViewportSize({ width, height: 900 });
-    await page.goto("/");
-    await expect(page.locator("html")).toHaveAttribute("data-more-spacing", "true");
-    await page.evaluate(() => document.fonts.ready);
-    const overlaps = await page.locator(".hero").evaluate(hero => {
-      const intersects = (first: Element, second: Element) => {
-        if (!first.getClientRects().length || !second.getClientRects().length) return false;
-        const a = first.getBoundingClientRect(), b = second.getBoundingClientRect();
-        return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
-      };
-      const badge = hero.querySelector(".hero-badge")!;
-      const heading = hero.querySelector("h1")!;
-      return {
-        badge: Array.from(hero.querySelectorAll(".meta")).some(meta => intersects(meta, badge)),
-        stamp: intersects(hero.querySelector(".stp.s1")!, heading),
-      };
-    });
-    expect(overlaps, `${width}px`).toEqual({ badge: false, stamp: false });
-  }
-});
-
 test("large-text phone hero uses the full width and compact navigation", async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem("loadout-reading-size", "200");
@@ -202,33 +169,8 @@ test("large-text phone hero uses the full width and compact navigation", async (
     await expect(page.locator("html")).toHaveAttribute("data-reading-size", "200");
     await page.evaluate(() => document.fonts.ready);
     expect(await page.locator(".home .nav").evaluate(element => element.clientHeight)).toBeLessThan(72);
-    await expect(page.locator(".hero-copy-compact")).toBeVisible();
-    await expect(page.locator(".hero-copy-full")).toBeHidden();
-    await expect(page.locator(".hero-frame > p")).toHaveCSS("font-size", "28px");
-    expect(await page.locator(".hero-frame > p").evaluate(element => element.clientWidth)).toBeGreaterThanOrEqual(width - 40);
+    expect(await page.locator(".zhero-title").evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
     await expect(page.locator(".home .docs-tab")).toHaveCSS("position", "static");
-  }
-});
-
-test("enlarged desktop hero copy uses a wider measure instead of extra lines", async ({ page }) => {
-  await page.addInitScript(() => {
-    localStorage.setItem("loadout-reading-size", "200");
-    localStorage.setItem("loadout-more-spacing", "true");
-  });
-  for (const width of [1440, 1920]) {
-    await page.setViewportSize({ width, height: 1000 });
-    await page.goto("/");
-    await expect(page.locator("html")).toHaveAttribute("data-reading-size", "200");
-    await page.evaluate(() => document.fonts.ready);
-    const copy = page.locator(".hero-frame > p");
-    await expect(copy).toHaveCSS("font-size", "28px");
-    const layout = await copy.evaluate(element => {
-      const range = document.createRange(); range.selectNodeContents(element);
-      const lines = new Set(Array.from(range.getClientRects()).filter(rect => rect.height > 0).map(rect => Math.round(rect.top)));
-      return { width: element.clientWidth, lines: lines.size };
-    });
-    expect(layout.width).toBeGreaterThanOrEqual(800);
-    expect(layout.lines).toBeLessThanOrEqual(3);
   }
 });
 
@@ -265,11 +207,8 @@ for (const width of [390, 1440]) {
     await question.click();
     await expect(page.locator(".fq2").first()).toHaveAttribute("open", "");
     await expect(page.locator(".fq2-a p").first()).toBeVisible();
-    const prizes = page.getByRole("region", { name: "Prizes" });
-    await prizes.focus();
-    const start = await prizes.evaluate(element => element.scrollLeft);
-    await page.keyboard.press("ArrowRight");
-    await expect.poll(() => prizes.evaluate(element => element.scrollLeft)).toBeGreaterThan(start);
+    await expect(page.locator("#shop .zprize")).toHaveCount(6);
+    expect(await page.locator("#shop .zprizes").evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
   });
 }
 
@@ -278,13 +217,8 @@ test("default layouts stay unchanged when no reading options are selected", asyn
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/");
     await expect(page.locator("html")).toHaveAttribute("data-reading-layout", "false");
-    await expect(page.locator(".hero-copy-full")).toBeVisible();
-    await expect(page.locator(".hero-copy-compact")).toBeHidden();
-    await expect(page.locator(".hero-frame > p")).toHaveCSS("text-align", "center");
     await expect(page.locator(".docs-tab")).toHaveCSS("position", "fixed");
     if (width <= 560) {
-      // The marking sits clear of the 44px Accessibility tab on the left edge (it was 20px before the tab stopped covering it).
-      await expect(page.locator(".hero .meta-left")).toHaveCSS("left", "56px");
       expect(await page.locator(".home .nav").evaluate(element => element.clientHeight)).toBeLessThan(80);
     }
     await page.goto("/docs/start");
@@ -323,7 +257,7 @@ test("enlarged settings use full-width horizontal categories without changing de
   await expect(page.locator(".a11y-settings-layout")).toHaveCSS("display", "grid");
 });
 
-test("Ambient koi is a separate choice: it leaves the homepage ASCII alone, and Hide ASCII drawings still wins", async ({ page }) => {
+test("Ambient koi is a separate choice: and Hide ASCII drawings still wins", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
@@ -333,9 +267,8 @@ test("Ambient koi is a separate choice: it leaves the homepage ASCII alone, and 
   await expect(koi).not.toBeChecked();
   await koi.check();
   await expect(page.locator("html")).toHaveAttribute("data-ambient-koi", "true");
-  await expect(page.locator(".ar").first()).toBeAttached();
   await dialog.getByRole("checkbox", { name: "Hide ASCII drawings", exact: true }).check();
-  await expect(page.locator(".ar")).toHaveCount(0);
+  await expect(page.locator("html")).toHaveAttribute("data-hide-ascii", "true");
   await expect(page.locator("html")).toHaveAttribute("data-ambient-koi", "false");
   await dialog.getByRole("checkbox", { name: "Hide ASCII drawings", exact: true }).uncheck();
   await expect(page.locator("html")).toHaveAttribute("data-ambient-koi", "true");

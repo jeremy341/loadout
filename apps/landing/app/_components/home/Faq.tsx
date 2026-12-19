@@ -1,32 +1,35 @@
+import Link from "next/link";
 import { LOADOUT_HELP_URL } from "../../site-config";
 import { FaqAccordion } from "./FaqAccordion";
 import { faqItems } from "./faq-items";
 
+// The six questions a first-time visitor asks (.ulpi/design/homepage-redesign.md). The other answers stay in faq-items.ts,
+// where copy-truth.test.ts checks them, and the Docs FAQ answers all of them in full.
+const HOMEPAGE_QUESTIONS = [
+  "Who can join?",
+  "Is it open yet?",
+  "What counts as a project?",
+  "Can I use AI?",
+  "Is this a real Hack Club program?",
+  "Where do I ask something else?",
+] as const;
 
-// FAQ section ported from the LOADOUT redesign reference.
+export const homepageFaq = HOMEPAGE_QUESTIONS.map((question) => {
+  const item = faqItems.find((entry) => entry.question === question);
+  if (!item) throw new Error(`Missing FAQ answer: ${question}`);
+  return item;
+});
+
 export function Faq() {
   return (
-    <>
-      <div className="pit">
-        <b>
-          −500 M
-        </b>
-        <span>
-          3. Sohle
-          <br />
-          FAQ &amp; docs
-        </span>
+    <section className="zsec" id="faq" aria-labelledby="faq-title">
+      <h2 className="zh2" id="faq-title">Questions</h2>
+      <div className="zsheet zfaq">
+        <FaqAccordion items={homepageFaq} helpUrl={LOADOUT_HELP_URL} />
       </div>
-      <div className="sect" id="faq">
-        <h2 className="h2">
-          Quick
-          answers
-        </h2>
-        <p className="lead">
-          Answers about projects, progress, equipment, and what is available today.
-        </p>
-        <FaqAccordion items={faqItems} helpUrl={LOADOUT_HELP_URL} />
-      </div>
-    </>
+      <p className="znote">
+        Time tracking, teams, cheating and more: <Link href="/docs/faq">read the full FAQ</Link>.
+      </p>
+    </section>
   );
 }

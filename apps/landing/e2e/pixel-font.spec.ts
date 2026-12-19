@@ -8,7 +8,7 @@ async function openness(page: import("@playwright/test").Page, weight: number) {
     // Measure with the heading's whole family chain: its first face (LOADOUT Digits) has only digits, so letters fall
     // through to the pixel face. Dropping the generated ...Fallback face matters — it is a local() face that does not
     // exist on a Linux CI runner and makes document.fonts.load() reject with a NetworkError.
-    const chain = getComputedStyle(document.querySelector(".hero .h1")!)
+    const chain = getComputedStyle(document.querySelector(".zhero-title")!)
       .fontFamily.split(",")
       .map((family) => family.trim())
       .filter((family) => !/Fallback/i.test(family))
@@ -50,7 +50,7 @@ async function openness(page: import("@playwright/test").Page, weight: number) {
 test("the pixel face never joins f with i, l or f", async ({ page }) => {
   await page.goto("/");
   const ratios = await page.evaluate(async () => {
-    const chain = getComputedStyle(document.querySelector(".hero .h1")!)
+    const chain = getComputedStyle(document.querySelector(".zhero-title")!)
       .fontFamily.split(",")
       .map((family) => family.trim())
       .filter((family) => !/Fallback/i.test(family))

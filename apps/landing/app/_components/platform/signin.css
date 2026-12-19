@@ -1,5 +1,5 @@
 /* Sign-in frame (brief .ulpi/design/focus-and-sign-in.md): no topbar, no sidebar, one centred paper sheet
-   with the helmet mark and wordmark, the title, one lead line and one primary action. Tokens only. */
+   with the L mark and wordmark, the title, one lead line and one primary action. Tokens only. */
 .pf.pf-signin { min-height: 100dvh; display: grid; position: relative; }
 
 .pf-signin-main {

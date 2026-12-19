@@ -6,6 +6,8 @@ Binds to: [DESIGN.md](DESIGN.md).
 
 ## Logo: the miner's helmet mark
 
+**Update, 19 Dec 2026 (owner):** the main mark is now the L of the silver pixel wordmark (`assets/editable/logo/wordmark-flat-bottom.png`), in the top bar, footer, Docs, sign-in and favicon. The helmet below stays as the Apple touch icon only.
+
 ### Design read
 
 A hard hat with its lamp lit: the first thing a miner puts on, and the German "Glück auf". It is a hand-drawn pixel sprite from the one-bit icon pack, so it looks drawn, not generated.

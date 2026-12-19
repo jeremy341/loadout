@@ -1,0 +1,222 @@
+/* Homepage in the zine look (.ulpi/design/homepage-redesign.md). Everything is scoped to .home.zine so the older rules in
+   home.css, which the 404 and Docs still share for the nav, footer, buttons and FAQ, stay put underneath. Two faces:
+   Pixelify Sans for headings and buttons, IBM Plex Mono for reading, Jersey 10 for big figures. Nothing here animates. */
+
+.home.zine { font-family: var(--font-ui), monospace; }
+
+/* ===== Paper: the dashboard's wavy-edged sheet. The stock values and the edge recipe are the platform's
+   (styles/platform/tokens.css, paper.css), copied because those reach only .pf; app/paper-sheet.test.ts checks the copy. */
+.home .zsheet {
+  --pf-paper: #303536;
+  --pf-paper-sunk: #282d2e;
+  --pf-paper-shadow: drop-shadow(3px 5px 3px rgb(0 0 0 / 36%));
+  --pf-paper-top: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 216 4'%3E%3Cpath d='M0 2 27 1 54 2.5 81 .4 108 1.4 135 3 162 1 189 2.7 216 2V4H0Z'/%3E%3C/svg%3E");
+  --pf-paper-bottom: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 216 4'%3E%3Cpath d='M0 2 27 3.8 54 2.5 81 1 108 2.6 135 1.8 162 3.5 189 1 216 2V0H0Z'/%3E%3C/svg%3E");
+  --pf-paper-left: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 216'%3E%3Cpath d='M2 0 1 27 2.8 54 .5 81 2 108 3.1 135 1.3 162 2.7 189 2 216H4V0Z'/%3E%3C/svg%3E");
+  --pf-paper-right: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 216'%3E%3Cpath d='M2 0 3.6 27 1.4 54 2.7 81 1 108 2.4 135 3.7 162 1.8 189 2 216H0V0Z'/%3E%3C/svg%3E");
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  margin: 0;
+  padding: 24px;
+  list-style: none;
+  filter: var(--pf-paper-shadow);
+}
+.home:has(#theme:checked) .zsheet {
+  --pf-paper: #fbf3e4;
+  --pf-paper-sunk: #eee5d5;
+  --pf-paper-shadow: drop-shadow(3px 5px 3px rgb(52 43 29 / 28%));
+}
+.home .zsheet::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--pf-paper);
+  mask:
+    var(--pf-paper-top) var(--zsheet-phase, 0px) top / 216px 4px repeat-x,
+    var(--pf-paper-bottom) var(--zsheet-phase, 0px) bottom / 216px 4px repeat-x,
+    var(--pf-paper-left) left var(--zsheet-phase, 0px) / 4px 216px repeat-y,
+    var(--pf-paper-right) right var(--zsheet-phase, 0px) / 4px 216px repeat-y,
+    linear-gradient(black, black) center / calc(100% - 6px) calc(100% - 6px) no-repeat;
+  /* The edge strips overlap at the corners and leave small square tips; trim them. */
+  clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
+}
+.home .zsheet:nth-child(even) { --zsheet-phase: 61px; }
+@media (forced-colors: active), (prefers-contrast: more) {
+  .home .zsheet { filter: none; border: 1px solid currentColor; background: var(--bg); }
+  .home .zsheet::before { content: none; }
+}
+html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .home .zsheet { filter: none; border: 1px solid currentColor; background: var(--bg); }
+html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .home .zsheet::before { content: none; }
+
+/* Track colours: the platform's fills (docs/design/system/ui-theme.md, Tracks). A stripe only; the name is always written. */
+.home.zine { --tk-tools: #5e9ef4; --tk-systems: #5fb8a8; --tk-compute: #e58a63; --tk-hardware: #e3c26b; }
+.home.zine:has(#theme:checked) { --tk-tools: #2b68ba; --tk-systems: #287262; --tk-compute: #c4491f; --tk-hardware: #7f5f0c; }
+
+/* Cut-out sticker edge for product photos (the platform's .pf-z-sticker). */
+.home .zsticker {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  filter: drop-shadow(2px 0 0 #fbf3e4) drop-shadow(-2px 0 0 #fbf3e4) drop-shadow(0 2px 0 #fbf3e4) drop-shadow(0 -2px 0 #fbf3e4) drop-shadow(3px 5px 3px rgb(0 0 0 / 30%));
+}
+@media (forced-colors: active) { .home .zsticker { filter: none; } }
+
+/* ===== Type ===== */
+.home .zh2 { margin: 0 0 24px; font: 700 calc(40px * var(--reading-scale, 1))/1.1 var(--font-pixel), monospace; color: var(--fg); overflow-wrap: anywhere; }
+.home .zh3 { margin: 0; font: 700 calc(20px * var(--reading-scale, 1))/1.25 var(--font-pixel), monospace; color: var(--fg); }
+.home.zine p { margin: 0; font-size: calc(16px * var(--reading-scale, 1)); line-height: 1.6; }
+.home .znote { margin-top: 20px !important; color: var(--mut); font-size: calc(15px * var(--reading-scale, 1)) !important; }
+.home.zine :is(.znote, .zlevels, .ft-note) a { color: var(--ac); text-decoration: underline; text-underline-offset: 3px; }
+.home .zsec { padding-top: 112px; scroll-margin-top: 96px; }
+@media (max-width: 700px) {
+  .home .zsec { padding-top: 72px; }
+  .home .zh2 { font-size: calc(32px * var(--reading-scale, 1)); }
+}
+
+/* ===== Hero ===== */
+.home .zhero { display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px; align-items: center; padding-top: calc(var(--nav-clearance, 120px) + 24px); }
+@media (min-width: 900px) { .home .zhero { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); min-height: min(760px, 100vh); } }
+.home .zhero-title { margin: 16px 0 20px; font: 700 clamp(44px, 6.4vw, 84px)/1.02 var(--font-pixel), monospace; color: var(--fg); overflow-wrap: anywhere; }
+.home .zhero-line, .home .zhero-accent { display: block; }
+.home .zhero-accent { margin-top: 12px; font-size: .48em; line-height: 1.15; color: var(--ac); }
+.home .zhero-actions { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 32px; }
+.home .zhero-actions .btn { min-height: 52px; padding: 0 28px; }
+.home .zhero-stack { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.home .zhero-stack li { display: flex; align-items: center; justify-content: center; }
+.home .zhero-stack li:nth-child(1) { transform: rotate(-6deg); }
+.home .zhero-stack li:nth-child(2) { transform: rotate(4deg) translateY(12px); }
+.home .zhero-stack li:nth-child(3) { transform: rotate(-2deg); }
+@media (min-width: 900px) {
+  .home .zhero-stack { display: block; height: 440px; }
+  .home .zhero-stack li { position: absolute; width: 240px; }
+  .home .zhero-stack li:nth-child(1) { top: 24px; left: 0; transform: rotate(-6deg); }
+  .home .zhero-stack li:nth-child(2) { top: 110px; right: 0; width: 200px; transform: rotate(5deg); }
+  .home .zhero-stack li:nth-child(3) { bottom: 0; left: 64px; width: 190px; transform: rotate(-3deg); }
+}
+@media (max-width: 899px) { .home .zhero-stack { max-width: 480px; } }
+/* Up to 1100px the Accessibility tab sits on the left edge beside the hero (design-system.md, Themes): the hero text starts
+   at 56px so the tab never covers its first letters, as the old hero's marking did. */
+@media (max-width: 1100px) { .home .zhero-text { padding-inline-start: max(0px, calc(56px - var(--zhero-gutter, 24px))); } }
+@media (max-width: 800px) { .home .zhero { --zhero-gutter: 24px; } }
+@media (min-width: 801px) and (max-width: 1100px) { .home .zhero { --zhero-gutter: 32px; } }
+
+/* ===== Tracks ===== */
+.home .ztracks { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; margin: 0; padding: 0; list-style: none; }
+@media (min-width: 640px) { .home .ztracks { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1024px) { .home .ztracks { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.home .ztrack { display: flex; flex-direction: column; gap: 12px; padding-top: 28px; }
+.home .ztrack::after { content: ""; position: absolute; top: 10px; left: 24px; right: 24px; height: 6px; background: var(--tk, var(--ac)); }
+.home .ztrack[data-track="tools"] { --tk: var(--tk-tools); }
+.home .ztrack[data-track="systems"] { --tk: var(--tk-systems); }
+.home .ztrack[data-track="compute"] { --tk: var(--tk-compute); }
+.home .ztrack[data-track="hardware"] { --tk: var(--tk-hardware); }
+@media (forced-colors: active) { .home .ztrack::after { background: CanvasText; } }
+
+/* ===== How it works ===== */
+.home .zsteps { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px 40px; }
+@media (min-width: 820px) { .home .zsteps { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 32px; } }
+.home .zstep { display: flex; gap: 16px; align-items: flex-start; }
+.home .zstep .zh3 { margin-bottom: 6px; }
+.home .zstep-n { display: inline-grid; place-items: center; flex: 0 0 auto; width: 36px; height: 36px; background: var(--fg); color: var(--pf-paper); font: 600 calc(16px * var(--reading-scale, 1))/1 var(--font-ui), monospace; }
+@media (forced-colors: active) { .home .zstep-n { border: 1px solid CanvasText; } }
+
+/* ===== The loop ===== */
+.home .zloop { display: grid; gap: 28px; padding: 32px; }
+.home .zlevels { display: grid; gap: 12px; padding: 20px 24px 24px; background: var(--pf-paper-sunk); }
+.home .zlevels b { font-weight: 600; color: var(--fg); }
+.home .zbar { display: flex; align-items: center; gap: 12px; color: var(--mut); font-size: calc(14px * var(--reading-scale, 1)); }
+.home .zbar-end { flex: 0 0 auto; }
+.home .zbar-rail { display: grid; grid-template-columns: repeat(20, minmax(0, 1fr)); gap: 3px; flex: 1 1 auto; min-width: 120px; }
+.home .zbar-rail i { height: 14px; border: 2px solid var(--fg); }
+.home .zbar-rail i[data-top] { background: var(--ac); border-color: var(--ac); }
+@media (max-width: 560px) { .home .zbar { flex-wrap: wrap; } .home .zbar-rail { order: 3; flex-basis: 100%; } }
+
+/* ===== Prizes ===== */
+.home .zprizes { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 28px 20px; padding: 32px; }
+.home .zprize { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.home .zprize-photo { display: flex; align-items: center; justify-content: center; height: 120px; margin-bottom: 12px; }
+.home .zprize-photo .zsticker { max-height: 120px; width: auto; }
+.home .zprize-kind { color: var(--mut); font-size: calc(13px * var(--reading-scale, 1)); }
+.home .zprize-limited { margin-left: 8px; padding: 0 6px; border: 1px solid var(--mut); }
+.home .zprize-name { font: 600 calc(15px * var(--reading-scale, 1))/1.35 var(--font-ui), monospace; color: var(--fg); }
+.home .zprize-price { color: var(--mut); font-size: calc(14px * var(--reading-scale, 1)); }
+.home .zprize-price b { font: 400 calc(22px * var(--reading-scale, 1))/1 var(--font-display), monospace; color: var(--ac); }
+
+/* ===== FAQ on paper ===== */
+.home .zfaq { padding: 8px 24px; }
+.home.zine .zfaq .fq2-list { max-width: none; margin: 0; border: 0; }
+.home.zine .zfaq .fq2 { margin: 0; border: 0; border-bottom: 1px dashed var(--mut); }
+.home.zine .zfaq .fq2:last-child { border-bottom: 0; }
+.home.zine .zfaq .fq2-q { padding: 18px 0; font: 600 calc(16px * var(--reading-scale, 1))/1.4 var(--font-ui), monospace; letter-spacing: 0; text-transform: none; }
+.home.zine .zfaq .fq2-a p { margin: 0; padding: 0 0 18px; max-width: 760px; }
+
+/* ===== Footer note ===== */
+.home .ft-note { margin: 20px 0 0; max-width: 720px; }
+.home .ft-note blockquote { margin: 0; }
+.home .ft-note figcaption { margin-top: 8px; color: var(--mut); font-size: calc(14px * var(--reading-scale, 1)); }
+.home.zine .ft-intro .ft-status { margin-top: 16px; color: var(--mut); font-size: calc(14px * var(--reading-scale, 1)); }
+
+/* ===== Larger reading sizes: tiles and figures stack ===== */
+html[data-reading-size="150"] .home .ztracks, html[data-reading-size="200"] .home .ztracks { grid-template-columns: minmax(0, 1fr); }
+
+/* Owner request, 19 Dec 2026: below the hero, section headings and their notes sit centred over the centred content,
+   and the FAQ gets more room before the footer. */
+.home.zine main > .zsec > :is(.zh2, .znote), .home.zine .zlevels > p { text-align: center; }
+.home.zine .zlevels > p { max-width: 70ch; margin-inline: auto; }
+.home.zine main { padding-bottom: 120px; }
+@media (max-width: 699px) { .home.zine main { padding-bottom: 80px; } }
+
+/* Owner request, 19 Dec 2026: the top bar sits on the same wavy paper as the sections. Same stock as .zsheet above
+   (paper-sheet.test.ts checks both copies); the bar keeps its fixed position and size from home.css. */
+.home.zine .nav {
+  --pf-paper: #303536;
+  --pf-paper-sunk: #282d2e;
+  --pf-paper-shadow: drop-shadow(3px 5px 3px rgb(0 0 0 / 36%));
+  --pf-paper-top: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 216 4'%3E%3Cpath d='M0 2 27 1 54 2.5 81 .4 108 1.4 135 3 162 1 189 2.7 216 2V4H0Z'/%3E%3C/svg%3E");
+  --pf-paper-bottom: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 216 4'%3E%3Cpath d='M0 2 27 3.8 54 2.5 81 1 108 2.6 135 1.8 162 3.5 189 1 216 2V0H0Z'/%3E%3C/svg%3E");
+  --pf-paper-left: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 216'%3E%3Cpath d='M2 0 1 27 2.8 54 .5 81 2 108 3.1 135 1.3 162 2.7 189 2 216H4V0Z'/%3E%3C/svg%3E");
+  --pf-paper-right: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 216'%3E%3Cpath d='M2 0 3.6 27 1.4 54 2.7 81 1 108 2.4 135 3.7 162 1.8 189 2 216H0V0Z'/%3E%3C/svg%3E");
+  isolation: isolate;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  filter: var(--pf-paper-shadow);
+}
+.home.zine:has(#theme:checked) .nav {
+  --pf-paper: #fbf3e4;
+  --pf-paper-sunk: #eee5d5;
+  --pf-paper-shadow: drop-shadow(3px 5px 3px rgb(52 43 29 / 28%));
+}
+.home.zine .nav::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--pf-paper);
+  mask:
+    var(--pf-paper-top) var(--zsheet-phase, 0px) top / 216px 4px repeat-x,
+    var(--pf-paper-bottom) var(--zsheet-phase, 0px) bottom / 216px 4px repeat-x,
+    var(--pf-paper-left) left var(--zsheet-phase, 0px) / 4px 216px repeat-y,
+    var(--pf-paper-right) right var(--zsheet-phase, 0px) / 4px 216px repeat-y,
+    linear-gradient(black, black) center / calc(100% - 6px) calc(100% - 6px) no-repeat;
+  /* The edge strips overlap at the corners and leave small square tips; trim them. */
+  clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
+}
+@media (forced-colors: active), (prefers-contrast: more) {
+  .home.zine .nav { filter: none; border: 2px solid currentColor; background: var(--bg) !important; }
+  .home.zine .nav::before { content: none; }
+}
+html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .home.zine .nav { filter: none; border: 2px solid currentColor; background: var(--bg) !important; }
+html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .home.zine .nav::before { content: none; }
+/* home.css paints the dark bar with the surface colour through an id-weight selector; the paper underlay replaces it. */
+.home.zine:not(:has(#theme:checked)) .nav { background: transparent; }
+
+/* Owner request, 19 Dec 2026: more room inside the paper top bar. */
+.home.zine .nav { min-height: 66px; padding: 10px 24px; }
+@media (max-width: 700px) { .home.zine .nav { min-height: 58px; padding: 8px 14px; } }
+@media (max-width: 430px) { .home.zine .nav { padding-inline: 10px; } }

@@ -13,9 +13,7 @@ import { AccessibilityLink } from "../Accessibility";
 const sections = [
   ["TRACKS", "#tracks"],
   ["HOW IT WORKS", "#process"],
-  ["TOOLBELT", "#toolbelt"],
   ["PRIZES", "#shop"],
-  ["LEVELS", "#progression"],
   ["FAQ", "#faq"],
 ] as const;
 const sheetLinks = [...sections, ["DOCS", "/docs"]] as const;
@@ -42,7 +40,7 @@ export function SiteNav({ anchorBase = "" }: { anchorBase?: string }) {
   const header = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    const heroAction = header.current?.closest(".home")?.querySelector<HTMLElement>(".hero .btn.pri");
+    const heroAction = header.current?.closest(".home")?.querySelector<HTMLElement>(".zhero .btn.pri");
     if (!heroAction) return;
     const observer = new IntersectionObserver(([entry]) => setQuietAction(Boolean(entry?.isIntersecting)));
     observer.observe(heroAction);

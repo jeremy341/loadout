@@ -1,0 +1,69 @@
+# Homepage redesign: shorter page, zine look (Dec 2026)
+
+**Status:** design brief for `feature/homepage-redesign`, written 19 Dec 2026 before code. Owner request (Jerry, 19 Dec 2026): act on Johnny's feedback that the homepage feels "super vibecoded" and has "way too much info". The owner chose the full plan: new hero with a Throttle-style line ("Build your own loadout"), the dashboard's paper look, Toolbelt and other later systems off the homepage, How it works kept, and a much shorter page. When this ships, [homepage.md](homepage.md) is rewritten to match and this brief is folded into it.
+
+**Supersedes on the homepage:** the 12 Dec 2026 rule in homepage.md that "the homepage effects stay". The owner's 19 Dec choice of the full plan removes the scrambles, magnetic corners, depth markers and glow, margin ASCII, reveals, film grain, the marker-pass entrance and the depth darkness from `/`.
+
+**Owner changes, 19 Dec 2026 after the first preview:** the film grain, the footer's drawing-sheet title block, wordmark and "Geprüft" stamp, and the How it works flow chart (steps 1 to 6, the three outcomes and the 49 h worked example) come back. Section 4 then keeps only the level bar and the Coming later line. Later the same evening the owner cut the hero's left side to the headline "Build your own loadout.", its blue line "Ship projects, earn the gear." and the two buttons: the eyebrow, the support line and the "Not open yet" note left the hero. The L of the silver pixel wordmark became the main mark in the top bar, footer and favicon. The draft status stays in the FAQ and the footer. The components stay in the repo where other pages use them (404, error, Docs, accessibility page).
+
+## Audience and job
+
+A 13 to 18 year old who has never heard of LOADOUT, usually arriving from a Slack post on a phone. In ten seconds they should be able to say what LOADOUT is (build technical projects in one of four tracks), what they get (Ore for gear, cheaper gear the more they build in a track) and what to do (RSVP or read the Docs).
+
+## Page order
+
+| # | Anchor | Section | Words (target) |
+| --- | --- | --- | --- |
+| 1 | `#top` | Hero: eyebrow, h1 "Build your own loadout.", accent line "Ship projects, earn the gear.", the fixed support line, RSVP and Read the docs, one status line. Prize photos as a fanned sticker stack on the right (one column on phones). | 45 |
+| 2 | `#tracks` | Pick your track: four paper tiles (sprite, name, one example build), one line under them. | 50 |
+| 3 | `#process` | How it works: the owner's flow chart, steps 1 to 6 with the three outcomes and the 49 h → 490 Ore example, wording unchanged. Depth marker and ASCII art stay off. | 260 |
+| 4 | `#loop` | Your track levels up: a level bar LV.1 to LV.20 with "up to 20% off" at the end, and one line linking Toolbelt, Community Eras and Research Mode in the Docs. | 50 |
+| 5 | `#shop` | Prizes: the existing belt, each card also showing the approximate hours (Ore ÷ 10). | 25 |
+| 6 | `#faq` | Six questions: Who can join, Is it open yet, What counts as a project, Can I use AI, Is this a real Hack Club program, Where do I ask something else. A link to the Docs FAQ for the rest. | 120 answers |
+| - | footer | A two-sentence note from Jerry signed with the organisers, the draft status once, link columns pointing at the Docs. The drawing-sheet title block, the wordmark and the "Geprüft" stamp stay. | 60 |
+
+Removed from the homepage, still in the Docs: Toolbelt (`/docs/toolbelt`), Levels and Requisitions (`/docs/pricing`, `/docs/requisitions`), Community Eras (`/docs/eras`), Research Mode (`/docs/research`), "Where LOADOUT comes from" (`/docs/team`), and seven FAQ answers (`/docs/faq` already answers them).
+
+## Copy that stays fixed
+
+The owner decisions in homepage.md still hold wherever their copy now lives:
+
+- Support line, verbatim: "Build tools, servers, GPU projects or hardware. Earn Ore for approved work and spend it on your next build."
+- LOADOUT is a proposal; Hack Club has not accepted it. Said once, in the footer, and in the FAQ answer.
+- No start date has been confirmed (FAQ answer, unchanged).
+- Levels: up to 20% off at LV.20, about 275 approved hours in one track. Levels never reset.
+- Prices are working prices, provisional until the shop opens. Said once, under the prizes.
+- Research bonus is planned, never promised as bonus Track XP. The homepage only links to the Research doc.
+- `copy-truth.test.ts` keeps its checks; those whose copy left the homepage now read the Docs page that holds it.
+
+## Visual direction
+
+- **Paper, not lines.** Each section's content sits on one wavy-edged sheet, the dashboard's paper (the stock and edge recipe already copied into `home.css` for Levels and Toolbelt, now one shared `.zsheet`). Inner boxes are the sunk paper. No card grids with mono labels.
+- **Two faces.** Pixelify Sans for headings and buttons, IBM Plex Mono for reading, Jersey 10 only for big figures. No DotGothic16 or JetBrains Mono in the new sections.
+- **Blunt figures.** 49 h, 490 Ore, LV.20 and 20% are set big in Jersey 10 with a short label.
+- **Track colours** from the platform (`--tk-*` values), only as a stripe and a fill, with the track name always written.
+- **Sticker photos.** The prize photos get the zine's cut-out edge.
+- **One moving thing:** Orry the mole. Hover and press states on buttons stay. The Glück auf shift stamp and the console greeting stay as hidden extras; nothing else animates.
+- Both themes from the existing `#theme` switch; no new colours beyond the platform's paper and track values.
+
+## States, responsive, accessibility
+
+- Widths checked: 1440, 834, 390, 320, both themes, no sideways scroll.
+- Hero: two columns from 900px, one column below with the sticker stack under the buttons and smaller.
+- Track tiles: four columns from 1024px, two from 640px, one below.
+- Headings: one h1, an h2 per section, h3 inside sheets. The figures row is a list with plain-text labels; arrows are `aria-hidden`.
+- The level bar is decoration with a text equivalent beside it ("LV.1 to LV.20, up to 20% off at LV.20").
+- Forced colours and strong contrast: sheets fall back to a 1px current-colour border, as the existing sheet does.
+- Everything is visible with JavaScript off: no reveal classes, no hidden-until-scrolled content.
+- Reading size 150 and 200: tiles and figures stack.
+
+## Acceptance
+
+- The homepage has six sections and the footer, and about 550 words outside the FAQ answers since the flow chart came back.
+- No scramble, magnetic corner, ASCII field, depth marker, reveal or marker pass runs on `/`. The film grain does.
+- axe finds no serious or critical issue on desktop or mobile.
+- Unit tests, lint, typecheck, deadcode and the build pass; the homepage e2e tests describe the new page.
+
+## Skills
+
+The UI guide names seven skills. They were not available in the environment that wrote this brief, so none is claimed as used; the brief follows the design system and the Field Zine theme directly.

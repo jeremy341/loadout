@@ -112,7 +112,7 @@ test("text enlarged to 200 percent does not overflow the hero or Docs branding",
         .map((element) => ({ element, size: Number.parseFloat(getComputedStyle(element).fontSize) }));
       readings.forEach(({ element, size }) => element.style.setProperty("font-size", `${size * 2}px`, "important"));
     });
-    const clipped = await page.locator(route === "/" ? ".hero-frame, .h1, .h1 > span" : route === "/docs/git" ? ".docs-nav-head, .docs-brand" : ".doc, .doc-content table").evaluateAll((elements) => elements
+    const clipped = await page.locator(route === "/" ? ".zhero-text, .zhero-title, .zhero-title > span" : route === "/docs/git" ? ".docs-nav-head, .docs-brand" : ".doc, .doc-content table").evaluateAll((elements) => elements
       .filter((element) => element.scrollWidth > element.clientWidth + 3)
       .map((element) => ({ className: element.className, width: element.clientWidth, content: element.scrollWidth })));
     expect(clipped, route).toEqual([]);
@@ -124,7 +124,7 @@ test("there is no visitor pause button and system reduced motion is honored", as
   await page.goto("/");
   await expect(page.locator(".motion-toggle")).toHaveCount(0);
   await expect(page.locator("html")).toHaveAttribute("data-motion-paused", "true");
-  await expect(page.locator(".pb-track")).toHaveCSS("animation-name", "none");
+  await expect(page.locator(".zprizes")).toHaveCSS("animation-name", "none");
 });
 
 test("the theme chooser matches the RSVP control height", async ({ page }) => {

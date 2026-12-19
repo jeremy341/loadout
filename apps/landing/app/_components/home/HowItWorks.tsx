@@ -1,7 +1,8 @@
-import { ART } from "./art";
 import { Fragment, type ReactNode } from "react";
-import { AsciiField } from "./AsciiField";
 
+// How it works (.ulpi/design/homepage-redesign.md): the owner's flow chart, back on the homepage on 19 Dec 2026 at his
+// request. Four steps, what an accepted ship adds, the worked Ore example, then spend and build again. The depth marker
+// and the ASCII art that used to sit beside it stay off.
 type Step = { label?: string; icon: string; title: string; text: string; nudge?: boolean };
 
 const STEPS: Step[] = [
@@ -20,7 +21,7 @@ const OUTCOMES: Step[] = [
 ];
 
 const UPGRADE: Step = { label: "STEP 05", icon: "equipment-box", title: "Spend your Ore", text: "Buy gear for your next build. What you buy is your Physical Loadout." };
-const UPGRADE_LINKS = [["#shop", "See the prizes"], ["#progression", "How levels help"]] as const;
+const UPGRADE_LINKS = [["#shop", "See the prizes"], ["#loop", "How levels help"]] as const;
 const AGAIN: Step = { label: "STEP 06", icon: "wrench", title: "Build again", text: "Keep going on the same project and ship it again, or start a new one. A new ship pays only for the new hours." };
 
 function StepCard({ step, children }: { step: Step; children?: ReactNode }) {
@@ -42,61 +43,44 @@ function StepCard({ step, children }: { step: Step; children?: ReactNode }) {
   );
 }
 
-// How it works section ported from the LOADOUT redesign reference.
 export function HowItWorks() {
   return (
-    <>
-      <div className="pit">
-        <b>
-          −100 M
-        </b>
-        <span>
-          <span lang="de">Hängebank</span>
-          <br />
-          How it works
-        </span>
-      </div>
-      <div className="sect" id="process">
-        <AsciiField html={ART["process"]} side="left" top="50px" />
-        <h2 className="h2">
-          How it
-          works
-        </h2>
-        <div className="fl">
-          {STEPS.map((step) => (
-            <Fragment key={step.label}>
-              <StepCard step={step} />
-              <i className="fc" aria-hidden="true"></i>
-            </Fragment>
-          ))}
-          <div className="br2 br3">
-            {OUTCOMES.map((outcome) => <StepCard step={outcome} key={outcome.title} />)}
-          </div>
-          <i className="fc" aria-hidden="true"></i>
-          <div className="we-calc" role="img" aria-label="Example: 49 approved hours at 10 Ore per hour earn 490 Ore, enough for a Raspberry Pi 5.">
-            <span><b>49 h</b>approved</span>
-            <i>×</i>
-            <span><b>10 Ore</b>per hour</span>
-            <i>=</i>
-            <span><b>490 Ore</b>earned</span>
-            <i>→</i>
-            <span><b>Raspberry Pi 5</b>490 Ore</span>
-          </div>
-          <p className="we-cap">Every approved hour earns the same 10 Ore.</p>
-          <i className="fc" aria-hidden="true"></i>
-          <StepCard step={UPGRADE}>
-            <div className="lnks">
-              {UPGRADE_LINKS.map(([href, text]) => <a href={href} key={href}>{text}</a>)}
-            </div>
-          </StepCard>
-          <i className="fc" aria-hidden="true"></i>
-          <StepCard step={AGAIN}>
-            <div className="loop">
-              ↻ Back to step 01
-            </div>
-          </StepCard>
+    <section className="zsec" id="process" aria-labelledby="process-title">
+      <h2 className="zh2" id="process-title">How it works</h2>
+      <div className="fl">
+        {STEPS.map((step) => (
+          <Fragment key={step.label}>
+            <StepCard step={step} />
+            <i className="fc" aria-hidden="true"></i>
+          </Fragment>
+        ))}
+        <div className="br2 br3">
+          {OUTCOMES.map((outcome) => <StepCard step={outcome} key={outcome.title} />)}
         </div>
+        <i className="fc" aria-hidden="true"></i>
+        <div className="we-calc" role="img" aria-label="Example: 49 approved hours at 10 Ore per hour earn 490 Ore, enough for a Raspberry Pi 5.">
+          <span><b>49 h</b>approved</span>
+          <i>×</i>
+          <span><b>10 Ore</b>per hour</span>
+          <i>=</i>
+          <span><b>490 Ore</b>earned</span>
+          <i>→</i>
+          <span><b>Raspberry Pi 5</b>490 Ore</span>
+        </div>
+        <p className="we-cap">Every approved hour earns the same 10 Ore.</p>
+        <i className="fc" aria-hidden="true"></i>
+        <StepCard step={UPGRADE}>
+          <div className="lnks">
+            {UPGRADE_LINKS.map(([href, text]) => <a href={href} key={href}>{text}</a>)}
+          </div>
+        </StepCard>
+        <i className="fc" aria-hidden="true"></i>
+        <StepCard step={AGAIN}>
+          <div className="loop">
+            ↻ Back to step 01
+          </div>
+        </StepCard>
       </div>
-    </>
+    </section>
   );
 }

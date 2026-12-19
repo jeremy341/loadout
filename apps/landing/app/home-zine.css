@@ -157,6 +157,8 @@ html:is([data-reading-size="150"], [data-reading-size="200"]) .home .ztrack { tr
 .home .zprize-name { font: 600 calc(15px * var(--reading-scale, 1))/1.35 var(--font-ui), monospace; color: var(--fg); }
 .home .zprize-price { color: var(--mut); font-size: calc(14px * var(--reading-scale, 1)); }
 .home .zprize-hours { white-space: nowrap; }
+html:is([data-reading-size="150"], [data-reading-size="200"]) .home .zprize-hours { white-space: normal; }
+html:is([data-reading-size="150"], [data-reading-size="200"]) .home .zprizes { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
 .home .zprize-price b { font: 400 calc(22px * var(--reading-scale, 1))/1 var(--font-display), monospace; color: var(--ac); }
 
 /* ===== FAQ on paper ===== */

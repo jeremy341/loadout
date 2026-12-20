@@ -160,7 +160,8 @@ test("expanded reading and display preferences persist, and reset returns them t
   await docsDialog.getByRole("button", { name: "Reset display settings" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-reading-size", "100");
   await expect(page.locator("html")).toHaveAttribute("data-grain", "animated");
-  await expect(page.locator("canvas.grain")).toHaveCount(1);
+  // The page's own grain; the open settings sheet draws one more inside itself.
+  await expect(page.locator(".docs > canvas.grain")).toHaveCount(1);
   await expect(page.locator("html")).toHaveAttribute("data-phantom-sans", "false");
   await expect(page.locator("html")).toHaveAttribute("data-hide-ascii", "false");
   expect(await page.evaluate(() => localStorage.getItem("loadout-ambient-koi"))).toBe("false");

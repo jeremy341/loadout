@@ -195,7 +195,9 @@ html[data-display-theme="light"] .a11y-dialog { --a11y-sheet: #fbf3e4; filter: d
     var(--pf-paper-right) right / 4px 216px repeat-y,
     linear-gradient(black, black) center / calc(100% - 6px) calc(100% - 6px) no-repeat;
 }
-.a11y-dialog .grain { z-index: 4; }
+/* The dialog's drop-shadow filter makes it the containing block for the grain's fixed, oversized canvas, which would then
+   widen the dialog's scroll area. The grain sits in a box the size of the dialog that clips it. */
+.a11y-dialog .a11y-grain { position: absolute; inset: 0; z-index: 4; overflow: hidden; contain: paint; pointer-events: none; }
 .a11y-dialog-header { background: transparent; border-bottom: 1px dashed var(--a11y-rule); }
 .a11y-dialog .a11y-settings-group { border: 0; border-top: 1px solid var(--a11y-rule); }
 .a11y-dialog .a11y-settings-group[open] > summary { background: transparent; border-bottom: 1px dashed var(--a11y-rule); }

@@ -82,7 +82,7 @@ export function AccessibilityProvider({ children }: { children: ReactNode }) {
         }}
         onPointerCancel={() => { backdropPointer.current = null; }}
       >
-        {dialogOpen && <NoiseGrain />}
+        {dialogOpen && <div className="a11y-grain" aria-hidden="true"><NoiseGrain /></div>}
         <div className="a11y-dialog-header">
           <p className="a11y-kicker">LOADOUT / FIELD SETTINGS</p>
           <div className="a11y-dialog-head">

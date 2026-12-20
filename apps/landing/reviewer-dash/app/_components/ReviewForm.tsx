@@ -17,7 +17,6 @@ import { reviewProject, applySubmissionEdits, saveReviewDraft, claimForReview, e
 import {
   CHANGE_REASONS,
   CHANGE_REASON_LABELS,
-  JOURNAL_HOURS,
   ORE_PER_HOUR,
   QUALITY_DIMENSIONS,
   TRACK_XP_PER_HOUR,
@@ -1194,7 +1193,7 @@ export function ReviewForm({
         <div className="flex flex-col gap-4 border-t border-[var(--border)] pt-4">
           <p className="hc-eyebrow">Submission details</p>
           <p className="hc-caption text-xs">
-            Journals are due every {JOURNAL_HOURS} hours of work. Each tracked minute can sit in one entry only.
+            Journals are optional. Credit one total for the ship; an entry you did not cut in the Journals tab counts in full.
           </p>
           <TrackAndCredit hours={hours} track={track} />
           {kind === "hardware" && (

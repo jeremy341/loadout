@@ -10,7 +10,7 @@ import { SHOTS } from "./shots";
 // LOADOUT_UPLOADS flag, which is on in local development (.env.local). The builder test account opens without sign-in locally.
 const STAFF_MODE = process.env.LOADOUT_E2E_STAFF === "true";
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
-const BODY = "Soldered the **header** and checked each pin with a meter.\n\n- Pin 1 is ground\n- Pin 2 is power\n\n<b>not bold</b> [bad](javascript:alert(1))";
+const BODY = "Soldered the **header** and checked each pin with a meter.\n\n- Pin 1 is ground\n- Pin 2 is power\n\n<b>not bold</b> [bad](javascript:alert(1))\n\nThen I traced the power rail from the regulator to every chip, found one cold joint near the second header, reflowed it and measured the rail again under load before moving on to the next board.";
 const LONG = "Read the log format, wrote a parser for the header lines and checked it against three sample files. The table now prints with aligned columns, a header row and a summary line.";
 const createdTestProjects: string[] = [];
 
@@ -101,11 +101,11 @@ test("the writer is a full page: the guidelines and counts follow the hours, Pre
   await expect(page.getByTestId("chars-count")).toContainText("0 of 300");
   if (uploads) await expect(page.getByTestId("photos-count")).toContainText("0 of 1");
   await expect(page.getByTestId("ore-line")).toContainText("About 30 Ore once approved.");
-  await expect(page.getByTestId("uncovered-note")).toHaveCount(0);
+  // Journals are optional, as in Pixl: no entry is due for a number of hours, so the writer has no "not covered" line.
   await page.getByLabel("Hours", { exact: true }).fill("9");
   await expect(page.getByTestId("chars-count")).toContainText("0 of 900");
   if (uploads) await expect(page.getByTestId("photos-count")).toContainText("0 of 3");
-  await expect(page.getByTestId("uncovered-note")).toContainText("1 hour");
+  await expect(page.getByText("not covered by an entry", { exact: false })).toHaveCount(0);
   await page.getByLabel("Hours", { exact: true }).fill("2");
   await page.getByLabel("Minutes", { exact: true }).selectOption("30");
   await expect(page.getByTestId("ore-line")).toContainText("About 25 Ore once approved.");
@@ -437,24 +437,23 @@ test("an empty title or body is refused beside the field and the text is kept", 
     await expect(page.getByRole("heading", { level: 1, name: "New journal entry" })).toBeVisible({ timeout: 30000 });
     const title = page.getByLabel("Title");
     const body = page.getByLabel("What did you work on?");
-    // Whitespace is still empty once the server trims it.
+    // The title is optional, as in Pixl. A whitespace-only body is still empty once the server trims it.
     await title.fill("   ");
     await body.fill("   ");
     await page.getByLabel("Hours", { exact: true }).fill("1");
     await page.getByRole("button", { name: "Save journal entry" }).click();
-    await expect(page.locator(".ui-inline-error", { hasText: "Give the entry a title." })).toBeVisible();
-    await expect(title).toHaveAttribute("aria-invalid", "true");
-    await expect(title).toBeFocused();
+    await expect(page.locator(".ui-inline-error", { hasText: "Write what you did in this entry." })).toBeVisible();
+    await expect(body).toHaveAttribute("aria-invalid", "true");
+    await expect(body).toBeFocused();
     await expect(page.locator(".pf-jw-callout")).toHaveCount(0);
     await expect(page.getByTestId("save-status")).toContainText("Not saved. Check the marked fields.");
     await expect(page).toHaveURL(new RegExp(`/dashboard/projects/${id}/journal/new$`));
 
-    // With a title in place, the whitespace-only body is the next field the server rejects.
+    // An entry that logs an hour needs 100 characters of text; a short one is refused beside the body.
     await title.fill("A real title");
+    await body.fill("Too short.");
     await page.getByRole("button", { name: "Save journal entry" }).click();
-    await expect(page.locator(".ui-inline-error", { hasText: "Write what you did in this entry." })).toBeVisible();
-    await expect(body).toHaveAttribute("aria-invalid", "true");
-    await expect(body).toBeFocused();
+    await expect(page.locator(".ui-inline-error", { hasText: "needs at least 100 characters" })).toBeVisible();
     await expect(title).toHaveValue("A real title");
 
     // Fixing the body clears the error and saves the entry.
@@ -467,7 +466,7 @@ test("an empty title or body is refused beside the field and the text is kept", 
   }
 });
 
-test("the writer accepts only quarter hours from a quarter hour up to twelve", async ({ page }) => {
+test("the writer takes optional hours from none up to a hundred", async ({ page }) => {
   test.skip(STAFF_MODE, "participant pages are checked in builder mode");
   test.setTimeout(90000);
   const name = `Hours boundary check ${Date.now()}`;
@@ -477,37 +476,33 @@ test("the writer accepts only quarter hours from a quarter hour up to twelve", a
     await page.goto(`/dashboard/projects/${id}/journal/new`);
     await expect(page.getByRole("heading", { level: 1, name: "New journal entry" })).toBeVisible({ timeout: 30000 });
     const uploads = await uploadsOn(page);
-    await page.getByLabel("Title").fill("Boundary check");
     await page.getByLabel("What did you work on?").fill(LONG);
     const hours = page.getByLabel("Hours", { exact: true });
     const minutes = page.getByLabel("Minutes", { exact: true });
 
-    await page.getByRole("button", { name: "Save journal entry" }).click();
-    await expect(page.locator(".ui-inline-error", { hasText: "Enter the hours you worked." })).toBeVisible();
-    await expect(hours).toBeFocused();
+    // No hours: a plain devlog entry. It needs no text minimum, still one photo when uploads are on, and earns no Ore.
+    await expect(page.getByTestId("chars-count")).toContainText("No minimum");
+    if (uploads) await expect(page.getByTestId("photos-count")).toContainText("0 of 1");
+    await expect(page.getByTestId("ore-line")).toHaveCount(0);
 
-    // The smallest valid quarter hour sets the smallest text and photo allowances.
+    // Five minutes is a valid step; it sets the smallest text allowance.
     await hours.fill("0");
-    await minutes.selectOption("15");
+    await minutes.selectOption("5");
     await expect(page.getByTestId("chars-count")).toHaveAttribute("data-met", "true");
     await expect(page.getByTestId("chars-count")).toContainText(" of 100");
-    if (uploads) await expect(page.getByTestId("photos-count")).toContainText("0 of 1");
-    await expect(page.getByTestId("ore-line")).toContainText("About 3 Ore once approved.");
 
-    // Just below the minimum and above the maximum are both refused beside the field. The client rejects a
-    // fractional hour before submit; the quarter-hour rule itself is covered by journal.test.ts.
+    // A fraction in the hours box and more than a hundred hours are both refused beside the field.
     await hours.fill("0.1");
     await minutes.selectOption("0");
     await page.getByRole("button", { name: "Save journal entry" }).click();
     await expect(page.getByText("Enter whole hours, 0 or more.")).toBeVisible();
-    await hours.fill("13");
+    await hours.fill("101");
     await page.getByRole("button", { name: "Save journal entry" }).click();
-    await expect(page.getByText("One entry covers up to 12 hours. Split longer sessions.")).toBeVisible();
+    await expect(page.getByText("One entry covers up to 100 hours.")).toBeVisible();
 
-    // Twelve is the largest accepted entry: its counts, advice and Ore line all match the cap.
+    // Twelve hours now sits well inside the range: its counts and Ore line follow the hours.
     await hours.fill("12");
     await minutes.selectOption("0");
-    // Twelve hours needs 1200 characters of evidence, so lengthen the entry before saving it.
     await page.getByLabel("What did you work on?").fill(LONG.repeat(8));
     await expect(page.getByTestId("chars-count")).toHaveAttribute("data-met", "true");
     await expect(page.getByTestId("chars-count")).toContainText(" of 1200");

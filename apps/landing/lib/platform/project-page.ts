@@ -1,11 +1,5 @@
-// Pure rules for the project page: the journal hint and the visitor notice. No database.
-
-// "5 hours not covered by a journal yet: about 1 entry." Null when the journal is up to date.
-export function dueHint(due: number, owed: number): string | null {
-  if (owed <= 0 || due <= 0) return null;
-  const shown = Number.isInteger(due) ? due : Math.round(due * 100) / 100;
-  return `${shown} ${shown === 1 ? "hour" : "hours"} not covered by a journal yet: about ${owed} ${owed === 1 ? "entry" : "entries"}.`;
-}
+// Pure rules for the project page: the visitor notice. No database. Journals are optional (as in Pixl), so the page has no
+// "journal due" hint.
 
 // The plain line a visitor sees above a project that is not approved yet. Every project is public, drafts included, so the page
 // says what stage it is at instead of hiding it. Approved projects (and unknown stages) have no notice.

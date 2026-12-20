@@ -9,9 +9,6 @@ export type WriterData = {
   project: { id: string; title: string; track: string | null; status: string; handle: string | null };
   open: boolean;
   entry: { id: string; title: string; body: string; hours: number; lapseUrl: string | null; createdAt: Date } | null;
-  // The project's other entries, for the "hours not yet covered" line.
-  otherHours: number;
-  otherCount: number;
   photos: MediaPhoto[];
 };
 
@@ -28,19 +25,12 @@ export async function loadWriter(viewerId: string, projectId: string, entryId?: 
       })
     : null;
   if (entryId && !entry) return null;
-  const others = await db().journalEntry.aggregate({
-    where: { projectId: project.id, author: { bannedAt: null }, ...(entry ? { id: { not: entry.id } } : {}) },
-    _sum: { hours: true },
-    _count: { _all: true },
-  });
   const attached = entry ? ((await photosByEntry([entry.id]))[entry.id] ?? []) : [];
   const pending = await pendingPhotos(project.id);
   return {
     project: { id: project.id, title: project.title, track: project.track, status: project.status, handle: project.owner.handle },
     open: journalOpen(normalizeStatus(project.status)),
     entry,
-    otherHours: others._sum.hours ?? 0,
-    otherCount: others._count._all,
     photos: [...attached, ...pending],
   };
 }

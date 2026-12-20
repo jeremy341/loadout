@@ -10,21 +10,22 @@ import {
   photosNeeded,
   previewEntry,
   splitHours,
-  uncoveredHours,
 } from "./journal-writer";
 import { checkLapseUrl } from "./lapse";
 
 describe("photosNeeded", () => {
-  test("one photo per 4 hours, at least one, counted to 12 hours", () => {
+  test("one photo per 4 hours, at least one, as in Pixl", () => {
     expect(photosNeeded(0.25)).toBe(1);
     expect(photosNeeded(4)).toBe(1);
     expect(photosNeeded(4.25)).toBe(2);
     expect(photosNeeded(8)).toBe(2);
     expect(photosNeeded(8.25)).toBe(3);
     expect(photosNeeded(12)).toBe(3);
+    expect(photosNeeded(20)).toBe(5);
   });
-  test("over the cap still counts as 12 hours, and bad input counts as one photo", () => {
-    expect(photosNeeded(20)).toBe(3);
+  test("never more than one entry can hold, and bad input counts as one photo", () => {
+    expect(photosNeeded(24)).toBe(6);
+    expect(photosNeeded(100)).toBe(6);
     expect(photosNeeded(0)).toBe(1);
     expect(photosNeeded(Number.NaN)).toBe(1);
     expect(photosNeeded(-3)).toBe(1);
@@ -53,12 +54,6 @@ describe("hours helpers", () => {
     expect(joinHours(2, 45)).toBe(2.75);
     expect(joinHours("", "0")).toBe(0);
     expect(joinHours("x", "15")).toBe(0.25);
-  });
-  test("uncovered hours count this entry and each entry covers 8", () => {
-    expect(uncoveredHours(0, 0, 3)).toBe(0);
-    expect(uncoveredHours(10, 1, 6)).toBe(0);
-    expect(uncoveredHours(20, 1, 4)).toBe(8);
-    expect(uncoveredHours(0, 0, 0)).toBe(0);
   });
 });
 

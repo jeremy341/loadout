@@ -14,14 +14,14 @@ LOADOUT is a ship-it program for high-school students aged 13 to 18. Builders ma
 
 - Every accepted project must be open source.
 - Software projects use Hackatime for time tracking. Hardware projects use Lapse recordings and a bill of materials.
-- Each builder writes a journal entry for every eight hours of development.
+- The project journal is optional, as Pixl's is: entries are devlogs that can log hours, and a builder can ship with none.
 - Eligibility rests on a verified Hack Club Auth sign-in. LOADOUT does not ask for a birthday.
 
 ## How a ship works
 
-1. Build the project and write journal entries. Each entry takes quarter hours, from 0.25 to 12 hours. One entry is due for every 8 logged hours (`journal.ts`).
-2. Submit when the ship gate passes. The gate checks the public source address, at least one journal entry, a README of at least 100 words (`readme.ts`), and a recording for hardware. The bill-of-materials and Hackatime checks show as waiting and do not block a ship yet (`ship-gate.ts`).
-3. The team reviews the ship and accepts or rejects it, with a short written reason. The four quality dimensions (Originality, Technical Depth, Execution, Documentation) guide that reason. They produce no score.
+1. Build the project and, if you want, write journal entries. An entry's title and hours are optional; it can log 0 to 100 hours. An entry that logs time needs 100 characters of text per hour, and at least 100 (`journal.ts`).
+2. Submit when the ship gate passes. The gate checks the public source address, a README of at least 100 words (`readme.ts`), and a recording for hardware, which is linked on a journal entry. The bill-of-materials and Hackatime checks show as waiting and do not block a ship yet (`ship-gate.ts`).
+3. The team reviews the ship and accepts or rejects it, with a short written reason. The reviewer credits one total for the ship. A journal entry counts in full unless the reviewer lowers it (`review-rules.ts`). The four quality dimensions (Originality, Technical Depth, Execution, Documentation) guide that reason. They produce no score.
 4. Approved hours earn Ore and Track XP. Ore is shown as pending until the final decision confirms it.
 5. A repeat ship needs at least **5 new approved hours**. A resubmit after "needs changes" has no hour minimum (`review-rules.ts`).
 

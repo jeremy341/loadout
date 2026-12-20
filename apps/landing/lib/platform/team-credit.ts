@@ -34,14 +34,15 @@ export function allocateOre(totalOre: number, shares: readonly Share[], fallback
 export type CreditEntry = { authorId: string; keptMinutes: number; fresh: boolean };
 export type CreditJournal = { authorId: string; minutes: number; status: string; reviewAction: string | null; keptMinutes: number | null };
 
-// The same reading review-actions.ts forVerdict gives the verdict: an entry approved earlier keeps what it was credited (all of it
-// when it carries no decision), a decided entry keeps what its decision keeps, and an undecided entry counts for nobody.
+// The same reading review-actions.ts forVerdict gives the verdict: an entry with no decision keeps all of its minutes (as in Pixl,
+// where an entry is only touched to lower it), and a decided entry keeps what its decision keeps. Entries logging no time add nothing.
 export function creditEntries(journals: readonly CreditJournal[]): CreditEntry[] {
   const out: CreditEntry[] = [];
   for (const entry of journals) {
     const fresh = entry.status !== "approved";
+    if (!Number.isFinite(entry.minutes) || entry.minutes <= 0) continue;
     if (!entry.reviewAction) {
-      if (!fresh) out.push({ authorId: entry.authorId, keptMinutes: entry.minutes, fresh });
+      out.push({ authorId: entry.authorId, keptMinutes: entry.minutes, fresh });
       continue;
     }
     const decided = journalDecision({ minutes: entry.minutes }, entry.reviewAction as JournalActionKind, entry.keptMinutes ?? undefined);

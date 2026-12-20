@@ -1,14 +1,18 @@
 import { describe, expect, it } from "bun:test";
-import { checkJournalBody, checkJournalHours, checkJournalTitle, entriesOwed, formatHours, journalDue, journalOpen, lapseAdvice, wordCount } from "./journal";
+import { checkJournalBody, checkJournalHours, checkJournalText, checkJournalTitle, formatHours, journalOpen, journalTextNeeded, lapseAdvice, wordCount } from "./journal";
 
 describe("checkJournalTitle", () => {
   it("trims and collapses spaces", () => {
     const r = checkJournalTitle("  First   parser ");
     expect(r.ok && r.value).toBe("First parser");
   });
-  it("rejects empty and non-strings", () => {
-    expect(checkJournalTitle("   ").ok).toBe(false);
-    expect(checkJournalTitle(null).ok).toBe(false);
+  it("is optional, as in Pixl: empty and missing are an empty title", () => {
+    for (const v of ["", "   ", null, undefined]) {
+      const r = checkJournalTitle(v);
+      expect(r.ok && r.value).toBe("");
+    }
+  });
+  it("rejects non-strings", () => {
     expect(checkJournalTitle(4).ok).toBe(false);
   });
   it("allows 120 characters and no more", () => {
@@ -33,35 +37,46 @@ describe("checkJournalBody", () => {
 });
 
 describe("checkJournalHours", () => {
-  it("accepts quarter hour steps in range, as numbers or strings", () => {
-    for (const v of [0.25, 0.5, 1, 1.75, 7.25, 12, "2.5", " 3 "]) expect(checkJournalHours(v).ok).toBe(true);
-    const r = checkJournalHours("2.5");
-    expect(r.ok && r.value).toBe(2.5);
+  it("is optional, as in Pixl: empty and missing are 0 hours", () => {
+    for (const v of ["", "  ", null, undefined, 0, "0"]) {
+      const r = checkJournalHours(v);
+      expect(r.ok && r.value).toBe(0);
+    }
   });
-  it("rejects empty and non-numeric input", () => {
-    expect(checkJournalHours("").ok).toBe(false);
-    expect(checkJournalHours(null).ok).toBe(false);
-    expect(checkJournalHours(undefined).ok).toBe(false);
+  it("accepts 0 to 100 hours, as numbers or strings, kept to two decimals", () => {
+    for (const v of [0.25, 1.1, 2.51, 12.25, 40, 100, "2.5", " 3 "]) expect(checkJournalHours(v).ok).toBe(true);
+    const r = checkJournalHours("1.234");
+    expect(r.ok && r.value).toBe(1.23);
+  });
+  it("rejects non-numeric input, negative hours and more than 100", () => {
     expect(checkJournalHours("abc").ok).toBe(false);
     expect(checkJournalHours(Number.NaN).ok).toBe(false);
-  });
-  it("rejects below 0.25 and above 12", () => {
-    expect(checkJournalHours(0).ok).toBe(false);
-    expect(checkJournalHours(0.2).ok).toBe(false);
     expect(checkJournalHours(-1).ok).toBe(false);
-    expect(checkJournalHours(12.25).ok).toBe(false);
-    expect(checkJournalHours(13).ok).toBe(false);
-  });
-  it("rejects steps that are not quarter hours", () => {
-    expect(checkJournalHours(1.1).ok).toBe(false);
-    expect(checkJournalHours("0.3").ok).toBe(false);
-    expect(checkJournalHours(2.51).ok).toBe(false);
+    expect(checkJournalHours(100.01).ok).toBe(false);
   });
   it("rejects booleans and arrays instead of coercing them to hours", () => {
     expect(checkJournalHours(true).ok).toBe(false);
     expect(checkJournalHours(false).ok).toBe(false);
     expect(checkJournalHours([2.5]).ok).toBe(false);
     expect(checkJournalHours(["12"]).ok).toBe(false);
+  });
+});
+
+describe("checkJournalText", () => {
+  it("needs only a body when the entry logs no time", () => {
+    expect(journalTextNeeded(0)).toBe(0);
+    expect(checkJournalText("Sketched the case.", 0).ok).toBe(true);
+  });
+  it("needs 100 characters per logged hour, and at least 100, as Pixl does", () => {
+    expect(journalTextNeeded(0.25)).toBe(100);
+    expect(journalTextNeeded(4)).toBe(400);
+    expect(checkJournalText("x".repeat(99), 0.5).ok).toBe(false);
+    expect(checkJournalText("x".repeat(100), 0.5).ok).toBe(true);
+    expect(checkJournalText("x".repeat(399), 4).ok).toBe(false);
+  });
+  it("does not count image embeds as text", () => {
+    const body = "x".repeat(60) + "![shot](https://img.example.dev/" + "a".repeat(200) + ".png)";
+    expect(checkJournalText(body, 1).ok).toBe(false);
   });
 });
 
@@ -87,35 +102,6 @@ describe("lapseAdvice", () => {
     expect(advice).toContain("any one journal entry");
     expect(advice).not.toMatch(/[–—]|\s-\s/);
     expect(lapseAdvice(12, "Hardware")).toBe(advice);
-  });
-});
-
-describe("journalDue", () => {
-  it("is all the hours with no entries", () => expect(journalDue(5, 0)).toBe(5));
-  it("subtracts 8 hours per entry", () => {
-    expect(journalDue(20, 1)).toBe(12);
-    expect(journalDue(20, 2)).toBe(4);
-  });
-  it("is never negative", () => {
-    expect(journalDue(4, 3)).toBe(0);
-    expect(journalDue(-5, 0)).toBe(0);
-    expect(journalDue(Number.NaN, 0)).toBe(0);
-    expect(journalDue(10, -2)).toBe(10);
-  });
-  it("is zero exactly at the boundary", () => expect(journalDue(8, 1)).toBe(0));
-  it("treats a NaN entry count as no entries, not as a NaN result", () => {
-    expect(journalDue(10, Number.NaN)).toBe(10);
-    expect(entriesOwed(10, Number.NaN)).toBe(2);
-  });
-});
-
-describe("entriesOwed", () => {
-  it("rounds up to whole entries", () => {
-    expect(entriesOwed(0, 0)).toBe(0);
-    expect(entriesOwed(5, 0)).toBe(1);
-    expect(entriesOwed(20, 1)).toBe(2);
-    expect(entriesOwed(16, 2)).toBe(0);
-    expect(entriesOwed(16.25, 2)).toBe(1);
   });
 });
 

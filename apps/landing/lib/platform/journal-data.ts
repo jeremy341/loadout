@@ -1,9 +1,8 @@
 // Journal reads. Server only (uses the database). INTERNAL like listUsesForProject: the caller must have checked that the viewer
 // owns the project or is staff. Entries by a banned person are not returned.
 //   listJournal(projectId)  -> JournalRow[]   newest first
-//   journalStats(projectId) -> { entries, hours, due, owed }   the 8 hour rule applied to the project
+//   journalStats(projectId) -> { entries, hours }   entry count and logged hours (journals are optional, as in Pixl)
 import { db } from "./db";
-import { entriesOwed, journalDue } from "./journal";
 
 export type JournalRow = {
   id: string;
@@ -27,9 +26,9 @@ export async function listJournal(projectId: string): Promise<JournalRow[]> {
   });
 }
 
-export async function journalStats(projectId: string): Promise<{ entries: number; hours: number; due: number; owed: number }> {
+export async function journalStats(projectId: string): Promise<{ entries: number; hours: number }> {
   const agg = await db().journalEntry.aggregate({ where: { projectId, author: { bannedAt: null } }, _sum: { hours: true }, _count: { _all: true } });
   const hours = agg._sum.hours ?? 0;
   const entries = agg._count._all;
-  return { entries, hours, due: journalDue(hours, entries), owed: entriesOwed(hours, entries) };
+  return { entries, hours };
 }

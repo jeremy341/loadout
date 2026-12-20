@@ -54,6 +54,7 @@ import {
   correctionDelta,
   creditFor,
   journalDecision,
+  keptTotal,
   reviewPayoutFor,
   tenthsOfHour,
   turnedNineteenSinceShipping,
@@ -424,6 +425,18 @@ function verdictKindOf(raw: string): VerdictKind | null {
   return null;
 }
 
+// The desk's "Credited hours" box, as minutes. Empty: credit what the journals keep (null). The box shows hours to a tenth, so a
+// value at or above the journals' total rounded to a tenth is the whole claim, not a request for more.
+function creditedMinutesOf(raw: FormDataEntryValue | null, journalMinutes: number): { ok: true; value: number | null } | { ok: false; message: string } {
+  const value = text(raw).trim();
+  if (value === "") return { ok: true, value: null };
+  const hours = Number(value);
+  if (!Number.isFinite(hours) || hours < 0) return { ok: false, message: "Credited hours must be a number of 0 or more." };
+  const tenths = Math.round(hours * 10);
+  if (tenths >= tenthsOfHour(journalMinutes)) return { ok: true, value: null };
+  return { ok: true, value: Math.min(journalMinutes, tenths * 6) };
+}
+
 export async function reviewVerdict(_prev: FormState, formData: FormData): Promise<FormState> {
   const { viewer, actor } = await context();
   const ship = await shipFrom(formData);
@@ -439,12 +452,19 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
   const { stage, final, proposal, reroute } = plan.value;
   const reasonCode = reasonCodeOf(formData.get("reasonCode"));
   const journals = forVerdict(ship);
-  const effect = reroute ? null : verdictEffect(kind === "approve" ? { kind } : kind === "needs_changes" ? { kind, reason: note, reasonCode } : { kind, reason: note }, journals, { stage: stage === "first-pass" ? "first-pass" : "second-pass", priorApprovedMinutes: ship.approvedMinutes });
+  // The claim, as in Pixl's journals: the time approved before (whatever it was credited at), plus this cycle's entries, an untouched
+  // entry in full and a cut one at what the reviewer kept. claimNow is the same before any cut, for the deflation-reason rule.
+  const fresh = ship.journals.filter((entry) => entry.status !== "approved");
+  const freshKept = keptTotal(forVerdict({ ...ship, journals: fresh }));
+  const journalMinutes = ship.approvedMinutes + (freshKept.ok ? freshKept.value.kept : 0);
+  const claimNow = ship.approvedMinutes + fresh.reduce((sum, entry) => sum + Math.max(0, entry.minutes), 0);
+  // Pixl's "Credited hours" box: one total for the ship, at most the claim. Left at the claim (the box's default, to a tenth of an
+  // hour) it credits the claim exactly.
+  const credited = creditedMinutesOf(formData.get("approvedHours"), journalMinutes);
+  if (!credited.ok) return error(credited.message, "approvedHours");
+  const keptMinutes = credited.value ?? journalMinutes;
+  const effect = reroute ? null : verdictEffect(kind === "approve" ? { kind } : kind === "needs_changes" ? { kind, reason: note, reasonCode } : { kind, reason: note }, journals, { stage: stage === "first-pass" ? "first-pass" : "second-pass", priorApprovedMinutes: ship.approvedMinutes, creditedMinutes: keptMinutes });
   if (effect && !effect.ok) return error(effect.message);
-  const keptMinutes = journals.reduce((sum, entry) => {
-    const decided = entry.action ? journalDecision({ minutes: entry.minutes }, entry.action, entry.keptMinutes) : null;
-    return sum + (decided?.ok ? decided.value.keptMinutes : 0);
-  }, 0);
   const auditNoteRaw = text(formData.get("auditNote")).slice(0, 4000);
   if (kind === "approve") {
     const parsed = parseAuditNote(auditNoteRaw);
@@ -458,7 +478,7 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
     // justification by clearing a flag, or hide a deflation by rebuilding the note without its reason section.
     const checked = validateAuditSections(sections, {
       technicalFeatures: true,
-      deflationReason: keptMinutes < ship.claimedMinutes,
+      deflationReason: keptMinutes < claimNow,
       ageJustification: turnedNineteenSinceShipping(ship.owner.birthday, ship.firstShippedAt, now),
       notes: true,
     });
@@ -526,7 +546,8 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
             data: { status: "approved", approvedMinutes: keptMinutes, ...eraBase, reviewNote: note, reviewReason: null, isUpdate: false, assignedTo: null, reshippedAt: null, assignmentRemindedAt: null, proposedBanBy: null, proposedBanReason: null, ...reviewedAs },
           }),
         );
-        await tx.journalEntry.updateMany({ where: { projectId: ship.id, reviewAction: { not: null } }, data: { status: "approved" } });
+        // Every entry of this cycle is now approved: a cut one at what its decision kept, an untouched one in full (Pixl's journals).
+        await tx.journalEntry.updateMany({ where: { projectId: ship.id, status: { not: "approved" } }, data: { status: "approved" } });
         await releasePending(tx, ship, people, "Pending Ore released on final approval.", now);
         for (const pay of split.pays) {
           if (pay.ore > 0) await ledgerRow(tx, { personId: pay.personId, projectId: ship.id, amountOre: pay.ore, status: "confirmed", kind: "approved_hours", reason: `Approved: ${hoursText(pay.newMinutes)} new hours on ${ship.title}.`, now });

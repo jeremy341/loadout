@@ -358,8 +358,9 @@ export async function reviewProject(formData: FormData): Promise<void> {
   redirect(nextReviewHref(await nextReviewId(nextReviewArgs(access, by, projectId, finalStage ? "second_review" : "shipped"))));
 }
 
-// A real ship's verdict. The credited hours are not read from the form: they are what the per-journal decisions kept, which the
-// server adds up. The audit sections are the same ones Pixl asks for, and they are saved with the verdict.
+// A real ship's verdict. The credited hours work as Pixl's do: the form's "Hours to credit" is one total for the ship, at most the
+// claim (every journal entry in full unless the reviewer cut it in the Journals tab). The platform action checks it again. The audit
+// sections are the same ones Pixl asks for, and they are saved with the verdict.
 async function reviewReal(access: AdminAccess, projectId: number, verdict: string, note: string, formData: FormData): Promise<never> {
   // reviewProject already calls requireReviewAction. Check again here so this deciding path stays gated if it is ever called
   // directly: a verdict form posted without opening the page must not skip the guidelines acknowledgement.
@@ -376,6 +377,7 @@ async function reviewReal(access: AdminAccess, projectId: number, verdict: strin
   fd.set("verdict", verdict);
   fd.set("note", note);
   fd.set("reasonCode", String(formData.get("changeReason") ?? ""));
+  fd.set("approvedHours", String(formData.get("approvedHours") ?? ""));
   fd.set(
     "auditNote",
     buildAuditNote({

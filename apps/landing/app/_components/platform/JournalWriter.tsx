@@ -13,7 +13,7 @@ import { FormErrorSummary } from "@/components/ui/FormErrorSummary";
 import { InlineError } from "@/components/ui/InlineError";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Panel } from "@/components/ui/Panel";
-import { JOURNAL_BODY_MAX, JOURNAL_HOURS_MAX, JOURNAL_TITLE_MAX, formatHours, lapseAdvice } from "@/lib/platform/journal";
+import { JOURNAL_BODY_MAX, JOURNAL_HOURS_MAX, JOURNAL_TITLE_MAX, lapseAdvice } from "@/lib/platform/journal";
 import { addJournalEntry, updateJournalEntry, type JournalFormState } from "@/lib/platform/journal-actions";
 import {
   MAX_PHOTOS_PER_ENTRY,
@@ -23,11 +23,10 @@ import {
   photosNeeded,
   previewEntry,
   splitHours,
-  uncoveredHours,
 } from "@/lib/platform/journal-writer";
 import type { WriterData } from "@/lib/platform/journal-writer-data";
 import { mediaUrl } from "@/lib/platform/media-url";
-import { journalTextLength, journalTextNeeded } from "@/lib/platform/ship-gate";
+import { journalTextLength, journalTextNeeded } from "@/lib/platform/journal";
 import { JournalEntryCard } from "./JournalEntryCard";
 import { PfModal } from "./PfModal";
 import "./journal-writer.css";
@@ -42,7 +41,14 @@ const TOOLS = [
   { label: "Link", before: "[", after: "](https://)", fallback: "link text", line: false },
   { label: "List", before: "- ", after: "", fallback: "List item", line: true },
 ] as const;
-const MINUTE_STEPS = [0, 15, 30, 45];
+// Five minute steps. Hours are free-form as in Pixl (kept to two decimals), so an entry saved with another minute value keeps it
+// as an extra option instead of being rounded when it is edited.
+const MINUTE_STEPS = Array.from({ length: 12 }, (_, i) => i * 5);
+const minuteOptions = (current: string): number[] => {
+  const value = Number(current);
+  if (!Number.isInteger(value) || value < 0 || value > 59 || MINUTE_STEPS.includes(value)) return MINUTE_STEPS;
+  return [...MINUTE_STEPS, value].sort((a, b) => a - b);
+};
 
 // Enter in a single-line field should not send the whole entry. Saving is the button at the bottom.
 function blockEnter(event: KeyboardEvent<HTMLInputElement>) {
@@ -148,13 +154,12 @@ export function JournalWriter({ data, uploadsOn }: Readonly<{ data: WriterData; 
     hoursPart.trim() !== "" && (!Number.isFinite(hoursNumber) || hoursNumber < 0 || !Number.isInteger(hoursNumber))
       ? "Enter whole hours, 0 or more."
       : hours > JOURNAL_HOURS_MAX
-        ? `One entry covers up to ${JOURNAL_HOURS_MAX} hours. Split longer sessions.`
+        ? `One entry covers up to ${JOURNAL_HOURS_MAX} hours.`
         : null;
   const textLen = journalTextLength(body);
   const textNeed = journalTextNeeded(hours);
   const photoNeed = photosNeeded(hours);
   // The estimates only describe a value that can be saved, so a typo does not produce a made-up Ore figure.
-  const uncovered = hoursProblem ? 0 : uncoveredHours(data.otherHours, data.otherCount, hours);
   const ore = hoursProblem ? null : oreEstimateLine(hours, true);
   const charsMet = textLen >= textNeed;
   const photosMet = !uploadsOn || photos.length >= photoNeed;
@@ -282,7 +287,8 @@ export function JournalWriter({ data, uploadsOn }: Readonly<{ data: WriterData; 
           <Panel title="Journal entry guidelines" className="pf-jw-guide-panel" action={<Image className="pf-z-icon pf-z-ornament" src="/loadout/sprites/document.png" alt="" width={32} height={32} unoptimized />}>
             <ul className="pf-jw-guide">
               <li>Include your thoughts, failures and dead ends, not just the final steps.</li>
-              <li>Write 100 characters for every hour you log, and at least 100. Images do not count.</li>
+              <li>A journal is optional. Write an entry whenever you want to show your progress.</li>
+              <li>If an entry logs time, write 100 characters for every hour, and at least 100. Images do not count.</li>
               <li>{uploadsOn ? "Add one photo for every 4 hours, and at least one." : "Photos are not required yet, because uploads are off on this site."}</li>
             </ul>
           </Panel>
@@ -302,14 +308,14 @@ export function JournalWriter({ data, uploadsOn }: Readonly<{ data: WriterData; 
                   </p>
                 ) : null}
 
-                <Field id={ids.title} label="Title" error={err("title")}>
+                <Field id={ids.title} label="Title (optional)" error={err("title")}>
                   <Input name="title" type="text" maxLength={JOURNAL_TITLE_MAX} placeholder="What did you work on?" value={title} onChange={(event) => setTitle(event.target.value)} onKeyDown={blockEnter} />
                 </Field>
 
                 <div className="pf-field pf-jw-time-field">
-                  <span className="pf-jw-label" id={`${ids.hours}-label`}>Time spent this session</span>
+                  <span className="pf-jw-label" id={`${ids.hours}-label`}>Time spent this session (optional)</span>
                   <p className="pf-hint pf-jw-cap" id={ids.hoursHint}>
-                    Hours and minutes, in quarter hours. Up to {JOURNAL_HOURS_MAX} hours in one entry. A reviewer approves them later.
+                    Leave it at 0 for an entry that logs no time. Up to {JOURNAL_HOURS_MAX} hours in one entry. A reviewer approves them later.
                   </p>
                   <div className="pf-jw-time" role="group" aria-labelledby={`${ids.hours}-label`}>
                     <span className="pf-jw-unit">
@@ -334,7 +340,7 @@ export function JournalWriter({ data, uploadsOn }: Readonly<{ data: WriterData; 
                     </span>
                     <span className="pf-jw-unit">
                       <Select id={ids.minutes} name="minutesPart" value={minutesPart} onChange={(event) => setMinutesPart(event.target.value)} aria-label="Minutes">
-                        {MINUTE_STEPS.map((minute) => (
+                        {minuteOptions(minutesPart).map((minute) => (
                           <option key={minute} value={minute}>
                             {minute}
                           </option>
@@ -344,11 +350,6 @@ export function JournalWriter({ data, uploadsOn }: Readonly<{ data: WriterData; 
                     </span>
                   </div>
                   {advice && !hoursProblem ? <p className="pf-jw-note pf-jw-note-hot" id={ids.advice} role="status">{advice}</p> : null}
-                  {uncovered > 0 ? (
-                    <p className="pf-jw-note" data-testid="uncovered-note">
-                      After this entry, {formatHours(uncovered)} of your work are still not covered by an entry. One entry covers up to 8 hours.
-                    </p>
-                  ) : null}
                   {ore ? (
                     <p className="pf-jw-note pf-jw-ore" data-testid="ore-line">
                       <Image className="pf-ore-icon" src="/loadout/sprites/ore.png" alt="" width={32} height={32} unoptimized />
@@ -417,7 +418,7 @@ export function JournalWriter({ data, uploadsOn }: Readonly<{ data: WriterData; 
                   </div>
                 </Field>
                 <p className="pf-jw-count" data-testid="chars-count" data-met={charsMet}>
-                  {textLen} of {textNeed} characters needed
+                  {textNeed > 0 ? `${textLen} of ${textNeed} characters needed` : `${textLen} characters. No minimum, because this entry logs no time.`}
                   <span className="pf-jw-count-max"> · {body.length} of {JOURNAL_BODY_MAX} allowed</span>
                 </p>
               </div>

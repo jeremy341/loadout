@@ -17,7 +17,7 @@ import { revalidatePath } from "next/cache";
 import type { FormState } from "./actions";
 import { db } from "./db";
 import { admissionRefusal } from "./eligibility-gate";
-import { checkJournalBody, checkJournalHours, checkJournalTitle, journalOpen } from "./journal";
+import { checkJournalBody, checkJournalHours, checkJournalText, checkJournalTitle, journalOpen } from "./journal";
 import { checkPhotoAlt, MAX_PHOTOS_PER_ENTRY } from "./journal-writer";
 import { lockProjectJournal } from "./journal-lock";
 import { checkLapseUrl, validateLapseUrl } from "./lapse";
@@ -189,6 +189,8 @@ export async function addJournalEntry(_prev: JournalFormState, formData: FormDat
   if (!body.ok) return error(body.message, "body");
   const hours = checkJournalHours(formData.get("hours"));
   if (!hours.ok) return error(hours.message, "hours");
+  const written = checkJournalText(body.value, hours.value);
+  if (!written.ok) return error(written.message, "body");
   const photos = parsePhotos(formData.get("photos"));
   if (!photos.ok) return error(photos.message, photos.field);
   const lapse = checkLapseUrl(formData.get("lapseUrl"));
@@ -217,7 +219,7 @@ export async function addJournalEntry(_prev: JournalFormState, formData: FormDat
   refresh(created.projectId);
   return {
     status: "saved",
-    message: "Entry added. Its hours count once a reviewer approves them.",
+    message: "Entry added. Any hours it logs count once a reviewer approves them.",
     href: `/dashboard/projects/${created.projectId}`,
     entryId: created.entryId,
     lapseVerified: verifiedLapseLink(lapse.value),
@@ -235,6 +237,8 @@ export async function updateJournalEntry(_prev: JournalFormState, formData: Form
   if (!body.ok) return error(body.message, "body");
   const hours = checkJournalHours(formData.get("hours"));
   if (!hours.ok) return error(hours.message, "hours");
+  const written = checkJournalText(body.value, hours.value);
+  if (!written.ok) return error(written.message, "body");
   const photos = parsePhotos(formData.get("photos"));
   if (!photos.ok) return error(photos.message, photos.field);
   const lapse = checkLapseUrl(formData.get("lapseUrl"));

@@ -44,7 +44,7 @@ export async function pendingPhotos(projectId: string): Promise<MediaPhoto[]> {
   });
 }
 
-type ShipJournalSource = { id: string; hours: number; body: string; createdAt: Date; keptMinutes?: number | null; lapseUrl?: string | null };
+type ShipJournalSource = { id: string; hours: number; body: string; createdAt: Date; keptMinutes?: number | null; lapseUrl?: string | null; status?: string };
 
 export function toShipJournal(entry: ShipJournalSource, photoCount: number): ShipJournal {
   return {
@@ -54,6 +54,7 @@ export function toShipJournal(entry: ShipJournalSource, photoCount: number): Shi
     photos: photoCount,
     photoRule: photoRuleApplies(entry.createdAt),
     keptMinutes: entry.keptMinutes,
+    approved: entry.status === "approved",
   };
 }
 

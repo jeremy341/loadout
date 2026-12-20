@@ -1,14 +1,15 @@
-// Journal rules (plans/ROADMAP.md). Pure: no database. A journal entry holds self-reported hours.
-// Those hours are "logged", not approved: only a reviewer approves hours, and only approved hours earn Ore or levels.
+// Journal rules, the way Pixl's journals work (Pixl apps/server/src/routes/journalRules.ts and projects.ts). Pure: no database.
+// A journal entry is an optional devlog: a builder may ship with no entries at all. An entry holds self-reported hours, and those
+// hours are "logged", not approved: only a reviewer approves hours, and only approved hours earn Ore or levels.
 
 import { isLocked } from "./ship";
+import { visibleTextLength } from "./text-evidence";
 
 export const JOURNAL_TITLE_MAX = 120;
 export const JOURNAL_BODY_MAX = 5000;
-export const JOURNAL_HOURS_MIN = 0.25;
-export const JOURNAL_HOURS_MAX = 12;
-// One journal entry is due for every 8 hours logged.
-export const JOURNAL_HOURS_PER_ENTRY = 8;
+// Hours are optional. 0 is a plain devlog entry; Pixl caps one entry at 100 hours and keeps two decimals.
+export const JOURNAL_HOURS_MIN = 0;
+export const JOURNAL_HOURS_MAX = 100;
 // Over this many hours in a Hardware entry, show the project-level Lapse reminder.
 export const LAPSE_ADVICE_OVER = 7;
 export type Checked<T> = { ok: true; value: T } | { ok: false; message: string };
@@ -18,9 +19,10 @@ export function journalOpen(projectStatus: string): boolean {
   return !isLocked(projectStatus);
 }
 
+// The title is optional, as in Pixl. An empty title is saved as an empty string.
 export function checkJournalTitle(raw: unknown): Checked<string> {
+  if (raw !== null && raw !== undefined && typeof raw !== "string") return { ok: false, message: "The title must be text." };
   const title = typeof raw === "string" ? raw.replace(/\s+/g, " ").trim() : "";
-  if (title.length === 0) return { ok: false, message: "Give the entry a title." };
   if (title.length > JOURNAL_TITLE_MAX) return { ok: false, message: `Keep the title under ${JOURNAL_TITLE_MAX} characters.` };
   return { ok: true, value: title };
 }
@@ -37,39 +39,48 @@ export function checkJournalBody(raw: unknown): Checked<string> {
   return { ok: true, value: body };
 }
 
-// Hours in quarter hour steps from 0.25 to 12. Accepts a number or a numeric string.
+// Hours are optional: an empty field is 0. Otherwise 0 to 100, kept to two decimals (Pixl: Math.round(hours * 100) / 100).
+// Accepts a number or a numeric string.
 export function checkJournalHours(raw: unknown): Checked<number> {
+  if (raw === null || raw === undefined) return { ok: true, value: 0 };
   // Only numbers and numeric strings are valid input. Without this guard, Number() coerces booleans (true -> 1) and
   // single-item arrays ([2.5] -> 2.5) into plausible-looking hours, which must never be accepted as a logged time.
   if (typeof raw !== "string" && typeof raw !== "number") return { ok: false, message: "Hours must be a number." };
   const text = typeof raw === "string" ? raw.trim() : raw;
-  if (text === "" || text === null || text === undefined) return { ok: false, message: "Enter the hours you worked." };
+  if (text === "") return { ok: true, value: 0 };
   const hours = typeof text === "number" ? text : Number(text);
   if (!Number.isFinite(hours)) return { ok: false, message: "Hours must be a number." };
-  if (hours < JOURNAL_HOURS_MIN) return { ok: false, message: "Log at least a quarter of an hour." };
-  if (hours > JOURNAL_HOURS_MAX) return { ok: false, message: `One entry covers up to ${JOURNAL_HOURS_MAX} hours. Split longer sessions.` };
-  if (Math.abs(hours * 4 - Math.round(hours * 4)) > 1e-9) return { ok: false, message: "Use quarter hour steps, such as 1.25 or 2.5." };
-  return { ok: true, value: Math.round(hours * 4) / 4 };
+  if (hours < JOURNAL_HOURS_MIN) return { ok: false, message: "Hours can't be below zero." };
+  if (hours > JOURNAL_HOURS_MAX) return { ok: false, message: `One entry covers up to ${JOURNAL_HOURS_MAX} hours.` };
+  return { ok: true, value: Math.round(hours * 100) / 100 };
+}
+
+// Journal image markdown is evidence, not writing (Pixl journalRules.ts): it does not count toward the text rule.
+// Invisible characters and emoji are not writing either, so they cannot pad an entry up to the required length.
+export function journalTextLength(body: string): number {
+  return visibleTextLength(body);
+}
+
+// Text an entry needs: none beyond a written body when it logs no time; otherwise 100 characters of text per logged hour,
+// never fewer than 100 (Pixl: if hours > 0, max(100, round(hours * 100))).
+export function journalTextNeeded(hours: number): number {
+  if (!Number.isFinite(hours) || hours <= 0) return 0;
+  return Math.max(100, Math.round(hours * 100));
+}
+
+// The text rule, checked when the entry is saved (Pixl refuses a short entry at write time with "journal_too_short").
+export function checkJournalText(body: string, hours: number): Checked<string> {
+  const need = journalTextNeeded(hours);
+  if (journalTextLength(body) < need) {
+    return { ok: false, message: `An entry that logs ${formatHours(hours)} needs at least ${need} characters of text. Images don't count as text.` };
+  }
+  return { ok: true, value: body };
 }
 
 // Advice shown under the hours field. A long Hardware entry reminds the builder of the project-level recording rule.
 export function lapseAdvice(hours: number, track: string): string | null {
   if (track !== "Hardware" || !Number.isFinite(hours) || hours <= LAPSE_ADVICE_OVER) return null;
   return "A Hardware project needs at least one Lapse recording before shipping. Link it to any one journal entry.";
-}
-
-// Hours not yet covered by journal entries: each entry covers 8 hours. journalDue(20, 1) is 12. Never negative.
-export function journalDue(totalLoggedHours: number, entryCount: number): number {
-  const total = Number.isFinite(totalLoggedHours) ? Math.max(0, totalLoggedHours) : 0;
-  // A NaN count must not poison the subtraction; treat it as no entries so the hours stay due (never return NaN).
-  const count = Number.isNaN(entryCount) ? 0 : entryCount;
-  const covered = Math.max(0, Math.trunc(count)) * JOURNAL_HOURS_PER_ENTRY;
-  return Math.max(0, total - covered);
-}
-
-// How many more journal entries the logged hours call for. 0 when the journal is up to date.
-export function entriesOwed(totalLoggedHours: number, entryCount: number): number {
-  return Math.max(0, Math.ceil(journalDue(totalLoggedHours, entryCount) / JOURNAL_HOURS_PER_ENTRY - 1e-9)) || 0;
 }
 
 export function formatHours(hours: number): string {

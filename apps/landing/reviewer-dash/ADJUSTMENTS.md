@@ -421,3 +421,11 @@ Brief: `.ulpi/design/platform-shell.md` (the audit checklist from the former ui-
 ## Black and white staff area (14 Dec 2026)
 
 Brief: `.ulpi/design/staff-monochrome.md`. `app/_ui/admin.css`, `app/_ui/tokens.css` (new), `app/reviewer-root.css`, `app/_ui/rail.css` and `app/_ui/review-form.css` no longer track Pixl: the staff area is strict black and white, and `copy-from-pixl.mjs` no longer copies `admin.css` or `themes.css`. `themes.css` (the editor themes) is deleted, and so are the accent picker and the `data-accent` rules. The class names (`hc-*`, `rv-*`, `rf-*`) and token names are unchanged, so the components and pages still work.
+
+## Pixl-style journals (20 Dec 2026)
+
+Brief: `.ulpi/design/pixl-style-journals.md`. Owner decision: journals are secondary and work as Pixl's do.
+
+- Real ships: the verdict form's "Hours to credit" is now read (it was ignored). It is one total for the ship, at most the claim, and the claim is the time approved before plus this cycle's entries, an untouched entry in full and a cut one at what the reviewer kept (`lib/platform/review-actions.ts` `creditedMinutesOf`, `lib/platform/review-rules.ts` `creditedTotal`). A per-entry decision in the Journals tab is only needed to lower one entry; the verdict no longer asks every entry for a decision. On the final approval every entry of the cycle becomes approved.
+- Sample ships already followed Pixl here (the form's hours and `store.journalApprovals`), so their path is unchanged.
+- Words: the "Journals are due every 8 hours" lines in `ReviewForm.tsx` and `guidelinesContent.tsx` now say journals are optional and an untouched entry counts in full. `JOURNAL_HOURS` and `journalsExpected` were removed from `lib/platform/review.ts`.

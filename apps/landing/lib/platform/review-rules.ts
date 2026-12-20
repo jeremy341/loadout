@@ -107,13 +107,20 @@ function empty(claimedMinutes: number, state: StateChange, claimable: boolean, u
   return { minutes: 0, hours: 0, ore: 0, trackXp: 0, oreStatus: null, claimable, state, unlocksTrack, reduced: false, claimedMinutes };
 }
 
-// Every journal's decision, resolved to kept minutes. Fails while an entry has no action or is waiting on a clarification.
+// Every journal's decision, resolved to kept minutes. Journals work as Pixl's do: an entry the reviewer did not touch counts in
+// full (Pixl: approved_hours null means "use the builder's own hours"), so a decision is only needed to lower one. An entry that
+// logs no time adds nothing. It fails only while an entry is waiting on a clarification.
 export function keptTotal(journals: readonly JournalForVerdict[]): Checked<{ claimed: number; kept: number; allFull: boolean }> {
   let claimed = 0;
   let kept = 0;
   let allFull = true;
   for (const journal of journals) {
-    if (!journal.action) return { ok: false, message: "Every journal entry needs a decision before a verdict." };
+    if (!Number.isInteger(journal.minutes) || journal.minutes <= 0) continue;
+    if (!journal.action) {
+      claimed += journal.minutes;
+      kept += journal.minutes;
+      continue;
+    }
     const decision = journalDecision(journal, journal.action, journal.keptMinutes);
     if (!decision.ok) return decision;
     if (!decision.value.resolved) return { ok: false, message: "An entry is waiting on a clarification. Resolve it before a verdict." };
@@ -131,45 +138,54 @@ function claimedOf(journals: readonly JournalForVerdict[]): number {
 // What a verdict does at a stage. While the ship is held no verdict can be given.
 // - approve, first pass: every first-pass approval parks for Robert's fraud score before the second pass (PARKED_STATUS). The
 //   recommended hours are checked and the Ore stays pending. Nothing is confirmed.
-// - approve, second pass: credits exactly what the journal decisions kept and confirms the Ore.
+// - approve, second pass: credits the ship's hours and confirms the Ore.
 // - needs_changes: credits nothing, needs a written reason, goes back to the builder at either stage.
 // - banned, first pass: only a proposal (state proposed-ban). Second pass: the ban itself, which only an owner may give (use
 //   canConfirmBan for who).
 //
-// An update ship (a project approved before: `priorApprovedMinutes` above zero) is approved only for NEW kept minutes. The kept
-// total counts the already-approved entries too, so the check is kept minus what was approved before, and it must reach
+// The hours credited work as in Pixl: the reviewer gives one total for the ship (`creditedMinutes`, Pixl's "Credited hours"),
+// at most what the journals keep after any per-entry cut. With no total given, the journals' kept minutes are credited.
+//
+// An update ship (a project approved before: `priorApprovedMinutes` above zero) is approved only for NEW credited minutes. The
+// credited total counts the already-approved time too, so the check is the total minus what was approved before, and it must reach
 // UPDATE_MIN_MINUTES (5 hours, the same minimum the ship gate asks of the builder). Otherwise the approval is refused and
 // the reviewer is pointed to "needs changes", so an approval never pays nothing.
-export function verdictEffect(verdict: Verdict, journals: readonly JournalForVerdict[], opts: { stage: ReviewStage; held?: boolean; priorApprovedMinutes?: number }): Checked<VerdictEffect> {
+export function verdictEffect(
+  verdict: Verdict,
+  journals: readonly JournalForVerdict[],
+  opts: { stage: ReviewStage; held?: boolean; priorApprovedMinutes?: number; creditedMinutes?: number | null },
+): Checked<VerdictEffect> {
   if (opts.held) return { ok: false, message: "This ship is on hold. Release the hold before giving a verdict." };
   const claimedMinutes = claimedOf(journals);
   switch (verdict.kind) {
     case "approve": {
-      if (journals.length === 0) return { ok: false, message: "There are no journal entries to approve." };
       const total = keptTotal(journals);
       if (!total.ok) return total;
       const { kept, allFull } = total.value;
-      if (kept <= 0) return { ok: false, message: "No time was kept. Ask for changes instead of approving." };
+      const credited = creditedTotal(kept, opts.creditedMinutes);
+      if (!credited.ok) return credited;
+      const minutes = credited.value;
+      if (minutes <= 0) return { ok: false, message: "There are no hours to approve. Ask for changes instead of approving." };
       const prior = wholeMinutes(opts.priorApprovedMinutes ?? 0);
       if (prior > 0) {
-        const added = updateMinimumMet({ priorApprovedMinutes: prior, totalMinutes: kept });
+        const added = updateMinimumMet({ priorApprovedMinutes: prior, totalMinutes: minutes });
         if (!added.met) {
-          return { ok: false, message: `This is an update to an approved project, and it needs at least ${UPDATE_MIN_HOURS} new approved hours. These decisions keep ${added.newMinutes} new minutes. Choose "needs changes" instead of approving.` };
+          return { ok: false, message: `This is an update to an approved project, and it needs at least ${UPDATE_MIN_HOURS} new approved hours. These hours add ${added.newMinutes} new minutes. Choose "needs changes" instead of approving.` };
         }
       }
       const second = opts.stage === "second-pass";
       return {
         ok: true,
         value: {
-          minutes: second ? kept : 0,
-          hours: second ? tenthsOfHour(kept) / 10 : 0,
-          ore: second ? creditFor({ approvedMinutes: kept }) : 0,
-          trackXp: second ? trackXpFor(kept) : 0,
+          minutes: second ? minutes : 0,
+          hours: second ? tenthsOfHour(minutes) / 10 : 0,
+          ore: second ? creditFor({ approvedMinutes: minutes }) : 0,
+          trackXp: second ? trackXpFor(minutes) : 0,
           oreStatus: second ? "confirmed" : "pending",
           claimable: true,
           state: second ? "approved" : PARKED_STATUS,
           unlocksTrack: false,
-          reduced: !allFull,
+          reduced: !allFull || minutes < kept,
           claimedMinutes,
         },
       };
@@ -185,6 +201,18 @@ export function verdictEffect(verdict: Verdict, journals: readonly JournalForVer
     default:
       return { ok: false, message: "That verdict is not known." };
   }
+}
+
+// The ship's credited minutes (Pixl's "Credited hours" box): a whole number from 0 up to what the journals keep. Absent (null or
+// undefined) means "credit what the journals keep". A value above the kept minutes is refused rather than cut, so a reviewer never
+// approves more than they meant to; the desk caps its box at the claim already.
+export function creditedTotal(keptMinutes: number, creditedMinutes?: number | null): Checked<number> {
+  const kept = wholeMinutes(keptMinutes);
+  if (creditedMinutes === null || creditedMinutes === undefined) return { ok: true, value: kept };
+  if (!Number.isFinite(creditedMinutes) || creditedMinutes < 0) return { ok: false, message: "Credited hours must be a number of 0 or more." };
+  const minutes = Math.round(creditedMinutes);
+  if (minutes > kept) return { ok: false, message: `Credited hours can't be more than the ${tenthsOfHour(kept) / 10} hours the journals claim.` };
+  return { ok: true, value: minutes };
 }
 
 // Review timers (seconds on the repo, on the demo, in total) arrive from the browser, so they are not trusted. A whole number from

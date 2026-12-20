@@ -1,16 +1,15 @@
 // Rules for the journal writer page (/dashboard/projects/[id]/journal/new and .../[entryId]/edit). Pure: no database, no framework.
 //
 // API:
-//   photosNeeded(hours)            -> photos an entry should carry: max(1, ceil(hours / 4)), hours capped at 12 (so 1 to 3)
+//   photosNeeded(hours)            -> photos an entry should carry: max(1, ceil(hours / 4)), at most MAX_PHOTOS_PER_ENTRY
 //   MAX_PHOTOS_PER_ENTRY           the most photos one entry can hold
-//   splitHours(hours) / joinHours(h, m)   hours <-> whole hours and minutes (quarter hour steps)
+//   splitHours(hours) / joinHours(h, m)   hours <-> whole hours and minutes
 //   oreEstimate(hours)             -> Ore the entry would earn once approved (10 Ore per approved hour, rounded like the ledger)
 //   oreEstimateLine(hours, owner)  -> "About 25 Ore once approved." for the owner, null for anyone else or for no hours
-//   uncoveredHours(others, hours)  -> hours not yet covered by an entry once this one counts
 //   checkPhotoAlt(raw)             -> alt text rule: required, 200 characters at most
 //   previewEntry(input)            -> the model both the Preview and the public timeline draw an entry from
 //   draftKey(projectId, entryId)   -> the sessionStorage key for the unsent text
-import { formatHours, JOURNAL_HOURS_MAX, journalDue, type Checked } from "./journal";
+import { formatHours, JOURNAL_HOURS_MAX, type Checked } from "./journal";
 import { hoursToOre } from "./ledger";
 
 // Lapse URL validation lives in lapse.ts, outside this client-safe writer module.
@@ -19,9 +18,11 @@ export const PHOTO_HOURS_PER_IMAGE = 4;
 export const MAX_PHOTOS_PER_ENTRY = 6;
 export const PHOTO_ALT_MAX = 200;
 
+// Pixl asks one image for every 4 hours an entry logs, and at least one (journalImagesNeeded). LOADOUT's uploads hold at most
+// MAX_PHOTOS_PER_ENTRY photos on one entry, so the rule stops there: a longer entry never asks for more photos than it can hold.
 export function photosNeeded(hours: number): number {
   const capped = Math.min(Number.isFinite(hours) ? Math.max(0, hours) : 0, JOURNAL_HOURS_MAX);
-  return Math.max(1, Math.ceil(capped / PHOTO_HOURS_PER_IMAGE - 1e-9));
+  return Math.min(MAX_PHOTOS_PER_ENTRY, Math.max(1, Math.ceil(capped / PHOTO_HOURS_PER_IMAGE - 1e-9)));
 }
 
 export function splitHours(hours: number): { hours: number; minutes: number } {
@@ -43,11 +44,6 @@ export function oreEstimate(hours: number): number {
 export function oreEstimateLine(hours: number, isOwner: boolean): string | null {
   if (!isOwner || !Number.isFinite(hours) || hours <= 0) return null;
   return `About ${oreEstimate(hours)} Ore once approved.`;
-}
-
-// otherHours and otherCount are the project's other entries; this entry is added to both.
-export function uncoveredHours(otherHours: number, otherCount: number, hours: number): number {
-  return journalDue(otherHours + (Number.isFinite(hours) ? Math.max(0, hours) : 0), otherCount + 1);
 }
 
 export function checkPhotoAlt(raw: unknown): Checked<string> {

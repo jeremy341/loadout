@@ -152,10 +152,7 @@ test.describe("the review desk against the database", () => {
       const shipUrl = first.page.url();
       await startReviewing(first.page);
 
-      // A verdict is refused until every entry has a decision.
-      await writeVerdict(first.page, { note: "Looks like real work and the journal matches the repo.", features: "A log parser with header, body and summary handling and tests.", notes: "Originality fine. Depth fine. Execution fine. Documentation fine.", button: /^Approve$/ });
-      await expect(first.page.getByText("Every journal entry needs a decision before a verdict.")).toBeVisible({ timeout: 30000 });
-      await decideEntry(first.page, "2");
+      // Journals work as Pixl's do: the untouched entry counts in full, so the approval needs no per-entry decision.
       await first.page.screenshot({ path: `${SHOTS}/reviewer-desk-verdict.png`, fullPage: true });
       await writeVerdict(first.page, { note: "Looks like real work and the journal matches the repo.", features: "A log parser with header, body and summary handling and tests.", notes: "Originality fine. Depth fine. Execution fine. Documentation fine.", button: /^Approve$/ });
       // The desk moves on to the next ship in the queue (or the queue itself).

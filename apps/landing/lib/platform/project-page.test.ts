@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { dueHint, visitorNotice } from "./project-page";
+import { visitorNotice } from "./project-page";
 import { stageView } from "./project-stage";
 
 describe("stageView", () => {
@@ -33,18 +33,6 @@ describe("stageView", () => {
   });
   test("an unknown status reads as a draft", () => {
     expect(stageView("weird").steps[0].state).toBe("active");
-  });
-});
-
-describe("dueHint", () => {
-  test("null when up to date", () => expect(dueHint(0, 0)).toBeNull());
-  test("plural and singular", () => {
-    expect(dueHint(12, 2)).toBe("12 hours not covered by a journal yet: about 2 entries.");
-    expect(dueHint(1, 1)).toBe("1 hour not covered by a journal yet: about 1 entry.");
-  });
-  test("pluralises the rounded number it actually displays", () => {
-    expect(dueHint(0.999, 1)).toBe("1 hour not covered by a journal yet: about 1 entry.");
-    expect(dueHint(1.004, 1)).toBe("1 hour not covered by a journal yet: about 1 entry.");
   });
 });
 

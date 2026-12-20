@@ -51,7 +51,7 @@ const SHIP_FIELDS = {
   approvedMinutes: true,
   firstShippedAt: true,
 } as const;
-const JOURNAL_FIELDS = { id: true, hours: true, body: true, createdAt: true, keptMinutes: true, lapseUrl: true } as const;
+const JOURNAL_FIELDS = { id: true, hours: true, body: true, createdAt: true, keptMinutes: true, lapseUrl: true, status: true } as const;
 
 // Photos saved on each entry, counted in the same transaction as the journal they belong to.
 async function photoCounts(tx: Prisma.TransactionClient, entryIds: string[]): Promise<Map<string, number>> {

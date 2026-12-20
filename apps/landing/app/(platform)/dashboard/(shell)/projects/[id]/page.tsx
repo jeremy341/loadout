@@ -38,7 +38,6 @@ import { listUsersOfTool, listUsesForProject, usedByCounts } from "@/lib/platfor
 import { normalizeStatus } from "@/lib/platform/profile";
 import { discountForHours, formatDiscount, hoursToNextLevel, LEVEL_CAP, levelForHours, projectHours } from "@/lib/platform/progress";
 import { trackProgressForPerson } from "@/lib/platform/progress-data";
-import { dueHint } from "@/lib/platform/project-page";
 import { listCollaborators } from "@/lib/platform/collaborators-data";
 import { parseProjectTab, projectTabHref, shipChecksLeft, shipChecksLine, type ProjectTabKey } from "@/lib/platform/project-tabs";
 import { MAX_PINNED } from "@/lib/platform/profile";
@@ -87,7 +86,6 @@ export default async function ProjectPage({
   const collaborators = await listCollaborators(project.id, viewer.id);
   const uploadsOn = uploadsEnabled();
   // The 8 hour rule is a warning while the builder works and a blocker only at submit (checkShip).
-  const due = open ? dueHint(stats.due, stats.owed) : null;
   const ship = checkShip(project, await shipJournals(entries), new Date(), {
     uploadsOn,
     eligibilityRefusal: await eligibilityRefusal(viewer),
@@ -154,7 +152,7 @@ export default async function ProjectPage({
       panel: (
         <section className="pf-wb-journal" aria-labelledby="pf-wb-journal-title">
           <h2 id="pf-wb-journal-title" className="pf-z-heading">Journal entries</h2>
-          <ProjectJournal projectId={project.id} entries={entries} photos={photos} totalHours={stats.hours} open={open} dueHint={due} handle={project.owner.handle} startedAt={project.createdAt} />
+          <ProjectJournal projectId={project.id} entries={entries} photos={photos} totalHours={stats.hours} open={open} handle={project.owner.handle} startedAt={project.createdAt} />
           {shipLine ? (
             <p className="pf-column-ship-left" data-testid="ship-left">
               {shipLine} <ProjectTabLink tab="ship" href={projectTabHref(base, "ship")}>See the Ship tab</ProjectTabLink>

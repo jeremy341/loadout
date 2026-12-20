@@ -9,14 +9,13 @@
 //   needsChangeNote(project)                     true when the ship must carry a change note
 //   journalTextLength(body), journalTextNeeded(hours), DESCRIPTION_MIN
 //
-// Order: status, description, track, source, demo (optional), journal, journal text, 8 hour rule, update minimum (updates only), images (a blocker when uploads are on, else waiting), README,
+// Order: status, description, track, source, demo (optional), journal text (only when an entry is too short), update minimum (updates only), images (a blocker when uploads are on, else waiting), README,
 // eligibility, attestation, change note. Hardware needs one valid Lapse URL; Hackatime and the bill of materials still wait.
-import { entriesOwed, formatHours, journalDue } from "./journal";
+import { formatHours, journalTextLength, journalTextNeeded } from "./journal";
 import { photosNeeded } from "./journal-writer";
 import { checkLinkUrl } from "./profile";
 import { TRACKS } from "./progress";
 import { checkReadme, MIN_README_WORDS, type ReadmeGate } from "./readme";
-import { visibleTextLength } from "./text-evidence";
 import { checkChangeNote, UPDATE_MIN_HOURS, updateMinimumMet } from "./review-rules";
 import { canonicalStatus, isLocked } from "./ship";
 import { LAPSE_HOSTS, validateLapseUrl } from "./lapse";
@@ -44,6 +43,8 @@ export type ShipJournal = {
   // Minutes a reviewer decided to keep for an already-reviewed entry. Unreviewed entries leave this undefined and still count
   // their claimed hours, which is what the builder can see and edit.
   keptMinutes?: number | null;
+  // Approved in an earlier review, so its time is already in the project's approved total.
+  approved?: boolean;
 };
 export type ShipContext = {
   // The plain refusal from eligibilityRefusal, or null when the builder is eligible. An omitted value fails closed: a caller
@@ -69,9 +70,7 @@ export const SHIP_CODES = [
   "source_required",
   "source_invalid",
   "demo_invalid",
-  "journal_required",
   "journal_too_short",
-  "journal_due",
   "update_minimum",
   "images_waiting",
   "journal_images",
@@ -95,15 +94,8 @@ export type ShipItemState = "pass" | "fail" | "waiting";
 export type ShipItem = { code: ShipCode; label: string; state: ShipItemState; message: string };
 export type ShipCheck = { ok: boolean; blockers: ShipBlocker[]; items: ShipItem[]; readme: ReadmeGate };
 
-// Journal image markdown is evidence, not writing (Pixl journalRules.ts): it does not count toward the text rule.
-// Invisible characters and emoji are not writing either, so they cannot pad an entry up to the required length.
-export function journalTextLength(body: string): number {
-  return visibleTextLength(body);
-}
-// 100 characters of text per logged hour, never fewer than 100 (Pixl: max(100, round(hours * 100))).
-export function journalTextNeeded(hours: number): number {
-  return Math.max(100, Math.round((Number.isFinite(hours) ? hours : 0) * 100));
-}
+// The journal text rule lives in journal.ts (checked when an entry is saved). It is exported here too for older callers.
+export { journalTextLength, journalTextNeeded };
 
 // A note is needed when the ship follows a "needs changes", is an update of an approved project, or repeats an earlier resubmit.
 export function needsChangeNote(project: Pick<ShipProject, "status" | "isUpdate" | "resubmitCount">): boolean {
@@ -149,35 +141,30 @@ export function checkShip(project: ShipProject, journals: readonly ShipJournal[]
     add("demo_invalid", "Demo address is a public https address", demo.ok ? "pass" : "fail", demo.ok ? "" : demo.message);
   }
 
-  add("journal_required", "At least one journal entry", journals.length > 0 ? "pass" : "fail", "Write at least one journal entry about the work.");
-
-  if (journals.length > 0) {
-    const short = journals.filter((entry) => journalTextLength(entry.body) < journalTextNeeded(entry.hours));
+  // Journals are optional, as in Pixl: no entry is needed to ship, and there is no entry-per-hours rule. The text rule is checked
+  // when an entry is saved; it is repeated here only for entries written before that check existed.
+  const short = journals.filter((entry) => journalTextLength(entry.body) < journalTextNeeded(entry.hours));
+  if (short.length > 0) {
     add(
       "journal_too_short",
       "Journal entries are long enough",
-      short.length === 0 ? "pass" : "fail",
-      `${plural(short.length, "journal entry is", "journal entries are")} too short. Each entry needs 100 characters of text for every hour it logs, and at least 100. Images don't count as text.`,
+      "fail",
+      `${plural(short.length, "journal entry is", "journal entries are")} too short. An entry that logs time needs 100 characters of text for every hour, and at least 100. Images don't count as text.`,
     );
   }
 
-  const total = journals.reduce((sum, entry) => sum + (Number.isFinite(entry.hours) ? entry.hours : 0), 0);
-  const owed = entriesOwed(total, journals.length);
-  add(
-    "journal_due",
-    "Journal covers the hours logged",
-    owed === 0 ? "pass" : "fail",
-    `${formatHours(journalDue(total, journals.length))} are not covered by a journal yet. Write ${plural(owed, "more entry", "more entries")}: one entry covers up to 8 hours.`,
-  );
-
   if (project.isUpdate === true) {
-    // Compare what was actually credited on earlier entries with the approval already on the project. Raw claimed hours can
-    // exceed kept minutes, which used to let an update pass with no new work.
-    const updateTotalMinutes = journals.reduce((sum, entry) => {
-      if (Number.isFinite(entry.keptMinutes)) return sum + Math.max(0, entry.keptMinutes as number);
-      return sum + (Number.isFinite(entry.hours) ? Math.max(0, entry.hours) * 60 : 0);
-    }, 0);
-    const rule = updateMinimumMet({ priorApprovedMinutes: context.priorApprovedMinutes ?? 0, totalMinutes: Math.round(updateTotalMinutes) });
+    // New work is what the entries written since the last approval log. Entries approved before are already in the approved total,
+    // whatever the reviewer credited for them (the ship total can be lower than the entries, as in Pixl), so they never count again.
+    // An older caller that does not say which entries were approved falls back to comparing kept minutes with the prior total.
+    const knowsApproved = journals.some((entry) => entry.approved !== undefined);
+    const minutesOf = (entry: ShipJournal): number => {
+      if (Number.isFinite(entry.keptMinutes)) return Math.max(0, entry.keptMinutes as number);
+      return Number.isFinite(entry.hours) ? Math.max(0, entry.hours) * 60 : 0;
+    };
+    const rule = knowsApproved
+      ? updateMinimumMet({ priorApprovedMinutes: 0, totalMinutes: Math.round(journals.filter((entry) => !entry.approved).reduce((sum, entry) => sum + minutesOf(entry), 0)) })
+      : updateMinimumMet({ priorApprovedMinutes: context.priorApprovedMinutes ?? 0, totalMinutes: Math.round(journals.reduce((sum, entry) => sum + minutesOf(entry), 0)) });
     add(
       "update_minimum",
       `At least ${UPDATE_MIN_HOURS} new hours`,

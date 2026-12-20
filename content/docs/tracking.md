@@ -20,7 +20,7 @@ Keep those records as you build. If you leave them until shipping day, you'll ha
 
 These figures can differ. If a session is unclear, we may ask about it or approve only the part we can verify. Software projects need Hackatime, and the ship check shows it as waiting until the connection is live. Hardware projects need a Lapse recording, and the ship check blocks a Hardware ship without one. The Hackatime connection to LOADOUT is not live yet, and neither is a Lapse account link. For Hardware you already paste a Lapse recording link into a [journal entry](/docs/journal#lapse). The setup section below explains the planned steps.
 
-A journal entry covers up to 8 hours, so a project needs one entry for every 8 hours logged. [Your project journal](/docs/journal) has the other entry rules. Hardware ships also need a bill of materials, though the ship check doesn't block on it yet. Project pages are public, drafts included. Only a banned project is hidden. Lapse links are shown to reviewers, not on public pages.
+The journal is optional, and there is no rule about how many entries you need. [Your project journal](/docs/journal) has the entry rules. Hardware ships also need a bill of materials, though the ship check doesn't block on it yet. Project pages are public, drafts included. Only a banned project is hidden. Lapse links are shown to reviewers, not on public pages.
 
 ## Setting up your trackers {#setup}
 

@@ -8,7 +8,7 @@
 
 **Owner request, 19 Dec 2026 (late), levels, prizes and hero touches:**
 
-- **Levels** are a real chart: a big "20%", and 20 bars, one per level, whose height is the shop discount at the hours that level needs. The numbers come from `discountForHours` and `LEVEL_HOURS` in `lib/platform/progress.ts`, so the picture cannot drift from the draft curve. LV.5, 10, 15 and 20 are written out under the bars (1.9%, 7.3%, 15% and 20% off, at 23, 87, 178 and 275 hours) and the sheet says they are draft numbers. LV.15 and LV.20 are the set values in the Docs; the steps between follow the draft curve. LV.20 is the blue payoff bar.
+- **Levels** (redone 20 Dec 2026 after the owner rejected the chart, the rail and the ticket version): one paper card per milestone (LV.5, 8, 11, 15, 18, 20) with its hours, twenty blocks where one lit block is 1% off, the discount figure and a "+10% ticket" stub. Below them one sheet shows "Up to 30% off" as a bar of 20 blue level blocks and 10 gold ticket blocks, with one note: a ticket is a Field Requisition, 400 Ore or more, ordering not open. The lead says the numbers are a draft. No staircase and no sideways scrolling: three cards across on phones and tablets, six from 1000px. Every figure comes from `lib/platform/progress.ts`, `requisitions.ts` and `shop.ts`.
 - **Prizes** are six paper cards on the page instead of one sheet with six columns: each is a little crooked, the sticker photo breaks out of its corner, and the price is a solid Ore tag with "about N h" under it. Names, prices and hours still come from the shop catalog, unchanged.
 - **Hero touches**, all stopped by the motion preference (system reduced motion or the Reduce motion setting on the site): the headline letters resolve out of terminal glyphs once on load, ripple under the pointer and replay when a hero button takes focus, and always settle; the six prizes ride a spiral path around a tilted ball that turns on its own, can be dragged or turned with the arrow keys, slows on hover and shows the front item's name and price; the ASCII drawings brighten while the pointer is on the headline; and a one-line terminal under the buttons types the worked example (49 h to 490 Ore to Raspberry Pi 5, from the shop catalog). The headline keeps its real text as its label, the lettered copy is aria-hidden, every letter keeps its real glyph in the layout so nothing moves, and the two-line wrap at 1440px is unchanged. With motion off the final text shows at once. The terminal line is the one new piece of copy in the hero; the owner can cut it without touching the rest.
 
@@ -23,7 +23,7 @@ A 13 to 18 year old who has never heard of LOADOUT, usually arriving from a Slac
 | 1 | `#top` | Hero: eyebrow, h1 "Build your own loadout.", accent line "Ship projects, earn the gear.", the fixed support line, RSVP and Read the docs, one status line. Prize photos as a fanned sticker stack on the right (one column on phones). | 45 |
 | 2 | `#tracks` | Pick your track: four paper tiles (sprite, name, one example build), one line under them. | 50 |
 | 3 | `#process` | How it works: the owner's flow chart, steps 1 to 6 with the three outcomes and the 49 h → 490 Ore example, wording unchanged. Depth marker and ASCII art stay off. | 260 |
-| 4 | `#loop` | Your track levels up: a level bar LV.1 to LV.20 with "up to 20% off" at the end, and one line linking Toolbelt, Community Eras and Research Mode in the Docs. | 50 |
+| 4 | `#loop` | Your track levels up: six milestone cards and the "Up to 30% off" bar, with a link to the Pricing doc. | 70 |
 | 5 | `#shop` | Prizes: the existing belt, each card also showing the approximate hours (Ore ÷ 10). | 25 |
 | 6 | `#faq` | Six questions: Who can join, Is it open yet, What counts as a project, Can I use AI, Is this a real Hack Club program, Where do I ask something else. A link to the Docs FAQ for the rest. | 120 answers |
 | - | footer | A two-sentence note from Jerry signed with the organisers, the draft status once, link columns pointing at the Docs. The drawing-sheet title block, the wordmark and the "Geprüft" stamp stay. | 60 |
@@ -58,7 +58,7 @@ The owner decisions in homepage.md still hold wherever their copy now lives:
 - Hero: two columns from 900px, one column below with the sticker stack under the buttons and smaller.
 - Track tiles: four columns from 1024px, two from 640px, one below.
 - Headings: one h1, an h2 per section, h3 inside sheets. The figures row is a list with plain-text labels; arrows are `aria-hidden`.
-- The level bar is decoration with a text equivalent beside it ("LV.1 to LV.20, up to 20% off at LV.20").
+- The level blocks are decoration; every figure they show is written beside them in text.
 - Forced colours and strong contrast: sheets fall back to a 1px current-colour border, as the existing sheet does.
 - Everything is visible with JavaScript off: no reveal classes, no hidden-until-scrolled content.
 - Reading size 150 and 200: tiles and figures stack.

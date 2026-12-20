@@ -35,10 +35,10 @@
   pointer-events: none;
   background: var(--pf-paper);
   mask:
-    var(--pf-paper-top) var(--zsheet-phase, 0px) top / 216px 4px repeat-x,
-    var(--pf-paper-bottom) var(--zsheet-phase, 0px) bottom / 216px 4px repeat-x,
-    var(--pf-paper-left) left var(--zsheet-phase, 0px) / 4px 216px repeat-y,
-    var(--pf-paper-right) right var(--zsheet-phase, 0px) / 4px 216px repeat-y,
+    var(--pf-paper-top) calc(var(--zsheet-phase, 0px) + var(--z-edge, 0px)) top / 216px 4px repeat-x,
+    var(--pf-paper-bottom) calc(var(--zsheet-phase, 0px) + var(--z-edge, 0px)) bottom / 216px 4px repeat-x,
+    var(--pf-paper-left) left calc(var(--zsheet-phase, 0px) + var(--z-edge, 0px)) / 4px 216px repeat-y,
+    var(--pf-paper-right) right calc(var(--zsheet-phase, 0px) + var(--z-edge, 0px)) / 4px 216px repeat-y,
     linear-gradient(black, black) center / calc(100% - 6px) calc(100% - 6px) no-repeat;
   /* The edge strips overlap at the corners and leave small square tips; trim them. */
   clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
@@ -161,13 +161,7 @@ html:is([data-reading-size="150"], [data-reading-size="200"]) .home .ztrack { tr
 .home .zstep-n { display: inline-grid; place-items: center; flex: 0 0 auto; width: 36px; height: 36px; background: var(--fg); color: var(--pf-paper); font: 600 calc(16px * var(--reading-scale, 1))/1 var(--font-ui), monospace; }
 @media (forced-colors: active) { .home .zstep-n { border: 1px solid CanvasText; } }
 
-/* ===== The loop: the main-branch Levels content (rail, "What you save", Pricing link) on the paper sheet =====
-   The rail, compartments, slot and rows are home.css rules, now also keyed to #loop. The sheet is the zine's .zsheet, so the old
-   .lv-sheet paper stock is not repeated; it only takes the old sheet's layout and the row hairline colour. The lead line is new. */
-.home #loop .lv-sheet { --lv-edge: #8A9391; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 16px 24px 24px; }
-.home:has(#theme:checked) #loop .lv-sheet { --lv-edge: #6B6354; }
-@media (max-width: 700px) { .home #loop .lv-sheet { gap: 8px; padding: 12px; } }
-@media (min-width: 701px) and (max-width: 900px) { .home #loop .lv-sheet { padding: 12px 12px 16px; } }
+/* ===== The loop: the Levels section is laid out in levels.css; only the section lead is shared. ===== */
 .home.zine .zlead { max-width: 60ch; margin: -8px auto 28px; text-align: center; color: var(--fg); font-size: calc(17px * var(--reading-scale, 1)); line-height: 1.65; }
 
 /* ===== Prizes: six paper cards on the page, each a little crooked, the sticker photo breaking out of its corner ===== */
@@ -292,10 +286,10 @@ html[data-reading-size="150"] .home .ztracks, html[data-reading-size="200"] .hom
   pointer-events: none;
   background: var(--pf-paper);
   mask:
-    var(--pf-paper-top) var(--zsheet-phase, 0px) top / 216px 4px repeat-x,
-    var(--pf-paper-bottom) var(--zsheet-phase, 0px) bottom / 216px 4px repeat-x,
-    var(--pf-paper-left) left var(--zsheet-phase, 0px) / 4px 216px repeat-y,
-    var(--pf-paper-right) right var(--zsheet-phase, 0px) / 4px 216px repeat-y,
+    var(--pf-paper-top) calc(var(--zsheet-phase, 0px) + var(--z-edge, 0px)) top / 216px 4px repeat-x,
+    var(--pf-paper-bottom) calc(var(--zsheet-phase, 0px) + var(--z-edge, 0px)) bottom / 216px 4px repeat-x,
+    var(--pf-paper-left) left calc(var(--zsheet-phase, 0px) + var(--z-edge, 0px)) / 4px 216px repeat-y,
+    var(--pf-paper-right) right calc(var(--zsheet-phase, 0px) + var(--z-edge, 0px)) / 4px 216px repeat-y,
     linear-gradient(black, black) center / calc(100% - 6px) calc(100% - 6px) no-repeat;
   /* The edge strips overlap at the corners and leave small square tips; trim them. */
   clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
@@ -374,3 +368,91 @@ html:is([data-reading-size="150"], [data-reading-size="200"]) .home .ztrack .zh3
 .home .zorbit-list li .zsticker { display: block; }
 @media (forced-colors: active) { .home .zorbit-list li::after, .home .zprize-photo::after { content: none; } }
 html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .home :is(.zorbit-list li, .zprize-photo)::after { content: none; }
+
+/* ===== Edge boil on every paper sheet (Owner, 20 Dec 2026) =====
+   The same effect the Levels sheet has: under a fine pointer the wavy edge of a sheet shifts along itself in four quick steps
+   and settles, as if the cut edge were wobbling. --z-edge is added to each edge strip's position (see the sheet masks above), so
+   one animation of one registered property moves all four edges. It runs once per hover, and only when motion is allowed. */
+@property --z-edge { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@keyframes z-edge-boil {
+  0% { --z-edge: 0px; }
+  25% { --z-edge: 61px; }
+  50% { --z-edge: 134px; }
+  75% { --z-edge: 27px; }
+  100% { --z-edge: 0px; }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) and (prefers-contrast: no-preference) and (forced-colors: none) {
+  html:not([data-motion-paused="true"], [data-strong-contrast="true"], [data-system-contrast="true"]) .home .zsheet:hover::before,
+  html:not([data-motion-paused="true"], [data-strong-contrast="true"], [data-system-contrast="true"]) .home.zine .nav:hover::before {
+    animation: z-edge-boil .56s steps(1, end) 1;
+  }
+}
+
+/* ===== Docs tab: a folded page corner that follows the section you are reading ===== */
+@property --fold { syntax: "<length>"; inherits: true; initial-value: 14px; }
+.home.zine .docs-tab {
+  --fold: 14px; flex-direction: column; align-items: flex-start; gap: 1px; padding: 6px 22px 8px 24px; overflow: hidden;
+  clip-path: polygon(var(--fold) 0, 100% 0, 100% 100%, 0 100%, 0 var(--fold));
+  transition: transform .15s ease-out, --fold .18s ease-out;
+}
+.home.zine .docs-tab:hover, .home.zine .docs-tab:focus-visible { --fold: 24px; }
+.home.zine .docs-tab::before { content: ""; position: absolute; left: -2px; top: -2px; width: var(--fold); height: var(--fold); background: rgb(0 0 0 / .3); clip-path: polygon(0 100%, 100% 100%, 100% 0); pointer-events: none; }
+.home.zine .docs-tab-top { font-size: 1em; line-height: 1.25; }
+.home.zine .docs-tab-sub { font: 600 12px/1.3 var(--font-ui), monospace; letter-spacing: .03em; opacity: .85; white-space: nowrap; }
+.home.zine .docs-tab-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: currentColor; opacity: .55; transform: scaleX(var(--p, 0)); transform-origin: left; pointer-events: none; }
+.home.zine .docs-tab-nudge { position: fixed; right: 20px; bottom: 80px; z-index: 21; max-width: min(260px, calc(100vw - 40px)); padding: 9px 12px; color: var(--bg); font: 600 13px/1.4 var(--font-ui), monospace; background: var(--fg); pointer-events: none; }
+.home.zine .docs-tab-nudge b { font-family: var(--font-pixel), monospace; }
+.home.zine .docs-tab-nudge::after { content: ""; position: absolute; right: 34px; bottom: -8px; border: 8px solid transparent; border-bottom: 0; border-top-color: var(--fg); }
+@media (prefers-reduced-motion: no-preference) { html:not([data-motion-paused="true"]) .home.zine .docs-tab-nudge { animation: zn-pop .3s steps(4, end) 1; } }
+@keyframes zn-pop { 0% { transform: translateY(8px); opacity: 0; } 100% { transform: none; opacity: 1; } }
+@media (max-width: 639px) { .home.zine .docs-tab-nudge { right: 12px; } .home.zine .docs-tab { padding: 5px 14px 6px 18px; } }
+@media (forced-colors: active) { .home.zine .docs-tab { clip-path: none; } .home.zine .docs-tab::before { display: none; } }
+html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .home.zine .docs-tab { clip-path: none; }
+html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .home.zine .docs-tab::before { display: none; }
+@media (prefers-reduced-motion: reduce) { .home.zine .docs-tab { transition: none; } }
+html[data-motion-paused="true"] .home.zine .docs-tab { transition: none; }
+
+/* ===== Hero docs button: cut paper with two sheets beneath that fan out ===== */
+.home .zdocs-btn.zsheet { flex-direction: column; gap: 3px; padding: 8px 34px 9px; color: var(--fg); background: transparent; border: 0; box-shadow: none; text-align: center; }
+.home .zdocs-btn.zsheet:hover { transform: translateY(-2px); box-shadow: none; }
+.home .zdocs-btn.zsheet:active { transform: translateY(1px); }
+.home .zdocs-btn::after { content: ""; position: absolute; inset: 2px 3px; z-index: -2; pointer-events: none; background: repeating-linear-gradient(0deg, transparent 0 6px, color-mix(in srgb, var(--fg) 14%, transparent) 6px 7px), var(--pf-paper-sunk); transform-origin: 50% 100%; transition: transform .2s ease-out; }
+.home .zdocs-label { font-size: 1em; line-height: 1.2; }
+.home .zdocs-line { display: grid; text-transform: none; color: var(--mut); font: 500 calc(13px * var(--reading-scale, 1))/1.3 var(--font-ui), monospace; letter-spacing: 0; text-align: left; }
+.home .zdocs-sizer, .home .zdocs-typed { grid-area: 1 / 1; white-space: pre; }
+.home .zdocs-sizer { visibility: hidden; }
+.home .zdocs-typed::after { content: ""; display: inline-block; width: .55em; height: 1em; margin-left: 2px; vertical-align: -.15em; background: var(--ac); }
+.home:has(#theme:checked) .zdocs-typed::after { background: #842F12; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  html:not([data-motion-paused="true"], [data-strong-contrast="true"], [data-system-contrast="true"]) .home .zdocs-btn:is(:hover, :focus-visible)::after { transform: rotate(-4deg) translate(-5px, 4px); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion-paused="true"]) .home .zdocs-typed::after { animation: zt-blink 1s steps(1, end) infinite; }
+}
+@media (forced-colors: active), (prefers-contrast: more) { .home .zdocs-btn::after { display: none; } }
+html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .home .zdocs-btn::after { display: none; }
+@media (prefers-reduced-motion: reduce) { .home .zdocs-btn::after { transition: none; } }
+html[data-motion-paused="true"] .home .zdocs-btn::after { transition: none; }
+
+/* ===== Phones (700px and narrower): shorter, easier to tap ===== */
+@media (max-width: 700px) {
+  /* The two hero buttons are the same full-width size, one above the other. */
+  .home .zhero-actions { flex-direction: column; gap: 12px; }
+  .home .zhero-actions .btn, .home .zhero-actions .hero-btn { width: 100%; max-width: none; min-width: 0; flex: none; min-height: 56px; }
+  .home .zdocs-btn.zsheet { padding-block: 9px 10px; }
+  /* Track cards: the corner icon no longer sits on the first line of text. */
+  .home .ztrack { padding-top: 34px; }
+  .home .ztrack .ic.l { top: 14px; right: 16px; width: 44px; height: 44px; }
+  .home .ztrack .zh3 { padding-right: 56px; }
+  /* Footer: the link lists sit two across, and the long one runs in two columns. */
+  .home .ft-links { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 16px; }
+  .home .ft-column:last-child { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; }
+  .home .ft-column:last-child h3 { grid-column: 1 / -1; }
+  .home .ft-column a { display: flex; align-items: center; margin-bottom: 0; font-size: 15px; overflow-wrap: anywhere; }
+  .home.zine .docs-tab-nudge { max-width: 210px; }
+  /* Hero: less empty space above and below the text, a one-line example, and the ball of prizes high enough to show on the first screen. */
+  .home .zhero { min-height: 0; align-content: start; padding-top: 100px; padding-bottom: 24px; row-gap: 4px; }
+  .home .zhero-actions { margin-top: 24px; }
+  .home .zhero-term { margin-top: 16px; font-size: calc(12.5px * var(--reading-scale, 1)); }
+  .home .zorbit { width: 100%; height: 320px; aspect-ratio: auto; margin-top: -24px; }
+}

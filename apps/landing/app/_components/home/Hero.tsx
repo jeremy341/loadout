@@ -1,8 +1,8 @@
-import Link from "next/link";
 import { shopItemById, type ShopItem } from "@/lib/platform/shop";
 import { heroCopy } from "../../site-content";
 import { ART } from "./art";
 import { AsciiField } from "./AsciiField";
+import { DocsButton } from "./DocsButton";
 import { HeroOrbit, type Gear } from "./HeroOrbit";
 import { HeroTerminal } from "./HeroTerminal";
 import { ScrambleHeadline } from "./ScrambleHeadline";
@@ -47,9 +47,7 @@ export function Hero() {
           <a className="btn pri hero-btn" href={RSVP_URL}>
             {RSVP_ENABLED ? "RSVP NOW →" : "EXPLORE TRACKS →"}
           </a>
-          <Link className="btn hero-btn" href="/docs/start">
-            READ THE DOCS
-          </Link>
+          <DocsButton />
         </div>
         <HeroTerminal
           text={`example: ${EXAMPLE_HOURS} h → ${EXAMPLE_ORE} Ore → Raspberry Pi 5`}

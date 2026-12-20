@@ -88,8 +88,24 @@ html[data-hide-grid="true"] .docs::before { --pf-page-line: transparent; }
 .docs-main { scroll-behavior: smooth; }
 
 /* Sidebar */
-.docs-nav { padding: 22px 12px 32px; background: var(--panel); border-right: 4px solid var(--stroke); }
-.docs-nav-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 6px 18px 8px; }
+/* The sidebar is one tall sheet of cut paper, the dashboard's sidebar sheet. The sheet is its own layer (.docs-paper) so the directory
+   can scroll over it while the edge and shadow stay put. Phones use the drawer below instead. */
+.docs-paper { grid-area: 1 / 1; position: relative; z-index: 0; margin: 12px 2px 12px 12px; pointer-events: none; filter: var(--pf-paper-shadow); }
+.docs-paper::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--pf-paper);
+  mask:
+    var(--pf-paper-top) calc(var(--pf-paper-phase, 0px) + var(--z-edge, 0px)) top / 216px 4px repeat-x,
+    var(--pf-paper-bottom) calc(var(--pf-paper-phase, 0px) + var(--z-edge, 0px)) bottom / 216px 4px repeat-x,
+    var(--pf-paper-left) left calc(var(--pf-paper-phase, 0px) + var(--z-edge, 0px)) / 4px 216px repeat-y,
+    var(--pf-paper-right) right calc(var(--pf-paper-phase, 0px) + var(--z-edge, 0px)) / 4px 216px repeat-y,
+    linear-gradient(black, black) center / calc(100% - 6px) calc(100% - 6px) no-repeat;
+  clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
+}
+.docs-nav { grid-area: 1 / 1; position: relative; z-index: 1; margin: 12px 2px 12px 12px; padding: 22px 16px 28px; background: transparent; }
+.docs-nav-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 14px; padding: 2px 4px 16px; border-bottom: 2px dashed var(--pf-field-bd); }
 .docs-nav-actions { display: flex; align-items: center; gap: 8px; }
 .docs-guides-head, .docs-scrim { display: none; }
 /* One-bit icons from the local pack, drawn at 32px (exactly 2x their 16px grid) and filled with the text colour. */
@@ -139,14 +155,14 @@ html[data-hide-grid="true"] .docs::before { --pf-page-line: transparent; }
 .docs-group { margin-top: 4px; }
 .docs-group summary {
   display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 9px 10px;
-  font-weight: 600; font-size: 14px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--ink);
+  font-family: var(--font-pixel), monospace; font-weight: 600; font-size: 14px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--pf-paper-title);
   list-style: none; cursor: pointer; transition: color .13s, background .13s;
 }
 .docs-group summary::-webkit-details-marker { display: none; }
 .docs-group summary > span:first-child { flex: 1; }
 .docs-group summary::after { content: "\25BC"; font-size: 10px; opacity: .7; transition: transform .18s; }
 .docs-group:not([open]) summary::after { transform: rotate(-90deg); }
-.docs-group summary:hover { color: var(--ink); background: var(--panel-2); }
+.docs-group summary:hover { color: var(--pf-paper-title); background: var(--pf-paper-sunk); }
 .docs-group-count { font-size: 11px; color: var(--dim); }
 .docs-group-items { display: flex; flex-direction: column; gap: 2px; padding-bottom: 6px; }
 .docs-nav .section-link {
@@ -155,16 +171,16 @@ html[data-hide-grid="true"] .docs::before { --pf-page-line: transparent; }
   border: 2px solid transparent;
   transition: color .13s, background .13s, border-color .13s, transform .12s;
 }
-.docs-nav .section-link:hover { color: var(--bg); background: var(--ink); border-color: var(--stroke); transform: translateX(3px); }
+.docs-nav .section-link:hover { color: var(--ink); background: var(--pf-paper-sunk); border-color: var(--pf-field-bd); transform: translateX(3px); }
 /* The current guide: the dashboard's current-link style (heavier weight and a left rule), not a filled slab. */
-.docs-nav .section-link.active { color: var(--ink); font-weight: 600; background: transparent; border-color: transparent; border-left-color: var(--hl); }
-.docs-nav .section-link.active:hover { color: var(--ink); background: var(--panel-2); border-color: transparent; border-left-color: var(--hl); }
-.docs-nav-note { margin: 14px 0 0; padding: 12px 8px 0; color: var(--dim); font-size: 12px; line-height: 1.6; border-top: 2px solid var(--stroke); }
+.docs-nav .section-link.active { color: var(--ink); font-weight: 600; background: var(--pf-paper-sunk); border-color: transparent; border-left: 4px solid var(--hl); padding-left: 17px; }
+.docs-nav .section-link.active:hover { color: var(--ink); background: var(--pf-paper-sunk); border-color: transparent; border-left-color: var(--hl); }
+.docs-nav-note { margin: 14px 0 0; padding: 12px 8px 0; color: var(--dim); font-size: 12px; line-height: 1.6; border-top: 2px dashed var(--pf-field-bd); }
 .docs-navigation { display: block; }
 
 /* Search: a quiet boxed field with the word Search inside it. Results show the page, the matching section and a short excerpt. */
 .docs-search { position: relative; margin: 0 6px 16px; }
-.docs-search-box { display: flex; align-items: stretch; background: var(--bg); border: 1px solid var(--pf-field-bd); }
+.docs-search-box { display: flex; align-items: stretch; background: var(--pf-paper-sunk); border: 1px solid var(--pf-field-bd); }
 /* The field has no edge of its own, so the box draws its focus ring. */
 .docs-search-box:focus-within { outline: 2px solid var(--pf-focus, var(--ink)); outline-offset: 2px; }
 .docs-search .docs-search-box input { flex: 1; width: 100%; min-width: 0; min-height: 44px; padding: 8px 4px 8px 12px; font: inherit; font-size: 16px; color: var(--ink); background: transparent; border: 0; border-radius: 0; outline: 0; }
@@ -176,7 +192,7 @@ html[data-hide-grid="true"] .docs::before { --pf-page-line: transparent; }
 .docs-search-idle { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .docs-search-retry { min-height: 44px; margin-top: 8px; padding: 7px 12px; font-family: var(--font-pixel), monospace; font-size: 14px; font-weight: 600; color: var(--ink); background: transparent; border: 1px solid var(--pf-field-bd); cursor: pointer; }
 .docs-search-retry:hover { background: var(--panel-2); }
-.docs-search-results { position: absolute; top: 100%; left: 0; right: 0; z-index: 5; max-height: 52dvh; overflow: auto; margin: 6px 0 0; padding: 4px; list-style: none; background: var(--panel); border: 2px solid var(--stroke); box-shadow: var(--drop); }
+.docs-search-results { position: absolute; top: 100%; left: 0; right: 0; z-index: 5; max-height: 52dvh; overflow: auto; margin: 6px 0 0; padding: 4px; list-style: none; background: var(--pf-paper); border: 2px solid var(--stroke); box-shadow: var(--drop); }
 .docs-search-results li + li { border-top: 1px solid var(--pf-field-bd); }
 .docs-search-results a { display: block; min-height: 44px; padding: 8px; color: var(--ink); font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; text-decoration: none; border: 2px solid transparent; }
 .docs-search-results a:hover, .docs-search-results a:focus-visible { color: var(--acf); background: var(--ac); border-color: var(--stroke); }
@@ -215,10 +231,10 @@ html[data-hide-grid="true"] .docs::before { --pf-page-line: transparent; }
   pointer-events: none;
   background: var(--pf-paper);
   mask:
-    var(--pf-paper-top) var(--pf-paper-phase, 0px) top / 216px 4px repeat-x,
-    var(--pf-paper-bottom) var(--pf-paper-phase, 0px) bottom / 216px 4px repeat-x,
-    var(--pf-paper-left) left var(--pf-paper-phase, 0px) / 4px 216px repeat-y,
-    var(--pf-paper-right) right var(--pf-paper-phase, 0px) / 4px 216px repeat-y,
+    var(--pf-paper-top) calc(var(--pf-paper-phase, 0px) + var(--z-edge, 0px)) top / 216px 4px repeat-x,
+    var(--pf-paper-bottom) calc(var(--pf-paper-phase, 0px) + var(--z-edge, 0px)) bottom / 216px 4px repeat-x,
+    var(--pf-paper-left) left calc(var(--pf-paper-phase, 0px) + var(--z-edge, 0px)) / 4px 216px repeat-y,
+    var(--pf-paper-right) right calc(var(--pf-paper-phase, 0px) + var(--z-edge, 0px)) / 4px 216px repeat-y,
     linear-gradient(black, black) center / calc(100% - 6px) calc(100% - 6px) no-repeat;
   /* The edge strips overlap at the corners and leave small square tips; trim them. */
   clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
@@ -279,8 +295,9 @@ html[data-hide-grid="true"] .docs::before { --pf-page-line: transparent; }
    desktop sidebar's markup in a drawer from the left, hidden until the button opens it. */
 @media (max-width: 820px) {
   .docs { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
-  .docs-nav { height: auto; padding: 10px 12px; border-right: 0; border-bottom: 4px solid var(--stroke); overflow: visible; }
-  .docs-nav-head { padding: 0; }
+  .docs-paper { display: none; }
+  .docs-nav { grid-area: auto; z-index: auto; height: auto; margin: 0; padding: 10px 12px; background: var(--panel); border-right: 0; border-bottom: 4px solid var(--stroke); overflow: visible; }
+  .docs-nav-head { margin: 0; padding: 0; border-bottom: 0; }
   .docs-guides-toggle { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; min-height: 44px; margin: 0; padding: 0; color: var(--ink); background: var(--panel-2); }
   .docs-guides-toggle[aria-expanded="true"] { color: var(--acf); background: var(--ac); }
   .docs-guides { display: block; position: fixed; top: 0; bottom: 0; left: 0; z-index: 30; width: min(340px, 88vw); height: auto; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 0 12px 28px; background: var(--panel); border-right: 4px solid var(--stroke); box-shadow: var(--drop-lg); transform: translateX(-104%); visibility: hidden; transition: transform .22s cubic-bezier(.32, .72, 0, 1), visibility 0s linear .22s; }
@@ -369,4 +386,12 @@ html:is([data-strong-contrast="true"], [data-system-contrast="true"]) :is(.docs,
 @media (forced-colors: active), (prefers-contrast: more), print {
   .doc-sheet { filter: none; background: var(--pf-paper); border: 1px solid currentColor; }
   .doc-sheet::before, :is(.docs, .pf:has(.docs-embedded))::before { content: none; }
+}
+
+/* The edges of a sheet shift once when the pointer arrives, as on the homepage. The step values are the homepage's. */
+@property --z-edge { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@keyframes z-edge-boil { 0% { --z-edge: 0px; } 25% { --z-edge: 61px; } 50% { --z-edge: 134px; } 75% { --z-edge: 27px; } 100% { --z-edge: 0px; } }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) and (prefers-contrast: no-preference) and (forced-colors: none) {
+  html:not([data-motion-paused="true"], [data-strong-contrast="true"], [data-system-contrast="true"]) .docs .doc-sheet:hover::before,
+  html:not([data-motion-paused="true"], [data-strong-contrast="true"], [data-system-contrast="true"]) .docs:has(.docs-nav:hover) .docs-paper::before { animation: z-edge-boil .56s steps(1, end) 1; }
 }

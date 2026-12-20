@@ -72,10 +72,17 @@ test("the tracks, the flow chart and the levels say the core idea", async ({ pag
   await expect(page.locator("#process .fc")).toHaveCount(7);
   await expect(page.locator("#process .we-calc")).toHaveAttribute("aria-label", /49 approved hours .* 490 Ore/);
   const loop = page.locator("#loop");
-  await expect(loop).toContainText("up to 20% off at LV.20");
   await expect(loop).not.toContainText("40%");
-  await expect(loop.locator(".lad .st")).toHaveText([/LV.5\s*Requisition/, /LV.8\s*Requisition/, /LV.11\s*Requisition/, /LV.15\s*Requisition/, /LV.18\s*Requisition/, /LV.20\s*Requisition/]);
-  await expect(loop.locator(".facts dt")).toHaveText(["Your level", "Field Requisition", "Most you can save", "Before you order"]);
+  await expect(loop.locator(".zlv-card .zlv-lv")).toHaveText(["LV.5", "LV.8", "LV.11", "LV.15", "LV.18", "LV.20"]);
+  await expect(loop.locator(".zlv-card .zlv-hrs")).toHaveText(["23 h", "58 h", "104 h", "178 h", "236 h", "275 h"]);
+  await expect(loop.locator(".zlv-card .zlv-off b")).toHaveText(["1.9%", "4.8%", "8.7%", "15%", "17.9%", "20%"]);
+  await expect(loop.locator(".zlv-card .zlv-stub")).toHaveText(Array(6).fill("+10% ticket"));
+  await expect(loop.locator("#requisitions")).toContainText("30%");
+  await expect(loop.locator("#requisitions .zlv-key li")).toHaveText(["20% from your level", "+10% from one ticket"]);
+  await expect(loop.locator(".zlv-note")).toContainText("Field Requisition");
+  await expect(loop.locator(".zlv-note")).toContainText("400 Ore or more");
+  await expect(loop.locator(".zlead")).toContainText("These numbers are a draft.");
+  await expect(loop.locator(".zlv-note")).toContainText("Ordering isn't open yet.");
   await expect(loop.locator("a[href=\"/docs/pricing\"]")).toHaveCount(1);
   // The "Coming later" note was removed on 20 Dec 2026, so the section no longer links the Toolbelt, Eras or Research pages.
   for (const slug of ["toolbelt", "eras", "research"]) await expect(loop.locator(`a[href="/docs/${slug}"]`)).toHaveCount(0);
@@ -162,12 +169,16 @@ test("essential content and the FAQ remain available without JavaScript", async 
 test("buttons keep the house style: bordered, rounded 2px, block shadow, capitals", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
-  for (const button of [page.locator(".nav-actions a.btn"), page.locator(".zhero-actions .btn").first(), page.locator(".zhero-actions .btn").nth(1)]) {
+  for (const button of [page.locator(".nav-actions a.btn"), page.locator(".zhero-actions .btn").first()]) {
     await expect(button).toHaveCSS("border-top-width", "2px");
     await expect(button).toHaveCSS("border-top-left-radius", "2px");
     await expect(button).toHaveCSS("text-transform", "uppercase");
     await expect(button).not.toHaveCSS("box-shadow", "none");
   }
+  // The docs button is cut paper, not a bordered block: a paper sheet with the same capitals.
+  const docs = page.locator(".zhero-actions .zdocs-btn");
+  await expect(docs).toHaveClass(/zsheet/);
+  await expect(docs).toHaveCSS("text-transform", "uppercase");
 });
 
 test("the footer docs link leaves the homepage for the separate docs route", async ({ page }) => {
@@ -301,7 +312,9 @@ test("the docs use the Pixl layout: boxed sidebar, hard rules, block shadows", a
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/docs/start");
   await expect(page.locator(".docs > canvas.grain")).toHaveCount(1);
-  await expect(page.locator(".docs-nav")).toHaveCSS("border-right-width", "4px");
+  // The sidebar is a sheet of cut paper (its own layer), not a boxed column with a hard rule.
+  await expect(page.locator(".docs > .docs-paper")).toHaveCount(1);
+  await expect(page.locator(".docs-nav")).toHaveCSS("border-right-width", "0px");
   await expect(page.locator(".doc h1")).toHaveCSS("font-size", "46px");
   await expect(page.locator(".doc-foot a").first()).toHaveCSS("border-top-width", "2px");
   expect(await page.locator(".doc-foot a").first().evaluate((element) => getComputedStyle(element).boxShadow)).toMatch(/4px 4px 0px/);

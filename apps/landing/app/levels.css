@@ -1,0 +1,76 @@
+/* Levels section (#loop): six milestone cards and the "most you can save" bar. The paper stock and its hover edge are
+   .zsheet in home-zine.css; this file only lays out what sits on it. One block is 1% off: blue from the level, gold from a
+   ticket. No animation lives here, so the motion preference has nothing to switch off. */
+.home #loop { --lv-edge: #8a9391; --lv-level: #5e9ef4; --lv-gold: #e3c26b; }
+.home:has(#theme:checked) #loop { --lv-edge: #6b6354; --lv-level: #2b68ba; --lv-gold: #8a6710; }
+/* The lead above the cards is a size down on phones, to keep the section short. */
+@media (max-width: 700px) { .home.zine #loop .zlead { margin-bottom: 20px; font-size: calc(15px * var(--reading-scale, 1)); line-height: 1.55; } }
+.home #loop :is(.zlv-card, .zlv-total) p { margin: 0; max-width: none; letter-spacing: 0; }
+
+.home #loop .zlv-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 8px; margin: 0; padding: 0; list-style: none; }
+.home #loop .zlv-card { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 8px 12px; color: var(--fg); text-align: center; }
+.home #loop .zlv-card:nth-child(odd) { transform: rotate(-.8deg); }
+.home #loop .zlv-card:nth-child(even) { transform: rotate(.7deg); }
+
+.home #loop .zlv-lv { color: var(--fg); font: 400 calc(46px * var(--reading-scale, 1))/.9 var(--font-display), monospace; }
+.home #loop .zlv-pre { margin-right: 3px; color: var(--mut); font: 700 calc(13px * var(--reading-scale, 1))/1 var(--font-pixel), monospace; }
+.home #loop .zlv-hrs { color: var(--mut); font: 600 calc(14px * var(--reading-scale, 1))/1.3 var(--font-ui), monospace; }
+
+/* Twenty blocks, filled from the bottom row up (the grid is flipped), so more discount reads as a fuller crate. */
+.home #loop .zlv-blocks { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; width: 100%; max-width: 132px; margin-top: 4px; transform: scaleY(-1); }
+.home #loop :is(.zlv-blocks, .zlv-bar) i { display: block; box-sizing: border-box; aspect-ratio: 1; background: linear-gradient(to right, var(--lv-level) var(--f, 0%), var(--pf-paper-sunk) var(--f, 0%)); box-shadow: inset 0 0 0 1px var(--lv-edge); }
+.home #loop .zlv-max .zlv-blocks i { box-shadow: inset 0 0 0 1px var(--fg); }
+
+.home #loop .zlv-off { color: var(--fg); font: 400 calc(14px * var(--reading-scale, 1))/1.2 var(--font-ui), monospace; }
+.home #loop .zlv-off b { display: block; font: 400 calc(30px * var(--reading-scale, 1))/1 var(--font-display), monospace; white-space: nowrap; }
+
+/* The stub under a dashed cut line: the ticket each of these levels gives. */
+.home #loop .zlv-stub { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 0 6px; width: 100%; margin-top: auto; padding-top: 8px; border-top: 2px dashed var(--lv-edge); color: var(--fg); font: 600 calc(12px * var(--reading-scale, 1))/1.4 var(--font-ui), monospace; }
+.home #loop .zlv-stub .pf-px { width: 32px; height: 32px; image-rendering: pixelated; }
+
+/* The most you can save: the big figure, the 30 blocks it is made of, and one line on the ticket. */
+.home #loop .zlv-total { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin-top: 24px; padding: 20px 16px; text-align: center; }
+.home #loop .zlv-most { color: var(--fg); font: 700 calc(16px * var(--reading-scale, 1))/1 var(--font-pixel), monospace; }
+.home #loop .zlv-most b { margin-inline: 4px; font: 400 calc(54px * var(--reading-scale, 1))/.9 var(--font-display), monospace; white-space: nowrap; }
+.home #loop .zlv-stack { display: grid; gap: 8px; min-width: 0; }
+.home #loop .zlv-bar { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 3px; }
+/* The ticket's blocks. */
+.home #loop .zlv-bar i.zlv-tk { background: var(--lv-gold); }
+.home #loop .zlv-key { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 20px; margin: 0; padding: 0; list-style: none; color: var(--fg); font: 600 calc(13px * var(--reading-scale, 1))/1.5 var(--font-ui), monospace; }
+.home #loop .zlv-key li::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 7px; background: var(--lv-level); }
+.home #loop .zlv-key li.zlv-gold::before { background: var(--lv-gold); }
+.home #loop .zlv-note { color: var(--mut); font: 400 calc(13px * var(--reading-scale, 1))/1.55 var(--font-ui), monospace; text-align: center; }
+
+@media (min-width: 701px) {
+  .home #loop .zlv-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 16px; }
+  .home #loop .zlv-blocks { gap: 4px; }
+  .home #loop .zlv-card { padding: 16px 12px 14px; }
+  .home #loop .zlv-off b { font-size: calc(34px * var(--reading-scale, 1)); }
+  .home #loop .zlv-total { grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 32px; margin-top: 28px; padding: 22px 32px; }
+  .home #loop .zlv-bar { grid-template-columns: repeat(var(--most), minmax(0, 1fr)); gap: 2px; }
+  .home #loop .zlv-bar i { aspect-ratio: auto; height: 28px; }
+  .home #loop .zlv-most b { display: block; margin: 4px 0; font-size: calc(76px * var(--reading-scale, 1)); }
+  .home #loop .zlv-key { justify-content: space-between; }
+  .home #loop .zlv-note { grid-column: 1 / -1; }
+}
+@media (min-width: 1000px) {
+  .home #loop .zlv-cards { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px; }
+  .home #loop .zlv-card { padding-inline: 10px; }
+}
+
+/* Large reading sizes: fewer columns, so the figures keep their room. */
+html:is([data-reading-size="150"], [data-reading-size="200"]) .home #loop .zlv-cards { grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); }
+html:is([data-reading-size="150"], [data-reading-size="200"]) .home #loop .zlv-total { grid-template-columns: minmax(0, 1fr); }
+html:is([data-reading-size="150"], [data-reading-size="200"]) .home #loop .zlv-card { transform: none; }
+
+/* Forced colours and stronger contrast: no tilt, and the blocks take system colours. */
+@media (forced-colors: active), (prefers-contrast: more) {
+  .home #loop .zlv-card { transform: none; }
+}
+@media (forced-colors: active) {
+  .home #loop :is(.zlv-blocks, .zlv-bar) i, .home #loop .zlv-key li::before { forced-color-adjust: none; box-shadow: inset 0 0 0 1px CanvasText; }
+  .home #loop :is(.zlv-blocks, .zlv-bar) i { background: linear-gradient(to right, Highlight var(--f, 0%), Canvas var(--f, 0%)); }
+  .home #loop .zlv-bar i.zlv-tk, .home #loop .zlv-key li.zlv-gold::before { background: CanvasText; }
+  .home #loop .zlv-key li::before { background: Highlight; }
+}
+html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .home #loop .zlv-card { transform: none; }

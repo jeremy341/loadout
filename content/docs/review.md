@@ -6,7 +6,7 @@ order: 80
 status: draft
 ---
 
-When you send in your project, the team checks that it fits LOADOUT and that we can verify the work and hours you claim. Then we accept the ship or send it back with a short written reason. An accepted ship earns **10 Ore per approved hour**, plus Track XP.
+When you send in a project, the team checks that it fits LOADOUT and that we can verify the work and hours you claim. Then we accept it or send it back with a short written reason. An accepted ship earns **10 Ore per approved hour**, plus Track XP.
 
 ## Who checks my project? {#stages}
 
@@ -17,11 +17,7 @@ When you send in your project, the team checks that it fits LOADOUT and that we 
 | Second check | The team | Every accepted ship gets a second look before its Ore is confirmed. |
 | Payout | The system | Adds Ore and Track XP once the second check confirms the ship. Until then the Ore is pending. |
 
-We can hold a ship while something is checked. A held ship gets no decision until the hold is released.
-
-We check every ship the same way. If your demo doesn't open or a file is missing, we'll ask you to fix that first.
-
-If we send a ship back, read the reason before you rebuild anything. A dead demo link or a missing file may be all it takes to fix.
+We can hold a ship while something is checked, and a held ship gets no decision until the hold is released. If your demo doesn't open or a file is missing, we'll ask you to fix that first. If we send a ship back, read the reason before you rebuild anything. A dead link may be all it takes.
 
 ## What we look at {#quality}
 
@@ -34,25 +30,23 @@ We look at four things:
 | Execution | Whether the project does the job you claim, including the behavior you've tested. |
 | Documentation | Whether somebody can understand, inspect or reproduce the work. |
 
-Take the [sensor-board example](/docs/shipping#example). The circuit and firmware show what the builder implemented. The comparison with a reference thermometer backs up the temperature claim, while the stated limits stop a room-temperature test from becoming a claim about every environment.
+In the [sensor-board example](/docs/shipping#example), the circuit and firmware show what the builder implemented, the thermometer comparison backs up the temperature claim, and the stated limits keep a room-temperature test from becoming a claim about every environment.
 
-These four things explain the decision. They don't set a score, a multiplier or a payout tier. A decision gives its reason in writing.
+These four things explain a decision. They don't set a score, a multiplier or a payout tier.
 
 ## How much does a ship earn?
 
-Accepted ships earn a fixed **10 Ore per approved hour**. Ten approved hours earn 100 Ore. The rate doesn't depend on how the team judges the ship, so you can work out the payout for your hours in advance. [Ore, XP & levels](/docs/progress#work) has the details.
-
-Payouts only come from accepted ships. [owner: confirm] The timing of payouts is still being set.
+Accepted ships earn a fixed **10 Ore per approved hour**, so ten approved hours earn 100 Ore. The rate doesn't depend on how the team judges the ship, so you can work out your payout in advance. [Ore, XP & levels](/docs/progress#work) has the details. Payouts only come from accepted ships, and their timing is still being set.
 
 ## Cheating {#fraud}
 
 Fake or padded hours, copied work presented as your own, and invented evidence are fraud. Fraud leads to a ban. A reviewer can propose a ban, and an owner decides it. A ban freezes your Ore: you can't spend it or use it for orders, and nothing is taken away. [Bans & appeals](/docs/bans) has the details.
 
-If something took longer than expected, explain the problem and keep the record of the attempts. An honest failed experiment is something we can discuss. Invented progress isn't.
+If something took longer than expected, explain why and keep the record of your attempts. An honest failed experiment is something we can talk about. Invented progress isn't.
 
 ## AI use and team projects {#authorship}
 
-Give credit where the work appears. A teammate's firmware, a vendor driver and an AI-assisted parser have different authors, and we should be able to tell them apart. [AI & team contributions](/docs/ai-teams) shows what to disclose without turning your submission into a list of every conversation you had.
+Give credit where the work appears. A teammate's firmware, a vendor driver and an AI-assisted parser have different authors, and we should be able to tell them apart. [AI & team contributions](/docs/ai-teams) shows what to disclose.
 
 ## Feedback and revisions {#feedback}
 

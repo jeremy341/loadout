@@ -166,6 +166,7 @@ export type SignInError =
   | "owner_email_unverified"
   | "account_closed"
   | "gate_failed"
+  | "sponsor_failed"
   | "server_error";
 
 export const SIGN_IN_ERROR_MESSAGES: Record<SignInError, string> = {
@@ -180,6 +181,7 @@ export const SIGN_IN_ERROR_MESSAGES: Record<SignInError, string> = {
   owner_email_unverified: "This address is an owner address, and Hack Club Auth has not verified it. Ask the team for help.",
   account_closed: "This account cannot sign in. Contact the team.",
   gate_failed: "That access password was not right. Ask an admin for the shared password and try again.",
+  sponsor_failed: "That sponsor password was not right. Check it and try again.",
   server_error: "Something went wrong on our side. Try again in a moment.",
 };
 

@@ -11,7 +11,7 @@ import { revalidatePath } from "next/cache";
 import type { FormState } from "@/lib/platform/actions";
 import { applyToIdea, createIdea, decideApplication, setIdeaStatus, voteIdea, type VoteResult } from "@/lib/platform/ideas-data";
 import { admissionRefusal } from "@/lib/platform/eligibility-gate";
-import { requireWritableViewer } from "@/lib/platform/session";
+import { requireSandboxViewer, requireWritableViewer } from "@/lib/platform/session";
 
 function text(formData: FormData, name: string): string {
   const raw = formData.get(name);
@@ -24,7 +24,7 @@ function refresh(ideaId?: string) {
 }
 
 export async function createIdeaAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  const viewer = await requireWritableViewer();
+  const viewer = await requireSandboxViewer();
   const notAdmitted = await admissionRefusal(viewer);
   if (notAdmitted) return { status: "error", message: notAdmitted };
   const result = await createIdea(viewer.id, { title: formData.get("title"), body: formData.get("body") });

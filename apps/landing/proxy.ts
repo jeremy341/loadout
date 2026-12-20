@@ -20,7 +20,8 @@ function markPrivate(response: NextResponse): NextResponse {
 
 // The shared-password gate fronts the whole platform: every participant page and every page on the review host. The routes
 // below are the gate itself, the OAuth handshake that follows it, and files that are not pages. The homepage and the public
-// Docs stay public on the main host; they carry no participant data (see docs/README.md and AGENTS.md).
+// Docs and the accessibility page stay public on the main host; they carry no participant data (see docs/README.md and AGENTS.md).
+// The accessibility page is the full display settings, so anyone who cannot use the site as it is must be able to reach it without signing in.
 const GATE_ROUTES = new Set([
   SIGN_IN_PATH,
   "/api/auth/platform-gate",
@@ -35,7 +36,7 @@ function isGateExempt(pathname: string, review: boolean): boolean {
   // Static files: Next's own chunks, the public folders and the root metadata files. Any other dotted address is a page.
   if (pathname.startsWith("/_next/") || isStaticFilePath(pathname)) return true;
   // Public pages stay public only on the main site. Every address on the review host is staff-only.
-  if (!review && (pathname === "/" || pathname === "/docs" || pathname.startsWith("/docs/"))) return true;
+  if (!review && (pathname === "/" || pathname === "/accessibility" || pathname === "/docs" || pathname.startsWith("/docs/"))) return true;
   return false;
 }
 

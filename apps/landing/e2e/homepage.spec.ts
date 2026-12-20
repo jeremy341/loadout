@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { devices, expect, test } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
 // The homepage after the Dec 2026 redesign (.ulpi/design/homepage-redesign.md): six sections on the dashboard's paper, a short
@@ -56,7 +56,7 @@ test("with reduced motion the headline and the terminal line show their final te
 test("the removed scroll effects stay off, while the grain and footer pieces stay", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/");
-  for (const selector of [".asc", ".pit", ".mine-pass", ".reveal", ".frame-corner", ".mg-corner", ".stp.s1", ".pb-track"]) {
+  for (const selector of [".asc", ".mine-pass", ".reveal", ".frame-corner", ".mg-corner", ".stp.s1", ".pb-track"]) {
     await expect(page.locator(`.home ${selector}`), selector).toHaveCount(0);
   }
   await expect(page.locator(".mole-layer")).toHaveCount(1);
@@ -68,8 +68,8 @@ test("the tracks, the flow chart and the levels say the core idea", async ({ pag
   await page.goto("/");
   await expect(page.locator("#tracks .ztrack h3")).toHaveText(["Tools", "Systems", "Compute", "Hardware"]);
   await expect(page.locator("#tracks")).toContainText("One track per project.");
-  await expect(page.locator("#process .fl > .fn .cn")).toHaveText(["Pick something to build", "Build it and keep a journal", "Ship it", "The team accepts it", "Spend your Ore", "Build again"]);
-  await expect(page.locator("#process .fc")).toHaveCount(7);
+  await expect(page.locator("#process .fl > .fn .cn")).toHaveText(["Pick something to build", "Ship it", "Spend your Ore"]);
+  await expect(page.locator("#process .fc")).toHaveCount(4);
   await expect(page.locator("#process .we-calc")).toHaveAttribute("aria-label", /49 approved hours .* 490 Ore/);
   const loop = page.locator("#loop");
   await expect(loop).not.toContainText("40%");
@@ -88,14 +88,92 @@ test("the tracks, the flow chart and the levels say the core idea", async ({ pag
   for (const slug of ["toolbelt", "eras", "research"]) await expect(loop.locator(`a[href="/docs/${slug}"]`)).toHaveCount(0);
 });
 
-test("the process chart has three outcomes of review and the Physical Loadout comes from the upgrade step", async ({ page }) => {
+test("the process chart shows two outcomes of review, then spending", async ({ page }) => {
   await page.goto("/");
   const outcomes = page.locator("#process .br2");
   await expect(outcomes).toHaveCount(1);
-  await expect(outcomes.locator(".cn")).toHaveText(["Ore to spend", "Track XP to keep", "Digital Loadout"]);
-  await expect(outcomes).not.toContainText("Physical Loadout");
-  const upgrade = page.locator("#process .fl > .fn").filter({ hasText: "Spend your Ore" });
-  await expect(upgrade).toContainText("Physical Loadout");
+  await expect(outcomes.locator(".cn")).toHaveText(["Ore to spend", "Level up"]);
+  await expect(page.locator("#process")).not.toContainText("Digital Loadout");
+  // The way back to step 1 is a line beside the chart that reaches from the first card to the last.
+  const back = (await page.locator("#process .floop").boundingBox())!;
+  const first = (await page.locator("#process .fl > .fn").first().boundingBox())!;
+  const last = (await page.locator("#process .fl > .fn").last().boundingBox())!;
+  await expect(page.locator("#process .floop")).toContainText("Then build again");
+  await expect(page.locator("#process .fl > .fn").last()).toContainText("Physical Loadout");
+  expect(back.y).toBeGreaterThan(first.y);
+  expect(back.y).toBeLessThan(first.y + first.height);
+  expect(back.y + back.height).toBeGreaterThan(last.y);
+  expect(back.y + back.height).toBeLessThan(last.y + last.height);
+});
+
+test("depth markers sit between the sections, count downward and light under the pointer", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/");
+  await expect(page.locator("main > .pit + .zsec")).toHaveCount(5);
+  expect((await page.locator("main > .pit b").allTextContents())).toEqual(["−000 M", "−100 M", "−200 M", "−300 M", "−400 M"]);
+  const numeral = page.locator(".pit b").nth(1);
+  await numeral.scrollIntoViewIfNeeded();
+  const box = await numeral.boundingBox();
+  await expect.poll(async () => {
+    await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2 + Math.random());
+    return numeral.evaluate((element) => element.style.getPropertyValue("--mx"));
+  }).not.toBe("");
+});
+
+test("deeper depth markers light more strongly, in the order of their numerals", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  // DepthGlow sets the factor after hydration, so wait for it before reading the markers.
+  await expect.poll(() => page.locator(".pit").first().evaluate((el) => (el as HTMLElement).style.getPropertyValue("--depth-light"))).not.toBe("");
+  const markers = await page.locator(".pit").evaluateAll((pits) =>
+    pits.map((pit) => ({
+      depth: Number((pit.querySelector("b")!.textContent ?? "").replace(/\D/g, "")),
+      light: Number((pit as HTMLElement).style.getPropertyValue("--depth-light")),
+    })),
+  );
+  expect(markers.length).toBeGreaterThan(1);
+  const byDepth = [...markers].sort((a, b) => a.depth - b.depth);
+  for (let i = 1; i < byDepth.length; i++) expect(byDepth[i].light).toBeGreaterThanOrEqual(byDepth[i - 1].light);
+  expect(Math.min(...markers.map((marker) => marker.light))).toBeGreaterThanOrEqual(0.4);
+  expect(Math.max(...markers.map((marker) => marker.light))).toBeCloseTo(1, 5);
+});
+
+test("touch screens get no depth glow under the pointer", async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ ...devices["iPhone 13"], baseURL });
+  const page = await context.newPage();
+  await page.goto("/");
+  await page.mouse.move(200, 400);
+  await page.mouse.move(210, 420);
+  await page.waitForTimeout(200);
+  expect(await page.locator(".pit").first().evaluate((el) => (el as HTMLElement).style.getPropertyValue("--mx"))).toBe("");
+  await context.close();
+});
+
+test("on phones the depth numerals stay on one line and the labels fit their strips", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/");
+  const pits = page.locator(".pit");
+  const count = await pits.count();
+  expect(count).toBeGreaterThan(0);
+  for (let i = 0; i < count; i++) {
+    const fit = await pits.nth(i).evaluate((el) => {
+      const numeral = el.querySelector<HTMLElement>(":scope > b")!;
+      const label = el.querySelector<HTMLElement>(":scope > span")!;
+      const style = getComputedStyle(label);
+      const padding = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
+      const strip = el.getBoundingClientRect();
+      const box = label.getBoundingClientRect();
+      return {
+        numeralLines: Math.round(numeral.getBoundingClientRect().height / parseFloat(getComputedStyle(numeral).lineHeight)),
+        labelLines: Math.round((box.height - padding) / parseFloat(style.lineHeight)),
+        inside: box.top >= strip.top && box.bottom <= strip.bottom && box.left >= strip.left && box.right <= strip.right,
+      };
+    });
+    expect(fit.numeralLines, `depth marker ${i + 1} numeral lines`).toBe(1);
+    expect(fit.labelLines, `depth marker ${i + 1} label lines`).toBeLessThanOrEqual(2);
+    expect(fit.inside, `depth marker ${i + 1} label stays inside its strip`).toBe(true);
+  }
 });
 
 test("the footer wordmark is decorative and never takes pointer input", async ({ page }) => {

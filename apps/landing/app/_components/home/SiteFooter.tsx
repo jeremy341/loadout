@@ -85,10 +85,6 @@ export function SiteFooter({ anchorBase = "" }: { anchorBase?: string }) {
       </div>
       <div className="ft-bottom">
         <span>
-          Landing-page base adapted from{" "}
-          <a href="https://github.com/hackclub/pixl" target="_blank" rel="noreferrer">Pixl</a> under the MIT License.
-        </span>
-        <span>
           Have an idea for the program?{" "}
           <a href={siteConfig.githubUrl}>Open an issue on GitHub</a>.
         </span>

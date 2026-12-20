@@ -1382,3 +1382,9 @@ html:is([data-reading-size="150"], [data-reading-size="200"]) .home #toolbelt .r
   html:not([data-reading-layout="true"]) .home:not(.rb-page) .hero .hero-actions { margin-top: 16px; }
   html:not([data-reading-layout="true"]) .home:not(.rb-page) .hero .hero-facts { margin-top: 12px; }
 }
+
+/* A turning solid is the point of its section, so it is drawn stronger than the still drawings; the pointer still brightens it. */
+.home .ar.ar-solid .ar-base { color: rgba(233, 235, 231, .24); }
+.home .ar.ar-solid .ar-lit { color: rgba(233, 235, 231, .8); }
+.home:has(#theme:checked) .ar.ar-solid .ar-base { color: rgba(26, 23, 20, .28); }
+.home:has(#theme:checked) .ar.ar-solid .ar-lit { color: rgba(26, 23, 20, .85); }

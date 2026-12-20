@@ -18,7 +18,7 @@ import type { FormState } from "./actions";
 import { db } from "./db";
 import { admissionRefusal } from "./eligibility-gate";
 import { checkBio, checkHandle, checkLinkUrl, checkPin } from "./profile";
-import { requireWritableViewer } from "./session";
+import { requireSandboxViewer, requireWritableViewer } from "./session";
 import { isLocked, lockedReason, OPEN_STATUSES } from "./ship";
 import { canEquip, canRemoveUse, checkBlockTarget, checkUseNote, pendingToDecline } from "./toolbelt";
 
@@ -46,7 +46,7 @@ function refresh(handle?: string | null, projectId?: string) {
 const isUniqueViolation = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
 
 export async function saveProfile(_prev: FormState, formData: FormData): Promise<FormState> {
-  const viewer = await requireWritableViewer();
+  const viewer = await requireSandboxViewer();
   const notAdmitted = await admissionRefusal(viewer);
   if (notAdmitted) return error(notAdmitted);
   const handle = checkHandle(formData.get("handle"));
@@ -67,7 +67,7 @@ export async function saveProfile(_prev: FormState, formData: FormData): Promise
 }
 
 export async function pinProject(_prev: FormState, formData: FormData): Promise<FormState> {
-  const viewer = await requireWritableViewer();
+  const viewer = await requireSandboxViewer();
   const notAdmitted = await admissionRefusal(viewer);
   if (notAdmitted) return error(notAdmitted);
   const id = text(formData.get("id"));
@@ -100,7 +100,7 @@ export async function pinProject(_prev: FormState, formData: FormData): Promise<
 }
 
 export async function setProjectLinks(_prev: FormState, formData: FormData): Promise<FormState> {
-  const viewer = await requireWritableViewer();
+  const viewer = await requireSandboxViewer();
   const notAdmitted = await admissionRefusal(viewer);
   if (notAdmitted) return error(notAdmitted);
   const id = text(formData.get("id"));

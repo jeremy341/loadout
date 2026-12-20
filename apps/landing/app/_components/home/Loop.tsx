@@ -26,7 +26,7 @@ export function Loop() {
   const most = DISCOUNT_MAX + REQUISITION_PERCENT;
   return (
     <section className="zsec" id="loop" aria-labelledby="loop-title">
-      <AsciiField html={ART["progression"]} side="right" top="70px" />
+      <AsciiField html={ART["progression"]} side="right" top="70px" solid={{ shape: "star", cols: 40, rows: 19 }} />
       <h2 className="zh2" id="loop-title">Your track levels up</h2>
       <p className="zlead">Approved hours level up your track. Higher level, cheaper prizes, and levels never reset. These numbers are a draft.</p>
       <ol className="zlv-cards" aria-label="Milestone levels">

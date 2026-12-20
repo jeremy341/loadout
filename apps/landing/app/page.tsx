@@ -9,6 +9,8 @@ import { HowItWorks } from "./_components/home/HowItWorks";
 import { Loop } from "./_components/home/Loop";
 import { PlannedPrizes } from "./_components/home/PlannedPrizes";
 import { Faq } from "./_components/home/Faq";
+import { DepthGlow } from "./_components/home/DepthGlow";
+import { DepthMarker } from "./_components/home/DepthMarker";
 import { SiteFooter } from "./_components/home/SiteFooter";
 import { Mole } from "./_components/mole/Mole";
 import { ShiftStamp } from "./_components/home/ShiftStamp";
@@ -22,6 +24,7 @@ export default function Home() {
     <div className="home zine" id="top">
       <a className="skip-link" href="#main">Skip to content</a>
       <AccessibilityTab />
+      <DepthGlow />
       <div style={{ display: "contents" }} aria-hidden="true" dangerouslySetInnerHTML={{ __html: ICON_SPRITE }} />
       <NoiseGrain />
       <div className="depth-dark" aria-hidden="true" />
@@ -29,10 +32,15 @@ export default function Home() {
         <SiteNav />
         <main id="main">
           <Hero />
+          <DepthMarker depth="000" station="Übertage" name="Tracks" />
           <Tracks />
+          <DepthMarker depth="100" station="Hängebank" name="How it works" />
           <HowItWorks />
+          <DepthMarker depth="200" station="1. Sohle" name="Levels" />
           <Loop />
+          <DepthMarker depth="300" station="Füllort" name="Prizes" />
           <PlannedPrizes />
+          <DepthMarker depth="400" station="2. Sohle" name="FAQ & docs" />
           <Faq />
         </main>
       </div>

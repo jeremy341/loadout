@@ -5,7 +5,8 @@ import { usePathname } from "next/navigation";
 import type { DocsGroup } from "./docs-data";
 import { DocsSearch } from "./DocsSearch";
 import { AccessibilityLink } from "../_components/Accessibility";
-import { DOCS_BACK } from "@/lib/platform/docs-layout";
+import { docsBackFor } from "@/lib/platform/docs-layout";
+import { useDocsOrigin } from "./docs-origin";
 
 // The documentation sections, shown in the platform sidebar in place of the participant links while a signed-in participant reads the docs.
 // The platform already supplies the top bar (with its Display button) and the theme switch, so none of those are repeated here. On a phone
@@ -13,7 +14,7 @@ import { DOCS_BACK } from "@/lib/platform/docs-layout";
 export function DocsGuides({ groups }: { groups: DocsGroup[] }) {
   const pathname = usePathname() ?? "";
   const active = pathname.split("/").filter(Boolean).pop() ?? "start";
-  const back = DOCS_BACK.platform;
+  const back = docsBackFor("platform", useDocsOrigin());
   return (
     <div className="docs-guides-col docs-side">
       <Link className="docs-back-link" href={back.href}>

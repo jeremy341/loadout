@@ -9,7 +9,7 @@ const render = (body: string) => renderToStaticMarkup(
   <ReactMarkdown remarkPlugins={[remarkGfm, remarkDocsHeadings, remarkDocsTables, remarkDocsSections]} skipHtml>{body}</ReactMarkdown>,
 ).replace(/\n/g, '');
 
-describe('one sheet per H2 section', () => {
+describe('one section per H2 inside the guide sheet', () => {
   test('keeps the introduction outside and each H2 with its H3s inside one sheet', () => {
     const html = render('Intro.\n\n## One {#first}\n\nA\n\n### Detail\n\nB\n\n## Two\n\nC');
     expect(html).toBe('<p>Intro.</p><section class="doc-sheet"><h2 id="first">One</h2><p>A</p><h3 id="detail">Detail</h3><p>B</p></section><section class="doc-sheet"><h2 id="two">Two</h2><p>C</p></section>');

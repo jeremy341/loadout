@@ -25,7 +25,7 @@ export function PlannedPrizes() {
   return (
     <section className="zsec" id="shop" aria-labelledby="shop-title">
       <AsciiField html={ART["rewards"]} side="left" top="70px" />
-      <AsciiField html={ART["eras"]} side="right" top="90px" />
+      <AsciiField html={ART["eras"]} side="right" top="90px" solid={{ shape: "globe", cols: 48, rows: 23 }} />
       <h2 className="zh2" id="shop-title">Prizes</h2>
       <PrizeCarousel label="Example prizes">
         {PRIZES.map(({ category, id, photo, width, height }) => {

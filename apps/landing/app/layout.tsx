@@ -22,6 +22,7 @@ import { MotionPreference } from "./_components/motion-preference";
 import { DisplayPreferencesEffects } from "./_components/display-preferences";
 import { AccessibilityProvider } from "./_components/Accessibility";
 import { SmoothScroll } from "./_components/SmoothScroll";
+import { DocsOriginTracker } from "./docs/docs-origin";
 import { CreationEffectHost } from "@/components/effects/creation/CreationEffectHost";
 import { siteConfig } from "./site-config";
 import { PRE_PAINT_SCRIPT } from "./_components/entrance-script";
@@ -54,6 +55,6 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return <html lang="en" data-motion-paused="true" suppressHydrationWarning className={`${display.variable} ${pixel.variable} ${mono.variable} ${dot.variable} ${artMono.variable}`}>
     <head><script dangerouslySetInnerHTML={{ __html: PRE_PAINT_SCRIPT }} /></head>
-    <body><AccessibilityProvider><DisplayPreferencesEffects /><MotionPreference /><SmoothScroll>{children}</SmoothScroll><CreationEffectHost /></AccessibilityProvider></body>
+    <body><AccessibilityProvider><DisplayPreferencesEffects /><MotionPreference /><DocsOriginTracker /><SmoothScroll>{children}</SmoothScroll><CreationEffectHost /></AccessibilityProvider></body>
   </html>;
 }

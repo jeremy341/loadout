@@ -50,7 +50,7 @@ export const SHOP_QUERY_MAX = 80;
 
 // A pixel sprite from the homepage's own set, for items that are not a physical product (a ticket, a grant) and for any item
 // that has no photo yet.
-const sprite = (name: string) => ({ photo: `/loadout/sprites/${name}.png`, width: 32, height: 32, icon: true }) as const;
+const sprite = (name: string, size: 32 | 64 = 32) => ({ photo: `/loadout/sprites/${name}.png`, width: size, height: size, icon: true }) as const;
 
 // A photo from Wikimedia Commons under an open licence; the item page credits the photographer.
 const commons = (file: string, by: string, licence: string) => ({ by, licence, url: `https://commons.wikimedia.org/wiki/File:${file}` });
@@ -65,7 +65,7 @@ const commons = (file: string, by: string, licence: string) => ({ by, licence, u
 // grants and anything without a photo yet use LOADOUT's own sprites. Limited items first.
 export const SHOP_ITEMS: readonly ShopItem[] = [
   // Experiences and travel
-  { id: "conference-grant", name: "$50 technical conference grant", kind: "Travel", blurb: "Toward a ticket to a developer or hardware conference.", tracks: [], baseOre: 115, ...sprite("people") },
+  { id: "conference-grant", name: "$50 technical conference grant", kind: "Travel", blurb: "Toward a ticket to a developer or hardware conference.", tracks: [], baseOre: 115, ...sprite("people", 64) },
   { id: "book-grant", name: "$25 technical book grant", kind: "Learning", blurb: "Toward the book that explains the thing you are stuck on.", tracks: [], baseOre: 60, ...sprite("cap") },
   // General gear
   { id: "screwdriver-set", name: "Electric precision screwdriver set", kind: "Bench and lab", blurb: "A powered driver and a case of small bits to open, fix and rebuild almost anything.", tracks: [], baseOre: 70, photo: "/loadout/shop/screwdriver-set.2acd7a24.webp", width: 659, height: 754 },

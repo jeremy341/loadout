@@ -23,7 +23,7 @@ import { lockProjectJournal } from "./journal-lock";
 import { checkLapseUrl, validateLapseUrl } from "./lapse";
 import { UNDECIDED_ENTRY } from "./media-limits";
 import { removeImage } from "./media-store";
-import { requireViewer, requireWritableViewer } from "./session";
+import { requireViewer, requireSandboxViewer, requireWritableViewer } from "./session";
 import type { Prisma } from "../generated/prisma/client";
 
 // A saved add or update also names the stored entry, so the project page can mark that one card.
@@ -179,7 +179,7 @@ async function ownedEntryProject(entryId: string, viewerId: string): Promise<str
 }
 
 export async function addJournalEntry(_prev: JournalFormState, formData: FormData): Promise<JournalFormState> {
-  const viewer = await requireWritableViewer();
+  const viewer = await requireSandboxViewer();
   const notAdmitted = await admissionRefusal(viewer);
   if (notAdmitted) return error(notAdmitted);
   const projectId = text(formData.get("projectId"));
@@ -227,7 +227,7 @@ export async function addJournalEntry(_prev: JournalFormState, formData: FormDat
 }
 
 export async function updateJournalEntry(_prev: JournalFormState, formData: FormData): Promise<JournalFormState> {
-  const viewer = await requireWritableViewer();
+  const viewer = await requireSandboxViewer();
   const notAdmitted = await admissionRefusal(viewer);
   if (notAdmitted) return error(notAdmitted);
   const entryId = text(formData.get("entryId"));
@@ -277,7 +277,7 @@ export async function updateJournalEntry(_prev: JournalFormState, formData: Form
 }
 
 export async function deleteJournalEntry(_prev: FormState, formData: FormData): Promise<FormState> {
-  const viewer = await requireWritableViewer();
+  const viewer = await requireSandboxViewer();
   const notAdmitted = await admissionRefusal(viewer);
   if (notAdmitted) return error(notAdmitted);
   const entryId = text(formData.get("entryId"));

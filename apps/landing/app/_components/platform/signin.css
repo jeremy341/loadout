@@ -6,21 +6,31 @@
   position: relative;
   z-index: var(--pf-z-base);
   display: grid;
-  place-items: center;
+  align-content: center;
+  justify-items: center;
+  gap: var(--pf-space-4);
   min-height: 100dvh;
   padding: var(--pf-space-7) var(--pf-space-4);
   box-sizing: border-box;
 }
 
-.pf .pf-signin-card { width: 100%; max-width: 480px; box-sizing: border-box; display: grid; gap: var(--pf-space-4); padding: var(--pf-space-5) var(--pf-space-5) var(--pf-space-6); }
-.pf .pf-signin-brand { margin: 0 0 var(--pf-space-2); color: var(--pf-fg); }
+.pf .pf-signin-card { width: 100%; max-width: 520px; box-sizing: border-box; display: grid; gap: var(--pf-space-4); padding: var(--pf-space-6) var(--pf-space-6) var(--pf-space-6); }
+.pf .pf-signin-brand { margin: 0 0 var(--pf-space-3); color: var(--pf-fg); font-size: 1.35em; }
 .pf .pf-signin-card .pf-lead { margin: 0; max-width: 48ch; }
 
 .pf .pf-signin-card .pf-form { display: grid; gap: var(--pf-space-4); width: 100%; }
 .pf .pf-signin-card .ui-field { margin: 0; }
 .pf .pf-signin-card .ui-btn { width: 100%; }
 
+/* Sponsor and Participant: the shared tab strip, set a little apart from the heading. */
+.pf .pf-signin-card .pf-signin-tabs { margin: 0; }
+.pf .pf-signin-card .pf-signin-tabs .ui-tabs-list > li { flex: 1; }
+.pf .pf-signin-card .pf-signin-tabs .ui-tab { width: 100%; justify-content: center; font-family: var(--pf-font-display); font-size: var(--pf-text-18, 18px); }
+.pf .pf-signin-card .pf-z-title { margin: var(--pf-space-2) 0 0; }
+.pf .pf-signin-foot { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--pf-space-2) var(--pf-space-5); margin: 0; font-size: var(--pf-text-14, 14px); }
+.pf .pf-signin-foot a { display: inline-flex; align-items: center; min-height: 44px; color: var(--pf-fg); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+
 @media (max-width: 560px) {
-  .pf-signin-main { padding: var(--pf-space-6) var(--pf-space-4); place-items: start center; }
+  .pf-signin-main { padding: var(--pf-space-6) var(--pf-space-4); align-content: start; }
   .pf .pf-signin-card { padding: var(--pf-space-4) var(--pf-space-4) var(--pf-space-5); }
 }

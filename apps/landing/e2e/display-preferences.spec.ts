@@ -244,7 +244,7 @@ test("semantic card headings retain their former div typography and size", async
     });
     expect(differences).toEqual([]);
     await expect(page.locator("#tracks h3.zh3")).toHaveCount(4);
-    await expect(page.locator("#process h3.cn")).toHaveCount(9);
+    await expect(page.locator("#process h3.cn")).toHaveCount(5);
   }
 });
 

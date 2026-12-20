@@ -50,6 +50,15 @@ describe("platform gate in the proxy", () => {
     });
   });
 
+  test("with the gate on, the accessibility page is still public on the main host, and still gated on the review host", () => {
+    withGate(() => {
+      const open = run("http://localhost:3011/accessibility");
+      expect(open.headers.get("location")).toBeNull();
+      expect(open.headers.get("x-middleware-next")).toBe("1");
+      expect(run("http://review.example.test/accessibility", "review.example.test").status).not.toBe(200);
+    });
+  });
+
   test("with the gate on, a valid unlock cookie passes the gate", () => {
     withGate(() => {
       const response = run("http://localhost:3011/dashboard", "localhost:3011", platformGateToken(ENV));

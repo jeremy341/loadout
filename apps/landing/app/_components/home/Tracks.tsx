@@ -1,8 +1,10 @@
+import Image from "next/image";
+import { TRACK_SPRITES } from "../platform/TrackIcon";
 import { TRACK_BUILDS } from "./tracks-data";
 import { ART } from "./art";
 import { AsciiField } from "./AsciiField";
 
-// Pick your track (.ulpi/design/homepage-redesign.md): four paper tiles, each with its sprite, its name and one real
+// Pick your track (.ulpi/design/homepage-redesign.md): four paper tiles, each with the track's own sprite (the same four as the dashboard), its name and one real
 // example. Owner, 19 Dec 2026: less template-like, so each tile is a slightly tilted sheet with a numbered ink tab, like a
 // divider in a field binder, and no coloured stripe.
 export function Tracks() {
@@ -13,9 +15,7 @@ export function Tracks() {
       <ul className="ztracks">
         {TRACK_BUILDS.map((track, index) => (
           <li className="zsheet ztrack" data-track={track.name.toLowerCase()} data-n={String(index + 1).padStart(2, "0")} key={track.name}>
-            <svg className="ic l" viewBox="0 0 32 32" aria-hidden="true">
-              <use href={"#i-" + track.icon}></use>
-            </svg>
+            <Image className="ztrack-ic" src={`/loadout/sprites/${TRACK_SPRITES[track.name.toLowerCase()]}.png`} alt="" width={32} height={32} unoptimized />
             <h3 className="zh3">{track.name}</h3>
             <p><span className="ztrack-eg">e.g.</span> {track.short}</p>
           </li>

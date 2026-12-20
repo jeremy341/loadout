@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { Logo } from "@/app/_components/home/Logo";
 import { PlatformBackdrop } from "@/components/shell/PlatformBackdrop";
@@ -17,6 +18,10 @@ export function SignInFrame({ children }: { children: ReactNode }) {
           </p>
           {children}
         </div>
+        <p className="pf-signin-foot">
+          <Link href="/">← Back to homepage</Link>
+          <Link href="/docs/start">Read the docs</Link>
+        </p>
       </main>
     </div>
   );

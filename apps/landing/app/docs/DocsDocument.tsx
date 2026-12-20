@@ -5,16 +5,16 @@ import type { DocsItem, DocsPage } from "./docs-data";
 import { remarkDocsHeadings, remarkDocsSections, remarkDocsTables } from "./docs-markdown";
 import { DocsInlineToc, DocsToc } from "./DocsToc";
 import { AccessibilityLink } from "../_components/Accessibility";
-import { DOCS_BACK } from "@/lib/platform/docs-layout";
+import { DocsFinishLink } from "./DocsFinishLink";
 
 // `embedded` is true inside the participant platform, where the platform already supplies the one main landmark, so the scrolling
 // article is a labelled region instead of a second main, and the last link goes back to projects.
 export function DocsDocument({ page, previous, next, embedded = false }: { page: DocsPage; previous?: DocsItem; next?: DocsItem; embedded?: boolean }) {
   const Frame = embedded ? "div" : "main";
-  const out = DOCS_BACK[embedded ? "platform" : "public"];
   return <>
     <Frame className="docs-main" id="docs-main" data-lenis-prevent tabIndex={0} aria-label="Documentation content" role={embedded ? "region" : undefined}>
       <article className="doc">
+        <div className="doc-page">
         <header className="doc-header">
           <span className="eyebrow">{page.group}</span>
           <h1>{page.label}</h1>
@@ -37,10 +37,11 @@ export function DocsDocument({ page, previous, next, embedded = false }: { page:
             skipHtml
           >{page.body}</ReactMarkdown>
         </div>
+        </div>
         <p className="doc-sign">Built with Love by the LOADOUT team <span aria-hidden="true">·</span> <AccessibilityLink className="doc-accessibility-link" /></p>
         <nav className="doc-foot" aria-label="Documentation navigation">
           {previous ? <Link href={`/docs/${previous.slug}`}><span>PREVIOUS</span><b>{previous.label}</b></Link> : <span />}
-          {next ? <Link className="next" href={`/docs/${next.slug}`}><span>NEXT</span><b>{next.label}</b></Link> : <Link className="next" href={out.href}><span>FINISH</span><b>{embedded ? "Back to projects" : "Return to LOADOUT"}</b></Link>}
+          {next ? <Link className="next" href={`/docs/${next.slug}`}><span>NEXT</span><b>{next.label}</b></Link> : <DocsFinishLink embedded={embedded} />}
         </nav>
       </article>
     </Frame>

@@ -18,6 +18,7 @@ import { runHackatimeSync } from "./jobs/hackatime-sync";
 import { runQueueHealth } from "./jobs/queue-health";
 import { runRateLimitCleanup } from "./jobs/rate-limit-cleanup";
 import { runSessionCleanup } from "./jobs/session-cleanup";
+import { runSponsorCleanup } from "./jobs/sponsor-cleanup";
 import { runStatsSnapshot } from "./jobs/stats-snapshot";
 import { sweepFraudy } from "../fraud/fraudy";
 import { sweepPrecheck } from "../fraud/precheck-data";
@@ -39,6 +40,7 @@ export type JobName =
   | "queue-health"
   | "rate-limit-cleanup"
   | "session-cleanup"
+  | "sponsor-cleanup"
   | "fraud-precheck"
   | "fraud-robert-sync"
   | "erasure";
@@ -77,6 +79,10 @@ export const JOBS: Readonly<Record<JobName, JobDefinition>> = Object.freeze({
   "session-cleanup": {
     description: "Removes expired sessions, old bot cache rows, and other data past retention.",
     run: runSessionCleanup,
+  },
+  "sponsor-cleanup": {
+    description: "Deletes sponsor guest accounts older than 20 minutes, with everything they wrote. Reports counts only.",
+    run: runSponsorCleanup,
   },
   "rate-limit-cleanup": {
     description: "Drops RateLimitHit windows that ended more than a day ago. Reports only the number removed.",

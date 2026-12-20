@@ -30,9 +30,6 @@ html[data-display-theme="light"] .docs-embedded, html[data-display-theme="light"
 .pf .docs-side .docs-search-box:focus-within { outline-offset: -2px; }
 /* Result text is reading text, not a sidebar link: undo the display face base.css gives to every link in the sidebar. */
 html body .pf.pf .docs-side .docs-search-results a { font-family: var(--pf-font-ui), monospace; }
-/* The narrow sidebar: less padding round the field, so the whole placeholder shows beside the word Search. */
-.pf .docs-side .docs-search .docs-search-box input { padding: 8px 0 8px 8px; }
-.pf .docs-side .docs-search-label { padding: 0 8px 0 4px; }
 .docs-side .docs-search-results { position: static; max-height: none; margin: 6px 0 0; box-shadow: none; }
 
 /* The sidebar is the dashboard's paper sheet, not a ruled panel. It has the same wavy edge and shadow (paper.css), so the Docs directory

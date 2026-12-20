@@ -16,7 +16,7 @@ import { placeOrder } from "@/lib/platform/orders-data";
 import { admissionRefusal } from "@/lib/platform/eligibility-gate";
 import { requisitionOffer, requisitionReasonText, requisitionsAvailable, requisitionsEarned } from "@/lib/platform/requisitions";
 import type { Track } from "@/lib/platform/progress";
-import { requireWritableViewer, sessionShipTo } from "@/lib/platform/session";
+import { requireSandboxViewer, requireWritableViewer, sessionShipTo } from "@/lib/platform/session";
 import { openShipTo } from "@/lib/platform/ship-to";
 import { priceFor, shopItemById } from "@/lib/platform/shop";
 import { shopOrderingOn } from "@/lib/platform/shop-ordering";
@@ -60,7 +60,7 @@ export async function placeOrderAction(_prev: FormState, formData: FormData): Pr
 }
 
 export async function toggleSaveAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  const viewer = await requireWritableViewer();
+  const viewer = await requireSandboxViewer();
   const itemId = text(formData.get("itemId"));
   if (!shopItemById(itemId)) return { status: "error", message: "That item is not in the shop." };
 

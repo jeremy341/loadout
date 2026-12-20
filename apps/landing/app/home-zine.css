@@ -515,3 +515,11 @@ html[data-motion-paused="true"] .home .zdocs-btn::after { transition: none; }
 }
 @media (forced-colors: active), (prefers-contrast: more) { .home.zine .pit { -webkit-mask-image: none; mask-image: none; } }
 html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .home.zine .pit { -webkit-mask-image: none; mask-image: none; }
+/* At 125% to 200% reading size the way-back label on the flow chart grows wider, and half of it sits past the loop's right
+   edge, so with the loop 8px from the edge it spilled out of the chart. At those sizes the loop keeps a gutter that grows
+   with the text, and on narrow screens the chart's side padding grows to match. */
+html:is([data-reading-size="125"], [data-reading-size="150"], [data-reading-size="200"]) .home.zine #process .fl > .floop { right: max(calc(4px + 12px * var(--reading-scale, 1)), 50% - 500px); }
+@media (max-width: 700px) {
+  html:is([data-reading-size="125"], [data-reading-size="150"], [data-reading-size="200"]) .home.zine #process .fl { padding-inline: calc(16px + 12px * var(--reading-scale, 1)); }
+  html:is([data-reading-size="125"], [data-reading-size="150"], [data-reading-size="200"]) .home.zine #process .fl > .floop { left: calc(100% - 16px - 12px * var(--reading-scale, 1)); right: calc(4px + 12px * var(--reading-scale, 1)); }
+}

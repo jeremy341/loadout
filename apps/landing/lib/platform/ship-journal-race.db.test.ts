@@ -67,15 +67,16 @@ describe.skipIf(!process.env.DATABASE_URL)("ship and journal writes under the pr
     const { projectId, entryId } = await shippableProject("submit");
     let pending: Promise<unknown> | undefined;
     await db().$transaction(async (tx) => {
-      // A journal write that has the lock and deletes the only entry, not yet committed.
+      // A journal write that has the lock and leaves the only entry too short for the hour it logs, not yet committed. Journals are
+      // optional, so a deleted entry would no longer block a ship; a too-short one still does.
       await lockProjectJournal(tx, projectId);
-      await tx.journalEntry.delete({ where: { id: entryId } });
+      await tx.journalEntry.update({ where: { id: entryId }, data: { body: "Too short." } });
       pending = submitShip({ status: "idle" }, await submitForm(projectId));
       await settledOrBlocked(pending);
     });
     const result = (await pending) as { status: string; message: string };
     expect(result.status).toBe("error");
-    expect(result.message).toMatch(/journal entry/i);
+    expect(result.message).toMatch(/journal entry is too short/i);
     expect((await db().project.findUnique({ where: { id: projectId }, select: { status: true } }))?.status).toBe("draft");
   });
 

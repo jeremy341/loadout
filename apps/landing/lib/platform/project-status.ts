@@ -42,8 +42,8 @@ export type StatusRow = {
 };
 
 export const STATUS: Record<ProjectStatus, StatusRow> = {
-  draft: { label: "Draft", phase: "open", step: 0, line: "Log your time and write a journal entry for every 8 hours. Ship opens once your journal is up to date." },
-  logging: { label: "Logging", phase: "open", step: 1, line: "Keep logging. A journal entry is due for every 8 hours of work." },
+  draft: { label: "Draft", phase: "open", step: 0, line: "Build the project, and write journal entries whenever you want to show progress. Ship once the checks pass." },
+  logging: { label: "Logging", phase: "open", step: 1, line: "Keep building. Journal entries are optional devlogs of your progress." },
   submitted: { label: "Submitted", phase: "waiting", step: 2, line: "Your ship is in. A reviewer will pick it up." },
   "in-review": { label: "In review", phase: "waiting", step: 3, line: "A reviewer is looking at your ship." },
   "fraud-review": { label: "In review", phase: "waiting", step: 3, line: "Your ship passed its first review and is waiting for its final checks." },

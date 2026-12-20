@@ -452,12 +452,6 @@ export function creditFor(minutes: number): { hours: number; ore: number; usd: n
   return { hours, ore, usd: Math.round(((ore * USD_PER_TEN_ORE) / 10) * 100) / 100, depth: hours };
 }
 
-// The journal guide is at least one entry for every eight hours of development, and at least one entry at all.
-export const JOURNAL_HOURS = 8;
-export function journalsExpected(minutes: number): number {
-  return Math.max(1, Math.floor(minutes / 60 / JOURNAL_HOURS));
-}
-
 // Tracked against journaled time as the share of the total that is tracked time (Pixl's logged hours bar, split by source).
 export function hoursSplit(ship: ReviewShip): { tracked: number; journaled: number; trackedPercent: number } {
   const tracked = trackedMinutes(ship);

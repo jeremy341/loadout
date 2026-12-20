@@ -187,8 +187,11 @@ describe("keptTotal", () => {
     ]);
     expect(result).toEqual({ ok: true, value: { claimed: 120, kept: 90, allFull: false } });
   });
-  it("fails on an entry with no action and on a clarification", () => {
-    expect(keptTotal([{ minutes: 60 }]).ok).toBe(false);
+  it("counts an entry with no action in full, as Pixl's journals do, and skips one that logs no time", () => {
+    expect(keptTotal([{ minutes: 60 }, { minutes: 30, action: "partial", keptMinutes: 10 }, { minutes: 0 }])).toEqual({ ok: true, value: { claimed: 90, kept: 70, allFull: false } });
+    expect(keptTotal([{ minutes: 60 }])).toEqual({ ok: true, value: { claimed: 60, kept: 60, allFull: true } });
+  });
+  it("fails while an entry waits on a clarification", () => {
     expect(keptTotal([{ minutes: 60, action: "clarify" }]).ok).toBe(false);
   });
   it("fails on an invalid partial", () => {
@@ -233,11 +236,22 @@ describe("verdictEffect", () => {
     if (!result.ok) return;
     expect(result.value).toMatchObject({ minutes: 0, ore: 0, trackXp: 0, oreStatus: "pending", state: "fraud-review", claimable: true });
   });
-  it("refuses to approve with no entries, an undecided entry, a clarification or zero kept", () => {
+  it("refuses to approve with no hours, a clarification or zero kept", () => {
     expect(verdictEffect({ kind: "approve" }, [], second).ok).toBe(false);
-    expect(verdictEffect({ kind: "approve" }, [{ minutes: 60 }], second).ok).toBe(false);
+    expect(verdictEffect({ kind: "approve" }, [{ minutes: 0 }], second).ok).toBe(false);
     expect(verdictEffect({ kind: "approve" }, [{ minutes: 60, action: "clarify" }], second).ok).toBe(false);
     expect(verdictEffect({ kind: "approve" }, [{ minutes: 60, action: "reject" }], second).ok).toBe(false);
+  });
+  it("approves an untouched entry in full, as Pixl's journals do", () => {
+    const result = verdictEffect({ kind: "approve" }, [{ minutes: 60 }], second);
+    expect(result.ok && result.value).toMatchObject({ minutes: 60, ore: 10, reduced: false });
+  });
+  it("credits the ship total the reviewer gives, never above what the journals keep", () => {
+    const lowered = verdictEffect({ kind: "approve" }, [{ minutes: 120 }], { ...second, creditedMinutes: 90 });
+    expect(lowered.ok && lowered.value).toMatchObject({ minutes: 90, ore: 15, reduced: true });
+    expect(verdictEffect({ kind: "approve" }, [{ minutes: 120 }], { ...second, creditedMinutes: 121 }).ok).toBe(false);
+    expect(verdictEffect({ kind: "approve" }, [{ minutes: 120 }], { ...second, creditedMinutes: 0 }).ok).toBe(false);
+    expect(verdictEffect({ kind: "approve" }, [{ minutes: 120 }], { ...second, creditedMinutes: -1 }).ok).toBe(false);
   });
   it("needs changes credits nothing, needs a reason, stays claimable, at either stage", () => {
     for (const opts of [first, second]) {
@@ -248,7 +262,7 @@ describe("verdictEffect", () => {
     }
     expect(verdictEffect({ kind: "needs_changes", reason: "   " }, full, second).ok).toBe(false);
   });
-  it("needs changes works while entries are still undecided", () => {
+  it("needs changes works while an entry waits on a clarification", () => {
     expect(verdictEffect({ kind: "needs_changes", reason: "Please clarify" }, [{ minutes: 60 }, { minutes: 20, action: "clarify" }], first).ok).toBe(true);
   });
   it("does not fit the track is a needs-changes reason that opens the track", () => {

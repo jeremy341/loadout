@@ -45,7 +45,7 @@ async function deleteOwnProject(page: Page, id: string, name: string) {
   await expect(page).toHaveURL(/\/dashboard\/projects$/, { timeout: 15000 });
 }
 
-test("a builder adds a journal entry, sees the hours, is told off for a bad quarter hour, and deletes it", async ({ page }) => {
+test("a builder adds a journal entry, sees the hours, is told off for too many hours, and deletes it", async ({ page }) => {
   test.setTimeout(120000);
   test.skip(STAFF_MODE, "participant pages are checked in builder mode");
   const name = `Journal check ${Date.now()}`;
@@ -61,19 +61,17 @@ test("a builder adds a journal entry, sees the hours, is told off for a bad quar
   await expect(page.getByRole("heading", { level: 1, name: "New journal entry" })).toBeVisible({ timeout: 30000 });
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
-  // An empty title, then a bad quarter hour, then a long session, which only a Hardware project is reminded about.
-  await page.getByRole("button", { name: "Save journal entry" }).click();
-  await expect(page.locator(".ui-inline-error", { hasText: "Give the entry a title." })).toBeVisible();
+  // The title is optional, as in Pixl; too many hours are refused beside the field, and a long session reminds only a Hardware project.
   await page.getByLabel("Title").fill("Wired the first board");
-  await page.getByLabel("What did you work on?").fill("Soldered the **header**.\nChecked each pin with a meter. <b>not bold</b> [bad](javascript:alert(1))");
+  await page.getByLabel("What did you work on?").fill("Soldered the **header**.\nChecked each pin with a meter. <b>not bold</b> [bad](javascript:alert(1))\n\nThen I traced the power rail from the regulator to every chip, found one cold joint near the second header, reflowed it and measured the rail again under load. The second board came up clean on the first try, so I wrote the steps down for the third build.");
   // Preview shows how the Markdown will read, then goes back to the box.
   await page.getByRole("button", { name: "Preview" }).click();
   await expect(page.getByTestId("journal-preview").locator("strong")).toHaveText("header");
   await page.getByRole("button", { name: "Write" }).click();
   await expect(page.getByLabel("What did you work on?")).toBeVisible();
-  // No hours yet: the server says so next to the field.
+  await page.getByLabel("Hours", { exact: true }).fill("101");
   await page.getByRole("button", { name: "Save journal entry" }).click();
-  await expect(page.locator(".ui-inline-error", { hasText: "Enter the hours you worked." })).toBeVisible();
+  await expect(page.getByText("One entry covers up to 100 hours.")).toBeVisible();
   await page.getByLabel("Hours", { exact: true }).fill("9");
   // The Lapse reminder is for Hardware projects only; this one is Systems, so a long session shows no advice.
   await expect(page.getByText("needs at least one Lapse recording", { exact: false })).toHaveCount(0);
@@ -108,7 +106,11 @@ test("a builder adds a journal entry, sees the hours, is told off for a bad quar
   await expect(page.getByLabel("Hours", { exact: true })).toHaveValue("2");
   await expect(page.getByLabel("Minutes", { exact: true })).toHaveValue("30");
   await page.getByLabel("Title").fill("Wired the second board");
+  // An edit is held to the same text rule as a new entry: 2.5 logged hours need 250 characters.
   await page.getByLabel("What did you work on?").fill("Checked *every* pin.");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.locator(".ui-inline-error", { hasText: "needs at least 250 characters" })).toBeVisible({ timeout: 15000 });
+  await page.getByLabel("What did you work on?").fill(`Checked *every* pin. ${"Measured each rail under load, wrote the readings down and compared them with the first board. ".repeat(3)}`);
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page).toHaveURL(/\/dashboard\/projects\/[^/]+$/, { timeout: 15000 });
   await expect(page.getByTestId("journal-entry").getByRole("heading", { level: 3, name: "Wired the second board" })).toBeVisible({ timeout: 15000 });
@@ -186,9 +188,9 @@ test("several entries add up, show newest first and each keep their owner contro
   await createProject(page, name);
   const id = currentProjectId(page);
   const added = [
-    { title: "First board wired", body: "Wired the first board and checked every pin with a meter before powering it.", hours: 1 },
-    { title: "Second board wired", body: "Wired the second board, then compared both boards under the same test setup.", hours: 2 },
-    { title: "Third board wired", body: "Wired the third board and wrote down the differences so the next build is quicker.", hours: 3 },
+    { title: "First board wired", body: "Wired the first board and checked every pin with a meter before powering it. ".repeat(2), hours: 1 },
+    { title: "Second board wired", body: "Wired the second board, then compared both boards under the same test setup. ".repeat(3), hours: 2 },
+    { title: "Third board wired", body: "Wired the third board and wrote down the differences so the next build is quicker. ".repeat(4), hours: 3 },
   ];
   try {
     for (const entry of added) await addJournalEntryViaPage(page, entry);

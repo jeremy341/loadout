@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 import {
   JOURNAL_ACTION_LABELS,
   JOURNAL_ACTIONS,
-  JOURNAL_HOURS,
   ORE_PER_HOUR,
   QUALITY_DIMENSIONS,
   REVIEW_STATUSES,
@@ -100,11 +99,14 @@ export const GUIDELINE_PAGES: GuidelinePage[] = [
     body: (
       <div className="space-y-3 text-sm leading-relaxed">
         <p>
-          Each tracked minute can be assigned to one journal entry only. Time before LOADOUT started, time already used in another YSWS,
-          and time spent only reading or watching do not count. A builder writes at least one entry for every {JOURNAL_HOURS} hours of
-          development.
+          Journals are optional devlogs, as in Pixl. A builder may ship with none, and an entry may log no time. Each tracked minute can
+          be in one journal entry only. Time before LOADOUT started, time already used in another YSWS, and time spent only reading or
+          watching do not count.
         </p>
-        <p>On each entry a reviewer can:</p>
+        <p>
+          You credit one total for the ship in the review form. An entry you leave alone counts in full. To lower one entry, cut it in
+          the Journals tab. On each entry a reviewer can:
+        </p>
         <ul className="list-disc space-y-1 pl-5">
           {JOURNAL_ACTIONS.map((action) => (
             <li key={action}>{JOURNAL_ACTION_LABELS[action]}</li>
@@ -258,7 +260,7 @@ export const GUIDELINE_PAGES: GuidelinePage[] = [
           </li>
           <li>
             <Key>
-              <strong>Journals are due every {JOURNAL_HOURS} hours.</strong> A tracked minute is in one entry only.
+              <strong>Journals are optional.</strong> An entry counts in full unless you cut it. A tracked minute is in one entry only.
             </Key>
           </li>
           <li>

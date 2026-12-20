@@ -13,6 +13,8 @@ const entry = (hours = 2, length = 400, lapseUrl: string | null = null): ShipJou
 const codes = (project: ShipProject, journals: ShipJournal[], context: ShipContext = {}) => checkShip(project, journals, NOW, context).blockers.map((b) => b.code);
 const ready: ShipContext = { attested: true, eligibilityRefusal: null, lapseHosts: [] };
 
+const note = () => "n".repeat(100);
+
 describe("checkShip", () => {
   it("passes a complete project", () => {
     const result = checkShip(good, [entry()], NOW, ready);
@@ -22,7 +24,7 @@ describe("checkShip", () => {
 
   it("lists blockers in checklist order", () => {
     const empty = { ...good, description: null, track: null, repoUrl: null };
-    expect(codes(empty, [])).toEqual(["description_required", "track_required", "source_required", "journal_required", "eligibility_blocked", "attestation_required"]);
+    expect(codes(empty, [])).toEqual(["description_required", "track_required", "source_required", "eligibility_blocked", "attestation_required"]);
   });
 
   it("needs a description of 40 characters", () => {
@@ -52,8 +54,13 @@ describe("checkShip", () => {
     expect(codes({ ...good, demoUrl: "ftp://x.dev" }, [entry()], ready)).toEqual(["demo_invalid"]);
   });
 
-  it("needs a journal entry with 100 characters per logged hour", () => {
-    expect(codes(good, [], ready)).toEqual(["journal_required"]);
+  it("ships with no journal, as in Pixl", () => {
+    expect(codes(good, [], ready)).toEqual([]);
+    expect(checkShip(good, [], NOW, ready).items.some((item) => item.code === "journal_too_short")).toBe(false);
+  });
+
+  it("needs 100 characters per logged hour on an entry that logs time, and only a body on one that logs none", () => {
+    expect(codes(good, [entry(0, 1)], ready)).toEqual([]);
     expect(codes(good, [entry(1, 99)], ready)).toEqual(["journal_too_short"]);
     expect(codes(good, [entry(1, 100)], ready)).toEqual([]);
     expect(codes(good, [entry(0.25, 100)], ready)).toEqual([]);
@@ -66,10 +73,8 @@ describe("checkShip", () => {
     expect(codes(good, [{ hours: 1, body }], ready)).toEqual(["journal_too_short"]);
   });
 
-  it("makes the 8 hour rule a blocker at submit", () => {
-    expect(codes(good, [entry(8, 800)], ready)).toEqual([]);
-    expect(codes(good, [entry(12, 1200)], ready)).toEqual(["journal_due"]);
-    expect(codes(good, [entry(12, 1200), entry(1, 100)], ready)).toEqual([]);
+  it("has no entry-per-hours rule", () => {
+    expect(codes(good, [entry(40, 4000)], ready)).toEqual([]);
   });
 
   it("holds eligibility and the tick", () => {
@@ -144,6 +149,15 @@ describe("checkShip", () => {
     expect(codes(update, [partiallyKept], { ...ready, changeNote: note, priorApprovedMinutes: 120 })).toEqual(["update_minimum"]);
   });
 
+  it("counts only entries written since the last approval when the entries say which were approved", () => {
+    const update = { ...good, isUpdate: true };
+    const context = { ...ready, changeNote: note(), priorApprovedMinutes: 120 };
+    // The 10 approved hours were credited at 2 hours (a ship total lower than the entries, as Pixl allows). They never count again.
+    const approved: ShipJournal = { ...entry(10, 1000), approved: true };
+    expect(codes(update, [approved, { ...entry(4.5, 800), approved: false }], context)).toEqual(["update_minimum"]);
+    expect(codes(update, [approved, { ...entry(5, 800), approved: false }], context)).toEqual([]);
+  });
+
   it("keeps Pixl's rule for a resubmit after needs changes: no hour minimum", () => {
     const note = "n".repeat(100);
     expect(codes({ ...good, status: "needs-changes" }, [entry(1, 300)], { ...ready, changeNote: note, priorApprovedMinutes: 600 })).toEqual([]);
@@ -166,11 +180,12 @@ describe("firstTriggerBlocker", () => {
 });
 
 describe("journal text helpers", () => {
-  it("needs 100 characters per hour, at least 100", () => {
+  it("needs 100 characters per logged hour, at least 100, and none beyond a body when no time is logged", () => {
     expect(journalTextNeeded(0.25)).toBe(100);
     expect(journalTextNeeded(1)).toBe(100);
     expect(journalTextNeeded(2.5)).toBe(250);
-    expect(journalTextNeeded(Number.NaN)).toBe(100);
+    expect(journalTextNeeded(0)).toBe(0);
+    expect(journalTextNeeded(Number.NaN)).toBe(0);
   });
   it("measures text without image embeds", () => {
     expect(journalTextLength("  hello ![a](https://x.dev/i.png) ")).toBe(5);

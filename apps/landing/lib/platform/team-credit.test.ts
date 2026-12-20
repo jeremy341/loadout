@@ -38,19 +38,21 @@ describe("allocateOre", () => {
 });
 
 describe("creditEntries", () => {
-  it("reads approved entries as prior credit and decided ones as this cycle's", () => {
+  it("reads approved entries as prior credit, and this cycle's entries in full unless a decision cut them", () => {
     const entries = creditEntries([
       { authorId: "a", minutes: 120, status: "approved", reviewAction: null, keptMinutes: null },
       { authorId: "a", minutes: 120, status: "approved", reviewAction: "partial", keptMinutes: 60 },
       { authorId: "b", minutes: 90, status: "logged", reviewAction: "approve-all", keptMinutes: 90 },
       { authorId: "b", minutes: 90, status: "logged", reviewAction: "reject", keptMinutes: 0 },
       { authorId: "c", minutes: 90, status: "logged", reviewAction: null, keptMinutes: null },
+      { authorId: "c", minutes: 0, status: "logged", reviewAction: null, keptMinutes: null },
     ]);
     expect(entries).toEqual([
       { authorId: "a", keptMinutes: 120, fresh: false },
       { authorId: "a", keptMinutes: 60, fresh: false },
       { authorId: "b", keptMinutes: 90, fresh: true },
       { authorId: "b", keptMinutes: 0, fresh: true },
+      { authorId: "c", keptMinutes: 90, fresh: true },
     ]);
   });
 });

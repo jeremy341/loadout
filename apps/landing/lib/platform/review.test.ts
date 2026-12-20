@@ -43,7 +43,6 @@ import {
   isOwnShip,
   isRushed,
   journaledMinutes,
-  journalsExpected,
   keptMinutes,
   listFor,
   lockFor,
@@ -441,11 +440,6 @@ describe("time", () => {
     expect(ageLabel(18)).toBe("18h");
     expect(ageLabel(47.9)).toBe("47h");
     expect(ageLabel(48)).toBe("2d");
-  });
-
-  test("one journal entry is expected for every eight hours, and at least one", () => {
-    expect(journalsExpected(60)).toBe(1);
-    expect(journalsExpected(16 * 60)).toBe(2);
   });
 
   test("reviewer actions on journaled time", () => {

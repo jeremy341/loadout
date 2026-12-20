@@ -186,6 +186,47 @@ describe.skipIf(!HAS_DB)("team credit against the database", () => {
     ]);
   });
 
+  test("an entry the reviewer never touched is approved in full, as Pixl's journals are", async () => {
+    const owner = await person("untouched");
+    const ship = await project(owner, [], [{ authorId: owner, minutes: 120, reviewAction: null, keptMinutes: null }, { authorId: owner, minutes: 0, reviewAction: null, keptMinutes: null }]);
+    expect((await approve(ship.seq)).status).toBe("saved");
+    await toSecondPass(ship.id);
+    expect((await approve(ship.seq)).status).toBe("saved");
+    const stored = await db().project.findUniqueOrThrow({ where: { id: ship.id }, select: { status: true, approvedMinutes: true } });
+    expect(stored).toEqual({ status: "approved", approvedMinutes: 120 });
+    expect(await held(owner, ship.id)).toBe(20);
+    expect(await db().journalEntry.count({ where: { projectId: ship.id, status: { not: "approved" } } })).toBe(0);
+  });
+
+  test("the reviewer's ship total lowers the credit, split between the authors by their kept minutes", async () => {
+    const owner = await person("total-owner");
+    const mate = await person("total-mate");
+    const ship = await project(owner, [mate], [{ authorId: owner, minutes: 300, reviewAction: null, keptMinutes: null }, { authorId: mate, minutes: 300, reviewAction: null, keptMinutes: null }]);
+    const lowered = () => A.reviewVerdict(IDLE, form(ship.seq, { verdict: "approve", note: NOTE, auditNote, approvedHours: "6" }));
+    // A negative total is refused.
+    expect((await A.reviewVerdict(IDLE, form(ship.seq, { verdict: "approve", note: "x", auditNote, approvedHours: "-1" }))).status).toBe("error");
+    expect((await lowered()).status).toBe("saved");
+    await toSecondPass(ship.id);
+    expect((await lowered()).status).toBe("saved");
+    expect((await db().project.findUniqueOrThrow({ where: { id: ship.id }, select: { approvedMinutes: true } })).approvedMinutes).toBe(360);
+    // 6 hours are 60 Ore for the team, split evenly by the equal minutes each kept.
+    expect(await held(owner, ship.id)).toBe(30);
+    expect(await held(mate, ship.id)).toBe(30);
+  });
+
+  test("an update counts the earlier approval at what was credited, not at the entries' full hours", async () => {
+    const owner = await person("update-total");
+    // 10 hours of entries were approved earlier at a ship total of 2 hours.
+    const ship = await project(owner, [], [
+      { authorId: owner, minutes: 600, status: "approved", reviewAction: null, keptMinutes: null },
+      { authorId: owner, minutes: 240, reviewAction: null, keptMinutes: null },
+    ], { approvedMinutes: 120, isUpdate: true, status: "second-pass" });
+    // 4 new hours are short of the 5-hour update minimum, even though the old entries hold 8 more hours than were credited.
+    const result = await approve(ship.seq);
+    expect(result.status).toBe("error");
+    expect((result as { message: string }).message).toContain("5 new approved hours");
+  });
+
   test("each teammate gets pending Ore for their own entries, reversed exactly, then confirmed; the total is one person's", async () => {
     const { owner, mate, ship } = await approvedTeam(300, 310);
     expect((await rows(owner, ship.id)).map((row) => [row.status, row.amountOre])).toEqual([["pending", 50], ["pending", -50], ["confirmed", 50]]);

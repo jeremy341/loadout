@@ -43,7 +43,8 @@ test("the Ship tab is a thin entry; a draft with gaps shows its blockers on the 
   // The wizard always sets a track, so that blocker only belongs to old projects.
   await expect(list.getByText("Pick one of the four tracks", { exact: false })).toHaveCount(0);
   await expect(list.getByText("Add the public https address of your source code.")).toBeVisible();
-  await expect(list.getByText("Write at least one journal entry about the work.")).toBeVisible();
+  // Journals are optional, as in Pixl: a bare draft has no journal blocker.
+  await expect(list.getByText("journal entry about the work", { exact: false })).toHaveCount(0);
   // Uploads off: the image check waits. Uploads on (LOADOUT_UPLOADS): it is a real check and shows its label.
   await expect(list.getByText("Waiting for uploads", { exact: false }).or(list.getByText("Journal entries have photos"))).toBeVisible();
   await expect(list.getByText("Waiting for Hackatime. It does not block you yet.")).toBeVisible();
@@ -59,10 +60,11 @@ test("the Ship tab is a thin entry; a draft with gaps shows its blockers on the 
     track: "Tools",
   });
   await openShipPage(page);
-  await expect(list.getByText("Write at least one journal entry about the work.")).toBeVisible({ timeout: 15000 });
+  // With the gaps filled the project can ship without a journal entry.
+  await expect(review).toBeEnabled({ timeout: 15000 });
   await expect(list.getByText("Pick one of the four tracks", { exact: false })).toHaveCount(0);
 
-  // One journal entry with enough text for the hours it logs.
+  // A journal entry with enough text for the hours it logs keeps it ready.
   await page.goto(new URL(page.url()).pathname.replace(/\/ship$/, ""));
   await addJournalEntryViaPage(page, {
     title: "Parsed the first file",

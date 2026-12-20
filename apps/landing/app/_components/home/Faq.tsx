@@ -25,7 +25,7 @@ export const homepageFaq = HOMEPAGE_QUESTIONS.map((question) => {
 export function Faq() {
   return (
     <section className="zsec" id="faq" aria-labelledby="faq-title">
-      <AsciiField html={ART["people"]} side="right" top="70px" />
+      <AsciiField html={ART["people"]} side="right" top="70px" solid={{ shape: "builder", cols: 36, rows: 18 }} />
       <h2 className="zh2" id="faq-title">Questions</h2>
       <div className="zfaq">
         <FaqAccordion items={homepageFaq} helpUrl={LOADOUT_HELP_URL} />

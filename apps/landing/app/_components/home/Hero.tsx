@@ -36,8 +36,8 @@ const EXAMPLE_ORE = EXAMPLE.baseOre.toLocaleString("en-US");
 export function Hero() {
   return (
     <section className="zhero" aria-labelledby="hero-title">
-      <AsciiField html={ART["hero-left"]} side="left" />
-      <AsciiField html={ART["hero-right"]} side="right" />
+      <AsciiField html={ART["hero-left"]} side="left" solid={{ shape: "gear", cols: 36, rows: 18 }} />
+      <AsciiField html={ART["hero-right"]} side="right" solid={{ shape: "planet", cols: 40, rows: 20 }} />
       <div className="zhero-text">
         <ScrambleHeadline
           label={`${heroCopy.headline} ${heroCopy.accent}`}

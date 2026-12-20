@@ -20,7 +20,9 @@ Keep them as you build. Leave it until shipping day and you'll be trying to reme
 
 These numbers can differ. If a session is unclear, we may ask about it or approve only the part we can verify.
 
-The journal is optional, and there is no rule about how many entries you need. [Your project journal](/docs/journal) has the entry rules. Hardware ships also need a bill of materials, though the ship check doesn't block on it yet. Project pages are public, drafts included. Only a banned project is hidden. Lapse links are shown to reviewers, not on public pages.
+Software projects need Hackatime, and Hardware projects need a Lapse recording. Neither connection is live yet. For now the ship check shows Hackatime as waiting, and it blocks a Hardware ship without a Lapse recording, which you paste into a [journal entry](/docs/journal#lapse). Hardware ships also need a bill of materials, though the check doesn't block on it yet.
+
+The journal is optional, and there is no rule about how many entries you need. [Your project journal](/docs/journal) has the entry rules. Project pages are public, drafts included, and only a banned project is hidden. Reviewers see your Lapse links, but other builders don't.
 
 ## Setting up your trackers {#setup}
 

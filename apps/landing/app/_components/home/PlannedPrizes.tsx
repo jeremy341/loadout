@@ -24,7 +24,7 @@ const catalog = (id: string) => shopItemById(id) as ShopItem;
 export function PlannedPrizes() {
   return (
     <section className="zsec" id="shop" aria-labelledby="shop-title">
-      <AsciiField html={ART["rewards"]} side="left" top="70px" />
+      <AsciiField html={ART["rewards"]} side="left" top="70px" solid={{ shape: "gift", cols: 36, rows: 18 }} />
       <AsciiField html={ART["eras"]} side="right" top="90px" solid={{ shape: "globe", cols: 48, rows: 23 }} />
       <h2 className="zh2" id="shop-title">Prizes</h2>
       <PrizeCarousel label="Example prizes">

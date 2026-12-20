@@ -10,7 +10,7 @@ import { AsciiField } from "./AsciiField";
 export function Tracks() {
   return (
     <section className="zsec" id="tracks" aria-labelledby="tracks-title">
-      <AsciiField html={ART["tracks"]} side="right" top="70px" />
+      <AsciiField html={ART["tracks"]} side="right" top="70px" solid={{ shape: "chip", cols: 36, rows: 18 }} />
       <h2 className="zh2" id="tracks-title">Pick your track</h2>
       <ul className="ztracks">
         {TRACK_BUILDS.map((track, index) => (

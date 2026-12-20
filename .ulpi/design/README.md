@@ -13,6 +13,14 @@ Updated 15 Dec 2026 (docs refresh, D5). The briefs were merged into one record p
 - No forum, threads or chat on Community. The shop takes no requests and has no voting.
 - Platform body text is 15px. Docs and the homepage keep 16px.
 
+## Working briefs
+
+- [Homepage rotating ASCII](home-rotating-ascii.md)
+- [Docs sidebar sections](docs-sidebar-disclosures.md)
+- [Accessibility modal refresh](accessibility-modal-refresh.md)
+- [Docs sidebar sections](docs-sidebar-disclosures.md)
+- [Accessibility modal refresh](accessibility-modal-refresh.md)
+
 ## Area records (new, 15 Dec 2026)
 
 Written from the code on this base. Each names its routes and code, and says what is built and what is not.

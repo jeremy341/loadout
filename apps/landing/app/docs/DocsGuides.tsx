@@ -23,8 +23,8 @@ export function DocsGuides({ groups }: { groups: DocsGroup[] }) {
       <DocsSearch key={pathname} />
       <nav className="docs-guides-nav" aria-label="Documentation sections">
         {groups.map((group) => (
-          <div className="docs-guides-group" key={group.label} role="group" aria-label={group.label}>
-            <p className="docs-guides-label" aria-hidden="true">{group.label}</p>
+          <details className="docs-guides-group" key={group.label} open>
+            <summary className="docs-guides-label">{group.label}</summary>
             {group.items.map((item) => (
               <Link
                 className={active === item.slug ? "docs-guides-link active" : "docs-guides-link"}
@@ -35,7 +35,7 @@ export function DocsGuides({ groups }: { groups: DocsGroup[] }) {
                 {item.label}
               </Link>
             ))}
-          </div>
+          </details>
         ))}
         <AccessibilityLink className="docs-guides-link docs-accessibility-link" />
       </nav>

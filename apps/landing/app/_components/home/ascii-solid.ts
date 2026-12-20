@@ -1,7 +1,7 @@
 // A small three.js scene drawn as text: a solid turns, the scene is rendered a few pixels per character, and each character cell is
 // picked from a ramp by how bright and how covered it is. The three solids stand in for the section drawings they replace
 // (a crate, the Track XP star, a ringed globe). Everything is created in the browser, on demand, and disposed with the field.
-export type SolidShape = "crate" | "star" | "globe";
+export type SolidShape = "crate" | "star" | "globe" | "gear" | "planet" | "chip" | "gift" | "builder";
 export type Solid = { frame: (angle: number) => string; dispose: () => void };
 
 // Light to dense. The first character is a space: an empty cell.
@@ -20,7 +20,7 @@ type MeshMaker = (geometry: Geometry, using?: Material) => Mesh;
 type Parts = { THREE: Three; mesh: MeshMaker; dim: Material };
 
 // How far back the camera stands for each solid, so each fills the field about the same.
-const CAMERA_Z: Record<SolidShape, number> = { crate: 9.6, star: 8, globe: 11 };
+const CAMERA_Z: Record<SolidShape, number> = { crate: 9.6, star: 8, globe: 11, gear: 8, planet: 8, chip: 8, gift: 8, builder: 8 };
 
 type Vec3 = [number, number, number];
 
@@ -74,7 +74,70 @@ function buildGlobe({ THREE, mesh }: Parts, solid: import("three").Group) {
   solid.add(ring);
 }
 
-const BUILDERS: Record<SolidShape, (parts: Parts, solid: import("three").Group) => void> = { crate: buildCrate, star: buildStar, globe: buildGlobe };
+function buildGear({ THREE, mesh }: Parts, solid: import("three").Group) {
+    const wheel = new THREE.Shape();
+    for (let i = 0; i < 32; i += 1) {
+      const a = i * Math.PI / 16;
+      const radius = i % 4 === 1 || i % 4 === 2 ? 2 : 1.6;
+      if (i === 0) wheel.moveTo(Math.cos(a) * radius, Math.sin(a) * radius);
+      else wheel.lineTo(Math.cos(a) * radius, Math.sin(a) * radius);
+    }
+    wheel.closePath();
+    const hole = new THREE.Path();
+    hole.absarc(0, 0, 0.6, 0, Math.PI * 2, true);
+    wheel.holes.push(hole);
+    const geometry = new THREE.ExtrudeGeometry(wheel, { depth: 0.55, bevelEnabled: false });
+    geometry.center();
+    solid.add(mesh(geometry));
+
+}
+
+function buildChip({ THREE, mesh, dim }: Parts, solid: import("three").Group) {
+    solid.add(mesh(new THREE.BoxGeometry(2.6, 2.6, 0.5), dim));
+    solid.add(mesh(new THREE.BoxGeometry(1.4, 1.4, 0.62)));
+    for (let i = -2; i <= 2; i += 1) {
+      for (const sign of [-1, 1]) {
+        const horizontal = mesh(new THREE.BoxGeometry(0.65, 0.18, 0.18));
+        horizontal.position.set(sign * 1.55, i * 0.45, 0);
+        solid.add(horizontal);
+        const vertical = mesh(new THREE.BoxGeometry(0.18, 0.65, 0.18));
+        vertical.position.set(i * 0.45, sign * 1.55, 0);
+        solid.add(vertical);
+      }
+    }
+
+}
+
+function buildGift({ THREE, mesh, dim }: Parts, solid: import("three").Group) {
+    solid.add(mesh(new THREE.BoxGeometry(2.3, 2, 1.8), dim));
+    const lid = mesh(new THREE.BoxGeometry(2.55, 0.35, 2));
+    lid.position.y = 1.1; solid.add(lid);
+    solid.add(mesh(new THREE.BoxGeometry(0.32, 2.4, 2.04)));
+    for (const sign of [-1, 1]) {
+      const bow = mesh(new THREE.TorusGeometry(0.45, 0.13, 6, 16));
+      bow.position.set(sign * 0.42, 1.55, 0); bow.rotation.z = sign * 0.55;
+      solid.add(bow);
+    }
+
+}
+
+function buildBuilder({ THREE, mesh, dim }: Parts, solid: import("three").Group) {
+    const body = mesh(new THREE.BoxGeometry(1.9, 1.4, 0.8), dim);
+    body.position.y = -0.75; solid.add(body);
+    const head = mesh(new THREE.SphereGeometry(0.75, 12, 8));
+    head.position.y = 0.55; solid.add(head);
+    const helmet = mesh(new THREE.SphereGeometry(0.82, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2));
+    helmet.position.y = 0.7; solid.add(helmet);
+    const brim = mesh(new THREE.CylinderGeometry(0.95, 0.95, 0.12, 12));
+    brim.position.y = 0.72; solid.add(brim);
+
+}
+
+function buildPlanet({ THREE, mesh }: Parts, solid: import("three").Group) {
+  solid.add(mesh(new THREE.IcosahedronGeometry(1.7, 1)));
+}
+
+const BUILDERS: Record<SolidShape, (parts: Parts, solid: import("three").Group) => void> = { crate: buildCrate, star: buildStar, globe: buildGlobe, gear: buildGear, chip: buildChip, gift: buildGift, builder: buildBuilder, planet: buildPlanet };
 
 type Image = { pixels: Uint8Array; w: number; h: number };
 

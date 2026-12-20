@@ -3,6 +3,8 @@ import { canWriteAsViewer } from "./session";
 import { checkSponsorPassword, isSponsorGuestEmail, isSponsorViewer, SPONSOR_ROLE, SPONSOR_TTL_MS, sponsorExpiry, sponsorGuestEmail, sponsorLoginEnabled } from "./sponsor-login";
 
 const env = { LOADOUT_SPONSOR_PASSWORD: "a-long-sponsor-password" };
+// canWriteAsViewer takes the whole process environment; these tests pass only the variables they need.
+const vars = (values: Record<string, string> = {}) => values as NodeJS.ProcessEnv;
 
 describe("sponsor login password", () => {
   test("is off when no password is set", () => {
@@ -36,16 +38,16 @@ describe("the sponsor guest account", () => {
   });
 
   test("fails the general write check, even when impersonation writes are on", () => {
-    expect(canWriteAsViewer({ roles: [SPONSOR_ROLE] }, {})).toBe(false);
-    expect(canWriteAsViewer({ roles: [SPONSOR_ROLE] }, { LOADOUT_IMPERSONATION_WRITES: "1" })).toBe(false);
+    expect(canWriteAsViewer({ roles: [SPONSOR_ROLE] }, vars())).toBe(false);
+    expect(canWriteAsViewer({ roles: [SPONSOR_ROLE] }, vars({ LOADOUT_IMPERSONATION_WRITES: "1" }))).toBe(false);
   });
 
   test("other people keep their usual rules", () => {
-    expect(canWriteAsViewer({ roles: [] }, {})).toBe(true);
-    expect(canWriteAsViewer({}, {})).toBe(true);
+    expect(canWriteAsViewer({ roles: [] }, vars())).toBe(true);
+    expect(canWriteAsViewer({}, vars())).toBe(true);
     const impersonation = { id: "i", actorId: "a", actorName: "A" };
-    expect(canWriteAsViewer({ roles: [], impersonation }, {})).toBe(false);
-    expect(canWriteAsViewer({ roles: [], impersonation }, { LOADOUT_IMPERSONATION_WRITES: "1" })).toBe(true);
+    expect(canWriteAsViewer({ roles: [], impersonation }, vars())).toBe(false);
+    expect(canWriteAsViewer({ roles: [], impersonation }, vars({ LOADOUT_IMPERSONATION_WRITES: "1" }))).toBe(true);
   });
 
   test("each guest has its own reserved address, and lives for 20 minutes", () => {

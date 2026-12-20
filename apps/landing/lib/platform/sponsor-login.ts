@@ -24,8 +24,13 @@ export function sponsorLoginEnabled(env: Env = process.env): boolean {
 }
 
 // Compares hashes of equal length, so the time taken does not depend on how much of the password matched.
+function isFilledString(raw: unknown): raw is string {
+  return typeof raw === "string" && raw.length > 0;
+}
+
 export function checkSponsorPassword(raw: unknown, env: Env = process.env): boolean {
-  if (!sponsorLoginEnabled(env) || typeof raw !== "string" || raw.length === 0) return false;
+  if (!sponsorLoginEnabled(env)) return false;
+  if (!isFilledString(raw)) return false;
   const given = createHash("sha256").update(raw.trim()).digest();
   const wanted = createHash("sha256").update(configured(env)).digest();
   return timingSafeEqual(given, wanted);

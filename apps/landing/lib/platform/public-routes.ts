@@ -31,6 +31,8 @@ export const PUBLIC_ROUTES: readonly RouteRule[] = Object.freeze([
   { method: "GET", pattern: "/api/auth/hackclub/callback" },
   // The shared platform password check that comes before Hack Club Auth (no session yet).
   { method: "POST", pattern: "/api/auth/platform-gate" },
+  // The shared sponsor password (no session yet): same-origin only, rate limited per IP, off until LOADOUT_SPONSOR_PASSWORD is set.
+  { method: "POST", pattern: "/api/auth/sponsor" },
   // Static API documentation: no data about anyone, no script, no key needed.
   { method: "GET", pattern: "/api/v1/docs" },
   { method: "GET", pattern: "/api/v1/openapi.yaml" },

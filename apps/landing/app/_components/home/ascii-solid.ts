@@ -11,6 +11,107 @@ const SS = 3;
 // A character cell is about twice as tall as it is wide.
 const CELL_ASPECT = 2;
 
+type Three = typeof import("three");
+type Geometry = import("three").BufferGeometry;
+type Material = import("three").Material;
+type Mesh = import("three").Mesh;
+// Makes a mesh from a geometry, in the bright material unless another is given, and keeps the geometry for dispose().
+type MeshMaker = (geometry: Geometry, using?: Material) => Mesh;
+type Parts = { THREE: Three; mesh: MeshMaker; dim: Material };
+
+// How far back the camera stands for each solid, so each fills the field about the same.
+const CAMERA_Z: Record<SolidShape, number> = { crate: 9.6, star: 8, globe: 11 };
+
+type Vec3 = [number, number, number];
+
+// The twelve edges of a cube with corners at ±half: four along each axis, each placed by its two fixed coordinates.
+type Edge = { size: Vec3; at: Vec3 };
+function crateEdges(half: number, long: number, bar: number): Edge[] {
+  const corners = [-half, half].flatMap((a) => [-half, half].map((b): [number, number] => [a, b]));
+  return [
+    ...corners.map(([y, z]): Edge => ({ size: [long, bar, bar], at: [0, y, z] })),
+    ...corners.map(([x, z]): Edge => ({ size: [bar, long, bar], at: [x, 0, z] })),
+    ...corners.map(([x, y]): Edge => ({ size: [bar, bar, long], at: [x, y, 0] })),
+  ];
+}
+
+// A crate: a bright frame round dim panels, with a brace across the front and back, so every face looks different as it turns.
+function buildCrate({ THREE, mesh, dim }: Parts, solid: import("three").Group) {
+  solid.add(mesh(new THREE.BoxGeometry(2.1, 2.1, 2.1), dim));
+  const bar = 0.3;
+  for (const edge of crateEdges(1.1, 2.1 + bar, bar)) {
+    const part = mesh(new THREE.BoxGeometry(...edge.size));
+    part.position.set(...edge.at);
+    solid.add(part);
+  }
+  for (const z of [-1.06, 1.06]) {
+    const brace = mesh(new THREE.BoxGeometry(0.24, 2.9, 0.12));
+    brace.position.z = z;
+    brace.rotation.z = Math.PI / 4;
+    solid.add(brace);
+  }
+}
+
+// The Track XP star: five points, extruded with a small bevel.
+function buildStar({ THREE, mesh }: Parts, solid: import("three").Group) {
+  const points = Array.from({ length: 10 }, (_, i) => {
+    const radius = i % 2 === 0 ? 2.1 : 0.95;
+    const angle = Math.PI / 2 + (i * Math.PI) / 5;
+    return new THREE.Vector2(Math.cos(angle) * radius, Math.sin(angle) * radius);
+  });
+  const star = new THREE.Shape(points);
+  star.closePath();
+  const geometry = new THREE.ExtrudeGeometry(star, { depth: 0.7, bevelEnabled: true, bevelThickness: 0.14, bevelSize: 0.14, bevelSegments: 1 });
+  geometry.center();
+  solid.add(mesh(geometry));
+}
+
+// A ringed globe.
+function buildGlobe({ THREE, mesh }: Parts, solid: import("three").Group) {
+  solid.add(mesh(new THREE.IcosahedronGeometry(1.7, 1)));
+  const ring = mesh(new THREE.TorusGeometry(2.7, 0.16, 5, 36));
+  ring.rotation.x = Math.PI / 2.3;
+  solid.add(ring);
+}
+
+const BUILDERS: Record<SolidShape, (parts: Parts, solid: import("three").Group) => void> = { crate: buildCrate, star: buildStar, globe: buildGlobe };
+
+type Image = { pixels: Uint8Array; w: number; h: number };
+
+// How many of a cell's SS × SS pixels are covered, and their summed brightness. The target is read bottom-up.
+function sampleCell({ pixels, w, h }: Image, row: number, col: number) {
+  let cover = 0;
+  let light = 0;
+  for (let j = 0; j < SS; j += 1) {
+    const y = h - 1 - (row * SS + j);
+    for (let i = 0; i < SS; i += 1) {
+      const at = (y * w + col * SS + i) * 4;
+      const seen = pixels[at + 3] >= 128;
+      cover += seen ? 1 : 0;
+      light += seen ? (pixels[at] * 0.3 + pixels[at + 1] * 0.59 + pixels[at + 2] * 0.11) / 255 : 0;
+    }
+  }
+  return { cover, light };
+}
+
+// The ramp character for a cell: empty when barely covered, denser the brighter and fuller it is.
+function cellChar({ cover, light }: { cover: number; light: number }) {
+  const share = cover / (SS * SS);
+  if (share < 0.12) return " ";
+  const tone = Math.max(0, Math.min(1, ((light / cover) - 0.05) / 0.85)) ** 0.8;
+  return RAMP[Math.max(1, Math.round(tone * (RAMP.length - 1) * (0.45 + 0.55 * share)))];
+}
+
+function toText(image: Image, cols: number, rows: number) {
+  const lines: string[] = [];
+  for (let row = 0; row < rows; row += 1) {
+    let line = "";
+    for (let col = 0; col < cols; col += 1) line += cellChar(sampleCell(image, row, col));
+    lines.push(line);
+  }
+  return lines.join("\n");
+}
+
 export async function createSolid(shape: SolidShape, cols: number, rows: number): Promise<Solid> {
   const THREE = await import("three");
   const w = cols * SS;
@@ -22,7 +123,7 @@ export async function createSolid(shape: SolidShape, cols: number, rows: number)
   const target = new THREE.WebGLRenderTarget(w, h);
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(32, cols / (rows * CELL_ASPECT), 0.1, 60);
-  camera.position.set(0, 0, shape === "globe" ? 11 : shape === "crate" ? 9.6 : 8);
+  camera.position.set(0, 0, CAMERA_Z[shape]);
   scene.add(new THREE.AmbientLight(0xffffff, 0.2));
   const key = new THREE.DirectionalLight(0xffffff, 2.6);
   key.position.set(-3, 4, 6);
@@ -32,101 +133,27 @@ export async function createSolid(shape: SolidShape, cols: number, rows: number)
   const material = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true });
   const dim = new THREE.MeshLambertMaterial({ color: 0x777777, flatShading: true });
   const geometries: { dispose: () => void }[] = [];
-  const mesh = (geometry: import("three").BufferGeometry, using = material) => {
+  const mesh: MeshMaker = (geometry, using = material) => {
     geometries.push(geometry);
     return new THREE.Mesh(geometry, using);
   };
   const solid = new THREE.Group();
-
-  if (shape === "crate") {
-    // A crate: a bright frame round dim panels, with a brace across the front and back, so every face looks different as it turns.
-    solid.add(mesh(new THREE.BoxGeometry(2.1, 2.1, 2.1), dim));
-    const half = 1.1;
-    const bar = 0.3;
-    const long = 2.1 + bar;
-    for (const y of [-half, half]) {
-      for (const z of [-half, half]) {
-        const along = mesh(new THREE.BoxGeometry(long, bar, bar));
-        along.position.set(0, y, z);
-        solid.add(along);
-      }
-    }
-    for (const x of [-half, half]) {
-      for (const z of [-half, half]) {
-        const up = mesh(new THREE.BoxGeometry(bar, long, bar));
-        up.position.set(x, 0, z);
-        solid.add(up);
-      }
-      for (const y of [-half, half]) {
-        const depth = mesh(new THREE.BoxGeometry(bar, bar, long));
-        depth.position.set(x, y, 0);
-        solid.add(depth);
-      }
-    }
-    for (const z of [-1.06, 1.06]) {
-      const brace = mesh(new THREE.BoxGeometry(0.24, 2.9, 0.12));
-      brace.position.z = z;
-      brace.rotation.z = Math.PI / 4;
-      solid.add(brace);
-    }
-  } else if (shape === "star") {
-    const star = new THREE.Shape();
-    for (let i = 0; i < 10; i += 1) {
-      const radius = i % 2 === 0 ? 2.1 : 0.95;
-      const angle = Math.PI / 2 + (i * Math.PI) / 5;
-      const x = Math.cos(angle) * radius;
-      const y = Math.sin(angle) * radius;
-      if (i === 0) star.moveTo(x, y);
-      else star.lineTo(x, y);
-    }
-    star.closePath();
-    const geometry = new THREE.ExtrudeGeometry(star, { depth: 0.7, bevelEnabled: true, bevelThickness: 0.14, bevelSize: 0.14, bevelSegments: 1 });
-    geometry.center();
-    solid.add(mesh(geometry));
-  } else {
-    solid.add(mesh(new THREE.IcosahedronGeometry(1.7, 1)));
-    const ring = mesh(new THREE.TorusGeometry(2.7, 0.16, 5, 36));
-    ring.rotation.x = Math.PI / 2.3;
-    solid.add(ring);
-  }
+  BUILDERS[shape]({ THREE, mesh, dim }, solid);
   scene.add(solid);
 
-  const pixels = new Uint8Array(w * h * 4);
+  const image: Image = { pixels: new Uint8Array(w * h * 4), w, h };
+  const globe = shape === "globe";
 
   return {
     frame(angle: number) {
       solid.rotation.y = angle;
-      solid.rotation.x = shape === "globe" ? 0.25 : 0.35 + Math.sin(angle * 0.5) * 0.12;
-      solid.rotation.z = shape === "globe" ? 0.3 : 0;
+      solid.rotation.x = globe ? 0.25 : 0.35 + Math.sin(angle * 0.5) * 0.12;
+      solid.rotation.z = globe ? 0.3 : 0;
       renderer.setRenderTarget(target);
       renderer.render(scene, camera);
-      renderer.readRenderTargetPixels(target, 0, 0, w, h, pixels);
+      renderer.readRenderTargetPixels(target, 0, 0, w, h, image.pixels);
       renderer.setRenderTarget(null);
-      const lines: string[] = [];
-      for (let row = 0; row < rows; row += 1) {
-        let line = "";
-        for (let col = 0; col < cols; col += 1) {
-          let cover = 0;
-          let light = 0;
-          for (let j = 0; j < SS; j += 1) {
-            // The target is read bottom-up.
-            const y = h - 1 - (row * SS + j);
-            for (let i = 0; i < SS; i += 1) {
-              const at = (y * w + col * SS + i) * 4;
-              if (pixels[at + 3] < 128) continue;
-              cover += 1;
-              light += (pixels[at] * 0.3 + pixels[at + 1] * 0.59 + pixels[at + 2] * 0.11) / 255;
-            }
-          }
-          const share = cover / (SS * SS);
-          if (share < 0.12) { line += " "; continue; }
-          const tone = Math.max(0, Math.min(1, ((light / cover) - 0.05) / 0.85)) ** 0.8;
-          const index = Math.max(1, Math.round(tone * (RAMP.length - 1) * (0.45 + 0.55 * share)));
-          line += RAMP[index];
-        }
-        lines.push(line);
-      }
-      return lines.join("\n");
+      return toText(image, cols, rows);
     },
     dispose() {
       geometries.forEach((geometry) => geometry.dispose());

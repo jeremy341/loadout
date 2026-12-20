@@ -22,32 +22,43 @@ const SHARED_PER_MINUTE = { limit: 100, windowMs: 60_000 } as const;
 const back = (request: Request, code: SignInError, init?: ResponseInit) =>
   NextResponse.redirect(publicUrl(request, `${SIGN_IN_PATH}?tab=sponsor&error=${code}`), { status: 303, ...init });
 
-export async function POST(request: Request) {
-  if (!sameOrigin(request)) return new NextResponse("Forbidden", { status: 403 });
-  if (!sponsorLoginEnabled()) return NextResponse.redirect(publicUrl(request, SIGN_IN_PATH), 303);
-
+// The per-IP guess limit, or a response that ends the request: throttled, or failed closed when the limit store is down.
+async function guessLimit(request: Request): Promise<Response | null> {
   const ip = clientIp(request);
-  let limit;
+  const rate = ip === UNKNOWN_IP ? SHARED_PER_MINUTE : SPONSOR_PER_MINUTE;
   try {
-    limit = await checkLimit({ key: `sponsor-login:${ip}:minute`, ...(ip === UNKNOWN_IP ? SHARED_PER_MINUTE : SPONSOR_PER_MINUTE) });
+    const limit = await checkLimit({ key: `sponsor-login:${ip}:minute`, ...rate });
+    return limit.ok ? null : back(request, "throttled", { headers: { ...rateLimitHeaders(limit), "Cache-Control": "no-store" } });
   } catch {
     // No rate-limit store means no way to stop guessing: fail closed with the generic message.
     return back(request, "sponsor_failed");
   }
-  if (!limit.ok) return back(request, "throttled", { headers: { ...rateLimitHeaders(limit), "Cache-Control": "no-store" } });
+}
+
+// A new guest account, after sweeping the ones past their time, or null when the database is not reachable.
+async function newGuest(now: Date): Promise<string | null> {
+  try {
+    // Sweep first, so guests that are past their time go whenever a new one arrives, even between job runs.
+    await deleteExpiredSponsorGuests(now).catch(() => undefined);
+    return await createSponsorGuest();
+  } catch {
+    return null;
+  }
+}
+
+export async function POST(request: Request) {
+  if (!sameOrigin(request)) return new NextResponse("Forbidden", { status: 403 });
+  if (!sponsorLoginEnabled()) return NextResponse.redirect(publicUrl(request, SIGN_IN_PATH), 303);
+
+  const stopped = await guessLimit(request);
+  if (stopped) return stopped;
 
   const form = await request.formData().catch(() => null);
   if (!checkSponsorPassword(form?.get("password"))) return back(request, "sponsor_failed");
 
   const now = new Date();
-  let personId: string;
-  try {
-    // Sweep first, so guests that are past their time go whenever a new one arrives, even between job runs.
-    await deleteExpiredSponsorGuests(now).catch(() => undefined);
-    personId = await createSponsorGuest();
-  } catch {
-    return back(request, "server_error");
-  }
+  const personId = await newGuest(now);
+  if (!personId) return back(request, "server_error");
 
   const { token, expires } = await createSession(personId, now, null, SPONSOR_TTL_MS);
   const response = NextResponse.redirect(publicUrl(request, "/dashboard/projects"), 303);

@@ -21,21 +21,21 @@ export interface VerdictWindow {
   reviewerList: { name: string; reviews: number }[];
 }
 
-// Each verdict has one fixed fill, reused across every time window so a bar always means the same verdict. The staff area is black and
-// white, so the fills differ by pattern as well as by tone: solid ink, solid gray, diagonal stripes, dots. Every bar also carries its
-// label and its count, so nothing depends on telling the fills apart.
+// Each verdict has one fixed fill, reused across every time window so a bar always means the same verdict. The fills take the status
+// colours and differ by pattern as well: solid, solid, diagonal stripes, dots. Every bar also carries its label and its count, so nothing
+// depends on telling the fills apart.
 const BUCKETS: { key: keyof VerdictCounts; label: string; fill: CSSProperties }[] = [
-  { key: "approved", label: "Approved (final)", fill: { background: "var(--text)" } },
-  { key: "firstPass", label: "Approved (first pass)", fill: { background: "var(--muted)" } },
+  { key: "approved", label: "Approved (final)", fill: { background: "var(--st-ok)" } },
+  { key: "firstPass", label: "Approved (first pass)", fill: { background: "var(--chart-1)" } },
   {
     key: "changes",
     label: "Changes requested",
-    fill: { background: "repeating-linear-gradient(135deg, var(--text) 0 1.5px, transparent 1.5px 7px)", boxShadow: "inset 0 0 0 1px var(--text)" },
+    fill: { background: "repeating-linear-gradient(135deg, var(--st-warn) 0 1.5px, transparent 1.5px 7px)", boxShadow: "inset 0 0 0 1px var(--st-warn)" },
   },
   {
     key: "rejected",
     label: "Rejected",
-    fill: { background: "radial-gradient(circle, var(--text) 1.3px, transparent 1.6px) 0 0 / 6px 6px", boxShadow: "inset 0 0 0 1px var(--text)" },
+    fill: { background: "radial-gradient(circle, var(--st-err) 1.3px, transparent 1.6px) 0 0 / 6px 6px", boxShadow: "inset 0 0 0 1px var(--st-err)" },
   },
 ];
 

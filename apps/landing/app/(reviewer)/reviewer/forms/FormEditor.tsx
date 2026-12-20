@@ -8,8 +8,8 @@ import type { FormConfigRow, FormQuestion } from "@/reviewer-dash/lib/db";
 
 const idle: FormState = { status: "idle" };
 // A field in error gets a doubled ink border, and its message is semibold ink: the word says what is wrong, the weight says it matters.
-const invalidStyle = { borderColor: "var(--text)", boxShadow: "inset 0 0 0 1px var(--text)" } as const;
-const errorStyle = { color: "var(--text)", fontWeight: "var(--w-strong)" } as const;
+const invalidStyle = { borderColor: "var(--st-err)", boxShadow: "inset 0 0 0 1px var(--st-err)" } as const;
+const errorStyle = { color: "var(--st-err)", fontWeight: "var(--w-strong)" } as const;
 
 type RowErrors = { key?: string; label?: string; duplicate?: boolean };
 

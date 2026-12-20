@@ -27,10 +27,10 @@ export default async function FulfillersPage() {
   return (
     <div className="fd-page">
       <Link href="/fulfillment" className="hc-link fd-back">← All orders</Link>
-      <header className="fd-head">
-        <div className="min-w-0">
+      <header className="fd-head hc-page-head">
+        <div className="hc-page-head-text">
           <h1 className="hc-title">Fulfillers</h1>
-          <p className="hc-caption mt-1">Who can claim and ship orders. Removing someone keeps their history.</p>
+          <p className="hc-page-desc">Who can claim and ship orders. Removing someone keeps their history.</p>
         </div>
       </header>
 

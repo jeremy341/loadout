@@ -39,7 +39,7 @@ import {
 
 export const dynamic = "force-dynamic";
 
-const ROW = "border-b border-[var(--border)] px-4 py-3 last:border-b-0";
+const ROW = "hc-list-row px-4 py-3";
 
 function fmt(n: number): string {
   return Math.abs(n - Math.round(n)) < 0.05 ? String(Math.round(n)) : n.toFixed(1);

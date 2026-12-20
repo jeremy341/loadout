@@ -35,7 +35,7 @@ const RANGES = [14, 30, 60, 90];
 // A feed row is a badge, the words, and the time. On a phone the time drops under the words (the words get the whole width);
 // from 640px up the three sit on one line.
 const ROW =
-  "grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-1 border-b border-[var(--border)] px-4 py-3 last:border-b-0 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center sm:gap-x-4";
+  "grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-1 hc-list-row px-4 py-3 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center sm:gap-x-4";
 const WHEN = "col-start-2 text-xs sm:col-start-3";
 
 export default async function Overview({

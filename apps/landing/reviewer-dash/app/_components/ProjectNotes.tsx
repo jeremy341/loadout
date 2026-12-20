@@ -4,8 +4,8 @@ import { ActionButton, Card, CardHeader, EmptyState, Field, Textarea, formatDate
 import type { ProjectNoteRow } from "@/reviewer-dash/lib/db";
 import { isAllowedImageSrc, isSafeUrl } from "@/reviewer-dash/lib/safeUrl";
 
-// One steady gray per author (the staff area has no hue), so a thread between a few reviewers is easy to
-// follow at a glance. The initial in the circle is what tells people apart; the fill is a second cue.
+// One steady fill per author, so a thread between a few reviewers is easy to follow at a glance. The initial in the circle is what
+// tells people apart; the fill is a second cue.
 const AUTHOR_STYLES = [
   { background: "var(--primary)", color: "var(--on-primary)" },
   { background: "var(--surface-active)", color: "var(--text)" },

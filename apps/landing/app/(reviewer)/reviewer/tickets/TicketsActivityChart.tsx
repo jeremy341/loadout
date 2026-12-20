@@ -10,11 +10,11 @@ import type { ActivityPoint } from "@/reviewer-dash/lib/tickets";
 import { chartUtcDate, dateLabel } from "@/reviewer-dash/lib/bklitDates";
 import { BKLIT_THEME } from "@/reviewer-dash/app/_components/bklitTheme";
 
-// Two series on one plot, so they differ by line style as well as tone: created is a solid ink line, resolved a dashed gray one. The
+// Two series on one plot, so they differ by line style as well as colour: created is a solid line, resolved a dashed one. The
 // legend draws the same line, and the data table below carries every number.
 const SERIES = [
-  { key: "created", label: "Created", color: "var(--text)", dash: undefined, fillOpacity: 0.14 },
-  { key: "resolved", label: "Resolved", color: "var(--muted)", dash: "5,4", fillOpacity: 0.06 },
+  { key: "created", label: "Created", color: "var(--chart-1)", dash: undefined, fillOpacity: 0.14 },
+  { key: "resolved", label: "Resolved", color: "var(--chart-2)", dash: "5,4", fillOpacity: 0.06 },
 ] as const;
 
 export function TicketsActivityChart({ points }: { points: ActivityPoint[] }) {

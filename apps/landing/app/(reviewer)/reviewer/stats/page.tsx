@@ -4,7 +4,7 @@ import { loadStats, type StatsPageData } from "@/reviewer-dash/lib/deskViews";
 import DataNote from "@/reviewer-dash/app/_ui/DataNote";
 import NotAvailableYet from "@/reviewer-dash/app/_ui/NotAvailableYet";
 import { GrowthChart } from "@/reviewer-dash/app/_components/GrowthChart";
-import { Card, Icon } from "@/reviewer-dash/app/_ui/ui";
+import { Card, Icon, PageHeader } from "@/reviewer-dash/app/_ui/ui";
 import { StatTile, StatTiles } from "@/reviewer-dash/app/_components/StatTiles";
 import { isAllowedImageSrc } from "@/reviewer-dash/lib/safeUrl";
 
@@ -21,14 +21,12 @@ export default async function StatsPage() {
   const loaded = await loadStats(30);
 
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-10">
-      <header className="text-center">
-        <span className="hc-title inline-block" style={{ color: "var(--primary-text)" }}>
-          LOADOUT
-        </span>
-        <h1 className="hc-heading mt-2 text-xl">Stats</h1>
-        <p className="hc-caption mt-1">Teenagers building real tools, systems, compute and hardware, earning Ore for approved hours.</p>
-      </header>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="LOADOUT"
+        title="Stats"
+        description="Teenagers building real tools, systems, compute and hardware, earning Ore for approved hours."
+      />
 
       {loaded.source === "unavailable" ? (
         <NotAvailableYet>No database is connected, so there are no figures to show yet.</NotAvailableYet>
@@ -66,7 +64,7 @@ function StatsBody({ stats, gallery }: StatsPageData) {
 
       {gallery.length > 0 && (
         <section>
-          <h2 className="hc-heading mb-4 text-base">Recently approved</h2>
+          <h2 className="hc-section-title">Recently approved</h2>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {gallery.map((p) => (
               <div key={p.id} className="hc-card block overflow-hidden" data-density="flush">
@@ -78,7 +76,7 @@ function StatsBody({ stats, gallery }: StatsPageData) {
                   </div>
                 )}
                 <div className="p-3">
-                  <div className="truncate font-bold">{p.name}</div>
+                  <div className="truncate font-medium">{p.name}</div>
                   <div className="truncate text-xs hc-muted">
                     by {p.owner}
                     {p.approved_hours != null ? `, ${p.approved_hours}h` : ""}

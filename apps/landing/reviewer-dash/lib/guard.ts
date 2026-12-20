@@ -65,7 +65,6 @@ export const getAccess = cache(async (): Promise<AdminAccess | null> => {
     canSecondPass: resolved.canSecondPass,
     canEditSubmission: resolved.canEditSubmission,
     canFraudReview: resolved.canFraudReview,
-    canAiDraft: resolved.canAiDraft,
     canOpenFullQueue: resolved.canOpenFullQueue,
     reviewQueues: resolved.reviewQueues,
   };

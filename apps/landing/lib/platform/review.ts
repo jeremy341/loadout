@@ -499,8 +499,8 @@ export const QUALITY_DIMENSIONS: readonly { name: string; ask: string }[] = [
 ];
 
 export const REASON_MAX = 1000;
-// The internal "technical features" note needs this much to count (Pixl: TECHNICAL_FEATURES_MIN).
-export const TECHNICAL_FEATURES_MIN = 120;
+// The internal "technical features" note's minimum is TECHNICAL_FEATURES_MIN in reviewer-dash/lib/auditNote.ts (20 characters, as
+// Pixl's), the one number the form, the sample path and validateAuditSections all read.
 
 // Text macros for the note to the builder: type a trigger and it becomes the canned message (Pixl: lib/reviewMacros.ts, with
 // LOADOUT's own wording).

@@ -25,6 +25,8 @@ const VERDICT_LABEL: Record<string, { label: string; tone: Tone }> = {
   needs_changes: { label: "Needs changes", tone: "danger" },
   banned: { label: "Banned", tone: "danger" },
   first_pass_banned: { label: "Ban proposed", tone: "danger" },
+  ban_overturned: { label: "Ban overturned", tone: "info" },
+  sent_back: { label: "Sent back to first pass", tone: "info" },
   reverted: { label: "Reverted", tone: "info" },
 };
 
@@ -135,6 +137,47 @@ function Section({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
+// One journal entry. readOnly is an entry approved on an earlier ship: its hours were credited already, so it shows what was credited
+// and offers no decision.
+function JournalEntry({ entry: j, projectId, contributor, readOnly = false }: { entry: JournalRow; projectId: number; contributor: string | null; readOnly?: boolean }) {
+  const claimed = Math.round((Number(j.hours) || 0) * 10) / 10;
+  const credited = j.approved_hours != null ? Math.round(Number(j.approved_hours) * 10) / 10 : claimed;
+  const deflated = !readOnly && j.approved_hours != null && Number(j.approved_hours) !== claimed;
+  return (
+    <li className="flex flex-col gap-2 hc-list-row p-4">
+      <div className="flex flex-wrap items-center gap-2">
+        {contributor && <Badge outline>{contributor}</Badge>}
+        {readOnly ? (
+          <Badge>{credited}h credited</Badge>
+        ) : (
+          <>
+            <span className={deflated ? "line-through opacity-60" : ""}>
+              <Badge>{claimed}h claimed</Badge>
+            </span>
+            {deflated && <Badge tone="warning">{credited}h credited</Badge>}
+          </>
+        )}
+        {j.edited_at && <Muted className="text-xs">edited {formatDateTime(j.edited_at)}</Muted>}
+        <Muted className="ml-auto text-xs">{formatDateTime(j.created_at)}</Muted>
+      </div>
+      {j.title && <p className="text-sm font-bold">{j.title}</p>}
+      <div className="hc-markdown text-sm" dangerouslySetInnerHTML={{ __html: renderMarkdown(j.content) }} />
+      {j.lapse_url && (
+        <p className="break-all text-sm">
+          <span className="font-semibold">Lapse recording: </span>
+          <a href={j.lapse_url} target="_blank" rel="noopener noreferrer" className="underline">
+            {j.lapse_url}
+          </a>
+        </p>
+      )}
+      {j.lapse_url && j.lapse_verified === false && <p className="text-sm">The host is unverified. Check the recording link manually.</p>}
+      {!readOnly && (
+        <JournalHoursForm journalId={j.id} projectId={projectId} claimed={claimed} approvedHours={j.approved_hours} deflationReason={j.deflation_reason} />
+      )}
+    </li>
+  );
+}
+
 type TabKey = "commits" | "readme" | "journals" | "reviews" | "ysws" | "hackatime" | "ai_time";
 
 export function ReviewDetailTabs({
@@ -196,6 +239,9 @@ export function ReviewDetailTabs({
   const yswsMatches = yswsShips.filter((s) => s.urlMatch);
   const multipleContributors = hackatimeReports.length > 1 || Object.keys(contributorNames).length > 1;
 
+  // An update ship shows its own entries; the ones approved on an earlier ship fold away, read only, since their hours were credited.
+  const currentJournals = journals.filter((j) => !j.earlier_ship);
+  const earlierJournals = journals.filter((j) => j.earlier_ship);
   const tabs: { key: TabKey; label: string; count?: number | string }[] = [
     {
       key: "commits",
@@ -203,7 +249,7 @@ export function ReviewDetailTabs({
       count: commitsState.hasMore ? `${commitsState.commits.length}+` : commitsState.commits.length,
     },
     ...(repoUrl ? [{ key: "readme" as const, label: "README" }] : []),
-    { key: "journals", label: "Journals", count: journals.length },
+    { key: "journals", label: "Journals", count: currentJournals.length },
     { key: "hackatime", label: "Hackatime" },
     { key: "reviews", label: "Past reviews", count: reviewAudits.length },
     { key: "ysws", label: "Other YSWS", count: yswsMatches.length + (yswsImport ? 1 : 0) },
@@ -304,50 +350,30 @@ export function ReviewDetailTabs({
         {journals.length === 0 ? (
           <EmptyState title="No journal entries" icon="docs" />
         ) : (
-          <ul>
-            {journals.map((j) => {
-              const claimed = Math.round((Number(j.hours) || 0) * 10) / 10;
-              const deflated = j.approved_hours != null && Number(j.approved_hours) !== claimed;
-              return (
-                <li key={j.id} className="flex flex-col gap-2 border-b border-[var(--border)] p-4 last:border-b-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    {multipleContributors && <Badge outline>{contributorNames[j.user_id] ?? "unknown"}</Badge>}
-                    <span className={deflated ? "line-through opacity-60" : ""}>
-                      <Badge>{claimed}h claimed</Badge>
-                    </span>
-                    {deflated && (
-                      <Badge tone="warning">{Math.round(Number(j.approved_hours) * 10) / 10}h credited</Badge>
-                    )}
-                    {j.edited_at && <Muted className="text-xs">edited {formatDateTime(j.edited_at)}</Muted>}
-                    <Muted className="ml-auto text-xs">{formatDateTime(j.created_at)}</Muted>
-                  </div>
-                  {j.title && <p className="text-sm font-bold">{j.title}</p>}
-                  <div
-                    className="hc-markdown text-sm"
-                    dangerouslySetInnerHTML={{ __html: renderMarkdown(j.content) }}
-                  />
-                  {j.lapse_url && (
-                    <p className="break-all text-sm">
-                      <span className="font-semibold">Lapse recording: </span>
-                      <a href={j.lapse_url} target="_blank" rel="noopener noreferrer" className="underline">
-                        {j.lapse_url}
-                      </a>
-                    </p>
-                  )}
-                  {j.lapse_url && j.lapse_verified === false && (
-                    <p className="text-sm">The host is unverified. Check the recording link manually.</p>
-                  )}
-                  <JournalHoursForm
-                    journalId={j.id}
-                    projectId={projectId}
-                    claimed={claimed}
-                    approvedHours={j.approved_hours}
-                    deflationReason={j.deflation_reason}
-                  />
-                </li>
-              );
-            })}
-          </ul>
+          <>
+            {currentJournals.length === 0 ? (
+              <EmptyState title="No new journal entries on this ship" icon="docs" />
+            ) : (
+              <ul>
+                {currentJournals.map((j) => (
+                  <JournalEntry key={j.id} entry={j} projectId={projectId} contributor={multipleContributors ? (contributorNames[j.user_id] ?? "unknown") : null} />
+                ))}
+              </ul>
+            )}
+            {earlierJournals.length > 0 && (
+              <details className="hc-details border-t border-[var(--border)] p-4">
+                <summary>
+                  Approved on earlier ships ({earlierJournals.length})
+                  <Muted className="text-xs font-normal">already credited, read only</Muted>
+                </summary>
+                <ul className="hc-details-body">
+                  {earlierJournals.map((j) => (
+                    <JournalEntry key={j.id} entry={j} projectId={projectId} contributor={multipleContributors ? (contributorNames[j.user_id] ?? "unknown") : null} readOnly />
+                  ))}
+                </ul>
+              </details>
+            )}
+          </>
         )}
       </div>
 
@@ -406,7 +432,7 @@ export function ReviewDetailTabs({
             </div>
             <ul>
               {yswsMatches.map((s, i) => (
-                <li key={i} className="flex flex-col gap-1 border-b border-[var(--border)] p-4 last:border-b-0">
+                <li key={i} className="flex flex-col gap-1 hc-list-row p-4">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-sm font-bold">{s.ysws}</span>
                     <Badge tone="danger">same repo/demo as this submission</Badge>
@@ -450,7 +476,7 @@ export function ReviewDetailTabs({
                 : [];
               const hasMore = sectionKeys.length > 0 || !!v.note?.trim();
               return (
-                <li key={v.id} className="border-b border-[var(--border)] p-3 last:border-b-0">
+                <li key={v.id} className="hc-list-row p-3">
                   <details className="hc-details">
                     <summary>
                       <Badge tone={meta.tone}>{meta.label}</Badge>

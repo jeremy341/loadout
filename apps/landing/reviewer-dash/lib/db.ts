@@ -403,6 +403,8 @@ export interface JournalRow {
   edited_at: string | null;
   lapse_url?: string | null;
   lapse_verified?: boolean | null;
+  // Approved on an earlier ship of the same project (an update ship). Read-only on the desk: its hours were credited already.
+  earlier_ship?: boolean;
 }
 
 export interface CollaboratorRow {

@@ -18,6 +18,8 @@ export type GateShip = {
   isBanned: boolean;
   /** The viewer owns the project, or collaborates on it (a pending invite counts). */
   isOwn: boolean;
+  /** A first-pass reviewer proposed a ban; an owner confirms or overturns it with the verdict. */
+  isProposedBan?: boolean;
 };
 
 type Check<T> = (input: T) => string | null;
@@ -141,17 +143,17 @@ export function unshipRefusal(viewer: GateViewer, ship: GateShip): string | null
 }
 
 const SEND_BACK_CHECKS: readonly Check<Who>[] = [
-  ({ ship }) => refuseIf(ship.isReal, "This isn't available for a real ship yet."),
   refuseNotReviewing,
   ({ viewer }) => refuseIf(!canReviewFinalPass(viewer), "Only an owner or a final reviewer can send a ship back to the first pass."),
   ({ ship }) => refuseIf(ship.isOwn, "You can't send back a project you own or collaborate on."),
   ({ ship }) => refuseIf(isHeldOrBanned(ship), "This project is on hold or banned."),
   ({ ship }) => refuseIf(ship.status !== "second_review", "Only a ship awaiting its final pass can be sent back."),
+  ({ ship }) => refuseIf(!!ship.isProposedBan, "A ban proposal is confirmed or overturned with the verdict, not sent back."),
 ];
 
 /**
  * Send a ship awaiting its final pass back to the first pass. Final reviewers and owners only, on a ship in that stage that is
- * not their own and not on hold or banned. Real ships can't be sent back yet.
+ * not their own, not on hold or banned, and not a ban proposal (review-decisions.ts maySendBack, for a real ship).
  */
 export function sendBackRefusal(viewer: GateViewer, ship: GateShip): string | null {
   return firstRefusal({ viewer, ship }, SEND_BACK_CHECKS);

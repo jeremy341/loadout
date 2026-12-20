@@ -29,8 +29,11 @@
   .admin-shell .rq .hc-table tbody td {
     display: block;
     min-width: 0;
+    height: auto;
     padding: 0;
     border: 0;
+    background: none;
+    border-radius: 0;
   }
 
   .admin-shell .rq td[data-col="select"],

@@ -9,7 +9,7 @@ export const LOCAL_TEST_ACCOUNTS = [
   { email: "final@loadout.test", displayName: "Test final reviewer", roles: ["reviewer", "second_pass"] },
   { email: "hardware@loadout.test", displayName: "Test hardware reviewer", roles: ["reviewer", "reviewer_hardware_only"] },
   { email: "software@loadout.test", displayName: "Test software reviewer", roles: ["reviewer", "reviewer_software_only"] },
-  { email: "markers@loadout.test", displayName: "Test senior reviewer", roles: ["reviewer", "edit_submission", "ai_draft", "full_queue"] },
+  { email: "markers@loadout.test", displayName: "Test senior reviewer", roles: ["reviewer", "edit_submission", "full_queue"] },
   { email: "integrity@loadout.test", displayName: "Test integrity reviewer", roles: ["fraud_review"] },
   { email: "helper@loadout.test", displayName: "Test helper", roles: ["helper"] },
   { email: "fulfiller@loadout.test", displayName: "Test fulfiller", roles: ["fulfiller"] },

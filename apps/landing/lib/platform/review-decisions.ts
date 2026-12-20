@@ -14,6 +14,7 @@
 //   mayDecideJournal(actor, ship, now)       per-journal decisions need the live claim at either pass
 //   mayAddNote(actor, ship)                  a review note: a ship that has been submitted, not a draft or a banned project
 //   mayCorrect(actor, ship) / mayUnship(actor, ship)
+//   maySendBack(actor, ship)                 a second-pass ship back to the first pass: owner or final reviewer, not held or a ban proposal
 //   NEEDS_CHANGES_REASONS, reasonCodeOf(raw)
 import { canReleaseHold, claimState, assignmentWindow, canConfirmBan, canHold, canReview, placeHold, type Checked, type Hold } from "./review-rules";
 import { proposedBanDecision, queueAllows, type ReviewQueueScope } from "@/lib/reviewer/access";
@@ -229,6 +230,18 @@ export function mayUnship(actor: ReviewActor, ship: ShipFacts): Checked<true> {
   const own = authorizeShip(actor, ship);
   if (!own.ok) return own;
   if (!actor.isOwner) return deny("Only an owner can unship a ship.");
+  return yes(true);
+}
+
+// Send a ship in the second pass back to the first pass, for an owner or a final reviewer (Pixl's sendBackToFirstPass). A ban proposal
+// is not sent back: an owner confirms or overturns it with the verdict. A held ship waits until its hold is released.
+export function maySendBack(actor: ReviewActor, ship: ShipFacts): Checked<true> {
+  if (ship.status !== "second-pass") return deny("Only a ship awaiting its final pass can be sent back.");
+  if (ship.proposedBanBy) return deny("A ban proposal is confirmed or overturned with the verdict, not sent back.");
+  const own = authorizeShip(actor, ship, { ownMessage: "You can't send back a project you own or collaborate on." });
+  if (!own.ok) return own;
+  if (!actor.isOwner && !actor.canSecondPass) return deny("Only an owner or a final reviewer can send a ship back to the first pass.");
+  if (ship.heldAt) return deny("This project is on hold or banned.");
   return yes(true);
 }
 

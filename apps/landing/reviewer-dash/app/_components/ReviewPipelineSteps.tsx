@@ -3,7 +3,7 @@ import { currentFirstPassAt } from "@/reviewer-dash/lib/reviewCycleDisplay";
 type StepState = "done" | "current" | "upcoming";
 
 // A step is a shape as well as a word: a filled disc once done, a half disc while it is the current step, a ring while it is still
-// ahead. The shapes come from the shared hc-dot states, so the pipeline reads in black and white.
+// ahead. The shapes come from the shared hc-dot states, so the pipeline reads without its colours too.
 const DOT_STATE: Record<StepState, "done" | "partial" | "active"> = {
   done: "done",
   current: "partial",

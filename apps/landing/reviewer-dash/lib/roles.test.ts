@@ -14,7 +14,6 @@ describe("one role vocabulary", () => {
     expect(roles.SECOND_PASS).toBe(access.SECOND_PASS);
     expect(roles.NO_REVIEW).toBe(access.NO_REVIEW);
     expect(roles.EDIT_SUBMISSION).toBe(access.EDIT_SUBMISSION);
-    expect(roles.AI_DRAFT).toBe(access.AI_DRAFT);
     expect(roles.FRAUD_REVIEW).toBe(access.FRAUD_REVIEW);
     expect(roles.FULL_QUEUE).toBe(access.FULL_QUEUE);
   });

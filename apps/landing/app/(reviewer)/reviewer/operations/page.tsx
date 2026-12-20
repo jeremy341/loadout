@@ -55,7 +55,7 @@ export default async function OperationsPage({ searchParams }: {
   const status = selected ? operationStatus(selected, now) : null;
 
   return (
-    <div className="ops-page flex flex-col gap-5">
+    <div className="ops-page flex flex-col gap-6">
       <PageHeader title="Operations" description="Schedule operations and track their status and audit history. All times are UTC." />
       {query.error ? <Callout tone="danger">{query.error}</Callout> : null}
       {query.ok ? <Callout tone="success">{query.ok}</Callout> : null}
@@ -69,7 +69,7 @@ export default async function OperationsPage({ searchParams }: {
                   const state = operationStatus(operation, now);
                   const current = operation.id === selected?.id;
                   return (
-                    <li key={operation.id} className="border-b border-[var(--border)] last:border-b-0">
+                    <li key={operation.id} className="hc-list-row">
                       <Link
                         href={`/operations?page=${page}&slug=${encodeURIComponent(operation.slug)}`}
                         aria-current={current ? "page" : undefined}

@@ -9,7 +9,7 @@ import { ownerEmails } from "@/lib/platform/session";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { emailForHandle, handleForEmail, roleDelta, roleKeysForLog, sampleStaffEnabled, toPixlPermissions } from "./role-grants";
 import type { AdminRow, JournalRow, ProjectRow, UserRow } from "../db";
-import { SECOND_PASS, REVIEW, NO_REVIEW, REVIEW_HARDWARE_ONLY, REVIEW_SOFTWARE_ONLY, EDIT_SUBMISSION, AI_DRAFT, FRAUD_REVIEW } from "../roles";
+import { SECOND_PASS, REVIEW, NO_REVIEW, REVIEW_HARDWARE_ONLY, REVIEW_SOFTWARE_ONLY, EDIT_SUBMISSION, FRAUD_REVIEW } from "../roles";
 import { STAFF_ROLES } from "@/lib/reviewer/access";
 import { JOURNALS, PROJECTS, ensureUser, iso, userIdFor } from "./index";
 
@@ -227,7 +227,6 @@ function seedStore(): PeopleStore {
       else if (marker === "no_review") permissions.push(NO_REVIEW);
     }
     if (member.handle === "lintel") permissions.push(EDIT_SUBMISSION, FRAUD_REVIEW);
-    if (member.handle === "tamsin") permissions.push(AI_DRAFT);
     if (!isOwner && !reviewer && permissions.length === 0) continue;
     if (isOwner && permissions.length === 0) continue;
     admins.set(member.handle, {

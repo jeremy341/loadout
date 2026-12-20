@@ -128,11 +128,14 @@ describe("sendBackRefusal (M1)", () => {
   test("an owner set to not review may not", () => {
     expect(sendBackRefusal(ownerNoReview, ship())).toBe("Your account is set to not review.");
   });
-  test("not a first-pass ship, not your own, not held or banned, not a real ship", () => {
+  test("not a first-pass ship, not your own, not held or banned, not a ban proposal", () => {
     expect(sendBackRefusal(owner, ship({ status: "shipped" }))).toContain("awaiting its final pass");
     expect(sendBackRefusal(owner, ship({ isOwn: true }))).toContain("own or collaborate on");
     expect(sendBackRefusal(owner, ship({ isHeld: true }))).toContain("on hold or banned");
     expect(sendBackRefusal(owner, ship({ isBanned: true }))).toContain("on hold or banned");
-    expect(sendBackRefusal(owner, ship({ isReal: true }))).toBe("This isn't available for a real ship yet.");
+    expect(sendBackRefusal(owner, ship({ isProposedBan: true }))).toContain("ban proposal");
+  });
+  test("a real ship can be sent back too", () => {
+    expect(sendBackRefusal(finalReviewer, ship({ isReal: true }))).toBeNull();
   });
 });

@@ -169,8 +169,7 @@ export default async function AdminsPage() {
           />
           <SlackIdForm action={addReviewer} label="Add reviewer" withName />
           <p className="hc-caption px-4 pb-4 text-sm">
-            Final reviewer, queue scope (software or hardware), edit-submission access, prepared draft notes
-            and removal are on each reviewer&apos;s page.
+            Final reviewer, queue scope (software or hardware), edit-submission access and removal are on each reviewer&apos;s page.
           </p>
           <Table headers={["Reviewer", "Handle", "Access", <ActionsHeader key="a" />]}>
             {reviewers.map((r) => {

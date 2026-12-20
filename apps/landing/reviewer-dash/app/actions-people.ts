@@ -12,7 +12,6 @@ import { ownerEmails, readViewer } from "@/lib/platform/session";
 import type { ReviewerAccess } from "@/lib/reviewer/access";
 import { requirePage } from "../lib/guard";
 import {
-  AI_DRAFT,
   EDIT_SUBMISSION,
   FRAUD_REVIEW,
   NO_REVIEW,
@@ -86,23 +85,6 @@ export async function setEditSubmission(formData: FormData): Promise<void> {
       ? [...before.filter((permission) => permission !== EDIT_SUBMISSION), EDIT_SUBMISSION]
       : before.filter((permission) => permission !== EDIT_SUBMISSION),
     label: enable ? "edit submission access granted" : "edit submission access removed",
-  });
-  await stay(`/reviewers/${slackId}`);
-}
-
-export async function setAiDraft(formData: FormData): Promise<void> {
-  const access = await requirePage("owner");
-  const slackId = String(formData.get("slackId") ?? "").trim();
-  const name = String(formData.get("name") ?? "").trim();
-  const enable = formData.get("enable") === "1";
-  if (!slackId) return;
-  await setTeamPerms(access, {
-    slackId,
-    name,
-    update: (before) => enable
-      ? [...before.filter((permission) => permission !== AI_DRAFT), AI_DRAFT]
-      : before.filter((permission) => permission !== AI_DRAFT),
-    label: enable ? "prepared draft note access granted" : "prepared draft note access removed",
   });
   await stay(`/reviewers/${slackId}`);
 }

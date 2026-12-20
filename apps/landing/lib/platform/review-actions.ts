@@ -37,6 +37,7 @@ import {
   mayGiveVerdict,
   mayHold,
   mayRelease,
+  maySendBack,
   mayUnship,
   authorizeShip,
   NOTE_STATUSES,
@@ -778,6 +779,39 @@ export async function unshipProject(_prev: FormState, formData: FormData): Promi
     });
     refresh(ship);
     return { status: "saved", message: shortfall > 0 ? `Saved. The project is a draft again. ${shortfall} Ore of what it earned was already spent, so that part was not taken back.` : "Saved. The project is a draft again." };
+  });
+}
+
+// Send a second-pass ship back to the first pass (owner or final reviewer, review-decisions.ts maySendBack). The ship returns to the
+// queue with its first-pass recommendation and the claim cleared, and the pending Ore that recommendation wrote is released. Nothing
+// confirmed changes. The next pick-up starts a fresh cycle, which clears the decisions on entries that were not approved before.
+export async function sendBackShip(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { viewer, actor } = await context();
+  const ship = await shipFrom(formData);
+  if (!ship) return error(NOT_FOUND);
+  const gate = maySendBack(actor, ship.facts);
+  if (!gate.ok) return error(gate.message);
+  const reason = checkReason(formData.get("reason"));
+  if (!reason.ok) return error(reason.message, "reason");
+  return run(async () => {
+    const now = new Date();
+    await db().$transaction(async (tx) => {
+      // Pending Ore is reversed for each person below, so their rows are locked first, as every credit path does.
+      const people = await lockShipPeople(tx, ship);
+      must(
+        await tx.project.updateMany({
+          where: { id: ship.id, status: "second-pass", heldAt: null, proposedBanBy: null },
+          data: {
+            status: "submitted", statusChangedAt: now,
+            firstPassBy: null, firstPassAt: null, firstPassNote: null, firstPassMinutes: null, triage: null, triageBy: null, triageNote: null, triageAt: null, ...CLEAR_CLAIM,
+          },
+        }),
+      );
+      await releasePending(tx, ship, people, "Pending Ore released: the ship went back to the first pass.", now);
+      await audit(tx, { actorId: actor.id, action: "review.sendback", ship, reason: reason.reason, before: { status: "second-pass", firstPassBy: ship.firstPassBy }, after: { verdict: "sent_back", status: "submitted", reviewer: viewer.displayName } });
+    });
+    refresh(ship);
+    return { status: "saved", message: "Saved. The ship is back in the first-pass queue." };
   });
 }
 

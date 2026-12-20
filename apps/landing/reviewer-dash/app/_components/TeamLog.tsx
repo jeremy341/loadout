@@ -9,6 +9,7 @@ const PERM_WORDS: Record<string, string> = {
   review: "reviewer",
   second_pass: "final reviewer",
   edit_submission: "edit submission",
+  // Kept so older log rows still read; the AI draft grant no longer exists.
   ai_draft: "prepared draft note",
   fraud_review: "integrity reviewer",
   reviewer_hardware_only: "hardware queue only",

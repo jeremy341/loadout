@@ -89,7 +89,6 @@ function viewer(over: Partial<AdminAccess> & { handle?: string } = {}): AdminAcc
     canSecondPass: false,
     canOpenFullQueue: false,
     canEditSubmission: false,
-    canAiDraft: false,
     canFraudReview: false,
     reviewQueues: "both",
     ...rest,
@@ -238,10 +237,19 @@ describe("sendBackToFirstPass (M1)", () => {
     expect(await statusOf(FIRST_PASS_FREE)).toBe("shipped");
   });
 
-  test("a final reviewer sends it back to the first pass", async () => {
+  test("a final reviewer sends it back to the first pass, and the history records it", async () => {
     access = viewer({ canSecondPass: true });
     await expect(sendBack()).rejects.toThrow("REDIRECT /review");
     expect(await statusOf(FINAL_PASS)).toBe("shipped");
+    expect((await getProject(FINAL_PASS))?.project.first_pass_verdict).toBeNull();
+    expect(store.audits[0]).toMatchObject({ project_id: FINAL_PASS, verdict: "sent_back", note: "Not sure about the hours." });
+  });
+
+  test("a ban proposal is not sent back", async () => {
+    store.overrides.set(FINAL_PASS, { first_pass_verdict: "banned" });
+    access = viewer({ isOwner: true, canSecondPass: true });
+    await expect(sendBack()).rejects.toThrow(/error=.*ban%20proposal/);
+    expect(await statusOf(FINAL_PASS)).toBe("second_review");
   });
 });
 
@@ -293,13 +301,70 @@ describe("reviewer action feedback", () => {
       else store.settings.delete("ada");
     }
   });
+});
 
-  test("the unavailable hours cutoff reports that it did not run", async () => {
-    await expect(
-      actions.extendHoursCutoff(form({ projectId: String(FIRST_PASS_FREE), since: "2026-01-01", note: "x" })),
-    ).rejects.toThrow(/REDIRECT/);
-    const destination = new URL(redirects.at(-1)!, "http://localhost");
-    expect(destination.pathname).toBe(`/review/${FIRST_PASS_FREE}`);
-    expect(destination.searchParams.get("error")).toBeTruthy();
+describe("sample ships follow LOADOUT's review rules", () => {
+  const verdict = (id: number, kind: string, extra: Record<string, string> = {}) =>
+    actions.reviewProject(form({ projectId: String(id), verdict: kind, note: "Checked the repo, the demo and every journal entry.", ...extra }));
+  const approval = { technicalFeatures: "Parses the config file and renders the dashboard.", notes: "Looks good." };
+  const hold = (id: number, reason = "Waiting on the builder's demo video.") => actions.holdReview(form({ projectId: String(id), reason }));
+  const release = (id: number) => actions.releaseReviewHold(form({ projectId: String(id) }));
+  const shipOf = async (id: number) => (await getProject(id))!.project;
+
+  test("a held ship takes no verdict, even from the reviewer holding the claim", async () => {
+    await actions.claimForReview(FIRST_PASS_FREE);
+    store.overrides.set(FIRST_PASS_FREE, { ...store.overrides.get(FIRST_PASS_FREE), hold_at: new Date().toISOString(), hold_by: "Bob (bob)", hold_reason: "x" });
+    await expect(verdict(FIRST_PASS_FREE, "needs_changes")).rejects.toThrow(/error=.*on%20hold/);
+    expect(await statusOf(FIRST_PASS_FREE)).toBe("shipped");
+  });
+
+  test("a hold needs a reason, and another reviewer can't replace or release it", async () => {
+    await expect(hold(FIRST_PASS_FREE, "")).rejects.toThrow(/error=/);
+    expect((await shipOf(FIRST_PASS_FREE)).hold_at).toBeFalsy();
+
+    await expect(hold(FIRST_PASS_FREE)).rejects.toThrow(`REDIRECT /review/${FIRST_PASS_FREE}`);
+    expect((await shipOf(FIRST_PASS_FREE)).hold_at).toBeTruthy();
+
+    access = viewer({ handle: "bob" });
+    await expect(hold(FIRST_PASS_FREE, "My own reason.")).rejects.toThrow(/error=Another%20reviewer/);
+    await expect(release(FIRST_PASS_FREE)).rejects.toThrow(/error=Only%20the%20reviewer/);
+    expect((await shipOf(FIRST_PASS_FREE)).hold_at).toBeTruthy();
+  });
+
+  test("the reviewer who held it, or an owner, releases the hold", async () => {
+    await hold(FIRST_PASS_FREE).catch(() => undefined);
+    await expect(release(FIRST_PASS_FREE)).rejects.toThrow(`REDIRECT /review/${FIRST_PASS_FREE}`);
+    expect((await shipOf(FIRST_PASS_FREE)).hold_at).toBeFalsy();
+
+    await hold(FIRST_PASS_FREE).catch(() => undefined);
+    access = viewer({ handle: "olive", isOwner: true, canSecondPass: true });
+    await expect(release(FIRST_PASS_FREE)).rejects.toThrow(`REDIRECT /review/${FIRST_PASS_FREE}`);
+    expect((await shipOf(FIRST_PASS_FREE)).hold_at).toBeFalsy();
+  });
+
+  test("only an owner confirms a ban at the final pass", async () => {
+    access = viewer({ canSecondPass: true });
+    await actions.claimForReview(FINAL_PASS);
+    await expect(verdict(FINAL_PASS, "ban")).rejects.toThrow(/error=/);
+    expect(await statusOf(FINAL_PASS)).toBe("second_review");
+  });
+
+  test("approving a ban proposal overturns it and leaves the ship in the second pass", async () => {
+    store.overrides.set(FINAL_PASS, { first_pass_verdict: "banned", first_pass_by: "Bob (bob)" });
+    access = viewer({ handle: "olive", isOwner: true, canSecondPass: true });
+    await actions.claimForReview(FINAL_PASS);
+    await expect(verdict(FINAL_PASS, "approved", approval)).rejects.toThrow(/REDIRECT/);
+    const ship = await shipOf(FINAL_PASS);
+    expect(ship.status).toBe("second_review");
+    expect(ship.first_pass_verdict).toBeNull();
+    expect(store.audits[0]?.verdict).toBe("ban_overturned");
+  });
+
+  test("an update ship needs five new approved hours", async () => {
+    access = viewer({ canSecondPass: true });
+    store.overrides.set(FINAL_PASS, { is_update: true, prior_approved_hours: 100 });
+    await actions.claimForReview(FINAL_PASS);
+    await expect(verdict(FINAL_PASS, "approved", { ...approval, approvedHours: "101" })).rejects.toThrow(/error=.*update/);
+    expect(await statusOf(FINAL_PASS)).toBe("second_review");
   });
 });

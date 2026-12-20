@@ -1,6 +1,6 @@
 import { isRealId } from "@/reviewer-dash/lib/real";
 import { doubleDipView } from "@/reviewer-dash/lib/doubleDip";
-import { latestChecksForSeq, type CheckRow } from "@/lib/platform/fraud/checks";
+import { shipChecksForSeq, type CheckRow } from "@/lib/platform/fraud/checks";
 import { Badge, Card, CardHeader, Muted, formatDateTime, type Tone } from "@/reviewer-dash/app/_ui/ui";
 import DataNote from "@/reviewer-dash/app/_ui/DataNote";
 
@@ -57,29 +57,52 @@ export async function FraudChecksPanel({ projectId, showScores }: { projectId: n
       </Card>
     );
   }
-  const rows = (await latestChecksForSeq(projectId)).filter((row) => showScores || (row.kind !== "robert" && row.kind !== "fraudy"));
-  if (rows.length === 0) return null;
+  const visible = (row: CheckRow) => showScores || (row.kind !== "robert" && row.kind !== "fraudy");
+  const split = await shipChecksForSeq(projectId);
+  const rows = split.current.filter(visible);
+  const earlier = split.earlier.filter(visible);
+  if (rows.length === 0 && earlier.length === 0) return null;
+  // A re-ship keeps the last ship's results. They fold away under their own heading, so nothing from an earlier ship reads as current.
+  const waiting = earlier.filter((old) => !rows.some((row) => row.kind === old.kind)).map((old) => KIND_LABEL[old.kind] ?? old.kind);
   return (
     <Card>
       <CardHeader title="Automated checks" icon="info" count={rows.length} />
-      <ul className="flex flex-col gap-4">
-        {rows.map((row) => (
-          <li key={row.id} className="flex flex-col gap-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <strong>{KIND_LABEL[row.kind] ?? row.kind}</strong>
-              <Badge tone={STATUS_TONE[row.status] ?? "neutral"}>{STATUS_LABEL[row.status] ?? row.status}</Badge>
-              {row.score !== null && <Badge outline>{row.kind === "fraudy" ? `${row.score}% by a person` : `Score ${row.score}`}</Badge>}
-              <Muted className="ml-auto text-sm">{formatDateTime(row.checkedAt)} UTC</Muted>
-            </div>
-            {row.summary && <span className="break-words text-sm">{row.summary}</span>}
-            {extras(row).map((line, i) => (
-              <span key={i} className="hc-caption whitespace-pre-wrap break-words">
-                {line}
-              </span>
-            ))}
-          </li>
-        ))}
-      </ul>
+      {rows.length > 0 && <CheckList rows={rows} />}
+      {waiting.length > 0 && <Muted className="block text-sm">Not run on this ship yet: {waiting.join(", ")}.</Muted>}
+      {earlier.length > 0 && (
+        <details className="hc-details mt-4">
+          <summary>
+            From earlier ships ({earlier.length})
+            <Muted className="text-xs font-normal">results for a version already reviewed</Muted>
+          </summary>
+          <div className="hc-details-body">
+            <CheckList rows={earlier} />
+          </div>
+        </details>
+      )}
     </Card>
+  );
+}
+
+function CheckList({ rows }: { rows: CheckRow[] }) {
+  return (
+    <ul className="flex flex-col gap-4">
+      {rows.map((row) => (
+        <li key={row.id} className="flex flex-col gap-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <strong>{KIND_LABEL[row.kind] ?? row.kind}</strong>
+            <Badge tone={STATUS_TONE[row.status] ?? "neutral"}>{STATUS_LABEL[row.status] ?? row.status}</Badge>
+            {row.score !== null && <Badge outline>{row.kind === "fraudy" ? `${row.score}% by a person` : `Score ${row.score}`}</Badge>}
+            <Muted className="ml-auto text-sm">{formatDateTime(row.checkedAt)} UTC</Muted>
+          </div>
+          {row.summary && <span className="break-words text-sm">{row.summary}</span>}
+          {extras(row).map((line, i) => (
+            <span key={i} className="hc-caption whitespace-pre-wrap break-words">
+              {line}
+            </span>
+          ))}
+        </li>
+      ))}
+    </ul>
   );
 }

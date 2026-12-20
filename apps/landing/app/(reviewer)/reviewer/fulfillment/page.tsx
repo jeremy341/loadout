@@ -89,14 +89,14 @@ export default async function FulfilmentListPage({ searchParams }: { searchParam
 
   return (
     <div className="fd-page">
-      <header className="fd-head">
-        <div className="min-w-0">
+      <header className="fd-head hc-page-head">
+        <div className="hc-page-head-text">
           <h1 className="hc-title">{title}</h1>
-          <p className="hc-caption mt-1">
+          <p className="hc-page-desc">
             Claim an order, source it within budget, order it, ship it. Staging only: no real orders are sent from here yet.
           </p>
         </div>
-        <div className="fd-head-actions">
+        <div className="fd-head-actions hc-page-actions">
           <Link
             href={deskHref(filters, { mine: !filters.mine })}
             className={buttonClass(filters.mine ? "primary" : "outline", "sm")}

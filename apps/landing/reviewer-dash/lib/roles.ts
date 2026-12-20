@@ -16,7 +16,6 @@
 // - Fulfiller: a "fulfiller" grant (shop-order queue).
 
 import {
-  AI_DRAFT,
   EDIT_SUBMISSION,
   FRAUD_REVIEW,
   FULFILLER,
@@ -36,7 +35,7 @@ import {
 // The role strings are defined once, in lib/reviewer/access.ts, and are the ones stored in RoleGrant. This file used to spell some of
 // them differently ("review", "review_hardware_only", "review_software_only"); it now only re-exports them under the desk's old names,
 // so every import path keeps working and nothing translates between two vocabularies.
-export { AI_DRAFT, EDIT_SUBMISSION, FRAUD_REVIEW, FULL_QUEUE, NO_REVIEW, SECOND_PASS };
+export { EDIT_SUBMISSION, FRAUD_REVIEW, FULL_QUEUE, NO_REVIEW, SECOND_PASS };
 export const REVIEW = REVIEWER;
 export const REVIEW_HARDWARE_ONLY = HARDWARE_ONLY;
 export const REVIEW_SOFTWARE_ONLY = SOFTWARE_ONLY;
@@ -74,7 +73,6 @@ export interface AdminAccess {
   canSecondPass: boolean;
   canEditSubmission: boolean;
   canFraudReview: boolean;
-  canAiDraft: boolean;
   canOpenFullQueue: boolean;
   reviewQueues: ReviewQueueScope;
 }
@@ -92,8 +90,7 @@ export type Requirement =
   | "staff"
   | { review: "second_pass" }
   | { review: "edit_submission" }
-  | { review: "fraud" }
-  | { review: "ai_draft" };
+  | { review: "fraud" };
 
 // Owners pass every gate ("everything" per the spec). NO_REVIEW on an owner
 // only takes them out of review-queue listings; finer checks inside an action
@@ -106,7 +103,6 @@ export function satisfies(access: AdminAccess, req: Requirement): boolean {
   if (req === "fulfiller") return access.isFulfiller;
   if (req.review === "second_pass") return access.canSecondPass;
   if (req.review === "fraud") return access.canFraudReview;
-  if (req.review === "ai_draft") return access.canAiDraft;
   return access.canEditSubmission;
 }
 
@@ -114,6 +110,5 @@ export function describeRequirement(req: Requirement): string {
   if (typeof req === "string") return req;
   if (req.review === "second_pass") return "final reviewer";
   if (req.review === "fraud") return "fraud reviewer";
-  if (req.review === "ai_draft") return "AI draft";
   return "edit submission";
 }

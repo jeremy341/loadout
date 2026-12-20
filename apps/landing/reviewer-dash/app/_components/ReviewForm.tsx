@@ -26,6 +26,7 @@ import {
 } from "@/lib/platform/review";
 import { TECHNICAL_FEATURES_MIN } from "@/reviewer-dash/lib/auditNote";
 import { ActionButton, Badge, Button, ButtonLink, Callout, Checkbox, Details, Field, buttonClass, formatDateTime, Input, Textarea } from "@/reviewer-dash/app/_ui/ui";
+import { TextareaExpand } from "@/reviewer-dash/app/_ui/TextareaExpand";
 import { ReviewVerdictBar, UNDO_SECONDS } from "./ReviewVerdictBar";
 import "@/reviewer-dash/app/_ui/review-form.css";
 import { actionErrorMessage, isStaleDeployError } from "@/reviewer-dash/app/_ui/actionError";
@@ -59,7 +60,12 @@ function fieldLabel(name: string): string {
 
 // The kit's Textarea drops refs; the audit fields need them for the draft restore.
 function AuditTextarea(props: ComponentPropsWithRef<"textarea">) {
-  return <textarea className="hc-textarea" {...props} />;
+  return (
+    <span className="hc-textarea-wrap">
+      <textarea className="hc-textarea" {...props} />
+      <TextareaExpand />
+    </span>
+  );
 }
 
 // The ?error= message of a redirect() an action threw, or null for any other
@@ -104,7 +110,7 @@ function clampHours(input: string | number, max: number): number {
   return round1(Math.min(max, Math.max(0, Number(input) || 0)));
 }
 
-/** Blank text boxes in a local draft must not hide text the server draft has (such as an AI draft pre-filled in technical features). */
+/** Blank text boxes in a local draft must not hide text the server draft has (such as technical features another reviewer already wrote). */
 function fillBlanksFromServer(draft: Draft, server: Draft | null | undefined): void {
   for (const [k, v] of Object.entries(server ?? {})) {
     const mine = draft[k];
@@ -306,8 +312,8 @@ export function ReviewForm({
   currentDescription,
   currentImageUrl,
   isSuper = false,
-  canAiDraft = false,
   canEditSubmission = false,
+  canEditFields = true,
   defaultRevealName = true,
   defaultNotifyOnResubmit = false,
   initialReviewMacros = [],
@@ -348,10 +354,10 @@ export function ReviewForm({
   currentImageUrl?: string | null;
   /** Owner: gates the owner-only parts of the form. */
   isSuper?: boolean;
-  /** Shows the AI draft stub (the drafting service is not connected). */
-  canAiDraft?: boolean;
   /** Whether the viewer may edit the submission's details at any review stage. */
   canEditSubmission?: boolean;
+  // False on a real ship: its name, links and description stay the builder's, so the desk offers no edit form.
+  canEditFields?: boolean;
   /** Default for the "Show my name to the builder" checkbox. */
   defaultRevealName?: boolean;
   /** Default for the "Notify on resubmit" checkbox. */
@@ -1083,20 +1089,6 @@ export function ReviewForm({
 
         <div className="flex flex-col gap-4 border-t border-[var(--border)] pt-4">
           <p className="hc-eyebrow">Audit notes</p>
-          {canAiDraft && (
-            <div className="hc-panel flex flex-col gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="hc-eyebrow">AI draft</span>
-                <Button type="button" variant="outline" size="sm" disabled>
-                  Generate AI draft
-                </Button>
-              </div>
-              <p className="hc-caption text-xs">
-                Would draft the fields below for you to check and edit. It never picks a verdict or hours. Opens with the review
-                service. Nothing here is saved.
-              </p>
-            </div>
-          )}
 
           <p className="hc-eyebrow">
             Internal audit note, never shown to the builder. Someone who wasn&apos;t involved should reach the same
@@ -1262,7 +1254,7 @@ export function ReviewForm({
         />
       </form>
 
-      {(secondPass || isSuper || canEditSubmission) && (
+      {canEditFields && (secondPass || isSuper || canEditSubmission) && (
         <EditSubmission
           projectId={projectId}
           repoUrl={repoUrl}

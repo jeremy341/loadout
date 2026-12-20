@@ -14,7 +14,7 @@ const real = { guard: { ...realGuard }, note: { ...realDataScopeNote }, db: { ..
 const access: AdminAccess = {
   session: { slackId: "owner", personId: "owner-id", name: "Owner" },
   isOwner: true, isReviewer: true, isHelper: false, isFulfiller: false,
-  canSecondPass: true, canEditSubmission: true, canFraudReview: true, canAiDraft: true,
+  canSecondPass: true, canEditSubmission: true, canFraudReview: true,
   canOpenFullQueue: true, reviewQueues: "both",
 };
 

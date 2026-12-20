@@ -22,7 +22,6 @@ import { type AdminAccess } from "../lib/roles";
 import { queueAllows } from "../lib/reviewAccess";
 import { projectActionRefusal, sampleClaimRefusal, sendBackRefusal, unshipRefusal, type GateShip } from "../lib/reviewGates";
 import { nextReviewArgs, nextReviewHref } from "../lib/reviewNext";
-import type { AiReviewDraft } from "../lib/aiReview";
 import type { ProjectRow, ReviewAuditRow } from "../lib/db";
 import { refererPath, withNotice } from "../lib/sample/referer";
 import { safeRedirectPath } from "../lib/safeUrl";
@@ -37,9 +36,11 @@ import {
   releaseClaim,
   releaseHold,
   reviewVerdict,
+  sendBackShip,
   unshipProject as unshipRealProject,
 } from "@/lib/platform/review-actions";
 import { isRealId } from "../lib/real";
+import { canConfirmBan, canReleaseHold, placeHold as placeHoldRule, UPDATE_MIN_HOURS, updateMinimumMet } from "@/lib/platform/review-rules";
 
 const back = (id: number): string => `/review/${id}`;
 const bounce = (id: number, message: string): never => redirect(`${back(id)}?error=${encodeURIComponent(message)}`);
@@ -132,6 +133,7 @@ async function gateShip(access: AdminAccess, projectId: number): Promise<GateShi
     isHeld: !!project.hold_at,
     isBanned: !!project.banned_at,
     isOwn: await ownsOrCollaborates(access, projectId),
+    isProposedBan: project.status === "second_review" && project.first_pass_verdict === "banned",
   };
 }
 
@@ -265,6 +267,30 @@ export async function releaseReviewClaim(projectId: number): Promise<void> {
 
 // ---- The verdict ----
 
+// LOADOUT's rules for a sample verdict (lib/platform/review-rules.ts and review-decisions.ts mayGiveVerdict), the same ones a real
+// ship follows: a held ship takes no verdict, the reviewer must hold the claim, the final pass is for an owner or a final reviewer,
+// and only an owner confirms a ban there.
+function sampleVerdictRefusal(access: AdminAccess, project: ProjectRow, verdict: string): string | null {
+  if (project.hold_at) return "This ship is on hold. Release the hold before giving a verdict.";
+  if (activeReviewClaim(project, Date.now(), REVIEW_LOCK_MS) !== access.session.slackId)
+    return "Start reviewing first, or reclaim this project if your lock expired.";
+  if (project.status !== "second_review") return null;
+  if (!access.isOwner && !access.canSecondPass) return "Only an owner or a final reviewer gives the final verdict, in Second pass.";
+  if (verdict !== "ban") return null;
+  const confirmed = canConfirmBan({ confirmerIsOwner: access.isOwner });
+  return confirmed.ok ? null : confirmed.message;
+}
+
+// An approval needs hours to credit, and an update to an approved project needs 5 new approved hours (updateMinimumMet).
+function sampleApprovalRefusal(project: ProjectRow, creditedMinutes: number): string | null {
+  if (creditedMinutes <= 0) return "There are no hours to approve. Ask for changes instead of approving.";
+  const priorMinutes = Math.round((project.prior_approved_hours ?? 0) * 60);
+  if (!project.is_update || priorMinutes <= 0) return null;
+  const added = updateMinimumMet({ priorApprovedMinutes: priorMinutes, totalMinutes: creditedMinutes });
+  if (added.met) return null;
+  return `This is an update to an approved project, and it needs at least ${UPDATE_MIN_HOURS} new approved hours. These hours add ${added.newMinutes} new minutes. Choose "needs changes" instead of approving.`;
+}
+
 export async function reviewProject(formData: FormData): Promise<void> {
   const access = await requireReviewAction("reviewer");
   const by = nameOf(access);
@@ -281,10 +307,9 @@ export async function reviewProject(formData: FormData): Promise<void> {
   }
   if (stage !== "shipped" && stage !== "second_review") bounce(projectId, "This project isn't awaiting review anymore.");
   if (project.banned_at) bounce(projectId, "This project is already banned.");
-  if (activeReviewClaim(project, Date.now(), REVIEW_LOCK_MS) !== access.session.slackId)
-    bounce(projectId, "Start reviewing first, or reclaim this project if your lock expired.");
-  if (stage === "second_review" && !access.isOwner && !access.canSecondPass)
-    bounce(projectId, "Only an owner or a final reviewer gives the final verdict, in Second pass.");
+  const refusal = sampleVerdictRefusal(access, project, verdict);
+  if (refusal) bounce(projectId, refusal);
+  const proposedBan = stage === "second_review" && project.first_pass_verdict === "banned";
   if (!note) bounce(projectId, "Feedback is required for every verdict.");
 
   const claimedHours = (project.hackatime_seconds ?? 0) / 3600 || JOURNALS.filter((j) => j.project_id === projectId).reduce((s, j) => s + j.hours, 0);
@@ -294,6 +319,11 @@ export async function reviewProject(formData: FormData): Promise<void> {
     const n = Number(hoursRaw);
     if (!Number.isFinite(n) || n < 0) bounce(projectId, "Credited hours must be a number of 0 or more.");
     approvedHours = Math.min(Math.round(n * 10) / 10, Math.round(claimedHours * 10) / 10);
+  }
+  // An approval of a ban proposal overturns it and sends the ship back to the second pass, so it credits nothing yet.
+  if (verdict === "approved" && !proposedBan) {
+    const hoursRefusal = sampleApprovalRefusal(project, Math.round((approvedHours ?? claimedHours) * 60));
+    if (hoursRefusal) bounce(projectId, hoursRefusal);
   }
   const auditSectionsRequired = verdict === "approved";
   const technicalFeatures = String(formData.get("technicalFeatures") ?? "").trim();
@@ -312,11 +342,15 @@ export async function reviewProject(formData: FormData): Promise<void> {
   });
 
   // What the verdict does to the sample row. At first pass an approval parks the ship for a final reviewer (second pass),
-  // changes reserve it for this reviewer for three days, and a ban is only a proposal. At the final stage the verdict is final.
+  // changes reserve it for this reviewer for three days, and a ban is only a proposal. At the final stage the verdict is final;
+  // an approval of a ban proposal overturns the proposal and sends the ship back to the second pass (review-decisions.ts reroute).
   const now = new Date().toISOString();
   const finalStage = stage === "second_review";
   let auditVerdict: ReviewAuditRow["verdict"];
-  if (verdict === "approved") {
+  if (verdict === "approved" && proposedBan) {
+    auditVerdict = "ban_overturned";
+    patchProject(projectId, { first_pass_verdict: null, second_pass_verdict: "not_fraud", reviewing_by: "", reviewing_at: null });
+  } else if (verdict === "approved") {
     auditVerdict = finalStage ? "approved" : "first_pass_approved";
     patchProject(
       projectId,
@@ -327,7 +361,8 @@ export async function reviewProject(formData: FormData): Promise<void> {
   } else if (verdict === "needs_changes") {
     auditVerdict = "needs_changes";
     patchProject(projectId, { status: "needs_changes", review_note: note, review_note_by: by, assigned_reviewer_slack_id: access.session.slackId, assigned_at: now, reviewing_by: "", reviewing_at: null });
-  } else if (finalStage && access.isOwner) {
+  } else if (finalStage) {
+    // canConfirmBan above: only an owner gets here.
     auditVerdict = "banned";
     patchProject(projectId, { status: "banned", banned_at: now, ban_reason: note, ban_by: by, reviewing_by: "", reviewing_at: null });
   } else {
@@ -392,17 +427,6 @@ async function reviewReal(access: AdminAccess, projectId: number, verdict: strin
   redirect(nextReviewHref(await nextReviewId(nextReviewArgs(access, nameOf(access), projectId, "shipped"))));
 }
 
-export async function setProjectLevel(formData: FormData): Promise<void> {
-  const access = await requireReviewAction("reviewer");
-  const projectId = Number(formData.get("projectId") ?? 0);
-  const level = Number(formData.get("level") ?? 0);
-  if (isRealId(projectId)) bounce(projectId, NOT_FOR_REAL);
-  await authorize(access, projectId);
-  if (!Number.isInteger(level) || level < 1 || level > 4) bounce(projectId, "Tier must be between 1 and 4.");
-  patchProject(projectId, { level });
-  redirect(back(projectId));
-}
-
 export async function applySubmissionEdits(formData: FormData): Promise<void> {
   const access = await requireReviewAction({ review: "edit_submission" });
   const projectId = Number(formData.get("projectId") ?? 0);
@@ -418,16 +442,6 @@ export async function applySubmissionEdits(formData: FormData): Promise<void> {
   if (text("editedDescription")) patch.description = text("editedDescription").slice(0, 5000);
   patchProject(projectId, patch);
   redirect(back(projectId));
-}
-
-export async function generateAiReviewDraftAction(
-  projectId: number,
-  reviewerHours?: number,
-): Promise<{ ok: true; draft: AiReviewDraft } | { ok: false; error: string }> {
-  void projectId;
-  void reviewerHours;
-  await requireReviewAction({ review: "ai_draft" });
-  return { ok: false, error: "Sample data. There is no drafting service behind this button." };
 }
 
 export async function saveReviewDraft(projectId: number, draft: Record<string, string | number>): Promise<void> {
@@ -529,7 +543,7 @@ export async function updateSecondPassChecklist(formData: FormData): Promise<voi
   redirect(back(projectId));
 }
 
-// ---- Holds, peaks, funding, unship, ban ----
+// ---- Holds, peaks, unship, ban ----
 
 export async function holdReview(formData: FormData): Promise<void> {
   const access = await requireReviewAction("reviewer");
@@ -540,11 +554,24 @@ export async function holdReview(formData: FormData): Promise<void> {
     await real(projectId, formData, placeHold);
     redirect(back(projectId));
   }
-  if (!access.canSecondPass && !access.isOwner) bounce(projectId, "Only a final reviewer can hold a review.");
-  await authorize(access, projectId);
-  if (!reason) bounce(projectId, "A hold needs a reason.");
+  // LOADOUT's hold rules (review-rules.ts canHold and placeHold, the same ones a real ship follows): any reviewer may hold a ship that
+  // waits for review, the ship's own owner included but not a collaborator, with a reason. Another reviewer's hold is replaced only
+  // by an owner.
+  const project = await authorize(access, projectId, { allowOwn: true });
+  const handle = access.session.slackId;
+  const ownerHandle = (await getProject(projectId))?.project.users?.slack_id ?? "";
+  if (handle !== ownerHandle && (await ownsOrCollaborates(access, projectId))) bounce(projectId, "You can't hold a project you collaborate on.");
+  if (!["shipped", "second_review", "fraud_review"].includes(project.status)) bounce(projectId, "Only a ship waiting for review can be held.");
+  const existing = project.hold_at ? { by: holdHandle(project.hold_by), reason: project.hold_reason ?? "", at: new Date(project.hold_at) } : null;
+  const placed = placeHoldRule({ reason, by: handle, now: new Date(), existing, isOwner: access.isOwner });
+  if (!placed.ok) bounce(projectId, placed.message.startsWith("Another") ? "Another reviewer already holds this review. Only they, or an owner, can change it." : placed.message);
   patchProject(projectId, { hold_at: new Date().toISOString(), hold_by: nameOf(access), hold_reason: reason, reviewing_by: "", reviewing_at: null });
   redirect(back(projectId));
+}
+
+// hold_by is stored as "Name (handle)" (staffLabel); the handle is what the hold rules compare.
+function holdHandle(holdBy: string | null | undefined): string {
+  return holdBy?.match(/\(([^)]+)\)\s*$/)?.[1] ?? holdBy ?? "";
 }
 
 export async function releaseReviewHold(formData: FormData): Promise<void> {
@@ -555,7 +582,11 @@ export async function releaseReviewHold(formData: FormData): Promise<void> {
     await real(projectId, formData, releaseHold);
     redirect(back(projectId));
   }
-  await authorize(access, projectId, { needsReviewer: false });
+  const project = await authorize(access, projectId, { needsReviewer: false, allowOwn: true });
+  // Only the reviewer who set the hold, or an owner, releases it (review-rules.ts canReleaseHold).
+  const hold = project.hold_at ? { by: holdHandle(project.hold_by), reason: project.hold_reason ?? "", at: new Date(project.hold_at) } : null;
+  if (!hold) bounce(projectId, "Nothing is held.");
+  if (!canReleaseHold({ hold, releaserId: access.session.slackId, isOwner: access.isOwner })) bounce(projectId, "Only the reviewer who held this, or an owner, can release it.");
   patchProject(projectId, { hold_at: null, hold_by: "", hold_reason: "" });
   redirect(back(projectId));
 }
@@ -568,18 +599,6 @@ export async function toggleProjectPeak(formData: FormData): Promise<void> {
   await authorize(access, projectId, { ownMessage: "You can't mark a project you own or collaborate on." });
   patchProject(projectId, { is_peak: formData.get("isPeak") === "1" });
   redirect(await refererPath(back(projectId)));
-}
-
-export async function updateFundingAmount(formData: FormData): Promise<void> {
-  const access = await requireReviewAction("reviewer");
-  const projectId = Number(formData.get("projectId") ?? 0);
-  if (!projectId) return;
-  if (isRealId(projectId)) bounce(projectId, NOT_FOR_REAL);
-  await authorize(access, projectId);
-  const usd = Number(formData.get("fundingUsd"));
-  if (!Number.isFinite(usd) || usd < 0) bounce(projectId, "Funding must be a number of 0 or more.");
-  patchProject(projectId, { funding_usd: usd });
-  redirect(back(projectId));
 }
 
 export async function unshipProject(formData: FormData): Promise<void> {
@@ -604,6 +623,15 @@ export async function unshipProject(formData: FormData): Promise<void> {
   redirect("/review");
 }
 
+// A history row for a sample ship's desk move that is not a verdict on the hours (a send back), in the shape the verdict writes.
+function sampleAudit(project: ProjectRow, reviewer: string, verdict: ReviewAuditRow["verdict"], note: string): ReviewAuditRow {
+  return {
+    id: nextSampleId(), project_id: project.id, user_id: project.user_id, reviewer, verdict, note, audit_note: "",
+    claimed_hours: 0, approved_hours: null, repo_opened: false, demo_opened: false, repo_seconds: 0, demo_seconds: 0, total_seconds: 0,
+    created_at: new Date().toISOString(), player_name: "", project_name: project.name,
+  };
+}
+
 export async function sendBackToFirstPass(formData: FormData): Promise<void> {
   const access = await requireReviewAction("reviewer");
   const projectId = Number(formData.get("projectId") ?? 0);
@@ -614,8 +642,15 @@ export async function sendBackToFirstPass(formData: FormData): Promise<void> {
   const refusal = sendBackRefusal(access, ship!);
   if (refusal) bounce(projectId, refusal);
   if (!reason) bounce(projectId, "Say why you are sending this back.");
-  await authorize(access, projectId);
-  patchProject(projectId, { status: "shipped", second_pass_verdict: null, first_pass_verdict: null, reviewing_by: "", reviewing_at: null });
+  if (isRealId(projectId)) {
+    await real(projectId, formData, sendBackShip);
+    redirect("/review");
+  }
+  const project = await authorize(access, projectId);
+  patchProject(projectId, {
+    status: "shipped", second_pass_verdict: null, first_pass_verdict: null, first_pass_by: "", first_pass_at: null, first_pass_note: "", first_pass_hours: null, reviewing_by: "", reviewing_at: null,
+  });
+  store.audits.unshift(sampleAudit(project, nameOf(access), "sent_back", reason));
   redirect("/review");
 }
 
@@ -629,17 +664,4 @@ export async function banProject(formData: FormData): Promise<void> {
   if (isRealId(projectId)) redirect(withNotice(returnTo, "error", "A real ship is banned with the Ban verdict in its second pass."));
   patchProject(projectId, { banned_at: new Date().toISOString(), ban_reason: reason, ban_by: nameOf(access) });
   redirect(returnTo);
-}
-
-// ---- Things LOADOUT has no service for: report that no change occurred ----
-
-async function reportUnavailable(formData: FormData, fallback: string): Promise<void> {
-  await requireReviewAction("reviewer");
-  const projectId = Number(formData.get("projectId") ?? 0);
-  const returnTo = await refererPath(projectId ? back(projectId) : fallback);
-  redirect(withNotice(returnTo, "error", "Sample data. This action is not available in the LOADOUT reviewer desk; nothing changed."));
-}
-
-export async function extendHoursCutoff(formData: FormData): Promise<void> {
-  await reportUnavailable(formData, "/review");
 }

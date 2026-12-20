@@ -8,7 +8,6 @@ import {
   NO_REVIEW,
   SECOND_PASS,
   EDIT_SUBMISSION,
-  AI_DRAFT,
 } from "@/reviewer-dash/lib/guard";
 import {
   getAdmin,
@@ -23,7 +22,6 @@ import {
   setSecondPass,
   setEditSubmission,
   setReviewQueueAccess,
-  setAiDraft,
   setFullQueue,
   messageReviewer,
 } from "@/reviewer-dash/app/actions";
@@ -128,7 +126,6 @@ export default async function ReviewerPage({
   const envGrantsSecondPass = secondPassIds.length === 0 ? isSuper : secondPassIds.includes(slackId);
   const hasSecondPass = !!admin?.permissions.includes(SECOND_PASS);
   const queueScope = reviewQueueScopeFor(admin?.permissions);
-  const hasAiDraft = !!admin?.permissions.includes(AI_DRAFT);
   const hasFullQueue = !!admin?.permissions.includes("full_queue");
 
   return (
@@ -151,7 +148,6 @@ export default async function ReviewerPage({
             {isSuper && <Badge outline>Owner</Badge>}
             {(hasSecondPass || envGrantsSecondPass) && <Badge outline>Final reviewer</Badge>}
             {admin?.permissions.includes(EDIT_SUBMISSION) && <Badge outline>Edits submissions</Badge>}
-            {(hasAiDraft || isSuper) && <Badge outline>Prepared draft note</Badge>}
           </>
         }
       />
@@ -329,23 +325,6 @@ export default async function ReviewerPage({
                   ) : (
                     <ActionButton variant="outline" size="sm" pendingLabel="Saving...">
                       Allow editing submission details
-                    </ActionButton>
-                  )}
-                </form>
-              )}
-              {/* Prepared draft note (Pixl: AI draft): owners always have it, a reviewer needs this grant. */}
-              {!isSuper && admin && (
-                <form action={setAiDraft}>
-                  <input type="hidden" name="slackId" value={slackId} />
-                  <input type="hidden" name="name" value={display} />
-                  <input type="hidden" name="enable" value={hasAiDraft ? "0" : "1"} />
-                  {hasAiDraft ? (
-                    <ActionButton variant="ghost" size="sm" pendingLabel="Removing...">
-                      Remove prepared draft note access
-                    </ActionButton>
-                  ) : (
-                    <ActionButton variant="outline" size="sm" pendingLabel="Saving...">
-                      Allow prepared draft notes
                     </ActionButton>
                   )}
                 </form>

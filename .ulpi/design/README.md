@@ -45,6 +45,7 @@ Written from the code on this base. Each names its routes and code, and says wha
 | [`ship-record-fields-fit-gate.md`](ship-record-fields-fit-gate.md) | Staff stream, reviewer half only | The LOADOUT Fit Gate panel. Built in `reviewer-dash`. The participant fields moved to `projects.md` on 15 Dec 2026 |
 | [`research-mode-builder-benefit.md`](research-mode-builder-benefit.md) | Proposal: planned, not built | A Research Mode bonus needs the owner's approval first (open decision in `plans/ROADMAP.md`) |
 | [`pixl-style-journals.md`](pixl-style-journals.md) | Scoped brief, 20 Dec 2026 | Journals are optional and work as Pixl's do: the writer, the project journal, the ship checklist and the verdict form's credit line |
+| [`reviewer-reship-clarity.md`](reviewer-reship-clarity.md) | Scoped brief, 21 Dec 2026 | A re-shipped ship shows one Update card, folds earlier journal entries and check results away, and the desk drops controls that did nothing |
 
 ## Staff-stream briefs (open or untouched)
 

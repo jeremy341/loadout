@@ -9,6 +9,7 @@ import {
   mayHold,
   mayRelease,
   mayUnship,
+  maySendBack,
   mayAddNote,
   NOTE_STATUSES,
   reasonCodeOf,
@@ -249,6 +250,17 @@ describe("journal decisions, corrections and unship", () => {
       expect(mayUnship({ ...owner, id: "builder" }, ship({ status })).ok).toBe(false);
     }
     expect(mayUnship(owner, ship({ status: "in-review" })).ok).toBe(false);
+  });
+  it("sends a second-pass ship back for an owner or a final reviewer, not a held ship or a ban proposal", () => {
+    const second = (over: Partial<ShipFacts> = {}) => ship({ status: "second-pass", claimedBy: null, ...over });
+    expect(maySendBack(owner, second()).ok).toBe(true);
+    expect(maySendBack(finalReviewer, second()).ok).toBe(true);
+    expect(maySendBack(reviewer, second())).toMatchObject({ ok: false, message: expect.stringContaining("Only an owner or a final reviewer") });
+    expect(maySendBack({ ...finalReviewer, id: "builder" }, second()).ok).toBe(false);
+    expect(maySendBack(finalReviewer, second({ collaboratorIds: ["fin"] })).ok).toBe(false);
+    expect(maySendBack(owner, second({ heldAt: NOW, heldBy: "rev" })).ok).toBe(false);
+    expect(maySendBack(owner, second({ proposedBanBy: "rev" }))).toMatchObject({ ok: false, message: expect.stringContaining("ban proposal") });
+    for (const status of ["submitted", "in-review", "fraud-review", "approved"]) expect(maySendBack(owner, ship({ status })).ok).toBe(false);
   });
 });
 

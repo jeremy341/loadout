@@ -17,7 +17,6 @@ const access: AdminAccess = {
   canSecondPass: false,
   canEditSubmission: false,
   canFraudReview: false,
-  canAiDraft: false,
   canOpenFullQueue: false,
   reviewQueues: "software",
 };

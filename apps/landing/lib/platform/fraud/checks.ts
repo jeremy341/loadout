@@ -20,6 +20,8 @@
 //   latestChecks(projectId, client?)         the newest row per kind
 //   latestCheck(projectId, kind, client?)    the newest row of one kind, or null
 //   latestChecksForSeq(seq, client?)         the same by the desk's number (Project.seq); [] when the database is not configured
+//   splitByShip(rows, since)                 pure: the newest row per kind from this ship (at or after `since`) and from earlier ships
+//   shipChecksForSeq(seq, client?)           splitByShip for one ship by its desk number, `since` being its last submission
 import type { Prisma, PrismaClient } from "../../generated/prisma/client";
 import { databaseConfigured, db } from "../db";
 
@@ -133,5 +135,30 @@ export async function latestChecksForSeq(seq: number, client?: CheckStore): Prom
     return project ? await latestChecks(project.id, store) : [];
   } catch {
     return [];
+  }
+}
+
+export type ShipChecks<T> = { current: T[]; earlier: T[] };
+
+// A re-ship keeps the rows of every earlier ship. Until this ship's checks run, the newest row of a kind is the last ship's, which
+// reads as current, so the desk splits them: rows at or after `since` (the ship's last submission) are this ship's, the rest are
+// earlier ships'. With no `since` every row counts as this ship's.
+export function splitByShip<T extends { kind: string; checkedAt: Date }>(rows: readonly T[], since: Date | null): ShipChecks<T> {
+  if (!since) return { current: latestPerKind(rows), earlier: [] };
+  const from = since.getTime();
+  return {
+    current: latestPerKind(rows.filter((row) => row.checkedAt.getTime() >= from)),
+    earlier: latestPerKind(rows.filter((row) => row.checkedAt.getTime() < from)),
+  };
+}
+
+export async function shipChecksForSeq(seq: number, client?: CheckStore): Promise<ShipChecks<CheckRow>> {
+  if (!client && !databaseConfigured()) return { current: [], earlier: [] };
+  try {
+    const store = client ?? db();
+    const project = await store.project.findUnique({ where: { seq }, select: { id: true, submittedAt: true } });
+    return project ? splitByShip(await listChecks(project.id, store), project.submittedAt) : { current: [], earlier: [] };
+  } catch {
+    return { current: [], earlier: [] };
   }
 }

@@ -11,7 +11,7 @@
 // - Integrity reviewer (Pixl's Fraud reviewer): a "fraud_review" grant with no reviewer grant. Sees the Integrity reviews tab
 //              (AI-usage and double-dip flags) and nothing else: no queue, no verdicts.
 // Markers on a reviewer (Pixl's names, LOADOUT spelling): second_pass, reviewer_hardware_only, reviewer_software_only,
-// edit_submission, ai_draft, full_queue, no_review. Not ported: the game-side roles, Slack ids, and Pixl's removed roles.
+// edit_submission, full_queue, no_review. Not ported: the game-side roles, Slack ids, and Pixl's removed roles.
 //
 // The final (second-pass) reviewer list is the second_pass grant plus an optional environment override,
 // LOADOUT_SECOND_PASS_EMAILS (comma separated). The override only promotes someone who is already a reviewer; it never
@@ -36,8 +36,6 @@ export const SOFTWARE_ONLY = "reviewer_software_only";
 export const NO_REVIEW = "no_review";
 // May edit a submission's title, links and description (final reviewers and owners always may).
 export const EDIT_SUBMISSION = "edit_submission";
-// May generate the prepared draft note (owners always may).
-export const AI_DRAFT = "ai_draft";
 // May open any ship in the first-pass queue, not only the first page of it (owners always may).
 export const FULL_QUEUE = "full_queue";
 // The integrity reviewer: read-only access to the integrity tab. Final reviewers and owners see that tab anyway.
@@ -50,7 +48,6 @@ export const STAFF_ROLES = [
   HARDWARE_ONLY,
   SOFTWARE_ONLY,
   EDIT_SUBMISSION,
-  AI_DRAFT,
   FULL_QUEUE,
   NO_REVIEW,
   FRAUD_REVIEW,
@@ -100,9 +97,8 @@ export type ReviewerAccess = {
   isHelper: boolean;
   isFulfiller: boolean;
   canSecondPass: boolean;
-  // Pixl's canEditSubmission, canAiDraft, canOpenFullQueue and canFraudReview (the integrity tab).
+  // Pixl's canEditSubmission, canOpenFullQueue and canFraudReview (the integrity tab). Pixl's AI draft is not part of LOADOUT.
   canEditSubmission: boolean;
-  canAiDraft: boolean;
   canOpenFullQueue: boolean;
   canFraudReview: boolean;
   reviewQueues: ReviewQueueScope;
@@ -124,9 +120,8 @@ export function resolveAccess(person: AccessPerson, input: RoleInputs): Reviewer
     isHelper: isOwner || roles.includes(HELPER),
     isFulfiller: isOwner || roles.includes(FULFILLER),
     canSecondPass,
-    // Pixl: owners and final reviewers may edit; a reviewer needs the marker. Owners may draft; a reviewer needs the marker.
+    // Pixl: owners and final reviewers may edit; a reviewer needs the marker.
     canEditSubmission: isOwner || canSecondPass || (isReviewer && roles.includes(EDIT_SUBMISSION)),
-    canAiDraft: isOwner || (isReviewer && roles.includes(AI_DRAFT)),
     canOpenFullQueue: isOwner || (isReviewer && roles.includes(FULL_QUEUE)),
     // The integrity tab needs no reviewer grant: the marker alone is enough, and owners and final reviewers see it anyway.
     canFraudReview: isOwner || canSecondPass || roles.includes(FRAUD_REVIEW),
@@ -178,8 +173,7 @@ export type Requirement =
   | "staff"
   | { review: "second_pass" }
   | { review: "edit_submission" }
-  | { review: "fraud" }
-  | { review: "ai_draft" };
+  | { review: "fraud" };
 
 // Owners pass every gate. NO_REVIEW on an owner only takes them out of the review queues (isReviewer is false), and the
 // finer checks (canSecondPass) still apply inside an action.
@@ -191,7 +185,6 @@ export function satisfies(access: ReviewerAccess, requirement: Requirement): boo
   if (requirement === "fulfiller") return access.isFulfiller;
   if (requirement.review === "second_pass") return access.canSecondPass;
   if (requirement.review === "fraud") return access.canFraudReview;
-  if (requirement.review === "ai_draft") return access.canAiDraft;
   return access.canEditSubmission;
 }
 
@@ -199,7 +192,6 @@ export function describeRequirement(requirement: Requirement): string {
   if (typeof requirement === "string") return requirement;
   if (requirement.review === "second_pass") return "final reviewer";
   if (requirement.review === "fraud") return "integrity reviewer";
-  if (requirement.review === "ai_draft") return "draft note";
   return "edit submission";
 }
 

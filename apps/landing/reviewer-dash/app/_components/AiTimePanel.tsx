@@ -4,7 +4,7 @@ import type { Commit } from "@/reviewer-dash/lib/commits";
 import { Badge, Callout, EmptyState, Mono, Muted } from "@/reviewer-dash/app/_ui/ui";
 
 // Cross-references what the builder declared with which commits an AI tool signed: two independent, imperfect signals that corroborate
-// (or contradict) each other. The AI-usage check itself (an estimate from tracked time) is a stub that opens with the review service.
+// (or contradict) each other. Fraudy's estimate from tracked time is in the automated checks panel (FraudChecksPanel).
 export function AiTimePanel({
   commits,
   usedAi,
@@ -39,11 +39,6 @@ export function AiTimePanel({
       )}
 
       <div>
-        <p className="hc-eyebrow mb-1">AI-usage check</p>
-        <p className="hc-caption text-sm">Opens with the review service. Nothing here is saved.</p>
-      </div>
-
-      <div>
         <p className="hc-eyebrow mb-2">Commits signed by an AI tool ({aiCommits.length})</p>
         {aiCommits.length === 0 ? (
           <EmptyState title="No AI-signed commits" icon="checkmark">
@@ -53,7 +48,7 @@ export function AiTimePanel({
         ) : (
           <ul>
             {aiCommits.map((c) => (
-              <li key={c.sha} className="flex flex-col gap-1 border-b border-[var(--border)] py-2 last:border-b-0">
+              <li key={c.sha} className="flex flex-col gap-1 hc-list-row py-2 [--row-inset:0px]">
                 <div className="flex flex-wrap items-center gap-2">
                   <Mono>{c.sha.slice(0, 7)}</Mono>
                   <Badge tone="warning" icon="important">

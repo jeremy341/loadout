@@ -1,3 +1,4 @@
+import { isRealId } from "@/reviewer-dash/lib/real";
 import { StatTile, StatTiles } from "@/reviewer-dash/app/_components/StatTiles";
 /* eslint-disable @next/next/no-img-element */
 import { DoubleDipBanner } from "@/reviewer-dash/app/_components/DoubleDipBanner";
@@ -65,6 +66,8 @@ interface ReviewAuditRow {
 const AUDIT_VERDICT: Record<string, { label: string; tone: Tone }> = {
   first_pass_approved: { label: "First pass approved", tone: "neutral" },
   first_pass_banned: { label: "First pass proposed ban", tone: "danger" },
+  ban_overturned: { label: "Ban overturned", tone: "info" },
+  sent_back: { label: "Sent back to first pass", tone: "info" },
   approved: { label: "Approved", tone: "success" },
   needs_changes: { label: "Changes requested", tone: "danger" },
   banned: { label: "Banned", tone: "danger" },
@@ -198,7 +201,8 @@ export default async function ProjectPage({
   // reviewers only grade. Owner-only.
   const canModerate = can(access, "owner");
   // The Flagship mark is a grading call, not moderation, so any reviewer can do it, same as the initial verdict.
-  const canPeak = can(access, "reviewer");
+  // Flagships are planned but not built (plans/ROADMAP.md), so a real ship has no Flagship mark to set.
+  const canPeak = can(access, "reviewer") && !isRealId(project.id);
   const canReReview = canModerate && (project.status === "approved" || project.status === "needs_changes");
   // Changing approved hours moves Ore and can cancel a builder's orders, so owners only (see deflateProjectHours in actions-people.ts).
   const canDeflate = access.isOwner && project.status === "approved" && !project.banned_at && !project.rejected_at;
@@ -419,7 +423,7 @@ export default async function ProjectPage({
             ) : (
               <ul>
                 {journals.map((j) => (
-                  <li key={j.id} className="border-b border-[var(--border)] px-4 py-3 last:border-b-0">
+                  <li key={j.id} className="hc-list-row px-4 py-3">
                     <div className="mb-1 flex flex-wrap items-center justify-between gap-3">
                       <div className="flex flex-wrap items-center gap-2">
                         <Badge tone="info">{Math.round((Number(j.hours) || 0) * 10) / 10}h</Badge>
@@ -457,7 +461,7 @@ export default async function ProjectPage({
                     return (
                       <li
                         key={a.id}
-                        className="flex flex-col gap-2 border-b border-[var(--border)] px-4 py-3 last:border-b-0"
+                        className="flex flex-col gap-2 hc-list-row px-4 py-3"
                       >
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
                           <Badge tone={verdict.tone}>{verdict.label}</Badge>

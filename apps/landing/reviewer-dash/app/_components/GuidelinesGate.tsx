@@ -79,7 +79,7 @@ export function GuidelinesGate() {
       <div className="flex items-center gap-3">
         <div className="h-2 flex-1 overflow-hidden rounded-full bg-[var(--sunken)]">
           <div
-            className="h-full bg-[var(--primary)] transition-all"
+            className="h-full bg-[var(--accent-mark)] transition-all"
             style={{ width: `${(readCount / pages.length) * 100}%` }}
           />
         </div>

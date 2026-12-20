@@ -130,7 +130,7 @@ export default async function ReviewStatsPage({
           aria-valuemin={0}
           aria-valuemax={100}
         >
-          <div className="h-full rounded-full bg-[var(--text)]" style={{ width: `${myWeekPct}%` }} />
+          <div className="h-full rounded-full bg-[var(--accent-mark)]" style={{ width: `${myWeekPct}%` }} />
         </div>
         <p className="text-sm font-bold">
           {myWeek >= WEEKLY_REVIEW_MINIMUM

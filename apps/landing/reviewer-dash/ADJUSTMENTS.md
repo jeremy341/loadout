@@ -422,6 +422,10 @@ Brief: `.ulpi/design/platform-shell.md` (the audit checklist from the former ui-
 
 Brief: `.ulpi/design/staff-monochrome.md`. `app/_ui/admin.css`, `app/_ui/tokens.css` (new), `app/reviewer-root.css`, `app/_ui/rail.css` and `app/_ui/review-form.css` no longer track Pixl: the staff area is strict black and white, and `copy-from-pixl.mjs` no longer copies `admin.css` or `themes.css`. `themes.css` (the editor themes) is deleted, and so are the accent picker and the `data-accent` rules. The class names (`hc-*`, `rv-*`, `rf-*`) and token names are unchanged, so the components and pages still work.
 
+## Orchard UI layout in LOADOUT's colours (20 Dec 2026)
+
+Brief: `.ulpi/design/reviewer-orchard-layout.md`. The black and white look is replaced: `app/_ui/tokens.css` now holds LOADOUT's palette (graphite and plate in the dark, beige and cream in the light, blue or rust as the accent, the Field Zine status colours, chart colours that were never defined before), and `admin.css`, `rail.css` and the page stylesheets lay the pages out the way Orchard UI does (a floating sidebar sheet, the page frame and head, ringed sheets instead of bordered boxes, inset table rules, capsule tabs, status pills). `scripts/staff-mono.mjs` became `scripts/staff-palette.mjs`. Class names, token names, review logic and data are unchanged.
+
 ## Pixl-style journals (20 Dec 2026)
 
 Brief: `.ulpi/design/pixl-style-journals.md`. Owner decision: journals are secondary and work as Pixl's do.
@@ -429,3 +433,28 @@ Brief: `.ulpi/design/pixl-style-journals.md`. Owner decision: journals are secon
 - Real ships: the verdict form's "Hours to credit" is now read (it was ignored). It is one total for the ship, at most the claim, and the claim is the time approved before plus this cycle's entries, an untouched entry in full and a cut one at what the reviewer kept (`lib/platform/review-actions.ts` `creditedMinutesOf`, `lib/platform/review-rules.ts` `creditedTotal`). A per-entry decision in the Journals tab is only needed to lower one entry; the verdict no longer asks every entry for a decision. On the final approval every entry of the cycle becomes approved.
 - Sample ships already followed Pixl here (the form's hours and `store.journalApprovals`), so their path is unchanged.
 - Words: the "Journals are due every 8 hours" lines in `ReviewForm.tsx` and `guidelinesContent.tsx` now say journals are optional and an untouched entry counts in full. `JOURNAL_HOURS` and `journalsExpected` were removed from `lib/platform/review.ts`.
+
+## Review logic that fits LOADOUT (20 Dec 2026)
+
+Sample ships now follow the same rules as real ones, and the desk stops offering what a real ship refuses.
+
+| File | Change | Why |
+| --- | --- | --- |
+| `app/actions-review.ts` `reviewProject` | A sample ship on hold takes no verdict; only an owner confirms a ban at the final pass (`canConfirmBan`); an approval needs hours to credit; an update ship needs 5 new approved hours (`updateMinimumMet`); approving a ban proposal overturns it and leaves the ship in the second pass (audit `ban_overturned`). | Pixl's sample path let any final reviewer ban, gave verdicts on held ships and had no update minimum, so the sample desk taught different rules from the real one. |
+| `app/actions-review.ts` `holdReview`, `releaseReviewHold` | A hold needs a reason, a collaborator can't hold, another reviewer's hold is replaced only by an owner, and only the reviewer who held it or an owner releases it (`placeHold`, `canReleaseHold`). | The same rules `lib/platform/review-actions.ts` applies to real ships. |
+| `app/actions-review.ts` | `setProjectLevel` (tier 1 to 4) and `updateFundingAmount` are removed. | Their controls were already gone; LOADOUT has no tiers or funding requests. |
+| `app/(reviewer)/reviewer/review/[id]/page.tsx`, `projects/[id]/page.tsx` | Real ships no longer show the Flagship card, the second-pass checklist or the submission edit form, which all refused with "This isn't available for a real ship yet." Sample ships keep them. | Flagships are planned and not built (`plans/ROADMAP.md`); the checklist is Pixl's; a real ship's name, links and description stay the builder's. |
+| `app/(reviewer)/reviewer/review/[id]/page.tsx` | The triage line and the Triage note card are gone, and the hours caption says that an untouched entry counts in full. | The human fraud triage is retired (`review-decisions.ts`), and the old caption asked for a decision on every entry. |
+| `ReviewDetailTabs.tsx`, `projects/[id]/page.tsx`, `history-view.ts` | A "Ban overturned" label for the new audit verdict. | The history showed the raw value. |
+| `lib/platform/review-decisions.ts` `maySendBack`, `lib/platform/review-actions.ts` `sendBackShip`, `app/actions-review.ts` `sendBackToFirstPass`, `lib/reviewGates.ts` | A real ship in the second pass can be sent back to the first pass by an owner or a final reviewer, with a reason: it returns to the queue (`submitted`), the first-pass recommendation and the claim clear, the pending Ore is released, and the audit row (`review.sendback`, verdict `sent_back`) shows in the history as "Sent back to first pass". A held ship and a ban proposal are not sent back, on real and sample ships alike. Sample send backs are recorded in the history too. | Owner decision (20 Dec 2026). It was refused on real ships, so a final reviewer could not undo a weak first pass. |
+
+## Re-ship clarity and dead controls (21 Dec 2026)
+
+Brief: `.ulpi/design/reviewer-reship-clarity.md`. Owner decision: a re-shipped ship should not pile up flags as Pixl's does, and the AI draft goes entirely.
+
+- The AI draft is gone: the panel in `ReviewForm.tsx`, `generateAiReviewDraftAction`, `lib/aiReview.ts`, `lib/platform/integrations/external-ai.ts`, the `ai_draft` grant (`lib/reviewer/access.ts`, `lib/roles.ts`), `canAiDraft` and the toggle on a reviewer's page. An old `ai_draft` grant now gives nothing; `TeamLog.tsx` keeps its label so older log rows still read.
+- The "Extend hours cutoff" form, its action and the "AI-usage check" lines are gone: none of them saved anything.
+- One technical-features minimum: 20 characters (`lib/auditNote.ts`, as Pixl's). The unused 120 in `lib/platform/review.ts` is removed.
+- An update ship shows one "Update ship" card instead of the Update badge, the cumulative-hours warning and the change note. `ShipBadges` takes `showUpdate`.
+- The Journals tab folds entries approved on an earlier ship (`JournalRow.earlier_ship`, set in `lib/real.ts journalRow`) under "Approved on earlier ships": read only, no hours form.
+- The automated checks show only this ship's results (`lib/platform/fraud/checks.ts splitByShip`, `shipChecksForSeq`), with the last ship's under "From earlier ships".

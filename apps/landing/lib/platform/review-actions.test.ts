@@ -515,3 +515,45 @@ describe("verdict routing, parking and reviewer pay (plans step 2.1, 2.3, 2.7)",
     expect(payouts()).toEqual([]);
   });
 });
+
+describe("send back to the first pass", () => {
+  const finalViewer = () => makeViewer({ id: "fin", access: { isOwner: false, isReviewer: true, canSecondPass: true, reviewQueues: "both" } });
+
+  it("returns a second-pass ship to the queue, clears the first pass and releases pending Ore", async () => {
+    viewer = finalViewer();
+    ship = makeShip({ status: "second-pass", firstPassBy: "rev", firstPassMinutes: 600, claimedBy: null, facts: { status: "second-pass", claimedBy: null } });
+    const result = await A.sendBackShip(IDLE, form({ reason: REASON }));
+    expect(result).toMatchObject({ status: "saved", message: expect.stringContaining("first-pass queue") });
+    const write = call("project.updateMany")?.args[0] as { where: Record<string, unknown>; data: Record<string, unknown> };
+    expect(write.where).toMatchObject({ id: "p1", status: "second-pass", heldAt: null, proposedBanBy: null });
+    expect(write.data).toMatchObject({ status: "submitted", firstPassBy: null, firstPassMinutes: null, claimedBy: null });
+    expect(indexOf("$queryRaw")).toBeLessThan(indexOf("project.updateMany"));
+    expect(callsOf("ledgerEntry.aggregate").some((entry) => (entry.args[0] as { where: { status: string } }).where.status === "pending")).toBe(true);
+    expect(auditActions()).toEqual(["review.sendback"]);
+    const after = (call("auditEvent.create")?.args[0] as { data: { after: { verdict: string } } }).data.after;
+    expect(after.verdict).toBe("sent_back");
+  });
+
+  it("refuses a plain reviewer, a ban proposal and a missing reason, and writes nothing", async () => {
+    ship = makeShip({ status: "second-pass", facts: { status: "second-pass", claimedBy: null } });
+    expect((await A.sendBackShip(IDLE, form({ reason: REASON }))).status).toBe("error");
+    viewer = finalViewer();
+    expect((await A.sendBackShip(IDLE, form({ reason: "" }))).status).toBe("error");
+    ship = makeShip({ status: "second-pass", proposedBanBy: "rev", facts: { status: "second-pass", claimedBy: null, proposedBanBy: "rev" } });
+    expect(await A.sendBackShip(IDLE, form({ reason: REASON }))).toMatchObject({ status: "error", message: expect.stringContaining("ban proposal") });
+    expect(callsOf("project.updateMany")).toHaveLength(0);
+    expect(callsOf("auditEvent.create")).toHaveLength(0);
+  });
+
+  it("a ship that left the second pass meanwhile is not sent back", async () => {
+    viewer = finalViewer();
+    ship = makeShip({ status: "second-pass", facts: { status: "second-pass", claimedBy: null } });
+    projectUpdateCount = 0;
+    try {
+      expect((await A.sendBackShip(IDLE, form({ reason: REASON }))).status).toBe("error");
+    } finally {
+      projectUpdateCount = 1;
+    }
+    expect(callsOf("auditEvent.create")).toHaveLength(0);
+  });
+});

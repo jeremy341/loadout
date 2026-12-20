@@ -207,33 +207,36 @@ export const loadReal = cache(async (): Promise<RealSnapshot> => {
       hackatime_token: null,
     });
   }
-  const journals: JournalRow[] = ships.flatMap((ship) =>
-    ship.journals.map((entry) => {
-      const kept = entry.keptMinutes;
-      const cut = kept != null && kept < entry.minutes;
-      return {
-        id: entry.seq,
-        project_id: ship.seq,
-        user_id: entry.authorId,
-        title: entry.title,
-        content: entry.body,
-        hours: entry.hours,
-        approved_hours: kept != null ? kept / 60 : null,
-        deflation_reason: cut ? (entry.reviewReason ?? "") : null,
-        created_at: entry.createdAt.toISOString(),
-        edited_at: null,
-        lapse_url: entry.lapseUrl,
-        lapse_verified: entry.lapseVerified,
-      };
-    }),
-  );
+  const journals: JournalRow[] = ships.flatMap((ship) => ship.journals.map((entry) => journalRow(ship, entry)));
   const byId = new Map(ships.map((ship) => [ship.seq, ship]));
   return { ships, projects: ships.map((ship) => projectRow(ship, handleOf)), journals, users, handleOf, shipFor: (id) => byId.get(id) ?? null };
 });
 
+// One journal entry as the desk shows it.
+export function journalRow(ship: Pick<DeskShip, "seq" | "status">, entry: DeskShip["journals"][number]): JournalRow {
+  const kept = entry.keptMinutes;
+  const cut = kept != null && kept < entry.minutes;
+  return {
+    id: entry.seq,
+    project_id: ship.seq,
+    user_id: entry.authorId,
+    title: entry.title,
+    content: entry.body,
+    hours: entry.hours,
+    approved_hours: kept != null ? kept / 60 : null,
+    deflation_reason: cut ? (entry.reviewReason ?? "") : null,
+    created_at: entry.createdAt.toISOString(),
+    edited_at: null,
+    lapse_url: entry.lapseUrl,
+    lapse_verified: entry.lapseVerified,
+    // While the ship is under review again, an entry approved before belongs to an earlier ship.
+    earlier_ship: entry.status === "approved" && ship.status !== "approved",
+  };
+}
+
 // ---- History and notes, from the audit rows ----
 
-const VERDICTS = new Set(["first_pass_approved", "approved", "needs_changes", "first_pass_banned", "banned", "ban_overturned"]);
+const VERDICTS = new Set(["first_pass_approved", "approved", "needs_changes", "first_pass_banned", "banned", "ban_overturned", "sent_back"]);
 
 export const loadAudits = cache(async (): Promise<{ audits: ReviewAuditRow[]; notes: ProjectNoteRow[] }> => {
   const [rows, snap] = await Promise.all([listShipAudits(undefined, 400), loadReal()]);

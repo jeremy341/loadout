@@ -122,7 +122,7 @@ export default async function ReviewListPage({
                 {(["software", "hardware"] as const).map((queue) => (
                   <Link key={queue} href={reviewHref("/review", { kind: queue === "hardware" ? queue : "", size: String(size) })}
                     aria-current={kind === queue ? "page" : undefined} aria-label={queue === "hardware" ? "Hardware queue" : "Software queue"}
-                    className="hc-segmented-item inline-flex items-center gap-1">
+                    className="hc-segmented-item inline-flex items-center gap-1 px-3">
                     {queue === "hardware" ? "Hardware" : "Software"}
                     <CountBadge>{byKind[queue]}</CountBadge>
                   </Link>

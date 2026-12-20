@@ -46,24 +46,35 @@ async function newGuest(now: Date): Promise<string | null> {
   }
 }
 
-export async function POST(request: Request) {
+// Refuses a cross-site post outright, and sends people back to sign-in while the sponsor login is off.
+function closed(request: Request): Response | null {
   if (!sameOrigin(request)) return new NextResponse("Forbidden", { status: 403 });
   if (!sponsorLoginEnabled()) return NextResponse.redirect(publicUrl(request, SIGN_IN_PATH), 303);
+  return null;
+}
 
-  const stopped = await guessLimit(request);
-  if (stopped) return stopped;
-
+async function passwordMatches(request: Request): Promise<boolean> {
   const form = await request.formData().catch(() => null);
-  if (!checkSponsorPassword(form?.get("password"))) return back(request, "sponsor_failed");
+  return checkSponsorPassword(form?.get("password"));
+}
 
-  const now = new Date();
-  const personId = await newGuest(now);
-  if (!personId) return back(request, "server_error");
-
+// The guest's session cookie, and the platform gate cookie when the gate is on, on the redirect into the dashboard.
+async function signedIn(request: Request, personId: string, now: Date): Promise<Response> {
   const { token, expires } = await createSession(personId, now, null, SPONSOR_TTL_MS);
   const response = NextResponse.redirect(publicUrl(request, "/dashboard/projects"), 303);
   response.headers.set("Cache-Control", "no-store");
   response.cookies.set(SESSION_COOKIE, token, sessionCookieOptions(expires));
   if (platformGateEnabled()) response.cookies.set(PLATFORM_GATE_COOKIE, platformGateToken(), platformGateCookieOptions());
   return response;
+}
+
+export async function POST(request: Request) {
+  const refused = closed(request) ?? (await guessLimit(request));
+  if (refused) return refused;
+  if (!(await passwordMatches(request))) return back(request, "sponsor_failed");
+
+  const now = new Date();
+  const personId = await newGuest(now);
+  if (!personId) return back(request, "server_error");
+  return signedIn(request, personId, now);
 }

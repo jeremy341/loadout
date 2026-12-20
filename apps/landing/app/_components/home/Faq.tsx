@@ -2,6 +2,8 @@ import Link from "next/link";
 import { LOADOUT_HELP_URL } from "../../site-config";
 import { FaqAccordion } from "./FaqAccordion";
 import { faqItems } from "./faq-items";
+import { ART } from "./art";
+import { AsciiField } from "./AsciiField";
 
 // The six questions a first-time visitor asks (.ulpi/design/homepage-redesign.md). The other answers stay in faq-items.ts,
 // where copy-truth.test.ts checks them, and the Docs FAQ answers all of them in full.
@@ -23,8 +25,9 @@ export const homepageFaq = HOMEPAGE_QUESTIONS.map((question) => {
 export function Faq() {
   return (
     <section className="zsec" id="faq" aria-labelledby="faq-title">
+      <AsciiField html={ART["people"]} side="right" top="70px" />
       <h2 className="zh2" id="faq-title">Questions</h2>
-      <div className="zsheet zfaq">
+      <div className="zfaq">
         <FaqAccordion items={homepageFaq} helpUrl={LOADOUT_HELP_URL} />
       </div>
       <p className="znote">

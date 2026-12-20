@@ -1,8 +1,10 @@
 import { Fragment, type ReactNode } from "react";
+import { ART } from "./art";
+import { AsciiField } from "./AsciiField";
 
 // How it works (.ulpi/design/homepage-redesign.md): the owner's flow chart, back on the homepage on 19 Dec 2026 at his
-// request. Four steps, what an accepted ship adds, the worked Ore example, then spend and build again. The depth marker
-// and the ASCII art that used to sit beside it stay off.
+// request. Four steps, what an accepted ship adds, the worked Ore example, then spend and build again. The steps and the example sit on paper
+// sheets like the rest of the page (Owner, 20 Dec 2026); the layout and the dashed connectors are unchanged.
 type Step = { label?: string; icon: string; title: string; text: string; nudge?: boolean };
 
 const STEPS: Step[] = [
@@ -29,7 +31,7 @@ function StepCard({ step, children }: { step: Step; children?: ReactNode }) {
   const labelId = step.label ? `process-label-${step.label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}` : undefined;
 
   return (
-    <div className="card fn" role="group" aria-labelledby={labelId ? `${labelId} ${titleId}` : titleId}>
+    <div className="card fn zsheet" role="group" aria-labelledby={labelId ? `${labelId} ${titleId}` : titleId}>
       <div className="ct">
         {step.label && <span id={labelId}>{step.label}</span>}
         <svg className={step.nudge ? "ic nudge" : "ic"} viewBox="0 0 32 32" aria-hidden="true">
@@ -46,6 +48,7 @@ function StepCard({ step, children }: { step: Step; children?: ReactNode }) {
 export function HowItWorks() {
   return (
     <section className="zsec" id="process" aria-labelledby="process-title">
+      <AsciiField html={ART["process"]} side="left" top="70px" />
       <h2 className="zh2" id="process-title">How it works</h2>
       <div className="fl">
         {STEPS.map((step) => (
@@ -59,13 +62,13 @@ export function HowItWorks() {
         </div>
         <i className="fc" aria-hidden="true"></i>
         <div className="we-calc" role="img" aria-label="Example: 49 approved hours at 10 Ore per hour earn 490 Ore, enough for a Raspberry Pi 5.">
-          <span><b>49 h</b>approved</span>
+          <span className="zsheet"><b>49 h</b>approved</span>
           <i>×</i>
-          <span><b>10 Ore</b>per hour</span>
+          <span className="zsheet"><b>10 Ore</b>per hour</span>
           <i>=</i>
-          <span><b>490 Ore</b>earned</span>
+          <span className="zsheet"><b>490 Ore</b>earned</span>
           <i>→</i>
-          <span><b>Raspberry Pi 5</b>490 Ore</span>
+          <span className="zsheet"><b>Raspberry Pi 5</b>490 Ore</span>
         </div>
         <p className="we-cap">Every approved hour earns the same 10 Ore.</p>
         <i className="fc" aria-hidden="true"></i>

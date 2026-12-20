@@ -9,7 +9,7 @@ test("each of the six prizes shows a photo that stays in its box", async ({ page
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   await expect(page.locator("#shop h2")).toHaveText(/Prizes/);
-  const cards = page.locator("#shop .zprize");
+  const cards = page.locator("#shop .zprizes:not([aria-hidden]) .zprize");
   await expect(cards).toHaveCount(6);
   for (let index = 0; index < 6; index++) {
     const card = cards.nth(index);
@@ -35,7 +35,7 @@ test("every prize has a category and an example name, and the prices are example
   await expect(section).toContainText("Examples of what Ore could buy");
   await expect(section).toContainText("about 49 h");
   for (const text of ["Developer hardware", "Framework 16 laptop", "Embedded boards", "ESP32 starter kit", "Single-board computers", "Raspberry Pi 5", "Bench and lab", "Soldering iron kit", "Fabrication", "Bambu Lab A1 Mini 3D printer", "Domains"]) {
-    await expect(section.locator(".zprizes")).toContainText(text);
+    await expect(section.locator(".zprizes:not([aria-hidden])")).toContainText(text);
   }
 });
 

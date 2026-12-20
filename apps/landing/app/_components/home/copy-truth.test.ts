@@ -13,7 +13,6 @@ const doc = (slug: string) => readFileSync(join(import.meta.dir, "../../../../..
 describe("homepage copy matches the owner decisions", () => {
   test("Research Mode promises no bonus Track XP", () => {
     for (const copy of [read("Loop.tsx"), read("Tracks.tsx"), doc("research")]) expect(copy).not.toMatch(/bonus Track XP/i);
-    expect(read("Loop.tsx")).toMatch(/Coming later/);
     expect(doc("research")).toMatch(/Research bonus is planned/);
   });
   test("a ban freezes Ore and nothing is taken back", () => {

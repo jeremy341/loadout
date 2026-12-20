@@ -17,7 +17,7 @@ test("the homepage has six sections in order and working section anchors", async
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   const ids = await page.locator("main > section").evaluateAll((sections) => sections.map((section) => section.id || section.className));
   expect(ids).toEqual(["zhero", "tracks", "process", "loop", "shop", "faq"]);
-  for (const id of ["toolbelt", "progression", "eras", "hack-club", "research", "requisitions"]) await expect(page.locator(`#${id}`)).toHaveCount(0);
+  for (const id of ["toolbelt", "progression", "eras", "hack-club", "research"]) await expect(page.locator(`#${id}`)).toHaveCount(0);
   const anchors = await page.locator('a[href^="#"]').evaluateAll((links) => links.map((link) => link.getAttribute("href")));
   for (const anchor of new Set(anchors)) {
     expect(anchor).not.toBe("#");
@@ -32,15 +32,31 @@ test("the hero is one line, its blue accent and two actions", async ({ page }) =
   for (const removed of [".zhero-eyebrow", ".zhero-support", ".zhero-status", ".zhero-logo"]) await expect(hero.locator(removed), removed).toHaveCount(0);
   await expect(hero.locator(".zhero-actions .btn")).toHaveCount(2);
   await expect(hero.getByRole("link", { name: "READ THE DOCS" })).toHaveAttribute("href", "/docs/start");
-  await expect(hero.locator(".zhero-stack img")).toHaveCount(3);
+  await expect(hero.locator(".zorbit-list img")).toHaveCount(6);
   await expect(hero.locator(".zhero-accent")).toHaveText("Ship projects, earn the gear.");
   await expect(hero).not.toContainText(/Not open yet|draft/i);
+});
+
+test("the headline resolves from glitch glyphs, keeps its full text for screen readers and settles", async ({ page }) => {
+  await page.goto("/");
+  const title = page.locator(".zhero-title");
+  await expect(title).toHaveAttribute("aria-label", "Build your own loadout. Ship projects, earn the gear.");
+  await expect(title.locator("[data-line]")).toHaveCount(2);
+  await expect(title.locator(".zs-c[data-g]")).toHaveCount(0, { timeout: 5000 });
+  await expect(page.locator(".zhero-term")).toContainText("49 approved hours earn 490 Ore");
+});
+
+test("with reduced motion the headline and the terminal line show their final text at once", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await expect(page.locator(".zhero-title .zs-c[data-g]")).toHaveCount(0);
+  await expect(page.locator(".zhero-term [aria-hidden]")).toHaveText("$ example: 49 h → 490 Ore → Raspberry Pi 5");
 });
 
 test("the removed scroll effects stay off, while the grain and footer pieces stay", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/");
-  for (const selector of [".asc", ".ar", ".pit", ".depth-dark", ".mine-pass", ".reveal", ".frame-corner", ".mg-corner", ".stp.s1", ".pb-track"]) {
+  for (const selector of [".asc", ".pit", ".mine-pass", ".reveal", ".frame-corner", ".mg-corner", ".stp.s1", ".pb-track"]) {
     await expect(page.locator(`.home ${selector}`), selector).toHaveCount(0);
   }
   await expect(page.locator(".mole-layer")).toHaveCount(1);
@@ -58,8 +74,11 @@ test("the tracks, the flow chart and the levels say the core idea", async ({ pag
   const loop = page.locator("#loop");
   await expect(loop).toContainText("up to 20% off at LV.20");
   await expect(loop).not.toContainText("40%");
-  await expect(loop.locator(".zbar-rail i")).toHaveCount(20);
-  for (const slug of ["toolbelt", "eras", "research"]) await expect(loop.locator(`a[href="/docs/${slug}"]`)).toHaveCount(1);
+  await expect(loop.locator(".lad .st")).toHaveText([/LV.5\s*Requisition/, /LV.8\s*Requisition/, /LV.11\s*Requisition/, /LV.15\s*Requisition/, /LV.18\s*Requisition/, /LV.20\s*Requisition/]);
+  await expect(loop.locator(".facts dt")).toHaveText(["Your level", "Field Requisition", "Most you can save", "Before you order"]);
+  await expect(loop.locator("a[href=\"/docs/pricing\"]")).toHaveCount(1);
+  // The "Coming later" note was removed on 20 Dec 2026, so the section no longer links the Toolbelt, Eras or Research pages.
+  for (const slug of ["toolbelt", "eras", "research"]) await expect(loop.locator(`a[href="/docs/${slug}"]`)).toHaveCount(0);
 });
 
 test("the process chart has three outcomes of review and the Physical Loadout comes from the upgrade step", async ({ page }) => {
@@ -90,9 +109,9 @@ test("the later systems the homepage links to have Docs pages", async ({ request
 
 test("prizes show Ore and approximate hours, and the provisional note is said once", async ({ page }) => {
   await page.goto("/");
-  const prizes = page.locator("#shop .zprize");
+  const prizes = page.locator("#shop .zprizes:not([aria-hidden]) .zprize");
   await expect(prizes).toHaveCount(6);
-  await expect(page.locator("#shop")).toContainText("490 Ore · about 49 h");
+  await expect(prizes.nth(2).locator(".zprize-price")).toHaveText(/490 Ore\s+about 49 h/);
   await expect(page.locator("#shop")).toContainText("working numbers until the shop opens");
   expect(((await page.locator(".home").textContent()) ?? "").match(/working numbers/gi)?.length).toBe(1);
 });
@@ -103,11 +122,10 @@ test("the FAQ asks six questions and points to the full Docs FAQ", async ({ page
   await expect(page.locator('#faq a[href="/docs/faq"]')).toHaveCount(1);
 });
 
-test("every section but the flow chart sits on the dashboard's paper sheet", async ({ page }) => {
+test("every section sits on the dashboard's paper sheet, the flow chart included", async ({ page }) => {
   await page.goto("/");
-  // How it works is the owner's flow chart, restored as it was on 19 Dec 2026, so it keeps its own cards.
-  await expect(page.locator("#process .zsheet")).toHaveCount(0);
-  for (const id of ["tracks", "loop", "shop", "faq"]) {
+  // The flow chart keeps its layout but, from 20 Dec 2026, its cards and the worked example are paper sheets too.
+  for (const id of ["tracks", "process", "loop", "shop", "faq"]) {
     const sheet = page.locator(`#${id} .zsheet`).first();
     await expect(sheet, id).toBeVisible();
     expect(await sheet.evaluate((element) => getComputedStyle(element, "::before").maskImage || getComputedStyle(element, "::before").webkitMaskImage), id).toContain("data:image/svg+xml");

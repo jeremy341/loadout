@@ -81,8 +81,8 @@ body:has(.home):has(#theme:checked) { background:#DDD3BF }
 .home .br2 .fn { width:auto }
 .home .lnks { margin-top:6px }
 .home .lnks a { color:var(--ac);text-decoration:underline;margin-right:18px;font-size:13px;letter-spacing:.06em }
-.home #progression > .lnks { display: flex; justify-content: center; flex-wrap: wrap; gap: 16px; margin-top: 24px; text-align: center; }
-.home #progression > .lnks a { margin-right: 0; font-size: 14px; line-height: 1.6; }
+.home :is(#progression, #loop) > .lnks { display: flex; justify-content: center; flex-wrap: wrap; gap: 16px; margin-top: 24px; text-align: center; }
+.home :is(#progression, #loop) > .lnks a { margin-right: 0; font-size: 14px; line-height: 1.6; }
 .home .loop { margin-top:14px;font-size:12px;letter-spacing:.14em;color:var(--mut);text-transform:uppercase }
 .home .sig { font-size:11px;letter-spacing:.14em;color:var(--mut);text-transform:uppercase }
 .home .l3 { grid-template-columns:repeat(3,1fr) }
@@ -208,7 +208,7 @@ body:has(.home):has(#theme:checked) { background:#DDD3BF }
 .home .hero .ar-right { --ar-period: 9.7s; --ar-phase: -5.2s; }
 .home #tracks .ar { --ar-period: 8.9s; --ar-phase: -3.7s; }
 .home #process .ar { --ar-period: 10.3s; --ar-phase: -7.1s; }
-.home #progression .ar { --ar-period: 9.4s; --ar-phase: -11.4s; }
+.home :is(#progression, #loop) .ar { --ar-period: 9.4s; --ar-phase: -11.4s; }
 .home #eras .ar { --ar-period: 10.7s; --ar-phase: -9.8s; }
 .home .hero .ar-right, .home #tracks .ar { animation-direction: alternate-reverse; }
 @media (prefers-reduced-motion: reduce) { .home .ar { animation: none; } }
@@ -1046,7 +1046,7 @@ html:has(#theme:checked) { scrollbar-color: #6B6354 #DDD3BF; }
    homepage.md) =====
    One definition serves both sections: the stock values, the edge shape, the compartments, the heading, the rows, the ink-edged slot, the
    hover boil and the contrast fallbacks. The stock values and the edge recipe are the platform's (styles/platform/tokens.css, paper.css),
-   copied here because they reach only .pf; app/paper-sheet.test.ts fails if the copy drifts. Everything is scoped to #progression and
+   copied here because they reach only .pf; app/paper-sheet.test.ts fails if the copy drifts. Everything is scoped to #loop (the old #progression id) and
    #toolbelt, because .facts is shared with other sections. */
 .home :is(#progression, #toolbelt) .lv-sheet {
   --pf-paper: #303536;
@@ -1083,41 +1083,41 @@ html:has(#theme:checked) { scrollbar-color: #6B6354 #DDD3BF; }
   clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
 }
 /* Two flat compartments of the sunk paper, never sheets of their own (the Loadout sheet's boxes). */
-.home :is(#progression, #toolbelt) .lv-box { display: flex; flex-direction: column; align-items: stretch; gap: 12px; min-width: 0; padding: 12px 16px 16px; background: var(--pf-paper-sunk); }
-.home :is(#progression, #toolbelt) .lv-heading { margin: 0; color: var(--fg); font: 700 calc(16px * var(--reading-scale, 1))/1.3 var(--font-pixel), monospace; text-transform: none; letter-spacing: 0; text-align: left; }
+.home :is(#progression, #toolbelt, #loop) .lv-box { display: flex; flex-direction: column; align-items: stretch; gap: 12px; min-width: 0; padding: 12px 16px 16px; background: var(--pf-paper-sunk); }
+.home :is(#progression, #toolbelt, #loop) .lv-heading { margin: 0; color: var(--fg); font: 700 calc(16px * var(--reading-scale, 1))/1.3 var(--font-pixel), monospace; text-transform: none; letter-spacing: 0; text-align: left; }
 /* The rail keeps its six stops, 64px markers and arrows; it only loses the air it had on the bare page. The marker is a packed slot. It is the only thing in its compartment, so the compartment has no heading. */
-.home #progression .lv-box .lad { padding-block: 8px 0; }
+.home :is(#progression, #loop) .lv-box .lad { padding-block: 8px 0; }
 /* The ink-edged paper slot: the Levels marker, the Toolbelt step and the Ore gem. The second selector outranks the dark .card rules. */
-.home :is(#progression, #toolbelt) .lv-slot,
+.home :is(#progression, #toolbelt, #loop) .lv-slot,
 .home:not(:has(#theme:checked)) #toolbelt .lv-slot.card { border: 2px solid var(--fg); background: var(--pf-paper); }
-.home #progression .lv-box .st .cn { font: 400 36px/1.1 var(--font-display), monospace !important; color: var(--fg); }
-.home #progression .lv-box .st .dsc { color: var(--mut); opacity: 1; }
+.home :is(#progression, #loop) .lv-box .st .cn { font: 400 36px/1.1 var(--font-display), monospace !important; color: var(--fg); }
+.home :is(#progression, #loop) .lv-box .st .dsc { color: var(--mut); opacity: 1; }
 @media (max-width: 700px) {
-  .home :is(#progression, #toolbelt) .lv-sheet { padding: 12px; gap: 8px; }
-  .home :is(#progression, #toolbelt) .lv-box { padding: 12px; gap: 8px; }
-  .home #progression .lv-box .lad { padding-block: 4px 0; }
-  .home #progression .lv-box .st { column-gap: 16px; padding-bottom: 20px; }
-  .home #progression .lv-box .st:last-child { padding-bottom: 0; }
+  .home :is(#progression, #toolbelt, #loop) .lv-sheet { padding: 12px; gap: 8px; }
+  .home :is(#progression, #toolbelt, #loop) .lv-box { padding: 12px; gap: 8px; }
+  .home :is(#progression, #loop) .lv-box .lad { padding-block: 4px 0; }
+  .home :is(#progression, #loop) .lv-box .st { column-gap: 16px; padding-bottom: 20px; }
+  .home :is(#progression, #loop) .lv-box .st:last-child { padding-bottom: 0; }
 }
 /* 701 to 900px: the six rail columns are narrow, so the sheet and its compartments give up some padding to keep "Requisition" whole; Toolbelt takes the same. */
 @media (min-width: 701px) and (max-width: 900px) {
-  .home :is(#progression, #toolbelt) .lv-sheet { padding: 12px 12px 16px; }
-  .home :is(#progression, #toolbelt) .lv-box { padding: 12px 8px 16px; }
-  .home #progression .lv-box .lad { gap: 8px; }
+  .home :is(#progression, #toolbelt, #loop) .lv-sheet { padding: 12px 12px 16px; }
+  .home :is(#progression, #toolbelt, #loop) .lv-box { padding: 12px 8px 16px; }
+  .home :is(#progression, #loop) .lv-box .lad { gap: 8px; }
 }
 /* Narrowest six-column widths: the word under each level drops to 14px so it stays whole. */
 @media (min-width: 701px) and (max-width: 800px) {
-  .home #progression .lv-box .st .dsc { font-size: 14px; }
+  .home :is(#progression, #loop) .lv-box .st .dsc { font-size: 14px; }
 }
 /* The savings rows as the platform's level rows: the label in the muted ink, the value in semibold, dashed hairlines between. */
-.home :is(#progression, #toolbelt) .lv-sheet .facts { margin: 0; max-width: none; border-top: 0; }
-.home :is(#progression, #toolbelt) .lv-sheet .facts > div { padding: 10px 0; border-bottom: 1px dashed var(--lv-edge); }
-.home :is(#progression, #toolbelt) .lv-sheet .facts > div:first-child { padding-top: 0; }
-.home :is(#progression, #toolbelt) .lv-sheet .facts > div:last-child { padding-bottom: 0; border-bottom: 0; }
-.home :is(#progression, #toolbelt) .lv-sheet .lv-box dl.facts dt { color: var(--mut); font: 400 calc(14px * var(--reading-scale, 1))/1.6 var(--font-ui), monospace; text-transform: none; letter-spacing: 0; }
-.home :is(#progression, #toolbelt) .lv-sheet .facts dd { font: 600 calc(15px * var(--reading-scale, 1))/1.6 var(--font-ui), monospace; }
+.home :is(#progression, #toolbelt, #loop) .lv-sheet .facts { margin: 0; max-width: none; border-top: 0; }
+.home :is(#progression, #toolbelt, #loop) .lv-sheet .facts > div { padding: 10px 0; border-bottom: 1px dashed var(--lv-edge); }
+.home :is(#progression, #toolbelt, #loop) .lv-sheet .facts > div:first-child { padding-top: 0; }
+.home :is(#progression, #toolbelt, #loop) .lv-sheet .facts > div:last-child { padding-bottom: 0; border-bottom: 0; }
+.home :is(#progression, #toolbelt, #loop) .lv-sheet .lv-box dl.facts dt { color: var(--mut); font: 400 calc(14px * var(--reading-scale, 1))/1.6 var(--font-ui), monospace; text-transform: none; letter-spacing: 0; }
+.home :is(#progression, #toolbelt, #loop) .lv-sheet .facts dd { font: 600 calc(15px * var(--reading-scale, 1))/1.6 var(--font-ui), monospace; }
 /* The footer link is a 44px target. */
-.home #progression > .lnks a { display: inline-flex; align-items: center; min-height: 44px; }
+.home :is(#progression, #loop) > .lnks a { display: inline-flex; align-items: center; min-height: 44px; }
 /* The edge boils once under a fine pointer, as the platform's sheets do, and only when motion is allowed. */
 @property --lv-edge-run { syntax: "<length>"; inherits: false; initial-value: 0px; }
 @keyframes lv-edge-boil {
@@ -1128,7 +1128,7 @@ html:has(#theme:checked) { scrollbar-color: #6B6354 #DDD3BF; }
   100% { --lv-edge-run: 0px; }
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) and (prefers-contrast: no-preference) and (forced-colors: none) {
-  html:not([data-motion-paused="true"], [data-strong-contrast="true"], [data-system-contrast="true"]) .home :is(#progression, #toolbelt) .lv-sheet:hover::before {
+  html:not([data-motion-paused="true"], [data-strong-contrast="true"], [data-system-contrast="true"]) .home :is(#progression, #toolbelt, #loop) .lv-sheet:hover::before {
     mask-position:
       var(--lv-edge-run) top,
       var(--lv-edge-run) bottom,
@@ -1140,21 +1140,21 @@ html:has(#theme:checked) { scrollbar-color: #6B6354 #DDD3BF; }
 }
 /* Forced colours and stronger contrast: no decorative edge, a plain 1px border, and the system text colour for the arrows. */
 @media (forced-colors: active), (prefers-contrast: more) {
-  .home :is(#progression, #toolbelt) .lv-sheet { filter: none; border: 1px solid currentColor; background: var(--pf-paper); }
-  .home :is(#progression, #toolbelt) .lv-sheet::before { content: none; }
-  .home :is(#progression, #toolbelt) .lv-box { border: 1px solid currentColor; }
+  .home :is(#progression, #toolbelt, #loop) .lv-sheet { filter: none; border: 1px solid currentColor; background: var(--pf-paper); }
+  .home :is(#progression, #toolbelt, #loop) .lv-sheet::before { content: none; }
+  .home :is(#progression, #toolbelt, #loop) .lv-box { border: 1px solid currentColor; }
 }
 @media (forced-colors: active) {
-  .home #progression .st:not(:last-child)::after { background: CanvasText; forced-color-adjust: none; }
+  .home :is(#progression, #loop) .st:not(:last-child)::after { background: CanvasText; forced-color-adjust: none; }
 }
-html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .home :is(#progression, #toolbelt) .lv-sheet { filter: none; border: 1px solid currentColor; background: var(--pf-paper); }
-html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .home :is(#progression, #toolbelt) .lv-sheet::before { content: none; }
-html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .home :is(#progression, #toolbelt) .lv-box { border: 1px solid currentColor; }
+html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .home :is(#progression, #toolbelt, #loop) .lv-sheet { filter: none; border: 1px solid currentColor; background: var(--pf-paper); }
+html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .home :is(#progression, #toolbelt, #loop) .lv-sheet::before { content: none; }
+html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .home :is(#progression, #toolbelt, #loop) .lv-box { border: 1px solid currentColor; }
 @media (forced-colors: active) {
-  .home :is(#progression, #toolbelt) .lv-slot { border-color: CanvasText; }
+  .home :is(#progression, #toolbelt, #loop) .lv-slot { border-color: CanvasText; }
 }
 /* Reading size 150 and 200: the savings and rewards rows stack, label over value, at any width. */
-html:is([data-reading-size="150"], [data-reading-size="200"]) .home :is(#progression, #toolbelt) .lv-sheet .facts > div { grid-template-columns: minmax(0, 1fr); }
+html:is([data-reading-size="150"], [data-reading-size="200"]) .home :is(#progression, #toolbelt, #loop) .lv-sheet .facts > div { grid-template-columns: minmax(0, 1fr); }
 
 /* ===== Toolbelt on the same sheet (.ulpi/design/homepage.md) =====
    The sheet, compartments, heading, rows and slot above are shared. This adds only what Toolbelt has and Levels does not: the four steps as
@@ -1172,7 +1172,7 @@ html:is([data-reading-size="150"], [data-reading-size="200"]) .home :is(#progres
 .home #toolbelt .tb-gem { display: grid; place-items: center; flex: none; box-sizing: border-box; width: 64px; height: 64px; }
 .home #toolbelt .tb-gem .ic { width: 56px; height: 56px; background-image: url("/loadout/sprites/ore.png"); }
 .home #toolbelt .tb-hint { margin: 0; max-width: none; color: var(--mut); font: 400 calc(14px * var(--reading-scale, 1))/1.6 var(--font-ui), monospace; letter-spacing: 0; text-align: left; }
-.home #progression .lv-hint { margin: 0; max-width: none; color: var(--mut); font: 400 calc(14px * var(--reading-scale, 1))/1.6 var(--font-ui), monospace; letter-spacing: 0; text-align: left; }
+.home :is(#progression, #loop) .lv-hint { margin: 0; max-width: none; color: var(--mut); font: 400 calc(14px * var(--reading-scale, 1))/1.6 var(--font-ui), monospace; letter-spacing: 0; text-align: left; }
 @media (max-width: 700px) {
   .home #toolbelt .row.tb-slots { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .home #toolbelt .tb-head { gap: 12px; }

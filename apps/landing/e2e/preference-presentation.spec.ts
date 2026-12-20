@@ -73,7 +73,7 @@ for (const width of [320, 390, 900, 1440]) {
       await expect(page.locator("html")).toHaveAttribute("data-reading-size", "200");
       await expect(page.locator("html")).toHaveAttribute("data-more-spacing", "true");
       const overflow = await page.evaluate(() => {
-        const selectors = [".zhero-title", ".ztracks", ".fl", ".zloop", ".zprizes", ".docs-main", ".doc", ".a11y-sheet"];
+        const selectors = [".zhero-title", ".ztracks", ".fl", ".zloop", ".docs-main", ".doc", ".a11y-sheet"];
         return selectors.flatMap(selector => [...document.querySelectorAll<HTMLElement>(selector)]
           .filter(element => element.scrollWidth > element.clientWidth + 1)
           .map(() => selector));
@@ -208,7 +208,8 @@ for (const width of [390, 1440]) {
     await expect(page.locator(".fq2").first()).toHaveAttribute("open", "");
     await expect(page.locator(".fq2-a p").first()).toBeVisible();
     await expect(page.locator("#shop .zprize")).toHaveCount(6);
-    expect(await page.locator("#shop .zprizes").evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+    // The prizes are a sideways carousel, so the row scrolls by design; the page itself must not.
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
   });
 }
 

@@ -2,9 +2,15 @@
 
 **Status:** design brief for `feature/homepage-redesign`, written 19 Dec 2026 before code. Owner request (Jerry, 19 Dec 2026): act on Johnny's feedback that the homepage feels "super vibecoded" and has "way too much info". The owner chose the full plan: new hero with a Throttle-style line ("Build your own loadout"), the dashboard's paper look, Toolbelt and other later systems off the homepage, How it works kept, and a much shorter page. When this ships, [homepage.md](homepage.md) is rewritten to match and this brief is folded into it.
 
-**Supersedes on the homepage:** the 12 Dec 2026 rule in homepage.md that "the homepage effects stay". The owner's 19 Dec choice of the full plan removes the scrambles, magnetic corners, depth markers and glow, margin ASCII, reveals, film grain, the marker-pass entrance and the depth darkness from `/`.
+**Supersedes on the homepage:** the 12 Dec 2026 rule in homepage.md that "the homepage effects stay". The owner's 19 Dec choice of the full plan removes the scrambles, magnetic corners, depth markers and glow, margin ASCII, reveals, film grain, and the marker-pass entrance from `/`. The owner brought the depth darkness back on 20 Dec 2026: one fixed layer behind the content whose opacity follows the scroll position (depth-dark.css), nothing at the top and the full shade at the bottom.
 
 **Owner changes, 19 Dec 2026 after the first preview:** the film grain, the footer's drawing-sheet title block, wordmark and "Geprüft" stamp, and the How it works flow chart (steps 1 to 6, the three outcomes and the 49 h worked example) come back. Section 4 then keeps only the level bar and the Coming later line. Later the same evening the owner cut the hero's left side to the headline "Build your own loadout.", its blue line "Ship projects, earn the gear." and the two buttons: the eyebrow, the support line and the "Not open yet" note left the hero. The L of the silver pixel wordmark became the main mark in the top bar, footer and favicon. The draft status stays in the FAQ and the footer. The components stay in the repo where other pages use them (404, error, Docs, accessibility page).
+
+**Owner request, 19 Dec 2026 (late), levels, prizes and hero touches:**
+
+- **Levels** are a real chart: a big "20%", and 20 bars, one per level, whose height is the shop discount at the hours that level needs. The numbers come from `discountForHours` and `LEVEL_HOURS` in `lib/platform/progress.ts`, so the picture cannot drift from the draft curve. LV.5, 10, 15 and 20 are written out under the bars (1.9%, 7.3%, 15% and 20% off, at 23, 87, 178 and 275 hours) and the sheet says they are draft numbers. LV.15 and LV.20 are the set values in the Docs; the steps between follow the draft curve. LV.20 is the blue payoff bar.
+- **Prizes** are six paper cards on the page instead of one sheet with six columns: each is a little crooked, the sticker photo breaks out of its corner, and the price is a solid Ore tag with "about N h" under it. Names, prices and hours still come from the shop catalog, unchanged.
+- **Hero touches**, all stopped by the motion preference (system reduced motion or the Reduce motion setting on the site): the headline letters resolve out of terminal glyphs once on load, ripple under the pointer and replay when a hero button takes focus, and always settle; the six prizes ride a spiral path around a tilted ball that turns on its own, can be dragged or turned with the arrow keys, slows on hover and shows the front item's name and price; the ASCII drawings brighten while the pointer is on the headline; and a one-line terminal under the buttons types the worked example (49 h to 490 Ore to Raspberry Pi 5, from the shop catalog). The headline keeps its real text as its label, the lettered copy is aria-hidden, every letter keeps its real glyph in the layout so nothing moves, and the two-line wrap at 1440px is unchanged. With motion off the final text shows at once. The terminal line is the one new piece of copy in the hero; the owner can cut it without touching the rest.
 
 ## Audience and job
 
@@ -43,7 +49,7 @@ The owner decisions in homepage.md still hold wherever their copy now lives:
 - **Blunt figures.** 49 h, 490 Ore, LV.20 and 20% are set big in Jersey 10 with a short label.
 - **Track colours** from the platform (`--tk-*` values), only as a stripe and a fill, with the track name always written.
 - **Sticker photos.** The prize photos get the zine's cut-out edge.
-- **One moving thing:** Orry the mole. Hover and press states on buttons stay. The Glück auf shift stamp and the console greeting stay as hidden extras; nothing else animates.
+- **Moving things:** Orry the mole and the hero touches above (headline scramble, sticker drift, terminal line). Hover and press states on buttons and the prize cards stay. The Glück auf shift stamp and the console greeting stay as hidden extras; nothing else animates.
 - Both themes from the existing `#theme` switch; no new colours beyond the platform's paper and track values.
 
 ## States, responsive, accessibility
@@ -60,7 +66,7 @@ The owner decisions in homepage.md still hold wherever their copy now lives:
 ## Acceptance
 
 - The homepage has six sections and the footer, and about 550 words outside the FAQ answers since the flow chart came back.
-- No scramble, magnetic corner, ASCII field, depth marker, reveal or marker pass runs on `/`. The film grain does.
+- No magnetic corner, depth marker, reveal or marker pass runs on `/`. The film grain, the ASCII drawings, the hero touches and the scroll-driven depth darkness do; all of them except the darkness (a shade that follows the scroll, with nothing moving) stop with the motion preference.
 - axe finds no serious or critical issue on desktop or mobile.
 - Unit tests, lint, typecheck, deadcode and the build pass; the homepage e2e tests describe the new page.
 

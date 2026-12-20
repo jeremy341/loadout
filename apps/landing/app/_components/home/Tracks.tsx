@@ -1,4 +1,6 @@
 import { TRACK_BUILDS } from "./tracks-data";
+import { ART } from "./art";
+import { AsciiField } from "./AsciiField";
 
 // Pick your track (.ulpi/design/homepage-redesign.md): four paper tiles, each with its sprite, its name and one real
 // example. Owner, 19 Dec 2026: less template-like, so each tile is a slightly tilted sheet with a numbered ink tab, like a
@@ -6,6 +8,7 @@ import { TRACK_BUILDS } from "./tracks-data";
 export function Tracks() {
   return (
     <section className="zsec" id="tracks" aria-labelledby="tracks-title">
+      <AsciiField html={ART["tracks"]} side="right" top="70px" />
       <h2 className="zh2" id="tracks-title">Pick your track</h2>
       <ul className="ztracks">
         {TRACK_BUILDS.map((track, index) => (

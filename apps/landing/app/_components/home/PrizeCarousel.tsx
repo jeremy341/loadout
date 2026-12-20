@@ -11,10 +11,34 @@ import { useMotionPreference } from "../motion-preference";
 //
 // With motion off (system reduced motion or the site's Reduce motion setting) nothing moves: the same cards sit in a
 // swipeable scroll-snap row with Previous and Next buttons and a "1 to 3 of 6" count instead.
+type View = { first: number; last: number; total: number; canPrev: boolean; canNext: boolean };
+
+// "2 of 6" when one card is in view, "1 to 3 of 6" when several are, and a blank line before the row has been measured.
+function countLabel({ first, last, total }: View) {
+  if (!total) return "\u00a0";
+  return first === last ? `${first} of ${total}` : `${first} to ${last} of ${total}`;
+}
+
+// The moving row: the list twice over, the second copy hidden, sliding by exactly one copy.
+function MovingPrizes({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="zcar zmq" role="region" aria-roledescription="carousel" aria-label={`${label}, moving; hover or focus to stop`} tabIndex={0}>
+      <div className="zmq-track">
+        <ul className="zprizes zmq-copy" aria-label={label}>
+          {children}
+        </ul>
+        <ul className="zprizes zmq-copy" aria-hidden="true" inert>
+          {children}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
 export function PrizeCarousel({ label, children }: { label: string; children: ReactNode }) {
   const { paused: motionOff } = useMotionPreference();
   const track = useRef<HTMLUListElement>(null);
-  const [state, setState] = useState({ first: 1, last: 1, total: 0, canPrev: false, canNext: false });
+  const [state, setState] = useState<View>({ first: 1, last: 1, total: 0, canPrev: false, canNext: false });
 
   const measure = useCallback(() => {
     const el = track.current;
@@ -54,20 +78,7 @@ export function PrizeCarousel({ label, children }: { label: string; children: Re
     el.scrollBy({ left: direction * distance * perPage, behavior: "auto" });
   };
 
-  if (!motionOff) {
-    return (
-      <div className="zcar zmq" role="region" aria-roledescription="carousel" aria-label={`${label}, moving; hover or focus to stop`} tabIndex={0}>
-        <div className="zmq-track">
-          <ul className="zprizes zmq-copy" aria-label={label}>
-            {children}
-          </ul>
-          <ul className="zprizes zmq-copy" aria-hidden="true" inert>
-            {children}
-          </ul>
-        </div>
-      </div>
-    );
-  }
+  if (!motionOff) return <MovingPrizes label={label}>{children}</MovingPrizes>;
 
   return (
     <div className="zcar" role="region" aria-roledescription="carousel" aria-label={label}>
@@ -79,7 +90,7 @@ export function PrizeCarousel({ label, children }: { label: string; children: Re
           <span aria-hidden="true">←</span>
         </button>
         <p className="zcar-count">
-          {state.total ? (state.first === state.last ? `${state.first} of ${state.total}` : `${state.first} to ${state.last} of ${state.total}`) : "\u00a0"}
+          {countLabel(state)}
         </p>
         <button type="button" className="zcar-btn" onClick={() => step(1)} disabled={!state.canNext} aria-label="Next prizes">
           <span aria-hidden="true">→</span>

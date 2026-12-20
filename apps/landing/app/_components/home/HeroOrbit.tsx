@@ -25,9 +25,11 @@ const SAMPLES = 180;
 const DEFAULT = { rx: 150, ry: 190 };
 
 type Point = { x: number; y: number; d: number; z: number };
+// How the ball sits: how far it has turned, how far it is tipped, and its two radii in pixels.
+type Pose = { angle: number; tilt: number; rx: number; ry: number };
 
-// A point on the helix at s (0 to 1) after the ball has turned by angle and tipped by tilt.
-function helix(s: number, count: number, angle: number, tilt: number, rx: number, ry: number): Point {
+// A point on the helix at s (0 to 1) for a ball of count prizes in the given pose.
+function helix(s: number, count: number, { angle, tilt, rx, ry }: Pose): Point {
   const theta = s * (count - 1) * STEP + angle;
   const phi = (s - 0.5) * 2 * SPREAD;
   const x = rx * Math.cos(phi) * Math.sin(theta);
@@ -48,19 +50,21 @@ function place(point: Point) {
   };
 }
 
-function guidePaths(count: number, angle: number, tilt: number, rx: number, ry: number) {
-  let front = "";
-  let back = "";
+const xy = (point: Point) => `${point.x.toFixed(1)} ${point.y.toFixed(1)}`;
+
+// The faint path behind the prizes, split into the half on the near side of the ball and the half behind it. Where the path
+// crosses from one side to the other, the new half starts from the last point of the old one so the two meet.
+function guidePaths(count: number, pose: Pose) {
+  const paths = { front: "", back: "" };
   let previous: Point | null = null;
   for (let step = 0; step <= SAMPLES; step++) {
-    const point = helix(step / SAMPLES, count, angle, tilt, rx, ry);
-    const near = point.z >= 0;
-    const command = (target: boolean) => (!previous || previous.z >= 0 !== target ? `M${(previous && previous.z >= 0 !== target ? previous : point).x.toFixed(1)} ${(previous && previous.z >= 0 !== target ? previous : point).y.toFixed(1)}L` : "L");
-    if (near) front += `${command(true)}${point.x.toFixed(1)} ${point.y.toFixed(1)}`;
-    else back += `${command(false)}${point.x.toFixed(1)} ${point.y.toFixed(1)}`;
+    const point = helix(step / SAMPLES, count, pose);
+    const side = point.z >= 0 ? "front" : "back";
+    const continues = previous !== null && previous.z >= 0 === point.z >= 0;
+    paths[side] += continues ? `L${xy(point)}` : `M${xy(previous ?? point)}L${xy(point)}`;
     previous = point;
   }
-  return { front, back };
+  return paths;
 }
 
 export function HeroOrbit({ gear }: { gear: readonly Gear[] }) {
@@ -84,14 +88,14 @@ export function HeroOrbit({ gear }: { gear: readonly Gear[] }) {
     for (let index = 0; index < count; index++) {
       const el = items.current[index];
       if (!el) continue;
-      const point = helix(count === 1 ? 0 : index / (count - 1), count, s.angle, tilt, s.rx, s.ry);
+      const point = helix(count === 1 ? 0 : index / (count - 1), count, { ...s, tilt });
       const style = place(point);
       el.style.transform = style.transform;
       el.style.opacity = style.opacity;
       el.style.zIndex = style.zIndex;
       if (point.d > bestDepth) { bestDepth = point.d; best = index; }
     }
-    const paths = guidePaths(count, s.angle, tilt, s.rx, s.ry);
+    const paths = guidePaths(count, { ...s, tilt });
     frontPath.current?.setAttribute("d", paths.front);
     backPath.current?.setAttribute("d", paths.back);
     if (best !== s.front) { s.front = best; setFront(best); }
@@ -127,7 +131,14 @@ export function HeroOrbit({ gear }: { gear: readonly Gear[] }) {
       draw();
       frame = visible ? requestAnimationFrame(tick) : 0;
     };
-    const resume = () => { if (!frame && visible && !document.hidden) { last = performance.now(); frame = requestAnimationFrame(tick); } };
+    const stopped = () => frame === 0;
+    const onScreen = () => visible && !document.hidden;
+    const resume = () => {
+      if (!stopped()) return;
+      if (!onScreen()) return;
+      last = performance.now();
+      frame = requestAnimationFrame(tick);
+    };
     const view = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; if (visible) resume(); }, { threshold: 0 });
     view.observe(el);
     document.addEventListener("visibilitychange", resume);
@@ -176,8 +187,9 @@ export function HeroOrbit({ gear }: { gear: readonly Gear[] }) {
     };
   }, [draw, paused]);
 
-  const initial = gear.map((_, index) => place(helix(count === 1 ? 0 : index / (count - 1), count, REST_ANGLE, TILT, DEFAULT.rx, DEFAULT.ry)));
-  const initialPaths = guidePaths(count, REST_ANGLE, TILT, DEFAULT.rx, DEFAULT.ry);
+  const rest: Pose = { angle: REST_ANGLE, tilt: TILT, ...DEFAULT };
+  const initial = gear.map((_, index) => place(helix(count === 1 ? 0 : index / (count - 1), count, rest)));
+  const initialPaths = guidePaths(count, rest);
   const named = gear[front] ?? gear[0];
 
   return (

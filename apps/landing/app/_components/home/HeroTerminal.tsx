@@ -11,6 +11,12 @@ import { useMotionPreference } from "../motion-preference";
 const START_MS = 1100; // after the headline has resolved
 const KEY_MS = 34;
 
+// The three spans the typing writes to, or null until all of them are in the page.
+function spans(...refs: { current: HTMLSpanElement | null }[]) {
+  const nodes = refs.map(ref => ref.current);
+  return nodes.every(Boolean) ? (nodes as HTMLSpanElement[]) : null;
+}
+
 export function HeroTerminal({ text, spoken }: { text: string; spoken: string }) {
   const { paused } = useMotionPreference();
   const typed = useRef<HTMLSpanElement>(null);
@@ -18,10 +24,10 @@ export function HeroTerminal({ text, spoken }: { text: string; spoken: string })
   const caret = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
-    const typedPart = typed.current;
-    const restPart = rest.current;
-    const caretPart = caret.current;
-    if (!typedPart || !restPart || !caretPart || paused) return;
+    if (paused) return;
+    const parts = spans(typed, rest, caret);
+    if (!parts) return;
+    const [typedPart, restPart, caretPart] = parts;
     let count = 0;
     let timer = 0;
     const show = () => {

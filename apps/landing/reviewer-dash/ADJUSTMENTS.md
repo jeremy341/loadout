@@ -474,3 +474,12 @@ Brief: `.ulpi/design/reviewer-fields-deflation.md`. Owner decision, 21 Dec 2026.
 
 - Per-person deflation: on a real team ship, `ReviewForm.tsx` shows one hours box per person with entries this cycle (`personHours:<person id>`). `lib/platform/review-actions.ts` `personCaps` reads them on an approval, `team-credit.ts capAuthorMinutes` spreads a cut over that person's entries in whole minutes, the entries are saved as reviewer decisions and the audit row keeps `personMinutes`. Any cut asks for the deflation reason, on the form and on the server.
 - Review fields (an idea from Ari's custom review fields, no code): owners add tick box, text, number or choice questions on Review settings, Review fields (`app/(reviewer)/reviewer/review/fields`), optionally for some tracks only and optionally required to approve. Rules in `lib/platform/review-fields.ts`, storage in `review-fields-data.ts` (`ReviewField`, migration `20261221120000_review_fields`), every change audited as `review_field.*`. Real ships ask them on the review form; the verdict keeps the answers with their labels as `fieldAnswers`, and the Reviews tab shows them under "Review questions". Sample ships do not ask them.
+
+## Saved settings, the real shop and two money rules (21 Dec 2026)
+
+Brief: `.ulpi/design/reviewer-staff-shop.md`. Owner decision, 21 Dec 2026.
+
+- Staff settings (theme, macros, panel width, review defaults) are saved per person in `StaffSetting` (migration `20261221140000_staff_settings`), read through `parseStaffSettings`. They were kept in memory and refused in production. Erasure removes the row and the export includes it. Only a preview with no database still keeps them in memory.
+- With a database, Shop and Item details edit the real catalogue (`lib/platform/shop-admin-data.ts`): show or hide an item, set its units left, set its price and price links, each audited as `shop.item.*`. A price set by hand (`ShopItem.priceSetAt`, migration `20261221150000_shop_item_staff_price`) is kept by the shop seed and not posted as a change. The sample catalogue editor stays for a preview with no database.
+- An owner who holds an order's claim or raised its over-budget flag cannot approve that flag (`clearOrderFlag`, `nextStep`): another owner does.
+- Custom Orders are quoted, sent back for changes or declined by owners only, and never by the person who asked for one.

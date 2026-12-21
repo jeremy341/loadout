@@ -138,6 +138,7 @@ export async function buildExport(personId: string, now: Date = new Date()): Pro
     requisitionUses,
     hackatimeProjects,
     shopSaves,
+    staffSetting,
     toolbeltBlocks,
     supportTickets,
   ] =
@@ -284,6 +285,7 @@ export async function buildExport(personId: string, now: Date = new Date()): Pro
         orderBy: { createdAt: "asc" },
         select: { itemId: true, createdAt: true, item: { select: { name: true } } },
       }),
+      db().staffSetting.findUnique({ where: { personId }, select: { settings: true, updatedAt: true } }),
       db().toolbeltBlock.findMany({
         where: { makerId: personId },
         orderBy: { createdAt: "asc" },
@@ -383,6 +385,7 @@ export async function buildExport(personId: string, now: Date = new Date()): Pro
     requisitionUses,
     hackatimeProjects,
     shopSaves: shopSaves.map((save) => ({ itemId: save.itemId, itemName: save.item.name, createdAt: save.createdAt })),
+    staffSettings: staffSetting,
     toolbeltBlocks: toolbeltBlocks.map((block) => ({ handle: block.blocked.handle, createdAt: block.createdAt })),
     supportTickets: supportTickets.map((ticket) => ({
       title: ticket.title,

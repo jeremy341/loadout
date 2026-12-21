@@ -4,7 +4,7 @@ import { seedShopFromStatic } from "./shop-data";
 import { SHOP_ITEMS } from "./shop";
 
 // The database client is passed in, so the real seed runs against this in-memory stand-in and no module is replaced.
-type Stored = { id: string; name: string; baseOre: number; blurb: string; limited: boolean; active: boolean };
+type Stored = { id: string; name: string; baseOre: number; blurb: string; limited: boolean; active: boolean; priceSetAt?: Date | null };
 type OutboxRow = { id: string; kind: string; slackId: string; text: string; href: string | null; dedupeKey: string };
 
 let stored: Stored[] = [];
@@ -99,6 +99,14 @@ describe("seedShopFromStatic and the shop change post", () => {
     expect(outbox[0]?.text).toContain("Shop update (prices are provisional):");
     expect(outbox[0]?.text).toContain("- Jetson Nano");
     expect(outbox[0]?.text).toContain(`~ ${first.name}: price ${first.baseOre + 5} to ${first.baseOre} Ore`);
+  });
+
+  test("a price an owner set on Item details is kept and not posted as a change", async () => {
+    const first = SHOP_ITEMS[0];
+    stored = catalogRows().map((row) => (row.id === first.id ? { ...row, baseOre: row.baseOre + 40, priceSetAt: new Date("2026-12-20T10:00:00Z") } : row));
+    await seedShopFromStatic(client);
+    expect(stored.find((row) => row.id === first.id)?.baseOre).toBe(first.baseOre + 40);
+    expect(outbox).toEqual([]);
   });
 
   test("with the switch off, nothing is posted even when something changed", async () => {

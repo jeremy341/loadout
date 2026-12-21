@@ -541,14 +541,19 @@ export async function flagOrder(orderId: string, fulfillerId: string, note: unkn
   });
 }
 
-// Owner: clears the over-budget flag so the order can be packed, shipped or granted.
+export const OWN_FLAG_MESSAGE = "Another owner has to approve this: you hold this order or flagged it over budget.";
+
+// Owner: clears the over-budget flag so the order can be packed, shipped or granted. Four eyes: an owner who holds the order's claim or
+// raised the flag cannot approve their own spending; another owner does.
 export async function clearOrderFlag(orderId: string, actorId: string, reason: string): Promise<Result> {
   return db().$transaction(async (tx): Promise<Result> => {
     const order = await lockedOrder(tx, orderId);
     if (!order) return no("not_found", "That order does not exist.");
     if (order.personId === actorId) return no("own_order", OWN_ORDER_MESSAGE);
-    const events = await tx.orderStatusEvent.findMany({ where: { orderId, status: { in: [FLAG_STATUS, FLAG_CLEARED_STATUS] } }, select: { status: true, at: true } });
+    const events = await tx.orderStatusEvent.findMany({ where: { orderId, status: { in: [FLAG_STATUS, FLAG_CLEARED_STATUS] } }, select: { status: true, at: true, actorId: true } });
     if (!isFlaggedFromEvents(events)) return no("not_flagged", "This order is not flagged.");
+    const flaggedBy = events.filter((event) => event.status === FLAG_STATUS).reduce<{ at: Date; actorId: string | null } | null>((latest, event) => (!latest || event.at >= latest.at ? event : latest), null);
+    if (flaggedBy?.actorId === actorId || (await hasOpenClaim(tx, orderId, actorId))) return no("own_flag", OWN_FLAG_MESSAGE);
 
     await tx.orderStatusEvent.create({ data: { orderId, status: FLAG_CLEARED_STATUS, actorId } });
     await recordAudit(tx, {

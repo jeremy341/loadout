@@ -477,6 +477,11 @@ model ShopItem {
   blurb     String            @default("")
   limited   Boolean           @default(false)
   active    Boolean           @default(true)
+  // Set when an owner changes the price on Item details: the seed then keeps baseOre instead of the catalogue file's.
+  priceSetAt     DateTime?
+  // Where the team priced the item, for checking the price against the real listing (Item details).
+  priceSourceUrl String            @default("")
+  altSourceUrl   String            @default("")
   createdAt DateTime          @default(now())
   updatedAt DateTime          @updatedAt
   stock     ShopOptionStock[]
@@ -613,6 +618,14 @@ model ReviewPayout {
 
   @@index([reviewerId])
   @@index([status])
+}
+
+// A staff member's desk preferences (theme, macros, panel width and the review defaults), as one JSON object read through
+// reviewer-dash/lib/staffSettings.ts parseStaffSettings, so an old or partial row still reads.
+model StaffSetting {
+  personId  String   @id
+  settings  Json     @db.JsonB
+  updatedAt DateTime @updatedAt
 }
 
 model GuidelinesAck {

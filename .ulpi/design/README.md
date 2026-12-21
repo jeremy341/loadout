@@ -48,6 +48,7 @@ Written from the code on this base. Each names its routes and code, and says wha
 | [`reviewer-reship-clarity.md`](reviewer-reship-clarity.md) | Scoped brief, 21 Dec 2026 | A re-shipped ship shows one Update card, folds earlier journal entries and check results away, and the desk drops controls that did nothing |
 | [`reviewer-evidence.md`](reviewer-evidence.md) | Scoped brief, 21 Dec 2026 | Real ships' commits, diffs and README from GitHub, co-author lines, re-running the evidence and dismissable evidence flags |
 | [`reviewer-fields-deflation.md`](reviewer-fields-deflation.md) | Scoped brief, 21 Dec 2026 | Per-person hours on team ships and owner-defined review questions |
+| [`reviewer-staff-shop.md`](reviewer-staff-shop.md) | Scoped brief, 21 Dec 2026 | The staff Shop and Item details pages on the real catalogue: shown, units left and price |
 
 ## Staff-stream briefs (open or untouched)
 

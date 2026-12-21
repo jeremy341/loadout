@@ -147,7 +147,7 @@ export function checkCustomOrderQuote(raw: Record<string, unknown>): QuoteCheck 
   const exactItem = requiredText(raw.exactItem, "exactItem", 200);
   if ("field" in exactItem) return { ok: false, ...exactItem };
   const baseOre = quoteOre(raw.baseOre);
-  if (baseOre === null) return { ok: false, field: "baseOre", message: "Enter the base Ore price supplied by the reviewer." };
+  if (baseOre === null) return { ok: false, field: "baseOre", message: "Enter the base Ore price." };
   const tracks = quoteTracks(raw.tracks);
   if (!tracks) return { ok: false, field: "tracks", message: "Choose only LOADOUT tracks." };
   const discountNote = checkedNote(raw.discountNote, "discountNote", 500, 10);

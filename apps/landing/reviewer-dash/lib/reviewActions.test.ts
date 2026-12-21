@@ -83,7 +83,7 @@ const HELD = 2050; // hardware, second_review, on hold
 function viewer(over: Partial<AdminAccess> & { handle?: string } = {}): AdminAccess {
   const { handle = "ada", ...rest } = over;
   return {
-    session: { slackId: handle },
+    session: { slackId: handle, personId: handle, name: handle },
     isOwner: false,
     isReviewer: true,
     canSecondPass: false,
@@ -291,14 +291,20 @@ describe("the verdict redirect and Next land on the same ship", () => {
 
 describe("reviewer action feedback", () => {
   test("dismissing the macro prompt persists the dismissed state", async () => {
+    // Saved to the database when one is configured, in the sample store otherwise: clear both around the test.
+    const { databaseConfigured, db } = await import("@/lib/platform/db");
+    const clear = async () => {
+      store.settings.delete("ada");
+      if (databaseConfigured()) await db().staffSetting.deleteMany({ where: { personId: "ada" } });
+    };
     const previous = store.settings.get("ada");
-    store.settings.delete("ada");
+    await clear();
     try {
       expect(await actions.dismissReviewerMacroPrompt()).toEqual({ ok: true });
       expect((await getStaffSettings("ada")).reviewMacroPromptDismissed).toBe(true);
     } finally {
+      await clear();
       if (previous) store.settings.set("ada", previous);
-      else store.settings.delete("ada");
     }
   });
 });

@@ -1,0 +1,48 @@
+// The staff side of the real shop against the database: hide and show, units left and the price, each audited, and a price set by
+// hand kept by the seed. Run with DATABASE_URL exported and --isolate.
+import { afterAll, describe, expect, test } from "bun:test";
+
+const HAS_DB = Boolean(process.env.DATABASE_URL);
+const RUN = `shopadmin-${Date.now().toString(36)}`;
+const ID = `${RUN}-item`;
+
+const { db } = await import("./db");
+const admin = await import("./shop-admin-data");
+
+describe.skipIf(!HAS_DB)("the staff shop against the database", () => {
+  afterAll(async () => {
+    await db().auditEvent.deleteMany({ where: { targetType: "shop_item", targetId: ID } });
+    await db().shopItem.deleteMany({ where: { id: ID } });
+  });
+
+  test("an owner hides an item, sets its units left and its price, and each change is audited", async () => {
+    await db().shopItem.create({ data: { id: ID, name: `Item ${RUN}`, kind: "Tools", baseOre: 100, tracks: [], stock: { create: { option: "", stock: 25 } } } });
+
+    expect(await admin.setShopItemShown(ID, false, "owner-1")).toEqual({ ok: true });
+    expect(await admin.setShopItemStock(ID, "", 3, "owner-1")).toEqual({ ok: true });
+    expect(await admin.setShopItemPricing(ID, { baseOre: 140, source: "https://example.com/item", altSource: "" }, "owner-1")).toEqual({ ok: true });
+
+    const item = (await admin.listStaffCatalogue()).find((row) => row.id === ID);
+    expect(item).toMatchObject({ shown: false, baseOre: 140, priceSourceUrl: "https://example.com/item", stock: [{ option: "", units: 3 }] });
+    expect(item?.priceSetAt).toBeInstanceOf(Date);
+
+    const actions = (await db().auditEvent.findMany({ where: { targetType: "shop_item", targetId: ID }, select: { action: true } })).map((row) => row.action).sort();
+    expect(actions).toEqual(["shop.item.hidden", "shop.item.pricing", "shop.item.stock"]);
+  });
+
+  test("saving the links alone leaves the price to the catalogue file", async () => {
+    await db().shopItem.update({ where: { id: ID }, data: { priceSetAt: null } });
+    expect(await admin.setShopItemPricing(ID, { baseOre: 140, source: "", altSource: "https://example.com/other" }, "owner-1")).toEqual({ ok: true });
+    expect((await db().shopItem.findUnique({ where: { id: ID } }))?.priceSetAt).toBeNull();
+  });
+
+  test("bad values and unknown items are refused", async () => {
+    expect((await admin.setShopItemStock(ID, "", -1, "owner-1")).ok).toBe(false);
+    expect((await admin.setShopItemStock(ID, "Large", 2, "owner-1")).ok).toBe(false);
+    expect((await admin.setShopItemPricing(ID, { baseOre: 10, source: "javascript:alert(1)", altSource: "" }, "owner-1")).ok).toBe(false);
+    expect((await admin.setShopItemPricing(ID, { baseOre: Number.NaN, source: "", altSource: "" }, "owner-1")).ok).toBe(false);
+    expect((await admin.setShopItemShown("missing", true, "owner-1")).ok).toBe(false);
+    expect(admin.checkStock("12")).toBe(12);
+    expect(admin.checkStock("1.5")).toBeNull();
+  });
+});

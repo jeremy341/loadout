@@ -460,9 +460,9 @@ export async function saveReviewDraft(projectId: number, draft: Record<string, s
 
 export async function dismissReviewerMacroPrompt(): Promise<{ ok: boolean }> {
   const access = await requireReviewAction("reviewer");
-  const settings = await getStaffSettings(access.session.slackId);
+  const settings = await getStaffSettings(access.session.personId);
   return {
-    ok: await saveStaffSettingsRow(access.session.slackId, {
+    ok: await saveStaffSettingsRow(access.session.personId, {
       ...settings,
       reviewMacroPromptDismissed: true,
     }),
@@ -474,9 +474,9 @@ export async function saveReviewerMacros(input: unknown): Promise<{ ok: boolean 
   if (!Array.isArray(input) || input.length > MAX_CUSTOM_REVIEW_MACROS) return { ok: false };
   const macros = parseCustomReviewMacros(input);
   if (macros.length !== input.length) return { ok: false };
-  const settings = await getStaffSettings(access.session.slackId);
+  const settings = await getStaffSettings(access.session.personId);
   return {
-    ok: await saveStaffSettingsRow(access.session.slackId, {
+    ok: await saveStaffSettingsRow(access.session.personId, {
       ...settings,
       reviewMacros: macros,
       reviewMacroPromptDismissed: settings.reviewMacroPromptDismissed || macros.length > 0,
@@ -486,8 +486,8 @@ export async function saveReviewerMacros(input: unknown): Promise<{ ok: boolean 
 
 export async function saveReviewPanelWidth(width: number): Promise<{ ok: boolean }> {
   const access = await requireReviewAction("reviewer");
-  const settings = await getStaffSettings(access.session.slackId);
-  return { ok: await saveStaffSettingsRow(access.session.slackId, { ...settings, reviewPanelWidth: clampReviewPanelWidth(width) }) };
+  const settings = await getStaffSettings(access.session.personId);
+  return { ok: await saveStaffSettingsRow(access.session.personId, { ...settings, reviewPanelWidth: clampReviewPanelWidth(width) }) };
 }
 
 // ---- Journals and notes ----

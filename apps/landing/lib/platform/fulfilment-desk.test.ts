@@ -120,6 +120,14 @@ describe("what the viewer does next", () => {
     expect(owner).toMatchObject({ primary: "approve_budget", approve: false, cancel: true, takeOver: true });
   });
 
+  test("an owner who holds a flagged order cannot approve it: another owner does", () => {
+    for (const stage of ["sourcing", "ordered"] as const) {
+      const own = step({ stage, viewerIsOwner: true, viewerIsClaimer: true, flagged: true });
+      expect(own).toMatchObject({ primary: null, approve: false, cancel: true });
+      expect(own.sentence).toBe("You flagged this over budget. Another owner has to approve it, or you can cancel and refund.");
+    }
+  });
+
   test("a flagged packed order never offers the claimer a ship that the server refuses", () => {
     const claimer = step({ stage: "ordered", viewerIsClaimer: true, flagged: true });
     expect(claimer).toMatchObject({ primary: null, approve: false, flag: false });

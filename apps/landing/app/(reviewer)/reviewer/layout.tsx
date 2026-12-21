@@ -56,7 +56,7 @@ export default async function ReviewerLayout({ children }: { children: React.Rea
   const nav = buildNav(access);
   // Everything the shell needs is resolved before the first byte is written. No Suspense boundary here: once the shell streams,
   // a page's 404/307 turns into a 200 with a meta refresh, which hides a denied page's real status from clients.
-  const [{ counts, labels }, settings] = await Promise.all([navCountsSafe(access), getStaffSettings(session.slackId)]);
+  const [{ counts, labels }, settings] = await Promise.all([navCountsSafe(access), getStaffSettings(session.personId)]);
   const firstName = session.name.split(" ")[0] || "Staff";
   // Development only: the "View as" menu exists only while local test accounts are on (never in production).
   const viewAs = localTestAccountsEnabled();

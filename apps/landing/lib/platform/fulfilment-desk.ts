@@ -121,7 +121,8 @@ export function nextStep(input: NextStepInput): NextStep {
     primary: null,
     // Only the claim holder flags, and only while sourcing: once it is bought the budget question is settled.
     flag: stage === "sourcing" && claimer && !flagged && !ownOrder,
-    approve: owner && flagged && open && !input.viewerIsBuyer,
+    // An owner never approves spending on an order they hold (clearOrderFlag refuses it too): another owner does.
+    approve: owner && flagged && open && !input.viewerIsBuyer && !claimer,
     takeOver: owner && (stage === "sourcing" || stage === "ordered") && !claimer && !input.viewerIsBuyer,
     cancel: owner && open && !input.viewerIsBuyer,
     correct: owner && (stage === "ordered" || stage === "shipped" || stage === "delivered") && !input.viewerIsBuyer,
@@ -133,7 +134,8 @@ export function nextStep(input: NextStepInput): NextStep {
       return { ...base, sentence: "Nobody has this yet. Claim it to see where it ships.", primary: "claim" };
     case "sourcing":
       if (flagged) {
-        if (owner && !input.viewerIsBuyer) return { ...base, sentence: `${claimer ? "You" : who} flagged this over budget. Approve it or cancel and refund.`, primary: "approve_budget", approve: false };
+        if (owner && claimer && !input.viewerIsBuyer) return { ...base, sentence: "You flagged this over budget. Another owner has to approve it, or you can cancel and refund." };
+        if (owner && !input.viewerIsBuyer) return { ...base, sentence: `${who} flagged this over budget. Approve it or cancel and refund.`, primary: "approve_budget", approve: false };
         return { ...base, sentence: "Waiting for an owner: this order is flagged over budget." };
       }
       if (claimer) return { ...base, sentence: `Find it for ${input.budget} or less, buy it, then record what you paid.`, primary: "mark_ordered" };
@@ -141,7 +143,8 @@ export function nextStep(input: NextStepInput): NextStep {
     case "ordered":
       // A packed order can be flagged too (checkFlaggable), and a flagged order is not shipped until an owner clears it.
       if (flagged) {
-        if (owner && !input.viewerIsBuyer) return { ...base, sentence: `${claimer ? "You" : who} flagged this over budget. Approve it or cancel and refund.`, primary: "approve_budget", approve: false };
+        if (owner && claimer && !input.viewerIsBuyer) return { ...base, sentence: "You flagged this over budget. Another owner has to approve it, or you can cancel and refund." };
+        if (owner && !input.viewerIsBuyer) return { ...base, sentence: `${who} flagged this over budget. Approve it or cancel and refund.`, primary: "approve_budget", approve: false };
         return { ...base, sentence: "Waiting for an owner: this order is flagged over budget." };
       }
       if (claimer) return { ...base, sentence: "Bought. Ship it and add the tracking number.", primary: "mark_shipped" };

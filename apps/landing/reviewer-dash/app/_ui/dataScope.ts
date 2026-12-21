@@ -43,7 +43,7 @@ const SCOPES: readonly (readonly [RegExp, DataScope | null])[] = [
   [/^\/stats(\/|$)/, null],
   // Team and roles, Reviewers and a reviewer's page carry the team notice beside their own edit controls (TeamDataNote), so the layout adds none.
   [/^\/(admins|reviewers)(\/|$)/, null],
-  [/^\/settings(\/|$)/, { kind: "mixed", label: "Saved and sample", text: "Feature flags are saved to the database. Display preferences are kept in memory and are gone when the server restarts." }],
+  [/^\/settings(\/|$)/, { ...SAVED, text: "Feature flags and your display and review preferences are saved to the database." }],
   [/^\/review\/age-exceptions(\/|$)/, { ...SAVED, text: "Exception grants are saved to the database and audited." }],
   [/^\/review\/fields(\/|$)/, { ...SAVED, text: "Review fields are saved to the database and every change is audited." }],
   [/^\/review\/(pay|macros|erasure|hardware)(\/|$)/, READ_ONLY_SAMPLE],
@@ -54,6 +54,8 @@ const SCOPES: readonly (readonly [RegExp, DataScope | null])[] = [
   [/^\/review(\/|$)/, SHIPS],
   [/^\/(bans|reports|violations)(\/|$)/, MODERATION],
   [/^\/(events|forms)(\/|$)/, { kind: "mixed", label: "Saved and sample", text: "Events, form settings and submission decisions are saved to the database. Sample rows, shown only in development, are kept in memory." }],
+  // The real catalogue (lib/platform/shop-admin-data.ts): shown or hidden, units left and the price, each audited.
+  [/^\/shop(-detail)?(\/|$)/, { ...SAVED, text: "Whether an item is shown, its units left and its price are saved to the database. Every change is recorded in the audit history." }],
   [/^\/players(\/|$)/, { kind: "mixed", label: "Saved and sample", text: "Bans, lifts and warnings for real builders are saved to the database. Team, project and profile changes are kept in memory and are gone when the server restarts." }],
 ];
 

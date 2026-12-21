@@ -167,7 +167,7 @@ export default async function ReviewDetail({
   if (!Number.isFinite(projectId)) notFound();
 
   const [staffSettings, data, allCollaborators, notes] = await Promise.all([
-    getStaffSettings(access.session.slackId),
+    getStaffSettings(access.session.personId),
     getProject(projectId),
     listCollaboratorsForProject(projectId),
     listProjectNotes(projectId),

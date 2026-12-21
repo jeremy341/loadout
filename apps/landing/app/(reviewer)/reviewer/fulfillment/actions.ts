@@ -122,9 +122,9 @@ export const removeRosterFulfiller = guardedAction("fulfilment.roster_remove", "
   return { status: "saved", message: "Removed from the roster. Their history is kept." };
 });
 
-// ---- Custom Orders (the decisions the old Custom Orders desk made; same rule: reviewers and owners) ----
+// ---- Custom Orders: a quote prices what LOADOUT spends, so owners decide (owner decision, 21 Dec 2026). Reviewers no longer do. ----
 
-export const issueCustomOrderQuoteAction = guardedAction("custom-order.quote", "reviewer", async (access, _previous: FormState, formData: FormData): Promise<FormState> => {
+export const issueCustomOrderQuoteAction = guardedAction("custom-order.quote", "owner", async (access, _previous: FormState, formData: FormData): Promise<FormState> => {
   const result = await issueCustomOrderQuote(field(formData, "orderId"), as(access), {
     exactItem: formData.get("exactItem"),
     baseOre: formData.get("baseOre"),
@@ -139,14 +139,14 @@ export const issueCustomOrderQuoteAction = guardedAction("custom-order.quote", "
   return { status: "saved", message: `Quote version ${result.quoteVersion} is ready for the participant.` };
 });
 
-export const requestCustomOrderChangesAction = guardedAction("custom-order.changes-requested", "reviewer", async (access, _previous: FormState, formData: FormData): Promise<FormState> => {
+export const requestCustomOrderChangesAction = guardedAction("custom-order.changes-requested", "owner", async (access, _previous: FormState, formData: FormData): Promise<FormState> => {
   const result = await requestCustomOrderChanges(field(formData, "orderId"), as(access), formData.get("reason"));
   if (!result.ok) return { status: "error", field: result.field, message: result.message };
   refresh();
   return { status: "saved", message: "Changes requested. The participant was notified." };
 });
 
-export const declineCustomOrderAction = guardedAction("custom-order.decline", "reviewer", async (access, _previous: FormState, formData: FormData): Promise<FormState> => {
+export const declineCustomOrderAction = guardedAction("custom-order.decline", "owner", async (access, _previous: FormState, formData: FormData): Promise<FormState> => {
   const result = await declineCustomOrder(field(formData, "orderId"), as(access), formData.get("reason"));
   if (!result.ok) return { status: "error", field: result.field, message: result.message };
   refresh();

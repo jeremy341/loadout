@@ -62,4 +62,17 @@ describe.skipIf(!HAS_DB)("over-budget flag against the database", () => {
     expect(await statusOf(orderId)).toBe("shipped");
     expect(await payouts(fulfiller)).toBe(1);
   });
+
+  test("an owner who holds the order or flagged it cannot approve the flag", async () => {
+    const { orderId, fulfiller, owner } = await claimedOrder();
+    // The owner takes the claim over and flags it themselves.
+    await db().fulfillmentCommitment.updateMany({ where: { orderId, fulfillerId: fulfiller }, data: { doneAt: new Date() } });
+    await db().fulfiller.create({ data: { personId: owner, addedById: owner } });
+    await db().fulfillmentCommitment.create({ data: { orderId, fulfillerId: owner } });
+    expect(await flagOrder(orderId, owner, "The real price came in well over the budget for this item.")).toEqual({ ok: true });
+    expect(await clearOrderFlag(orderId, owner, "Approving my own flag.")).toMatchObject({ ok: false, code: "own_flag" });
+    // Another owner can.
+    const second = await person("owner2");
+    expect(await clearOrderFlag(orderId, second, "Budget checked and approved by the owner.")).toEqual({ ok: true });
+  });
 });

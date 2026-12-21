@@ -51,8 +51,9 @@ describe("dataScopeFor", () => {
     }
   });
 
-  test("an unknown page defaults to the sample warning, a trailing slash is ignored", () => {
-    expect(dataScopeFor("/shop/")?.kind).toBe("sample");
+  test("an unknown page defaults to the sample warning, a trailing slash is ignored, and the staff shop is saved", () => {
+    expect(dataScopeFor("/shop/")?.kind).toBe("saved");
+    expect(dataScopeFor("/shop-detail")?.kind).toBe("saved");
     expect(dataScopeFor("/ideas")?.text).toContain("memory");
     expect(dataScopeFor("/operations/")?.kind).toBe("saved");
   });

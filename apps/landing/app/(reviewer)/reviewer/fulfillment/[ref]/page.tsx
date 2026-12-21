@@ -136,7 +136,8 @@ async function CustomOrderPage({ id, access }: { id: string; access: AdminAccess
   const order = await customOrderForStaff(id);
   if (!order) notFound();
   const enabled = customOrdersEnabled();
-  const mayDecide = access.isOwner || access.isReviewer;
+  // Owners price, ask for changes or decline (the actions are owner-only), never on their own request.
+  const mayDecide = access.isOwner && order.participant?.id !== access.session.personId;
   const short = order.id.slice(-6).toUpperCase();
 
   return (
@@ -159,7 +160,7 @@ async function CustomOrderPage({ id, access }: { id: string; access: AdminAccess
             ) : mayDecide ? (
               <CustomOrderDecisionForms orderId={order.id} status={order.status} enabled={enabled} />
             ) : (
-              <p className="fd-next-sentence">An owner quotes, asks for changes or declines Custom Orders.</p>
+              <p className="fd-next-sentence">{access.isOwner ? "This is your own request. Another owner quotes, asks for changes or declines it." : "An owner quotes, asks for changes or declines Custom Orders."}</p>
             )}
           </Card>
         </aside>

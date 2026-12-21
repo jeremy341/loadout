@@ -19,8 +19,16 @@ if [[ -z "$base" || "$base" =~ $zero ]] || ! git cat-file -e "${base}^{commit}" 
   exit 0
 fi
 
+# A failed diff must not read as "nothing changed", so it runs every check.
+if ! changed_files="$(git diff --name-only "$base" HEAD)"; then
+  echo "Could not list the changed files; every check runs."
+  echo "app=true" >> "$GITHUB_OUTPUT"
+  exit 0
+fi
+
 app=false
 while IFS= read -r file; do
+  [[ -z "$file" ]] && continue
   case "$file" in
     docs/* | plans/* | .ulpi/* | assets/* | references/* | README.md | AGENTS.md | PRODUCT.md | LICENSE)
       ;;
@@ -30,7 +38,7 @@ while IFS= read -r file; do
       break
       ;;
   esac
-done < <(git diff --name-only "$base" HEAD)
+done <<< "$changed_files"
 
 echo "app=$app" >> "$GITHUB_OUTPUT"
 if [[ "$app" != "true" ]]; then

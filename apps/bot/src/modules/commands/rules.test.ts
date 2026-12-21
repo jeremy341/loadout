@@ -153,6 +153,33 @@ describe("command handlers", () => {
     expect(text.startsWith(`<@${MEMBER_ID}> shipped`)).toBe(true);
   });
 
+  // Slack sends &, < and > escaped and mentions as markup; the post shows them once, as the person typed them.
+  test("a ship post shows Slack's escaped characters and mentions as typed, not escaped twice", async () => {
+    const { app, ctx } = await setup();
+    ctx.site.ships = [{ projectId: "p", title: "Synth", url: "https://site.test/p", approvedAt: "2026-01-01T00:00:00.000Z" }];
+    await run(app, "/loadout-ship", cmd("/loadout-ship", "R&amp;D with <@U0000000009|ada> &lt;3"));
+    expect(ctx.says[0]?.text).toBe(`<@${MEMBER_ID}> shipped Synth: R&amp;D with @ada &lt;3 <https://site.test/p>`);
+  });
+
+  test("ask passes the question to the docs as typed", async () => {
+    const { app, ctx } = await setup();
+    const asked: string[] = [];
+    ctx.answer = async (question) => {
+      asked.push(question);
+      return null;
+    };
+    await run(app, "/loadout-ask", cmd("/loadout-ask", "is R&amp;D in <#C0000000009|help>?"));
+    expect(asked).toEqual(["is R&D in #help?"]);
+  });
+
+  test("a docs notice is told to the asker privately and never posted, even for a public ask", async () => {
+    const { app, ctx } = await setup();
+    ctx.answer = async () => ({ text: "That detail is not published yet.", links: [], notice: true });
+    const replies = await run(app, "/loadout-ask", cmd("/loadout-ask", "public what is the prize pool"));
+    expect(ctx.says).toHaveLength(0);
+    expect(replies).toEqual([{ text: "That detail is not published yet.", response_type: "ephemeral" }]);
+  });
+
   test("helpers list is for helpers only; add helper is for admins only", async () => {
     const { app, ctx } = await setup({ helpers: [HELPER_ID] });
     ctx.site.helpers = [HELPER_ID];

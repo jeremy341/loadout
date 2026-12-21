@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { randomUUID } from "node:crypto";
 import { db } from "./db";
-import { grantAgeException, reviewerPayoutTotalsFromDb } from "./records-data";
+import { acknowledgeGuidelines, grantAgeException, reviewerPayoutTotalsFromDb } from "./records-data";
+import { settledOrBlocked } from "./lock-waits.test-helper";
 
 const REVIEWER_ID = `audit-payout-${Date.now().toString(36)}`;
 const ROW_COUNT = 200;
@@ -80,5 +81,32 @@ describe.skipIf(!process.env.DATABASE_URL)("age exception database writes", () =
     ]);
     expect(exceptions).toHaveLength(1);
     expect(audits).toHaveLength(1);
+  });
+});
+
+const ACK_PERSON = `audit-ack-${Date.now().toString(36)}`;
+
+describe.skipIf(!process.env.DATABASE_URL)("guidelines acknowledgement database writes", () => {
+  afterAll(async () => {
+    await db().guidelinesAck.deleteMany({ where: { personId: ACK_PERSON } });
+    await db().auditEvent.deleteMany({ where: { action: "guidelines.acknowledge", targetId: ACK_PERSON } });
+  });
+
+  test("a second press racing the first writes nothing and does not throw", async () => {
+    let pending: Promise<void> | undefined;
+    await db().$transaction(async (tx) => {
+      // The first press has written its row but not committed when the second arrives.
+      await tx.guidelinesAck.create({ data: { personId: ACK_PERSON, version: "1" } });
+      pending = acknowledgeGuidelines(ACK_PERSON, "1");
+      await settledOrBlocked(pending);
+    });
+    await pending;
+    expect(await db().guidelinesAck.count({ where: { personId: ACK_PERSON } })).toBe(1);
+    expect(await db().auditEvent.count({ where: { action: "guidelines.acknowledge", targetId: ACK_PERSON } })).toBe(0);
+
+    await acknowledgeGuidelines(ACK_PERSON, "2");
+    await acknowledgeGuidelines(ACK_PERSON, "2");
+    expect(await db().guidelinesAck.count({ where: { personId: ACK_PERSON } })).toBe(2);
+    expect(await db().auditEvent.count({ where: { action: "guidelines.acknowledge", targetId: ACK_PERSON } })).toBe(1);
   });
 });

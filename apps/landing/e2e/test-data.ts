@@ -45,3 +45,22 @@ export async function removeTestBanProposals(reasons: readonly string[]): Promis
     await database.end();
   }
 }
+
+// The external id the fraud service holds for a ship's current submission (robertExternalId: loadout-<seq>-<submit seconds>).
+// The webhook applies an outcome only for that submission, so a test that plays the service must send this id.
+export async function currentRobertExternalId(seq: number): Promise<string> {
+  const database = new Client({ connectionString: process.env.DATABASE_URL });
+  await database.connect();
+  try {
+    // The column holds UTC without a zone; extract reads it as UTC, so the seconds match the app's whatever this process's zone is.
+    const project = await database.query<{ seconds: string | null }>(
+      'SELECT floor(extract(epoch from "submittedAt"))::bigint::text AS "seconds" FROM "Project" WHERE "seq" = $1',
+      [seq],
+    );
+    if (!project.rows[0]) throw new Error(`No project with desk sequence ${seq}.`);
+    const seconds = project.rows[0].seconds ?? "0";
+    return `loadout-${seq}-${seconds}`;
+  } finally {
+    await database.end();
+  }
+}

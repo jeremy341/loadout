@@ -1,10 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { MEMBER_ID, fakeApp, fakeCtx } from "../_testkit";
+import { MEMBER_ID, fakeApp, fakeCtx, job } from "../_testkit";
+import { SiteError } from "../../types";
 import tools from "./index";
 
-async function run(name: string, text: string): Promise<{ text: string; response_type?: string }[]> {
+async function run(name: string, text: string, ctx = fakeCtx()): Promise<{ text: string; response_type?: string }[]> {
   const app = fakeApp();
-  const ctx = fakeCtx();
   await tools.register(app, ctx);
   const handler = app.commands.get(name);
   if (!handler) throw new Error(`no handler for ${name}`);
@@ -50,5 +50,67 @@ describe("tools commands are rate limited per person", () => {
     expect(await call("/loadout-poll")).toBe("Too many commands in a minute. Wait a moment and try again.");
     expect(await call("/loadout-remind")).toBe("Too many commands in a minute. Wait a moment and try again.");
     expect(await call("/loadout-remind", "U0000000099")).toContain("Use:");
+  });
+});
+
+describe("reminder times", () => {
+  test("a time written with a space is read whole", async () => {
+    const ctx = fakeCtx();
+    const sent = await run("/loadout-remind", "1h 30min stretch", ctx);
+    expect(sent[0]?.text).toBe("Got it. I will DM you in 1h 30min.");
+    expect(ctx.site.jobs[0]?.payload).toEqual({ text: "stretch" });
+    expect(ctx.site.jobs[0]?.runAt).toBe("2026-11-18T13:30:00.000Z");
+  });
+
+  test("a time out of range over two words is refused, not cut to the first word", async () => {
+    const sent = await run("/loadout-remind", "24h 30min stretch");
+    expect(sent[0]?.text).toBe("The longest time is 24 hours.");
+  });
+
+  test("Slack's escaped characters are kept once in the reminder", async () => {
+    const ctx = fakeCtx();
+    await run("/loadout-remind", "10min call R&amp;D &lt;3", ctx);
+    expect(ctx.site.jobs[0]?.payload).toEqual({ text: "call R&D <3" });
+  });
+});
+
+describe("timed polls", () => {
+  test("a poll's question and options are shown once escaped, with a mention as a name", async () => {
+    const ctx = fakeCtx();
+    await run("/loadout-poll", "R&amp;D or <@U0000000009|ada>?; Yes &amp; no, No", ctx);
+    expect(ctx.says[0]?.text).toBe("Poll: R&amp;D or @ada?\n1. Yes &amp; no\n2. No\nReact with the number you pick.");
+  });
+
+  test("a person with 5 timed polls open is told before anything is posted", async () => {
+    const ctx = fakeCtx();
+    ctx.site.jobs = Array.from({ length: 5 }, (_, i) => job({ id: `p${i}`, kind: "poll" }));
+    const sent = await run("/loadout-poll", "Pizza?; Yes, No, 10min", ctx);
+    expect(ctx.says).toHaveLength(0);
+    expect(sent[0]?.text).toContain("5 timed polls");
+  });
+
+  test("an untimed poll is not held to the timed poll limit", async () => {
+    const ctx = fakeCtx();
+    ctx.site.jobs = Array.from({ length: 5 }, (_, i) => job({ id: `p${i}`, kind: "poll" }));
+    await run("/loadout-poll", "Pizza?; Yes, No", ctx);
+    expect(ctx.says).toHaveLength(1);
+  });
+
+  test("a timed poll too long for the site's job is refused before it is posted", async () => {
+    const ctx = fakeCtx();
+    const options = Array.from({ length: 9 }, () => '"'.repeat(100)).join(", ");
+    const sent = await run("/loadout-poll", `${'"'.repeat(200)}; ${options}, 10min`, ctx);
+    expect(ctx.says).toHaveLength(0);
+    expect(sent[0]?.text).toContain("too long");
+  });
+
+  test("when the close cannot be stored, the person is told privately", async () => {
+    const ctx = fakeCtx();
+    ctx.site.createJob = async () => {
+      throw new SiteError("too_many_jobs", 409);
+    };
+    const sent = await run("/loadout-poll", "Pizza?; Yes, No, 10min", ctx);
+    expect(ctx.says).toHaveLength(1);
+    expect(sent).toEqual([{ text: "The poll is posted, but I could not set it to close, so it will not close by itself.", response_type: "ephemeral" }]);
   });
 });

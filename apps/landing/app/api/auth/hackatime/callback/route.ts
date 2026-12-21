@@ -13,7 +13,17 @@ import { completeOAuthLink, consumeOAuthAttempt, deleteOAuthAttempt } from "@/li
 
 export const dynamic = "force-dynamic";
 
-type CallbackStatus = "connected" | "sync-failed" | "not-configured" | "server-error" | "session-expired" | "read-only" | "invalid-state" | "denied" | "provider-failed";
+type CallbackStatus =
+  | "connected"
+  | "sync-failed"
+  | "not-configured"
+  | "server-error"
+  | "session-expired"
+  | "read-only"
+  | "invalid-state"
+  | "denied"
+  | "provider-failed"
+  | "in-use";
 
 function cookieValue(request: Request, wanted: string): string | null {
   for (const part of (request.headers.get("cookie") ?? "").split(";")) {
@@ -38,6 +48,19 @@ export async function GET(request: Request) {
   const fail = (status: CallbackStatus) => callbackResponse(request, redirectUri, status);
   if (!config) return fail("not-configured");
   if (!databaseConfigured()) return fail("server-error");
+  // A database or provider error anywhere below still redirects, which also clears the nonce and PKCE cookies.
+  try {
+    return await completeCallback(request, config, fail);
+  } catch {
+    return fail("server-error");
+  }
+}
+
+async function completeCallback(
+  request: Request,
+  config: NonNullable<ReturnType<typeof hackatimeOAuthConfig>>,
+  fail: (status: CallbackStatus) => Response,
+): Promise<Response> {
   const viewer = await readViewer();
   if (!viewer) return fail("session-expired");
   // Impersonation is read-only: the attempt is left to expire rather than linked to the builder.
@@ -73,7 +96,7 @@ export async function GET(request: Request) {
   });
   if (!linked.ok) {
     await deleteOAuthAttempt(consumed.attempt.id);
-    return fail("provider-failed");
+    return fail(linked.code === "in-use" ? "in-use" : "provider-failed");
   }
   try {
     const synced = await syncPerson(viewer.id, new Date());

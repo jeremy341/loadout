@@ -6,6 +6,7 @@
 // The screen is deliberately simple and says what it cannot catch (see factScreenProblem). Every pattern here is one line, and
 // the rest is the existing scrub (email, phone, Slack ids) and URL rules in modules/safety.
 import { escapeText, joinSafe, mrkdwn, userText, type SafeText } from "../../slack/egress";
+import { plainSlackText } from "../../slack/incoming-text";
 import type { ServerFact } from "../../types";
 import { scrubPersonalData } from "../safety/scrub";
 import { isAllowedUrl } from "../safety/urls";
@@ -43,13 +44,10 @@ function parseRemoval(id: string): FactCommand | null {
   return /^\S+$/.test(id) && id.length <= ID_MAX ? { verb: "remove", id } : null;
 }
 
-// A slash command arrives with a channel written as <#C123|name> and with &, < and > escaped. The fact is stored as a person reads
-// it, so a sentence about a channel keeps the channel's name and is not taken for a Slack id.
-const CHANNEL_REF = /<#[CG][A-Z0-9]+\|([^>|]+)>/g;
-const ENTITIES: Record<string, string> = { "&amp;": "&", "&lt;": "<", "&gt;": ">" };
-
+// A slash command arrives with Slack markup and with &, < and > escaped. The fact is stored as a person reads it, so a sentence about
+// a channel keeps the channel's name and is not taken for a Slack id; a person mention becomes @name and is still refused below.
 export function plainFactText(raw: string): string {
-  return raw.replace(CHANNEL_REF, "#$1").replace(/&(?:amp|lt|gt);/g, (entity) => ENTITIES[entity] ?? entity);
+  return plainSlackText(raw);
 }
 
 const LENGTH_REASON = `Keep a fact to ${FACT_TEXT_MAX} characters or fewer.`;

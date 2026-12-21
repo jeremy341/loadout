@@ -5,7 +5,8 @@ export type Failure = { ok: false; code: string; final: boolean };
 
 // These codes mean the message can never be delivered, so the outbox must not retry them.
 const FINAL_CODES = new Set(["user_not_found", "cannot_dm_bot", "channel_not_found"]);
-const SHORT_CODE = /^[a-z_]{1,60}$/;
+// The codes the site's outbox accepts; any other Slack code is reported as slack_error.
+const SHORT_CODE = /^[a-z][a-z0-9_]{0,39}$/;
 const MAX_DELAY_MS = 30_000;
 
 export function toFailure(code: string): Failure {
@@ -25,7 +26,7 @@ export function describeSlackError(err: unknown): { code: string; retryAfterSec?
       if (data.error === "ratelimited") {
         return { code: "ratelimited", retryAfterSec: typeof e.retryAfter === "number" ? e.retryAfter : 1 };
       }
-      if (SHORT_CODE.test(data.error)) return { code: data.error };
+      return { code: SHORT_CODE.test(data.error) ? data.error : "slack_error" };
     }
   }
   return { code: "unknown" };

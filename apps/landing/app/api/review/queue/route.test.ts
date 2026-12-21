@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, mock, test } from "bun:test";
 import * as realDb from "@/lib/platform/db";
+import * as realGate from "@/lib/platform/platform-gate";
 import * as realRateLimit from "@/lib/platform/rate-limit-db";
 
 // The public queue route against a fake database that applies the status filter the route sends, so a status the route stops asking for
@@ -8,8 +9,17 @@ type Row = { seq: number; title: string; track: string | null; status: string; s
 const shipped = new Date("2026-12-01T10:30:00Z");
 const row = (seq: number, status: string, track: string | null = "Tools"): Row => ({ seq, title: `Ship ${seq}`, track, status, submittedAt: shipped, firstShippedAt: shipped, isUpdate: false, owner: { handle: `b${seq}` } });
 let projects: Row[] = [];
+let unlocked = true;
+let limitChecks = 0;
 
-mock.module("@/lib/platform/rate-limit-db", () => ({ ...realRateLimit, checkLimit: async () => ({ ok: true }) }));
+mock.module("@/lib/platform/platform-gate", () => ({ ...realGate, hasPlatformUnlock: async () => unlocked }));
+mock.module("@/lib/platform/rate-limit-db", () => ({
+  ...realRateLimit,
+  checkLimit: async () => {
+    limitChecks += 1;
+    return { ok: true };
+  },
+}));
 mock.module("@/lib/platform/db", () => ({
   ...realDb,
   db: () => ({
@@ -21,6 +31,7 @@ mock.module("@/lib/platform/db", () => ({
 const { GET } = await import("./route");
 
 afterAll(() => {
+  mock.module("@/lib/platform/platform-gate", () => realGate);
   mock.module("@/lib/platform/rate-limit-db", () => realRateLimit);
   mock.module("@/lib/platform/db", () => realDb);
   mock.restore();
@@ -51,5 +62,21 @@ describe("the public review queue", () => {
     expect(body.queues.hardware.final_checks_count).toBe(1);
     expect(JSON.stringify(body)).not.toContain("Ship 3");
     expect(JSON.stringify(body)).not.toContain("Ship 4");
+  });
+});
+
+describe("the platform gate", () => {
+  // With LOADOUT_PLATFORM_PASSWORD set the /review-queue page is gated, and the proxy skips /api, so the route checks the unlock
+  // itself.
+  test("while the gate is locked, the queue data answers 404 without reading anything", async () => {
+    unlocked = false;
+    limitChecks = 0;
+    try {
+      const response = await GET(new Request("https://loadout.example/api/review/queue"));
+      expect(response.status).toBe(404);
+      expect(limitChecks).toBe(0);
+    } finally {
+      unlocked = true;
+    }
   });
 });

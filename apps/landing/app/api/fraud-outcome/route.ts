@@ -1,6 +1,8 @@
 // Signed inbound webhook for fraud outcomes (Telescreen's "outcome.set" and "ping"). The signature is verified first. A payload that
-// carries our external id (loadout-<seq>-<seconds>) is recorded as an append-only FraudCheck row and advances a parked ship, using the
-// same rule as the poll in robert-sync.ts. A payload without a match is read and answered honestly; nothing is invented.
+// carries our external id (loadout-<seq>-<seconds>) for the ship's current submission is recorded as an append-only FraudCheck row
+// and advances a parked ship, using the same rule as the poll in robert-sync.ts. An outcome for an earlier submission ("stale_cycle"),
+// or one naming only a projectSeq ("cycle_unknown"), is answered with 202 and applies nothing, so the sender does not retry it. A
+// payload without a match is read and answered honestly; nothing is invented.
 //
 // Secret: LOADOUT_FRAUD_WEBHOOK_SECRET (at least 16 characters, set locally only). Unset: 503, so the sender sees "not connected".
 // Scheme: header x-loadout-signature = "sha256=" + hex HMAC-SHA256 of "<x-loadout-timestamp>.<raw body>". See
@@ -8,6 +10,7 @@
 import { NextResponse } from "next/server";
 import { databaseConfigured, db } from "@/lib/platform/db";
 import { recordCheck } from "@/lib/platform/fraud/checks";
+import { robertExternalId } from "@/lib/platform/fraud/robert";
 import { verdictFor } from "@/lib/platform/fraud/robert-outcome";
 import { advanceIfScored } from "@/lib/platform/fraud/robert-sync";
 import { readCappedBody } from "@/lib/platform/media-limits";
@@ -60,32 +63,40 @@ function parseBody(rawBody: string): OutcomeBody | null {
   }
 }
 
-// Our external id is loadout-<seq>-<seconds>.
-function seqFromExternalId(value: unknown): number | null {
+// Our external id is loadout-<seq>-<seconds>: the ship's number and its submit time, one id per submission (robertExternalId).
+function ourExternalId(value: unknown): { externalId: string; seq: number } | null {
   if (typeof value !== "string") return null;
   const match = /^loadout-(\d+)-\d+$/.exec(value);
-  return match ? Number(match[1]) : null;
+  return match ? { externalId: value, seq: Number(match[1]) } : null;
 }
 
 function seqFromProjectSeq(value: unknown): number | null {
   return typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? value : null;
 }
 
-// A payload without one of our ids is read but cannot be matched to a ship.
-function findSeq(body: OutcomeBody): number | null {
+// What the payload names. An outcome is applied only by our full external id, which says which submission it scored. A bare
+// projectSeq says nothing about the submission, so a late outcome for an earlier one could not be told apart from a current one; it
+// is matched to the ship but never applied (state "cycle_unknown").
+type Target = { externalId: string; seq: number } | { externalId: null; seq: number } | null;
+
+function findTarget(body: OutcomeBody): Target {
   const ids = [body.externalId, body.outcome?.externalId, body.project?.externalId];
   const seqs = [body.projectSeq, body.outcome?.projectSeq, body.project?.projectSeq];
-  const fromId = ids.map(seqFromExternalId).find((seq) => seq !== null);
-  if (fromId !== undefined) return fromId;
-  return seqs.map(seqFromProjectSeq).find((seq) => seq !== null) ?? null;
+  const fromId = ids.map(ourExternalId).find((found) => found !== null);
+  if (fromId) return fromId;
+  const seq = seqs.map(seqFromProjectSeq).find((found) => found !== null);
+  return seq ? { externalId: null, seq } : null;
 }
 
 type Applied = { recorded: boolean; advanced: boolean; state: string };
 type Store = Parameters<Parameters<ReturnType<typeof db>["$transaction"]>[0]>[0];
 
-async function applyOutcome(client: Store, seq: number, reading: Reading, reviewedAt: string): Promise<Applied> {
-  const project = await client.project.findFirst({ where: { seq }, select: { id: true } });
+async function applyOutcome(client: Store, target: NonNullable<Target>, reading: Reading, reviewedAt: string): Promise<Applied> {
+  const project = await client.project.findFirst({ where: { seq: target.seq }, select: { id: true, seq: true, submittedAt: true } });
   if (!project) return { recorded: false, advanced: false, state: "unmatched_project" };
+  if (target.externalId === null) return { recorded: false, advanced: false, state: "cycle_unknown" };
+  // An outcome for an earlier submission of this ship is answered but not recorded, so it cannot move the current one.
+  if (target.externalId !== robertExternalId(project.seq, project.submittedAt)) return { recorded: false, advanced: false, state: "stale_cycle" };
   const written = await recordCheck(
     {
       projectId: project.id,
@@ -93,7 +104,7 @@ async function applyOutcome(client: Store, seq: number, reading: Reading, review
       status: reading.status,
       score: reading.score,
       summary: reading.summary,
-      detail: { source: "webhook", reviewedAt },
+      detail: { source: "webhook", externalId: target.externalId, reviewedAt },
     },
     client,
   );
@@ -107,13 +118,13 @@ const isDuplicate = (error: unknown) => (error as { code?: string } | null)?.cod
 // timestamp tolerance finds its signature already stored and is not processed again (L3). If applying fails, the transaction
 // rolls back the signature with it, so the sender's retry of the same request is applied instead of being called a duplicate.
 // Two identical deliveries at once: the second waits on the unique key and then sees the first one's row.
-async function applyOnce(signature: string, seq: number | null, reading: Reading, reviewedAt: string): Promise<Applied | "duplicate"> {
-  if (!databaseConfigured()) return { recorded: false, advanced: false, state: seq === null ? "unmatched" : "no_database" };
+async function applyOnce(signature: string, target: Target, reading: Reading, reviewedAt: string): Promise<Applied | "duplicate"> {
+  if (!databaseConfigured()) return { recorded: false, advanced: false, state: target === null ? "unmatched" : "no_database" };
   try {
     return await db().$transaction(async (tx) => {
       await tx.webhookReplay.create({ data: { signature } });
-      if (seq === null) return { recorded: false, advanced: false, state: "unmatched" };
-      return applyOutcome(tx, seq, reading, reviewedAt);
+      if (target === null) return { recorded: false, advanced: false, state: "unmatched" };
+      return applyOutcome(tx, target, reading, reviewedAt);
     });
   } catch (error) {
     if (isDuplicate(error)) return "duplicate";
@@ -157,7 +168,7 @@ export async function POST(req: Request) {
   const signature = req.headers.get(WEBHOOK_SIGNATURE_HEADER) ?? "";
   let applied: Applied | "duplicate";
   try {
-    applied = await applyOnce(signature, findSeq(body), reading, reviewedAt);
+    applied = await applyOnce(signature, findTarget(body), reading, reviewedAt);
   } catch (error) {
     // Nothing was kept, so the sender may retry the same request. Only the error name is logged; a message can carry row data.
     console.error("fraud-outcome: apply failed", (error as { name?: string } | null)?.name ?? "unknown");

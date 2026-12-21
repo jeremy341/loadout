@@ -12,7 +12,7 @@ import "@/app/_components/platform/project-comments.css";
 // COMMENTS_SHOWN on a page (the list says so when it cuts) and coloured by nothing: a project's reviews happen on the
 // review desk, not here, so a comment says what it says and nothing scores it.
 export async function ProjectComments({ projectId, viewerId, idPrefix = "" }: Readonly<{ projectId: string; viewerId: string; idPrefix?: string }>) {
-  const { items, total, shown } = await listProjectComments(projectId);
+  const { items, total, shown } = await listProjectComments(projectId, viewerId);
 
   return (
     <>

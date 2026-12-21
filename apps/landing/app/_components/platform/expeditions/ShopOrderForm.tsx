@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Callout } from "@/components/ui/Callout";
 import { Field, Select } from "@/components/ui/Field";
@@ -16,12 +16,14 @@ type Action = (prev: FormState, formData: FormData) => Promise<FormState>;
 // viewer, the price and the stock again; nothing here is trusted. There is no checkout page: the order is placed from here.
 export function ShopOrderForm({ itemId, requisition, action }: Readonly<{ itemId: string; requisition: boolean; action: Action }>) {
   const [state, run, pending] = useActionState(action, idle);
+  // Held in state, because React resets an uncontrolled field after every form action, a refused order included.
+  const [quantity, setQuantity] = useState("1");
   return (
     <form action={run} className="ol-order">
       <input type="hidden" name="itemId" value={itemId} />
       <input type="hidden" name="requisition" value={requisition ? "1" : "0"} />
       <Field label="Quantity" className="ol-qty">
-        <Select name="quantity" defaultValue="1">
+        <Select name="quantity" value={quantity} onChange={(event) => setQuantity(event.target.value)}>
           {QUANTITIES.map((value) => (
             <option key={value} value={value}>
               {value}

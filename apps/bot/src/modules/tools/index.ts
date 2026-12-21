@@ -4,6 +4,7 @@
 // Flow: a command acks at once, validates, stores the job through the site, then schedules it in memory.
 // At startup the pending jobs are loaded from the site and scheduled again, so a restart loses nothing.
 import { createSlashReply, escapeText, mention, mrkdwn, userText } from "../../slack/egress";
+import { plainSlackText } from "../../slack/incoming-text";
 import type { BotModule, Ctx, JobRow } from "../../types";
 import type { App } from "@slack/bolt";
 import { DURATION_ERROR_TEXT, POLL_ERROR_TEXT, isCountdownPayload, isPollPayload, isReminderPayload, parseDuration, parsePoll } from "./parse";
@@ -17,11 +18,19 @@ export const MAX_PENDING_COUNTDOWNS = 5;
 const MAX_REMINDER_TEXT = 300;
 const MAX_COUNTDOWN_LABEL = 100;
 
-// Splits "10min rest of text" into the time and the rest.
-function splitFirstWord(text: string): { head: string; rest: string } | null {
-  const m = /^(\S+)\s+([\s\S]+)$/.exec(text.trim());
-  if (!m || m[1] === undefined || m[2] === undefined) return null;
-  return { head: m[1], rest: m[2].trim() };
+// Splits "1h 30min rest of text" into the time and the rest. The time is the longest run of leading words that reads as a time
+// (in or out of range), so "1h 30min stretch" is 1h30min; when none does, it is the first word, whose error is then reported.
+function splitTime(text: string): { head: string; rest: string } | null {
+  const trimmed = text.trim();
+  const ends = [...trimmed.matchAll(/\S+/g)].map((word) => (word.index ?? 0) + word[0].length);
+  if (ends.length < 2) return null;
+  const split = (end: number) => ({ head: trimmed.slice(0, end), rest: trimmed.slice(end).trim() });
+  for (let i = ends.length - 2; i > 0; i -= 1) {
+    const parts = split(ends[i]!);
+    const parsed = parseDuration(parts.head);
+    if (!("error" in parsed) || parsed.error === "too_short" || parsed.error === "too_long") return parts;
+  }
+  return split(ends[0]!);
 }
 
 async function runJob(client: PollClient, ctx: Ctx, job: JobRow): Promise<void> {
@@ -109,7 +118,7 @@ type TimedRequest = { head: string; rest: string; ms: number };
 
 // The time and the text of a request, or what to tell the person when it cannot be used.
 function readTimed(text: string, spec: TimedCommand): TimedRequest | { problem: string } {
-  const parts = splitFirstWord(text);
+  const parts = splitTime(text);
   if (!parts) return { problem: spec.usage };
   const dur = parseDuration(parts.head);
   if ("error" in dur) return { problem: DURATION_ERROR_TEXT[dur.error] };
@@ -149,7 +158,7 @@ function registerTimedCommand(app: App, deps: CommandDeps, spec: TimedCommand): 
       await reply({ text: escapeText(TOO_MANY_COMMANDS_TEXT) });
       return;
     }
-    const request = readTimed(command.text, spec);
+    const request = readTimed(plainSlackText(command.text), spec);
     if ("problem" in request) {
       await reply({ text: escapeText(request.problem) });
       return;
@@ -176,12 +185,33 @@ async function addNumberReactions({ ctx, client }: CommandDeps, message: { chann
   }
 }
 
-async function schedulePollClose({ ctx, scheduler }: CommandDeps, ownerSlackId: string, durationMs: number, payload: Record<string, unknown>): Promise<void> {
+// What the site allows for poll jobs: 5 pending per person, and a payload of at most 2000 characters once encoded.
+const MAX_PENDING_POLLS = 5;
+const POLL_PAYLOAD_MAX_CHARS = 2000;
+// A Slack message ts is this long ("1700000000.000100"), so the size can be checked before the poll is posted.
+const TS_SAMPLE = "0000000000.000000";
+
+type PollPayloadDraft = { question: string; options: string[]; channelId: string };
+
+// A timed poll whose close the site would refuse, checked before anything is posted. Null when it can be stored.
+async function timedPollProblem({ ctx }: CommandDeps, ownerSlackId: string, draft: PollPayloadDraft): Promise<string | null> {
+  if (JSON.stringify({ ...draft, messageTs: TS_SAMPLE }).length > POLL_PAYLOAD_MAX_CHARS) {
+    return "That poll is too long to close by itself. Shorten the question or the options.";
+  }
+  // A failed count is not a refusal: the close is tried, and the person is told if it fails.
+  const pending = await ctx.site.countJobs(ownerSlackId, "poll").catch(() => 0);
+  return pending >= MAX_PENDING_POLLS ? `You can have ${MAX_PENDING_POLLS} timed polls open. Wait for one to close first.` : null;
+}
+
+// True when the close is stored and scheduled.
+async function schedulePollClose({ ctx, scheduler }: CommandDeps, ownerSlackId: string, durationMs: number, payload: Record<string, unknown>): Promise<boolean> {
   try {
     const job = await ctx.site.createJob({ kind: "poll", ownerSlackId, runAt: runAt(ctx, durationMs), payload });
     scheduler.schedule(job);
+    return true;
   } catch {
     ctx.log.warn("poll.schedule_failed");
+    return false;
   }
 }
 
@@ -195,9 +225,15 @@ function registerPollCommand(app: App, deps: CommandDeps): void {
       await reply({ text: escapeText(TOO_MANY_COMMANDS_TEXT) });
       return;
     }
-    const parsed = parsePoll(command.text);
+    const parsed = parsePoll(plainSlackText(command.text));
     if ("error" in parsed) {
       await reply({ text: escapeText(POLL_ERROR_TEXT[parsed.error]) });
+      return;
+    }
+    const draft: PollPayloadDraft = { question: parsed.question, options: parsed.options, channelId: command.channel_id };
+    const problem = parsed.durationMs === undefined ? null : await timedPollProblem(deps, command.user_id, draft);
+    if (problem) {
+      await reply({ text: escapeText(problem) });
       return;
     }
     const posted = await ctx.say({ channel: command.channel_id, text: pollText(parsed.question, parsed.options) });
@@ -207,8 +243,9 @@ function registerPollCommand(app: App, deps: CommandDeps): void {
     }
     await addNumberReactions(deps, { channel: command.channel_id, timestamp: posted.ts }, parsed.options.length);
     if (parsed.durationMs === undefined) return;
-    const payload = { question: parsed.question, options: parsed.options, channelId: command.channel_id, messageTs: posted.ts };
-    await schedulePollClose(deps, command.user_id, parsed.durationMs, payload);
+    if (!(await schedulePollClose(deps, command.user_id, parsed.durationMs, { ...draft, messageTs: posted.ts }))) {
+      await reply({ text: escapeText("The poll is posted, but I could not set it to close, so it will not close by itself.") });
+    }
   });
 }
 

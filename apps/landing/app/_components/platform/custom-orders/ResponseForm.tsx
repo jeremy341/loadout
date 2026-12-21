@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { ActionBar } from "@/components/ui/ActionBar";
 import { Button } from "@/components/ui/Button";
 import { Callout } from "@/components/ui/Callout";
@@ -17,6 +17,9 @@ export function CustomOrderResponseForm({
 }: Readonly<{ orderId: string; quoteId: string; priceWithoutRequisitionOre: number; priceWithRequisitionOre: number; requisitionAvailable: boolean }>) {
   const [acceptState, accept, accepting] = useActionState(acceptCustomOrderAction, { status: "idle" } as FormState);
   const [declineState, decline, declining] = useActionState(declineCustomOrderQuoteAction, { status: "idle" } as FormState);
+  // Held in state: React resets an uncontrolled form after every action, so a refused accept would otherwise untick the
+  // Requisition and the retry would debit the full price.
+  const [useRequisition, setUseRequisition] = useState(false);
 
   return (
     <div className="pf-co-response">
@@ -30,6 +33,8 @@ export function CustomOrderResponseForm({
         {requisitionAvailable ? (
           <Checkbox
             name="useRequisition"
+            checked={useRequisition}
+            onChange={(event) => setUseRequisition(event.target.checked)}
             label="Use one matching Field Requisition"
             hint="One Requisition maximum per order. The available ticket is checked again when you accept."
           />

@@ -29,7 +29,10 @@ const TEST_DATABASE_URL = process.env.LOADOUT_TEST_DATABASE_URL;
 function isLoopbackDatabaseUrl(value: string | undefined): boolean {
   if (!value) return false;
   try {
-    return ["localhost", "127.0.0.1", "::1"].includes(new URL(value).hostname);
+    const url = new URL(value);
+    // The Postgres client would connect to a host or hostaddr query parameter instead of the URL's own host.
+    if (url.searchParams.has("host") || url.searchParams.has("hostaddr")) return false;
+    return ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
   } catch {
     return false;
   }

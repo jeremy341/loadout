@@ -9,6 +9,7 @@
 //     queries-data.ts), filtered to people who turned stats on. The math is theirs; this file never recomputes hours.
 import { Prisma } from "../generated/prisma/client";
 import { latestSnapshot, visibleStatsPeople } from "./api-v1/queries-data";
+import { notBlockedWith } from "./blocks-data";
 import { db } from "./db";
 import { eraPointsFromMinutes, isRsvpOpen, visibleSnapshotRows, type CommunityGoalView, type LeaderRow, type LeaderboardRange } from "./community";
 import { createRateLimiter } from "./rate-limit";
@@ -222,11 +223,17 @@ export type LeaderboardView = { range: LeaderboardRange; asOf: string | null; ro
 
 // The leaderboard, from the nightly snapshot that /api/v1/leaderboards/hours serves. Only people who turned statsVisible on
 // and still have a handle are listed, checked on every read, so turning stats off takes effect at once even though the
-// snapshot is written nightly. Equal hours share a rank (rankRows); the hours themselves are the snapshot's.
-export async function leaderboard(range: LeaderboardRange): Promise<LeaderboardView> {
+// snapshot is written nightly. Given a viewer, a builder with a block either way between them is left out too. Equal hours share
+// a rank (rankRows); the hours themselves are the snapshot's.
+export async function leaderboard(range: LeaderboardRange, viewerId?: string): Promise<LeaderboardView> {
   const row = await latestSnapshot(`leaderboard-${range}`);
   const stored = (row?.data as { rows?: { personId: string; hours: number }[] } | undefined)?.rows ?? [];
   const visible = await visibleStatsPeople(stored.map((entry) => entry.personId));
+  if (viewerId && visible.size > 0) {
+    const shown = await db().person.findMany({ where: { id: { in: [...visible.keys()] }, ...notBlockedWith(viewerId) }, select: { id: true } });
+    const kept = new Set(shown.map((person) => person.id));
+    for (const id of [...visible.keys()]) if (!kept.has(id)) visible.delete(id);
+  }
   const rows = visibleSnapshotRows(stored, visible, LEADERBOARD_SIZE);
   return { range, asOf: row ? row.day.toISOString().slice(0, 10) : null, rows };
 }

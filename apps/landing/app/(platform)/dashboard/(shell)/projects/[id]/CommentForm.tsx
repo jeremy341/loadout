@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useId } from "react";
+import { useActionState, useId, useState } from "react";
 import { addCommentAction, deleteCommentAction } from "@/lib/platform/comment-actions";
 import { COMMENT_MAX } from "@/lib/platform/comments";
 import type { FormState } from "@/lib/platform/actions";
@@ -13,7 +13,13 @@ const idle: FormState = { status: "idle" };
 // reaches the database whatever this form lets through. The textarea keeps its length honest with a maxlength, and the
 // status line below it is the same one Settings uses.
 export function CommentForm({ projectId }: Readonly<{ projectId: string }>) {
-  const [state, action, pending] = useActionState(addCommentAction, idle);
+  // The text is held in state and cleared only once the comment is posted, so a refusal keeps what was typed.
+  const [body, setBody] = useState("");
+  const [state, action, pending] = useActionState(async (prev: FormState, formData: FormData): Promise<FormState> => {
+    const result = await addCommentAction(prev, formData);
+    if (result.status === "saved") setBody("");
+    return result;
+  }, idle);
   const bodyId = useId();
   const hintId = useId();
   const own = state.status === "error" && state.field === "body" ? state.message : undefined;
@@ -33,6 +39,8 @@ export function CommentForm({ projectId }: Readonly<{ projectId: string }>) {
             className="pf-textarea"
             required
             maxLength={COMMENT_MAX}
+            value={body}
+            onChange={(event) => setBody(event.target.value)}
             aria-describedby={own ? `${hintId} ${bodyId}-error` : hintId}
             aria-invalid={own ? true : undefined}
           />

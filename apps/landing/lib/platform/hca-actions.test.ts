@@ -45,6 +45,8 @@ const fakePrisma = {
       hits.set(key, count);
       return [{ count }];
     }
+    // releaseExpiredBan locks the Person row before it re-reads the bans.
+    if (sql.includes("FROM \"Person\"") && sql.includes("FOR UPDATE")) return [{ id: values[0] }];
     throw new Error(`Unexpected raw query: ${sql}`);
   },
   loginAttempt: {

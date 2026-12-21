@@ -59,7 +59,7 @@ export async function runQueueHealth(now: Date): Promise<JobSummary> {
       select: { submittedAt: true, reshippedAt: true, assignedTo: true },
     }),
     db().project.findFirst({
-      where: { status: { in: [...FIRST_PASS] }, submittedAt: { not: null } },
+      where: { status: { in: [...FIRST_PASS] }, heldAt: null, submittedAt: { not: null } },
       orderBy: { submittedAt: "asc" },
       select: { submittedAt: true },
     }),

@@ -5,7 +5,8 @@
 // The database host must be exactly localhost, 127.0.0.1 or ::1, or the one host named in LOADOUT_SEED_ALLOW_HOST (the CI browser
 // job names its Postgres service, "postgres"). Unlike isLoopbackHost (lib/platform/local-accounts.ts) it accepts no private range: a
 // production database on a private network would match one. LOADOUT_SEED_DATABASE must repeat the database name from DATABASE_URL,
-// so a seed cannot write into another database on an allowed host by accident.
+// so a seed cannot write into another database on an allowed host by accident. A host or hostaddr query parameter is refused, since
+// the Postgres client would connect there instead.
 type Env = Record<string, string | undefined>;
 
 const SEED_HOSTS = new Set(["localhost", "127.0.0.1", "::1"]);
@@ -16,6 +17,11 @@ export function seedRefusal(env: Env = process.env): string | null {
     url = new URL(env.DATABASE_URL ?? "");
   } catch {
     return "Set DATABASE_URL to the local database before seeding.";
+  }
+  // The Postgres client also takes the host from ?host= or ?hostaddr=, which would override the loopback host checked below.
+  const params = [...url.searchParams.keys()].map((key) => key.toLowerCase());
+  if (params.includes("host") || params.includes("hostaddr")) {
+    return "Refusing to seed: DATABASE_URL names a host in its query string (host or hostaddr). Put the host in the URL itself.";
   }
   const host = url.hostname.replace(/^\[(.*)\]$/, "$1").toLowerCase();
   const allowed = env.LOADOUT_SEED_ALLOW_HOST?.trim().toLowerCase();

@@ -30,7 +30,11 @@ export type DeskDeps = {
 };
 
 export type Incoming = { channel: string; ts: string; user: string; text: string };
-export type ThreadIncoming = Incoming & { thread_ts: string };
+// hasFile: the reply carries a file, so it is kept even when it has no words.
+export type ThreadIncoming = Incoming & { thread_ts: string; hasFile?: boolean };
+
+// The site needs text on every ticket message, so a reply that is only a file is kept with this in place of words.
+const FILE_ONLY_TEXT = "(file)";
 
 export type DeskFlow = ReturnType<typeof createDeskFlow>;
 
@@ -41,10 +45,13 @@ export function createDeskFlow(d: DeskDeps) {
   // A thread reply. Helpers may run a macro (then it is deleted); anything else is kept as a ticket message.
   async function handleThreadMessage(m: ThreadIncoming): Promise<void> {
     if (m.channel !== d.helpChannel) return;
+    const words = m.text.trim() === "" ? (m.hasFile ? FILE_ONLY_TEXT : "") : m.text;
+    // Nothing to keep: no words and no file.
+    if (words === "") return;
     const ticket = await d.site.findTicketByMessage(m.channel, m.thread_ts);
     if (!ticket) return;
     const helper = await d.isHelper(m.user);
-    const macro = parseMacro(m.text, helper);
+    const macro = parseMacro(words, helper);
     if (macro) {
       await lifecycle.runMacro(ticket, macro, m.user);
       const removed = await d.web.remove(m.channel, m.ts);
@@ -55,7 +62,7 @@ export function createDeskFlow(d: DeskDeps) {
       slackTs: m.ts,
       authorKind: helper ? "helper" : "person",
       authorSlackId: m.user,
-      text: m.text.slice(0, TICKET_TEXT_MAX),
+      text: words.slice(0, TICKET_TEXT_MAX),
     });
   }
 

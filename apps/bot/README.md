@@ -105,7 +105,7 @@ Each limit counts uses per person in a sliding window. A refused use gets a priv
 | `/loadout-remind`, `/loadout-countdown`, `/loadout-poll` | 10 uses a minute, one limit shared by the three (separate from the one above) | `src/modules/tools/index.ts` |
 | `/loadout-remind` | 20 reminders waiting per person | `MAX_PENDING_REMINDERS` |
 | `/loadout-countdown` | 5 countdowns waiting per person | `MAX_PENDING_COUNTDOWNS` |
-| `/loadout-poll` | no cap on polls waiting | none |
+| `/loadout-poll` | 5 timed polls waiting to close per person (the site's limit), checked before the poll is posted; untimed polls have no cap | `MAX_PENDING_POLLS`, `src/modules/tools/index.ts` |
 | `/loadout-advise` | 10 uses a minute per person, checked before any model call (and only when `TRACK_ADVISOR_ENABLED=true`) | `src/modules/advisor/index.ts` |
 | `/loadout-calc` | 20 uses a minute per person (only when `CALCULATORS_ENABLED=true`) | `CALC_REQUESTS_PER_WINDOW`, `src/modules/program/index.ts` |
 | Channel recap (`<NAME>:recap`) | one per person every 10 minutes | `RECAP_COOLDOWN_MS` |

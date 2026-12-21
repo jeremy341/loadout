@@ -44,13 +44,35 @@ if [[ "${#manifest_names[@]}" -eq 0 ]]; then
   exit 1
 fi
 
+# Every submodule whose name or path sits under references/ must be in the manifest at the expected path.
+# Keys look like submodule.references/pixl.path.
+submodule_paths="$(git config -f .gitmodules --get-regexp '^submodule\..*\.path$' || true)"
+reference_count=0
 while read -r key path; do
-  name="${key#submodule.references.}"
+  [[ -z "${key:-}" ]] && continue
+  name="${key#submodule.}"
   name="${name%.path}"
-  if [[ "$path" != "references/${name}" || -z "${manifest_names[$name]+present}" ]]; then
+  [[ "$name" != references/* && "$path" != references/* ]] && continue
+  reference_count=$((reference_count + 1))
+  if [[ "$name" != "$path" || -z "${manifest_names[${name#references/}]+present}" ]]; then
     printf 'Reference submodule is missing from the manifest or has an unexpected path: %s %s\n' "$key" "$path" >&2
     exit 1
   fi
-done < <(git config -f .gitmodules --get-regexp '^submodule\.references\..*\.path$' || true)
+done <<< "$submodule_paths"
+
+if [[ "$reference_count" -ne "${#manifest_names[@]}" ]]; then
+  printf 'Expected %s reference submodules in .gitmodules, found %s.\n' "${#manifest_names[@]}" "$reference_count" >&2
+  exit 1
+fi
+
+# A gitlink committed under references/ without a .gitmodules entry would skip the checks above.
+committed_entries="$(git ls-tree -r HEAD -- references/)"
+while IFS=$'\t' read -r meta path; do
+  [[ "${meta:-}" == "160000 commit "* ]] || continue
+  if [[ -z "${manifest_names[${path#references/}]+present}" ]]; then
+    printf 'Committed submodule is missing from the reference pin manifest: %s\n' "$path" >&2
+    exit 1
+  fi
+done <<< "$committed_entries"
 
 echo "Validated ${#manifest_names[@]} reference pins against .gitmodules and the committed tree."

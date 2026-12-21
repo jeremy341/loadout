@@ -14,6 +14,9 @@ ROOT = Path(__file__).resolve().parents[2]
 JOB_LINE = re.compile(r"^  ([A-Za-z0-9_-]+):$")
 NAME_LINE = re.compile(r"^    name: (.+)$")
 NEEDS_LINE = re.compile(r"^    needs: (.+)$")
+IF_LINE = re.compile(r"^    if: (.+)$")
+AGGREGATOR_JOB = "landing-browser"
+MAIN_BRANCH = "main"
 TABLE_START = "<!-- required-checks:start -->"
 TABLE_END = "<!-- required-checks:end -->"
 
@@ -77,6 +80,9 @@ def set_job_fields(job: dict[str, str], line: str) -> None:
     needs_match = NEEDS_LINE.match(line)
     if needs_match:
         job["needs"] = needs_match.group(1).strip()
+    if_match = IF_LINE.match(line)
+    if if_match:
+        job["if"] = if_match.group(1).strip()
 
 
 def non_empty_string(value: Any) -> bool:
@@ -162,13 +168,48 @@ def validate_lanes(lanes: list[Any], check_names: dict[str, Any]) -> list[str]:
 
 
 def validate_browser_aggregator(jobs: dict[str, dict[str, str]]) -> list[str]:
-    needs = jobs.get("landing-browser", {}).get("needs", "").strip()
+    needs = jobs.get(AGGREGATOR_JOB, {}).get("needs", "").strip()
     if needs.startswith("[") and needs.endswith("]"):
         needs = needs[1:-1]
     dependencies = {dependency.strip().strip("\"'") for dependency in needs.split(",") if dependency.strip()}
     if "browser-shard" in dependencies:
         return []
     return ["The 'landing-browser' job must aggregate 'browser-shard'."]
+
+
+def normalized_condition(condition: str) -> str:
+    condition = condition.strip().strip("\"'")
+    if condition.startswith("${{") and condition.endswith("}}"):
+        condition = condition[3:-2]
+    return condition.strip()
+
+
+def validate_job_conditions(check_names: dict[str, Any], jobs: dict[str, dict[str, str]]) -> list[str]:
+    """A skipped job satisfies branch protection, so required jobs must always run and report.
+
+    The aggregator must run even when a job it needs fails or is skipped; every other required job
+    must have no job-level condition at all.
+    """
+    errors: list[str] = []
+    aggregator_condition = jobs.get(AGGREGATOR_JOB, {}).get("if")
+    if aggregator_condition is None or normalized_condition(aggregator_condition) != "always()":
+        errors.append(f"The '{AGGREGATOR_JOB}' job must keep 'if: always()'.")
+    errors.extend(
+        f"Required job '{job_id}' must not have a job-level 'if:'."
+        for job_id in check_names
+        if job_id != AGGREGATOR_JOB and "if" in jobs.get(job_id, {})
+    )
+    return errors
+
+
+def validate_main_lane(lanes: list[Any]) -> list[str]:
+    for lane in lanes:
+        if isinstance(lane, dict) and lane.get("branch") == MAIN_BRANCH:
+            checks = lane.get("checks")
+            if isinstance(checks, list) and checks:
+                return []
+            return [f"The '{MAIN_BRANCH}' lane must require at least one status check."]
+    return [f"The required-check JSON must define a '{MAIN_BRANCH}' lane."]
 
 
 def validate_docs_table(contract: dict[str, Any], docs: str) -> list[str]:
@@ -199,7 +240,9 @@ def validate_contract(contract: dict[str, Any], workflow: str, docs: str) -> lis
         *job_errors,
         *validate_check_names(check_names, jobs),
         *validate_lanes(lanes, check_names),
+        *validate_main_lane(lanes),
         *validate_browser_aggregator(jobs),
+        *validate_job_conditions(check_names, jobs),
         *validate_docs_table(contract, docs),
     ]
 

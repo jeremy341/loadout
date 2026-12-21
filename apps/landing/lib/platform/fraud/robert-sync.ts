@@ -10,7 +10,8 @@
 //   cleared   scored above 4
 //   flagged   scored 4 or less (Robert's fraud band); this row is the alert the final reviewer reads
 //   error     the submit failed; detail carries the attempt count and Robert's answer, retried up to ROBERT_MAX_ATTEMPTS
-// Progression is the one status write this job makes: a parked ship with any real score moves to "second-pass". Flagged ships move
+// Progression is the one status write this job makes: a parked ship with any real score for its current submission (the row's
+// externalId is the ship's robertExternalId) moves to "second-pass". Flagged ships move
 // with their alert, as in Pixl — a low score never bans or rejects on its own. The sweep runs every time, so a failed move is retried
 // and a ship a person already moved is left alone. Nothing is written back to Robert by this job.
 //
@@ -46,12 +47,18 @@ export function isRobertCandidate(ship: { status: string; track: string | null }
   return (ROBERT_SUBMIT_STATES as readonly string[]).some((s) => s.replace(/_/g, "-") === status) && kindOfTrack(ship.track) === "software";
 }
 
-// The one status move a Robert score makes. A parked ship with any real score moves to the second pass; for a flagged score the
-// FraudCheck row is the alert. Only a ship still parked moves, so a ship a person already moved is left alone. Returns whether it moved.
+// The one status move a Robert score makes. A parked ship with any real score for its current submission moves to the second pass;
+// for a flagged score the FraudCheck row is the alert. A score for an earlier submission (another external id) moves nothing. Only a
+// ship still parked moves, so a ship a person already moved is left alone. Returns whether it moved.
 export async function advanceIfScored(client: Store, projectId: string, now: Date): Promise<boolean> {
+  const project = await client.project.findUnique({ where: { id: projectId }, select: { seq: true, submittedAt: true } });
+  if (!project) return false;
   const latest = await client.fraudCheck.findFirst({ where: { projectId, kind: "robert" }, orderBy: { checkedAt: "desc" } });
-  if (!latest || !advancesOn(latest.status)) return false;
-  const moved = await client.project.updateMany({ where: { id: projectId, status: PARKED_STATUS }, data: { status: "second-pass", statusChangedAt: now } });
+  if (!latest || !scoresCycle(latest, robertExternalId(project.seq, project.submittedAt))) return false;
+  const moved = await client.project.updateMany({
+    where: { id: projectId, status: PARKED_STATUS, submittedAt: project.submittedAt },
+    data: { status: "second-pass", statusChangedAt: now },
+  });
   return moved.count > 0;
 }
 
@@ -63,6 +70,10 @@ const advancesOn = (status: string): boolean => isFraudStatusRow(status) && scor
 
 type RobertDetail = { externalId?: string; robertProjectId?: string; attempts?: number };
 const detailOf = (value: unknown): RobertDetail => (value && typeof value === "object" && !Array.isArray(value) ? (value as RobertDetail) : {});
+
+// Whether a Robert row is a score for the submission with this external id.
+const scoresCycle = (row: { status: string; detail: unknown }, externalId: string): boolean =>
+  advancesOn(row.status) && detailOf(row.detail).externalId === externalId;
 
 // Whether this ship needs a (re)submission, given its newest Robert row. Pure, so the retry rules are testable.
 export function needsSubmission(
@@ -244,12 +255,18 @@ async function pollPending(run: SyncRun): Promise<void> {
 }
 
 // ---- Advance ----
-// Every parked ship with a newest Robert row of cleared or flagged moves on; the flagged row stays as the alert. This runs after
-// the poll, so a score written above is moved in the same run, and a failed move is retried here.
+// Every parked ship whose newest Robert row is a cleared or flagged score for its current submission moves on; the flagged row stays
+// as the alert. A score left from an earlier submission moves nothing. This runs after the poll, so a score written above is moved in
+// the same run, and a failed move is retried here.
 async function advanceParked(run: SyncRun): Promise<void> {
-  const parked = await run.client.project.findMany({ where: { status: PARKED_STATUS }, select: { id: true }, take: 200 });
+  const parked = await run.client.project.findMany({ where: { status: PARKED_STATUS }, select: { id: true, seq: true, submittedAt: true }, take: 200 });
   const latestByProject = await latestRobertRows(run.client, parked.map((ship) => ship.id));
-  const ids = parked.filter((ship) => advancesOn(latestByProject.get(ship.id)?.status ?? "")).map((ship) => ship.id);
+  const ids = parked
+    .filter((ship) => {
+      const latest = latestByProject.get(ship.id);
+      return latest !== undefined && scoresCycle(latest, robertExternalId(ship.seq, ship.submittedAt));
+    })
+    .map((ship) => ship.id);
   if (ids.length === 0) return;
   const moved = await run.client.project.updateMany({
     where: { id: { in: ids }, status: PARKED_STATUS },

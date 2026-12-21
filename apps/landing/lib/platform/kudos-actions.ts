@@ -4,12 +4,14 @@
 // useActionState, and returns a FormState.
 //   toggleKudos   form field: projectId. Gives kudos if the viewer has not, takes them back if they have. One row per person and
 //                 project (unique personId + projectId), so calling it twice flips twice. Giving needs an approved, visible project
-//                 that is not the viewer's own (canGiveKudos); taking back always works.
+//                 that is not the viewer's own (canGiveKudos), and no block either way between the viewer and its owner, which
+//                 answers as not found; taking back always works.
 //   The state is in the message: "Kudos given." or "Kudos taken back." (status "saved" in both cases).
 // Revalidates /dashboard/explore and the project's Explore page.
 import { revalidatePath } from "next/cache";
 import { Prisma } from "../generated/prisma/client";
 import type { FormState } from "./actions";
+import { isBlockedEitherWay } from "./blocks-data";
 import { db } from "./db";
 import { admissionRefusal } from "./eligibility-gate";
 import { canGiveKudos } from "./kudos";
@@ -36,6 +38,7 @@ export async function toggleKudos(_prev: FormState, formData: FormData): Promise
       select: { ownerId: true, status: true, owner: { select: { bannedAt: true } } },
     });
     if (!project) return NOT_FOUND;
+    if (await isBlockedEitherWay(viewer.id, project.ownerId)) return NOT_FOUND;
     const verdict = canGiveKudos({
       viewer: { id: viewer.id },
       project: { ownerId: project.ownerId, status: project.status, ownerBanned: project.owner.bannedAt !== null },

@@ -16,7 +16,7 @@
 //   checkPersonSlackId(raw, field), checkChannelSlackId(raw, field)   U or W for a person, C or G for a channel
 //   checkQueryKeys(url, allowed)               a query string with no unknown parameter
 //   queryText(url, name, max, required?)       one query parameter, trimmed
-//   readJson(request, optional?)               at most MAX_BODY_CHARS; invalid JSON is refused
+//   readJson(request, optional?)               at most MAX_BODY_CHARS characters; invalid JSON is refused
 //   readTextBody(request, spec)                readJson, checkFields, then the required text field, in that order
 //   botJson(id, body, status?), botError(id, status, code, message?), botInvalid(id, message)
 //   requireBot(request, deps?)                 401/403 JSON, or null when the caller may continue
@@ -147,8 +147,9 @@ export function queryText(url: URL, name: string, max: number, required = true):
 
 // Reads the body as JSON. An empty body is `{}` when `optional` is set, otherwise refused.
 export async function readJson(request: Request, optional = false): Promise<Check<unknown>> {
-  // The stream is counted as it arrives, so an oversized body is cut off without being buffered whole.
-  const bytes = await readCappedBody(request, MAX_BODY_CHARS);
+  // The stream is counted as it arrives, so an oversized body is cut off without being buffered whole. The limit is in characters,
+  // and one character takes up to 4 bytes in UTF-8, so the byte cap is 4 times it and the character count is checked after.
+  const bytes = await readCappedBody(request, 4 * MAX_BODY_CHARS);
   if (bytes === null) return fail("body is too large");
   const raw = new TextDecoder().decode(bytes);
   if (raw.length > MAX_BODY_CHARS) return fail("body is too large");

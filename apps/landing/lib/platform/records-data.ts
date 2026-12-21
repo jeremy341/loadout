@@ -219,9 +219,9 @@ export async function acknowledgeGuidelines(personId: string, version: string, n
   if (!check.ok) throw new Error(check.reason);
   const v = version.trim();
   await db().$transaction(async (tx) => {
-    const existing = await tx.guidelinesAck.findUnique({ where: { personId_version: { personId, version: v } } });
-    if (existing) return;
-    await tx.guidelinesAck.create({ data: { personId, version: v, ackedAt: now } });
+    // A second press, even one racing the first, writes nothing and records no second audit event.
+    const { count } = await tx.guidelinesAck.createMany({ data: [{ personId, version: v, ackedAt: now }], skipDuplicates: true });
+    if (count === 0) return;
     await recordAudit(tx, {
       actorId: personId,
       action: "guidelines.acknowledge",

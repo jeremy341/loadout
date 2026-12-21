@@ -8,7 +8,7 @@
 // awaited, so calls in flight cannot all pass the budget check against the same unspent tokens. The real count replaces the hold.
 // With no caller the gate is disabled, so callers never null-check. A call never throws and nothing it logs holds message text.
 // The recap lane (channel recap, W2.5) is capped per channel and counts against each person's hour.
-import { DEFAULT_DAILY_TOKEN_BUDGET, DEFAULT_USER_REQUESTS_PER_HOUR, HOUR_MS, createDailyBudget, createWindowLimiter, type WindowLimiter } from "../limits";
+import { DEFAULT_DAILY_TOKEN_BUDGET, DEFAULT_USER_REQUESTS_PER_HOUR, HOUR_MS, createDailyBudget, createWindowLimiter, type BudgetHold, type WindowLimiter } from "../limits";
 import type { ModelDenied, ModelGate, ModelLane, ModelOutcome, ModelRequest } from "../contracts/model";
 import type { Logger } from "../types";
 import { ModelError, type AnthropicCaller } from "./anthropic";
@@ -128,20 +128,19 @@ function firstRefusal(state: GateState, request: ModelRequest, nowMs: number): M
   return null;
 }
 
-function charge(state: GateState, request: ModelRequest, nowMs: number): void {
+function charge(state: GateState, request: ModelRequest, nowMs: number): BudgetHold {
   const key = userKey(state, request);
   if (key !== null) state.userWindow.take(key, nowMs);
   state.windowFor("channel", request.lane)?.take(request.channelId, nowMs);
   state.windowFor("lane", request.lane)?.take(LANE_KEY, nowMs);
-  state.budget.reserve(new Date(nowMs), estimateTokens(request));
+  return state.budget.reserve(new Date(nowMs), estimateTokens(request));
 }
 
-async function send({ deps, budget }: GateState, caller: AnthropicCaller, request: ModelRequest): Promise<ModelOutcome> {
-  const held = estimateTokens(request);
+async function send({ deps, budget }: GateState, caller: AnthropicCaller, request: ModelRequest, held: BudgetHold): Promise<ModelOutcome> {
   try {
     const reply = await caller({ system: request.system, prompt: request.prompt, maxTokens: request.maxTokens, model: request.model });
     // A caller that reports a count that is not a finite number is charged the estimate, so the day's budget cannot become NaN.
-    budget.settle(new Date(deps.now()), held, Number.isFinite(reply.tokens) ? reply.tokens : held);
+    budget.settle(new Date(deps.now()), held, Number.isFinite(reply.tokens) ? reply.tokens : held.tokens);
     return { ok: true, text: reply.text, tokens: reply.tokens };
   } catch (err) {
     budget.settle(new Date(deps.now()), held, 0);
@@ -162,8 +161,8 @@ export function createModelGate(deps: GateDeps): ModelGate {
         deps.log.debug("model.denied", { lane: request.lane, reason: refusal ?? "disabled" });
         return { ok: false, reason: refusal ?? "disabled" };
       }
-      charge(state, request, nowMs);
-      return send(state, deps.caller, request);
+      const held = charge(state, request, nowMs);
+      return send(state, deps.caller, request, held);
     },
   };
 }

@@ -132,6 +132,11 @@ export async function ownJournalWindow(personId: string, from: string, to: strin
   });
 }
 
+// Prisma's contains does not escape LIKE wildcards, so % and _ in a search term would match far more than was typed.
+function literal(token: string): string {
+  return token.replace(/[\\%_]/g, (c) => `\\${c}`);
+}
+
 export async function publicProjects(
   viewerId: string,
   filter: { q: string; track: string | null; ownerHandle: string | null },
@@ -141,8 +146,6 @@ export async function publicProjects(
   const parsed = parseSearchQuery(filter.q);
   const track = filter.track ?? parsed.track;
   const by = filter.ownerHandle ?? parsed.by;
-  // Prisma's contains does not escape LIKE wildcards, so % and _ in a search term would match far more than was typed.
-  const literal = (token: string) => token.replace(/[\\%_]/g, (c) => `\\${c}`);
   const words = parsed.tokens.map((token) => ({
     OR: [
       { title: { contains: literal(token), mode: "insensitive" as const } },
@@ -208,7 +211,7 @@ export async function publicBuilders(viewerId: string, q: string, afterHandle: s
   const term = q.trim().toLowerCase();
   const rows = await db().person.findMany({
     where: {
-      handle: { not: null, ...(afterHandle ? { gt: afterHandle } : {}), ...(term ? { contains: term } : {}) },
+      handle: { not: null, ...(afterHandle ? { gt: afterHandle } : {}), ...(term ? { contains: literal(term) } : {}) },
       bannedAt: null,
       ...notBlockedWith(viewerId),
     },

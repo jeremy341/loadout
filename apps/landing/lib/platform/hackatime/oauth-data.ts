@@ -105,7 +105,7 @@ export async function deleteOAuthAttempt(id: string): Promise<void> {
 export async function completeOAuthLink(
   input: { attemptId: string; personId: string; hackatimeUserId: string; tokens: OAuthTokens; now?: Date },
   env?: Env,
-): Promise<{ ok: true; relinked: boolean } | { ok: false; code: "invalid-state" | "missing-person" | "banned" | "invalid-id" }> {
+): Promise<{ ok: true; relinked: boolean } | { ok: false; code: "invalid-state" | "missing-person" | "banned" | "invalid-id" | "in-use" }> {
   if (!isValidHackatimeUserId(input.hackatimeUserId)) return { ok: false, code: "invalid-id" };
   const now = input.now ?? new Date();
   const accessTokenEncrypted = encryptPII(input.tokens.accessToken, env);
@@ -126,6 +126,18 @@ export async function completeOAuthLink(
       !attempt || attempt.personId !== input.personId || !attempt.consumedAt || attempt.expiresAt <= now ||
       attempt.consentVersion !== HACKATIME_CONSENT_VERSION || attempt.consentedAt > now
     ) return { ok: false, code: "invalid-state" } as const;
+
+    // hackatimeUserId has no unique index, so one Hackatime account could be linked to two people. The lock on the Hackatime id
+    // makes two links of the same account wait for each other, and the second then sees the first.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`hackatime-user:${input.hackatimeUserId}`}))`;
+    const holder = await tx.hackatimeLink.findFirst({
+      where: { hackatimeUserId: input.hackatimeUserId, personId: { not: input.personId } },
+      select: { personId: true },
+    });
+    if (holder) {
+      await tx.hackatimeOAuthAttempt.deleteMany({ where: { id: input.attemptId } });
+      return { ok: false, code: "in-use" } as const;
+    }
 
     const existing = await tx.hackatimeLink.findUnique({ where: { personId: input.personId }, select: { hackatimeUserId: true } });
     const relinked = Boolean(existing && existing.hackatimeUserId !== input.hackatimeUserId);

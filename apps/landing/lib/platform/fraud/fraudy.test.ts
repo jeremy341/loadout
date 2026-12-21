@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { fraudyConfig } from "./config";
-import { addChecks, FRAUDY_FLAG_BELOW_PCT, fraudyCheckAi, fraudyHours, sweepFraudy, verdictFromSplit } from "./fraudy";
+import { addChecks, FRAUDY_FLAG_BELOW_PCT, FRAUDY_MAX_ATTEMPTS, FRAUDY_RETRY_GAP_MS, fraudyCheckAi, fraudyHours, sweepFraudy, verdictFromSplit } from "./fraudy";
 
 describe("fraudy", () => {
   test("is off without its key", () => {
@@ -48,5 +48,43 @@ describe("fraudy", () => {
   test("the sweep is disabled without a key and never reads the database", async () => {
     const client = new Proxy({}, { get: () => { throw new Error("must not be used"); } });
     expect(await sweepFraudy({ env: {}, client: client as never })).toEqual({ disabled: true });
+  });
+
+  test("a ship with no tracked time leaves an error row, so it is asked again only after the gap and up to the cap", async () => {
+    const submittedAt = new Date("2026-11-19T09:00:00Z");
+    const rows: { projectId: string; kind: string; status: string; checkedAt: Date }[] = [];
+    let clock = new Date("2026-11-19T10:00:00Z");
+    const client = {
+      project: { findMany: async () => [{ id: "p1", ownerId: "o1", submittedAt }] },
+      hackatimeLink: { findUnique: async () => ({ hackatimeUserId: "42" }) },
+      hackatimeProject: { findMany: async () => [{ name: "thing" }] },
+      fraudCheck: {
+        findMany: async () => [...rows].reverse(),
+        findFirst: async () => rows.at(-1) ?? null,
+        create: async ({ data }: { data: { projectId: string; kind: string; status: string } }) => {
+          const row = { ...data, checkedAt: clock };
+          rows.push(row);
+          return row;
+        },
+      },
+    };
+    let calls = 0;
+    const fetch = async () => {
+      calls += 1;
+      return new Response(JSON.stringify({ human_seconds: 0, ai_seconds: 0 }));
+    };
+    const env = { LOADOUT_FRAUDY_KEY: "k" };
+    const run = () => sweepFraudy({ env, client: client as never, fetch, now: () => clock });
+    expect(await run()).toMatchObject({ failed: 1, checked: 0, writeFailed: 0 });
+    expect(rows.map((r) => r.status)).toEqual(["error"]);
+    // Inside the gap: not asked again.
+    expect(await run()).toMatchObject({ skipped: 1, failed: 0 });
+    expect(calls).toBe(1);
+    for (let attempt = 2; attempt <= FRAUDY_MAX_ATTEMPTS + 1; attempt += 1) {
+      clock = new Date(clock.getTime() + FRAUDY_RETRY_GAP_MS + 1);
+      await run();
+    }
+    expect(calls).toBe(FRAUDY_MAX_ATTEMPTS);
+    expect(rows).toHaveLength(FRAUDY_MAX_ATTEMPTS);
   });
 });

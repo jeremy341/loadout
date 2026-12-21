@@ -35,6 +35,11 @@ jobs:
           bash .github/scripts/check-kept-files.test.sh
           bash .github/scripts/check-kept-files.sh
 
+      - name: Test the reference pin check and the change detection
+        run: |
+          bash .github/scripts/check-reference-pins.test.sh
+          bash .github/scripts/app-changed.test.sh
+
       - name: Check sprites are on the pixel grid
         run: |
           bash .github/scripts/check-sprites.test.sh
@@ -119,6 +124,13 @@ jobs:
         env:
           DATABASE_URL: postgresql://loadout:loadout-local@localhost:5432/loadout_dev
         run: bunx prisma migrate deploy
+      - name: Check the migrations match the Prisma schema
+        if: steps.changed.outputs.app == 'true'
+        working-directory: apps/landing
+        env:
+          DATABASE_URL: postgresql://loadout:loadout-local@localhost:5432/loadout_dev
+        # Fails when schema.prisma has changed without a migration that brings the database to it.
+        run: bunx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
       - name: Lint
         if: steps.changed.outputs.app == 'true'
         run: bun run lint

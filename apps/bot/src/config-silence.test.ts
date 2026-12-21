@@ -10,7 +10,8 @@ const REVIEW = "C0000000REV1";
 const MAIN = "C0000000MAI1";
 const base = {
   SLACK_BOT_TOKEN: "xoxb-test-token",
-  SLACK_SIGNING_SECRET: "0123456789abcdef0123456789abcdef",
+  SLACK_APP_TOKEN: "xapp-1-test-token",
+  DATABASE_URL: "postgresql://bot:secret@db.example.test:5432/loadout",
   SITE_BASE_URL: "https://site.example.test/",
   SERVICE_KEY_SLACK_BOT: "k".repeat(40),
 };

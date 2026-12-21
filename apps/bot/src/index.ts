@@ -1,17 +1,21 @@
-// Entry point. Loads and validates config, builds the Slack app and the site client (the in-memory fake when
-// BOT_FAKE_SITE=1, local only), builds Ctx, registers the modules in order (desk, then the optional modules),
-// starts the HTTP server and shuts down cleanly on SIGINT or SIGTERM.
+// Entry point. Loads and validates config, opens the bot's own database connection and builds its data access (the in-memory fake when
+// BOT_FAKE_SITE=1, local only), builds the Slack app over Socket Mode and Ctx, registers the modules in order (desk, then the optional
+// modules), connects to Slack, starts the health server and shuts down cleanly on SIGINT or SIGTERM.
 // Builds ctx.ai (the one model gate, disabled without a key) and the bot's two ids for ctx.botUserId and ctx.botId.
-// Routes: POST /slack/events (Bolt), GET /health -> {"ok":true}.
+// HTTP: GET /health -> {"ok":true} on PORT, for the host's probes. Slack traffic arrives over Socket Mode, not HTTP.
 import { createAccess } from "./access";
 import { createAnthropicCaller } from "./ai/anthropic";
 import { ConfigError, loadConfig, redact, type AppConfig } from "./config";
 import { resolveBotIdentity } from "./contracts/identity";
 import type { ModelGate } from "./contracts/model";
 import { createLogger } from "./log";
-import { createSlackApp, getSlackWeb, type CustomRoute } from "./slack/app";
+import { createPostgres, type Db } from "./db/db";
+import { createDbSite } from "./db/store";
+import { startHealthServer } from "./health";
+import { onShutdown } from "./shutdown";
+import { createSlackApp, getSlackWeb } from "./slack/app";
 import { createFakeSite } from "./site/fake";
-import { createSiteClient } from "./site/client";
+import { createPlatformClient } from "./site/client";
 import type { Ctx, Logger, SiteClient, Stats } from "./types";
 import { errorName, installShutdown, registerDesk, registerOptional, type OptionalModule, type StartupTarget } from "./startup";
 import { buildProductionServices, createProductionModelGate } from "./wiring";
@@ -31,6 +35,7 @@ const OPTIONAL_MODULES = [
   "./modules/summary/index.ts",
   "./modules/reactdelete/index.ts",
   "./modules/welcome/index.ts",
+  "./modules/chat/index.ts",
 ] as const;
 
 // A failed import (a missing folder included) is thrown to registerOptional, which logs module_load_failed with the error's code
@@ -62,19 +67,10 @@ ${err.message}`);
   }
 }
 
-const HEALTH_ROUTE: CustomRoute = {
-  path: "/health",
-  method: ["GET"],
-  handler: (_req, res) => {
-    res.writeHead(200, { "content-type": "application/json" });
-    res.end(JSON.stringify({ ok: true }));
-  },
-};
-
 type Runtime = { config: AppConfig; log: Logger; site: SiteClient };
 
 async function buildContext({ config, log, site }: Runtime) {
-  const app = createSlackApp(config, { log, customRoutes: [HEALTH_ROUTE] });
+  const app = createSlackApp(config, { log });
   const botIdentity = await resolveBotIdentity(app.client);
   const web = getSlackWeb(app.client, log);
   const acl = createAccess({ site, adminSlackIds: config.adminSlackIds, onError: (code) => log.warn("helpers_unavailable", { code }) });
@@ -109,14 +105,25 @@ async function main(): Promise<void> {
   const config = loadConfigOrExit();
   const log = createLogger(config.logLevel);
   const fakeSite = config.fakeSite;
-  const site = fakeSite ? createFakeSite() : createSiteClient({ baseUrl: config.siteBaseUrl, serviceKey: config.serviceKey });
+  const db: Db | null = fakeSite ? null : createPostgres(config.databaseUrl);
+  const platform = createPlatformClient({ baseUrl: config.siteBaseUrl, serviceKey: config.serviceKey });
+  const site = db ? createDbSite({ db, platform, admins: config.adminSlackIds }) : createFakeSite();
+  // A wrong address or password fails here, before Slack is connected, rather than at the first ticket.
+  if (db) await db.query("SELECT 1");
 
   const { app, ctx } = await buildContext({ config, log, site });
   const production = buildProductionServices(app, ctx, config.emoji);
   const registered = await registerAll({ app, ctx, production, log });
 
-  await app.start(config.port);
+  await app.start();
+  const health = startHealthServer(config.port);
+  // After the modules' own drain hooks, so an outbox item in flight can still finish its database writes.
+  onShutdown(async () => {
+    health.stop();
+    await db?.close();
+  });
   log.info("started", {
+    transport: "socket_mode",
     port: config.port,
     botName: config.botName,
     helpChannel: redact(config.helpChannelId),

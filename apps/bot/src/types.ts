@@ -7,7 +7,11 @@ import type { SafeText } from "./slack/egress";
 export type Config = {
   botName: string;
   slackBotToken: string;
-  slackSigningSecret: string;
+  // The app-level token (xapp-) for Socket Mode: the bot connects out to Slack and needs no public address.
+  slackAppToken: string;
+  // The bot's own Postgres connection (its tables in the shared database). Empty only with the in-memory site.
+  databaseUrl: string;
+  // The site: the published Docs, and the platform views (person, ships, outbox, fulfiller alerts) behind the service key.
   siteBaseUrl: string;
   serviceKey: string;
   // BOT_FAKE_SITE=1: the in-memory site, for local testing. loadConfig refuses it unless SITE_BASE_URL is this machine.
@@ -30,6 +34,9 @@ export type Config = {
   logChannelId: string;
   // Channel recap (W2.5): channels where a message that starts with the bot's name and "recap" gets a private summary. Empty is off.
   recapChannelIds: readonly string[];
+  // True when no recap channel is listed and the model key is set: recaps then work in any channel the bot is in (not the help,
+  // silenced or review channels).
+  recapEverywhere: boolean;
   // Style training (W2.4): the one channel the bot collects messages from for its tone notes. Empty is off.
   styleTrainingChannelId: string;
   communityFactsEnabled: boolean;
@@ -40,8 +47,17 @@ export type Config = {
   // Daily channel summary (W2.6): the channels that get a stored summary each day, and the "today so far" and "yesterday" words.
   // Empty is off. It needs the model key and is never the help channel.
   summaryChannelIds: readonly string[];
+  // True when no summary channel is listed and the model key is set: "compact" and "yesterday" then work in any channel the bot is in.
+  summaryEverywhere: boolean;
   // Pixel-art avatar command: the channels where /loadout-pixelavatar works. Empty means the command is off. Never the help channel.
   avatarChannelIds: readonly string[];
+  // Conversation: replies when named, @-mentioned or written to directly, and joins a conversation uninvited now and then.
+  chatEnabled: boolean;
+  // How often the bot acts on an opening it judged good, in percent, and how long it waits in one channel after joining in.
+  joinInPercent: number;
+  joinInCooldownMinutes: number;
+  // Whether the bot learns facts about the people it talks with (they can turn it off with "memory off").
+  memoryLearningEnabled: boolean;
   // Silenced channels (W3.3): the bot starts no reply there (no recap, summary, thanks or picture).
   // DMs, private replies and outbox posts still work. Empty is off. Never the help, training or avatar channel.
   silencedChannelIds: readonly string[];
@@ -91,8 +107,8 @@ export type TicketStats = { total: number; open: number; resolved: number; asOf:
 
 // One line in the audit record of a staff action. It never holds message text.
 // The fact actions are sent only for refused and failed attempts. The training actions are sent for a start or stop and for a refused one;
-// summaries_deleted is sent only for a refused or failed delete of a channel summary (the platform audits a successful one). The
-// platform must deploy its audit route before the bot, or the write is refused (the bot only logs that, it never blocks).
+// summaries_deleted is sent only for a refused or failed delete of a channel summary (a successful one is audited in the same
+// transaction as the delete). A failed write is only logged; it never blocks the action.
 export type AuditAction = "helper_added" | "helper_removed" | "bot_message_deleted" | "fact_added" | "fact_removed" | "training_started" | "training_stopped" | "memory_lookup" | "memory_purged" | "summaries_deleted";
 export type AuditEntry = {
   actorSlackId: string;
@@ -106,7 +122,8 @@ export type AuditEntry = {
 // Community facts (wave 2, W2.1): plain text about the community, never about a person. Admins add and remove; helpers list.
 export type ServerFact = { id: string; text: string; createdAt: string };
 
-// Per-person memory (wave 2, W2.2). The platform retains historical facts until deletion or expiry.
+// Per-person memory (wave 2, W2.2, learning restored by the Pixorpheus parity change). Facts stay until deletion or 180 days after their
+// last update.
 export type MemoryFact = { id: string; text: string; sourceTs: string; createdAt: string; updatedAt: string };
 export type MemoryView = { optedIn: boolean; facts: MemoryFact[] };
 
@@ -116,10 +133,11 @@ export type StyleNotes = { notes: string | null; updatedAt: string | null };
 // One channel's summary for one day (wave 2, W2.6): bullets only.
 export type DailySummary = { bullets: string[]; createdAt: string };
 
-// The site routes under /api/internal/bot. Every method resolves, or throws SiteError with a short code.
-// Admin-gated methods (addServerFact, removeServerFact, clearStyle, deleteSummaries) take the admin's Slack id; the platform checks it
-// against its own admin list, which can differ from the bot's ADMIN_SLACK_IDS. A refusal is SiteError("forbidden", 403), and an empty
-// platform list is SiteError("admin_list_not_configured", 503).
+// The bot's data. Its own tables are read and written over its own Postgres connection (db/store.ts); the platform's views (person,
+// ships, outbox, fulfiller alerts) come from the site's /api/internal/bot routes. Every method resolves, or throws SiteError with a
+// short code. Admin-gated methods (addHelper, removeHelper, addServerFact, removeServerFact, clearStyle, deleteSummaries) take the
+// admin's Slack id and check it against ADMIN_SLACK_IDS. A refusal is SiteError("forbidden", 403), and an empty list is
+// SiteError("admin_list_not_configured", 503).
 export interface SiteClient {
   createTicket(input: { channelId: string; messageTs: string; authorSlackId: string; text: string }): Promise<{ ticket: TicketRow; linked: boolean }>;
   getTicket(id: string): Promise<TicketRow | null>;
@@ -157,11 +175,15 @@ export interface SiteClient {
   addServerFact(adminSlackId: string, text: string): Promise<{ id: string }>;
   removeServerFact(adminSlackId: string, id: string): Promise<void>;
 
-  // Per-person memory (W2.2). A reason is required when the viewer is not the person; the platform audits that read.
+  // Per-person memory (W2.2). A reason is required when the viewer is not the person; that read is audited. optedIn says whether the
+  // bot is learning about the person: true unless they turned it off.
   memory(slackId: string, viewerSlackId: string, reason?: string): Promise<MemoryView>;
-  setMemoryConsent(slackId: string, optedIn: false): Promise<void>;
+  // Off deletes every stored fact in the same transaction; on lets the bot learn again.
+  setMemoryConsent(slackId: string, optedIn: boolean): Promise<void>;
   // Without an id, every fact of the person is removed.
   forgetMemory(slackId: string, id?: string): Promise<{ removed: number }>;
+  // Stores what the bot learned from one message, scrubbed and capped. Nothing is stored for a person who turned memory off.
+  rememberFacts(slackId: string, facts: readonly { text: string; sourceTs: string }[]): Promise<{ stored: number }>;
 
   // Channel tone notes and their opt-outs (W2.4).
   style(): Promise<StyleNotes>;

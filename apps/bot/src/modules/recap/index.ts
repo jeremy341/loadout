@@ -69,7 +69,7 @@ export function createRecapModule(options: RecapOptions): BotModule {
   return {
     name: "recap",
     register(app, ctx) {
-      if (ctx.config.recapChannelIds.length === 0) return;
+      if (ctx.config.recapChannelIds.length === 0 && !ctx.config.recapEverywhere) return;
       const env = createEnv(app, ctx, options);
       app.event("message", async ({ event }) => {
         handleEvent(env, ctx, event as unknown as MessageEvent);

@@ -18,7 +18,8 @@ export function fakeConfig(overrides: Partial<Config> = {}): Config {
   return {
     botName: "Hannes",
     slackBotToken: "xoxb-test",
-    slackSigningSecret: "secret",
+    slackAppToken: "xapp-test",
+    databaseUrl: "",
     siteBaseUrl: "https://site.test",
     serviceKey: "k".repeat(32),
     fakeSite: false,
@@ -34,6 +35,7 @@ export function fakeConfig(overrides: Partial<Config> = {}): Config {
     welcomeChannelId: "",
     logChannelId: "",
     recapChannelIds: [],
+    recapEverywhere: false,
     styleTrainingChannelId: "",
     communityFactsEnabled: false,
     memoryViewEnabled: false,
@@ -41,7 +43,12 @@ export function fakeConfig(overrides: Partial<Config> = {}): Config {
     calculatorsEnabled: false,
     trackAdvisorEnabled: false,
     summaryChannelIds: [],
+    summaryEverywhere: false,
     avatarChannelIds: [],
+    chatEnabled: false,
+    joinInPercent: 45,
+    joinInCooldownMinutes: 10,
+    memoryLearningEnabled: false,
     silencedChannelIds: [],
     reviewChannelId: "",
     inviteMainChannelId: "",
@@ -280,18 +287,22 @@ function serverFactFakes(rec: Recorder, site: () => FakeSite): ServerFactFakes {
 
 type OtherRouteFakes = Pick<
   SiteClient,
-  "memory" | "setMemoryConsent" | "forgetMemory" | "style" | "setStyle" | "clearStyle" | "styleOptOuts" | "setStyleOptOut" | "summary" | "putSummary" | "deleteSummaries"
+  "memory" | "setMemoryConsent" | "forgetMemory" | "rememberFacts" | "style" | "setStyle" | "clearStyle" | "styleOptOuts" | "setStyleOptOut" | "summary" | "putSummary" | "deleteSummaries"
 >;
 
-// Memory, tone notes and summaries have no caller yet: each method records its call and answers an empty state.
+// Memory, tone notes and summaries: each method records its call and answers an empty state. Tests replace one to give it data.
 function unusedRouteFakes(rec: Recorder): OtherRouteFakes {
   return {
     async memory(slackId) {
       rec("memory", [slackId]);
-      return { optedIn: false, facts: [] };
+      return { optedIn: true, facts: [] };
     },
     async setMemoryConsent(slackId, optedIn) {
       rec("setMemoryConsent", [slackId, optedIn]);
+    },
+    async rememberFacts(slackId, facts) {
+      rec("rememberFacts", [slackId, facts]);
+      return { stored: facts.length };
     },
     async forgetMemory(slackId, id) {
       rec("forgetMemory", [slackId, id]);

@@ -1,4 +1,5 @@
-// Private access to historical facts and deletion controls.
+// Private access to what the bot remembers about a person, and the controls over it: show, delete, off (which deletes everything)
+// and on, in a direct message. Learning itself happens in the chat module.
 import { isOwnMessage } from "../../contracts/identity";
 import { getSlackWeb } from "../../slack/app";
 import type { BotModule } from "../../types";
@@ -8,7 +9,7 @@ import { parseMemoryCommand, type MemoryCommand, type MemoryEvent } from "./comm
 import type { MemoryEnv } from "./env";
 import { sayTo } from "./env";
 import { VIEW_OFF } from "./replies";
-import { deleteAll, deleteOne, showOwn, turnOff } from "./self";
+import { deleteAll, deleteOne, showOwn, turnOff, turnOn } from "./self";
 
 // One handler per command word. The map is typed per command, so each handler gets exactly the fields its command carries.
 type Handlers = { [K in MemoryCommand["kind"]]: (env: MemoryEnv, e: MemoryEvent, cmd: Extract<MemoryCommand, { kind: K }>) => Promise<void> };
@@ -16,6 +17,7 @@ type Handlers = { [K in MemoryCommand["kind"]]: (env: MemoryEnv, e: MemoryEvent,
 const HANDLERS: Handlers = {
   show: (env, e) => showOwn(env, e),
   off: (env, e) => turnOff(env, e),
+  on: (env, e) => turnOn(env, e),
   delete_all: (env, e) => deleteAll(env, e),
   delete: (env, e, cmd) => deleteOne(env, e, cmd.id),
   lookup: (env, e, cmd: LookupCommand) => lookup(env, e, cmd),

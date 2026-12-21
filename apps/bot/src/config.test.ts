@@ -6,7 +6,8 @@ const LEAD = "U0000000LEAD";
 const WELCOME_CHANNEL = "C0000000WELCOME";
 const base = {
   SLACK_BOT_TOKEN: "xoxb-test-token",
-  SLACK_SIGNING_SECRET: "0123456789abcdef0123456789abcdef",
+  SLACK_APP_TOKEN: "xapp-1-test-token",
+  DATABASE_URL: "postgresql://bot:secret@db.example.test:5432/loadout",
   SITE_BASE_URL: "https://site.example.test/",
   SERVICE_KEY_SLACK_BOT: KEY,
 };
@@ -51,17 +52,47 @@ describe("loadConfig", () => {
   test("reports every missing required value on its own line", () => {
     const problems = problemsOf({});
     expect(problems).toContain("SLACK_BOT_TOKEN is required");
-    expect(problems).toContain("SLACK_SIGNING_SECRET is required");
-    // A placeholder or a short signing secret is refused at startup, not accepted and left to fail every Slack request.
-    expect(problemsOf({ ...base, SLACK_SIGNING_SECRET: "replace-with-signing-secret" })).toEqual([
-      "SLACK_SIGNING_SECRET must be the 32-character signing secret from the Slack app, not a placeholder",
-    ]);
-    expect(problemsOf({ ...base, SLACK_SIGNING_SECRET: "short" })).toEqual([
-      "SLACK_SIGNING_SECRET must be the 32-character signing secret from the Slack app, not a placeholder",
-    ]);
+    expect(problems).toContain("SLACK_APP_TOKEN is required");
     expect(problems).toContain("SITE_BASE_URL is required");
     expect(problems).toContain("SERVICE_KEY_SLACK_BOT is required");
-    expect(problems.length).toBe(4);
+    expect(problems).toContain("DATABASE_URL is required");
+    expect(problems.length).toBe(5);
+  });
+
+  test("Socket Mode needs the app-level token, and a signing secret is no longer read", () => {
+    expect(problemsOf({ ...base, SLACK_APP_TOKEN: "xapp-replace-me" })).toEqual([
+      "SLACK_APP_TOKEN must be the app-level token (xapp-...) with connections:write, not a placeholder",
+    ]);
+    expect(problemsOf({ ...base, SLACK_APP_TOKEN: "xoxb-not-an-app-token" })).toEqual([
+      "SLACK_APP_TOKEN must be the app-level token (xapp-...) with connections:write, not a placeholder",
+    ]);
+    expect(loadConfig({ ...base, SLACK_SIGNING_SECRET: "anything" }).slackAppToken).toBe("xapp-1-test-token");
+  });
+
+  test("the database must be a Postgres URL, except for the local in-memory site", () => {
+    expect(problemsOf({ ...base, DATABASE_URL: "mysql://db.example.test/loadout" })).toEqual(["DATABASE_URL must be a postgres:// or postgresql:// URL"]);
+    expect(problemsOf({ ...base, DATABASE_URL: "not a url" })).toEqual(["DATABASE_URL must be a postgres:// or postgresql:// URL"]);
+    expect(loadConfig({ ...base, DATABASE_URL: "", SITE_BASE_URL: "http://localhost:3000", BOT_FAKE_SITE: "1" }).databaseUrl).toBe("");
+  });
+
+  test("everything is on by default, and each switch can still turn its feature off", () => {
+    const config = loadConfig({ ...base });
+    expect(config.chatEnabled).toBe(true);
+    expect(config.memoryLearningEnabled).toBe(true);
+    expect(config.joinInPercent).toBe(45);
+    expect(config.joinInCooldownMinutes).toBe(10);
+    expect(config.docsAnswersEnabled).toBe(true);
+    expect(config.calculatorsEnabled).toBe(true);
+    expect(config.trackAdvisorEnabled).toBe(true);
+    expect(config.communityFactsEnabled).toBe(true);
+    expect(config.memoryViewEnabled).toBe(true);
+    const off = loadConfig({
+      ...base, CHAT_ENABLED: "false", MEMORY_LEARNING_ENABLED: "false", DOCS_ANSWERS_ENABLED: "false", CALCULATORS_ENABLED: "false",
+      TRACK_ADVISOR_ENABLED: "false", COMMUNITY_FACTS_ENABLED: "false", MEMORY_VIEW_ENABLED: "false", CHAT_JOIN_IN_PERCENT: "0",
+    });
+    expect([off.chatEnabled, off.memoryLearningEnabled, off.docsAnswersEnabled, off.calculatorsEnabled, off.trackAdvisorEnabled]).toEqual([false, false, false, false, false]);
+    expect([off.communityFactsEnabled, off.memoryViewEnabled, off.joinInPercent]).toEqual([false, false, 0]);
+    expect(problemsOf({ ...base, CHAT_JOIN_IN_PERCENT: "101" })).toEqual(["CHAT_JOIN_IN_PERCENT must be a whole number from 0 to 100"]);
   });
 
   test("the thrown message has one line per problem", () => {
@@ -70,7 +101,7 @@ describe("loadConfig", () => {
       throw new Error("expected failure");
     } catch (err) {
       expect(err).toBeInstanceOf(ConfigError);
-      expect((err as Error).message.split("\n").length).toBe(4);
+      expect((err as Error).message.split("\n").length).toBe(5);
     }
   });
 
@@ -122,14 +153,21 @@ describe("loadConfig", () => {
     expect(problemsOf({ ...base, BOT_FAKE_SITE: "maybe" })).toEqual(["BOT_FAKE_SITE must be true or false"]);
   });
 
-  test("community facts default off and can be enabled explicitly", () => {
-    expect(loadConfig(base).communityFactsEnabled).toBe(false);
-    expect(loadConfig({ ...base, COMMUNITY_FACTS_ENABLED: "on" }).communityFactsEnabled).toBe(true);
+  test("community facts default on and can be turned off", () => {
+    expect(loadConfig(base).communityFactsEnabled).toBe(true);
+    expect(loadConfig({ ...base, COMMUNITY_FACTS_ENABLED: "off" }).communityFactsEnabled).toBe(false);
   });
 
-  test("memory viewing defaults off and can be enabled explicitly", () => {
-    expect(loadConfig(base).memoryViewEnabled).toBe(false);
-    expect(loadConfig({ ...base, MEMORY_VIEW_ENABLED: "on" }).memoryViewEnabled).toBe(true);
+  test("memory viewing defaults on and can be turned off", () => {
+    expect(loadConfig(base).memoryViewEnabled).toBe(true);
+    expect(loadConfig({ ...base, MEMORY_VIEW_ENABLED: "off" }).memoryViewEnabled).toBe(false);
+  });
+
+  test("the welcome is on by default once its channel is set, and refused only when switched on without one", () => {
+    expect(loadConfig(base).welcomeEnabled).toBe(false);
+    expect(loadConfig({ ...base, WELCOME_CHANNEL_ID: WELCOME_CHANNEL }).welcomeEnabled).toBe(true);
+    expect(loadConfig({ ...base, WELCOME_CHANNEL_ID: WELCOME_CHANNEL, WELCOME_ENABLED: "false" }).welcomeEnabled).toBe(false);
+    expect(problemsOf({ ...base, WELCOME_ENABLED: "true" })).toEqual(["WELCOME_ENABLED=true needs WELCOME_CHANNEL_ID"]);
   });
 
   test("validates booleans and numbers", () => {
@@ -200,10 +238,10 @@ describe("redact", () => {
 });
 
 describe("restored features", () => {
-  test("Docs answers, calculators and the track advisor are off unless set", () => {
-    const off = loadConfig(base);
-    expect([off.docsAnswersEnabled, off.calculatorsEnabled, off.trackAdvisorEnabled]).toEqual([false, false, false]);
-    const on = loadConfig({ ...base, DOCS_ANSWERS_ENABLED: "true", CALCULATORS_ENABLED: "true", TRACK_ADVISOR_ENABLED: "true" });
+  test("Docs answers, calculators and the track advisor are on unless set off", () => {
+    const on = loadConfig(base);
     expect([on.docsAnswersEnabled, on.calculatorsEnabled, on.trackAdvisorEnabled]).toEqual([true, true, true]);
+    const off = loadConfig({ ...base, DOCS_ANSWERS_ENABLED: "false", CALCULATORS_ENABLED: "false", TRACK_ADVISOR_ENABLED: "false" });
+    expect([off.docsAnswersEnabled, off.calculatorsEnabled, off.trackAdvisorEnabled]).toEqual([false, false, false]);
   });
 });

@@ -31,7 +31,9 @@ export type SummaryCommand = { kind: "today" } | { kind: "yesterday" } | { kind:
 
 // The event fields the summary reads, and the config it needs.
 export type SummaryEvent = { channel: string; user?: string; text?: string; subtype?: string; bot_id?: string };
-export type SummaryConfig = { botName: string; helpChannelId: string; summaryChannelIds: readonly string[] } & SilenceSettings;
+// summaryEverywhere: with no channel listed and a model key set, "compact" and "yesterday" work in any channel the bot is in (help,
+// silenced and review channels aside). The stored daily run still covers only the listed channels.
+export type SummaryConfig = { botName: string; helpChannelId: string; summaryChannelIds: readonly string[]; summaryEverywhere?: boolean } & SilenceSettings;
 
 // The word and the text after it, or null when the message does not start with "<botname>:compact" or "<botname>:yesterday".
 export function summaryRest(text: RawText, botName: BotName): SummaryRequest | null {
@@ -40,7 +42,7 @@ export function summaryRest(text: RawText, botName: BotName): SummaryRequest | n
 
 // A silenced channel and the review channel get no name-triggered reply, so a summary request there is not one.
 const isSummaryChannel = (channel: ChannelId, config: SummaryConfig): boolean =>
-  channel !== config.helpChannelId && config.summaryChannelIds.includes(channel) && !isQuietChannel(channel, config);
+  channel !== config.helpChannelId && (config.summaryEverywhere === true || config.summaryChannelIds.includes(channel)) && !isQuietChannel(channel, config);
 
 // The request, when a person writes it in a listed channel (never the help channel). Null for anything else.
 export function summaryRequestOf(event: SummaryEvent, config: SummaryConfig): SummaryRequest | null {

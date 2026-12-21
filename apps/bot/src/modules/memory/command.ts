@@ -7,6 +7,7 @@ export const MEMORY_ID_MAX = 64;
 export type MemoryCommand =
   | { kind: "show" }
   | { kind: "off" }
+  | { kind: "on" }
   | { kind: "delete_all" }
   | { kind: "delete"; id: string | null }
   | { kind: "lookup"; target: string | null; reason: string }
@@ -19,6 +20,7 @@ const MENTION = /^<@([UW][A-Z0-9]{8,20})(?:\|[^>]*)?>$/;
 const FIXED = new Map<string, MemoryCommand>([
   ["show", { kind: "show" }],
   ["off", { kind: "off" }],
+  ["on", { kind: "on" }],
   ["delete all", { kind: "delete_all" }],
 ]);
 

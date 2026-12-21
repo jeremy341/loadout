@@ -132,8 +132,8 @@ async function storeAndPost(env: Env, event: MessageEvent, day: string, bullets:
   return postInThread(env, event, composeSummary(`Summary of ${day}`, bullets, STORED_NOTE));
 }
 
-// Only a bot admin may delete, and the platform checks its own admin list as well. Every refusal and failure is audited; a success is
-// audited by the platform. A person who is not an admin is told a channel summary is not theirs to delete.
+// Only a bot admin may delete, and the store checks the admin list again. Every refusal and failure is audited; a success is audited
+// in the same transaction as the delete. A person who is not an admin is told a channel summary is not theirs to delete.
 async function deleteSummaries(env: Env, event: MessageEvent, day: string | null): Promise<void> {
   const actor = event.user ?? "";
   if (!env.ctx.isAdmin(actor)) {
@@ -185,14 +185,14 @@ export function createSummaryModule(options: SummaryOptions): BotModule {
   return {
     name: "summary",
     register(app, ctx) {
-      if (ctx.config.summaryChannelIds.length === 0) return;
+      if (ctx.config.summaryChannelIds.length === 0 && !ctx.config.summaryEverywhere) return;
       const env = createEnv(app, ctx, options);
       app.event("message", async ({ event }) => {
         await onMessage(env, event as unknown as MessageEvent).catch(() => ctx.log.warn("summary.message_failed"));
       });
       // A silenced or review channel is left out of the daily run too: its stored summary could never be read back there, so no model call is spent on it.
       const channels = ctx.config.summaryChannelIds.filter((channel) => !isQuietChannel(channel, ctx.config));
-      if (options.scheduled !== false) createDailyJob(jobOptions(env, channels)).start();
+      if (options.scheduled !== false && channels.length > 0) createDailyJob(jobOptions(env, channels)).start();
     },
   };
 }

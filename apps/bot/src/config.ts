@@ -139,19 +139,36 @@ function isPlaceholderSecret(value: string): boolean {
   return tooShort || looksLikePlaceholder;
 }
 
-function readSlack(r: Reader): Pick<Config, "slackBotToken" | "slackSigningSecret"> {
-  // Slack's signing secret is 32 hex characters. A placeholder or a short value would make every Slack request fail verification
-  // in a confusing way, so the config refuses it at startup.
-  const signingSecret = r.required("SLACK_SIGNING_SECRET");
-  if (signingSecret && isPlaceholderSecret(signingSecret)) {
-    r.problems.push("SLACK_SIGNING_SECRET must be the 32-character signing secret from the Slack app, not a placeholder");
-  }
+function readSlack(r: Reader): Pick<Config, "slackBotToken" | "slackAppToken"> {
   // A bot token starts with xoxb-. The example file's value is a placeholder with that prefix, so it is refused by name.
   const botToken = r.required("SLACK_BOT_TOKEN");
   if (botToken && (!botToken.startsWith("xoxb-") || /^xoxb-replace/i.test(botToken))) {
     r.problems.push("SLACK_BOT_TOKEN must be the bot token (xoxb-...) from the Slack app, not a placeholder");
   }
-  return { slackBotToken: botToken, slackSigningSecret: signingSecret };
+  // Socket Mode: the bot opens an outbound connection to Slack with an app-level token (xapp-, scope connections:write), so it needs no
+  // public address and no signing secret. Events, interactivity and slash commands all arrive over that connection.
+  const appToken = r.required("SLACK_APP_TOKEN");
+  if (appToken && (!appToken.startsWith("xapp-") || /^xapp-replace/i.test(appToken))) {
+    r.problems.push("SLACK_APP_TOKEN must be the app-level token (xapp-...) with connections:write, not a placeholder");
+  }
+  return { slackBotToken: botToken, slackAppToken: appToken };
+}
+
+// The bot's own database connection. Only the in-memory site (local testing) runs without one.
+function readDatabase(r: Reader, fakeSite: boolean): Pick<Config, "databaseUrl"> {
+  const databaseUrl = r.get("DATABASE_URL");
+  if (fakeSite) return { databaseUrl };
+  if (!databaseUrl) {
+    r.problems.push("DATABASE_URL is required");
+    return { databaseUrl };
+  }
+  try {
+    const protocol = new URL(databaseUrl).protocol;
+    if (protocol !== "postgres:" && protocol !== "postgresql:") r.problems.push("DATABASE_URL must be a postgres:// or postgresql:// URL");
+  } catch {
+    r.problems.push("DATABASE_URL must be a postgres:// or postgresql:// URL");
+  }
+  return { databaseUrl };
 }
 
 function readNames(r: Reader): Pick<Config, "botName"> {
@@ -196,7 +213,7 @@ function readAi(r: Reader): AiConfig {
   };
 }
 
-type RecapConfig = Pick<Config, "recapChannelIds">;
+type RecapConfig = Pick<Config, "recapChannelIds" | "recapEverywhere">;
 
 // Channel recap (W2.5): off until a channel is listed. It needs the model key, and it is
 // never the help channel.
@@ -210,7 +227,8 @@ function readRecap(r: Reader, ai: AiConfig, helpChannelId: string): RecapConfig 
   for (const [refused, problem] of refusals) {
     if (refused) r.problems.push(problem);
   }
-  return { recapChannelIds };
+  // With none listed, a recap works in any channel the bot is in, once the model key is set (as Pixl's bot's does).
+  return { recapChannelIds, recapEverywhere: !listed && ai.anthropicApiKey !== "" };
 }
 
 type StyleConfig = Pick<Config, "styleTrainingChannelId">;
@@ -230,7 +248,7 @@ function readStyle(r: Reader, ai: AiConfig, helpChannelId: string): StyleConfig 
   return { styleTrainingChannelId };
 }
 
-type SummaryConfig = Pick<Config, "summaryChannelIds">;
+type SummaryConfig = Pick<Config, "summaryChannelIds" | "summaryEverywhere">;
 
 // Daily channel summary (W2.6): off until a channel is listed. It needs the model key, as recap does, and it is
 // never the help channel.
@@ -244,21 +262,39 @@ function readSummary(r: Reader, ai: AiConfig, helpChannelId: string): SummaryCon
   for (const [refused, problem] of refusals) {
     if (refused) r.problems.push(problem);
   }
-  return { summaryChannelIds };
+  // With none listed, "compact" and "yesterday" work in any channel the bot is in, once the model key is set. The stored daily run
+  // still needs a listed channel.
+  return { summaryChannelIds, summaryEverywhere: !listed && ai.anthropicApiKey !== "" };
 }
 
 type FeatureConfig = Pick<Config, "deleteReactionEmoji" | "welcomeEnabled" | "welcomeChannelId" | "logChannelId">;
 
-// The staff features: delete a bot message by reaction, the welcome direct message and the ship log. Each is off until its setting is given.
+// The staff features: delete a bot message by reaction, the welcome direct message and the ship log. The welcome is on by default and
+// runs once WELCOME_CHANNEL_ID names its channel; WELCOME_ENABLED=true written out without a channel is a mistake and is refused.
 function readFeatures(r: Reader): FeatureConfig {
   const deleteReactionEmoji = r.get("DELETE_REACTION_EMOJI");
   if (deleteReactionEmoji && !EMOJI_NAME.test(deleteReactionEmoji)) {
     r.problems.push("DELETE_REACTION_EMOJI must be a Slack emoji name (lower case, no colons)");
   }
-  const welcomeEnabled = r.bool("WELCOME_ENABLED", false);
+  const welcomeEnabled = r.bool("WELCOME_ENABLED", true);
   const welcomeChannelId = r.optionalChannel("WELCOME_CHANNEL_ID");
-  if (welcomeEnabled && !welcomeChannelId) r.problems.push("WELCOME_ENABLED=true needs WELCOME_CHANNEL_ID");
-  return { deleteReactionEmoji, welcomeEnabled, welcomeChannelId, logChannelId: r.optionalChannel("LOG_CHANNEL_ID") };
+  const switchedOn = TRUE_WORDS.includes(r.get("WELCOME_ENABLED").toLowerCase());
+  if (switchedOn && !welcomeChannelId) r.problems.push("WELCOME_ENABLED=true needs WELCOME_CHANNEL_ID");
+  return { deleteReactionEmoji, welcomeEnabled: welcomeEnabled && welcomeChannelId !== "", welcomeChannelId, logChannelId: r.optionalChannel("LOG_CHANNEL_ID") };
+}
+
+type ChatConfig = Pick<Config, "chatEnabled" | "joinInPercent" | "joinInCooldownMinutes" | "memoryLearningEnabled">;
+
+// Conversation (the Pixorpheus parity change): the bot answers when it is named or @-mentioned in a channel it is in, answers direct
+// messages, and now and then joins a conversation uninvited. It learns harmless facts about the people it talks with. All on by default.
+// Each needs the model key to do anything; without it the bot stays quiet.
+function readChat(r: Reader): ChatConfig {
+  return {
+    chatEnabled: r.bool("CHAT_ENABLED", true),
+    joinInPercent: r.integer("CHAT_JOIN_IN_PERCENT", 45, 0, 100),
+    joinInCooldownMinutes: r.integer("CHAT_JOIN_IN_COOLDOWN_MINUTES", 10, 1, 1440),
+    memoryLearningEnabled: r.bool("MEMORY_LEARNING_ENABLED", true),
+  };
 }
 
 type AvatarConfig = Pick<Config, "avatarChannelIds">;
@@ -308,10 +344,12 @@ export function loadConfig(env: Env): AppConfig {
     styleTrainingChannelId: style.styleTrainingChannelId,
     avatarChannelIds: avatar.avatarChannelIds,
   });
+  const site = readSite(r);
   const config: AppConfig = {
     ...readNames(r),
     ...readSlack(r),
-    ...readSite(r),
+    ...site,
+    ...readDatabase(r, site.fakeSite),
     ...channels,
     ...ai,
     ...readRecap(r, ai, channels.helpChannelId),
@@ -320,11 +358,13 @@ export function loadConfig(env: Env): AppConfig {
     ...avatar,
     ...silence,
     ...readFeatures(r),
-    communityFactsEnabled: r.bool("COMMUNITY_FACTS_ENABLED", false),
-    memoryViewEnabled: r.bool("MEMORY_VIEW_ENABLED", false),
-    docsAnswersEnabled: r.bool("DOCS_ANSWERS_ENABLED", false),
-    calculatorsEnabled: r.bool("CALCULATORS_ENABLED", false),
-    trackAdvisorEnabled: r.bool("TRACK_ADVISOR_ENABLED", false),
+    ...readChat(r),
+    // Everything is on by default, as in Pixl's bot. Each switch still turns its feature off when set to false.
+    communityFactsEnabled: r.bool("COMMUNITY_FACTS_ENABLED", true),
+    memoryViewEnabled: r.bool("MEMORY_VIEW_ENABLED", true),
+    docsAnswersEnabled: r.bool("DOCS_ANSWERS_ENABLED", true),
+    calculatorsEnabled: r.bool("CALCULATORS_ENABLED", true),
+    trackAdvisorEnabled: r.bool("TRACK_ADVISOR_ENABLED", true),
     port: r.integer("PORT", 3000, 1, 65535),
     logLevel: readLogLevel(r),
     emoji: readEmoji(r),

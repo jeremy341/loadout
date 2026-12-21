@@ -3,8 +3,10 @@ import { escapeText, joinSafe, mention, mrkdwn, userText, type SafeText } from "
 import { MEMORY_ID_MAX, MEMORY_REASON_MAX, MEMORY_TEXT_MAX } from "./command";
 
 
-export const OFF_SAVED = escapeText("Memory is off for you. I deleted the stored facts about you.");
-export const OFF_UNSAVED = escapeText("I could not save the change on the platform, so nothing was deleted yet. Send memory off again to retry.");
+export const OFF_SAVED = escapeText("Memory is off for you. I deleted the stored facts about you and will not learn new ones. Send memory on to undo it.");
+export const OFF_UNSAVED = escapeText("I could not save the change, so nothing was deleted yet. Send memory off again to retry.");
+export const ON_SAVED = escapeText("Memory is on for you. I may remember harmless things you tell me, like what you are building. Send memory off to stop and delete them.");
+export const ON_UNSAVED = escapeText("I could not save the change, so memory is still off. Send memory on again to retry.");
 export const VIEW_OFF = escapeText("Memory viewing is switched off.");
 export const SHOW_FAILED = escapeText("I could not read your memory just now. Nothing was changed. Try again in a moment.");
 export const UNCHECKED = escapeText("I could not check the stored facts against the name list just now, so I am not showing them. Try again in a moment.");

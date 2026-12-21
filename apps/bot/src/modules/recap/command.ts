@@ -27,7 +27,9 @@ export type RecapWindowParse = { ok: true; window: RecapWindow } | { ok: false }
 export type RecapRequest = { channel: string; user: string; ts: string; threadTs?: string; window: RecapWindow };
 
 export type RecapEvent = { channel: string; user?: string; text?: string; subtype?: string; bot_id?: string };
-export type RecapConfig = { botName: string; helpChannelId: string; recapChannelIds: readonly string[] } & SilenceSettings;
+// recapEverywhere: with no channel listed and a model key set, a recap works in any channel the bot is in (help, silenced and review
+// channels aside), as Pixl's bot's does.
+export type RecapConfig = { botName: string; helpChannelId: string; recapChannelIds: readonly string[]; recapEverywhere?: boolean } & SilenceSettings;
 
 // The text after "<botname>:recap", or null when the message is not a recap request. The name is matched whole.
 export function recapRest(text: RawText, botName: BotName): RawText | null {
@@ -36,7 +38,7 @@ export function recapRest(text: RawText, botName: BotName): RawText | null {
 
 // A silenced channel and the review channel get no name-triggered reply, so a recap request there is not one.
 const isRecapChannel = (channel: ChannelId, config: RecapConfig): boolean =>
-  channel !== config.helpChannelId && config.recapChannelIds.includes(channel) && !isQuietChannel(channel, config);
+  channel !== config.helpChannelId && (config.recapEverywhere === true || config.recapChannelIds.includes(channel)) && !isQuietChannel(channel, config);
 const isPersonMessage = (event: RecapEvent): boolean => Boolean(event.user) && !event.subtype && !event.bot_id;
 
 // A recap request is a person's message in a listed channel (never the help channel) that starts with the bot's name and recap.

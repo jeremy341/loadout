@@ -52,7 +52,8 @@ export type FakeSite = SiteClient & {
     audit: AuditEntry[];
     facts: ServerFact[];
     memory: Map<string, MemoryFact[]>;
-    memoryOptIns: Set<string>;
+    // People who turned memory off. Everyone else is learned about.
+    memoryOptOuts: Set<string>;
     style: StyleNotes;
     styleOptOuts: Set<string>;
     summaries: Map<string, FakeSummary>;
@@ -327,9 +328,9 @@ function factFakes(store: Store): Pick<SiteClient, "listServerFacts" | "addServe
   };
 }
 
-type MemoryFakes = Pick<SiteClient, "memory" | "setMemoryConsent" | "forgetMemory">;
+type MemoryFakes = Pick<SiteClient, "memory" | "setMemoryConsent" | "forgetMemory" | "rememberFacts">;
 
-// Facts are kept only for a person who is opted in; opting out removes them, and the oldest is dropped past 100.
+// Learning is on unless the person turned it off; turning it off removes their facts, and the oldest is dropped past 100.
 function memoryFakes(store: Store): MemoryFakes {
   const { state, enter, nowIso, nextId } = store;
   return {
@@ -337,12 +338,16 @@ function memoryFakes(store: Store): MemoryFakes {
       enter("memory");
       if (viewerSlackId !== slackId && !reason) throw invalid();
       const facts = state.memory.get(slackId) ?? [];
-      return { optedIn: state.memoryOptIns.has(slackId), facts: facts.map((f) => ({ ...f })) };
+      return { optedIn: !state.memoryOptOuts.has(slackId), facts: facts.map((f) => ({ ...f })) };
     },
 
-    async setMemoryConsent(slackId) {
+    async setMemoryConsent(slackId, optedIn) {
       enter("setMemoryConsent");
-      state.memoryOptIns.delete(slackId);
+      if (optedIn) {
+        state.memoryOptOuts.delete(slackId);
+        return;
+      }
+      state.memoryOptOuts.add(slackId);
       state.memory.delete(slackId);
     },
 
@@ -352,6 +357,22 @@ function memoryFakes(store: Store): MemoryFakes {
       const left = id === undefined ? [] : kept.filter((f) => f.id !== id);
       state.memory.set(slackId, left);
       return { removed: kept.length - left.length };
+    },
+
+    async rememberFacts(slackId, facts) {
+      enter("rememberFacts");
+      if (state.memoryOptOuts.has(slackId)) return { stored: 0 };
+      const kept = state.memory.get(slackId) ?? [];
+      const at = nowIso();
+      for (const fact of facts) {
+        const text = fact.text.trim().slice(0, 300);
+        if (text === "") continue;
+        const same = kept.find((f) => f.text.toLowerCase() === text.toLowerCase());
+        if (same) same.updatedAt = at;
+        else kept.push({ id: nextId("mf"), text, sourceTs: fact.sourceTs, createdAt: at, updatedAt: at });
+      }
+      state.memory.set(slackId, kept.slice(-100));
+      return { stored: facts.filter((f) => f.text.trim() !== "").length };
     },
   };
 }
@@ -442,7 +463,7 @@ function emptyState(helpers: readonly string[]): FakeSite["state"] {
     audit: [],
     facts: [],
     memory: new Map(),
-    memoryOptIns: new Set(),
+    memoryOptOuts: new Set(),
     style: { notes: null, updatedAt: null },
     styleOptOuts: new Set(),
     summaries: new Map(),

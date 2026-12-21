@@ -339,3 +339,9 @@ Under the [owner decision](DECISIONS.md#slack-bot-three-features-restored--7-dec
 A first run flagged the whitespace normalization in `modules/docs/text.ts` and the site's `bot/qa.ts`, the same lines the second-stage screen listed. Both functions were rewritten to collect runs of letters and digits, and gave the same output as before on 600,000 generated inputs. The run above is after that change. Later readability changes to `modules/docs/grounding.ts` and `text.ts` were screened again and added no qualifying lines; the figures here describe the tree before them.
 
 The limits stated for the second-stage screen apply here too: it cannot establish authorship, rule out derivation or decide licensing, and this was not a strict clean-room rebuild.
+
+## Slack bot Pixorpheus parity, 2026-12-21
+
+Under the [request recorded in DECISIONS.md](DECISIONS.md#slack-bot-pixorpheus-parity--requested-21-december-2026), the bot was changed to work the way Pixl's bot does: Socket Mode, its own tables in the shared database, conversation with joining in and learning, and every feature on by default. `apps/pixorpheus` is AGPL-3.0 and excluded, so the change was built from the behaviour its README describes (Pixl commit `16faa46ba6afb9c08aff632b1b054ec823dee67a`), and no Pixorpheus source file was opened. The prompts, rules and thresholds are LOADOUT's own; the 45% join-in rate, the 1.5 and 8 second pauses and the 100-fact cap are numbers the README states. The database rules repeat the site's own LOADOUT code in `apps/landing/lib/platform/bot/`.
+
+**Screen.** A line comparison of the 46 changed and new TypeScript files (6,314 lines) against the 87 source files of `apps/pixorpheus/src` at that commit found two runs of four identical lines, both the generic `} catch { return …; } }` ending of a function (one of them already on `main` in `config.ts`). As with the earlier screens, this cannot establish authorship or decide licensing.

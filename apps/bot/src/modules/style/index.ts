@@ -52,7 +52,7 @@ const STARTED = "Style training is on. It collects new messages in the training 
 const CLEARED = " The style notes are cleared.";
 const CLEAR_FAILED = " I could not clear the style notes just now. Try again in a moment.";
 const OPT_OUT_SAVED = "Your messages will no longer be used for style notes. The current notes are replaced at the next run, not straight away. They hold no names or quotes.";
-const OPT_OUT_UNSAVED = "I could not save that on the platform just now. Your messages stay out of style notes until the next restart, so try again to make it permanent.";
+const OPT_OUT_UNSAVED = "I could not save that just now. Your messages stay out of style notes until the next restart, so try again to make it permanent.";
 const OPT_IN_SAVED = "Your messages can be used for style notes again.";
 const OPT_IN_UNSAVED = "I could not save that just now, so your messages stay out of style notes. Try again in a moment.";
 

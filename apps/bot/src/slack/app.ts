@@ -1,7 +1,8 @@
 // Bolt app and the shared Slack helper.
 // API:
-//   createSlackApp(config, { log, customRoutes? }) -> App (HTTP receiver on /slack/events, no Socket Mode;
-//     drops repeated event ids; logs handler errors as one line).
+//   createSlackApp(config, { log }) -> App over Socket Mode: Bolt opens an outbound WebSocket to Slack with the app-level token, so
+//     events, interactivity and slash commands need no public address or request URL. Drops repeated event ids; logs handler errors
+//     as one line.
 //   getSlackWeb(client, log) -> SlackWeb, one shared instance per client so every module shares the limiter.
 //     Every call goes through a 1 message per second limiter per channel and retries rate limits up to 3 times.
 //     Failures come back as { ok: false, code, final } (see pure.ts), never as thrown errors.
@@ -15,8 +16,6 @@ type PostArgs = Parameters<SlackClient["chat"]["postMessage"]>[0];
 // Blocks exist only on the union member of postMessage args that declares them, hence the Extract.
 export type SlackBlock = NonNullable<Extract<PostArgs, { blocks: unknown }>["blocks"]>[number];
 export type SlackModal = Parameters<SlackClient["views"]["open"]>[0]["view"];
-export type CustomRoute = NonNullable<NonNullable<ConstructorParameters<typeof App>[0]>["customRoutes"]>[number];
-type CustomRoutes = CustomRoute[];
 
 export type Result<T> = { ok: true; value: T } | Failure;
 
@@ -278,19 +277,18 @@ export function getSlackWeb(client: SlackClient, log: Logger): SlackWeb {
 export const SLACK_CLIENT_OPTIONS = { timeout: 10_000, retryConfig: { retries: 0 }, rejectRateLimitedCalls: true } as const;
 
 // The options the Bolt app is built with. Separate so a test can check them without constructing an app, which calls Slack.
-export function slackAppOptions(config: Config, opts: { customRoutes?: CustomRoutes } = {}): AppOptions {
+export function slackAppOptions(config: Config): AppOptions {
   return {
     clientOptions: { ...SLACK_CLIENT_OPTIONS, retryConfig: { ...SLACK_CLIENT_OPTIONS.retryConfig } },
     token: config.slackBotToken,
-    signingSecret: config.slackSigningSecret,
-    endpoints: "/slack/events",
-    customRoutes: opts.customRoutes,
+    appToken: config.slackAppToken,
+    socketMode: true,
     logLevel: LogLevel.ERROR,
   };
 }
 
-export function createSlackApp(config: Config, opts: { log: Logger; customRoutes?: CustomRoutes }): App {
-  const app = new App(slackAppOptions(config, opts));
+export function createSlackApp(config: Config, opts: { log: Logger }): App {
+  const app = new App(slackAppOptions(config));
 
   // Slack retries an event it thinks was lost; the retry keeps the same event_id, so one copy is enough.
   const seen = createSeenSet(1000);

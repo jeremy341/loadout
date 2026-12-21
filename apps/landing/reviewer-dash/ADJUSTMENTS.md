@@ -429,3 +429,24 @@ Brief: `.ulpi/design/pixl-style-journals.md`. Owner decision: journals are secon
 - Real ships: the verdict form's "Hours to credit" is now read (it was ignored). It is one total for the ship, at most the claim, and the claim is the time approved before plus this cycle's entries, an untouched entry in full and a cut one at what the reviewer kept (`lib/platform/review-actions.ts` `creditedMinutesOf`, `lib/platform/review-rules.ts` `creditedTotal`). A per-entry decision in the Journals tab is only needed to lower one entry; the verdict no longer asks every entry for a decision. On the final approval every entry of the cycle becomes approved.
 - Sample ships already followed Pixl here (the form's hours and `store.journalApprovals`), so their path is unchanged.
 - Words: the "Journals are due every 8 hours" lines in `ReviewForm.tsx` and `guidelinesContent.tsx` now say journals are optional and an untouched entry counts in full. `JOURNAL_HOURS` and `journalsExpected` were removed from `lib/platform/review.ts`.
+
+## Staff MCP (21 Dec 2026)
+
+Brief: `.ulpi/design/reviewer-mcp.md`. Owner decision: port Pixl's staff MCP server (`lib/mcp/`, `app/api/mcp/route.ts`, `app/mcp/`, migration `0249_mcp_tokens.sql`) as it is, changing only what LOADOUT's roles and data need. The rules and the tool list are in `reviewer-dash/lib/mcp/README.md`. The copy script does not copy these files; they are hand-ported and listed in `ADJUSTED.txt`.
+
+| File | Change from Pixl | Why |
+| --- | --- | --- |
+| `lib/mcp/tokens.ts`, `tokens.test.ts` | Prefix `ldm_`; a token belongs to a Person id. | LOADOUT's people are Person rows, not Slack ids; `ldk_` is the builder API key. |
+| `lib/mcp/confirm.ts`, `confirm.test.ts` | The binding names the actor and builder Person ids; the key is `LOADOUT_MCP_CONFIRM_SECRET`. | LOADOUT has no session-signing secret (sessions are random tokens in the database). |
+| `lib/mcp/auth.ts`, `auth.test.ts` | `accessFor` takes the Person id. | Same reason. |
+| `lib/mcp/tokenStore.ts` | Prisma and a serializable transaction where Pixl uses SQL and an advisory lock. | LOADOUT's data access is Prisma. |
+| `lib/mcp/safe.ts`, `safe.test.ts` | Only the text and number guards, plus `safeHttp`. | Pixl's SQL readers are replaced by `sources.ts`. |
+| `lib/mcp/sources.ts` (new) | The data behind the tools: the functions the reviewer pages call, and `accessForPerson`. | A tool answers from what the dashboard shows, sample rows in development included, and says so. |
+| `lib/mcp/tools.ts`, `tools.test.ts`, `e2e.test.ts` | Tools read `McpSources` instead of running SQL; `pixl_*` became `loadout_*`; `ban_player` became `ban_propose` (a different owner confirms on Bans, as the dashboard's own rule); review tools need the guidelines acknowledged; `loadout_stats` is owner-only like the Overview; tools with no LOADOUT data are not ported. Applied confirm tokens are rows of `McpConfirmUse` (Pixl stamps them into `mod_actions`). | LOADOUT's moderation rule, its pages' role gates, and its schema. |
+| `app/api/mcp/route.ts` | Answers on the review host only; audits with the Person id. | Every reviewer API answers only there (`lib/reviewer/host.ts`). |
+| `app/(reviewer)/reviewer/mcp/` | Pixl's page, actions and client component; owners see other people's tokens by display name; no-database notice. | Person ids are opaque to read. |
+| `prisma/schema.prisma`, migration `20261221120000_reviewer_mcp_tokens` | `McpToken` and `McpConfirmUse`. | Pixl's `mcp_tokens` table, in Prisma's naming. |
+
+Other files changed outside the copy: `app/_ui/nav.ts` (owner Account group), `app/_ui/dataScope.ts` (`/mcp` notice), the Settings page (one line to MCP access), `lib/reviewer/route-matrix.ts` and its test (`/mcp` page, `/api/mcp` as a token route), `lib/platform/public-routes.ts` (`/api/mcp` is a bearer-key route), `lib/platform/privacy-data.ts` and `privacy-erasure.ts` (an erasure request revokes MCP tokens, completion deletes them), and `docs/development/erasure-inventory.md`.
+
+Packages added to `apps/landing`: `@modelcontextprotocol/server` (Apache-2.0) and `zod` (MIT), the two Pixl's MCP uses.

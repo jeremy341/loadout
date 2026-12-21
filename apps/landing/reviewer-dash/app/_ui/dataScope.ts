@@ -39,6 +39,7 @@ const SCOPES: readonly (readonly [RegExp, DataScope | null])[] = [
   [/^\/fulfil{1,2}ment(\/|$)/, { ...SAVED, text: "Orders, claims and fulfiller changes are saved to the database. Every change is recorded in the audit history." }],
   [/^\/fulfillers(\/|$)/, { ...SAVED, text: "Fulfiller changes are saved to the database. Every change is recorded in the audit history." }],
   [/^\/notify(\/|$)/, null],
+  [/^\/mcp(\/|$)/, { ...SAVED, text: "Tokens are saved to the database. Only a hash of each token is kept, and every MCP call is recorded in the audit history." }],
   // The stats page only reads and labels any fixture figures itself.
   [/^\/stats(\/|$)/, null],
   // Team and roles, Reviewers and a reviewer's page carry the team notice beside their own edit controls (TeamDataNote), so the layout adds none.

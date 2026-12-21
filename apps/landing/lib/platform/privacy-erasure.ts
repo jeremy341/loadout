@@ -132,6 +132,7 @@ async function deletePersonalRows(tx: Tx, personId: string): Promise<void> {
   await tx.roleGrant.deleteMany({ where: { personId } });
   await tx.session.deleteMany({ where: { personId } });
   await tx.apiKey.deleteMany({ where: { personId } });
+  await tx.mcpToken.deleteMany({ where: { personId } });
   await tx.hackatimeLink.deleteMany({ where: { personId } });
   await tx.hackatimeOAuthAttempt.deleteMany({ where: { personId } });
   await tx.hackatimeProject.deleteMany({ where: { personId } });

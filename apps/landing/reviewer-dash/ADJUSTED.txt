@@ -274,3 +274,24 @@ reviewer-dash/components/charts/static-chart-preview-context.tsx
 reviewer-dash/components/charts/band-config.ts
 reviewer-dash/components/charts/projection-config.ts
 reviewer-dash/components/charts/reference-area-config.ts
+
+# Staff MCP, hand-ported from Pixl's lib/mcp, app/api/mcp and app/mcp (21 Dec 2026; reviewer-dash/lib/mcp/README.md).
+reviewer-dash/lib/mcp/README.md
+reviewer-dash/lib/mcp/auth.ts
+reviewer-dash/lib/mcp/auth.test.ts
+reviewer-dash/lib/mcp/confirm.ts
+reviewer-dash/lib/mcp/confirm.test.ts
+reviewer-dash/lib/mcp/e2e.test.ts
+reviewer-dash/lib/mcp/safe.ts
+reviewer-dash/lib/mcp/safe.test.ts
+reviewer-dash/lib/mcp/sources.ts
+reviewer-dash/lib/mcp/testAccess.ts
+reviewer-dash/lib/mcp/tokens.ts
+reviewer-dash/lib/mcp/tokens.test.ts
+reviewer-dash/lib/mcp/tokenStore.ts
+reviewer-dash/lib/mcp/tools.ts
+reviewer-dash/lib/mcp/tools.test.ts
+app/api/mcp/route.ts
+app/(reviewer)/reviewer/mcp/page.tsx
+app/(reviewer)/reviewer/mcp/actions.ts
+app/(reviewer)/reviewer/mcp/McpTokens.tsx

@@ -1,6 +1,6 @@
 import { requirePage } from "@/reviewer-dash/lib/guard";
 import { getStaffSettings, staffSettingsKept } from "@/reviewer-dash/lib/db";
-import { PageHeader } from "@/reviewer-dash/app/_ui/ui";
+import { Muted, PageHeader, TextLink } from "@/reviewer-dash/app/_ui/ui";
 import { listFlagRows } from "./flag-rows";
 import SettingsClient from "./SettingsClient";
 
@@ -19,6 +19,9 @@ export default async function SettingsPage() {
   return (
     <div className="mx-auto max-w-5xl">
       <PageHeader title="Settings" description={kept ? "Your display and review preferences. They are kept for your handle until the server restarts." : "Your display and review preferences. They are not stored yet, so they apply until you reload the page."} />
+      <Muted className="mb-4 block">
+        To use the reviewer site from Claude Code or another MCP client, make a token on <TextLink href="/mcp">MCP access</TextLink>.
+      </Muted>
       <SettingsClient initial={settings} account={{ name: access.session.name, slackId: access.session.slackId }} canEditReviewMacros={access.isReviewer || access.isOwner} flags={flags} kept={kept} />
     </div>
   );

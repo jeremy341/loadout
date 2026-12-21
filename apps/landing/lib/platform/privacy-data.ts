@@ -420,6 +420,8 @@ export async function requestErasure(personId: string, now: Date = new Date()): 
     await tx.erasureRequest.create({ data: { personId, status: "requested", requestedAt: now, scheduledFor } });
     // Keys stop working as soon as the request is made, not when the deletion runs.
     const revoked = await tx.apiKey.updateMany({ where: { personId, revokedAt: null }, data: { revokedAt: now } });
+    // Staff MCP tokens too (reviewer-dash/lib/mcp); they hold no power of their own, but stop them now as well.
+    await tx.mcpToken.updateMany({ where: { personId, revokedAt: null }, data: { revokedAt: now, revokedById: personId } });
     await recordAudit(tx, {
       actorId: personId,
       action: "person.erasure_requested",

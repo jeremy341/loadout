@@ -67,9 +67,11 @@ export const SESSION_ROUTES: readonly RouteRule[] = Object.freeze([
   { method: "*", pattern: "/api/tickets/:ts/resolve" },
 ] as const);
 
-// Needs a user API key sent as a bearer token (the /api/v1/* wildcard covers every v1 route). Read only: GET only.
+// Needs a bearer key. /api/v1/*: a user API key, read only (GET only). /api/mcp: a personal staff MCP token (reviewer-dash/lib/mcp),
+// answered on the review host only; the handler re-reads the token owner's roles on every call.
 export const API_KEY_ROUTES: readonly RouteRule[] = Object.freeze([
   { method: "GET", pattern: "/api/v1/*" },
+  { method: "*", pattern: "/api/mcp" },
 ] as const);
 
 // Needs a service key (`x-loadout-service-key`, lib/platform/service-keys.ts). The Slack bot's routes (app/api/internal/bot) take

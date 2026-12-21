@@ -56,6 +56,8 @@ export const ROUTES: readonly RouteEntry[] = [
   // The Overview is the owner's. Everyone else is sent on: a reviewer to their stats, the rest to their own landing page.
   page("/", "page.tsx", "staff", "owner", { inPage: "redirects every non-owner to /review/stats (reviewer) or their landing page" }),
   page("/settings", "settings/page.tsx", "staff"),
+  // Every role makes its own MCP tokens here (Pixl's /mcp page); a token can never do more than its owner's role.
+  page("/mcp", "mcp/page.tsx", "staff"),
   // Superadmin bootstrap: reviewer-reachable (the reviewer layout already 404s anyone with no staff role),
   // and the page itself is a 404 while LOADOUT_SUPERADMIN_BOOTSTRAP_SECRET is unset (lib/platform bootstrap).
   page("/superadmin", "superadmin/page.tsx", "reviewer"),

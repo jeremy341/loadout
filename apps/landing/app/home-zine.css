@@ -471,10 +471,14 @@ html[data-motion-paused="true"] .home .zdocs-btn::after { transition: none; }
 
 /* ===== Phones (700px and narrower): shorter, easier to tap ===== */
 @media (max-width: 700px) {
-  /* The two hero buttons are the same full-width size, one above the other. */
-  .home .zhero-actions { flex-direction: column; gap: 12px; }
-  .home .zhero-actions .btn, .home .zhero-actions .hero-btn { width: 100%; max-width: none; min-width: 0; flex: none; min-height: 56px; }
-  .home .zdocs-btn.zsheet { padding-block: 9px 10px; }
+  /* Phone hero (21 Dec 2026): the two buttons share one row, so the ball of prizes and its caption reach the first screen.
+     They stack again when the row is too narrow for both (320px, large reading sizes). */
+  .home .zhero-actions { flex-wrap: wrap; gap: 10px; margin-top: 24px; }
+  .home .zhero-actions .btn, .home .zhero-actions .hero-btn { flex: 1 1 140px; width: auto; max-width: none; min-width: 0; min-height: 56px; padding-inline: 10px; font-size: 13px; text-align: center; }
+  .home .zdocs-btn.zsheet { padding: 9px 10px 10px; }
+  .home .zdocs-line { font-size: calc(12px * var(--reading-scale, 1)); }
+  /* The ball's stickers are a little smaller on phones so they overlap less (its height is set with the hero below). */
+  .home .zorbit-list li { width: 28%; }
   /* Track cards: the corner icon no longer sits on the first line of text. */
   .home .ztrack { padding-top: 34px; }
   .home .ztrack .ztrack-ic { top: 14px; right: 16px; width: 44px; height: 44px; }
@@ -489,7 +493,7 @@ html[data-motion-paused="true"] .home .zdocs-btn::after { transition: none; }
   .home .zhero { min-height: 0; align-content: start; padding-top: 100px; padding-bottom: 24px; row-gap: 4px; }
   .home .zhero-actions { margin-top: 24px; }
   .home .zhero-term { margin-top: 16px; font-size: calc(12.5px * var(--reading-scale, 1)); }
-  .home .zorbit { width: 100%; height: 320px; aspect-ratio: auto; margin-top: -24px; }
+  .home .zorbit { width: 100%; height: 300px; aspect-ratio: auto; margin-top: -24px; }
 }
 
 /* ===== Depth markers: faded sides and a pixel face ===== */

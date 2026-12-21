@@ -16,6 +16,8 @@
 
 **Owner request, 21 Dec 2026, levels copy:** each milestone card's stub reads "Earn a ticket", because "+10% ticket" on all six read as each level adding another 10%. The Levels lead and the How it works "Level up" step say a higher level makes prizes in that track cheaper, since the discount comes only from the item's track while Ore spends anywhere. The Tracks note says a project's approved hours level up its track, instead of naming Track XP, which nothing else on the homepage explains. Copy only: no layout, motion or asset change.
 
+**Owner request, 21 Dec 2026, phone hero (700px and narrower):** the two hero buttons share one row (13px capitals, 56px tall) instead of stacking at full width, and stack again when the row is too narrow for both, as at 320px or large reading sizes. That lifts the ball of prizes about 70px, so it and its caption reach the first screen on most phones. The ball is 300px tall instead of 320px and its stickers are 28% of it instead of 32%, so they overlap less. Wider screens are unchanged.
+
 ## Audience and job
 
 A 13 to 18 year old who has never heard of LOADOUT, usually arriving from a Slack post on a phone. In ten seconds they should be able to say what LOADOUT is (build technical projects in one of four tracks), what they get (Ore for gear, cheaper gear the more they build in a track) and what to do (RSVP or read the Docs).

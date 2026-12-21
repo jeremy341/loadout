@@ -1,3 +1,4 @@
+import type { FieldAnswer } from "@/lib/platform/review-fields";
 import { turnedNineteenSinceShipping as turnedNineteen } from "../../lib/platform/review-rules";
 
 // Pixl's row types, copied verbatim from references/pixl/apps/internal-dashboard/lib/db.ts. The reviewer site keeps Pixl's shapes (snake_case,
@@ -335,6 +336,8 @@ export interface ReviewAuditRow {
   created_at: string;
   player_name: string;
   project_name: string;
+  /** The owners' review questions answered on this verdict, each with its label as it read then. Real ships only. */
+  field_answers?: FieldAnswer[];
 }
 
 // player_name is the builder's legal name only with opts.realNames (owners and
@@ -403,6 +406,8 @@ export interface JournalRow {
   edited_at: string | null;
   lapse_url?: string | null;
   lapse_verified?: boolean | null;
+  // Approved on an earlier ship of the same project (an update ship). Read-only on the desk: its hours were credited already.
+  earlier_ship?: boolean;
 }
 
 export interface CollaboratorRow {
@@ -453,7 +458,9 @@ import { queueWaitStartMs, type QueueWaitInput } from "./queueWait";
 import { isPrecheckRunning } from "./precheck";
 import { lockedForViewer, openableQueueIds, type AssignmentFields } from "./reviewAssignment";
 import { pickNextShip } from "./reviewNext";
-import { DEFAULT_STAFF_SETTINGS, type StaffSettings } from "./staffSettings";
+import { DEFAULT_STAFF_SETTINGS, parseStaffSettings, type StaffSettings } from "./staffSettings";
+import { databaseConfigured, db as platformDb } from "@/lib/platform/db";
+import type { Prisma } from "@/lib/generated/prisma/client";
 import { reForHours } from "@/reviewer-dash/app/_generated/config";
 import { sampleDb } from "./sample/query";
 import { sampleActionRefusal } from "./sample/availability";
@@ -756,20 +763,28 @@ export async function lifetimeRe(userId: string, excludeProjectId?: number): Pro
 
 // ---- Staff settings and the guidelines acknowledgement ----
 
-// There is no staff settings table. A setting is held in the sample store (sample/store.ts), which lives in this server process and is empty
-// again on a restart, and a sample write is never available in production (sample/availability.ts). So outside production a save is kept
-// for this server run, and in production it is refused: false means "not kept", and the Settings page says so.
+// Staff settings are one row per person in StaffSetting, read through parseStaffSettings so an old or partial row still reads.
+// Without a database (a local preview) they live in the sample store for this server run, which production never allows: there
+// a save without a database says it was not kept, and the Settings page says so.
 export function staffSettingsKept(env: NodeJS.ProcessEnv = process.env): boolean {
-  return sampleActionRefusal(env) === null;
+  return databaseConfigured() || sampleActionRefusal(env) === null;
 }
 
-export async function getStaffSettings(slackId: string): Promise<StaffSettings> {
-  return store.settings.get(slackId) ?? DEFAULT_STAFF_SETTINGS;
+export async function getStaffSettings(personId: string): Promise<StaffSettings> {
+  if (!databaseConfigured()) return store.settings.get(personId) ?? DEFAULT_STAFF_SETTINGS;
+  const row = await platformDb().staffSetting.findUnique({ where: { personId }, select: { settings: true } });
+  return row ? parseStaffSettings(row.settings) : DEFAULT_STAFF_SETTINGS;
 }
 
-export async function saveStaffSettingsRow(slackId: string, settings: StaffSettings): Promise<boolean> {
-  if (!staffSettingsKept()) return false;
-  store.settings.set(slackId, settings);
+export async function saveStaffSettingsRow(personId: string, settings: StaffSettings): Promise<boolean> {
+  if (!databaseConfigured()) {
+    if (!staffSettingsKept()) return false;
+    store.settings.set(personId, settings);
+    return true;
+  }
+  // Parsed again before it is written, so nothing but the known keys and values reaches the row.
+  const clean = parseStaffSettings(settings) as unknown as Prisma.InputJsonObject;
+  await platformDb().staffSetting.upsert({ where: { personId }, create: { personId, settings: clean }, update: { settings: clean } });
   return true;
 }
 

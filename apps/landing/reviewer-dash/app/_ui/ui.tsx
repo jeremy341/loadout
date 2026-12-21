@@ -2,8 +2,10 @@
 import Link from "next/link";
 import type { ComponentProps, ComponentPropsWithoutRef, ReactNode } from "react";
 import HcIcon, { type GlyphName } from "@hackclub/icons";
+import { TextareaExpand } from "./TextareaExpand";
 import SubmitButton from "./SubmitButton";
 import DataScopeNote from "./DataScopeNote";
+import HubTabs from "./HubTabs";
 import { glyphStyle } from "./glyphs";
 import { pageWindow } from "@/reviewer-dash/lib/pagination";
 
@@ -167,29 +169,38 @@ export function CardHeader({
   );
 }
 
+// Orchard's page head: an optional eyebrow, the title (the one semibold thing on the page), a muted description no wider than 65
+// characters, and the page's actions on the right, centred on the title block. 24px below it, the page's first group starts.
 export function PageHeader({
   title,
   count,
   description,
   actions,
+  eyebrow,
 }: {
   title: ReactNode;
   count?: number;
   description?: ReactNode;
   actions?: ReactNode;
+  eyebrow?: ReactNode;
 }) {
+  // A hub's tab strip follows the head on every hub page (HubTabs.tsx); it draws nothing elsewhere.
   return (
-    <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
-      <div className="min-w-0">
-        <h1 className="hc-title flex flex-wrap items-center gap-3">
-          {title}
-          {count !== undefined && <CountBadge>{count}</CountBadge>}
-        </h1>
-        {description && <p className="hc-caption mt-1">{description}</p>}
-        <DataScopeNote />
-      </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
-    </header>
+    <>
+      <header className="hc-page-head">
+        <div className="hc-page-head-text">
+          {eyebrow && <p className="hc-page-eyebrow">{eyebrow}</p>}
+          <h1 className="hc-title flex flex-wrap items-center gap-3">
+            {title}
+            {count !== undefined && <CountBadge>{count}</CountBadge>}
+          </h1>
+          {description && <p className="hc-page-desc">{description}</p>}
+          <DataScopeNote />
+        </div>
+        {actions && <div className="hc-page-actions">{actions}</div>}
+      </header>
+      <HubTabs />
+    </>
   );
 }
 
@@ -427,7 +438,7 @@ export function Stat({
   hint?: ReactNode;
 }) {
   const body = (
-    <dl className="hc-stat m-0 flex flex-col gap-3" data-tone={tone}>
+    <dl className="hc-stat m-0 flex flex-col gap-2" data-tone={tone}>
       <dt className="hc-eyebrow flex items-center gap-1">
         {icon && <Icon glyph={icon} size={18} />}
         {label}
@@ -514,8 +525,14 @@ export function Input({ className = "", ...props }: ComponentProps<"input">) {
   return <input className={`hc-input ${className}`} {...props} />;
 }
 
+// Every text box carries an expand button in its corner that opens the same text in a large modal (TextareaExpand).
 export function Textarea({ className = "", ...props }: ComponentProps<"textarea">) {
-  return <textarea className={`hc-textarea ${className}`} {...props} />;
+  return (
+    <span className="hc-textarea-wrap">
+      <textarea className={`hc-textarea ${className}`} {...props} />
+      <TextareaExpand />
+    </span>
+  );
 }
 
 // Plain <select> styled like the kit. Use this inside server-rendered forms;

@@ -174,7 +174,8 @@ export function stockNeeds(lines: readonly StockNeed[]): StockNeed[] {
 // ---- Pricing ----
 
 export type PricingItem = { item: ShopItem; option: string; quantity: number; stock: number | null; active: boolean };
-export type PricedLine = { itemId: string; option: string; quantity: number; unitOre: number; requisition: boolean };
+// unitOre is what the builder pays per unit; baseUnitOre is the item's price before any discount, for the buy budget.
+export type PricedLine = { itemId: string; option: string; quantity: number; unitOre: number; baseUnitOre: number; requisition: boolean };
 export type PricedOrder = { lines: PricedLine[]; totalOre: number; requisitionTrack: Track | null };
 
 // Counts for one track only, so an offer cannot pick a different track from the one the builder chose.
@@ -190,6 +191,8 @@ export function priceOrder(input: {
   available: RequisitionCounts;
   requisitionTrack: Track | null;
   confirmedOre: number;
+  // The shop-wide sale running at checkout, 0 when none.
+  salePercent?: number;
 }): Checked<PricedOrder> {
   const priced: PricedLine[] = [];
   const track = input.requisitionTrack;
@@ -202,13 +205,13 @@ export function priceOrder(input: {
     if (lock) return refuse("locked", `${line.item.name} unlocks at level ${lock.level} in ${lock.track}.`, line.item.id);
     if (!hasStock(line.stock, line.quantity)) return refuse("out_of_stock", `${line.item.name} is out of stock.`, line.item.id);
 
-    const price = priceFor(line.item, input.approved);
+    const price = priceFor(line.item, input.approved, input.salePercent ?? 0);
     if (track && !usedOn && line.item.tracks.includes(track)) {
       const offer = requisitionOffer(line.item, price, onlyTrack(input.available, track));
       if (offer.eligible) usedOn = { index, priceWith: offer.priceWith };
       else firstReason ??= requisitionReasonText(offer.reason);
     }
-    priced.push({ itemId: line.item.id, option: line.option, quantity: line.quantity, unitOre: price.final, requisition: false });
+    priced.push({ itemId: line.item.id, option: line.option, quantity: line.quantity, unitOre: price.final, baseUnitOre: price.base, requisition: false });
   }
 
   if (track) {
@@ -271,7 +274,9 @@ export function canCommit(check: CommitCheck): Verdict {
   if (!check.isFulfiller) return { ok: false, message: "Only a fulfiller can take an order." };
   if (check.fulfillerBanned) return { ok: false, message: "This account cannot take orders." };
   if (!canFulfilOwnOrder(check.fulfillerId, check.orderPersonId, check.isOwner)) return { ok: false, message: "You cannot fulfil your own order." };
-  if (check.orderStatus === "delivered" || check.orderStatus === "cancelled") {
+  // Only an order still to be packed or sent can be claimed. Shipping closes the claim, and a shipped order keeps the buyer's
+  // address until it is delivered, so a claim on it would only open the address to someone with nothing left to send.
+  if (check.orderStatus !== "placed" && check.orderStatus !== "packed") {
     return { ok: false, message: `This order is ${check.orderStatus}, so nobody can take it.` };
   }
   if (check.openCommitments > 0) return { ok: false, message: "Someone is already fulfilling this order." };

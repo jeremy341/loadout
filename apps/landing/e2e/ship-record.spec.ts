@@ -95,7 +95,8 @@ test("project and ship record fields reach the real reviewer Fit Gate without ch
     await expect(reviewerPage.getByText("Marked", { exact: true })).toBeVisible();
     await expect(reviewerPage.getByText("Research / explanation, Code generation", { exact: true })).toBeVisible();
     await expect(reviewerPage.getByText("82% estimated AI-generated implementation", { exact: true })).toBeVisible();
-    await expect(reviewerPage.getByText(disclosure, { exact: true })).toBeVisible();
+    // The record summary shows the disclosure; the AI tab repeats it for its own panel, so match the summary's paragraph.
+    await expect(reviewerPage.getByRole("paragraph").filter({ hasText: disclosure }).first()).toBeVisible();
 
     await reviewerPage.getByLabel("Fit Gate outcome").selectOption("partially-eligible-scope");
     await reviewerPage.getByRole("button", { name: "Save outcome" }).click();

@@ -35,7 +35,7 @@ mock.module("next/navigation", () => ({ notFound, redirect }));
 
 afterAll(() => mock.restore());
 
-const { guardedAction, guardedRoute, ownerSlackIds, requirePage } = await import("./guard");
+const { guardedAction, guardedRoute, ownerSlackIds, requirePage, secondPassSlackIds } = await import("./guard");
 
 const person = (email: string, roles: string[] = []) => ({ id: "p1", email, displayName: "Test Person", roles, access: null });
 
@@ -165,4 +165,53 @@ describe("production staff revocation", () => {
 test("the owner bootstrap list comes only from configured owner emails", () => {
   owners = ["owner@example.test"];
   expect(ownerSlackIds()).toEqual(["owner"]);
+});
+
+// LOADOUT_SECOND_PASS_EMAILS made someone a final reviewer on the server (lib/platform/session.ts) but not on the dashboard, which
+// passed an empty list. The dashboard now reads the same list, so the Second pass tab and the Team & roles badge agree with the server.
+describe("final reviewers named in LOADOUT_SECOND_PASS_EMAILS", () => {
+  async function withSecondPassEmails(value: string, run: () => Promise<void>): Promise<void> {
+    const old = process.env.LOADOUT_SECOND_PASS_EMAILS;
+    process.env.LOADOUT_SECOND_PASS_EMAILS = value;
+    try {
+      await run();
+    } finally {
+      if (old === undefined) delete process.env.LOADOUT_SECOND_PASS_EMAILS;
+      else process.env.LOADOUT_SECOND_PASS_EMAILS = old;
+    }
+  }
+
+  test("a reviewer on the list opens Second pass, and their team key carries the badge", async () => {
+    await withSecondPassEmails("Final@Test.Local", async () => {
+      viewer = person("final@test.local", ["reviewer"]);
+      const access = await requirePage({ review: "second_pass" });
+      expect(access.canSecondPass).toBe(true);
+      expect(await secondPassSlackIds()).toEqual(["final"]);
+    });
+  });
+
+  test("the list never makes a reviewer, and without it a reviewer is not a final reviewer", async () => {
+    await withSecondPassEmails("final@test.local", async () => {
+      viewer = person("final@test.local", ["helper"]);
+      await expect(requirePage({ review: "second_pass" })).rejects.toThrow("REDIRECT");
+    });
+    viewer = person("final@test.local", ["reviewer"]);
+    await expect(requirePage({ review: "second_pass" })).rejects.toThrow("REDIRECT");
+    expect(await secondPassSlackIds()).toEqual([]);
+  });
+});
+
+describe("the new roles at the guards", () => {
+  test("a moderator passes a moderator gate and is refused an owner-only action by name", async () => {
+    viewer = person("mod@test.local", ["moderator"]);
+    expect((await requirePage("moderator")).isModerator).toBe(true);
+    await expect(guardedAction("ban.lift", "owner", async () => "x")()).rejects.toThrow("You need the owner role for that.");
+  });
+
+  test("a fulfilment lead passes the lead gate; a plain fulfiller is told which role it needs", async () => {
+    viewer = person("lead@test.local", ["fulfilment_lead"]);
+    expect(await guardedAction("fulfilment.take_over", "fulfilment_lead", async () => "ok")()).toBe("ok");
+    viewer = person("f@test.local", ["fulfiller"]);
+    await expect(guardedAction("fulfilment.take_over", "fulfilment_lead", async () => "x")()).rejects.toThrow("You need the fulfilment lead role for that.");
+  });
 });

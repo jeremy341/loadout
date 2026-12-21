@@ -6,7 +6,8 @@
 // The sources: lib/real.ts (ships), lib/platform/moderation-data.ts (bans, proposals, reports), lib/platform/content-data.ts (events,
 // forms, news), lib/platform/flags.ts (flags), lib/tickets.ts (tickets), operations/actions.ts and superadmin/actions.ts. Several of
 // those fall back to sample rows only in development with an empty table, which is why the text says "shown only in development".
-// The remaining fixture pages under /review (pay, erasure, macros, hardware) have no live write path.
+// The remaining fixture pages under /review (pay, erasure, macros) have no live write path.
+
 
 export type DataScopeKind = "saved" | "mixed" | "sample";
 export type DataScope = { kind: DataScopeKind; label: string; text: string };
@@ -35,18 +36,18 @@ const READ_ONLY_SAMPLE: DataScope = { kind: "sample", label: "Sample data", text
 const SCOPES: readonly (readonly [RegExp, DataScope | null])[] = [
   [/^\/operations(\/|$)/, { ...SAVED, text: "Operations are saved to the database. Every change is recorded in the audit history." }],
   [/^\/superadmin(\/|$)/, { ...SAVED, text: "The grant is saved to the database and every attempt is recorded." }],
-  // The fulfilment desk and its roster read and write real orders, claims and role grants (lib/platform/fulfilment-desk-data.ts).
+  // The fulfilment desk reads and writes real orders and claims (lib/platform/fulfilment-desk-data.ts). The roster reads real role
+  // grants; they are changed on Team & roles.
   [/^\/fulfil{1,2}ment(\/|$)/, { ...SAVED, text: "Orders, claims and fulfiller changes are saved to the database. Every change is recorded in the audit history." }],
-  [/^\/fulfillers(\/|$)/, { ...SAVED, text: "Fulfiller changes are saved to the database. Every change is recorded in the audit history." }],
+  [/^\/fulfillers(\/|$)/, { ...SAVED, text: "Fulfillers are read from the database. They are added and removed on Team & roles, where every change is in the team log." }],
   [/^\/notify(\/|$)/, null],
   [/^\/mcp(\/|$)/, { ...SAVED, text: "Tokens are saved to the database. Only a hash of each token is kept, and every MCP call is recorded in the audit history." }],
-  // The stats page only reads and labels any fixture figures itself.
-  [/^\/stats(\/|$)/, null],
   // Team and roles, Reviewers and a reviewer's page carry the team notice beside their own edit controls (TeamDataNote), so the layout adds none.
   [/^\/(admins|reviewers)(\/|$)/, null],
-  [/^\/settings(\/|$)/, { kind: "mixed", label: "Saved and sample", text: "Feature flags are saved to the database. Display preferences are kept in memory and are gone when the server restarts." }],
+  [/^\/settings(\/|$)/, { ...SAVED, text: "Feature flags and your display and review preferences are saved to the database." }],
   [/^\/review\/age-exceptions(\/|$)/, { ...SAVED, text: "Exception grants are saved to the database and audited." }],
-  [/^\/review\/(pay|macros|erasure|hardware)(\/|$)/, READ_ONLY_SAMPLE],
+  [/^\/review\/fields(\/|$)/, { ...SAVED, text: "Review fields are saved to the database and every change is audited." }],
+  [/^\/review\/(pay|macros|erasure)(\/|$)/, READ_ONLY_SAMPLE],
   [/^\/tickets(\/|$)/, { kind: "mixed", label: "Saved and sample", text: "Replies and resolutions are saved to the database. Sample tickets, shown only in development, are kept in memory." }],
   [/^\/news(\/|$)/, { ...SAVED, text: "Published notes are saved to the database." }],
   [/^\/community-goals(\/|$)/, { ...SAVED, text: "Community Goals are saved to the database and shown on the participant Community page." }],
@@ -54,6 +55,10 @@ const SCOPES: readonly (readonly [RegExp, DataScope | null])[] = [
   [/^\/review(\/|$)/, SHIPS],
   [/^\/(bans|reports|violations)(\/|$)/, MODERATION],
   [/^\/(events|forms)(\/|$)/, { kind: "mixed", label: "Saved and sample", text: "Events, form settings and submission decisions are saved to the database. Sample rows, shown only in development, are kept in memory." }],
+  // The real catalogue (lib/platform/shop-admin-data.ts): shown or hidden, units left and the price, each audited.
+  [/^\/shop(-detail)?(\/|$)/, { ...SAVED, text: "Whether an item is shown, its units left and its price are saved to the database. Every change is recorded in the audit history." }],
+  // Budget is preview data only (production shows "not available yet"): one note, in the page head, instead of three.
+  [/^\/budget(\/|$)/, { kind: "mixed", label: "Read only", text: "Figures are read from the database each time the page loads. A preview with no database shows invented builders and orders." }],
   [/^\/players(\/|$)/, { kind: "mixed", label: "Saved and sample", text: "Bans, lifts and warnings for real builders are saved to the database. Team, project and profile changes are kept in memory and are gone when the server restarts." }],
 ];
 

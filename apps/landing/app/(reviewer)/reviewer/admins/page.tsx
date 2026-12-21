@@ -11,6 +11,7 @@ import {
   EDIT_SUBMISSION,
   FRAUD_REVIEW,
 } from "@/reviewer-dash/lib/guard";
+import { FULFILMENT_LEAD, MODERATOR } from "@/lib/reviewer/access";
 import { listAdmins, listHelpers, listFulfillers } from "@/reviewer-dash/lib/db";
 import {
   addReviewer,
@@ -20,6 +21,10 @@ import {
   removeHelperAction,
   addFulfillerAction,
   removeFulfillerAction,
+  addModerator,
+  removeModerator,
+  addFulfilmentLead,
+  removeFulfilmentLead,
 } from "@/reviewer-dash/app/actions";
 import { TeamLog } from "@/reviewer-dash/app/_components/TeamLog";
 import { TeamDataNote } from "@/reviewer-dash/app/_components/TeamDataNote";
@@ -41,10 +46,13 @@ import {
 
 export const dynamic = "force-dynamic";
 
-// The team page. Five roles exist (see lib/roles.ts):
+// The team page. The roles are listed in lib/reviewer/access.ts:
 // - Owners come from LOADOUT_OWNER_EMAILS only, so they're shown read-only here.
 //   Nothing on this page (or anywhere on the site) can make an owner.
-// - Reviewers, integrity reviewers (Pixl: fraud reviewers), ticket helpers and fulfillers are managed below.
+// - Reviewers, integrity reviewers (Pixl: fraud reviewers), ticket helpers, fulfillers, moderators and fulfilment leads are managed
+//   below. Every add and remove goes through setTeamPerms, which writes the RoleGrant and the team log in one audited change. This is
+//   the one page that adds or removes staff (owner decision, 21 Dec 2026): Tickets, Reviewers and Fulfillers only list people. Removing
+//   a reviewer needs a written reason, so it sits on their own page, opened with Manage here, beside their access settings.
 
 function SlackIdForm({
   action,
@@ -110,11 +118,37 @@ function PeopleCard({
   );
 }
 
+// The two roles LOADOUT added (lib/reviewer/access.ts): each is one grant on the person's team row, added and removed here.
+function DeskRoleCards({ admins }: { admins: { slack_id: string; permissions: string[] }[] }) {
+  return (
+    <>
+      <PeopleCard
+        title="Moderators"
+        icon="private"
+        ids={admins.filter((a) => a.permissions.includes(MODERATOR)).map((a) => a.slack_id)}
+        add={addModerator}
+        addLabel="Add moderator"
+        remove={removeModerator}
+        note="Moderators read reports, violations and bans, close reports, warn builders and propose bans. Only an owner confirms or lifts a ban."
+      />
+
+      <PeopleCard
+        title="Fulfilment leads"
+        icon="package"
+        ids={admins.filter((a) => a.permissions.includes(FULFILMENT_LEAD)).map((a) => a.slack_id)}
+        add={addFulfilmentLead}
+        addLabel="Add fulfilment lead"
+        remove={removeFulfilmentLead}
+        note="A lead works the order queue like a fulfiller, and can also take over a claim, mark an order delivered and approve an over-budget order someone else flagged. Cancelling, refunds and corrections stay with owners."
+      />
+    </>
+  );
+}
+
 export default async function AdminsPage() {
   await requirePage("owner");
   const owners = ownerSlackIds();
-  const secondPassIds = secondPassSlackIds();
-  const [admins, helpers, fulfillers] = await Promise.all([listAdmins(), listHelpers(), listFulfillers()]);
+  const [admins, helpers, fulfillers, secondPassIds] = await Promise.all([listAdmins(), listHelpers(), listFulfillers(), secondPassSlackIds()]);
   const reviewers = admins.filter(
     (a) => a.permissions.includes(REVIEW) && !a.permissions.includes(NO_REVIEW),
   );
@@ -123,7 +157,7 @@ export default async function AdminsPage() {
     <div className="flex flex-col gap-6 [&>header]:mb-0">
       <PageHeader
         title="Team & roles"
-        description="Owners can do everything. Reviewers only work the review queue, helpers only work tickets, fulfillers only work the order queue. Every change here is written to the team log."
+        description="Owners can do everything. Reviewers only work the review queue, helpers only work tickets, fulfillers only work the order queue, moderators only work reports and bans. Staff are added and removed here and nowhere else, and every change is written to the team log."
         actions={
           <ButtonLink href="/review/pay" variant="outline" size="sm" icon="purse-fill">
             Reviewer pay
@@ -169,8 +203,7 @@ export default async function AdminsPage() {
           />
           <SlackIdForm action={addReviewer} label="Add reviewer" withName />
           <p className="hc-caption px-4 pb-4 text-sm">
-            Final reviewer, queue scope (software or hardware), edit-submission access, prepared draft notes
-            and removal are on each reviewer&apos;s page.
+            Final reviewer, queue scope (software or hardware), edit-submission access and removal are on each reviewer&apos;s page.
           </p>
           <Table headers={["Reviewer", "Handle", "Access", <ActionsHeader key="a" />]}>
             {reviewers.map((r) => {
@@ -240,8 +273,10 @@ export default async function AdminsPage() {
           add={addFulfillerAction}
           addLabel="Add fulfiller"
           remove={removeFulfillerAction}
-          note="Fulfillers pack and ship orders. Nothing else on this site opens for them."
+          note="Fulfillers pack and ship orders. Nothing else on this site opens for them. Someone still holding open orders can't be removed until those are taken over or finished."
         />
+
+        <DeskRoleCards admins={admins} />
       </div>
 
       <div id="team-log">

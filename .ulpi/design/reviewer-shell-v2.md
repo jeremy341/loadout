@@ -1,6 +1,8 @@
 # Reviewer desk shell v2: sidebar for owners, slim bar for everyone else
 
 > **Look superseded 14 Dec 2026 by `staff-monochrome.md`** (black and white, Orchard-style radius, hairlines and status shapes). The nav model, roles, rail behaviour, keyboard and accessibility rules in this brief still stand.
+>
+> **Look superseded again 20 Dec 2026 by `reviewer-orchard-layout.md`** (Orchard UI layout in LOADOUT's colours; the owner's rail is now a floating sheet). The behaviour decisions still stand.
 
 **Status:** owner approved 6 Dec 2026 (build everything in the shell audit). Scope: the frame of the reviewer site only (`app/(reviewer)/reviewer/layout.tsx`, `reviewer-dash/app/_ui/{nav.ts,TopNav.tsx,Sidebar*}`). Binds to `reviewer-pixl-port.md`: Pixl layout, quiet look, the `hc-*` tokens in `reviewer-dash/app/_ui/admin.css`. It does NOT use the paper look or `--pf-*` tokens, and it adds no new identity, colour or font.
 

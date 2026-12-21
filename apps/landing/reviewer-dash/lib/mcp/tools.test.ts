@@ -194,9 +194,17 @@ describe("visibility per role", () => {
     expect(names(owner()).sort()).toEqual(TOOLS.map((t) => t.name).sort());
   });
 
-  test("every write tool is owner-only and says it changes data", () => {
+  test("a moderator sees the moderation tools only, and may propose a ban but not lift one", () => {
+    expect(names(testAccess("p-mod", ["moderator"])).sort()).toEqual(["ban_propose", "bans_active", "loadout_whoami", "reports_open"]);
+  });
+
+  test("a fulfilment lead sees what a fulfiller sees", () => {
+    expect(names(testAccess("p-lead", ["fulfilment_lead"])).sort()).toEqual(names(fulfiller()).sort());
+  });
+
+  test("every write tool is owner-only, except a ban proposal (moderators too), and says it changes data", () => {
     for (const t of TOOLS.filter((t) => t.write)) {
-      expect(t.requirement).toBe("owner");
+      expect(t.requirement).toBe(t.name === "ban_propose" ? "moderator" : "owner");
       expect(t.description.startsWith("CHANGES DATA.")).toBe(true);
     }
   });

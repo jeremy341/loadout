@@ -351,3 +351,13 @@ Under the [request recorded in DECISIONS.md](DECISIONS.md#slack-bot-pixorpheus-p
 Under the [request recorded in DECISIONS.md](DECISIONS.md#slack-bot-remaining-pixorpheus-features--requested-22-december-2026), three features were added from the behaviour Pixorpheus's README describes (Pixl commit `16faa46ba6afb9c08aff632b1b054ec823dee67a`): a link to a similar solved help desk thread, an emoji reaction on a conversation reply, and a random fact command. `apps/pixorpheus` is AGPL-3.0 and excluded, and no Pixorpheus source file was opened. The emoji list, prompts and wording are LOADOUT's own.
 
 **Screen.** A line comparison of the 19 changed and new TypeScript files (3,257 lines) against the 87 source files of `apps/pixorpheus/src` at that commit found one run of four identical lines, the generic `} catch { return []; } }` ending of a function in a file this change touched but did not add that ending to. As with the earlier screens, this cannot establish authorship or decide licensing.
+
+## Review desk evidence from GitHub, and flag ideas from Ari, 2026-12-21
+
+`apps/landing/reviewer-dash/lib/commits.ts` reads a real ship's commits, one commit's diff and its README from GitHub. The GitHub commit list, the diff reader, the token retry and the AI-signature patterns are ported from Pixl's `apps/internal-dashboard/lib/commits.ts` (`fetchGithub`, `ghFetch`, `fetchCommitDiff`, `AI_MESSAGE_RX`, `AI_AUTHOR_RX`) at the reference checkout, under Pixl's MIT licence; the Co-authored-by names, the GitHub-only rule and the caching are LOADOUT's.
+
+The evidence flags in `apps/landing/lib/platform/fraud/evidence-flags.ts`, the reviewer's "Re-run the evidence" and per-flag dismissal take their idea from Hack Club's Ari (`hackclub/ari`, its `FlagKind`, `Flag.dismissedAt` and evidence re-capture). Ari publishes no licence file, so nothing was copied: the kinds, rules, thresholds, words and code are LOADOUT's own.
+
+## Review fields and per-person hours, ideas from Ari, 2026-12-21
+
+Owner-defined review questions (`apps/landing/lib/platform/review-fields.ts`, the Review fields settings tab) and per-person deflation on team ships (`capAuthorMinutes` in `apps/landing/lib/platform/team-credit.ts`) take their idea from Hack Club's Ari (`hackclub/ari`, its custom review fields and per-member hour cuts). Ari publishes no licence file, so nothing was copied: the field types, limits, rules, words and code are LOADOUT's own.

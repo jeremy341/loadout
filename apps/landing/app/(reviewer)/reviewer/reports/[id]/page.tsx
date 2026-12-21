@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/reviewer-dash/lib/guard";
+import { BuilderName } from "@/reviewer-dash/app/_components/BuilderName";
+
 import { getReport, reportCounts } from "@/reviewer-dash/lib/db";
 import { resolveReport } from "@/reviewer-dash/app/actions";
 import { BanForm, WarnForm } from "@/reviewer-dash/app/_components/Moderate";
@@ -11,10 +13,8 @@ import {
   CardHeader,
   DescriptionList,
   Flash,
-  Icon,
   Muted,
   PageHeader,
-  TextLink,
   formatDateTime,
 } from "@/reviewer-dash/app/_ui/ui";
 import { REPEAT_THRESHOLD, REPORT_STATUS_TONE } from "../tones";
@@ -28,13 +28,14 @@ export default async function ReportDetailPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ ok?: string; error?: string }>;
 }) {
-  await requirePage("owner");
+  const access = await requirePage("moderator");
+  const owner = access.isOwner;
   const { id } = await params;
   const { ok, error } = await searchParams;
   const report = await getReport(Number(id));
   if (!report) notFound();
 
-  // Reports are owner-only, so whoever is here can warn and propose a ban.
+  // Reports are for moderators and owners, so whoever is here can warn and propose a ban.
   const counts = await reportCounts(report.target_id, report.reporter_id);
 
   // Serial reporters get deanonymized to viewers; heavily-reported targets get
@@ -53,13 +54,6 @@ export default async function ReportDetailPage({
 
   return (
     <div className="flex flex-col gap-6 [&>header]:mb-0">
-      <div>
-        <TextLink href="/reports" className="inline-flex items-center gap-1 text-sm">
-          <Icon glyph="view-back" size={18} />
-          All reports
-        </TextLink>
-      </div>
-
       <PageHeader
         title={
           <>
@@ -104,18 +98,18 @@ export default async function ReportDetailPage({
                 [
                   "Reported",
                   <div key="t">
-                    <TextLink href={`/players/${report.target_id}`} className="font-bold">
+                    <BuilderName id={report.target_id} linked={owner}>
                       {report.target_name}
-                    </TextLink>
+                    </BuilderName>
                   </div>,
                 ],
                 [
                   "Reporter",
                   <div key="r">
                     {revealReporter ? (
-                      <TextLink href={`/players/${report.reporter_id}`} className="font-bold">
+                      <BuilderName id={report.reporter_id} linked={owner}>
                         {report.reporter_name}
-                      </TextLink>
+                      </BuilderName>
                     ) : (
                       <Muted>Anonymous</Muted>
                     )}

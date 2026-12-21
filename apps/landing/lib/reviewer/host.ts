@@ -57,19 +57,26 @@ export function publicPath(pathname: string): string {
 // Addresses the reviewer site used before it moved to Pixl's paths (the queue at /review, a desk at /review/[id], the tabs under
 // /review, and Pixl's own names for community goals and show-n-tell). The proxy sends them to the new address so a saved link or
 // an old bookmark still lands. "/" is not here: it is the Overview now, and the old queue answered at the same address.
+// A target may carry a query (a view of the page it now lives on); movedUrl adds it to the visitor's own query.
 const MOVED: Record<string, string> = {
-  "/hardware": "/review/hardware",
+  "/hardware": "/review?kind=hardware",
   "/second-pass": "/review/second-pass",
   "/spot-check": "/review/second-pass",
   "/reviewed": "/review/reviewed",
   "/stats": "/review/stats",
-  "/log": "/review/log",
+  "/log": "/review/history?view=verdicts",
   "/guidelines": "/review/guidelines",
-  "/proposed-bans": "/review/proposed-bans",
+  "/proposed-bans": "/review/second-pass?view=bans",
   "/goals": "/community-goals",
   "/show-and-tell": "/show-n-tell",
   // The Custom Orders desk joined the fulfilment desk (14 Dec 2026).
   "/custom-orders": "/fulfillment",
+  // These had pages that only redirected (21 Dec 2026). The page they land on still checks the role: History and the ban
+  // proposals are owners', so anyone else is sent on to the queue there, and the queue shows a one-queue reviewer their own.
+  "/review/hardware": "/review?kind=hardware",
+  "/review/log": "/review/history?view=verdicts",
+  "/review/audit": "/review/history?view=notes",
+  "/review/proposed-bans": "/review/second-pass?view=bans",
 };
 
 // Where an old address now lives, or null when the address has not moved. A ship's address, /ship/abc, becomes /review/abc.
@@ -86,6 +93,15 @@ export function movedTo(pathname: string): string | null {
   if (label) return `/fulfillment/lo-${label[1]}`;
   const ship = /^\/ship\/([^/]+)$/.exec(path);
   return ship ? `/review/${ship[1]}` : null;
+}
+
+// Points a copy of the request's address at where it moved: the new path, the visitor's query, then the target's own parameters,
+// which win (an old /review/audit?view=verdicts still opens the audit notes).
+export function movedUrl<T extends { pathname: string; searchParams: URLSearchParams }>(to: T, moved: string): T {
+  const target = new URL(moved, "http://moved.invalid");
+  to.pathname = target.pathname;
+  for (const [key, value] of target.searchParams) to.searchParams.set(key, value);
+  return to;
 }
 
 // The static files the proxy lets through: the folders under public/ and the root metadata files (robots, sitemap, icons and the

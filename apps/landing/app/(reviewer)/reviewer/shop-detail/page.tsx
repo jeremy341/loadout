@@ -18,6 +18,8 @@ import {
   Pagination,
 } from "@/reviewer-dash/app/_ui/ui";
 
+import { databaseConfigured } from "@/lib/platform/db";
+import { RealItemDetails } from "./RealItemDetails";
 import "../shop/shop.css";
 
 export const dynamic = "force-dynamic";
@@ -30,10 +32,12 @@ const PER = 10;
 export default async function ShopDetailPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; page?: string }>;
+  searchParams: Promise<{ q?: string; page?: string; ok?: string; shopError?: string }>;
 }) {
   await requirePage("owner");
-  const { q, page } = await searchParams;
+  const { q, page, ok, shopError } = await searchParams;
+  // With a database the page edits the real catalogue; the form below is the sample catalogue's, for a preview without one.
+  if (databaseConfigured()) return <RealItemDetails q={q} page={page} ok={ok} error={shopError} />;
   const query = (q ?? "").trim().toLowerCase();
 
   let items = (await listShopItems()).sort((a, b) => a.name.localeCompare(b.name));

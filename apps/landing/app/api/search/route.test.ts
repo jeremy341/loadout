@@ -14,10 +14,11 @@ const access: AdminAccess = {
   isReviewer: true,
   isHelper: false,
   isFulfiller: false,
+  isModerator: false,
+  isFulfilmentLead: false,
   canSecondPass: false,
   canEditSubmission: false,
   canFraudReview: false,
-  canAiDraft: false,
   canOpenFullQueue: false,
   reviewQueues: "software",
 };

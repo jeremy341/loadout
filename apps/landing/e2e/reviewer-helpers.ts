@@ -15,6 +15,8 @@ export type PreviewRole =
   | "integrity-reviewer"
   | "helper"
   | "fulfiller"
+  | "moderator"
+  | "fulfilment-lead"
   | "builder"
   | "none";
 

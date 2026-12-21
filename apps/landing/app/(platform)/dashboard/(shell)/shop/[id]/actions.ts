@@ -40,8 +40,8 @@ export async function placeOrderAction(_prev: FormState, formData: FormData): Pr
 
   let useRequisition: Track | undefined;
   if (text(formData.get("requisition")) === "1") {
-    const { approved, usedRequisitions } = await getEarnedShopProgress(viewer.id);
-    const offer = requisitionOffer(item, priceFor(item, approved), requisitionsAvailable(requisitionsEarned(approved), usedRequisitions));
+    const { approved, usedRequisitions, sale } = await getEarnedShopProgress(viewer.id);
+    const offer = requisitionOffer(item, priceFor(item, approved, sale), requisitionsAvailable(requisitionsEarned(approved), usedRequisitions));
     if (offer.eligible && offer.track) useRequisition = offer.track;
     else return { status: "error", message: requisitionReasonText(offer.reason) ?? "That Field Requisition is no longer available." };
   }

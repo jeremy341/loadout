@@ -39,6 +39,29 @@ export function isOwnOrCollaborator(
   return collaboratorUserIds.some((id) => mine.has(id));
 }
 
+// The same rule for the project and review pages, from the rows those pages already hold. A row is matched by its user_id (the
+// Person id on a real ship) and by its users.slack_id (the handle the session shows), so it holds for real ships and sample ones.
+type ProjectPerson = { user_id?: string | null; users?: { slack_id?: string | null } | null };
+type ProjectMember = ProjectPerson & { status?: string | null };
+
+const idsOf = (row: ProjectPerson): string[] => [row.user_id ?? "", row.users?.slack_id ?? ""].filter(Boolean);
+
+export function viewerIsOnProject(
+  viewer: { session: { personId: string; slackId: string } },
+  owner: ProjectPerson,
+  collaborators: readonly ProjectMember[],
+): boolean {
+  const viewerIds = [viewer.session.personId, viewer.session.slackId].filter(Boolean);
+  const members = collaborators.filter((c) => c.status === "accepted" || c.status === "pending").flatMap(idsOf);
+  return [...idsOf(owner), ...members].some((id) => viewerIds.includes(id));
+}
+
+// Reviewers' notes on a project (audit notes, notes to the builder, staff notes) are about the builder's work. A reviewer who is the
+// builder or a collaborator sees the verdicts on their own project but none of the words: other reviewers wrote them for staff.
+export function withoutReviewerNotes<T extends { note: string | null; audit_note: string | null }>(rows: readonly T[]): T[] {
+  return rows.map((row) => ({ ...row, note: "", audit_note: "" }));
+}
+
 // Extracts the Slack id from an actorName()-formatted string ("Name (SlackID)").
 // Compare reviewers by this, never by the whole label: the display-name half
 // changes whenever someone edits their Slack profile.

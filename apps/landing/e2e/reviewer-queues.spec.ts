@@ -29,7 +29,11 @@ test("legacy bookmarks redirect with their filters and history keeps the owner g
   const builder = await reviewClient("builder");
   try {
     expect((await builder.get("/review/history")).status()).toBe(404);
-    expect((await builder.get("/review/proposed-bans")).status()).toBe(404);
+    // An old address is a redirect in the proxy for everyone, like the other moved addresses; the page it leads to keeps the gate.
+    const moved = await builder.get("/review/proposed-bans");
+    expect(moved.status()).toBe(308);
+    expect(moved.headers().location).toContain("/review/second-pass?view=bans");
+    expect((await builder.get("/review/second-pass?view=bans")).status()).toBe(404);
   } finally {
     await builder.dispose();
   }
@@ -115,12 +119,12 @@ test("queue integrity labels and filtering follow the existing integrity grant",
   await expect(page.getByText("Integrity flag", { exact: true })).toHaveCount(0);
 });
 
-test("the four owner tools share a settings strip and keep their original URLs", async ({ context, page }) => {
+test("the five owner tools share a settings strip and keep their original URLs", async ({ context, page }) => {
   await actAs(context, "owner");
   await page.goto("/review/macros");
   const nav = page.getByRole("navigation", { name: "Review settings" });
-  await expect(nav.getByRole("link")).toHaveCount(4);
-  for (const [label, path] of [["Pay and perks", "pay"], ["Age exceptions", "age-exceptions"], ["Erasure", "erasure"], ["Macros", "macros"]]) {
+  await expect(nav.getByRole("link")).toHaveCount(5);
+  for (const [label, path] of [["Review fields", "fields"], ["Pay and perks", "pay"], ["Age exceptions", "age-exceptions"], ["Erasure", "erasure"], ["Macros", "macros"]]) {
     const link = nav.getByRole("link", { name: label, exact: true });
     await link.click();
     await expect(page).toHaveURL(REVIEW_BASE + "/review/" + path, navigationTimeout);

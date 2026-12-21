@@ -9,7 +9,6 @@ import { checkReason } from "@/lib/platform/audit";
 import { databaseConfigured } from "@/lib/platform/db";
 import { declineCustomOrder, issueCustomOrderQuote, requestCustomOrderChanges } from "@/lib/platform/custom-orders-data";
 import * as fulfilment from "@/lib/platform/fulfilment-data";
-import { findRosterPerson } from "@/lib/platform/fulfilment-desk-data";
 import * as orders from "@/lib/platform/orders-data";
 import { parseCostUsd } from "@/reviewer-dash/lib/amounts";
 import { guardedAction, type AdminAccess } from "@/reviewer-dash/lib/guard";
@@ -45,7 +44,9 @@ export const claimDeskOrder = guardedAction("fulfilment.claim", "fulfiller", asy
   transition(formData, (orderId) => fulfilment.commitOrder(orderId, as(access), access.isOwner, access.isFulfiller), "Claimed. It is in your queue now."),
 );
 
-export const takeOverDeskOrder = guardedAction("fulfilment.take_over", "owner", async (access, _prev: FormState, formData: FormData) =>
+// The lead steps (take over, delivered, approve over budget) are a fulfilment lead's as well as an owner's. Cancel, corrections, the
+// roster and Custom Order decisions below stay owner-only.
+export const takeOverDeskOrder = guardedAction("fulfilment.take_over", "fulfilment_lead", async (access, _prev: FormState, formData: FormData) =>
   transition(formData, (orderId) => fulfilment.reassignCommitment(orderId, as(access), access.isOwner, access.isFulfiller), "You hold the claim now."),
 );
 
@@ -64,7 +65,7 @@ export const markDeskShipped = guardedAction("fulfilment.mark_shipped", "fulfill
   ),
 );
 
-export const markDeskDelivered = guardedAction("fulfilment.mark_delivered", "owner", async (access, _prev: FormState, formData: FormData) =>
+export const markDeskDelivered = guardedAction("fulfilment.mark_delivered", "fulfilment_lead", async (access, _prev: FormState, formData: FormData) =>
   transition(formData, (orderId) => orders.advanceOrder(orderId, as(access), "delivered", access.isOwner), "Marked delivered. The address was deleted."),
 );
 
@@ -72,8 +73,12 @@ export const flagDeskOrder = guardedAction("fulfilment.flag", "fulfiller", async
   transition(formData, (orderId) => orders.flagOrder(orderId, as(access), formData.get("note")), "Flagged over budget. An owner will decide."),
 );
 
-export const approveDeskBudget = guardedAction("fulfilment.approve_budget", "owner", async (access, _prev: FormState, formData: FormData) =>
-  transition(formData, (orderId) => orders.clearOrderFlag(orderId, as(access), "Owner approved the order over budget."), "Approved over budget. The fulfiller can buy it."),
+const approvalReason = (access: AdminAccess): string =>
+  access.isOwner ? "Owner approved the order over budget." : "Fulfilment lead approved the order over budget.";
+
+// Four eyes: clearOrderFlag refuses whoever raised the flag or holds the claim, owner or lead.
+export const approveDeskBudget = guardedAction("fulfilment.approve_budget", "fulfilment_lead", async (access, _prev: FormState, formData: FormData) =>
+  transition(formData, (orderId) => orders.clearOrderFlag(orderId, as(access), approvalReason(access)), "Approved over budget. The fulfiller can buy it."),
 );
 
 export const cancelDeskOrder = guardedAction("fulfilment.cancel", "owner", async (access, _prev: FormState, formData: FormData) => {
@@ -101,30 +106,9 @@ export const correctDeskShipment = guardedAction("fulfilment.correct", "owner", 
   );
 });
 
-// ---- The roster (owners) ----
+// ---- Custom Orders: a quote prices what LOADOUT spends, so owners decide (owner decision, 21 Dec 2026). Reviewers no longer do. ----
 
-export const addRosterFulfiller = guardedAction("fulfilment.roster_add", "owner", async (access, _prev: FormState, formData: FormData): Promise<FormState> => {
-  if (!databaseConfigured()) return { status: "error", message: "The database is not connected here." };
-  const person = await findRosterPerson(field(formData, "person"));
-  if (!person) return { status: "error", message: "Nobody has that handle or Slack ID. They need to sign in to LOADOUT once first." };
-  const result = await fulfilment.addFulfiller(as(access), person.id, `Added ${person.displayName} to the fulfiller roster.`);
-  if (!result.ok) return { status: "error", message: result.message };
-  refresh();
-  return { status: "saved", message: `${person.displayName} is a fulfiller now.` };
-});
-
-export const removeRosterFulfiller = guardedAction("fulfilment.roster_remove", "owner", async (access, _prev: FormState, formData: FormData): Promise<FormState> => {
-  if (!databaseConfigured()) return { status: "error", message: "The database is not connected here." };
-  const personId = field(formData, "personId").slice(0, 40);
-  const result = await fulfilment.removeFulfiller(as(access), personId, "Removed from the fulfiller roster.");
-  if (!result.ok) return { status: "error", message: result.message };
-  refresh();
-  return { status: "saved", message: "Removed from the roster. Their history is kept." };
-});
-
-// ---- Custom Orders (the decisions the old Custom Orders desk made; same rule: reviewers and owners) ----
-
-export const issueCustomOrderQuoteAction = guardedAction("custom-order.quote", "reviewer", async (access, _previous: FormState, formData: FormData): Promise<FormState> => {
+export const issueCustomOrderQuoteAction = guardedAction("custom-order.quote", "owner", async (access, _previous: FormState, formData: FormData): Promise<FormState> => {
   const result = await issueCustomOrderQuote(field(formData, "orderId"), as(access), {
     exactItem: formData.get("exactItem"),
     baseOre: formData.get("baseOre"),
@@ -139,14 +123,14 @@ export const issueCustomOrderQuoteAction = guardedAction("custom-order.quote", "
   return { status: "saved", message: `Quote version ${result.quoteVersion} is ready for the participant.` };
 });
 
-export const requestCustomOrderChangesAction = guardedAction("custom-order.changes-requested", "reviewer", async (access, _previous: FormState, formData: FormData): Promise<FormState> => {
+export const requestCustomOrderChangesAction = guardedAction("custom-order.changes-requested", "owner", async (access, _previous: FormState, formData: FormData): Promise<FormState> => {
   const result = await requestCustomOrderChanges(field(formData, "orderId"), as(access), formData.get("reason"));
   if (!result.ok) return { status: "error", field: result.field, message: result.message };
   refresh();
   return { status: "saved", message: "Changes requested. The participant was notified." };
 });
 
-export const declineCustomOrderAction = guardedAction("custom-order.decline", "reviewer", async (access, _previous: FormState, formData: FormData): Promise<FormState> => {
+export const declineCustomOrderAction = guardedAction("custom-order.decline", "owner", async (access, _previous: FormState, formData: FormData): Promise<FormState> => {
   const result = await declineCustomOrder(field(formData, "orderId"), as(access), formData.get("reason"));
   if (!result.ok) return { status: "error", field: result.field, message: result.message };
   refresh();

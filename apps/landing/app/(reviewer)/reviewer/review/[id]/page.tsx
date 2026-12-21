@@ -5,7 +5,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { requirePage, requireGuidelinesAck } from "@/reviewer-dash/lib/guard";
 import { decryptPII } from "@/lib/platform/pii-crypto";
-import { builderDetailsView, builderNameFor, canSeeBuilderPII } from "@/reviewer-dash/lib/reviewAccess";
+import { builderDetailsView, builderNameFor, canSeeBuilderPII, viewerIsOnProject, withoutReviewerNotes } from "@/reviewer-dash/lib/reviewAccess";
 import {
   getProject,
   listShippedQueueCached,
@@ -32,7 +32,7 @@ import { githubRepoOwnerProfile } from "@/reviewer-dash/lib/githubRepoOwner";
 import { ReviewForm } from "@/reviewer-dash/app/_components/ReviewForm";
 import {
   beginReviewClaim,
-  extendHoursCutoff,
+  rerunShipEvidence,
   sendBackToFirstPass,
   unshipProject,
   toggleProjectPeak,
@@ -40,11 +40,12 @@ import {
   releaseReviewHold,
 } from "@/reviewer-dash/app/actions";
 import { isRealId } from "@/reviewer-dash/lib/real";
+import { listReviewFields } from "@/lib/platform/review-fields-data";
+import { fieldsForTrack } from "@/lib/platform/review-fields";
 import { DoubleDipBanner } from "@/reviewer-dash/app/_components/DoubleDipBanner";
 import { FraudChecksPanel } from "@/reviewer-dash/app/_components/FraudChecksPanel";
 import { ReviewPipelineSteps } from "@/reviewer-dash/app/_components/ReviewPipelineSteps";
 import { SecondPassChecklist } from "@/reviewer-dash/app/_components/SecondPassChecklist";
-import { hackatimeCutoffUnix } from "@/reviewer-dash/app/_generated/config";
 import { ORE_PER_HOUR, TRACK_XP_PER_HOUR } from "@/lib/platform/review";
 import type { Track } from "@/lib/platform/progress";
 import { ReviewDetailTabs } from "@/reviewer-dash/app/_components/ReviewDetailTabs";
@@ -63,7 +64,6 @@ import { staffName } from "@/reviewer-dash/lib/staffName";
 import { unshipWarning } from "@/reviewer-dash/lib/unship";
 import {
   ActionButton,
-  Avatar,
   Badge,
   ButtonLink,
   Callout,
@@ -75,19 +75,20 @@ import {
   EmptyState,
   Flash,
   Icon,
-  Input,
   Mono,
   Muted,
   Table,
   TextLink,
   Textarea,
   buttonClass,
-  formatDate,
   formatDateTime,
   type GlyphName,
 } from "@/reviewer-dash/app/_ui/ui";
 import Tabs from "@/reviewer-dash/app/_ui/Tabs";
 import { Await } from "./Await";
+
+// The desk statuses a re-run of the evidence is offered for (review-decisions.ts RERUN_STATUSES, in the desk's words).
+const RERUN_STAGES = ["shipped", "fraud-review", "second_review"];
 
 export const metadata = { title: "Review desk" };
 export const dynamic = "force-dynamic";
@@ -139,11 +140,11 @@ function NoteCallout({
   );
 }
 
-// The two sources of logged hours, told apart without colour: Hackatime is solid ink, journals are ink stripes on the sunken track.
+// The two sources of logged hours, told apart by pattern as well as colour: Hackatime is solid, journals are stripes on the sunken track.
 // The legend swatches below use the same fills, and each row also names its source and its hours.
 const HOURS_FILL: Record<"hackatime" | "journals", CSSProperties> = {
-  hackatime: { background: "var(--text)" },
-  journals: { background: "repeating-linear-gradient(135deg, var(--text) 0 2px, transparent 2px 5px)", boxShadow: "inset 0 0 0 1px var(--text)" },
+  hackatime: { background: "var(--chart-1)" },
+  journals: { background: "repeating-linear-gradient(135deg, var(--chart-2) 0 2px, transparent 2px 5px)", boxShadow: "inset 0 0 0 1px var(--chart-2)" },
 };
 
 export default async function ReviewDetail({
@@ -151,7 +152,7 @@ export default async function ReviewDetail({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; ok?: string }>;
 }) {
   const access = await requirePage("reviewer");
   // Await the gate before the ship is read or the page streams. The actions re-check it on their own too.
@@ -161,18 +162,18 @@ export default async function ReviewDetail({
   // Gates the "AI time" tab: owner or second-pass reviewer, either stage.
   const canViewAiTime = access.isOwner || canSecondPass;
   const { id } = await params;
-  const { error } = await searchParams;
+  const { error, ok } = await searchParams;
   const projectId = Number(id);
   if (!Number.isFinite(projectId)) notFound();
 
-  const [staffSettings, data, allCollaborators, notes] = await Promise.all([
-    getStaffSettings(access.session.slackId),
+  const [staffSettings, data, allCollaborators, allNotes] = await Promise.all([
+    getStaffSettings(access.session.personId),
     getProject(projectId),
     listCollaboratorsForProject(projectId),
     listProjectNotes(projectId),
   ]);
   if (!data) notFound();
-  const { project: p, journals, reviewAudits } = data;
+  const { project: p, journals } = data;
   // A reviewer restricted to one queue can't open a project from the other.
   // Treat it the same as a missing project rather than exposing that it exists.
   if (access.reviewQueues !== "both" && p.kind !== access.reviewQueues) notFound();
@@ -196,17 +197,20 @@ export default async function ReviewDetail({
   const secondPassStage = isFinalStage && !isProposedBan && (isReal || p.second_pass_verdict === "not_fraud");
   // Nobody reviews a project they own or collaborate on, owners included (the actions refuse it too, see authorize in
   // actions-review.ts). The form is also hidden from an owner set to not review.
-  const isProjectOwner = !!p.users?.slack_id && p.users.slack_id === viewer;
-  const isCollaborator = !isProjectOwner && allCollaborators.some(
-    (c) => (c.status === "accepted" || c.status === "pending") && !!c.users?.slack_id && c.users.slack_id === viewer,
-  );
-  const isOwn = isProjectOwner || isCollaborator;
+  // Matched by Person id and by handle, so it holds for real ships and sample ones alike.
+  const isProjectOwner = viewerIsOnProject(access, p, []);
+  const isOwn = isProjectOwner || viewerIsOnProject(access, p, allCollaborators);
+  const isCollaborator = isOwn && !isProjectOwner;
+  // Other reviewers' words about the builder's own work (past review notes, staff notes, the first reviewer's note) are not shown to
+  // the builder or a collaborator; the verdicts themselves still are.
+  const reviewAudits = isOwn ? withoutReviewerNotes(data.reviewAudits) : data.reviewAudits;
+  const notes = isOwn ? [] : allNotes;
   const isHeld = !!p.hold_at;
   // hold_by is stored as "Name (handle)" (see holdReview in app/actions.ts).
   // Only the reviewer who set it (or an owner) may release it.
   const heldByMe = isHeld && p.hold_by?.match(/\(([^)]+)\)\s*$/)?.[1] === viewer;
-  const gateShip = { status: p.status, isReal, isHeld, isBanned: !!p.banned_at, isOwn };
-  const canReview = mayShowVerdictForm(access, { ...gateShip, isProposedBan, secondPassStage });
+  const gateShip = { status: p.status, isReal, isHeld, isBanned: !!p.banned_at, isOwn, isProposedBan };
+  const canReview = mayShowVerdictForm(access, { ...gateShip, secondPassStage });
   // Reviewer-side unship and send back show by the same rules the actions enforce (reviewGates.ts): owners and final reviewers,
   // never on your own project or while a hold is set, and an owner only for a real ship (mayUnship checks it again there).
   const unshipNote =
@@ -303,6 +307,16 @@ export default async function ReviewDetail({
       claimedHours: cHackatimeHours !== null && cHackatimeHours > 0 ? cHackatimeHours : cJournalHours,
     };
   });
+  // Per-person deflation on a real team ship: each person's hours on this ship's entries as the journals keep them now.
+  const keptOf = (j: (typeof journals)[number]) => Number(j.approved_hours ?? j.hours) || 0;
+  const teamPeople = [{ personId: p.user_id, name: builderNameFor(access, p.users, { fallback: p.user_id }) }, ...collaboratorHours.map((c) => ({ personId: c.userId, name: c.name }))];
+  const teamHours = isReal
+    ? teamPeople
+        .map((person) => ({ ...person, hours: round1(journals.filter((j) => !j.earlier_ship && j.user_id === person.personId).reduce((sum, j) => sum + keptOf(j), 0)) }))
+        .filter((person) => person.hours > 0)
+    : [];
+  // The owners' review questions for this ship's track (Review settings, Review fields). Answers go on a real ship's verdict only.
+  const reviewFields = isReal ? fieldsForTrack(await listReviewFields(), p.track ?? null) : [];
   // Legal name for owners/final reviewers only (builderNameFor); a first-pass
   // reviewer sees the Slack handle or display name.
   const ownerNameFor = (handle: string | null) => builderNameFor(access, p.users, { handle, fallback: p.user_id });
@@ -367,8 +381,6 @@ export default async function ReviewDetail({
       .join(", "),
   });
 
-  // One day before the global cutoff, for the extend-hours date input's max.
-  const maxExtendDateStr = new Date((hackatimeCutoffUnix - 86_400) * 1000).toISOString().slice(0, 10);
   const repoUrl = isSafeUrl(p.repo_url) ? p.repo_url : null;
   const githubOwnerProfile = githubRepoOwnerProfile(repoUrl);
   const demoUrl = isSafeUrl(p.demo_url) ? p.demo_url : null;
@@ -386,7 +398,7 @@ export default async function ReviewDetail({
   // Repo, README and demo sit right under the
   // project description, so a reviewer reads what it is before opening it.
   const projectLinks = (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       {repoUrl ? (
         <>
           {/* data-review-link lets ReviewForm record that the repo/demo was
@@ -418,46 +430,57 @@ export default async function ReviewDetail({
       ) : (
         <Badge tone="danger">No demo</Badge>
       )}
-      {/* The AI-usage check is a stub: it opens with the review service. */}
-      {isFinalStage && (
-        <p className="hc-caption w-full text-xs">AI-usage check: opens with the review service. Nothing here is saved.</p>
-      )}
     </div>
   );
 
-  const ownerCard = (ownerName: string) => {
-    const contributors = contributorsFor(ownerName);
+  // The builder line under the title: who built it, when and how long, all on one line.
+  const ownerByline = (ownerName: string) => {
+    const handle = p.users?.slack_id;
     return (
-      <Card padding="compact">
-        <div className="flex flex-wrap items-center gap-3">
-          <Avatar src={null} size={40} />
-          <div className="min-w-0 flex-1">
-            <TextLink href={`/players/${p.user_id}`} className="block truncate font-bold">
-              {ownerName}
-            </TextLink>
-            <div className="text-sm">
-              {p.users?.slack_id && <Mono>{p.users.slack_id}</Mono>}
-              {acceptedCollaborators.length > 0 && (
-                <Muted>
-                  {p.users?.slack_id ? " · " : ""}with {collaboratorHours.map((c) => c.name).join(", ")}
-                </Muted>
-              )}
-            </div>
-            <p className="hc-caption mt-1 text-sm">
-              Submitted {ago(p.shipped_at)} · {fmtHM(hours)} logged
-              {hackatimeProjectNames.length > 0 && (
-                <>
-                  {" · "}
-                  <a href="#hackatime" className="hc-link">
-                    Hackatime: {hackatimeProjectNames.join(", ")}
-                  </a>
-                </>
-              )}
-            </p>
-          </div>
-        </div>
-        {acceptedCollaborators.length > 0 && (
-          <div className="mt-4 border-t border-[var(--border)] pt-4">
+      <p className="rv-desk-byline">
+        <span>
+          by{" "}
+          <TextLink href={`/players/${p.user_id}`} className="font-medium">
+            {ownerName}
+          </TextLink>
+          {handle && handle !== ownerName && (
+            <>
+              {" "}
+              <span className="hc-muted">
+                <Mono>{handle}</Mono>
+              </span>
+            </>
+          )}
+          {acceptedCollaborators.length > 0 && <> with {collaboratorHours.map((c) => c.name).join(", ")}</>}
+        </span>
+        <span>Submitted {ago(p.shipped_at)}</span>
+        <span>{fmtHM(hours)} logged</span>
+        {hackatimeProjectNames.length > 0 && (
+          <a href="#hackatime" className="hc-link">
+            Hackatime: {hackatimeProjectNames.join(", ")}
+          </a>
+        )}
+        <Mono>#{p.id}</Mono>
+      </p>
+    );
+  };
+
+  // The builder's details, the eligibility checklist and, for a team, each contributor's time. One section of the evidence list.
+  const ownerDetails = (ownerName: string) => {
+    const contributors = contributorsFor(ownerName);
+    const team = acceptedCollaborators.length > 0;
+    return (
+      <Details
+        open={team}
+        summary={
+          <>
+            <Icon glyph="checkmark" size={18} className="hc-muted" />
+            {team ? "Contributors, eligibility and builder details" : "Eligibility and builder details"}
+          </>
+        }
+      >
+        {team && (
+          <div className="mb-4">
             <p className="hc-eyebrow mb-2">Time by contributor</p>
             <DescriptionList
               items={contributors.map((c) => [
@@ -472,12 +495,7 @@ export default async function ReviewDetail({
             </p>
           </div>
         )}
-        <details className="mt-3 border-t border-[var(--border)] pt-3">
-          <summary className="hc-caption inline-flex cursor-pointer items-center gap-1 text-sm">
-            <Icon glyph="checkmark" size={16} />
-            Eligibility check and builder details
-          </summary>
-          <ul className="hc-caption mt-2 flex list-disc flex-col gap-1 pl-5 text-sm">
+          <ul className="hc-caption flex list-disc flex-col gap-1 pl-5 text-sm">
             <li>
               <strong>Not</strong> a school assignment, and <strong>not</strong> built as paid work. Both are
               ineligible.
@@ -499,16 +517,15 @@ export default async function ReviewDetail({
                 : []),
             ]}
           />
-        </details>
-      </Card>
+      </Details>
     );
   };
 
   // ---- Right column tabs.
 
   // The Flagship award (Pixl's Beacon) sits next to the verdict: reviewers decide it while grading.
-  // toggleProjectPeak re-checks the reviewer role and own-project rule.
-  const flagshipCard = !isOwn && access.isReviewer && (
+  // toggleProjectPeak re-checks the reviewer role and own-project rule. Flagships are not built for real ships yet (plans/ROADMAP.md).
+  const flagshipCard = !isOwn && !isReal && access.isReviewer && (
     <Card
       padding="compact"
     >
@@ -584,7 +601,7 @@ export default async function ReviewDetail({
           Deflated {firstPassDeflated}h{firstPassCutPct > 0 ? ` (-${firstPassCutPct}%)` : ""}
         </p>
       )}
-      {p.first_pass_note && (
+      {p.first_pass_note && !isOwn && (
         <div className="mt-2">
           <p className="hc-eyebrow mb-1">Their note</p>
           <p className="whitespace-pre-wrap break-words text-sm">{p.first_pass_note}</p>
@@ -602,7 +619,8 @@ export default async function ReviewDetail({
             <h3 className="hc-heading text-base">
               {isProposedBan ? "Final pass" : secondPassStage ? "Second pass" : "First pass"}
             </h3>
-            <Details summary="How this pass works">
+            <details className="rv-howto">
+            <summary>How this pass works</summary>
             <p className="hc-caption text-sm">
               {isProposedBan
                 ? `A first-pass reviewer proposed banning this. Confirm it, or approve to overturn. Approving credits ${ORE_PER_HOUR} Ore and ${TRACK_XP_PER_HOUR} Track XP for each approved hour. Every verdict needs a note. You can only lower the credited hours.`
@@ -610,11 +628,10 @@ export default async function ReviewDetail({
                   ? `The final verdict, after the first pass. Approving credits ${ORE_PER_HOUR} Ore and ${TRACK_XP_PER_HOUR} Track XP for each approved hour. Every verdict needs a note. You can only lower the credited hours.`
                   : "Every verdict needs a note. Approving sends this to Second pass, where an owner or a final reviewer gives the verdict, so even with final-reviewer rights your first look is still a proposal. You can only lower the credited hours."}
             </p>
-            </Details>
+            </details>
             {isReal && (
               <p className="hc-caption my-3 text-sm">
-                Hours credited come from your decision on each journal entry (the Journals tab). Set every entry before the verdict.
-                {p.second_pass_verdict === "fraud" ? " The triage says Fraud, so this can only be sent back or banned." : ""}
+                The ship&apos;s hours are the sum of its journal entries. Lower a single entry on the Journals tab, or lower the total here; an entry you leave alone counts in full.
               </p>
             )}
             {!claimedByOther ? (
@@ -627,14 +644,15 @@ export default async function ReviewDetail({
               defaultHours={formDefaultHours}
               journalDeflatedHours={journalDeflatedHours}
               isSuper={access.isOwner}
-              canAiDraft={access.canAiDraft}
               canEditSubmission={access.canEditSubmission}
+              canEditFields={!isReal}
               secondPass={secondPassStage || isProposedBan}
               track={track}
               researchMode={Boolean(p.research_mode)}
               kind={p.kind === "hardware" ? "hardware" : "software"}
               ageFlag={ageFlag}
-              collaborators={collaboratorHours}
+              team={teamHours}
+              reviewFields={reviewFields}
               currentName={p.name}
               currentDescription={p.description}
               currentImageUrl={p.image_url}
@@ -732,49 +750,13 @@ export default async function ReviewDetail({
       )}
 
 
-      {canReview && (
-        <Details summary="Extend hours cutoff">
-          <form action={extendHoursCutoff} className="flex flex-col gap-3">
-            <input type="hidden" name="projectId" value={p.id} />
-            <p className="hc-caption text-sm">
-              Normally only hours from the program start onward count. If this project genuinely started earlier
-              and paused (verify against Hackatime&apos;s first-activity date), pick how far back to count from. This
-              raises the credited total, it never lowers it. Opens with the review service. Nothing here is saved.
-            </p>
-            <Input
-              type="date"
-              name="since"
-              required
-              max={maxExtendDateStr}
-              defaultValue={
-                p.hours_extended_since ? new Date(p.hours_extended_since).toISOString().slice(0, 10) : undefined
-              }
-            />
-            <Textarea
-              name="note"
-              required
-              rows={2}
-              placeholder="Why count from this date (the builder will see this)..."
-            />
-            <ActionButton
-              variant="outline"
-              pendingLabel="Extending..."
-              confirm="Recount this project's hours from that date? This only ever raises the credited total."
-              disabled
-            >
-              Extend cutoff
-            </ActionButton>
-          </form>
-        </Details>
-      )}
-
       {canSendBack && (
         <Details summary="Send back to first pass">
           <form action={sendBackToFirstPass} className="flex flex-col gap-3">
             <input type="hidden" name="projectId" value={p.id} />
             <p className="hc-caption text-sm">
-              Not confident enough to confirm or overturn the first pass yourself? Send it back to the front of the
-              queue for a fresh first-pass look instead. No verdict, no Ore credited yet.
+              Not confident enough to confirm or overturn the first pass yourself? Send it back to the first-pass queue
+              for a fresh look instead. This gives no verdict, and the Ore the first pass left pending is released.
             </p>
             <Textarea
               name="reason"
@@ -857,11 +839,6 @@ export default async function ReviewDetail({
             <span className="hc-mono ml-auto">{fmtHM(journalHours)}</span>
           </div>
         </div>
-        {p.hours_extended_since && (
-          <p className="hc-caption mt-3 border-t border-[var(--border)] pt-3 text-xs">
-            Counting hours from <strong>{formatDate(p.hours_extended_since)}</strong> (before the program start), set by <strong>{p.hours_extended_by}</strong>: {p.hours_extended_note}
-          </p>
-        )}
       </Card>
 
       <Card>
@@ -872,7 +849,7 @@ export default async function ReviewDetail({
             firstPassAt={p.first_pass_at}
             status={p.status}
           />
-          {isFinalStage && canSecondPass && (
+          {isFinalStage && canSecondPass && !isReal && (
             <SecondPassChecklist
               projectId={p.id}
               values={{
@@ -900,14 +877,20 @@ export default async function ReviewDetail({
       ),
       content: (
         <div className="pt-4">
-          <ProjectNotes projectId={p.id} notes={notes} />
+          {isOwn ? (
+            <EmptyState title="Your own project" icon="private">
+              Reviewers&apos; notes on your own project are hidden.
+            </EmptyState>
+          ) : (
+            <ProjectNotes projectId={p.id} notes={notes} />
+          )}
         </div>
       ),
     },
   ];
 
   return (
-    <div className="hc-review flex flex-col gap-6">
+    <div className="hc-review rv-page-full flex flex-col gap-6">
       {hasActiveClaim && canReview && <ReviewHeartbeat projectId={projectId} />}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -921,9 +904,9 @@ export default async function ReviewDetail({
         </div>
       </div>
 
-      {(error || claimedByOther) && (
+      {(error || ok || claimedByOther) && (
         <div className="flex flex-col gap-3">
-          <Flash error={error} />
+          <Flash error={error} ok={ok} />
           {claimedByOther &&
             (claimHandlePromise ? (
               <Suspense fallback={claimCallout(null)}>
@@ -937,49 +920,58 @@ export default async function ReviewDetail({
 
       <ReviewSplit initialWidth={staffSettings.reviewPanelWidth}>
         <div className="flex min-w-0 flex-col gap-6">
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
+          <header className="rv-desk-head">
+            <h1 className="hc-title break-words">{p.name}</h1>
+            <div className="rv-desk-meta">
               <StatusBadge status={p.status} />
               <span title="One track per project. It locks when the builder submits.">
                 <TrackBadge track={track} />
               </span>
               <TypeBadge type={p.project_type} />
-              <ShipBadges project={p} />
+              {/* The Update card below says it is an update ship, so the header leaves the Update badge out. */}
+              <ShipBadges project={p} showUpdate={false} />
               {p.is_peak && <Badge tone="yellow" icon="rep">Flagship</Badge>}
               {isHeld && (
                 <Badge tone="warning" icon="private">
                   On hold
                 </Badge>
               )}
-              <Muted className="ml-auto text-sm">
-                <Mono>#{p.id}</Mono>
-              </Muted>
+              <Suspense fallback={ownerByline(ownerNameFor(null))}>
+                <Await promise={ownerHandlePromise}>{(handle) => ownerByline(ownerNameFor(handle))}</Await>
+              </Suspense>
             </div>
-            <h1 className="hc-title mt-2 break-words">{p.name}</h1>
-          </div>
+          </header>
 
-          {/* Who built it, when and how long: first thing a reviewer needs, so
-              it sits right under the title. */}
-          <Suspense fallback={ownerCard(ownerNameFor(null))}>
-            <Await promise={ownerHandlePromise}>{(handle) => ownerCard(ownerNameFor(handle))}</Await>
-          </Suspense>
-
+          {/* The evidence: one sheet, each part a section with a rule between, the long ones open and close. */}
+          <section className="rv-desk-sheet" aria-label="Submission">
           {isAllowedImageSrc(p.image_url) && (
             <img
               src={p.image_url}
               alt=""
               referrerPolicy="no-referrer"
-              className="max-h-96 w-full rounded-lg border border-[var(--border)] bg-[var(--sunken)] object-contain"
+              className="rv-desk-image"
             />
           )}
 
           {p.description && (
-            <Card>
+            <Details
+              open
+              summary={
+                <>
+                  <Icon glyph="docs" size={18} className="hc-muted" />
+                  Description
+                </>
+              }
+            >
               <div className="hc-markdown" dangerouslySetInnerHTML={{ __html: renderMarkdown(p.description) }} />
-            </Card>
+            </Details>
           )}
 
-          {projectLinks}
+          <div className="rv-desk-links">{projectLinks}</div>
+
+          <Suspense fallback={ownerDetails(ownerNameFor(null))}>
+            <Await promise={ownerHandlePromise}>{(handle) => ownerDetails(ownerNameFor(handle))}</Await>
+          </Suspense>
 
           {isReal ? <ProjectRecordSummary project={p} showFitGateOutcome={false} /> : null}
           {isReal ? <FitGatePanel shipId={p.id} currentOutcome={p.fit_gate_outcome ?? null} canDecide={access.isReviewer && p.status === "shipped" && !isOwn && !isHeld} /> : null}
@@ -987,8 +979,17 @@ export default async function ReviewDetail({
           <DoubleDipBanner systemNote={p.system_note} />
           <PrecheckCallout view={precheckView(p)} />
           {/* The automated checks LOADOUT runs itself (lib/platform/fraud): pre-check, double dip, Telescreen and Fraudy. Read-only. */}
+          {isReal && access.isReviewer && !isOwn && RERUN_STAGES.includes(p.status) && (
+            <form action={rerunShipEvidence} className="flex flex-wrap items-center gap-3">
+              <input type="hidden" name="projectId" value={p.id} />
+              <ActionButton variant="outline" size="sm" icon="view-reload" pendingLabel="Reading again...">
+                Re-run the evidence
+              </ActionButton>
+              <Muted className="text-sm">Reads the repo, Hackatime and the automated checks again. Once every 10 minutes.</Muted>
+            </form>
+          )}
           <Suspense fallback={null}>
-            <FraudChecksPanel projectId={p.id} showScores={canViewAiTime || access.canFraudReview} />
+            <FraudChecksPanel projectId={p.id} showScores={canViewAiTime || access.canFraudReview} canDismiss={access.isReviewer && !isOwn} />
           </Suspense>
           {!p.used_ai && (
             <Suspense fallback={null}>
@@ -1007,17 +1008,19 @@ export default async function ReviewDetail({
               </Await>
             </Suspense>
           )}
-          {p.is_update && Number(p.prior_approved_hours) > 0 && (
-            <NoteCallout tone="warning" icon="important" title="Update ship: hours are cumulative">
-              Last approval credited {round1(Number(p.prior_approved_hours))}h (with any deflation already applied). The{" "}
-              {hours}h above is the whole project, so about {Math.max(round1(hours - Number(p.prior_approved_hours)), 0)}h is
-              new. Enter the credited TOTAL, deflating only the new work: Ore is credited as the difference from what this
-              project already earned.
-            </NoteCallout>
-          )}
-          {p.is_update && p.update_notes && (
-            <NoteCallout tone="info" icon="view-reload" title="What changed since last approval">
-              {p.update_notes}
+          {p.is_update && (
+            <NoteCallout tone="info" icon="view-reload" title="Update ship">
+              {Number(p.prior_approved_hours) > 0 && (
+                <p>
+                  {round1(Number(p.prior_approved_hours))}h were approved before, so about{" "}
+                  {Math.max(round1(hours - Number(p.prior_approved_hours)), 0)}h of the {hours}h total are new. Enter the credited
+                  total and lower only the new work: the Ore is the difference from what the project already earned.
+                </p>
+              )}
+              <p className={Number(p.prior_approved_hours) > 0 ? "mt-2" : undefined}>
+                <strong>What changed: </strong>
+                {p.update_notes?.trim() || "The builder wrote no change note."}
+              </p>
             </NoteCallout>
           )}
           {p.other_ysws_notes && (
@@ -1100,6 +1103,8 @@ export default async function ReviewDetail({
             </Card>
           )}
 
+          </section>
+
           <Suspense fallback={<CardSkeleton lines={6} />}>
             <Await
               promise={Promise.all([commitsPromise, yswsPromise, ownerHandlePromise, lapsesPromise])}
@@ -1136,7 +1141,7 @@ export default async function ReviewDetail({
           </Suspense>
         </div>
 
-        <aside data-review-panel className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-20 lg:max-h-[calc(100vh-13rem)] lg:self-start lg:overflow-y-auto lg:pr-1">
+        <aside data-review-panel className="rv-desk-panel flex min-w-0 flex-col gap-4 lg:sticky lg:top-20 lg:max-h-[calc(100dvh-12.5rem)] lg:self-start lg:overflow-y-auto">
           {/* Pinned above the tabs, never behind a click: the "stop and look
               at this before you decide" states. */}
           {isHeld && (
@@ -1164,13 +1169,6 @@ export default async function ReviewDetail({
             </Callout>
           )}
 
-          {secondPassStage && p.second_pass_note && (
-            <Card padding="compact">
-              <p className="hc-heading text-sm">Triage note ({staffName(p.second_pass_by, "a reviewer")})</p>
-              <p className="hc-caption mt-1 whitespace-pre-wrap text-sm">{p.second_pass_note}</p>
-            </Card>
-          )}
-
           {ageFlag && (
             <Callout tone="warning" icon="important">
               <p className="font-bold">Age eligibility</p>
@@ -1196,7 +1194,7 @@ export default async function ReviewDetail({
         </aside>
       </ReviewSplit>
 
-      <nav className="sticky bottom-0 z-10 -mx-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 [&>:last-child]:ml-auto border-t border-[var(--border)] bg-[var(--background)] px-6 py-3">
+      <nav aria-label="Previous and next ship" className="rv-page-footer flex flex-wrap items-center justify-between gap-x-4 gap-y-2 [&>:last-child]:ml-auto">
         <ReviewShortcuts />
         <Suspense fallback={<QueueNav prevId={null} nextHref={null} index={-1} total={0} />}>
           <Await promise={Promise.all([queuePromise, nextPromise])}>
@@ -1233,8 +1231,8 @@ function QueueNav({
   index: number;
   total: number;
 }) {
-  // The position goes on the Prev button ("Prev · 4/21") so it's readable at a glance; the middle of the bar lists the keyboard
-  // shortcuts. Next is not the next row of the list: it is the next ship that still needs a verdict.
+  // The position goes on the Prev button ("Prev · 4/21") so it's readable at a glance. Next is not the next row of the list: it is
+  // the next ship that still needs a verdict. The two buttons float over the page's bottom corners, with no bar behind them.
   const prev =
     prevId != null ? (
       <Link href={`/review/${prevId}`} prefetch={false} data-shortcut="prev" className={buttonClass("outline", "md")}>
@@ -1264,11 +1262,6 @@ function QueueNav({
   return (
     <>
       {prev}
-      <span className="hc-caption hidden flex-1 text-center text-xs md:block">
-        {index < 0 && total > 0 ? "Not in queue · " : ""}
-        <kbd className="hc-mono">←</kbd> <kbd className="hc-mono">→</kbd> move · <kbd className="hc-mono">R</kbd> repo ·{" "}
-        <kbd className="hc-mono">D</kbd> demo · <kbd className="hc-mono">1</kbd>-<kbd className="hc-mono">9</kbd> evidence tabs
-      </span>
       {next}
     </>
   );

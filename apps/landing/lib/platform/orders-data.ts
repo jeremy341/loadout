@@ -33,7 +33,7 @@
 import type { Prisma } from "../generated/prisma/client";
 import { queueOrderAlerts } from "./bot/order-alerts-data";
 import { checkReason, recordAudit } from "./audit";
-import { checkOrderedCost, overBudgetApproved } from "./fulfilment-desk";
+import { budgetOreOf, checkOrderedCost, overBudgetApproved } from "./fulfilment-desk";
 import { db } from "./db";
 import { getEarnedShopProgress } from "./earned-shop-progress";
 import { balances, checkLedgerEntry, type LedgerKind } from "./ledger";
@@ -111,7 +111,7 @@ async function lockedOrder(tx: Prisma.TransactionClient, orderId: string) {
   await tx.$queryRaw`SELECT "id" FROM "ShopOrder" WHERE "id" = ${orderId} FOR UPDATE`;
   return tx.shopOrder.findUnique({
     where: { id: orderId },
-    select: { number: true, status: true, personId: true, totalOre: true, lines: { select: { itemId: true, option: true, quantity: true } } },
+    select: { number: true, status: true, personId: true, totalOre: true, lines: { select: { itemId: true, option: true, quantity: true, baseUnitOre: true, item: { select: { baseOre: true } } } } },
   });
 }
 
@@ -200,13 +200,13 @@ async function placeInTx(
     };
   });
 
-  const { approved, usedRequisitions } = await getEarnedShopProgress(input.personId, tx);
+  const { approved, usedRequisitions, sale } = await getEarnedShopProgress(input.personId, tx);
   const available = requisitionsAvailable(requisitionsEarned(approved), usedRequisitions);
 
   const groups = await tx.ledgerEntry.groupBy({ by: ["status"], where: { personId: input.personId }, _sum: { amountOre: true } });
   const confirmedOre = balances(groups.map((group) => ({ status: group.status, amountOre: group._sum.amountOre ?? 0 }))).confirmed;
 
-  const priced = priceOrder({ items, approved, available, requisitionTrack: input.useRequisition ?? null, confirmedOre });
+  const priced = priceOrder({ items, approved, available, requisitionTrack: input.useRequisition ?? null, confirmedOre, salePercent: sale });
   if (!priced.ok) throw new Refused(priced.refusal);
 
   for (const need of stockNeeds(priced.value.lines)) {
@@ -232,7 +232,7 @@ async function placeInTx(
       region,
       ...(input.shipTo ? { shipTo: input.shipTo } : {}),
       lines: {
-        create: priced.value.lines.map((line) => ({ itemId: line.itemId, option: line.option, quantity: line.quantity, unitOre: line.unitOre })),
+        create: priced.value.lines.map((line) => ({ itemId: line.itemId, option: line.option, quantity: line.quantity, unitOre: line.unitOre, baseUnitOre: line.baseUnitOre })),
       },
       events: { create: { status: "placed", actorId: input.personId, at: now } },
       ...(priced.value.requisitionTrack ? { requisitions: { create: { personId: input.personId, track: priced.value.requisitionTrack } } } : {}),
@@ -252,7 +252,7 @@ async function placeInTx(
       number,
       totalOre: order.totalOre,
       requisition: priced.value.requisitionTrack ?? "none",
-      lines: priced.value.lines.map((line) => ({ itemId: line.itemId, option: line.option, quantity: line.quantity, unitOre: line.unitOre })),
+      lines: priced.value.lines.map((line) => ({ itemId: line.itemId, option: line.option, quantity: line.quantity, unitOre: line.unitOre, baseUnitOre: line.baseUnitOre })),
     },
   });
 
@@ -269,7 +269,7 @@ export async function resolveOrderId(ref: string): Promise<{ id: string; number:
   return db().shopOrder.findFirst({ where: { OR: or }, select: { id: true, number: true } });
 }
 
-// Owner: shipped -> delivered. Packing and shipping have their own functions, because they check the claim and record the shipment.
+// Owner or fulfilment lead: shipped -> delivered. A lead passes isOwner false, so they cannot deliver their own order. Packing and shipping have their own functions, because they check the claim and record the shipment.
 export async function advanceOrder(orderId: string, actorId: string, next: OrderStatus, isOwner: boolean): Promise<Result> {
   if (next !== "delivered") return no("use_action", "Pack and ship orders with their own actions, so the claim and the tracking are recorded.");
   return db().$transaction(async (tx): Promise<Result> => {
@@ -318,7 +318,7 @@ export async function packOrder(
     if (!(await hasOpenClaim(tx, orderId, fulfillerId))) return no("not_claimer", "Only the fulfiller who claimed this order can pack it.");
     const events = await tx.orderStatusEvent.findMany({ where: { orderId, status: { in: [FLAG_STATUS, FLAG_CLEARED_STATUS] } }, select: { status: true, at: true } });
     // The over-budget check (fulfilment-desk.ts): above the budget only after an owner approved it, and never while flagged.
-    const budget = checkOrderedCost({ costCents: cost.value, totalOre: order.totalOre, flagged: isFlaggedFromEvents(events), approved: overBudgetApproved(events) });
+    const budget = checkOrderedCost({ costCents: cost.value, budgetOre: budgetOreOf(order.lines, order.totalOre), flagged: isFlaggedFromEvents(events), approved: overBudgetApproved(events) });
     if (!budget.ok) return no(budget.code, budget.message);
     const verdict = checkAdvance(order.status, "packed");
     if (!verdict.ok) return no("wrong_status", verdict.message);
@@ -541,14 +541,19 @@ export async function flagOrder(orderId: string, fulfillerId: string, note: unkn
   });
 }
 
-// Owner: clears the over-budget flag so the order can be packed, shipped or granted.
+export const OWN_FLAG_MESSAGE = "Another owner or fulfilment lead has to approve this: you hold this order or flagged it over budget.";
+
+// Owner or fulfilment lead (the action's guard checks the role): clears the over-budget flag so the order can be packed, shipped or
+// granted. Four eyes: whoever holds the order's claim or raised the flag cannot approve their own spending; another owner or lead does.
 export async function clearOrderFlag(orderId: string, actorId: string, reason: string): Promise<Result> {
   return db().$transaction(async (tx): Promise<Result> => {
     const order = await lockedOrder(tx, orderId);
     if (!order) return no("not_found", "That order does not exist.");
     if (order.personId === actorId) return no("own_order", OWN_ORDER_MESSAGE);
-    const events = await tx.orderStatusEvent.findMany({ where: { orderId, status: { in: [FLAG_STATUS, FLAG_CLEARED_STATUS] } }, select: { status: true, at: true } });
+    const events = await tx.orderStatusEvent.findMany({ where: { orderId, status: { in: [FLAG_STATUS, FLAG_CLEARED_STATUS] } }, select: { status: true, at: true, actorId: true } });
     if (!isFlaggedFromEvents(events)) return no("not_flagged", "This order is not flagged.");
+    const flaggedBy = events.filter((event) => event.status === FLAG_STATUS).reduce<{ at: Date; actorId: string | null } | null>((latest, event) => (!latest || event.at >= latest.at ? event : latest), null);
+    if (flaggedBy?.actorId === actorId || (await hasOpenClaim(tx, orderId, actorId))) return no("own_flag", OWN_FLAG_MESSAGE);
 
     await tx.orderStatusEvent.create({ data: { orderId, status: FLAG_CLEARED_STATUS, actorId } });
     await recordAudit(tx, {

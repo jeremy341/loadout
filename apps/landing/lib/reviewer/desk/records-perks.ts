@@ -1,9 +1,11 @@
-// Reviewer pay and perks (area E, owner only). Pay per review is not set. Milestone perks are rewards for how many reviews a
+// Reviewer pay and perks (area E, owner only). Pay per review is in Ore, set in review-rules.ts (reviewPayoutFor). Milestone perks are rewards for how many reviews a
 // reviewer has done; the thresholds are working values, shown as provisional, and what each perk is has not been chosen.
 // Progress is counted in reviews (every counted verdict), never in hours or Ore. Pixl's tiers and pixel payouts are not copied.
 import { NOT_SET } from "./records-copy";
+import { REVIEWER_PAY_TEXT, reviewPayoutFor } from "@/lib/platform/review-rules";
 
-export const PAY_PER_REVIEW = NOT_SET;
+export const PAY_PER_REVIEW = `${reviewPayoutFor("approve").amountOre} Ore, or ${reviewPayoutFor("needs-changes").amountOre} for changes`;
+export const PAY_PER_REVIEW_NOTE = `${REVIEWER_PAY_TEXT} Owner decision, 22 Nov 2026. A first-pass approval's pay waits for the final verdict.`;
 export const PERKS_PROVISIONAL = "The owner has not set these milestones or what each perk is.";
 
 export type PerkMilestone = { id: string; reviews: number; label: string; perk: string };

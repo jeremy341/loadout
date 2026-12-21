@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   canSeeBuyerDetails,
+  describeRequirement,
   idsFromEnv,
   isOwnOrCollaborator,
   isOwnOrder,
@@ -131,6 +132,37 @@ describe("gates", () => {
     expect(landingFor(reviewer)).toBe("/review");
     expect(landingFor(helper)).toBe("/tickets");
     expect(landingFor(fulfiller)).toBe("/fulfillment");
+  });
+});
+
+describe("moderator and fulfilment lead", () => {
+  test("a moderator opens the Moderation pages and nothing else, and lands on reports", () => {
+    const moderator = access("mod@loadout.test", ["moderator"]);
+    expect(moderator).toMatchObject({ isModerator: true, isReviewer: false, isHelper: false, isFulfiller: false, isFulfilmentLead: false });
+    expect(satisfies(moderator, "moderator")).toBe(true);
+    for (const requirement of ["owner", "reviewer", "helper", "fulfiller", "fulfilment_lead"] as const) expect(satisfies(moderator, requirement)).toBe(false);
+    expect(landingFor(moderator)).toBe("/reports");
+  });
+
+  test("a fulfilment lead is a fulfiller as well, and lands on the desk", () => {
+    const lead = access("lead@loadout.test", ["fulfilment_lead"]);
+    expect(lead).toMatchObject({ isFulfilmentLead: true, isFulfiller: true, isModerator: false, isReviewer: false });
+    expect(satisfies(lead, "fulfilment_lead")).toBe(true);
+    expect(satisfies(lead, "fulfiller")).toBe(true);
+    expect(satisfies(lead, "owner")).toBe(false);
+    expect(landingFor(lead)).toBe("/fulfillment");
+  });
+
+  test("a plain fulfiller is not a lead, and an owner passes both new gates", () => {
+    expect(satisfies(access("f@loadout.test", ["fulfiller"]), "fulfilment_lead")).toBe(false);
+    const owner = access("owner@loadout.test", []);
+    expect(satisfies(owner, "moderator") && satisfies(owner, "fulfilment_lead")).toBe(true);
+  });
+
+  test("the role names read as plain words", () => {
+    expect(describeRequirement("moderator")).toBe("moderator");
+    expect(describeRequirement("fulfilment_lead")).toBe("fulfilment lead");
+    expect(describeRequirement({ review: "fraud" })).toBe("integrity reviewer");
   });
 });
 

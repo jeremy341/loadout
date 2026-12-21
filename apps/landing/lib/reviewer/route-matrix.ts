@@ -14,7 +14,15 @@
 // Someone with no role at all (a builder, nobody signed in) gets the plain 404 on every entry, pages and APIs alike.
 import { satisfies, type Requirement, type ReviewerAccess } from "./access";
 
-export type GuardArg = "owner" | "reviewer" | "staff" | "helper" | "fulfiller" | { review: "second_pass" } | { review: "fraud" };
+export type GuardArg =
+  | "owner"
+  | "reviewer"
+  | "staff"
+  | "helper"
+  | "fulfiller"
+  | "moderator"
+  | { review: "second_pass" }
+  | { review: "fraud" };
 
 export type RouteEntry = {
   /** The browser address on the review host (the proxy maps review.<host>/x to /reviewer/x). */
@@ -53,8 +61,8 @@ const FINAL = { review: "second_pass" } as const;
 const FRAUD = { review: "fraud" } as const;
 
 export const ROUTES: readonly RouteEntry[] = [
-  // The Overview is the owner's. Everyone else is sent on: a reviewer to their stats, the rest to their own landing page.
-  page("/", "page.tsx", "staff", "owner", { inPage: "redirects every non-owner to /review/stats (reviewer) or their landing page" }),
+  // The Overview is the owner's. Everyone else is sent to their own landing page (a reviewer to the queue).
+  page("/", "page.tsx", "staff", "owner", { inPage: "redirects every non-owner to their landing page" }),
   page("/settings", "settings/page.tsx", "staff"),
   // Every role makes its own MCP tokens here (Pixl's /mcp page); a token can never do more than its owner's role.
   page("/mcp", "mcp/page.tsx", "staff"),
@@ -62,23 +70,21 @@ export const ROUTES: readonly RouteEntry[] = [
   // and the page itself is a 404 while LOADOUT_SUPERADMIN_BOOTSTRAP_SECRET is unset (lib/platform bootstrap).
   page("/superadmin", "superadmin/page.tsx", "reviewer"),
 
-  // Review area (Pixl's review tabs).
+  // Review area (Pixl's review tabs). Old addresses that only pointed elsewhere (/review/hardware, /review/log, /review/audit,
+  // /review/proposed-bans, /stats) have no page: the proxy redirects them (movedTo in lib/reviewer/host.ts).
   page("/review", "review/(tabs)/page.tsx", "reviewer", "reviewer", { inPage: "lists only the viewer's queue (kind)" }),
-  page("/review/hardware", "review/hardware/page.tsx", "reviewer", "reviewer", { redirectsTo: "/review?kind=hardware", inPage: "a software-only reviewer is sent to /review" }),
   page("/review/reviewed", "review/(tabs)/reviewed/page.tsx", "reviewer"),
   page("/review/history", "review/(tabs)/history/page.tsx", "reviewer", "owner", { inPage: "owner, else redirect to /review" }),
   page("/review/stats", "review/(tabs)/stats/page.tsx", "reviewer"),
   page("/review/guidelines", "review/(tabs)/guidelines/page.tsx", "reviewer"),
   page("/review/second-pass", "review/(tabs)/second-pass/page.tsx", "reviewer", FINAL, { inPage: "owner or final reviewer, else redirect to /review" }),
-  page("/review/proposed-bans", "review/(tabs)/proposed-bans/page.tsx", "reviewer", "owner", { redirectsTo: "/review/second-pass?view=bans", inPage: "owner, else redirect to /review" }),
-  page("/review/log", "review/(tabs)/log/page.tsx", "reviewer", "owner", { redirectsTo: "/review/history?view=verdicts", inPage: "owner, else redirect to /review" }),
-  page("/review/audit", "review/(tabs)/audit/page.tsx", "reviewer", "owner", { redirectsTo: "/review/history?view=notes", inPage: "owner, else redirect to /review" }),
   page("/review/fraud-reviews", "review/(tabs)/fraud-reviews/page.tsx", FRAUD),
   page("/review/[id]", "review/[id]/page.tsx", "reviewer", "reviewer", {
     sample: "/review/2041",
     inPage: "404 for a ship outside the viewer's queue, for integrity and second-pass stages without the integrity tab, and for a queue page they may not open",
   }),
   page("/review/macros", "review/macros/page.tsx", "owner"),
+  page("/review/fields", "review/fields/page.tsx", "owner"),
   page("/review/pay", "review/pay/page.tsx", "owner"),
   page("/review/erasure", "review/erasure/page.tsx", "owner"),
   page("/review/age-exceptions", "review/age-exceptions/page.tsx", "owner"),
@@ -87,7 +93,8 @@ export const ROUTES: readonly RouteEntry[] = [
   page("/projects", "projects/page.tsx", "reviewer"),
   page("/projects/[id]", "projects/[id]/page.tsx", "reviewer", "reviewer", { sample: "/projects/2041" }),
 
-  // Custom Orders: request data and quote decisions are shared by reviewers and owners, with every write audited.
+  // Custom Orders have no pages of their own: a request opens on the fulfilment desk (/fulfillment/[ref]), and only owners quote,
+  // ask for changes or decline it (owner decision, 21 Dec 2026), with every write audited.
 
   // Owner pages.
   page("/players", "players/page.tsx", "owner"),
@@ -96,10 +103,11 @@ export const ROUTES: readonly RouteEntry[] = [
   page("/reviewers/[id]", "reviewers/[id]/page.tsx", "owner", "owner", { sample: "/reviewers/tamsin" }),
   page("/admins", "admins/page.tsx", "owner"),
   page("/fulfillers", "fulfillers/page.tsx", "owner"),
-  page("/reports", "reports/page.tsx", "owner"),
-  page("/reports/[id]", "reports/[id]/page.tsx", "owner", "owner", { sample: "/reports/312" }),
-  page("/violations", "violations/page.tsx", "owner"),
-  page("/bans", "bans/page.tsx", "owner"),
+  // Moderation: moderators and owners. Confirming, rejecting and lifting a ban are owner-only inside the Bans page and its actions.
+  page("/reports", "reports/page.tsx", "moderator"),
+  page("/reports/[id]", "reports/[id]/page.tsx", "moderator", "moderator", { sample: "/reports/312" }),
+  page("/violations", "violations/page.tsx", "moderator"),
+  page("/bans", "bans/page.tsx", "moderator"),
   page("/ideas", "ideas/page.tsx", "owner"),
   page("/notify", "notify/page.tsx", "owner"),
   page("/news", "news/page.tsx", "owner"),
@@ -112,12 +120,12 @@ export const ROUTES: readonly RouteEntry[] = [
   page("/referrals", "referrals/page.tsx", "owner"),
   page("/community-goals", "community-goals/page.tsx", "owner"),
   page("/show-n-tell", "show-n-tell/page.tsx", "owner"),
-  page("/stats", "stats/page.tsx", "owner", "owner", { redirectsTo: "/review/stats", inPage: "the proxy sends the old address /stats to /review/stats (lib/reviewer/host.ts), so this page is never reached on the review host" }),
 
-  // Queues of the helper and the fulfiller. Owners pass every gate.
+  // Queues of the helper and the fulfiller (a fulfilment lead is a fulfiller; the lead steps are actions on the desk). Owners pass
+  // every gate.
   page("/tickets", "tickets/page.tsx", "helper"),
   page("/fulfillment", "fulfillment/page.tsx", "fulfiller", "fulfiller", { inPage: "the fulfiller filter is the owner's (parseDeskFilters)" }),
-  page("/fulfillment/[ref]", "fulfillment/[ref]/page.tsx", "fulfiller", "fulfiller", { sample: "/fulfillment/lo-1101", inPage: "the address and label only for the fulfiller who claimed the order, or an owner; Custom Order decisions for reviewers and owners" }),
+  page("/fulfillment/[ref]", "fulfillment/[ref]/page.tsx", "fulfiller", "fulfiller", { sample: "/fulfillment/lo-1101", inPage: "the address and label only for the fulfiller who claimed the order, or an owner; Custom Order decisions for owners only" }),
 
   // JSON endpoints the review components call. Plain 404 without a role, 403 with a role that is not enough.
   api("/api/review/pending", "review/pending/route.ts", "reviewer"),

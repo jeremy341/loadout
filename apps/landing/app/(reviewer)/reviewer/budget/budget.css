@@ -1,4 +1,4 @@
-/* Budget (staff look: .ulpi/design/staff-monochrome.md). Scoped to .bud-page. */
+/* Budget (staff look: .ulpi/design/reviewer-orchard-layout.md). Scoped to .bud-page. */
 .bud-page { max-width: 100%; }
 /* An absolutely positioned screen-reader label inside a scrolling table would otherwise widen the whole page on a phone. */
 .bud-page .hc-table-wrap { position: relative; }

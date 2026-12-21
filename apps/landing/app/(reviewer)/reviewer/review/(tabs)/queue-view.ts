@@ -39,8 +39,3 @@ export function secondPassView(view: Query[string], owner: boolean) {
   if (view === "bans") return owner ? "bans" : null;
   return "reviews";
 }
-
-export function legacyHistoryHref(view: "verdicts" | "notes", query: Query) {
-  const { reviewer, sort, dir, verdict, page, size, per } = query;
-  return reviewHref("/review/history", { reviewer, sort, dir, verdict, page, size: size ?? per, view });
-}

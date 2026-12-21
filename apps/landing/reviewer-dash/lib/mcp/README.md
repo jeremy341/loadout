@@ -1,8 +1,9 @@
 # Staff MCP
 
 Ported from Pixl's staff MCP (`references/pixl/apps/internal-dashboard/lib/mcp/README.md`, MIT; see `reviewer-dash/PIXL-LICENSE.md`).
-A role-gated MCP endpoint (reads, plus two capped owner-only changes) at `/api/mcp` on the review host. Any staff role can use it from
-Claude Code, Claude Desktop or another MCP client, and sees only the tools their role allows.
+A role-gated MCP endpoint (reads, plus two capped changes: a ban proposal for moderators and owners, a ban lift for owners) at
+`/api/mcp` on the review host. Any staff role can use it from Claude Code, Claude Desktop or another MCP client, and sees only the
+tools their role allows.
 
 ## Why it lives here
 
@@ -35,10 +36,10 @@ simpler and easier to revoke than an OAuth flow.
 
 ## Changes over MCP
 
-`ban_propose` and `ban_lift` are owner-only. The first call returns a preview and a confirm token; only the same call repeated with
+`ban_propose` is for moderators and owners, and `ban_lift` is owner-only. The first call returns a preview and a confirm token; only the same call repeated with
 that token applies the change. The token is signed with `LOADOUT_MCP_CONFIRM_SECRET` (at least 32 characters; while it is unset every
 change is refused), is valid for 5 minutes, is bound to the owner, the builder, the length and the reason, and is single-use (its tag is
-the key of an `McpConfirmUse` row). At most 10 proposals and 20 lifts a day per owner. Both go through `lib/platform/moderation-data.ts`
+the key of an `McpConfirmUse` row). At most 10 proposals and 20 lifts a day per person. Both go through `lib/platform/moderation-data.ts`
 (`proposeBan`, `liftBans`), so the rules and the moderation-log and audit rows are the dashboard's own. On LOADOUT one owner proposes a
 ban and a different owner confirms it on the Bans page, so there is no direct ban tool.
 
@@ -55,9 +56,9 @@ ban and a different owner confirms it on the Bans page, so there is no direct ba
 | `orders_queue` | fulfiller | Fulfilment desk orders with country, item, stage and claim; no buyer identity or street address |
 | `loadout_stats` | owner | The Overview page's counts, with where they came from |
 | `player_find` | owner | Builders by display name, with id, counts and whether a ban is active |
-| `reports_open` | owner | Reports by status, with the reporter's and the reported builder's display names |
-| `bans_active` | owner | Bans in force now |
-| `ban_propose` | owner, **writes** | Proposes a ban (1, 7 or 30 days, or permanent) for another owner to confirm |
+| `reports_open` | moderator | Reports by status, with the reporter's and the reported builder's display names |
+| `bans_active` | moderator | Bans in force now |
+| `ban_propose` | moderator, **writes** | Proposes a ban (1, 7 or 30 days, or permanent) for another owner to confirm |
 | `ban_lift` | owner, **writes** | Lifts a builder's open bans |
 | `owner_audit_log` | owner | Recent audit rows (no IP, user agent, reason or before/after values) |
 | `owner_team` | owner | Who holds which staff role, by display name |
@@ -72,7 +73,7 @@ uses for them), `pixels_adjust`, the direct `ban_player`, events and notificatio
 
 ## Rules for adding a tool
 
-1. Read-only by default. A write tool is owner-only, sets `write: true` (clients then prompt), requires a reason, previews first and
+1. Read-only by default. A write tool is owner-only (a ban proposal is also a moderator's, as on the dashboard), sets `write: true` (clients then prompt), requires a reason, previews first and
    applies only with a single-use confirm token the server signed, is capped per day, and goes through the dashboard's own data layer
    rule (`lib/platform/*-data.ts`) instead of copying it. No verdict or payout tools, no SQL passthrough.
 2. Lowest role that needs it, and never lower than the dashboard page that shows the same data. Reuse the dashboard's own visibility

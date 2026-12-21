@@ -12,7 +12,7 @@
 }
 
 .rf-claim[data-state="refused"] {
-  border-bottom: 2px solid var(--text);
+  border-bottom: 2px solid var(--st-err);
 }
 
 .rf-claim-refused {
@@ -98,16 +98,25 @@
   margin-left: auto;
 }
 
+/* The keyboard hints: a quiet row under the buttons, each shortcut kept whole on its line. */
 .rf-hints {
   display: none;
+  gap: 4px 14px;
+  flex-wrap: wrap;
+  padding-top: 2px;
+  color: var(--muted);
   font-size: calc(12px * var(--reviewer-reading-scale, 1));
-  line-height: 1.6;
+  line-height: 1.5;
 }
 
 @media (min-width: 1024px) {
   .rf-hints {
-    display: block;
+    display: flex;
   }
+}
+
+.rf-hint {
+  white-space: nowrap;
 }
 
 .rf-hints kbd {

@@ -55,6 +55,11 @@ Written from the code on this base. Each names its routes and code, and says wha
 | [`pixl-style-journals.md`](pixl-style-journals.md) | Scoped brief, 20 Dec 2026 | Journals are optional and work as Pixl's do: the writer, the project journal, the ship checklist and the verdict form's credit line |
 | [`reviewer-mcp.md`](reviewer-mcp.md) | Scoped brief, 21 Dec 2026 | The reviewer site's MCP access page (Pixl's `/mcp`), its owner rail entry and the Settings line |
 | [`platform-paper-refresh.md`](platform-paper-refresh.md) | Scoped brief, 21 Dec 2026 | The participant shell in the homepage look, the new home page at `/dashboard` and Projects |
+| [`reviewer-reship-clarity.md`](reviewer-reship-clarity.md) | Scoped brief, 21 Dec 2026 | A re-shipped ship shows one Update card, folds earlier journal entries and check results away, and the desk drops controls that did nothing |
+| [`reviewer-evidence.md`](reviewer-evidence.md) | Scoped brief, 21 Dec 2026 | Real ships' commits, diffs and README from GitHub, co-author lines, re-running the evidence and dismissable evidence flags |
+| [`reviewer-fields-deflation.md`](reviewer-fields-deflation.md) | Scoped brief, 21 Dec 2026 | Per-person hours on team ships and owner-defined review questions |
+| [`reviewer-staff-shop.md`](reviewer-staff-shop.md) | Scoped brief, 21 Dec 2026 | The staff Shop and Item details pages on the real catalogue: shown, units left and price |
+| [`reviewer-hub-tabs.md`](reviewer-hub-tabs.md) | Scoped brief, 21 Dec 2026 | The owner rail as 14 links, with related pages as tabs on a hub |
 
 ## Staff-stream briefs (open or untouched)
 

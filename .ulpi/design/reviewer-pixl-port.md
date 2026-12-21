@@ -1,6 +1,8 @@
 # Reviewer site: a 1:1 port of Pixl's internal dashboard
 
 > **Look superseded 14 Dec 2026 by `staff-monochrome.md`.** The Pixl colour tokens and quiet red-accent look are replaced by strict black and white; the layout and behaviour decisions here still stand.
+>
+> **Look superseded again 20 Dec 2026 by `reviewer-orchard-layout.md`** (Orchard UI layout in LOADOUT's colours; the owner's rail is now a floating sheet). The behaviour decisions still stand.
 
 **Status:** owner direction 16 Nov 2026. "Copy the Pixl dash 1 to 1, from UI to features, then remove and adjust. Copy the code 1 to 1 so we get good formatting." This replaces the hand-built reviewer UI (the LOADOUT-styled build, then the egg-styled build). The earlier `reviewer-desk-parity.md` describes features and history, and the egg restyle brief (removed on 13 Dec 2026, see git history) did too; where they conflict with this file, this file wins for look, layout and page structure.
 

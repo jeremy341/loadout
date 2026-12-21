@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { canTransition, clampSummary, FRAUD_STATUSES, latestPerKind, recordCheck, SUMMARY_MAX, type CheckRow, type CheckStore } from "./checks";
+import { canTransition, clampSummary, FRAUD_STATUSES, latestPerKind, recordCheck, splitByShip, SUMMARY_MAX, type CheckRow, type CheckStore } from "./checks";
 
 const at = (minute: number) => new Date(Date.UTC(2026, 10, 19, 10, minute));
 const row = (kind: string, status: string, minute: number): CheckRow => ({ id: `${kind}-${minute}`, projectId: "p1", kind, status, score: null, summary: null, detail: null, checkedAt: at(minute) });
@@ -31,6 +31,19 @@ describe("latestPerKind", () => {
   test("keeps the newest row of each kind, in kind order", () => {
     const rows = [row("robert", "pending", 1), row("double-dip", "cleared", 5), row("robert", "flagged", 9), row("precheck", "cleared", 3)];
     expect(latestPerKind(rows).map((r) => `${r.kind}:${r.status}`)).toEqual(["precheck:cleared", "robert:flagged", "double-dip:cleared"]);
+  });
+});
+
+describe("splitByShip", () => {
+  test("a re-ship's own rows are current, and the last ship's newest rows fold away as earlier", () => {
+    const rows = [row("precheck", "flagged", 1), row("double-dip", "flagged", 2), row("precheck", "cleared", 20), row("robert", "pending", 25)];
+    const split = splitByShip(rows, at(10));
+    expect(split.current.map((r) => `${r.kind}:${r.status}`)).toEqual(["precheck:cleared", "robert:pending"]);
+    expect(split.earlier.map((r) => `${r.kind}:${r.status}`)).toEqual(["precheck:flagged", "double-dip:flagged"]);
+  });
+  test("with no submission date every row is this ship's", () => {
+    const rows = [row("precheck", "flagged", 1)];
+    expect(splitByShip(rows, null)).toEqual({ current: rows, earlier: [] });
   });
 });
 

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { projectRow } from "./real";
+import { journalRow, projectRow } from "./real";
 import type { DeskShip } from "@/lib/platform/review-data";
 
 describe("real reviewer project row", () => {
@@ -61,8 +61,30 @@ describe("real reviewer project row", () => {
       ai_use_categories: ["research-explanation", "code-generation"],
       ai_estimated_percent: 72,
       ai_generated_description: "Generated the parser tests.",
+      used_ai: true,
+      ai_notes: "Generated the parser tests.",
       fit_gate_outcome: "partially-eligible-scope",
       fit_gate_at: "2026-12-10T12:00:00.000Z",
     });
   });
+});
+
+describe("real journal entries on an update ship", () => {
+  const entry = (status: string, keptMinutes: number | null = null) =>
+    ({ seq: 7, authorId: "builder", title: "", body: "Work", hours: 2, minutes: 120, keptMinutes, reviewReason: null, status, createdAt: new Date("2026-12-01T00:00:00Z"), lapseUrl: null, lapseVerified: null }) as unknown as DeskShip["journals"][number];
+
+  test("an entry approved before is from an earlier ship while the project is reviewed again", () => {
+    expect(journalRow({ seq: 100001, status: "submitted" }, entry("approved", 90)).earlier_ship).toBe(true);
+    expect(journalRow({ seq: 100001, status: "second-pass" }, entry("logged")).earlier_ship).toBe(false);
+  });
+
+  test("on an approved project every entry is that ship's own", () => {
+    expect(journalRow({ seq: 100001, status: "approved" }, entry("approved", 120)).earlier_ship).toBe(false);
+  });
+});
+
+test("a builder who declared no AI reads as not using AI", () => {
+  const ship = { aiUseCategories: ["no-ai"], aiEstimatedPercent: null, aiGeneratedDescription: null } as unknown as DeskShip;
+  const row = projectRow({ ...(ship as object), owner: { id: "b", displayName: "B", birthday: null }, journals: [], facts: {}, createdAt: new Date(), status: "submitted", track: "Tools" } as unknown as DeskShip, () => "");
+  expect(row.used_ai).toBe(false);
 });

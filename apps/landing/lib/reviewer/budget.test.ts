@@ -1,6 +1,26 @@
 import { describe, expect, test } from "bun:test";
-import { builderBalances, formatOre, formatUsd, openOrdersToBuy, oreByTrack, oreCents, ordersByMonth, PLATFORM_BUDGET_CENTS, platformCentsPerDay, reserves, RUN_DAYS, UNDECIDED } from "./budget";
-import { FULFILMENT_ORDERS, oreTotal } from "./fulfilment";
+import { DISCOUNT_CAP_PERCENT } from "../platform/shop";
+import { bestDiscountPercent, requisitionsAvailable, requisitionsEarned } from "../platform/requisitions";
+import {
+  builderBalances,
+  costAtDiscount,
+  discountRatio,
+  formatOre,
+  formatUsd,
+  openOrdersToBuy,
+  oreByTrack,
+  oreCents,
+  ordersByMonth,
+  PLATFORM_BUDGET_CENTS,
+  platformCentsPerDay,
+  reserves,
+  RUN_DAYS,
+  sampleBudgetData,
+  UNDECIDED,
+  type BudgetData,
+  type BudgetOrder,
+} from "./budget";
+import { baseOreTotal, FULFILMENT_ORDERS, oreTotal } from "./fulfilment";
 import { PLAYERS } from "./people";
 
 describe("the decided figures", () => {
@@ -37,6 +57,8 @@ describe("the decided figures", () => {
 });
 
 describe("what is still owed", () => {
+  const sample = sampleBudgetData();
+
   test("a balance is what was earned less what was spent, and never below zero", () => {
     const rows = builderBalances();
     for (const row of rows) {
@@ -53,34 +75,89 @@ describe("what is still owed", () => {
     expect(row?.spent).toBe(FULFILMENT_ORDERS.filter((order) => order.buyer === buyer && (order.status as string) !== "cancelled").reduce((sum, order) => sum + oreTotal(order), 0));
   });
 
-  test("only orders whose cost is not recorded yet are reserved", () => {
+  test("only orders whose items are not bought yet are reserved", () => {
     const open = openOrdersToBuy();
     expect(open.length).toBeGreaterThan(0);
     expect(open.every((order) => ["new", "claimed"].includes(order.status))).toBe(true);
-    expect(open.some((order) => order.status === "new")).toBe(true);
+    expect(sample.orders.filter((order) => order.open)).toHaveLength(open.length);
   });
 
   test("a cancelled order costs nothing", () => {
     const cancelled = FULFILMENT_ORDERS.find((order) => (order.status as string) === "cancelled");
     if (!cancelled) return;
     expect(openOrdersToBuy([cancelled])).toEqual([]);
-    expect(ordersByMonth([cancelled])).toEqual([]);
+    expect(sampleBudgetData(PLAYERS, [cancelled]).orders).toEqual([]);
     expect(builderBalances(PLAYERS, [cancelled]).find((row) => row.handle === cancelled.buyer)?.spent ?? 0).toBe(0);
   });
 
-  test("the total is the two lines, counted once, and agrees with the dollar rate", () => {
-    const owed = reserves();
-    expect(owed.lines.map((line) => line.id)).toEqual(["balances", "open-orders"]);
-    expect(owed.totalOre).toBe(owed.lines[0].ore + owed.lines[1].ore);
-    expect(owed.totalCents).toBe(owed.lines[0].cents + owed.lines[1].cents);
-    expect(owed.lines[1].ore).toBe(openOrdersToBuy().reduce((sum, order) => sum + oreTotal(order), 0));
-    expect(reserves([], []).totalCents).toBe(0);
+  test("the total is the two lines, counted once", () => {
+    const owed = reserves(sample);
+    expect(owed.lines.map((line) => line.id)).toEqual(["balances", "open-orders", "reviewer-pay"]);
+    for (const key of ["ore", "cents", "expectedCents", "maxCents"] as const) {
+      const total = { ore: owed.totalOre, cents: owed.totalCents, expectedCents: owed.totalExpectedCents, maxCents: owed.totalMaxCents }[key];
+      expect(total).toBe(owed.lines[0][key] + owed.lines[1][key] + owed.lines[2][key]);
+    }
+    expect(reserves({ ...sample, builders: [], orders: [] }).totalMaxCents).toBe(0);
+  });
+
+  test("reviewer pay owed is reserved at the internal rate, and paid-out pay is not", () => {
+    const owed = reserves({ ...sample, builders: [], orders: [], reviewerPay: { pendingOre: 30, paidOre: 500 } });
+    const pay = owed.lines.find((line) => line.id === "reviewer-pay");
+    expect(pay).toMatchObject({ ore: 30, cents: oreCents(30), expectedCents: oreCents(30), maxCents: oreCents(30) });
+    expect(pay?.note).toContain("500 Ore has been paid out");
+    expect(owed.totalOre).toBe(30);
+  });
+
+  test("open orders cost their items before the builders' discounts", () => {
+    const [, open] = reserves(sample).lines;
+    expect(open.cents).toBe(oreCents(openOrdersToBuy().reduce((sum, order) => sum + Math.max(baseOreTotal(order), oreTotal(order)), 0)));
+    expect(open.cents).toBeGreaterThanOrEqual(oreCents(open.ore));
+    expect(open.expectedCents).toBe(open.cents);
+    expect(open.maxCents).toBe(open.cents);
+  });
+
+  test("a balance costs at most its value at that builder's own best discount, not 40% for everyone", () => {
+    const data: BudgetData = { ...sample, orders: [], builders: [{ balanceOre: 100, bestDiscountPercent: 0 }, { balanceOre: 100, bestDiscountPercent: 20 }, { balanceOre: 0, bestDiscountPercent: 40 }] };
+    const [balances] = reserves(data).lines;
+    expect(balances.cents).toBe(8700);
+    expect(balances.maxCents).toBe(4350 + costAtDiscount(4350, 20));
+    expect(balances.maxCents).toBeLessThan(costAtDiscount(8700, DISCOUNT_CAP_PERCENT));
+    expect(costAtDiscount(600, 40)).toBe(1000);
+    expect(costAtDiscount(600, 90)).toBe(1000);
+    expect(costAtDiscount(600, 0)).toBe(600);
+  });
+
+  test("the expected cost uses the discount builders got on past orders, between the plain rate and the most", () => {
+    const orders: BudgetOrder[] = [{ open: false, placedAt: new Date(0), paidOre: 80, baseOre: 100 }];
+    expect(discountRatio(orders)).toBe(1.25);
+    expect(discountRatio([])).toBe(1);
+    const owed = reserves({ ...sample, orders, builders: [{ balanceOre: 100, bestDiscountPercent: 40 }] });
+    expect(owed.lines[0].expectedCents).toBe(Math.round(4350 * 1.25));
+    const capped = reserves({ ...sample, orders, builders: [{ balanceOre: 100, bestDiscountPercent: 10 }] });
+    expect(capped.lines[0].expectedCents).toBe(capped.lines[0].maxCents);
+  });
+
+  test("each sample builder's best discount is their best track's level discount plus a requisition, never above the cap", () => {
+    for (const [index, player] of PLAYERS.entries()) {
+      const best = sample.builders[index].bestDiscountPercent;
+      expect(best).toBe(bestDiscountPercent(player.approved, requisitionsAvailable(requisitionsEarned(player.approved))));
+      expect(best).toBeLessThanOrEqual(DISCOUNT_CAP_PERCENT);
+    }
+  });
+
+  test("a running shop-wide sale is named on the balances line, and none is named without one", () => {
+    const data: BudgetData = { ...sample, builders: [{ balanceOre: 1000, bestDiscountPercent: 25 }], salePercent: 15 };
+    expect(reserves(data).lines.find((line) => line.id === "balances")?.note).toContain("with the 15% shop-wide sale on top");
+    expect(reserves(sample).lines.find((line) => line.id === "balances")?.note).not.toContain("sale");
+    expect(reserves(data).lines.find((line) => line.id === "balances")?.maxCents).toBe(costAtDiscount(oreCents(1000), 25));
   });
 });
 
 describe("the tables", () => {
+  const sample = sampleBudgetData();
+
   test("orders by month are newest first and add up to every order", () => {
-    const rows = ordersByMonth();
+    const rows = ordersByMonth(sample.orders);
     const counted = FULFILMENT_ORDERS.filter((order) => (order.status as string) !== "cancelled");
     expect(rows.reduce((sum, row) => sum + row.orders, 0)).toBe(counted.length);
     expect(rows.reduce((sum, row) => sum + row.ore, 0)).toBe(counted.reduce((sum, order) => sum + oreTotal(order), 0));
@@ -90,9 +167,9 @@ describe("the tables", () => {
   });
 
   test("Ore by track covers the four tracks at ten Ore an hour", () => {
-    const rows = oreByTrack();
+    const rows = oreByTrack(sample.tracks);
     expect(rows.map((row) => row.track)).toEqual(["Tools", "Systems", "Compute", "Hardware"]);
-    for (const row of rows) expect(row.ore).toBe(row.hours * 10);
+    for (const row of rows) expect(row.ore).toBe(Math.round(row.hours * 10));
     expect(Math.max(...rows.map((row) => row.share))).toBe(100);
     expect(oreByTrack([]).every((row) => row.share === 0 && row.ore === 0)).toBe(true);
   });

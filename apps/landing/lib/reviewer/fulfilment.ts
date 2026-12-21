@@ -356,6 +356,11 @@ export function oreTotal(order: FulfilmentOrder): number {
   return linesFor(order).reduce((sum, line) => sum + line.total, 0);
 }
 
+// The order's items at their price before the builder's discount and Requisition: what the supplier charges for (owner, 21 Dec 2026).
+export function baseOreTotal(order: FulfilmentOrder): number {
+  return linesFor(order).reduce((sum, line) => sum + line.item.baseOre * line.quantity, 0);
+}
+
 export function itemTotal(order: FulfilmentOrder): number {
   return linesFor(order).reduce((sum, line) => sum + line.quantity, 0);
 }
@@ -377,9 +382,10 @@ export function formatUsd(cents: number): string {
   return `${cents < 0 ? "-" : ""}$${(Math.abs(cents) / 100).toFixed(2)}`;
 }
 
-// The most a fulfiller should pay: the order's Ore total at the shop rate. Above it, flag the order instead of buying.
+// The most a fulfiller should pay: the items' Ore before the builder's discount, at the shop rate, as on the real desk
+// (lib/platform/fulfilment-desk.ts budgetOreOf). Above it, flag the order instead of buying.
 export function budgetCents(order: FulfilmentOrder): number {
-  return oreToCents(oreTotal(order));
+  return oreToCents(Math.max(baseOreTotal(order), oreTotal(order)));
 }
 
 export function budgetUsd(order: FulfilmentOrder): string {
@@ -771,7 +777,8 @@ export type ShopEconomy = { orders: number; redeemedOre: number; redeemedCents: 
 export function shopEconomy(orders: readonly FulfilmentOrder[] = FULFILMENT_ORDERS): ShopEconomy {
   const costed = orders.filter((order) => order.status !== "cancelled" && order.actualCostUsd !== undefined);
   const redeemedOre = costed.reduce((sum, order) => sum + oreTotal(order), 0);
-  const redeemedCents = costed.reduce((sum, order) => sum + budgetCents(order), 0);
+  // What the builders' Ore is worth at the rate, not the buy budget: the comparison is Ore in against dollars out.
+  const redeemedCents = costed.reduce((sum, order) => sum + oreToCents(oreTotal(order)), 0);
   const spentCents = costed.reduce((sum, order) => sum + (costCents(order) ?? 0), 0);
   return { orders: costed.length, redeemedOre, redeemedCents, spentCents, netCents: redeemedCents - spentCents };
 }

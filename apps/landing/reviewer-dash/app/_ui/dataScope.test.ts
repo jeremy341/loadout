@@ -45,14 +45,15 @@ describe("dataScopeFor", () => {
     for (const path of ["/admins", "/reviewers", "/reviewers/lintel"]) expect(dataScopeFor(path), path).toBeNull();
   });
 
-  test("the fulfilment desk and roster say their changes are saved", () => {
+  test("the fulfilment desk and roster say their data is in the database", () => {
     for (const path of ["/fulfillment", "/fulfilment", "/fulfillment/lo-1101", "/fulfillers"]) {
       expect(dataScopeFor(path)?.kind, path).toBe("saved");
     }
   });
 
-  test("an unknown page defaults to the sample warning, a trailing slash is ignored", () => {
-    expect(dataScopeFor("/shop/")?.kind).toBe("sample");
+  test("an unknown page defaults to the sample warning, a trailing slash is ignored, and the staff shop is saved", () => {
+    expect(dataScopeFor("/shop/")?.kind).toBe("saved");
+    expect(dataScopeFor("/shop-detail")?.kind).toBe("saved");
     expect(dataScopeFor("/ideas")?.text).toContain("memory");
     expect(dataScopeFor("/operations/")?.kind).toBe("saved");
   });

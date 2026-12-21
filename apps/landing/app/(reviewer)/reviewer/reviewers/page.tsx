@@ -8,18 +8,14 @@ import {
   SECOND_PASS,
 } from "@/reviewer-dash/lib/guard";
 import { listAdmins, reviewerStatsBySlackId, displayNamesBySlackId, type ReviewerStats } from "@/reviewer-dash/lib/db";
-import { addReviewer } from "@/reviewer-dash/app/actions";
 import { slackHandles } from "@/reviewer-dash/lib/slack";
-import { TeamDataNote } from "@/reviewer-dash/app/_components/TeamDataNote";
 import {
-  ActionButton,
   Badge,
+  ButtonLink,
   Card,
   CardHeader,
   EmptyRow,
-  Field,
   FilterBar,
-  Input,
   Mono,
   Muted,
   PageHeader,
@@ -61,9 +57,9 @@ export default async function ReviewersPage({
   const blocked = new Set(admins.filter((a) => a.permissions.includes(NO_REVIEW)).map((a) => a.slack_id));
   // Owners review whether or not they have a team row.
   const owners = new Set(ownerSlackIds());
-  const secondPassIds = secondPassSlackIds();
-  const isFinalReviewer = (id: string, perms: string[]) =>
-    perms.includes(SECOND_PASS) || (secondPassIds.length > 0 ? secondPassIds.includes(id) : owners.has(id));
+  // Owners are always final reviewers, and LOADOUT_SECOND_PASS_EMAILS adds to the grant (lib/reviewer/access.ts resolveAccess).
+  const secondPassIds = await secondPassSlackIds();
+  const isFinalReviewer = (id: string, perms: string[]) => perms.includes(SECOND_PASS) || secondPassIds.includes(id) || owners.has(id);
   const implicit = [...owners].filter((id) => !inTable.has(id) && !blocked.has(id));
   const allReviewers = [
     ...implicit.map((id) => ({ slack_id: id, name: "", permissions: [] as string[] })),
@@ -108,6 +104,11 @@ export default async function ReviewersPage({
         title="Reviewers"
         count={allReviewers.length}
         description="Everyone who can work the ship queue. Open a reviewer for their full stats and review history."
+        actions={
+          <ButtonLink href="/admins" variant="outline" size="sm" icon="member-add">
+            Add a reviewer on Team &amp; roles
+          </ButtonLink>
+        }
       />
 
       <StatGrid>
@@ -115,26 +116,6 @@ export default async function ReviewersPage({
         <Stat label="Final approvals" value={totals.approved} icon="checkmark-all" />
         <Stat label="Hours credited" value={Math.round(totals.hours * 10) / 10} icon="clock" />
       </StatGrid>
-
-      <Card>
-        <CardHeader title="Add a reviewer" icon="member-add" />
-        <form action={addReviewer} className="grid grid-cols-1 items-end gap-4 sm:grid-cols-[1fr_1fr_auto]">
-          <Field label="Display name" hint="Optional">
-            <Input name="name" placeholder="e.g. Lanternfly" />
-          </Field>
-          <Field label="Handle">
-            <Input name="slackId" required placeholder="e.g. lanternfly" className="hc-mono" />
-          </Field>
-          <ActionButton icon="member-add" pendingLabel="Adding...">
-            Add reviewer
-          </ActionButton>
-        </form>
-        <p className="hc-caption mt-3 text-xs">
-          Use the handle they sign in with. If they&apos;re already on the team, this just grants them review access
-          on top.
-        </p>
-        <TeamDataNote className="mt-3" />
-      </Card>
 
       <div>
         <FilterBar q={q} placeholder="Search reviewers by name or handle" />
@@ -179,7 +160,7 @@ export default async function ReviewersPage({
             })}
             {reviewers.length === 0 && (
               <EmptyRow colSpan={6} title={needle ? "No reviewers match that search" : "No reviewers yet"} icon="leaders">
-                {needle ? undefined : "Add someone above to start clearing the queue."}
+                {needle ? undefined : "Add reviewers on Team & roles to start clearing the queue."}
               </EmptyRow>
             )}
           </Table>

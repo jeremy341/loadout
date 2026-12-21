@@ -54,6 +54,16 @@ export function budgetCents(totalOre: number): number {
   return Math.floor((Math.max(0, totalOre) * CENTS_PER_TEN_ORE) / 10);
 }
 
+export type BudgetLine = { quantity: number; baseUnitOre: number | null; item: { baseOre: number } };
+
+// The Ore a fulfiller may spend on: each line at the item's price before the builder's discount and Requisition, since the supplier
+// charges for the item, not the discount (owner, 21 Dec 2026). An order placed before the base price was stored uses the item's price
+// now. Never below what the builder paid.
+export function budgetOreOf(lines: readonly BudgetLine[], paidOre: number): number {
+  const base = lines.reduce((sum, line) => sum + Math.max(0, line.quantity) * (line.baseUnitOre ?? line.item.baseOre), 0);
+  return Math.max(base, paidOre);
+}
+
 export function formatUsd(cents: number): string {
   const sign = cents < 0 ? "-" : "";
   return `${sign}$${(Math.abs(cents) / 100).toFixed(2)}`;
@@ -73,11 +83,12 @@ export type Verdict = { ok: true } | { ok: false; code: string; message: string 
 
 // The over-budget check on Sourcing -> Ordered. A cost within the budget goes through. A cost above it goes through only after an
 // owner approved it (cleared a flag); otherwise the fulfiller flags it with the supplier and price instead of buying.
-export function checkOrderedCost(input: { costCents: number; totalOre: number; flagged: boolean; approved: boolean }): Verdict {
+// budgetOre is the order's Ore before discounts (budgetOreOf).
+export function checkOrderedCost(input: { costCents: number; budgetOre: number; flagged: boolean; approved: boolean }): Verdict {
   if (input.flagged) {
     return { ok: false, code: "flagged", message: "This order is flagged over budget. An owner has to approve it before you buy." };
   }
-  const budget = budgetCents(input.totalOre);
+  const budget = budgetCents(input.budgetOre);
   if (input.costCents <= budget || input.approved) return { ok: true };
   return {
     ok: false,
@@ -93,6 +104,9 @@ export type Primary = "claim" | "mark_ordered" | "approve_budget" | "mark_shippe
 export type NextStepInput = {
   stage: DeskStage;
   viewerIsOwner: boolean;
+  // A fulfilment lead: takes over a claim, marks delivered and approves an over-budget flag like an owner. Cancel and corrections stay
+  // with owners. Optional so a caller that predates the role reads as "not a lead".
+  viewerIsLead?: boolean;
   viewerIsClaimer: boolean;
   viewerIsBuyer: boolean;
   claimerName: string | null;
@@ -110,9 +124,28 @@ export type NextStep = {
   correct: boolean;
 };
 
+// A flagged order waits for someone who may approve it: an owner or a fulfilment lead who neither holds the claim nor bought it
+// (clearOrderFlag refuses those too). An owner is also offered cancel and refund; a lead is not.
+function flaggedStep(base: NextStep, input: NextStepInput, lead: boolean): NextStep {
+  const decider = lead && !input.viewerIsBuyer;
+  const owner = input.viewerIsOwner;
+  if (decider && input.viewerIsClaimer) {
+    const sentence = owner
+      ? "You flagged this over budget. Another owner has to approve it, or you can cancel and refund."
+      : "You flagged this over budget. Another lead or an owner has to approve it.";
+    return { ...base, sentence };
+  }
+  if (decider) {
+    const choice = owner ? "Approve it or cancel and refund." : "Approve it, or leave it for an owner.";
+    return { ...base, sentence: `${input.claimerName ?? "Another fulfiller"} flagged this over budget. ${choice}`, primary: "approve_budget", approve: false };
+  }
+  return { ...base, sentence: "Waiting for an owner: this order is flagged over budget." };
+}
+
 // One sentence and at most one primary form for each viewer and stage (the table in the brief). The server actions re-check all of it.
 export function nextStep(input: NextStepInput): NextStep {
   const { stage, viewerIsOwner: owner, viewerIsClaimer: claimer, flagged } = input;
+  const lead = owner || input.viewerIsLead === true;
   const ownOrder = input.viewerIsBuyer && !owner;
   const who = input.claimerName ?? "Another fulfiller";
   const open = stage === "placed" || stage === "sourcing" || stage === "ordered";
@@ -121,8 +154,9 @@ export function nextStep(input: NextStepInput): NextStep {
     primary: null,
     // Only the claim holder flags, and only while sourcing: once it is bought the budget question is settled.
     flag: stage === "sourcing" && claimer && !flagged && !ownOrder,
-    approve: owner && flagged && open && !input.viewerIsBuyer,
-    takeOver: owner && (stage === "sourcing" || stage === "ordered") && !claimer && !input.viewerIsBuyer,
+    // Nobody approves spending on an order they hold (clearOrderFlag refuses it too): another owner or lead does.
+    approve: lead && flagged && open && !input.viewerIsBuyer && !claimer,
+    takeOver: lead && (stage === "sourcing" || stage === "ordered") && !claimer && !input.viewerIsBuyer,
     cancel: owner && open && !input.viewerIsBuyer,
     correct: owner && (stage === "ordered" || stage === "shipped" || stage === "delivered") && !input.viewerIsBuyer,
   };
@@ -132,23 +166,17 @@ export function nextStep(input: NextStepInput): NextStep {
       if (ownOrder) return { ...base, sentence: "This is your own order. Another fulfiller has to take it." };
       return { ...base, sentence: "Nobody has this yet. Claim it to see where it ships.", primary: "claim" };
     case "sourcing":
-      if (flagged) {
-        if (owner && !input.viewerIsBuyer) return { ...base, sentence: `${claimer ? "You" : who} flagged this over budget. Approve it or cancel and refund.`, primary: "approve_budget", approve: false };
-        return { ...base, sentence: "Waiting for an owner: this order is flagged over budget." };
-      }
+      if (flagged) return flaggedStep(base, input, lead);
       if (claimer) return { ...base, sentence: `Find it for ${input.budget} or less, buy it, then record what you paid.`, primary: "mark_ordered" };
       return { ...base, sentence: `${who} is sourcing this.` };
     case "ordered":
       // A packed order can be flagged too (checkFlaggable), and a flagged order is not shipped until an owner clears it.
-      if (flagged) {
-        if (owner && !input.viewerIsBuyer) return { ...base, sentence: `${claimer ? "You" : who} flagged this over budget. Approve it or cancel and refund.`, primary: "approve_budget", approve: false };
-        return { ...base, sentence: "Waiting for an owner: this order is flagged over budget." };
-      }
+      if (flagged) return flaggedStep(base, input, lead);
       if (claimer) return { ...base, sentence: "Bought. Ship it and add the tracking number.", primary: "mark_shipped" };
       return { ...base, sentence: `${who} has bought this and will ship it.` };
     case "shipped":
-      if (owner) return { ...base, sentence: "Shipped. Mark it delivered when it arrives.", primary: "mark_delivered" };
-      return { ...base, sentence: "Shipped. An owner marks it delivered." };
+      if (lead && !ownOrder) return { ...base, sentence: "Shipped. Mark it delivered when it arrives.", primary: "mark_delivered" };
+      return { ...base, sentence: "Shipped. An owner or a fulfilment lead marks it delivered." };
     case "delivered":
       return { ...base, sentence: "Delivered. Nothing left to do." };
     case "cancelled":

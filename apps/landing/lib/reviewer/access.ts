@@ -1,17 +1,23 @@
 // Who may do what on the reviewer site. Pure functions only (no Next, no database), so the rules can be unit tested.
 // lib/platform/session.ts feeds them the signed-in person, the owner list from the environment and the person's role grants.
 //
-// Adapted from Pixl's internal dashboard (references/pixl/apps/internal-dashboard/lib/roles.ts): five roles, nothing else.
+// Adapted from Pixl's internal dashboard (references/pixl/apps/internal-dashboard/lib/roles.ts): five roles, plus LOADOUT's moderator and
+// fulfilment lead, nothing else.
 // - Owner:     LOADOUT_OWNER_EMAILS only (the environment). Everything, including managing staff. No table grants it, so
 //              nothing written to the database can create an owner.
 // - Reviewer:  a "reviewer" role grant. It may carry the review markers below and nothing else.
 // - Helper:    a "helper" grant (support tickets).
 // - Fulfiller: a "fulfiller" grant (the shop-order queue).
+// - Moderator: a "moderator" grant. Works the Moderation pages (reports, violations, bans): decides reports, warns and proposes
+//              bans. Confirming, lifting or overturning a ban stays with owners, so one moderator can never ban anyone alone.
+// - Fulfilment lead: a "fulfilment_lead" grant. A fulfiller who also does the desk's lead steps: take over a claim, mark an order
+//              delivered and approve an over-budget flag (never their own claim or flag). Cancelling, refunds, corrections, the
+//              roster and Custom Order decisions stay with owners.
 // A person with none of these has no access at all, and the reviewer site answers 404 for them.
 // - Integrity reviewer (Pixl's Fraud reviewer): a "fraud_review" grant with no reviewer grant. Sees the Integrity reviews tab
 //              (AI-usage and double-dip flags) and nothing else: no queue, no verdicts.
 // Markers on a reviewer (Pixl's names, LOADOUT spelling): second_pass, reviewer_hardware_only, reviewer_software_only,
-// edit_submission, ai_draft, full_queue, no_review. Not ported: the game-side roles, Slack ids, and Pixl's removed roles.
+// edit_submission, full_queue, no_review. Not ported: the game-side roles, Slack ids, and Pixl's removed roles.
 //
 // The final (second-pass) reviewer list is the second_pass grant plus an optional environment override,
 // LOADOUT_SECOND_PASS_EMAILS (comma separated). The override only promotes someone who is already a reviewer; it never
@@ -36,12 +42,14 @@ export const SOFTWARE_ONLY = "reviewer_software_only";
 export const NO_REVIEW = "no_review";
 // May edit a submission's title, links and description (final reviewers and owners always may).
 export const EDIT_SUBMISSION = "edit_submission";
-// May generate the prepared draft note (owners always may).
-export const AI_DRAFT = "ai_draft";
 // May open any ship in the first-pass queue, not only the first page of it (owners always may).
 export const FULL_QUEUE = "full_queue";
 // The integrity reviewer: read-only access to the integrity tab. Final reviewers and owners see that tab anyway.
 export const FRAUD_REVIEW = "fraud_review";
+// The Moderation pages (reports, violations, bans) without any review rights.
+export const MODERATOR = "moderator";
+// A fulfiller who may also do the desk's lead steps (see the header).
+export const FULFILMENT_LEAD = "fulfilment_lead";
 
 // Every role-grant value the site reads. Anything else (including the old "staff" value) grants nothing.
 export const STAFF_ROLES = [
@@ -50,12 +58,13 @@ export const STAFF_ROLES = [
   HARDWARE_ONLY,
   SOFTWARE_ONLY,
   EDIT_SUBMISSION,
-  AI_DRAFT,
   FULL_QUEUE,
   NO_REVIEW,
   FRAUD_REVIEW,
   HELPER,
   FULFILLER,
+  MODERATOR,
+  FULFILMENT_LEAD,
 ] as const;
 export type StaffRole = (typeof STAFF_ROLES)[number];
 
@@ -99,10 +108,11 @@ export type ReviewerAccess = {
   isReviewer: boolean;
   isHelper: boolean;
   isFulfiller: boolean;
+  isModerator: boolean;
+  isFulfilmentLead: boolean;
   canSecondPass: boolean;
-  // Pixl's canEditSubmission, canAiDraft, canOpenFullQueue and canFraudReview (the integrity tab).
+  // Pixl's canEditSubmission, canOpenFullQueue and canFraudReview (the integrity tab). Pixl's AI draft is not part of LOADOUT.
   canEditSubmission: boolean;
-  canAiDraft: boolean;
   canOpenFullQueue: boolean;
   canFraudReview: boolean;
   reviewQueues: ReviewQueueScope;
@@ -122,17 +132,24 @@ export function resolveAccess(person: AccessPerson, input: RoleInputs): Reviewer
     isOwner,
     isReviewer,
     isHelper: isOwner || roles.includes(HELPER),
-    isFulfiller: isOwner || roles.includes(FULFILLER),
+    // A lead works the desk like any fulfiller, so the lead grant alone opens it.
+    isFulfiller: isOwner || roles.includes(FULFILLER) || roles.includes(FULFILMENT_LEAD),
+    isModerator: isOwner || roles.includes(MODERATOR),
+    isFulfilmentLead: isOwner || roles.includes(FULFILMENT_LEAD),
     canSecondPass,
-    // Pixl: owners and final reviewers may edit; a reviewer needs the marker. Owners may draft; a reviewer needs the marker.
+    // Pixl: owners and final reviewers may edit; a reviewer needs the marker.
     canEditSubmission: isOwner || canSecondPass || (isReviewer && roles.includes(EDIT_SUBMISSION)),
-    canAiDraft: isOwner || (isReviewer && roles.includes(AI_DRAFT)),
     canOpenFullQueue: isOwner || (isReviewer && roles.includes(FULL_QUEUE)),
     // The integrity tab needs no reviewer grant: the marker alone is enough, and owners and final reviewers see it anyway.
     canFraudReview: isOwner || canSecondPass || roles.includes(FRAUD_REVIEW),
     reviewQueues: reviewQueueScopeFor(roles),
   };
-  return isOwner || isReviewer || access.canFraudReview || access.isHelper || access.isFulfiller ? access : null;
+  return hasAnyRole(access) ? access : null;
+}
+
+// Every flag that opens some page. isFulfilmentLead implies isFulfiller, so it needs no entry of its own.
+function hasAnyRole(access: ReviewerAccess): boolean {
+  return [access.isOwner, access.isReviewer, access.canFraudReview, access.isHelper, access.isFulfiller, access.isModerator].some(Boolean);
 }
 
 // The one place a person's grants become access. The session's viewer (lib/platform/session.ts toViewer), the staff session of the
@@ -175,44 +192,73 @@ export type Requirement =
   | "reviewer"
   | "helper"
   | "fulfiller"
+  | "moderator"
+  | "fulfilment_lead"
   | "staff"
   | { review: "second_pass" }
   | { review: "edit_submission" }
-  | { review: "fraud" }
-  | { review: "ai_draft" };
+  | { review: "fraud" };
+
+// The flags a gate reads. The dashboard's AdminAccess carries a session instead of personId, so the gates take only these and both
+// shapes pass (reviewer-dash/lib/roles.ts re-exports satisfies, so there is one copy of the rules).
+export type GateFlags = Pick<
+  ReviewerAccess,
+  "isOwner" | "isReviewer" | "isHelper" | "isFulfiller" | "isModerator" | "isFulfilmentLead" | "canSecondPass" | "canFraudReview" | "canEditSubmission"
+>;
+
+type NamedRequirement = Exclude<Requirement, object | "owner" | "staff">;
+type ReviewRequirement = Extract<Requirement, object>["review"];
+
+const NAMED_GATES: Record<NamedRequirement, (access: GateFlags) => boolean> = {
+  reviewer: (access) => access.isReviewer,
+  helper: (access) => access.isHelper,
+  fulfiller: (access) => access.isFulfiller,
+  moderator: (access) => access.isModerator,
+  fulfilment_lead: (access) => access.isFulfilmentLead,
+};
+
+const REVIEW_GATES: Record<ReviewRequirement, (access: GateFlags) => boolean> = {
+  second_pass: (access) => access.canSecondPass,
+  fraud: (access) => access.canFraudReview,
+  edit_submission: (access) => access.canEditSubmission,
+};
 
 // Owners pass every gate. NO_REVIEW on an owner only takes them out of the review queues (isReviewer is false), and the
 // finer checks (canSecondPass) still apply inside an action.
-export function satisfies(access: ReviewerAccess, requirement: Requirement): boolean {
+export function satisfies(access: GateFlags, requirement: Requirement): boolean {
   if (requirement === "staff" || access.isOwner) return true;
   if (requirement === "owner") return false;
-  if (requirement === "reviewer") return access.isReviewer;
-  if (requirement === "helper") return access.isHelper;
-  if (requirement === "fulfiller") return access.isFulfiller;
-  if (requirement.review === "second_pass") return access.canSecondPass;
-  if (requirement.review === "fraud") return access.canFraudReview;
-  if (requirement.review === "ai_draft") return access.canAiDraft;
-  return access.canEditSubmission;
+  if (typeof requirement === "string") return NAMED_GATES[requirement](access);
+  return REVIEW_GATES[requirement.review](access);
 }
 
+const REQUIREMENT_WORDS: Record<ReviewRequirement, string> = {
+  second_pass: "final reviewer",
+  fraud: "integrity reviewer",
+  edit_submission: "edit submission",
+};
+
+// The role's name in "You need the X role for that".
 export function describeRequirement(requirement: Requirement): string {
+  if (requirement === "fulfilment_lead") return "fulfilment lead";
   if (typeof requirement === "string") return requirement;
-  if (requirement.review === "second_pass") return "final reviewer";
-  if (requirement.review === "fraud") return "integrity reviewer";
-  if (requirement.review === "ai_draft") return "draft note";
-  return "edit submission";
+  return REQUIREMENT_WORDS[requirement.review];
 }
 
 // Where someone lands when they open a page they cannot see (Pixl's landingFor, same order): owners on the Overview,
-// reviewers on the review queue, helpers on tickets, fulfillers on orders, integrity reviewers on the integrity tab. The
-// Overview itself sends reviewers to their stats. Pixl's /fulfillment spelling is the route here, too.
-export function landingFor(access: ReviewerAccess): string {
-  if (access.isOwner) return "/";
-  if (access.isReviewer) return "/review";
-  if (access.isHelper) return "/tickets";
-  if (access.isFulfiller) return "/fulfillment";
-  if (access.canFraudReview) return "/review/fraud-reviews";
-  return "/";
+// reviewers on the review queue, helpers on tickets, fulfillers and fulfilment leads on orders, moderators on reports, integrity
+// reviewers on the integrity tab. The Overview sends every non-owner here too (a reviewer's stats are a tab of Review). Pixl's /fulfillment spelling is the route here.
+const LANDINGS: readonly [(access: GateFlags) => boolean, string][] = [
+  [(access) => access.isOwner, "/"],
+  [(access) => access.isReviewer, "/review"],
+  [(access) => access.isHelper, "/tickets"],
+  [(access) => access.isFulfiller, "/fulfillment"],
+  [(access) => access.isModerator, "/reports"],
+  [(access) => access.canFraudReview, "/review/fraud-reviews"],
+];
+
+export function landingFor(access: GateFlags): string {
+  return LANDINGS.find(([holds]) => holds(access))?.[1] ?? "/";
 }
 
 // A reviewer restricted to one queue may only open ships of that kind. The page and the actions both apply it.

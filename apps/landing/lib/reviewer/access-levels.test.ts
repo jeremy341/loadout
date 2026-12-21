@@ -6,7 +6,7 @@ const OWNERS = ["owner@loadout.test"];
 
 type Level = { name: string; roles: string[]; email: string; passes: string[] };
 
-const ALL = ["owner", "reviewer", "second_pass", "helper", "fulfiller", "staff", "integrity", "edit_submission", "ai_draft"];
+const ALL = ["owner", "reviewer", "second_pass", "helper", "fulfiller", "staff", "integrity", "edit_submission"];
 
 const LEVELS: Level[] = [
   { name: "owner", roles: [], email: "owner@loadout.test", passes: ALL },
@@ -16,10 +16,10 @@ const LEVELS: Level[] = [
   { name: "hardware-only reviewer", roles: ["reviewer", "reviewer_hardware_only"], email: "c@loadout.test", passes: ["reviewer", "staff"] },
   { name: "software-only reviewer", roles: ["reviewer", "reviewer_software_only"], email: "d@loadout.test", passes: ["reviewer", "staff"] },
   {
-    name: "reviewer with edit, draft and full queue",
-    roles: ["reviewer", "edit_submission", "ai_draft", "full_queue"],
+    name: "reviewer with edit and full queue",
+    roles: ["reviewer", "edit_submission", "full_queue"],
     email: "e@loadout.test",
-    passes: ["reviewer", "staff", "edit_submission", "ai_draft"],
+    passes: ["reviewer", "staff", "edit_submission"],
   },
   { name: "integrity reviewer", roles: ["fraud_review"], email: "f@loadout.test", passes: ["staff", "integrity"] },
   { name: "helper", roles: ["helper"], email: "g@loadout.test", passes: ["helper", "staff"] },
@@ -38,7 +38,6 @@ const REQUIREMENTS: { label: string; req: Requirement }[] = [
   { label: "staff", req: "staff" },
   { label: "integrity", req: { review: "fraud" } },
   { label: "edit_submission", req: { review: "edit_submission" } },
-  { label: "ai_draft", req: { review: "ai_draft" } },
 ];
 
 const resolve = (roles: string[], email = "x@loadout.test") => resolveAccess({ id: "p", email }, { ownerEmails: OWNERS, roles });
@@ -66,26 +65,25 @@ describe("every level against every requirement", () => {
 describe("the flags each level carries", () => {
   const flags = (roles: string[], email = "x@loadout.test") => {
     const a = need(roles, email);
-    return { review: a.isReviewer, second: a.canSecondPass, edit: a.canEditSubmission, draft: a.canAiDraft, full: a.canOpenFullQueue, fraud: a.canFraudReview, queues: a.reviewQueues };
+    return { review: a.isReviewer, second: a.canSecondPass, edit: a.canEditSubmission, full: a.canOpenFullQueue, fraud: a.canFraudReview, queues: a.reviewQueues };
   };
 
   test("markers only work on a reviewer; alone they grant nothing", () => {
-    for (const marker of ["second_pass", "edit_submission", "ai_draft", "full_queue", "reviewer_hardware_only", "no_review"]) {
+    for (const marker of ["second_pass", "edit_submission", "full_queue", "reviewer_hardware_only", "no_review"]) {
       expect(resolve([marker])).toBeNull();
     }
-    expect(flags(["reviewer", "ai_draft"])).toMatchObject({ review: true, draft: true, edit: false, full: false });
-    expect(flags(["reviewer", "edit_submission"])).toMatchObject({ edit: true, draft: false });
+    expect(flags(["reviewer", "edit_submission"])).toMatchObject({ edit: true, full: false });
     expect(flags(["reviewer", "full_queue"])).toMatchObject({ full: true });
-    expect(flags(["reviewer"])).toMatchObject({ edit: false, draft: false, full: false, fraud: false });
+    expect(flags(["reviewer"])).toMatchObject({ edit: false, full: false, fraud: false });
   });
 
   test("a final reviewer may edit and sees the integrity tab without the markers", () => {
-    expect(flags(["reviewer", "second_pass"])).toMatchObject({ second: true, edit: true, fraud: true, draft: false, full: false });
+    expect(flags(["reviewer", "second_pass"])).toMatchObject({ second: true, edit: true, fraud: true, full: false });
   });
 
   test("an owner has every right, and no_review only takes away reviewing", () => {
-    expect(flags([], "owner@loadout.test")).toMatchObject({ review: true, second: true, edit: true, draft: true, full: true, fraud: true });
-    expect(flags(["no_review"], "owner@loadout.test")).toMatchObject({ review: false, second: false, draft: true, full: true, fraud: true });
+    expect(flags([], "owner@loadout.test")).toMatchObject({ review: true, second: true, edit: true, full: true, fraud: true });
+    expect(flags(["no_review"], "owner@loadout.test")).toMatchObject({ review: false, second: false, full: true, fraud: true });
   });
 
   test("the integrity reviewer has the integrity tab and nothing of the review desk", () => {
@@ -147,5 +145,12 @@ describe("canReviewShip and canFlagship", () => {
     expect(canFlagship(need(["reviewer"]), software)).toBe(true);
     expect(canFlagship(need(["reviewer", "reviewer_hardware_only"]), software)).toBe(false);
     expect(canFlagship(need(["fraud_review"]), software)).toBe(false);
+  });
+});
+
+describe("Pixl's AI draft grant", () => {
+  test("is gone: an old ai_draft grant gives nothing", () => {
+    expect(resolve(["ai_draft"])).toBeNull();
+    expect(Object.keys(need(["reviewer", "ai_draft"]))).not.toContain("canAiDraft");
   });
 });

@@ -109,6 +109,13 @@ export function deleteConfirmed(typed: unknown, title: string): boolean {
   return name.length > 0 && typeof typed === "string" && typed.trim().toLowerCase() === name;
 }
 
+// A project with approved hours stays, even while an update to it is open as a draft: its approval and the Ore it paid are on the
+// record, so deleting it would take paid work off the books. Null means it may be deleted (the status lock is checked as well).
+export const APPROVED_PROJECT_STAYS = "This project has approved hours, so it can't be deleted. An open update can stay unshipped.";
+export function deleteRefusal(project: { approvedMinutes: number }): string | null {
+  return project.approvedMinutes > 0 ? APPROVED_PROJECT_STAYS : null;
+}
+
 // A project's track locks when it is submitted (the same rule as isLocked in ship.ts). It stays open while the project is a draft, being logged, or sent back for changes.
 export function trackLocked(status: string): boolean {
   return isLocked(status);

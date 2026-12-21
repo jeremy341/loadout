@@ -147,7 +147,7 @@ export function checkCustomOrderQuote(raw: Record<string, unknown>): QuoteCheck 
   const exactItem = requiredText(raw.exactItem, "exactItem", 200);
   if ("field" in exactItem) return { ok: false, ...exactItem };
   const baseOre = quoteOre(raw.baseOre);
-  if (baseOre === null) return { ok: false, field: "baseOre", message: "Enter the base Ore price supplied by the reviewer." };
+  if (baseOre === null) return { ok: false, field: "baseOre", message: "Enter the base Ore price." };
   const tracks = quoteTracks(raw.tracks);
   if (!tracks) return { ok: false, field: "tracks", message: "Choose only LOADOUT tracks." };
   const discountNote = checkedNote(raw.discountNote, "discountNote", 500, 10);
@@ -182,12 +182,13 @@ function itemForQuote(baseOre: number, tracks: readonly Track[]): ShopItem {
   return { id: "custom-order", name: "Custom Order", kind: "Custom", blurb: "", tracks, baseOre, photo: "", width: 1, height: 1 };
 }
 
-export function calculateCustomQuote(input: { baseOre: number; tracks: readonly Track[]; approvedHours: TrackHours; requisitionEligible: boolean }): QuotePriceResult {
+// salePercent is the shop-wide sale running when the quote is issued: the quote keeps that price, as it keeps the level discount.
+export function calculateCustomQuote(input: { baseOre: number; tracks: readonly Track[]; approvedHours: TrackHours; requisitionEligible: boolean; salePercent?: number }): QuotePriceResult {
   if (!Number.isSafeInteger(input.baseOre) || input.baseOre < 1 || input.baseOre > 2_147_483_647 || input.tracks.some((track) => !TRACKS.includes(track))) {
     return { ok: false, code: "invalid_quote", message: "The quote needs a valid staff-entered base price and track list." };
   }
   const item = itemForQuote(input.baseOre, input.tracks);
-  const price = priceFor(item, input.approvedHours);
+  const price = priceFor(item, input.approvedHours, input.salePercent ?? 0);
   const offer = requisitionOffer(item, price, anyRequisition);
   const eligible = input.requisitionEligible && offer.eligible;
   return {
@@ -277,7 +278,7 @@ function selectedCustomQuotePrice(
   if (!useRequisition) return { ok: true, totalOre: quote.priceWithoutRequisitionOre, requisitionTrack: null };
   if (!quote.requisitionEligible) return { ok: false, code: "requisition_unavailable", message: "This quote does not allow a Requisition." };
   const item = itemForQuote(quote.baseOre, quote.tracks);
-  const price: ShopPrice = { base: quote.baseOre, track: null, percent: quote.discountPercent, final: quote.priceWithoutRequisitionOre };
+  const price: ShopPrice = { base: quote.baseOre, track: null, percent: quote.discountPercent, sale: 0, final: quote.priceWithoutRequisitionOre };
   const offer = requisitionOffer(item, price, available);
   if (!offer.eligible || !offer.track) {
     return { ok: false, code: "requisition_unavailable", message: requisitionReasonText(offer.reason) ?? "No matching Requisition is available." };

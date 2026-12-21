@@ -3,7 +3,6 @@
 //   listDeskRows(filters, viewer)   -> { rows, hasNext }   shop orders and Custom Orders in one newest-first list
 //   deskShopOrder(number, viewer)   -> DeskShopOrder | null the order page; the address is opened only for the claimer or an owner
 //   rosterRows()                    -> RosterRow[]         people holding the fulfiller role, with what each has in hand and shipped
-//   findRosterPerson(ref)           -> person | null       by handle (with or without @) or Slack id
 //
 // Caller checks: the pages are guarded (requirePage("fulfiller") or "owner"); the viewer passed in comes from that session.
 // Volume: the desk reads up to DESK_SCAN rows of each kind and pages in memory. That is plenty for staging; a live programme with more
@@ -11,6 +10,7 @@
 import { db } from "./db";
 import {
   budgetCents,
+  budgetOreOf,
   customOrderOpen,
   CUSTOM_STATUS_LABEL,
   DESK_PAGE_SIZE,
@@ -77,7 +77,7 @@ async function shopRows(filters: DeskFilters, viewer: DeskViewer): Promise<DeskR
       totalOre: true,
       region: true,
       createdAt: true,
-      lines: { select: { quantity: true, item: { select: { name: true } } } },
+      lines: { select: { quantity: true, baseUnitOre: true, item: { select: { name: true, baseOre: true } } } },
       events: { where: { status: { in: ["flagged", "flag_cleared"] } }, select: { status: true, at: true } },
       commitments: { where: { doneAt: null }, take: 1, select: { fulfillerId: true, fulfiller: { select: { person: { select: { displayName: true } } } } } },
       person: PERSON,
@@ -108,7 +108,7 @@ async function shopRows(filters: DeskFilters, viewer: DeskViewer): Promise<DeskR
       stageLabel: DESK_STAGE_LABEL[stage],
       country: row.region,
       totalOre: row.totalOre,
-      budgetCents: budgetCents(row.totalOre),
+      budgetCents: budgetCents(budgetOreOf(row.lines, row.totalOre)),
       claimerName: claim ? claim.fulfiller.person.displayName : null,
       claimedByViewer: claim?.fulfillerId === viewer.personId,
       flagged,
@@ -123,7 +123,7 @@ async function customRows(filters: DeskFilters): Promise<DeskRow[]> {
   if (filters.type === "shop" || filters.mine || filters.flagged || filters.fulfiller) return [];
   if (filters.stage !== "open" && filters.stage !== "all") return [];
   const rows = await db().customOrder.findMany({
-    select: { id: true, personId: true, itemName: true, country: true, status: true, createdAt: true, currentQuote: { select: { priceWithoutRequisitionOre: true } }, acceptance: { select: { totalOre: true } } },
+    select: { id: true, personId: true, itemName: true, country: true, status: true, createdAt: true, currentQuote: { select: { priceWithoutRequisitionOre: true, baseOre: true } }, acceptance: { select: { totalOre: true } } },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: DESK_SCAN,
   });
@@ -137,6 +137,8 @@ async function customRows(filters: DeskFilters): Promise<DeskRow[]> {
     const short = row.id.slice(-6).toUpperCase();
     if (needle && ![row.id, short, item, handles.get(row.personId) ?? ""].some((field) => lower(field).includes(needle))) continue;
     const ore = row.acceptance?.totalOre ?? row.currentQuote?.priceWithoutRequisitionOre ?? null;
+    // The quote's base price is what the item costs before the builder's discount, so it sets the buy budget.
+    const budgetOre = row.currentQuote ? Math.max(row.currentQuote.baseOre, ore ?? 0) : ore;
     out.push({
       ref: deskRefFor({ kind: "custom", id: row.id }),
       kind: "custom",
@@ -146,7 +148,7 @@ async function customRows(filters: DeskFilters): Promise<DeskRow[]> {
       stageLabel: CUSTOM_STATUS_LABEL[row.status] ?? "Unknown status",
       country: row.country,
       totalOre: ore,
-      budgetCents: ore === null ? null : budgetCents(ore),
+      budgetCents: budgetOre === null ? null : budgetCents(budgetOre),
       claimerName: null,
       claimedByViewer: false,
       flagged: false,
@@ -214,7 +216,7 @@ export async function deskShopOrder(number: string, viewer: DeskViewer): Promise
       carrier: true,
       supplier: true,
       shipTo: true,
-      lines: { select: { option: true, quantity: true, unitOre: true, item: { select: { name: true } } } },
+      lines: { select: { option: true, quantity: true, unitOre: true, baseUnitOre: true, item: { select: { name: true, baseOre: true } } } },
       events: { orderBy: { at: "asc" }, select: { status: true, at: true, actorId: true } },
       commitments: { orderBy: { committedAt: "asc" }, select: { fulfillerId: true, committedAt: true, doneAt: true, fulfiller: { select: { person: { select: { displayName: true } } } } } },
       person: PERSON,
@@ -253,7 +255,7 @@ export async function deskShopOrder(number: string, viewer: DeskViewer): Promise
     status: row.status,
     stage,
     totalOre: row.totalOre,
-    budgetCents: budgetCents(row.totalOre),
+    budgetCents: budgetCents(budgetOreOf(row.lines, row.totalOre)),
     paidCents,
     country: row.region,
     createdAt: row.createdAt,
@@ -323,12 +325,4 @@ export async function rosterRows(): Promise<RosterRow[]> {
 export async function rosterName(personId: string): Promise<string | null> {
   const person = await db().person.findUnique({ where: { id: personId }, select: { displayName: true } });
   return person?.displayName ?? null;
-}
-
-// A handle ("@ada" or "ada") or a Slack member id. Banned people are not found.
-export async function findRosterPerson(ref: string): Promise<{ id: string; displayName: string } | null> {
-  const text = ref.trim().replace(/^@/, "");
-  if (!text || text.length > 60) return null;
-  const or = [{ handle: text.toLowerCase() }, ...(/^[UW][A-Z0-9]{6,20}$/.test(text) ? [{ slackId: text }] : [])];
-  return db().person.findFirst({ where: { OR: or, bannedAt: null }, select: { id: true, displayName: true } });
 }

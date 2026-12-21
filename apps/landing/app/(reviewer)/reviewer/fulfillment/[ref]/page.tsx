@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePage, type AdminAccess } from "@/reviewer-dash/lib/guard";
+import HubTabs from "@/reviewer-dash/app/_ui/HubTabs";
+import { buildNav, hubTabsFor } from "@/reviewer-dash/app/_ui/nav";
 import { audit } from "@/reviewer-dash/lib/audit";
 import { Badge, Callout, Card, CardHeader, DescriptionList, Timeline, formatDate, formatDateTime } from "@/reviewer-dash/app/_ui/ui";
 import { customOrdersEnabled } from "@/lib/platform/custom-orders";
@@ -15,7 +17,10 @@ import "../desk.css";
 
 export const dynamic = "force-dynamic";
 
-function BackLink() {
+// The way back to the list. A viewer with Fulfilment's tab strip (an owner) has the Orders tab under the head for that, so the link
+// shows only to someone without it (a fulfiller, whose desk has no other tabs).
+function BackLink({ access }: { access: AdminAccess }) {
+  if (hubTabsFor("/fulfillment", buildNav(access))) return null;
   return (
     <Link href="/fulfillment" className="hc-link fd-back">
       ← All orders
@@ -46,6 +51,7 @@ async function ShopOrderPage({ number, access }: { number: string; access: Admin
   const next = nextStep({
     stage: order.stage,
     viewerIsOwner: access.isOwner,
+    viewerIsLead: access.isFulfilmentLead,
     viewerIsClaimer: order.claim?.personId === viewer.personId,
     viewerIsBuyer: order.buyer.id === viewer.personId,
     claimerName: order.claim?.name ?? null,
@@ -56,7 +62,7 @@ async function ShopOrderPage({ number, access }: { number: string; access: Admin
 
   return (
     <div className="fd-page">
-      <BackLink />
+      <BackLink access={access} />
       <header className="fd-order-head">
         <h1 className="hc-title">{order.number}</h1>
         <StageBadge stage={order.stage} />
@@ -64,6 +70,7 @@ async function ShopOrderPage({ number, access }: { number: string; access: Admin
         {order.grant ? <Badge tone="neutral">Sent as a grant</Badge> : null}
         <span className="hc-caption">Shop order · placed {formatDate(order.createdAt)}</span>
       </header>
+      <HubTabs />
 
       <div className="fd-order">
         <aside className="fd-side" aria-label="Next step">
@@ -136,17 +143,19 @@ async function CustomOrderPage({ id, access }: { id: string; access: AdminAccess
   const order = await customOrderForStaff(id);
   if (!order) notFound();
   const enabled = customOrdersEnabled();
-  const mayDecide = access.isOwner || access.isReviewer;
+  // Owners price, ask for changes or decline (the actions are owner-only), never on their own request.
+  const mayDecide = access.isOwner && order.participant?.id !== access.session.personId;
   const short = order.id.slice(-6).toUpperCase();
 
   return (
     <div className="fd-page">
-      <BackLink />
+      <BackLink access={access} />
       <header className="fd-order-head">
         <h1 className="hc-title">Custom {short}</h1>
         <Badge tone="info" outline>{CUSTOM_STATUS_LABEL[order.status] ?? "Unknown status"}</Badge>
         <span className="hc-caption">Custom Order · submitted {formatDate(order.createdAt)}</span>
       </header>
+      <HubTabs />
 
       <div className="fd-order">
         <aside className="fd-side" aria-label="Decision">
@@ -159,7 +168,7 @@ async function CustomOrderPage({ id, access }: { id: string; access: AdminAccess
             ) : mayDecide ? (
               <CustomOrderDecisionForms orderId={order.id} status={order.status} enabled={enabled} />
             ) : (
-              <p className="fd-next-sentence">An owner quotes, asks for changes or declines Custom Orders.</p>
+              <p className="fd-next-sentence">{access.isOwner ? "This is your own request. Another owner quotes, asks for changes or declines it." : "An owner quotes, asks for changes or declines Custom Orders."}</p>
             )}
           </Card>
         </aside>

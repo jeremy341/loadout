@@ -69,7 +69,7 @@ describe("production shop progress", () => {
       const rows = trackProgress([]);
       const empty: TrackHours = Object.fromEntries(rows.map(({ track, approved }) => [track, approved])) as TrackHours;
       expect(empty).toEqual({ Tools: 0, Systems: 0, Compute: 0, Hardware: 0 });
-      expect(priceFor(item("domain"), empty)).toEqual({ base: 25, track: null, percent: 0, final: 25 });
+      expect(priceFor(item("domain"), empty)).toEqual({ base: 25, track: null, percent: 0, sale: 0, final: 25 });
       expect(lockFor(item("oscilloscope"), empty)).toEqual({ track: "Hardware", level: 8, hoursToGo: 58 });
     } finally {
       if (previous === undefined) delete testEnv.NODE_ENV;

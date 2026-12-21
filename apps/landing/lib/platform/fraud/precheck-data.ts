@@ -150,3 +150,27 @@ export async function sweepPrecheck(deps: PrecheckSweepDeps = {}): Promise<Prech
   }
   return { disabled: false, ...summary };
 }
+
+export type PrecheckOneOutcome = { ran: true; status: "cleared" | "flagged" | "error" } | { ran: false; reason: "disabled" | "not_github" | "not_found" | "write_failed" };
+
+// One ship's pre-check on a reviewer's request ("Re-run the evidence" on the review desk), whatever the sweep's attempt count says. The
+// rows are the sweep's: a pending row first, then the answer, so the desk shows it as this ship's newest pre-check.
+export async function precheckOne(projectId: string, deps: Omit<PrecheckSweepDeps, "now"> = {}): Promise<PrecheckOneOutcome> {
+  const config = precheckConfig(deps.env ?? process.env);
+  if (!config) return { ran: false, reason: "disabled" };
+  const client: Store = deps.client ?? db();
+  const ship = await client.project.findUnique({ where: { id: projectId }, select: { id: true, title: true, description: true, track: true, repoUrl: true } });
+  if (!ship) return { ran: false, reason: "not_found" };
+  const ref = parseGithubRef(ship.repoUrl ?? "");
+  if (!ref) return { ran: false, reason: "not_github" };
+  const started = await recordCheck({ projectId: ship.id, kind: "precheck", status: "pending", summary: "Pre-check running.", detail: { model: config.model } }, client as CheckStore);
+  if (!started.ok) return { ran: false, reason: "write_failed" };
+  try {
+    const result = await precheckShip({ name: ship.title, description: ship.description ?? "", kind: kindOfTrack(ship.track), ref }, deps.sources ?? liveSources(config, deps.fetch), config.model);
+    await recordCheck({ projectId: ship.id, kind: "precheck", status: result.status, summary: result.summary, detail: result.detail as never }, client as CheckStore);
+    return { ran: true, status: result.status };
+  } catch {
+    await recordCheck({ projectId: ship.id, kind: "precheck", status: "error", summary: "The pre-check failed; it will be tried again.", detail: { model: config.model } }, client as CheckStore);
+    return { ran: true, status: "error" };
+  }
+}

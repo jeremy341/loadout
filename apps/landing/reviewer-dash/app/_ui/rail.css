@@ -1,5 +1,7 @@
-/* The reviewer desk's frame: the owner's left rail and the slim top bar of every other role. Written for LOADOUT, not copied from Pixl.
-   Tokens only (admin.css defines them). The look is the desk's quiet one; see .ulpi/design/reviewer-shell-v2.md.
+/* The reviewer desk's frame, laid out like Orchard UI's app frame: the canvas holds a slim top bar and, for the owner, a sidebar that
+   floats on it as its own rounded sheet; pages sit on the canvas beside it. Written for LOADOUT, not copied from Pixl or Orchard.
+   Tokens only (tokens.css defines them). Brief: .ulpi/design/reviewer-orchard-layout.md; the nav model, roles, keyboard and
+   accessibility rules of .ulpi/design/reviewer-shell-v2.md still stand.
    The top bar is one 57px row above 760px, so the sticky offsets elsewhere (57, 72 and 80px) stay true. */
 
 .rv-skip {
@@ -10,7 +12,7 @@
   padding: 10px 14px;
   background: var(--surface);
   color: var(--text);
-  border: 2px solid var(--text);
+  border: 2px solid var(--accent);
   border-radius: var(--r-control);
   font-size: calc(14px * var(--reviewer-reading-scale, 1));
   font-weight: var(--w-medium);
@@ -24,10 +26,36 @@
 
 .rv-topbar-inner {
   min-height: 56px;
+  max-width: none;
+  /* The bar's first control lines up with the sidebar sheet's rows below it. */
+  padding-inline: calc(var(--frame-pad) + 4px) var(--s-4);
 }
 /* The wordmark link gets a rounded focus ring like every other control. */
 .rv-topbar-inner > a {
   border-radius: var(--r-control);
+}
+
+/* The wordmark: LOADOUT in its own face (Jersey 10, as everywhere), then the site's name in the interface face. */
+.rv-brand {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  padding-inline: 4px;
+  color: var(--text);
+  white-space: nowrap;
+}
+.rv-brand-mark {
+  font-family: var(--font-display), var(--font-body);
+  font-size: calc(26px * var(--reviewer-reading-scale, 1));
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  color: var(--text);
+}
+.rv-brand-name {
+  font-size: var(--t-body);
+  font-weight: var(--w-medium);
+  color: var(--secondary);
 }
 @media (min-width: 761px) {
   .rv-topbar-inner {
@@ -141,7 +169,7 @@
   height: auto;
 }
 
-/* ---- Rail frame ---- */
+/* ---- Rail frame: the sidebar is a sheet floating on the canvas ---- */
 
 .rv-body {
   display: flex;
@@ -152,17 +180,65 @@
   min-width: 0;
 }
 
+/* The page area: Orchard's page frame. 32px around (16px on a phone), 64px under, and a readable maximum width, centred in what the
+   sidebar leaves. A page that needs the whole width (the single review desk) opts out with .rv-page-full on its root. */
+.rv-page {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: calc(var(--page-wide) + 2 * var(--page-pad));
+  margin-inline: auto;
+  padding: var(--s-6) var(--page-pad) var(--s-16);
+}
+.rv-page:has(.rv-page-full) {
+  max-width: none;
+}
+/* A bar pinned to the bottom of the page (the review desk's queue nav): the canvas colour, edge to edge across the page's padding, with
+   a hairline above it. */
+/* The desk's Prev and Next: two floating buttons pinned to the bottom corners, with no bar behind them, so the page shows between. */
+.rv-page-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
+  margin-inline: calc(-1 * var(--page-pad));
+  margin-bottom: calc(-1 * var(--s-16));
+  padding: var(--s-3) var(--page-pad);
+  pointer-events: none;
+}
+
+.rv-page-footer > * {
+  pointer-events: auto;
+}
+
+.rv-page-footer .hc-btn {
+  background: var(--surface);
+  box-shadow: var(--shadow-floating);
+}
+
+.rv-page-footer .hc-btn:hover {
+  background: var(--surface-hover);
+}
+
 .rv-rail {
+  /* Rows sit 8px inside the sheet, so their radius is the sheet's minus 8 (concentric corners). */
+  --rail-pad: 8px;
+  --nav-r: max(var(--r-floor), calc((18px - 8px) * var(--corner-scale)));
   flex: none;
   position: sticky;
   top: 57px;
-  width: 240px;
-  height: calc(100dvh - 57px);
+  box-sizing: border-box;
+  width: 248px;
+  height: calc(100dvh - 57px - var(--frame-pad));
+  margin: 0 0 var(--frame-pad) var(--frame-pad);
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
-  background: var(--background);
-  border-right: var(--hair) solid var(--border);
+  scrollbar-width: none;
+  background: var(--surface);
+  border-radius: var(--r-panel);
+  box-shadow: var(--shadow-chrome);
+}
+.rv-rail::-webkit-scrollbar {
+  display: none;
 }
 .rv-frame[data-ready="true"] .rv-rail {
   transition: width 0.12s ease;
@@ -171,23 +247,21 @@
   width: 56px;
 }
 
-/* No dock on a phone, or while a single review is open below 1280px: the drawer is the way in. */
+/* No dock on a phone, or while a single review is open: the review needs the width, and the menu button opens the drawer. */
 @media (max-width: 1023.98px) {
   .rv-rail {
     display: none;
   }
 }
-@media (max-width: 1279.98px) {
-  .rv-frame[data-desk="true"] .rv-rail {
-    display: none;
-  }
+.rv-frame[data-desk="true"] .rv-rail {
+  display: none;
 }
 
 .rv-rail-nav {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 8px;
+  gap: var(--s-2);
+  padding: var(--rail-pad, 8px);
 }
 .rv-rail-list {
   display: flex;
@@ -206,37 +280,47 @@
   align-items: center;
   gap: 10px;
   width: 100%;
-  min-height: 40px;
-  padding: 0 10px;
+  min-height: 36px;
+  padding: 0 8px 0 8px;
   border: 0;
-  border-radius: var(--r-control);
+  border-radius: var(--nav-r, var(--r-control));
   background: transparent;
   color: var(--secondary);
   font: inherit;
-  font-size: calc(14px * var(--reviewer-reading-scale, 1));
+  font-size: var(--t-body);
+  font-weight: var(--w-medium);
+  letter-spacing: -0.006em;
   text-align: left;
   text-decoration: none;
   cursor: pointer;
   transition:
     background-color var(--t-quick) ease,
-    color var(--t-quick) ease;
+    color var(--t-quick) ease,
+    transform var(--t-press) var(--ease);
 }
 .rv-rail-link svg,
 .rv-rail-head svg {
   flex: none;
+  color: var(--muted);
 }
 .rv-rail-link:hover,
 .rv-rail-head:hover {
-  background: var(--surface-hover);
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
   color: var(--text);
+}
+.rv-rail-link:active {
+  transform: scale(0.98);
 }
 .rv-rail-link:focus-visible,
 .rv-rail-head:focus-visible {
   outline: var(--focus-ring);
   outline-offset: -2px;
 }
+/* A group's heading reads as a section label: caption size, faint, no fill until it is hovered. */
 .rv-rail-head {
-  font-weight: var(--w-medium);
+  min-height: 32px;
+  color: var(--muted);
+  font-size: var(--t-callout);
 }
 .rv-rail-label {
   flex: 1 1 auto;
@@ -246,27 +330,19 @@
   white-space: nowrap;
 }
 
-/* The page you are on: a fill, a bar at the edge, and aria-current in the markup, so it is not colour alone. */
+/* The page you are on: a pill with a hairline, the words in full ink and the icon in the accent, and aria-current in the markup, so it
+   is not colour alone. */
 .rv-rail-link[data-active] {
   background: var(--surface-active);
   color: var(--text);
-  font-weight: var(--w-medium);
+  box-shadow: inset 0 0 0 1px var(--border);
 }
-.rv-rail-link[data-active]::before {
-  content: "";
-  position: absolute;
-  top: 8px;
-  bottom: 8px;
-  left: -8px;
-  width: 3px;
-  border-radius: 0 2px 2px 0;
-  background: var(--text);
+.rv-rail-link[data-active] svg {
+  color: var(--accent-mark);
 }
 
 .rv-rail-group .rv-rail-list {
-  margin: var(--s-1) 0 var(--s-1) 18px;
-  padding-left: var(--s-2);
-  border-left: var(--hair) solid var(--border);
+  margin: var(--s-1) 0 var(--s-1) 0;
 }
 .rv-rail-group[data-open="false"] .rv-rail-list {
   display: none;
@@ -286,7 +362,7 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--text);
+  background: var(--accent-mark);
 }
 
 /* Counts: the existing .hc-nav-count, pushed to the right edge of the row. */
@@ -326,33 +402,37 @@
   justify-content: center;
   padding: 0;
 }
-.rv-rail[data-collapsed="true"] .rv-rail-link[data-active]::before {
-  left: -8px;
-}
 .rv-rail[data-collapsed="true"] .rv-rail-link .hc-nav-count {
   position: absolute;
-  top: 3px;
-  right: 3px;
+  top: 2px;
+  right: 2px;
   min-width: 16px;
   height: 16px;
   padding: 0 3px;
+  border-radius: var(--r-pill);
+  background: var(--primary);
+  color: var(--on-primary);
   font-size: calc(10px * var(--reviewer-reading-scale, 1));
+  font-weight: var(--w-medium);
   line-height: 16px;
 }
 
 /* ---- Drawer (phone, or a single review below the dock) ---- */
 
 .hc-dialog.rv-drawer {
+  --rail-pad: 8px;
+  --nav-r: max(var(--r-floor), calc((18px - 8px) * var(--corner-scale)));
   position: fixed;
-  inset: 0 auto 0 0;
-  width: min(300px, 86vw);
+  inset: var(--frame-pad) auto var(--frame-pad) var(--frame-pad);
+  width: min(300px, calc(86vw - var(--frame-pad)));
   max-width: none;
-  height: 100dvh;
+  height: calc(100dvh - 2 * var(--frame-pad));
   max-height: none;
   margin: 0;
-  border-width: 0 1px 0 0;
-  border-radius: 0;
-  background: var(--background);
+  border: 0;
+  border-radius: var(--r-panel);
+  background: var(--surface);
+  box-shadow: var(--shadow-overlay);
   overflow-y: auto;
 }
 .hc-dialog.rv-drawer:not([open]) {
@@ -363,8 +443,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  min-height: 56px;
-  padding: 0 8px 0 18px;
+  min-height: 52px;
+  padding: 0 8px 0 16px;
   border-bottom: 1px solid var(--border);
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -394,5 +474,15 @@
 }
 
 .rv-rail-toggle {
-  color: var(--text);
+  color: var(--secondary);
+}
+
+/* A hub's tab strip (HubTabs.tsx) sits under the page's own head, one row of space below it, as Review's tabs do. In a page whose
+   groups already sit 24px apart (a flex column with gap-6, the fulfilment desk) the gap is that space. */
+.rv-hub-tabs {
+  margin-bottom: var(--s-6);
+}
+.flex-col.gap-6 > .rv-hub-tabs,
+.fd-page > .rv-hub-tabs {
+  margin-bottom: 0;
 }

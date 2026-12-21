@@ -6,10 +6,13 @@ import { ShopSearch } from "@/app/_components/platform/ShopSearch";
 import { WishlistStatus } from "@/app/_components/platform/ShopWishlist";
 import { discountForHours, formatDiscount, TRACKS } from "@/lib/platform/progress";
 import { getEarnedShopProgress } from "@/lib/platform/earned-shop-progress";
+import { readShopSale } from "@/lib/platform/shop-sale-data";
+import { saleEndText } from "@/lib/platform/shop-sale";
 import { requireViewer } from "@/lib/platform/session";
 import { ledgerBalances } from "@/lib/platform/ledger-data";
 import { listSaved } from "@/lib/platform/wishlist-data";
 import {
+  DISCOUNT_CAP_PERCENT,
   filterShopItems,
   ORE_PER_HOUR,
   parseShopPage,
@@ -36,18 +39,21 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
   const raw = await searchParams;
   const query = parseShopQuery(raw);
   const page = parseShopPage(raw);
-  const [{ approved }, balance, saved] = await Promise.all([
+  const [{ approved, sale }, balance, saved, storedSale] = await Promise.all([
     getEarnedShopProgress(viewer.id),
     ledgerBalances(viewer.id),
     listSaved(viewer.id),
+    readShopSale(),
   ]);
+  // The banner shows only while a sale runs (sale is 0 otherwise), with the end from the stored row.
+  const saleEnds = storedSale?.endsAt ?? null;
   const ore = balance.available;
   const savedIds = new Set(saved);
-  const items = filterShopItems(SHOP_ITEMS, query, approved, ore);
+  const items = filterShopItems(SHOP_ITEMS, query, approved, ore, sale);
   const { shown, total, next } = visibleItems(items, page);
   const filtered = query.q !== "" || query.tag !== null || query.afford;
   const hub = !filtered && page === 1;
-  const reach = hub ? withinReach(SHOP_ITEMS, approved, ore).slice(0, 8) : [];
+  const reach = hub ? withinReach(SHOP_ITEMS, approved, ore, sale).slice(0, 8) : [];
   const fresh = hub ? recentlyAdded() : [];
   const heading = query.tag ?? (query.q ? "Search results" : "All items");
 
@@ -58,6 +64,11 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
       <Callout tone="warning" title="Provisional">
         <p>Catalog items, prices, discounts, level gates, and availability are draft values. Stock and fulfilment are not confirmed.</p>
       </Callout>
+      {sale > 0 ? (
+        <Callout tone="success" title={`Shop-wide sale: ${sale}% off`}>
+          <p>Every item is {sale}% off {saleEndText(saleEnds)}, on top of your level discount and any Field Requisition, up to {DISCOUNT_CAP_PERCENT}% off in all. The prices below include it.</p>
+        </Callout>
+      ) : null}
 
       <div className="pf-rows">
       <div className="pf-shop-controls">
@@ -88,7 +99,7 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
         <ShopRail title="Recently added">
           {fresh.map((item) => (
             <li key={item.id}>
-              <ShopCard item={item} approved={approved} saved={savedIds.has(item.id)} />
+              <ShopCard item={item} approved={approved} saved={savedIds.has(item.id)} sale={sale} />
             </li>
           ))}
         </ShopRail>
@@ -98,7 +109,7 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
         <ShopRail title="Within reach" seeAllHref={shopHref({ ...query, afford: true })}>
           {reach.map((item) => (
             <li key={item.id}>
-              <ShopCard item={item} approved={approved} saved={savedIds.has(item.id)} />
+              <ShopCard item={item} approved={approved} saved={savedIds.has(item.id)} sale={sale} />
             </li>
           ))}
         </ShopRail>
@@ -128,7 +139,7 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
             <ul className="pf-shop-grid">
               {shown.map((item) => (
                 <li key={item.id}>
-                  <ShopCard item={item} approved={approved} saved={savedIds.has(item.id)} />
+                  <ShopCard item={item} approved={approved} saved={savedIds.has(item.id)} sale={sale} />
                 </li>
               ))}
             </ul>

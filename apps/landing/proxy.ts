@@ -3,7 +3,7 @@ import type { NextRequest } from "next/server";
 import { SIGN_IN_PATH } from "@/lib/platform/hca";
 import { publicOrigin } from "@/lib/platform/public-origin";
 import { hasPlatformUnlockCookie, PLATFORM_GATE_COOKIE, platformGateEnabled } from "@/lib/platform/platform-gate";
-import { isPrivatePagePath, isReviewerRoute, isReviewHost, isStaticFilePath, movedTo, reviewerRoute } from "@/lib/reviewer/host";
+import { isPrivatePagePath, isReviewerRoute, isReviewHost, isStaticFilePath, movedTo, movedUrl, reviewerRoute } from "@/lib/reviewer/host";
 
 // The reviewer site lives on its own host (review.<domain>), not inside the participant dashboard. On that host every
 // address is rewritten into the internal /reviewer route tree, so "/" is the queue and "/ship/abc" is a ship. On every
@@ -80,9 +80,7 @@ export function proxy(request: NextRequest) {
     // An address from before the move to Pixl's paths goes to its new home, keeping the query.
     const moved = movedTo(pathname);
     if (moved) {
-      const to = request.nextUrl.clone();
-      to.pathname = moved;
-      const redirect = NextResponse.redirect(to, 308);
+      const redirect = NextResponse.redirect(movedUrl(request.nextUrl.clone(), moved), 308);
       redirect.headers.set("X-Robots-Tag", "noindex, nofollow");
       return redirect;
     }

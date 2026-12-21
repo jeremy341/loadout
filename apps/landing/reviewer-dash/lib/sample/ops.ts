@@ -1,31 +1,8 @@
 // The operations half of the reviewer site's data adapter (re-exported from ../db.ts). Same names and return shapes as Pixl's
-// lib/db.ts for tickets, the public stats page and the staff pages' settings; the rows come from ./ops-data.ts. Changes an action
+// lib/db.ts for tickets and the staff pages' settings; the rows come from ./ops-data.ts. Changes an action
 // makes (a ticket resolved) are kept in the in-memory store below: per server process, empty again after a restart. Nothing is saved
 // anywhere, and no service is called. Shop orders are real rows now (lib/platform/fulfilment-desk-data.ts).
-import { ORE_PER_HOUR } from "@/lib/platform/review";
-import { AUDITS, PROJECTS, USERS } from "./index";
 import { NOW, isoAgo, seedOperationEntries, seedTickets } from "./ops-data";
-
-export interface PublicStats {
-  builders: number;
-  approvedProjects: number;
-  inReview: number;
-  totalHours: number;
-  /** Ore earned by approved hours across the sample builders (10 per approved hour). */
-  oreEarned: number;
-  reviews: number;
-  shipsSeries: { date: string; total: number; added: number }[];
-}
-
-export interface GalleryProject {
-  id: number;
-  name: string;
-  description: string;
-  image_url: string;
-  demo_url: string;
-  approved_hours: number | null;
-  owner: string;
-}
 
 export interface PixlTicket {
   msg_ts: string;
@@ -109,54 +86,3 @@ function build(): OpsStore {
 }
 
 export const opsStore: OpsStore = (root[KEY] ??= build());
-
-const handleOf = (userId: string): string => userId.replace(/^u-/, "");
-
-// ---- The public stats page ----
-
-export async function publicStats(days = 30): Promise<PublicStats> {
-  const approved = PROJECTS.filter((project) => project.status === "approved");
-  const inReview = PROJECTS.filter((project) => ["shipped", "fraud_review", "second_review"].includes(project.status));
-  const totalHours =
-    Math.round(
-      approved.reduce((sum, project) => sum + (project.approved_hours ?? project.hackatime_seconds / 3600), 0) * 10,
-    ) / 10;
-  // One ship per sample project, spread over the window so the chart has a shape.
-  const added = new Map<string, number>();
-  const start = new Date(NOW);
-  start.setUTCHours(0, 0, 0, 0);
-  PROJECTS.forEach((project, index) => {
-    const day = new Date(start.getTime() - (index % days) * 86_400_000).toISOString().slice(0, 10);
-    added.set(day, (added.get(day) ?? 0) + 1 + (index % 3 === 0 ? 1 : 0));
-  });
-  let total = 0;
-  const shipsSeries = Array.from({ length: days }, (_, i) => {
-    const date = new Date(start.getTime() - (days - 1 - i) * 86_400_000).toISOString().slice(0, 10);
-    const day = added.get(date) ?? 0;
-    total += day;
-    return { date, total, added: day };
-  });
-  return {
-    builders: USERS().length,
-    approvedProjects: approved.length,
-    inReview: inReview.length,
-    totalHours,
-    oreEarned: Math.round(totalHours * ORE_PER_HOUR),
-    reviews: AUDITS.length,
-    shipsSeries,
-  };
-}
-
-export async function publicGallery(limit = 12): Promise<GalleryProject[]> {
-  return PROJECTS.filter((project) => project.status === "approved")
-    .slice(0, limit)
-    .map((project) => ({
-      id: project.id,
-      name: project.name,
-      description: project.description ?? "",
-      image_url: project.image_url ?? "",
-      demo_url: "",
-      approved_hours: project.approved_hours,
-      owner: handleOf(project.user_id),
-    }));
-}

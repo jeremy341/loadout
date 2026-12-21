@@ -1,7 +1,7 @@
-/* The staff area's components: the hc-* classes. Strict black and white; the tokens are in tokens.css, the brief is
-   .ulpi/design/staff-monochrome.md. Hack Club's Orchard dashboard is the source of the principles (radius scale, hairlines, bold
-   budget, status shapes); no code is copied from it. Selected is --surface-active, never --primary: solid ink is for the one
-   primary button. Status is a word plus a shape plus weight, never colour. */
+/* The staff area's components: the hc-* classes. LOADOUT's colours on Orchard UI's layout; the tokens are in tokens.css, the brief is
+   .ulpi/design/reviewer-orchard-layout.md. Hack Club's Orchard dashboard is the source of the principles (radius scale, concentric
+   corners, hairlines, bold budget, one primary, status pills); no code is copied from it. Selected is --surface-active, never the
+   accent fill: that is for the one primary button. Status is a word plus a shape plus its colour, never colour alone. */
 
 .admin-shell {
   min-height: 100vh;
@@ -40,8 +40,8 @@
 }
 
 .admin-shell ::selection {
-  background: var(--text);
-  color: var(--background);
+  background: color-mix(in srgb, var(--accent-mark) 32%, transparent);
+  color: var(--text);
 }
 
 /* Bold budget: semibold is for the page title and for genuine problems. Everything else, even where a screen asked for bold, is medium. */
@@ -58,7 +58,7 @@
   color: var(--muted);
 }
 
-/* Focus: a solid ink ring with a gap, on every control. It never relies on the browser's own glow, and it is seen in both themes. */
+/* Focus: a solid accent ring with a gap, on every control. It never relies on the browser's own glow, and it is seen in both themes. */
 .admin-shell :is(a, button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])):focus-visible {
   outline: var(--focus-ring);
   outline-offset: var(--focus-offset);
@@ -79,12 +79,63 @@
   padding: 1px 4px;
 }
 
-/* The page title is the one semibold thing on a screen (besides genuine problems). */
+/* The page title is the one semibold thing on a screen (besides genuine problems): Orchard's title 1. */
 .hc-title {
   font-weight: var(--w-strong);
-  font-size: calc(22px * var(--reviewer-reading-scale, 1));
-  line-height: 1.2;
-  letter-spacing: -0.012em;
+  font-size: var(--t-title-1);
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+
+/* ---- The page head (Orchard's Page): title block on the left, the page's actions on the right, 24px above the first group ---- */
+.hc-page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3) var(--s-4);
+  margin: 0 0 var(--s-6);
+}
+/* In a page whose groups already sit 24px apart (flex column, gap-6), the gap is the space under the head. */
+.flex-col.gap-6 > .hc-page-head {
+  margin-bottom: 0;
+}
+.hc-page-head-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  min-width: 0;
+}
+.hc-page-eyebrow {
+  margin: 0;
+  color: var(--secondary);
+  font-size: var(--t-callout);
+  line-height: 1.35;
+}
+.hc-page-desc {
+  margin: 0;
+  max-width: 65ch;
+  color: var(--secondary);
+  font-size: var(--t-headline);
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+.hc-page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+  flex-shrink: 0;
+}
+
+/* A heading above a group of cards on a page (Orchard's section title): medium, headline size, 12px above its group. */
+.hc-section-title {
+  margin: 0 0 var(--s-3);
+  color: var(--text);
+  font-size: var(--t-headline);
+  font-weight: var(--w-medium);
+  line-height: 1.35;
 }
 
 .hc-heading {
@@ -94,13 +145,13 @@
   margin: 0;
 }
 
-/* A small label above a group: sentence case, faint, medium. No capitals (nothing to shout about). */
+/* A small label above a group or a figure: sentence case, muted, callout size. No capitals (nothing to shout about). */
 .hc-eyebrow {
-  color: var(--muted);
-  font-weight: var(--w-medium);
-  font-size: calc(12px * var(--reviewer-reading-scale, 1));
+  color: var(--secondary);
+  font-weight: var(--w-regular);
+  font-size: var(--t-callout);
   letter-spacing: 0;
-  line-height: 1.3;
+  line-height: 1.35;
 }
 
 .hc-caption {
@@ -112,26 +163,26 @@
   color: var(--muted);
 }
 
-/* A link in running text is underlined (colour alone is not enough in black and white); the line darkens on hover. */
+/* A link in running text is the accent and underlined (colour alone is not enough); the line firms up on hover. */
 .hc-link {
-  color: var(--text);
+  color: var(--accent);
   text-decoration: underline;
   text-decoration-thickness: 1px;
-  text-decoration-color: var(--border-strong);
+  text-decoration-color: color-mix(in srgb, var(--accent) 40%, transparent);
   text-underline-offset: 3px;
   transition: text-decoration-color var(--t-quick) ease;
 }
 
 .hc-link:hover,
 .hc-link:focus-visible {
-  color: var(--text);
-  text-decoration-color: var(--text);
+  color: var(--accent);
+  text-decoration-color: var(--accent);
 }
 
-/* The top bar is opaque: a blur would make it the containing block of the fixed approval message mounted inside it (ReviewCheer). */
+/* The top bar is part of the frame: the canvas colour, no rule under it. It stays opaque: a blur would make it the containing block of
+   the fixed approval message mounted inside it (ReviewCheer). */
 .hc-topbar {
   background: var(--background);
-  border-bottom: var(--hair) solid var(--border);
 }
 
 /* ---- Navigation links (the top bar, menus) ---- */
@@ -139,12 +190,12 @@
 .hc-nav-link {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   height: 32px;
   padding: 0 10px;
   border-radius: var(--r-control);
-  font-size: calc(14px * var(--reviewer-reading-scale, 1));
-  font-weight: var(--w-regular);
+  font-size: var(--t-body);
+  font-weight: var(--w-medium);
   color: var(--secondary);
   text-decoration: none;
   white-space: nowrap;
@@ -158,13 +209,16 @@
   background: var(--surface-hover);
 }
 
-/* The page you are on: a quiet fill, a hairline ring and medium weight. Never solid ink. */
+/* The page you are on: a raised pill with a hairline, the words in full ink and the icon in the accent. Never the accent fill. */
 .hc-nav-link[data-active],
 .hc-nav-link[aria-current="page"] {
   color: var(--text);
   background: var(--surface-active);
   font-weight: var(--w-medium);
   box-shadow: inset 0 0 0 1px var(--border);
+}
+.hc-nav-link:is([data-active], [aria-current="page"]) svg {
+  color: var(--accent-mark);
 }
 
 .hc-nav-link[data-active]:hover,
@@ -173,19 +227,21 @@
   background: var(--surface-active);
 }
 
-/* ---- Cards ---- */
+/* ---- Cards: a sheet on the canvas. No border box: a hairline ring and a soft drop, both in --shadow-raised. ---- */
 
 .hc-card {
   --outer-r: var(--r-card);
+  --card-pad: var(--s-4);
   background: var(--surface);
   color: var(--text);
-  border: var(--hair) solid var(--border);
+  border: 0;
   border-radius: var(--r-card);
   box-shadow: var(--shadow-raised);
-  padding: var(--s-4);
+  padding: var(--card-pad);
 }
 
 .hc-card[data-density="compact"] {
+  --card-pad: var(--s-3);
   padding: var(--s-3) var(--s-4);
 }
 
@@ -194,7 +250,8 @@
   overflow: clip;
 }
 
-/* A sunken tray holds raised cards; a card never sits bordered inside a bordered card. */
+/* A sunken tray holds raised cards; a card never sits ringed inside a ringed card. Inside a card the tray's radius is concentric:
+   the card's radius minus the card's padding, never below the control radius. */
 .hc-card[data-variant="sunken"],
 .hc-card .hc-card {
   background: var(--sunken);
@@ -203,64 +260,103 @@
   border-radius: var(--r-control);
 }
 
+/* Interactive: the drop deepens on hover (shape first, no colour wash), and it presses in a little. */
 .hc-card[data-variant="interactive"] {
   display: block;
   text-decoration: none;
   transition:
-    background-color var(--t-quick) ease,
+    box-shadow var(--t-quick) ease,
     transform var(--t-press) var(--ease);
 }
 
 .hc-card[data-variant="interactive"]:hover,
 .hc-card[data-variant="interactive"]:focus-visible {
-  background: var(--surface-hover);
+  box-shadow: var(--shadow-lifted);
 }
 
 .hc-card[data-variant="interactive"]:active {
   transform: scale(0.99);
 }
 
+/* A card's title sits 12px above its content, always less than the card's padding. */
 .hc-card-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--s-3);
+  min-height: 28px;
   margin-bottom: var(--s-3);
+}
+
+.hc-card-header .hc-heading {
+  font-size: var(--t-headline);
+  font-weight: var(--w-medium);
+  line-height: 1.35;
 }
 
 .hc-card[data-density="flush"] .hc-card-header {
   margin: 0;
-  padding: var(--s-3) var(--s-4);
-  border-bottom: var(--hair) solid var(--border);
+  padding: var(--s-4) var(--s-4) var(--s-3);
 }
 
-/* ---- Buttons: primary (solid ink), secondary (outline), ghost, danger. One primary per view. ---- */
+/* A card whose body is a list or table starts that body with a rule, so the title and the first row never read as one block.
+   Tables already draw one under their heads. */
+.hc-card[data-density="flush"] .hc-card-header + :not(.hc-table-wrap) {
+  border-top: var(--hair) solid var(--border);
+}
+
+/* A group of cards on a page: 24px between groups, the same as the page header's gap. */
+.hc-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-6);
+  min-width: 0;
+}
+
+/* Rows in a list (Orchard's List): a hairline between rows, inset to the rows' own padding so it never touches the card's edge. */
+.hc-list-row {
+  position: relative;
+}
+.hc-list-row + .hc-list-row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: var(--row-inset, var(--s-4));
+  right: var(--row-inset, var(--s-4));
+  height: 1px;
+  background: var(--border);
+  pointer-events: none;
+}
+
+/* ---- Buttons: primary (the accent fill), secondary (a tint), ghost, danger. One primary per view. ---- */
 
 .hc-btn {
   cursor: pointer;
   font-family: var(--font-body);
   font-weight: var(--w-medium);
-  font-size: calc(13px * var(--reviewer-reading-scale, 1));
+  font-size: var(--t-body);
+  letter-spacing: -0.005em;
   line-height: 1;
   height: 32px;
-  padding: 0 var(--s-3);
+  padding: 0 13px;
   border-radius: var(--r-control);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  border: var(--hair) solid transparent;
+  border: var(--hair) solid var(--primary-edge);
   color: var(--on-primary);
   background-color: var(--primary);
   box-shadow:
     var(--lit),
-    var(--shadow-raised);
+    var(--shadow-control);
   text-decoration: none;
   white-space: nowrap;
   -webkit-tap-highlight-color: transparent;
   transition:
     background-color var(--t-quick) ease,
     color var(--t-quick) ease,
+    opacity var(--t-quick) ease,
     transform var(--t-press) var(--ease);
 }
 
@@ -272,18 +368,18 @@
   transform: scale(0.96);
 }
 
-/* Disabled: the fill drops out and the words go faint; it also says so in the cursor. No lift. */
-.hc-btn:disabled {
+/* Disabled: the whole control fades, and the cursor says so. No lift, no press. */
+.hc-btn:disabled,
+.hc-btn[aria-disabled="true"] {
   cursor: not-allowed;
-  background-color: var(--surface-hover);
-  color: var(--muted);
-  border-color: var(--border);
+  opacity: 0.45;
   box-shadow: none;
 }
 
 /* Loading: the form's SubmitButton sets aria-busy and swaps the label; a small ring turns in front of it. */
 .hc-btn[aria-busy="true"] {
   cursor: progress;
+  opacity: 0.8;
 }
 .hc-btn[aria-busy="true"]::before {
   content: "";
@@ -302,20 +398,20 @@
   margin-left: -3px;
 }
 
-/* Secondary: a raised surface with a hairline ring. "outline" and "cream" are the same look; "secondary" is the plain-English alias. */
+/* Secondary: a quiet ink tint, no border and no drop. "outline" and "cream" are the same look; "secondary" is the plain-English alias. */
 .hc-btn-cream,
 .hc-btn-outline,
 .hc-btn-secondary {
-  background-color: var(--surface);
+  background-color: color-mix(in srgb, var(--fg) 7%, transparent);
   color: var(--text);
-  border-color: var(--border-strong);
-  box-shadow: var(--shadow-raised);
+  border-color: transparent;
+  box-shadow: none;
 }
 
 .hc-btn-cream:hover:not(:disabled, [aria-disabled="true"]),
 .hc-btn-outline:hover:not(:disabled, [aria-disabled="true"]),
 .hc-btn-secondary:hover:not(:disabled, [aria-disabled="true"]) {
-  background-color: var(--surface-hover);
+  background-color: color-mix(in srgb, var(--fg) 11%, transparent);
 }
 
 .hc-btn-ghost {
@@ -327,7 +423,7 @@
 
 .hc-btn-ghost:hover:not(:disabled, [aria-disabled="true"]) {
   color: var(--text);
-  background-color: var(--surface-hover);
+  background-color: color-mix(in srgb, var(--fg) 7%, transparent);
 }
 
 .hc-btn-ghost:disabled {
@@ -335,44 +431,46 @@
   border-color: transparent;
 }
 
-/* "Success" was a green fill; it is now the primary look. A confirmation is the primary action, so it does not need its own colour. */
+/* "Success" was a green fill; a confirmation is the primary action, so it takes the primary look. */
 .hc-btn-success {
   background-color: var(--primary);
   color: var(--on-primary);
 }
 
-/* Danger: a heavy ink ring and semibold words (a genuine problem spends the bold). It fills with ink on hover. */
+/* Danger: the error colour as a tint and semibold words (a genuine problem spends the bold). It fills on hover. */
 .hc-btn-danger {
-  background: transparent;
-  color: var(--text);
+  background: var(--st-err-soft);
+  color: var(--st-err);
   font-weight: var(--w-strong);
-  border: 1.5px solid var(--text);
+  border-color: transparent;
   box-shadow: none;
 }
 
 .hc-btn-danger:hover:not(:disabled, [aria-disabled="true"]) {
-  background-color: var(--primary);
-  color: var(--on-primary);
+  background-color: var(--st-err);
+  color: var(--surface);
 }
 
-/* The current page in a pager is selected, not primary: a quiet fill and a heavy ring. */
+/* The current page in a pager is selected, not primary: a quiet fill and a hairline. */
 .hc-btn[aria-current="page"] {
   background-color: var(--surface-active);
   color: var(--text);
-  border-color: var(--text);
-  box-shadow: none;
+  border-color: transparent;
+  box-shadow: inset 0 0 0 1px var(--border-strong);
 }
 
 .hc-btn-sm {
   height: 28px;
   padding: 0 10px;
-  font-size: calc(12px * var(--reviewer-reading-scale, 1));
+  border-radius: calc(9px * var(--corner-scale));
+  font-size: var(--t-callout);
 }
 
 .hc-btn-lg {
   height: 40px;
-  padding: 0 var(--s-4);
-  font-size: calc(14px * var(--reviewer-reading-scale, 1));
+  padding: 0 18px;
+  border-radius: calc(12px * var(--corner-scale));
+  font-size: var(--t-headline);
 }
 
 @keyframes hc-spin {
@@ -407,35 +505,45 @@
   }
 }
 
-/* ---- Status marks: one language, shared by badges, dots, stat values and save lines ----
-   The mark is drawn in the text's own colour. Each shape means one thing, so status survives without colour:
+/* ---- Status: one language, shared by badges, dots, stat values and save lines ----
+   Each status has a colour (--tone) and a shape, and the word always says it, so status survives without colour:
    disc = done, half disc = in progress, ring = queued, dashed ring = not connected, diamond = problem. */
 
-:is(.hc-badge, .hc-dot, .hc-stat, .hc-save-status)[data-tone="success"],
+:is(.hc-badge, .hc-dot, .hc-stat, .hc-save-status, .hc-callout)[data-tone="success"],
 .hc-dot[data-state="done"] {
+  --tone: var(--st-ok);
+  --tone-soft: var(--st-ok-soft);
   --mk-bg: currentColor;
   --mk-display: inline-block;
 }
-:is(.hc-badge, .hc-dot, .hc-stat, .hc-save-status)[data-tone="warning"],
-:is(.hc-badge, .hc-dot, .hc-stat, .hc-save-status)[data-tone="yellow"],
+:is(.hc-badge, .hc-dot, .hc-stat, .hc-save-status, .hc-callout)[data-tone="warning"],
+:is(.hc-badge, .hc-dot, .hc-stat, .hc-save-status, .hc-callout)[data-tone="yellow"],
 .hc-dot[data-state="partial"] {
+  --tone: var(--st-warn);
+  --tone-soft: var(--st-warn-soft);
   --mk-bg: linear-gradient(90deg, currentColor 50%, transparent 50%);
   --mk-display: inline-block;
 }
-:is(.hc-badge, .hc-dot, .hc-stat, .hc-save-status)[data-tone="info"],
-:is(.hc-badge, .hc-dot, .hc-stat, .hc-save-status)[data-tone="cyan"],
+:is(.hc-badge, .hc-dot, .hc-stat, .hc-save-status, .hc-callout)[data-tone="info"],
+:is(.hc-badge, .hc-dot, .hc-stat, .hc-save-status, .hc-callout)[data-tone="cyan"],
 .hc-dot[data-state="active"] {
+  --tone: var(--st-info);
+  --tone-soft: var(--st-info-soft);
   --mk-bg: transparent;
   --mk-display: inline-block;
 }
-:is(.hc-badge, .hc-dot, .hc-stat, .hc-save-status)[data-tone="purple"],
+:is(.hc-badge, .hc-dot, .hc-stat, .hc-save-status, .hc-callout)[data-tone="purple"],
 .hc-dot[data-state="idle"] {
+  --tone: var(--st-idle);
+  --tone-soft: var(--st-idle-soft);
   --mk-bg: transparent;
   --mk-line: dashed;
   --mk-display: inline-block;
 }
-:is(.hc-badge, .hc-dot, .hc-stat, .hc-save-status)[data-tone="danger"],
+:is(.hc-badge, .hc-dot, .hc-stat, .hc-save-status, .hc-callout)[data-tone="danger"],
 .hc-dot[data-state="problem"] {
+  --tone: var(--st-err);
+  --tone-soft: var(--st-err-soft);
   --mk-bg: currentColor;
   --mk-rot: 45deg;
   --mk-r: 1.5px;
@@ -458,70 +566,78 @@
   content: "";
   display: var(--mk-display, none);
 }
+/* A figure keeps its ink; only its mark takes the status colour. */
 .hc-stat-value::before {
   margin-right: 8px;
   vertical-align: 0.12em;
+  color: var(--tone, currentColor);
 }
 .hc-save-status::before {
   margin-right: 6px;
 }
 
-/* A dot with no state is a quiet filled disc; the hc-dot[data-tone] values map to the same shapes as badges. */
+/* A dot with no state is a quiet filled disc; the hc-dot[data-tone] values map to the same shapes and colours as badges. */
 .hc-dot {
   display: inline-block;
   --mk-bg: currentColor;
-  color: var(--muted);
+  color: var(--tone, var(--muted));
 }
 
-/* ---- Badges ---- */
+/* ---- Badges: small pills, the status colour as words on a tint of itself ---- */
 
 .hc-badge {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   height: 22px;
-  border-radius: calc(var(--r-tile) - 1px);
-  padding: 0 8px;
+  border-radius: var(--r-badge);
+  padding: 0 7px;
   font-family: var(--font-body);
-  font-size: calc(12px * var(--reviewer-reading-scale, 1));
+  font-size: var(--t-caption);
   font-weight: var(--w-medium);
   line-height: 1;
   white-space: nowrap;
-  color: var(--text);
-  background: var(--sunken);
-  box-shadow: inset 0 0 0 1px var(--border-strong);
+  font-variant-numeric: tabular-nums;
+  color: var(--tone, var(--secondary));
+  background: var(--tone-soft, var(--surface-active));
+  box-shadow: none;
 }
 
-/* A problem is the loudest badge: an ink fill, paper words, semibold. */
+/* A problem is the loudest badge: its words are semibold. */
 .hc-badge[data-tone="danger"] {
-  background: var(--ink);
-  color: var(--on-ink);
   font-weight: var(--w-strong);
-  box-shadow: none;
 }
 
 .hc-badge[data-variant="outline"] {
   background: transparent;
   font-weight: var(--w-regular);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone, var(--fg)) 40%, transparent);
 }
 .hc-badge[data-variant="outline"][data-tone="danger"] {
-  color: var(--text);
-  box-shadow: inset 0 0 0 1.5px var(--text);
+  font-weight: var(--w-medium);
+  box-shadow: inset 0 0 0 1.5px var(--st-err);
 }
 
 .hc-badge[data-variant="count"] {
   height: 20px;
+  min-width: 20px;
+  justify-content: center;
   padding: 0 6px;
   color: var(--secondary);
-  background: var(--sunken);
-  box-shadow: inset 0 0 0 1px var(--border);
+  background: var(--surface-active);
+  box-shadow: none;
   font-variant-numeric: tabular-nums;
 }
 .hc-badge[data-variant="count"]::before {
   display: none;
 }
+.hc-badge[data-variant="count"][data-zero] {
+  color: var(--muted);
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--border);
+}
 
-/* ---- Stats ---- */
+/* ---- Figures (Orchard's metric): a muted label, then the value large, semibold and tabular ---- */
 
 .hc-stat-grid {
   display: grid;
@@ -532,83 +648,140 @@
 
 .hc-stat dt {
   font-family: var(--font-body);
-  font-weight: var(--w-medium);
+  font-weight: var(--w-regular);
+  color: var(--secondary);
+}
+
+.hc-stat dt svg {
+  color: var(--muted);
 }
 
 .hc-stat-value {
-  font-family: var(--font-monospace);
-  font-size: calc(28px * var(--reviewer-reading-scale, 1));
-  font-weight: var(--w-medium);
-  line-height: 1;
-  letter-spacing: -0.01em;
+  font-family: var(--font-body);
+  font-size: var(--t-title-1);
+  font-weight: var(--w-strong);
+  line-height: 1.2;
+  letter-spacing: -0.014em;
   font-variant-numeric: tabular-nums;
 }
 
-.hc-stat[data-tone="danger"] .hc-stat-value {
-  font-weight: var(--w-strong);
-}
-
-/* ---- Tables ---- */
+/* ---- Tables (Orchard's table): no fill under the heads, rules inset from the card's edge, roomy rows, a rounded hover ---- */
 
 .hc-table-wrap {
+  --row-pad: var(--s-4);
   position: relative;
   overflow-x: auto;
 }
 
 .hc-table {
   width: 100%;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   text-align: left;
-  font-size: calc(14px * var(--reviewer-reading-scale, 1));
+  font-size: var(--t-body);
+  line-height: 1.43;
 }
 
 .hc-table th,
 .hc-table td {
   text-align: left;
-  padding: var(--s-2) var(--s-4);
-  border-bottom: var(--hair) solid var(--border);
+  padding: 10px var(--s-3);
+  border: 0;
+}
+
+.hc-table tr > :first-child {
+  padding-left: var(--row-pad, var(--s-4));
+}
+.hc-table tr > :last-child {
+  padding-right: var(--row-pad, var(--s-4));
 }
 
 .hc-table th {
-  color: var(--muted);
-  font-size: calc(12px * var(--reviewer-reading-scale, 1));
+  color: var(--secondary);
+  font-size: var(--t-caption);
   font-weight: var(--w-medium);
-  background: var(--sunken);
+  background: transparent;
   white-space: nowrap;
+}
+
+.hc-table thead th {
+  padding-block: var(--s-3) var(--s-2);
+  vertical-align: bottom;
+}
+
+/* Rules: one under the heads and one between rows, each stopping 16px short of the card's edge. Drawn as a 1px background so the
+   hover fill can round its ends. */
+.hc-table thead tr > *,
+.hc-table tbody tr:not(:first-child) > * {
+  background-image: linear-gradient(var(--border), var(--border));
+  background-repeat: no-repeat;
+  background-size: 100% 1px;
+}
+.hc-table thead tr > * {
+  background-position: 0 100%;
+}
+.hc-table tbody tr:not(:first-child) > * {
+  background-position: 0 0;
+}
+.hc-table thead tr > :first-child,
+.hc-table tbody tr:not(:first-child) > :first-child {
+  background-size: calc(100% - var(--row-pad, var(--s-4))) 1px;
+}
+.hc-table thead tr > :first-child {
+  background-position: 100% 100%;
+}
+.hc-table tbody tr:not(:first-child) > :first-child {
+  background-position: 100% 0;
+}
+.hc-table thead tr > :last-child,
+.hc-table tbody tr:not(:first-child) > :last-child {
+  background-size: calc(100% - var(--row-pad, var(--s-4))) 1px;
+}
+.hc-table thead tr > :only-child,
+.hc-table tbody tr:not(:first-child) > :only-child {
+  background-size: calc(100% - 2 * var(--row-pad, var(--s-4))) 1px;
+  background-position-x: 50%;
 }
 
 .hc-table td {
   vertical-align: middle;
+  height: 44px;
 }
 
-.hc-table tbody tr {
+.hc-table tbody tr > * {
   transition: background-color var(--t-quick) ease;
 }
 
-.hc-table tbody tr:hover {
-  background: var(--surface-hover);
+.hc-table tbody tr:hover > * {
+  background-color: var(--surface-hover);
 }
-
-.hc-table tbody tr:last-child :is(td, th) {
-  border-bottom: 0;
+.hc-table tbody tr:hover > :first-child {
+  border-top-left-radius: var(--r-tile);
+  border-bottom-left-radius: var(--r-tile);
+}
+.hc-table tbody tr:hover > :last-child {
+  border-top-right-radius: var(--r-tile);
+  border-bottom-right-radius: var(--r-tile);
 }
 
 /* A row header (th scope=row inside tbody) reads like a cell, not like the column heads. */
 .hc-table tbody th {
-  background: transparent;
   color: var(--text);
   font-size: inherit;
   font-weight: var(--w-medium);
 }
 
-/* A link that is a whole cell needs no underline until it is hovered (it is not a link inside a sentence). */
+/* A link that is a whole cell needs no underline until it is hovered (it is not a link inside a sentence). It keeps the ink: the row
+   is the thing, and the accent is for links inside sentences. */
 .hc-table .hc-link {
+  color: var(--text);
   text-decoration-color: transparent;
   font-weight: var(--w-medium);
 }
 .hc-table .hc-link:hover,
 .hc-table .hc-link:focus-visible {
-  text-decoration-color: var(--text);
+  color: var(--accent);
+  text-decoration-color: var(--accent);
 }
 
 /* ---- Forms: labels stack above full-width controls ---- */
@@ -655,6 +828,80 @@
   }
 }
 
+/* A text box with its expand button (TextareaExpand.tsx) in the top right corner, clear of the text. */
+.hc-textarea-wrap {
+  position: relative;
+  display: block;
+  width: 100%;
+}
+
+.hc-textarea-wrap > .hc-textarea {
+  padding-right: 38px;
+}
+
+.hc-textarea-expand {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: max(var(--r-floor), calc(var(--r-control) - 6px));
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition:
+    background-color var(--t-quick) ease,
+    color var(--t-quick) ease;
+}
+
+.hc-textarea-expand:hover {
+  background: var(--surface-active);
+  color: var(--text);
+}
+
+.hc-textarea-expand:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 0;
+}
+
+/* The larger editor: a wide sheet, the text box filling most of the screen's height. */
+.hc-dialog.hc-expand-dialog {
+  width: min(880px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: var(--s-4) var(--s-4) var(--s-3);
+}
+
+.hc-dialog.hc-expand-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+
+.hc-expand-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+}
+
+.hc-expand-field.hc-textarea {
+  height: min(62vh, 640px);
+  padding: var(--s-3) var(--s-4);
+  font-size: calc(15px * var(--reviewer-reading-scale, 1));
+  line-height: 1.6;
+  resize: vertical;
+}
+
+.hc-expand-foot {
+  margin: 0;
+  font-size: var(--t-caption);
+}
+
 .hc-input-search {
   padding-left: 34px;
 }
@@ -672,7 +919,7 @@
 
 .hc-input:hover,
 .hc-textarea:hover {
-  border-color: var(--text);
+  border-color: var(--secondary);
 }
 
 .hc-input:disabled,
@@ -686,14 +933,14 @@
 
 .hc-input:focus,
 .hc-textarea:focus {
-  border-color: var(--text);
+  border-color: var(--accent);
 }
 
-/* A field with a problem has a heavy ink border and the words say what (aria-invalid). */
+/* A field with a problem has a heavy border in the error colour, and the words say what (aria-invalid). */
 .hc-input[aria-invalid="true"],
 .hc-textarea[aria-invalid="true"] {
   border-width: 1.5px;
-  border-color: var(--text);
+  border-color: var(--st-err);
 }
 
 .hc-dl {
@@ -755,37 +1002,36 @@
   height: 9px;
   border-radius: 50%;
   background: var(--surface);
-  border: 2px solid var(--text);
+  border: 2px solid var(--accent-mark);
 }
 
 /* ---- Notices (callouts and the ?error= / ?ok= messages) ----
-   The words and the icon say what it is; the edge says how much it matters. Danger is a heavy solid ink border, warning is dashed,
-   info and success are a hairline. */
+   A tint of the status colour with a ring of it; the icon takes the colour and the words say what it is. */
 
 .hc-callout {
   --outer-r: var(--r-card);
   border-radius: var(--r-card);
   padding: var(--s-3) var(--s-4);
-  font-size: calc(14px * var(--reviewer-reading-scale, 1));
+  font-size: var(--t-body);
   color: var(--text);
-  background: var(--surface);
-  border: var(--hair) dashed var(--text);
+  background: color-mix(in srgb, var(--tone, var(--st-warn)) 8%, var(--surface));
+  border: 0;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone, var(--st-warn)) 30%, var(--border));
 }
 
 .hc-callout > svg {
-  color: var(--text);
+  color: var(--tone, var(--st-warn));
 }
 
 .hc-callout[data-tone="danger"] {
-  border: 2px solid var(--text);
-}
-.hc-callout[data-tone="info"],
-.hc-callout[data-tone="success"] {
-  border: var(--hair) solid var(--border-strong);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--st-err) 60%, var(--border));
 }
 .hc-callout[data-tone="neutral"] {
-  border: var(--hair) solid var(--border);
   background: var(--sunken);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.hc-callout[data-tone="neutral"] > svg {
+  color: var(--secondary);
 }
 
 .hc-avatar {
@@ -797,7 +1043,7 @@
 }
 
 .hc-quote {
-  border-left: 2px solid var(--border-strong);
+  border-left: 2px solid color-mix(in srgb, var(--accent-mark) 50%, var(--border));
   padding-left: var(--s-3);
   color: var(--secondary);
 }
@@ -818,16 +1064,15 @@
   justify-content: center;
   width: 48px;
   height: 48px;
-  border-radius: 50%;
-  background: var(--sunken);
-  box-shadow: inset 0 0 0 1px var(--border);
-  color: var(--secondary);
+  border-radius: var(--r-card);
+  background: var(--accent-soft);
+  color: var(--accent-mark);
   margin-bottom: var(--s-3);
 }
 
 .hc-empty-title {
   font-weight: var(--w-medium);
-  font-size: calc(16px * var(--reviewer-reading-scale, 1));
+  font-size: var(--t-headline);
   color: var(--text);
 }
 
@@ -869,19 +1114,21 @@
   flex-shrink: 0;
 }
 
-.hc-select-trigger:hover,
+.hc-select-trigger:hover {
+  border-color: var(--secondary);
+}
 .hc-select-trigger[aria-expanded="true"] {
-  border-color: var(--text);
+  border-color: var(--accent);
 }
 
 .hc-select-menu,
 .hc-nav-menu-panel,
 .hc-rv-floating {
   --outer-r: var(--r-card);
-  background: color-mix(in srgb, var(--surface) 94%, transparent);
-  -webkit-backdrop-filter: blur(16px);
-  backdrop-filter: blur(16px);
-  border: var(--hair) solid var(--border-strong);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  -webkit-backdrop-filter: blur(16px) saturate(1.3);
+  backdrop-filter: blur(16px) saturate(1.3);
+  border: 0;
   border-radius: var(--r-card);
   box-shadow: var(--shadow-floating);
 }
@@ -938,16 +1185,23 @@
   background: var(--surface-active);
 }
 
-/* ---- Tabs and the segmented control ---- */
+/* ---- Tabs and the segmented control ----
+   Tabs are Orchard's capsule: a sunken pill track, and the current tab is a raised pill on it with its words in full ink. Works for
+   client tabs (aria-selected) and link tabs (aria-current). */
 
 .hc-tabs {
   display: flex;
-  gap: var(--s-1);
-  padding: 0 var(--s-3);
-  box-shadow: inset 0 -1px 0 var(--border);
+  width: fit-content;
+  max-width: 100%;
+  gap: 2px;
+  padding: var(--s-1);
+  background: var(--sunken);
+  box-shadow: inset 0 0 0 1px var(--border);
+  border-radius: var(--r-pill);
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;
+  corner-shape: round;
 }
 
 .hc-tabs::-webkit-scrollbar {
@@ -955,33 +1209,48 @@
 }
 
 /* Tabs share the full row width instead of bunching up on the left. */
+.hc-tabs-fill {
+  width: 100%;
+}
 .hc-tabs-fill .hc-tab {
   flex: 1;
   justify-content: center;
+}
+
+/* A capsule at the top of a flush card sits inside the card's padding, not on its edge. */
+.hc-card[data-density="flush"] > .hc-tabs:first-child {
+  margin: var(--s-3) var(--s-3) 0;
+}
+.hc-card[data-density="flush"] > .hc-tabs-fill:first-child {
+  width: auto;
 }
 
 .hc-tabs-sticky {
   position: sticky;
   top: 57px;
   z-index: 5;
-  background: var(--surface);
-  border-radius: var(--r-card) var(--r-card) 0 0;
 }
 
 .hc-tab {
   display: inline-flex;
   align-items: center;
-  height: 44px;
-  padding: 0 10px;
+  gap: 7px;
+  height: 32px;
+  padding: 0 14px;
   background: transparent;
   border: 0;
-  border-bottom: 2px solid transparent;
+  border-radius: var(--r-pill);
+  corner-shape: round;
   color: var(--secondary);
   font-family: var(--font-body);
-  font-size: calc(13px * var(--reviewer-reading-scale, 1));
+  font-size: var(--t-body);
   font-weight: var(--w-medium);
+  text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
+  transition:
+    background-color var(--t-quick) ease,
+    color var(--t-quick) ease;
 }
 
 .hc-tab:hover {
@@ -992,9 +1261,12 @@
   outline-offset: -2px;
 }
 
-.hc-tab[aria-selected="true"] {
+.hc-tab:is([aria-selected="true"], [aria-current="page"]) {
   color: var(--text);
-  border-bottom-color: var(--text);
+  background: var(--surface);
+  box-shadow:
+    var(--lit),
+    var(--shadow-thumb);
 }
 
 /* The segmented control: a sunken tray holding one raised segment. The gap inside the tray is 4px, so the radius inside is the tray's minus 4. */
@@ -1021,8 +1293,9 @@
   border-radius: max(var(--r-floor), calc(var(--r-control) - var(--s-1)));
   color: var(--secondary);
   font-family: var(--font-body);
-  font-size: calc(13px * var(--reviewer-reading-scale, 1));
+  font-size: var(--t-callout);
   font-weight: var(--w-medium);
+  text-decoration: none;
   cursor: pointer;
   transition:
     background-color var(--t-quick) ease,
@@ -1041,12 +1314,12 @@
   outline-offset: -2px;
 }
 
-.hc-segmented-item[aria-selected="true"] {
+.hc-segmented-item:is([aria-selected="true"], [aria-current="page"]) {
   background: var(--surface);
   color: var(--text);
   box-shadow:
-    inset 0 0 0 1px var(--border-strong),
-    var(--shadow-raised);
+    var(--lit),
+    var(--shadow-thumb);
 }
 
 .hc-step {
@@ -1092,7 +1365,8 @@
 
 .hc-details {
   background: var(--surface);
-  border: var(--hair) solid var(--border);
+  border: 0;
+  box-shadow: var(--shadow-raised);
   border-radius: var(--r-card);
 }
 
@@ -1120,9 +1394,12 @@
    border chevron; the resets here keep it from stacking on this one. */
 .hc-details > summary::before {
   content: "›";
-  display: inline-block;
-  width: 10px;
-  height: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 12px;
+  height: 12px;
+  line-height: 1;
   margin-right: 0;
   border: 0;
   opacity: 1;
@@ -1141,6 +1418,8 @@
 
 .hc-card .hc-details {
   background: var(--sunken);
+  box-shadow: inset 0 0 0 1px var(--border);
+  border-radius: var(--r-control);
 }
 
 .hc-panel {
@@ -1161,7 +1440,7 @@
   cursor: pointer;
 }
 
-/* Drawn, not native: a 3:1 edge, ink when checked, a tick shape inside. */
+/* Drawn, not native: a 3:1 edge, the primary fill when checked, a tick shape inside. */
 .hc-check input[type="checkbox"],
 .hc-table input[type="checkbox"] {
   -webkit-appearance: none;
@@ -1185,7 +1464,7 @@
 .hc-check input[type="checkbox"]:checked,
 .hc-table input[type="checkbox"]:checked {
   background: var(--primary);
-  border-color: var(--primary);
+  border-color: light-dark(var(--fg), var(--primary));
 }
 .hc-check input[type="checkbox"]:checked::after,
 .hc-table input[type="checkbox"]:checked::after {
@@ -1366,13 +1645,13 @@
 }
 
 .hc-review .hc-title {
-  font-size: calc(22px * var(--reviewer-reading-scale, 1));
+  font-size: var(--t-title-1);
   font-weight: var(--w-strong);
-  letter-spacing: -0.012em;
+  letter-spacing: -0.01em;
 }
 
 .hc-review .hc-heading {
-  font-size: calc(16px * var(--reviewer-reading-scale, 1));
+  font-size: var(--t-headline);
   font-weight: var(--w-medium);
   letter-spacing: 0;
 }
@@ -1388,7 +1667,7 @@
 }
 
 .hc-review .hc-btn-sm {
-  font-size: calc(12px * var(--reviewer-reading-scale, 1));
+  font-size: var(--t-callout);
 }
 
 .hc-review .hc-step {
@@ -1502,23 +1781,22 @@ html:has(.admin-shell)::-webkit-scrollbar-corner,
 
 .hc-nav-count {
   font-family: var(--font-body);
-  font-size: calc(11px * var(--reviewer-reading-scale, 1));
-  font-weight: var(--w-medium);
+  font-size: var(--t-caption);
+  font-weight: var(--w-regular);
   line-height: 18px;
   min-width: 18px;
   height: 18px;
-  padding: 0 5px;
-  border-radius: calc(var(--r-tile) - 2px);
-  background: var(--sunken);
-  box-shadow: inset 0 0 0 1px var(--border-strong);
-  color: var(--text);
+  padding: 0 4px;
+  border-radius: var(--r-badge);
+  background: transparent;
+  color: var(--muted);
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
 
 .hc-nav-link[data-active] .hc-nav-count,
 .hc-nav-link[aria-current="page"] .hc-nav-count {
-  background: var(--surface);
+  color: var(--secondary);
 }
 
 /* ---- Pixl additions (same tokens and feel as the Wonders kit) ---- */
@@ -1621,7 +1899,7 @@ html:has(.admin-shell)::-webkit-scrollbar-corner,
   -webkit-backdrop-filter: blur(16px);
   backdrop-filter: blur(16px);
   color: var(--text);
-  border: var(--hair) solid var(--border-strong);
+  border: 0;
   border-radius: var(--r-panel);
   box-shadow: var(--shadow-overlay);
   padding: 0;
@@ -1664,12 +1942,13 @@ html:has(.admin-shell)::-webkit-scrollbar-corner,
   max-width: 560px;
   height: 32px;
   padding: 0 var(--s-2) 0 var(--s-3);
-  background: var(--sunken);
+  background: var(--surface);
   color: var(--muted);
   font-family: inherit;
-  font-size: calc(14px * var(--reviewer-reading-scale, 1));
+  font-size: var(--t-body);
   border: var(--hair) solid var(--control-border);
-  border-radius: var(--r-control);
+  border-radius: var(--r-pill);
+  corner-shape: round;
   cursor: pointer;
   transition:
     border-color var(--t-quick) ease,
@@ -1677,7 +1956,7 @@ html:has(.admin-shell)::-webkit-scrollbar-corner,
 }
 
 .hc-search-trigger:hover {
-  border-color: var(--text);
+  border-color: var(--secondary);
   color: var(--text);
 }
 
@@ -1708,12 +1987,12 @@ html:has(.admin-shell)::-webkit-scrollbar-corner,
   font-size: calc(16px * var(--reviewer-reading-scale, 1));
 }
 
-/* The palette's own field has no box ring; focus shows as a 2px ink bar under the row (3:1 against the panel, see the focus rule). */
+/* The palette's own field has no box ring; focus shows as a 2px accent bar under the row (3:1 against the panel, see the focus rule). */
 .admin-shell .hc-search-input input:focus-visible {
   outline: none;
 }
 .hc-search-input:focus-within {
-  box-shadow: inset 0 -2px 0 var(--text);
+  box-shadow: inset 0 -2px 0 var(--accent);
 }
 
 .hc-search-input input::placeholder {
@@ -1773,7 +2052,7 @@ html:has(.admin-shell)::-webkit-scrollbar-corner,
 }
 
 .hc-search-item[aria-selected="true"] svg {
-  color: var(--text);
+  color: var(--accent-mark);
 }
 
 .hc-search-footer {
@@ -1798,6 +2077,10 @@ html[data-density="compact"] .hc-table td {
   padding: 6px 12px;
 }
 
+html[data-density="compact"] .hc-table td {
+  height: 36px;
+}
+
 html[data-density="compact"] .hc-card {
   padding: 14px;
 }
@@ -1806,8 +2089,8 @@ html[data-density="compact"] .hc-card[data-density="flush"] {
   padding: 0;
 }
 
-html[data-density="compact"] .hc-main {
-  padding-top: 20px;
+html[data-density="compact"] .rv-page {
+  padding-top: var(--s-6);
 }
 
 .hc-btn-icon {
@@ -1863,6 +2146,9 @@ html[data-density="compact"] .hc-main {
   color: var(--text);
   box-shadow: inset 0 0 0 1px var(--border);
 }
+.hc-settings-nav-item[aria-current="page"] svg {
+  color: var(--accent-mark);
+}
 
 @media (max-width: 760px) {
   .hc-settings-layout {
@@ -1887,7 +2173,7 @@ html[data-density="compact"] .hc-main {
   flex-direction: column;
   gap: var(--s-2);
   padding: var(--s-2);
-  border: var(--hair) solid var(--border);
+  border: var(--hair) solid transparent;
   border-radius: var(--r-card);
   background: var(--surface);
   box-shadow: var(--shadow-raised);
@@ -1906,8 +2192,8 @@ html[data-density="compact"] .hc-main {
 }
 
 .hc-theme-card[aria-pressed="true"] {
-  border-color: var(--text);
-  box-shadow: 0 0 0 1px var(--text);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
 }
 
 /* The mini window in each card: --p-* come from THEME_INFO previews. */
@@ -2170,8 +2456,192 @@ html[data-density="compact"] .hc-main {
   padding: 0;
 }
 
-.hc-table tbody tr.hc-diff-row:hover {
-  background: transparent;
+.hc-table tbody tr.hc-diff-row:hover,
+.hc-table tbody tr.hc-diff-row:hover > td {
+  background-color: transparent;
+}
+
+/* ---- The review desk (review/[id]/page.tsx) ----
+   Title first, then one line of badges and the builder. The evidence is one sheet whose parts are sections split by an inset rule,
+   the long ones open and close. The review panel is one sheet too, with its tabs pinned to its top. */
+
+.rv-desk-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+
+.rv-desk-head .hc-title {
+  margin: 0;
+}
+
+.rv-desk-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) 10px;
+}
+
+.rv-desk-byline {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 0;
+  margin: 0;
+  color: var(--secondary);
+  font-size: var(--t-callout);
+}
+
+.rv-desk-byline > * + *::before {
+  content: "·";
+  padding: 0 8px;
+  color: var(--muted);
+}
+
+.rv-desk-sheet {
+  --row-inset: 20px;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow-raised);
+  overflow: clip;
+}
+
+.rv-desk-sheet > * {
+  margin: 0;
+}
+
+.rv-desk-sheet > * + * {
+  background-image: linear-gradient(var(--border), var(--border));
+  background-repeat: no-repeat;
+  background-size: calc(100% - 2 * var(--row-inset)) 1px;
+  background-position: var(--row-inset) 0;
+}
+
+.rv-desk-sheet > .hc-card,
+.rv-desk-sheet > .hc-details {
+  background-color: transparent;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.rv-desk-sheet > .hc-card {
+  padding: var(--s-4) 20px 20px;
+}
+
+.rv-desk-sheet > .hc-details > summary {
+  min-height: 48px;
+  padding: var(--s-3) 20px;
+  border-radius: 0;
+}
+
+.rv-desk-sheet > .hc-details > summary:hover {
+  background-color: var(--surface-hover);
+}
+
+.rv-desk-sheet > .hc-details > .hc-details-body {
+  padding: 0 20px 20px;
+}
+
+/* A callout in the sheet is a tinted band across it, so it reads as one part of the list and not a box inside a box. */
+.rv-desk-sheet > .hc-callout {
+  border-radius: 0;
+  box-shadow: none;
+  padding: var(--s-3) 20px;
+  background-image: none;
+}
+
+.rv-desk-sheet > .hc-callout + *,
+.rv-desk-sheet > * + .hc-callout {
+  background-image: none;
+}
+
+.rv-desk-links {
+  padding: var(--s-3) 20px;
+}
+
+.rv-desk-image {
+  display: block;
+  width: 100%;
+  max-height: 24rem;
+  object-fit: contain;
+  background: var(--sunken);
+}
+
+/* The "How this pass works" note: a small link that opens a short paragraph, not a box of its own. */
+.rv-howto {
+  margin-top: var(--s-1);
+}
+
+.rv-howto > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--accent);
+  font-size: var(--t-callout);
+  font-weight: var(--w-medium);
+  list-style: none;
+  cursor: pointer;
+}
+
+.rv-howto > summary::-webkit-details-marker {
+  display: none;
+}
+
+.rv-howto > summary::before {
+  content: none;
+  display: none;
+}
+
+.rv-howto > summary:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.rv-howto[open] > summary {
+  margin-bottom: var(--s-2);
+}
+
+@media (min-width: 1024px) {
+  .rv-desk-panel {
+    gap: var(--s-3);
+    padding: var(--s-3) var(--s-4) 0;
+    background: var(--surface);
+    border-radius: var(--r-card);
+    box-shadow: var(--shadow-raised);
+    scrollbar-width: thin;
+  }
+
+  /* The tabs stay at the top of the sheet; a ring of the sheet's own colour hides what scrolls under them. */
+  .rv-desk-panel .hc-tabs-sticky {
+    top: 0;
+    box-shadow:
+      inset 0 0 0 1px var(--border),
+      0 0 0 var(--s-4) var(--surface);
+  }
+
+  .rv-desk-panel .hc-card {
+    background: transparent;
+    border-radius: 0;
+    box-shadow: none;
+    padding: var(--s-4) 0;
+  }
+
+  .rv-desk-panel [role="tabpanel"] > div {
+    gap: 0;
+    padding-top: var(--s-1);
+  }
+
+  .rv-desk-panel [role="tabpanel"] > div > .hc-card + .hc-card {
+    border-top: 1px solid var(--border);
+  }
+
+  .rv-desk-panel .rf-bar {
+    margin-inline: calc(-1 * var(--s-4));
+    padding-inline: var(--s-4);
+    padding-bottom: var(--s-3);
+  }
 }
 
 /* ---- Review page columns with a draggable divider (ReviewSplit.tsx) ---- */
@@ -2220,7 +2690,7 @@ html[data-density="compact"] .hc-main {
   .hc-review-handle:hover > span,
   .hc-review-handle:focus-visible > span,
   .hc-review-split[data-dragging] .hc-review-handle > span {
-    background: var(--text);
+    background: var(--accent-mark);
     height: 88px;
   }
 

@@ -55,6 +55,8 @@ const VERDICTS: Record<string, { label: string; tone: Tone }> = {
   needs_changes: { label: "Sent back", tone: "warning" },
   banned: { label: "Banned", tone: "danger" },
   first_pass_banned: { label: "Ban proposed", tone: "danger" },
+  ban_overturned: { label: "Ban overturned", tone: "info" },
+  sent_back: { label: "Sent back to first pass", tone: "info" },
 };
 
 export function verdictBadge(verdict: string): { label: string; tone: Tone } {

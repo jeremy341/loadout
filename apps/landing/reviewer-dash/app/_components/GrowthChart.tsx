@@ -14,12 +14,12 @@ import { chartUtcDate, dateLabel } from "@/reviewer-dash/lib/bklitDates";
 import { Details, Muted, Table } from "@/reviewer-dash/app/_ui/ui";
 import { BKLIT_THEME } from "./bklitTheme";
 
-// The staff area is black and white. Each chart here plots one series under its own title, so the series is ink; nothing needs a
-// colour to be told apart.
+// Each chart here plots one series under its own title, so its colour is a LOADOUT chart colour for identity, not a key; violations take
+// the error colour because they are problems.
 const SERIES_COLOR: Record<"players" | "projects" | "violations", string> = {
-  players: "var(--text)",
-  projects: "var(--text)",
-  violations: "var(--text)",
+  players: "var(--chart-1)",
+  projects: "var(--chart-2)",
+  violations: "var(--st-err)",
 };
 
 const fmt = (n: number) => n.toLocaleString("en-US");

@@ -103,8 +103,9 @@ export async function rejectBanProposal(formData: FormData): Promise<void> {
   await decideProposal(formData, "overturn", "reviewer");
 }
 
+// Moderators and owners decide reports (gateDecideReport checks it again in the data layer).
 export async function resolveReport(formData: FormData): Promise<void> {
-  await requirePage("owner");
+  await requirePage("moderator");
   const id = Number(formData.get("id") ?? 0);
   if (!id) return;
   const back = `/reports/${id}`;

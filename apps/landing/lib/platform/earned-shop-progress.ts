@@ -6,12 +6,15 @@ import { creditedProjects } from "./credited-progress-data";
 import { db } from "./db";
 import type { Prisma } from "../generated/prisma/client";
 import { TRACKS, type Track } from "./progress";
+import { activeSalePercent } from "./shop-sale-data";
 import { usedFromRows } from "./shop-rules";
 import type { TrackHours } from "./shop";
 import type { UsedRequisition } from "./requisitions";
 
-export type EarnedShopProgress = { approved: TrackHours; usedRequisitions: UsedRequisition[] };
-type EarnedProgressReadClient = Pick<Prisma.TransactionClient, "$queryRaw" | "requisitionUse">;
+// sale is the shop-wide sale running now (shop-sale.ts), 0 when none: it is read here so every price the builder sees, and the
+// checkout transaction, use the same percent.
+export type EarnedShopProgress = { approved: TrackHours; usedRequisitions: UsedRequisition[]; sale: number };
+type EarnedProgressReadClient = Pick<Prisma.TransactionClient, "$queryRaw" | "requisitionUse" | "shopSale">;
 
 export function approvedTrackHoursFromProjects(
   projects: readonly { track: string | null; approvedMinutes: number }[],
@@ -31,7 +34,7 @@ export function approvedTrackHoursFromProjects(
  * while holding its per-person lock before pricing an order.
  */
 export async function getEarnedShopProgress(personId: string, client: EarnedProgressReadClient = db()): Promise<EarnedShopProgress> {
-  const [projects, requisitionRows] = await Promise.all([
+  const [projects, requisitionRows, sale] = await Promise.all([
     creditedProjects(client, personId),
     client.requisitionUse.findMany({
       where: {
@@ -40,7 +43,8 @@ export async function getEarnedShopProgress(personId: string, client: EarnedProg
       },
       select: { track: true },
     }),
+    activeSalePercent(client),
   ]);
 
-  return { approved: approvedTrackHoursFromProjects(projects), usedRequisitions: usedFromRows(requisitionRows) };
+  return { approved: approvedTrackHoursFromProjects(projects), usedRequisitions: usedFromRows(requisitionRows), sale };
 }

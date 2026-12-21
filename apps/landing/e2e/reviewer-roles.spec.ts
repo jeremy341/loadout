@@ -53,9 +53,7 @@ test.describe("the route matrix", () => {
     test(`${role === "builder" ? "a builder" : "a signed-in person with no role"} gets a plain 404 on every route`, async () => {
       const client = await reviewClient(role);
       for (const route of ROUTES) {
-        let response = await call(client, route);
-        // The proxy moves the old /stats address to /review/stats before any role check; the page it lands on is the 404.
-        if (response.status() === 308) response = await client.get(new URL(response.headers().location!, REVIEW_BASE).pathname);
+        const response = await call(client, route);
         expect(response.status(), `${route.kind} ${pathOf(route)}`).toBe(404);
       }
     });
@@ -71,13 +69,15 @@ test.describe("the route matrix", () => {
 
 test.describe("roles with a landing page", () => {
   test("a reviewer is sent from owner-only pages to the queue and keeps the review pages", async ({ context, page }) => {
+    // /review/proposed-bans, /review/log and /review/audit are redirected by the proxy to owner views, which send a reviewer on.
     await actAs(context, "reviewer");
     for (const path of ["/players", "/bans", "/shop", "/admins", "/review/proposed-bans", "/review/log", "/review/audit", "/review/macros"]) {
       await page.goto(path);
       await expect(page, path).toHaveURL(/\/review$/);
     }
+    // A reviewer's first page is the queue; their stats are its Stats tab.
     await page.goto("/");
-    await expect(page).toHaveURL(/\/review\/stats$/);
+    await expect(page).toHaveURL(/\/review$/);
     for (const path of ["/review", "/review/reviewed", "/review/stats", "/review/guidelines", "/projects", "/settings"]) {
       expect((await page.goto(path))?.status(), path).toBe(200);
       expect(new URL(page.url()).pathname, path).toBe(path);

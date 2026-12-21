@@ -1,89 +1,138 @@
-/* The staff area's tokens: strict black and white, one definition per token (light-dark picks by the theme's color-scheme).
-   Brief: .ulpi/design/staff-monochrome.md. Pure grayscale only: every channel of every colour here is equal. `bun run staff-mono` checks that.
-   The names the old dashboard used (--background, --surface, --text, --secondary, --muted, --primary, --hc-*) are kept and remapped, so
-   nothing that reads them breaks. Principles come from Hack Club's Orchard dashboard; nothing here is copied from it. */
+/* The staff area's tokens: LOADOUT's own colours, laid out on Orchard UI's principles. One definition per token (light-dark picks by
+   the theme's color-scheme). Brief: .ulpi/design/reviewer-orchard-layout.md. Colours come only from LOADOUT's palette
+   (docs/design/system/design-system.md and ui-theme.md); `bun run staff-palette` checks that. Principles and numbers come from Hack
+   Club's Orchard dashboard (apps/frontend/DESIGN.md); nothing here is copied from it.
+   The names the old dashboard used (--background, --surface, --text, --secondary, --muted, --primary, --hc-*) are kept, so nothing
+   that reads them breaks. */
 
 .admin-shell {
   /* The default is dark; the blocks at the end of this file switch to light. */
   color-scheme: dark;
-  accent-color: var(--primary);
+  accent-color: var(--accent);
 
-  /* ---- Surfaces ---- */
-  --background: light-dark(#f5f5f5, #202020);
-  --surface: light-dark(#ffffff, #292929);
-  --surface-hover: light-dark(#efefef, #313131);
-  /* Selected rows and pressed controls. Never --primary: solid ink is for the one primary button. */
-  --surface-active: light-dark(#e6e6e6, #3a3a3a);
-  --sunken: light-dark(#f2f2f2, #1c1c1c);
+  /* ---- Surfaces. The frame is the page canvas; the sidebar and cards sit on it as raised sheets. ---- */
+  /* Dark: graphite canvas and plate. Light: the beige page and cream paper. */
+  --background: light-dark(#ddd3bf, #222627);
+  --surface: light-dark(#fbf3e4, #2c3132);
+  --surface-hover: color-mix(in srgb, var(--surface) 95%, var(--fg));
+  /* Selected rows and pressed controls. Never the accent fill: that is for the one primary button. */
+  --surface-active: light-dark(#e9dfc9, #3a4042);
+  /* Inputs, trays and code: a well inside a sheet. */
+  --sunken: light-dark(#eee5d5, #262a2b);
 
-  /* ---- Text: three tones. --secondary and --muted are the old four names folded onto them. ---- */
-  --fg: light-dark(#0a0a0a, #ececec);
-  --fg-muted: light-dark(#4d4d4d, #bababa);
-  --fg-faint: light-dark(#666666, #a8a8a8);
+  /* ---- Text: three tones ---- */
+  --fg: light-dark(#1a1714, #e9ebe7);
+  --fg-muted: light-dark(#463f34, #b4bbb8);
+  --fg-faint: light-dark(#5c5446, #a7aeab);
   --text: var(--fg);
   --secondary: var(--fg-muted);
   --muted: var(--fg-faint);
   --placeholder: var(--fg-faint);
 
-  /* ---- Lines ---- */
-  /* A decorative hairline (cards, rules, table rows). Black or white at low alpha is still pure gray. */
-  --border: light-dark(rgb(0 0 0 / 0.1), rgb(255 255 255 / 0.14));
-  /* A ring on floating chrome (menus, dialogs, the palette). */
-  --border-strong: light-dark(rgb(0 0 0 / 0.22), rgb(255 255 255 / 0.3));
+  /* ---- Lines: hairlines drawn once, quiet in the dark ---- */
+  --border: light-dark(rgb(26 23 20 / 0.12), rgb(233 235 231 / 0.1));
+  --border-strong: light-dark(rgb(26 23 20 / 0.24), rgb(233 235 231 / 0.22));
   /* The edge of an input, checkbox or switch: 3:1 against every surface (WCAG 1.4.11). Not for decoration. */
-  --control-border: light-dark(#808080, #8a8a8a);
+  --control-border: light-dark(#6b6354, #868e8b);
 
-  /* ---- The one solid fill ---- */
-  --primary: light-dark(#0a0a0a, #ececec);
-  --on-primary: light-dark(#ffffff, #1c1c1c);
-  --primary-hover: light-dark(#2e2e2e, #d6d6d6);
+  /* ---- Accent: LOADOUT's one accent per theme. Blue in the dark; rust in the light (the darker rust for words). ---- */
+  --accent: light-dark(#8a3413, #5e9ef4);
+  /* The accent as a mark (icons, the current nav row's icon, chart ink): needs 3:1, not 4.5:1. */
+  --accent-mark: light-dark(#c4491f, #5e9ef4);
+  --accent-soft: color-mix(in srgb, var(--accent-mark) 14%, transparent);
+  --primary-text: var(--accent);
+
+  /* ---- The one primary button: blue with near-black words in the dark, LOADOUT's yellow with ink words and an ink edge in the light ---- */
+  --primary: light-dark(#e3c26b, #5e9ef4);
+  --on-primary: light-dark(#1a1714, #16191a);
+  --primary-hover: color-mix(in srgb, var(--primary) 88%, var(--fg));
+  --primary-edge: light-dark(#1a1714, transparent);
   --primary-lift: 1;
-  /* Links, focus and anything that used to be accent-coloured is now ink. */
-  --accent: var(--text);
-  --primary-text: var(--text);
-  /* A solid inverse chip (tooltips, the danger badge). Same as --primary on purpose: ink on paper, paper on ink. */
-  --ink: var(--primary);
-  --on-ink: var(--on-primary);
+  /* A solid inverse chip (tooltips). Ink on paper, paper on ink. */
+  --ink: var(--fg);
+  --on-ink: light-dark(#fbf3e4, #222627);
   --hc-cream: var(--ink);
   --on-cream: var(--on-ink);
 
-  /* ---- Raw grays under the old palette names (fixed, not theme-flipping) ---- */
-  --hc-darker: #121212;
-  --hc-dark: #202020;
-  --hc-darkless: #292929;
-  --hc-black: #0a0a0a;
-  --hc-steel: #2b2b2b;
-  --hc-slate: #4d4d4d;
-  --hc-muted-source: #8a8a8a;
+  /* ---- Status: colour means something, and only status. Always with a word and a shape (admin.css), never colour alone. ----
+     Values from the Field Zine theme (ui-theme.md), which already pass 4.5:1 on paper, sunk paper and the canvas. */
+  --st-ok: light-dark(#285030, #9fd8a8);
+  --st-warn: light-dark(#664200, #e3b341);
+  --st-err: light-dark(#8a1f1f, #ff9b8a);
+  /* Dark info is the blue lifted 30% toward the text, so its words keep 4.5:1 on their own tint. The idle tint is 10%, so its
+     words keep 4.5:1 on the light canvas too. */
+  --st-info: light-dark(#1b4f96, color-mix(in srgb, #5e9ef4 70%, #e9ebe7));
+  --st-idle: light-dark(#1d5c4f, #6fc2bb);
+  --st-ok-soft: color-mix(in srgb, var(--st-ok) 14%, transparent);
+  --st-warn-soft: color-mix(in srgb, var(--st-warn) 16%, transparent);
+  --st-err-soft: color-mix(in srgb, var(--st-err) 14%, transparent);
+  --st-info-soft: color-mix(in srgb, var(--st-info) 12%, transparent);
+  --st-idle-soft: color-mix(in srgb, var(--st-idle) 10%, transparent);
+
+  /* ---- Raw palette under the old names (fixed, not theme-flipping) ---- */
+  --hc-darker: #1c2021;
+  --hc-dark: #222627;
+  --hc-darkless: #2c3132;
+  --hc-black: #16191a;
+  --hc-steel: #373d3e;
+  --hc-slate: #4a5254;
+  --hc-muted-source: #a7aeab;
   --hc-muted: var(--fg-faint);
-  --hc-smoke: #e0e0e0;
-  --hc-snow: #f5f5f5;
-  --hc-white: #ffffff;
+  --hc-smoke: #eee5d5;
+  --hc-snow: #fbf3e4;
+  --hc-white: #fbf3e4;
 
-  /* ---- The old hues are gray now. Status is a word plus a shape (see the status marks in admin.css), never colour. ----
-     A tone's -ink is for words; the plain value is for fills, rings and chart ink. Danger gets the strongest ink. */
-  --hc-red: var(--fg);
-  --hc-orange: var(--fg-muted);
-  --hc-yellow: var(--fg-faint);
-  --hc-green: var(--fg-muted);
-  --hc-cyan: var(--fg-faint);
-  --hc-blue: var(--fg-muted);
-  --hc-purple: var(--fg-faint);
-  --hc-red-ink: var(--fg);
-  --hc-orange-ink: var(--fg-muted);
-  --hc-yellow-ink: var(--fg-muted);
-  --hc-green-ink: var(--fg-muted);
-  --hc-cyan-ink: var(--fg-muted);
-  --hc-blue-ink: var(--fg-muted);
-  --hc-purple-ink: var(--fg-muted);
+  /* ---- The old hue names now carry the status colours. A tone's -ink is for words; the plain value is for fills and marks. ---- */
+  --hc-red: var(--st-err);
+  --hc-orange: var(--st-warn);
+  --hc-yellow: var(--st-warn);
+  --hc-green: var(--st-ok);
+  --hc-cyan: var(--st-idle);
+  --hc-blue: var(--st-info);
+  --hc-purple: var(--st-idle);
+  --hc-red-ink: var(--st-err);
+  --hc-orange-ink: var(--st-warn);
+  --hc-yellow-ink: var(--st-warn);
+  --hc-green-ink: var(--st-ok);
+  --hc-cyan-ink: var(--st-idle);
+  --hc-blue-ink: var(--st-info);
+  --hc-purple-ink: var(--st-idle);
 
-  /* ---- Radius scale: panel 18, card 14, control 10, tile 8, times the corner scale ---- */
+  /* ---- Charts: LOADOUT's track colours, in the order a series is most likely to need them ---- */
+  --chart-1: light-dark(#1b4f96, #5e9ef4);
+  --chart-2: light-dark(#1d5c4f, #5fb8a8);
+  --chart-3: light-dark(#c4491f, #e58a63);
+  --chart-4: light-dark(#7f5f0c, #e3c26b);
+  --chart-5: var(--fg-faint);
+  --chart-background: var(--surface);
+  --chart-foreground: var(--fg);
+  --chart-foreground-muted: var(--fg-faint);
+  --chart-label: var(--fg-faint);
+  --chart-line-primary: var(--chart-1);
+  --chart-line-secondary: var(--chart-2);
+  --chart-crosshair: var(--border-strong);
+  --chart-grid: var(--border);
+  --chart-indicator-color: var(--chart-1);
+  --chart-indicator-secondary-color: var(--chart-2);
+  --chart-marker-background: var(--surface);
+  --chart-marker-border: var(--border-strong);
+  --chart-marker-foreground: var(--fg);
+  --chart-marker-badge-background: var(--ink);
+  --chart-marker-badge-foreground: var(--on-ink);
+  --chart-segment-background: var(--surface-hover);
+  --chart-segment-line: var(--border-strong);
+  --chart-brush-border: var(--border-strong);
+  --chart-tooltip-background: var(--surface);
+
+  /* ---- Radius scale: panel 18, card 14, control 10, tile 8, badge 6, times the corner scale ---- */
   --corner: superellipse(1.4);
   --corner-scale: 1;
   --r-panel: calc(18px * var(--corner-scale));
   --r-card: calc(14px * var(--corner-scale));
   --r-control: calc(10px * var(--corner-scale));
   --r-tile: calc(8px * var(--corner-scale));
+  --r-badge: calc(6px * var(--corner-scale));
+  --r-pill: 999px;
   /* An inner surface near the corner of an outer one: inner = outer - gap, never below 4px. Use calc(var(--outer-r) - var(--gap)). */
   --r-floor: 4px;
   /* The names the old CSS and Tailwind's rounded-* read. */
@@ -104,16 +153,55 @@
   --s-12: 48px;
   --s-16: 64px;
   --hair: 1px;
+  /* The frame's inset around the sidebar sheet, and the gap between it and the page. */
+  --frame-pad: 10px;
+  --frame-gap: 12px;
 
-  /* ---- Elevation: a soft layered shadow, no hard box. Light from above. ---- */
-  --shadow-raised: 0 1px 2px light-dark(rgb(0 0 0 / 0.06), rgb(0 0 0 / 0.3)), 0 1px 1px light-dark(rgb(0 0 0 / 0.04), rgb(0 0 0 / 0.22));
+  /* ---- Page widths: narrow for forms, default for most pages, wide for tables and the desk ---- */
+  --page-narrow: 704px;
+  --page-default: 1024px;
+  --page-wide: 1344px;
+  --page-pad: var(--s-8);
+
+  /* ---- Type roles (Orchard's scale). Sizes scale with the reading-size setting. ---- */
+  --t-display: calc(28px * var(--reviewer-reading-scale, 1));
+  --t-title-1: calc(24px * var(--reviewer-reading-scale, 1));
+  --t-title-2: calc(20px * var(--reviewer-reading-scale, 1));
+  --t-title-3: calc(17px * var(--reviewer-reading-scale, 1));
+  --t-headline: calc(15px * var(--reviewer-reading-scale, 1));
+  --t-body: calc(14px * var(--reviewer-reading-scale, 1));
+  --t-callout: calc(13px * var(--reviewer-reading-scale, 1));
+  --t-caption: calc(12px * var(--reviewer-reading-scale, 1));
+
+  /* ---- Elevation: a hairline ring plus a soft layered shadow, never a hard box. Light from above. ---- */
+  --shadow-raised:
+    0 0 0 1px var(--border),
+    0 1px 2px light-dark(rgb(26 23 20 / 0.05), rgb(0 0 0 / 0.3));
+  --shadow-lifted:
+    0 0 0 1px var(--border),
+    0 1px 2px light-dark(rgb(26 23 20 / 0.05), rgb(0 0 0 / 0.3)),
+    0 4px 12px light-dark(rgb(26 23 20 / 0.05), rgb(0 0 0 / 0.25));
   --shadow-floating:
-    0 4px 8px -2px light-dark(rgb(0 0 0 / 0.08), rgb(0 0 0 / 0.55)), 0 12px 24px -6px light-dark(rgb(0 0 0 / 0.12), rgb(0 0 0 / 0.6));
+    0 0 0 1px var(--border-strong),
+    0 4px 8px -2px light-dark(rgb(26 23 20 / 0.1), rgb(0 0 0 / 0.5)),
+    0 12px 24px -6px light-dark(rgb(26 23 20 / 0.14), rgb(0 0 0 / 0.55));
   --shadow-overlay:
-    0 8px 16px -4px light-dark(rgb(0 0 0 / 0.12), rgb(0 0 0 / 0.6)), 0 24px 56px -12px light-dark(rgb(0 0 0 / 0.24), rgb(0 0 0 / 0.75));
+    0 0 0 1px var(--border-strong),
+    0 8px 16px -4px light-dark(rgb(26 23 20 / 0.14), rgb(0 0 0 / 0.55)),
+    0 24px 56px -12px light-dark(rgb(26 23 20 / 0.26), rgb(0 0 0 / 0.7));
+  /* The sidebar sheet: a hairline and a long soft drop. */
+  --shadow-chrome:
+    inset 0 0 0 1px var(--border),
+    0 1px 2px light-dark(rgb(26 23 20 / 0.05), rgb(0 0 0 / 0.25)),
+    0 16px 40px -16px light-dark(rgb(26 23 20 / 0.2), rgb(0 0 0 / 0.5));
+  /* The small drop under a raised control (the primary button, the current tab or segment). */
+  --shadow-control: 0 1px 2px light-dark(rgb(26 23 20 / 0.12), rgb(0 0 0 / 0.35));
+  --shadow-thumb:
+    0 0 0 1px var(--border),
+    0 1px 2px light-dark(rgb(26 23 20 / 0.08), rgb(0 0 0 / 0.3));
   /* The faint top highlight that makes a raised control read as lit from above. */
-  --lit: inset 0 1px 0 light-dark(rgb(255 255 255 / 0.14), rgb(255 255 255 / 0.08));
-  --scrim: light-dark(rgb(0 0 0 / 0.4), rgb(0 0 0 / 0.65));
+  --lit: inset 0 1px 0 light-dark(rgb(255 255 255 / 0.4), rgb(255 255 255 / 0.08));
+  --scrim: light-dark(rgb(26 23 20 / 0.4), rgb(0 0 0 / 0.6));
 
   /* ---- Weights: three. system-ui has no 450 or 550, so the steps are 400, 500, 600. ---- */
   --w-regular: 400;
@@ -125,10 +213,10 @@
   --t-press: 90ms;
   --ease: cubic-bezier(0.2, 0, 0, 1);
 
-  /* ---- Focus: a solid ink ring with a gap, never the soft browser glow. Inside scrollers use -2px offset. ---- */
+  /* ---- Focus: a solid accent ring with a gap, never the browser's own glow. Inside scrollers use a -2px offset. ---- */
   --focus-width: 2px;
   --focus-offset: 2px;
-  --focus-ring: var(--focus-width) solid var(--text);
+  --focus-ring: var(--focus-width) solid var(--accent);
 
   --font-body: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-monospace: var(--font-jetbrains-mono), ui-monospace, Menlo, Consolas, monospace;
@@ -138,6 +226,13 @@
 @supports (corner-shape: superellipse(1.4)) {
   .admin-shell {
     --corner-scale: 1.25;
+  }
+}
+
+/* Phones: the page keeps a 16px gutter. */
+@media (max-width: 760px) {
+  .admin-shell {
+    --page-pad: var(--s-4);
   }
 }
 
@@ -154,26 +249,26 @@ html[data-theme="dark"] .admin-shell {
   color-scheme: dark;
 }
 
-/* The page behind the shell (overscroll, the scrollbar track) is the same gray as the frame. */
+/* The page behind the shell (overscroll, the scrollbar track) is the same colour as the frame. */
 html:has(.admin-shell) {
   color-scheme: dark;
-  background: #202020;
-  scrollbar-color: #8a8a8a #202020;
+  background: #222627;
+  scrollbar-color: #868e8b #222627;
 }
 @media (prefers-color-scheme: light) {
   html:is([data-theme="system"], :not([data-theme])):has(.admin-shell) {
     color-scheme: light;
-    background: #f5f5f5;
-    scrollbar-color: #808080 #f5f5f5;
+    background: #ddd3bf;
+    scrollbar-color: #6b6354 #ddd3bf;
   }
 }
 html[data-theme="light"]:has(.admin-shell) {
   color-scheme: light;
-  background: #f5f5f5;
-  scrollbar-color: #808080 #f5f5f5;
+  background: #ddd3bf;
+  scrollbar-color: #6b6354 #ddd3bf;
 }
 html[data-theme="dark"]:has(.admin-shell) {
   color-scheme: dark;
-  background: #202020;
-  scrollbar-color: #8a8a8a #202020;
+  background: #222627;
+  scrollbar-color: #868e8b #222627;
 }

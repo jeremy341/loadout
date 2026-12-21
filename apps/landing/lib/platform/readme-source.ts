@@ -38,6 +38,12 @@ const README_CACHE_MS = 10 * 60 * 1000;
 const README_CACHE_MAX = 500;
 const readmeCache = new Map<string, { text: string; expires: number }>();
 
+// Forget the README read for one repository, so the review desk's "Re-run the evidence" reads it again.
+export function forgetGithubReadme(url: string | null | undefined): void {
+  const repo = parseGithubRepo(url);
+  if (repo) readmeCache.delete(`${repo.owner}/${repo.repo}`.toLowerCase());
+}
+
 // Successful answers (a README, or "" for none) are kept for ten minutes, so a reload or a test run does not spend the
 // unauthenticated GitHub allowance (60 calls an hour) again. Transient failures (null) are never cached. Only the default
 // fetch is cached; injected fetchers always run.

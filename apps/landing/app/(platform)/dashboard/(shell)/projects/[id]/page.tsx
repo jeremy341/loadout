@@ -235,7 +235,11 @@ export default async function ProjectPage({
             </Panel>
           </div>
           <Panel title="Danger zone" tone="error" className="pf-op-tab-panel">
-            <DeleteProject id={project.id} title={project.title} />
+            {project.approvedMinutes > 0 ? (
+              <p className="pf-muted">This project has approved hours, so it can&apos;t be deleted.</p>
+            ) : (
+              <DeleteProject id={project.id} title={project.title} />
+            )}
           </Panel>
         </>
       ),

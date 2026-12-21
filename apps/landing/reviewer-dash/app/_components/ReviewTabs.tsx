@@ -58,7 +58,7 @@ export function ReviewTabs({
   const active = activeTab(pathname, tabs.map((t) => t.href));
 
   return (
-    <nav className="hc-tabs hc-tabs-fill hc-tabs-wrap mb-4" aria-label="Review sections">
+    <nav className="hc-tabs hc-tabs-fill hc-tabs-wrap mb-6" aria-label="Review sections">
       {tabs.map((t) => (
         <Link key={t.href} href={t.href} className="hc-tab gap-2" aria-current={t.href === active ? "page" : undefined} title={t.title}>
           {t.label}

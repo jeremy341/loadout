@@ -35,6 +35,30 @@ export async function creditedProjects(client: Reader, personId: string): Promis
   return rows.map((row) => ({ track: row.track, approvedMinutes: Number(row.approvedMinutes), owned: row.owned }));
 }
 
+// Every person's credited minutes per track in one read, for the Budget page. The same rule as creditedProjects, worked for everyone at
+// once: an owner gets the project's approved minutes less their teammates' kept minutes, and each teammate gets their own kept minutes.
+// credited-progress.db.test.ts checks the two agree. Rows with no minutes are left out.
+export type CreditedTrackMinutes = { personId: string; track: string | null; minutes: number };
+
+export async function creditedTrackMinutesForAll(client: Reader): Promise<CreditedTrackMinutes[]> {
+  const rows = await client.$queryRaw<{ personId: string; track: string | null; minutes: number | bigint }[]>`
+    WITH kept AS (
+      SELECT j."projectId", j."authorId", SUM(COALESCE(j."keptMinutes", FLOOR(j."hours" * 60 + 0.5))) AS "m"
+      FROM "JournalEntry" j WHERE j."status" = 'approved' GROUP BY j."projectId", j."authorId"
+    ), live AS (
+      SELECT p."id", p."track", p."ownerId", p."approvedMinutes" FROM "Project" p WHERE p."bannedAt" IS NULL AND p."status" <> 'banned'
+    ), credited AS (
+      SELECT p."ownerId" AS "personId", p."track",
+        GREATEST(p."approvedMinutes" - COALESCE((SELECT SUM(k."m") FROM kept k WHERE k."projectId" = p."id" AND k."authorId" <> p."ownerId"), 0), 0) AS "minutes"
+      FROM live p
+      UNION ALL
+      SELECT k."authorId", p."track", k."m" FROM kept k JOIN live p ON p."id" = k."projectId" WHERE k."authorId" <> p."ownerId"
+    )
+    SELECT "personId", "track", SUM("minutes")::int AS "minutes" FROM credited GROUP BY "personId", "track" HAVING SUM("minutes") > 0
+  `;
+  return rows.map((row) => ({ personId: row.personId, track: row.track, minutes: Number(row.minutes) }));
+}
+
 // The builder's own projects with approved time: the "approved project" count Custom Orders asks for. A team project does not add
 // to a teammate's count (team-credit open question 5).
 export function approvedProjectCount(projects: readonly CreditedProject[]): number {

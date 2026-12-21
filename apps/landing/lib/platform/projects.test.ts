@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   checkProjectInput,
   deleteConfirmed,
+  deleteRefusal,
   descriptionProblem,
   kindOfTrack,
   PROJECT_DESCRIPTION_MAX,
@@ -138,5 +139,15 @@ describe("trackForEdit", () => {
 
   test("an uncredited draft can still change tracks", () => {
     expect(trackForEdit({ currentTrack: "Tools", approvedMinutes: 0, requestedTrack: "Hardware" })).toEqual({ track: "Hardware", kept: false });
+  });
+});
+
+describe("deleteRefusal", () => {
+  test("keeps a project with approved hours, also while an update to it is a draft", () => {
+    expect(deleteRefusal({ approvedMinutes: 600 })).toContain("approved hours");
+    expect(deleteRefusal({ approvedMinutes: 1 })).not.toBeNull();
+  });
+  test("lets a project with no approved hours go", () => {
+    expect(deleteRefusal({ approvedMinutes: 0 })).toBeNull();
   });
 });

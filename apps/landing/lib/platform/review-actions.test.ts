@@ -12,6 +12,8 @@ const callsOf = (name: string) => calls.filter((entry) => entry.name === name);
 const indexOf = (name: string) => calls.findIndex((entry) => entry.name === name);
 
 let ship: Record<string, unknown>;
+// The last "review.rerun" audit row the throttle reads; null means none recently.
+let recentRerun: { createdAt: Date } | null = null;
 let viewer: Record<string, unknown>;
 
 const revalidatePath = mock(() => {});
@@ -29,13 +31,20 @@ const tx = {
     findUnique: mock(async (args: unknown) => { record("project.findUnique", [args]); return null; }),
   },
   journalEntry: { updateMany: mock(async (args: unknown) => { record("journalEntry.updateMany", [args]); return { count: 1 }; }) },
+  evidenceFlagDismissal: {
+    findUnique: mock(async (args: unknown) => { record("evidenceFlagDismissal.findUnique", [args]); return null; }),
+    create: mock(async (args: unknown) => { record("evidenceFlagDismissal.create", [args]); return {}; }),
+  },
   reviewPayout: { create: mock(async (args: unknown) => { record("reviewPayout.create", [args]); return {}; }) },
   ledgerEntry: {
     aggregate: mock(async (args: unknown) => { record("ledgerEntry.aggregate", [args]); return { _sum: { amountOre: 0 } }; }),
     create: mock(async (args: unknown) => { record("ledgerEntry.create", [args]); return {}; }),
     findMany: mock(async (args: unknown) => { record("ledgerEntry.findMany", [args]); return []; }),
   },
-  auditEvent: { create: mock(async (args: unknown) => { record("auditEvent.create", [args]); return {}; }) },
+  auditEvent: {
+    create: mock(async (args: unknown) => { record("auditEvent.create", [args]); return {}; }),
+    findFirst: mock(async (args: unknown) => { record("auditEvent.findFirst", [args]); return recentRerun; }),
+  },
   // The ban read (project-credit-data.ts bannedAmong): nobody in these tests is banned.
   person: { findMany: mock(async (args: unknown) => { record("person.findMany", [args]); return []; }) },
   $transaction: mock(async (fn: (client: typeof tx) => Promise<unknown>) => fn(tx)),
@@ -53,6 +62,34 @@ mock.module("./review-data", () => ({
   loadDeskShip: mock(async () => ship),
   minutesOf: (hours: number) => Math.round(hours * 60),
 }));
+
+// The three readers "Re-run the evidence" calls. They record the call; failRerun makes one of them throw.
+let failRerun: string | null = null;
+const realHackatime = await import("./hackatime/data");
+const realDoubleDip = await import("./fraud/double-dip-data");
+const realPrecheck = await import("./fraud/precheck-data");
+const reader = (name: string) => async (...args: unknown[]) => {
+  record(name, args);
+  if (failRerun === name) throw new Error("down");
+  return { ok: true };
+};
+mock.module("./hackatime/data", () => ({ ...realHackatime, syncPerson: reader("syncPerson") }));
+mock.module("./fraud/double-dip-data", () => ({ ...realDoubleDip, runDoubleDipCheck: reader("runDoubleDipCheck") }));
+mock.module("./fraud/precheck-data", () => ({ ...realPrecheck, precheckOne: reader("precheckOne") }));
+// One marathon day on the ship, so the flag "marathon-day:builder:2026-12-02" is there to dismiss.
+const realFlagsData = await import("./fraud/evidence-flags-data");
+mock.module("./fraud/evidence-flags-data", () => ({
+  ...realFlagsData,
+  flagInputFor: async () => ({
+    projectId: "p1",
+    input: { kind: "software", journals: [], days: [{ personId: "builder", day: "2026-12-02", seconds: 13 * 3600 }], linked: new Set(["builder"]), otherEntries: [], names: new Map() },
+  }),
+}));
+
+// The owners' review questions: none unless a test sets some.
+let reviewFields: import("./review-fields").ReviewField[] = [];
+const realFieldsData = await import("./review-fields-data");
+mock.module("./review-fields-data", () => ({ ...realFieldsData, listReviewFields: async () => reviewFields }));
 
 // Bun's module mocks are process-wide: restore them after this file so sibling tests import the real session/db modules.
 afterAll(() => mock.restore());
@@ -123,6 +160,8 @@ beforeEach(() => {
   calls.length = 0;
   ship = makeShip();
   viewer = makeViewer();
+  recentRerun = null;
+  failRerun = null;
   revalidatePath.mockClear();
   (tx.$queryRaw as ReturnType<typeof mock>).mockImplementation(async (strings: TemplateStringsArray, ...values: unknown[]) => { record("$queryRaw", [strings.join("?"), ...values]); return []; });
   (tx.project.updateMany as { mockImplementation: (fn: (args: unknown) => Promise<unknown>) => void }).mockImplementation(async (args: unknown) => { record("project.updateMany", [args]); return { count: projectUpdateCount }; });
@@ -513,5 +552,153 @@ describe("verdict routing, parking and reviewer pay (plans step 2.1, 2.3, 2.7)",
     const refused = await A.reviewVerdict(IDLE, form({ verdict: "ban", note: "Not an owner, so this must not confirm." }));
     expect(refused.status).toBe("error");
     expect(payouts()).toEqual([]);
+  });
+});
+
+describe("send back to the first pass", () => {
+  const finalViewer = () => makeViewer({ id: "fin", access: { isOwner: false, isReviewer: true, canSecondPass: true, reviewQueues: "both" } });
+
+  it("returns a second-pass ship to the queue, clears the first pass and releases pending Ore", async () => {
+    viewer = finalViewer();
+    ship = makeShip({ status: "second-pass", firstPassBy: "rev", firstPassMinutes: 600, claimedBy: null, facts: { status: "second-pass", claimedBy: null } });
+    const result = await A.sendBackShip(IDLE, form({ reason: REASON }));
+    expect(result).toMatchObject({ status: "saved", message: expect.stringContaining("first-pass queue") });
+    const write = call("project.updateMany")?.args[0] as { where: Record<string, unknown>; data: Record<string, unknown> };
+    expect(write.where).toMatchObject({ id: "p1", status: "second-pass", heldAt: null, proposedBanBy: null });
+    expect(write.data).toMatchObject({ status: "submitted", firstPassBy: null, firstPassMinutes: null, claimedBy: null });
+    expect(indexOf("$queryRaw")).toBeLessThan(indexOf("project.updateMany"));
+    expect(callsOf("ledgerEntry.aggregate").some((entry) => (entry.args[0] as { where: { status: string } }).where.status === "pending")).toBe(true);
+    expect(auditActions()).toEqual(["review.sendback"]);
+    const after = (call("auditEvent.create")?.args[0] as { data: { after: { verdict: string } } }).data.after;
+    expect(after.verdict).toBe("sent_back");
+  });
+
+  it("refuses a plain reviewer, a ban proposal and a missing reason, and writes nothing", async () => {
+    ship = makeShip({ status: "second-pass", facts: { status: "second-pass", claimedBy: null } });
+    expect((await A.sendBackShip(IDLE, form({ reason: REASON }))).status).toBe("error");
+    viewer = finalViewer();
+    expect((await A.sendBackShip(IDLE, form({ reason: "" }))).status).toBe("error");
+    ship = makeShip({ status: "second-pass", proposedBanBy: "rev", facts: { status: "second-pass", claimedBy: null, proposedBanBy: "rev" } });
+    expect(await A.sendBackShip(IDLE, form({ reason: REASON }))).toMatchObject({ status: "error", message: expect.stringContaining("ban proposal") });
+    expect(callsOf("project.updateMany")).toHaveLength(0);
+    expect(callsOf("auditEvent.create")).toHaveLength(0);
+  });
+
+  it("a ship that left the second pass meanwhile is not sent back", async () => {
+    viewer = finalViewer();
+    ship = makeShip({ status: "second-pass", facts: { status: "second-pass", claimedBy: null } });
+    projectUpdateCount = 0;
+    try {
+      expect((await A.sendBackShip(IDLE, form({ reason: REASON }))).status).toBe("error");
+    } finally {
+      projectUpdateCount = 1;
+    }
+    expect(callsOf("auditEvent.create")).toHaveLength(0);
+  });
+});
+
+describe("re-run the evidence", () => {
+  it("reads Hackatime for the builder and each collaborator, runs both checks and records it", async () => {
+    ship = makeShip({ facts: { collaboratorIds: ["mate"] } });
+    const result = await A.rerunEvidence(IDLE, form({}));
+    expect(result).toMatchObject({ status: "saved", message: "Saved. The evidence was read again." });
+    expect(callsOf("syncPerson").map((entry) => entry.args[0])).toEqual(["builder", "mate"]);
+    expect(callsOf("runDoubleDipCheck").map((entry) => entry.args[0])).toEqual(["p1"]);
+    expect(callsOf("precheckOne").map((entry) => entry.args[0])).toEqual(["p1"]);
+    expect(auditActions()).toEqual(["review.rerun"]);
+    expect(callsOf("project.updateMany")).toHaveLength(0);
+  });
+
+  it("names the part that could not run", async () => {
+    failRerun = "precheckOne";
+    expect(await A.rerunEvidence(IDLE, form({}))).toMatchObject({ status: "saved", message: expect.stringContaining("the pre-check could not run") });
+  });
+
+  it("waits ten minutes between runs, and refuses the builder and a closed ship", async () => {
+    recentRerun = { createdAt: new Date() };
+    expect(await A.rerunEvidence(IDLE, form({}))).toMatchObject({ status: "error", message: expect.stringContaining("10 minutes") });
+    recentRerun = null;
+    viewer = makeViewer({ id: "builder" });
+    expect((await A.rerunEvidence(IDLE, form({}))).status).toBe("error");
+    viewer = makeViewer();
+    ship = makeShip({ status: "approved", facts: { status: "approved" } });
+    expect((await A.rerunEvidence(IDLE, form({}))).status).toBe("error");
+    expect(callsOf("syncPerson")).toHaveLength(0);
+  });
+});
+
+describe("dismiss an evidence flag", () => {
+  it("keeps the dismissal and its reason for a flag the ship shows", async () => {
+    const result = await A.dismissEvidenceFlag(IDLE, form({ key: "marathon-day:builder:2026-12-02", reason: REASON }));
+    expect(result.status).toBe("saved");
+    expect((call("evidenceFlagDismissal.create")?.args[0] as { data: Record<string, unknown> }).data).toMatchObject({ projectId: "p1", key: "marathon-day:builder:2026-12-02", dismissedById: "rev" });
+    expect(auditActions()).toEqual(["review.flag_dismiss"]);
+  });
+
+  it("refuses a key the ship does not show, a missing reason and the builder", async () => {
+    expect((await A.dismissEvidenceFlag(IDLE, form({ key: "marathon-day:someone:2026-01-01", reason: REASON }))).status).toBe("error");
+    expect((await A.dismissEvidenceFlag(IDLE, form({ key: "marathon-day:builder:2026-12-02", reason: "" }))).status).toBe("error");
+    viewer = makeViewer({ id: "builder" });
+    expect((await A.dismissEvidenceFlag(IDLE, form({ key: "marathon-day:builder:2026-12-02", reason: REASON }))).status).toBe("error");
+    expect(callsOf("evidenceFlagDismissal.create")).toHaveLength(0);
+  });
+});
+
+describe("per-person deflation on a team ship", () => {
+  const teamShip = () => {
+    const journals = [
+      { id: "j1", seq: 1, title: "", body: "Work", hours: 10, minutes: 600, status: "logged", reviewAction: null, keptMinutes: null, reviewReason: null, authorId: "builder", createdAt: ago(60_000) },
+      { id: "j2", seq: 2, title: "", body: "Work", hours: 5, minutes: 300, status: "logged", reviewAction: null, keptMinutes: null, reviewReason: null, authorId: "mate", createdAt: ago(60_000) },
+    ];
+    return makeShip({ status: "second-pass", journals, claimedMinutes: 900, facts: { status: "second-pass", collaboratorIds: ["mate"] } });
+  };
+
+  it("cuts one teammate's hours as a decision on their entries and credits the rest in full", async () => {
+    viewer = makeViewer({ access: { isOwner: true, isReviewer: true, canSecondPass: true, reviewQueues: "both" } });
+    ship = teamShip();
+    const result = await A.reviewVerdict(IDLE, form({ verdict: "approve", note: "Approved after reviewing the repo and demo.", auditNote: fullAuditNote(), "personHours:mate": "2" }));
+    expect(result.status).toBe("saved");
+    const cut = callsOf("journalEntry.updateMany").map((entry) => entry.args[0] as { where: { id: string }; data: { keptMinutes?: number; reviewAction?: string } }).find((args) => args.where.id === "j2");
+    expect(cut?.data).toMatchObject({ reviewAction: "partial", keptMinutes: 120 });
+    expect(callsOf("journalEntry.updateMany").some((entry) => (entry.args[0] as { where: { id?: string } }).where.id === "j1")).toBe(false);
+    const verdict = callsOf("auditEvent.create").map((entry) => (entry.args[0] as { data: { action: string; after: Record<string, unknown> } }).data).find((data) => data.action === "review.verdict");
+    expect(verdict?.after).toMatchObject({ approvedMinutes: 720, personMinutes: { builder: 600, mate: 120 } });
+  });
+
+  it("ignores a box for someone with no entries this cycle, and refuses a negative number", async () => {
+    viewer = makeViewer({ access: { isOwner: true, isReviewer: true, canSecondPass: true, reviewQueues: "both" } });
+    ship = teamShip();
+    expect((await A.reviewVerdict(IDLE, form({ verdict: "approve", note: "Approved after reviewing the repo and demo.", auditNote: fullAuditNote(), "personHours:mate": "-1" }))).status).toBe("error");
+    ship = teamShip();
+    const result = await A.reviewVerdict(IDLE, form({ verdict: "approve", note: "Approved after reviewing the repo and demo.", auditNote: fullAuditNote(), "personHours:stranger": "0" }));
+    expect(result.status).toBe("saved");
+    expect(callsOf("journalEntry.updateMany").filter((entry) => (entry.args[0] as { where: { id?: string } }).where.id !== undefined)).toHaveLength(0);
+  });
+});
+
+describe("review questions on a verdict", () => {
+  const ran = { id: "ran", label: "Ran it locally", help: "", kind: "checkbox" as const, options: [], required: true, tracks: [], position: 0, archived: false };
+  const wiring = { id: "wire", label: "Wiring checked", help: "", kind: "checkbox" as const, options: [], required: true, tracks: ["Hardware"], position: 1, archived: false };
+  afterAll(() => { reviewFields = []; });
+
+  it("needs a required question to approve, keeps the answers with their labels, and skips another track's", async () => {
+    reviewFields = [ran, wiring];
+    viewer = makeViewer({ access: { isOwner: true, isReviewer: true, canSecondPass: true, reviewQueues: "both" } });
+    ship = makeShip({ status: "second-pass", facts: { status: "second-pass" } });
+    const refused = await A.reviewVerdict(IDLE, form({ verdict: "approve", note: "Approved after reviewing the repo and demo.", auditNote: fullAuditNote() }));
+    expect(refused).toMatchObject({ status: "error", field: "field_ran" });
+    ship = makeShip({ status: "second-pass", facts: { status: "second-pass" } });
+    const saved = await A.reviewVerdict(IDLE, form({ verdict: "approve", note: "Approved after reviewing the repo and demo.", auditNote: fullAuditNote(), field_ran: "1" }));
+    expect(saved.status).toBe("saved");
+    const verdict = callsOf("auditEvent.create").map((entry) => (entry.args[0] as { data: { action: string; after: Record<string, unknown> } }).data).find((data) => data.action === "review.verdict");
+    expect(verdict?.after.fieldAnswers).toEqual([{ id: "ran", label: "Ran it locally", kind: "checkbox", value: "yes" }]);
+  });
+
+  it("asks nothing of a verdict that sends the ship back", async () => {
+    reviewFields = [ran];
+    viewer = makeViewer({ access: { isOwner: true, isReviewer: true, canSecondPass: true, reviewQueues: "both" } });
+    ship = makeShip({ status: "second-pass", facts: { status: "second-pass" } });
+    const result = await A.reviewVerdict(IDLE, form({ verdict: "needs_changes", note: "Please add a README that says how to run it.", reasonCode: "readme" }));
+    expect(result.status).toBe("saved");
   });
 });

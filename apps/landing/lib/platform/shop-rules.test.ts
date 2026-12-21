@@ -395,7 +395,13 @@ describe("canCommit", () => {
   test("a fulfiller can take an open order", () => {
     expect(canCommit(base)).toEqual({ ok: true });
     expect(canCommit({ ...base, orderStatus: "packed" })).toEqual({ ok: true });
-    expect(canCommit({ ...base, orderStatus: "shipped" })).toEqual({ ok: true });
+  });
+
+  test("a shipped order cannot be taken, so its buyer's address does not open to a new claimer", () => {
+    const result = canCommit({ ...base, orderStatus: "shipped" });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.message).toBe("This order is shipped, so nobody can take it.");
+    expect(canCommit({ ...base, orderStatus: "shipped", isOwner: true }).ok).toBe(false);
   });
 
   test("only a fulfiller can take an order", () => {

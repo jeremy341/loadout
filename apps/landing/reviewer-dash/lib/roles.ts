@@ -14,15 +14,17 @@
 //              verdicts. Final reviewers and owners see that tab anyway.
 // - Helper:    a "helper" grant (tickets).
 // - Fulfiller: a "fulfiller" grant (shop-order queue).
+// - Moderator and fulfilment lead: see lib/reviewer/access.ts, where every role is described.
 
 import {
-  AI_DRAFT,
   EDIT_SUBMISSION,
   FRAUD_REVIEW,
   FULFILLER,
+  FULFILMENT_LEAD,
   FULL_QUEUE,
   HARDWARE_ONLY,
   HELPER,
+  MODERATOR,
   NO_REVIEW,
   REVIEWER,
   SECOND_PASS,
@@ -31,18 +33,20 @@ import {
   idsFromEnv,
   reviewQueueScopeFor as scopeFor,
   type ReviewQueueScope,
+  type ReviewerAccess,
 } from "@/lib/reviewer/access";
 
 // The role strings are defined once, in lib/reviewer/access.ts, and are the ones stored in RoleGrant. This file used to spell some of
 // them differently ("review", "review_hardware_only", "review_software_only"); it now only re-exports them under the desk's old names,
 // so every import path keeps working and nothing translates between two vocabularies.
-export { AI_DRAFT, EDIT_SUBMISSION, FRAUD_REVIEW, FULL_QUEUE, NO_REVIEW, SECOND_PASS };
+export { EDIT_SUBMISSION, FRAUD_REVIEW, FULL_QUEUE, NO_REVIEW, SECOND_PASS };
 export const REVIEW = REVIEWER;
 export const REVIEW_HARDWARE_ONLY = HARDWARE_ONLY;
 export const REVIEW_SOFTWARE_ONLY = SOFTWARE_ONLY;
 
-// The values a reviewer's permissions array may hold (the staff roles that sit on a reviewer, without helper and fulfiller).
-export const REVIEWER_PERMISSIONS = STAFF_ROLES.filter((role) => role !== HELPER && role !== FULFILLER);
+// The values a reviewer's permissions array may hold (the staff roles that sit on a reviewer, without the desk roles of their own).
+const DESK_ROLES: readonly string[] = [HELPER, FULFILLER, MODERATOR, FULFILMENT_LEAD];
+export const REVIEWER_PERMISSIONS = STAFF_ROLES.filter((role) => !DESK_ROLES.includes(role));
 
 export type { ReviewQueueScope };
 
@@ -65,55 +69,13 @@ export interface Session {
   name: string;
 }
 
-export interface AdminAccess {
+// The flags come from ReviewerAccess, so a new role on the platform side reaches the dashboard without a second list here.
+export interface AdminAccess extends Omit<ReviewerAccess, "personId"> {
   session: Session;
-  isOwner: boolean;
-  isReviewer: boolean;
-  isHelper: boolean;
-  isFulfiller: boolean;
-  canSecondPass: boolean;
-  canEditSubmission: boolean;
-  canFraudReview: boolean;
-  canAiDraft: boolean;
-  canOpenFullQueue: boolean;
-  reviewQueues: ReviewQueueScope;
 }
 
 // Access is resolved in one place, lib/reviewer/access.ts resolvePersonAccess, from the Person id, email and RoleGrant rows.
 // getAccess in lib/guard.ts calls it with the signed-in person and the in-memory team overlay; the superadmin and impersonation
 // gates call it with the same database rows. There is no second resolver here: a revoked grant is revoked everywhere at once.
-
-// What a page, action or API route needs. "staff" = any role at all.
-export type Requirement =
-  | "owner"
-  | "reviewer"
-  | "helper"
-  | "fulfiller"
-  | "staff"
-  | { review: "second_pass" }
-  | { review: "edit_submission" }
-  | { review: "fraud" }
-  | { review: "ai_draft" };
-
-// Owners pass every gate ("everything" per the spec). NO_REVIEW on an owner
-// only takes them out of review-queue listings; finer checks inside an action
-// (e.g. canSecondPass in reviewProject) still apply.
-export function satisfies(access: AdminAccess, req: Requirement): boolean {
-  if (req === "staff" || access.isOwner) return true;
-  if (req === "owner") return false;
-  if (req === "reviewer") return access.isReviewer;
-  if (req === "helper") return access.isHelper;
-  if (req === "fulfiller") return access.isFulfiller;
-  if (req.review === "second_pass") return access.canSecondPass;
-  if (req.review === "fraud") return access.canFraudReview;
-  if (req.review === "ai_draft") return access.canAiDraft;
-  return access.canEditSubmission;
-}
-
-export function describeRequirement(req: Requirement): string {
-  if (typeof req === "string") return req;
-  if (req.review === "second_pass") return "final reviewer";
-  if (req.review === "fraud") return "fraud reviewer";
-  if (req.review === "ai_draft") return "AI draft";
-  return "edit submission";
-}
+// The gate rules (Requirement, satisfies, describeRequirement) live there too, so the page guards and the platform agree.
+export { describeRequirement, satisfies, type Requirement } from "@/lib/reviewer/access";

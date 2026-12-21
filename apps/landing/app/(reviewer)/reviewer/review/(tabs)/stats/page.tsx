@@ -1,4 +1,5 @@
 import { QueuePagination } from "../QueuePagination";
+import { REVIEWER_PAY_TEXT } from "@/lib/platform/review-rules";
 import { paginate, queryValue, type Query } from "../queue-view";
 import { requirePage, requireGuidelinesAck } from "@/reviewer-dash/lib/guard";
 import { staffName } from "@/reviewer-dash/lib/staffName";
@@ -130,7 +131,7 @@ export default async function ReviewStatsPage({
           aria-valuemin={0}
           aria-valuemax={100}
         >
-          <div className="h-full rounded-full bg-[var(--text)]" style={{ width: `${myWeekPct}%` }} />
+          <div className="h-full rounded-full bg-[var(--accent-mark)]" style={{ width: `${myWeekPct}%` }} />
         </div>
         <p className="text-sm font-bold">
           {myWeek >= WEEKLY_REVIEW_MINIMUM
@@ -148,7 +149,7 @@ export default async function ReviewStatsPage({
         <CardHeader title="Reviewers" icon="leaders" count={stats.length} />
         <p className="hc-caption px-4 py-3 text-sm">
           From the review audit log: verdicts and hours credited per reviewer
-          {showAuditColumns ? ", plus time spent per review." : "."} Reviewer pay and perks are not set yet (owner decision pending).
+          {showAuditColumns ? ", plus time spent per review." : "."} {REVIEWER_PAY_TEXT} Milestone perks are not set yet.
         </p>
         <Table headers={headers}>
           {pagination.rows.map((s) => {

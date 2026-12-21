@@ -62,4 +62,27 @@ describe.skipIf(!HAS_DB)("over-budget flag against the database", () => {
     expect(await statusOf(orderId)).toBe("shipped");
     expect(await payouts(fulfiller)).toBe(1);
   });
+
+  test("an owner who holds the order or flagged it cannot approve the flag", async () => {
+    const { orderId, fulfiller, owner } = await claimedOrder();
+    // The owner takes the claim over and flags it themselves.
+    await db().fulfillmentCommitment.updateMany({ where: { orderId, fulfillerId: fulfiller }, data: { doneAt: new Date() } });
+    await db().fulfiller.create({ data: { personId: owner, addedById: owner } });
+    await db().fulfillmentCommitment.create({ data: { orderId, fulfillerId: owner } });
+    expect(await flagOrder(orderId, owner, "The real price came in well over the budget for this item.")).toEqual({ ok: true });
+    expect(await clearOrderFlag(orderId, owner, "Approving my own flag.")).toMatchObject({ ok: false, code: "own_flag" });
+    // Another owner can.
+    const second = await person("owner2");
+    expect(await clearOrderFlag(orderId, second, "Budget checked and approved by the owner.")).toEqual({ ok: true });
+  });
+
+  test("a discounted order may be bought up to the items' price before the discount", async () => {
+    const { orderId, fulfiller } = await claimedOrder();
+    // As if the builder had 40% off: they paid 60 Ore a unit for the 100 Ore item, 120 Ore for two.
+    expect((await db().shopOrderLine.findFirstOrThrow({ where: { orderId } })).baseUnitOre).toBe(100);
+    await db().shopOrderLine.updateMany({ where: { orderId }, data: { unitOre: 60 } });
+    await db().shopOrder.update({ where: { id: orderId }, data: { totalOre: 120 } });
+    // $87.00 for two 100 Ore items: over the $52.20 the discounted Ore would allow, within the $87.00 the items cost.
+    expect(await packOrder(orderId, fulfiller, { supplier: "Shop", costCents: 8700 }, false)).toEqual({ ok: true });
+  });
 });

@@ -1,4 +1,6 @@
 import { requirePage } from "@/reviewer-dash/lib/guard";
+import { BuilderName } from "@/reviewer-dash/app/_components/BuilderName";
+
 import { listViolations } from "@/reviewer-dash/lib/db";
 import { moderationSamplesOn } from "@/reviewer-dash/lib/sample/moderation";
 import DataNote from "@/reviewer-dash/app/_ui/DataNote";
@@ -16,7 +18,6 @@ import {
   Pagination,
   Quote,
   Table,
-  TextLink,
   formatDateTime,
 } from "@/reviewer-dash/app/_ui/ui";
 
@@ -29,7 +30,8 @@ export default async function ViolationsPage({
 }: {
   searchParams: Promise<{ rule?: string; q?: string; page?: string; ok?: string; error?: string }>;
 }) {
-  await requirePage("owner");
+  const access = await requirePage("moderator");
+  const owner = access.isOwner;
   const { rule, q, page, ok, error } = await searchParams;
   const [all, samplePreview] = await Promise.all([listViolations(500), moderationSamplesOn(["violation"])]);
 
@@ -97,9 +99,9 @@ export default async function ViolationsPage({
               return (
                 <tr key={v.id}>
                   <td>
-                    <TextLink href={`/players/${v.user_id}`} className="font-bold">
+                    <BuilderName id={v.user_id} linked={owner}>
                       {name}
-                    </TextLink>
+                    </BuilderName>
                   </td>
                   <td className="max-w-md break-words">
                     <Quote>{v.content}</Quote>

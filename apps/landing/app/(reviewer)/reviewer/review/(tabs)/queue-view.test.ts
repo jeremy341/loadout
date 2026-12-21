@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { findQueueRows, legacyHistoryHref, paginate, secondPassView } from "./queue-view";
+import { findQueueRows, paginate, secondPassView } from "./queue-view";
 
 describe("review queue views", () => {
   const rows = Array.from({ length: 51 }, (_, index) => index + 1);
@@ -23,12 +23,6 @@ describe("review queue views", () => {
     expect(findQueueRows(ships, " #12 ", false)).toEqual([ships[1]!]);
     expect(findQueueRows(ships, " rivet ", true)).toEqual([ships[1]!, ships[0]!]);
     expect(findQueueRows(ships, "1", false)).toEqual([ships[0]!]);
-  });
-
-  test("keeps the legacy audit filters and fixes the destination view", () => {
-    expect(legacyHistoryHref("notes", { reviewer: "U123456", page: "2", view: "verdicts" }))
-      .toBe("/review/history?reviewer=U123456&page=2&view=notes");
-    expect(legacyHistoryHref("verdicts", {})).toBe("/review/history?view=verdicts");
   });
 
   test("requires owner access for the merged ban proposals view", () => {

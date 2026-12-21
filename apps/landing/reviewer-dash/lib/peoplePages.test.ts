@@ -30,10 +30,26 @@ describe("the team notice", () => {
     expect(TEAM_SAMPLE_NOTE).toContain("saved to the account");
   });
 
-  test("it is there beside the edit controls on Team and roles, Reviewers and a reviewer's page", () => {
-    for (const file of [`${DESK}/admins/page.tsx`, `${DESK}/reviewers/page.tsx`, `${DESK}/reviewers/[id]/page.tsx`]) {
+  test("it is there beside the edit controls on Team and roles and a reviewer's page", () => {
+    for (const file of [`${DESK}/admins/page.tsx`, `${DESK}/reviewers/[id]/page.tsx`]) {
       expect(read(file), file).toContain("<TeamDataNote");
     }
+  });
+});
+
+describe("one place to add or remove staff", () => {
+  // Owner decision, 21 Dec 2026: Team & roles adds and removes helpers, reviewers and fulfillers. The other people pages only list them.
+  test("Team & roles has the add and remove actions for helpers, reviewers and fulfillers", () => {
+    const admins = read(`${DESK}/admins/page.tsx`);
+    for (const action of ["addHelperAction", "removeHelperAction", "addReviewer", "addFulfillerAction", "removeFulfillerAction"]) expect(admins, action).toContain(action);
+  });
+
+  test("Tickets, Reviewers and Fulfillers add or remove nobody", () => {
+    for (const file of [`${DESK}/tickets/page.tsx`, `${DESK}/reviewers/page.tsx`, `${DESK}/fulfillers/page.tsx`]) {
+      const source = read(file);
+      for (const word of ["addHelperAction", "removeHelperAction", "addReviewer", "Fulfiller(", "RosterFulfiller", "<form"]) expect(source, `${file}: ${word}`).not.toContain(word);
+    }
+    expect(read(`${DESK}/fulfillers/page.tsx`)).toContain('href="/admins"');
   });
 });
 

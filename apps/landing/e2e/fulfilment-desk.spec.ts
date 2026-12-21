@@ -64,7 +64,7 @@ test.beforeAll(async () => {
          VALUES ($1, $2, $3, $4, 100, 'United Kingdom', $5, $6, $7, $8, $9, $9)`,
         [id, seed.number, buyer, seed.status, seed.tracking ?? null, seed.tracking ? "Royal Mail" : null, seed.tracking ? fulfiller : null, seed.shipTo ? sealed : null, placedAt],
       );
-      await db.query('INSERT INTO "ShopOrderLine" ("id", "orderId", "itemId", "quantity", "unitOre") VALUES ($1, $2, $3, 1, 100)', [`${id}line`, id, item]);
+      await db.query('INSERT INTO "ShopOrderLine" ("id", "orderId", "itemId", "quantity", "unitOre", "baseUnitOre") VALUES ($1, $2, $3, 1, 100, 100)', [`${id}line`, id, item]);
       for (const [step, status] of seed.events.entries()) {
         await db.query('INSERT INTO "OrderStatusEvent" ("id", "orderId", "status", "at", "actorId") VALUES ($1, $2, $3, $4, $5)', [
           `${id}ev${step}`,
@@ -207,13 +207,16 @@ test.describe("other roles", () => {
     }
   });
 
-  test("an owner sees the fulfiller roster with each person's queue", async ({ context, page }) => {
+  test("an owner sees the fulfiller roster with each person's queue, and changes it on Team & roles", async ({ context, page }) => {
     await actAs(context, "owner");
     await page.goto("/fulfillers");
     await expect(page.getByRole("heading", { level: 1, name: "Fulfillers" })).toBeVisible();
     const row = page.getByRole("row").filter({ hasText: "Test fulfiller" });
     await expect(row).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Add a fulfiller" })).toBeVisible();
+    // The roster is read-only: Team & roles is the one place that adds or removes staff.
+    await expect(page.getByRole("heading", { name: "Add a fulfiller" })).toHaveCount(0);
+    await expect(row.getByRole("button", { name: "Remove" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Add or remove fulfillers on Team & roles" })).toHaveAttribute("href", "/admins");
   });
 });
 

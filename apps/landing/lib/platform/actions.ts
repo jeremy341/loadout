@@ -7,7 +7,7 @@ import { db } from "./db";
 import { admissionRefusal, eligibilityRefusal } from "./eligibility-gate";
 import { forgetFlag, isKnownFlag, KNOWN_FLAGS, writeFlag } from "./flags";
 import { removeImage } from "./media-store";
-import { checkProjectInput, deleteConfirmed, SOFTWARE_TRACKS, trackForEdit } from "./projects";
+import { checkProjectInput, deleteConfirmed, deleteRefusal, SOFTWARE_TRACKS, trackForEdit } from "./projects";
 import { checkProjectRecordInput } from "./project-record";
 import { mapProjectNamesInTransaction } from "./hackatime/data";
 import { checkLimit } from "./rate-limit-db";
@@ -126,8 +126,11 @@ export async function deleteProject(_prev: FormState, formData: FormData): Promi
   const notAdmitted = await admissionRefusal(viewer);
   if (notAdmitted) return { status: "error", message: notAdmitted };
   const id = String(formData.get("id") ?? "");
-  const project = await db().project.findFirst({ where: { id, ownerId: viewer.id }, select: { id: true, title: true, status: true } });
+  const project = await db().project.findFirst({ where: { id, ownerId: viewer.id }, select: { id: true, title: true, status: true, approvedMinutes: true } });
   if (!project) return { status: "error", message: "That project was not found." };
+  // An approved, paid project reopened for an update is a draft again, so the status lock alone would let it go.
+  const approved = deleteRefusal(project);
+  if (approved) return { status: "error", message: approved };
   // Same lock as updateProject: a submitted, in-review, approved or banned project can't be deleted from here.
   if (isLocked(project.status)) return { status: "error", message: lockedReason(project.status) ?? "This project can't be deleted right now." };
   if (!deleteConfirmed(formData.get("confirm"), project.title)) {
@@ -137,7 +140,7 @@ export async function deleteProject(_prev: FormState, formData: FormData): Promi
   // The uploaded files go with the project. Their paths are read first, because the rows cascade away with the project.
   const files = await db().journalMedia.findMany({ where: { projectId: project.id }, select: { path: true } });
   // The status is part of the delete, so a project that was submitted a moment ago is not removed.
-  const removed = await db().project.deleteMany({ where: { id: project.id, ownerId: viewer.id, status: { in: [...OPEN_STATUSES] } } });
+  const removed = await db().project.deleteMany({ where: { id: project.id, ownerId: viewer.id, status: { in: [...OPEN_STATUSES] }, approvedMinutes: 0 } });
   if (removed.count === 0) return { status: "error", message: "This project can't be deleted right now." };
   for (const file of files) await removeImage(file.path).catch(() => {});
   revalidatePath("/dashboard");

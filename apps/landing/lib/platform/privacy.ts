@@ -45,6 +45,7 @@ export const ERASURE_REMOVED_MODELS: readonly string[] = Object.freeze([
   "IdeaVote",
   "JournalEntry",
   "JournalMedia",
+  "McpToken",
   "Notification",
   "NotificationPref",
   "PollVote",
@@ -70,6 +71,8 @@ export const ERASURE_REMOVED_MODELS: readonly string[] = Object.freeze([
 export const ERASURE_KEPT_MODELS: readonly string[] = Object.freeze([
   "AgeException",
   "AuditEvent",
+  // Applied MCP changes: the actor id, the action and the target id, like the audit history.
+  "McpConfirmUse",
   "Ban",
   "BanProposal",
   "Event",

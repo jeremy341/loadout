@@ -21,6 +21,8 @@ const pageFiles = walk(join(APP, "app", "(reviewer)", "reviewer"), ["page.tsx"])
 // API routes without a reviewer-role guard. Each one is named with its handler-level access rule; new routes must be classified intentionally.
 const NON_REVIEWER_API_ROUTES = new Set([
   "app/api/health/route.ts", // liveness check; it returns no user or staff data
+  // The staff MCP endpoint takes a personal MCP token, not the session, and re-checks the role per tool (reviewer-dash/lib/mcp).
+  "app/api/mcp/route.ts",
   "app/api/health/ready/route.ts", // readiness status and missing config names only
   "app/api/review/queue/route.ts", // public participant queue
   "app/api/auth/hackclub/start/route.ts", // starts the Hack Club Auth sign-in (no session yet)
@@ -146,9 +148,9 @@ describe("every route is guarded, and the matrix says what the guard says", () =
     for (const route of ROUTES) if (!same(route.access, route.guard)) expect(route.inPage, route.path).toBeTruthy();
   });
 
-  test("no page is open to every role except the settings and the search", () => {
+  test("no page is open to every role except the settings, MCP access and the search", () => {
     for (const route of ROUTES) {
-      if (route.access === "staff") expect(["/settings", "/api/search"], route.path).toContain(route.path);
+      if (route.access === "staff") expect(["/settings", "/mcp", "/api/search"], route.path).toContain(route.path);
     }
   });
 
@@ -191,7 +193,7 @@ describe("what each level may open (from the matrix)", () => {
 
   test("a reviewer opens the review area and projects, and no owner page", () => {
     const paths = opens(by("reviewer"));
-    for (const path of ["/review", "/review/reviewed", "/review/stats", "/review/guidelines", "/review/[id]", "/projects", "/projects/[id]", "/settings"]) expect(paths).toContain(path);
+    for (const path of ["/review", "/review/reviewed", "/review/stats", "/review/guidelines", "/review/[id]", "/projects", "/projects/[id]", "/settings", "/mcp"]) expect(paths).toContain(path);
     for (const path of ["/", "/players", "/admins", "/review/second-pass", "/review/log", "/review/fraud-reviews", "/tickets", "/fulfillment", "/budget"]) expect(paths).not.toContain(path);
   });
 
@@ -206,13 +208,13 @@ describe("what each level may open (from the matrix)", () => {
     expect(opens(by("software-only reviewer")).sort()).toEqual(opens(by("reviewer")).sort());
   });
 
-  test("the integrity reviewer opens the integrity tab and the settings, nothing else", () => {
-    expect(opens(by("integrity reviewer")).sort()).toEqual(["/review/fraud-reviews", "/settings"].sort());
+  test("the integrity reviewer opens the integrity tab, the settings and MCP access, nothing else", () => {
+    expect(opens(by("integrity reviewer")).sort()).toEqual(["/mcp", "/review/fraud-reviews", "/settings"].sort());
   });
 
   test("a helper opens Tickets and a fulfiller opens the order pages, nothing else", () => {
-    expect(opens(by("helper")).sort()).toEqual(["/settings", "/tickets"].sort());
-    expect(opens(by("fulfiller")).sort()).toEqual(["/fulfillment", "/fulfillment/[ref]", "/settings"].sort());
+    expect(opens(by("helper")).sort()).toEqual(["/mcp", "/settings", "/tickets"].sort());
+    expect(opens(by("fulfiller")).sort()).toEqual(["/fulfillment", "/fulfillment/[ref]", "/mcp", "/settings"].sort());
   });
 
   test("a builder and nobody open nothing: the matrix has no access for them", () => {

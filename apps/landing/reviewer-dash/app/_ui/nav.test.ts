@@ -115,6 +115,7 @@ function legacyHrefs(access: ReviewerAccess): string[] {
 // The pages the sidebar added for owners, each with the gate its page already has (owner), and nothing else.
 const ADDED_FOR_OWNERS = [
   "/fulfillers",
+  "/mcp",
   "/news",
   "/operations",
   "/review/macros",
@@ -226,7 +227,7 @@ describe("the nav offers each role exactly what it did, plus the new owner pages
   test("the owner's rail", () => {
     const owner = buildNav(toAdmin(by([], true)));
     expect(owner.primary.map((item) => item.label)).toEqual(["Overview", "Review", "Projects", "Tickets", "Fulfilment"]);
-    expect(owner.groups.map((group) => group.label)).toEqual(["People", "Moderation", "Shop and content", "Programme", "Review settings"]);
+    expect(owner.groups.map((group) => group.label)).toEqual(["People", "Moderation", "Shop and content", "Programme", "Review settings", "Account"]);
     // The no-review marker takes reviewing from an owner but not their menu, as before.
     expect(buildNav(toAdmin(by(["no_review"], true))).primary.map((item) => item.label)).toEqual(["Overview", "Review", "Projects", "Tickets", "Fulfilment"]);
   });

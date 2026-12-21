@@ -109,6 +109,14 @@ export function buildNav(access: AdminAccess): NavModel {
         [owner, { href: "/review/age-exceptions", label: "Age exceptions", glyph: "important" }],
       ]),
     },
+    // Pixl's Account group. Every staff role may mint an MCP token for itself (what it can do still follows the role); the other roles
+    // reach the page from Settings, because only owners have groups.
+    {
+      id: "account",
+      label: "Account",
+      glyph: "person",
+      items: pick([[owner, { href: "/mcp", label: "MCP access", glyph: "code" }]]),
+    },
   ];
 
   return { layout: owner ? "sidebar" : "bar", primary, groups: all.filter((g) => g.items.length > 0) };

@@ -97,6 +97,7 @@ const initialState = (): State => ({
   erasureRequest: [{ id: "request-1", personId: "person-1", status: "requested", requestedAt, scheduledFor: NOW, completedAt: null }],
   session: [{ id: "session-1", personId: "person-1", tokenHash: "session-hash" }],
   apiKey: [{ id: "key-1", personId: "person-1", hash: "key-hash" }],
+  mcpToken: [{ id: 1, personId: "person-1", tokenHash: "mcp-hash" }, { id: 2, personId: "person-2", tokenHash: "other-hash" }],
   hackatimeLink: [{ personId: "person-1", hackatimeUserId: "hackatime-1", accessTokenEncrypted: "enc-access", refreshTokenEncrypted: "enc-refresh" }],
   hackatimeOAuthAttempt: [{ id: "attempt-1", personId: "person-1" }, { id: "attempt-2", personId: "person-2" }],
   project: [{
@@ -203,6 +204,7 @@ describe("completeErasureRequest", () => {
 
     expect(fake.state.session).toEqual([]);
     expect(fake.state.apiKey).toEqual([]);
+    expect(fake.state.mcpToken).toEqual([{ id: 2, personId: "person-2", tokenHash: "other-hash" }]);
     expect(fake.state.hackatimeLink).toEqual([]);
     expect(fake.state.project).toEqual([]);
     expect(fake.state.hackatimeOAuthAttempt).toEqual([{ id: "attempt-2", personId: "person-2" }]);

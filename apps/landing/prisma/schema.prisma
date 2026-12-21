@@ -70,6 +70,7 @@ model Person {
   referralsMade      Referral[]              @relation("Referrer")
   referredBy         Referral?               @relation("Referred")
   apiKeys            ApiKey[]
+  mcpTokens          McpToken[]
   // Community band (lib/platform/community-data.ts). RSVPs to events the person joined.
   eventRsvps         EventRsvp[]
   // Project comments the person wrote (lib/platform/comments.ts).
@@ -940,6 +941,37 @@ model ApiKey {
   revokedAt  DateTime?
 
   @@index([personId])
+}
+
+// Personal tokens for the reviewer site's MCP endpoint (reviewer-dash/lib/mcp, ported from Pixl's staff MCP). A token carries no power of
+// its own: every call re-reads the owner's roles, so removing a role cuts the token off at once. Only the SHA-256 of a token is stored;
+// the token is shown once.
+model McpToken {
+  id          Int       @id @default(autoincrement())
+  personId    String
+  person      Person    @relation(fields: [personId], references: [id], onDelete: Cascade)
+  label       String
+  tokenHash   String    @unique
+  prefix      String
+  createdAt   DateTime  @default(now())
+  expiresAt   DateTime
+  lastUsedAt  DateTime?
+  revokedAt   DateTime?
+  revokedById String?
+
+  @@index([personId, createdAt])
+}
+
+// One row per applied MCP change. The primary key is the confirm token's tag, so a confirm token can be applied once only, and the
+// rows give the per-person daily cap on MCP changes.
+model McpConfirmUse {
+  tag       String   @id
+  actorId   String
+  action    String
+  targetId  String
+  createdAt DateTime @default(now())
+
+  @@index([actorId, action, createdAt])
 }
 
 // One row per day and kind of statistic (lib/platform/stats.ts), written by a nightly job so every stat has a history.

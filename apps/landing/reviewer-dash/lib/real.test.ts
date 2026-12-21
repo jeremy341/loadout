@@ -61,6 +61,8 @@ describe("real reviewer project row", () => {
       ai_use_categories: ["research-explanation", "code-generation"],
       ai_estimated_percent: 72,
       ai_generated_description: "Generated the parser tests.",
+      used_ai: true,
+      ai_notes: "Generated the parser tests.",
       fit_gate_outcome: "partially-eligible-scope",
       fit_gate_at: "2026-12-10T12:00:00.000Z",
     });
@@ -79,4 +81,10 @@ describe("real journal entries on an update ship", () => {
   test("on an approved project every entry is that ship's own", () => {
     expect(journalRow({ seq: 100001, status: "approved" }, entry("approved", 120)).earlier_ship).toBe(false);
   });
+});
+
+test("a builder who declared no AI reads as not using AI", () => {
+  const ship = { aiUseCategories: ["no-ai"], aiEstimatedPercent: null, aiGeneratedDescription: null } as unknown as DeskShip;
+  const row = projectRow({ ...(ship as object), owner: { id: "b", displayName: "B", birthday: null }, journals: [], facts: {}, createdAt: new Date(), status: "submitted", track: "Tools" } as unknown as DeskShip, () => "");
+  expect(row.used_ai).toBe(false);
 });

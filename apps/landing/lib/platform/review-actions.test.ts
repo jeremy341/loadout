@@ -12,6 +12,8 @@ const callsOf = (name: string) => calls.filter((entry) => entry.name === name);
 const indexOf = (name: string) => calls.findIndex((entry) => entry.name === name);
 
 let ship: Record<string, unknown>;
+// The last "review.rerun" audit row the throttle reads; null means none recently.
+let recentRerun: { createdAt: Date } | null = null;
 let viewer: Record<string, unknown>;
 
 const revalidatePath = mock(() => {});
@@ -29,13 +31,20 @@ const tx = {
     findUnique: mock(async (args: unknown) => { record("project.findUnique", [args]); return null; }),
   },
   journalEntry: { updateMany: mock(async (args: unknown) => { record("journalEntry.updateMany", [args]); return { count: 1 }; }) },
+  evidenceFlagDismissal: {
+    findUnique: mock(async (args: unknown) => { record("evidenceFlagDismissal.findUnique", [args]); return null; }),
+    create: mock(async (args: unknown) => { record("evidenceFlagDismissal.create", [args]); return {}; }),
+  },
   reviewPayout: { create: mock(async (args: unknown) => { record("reviewPayout.create", [args]); return {}; }) },
   ledgerEntry: {
     aggregate: mock(async (args: unknown) => { record("ledgerEntry.aggregate", [args]); return { _sum: { amountOre: 0 } }; }),
     create: mock(async (args: unknown) => { record("ledgerEntry.create", [args]); return {}; }),
     findMany: mock(async (args: unknown) => { record("ledgerEntry.findMany", [args]); return []; }),
   },
-  auditEvent: { create: mock(async (args: unknown) => { record("auditEvent.create", [args]); return {}; }) },
+  auditEvent: {
+    create: mock(async (args: unknown) => { record("auditEvent.create", [args]); return {}; }),
+    findFirst: mock(async (args: unknown) => { record("auditEvent.findFirst", [args]); return recentRerun; }),
+  },
   // The ban read (project-credit-data.ts bannedAmong): nobody in these tests is banned.
   person: { findMany: mock(async (args: unknown) => { record("person.findMany", [args]); return []; }) },
   $transaction: mock(async (fn: (client: typeof tx) => Promise<unknown>) => fn(tx)),
@@ -52,6 +61,29 @@ mock.module("./review-data", () => ({
   ...realReviewData,
   loadDeskShip: mock(async () => ship),
   minutesOf: (hours: number) => Math.round(hours * 60),
+}));
+
+// The three readers "Re-run the evidence" calls. They record the call; failRerun makes one of them throw.
+let failRerun: string | null = null;
+const realHackatime = await import("./hackatime/data");
+const realDoubleDip = await import("./fraud/double-dip-data");
+const realPrecheck = await import("./fraud/precheck-data");
+const reader = (name: string) => async (...args: unknown[]) => {
+  record(name, args);
+  if (failRerun === name) throw new Error("down");
+  return { ok: true };
+};
+mock.module("./hackatime/data", () => ({ ...realHackatime, syncPerson: reader("syncPerson") }));
+mock.module("./fraud/double-dip-data", () => ({ ...realDoubleDip, runDoubleDipCheck: reader("runDoubleDipCheck") }));
+mock.module("./fraud/precheck-data", () => ({ ...realPrecheck, precheckOne: reader("precheckOne") }));
+// One marathon day on the ship, so the flag "marathon-day:builder:2026-12-02" is there to dismiss.
+const realFlagsData = await import("./fraud/evidence-flags-data");
+mock.module("./fraud/evidence-flags-data", () => ({
+  ...realFlagsData,
+  flagInputFor: async () => ({
+    projectId: "p1",
+    input: { kind: "software", journals: [], days: [{ personId: "builder", day: "2026-12-02", seconds: 13 * 3600 }], linked: new Set(["builder"]), otherEntries: [], names: new Map() },
+  }),
 }));
 
 // Bun's module mocks are process-wide: restore them after this file so sibling tests import the real session/db modules.
@@ -123,6 +155,8 @@ beforeEach(() => {
   calls.length = 0;
   ship = makeShip();
   viewer = makeViewer();
+  recentRerun = null;
+  failRerun = null;
   revalidatePath.mockClear();
   (tx.$queryRaw as ReturnType<typeof mock>).mockImplementation(async (strings: TemplateStringsArray, ...values: unknown[]) => { record("$queryRaw", [strings.join("?"), ...values]); return []; });
   (tx.project.updateMany as { mockImplementation: (fn: (args: unknown) => Promise<unknown>) => void }).mockImplementation(async (args: unknown) => { record("project.updateMany", [args]); return { count: projectUpdateCount }; });
@@ -555,5 +589,52 @@ describe("send back to the first pass", () => {
       projectUpdateCount = 1;
     }
     expect(callsOf("auditEvent.create")).toHaveLength(0);
+  });
+});
+
+describe("re-run the evidence", () => {
+  it("reads Hackatime for the builder and each collaborator, runs both checks and records it", async () => {
+    ship = makeShip({ facts: { collaboratorIds: ["mate"] } });
+    const result = await A.rerunEvidence(IDLE, form({}));
+    expect(result).toMatchObject({ status: "saved", message: "Saved. The evidence was read again." });
+    expect(callsOf("syncPerson").map((entry) => entry.args[0])).toEqual(["builder", "mate"]);
+    expect(callsOf("runDoubleDipCheck").map((entry) => entry.args[0])).toEqual(["p1"]);
+    expect(callsOf("precheckOne").map((entry) => entry.args[0])).toEqual(["p1"]);
+    expect(auditActions()).toEqual(["review.rerun"]);
+    expect(callsOf("project.updateMany")).toHaveLength(0);
+  });
+
+  it("names the part that could not run", async () => {
+    failRerun = "precheckOne";
+    expect(await A.rerunEvidence(IDLE, form({}))).toMatchObject({ status: "saved", message: expect.stringContaining("the pre-check could not run") });
+  });
+
+  it("waits ten minutes between runs, and refuses the builder and a closed ship", async () => {
+    recentRerun = { createdAt: new Date() };
+    expect(await A.rerunEvidence(IDLE, form({}))).toMatchObject({ status: "error", message: expect.stringContaining("10 minutes") });
+    recentRerun = null;
+    viewer = makeViewer({ id: "builder" });
+    expect((await A.rerunEvidence(IDLE, form({}))).status).toBe("error");
+    viewer = makeViewer();
+    ship = makeShip({ status: "approved", facts: { status: "approved" } });
+    expect((await A.rerunEvidence(IDLE, form({}))).status).toBe("error");
+    expect(callsOf("syncPerson")).toHaveLength(0);
+  });
+});
+
+describe("dismiss an evidence flag", () => {
+  it("keeps the dismissal and its reason for a flag the ship shows", async () => {
+    const result = await A.dismissEvidenceFlag(IDLE, form({ key: "marathon-day:builder:2026-12-02", reason: REASON }));
+    expect(result.status).toBe("saved");
+    expect((call("evidenceFlagDismissal.create")?.args[0] as { data: Record<string, unknown> }).data).toMatchObject({ projectId: "p1", key: "marathon-day:builder:2026-12-02", dismissedById: "rev" });
+    expect(auditActions()).toEqual(["review.flag_dismiss"]);
+  });
+
+  it("refuses a key the ship does not show, a missing reason and the builder", async () => {
+    expect((await A.dismissEvidenceFlag(IDLE, form({ key: "marathon-day:someone:2026-01-01", reason: REASON }))).status).toBe("error");
+    expect((await A.dismissEvidenceFlag(IDLE, form({ key: "marathon-day:builder:2026-12-02", reason: "" }))).status).toBe("error");
+    viewer = makeViewer({ id: "builder" });
+    expect((await A.dismissEvidenceFlag(IDLE, form({ key: "marathon-day:builder:2026-12-02", reason: REASON }))).status).toBe("error");
+    expect(callsOf("evidenceFlagDismissal.create")).toHaveLength(0);
   });
 });

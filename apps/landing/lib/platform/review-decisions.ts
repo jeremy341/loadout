@@ -15,6 +15,7 @@
 //   mayAddNote(actor, ship)                  a review note: a ship that has been submitted, not a draft or a banned project
 //   mayCorrect(actor, ship) / mayUnship(actor, ship)
 //   maySendBack(actor, ship)                 a second-pass ship back to the first pass: owner or final reviewer, not held or a ban proposal
+//   mayRerunEvidence(actor, ship)            read the repo, Hackatime and the automated checks again for a ship waiting for review
 //   NEEDS_CHANGES_REASONS, reasonCodeOf(raw)
 import { canReleaseHold, claimState, assignmentWindow, canConfirmBan, canHold, canReview, placeHold, type Checked, type Hold } from "./review-rules";
 import { proposedBanDecision, queueAllows, type ReviewQueueScope } from "@/lib/reviewer/access";
@@ -243,6 +244,15 @@ export function maySendBack(actor: ReviewActor, ship: ShipFacts): Checked<true> 
   if (!actor.isOwner && !actor.canSecondPass) return deny("Only an owner or a final reviewer can send a ship back to the first pass.");
   if (ship.heldAt) return deny("This project is on hold or banned.");
   return yes(true);
+}
+
+// Read the evidence again (the repo, Hackatime and the automated checks) for a ship that waits for a review. Any reviewer of its queue
+// may, the builder and collaborators excepted. It writes no verdict and moves nothing, so a hold does not stop it.
+export const RERUN_STATUSES = ["submitted", "in-review", "fraud-review", "second-pass"] as const;
+export const RERUN_GAP_MINUTES = 10;
+export function mayRerunEvidence(actor: ReviewActor, ship: ShipFacts): Checked<true> {
+  if (!(RERUN_STATUSES as readonly string[]).includes(ship.status)) return deny("Only a ship waiting for review can have its evidence read again.");
+  return authorizeShip(actor, ship);
 }
 
 export const NEEDS_CHANGES_REASONS = ["track", "readme", "hours", "ai", "other"] as const;

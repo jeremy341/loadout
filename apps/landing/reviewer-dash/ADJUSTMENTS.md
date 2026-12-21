@@ -458,3 +458,12 @@ Brief: `.ulpi/design/reviewer-reship-clarity.md`. Owner decision: a re-shipped s
 - An update ship shows one "Update ship" card instead of the Update badge, the cumulative-hours warning and the change note. `ShipBadges` takes `showUpdate`.
 - The Journals tab folds entries approved on an earlier ship (`JournalRow.earlier_ship`, set in `lib/real.ts journalRow`) under "Approved on earlier ships": read only, no hours form.
 - The automated checks show only this ship's results (`lib/platform/fraud/checks.ts splitByShip`, `shipChecksForSeq`), with the last ship's under "From earlier ships".
+
+## Evidence from GitHub, re-run and flags (21 Dec 2026)
+
+Brief: `.ulpi/design/reviewer-evidence.md`. Owner decision, 21 Dec 2026.
+
+- `lib/commits.ts`: a real ship on GitHub reads its commits (paged), one commit's diff and its README from GitHub (Pixl's `fetchGithub`, `ghFetch` and `fetchCommitDiff`, MIT). Commits carry `coAuthors` from Co-authored-by lines; `forgetRepo` clears what was read. `CommitList.tsx` shows the co-authors. The commits API route reads the page it is asked for.
+- `lib/real.ts`: `used_ai` and `ai_notes` come from the builder's AI declaration.
+- `app/actions-review.ts` `rerunShipEvidence` and `lib/platform/review-actions.ts` `rerunEvidence` (rule `mayRerunEvidence`): Hackatime for the team, the double-dip check and the pre-check (`precheckOne`) again, once every 10 minutes per ship, audited as `review.rerun`.
+- `lib/platform/fraud/evidence-flags.ts` (rules) and `evidence-flags-data.ts` (reads): copied journal text, very long coding days, journal hours above tracked time and journal time with no tracked coding. `dismissShipFlag` / `dismissEvidenceFlag` keep a reason in `EvidenceFlagDismissal` (migration `20261221090000_evidence_flag_dismissals`), audited as `review.flag_dismiss`. `FraudChecksPanel.tsx` lists them above the checks.

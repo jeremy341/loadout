@@ -1,7 +1,9 @@
 import { isRealId } from "@/reviewer-dash/lib/real";
 import { doubleDipView } from "@/reviewer-dash/lib/doubleDip";
 import { shipChecksForSeq, type CheckRow } from "@/lib/platform/fraud/checks";
-import { Badge, Card, CardHeader, Muted, formatDateTime, type Tone } from "@/reviewer-dash/app/_ui/ui";
+import { shipFlags, type ShownFlag } from "@/lib/platform/fraud/evidence-flags-data";
+import { dismissShipFlag } from "@/reviewer-dash/app/actions";
+import { Badge, Button, Card, CardHeader, Input, Muted, formatDateTime, type Tone } from "@/reviewer-dash/app/_ui/ui";
 import DataNote from "@/reviewer-dash/app/_ui/DataNote";
 
 // The automated fraud and verification checks for one ship, newest result per check (lib/platform/fraud/checks.ts). Read-only: the
@@ -45,7 +47,7 @@ function extras(row: CheckRow): string[] {
   return out.map((line) => line.slice(0, 600)).slice(0, 8);
 }
 
-export async function FraudChecksPanel({ projectId, showScores }: { projectId: number; showScores: boolean }) {
+export async function FraudChecksPanel({ projectId, showScores, canDismiss = false }: { projectId: number; showScores: boolean; canDismiss?: boolean }) {
   if (!isRealId(projectId)) {
     return (
       <Card>
@@ -58,17 +60,30 @@ export async function FraudChecksPanel({ projectId, showScores }: { projectId: n
     );
   }
   const visible = (row: CheckRow) => showScores || (row.kind !== "robert" && row.kind !== "fraudy");
-  const split = await shipChecksForSeq(projectId);
+  const [split, flags] = await Promise.all([shipChecksForSeq(projectId), shipFlags(projectId)]);
   const rows = split.current.filter(visible);
   const earlier = split.earlier.filter(visible);
-  if (rows.length === 0 && earlier.length === 0) return null;
+  const open = flags.filter((flag) => !flag.dismissed);
+  const dismissed = flags.filter((flag) => flag.dismissed);
+  if (rows.length === 0 && earlier.length === 0 && flags.length === 0) return null;
   // A re-ship keeps the last ship's results. They fold away under their own heading, so nothing from an earlier ship reads as current.
   const waiting = earlier.filter((old) => !rows.some((row) => row.kind === old.kind)).map((old) => KIND_LABEL[old.kind] ?? old.kind);
   return (
     <Card>
-      <CardHeader title="Automated checks" icon="info" count={rows.length} />
+      <CardHeader title="Automated checks" icon="info" count={rows.length + open.length} />
+      {open.length > 0 && <FlagList flags={open} projectId={projectId} canDismiss={canDismiss} />}
       {rows.length > 0 && <CheckList rows={rows} />}
       {waiting.length > 0 && <Muted className="block text-sm">Not run on this ship yet: {waiting.join(", ")}.</Muted>}
+      {dismissed.length > 0 && (
+        <details className="hc-details mt-4">
+          <summary>
+            Dismissed flags ({dismissed.length})
+          </summary>
+          <div className="hc-details-body">
+            <FlagList flags={dismissed} projectId={projectId} canDismiss={false} />
+          </div>
+        </details>
+      )}
       {earlier.length > 0 && (
         <details className="hc-details mt-4">
           <summary>
@@ -101,6 +116,41 @@ function CheckList({ rows }: { rows: CheckRow[] }) {
               {line}
             </span>
           ))}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+// Evidence flags (lib/platform/fraud/evidence-flags.ts): what LOADOUT's own records say to look at. A reviewer of the queue may dismiss
+// one with a reason; the reason and who wrote it stay beside the flag.
+function FlagList({ flags, projectId, canDismiss }: { flags: ShownFlag[]; projectId: number; canDismiss: boolean }) {
+  return (
+    <ul className="mb-4 flex flex-col gap-4">
+      {flags.map((flag) => (
+        <li key={flag.key} className="flex flex-col gap-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <strong>{flag.title}</strong>
+            <Badge tone={flag.dismissed ? "neutral" : flag.severity === "danger" ? "danger" : "warning"}>
+              {flag.dismissed ? "Dismissed" : flag.severity === "danger" ? "Look closely" : "Worth a look"}
+            </Badge>
+          </div>
+          <span className="break-words text-sm">{flag.what}</span>
+          {flag.dismissed && (
+            <span className="hc-caption text-sm">
+              Dismissed by {flag.dismissed.by} on {formatDateTime(flag.dismissed.at)} UTC: {flag.dismissed.reason}
+            </span>
+          )}
+          {!flag.dismissed && canDismiss && (
+            <form action={dismissShipFlag} className="mt-1 flex flex-wrap items-center gap-2">
+              <input type="hidden" name="projectId" value={projectId} />
+              <input type="hidden" name="key" value={flag.key} />
+              <Input name="reason" required maxLength={500} placeholder="Why this is fine" aria-label={`Why "${flag.title}" is fine`} className="min-w-0 flex-1" />
+              <Button type="submit" variant="outline" size="sm">
+                Dismiss
+              </Button>
+            </form>
+          )}
         </li>
       ))}
     </ul>

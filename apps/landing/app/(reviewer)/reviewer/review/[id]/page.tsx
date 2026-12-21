@@ -32,6 +32,7 @@ import { githubRepoOwnerProfile } from "@/reviewer-dash/lib/githubRepoOwner";
 import { ReviewForm } from "@/reviewer-dash/app/_components/ReviewForm";
 import {
   beginReviewClaim,
+  rerunShipEvidence,
   sendBackToFirstPass,
   unshipProject,
   toggleProjectPeak,
@@ -83,6 +84,9 @@ import {
 } from "@/reviewer-dash/app/_ui/ui";
 import Tabs from "@/reviewer-dash/app/_ui/Tabs";
 import { Await } from "./Await";
+
+// The desk statuses a re-run of the evidence is offered for (review-decisions.ts RERUN_STATUSES, in the desk's words).
+const RERUN_STAGES = ["shipped", "fraud-review", "second_review"];
 
 export const metadata = { title: "Review desk" };
 export const dynamic = "force-dynamic";
@@ -146,7 +150,7 @@ export default async function ReviewDetail({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; ok?: string }>;
 }) {
   const access = await requirePage("reviewer");
   // Await the gate before the ship is read or the page streams. The actions re-check it on their own too.
@@ -156,7 +160,7 @@ export default async function ReviewDetail({
   // Gates the "AI time" tab: owner or second-pass reviewer, either stage.
   const canViewAiTime = access.isOwner || canSecondPass;
   const { id } = await params;
-  const { error } = await searchParams;
+  const { error, ok } = await searchParams;
   const projectId = Number(id);
   if (!Number.isFinite(projectId)) notFound();
 
@@ -878,9 +882,9 @@ export default async function ReviewDetail({
         </div>
       </div>
 
-      {(error || claimedByOther) && (
+      {(error || ok || claimedByOther) && (
         <div className="flex flex-col gap-3">
-          <Flash error={error} />
+          <Flash error={error} ok={ok} />
           {claimedByOther &&
             (claimHandlePromise ? (
               <Suspense fallback={claimCallout(null)}>
@@ -953,8 +957,17 @@ export default async function ReviewDetail({
           <DoubleDipBanner systemNote={p.system_note} />
           <PrecheckCallout view={precheckView(p)} />
           {/* The automated checks LOADOUT runs itself (lib/platform/fraud): pre-check, double dip, Telescreen and Fraudy. Read-only. */}
+          {isReal && access.isReviewer && !isOwn && RERUN_STAGES.includes(p.status) && (
+            <form action={rerunShipEvidence} className="flex flex-wrap items-center gap-3">
+              <input type="hidden" name="projectId" value={p.id} />
+              <ActionButton variant="outline" size="sm" icon="view-reload" pendingLabel="Reading again...">
+                Re-run the evidence
+              </ActionButton>
+              <Muted className="text-sm">Reads the repo, Hackatime and the automated checks again. Once every 10 minutes.</Muted>
+            </form>
+          )}
           <Suspense fallback={null}>
-            <FraudChecksPanel projectId={p.id} showScores={canViewAiTime || access.canFraudReview} />
+            <FraudChecksPanel projectId={p.id} showScores={canViewAiTime || access.canFraudReview} canDismiss={access.isReviewer && !isOwn} />
           </Suspense>
           {!p.used_ai && (
             <Suspense fallback={null}>

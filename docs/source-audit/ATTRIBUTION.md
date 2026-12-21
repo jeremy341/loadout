@@ -339,3 +339,9 @@ Under the [owner decision](DECISIONS.md#slack-bot-three-features-restored--7-dec
 A first run flagged the whitespace normalization in `modules/docs/text.ts` and the site's `bot/qa.ts`, the same lines the second-stage screen listed. Both functions were rewritten to collect runs of letters and digits, and gave the same output as before on 600,000 generated inputs. The run above is after that change. Later readability changes to `modules/docs/grounding.ts` and `text.ts` were screened again and added no qualifying lines; the figures here describe the tree before them.
 
 The limits stated for the second-stage screen apply here too: it cannot establish authorship, rule out derivation or decide licensing, and this was not a strict clean-room rebuild.
+
+## Review desk evidence from GitHub, and flag ideas from Ari, 2026-12-21
+
+`apps/landing/reviewer-dash/lib/commits.ts` reads a real ship's commits, one commit's diff and its README from GitHub. The GitHub commit list, the diff reader, the token retry and the AI-signature patterns are ported from Pixl's `apps/internal-dashboard/lib/commits.ts` (`fetchGithub`, `ghFetch`, `fetchCommitDiff`, `AI_MESSAGE_RX`, `AI_AUTHOR_RX`) at the reference checkout, under Pixl's MIT licence; the Co-authored-by names, the GitHub-only rule and the caching are LOADOUT's.
+
+The evidence flags in `apps/landing/lib/platform/fraud/evidence-flags.ts`, the reviewer's "Re-run the evidence" and per-flag dismissal take their idea from Hack Club's Ari (`hackclub/ari`, its `FlagKind`, `Flag.dismissedAt` and evidence re-capture). Ari publishes no licence file, so nothing was copied: the kinds, rules, thresholds, words and code are LOADOUT's own.

@@ -110,8 +110,10 @@ export function projectRow(ship: DeskShip, handleOf: (id: string | null | undefi
     funding_deducted_px: 0,
     bom_url: "",
     cart_screenshot_urls: [],
-    used_ai: false,
-    ai_notes: "",
+    // The builder's AI declaration: any category but "no-ai" counts as AI used, so the desk's undisclosed-AI warning (AI-signed commits
+    // with no declaration) only fires when the builder declared none.
+    used_ai: (ship.aiUseCategories ?? []).some((category) => category !== "no-ai") || (ship.aiEstimatedPercent ?? 0) > 0,
+    ai_notes: ship.aiGeneratedDescription ?? "",
     ai_review_status: "done",
     ai_review_started_at: null,
     ai_review_summary: "",

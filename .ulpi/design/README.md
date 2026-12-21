@@ -46,6 +46,7 @@ Written from the code on this base. Each names its routes and code, and says wha
 | [`research-mode-builder-benefit.md`](research-mode-builder-benefit.md) | Proposal: planned, not built | A Research Mode bonus needs the owner's approval first (open decision in `plans/ROADMAP.md`) |
 | [`pixl-style-journals.md`](pixl-style-journals.md) | Scoped brief, 20 Dec 2026 | Journals are optional and work as Pixl's do: the writer, the project journal, the ship checklist and the verdict form's credit line |
 | [`reviewer-reship-clarity.md`](reviewer-reship-clarity.md) | Scoped brief, 21 Dec 2026 | A re-shipped ship shows one Update card, folds earlier journal entries and check results away, and the desk drops controls that did nothing |
+| [`reviewer-evidence.md`](reviewer-evidence.md) | Scoped brief, 21 Dec 2026 | Real ships' commits, diffs and README from GitHub, co-author lines, re-running the evidence and dismissable evidence flags |
 
 ## Staff-stream briefs (open or untouched)
 

@@ -10,6 +10,7 @@ import {
   mayRelease,
   mayUnship,
   maySendBack,
+  mayRerunEvidence,
   mayAddNote,
   NOTE_STATUSES,
   reasonCodeOf,
@@ -250,6 +251,12 @@ describe("journal decisions, corrections and unship", () => {
       expect(mayUnship({ ...owner, id: "builder" }, ship({ status })).ok).toBe(false);
     }
     expect(mayUnship(owner, ship({ status: "in-review" })).ok).toBe(false);
+  });
+  it("reads the evidence again for any reviewer of a ship waiting for review, not for the builder or a closed ship", () => {
+    for (const status of ["submitted", "in-review", "fraud-review", "second-pass"]) expect(mayRerunEvidence(reviewer, ship({ status })).ok).toBe(true);
+    expect(mayRerunEvidence(reviewer, ship({ heldAt: NOW, heldBy: "fin" })).ok).toBe(true);
+    expect(mayRerunEvidence({ ...reviewer, id: "builder" }, ship()).ok).toBe(false);
+    for (const status of ["approved", "needs-changes", "banned", "draft"]) expect(mayRerunEvidence(reviewer, ship({ status })).ok).toBe(false);
   });
   it("sends a second-pass ship back for an owner or a final reviewer, not a held ship or a ban proposal", () => {
     const second = (over: Partial<ShipFacts> = {}) => ship({ status: "second-pass", claimedBy: null, ...over });

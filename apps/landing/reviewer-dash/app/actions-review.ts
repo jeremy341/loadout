@@ -24,6 +24,7 @@ import { projectActionRefusal, sampleClaimRefusal, sendBackRefusal, unshipRefusa
 import { nextReviewArgs, nextReviewHref } from "../lib/reviewNext";
 import type { ProjectRow, ReviewAuditRow } from "../lib/db";
 import { refererPath, withNotice } from "../lib/sample/referer";
+import { forgetRepo } from "../lib/commits";
 import { safeRedirectPath } from "../lib/safeUrl";
 import type { FormState } from "@/lib/platform/actions";
 import {
@@ -36,6 +37,8 @@ import {
   releaseClaim,
   releaseHold,
   reviewVerdict,
+  dismissEvidenceFlag,
+  rerunEvidence,
   sendBackShip,
   unshipProject as unshipRealProject,
 } from "@/lib/platform/review-actions";
@@ -510,6 +513,34 @@ export async function setJournalHours(formData: FormData): Promise<void> {
   const reason = String(formData.get("deflationReason") ?? "").trim();
   if (kept < entry.hours && !reason) bounce(projectId, "Explain why the hours were lowered.");
   store.journalApprovals.set(journalId, { approved_hours: kept < entry.hours ? kept : null, deflation_reason: kept < entry.hours ? reason : null });
+  redirect(back(projectId));
+}
+
+// "Re-run the evidence" on a real ship: the desk forgets its cached commits and README, and the platform reads Hackatime and runs the
+// double-dip check and the pre-check again (lib/platform/review-actions.ts rerunEvidence, which checks the person and the stage).
+export async function rerunShipEvidence(formData: FormData): Promise<void> {
+  await requireReviewAction("reviewer");
+  const projectId = Number(formData.get("projectId") ?? 0);
+  if (!projectId) return;
+  if (!isRealId(projectId)) bounce(projectId, "A sample ship's evidence is fixed, so there is nothing to read again.");
+  const fd = new FormData();
+  fd.set("ship", String(projectId));
+  const message = await real(projectId, fd, rerunEvidence);
+  forgetRepo((await getProject(projectId))?.project.repo_url ?? null);
+  revalidatePath("/", "layout");
+  redirect(withNotice(back(projectId), "ok", message || "Saved."));
+}
+
+// Dismiss one evidence flag on a real ship, with a reason (lib/platform/review-actions.ts dismissEvidenceFlag checks the rest).
+export async function dismissShipFlag(formData: FormData): Promise<void> {
+  await requireReviewAction("reviewer");
+  const projectId = Number(formData.get("projectId") ?? 0);
+  if (!projectId || !isRealId(projectId)) return;
+  const fd = new FormData();
+  fd.set("ship", String(projectId));
+  fd.set("key", String(formData.get("key") ?? ""));
+  fd.set("reason", String(formData.get("reason") ?? ""));
+  await real(projectId, fd, dismissEvidenceFlag);
   redirect(back(projectId));
 }
 

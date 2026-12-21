@@ -37,6 +37,8 @@ import {
   mayGiveVerdict,
   mayHold,
   mayRelease,
+  mayRerunEvidence,
+  RERUN_GAP_MINUTES,
   maySendBack,
   mayUnship,
   authorizeShip,
@@ -69,6 +71,11 @@ import {
   type ReviewPayoutKind,
 } from "./review-rules";
 import { requireAccess } from "./session";
+import { runDoubleDipCheck } from "./fraud/double-dip-data";
+import { precheckOne } from "./fraud/precheck-data";
+import { evidenceFlags } from "./fraud/evidence-flags";
+import { flagInputFor } from "./fraud/evidence-flags-data";
+import { syncPerson } from "./hackatime/data";
 import { correctionPay, creditEntries, teamApprovalPay } from "./team-credit";
 
 const text = (value: FormDataEntryValue | null): string => (typeof value === "string" ? value : "");
@@ -812,6 +819,66 @@ export async function sendBackShip(_prev: FormState, formData: FormData): Promis
     });
     refresh(ship);
     return { status: "saved", message: "Saved. The ship is back in the first-pass queue." };
+  });
+}
+
+// ---- Evidence ----
+
+// "Re-run the evidence": reads Hackatime again for the builder and every accepted collaborator, and runs the double-dip check and the
+// pre-check again for this ship (review-decisions.ts mayRerunEvidence). At most once per ship every RERUN_GAP_MINUTES, since each run
+// spends GitHub, Hackatime and model calls. The desk forgets its cached commits and README in the same request
+// (reviewer-dash/app/actions-review.ts). A failed part is named in the message; it never writes a verdict.
+export async function rerunEvidence(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { viewer, actor } = await context();
+  const ship = await shipFrom(formData);
+  if (!ship) return error(NOT_FOUND);
+  const gate = mayRerunEvidence(actor, ship.facts);
+  if (!gate.ok) return error(gate.message);
+  const now = new Date();
+  const recent = await db().auditEvent.findFirst({
+    where: { action: "review.rerun", targetType: "project", targetId: ship.id, createdAt: { gte: new Date(now.getTime() - RERUN_GAP_MINUTES * 60_000) } },
+    select: { createdAt: true },
+  });
+  if (recent) return error(`The evidence was read again less than ${RERUN_GAP_MINUTES} minutes ago. Try again a little later.`);
+  return run(async () => {
+    const team = [ship.owner.id, ...ship.facts.collaboratorIds];
+    const parts = await Promise.allSettled([
+      Promise.all(team.map((personId) => syncPerson(personId, now))),
+      runDoubleDipCheck(ship.id),
+      precheckOne(ship.id),
+    ]);
+    const failed = ["Hackatime", "the double-dip check", "the pre-check"].filter((_, index) => parts[index].status === "rejected");
+    await db().$transaction(async (tx) => {
+      await audit(tx, { actorId: actor.id, action: "review.rerun", ship, reason: `Read the evidence again for ${ship.title}.`, after: { reviewer: viewer.displayName, people: team.length, failed } });
+    });
+    refresh(ship);
+    return { status: "saved", message: failed.length === 0 ? "Saved. The evidence was read again." : `Saved. The evidence was read again, but ${failed.join(" and ")} could not run.` };
+  });
+}
+
+// Dismiss one evidence flag with a reason (evidence-flags.ts). Any reviewer of the ship's queue may, the builder and collaborators
+// excepted. The flag must be one the ship shows now, so nothing else can be written under its key. Dismissing twice keeps the first.
+export async function dismissEvidenceFlag(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { viewer, actor } = await context();
+  const ship = await shipFrom(formData);
+  if (!ship) return error(NOT_FOUND);
+  const gate = mayAddNote(actor, ship.facts);
+  if (!gate.ok) return error(gate.message);
+  const reason = checkReason(formData.get("reason"));
+  if (!reason.ok) return error(reason.message, "reason");
+  const key = text(formData.get("key")).trim().slice(0, 200);
+  const loaded = await flagInputFor(db(), ship.id);
+  const flag = loaded ? evidenceFlags(loaded.input).find((item) => item.key === key) : undefined;
+  if (!flag) return error("That flag is not on this ship any more.");
+  return run(async () => {
+    await db().$transaction(async (tx) => {
+      const existing = await tx.evidenceFlagDismissal.findUnique({ where: { projectId_key: { projectId: ship.id, key } } });
+      if (existing) return;
+      await tx.evidenceFlagDismissal.create({ data: { projectId: ship.id, key, dismissedById: actor.id, reason: reason.reason } });
+      await audit(tx, { actorId: actor.id, action: "review.flag_dismiss", ship, reason: reason.reason, after: { key, kind: flag.kind, reviewer: viewer.displayName } });
+    });
+    refresh(ship);
+    return { status: "saved", message: "Saved. The flag is dismissed." };
   });
 }
 

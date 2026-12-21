@@ -213,6 +213,8 @@ model Project {
   collaborators        ProjectCollaborator[]
   // Fraud & verification evidence rows shown on the review desk (lib/platform/fraud/*).
   checks               FraudCheck[]
+  // Evidence flags a reviewer dismissed (lib/platform/fraud/evidence-flags-data.ts).
+  flagDismissals       EvidenceFlagDismissal[]
   // Builder comments on a public project (lib/platform/comments.ts).
   comments             ProjectComment[]
 
@@ -1119,6 +1121,20 @@ model JobRun {
 // Evidence rows produced by the automated checks (kind: precheck | robert | fraudy | double-dip).
 // Reviewers read these on the review desk; the desk's verdict is still a human decision written to
 // the project itself (triage, heldAt), never to this table.
+// A reviewer's dismissal of one evidence flag on one ship (lib/platform/fraud/evidence-flags.ts). The flags themselves are worked out
+// when the desk opens the ship; only the dismissal is kept. key names the one finding (kind and the day, entry or person it is about).
+model EvidenceFlagDismissal {
+  id            String   @id @default(cuid())
+  projectId     String
+  project       Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  key           String
+  dismissedById String
+  reason        String
+  createdAt     DateTime @default(now())
+
+  @@unique([projectId, key])
+}
+
 model FraudCheck {
   id        String   @id @default(cuid())
   projectId String

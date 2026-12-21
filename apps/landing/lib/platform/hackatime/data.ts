@@ -20,7 +20,7 @@ import {
   type HackatimeErrorCode,
   type ProjectTotal,
 } from "./api";
-import { canManualRefresh, dayKey, addDays, HISTORY_DAYS, normaliseDays } from "./rules";
+import { canManualRefresh, dayKey, addDays, HISTORY_DAYS, MANUAL_REFRESH_MS, normaliseDays } from "./rules";
 import { accessTokenForSync } from "./oauth-data";
 import { hackatimeLinkEnabled, hackatimeOAuthConfig, HACKATIME_CONSENT_VERSION } from "./oauth";
 
@@ -211,6 +211,12 @@ export async function manualRefresh(personId: string, now: Date): Promise<SyncRe
   const link = await db().hackatimeLink.findUnique({ where: { personId }, select: { lastSyncAt: true } });
   const allowed = canManualRefresh(link?.lastSyncAt ?? null, now);
   if (!allowed.ok) return { ok: false, code: "rate-limited", retryAt: allowed.retryAt };
+  if (link) {
+    // lastSyncAt is written only once a sync ends, so the slot is claimed first: of two refreshes that read the same value, only
+    // the one whose update still finds it runs.
+    const claimed = await db().hackatimeLink.updateMany({ where: { personId, lastSyncAt: link.lastSyncAt }, data: { lastSyncAt: now } });
+    if (claimed.count === 0) return { ok: false, code: "rate-limited", retryAt: new Date(now.getTime() + MANUAL_REFRESH_MS) };
+  }
   return syncPerson(personId, now);
 }
 

@@ -314,7 +314,19 @@ async function proposalMeta(subjectIds: readonly string[]): Promise<Map<string, 
   return meta;
 }
 
-// The review desk's flagged projects that are not yet a proposal row (one row per project, so nothing is listed twice).
+// When the desk's current proposal on a project was made: the desk sets statusChangedAt as it flags a ship, and every decision on the
+// flag clears it or bans the project. A proposal row created before this time belongs to an earlier proposal that was decided.
+function flaggedSince(project: { statusChangedAt: Date | null; createdAt: Date }): Date {
+  return project.statusChangedAt ?? project.createdAt;
+}
+
+// Whether a stored proposal row records the desk's current proposal on its project, not an earlier one that was overturned or withdrawn.
+export function recordsCurrentFlag(row: { createdAt: Date }, project: { statusChangedAt: Date | null; createdAt: Date }): boolean {
+  return row.createdAt.getTime() >= flaggedSince(project).getTime();
+}
+
+// The review desk's flagged projects whose current proposal is not yet a proposal row (one row per proposal, so nothing is listed
+// twice). A row left from an earlier proposal on the same project does not hide a new one.
 async function unrecordedFlaggedProjects(take: number) {
   const projects = await db().project.findMany({
     where: { proposedBanBy: { not: null }, bannedAt: null },
@@ -324,10 +336,19 @@ async function unrecordedFlaggedProjects(take: number) {
   if (projects.length === 0) return projects;
   const recorded = await db().banProposal.findMany({
     where: { projectId: { in: projects.map((p) => p.id) } },
-    select: { projectId: true },
+    select: { projectId: true, createdAt: true },
   });
-  const taken = new Set(recorded.map((row) => row.projectId));
-  return projects.filter((p) => !taken.has(p.id));
+  return projects.filter((p) => !recorded.some((row) => row.projectId === p.id && recordsCurrentFlag(row, p)));
+}
+
+// Everyone a ban on this project would touch as a member: the owner and every accepted or invited collaborator. None of them may
+// decide a ban proposal on it.
+async function projectMemberIds(projectId: string, ownerId: string): Promise<string[]> {
+  const collaborators = await db().projectCollaborator.findMany({
+    where: { projectId, status: { in: ["accepted", "invited"] } },
+    select: { personId: true },
+  });
+  return [ownerId, ...collaborators.map((c) => c.personId)];
 }
 
 export async function listBanProposalRows(options: { status?: ProposalStatus; take?: number } = {}): Promise<BanProposalRow[]> {
@@ -564,14 +585,18 @@ export async function liftBans(input: { access: ReviewerAccess | null; actorId: 
 // Clears a person's ban flags once every open ban on them has run out. Called wherever a person is read or signs in, so an expired
 // temporary ban stops blocking them without anyone lifting it. Conservative: a flag with no open ban rows is a manual ban and stays,
 // and so does a person with any ban still active. Idempotent: the update only matches a person still flagged, and the audit row is
-// written only when that update changed a row. Returns true when the flag was cleared by this call.
+// written only when that update changed a row. Returns true when the flag was cleared by this call. The checks and the clear run under
+// the Person row lock, which every ban write takes too (it updates that row), so a ban made meanwhile is read here, never cleared.
 export async function releaseExpiredBan(personId: string, now: Date = new Date()): Promise<boolean> {
   const person = await db().person.findUnique({ where: { id: personId }, select: { bannedAt: true } });
   if (!person?.bannedAt) return false;
-  const open = await db().ban.findMany({ where: { personId, liftedAt: null }, select: { id: true, liftedAt: true, expiresAt: true } });
-  if (open.length === 0) return false;
-  if (open.some((ban) => isBanActive(ban, now))) return false;
   return db().$transaction(async (tx) => {
+    await lockPeople(tx, [personId]);
+    const locked = await tx.person.findUnique({ where: { id: personId }, select: { bannedAt: true } });
+    if (!locked?.bannedAt) return false;
+    const open = await tx.ban.findMany({ where: { personId, liftedAt: null }, select: { id: true, liftedAt: true, expiresAt: true } });
+    if (open.length === 0) return false;
+    if (open.some((ban) => isBanActive(ban, now))) return false;
     const cleared = await tx.person.updateMany({ where: { id: personId, bannedAt: { not: null } }, data: { bannedAt: null, banReason: null } });
     if (cleared.count === 0) return false;
     await recordAudit(tx, {
@@ -607,14 +632,16 @@ export async function proposeBan(input: {
   const person = await db().person.findUnique({ where: { id: input.subjectId }, select: { id: true } });
   if (!person) return fail("That builder was not found.");
   const now = new Date();
-  const activeBan = await db().ban.findFirst({
-    where: { personId: input.subjectId, liftedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
-    select: { id: true },
-  });
-  if (activeBan) return fail("This builder is already banned.");
-  const waiting = await db().banProposal.findFirst({ where: { personId: input.subjectId, status: "open" }, select: { id: true } });
-  if (waiting) return fail("A ban for this builder is already waiting for an owner.");
-  const id = await db().$transaction(async (tx) => {
+  const result = await db().$transaction(async (tx): Promise<Result<{ id: string }>> => {
+    // The subject's Person row lock serialises two proposals for the same builder (a double submit), and a ban, which writes that row.
+    await lockPeople(tx, [input.subjectId]);
+    const activeBan = await tx.ban.findFirst({
+      where: { personId: input.subjectId, liftedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
+      select: { id: true },
+    });
+    if (activeBan) return fail("This builder is already banned.");
+    const waiting = await tx.banProposal.findFirst({ where: { personId: input.subjectId, status: "open" }, select: { id: true } });
+    if (waiting) return fail("A ban for this builder is already waiting for an owner.");
     const row = await tx.banProposal.create({
       data: { personId: input.subjectId, proposedById: input.actorId, reason: checked.reason, status: "open", days: input.days },
     });
@@ -627,9 +654,9 @@ export async function proposeBan(input: {
       },
     });
     await recordAudit(tx, { actorId: input.actorId, action: "moderation.propose_ban", targetType: "person", targetId: input.subjectId, reason: checked.reason, after: { proposalId: row.id, days: input.days } });
-    return row.id;
+    return { ok: true, id: row.id };
   });
-  return { ok: true, id: numericIdFor("proposal", id) };
+  return result.ok ? { ok: true, id: numericIdFor("proposal", result.id) } : result;
 }
 
 type DecidableProposal = {
@@ -662,7 +689,7 @@ async function findDecidable(number: number): Promise<DecidableProposal | null> 
       proposedById: row.proposedById,
       reason: row.reason,
       days,
-      subjectIds: [row.personId, ...(project ? [project.ownerId] : [])],
+      subjectIds: [row.personId, ...(project && row.projectId ? await projectMemberIds(row.projectId, project.ownerId) : [])],
       projectTitle: project?.title ?? null,
       projectOwnerId: project?.ownerId ?? null,
     };
@@ -678,7 +705,7 @@ async function findDecidable(number: number): Promise<DecidableProposal | null> 
     proposedById: project.proposedBanBy,
     reason: project.proposedBanReason ?? "Proposed on the review desk.",
     days: null,
-    subjectIds: [project.ownerId],
+    subjectIds: await projectMemberIds(project.id, project.ownerId),
     projectTitle: project.title,
     projectOwnerId: project.ownerId,
   };
@@ -716,6 +743,8 @@ export async function decideBanProposal(input: {
   const note = input.note.trim().slice(0, 500);
   const auditReason = (effective === "confirm" ? target.reason : note) || "(no note)";
   const days = target.days;
+  // A desk proposal is decided only while the project still carries it: a desk decision that landed first is never overwritten.
+  const deskFlag = target.kind === "project" ? { proposedBanBy: target.proposedById, status: "second-pass" } : {};
 
   try {
     const banId = await db().$transaction(async (tx) => {
@@ -728,10 +757,18 @@ export async function decideBanProposal(input: {
       }
       let proposalId: string;
       if (target.kind === "project") {
-        // One row per flagged project, even when two owners click at once: the advisory lock serialises the check and the insert.
+        // One row per desk proposal, even when two owners click at once: the advisory lock serialises the check and the insert.
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`ban-proposal:${target.projectId}`}))`;
-        const existing = await tx.banProposal.findFirst({ where: { projectId: target.projectId ?? undefined }, select: { id: true } });
-        if (existing) throw new Race(RACE_MESSAGE);
+        // The desk may have decided the flag (or another reviewer's proposal replaced it) since it was read: only that proposal is decided.
+        const flagged = await tx.project.findUnique({
+          where: { id: target.projectId ?? "" },
+          select: { proposedBanBy: true, bannedAt: true, status: true, statusChangedAt: true, createdAt: true },
+        });
+        if (!flagged || flagged.proposedBanBy !== target.proposedById || flagged.bannedAt !== null || flagged.status !== "second-pass") {
+          throw new Race(RACE_MESSAGE);
+        }
+        const recorded = await tx.banProposal.findMany({ where: { projectId: target.projectId ?? undefined }, select: { createdAt: true } });
+        if (recorded.some((row) => recordsCurrentFlag(row, flagged))) throw new Race(RACE_MESSAGE);
         const created = await tx.banProposal.create({
           data: { personId: target.personId, projectId: target.projectId, proposedById: target.proposedById, reason: target.reason, status: "open" },
         });
@@ -764,15 +801,16 @@ export async function decideBanProposal(input: {
           const projectId = target.projectId;
           // The same effect as the desk's confirmed ban: the project is banned. A ban freezes Ore and takes nothing
           // (plans/ROADMAP.md, bans), so its confirmed and pending Ore both stay where they are.
-          must(await tx.project.updateMany({ where: { id: projectId, bannedAt: null }, data: { status: "banned", bannedAt: now, proposedBanReason: target.reason, assignedTo: null, reshippedAt: null, statusChangedAt: now } }));
+          must(await tx.project.updateMany({ where: { id: projectId, bannedAt: null, ...deskFlag }, data: { status: "banned", bannedAt: now, proposedBanReason: target.reason, assignedTo: null, reshippedAt: null, statusChangedAt: now } }));
         }
       } else {
         if (target.projectId) {
           // The desk's reroute: the flag and the triage clear, the project stays where it is.
-          await tx.project.updateMany({
-            where: { id: target.projectId },
+          const cleared = await tx.project.updateMany({
+            where: { id: target.projectId, ...deskFlag },
             data: { proposedBanBy: null, proposedBanReason: null, triage: null, triageBy: null, triageNote: null, triageAt: null, statusChangedAt: now },
           });
+          if (target.kind === "project") must(cleared);
         }
         await tx.modAction.create({
           data: {

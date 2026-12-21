@@ -11,6 +11,7 @@ import { recordStaffAction, reasonOf } from "../../audit";
 import { createAvatarCommand, DELETE_ACTION } from "../avatar/command";
 import { createWindowLimiter } from "../../limits";
 import { getSlackWeb } from "../../slack/app";
+import { plainSlackText } from "../../slack/incoming-text";
 import { channelRef, createSlashReply, escapeText, joinSafe, mention, mrkdwn, safeLink, userText, type SafeText, type SlashReply } from "../../slack/egress";
 import type { AuditAction, BotModule, Ctx } from "../../types";
 import { commandCatalog, type CommandCatalog } from "./catalog";
@@ -67,7 +68,7 @@ async function ping({ reply, ctx, ackMs }: HandlerArgs): Promise<void> {
 }
 
 async function ship({ command, reply, ctx, shipLog }: HandlerArgs): Promise<void> {
-  const valid = validateShipText(command.text);
+  const valid = validateShipText(plainSlackText(command.text));
   if (!valid.ok) {
     await reply({ text: copy(valid.error) });
     return;
@@ -117,7 +118,7 @@ async function postAnswer({ command, reply, ctx }: HandlerArgs, question: string
 
 async function ask(args: HandlerArgs): Promise<void> {
   const { command, reply, ctx } = args;
-  const parsed = parseAsk(command.text);
+  const parsed = parseAsk(plainSlackText(command.text));
   if (!parsed) {
     await reply({ text: copy(ASK_USAGE) });
     return;
@@ -132,7 +133,8 @@ async function ask(args: HandlerArgs): Promise<void> {
     return;
   }
   const body = answerBody(answer, ctx.config.siteBaseUrl);
-  if (parsed.isPublic) await postAnswer(args, parsed.question, body);
+  // A notice ("That detail is not published yet.") is not an answer: the asker sees it privately, and it is never posted.
+  if (parsed.isPublic && !answer.notice) await postAnswer(args, parsed.question, body);
   else await reply({ text: body });
 }
 

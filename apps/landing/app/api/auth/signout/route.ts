@@ -45,6 +45,7 @@ export async function POST(request: Request) {
   }
   const response = NextResponse.redirect(publicUrl(request, SIGN_IN_PATH), 303);
   response.cookies.set(SESSION_COOKIE, "", sessionCookieOptions(new Date(0)));
-  response.cookies.set(IMPERSONATION_COOKIE, "", impersonationCookieOptions(new Date(0)));
+  // The host picks the same cookie Domain the impersonation was set with, or a Domain-scoped cookie would survive.
+  response.cookies.set(IMPERSONATION_COOKIE, "", impersonationCookieOptions(new Date(0), process.env, request.headers.get("host")));
   return response;
 }

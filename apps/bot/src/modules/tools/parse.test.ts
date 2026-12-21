@@ -14,8 +14,11 @@ describe("parseDuration", () => {
     expect(parseDuration("10MIN")).toEqual({ ms: 600_000 });
   });
 
-  test("bounds are one second to 24 hours", () => {
-    expect(parseDuration("1s")).toEqual({ ms: 1000 });
+  // The site refuses a job less than a second ahead, so the bot's shortest time leaves room for the round trip.
+  test("bounds are five seconds to 24 hours", () => {
+    expect(parseDuration("5s")).toEqual({ ms: 5000 });
+    expect(parseDuration("4s")).toEqual({ error: "too_short" });
+    expect(parseDuration("1s")).toEqual({ error: "too_short" });
     expect(parseDuration("24h")).toEqual({ ms: 86_400_000 });
     expect(parseDuration("0s")).toEqual({ error: "too_short" });
     expect(parseDuration("25h")).toEqual({ error: "too_long" });
@@ -46,6 +49,8 @@ describe("parsePoll", () => {
     expect(parsePoll(`Q; ${nine}`)).toMatchObject({ options: expect.any(Array) });
     const ten = Array.from({ length: 10 }, (_, i) => `o${i}`).join(", ");
     expect(parsePoll(`Q; ${ten}`)).toEqual({ error: "too_many_options" });
+    expect(parsePoll(`Q; ${"a".repeat(101)}, B`)).toEqual({ error: "option_too_long" });
+    expect("error" in parsePoll(`Q; ${"a".repeat(100)}, B`)).toBe(false);
   });
 
   test("question rules", () => {

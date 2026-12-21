@@ -46,3 +46,14 @@ describe("desk routing of message subtypes", () => {
     expect(r.replies).toHaveLength(0);
   });
 });
+
+describe("desk message text", () => {
+  test("the text reaches the ticket as the person wrote it, and a reply's file is noted", async () => {
+    const r = router();
+    await r.route(message({ text: "My R&amp;D board &lt;3 needs <@U0000000009|ada>" }));
+    await r.route(message({ subtype: "file_share", thread_ts: "1700000000.000100", text: "", files: [{ id: "F1" }] }));
+    await r.route(message({ thread_ts: "1700000000.000100", ts: "1700000000.000300", text: "thanks" }));
+    expect(r.questions).toEqual([{ channel: HELP, ts: "1700000000.000200", user: USER, text: "My R&D board <3 needs @ada" }]);
+    expect(r.replies).toMatchObject([{ text: "", hasFile: true }, { text: "thanks", hasFile: false }]);
+  });
+});

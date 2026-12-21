@@ -1,7 +1,8 @@
 // The one sliding-window limiter and the one daily token budget (replaces the copies in commands/rules.ts and chat/limits.ts).
 // API: createWindowLimiter({ limit, windowMs }) -> { take(key, nowMs), has(key, nowMs), size() }
 //        take records a use and returns true when the key is under the limit; has asks the same question without recording.
-//      createDailyBudget(limit) -> { canSpend(now), spend(now, tokens), used(now), remaining(now) } counted per UTC day.
+//      createDailyBudget(limit) -> { canSpend(now), spend(now, tokens), used(now), remaining(now), reserve(now, tokens) -> hold,
+//        settle(now, hold, actual) } counted per UTC day.
 // Keys that have gone quiet are dropped, so the map cannot grow without bound.
 export const HOUR_MS = 60 * 60 * 1000;
 export const DEFAULT_USER_REQUESTS_PER_HOUR = 20;
@@ -40,13 +41,16 @@ export function createWindowLimiter(opts: { limit: number; windowMs: number }): 
   };
 }
 
+// Tokens held for a call and the UTC day they were held on, so settling after midnight does not touch the new day's hold.
+export type BudgetHold = { day: string; tokens: number };
+
 export type DailyBudget = {
   canSpend(now: Date): boolean;
   spend(now: Date, tokens: number): void;
   used(now: Date): number;
   remaining(now: Date): number;
-  reserve(now: Date, tokens: number): void;
-  settle(now: Date, reserved: number, actual: number): void;
+  reserve(now: Date, tokens: number): BudgetHold;
+  settle(now: Date, hold: BudgetHold, actual: number): void;
 };
 
 // Over budget the callers stay silent until the UTC day changes.
@@ -84,11 +88,14 @@ export function createDailyBudget(limit: number): DailyBudget {
     reserve(now, tokens) {
       roll(now);
       spent += count(tokens);
+      return { day, tokens: count(tokens) };
     },
-    // Replaces a hold with the real count; a hold from before a UTC rollover is simply dropped, never driving the count below 0.
-    settle(now, reserved, actual) {
+    // Replaces a hold with the real count. A hold from an earlier UTC day was paid on that day, so only what the call cost beyond the
+    // hold is charged to today.
+    settle(now, hold, actual) {
       roll(now);
-      spent = Math.max(0, spent - count(reserved) + count(actual));
+      const extra = hold.day === day ? count(actual) - hold.tokens : Math.max(0, count(actual) - hold.tokens);
+      spent = Math.max(0, spent + extra);
     },
   };
 }

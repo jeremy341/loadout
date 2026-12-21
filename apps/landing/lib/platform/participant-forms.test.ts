@@ -68,6 +68,15 @@ describe("participant form answer validation", () => {
     });
   });
 
+  test("counts a posted CRLF line break as one character, as the textarea did", () => {
+    const lines = "x".repeat(99) + "\n";
+    const allowed = lines.repeat(FORM_ANSWER_MAX / 100);
+    expect(validateFormAnswers([{ key: "answer", label: "Answer" }], [allowed.replace(/\n/g, "\r\n")])).toEqual({
+      ok: true,
+      answers: { answer: allowed.trim() },
+    });
+  });
+
   test("refuses extra values when the saved form changed after rendering", () => {
     expect(validateFormAnswers(questions, ["first", "second", "unsaved question"])).toEqual({
       ok: false,

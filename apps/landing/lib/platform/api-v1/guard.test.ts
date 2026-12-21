@@ -172,6 +172,57 @@ describe("the /api/v1 guard order", () => {
   });
 });
 
+describe("the export allowance", () => {
+  beforeEach(() => {
+    calls.length = 0;
+    process.env.LOADOUT_TRUST_PROXY = "true";
+    checkLimit.mockImplementation(async (input: { key: string }) => {
+      calls.push(`limit:${input.key}`);
+      return realRateLimit.buildLimitResult({ count: 1, limit: 60, windowMs: 60_000, now: Date.now() });
+    });
+  });
+
+  function keyWith(scopes: string[]) {
+    authenticateBearer.mockImplementation((async () => {
+      calls.push("authenticate");
+      return { ok: true, key: { id: "k1", name: "k", prefix: "p", scopes, expiresAt: null }, person: { id: "p1" } };
+    }) as never);
+  }
+
+  test("a key without the export scope is refused without spending the shared export allowance", async () => {
+    keyWith(["profile"]);
+    const route = apiRoute({ scope: "export", exportLimit: true }, async () => new Response("ok"));
+    const request = new Request("https://x.test/api/v1/me/export", {
+      headers: { authorization: "Bearer good", "x-forwarded-for": "203.0.113.20" },
+    });
+
+    expect((await route(request)).status).toBe(403);
+    expect((await route(request)).status).toBe(403);
+    expect(calls).not.toContain(`limit:${exportLimitKey("p1")}`);
+  });
+
+  test("a scoped key spends the export allowance after its own limits, and is refused once it runs out", async () => {
+    keyWith(["export"]);
+    checkLimit.mockImplementation(async (input: { key: string }) => {
+      calls.push(`limit:${input.key}`);
+      const over = input.key === exportLimitKey("p1");
+      return realRateLimit.buildLimitResult({ count: over ? 3 : 1, limit: over ? 2 : 60, windowMs: 60_000, now: Date.now() });
+    });
+    let ran = false;
+    const route = apiRoute({ scope: "export", exportLimit: true }, async () => {
+      ran = true;
+      return new Response("ok");
+    });
+    const request = new Request("https://x.test/api/v1/me/export", {
+      headers: { authorization: "Bearer good", "x-forwarded-for": "203.0.113.21" },
+    });
+
+    expect((await route(request)).status).toBe(429);
+    expect(ran).toBe(false);
+    expect(calls.at(-1)).toBe(`limit:${exportLimitKey("p1")}`);
+  });
+});
+
 describe("exportLimitKey", () => {
   test("one stable daily key per person, no matter which export route asks", () => {
     expect(exportLimitKey("p1")).toBe("export:p1:day");

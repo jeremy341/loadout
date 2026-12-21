@@ -6,6 +6,7 @@ import {
   handleLike,
   isOwnerEmail,
   lengthText,
+  recordsCurrentFlag,
   toBanLogRow,
   toBanRow,
   toFlaggedProposalRow,
@@ -229,5 +230,17 @@ describe("expiry, length and anonymity in the rows", () => {
     );
     expect(row.reporter_name).toBe("Tamsin");
     expect(row.anonymous).toBe(false);
+  });
+});
+
+describe("the desk's current proposal on a project", () => {
+  test("a proposal row made before the project was flagged again belongs to the earlier proposal", () => {
+    const project = { statusChangedAt: later, createdAt: when };
+    expect(recordsCurrentFlag({ createdAt: when }, project)).toBe(false);
+    expect(recordsCurrentFlag({ createdAt: later }, project)).toBe(true);
+  });
+
+  test("a project with no status time counts from its creation", () => {
+    expect(recordsCurrentFlag({ createdAt: when }, { statusChangedAt: null, createdAt: when })).toBe(true);
   });
 });

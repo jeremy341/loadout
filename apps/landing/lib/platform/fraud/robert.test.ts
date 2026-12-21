@@ -155,6 +155,7 @@ function fakeSync(ships: Record<string, unknown>[]) {
   const client = {
     project: {
       findMany: async ({ where }: { where: { status?: unknown } }) => ships.filter((s) => matchesStatus(s.status, where)),
+      findUnique: async ({ where }: { where: { id: string } }) => ships.find((s) => s.id === where.id) ?? null,
       updateMany: async ({ where, data }: { where: { id: string | { in: string[] }; status: string }; data: Record<string, unknown> }) => {
         const hit = ships.filter((s) => (typeof where.id === "string" ? s.id === where.id : where.id.in.includes(String(s.id))) && s.status === where.status);
         for (const s of hit) Object.assign(s, data);
@@ -322,6 +323,21 @@ describe("syncRobert", () => {
     expect(ships[0].status).toBe("second-pass");
   });
 
+  test("a score left from an earlier submission never moves a re-shipped ship that is parked again", async () => {
+    // A hardware ship is never sent, so the old row stays the newest one through the whole run.
+    const ships = [{ ...ship("2026-11-19T11:00:00Z"), track: "Hardware" }];
+    const { client, rows } = fakeSync(ships);
+    // The first submission was scored; the ship was shipped again since, and the new submission has no score yet.
+    const earlier = robertExternalId(100123, new Date("2026-11-19T09:00:00Z"));
+    rows.push({ id: "r-old", projectId: "p1", kind: "robert", status: "cleared", score: 8, summary: null, detail: { externalId: earlier }, checkedAt: new Date("2026-11-19T11:30:00Z") });
+    const now = new Date("2026-11-19T11:40:00Z");
+    expect(await advanceIfCleared(client as never, "p1", now)).toBe(false);
+    const summary = await syncRobert({ env, client, fetch: answer(null, () => []), now: () => now });
+    expect(summary).toMatchObject({ submitted: 0, advanced: 0 });
+    expect(rows).toHaveLength(1);
+    expect(ships[0].status).toBe("fraud-review");
+  });
+
   test("a ship that is not parked is never sent, whatever its Robert history", async () => {
     const ships = [{ ...ship("2026-11-19T09:00:00Z"), status: "second-pass" }];
     const { client } = fakeSync(ships);
@@ -334,12 +350,13 @@ describe("syncRobert", () => {
     const ships = [ship("2026-11-19T09:00:00Z")];
     const { client, rows } = fakeSync(ships);
     const now = new Date("2026-11-19T12:00:00Z");
-    rows.push({ id: "a", projectId: "p1", kind: "robert", status: "cleared", score: 9, summary: null, detail: {}, checkedAt: new Date("2026-11-19T10:00:00Z") });
-    rows.push({ id: "b", projectId: "p1", kind: "robert", status: "pending", score: null, summary: null, detail: {}, checkedAt: new Date("2026-11-19T11:00:00Z") });
+    const detail = { externalId: robertExternalId(100123, new Date("2026-11-19T09:00:00Z")) };
+    rows.push({ id: "a", projectId: "p1", kind: "robert", status: "cleared", score: 9, summary: null, detail, checkedAt: new Date("2026-11-19T10:00:00Z") });
+    rows.push({ id: "b", projectId: "p1", kind: "robert", status: "pending", score: null, summary: null, detail, checkedAt: new Date("2026-11-19T11:00:00Z") });
     expect(await advanceIfCleared(client as never, "p1", now)).toBe(false);
     expect(ships[0].status).toBe("fraud-review");
 
-    rows.push({ id: "c", projectId: "p1", kind: "robert", status: "flagged", score: 3, summary: null, detail: {}, checkedAt: new Date("2026-11-19T11:30:00Z") });
+    rows.push({ id: "c", projectId: "p1", kind: "robert", status: "flagged", score: 3, summary: null, detail, checkedAt: new Date("2026-11-19T11:30:00Z") });
     expect(await advanceIfCleared(client as never, "p1", now)).toBe(true);
     expect(ships[0].status).toBe("second-pass");
   });

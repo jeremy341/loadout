@@ -55,7 +55,9 @@ export function validateFormAnswers(
   const errors = questions.map((): string | undefined => undefined);
   const answers: Array<[string, string]> = [];
   questions.forEach((question, index) => {
-    const raw = rawAnswers[index];
+    // A form post sends a textarea's line breaks as CRLF, which would count twice against the limit the textarea showed.
+    const given = rawAnswers[index];
+    const raw = typeof given === "string" ? given.replace(/\r\n?/g, "\n") : given;
     if (typeof raw !== "string" || raw.trim().length === 0) {
       errors[index] = "Enter an answer.";
       return;

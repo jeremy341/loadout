@@ -1,7 +1,7 @@
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { actAs, REVIEW_BASE, type PreviewRole } from "./reviewer-helpers";
 import { addJournalEntryViaPage, createProjectViaWizard, saveProjectSettings, submitFromShipPage } from "./new-project-helper";
-import { removeOwnedTestProjects } from "./test-data";
+import { currentRobertExternalId, removeOwnedTestProjects } from "./test-data";
 import {
   signWebhook,
   WEBHOOK_SIGNATURE_HEADER,
@@ -64,13 +64,13 @@ async function staffPage(browser: Browser, role: PreviewRole): Promise<{ context
 }
 
 // A first-pass approval parks a real ship in Fraud review. There is no live Robert desk in staging, so the test sends a signed
-// outcome to the same webhook the service uses. The desk id in the URL is Project.seq, which our external id carries.
+// outcome to the same webhook the service uses, for the ship's current submission. The desk id in the URL is Project.seq.
 async function scoreParkedShip(page: Page, shipUrl: string) {
   const seq = Number(shipUrl.split("/").pop());
   if (!Number.isSafeInteger(seq) || seq <= 0) throw new Error(`No desk sequence in ${shipUrl}`);
   const raw = JSON.stringify({
     event: "outcome.set",
-    externalId: `loadout-${seq}-0`,
+    externalId: await currentRobertExternalId(seq),
     outcome: { trustScore: 8, reviewedAt: new Date().toISOString() },
   });
   const timestamp = String(Math.floor(Date.now() / 1000));

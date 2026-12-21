@@ -9,17 +9,22 @@ def load_contract():
     return json.loads((ROOT / ".github" / "required-checks.json").read_text(encoding="utf-8"))
 
 
-def workflow_source(browser_name="Landing browser", browser_needs="[repository-integrity, browser-shard]"):
+def workflow_source(
+    browser_name="Landing browser",
+    browser_needs="[repository-integrity, browser-shard]",
+    browser_if="    if: always()\n",
+    quality_if="",
+):
     return f"""name: Repository integrity
 jobs:
   repository-integrity:
     name: Repository integrity
   landing-quality:
     name: Landing quality
-  landing-browser:
+{quality_if}  landing-browser:
     name: {browser_name}
     needs: {browser_needs}
-  browser-shard:
+{browser_if}  browser-shard:
     name: Browser ${{{{ matrix.name }}}}
 """
 
@@ -67,6 +72,42 @@ class RequiredChecksTests(unittest.TestCase):
         contract["lanes"][0]["checks"] = []
         errors = validate_contract(contract, workflow_source(), docs_source(contract))
         self.assertIn("Lane 'main' must require at least one status check.", errors)
+
+    def test_detects_a_missing_always_condition_on_the_browser_aggregator(self):
+        contract = load_contract()
+        expected = "The 'landing-browser' job must keep 'if: always()'."
+        errors = validate_contract(contract, workflow_source(browser_if=""), docs_source(contract))
+        self.assertIn(expected, errors)
+        errors = validate_contract(contract, workflow_source(browser_if="    if: success()\n"), docs_source(contract))
+        self.assertIn(expected, errors)
+
+    def test_accepts_an_expression_wrapped_always_condition(self):
+        contract = load_contract()
+        workflow = workflow_source(browser_if="    if: ${{ always() }}\n")
+        self.assertEqual(validate_contract(contract, workflow, docs_source(contract)), [])
+
+    def test_detects_a_job_level_condition_on_a_required_job(self):
+        contract = load_contract()
+        workflow = workflow_source(quality_if="    if: github.event_name == 'pull_request'\n")
+        errors = validate_contract(contract, workflow, docs_source(contract))
+        self.assertIn("Required job 'landing-quality' must not have a job-level 'if:'.", errors)
+
+    def test_ignores_step_level_conditions(self):
+        contract = load_contract()
+        workflow = workflow_source(quality_if="    steps:\n      - name: Lint\n        if: always()\n")
+        self.assertEqual(validate_contract(contract, workflow, docs_source(contract)), [])
+
+    def test_requires_a_main_lane(self):
+        contract = load_contract()
+        contract["lanes"][0]["branch"] = "release"
+        errors = validate_contract(contract, workflow_source(), docs_source(contract))
+        self.assertIn("The required-check JSON must define a 'main' lane.", errors)
+
+    def test_requires_the_main_lane_to_have_checks(self):
+        contract = load_contract()
+        contract["lanes"][0]["checks"] = []
+        errors = validate_contract(contract, workflow_source(), docs_source(contract))
+        self.assertIn("The 'main' lane must require at least one status check.", errors)
 
 
 if __name__ == "__main__":

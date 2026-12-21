@@ -51,9 +51,9 @@ describe("createDailyBudget with a count that is not a number", () => {
   test("NaN and Infinity count as nothing, so the budget is never poisoned", () => {
     const now = new Date("2026-12-01T10:00:00Z");
     const budget = createDailyBudget(100);
-    budget.reserve(now, Number.NaN);
+    const hold = budget.reserve(now, Number.NaN);
     budget.spend(now, Number.POSITIVE_INFINITY);
-    budget.settle(now, Number.NaN, Number.NaN);
+    budget.settle(now, hold, Number.NaN);
     expect(budget.used(now)).toBe(0);
     expect(budget.canSpend(now)).toBe(true);
   });
@@ -92,20 +92,34 @@ describe("daily budget reservation", () => {
   test("reserve holds tokens at once and settle swaps the hold for the real count", () => {
     const budget = createDailyBudget(100);
     const now = new Date("2026-12-06T10:00:00Z");
-    budget.reserve(now, 60);
+    const first = budget.reserve(now, 60);
     expect(budget.used(now)).toBe(60);
     expect(budget.remaining(now)).toBe(40);
-    budget.settle(now, 60, 25);
+    budget.settle(now, first, 25);
     expect(budget.used(now)).toBe(25);
-    budget.reserve(now, 30);
-    budget.settle(now, 30, 0);
+    budget.settle(now, budget.reserve(now, 30), 0);
     expect(budget.used(now)).toBe(25);
   });
 
   test("a hold settled after the UTC day rolled never drives the count below zero", () => {
     const budget = createDailyBudget(100);
-    budget.reserve(new Date("2026-12-06T23:59:59Z"), 50);
-    budget.settle(new Date("2026-12-07T00:00:01Z"), 50, 10);
+    const hold = budget.reserve(new Date("2026-12-06T23:59:59Z"), 50);
+    budget.settle(new Date("2026-12-07T00:00:01Z"), hold, 10);
     expect(budget.used(new Date("2026-12-07T00:00:01Z"))).toBe(0);
+  });
+
+  // The old day's hold is not taken off the new day's spending; only a cost beyond the hold is charged to the new day.
+  test("a hold settled after the UTC day rolled leaves the new day's spending alone", () => {
+    const budget = createDailyBudget(100);
+    const late = new Date("2026-12-07T00:00:01Z");
+    const old = budget.reserve(new Date("2026-12-06T23:59:58Z"), 50);
+    const small = budget.reserve(new Date("2026-12-06T23:59:59Z"), 5);
+    const fresh = budget.reserve(late, 40);
+    budget.settle(late, old, 10);
+    expect(budget.used(late)).toBe(40);
+    budget.settle(late, small, 8);
+    expect(budget.used(late)).toBe(43);
+    budget.settle(late, fresh, 30);
+    expect(budget.used(late)).toBe(33);
   });
 });

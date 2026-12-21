@@ -7,6 +7,7 @@ export const COPY = {
   looking: escapeText("Opening a ticket."),
   english: escapeText("Please write in English so a helper can follow. Your question is logged."),
   unreachable: escapeText("I could not reach the help desk, a helper will look at this. I will keep trying for a few minutes."),
+  notOpened: escapeText("I could not open a ticket for this. Please ping a helper so they see it."),
   helperWillAnswer: escapeText("A helper will answer this one."),
   resolved: escapeText("Marked as resolved. Reopen if you still need help."),
   autoClose: escapeText("Closed because it was quiet for 5 days. Post again if you still need help."),

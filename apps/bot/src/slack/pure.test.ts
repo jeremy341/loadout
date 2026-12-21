@@ -29,9 +29,16 @@ describe("describeSlackError", () => {
   test("falls back to unknown for anything else", () => {
     expect(describeSlackError(new Error("boom"))).toEqual({ code: "unknown" });
     expect(describeSlackError("string")).toEqual({ code: "unknown" });
-    expect(describeSlackError({ code: "slack_webapi_platform_error", data: { error: "Bad Thing!" } })).toEqual({
-      code: "unknown",
-    });
+  });
+
+  // The site's outbox accepts only /^[a-z][a-z0-9_]{0,39}$/, so any other Slack code is sent as slack_error.
+  test("a Slack code the site would refuse becomes slack_error", () => {
+    const platform = (error: string) => describeSlackError({ code: "slack_webapi_platform_error", data: { error } });
+    expect(platform("Bad Thing!")).toEqual({ code: "slack_error" });
+    expect(platform("_leading_underscore")).toEqual({ code: "slack_error" });
+    expect(platform("a".repeat(41))).toEqual({ code: "slack_error" });
+    expect(platform("a".repeat(40))).toEqual({ code: "a".repeat(40) });
+    expect(platform("invalid_arg_2")).toEqual({ code: "invalid_arg_2" });
   });
 });
 

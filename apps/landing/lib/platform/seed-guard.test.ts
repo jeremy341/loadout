@@ -23,6 +23,13 @@ describe("seedRefusal", () => {
     }
   });
 
+  test("refuses a host or hostaddr in the query string, which the Postgres client would connect to instead", () => {
+    for (const query of ["host=prod.db", "hostaddr=10.0.0.5", "sslmode=require&HOST=prod.db", "host=/var/run/postgresql"]) {
+      expect(seedRefusal({ ...local, DATABASE_URL: `${local.DATABASE_URL}?${query}` })).toMatch(/host/);
+    }
+    expect(seedRefusal({ ...local, DATABASE_URL: `${local.DATABASE_URL}?schema=public&sslmode=disable` })).toBeNull();
+  });
+
   test("accepts one extra host only when it is named exactly", () => {
     const ci = { DATABASE_URL: "postgresql://loadout:pw@postgres:5432/loadout_dev", LOADOUT_SEED_DATABASE: "loadout_dev" };
     expect(seedRefusal(ci)).toMatch(/host/);

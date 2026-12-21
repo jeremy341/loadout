@@ -14,9 +14,9 @@ export const metadata: Metadata = { title: "Leaderboard - LOADOUT" };
 // serves. Only builders who turned statsVisible on appear; a builder who turns it off disappears at once, even before the
 // next snapshot. Equal hours share a rank. No Ore is shown for anyone, and depth is one metre for each approved hour.
 export default async function LeaderboardPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  await requireViewer();
+  const viewer = await requireViewer();
   const range = parseLeaderboardRange((await searchParams).range);
-  const board = await leaderboard(range);
+  const board = await leaderboard(range, viewer.id);
   const caption = `${LEADERBOARD_RANGE_LABELS[range]}, by approved hours`;
 
   return (

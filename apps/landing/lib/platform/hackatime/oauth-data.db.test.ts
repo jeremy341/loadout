@@ -13,18 +13,18 @@ let personId = "";
 let previousFlag: string | undefined;
 const now = new Date("2026-12-08T10:00:00.000Z");
 
-async function linkAs(hackatimeUserId: string, at: Date) {
-  const started = await startOAuthAttempt(personId, true, true, at);
+async function linkAs(hackatimeUserId: string, at: Date, who: string = personId) {
+  const started = await startOAuthAttempt(who, true, true, at);
   if (!started.ok) throw new Error("OAuth attempt was not created");
   const attemptRow = await db().hackatimeOAuthAttempt.findUnique({
     where: { stateHash: createHash("sha256").update(started.state).digest("hex") },
   });
   if (!attemptRow) throw new Error("OAuth attempt was not persisted");
-  const consumed = await consumeOAuthAttempt(started.state, started.nonce, personId, at);
+  const consumed = await consumeOAuthAttempt(started.state, started.nonce, who, at);
   if (!consumed.ok) throw new Error("OAuth attempt was not consumed");
   return completeOAuthLink({
     attemptId: consumed.attempt.id,
-    personId,
+    personId: who,
     hackatimeUserId,
     tokens: { accessToken: `access-${hackatimeUserId}`, refreshToken: `refresh-${hackatimeUserId}`, expiresAt: null },
     now: at,
@@ -108,5 +108,37 @@ describe.skipIf(!process.env.DATABASE_URL)("Hackatime OAuth persistence", () => 
     expect(await db().hackatimeLink.findUnique({ where: { personId: erasedPersonId } })).toBeNull();
     expect(await db().hackatimeOAuthAttempt.count({ where: { personId: erasedPersonId } })).toBe(0);
     await db().auditEvent.deleteMany({ where: { actorId: erasedPersonId } });
+  });
+
+  test("refuses to link a Hackatime account that another person already holds", async () => {
+    const owner = await db().person.create({ data: { email: `${RUN}-owner@example.test`, displayName: "Owner" } });
+    const other = await db().person.create({ data: { email: `${RUN}-other@example.test`, displayName: "Other" } });
+    try {
+      const at = new Date(now.getTime() + 600_000);
+      expect(await linkAs("55555", at, owner.id)).toEqual({ ok: true, relinked: false });
+      expect(await linkAs("55555", at, other.id)).toEqual({ ok: false, code: "in-use" });
+      expect(await db().hackatimeLink.findUnique({ where: { personId: other.id } })).toBeNull();
+      expect(await db().hackatimeOAuthAttempt.count({ where: { personId: other.id } })).toBe(0);
+      // The holder can still link the same account again.
+      expect(await linkAs("55555", new Date(at.getTime() + 1_000), owner.id)).toEqual({ ok: true, relinked: false });
+    } finally {
+      await db().auditEvent.deleteMany({ where: { actorId: { in: [owner.id, other.id] } } });
+      await db().person.deleteMany({ where: { id: { in: [owner.id, other.id] } } });
+    }
+  });
+
+  test("two refreshes at once: only one claims the ten minute slot", async () => {
+    const person = await db().person.create({ data: { email: `${RUN}-refresh@example.test`, displayName: "Refresh" } });
+    try {
+      const at = new Date(now.getTime() + 900_000);
+      expect(await linkAs("77777", at, person.id)).toEqual({ ok: true, relinked: false });
+      const later = new Date(at.getTime() + 60 * 60_000);
+      const results = await Promise.all([manualRefresh(person.id, later), manualRefresh(person.id, later)]);
+      expect(results.filter((r) => !r.ok && r.code === "rate-limited")).toHaveLength(1);
+      expect((await db().hackatimeLink.findUnique({ where: { personId: person.id } }))?.lastSyncAt).toEqual(later);
+    } finally {
+      await db().auditEvent.deleteMany({ where: { actorId: person.id } });
+      await db().person.deleteMany({ where: { id: person.id } });
+    }
   });
 });

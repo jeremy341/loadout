@@ -194,6 +194,14 @@ describe("readJson", () => {
     expect((await readJson(request({}, "x".repeat(MAX_BODY_CHARS + 1)))).ok).toBe(false);
   });
 
+  test("the limit counts characters, so a body of emoji under it is read", async () => {
+    const text = "😀".repeat(4_000);
+    const body = JSON.stringify({ text });
+    expect(new TextEncoder().encode(body).length).toBeGreaterThan(MAX_BODY_CHARS);
+    expect(await readJson(request({}, body))).toEqual({ ok: true, value: { text } });
+    expect((await readJson(request({}, "😀".repeat(MAX_BODY_CHARS + 1)))).ok).toBe(false);
+  });
+
   test("botInvalid answers 400 with the message", async () => {
     const res = botInvalid("req-1", "text is required");
     expect(res.status).toBe(400);

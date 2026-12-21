@@ -6,7 +6,7 @@
 //   1. A bearer key that is refused (unknown, revoked, expired, banned or erased) is audited at most once a minute per IP, then
 //      the IP limit applies, then 401 (403 for a banned or erased account).
 //   2. No bearer: the IP limit applies, then 401 unless the route is `anonymous` (docs and the OpenAPI document).
-//   3. A good key: API_KEY_MINUTE and API_KEY_DAY (and EXPORT_DAY for `exportLimit` routes), then the scope check (403).
+//   3. A good key: API_KEY_MINUTE and API_KEY_DAY, then the scope check (403), then EXPORT_DAY for `exportLimit` routes.
 //   4. The handler runs. An unexpected error is a 500 with a generic message; the error text is never returned or logged.
 //
 // API:
@@ -132,14 +132,17 @@ async function run(
     await checkLimit({ key: `api-key:${auth.key.id}:minute`, ...RATE_LIMIT_PRESETS.API_KEY_MINUTE }),
     await checkLimit({ key: `api-key:${auth.key.id}:day`, ...RATE_LIMIT_PRESETS.API_KEY_DAY }),
   ];
-  if (options.exportLimit) {
-    results.push(await checkLimit({ key: exportLimitKey(personId), ...RATE_LIMIT_PRESETS.EXPORT_DAY }));
-  }
-  const headers = pickLimitHeaders(results);
+  let headers = pickLimitHeaders(results);
   if (results.some((r) => !r.ok)) return { response: limitedResponse(headers), headers };
 
   if (options.scope && !hasScope(auth.key.scopes, options.scope)) {
     return { response: withHeaders(apiError(403, "insufficient_scope", SCOPE_MESSAGE), headers), headers };
+  }
+  // The export allowance is shared with Settings, so it is spent only once the key's own limits and its scope passed.
+  if (options.exportLimit) {
+    results.push(await checkLimit({ key: exportLimitKey(personId), ...RATE_LIMIT_PRESETS.EXPORT_DAY }));
+    headers = pickLimitHeaders(results);
+    if (results.some((r) => !r.ok)) return { response: limitedResponse(headers), headers };
   }
   const response = await handler({ ...call, personId });
   if (options.exportLimit && response.ok) {

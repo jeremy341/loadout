@@ -2,10 +2,13 @@
 // API: parseDuration(text) -> { ms } | { error }, parsePoll(text) -> { question, options, durationMs? } | { error }.
 // Why: the parsing is the part most likely to be wrong, so it has no Slack or site dependency and is tested alone.
 
-export const MIN_DURATION_MS = 1000;
+// The site refuses a job less than a second ahead; five seconds leaves room for the round trip.
+export const MIN_DURATION_MS = 5000;
 export const MAX_DURATION_MS = 24 * 60 * 60 * 1000;
 export const MAX_POLL_OPTIONS = 9;
 export const MAX_POLL_QUESTION = 280;
+// Keeps a timed poll's stored job (question, options and ids) under the site's 2000-character payload limit.
+export const MAX_POLL_OPTION = 100;
 
 export type DurationError = "empty" | "format" | "too_short" | "too_long";
 export type DurationResult = { ms: number } | { error: DurationError };
@@ -28,7 +31,7 @@ export function parseDuration(text: string): DurationResult {
   return { ms };
 }
 
-export type PollError = "empty" | "no_question" | "question_too_long" | "too_few_options" | "too_many_options";
+export type PollError = "empty" | "no_question" | "question_too_long" | "too_few_options" | "too_many_options" | "option_too_long";
 export type PollParse = { question: string; options: string[]; durationMs?: number };
 export type PollResult = PollParse | { error: PollError };
 
@@ -61,6 +64,7 @@ export function parsePoll(text: string): PollResult {
   const options = parts.filter((p) => p.length > 0);
   if (options.length < 2) return { error: "too_few_options" };
   if (options.length > MAX_POLL_OPTIONS) return { error: "too_many_options" };
+  if (options.some((o) => o.length > MAX_POLL_OPTION)) return { error: "option_too_long" };
   return durationMs === undefined ? { question, options } : { question, options, durationMs };
 }
 
@@ -70,12 +74,13 @@ export const POLL_ERROR_TEXT: Record<PollError, string> = {
   question_too_long: "The question must be 280 characters or fewer.",
   too_few_options: "A poll needs at least 2 options.",
   too_many_options: "A poll can have at most 9 options.",
+  option_too_long: "Keep each option to 100 characters or fewer.",
 };
 
 export const DURATION_ERROR_TEXT: Record<DurationError, string> = {
   empty: "Give a time, like 10min, 90s, 2h or 1h30min.",
   format: "I could not read that time. Use s, min or h, like 10min, 90s, 2h or 1h30min.",
-  too_short: "The shortest time is 1 second.",
+  too_short: "The shortest time is 5 seconds.",
   too_long: "The longest time is 24 hours.",
 };
 

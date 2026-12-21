@@ -154,7 +154,11 @@ export async function sweepFraudy(deps: FraudySweepDeps = {}): Promise<FraudySwe
     }
     const verdict = verdictFromSplit(total);
     if (!verdict) {
-      summary.skipped += 1;
+      // No tracked time to split. An error row, so the retry gap and the attempt cap stop the ship being asked about every run;
+      // nothing is cleared on no numbers.
+      summary.failed += 1;
+      const emptyRow = await recordCheck({ projectId: ship.id, kind: "fraudy", status: "error", summary: "Fraudy found no tracked time for this ship's Hackatime projects; it will be asked again.", detail: { noTrackedTime: true, projects: names.length } }, client as CheckStore);
+      if (!emptyRow.ok) summary.writeFailed += 1;
       continue;
     }
     summary.checked += 1;

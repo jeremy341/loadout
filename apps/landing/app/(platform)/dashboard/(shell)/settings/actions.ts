@@ -1,7 +1,9 @@
 "use server";
 
 // Server actions for the Settings page: API keys and privacy. Each one re-checks the signed-in viewer (requireViewer) and
-// never takes a person id from the client. The rules live in lib/platform/api-keys.ts and privacy.ts.
+// never takes a person id from the client. The rules live in lib/platform/api-keys.ts and privacy.ts. API keys and account
+// deletion are the builder's own: a staff member impersonating them may not make or revoke a key or schedule a deletion, even with
+// impersonation writes switched on, since the audit row would name the builder.
 //
 //   createKey({ name, scopes, expiry })  expiry is "never" | "30" | "90" | "365"; returns the plaintext key ONCE
 //   revokeKey(id)
@@ -16,6 +18,7 @@ import { cancelErasure, requestErasure, setStatsVisible } from "@/lib/platform/p
 import { requireWritableViewer } from "@/lib/platform/session";
 
 const PATH = "/dashboard/settings";
+const IMPERSONATION_MESSAGE = "Only the builder can do this from their own account. End the impersonation first.";
 const DAY_MS = 86_400_000;
 const EXPIRY_DAYS: Record<string, number> = { "30": 30, "90": 90, "365": 365 };
 
@@ -27,6 +30,7 @@ export type DeleteResult = { ok: true; scheduledFor: string } | { ok: false; mes
 
 export async function createKey(input: { name: unknown; scopes: unknown; expiry: unknown }): Promise<KeyResult> {
   const viewer = await requireWritableViewer();
+  if (viewer.impersonation) return { ok: false, message: IMPERSONATION_MESSAGE };
   const days = typeof input.expiry === "string" ? EXPIRY_DAYS[input.expiry] : undefined;
   if (input.expiry !== "never" && days === undefined) return { ok: false, message: "Choose when the key expires." };
   const now = new Date();
@@ -41,6 +45,7 @@ export async function createKey(input: { name: unknown; scopes: unknown; expiry:
 
 export async function revokeKey(id: unknown): Promise<Result> {
   const viewer = await requireWritableViewer();
+  if (viewer.impersonation) return { ok: false, message: IMPERSONATION_MESSAGE };
   if (typeof id !== "string" || id.length === 0 || id.length > 64) return { ok: false, message: "That key was not found or is already revoked." };
   const done = await revokeApiKey(viewer.id, id);
   revalidatePath(PATH);
@@ -57,6 +62,7 @@ export async function setVisibility(on: unknown): Promise<Result> {
 
 export async function requestDeletion(typedHandle: unknown): Promise<DeleteResult> {
   const viewer = await requireWritableViewer();
+  if (viewer.impersonation) return { ok: false, message: IMPERSONATION_MESSAGE };
   const person = await db().person.findUnique({ where: { id: viewer.id }, select: { handle: true, email: true } });
   // A person with no handle yet types their email address instead.
   const expected = person?.handle ?? person?.email ?? "";

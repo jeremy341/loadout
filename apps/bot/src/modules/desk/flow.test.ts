@@ -2,7 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { createDeskFlow } from "./flow";
 import { CHANNEL, MEMBER_ID, fakeCtx } from "../_testkit";
 import type { SlackWeb } from "../../slack/app";
-import type { Ctx } from "../../types";
+import { SiteError, type Ctx } from "../../types";
+import { newTicketRow } from "../../site/fake";
 
 // A desk flow over fakes: the Slack side accepts everything, and the answer function is the one a test supplies.
 function flowWith(ctx: ReturnType<typeof fakeCtx>, answer: Ctx["answer"], sent: unknown[] = [], opts: { updateFails?: boolean } = {}) {
@@ -70,5 +71,112 @@ describe("desk model asker", () => {
     expect(posted).toHaveLength(1);
     expect(posted[0]).toMatchObject({ channel: CHANNEL, threadTs: "1700.1" });
     expect(JSON.stringify(posted[0]?.blocks)).toContain("desk_resolve");
+  });
+});
+
+// A flow whose Slack side records every call by name, for the tests below.
+function recordingFlow(ctx: ReturnType<typeof fakeCtx>, answer: Ctx["answer"], sleeps: number[] = []) {
+  const calls: { method: string; args: unknown[] }[] = [];
+  const rec = (method: string, value: unknown) => async (...args: unknown[]) => {
+    calls.push({ method, args });
+    return value;
+  };
+  const web = {
+    say: rec("say", { ts: "1700.2" }),
+    post: rec("post", { ok: true, value: { ts: "1700.3" } }),
+    update: rec("update", { ok: true, value: { ts: "1700.2" } }),
+    react: rec("react", { ok: true, value: null }),
+    unreact: rec("unreact", { ok: true, value: null }),
+    ephemeral: rec("ephemeral", { ok: true, value: null }),
+    remove: rec("remove", { ok: true, value: null }),
+    openModal: rec("openModal", { ok: true, value: null }),
+    dm: rec("dm", { ok: true }),
+  } as unknown as SlackWeb;
+  const flow = createDeskFlow({
+    helpChannel: CHANNEL, siteBaseUrl: "https://site.test", botUserId: "U0000000001", emoji: { open: "eyes", resolved: "white_check_mark" },
+    site: ctx.site, web, log: ctx.log, stats: ctx.stats, now: ctx.now, sleep: async (ms) => { sleeps.push(ms); ctx.clock.now = new Date(ctx.clock.now.getTime() + ms); }, isHelper: ctx.isHelper, answer,
+  });
+  return { flow, calls };
+}
+
+const textsOf = (calls: { method: string; args: unknown[] }[], method: string) =>
+  calls.filter((c) => c.method === method).map((c) => (c.args[0] as { text?: string }).text);
+
+describe("desk docs notices", () => {
+  test("a notice is not posted as an answer and is not counted", async () => {
+    const ctx = fakeCtx();
+    const { flow, calls } = recordingFlow(ctx, async () => ({ text: "That detail is not published yet.", links: [], notice: true }));
+    await flow.handleQuestion({ channel: CHANNEL, ts: "1700.1", user: MEMBER_ID, text: "What is the prize pool this year?" });
+    expect(textsOf(calls, "update")).toEqual(["A helper will answer this one."]);
+    expect(ctx.stats.answeredFromDocs).toBe(0);
+    expect(ctx.stats.ticketsOpened).toBe(1);
+  });
+
+  test("a real answer is still posted and counted", async () => {
+    const ctx = fakeCtx();
+    const { flow, calls } = recordingFlow(ctx, async () => ({ text: "Ore is earned by shipping.", links: [] }));
+    await flow.handleQuestion({ channel: CHANNEL, ts: "1700.1", user: MEMBER_ID, text: "How do I earn Ore?" });
+    expect(textsOf(calls, "update")).toEqual(["Ore is earned by shipping."]);
+    expect(ctx.stats.answeredFromDocs).toBe(1);
+  });
+});
+
+describe("desk ticket creation failures", () => {
+  test("a permanent refusal stops at once, says no ticket was opened and takes the open reaction off", async () => {
+    const ctx = fakeCtx();
+    let tries = 0;
+    ctx.site.createTicket = async () => {
+      tries += 1;
+      throw new SiteError("invalid_request", 400);
+    };
+    const sleeps: number[] = [];
+    const { flow, calls } = recordingFlow(ctx, async () => null, sleeps);
+    await flow.handleQuestion({ channel: CHANNEL, ts: "1700.1", user: MEMBER_ID, text: "How do I flash the firmware?" });
+    expect(tries).toBe(1);
+    expect(sleeps).toEqual([]);
+    expect(textsOf(calls, "update")).toEqual(["I could not open a ticket for this. Please ping a helper so they see it."]);
+    expect(calls.find((c) => c.method === "unreact")?.args).toEqual([CHANNEL, "1700.1", "eyes"]);
+    expect(ctx.stats.ticketsOpened).toBe(0);
+  });
+
+  test("a rate limit is retried, and giving up after the window says so instead of promising more tries", async () => {
+    const ctx = fakeCtx();
+    let tries = 0;
+    ctx.site.createTicket = async () => {
+      tries += 1;
+      throw new SiteError("rate_limited", 429);
+    };
+    const { flow, calls } = recordingFlow(ctx, async () => null);
+    await flow.handleQuestion({ channel: CHANNEL, ts: "1700.1", user: MEMBER_ID, text: "How do I flash the firmware?" });
+    expect(tries).toBeGreaterThan(10);
+    const updates = textsOf(calls, "update");
+    expect(updates[0]).toContain("I will keep trying");
+    expect(updates.at(-1)).toBe("I could not open a ticket for this. Please ping a helper so they see it.");
+    expect(calls.some((c) => c.method === "unreact")).toBe(true);
+  });
+});
+
+describe("desk thread replies", () => {
+  test("a reply that is only a file is kept with a short placeholder text", async () => {
+    const ctx = fakeCtx();
+    ctx.site.findTicketByMessage = async () => newTicketRow({ channelId: CHANNEL, messageTs: "1700.1", authorSlackId: MEMBER_ID, text: "q" }, "t1", "1700.1");
+    const { flow } = recordingFlow(ctx, async () => null);
+    await flow.handleThreadMessage({ channel: CHANNEL, ts: "1700.5", thread_ts: "1700.1", user: MEMBER_ID, text: "  ", hasFile: true });
+    const added = ctx.site.calls.filter((c) => c.method === "addTicketMessage");
+    expect(added).toHaveLength(1);
+    expect((added[0]?.args[1] as { text: string }).text).toBe("(file)");
+  });
+
+  test("a reply with no words and no file is skipped quietly", async () => {
+    const ctx = fakeCtx();
+    let lookups = 0;
+    ctx.site.findTicketByMessage = async () => {
+      lookups += 1;
+      return null;
+    };
+    const { flow } = recordingFlow(ctx, async () => null);
+    await flow.handleThreadMessage({ channel: CHANNEL, ts: "1700.5", thread_ts: "1700.1", user: MEMBER_ID, text: "" });
+    expect(lookups).toBe(0);
+    expect(ctx.site.calls.some((c) => c.method === "addTicketMessage")).toBe(false);
   });
 });

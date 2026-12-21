@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { ActionBar } from "@/components/ui/ActionBar";
 import { Button } from "@/components/ui/Button";
 import { Callout } from "@/components/ui/Callout";
@@ -11,9 +11,29 @@ import { saveCustomOrderRequestAction } from "@/app/(platform)/dashboard/(shell)
 type Values = { itemName?: string | null; supplierUrl?: string | null; specifications?: string | null; technicalUse?: string | null; projectUrl?: string | null; country?: string | null };
 
 export function CustomOrderRequestForm({ orderId, values = {} }: Readonly<{ orderId?: string; values?: Values }>) {
-  const [state, action, pending] = useActionState(saveCustomOrderRequestAction, { status: "idle" } as FormState);
+  // Controlled, because React resets uncontrolled fields after every form action, even one that returned an error. A new request
+  // empties the form once it is sent, as before; a resubmitted one keeps what was saved.
+  const initial = {
+    itemName: values.itemName ?? "",
+    supplierUrl: values.supplierUrl ?? "",
+    specifications: values.specifications ?? "",
+    technicalUse: values.technicalUse ?? "",
+    projectUrl: values.projectUrl ?? "",
+    country: values.country ?? "",
+  };
+  const [fields, setFields] = useState(initial);
+  const [state, action, pending] = useActionState(async (prev: FormState, formData: FormData): Promise<FormState> => {
+    const result = await saveCustomOrderRequestAction(prev, formData);
+    if (result.status === "saved" && !orderId) setFields(initial);
+    return result;
+  }, { status: "idle" } as FormState);
   const error = (field: string) => state.status === "error" && state.field === field ? state.message : undefined;
   const resubmitting = Boolean(orderId);
+  const bind = (name: keyof typeof fields) => ({
+    name,
+    value: fields[name],
+    onChange: (event: { target: { value: string } }) => setFields((current) => ({ ...current, [name]: event.target.value })),
+  });
 
   return (
     <form action={action} className="pf-co-form pf-paper pf-z-sheet" aria-label={resubmitting ? "Update Custom Order request" : "New Custom Order request"}>
@@ -21,22 +41,22 @@ export function CustomOrderRequestForm({ orderId, values = {} }: Readonly<{ orde
       <h2 className="pf-z-heading">{resubmitting ? "Update your request" : "Request an item"}</h2>
       <p className="pf-co-form-note">Include enough detail for the team to check the technical use, supplier, cost, and delivery to your country.</p>
       <Field label="Item name" required error={error("itemName")}>
-        <Input name="itemName" required maxLength={160} defaultValue={values.itemName ?? ""} autoComplete="off" />
+        <Input {...bind("itemName")} required maxLength={160} autoComplete="off" />
       </Field>
       <Field label="Supplier link" hint="Use an HTTPS link to the exact supplier listing." required error={error("supplierUrl")}>
-        <Input name="supplierUrl" type="url" pattern="https://.+" required maxLength={2000} defaultValue={values.supplierUrl ?? ""} autoComplete="url" />
+        <Input {...bind("supplierUrl")} type="url" pattern="https://.+" required maxLength={2000} autoComplete="url" />
       </Field>
       <Field label="Key specifications" hint="Include the details that matter for this item." required error={error("specifications")}>
-        <Textarea name="specifications" required maxLength={2000} rows={4} defaultValue={values.specifications ?? ""} />
+        <Textarea {...bind("specifications")} required maxLength={2000} rows={4} />
       </Field>
       <Field label="Technical use" hint="Explain what you will build, run, test, or learn with it." required error={error("technicalUse")}>
-        <Textarea name="technicalUse" required maxLength={3000} rows={5} defaultValue={values.technicalUse ?? ""} />
+        <Textarea {...bind("technicalUse")} required maxLength={3000} rows={5} />
       </Field>
       <Field label="Project link" hint="Optional. Link a related reviewed project if you have one." error={error("projectUrl")}>
-        <Input name="projectUrl" type="text" inputMode="url" maxLength={2000} defaultValue={values.projectUrl ?? ""} autoComplete="url" />
+        <Input {...bind("projectUrl")} type="text" inputMode="url" maxLength={2000} autoComplete="url" />
       </Field>
       <Field label="Country" hint="The team uses this to check delivery." required error={error("country")}>
-        <Input name="country" required maxLength={100} defaultValue={values.country ?? ""} autoComplete="country-name" />
+        <Input {...bind("country")} required maxLength={100} autoComplete="country-name" />
       </Field>
       {state.status === "error" && !state.field ? <Callout tone="error" title="Request not saved" live>{state.message}</Callout> : null}
       {state.status === "saved" ? <Callout tone="success" title="Request updated" live>{state.message}</Callout> : null}

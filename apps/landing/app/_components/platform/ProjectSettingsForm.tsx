@@ -55,8 +55,8 @@ export function ProjectSettingsForm({ project }: Readonly<{ project: EditablePro
   const [researchMode, setResearchMode] = useState(Boolean(project.researchMode));
   const [repoUrl, setRepoUrl] = useState(project.repoUrl ?? "");
   const [demoUrl, setDemoUrl] = useState(project.demoUrl ?? "");
-  // "Saved." describes the text as it was saved, so any edit afterwards (the track choices are uncontrolled, hence the form-level
-  // handler) retires it.
+  const [track, setTrack] = useState(project.track ?? "");
+  // "Saved." describes the text as it was saved, so any edit afterwards (caught by the form-level handler) retires it.
   const [dismissed, setDismissed] = useState<FormState | null>(null);
   const trackErrorId = useId();
   const lockedId = useId();
@@ -112,7 +112,7 @@ export function ProjectSettingsForm({ project }: Readonly<{ project: EditablePro
         </Field>
         <fieldset className="pf-field pf-choices" aria-describedby={trackError ? trackErrorId : undefined}>
           <legend>Track</legend>
-          <TrackChoices defaultValue={project.track ?? ""} locked={locked} allowLater={project.track === null} />
+          <TrackChoices value={track} onChange={setTrack} locked={locked} allowLater={project.track === null} />
           <p className="pf-hint">
             {locked
               ? "The track is locked: this project has been submitted."

@@ -5,7 +5,7 @@
 import { capText } from "../../ai/input";
 import type { SlackBlock } from "../../slack/app";
 import { joinSafe, mrkdwn, safeLink, userText, type SafeText } from "../../slack/egress";
-import type { TicketRow } from "../../types";
+import { SiteError, type TicketRow } from "../../types";
 import { COPY, buttons, section } from "./copy";
 import type { DeskDeps, Incoming } from "./flow";
 import { looksNonEnglish } from "./rules";
@@ -18,7 +18,13 @@ export const TICKET_TEXT_MAX = 4000;
 type Reply = { text: SafeText; blocks: SlackBlock[] };
 type Docs = { text: string; links: string[] } | null;
 
-// Creates the ticket, retrying every minute for 15 minutes. The placeholder changes on the first failure.
+// A refusal that sending again cannot fix (a bad request, a missing row). A timeout (408) and a rate limit (429) may pass later.
+function isPermanent(err: unknown): boolean {
+  return err instanceof SiteError && err.status >= 400 && err.status < 500 && err.status !== 408 && err.status !== 429;
+}
+
+// Creates the ticket, retrying every minute for 15 minutes; a permanent refusal stops at once. The placeholder changes on the first
+// failure that will be retried.
 async function createTicketWithRetry(d: DeskDeps, m: Incoming, onFirstFailure: () => Promise<void>): Promise<TicketRow | null> {
   const deadline = d.now().getTime() + TICKET_RETRY_WINDOW_MS;
   let warned = false;
@@ -33,7 +39,7 @@ async function createTicketWithRetry(d: DeskDeps, m: Incoming, onFirstFailure: (
       return created.ticket;
     } catch (err) {
       d.log.warn("ticket_create_failed", { error: err });
-      if (d.now().getTime() >= deadline) return null;
+      if (isPermanent(err) || d.now().getTime() >= deadline) return null;
       if (!warned) {
         warned = true;
         await onFirstFailure();
@@ -46,7 +52,8 @@ async function createTicketWithRetry(d: DeskDeps, m: Incoming, onFirstFailure: (
 async function answerSafely(d: DeskDeps, text: string, asker: { userId: string; channelId: string }) {
   try {
     const answer = await d.answer(text, { lane: "desk", userId: asker.userId, channelId: asker.channelId });
-    return answer?.unavailable ? null : answer;
+    // A notice ("That detail is not published yet.") is not an answer, so the reply says a helper will answer instead.
+    return answer?.unavailable || answer?.notice ? null : answer;
   } catch (err) {
     d.log.warn("docs_answer_failed", { error: err });
     return null;
@@ -96,16 +103,23 @@ async function openTicket(d: DeskDeps, m: Incoming) {
   const ticket = await createTicketWithRetry(d, m, async () => {
     if (placeholder) await d.web.update({ channel: m.channel, ts: placeholder.ts, text: COPY.unreachable });
   });
+  if (!ticket) await gaveUp(d, m, placeholder?.ts);
   return { ticket, placeholderTs: placeholder?.ts };
+}
+
+// No ticket was opened: the placeholder stops promising another try, and the "open" reaction comes off the question.
+async function gaveUp(d: DeskDeps, m: Incoming, placeholderTs: string | undefined): Promise<void> {
+  d.log.error("ticket_gave_up");
+  const edited = placeholderTs ? await d.web.update({ channel: m.channel, ts: placeholderTs, text: COPY.notOpened }) : null;
+  if (!edited?.ok) await d.web.say({ channel: m.channel, threadTs: m.ts, text: COPY.notOpened });
+  const removed = await d.web.unreact(m.channel, m.ts, d.emoji.open);
+  if (!removed.ok) d.log.info("open_reaction_not_removed", { code: removed.code });
 }
 
 export function createQuestionIntake(d: DeskDeps, promptTitle: (ticket: TicketRow, channel: string, user: string) => Promise<void>) {
   return async function handleQuestion(m: Incoming): Promise<void> {
     const { ticket, placeholderTs } = await openTicket(d, m);
-    if (!ticket) {
-      d.log.error("ticket_gave_up");
-      return;
-    }
+    if (!ticket) return;
     d.stats.ticketsOpened++;
 
     // Slack allows 40,000 characters. The answerer caps the text to what the ticket keeps.

@@ -1,5 +1,6 @@
 import { clientIp, UNKNOWN_IP } from "@/lib/platform/client-ip";
 import { db } from "@/lib/platform/db";
+import { hasPlatformUnlock } from "@/lib/platform/platform-gate";
 import { WAITING_STATUSES } from "@/lib/platform/project-status";
 import { checkLimit, rateLimitHeaders } from "@/lib/platform/rate-limit-db";
 import { waitStart } from "@/lib/platform/review-rules";
@@ -37,6 +38,10 @@ type QueueRow = {
 };
 
 export async function GET(request: Request) {
+  // While the shared-password gate is on, the Review Queue page is behind it, so its data is too. The proxy skips /api.
+  if (!(await hasPlatformUnlock())) {
+    return Response.json({ error: "not_found" }, { status: 404, headers: { "Cache-Control": "no-store" } });
+  }
   const ip = clientIp(request);
   const limit = await checkLimit({ key: `review-queue:${ip}:minute`, ...(ip === UNKNOWN_IP ? SHARED_PER_MINUTE : QUEUE_PER_MINUTE) });
   if (!limit.ok) {

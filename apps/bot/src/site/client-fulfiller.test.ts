@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { SiteError } from "../types";
-import { createSiteClient } from "./client";
+import { createPlatformClient } from "./client";
 
 const BASE = "https://site.example.test/api/internal/bot";
 const PERSON = "U0000000004";
@@ -18,7 +18,7 @@ function client(steps: Step[]) {
     const text = step.body === undefined ? "" : JSON.stringify(step.body);
     return new Response(text, { status: step.status, headers: { "content-type": "application/json" } });
   }) as unknown as typeof fetch;
-  const site = createSiteClient({ baseUrl: "https://site.example.test/", serviceKey: "s".repeat(40), fetch: fakeFetch, retryDelayMs: 1 });
+  const site = createPlatformClient({ baseUrl: "https://site.example.test/", serviceKey: "s".repeat(40), fetch: fakeFetch, retryDelayMs: 1 });
   return { site, seen };
 }
 
@@ -31,7 +31,7 @@ async function errorOf(promise: Promise<unknown>): Promise<SiteError | null> {
   }
 }
 
-describe("createSiteClient: fulfiller order alerts (W3.6)", () => {
+describe("createPlatformClient: fulfiller order alerts (W3.6)", () => {
   test("reads the role and the setting with a GET that carries the person in the query", async () => {
     const { site, seen } = client([{ status: 200, body: { fulfiller: true, on: false } }]);
     expect(await site.fulfillerAlert(PERSON)).toEqual({ fulfiller: true, on: false });

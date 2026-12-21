@@ -23,7 +23,9 @@ const SITE = "https://site.example.test";
 
 const config = loadConfig({
   SLACK_BOT_TOKEN: "xoxb-smoke-not-real",
-  SLACK_SIGNING_SECRET: "0123456789abcdef0123456789abcdef",
+  SLACK_APP_TOKEN: "xapp-smoke-not-real",
+  // The smoke run uses the in-memory site, so the database address is never opened.
+  DATABASE_URL: "postgresql://smoke@localhost/not-opened",
   SITE_BASE_URL: SITE,
   SERVICE_KEY_SLACK_BOT: "s".repeat(40),
   HELP_CHANNEL_ID: HELP,

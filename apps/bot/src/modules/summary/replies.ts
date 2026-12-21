@@ -16,7 +16,7 @@ export const REPLY_FAILED = "I could not make a summary just now. Try again late
 export const REPLY_SAVE_FAILED = "I made the summary but could not save it, so nothing was stored. Try again later.";
 export const REPLY_NOT_ADMIN = "A channel summary is not personal data you can delete yourself. Ask a lead to remove it.";
 export const REPLY_FORBIDDEN = "The platform does not list you as an admin for summaries, so nothing was deleted.";
-export const REPLY_ADMIN_LIST = "Summary deletes are off until the platform admin list is set, so nothing was deleted.";
+export const REPLY_ADMIN_LIST = "Summary deletes are off until the bot's admin list is set, so nothing was deleted.";
 export const REPLY_DELETE_FAILED = "I could not delete the summaries just now. Nothing was confirmed, so try again later.";
 
 // Said under a stored summary that was read back, not made now.

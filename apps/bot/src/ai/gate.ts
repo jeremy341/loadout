@@ -39,6 +39,12 @@ export const DEFAULT_LANES: Readonly<Record<ModelLane, LanePolicy>> = {
   recap: { countsForUser: true, channelPerHour: 12, laneWidePerHour: 60 },
   style: { countsForUser: false, channelPerHour: null, laneWidePerHour: 2 },
   summary: { countsForUser: false, channelPerHour: null, laneWidePerHour: 60 },
+  // A conversation reply counts against the person who asked (or who was answered when joining in), with a cap per channel so one
+  // busy channel cannot use the day's budget. The join-in decision and the memory note are the bot's own choices, so no person is
+  // limited there; each has a channel or lane-wide ceiling as the backstop.
+  chat: { countsForUser: true, channelPerHour: 60, laneWidePerHour: null },
+  chime: { countsForUser: false, channelPerHour: 30, laneWidePerHour: 300 },
+  memory: { countsForUser: false, channelPerHour: null, laneWidePerHour: 200 },
 };
 
 export type GateConfig = {

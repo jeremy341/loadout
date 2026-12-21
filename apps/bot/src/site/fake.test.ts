@@ -65,13 +65,17 @@ describe("the fake site's community facts", () => {
 });
 
 describe("the fake site's memory", () => {
-  test("opting out removes historical facts", async () => {
+  test("learning is on until the person turns it off, and opting out removes the stored facts", async () => {
     const site = createFakeSite();
-    site.state.memoryOptIns.add(PERSON);
+    expect((await site.memory(PERSON, PERSON)).optedIn).toBe(true);
     site.state.memory.set(PERSON, [{ id: "m1", text: "Builds synths.", sourceTs: "1700000000.000100", createdAt: "2026-12-01", updatedAt: "2026-12-01" }]);
     expect((await site.memory(PERSON, PERSON)).facts).toHaveLength(1);
     await site.setMemoryConsent(PERSON, false);
     expect(await site.memory(PERSON, PERSON)).toEqual({ optedIn: false, facts: [] });
+    expect(await site.rememberFacts(PERSON, [{ text: "Plays chess.", sourceTs: "1700000000.000200" }])).toEqual({ stored: 0 });
+    await site.setMemoryConsent(PERSON, true);
+    expect(await site.rememberFacts(PERSON, [{ text: "Plays chess.", sourceTs: "1700000000.000200" }])).toEqual({ stored: 1 });
+    expect((await site.memory(PERSON, PERSON)).facts.map((f) => f.text)).toEqual(["Plays chess."]);
   });
 
   test("someone else's read needs a reason, and forgetting without an id removes every fact", async () => {

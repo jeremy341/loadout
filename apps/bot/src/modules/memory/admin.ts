@@ -1,6 +1,6 @@
 // Staff lookup and purge of a person's memory, by direct message (W2.2). Bot admins only, and a reason is required.
-// Order: the admin check, the target and reason, then the platform. A refused attempt is audited as "denied" with a short code, and a
-// failed one as "error". A successful lookup is audited by the platform (its view row names the viewer, the person and the reason), so the
+// Order: the admin check, the target and reason, then the store. A refused attempt is audited as "denied" with a short code, and a
+// failed one as "error". A successful lookup is audited by the store (its view row names the viewer, the person and the reason), so the
 // bot writes a row for a lookup only when it is refused or fails. A successful purge is audited by the bot.
 // A lookup that succeeds tells the person by direct message (not when the admin looks up their own memory); if that message cannot be sent, the admin is told.
 // API: lookup(env, event, command), purge(env, event, command) -> Promise<void>, and the command types they take.

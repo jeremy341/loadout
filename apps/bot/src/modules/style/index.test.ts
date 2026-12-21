@@ -228,7 +228,7 @@ describe("style training module", () => {
     const s = setup({ site: { setStyleOptOut: async () => { throw new SiteError("store_unavailable", 503); } } });
     await s.send(adminText("Hannes:train start"));
     await s.send(memberDm("style off"));
-    expect(s.ctx.says.at(-1)?.text).toContain("I could not save that on the platform");
+    expect(s.ctx.says.at(-1)?.text).toContain("I could not save that just now");
     await collect(s, STYLE_MIN_MESSAGES);
     await fireLatest(s.clock);
     expect(s.ai.calls).toHaveLength(0);

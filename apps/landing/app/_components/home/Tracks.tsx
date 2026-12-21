@@ -21,7 +21,7 @@ export function Tracks() {
           </li>
         ))}
       </ul>
-      <p className="znote">One track per project. All of its Track XP goes to that track.</p>
+      <p className="znote">One track per project. All of its approved hours level up that track.</p>
     </section>
   );
 }

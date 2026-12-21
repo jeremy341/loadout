@@ -14,7 +14,7 @@ const STEPS: Step[] = [
 // What an accepted review adds, side by side.
 const OUTCOMES: Step[] = [
   { icon: "ore", nudge: true, title: "Ore to spend", text: "10 Ore for every approved hour." },
-  { icon: "xp-star", title: "Level up", text: "Each approved hour also levels up the track you built in. Higher levels make prizes cheaper, and they never reset." },
+  { icon: "xp-star", title: "Level up", text: "Each approved hour also levels up the track you built in. Higher levels make prizes in that track cheaper, and they never reset." },
 ];
 
 const UPGRADE: Step = { label: "STEP 03", icon: "equipment-box", title: "Spend your Ore", text: "Buy gear for your next build. What you buy is your Physical Loadout." };

@@ -76,7 +76,7 @@ test("the tracks, the flow chart and the levels say the core idea", async ({ pag
   await expect(loop.locator(".zlv-card .zlv-lv")).toHaveText(["LV.5", "LV.8", "LV.11", "LV.15", "LV.18", "LV.20"]);
   await expect(loop.locator(".zlv-card .zlv-hrs")).toHaveText(["23 h", "58 h", "104 h", "178 h", "236 h", "275 h"]);
   await expect(loop.locator(".zlv-card .zlv-off b")).toHaveText(["1.9%", "4.8%", "8.7%", "15%", "17.9%", "20%"]);
-  await expect(loop.locator(".zlv-card .zlv-stub")).toHaveText(Array(6).fill("+10% ticket"));
+  await expect(loop.locator(".zlv-card .zlv-stub")).toHaveText(Array(6).fill("Earn a ticket"));
   await expect(loop.locator("#requisitions")).toContainText("30%");
   await expect(loop.locator("#requisitions .zlv-key li")).toHaveText(["20% from your level", "+10% from one ticket"]);
   await expect(loop.locator(".zlv-note")).toContainText("Field Requisition");

@@ -28,7 +28,7 @@ export function Loop() {
     <section className="zsec" id="loop" aria-labelledby="loop-title">
       <AsciiField html={ART["progression"]} side="right" top="70px" solid={{ shape: "star", cols: 40, rows: 19 }} />
       <h2 className="zh2" id="loop-title">Your track levels up</h2>
-      <p className="zlead">Approved hours level up your track. Higher level, cheaper prizes, and levels never reset. These numbers are a draft.</p>
+      <p className="zlead">Approved hours level up your track. A higher level makes prizes in that track cheaper, and levels never reset. These numbers are a draft.</p>
       <ol className="zlv-cards" aria-label="Milestone levels">
         {COUPON_LEVELS.map((level) => {
           const hours = hoursForLevel(level);
@@ -41,7 +41,7 @@ export function Loop() {
                 <Blocks total={DISCOUNT_MAX} lit={shownDiscount(discount)} />
               </div>
               <p className="zlv-off"><b>{formatDiscount(discount)}</b> off</p>
-              <p className="zlv-stub"><PixelSprite name="ticket" />+{REQUISITION_PERCENT}% ticket</p>
+              <p className="zlv-stub"><PixelSprite name="ticket" />Earn a ticket</p>
             </li>
           );
         })}

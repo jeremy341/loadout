@@ -118,6 +118,7 @@ const ADDED_FOR_OWNERS = [
   "/news",
   "/operations",
   "/review/macros",
+  "/review/fields",
   "/review/pay",
   "/review/erasure",
   "/review/age-exceptions",

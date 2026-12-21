@@ -1,3 +1,4 @@
+import type { FieldAnswer } from "@/lib/platform/review-fields";
 import { turnedNineteenSinceShipping as turnedNineteen } from "../../lib/platform/review-rules";
 
 // Pixl's row types, copied verbatim from references/pixl/apps/internal-dashboard/lib/db.ts. The reviewer site keeps Pixl's shapes (snake_case,
@@ -335,6 +336,8 @@ export interface ReviewAuditRow {
   created_at: string;
   player_name: string;
   project_name: string;
+  /** The owners' review questions answered on this verdict, each with its label as it read then. Real ships only. */
+  field_answers?: FieldAnswer[];
 }
 
 // player_name is the builder's legal name only with opts.realNames (owners and

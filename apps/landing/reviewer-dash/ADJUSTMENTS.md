@@ -467,3 +467,10 @@ Brief: `.ulpi/design/reviewer-evidence.md`. Owner decision, 21 Dec 2026.
 - `lib/real.ts`: `used_ai` and `ai_notes` come from the builder's AI declaration.
 - `app/actions-review.ts` `rerunShipEvidence` and `lib/platform/review-actions.ts` `rerunEvidence` (rule `mayRerunEvidence`): Hackatime for the team, the double-dip check and the pre-check (`precheckOne`) again, once every 10 minutes per ship, audited as `review.rerun`.
 - `lib/platform/fraud/evidence-flags.ts` (rules) and `evidence-flags-data.ts` (reads): copied journal text, very long coding days, journal hours above tracked time and journal time with no tracked coding. `dismissShipFlag` / `dismissEvidenceFlag` keep a reason in `EvidenceFlagDismissal` (migration `20261221090000_evidence_flag_dismissals`), audited as `review.flag_dismiss`. `FraudChecksPanel.tsx` lists them above the checks.
+
+## Per-person hours and review fields (21 Dec 2026)
+
+Brief: `.ulpi/design/reviewer-fields-deflation.md`. Owner decision, 21 Dec 2026.
+
+- Per-person deflation: on a real team ship, `ReviewForm.tsx` shows one hours box per person with entries this cycle (`personHours:<person id>`). `lib/platform/review-actions.ts` `personCaps` reads them on an approval, `team-credit.ts capAuthorMinutes` spreads a cut over that person's entries in whole minutes, the entries are saved as reviewer decisions and the audit row keeps `personMinutes`. Any cut asks for the deflation reason, on the form and on the server.
+- Review fields (an idea from Ari's custom review fields, no code): owners add tick box, text, number or choice questions on Review settings, Review fields (`app/(reviewer)/reviewer/review/fields`), optionally for some tracks only and optionally required to approve. Rules in `lib/platform/review-fields.ts`, storage in `review-fields-data.ts` (`ReviewField`, migration `20261221120000_review_fields`), every change audited as `review_field.*`. Real ships ask them on the review form; the verdict keeps the answers with their labels as `fieldAnswers`, and the Reviews tab shows them under "Review questions". Sample ships do not ask them.

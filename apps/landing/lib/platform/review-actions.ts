@@ -76,7 +76,9 @@ import { precheckOne } from "./fraud/precheck-data";
 import { evidenceFlags } from "./fraud/evidence-flags";
 import { flagInputFor } from "./fraud/evidence-flags-data";
 import { syncPerson } from "./hackatime/data";
-import { correctionPay, creditEntries, teamApprovalPay } from "./team-credit";
+import { capAuthorMinutes, correctionPay, creditEntries, teamApprovalPay } from "./team-credit";
+import { fieldsForTrack, readFieldAnswers } from "./review-fields";
+import { listReviewFields } from "./review-fields-data";
 
 const text = (value: FormDataEntryValue | null): string => (typeof value === "string" ? value : "");
 const error = (message: string, field?: string): FormState => ({ status: "error", message, field });
@@ -445,6 +447,32 @@ function creditedMinutesOf(raw: FormDataEntryValue | null, journalMinutes: numbe
   return { ok: true, value: Math.min(journalMinutes, tenths * 6) };
 }
 
+// What an entry keeps now: an untouched entry all of its minutes, a decided one what its decision keeps.
+function keptNow(entry: DeskShip["journals"][number]): number {
+  if (!entry.reviewAction) return Math.max(0, entry.minutes);
+  const decided = journalDecision({ minutes: entry.minutes }, entry.reviewAction as JournalActionKind, entry.keptMinutes ?? undefined);
+  return decided.ok ? decided.value.keptMinutes : 0;
+}
+
+// Per-person deflation on a team ship: the form's "personHours:<person id>" boxes, one per author of this cycle's entries. Each is
+// that person's hours to credit, at most what their entries keep now. The cuts become decisions on their entries (capAuthorMinutes),
+// so the split, the second pass and a later update ship all read them. Returns the new kept minutes per entry seq.
+function personCaps(formData: FormData, fresh: readonly DeskShip["journals"][number][]): { ok: true; value: Map<number, number> } | { ok: false; message: string } {
+  const entries = fresh.map((entry) => ({ seq: entry.seq, authorId: entry.authorId, keptMinutes: keptNow(entry) }));
+  const authors = new Set(entries.filter((entry) => entry.keptMinutes > 0).map((entry) => entry.authorId));
+  const out = new Map<number, number>();
+  for (const [key, raw] of formData.entries()) {
+    if (!key.startsWith("personHours:")) continue;
+    const authorId = key.slice("personHours:".length);
+    const value = text(raw).trim();
+    if (value === "" || !authors.has(authorId)) continue;
+    const hours = Number(value);
+    if (!Number.isFinite(hours) || hours < 0) return { ok: false, message: "Each person's hours must be a number of 0 or more." };
+    for (const [seq, kept] of capAuthorMinutes(entries, authorId, Math.round(hours * 10) * 6)) out.set(seq, kept);
+  }
+  return { ok: true, value: out };
+}
+
 export async function reviewVerdict(_prev: FormState, formData: FormData): Promise<FormState> {
   const { viewer, actor } = await context();
   const ship = await shipFrom(formData);
@@ -459,11 +487,17 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
   if (!plan.ok) return error(plan.message);
   const { stage, final, proposal, reroute } = plan.value;
   const reasonCode = reasonCodeOf(formData.get("reasonCode"));
-  const journals = forVerdict(ship);
   // The claim, as in Pixl's journals: the time approved before (whatever it was credited at), plus this cycle's entries, an untouched
   // entry in full and a cut one at what the reviewer kept. claimNow is the same before any cut, for the deflation-reason rule.
-  const fresh = ship.journals.filter((entry) => entry.status !== "approved");
-  const freshKept = keptTotal(forVerdict({ ...ship, journals: fresh }));
+  const caps = kind === "approve" && !reroute ? personCaps(formData, ship.journals.filter((entry) => entry.status !== "approved")) : { ok: true as const, value: new Map<number, number>() };
+  if (!caps.ok) return error(caps.message);
+  // A per-person cut is a decision on that person's entries, applied here so the totals and the split below read it.
+  const cutShip: DeskShip = caps.value.size === 0 ? ship : {
+    ...ship,
+    journals: ship.journals.map((entry) => (caps.value.has(entry.seq) ? { ...entry, reviewAction: caps.value.get(entry.seq)! >= entry.minutes ? "approve-all" : "partial", keptMinutes: caps.value.get(entry.seq)! } : entry)),
+  };
+  const fresh = cutShip.journals.filter((entry) => entry.status !== "approved");
+  const freshKept = keptTotal(forVerdict({ ...cutShip, journals: fresh }));
   const journalMinutes = ship.approvedMinutes + (freshKept.ok ? freshKept.value.kept : 0);
   const claimNow = ship.approvedMinutes + fresh.reduce((sum, entry) => sum + Math.max(0, entry.minutes), 0);
   // Pixl's "Credited hours" box: one total for the ship, at most the claim. Left at the claim (the box's default, to a tenth of an
@@ -471,9 +505,14 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
   const credited = creditedMinutesOf(formData.get("approvedHours"), journalMinutes);
   if (!credited.ok) return error(credited.message, "approvedHours");
   const keptMinutes = credited.value ?? journalMinutes;
+  const journals = forVerdict(cutShip);
   const effect = reroute ? null : verdictEffect(kind === "approve" ? { kind } : kind === "needs_changes" ? { kind, reason: note, reasonCode } : { kind, reason: note }, journals, { stage: stage === "first-pass" ? "first-pass" : "second-pass", priorApprovedMinutes: ship.approvedMinutes, creditedMinutes: keptMinutes });
   if (effect && !effect.ok) return error(effect.message);
   const auditNoteRaw = text(formData.get("auditNote")).slice(0, 4000);
+  // The owners' review questions for this ship's track. A required one must be answered to approve; the answers are kept on the
+  // verdict's audit row with each label as it reads now.
+  const answers = readFieldAnswers(fieldsForTrack(await listReviewFields(), ship.track), (name) => text(formData.get(name)), kind === "approve" && !reroute);
+  if (!answers.ok) return error(answers.message, answers.field);
   if (kind === "approve") {
     const parsed = parseAuditNote(auditNoteRaw);
     const sections: AuditSections = {
@@ -502,7 +541,9 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
     demoSeconds: cleanSeconds(text(formData.get("demoSeconds"))),
     totalSeconds: cleanSeconds(text(formData.get("totalSeconds"))),
   };
-  const base = { claimedMinutes: ship.claimedMinutes, approvedMinutes: keptMinutes, reviewer: viewer.displayName, ...evidence };
+  const personMinutes = caps.value.size === 0 ? {} : { personMinutes: Object.fromEntries([...new Set(fresh.map((entry) => entry.authorId))].map((authorId) => [authorId, fresh.filter((entry) => entry.authorId === authorId).reduce((sum, entry) => sum + keptNow(entry), 0)])) };
+  const fieldAnswers = answers.value.length === 0 ? {} : { fieldAnswers: answers.value };
+  const base = { claimedMinutes: ship.claimedMinutes, approvedMinutes: keptMinutes, reviewer: viewer.displayName, ...evidence, ...personMinutes, ...fieldAnswers };
   const guard = { id: ship.id, status: ship.status, claimedBy: actor.id, heldAt: null };
   const reviewedAs = { statusChangedAt: now, ...CLEAR_CLAIM };
 
@@ -514,13 +555,22 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
       const before = { status: ship.status };
       // Each author is paid for the minutes their own entries kept; the team's total is what one person would get for them.
       const split = kind === "approve"
-        ? teamApprovalPay({ ownerId: ship.owner.id, priorApprovedMinutes: ship.approvedMinutes, totalMinutes: keptMinutes, entries: creditEntries(ship.journals), held: await heldByPerson(tx, ship.id, people) })
+        ? teamApprovalPay({ ownerId: ship.owner.id, priorApprovedMinutes: ship.approvedMinutes, totalMinutes: keptMinutes, entries: creditEntries(cutShip.journals), held: await heldByPerson(tx, ship.id, people) })
         : { ore: 0, pays: [] };
       const ore = split.ore;
       const team = split.pays.length > 1 ? { split: Object.fromEntries(split.pays.map((pay) => [pay.personId, pay.ore])) } : {};
       // An approval waits while the builder or anyone it would pay is banned: their share is frozen with them.
       if (kind === "approve" && !reroute) {
         await refuseIfFrozen(tx, ship, [ship.owner.id, ...split.pays.filter((pay) => pay.ore > 0).map((pay) => pay.personId)], "Approve this ship once the ban is lifted.");
+      }
+      // The per-person cuts, written as decisions on those entries, guarded on the decision just read.
+      for (const entry of ship.journals) {
+        const kept = caps.value.get(entry.seq);
+        if (kept === undefined) continue;
+        must(await tx.journalEntry.updateMany({
+          where: { id: entry.id, projectId: ship.id, status: { not: "approved" }, reviewAction: entry.reviewAction, keptMinutes: entry.keptMinutes },
+          data: { reviewAction: kept >= entry.minutes ? "approve-all" : "partial", keptMinutes: kept, reviewReason: kept >= entry.minutes ? null : "Lowered for this person at the verdict." },
+        }));
       }
       if (reroute) {
         // Overturning a ban proposal with an approval: back to the second pass for the approval.

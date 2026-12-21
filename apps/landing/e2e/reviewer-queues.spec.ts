@@ -115,12 +115,12 @@ test("queue integrity labels and filtering follow the existing integrity grant",
   await expect(page.getByText("Integrity flag", { exact: true })).toHaveCount(0);
 });
 
-test("the four owner tools share a settings strip and keep their original URLs", async ({ context, page }) => {
+test("the five owner tools share a settings strip and keep their original URLs", async ({ context, page }) => {
   await actAs(context, "owner");
   await page.goto("/review/macros");
   const nav = page.getByRole("navigation", { name: "Review settings" });
-  await expect(nav.getByRole("link")).toHaveCount(4);
-  for (const [label, path] of [["Pay and perks", "pay"], ["Age exceptions", "age-exceptions"], ["Erasure", "erasure"], ["Macros", "macros"]]) {
+  await expect(nav.getByRole("link")).toHaveCount(5);
+  for (const [label, path] of [["Review fields", "fields"], ["Pay and perks", "pay"], ["Age exceptions", "age-exceptions"], ["Erasure", "erasure"], ["Macros", "macros"]]) {
     const link = nav.getByRole("link", { name: label, exact: true });
     await link.click();
     await expect(page).toHaveURL(REVIEW_BASE + "/review/" + path, navigationTimeout);

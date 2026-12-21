@@ -16,6 +16,7 @@ import { cache } from "react";
 import { deskViewer } from "@/lib/platform/review";
 import { isRealReviewId, REAL_REVIEW_ID_BASE, reviewerSamplesOn } from "./reviewerSamples";
 import { assignmentView, listDeskShips, listPersonNames, listShipAudits, type DeskShip, type ShipAudit } from "@/lib/platform/review-data";
+import { answersFromAudit } from "@/lib/platform/review-fields";
 import type { JournalRow, ProjectNoteRow, ProjectRow, ReviewAuditRow, UserRow } from "./db";
 
 export const REAL_ID_BASE = REAL_REVIEW_ID_BASE;
@@ -273,6 +274,7 @@ export const loadAudits = cache(async (): Promise<{ audits: ReviewAuditRow[]; no
       repo_seconds: Number(after.repoSeconds) || 0,
       demo_seconds: Number(after.demoSeconds) || 0,
       total_seconds: Number(after.totalSeconds) || 0,
+      field_answers: answersFromAudit(after.fieldAnswers),
       created_at: row.createdAt.toISOString(),
       player_name: ship.owner.displayName,
       project_name: ship.title,

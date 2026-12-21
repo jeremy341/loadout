@@ -86,6 +86,11 @@ mock.module("./fraud/evidence-flags-data", () => ({
   }),
 }));
 
+// The owners' review questions: none unless a test sets some.
+let reviewFields: import("./review-fields").ReviewField[] = [];
+const realFieldsData = await import("./review-fields-data");
+mock.module("./review-fields-data", () => ({ ...realFieldsData, listReviewFields: async () => reviewFields }));
+
 // Bun's module mocks are process-wide: restore them after this file so sibling tests import the real session/db modules.
 afterAll(() => mock.restore());
 
@@ -636,5 +641,64 @@ describe("dismiss an evidence flag", () => {
     viewer = makeViewer({ id: "builder" });
     expect((await A.dismissEvidenceFlag(IDLE, form({ key: "marathon-day:builder:2026-12-02", reason: REASON }))).status).toBe("error");
     expect(callsOf("evidenceFlagDismissal.create")).toHaveLength(0);
+  });
+});
+
+describe("per-person deflation on a team ship", () => {
+  const teamShip = () => {
+    const journals = [
+      { id: "j1", seq: 1, title: "", body: "Work", hours: 10, minutes: 600, status: "logged", reviewAction: null, keptMinutes: null, reviewReason: null, authorId: "builder", createdAt: ago(60_000) },
+      { id: "j2", seq: 2, title: "", body: "Work", hours: 5, minutes: 300, status: "logged", reviewAction: null, keptMinutes: null, reviewReason: null, authorId: "mate", createdAt: ago(60_000) },
+    ];
+    return makeShip({ status: "second-pass", journals, claimedMinutes: 900, facts: { status: "second-pass", collaboratorIds: ["mate"] } });
+  };
+
+  it("cuts one teammate's hours as a decision on their entries and credits the rest in full", async () => {
+    viewer = makeViewer({ access: { isOwner: true, isReviewer: true, canSecondPass: true, reviewQueues: "both" } });
+    ship = teamShip();
+    const result = await A.reviewVerdict(IDLE, form({ verdict: "approve", note: "Approved after reviewing the repo and demo.", auditNote: fullAuditNote(), "personHours:mate": "2" }));
+    expect(result.status).toBe("saved");
+    const cut = callsOf("journalEntry.updateMany").map((entry) => entry.args[0] as { where: { id: string }; data: { keptMinutes?: number; reviewAction?: string } }).find((args) => args.where.id === "j2");
+    expect(cut?.data).toMatchObject({ reviewAction: "partial", keptMinutes: 120 });
+    expect(callsOf("journalEntry.updateMany").some((entry) => (entry.args[0] as { where: { id?: string } }).where.id === "j1")).toBe(false);
+    const verdict = callsOf("auditEvent.create").map((entry) => (entry.args[0] as { data: { action: string; after: Record<string, unknown> } }).data).find((data) => data.action === "review.verdict");
+    expect(verdict?.after).toMatchObject({ approvedMinutes: 720, personMinutes: { builder: 600, mate: 120 } });
+  });
+
+  it("ignores a box for someone with no entries this cycle, and refuses a negative number", async () => {
+    viewer = makeViewer({ access: { isOwner: true, isReviewer: true, canSecondPass: true, reviewQueues: "both" } });
+    ship = teamShip();
+    expect((await A.reviewVerdict(IDLE, form({ verdict: "approve", note: "Approved after reviewing the repo and demo.", auditNote: fullAuditNote(), "personHours:mate": "-1" }))).status).toBe("error");
+    ship = teamShip();
+    const result = await A.reviewVerdict(IDLE, form({ verdict: "approve", note: "Approved after reviewing the repo and demo.", auditNote: fullAuditNote(), "personHours:stranger": "0" }));
+    expect(result.status).toBe("saved");
+    expect(callsOf("journalEntry.updateMany").filter((entry) => (entry.args[0] as { where: { id?: string } }).where.id !== undefined)).toHaveLength(0);
+  });
+});
+
+describe("review questions on a verdict", () => {
+  const ran = { id: "ran", label: "Ran it locally", help: "", kind: "checkbox" as const, options: [], required: true, tracks: [], position: 0, archived: false };
+  const wiring = { id: "wire", label: "Wiring checked", help: "", kind: "checkbox" as const, options: [], required: true, tracks: ["Hardware"], position: 1, archived: false };
+  afterAll(() => { reviewFields = []; });
+
+  it("needs a required question to approve, keeps the answers with their labels, and skips another track's", async () => {
+    reviewFields = [ran, wiring];
+    viewer = makeViewer({ access: { isOwner: true, isReviewer: true, canSecondPass: true, reviewQueues: "both" } });
+    ship = makeShip({ status: "second-pass", facts: { status: "second-pass" } });
+    const refused = await A.reviewVerdict(IDLE, form({ verdict: "approve", note: "Approved after reviewing the repo and demo.", auditNote: fullAuditNote() }));
+    expect(refused).toMatchObject({ status: "error", field: "field_ran" });
+    ship = makeShip({ status: "second-pass", facts: { status: "second-pass" } });
+    const saved = await A.reviewVerdict(IDLE, form({ verdict: "approve", note: "Approved after reviewing the repo and demo.", auditNote: fullAuditNote(), field_ran: "1" }));
+    expect(saved.status).toBe("saved");
+    const verdict = callsOf("auditEvent.create").map((entry) => (entry.args[0] as { data: { action: string; after: Record<string, unknown> } }).data).find((data) => data.action === "review.verdict");
+    expect(verdict?.after.fieldAnswers).toEqual([{ id: "ran", label: "Ran it locally", kind: "checkbox", value: "yes" }]);
+  });
+
+  it("asks nothing of a verdict that sends the ship back", async () => {
+    reviewFields = [ran];
+    viewer = makeViewer({ access: { isOwner: true, isReviewer: true, canSecondPass: true, reviewQueues: "both" } });
+    ship = makeShip({ status: "second-pass", facts: { status: "second-pass" } });
+    const result = await A.reviewVerdict(IDLE, form({ verdict: "needs_changes", note: "Please add a README that says how to run it.", reasonCode: "readme" }));
+    expect(result.status).toBe("saved");
   });
 });

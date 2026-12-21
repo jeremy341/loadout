@@ -40,6 +40,8 @@ import {
   releaseReviewHold,
 } from "@/reviewer-dash/app/actions";
 import { isRealId } from "@/reviewer-dash/lib/real";
+import { listReviewFields } from "@/lib/platform/review-fields-data";
+import { fieldsForTrack } from "@/lib/platform/review-fields";
 import { DoubleDipBanner } from "@/reviewer-dash/app/_components/DoubleDipBanner";
 import { FraudChecksPanel } from "@/reviewer-dash/app/_components/FraudChecksPanel";
 import { ReviewPipelineSteps } from "@/reviewer-dash/app/_components/ReviewPipelineSteps";
@@ -302,6 +304,16 @@ export default async function ReviewDetail({
       claimedHours: cHackatimeHours !== null && cHackatimeHours > 0 ? cHackatimeHours : cJournalHours,
     };
   });
+  // Per-person deflation on a real team ship: each person's hours on this ship's entries as the journals keep them now.
+  const keptOf = (j: (typeof journals)[number]) => Number(j.approved_hours ?? j.hours) || 0;
+  const teamPeople = [{ personId: p.user_id, name: builderNameFor(access, p.users, { fallback: p.user_id }) }, ...collaboratorHours.map((c) => ({ personId: c.userId, name: c.name }))];
+  const teamHours = isReal
+    ? teamPeople
+        .map((person) => ({ ...person, hours: round1(journals.filter((j) => !j.earlier_ship && j.user_id === person.personId).reduce((sum, j) => sum + keptOf(j), 0)) }))
+        .filter((person) => person.hours > 0)
+    : [];
+  // The owners' review questions for this ship's track (Review settings, Review fields). Answers go on a real ship's verdict only.
+  const reviewFields = isReal ? fieldsForTrack(await listReviewFields(), p.track ?? null) : [];
   // Legal name for owners/final reviewers only (builderNameFor); a first-pass
   // reviewer sees the Slack handle or display name.
   const ownerNameFor = (handle: string | null) => builderNameFor(access, p.users, { handle, fallback: p.user_id });
@@ -636,7 +648,8 @@ export default async function ReviewDetail({
               researchMode={Boolean(p.research_mode)}
               kind={p.kind === "hardware" ? "hardware" : "software"}
               ageFlag={ageFlag}
-              collaborators={collaboratorHours}
+              team={teamHours}
+              reviewFields={reviewFields}
               currentName={p.name}
               currentDescription={p.description}
               currentImageUrl={p.image_url}

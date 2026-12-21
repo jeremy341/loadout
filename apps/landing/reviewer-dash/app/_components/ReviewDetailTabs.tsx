@@ -474,7 +474,8 @@ export function ReviewDetailTabs({
               const sectionKeys = sections
                 ? (Object.keys(SECTION_LABEL) as AuditHeader[]).filter((h) => sections[h]?.trim())
                 : [];
-              const hasMore = sectionKeys.length > 0 || !!v.note?.trim();
+              const answers = v.field_answers ?? [];
+              const hasMore = sectionKeys.length > 0 || !!v.note?.trim() || answers.length > 0;
               return (
                 <li key={v.id} className="hc-list-row p-3">
                   <details className="hc-details">
@@ -497,6 +498,11 @@ export function ReviewDetailTabs({
                           {sections[h]}
                         </Section>
                       ))}
+                      {answers.length > 0 && (
+                        <Section label="Review questions">
+                          {answers.map((answer) => `${answer.label}: ${answer.value}`).join("\n")}
+                        </Section>
+                      )}
                       {!hasMore && <p className="hc-caption text-sm">No additional notes.</p>}
                     </div>
                   </details>

@@ -426,6 +426,9 @@ async function reviewReal(access: AdminAccess, projectId: number, verdict: strin
     }),
   );
   for (const key of ["repoOpened", "demoOpened", "repoSeconds", "demoSeconds", "totalSeconds"]) fd.set(key, String(formData.get(key) ?? ""));
+  // Per-person hours on a team ship (personHours:<person id>); the platform checks each one against that person's entries.
+  // The owners' review questions (field_<id>); the platform reads only the fields this ship is asked.
+  for (const [key, value] of formData.entries()) if ((key.startsWith("personHours:") || key.startsWith("field_")) && typeof value === "string") fd.set(key, value);
   await real(projectId, fd, reviewVerdict);
   redirect(nextReviewHref(await nextReviewId(nextReviewArgs(access, nameOf(access), projectId, "shipped"))));
 }

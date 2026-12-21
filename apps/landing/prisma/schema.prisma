@@ -1135,6 +1135,28 @@ model EvidenceFlagDismissal {
   @@unique([projectId, key])
 }
 
+// A question the owners add to the review form (an idea from Ari's custom review fields). Answers live on the verdict's audit
+// row, with the label as it read then, so archiving or renaming a field never changes an old review.
+model ReviewField {
+  id          String    @id @default(cuid())
+  label       String
+  help        String    @default("")
+  // checkbox, text, number or select.
+  kind        String
+  options     String[]  @default([])
+  // Required to approve. Other verdicts never need it.
+  required    Boolean   @default(false)
+  // Track names (lib/platform/progress.ts); empty asks it on every ship.
+  tracks      String[]  @default([])
+  position    Int       @default(0)
+  archivedAt  DateTime?
+  createdById String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([archivedAt, position])
+}
+
 model FraudCheck {
   id        String   @id @default(cuid())
   projectId String

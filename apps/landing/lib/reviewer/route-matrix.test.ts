@@ -153,7 +153,7 @@ describe("every route is guarded, and the matrix says what the guard says", () =
   });
 
   test("owner-only tools stay owner-only", () => {
-    const ownerOnly = ["/admins", "/reviewers", "/reviewers/[id]", "/players", "/budget", "/shop", "/review/macros", "/review/pay", "/review/erasure", "/review/age-exceptions", "/review/proposed-bans", "/review/log", "/review/audit", "/reports", "/bans", "/notify", "/stats"];
+    const ownerOnly = ["/admins", "/reviewers", "/reviewers/[id]", "/players", "/budget", "/shop", "/review/macros", "/review/fields", "/review/pay", "/review/erasure", "/review/age-exceptions", "/review/proposed-bans", "/review/log", "/review/audit", "/reports", "/bans", "/notify", "/stats"];
     for (const path of ownerOnly) expect(ROUTES.find((route) => route.path === path)?.access, path).toBe("owner");
   });
 });

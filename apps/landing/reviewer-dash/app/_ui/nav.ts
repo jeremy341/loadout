@@ -104,6 +104,7 @@ export function buildNav(access: AdminAccess): NavModel {
       glyph: "settings",
       items: pick([
         [owner, { href: "/review/macros", label: "Review macros", glyph: "docs" }],
+        [owner, { href: "/review/fields", label: "Review fields", glyph: "checkbox" }],
         [owner, { href: "/review/pay", label: "Pay and perks", glyph: "payment" }],
         [owner, { href: "/review/erasure", label: "Erasure", glyph: "delete" }],
         [owner, { href: "/review/age-exceptions", label: "Age exceptions", glyph: "important" }],
@@ -168,6 +169,7 @@ export const REVIEW_PAGES = [
   "history",
   "fraud-reviews",
   "macros",
+  "fields",
   "pay",
   "erasure",
   "age-exceptions",

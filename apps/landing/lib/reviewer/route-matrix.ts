@@ -77,6 +77,7 @@ export const ROUTES: readonly RouteEntry[] = [
     inPage: "404 for a ship outside the viewer's queue, for integrity and second-pass stages without the integrity tab, and for a queue page they may not open",
   }),
   page("/review/macros", "review/macros/page.tsx", "owner"),
+  page("/review/fields", "review/fields/page.tsx", "owner"),
   page("/review/pay", "review/pay/page.tsx", "owner"),
   page("/review/erasure", "review/erasure/page.tsx", "owner"),
   page("/review/age-exceptions", "review/age-exceptions/page.tsx", "owner"),

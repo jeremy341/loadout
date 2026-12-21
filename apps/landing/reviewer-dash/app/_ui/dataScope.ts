@@ -45,6 +45,7 @@ const SCOPES: readonly (readonly [RegExp, DataScope | null])[] = [
   [/^\/(admins|reviewers)(\/|$)/, null],
   [/^\/settings(\/|$)/, { kind: "mixed", label: "Saved and sample", text: "Feature flags are saved to the database. Display preferences are kept in memory and are gone when the server restarts." }],
   [/^\/review\/age-exceptions(\/|$)/, { ...SAVED, text: "Exception grants are saved to the database and audited." }],
+  [/^\/review\/fields(\/|$)/, { ...SAVED, text: "Review fields are saved to the database and every change is audited." }],
   [/^\/review\/(pay|macros|erasure|hardware)(\/|$)/, READ_ONLY_SAMPLE],
   [/^\/tickets(\/|$)/, { kind: "mixed", label: "Saved and sample", text: "Replies and resolutions are saved to the database. Sample tickets, shown only in development, are kept in memory." }],
   [/^\/news(\/|$)/, { ...SAVED, text: "Published notes are saved to the database." }],

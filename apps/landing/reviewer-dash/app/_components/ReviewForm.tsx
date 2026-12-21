@@ -25,7 +25,8 @@ import {
   type ChangeReason,
 } from "@/lib/platform/review";
 import { TECHNICAL_FEATURES_MIN } from "@/reviewer-dash/lib/auditNote";
-import { ActionButton, Badge, Button, ButtonLink, Callout, Checkbox, Details, Field, buttonClass, formatDateTime, Input, Textarea } from "@/reviewer-dash/app/_ui/ui";
+import { ActionButton, Badge, Button, ButtonLink, Callout, Checkbox, Details, Field, buttonClass, formatDateTime, Input, NativeSelect, Textarea } from "@/reviewer-dash/app/_ui/ui";
+import { ANSWER_MAX, FIELD_PREFIX, type ReviewField } from "@/lib/platform/review-fields";
 import { TextareaExpand } from "@/reviewer-dash/app/_ui/TextareaExpand";
 import { ReviewVerdictBar, UNDO_SECONDS } from "./ReviewVerdictBar";
 import "@/reviewer-dash/app/_ui/review-form.css";
@@ -33,10 +34,11 @@ import { actionErrorMessage, isStaleDeployError } from "@/reviewer-dash/app/_ui/
 import { round1 } from "@/reviewer-dash/lib/hours";
 import { clearReviewCheer, markReviewCheer } from "@/reviewer-dash/app/_ui/cheerFlag";
 
-export interface CollaboratorHours {
-  id: number;
+// One person on a team ship, for per-person deflation: their hours this cycle as the journals keep them now.
+export interface PersonHours {
+  personId: string;
   name: string;
-  claimedHours: number;
+  hours: number;
 }
 
 type Draft = Record<string, string | number>;
@@ -187,18 +189,54 @@ function InlineNumber({
   );
 }
 
-function CollaboratorHoursInput({ c }: { c: CollaboratorHours }) {
-  const [value, setValue] = useState(c.claimedHours);
+// Per-person deflation on a team ship (lib/platform/review-actions.ts personCaps): lowering one person's hours cuts their journal
+// entries only, so their teammates keep what they earned.
+// One of the owners' review questions. Required ones are checked before an approve only, so no input is marked required here:
+// sending a ship back never needs them.
+function ReviewFieldInput({ field, onChange }: { field: ReviewField; onChange: () => void }) {
+  const name = `${FIELD_PREFIX}${field.id}`;
+  const label = field.required ? `${field.label} (required to approve)` : field.label;
+  if (field.kind === "checkbox") {
+    return (
+      <div className="flex flex-col gap-1">
+        <Checkbox name={name} value="1" label={label} onChange={onChange} />
+        {field.help && <span className="hc-label-hint">{field.help}</span>}
+      </div>
+    );
+  }
   return (
-    <InlineNumber label={`${c.name}'s hours to credit`} hint="Decrease only">
+    <Field label={label} hint={field.help || undefined}>
+      {field.kind === "select" ? (
+        <NativeSelect name={name} defaultValue="" onChange={onChange}>
+          <option value="">Choose…</option>
+          {field.options.map((option) => <option key={option} value={option}>{option}</option>)}
+        </NativeSelect>
+      ) : field.kind === "number" ? (
+        <Input name={name} type="number" step="any" onChange={onChange} className="w-40" />
+      ) : (
+        <Textarea name={name} rows={2} maxLength={ANSWER_MAX} onChange={onChange} />
+      )}
+    </Field>
+  );
+}
+
+function PersonHoursInput({ person, onCut }: { person: PersonHours; onCut: (personId: string, cutHours: number) => void }) {
+  const [value, setValue] = useState(String(person.hours));
+  return (
+    <InlineNumber label={`${person.name}'s hours to credit`} hint={`At most ${person.hours}h, their journal time this ship`}>
       <Input
-        name={`collabHours_${c.id}`}
+        name={`personHours:${person.personId}`}
         type="number"
         step="0.1"
         min="0"
-        max={c.claimedHours}
+        max={person.hours}
         value={value}
-        onChange={(e) => setValue(Math.min(c.claimedHours, Math.max(0, Number(e.target.value) || 0)))}
+        onChange={(e) => setValue(e.target.value)}
+        onBlur={() => {
+          const kept = Math.min(person.hours, Math.max(0, Math.round((Number(value) || 0) * 10) / 10));
+          setValue(String(kept));
+          onCut(person.personId, round1(person.hours - kept));
+        }}
         className="w-28"
       />
     </InlineNumber>
@@ -306,7 +344,8 @@ export function ReviewForm({
   researchMode = false,
   kind = "software",
   ageFlag = false,
-  collaborators = [],
+  team = [],
+  reviewFields = [],
   firstPass,
   currentName,
   currentDescription,
@@ -339,7 +378,10 @@ export function ReviewForm({
   /** Hardware ships are reviewed with Lapse recordings and the bill of materials. */
   kind?: "software" | "hardware";
   ageFlag?: boolean;
-  collaborators?: CollaboratorHours[];
+  /** A real team ship's people, for per-person deflation; empty on a solo or sample ship. */
+  team?: PersonHours[];
+  /** The owners' extra questions for this ship (Review settings, Review fields). Real ships only. */
+  reviewFields?: ReviewField[];
   /** The first pass's own audit note + builder note, so the final reviewer
    * starts from what was already written instead of a blank form. */
   firstPass?: {
@@ -420,7 +462,10 @@ export function ReviewForm({
   // so a journal-only deflation would leave `deflated` false and skip the
   // required reason. Count journal-level deflation too, and show the true
   // pre-journal total in the label.
-  const needsDeflationReason = deflated || journalDeflatedHours > 0;
+  // Per-person cuts on a team ship, in hours, by person: any cut needs the deflation reason too.
+  const [teamCuts, setTeamCuts] = useState<Record<string, number>>({});
+  const teamCut = round1(Object.values(teamCuts).reduce((sum, cut) => sum + cut, 0));
+  const needsDeflationReason = deflated || journalDeflatedHours > 0 || teamCut > 0;
   const rawClaimedHours = round1(claimedHours + journalDeflatedHours);
 
   // Deflating a journal entry revalidates this page without remounting, so
@@ -739,6 +784,13 @@ export function ReviewForm({
       return fail(deflationReasonRef.current, "Say why you're lowering the hours before deciding.");
     if (verdict === "approved" && ageFlag && !ageJustificationRef.current?.value.trim())
       return fail(ageJustificationRef.current, "Age justification is required before deciding.");
+    if (verdict === "approved") {
+      for (const field of reviewFields.filter((f) => f.required)) {
+        const el = formRef.current?.querySelector<HTMLInputElement | HTMLSelectElement>(`[name="${FIELD_PREFIX}${field.id}"]`);
+        const answered = el instanceof HTMLInputElement && el.type === "checkbox" ? el.checked : Boolean(el?.value.trim());
+        if (!answered) return fail(el ?? null, field.kind === "checkbox" ? `Tick "${field.label}" to approve.` : `Answer "${field.label}" to approve.`);
+      }
+    }
     if (required) {
       if ((technicalFeaturesRef.current?.value.trim().length ?? 0) < TECHNICAL_FEATURES_MIN)
         return fail(technicalFeaturesRef.current, `Technical features needs at least ${TECHNICAL_FEATURES_MIN} characters.`);
@@ -1082,10 +1134,22 @@ export function ReviewForm({
               className="w-28"
             />
           </InlineNumber>
-          {collaborators.map((c) => (
-            <CollaboratorHoursInput key={c.id} c={c} />
-          ))}
+          {team.length > 1 && (
+            <div className="flex flex-col gap-2">
+              <p className="hc-caption text-xs">Lower one person&apos;s hours here to cut only their entries. The ship total above still caps the whole team.</p>
+              {team.map((person) => (
+                <PersonHoursInput key={person.personId} person={person} onCut={(personId, cut) => setTeamCuts((all) => ({ ...all, [personId]: cut }))} />
+              ))}
+            </div>
+          )}
         </div>
+
+        {reviewFields.length > 0 && (
+          <div className="flex flex-col gap-3 border-t border-[var(--border)] pt-4">
+            <p className="hc-eyebrow">Review questions</p>
+            {reviewFields.map((field) => <ReviewFieldInput key={field.id} field={field} onChange={() => saveDraft()} />)}
+          </div>
+        )}
 
         <div className="flex flex-col gap-4 border-t border-[var(--border)] pt-4">
           <p className="hc-eyebrow">Audit notes</p>

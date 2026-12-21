@@ -84,7 +84,7 @@ Two focus pages: a new entry and an edit. Both use a 760px column with a back co
 
 ## Sign-in
 
-`/dashboard/sign-in` is a focus page built from `SignInFrame.tsx`. The column is one paper sheet: the helmet mark and the LOADOUT wordmark, the title, one lead line, then one action. It keeps 16px page margins on phones.
+`/dashboard/sign-in` is a focus page built from `SignInFrame.tsx`. The column is one paper sheet: the L mark and the LOADOUT wordmark, the title, one lead line, then one action. It keeps 16px page margins on phones.
 
 The page shows one state at a time:
 

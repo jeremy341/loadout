@@ -37,7 +37,7 @@ const realSession = await import("./session");
 const realEligibility = await import("./eligibility-gate");
 
 mock.module("./db", () => ({ ...realDb, db: () => dbFake as never }));
-mock.module("./session", () => ({ ...realSession, requireWritableViewer: async () => viewer }));
+mock.module("./session", () => ({ ...realSession, requireWritableViewer: async () => viewer, requireSandboxViewer: async () => viewer }));
 mock.module("./eligibility-gate", () => ({ ...realEligibility, admissionRefusal: async () => null }));
 mock.module("next/cache", () => ({ revalidatePath: () => {} }));
 

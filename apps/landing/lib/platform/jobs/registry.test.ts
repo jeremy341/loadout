@@ -8,6 +8,7 @@ describe("the job registry", () => {
       "stats-snapshot",
       "queue-health",
       "session-cleanup",
+      "sponsor-cleanup",
       "rate-limit-cleanup",
       "erasure",
       "fraud-precheck",

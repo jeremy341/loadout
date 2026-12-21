@@ -22,11 +22,11 @@ Some rules are settled, while others still need a decision:
 
 | Topic | Decided | Still to finish |
 | --- | --- | --- |
-| Progress | Four lifetime tracks. LV.15 is about 178 hours of solid work in one track, and LV.20 is about 275. | Intermediate level thresholds. The Research bonus is planned; research isn't in the platform yet. |
-| Discounts | Your track level gives a permanent discount: 15% at LV.15 and 20% at LV.20. Six Requisitions per track, at levels 5, 8, 11, 15, 18 and 20, each add 10% on one eligible prize. Eligible prizes start at 400 Ore. Combined savings cap at 30% with a Field Requisition; 40% needs a General Requisition, which isn't issued yet. | Intermediate discounts and Custom Order tiers. |
-| Building | Any number of real projects. A repeat ship needs at least five new approved hours. | Account, tracking and submission integrations. |
-| Prizes | A working catalog with provisional Ore prices. | Final catalog, stock, delivery and tax terms. |
-| Eras | A planned 10% Ore bonus for projects marked as Era projects. The marking isn't built yet. | Themes, targets, point values and which projects count toward Era Points. |
+| Progress | Four lifetime [tracks](/docs/tracks). | Intermediate level thresholds and Research bonus. |
+| Discounts | Level discounts and [Field Requisitions](/docs/requisitions). | Intermediate discounts and Custom Order tiers. |
+| Building | Build multiple projects; repeat ships need five new approved hours. | Account, tracking and submission integrations. |
+| Prizes | A catalog with provisional Ore prices. | Final catalog, stock, delivery and tax terms. |
+| Eras | An Ore bonus is planned. | Themes, targets and eligible projects. |
 | Launch | The online program is being developed. | Acceptance, funding and dates. |
 
 The working prices and milestones may be tuned before launch. They're useful for understanding the program, but listing an item doesn't reserve stock for you.

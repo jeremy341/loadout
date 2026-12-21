@@ -29,7 +29,7 @@ PALETTE = np.array([(0x0E, 0x12, 0x15), (0x22, 0x2A, 0x30), (0xFD, 0xCF, 0x03), 
 INK = 0
 INK_SHARE = 0.4
 
-# runtime name: (source name, box the drawing fills in the 32 px cell as x0, y0, x1, y1)
+# runtime name: (source name, box the drawing fills in the cell as x0, y0, x1, y1, and the sprite size if it is not 32)
 BOX = {
     "arrow-right": ("arrow-right", (5, 7, 29, 26)),
     "cap": ("graduation-cap", (3, 5, 29, 26)),
@@ -47,13 +47,13 @@ BOX = {
     "hoodie": ("hoodie", (3, 4, 29, 28)),
     "layers": ("layers", (4, 2, 29, 27)),
     "list": ("list", (4, 6, 28, 26)),
-    "people": ("worker-team", (3, 6, 29, 26)),
+    "people": ("worker-team", (6, 12, 58, 52), 64),  # three workers need more than 32 px: a 64 by 64 sprite
     "ticket": ("ticket", (3, 8, 29, 24)),
     "xp-star": ("xp-star", (2, 3, 30, 29)),
 }
 
 
-def build(source_name, box):
+def build(source_name, box, size=32):
     source = np.array(Image.open(os.path.join(SOURCES, f"{source_name}-source.png")).convert("RGBA"))
     solid = source[..., 3] >= 128
     ys, xs = np.where(solid)
@@ -64,7 +64,7 @@ def build(source_name, box):
     nearest = ((rgb - PALETTE[None, :, :]) ** 2).sum(-1).argmin(1).reshape(height, width)
     x0, y0, x1, y1 = box
     cols, rows = x1 - x0, y1 - y0
-    out = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
+    out = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     for cy in range(rows):
         for cx in range(cols):
             ya, yb = cy * height // rows, (cy + 1) * height // rows
@@ -81,8 +81,8 @@ def build(source_name, box):
 def main():
     target = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_OUT
     os.makedirs(target, exist_ok=True)
-    for name, (source_name, box) in BOX.items():
-        build(source_name, box).save(os.path.join(target, f"{name}.png"))
+    for name, (source_name, box, *size) in BOX.items():
+        build(source_name, box, *size).save(os.path.join(target, f"{name}.png"))
     print(f"wrote {len(BOX)} sprites to {target}")
 
 

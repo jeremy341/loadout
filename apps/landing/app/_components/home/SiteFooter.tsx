@@ -4,10 +4,8 @@ import { AccessibilityLink } from "../Accessibility";
 import { FooterWordmark } from "./FooterWordmark";
 import { Logo } from "./Logo";
 
-// Footer laid out like main's SiteFooter: full-width footer, intro, a three-column link
-// grid, then a bottom bar. The redesign's hexagon mark, drawing sheet and stamp are kept
-// inside the footer, placed in the empty top-right corner so the footer's height is unchanged.
-// Sizes and spacing live in home.css.
+// Footer (.ulpi/design/homepage-redesign.md): a short note from the lead organiser, the draft status said once, and link
+// columns that point at the Docs for everything that left the homepage. Sizes and spacing live in home-zine.css.
 export function SiteFooter({ anchorBase = "" }: { anchorBase?: string }) {
   return (
     <footer className="ft" id="community">
@@ -16,35 +14,45 @@ export function SiteFooter({ anchorBase = "" }: { anchorBase?: string }) {
           <a className="ft-brand" href={`${anchorBase}#top`}>
             <Logo />
           </a>
-          <p>
-            A technical builder program shaped by Hack Club’s You Ship, We Ship model.
-          </p>
+          <figure className="ft-note">
+            <blockquote>
+              <p>
+                I kept wishing for a YSWS you could get invested in, not one where you submit a project and wait for a reward.
+                In LOADOUT every build makes the next one easier, because your track levels up and its gear gets cheaper.
+              </p>
+            </blockquote>
+            <figcaption>
+              <Link href="/docs/team#jerry">Jerry</Link>, with <Link href="/docs/team#fazin">Fazin</Link>,{" "}
+              <Link href="/docs/team#netic">Netic</Link> and <Link href="/docs/team#kernel">Kernel</Link>
+            </figcaption>
+          </figure>
+          <p className="ft-status">LOADOUT is a proposal for a Hack Club You Ship, We Ship program. Hack Club has not accepted it yet.</p>
         </div>
         <div className="ft-links">
           <div className="ft-column">
             <h3>LOADOUT</h3>
             <a href={`${anchorBase}#tracks`}>Tracks</a>
             <a href={`${anchorBase}#process`}>How it works</a>
+            <a href={`${anchorBase}#loop`}>Levels</a>
             <a href={`${anchorBase}#shop`}>Prizes</a>
-            <a href={`${anchorBase}#progression`}>Levels &amp; rewards</a>
-            <a href={`${anchorBase}#faq`}>FAQ</a>
+            <a href={`${anchorBase}#faq`}>Questions</a>
           </div>
           <div className="ft-column">
             <h3>Community</h3>
-            <a href={`${anchorBase}#eras`}>Community Eras</a>
             <Link href="/docs/team">Who’s behind LOADOUT?</Link>
             {siteConfig.communityUrl && <a href={siteConfig.communityUrl}>Join #loadout</a>}
             <a href={LOADOUT_HELP_URL}>#loadout-help</a>
           </div>
           <div className="ft-column">
-            <h3>Resources</h3>
+            <h3>Docs</h3>
             <Link href="/docs">LOADOUT docs</Link>
             <Link href="/docs/projects">Project fit</Link>
-            <a href={`${anchorBase}#research`}>Research Mode</a>
-            <a href={`${anchorBase}#requisitions`}>Field Requisitions</a>
+            <Link href="/docs/pricing">Levels and prices</Link>
+            <Link href="/docs/toolbelt">Toolbelt</Link>
+            <Link href="/docs/eras">Community Eras</Link>
+            <Link href="/docs/research">Research Mode</Link>
             <Link href="/docs/custom-orders">Custom Orders</Link>
             <a href="https://hackclub.com/conduct/">Code of Conduct</a>
-            <a href="https://hackclub.com/philosophy/">Hack Club philosophy</a>
           </div>
         </div>
         <dl className="ft-sheet">
@@ -76,10 +84,6 @@ export function SiteFooter({ anchorBase = "" }: { anchorBase?: string }) {
         </div>
       </div>
       <div className="ft-bottom">
-        <span>
-          Landing-page base adapted from{" "}
-          <a href="https://github.com/hackclub/pixl" target="_blank" rel="noreferrer">Pixl</a> under the MIT License.
-        </span>
         <span>
           Have an idea for the program?{" "}
           <a href={siteConfig.githubUrl}>Open an issue on GitHub</a>.

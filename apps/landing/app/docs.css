@@ -1,5 +1,5 @@
 /* LOADOUT docs: a boxed sidebar of collapsible groups and square controls, beside an article laid out on the platform's cut paper
-   (one wavy sheet per H2 section) over an engineering-paper page. Pixelify Sans headings and IBM Plex Mono text at 16px, the platform's
+   (one wavy sheet per guide) over an engineering-paper page. Pixelify Sans headings and IBM Plex Mono text at 16px, the platform's
    own faces (the same as the dashboard). The colours are LOADOUT's own (warm charcoal or beige, set by the same #theme switch as the homepage). */
 .docs {
   --bg: #222627; --fg: #E9EBE7; --mut: #A7AEAB; --ac: #5E9EF4; --acf: #16191A; --hl: #6FC2BB;
@@ -88,8 +88,24 @@ html[data-hide-grid="true"] .docs::before { --pf-page-line: transparent; }
 .docs-main { scroll-behavior: smooth; }
 
 /* Sidebar */
-.docs-nav { padding: 22px 12px 32px; background: var(--panel); border-right: 4px solid var(--stroke); }
-.docs-nav-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 6px 18px 8px; }
+/* The sidebar is one tall sheet of cut paper, the dashboard's sidebar sheet. The sheet is its own layer (.docs-paper) so the directory
+   can scroll over it while the edge and shadow stay put. Phones use the drawer below instead. */
+.docs-paper { grid-area: 1 / 1; position: relative; z-index: 0; margin: 12px 2px 12px 12px; pointer-events: none; filter: var(--pf-paper-shadow); }
+.docs-paper::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--pf-paper);
+  mask:
+    var(--pf-paper-top) calc(var(--pf-paper-phase, 0px) + var(--z-edge, 0px)) top / 216px 4px repeat-x,
+    var(--pf-paper-bottom) calc(var(--pf-paper-phase, 0px) + var(--z-edge, 0px)) bottom / 216px 4px repeat-x,
+    var(--pf-paper-left) left calc(var(--pf-paper-phase, 0px) + var(--z-edge, 0px)) / 4px 216px repeat-y,
+    var(--pf-paper-right) right calc(var(--pf-paper-phase, 0px) + var(--z-edge, 0px)) / 4px 216px repeat-y,
+    linear-gradient(black, black) center / calc(100% - 6px) calc(100% - 6px) no-repeat;
+  clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
+}
+.docs-nav { grid-area: 1 / 1; position: relative; z-index: 1; margin: 12px 2px 12px 12px; padding: 22px 16px 28px; background: transparent; }
+.docs-nav-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 14px; padding: 2px 4px 16px; border-bottom: 2px dashed var(--pf-field-bd); }
 .docs-nav-actions { display: flex; align-items: center; gap: 8px; }
 .docs-guides-head, .docs-scrim { display: none; }
 /* One-bit icons from the local pack, drawn at 32px (exactly 2x their 16px grid) and filled with the text colour. */
@@ -139,14 +155,14 @@ html[data-hide-grid="true"] .docs::before { --pf-page-line: transparent; }
 .docs-group { margin-top: 4px; }
 .docs-group summary {
   display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 9px 10px;
-  font-weight: 600; font-size: 14px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--ink);
+  font-family: var(--font-pixel), monospace; font-weight: 600; font-size: 14px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--pf-paper-title);
   list-style: none; cursor: pointer; transition: color .13s, background .13s;
 }
 .docs-group summary::-webkit-details-marker { display: none; }
 .docs-group summary > span:first-child { flex: 1; }
 .docs-group summary::after { content: "\25BC"; font-size: 10px; opacity: .7; transition: transform .18s; }
 .docs-group:not([open]) summary::after { transform: rotate(-90deg); }
-.docs-group summary:hover { color: var(--ink); background: var(--panel-2); }
+.docs-group summary:hover { color: var(--pf-paper-title); background: var(--pf-paper-sunk); }
 .docs-group-count { font-size: 11px; color: var(--dim); }
 .docs-group-items { display: flex; flex-direction: column; gap: 2px; padding-bottom: 6px; }
 .docs-nav .section-link {
@@ -155,28 +171,42 @@ html[data-hide-grid="true"] .docs::before { --pf-page-line: transparent; }
   border: 2px solid transparent;
   transition: color .13s, background .13s, border-color .13s, transform .12s;
 }
-.docs-nav .section-link:hover { color: var(--bg); background: var(--ink); border-color: var(--stroke); transform: translateX(3px); }
+.docs-nav .section-link:hover { color: var(--ink); background: var(--pf-paper-sunk); border-color: var(--pf-field-bd); transform: translateX(3px); }
 /* The current guide: the dashboard's current-link style (heavier weight and a left rule), not a filled slab. */
-.docs-nav .section-link.active { color: var(--ink); font-weight: 600; background: transparent; border-color: transparent; border-left-color: var(--hl); }
-.docs-nav .section-link.active:hover { color: var(--ink); background: var(--panel-2); border-color: transparent; border-left-color: var(--hl); }
-.docs-nav-note { margin: 14px 0 0; padding: 12px 8px 0; color: var(--dim); font-size: 12px; line-height: 1.6; border-top: 2px solid var(--stroke); }
+.docs-nav .section-link.active { color: var(--ink); font-weight: 600; background: var(--pf-paper-sunk); border-color: transparent; border-left: 4px solid var(--hl); padding-left: 17px; }
+.docs-nav .section-link.active:hover { color: var(--ink); background: var(--pf-paper-sunk); border-color: transparent; border-left-color: var(--hl); }
+.docs-nav-note { margin: 14px 0 0; padding: 12px 8px 0; color: var(--dim); font-size: 12px; line-height: 1.6; border-top: 2px dashed var(--pf-field-bd); }
 .docs-navigation { display: block; }
 
 /* Search: a quiet boxed field with the word Search inside it. Results show the page, the matching section and a short excerpt. */
 .docs-search { position: relative; margin: 0 6px 16px; }
-.docs-search-box { display: flex; align-items: stretch; background: var(--bg); border: 1px solid var(--pf-field-bd); }
+.docs-search-box { display: flex; align-items: stretch; background: var(--pf-paper-sunk); border: 2px solid var(--pf-field-bd); transition: border-color .13s; }
+.docs-search-box:hover { border-color: var(--dim); }
 /* The field has no edge of its own, so the box draws its focus ring. */
-.docs-search-box:focus-within { outline: 2px solid var(--pf-focus, var(--ink)); outline-offset: 2px; }
-.docs-search .docs-search-box input { flex: 1; width: 100%; min-width: 0; min-height: 44px; padding: 8px 4px 8px 12px; font: inherit; font-size: 16px; color: var(--ink); background: transparent; border: 0; border-radius: 0; outline: 0; }
+.docs-search-box:focus-within { border-color: var(--ink); outline: 2px solid var(--pf-focus, var(--ink)); outline-offset: 2px; }
+.docs-search .docs-search-box input { flex: 1; width: 100%; min-width: 0; min-height: 40px; padding: 8px 4px; font: inherit; font-size: 16px; color: var(--ink); background: transparent; border: 0; border-radius: 0; outline: 0; }
 .docs-search input::placeholder { color: var(--dim); opacity: 1; }
-.docs-search-label { display: flex; align-items: center; flex: none; padding: 0 12px 0 8px; font-family: var(--font-pixel), monospace; font-size: 14px; font-weight: 600; color: var(--dim); cursor: text; }
+/* The browser draws its own blue cross in a search field; the box has its own clear button. */
+.docs-search input[type="search"]::-webkit-search-cancel-button, .docs-search input[type="search"]::-webkit-search-decoration { display: none; -webkit-appearance: none; }
+.docs-search-icon { display: flex; align-items: center; flex: none; padding: 0 2px 0 10px; color: var(--dim); cursor: text; }
+.docs-search-box:focus-within .docs-search-icon { color: var(--ink); }
+.docs-search-key { display: flex; align-items: center; flex: none; align-self: center; margin-right: 8px; padding: 1px 7px 2px; font-family: var(--font-pixel-base), monospace; font-size: 13px; font-weight: 600; line-height: 1.2; color: var(--dim); background: var(--pf-paper); border: 1px solid var(--pf-field-bd); }
+.docs-search-box:focus-within .docs-search-key { display: none; }
+.docs-search-clear { display: flex; align-items: center; justify-content: center; flex: none; width: 40px; min-height: 40px; padding: 0; color: var(--dim); background: transparent; border: 0; cursor: pointer; }
+.docs-search-icon svg { display: block; width: 20px; height: 20px; }
+.docs-search-clear svg { display: block; width: 16px; height: 16px; flex: none; }
+.docs-search-clear:hover { color: var(--ink); background: var(--panel-2); }
+.docs-search-clear:focus-visible { outline: 2px solid var(--pf-focus, var(--ink)); outline-offset: -4px; }
+/* A key hint means nothing on a phone. */
+@media (hover: none), (pointer: coarse) { .docs-search-key { display: none; } .docs-search-clear { width: 44px; min-height: 44px; } .docs-search .docs-search-box input { min-height: 44px; } }
+@media (forced-colors: active) { .docs-search-box { border-color: CanvasText; } .docs-search-key { border-color: CanvasText; color: CanvasText; } }
 .docs-search-feedback { margin: 6px 0 0; font-size: 12px; line-height: 1.45; color: var(--dim); }
 /* The idle hint ("Search public guides by topic or heading.") is for screen readers only: the field's label says what it is for, and the
    status line still shows loading, results and errors. The text stays in the DOM, so the field keeps its description. */
 .docs-search-idle { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .docs-search-retry { min-height: 44px; margin-top: 8px; padding: 7px 12px; font-family: var(--font-pixel), monospace; font-size: 14px; font-weight: 600; color: var(--ink); background: transparent; border: 1px solid var(--pf-field-bd); cursor: pointer; }
 .docs-search-retry:hover { background: var(--panel-2); }
-.docs-search-results { position: absolute; top: 100%; left: 0; right: 0; z-index: 5; max-height: 52dvh; overflow: auto; margin: 6px 0 0; padding: 4px; list-style: none; background: var(--panel); border: 2px solid var(--stroke); box-shadow: var(--drop); }
+.docs-search-results { position: absolute; top: 100%; left: 0; right: 0; z-index: 5; max-height: 52dvh; overflow: auto; margin: 6px 0 0; padding: 4px; list-style: none; background: var(--pf-paper); border: 2px solid var(--stroke); box-shadow: var(--drop); }
 .docs-search-results li + li { border-top: 1px solid var(--pf-field-bd); }
 .docs-search-results a { display: block; min-height: 44px; padding: 8px; color: var(--ink); font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; text-decoration: none; border: 2px solid transparent; }
 .docs-search-results a:hover, .docs-search-results a:focus-visible { color: var(--acf); background: var(--ac); border-color: var(--stroke); }
@@ -201,13 +231,16 @@ html[data-hide-grid="true"] .docs::before { --pf-page-line: transparent; }
 .docs-main { padding: 46px 60px 100px; }
 /* The reading column sits in the middle of its space (owner, 3 Dec 2026). The text inside stays left aligned. */
 .doc { --doc-code-bg: #16161E; --doc-code-fg: #F5EED2; max-width: 760px; margin-inline: auto; overflow-wrap: break-word; }
+/* On a wide screen the sheet gets more room, so the reading column does not feel tight (owner, 20 Dec 2026). */
+@media (min-width: 1600px) { .doc { max-width: 920px; } }
 .eyebrow { display: inline-block; margin-bottom: 14px; padding: 3px 9px; font-family: var(--font-pixel), monospace; font-weight: 600; font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: var(--acf); background: var(--ac); border: 2px solid var(--stroke); }
 .doc h1 { margin: 0; font-family: var(--font-pixel), monospace; font-weight: 700; font-size: 46px; line-height: 1.1; letter-spacing: .2px; color: var(--ink); }
 .doc .lead { margin: 22px 0 36px; font-size: 19px; line-height: 1.6; color: var(--ink); }
 .docs-status { display: inline-block; margin-top: 4px; padding: 3px 9px; font-size: 12px; font-weight: 600; color: var(--ink); border: 2px solid var(--stroke); }
-/* One sheet of cut paper per H2 section. The edge is drawn on a decorative layer, so text, links and focus rings stay whole. */
-.doc-sheet { position: relative; isolation: isolate; min-width: 0; margin: 0 0 24px; padding: 28px 32px 32px; filter: var(--pf-paper-shadow); }
-.doc-sheet::before {
+/* One sheet of cut paper holds the whole guide: title, introduction and every section. The edge is drawn on a decorative layer, so text,
+   links and focus rings stay whole. The H2 sections inside it are separated by a dashed rule, not by boxes of their own (owner, 20 Dec 2026). */
+.doc-page { position: relative; isolation: isolate; min-width: 0; margin: 0 0 24px; padding: 40px 44px 44px; filter: var(--pf-paper-shadow); }
+.doc-page::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -215,18 +248,19 @@ html[data-hide-grid="true"] .docs::before { --pf-page-line: transparent; }
   pointer-events: none;
   background: var(--pf-paper);
   mask:
-    var(--pf-paper-top) var(--pf-paper-phase, 0px) top / 216px 4px repeat-x,
-    var(--pf-paper-bottom) var(--pf-paper-phase, 0px) bottom / 216px 4px repeat-x,
-    var(--pf-paper-left) left var(--pf-paper-phase, 0px) / 4px 216px repeat-y,
-    var(--pf-paper-right) right var(--pf-paper-phase, 0px) / 4px 216px repeat-y,
+    var(--pf-paper-top) calc(var(--pf-paper-phase, 0px) + var(--z-edge, 0px)) top / 216px 4px repeat-x,
+    var(--pf-paper-bottom) calc(var(--pf-paper-phase, 0px) + var(--z-edge, 0px)) bottom / 216px 4px repeat-x,
+    var(--pf-paper-left) left calc(var(--pf-paper-phase, 0px) + var(--z-edge, 0px)) / 4px 216px repeat-y,
+    var(--pf-paper-right) right calc(var(--pf-paper-phase, 0px) + var(--z-edge, 0px)) / 4px 216px repeat-y,
     linear-gradient(black, black) center / calc(100% - 6px) calc(100% - 6px) no-repeat;
   /* The edge strips overlap at the corners and leave small square tips; trim them. */
   clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
 }
-.doc-sheet:nth-of-type(even) { --pf-paper-phase: 61px; }
+.doc-page > :first-child { margin-top: 0; }
+.doc-sheet { min-width: 0; margin: 36px 0 0; padding: 32px 0 0; border-top: 2px dashed var(--pf-field-bd); }
 .doc-sheet > :first-child { margin-top: 0; }
 .doc-sheet > :last-child { margin-bottom: 0; }
-/* The margin above the heading is the sheet's padding plus the scroll offset, so an anchor shows the sheet's top edge. */
+/* An anchor scrolls to the rule above its section (DocsToc), or to the heading when the section has no rule. */
 .doc-content h2 { margin: 0 0 16px; font-family: var(--font-pixel), monospace; font-weight: 600; font-size: 30px; line-height: 1.2; letter-spacing: .2px; color: var(--pf-paper-title); scroll-margin-top: 48px; }
 .doc-content h3 { margin: 30px 0 8px; font-family: var(--font-pixel), monospace; font-weight: 600; font-size: 14px; line-height: 1.3; letter-spacing: 1px; text-transform: uppercase; color: var(--dim); scroll-margin-top: 24px; }
 .doc-content p { margin: 20px 0; font-size: 16px; line-height: 1.75; color: var(--dim); }
@@ -279,8 +313,9 @@ html[data-hide-grid="true"] .docs::before { --pf-page-line: transparent; }
    desktop sidebar's markup in a drawer from the left, hidden until the button opens it. */
 @media (max-width: 820px) {
   .docs { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
-  .docs-nav { height: auto; padding: 10px 12px; border-right: 0; border-bottom: 4px solid var(--stroke); overflow: visible; }
-  .docs-nav-head { padding: 0; }
+  .docs-paper { display: none; }
+  .docs-nav { grid-area: auto; z-index: auto; height: auto; margin: 0; padding: 10px 12px; background: var(--panel); border-right: 0; border-bottom: 4px solid var(--stroke); overflow: visible; }
+  .docs-nav-head { margin: 0; padding: 0; border-bottom: 0; }
   .docs-guides-toggle { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; min-height: 44px; margin: 0; padding: 0; color: var(--ink); background: var(--panel-2); }
   .docs-guides-toggle[aria-expanded="true"] { color: var(--acf); background: var(--ac); }
   .docs-guides { display: block; position: fixed; top: 0; bottom: 0; left: 0; z-index: 30; width: min(340px, 88vw); height: auto; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 0 12px 28px; background: var(--panel); border-right: 4px solid var(--stroke); box-shadow: var(--drop-lg); transform: translateX(-104%); visibility: hidden; transition: transform .22s cubic-bezier(.32, .72, 0, 1), visibility 0s linear .22s; }
@@ -309,7 +344,8 @@ html[data-hide-grid="true"] .docs::before { --pf-page-line: transparent; }
 @media (max-width: 560px) {
   .doc h1 { font-size: 38px; }
   .docs-main { padding-inline: 16px; }
-  .doc-sheet { margin-bottom: 20px; padding: 20px 16px 24px; }
+  .doc-page { margin-bottom: 20px; padding: 24px 16px 28px; }
+  .doc-sheet { margin-top: 28px; padding-top: 24px; }
   .doc-content h2 { font-size: 26px; }
   .doc .lead { font-size: 17px; }
   /* Tables become one labelled block per row, so no word is broken inside a narrow cell. The roles are set by the renderer. */
@@ -363,10 +399,19 @@ html[data-hide-grid="true"] .docs::before { --pf-page-line: transparent; }
 /* Colour-vision and stronger-contrast choices: sheet headings follow the ink. */
 html:is([data-color-vision="protanopia"], [data-color-vision="deuteranopia"], [data-color-vision="tritanopia"], [data-color-vision="achromatopsia"], [data-strong-contrast="true"], [data-system-contrast="true"]) .docs .doc-content h2 { color: var(--ink); }
 /* Forced colours and stronger contrast drop the cut edge and the page layer for a plain outline. */
-html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .doc-sheet { filter: none; background: var(--pf-paper); border: 1px solid currentColor; }
-html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .doc-sheet::before,
+html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .doc-page { filter: none; background: var(--pf-paper); border: 1px solid currentColor; }
+html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .doc-page::before,
 html:is([data-strong-contrast="true"], [data-system-contrast="true"]) :is(.docs, .pf:has(.docs-embedded))::before { content: none; }
 @media (forced-colors: active), (prefers-contrast: more), print {
-  .doc-sheet { filter: none; background: var(--pf-paper); border: 1px solid currentColor; }
-  .doc-sheet::before, :is(.docs, .pf:has(.docs-embedded))::before { content: none; }
+  .doc-page { filter: none; background: var(--pf-paper); border: 1px solid currentColor; }
+  .doc-sheet { border-top-color: currentColor; }
+  .doc-page::before, :is(.docs, .pf:has(.docs-embedded))::before { content: none; }
+}
+
+/* The edges of a sheet shift once when the pointer arrives, as on the homepage. The step values are the homepage's. */
+@property --z-edge { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@keyframes z-edge-boil { 0% { --z-edge: 0px; } 25% { --z-edge: 61px; } 50% { --z-edge: 134px; } 75% { --z-edge: 27px; } 100% { --z-edge: 0px; } }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) and (prefers-contrast: no-preference) and (forced-colors: none) {
+  html:not([data-motion-paused="true"], [data-strong-contrast="true"], [data-system-contrast="true"]) .docs .doc-page:hover::before,
+  html:not([data-motion-paused="true"], [data-strong-contrast="true"], [data-system-contrast="true"]) .docs:has(.docs-nav:hover) .docs-paper::before { animation: z-edge-boil .56s steps(1, end) 1; }
 }

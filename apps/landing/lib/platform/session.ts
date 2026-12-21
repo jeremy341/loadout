@@ -15,6 +15,7 @@ import {
 } from "@/lib/reviewer/access";
 import { getPublicSuffix } from "tldts";
 import { isReviewHost } from "@/lib/reviewer/host";
+import { isSponsorViewer } from "./sponsor-login";
 
 export const SESSION_COOKIE = "loadout_session";
 export const SESSION_DAYS = 30;
@@ -33,7 +34,10 @@ export type Viewer = {
   impersonation?: { id: string; actorId: string; actorName: string };
 };
 
-export function canWriteAsViewer(viewer: Pick<Viewer, "impersonation">, env: NodeJS.ProcessEnv = process.env): boolean {
+// A sponsor guest never passes this check, and no setting lifts that: the writes a guest may make use requireSandboxViewer instead. A
+// staff impersonation is read-only unless LOADOUT_IMPERSONATION_WRITES is on.
+export function canWriteAsViewer(viewer: Pick<Viewer, "impersonation"> & { roles?: readonly string[] }, env: NodeJS.ProcessEnv = process.env): boolean {
+  if (isSponsorViewer(viewer)) return false;
   return !viewer.impersonation || env.LOADOUT_IMPERSONATION_WRITES === "1";
 }
 
@@ -67,9 +71,9 @@ export function sessionCookieOptions(expires: Date, env: NodeJS.ProcessEnv = pro
 
 // Creates a session for a person and returns the raw token for the cookie. Only its hash is stored. shipTo is the sealed Hack Club
 // Auth address (lib/platform/ship-to.ts), held only as long as the session.
-export async function createSession(personId: string, now = new Date(), shipTo: string | null = null): Promise<{ token: string; expires: Date }> {
+export async function createSession(personId: string, now = new Date(), shipTo: string | null = null, lifetimeMs?: number): Promise<{ token: string; expires: Date }> {
   const token = newToken();
-  const expires = sessionExpiry(now);
+  const expires = lifetimeMs === undefined ? sessionExpiry(now) : new Date(now.getTime() + lifetimeMs);
   await db().session.create({
     data: { personId, tokenHash: hashToken(token), expiresAt: expires, ...(shipTo ? { shipTo } : {}) },
   });
@@ -251,6 +255,16 @@ export async function readViewer(now = new Date()): Promise<Viewer | null> {
 export async function requireViewer(): Promise<Viewer> {
   const viewer = await readViewer();
   if (!viewer) notFound();
+  return viewer;
+}
+
+// For the few writes a sponsor guest may make (own projects and journal, bookmarks, own profile, a shop save, an idea post): everything the
+// guest writes is deleted with its account after 20 minutes. Any write that reaches other people, real orders, Ore, review or an outside
+// service keeps requireWritableViewer, which refuses a guest.
+export async function requireSandboxViewer(): Promise<Viewer> {
+  const viewer = await requireViewer();
+  if (isSponsorViewer(viewer)) return viewer;
+  if (!canWriteAsViewer(viewer)) notFound();
   return viewer;
 }
 

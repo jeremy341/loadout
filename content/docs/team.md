@@ -18,11 +18,11 @@ Fazin researches how LOADOUT should work and helps organize the program.
 
 ## Netic, developer and co-organizer {#netic}
 
-Seen the mole on the homepage? That's Orry, who also has a job in Slack. Netic develops the bot that lets Orry answer program questions using these Docs and pass difficult questions to human helpers. [owner: confirm] that Netic is the current maintainer. You can see the work in the bot's [public repository](https://github.com/NeticYTOF/orry), under Netic's NeticYTOF account.
+Seen the mole on the homepage? That's Orry, who also has a job in Slack. Netic develops the bot that lets Orry answer program questions using these Docs and pass difficult questions to human helpers. You can see the work in the bot's [public repository](https://github.com/NeticYTOF/orry), under Netic's NeticYTOF account.
 
 ## Kernel, co-organizer and community lead {#kernel}
 
-Kernel is a co-organizer and is responsible for the community. They look after the Slack community and develop Goose Lee, the duck you'll meet there. [owner: confirm] that Kernel is the current maintainer of Goose Lee. Alongside the bot, they work on community ideas and events so people have places to share what they're making and get to know the other builders.
+Kernel is a co-organizer and is responsible for the community. They look after the Slack community and develop Goose Lee, the duck you'll meet there. Alongside the bot, they work on community ideas and events so people have places to share what they're making and get to know the other builders.
 
 ## Hack Club {#hack-club}
 

@@ -1,112 +1,60 @@
-import { RSVP_ENABLED, RSVP_URL } from "./rsvp-url";
+import { shopItemById, type ShopItem } from "@/lib/platform/shop";
+import { heroCopy } from "../../site-content";
 import { ART } from "./art";
 import { AsciiField } from "./AsciiField";
-import { HoverScramble } from "./HoverScramble";
-import Link from "next/link";
-import { MagneticCorners } from "./MagneticCorners";
+import { DocsButton } from "./DocsButton";
+import { HeroOrbit, type Gear } from "./HeroOrbit";
+import { HeroTerminal } from "./HeroTerminal";
+import { ScrambleHeadline } from "./ScrambleHeadline";
+import { RSVP_ENABLED, RSVP_URL } from "./rsvp-url";
 
-// Hero laid out like main's LoadoutHero: badge row, framed headline and copy,
-// action row, facts and a cue that starts the descent past the depth markers. The redesign's stamp and depth labels are kept
-// (its ASCII drawings are switched off for now). Sizes and spacing live in home.css, not inline.
+// The hero (.ulpi/design/homepage-redesign.md): one line, what it means, two buttons and the gear itself, laid out like
+// Throttle's hero with LOADOUT's own words. The photos are planned prizes (Pixl, MIT, docs/source-audit/ATTRIBUTION.md),
+// cut out like zine stickers so the first screen shows what you build toward. Owner, 19 Dec 2026: the left side is
+// only the headline, its blue line and the buttons; the draft status is said in the FAQ and the footer.
+// Owner, 20 Dec 2026: the right side is a ball of six prizes turning along a spiral (HeroOrbit.tsx). Names and Ore prices come
+// from the shop catalog; the photos are the same cut-outs the Prizes carousel uses.
+const GEAR_SOURCES = [
+  { id: "raspberry-pi-5", photo: "rpi", width: 800, height: 592 },
+  { id: "bambu-a1-mini", photo: "a1-mini", width: 666, height: 800 },
+  { id: "framework-16", photo: "framework-16", width: 548, height: 560 },
+  { id: "esp32-starter-kit", photo: "esp32", width: 500, height: 484 },
+  { id: "soldering-iron-kit", photo: "soldering-iron", width: 508, height: 525 },
+  { id: "domain", photo: "domain-grant", width: 800, height: 800 },
+] as const;
+const GEAR: Gear[] = GEAR_SOURCES.map(({ id, photo, width, height }) => {
+  const { name, baseOre } = shopItemById(id) as ShopItem;
+  return { photo, width, height, label: name, ore: baseOre.toLocaleString("en-US") };
+});
+
+// The terminal line types the worked example from How it works. The Ore price comes from the shop catalog, and the hours are
+// the price at 10 Ore an hour, the same sum the prizes use.
+const EXAMPLE = shopItemById("raspberry-pi-5") as ShopItem;
+const EXAMPLE_HOURS = Math.round(EXAMPLE.baseOre / 10);
+const EXAMPLE_ORE = EXAMPLE.baseOre.toLocaleString("en-US");
+
 export function Hero() {
   return (
-    <div className="hero">
-      <div className="stp s1" aria-hidden="true" lang="de">
-        Glück auf
-        <small>Zeche · Ruhr</small>
-      </div>
-
-      <span className="x x-top" aria-hidden="true">+</span>
-      <span className="x x-mid" aria-hidden="true">+</span>
-      <span className="x x-low" aria-hidden="true">+</span>
-
-      <AsciiField html={ART["hero-left"]} side="left" top="60%" />
-      <AsciiField html={ART["hero-right"]} side="right" top="54%" />
-
-      <div className="m meta meta-left" aria-hidden="true">
-        51.4912° N
-        <br />
-        7.0452° E
-        <br />
-        Zeche Revier
-      </div>
-      <div className="m meta meta-right" aria-hidden="true">
-        4 tracks
-        <br />
-        Tools to Hardware
-      </div>
-
-      <div className="hero-badge">
-        <span className="sl" />
-        <span className="tag"><span lang="de">GLÜCK AUF</span> · FOR TEENS 13 TO 18</span>
-        <span className="sl sl-flip" />
-      </div>
-
-      <div className="hero-frame">
-        <span className="frame-corner top-left" aria-hidden="true" />
-        <span className="frame-corner top-right" aria-hidden="true" />
-        <span className="frame-corner bottom-left" aria-hidden="true" />
-        <span className="frame-corner bottom-right" aria-hidden="true" />
-        <div className="m hero-side hero-side-left" aria-hidden="true">
-          Build
-          <br />
-          Learn
-          <br />
-          Ship
-          <br />
-          Together
-        </div>
-        <div className="m hero-side hero-side-right" aria-hidden="true">
-          Kohle
-          <br />
-          Stahl
-          <br />
-          Dampf
-          <br />
-          Revier
-          <br />
-          Lohn
-        </div>
-        <h1 className="h1">
-          <span>Build your own</span>
-          <span>technical stack.</span>
-        </h1>
-        <p>
-          <span className="hero-copy-full">Build tools, servers, GPU projects or hardware. Earn Ore for approved work and spend it on your next build.</span>
-          <span className="hero-copy-compact">Build projects. Earn Ore. Get gear for your next build.</span>
-        </p>
-      </div>
-
-      <div className="hero-actions">
-        <MagneticCorners>
+    <section className="zhero" aria-labelledby="hero-title">
+      <AsciiField html={ART["hero-left"]} side="left" solid={{ shape: "gear", cols: 36, rows: 18 }} />
+      <AsciiField html={ART["hero-right"]} side="right" solid={{ shape: "planet", cols: 40, rows: 20 }} />
+      <div className="zhero-text">
+        <ScrambleHeadline
+          label={`${heroCopy.headline} ${heroCopy.accent}`}
+          lines={[{ text: heroCopy.headline, className: "zhero-line" }, { text: heroCopy.accent, className: "zhero-accent" }]}
+        />
+        <div className="zhero-actions">
           <a className="btn pri hero-btn" href={RSVP_URL}>
             {RSVP_ENABLED ? "RSVP NOW →" : "EXPLORE TRACKS →"}
           </a>
-        </MagneticCorners>
-        {/* With the join link off, the primary button already goes to the tracks, so a second one would repeat it. */}
-        {RSVP_ENABLED && (
-          <MagneticCorners>
-            <a className="btn hero-btn" href="#tracks">
-              EXPLORE TRACKS
-            </a>
-          </MagneticCorners>
-        )}
+          <DocsButton />
+        </div>
+        <HeroTerminal
+          text={`example: ${EXAMPLE_HOURS} h → ${EXAMPLE_ORE} Ore → Raspberry Pi 5`}
+          spoken={`Example: ${EXAMPLE_HOURS} approved hours earn ${EXAMPLE_ORE} Ore, the working price of a Raspberry Pi 5.`}
+        />
       </div>
-
-      <p className="hero-credit">
-        Organized by <Link href="/docs/team#jerry">Jerry</Link>, <Link href="/docs/team#fazin">Fazin</Link>, <Link href="/docs/team#netic">Netic</Link> &amp; <Link href="/docs/team#kernel">Kernel</Link>
-      </p>
-
-      <div className="m hero-facts">
-        <span><HoverScramble text="◈ 10 Ore for a solid hour" /></span>
-        <span className="hero-sep">|</span>
-        <span><HoverScramble text="ϟ Not open yet" /></span>
-      </div>
-
-      <div className="m hero-cue">
-        Begin the descent
-        <span className="hero-cue-arrow" aria-hidden="true">⌄</span>
-      </div>
-    </div>
+      <HeroOrbit gear={GEAR} />
+    </section>
   );
 }

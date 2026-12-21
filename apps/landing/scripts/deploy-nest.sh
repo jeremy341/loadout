@@ -187,6 +187,7 @@ PATH=$node_dir:/usr/local/bin:/usr/bin:/bin
 # Written by apps/landing/scripts/deploy-nest.sh on every deploy. Edit the deploy script, not this file.
 */10 * * * * root bash $CURRENT_LINK/apps/landing/scripts/run-cron-job.sh queue-health $SHARED_ENV >>/var/log/loadout-cron.log 2>&1
 17 * * * * root bash $CURRENT_LINK/apps/landing/scripts/run-cron-job.sh session-cleanup $SHARED_ENV >>/var/log/loadout-cron.log 2>&1
+*/5 * * * * root bash $CURRENT_LINK/apps/landing/scripts/run-cron-job.sh sponsor-cleanup $SHARED_ENV >>/var/log/loadout-cron.log 2>&1
 23 * * * * root bash $CURRENT_LINK/apps/landing/scripts/run-cron-job.sh rate-limit-cleanup $SHARED_ENV >>/var/log/loadout-cron.log 2>&1
 5 */12 * * * root bash $CURRENT_LINK/apps/landing/scripts/run-cron-job.sh stats-snapshot $SHARED_ENV >>/var/log/loadout-cron.log 2>&1
 15 3 * * * root bash $CURRENT_LINK/apps/landing/scripts/run-cron-job.sh hackatime-sync $SHARED_ENV >>/var/log/loadout-cron.log 2>&1

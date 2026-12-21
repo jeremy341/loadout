@@ -38,3 +38,25 @@ describe('homepage paper sheet stock', () => {
     expect(existsSync(resolve(import.meta.dir, 'toolbelt-sheet.css'))).toBe(false);
   });
 });
+
+// The redesigned homepage (.ulpi/design/homepage-redesign.md) puts every section on one shared sheet in home-zine.css.
+describe('homepage zine sheet stock', () => {
+  const platform = read('../styles/platform/tokens.css');
+  const zine = read('./home-zine.css');
+  test('dark values and edge shapes match the platform tokens', () => {
+    for (const name of ['--pf-paper', '--pf-paper-sunk', '--pf-paper-shadow', '--pf-paper-top', '--pf-paper-bottom', '--pf-paper-left', '--pf-paper-right']) {
+      const value = valueIn(platform, '.pf', name);
+      expect(value, name).toBeDefined();
+      expect(valueIn(zine, '.home .zsheet', name), name).toBe(value!);
+      expect(valueIn(zine, '.home.zine .nav', name), name).toBe(value!);
+    }
+  });
+  test('light values match the platform tokens', () => {
+    for (const name of ['--pf-paper', '--pf-paper-sunk', '--pf-paper-shadow']) {
+      const value = valueIn(platform, 'html[data-display-theme="light"] .pf', name);
+      expect(value, name).toBeDefined();
+      expect(valueIn(zine, '.home:has(#theme:checked) .zsheet', name), name).toBe(value!);
+      expect(valueIn(zine, '.home.zine:has(#theme:checked) .nav', name), name).toBe(value!);
+    }
+  });
+});

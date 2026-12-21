@@ -160,7 +160,8 @@ test("expanded reading and display preferences persist, and reset returns them t
   await docsDialog.getByRole("button", { name: "Reset display settings" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-reading-size", "100");
   await expect(page.locator("html")).toHaveAttribute("data-grain", "animated");
-  await expect(page.locator("canvas.grain")).toHaveCount(1);
+  // The page's own grain; the open settings sheet draws one more inside itself.
+  await expect(page.locator(".docs > canvas.grain")).toHaveCount(1);
   await expect(page.locator("html")).toHaveAttribute("data-phantom-sans", "false");
   await expect(page.locator("html")).toHaveAttribute("data-hide-ascii", "false");
   expect(await page.evaluate(() => localStorage.getItem("loadout-ambient-koi"))).toBe("false");
@@ -195,19 +196,17 @@ test("motion stays enabled by default and an explicit stop persists outside sett
   }
   await expect(page.locator("html")).toHaveAttribute("data-reading-size", "100");
   await expect(page.locator("html")).toHaveAttribute("data-grain", "animated");
-  await expect(page.locator(".pb-track")).toHaveCSS("animation-name", "pb-scroll");
   const { dialog } = await openSettings(page);
   await openSettingsGroup(dialog, "Effects");
   await dialog.getByRole("checkbox", { name: /^Reduce motion/ }).check();
   await page.keyboard.press("Escape");
-  await page.locator(".hero .h1").scrollIntoViewIfNeeded();
-  await expect(page.locator(".pb-track")).toHaveCSS("animation-name", "none");
+  await expect(page.locator("html")).toHaveAttribute("data-motion-paused", "true");
   await openSettings(page);
   await dialog.getByRole("checkbox", { name: /^Reduce motion/ }).uncheck();
   await page.keyboard.press("Escape");
-  await expect(page.locator(".pb-track")).toHaveCSS("animation-name", "pb-scroll");
+  await expect(page.locator("html")).toHaveAttribute("data-motion-paused", "false");
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await expect(page.locator(".pb-track")).toHaveCSS("animation-name", "none");
+  await expect(page.locator("html")).toHaveAttribute("data-motion-paused", "true");
 });
 
 test("the navbar theme control follows the menu in keyboard order", async ({ page }) => {
@@ -226,7 +225,7 @@ test("semantic card headings retain their former div typography and size", async
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/");
     await page.evaluate(() => document.fonts.ready);
-    const differences = await page.locator("#tracks h3.cn, #process h3.cn").evaluateAll((headings) => {
+    const differences = await page.locator("#tracks h3.zh3, #process h3.cn").evaluateAll((headings) => {
       const properties = ["font-family", "font-size", "font-weight", "line-height", "margin-top", "margin-bottom", "padding-top", "padding-bottom"];
       const readings = (element: Element) => {
         const style = getComputedStyle(element);
@@ -245,8 +244,8 @@ test("semantic card headings retain their former div typography and size", async
       });
     });
     expect(differences).toEqual([]);
-    await expect(page.locator("#tracks h3.cn")).toHaveCount(4);
-    await expect(page.locator("#process h3.cn")).toHaveCount(9);
+    await expect(page.locator("#tracks h3.zh3")).toHaveCount(4);
+    await expect(page.locator("#process h3.cn")).toHaveCount(5);
   }
 });
 

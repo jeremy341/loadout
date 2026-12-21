@@ -39,22 +39,20 @@ The order progress rail is built from pixel sprites in `apps/landing/public/load
 
 ### Logo and share image
 
-The miner's helmet mark is drawn in `apps/landing/app/_components/home/Logo.tsx`. `apps/landing/app/icon.svg` and `apple-icon.png` are the favicon and touch icon. `opengraph-image.jpg` in `apps/landing/app` is the 1200 by 630 share image (under 300 KB), with its `.alt.txt`; Next.js reuses it for the Twitter card, so there is no separate `twitter-image.jpg`. They preserve main's original background and details; its blue label is centered above the wordmark, the helmet is removed, and the enlarged bottom logo variant—with dirt-colored details—sits above centered Jersey 10 tagline and track names. The depth-strip readout is softened. `assets/editable/logo/build-share-preview.ps1` reproduces the exports from `share-preview-main-base.jpg`. The owner's 2304 by 768 presentation of both variants is `assets/editable/logo/wordmark-composite-2304.png`; the 192 by 64 PNGs remain the pixel masters. Exact source revisions and unused logo alternatives are recorded in that folder's README.
+The main mark, the L of the silver wordmark, is drawn in `apps/landing/app/_components/home/Logo.tsx` and is also the favicon `apps/landing/app/icon.svg`. `apple-icon.png` is the touch icon and still shows the helmet. `opengraph-image.jpg` in `apps/landing/app` is the 1200 by 630 share image (under 300 KB), with its `.alt.txt`; Next.js reuses it for the Twitter card, so there is no separate `twitter-image.jpg`. They preserve main's original background and details; its blue label is centered above the wordmark, the helmet is removed, and the enlarged bottom logo variant—with dirt-colored details—sits above centered Jersey 10 tagline and track names. The depth-strip readout is softened. `assets/editable/logo/build-share-preview.ps1` reproduces the exports from `share-preview-main-base.jpg`. The owner's 2304 by 768 presentation of both variants is `assets/editable/logo/wordmark-composite-2304.png`; the 192 by 64 PNGs remain the pixel masters. Exact source revisions and unused logo alternatives are recorded in that folder's README.
 
 ### Current icon sprites
 
 The 32×32 transparent PNGs in `apps/landing/public/loadout/sprites/` are the current homepage glyphs. `LoadoutIcon` maps these filenames to UI names.
 Pixel-art rule: every pixel is fully opaque or fully transparent, and the art uses a few flat colours (the house palette: ink `#0e1215`, plate `#222a30`, yellow `#fdcf03`, darker yellow `#c99205`, light yellow `#fff08a`). Nothing is smoothed or scaled by a fraction. `.github/scripts/check-sprites.cjs` enforces this for the sprites, cursors, mole atlas and icons on every pull request (Repository integrity).
-The 19 sprites made from the large source renders (`arrow-right`, `cap`, `check`, `cloud`, `code`, `cross`, `document`, `domain`, `down`, `faq-chevron`, `flask`, `gift`, `globe`, `hoodie`, `layers`, `list`, `people`, `ticket`, `xp-star`) are built by `assets/editable/icons/build-source-sprites.py` from `docs/design/references/2026-10-06/final-pixel-icons/source/`. They keep 32 px detail instead of doubled 16 px pixels, because the cap, globe, hoodie, gift and others lose their detail at 16×16. They were rebuilt on 7 Dec 2026; the earlier versions were shrunk with a smoothing filter and had hundreds of half-transparent pixels each.
+The finer sprites made from the large source renders (`cap`, `check`, `cloud`, `code`, `document`, `list`, `ticket`, `xp-star`, `cardputer`, `probe`) are built by `assets/editable/icons/build-source-sprites.py` from `docs/design/references/2026-10-06/final-pixel-icons/source/`. They keep 32 px detail instead of doubled 16 px pixels. On 20 Dec 2026 `assets/editable/icons/clean-sprites.py` tidied them without redrawing: a highlight or shade pixel with no neighbour of its own colour takes the colour around it, and ink is never touched. `people` (three workers) needs more than 32 px, so it is a 64×64 sprite (the shop shows it at 64 or 128 px); a sprite that needs more than 32 px should be 64×64 and shown at a whole multiple of its size. 13 sprites nothing used (`arrow-right`, `cross`, `domain`, `down`, `faq-chevron`, `flask`, `gift`, `globe`, `hoodie`, `layers` and the three `requisition-` medals) were removed on 20 Dec 2026 and can be recovered from git history.
 The four `track-tools`, `track-systems`, `track-compute` and `track-hardware` PNGs there are the owner's own drawings from the sponsor zine (16×16 art at twice its size). The participant platform uses them for track icons and for the picture of a project without one.
 `ledger-earned`, `ledger-spent` and `ledger-pending` (a pickaxe, a torn receipt and an hourglass, 16×16 art at twice its size) mark the rows of the participant Ledger. `assets/editable/icons/build-ledger-sprites.py` holds the drawings and makes the PNGs.
 
 | Source PNG | Runtime sprite |
 | --- | --- |
 | `RPG_Gem_Jewelcrafting_Diamond_Points_Currency.png` (one-bit icon pack, 16 by 16, each pixel doubled) | `ore.png` |
-| `layers-source.png` | `layers.png` |
 | `code-source.png` | `code.png` |
-| `gift-source.png` | `gift.png` |
 | `builder-source.png` | `builder.png` |
 | `list-source.png` | `list.png` |
 | `document-source.png` | `document.png` |
@@ -62,27 +60,16 @@ The four `track-tools`, `track-systems`, `track-compute` and `track-hardware` PN
 | `gear-source.png` | `gear.png` |
 | `cpu-source.png` | `cpu.png` |
 | `board-source.png` | `board.png` |
-| `flask-source.png` | `flask.png` |
-| `globe-source.png` | `globe.png` |
-| `arrow-right-source.png` | `arrow-right.png` |
 | `xp-star-source.png` | `xp-star.png` |
 | `laptop-source.png` | `laptop.png` |
 | `cloud-source.png` | `cloud.png` |
 | `equipment-box-source.png` | `equipment-box.png` |
 | `worker-team-source.png` | `people.png` |
 | `graduation-cap-source.png` | `cap.png` |
-| `hoodie-source.png` | `hoodie.png` |
 | `terminal-source.png` | `terminal.png` |
-| `dev-badge-source.png` | `domain.png` |
 | `ticket-source.png` | `ticket.png` |
 | `storage-drive-source.png` | `storage.png` |
 | `checkmark-source.png` | `check.png` |
-| `cross-source.png` | `cross.png` |
-| `double-down-chevrons-source.png` | `down.png` |
-| `right-chevron-source.png` | `faq-chevron.png` |
-| `badge-level-one-source.png` | `requisition-i.png` |
-| `badge-level-two-source.png` | `requisition-ii.png` |
-| `badge-crown-source.png` | `requisition-master.png` |
 
 Original source artwork remains in `docs/design/references/2026-10-06/final-pixel-icons/source/`; every original was renamed descriptively without changing image pixels or transparency.
 

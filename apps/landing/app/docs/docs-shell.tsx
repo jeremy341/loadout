@@ -127,6 +127,7 @@ export function DocsShell({ children, groups }: { children: React.ReactNode; gro
 
   return <div className="docs" ref={rootRef}>
     <NoiseGrain />
+    <div className="docs-paper" aria-hidden="true" />
     <a className="docs-skip" href="#docs-main">Skip to documentation</a>
     <aside className="docs-nav" aria-label="Documentation directory">
       <div className="docs-nav-head"><AccessibilityTab /><Link className="docs-brand" href="/"><Logo /><span>DOCS</span></Link>

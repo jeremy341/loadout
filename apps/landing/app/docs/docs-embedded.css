@@ -30,9 +30,6 @@ html[data-display-theme="light"] .docs-embedded, html[data-display-theme="light"
 .pf .docs-side .docs-search-box:focus-within { outline-offset: -2px; }
 /* Result text is reading text, not a sidebar link: undo the display face base.css gives to every link in the sidebar. */
 html body .pf.pf .docs-side .docs-search-results a { font-family: var(--pf-font-ui), monospace; }
-/* The narrow sidebar: less padding round the field, so the whole placeholder shows beside the word Search. */
-.pf .docs-side .docs-search .docs-search-box input { padding: 8px 0 8px 8px; }
-.pf .docs-side .docs-search-label { padding: 0 8px 0 4px; }
 .docs-side .docs-search-results { position: static; max-height: none; margin: 6px 0 0; box-shadow: none; }
 
 /* The sidebar is the dashboard's paper sheet, not a ruled panel. It has the same wavy edge and shadow (paper.css), so the Docs directory
@@ -74,8 +71,13 @@ html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .pf .pf-si
 .pf .docs-side .docs-back-link:hover { background: var(--pf-ln); }
 .docs-back-link > span { margin-right: 8px; }
 .docs-guides-nav { display: block; }
-.docs-guides-group { display: flex; flex-direction: column; gap: 2px; padding-bottom: 10px; }
-.docs-guides-label { margin: 16px 8px 6px; font-family: var(--font-pixel), monospace; font-size: var(--pf-text-14); font-weight: 600; letter-spacing: 1px; text-transform: uppercase; color: var(--ink); }
+.docs-guides-group { padding-bottom: 10px; }
+.docs-guides-label { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; margin: 8px 0 0; padding: 8px; font-family: var(--font-pixel), monospace; font-size: var(--pf-text-14); font-weight: 600; letter-spacing: 1px; text-transform: uppercase; color: var(--ink); cursor: pointer; list-style: none; }
+.docs-guides-label::-webkit-details-marker { display: none; }
+.docs-guides-label::after { content: "+"; font-size: 18px; line-height: 1; }
+.docs-guides-group[open] > .docs-guides-label::after { content: "−"; }
+.docs-guides-label:hover { background: var(--pf-ln); }
+.docs-guides-label:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
 .pf .docs-side .docs-guides-link { display: flex; align-items: center; min-height: 44px; padding: 0 12px; font-size: var(--pf-text-16); font-weight: 500; line-height: 1.25; color: var(--ink); text-decoration: none; border-left: 2px solid transparent; }
 .pf .docs-side .docs-guides-link:hover { background: var(--pf-ln); }
 .pf .docs-side .docs-guides-link.active { color: var(--ink); font-weight: 600; background: transparent; border-left-color: var(--pf-link); }

@@ -6,11 +6,11 @@ order: 175
 status: draft
 ---
 
-Everything on this page is in **Settings**, under **Privacy and data**. LOADOUT hasn't opened to participants, so no real account has been deleted yet. [owner: confirm] The full privacy notice and retention periods are still being finalised, so this page covers what the controls do.
+Everything on this page is in **Settings**, under **Privacy and data**. LOADOUT hasn't opened to participants, so no real account has been deleted yet. The full privacy notice and retention periods are still being finalised, so this page covers what the controls do.
 
 ## Public stats {#stats}
 
-Your handle and your hours can appear on the [leaderboard](/docs/community#leaderboard) and in public stats, but only if you turn that on. It starts **off**. When it's on, people see your handle and your hours and nothing else. Turning it off takes effect straight away. [owner: confirm] the leaderboard counts synced tracker hours, not approved hours.
+Your handle and your hours can appear on the [leaderboard](/docs/community#leaderboard) and in public stats, but only if you turn that on. It starts **off**. When it's on, people see your handle and your hours and nothing else. Turning it off takes effect straight away. The leaderboard counts synced tracker hours, not approved hours.
 
 ## Download your data {#export}
 

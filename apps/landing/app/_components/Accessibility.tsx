@@ -6,6 +6,7 @@ import { LOADOUT_HELP_URL, siteConfig } from "../site-config";
 import { useDisplayPreferences, type ColorVisionProfile } from "./display-preferences";
 import { useMotionPreference } from "./motion-preference";
 import { useScrollRetract } from "./useScrollRetract";
+import { NoiseGrain } from "./NoiseGrain";
 
 type AccessibilityContextValue = {
   openDialog: (opener: HTMLElement) => void;
@@ -15,6 +16,7 @@ const AccessibilityContext = createContext<AccessibilityContextValue | null>(nul
 
 export function AccessibilityProvider({ children }: { children: ReactNode }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const [dialogOpen, setDialogOpen] = useState(false);
   const openerRef = useRef<HTMLElement | null>(null);
   const backdropPointer = useRef<number | null>(null);
 
@@ -28,6 +30,7 @@ export function AccessibilityProvider({ children }: { children: ReactNode }) {
     if (!dialog || dialog.open) return;
     openerRef.current = opener;
     dialog.showModal();
+    setDialogOpen(true);
     dialog.scrollTop = 0;
     const body = dialog.querySelector<HTMLElement>(".a11y-dialog-body");
     if (body) body.scrollTop = 0;
@@ -35,6 +38,7 @@ export function AccessibilityProvider({ children }: { children: ReactNode }) {
   }
 
   function returnFocus() {
+    setDialogOpen(false);
     openerRef.current?.focus();
     openerRef.current = null;
   }
@@ -78,6 +82,7 @@ export function AccessibilityProvider({ children }: { children: ReactNode }) {
         }}
         onPointerCancel={() => { backdropPointer.current = null; }}
       >
+        {dialogOpen && <div className="a11y-grain" aria-hidden="true"><NoiseGrain /></div>}
         <div className="a11y-dialog-header">
           <p className="a11y-kicker">LOADOUT / FIELD SETTINGS</p>
           <div className="a11y-dialog-head">

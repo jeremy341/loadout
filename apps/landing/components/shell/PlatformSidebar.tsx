@@ -8,6 +8,7 @@ import { PlatformAccountMenu } from "./PlatformAccountMenu";
 import { PlatformBell } from "./PlatformBell";
 import { PlatformNav } from "./PlatformNav";
 import { PlatformThemeToggle } from "@/app/_components/platform/PlatformThemeToggle";
+import { useDocsOrigin } from "@/app/docs/docs-origin";
 
 const DESKTOP = "(min-width: 900px)";
 
@@ -21,6 +22,9 @@ export function PlatformSidebar({ ore, oreTitle, handle, avatar = null, docs, co
   const menuButton = useRef<HTMLButtonElement>(null);
   const side = useRef<HTMLElement>(null);
   const id = useId();
+  // In the documentation the logo goes back to where the reader came from: the homepage, or else the projects list.
+  const docsOrigin = useDocsOrigin();
+  const brandHref = docs && docsOrigin === "home" ? "/" : "/dashboard/projects";
   // The visible chip names only the confirmed balance; the pending amount must be in the link's accessible name too.
   const pending = oreTitle.match(/([\d,]+) pending/)?.[1];
   const oreLabel = `${ore.toLocaleString("en-GB")} Ore confirmed, ${pending ? `${pending} pending` : "none pending"}.`;
@@ -87,7 +91,7 @@ export function PlatformSidebar({ ore, oreTitle, handle, avatar = null, docs, co
         >
           Menu
         </button>
-        <Link className="pf-brand pf-strip-brand" href="/dashboard/projects"><span className="lg-text">LOADOUT</span></Link>
+        <Link className="pf-brand pf-strip-brand" href={brandHref}><span className="lg-text">LOADOUT</span></Link>
         <div className="pf-strip-end">
           {/* Ore is shown on every page: the confirmed amount, linking to the ledger. The title says what is still pending. */}
           <Link
@@ -107,7 +111,7 @@ export function PlatformSidebar({ ore, oreTitle, handle, avatar = null, docs, co
       <aside ref={side} id={id} className={docs ? "pf-side" : "pf-side pf-paper"} data-open={open} aria-label="Site" onKeyDown={keys}>
         <div className="pf-side-content">
           <div className="pf-side-head">
-            <Link className="pf-brand" href="/dashboard/projects" onClick={() => close(false)}><span className="lg-text">LOADOUT</span></Link>
+            <Link className="pf-brand" href={brandHref} onClick={() => close(false)}><span className="lg-text">LOADOUT</span></Link>
             <button type="button" className="pf-btn pf-side-close" onClick={() => close(true)}>Close</button>
           </div>
           {docs ? (

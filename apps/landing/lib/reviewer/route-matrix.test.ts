@@ -31,6 +31,7 @@ const NON_REVIEWER_API_ROUTES = new Set([
   "app/api/auth/hackatime/callback/route.ts", // completes a participant link and requires the initiating session
   "app/api/auth/signout/route.ts", // ends the session; same-origin POST, no role guard needed
   "app/api/auth/platform-gate/route.ts", // checks the shared platform password before Hack Club Auth starts (no session yet)
+  "app/api/auth/sponsor/route.ts", // checks the shared sponsor password and opens a sponsor guest session (no session yet)
   // Participant routes, not reviewer routes: each checks the signed in builder and the project owner itself (journal photos and covers).
   "app/api/journal-media/route.ts", // POST: the owner uploads a photo or cover
   "app/api/journal-media/[id]/route.ts", // GET: a signed in builder reads an image; DELETE: the owner removes it

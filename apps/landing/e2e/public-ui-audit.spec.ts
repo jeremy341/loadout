@@ -123,24 +123,20 @@ test("Docs keep the Accessibility tab clear of the guide links on wide screens",
   expect(links.some((link) => link.height > 0 && overlaps(tab!, link))).toBe(false);
 });
 
-test("the homepage hero markings clear the Accessibility tab on phones", async ({ page }) => {
+test("the homepage hero clears the Accessibility tab on phones", async ({ page }) => {
   for (const width of [390, 700]) {
     await page.setViewportSize({ width, height: 844 });
     await page.goto("/");
-    await page.waitForTimeout(1500);
     const tab = await page.locator(".a11y-tab").boundingBox();
-    const marking = await page.locator(".hero .meta-left").boundingBox();
-    expect(tab && marking).toBeTruthy();
-    expect(overlaps(tab!, marking!)).toBe(false);
+    const title = await page.locator(".zhero-title").boundingBox();
+    expect(tab && title).toBeTruthy();
+    expect(overlaps(tab!, title!)).toBe(false);
   }
-  await page.setViewportSize({ width: 340, height: 600 });
-  await page.goto("/");
-  await expect(page.locator(".hero .meta-left")).toBeHidden();
 });
 
 test("the public pages describe one track per project", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator("#tracks .lead")).toContainText("one track");
+  await expect(page.locator("#tracks .znote")).toContainText("One track per project");
   await expect(page.locator("#tracks")).not.toContainText("more than one");
   await page.goto("/docs/tracks");
   const body = page.locator(".doc-content");

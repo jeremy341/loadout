@@ -352,6 +352,21 @@ test.describe("signed in", () => {
     await expect(page.getByRole("heading", { level: 1, name: "What is LOADOUT?" })).toBeVisible();
   });
 
+  test("signed-in sidebar sections collapse and expand with mouse and keyboard", async ({ page }) => {
+    await openSignedIn(page, "/docs/start", 1440, 900);
+    const group = page.locator(".docs-guides-group").first();
+    const heading = group.locator("summary");
+    const current = group.locator('a[aria-current="page"]');
+    await expect(current).toBeVisible();
+    await heading.click();
+    await expect(group).not.toHaveAttribute("open", "");
+    await expect(current).toBeHidden();
+    await heading.focus();
+    await page.keyboard.press("Enter");
+    await expect(group).toHaveAttribute("open", "");
+    await expect(current).toBeVisible();
+  });
+
   test("the section list marks the open guide on every docs page, and following a guide keeps the shell", async ({ page }) => {
     for (const slug of ["pricing", "tracks", "faq"]) {
       await openSignedIn(page, `/docs/${slug}`, 1440, 900);

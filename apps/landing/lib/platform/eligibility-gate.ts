@@ -7,10 +7,13 @@ import {
   type EligibilityState,
 } from "./eligibility";
 import { localTestAccountsEnabled } from "./local-accounts";
+import { isSponsorGuestEmail } from "./sponsor-login";
 
 // Local test identities keep the existing staging flow when the admission gate is off. They have no verified HCA identity, so an
 // enabled gate deliberately checks the stored participant record instead of granting this bypass.
 export async function eligibilityFor(viewer: { id: string; email: string }): Promise<EligibilityState> {
+  // A sponsor guest has no Hack Club identity and sits outside any pilot cohort. It is a throwaway sandbox, so it is always eligible.
+  if (isSponsorGuestEmail(viewer.email)) return "ok";
   const requireAdmission = admissionRequired();
   if (!requireAdmission && localTestAccountsEnabled() && viewer.email.endsWith(".test")) return "ok";
   const person = await db().person.findUnique({

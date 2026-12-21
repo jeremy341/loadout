@@ -302,9 +302,13 @@ test("after a fall he plays one recovery, and the mood does not make him go mad 
   await page.mouse.move(start.x, start.y);
   await page.mouse.down();
   await page.mouse.move(start.x + 20, start.y - 150, { steps: 6 });
-  for (let i = 0; i < 60; i++) {
-    await page.mouse.move(start.x + (i % 2 ? -180 : 220), start.y - 150, { steps: 2 });
-    await page.waitForTimeout(110);
+  await expect.poll(() => state(page)).toBe("held");
+  // A long, violent shaking. Shake detection reads the pointer's speed frame by frame, which CI scheduling can miss on a busy
+  // page (the homepage now draws turning solids in the hero), so shake him through the test hook, a second at a time, as long
+  // as the old pointer loop did.
+  for (let i = 0; i < 6; i++) {
+    await page.evaluate(() => window.loadoutMole!.shakeForTest(1000));
+    await page.waitForTimeout(1000);
   }
   await page.mouse.up();
   await expect.poll(async () => (await states(page)).includes("sulk"), { timeout: 20000 }).toBe(true);

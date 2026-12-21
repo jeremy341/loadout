@@ -13,7 +13,7 @@ const RUN = `ship-race-${Date.now().toString(36)}`;
 const README = Array.from({ length: 120 }, (_, n) => `word${n}`).join(" ");
 const viewer = { id: "" };
 mock.module("next/cache", () => ({ ...realCache, revalidatePath: () => {} }));
-mock.module("./session", () => ({ ...realSession, requireWritableViewer: async () => viewer, requireViewer: async () => viewer }));
+mock.module("./session", () => ({ ...realSession, requireWritableViewer: async () => viewer, requireViewer: async () => viewer, requireSandboxViewer: async () => viewer }));
 mock.module("./eligibility-gate", () => ({ ...realEligibility, admissionRefusal: async () => null, eligibilityRefusal: async () => null }));
 mock.module("./readme-source", () => ({ ...realReadme, fetchGithubReadme: async () => README }));
 const { addJournalEntry, deleteJournalEntry } = await import("./journal-actions");

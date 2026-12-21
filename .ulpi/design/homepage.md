@@ -1,6 +1,6 @@
 # Homepage (`/`)
 
-**Status:** record of the public homepage as it is built on this base, written from the code on 15 Dec 2026. It replaces the homepage briefs of Oct to Dec 2026 (removed; see git history). Items the owner has not settled are marked **[owner: confirm]**. The tokens and the public-surface rules stay with [DESIGN.md](DESIGN.md) and the design system.
+**Status:** superseded on 19 Dec 2026 by [homepage-redesign.md](homepage-redesign.md), the shorter zine-look homepage the owner chose. That brief owns the page order, the effects (removed from `/`) and the copy; the fixed copy rules below still hold wherever that copy now lives. This file is rewritten from the new code once the redesign merges. Original status: record of the public homepage as it is built on this base, written from the code on 15 Dec 2026. It replaces the homepage briefs of Oct to Dec 2026 (removed; see git history). Items the owner has not settled are marked **[owner: confirm]**. The tokens and the public-surface rules stay with [DESIGN.md](DESIGN.md) and the design system.
 
 **Surface:** `apps/landing/app/page.tsx`, `apps/landing/app/_components/home/`, `apps/landing/app/home.css`, `apps/landing/app/motion.css`, `apps/landing/app/depth-dark.css`, and the one inline script in `apps/landing/app/layout.tsx`. Not the platform, not the Docs, and not the 404 or cave-in pages (they keep their own darkness, see [site-navigation-record.md](site-navigation-record.md)).
 

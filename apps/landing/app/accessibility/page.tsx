@@ -27,7 +27,7 @@ export default function AccessibilityPage() {
             <Link className="btn pri a11y-back" href="/">← Back to LOADOUT</Link>
             <p className="a11y-page-description">Choose how LOADOUT looks and moves.</p>
           </header>
-          <div className="a11y-sheet"><AccessibilitySettings layout="page" /></div>
+          <div className="a11y-sheet zsheet"><AccessibilitySettings layout="page" /></div>
           <aside className="a11y-help" aria-label="Accessibility help">
             <p>Browser zoom and your device&apos;s accessibility tools still work.</p>
             <a href={LOADOUT_HELP_URL}>Report an accessibility problem</a>

@@ -6,11 +6,11 @@ order: 63
 status: draft
 ---
 
-The files and demo we need depend on what you've made. We can open a web app through a URL, but a circuit needs a demonstration of the actual device. Find the sections that fit your build below, then use the [shipping checklist](/docs/shipping#checklist) to bring everything together.
+What we need depends on what you made. A web app opens from a URL, but a circuit needs a demonstration of the real device. Find your build below, then use the [shipping checklist](/docs/shipping#checklist).
 
 ## Software {#software}
 
-For software, the first question is whether someone else can run it. Follow your README from a clean checkout before shipping and see how far you get. That's often when you find the package you installed globally months ago and forgot anyone else would need.
+The first question is whether someone else can run it. Follow your README from a clean checkout and see how far you get. That's usually where you find the package you installed globally months ago.
 
 - Include source we can open, with a clear license and the setup commands.
 - Name the runtime, language and operating-system versions that affect the build.

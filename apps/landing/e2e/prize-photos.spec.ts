@@ -1,15 +1,15 @@
 import { expect, test } from "@playwright/test";
 
 // The proposed prizes show one product photo each (.ulpi/design/prize-record.md): photos from Pixl, small, decorative
-// next to a visible name, and kept on their white plate.
+// next to a visible name, and kept inside their photo box. Since the Dec 2026 redesign they are stickers on one sheet.
 const PHOTOS = ["framework-16", "esp32", "rpi", "soldering-iron", "samsung-t7-ssd", "a1-mini", "domain-grant", "centauri-carbon"];
 
-test("each of the six prizes shows a photo that stays on its plate", async ({ page }) => {
+test("each of the six prizes shows a photo that stays in its box", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   await expect(page.locator("#shop h2")).toHaveText(/Prizes/);
-  const cards = page.locator(".pb-half").first().locator("li");
+  const cards = page.locator("#shop .zprizes:not([aria-hidden]) .zprize");
   await expect(cards).toHaveCount(6);
   for (let index = 0; index < 6; index++) {
     const card = cards.nth(index);
@@ -18,7 +18,7 @@ test("each of the six prizes shows a photo that stays on its plate", async ({ pa
     await expect(image).toHaveAttribute("alt", "");
     await expect.poll(() => image.evaluate((element) => (element as HTMLImageElement).complete && (element as HTMLImageElement).naturalWidth > 0)).toBe(true);
     const boxes = await card.evaluate((element) => {
-      const plate = element.querySelector(".pb-photo")!.getBoundingClientRect();
+      const plate = element.querySelector(".zprize-photo")!.getBoundingClientRect();
       const photo = element.querySelector("img")!.getBoundingClientRect();
       return { plate: { top: plate.top, bottom: plate.bottom, left: plate.left, right: plate.right }, photo: { top: photo.top, bottom: photo.bottom, left: photo.left, right: photo.right } };
     });
@@ -33,8 +33,9 @@ test("every prize has a category and an example name, and the prices are example
   await page.goto("/");
   const section = page.locator("#shop");
   await expect(section).toContainText("Examples of what Ore could buy");
+  await expect(section).toContainText("about 49 h");
   for (const text of ["Developer hardware", "Framework 16 laptop", "Embedded boards", "ESP32 starter kit", "Single-board computers", "Raspberry Pi 5", "Bench and lab", "Soldering iron kit", "Fabrication", "Bambu Lab A1 Mini 3D printer", "Domains"]) {
-    await expect(section.locator(".pb-half").first()).toContainText(text);
+    await expect(section.locator(".zprizes:not([aria-hidden])")).toContainText(text);
   }
 });
 

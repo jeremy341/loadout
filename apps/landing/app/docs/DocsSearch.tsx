@@ -2,7 +2,7 @@
 
 import MiniSearch from "minisearch";
 import Link from "next/link";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { FocusEvent, KeyboardEvent, MouseEvent } from "react";
 import { nextResultIndex } from "./search-keys";
 import { docsSearchOptions } from "./search-options";
@@ -82,6 +82,24 @@ export function DocsSearch({ onNavigate }: { onNavigate?: () => void }) {
     setStatus(indexRef.current ? "ready" : "idle");
   }
 
+  // "/" jumps to the search, as on most docs sites, unless the person is already typing somewhere or holds a modifier key.
+  useEffect(() => {
+    function onSlash(event: globalThis.KeyboardEvent) {
+      if (event.key !== "/" || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target && (target.isContentEditable || /^(input|textarea|select)$/i.test(target.tagName))) return;
+      event.preventDefault();
+      inputRef.current?.focus();
+    }
+    document.addEventListener("keydown", onSlash);
+    return () => document.removeEventListener("keydown", onSlash);
+  }, []);
+
+  function clearFromButton() {
+    clearSearch();
+    inputRef.current?.focus();
+  }
+
   function focusResult(index: number) {
     if (index < 0) inputRef.current?.focus();
     else document.getElementById(`docs-search-result-${index}`)?.focus();
@@ -146,6 +164,9 @@ export function DocsSearch({ onNavigate }: { onNavigate?: () => void }) {
 
   return <div className="docs-search" onFocus={() => setFocused(true)} onBlur={onSearchBlur} onKeyDown={onSearchKeyDown}>
     <div className="docs-search-box">
+      <label className="docs-search-icon" htmlFor="docs-search-input" aria-hidden="true">
+        <svg viewBox="0 0 16 16" width="20" height="20" shapeRendering="crispEdges" focusable="false"><path fill="currentColor" d="M5 1h5v1h2v1h1v2h1v5h-1v1h-1v1h-1v1H9v1H5v-1H3v-1H2v-2H1V5h1V3h1V2h2zm0 2v1H4v1H3v4h1v1h1v1h4v-1h1v-1h1V5h-1V4h-1V3zm6 8h2v1h1v1h1v1h1v1h-2v-1h-1v-1h-1v-1h-1z" /></svg>
+      </label>
       <input
         ref={inputRef}
         id="docs-search-input"
@@ -159,7 +180,11 @@ export function DocsSearch({ onNavigate }: { onNavigate?: () => void }) {
         placeholder="Search topics"
         aria-describedby="docs-search-feedback"
       />
-      <label className="docs-search-label" htmlFor="docs-search-input">Search</label>
+      {query
+        ? <button className="docs-search-clear" type="button" aria-label="Clear search" onClick={clearFromButton}>
+          <svg viewBox="0 0 8 8" width="16" height="16" shapeRendering="crispEdges" aria-hidden="true" focusable="false"><path fill="currentColor" d="M0 0h1v1H0zM7 0h1v1h-1zM1 1h1v1H1zM6 1h1v1h-1zM2 2h1v1H2zM5 2h1v1h-1zM3 3h1v1H3zM4 3h1v1h-1zM4 4h1v1H4zM3 4h1v1h-1zM5 5h1v1H5zM2 5h1v1h-1zM6 6h1v1H6zM1 6h1v1h-1zM7 7h1v1H7zM0 7h1v1h-1z" /></svg>
+        </button>
+        : <kbd className="docs-search-key" aria-hidden="true">/</kbd>}
     </div>
     <p className={idle ? "docs-search-feedback docs-search-idle" : "docs-search-feedback"} id="docs-search-feedback" aria-live="polite">{feedback}</p>
     {status === "error" && <button className="docs-search-retry" type="button" onClick={retry}>Retry search</button>}

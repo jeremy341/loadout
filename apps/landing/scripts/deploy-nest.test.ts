@@ -7,6 +7,13 @@ const cronRunner = readFileSync(join(import.meta.dir, "run-cron-job.sh"), "utf8"
 const workflow = readFileSync(resolve(import.meta.dir, "../../../.github/workflows/deploy-nest.yml"), "utf8");
 
 describe("Nest release deployment contract", () => {
+  // The target host is Linux; this exercises the streamed deploy with a disposable fixture.
+  const linuxTest = process.platform === "linux" ? test : test.skip;
+  linuxTest("prunes successfully verified releases without touching live data", () => {
+    const result = Bun.spawnSync(["bash", join(import.meta.dir, "deploy-nest-retention.test.sh")]);
+    if (result.exitCode !== 0) throw new Error(result.stdout.toString() + result.stderr.toString());
+  }, 120_000);
+
   test("checks config, migrations, and candidate readiness before pointer or PM2 promotion", () => {
     const steps = [
       deployScript.indexOf("\nrequire_release_config\n"),

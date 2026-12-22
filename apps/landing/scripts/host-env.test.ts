@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { delimiter, join, resolve } from "node:path";
 
 // The host file is dotenv-format text. The app reads it through @next/env (on the release's own node_modules), and the deploy
 // and the cron runner must see the same values. A shell `source` of the file gets them wrong: "&" ends the statement, a space
@@ -10,6 +10,30 @@ import { join, resolve } from "node:path";
 const appDir = resolve(import.meta.dir, "..");
 const runCron = join(import.meta.dir, "run-cron-job.sh");
 const hostEnvScript = join(import.meta.dir, "host-env.sh");
+
+function shellExecutable(): string {
+  if (process.platform !== "win32") return "bash";
+
+  const gitBash = (process.env.PATH ?? "")
+    .split(delimiter)
+    .filter((directory) => /(?:^|[\\/])Git[\\/](?:bin|usr[\\/]bin)$/i.test(directory))
+    .map((directory) => join(directory, "bash.exe"))
+    .find(existsSync);
+  if (!gitBash) throw new Error("Git Bash is required to run the host shell tests on Windows.");
+  return gitBash;
+}
+
+const BASH = shellExecutable();
+// These tests start several child processes; cold Bun and Node startup on Windows can exceed five seconds.
+const testTimeout = process.platform === "win32" ? 30_000 : 5_000;
+
+function shellPath(value: string): string {
+  if (process.platform !== "win32") return value;
+  const drivePath = /^([a-z]):[\\/](.*)$/i.exec(value);
+  return drivePath
+    ? `/${drivePath[1].toLowerCase()}/${drivePath[2].replaceAll("\\", "/")}`
+    : value.replaceAll("\\", "/");
+}
 
 // One line per case. Each name is read by the app as it is written here.
 const FIXTURE_LINES = [
@@ -72,7 +96,7 @@ function shellValues(contents: string): Record<string, string | undefined> {
     const envFile = join(dir, "loadout.env");
     writeFileSync(envFile, contents);
     const script = `. "$1"; load_host_env "$2" "$3" || exit 1; for n in ${NAMES.join(" ")}; do printf '%s\\0%s\\0' "$n" "\${!n-__unset__}"; done`;
-    const result = Bun.spawnSync(["bash", "-c", script, "bash", hostEnvScript, appDir, envFile], { env: BASE_ENV });
+    const result = Bun.spawnSync([BASH, "-c", script, "bash", hostEnvScript, appDir, envFile], { env: BASE_ENV });
     expect(new TextDecoder().decode(result.stderr)).toBe("");
     expect(result.exitCode).toBe(0);
     const parts = new TextDecoder().decode(result.stdout).split("\0");
@@ -89,7 +113,7 @@ describe("host environment file is read the way the app reads it", () => {
     const app = appValues(FIXTURE);
     const shell = shellValues(FIXTURE);
     for (const name of NAMES) expect({ name, value: shell[name] }).toEqual({ name, value: app[name] });
-  });
+  }, testTimeout);
 
   test("the file wins over a value already in the environment", () => {
     const dir = scratch();
@@ -97,25 +121,25 @@ describe("host environment file is read the way the app reads it", () => {
       const envFile = join(dir, "loadout.env");
       writeFileSync(envFile, "PLAIN=from-file");
       const script = `. "$1"; load_host_env "$2" "$3" || exit 1; printf '%s' "$PLAIN"`;
-      const result = Bun.spawnSync(["bash", "-c", script, "bash", hostEnvScript, appDir, envFile], { env: { ...BASE_ENV, PLAIN: "inherited" } });
+      const result = Bun.spawnSync([BASH, "-c", script, "bash", hostEnvScript, appDir, envFile], { env: { ...BASE_ENV, PLAIN: "inherited" } });
       expect(new TextDecoder().decode(result.stdout)).toBe("from-file");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
-  });
+  }, testTimeout);
 
   test("a value with & or a space keeps all of it", () => {
     const shell = shellValues(FIXTURE);
     expect(shell.DATABASE_URL).toBe("postgres://u:p@db.example:5432/loadout?sslmode=require&connection_limit=5");
     expect(shell.CRON_SECRET).toBe("s3cret&part two");
     expect(shell.SPACED).toBe("abc def");
-  });
+  }, testTimeout);
 
   test("nothing in a value is run as a command", () => {
     const shell = shellValues(FIXTURE);
     expect(shell.TICKS).toBe("tok`echo ran`en");
     expect(shell.SPECIAL).toBe("a;b|c<d>e(f)*g");
-  });
+  }, testTimeout);
 
   test("the run-cron-job bearer is the app's CRON_SECRET", () => {
     const dir = scratch();
@@ -126,8 +150,16 @@ describe("host environment file is read the way the app reads it", () => {
       const bin = join(dir, "bin");
       mkdirSync(bin);
       const headerLog = join(dir, "header.txt");
-      writeFileSync(join(bin, "curl"), `#!/usr/bin/env bash\nfor a in "$@"; do case "$a" in Authorization:*) printf '%s' "$a" > "${headerLog}";; esac; done\n`, { mode: 0o755 });
-      const cron = Bun.spawnSync(["bash", runCron, "queue-health", envFile], { env: { ...BASE_ENV, PATH: `${bin}:${BASE_ENV.PATH}` } });
+      const curlStub = join(bin, "curl");
+      writeFileSync(curlStub, `#!/usr/bin/env bash\nfor a in "$@"; do case "$a" in Authorization:*) printf '%s' "$a" > "${shellPath(headerLog)}";; esac; done\n`, { mode: 0o755 });
+      if (process.platform === "win32") {
+        const executable = Bun.spawnSync([BASH, "-c", 'chmod +x "$1"', "bash", curlStub], { env: BASE_ENV });
+        expect(executable.exitCode).toBe(0);
+      }
+      const cron = Bun.spawnSync(
+        [BASH, "-c", 'export PATH="$1:$PATH"; exec bash "$2" "$3" "$4"', "bash", shellPath(bin), shellPath(runCron), "queue-health", shellPath(envFile)],
+        { env: BASE_ENV },
+      );
       expect(new TextDecoder().decode(cron.stderr)).toBe("");
       expect(cron.exitCode).toBe(0);
       const sent = readFileSync(headerLog, "utf8");
@@ -135,5 +167,5 @@ describe("host environment file is read the way the app reads it", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
-  });
+  }, testTimeout);
 });

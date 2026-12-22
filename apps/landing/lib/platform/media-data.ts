@@ -6,6 +6,7 @@
 //   mediaUrl(id)             -> the address the file is served from
 import { db } from "./db";
 import { journalOpen } from "./journal";
+import { lockProjectJournal } from "./journal-lock";
 import { photoRuleApplies } from "./journal-writer";
 import { checkMediaWrite, LOCKED_MESSAGE, UNDECIDED_ENTRY } from "./media-limits";
 import { removeImage, saveImage } from "./media-store";
@@ -93,8 +94,6 @@ export class MediaConflict extends Error {
 }
 
 const DECIDED_MESSAGE = "A reviewer already decided this entry, so its photos can't change.";
-const lockKey = (projectId: string) => `journal-media:${projectId}`;
-
 export async function storeJournalMedia(
   image: { bytes: Buffer; type: ImageType; width: number; height: number },
   input: { projectId: string; entryId: string | null; kind: MediaKind },
@@ -107,7 +106,7 @@ export async function storeJournalMedia(
   try {
     const row = await client.$transaction(async (tx) => {
       // Serialise every writer for this project: the cap and status checks below must see the rows the others committed.
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey(input.projectId)}))`;
+      await lockProjectJournal(tx, input.projectId);
       const project = await tx.project.findFirst({ where: { id: input.projectId }, select: { status: true } });
       const live = await tx.journalMedia.count({ where: { projectId: input.projectId, deletedAt: null } });
       const held = await tx.journalMedia.count({ where: { projectId: input.projectId, kind: "photo", deletedAt: null, entryId: input.entryId } });
@@ -165,7 +164,7 @@ export async function deleteJournalMedia(input: { id: string; viewerId: string }
   // Re-read both gates under the project's lock, immediately before the update: a ship or a review decision may have landed since
   // the row was fetched. The file is removed only after the transaction has committed the deletion.
   const outcome = await client.$transaction(async (tx) => {
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey(row.projectId)}))`;
+    await lockProjectJournal(tx, row.projectId);
     const project = await tx.project.findFirst({ where: { id: row.projectId }, select: { status: true } });
     if (!project || !journalOpen(project.status)) return { ok: false as const, status: 409, message: LOCKED_MESSAGE };
     if (row.entryId) {

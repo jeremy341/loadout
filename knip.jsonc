@@ -6,8 +6,6 @@
   "ignore": [
     // Pinned upstream submodules (references/), not application code. They are not checked out in CI.
     "references/**",
-    // Data layer for referrals, which plans/ROADMAP.md lists as planned. Not wired up yet.
-    "apps/landing/lib/platform/referrals-data.ts",
     // Loaded by URL from KoiPond.tsx, not imported.
     "apps/landing/public/vendor/**",
     // Artwork build scripts that are run by hand.

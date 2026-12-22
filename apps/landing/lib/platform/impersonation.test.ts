@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { db } from "./db";
+import { settledOrBlocked, transactionBackendPid } from "./lock-waits.test-helper";
 import {
   ADMIN_ROLE,
   endImpersonation,
@@ -91,14 +92,6 @@ const ids: Record<string, string> = {};
 let savedOwners: string | undefined;
 let savedImpersonationEnabled: string | undefined;
 
-async function make(name: string, roles: string[], bannedAt: Date | null = null) {
-  const created = await db().person.create({
-    data: { email: email(name), displayName: `Imp ${name}`, bannedAt, roles: { create: roles.map((role) => ({ role })) } },
-  });
-  ids[name] = created.id;
-  return created.id;
-}
-
 const audits = (action: string, actorId: string) => db().auditEvent.findMany({ where: { action, actorId }, orderBy: { createdAt: "asc" } });
 const REASON = "Checking what the builder sees on the shop page.";
 
@@ -108,14 +101,30 @@ describe.skipIf(!process.env.DATABASE_URL)("impersonation lifecycle", () => {
     savedImpersonationEnabled = process.env.LOADOUT_IMPERSONATION_ENABLED;
     process.env.LOADOUT_OWNER_EMAILS = [email("owner"), email("owner2")].join(",");
     process.env.LOADOUT_IMPERSONATION_ENABLED = "1";
-    await make("owner", []);
-    await make("owner2", []);
-    await make("admin", ["reviewer", ADMIN_ROLE]);
-    await make("admin2", ["reviewer", ADMIN_ROLE]);
-    await make("reviewer", ["reviewer"]);
-    await make("builder", []);
-    await make("builder2", []);
-    await make("banned", [], new Date());
+    const names = ["owner", "owner2", "admin", "admin2", "reviewer", "builder", "builder2", "banned"];
+    const people = await db().person.createManyAndReturn({
+      data: names.map((name) => ({
+        email: email(name),
+        displayName: `Imp ${name}`,
+        ...(name === "banned" ? { bannedAt: new Date() } : {}),
+      })),
+      select: { id: true, email: true },
+    });
+    const idsByEmail = new Map(people.map(({ id, email }) => [email, id]));
+    for (const name of names) {
+      const id = idsByEmail.get(email(name));
+      if (!id) throw new Error(`Missing impersonation test fixture ${name}.`);
+      ids[name] = id;
+    }
+    await db().roleGrant.createMany({
+      data: [
+        { personId: ids.admin, role: "reviewer" },
+        { personId: ids.admin, role: ADMIN_ROLE },
+        { personId: ids.admin2, role: "reviewer" },
+        { personId: ids.admin2, role: ADMIN_ROLE },
+        { personId: ids.reviewer, role: "reviewer" },
+      ],
+    });
   });
 
   afterAll(async () => {
@@ -274,6 +283,39 @@ describe.skipIf(!process.env.DATABASE_URL)("impersonation lifecycle", () => {
     const open = await db().impersonation.findMany({ where: { actorId: ids.owner, endedAt: null } });
     expect(open.map((row) => row.id)).toEqual([second.impersonationId]);
     await endImpersonation(second.token);
+  });
+
+  test("a new erasure request that wins the subject lock prevents a pending start", async () => {
+    let pending: ReturnType<typeof startImpersonation> | undefined;
+    await db().$transaction(async (tx) => {
+      const blockerPid = await transactionBackendPid(tx);
+      await tx.$queryRaw`SELECT "id" FROM "Person" WHERE "id" = ${ids.builder} FOR UPDATE`;
+      pending = startImpersonation({ actorId: ids.owner, subjectId: ids.builder, reason: REASON });
+      await settledOrBlocked(pending, 1, blockerPid);
+      await tx.erasureRequest.create({
+        data: { personId: ids.builder, status: "requested", scheduledFor: new Date(Date.now() + 86_400_000) },
+      });
+    });
+    expect((await pending)?.ok).toBe(false);
+    expect(await db().impersonation.count({ where: { actorId: ids.owner, subjectId: ids.builder, endedAt: null } })).toBe(0);
+    await db().erasureRequest.deleteMany({ where: { personId: ids.builder } });
+  });
+
+  test("concurrent starts leave only one open impersonation for the staff member", async () => {
+    await db().impersonation.updateMany({ where: { actorId: ids.owner, endedAt: null }, data: { endedAt: new Date() } });
+    let first: ReturnType<typeof startImpersonation> | undefined;
+    let second: ReturnType<typeof startImpersonation> | undefined;
+    await db().$transaction(async (tx) => {
+      const blockerPid = await transactionBackendPid(tx);
+      await tx.$queryRaw`SELECT "id" FROM "Person" WHERE "id" = ${ids.owner} FOR UPDATE`;
+      first = startImpersonation({ actorId: ids.owner, subjectId: ids.builder, reason: REASON });
+      await settledOrBlocked(first, 1, blockerPid);
+      second = startImpersonation({ actorId: ids.owner, subjectId: ids.builder2, reason: REASON });
+      await settledOrBlocked(second, 2, blockerPid);
+    });
+    const results = await Promise.all([first, second]);
+    expect(results.every((result) => result?.ok)).toBe(true);
+    expect(await db().impersonation.count({ where: { actorId: ids.owner, endedAt: null } })).toBe(1);
   });
 
   test("the unique tokenHash index refuses a second row for the same token", async () => {

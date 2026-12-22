@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { createSiteConfig } from "./site-config";
 
 describe("public site configuration", () => {
-  test("the confirmed RSVP is the default while previews stay unindexed", () => {
+  test("a site without an origin defaults to RSVP and stays unindexed", () => {
     const config = createSiteConfig();
     expect(config.joinUrl).toBe("https://rsvp.soon.it/loadout");
     expect(config.loginUrl).toBeUndefined();

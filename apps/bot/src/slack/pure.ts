@@ -57,16 +57,14 @@ export function createRateLimiter(opts: { intervalMs: number; now: () => number;
 
 // Remembers the last `limit` event ids. add() returns false for an id seen before (a Slack retry).
 export function createSeenSet(limit: number) {
-  const order: string[] = [];
   const seen = new Set<string>();
   return {
     add(id: string): boolean {
       if (seen.has(id)) return false;
       seen.add(id);
-      order.push(id);
-      if (order.length > limit) {
-        const old = order.shift();
-        if (old !== undefined) seen.delete(old);
+      if (seen.size > limit) {
+        const oldest = seen.values().next().value;
+        if (oldest !== undefined) seen.delete(oldest);
       }
       return true;
     },

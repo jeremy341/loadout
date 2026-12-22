@@ -24,6 +24,17 @@ describe("publicOrigin", () => {
   test("ignores a malformed configured value", () => {
     expect(publicOrigin(bound, processEnv({ NEXT_PUBLIC_LOADOUT_SITE_URL: "not a url" }))).toBe("http://localhost:3001");
   });
+
+  test("never falls back to the request host in production", () => {
+    const attackerControlledHost = new Request("https://attacker.example/api/auth/signout");
+    expect(() => publicOrigin(attackerControlledHost, processEnv({ NODE_ENV: "production" }))).toThrow(/public https origin/i);
+  });
+
+  test("rejects an insecure configured origin in production", () => {
+    expect(() => publicOrigin(bound, processEnv({ NODE_ENV: "production", NEXT_PUBLIC_LOADOUT_SITE_URL: "http://attacker.example" }))).toThrow(
+      /public https origin/i,
+    );
+  });
 });
 
 describe("publicUrl", () => {

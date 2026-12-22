@@ -13,6 +13,8 @@ type Action = (prev: FormState, formData: FormData) => Promise<FormState>;
 
 type Props = {
   itemId: string;
+  // One key per rendered form, so a repeated submit returns the first order instead of charging twice.
+  requestKey: string;
   name: string;
   requisition: boolean;
   action: Action;
@@ -30,7 +32,7 @@ type Props = {
 // an optional note to the fulfiller, then a summary that says what it costs and where it goes before anything is spent. A refusal from
 // the shop rules is a Callout under it and is announced. The server checks the flag, the viewer, the price and the stock again;
 // nothing here is trusted.
-export function ShopOrderForm({ itemId, name, requisition, action, unit, saving, maxQuantity, noParcel, address }: Readonly<Props>) {
+export function ShopOrderForm({ itemId, requestKey, name, requisition, action, unit, saving, maxQuantity, noParcel, address }: Readonly<Props>) {
   const [state, run, pending] = useActionState(action, idle);
   // Held in state, because React resets an uncontrolled field after every form action, a refused order included.
   const [quantity, setQuantity] = useState("1");
@@ -56,6 +58,7 @@ export function ShopOrderForm({ itemId, name, requisition, action, unit, saving,
   return (
     <form action={run} className="ol-order">
       <input type="hidden" name="itemId" value={itemId} />
+      <input type="hidden" name="requestKey" value={requestKey} />
       <input type="hidden" name="requisition" value={requisition ? "1" : "0"} />
       <div className="ol-order" hidden={confirming}>
         <Field label="Quantity" className="ol-qty">

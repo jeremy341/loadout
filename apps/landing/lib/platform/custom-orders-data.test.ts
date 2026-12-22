@@ -16,7 +16,11 @@ const projectFindMany = mock(async () => [
   { track: "Compute", approvedMinutes: 1380 },
   { track: "Hardware", approvedMinutes: 1380 },
 ]);
-const projectAggregate = mock(async (_strings: TemplateStringsArray, _personId: string) => projectGroups);
+const projectAggregate = mock(async (strings: TemplateStringsArray, personId: string) => {
+  void strings;
+  void personId;
+  return projectGroups;
+});
 const requisitionFindMany = mock(async () => [
   { track: "Tools" },
   { track: "Systems" },

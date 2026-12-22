@@ -12,6 +12,7 @@
 //   WriteResult = { ok: true } | { ok: false, message }
 import { notBlockedWith } from "./blocks-data";
 import { db } from "./db";
+import { Prisma } from "../generated/prisma/client";
 import { canQualify, canRecordReferral, qualifiedTitle, stepsFromFacts } from "./referral-rules";
 import type { ReferredBuilder } from "./referrals";
 import { notify } from "./notifications-data";
@@ -39,7 +40,8 @@ export async function recordReferral(referredId: string, rawReferrerHandle: unkn
   // A parallel sign-up can race the check: the unique referredId column makes the second insert fail, which is the answer already.
   try {
     await db().referral.create({ data: { referrerId: referrer.id, referredId } });
-  } catch {
+  } catch (error) {
+    if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002")) throw error;
     return { ok: false, message: "This builder already has a referrer." };
   }
   return { ok: true };

@@ -28,6 +28,25 @@ function rotatingProvider() {
   return { fetch, release, firstArrived, calls: () => calls };
 }
 
+async function refreshLockHolderPid(personId: string): Promise<number> {
+  const key = `hackatime-refresh:${personId}`;
+  const rows = await db().$queryRaw<{ pid: number }[]>`
+    WITH refresh_lock AS (
+      SELECT hashtext(${key})::bigint AS key
+    )
+    SELECT DISTINCT held_lock.pid
+    FROM pg_locks AS held_lock
+    CROSS JOIN refresh_lock
+    WHERE held_lock.locktype = 'advisory'
+      AND held_lock.granted
+      AND held_lock.objsubid = 1
+      AND held_lock.classid::bigint = ((refresh_lock.key >> 32) & 4294967295)
+      AND held_lock.objid::bigint = (refresh_lock.key & 4294967295)`;
+  const holder = rows[0];
+  if (!holder) throw new Error("Hackatime refresh transaction did not hold its advisory lock");
+  return holder.pid;
+}
+
 const RUN = `refresh-${Date.now().toString(36)}`;
 const KEY = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
 const ENV_KEYS = [
@@ -102,9 +121,10 @@ describe.skipIf(!process.env.DATABASE_URL)("Hackatime token refresh under concur
       const first = accessTokenForSync(snapshot, now);
       await provider.firstArrived;
       const second = accessTokenForSync(snapshot, now);
+      const blockerPid = await refreshLockHolderPid(personId);
       // Continues once the second request is queued behind the first, or once it has finished (it must not be left waiting on a
       // provider call that will never come back before the first is released).
-      await settledOrBlocked(second);
+      await settledOrBlocked(second, 1, blockerPid);
       provider.release();
       results = await Promise.allSettled([first, second]);
     } finally {

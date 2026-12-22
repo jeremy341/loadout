@@ -25,8 +25,12 @@ function scrubValue(value: unknown, depth: number): unknown {
     return { errorName: value.name, errorCode: (value as { code?: unknown }).code };
   }
   if (typeof value === "string") return value.length > MAX_STRING ? `${value.slice(0, MAX_STRING)}...` : value;
-  if (Array.isArray(value)) return value.slice(0, MAX_ITEMS).map((item) => scrubValue(item, depth + 1));
-  if (value !== null && typeof value === "object" && depth < MAX_DEPTH) {
+  if (Array.isArray(value)) {
+    if (depth >= MAX_DEPTH) return "[nested array omitted]";
+    return value.slice(0, MAX_ITEMS).map((item) => scrubValue(item, depth + 1));
+  }
+  if (value !== null && typeof value === "object") {
+    if (depth >= MAX_DEPTH) return "[nested object omitted]";
     return scrubFields(value as Record<string, unknown>, depth + 1);
   }
   return value;

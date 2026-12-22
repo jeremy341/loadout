@@ -1,5 +1,18 @@
 import { describe, expect, test } from "bun:test";
-import { addDaysUtc, decodeCursor, encodeCursor, pageOf, pagingFrom, parseDay, parseDayWindow, parseLimit, timeCursor } from "./query";
+import {
+  addDaysUtc,
+  BUILDER_SEARCH_MAX,
+  decodeCursor,
+  encodeCursor,
+  pageOf,
+  pagingFrom,
+  parseDay,
+  parseDayWindow,
+  parseLimit,
+  parseSearchText,
+  PROJECT_SEARCH_MAX,
+  timeCursor,
+} from "./query";
 
 const NOW = new Date("2026-11-18T09:30:00.000Z");
 
@@ -20,6 +33,31 @@ describe("parseLimit", () => {
       expect(result.ok).toBe(false);
       if (!result.ok) expect(result.message).toBe("limit has to be a whole number from 1 to 100.");
     }
+  });
+});
+
+describe("parseSearchText", () => {
+  test("accepts terms up to each route's documented cap", () => {
+    expect(parseSearchText("x".repeat(PROJECT_SEARCH_MAX), PROJECT_SEARCH_MAX).ok).toBe(true);
+    expect(parseSearchText("x".repeat(BUILDER_SEARCH_MAX), BUILDER_SEARCH_MAX).ok).toBe(true);
+    expect(PROJECT_SEARCH_MAX).toBe(80);
+    expect(BUILDER_SEARCH_MAX).toBe(24);
+  });
+
+  test("refuses overlong terms instead of silently truncating them", () => {
+    expect(parseSearchText("x".repeat(PROJECT_SEARCH_MAX + 1), PROJECT_SEARCH_MAX)).toEqual({
+      ok: false,
+      message: `q has to be at most ${PROJECT_SEARCH_MAX} characters.`,
+    });
+    expect(parseSearchText("x".repeat(BUILDER_SEARCH_MAX + 1), BUILDER_SEARCH_MAX)).toEqual({
+      ok: false,
+      message: `q has to be at most ${BUILDER_SEARCH_MAX} characters.`,
+    });
+  });
+
+  test("counts Unicode code points and does not split a surrogate pair", () => {
+    expect(parseSearchText("😀".repeat(BUILDER_SEARCH_MAX), BUILDER_SEARCH_MAX).ok).toBe(true);
+    expect(parseSearchText("😀".repeat(BUILDER_SEARCH_MAX + 1), BUILDER_SEARCH_MAX).ok).toBe(false);
   });
 });
 

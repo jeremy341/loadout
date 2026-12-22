@@ -4,6 +4,7 @@ import { DocsDocument } from "../DocsDocument";
 import { docsAliases } from "../docs-data";
 import { getDocs } from '../docs-source';
 import { docsViewer } from "../docs-viewer";
+import { siteConfig } from "../../site-config";
 
 // Not force-static: the layout reads the session to choose the platform frame or the public one.
 export const dynamicParams = false;
@@ -15,7 +16,19 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const item = getDocs().find((entry) => entry.slug === (docsAliases[slug] ?? slug));
-  return { title: "LOADOUT Docs: " + (item?.label ?? "Document"), description: item?.description };
+  const title = "LOADOUT Docs: " + (item?.label ?? "Document");
+  return {
+    title,
+    description: item?.description,
+    alternates: item && siteConfig.origin ? { canonical: `/docs/${item.slug}` } : undefined,
+    openGraph: item ? {
+      title,
+      description: item.description,
+      url: siteConfig.origin ? `${siteConfig.origin}/docs/${item.slug}` : undefined,
+      type: "article",
+      siteName: "LOADOUT",
+    } : undefined,
+  };
 }
 
 export default async function DocsSlugPage({ params }: { params: Promise<{ slug: string }> }) {

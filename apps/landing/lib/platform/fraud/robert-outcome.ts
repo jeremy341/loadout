@@ -9,7 +9,7 @@ import type { FraudStatus } from "./checks";
 
 // Both score bands advance the ship: a flagged score is an alert, not a park. The type stays for callers and tests.
 export type ScoreMove = "advance" | "hold";
-export function scoreMoveFor(_status: Extract<FraudStatus, "cleared" | "flagged">): ScoreMove {
+export function scoreMoveFor(): ScoreMove {
   return "advance";
 }
 

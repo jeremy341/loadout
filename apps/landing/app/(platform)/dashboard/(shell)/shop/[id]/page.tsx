@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { OrePrice, ShopPhoto, ShopTags } from "@/app/_components/platform/ShopCard";
@@ -156,6 +157,7 @@ export default async function ShopItemPage({
             ) : ordering && !lock ? (
               <ShopOrderForm
                 itemId={item.id}
+                requestKey={randomUUID()}
                 name={item.name}
                 requisition={using}
                 action={placeOrderAction}

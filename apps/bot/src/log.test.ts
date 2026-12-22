@@ -25,6 +25,11 @@ describe("scrubFields", () => {
     const out = scrubFields({ note: "x".repeat(400) });
     expect(String(out.note).length).toBe(303);
   });
+
+  test("does not leak secret fields beyond the nesting limit", () => {
+    const out = scrubFields({ outer: { middle: { inner: [{ authorization: "Bearer secret" }] } } });
+    expect(JSON.stringify(out)).not.toContain("Bearer secret");
+  });
 });
 
 describe("createLogger", () => {

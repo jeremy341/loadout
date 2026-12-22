@@ -10,7 +10,6 @@ import { Bar } from "@/reviewer-dash/components/charts/bar";
 import { BarXAxis } from "@/reviewer-dash/components/charts/bar-x-axis";
 import { Grid } from "@/reviewer-dash/components/charts/grid";
 import { ChartTooltip } from "@/reviewer-dash/components/charts/tooltip/chart-tooltip";
-import { Badge } from "@/reviewer-dash/app/_ui/ui";
 
 const money = (cents: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100);
 const theme = { "--foreground": "var(--text)", "--chart-label": "var(--secondary)", "--chart-grid": "var(--border-strong)", "--chart-line-primary": "var(--chart-1)", "--chart-foreground-muted": "var(--muted)", "--card": "var(--surface)", "--muted-foreground": "var(--secondary)" } as CSSProperties;

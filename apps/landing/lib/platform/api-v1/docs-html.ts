@@ -101,10 +101,10 @@ export function renderDocsHtml(): string {
   <table>
     <tr><th>Who</th><th>Limit</th></tr>
     <tr><td>Each key</td><td>${API_LIMITS.keyPerMinute} requests a minute and ${API_LIMITS.keyPerDay} a day</td></tr>
-    <tr><td>Each address with no valid key</td><td>${API_LIMITS.ipPerMinute} requests a minute</td></tr>
+    <tr><td>Address limits</td><td>${API_LIMITS.ipPerMinute} requests a minute per known address for all requests; ${API_LIMITS.ipUnknownPerMinute} requests a minute when the address is unknown (shared bucket)</td></tr>
     <tr><td>The export</td><td>${API_LIMITS.exportPerDay} a day per person</td></tr>
   </table>
-  <p>Every response has <code>X-Request-Id</code> and <code>X-RateLimit-Limit</code>, <code>-Remaining</code> and <code>-Reset</code>.
+  <p>Every response has <code>X-Request-Id</code>. Rate-checked responses have <code>X-RateLimit-Limit</code>, <code>-Remaining</code> and <code>-Reset</code>.
   A <code>429</code> also has <code>Retry-After</code>, in seconds.</p>
 
   <h2>Pages and errors</h2>

@@ -119,6 +119,8 @@ export async function submitShip(_prev: FormState, formData: FormData): Promise<
     await lockProjectJournal(tx, project.id);
     const current = await tx.project.findFirst({ where: { id: project.id, ownerId: viewer.id, status: project.status }, select: SHIP_FIELDS });
     if (!current) return { ok: false as const, state: error(CHANGED) };
+    // README text was fetched before the transaction. If the source link changed meanwhile, that text no longer belongs to this project.
+    if (current.repoUrl !== project.repoUrl) return { ok: false as const, state: error(CHANGED) };
     if (submissionsClosedFor({ ...current, status: canonicalStatus(current.status) }, now, deadline)) return { ok: false as const, state: error(SUBMISSIONS_CLOSED_MESSAGE) };
     const entries = await tx.journalEntry.findMany({
       where: { projectId: current.id, author: { bannedAt: null } },

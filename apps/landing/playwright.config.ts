@@ -4,11 +4,11 @@ const port = process.env.LOADOUT_TEST_PORT ?? "3001";
 const baseURL = process.env.LOADOUT_TEST_BASE_URL ?? `http://localhost:${port}`;
 // A local caller may test the already-running preview; CI always starts its isolated server.
 const reuseLocalServer = !process.env.CI && process.env.LOADOUT_TEST_REUSE_SERVER === "true";
-// The shared test database has one seeded builder identity, and several specs toggle its Saved/kudos/RSVP/API-key rows.
-// Two workers is the count those fixtures were sized for; LOADOUT_E2E_WORKERS can raise it, but the mutating specs must be
-// isolated first or higher counts trade speed for order-dependent flakes.
-const requestedWorkers = Number(process.env.LOADOUT_E2E_WORKERS ?? 2);
-const workers = Number.isFinite(requestedWorkers) && requestedWorkers > 0 ? Math.floor(requestedWorkers) : 2;
+// The shared test database has one seeded builder identity. Specs add approved-hour projects and mutate that account's
+// Saved/kudos/RSVP/API-key rows, so concurrent workers can change each other's expected state. Keep local runs serial
+// until those fixtures are isolated; LOADOUT_E2E_WORKERS is an explicit opt-in to that risk.
+const requestedWorkers = Number(process.env.LOADOUT_E2E_WORKERS ?? 1);
+const workers = Number.isFinite(requestedWorkers) && requestedWorkers > 0 ? Math.floor(requestedWorkers) : 1;
 // next dev compiles a route the first time a test opens it. A full local verification run can use a built server
 // instead: LOADOUT_TEST_PROD=true builds once and serves the build, at the cost of the build step up front.
 // CI keeps the dev server: the participant and reviewer suites sign in as local test accounts, which the app disables
@@ -50,10 +50,14 @@ export default defineConfig({
     command: prodServer ? "bun run build && bun run start" : "bun run dev",
     url: baseURL,
     env: {
+      ...process.env,
       PORT: port,
       NEXT_PUBLIC_LOADOUT_SITE_URL: "https://loadout.dino.icu",
       // Test-only secret for the signed fraud-outcome webhook used by the review-desk e2e flow.
       LOADOUT_FRAUD_WEBHOOK_SECRET: "loadout-test-webhook-secret-123456",
+      // Force uploads and the platform password gate off so local .env.local values cannot break the suite; empty counts as unset.
+      LOADOUT_UPLOADS: "",
+      LOADOUT_PLATFORM_PASSWORD: "",
     },
     reuseExistingServer: reuseLocalServer,
     // A production build can take longer than the dev server's cold start; give it room before the suite is declared stuck.

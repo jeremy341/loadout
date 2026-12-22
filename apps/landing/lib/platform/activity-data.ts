@@ -14,6 +14,10 @@ export type RecentEntry = { id: string; title: string; hours: number; createdAt:
 const RECENT = 5;
 const MAX_ROWS = 5000;
 
+export function activityModeForProfile(own: boolean): "own" | "public" {
+  return own ? "own" : "public";
+}
+
 export async function listActivity(personId: string, now: Date, mode: "own" | "public" | "all"): Promise<{ entries: ActivityEntry[]; recent: RecentEntry[] }> {
   const since = new Date(now.getTime() - (HEATMAP_WEEKS * 7 + 7) * 86_400_000);
   const rows = await db().journalEntry.findMany({

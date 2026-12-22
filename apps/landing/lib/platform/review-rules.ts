@@ -424,14 +424,12 @@ export function assignmentReminderDue({ reshippedAt, reminderSentAt, now }: { re
 
 // ---- Fraud triage (retired) ----
 
-// The human fraud triage and its second-pass gate are gone (plans/ROADMAP.md). Robert's score is
-// the fraud signal, and it decides whether a parked ship moves on (robert-outcome.ts). FraudTriage is kept only because
-// review-decisions.ts still imports it, and canGiveSecondPassVerdict only because that file still calls it. Both come out with
-// review-decisions.ts's triage gate.
+// The human fraud triage and its second-pass gate are gone (plans/ROADMAP.md). Robert's score is the fraud signal, and it decides
+// whether a parked ship moves on (robert-outcome.ts).
 export type FraudTriage = "not-fraud" | "fraud";
 
 // Always passes. There is no triage to require any more.
-export function canGiveSecondPassVerdict(_triage: { triage: FraudTriage | null | undefined }): Checked<true> {
+export function canGiveSecondPassVerdict(): Checked<true> {
   return { ok: true, value: true };
 }
 

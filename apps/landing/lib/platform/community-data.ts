@@ -188,33 +188,36 @@ const rsvpLimiter = createRateLimiter({ limit: 60, windowMs: 60_000 });
 const SLOW_DOWN: RsvpResult = { ok: false, message: "Slow down a little and try again." };
 const NOT_FOUND: RsvpResult = { ok: false, message: "That event is not taking RSVPs." };
 
-// One builder's RSVP in or out. One row per person and event (the unique pair), so a second press flips the first. The event
-// must have started and not yet ended, and must not have been stopped; the write answers clearly when the window closed
-// while the page was open. A double press racing the first press is the state asked for, so the clash is fine.
+// One builder's RSVP in or out. The pre-read decides whether this request is adding or removing; the event row lock then
+// serializes that decision with a stop or end-time edit. Two concurrent adds still meet at the unique pair and both report
+// the requested going state.
 export async function toggleRsvp(viewerId: string, eventId: string): Promise<RsvpResult> {
   if (!rsvpLimiter.check(`rsvp:${viewerId}`).ok) return SLOW_DOWN;
-  const event = await db().event.findUnique({
-    where: { id: eventId },
-    select: { startsAt: true, endsAt: true, stoppedAt: true },
-  });
-  if (!event || event.stoppedAt) return NOT_FOUND;
-  if (!isRsvpOpen({ startsAt: event.startsAt, endsAt: event.endsAt, stoppedAt: event.stoppedAt })) {
-    return { ok: false, message: "RSVPs for that event have closed." };
-  }
-
   const existing = await db().eventRsvp.findUnique({ where: { eventId_personId: { eventId, personId: viewerId } }, select: { id: true } });
-  if (existing) {
-    await db().eventRsvp.deleteMany({ where: { eventId, personId: viewerId } });
-    return { ok: true, going: false };
-  }
   try {
-    await db().eventRsvp.create({ data: { eventId, personId: viewerId } });
+    return await db().$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "Event" WHERE "id" = ${eventId} FOR UPDATE`;
+      const event = await tx.event.findUnique({
+        where: { id: eventId },
+        select: { startsAt: true, endsAt: true, stoppedAt: true },
+      });
+      if (!event || event.stoppedAt) return NOT_FOUND;
+      if (!isRsvpOpen({ startsAt: event.startsAt, endsAt: event.endsAt, stoppedAt: event.stoppedAt })) {
+        return { ok: false, message: "RSVPs for that event have closed." };
+      }
+
+      if (existing) {
+        await tx.eventRsvp.deleteMany({ where: { eventId, personId: viewerId } });
+        return { ok: true, going: false };
+      }
+      await tx.eventRsvp.create({ data: { eventId, personId: viewerId } });
+      return { ok: true, going: true };
+    });
   } catch (e) {
-    // A second press racing the first: the row exists, which is the state asked for.
+    // A concurrent add raced the unique event/person pair; the requested going state is in place.
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") return { ok: true, going: true };
     throw e;
   }
-  return { ok: true, going: true };
 }
 
 // ---- Leaderboard ----

@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { db } from "./db";
 import { respondToInvite } from "./collaborators-data";
-import { settledOrBlocked } from "./lock-waits.test-helper";
+import { settledOrBlocked, transactionBackendPid } from "./lock-waits.test-helper";
 
 const RUN = `respond-${Date.now().toString(36)}`;
 const personIds: string[] = [];
@@ -41,9 +41,10 @@ describe.skipIf(!process.env.DATABASE_URL)("collaborator invites to a banned pro
     await db().projectCollaborator.create({ data: { projectId: open.id, personId: inviteeId, invitedById: personIds[0], status: "invited" } });
     let pending: ReturnType<typeof respondToInvite> | undefined;
     await db().$transaction(async (tx) => {
+      const blockerPid = await transactionBackendPid(tx);
       await tx.project.update({ where: { id: open.id }, data: { status: "banned", bannedAt: new Date() } });
       pending = respondToInvite(inviteeId, open.id, "accept");
-      await settledOrBlocked(pending);
+      await settledOrBlocked(pending, 1, blockerPid);
     });
     expect((await pending)?.ok).toBe(false);
     const row = await db().projectCollaborator.findUnique({ where: { projectId_personId: { projectId: open.id, personId: inviteeId } } });

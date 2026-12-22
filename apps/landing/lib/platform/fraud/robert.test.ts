@@ -140,8 +140,7 @@ describe("isRobertCandidate", () => {
 
 describe("scoreMoveFor", () => {
   test("both bands advance the ship; a flagged score is an alert, not a park", () => {
-    expect(scoreMoveFor("cleared")).toBe("advance");
-    expect(scoreMoveFor("flagged")).toBe("advance");
+    expect(scoreMoveFor()).toBe("advance");
   });
 });
 

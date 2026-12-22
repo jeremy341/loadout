@@ -127,3 +127,21 @@ describe("SlackWeb.deleteFile", () => {
     expect(await slack.deleteFile("F0000000PIX1")).toEqual({ ok: false, code: "file_not_found", final: false });
   });
 });
+
+describe("SlackWeb.permalink", () => {
+  function linker(answer: () => Promise<unknown>) {
+    const client = { chat: { getPermalink: async () => answer() } } as unknown as SlackClient;
+    return createSlackWeb(client, { log: fakeLog(), now: () => 0, sleep: async () => undefined });
+  }
+
+  test("gives the message's link", async () => {
+    expect(await linker(async () => ({ ok: true, permalink: "https://ws.slack.com/archives/C1/p1" })).permalink("C1", "1.1"))
+      .toEqual({ ok: true, value: "https://ws.slack.com/archives/C1/p1" });
+  });
+
+  test("a reply with no link, or a refusal, is a failure", async () => {
+    expect(await linker(async () => ({ ok: true })).permalink("C1", "1.1")).toMatchObject({ ok: false, code: "no_permalink" });
+    expect(await linker(async () => { throw platformError("message_not_found"); }).permalink("C1", "1.1"))
+      .toMatchObject({ ok: false, code: "message_not_found" });
+  });
+});

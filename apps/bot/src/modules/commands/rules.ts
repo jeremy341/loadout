@@ -25,6 +25,7 @@ export const COMMANDS: readonly CommandInfo[] = [
   { name: "/loadout-poll", usage: "/loadout-poll Question; A, B, C [, 10min]", summary: "Start a poll with number reactions.", audience: "everyone" },
   { name: "/loadout-stats", usage: "/loadout-stats", summary: "Counts since the last restart.", audience: "everyone" },
   { name: "/loadout-coinflip", usage: "/loadout-coinflip", summary: "Flip a coin. Only you see the result.", audience: "everyone" },
+  { name: "/loadout-funfact", usage: "/loadout-funfact", summary: "A random surprising fact. Only you see it.", audience: "everyone" },
   { name: "/loadout-pixelavatar", usage: "/loadout-pixelavatar [size]", summary: "Post a pixel-art copy of your own avatar, where it is switched on.", audience: "everyone" },
   { name: "/loadout-helpstats", usage: "/loadout-helpstats", summary: "Help desk ticket counts.", audience: "helper" },
   { name: "/loadout-fact", usage: "/loadout-fact add <text> | remove <id> | list", summary: "Community facts. Admins add or remove; helpers list.", audience: "helper" },

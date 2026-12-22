@@ -98,7 +98,7 @@ Logs are one JSON object per line. They never contain tokens, keys, passwords or
 
 **Interactivity**: turn on (no request URL). Used by the Resolve, Reopen and title buttons, the title modal and the pixel avatar's delete button.
 
-**Slash commands**: add the `/loadout-*` commands (no request URL), including `/loadout-pixelavatar`. Register all 18 commands. `/loadout-ask`, `/loadout-calc` and `/loadout-advise` stay registered when their features are switched off, and then say that they are turned off.
+**Slash commands**: add the `/loadout-*` commands (no request URL), including `/loadout-pixelavatar`. Register all 19 commands. `/loadout-ask`, `/loadout-calc` and `/loadout-advise` stay registered when their features are switched off, and then say that they are turned off.
 
 Bots cannot delete messages posted by other people. The `?resolve`-style macro message is deleted when Slack allows
 it; if it refuses, the bot logs `macro_not_deleted` with the Slack error code and carries on.
@@ -198,7 +198,7 @@ Deploy the bot before turning on any platform switch that uses it (`LOADOUT_TICK
 - `src/silence.ts` holds the silenced and review channel rules.
 - `src/limits.ts` is the one sliding-window limiter and the daily token budget.
 - `src/ai/anthropic.ts` is the only code that calls the model provider (timeout, usage, no Slack ids or names sent).
-- `src/ai/gate.ts` serves the desk, ask, docs, advise, recap, summary, style, chat, chime and memory lanes. It checks credentials, input size, spend and request limits.
+- `src/ai/gate.ts` serves the desk, ask, docs, advise, recap, summary, style, chat, chime, memory and funfact lanes. It checks credentials, input size, spend and request limits.
 - `src/contracts/` holds the model, output filter and identity contracts and their test fakes.
 - `src/modules/memory/` handles private access to stored facts, `memory off` and `memory on`, deletion and staff purge.
 - `src/modules/chat/` is conversation: when to reply or join in (`rules.ts`), the batching, the prompt, the output check and the learning (`index.ts`).
@@ -248,7 +248,8 @@ for it. The track advisor sends the matched technical words and the published tr
 A conversation reply sends the last twelve messages of the thread or channel (each person's message at most 1,500 characters) with people
 replaced by "Person 1", "Person 2" and the authors' profile names replaced too, the tone notes, the community facts and the stored facts
 about the person being answered. Joining in first sends the same messages with a yes-or-no question. Learning sends the answered
-person's own messages from that exchange. Names a person types that are not an author's profile name are not detected.
+person's own messages from that exchange. A fun fact sends only a fixed request with a topic word. Names a person types that are not
+an author's profile name are not detected.
 
 The bot's own ids: `ctx.botUserId` is for `event.user` and `ctx.botId` is for `event.bot_id`. `botId` is empty when Slack did not
 return one (this has not been checked against a live workspace).
@@ -274,7 +275,13 @@ Memory (see Conversation) stores short facts about a person's interests in `BotM
 Docs answers (on unless `DOCS_ANSWERS_ENABLED=false`): `/loadout-ask <question>` answers privately from the published Docs, and
 `/loadout-ask public <question>` posts the question and the answer in the channel. A new help desk question gets an answer with up to
 three Docs links in place of the "a helper will answer" line; the ticket is created either way. Answers are checked against the
-retrieved sections and the output filter. Without a model key the answer is quoted from the Docs.
+retrieved sections and the output filter. Without a model key the answer is quoted from the Docs. When the Docs do not cover a desk
+question, the reply also links the Slack thread of a similar solved question (the closest of the last 60 closed tickets, at least half
+the shared words), but only one in the help channel itself. The old question's words are not copied, and a failed lookup adds nothing.
+The link comes from `chat.getPermalink`, which Slack documents as needing no extra scope (not checked against a live workspace).
+
+Fun facts: `/loadout-funfact` replies privately with one short fact on a light topic, written by the model in the `funfact` lane and
+passed through the output filter. Without a model key it says so.
 
 Calculators (on unless `CALCULATORS_ENABLED=false`): `/loadout-calc <ore|xp|level|price|prize> ...` replies privately with values from
 the published Docs, at most 20 times a minute for one person. No model is called.
@@ -311,7 +318,9 @@ On by default (`CHAT_ENABLED`), with the model key set. The bot replies when a p
 
 It stays out of the help channel (the desk answers there), the style training channel and the silenced and review channels, and it leaves the other modules' words alone (`<NAME>:recap` and the like, and the `memory`, `style` and `orders` words in a DM). `<NAME>STOP` anywhere in a thread mutes it there unless it is @-mentioned; `<NAME>START` undoes that. The mute is kept in memory, so a restart clears it.
 
-Each reply sees the last twelve messages with neutral labels, the tone notes, the community facts and the stored facts about the person it is answering (theirs only). It goes through the output filter: an asked reply that fails gets one neutral line, and a join-in that fails posts nothing. A reply that names a labelled person is refused the same way. There is no web search.
+Each reply sees the last twelve messages with neutral labels, the tone notes, the community facts and the stored facts about the person it is answering (theirs only). It goes through the output filter: an asked reply that fails gets one neutral line, and a join-in that fails posts nothing. A reply that names a labelled person is refused the same way. There is no web search. A reply may also react to the message with one
+standard Slack emoji from a fixed list (`REACTION_EMOJI` in `src/modules/chat/rules.ts`), or react without writing anything; an emoji that
+is not on the list is never sent. It uses no custom workspace emoji.
 
 Learning (`MEMORY_LEARNING_ENABLED`): after each reply, the person's own messages from that exchange go to the model in the `memory` lane, which lists at most three harmless facts about their interests. A fact that mentions an age, a date, a school, a place, pronouns, contact details, family or relationships, health, religion, sexuality, politics or money, or that holds a digit, a link or a name, is dropped before it is stored, and the store runs the privacy scrub as well. Nothing is learned about a person who sent `memory off`; `memory on` turns it back on.
 

@@ -6,7 +6,9 @@ import { SiteError, type Ctx } from "../../types";
 import { newTicketRow } from "../../site/fake";
 
 // A desk flow over fakes: the Slack side accepts everything, and the answer function is the one a test supplies.
-function flowWith(ctx: ReturnType<typeof fakeCtx>, answer: Ctx["answer"], sent: unknown[] = [], opts: { updateFails?: boolean } = {}) {
+type FlowOpts = { updateFails?: boolean; permalink?: SlackWeb["permalink"] };
+
+function flowWith(ctx: ReturnType<typeof fakeCtx>, answer: Ctx["answer"], sent: unknown[] = [], opts: FlowOpts = {}) {
   const web = {
     unreact: async () => ({ ok: true, value: null }),
     say: async () => ({ ts: "1700.2" }),
@@ -18,6 +20,7 @@ function flowWith(ctx: ReturnType<typeof fakeCtx>, answer: Ctx["answer"], sent: 
     }, ephemeral: async () => ({ ok: true, value: null }),
     dm: async () => ({ ok: true }), remove: async () => ({ ok: true, value: null }),
     openModal: async () => ({ ok: true, value: null }), react: async () => ({ ok: true, value: null }),
+    permalink: opts.permalink ?? (async () => ({ ok: false, code: "not_scripted", final: false })),
   } as unknown as SlackWeb;
   return createDeskFlow({
     helpChannel: CHANNEL, siteBaseUrl: "https://site.test", botUserId: "U0000000001", emoji: { open: "eyes", resolved: "white_check_mark" },
@@ -45,21 +48,50 @@ describe("desk model asker", () => {
     expect(asked[0]).toBeLessThanOrEqual(4000);
   });
 
-  // The site's similar-ticket link pointed at /reviewer/tickets?t=, a staff page that does not read t (and is not served on the main
-  // host), so the reply no longer looks one up or links to it.
-  test("the reply carries no similar-ticket link", async () => {
+  // When the Docs do not cover a question, the reply links the Slack thread of a similar solved question in the help channel. The old
+  // question's words are not copied, and nothing links to the reviewer page.
+  test("an unanswered question links a similar solved thread in the help channel", async () => {
+    const ctx = fakeCtx();
+    ctx.site.similarTicket = async () => ({ id: "t9", title: "Old question", url: "/reviewer/tickets?t=t9", channelId: CHANNEL, messageTs: "1600.5" });
+    const sent: unknown[] = [];
+    const asked: string[] = [];
+    const flow = flowWith(ctx, async () => null, sent, { permalink: async (channel, ts) => { asked.push(`${channel}/${ts}`); return { ok: true, value: "https://ws.slack.com/archives/C1/p16005" }; } });
+    await flow.handleQuestion({ channel: CHANNEL, ts: "1700.1", user: MEMBER_ID, text: "How do I flash the firmware?" });
+    const reply = JSON.stringify(sent);
+    expect(asked).toEqual([`${CHANNEL}/1600.5`]);
+    expect(reply).toContain("A similar question was solved here:");
+    expect(reply).toContain("<https://ws.slack.com/archives/C1/p16005>");
+    expect(reply).not.toContain("Old question");
+    expect(reply).not.toContain("/reviewer/tickets");
+  });
+
+  test("a similar ticket outside the help channel, a failed lookup or a missing link adds nothing", async () => {
+    const elsewhere = fakeCtx();
+    elsewhere.site.similarTicket = async () => ({ id: "t9", title: null, url: "", channelId: "C0000000999", messageTs: "1600.5" });
+    const failing = fakeCtx();
+    failing.site.similarTicket = async () => { throw new Error("db down"); };
+    const unlinked = fakeCtx();
+    unlinked.site.similarTicket = async () => ({ id: "t9", title: null, url: "", channelId: CHANNEL, messageTs: "1600.5" });
+    for (const [ctx, permalink] of [
+      [elsewhere, undefined],
+      [failing, undefined],
+      [unlinked, async () => ({ ok: false as const, code: "message_not_found", final: false })],
+    ] as const) {
+      const sent: unknown[] = [];
+      const flow = flowWith(ctx, async () => null, sent, { permalink });
+      await flow.handleQuestion({ channel: CHANNEL, ts: "1700.1", user: MEMBER_ID, text: "How do I flash the firmware?" });
+      expect(JSON.stringify(sent)).toContain("A helper will answer this one.");
+      expect(JSON.stringify(sent)).not.toContain("similar question");
+    }
+  });
+
+  test("a question the Docs answer does not look for a similar ticket", async () => {
     const ctx = fakeCtx();
     let lookups = 0;
-    ctx.site.similarTicket = async () => {
-      lookups += 1;
-      return { id: "t9", title: "Old question", url: "/reviewer/tickets?t=t9" };
-    };
-    const sent: unknown[] = [];
-    const flow = flowWith(ctx, async () => null, sent);
+    ctx.site.similarTicket = async () => { lookups += 1; return null; };
+    const flow = flowWith(ctx, async () => ({ text: "Flash it from the Docs page.", links: [] }));
     await flow.handleQuestion({ channel: CHANNEL, ts: "1700.1", user: MEMBER_ID, text: "How do I flash the firmware?" });
     expect(lookups).toBe(0);
-    expect(sent.length).toBeGreaterThan(0);
-    expect(JSON.stringify(sent)).not.toContain("/reviewer/tickets");
   });
 
   test("when the placeholder cannot be edited, the reply with its Resolve button is posted in the thread instead", async () => {

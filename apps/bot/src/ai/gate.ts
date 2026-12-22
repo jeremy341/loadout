@@ -45,6 +45,8 @@ export const DEFAULT_LANES: Readonly<Record<ModelLane, LanePolicy>> = {
   chat: { countsForUser: true, channelPerHour: 60, laneWidePerHour: null },
   chime: { countsForUser: false, channelPerHour: 30, laneWidePerHour: 300 },
   memory: { countsForUser: false, channelPerHour: null, laneWidePerHour: 200 },
+  // A fun fact counts against the person who asked, with a lane-wide ceiling so the command cannot eat the day's budget.
+  funfact: { countsForUser: true, channelPerHour: null, laneWidePerHour: 120 },
 };
 
 export type GateConfig = {

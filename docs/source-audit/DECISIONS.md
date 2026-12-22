@@ -195,6 +195,14 @@ Kernel asked on 21 December 2026 for the bot's backend to match Pixl's bot (Pixo
 - **Unchanged.** The 8 December removal of the safeguarding screen stands, so conversation with 13 to 18 year olds now runs with the output filter and the persona's rules but no automated safeguarding screening. Inferred personality traits are not stored. The joke, fact, roast and slang commands and the public new-member digest stay out. No Pixorpheus code was copied; see [ATTRIBUTION.md](ATTRIBUTION.md#slack-bot-pixorpheus-parity-2026-12-21).
 - **Open for the owner.** Whether learning facts about 13 to 18 year olds should be on for everyone or only for people who opt in, and how people under 16 agree to it. The model provider's data-handling position for 13 to 18 users, which now covers open conversation. The account data export still reports memory as off for a person with no consent row, while the bot treats that as on.
 
+## Slack bot: remaining Pixorpheus features — requested 22 December 2026
+
+Kernel asked on 22 December 2026 for the rest of the features Pixl's bot (Pixorpheus) has and the bot lacks. Comparing Pixorpheus's README with the bot on `main` left three to build, and this entry takes effect as a decision when the pull request that builds them is merged.
+
+- **Built.** A help desk question the Docs do not cover links the Slack thread of a similar solved question in the help channel. A conversation reply may react with one standard Slack emoji from a fixed list, or react without writing. `/loadout-funfact` gives one model-written fact privately, through the output filter.
+- **Left for the owner.** These change how the bot treats 13 to 18 year olds, send data to another service, or have no LOADOUT equivalent, so they are not built until the owner asks: the joke command (an outside joke service), the roast command, the slang dictionary, inferred personality traits, web search, the public new-member welcome that names the person and pings staff, Pixl's custom emoji list, and looking up another person's ship or avatar. The 7 December cuts of the joke, roast and slang commands, personality traits and the public welcome stand.
+- **Unchanged.** No Pixorpheus code was copied; see [ATTRIBUTION.md](ATTRIBUTION.md#slack-bot-remaining-pixorpheus-features-2026-12-22).
+
 ## Open owner questions
 
 These are not decided. Do not answer them in public copy. Each one needs an owner decision.

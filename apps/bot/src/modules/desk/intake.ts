@@ -1,6 +1,6 @@
 // A new top-level question in the help channel: reaction, placeholder, ticket (retried while the
-// site is down), the Docs answer edited into the placeholder, then the title prompt. There is no similar-ticket link: the site's link
-// pointed at a staff page that does not read it, so it was removed until a page a participant can open exists.
+// site is down), the Docs answer edited into the placeholder, then the title prompt. When the Docs do not cover it, the reply links the
+// Slack thread of a similar solved question in the help channel, if there is one.
 // API: createQuestionIntake(deps, promptTitle) -> handleQuestion(message).
 import { capText } from "../../ai/input";
 import type { SlackBlock } from "../../slack/app";
@@ -65,15 +65,34 @@ function absoluteLink(d: DeskDeps, link: string): SafeText {
   return safeLink(link.startsWith("/") ? `${d.siteBaseUrl.replace(/\/+$/, "")}${link}` : link);
 }
 
-function docsBody(d: DeskDeps, docs: Docs): SafeText {
-  if (!docs) return COPY.helperWillAnswer;
+// The Slack thread of a similar closed question in the help channel, or nothing. Only the help channel's own threads are linked, so the
+// asker can open it; the old question's words are never copied into the reply. A failed lookup only means no link.
+async function similarThread(d: DeskDeps, text: string): Promise<SafeText | null> {
+  try {
+    const similar = await d.site.similarTicket(text);
+    if (!similar || similar.channelId !== d.helpChannel) return null;
+    const link = await d.web.permalink(similar.channelId, similar.messageTs);
+    if (!link.ok) {
+      d.log.info("similar_link_failed", { code: link.code });
+      return null;
+    }
+    const safe = safeLink(link.value);
+    return safe === "" ? null : mrkdwn`${COPY.similar} ${safe}`;
+  } catch (err) {
+    d.log.warn("similar_lookup_failed", { error: err });
+    return null;
+  }
+}
+
+function docsBody(d: DeskDeps, docs: Docs, similar: SafeText | null): SafeText {
+  if (!docs) return similar ? mrkdwn`${COPY.helperWillAnswer}\n\n${similar}` : COPY.helperWillAnswer;
   const body = userText(docs.text);
   const links = docs.links.slice(0, 3).map((l) => absoluteLink(d, l)).filter((l) => l !== "");
   return links.length > 0 ? mrkdwn`${body}\n\n${COPY.readMore} ${joinSafe(links, " ")}` : body;
 }
 
-function replyFor(d: DeskDeps, docs: Docs, ticketId: string): Reply {
-  const body = docsBody(d, docs);
+function replyFor(d: DeskDeps, docs: Docs, similar: SafeText | null, ticketId: string): Reply {
+  const body = docsBody(d, docs, similar);
   return {
     text: body,
     blocks: [section(body), buttons([{ id: "desk_resolve", label: "Mark as resolved", value: ticketId }])],
@@ -125,7 +144,8 @@ export function createQuestionIntake(d: DeskDeps, promptTitle: (ticket: TicketRo
     // Slack allows 40,000 characters. The answerer caps the text to what the ticket keeps.
     const docs = await answerSafely(d, capText(m.text, TICKET_TEXT_MAX), { userId: m.user, channelId: m.channel });
     if (docs) d.stats.answeredFromDocs++;
-    await showReply(d, m, placeholderTs, replyFor(d, docs, ticket.id));
+    const similar = docs ? null : await similarThread(d, capText(m.text, TICKET_TEXT_MAX));
+    await showReply(d, m, placeholderTs, replyFor(d, docs, similar, ticket.id));
     await promptTitle(ticket, m.channel, m.user);
   };
 }

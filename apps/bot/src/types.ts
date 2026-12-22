@@ -138,6 +138,9 @@ export type DailySummary = { bullets: string[]; createdAt: string };
 // short code. Admin-gated methods (addHelper, removeHelper, addServerFact, removeServerFact, clearStyle, deleteSummaries) take the
 // admin's Slack id and check it against ADMIN_SLACK_IDS. A refusal is SiteError("forbidden", 403), and an empty list is
 // SiteError("admin_list_not_configured", 503).
+// A closed ticket close to a new question: where its Slack thread is, so the desk can link it.
+export type SimilarTicket = { id: string; title: string | null; url: string; channelId: string; messageTs: string };
+
 export interface SiteClient {
   createTicket(input: { channelId: string; messageTs: string; authorSlackId: string; text: string }): Promise<{ ticket: TicketRow; linked: boolean }>;
   getTicket(id: string): Promise<TicketRow | null>;
@@ -145,7 +148,7 @@ export interface SiteClient {
   updateTicket(id: string, patch: { title?: string; status?: TicketStatus; claimedBy?: string | null; closedBy?: string | null; keepOpen?: boolean; actorSlackId?: string | null }): Promise<TicketRow>;
   addTicketMessage(id: string, input: { slackTs?: string; authorKind: "person" | "helper" | "bot"; authorSlackId?: string; text: string }): Promise<void>;
   listOpenTickets(): Promise<TicketRow[]>;
-  similarTicket(text: string): Promise<{ id: string; title: string | null; url: string } | null>;
+  similarTicket(text: string): Promise<SimilarTicket | null>;
 
   listHelpers(): Promise<string[]>;
   addHelper(adminSlackId: string, slackId: string): Promise<void>;

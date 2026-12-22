@@ -14,6 +14,7 @@ import {
   type QaRow,
   type ServerFact,
   type ShipView,
+  type SimilarTicket,
   type SiteClient,
   type StyleNotes,
   type TicketRow,
@@ -48,7 +49,7 @@ export type FakeSite = SiteClient & {
     outboxFailures: { id: string; code: string; final: boolean }[];
     qa: Map<string, QaRow>;
     jobs: Map<string, JobRow>;
-    similar: { id: string; title: string | null; url: string } | null;
+    similar: SimilarTicket | null;
     audit: AuditEntry[];
     facts: ServerFact[];
     memory: Map<string, MemoryFact[]>;

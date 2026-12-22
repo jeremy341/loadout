@@ -16,6 +16,7 @@ export const COPY = {
   resolveDenied: escapeText("Only the person who asked or a helper can do that."),
   faq: escapeText("Our FAQ is here:"),
   readMore: escapeText("Read more:"),
+  similar: escapeText("A similar question was solved here:"),
 };
 
 export const section = (text: SafeText): SlackBlock => ({ type: "section", text: { type: "mrkdwn", text } });

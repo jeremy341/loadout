@@ -16,6 +16,8 @@ import { channelRef, createSlashReply, escapeText, joinSafe, mention, mrkdwn, sa
 import type { AuditAction, BotModule, Ctx } from "../../types";
 import { commandCatalog, type CommandCatalog } from "./catalog";
 import { createFactCommand } from "./facts";
+import { funFact } from "./funfact";
+import { filterReply } from "../safety/filter";
 import { createShipLog, type ShipLog } from "./shiplog";
 import {
   COMMANDS,
@@ -154,6 +156,10 @@ async function coinflip({ reply }: HandlerArgs): Promise<void> {
   await reply({ text: coinText(randomBit()) });
 }
 
+async function funfact({ command, reply, ctx }: HandlerArgs): Promise<void> {
+  await reply({ text: await funFact(ctx, { userId: command.user_id, channelId: command.channel_id }, filterReply) });
+}
+
 // Helpers only. A failed or refused read says so; it never shows part of the numbers.
 async function helpStats({ command, reply, ctx }: HandlerArgs): Promise<void> {
   if (!(await ctx.isHelper(command.user_id))) {
@@ -213,6 +219,7 @@ const HANDLERS: Record<string, Handler> = {
   "/loadout-addhelper": helperChange("add"),
   "/loadout-removehelper": helperChange("remove"),
   "/loadout-coinflip": coinflip,
+  "/loadout-funfact": funfact,
   "/loadout-helpstats": helpStats,
 };
 

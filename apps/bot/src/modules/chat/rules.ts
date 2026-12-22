@@ -186,6 +186,20 @@ const lines = (items: readonly string[]): string => items.map((item) => `- ${ite
 
 // The system prompt for a conversation reply: the persona, the program rules the bot must keep, then the tone notes, the community
 // facts and what it remembers about the person it is answering (theirs only, never anyone else's).
+// The standard Slack emoji the bot may react with. Only this list is ever sent to Slack, whatever the model writes.
+export const REACTION_EMOJI: readonly string[] = [
+  "thumbsup", "tada", "fire", "eyes", "joy", "rocket", "sparkles", "100", "wave", "raised_hands", "clap", "sweat_smile", "star-struck",
+];
+
+// A reply may open with one line "REACT: <name>". The reaction is kept only when the name is on the list; the line is always taken
+// out of the text. A reply that was only that line leaves no text.
+export function parseReaction(raw: string): { reaction: string | null; text: string } {
+  const match = /^\s*REACT:\s*:?([a-z0-9_+-]{1,40}):?\s*(?:\n|$)/i.exec(raw);
+  if (!match) return { reaction: null, text: raw };
+  const name = match[1]!.toLowerCase();
+  return { reaction: REACTION_EMOJI.includes(name) ? name : null, text: raw.slice(match[0].length).trim() };
+}
+
 export function personaPrompt(input: PersonaInput): string {
   const parts = [
     `You are ${input.botName}, the Slack bot of LOADOUT, a Hack Club program where teenagers (13 to 18) build and ship projects.`,
@@ -197,6 +211,7 @@ export function personaPrompt(input: PersonaInput): string {
     input.mode === "join"
       ? "Nobody asked you. You are joining in because there is a good opening: add one short, relevant line, or a light joke if it fits."
       : "You were asked directly. Answer the latest message from the person you are replying to.",
+    `You may also react to the message with one emoji: put "REACT: <name>" alone on the first line, using only one of ${REACTION_EMOJI.join(", ")}. When a reaction says enough, write only that line.`,
   ];
   if (input.styleNotes) parts.push(`How the community writes (match it loosely):\n${input.styleNotes}`);
   if (input.communityFacts.length > 0) parts.push(`Things true about the community:\n${lines(input.communityFacts)}`);

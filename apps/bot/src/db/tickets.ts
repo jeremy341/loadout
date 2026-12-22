@@ -61,7 +61,7 @@ export function similarity(query: string, text: string): number {
   return shared / Math.min(left.size, right.size);
 }
 
-// The reviewer page link the site gives for a similar ticket. The current desk does not show it; kept so the shape is the same.
+// The reviewer page link for a ticket. The desk links a similar ticket's Slack thread instead, which the asker can open.
 export function ticketUrl(id: string): string {
   return `/reviewer/tickets?t=${encodeURIComponent(id)}`;
 }
@@ -198,10 +198,10 @@ export function ticketStore(db: Db, now: () => Date): TicketMethods {
     },
 
     async similarTicket(text) {
-      const rows = await db.query<{ id: string; title: string | null; text: string }>(
-        `SELECT "id", "title", "text" FROM "Ticket" WHERE "status" = 'closed' ORDER BY "closedAt" DESC NULLS LAST LIMIT ${SIMILAR_WINDOW}`,
+      const rows = await db.query<{ id: string; title: string | null; text: string; channelId: string; messageTs: string }>(
+        `SELECT "id", "title", "text", "channelId", "messageTs" FROM "Ticket" WHERE "status" = 'closed' ORDER BY "closedAt" DESC NULLS LAST LIMIT ${SIMILAR_WINDOW}`,
       );
-      let best: { id: string; title: string | null } | null = null;
+      let best: { id: string; title: string | null; channelId: string; messageTs: string } | null = null;
       let bestScore = 0;
       for (const row of rows) {
         const score = similarity(text, `${row.title ?? ""} ${row.text}`);
@@ -210,7 +210,7 @@ export function ticketStore(db: Db, now: () => Date): TicketMethods {
           bestScore = score;
         }
       }
-      return best ? { id: best.id, title: best.title, url: ticketUrl(best.id) } : null;
+      return best ? { id: best.id, title: best.title, url: ticketUrl(best.id), channelId: best.channelId, messageTs: best.messageTs } : null;
     },
 
     // One grouped read, so the three numbers come from the same snapshot. An unknown status is an error, not a silent gap.

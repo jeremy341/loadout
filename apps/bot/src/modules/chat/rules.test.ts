@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { BOT_USER_ID, CHANNEL, HELP_CHANNEL, MEMBER_ID } from "../_testkit";
-import { chatIntent, conversationKey, factProblem, parseFacts, parseJoinDecision, personaPrompt, threadMute, type ChatEvent, type ChatSettings } from "./rules";
+import { chatIntent, conversationKey, factProblem, parseFacts, parseJoinDecision, parseReaction, personaPrompt, threadMute, type ChatEvent, type ChatSettings } from "./rules";
 
 const settings = (over: Partial<ChatSettings> = {}): ChatSettings => ({
   botName: "Hannes",
@@ -103,5 +103,18 @@ describe("the persona prompt", () => {
     expect(prompt).toContain("- The help channel is staffed on weekends");
     expect(prompt).toContain("- Building a synth");
     expect(personaPrompt({ botName: "Hannes", mode: "reply", dm: true, styleNotes: null, communityFacts: [], speakerFacts: [] })).not.toContain("What you remember");
+  });
+});
+
+describe("parseReaction", () => {
+  test("takes a listed emoji off the first line and keeps the rest", () => {
+    expect(parseReaction("REACT: tada\nnice one")).toEqual({ reaction: "tada", text: "nice one" });
+    expect(parseReaction("react: :fire:")).toEqual({ reaction: "fire", text: "" });
+  });
+
+  test("an unlisted emoji is dropped but its line is still removed, and a reply without the line is unchanged", () => {
+    expect(parseReaction("REACT: eggplant\nhi")).toEqual({ reaction: null, text: "hi" });
+    expect(parseReaction("hi there")).toEqual({ reaction: null, text: "hi there" });
+    expect(parseReaction("I said REACT: tada")).toEqual({ reaction: null, text: "I said REACT: tada" });
   });
 });

@@ -35,6 +35,8 @@ export type SlackWeb = {
   post(args: { channel: string; text: SafeText; threadTs?: string; blocks?: SlackBlock[] }): Promise<Result<{ ts: string }>>;
   update(args: { channel: string; ts: string; text: SafeText; blocks?: SlackBlock[] }): Promise<Result<{ ts: string }>>;
   remove(channel: string, ts: string): Promise<Result<null>>;
+  // The https link to one message (chat.getPermalink).
+  permalink(channel: string, ts: string): Promise<Result<string>>;
   react(channel: string, ts: string, name: string): Promise<Result<null>>;
   unreact(channel: string, ts: string, name: string): Promise<Result<null>>;
   ephemeral(args: { channel: string; user: string; text: SafeText; blocks?: SlackBlock[] }): Promise<Result<null>>;
@@ -86,7 +88,7 @@ function asVoid(result: Result<unknown>): Result<null> {
   return result.ok ? { ok: true, value: null } : result;
 }
 
-function messageMethods(client: SlackClient, call: Call): Pick<SlackWeb, "say" | "post" | "update" | "remove" | "ephemeral"> {
+function messageMethods(client: SlackClient, call: Call): Pick<SlackWeb, "say" | "post" | "update" | "remove" | "permalink" | "ephemeral"> {
   const post: SlackWeb["post"] = async (args) => {
     const r = await call("chat.postMessage", args.channel, () =>
       client.chat.postMessage({
@@ -118,6 +120,12 @@ function messageMethods(client: SlackClient, call: Call): Pick<SlackWeb, "say" |
 
     async remove(channel, ts) {
       return asVoid(await call("chat.delete", channel, () => client.chat.delete({ channel, ts })));
+    },
+
+    async permalink(channel, ts) {
+      const r = await call("chat.getPermalink", channel, () => client.chat.getPermalink({ channel, message_ts: ts }));
+      if (!r.ok) return r;
+      return r.value.permalink ? { ok: true, value: r.value.permalink } : toFailure("no_permalink");
     },
 
     async ephemeral(args) {

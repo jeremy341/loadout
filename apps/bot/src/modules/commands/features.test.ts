@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { SiteError } from "../../types";
+import { createFakeModelGate } from "../../contracts/fakes";
 import { ADMIN_ID, CHANNEL, HELPER_ID, MEMBER_ID, fakeApp, fakeCtx } from "../_testkit";
 import { createCatalog } from "./catalog";
 import { createCommandsModule } from "./index";
@@ -37,6 +38,16 @@ async function run(app: App, name: string, text: string, user = MEMBER_ID): Prom
   });
   return sent;
 }
+
+describe("fun fact", () => {
+  test("replies with one fact, privately", async () => {
+    const { app } = await setup({ ai: createFakeModelGate({ reply: "Honey never spoils." }) });
+    const sent = await run(app, "/loadout-funfact", "");
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.response_type).toBe("ephemeral");
+    expect(String(sent[0]?.text)).toBe("Honey never spoils.");
+  });
+});
 
 describe("coin flip", () => {
   test("replies with one side, privately", async () => {

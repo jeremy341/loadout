@@ -151,6 +151,28 @@ describe("the chat module", () => {
     expect(s.ctx.site.calls.some((call) => call.method === "memory" || call.method === "rememberFacts")).toBe(false);
   });
 
+  test("a reply may carry one listed emoji reaction, and a reaction alone posts no text", async () => {
+    const both = await setup({ lanes: { chat: "REACT: tada\nlet's go" } });
+    await both.send({ text: "hannes, I shipped it", ts: "1700000000.000300" });
+    await both.run();
+    expect(both.app.reactionsAdded).toEqual([expect.objectContaining({ channel: CHANNEL, timestamp: "1700000000.000300", name: "tada" })]);
+    expect(both.ctx.says.map((say) => say.text)).toEqual(["let's go"]);
+
+    const only = await setup({ lanes: { chat: "REACT: :fire:" } });
+    await only.send({ text: "hannes look at this", ts: "1700000000.000301" });
+    await only.run();
+    expect(only.app.reactionsAdded.map((r) => r.name)).toEqual(["fire"]);
+    expect(only.ctx.says).toEqual([]);
+  });
+
+  test("an emoji that is not on the list is never sent, and the REACT line never reaches the channel", async () => {
+    const s = await setup({ lanes: { chat: "REACT: eggplant\nnice" } });
+    await s.send({ text: "hannes hi", ts: "1700000000.000302" });
+    await s.run();
+    expect(s.app.reactionsAdded).toEqual([]);
+    expect(s.ctx.says.map((say) => say.text)).toEqual(["nice"]);
+  });
+
   test("stays quiet without a model key", async () => {
     const app = fakeApp();
     const ctx = fakeCtx({ ai: createFakeModelGate({ enabled: false }), config: { chatEnabled: true } });

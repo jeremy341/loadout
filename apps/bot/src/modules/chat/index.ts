@@ -17,7 +17,7 @@ import { labelPeople, mentionsKnownName, neutraliseText, type People } from "../
 import { filterReply } from "../safety/filter";
 import {
   CHAT_INPUT_MAX, CHAT_MAX_TOKENS, CONTEXT_MESSAGES, FACTS_IN_PROMPT, JOIN_DECISION_SYSTEM, MEMORY_SYSTEM,
-  batchDelayMs, chatIntent, conversationKey, parseFacts, parseJoinDecision, personaPrompt, threadMute,
+  batchDelayMs, chatIntent, conversationKey, parseFacts, parseJoinDecision, parseReaction, personaPrompt, threadMute,
   type ChatEvent, type ChatIntent,
 } from "./rules";
 
@@ -219,9 +219,13 @@ function replyThread(target: ChatEvent): { threadTs?: string } {
   return threadTs ? { threadTs } : {};
 }
 
-async function postableReply(env: Env, batch: Batch, talk: Conversation, target: ChatEvent) {
+// What the bot does in answer: an optional reaction and an optional line. A reply that was only a reaction posts no text.
+async function plannedReply(env: Env, batch: Batch, talk: Conversation, target: ChatEvent) {
   const written = await writeReply(env, batch, talk, target);
-  return written === null ? null : checkedReply(env, batch.intent, written, talk.people);
+  if (written === null) return null;
+  const { reaction, text } = parseReaction(written);
+  if (text === "") return reaction ? { reaction, text: null } : null;
+  return { reaction, text: checkedReply(env, batch.intent, text, talk.people) };
 }
 
 async function runBatch(env: Env, batch: Batch): Promise<void> {
@@ -230,9 +234,11 @@ async function runBatch(env: Env, batch: Batch): Promise<void> {
   const speaker = target.user ?? "";
   const talk = await conversation(env, batch);
   if (batch.intent === "join" && !(await shouldJoin(env, batch, talk, speaker))) return;
-  const text = await postableReply(env, batch, talk, target);
-  if (text === null) return;
-  const posted = await ctx.say({ channel: target.channel, text, ...replyThread(target) });
+  const planned = await plannedReply(env, batch, talk, target);
+  if (planned === null) return;
+  if (planned.reaction) await env.web.react(target.channel, target.ts, planned.reaction);
+  if (planned.text === null) return;
+  const posted = await ctx.say({ channel: target.channel, text: planned.text, ...replyThread(target) });
   if (posted) await learnFrom(env, speaker, batch.events, talk.people).catch(() => ctx.log.warn("chat.learn_failed"));
 }
 

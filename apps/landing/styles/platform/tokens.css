@@ -61,6 +61,16 @@
 
   /* Warning: real state only (changes requested, a caution). Error and success are --pf-err and --pf-ok in platform.css. */
   --pf-warn: #E3B341;
+
+  /* The one page column: 920px at the narrowest desktop, growing with the window to 1200px at 1600px. Pages set no wide
+     width of their own. */
+  --pf-content-max: clamp(920px, 75vw, 1200px);
+}
+/* The shell's column, and body text one step up (15px to 16px) from 1600px. The clamp steps at that width without adding a
+   media-query breakpoint. */
+.pf.pf-workbench {
+  --pf-wide: var(--pf-content-max);
+  --pf-text-body: calc(clamp(15px, 100vw - 1584px, 16px) * var(--reading-scale, 1));
 }
 html[data-display-theme="light"] .pf { --pf-warn: #7A4F00; }
 html:is([data-strong-contrast="true"], [data-system-contrast="true"])[data-display-theme="light"] .pf { --pf-warn: #5C3A00; }
@@ -104,6 +114,9 @@ html[data-display-theme="light"] .pf {
   --pf-page-line: rgb(26 23 20 / 5.5%);
   --pf-figure: #c4491f;
 }
+/* One accent: on the participant surfaces, titles, tab marks and big figures follow --pf-ac in dark, as on the homepage.
+   The light and colour-vision rules are more specific and keep their own colour. */
+.pf:is(.pf-workbench, .pf-focus, .pf-signin) { --pf-paper-title: var(--pf-ac); --pf-figure: var(--pf-ac); }
 /* The Era meter (This Era): gold on graphite, rust on paper, 3:1 or better on a sheet in both themes. */
 .pf { --pf-era-meter: #ffd36b; }
 html[data-display-theme="light"] .pf { --pf-era-meter: #8a3413; }

@@ -54,6 +54,7 @@ Written from the code on this base. Each names its routes and code, and says wha
 | [`research-mode-builder-benefit.md`](research-mode-builder-benefit.md) | Proposal: planned, not built | A Research Mode bonus needs the owner's approval first (open decision in `plans/ROADMAP.md`) |
 | [`pixl-style-journals.md`](pixl-style-journals.md) | Scoped brief, 20 Dec 2026 | Journals are optional and work as Pixl's do: the writer, the project journal, the ship checklist and the verdict form's credit line |
 | [`reviewer-mcp.md`](reviewer-mcp.md) | Scoped brief, 21 Dec 2026 | The reviewer site's MCP access page (Pixl's `/mcp`), its owner rail entry and the Settings line |
+| [`platform-paper-refresh.md`](platform-paper-refresh.md) | Scoped brief, 21 Dec 2026 | The participant shell in the homepage look, the new home page at `/dashboard` and Projects |
 
 ## Staff-stream briefs (open or untouched)
 

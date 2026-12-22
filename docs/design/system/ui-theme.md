@@ -219,7 +219,7 @@ The owner's four zine drawings are `public/loadout/sprites/track-{tools,systems,
 
 ## Project without a picture
 
-`ProjectCover` shows `CoverArt` when a project has no uploaded cover: a page from the builder's notebook.
+`ProjectCover` shows `CoverArt` when a project has no uploaded cover: the project's initial in its track colour, the small track drawing and five cells filled by stage. The notebook layers below are superseded where they differ from `cover-art.css`.
 
 | Layer | Rule |
 | --- | --- |

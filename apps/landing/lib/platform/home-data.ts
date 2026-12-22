@@ -1,0 +1,93 @@
+// What the home page (/dashboard) shows: the one next step, the Ore balances, the first saved shop item and the four track levels.
+// Server only (uses the database). Read only. The pure rules (which project, what it needs, how far the Ore gets) are tested in
+// home-data.test.ts. The next step follows the project page's: the same ship checks, the same button for each kind of blocker.
+import { db } from "./db";
+import { eligibilityRefusal } from "./eligibility-gate";
+import { journalOpen } from "./journal";
+import { listJournal } from "./journal-data";
+import { ledgerBalances } from "./ledger-data";
+import { shipJournals } from "./media-data";
+import { getOwnProfile } from "./profile-data";
+import { trackProgressForPerson } from "./progress-data";
+import { approvedHoursByTrack } from "./progress";
+import { phaseOf, STATUS, parseStatus } from "./project-status";
+import { projectTabHref } from "./project-tabs";
+import { fetchGithubReadme } from "./readme-source";
+import { lockFor, priceFor } from "./shop";
+import { shopItemFromDb } from "./shop-data";
+import { checkShip, firstTriggerBlocker, type ShipBlocker } from "./ship-gate";
+import { uploadsEnabled } from "./uploads";
+import { listSaved } from "./wishlist-data";
+
+// Ship blockers a builder clears by editing the project's details, so the step opens Settings and not the journal.
+const FIXED_IN_SETTINGS: readonly string[] = ["description_required", "track_required", "source_required", "source_invalid", "demo_invalid"];
+
+export type NextStep = { text: string; label: string; href: string };
+
+// The newest project the builder can still change. With none, the newest one that is waiting for a reviewer. Approved and banned
+// projects are finished. The list must be newest first.
+export function newestUnfinished<T extends { status: string }>(projects: readonly T[]): T | null {
+  return projects.find((project) => phaseOf(project.status) === "open") ?? projects.find((project) => phaseOf(project.status) === "waiting") ?? null;
+}
+
+export function nextStepFor(project: { id: string; status: string }, blocker: ShipBlocker | null): NextStep {
+  const base = `/dashboard/projects/${project.id}`;
+  const status = parseStatus(project.status);
+  if (!journalOpen(project.status)) {
+    return { text: status ? STATUS[status].line : "Check where it stands.", label: "See where it stands", href: projectTabHref(base, "ship") };
+  }
+  if (status === "needs-changes") return { text: "A reviewer asked for changes.", label: "See what to change", href: `${base}/ship` };
+  if (!blocker) return { text: "Ready to ship.", label: "Review and ship", href: `${base}/ship` };
+  if (FIXED_IN_SETTINGS.includes(blocker.code)) return { text: blocker.message, label: "Edit project details", href: projectTabHref(base, "settings") };
+  return { text: blocker.message, label: "New journal entry", href: `${base}/journal/new` };
+}
+
+// How far a balance gets towards a price: a whole percentage, rounded down, and the Ore still missing.
+export function towards(ore: number, price: number): { percent: number; left: number } {
+  if (price <= 0) return { percent: 100, left: 0 };
+  return { percent: Math.min(100, Math.max(0, Math.floor((ore / price) * 100))), left: Math.max(0, price - ore) };
+}
+
+export type HomeProject = { id: string; title: string; track: string | null; step: NextStep };
+
+// Null when there is nothing unfinished: the page then offers to start a project.
+export async function homeNextStep(viewer: { id: string; email: string }): Promise<HomeProject | null> {
+  const projects = await db().project.findMany({ where: { ownerId: viewer.id }, orderBy: [{ createdAt: "desc" }, { id: "desc" }] });
+  const project = newestUnfinished(projects);
+  if (!project) return null;
+
+  // The ship checks read the journal and the README, so they only run while the builder can still act on their answer.
+  let blocker: ShipBlocker | null = null;
+  if (journalOpen(project.status) && parseStatus(project.status) !== "needs-changes") {
+    const [entries, refusal, readmeText] = await Promise.all([listJournal(project.id), eligibilityRefusal(viewer), fetchGithubReadme(project.repoUrl)]);
+    const ship = checkShip(project, await shipJournals(entries), new Date(), {
+      uploadsOn: uploadsEnabled(),
+      eligibilityRefusal: refusal,
+      priorApprovedMinutes: project.approvedMinutes,
+      readmeText,
+    });
+    blocker = firstTriggerBlocker(ship);
+  }
+  return { id: project.id, title: project.title, track: project.track, step: nextStepFor(project, blocker) };
+}
+
+export async function homeSummary(personId: string) {
+  const [profile, balances, tracks, saved] = await Promise.all([
+    getOwnProfile(personId),
+    ledgerBalances(personId),
+    trackProgressForPerson(personId),
+    listSaved(personId),
+  ]);
+
+  // The first saved item that is still in the shop, at this builder's price.
+  let goal = null;
+  const approved = approvedHoursByTrack(tracks);
+  for (const id of saved) {
+    const item = await shopItemFromDb(id);
+    if (!item) continue;
+    const price = priceFor(item, approved);
+    goal = { item, price, lock: lockFor(item, approved), ...towards(balances.confirmed, price.final) };
+    break;
+  }
+  return { handle: profile?.handle ?? null, ore: balances.confirmed, pending: balances.pending, tracks, goal };
+}

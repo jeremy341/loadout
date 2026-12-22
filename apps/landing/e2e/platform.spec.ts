@@ -17,6 +17,7 @@ const VIEWPORTS = [
 ] as const;
 const SCHEMES = ["dark", "light"] as const;
 const PARTICIPANT_PAGES = [
+  "/dashboard",
   "/dashboard/projects",
   "/dashboard/settings",
   "/dashboard/shop",
@@ -61,15 +62,6 @@ async function setTheme(page: Page, width: number, height: number, scheme: (type
   await page.emulateMedia({ reducedMotion: "reduce", colorScheme: scheme });
   await page.addInitScript((theme) => localStorage.setItem("loadout-theme", theme), scheme);
 }
-
-test("the dashboard home is gone: /dashboard redirects to Projects with a permanent redirect", async ({ page, request }) => {
-  const response = await request.get("/dashboard", { maxRedirects: 0 });
-  expect(response.status()).toBe(308);
-  expect(response.headers().location).toMatch(/\/dashboard\/projects$/);
-  await page.goto("/dashboard");
-  await expect(page).toHaveURL(/\/dashboard\/projects$/);
-  await expect(page.getByRole("heading", { level: 1, name: "Projects" })).toBeVisible({ timeout: 30000 });
-});
 
 test("Projects is the Stasis grid: no Next up box and no track levels, the Docs link is in the sidebar", async ({ page }) => {
   await page.goto("/dashboard/projects");
@@ -335,13 +327,13 @@ for (const path of ["/dashboard/staff/users", "/dashboard/review", "/dashboard/r
   });
 }
 
-// The sidebar has eight links and the account area holds the rest, and there is no staff group, whoever is signed in. A staff person sees what a builder sees.
-test("the sidebar has the nine participant links and no staff links", async ({ page }) => {
+// The sidebar has ten links and the account area holds the rest, and there is no staff group, whoever is signed in. A staff person sees what a builder sees.
+test("the sidebar has the ten participant links and no staff links", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/dashboard/projects");
   const nav = page.getByRole("navigation", { name: "Participant" });
   await expect(nav).toBeVisible({ timeout: 30000 });
-  await expect(nav.getByRole("link")).toHaveText(["Projects", "Review Queue", "Explore", "Community", "Shop", "Expeditions", "Orders", "Custom Orders", "Docs"]);
+  await expect(nav.getByRole("link")).toHaveText(["Home", "Projects", "Review Queue", "Explore", "Community", "Shop", "Expeditions", "Orders", "Custom Orders", "Docs"]);
   for (const name of ["Referrals", "Ideas", "Profile", "Ledger", "Settings", "Events", "Users", "Review", "Reviewers", "Audit log", "Feature flags", "Flags"]) {
     await expect(nav.getByRole("link", { name, exact: true })).toHaveCount(0);
   }

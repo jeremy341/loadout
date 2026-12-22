@@ -46,7 +46,7 @@ test("the dashed New project tile is the last tile and the card follows the Stas
     await expect(card.locator(".ui-status")).toHaveText("Draft");
     await expect(card.locator(".pf-sg-track")).toHaveText("Hardware");
     await expect(card.locator(".pf-sp-tag")).toHaveCount(0);
-    await expect(card.locator(".pf-sg-hours")).toHaveText("0 M");
+    await expect(card.locator(".pf-sg-hours")).toHaveText("0 H");
     await expect(card).toHaveAccessibleDescription("0 H approved, 0 H pending");
     await expect(card).not.toContainText("H logged");
     // The Next up box and the four track levels are gone from this page.
@@ -59,7 +59,7 @@ test("the dashed New project tile is the last tile and the card follows the Stas
     // The page is the title, one line of copy and the cards: no filters or tabs and no hours strip.
     await expect(page.getByText("Hours approved")).toHaveCount(0);
     await expect(page.getByRole("list", { name: "Your projects by status" })).toHaveCount(0);
-    await expect(card.locator(".pf-cover-mark")).toHaveCount(0);
+    await expect(card.locator(".pf-cover-mark")).toHaveText("G");
 
     await expect(page.getByTestId("projects-filter")).toHaveCount(0);
     await expect(page.getByRole("navigation", { name: "Project stage" })).toHaveCount(0);

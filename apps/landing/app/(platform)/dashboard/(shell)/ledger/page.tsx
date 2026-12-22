@@ -120,7 +120,7 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
               title="No Ore yet"
               action={
                 <>
-                  <Link href="/dashboard">Go to Projects</Link> or <Link href="/dashboard/explore">explore what others build</Link>
+                  <Link href="/dashboard/projects">Go to Projects</Link> or <Link href="/dashboard/explore">explore what others build</Link>
                 </>
               }
             >

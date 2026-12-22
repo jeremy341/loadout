@@ -3,12 +3,27 @@ import { Status } from "@/components/ui/Status";
 import { statusKeyFor } from "@/components/ui/statuses";
 import { cardFoot } from "@/lib/platform/project-card";
 import { profileProjectHref } from "@/lib/platform/profile-view";
+import { parseStatus, phaseOf } from "@/lib/platform/project-status";
 import { projectStatusLabel } from "@/lib/platform/projects";
-import { formatDepth, projectHours } from "@/lib/platform/progress";
+import { projectHours } from "@/lib/platform/progress";
+import { DESCRIPTION_MIN } from "@/lib/platform/ship-gate";
 import { PinGlyph } from "./PinGlyph";
 import { ProjectCover } from "./ProjectCover";
 
-export type ProjectsGridCardData = { id: string; title: string; description: string | null; track: string | null; status: string; approvedMinutes: number; pinned?: boolean };
+export type ProjectsGridCardData = { id: string; title: string; description: string | null; track: string | null; status: string; repoUrl: string | null; approvedMinutes: number; pinned?: boolean; cover?: { id: string; width: number; height: number } | null };
+
+// The one line under a card that says what comes next, from the project's own record. The fields are asked for in the ship gate's
+// order. The full ship checks (journals, README, eligibility) run on the project page, not once per card.
+function nextLine(project: ProjectsGridCardData): string {
+  const phase = phaseOf(project.status);
+  if (phase === "waiting") return "Waiting for a reviewer";
+  if (phase === "decided") return parseStatus(project.status) === "approved" ? "Shipped" : "Ask support";
+  if (parseStatus(project.status) === "needs-changes") return "Next: read the changes";
+  if (!project.track) return "Next: pick a track";
+  if ((project.description ?? "").trim().length < DESCRIPTION_MIN) return "Next: a longer description";
+  if (!project.repoUrl?.trim()) return "Next: add a source link";
+  return "Next: log work, then ship";
+}
 
 export function ProjectsGridCard({ project }: Readonly<{ project: ProjectsGridCardData }>) {
   const hours = projectHours(project);
@@ -16,8 +31,8 @@ export function ProjectsGridCard({ project }: Readonly<{ project: ProjectsGridCa
   const footId = `pf-sg-foot-${project.id}`;
   const statusKey = statusKeyFor(project.status);
   return (
-    <Link className="pf-sg-card pf-paper" data-track={project.track ? project.track.toLowerCase() : undefined} href={profileProjectHref(true, project.id)} aria-labelledby={titleId} aria-describedby={footId}>
-      <ProjectCover status={project.status} track={project.track} hours={hours} depth={false} badges={false} title={project.title} />
+    <Link className="pf-sg-card pf-paper pf-boil" data-track={project.track ? project.track.toLowerCase() : undefined} href={profileProjectHref(true, project.id)} aria-labelledby={titleId} aria-describedby={footId}>
+      <ProjectCover status={project.status} track={project.track} hours={hours} depth={false} badges={false} cover={project.cover} title={project.title} />
       <span className="pf-sg-body">
         <span className="pf-sg-title" id={titleId}>
           {project.pinned ? (
@@ -35,10 +50,11 @@ export function ProjectsGridCard({ project }: Readonly<{ project: ProjectsGridCa
           {cardFoot(hours)}
         </span>
         {project.description ? <span className="pf-sg-desc">{project.description}</span> : null}
+        <span className="pf-sg-next">{nextLine(project)}</span>
         <span className="pf-sg-bottom" aria-hidden="true">
-          <span className="pf-sg-depth">
-            <span className="pf-sg-hours">{formatDepth(hours.approved)}</span>
-            <span className="pf-sg-deep">deep</span>
+          <span className="pf-sg-time">
+            <span className="pf-sg-hours">{hours.approved} H</span>
+            <span className="pf-sg-unit">approved</span>
           </span>
           <span className="pf-sg-arrow">→</span>
         </span>

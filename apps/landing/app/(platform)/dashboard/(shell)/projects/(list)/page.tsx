@@ -24,6 +24,12 @@ export default async function ProjectsPage({ searchParams }: Readonly<{ searchPa
     select: { id: true, title: true, description: true, track: true, status: true, repoUrl: true, submittedAt: true, statusChangedAt: true, approvedMinutes: true },
   });
   const { items, paging } = gridItems(all, page);
+  // The uploaded covers of the projects on this page, newest first: the first one found for a project is the one it shows.
+  const covers = await db().journalMedia.findMany({
+    where: { projectId: { in: items.flatMap((item) => (item.kind === "project" ? [item.project.id] : [])) }, kind: "cover", deletedAt: null },
+    orderBy: { createdAt: "desc" },
+    select: { id: true, projectId: true, width: true, height: true },
+  });
   const invites = await listInvitesFor(viewer.id);
 
   return (
@@ -40,7 +46,7 @@ export default async function ProjectsPage({ searchParams }: Readonly<{ searchPa
             {items.map((item) =>
               item.kind === "new" ? null : (
                 <li key={item.project.id}>
-                  <ProjectsGridCard project={item.project} />
+                  <ProjectsGridCard project={{ ...item.project, cover: covers.find((cover) => cover.projectId === item.project.id) }} />
                 </li>
               ),
             )}

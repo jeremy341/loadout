@@ -1,6 +1,7 @@
-// The /loadout-pixelavatar command. It makes a pixel-art copy of the requester's own profile picture and posts it in an allowed
-// channel, then sends the requester a private note with a delete control. Only the person who made the picture, or a helper, can
-// delete it. Who made each picture is kept in memory only (requesters.ts), so after a restart only helpers can delete.
+// The /loadout-pixelavatar command. It makes a pixel-art copy of a member's profile picture (the requester's own, or a member they
+// mention) and posts it in an allowed channel, then sends the requester a private note with a delete control. The person who made
+// the picture, the member it shows, or a helper can delete it. Who made and who is shown in each picture is kept in memory only
+// (requesters.ts), so after a restart only helpers can delete.
 // API: createAvatarCommand(deps) -> { handle(args), onDelete(body, action) }; neither rejects. DELETE_ACTION is the button's action id.
 //      deps = { web, site, log, fetch, isHelper }. The command is off unless ctx.config.avatarChannelIds lists the channel.
 //      Only the workspace's own members are used: bots, deactivated accounts, guests, Slack Connect strangers and other teams are refused.
@@ -30,29 +31,29 @@ const PICTURE_COMMENT = "Pixel avatar";
 const MESSAGES = {
   off: "The pixel avatar command is off.",
   notHere: "The pixel avatar command is not on in this channel.",
-  usage: "Use: /loadout-pixelavatar [size], for example /loadout-pixelavatar 12. It uses your own profile picture only. The size is from 2 to 64, and the default is 8.",
+  usage: "Use: /loadout-pixelavatar [@member] [size], for example /loadout-pixelavatar 12. Without a member it uses your own profile picture. The size is from 2 to 64, and the default is 8.",
   sizeRange: "The size must be a whole number from 2 to 64.",
   cooldown: "Wait a minute before making another pixel avatar.",
   busy: "Another pixel avatar is being made. Try again in a moment.",
-  noMember: "I could not find your profile.",
-  lookupFailed: "I could not look up your profile. Try again in a moment.",
+  noMember: "I could not find that profile.",
+  lookupFailed: "I could not look up that profile. Try again in a moment.",
   notMember: "I can only make a pixel avatar for a current member of this workspace.",
-  noPicture: "You have no profile picture.",
-  tooLarge: "Your picture is over 5 MB, so I cannot make a pixel avatar from it.",
-  downloadFailed: "I could not download your picture. Try again later.",
-  notSlackPicture: "Your picture is not one Slack hosts, so I cannot make a pixel avatar from it.",
+  noPicture: "That profile has no profile picture.",
+  tooLarge: "That picture is over 5 MB, so I cannot make a pixel avatar from it.",
+  downloadFailed: "I could not download that picture. Try again later.",
+  notSlackPicture: "That picture is not one Slack hosts, so I cannot make a pixel avatar from it.",
   format: "I can only read PNG and JPEG pictures.",
-  dimensions: "Your picture is over 4096 pixels a side, so I cannot make a pixel avatar from it.",
-  unreadable: "I could not read your picture.",
+  dimensions: "That picture is over 4096 pixels a side, so I cannot make a pixel avatar from it.",
+  unreadable: "I could not read that picture.",
   notInChannel: "I am not in this channel. Invite me to it, then try again.",
   missingScope: "I need the files:write permission to post pictures. A workspace admin can add it.",
   postFailed: "I could not post the picture. Try again in a moment.",
   noButton: "The picture is posted, but I could not add the delete button. Ask a helper to remove it if you need to.",
-  noteText: "Your pixel avatar is posted in this channel. Only you or a helper can delete it, with the button below.",
+  noteText: "The pixel avatar is posted in this channel. You, the member it shows, or a helper can delete it, with the button below.",
   deleteButton: "Delete picture",
   deleted: "Deleted.",
   gone: "That picture is already gone.",
-  deleteDenied: "Only the person who made this picture, or a helper, can delete it.",
+  deleteDenied: "Only the person who made this picture, the member it shows, or a helper can delete it.",
   deleteFailed: "I could not delete the picture. Try again in a moment.",
 };
 
@@ -89,8 +90,8 @@ export function channelRefusal(config: Pick<Config, "avatarChannelIds"> & Silenc
   return config.avatarChannelIds.includes(channel) ? null : copy(MESSAGES.notHere);
 }
 
-async function findMember(web: AvatarDeps["web"], requester: string, teamId: string): Promise<Step<MemberProfile>> {
-  const found = await web.member(requester);
+async function findMember(web: AvatarDeps["web"], slackId: string, teamId: string): Promise<Step<MemberProfile>> {
+  const found = await web.member(slackId);
   if (!found.ok) return refuse(found.code === "user_not_found" ? MESSAGES.noMember : MESSAGES.lookupFailed);
   if (!isMakeable(found.value, teamId)) return refuse(MESSAGES.notMember);
   if (!found.value.avatarUrl) return refuse(MESSAGES.noPicture);
@@ -149,7 +150,7 @@ function noteBlocks(fileId: string): SlackBlock[] {
 
 // The whole flow from a request to a posted picture. Each step can stop it with a private message.
 async function makeAndPost(deps: AvatarDeps, command: AvatarCommand, request: PixelRequest): Promise<Step<string>> {
-  const member = await findMember(deps.web, command.user_id, command.team_id ?? "");
+  const member = await findMember(deps.web, request.target ?? command.user_id, command.team_id ?? "");
   if (!member.ok) return member;
   const bytes = await fetchPicture(deps, member.value.avatarUrl);
   if (!bytes.ok) return bytes;
@@ -169,7 +170,7 @@ async function runRequest(state: Requests, command: AvatarCommand, reply: SlashR
     await reply({ text: posted.message });
     return;
   }
-  state.requesters.remember(posted.value, command.user_id);
+  state.requesters.remember(posted.value, command.user_id, request.target);
   const noted = await state.deps.web.ephemeral({ channel: command.channel_id, user: command.user_id, text: copy(MESSAGES.noteText), blocks: noteBlocks(posted.value) });
   if (!noted.ok) await reply({ text: copy(MESSAGES.noButton) });
 }
@@ -207,8 +208,8 @@ export function createAvatarCommand(deps: AvatarDeps) {
     }
   }
 
-  // The delete control. The value is only a file id: the press is allowed for the person who made the picture, or a helper, and
-  // a picture with no remembered maker (after a restart) can only be deleted by a helper.
+  // The delete control. The value is only a file id: the press is allowed for the person who made the picture, the member it shows,
+  // or a helper, and a picture with no remembered maker (after a restart) can only be deleted by a helper.
   async function onDelete(body: unknown, action: unknown): Promise<void> {
     const press = readPress(body, action);
     if (!press) return;
@@ -239,7 +240,7 @@ function readPress(body: unknown, action: unknown): Press | null {
 
 async function deletePicture(deps: AvatarDeps, requesters: RequesterMemory, press: Press): Promise<void> {
   const { clicker, fileId } = press;
-  const own = requesters.requesterOf(fileId) === clicker;
+  const own = requesters.requesterOf(fileId) === clicker || requesters.subjectOf(fileId) === clicker;
   if (!own && !(await deps.isHelper(clicker))) {
     await noteTo(deps, press, MESSAGES.deleteDenied);
     return;

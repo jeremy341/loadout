@@ -1,6 +1,6 @@
 // The pixel-art avatar command, pure rules: the request, a picture's format and size read from its header (before any pixel is
 // decoded), the avatar host check, and the pixelating itself. Nothing here touches the network or Slack, so it is tested alone.
-// API: parseAvatarRequest(text) -> { ok, value: { size } } or { ok: false, reason: "usage" | "size" };
+// API: parseAvatarRequest(text) -> { ok, value: { size, target? } } or { ok: false, reason: "usage" | "size" };
 //      pictureFormat(bytes) -> "png" | "jpeg" | null; pictureSize(bytes) -> { width, height } | null;
 //      withinPictureLimits(size) -> boolean; boundedPng(bytes) -> boolean (safe to hand to the PNG decoder); avatarUrl(raw) -> URL | null (https, and an exact Slack avatar host only);
 //      pixelate(picture, size) -> Picture. A picture is { width, height, data } with RGBA bytes, four per pixel.
@@ -17,18 +17,26 @@ const OUTPUT_SIDE = 512;
 // Slack's own avatar hosts. Anything else, including a redirect to another host, is refused.
 const AVATAR_HOSTS: readonly string[] = ["avatars.slack-edge.com", "ca.slack-edge.com"];
 
-export type PixelRequest = { size: number };
+// target is the member whose picture is used when the requester names someone; without it, the requester's own.
+// Slack's own bot account, which users.info does not mark as a bot.
+const SLACKBOT = "USLACKBOT";
+
+export type PixelRequest = { size: number; target?: string };
 export type PixelParse = { ok: true; value: PixelRequest } | { ok: false; reason: "usage" | "size" };
 export type Picture = { width: number; height: number; data: Uint8Array };
 
-// "[size]": an optional whole-number size. The picture is always the requester's own, so naming anyone is a usage error.
+// "[@member] [size]": an optional Slack mention of a member, then an optional whole-number size. A typed "@name" that Slack did not
+// turn into a mention cannot be looked up, so it is a usage error, as are more than two words.
 export function parseAvatarRequest(text: string): PixelParse {
-  const [word, ...extra] = text.trim().split(/\s+/).filter(Boolean);
-  if (word === undefined) return { ok: true, value: { size: PIXEL_SIZE_DEFAULT } };
-  if (extra.length > 0 || namesSomeone(word)) return { ok: false, reason: "usage" };
-  const size = parsePixelSize(word);
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  if (words.length > 2) return { ok: false, reason: "usage" };
+  const target = words[0] !== undefined && namesSomeone(words[0]) ? parseMentionId(words[0]) : null;
+  if (words[0] !== undefined && namesSomeone(words[0]) && (target === null || target === SLACKBOT)) return { ok: false, reason: "usage" };
+  const rest = target === null ? words : words.slice(1);
+  if (rest.length > 1 || rest.some(namesSomeone)) return { ok: false, reason: "usage" };
+  const size = rest[0] === undefined ? PIXEL_SIZE_DEFAULT : parsePixelSize(rest[0]);
   if (size === null) return { ok: false, reason: "size" };
-  return { ok: true, value: { size } };
+  return { ok: true, value: target === null ? { size } : { size, target } };
 }
 
 function namesSomeone(word: string): boolean {

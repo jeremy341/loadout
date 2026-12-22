@@ -267,9 +267,9 @@ function readSummary(r: Reader, ai: AiConfig, helpChannelId: string): SummaryCon
   return { summaryChannelIds, summaryEverywhere: !listed && ai.anthropicApiKey !== "" };
 }
 
-type FeatureConfig = Pick<Config, "deleteReactionEmoji" | "welcomeEnabled" | "welcomeChannelId" | "logChannelId">;
+type FeatureConfig = Pick<Config, "deleteReactionEmoji" | "welcomeEnabled" | "welcomeChannelId" | "welcomePingSlackId" | "logChannelId">;
 
-// The staff features: delete a bot message by reaction, the welcome direct message and the ship log. The welcome is on by default and
+// The staff features: delete a bot message by reaction, the public welcome and the ship log. The welcome is on by default and
 // runs once WELCOME_CHANNEL_ID names its channel; WELCOME_ENABLED=true written out without a channel is a mistake and is refused.
 function readFeatures(r: Reader): FeatureConfig {
   const deleteReactionEmoji = r.get("DELETE_REACTION_EMOJI");
@@ -280,10 +280,16 @@ function readFeatures(r: Reader): FeatureConfig {
   const welcomeChannelId = r.optionalChannel("WELCOME_CHANNEL_ID");
   const switchedOn = TRUE_WORDS.includes(r.get("WELCOME_ENABLED").toLowerCase());
   if (switchedOn && !welcomeChannelId) r.problems.push("WELCOME_ENABLED=true needs WELCOME_CHANNEL_ID");
-  return { deleteReactionEmoji, welcomeEnabled: welcomeEnabled && welcomeChannelId !== "", welcomeChannelId, logChannelId: r.optionalChannel("LOG_CHANNEL_ID") };
+  return {
+    deleteReactionEmoji,
+    welcomeEnabled: welcomeEnabled && welcomeChannelId !== "",
+    welcomeChannelId,
+    welcomePingSlackId: r.optionalId("WELCOME_PING_SLACK_ID"),
+    logChannelId: r.optionalChannel("LOG_CHANNEL_ID"),
+  };
 }
 
-type ChatConfig = Pick<Config, "chatEnabled" | "joinInPercent" | "joinInCooldownMinutes" | "memoryLearningEnabled">;
+type ChatConfig = Pick<Config, "chatEnabled" | "joinInPercent" | "joinInCooldownMinutes" | "memoryLearningEnabled" | "braveSearchKey">;
 
 // Conversation (the Pixorpheus parity change): the bot answers when it is named or @-mentioned in a channel it is in, answers direct
 // messages, and now and then joins a conversation uninvited. It learns harmless facts about the people it talks with. All on by default.
@@ -294,6 +300,8 @@ function readChat(r: Reader): ChatConfig {
     joinInPercent: r.integer("CHAT_JOIN_IN_PERCENT", 45, 0, 100),
     joinInCooldownMinutes: r.integer("CHAT_JOIN_IN_COOLDOWN_MINUTES", 10, 1, 1440),
     memoryLearningEnabled: r.bool("MEMORY_LEARNING_ENABLED", true),
+    // Web search in direct-message replies, on whenever the key is set.
+    braveSearchKey: r.get("BRAVE_SEARCH_KEY"),
   };
 }
 

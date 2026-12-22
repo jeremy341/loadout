@@ -36,6 +36,7 @@ const OPTIONAL_MODULES = [
   "./modules/reactdelete/index.ts",
   "./modules/welcome/index.ts",
   "./modules/chat/index.ts",
+  "./modules/fun/index.ts",
 ] as const;
 
 // A failed import (a missing folder included) is thrown to registerOptional, which logs module_load_failed with the error's code

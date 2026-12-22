@@ -166,6 +166,20 @@ describe.skipIf(!usable)("the bot's own tables (Postgres)", () => {
     cleanups.push(() => db.query(`DELETE FROM "AuditEvent" WHERE "targetId" = ANY(ARRAY(SELECT jsonb_array_elements_text($1::text::jsonb)))`, [JSON.stringify(mine)]));
   });
 
+  test("a communication style replaces the last one, keeps at most three words, and goes with memory off", async () => {
+    const who = person();
+    cleanups.push(() => db.query(`DELETE FROM "BotMemoryFact" WHERE "slackId" = $1`, [who]));
+    cleanups.push(() => db.query(`DELETE FROM "BotMemoryConsent" WHERE "slackId" = $1`, [who]));
+    await site.rememberFacts(who, [{ text: "Building a synth in Rust", sourceTs: ts(1) }]);
+    expect(await site.rememberTraits(who, ["chatty", "Blunt"], ts(2))).toEqual({ stored: 2 });
+    expect(await site.rememberTraits(who, ["curious", "playful", "witty", "chill"], ts(3))).toEqual({ stored: 3 });
+    const texts = (await site.memory(who, who)).facts.map((f) => f.text).sort();
+    expect(texts).toEqual(["Building a synth in Rust", "Communication style: curious", "Communication style: playful", "Communication style: witty"]);
+    await site.setMemoryConsent(who, false);
+    expect(await site.rememberTraits(who, ["chatty"], ts(4))).toEqual({ stored: 0 });
+    expect((await site.memory(who, who)).facts).toEqual([]);
+  });
+
   test("memory learns until the person turns it off, scrubs and caps what it keeps, and audits someone else's read", async () => {
     const who = person();
     const viewer = person();

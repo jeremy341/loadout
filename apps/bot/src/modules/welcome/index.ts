@@ -1,18 +1,22 @@
-// Welcome direct message (spec W1.4). When someone joins the welcome channel, the bot DMs them once after a short settle.
-// The record of who was welcomed is in memory only: nothing is stored, and a restart forgets it.
-// API: createWelcome(deps) -> { onJoin(event) } (never rejects); the DM never goes to the channel as a fallback.
+// Public welcome. When someone joins the welcome channel, the bot greets them by mention in that channel once, after a short settle,
+// and, when a staff member is set, pings them in the greeting's thread. The record of who was welcomed is in memory only: nothing is
+// stored, and a restart forgets it.
+// API: createWelcome(deps) -> { onJoin(event) } (never rejects).
 //      default BotModule { name: "welcome", register(app, ctx) }, which registers nothing unless WELCOME_ENABLED is set.
 import type { App } from "@slack/bolt";
 import { createWindowLimiter } from "../../limits";
 import { getSlackWeb, type SlackWeb } from "../../slack/app";
 import type { BotModule, Ctx, Logger } from "../../types";
-import { WELCOME_RETRY_AFTER_FAILURE_MS, WELCOME_SETTLE_MS, WELCOMES_PER_MINUTE, welcomeText } from "./rules";
+import { WELCOME_RETRY_AFTER_FAILURE_MS, WELCOME_SETTLE_MS, WELCOMES_PER_MINUTE, pingText, welcomeText } from "./rules";
 
 export type WelcomeDeps = {
   channelId: string;
   helpChannelId: string;
+  // The staff member pinged in the greeting's thread; empty means no ping.
+  pingSlackId: string;
   web: Pick<SlackWeb, "userInfo">;
-  dm: Ctx["dm"];
+  say: Ctx["say"];
+  random: () => number;
   log: Logger;
   now: () => number;
   sleep: (ms: number) => Promise<void>;
@@ -24,7 +28,6 @@ type Mark = { state: "pending" } | { state: "done" } | { state: "failed"; at: nu
 export function createWelcome(deps: WelcomeDeps) {
   const marks = new Map<string, Mark>();
   const limiter = createWindowLimiter({ limit: WELCOMES_PER_MINUTE, windowMs: 60_000 });
-  const text = welcomeText(deps.helpChannelId);
 
   // Decides at once, before any await, so two joins in a row cannot both get past it.
   const claim = (user: string): boolean => {
@@ -54,13 +57,14 @@ export function createWelcome(deps: WelcomeDeps) {
         deps.log.warn("welcome.rate_limited");
         return;
       }
-      const sent = await deps.dm(user, text);
-      if (sent.ok) {
-        marks.set(user, { state: "done" });
+      const posted = await deps.say({ channel: deps.channelId, text: welcomeText(user, deps.helpChannelId, deps.random()) });
+      if (!posted) {
+        marks.set(user, { state: "failed", at: deps.now() });
+        deps.log.warn("welcome.post_failed");
         return;
       }
-      marks.set(user, { state: "failed", at: deps.now() });
-      deps.log.warn("welcome.dm_failed", { code: sent.code });
+      marks.set(user, { state: "done" });
+      if (deps.pingSlackId) await deps.say({ channel: deps.channelId, threadTs: posted.ts, text: pingText(deps.pingSlackId) });
     } catch (err) {
       marks.set(user, { state: "failed", at: deps.now() });
       deps.log.warn("welcome.failed", { errorName: err instanceof Error ? err.name : "unknown" });
@@ -83,8 +87,10 @@ export default {
     const welcome = createWelcome({
       channelId: ctx.config.welcomeChannelId,
       helpChannelId: ctx.config.helpChannelId,
+      pingSlackId: ctx.config.welcomePingSlackId,
       web: getSlackWeb(app.client, ctx.log),
-      dm: ctx.dm,
+      say: ctx.say,
+      random: Math.random,
       log: ctx.log,
       now: () => ctx.now().getTime(),
       sleep: (ms) => new Promise<void>((resolve) => setTimeout(resolve, ms)),

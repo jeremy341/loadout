@@ -329,7 +329,7 @@ function factFakes(store: Store): Pick<SiteClient, "listServerFacts" | "addServe
   };
 }
 
-type MemoryFakes = Pick<SiteClient, "memory" | "setMemoryConsent" | "forgetMemory" | "rememberFacts">;
+type MemoryFakes = Pick<SiteClient, "memory" | "setMemoryConsent" | "forgetMemory" | "rememberFacts" | "rememberTraits">;
 
 // Learning is on unless the person turned it off; turning it off removes their facts, and the oldest is dropped past 100.
 function memoryFakes(store: Store): MemoryFakes {
@@ -374,6 +374,18 @@ function memoryFakes(store: Store): MemoryFakes {
       }
       state.memory.set(slackId, kept.slice(-100));
       return { stored: facts.filter((f) => f.text.trim() !== "").length };
+    },
+
+    async rememberTraits(slackId, traits, sourceTs) {
+      enter("rememberTraits");
+      if (state.memoryOptOuts.has(slackId)) return { stored: 0 };
+      const lead = "Communication style: ";
+      const kept = (state.memory.get(slackId) ?? []).filter((f) => !f.text.startsWith(lead));
+      const words = [...new Set(traits.map((t) => t.trim().toLowerCase()).filter((t) => t !== ""))].slice(0, 3);
+      const at = nowIso();
+      for (const word of words) kept.push({ id: nextId("mf"), text: `${lead}${word}`, sourceTs, createdAt: at, updatedAt: at });
+      state.memory.set(slackId, kept.slice(-100));
+      return { stored: words.length };
     },
   };
 }

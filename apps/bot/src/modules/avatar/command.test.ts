@@ -149,12 +149,22 @@ describe("/loadout-pixelavatar", () => {
     expect(asked).toEqual([ADA]);
   });
 
-  test("naming anyone gets the usage line, with no lookup and no picture", async () => {
+  test("a mentioned member's picture is used, and they can delete it too", async () => {
     const asked: string[] = [];
     const t = setup({ member: (id) => (asked.push(id), { ok: true, value: profile() }) });
-    for (const text of [`<@${BEA}>`, `<@${BEA}> 12`, BEA, `<@${ADA}>`, "<@USLACKBOT>"]) await t.ask(ADA, text);
-    expect(t.replies).toHaveLength(5);
-    for (const reply of t.replies) expect(reply).toContain("your own profile picture only");
+    await t.ask(ADA, `<@${BEA}> 12`);
+    expect(asked).toEqual([BEA]);
+    expect(t.uploads).toHaveLength(1);
+    await t.press(BEA, FILE);
+    expect(t.removed).toEqual([FILE]);
+  });
+
+  test("a typed name that is not a mention gets the usage line, with no lookup and no picture", async () => {
+    const asked: string[] = [];
+    const t = setup({ member: (id) => (asked.push(id), { ok: true, value: profile() }) });
+    for (const text of ["@bea", "@bea 12"]) await t.ask(ADA, text);
+    expect(t.replies).toHaveLength(2);
+    for (const reply of t.replies) expect(reply).toContain("/loadout-pixelavatar [@member] [size]");
     expect(asked).toEqual([]);
     expect(t.uploads).toHaveLength(0);
   });
@@ -179,10 +189,10 @@ describe("/loadout-pixelavatar", () => {
   test("a member who cannot be found, and a member with no picture, get a private reason", async () => {
     const missing = setup({ member: () => ({ ok: false, code: "user_not_found", final: true }) });
     await missing.ask(ADA);
-    expect(missing.replies).toEqual(["I could not find your profile."]);
+    expect(missing.replies).toEqual(["I could not find that profile."]);
     const nopic = setup({ member: () => ({ ok: true, value: profile({ avatarUrl: "" }) }) });
     await nopic.ask(ADA);
-    expect(nopic.replies).toEqual(["You have no profile picture."]);
+    expect(nopic.replies).toEqual(["That profile has no profile picture."]);
   });
 
   test("a picture over the header limit is refused before it is decoded", async () => {
@@ -211,7 +221,7 @@ describe("/loadout-pixelavatar", () => {
   test("a picture that is not on a Slack host is refused as a permanent reason, not a retry", async () => {
     const t = setup({ member: () => ({ ok: true, value: profile({ avatarUrl: "https://evil.example.test/x.png" }) }) });
     await t.ask(ADA);
-    expect(t.replies).toEqual(["Your picture is not one Slack hosts, so I cannot make a pixel avatar from it."]);
+    expect(t.replies).toEqual(["That picture is not one Slack hosts, so I cannot make a pixel avatar from it."]);
     expect(t.uploads).toHaveLength(0);
   });
 
@@ -221,7 +231,7 @@ describe("/loadout-pixelavatar", () => {
     expect(big.replies[0]).toContain("over 5 MB");
     const failed = setup({ picture: () => new Response("gone", { status: 500 }) });
     await failed.ask(ADA);
-    expect(failed.replies).toEqual(["I could not download your picture. Try again later."]);
+    expect(failed.replies).toEqual(["I could not download that picture. Try again later."]);
   });
 
   test("a missing files:write permission is named in the private reply", async () => {
@@ -262,7 +272,7 @@ describe("the delete control", () => {
     await t.ask(ADA);
     await t.press(BEA, FILE);
     expect(t.removed).toHaveLength(0);
-    expect(t.ephemerals.at(-1)?.text).toBe("Only the person who made this picture, or a helper, can delete it.");
+    expect(t.ephemerals.at(-1)?.text).toBe("Only the person who made this picture, the member it shows, or a helper can delete it.");
   });
 
   test("a helper can delete someone else's picture, and that is audited", async () => {

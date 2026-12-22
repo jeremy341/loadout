@@ -86,13 +86,22 @@ async function ship({ command, reply, ctx, shipLog }: HandlerArgs): Promise<void
   await reply({ text: posted ? copy("Posted.") : COULD_NOT_POST });
 }
 
+// "/loadout-lastship" shows your own latest approved ship; "/loadout-lastship @member" shows theirs. Anything else gets the usage line.
 async function lastShip({ command, reply, ctx }: HandlerArgs): Promise<void> {
-  const latest = await ctx.site.lastShip(command.user_id);
-  if (!latest) {
-    await reply({ text: copy("You have no approved ships yet.") });
+  const text = command.text.trim();
+  const target = text === "" ? command.user_id : parseMentionId(text);
+  if (target === null) {
+    await reply({ text: copy("Use: /loadout-lastship, or /loadout-lastship @member for someone else's.") });
     return;
   }
-  await reply({ text: joinSafe([mrkdwn`Your latest approved ship: ${userText(latest.title, { oneLine: true })}`, safeLink(latest.url)], " ") });
+  const own = target === command.user_id;
+  const latest = await ctx.site.lastShip(target);
+  if (!latest) {
+    await reply({ text: own ? copy("You have no approved ships yet.") : mrkdwn`${mention(target)} has no approved ships yet.` });
+    return;
+  }
+  const lead = own ? copy("Your latest approved ship:") : mrkdwn`${mention(target)}'s latest approved ship:`;
+  await reply({ text: joinSafe([mrkdwn`${lead} ${userText(latest.title, { oneLine: true })}`, safeLink(latest.url)], " ") });
 }
 
 const ASK_OFF = "Docs answers are turned off.";

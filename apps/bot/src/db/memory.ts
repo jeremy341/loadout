@@ -27,6 +27,11 @@ export function storedFactText(raw: string): string {
   return clipChars(scrubQuestion(raw).replace(/\s+/g, " ").trim(), MEMORY_FACT_MAX).trim();
 }
 
+// Communication-style notes are kept as ordinary facts with this lead, so every way a fact is shown, kept for 180 days or deleted
+// (memory off, memory delete, an admin purge, account erasure) covers them too.
+export const TRAIT_LEAD = "Communication style: ";
+export const TRAITS_MAX = 3;
+
 const isReason = (why: string): boolean => why !== "" && Array.from(why).length <= REASON_MAX;
 
 async function learning(db: Db, slackId: string): Promise<boolean> {
@@ -34,7 +39,7 @@ async function learning(db: Db, slackId: string): Promise<boolean> {
   return rows[0] ? Boolean(rows[0].optedIn) : true;
 }
 
-type MemoryMethods = Pick<SiteClient, "memory" | "setMemoryConsent" | "forgetMemory" | "rememberFacts">;
+type MemoryMethods = Pick<SiteClient, "memory" | "setMemoryConsent" | "forgetMemory" | "rememberFacts" | "rememberTraits">;
 
 export function memoryStore(db: Db, now: () => Date): MemoryMethods {
   return {
@@ -98,6 +103,24 @@ export function memoryStore(db: Db, now: () => Date): MemoryMethods {
           [slackId],
         );
         return { stored };
+      });
+    },
+
+    async rememberTraits(slackId, traits, sourceTs) {
+      return db.transaction(async (tx) => {
+        await advisoryLock(tx, personLock(slackId));
+        if (!(await learning(tx, slackId))) return { stored: 0 };
+        const kept = [...new Set(traits.map((t) => storedFactText(t).toLowerCase()).filter((t) => t !== ""))].slice(0, TRAITS_MAX);
+        if (kept.length === 0) return { stored: 0 };
+        await tx.query(`DELETE FROM "BotMemoryFact" WHERE "slackId" = $1 AND "text" LIKE $2`, [slackId, `${TRAIT_LEAD}%`]);
+        const at = isoParam(now());
+        for (const trait of kept) {
+          await tx.query(
+            `INSERT INTO "BotMemoryFact" ("id", "slackId", "text", "sourceTs", "createdAt", "updatedAt") VALUES ($1, $2, $3, $4, $5::timestamp, $5::timestamp)`,
+            [newId(), slackId, `${TRAIT_LEAD}${trait}`, sourceTs, at],
+          );
+        }
+        return { stored: kept.length };
       });
     },
   };

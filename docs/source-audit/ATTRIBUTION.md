@@ -361,3 +361,9 @@ The evidence flags in `apps/landing/lib/platform/fraud/evidence-flags.ts`, the r
 ## Review fields and per-person hours, ideas from Ari, 2026-12-21
 
 Owner-defined review questions (`apps/landing/lib/platform/review-fields.ts`, the Review fields settings tab) and per-person deflation on team ships (`capAuthorMinutes` in `apps/landing/lib/platform/team-credit.ts`) take their idea from Hack Club's Ari (`hackclub/ari`, its custom review fields and per-member hour cuts). Ari publishes no licence file, so nothing was copied: the field types, limits, rules, words and code are LOADOUT's own.
+
+## Slack bot rest of Pixorpheus features, 2026-12-22
+
+Under the [decision recorded in DECISIONS.md](DECISIONS.md#slack-bot-the-rest-of-pixorpheuss-features--decided-22-december-2026), the joke, roast and slang commands, communication-style notes, web search in direct messages, the public welcome, and the last-ship and avatar commands for a mentioned member were added from the behaviour Pixorpheus's README describes (Pixl commit `16faa46ba6afb9c08aff632b1b054ec823dee67a`). `apps/pixorpheus` is AGPL-3.0 and excluded, and no Pixorpheus source file was opened. The prompts, word lists, greetings and limits are LOADOUT's own; the outside services (JokeAPI, Urban Dictionary, Brave Search) are the ones the README names or uses.
+
+**Screen.** A line comparison of the 36 changed and new TypeScript files (5,433 lines) against the 87 source files of `apps/pixorpheus/src` at that commit found two runs of four identical lines, both the generic `} catch { return …; } }` ending of a function, in files this change touched but did not add those endings to. As with the earlier screens, this cannot establish authorship or decide licensing.

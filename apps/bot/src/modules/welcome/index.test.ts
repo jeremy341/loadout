@@ -6,32 +6,34 @@ import { WELCOME_RETRY_AFTER_FAILURE_MS, WELCOME_SETTLE_MS, WELCOMES_PER_MINUTE 
 const WELCOME_CHANNEL = "C0000000WEL";
 const DAY = 24 * 60 * 60 * 1000;
 
-type Dm = { slackId: string; text: string };
+type Post = { channel: string; text: string; threadTs?: string };
 
 type Harness = {
   deps: WelcomeDeps;
-  dms: Dm[];
+  posts: Post[];
   sleeps: number[];
   lookups: string[];
   log: ReturnType<typeof fakeLog>;
   clock: { now: number };
-  setDmOk(ok: boolean): void;
+  setPostOk(ok: boolean): void;
   setBot(id: string, bot: boolean): void;
   setLookupFails(fails: boolean): void;
 };
 
 function harness(): Harness {
-  const dms: Dm[] = [];
+  const posts: Post[] = [];
   const sleeps: number[] = [];
   const lookups: string[] = [];
   const bots = new Set<string>();
   const clock = { now: Date.parse("2026-12-07T10:00:00.000Z") };
-  let dmOk = true;
+  let postOk = true;
   let lookupFails = false;
   const log = fakeLog();
   const deps: WelcomeDeps = {
     channelId: WELCOME_CHANNEL,
     helpChannelId: HELP_CHANNEL,
+    pingSlackId: "",
+    random: () => 0,
     web: {
       async userInfo(id) {
         lookups.push(id);
@@ -39,9 +41,9 @@ function harness(): Harness {
         return { ok: true, value: { bot: bots.has(id), name: "Ada" } };
       },
     },
-    dm: async (slackId, text) => {
-      dms.push({ slackId, text });
-      return dmOk ? { ok: true } : { ok: false, code: "cannot_dm", final: true };
+    say: async (args) => {
+      posts.push({ channel: args.channel, text: String(args.text), ...(args.threadTs ? { threadTs: args.threadTs } : {}) });
+      return postOk ? { ts: `1700.${posts.length}` } : null;
     },
     log,
     now: () => clock.now,
@@ -51,13 +53,13 @@ function harness(): Harness {
   };
   return {
     deps,
-    dms,
+    posts,
     sleeps,
     lookups,
     log,
     clock,
-    setDmOk: (ok) => {
-      dmOk = ok;
+    setPostOk: (ok) => {
+      postOk = ok;
     },
     setBot: (id, bot) => {
       if (bot) bots.add(id);
@@ -84,19 +86,30 @@ describe("registration", () => {
     const handler = app.events.get("member_joined_channel");
     if (!handler) throw new Error("no member_joined_channel handler registered");
     await handler({ event: join(MEMBER_ID, HELP_CHANNEL) });
-    expect(ctx.dms).toEqual([]);
+    expect(ctx.says).toEqual([]);
   });
 });
 
-describe("welcome direct message", () => {
-  test("a person joining the welcome channel gets one DM after the 10 second settle", async () => {
+describe("public welcome", () => {
+  test("a person joining the welcome channel is greeted by mention in that channel after the 10 second settle", async () => {
     const h = harness();
     const welcome = createWelcome(h.deps);
     await welcome.onJoin(join(MEMBER_ID));
     expect(h.sleeps).toEqual([WELCOME_SETTLE_MS]);
-    expect(h.dms).toHaveLength(1);
-    expect(h.dms[0]?.slackId).toBe(MEMBER_ID);
-    expect(h.dms[0]?.text).toContain(`<#${HELP_CHANNEL}>`);
+    expect(h.posts).toHaveLength(1);
+    expect(h.posts[0]?.channel).toBe(WELCOME_CHANNEL);
+    expect(h.posts[0]?.threadTs).toBeUndefined();
+    expect(h.posts[0]?.text).toContain(`<@${MEMBER_ID}>`);
+    expect(h.posts[0]?.text).toContain(`<#${HELP_CHANNEL}>`);
+  });
+
+  test("with a staff member set, they are pinged in the greeting's thread", async () => {
+    const h = harness();
+    const welcome = createWelcome({ ...h.deps, pingSlackId: "U0000000STF" });
+    await welcome.onJoin(join(MEMBER_ID));
+    expect(h.posts).toHaveLength(2);
+    expect(h.posts[1]).toMatchObject({ channel: WELCOME_CHANNEL, threadTs: "1700.1" });
+    expect(h.posts[1]?.text).toContain("<@U0000000STF>");
   });
 
   test("joins to other channels, and events with no user, do nothing at all", async () => {
@@ -104,7 +117,7 @@ describe("welcome direct message", () => {
     const welcome = createWelcome(h.deps);
     await welcome.onJoin(join(MEMBER_ID, HELP_CHANNEL));
     await welcome.onJoin({ channel: WELCOME_CHANNEL });
-    expect(h.dms).toEqual([]);
+    expect(h.posts).toEqual([]);
     expect(h.lookups).toEqual([]);
   });
 
@@ -112,7 +125,7 @@ describe("welcome direct message", () => {
     const h = harness();
     const welcome = createWelcome(h.deps);
     await Promise.all([welcome.onJoin(join(MEMBER_ID)), welcome.onJoin(join(MEMBER_ID))]);
-    expect(h.dms).toHaveLength(1);
+    expect(h.posts).toHaveLength(1);
   });
 
   test("a person is welcomed once per process, even when they join again later", async () => {
@@ -121,7 +134,7 @@ describe("welcome direct message", () => {
     await welcome.onJoin(join(MEMBER_ID));
     h.clock.now += 30 * DAY;
     await welcome.onJoin(join(MEMBER_ID));
-    expect(h.dms).toHaveLength(1);
+    expect(h.posts).toHaveLength(1);
   });
 
   test("bot and workspace app accounts are skipped, and not looked at again", async () => {
@@ -130,7 +143,7 @@ describe("welcome direct message", () => {
     const welcome = createWelcome(h.deps);
     await welcome.onJoin(join("U0000000BOT"));
     await welcome.onJoin(join("U0000000BOT"));
-    expect(h.dms).toEqual([]);
+    expect(h.posts).toEqual([]);
     expect(h.lookups).toEqual(["U0000000BOT"]);
   });
 
@@ -141,40 +154,40 @@ describe("welcome direct message", () => {
     await welcome.onJoin(join(MEMBER_ID));
     h.setLookupFails(false);
     await welcome.onJoin(join(MEMBER_ID));
-    expect(h.dms).toEqual([]);
+    expect(h.posts).toEqual([]);
     h.clock.now += WELCOME_RETRY_AFTER_FAILURE_MS;
     await welcome.onJoin(join(MEMBER_ID));
-    expect(h.dms).toHaveLength(1);
+    expect(h.posts).toHaveLength(1);
   });
 
-  test("a DM that cannot be opened is logged, not retried for 7 days, and never posted in the channel", async () => {
+  test("a greeting that cannot be posted is logged, not retried for 7 days, and pings nobody", async () => {
     const h = harness();
-    h.setDmOk(false);
-    const welcome = createWelcome(h.deps);
+    h.setPostOk(false);
+    const welcome = createWelcome({ ...h.deps, pingSlackId: "U0000000STF" });
     await welcome.onJoin(join(MEMBER_ID));
     await welcome.onJoin(join(MEMBER_ID));
-    expect(h.dms).toHaveLength(1);
-    expect(h.log.events).toEqual([{ level: "warn", event: "welcome.dm_failed", fields: { code: "cannot_dm" } }]);
+    expect(h.posts).toHaveLength(1);
+    expect(h.log.events).toEqual([{ level: "warn", event: "welcome.post_failed", fields: undefined }]);
     h.clock.now += WELCOME_RETRY_AFTER_FAILURE_MS;
-    h.setDmOk(true);
+    h.setPostOk(true);
     await welcome.onJoin(join(MEMBER_ID));
-    expect(h.dms).toHaveLength(2);
+    expect(h.posts).toHaveLength(3);
   });
 
   test("no more than 20 welcomes a minute; a person refused by the cap can be welcomed on a later join", async () => {
     const h = harness();
     const welcome = createWelcome(h.deps);
     for (let i = 0; i < WELCOMES_PER_MINUTE + 1; i += 1) await welcome.onJoin(join(`U00000${String(i).padStart(4, "0")}`));
-    expect(h.dms).toHaveLength(WELCOMES_PER_MINUTE);
+    expect(h.posts).toHaveLength(WELCOMES_PER_MINUTE);
     expect(h.log.events.some((e) => e.event === "welcome.rate_limited")).toBe(true);
     h.clock.now += 60_000;
     await welcome.onJoin(join(`U00000${String(WELCOMES_PER_MINUTE).padStart(4, "0")}`));
-    expect(h.dms).toHaveLength(WELCOMES_PER_MINUTE + 1);
+    expect(h.posts).toHaveLength(WELCOMES_PER_MINUTE + 1);
   });
 
-  test("an error in the lookup or the DM is logged and never escapes", async () => {
+  test("an error in the lookup or the post is logged and never escapes", async () => {
     const h = harness();
-    const broken: WelcomeDeps = { ...h.deps, dm: async () => { throw new Error("boom"); } };
+    const broken: WelcomeDeps = { ...h.deps, say: async () => { throw new Error("boom"); } };
     const welcome = createWelcome(broken);
     await expect(welcome.onJoin(join(MEMBER_ID))).resolves.toBeUndefined();
     expect(h.log.events).toEqual([{ level: "warn", event: "welcome.failed", fields: { errorName: "Error" } }]);

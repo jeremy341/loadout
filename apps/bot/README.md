@@ -45,6 +45,7 @@ The tables are created and changed only by the site's Prisma migrations (`apps/l
 | `CHAT_ENABLED` | no | `true` | Conversation: replies when named, @-mentioned or written to directly, and joining in uninvited (see Conversation). Needs `ANTHROPIC_API_KEY`. |
 | `CHAT_JOIN_IN_PERCENT` | no | `45` | How often the bot acts on an opening the model judged good, 0 to 100. `0` turns joining in off and keeps the replies. |
 | `CHAT_JOIN_IN_COOLDOWN_MINUTES` | no | `10` | After joining in, the bot waits this long before it joins in again in that channel (1 to 1440). |
+| `BRAVE_SEARCH_KEY` | no | empty (off) | Brave Search API key. With it set, a direct-message reply may search the web first (see Conversation). |
 | `MEMORY_LEARNING_ENABLED` | no | `true` | The bot notes harmless facts about the people it talks with and uses them in its replies to them (see Conversation). People can turn it off for themselves with `memory off`. |
 | `COMMUNITY_FACTS_ENABLED` | no | `true` | The community facts command for helpers and admins, and the facts in conversation replies. |
 | `MEMORY_VIEW_ENABLED` | no | `true` | Viewing stored facts and audited admin lookup. Deletion, `memory off`, `memory on` and admin purge work with either setting. |
@@ -61,7 +62,8 @@ The tables are created and changed only by the site's Prisma migrations (`apps/l
 | `INVITE_MAIN_CHANNEL_ID` | no | empty (off) | One channel id that `channel-invite:main` items invite a person to (see Platform outbox). Needs the invite scopes below. |
 | `STYLE_TRAINING_CHANNEL_ID` | no | empty (off) | One channel id (`C...` or `G...`) where admins train the community's style notes (see Style training). Needs `ANTHROPIC_API_KEY`. Never the help channel. |
 | `DELETE_REACTION_EMOJI` | no | empty (off) | Slack emoji name. A helper who adds it to a bot message outside the help channel deletes that message. |
-| `WELCOME_ENABLED` | no | `true` | Sends each new member of `WELCOME_CHANNEL_ID` one direct message, once the channel is set. `true` written out without the channel is refused. The wording is a placeholder until the owner approves it. |
+| `WELCOME_ENABLED` | no | `true` | Greets each new member of `WELCOME_CHANNEL_ID` by mention in that channel, once the channel is set. `true` written out without the channel is refused. The wording is a placeholder until the owner approves it. |
+| `WELCOME_PING_SLACK_ID` | no | empty (off) | A Slack user id pinged in the thread of each welcome. |
 | `WELCOME_CHANNEL_ID` | no | empty | Channel id (`C...` or `G...`) whose joins are welcomed. |
 | `LOG_CHANNEL_ID` | no | empty (off) | Staff channel that gets one line per ship announcement. The bot tries to join it at startup; a private channel needs the bot invited. |
 | `PORT` | no | `3000` | Port of the health route. The landing app's dev server also uses 3000, so set `PORT` when you run both. |
@@ -94,11 +96,11 @@ Logs are one JSON object per line. They never contain tokens, keys, passwords or
 - `message.channels` and `message.groups` for channels where the bot is a member. These events support the help desk, the orphan reply, recaps, summaries and training. Invite the bot to the channels you configure.
 - `message.im` for conversation in direct messages, fulfiller order alerts, style opt-outs and memory management.
 - `reaction_added`: read only by the delete-by-reaction feature (`DELETE_REACTION_EMOJI`). The desk writes reactions and does not read them.
-- `member_joined_channel`: read only by the welcome message (`WELCOME_ENABLED`), for `WELCOME_CHANNEL_ID`.
+- `member_joined_channel`: read only by the public welcome (`WELCOME_ENABLED`), for `WELCOME_CHANNEL_ID`.
 
 **Interactivity**: turn on (no request URL). Used by the Resolve, Reopen and title buttons, the title modal and the pixel avatar's delete button.
 
-**Slash commands**: add the `/loadout-*` commands (no request URL), including `/loadout-pixelavatar`. Register all 19 commands. `/loadout-ask`, `/loadout-calc` and `/loadout-advise` stay registered when their features are switched off, and then say that they are turned off.
+**Slash commands**: add the `/loadout-*` commands (no request URL), including `/loadout-pixelavatar`. Register all 22 commands. `/loadout-ask`, `/loadout-calc` and `/loadout-advise` stay registered when their features are switched off, and then say that they are turned off.
 
 Bots cannot delete messages posted by other people. The `?resolve`-style macro message is deleted when Slack allows
 it; if it refuses, the bot logs `macro_not_deleted` with the Slack error code and carries on.
@@ -109,7 +111,8 @@ Each limit counts uses per person in a sliding window. A refused use gets a priv
 
 | Command or feature | Limit | Code |
 | --- | --- | --- |
-| `/loadout-help`, `/loadout-ping`, `/loadout-ship`, `/loadout-lastship`, `/loadout-ask`, `/loadout-stats`, `/loadout-helpers`, `/loadout-addhelper`, `/loadout-removehelper`, `/loadout-coinflip`, `/loadout-helpstats`, `/loadout-fact`, `/loadout-pixelavatar` | 10 uses a minute, one limit shared by all of them | `COMMANDS_PER_MINUTE`, `src/modules/commands/` |
+| `/loadout-help`, `/loadout-ping`, `/loadout-ship`, `/loadout-lastship`, `/loadout-ask`, `/loadout-stats`, `/loadout-helpers`, `/loadout-addhelper`, `/loadout-removehelper`, `/loadout-coinflip`, `/loadout-funfact`, `/loadout-helpstats`, `/loadout-fact`, `/loadout-pixelavatar` | 10 uses a minute, one limit shared by all of them | `COMMANDS_PER_MINUTE`, `src/modules/commands/` |
+| `/loadout-joke`, `/loadout-roast`, `/loadout-urban` | 10 uses a minute, one limit shared by the three; one roast a person a minute | `src/modules/fun/` |
 | `/loadout-remind`, `/loadout-countdown`, `/loadout-poll` | 10 uses a minute, one limit shared by the three (separate from the one above) | `src/modules/tools/index.ts` |
 | `/loadout-remind` | 20 reminders waiting per person | `MAX_PENDING_REMINDERS` |
 | `/loadout-countdown` | 5 countdowns waiting per person | `MAX_PENDING_COUNTDOWNS` |
@@ -128,11 +131,12 @@ The Docs answer lane does not count against a person; it has a ceiling of 300 ca
 
 - Channel posts: the site may queue a post into a named channel (final approvals, code-host notices and shop catalog changes). They are switched on in the site's settings, see [operations](../../docs/development/slack-bot-operations.md#environment). The bot must be in the channel. Channel invites and order alerts are described under Platform outbox.
 - `/loadout-coinflip` replies heads or tails to the person who asked, from a crypto random bit. Everyone can use it.
+- `/loadout-lastship [@member]` shows your latest approved ship, or a mentioned member's.
 - `/loadout-helpstats` shows the desk's total, open and resolved ticket counts and the time they were read. Helpers only (admins count).
   If the database cannot give all three, it says the counts are unavailable and shows none.
 - Delete by reaction (`DELETE_REACTION_EMOJI`): a helper's reaction with the set emoji deletes a bot message outside the help channel.
   Anyone else's reaction does nothing and gets no reply. Nothing is stored. Whether `item_user` on a reaction event is the bot's id for its own posts is not verified live.
-- Welcome (`WELCOME_ENABLED`): after a 10 second settle, a DM once per person per process, at most 20 a minute, skipping bots and apps. Nothing is
+- Welcome (`WELCOME_ENABLED`): after a 10 second settle, one of a few greetings that mentions the new member is posted in `WELCOME_CHANNEL_ID`, once per person per process, at most 20 a minute, skipping bots and apps. With `WELCOME_PING_SLACK_ID` set, that person is pinged in the greeting's thread. Nothing is
   stored, so a restart forgets who was welcomed. The wording in `src/modules/welcome/rules.ts` is a placeholder marked `TODO(owner)`.
 - Ship log (`LOG_CHANNEL_ID`): each ship announcement adds one line, at most 200 characters, with the display name and the time. No message text.
   A failed post waits 15 minutes before the next try. A failed join is only logged, because a private channel cannot be joined by the bot.
@@ -154,7 +158,7 @@ A refused or failed daily-summary delete (`<NAME>:compact delete`) is written as
 
 ## Pixel avatar
 
-`/loadout-pixelavatar [size]` (wave 3, W3.8) posts a pixel-art copy of the requester's own profile picture in the channel. It is off unless `AVATAR_CHANNEL_IDS` lists the channel: with the list empty the reply is a private "off", and in an unlisted channel a private "not on in this channel". It cannot be used on anyone else: naming a person gets the usage line, and nothing is looked up. The size is from 2 to 64 (default 8). Each block of the picture is one solid square, so the result is the same at every size, about 512 pixels across.
+`/loadout-pixelavatar [@member] [size]` (wave 3, W3.8) posts a pixel-art copy of the requester's own profile picture, or of a member they mention, in the channel. It is off unless `AVATAR_CHANNEL_IDS` lists the channel: with the list empty the reply is a private "off", and in an unlisted channel a private "not on in this channel". A typed `@name` that Slack did not turn into a mention gets the usage line. The person who made it, the member it shows, or a helper can delete it. The size is from 2 to 64 (default 8). Each block of the picture is one solid square, so the result is the same at every size, about 512 pixels across.
 
 - Only members of the requester's team are used. Bots, deactivated accounts, guests, Slack Connect strangers and other teams are refused, and so is Slackbot.
 - Pictures come only from `avatars.slack-edge.com` and `ca.slack-edge.com`, over https. Each redirect is checked against that list, at most three are followed, and no token or cookie is sent. The download times out after 10 seconds, the body included. A body over 5 MB is refused while it streams, and a picture whose header is over 4096 pixels a side is refused before any pixel is decoded. Only PNG and JPEG are read, by pure JavaScript decoders (`pngjs`, `jpeg-js`).
@@ -322,7 +326,15 @@ Each reply sees the last twelve messages with neutral labels, the tone notes, th
 standard Slack emoji from a fixed list (`REACTION_EMOJI` in `src/modules/chat/rules.ts`), or react without writing anything; an emoji that
 is not on the list is never sent. It uses no custom workspace emoji.
 
-Learning (`MEMORY_LEARNING_ENABLED`): after each reply, the person's own messages from that exchange go to the model in the `memory` lane, which lists at most three harmless facts about their interests. A fact that mentions an age, a date, a school, a place, pronouns, contact details, family or relationships, health, religion, sexuality, politics or money, or that holds a digit, a link or a name, is dropped before it is stored, and the store runs the privacy scrub as well. Nothing is learned about a person who sent `memory off`; `memory on` turns it back on.
+Web search (`BRAVE_SEARCH_KEY`): only in a direct message, the model first decides whether the latest message needs current information and words a short query (the `search` lane). The query is scrubbed of contact details and is the only thing sent to Brave Search, with safe search on strict. Up to three results go into the reply prompt, marked as outside material that may be wrong.
+
+Learning (`MEMORY_LEARNING_ENABLED`): after each reply, the person's own messages from that exchange go to the model in the `memory` lane, which lists at most three harmless facts about their interests. A fact that mentions an age, a date, a school, a place, pronouns, contact details, family or relationships, health, religion, sexuality, politics or money, or that holds a digit, a link or a name, is dropped before it is stored, and the store runs the privacy scrub as well. About one time in five, the same messages also go to the model for how the person writes, as one to three words from a fixed list (`TRAIT_WORDS` in `src/modules/chat/rules.ts`, such as chatty, blunt or curious). They are kept with the person's facts as "Communication style: …" lines, replacing the last ones, so `memory`, `memory off`, `memory delete`, the admin purge, the 180-day expiry and account erasure all cover them. Nothing is learned about a person who sent `memory off`; `memory on` turns it back on.
+
+## Jokes, roasts and slang
+
+- `/loadout-joke` posts one joke from JokeAPI (`v2.jokeapi.dev`), asked for its safe jokes with the nsfw, religious, political, racist, sexist and explicit categories left out, through the output filter. It is posted in the channel, and privately in the help, silenced and review channels. Nothing about the person is sent.
+- `/loadout-roast [@member]` posts a friendly roast of the asker or a mentioned member, written by the model (the `roast` lane) and checked by the output filter. The model gets no name, id or stored fact, only whether it is the asker. It is posted with a Remove button that the asker, the person roasted or a helper can use. Not in the help, silenced or review channels, not of bots, and once a minute per person.
+- `/loadout-urban <word>` looks a word or short phrase up in Urban Dictionary (`api.urbandictionary.com`), and the model (the `slang` lane) picks one harmless meaning and explains it in clean words, or answers that it found none. A word the output filter refuses is not looked up. The reply is private.
 
 ## Sending text to Slack
 

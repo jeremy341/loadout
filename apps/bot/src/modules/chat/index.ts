@@ -15,9 +15,10 @@ import type { BotModule, Ctx, TimeoutScheduler } from "../../types";
 import { identityProblem } from "../memory/identity";
 import { labelPeople, mentionsKnownName, neutraliseText, type People } from "../recap/neutral";
 import { filterReply } from "../safety/filter";
+import { SEARCH_DECISION_SYSTEM, parseSearchQuery, resultsBlock, webSearch } from "./search";
 import {
   CHAT_INPUT_MAX, CHAT_MAX_TOKENS, CONTEXT_MESSAGES, FACTS_IN_PROMPT, JOIN_DECISION_SYSTEM, MEMORY_SYSTEM,
-  batchDelayMs, chatIntent, conversationKey, parseFacts, parseJoinDecision, parseReaction, personaPrompt, threadMute,
+  TRAIT_CHANCE, TRAITS_SYSTEM, batchDelayMs, chatIntent, conversationKey, parseFacts, parseJoinDecision, parseReaction, parseTraits, personaPrompt, threadMute,
   type ChatEvent, type ChatIntent,
 } from "./rules";
 
@@ -39,6 +40,8 @@ export type ChatOptions = {
   // 0 (inclusive) to 1 (exclusive), for the join-in odds.
   random?: () => number;
   timers?: TimeoutScheduler;
+  // For the web search in direct messages.
+  fetch?: typeof fetch;
 };
 
 type Batch = { intent: ChatIntent; events: ChatEvent[]; timer: unknown };
@@ -50,6 +53,7 @@ type Env = {
   filter: FilterReply;
   random: () => number;
   timers: TimeoutScheduler;
+  fetch: typeof fetch;
   mutedThreads: Set<string>;
   batches: Map<string, Batch>;
   inFlight: Set<string>;
@@ -169,9 +173,16 @@ async function learnFrom(env: Env, speaker: string, events: readonly ChatEvent[]
   const found = await ctx.ai.call({ lane: "memory", userId: speaker, channelId: own[own.length - 1]!.channel, system: MEMORY_SYSTEM, prompt: said, maxTokens: 120 });
   if (!found.ok) return;
   const facts = parseFacts(found.text).filter((fact) => identityProblem(fact, people, ctx.config.siteBaseUrl) === null);
-  if (facts.length === 0) return;
   const sourceTs = own[own.length - 1]!.ts;
-  await ctx.site.rememberFacts(speaker, facts.map((text) => ({ text, sourceTs })));
+  if (facts.length > 0) await ctx.site.rememberFacts(speaker, facts.map((text) => ({ text, sourceTs })));
+  if (env.random() < TRAIT_CHANCE) await learnStyle(env, speaker, said, own[own.length - 1]!);
+}
+
+// How the person writes, from the same messages, as one to three words from a fixed list. Stored as their communication style.
+async function learnStyle(env: Env, speaker: string, said: string, last: ChatEvent): Promise<void> {
+  const found = await env.ctx.ai.call({ lane: "memory", userId: speaker, channelId: last.channel, system: TRAITS_SYSTEM, prompt: said, maxTokens: 20 });
+  const traits = found.ok ? parseTraits(found.text) : [];
+  if (traits.length > 0) await env.ctx.site.rememberTraits(speaker, traits, last.ts);
 }
 
 // The message the reply answers: the newest one that asked, or for a join-in the newest one.
@@ -193,9 +204,22 @@ async function writeReply(env: Env, batch: Batch, talk: Conversation, target: Ch
     speakerFacts: await speakerFacts(env, speaker, talk.people),
   });
   const label = talk.people.get(speaker)?.label ?? "the person";
-  const prompt = `${talk.transcript}\n\nWrite your reply to ${label}'s latest message.`;
+  const found = target.channel_type === "im" ? await searchFor(env, talk, target) : "";
+  const prompt = `${talk.transcript}${found ? `\n\n${found}` : ""}\n\nWrite your reply to ${label}'s latest message.`;
   const answer = await ctx.ai.call({ lane: "chat", userId: speaker, channelId: target.channel, system, prompt, maxTokens: CHAT_MAX_TOKENS });
   return answer.ok ? answer.text : null;
+}
+
+// In a direct message with the search key set: the model decides whether the latest message needs a web search and words the query;
+// the results go into the reply prompt. Any failure means no results, never no reply.
+async function searchFor(env: Env, talk: Conversation, target: ChatEvent): Promise<string> {
+  const { ctx } = env;
+  if (!ctx.config.braveSearchKey) return "";
+  const latest = clip(neutraliseText(target.text ?? "", talk.people), CHAT_INPUT_MAX);
+  const decided = await ctx.ai.call({ lane: "search", userId: target.user ?? "", channelId: target.channel, system: SEARCH_DECISION_SYSTEM, prompt: latest, maxTokens: 30 });
+  const query = decided.ok ? parseSearchQuery(decided.text) : null;
+  if (query === null) return "";
+  return resultsBlock(await webSearch(env.fetch, ctx.config.braveSearchKey, query).catch(() => []));
 }
 
 // The reply as it may be posted, or null when it must not be. An asked reply that fails the checks becomes one neutral line.
@@ -312,6 +336,7 @@ export function createChatModule(options: ChatOptions = {}): BotModule {
         filter: options.filter ?? filterReply,
         random: options.random ?? Math.random,
         timers: options.timers ?? realTimers,
+        fetch: options.fetch ?? globalThis.fetch,
         mutedThreads: new Set(),
         batches: new Map(),
         inFlight: new Set(),

@@ -203,6 +203,15 @@ Kernel asked on 22 December 2026 for the rest of the features Pixl's bot (Pixorp
 - **Left for the owner.** These change how the bot treats 13 to 18 year olds, send data to another service, or have no LOADOUT equivalent, so they are not built until the owner asks: the joke command (an outside joke service), the roast command, the slang dictionary, inferred personality traits, web search, the public new-member welcome that names the person and pings staff, Pixl's custom emoji list, and looking up another person's ship or avatar. The 7 December cuts of the joke, roast and slang commands, personality traits and the public welcome stand.
 - **Unchanged.** No Pixorpheus code was copied; see [ATTRIBUTION.md](ATTRIBUTION.md#slack-bot-remaining-pixorpheus-features-2026-12-22).
 
+## Slack bot: the rest of Pixorpheus's features — decided 22 December 2026
+
+Kernel asked on 22 December 2026 for the features left out on the same day to be built too, apart from Pixl's custom emoji. This entry takes effect as a decision when the pull request that builds them is merged.
+
+- **Built.** `/loadout-joke` (safe jokes from JokeAPI), `/loadout-roast [@member]` (a friendly model-written roast with a Remove button), `/loadout-urban <word>` (an Urban Dictionary meaning, cleaned up by the model and shown privately), communication-style notes about the people the bot talks with (one to three words from a fixed list, kept with their facts), web search in direct-message replies when `BRAVE_SEARCH_KEY` is set, a public welcome by mention in the welcome channel with an optional staff ping in its thread (in place of the welcome DM), and `/loadout-lastship` and `/loadout-pixelavatar` for a mentioned member.
+- **Reverses.** The 7 December cuts of the joke, roast and slang commands, inferred personality traits and the public new-member welcome, and the statements that web search is not built and that personality traits stay out unless the owner asks. The rule that the avatar and last-ship commands work only on the requester's own account.
+- **Left out.** Pixl's custom workspace emoji, as Kernel asked.
+- **For the owner.** These features now apply to 13 to 18 year olds: roasts can name another member in public, style notes are stored about them unless they send `memory off`, slang meanings come from a user-written dictionary, and web search queries leave for Brave Search. The safeguards are listed in the bot README; whether they are enough is the owner's call. No Pixorpheus code was copied; see [ATTRIBUTION.md](ATTRIBUTION.md#slack-bot-rest-of-pixorpheus-features-2026-12-22).
+
 ## Open owner questions
 
 These are not decided. Do not answer them in public copy. Each one needs an owner decision.

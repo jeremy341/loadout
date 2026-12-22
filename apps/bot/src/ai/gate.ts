@@ -47,6 +47,11 @@ export const DEFAULT_LANES: Readonly<Record<ModelLane, LanePolicy>> = {
   memory: { countsForUser: false, channelPerHour: null, laneWidePerHour: 200 },
   // A fun fact counts against the person who asked, with a lane-wide ceiling so the command cannot eat the day's budget.
   funfact: { countsForUser: true, channelPerHour: null, laneWidePerHour: 120 },
+  // A roast counts against the person who asked, with a channel cap so one channel is not flooded.
+  roast: { countsForUser: true, channelPerHour: 20, laneWidePerHour: 120 },
+  slang: { countsForUser: true, channelPerHour: null, laneWidePerHour: 120 },
+  // The search decision is the bot's own step before a DM reply; the reply itself counts against the person in the chat lane.
+  search: { countsForUser: false, channelPerHour: null, laneWidePerHour: 300 },
 };
 
 export type GateConfig = {

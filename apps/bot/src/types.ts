@@ -31,6 +31,8 @@ export type Config = {
   deleteReactionEmoji: string;
   welcomeEnabled: boolean;
   welcomeChannelId: string;
+  // The staff member pinged in the thread of each public welcome. Empty means no ping.
+  welcomePingSlackId: string;
   logChannelId: string;
   // Channel recap (W2.5): channels where a message that starts with the bot's name and "recap" gets a private summary. Empty is off.
   recapChannelIds: readonly string[];
@@ -58,6 +60,8 @@ export type Config = {
   joinInCooldownMinutes: number;
   // Whether the bot learns facts about the people it talks with (they can turn it off with "memory off").
   memoryLearningEnabled: boolean;
+  // The web search key for direct-message replies. Empty means no web search.
+  braveSearchKey: string;
   // Silenced channels (W3.3): the bot starts no reply there (no recap, summary, thanks or picture).
   // DMs, private replies and outbox posts still work. Empty is off. Never the help, training or avatar channel.
   silencedChannelIds: readonly string[];
@@ -187,6 +191,9 @@ export interface SiteClient {
   forgetMemory(slackId: string, id?: string): Promise<{ removed: number }>;
   // Stores what the bot learned from one message, scrubbed and capped. Nothing is stored for a person who turned memory off.
   rememberFacts(slackId: string, facts: readonly { text: string; sourceTs: string }[]): Promise<{ stored: number }>;
+  // Replaces the person's communication-style notes (kept as facts that start "Communication style:") with these, at most three.
+  // Nothing is stored for a person who turned memory off.
+  rememberTraits(slackId: string, traits: readonly string[], sourceTs: string): Promise<{ stored: number }>;
 
   // Channel tone notes and their opt-outs (W2.4).
   style(): Promise<StyleNotes>;

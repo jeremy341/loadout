@@ -18,7 +18,7 @@ export const COMMANDS: readonly CommandInfo[] = [
   { name: "/loadout-help", usage: "/loadout-help", summary: "List the commands.", audience: "everyone" },
   { name: "/loadout-ping", usage: "/loadout-ping", summary: "Check the round trip to Slack and the site.", audience: "everyone" },
   { name: "/loadout-ship", usage: "/loadout-ship <text>", summary: "Announce your latest approved ship in this channel.", audience: "everyone" },
-  { name: "/loadout-lastship", usage: "/loadout-lastship", summary: "Your most recent approved ship.", audience: "everyone" },
+  { name: "/loadout-lastship", usage: "/loadout-lastship [@member]", summary: "The most recent approved ship, yours or a member's.", audience: "everyone" },
   { name: "/loadout-ask", usage: "/loadout-ask [public] <question>", summary: "Answer from the docs. Add public to post it.", audience: "everyone" },
   { name: "/loadout-remind", usage: "/loadout-remind <time> <text>", summary: "DM yourself a reminder, for example 10min.", audience: "everyone" },
   { name: "/loadout-countdown", usage: "/loadout-countdown <time> <label>", summary: "Post to this channel when the time is up.", audience: "everyone" },

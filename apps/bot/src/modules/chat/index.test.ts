@@ -35,14 +35,14 @@ const settle = async () => {
 
 type Lanes = Partial<Record<ModelRequest["lane"], string>>;
 
-async function setup(opts: { config?: Partial<Config>; lanes?: Lanes; random?: number; block?: boolean } = {}) {
+async function setup(opts: { config?: Partial<Config>; lanes?: Lanes; random?: number; block?: boolean; fetch?: typeof fetch } = {}) {
   const app = fakeApp();
   const lanes: Lanes = { chat: "nice, love that", chime: "NO", memory: "- Building a synth in Rust", ...opts.lanes };
   const ai: FakeModelGate = createFakeModelGate({ reply: (request) => lanes[request.lane] ?? "" });
   const ctx = fakeCtx({ ai, config: { chatEnabled: true, memoryLearningEnabled: true, ...opts.config } });
   const clock = manualTimers();
   const filter = createFakeFilter(() => (opts.block ? "money" : null));
-  await createChatModule({ filter, random: () => opts.random ?? 0.1, timers: clock.scheduler }).register(app, ctx);
+  await createChatModule({ filter, random: () => opts.random ?? 0.3, timers: clock.scheduler, ...(opts.fetch ? { fetch: opts.fetch } : {}) }).register(app, ctx);
   const handler = app.events.get("message");
   const send = async (event: Record<string, unknown>) => {
     await handler?.({ event: { channel: CHANNEL, user: MEMBER_ID, ts: `1700000000.${String(Math.floor(Math.random() * 1e6)).padStart(6, "0")}`, ...event } });
@@ -99,7 +99,7 @@ describe("the chat module", () => {
     await unlucky.run();
     expect(unlucky.ctx.says).toHaveLength(0);
 
-    const yes = await setup({ lanes: { chime: "YES" }, random: 0.1 });
+    const yes = await setup({ lanes: { chime: "YES" }, random: 0.3 });
     await yes.send({ text: "just shipped my synth!" });
     await yes.run();
     expect(yes.lanesCalled()).toEqual(["chime", "chat", "memory"]);
@@ -149,6 +149,48 @@ describe("the chat module", () => {
     expect(s.ctx.says).toEqual([{ channel: "D0000000001", text: "nice, love that" }]);
     expect(s.lanesCalled()).toEqual(["chat"]);
     expect(s.ctx.site.calls.some((call) => call.method === "memory" || call.method === "rememberFacts")).toBe(false);
+  });
+
+  test("with the search key, a direct message that needs current facts gets web results in the reply prompt", async () => {
+    const asked: { url: string; key: string | null }[] = [];
+    const fetcher = (async (input: string | URL, init?: RequestInit) => {
+      asked.push({ url: String(input), key: new Headers(init?.headers).get("X-Subscription-Token") });
+      return new Response(JSON.stringify({ web: { results: [{ title: "Bun 9 released", description: "<b>Bun</b> 9 is out", url: "https://bun.sh/blog" }] } }));
+    }) as unknown as typeof fetch;
+    const s = await setup({ config: { braveSearchKey: "key-1" }, lanes: { search: "latest bun version" }, fetch: fetcher });
+    await s.send({ channel: "D0000000001", channel_type: "im", text: "hannes what's the newest bun?", ts: "1700000000.000500" });
+    await s.run();
+    expect(s.lanesCalled().slice(0, 2)).toEqual(["search", "chat"]);
+    expect(asked).toEqual([{ url: expect.stringContaining("q=latest%20bun%20version"), key: "key-1" }]);
+    expect(asked[0]?.url).toContain("safesearch=strict");
+    const chat = s.ai.calls.find((call) => call.lane === "chat");
+    expect(chat?.prompt).toContain("Bun 9 released: Bun 9 is out");
+  });
+
+  test("no search without the key, in a channel, or when the model says NONE", async () => {
+    let fetched = 0;
+    const fetcher = (async () => { fetched += 1; return new Response("{}"); }) as unknown as typeof fetch;
+    const none = await setup({ config: { braveSearchKey: "key-1" }, lanes: { search: "NONE" }, fetch: fetcher });
+    await none.send({ channel: "D0000000001", channel_type: "im", text: "hi", ts: "1700000000.000501" });
+    await none.run();
+    const nokey = await setup({ fetch: fetcher });
+    await nokey.send({ channel: "D0000000001", channel_type: "im", text: "hi", ts: "1700000000.000502" });
+    await nokey.run();
+    const channel = await setup({ config: { braveSearchKey: "key-1" }, lanes: { search: "bun" }, fetch: fetcher });
+    await channel.send({ text: "hannes newest bun?", ts: "1700000000.000503" });
+    await channel.run();
+    expect(fetched).toBe(0);
+    expect(nokey.lanesCalled()).not.toContain("search");
+    expect(channel.lanesCalled()).not.toContain("search");
+  });
+
+  test("now and then it notes how the speaker writes, keeping only listed words", async () => {
+    const s = await setup({ random: 0.1, lanes: { memory: "Chatty, blunt, a genius" } });
+    await s.send({ text: "hannes, I'm building a synth in Rust", ts: "1700000000.000400" });
+    await s.run();
+    expect(s.lanesCalled()).toEqual(["chat", "memory", "memory"]);
+    const traits = s.ctx.site.calls.filter((call) => call.method === "rememberTraits");
+    expect(traits).toEqual([{ method: "rememberTraits", args: [MEMBER_ID, ["chatty", "blunt"], "1700000000.000400"] }]);
   });
 
   test("a reply may carry one listed emoji reaction, and a reaction alone posts no text", async () => {

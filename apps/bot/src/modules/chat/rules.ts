@@ -232,3 +232,22 @@ export const MEMORY_SYSTEM = [
   "Never note identity details: name, age, birthday, where they live or study, school, pronouns, gender, contact details, family, relationships, health, religion, politics, sexuality or money.",
   `Write at most ${FACTS_PER_MESSAGE} facts, one per line, each a short phrase like "Building a synth in Rust". If there is nothing to keep, answer NONE.`,
 ].join(" ");
+
+// Communication style (Pixl bot parity): now and then the bot notes how a person tends to write, from a fixed list of words, so a
+// later reply can match it. Only words on this list are ever kept.
+export const TRAIT_CHANCE = 0.2;
+export const TRAIT_WORDS: readonly string[] = [
+  "blunt", "enthusiastic", "chaotic", "chill", "curious", "playful", "sarcastic", "formal", "concise", "chatty", "friendly", "witty",
+  "patient", "direct", "excitable", "laid-back",
+];
+
+export const TRAITS_SYSTEM = [
+  "You describe how one person writes in a chat, from their own messages, so a friendly bot can match their style.",
+  `Answer with one to three words from this list only, separated by commas: ${TRAIT_WORDS.join(", ")}.`,
+  "Describe only the writing style, never the person's character, feelings, abilities or anything else. If you cannot tell, answer NONE.",
+].join(" ");
+
+export function parseTraits(text: string): string[] {
+  const words = text.toLowerCase().split(/[,\n]+/).map((w) => w.trim().replace(/[.!]+$/, ""));
+  return [...new Set(words.filter((w) => TRAIT_WORDS.includes(w)))].slice(0, 3);
+}

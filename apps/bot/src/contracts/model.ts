@@ -8,8 +8,9 @@
 // summary is the daily channel summary (W2.6): one request per part of a day, plus one merge, limited across the lane only.
 // chat is a conversation reply (when named, @-mentioned, written to directly, or joining in); chime is the short yes-or-no call that
 // decides whether to join a conversation uninvited; memory notes harmless facts about the person the bot just answered. funfact is
-// one /loadout-funfact reply.
-export const MODEL_LANES = ["desk", "ask", "docs", "advise", "recap", "style", "summary", "chat", "chime", "memory", "funfact"] as const;
+// one /loadout-funfact reply; roast and slang are the /loadout-roast and /loadout-urban replies; search decides on, and words, a web
+// search before a direct-message reply.
+export const MODEL_LANES = ["desk", "ask", "docs", "advise", "recap", "style", "summary", "chat", "chime", "memory", "funfact", "roast", "slang", "search"] as const;
 export type ModelLane = (typeof MODEL_LANES)[number];
 
 export type ModelRequest = {

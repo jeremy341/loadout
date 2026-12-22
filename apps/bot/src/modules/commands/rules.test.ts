@@ -4,6 +4,8 @@ import { createCatalog } from "./catalog";
 import { createCommandsModule } from "./index";
 import { COMMANDS, ensureCommands, latestShip, parseAsk, parseMentionId, shipMessage, validateShipText } from "./rules";
 
+const OTHER_MEMBER = "U0000000OTH";
+
 describe("ship rules", () => {
   test("text must be present and at most 200 characters", () => {
     expect(validateShipText("   ")).toMatchObject({ ok: false });
@@ -118,6 +120,18 @@ describe("command handlers", () => {
     expect(replies[0]?.text).toBe("You have no approved ships yet.");
     expect(replies[0]?.response_type).toBe("ephemeral");
     expect(ctx.stats.commandsRun).toBe(1);
+  });
+
+  test("lastship shows a mentioned member's latest ship, and anything that is not a mention gets the usage line", async () => {
+    const asked: string[] = [];
+    const { app } = await setup({ site: { lastShip: async (id: string) => { asked.push(id); return id === OTHER_MEMBER ? { projectId: "p1", title: "Synth", url: "https://site.test/p/1", approvedAt: "2026-12-01T00:00:00.000Z" } : null; } } });
+    const theirs = await run(app, "/loadout-lastship", cmd("/loadout-lastship", `<@${OTHER_MEMBER}>`));
+    expect(theirs[0]?.text).toContain(`<@${OTHER_MEMBER}>'s latest approved ship: Synth`);
+    const none = await run(app, "/loadout-lastship", cmd("/loadout-lastship", `<@${HELPER_ID}>`));
+    expect(none[0]?.text).toBe(`<@${HELPER_ID}> has no approved ships yet.`);
+    const typed = await run(app, "/loadout-lastship", cmd("/loadout-lastship", "@ada"));
+    expect(typed[0]?.text).toContain("Use: /loadout-lastship");
+    expect(asked).toEqual([OTHER_MEMBER, HELPER_ID]);
   });
 
   test("help is built from the catalog at run time, so later registrations show up", async () => {

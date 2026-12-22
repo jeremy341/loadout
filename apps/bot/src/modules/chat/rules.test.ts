@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { BOT_USER_ID, CHANNEL, HELP_CHANNEL, MEMBER_ID } from "../_testkit";
-import { chatIntent, conversationKey, factProblem, parseFacts, parseJoinDecision, parseReaction, personaPrompt, threadMute, type ChatEvent, type ChatSettings } from "./rules";
+import { chatIntent, conversationKey, factProblem, parseFacts, parseJoinDecision, parseReaction, parseTraits, personaPrompt, threadMute, type ChatEvent, type ChatSettings } from "./rules";
 
 const settings = (over: Partial<ChatSettings> = {}): ChatSettings => ({
   botName: "Hannes",
@@ -116,5 +116,13 @@ describe("parseReaction", () => {
     expect(parseReaction("REACT: eggplant\nhi")).toEqual({ reaction: null, text: "hi" });
     expect(parseReaction("hi there")).toEqual({ reaction: null, text: "hi there" });
     expect(parseReaction("I said REACT: tada")).toEqual({ reaction: null, text: "I said REACT: tada" });
+  });
+});
+
+describe("parseTraits", () => {
+  test("keeps at most three listed words and nothing else", () => {
+    expect(parseTraits("Chatty, blunt.")).toEqual(["chatty", "blunt"]);
+    expect(parseTraits("NONE")).toEqual([]);
+    expect(parseTraits("lazy, mean, curious, playful, witty, chill")).toEqual(["curious", "playful", "witty"]);
   });
 });

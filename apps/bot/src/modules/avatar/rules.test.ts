@@ -33,8 +33,15 @@ describe("parseAvatarRequest", () => {
     }
   });
 
-  test("naming anyone, or too many words, is a usage error", () => {
-    for (const text of [`<@${MEMBER}>`, `<@${MEMBER}|ada> 12`, MEMBER, "@ada", "8 extra"]) {
+  test("a Slack mention names whose picture to use, with or without a size", () => {
+    expect(parseAvatarRequest(`<@${MEMBER}>`)).toEqual({ ok: true, value: { size: 8, target: MEMBER } });
+    expect(parseAvatarRequest(`<@${MEMBER}|ada> 12`)).toEqual({ ok: true, value: { size: 12, target: MEMBER } });
+    expect(parseAvatarRequest(MEMBER)).toEqual({ ok: true, value: { size: 8, target: MEMBER } });
+    expect(parseAvatarRequest(`<@${MEMBER}> 99`)).toEqual({ ok: false, reason: "size" });
+  });
+
+  test("a typed name that is not a mention, two names, or too many words, is a usage error", () => {
+    for (const text of ["@ada", "8 extra", `<@${MEMBER}> <@${MEMBER}>`, `12 <@${MEMBER}>`, `<@${MEMBER}> 12 extra`, "<@USLACKBOT>"]) {
       expect(parseAvatarRequest(text)).toEqual({ ok: false, reason: "usage" });
     }
   });

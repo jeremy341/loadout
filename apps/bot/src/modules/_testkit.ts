@@ -33,6 +33,7 @@ export function fakeConfig(overrides: Partial<Config> = {}): Config {
     deleteReactionEmoji: "",
     welcomeEnabled: false,
     welcomeChannelId: "",
+    welcomePingSlackId: "",
     logChannelId: "",
     recapChannelIds: [],
     recapEverywhere: false,
@@ -49,6 +50,7 @@ export function fakeConfig(overrides: Partial<Config> = {}): Config {
     joinInPercent: 45,
     joinInCooldownMinutes: 10,
     memoryLearningEnabled: false,
+    braveSearchKey: "",
     silencedChannelIds: [],
     reviewChannelId: "",
     inviteMainChannelId: "",
@@ -287,7 +289,7 @@ function serverFactFakes(rec: Recorder, site: () => FakeSite): ServerFactFakes {
 
 type OtherRouteFakes = Pick<
   SiteClient,
-  "memory" | "setMemoryConsent" | "forgetMemory" | "rememberFacts" | "style" | "setStyle" | "clearStyle" | "styleOptOuts" | "setStyleOptOut" | "summary" | "putSummary" | "deleteSummaries"
+  "memory" | "setMemoryConsent" | "forgetMemory" | "rememberFacts" | "rememberTraits" | "style" | "setStyle" | "clearStyle" | "styleOptOuts" | "setStyleOptOut" | "summary" | "putSummary" | "deleteSummaries"
 >;
 
 // Memory, tone notes and summaries: each method records its call and answers an empty state. Tests replace one to give it data.
@@ -303,6 +305,10 @@ function unusedRouteFakes(rec: Recorder): OtherRouteFakes {
     async rememberFacts(slackId, facts) {
       rec("rememberFacts", [slackId, facts]);
       return { stored: facts.length };
+    },
+    async rememberTraits(slackId, traits, sourceTs) {
+      rec("rememberTraits", [slackId, traits, sourceTs]);
+      return { stored: traits.length };
     },
     async forgetMemory(slackId, id) {
       rec("forgetMemory", [slackId, id]);

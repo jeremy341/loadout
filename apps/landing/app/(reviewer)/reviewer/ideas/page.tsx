@@ -27,7 +27,13 @@ export default async function IdeasPage({
 }) {
   await requirePage("owner");
   if (process.env.NODE_ENV === "production" || !reviewerSamplesOn()) {
-    return <NotAvailableYet>Ideas are a local sample exercise; a live reader and safe moderation action are not available yet.</NotAvailableYet>;
+    // The page head stays so Moderation's tabs (drawn under it) still lead to the other queues.
+    return (
+      <div className="flex flex-col gap-6 [&>header]:mb-0">
+        <PageHeader title="Ideas" />
+        <NotAvailableYet>Ideas are a local sample exercise; a live reader and safe moderation action are not available yet.</NotAvailableYet>
+      </div>
+    );
   }
   const { q, error } = await searchParams;
   const ideas = await listIdeas(q);

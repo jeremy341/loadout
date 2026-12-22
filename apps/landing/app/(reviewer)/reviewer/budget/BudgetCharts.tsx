@@ -13,13 +13,13 @@ import { ChartTooltip } from "@/reviewer-dash/components/charts/tooltip/chart-to
 import { Badge } from "@/reviewer-dash/app/_ui/ui";
 
 const money = (cents: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100);
-const theme = { "--foreground": "var(--text)", "--chart-label": "var(--secondary)", "--chart-grid": "var(--border-strong)", "--chart-line-primary": "var(--secondary)", "--chart-foreground-muted": "var(--muted)", "--card": "var(--surface)", "--muted-foreground": "var(--secondary)" } as CSSProperties;
+const theme = { "--foreground": "var(--text)", "--chart-label": "var(--secondary)", "--chart-grid": "var(--border-strong)", "--chart-line-primary": "var(--chart-1)", "--chart-foreground-muted": "var(--muted)", "--card": "var(--surface)", "--muted-foreground": "var(--secondary)" } as CSSProperties;
 
-// The staff area is black and white, so a series is told apart by its fill pattern and by its label, never by hue. Seven fills, each
-// readable on the white and on the black surface: solid ink, hatch, dots, solid gray, crosshatch, light gray, rules.
-const INK = { fill: "var(--text)" } as const;
+// A series is told apart by its fill pattern and by its label, never by colour alone. Seven fills in LOADOUT's chart colour, each
+// readable on the paper and on the graphite surface: solid, hatch, dots, solid gray, crosshatch, light gray, rules.
+const INK = { fill: "var(--chart-1)" } as const;
 const PAPER = { fill: "var(--surface)" } as const;
-const LINE = { stroke: "var(--text)", strokeWidth: 1.6 } as const;
+const LINE = { stroke: "var(--chart-1)", strokeWidth: 1.6 } as const;
 const SERIES_COUNT = 7;
 
 // The name holds "Pattern" so the chart hoists these definitions into its svg (see isPatternDefComponent).
@@ -63,14 +63,14 @@ export function BudgetCharts({ kind, rows }: { kind: "obligations" | "expenses" 
     <div className="h-64 w-full" aria-hidden="true">
       <BarChart data={rows.map((row) => ({ name: row.label, usd: row.value / 100 }))} aspectRatio="auto" className="h-full" animationDuration={reduced ? 0 : 650} margin={{ top: 25, right: 20, bottom: 40, left: 20 }}>
         <Grid horizontal numTicksRows={4} />
-        <Bar dataKey="usd" fill="var(--secondary)" valueLabelColor="var(--surface)" animate={!reduced} showValue valueLabelFormatter={(value) => money(value * 100)} />
+        <Bar dataKey="usd" fill="var(--chart-1)" valueLabelColor="var(--surface)" animate={!reduced} showValue valueLabelFormatter={(value) => money(value * 100)} />
         <BarXAxis showAllLabels />
-        <ChartTooltip rows={(point) => [{ label: "Orders at the internal rate", value: money(Number(point.usd) * 100), color: "var(--secondary)" }]} />
+        <ChartTooltip rows={(point) => [{ label: "Orders at the internal rate", value: money(Number(point.usd) * 100), color: "var(--chart-1)" }]} />
       </BarChart>
     </div>
     <ul className="my-3 flex flex-wrap gap-x-6 gap-y-2 text-sm" aria-label="Monthly supplier costs">{rows.map((row) => <li key={row.label}>{row.label}: <strong>{money(row.value)}</strong></li>)}</ul>
   </div>;
-  const data = positive.map((row, i) => ({ ...row, color: i % 2 ? "var(--secondary)" : "var(--text)" }));
+  const data = positive.map((row, i) => ({ ...row, color: i % 2 ? "var(--chart-2)" : "var(--chart-1)" }));
   return <div className="my-4 grid items-center gap-4 min-w-0 sm:grid-cols-[220px_minmax(0,1fr)]" style={theme}>
     <div className="mx-auto h-[220px] w-[220px]" aria-hidden="true">
       <PieChart data={data} size={220} innerRadius={70} padAngle={0.025} cornerRadius={4} hoveredIndex={hovered} onHoverChange={setHovered} enterTransition={reduced ? reducedTransition : enterTransition}>

@@ -43,18 +43,23 @@ function toView(row: ItemWithStock): ShopItemView {
 }
 
 // Writes the static catalog into the database. Run from scripts/seed-shop.ts. Catalog fields are overwritten to match the static
-// list; stock rows are created only when missing, and `active` is left alone so a staff switch-off survives a re-seed. The one
-// exception: rows for retired items are switched off.
+// list (but a price an owner set on Item details is kept); stock rows are created only when missing, and `active` is left alone so a
+// staff switch-off survives a re-seed. The one exception: rows for retired items are switched off.
 export async function seedShopFromStatic(client?: PrismaClient): Promise<{ items: number; stockRows: number }> {
   const c = client ?? db();
   let stockRows = 0;
   let before: ShopSnapshot[] = [];
+  let catalog: readonly ShopItem[] = SHOP_ITEMS;
   await c.$transaction(
     async (tx) => {
       // Serialize the snapshot and writes so concurrent seeds cannot report the same change.
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"loadout:shop-seed"}))`;
-      before = await tx.shopItem.findMany({ select: { id: true, name: true, baseOre: true, blurb: true, limited: true, active: true } });
-      for (const item of SHOP_ITEMS) {
+      const rows = await tx.shopItem.findMany({ select: { id: true, name: true, baseOre: true, blurb: true, limited: true, active: true, priceSetAt: true } });
+      before = rows.map((row) => ({ id: row.id, name: row.name, baseOre: row.baseOre, blurb: row.blurb, limited: row.limited, active: row.active }));
+      // A price an owner set on Item details stays: the catalogue file's price only fills a row nobody has priced by hand.
+      const staffPrice = new Map(rows.filter((row) => row.priceSetAt).map((row) => [row.id, row.baseOre]));
+      catalog = SHOP_ITEMS.map((item) => (staffPrice.has(item.id) ? { ...item, baseOre: staffPrice.get(item.id)! } : item));
+      for (const item of catalog) {
         const limited = Boolean(item.limited);
         const fields = { name: item.name, kind: item.kind, baseOre: item.baseOre, tracks: [...item.tracks], blurb: item.blurb, limited };
         await tx.shopItem.upsert({ where: { id: item.id }, create: { id: item.id, active: true, ...fields }, update: fields });
@@ -70,6 +75,6 @@ export async function seedShopFromStatic(client?: PrismaClient): Promise<{ items
     { timeout: 60_000, isolationLevel: "ReadCommitted" },
   );
   // After the commit. Nothing is posted for a first seed (no rows before) or a run that changed no catalog field.
-  await announceShopChanges(shopChanges(before, SHOP_ITEMS, RETIRED_SHOP_IDS), process.env, c);
+  await announceShopChanges(shopChanges(before, catalog, RETIRED_SHOP_IDS), process.env, c);
   return { items: SHOP_ITEMS.length, stockRows };
 }

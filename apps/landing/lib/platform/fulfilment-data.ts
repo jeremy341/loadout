@@ -114,8 +114,9 @@ export async function commitOrder(orderId: string, fulfillerId: string, isOwner:
   });
 }
 
-// Owner takes an order over: the open claim is closed and a new one is opened for the actor, in one transaction. The usual fulfiller
-// checks apply to the new holder (canCommit), including the owner exception for their own order. Placed and packed orders only.
+// An owner or a fulfilment lead takes an order over: the open claim is closed and a new one is opened for the actor, in one
+// transaction. The usual fulfiller checks apply to the new holder (canCommit), including the owner exception for their own order.
+// Placed and packed orders only.
 export async function reassignCommitment(orderId: string, actorId: string, isOwner: boolean, isFulfiller = true): Promise<Result> {
   return db().$transaction(async (tx): Promise<Result> => {
     await tx.$queryRaw`SELECT "id" FROM "ShopOrder" WHERE "id" = ${orderId} FOR UPDATE`;
@@ -146,7 +147,7 @@ export async function reassignCommitment(orderId: string, actorId: string, isOwn
       action: "shop.order.reassigned",
       targetType: "ShopOrder",
       targetId: orderId,
-      reason: `Owner took over the claim on order ${order.number}.`,
+      reason: `${isOwner ? "Owner" : "Fulfilment lead"} took over the claim on order ${order.number}.`,
       before: { claimedBy: previous.map((row) => row.fulfillerId) },
       after: { claimedBy: actorId, commitmentId: commitment.id },
     });

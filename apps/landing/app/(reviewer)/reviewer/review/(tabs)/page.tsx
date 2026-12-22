@@ -26,7 +26,6 @@ import {
 } from "@/reviewer-dash/lib/reviewTypeFilter";
 import {
   Badge,
-  ButtonLink,
   Callout,
   Card,
   CountBadge,
@@ -122,7 +121,7 @@ export default async function ReviewListPage({
                 {(["software", "hardware"] as const).map((queue) => (
                   <Link key={queue} href={reviewHref("/review", { kind: queue === "hardware" ? queue : "", size: String(size) })}
                     aria-current={kind === queue ? "page" : undefined} aria-label={queue === "hardware" ? "Hardware queue" : "Software queue"}
-                    className="hc-segmented-item inline-flex items-center gap-1">
+                    className="hc-segmented-item inline-flex items-center gap-1 px-3">
                     {queue === "hardware" ? "Hardware" : "Software"}
                     <CountBadge>{byKind[queue]}</CountBadge>
                   </Link>
@@ -139,7 +138,6 @@ export default async function ReviewListPage({
             <div className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-2">
               <Muted className="text-sm">{total.toLocaleString()} of {rowsAll.length.toLocaleString()} ships</Muted>
               <LiveReview />
-              <ButtonLink href="/custom-orders" variant="outline" size="sm">Custom Orders</ButtonLink>
             </div>
           </div>
           <ReviewTable makerLinks={access.isOwner}

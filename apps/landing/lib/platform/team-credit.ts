@@ -109,3 +109,24 @@ export function correctionPay(input: { ownerId: string; authorId: string; priorA
   const pool = teamPool({ priorApprovedMinutes: input.priorApprovedMinutes, totalMinutes: input.correctedMinutes, held: input.held });
   return Math.min(pool, Math.max(0, delta - (excessHeld(input).get(input.authorId) ?? 0)));
 }
+
+// Per-person deflation on a team ship (the idea is Hack Club Ari's per-collaborator deflate; no code taken). A reviewer lowers one
+// author's hours without touching the others': the cap is spread over that author's entries of this cycle in proportion to what each
+// keeps now, whole minutes, the leftover minutes to the entries with the largest remainders (then the lower seq), so the entries add
+// up to the cap exactly. A cap at or above what the author keeps changes nothing. Returns the new kept minutes per entry seq.
+export type CapEntry = { seq: number; authorId: string; keptMinutes: number };
+export function capAuthorMinutes(entries: readonly CapEntry[], authorId: string, capMinutes: number): Map<number, number> {
+  const own = entries.filter((entry) => entry.authorId === authorId && entry.keptMinutes > 0);
+  const have = sumOf(own.map((entry) => entry.keptMinutes));
+  const cap = Math.max(0, Math.floor(capMinutes));
+  if (cap >= have) return new Map();
+  if (have === 0) return new Map();
+  const rows = own.map((entry) => ({ seq: entry.seq, kept: Math.floor((cap * entry.keptMinutes) / have), rest: (cap * entry.keptMinutes) % have }));
+  let left = cap - sumOf(rows.map((row) => row.kept));
+  for (const row of [...rows].sort((a, b) => b.rest - a.rest || a.seq - b.seq)) {
+    if (left <= 0) break;
+    row.kept += 1;
+    left -= 1;
+  }
+  return new Map(rows.map((row) => [row.seq, row.kept]));
+}

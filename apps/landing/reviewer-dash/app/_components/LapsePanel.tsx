@@ -6,9 +6,9 @@ export function LapsePanel({ lapses }: { lapses: LapseEvidence[] }) {
   if (lapses.length === 0) return <EmptyState title="No Lapse links" icon="external" />;
 
   return (
-    <ul className="divide-y divide-[var(--border)]">
+    <ul>
       {lapses.map((lapse) => (
-        <li key={lapse.id} className="flex flex-col gap-1 p-4">
+        <li key={lapse.id} className="hc-list-row flex flex-col gap-1 p-4">
           <p className="text-sm font-bold">{lapse.title || "Journal entry"}</p>
           <p className="hc-caption text-xs">{formatDateTime(lapse.createdAt)}</p>
           {isSafeUrl(lapse.url) ? (

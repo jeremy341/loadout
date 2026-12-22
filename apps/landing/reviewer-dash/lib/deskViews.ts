@@ -1,22 +1,14 @@
-// What the overview and stats pages show, and where it came from. In production (without the private sample switch) each page
+// What the overview page shows, and where it came from. In production (without the private sample switch) each page
 // reads real counts from the database or says that nothing is available; the fixture readers run only when reviewerSamplesOn() allows
 // them. A result is "live" (database figures), "sample" (fixture figures that the page must label) or "unavailable" (no database, so no
 // figures at all). Nothing here writes.
 import { databaseConfigured } from "@/lib/platform/db";
-import {
-  readApprovedGallery,
-  readDeskCounts,
-  readDeskGrowth,
-  readPublicTotals,
-  readShipsSeries,
-} from "@/lib/platform/desk-summary-data";
+import { readDeskCounts, readDeskGrowth } from "@/lib/platform/desk-summary-data";
 import {
   getGrowthSeries,
   getStats,
   listActivityFeed,
   listViolations,
-  publicGallery,
-  publicStats,
   type FeedItem,
   type ViolationRow,
 } from "./db";
@@ -90,41 +82,4 @@ export async function loadOverview(scope: OverviewScope): Promise<Loaded<Overvie
   const source = sourceNow();
   if (source === "unavailable") return UNAVAILABLE;
   return { source, data: await (source === "live" ? liveOverview(scope) : sampleOverview(scope)) };
-}
-
-export type StatsPageData = {
-  stats: Awaited<ReturnType<typeof publicStats>>;
-  gallery: Awaited<ReturnType<typeof publicGallery>>;
-};
-
-async function liveStats(days: number): Promise<StatsPageData> {
-  const [totals, shipsSeries, gallery] = await Promise.all([readPublicTotals(), readShipsSeries(days), readApprovedGallery(12)]);
-  return {
-    stats: {
-      builders: totals.builders,
-      approvedProjects: totals.approvedProjects,
-      inReview: totals.inReview,
-      totalHours: totals.approvedHours,
-      oreEarned: totals.oreEarned,
-      reviews: totals.reviews,
-      shipsSeries,
-    },
-    gallery: gallery.map((project) => ({
-      id: project.id,
-      name: project.name,
-      description: project.description,
-      image_url: "",
-      demo_url: "",
-      approved_hours: project.approvedHours,
-      owner: project.owner,
-    })),
-  };
-}
-
-export async function loadStats(days: number): Promise<Loaded<StatsPageData>> {
-  const source = sourceNow();
-  if (source === "unavailable") return UNAVAILABLE;
-  if (source === "live") return { source, data: await liveStats(days) };
-  const [stats, gallery] = await Promise.all([publicStats(days), publicGallery(12)]);
-  return { source, data: { stats, gallery } };
 }

@@ -30,8 +30,8 @@ describe("fixtures", () => {
 });
 
 describe("perks", () => {
-  test("pay per review is not set and every perk is not set", () => {
-    expect(PAY_PER_REVIEW).toBe("Not set");
+  test("pay per review is the Ore the verdict rules pay, and every perk is not set", () => {
+    expect(PAY_PER_REVIEW).toBe("2 Ore, or 1 for changes");
     for (const milestone of PERK_MILESTONES) expect(milestone.perk).toBe("Not set");
   });
 

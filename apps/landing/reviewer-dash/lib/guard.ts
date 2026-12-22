@@ -14,12 +14,12 @@
 import { cache } from "react";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
-import { readViewer, ownerEmails } from "@/lib/platform/session";
-import { describeRequirement, resolvePersonAccess } from "@/lib/reviewer/access";
+import { readViewer, ownerEmails, secondPassEmails } from "@/lib/platform/session";
+import { describeRequirement, landingFor, resolvePersonAccess } from "@/lib/reviewer/access";
 import { sessionFor } from "./session";
 import { satisfies, type AdminAccess, type Requirement } from "./roles";
 import { handleForEmail, rolesAfterTeamLog, sampleStaffEnabled } from "./sample/role-grants";
-import { peopleStore, refreshTeamStoreFromDatabase } from "./sample/people-data";
+import { peopleStore, refreshTeamStoreFromDatabase, teamKeysForEmails } from "./sample/people-data";
 import { getGuidelinesAck } from "./db";
 import { GUIDELINES_SKIP_COOKIE, guidelinesSkipValue, GUIDELINES_VERSION } from "./guidelines";
 import { audit, type AuditResult } from "./audit";
@@ -36,8 +36,10 @@ export function ownerSlackIds(): string[] {
   return [...new Set(ownerEmails().map(handleForEmail))];
 }
 
-export function secondPassSlackIds(): string[] {
-  return [];
+// The team-page keys of the final reviewers named in LOADOUT_SECOND_PASS_EMAILS, so their badge shows on Team & roles and Reviewers.
+// The list is the one the server reads (lib/platform/session.ts secondPassEmails); access itself is decided in getAccess below.
+export async function secondPassSlackIds(): Promise<string[]> {
+  return teamKeysForEmails(secondPassEmails());
 }
 
 // Once per request, however many components ask.
@@ -51,40 +53,25 @@ export const getAccess = cache(async (): Promise<AdminAccess | null> => {
   const sampleMode = sampleStaffEnabled();
   const personKeys = [viewer.id, viewer.email.trim().toLowerCase()];
   const roles = sampleMode ? rolesAfterTeamLog(personKeys, viewer.roles, peopleStore.log, STARTED) : viewer.roles;
-  const resolved = resolvePersonAccess({ id: viewer.id, email: viewer.email, roles }, ownerEmails(), []);
+  // The final-reviewer override comes from the same environment list the server's session reads, so a reviewer named there gets the
+  // Second pass tab here as well.
+  const resolved = resolvePersonAccess({ id: viewer.id, email: viewer.email, roles }, ownerEmails(), secondPassEmails());
   if (!resolved) return null;
   // Legacy roster readers consume this in-memory projection. In production it is refreshed from DB grants and audit rows;
   // it never participates in the authorization decision above.
   if (resolved.isOwner && !sampleMode) await refreshTeamStoreFromDatabase();
-  return {
-    session,
-    isOwner: resolved.isOwner,
-    isReviewer: resolved.isReviewer,
-    isHelper: resolved.isHelper,
-    isFulfiller: resolved.isFulfiller,
-    canSecondPass: resolved.canSecondPass,
-    canEditSubmission: resolved.canEditSubmission,
-    canFraudReview: resolved.canFraudReview,
-    canAiDraft: resolved.canAiDraft,
-    canOpenFullQueue: resolved.canOpenFullQueue,
-    reviewQueues: resolved.reviewQueues,
-  };
+  const { personId: _id, ...flags } = resolved;
+  void _id;
+  return { session, ...flags };
 });
 
 export function can(access: AdminAccess | null | undefined, req: Requirement): boolean {
   return !!access && satisfies(access, req);
 }
 
-// Where someone lands when they open a page they cannot see (Pixl's landingFor, same order). Pixl's last line is /removed for a
-// person with no role; here that person never gets this far, because they get the 404 first.
-export function landingFor(access: AdminAccess): string {
-  if (access.isOwner) return "/";
-  if (access.isReviewer) return "/review";
-  if (access.isHelper) return "/tickets";
-  if (access.isFulfiller) return "/fulfillment";
-  if (access.canFraudReview) return "/review/fraud-reviews";
-  return "/";
-}
+// Where someone lands when they open a page they cannot see: lib/reviewer/access.ts landingFor, the one copy. Pixl's last line is
+// /removed for a person with no role; here that person never gets this far, because they get the 404 first.
+export { landingFor };
 
 export async function requirePage(req: Requirement = "staff"): Promise<AdminAccess> {
   const access = await getAccess();

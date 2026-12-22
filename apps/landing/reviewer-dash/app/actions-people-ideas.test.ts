@@ -10,7 +10,7 @@ const real = { guard: { ...realGuard }, navigation: { ...realNavigation } };
 const access = {
   session: { slackId: "owner", personId: "owner-id", name: "Owner" },
   isOwner: true, isReviewer: true, isHelper: false, isFulfiller: false,
-  canSecondPass: true, canEditSubmission: true, canFraudReview: true, canAiDraft: true,
+  canSecondPass: true, canEditSubmission: true, canFraudReview: true,
   canOpenFullQueue: true, reviewQueues: "both",
 } as AdminAccess;
 const redirects: string[] = [];

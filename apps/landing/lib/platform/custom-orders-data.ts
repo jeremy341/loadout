@@ -4,6 +4,8 @@ import { alertRecipients, orderAlertDedupe, orderAlertText, orderAlertsOn, ORDER
 import { enqueue } from "./bot/outbox-data";
 import { approvedProjectCount, creditedProjects } from "./credited-progress-data";
 import { db } from "./db";
+import { activeSalePercent } from "./shop-sale-data";
+import { OWN_ORDER_MESSAGE } from "./shop-rules";
 import { approvedTrackHoursFromProjects } from "./earned-shop-progress";
 import { balances } from "./ledger";
 import { notify } from "./notifications-data";
@@ -164,6 +166,7 @@ async function staffTransition(
   const result = await db().$transaction(async (tx): Promise<CustomOrderActionResult> => {
     const order = await lockOrder(tx, input.orderId);
     if (!order) return fail("not_found", "That Custom Order does not exist.");
+    if (order.personId === input.actorId) return fail("own_order", OWN_ORDER_MESSAGE);
     const transition = transitionCustomOrder(order.status as CustomOrderStatus, input.action);
     if (!transition.ok) return fail(transition.code, transition.message);
     const moved = await tx.customOrder.updateMany({ where: { id: order.id, status: order.status }, data: { status: transition.status } });
@@ -208,11 +211,13 @@ export async function issueCustomOrderQuote(
   const result = await db().$transaction(async (tx): Promise<CustomOrderActionResult> => {
     const order = await lockOrder(tx, orderId);
     if (!order) return fail("not_found", "That Custom Order does not exist.");
+    // A price is a spending decision: nobody quotes their own request.
+    if (order.personId === actorId) return fail("own_order", OWN_ORDER_MESSAGE);
     const action = order.status === "quoted" ? "replace_quote" : "issue_quote";
     const transition = transitionCustomOrder(order.status as CustomOrderStatus, action);
     if (!transition.ok) return fail(transition.code, transition.message);
     const progress = await approvedProgress(tx, order.personId);
-    const price = calculateCustomQuote({ baseOre: checked.value.baseOre, tracks: checked.value.tracks, approvedHours: progress.hours, requisitionEligible: checked.value.requisitionEligible });
+    const price = calculateCustomQuote({ baseOre: checked.value.baseOre, tracks: checked.value.tracks, approvedHours: progress.hours, requisitionEligible: checked.value.requisitionEligible, salePercent: await activeSalePercent(tx) });
     if (!price.ok) return fail(price.code, price.message);
     const previous = await tx.customOrderQuote.findFirst({ where: { orderId }, orderBy: { version: "desc" }, select: { version: true } });
     const version = (previous?.version ?? 0) + 1;

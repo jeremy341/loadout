@@ -1,5 +1,5 @@
 import {
-  BUDGET_SAMPLE_NOTE,
+  type BudgetData,
   formatOre,
   formatUsd,
   ordersByMonth,
@@ -11,6 +11,7 @@ import {
   UNDECIDED,
 } from "@/lib/reviewer/budget";
 import { config } from "@/reviewer-dash/app/_generated/config";
+import { REVIEWER_PAY_TEXT } from "@/lib/platform/review-rules";
 import type { GlyphName } from "@hackclub/icons";
 import { Callout, Card, CardHeader, EmptyRow, Icon, PageHeader } from "@/reviewer-dash/app/_ui/ui";
 import type { ReactNode } from "react";
@@ -43,22 +44,24 @@ function Table({ label, headers, children }: { label: string; headers: string[];
   );
 }
 
-// children: a note shown directly under the page header (the sample-data note), so the title stays first on the page.
-export function BudgetView({ children }: { children?: ReactNode } = {}) {
-  const owed = reserves();
-  const months = ordersByMonth();
-  const tracks = oreByTrack();
+const hoursText = (hours: number) => hours.toLocaleString("en-GB", { maximumFractionDigits: 1 });
+
+// data: the live database (lib/platform/budget-data.ts) or the sample (sampleBudgetData). Every figure below is worked out from it when
+// the page loads.
+export function BudgetView({ data, children }: { data: BudgetData; children?: ReactNode }) {
+  const owed = reserves(data);
+  const months = ordersByMonth(data.orders);
+  const tracks = oreByTrack(data.tracks);
 
   return (
     <div className="bud-page flex min-w-0 flex-col gap-6 [&>*]:min-w-0">
-      <PageHeader title="Budget" description="The platform budget for the run, the Ore builders hold, and what open orders will cost. Dollar amounts are USD planning figures." />
+      <PageHeader title="Budget" description="The platform budget for the run, the Ore builders hold, what open orders will cost and the Ore owed to reviewers. Dollar amounts are USD planning figures." />
       {children}
-      <p className="hc-caption text-sm">{BUDGET_SAMPLE_NOTE}</p>
 
       <div className="hc-stat-grid">
         <StatTile icon="bank" label="Platform budget" value={formatUsd(PLATFORM_BUDGET_CENTS)} hint={`For the whole ${RUN_DAYS}-day run`} />
         <StatTile icon="payment" label="Per day of the run" value={formatUsd(platformCentsPerDay())} hint={`${formatUsd(PLATFORM_BUDGET_CENTS)} over ${RUN_DAYS} days`} />
-        <StatTile icon="package" label="Owed to builders" value={formatUsd(owed.totalCents)} hint={`${formatOre(owed.totalOre)}, counted once`} />
+        <StatTile icon="package" label="Owed in Ore, at most" value={formatUsd(owed.totalMaxCents)} hint={`About ${formatUsd(owed.totalExpectedCents)} expected, ${formatUsd(owed.totalCents)} before discounts`} />
         <StatTile icon="payment" label="Remaining estimate" value="Not set" hint="There is no cash ledger to take it from" />
       </div>
 
@@ -66,23 +69,28 @@ export function BudgetView({ children }: { children?: ReactNode } = {}) {
         <strong>10 Ore = {formatUsd(config.economy.oreValueUsd * 1000)}.</strong> This is the internal rate for budgeting. It is never shown to builders as a cash value.
       </Callout>
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4">
         <Card className="min-w-0">
           <CardHeader title="What we still need to cover" icon="bank" />
-          <BudgetCharts kind="obligations" rows={owed.lines.map((line) => ({ label: line.label, value: line.cents }))} />
-          <Table label="Reserves" headers={["Reserve", "Ore", "USD equivalent"]}>
+          <BudgetCharts kind="obligations" rows={owed.lines.map((line) => ({ label: line.label, value: line.maxCents }))} />
+          <Table label="Reserves" headers={["Reserve", "Ore", "Before discounts", "Expected", "At most"]}>
             {owed.lines.map((line) => (
               <tr key={line.id}>
                 <td>{line.label}</td>
                 <td className="tabular-nums">{formatOre(line.ore)}</td>
                 <td className="tabular-nums">{formatUsd(line.cents)}</td>
+                <td className="tabular-nums">{formatUsd(line.expectedCents)}</td>
+                <td className="tabular-nums">{formatUsd(line.maxCents)}</td>
               </tr>
             ))}
-            <tr className="font-bold"><td>Total reserved</td><td>{formatOre(owed.totalOre)}</td><td>{formatUsd(owed.totalCents)}</td></tr>
+            <tr className="font-bold"><td>Total reserved</td><td>{formatOre(owed.totalOre)}</td><td>{formatUsd(owed.totalCents)}</td><td>{formatUsd(owed.totalExpectedCents)}</td><td>{formatUsd(owed.totalMaxCents)}</td></tr>
           </Table>
           <ul className="hc-caption mt-3 list-disc pl-5 text-xs">
             {owed.lines.map((line) => <li key={line.id}><strong>{line.label}.</strong> {line.note}</li>)}
           </ul>
+          <p className="hc-caption mt-2 text-xs">
+            {data.live ? "Read from the database when this page loaded. Reload for the latest figures." : "Sample figures."} Past orders were worth {Math.round((owed.discountRatio - 1) * 100)}% more than the Ore paid for them.
+          </p>
         </Card>
         <Card className="min-w-0">
           <CardHeader title="Not decided yet" icon="payment" />
@@ -101,23 +109,23 @@ export function BudgetView({ children }: { children?: ReactNode } = {}) {
       <Card className="min-w-0">
         <CardHeader title="Orders over time" icon="analytics" />
         <BudgetCharts kind="months" rows={[...months].reverse().map((row) => ({ label: row.month, value: row.cents }))} />
-        <Table label="Orders by month" headers={["Month", "Orders", "Ore", "USD equivalent"]}>
+        <Table label="Orders by month" headers={["Month", "Orders", "Ore paid", "Item cost before discounts"]}>
           {months.map((row) => (
             <tr key={row.month}><td>{row.month}</td><td>{row.orders}</td><td className="tabular-nums">{formatOre(row.ore)}</td><td className="tabular-nums">{formatUsd(row.cents)}</td></tr>
           ))}
           {months.length === 0 && <EmptyRow colSpan={4} title="No orders yet" />}
         </Table>
-        <p className="hc-caption mt-3 text-xs">Prices are what builders paid in Ore at their own level. The team&apos;s supplier cost is not recorded yet, so no cash spend is shown.</p>
+        <p className="hc-caption mt-3 text-xs">Ore paid is what builders spent at their own discount. The dollar column prices the same items before discounts, which is what a fulfiller may spend on them. The team&apos;s supplier cost is not recorded yet, so no cash spend is shown.</p>
       </Card>
 
       <Card className="min-w-0">
         <CardHeader title="Ore earned by track" icon="checkmark" />
         <Table label="Ore earned by track" headers={["Track", "Builders", "Hours", "Ore", "USD equivalent"]}>
           {tracks.map((row) => (
-            <tr key={row.track}><td className="font-bold">{row.track}</td><td>{row.builders}</td><td className="tabular-nums">{row.hours.toLocaleString("en-GB")}</td><td className="tabular-nums">{formatOre(row.ore)}</td><td className="tabular-nums">{formatUsd(row.cents)}</td></tr>
+            <tr key={row.track}><td className="font-bold">{row.track}</td><td>{row.builders}</td><td className="tabular-nums">{hoursText(row.hours)}</td><td className="tabular-nums">{formatOre(row.ore)}</td><td className="tabular-nums">{formatUsd(row.cents)}</td></tr>
           ))}
         </Table>
-        <p className="hc-caption mt-3 text-xs">Builders earn 10 Ore for each approved hour. Reviewers are not paid in Ore.</p>
+        <p className="hc-caption mt-3 text-xs">Builders earn 10 Ore for each approved hour. {REVIEWER_PAY_TEXT} Reviewer pay owed is a reserve above.</p>
       </Card>
     </div>
   );

@@ -1,5 +1,5 @@
 "use server";
-// Server actions for the People pages: team (reviewers, integrity reviewers, helpers, fulfillers), projects (archive, reject, ban
+// Server actions for the People pages: team (reviewers, integrity reviewers, helpers, fulfillers, moderators, fulfilment leads), projects (archive, reject, ban
 // lifts, send back, hours correction) and mass builder actions. Same names and call shapes as Pixl's where the page is Pixl's. They
 // check the owner role and run Pixl's input rules. Staff grants use transactional RoleGrant writes; builder bans, lifts and warnings
 // use the database moderation functions. Other project actions and sample builders still use the local stores. No message is sent.
@@ -8,11 +8,11 @@
 import { redirect } from "next/navigation";
 import { databaseConfigured, db } from "@/lib/platform/db";
 import * as live from "@/lib/platform/moderation-data";
+import { canRemoveFulfiller } from "@/lib/platform/shop-rules";
 import { ownerEmails, readViewer } from "@/lib/platform/session";
-import type { ReviewerAccess } from "@/lib/reviewer/access";
+import { FULFILMENT_LEAD, MODERATOR, type ReviewerAccess } from "@/lib/reviewer/access";
 import { requirePage } from "../lib/guard";
 import {
-  AI_DRAFT,
   EDIT_SUBMISSION,
   FRAUD_REVIEW,
   NO_REVIEW,
@@ -39,6 +39,7 @@ const ACCOUNT_READ_ONLY = "A real account's name and email can't be edited from 
 const HANDLE_RE = /^[a-z0-9_.-]{2,40}$/;
 
 const actor = (access: AdminAccess): string => access.session.name;
+const KEPT_ON_REVIEWER_REMOVAL: readonly string[] = ["helper", "fulfiller", MODERATOR, FULFILMENT_LEAD];
 
 async function fail(message: string, fallback = "/admins"): Promise<never> {
   return redirect(withNotice(await refererPath(fallback), "error", message));
@@ -90,23 +91,6 @@ export async function setEditSubmission(formData: FormData): Promise<void> {
   await stay(`/reviewers/${slackId}`);
 }
 
-export async function setAiDraft(formData: FormData): Promise<void> {
-  const access = await requirePage("owner");
-  const slackId = String(formData.get("slackId") ?? "").trim();
-  const name = String(formData.get("name") ?? "").trim();
-  const enable = formData.get("enable") === "1";
-  if (!slackId) return;
-  await setTeamPerms(access, {
-    slackId,
-    name,
-    update: (before) => enable
-      ? [...before.filter((permission) => permission !== AI_DRAFT), AI_DRAFT]
-      : before.filter((permission) => permission !== AI_DRAFT),
-    label: enable ? "prepared draft note access granted" : "prepared draft note access removed",
-  });
-  await stay(`/reviewers/${slackId}`);
-}
-
 export async function setReviewQueueAccess(formData: FormData): Promise<void> {
   const access = await requirePage("owner");
   const slackId = String(formData.get("slackId") ?? "").trim();
@@ -133,7 +117,7 @@ export async function messageReviewer(formData: FormData): Promise<void> {
   if (!slackId || !message) return;
   const back = `/reviewers/${encodeURIComponent(slackId)}`;
   const [target, implicit] = await Promise.all([getTeamRoleTarget(slackId), isOwnerTarget(slackId)]);
-  const isReviewerTeamMember = target?.permissions.some((permission) => permission !== "helper" && permission !== "fulfiller") ?? false;
+  const isReviewerTeamMember = target?.permissions.some((permission) => !KEPT_ON_REVIEWER_REMOVAL.includes(permission)) ?? false;
   if (!isReviewerTeamMember && !implicit) redirect(withNotice(back, "error", "That person isn't on the review team."));
   redirect(withNotice(back, "ok", "Sample data. Nothing was sent."));
 }
@@ -169,7 +153,8 @@ export async function removeReviewer(formData: FormData): Promise<void> {
     slackId,
     name: target?.displayName ?? peopleStore.admins.get(slackId)?.name ?? "",
     update: (before) => {
-      const kept = before.filter((permission) => permission === "helper" || permission === "fulfiller");
+      // Removing a reviewer takes the review grants only: the desk roles are their own cards on Team & roles.
+      const kept = before.filter((permission) => KEPT_ON_REVIEWER_REMOVAL.includes(permission));
       return implicit ? [...kept, NO_REVIEW] : kept;
     },
     label: "removed",
@@ -236,15 +221,76 @@ export async function addFulfillerAction(formData: FormData): Promise<void> {
   await stay("/admins");
 }
 
+// Open claims of a fulfiller, from the database. A sample person (no database row) holds none.
+async function openClaimsOf(personId: string): Promise<number> {
+  if (!databaseConfigured()) return 0;
+  return db().fulfillmentCommitment.count({ where: { fulfillerId: personId, doneAt: null } });
+}
+
 export async function removeFulfillerAction(formData: FormData): Promise<void> {
   const access = await requirePage("owner");
   const slackId = String(formData.get("slackId") ?? "").trim();
   if (slackId) {
     const target = await getTeamRoleTarget(slackId);
     if (!target) return fail("That person isn't on the staff roster.");
+    // Team & roles is the only place a fulfiller is removed now, so it keeps the Fulfillers page's rule: no order may be left
+    // claimed by someone who can no longer open it.
+    const claims = canRemoveFulfiller(await openClaimsOf(target.id));
+    if (!claims.ok) return fail(claims.message);
     await setTeamPerms(access, { slackId, name: target.displayName, update: (before) => before.filter((permission) => permission !== "fulfiller"), label: "fulfiller removed" });
   }
   redirect(await refererPath("/admins").then((path) => (path.startsWith("/fulfillers/") ? "/admins" : path)));
+}
+
+// ---- Moderators and fulfilment leads: one grant each, added and removed like a helper, and written to the team log ----
+
+type DeskRole = { role: string; words: string };
+const MODERATOR_ROLE: DeskRole = { role: MODERATOR, words: "moderator" };
+const LEAD_ROLE: DeskRole = { role: FULFILMENT_LEAD, words: "fulfilment lead" };
+
+async function addDeskRole(formData: FormData, grant: DeskRole): Promise<void> {
+  const access = await requirePage("owner");
+  const slackId = String(formData.get("slackId") ?? "").trim().toLowerCase();
+  if (!HANDLE_RE.test(slackId)) await fail("Enter a valid handle (letters, numbers and underscores).");
+  await setTeamPerms(access, {
+    slackId,
+    name: peopleStore.admins.get(slackId)?.name ?? slackId,
+    update: (before) => (before.includes(grant.role) ? [...before] : [...before, grant.role]),
+    label: `${grant.words} added`,
+  });
+  await stay("/admins");
+}
+
+async function removeDeskRole(formData: FormData, grant: DeskRole): Promise<void> {
+  const access = await requirePage("owner");
+  const slackId = String(formData.get("slackId") ?? "").trim();
+  if (slackId) {
+    const target = await getTeamRoleTarget(slackId);
+    if (!target) return fail("That person isn't on the staff roster.");
+    await setTeamPerms(access, {
+      slackId,
+      name: target.displayName,
+      update: (before) => before.filter((permission) => permission !== grant.role),
+      label: `${grant.words} removed`,
+    });
+  }
+  await stay("/admins");
+}
+
+export async function addModerator(formData: FormData): Promise<void> {
+  await addDeskRole(formData, MODERATOR_ROLE);
+}
+
+export async function removeModerator(formData: FormData): Promise<void> {
+  await removeDeskRole(formData, MODERATOR_ROLE);
+}
+
+export async function addFulfilmentLead(formData: FormData): Promise<void> {
+  await addDeskRole(formData, LEAD_ROLE);
+}
+
+export async function removeFulfilmentLead(formData: FormData): Promise<void> {
+  await removeDeskRole(formData, LEAD_ROLE);
 }
 
 export async function undoTeamChange(formData: FormData): Promise<void> {
@@ -535,8 +581,9 @@ export async function deletePlayerAccount(formData: FormData): Promise<void> {
 // ---- Player and idea moderation (the forms in app/_components/Moderate.tsx) ----
 // They write into the moderation and content in-memory stores, so a ban shows on the Bans page and a removed idea on Ideas.
 
+// Moderators warn and propose bans from the report and violation pages; owners do it from the Builders page as well.
 export async function warnPlayer(formData: FormData): Promise<void> {
-  const access = await requirePage("owner");
+  const access = await requirePage("moderator");
   const userId = String(formData.get("userId") ?? "");
   const text = String(formData.get("message") ?? "").trim().slice(0, 1000) || WARN_DEFAULT;
   if (!userId) return;
@@ -547,7 +594,7 @@ export async function warnPlayer(formData: FormData): Promise<void> {
 
 // A ban is proposed here, never made: a different owner confirms it on the Bans page (Proposed).
 export async function proposeBan(formData: FormData): Promise<void> {
-  const access = await requirePage("owner");
+  const access = await requirePage("moderator");
   const userId = String(formData.get("userId") ?? "");
   const reason = String(formData.get("reason") ?? "").trim().slice(0, 1000);
   const days = Number(formData.get("days") ?? 0);

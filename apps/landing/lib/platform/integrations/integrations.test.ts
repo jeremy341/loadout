@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { PLACEHOLDER_ADAPTERS, PLACEHOLDER_IDS, placeholderStatuses } from "./placeholders";
 import { PROVISIONAL_LABEL, formatProvisional, isFinal, provisional } from "./provisional";
-import { requestExternalAiDraft } from "./external-ai";
 import { fraudyStatus } from "./fraudy-status";
 import { signWebhook, verifyWebhook, WEBHOOK_TOLERANCE_SECONDS } from "./webhook-signature";
 import { checkImageSafety, sniffImageKind } from "./image-safety";
@@ -127,10 +126,7 @@ describe("image safety", () => {
   });
 });
 
-describe("external AI and Fraudy status", () => {
-  test("the external AI adapter sends nothing and says so", async () => {
-    expect(await requestExternalAiDraft("prompt")).toMatchObject({ ok: false, state: "not_connected", live: false });
-  });
+describe("Fraudy status", () => {
   test("Fraudy reads not connected without a key, and never claims a live answer", () => {
     expect(fraudyStatus({}).state).toBe("not_connected");
     expect(fraudyStatus({ LOADOUT_FRAUDY_KEY: "k" }).state).toBe("configured_unverified");

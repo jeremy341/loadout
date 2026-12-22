@@ -1,4 +1,4 @@
-import { LEVEL_REWARDS, levelForHours, TRACKS, type Track } from "./progress";
+import { discountForHours, LEVEL_REWARDS, levelForHours, shownDiscount, TRACKS, type Track } from "./progress";
 import { DISCOUNT_CAP_PERCENT, REQUISITION_MIN_ORE, REQUISITION_PERCENT, type ShopItem, type ShopPrice, type TrackHours } from "./shop";
 
 // Field Requisitions. A builder earns one for every coupon level reached in a track (LV.5, 8, 11, 15, 18 and 20), and can
@@ -95,4 +95,18 @@ export function requisitionReasonText(reason: RequisitionReason): string | null 
     case "no_requisition_available":
       return "You have no Field Requisition for this track yet.";
   }
+}
+
+// The most a builder's Ore could be discounted today: their best track's level discount, with a Field Requisition on top where they
+// hold one in that track and any shop-wide sale running (salePercent), capped at DISCOUNT_CAP_PERCENT. Budget prices each balance at
+// this ceiling, because nobody can know which track the Ore will be spent in (owner, 21 Dec 2026). A requisition covers one unit of one
+// item, so this is a ceiling, not a forecast. A sale reaches General items too, so with no level it is still the sale.
+export function bestDiscountPercent(approved: TrackHours, available: RequisitionCounts, salePercent = 0): number {
+  const sale = Math.max(0, salePercent);
+  let best = Math.min(DISCOUNT_CAP_PERCENT, sale);
+  for (const track of TRACKS) {
+    const level = shownDiscount(discountForHours(approved[track]));
+    best = Math.max(best, Math.min(DISCOUNT_CAP_PERCENT, level + (available[track] > 0 ? REQUISITION_PERCENT : 0) + sale));
+  }
+  return best;
 }

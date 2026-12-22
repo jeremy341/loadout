@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   addressState,
   budgetCents,
+  budgetOreOf,
   checkOrderedCost,
   customOrderOpen,
   deskHref,
@@ -68,20 +69,28 @@ describe("budget", () => {
 
   test("a cost within the budget goes through, and so does the exact budget", () => {
     const budget = budgetCents(100);
-    expect(checkOrderedCost({ costCents: budget - 1, totalOre: 100, flagged: false, approved: false }).ok).toBe(true);
-    expect(checkOrderedCost({ costCents: budget, totalOre: 100, flagged: false, approved: false }).ok).toBe(true);
+    expect(checkOrderedCost({ costCents: budget - 1, budgetOre: 100, flagged: false, approved: false }).ok).toBe(true);
+    expect(checkOrderedCost({ costCents: budget, budgetOre: 100, flagged: false, approved: false }).ok).toBe(true);
   });
 
   test("a cost over the budget is refused with the overage, unless an owner approved it", () => {
     const budget = budgetCents(100);
-    const refused = checkOrderedCost({ costCents: budget + 250, totalOre: 100, flagged: false, approved: false });
+    const refused = checkOrderedCost({ costCents: budget + 250, budgetOre: 100, flagged: false, approved: false });
     expect(refused).toMatchObject({ ok: false, code: "over_budget" });
     if (!refused.ok) expect(refused.message).toContain("$2.50 over");
-    expect(checkOrderedCost({ costCents: budget + 250, totalOre: 100, flagged: false, approved: true }).ok).toBe(true);
+    expect(checkOrderedCost({ costCents: budget + 250, budgetOre: 100, flagged: false, approved: true }).ok).toBe(true);
+  });
+
+  test("the buy budget is the items' price before the builder's discount, and never below what they paid", () => {
+    // A 100 Ore item bought at a 40% discount: the builder paid 60 Ore, the supplier still charges for a 100 Ore item.
+    expect(budgetOreOf([{ quantity: 2, baseUnitOre: 100, item: { baseOre: 120 } }], 120)).toBe(200);
+    // An order from before the base price was stored uses the item's price now.
+    expect(budgetOreOf([{ quantity: 1, baseUnitOre: null, item: { baseOre: 90 } }], 54)).toBe(90);
+    expect(budgetOreOf([{ quantity: 1, baseUnitOre: 50, item: { baseOre: 50 } }], 70)).toBe(70);
   });
 
   test("a flagged order cannot be bought at any price", () => {
-    expect(checkOrderedCost({ costCents: 1, totalOre: 100, flagged: true, approved: false })).toMatchObject({ ok: false, code: "flagged" });
+    expect(checkOrderedCost({ costCents: 1, budgetOre: 100, flagged: true, approved: false })).toMatchObject({ ok: false, code: "flagged" });
   });
 
   test("the approval is the newest flag event being a clear", () => {
@@ -120,6 +129,14 @@ describe("what the viewer does next", () => {
     expect(owner).toMatchObject({ primary: "approve_budget", approve: false, cancel: true, takeOver: true });
   });
 
+  test("an owner who holds a flagged order cannot approve it: another owner does", () => {
+    for (const stage of ["sourcing", "ordered"] as const) {
+      const own = step({ stage, viewerIsOwner: true, viewerIsClaimer: true, flagged: true });
+      expect(own).toMatchObject({ primary: null, approve: false, cancel: true });
+      expect(own.sentence).toBe("You flagged this over budget. Another owner has to approve it, or you can cancel and refund.");
+    }
+  });
+
   test("a flagged packed order never offers the claimer a ship that the server refuses", () => {
     const claimer = step({ stage: "ordered", viewerIsClaimer: true, flagged: true });
     expect(claimer).toMatchObject({ primary: null, approve: false, flag: false });
@@ -139,6 +156,29 @@ describe("what the viewer does next", () => {
     expect(step({ stage: "ordered", viewerIsClaimer: true }).flag).toBe(false);
     expect(step({ stage: "shipped", viewerIsClaimer: true }).primary).toBeNull();
     expect(step({ stage: "shipped", viewerIsOwner: true })).toMatchObject({ primary: "mark_delivered", correct: true, cancel: false });
+  });
+
+  test("a fulfilment lead approves someone else's flag, takes over and marks delivered, but never cancels or corrects", () => {
+    const lead = (patch: Partial<NextStepInput>) => step({ viewerIsLead: true, ...patch });
+    const flagged = lead({ stage: "sourcing", flagged: true, claimerName: "Tamsin" });
+    expect(flagged).toMatchObject({ primary: "approve_budget", approve: false, cancel: false, takeOver: true });
+    expect(flagged.sentence).toBe("Tamsin flagged this over budget. Approve it, or leave it for an owner.");
+    expect(lead({ stage: "ordered", claimerName: "Tamsin" })).toMatchObject({ takeOver: true, cancel: false, correct: false });
+    expect(lead({ stage: "shipped" })).toMatchObject({ primary: "mark_delivered", correct: false });
+    expect(lead({ stage: "delivered" })).toMatchObject({ primary: null, correct: false });
+  });
+
+  test("four eyes holds for a lead: not on a flag they raised or a claim they hold, and not on their own order", () => {
+    const own = step({ stage: "sourcing", viewerIsLead: true, viewerIsClaimer: true, flagged: true });
+    expect(own).toMatchObject({ primary: null, approve: false, cancel: false });
+    expect(own.sentence).toBe("You flagged this over budget. Another lead or an owner has to approve it.");
+    const bought = step({ stage: "sourcing", viewerIsLead: true, viewerIsBuyer: true, flagged: true });
+    expect(bought).toMatchObject({ primary: null, approve: false, takeOver: false });
+    expect(step({ stage: "shipped", viewerIsLead: true, viewerIsBuyer: true }).primary).toBeNull();
+  });
+
+  test("a fulfiller who is not a lead still waits for someone else to mark it delivered", () => {
+    expect(step({ stage: "shipped" }).sentence).toBe("Shipped. An owner or a fulfilment lead marks it delivered.");
   });
 
   test("a finished order has nothing left to do except an owner's correction", () => {

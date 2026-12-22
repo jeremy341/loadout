@@ -1,23 +1,25 @@
 import Link from "next/link";
 import { requirePage } from "@/reviewer-dash/lib/guard";
 import NotAvailableYet from "@/reviewer-dash/app/_ui/NotAvailableYet";
-import { EmptyState, Field, Input, formatDate } from "@/reviewer-dash/app/_ui/ui";
+import HubTabs from "@/reviewer-dash/app/_ui/HubTabs";
+import { EmptyState, formatDate } from "@/reviewer-dash/app/_ui/ui";
 import { databaseConfigured } from "@/lib/platform/db";
 import { rosterRows } from "@/lib/platform/fulfilment-desk-data";
-import { addRosterFulfiller, removeRosterFulfiller } from "../fulfillment/actions";
-import { DeskForm } from "../fulfillment/DeskForm";
 import "../fulfillment/desk.css";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Fulfillers" };
 
-// The fulfiller roster (owners). A fulfiller is a person with the fulfiller role; this page adds and removes them as data.
+// The fulfiller roster (owners): who holds orders and what they have shipped. A fulfiller is a person with the fulfiller role. This page
+// only reads it: Team & roles is the one place staff are added or removed (owner decision, 21 Dec 2026), so a role change is always
+// in the team log.
 export default async function FulfillersPage() {
   await requirePage("owner");
   if (!databaseConfigured()) {
     return (
       <div className="fd-page">
         <h1 className="hc-title">Fulfillers</h1>
+        <HubTabs />
         <NotAvailableYet>The database is not connected here.</NotAvailableYet>
       </div>
     );
@@ -26,22 +28,16 @@ export default async function FulfillersPage() {
 
   return (
     <div className="fd-page">
-      <Link href="/fulfillment" className="hc-link fd-back">← All orders</Link>
-      <header className="fd-head">
-        <div className="min-w-0">
+      <header className="fd-head hc-page-head">
+        <div className="hc-page-head-text">
           <h1 className="hc-title">Fulfillers</h1>
-          <p className="hc-caption mt-1">Who can claim and ship orders. Removing someone keeps their history.</p>
+          <p className="hc-page-desc">
+            Who can claim and ship orders, what each holds and has shipped.{" "}
+            <Link href="/admins" className="hc-link">Add or remove fulfillers on Team &amp; roles</Link>
+          </p>
         </div>
       </header>
-
-      <section className="fd-panel fd-roster-add" aria-labelledby="fd-add-title">
-        <h2 id="fd-add-title" className="hc-heading text-base">Add a fulfiller</h2>
-        <DeskForm action={addRosterFulfiller} submit="Add fulfiller" pending="Adding…" className="fd-inline-form">
-          <Field label="Handle or Slack ID" hint="They need to have signed in to LOADOUT once.">
-            <Input name="person" required maxLength={60} autoComplete="off" />
-          </Field>
-        </DeskForm>
-      </section>
+      <HubTabs />
 
       {rows.length === 0 ? (
         <EmptyState title="No fulfillers yet." icon="person" />
@@ -56,7 +52,7 @@ export default async function FulfillersPage() {
                 <th scope="col">Shipped</th>
                 <th scope="col">Last active</th>
                 <th scope="col">Order alerts</th>
-                <th scope="col"><span className="sr-only">Actions</span></th>
+                <th scope="col"><span className="sr-only">Orders</span></th>
               </tr>
             </thead>
             <tbody>
@@ -75,9 +71,6 @@ export default async function FulfillersPage() {
                       <Link href={`/fulfillment?stage=all&fulfiller=${row.personId}`} className="hc-link">
                         Orders<span className="sr-only"> of {row.name}</span>
                       </Link>
-                      <DeskForm action={removeRosterFulfiller} submit="Remove" pending="Removing…" variant="outline" className="fd-inline-form">
-                        <input type="hidden" name="personId" value={row.personId} />
-                      </DeskForm>
                     </div>
                   </td>
                 </tr>

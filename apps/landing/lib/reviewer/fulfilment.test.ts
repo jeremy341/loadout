@@ -6,6 +6,7 @@ import {
   ACTIVITY_DAYS,
   ORDERS_PAGE_SIZE,
   approvedHoursFor,
+  baseOreTotal,
   budgetCents,
   budgetUsd,
   canCancel,
@@ -161,13 +162,19 @@ describe("prices", () => {
     expect(formatOre(1290)).toBe("1,290 Ore");
   });
 
-  test("the budget is the Ore total at the shop rate, and over budget means the real cost is above it", () => {
+  test("the budget is the items' Ore before the builder's discount at the shop rate, and over budget means the real cost is above it", () => {
     const item = order("lo-1063");
-    expect(budgetCents(item)).toBe(oreToCents(oreTotal(item)));
+    expect(budgetCents(item)).toBe(oreToCents(baseOreTotal(item)));
     expect(budgetUsd(item)).toBe(oreToUsd(oreTotal(item)));
     expect(isOverBudget(item)).toBe(false);
     expect(isOverBudget(order("lo-1068"))).toBe(true);
     expect(isOverBudget(order("lo-1058"))).toBe(false);
+  });
+
+  test("a discount lowers what the builder pays, not what the fulfiller may spend", () => {
+    const discounted = order("lo-1059");
+    expect(oreTotal(discounted)).toBeLessThan(baseOreTotal(discounted));
+    expect(budgetCents(discounted)).toBe(oreToCents(baseOreTotal(discounted)));
   });
 
   test("an unknown buyer pays full price", () => {

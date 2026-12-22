@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { isPrivatePagePath, isReviewerRoute, isReviewHost, movedTo, PROXY_MATCHER, publicPath, reviewerRoute } from "./host";
+import { isPrivatePagePath, isReviewerRoute, isReviewHost, movedTo, movedUrl, PROXY_MATCHER, publicPath, reviewerRoute } from "./host";
 
 describe("isReviewHost", () => {
   test("matches review.<anything>, with or without a port", () => {
@@ -107,14 +107,14 @@ describe("publicPath", () => {
 
 describe("movedTo", () => {
   test("old addresses go to Pixl's paths", () => {
-    expect(movedTo("/hardware")).toBe("/review/hardware");
+    expect(movedTo("/hardware")).toBe("/review?kind=hardware");
     expect(movedTo("/second-pass")).toBe("/review/second-pass");
     expect(movedTo("/spot-check")).toBe("/review/second-pass");
     expect(movedTo("/reviewed")).toBe("/review/reviewed");
     expect(movedTo("/stats")).toBe("/review/stats");
-    expect(movedTo("/log")).toBe("/review/log");
+    expect(movedTo("/log")).toBe("/review/history?view=verdicts");
     expect(movedTo("/guidelines")).toBe("/review/guidelines");
-    expect(movedTo("/proposed-bans")).toBe("/review/proposed-bans");
+    expect(movedTo("/proposed-bans")).toBe("/review/second-pass?view=bans");
     expect(movedTo("/goals")).toBe("/community-goals");
     expect(movedTo("/show-and-tell")).toBe("/show-n-tell");
     expect(movedTo("/ship/sh-2041")).toBe("/review/2041");
@@ -123,10 +123,26 @@ describe("movedTo", () => {
     expect(movedTo("/stats/")).toBe("/review/stats");
   });
 
+  test("the review pages that only redirected are redirected here, to a view of the page they pointed at", () => {
+    expect(movedTo("/review/hardware")).toBe("/review?kind=hardware");
+    expect(movedTo("/review/log")).toBe("/review/history?view=verdicts");
+    expect(movedTo("/review/audit/")).toBe("/review/history?view=notes");
+    expect(movedTo("/review/proposed-bans")).toBe("/review/second-pass?view=bans");
+  });
+
   test("current addresses, lookalikes and the root do not move", () => {
     for (const path of ["/", "/review", "/review/stats", "/review/2041", "/reviews", "/statsx", "/logs", "/players", "/ship", "/ship/a/b", "/community-goals", "/constructor", "/toString"]) {
       expect(movedTo(path)).toBeNull();
     }
+  });
+});
+
+describe("movedUrl", () => {
+  test("keeps the visitor's query and adds the target's own, which wins", () => {
+    const to = (from: string) => movedUrl(new URL(from), movedTo(new URL(from).pathname) ?? "").toString();
+    expect(to("http://review.localhost:3011/review/audit?sort=hours&page=2")).toBe("http://review.localhost:3011/review/history?sort=hours&page=2&view=notes");
+    expect(to("http://review.localhost:3011/review/log?view=notes")).toBe("http://review.localhost:3011/review/history?view=verdicts");
+    expect(to("http://review.localhost:3011/stats?x=1")).toBe("http://review.localhost:3011/review/stats?x=1");
   });
 });
 

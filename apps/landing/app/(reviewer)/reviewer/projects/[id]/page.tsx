@@ -1,3 +1,4 @@
+import { isRealId } from "@/reviewer-dash/lib/real";
 import { StatTile, StatTiles } from "@/reviewer-dash/app/_components/StatTiles";
 /* eslint-disable @next/next/no-img-element */
 import { DoubleDipBanner } from "@/reviewer-dash/app/_components/DoubleDipBanner";
@@ -6,7 +7,7 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { requirePage, can } from "@/reviewer-dash/lib/guard";
 import { db, getProject, listCollaboratorsForProject, listProjectNotes } from "@/reviewer-dash/lib/db";
-import { builderNameFor, canReadReviewEvidence } from "@/reviewer-dash/lib/reviewAccess";
+import { builderNameFor, canReadReviewEvidence, viewerIsOnProject } from "@/reviewer-dash/lib/reviewAccess";
 import { fetchCommits, type CommitResult } from "@/reviewer-dash/lib/commits";
 import { fetchHackatimeReportsForProject, fetchLapsesForProject, type HackatimeContributor } from "@/reviewer-dash/lib/hackatime";
 import { HackatimePanel } from "@/reviewer-dash/app/_components/HackatimePanel";
@@ -65,6 +66,8 @@ interface ReviewAuditRow {
 const AUDIT_VERDICT: Record<string, { label: string; tone: Tone }> = {
   first_pass_approved: { label: "First pass approved", tone: "neutral" },
   first_pass_banned: { label: "First pass proposed ban", tone: "danger" },
+  ban_overturned: { label: "Ban overturned", tone: "info" },
+  sent_back: { label: "Sent back to first pass", tone: "info" },
   approved: { label: "Approved", tone: "success" },
   needs_changes: { label: "Changes requested", tone: "danger" },
   banned: { label: "Banned", tone: "danger" },
@@ -160,6 +163,10 @@ export default async function ProjectPage({
           .then((r) => (r.data ?? []) as ReviewAuditRow[])
       : Promise.resolve([] as ReviewAuditRow[]),
   ]);
+  // A reviewer who built this project or collaborates on it reads its evidence and verdicts, but not what other reviewers wrote about
+  // it: the justifications, the staff notes and the words in the review history are for the staff who judge it.
+  const ownProject = viewerIsOnProject(access, project, collaborators);
+  const showReviewerNotes = canSeeReviews && !ownProject;
   // Evidence reads use the stored rows for the owner and accepted collaborators.
   const hackatimePeople: HackatimeContributor[] = [
     {
@@ -198,7 +205,8 @@ export default async function ProjectPage({
   // reviewers only grade. Owner-only.
   const canModerate = can(access, "owner");
   // The Flagship mark is a grading call, not moderation, so any reviewer can do it, same as the initial verdict.
-  const canPeak = can(access, "reviewer");
+  // Flagships are planned but not built (plans/ROADMAP.md), so a real ship has no Flagship mark to set.
+  const canPeak = can(access, "reviewer") && !isRealId(project.id);
   const canReReview = canModerate && (project.status === "approved" || project.status === "needs_changes");
   // Changing approved hours moves Ore and can cancel a builder's orders, so owners only (see deflateProjectHours in actions-people.ts).
   const canDeflate = access.isOwner && project.status === "approved" && !project.banned_at && !project.rejected_at;
@@ -419,7 +427,7 @@ export default async function ProjectPage({
             ) : (
               <ul>
                 {journals.map((j) => (
-                  <li key={j.id} className="border-b border-[var(--border)] px-4 py-3 last:border-b-0">
+                  <li key={j.id} className="hc-list-row px-4 py-3">
                     <div className="mb-1 flex flex-wrap items-center justify-between gap-3">
                       <div className="flex flex-wrap items-center gap-2">
                         <Badge tone="info">{Math.round((Number(j.hours) || 0) * 10) / 10}h</Badge>
@@ -440,9 +448,15 @@ export default async function ProjectPage({
             )}
           </Card>
 
-          <ProjectNotes projectId={project.id} notes={notes} />
+          {ownProject ? (
+            <Callout tone="info" icon="private">
+              This is your own project, so other reviewers&apos; notes and justifications are hidden here.
+            </Callout>
+          ) : (
+            <ProjectNotes projectId={project.id} notes={notes} />
+          )}
 
-          {canSeeReviews && (
+          {showReviewerNotes && (
             <Card padding="flush">
               <CardHeader title="Review justifications" icon="clipboard-text" count={audits.length} />
               {audits.length === 0 ? (
@@ -457,7 +471,7 @@ export default async function ProjectPage({
                     return (
                       <li
                         key={a.id}
-                        className="flex flex-col gap-2 border-b border-[var(--border)] px-4 py-3 last:border-b-0"
+                        className="flex flex-col gap-2 hc-list-row px-4 py-3"
                       >
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
                           <Badge tone={verdict.tone}>{verdict.label}</Badge>
@@ -509,7 +523,7 @@ export default async function ProjectPage({
                     </>
                   ),
                   meta: formatDateTime(v.created_at),
-                  body: v.detail ? <div className="break-words text-sm">{v.detail}</div> : undefined,
+                  body: v.detail && !ownProject ? <div className="break-words text-sm">{v.detail}</div> : undefined,
                 };
               })}
             />

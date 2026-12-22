@@ -68,6 +68,21 @@ describe.skipIf(!HAS_DB)("the fulfilment desk against the database", () => {
     expect(await shipToOf(placed.id)).toBeNull();
   });
 
+  test("a shipped order cannot be claimed again, so a second fulfiller never sees the buyer's address", async () => {
+    const buyer = await person("buyer", 10_000);
+    const fulfiller = await person("fulfiller");
+    const other = await person("other");
+    const placed = await order(buyer);
+    expect((await commitOrder(placed.id, fulfiller, false)).ok).toBe(true);
+    expect((await packOrder(placed.id, fulfiller, { costCents: 1 }, false)).ok).toBe(true);
+    expect((await shipOrder(placed.id, fulfiller, { trackingNumber: "EX2" }, false)).ok).toBe(true);
+    // Shipping closed the claim and the address stays on the order until delivery.
+    expect(await openClaims(placed.id)).toBe(0);
+    expect(await shipToOf(placed.id)).toBe(SEALED);
+    expect(await commitOrder(placed.id, other, false)).toMatchObject({ ok: false, message: "This order is shipped, so nobody can take it." });
+    expect(await openClaims(placed.id)).toBe(0);
+  });
+
   test("a buyer's cancel clears the address and closes the open claim", async () => {
     const buyer = await person("buyer", 10_000);
     const fulfiller = await person("fulfiller");

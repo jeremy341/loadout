@@ -446,6 +446,9 @@ export function reviewPayoutFor(kind: ReviewPayoutKind): ReviewPayoutRow {
   return { kind, amountOre: kind === "needs-changes" ? 1 : 2, status: "pending" };
 }
 
+// The pay in one sentence, for the pages that state it (Budget, Pay and perks, review stats). Built from the rates above.
+export const REVIEWER_PAY_TEXT = `Reviewers earn ${reviewPayoutFor("approve").amountOre} Ore for an approval or a confirmed ban and ${reviewPayoutFor("needs-changes").amountOre} Ore for a request for changes.`;
+
 // ---- Unship (plans/ROADMAP.md) ----
 
 // The ship states an owner may unship, back to a draft. Approved ships, and ships still in review (parked for the fraud score, or

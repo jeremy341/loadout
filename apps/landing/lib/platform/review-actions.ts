@@ -37,6 +37,9 @@ import {
   mayGiveVerdict,
   mayHold,
   mayRelease,
+  mayRerunEvidence,
+  RERUN_GAP_MINUTES,
+  maySendBack,
   mayUnship,
   authorizeShip,
   NOTE_STATUSES,
@@ -68,7 +71,14 @@ import {
   type ReviewPayoutKind,
 } from "./review-rules";
 import { requireAccess } from "./session";
-import { correctionPay, creditEntries, teamApprovalPay } from "./team-credit";
+import { runDoubleDipCheck } from "./fraud/double-dip-data";
+import { precheckOne } from "./fraud/precheck-data";
+import { evidenceFlags } from "./fraud/evidence-flags";
+import { flagInputFor } from "./fraud/evidence-flags-data";
+import { syncPerson } from "./hackatime/data";
+import { capAuthorMinutes, correctionPay, creditEntries, teamApprovalPay } from "./team-credit";
+import { fieldsForTrack, readFieldAnswers } from "./review-fields";
+import { listReviewFields } from "./review-fields-data";
 
 const text = (value: FormDataEntryValue | null): string => (typeof value === "string" ? value : "");
 const error = (message: string, field?: string): FormState => ({ status: "error", message, field });
@@ -437,6 +447,32 @@ function creditedMinutesOf(raw: FormDataEntryValue | null, journalMinutes: numbe
   return { ok: true, value: Math.min(journalMinutes, tenths * 6) };
 }
 
+// What an entry keeps now: an untouched entry all of its minutes, a decided one what its decision keeps.
+function keptNow(entry: DeskShip["journals"][number]): number {
+  if (!entry.reviewAction) return Math.max(0, entry.minutes);
+  const decided = journalDecision({ minutes: entry.minutes }, entry.reviewAction as JournalActionKind, entry.keptMinutes ?? undefined);
+  return decided.ok ? decided.value.keptMinutes : 0;
+}
+
+// Per-person deflation on a team ship: the form's "personHours:<person id>" boxes, one per author of this cycle's entries. Each is
+// that person's hours to credit, at most what their entries keep now. The cuts become decisions on their entries (capAuthorMinutes),
+// so the split, the second pass and a later update ship all read them. Returns the new kept minutes per entry seq.
+function personCaps(formData: FormData, fresh: readonly DeskShip["journals"][number][]): { ok: true; value: Map<number, number> } | { ok: false; message: string } {
+  const entries = fresh.map((entry) => ({ seq: entry.seq, authorId: entry.authorId, keptMinutes: keptNow(entry) }));
+  const authors = new Set(entries.filter((entry) => entry.keptMinutes > 0).map((entry) => entry.authorId));
+  const out = new Map<number, number>();
+  for (const [key, raw] of formData.entries()) {
+    if (!key.startsWith("personHours:")) continue;
+    const authorId = key.slice("personHours:".length);
+    const value = text(raw).trim();
+    if (value === "" || !authors.has(authorId)) continue;
+    const hours = Number(value);
+    if (!Number.isFinite(hours) || hours < 0) return { ok: false, message: "Each person's hours must be a number of 0 or more." };
+    for (const [seq, kept] of capAuthorMinutes(entries, authorId, Math.round(hours * 10) * 6)) out.set(seq, kept);
+  }
+  return { ok: true, value: out };
+}
+
 export async function reviewVerdict(_prev: FormState, formData: FormData): Promise<FormState> {
   const { viewer, actor } = await context();
   const ship = await shipFrom(formData);
@@ -451,11 +487,17 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
   if (!plan.ok) return error(plan.message);
   const { stage, final, proposal, reroute } = plan.value;
   const reasonCode = reasonCodeOf(formData.get("reasonCode"));
-  const journals = forVerdict(ship);
   // The claim, as in Pixl's journals: the time approved before (whatever it was credited at), plus this cycle's entries, an untouched
   // entry in full and a cut one at what the reviewer kept. claimNow is the same before any cut, for the deflation-reason rule.
-  const fresh = ship.journals.filter((entry) => entry.status !== "approved");
-  const freshKept = keptTotal(forVerdict({ ...ship, journals: fresh }));
+  const caps = kind === "approve" && !reroute ? personCaps(formData, ship.journals.filter((entry) => entry.status !== "approved")) : { ok: true as const, value: new Map<number, number>() };
+  if (!caps.ok) return error(caps.message);
+  // A per-person cut is a decision on that person's entries, applied here so the totals and the split below read it.
+  const cutShip: DeskShip = caps.value.size === 0 ? ship : {
+    ...ship,
+    journals: ship.journals.map((entry) => (caps.value.has(entry.seq) ? { ...entry, reviewAction: caps.value.get(entry.seq)! >= entry.minutes ? "approve-all" : "partial", keptMinutes: caps.value.get(entry.seq)! } : entry)),
+  };
+  const fresh = cutShip.journals.filter((entry) => entry.status !== "approved");
+  const freshKept = keptTotal(forVerdict({ ...cutShip, journals: fresh }));
   const journalMinutes = ship.approvedMinutes + (freshKept.ok ? freshKept.value.kept : 0);
   const claimNow = ship.approvedMinutes + fresh.reduce((sum, entry) => sum + Math.max(0, entry.minutes), 0);
   // Pixl's "Credited hours" box: one total for the ship, at most the claim. Left at the claim (the box's default, to a tenth of an
@@ -463,9 +505,14 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
   const credited = creditedMinutesOf(formData.get("approvedHours"), journalMinutes);
   if (!credited.ok) return error(credited.message, "approvedHours");
   const keptMinutes = credited.value ?? journalMinutes;
+  const journals = forVerdict(cutShip);
   const effect = reroute ? null : verdictEffect(kind === "approve" ? { kind } : kind === "needs_changes" ? { kind, reason: note, reasonCode } : { kind, reason: note }, journals, { stage: stage === "first-pass" ? "first-pass" : "second-pass", priorApprovedMinutes: ship.approvedMinutes, creditedMinutes: keptMinutes });
   if (effect && !effect.ok) return error(effect.message);
   const auditNoteRaw = text(formData.get("auditNote")).slice(0, 4000);
+  // The owners' review questions for this ship's track. A required one must be answered to approve; the answers are kept on the
+  // verdict's audit row with each label as it reads now.
+  const answers = readFieldAnswers(fieldsForTrack(await listReviewFields(), ship.track), (name) => text(formData.get(name)), kind === "approve" && !reroute);
+  if (!answers.ok) return error(answers.message, answers.field);
   if (kind === "approve") {
     const parsed = parseAuditNote(auditNoteRaw);
     const sections: AuditSections = {
@@ -494,7 +541,9 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
     demoSeconds: cleanSeconds(text(formData.get("demoSeconds"))),
     totalSeconds: cleanSeconds(text(formData.get("totalSeconds"))),
   };
-  const base = { claimedMinutes: ship.claimedMinutes, approvedMinutes: keptMinutes, reviewer: viewer.displayName, ...evidence };
+  const personMinutes = caps.value.size === 0 ? {} : { personMinutes: Object.fromEntries([...new Set(fresh.map((entry) => entry.authorId))].map((authorId) => [authorId, fresh.filter((entry) => entry.authorId === authorId).reduce((sum, entry) => sum + keptNow(entry), 0)])) };
+  const fieldAnswers = answers.value.length === 0 ? {} : { fieldAnswers: answers.value };
+  const base = { claimedMinutes: ship.claimedMinutes, approvedMinutes: keptMinutes, reviewer: viewer.displayName, ...evidence, ...personMinutes, ...fieldAnswers };
   const guard = { id: ship.id, status: ship.status, claimedBy: actor.id, heldAt: null };
   const reviewedAs = { statusChangedAt: now, ...CLEAR_CLAIM };
 
@@ -506,13 +555,22 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
       const before = { status: ship.status };
       // Each author is paid for the minutes their own entries kept; the team's total is what one person would get for them.
       const split = kind === "approve"
-        ? teamApprovalPay({ ownerId: ship.owner.id, priorApprovedMinutes: ship.approvedMinutes, totalMinutes: keptMinutes, entries: creditEntries(ship.journals), held: await heldByPerson(tx, ship.id, people) })
+        ? teamApprovalPay({ ownerId: ship.owner.id, priorApprovedMinutes: ship.approvedMinutes, totalMinutes: keptMinutes, entries: creditEntries(cutShip.journals), held: await heldByPerson(tx, ship.id, people) })
         : { ore: 0, pays: [] };
       const ore = split.ore;
       const team = split.pays.length > 1 ? { split: Object.fromEntries(split.pays.map((pay) => [pay.personId, pay.ore])) } : {};
       // An approval waits while the builder or anyone it would pay is banned: their share is frozen with them.
       if (kind === "approve" && !reroute) {
         await refuseIfFrozen(tx, ship, [ship.owner.id, ...split.pays.filter((pay) => pay.ore > 0).map((pay) => pay.personId)], "Approve this ship once the ban is lifted.");
+      }
+      // The per-person cuts, written as decisions on those entries, guarded on the decision just read.
+      for (const entry of ship.journals) {
+        const kept = caps.value.get(entry.seq);
+        if (kept === undefined) continue;
+        must(await tx.journalEntry.updateMany({
+          where: { id: entry.id, projectId: ship.id, status: { not: "approved" }, reviewAction: entry.reviewAction, keptMinutes: entry.keptMinutes },
+          data: { reviewAction: kept >= entry.minutes ? "approve-all" : "partial", keptMinutes: kept, reviewReason: kept >= entry.minutes ? null : "Lowered for this person at the verdict." },
+        }));
       }
       if (reroute) {
         // Overturning a ban proposal with an approval: back to the second pass for the approval.
@@ -778,6 +836,99 @@ export async function unshipProject(_prev: FormState, formData: FormData): Promi
     });
     refresh(ship);
     return { status: "saved", message: shortfall > 0 ? `Saved. The project is a draft again. ${shortfall} Ore of what it earned was already spent, so that part was not taken back.` : "Saved. The project is a draft again." };
+  });
+}
+
+// Send a second-pass ship back to the first pass (owner or final reviewer, review-decisions.ts maySendBack). The ship returns to the
+// queue with its first-pass recommendation and the claim cleared, and the pending Ore that recommendation wrote is released. Nothing
+// confirmed changes. The next pick-up starts a fresh cycle, which clears the decisions on entries that were not approved before.
+export async function sendBackShip(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { viewer, actor } = await context();
+  const ship = await shipFrom(formData);
+  if (!ship) return error(NOT_FOUND);
+  const gate = maySendBack(actor, ship.facts);
+  if (!gate.ok) return error(gate.message);
+  const reason = checkReason(formData.get("reason"));
+  if (!reason.ok) return error(reason.message, "reason");
+  return run(async () => {
+    const now = new Date();
+    await db().$transaction(async (tx) => {
+      // Pending Ore is reversed for each person below, so their rows are locked first, as every credit path does.
+      const people = await lockShipPeople(tx, ship);
+      must(
+        await tx.project.updateMany({
+          where: { id: ship.id, status: "second-pass", heldAt: null, proposedBanBy: null },
+          data: {
+            status: "submitted", statusChangedAt: now,
+            firstPassBy: null, firstPassAt: null, firstPassNote: null, firstPassMinutes: null, triage: null, triageBy: null, triageNote: null, triageAt: null, ...CLEAR_CLAIM,
+          },
+        }),
+      );
+      await releasePending(tx, ship, people, "Pending Ore released: the ship went back to the first pass.", now);
+      await audit(tx, { actorId: actor.id, action: "review.sendback", ship, reason: reason.reason, before: { status: "second-pass", firstPassBy: ship.firstPassBy }, after: { verdict: "sent_back", status: "submitted", reviewer: viewer.displayName } });
+    });
+    refresh(ship);
+    return { status: "saved", message: "Saved. The ship is back in the first-pass queue." };
+  });
+}
+
+// ---- Evidence ----
+
+// "Re-run the evidence": reads Hackatime again for the builder and every accepted collaborator, and runs the double-dip check and the
+// pre-check again for this ship (review-decisions.ts mayRerunEvidence). At most once per ship every RERUN_GAP_MINUTES, since each run
+// spends GitHub, Hackatime and model calls. The desk forgets its cached commits and README in the same request
+// (reviewer-dash/app/actions-review.ts). A failed part is named in the message; it never writes a verdict.
+export async function rerunEvidence(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { viewer, actor } = await context();
+  const ship = await shipFrom(formData);
+  if (!ship) return error(NOT_FOUND);
+  const gate = mayRerunEvidence(actor, ship.facts);
+  if (!gate.ok) return error(gate.message);
+  const now = new Date();
+  const recent = await db().auditEvent.findFirst({
+    where: { action: "review.rerun", targetType: "project", targetId: ship.id, createdAt: { gte: new Date(now.getTime() - RERUN_GAP_MINUTES * 60_000) } },
+    select: { createdAt: true },
+  });
+  if (recent) return error(`The evidence was read again less than ${RERUN_GAP_MINUTES} minutes ago. Try again a little later.`);
+  return run(async () => {
+    const team = [ship.owner.id, ...ship.facts.collaboratorIds];
+    const parts = await Promise.allSettled([
+      Promise.all(team.map((personId) => syncPerson(personId, now))),
+      runDoubleDipCheck(ship.id),
+      precheckOne(ship.id),
+    ]);
+    const failed = ["Hackatime", "the double-dip check", "the pre-check"].filter((_, index) => parts[index].status === "rejected");
+    await db().$transaction(async (tx) => {
+      await audit(tx, { actorId: actor.id, action: "review.rerun", ship, reason: `Read the evidence again for ${ship.title}.`, after: { reviewer: viewer.displayName, people: team.length, failed } });
+    });
+    refresh(ship);
+    return { status: "saved", message: failed.length === 0 ? "Saved. The evidence was read again." : `Saved. The evidence was read again, but ${failed.join(" and ")} could not run.` };
+  });
+}
+
+// Dismiss one evidence flag with a reason (evidence-flags.ts). Any reviewer of the ship's queue may, the builder and collaborators
+// excepted. The flag must be one the ship shows now, so nothing else can be written under its key. Dismissing twice keeps the first.
+export async function dismissEvidenceFlag(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { viewer, actor } = await context();
+  const ship = await shipFrom(formData);
+  if (!ship) return error(NOT_FOUND);
+  const gate = mayAddNote(actor, ship.facts);
+  if (!gate.ok) return error(gate.message);
+  const reason = checkReason(formData.get("reason"));
+  if (!reason.ok) return error(reason.message, "reason");
+  const key = text(formData.get("key")).trim().slice(0, 200);
+  const loaded = await flagInputFor(db(), ship.id);
+  const flag = loaded ? evidenceFlags(loaded.input).find((item) => item.key === key) : undefined;
+  if (!flag) return error("That flag is not on this ship any more.");
+  return run(async () => {
+    await db().$transaction(async (tx) => {
+      const existing = await tx.evidenceFlagDismissal.findUnique({ where: { projectId_key: { projectId: ship.id, key } } });
+      if (existing) return;
+      await tx.evidenceFlagDismissal.create({ data: { projectId: ship.id, key, dismissedById: actor.id, reason: reason.reason } });
+      await audit(tx, { actorId: actor.id, action: "review.flag_dismiss", ship, reason: reason.reason, after: { key, kind: flag.kind, reviewer: viewer.displayName } });
+    });
+    refresh(ship);
+    return { status: "saved", message: "Saved. The flag is dismissed." };
   });
 }
 

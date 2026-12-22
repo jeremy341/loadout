@@ -62,6 +62,7 @@ export const ERASURE_REMOVED_MODELS: readonly string[] = Object.freeze([
   "RoleGrant",
   "Session",
   "ShopSave",
+  "StaffSetting",
   "ToolbeltBlock",
   "ToolbeltUse",
 ]);

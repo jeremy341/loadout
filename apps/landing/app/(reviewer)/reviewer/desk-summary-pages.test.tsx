@@ -14,7 +14,8 @@ const real = { guard: { ...realGuard }, note: { ...realDataScopeNote }, db: { ..
 const access: AdminAccess = {
   session: { slackId: "owner", personId: "owner-id", name: "Owner" },
   isOwner: true, isReviewer: true, isHelper: false, isFulfiller: false,
-  canSecondPass: true, canEditSubmission: true, canFraudReview: true, canAiDraft: true,
+  isModerator: false, isFulfilmentLead: false,
+  canSecondPass: true, canEditSubmission: true, canFraudReview: true,
   canOpenFullQueue: true, reviewQueues: "both",
 };
 
@@ -57,7 +58,6 @@ beforeEach(() => {
 });
 
 const overview = async () => renderToStaticMarkup(await (await import("./page")).default({ searchParams: Promise.resolve({}) }));
-const stats = async () => renderToStaticMarkup(await (await import("./stats/page")).default());
 const operations = async (searchParams: Record<string, string> = {}) =>
   renderToStaticMarkup(await (await import("./operations/page")).default({ searchParams: Promise.resolve(searchParams) }));
 const fixtureProject = PROJECTS[0].name;
@@ -100,40 +100,6 @@ describe("overview", () => {
     const html = await overview();
     expect(html).toContain("Sample data");
     expect(html).toContain("Builders");
-  });
-});
-
-describe("stats", () => {
-  test("production shows database totals and the approved gallery only", async () => {
-    answers["person.count"] = 31;
-    answers["project.count"] = 6;
-    answers["project.aggregate"] = { _sum: { approvedMinutes: 600 } };
-    answers["ledgerEntry.aggregate"] = { _sum: { amountOre: 1234 } };
-    answers["auditEvent.count"] = 18;
-    answers["project.findMany"] = [{ seq: 100001, title: "Etch bot", description: "A plotter", approvedMinutes: 90, owner: { displayName: "Ada" }, firstShippedAt: null }];
-    const html = await stats();
-    expect(html).toContain(">31<");
-    expect(html).toContain(">10<");
-    expect(html).toContain("1,234");
-    expect(html).toContain(">18<");
-    expect(html).toContain("Etch bot");
-    expect(html).not.toContain("fixture");
-    expect(html).not.toContain(fixtureProject);
-  });
-
-  test("production without a database shows no figures or chart", async () => {
-    connected = false;
-    const html = await stats();
-    expect(html).toContain("Not available yet");
-    expect(html).not.toContain("Reviews done");
-    expect(html).not.toContain("Ships per day");
-  });
-
-  test("development keeps the labelled fixture page", async () => {
-    testEnv.NODE_ENV = "development";
-    const html = await stats();
-    expect(html).toContain("Sample data");
-    expect(html).toContain("Reviews done");
   });
 });
 

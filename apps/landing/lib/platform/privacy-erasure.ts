@@ -145,6 +145,7 @@ async function deletePersonalRows(tx: Tx, personId: string): Promise<void> {
   await tx.pollVote.deleteMany({ where: { personId } });
   await tx.notification.deleteMany({ where: { personId } });
   await tx.notificationPref.deleteMany({ where: { personId } });
+  await tx.staffSetting.deleteMany({ where: { personId } });
   await tx.follow.deleteMany({ where: { OR: [{ followerId: personId }, { followeeId: personId }] } });
   await tx.ideaVote.deleteMany({ where: { personId } });
   await tx.ideaCollabApplication.deleteMany({ where: { personId } });

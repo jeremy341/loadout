@@ -209,8 +209,9 @@ For the adjustment pass (not changed):
   candidates for removal; Operations (Blackout) is a Pixl-only campaign and the plan lists it under exclusions, so the page may go entirely. The public Stats page is the owner's here; Pixl
   shows it to everyone. A grant order (conference and book grants) uses Pixl's grant flow ("grant link" is an HCB link).
 - Honesty: Operations, Budget and Fulfilment need the one "Sample data" line the layout shows; the budget figures (cash, wallets, reviewer earnings, rates) are invented and not LOADOUT's
-  decided numbers. [Budget and rate figures removed from this note pending owner review.] [owner: confirm] Whether reviewers are paid in Ore is open (see `lib/platform/reviewer-features/DESIGN.md`,
-  open question 6). Until it is settled, the "Reviewer earnings" table is treated as Pixl-only.
+  decided numbers. [Budget and rate figures removed from this note pending owner review.] Reviewers are paid in Ore (owner, Kernel, 22 Dec 2026, confirming the
+  22 Nov 2026 rates: 2 Ore for an approval or a confirmed ban, 1 Ore for a request for changes). The Budget counts the pay owed as a reserve, and the Pay
+  and perks page and the review stats state the rates (`REVIEWER_PAY_TEXT` in `lib/platform/review-rules.ts`).
 - Removed: the page only shows to someone with no role and the layout 404s those, so with a role it redirects to `/` and cannot be seen. It renders for nobody here.
 - Tickets: the thread, reply and resolve calls work on the sample in memory. Names in a thread are handles, with no avatar.
 - Funding/eligibility: no buyer is "Unverified" (every buyer has a confirmed sample project when they have approved hours; 38 orders are Covered, 2 Insufficient, 22 Review required).
@@ -422,6 +423,10 @@ Brief: `.ulpi/design/platform-shell.md` (the audit checklist from the former ui-
 
 Brief: `.ulpi/design/staff-monochrome.md`. `app/_ui/admin.css`, `app/_ui/tokens.css` (new), `app/reviewer-root.css`, `app/_ui/rail.css` and `app/_ui/review-form.css` no longer track Pixl: the staff area is strict black and white, and `copy-from-pixl.mjs` no longer copies `admin.css` or `themes.css`. `themes.css` (the editor themes) is deleted, and so are the accent picker and the `data-accent` rules. The class names (`hc-*`, `rv-*`, `rf-*`) and token names are unchanged, so the components and pages still work.
 
+## Orchard UI layout in LOADOUT's colours (20 Dec 2026)
+
+Brief: `.ulpi/design/reviewer-orchard-layout.md`. The black and white look is replaced: `app/_ui/tokens.css` now holds LOADOUT's palette (graphite and plate in the dark, beige and cream in the light, blue or rust as the accent, the Field Zine status colours, chart colours that were never defined before), and `admin.css`, `rail.css` and the page stylesheets lay the pages out the way Orchard UI does (a floating sidebar sheet, the page frame and head, ringed sheets instead of bordered boxes, inset table rules, capsule tabs, status pills). `scripts/staff-mono.mjs` became `scripts/staff-palette.mjs`. Class names, token names, review logic and data are unchanged.
+
 ## Pixl-style journals (20 Dec 2026)
 
 Brief: `.ulpi/design/pixl-style-journals.md`. Owner decision: journals are secondary and work as Pixl's do.
@@ -451,3 +456,90 @@ Brief: `.ulpi/design/reviewer-mcp.md`. Owner decision: port Pixl's staff MCP ser
 Other files changed outside the copy: `app/_ui/nav.ts` (owner Account group), `app/_ui/dataScope.ts` (`/mcp` notice), the Settings page (one line to MCP access), `lib/reviewer/route-matrix.ts` and its test (`/mcp` page, `/api/mcp` as a token route), `lib/platform/public-routes.ts` (`/api/mcp` is a bearer-key route), `lib/platform/privacy-data.ts` and `privacy-erasure.ts` (an erasure request revokes MCP tokens, completion deletes them), and `docs/development/erasure-inventory.md`.
 
 Packages added to `apps/landing`: `@modelcontextprotocol/server` (Apache-2.0) and `zod` (MIT), the two Pixl's MCP uses.
+
+## Review logic that fits LOADOUT (20 Dec 2026)
+
+Sample ships now follow the same rules as real ones, and the desk stops offering what a real ship refuses.
+
+| File | Change | Why |
+| --- | --- | --- |
+| `app/actions-review.ts` `reviewProject` | A sample ship on hold takes no verdict; only an owner confirms a ban at the final pass (`canConfirmBan`); an approval needs hours to credit; an update ship needs 5 new approved hours (`updateMinimumMet`); approving a ban proposal overturns it and leaves the ship in the second pass (audit `ban_overturned`). | Pixl's sample path let any final reviewer ban, gave verdicts on held ships and had no update minimum, so the sample desk taught different rules from the real one. |
+| `app/actions-review.ts` `holdReview`, `releaseReviewHold` | A hold needs a reason, a collaborator can't hold, another reviewer's hold is replaced only by an owner, and only the reviewer who held it or an owner releases it (`placeHold`, `canReleaseHold`). | The same rules `lib/platform/review-actions.ts` applies to real ships. |
+| `app/actions-review.ts` | `setProjectLevel` (tier 1 to 4) and `updateFundingAmount` are removed. | Their controls were already gone; LOADOUT has no tiers or funding requests. |
+| `app/(reviewer)/reviewer/review/[id]/page.tsx`, `projects/[id]/page.tsx` | Real ships no longer show the Flagship card, the second-pass checklist or the submission edit form, which all refused with "This isn't available for a real ship yet." Sample ships keep them. | Flagships are planned and not built (`plans/ROADMAP.md`); the checklist is Pixl's; a real ship's name, links and description stay the builder's. |
+| `app/(reviewer)/reviewer/review/[id]/page.tsx` | The triage line and the Triage note card are gone, and the hours caption says that an untouched entry counts in full. | The human fraud triage is retired (`review-decisions.ts`), and the old caption asked for a decision on every entry. |
+| `ReviewDetailTabs.tsx`, `projects/[id]/page.tsx`, `history-view.ts` | A "Ban overturned" label for the new audit verdict. | The history showed the raw value. |
+| `lib/platform/review-decisions.ts` `maySendBack`, `lib/platform/review-actions.ts` `sendBackShip`, `app/actions-review.ts` `sendBackToFirstPass`, `lib/reviewGates.ts` | A real ship in the second pass can be sent back to the first pass by an owner or a final reviewer, with a reason: it returns to the queue (`submitted`), the first-pass recommendation and the claim clear, the pending Ore is released, and the audit row (`review.sendback`, verdict `sent_back`) shows in the history as "Sent back to first pass". A held ship and a ban proposal are not sent back, on real and sample ships alike. Sample send backs are recorded in the history too. | Owner decision (20 Dec 2026). It was refused on real ships, so a final reviewer could not undo a weak first pass. |
+
+## Re-ship clarity and dead controls (21 Dec 2026)
+
+Brief: `.ulpi/design/reviewer-reship-clarity.md`. Owner decision: a re-shipped ship should not pile up flags as Pixl's does, and the AI draft goes entirely.
+
+- The AI draft is gone: the panel in `ReviewForm.tsx`, `generateAiReviewDraftAction`, `lib/aiReview.ts`, `lib/platform/integrations/external-ai.ts`, the `ai_draft` grant (`lib/reviewer/access.ts`, `lib/roles.ts`), `canAiDraft` and the toggle on a reviewer's page. An old `ai_draft` grant now gives nothing; `TeamLog.tsx` keeps its label so older log rows still read.
+- The "Extend hours cutoff" form, its action and the "AI-usage check" lines are gone: none of them saved anything.
+- One technical-features minimum: 20 characters (`lib/auditNote.ts`, as Pixl's). The unused 120 in `lib/platform/review.ts` is removed.
+- An update ship shows one "Update ship" card instead of the Update badge, the cumulative-hours warning and the change note. `ShipBadges` takes `showUpdate`.
+- The Journals tab folds entries approved on an earlier ship (`JournalRow.earlier_ship`, set in `lib/real.ts journalRow`) under "Approved on earlier ships": read only, no hours form.
+- The automated checks show only this ship's results (`lib/platform/fraud/checks.ts splitByShip`, `shipChecksForSeq`), with the last ship's under "From earlier ships".
+
+## Evidence from GitHub, re-run and flags (21 Dec 2026)
+
+Brief: `.ulpi/design/reviewer-evidence.md`. Owner decision, 21 Dec 2026.
+
+- `lib/commits.ts`: a real ship on GitHub reads its commits (paged), one commit's diff and its README from GitHub (Pixl's `fetchGithub`, `ghFetch` and `fetchCommitDiff`, MIT). Commits carry `coAuthors` from Co-authored-by lines; `forgetRepo` clears what was read. `CommitList.tsx` shows the co-authors. The commits API route reads the page it is asked for.
+- `lib/real.ts`: `used_ai` and `ai_notes` come from the builder's AI declaration.
+- `app/actions-review.ts` `rerunShipEvidence` and `lib/platform/review-actions.ts` `rerunEvidence` (rule `mayRerunEvidence`): Hackatime for the team, the double-dip check and the pre-check (`precheckOne`) again, once every 10 minutes per ship, audited as `review.rerun`.
+- `lib/platform/fraud/evidence-flags.ts` (rules) and `evidence-flags-data.ts` (reads): copied journal text, very long coding days, journal hours above tracked time and journal time with no tracked coding. `dismissShipFlag` / `dismissEvidenceFlag` keep a reason in `EvidenceFlagDismissal` (migration `20261221090000_evidence_flag_dismissals`), audited as `review.flag_dismiss`. `FraudChecksPanel.tsx` lists them above the checks.
+
+## Per-person hours and review fields (21 Dec 2026)
+
+Brief: `.ulpi/design/reviewer-fields-deflation.md`. Owner decision, 21 Dec 2026.
+
+- Per-person deflation: on a real team ship, `ReviewForm.tsx` shows one hours box per person with entries this cycle (`personHours:<person id>`). `lib/platform/review-actions.ts` `personCaps` reads them on an approval, `team-credit.ts capAuthorMinutes` spreads a cut over that person's entries in whole minutes, the entries are saved as reviewer decisions and the audit row keeps `personMinutes`. Any cut asks for the deflation reason, on the form and on the server.
+- Review fields (an idea from Ari's custom review fields, no code): owners add tick box, text, number or choice questions on Review settings, Review fields (`app/(reviewer)/reviewer/review/fields`), optionally for some tracks only and optionally required to approve. Rules in `lib/platform/review-fields.ts`, storage in `review-fields-data.ts` (`ReviewField`, migration `20261221125000_review_fields`), every change audited as `review_field.*`. Real ships ask them on the review form; the verdict keeps the answers with their labels as `fieldAnswers`, and the Reviews tab shows them under "Review questions". Sample ships do not ask them.
+
+## Saved settings, the real shop and two money rules (21 Dec 2026)
+
+Brief: `.ulpi/design/reviewer-staff-shop.md`. Owner decision, 21 Dec 2026.
+
+- Staff settings (theme, macros, panel width, review defaults) are saved per person in `StaffSetting` (migration `20261221140000_staff_settings`), read through `parseStaffSettings`. They were kept in memory and refused in production. Erasure removes the row and the export includes it. Only a preview with no database still keeps them in memory.
+- With a database, Shop and Item details edit the real catalogue (`lib/platform/shop-admin-data.ts`): show or hide an item, set its units left, set its price and price links, each audited as `shop.item.*`. A price set by hand (`ShopItem.priceSetAt`, migration `20261221150000_shop_item_staff_price`) is kept by the shop seed and not posted as a change. The sample catalogue editor stays for a preview with no database.
+- An owner who holds an order's claim or raised its over-budget flag cannot approve that flag (`clearOrderFlag`, `nextStep`): another owner does.
+- Custom Orders are quoted, sent back for changes or declined by owners only, and never by the person who asked for one.
+
+## Hubs with tabs in the owner rail (21 Dec 2026)
+
+Brief: `.ulpi/design/reviewer-hub-tabs.md`. Owner decision, 21 Dec 2026: the owner rail was cluttered, mostly by fulfilment pages.
+
+- `nav.ts`: a rail link can be a hub with `tabs`. Fulfilment (Orders, Shop, Item details, Fulfillers), Moderation (Reports, Violations, Bans) and Community (Events, Show & Tell, Community goals, Ideas, Forms, News, Referrals) are one link each, and Review settings is one link over its own tab strip. The owner rail went from 33 links to 14, plus MCP access in the Account group added with the MCP server. `railItems` is what the rail shows; `navItems` still lists every page for search, the g shortcuts and the tests, and `activeNavHref` lights the hub for any of its tabs.
+- `HubTabs.tsx` (in the layout) draws the hub's tabs above the page, marking the current one. A fulfiller sees the desk alone, so no strip.
+- The Fulfillers button on the desk, the Custom Orders button on the review queue and the Shop and Item details buttons on the real shop pages are gone: the tabs and the desk's type filter replace them.
+- Budget shows one sample-data note, in its page head, instead of three.
+
+## Discounts and the money math (21 Dec 2026)
+
+Owner decision, 21 Dec 2026: a builder's discount lowers what they pay in Ore, not what the items cost the team, so Ore paid at the plain rate undercounts real cost.
+
+- Each order line now keeps its price before discounts (`ShopOrderLine.baseUnitOre`, migration `20261221160000_order_line_base_price`). Older lines fall back to the item's current base price.
+- The fulfiller buy budget is the items' price before discounts at the shop rate (`budgetOreOf`, never less than what was paid), on the desk, in the order detail and in the pack check. A Custom Order's budget is its quote's price before discount. A discounted order no longer reads as over budget when it is bought at the normal price.
+- Budget reads the live database on every load (`lib/platform/budget-data.ts`, `liveBudgetData`), and the sample only in a preview with no database. Production with no database says it is not available, never the sample. Balances are each builder's confirmed and pending Ore. Nobody can know which track Ore will be spent in, so each balance is priced at most at that builder's biggest discount today (`bestDiscountPercent`: best track's level discount, plus a Field Requisition they still hold there, capped at 40%), and an expected figure applies the discount builders actually got on past orders (`discountRatio`). Open orders (placed shop orders and accepted Custom Orders, whose buying is not recorded yet) are priced before discounts. Orders by month shows Ore paid beside the items' cost before discounts. `creditedTrackMinutesForAll` reads every person's credited hours in one query, by the same rule as `creditedProjects`; a database test checks they agree.
+
+## Page moves (21 Dec 2026)
+
+Owner decision, 21 Dec 2026: small layout moves, so each thing has one home.
+
+- Ideas moved from the Community hub to the Moderation hub (`nav.ts`): ideas are moderated (removed and restored), so Moderation's tabs are Reports, Violations, Bans, Ideas.
+- Team & roles is the one page that adds or removes staff. The Helpers card at the bottom of Tickets, the Add a reviewer form on Reviewers and the add and remove controls on Fulfillers are gone; Reviewers points to Team & roles, and Fulfillers is a read-only roster (what each fulfiller holds and has shipped) with a link to Team & roles. Team & roles already added and removed helpers, reviewers and fulfillers; its fulfiller removal now keeps the roster's rule that someone holding open orders can't be removed (`removeFulfillerAction`, `canRemoveFulfiller`). The roster's own actions (`addRosterFulfiller`, `removeRosterFulfiller`) and `findRosterPerson` had no caller left and were deleted. Removing a reviewer still needs a reason and stays on the reviewer's own page, opened with Manage on Team & roles.
+- A reviewer lands on Review: the Overview sends every non-owner to their landing page (`landingFor`, a reviewer's is `/review`), and "My stats" left the reviewer's bar, because it was the same page as Review's Stats tab.
+- The pages that only redirected (`/review/hardware`, `/review/log`, `/review/audit`, `/review/proposed-bans` and the old owner `/stats`, which the proxy already sent to `/review/stats`) are deleted. The proxy redirects them instead (`movedTo` and `movedUrl` in `lib/reviewer/host.ts`), keeping the visitor's filters and adding the view they pointed at, so old links still land. The pages they land on still check the role. Code only those pages used went too: `legacyHistoryHref`, `loadStats`, the sample `publicStats` and `publicGallery`, and the database readers `readPublicTotals`, `readShipsSeries` and `readApprovedGallery`, with their tests.
+- Hub tabs sit under the page head everywhere, as Review's and Review settings' tabs already did. The layout hands the nav down (`HubNavProvider`) and `PageHeader` draws the strip after the head; the fulfilment desk's own heads place `HubTabs` the same way. Back links straight under a tab strip are gone ("All reports", "← All orders" on Fulfillers, and "← All orders" on an order for owners, who have the Orders tab). A fulfiller has no tab strip, so the order page keeps its back link for them. The Ideas page keeps its head when it is not available, so the Moderation tabs still show.
+
+## Shop-wide sale (22 Dec 2026)
+
+Owner decision, 22 Dec 2026: alongside each builder's own discount, the shop sometimes runs a sale for everyone. Pixl puts a sale on single items (a percent and an end time); LOADOUT has one sale for the whole shop, built from that idea only.
+
+- An owner starts, changes or ends it on Shop (`SaleCard` in `RealShop.tsx`, actions `setSale` and `endSale`): a whole percent from 1 to 40 and an optional end, entered and shown in UTC. With no end it runs until an owner ends it. Every change is audited (`shop.sale.set`, `shop.sale.ended`). It is one row, `ShopSale` (migration `20261222120000_shop_sale`); the rules are in `lib/platform/shop-sale.ts` and the reads and writes in `shop-sale-data.ts`.
+- The sale adds to the builder's own discount: `priceFor(item, approved, salePercent)` puts it on top of the level discount, General items included, and a Field Requisition adds its 10% on top of both. The whole is still capped at 40% (`DISCOUNT_CAP_PERCENT`), so a builder already at the cap gets nothing more. `ShopPrice.sale` is the part the sale actually gave.
+- `getEarnedShopProgress` reads the running sale, so the shop grid, Within reach, the afford filter, the item page (a "Shop-wide sale" row), the wishlist and checkout all use the same percent. Checkout reads it inside its own transaction. Orders already placed keep the price they paid. A Custom Order quote takes the sale running when it is issued and keeps it, as it keeps the level discount.
+- The builder shop shows a banner while a sale runs, with its end.
+- Budget prices each balance at the builder's biggest discount today with the sale on top (`bestDiscountPercent(approved, available, salePercent)`), still capped at 40%, and the balances line names the sale. `BudgetData.salePercent` is the sale running when the page loaded.

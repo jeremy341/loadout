@@ -1,13 +1,9 @@
-// Database readers for the reviewer desk's overview and stats pages. Server only (uses the database). Every figure is a count or
+// Database readers for the reviewer desk's overview page. Server only (uses the database). Every figure is a count or
 // a sum over rows the platform already stores; there is no fixture here, and an empty database yields zeros, not invented numbers.
 //   readDeskCounts(now?)             -> DeskCounts          builders, projects, violations in 7 days, active bans
 //   readDeskGrowth(days, now?)       -> DeskGrowth          cumulative builders and projects, daily violations
-//   readPublicTotals()               -> PublicTotals        approved projects, approved hours, Ore from approved hours, reviews
-//   readShipsSeries(days, now?)      -> DailyPoint[]        projects first shipped per day
-//   readApprovedGallery(limit)       -> ApprovedProject[]   latest approved projects
 import { db } from "./db";
 import { dailySeries, seriesStart, type DailyPoint } from "./desk-summary";
-import { WAITING_STATUSES } from "./project-status";
 
 const DAY_MS = 86_400_000;
 const since = (now: Date, days: number): Date => new Date(now.getTime() - days * DAY_MS);
@@ -62,53 +58,4 @@ export async function readDeskGrowth(days: number, now: Date = new Date()): Prom
     // Violations are charted per day, so nothing carries over from before the window.
     violations: series(violations, 0),
   };
-}
-
-type PublicTotals = { builders: number; approvedProjects: number; inReview: number; approvedHours: number; oreEarned: number; reviews: number };
-
-export async function readPublicTotals(): Promise<PublicTotals> {
-  const client = db();
-  const [builders, approvedProjects, inReview, minutes, ore, reviews] = await Promise.all([
-    client.person.count(),
-    client.project.count({ where: { status: "approved" } }),
-    client.project.count({ where: { status: { in: WAITING_STATUSES } } }),
-    client.project.aggregate({ _sum: { approvedMinutes: true } }),
-    client.ledgerEntry.aggregate({ where: { kind: "approved_hours", status: "confirmed" }, _sum: { amountOre: true } }),
-    client.auditEvent.count({ where: { targetType: "project", action: "review.verdict" } }),
-  ]);
-  return {
-    builders,
-    approvedProjects,
-    inReview,
-    approvedHours: Math.round(((minutes._sum.approvedMinutes ?? 0) / 60) * 10) / 10,
-    oreEarned: ore._sum.amountOre ?? 0,
-    reviews,
-  };
-}
-
-export async function readShipsSeries(days: number, now: Date = new Date()): Promise<DailyPoint[]> {
-  const from = seriesStart(days, now);
-  const [before, rows] = await Promise.all([
-    db().project.count({ where: { firstShippedAt: { lt: from } } }),
-    db().project.findMany({ where: { firstShippedAt: { gte: from } }, select: { firstShippedAt: true } }),
-  ]);
-  return dailySeries({ before, dates: rows.flatMap((row) => (row.firstShippedAt ? [row.firstShippedAt] : [])), days, now });
-}
-
-type ApprovedProject = { id: number; name: string; description: string; approvedHours: number | null; owner: string };
-
-export async function readApprovedGallery(limit: number): Promise<ApprovedProject[]> {
-  const rows = await db().project.findMany({
-    where: { status: "approved" },
-    orderBy: [{ statusChangedAt: { sort: "desc", nulls: "last" } }, { seq: "desc" }],
-    take: limit,
-    select: { seq: true, title: true, description: true, approvedMinutes: true, owner: { select: { displayName: true } } },
-  });
-  return rows.map((row) => ({
-    id: row.seq,
-    name: row.title,
-    description: row.description ?? "",
-    approvedHours: row.approvedMinutes > 0 ? Math.round((row.approvedMinutes / 60) * 10) / 10 : null,
-    owner: row.owner.displayName,
-  }));
 }

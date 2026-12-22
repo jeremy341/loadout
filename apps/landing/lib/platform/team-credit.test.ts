@@ -2,7 +2,7 @@
 // minutes, split between the authors deterministically; Ore a clawback could not take back is never paid twice, per person.
 import { describe, expect, it } from "bun:test";
 import { creditFor, oreOwed } from "./review-rules";
-import { allocateOre, correctionPay, creditEntries, teamApprovalPay, type CreditEntry } from "./team-credit";
+import { allocateOre, capAuthorMinutes, correctionPay, creditEntries, teamApprovalPay, type CreditEntry } from "./team-credit";
 
 const sum = (values: Iterable<number>): number => [...values].reduce((total, value) => total + value, 0);
 const paid = (result: { pays: { personId: string; ore: number }[] }) => Object.fromEntries(result.pays.map((pay) => [pay.personId, pay.ore]));
@@ -174,5 +174,29 @@ describe("correctionPay", () => {
     const entries: CreditEntry[] = [{ authorId: "a", keptMinutes: 300, fresh: false }, { authorId: "b", keptMinutes: 0, fresh: false }];
     expect(correctionPay({ ownerId: "a", authorId: "a", priorApprovedMinutes: 300, correctedMinutes: 600, entries, held: new Map([["a", 50], ["b", 50]]) })).toBe(0);
     expect(correctionPay({ ownerId: "a", authorId: "a", priorApprovedMinutes: 300, correctedMinutes: 900, entries, held: new Map([["a", 50], ["b", 50]]) })).toBe(50);
+  });
+});
+
+describe("capAuthorMinutes", () => {
+  const entries = [
+    { seq: 1, authorId: "ada", keptMinutes: 120 },
+    { seq: 2, authorId: "ada", keptMinutes: 60 },
+    { seq: 3, authorId: "sam", keptMinutes: 90 },
+  ];
+
+  it("spreads one author's cap over their entries and leaves the others alone", () => {
+    const capped = capAuthorMinutes(entries, "ada", 90);
+    expect([...capped]).toEqual([[1, 60], [2, 30]]);
+    expect(capped.has(3)).toBe(false);
+  });
+
+  it("whole minutes add up to the cap exactly", () => {
+    const capped = capAuthorMinutes([{ seq: 1, authorId: "ada", keptMinutes: 50 }, { seq: 2, authorId: "ada", keptMinutes: 50 }, { seq: 3, authorId: "ada", keptMinutes: 50 }], "ada", 100);
+    expect([...capped.values()].reduce((a, b) => a + b, 0)).toBe(100);
+  });
+
+  it("a cap at or above what the author keeps changes nothing, and zero cuts everything", () => {
+    expect(capAuthorMinutes(entries, "ada", 180).size).toBe(0);
+    expect([...capAuthorMinutes(entries, "sam", 0)]).toEqual([[3, 0]]);
   });
 });

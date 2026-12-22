@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { requisitionOffer, requisitionReasonText, requisitionsAvailable, requisitionsEarned } from "./requisitions";
-import { priceFor, shopItemById, type TrackHours } from "./shop";
+import { discountForHours, LEVEL_HOURS, shownDiscount } from "./progress";
+import { bestDiscountPercent, requisitionOffer, requisitionReasonText, requisitionsAvailable, requisitionsEarned } from "./requisitions";
+import { DISCOUNT_CAP_PERCENT, priceFor, REQUISITION_PERCENT, shopItemById, type TrackHours } from "./shop";
 
 const hours = (over: Partial<TrackHours> = {}): TrackHours => ({ Tools: 0, Systems: 0, Compute: 0, Hardware: 0, ...over });
 const item = (id: string) => {
@@ -96,7 +97,7 @@ describe("requisitionOffer", () => {
     // LV.20 gives 20% and the requisition 10%: 30%, under the cap.
     expect(result.percentWith).toBe(30);
     // Force the cap with a larger level discount than the game gives, to prove the ceiling holds.
-    const capped = requisitionOffer(item("mac-mini"), { base: 2585, track: "Systems", percent: 35, final: 1680 }, { Tools: 0, Systems: 1, Compute: 0, Hardware: 0 });
+    const capped = requisitionOffer(item("mac-mini"), { base: 2585, track: "Systems", percent: 35, sale: 0, final: 1680 }, { Tools: 0, Systems: 1, Compute: 0, Hardware: 0 });
     expect(capped.percentWith).toBe(40);
     expect(capped.priceWith).toBe(1551);
   });
@@ -116,5 +117,49 @@ describe("requisitionReasonText", () => {
     expect(requisitionReasonText("wrong_track")).toBe("This item is in another track.");
     expect(requisitionReasonText("under_minimum")).toBe("Requisitions need an item of 400 Ore or more.");
     expect(requisitionReasonText("general_item")).toContain("General items");
+  });
+});
+
+describe("the biggest discount a builder could get today", () => {
+  test("no hours, no discount", () => {
+    expect(bestDiscountPercent(hours(), requisitionsAvailable(requisitionsEarned(hours())))).toBe(0);
+  });
+
+  test("the best track's level discount, never a sum of tracks", () => {
+    const approved = hours({ Tools: LEVEL_HOURS[14], Hardware: LEVEL_HOURS[4] });
+    const none = requisitionsAvailable(requisitionsEarned(approved), { Tools: 99, Hardware: 99 });
+    expect(bestDiscountPercent(approved, none)).toBe(shownDiscount(discountForHours(LEVEL_HOURS[14])));
+  });
+
+  test("a requisition in that track adds 10%, and the whole stays under the cap", () => {
+    const approved = hours({ Tools: LEVEL_HOURS[LEVEL_HOURS.length - 1] });
+    const available = requisitionsAvailable(requisitionsEarned(approved));
+    expect(available.Tools).toBeGreaterThan(0);
+    const level = shownDiscount(discountForHours(approved.Tools));
+    expect(bestDiscountPercent(approved, available)).toBe(Math.min(DISCOUNT_CAP_PERCENT, level + REQUISITION_PERCENT));
+    expect(bestDiscountPercent(approved, available)).toBeLessThanOrEqual(DISCOUNT_CAP_PERCENT);
+  });
+
+  test("a shop-wide sale adds on top, reaches builders with no level, and stays under the cap", () => {
+    const empty = requisitionsAvailable(requisitionsEarned(hours()));
+    expect(bestDiscountPercent(hours(), empty, 15)).toBe(15);
+    const approved = hours({ Tools: LEVEL_HOURS[LEVEL_HOURS.length - 1] });
+    expect(bestDiscountPercent(approved, requisitionsAvailable(requisitionsEarned(approved)), 15)).toBe(DISCOUNT_CAP_PERCENT);
+    const level = shownDiscount(discountForHours(LEVEL_HOURS[14]));
+    const noCoupons = requisitionsAvailable(requisitionsEarned(hours({ Tools: LEVEL_HOURS[14] })), { Tools: 99 });
+    expect(bestDiscountPercent(hours({ Tools: LEVEL_HOURS[14] }), noCoupons, 5)).toBe(Math.min(DISCOUNT_CAP_PERCENT, level + 5));
+  });
+});
+
+describe("a Field Requisition during a shop-wide sale", () => {
+  test("the requisition's 10% stacks on the level discount and the sale, capped at 40%", () => {
+    const entry = item("mac-mini");
+    const approved = hours({ Systems: LEVEL_HOURS[4] });
+    const price = priceFor(entry, approved, 10);
+    const result = requisitionOffer(entry, price, requisitionsAvailable(requisitionsEarned(approved)));
+    expect(result.eligible).toBe(true);
+    expect(result.percentWith).toBe(Math.min(DISCOUNT_CAP_PERCENT, price.percent + REQUISITION_PERCENT));
+    const big = requisitionOffer(entry, priceFor(entry, hours({ Systems: 999 }), 20), requisitionsAvailable(requisitionsEarned(hours({ Systems: 999 }))));
+    expect(big.percentWith).toBe(DISCOUNT_CAP_PERCENT);
   });
 });

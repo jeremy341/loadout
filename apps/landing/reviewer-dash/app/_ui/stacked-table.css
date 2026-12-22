@@ -30,8 +30,11 @@
   .admin-shell .stk .hc-table tbody :is(td, th) {
     display: block;
     min-width: 0;
+    height: auto;
     padding: 0;
     border: 0;
+    background: none;
+    border-radius: 0;
     overflow-wrap: anywhere;
   }
 

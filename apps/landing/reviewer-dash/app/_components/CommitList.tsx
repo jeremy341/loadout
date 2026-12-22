@@ -239,6 +239,11 @@ function CommitRow({
                 <Badge tone="purple">AI commit</Badge>
               </span>
             )}
+            {c.coAuthors && c.coAuthors.length > 0 && (
+              <span title="From the commit's Co-authored-by lines: people or tools the author field does not show.">
+                <Badge outline>Co-authors: {c.coAuthors.join(", ")}</Badge>
+              </span>
+            )}
           </div>
         </td>
         {hasStats && (
@@ -330,10 +335,10 @@ export function CommitList({
 
   // Not a repo url, or a host that answers neither the Forgejo (Gitea/Codeberg)
   // nor the GitLab API. The ship can still be valid; we just can't list commits.
-  if (result.error === "unsupported_host" || result.error === "not_github")
+  if (result.error === "unsupported_host" || result.error === "not_github" || result.error === "unsupported")
     return (
       <EmptyState title="No commit API for this host" icon="github">
-        {result.host ? `${result.host} isn't supported. ` : ""}Open the repo link to review it by hand.
+        {result.host ? `${result.host} isn't read here: the desk reads GitHub only. ` : ""}Open the repo link to review it by hand.
       </EmptyState>
     );
   if (result.error === "not_found")

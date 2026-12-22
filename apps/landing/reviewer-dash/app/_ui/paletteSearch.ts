@@ -1,5 +1,5 @@
 import type { GlyphName } from "@hackclub/icons";
-import type { NavModel } from "./nav";
+import type { NavItem, NavModel } from "./nav";
 import { searchIsAbsent } from "./searchProbe";
 
 // Pure pieces of the command palette: turning the nav and the /api/search answer into result rows, and moving the cursor.
@@ -26,9 +26,11 @@ export const MIN_TERM_LENGTH = 2;
 /** The nav pages whose label contains the term (all of them for an empty term), as result rows. */
 export function pageHits(nav: NavModel, term: string): Hit[] {
   const ql = term.trim().toLowerCase();
+  // A hub's tabs are searched too, under the hub's name, so pages that left the rail are still one search away.
+  const withTabs = (item: NavItem, group: string) => [{ ...item, group }, ...(item.tabs ?? []).filter((tab) => tab.href !== item.href).map((tab) => ({ ...tab, group: item.label }))];
   return [
-    ...nav.primary.map((item) => ({ ...item, group: "Pages" })),
-    ...nav.groups.flatMap((g) => g.items.map((item) => ({ ...item, group: g.label }))),
+    ...nav.primary.flatMap((item) => withTabs(item, "Pages")),
+    ...nav.groups.flatMap((g) => g.items.flatMap((item) => withTabs(item, g.label))),
   ]
     .filter((item) => !ql || item.label.toLowerCase().includes(ql))
     .map(({ href, label, group, glyph }) => ({ href, label, group, glyph }));

@@ -1,4 +1,4 @@
-/* Shop, item details and personal items (staff look: .ulpi/design/staff-monochrome.md). Scoped to .sp-page so nothing leaks. */
+/* Shop, item details and personal items (staff look: .ulpi/design/reviewer-orchard-layout.md). Scoped to .sp-page so nothing leaks. */
 
 /* An absolutely positioned screen-reader label inside a scrolling table would otherwise widen the whole page on a phone. */
 .sp-page .hc-table-wrap { position: relative; }
@@ -24,8 +24,8 @@
 .sp-item-top { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 16px; align-items: start; }
 .sp-item-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .sp-item > .hc-details,
-.sp-add > .hc-details { background: transparent; border: 0; border-radius: 0; }
-.sp-item > .hc-details { margin-top: 12px; border-top: var(--hair) solid var(--border); }
+.sp-add > .hc-details { background: transparent; border: 0; border-radius: 0; box-shadow: none; }
+.sp-item > .hc-details { margin-top: 12px; border-top: var(--hair) solid var(--border); background: transparent; box-shadow: none; border-radius: 0; }
 .sp-item > .hc-details > summary,
 .sp-add > .hc-details > summary { padding-inline: 0; min-height: 40px; }
 .sp-add { padding-block: var(--s-1); }
@@ -33,7 +33,7 @@
 .sp-add > .hc-details[open] > .hc-details-body { padding: 4px 0 16px; }
 
 /* A hidden item is dashed, not dimmed: dimming would drop its words under the contrast floor. */
-.sp-item-hidden { border-style: dashed; border-color: var(--border-strong); box-shadow: none; }
+.sp-item-hidden { border: var(--hair) dashed var(--border-strong); box-shadow: none; background: transparent; }
 
 @media (max-width: 640px) {
   .sp-item-top { grid-template-columns: 40px minmax(0, 1fr); gap: 12px; }

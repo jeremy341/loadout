@@ -1,5 +1,7 @@
 # Staff area: strict black and white, on Orchard's principles
 
+> **Look superseded 20 Dec 2026 by `reviewer-orchard-layout.md`** (Orchard UI layout in LOADOUT's colours). Its radius scale, concentric corners, bold budget, status shapes, states and contrast thresholds carry over; the black and white palette and `bun run staff-mono` (now `staff-palette`) do not.
+
 **Status:** phase 1 (foundation). Scope: the `/reviewer` area. Tokens, shell and shared primitives only; screens are restyled by the later phases against the names below.
 
 **Supersedes (look only):**

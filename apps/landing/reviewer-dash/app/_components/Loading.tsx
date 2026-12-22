@@ -8,7 +8,7 @@ export function Spinner({ label = "Loading..." }: { label?: string }) {
   return (
     <div className="hc-muted flex min-h-[60vh] flex-col items-center justify-center gap-4" aria-busy="true">
       <div className="h-1.5 w-56 max-w-[70vw] overflow-hidden rounded-full bg-[var(--sunken)]" aria-hidden="true">
-        <div className="h-full w-1/3 animate-[indeterminate_1.15s_ease-in-out_infinite] rounded-full bg-[var(--primary)]" />
+        <div className="h-full w-1/3 animate-[indeterminate_1.15s_ease-in-out_infinite] rounded-full bg-[var(--accent-mark)]" />
       </div>
       <span className="hc-mono text-sm" role="status">{label}</span>
     </div>

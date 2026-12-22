@@ -2,11 +2,11 @@ import { describe, expect, test } from "bun:test";
 import { resolveAccess, STAFF_ROLES, type ReviewerAccess } from "@/lib/reviewer/access";
 import { ROUTES, mayOpen } from "@/lib/reviewer/route-matrix";
 import type { AdminAccess } from "@/reviewer-dash/lib/roles";
-import { activeNavHref, buildNav, isShipDesk, navItems, REVIEW_PAGES, type NavModel } from "./nav";
+import { activeNavHref, buildNav, hubTabsFor, isShipDesk, navItems, railItems, REVIEW_PAGES, type NavModel } from "./nav";
 
 const link = (href: string, also?: string[]) => ({ href, label: href, glyph: "view" as const, also });
 
-// What a reviewer who isn't an owner sees.
+// A slim bar in which one link sits under another (/review/stats under /review), to test which one lights.
 const reviewerNav: NavModel = {
   layout: "bar",
   primary: [link("/review/stats"), link("/review"), link("/projects"), link("/tickets")],
@@ -73,7 +73,7 @@ describe("isShipDesk", () => {
     expect(isShipDesk("/review/2041")).toBe(true);
     expect(isShipDesk("/reviewer/review/2041")).toBe(true);
     expect(isShipDesk("/review/cm0abc123")).toBe(true);
-    for (const page of ["/review", "/review/", "/review/reviewed", "/review/macros", "/review/fraud-reviews", "/review/hardware", "/review/second-pass", "/review/2041/extra", "/projects/2041", "/reviewers"]) {
+    for (const page of ["/review", "/review/", "/review/reviewed", "/review/macros", "/review/fraud-reviews", "/review/second-pass", "/review/2041/extra", "/projects/2041", "/reviewers"]) {
       expect(isShipDesk(page), page).toBe(false);
     }
   });
@@ -90,13 +90,13 @@ const OWNERS = ["owner@loadout.test"];
 const toAdmin = (access: ReviewerAccess): AdminAccess => ({ ...access, session: { slackId: "x", personId: "p1", name: "X" } });
 
 // The nav before the sidebar, copied here on purpose (not imported) so the new model is compared with what it replaced: the same
-// role filtering, link for link. A change to the rules shows up as a failure here, not as a quiet new link.
+// role filtering, link for link. A change to the rules shows up as a failure here, not as a quiet new link. The one change since:
+// a reviewer's "My stats" link left the bar (21 Dec 2026), because it is the Stats tab of Review, where they now land.
 function legacyHrefs(access: ReviewerAccess): string[] {
   const owner = access.isOwner;
   const reviewer = owner || access.isReviewer;
   const links: [boolean, string][] = [
     [owner, "/"],
-    [!owner && access.isReviewer, "/review/stats"],
     [reviewer, "/review"],
     [!reviewer && access.canFraudReview, "/review/fraud-reviews"],
     [reviewer, "/projects"],
@@ -105,6 +105,8 @@ function legacyHrefs(access: ReviewerAccess): string[] {
     [!owner && access.isFulfiller, "/fulfillment"],
     [owner && access.isHelper, "/tickets"],
     [owner && access.isFulfiller, "/fulfillment"],
+    // The moderator role added the Moderation hub (its three tabs) to a non-owner's bar.
+    ...["/reports", "/violations", "/bans"].map((href): [boolean, string] => [!owner && access.isModerator, href]),
     ...["/shop", "/shop-detail", "/events", "/show-n-tell", "/community-goals", "/referrals", "/ideas", "/forms", "/reviewers", "/admins", "/reports", "/violations", "/bans", "/notify", "/budget"].map(
       (href): [boolean, string] => [owner, href],
     ),
@@ -119,6 +121,7 @@ const ADDED_FOR_OWNERS = [
   "/news",
   "/operations",
   "/review/macros",
+  "/review/fields",
   "/review/pay",
   "/review/erasure",
   "/review/age-exceptions",
@@ -144,7 +147,7 @@ describe("the nav offers each role exactly what it did, plus the new owner pages
   const everyone = everyAccess();
 
   test("every combination of grants is covered", () => {
-    // 2^11 grant subsets, with and without the owner email; combinations that resolve to no access have no nav and are skipped.
+    // 2^12 grant subsets, with and without the owner email; combinations that resolve to no access have no nav and are skipped.
     expect(everyone.length).toBeGreaterThan(1500);
   });
 
@@ -180,7 +183,8 @@ describe("the nav offers each role exactly what it did, plus the new owner pages
       expect(nav.layout, name).toBe(access.isOwner ? "sidebar" : "bar");
       if (!access.isOwner) expect(nav.groups, name).toEqual([]);
       expect(nav.primary.length, name).toBeGreaterThan(0);
-      if (!access.isOwner) expect(nav.primary.length, `${name} has a slim bar of 1 to 5`).toBeLessThanOrEqual(5);
+      // Five desks and the moderator's hub: a person holding every role sees six links, still one bar.
+      if (!access.isOwner) expect(nav.primary.length, `${name} has a slim bar of 1 to 6`).toBeLessThanOrEqual(6);
     }
   });
 
@@ -209,15 +213,29 @@ describe("the nav offers each role exactly what it did, plus the new owner pages
   const labels = (access: ReviewerAccess) => buildNav(toAdmin(access)).primary.map((item) => item.label);
 
   test("the slim bar of each role", () => {
-    expect(labels(by(["reviewer"]))).toEqual(["My stats", "Review", "Projects"]);
-    expect(labels(by(["reviewer", "second_pass"]))).toEqual(["My stats", "Review", "Projects"]);
-    expect(labels(by(["reviewer", "reviewer_hardware_only"]))).toEqual(["My stats", "Review", "Projects"]);
-    expect(labels(by(["reviewer", "reviewer_software_only"]))).toEqual(["My stats", "Review", "Projects"]);
+    expect(labels(by(["reviewer"]))).toEqual(["Review", "Projects"]);
+    expect(labels(by(["reviewer", "second_pass"]))).toEqual(["Review", "Projects"]);
+    expect(labels(by(["reviewer", "reviewer_hardware_only"]))).toEqual(["Review", "Projects"]);
+    expect(labels(by(["reviewer", "reviewer_software_only"]))).toEqual(["Review", "Projects"]);
     expect(labels(by(["fraud_review"]))).toEqual(["Integrity reviews"]);
     expect(labels(by(["helper"]))).toEqual(["Tickets"]);
     expect(labels(by(["fulfiller"]))).toEqual(["Fulfilment"]);
-    expect(labels(by(["reviewer", "helper"]))).toEqual(["My stats", "Review", "Projects", "Tickets"]);
+    expect(labels(by(["reviewer", "helper"]))).toEqual(["Review", "Projects", "Tickets"]);
     expect(labels(by(["helper", "fulfiller"]))).toEqual(["Tickets", "Fulfilment"]);
+    expect(labels(by(["moderator"]))).toEqual(["Moderation"]);
+    expect(labels(by(["fulfilment_lead"]))).toEqual(["Fulfilment"]);
+    expect(labels(by(["reviewer", "moderator"]))).toEqual(["Review", "Projects", "Moderation"]);
+  });
+
+  test("a moderator's bar is the Moderation hub, with its pages as tabs", () => {
+    const nav = buildNav(toAdmin(by(["moderator"])));
+    expect(hrefsOf(by(["moderator"]))).toEqual(["/reports", "/violations", "/bans"]);
+    expect(hubTabsFor("/bans", nav)?.hub.label).toBe("Moderation");
+    expect(activeNavHref("/reports/312", nav)).toBe("/reports");
+  });
+
+  test("a fulfilment lead sees the desk alone, like a fulfiller", () => {
+    expect(hrefsOf(by(["fulfilment_lead"]))).toEqual(["/fulfillment"]);
   });
 
   test("the integrity-only reviewer is offered one link, the page they can open", () => {
@@ -227,7 +245,14 @@ describe("the nav offers each role exactly what it did, plus the new owner pages
   test("the owner's rail", () => {
     const owner = buildNav(toAdmin(by([], true)));
     expect(owner.primary.map((item) => item.label)).toEqual(["Overview", "Review", "Projects", "Tickets", "Fulfilment"]);
-    expect(owner.groups.map((group) => group.label)).toEqual(["People", "Moderation", "Shop and content", "Programme", "Review settings", "Account"]);
+    expect(owner.groups.map((group) => group.label)).toEqual(["People", "Programme", "Account"]);
+    // Related pages share one rail link and show as tabs on each page: 14 rail links in all (owner decision, 21 Dec 2026), plus MCP access under Account.
+    expect(railItems(owner).map((item) => item.label)).toEqual([
+      "Overview", "Review", "Projects", "Tickets", "Fulfilment",
+      "Builders", "Reviewers", "Team & roles", "Notify",
+      "Moderation", "Community", "Operations", "Budget", "Review settings",
+      "MCP access",
+    ]);
     // The no-review marker takes reviewing from an owner but not their menu, as before.
     expect(buildNav(toAdmin(by(["no_review"], true))).primary.map((item) => item.label)).toEqual(["Overview", "Review", "Projects", "Tickets", "Fulfilment"]);
   });
@@ -236,5 +261,46 @@ describe("the nav offers each role exactly what it did, plus the new owner pages
     const owner = buildNav(toAdmin(by([], true)));
     expect(new Set(owner.groups.map((group) => group.id)).size).toBe(owner.groups.length);
     for (const group of owner.groups) expect(group.items.length, group.label).toBeGreaterThan(0);
+  });
+});
+
+describe("hubs and their tabs", () => {
+  const owner = () => {
+    const access = resolveAccess({ id: OWNERS[0], email: OWNERS[0] }, { ownerEmails: OWNERS, roles: [], secondPassEmails: [] });
+    if (!access) throw new Error("no access");
+    return buildNav(toAdmin(access));
+  };
+
+  test("a tab page shows its hub's strip with the tab marked, and lights the hub in the rail", () => {
+    const nav = owner();
+    const shop = hubTabsFor("/shop", nav);
+    expect(shop?.hub.label).toBe("Fulfilment");
+    expect(shop?.tabs.map((tab) => tab.label)).toEqual(["Orders", "Shop", "Item details", "Fulfillers"]);
+    expect(shop?.active).toBe("/shop");
+    expect(hubTabsFor("/fulfillment/lo-1101", nav)?.active).toBe("/fulfillment");
+    expect(hubTabsFor("/shop-detail", nav)?.active).toBe("/shop-detail");
+    expect(hubTabsFor("/bans", nav)?.hub.label).toBe("Moderation");
+    // Ideas are moderated, so they are a Moderation tab and not a Community one (owner decision, 21 Dec 2026).
+    expect(hubTabsFor("/ideas", nav)?.tabs.map((tab) => tab.label)).toEqual(["Reports", "Violations", "Bans", "Ideas"]);
+    expect(activeNavHref("/ideas", nav)).toBe("/reports");
+    expect(hubTabsFor("/events", nav)?.tabs.map((tab) => tab.label)).not.toContain("Ideas");
+    expect(activeNavHref("/violations", nav)).toBe("/reports");
+    expect(activeNavHref("/news", nav)).toBe("/events");
+    expect(activeNavHref("/fulfillers/abc", nav)).toBe("/fulfillment");
+  });
+
+  test("Review settings draws its own strip, and a page outside a hub has none", () => {
+    const nav = owner();
+    expect(hubTabsFor("/review/fields", nav)).toBeNull();
+    expect(activeNavHref("/review/fields", nav)).toBe("/review/macros");
+    expect(hubTabsFor("/players", nav)).toBeNull();
+  });
+
+  test("a fulfiller sees the desk alone: a plain link and no tab strip", () => {
+    const access = resolveAccess({ id: "person@loadout.test", email: "person@loadout.test" }, { ownerEmails: OWNERS, roles: ["fulfiller"], secondPassEmails: [] });
+    if (!access) throw new Error("no access");
+    const nav = buildNav(toAdmin(access));
+    expect(nav.primary.map((item) => item.tabs)).toEqual([undefined]);
+    expect(hubTabsFor("/fulfillment", nav)).toBeNull();
   });
 });

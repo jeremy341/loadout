@@ -111,7 +111,8 @@ export async function purgeExpiredSessions(now: Date = new Date()): Promise<numb
 
 // Local development opens without sign-in: the platform shows the builder test account, or a staff test account chosen with
 // LOADOUT_PREVIEW_ROLE (see PREVIEW_ACCOUNTS in local-accounts.ts: owner, owner-no-review, reviewer, final-reviewer,
-// hardware-reviewer, software-reviewer, senior-reviewer, integrity-reviewer, helper, fulfiller, builder, none; "staff" is the owner).
+// hardware-reviewer, software-reviewer, senior-reviewer, integrity-reviewer, helper, fulfiller, moderator, fulfilment-lead, builder,
+// none; "staff" is the owner).
 // This only runs when local test accounts are on, which never happens in production. Otherwise the signed-in person comes
 // from the session cookie, and no sign-in exists yet, so it is null.
 // A null prototype keeps a cookie value such as "__proto__" or "constructor" from resolving to an inherited object; that would

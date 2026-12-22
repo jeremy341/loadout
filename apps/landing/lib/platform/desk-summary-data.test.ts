@@ -53,28 +53,3 @@ describe("readDeskGrowth", () => {
     delete answers["person.findMany"];
   });
 });
-
-describe("readPublicTotals", () => {
-  test("sums approved minutes into hours and reads Ore from the confirmed ledger", async () => {
-    answers["project.aggregate"] = { _sum: { approvedMinutes: 135 } };
-    answers["ledgerEntry.aggregate"] = { _sum: { amountOre: 220 } };
-    answers["auditEvent.count"] = 9;
-    const totals = await data.readPublicTotals();
-    expect(totals).toMatchObject({ approvedHours: 2.3, oreEarned: 220, reviews: 9 });
-    expect(where("ledgerEntry", "aggregate")).toEqual({ kind: "approved_hours", status: "confirmed" });
-    expect(where("auditEvent", "count")).toEqual({ targetType: "project", action: "review.verdict" });
-    for (const key of ["project.aggregate", "ledgerEntry.aggregate", "auditEvent.count"]) delete answers[key];
-  });
-
-  test("an empty database is zero hours and zero Ore", async () => {
-    expect(await data.readPublicTotals()).toEqual({ builders: 0, approvedProjects: 0, inReview: 0, approvedHours: 0, oreEarned: 0, reviews: 0 });
-  });
-});
-
-describe("readApprovedGallery", () => {
-  test("maps approved projects with the owner's display name", async () => {
-    answers["project.findMany"] = [{ seq: 100001, title: "Etch bot", description: null, approvedMinutes: 90, owner: { displayName: "Ada" } }];
-    expect(await data.readApprovedGallery(12)).toEqual([{ id: 100001, name: "Etch bot", description: "", approvedHours: 1.5, owner: "Ada" }]);
-    delete answers["project.findMany"];
-  });
-});

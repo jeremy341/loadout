@@ -32,7 +32,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
     shopOrderingOn(),
   ]);
   const { approved } = progress;
-  const wishlist = wishlistEntries(saved, approved);
+  const wishlist = wishlistEntries(saved, approved, progress.sale);
   const counts = { orders: orders.length, wishlist: wishlist.length };
 
   return (

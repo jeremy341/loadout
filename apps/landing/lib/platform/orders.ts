@@ -126,16 +126,16 @@ export function orderSummary(order: Order, approved: TrackHours): string {
 
 export type WishlistEntry = { item: ShopItem; price: ShopPrice; lock: ReturnType<typeof lockFor> };
 
-// The wishlist as catalog items with today's price and any level lock. An id that is not in the catalog is dropped, and a
-// repeated id shows once.
-export function wishlistEntries(ids: readonly string[], approved: TrackHours): WishlistEntry[] {
+// The wishlist as catalog items with today's price (with any shop-wide sale) and any level lock. An id that is not in the catalog is
+// dropped, and a repeated id shows once.
+export function wishlistEntries(ids: readonly string[], approved: TrackHours, salePercent = 0): WishlistEntry[] {
   const entries: WishlistEntry[] = [];
   const seen = new Set<string>();
   for (const id of ids) {
     if (seen.has(id)) continue;
     seen.add(id);
     const item = shopItemById(id);
-    if (item) entries.push({ item, price: priceFor(item, approved), lock: lockFor(item, approved) });
+    if (item) entries.push({ item, price: priceFor(item, approved, salePercent), lock: lockFor(item, approved) });
   }
   return entries;
 }

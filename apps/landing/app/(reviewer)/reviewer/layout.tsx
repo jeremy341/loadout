@@ -17,6 +17,7 @@ import { reviewerSamplesOn } from "@/reviewer-dash/lib/sample/availability";
 import { getStaffSettings } from "@/reviewer-dash/lib/db";
 import { navCountsSafe } from "@/reviewer-dash/lib/nav-counts";
 import TopNav from "@/reviewer-dash/app/_ui/TopNav";
+import { HubNavProvider } from "@/reviewer-dash/app/_ui/HubTabs";
 import Sidebar from "@/reviewer-dash/app/_ui/Sidebar";
 import { RailProvider, RailToggle } from "@/reviewer-dash/app/_ui/RailState";
 import CommandPalette from "@/reviewer-dash/app/_ui/CommandPalette";
@@ -56,7 +57,7 @@ export default async function ReviewerLayout({ children }: { children: React.Rea
   const nav = buildNav(access);
   // Everything the shell needs is resolved before the first byte is written. No Suspense boundary here: once the shell streams,
   // a page's 404/307 turns into a 200 with a meta refresh, which hides a denied page's real status from clients.
-  const [{ counts, labels }, settings] = await Promise.all([navCountsSafe(access), getStaffSettings(session.slackId)]);
+  const [{ counts, labels }, settings] = await Promise.all([navCountsSafe(access), getStaffSettings(session.personId)]);
   const firstName = session.name.split(" ")[0] || "Staff";
   // Development only: the "View as" menu exists only while local test accounts are on (never in production).
   const viewAs = localTestAccountsEnabled();
@@ -76,10 +77,13 @@ export default async function ReviewerLayout({ children }: { children: React.Rea
         </a>
         <RailProvider enabled={sidebar}>
         <header className="hc-topbar sticky top-0 z-20">
-          <div className="hc-topbar-inner rv-topbar-inner mx-auto flex max-w-[1840px] flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 sm:gap-x-4 sm:px-6">
+          <div className="hc-topbar-inner rv-topbar-inner flex flex-wrap items-center gap-x-3 gap-y-2 py-2 sm:gap-x-4">
             <RailToggle />
-            <Link href="/" className="flex shrink-0 items-center gap-2">
-              <span className="hc-heading">LOADOUT Review</span>
+            <Link href="/" className="flex shrink-0 items-center" aria-label="LOADOUT Review">
+              <span className="rv-brand" aria-hidden>
+                <span className="rv-brand-mark">LOADOUT</span>
+                <span className="rv-brand-name">Review</span>
+              </span>
             </Link>
             {!sidebar && <TopNav nav={nav} counts={counts} countLabels={labels} />}
             <div className="rv-topbar-search">
@@ -94,7 +98,7 @@ export default async function ReviewerLayout({ children }: { children: React.Rea
             )}
             <div className="rv-topbar-end flex min-w-0 max-w-full items-center justify-end gap-2 sm:gap-3">
               <span className="hidden text-sm 2xl:inline">
-                <span className="font-bold">{firstName}</span>{" "}
+                <span className="font-medium">{firstName}</span>{" "}
                 <span className="hc-muted">
                   (<Mono>{session.slackId}</Mono>)
                 </span>
@@ -116,13 +120,13 @@ export default async function ReviewerLayout({ children }: { children: React.Rea
         {sidebar ? (
           <div className="rv-body">
             <Sidebar nav={nav} counts={counts} countLabels={labels} />
-            <main id="main" tabIndex={-1} className="hc-main rv-main max-w-[1840px] px-6 py-8">
-              {children}
+            <main id="main" tabIndex={-1} className="hc-main rv-main rv-page">
+              <HubNavProvider nav={nav}>{children}</HubNavProvider>
             </main>
           </div>
         ) : (
-          <main id="main" tabIndex={-1} className="hc-main rv-main mx-auto max-w-[1840px] px-6 py-8">
-            {children}
+          <main id="main" tabIndex={-1} className="hc-main rv-main rv-page">
+            <HubNavProvider nav={nav}>{children}</HubNavProvider>
           </main>
         )}
         </RailProvider>

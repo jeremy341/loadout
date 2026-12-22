@@ -171,20 +171,23 @@ export function sampleApprovedHours(): TrackHours {
   return Object.fromEntries(TRACKS.map((track) => [track, sampleTrackHours(track).approved])) as TrackHours;
 }
 
-export type ShopPrice = { base: number; track: Track | null; percent: number; final: number };
+// percent is the whole discount on the item; sale is the part of it that a shop-wide sale gives (0 when none is running).
+export type ShopPrice = { base: number; track: Track | null; percent: number; sale: number; final: number };
 
-// The level discount on an item: the best of its related tracks, or nothing for a General item. Never a sum.
-export function priceFor(item: ShopItem, approved: TrackHours): ShopPrice {
+// The level discount on an item: the best of its related tracks, or nothing for a General item. Never a sum of tracks. A shop-wide
+// sale (shop-sale.ts) adds its percent on top, General items included, and the whole is capped at DISCOUNT_CAP_PERCENT.
+export function priceFor(item: ShopItem, approved: TrackHours, salePercent = 0): ShopPrice {
   let track: Track | null = null;
-  let percent = 0;
+  let level = 0;
   for (const related of item.tracks) {
     const earned = shownDiscount(discountForHours(approved[related]));
-    if (earned > percent) {
-      percent = earned;
+    if (earned > level) {
+      level = earned;
       track = related;
     }
   }
-  return { base: item.baseOre, track, percent, final: Math.round(item.baseOre * (1 - percent / 100)) };
+  const percent = Math.max(level, Math.min(DISCOUNT_CAP_PERCENT, level + Math.max(0, salePercent)));
+  return { base: item.baseOre, track, percent, sale: Number((percent - level).toFixed(1)), final: Math.round(item.baseOre * (1 - percent / 100)) };
 }
 
 // A level still missing for the item, or null when it can be bought.
@@ -242,16 +245,17 @@ export function shopHref(query: ShopQuery, page = 1): string {
 }
 
 // The items a view shows, in order. An item with several tracks shows under each of them; General is the items with none.
-export function filterShopItems(items: readonly ShopItem[], query: ShopQuery, approved: TrackHours, ore: number): ShopItem[] {
+export function filterShopItems(items: readonly ShopItem[], query: ShopQuery, approved: TrackHours, ore: number, salePercent = 0): ShopItem[] {
+  const final = (item: ShopItem) => priceFor(item, approved, salePercent).final;
   const shown = items.filter((item) => {
     if (!hasTag(item, query.tag)) return false;
     if (!matchesShopText(item, query.q)) return false;
-    if (query.afford && priceFor(item, approved).final > ore) return false;
+    if (query.afford && final(item) > ore) return false;
     return true;
   });
   if (query.sort === "featured") return shown;
   const sign = query.sort === "low" ? 1 : -1;
-  return [...shown].sort((a, b) => sign * (priceFor(a, approved).final - priceFor(b, approved).final));
+  return [...shown].sort((a, b) => sign * (final(a) - final(b)));
 }
 
 // Whether an item sits under a tag. No tag matches everything; General is the items with no track.
@@ -277,8 +281,9 @@ export function recentlyAdded(items: readonly ShopItem[] = SHOP_ITEMS): ShopItem
 }
 
 // Items whose final price is at or below the Ore balance, the dearest first so the strip leads with the best buy.
-export function withinReach(items: readonly ShopItem[], approved: TrackHours, ore: number): ShopItem[] {
-  return items.filter((entry) => priceFor(entry, approved).final <= ore).sort((a, b) => priceFor(b, approved).final - priceFor(a, approved).final);
+export function withinReach(items: readonly ShopItem[], approved: TrackHours, ore: number, salePercent = 0): ShopItem[] {
+  const final = (item: ShopItem) => priceFor(item, approved, salePercent).final;
+  return items.filter((entry) => final(entry) <= ore).sort((a, b) => final(b) - final(a));
 }
 
 // Up to `limit` other items that share a track with this one (or, for a General item, other General items): the ones sharing

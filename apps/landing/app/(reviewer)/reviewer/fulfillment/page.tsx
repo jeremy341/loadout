@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { requirePage } from "@/reviewer-dash/lib/guard";
+import HubTabs from "@/reviewer-dash/app/_ui/HubTabs";
 import NotAvailableYet from "@/reviewer-dash/app/_ui/NotAvailableYet";
 import { Badge, EmptyState, Icon, buttonClass, formatDate } from "@/reviewer-dash/app/_ui/ui";
 import { databaseConfigured } from "@/lib/platform/db";
@@ -76,6 +77,7 @@ export default async function FulfilmentListPage({ searchParams }: { searchParam
     return (
       <div className="fd-page">
         <h1 className="hc-title">Fulfilment</h1>
+        <HubTabs />
         <NotAvailableYet>The orders database is not connected here.</NotAvailableYet>
       </div>
     );
@@ -89,14 +91,14 @@ export default async function FulfilmentListPage({ searchParams }: { searchParam
 
   return (
     <div className="fd-page">
-      <header className="fd-head">
-        <div className="min-w-0">
+      <header className="fd-head hc-page-head">
+        <div className="hc-page-head-text">
           <h1 className="hc-title">{title}</h1>
-          <p className="hc-caption mt-1">
+          <p className="hc-page-desc">
             Claim an order, source it within budget, order it, ship it. Staging only: no real orders are sent from here yet.
           </p>
         </div>
-        <div className="fd-head-actions">
+        <div className="fd-head-actions hc-page-actions">
           <Link
             href={deskHref(filters, { mine: !filters.mine })}
             className={buttonClass(filters.mine ? "primary" : "outline", "sm")}
@@ -109,14 +111,9 @@ export default async function FulfilmentListPage({ searchParams }: { searchParam
             <Icon glyph="important" size={16} />
             Over budget
           </Link>
-          {access.isOwner ? (
-            <Link href="/fulfillers" className={buttonClass("outline", "sm")}>
-              <Icon glyph="person" size={16} />
-              Fulfillers
-            </Link>
-          ) : null}
         </div>
       </header>
+      <HubTabs />
 
       <section className="fd-tools" aria-label="Find orders">
         <form action="/fulfillment" method="get" role="search" className="fd-search">

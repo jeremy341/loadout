@@ -49,8 +49,8 @@ export default async function ShopItemPage({
     getEarnedShopProgress(viewer.id),
   ]);
   const saved = savedIds.includes(item.id);
-  const { approved, usedRequisitions } = progress;
-  const price = priceFor(item, approved);
+  const { approved, usedRequisitions, sale } = progress;
+  const price = priceFor(item, approved, sale);
   const lock = lockFor(item, approved);
   const offer = requisitionOffer(item, price, requisitionsAvailable(requisitionsEarned(approved), usedRequisitions));
   const wanted = (Array.isArray(raw.requisition) ? raw.requisition[0] : raw.requisition) === "1";
@@ -117,8 +117,13 @@ export default async function ShopItemPage({
                 {ore(price.base)}
               </DataRow>
               <DataRow mono label={price.track ? `${price.track} level discount` : item.tracks.length === 0 ? "General item" : "Level discount"}>
-                {price.track ? `−${formatDiscount(price.percent)}` : item.tracks.length === 0 ? "No discount" : "None yet"}
+                {price.track ? `−${formatDiscount(price.percent - price.sale)}` : item.tracks.length === 0 ? (price.sale > 0 ? "No level discount" : "No discount") : "None yet"}
               </DataRow>
+              {price.sale > 0 ? (
+                <DataRow mono label="Shop-wide sale">
+                  −{formatDiscount(price.sale)}
+                </DataRow>
+              ) : null}
               {using ? (
                 <DataRow mono label="Field Requisition">
                   −{formatDiscount(offer.percentWith - price.percent)}

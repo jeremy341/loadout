@@ -75,10 +75,10 @@ export function FundingBadge({ needsFunding, fundingUsd }: { needsFunding: boole
   );
 }
 
-export function ShipBadges({ project }: { project: { is_update: boolean; used_ai: boolean; other_ysws: boolean } }) {
+export function ShipBadges({ project, showUpdate = true }: { project: { is_update: boolean; used_ai: boolean; other_ysws: boolean }; showUpdate?: boolean }) {
   return (
     <>
-      {project.is_update && <KitBadge tone="info">Update</KitBadge>}
+      {showUpdate && project.is_update && <KitBadge tone="info">Update</KitBadge>}
       {project.used_ai && <KitBadge tone="purple">AI used</KitBadge>}
       {project.other_ysws && <KitBadge tone="warning">Other YSWS disclosed</KitBadge>}
     </>

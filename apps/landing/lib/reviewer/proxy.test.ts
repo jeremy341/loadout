@@ -34,6 +34,10 @@ describe("proxy", () => {
     expect(stats.rewrite).toBeNull();
     const ship = run("http://review.localhost:3011/ship/sh-2041", "review.localhost:3011");
     expect(new URL(ship.response.headers.get("location") ?? "").pathname).toBe("/review/2041");
+    // A page that only redirected is now redirected here, with the view it pointed at after the visitor's own filters.
+    const audit = run("http://review.localhost:3011/review/audit?sort=hours&page=2", "review.localhost:3011");
+    expect(audit.response.status).toBe(308);
+    expect(audit.response.headers.get("location")).toBe("http://review.localhost:3011/review/history?sort=hours&page=2&view=notes");
     // Only on the review host: another host answers its own pages, and the internal tree stays closed.
     expect(run("http://localhost:3011/stats", "localhost:3011").response.status).toBe(200);
   });

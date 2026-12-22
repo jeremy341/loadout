@@ -8,7 +8,6 @@ import {
   NO_REVIEW,
   SECOND_PASS,
   EDIT_SUBMISSION,
-  AI_DRAFT,
 } from "@/reviewer-dash/lib/guard";
 import {
   getAdmin,
@@ -23,7 +22,6 @@ import {
   setSecondPass,
   setEditSubmission,
   setReviewQueueAccess,
-  setAiDraft,
   setFullQueue,
   messageReviewer,
 } from "@/reviewer-dash/app/actions";
@@ -121,14 +119,12 @@ export default async function ReviewerPage({
   ]);
   const s = stats.get(slackId) ?? EMPTY_STATS;
   const display = admin?.name || handle || playerNames.get(slackId) || slackId;
-  // Mirrors isSecondPassReviewer's env fallback: with SECOND_PASS_SLACK_IDS
-  // unset, owners qualify automatically, so the toggle below must agree with
-  // that or it contradicts the "second pass" badge.
-  const secondPassIds = secondPassSlackIds();
-  const envGrantsSecondPass = secondPassIds.length === 0 ? isSuper : secondPassIds.includes(slackId);
+  // Mirrors resolveAccess: owners are always final reviewers, and LOADOUT_SECOND_PASS_EMAILS promotes a reviewer, so the toggle
+  // below must agree with that or it contradicts the "final reviewer" badge.
+  const listedForSecondPass = (await secondPassSlackIds()).includes(slackId);
+  const envGrantsSecondPass = isSuper || listedForSecondPass;
   const hasSecondPass = !!admin?.permissions.includes(SECOND_PASS);
   const queueScope = reviewQueueScopeFor(admin?.permissions);
-  const hasAiDraft = !!admin?.permissions.includes(AI_DRAFT);
   const hasFullQueue = !!admin?.permissions.includes("full_queue");
 
   return (
@@ -151,7 +147,6 @@ export default async function ReviewerPage({
             {isSuper && <Badge outline>Owner</Badge>}
             {(hasSecondPass || envGrantsSecondPass) && <Badge outline>Final reviewer</Badge>}
             {admin?.permissions.includes(EDIT_SUBMISSION) && <Badge outline>Edits submissions</Badge>}
-            {(hasAiDraft || isSuper) && <Badge outline>Prepared draft note</Badge>}
           </>
         }
       />
@@ -290,7 +285,7 @@ export default async function ReviewerPage({
             <div className="flex flex-col items-start gap-3">
               {envGrantsSecondPass ? (
                 <p className="hc-caption text-sm">
-                  {secondPassIds.length === 0
+                  {isSuper
                     ? "Final reviewer: owners qualify by default."
                     : "Final reviewer through the deployment settings. Change it there."}
                 </p>
@@ -329,23 +324,6 @@ export default async function ReviewerPage({
                   ) : (
                     <ActionButton variant="outline" size="sm" pendingLabel="Saving...">
                       Allow editing submission details
-                    </ActionButton>
-                  )}
-                </form>
-              )}
-              {/* Prepared draft note (Pixl: AI draft): owners always have it, a reviewer needs this grant. */}
-              {!isSuper && admin && (
-                <form action={setAiDraft}>
-                  <input type="hidden" name="slackId" value={slackId} />
-                  <input type="hidden" name="name" value={display} />
-                  <input type="hidden" name="enable" value={hasAiDraft ? "0" : "1"} />
-                  {hasAiDraft ? (
-                    <ActionButton variant="ghost" size="sm" pendingLabel="Removing...">
-                      Remove prepared draft note access
-                    </ActionButton>
-                  ) : (
-                    <ActionButton variant="outline" size="sm" pendingLabel="Saving...">
-                      Allow prepared draft notes
                     </ActionButton>
                   )}
                 </form>

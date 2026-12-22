@@ -118,6 +118,7 @@ export function ReviewVerdictBar({
           type="submit"
           name="verdict"
           value="needs_changes"
+          variant="outline"
           disabled={busy}
           aria-keyshortcuts="Control+Shift+Enter Meta+Shift+Enter"
           onClick={(e) => select("needs_changes", e)}
@@ -139,17 +140,23 @@ export function ReviewVerdictBar({
         </Button>
       </div>
       <p className="rf-hints hc-caption" aria-hidden="true">
-        <kbd className="hc-mono">Ctrl</kbd>+<kbd className="hc-mono">Enter</kbd> approve · <kbd className="hc-mono">Ctrl</kbd>+
-        <kbd className="hc-mono">Shift</kbd>+<kbd className="hc-mono">Enter</kbd> request changes · <kbd className="hc-mono">N</kbd> note ·{" "}
-        <kbd className="hc-mono">T</kbd> then <kbd className="hc-mono">R</kbd>
-        <kbd className="hc-mono">A</kbd>
-        <kbd className="hc-mono">O</kbd>
-        <kbd className="hc-mono">N</kbd> panels
+        <span className="rf-hint">
+          <kbd className="hc-mono">Ctrl</kbd> <kbd className="hc-mono">Enter</kbd> approve
+        </span>
+        <span className="rf-hint">
+          <kbd className="hc-mono">Ctrl</kbd> <kbd className="hc-mono">Shift</kbd> <kbd className="hc-mono">Enter</kbd> request changes
+        </span>
+        <span className="rf-hint">
+          <kbd className="hc-mono">N</kbd> note
+        </span>
+        <span className="rf-hint">
+          <kbd className="hc-mono">T</kbd> then <kbd className="hc-mono">R</kbd> <kbd className="hc-mono">A</kbd> <kbd className="hc-mono">O</kbd>{" "}
+          <kbd className="hc-mono">N</kbd> panels
+        </span>
         {undoLeft !== null ? (
-          <>
-            {" "}
-            · <kbd className="hc-mono">Esc</kbd> undo
-          </>
+          <span className="rf-hint">
+            <kbd className="hc-mono">Esc</kbd> undo
+          </span>
         ) : null}
       </p>
     </div>

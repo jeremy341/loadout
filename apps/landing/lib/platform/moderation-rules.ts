@@ -125,12 +125,19 @@ export type Gate = { ok: true } | { ok: false; message: string };
 const allow: Gate = { ok: true };
 const deny = (message: string): Gate => ({ ok: false, message });
 
-export type ActorAccess = Pick<ReviewerAccess, "personId" | "isOwner" | "isReviewer" | "canSecondPass"> | null | undefined;
+// isModerator is optional so callers that only know the review flags (older tests, the review desk) still type-check; a missing
+// flag means not a moderator.
+export type ActorAccess =
+  | (Pick<ReviewerAccess, "personId" | "isOwner" | "isReviewer" | "canSecondPass"> & Partial<Pick<ReviewerAccess, "isModerator">>)
+  | null
+  | undefined;
 
-// Proposing a ban: a reviewer or an owner, never on themselves.
+const moderates = (actor: NonNullable<ActorAccess>): boolean => actor.isOwner || actor.isModerator === true;
+
+// Proposing a ban: a reviewer, a moderator or an owner, never on themselves. A different owner still confirms it.
 export function gateProposeBan(actor: ActorAccess, subjectId: string): Gate {
   if (!actor) return deny("Sign in to propose a ban.");
-  if (!(actor.isOwner || actor.isReviewer)) return deny("Only a reviewer or an owner can propose a ban.");
+  if (!(moderates(actor) || actor.isReviewer)) return deny("Only a reviewer, a moderator or an owner can propose a ban.");
   if (actor.personId === subjectId) return deny("You can't propose a ban on yourself.");
   return allow;
 }
@@ -187,15 +194,15 @@ export function gateLiftBan(actor: ActorAccess): Gate {
   return allow;
 }
 
-// Deciding a report: owner only (as the sample did).
+// Deciding a report: a moderator or an owner.
 export function gateDecideReport(actor: ActorAccess): Gate {
-  if (!actor?.isOwner) return deny("Only an owner can decide a report.");
+  if (!actor || !moderates(actor)) return deny("Only a moderator or an owner can decide a report.");
   return allow;
 }
 
-// Recording a violation: a reviewer or an owner.
+// Recording a violation (a warning): a reviewer, a moderator or an owner.
 export function gateRecordViolation(actor: ActorAccess): Gate {
-  if (!actor || !(actor.isOwner || actor.isReviewer)) return deny("Only a reviewer or an owner can record a violation.");
+  if (!actor || !(moderates(actor) || actor.isReviewer)) return deny("Only a reviewer, a moderator or an owner can record a violation.");
   return allow;
 }
 

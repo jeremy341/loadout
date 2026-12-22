@@ -1,6 +1,8 @@
 import { canDecide } from "@/lib/reviewer/moderation";
 import { ActionsHeader } from "@/reviewer-dash/app/_components/ActionsHeader";
 import { requirePage, can } from "@/reviewer-dash/lib/guard";
+import { BuilderName } from "@/reviewer-dash/app/_components/BuilderName";
+
 import { listBans, listBanLog, listBanProposals, banIsActive } from "@/reviewer-dash/lib/db";
 import { moderationSamplesOn } from "@/reviewer-dash/lib/sample/moderation";
 import DataNote from "@/reviewer-dash/app/_ui/DataNote";
@@ -17,7 +19,6 @@ import {
   Muted,
   PageHeader,
   Table,
-  TextLink,
   formatDate,
   formatDateTime,
 } from "@/reviewer-dash/app/_ui/ui";
@@ -38,8 +39,10 @@ export default async function BansPage({
 }: {
   searchParams: Promise<{ tab?: string; error?: string; ok?: string }>;
 }) {
-  const access = await requirePage("owner");
+  // Moderators read every tab; confirming, rejecting and lifting a ban stay with owners.
+  const access = await requirePage("moderator");
   const canConfirm = can(access, "owner");
+  const owner = canConfirm;
   const { tab, error, ok } = await searchParams;
   const me = access.session.slackId;
   const active = tab === "logs" ? "logs" : tab === "proposed" ? "proposed" : "bans";
@@ -79,9 +82,9 @@ export default async function BansPage({
               return (
                 <tr key={b.id}>
                   <td>
-                    <TextLink href={`/players/${b.user_id}`} className="font-bold">
+                    <BuilderName id={b.user_id} linked={owner}>
                       {b.users?.display_name || b.user_id}
-                    </TextLink>
+                    </BuilderName>
                   </td>
                   <td className="max-w-72 min-w-48 whitespace-normal">
                     {b.reason ? (
@@ -108,7 +111,7 @@ export default async function BansPage({
                   <td className="whitespace-nowrap">
                     <Muted>{formatDate(b.created_at)}</Muted>
                   </td>
-                  <td className="text-right">{isActive && <LiftBanForm userId={b.user_id} name={b.users?.display_name || b.user_id} />}</td>
+                  <td className="text-right">{isActive && canConfirm && <LiftBanForm userId={b.user_id} name={b.users?.display_name || b.user_id} />}</td>
                 </tr>
               );
             })}
@@ -124,9 +127,9 @@ export default async function BansPage({
               return (
                 <tr key={p.id}>
                   <td>
-                    <TextLink href={`/players/${p.user_id}`} className="font-bold">
+                    <BuilderName id={p.user_id} linked={owner}>
                       {name}
-                    </TextLink>
+                    </BuilderName>
                   </td>
                   <td className="max-w-md break-words">{p.reason}</td>
                   <td className="whitespace-nowrap">{banLength(p.days)}</td>
@@ -189,9 +192,9 @@ export default async function BansPage({
                 </td>
                 <td className="font-bold">{r.actor}</td>
                 <td>
-                  <TextLink href={`/players/${r.user_id}`} className="font-bold">
+                  <BuilderName id={r.user_id} linked={owner}>
                     {r.player_name}
-                  </TextLink>
+                  </BuilderName>
                 </td>
                 <td className="max-w-md break-words">{r.detail}</td>
                 <td className="whitespace-nowrap">

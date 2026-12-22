@@ -6,6 +6,8 @@ import {
   builderNameFor,
   canSetHold,
   isOwnOrCollaborator,
+  viewerIsOnProject,
+  withoutReviewerNotes,
   proposedBanDecision,
   queueAllows,
   redactBuilderUser,
@@ -204,5 +206,35 @@ describe("review evidence and search scope", () => {
   test("authorized final reviewers retain access to their assigned queue", () => {
     for (const status of ["fraud_review", "second_review"])
       expect(canReadReviewEvidence({ reviewQueues: "software", canFraudReview: true }, { kind: "software", status })).toBe(true);
+  });
+});
+
+describe("a reviewer reading their own project", () => {
+  const viewer = (personId: string, slackId = personId) => ({ session: { personId, slackId } });
+  const project = { user_id: "p-builder", users: { slack_id: "builder" } };
+  const collaborators = [
+    { user_id: "p-friend", status: "accepted", users: { slack_id: "friend" } },
+    { user_id: "p-invited", status: "pending", users: null },
+    { user_id: "p-left", status: "declined", users: { slack_id: "left" } },
+  ];
+
+  test("the builder and every accepted or invited collaborator are on the project, by Person id or by handle", () => {
+    expect(viewerIsOnProject(viewer("p-builder", "someone"), project, collaborators)).toBe(true);
+    expect(viewerIsOnProject(viewer("p-x", "builder"), project, [])).toBe(true);
+    expect(viewerIsOnProject(viewer("p-friend"), project, collaborators)).toBe(true);
+    expect(viewerIsOnProject(viewer("p-invited"), project, collaborators)).toBe(true);
+  });
+
+  test("anyone else is not, including a collaborator who declined, and a project with no owner row still checks collaborators", () => {
+    expect(viewerIsOnProject(viewer("p-reviewer"), project, collaborators)).toBe(false);
+    expect(viewerIsOnProject(viewer("p-left", "left"), project, collaborators)).toBe(false);
+    expect(viewerIsOnProject(viewer("p-friend"), { user_id: null, users: null }, collaborators)).toBe(true);
+    expect(viewerIsOnProject(viewer(""), { user_id: "", users: null }, [])).toBe(false);
+  });
+
+  test("past reviews keep their verdicts but lose every note other reviewers wrote", () => {
+    const rows = [{ id: 1, verdict: "approved", note: "Nice work", audit_note: "TECHNICAL FEATURES:\nGood", claimed_hours: 4 }];
+    expect(withoutReviewerNotes(rows)).toEqual([{ id: 1, verdict: "approved", note: "", audit_note: "", claimed_hours: 4 }]);
+    expect(rows[0].note).toBe("Nice work");
   });
 });

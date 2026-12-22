@@ -9,7 +9,7 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.tests.json --noEmit",
     "design-debt": "bun run scripts/design-debt.mjs",
-    "staff-mono": "bun run scripts/staff-mono.mjs",
+    "staff-palette": "bun run scripts/staff-palette.mjs",
     "test": "bun test --isolate --path-ignore-patterns=\"**/hca-actions.test.ts\" app components lib/platform lib/reviewer reviewer-dash scripts && bun test lib/platform/hca-actions.test.ts",
     "capture": "node scripts/capture-homepage.mjs",
     "test:e2e": "playwright test",

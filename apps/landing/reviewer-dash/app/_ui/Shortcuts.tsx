@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import type { NavModel } from "./nav";
+import { navItems, type NavModel } from "./nav";
 import { hasModifier, isLiveChord, isTyping, readEnabled, resolveKey, writeEnabled, type Chord } from "./shortcutKeys";
 import ShortcutsTable from "./ShortcutsTable";
 
@@ -19,7 +19,7 @@ function isIgnored(e: KeyboardEvent, enabled: boolean): boolean {
 }
 
 function navHrefs(nav: NavModel): Set<string> {
-  return new Set([...nav.primary, ...nav.groups.flatMap((g) => g.items)].map((item) => item.href));
+  return new Set(navItems(nav).map((item) => item.href));
 }
 
 export default function Shortcuts({ nav }: { nav: NavModel }) {

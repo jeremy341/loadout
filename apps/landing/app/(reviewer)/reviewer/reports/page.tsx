@@ -21,7 +21,7 @@ export default async function ReportsPage({
 }: {
   searchParams: Promise<{ status?: string; verror?: string; error?: string; ok?: string }>;
 }) {
-  await requirePage("owner");
+  await requirePage("moderator");
   const { status, verror, error, ok } = await searchParams;
   const all = await listReports(500);
 

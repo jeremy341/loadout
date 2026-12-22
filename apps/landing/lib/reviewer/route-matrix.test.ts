@@ -156,8 +156,12 @@ describe("every route is guarded, and the matrix says what the guard says", () =
   });
 
   test("owner-only tools stay owner-only", () => {
-    const ownerOnly = ["/admins", "/reviewers", "/reviewers/[id]", "/players", "/budget", "/shop", "/review/macros", "/review/pay", "/review/erasure", "/review/age-exceptions", "/review/proposed-bans", "/review/log", "/review/audit", "/reports", "/bans", "/notify", "/stats"];
+    const ownerOnly = ["/admins", "/reviewers", "/reviewers/[id]", "/players", "/budget", "/shop", "/fulfillers", "/review/macros", "/review/fields", "/review/pay", "/review/erasure", "/review/age-exceptions", "/notify"];
     for (const path of ownerOnly) expect(ROUTES.find((route) => route.path === path)?.access, path).toBe("owner");
+  });
+
+  test("the Moderation pages are for moderators (and owners), nobody else", () => {
+    for (const path of ["/reports", "/reports/[id]", "/violations", "/bans"]) expect(ROUTES.find((route) => route.path === path)?.access, path).toBe("moderator");
   });
 });
 
@@ -175,6 +179,8 @@ function everyLevel(): Level[] {
     ["integrity reviewer", ["fraud_review"], "i@loadout.test"],
     ["helper", ["helper"], "he@loadout.test"],
     ["fulfiller", ["fulfiller"], "fu@loadout.test"],
+    ["moderator", ["moderator"], "m@loadout.test"],
+    ["fulfilment lead", ["fulfilment_lead"], "fl@loadout.test"],
     ["builder", [], "b@loadout.test"],
   ];
   return defs.map(([name, roles, email]) => ({ name, roles, email, access: resolveAccess({ id: email, email }, { ownerEmails: OWNERS, roles }) }));
@@ -195,7 +201,7 @@ describe("what each level may open (from the matrix)", () => {
   test("a reviewer opens the review area and projects, and no owner page", () => {
     const paths = opens(by("reviewer"));
     for (const path of ["/review", "/review/reviewed", "/review/stats", "/review/guidelines", "/review/[id]", "/projects", "/projects/[id]", "/settings", "/mcp"]) expect(paths).toContain(path);
-    for (const path of ["/", "/players", "/admins", "/review/second-pass", "/review/log", "/review/fraud-reviews", "/tickets", "/fulfillment", "/budget"]) expect(paths).not.toContain(path);
+    for (const path of ["/", "/players", "/admins", "/review/second-pass", "/review/history", "/review/fraud-reviews", "/tickets", "/fulfillment", "/budget"]) expect(paths).not.toContain(path);
   });
 
   test("a final reviewer adds Second pass and the integrity tab, nothing else", () => {
@@ -216,6 +222,14 @@ describe("what each level may open (from the matrix)", () => {
   test("a helper opens Tickets and a fulfiller opens the order pages, nothing else", () => {
     expect(opens(by("helper")).sort()).toEqual(["/mcp", "/settings", "/tickets"].sort());
     expect(opens(by("fulfiller")).sort()).toEqual(["/fulfillment", "/fulfillment/[ref]", "/mcp", "/settings"].sort());
+  });
+
+  test("a moderator opens the Moderation pages, the settings and MCP access, nothing else", () => {
+    expect(opens(by("moderator")).sort()).toEqual(["/bans", "/mcp", "/reports", "/reports/[id]", "/settings", "/violations"].sort());
+  });
+
+  test("a fulfilment lead opens what a fulfiller opens: the lead steps are actions on the desk, not pages", () => {
+    expect(opens(by("fulfilment lead")).sort()).toEqual(opens(by("fulfiller")).sort());
   });
 
   test("a builder and nobody open nothing: the matrix has no access for them", () => {
@@ -258,12 +272,14 @@ describe("the nav offers each level only pages it may open", () => {
   test("what the bar shows per level", () => {
     const labels = (name: string) => buildNav(toAdmin(everyLevel().find((level) => level.name === name)?.access as ReviewerAccess)).primary.map((item) => item.label);
     expect(labels("owner")).toEqual(["Overview", "Review", "Projects", "Tickets", "Fulfilment"]);
-    expect(labels("reviewer")).toEqual(["My stats", "Review", "Projects"]);
-    expect(labels("final reviewer")).toEqual(["My stats", "Review", "Projects"]);
-    expect(labels("hardware-only reviewer")).toEqual(["My stats", "Review", "Projects"]);
+    expect(labels("reviewer")).toEqual(["Review", "Projects"]);
+    expect(labels("final reviewer")).toEqual(["Review", "Projects"]);
+    expect(labels("hardware-only reviewer")).toEqual(["Review", "Projects"]);
     expect(labels("integrity reviewer")).toEqual(["Integrity reviews"]);
     expect(labels("helper")).toEqual(["Tickets"]);
     expect(labels("fulfiller")).toEqual(["Fulfilment"]);
+    expect(labels("moderator")).toEqual(["Moderation"]);
+    expect(labels("fulfilment lead")).toEqual(["Fulfilment"]);
   });
 
   test("only an owner has the rail groups", () => {

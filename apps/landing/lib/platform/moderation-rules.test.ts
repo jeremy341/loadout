@@ -11,6 +11,7 @@ import {
   gateConfirmBan,
   gateDecideReport,
   gateDirectBan,
+  gateLiftBan,
   gateOverturnBan,
   gateProposeBan,
   gateRecordViolation,
@@ -28,13 +29,14 @@ import {
 } from "./moderation-rules";
 
 // A signed-in person with the given standing. Only the fields the gates read are set.
-function actor(personId: string, flags: Partial<Pick<ReviewerAccess, "isOwner" | "isReviewer" | "canSecondPass">> = {}) {
-  return { personId, isOwner: false, isReviewer: false, canSecondPass: false, ...flags };
+function actor(personId: string, flags: Partial<Pick<ReviewerAccess, "isOwner" | "isReviewer" | "canSecondPass" | "isModerator">> = {}) {
+  return { personId, isOwner: false, isReviewer: false, canSecondPass: false, isModerator: false, ...flags };
 }
 const OWNER = actor("owner-1", { isOwner: true, isReviewer: true, canSecondPass: true });
 const FINAL = actor("final-1", { isReviewer: true, canSecondPass: true });
 const REVIEWER = actor("rev-1", { isReviewer: true });
 const BUILDER = actor("builder-1");
+const MODERATOR = actor("mod-1", { isModerator: true });
 
 describe("status transitions", () => {
   test("an open report can be actioned or dismissed, and a decided one cannot move", () => {
@@ -132,7 +134,18 @@ describe("who may confirm, overturn and propose", () => {
     expect(gateDirectBan(OWNER, { id: "owner-1", isOwner: true }).ok).toBe(false);
   });
 
-  test("deciding reports is owner only, recording violations is reviewer or owner", () => {
+  test("a moderator decides reports, warns and proposes bans, but never confirms, overturns or lifts one", () => {
+    expect(gateDecideReport(MODERATOR).ok).toBe(true);
+    expect(gateRecordViolation(MODERATOR).ok).toBe(true);
+    expect(gateProposeBan(MODERATOR, "builder-1").ok).toBe(true);
+    expect(gateProposeBan(MODERATOR, "mod-1").ok).toBe(false);
+    expect(gateConfirmBan(MODERATOR, { proposedById: "rev-1", subjectIds: [], subjectIsOwner: false }).ok).toBe(false);
+    expect(gateOverturnBan(MODERATOR, { proposedById: "rev-1", subjectIds: [] }).ok).toBe(false);
+    expect(gateLiftBan(MODERATOR).ok).toBe(false);
+    expect(gateDirectBan(MODERATOR, { id: "builder-1", isOwner: false }).ok).toBe(false);
+  });
+
+  test("deciding reports is for moderators and owners, recording violations also for reviewers", () => {
     expect(gateDecideReport(OWNER).ok).toBe(true);
     expect(gateDecideReport(FINAL).ok).toBe(false);
     expect(gateRecordViolation(REVIEWER).ok).toBe(true);

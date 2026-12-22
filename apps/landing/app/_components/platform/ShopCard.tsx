@@ -70,8 +70,8 @@ export function OrePrice({ base, final, large = false }: Readonly<{ base: number
 
 // The card is one link to the item, with the wishlist control beside it (never inside the link) as clickable text, not a box. The
 // control shows on every card, whether or not ordering is on.
-export function ShopCard({ item, approved, saved }: Readonly<{ item: ShopItem; approved: TrackHours; saved: boolean }>) {
-  const price = priceFor(item, approved);
+export function ShopCard({ item, approved, saved, sale = 0 }: Readonly<{ item: ShopItem; approved: TrackHours; saved: boolean; sale?: number }>) {
+  const price = priceFor(item, approved, sale);
   const lock = lockFor(item, approved);
   return (
     <div className="pf-shop-card pf-paper" data-locked={lock ? "true" : undefined}>

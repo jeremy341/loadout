@@ -13,10 +13,11 @@ const access: AdminAccess = {
   isReviewer: true,
   isHelper: false,
   isFulfiller: false,
+  isModerator: false,
+  isFulfilmentLead: false,
   canSecondPass: true,
   canEditSubmission: true,
   canFraudReview: true,
-  canAiDraft: true,
   canOpenFullQueue: true,
   reviewQueues: "both",
 };
@@ -46,7 +47,6 @@ beforeEach(() => {
 const sampleOnlyPages = [
   ["pay", async () => (await import("./review/pay/page")).default({ searchParams: Promise.resolve({}) })],
   ["erasure", async () => (await import("./review/erasure/page")).default()],
-  ["budget", async () => (await import("./budget/page")).default()],
   ["ideas", async () => (await import("./ideas/page")).default({ searchParams: Promise.resolve({}) })],
   ["integrity reviews", async () => (await import("./review/(tabs)/fraud-reviews/page")).default({ searchParams: Promise.resolve({}) })],
 ] as const;
@@ -58,6 +58,18 @@ describe("sample-only reviewer pages", () => {
       expect(html, name).toContain("Not available yet");
       expect(html, name).not.toContain("sample_builder");
       expect(html, name).not.toContain("kestrel42");
+    }
+  });
+
+  test("Budget in production reads the database, and with none shows an unavailable state, never the sample", async () => {
+    const url = process.env.DATABASE_URL;
+    delete process.env.DATABASE_URL;
+    try {
+      const html = renderToStaticMarkup(await (await import("./budget/page")).default());
+      expect(html).toContain("Not available yet");
+      expect(html).not.toContain("Sample figures");
+    } finally {
+      restoreEnv("DATABASE_URL", url);
     }
   });
 

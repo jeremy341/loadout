@@ -1,15 +1,18 @@
 import { TRACKS, type Track } from "../platform/progress";
-import { ORE_PER_HOUR } from "../platform/shop";
+import { DISCOUNT_CAP_PERCENT, ORE_PER_HOUR } from "../platform/shop";
 import { USD_PER_TEN_ORE } from "../platform/review";
-import { FULFILMENT_ORDERS, oreTotal, type FulfilmentOrder } from "./fulfilment";
+import { baseOreTotal, FULFILMENT_ORDERS, oreTotal, type FulfilmentOrder } from "./fulfilment";
+import { bestDiscountPercent, requisitionsAvailable, requisitionsEarned } from "../platform/requisitions";
 import { SAMPLE_NOW } from "./moderation";
 import { PLAYERS, approvedTotal, type Player } from "./people";
 
 // The Budget page, after Pixl's migration-free budget report (references/pixl/apps/internal-dashboard/app/budget and lib/budget*.ts):
 // cash, rewards still owed, and what remains, all read from tables that already exist, with no accounting writes. LOADOUT has no
-// cash ledger, no HCB link and no recorded supplier costs yet, so the cash side is "not set" and the page shows what the sample
-// can honestly show: the platform budget the owner decided, the Ore the sample builders hold, and the open orders that have to be
-// bought. Pixl's pixel wallets, reviewer payouts and Trial rewards do not exist here, so those lines are left out.
+// cash ledger, no HCB link and no recorded supplier costs yet, so the cash side is "not set" and the page shows the platform budget
+// the owner decided, the Ore builders hold and the open orders that have to be bought: read live from the database on every load
+// (lib/platform/budget-data.ts), or from the sample in a preview with no database.
+// Pixl's pixel wallets and Trial rewards do not exist here, so those lines are left out. Reviewers are paid in Ore for each verdict
+// (review-rules.ts reviewPayoutFor), and the pay not paid out yet is one of the reserves.
 //
 // Decided (owner, 25 Oct 2026): the platform costs $300 for the run, and the run is 80 days. 10 Ore = $4.35 (owner, 14 Nov 2026),
 // an internal budgeting rate that is never promised to builders as a cash value (plans/ROADMAP.md). Everything else is "not set".
@@ -17,8 +20,6 @@ import { PLAYERS, approvedTotal, type Player } from "./people";
 export const PLATFORM_BUDGET_CENTS = 30_000;
 export const RUN_DAYS = 80;
 export const ORE_PER_TEN_CENTS = Math.round(USD_PER_TEN_ORE * 100); // 10 Ore in cents, from the one rate in lib/platform/review.ts
-
-export const BUDGET_SAMPLE_NOTE = "Sample content. The builders, hours and orders behind these figures are invented, and nothing here is live or saved.";
 
 // Whole cents for an amount of Ore at the internal rate.
 export function oreCents(ore: number): number {
@@ -41,7 +42,21 @@ export function platformCentsPerDay(): number {
   return Math.round(PLATFORM_BUDGET_CENTS / RUN_DAYS);
 }
 
-// ---- What is still owed ----
+// ---- The inputs ----
+
+// One shape for the sample and for the live database (lib/platform/budget-data.ts liveBudgetData), so the page does the same sums on
+// both. Cancelled orders are left out before they get here.
+//   BudgetBuilder: a builder's Ore not yet spent (never below zero) and the biggest discount they could get today (bestDiscountPercent).
+//   BudgetOrder: open until its items are bought; paidOre is what the builder paid, baseOre the items before their discount.
+export type BudgetBuilder = { balanceOre: number; bestDiscountPercent: number };
+export type BudgetOrder = { open: boolean; placedAt: Date; paidOre: number; baseOre: number };
+export type BudgetTrackRow = { track: Track; hours: number; builders: number };
+// Reviewer pay: Ore owed for verdicts and not paid out yet (pending), and Ore paid out so far. Cancelled payouts count for neither.
+export type BudgetReviewerPay = { pendingOre: number; paidOre: number };
+// salePercent is the shop-wide sale running when the figures were read (0 when none); each builder's bestDiscountPercent includes it.
+export type BudgetData = { live: boolean; readAt: Date; builders: BudgetBuilder[]; orders: BudgetOrder[]; tracks: BudgetTrackRow[]; reviewerPay: BudgetReviewerPay; salePercent: number };
+
+// ---- The sample ----
 
 export type BuilderBalance = { handle: string; earned: number; spent: number; balance: number };
 
@@ -68,21 +83,93 @@ export function openOrdersToBuy(orders: readonly FulfilmentOrder[] = FULFILMENT_
   return orders.filter((order) => RESERVED_STATUSES.has(order.status));
 }
 
-export type ReserveLine = { id: "balances" | "open-orders"; label: string; note: string; ore: number; cents: number };
+// The invented builders and orders in the BudgetData shape. Nothing is spent from the sample requisitions, so each builder holds all
+// they have earned.
+export function sampleBudgetData(players: readonly Player[] = PLAYERS, orders: readonly FulfilmentOrder[] = FULFILMENT_ORDERS): BudgetData {
+  const balance = new Map(builderBalances(players, orders).map((row) => [row.handle, row.balance]));
+  return {
+    live: false,
+    readAt: new Date(SAMPLE_NOW),
+    builders: players.map((player) => ({
+      balanceOre: balance.get(player.handle) ?? 0,
+      bestDiscountPercent: bestDiscountPercent(player.approved, requisitionsAvailable(requisitionsEarned(player.approved))),
+    })),
+    orders: orders
+      .filter((order) => !isCancelled(order))
+      .map((order) => ({ open: RESERVED_STATUSES.has(order.status), placedAt: new Date(SAMPLE_NOW - order.placedHoursAgo * 3_600_000), paidOre: oreTotal(order), baseOre: Math.max(baseOreTotal(order), oreTotal(order)) })),
+    tracks: hoursByTrack(players),
+    // The sample has no review payouts (the Pay page's sample reviewers are counts only).
+    reviewerPay: { pendingOre: 0, paidOre: 0 },
+    salePercent: 0,
+  };
+}
 
-export type Reserves = { lines: ReserveLine[]; totalOre: number; totalCents: number };
+// ---- What is still owed ----
 
-// The two lines Pixl reserves for builders: what they hold and have not spent, and the cost of orders not yet bought. Packed, shipped
-// and delivered orders are not reserved: their cost is recorded and their Ore was spent. Each line is counted once.
-export function reserves(players: readonly Player[] = PLAYERS, orders: readonly FulfilmentOrder[] = FULFILMENT_ORDERS): Reserves {
-  const balances = builderBalances(players, orders).reduce((sum, row) => sum + row.balance, 0);
-  const open = openOrdersToBuy(orders);
-  const openOre = open.reduce((sum, order) => sum + oreTotal(order), 0);
+// Three figures for each line. cents is the plain rate. maxCents is the most it can cost: a balance spent in the builder's best track
+// at their biggest discount today (bestDiscountPercent), so 1 / (1 - discount) times its plain value. expectedCents applies the
+// discount builders actually got on past orders (discountRatio). An open order already has its items: all three are their price before
+// the discount, whatever the builder paid (owner, 21 Dec 2026).
+export type ReserveLine = { id: "balances" | "open-orders" | "reviewer-pay"; label: string; note: string; ore: number; cents: number; expectedCents: number; maxCents: number };
+
+export type Reserves = { lines: ReserveLine[]; totalOre: number; totalCents: number; totalExpectedCents: number; totalMaxCents: number; discountRatio: number };
+
+// What cents of Ore buys at a discount: cents / (1 - percent), with the percent held to the cap.
+export function costAtDiscount(cents: number, percent: number): number {
+  const off = Math.min(DISCOUNT_CAP_PERCENT, Math.max(0, percent));
+  return Math.round((cents * 100) / (100 - off));
+}
+
+// How much more the items cost than the Ore paid for them, over every order so far: 1 means no discount was used, 1.25 means the
+// items were worth a quarter more than the Ore. With no orders yet it is 1.
+export function discountRatio(orders: readonly BudgetOrder[]): number {
+  const paid = orders.reduce((sum, order) => sum + order.paidOre, 0);
+  const base = orders.reduce((sum, order) => sum + Math.max(order.baseOre, order.paidOre), 0);
+  return paid > 0 ? base / paid : 1;
+}
+
+// The two lines Pixl reserves for builders: what they hold and have not spent, and the cost of orders not yet bought. Bought, shipped
+// and delivered orders are not reserved: their Ore was spent. The third line is reviewer pay owed and not paid out yet, at the
+// internal rate with no discount. Each line is counted once.
+export function reserves(data: BudgetData): Reserves {
+  const held = data.builders.filter((builder) => builder.balanceOre > 0);
+  const balanceOre = held.reduce((sum, builder) => sum + builder.balanceOre, 0);
+  const balanceCents = oreCents(balanceOre);
+  const balanceMax = held.reduce((sum, builder) => sum + costAtDiscount(oreCents(builder.balanceOre), builder.bestDiscountPercent), 0);
+  const ratio = discountRatio(data.orders);
+  const open = data.orders.filter((order) => order.open);
+  const openCents = oreCents(open.reduce((sum, order) => sum + Math.max(order.baseOre, order.paidOre), 0));
   const lines: ReserveLine[] = [
-    { id: "balances", label: "Builders' Ore balances", note: "Ore earned from approved hours and not yet spent. Positive balances only.", ore: balances, cents: oreCents(balances) },
-    { id: "open-orders", label: "Orders not yet bought", note: `${open.length} orders that are new or claimed, so their cost is not recorded yet.`, ore: openOre, cents: oreCents(openOre) },
+    {
+      id: "balances",
+      label: "Builders' Ore balances",
+      note: `Ore earned and not spent yet, held by ${held.length === 1 ? "1 builder" : `${held.length} builders`}. At most prices each balance at that builder's biggest discount today${data.salePercent > 0 ? `, with the ${data.salePercent}% shop-wide sale on top` : ""}. Expected uses the discount builders got on past orders.`,
+      ore: balanceOre,
+      cents: balanceCents,
+      expectedCents: Math.min(balanceMax, Math.max(balanceCents, Math.round(balanceCents * ratio))),
+      maxCents: balanceMax,
+    },
+    {
+      id: "open-orders",
+      label: "Orders not yet bought",
+      note: `${open.length === 1 ? "1 order" : `${open.length} orders`} whose items have not been bought yet, priced before the builders' discounts.`,
+      ore: open.reduce((sum, order) => sum + order.paidOre, 0),
+      cents: openCents,
+      expectedCents: openCents,
+      maxCents: openCents,
+    },
+    {
+      id: "reviewer-pay",
+      label: "Reviewer pay not paid out",
+      note: `Ore owed to reviewers for their verdicts and not paid out yet. ${formatOre(data.reviewerPay.paidOre)} has been paid out so far.`,
+      ore: data.reviewerPay.pendingOre,
+      cents: oreCents(data.reviewerPay.pendingOre),
+      expectedCents: oreCents(data.reviewerPay.pendingOre),
+      maxCents: oreCents(data.reviewerPay.pendingOre),
+    },
   ];
-  return { lines, totalOre: lines.reduce((sum, line) => sum + line.ore, 0), totalCents: lines.reduce((sum, line) => sum + line.cents, 0) };
+  const sum = (key: "ore" | "cents" | "expectedCents" | "maxCents") => lines.reduce((total, line) => total + line[key], 0);
+  return { lines, totalOre: sum("ore"), totalCents: sum("cents"), totalExpectedCents: sum("expectedCents"), totalMaxCents: sum("maxCents"), discountRatio: ratio };
 }
 
 // ---- Orders over time ----
@@ -91,47 +178,43 @@ export type MonthRow = { month: string; orders: number; ore: number; cents: numb
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-function monthKey(hoursAgo: number): { key: number; label: string } {
-  const date = new Date(SAMPLE_NOW - hoursAgo * 3_600_000);
-  return { key: date.getUTCFullYear() * 12 + date.getUTCMonth(), label: `${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}` };
-}
-
-// Orders placed in each month of the sample, newest month first, with the Ore they cost and a bar share of the busiest month.
-export function ordersByMonth(orders: readonly FulfilmentOrder[] = FULFILMENT_ORDERS): MonthRow[] {
-  const months = new Map<number, { label: string; orders: number; ore: number }>();
+// Orders placed in each month, newest month first. ore is what the builders paid; cents is what the items cost before their discounts.
+// share is the bar against the busiest month.
+export function ordersByMonth(orders: readonly BudgetOrder[]): MonthRow[] {
+  const months = new Map<number, { label: string; orders: number; ore: number; base: number }>();
   for (const order of orders) {
-    if (isCancelled(order)) continue;
-    const { key, label } = monthKey(order.placedHoursAgo);
-    const row = months.get(key) ?? { label, orders: 0, ore: 0 };
+    const date = order.placedAt;
+    const key = date.getUTCFullYear() * 12 + date.getUTCMonth();
+    const row = months.get(key) ?? { label: `${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`, orders: 0, ore: 0, base: 0 };
     row.orders += 1;
-    row.ore += oreTotal(order);
+    row.ore += order.paidOre;
+    row.base += Math.max(order.baseOre, order.paidOre);
     months.set(key, row);
   }
   const rows = [...months.entries()].sort((a, b) => b[0] - a[0]).map(([, row]) => row);
   const busiest = Math.max(0, ...rows.map((row) => row.ore));
-  return rows.map((row) => ({ month: row.label, orders: row.orders, ore: row.ore, cents: oreCents(row.ore), share: busiest === 0 ? 0 : Math.round((row.ore / busiest) * 100) }));
+  return rows.map((row) => ({ month: row.label, orders: row.orders, ore: row.ore, cents: oreCents(row.base), share: busiest === 0 ? 0 : Math.round((row.ore / busiest) * 100) }));
 }
 
 // ---- Ore by track ----
 
-export type TrackHoursRow = { track: Track; hours: number; builders: number };
-
 // Approved hours in each track across the players, and how many of them have hours in it.
-export function hoursByTrack(players: readonly Pick<Player, "approved">[] = PLAYERS): TrackHoursRow[] {
+export function hoursByTrack(players: readonly Pick<Player, "approved">[] = PLAYERS): BudgetTrackRow[] {
   return TRACKS.map((track) => ({ track, hours: players.reduce((sum, player) => sum + player.approved[track], 0), builders: players.filter((player) => player.approved[track] > 0).length }));
 }
 
 export type TrackOreRow = { track: Track; builders: number; hours: number; ore: number; cents: number; share: number };
 
-// Ore earned in each track: approved hours at 10 Ore an hour. This is the other half of Pixl's reviewer earnings table, with the
-// reviewer payouts left out: builders earn Ore, reviewers are not paid in it.
-export function oreByTrack(players: readonly Pick<Player, "approved">[] = PLAYERS): TrackOreRow[] {
-  const rows = hoursByTrack(players).map((row) => ({ track: row.track, builders: row.builders, hours: row.hours, ore: row.hours * ORE_PER_HOUR, cents: oreCents(row.hours * ORE_PER_HOUR) }));
-  const busiest = Math.max(0, ...rows.map((row) => row.ore));
-  return TRACKS.map((track) => {
-    const row = rows.find((item) => item.track === track)!;
-    return { ...row, share: busiest === 0 ? 0 : Math.round((row.ore / busiest) * 100) };
+// Ore builders earned in each track: approved hours at 10 Ore an hour. Reviewer pay is not tied to a track, so it is a reserve line
+// (reserves) and not a row here.
+export function oreByTrack(tracks: readonly BudgetTrackRow[]): TrackOreRow[] {
+  const rows = TRACKS.map((track) => {
+    const row = tracks.find((item) => item.track === track) ?? { track, hours: 0, builders: 0 };
+    const ore = Math.round(row.hours * ORE_PER_HOUR);
+    return { track, builders: row.builders, hours: row.hours, ore, cents: oreCents(ore) };
   });
+  const busiest = Math.max(0, ...rows.map((row) => row.ore));
+  return rows.map((row) => ({ ...row, share: busiest === 0 ? 0 : Math.round((row.ore / busiest) * 100) }));
 }
 
 // ---- What is not decided ----

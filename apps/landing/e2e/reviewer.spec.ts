@@ -259,13 +259,16 @@ test("a ban proposed on a builder page waits on Bans > Proposed with Withdraw an
 
 test.describe("shop and fulfilment", () => {
   test("the shop prices items in Ore and has no regions", async ({ page }) => {
+    // The browser database is seeded, so both pages show the real catalogue: stock and visibility on Shop, the price on Item details.
     await page.goto("/shop");
     await expect(page.getByRole("heading", { name: "Shop", exact: true })).toBeVisible();
     await expect(page.getByText(/\d+ Ore/).first()).toBeVisible();
-    // The add form folds into a disclosure above the list, so open it to read its price field.
-    await page.getByText("Add an item", { exact: true }).click();
-    await expect(page.getByText(/Base price \(Ore\)/).first()).toBeVisible();
+    await expect(page.getByRole("columnheader", { name: "Units left" })).toBeVisible();
     await expect(page.locator("main")).not.toContainText(/region/i);
+    // The shop-wide sale is set here: a whole percent and an optional end in UTC. Nothing is saved, so the shop's prices stay as seeded.
+    await expect(page.getByRole("heading", { name: "Shop-wide sale" })).toBeVisible();
+    await expect(page.getByLabel("Percent off")).toHaveAttribute("max", "40");
+    await expect(page.getByLabel("Ends (UTC), optional")).toHaveAttribute("type", "datetime-local");
     await page.goto("/shop-detail");
     await expect(page.getByText(/Base price \(Ore\)/).first()).toBeVisible();
     await expect(page.locator("main")).not.toContainText(/region/i);

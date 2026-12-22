@@ -473,7 +473,7 @@ export function JournalWriter({ data, uploadsOn }: Readonly<{ data: WriterData; 
 
               {hardware ? (
                 <div className="pf-jw-section">
-                  <Field id={ids.lapse} label="Lapse recording (optional per entry)" hint="Paste the recording for this entry. At least one valid recording is required across the Hardware project; only reviewers see it." error={err("lapseUrl")}>
+                  <Field id={ids.lapse} label="Lapse recording (optional per entry)" hint="Paste the recording for this entry. The project needs at least one recording, from a connected Hackatime project or a link here. Only reviewers see it." error={err("lapseUrl")}>
                     <Input
                       name="lapseUrl"
                       type="url"

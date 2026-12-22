@@ -10,12 +10,14 @@
 //   journalTextLength(body), journalTextNeeded(hours), DESCRIPTION_MIN
 //
 // Order: status, description, track, source, demo (optional), journal text (only when an entry is too short), update minimum (updates only), images (a blocker when uploads are on, else waiting), README,
-// eligibility, attestation, change note. Hardware needs one valid Lapse URL; Hackatime and the bill of materials still wait.
+// eligibility, attestation, change note. Hardware needs one Lapse recording (pasted or from a linked
+// Hackatime project) and the build files; a check waits when its source is unavailable. Software still waits for Hackatime.
 import { formatHours, journalTextLength, journalTextNeeded } from "./journal";
 import { photosNeeded } from "./journal-writer";
 import { checkLinkUrl } from "./profile";
 import { TRACKS } from "./progress";
 import { checkReadme, MIN_README_WORDS, type ReadmeGate } from "./readme";
+import { checkBuildMedia, checkHardwareFiles } from "./hardware-file-checks";
 import { checkChangeNote, UPDATE_MIN_HOURS, updateMinimumMet } from "./review-rules";
 import { canonicalStatus, isLocked } from "./ship";
 import { LAPSE_HOSTS, validateLapseUrl } from "./lapse";
@@ -59,6 +61,12 @@ export type ShipContext = {
   priorApprovedMinutes?: number;
   // True when the LOADOUT_UPLOADS flag is on. Off or undefined: the image check only waits and never blocks.
   uploadsOn?: boolean;
+  // File paths from a complete repository tree. Missing or truncated source data leaves Hardware file checks waiting.
+  repoFiles?: readonly string[] | null;
+  // Recordings reported by a connected source, when that source answered.
+  lapseRecordings?: number;
+  // Enables the finished-build media check. No project field supplies it yet.
+  finishedBuild?: boolean;
   // Internal override for deterministic gate tests; production callers use LOADOUT_LAPSE_HOSTS by leaving it unset.
   lapseHosts?: readonly string[];
 };
@@ -82,7 +90,11 @@ export const SHIP_CODES = [
   "change_note_required",
   "hackatime_waiting",
   "lapse_required",
-  "bom_waiting",
+  "bom_missing",
+  "step_missing",
+  "cad_source_missing",
+  "readme_no_image",
+  "build_media_missing",
 ] as const;
 export type ShipCode = (typeof SHIP_CODES)[number];
 
@@ -217,9 +229,48 @@ export function checkShip(project: ShipProject, journals: readonly ShipJournal[]
 
   if (project.track === "Hardware") {
     const hosts = context.lapseHosts ?? LAPSE_HOSTS;
-    const hasLapse = journals.some((entry) => entry.lapseUrl !== null && entry.lapseUrl !== undefined && validateLapseUrl(entry.lapseUrl, hosts).ok);
-    add("lapse_required", "Lapse recording", hasLapse ? "pass" : "fail", hasLapse ? "A valid Lapse recording is linked to a journal entry." : "Add at least one valid Lapse recording to a journal entry before shipping.");
-    add("bom_waiting", "Bill of materials", "waiting", "Waiting for the bill of materials. It does not block you yet.");
+    const hasJournalLapse = journals.some((entry) => entry.lapseUrl !== null && entry.lapseUrl !== undefined && validateLapseUrl(entry.lapseUrl, hosts).ok);
+    const knownLapseCount = typeof context.lapseRecordings === "number" && Number.isFinite(context.lapseRecordings) && context.lapseRecordings >= 0;
+    const hasFetchedLapse = typeof context.lapseRecordings === "number" && Number.isFinite(context.lapseRecordings) && context.lapseRecordings > 0;
+    const lapseState = hasJournalLapse || hasFetchedLapse ? "pass" : knownLapseCount ? "fail" : "waiting";
+    const lapseMessage = lapseState === "pass"
+      ? "Lapse recordings are available to reviewers."
+      : lapseState === "fail"
+        ? "No Lapse recording is available for this project."
+        : "Lapse recording availability is not known yet. This does not block you.";
+    add("lapse_required", "Lapse recording availability", lapseState, lapseMessage);
+
+    const checks = checkHardwareFiles(context.repoFiles, context.readmeText);
+    const fileMessage = (state: ShipItemState, present: string, missing: string) => state === "pass"
+      ? present
+      : state === "fail"
+        ? missing
+        : "The source files could not be checked yet. This does not block you.";
+    add("bom_missing", "Bill of materials CSV", checks.bomMissing, fileMessage(checks.bomMissing, "A .csv file is in the source repository.", "Add a .csv bill of materials to the source repository."));
+    add("step_missing", "STEP model export", checks.stepMissing, fileMessage(checks.stepMissing, "A .step or .stp file is in the source repository.", "Add a .step or .stp model export to the source repository."));
+    add("cad_source_missing", "CAD source file or Onshape link", checks.cadSourceMissing, fileMessage(checks.cadSourceMissing, "A CAD source file or Onshape link is available.", "Add a CAD source file or an Onshape link in the README."));
+    add(
+      "readme_no_image",
+      "README includes a project image",
+      checks.readmeNoImage,
+      checks.readmeNoImage === "pass"
+        ? "The README includes a project image."
+        : checks.readmeNoImage === "fail"
+          ? "Add a project image to the README. Status badges do not count."
+          : "The README could not be checked yet. This does not block you.",
+    );
+
+    const buildMedia = checkBuildMedia(context.finishedBuild, context.readmeText, journals);
+    add(
+      "build_media_missing",
+      "Finished build media",
+      buildMedia,
+      buildMedia === "pass"
+        ? "Photo or video evidence is available in the README or a journal entry."
+        : buildMedia === "fail"
+          ? "Add a photo or video of the finished build to the README or a journal entry."
+          : "This check is waiting for reliable finished-build and media status. It does not block you.",
+    );
   } else {
     add("hackatime_waiting", "Hackatime hours", "waiting", "Waiting for Hackatime. It does not block you yet.");
   }

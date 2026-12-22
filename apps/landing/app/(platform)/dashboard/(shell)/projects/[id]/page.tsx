@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { fetchGithubReadme } from "@/lib/platform/readme-source";
+import { shipSources } from "@/lib/platform/ship-sources";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActivityHeatmap } from "@/app/_components/platform/ActivityHeatmap";
@@ -90,7 +90,7 @@ export default async function ProjectPage({
     uploadsOn,
     eligibilityRefusal: await eligibilityRefusal(viewer),
     priorApprovedMinutes: project.approvedMinutes,
-    readmeText: await fetchGithubReadme(project.repoUrl),
+    ...(await shipSources(project)),
   });
   const trigger = firstTriggerBlocker(ship);
   const triggerReason = trigger?.message ?? null;

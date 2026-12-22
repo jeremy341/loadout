@@ -97,22 +97,55 @@ describe("checkShip", () => {
     expect(codes(good, [entry()], { ...ready, readmeText: Array(120).fill("word").join(" ") })).toEqual([]);
   });
 
-  it("requires one valid Lapse recording for Hardware and leaves Software unchanged", () => {
+  it("waits for unknown Lapse availability and only blocks on a known empty source", () => {
     const software = checkShip(good, [entry()], NOW, ready).items;
     expect(software.filter((i) => i.state === "waiting").map((i) => i.code)).toEqual(["images_waiting", "readme_waiting", "hackatime_waiting"]);
-    const hardware = checkShip({ ...good, track: "Hardware" }, [entry()], NOW, ready);
-    expect(hardware.blockers.map((blocker) => blocker.code)).toContain("lapse_required");
-    expect(hardware.items.filter((i) => i.state === "waiting").map((i) => i.code)).toEqual(["images_waiting", "readme_waiting", "bom_waiting"]);
-    const withLapse = checkShip({ ...good, track: "Hardware" }, [entry(2, 400, "https://clips.example.test/watch")], NOW, ready);
-    expect(withLapse.blockers.map((blocker) => blocker.code)).not.toContain("lapse_required");
-    expect(withLapse.items.find((item) => item.code === "lapse_required")?.state).toBe("pass");
+    const hardwareProject = { ...good, track: "Hardware" };
+    const unknown = checkShip(hardwareProject, [entry()], NOW, ready);
+    expect(unknown.blockers.map((blocker) => blocker.code)).not.toContain("lapse_required");
+    expect(unknown.items.find((item) => item.code === "lapse_required")?.state).toBe("waiting");
+
+    const knownEmpty = checkShip(hardwareProject, [entry(2, 400, "javascript:alert(1)")], NOW, { ...ready, lapseRecordings: 0 });
+    expect(knownEmpty.blockers.map((blocker) => blocker.code)).toContain("lapse_required");
+
+    const withJournalLapse = checkShip(hardwareProject, [entry(2, 400, "https://clips.example.test/watch")], NOW, ready);
+    expect(withJournalLapse.items.find((item) => item.code === "lapse_required")?.state).toBe("pass");
+
+    const withFetchedLapse = checkShip(hardwareProject, [entry()], NOW, { ...ready, lapseRecordings: 2 });
+    expect(withFetchedLapse.items.find((item) => item.code === "lapse_required")?.state).toBe("pass");
     expect(software.some((item) => item.code === "lapse_required")).toBe(false);
-    expect(hardware.items.find((i) => i.code === "bom_waiting")?.message).toContain("Waiting for the bill of materials");
   });
 
-  it("does not count an invalid Lapse URL for Hardware", () => {
-    const hardware = checkShip({ ...good, track: "Hardware" }, [entry(2, 400, "javascript:alert(1)")], NOW, ready);
-    expect(hardware.blockers.map((blocker) => blocker.code)).toContain("lapse_required");
+  it("waits for unreadable Hardware sources and build status", () => {
+    const result = checkShip({ ...good, track: "Hardware" }, [entry()], NOW, ready);
+    for (const code of ["bom_missing", "step_missing", "cad_source_missing", "readme_no_image", "build_media_missing"]) {
+      expect(result.items.find((item) => item.code === code)?.state).toBe("waiting");
+      expect(result.blockers.map((blocker) => blocker.code)).not.toContain(code);
+    }
+  });
+
+  it("blocks known missing Hardware build files and README images", () => {
+    const readmeText = Array(120).fill("word").join(" ");
+    const result = checkShip({ ...good, track: "Hardware" }, [entry()], NOW, { ...ready, repoFiles: [], readmeText });
+    expect(result.blockers.map((blocker) => blocker.code)).toEqual(["bom_missing", "step_missing", "cad_source_missing", "readme_no_image"]);
+  });
+
+  it("passes the Hardware file checks when the repository and README contain the required sources", () => {
+    const readmeText = Array(120).fill("word").join(" ") + "\n\n![Board](./images/board.png)";
+    const result = checkShip({ ...good, track: "Hardware" }, [entry()], NOW, {
+      ...ready,
+      repoFiles: ["bom.csv", "models/case.STEP", "cad/enclosure.FCStd"],
+      readmeText,
+    });
+    for (const code of ["bom_missing", "step_missing", "cad_source_missing", "readme_no_image"]) {
+      expect(result.items.find((item) => item.code === code)?.state).toBe("pass");
+    }
+  });
+
+  it("accepts an Onshape README link as the CAD source", () => {
+    const readmeText = Array(120).fill("word").join(" ") + "\n\nhttps://cad.onshape.com/documents/example";
+    const result = checkShip({ ...good, track: "Hardware" }, [entry()], NOW, { ...ready, repoFiles: [], readmeText });
+    expect(result.items.find((item) => item.code === "cad_source_missing")?.state).toBe("pass");
   });
 
   it("refuses a locked project first", () => {

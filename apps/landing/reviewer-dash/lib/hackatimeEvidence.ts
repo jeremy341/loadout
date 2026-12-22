@@ -1,4 +1,5 @@
 import { addDays, MEDIAN_DAYS, normaliseDays, type DayFlag } from "@/lib/platform/hackatime/rules";
+import type { LapseTimelapse } from "@/lib/platform/hackatime/lapses";
 import { reviewerSamplesOn } from "./reviewerSamples";
 
 export type HackatimeLinkRow = {
@@ -143,12 +144,22 @@ export function buildHackatimeReport(input: HackatimeReportInput): HackatimeRepo
   };
 }
 
-export type LapseEvidence = {
-  id: string;
-  title: string | null;
-  createdAt: string;
-  url: string;
-};
+export type LapseEvidence =
+  | {
+      id: string;
+      source: "hackatime";
+      name: string;
+      duration: number;
+      playbackUrl: string | null;
+      thumbnailUrl: string | null;
+    }
+  | {
+      id: string;
+      source: "journal";
+      title: string | null;
+      createdAt: string;
+      url: string;
+    };
 
 export type LapseEvidenceRow = {
   id: string;
@@ -157,11 +168,17 @@ export type LapseEvidenceRow = {
   lapseUrl: string | null;
 };
 
-export function buildLapseEvidence(rows: LapseEvidenceRow[]): LapseEvidence[] {
-  return rows
+export function buildLapseEvidence(rows: LapseEvidenceRow[], recordings: LapseTimelapse[] = []): LapseEvidence[] {
+  const automatic: LapseEvidence[] = recordings.map((recording, index) => ({
+    ...recording,
+    id: `hackatime-${recording.id}-${index}`,
+    source: "hackatime",
+  }));
+  const journal: LapseEvidence[] = rows
     .flatMap((row) => {
       const url = row.lapseUrl?.trim();
-      return url ? [{ id: row.id, title: row.title?.trim() || null, createdAt: row.createdAt.toISOString(), url }] : [];
+      return url ? [{ id: `journal-${row.id}`, source: "journal" as const, title: row.title?.trim() || null, createdAt: row.createdAt.toISOString(), url }] : [];
     })
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  return [...automatic, ...journal];
 }

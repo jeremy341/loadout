@@ -12,10 +12,10 @@ import { trackProgressForPerson } from "./progress-data";
 import { approvedHoursByTrack } from "./progress";
 import { phaseOf, STATUS, parseStatus } from "./project-status";
 import { projectTabHref } from "./project-tabs";
-import { fetchGithubReadme } from "./readme-source";
 import { lockFor, priceFor } from "./shop";
 import { shopItemFromDb } from "./shop-data";
 import { checkShip, firstTriggerBlocker, type ShipBlocker } from "./ship-gate";
+import { shipSources } from "./ship-sources";
 import { uploadsEnabled } from "./uploads";
 import { listSaved } from "./wishlist-data";
 
@@ -59,12 +59,12 @@ export async function homeNextStep(viewer: { id: string; email: string }): Promi
   // The ship checks read the journal and the README, so they only run while the builder can still act on their answer.
   let blocker: ShipBlocker | null = null;
   if (journalOpen(project.status) && parseStatus(project.status) !== "needs-changes") {
-    const [entries, refusal, readmeText] = await Promise.all([listJournal(project.id), eligibilityRefusal(viewer), fetchGithubReadme(project.repoUrl)]);
+    const [entries, refusal, sources] = await Promise.all([listJournal(project.id), eligibilityRefusal(viewer), shipSources(project)]);
     const ship = checkShip(project, await shipJournals(entries), new Date(), {
       uploadsOn: uploadsEnabled(),
       eligibilityRefusal: refusal,
       priorApprovedMinutes: project.approvedMinutes,
-      readmeText,
+      ...sources,
     });
     blocker = firstTriggerBlocker(ship);
   }

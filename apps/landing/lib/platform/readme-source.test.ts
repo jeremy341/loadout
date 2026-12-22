@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { fetchGithubReadme, parseGithubRepo } from "./readme-source";
+import { fetchGithubReadme, fetchGithubRepoFiles, parseGithubRepo } from "./readme-source";
 
 describe("parseGithubRepo (Pixl: only GitHub addresses are read)", () => {
   it("reads owner and repo from a GitHub address, with or without .git", () => {
@@ -12,6 +12,38 @@ describe("parseGithubRepo (Pixl: only GitHub addresses are read)", () => {
     expect(parseGithubRepo("https://github.com/acme")).toBeNull();
     expect(parseGithubRepo("https://github.com/ac me/widget")).toBeNull();
     expect(parseGithubRepo(null)).toBeNull();
+  });
+});
+
+describe("fetchGithubRepoFiles", () => {
+  it("returns only repository file paths from a complete GitHub tree without sending credentials", async () => {
+    const requests: { url: string; init?: RequestInit }[] = [];
+    const fake = (async (url: string, init?: RequestInit) => {
+      requests.push({ url, init });
+      return Response.json({ truncated: false, tree: [
+        { path: "README.md", type: "blob" },
+        { path: "models", type: "tree" },
+        { path: "models/case.step", type: "blob" },
+      ] });
+    }) as unknown as typeof fetch;
+    expect(await fetchGithubRepoFiles("https://github.com/acme/widget", fake)).toEqual(["README.md", "models/case.step"]);
+    expect(requests[0]?.url).toBe("https://api.github.com/repos/acme/widget/git/trees/HEAD?recursive=1");
+    expect(new Headers(requests[0]?.init?.headers).has("authorization")).toBe(false);
+    expect(requests[0]?.init?.redirect).toBe("error");
+    expect(requests[0]?.init?.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it("returns unavailable for untrusted hosts, failed reads, malformed trees and truncated results", async () => {
+    let called = false;
+    const unused = (async () => { called = true; return Response.json({ tree: [] }); }) as unknown as typeof fetch;
+    expect(await fetchGithubRepoFiles("https://gitlab.com/acme/widget", unused)).toBeNull();
+    expect(called).toBe(false);
+    const denied = (async () => new Response("", { status: 404 })) as unknown as typeof fetch;
+    expect(await fetchGithubRepoFiles("https://github.com/acme/widget", denied)).toBeNull();
+    const truncated = (async () => Response.json({ truncated: true, tree: [] })) as unknown as typeof fetch;
+    expect(await fetchGithubRepoFiles("https://github.com/acme/widget", truncated)).toBeNull();
+    const malformed = (async () => new Response("not json", { status: 200 })) as unknown as typeof fetch;
+    expect(await fetchGithubRepoFiles("https://github.com/acme/widget", malformed)).toBeNull();
   });
 });
 

@@ -4,6 +4,7 @@ import { REVIEW_SHIPS, type ReviewShip } from "@/lib/platform/review";
 import { buildHackatimeReport, buildLapseEvidence, emptyHackatimeReport, sampleHackatimeReport, type HackatimeLinkRow, type HackatimePersonReport, type HackatimeProjectRow, type HackatimeHoursRow, type HackatimeReport, type LapseEvidence } from "./hackatimeEvidence";
 import { isRealReviewId, reviewerSamplesOn } from "./reviewerSamples";
 import { slackIdFor } from "./sample/index";
+import { fetchLapseRecordingsForProject } from "@/lib/platform/lapse-server";
 
 export type { HackatimePersonReport, HackatimeReport, LapseEvidence } from "./hackatimeEvidence";
 
@@ -164,10 +165,13 @@ export async function fetchLapsesForProject(projectSeq: number): Promise<LapseEv
   if (!isRealReviewId(projectSeq)) return [];
   const project = await db().project.findUnique({ where: { seq: projectSeq }, select: { id: true } });
   if (!project) return [];
-  const rows = await db().journalEntry.findMany({
-    where: { projectId: project.id, lapseUrl: { not: null } },
-    select: { id: true, title: true, createdAt: true, lapseUrl: true },
-    orderBy: { createdAt: "asc" },
-  });
-  return buildLapseEvidence(rows);
+  const [rows, lookup] = await Promise.all([
+    db().journalEntry.findMany({
+      where: { projectId: project.id, lapseUrl: { not: null } },
+      select: { id: true, title: true, createdAt: true, lapseUrl: true },
+      orderBy: { createdAt: "asc" },
+    }),
+    fetchLapseRecordingsForProject({ id: project.id }),
+  ]);
+  return buildLapseEvidence(rows, lookup.recordings);
 }

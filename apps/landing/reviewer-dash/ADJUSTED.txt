@@ -279,6 +279,8 @@ reviewer-dash/components/charts/reference-area-config.ts
 reviewer-dash/lib/mcp/README.md
 reviewer-dash/lib/mcp/auth.ts
 reviewer-dash/lib/mcp/auth.test.ts
+reviewer-dash/lib/mcp/clients.ts
+reviewer-dash/lib/mcp/clients.test.ts
 reviewer-dash/lib/mcp/confirm.ts
 reviewer-dash/lib/mcp/confirm.test.ts
 reviewer-dash/lib/mcp/e2e.test.ts

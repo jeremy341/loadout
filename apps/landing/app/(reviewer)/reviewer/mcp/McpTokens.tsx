@@ -1,10 +1,13 @@
 "use client";
 
-// Ported from Pixl's app/mcp/McpTokens.tsx. LOADOUT changes: the import path, the server name in the Claude Code command, and the
-// words about what a token can do (it reads what the role can open; owners can also propose and lift bans after a confirm step).
+// Ported from Pixl's app/mcp/McpTokens.tsx. LOADOUT changes: the import path, a "Connect an app" card with setup text for
+// several MCP clients where Pixl shows one Claude Code command (reviewer-dash/lib/mcp/clients.ts), and the words about what a token can do
+// (it reads what the role can open; owners can also propose and lift bans after a confirm step).
 
 import { useState, useTransition } from "react";
 import { createMcpToken, revokeMcpToken } from "./actions";
+import Tabs from "@/reviewer-dash/app/_ui/Tabs";
+import { TOKEN_PLACEHOLDER, mcpClientSetups } from "@/reviewer-dash/lib/mcp/clients";
 import { Badge, Button, Card, CardHeader, Field, Input, Muted } from "@/reviewer-dash/app/_ui/ui";
 
 export interface TokenView {
@@ -76,10 +79,6 @@ export function McpTokens({
     });
   const revoke = (id: number) => start(async () => void (await revokeMcpToken(id)));
 
-  const command = fresh
-    ? `claude mcp add --transport http loadout ${endpoint} --header "Authorization: Bearer ${fresh}"`
-    : "";
-
   return (
     <>
       <Card>
@@ -106,8 +105,7 @@ export function McpTokens({
             <div className="flex flex-col gap-2" role="status">
               <strong>Copy it now. It will not be shown again.</strong>
               <code className="hc-mono break-all">{fresh}</code>
-              <Muted>Add it to Claude Code:</Muted>
-              <code className="hc-mono break-all">{command}</code>
+              <Muted>The setup steps below already include it.</Muted>
               <div>
                 <Button variant="outline" size="sm" onClick={() => setFresh(null)}>
                   I have copied it
@@ -115,6 +113,30 @@ export function McpTokens({
               </div>
             </div>
           )}
+        </div>
+      </Card>
+
+      <Card>
+        <CardHeader title="Connect an app" />
+        <div className="flex flex-col gap-4">
+          <Muted>
+            {fresh
+              ? "Pick your app. The text includes your new token, so keep it to yourself."
+              : `Pick your app. Create a token first, then put it where the text says ${TOKEN_PLACEHOLDER}.`}
+          </Muted>
+          <Tabs
+            tabs={mcpClientSetups(endpoint, fresh).map((client) => ({
+              key: client.key,
+              label: client.label,
+              content: (
+                <div className="flex flex-col gap-2 pt-3">
+                  <span>{client.how}</span>
+                  <pre className="hc-mono whitespace-pre-wrap break-all">{client.text}</pre>
+                  {client.note && <Muted>{client.note}</Muted>}
+                </div>
+              ),
+            }))}
+          />
         </div>
       </Card>
 

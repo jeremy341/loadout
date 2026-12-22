@@ -30,7 +30,7 @@ email, birthday and address, send them to a model provider, bypass the role rule
   and the result. Search text and tokens are never recorded.
 - **Erasure**: an erasure request revokes the person's tokens, and completion deletes them (`docs/development/erasure-inventory.md`).
 
-OAuth is deliberately not used, as in Pixl. Claude Code, Desktop and other desktop clients send a configured bearer header, which is
+OAuth is deliberately not used, as in Pixl. Claude Code, Codex, OpenCode and other desktop clients send a configured bearer header, which is
 simpler and easier to revoke than an OAuth flow.
 
 ## Changes over MCP
@@ -86,7 +86,12 @@ uses for them), `pixels_adjust`, the direct `ban_player`, events and notificatio
 
 ## Using it
 
-Make a token on `/mcp` of the reviewer site, then:
+Make a token on `/mcp` of the reviewer site. The page's "Connect an app" card has the setup text for Claude Code, Codex, T3 Code,
+OpenCode, Gemini CLI and Cursor, and the plain values for any other client (`clients.ts`). The endpoint does not look at which client
+calls: it needs Streamable HTTP and an `Authorization: Bearer` header. Clients that only do OAuth, and clients in a web page (they send an
+`Origin` header), cannot connect.
+
+For example, in Claude Code:
 
 ```bash
 export LOADOUT_MCP_TOKEN="ldm_..."

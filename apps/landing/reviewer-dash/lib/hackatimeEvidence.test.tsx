@@ -136,7 +136,28 @@ test("renders stored Lapse URLs as plain external links without embedding", () =
   expect(html).toContain('href="https://lapse.example/watch/first"');
   expect(html).toContain('target="_blank"');
   expect(html).toContain('rel="noopener noreferrer"');
-  expect(html).not.toContain("<video");
+  expect(html).not.toContain("<iframe");
+});
+
+test("renders automatic Hackatime Lapse recordings with playback and thumbnail", () => {
+  expect(lapseModule).not.toBeNull();
+  if (!lapseModule || !evidenceModule) return;
+  const lapses = evidenceModule.buildLapseEvidence([], [
+    {
+      id: "auto-1",
+      name: "Board bring-up",
+      duration: 94,
+      playbackUrl: "https://media.example.test/board.mp4",
+      thumbnailUrl: "https://media.example.test/board.jpg",
+    },
+  ]);
+  const html = renderToStaticMarkup(createElement(lapseModule.LapsePanel, { lapses }));
+  expect(html).toContain("Hackatime recording");
+  expect(html).toContain("Board bring-up");
+  expect(html).toContain("94 seconds");
+  expect(html).toContain('src="https://media.example.test/board.mp4"');
+  expect(html).toContain('poster="https://media.example.test/board.jpg"');
+  expect(html).toContain("preload=\"none\"");
   expect(html).not.toContain("<iframe");
 });
 
@@ -147,7 +168,7 @@ test("shows a plain empty state for projects with no Lapse links", () => {
     { id: "journal-1", title: null, createdAt: new Date("2026-12-01T10:00:00.000Z"), lapseUrl: null },
   ]);
   const html = renderToStaticMarkup(createElement(lapseModule.LapsePanel, { lapses }));
-  expect(html).toContain("No Lapse links");
+  expect(html).toContain("No Lapse recordings");
   expect(html).not.toContain("<video");
   expect(html).not.toContain("<iframe");
 });

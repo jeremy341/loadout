@@ -341,7 +341,7 @@ export function ReviewDetailTabs({
           </div>
         ))}
         <section className="border-t border-[var(--border)]">
-          <h3 className="hc-eyebrow px-4 pt-4">Lapse evidence</h3>
+          <h3 className="hc-eyebrow px-4 pt-4">Lapses to watch</h3>
           <LapsePanel lapses={lapses} />
         </section>
       </div>

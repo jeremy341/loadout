@@ -124,9 +124,9 @@ export const GUIDELINE_PAGES: GuidelinePage[] = [
     body: (
       <div className="space-y-3 text-sm leading-relaxed">
         <ul className="list-disc space-y-1 pl-5">
-          <li>Software time comes from Hackatime. Hardware time comes from Lapse.</li>
+          <li>Tracked coding time comes from Hackatime. Recordings from linked Hackatime projects appear in the Lapse panel; a journal link is only a fallback.</li>
           <li>Lapse recordings are visible only to reviewers. Do not copy them anywhere else.</li>
-          <li>Hardware ships need design files and a bill of materials with quantities and sources. Check the recordings against the parts list.</li>
+          <li>Hardware ships need design files and a bill of materials with quantities and sources. Check available recordings against the parts list.</li>
           <li>The project page and journals are public. Never publish keys, credentials, private addresses or other personal information.</li>
           <li>
             AI use is declared. Look at commits, journals and code history, and do not rely on AI detectors. Commits signed by an AI tool
@@ -159,8 +159,8 @@ export const GUIDELINE_PAGES: GuidelinePage[] = [
     body: (
       <div className="space-y-3 text-sm leading-relaxed">
         <p>
-          <strong>Hardware.</strong> Review Lapse recordings in place of Hackatime and read them against the bill of materials. The parts
-          list needs quantities and sources, and the design files must be in the public source. There is no per-project funding to check:
+          <strong>Hardware.</strong> Review Lapse recordings alongside Hackatime time and read them against the bill of materials. Recordings
+          from linked projects appear automatically; a journal link is a fallback. The parts list needs quantities and sources, and the design files must be in the public source. There is no per-project funding to check:
           LOADOUT does not fund individual builds.
         </p>
         <p>
@@ -265,7 +265,7 @@ export const GUIDELINE_PAGES: GuidelinePage[] = [
           </li>
           <li>
             <Key>
-              <strong>Hardware needs Lapse recordings and a bill of materials.</strong> Software needs Hackatime time and journals.
+              <strong>Hardware review uses Lapse recordings and a bill of materials.</strong> Linked Hackatime projects provide recordings automatically, and journal links are a fallback. Software review uses Hackatime time and journals.
             </Key>
           </li>
           <li>

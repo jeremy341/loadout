@@ -80,7 +80,7 @@ export function checkJournalText(body: string, hours: number): Checked<string> {
 // Advice shown under the hours field. A long Hardware entry reminds the builder of the project-level recording rule.
 export function lapseAdvice(hours: number, track: string): string | null {
   if (track !== "Hardware" || !Number.isFinite(hours) || hours <= LAPSE_ADVICE_OVER) return null;
-  return "A Hardware project needs at least one Lapse recording before shipping. Link it to any one journal entry.";
+  return "A Hardware project needs at least one Lapse recording before shipping. Recordings from connected Hackatime projects count, or link one to any one journal entry.";
 }
 
 export function formatHours(hours: number): string {

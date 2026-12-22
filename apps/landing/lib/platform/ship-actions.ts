@@ -20,7 +20,7 @@ import { admissionRefusal, eligibilityRefusal } from "./eligibility-gate";
 import { toShipJournal } from "./media-data";
 import { lockProjectJournal } from "./journal-lock";
 import { uploadsEnabled } from "./uploads";
-import { fetchGithubReadme } from "./readme-source";
+import { shipSources } from "./ship-sources";
 import { checkShip, needsChangeNote, type ShipBlocker } from "./ship-gate";
 import { checkProjectRecordInput } from "./project-record";
 import { builderMove, canonicalStatus } from "./ship";
@@ -99,7 +99,7 @@ export async function submitShip(_prev: FormState, formData: FormData): Promise<
   const now = new Date();
   const changeNote = text(formData.get("changeNote"));
   // The README and the account checks wait on other services, so they run before the journal lock is taken.
-  const readmeText = await fetchGithubReadme(project.repoUrl);
+  const sources = await shipSources(project);
   const eligibility = await eligibilityRefusal(viewer);
   const uploadsOn = uploadsEnabled();
   const attested = text(formData.get("attested")) === "on";
@@ -119,7 +119,7 @@ export async function submitShip(_prev: FormState, formData: FormData): Promise<
     const check = checkShip(current, entries.map((entry) => toShipJournal(entry, photos.get(entry.id) ?? 0)), now, {
       uploadsOn,
       eligibilityRefusal: eligibility,
-      readmeText,
+      ...sources,
       attested,
       changeNote,
       priorApprovedMinutes: current.approvedMinutes,

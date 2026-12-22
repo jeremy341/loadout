@@ -9,7 +9,7 @@ import { listJournal } from "@/lib/platform/journal-data";
 import { shipJournals } from "@/lib/platform/media-data";
 import { normalizeStatus } from "@/lib/platform/profile";
 import { NOT_SUBMITTABLE_STATUSES } from "@/lib/platform/project-status";
-import { fetchGithubReadme } from "@/lib/platform/readme-source";
+import { shipSources } from "@/lib/platform/ship-sources";
 import { requireViewer } from "@/lib/platform/session";
 import { checkShip, firstTriggerBlocker, needsChangeNote } from "@/lib/platform/ship-gate";
 import { AI_USE_CATEGORIES, type AiUseCategory } from "@/lib/platform/project-record";
@@ -32,7 +32,7 @@ export default async function ShipPage({ params }: { params: Promise<{ id: strin
     uploadsOn: uploadsEnabled(),
     eligibilityRefusal: await eligibilityRefusal(viewer),
     priorApprovedMinutes: project.approvedMinutes,
-    readmeText: await fetchGithubReadme(project.repoUrl),
+    ...(await shipSources(project)),
   });
   const knownAiUses = new Set<string>(AI_USE_CATEGORIES);
   const aiUseCategories = project.aiUseCategories.filter((value): value is AiUseCategory => knownAiUses.has(value));

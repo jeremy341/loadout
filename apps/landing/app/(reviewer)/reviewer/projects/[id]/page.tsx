@@ -416,7 +416,7 @@ export default async function ProjectPage({
           </Card>
 
           <Card padding="flush">
-            <CardHeader title="Lapse evidence" icon="external" />
+            <CardHeader title="Lapses to watch" icon="external" />
             <LapsePanel lapses={lapses} />
           </Card>
 

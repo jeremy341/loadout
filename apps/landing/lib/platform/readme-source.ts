@@ -37,6 +37,62 @@ export function parseGithubRepo(url: string | null | undefined): GithubRepo | nu
 const README_CACHE_MS = 10 * 60 * 1000;
 const README_CACHE_MAX = 500;
 const readmeCache = new Map<string, { text: string; expires: number }>();
+const repoFilesCache = new Map<string, { files: string[]; expires: number }>();
+
+// A complete repository tree is needed before a missing hardware file can block. Truncated or unreadable trees wait instead.
+// This unauthenticated request uses the same GitHub-only allowlist and five-second timeout as the README fetch.
+export async function fetchGithubRepoFiles(
+  repoUrl: string | null | undefined,
+  fetchImpl: typeof fetch = fetch,
+): Promise<string[] | null> {
+  const repo = parseGithubRepo(repoUrl);
+  if (!repo) return null;
+
+  const cacheable = fetchImpl === fetch;
+  const key = `${repo.owner}/${repo.repo}`.toLowerCase();
+  if (cacheable) {
+    const hit = repoFilesCache.get(key);
+    if (hit && hit.expires > Date.now()) return [...hit.files];
+  }
+
+  const files = await readRepoFiles(repo, fetchImpl);
+  if (cacheable && files !== null) {
+    if (repoFilesCache.size >= README_CACHE_MAX) {
+      const oldest = repoFilesCache.keys().next().value;
+      if (oldest !== undefined) repoFilesCache.delete(oldest);
+    }
+    repoFilesCache.set(key, { files, expires: Date.now() + README_CACHE_MS });
+  }
+  return files === null ? null : [...files];
+}
+
+async function readRepoFiles(repo: GithubRepo, fetchImpl: typeof fetch): Promise<string[] | null> {
+  try {
+    const response = await fetchImpl(`https://api.github.com/repos/${repo.owner}/${repo.repo}/git/trees/HEAD?recursive=1`, {
+      headers: {
+        Accept: "application/vnd.github+json",
+        "User-Agent": "loadout-repo-file-check",
+      },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+      redirect: "error",
+    });
+    if (!response.ok) return null;
+    const data = await response.json() as { tree?: unknown; truncated?: unknown };
+    if (data.truncated !== false || !Array.isArray(data.tree)) return null;
+
+    const files: string[] = [];
+    for (const entry of data.tree) {
+      if (typeof entry !== "object" || entry === null) return null;
+      const path = (entry as { path?: unknown }).path;
+      const type = (entry as { type?: unknown }).type;
+      if (typeof path !== "string" || typeof type !== "string") return null;
+      if (type === "blob") files.push(path);
+    }
+    return files;
+  } catch {
+    return null;
+  }
+}
 
 // Forget the README read for one repository, so the review desk's "Re-run the evidence" reads it again.
 export function forgetGithubReadme(url: string | null | undefined): void {

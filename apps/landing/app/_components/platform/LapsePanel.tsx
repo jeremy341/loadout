@@ -52,10 +52,9 @@ function LapseEntryForm({ projectId, entry }: Readonly<{ projectId: string; entr
         <input type="hidden" name="entryId" value={entry.id} />
         <Field
           id={fieldId}
-          label="Lapse recording URL"
-          hint="Only reviewers can see this recording. Hardware needs at least one valid recording before shipping."
+          label="Lapse recording link (optional)"
+          hint="Recordings from your Hackatime projects reach reviewers automatically once Hackatime is connected. Paste a link here only if a recording is not showing up."
           error={fieldError}
-          required
         >
           <Input
             name="lapseUrl"
@@ -63,7 +62,6 @@ function LapseEntryForm({ projectId, entry }: Readonly<{ projectId: string; entr
             inputMode="url"
             autoComplete="url"
             maxLength={MAX_LAPSE_URL_LENGTH}
-            required
             value={value}
             onChange={(event) => setValue(event.target.value)}
             disabled={pending}
@@ -109,7 +107,7 @@ export function LapsePanel() {
 
   return (
     <div className="flex flex-col gap-4">
-      <Callout tone="info">At least one valid Lapse recording is required before a Hardware project can ship. Recordings are visible only to reviewers.</Callout>
+      <Callout tone="info">Lapse links are an optional fallback. Recordings from linked Hackatime projects reach reviewers automatically. Only reviewers can see pasted links.</Callout>
       {panel.status === "loading" ? <p role="status">Loading Lapse recording links…</p> : null}
       {panel.status === "error" ? (
         <div className="flex flex-col items-start gap-2">
@@ -119,7 +117,7 @@ export function LapsePanel() {
       ) : null}
       {panel.status === "ready" && panel.entries.length === 0 ? (
         <div className="flex flex-col items-start gap-2">
-          <p>{panel.open ? "Add a journal entry before attaching its Lapse recording." : "This project is locked and has no journal entries to attach a Lapse recording to."}</p>
+          <p>{panel.open ? "You can write a journal entry if you need to paste a missing recording link." : "This project is locked and has no journal entries."}</p>
           {panel.open ? <Button href={`/dashboard/projects/${projectId}/journal/new`}>Write a journal entry</Button> : null}
         </div>
       ) : null}
@@ -129,7 +127,7 @@ export function LapsePanel() {
           <ul className="flex flex-col gap-4">
             {panel.entries.map((entry) => <LapseEntryForm key={entry.id} projectId={projectId} entry={entry} />)}
           </ul>
-          {panel.open ? <Button variant="secondary" href={`/dashboard/projects/${projectId}/journal/new`}>Write a journal entry for another recording</Button> : null}
+          {panel.open ? <Button variant="secondary" href={`/dashboard/projects/${projectId}/journal/new`}>Write a journal entry</Button> : null}
         </>
       ) : null}
     </div>

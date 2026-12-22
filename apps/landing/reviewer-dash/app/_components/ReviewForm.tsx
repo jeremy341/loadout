@@ -1164,7 +1164,7 @@ export function ReviewForm({
               <>
                 A detailed explanation of what the project is, to show you actually checked it. Use specific technical
                 terms (&quot;OAuth app&quot;, not generic words). If you can&apos;t find any, describe in detail what
-                it looks like and does. For hardware, name the parts and what the Lapse recordings show.
+                it looks like and does. For hardware, name the parts and what the automatic or pasted Lapse recordings show.
               </>
             }
           >
@@ -1254,7 +1254,7 @@ export function ReviewForm({
           <TrackAndCredit hours={hours} track={track} />
           {kind === "hardware" && (
             <Callout tone="info" icon="view">
-              Hardware ship: check the Lapse recordings against the bill of materials. The parts need quantities and sources, and the
+              Hardware ship: check available Lapse recordings against the bill of materials. Recordings can come from linked Hackatime projects or a journal fallback. The parts need quantities and sources, and the
               design files must be in the public source.
             </Callout>
           )}

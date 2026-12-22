@@ -35,7 +35,7 @@ LOADOUT checks these before you can submit, and tells you what to fix:
 | Update note | For an update, or a resubmit after changes, a note of at least 100 characters about what changed. |
 | Hardware | At least one Lapse recording linked to a journal entry. |
 
-Hackatime hours and the Hardware bill of materials show as waiting for now. They don't block you yet.
+Hackatime hours show as waiting for now. They don't block you yet. Hardware ships are also checked for a `.csv` bill of materials, a `.step` or `.stp` export, a CAD source file or an Onshape link, a README image and at least one Lapse recording. A check that can't read its source doesn't block you.
 
 ## Examples {#examples}
 

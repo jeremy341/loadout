@@ -3,9 +3,10 @@ import { COMMUNITY_TABS } from "./community";
 import { ACCOUNT_MENU, currentLink, currentTab, EXPLORE_TABS, isBarePath, isLinkCurrent, LEDGER_HREF, legacyTarget, NOTIFICATIONS_HREF, reviewQueueHref, SIDEBAR_LINKS } from "./nav";
 
 describe("participant sidebar", () => {
-  test("has nine plain links and no groups", () => {
-    expect(SIDEBAR_LINKS.map((link) => link.label)).toEqual(["Projects", "Review Queue", "Explore", "Community", "Shop", "Expeditions", "Orders", "Custom Orders", "Docs"]);
+  test("has ten plain links, Home first, and no groups", () => {
+    expect(SIDEBAR_LINKS.map((link) => link.label)).toEqual(["Home", "Projects", "Review Queue", "Explore", "Community", "Shop", "Expeditions", "Orders", "Custom Orders", "Docs"]);
     expect(SIDEBAR_LINKS.map((link) => link.href)).toEqual([
+      "/dashboard",
       "/dashboard/projects",
       "/review-queue",
       "/dashboard/explore",
@@ -74,8 +75,9 @@ describe("section tabs", () => {
 
 describe("current link", () => {
   const cases: [string, string | null][] = [
-    ["/dashboard", null],
-    ["/dashboard/", null],
+    ["/dashboard", "Home"],
+    ["/dashboard/", "Home"],
+    ["/dashboardx", null],
     ["/review-queue", "Review Queue"],
     ["/dashboard/projects/new", "Projects"],
     ["/dashboard/projects", "Projects"],
@@ -118,7 +120,7 @@ describe("current link", () => {
   });
 
   test("exactly one link is current on a page that has one", () => {
-    for (const path of ["/dashboard/projects", "/dashboard/projects/abc", "/dashboard/shop/expeditions/x", "/dashboard/shop/y", "/dashboard/orders", "/dashboard/ideas"]) {
+    for (const path of ["/dashboard", "/dashboard/projects", "/dashboard/projects/abc", "/dashboard/shop/expeditions/x", "/dashboard/shop/y", "/dashboard/orders", "/dashboard/ideas"]) {
       expect(SIDEBAR_LINKS.filter((link) => isLinkCurrent(path, link.href))).toHaveLength(1);
     }
   });
@@ -141,6 +143,7 @@ describe("every fixed destination is reachable within two interactions", () => {
   note("/dashboard/projects/new", 2); // the New project button on Projects
 
   const destinations = [
+    "/dashboard",
     "/dashboard/projects",
     "/dashboard/projects/new",
     "/dashboard/explore",
@@ -172,9 +175,9 @@ describe("every fixed destination is reachable within two interactions", () => {
 });
 
 describe("old addresses", () => {
-  test("the Overview page is gone: /dashboard goes to Projects", () => {
-    expect(legacyTarget("/dashboard")).toBe("/dashboard/projects");
-    expect(legacyTarget("/dashboard/")).toBe("/dashboard/projects");
+  test("/dashboard is the home page again, not an old address", () => {
+    expect(legacyTarget("/dashboard")).toBeNull();
+    expect(legacyTarget("/dashboard/")).toBeNull();
   });
 
   test("Expeditions goes under Shop and a mission keeps its id", () => {

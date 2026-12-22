@@ -51,4 +51,28 @@ html:not([data-display-theme="light"]) .pf .pf-cover-sticker {
 }
 
 html[data-hide-markings="true"] .pf .pf-cover-art::after { display: none; }
-@media (forced-colors: active) { .pf .pf-cover-art { display: none; } }
+
+/* ---- A project's own cover (ProjectCover): the letter leads in the track colour, the track drawing signs it, and the cells
+   along the foot fill as the project moves from draft to approved. Explore draws CoverArt on its own and keeps the look above. */
+.pf .pf-project-cover .pf-cover-art { background-color: color-mix(in srgb, var(--tk, var(--pf-mut)) 18%, var(--pf-paper)); }
+.pf .pf-project-cover .pf-cover-art::after { content: none; }
+.pf .pf-project-cover .pf-cover-mark { top: calc(50% - 8px); bottom: auto; left: var(--pf-space-4); translate: 0 -50%; font-size: min(128px, 72cqh); text-shadow: 4px 4px 0 var(--tk-deep, var(--pf-paper-sunk)); }
+.pf .pf-project-cover .pf-cover-sticker { top: calc(50% - 6px); width: 64px; }
+/* A tall cover doubles both, in whole multiples of the 32px drawing. */
+@container (min-height: 220px) {
+  .pf .pf-project-cover .pf-cover-mark { left: var(--pf-space-6); font-size: 200px; }
+  .pf .pf-project-cover .pf-cover-sticker { width: 128px; }
+}
+/* A narrow cover (the phone list) has room for the letter only. */
+@container (max-width: 120px) {
+  .pf .pf-project-cover .pf-cover-mark { left: 50%; translate: -50% -50%; font-size: 64px; }
+  .pf .pf-project-cover .pf-cover-sticker { display: none; }
+}
+
+.pf .pf-cover-stage { position: absolute; right: var(--pf-space-2); bottom: var(--pf-space-2); left: var(--pf-space-2); display: flex; gap: 3px; height: 8px; }
+.pf .pf-cover-stage > i { flex: 1; background: color-mix(in srgb, var(--pf-fg) 22%, transparent); }
+.pf .pf-cover-stage > i[data-on="true"] { background: var(--tk, var(--pf-mut)); }
+.pf .pf-cover-stage[data-tone="changes"] > i[data-on="true"] { background: var(--pf-warn); }
+.pf .pf-cover-stage[data-tone="rejected"] > i[data-on="true"] { background: var(--pf-err); }
+
+@media (forced-colors: active) { .pf .pf-cover-art, .pf .pf-cover-stage { display: none; } }

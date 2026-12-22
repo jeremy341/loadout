@@ -16,6 +16,9 @@ html body .pf.pf :is(.pf-z-title, .pf-z-heading) { font-family: var(--pf-font-di
 @media (min-width: 700px) {
   .pf .pf-z-title { font-size: min(calc(44px * var(--reading-scale, 1)), max(64px, 8vw)); }
   .pf .pf-z-title[data-long] { font-size: calc(34px * var(--reading-scale, 1)); }
+  /* In the shell the title grows with a wide window, to 56px at 1600px. */
+  .pf.pf-workbench .pf-z-title { font-size: min(calc(clamp(44px, 3.5vw, 56px) * var(--reading-scale, 1)), max(64px, 8vw)); }
+  .pf.pf-workbench .pf-z-title[data-long] { font-size: calc(clamp(34px, 2.625vw, 42px) * var(--reading-scale, 1)); }
 }
 
 /* Heading inside a sheet. */

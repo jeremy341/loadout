@@ -7,6 +7,9 @@
    dialog, so the page has the full width. */
 .pf { --pf-side-w: 248px; }
 
+/* The page column is --pf-content-max (tokens.css) with the page padding outside it. */
+.pf.pf-workbench .pf-main { max-width: calc(var(--pf-content-max) + 2 * var(--pf-space-5)); }
+
 /* The narrow reading width. Pages that used their own figure (760px, 820px) follow the shared token (--pf-narrow, platform.css). */
 html .pf :is(.pf-section, .pf-nt, .pf-invites, .pf-id) { max-width: var(--pf-narrow, 760px); }
 
@@ -108,6 +111,12 @@ html .pf :is(.pf-section, .pf-nt, .pf-invites, .pf-id) { max-width: var(--pf-nar
   .pf .pf-strip { align-self: start; pointer-events: none; }
   .pf .pf-strip-end { pointer-events: auto; }
   .pf .pf-has-side > .pf-main .ui-page-header-row { padding-right: 340px; }
+  /* In the shell the title row gives up only what the chips need: less once the window leaves a margin beside the column. */
+  .pf.pf-workbench .pf-main .ui-page-header-row {
+    --pf-chips: 260px;
+    padding-right: max(0px, calc(var(--pf-chips) - max(0px, (100vw - var(--pf-side-w) - var(--pf-content-max) - 2 * var(--pf-space-5)) / 2)));
+  }
+  html:is([data-larger-controls="true"], [data-reading-size="150"], [data-reading-size="200"]) .pf.pf-workbench .pf-main .ui-page-header-row { --pf-chips: 340px; }
 }
 html[data-larger-controls="true"] .pf :is(.pf-tabs a, .pf-bell) { min-height: 52px; }
 @media (forced-colors: active) {
@@ -142,11 +151,31 @@ html[data-larger-controls="true"] .pf :is(.pf-tabs a, .pf-bell) { min-height: 52
   scrollbar-width: thin;
 }
 .pf-workbench .pf-side-head, .pf-workbench .pf-side-foot { border: 0; }
-.pf-workbench .pf-strip { flex-wrap: wrap; border: 0; background: var(--pf-paper); }
+/* Cut paper (brief .ulpi/design/platform-paper-refresh.md). The top bar is a floating sheet, as the homepage's is, and from
+   900px the sidebar is one too, as the Docs' is. The sheet, its shadow and the edge boil on hover come from .pf-paper
+   (styles/platform/paper.css); only the room around it is set here. */
+.pf-workbench .pf-strip { flex-wrap: wrap; border: 0; background: transparent; margin: var(--pf-space-2) var(--pf-space-2) 0; top: var(--pf-space-2); }
 @media (min-width: 900px) {
-  .pf-workbench .pf-strip { background: transparent; }
-  .pf-workbench .pf-side::before { inset-inline-end: var(--pf-space-1); }
+  /* The wide bar is only as large as its chips. */
+  .pf-workbench .pf-strip { justify-self: end; align-self: start; margin: var(--pf-space-2) var(--pf-space-3) 0 0; padding: var(--pf-space-2) var(--pf-space-3); pointer-events: auto; }
+  /* The element keeps the full column; the sheet and the scrolling list sit inside it, so the list is clipped at the cut edge. */
+  .pf.pf-workbench .pf-side::before { inset: var(--pf-space-3) 2px var(--pf-space-3) var(--pf-space-3); }
+  .pf.pf-workbench .pf-side-content { margin: var(--pf-space-3) 2px var(--pf-space-3) var(--pf-space-3); padding: var(--pf-space-3) var(--pf-space-2); }
   .pf-workbench:has(.pf-koi-side) .pf-side::before { opacity: 0; }
+  /* Short windows and large reading sizes: the sheet gives up its own spacing so the core box still fits under the ten links. */
+  .pf.pf-workbench .pf-side::before { inset-block: clamp(2px, calc(100vh - 796px), var(--pf-space-3)); }
+  .pf.pf-workbench .pf-side-content { margin-block: clamp(2px, calc(100vh - 796px), var(--pf-space-3)); padding-block: clamp(0px, calc(100vh - 796px), var(--pf-space-3)); }
+  .pf.pf-workbench .pf-tabs { margin-top: clamp(0px, calc(100vh - 788px), var(--pf-space-3)); }
+  .pf.pf-workbench .pf-tabs ul { gap: clamp(0px, calc(100vh - 798px), 2px); }
+}
+/* Stronger contrast and forced colours outline every sheet (paper.css). The bar gets no outline, as its chips have their own:
+   on a phone it stays a solid strip, on a wide screen it draws nothing. */
+@media (forced-colors: active), (prefers-contrast: more) {
+  .pf.pf-workbench .pf-strip.pf-paper { border: 0; }
+}
+html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .pf.pf-workbench .pf-strip.pf-paper { border: 0; }
+@media (min-width: 900px) {
+  .pf.pf-workbench .pf-strip.pf-paper { background: transparent; }
 }
 
 /* ---- Field Zine: a rust current-page rule. The sidebar keeps the text wordmark (owner, 3 Dec 2026). ---- */

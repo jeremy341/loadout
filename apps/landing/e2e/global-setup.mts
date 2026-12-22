@@ -24,7 +24,8 @@ export default function globalSetup(): void {
   const password = configuredPassword();
   const cookies = [];
   if (password) {
-    const token = createHmac("sha256", password).update(GATE_LABEL).digest("base64url");
+    const issuedAt = String(Math.floor(Date.now() / 1000));
+    const token = `${issuedAt}.${createHmac("sha256", password.trim()).update(`${GATE_LABEL}:${issuedAt}`).digest("base64url")}`;
     const expires = Date.now() / 1000 + 7 * 24 * 60 * 60;
     for (const domain of ["localhost", "review.localhost"]) {
       cookies.push({ name: "loadout_platform_gate", value: token, domain, path: "/", httpOnly: true, sameSite: "Lax" as const, secure: false, expires });

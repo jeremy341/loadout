@@ -142,7 +142,7 @@ test("an account with no entries sees the honest empty state with zero balances"
     const empty = page.locator(".pf-empty");
     await expect(empty.getByRole("heading", { name: "No Ore yet" })).toBeVisible();
     await expect(empty).toContainText("Log hours on a project.");
-    await expect(empty.getByRole("link", { name: "Go to Projects" })).toHaveAttribute("href", "/dashboard");
+    await expect(empty.getByRole("link", { name: "Go to Projects" })).toHaveAttribute("href", "/dashboard/projects");
     await expect(empty.getByRole("link", { name: /explore what others build/ })).toHaveAttribute("href", "/dashboard/explore");
     await expect(page.locator("li.pf-ledger-row")).toHaveCount(0);
     await expect(page.locator(".pf-ledger-day")).toHaveCount(0);

@@ -1,0 +1,63 @@
+/* Home (/dashboard): the greeting, the next step, Ore, the saved item and the four track levels. Layout and sizes only; the sheets,
+   colours and faces come from the shared platform styles. Phone first: one column. */
+.pf .pf-home { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-5); min-width: 0; }
+
+/* The greeting is the page's large moment: two lines, the handle in the accent, as the homepage sets its headline. */
+.pf .pf-home .pf-head { margin: 0; }
+.pf .pf-home .pf-head .pf-z-title { font-size: min(calc(48px * var(--reading-scale, 1)), max(48px, 13vw)); line-height: 1.05; }
+.pf .pf-home .pf-head .pf-z-title[data-long] { font-size: min(calc(34px * var(--reading-scale, 1)), max(34px, 9vw)); }
+.pf .pf-home .pf-head .pf-z-accent { display: block; }
+
+/* ---- Next step: the lead sheet ---- */
+.pf .pf-home-next { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: var(--pf-space-4); padding: var(--pf-space-5); }
+.pf .pf-home-art { --pf-px: 64px; }
+html:not([data-display-theme="light"]) .pf :is(.pf-home-art, .pf-home-crate) { filter: hue-rotate(170deg) saturate(0.95); }
+.pf .pf-home-next-text { min-width: 0; max-width: 100%; }
+.pf .pf-home-next-title { margin: 0; font: 700 var(--pf-text-28)/1.2 var(--pf-font-display); overflow-wrap: anywhere; }
+.pf .pf-home-next-title a { display: inline-block; max-width: 100%; min-height: var(--pf-control); align-content: center; color: var(--pf-fg); text-decoration: none; }
+.pf .pf-home-next-title a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.pf .pf-home-need { max-width: 56ch; margin: var(--pf-space-2) 0 var(--pf-space-5); line-height: 1.6; }
+
+/* ---- Ore and the saved item: each sheet is one link ---- */
+.pf .pf-home-pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-5); }
+.pf .pf-home-link { display: flex; flex-direction: column; align-items: flex-start; gap: var(--pf-space-2); min-width: 0; padding: var(--pf-space-5); color: var(--pf-fg); text-decoration: none; }
+.pf .pf-home-link .pf-z-heading { margin-bottom: var(--pf-space-1); }
+.pf .pf-home-balance { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-3); max-width: 100%; margin-block: var(--pf-space-1); }
+.pf .pf-home-balance .pf-home-gem { width: 48px; height: 48px; }
+.pf .pf-home-balance .pf-z-figure { font-size: min(calc(72px * var(--reading-scale, 1)), max(72px, 16vw)); }
+.pf .pf-home-crate { --pf-px: 64px; }
+.pf .pf-home-go { margin-top: auto; min-height: var(--pf-control); align-content: center; color: var(--pf-link); font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+
+.pf .pf-home-goal { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-4); width: 100%; }
+.pf .pf-home-goal .pf-shop-photo { flex: 0 1 176px; min-width: 0; min-height: 0; padding: var(--pf-space-1); }
+.pf .pf-home-goal .pf-shop-photo img { max-height: 144px; }
+.pf .pf-home-goal-text { display: grid; flex: 1 1 180px; justify-items: start; gap: var(--pf-space-3); min-width: 0; }
+/* The reading face: model names carry digits and capitals that the pixel face blurs together ("8GB"). */
+.pf .pf-home-item { font: 600 var(--pf-text-18)/1.35 var(--pf-font-ui); overflow-wrap: anywhere; }
+.pf .pf-home-foot { margin-top: auto; }
+
+/* One block is 5% of the price, filled from the left, like the homepage's level blocks. The words under it carry the amount. */
+.pf .pf-home-meter { display: grid; grid-template-columns: repeat(20, minmax(0, 1fr)); gap: 2px; width: 100%; margin-top: var(--pf-space-2); }
+.pf .pf-home-meter i { height: 20px; border: var(--pf-bw-1) solid var(--pf-mut); background: linear-gradient(var(--pf-state), var(--pf-state)) left / var(--fill, 0%) 100% no-repeat; }
+
+/* ---- The four track levels ---- */
+.pf .pf-home-tracks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--pf-space-4); margin: 0; padding: 0; list-style: none; }
+.pf .pf-home-tracks > li { display: grid; min-width: 0; }
+.pf .pf-home-track { display: flex; flex-direction: column; align-items: flex-start; gap: var(--pf-space-2); min-width: 0; padding: var(--pf-space-4) var(--pf-space-5); color: var(--pf-fg); text-decoration: none; }
+.pf .pf-home-track-name { max-width: 100%; font: 700 var(--pf-text-18)/1.25 var(--pf-font-display); overflow-wrap: anywhere; }
+html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-home-tracks { grid-template-columns: minmax(0, 1fr); }
+
+@media (min-width: 640px) {
+  .pf .pf-home-next { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--pf-space-6); padding: var(--pf-space-6) var(--pf-space-7); }
+  .pf .pf-home-art { --pf-px: 128px; }
+}
+@media (min-width: 700px) {
+  html:not([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-home-tracks { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (min-width: 900px) {
+  .pf .pf-home .pf-head .pf-z-title { font-size: min(calc(64px * var(--reading-scale, 1)), max(64px, 8vw)); }
+  .pf .pf-home-next-title { font-size: var(--pf-text-36); }
+}
+@media (min-width: 1024px) {
+  .pf .pf-home-pair { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+}

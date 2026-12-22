@@ -24,7 +24,7 @@ export function PlatformSidebar({ ore, oreTitle, handle, avatar = null, docs, co
   const id = useId();
   // In the documentation the logo goes back to where the reader came from: the homepage, or else the projects list.
   const docsOrigin = useDocsOrigin();
-  const brandHref = docs && docsOrigin === "home" ? "/" : "/dashboard/projects";
+  const brandHref = docs && docsOrigin === "home" ? "/" : "/dashboard";
   // The visible chip names only the confirmed balance; the pending amount must be in the link's accessible name too.
   const pending = oreTitle.match(/([\d,]+) pending/)?.[1];
   const oreLabel = `${ore.toLocaleString("en-GB")} Ore confirmed, ${pending ? `${pending} pending` : "none pending"}.`;
@@ -80,7 +80,7 @@ export function PlatformSidebar({ ore, oreTitle, handle, avatar = null, docs, co
 
   return (
     <>
-      <div className="pf-strip">
+      <div className={docs ? "pf-strip" : "pf-strip pf-paper"}>
         <button
           ref={menuButton}
           type="button"

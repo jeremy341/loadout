@@ -3,29 +3,30 @@
 /* One sheet: the empty state sits on the welcome sheet itself, not as a second tinted box inside it. */
 .pf .pf-pl-empty .pf-empty.pf-paper { margin-top: 0; padding: 0; background: none; }
 
-/* ---- The grid: one column on a phone, two from 640, three from 1024 ---- */
+/* ---- The grid: one column on a phone, two from 640, three from 1100. The page column sets the width. ---- */
 .pf .pf-sg-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-4); margin: 0; padding: 0; list-style: none; }
 @media (min-width: 640px) { .pf .pf-sg-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--pf-space-5); } }
-@media (min-width: 1024px) { .pf .pf-sg-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 1100px) { .pf .pf-sg-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .pf .pf-sg-grid > li { display: flex; min-width: 0; }
 .pf .pf-sg-grid > li > * { flex: 1; min-width: 0; }
 
 .pf .pf-sg-card { display: flex; flex-direction: column; padding: var(--pf-space-2); color: var(--pf-fg); text-decoration: none; }
-.pf .pf-sg-card .pf-project-cover { aspect-ratio: 16 / 6; min-height: 0; }
-.pf .pf-sg-track { color: var(--tk-ink, var(--pf-mut)); }
-.pf .pf-sg-body { position: relative; display: flex; flex: 1; flex-direction: column; gap: var(--pf-space-2); padding: var(--pf-space-4) var(--pf-space-3) var(--pf-space-3); }
-.pf .pf-sg-title { display: flex; align-items: flex-start; gap: var(--pf-space-2); min-width: 0; color: var(--pf-paper-title); font: 700 var(--pf-text-18)/1.3 var(--pf-font-display); }
-.pf .pf-sg-card:hover .pf-sg-title, .pf .pf-sg-card:focus-visible .pf-sg-title { color: var(--pf-link); text-decoration: underline; text-underline-offset: 3px; }
+.pf .pf-sg-card .pf-project-cover { aspect-ratio: 16 / 8; min-height: 0; border-bottom: 0; }
+.pf .pf-sg-track { color: var(--tk-ink, var(--pf-mut)); font-weight: 600; }
+.pf .pf-sg-body { position: relative; display: flex; flex: 1; flex-direction: column; gap: var(--pf-space-2); padding: var(--pf-space-4) var(--pf-space-3) var(--pf-space-2); }
+.pf .pf-sg-title { display: flex; align-items: flex-start; gap: var(--pf-space-2); min-width: 0; color: var(--pf-paper-title); font: 700 var(--pf-text-22)/1.25 var(--pf-font-display); }
+.pf .pf-sg-card:hover .pf-sg-title, .pf .pf-sg-card:focus-visible .pf-sg-title { text-decoration: underline; text-underline-offset: 3px; }
 .pf .pf-sg-title-text { display: -webkit-box; min-width: 0; overflow: hidden; overflow-wrap: anywhere; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; }
-.pf .pf-sg-pin { display: inline-flex; flex: none; margin-top: 4px; }
+.pf .pf-sg-pin { display: inline-flex; flex: none; margin-top: 6px; }
 .pf .pf-sg-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-1) var(--pf-space-3); color: var(--pf-mut); font-size: var(--pf-text-14); }
-.pf .pf-sg-desc { display: -webkit-box; margin-top: 2px; overflow: hidden; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; color: var(--pf-mut); font-size: var(--pf-text-14); line-height: 1.6; }
-.pf .pf-sg-bottom { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--pf-space-3); margin-top: auto; padding-top: var(--pf-space-2); }
-/* Depth, 1 M per approved hour: the figure and the word that says what it measures. */
-.pf .pf-sg-depth { display: inline-flex; align-items: baseline; gap: var(--pf-space-2); min-width: 0; }
-.pf .pf-sg-deep { color: var(--pf-mut); font: 400 var(--pf-text-14) var(--pf-font-ui); }
-.pf .pf-sg-hours { color: var(--pf-paper-title); font: 400 var(--pf-text-28)/1 var(--pf-font-wordmark); font-variant-numeric: tabular-nums; }
-.pf .pf-sg-arrow { color: var(--pf-mut); font-size: var(--pf-text-18); line-height: 1; }
+.pf .pf-sg-desc { display: -webkit-box; overflow: hidden; overflow-wrap: anywhere; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; color: var(--pf-mut); font-size: var(--pf-text-14); line-height: 1.6; }
+/* What comes next, then the hours, on the foot of every card so they line up across a row. */
+.pf .pf-sg-next { margin-top: auto; padding-top: var(--pf-space-2); color: var(--pf-fg); font-size: var(--pf-text-16); font-weight: 600; line-height: 1.4; }
+.pf .pf-sg-bottom { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--pf-space-3); }
+.pf .pf-sg-time { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--pf-space-2); min-width: 0; }
+.pf .pf-sg-unit { color: var(--pf-mut); font: 400 var(--pf-text-14) var(--pf-font-ui); }
+.pf .pf-sg-hours { color: var(--pf-paper-title); font: 400 var(--pf-text-36)/1 var(--pf-font-wordmark); font-variant-numeric: tabular-nums; }
+.pf .pf-sg-arrow { color: var(--pf-mut); font-size: var(--pf-text-22); line-height: 1; }
 .pf .pf-sg-card:hover .pf-sg-arrow, .pf .pf-sg-card:focus-visible .pf-sg-arrow { color: var(--pf-link); }
 
 /* At the larger reading sizes a card shows its whole title. */
@@ -45,15 +46,21 @@ html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-sg-title-t
 .pf .pf-sg-pager .ui-btn { min-width: 120px; min-height: 48px; white-space: nowrap; }
 @media (max-width: 359px) { .pf .pf-sg-pager { gap: var(--pf-space-2); } .pf .pf-sg-pager .ui-btn { min-width: 88px; } }
 
-/* ---- On a phone: one compact row per project. Title, then status and track beside the hours, compact padding, no cover ---- */
+/* ---- On a phone: a short row per project. The cover is a narrow spine beside the words; the description is left out ---- */
 @media (max-width: 560px) {
-  .pf .pf-sg-grid { gap: var(--pf-space-2); }
-  .pf .pf-sg-card { padding: var(--pf-space-1); }
-  .pf .pf-sg-card .pf-project-cover, .pf .pf-sg-desc, .pf .pf-sg-arrow { display: none; }
-  .pf .pf-sg-body { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: var(--pf-space-1) var(--pf-space-3); padding: 10px 14px 12px; }
-  .pf .pf-sg-title { grid-column: 1 / -1; }
+  .pf .pf-sg-grid { gap: var(--pf-space-3); }
+  .pf .pf-sg-card { display: grid; grid-template-columns: 76px minmax(0, 1fr); padding: var(--pf-space-2); }
+  .pf .pf-sg-card .pf-project-cover { aspect-ratio: auto; height: 100%; }
+  .pf .pf-sg-desc, .pf .pf-sg-arrow { display: none; }
+  .pf .pf-sg-body { gap: var(--pf-space-1); padding: var(--pf-space-1) var(--pf-space-2) 0 var(--pf-space-3); }
+  .pf .pf-sg-title { font-size: var(--pf-text-18); }
   .pf .pf-sg-title-text { display: block; overflow: visible; -webkit-line-clamp: none; line-clamp: none; }
-  .pf .pf-sg-bottom { padding: 0; }
+  .pf .pf-sg-next { padding-top: var(--pf-space-1); font-size: var(--pf-text-14); }
   .pf .pf-sg-hours { font-size: var(--pf-text-22); }
-  .pf .pf-new-card { min-height: 56px; }
+  .pf .pf-new-card { min-height: 72px; }
+}
+/* With doubled text on a phone the spine would squeeze the words, so it goes. */
+@media (max-width: 560px) {
+  html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-sg-card { grid-template-columns: minmax(0, 1fr); }
+  html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-sg-card .pf-project-cover { display: none; }
 }

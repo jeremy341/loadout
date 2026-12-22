@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { SHOTS } from "./shots";
 
 // Phase 1 of the participant redesign: the running app matches the owner's decisions of 16 Nov 2026.
-//   every project is public, drafts included; visitors see pending and approved hours, and Ore only as the balance on a profile; Overview is gone;
+//   every project is public, drafts included; visitors see pending and approved hours, and Ore only as the balance on a profile; /dashboard is Home (21 Dec 2026);
 //   the profile has two tabs; Pin, Unpin and Delete live in the project Settings tab; the wizard opens with no sidebar.
 // Local development opens as the builder test account (handle test_builder). Seeded by `bun run db:seed:local` and
 // `bun run scripts/seed-local-explore.ts`. Screenshots go to the scratch folder, never into the repository.
@@ -63,18 +63,46 @@ test("Explore lists drafts too", async ({ page }) => {
   await expect(page.getByText("Every project here is approved")).toHaveCount(0);
 });
 
-test("/dashboard redirects to Projects and the sidebar has no Overview", async ({ page, request }) => {
+test("/dashboard is the home page and Home is the first sidebar link", async ({ page, request }) => {
   const response = await request.get("/dashboard", { maxRedirects: 0 });
-  expect(response.status()).toBe(308);
-  expect(response.headers().location).toMatch(/\/dashboard\/projects$/);
+  expect(response.status()).toBe(200);
   await setup(page, 1440, 900);
   await page.goto("/dashboard");
-  await expect(page).toHaveURL(/\/dashboard\/projects$/);
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page.getByRole("heading", { level: 1, name: /^Glück auf/ })).toBeVisible({ timeout: 30000 });
   const nav = page.getByRole("navigation", { name: "Participant" });
-  await expect(nav.getByRole("link")).toHaveText(["Projects", "Review Queue", "Explore", "Community", "Shop", "Expeditions", "Orders", "Custom Orders", "Docs"]);
-  await expect(nav.getByRole("link", { name: "Overview" })).toHaveCount(0);
+  await expect(nav.getByRole("link")).toHaveText(["Home", "Projects", "Review Queue", "Explore", "Community", "Shop", "Expeditions", "Orders", "Custom Orders", "Docs"]);
+  await expect(nav.getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
+  await expect(page.locator("#platform-main h2")).toHaveText(["Next step", "Ore", "Working towards", "Track levels"]);
+  await expect(page.getByRole("link", { name: /^Ore .*confirmed/ })).toHaveAttribute("href", "/dashboard/ledger");
+  await expect(page.locator(".pf-home-track")).toHaveCount(4);
   await expect(page.getByText("Only approved projects are public")).toHaveCount(0);
   await expect(page.getByText("Private until approved")).toHaveCount(0);
+});
+
+test("a new account's home offers to start a project, and fits a phone", async ({ page, context, baseURL }) => {
+  await context.addCookies([{ name: "loadout_preview_role", value: "none", url: baseURL ?? "http://localhost:3001" }]);
+  try {
+    await setup(page, 390, 844);
+    await page.goto("/dashboard");
+    const main = page.locator("#platform-main");
+    await expect(main.getByRole("link", { name: "Start a project" })).toHaveAttribute("href", "/dashboard/projects/new", { timeout: 30000 });
+    await expect(main.getByRole("link", { name: /Nothing saved yet/ })).toHaveAttribute("href", "/dashboard/shop");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  } finally {
+    await context.clearCookies();
+  }
+});
+
+test("signed out, /dashboard shows the sign-in prompt and none of the home page", async ({ page, context, baseURL }) => {
+  await context.addCookies([{ name: "loadout_preview_role", value: "signed-out", url: baseURL ?? "http://localhost:3001" }]);
+  try {
+    await page.goto("/dashboard");
+    await expect(page.getByRole("heading", { level: 1, name: "Sign in to continue" })).toBeVisible({ timeout: 30000 });
+    await expect(page.getByText("Working towards")).toHaveCount(0);
+  } finally {
+    await context.clearCookies();
+  }
 });
 
 test("the profile has link tabs and the old Journal link goes to the bare profile", async ({ page }) => {

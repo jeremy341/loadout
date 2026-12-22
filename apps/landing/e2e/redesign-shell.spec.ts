@@ -41,14 +41,14 @@ async function openModal(page: Page) {
   return { trigger, dialog };
 }
 
-test("at 1440 the sidebar holds eight links and the theme switch, and the top bar holds Display, Ore, the bell and Account at the top right", async ({ page }) => {
+test("at 1440 the sidebar holds ten links and the theme switch, and the top bar holds Display, Ore, the bell and Account at the top right", async ({ page }) => {
   await setup(page, 1440, 900);
   await openProjects(page);
   const side = page.getByRole("complementary", { name: "Site" });
   await expect(side).toBeVisible();
   const nav = side.getByRole("navigation", { name: "Participant" });
-  await expect(nav.getByRole("link")).toHaveText(["Projects", "Review Queue", "Explore", "Community", "Shop", "Expeditions", "Orders", "Custom Orders", "Docs"]);
-  // Eight plain links: no group headings, no lists named after groups.
+  await expect(nav.getByRole("link")).toHaveText(["Home", "Projects", "Review Queue", "Explore", "Community", "Shop", "Expeditions", "Orders", "Custom Orders", "Docs"]);
+  // Ten plain links: no group headings, no lists named after groups.
   await expect(nav.getByRole("list", { name: /Build|Discover|Me/ })).toHaveCount(0);
   await expect(side.locator(".pf-tab-heading")).toHaveCount(0);
   for (const gone of ["Ideas", "Profile", "Ledger", "Settings"]) await expect(nav.getByRole("link", { name: gone, exact: true })).toHaveCount(0);
@@ -175,7 +175,7 @@ test("the drawer opens, keeps Tab inside, closes on Escape and gives focus back 
   await expect(menu).toHaveAttribute("aria-expanded", "true");
   await expect(side.getByRole("button", { name: "Close" })).toBeFocused();
   await expect(page.locator("#platform-main")).toHaveAttribute("inert", "");
-  await expect(side.getByRole("navigation", { name: "Participant" }).getByRole("link")).toHaveText(["Projects", "Review Queue", "Explore", "Community", "Shop", "Expeditions", "Orders", "Custom Orders", "Docs"]);
+  await expect(side.getByRole("navigation", { name: "Participant" }).getByRole("link")).toHaveText(["Home", "Projects", "Review Queue", "Explore", "Community", "Shop", "Expeditions", "Orders", "Custom Orders", "Docs"]);
   // The drawer foot has the theme switch only; Display is under Settings.
   await expect(side.getByRole("button", { name: "Display" })).toHaveCount(0);
   await page.screenshot({ path: join(SHOTS, "shell-fu-390-drawer-dark.png") });
@@ -292,12 +292,9 @@ test("Escape closes the one modal and focus goes back to the button that opened 
 
 
 
-test("Overview is gone: /dashboard redirects to Projects, which is the Stasis project grid", async ({ page, request }) => {
-  const home = await request.get("/dashboard", { maxRedirects: 0 });
-  expect(home.status()).toBe(308);
+test("Projects is the Stasis project grid, with nothing from the home page on it", async ({ page }) => {
   await setup(page, 1440, 900);
-  await page.goto("/dashboard");
-  await expect(page).toHaveURL(/\/dashboard\/projects$/);
+  await page.goto("/dashboard/projects");
   await expect(page.getByRole("heading", { level: 1, name: "Projects" })).toBeVisible({ timeout: 30000 });
   await expect(page.getByRole("heading", { name: "Overview" })).toHaveCount(0);
   await expect(page.getByTestId("overview-ore")).toHaveCount(0);

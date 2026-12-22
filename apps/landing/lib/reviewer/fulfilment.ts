@@ -116,7 +116,7 @@ const BUYER_BOOKS: Record<string, BuyerBooks> = {
   brasskettle: { pendingHours: 0, spentBefore: 650 },
   mothvector: { pendingHours: 0, spentBefore: 1200 },
   picopilgrim: { pendingHours: 3, spentBefore: 560 },
-  solderbee: { pendingHours: 4, spentBefore: 560 },
+  solderbee: { pendingHours: 4, spentBefore: 595 },
   lathelark: { pendingHours: 2, spentBefore: 820 },
   nullwisp: { pendingHours: 5, spentBefore: 560 },
   examplepack: { pendingHours: 0, spentBefore: 0 },

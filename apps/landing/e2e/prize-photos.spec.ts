@@ -33,7 +33,7 @@ test("every prize has a category and an example name, and the prices are example
   await page.goto("/");
   const section = page.locator("#shop");
   await expect(section).toContainText("Examples of what Ore could buy");
-  await expect(section).toContainText("about 49 h");
+  await expect(section).toContainText("about 40 h");
   for (const text of ["Developer hardware", "Framework 16 laptop", "Embedded boards", "ESP32 starter kit", "Single-board computers", "Raspberry Pi 5", "Bench and lab", "Soldering iron kit", "Fabrication", "Bambu Lab A1 Mini 3D printer", "Domains"]) {
     await expect(section.locator(".zprizes:not([aria-hidden])")).toContainText(text);
   }

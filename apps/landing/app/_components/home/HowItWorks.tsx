@@ -55,14 +55,14 @@ export function HowItWorks() {
           {OUTCOMES.map((outcome) => <StepCard step={outcome} key={outcome.title} />)}
         </div>
         <i className="fc" aria-hidden="true"></i>
-        <div className="we-calc" role="img" aria-label="Example: 49 approved hours at 10 Ore per hour earn 490 Ore, enough for a Raspberry Pi 5.">
-          <span className="zsheet"><b>49 h</b>approved</span>
+        <div className="we-calc" role="img" aria-label="Example: 40 approved hours at 10 Ore per hour earn 400 Ore, enough for a Raspberry Pi 5.">
+          <span className="zsheet"><b>40 h</b>approved</span>
           <i>×</i>
           <span className="zsheet"><b>10 Ore</b>per hour</span>
           <i>=</i>
-          <span className="zsheet"><b>490 Ore</b>earned</span>
+          <span className="zsheet"><b>400 Ore</b>earned</span>
           <i>→</i>
-          <span className="zsheet"><b>Raspberry Pi 5</b>490 Ore</span>
+          <span className="zsheet"><b>Raspberry Pi 5</b>400 Ore</span>
         </div>
         <i className="fc" aria-hidden="true"></i>
         <StepCard step={UPGRADE}>

@@ -61,7 +61,7 @@ There is **no pause button**. Pointer hover and keyboard focus are the pause con
 
 - **Card list.** The code shows six examples. The 25 October brief (removed; see git history) described eight categories (adding Storage with a Samsung T7 SSD and Custom equipment with an enclosed 3D printer), and its one new card was a flight grant at 20 Ore. The flight grant card is not in the code. Confirm the list.
 - **Heading.** The 5 December photo brief (removed; see git history) asked for the heading "Proposed prizes". The code labels the section "Prizes". Confirm which is wanted.
-- **Printer prices.** The 25 October brief (removed; see git history) raised the two 3D printers by 20% (Bambu Lab A1 Mini 525 to 630 Ore; enclosed 3D printer 870 to 1,045 Ore). Check the shop catalogue for the current figures. The belt reads them from there.
+- **Prices.** Items are priced from the maker's official US price at 10 Ore = $4.35, rounded to 5, with no markup apart from the Apple computer factor. Printers: Bambu Lab A1 Mini $219 = 505 Ore, enclosed printer (Elegoo Centauri Carbon, the pictured model) $309 = 710 Ore. The earlier 20% raise on the two printers is removed (owner, 22 December 2026).
 - **Numerals.** The October brief (removed; see git history) set Ore figures on the homepage in Jersey 10 for legibility. Check whether the figures use that face before the next style pass.
 
 ## Skills and motion

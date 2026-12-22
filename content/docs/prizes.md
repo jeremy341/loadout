@@ -16,11 +16,11 @@ This is the working prize list. The homepage shows one example from each categor
 | --- | --- | --- |
 | ESP32 starter kit | 30 Ore | 3 |
 | Soldering iron kit | 80 Ore | 8 |
-| Raspberry Pi 5, 8GB | 490 Ore | 49 |
-| Samsung T7 SSD | 460 Ore | 46 |
+| Raspberry Pi 5, 8GB | 400 Ore | 40 |
+| Samsung T7 SSD, 1TB | 630 Ore | 63 |
 | A domain for your project | 25 Ore | 2.5 |
-| Bambu Lab A1 Mini 3D printer | 615 Ore | 61.5 |
-| Enclosed 3D printer | 1,020 Ore | 102 |
+| Bambu Lab A1 Mini 3D printer | 505 Ore | 50.5 |
+| Enclosed 3D printer | 710 Ore | 71 |
 | Framework 16 laptop, prebuilt | 4,230 Ore | 423 |
 
 The enclosed printer and Framework are longer-term goals with steeper prices. Neither has a specific level requirement in these examples; you'd need enough Ore to cover the price.

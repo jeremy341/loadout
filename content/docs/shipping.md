@@ -49,7 +49,7 @@ Jerry made [Poorup](https://poorup.tech), a multiplayer property-trading game in
 | --- | --- |
 | Time | About 100 hours. |
 | Payout | 100 hours × 10 Ore = 1,000 Ore. |
-| Catalog comparison | An enclosed printer at 1,020 Ore and an A1 Mini at 615 Ore, using working prices. |
+| Catalog comparison | An enclosed printer at 710 Ore and an A1 Mini at 505 Ore, using working prices. |
 
 This isn't a promise about your own payout. Every ship goes through the team's check, and catalog availability still needs confirming.
 

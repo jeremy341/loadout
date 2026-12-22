@@ -191,8 +191,8 @@ test("the Shop lists track tags and base prices for a builder with no discounts"
   await expect(cards.filter({ hasText: "Hardware security key" })).toHaveCount(1);
   await expect(cards.filter({ hasText: "Framework 16 laptop" })).toHaveCount(1);
   const pi = cards.filter({ hasText: "Raspberry Pi 5" });
-  await expect(pi.locator(".pf-shop-amount")).toHaveText("490");
-  await expect(pi).not.toContainText("Was 490");
+  await expect(pi.locator(".pf-shop-amount")).toHaveText("400");
+  await expect(pi).not.toContainText("Was 400");
 
   // General items are open to everyone at the full price.
   await tags.filter({ hasText: "General" }).click();
@@ -225,10 +225,10 @@ test("a Shop item shows how its price is worked out and nothing to buy, and an u
   await page.locator(".pf-shop-card").filter({ hasText: "Enclosed 3D printer" }).getByRole("link").click();
   await expect(page.getByRole("heading", { level: 1, name: "Enclosed 3D printer" })).toBeVisible({ timeout: 30000 });
   const price = page.getByRole("region", { name: "Your price" });
-  await expect(price).toContainText("Base price1,020 Ore");
+  await expect(price).toContainText("Base price710 Ore");
   // The approved-hours fixture seeds two Hardware hours. Price details must use the persisted earned discount.
   await expect(price).toContainText("Hardware level discount−0.1%");
-  await expect(price.locator(".pf-shop-total dd")).toHaveText("1,019 Ore");
+  await expect(price.locator(".pf-shop-total dd")).toHaveText("709 Ore");
   await expect(price.getByRole("checkbox", { name: /Field Requisition/ })).toBeDisabled();
   await expect(price).toContainText("How prices are worked out");
   // The only order control is closed, with its reason.

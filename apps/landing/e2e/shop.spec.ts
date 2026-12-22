@@ -226,7 +226,7 @@ test("an item page shows the price box, how the price is worked out, the closed 
 
   await page.goto(`${SHOP}/framework-12`);
   const price = page.getByRole("region", { name: "Your price" });
-  await expect(price).toContainText("Base price1,605 Ore");
+  await expect(price).toContainText("Base price1,835 Ore");
   await expect(price.locator(".pf-shop-lines dt").filter({ hasText: /level discount/i })).toHaveCount(1);
   await expect(price).toContainText(/You pay[\d,]+ Ore/);
   await expect(price).not.toContainText("With a Field Requisition this would be");
@@ -261,7 +261,7 @@ test("an item page shows the price box, how the price is worked out, the closed 
   // A gated item shows what it needs and still shows the price.
   await page.goto(`${SHOP}/oscilloscope`);
   await expect(page.getByRole("note")).toContainText(/Needs Hardware LV\.8\. \d+ more approved hours in Hardware to unlock it\./, { timeout: 30000 });
-  await expect(page.getByRole("region", { name: "Your price" })).toContainText("Base price975 Ore");
+  await expect(page.getByRole("region", { name: "Your price" })).toContainText("Base price800 Ore");
   await expect(page.getByText("Photo: Draconichiaro, CC BY-SA 4.0, via")).toBeVisible();
 
   await page.goto(`${SHOP}/flipper-zero`);
@@ -641,10 +641,10 @@ test("prices keep thousands separators and reflect the current earned discount",
   // A General item is at full price: no struck-through amount and no discount line.
   await page.goto(`${SHOP}/meta-quest-3`);
   const general = page.getByRole("region", { name: "Your price" });
-  await expect(general).toContainText("Base price1,150 Ore", { timeout: 30000 });
+  await expect(general).toContainText("Base price1,380 Ore", { timeout: 30000 });
   await expect(general).toContainText("General itemNo discount");
-  await expect(general).toContainText("You pay1,150 Ore");
-  await expect(general).toContainText("That is about 115 approved hours of work.");
+  await expect(general).toContainText("You pay1,380 Ore");
+  await expect(general).toContainText("That is about 138 approved hours of work.");
   await expect(general.locator(".pf-shop-was")).toHaveCount(0);
 });
 

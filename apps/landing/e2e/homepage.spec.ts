@@ -43,14 +43,14 @@ test("the headline resolves from glitch glyphs, keeps its full text for screen r
   await expect(title).toHaveAttribute("aria-label", "Build your own loadout. Ship projects, earn the gear.");
   await expect(title.locator("[data-line]")).toHaveCount(2);
   await expect(title.locator(".zs-c[data-g]")).toHaveCount(0, { timeout: 5000 });
-  await expect(page.locator(".zhero-term")).toContainText("49 approved hours earn 490 Ore");
+  await expect(page.locator(".zhero-term")).toContainText("40 approved hours earn 400 Ore");
 });
 
 test("with reduced motion the headline and the terminal line show their final text at once", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   await expect(page.locator(".zhero-title .zs-c[data-g]")).toHaveCount(0);
-  await expect(page.locator(".zhero-term [aria-hidden]")).toHaveText("$ example: 49 h → 490 Ore → Raspberry Pi 5");
+  await expect(page.locator(".zhero-term [aria-hidden]")).toHaveText("$ example: 40 h → 400 Ore → Raspberry Pi 5");
 });
 
 test("the removed scroll effects stay off, while the grain and footer pieces stay", async ({ page }) => {
@@ -70,7 +70,7 @@ test("the tracks, the flow chart and the levels say the core idea", async ({ pag
   await expect(page.locator("#tracks")).toContainText("One track per project.");
   await expect(page.locator("#process .fl > .fn .cn")).toHaveText(["Pick something to build", "Ship it", "Spend your Ore"]);
   await expect(page.locator("#process .fc")).toHaveCount(4);
-  await expect(page.locator("#process .we-calc")).toHaveAttribute("aria-label", /49 approved hours .* 490 Ore/);
+  await expect(page.locator("#process .we-calc")).toHaveAttribute("aria-label", /40 approved hours .* 400 Ore/);
   const loop = page.locator("#loop");
   await expect(loop).not.toContainText("40%");
   await expect(loop.locator(".zlv-card .zlv-lv")).toHaveText(["LV.5", "LV.8", "LV.11", "LV.15", "LV.18", "LV.20"]);
@@ -196,7 +196,7 @@ test("prizes show Ore and approximate hours, and the provisional note is said on
   await page.goto("/");
   const prizes = page.locator("#shop .zprizes:not([aria-hidden]) .zprize");
   await expect(prizes).toHaveCount(6);
-  await expect(prizes.nth(2).locator(".zprize-price")).toHaveText(/490 Ore\s+about 49 h/);
+  await expect(prizes.nth(2).locator(".zprize-price")).toHaveText(/400 Ore\s+about 40 h/);
   await expect(page.locator("#shop")).toContainText("working numbers until the shop opens");
   expect(((await page.locator(".home").textContent()) ?? "").match(/working numbers/gi)?.length).toBe(1);
 });

@@ -52,7 +52,7 @@ describe("catalog", () => {
 
   test("the working prices match the Docs table", () => {
     expect(item("esp32-starter-kit").baseOre).toBe(30);
-    expect(item("raspberry-pi-5").baseOre).toBe(490);
+    expect(item("raspberry-pi-5").baseOre).toBe(400);
     expect(item("framework-16").baseOre).toBe(4230);
   });
 
@@ -134,7 +134,7 @@ describe("price", () => {
     const price = priceFor(item("raspberry-pi-5"), approved);
     expect(price.track).toBe("Systems");
     expect(price.percent).toBe(1.1);
-    expect(price.final).toBe(485);
+    expect(price.final).toBe(396);
     expect(priceFor(item("framework-16"), approved).track).toBe("Tools");
   });
 
@@ -150,7 +150,7 @@ describe("price", () => {
 
   test("LV.15 in a track takes 15% off its items", () => {
     const maxed: TrackHours = { Tools: 0, Systems: 0, Compute: 0, Hardware: 178 };
-    expect(priceFor(item("enclosed-printer"), maxed).final).toBe(867);
+    expect(priceFor(item("enclosed-printer"), maxed).final).toBe(604);
   });
 
   test("hours of work is the price at 10 Ore an hour", () => {

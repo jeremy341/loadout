@@ -56,7 +56,7 @@ export default async function McpPage() {
   const header = (
     <PageHeader
       title="MCP access"
-      description="Let Claude Code, Claude Desktop or any MCP client read the reviewer site for you. It can do exactly what your role can, and never sees builder personal details."
+      description="Let Claude Code, Codex, T3 Code or another MCP client read the reviewer site for you. It can do exactly what your role can, and never sees builder personal details."
     />
   );
   const toolList = (

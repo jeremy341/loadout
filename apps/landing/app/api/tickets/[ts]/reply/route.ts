@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { guardedRoute } from "@/reviewer-dash/lib/ticketsApi";
+import { ticketActorId } from "@/reviewer-dash/lib/ticketActor";
 import { sameOrigin } from "@/lib/platform/same-origin";
 import { isValidTicketTs, ticketReply } from "@/reviewer-dash/lib/tickets";
 
@@ -17,7 +18,7 @@ export const POST = guardedRoute<Ctx>("api.tickets.reply", "helper", async (acce
   const text = typeof body.text === "string" ? body.text.trim().slice(0, 4000) : "";
   if (!text) return NextResponse.json({ error: "Text is required" }, { status: 400 });
   try {
-    const reply = await ticketReply(ts, text, { slackId: access.session.slackId, username: access.session.name });
+    const reply = await ticketReply(ts, text, { slackId: await ticketActorId(access.session), username: access.session.name });
     return NextResponse.json({ ok: true, saved: reply.saved, notice: reply.notice });
   } catch {
     // An upstream error can contain internal addresses or tokens. Never echo it to the browser.

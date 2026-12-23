@@ -1,6 +1,9 @@
 import { afterAll, beforeEach, describe, expect, mock, test } from "bun:test";
 import * as realTickets from "@/reviewer-dash/lib/tickets";
+import * as realTicketActor from "@/reviewer-dash/lib/ticketActor";
 import * as realTicketsApi from "@/reviewer-dash/lib/ticketsApi";
+
+const real = { actor: { ...realTicketActor } };
 
 // The role check is stood in for; what is under test is where each route puts the origin check relative to it.
 let hasRole = true;
@@ -11,6 +14,7 @@ mock.module("@/reviewer-dash/lib/ticketsApi", () => ({
     async (request: Request, context: unknown) =>
       hasRole ? handler({ session: { slackId: "U1", name: "Helper" } }, request, context) : Response.json({ error: "not_found" }, { status: 404 }),
 }));
+mock.module("@/reviewer-dash/lib/ticketActor", () => ({ ticketActorId: async () => "U1" }));
 mock.module("@/reviewer-dash/lib/tickets", () => ({
   ...realTickets,
   ticketReply: async () => {
@@ -29,6 +33,7 @@ const { POST: resolve } = await import("./[ts]/resolve/route");
 afterAll(() => {
   mock.module("@/reviewer-dash/lib/ticketsApi", () => realTicketsApi);
   mock.module("@/reviewer-dash/lib/tickets", () => realTickets);
+  mock.module("@/reviewer-dash/lib/ticketActor", () => real.actor);
   mock.restore();
 });
 

@@ -704,7 +704,7 @@ export default async function ReviewDetail({
               Blocks any verdict on this project until you or an admin releases it, e.g. mid-investigation. It stays
               visible in the queue.
             </p>
-            <Textarea name="reason" required rows={2} placeholder="Why hold this (internal, not shown to the builder)..." />
+            <Textarea aria-label="Why hold this" name="reason" required rows={2} placeholder="Why hold this (internal, not shown to the builder)..." />
             <ActionButton
               variant="outline"
               pendingLabel="Holding..."
@@ -732,6 +732,7 @@ export default async function ReviewDetail({
               </label>
             )}
             <Textarea
+              aria-label="Why send this back"
               name="reason"
               required
               rows={2}
@@ -762,7 +763,7 @@ export default async function ReviewDetail({
                 <span>Also remove the first-pass reviewer&apos;s pay</span>
               </label>
             )}
-            <Textarea name="reason" required rows={2} placeholder={isReal ? "Why unship this (the builder sees it)..." : "Why unship this..."} />
+            <Textarea aria-label="Why unship this" name="reason" required rows={2} placeholder={isReal ? "Why unship this (the builder sees it)..." : "Why unship this..."} />
             <ActionButton
               variant="danger"
               pendingLabel="Unshipping..."
@@ -782,7 +783,7 @@ export default async function ReviewDetail({
               For a first pass that shouldn&apos;t be paid. Removes the pending {firstPassPay} Ore of reviewer pay. The ship stays
               where it is, and no Ore balance changes.
             </p>
-            <Textarea name="reason" required rows={2} placeholder="Why remove this pay (kept in the audit log)..." />
+            <Textarea aria-label="Why remove this pay" name="reason" required rows={2} placeholder="Why remove this pay (kept in the audit log)..." />
             <ActionButton variant="outline" pendingLabel="Removing..." confirm="Remove the first-pass reviewer's pay for this ship?">
               Remove first-pass pay
             </ActionButton>
@@ -801,7 +802,7 @@ export default async function ReviewDetail({
                 ? ` Already extended until ${utcLabel(deskShip.deadlineExtendedUntil)}.`
                 : ""}
             </p>
-            <Textarea name="reason" required rows={2} placeholder="Why extend this (kept in the audit log)..." />
+            <Textarea aria-label="Why extend this" name="reason" required rows={2} placeholder="Why extend this (kept in the audit log)..." />
             <ActionButton variant="outline" pendingLabel="Extending..." confirm="Give this project 24 more hours?">
               Extend by 24 hours
             </ActionButton>

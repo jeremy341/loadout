@@ -46,6 +46,7 @@ export function OptionsEditor({
       {rows.map((r, i) => (
         <div key={i} className="flex flex-wrap items-center gap-2">
           <Input
+            aria-label="Option group"
             placeholder="Group (e.g. Color)"
             value={r.name}
             onChange={(e) => update(i, { name: e.target.value })}
@@ -53,6 +54,7 @@ export function OptionsEditor({
             className="w-40 max-w-full shrink-0"
           />
           <Input
+            aria-label="Choices, comma-separated"
             placeholder="Choices, comma-separated (e.g. 256GB, 512GB, 1TB)"
             value={r.choices}
             onChange={(e) => update(i, { choices: e.target.value })}

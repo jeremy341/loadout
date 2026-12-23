@@ -31,7 +31,7 @@ export default function NoteForm({ projectId, imageMaxBytes }: { projectId: numb
   return (
     <form method="post" onSubmit={onSubmit} className="mt-4 flex flex-col gap-3 border-t border-[var(--border)] pt-4">
       <input type="hidden" name="projectId" value={projectId} />
-      <Textarea name="body" required maxLength={2000} rows={2} placeholder="Leave a note for whoever looks at this project next..." />
+      <Textarea aria-label="Project note" name="body" required maxLength={2000} rows={2} placeholder="Leave a note for whoever looks at this project next..." />
       {error && (
         <div role="alert">
           <Callout tone="danger" icon="important">

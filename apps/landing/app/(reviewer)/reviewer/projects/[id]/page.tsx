@@ -547,7 +547,7 @@ export default async function ProjectPage({
                 <form action={unbanProject} className="flex flex-col gap-2">
                   <input type="hidden" name="projectId" value={project.id} />
                   <p className="hc-caption text-sm">Lifting puts the ship back in review and tells the builder. No Ore moves.</p>
-                  <Input name="reason" required placeholder="Why lift the ban (kept in the audit log)" />
+                  <Input aria-label="Why lift the ban" name="reason" required placeholder="Why lift the ban (kept in the audit log)" />
                   <div>
                     <ActionButton variant="outline" size="sm" pendingLabel="Lifting..." confirm="Lift the ban on this project?">
                       Lift ban
@@ -603,7 +603,7 @@ export default async function ProjectPage({
                   </p>
                   <form action={rejectProject} className="flex flex-col gap-2">
                     <input type="hidden" name="projectId" value={project.id} />
-                    <Input name="reason" required placeholder="Reason" />
+                    <Input aria-label="Reason" name="reason" required placeholder="Reason" />
                     <div>
                       <ActionButton
                         variant="danger"
@@ -627,7 +627,7 @@ export default async function ProjectPage({
                   </p>
                   <form action={banProject} className="flex flex-col gap-2">
                     <input type="hidden" name="projectId" value={project.id} />
-                    <Input name="reason" required placeholder="Reason for the ban" />
+                    <Input aria-label="Reason for the ban" name="reason" required placeholder="Reason for the ban" />
                     <div>
                       <ActionButton
                         variant="danger"
@@ -711,6 +711,7 @@ export default async function ProjectPage({
                       </div>
                     )}
                     <Textarea
+                      aria-label="Reason"
                       name="reason"
                       required
                       rows={2}

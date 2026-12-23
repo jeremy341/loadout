@@ -98,7 +98,7 @@ export function IdeaBanForm({ ideaId }: { ideaId: number | string }) {
     <form action={banIdea} className="flex flex-wrap items-center gap-2">
       <input type="hidden" name="ideaId" value={ideaId} />
       <input type="hidden" name="returnTo" value="/ideas" />
-      <Input name="reason" placeholder="Reason" maxLength={1000} className="w-40" required />
+      <Input aria-label="Reason" name="reason" placeholder="Reason" maxLength={1000} className="w-40" required />
       <ActionButton variant="danger" size="sm" pendingLabel="Removing..." confirm="Remove this idea from the board?">
         Remove
       </ActionButton>
@@ -153,6 +153,7 @@ export function DeleteAccountForm({ userId }: { userId: string }) {
     <form action={deletePlayerAccount} className="flex flex-wrap items-center gap-2">
       <input type="hidden" name="userId" value={userId} />
       <Input
+        aria-label="Reason"
         name="reason"
         placeholder="Reason, e.g. data removal request"
         maxLength={1000}

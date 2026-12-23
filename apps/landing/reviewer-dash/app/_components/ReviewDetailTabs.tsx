@@ -117,6 +117,7 @@ function JournalHoursForm({
       </label>
       {willDeflate && (
         <Textarea
+          aria-label="Why lower this entry's hours"
           name="deflationReason"
           required
           rows={2}

@@ -575,7 +575,7 @@ export function FilterBar({
           size={20}
           className="hc-muted pointer-events-none absolute top-1/2 left-2 -translate-y-1/2"
         />
-        <Input name="q" type="search" defaultValue={q} placeholder={placeholder} className="hc-input-search" />
+        <Input aria-label={placeholder} name="q" type="search" defaultValue={q} placeholder={placeholder} className="hc-input-search" />
       </div>
       {children}
       <Button type="submit" variant="outline">

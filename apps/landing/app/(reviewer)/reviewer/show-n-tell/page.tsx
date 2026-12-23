@@ -147,6 +147,7 @@ export default async function ShowNTellPage({
                   className="hc-muted pointer-events-none absolute top-1/2 left-2 -translate-y-1/2"
                 />
                 <Input
+                  aria-label="Search projects by name"
                   name="q"
                   type="search"
                   defaultValue={q ?? ""}

@@ -73,7 +73,7 @@ function SubmissionCard({
         style={{ borderColor: "var(--border)" }}
       >
         <input type="hidden" name="id" value={s.id} />
-        <Textarea name="note" placeholder="Optional note, kept with the decision (nothing is sent)..." rows={2} />
+        <Textarea name="note" aria-label="Decision note" placeholder="Optional note, kept with the decision (nothing is sent)..." rows={2} />
         <div className="flex flex-wrap gap-2">
           <ActionButton name="decision" value="accepted" size="sm" variant="outline" icon="checkmark" pendingLabel="Accepting...">
             Accept
@@ -95,7 +95,7 @@ function SubmissionCard({
           <Details summary="Not ready to decide? Keep it for later">
             <form action={markFormSubmissionInteresting} className="flex flex-col gap-2">
               <input type="hidden" name="id" value={s.id} />
-              <Textarea name="note" placeholder="Optional extra note, kept with the decision (nothing is sent)..." rows={2} />
+              <Textarea name="note" aria-label="Extra decision note" placeholder="Optional extra note, kept with the decision (nothing is sent)..." rows={2} />
               <div>
                 <ActionButton variant="outline" size="sm" icon="star" pendingLabel="Marking...">
                   Mark as interesting

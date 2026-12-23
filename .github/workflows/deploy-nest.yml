@@ -93,6 +93,8 @@ jobs:
           checksum=${checksum%% *}
           options=(-i "$HOME/.ssh/loadout_deploy" -o BatchMode=yes -o StrictHostKeyChecking=yes
                    -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=3)
+          # Single quotes on purpose: this command substitution runs on the host.
+          # shellcheck disable=SC2016
           printf -v verify_command 'printf "%%s  %%s\\n" %q %q | sha256sum --check --status && mv -f -- %q %q' \
             "$checksum" "$partial" "$partial" "$final"
           printf -v cleanup_command 'rm -f -- %q' "$partial"
@@ -117,6 +119,29 @@ jobs:
           NEST_HOST: ${{ secrets.NEST_HOST }}
           NEST_USER: ${{ secrets.NEST_USER }}
         run: |
-          ssh -i "$HOME/.ssh/loadout_deploy" "$NEST_USER@$NEST_HOST" \
+          set -uo pipefail
+          options=(-i "$HOME/.ssh/loadout_deploy" -o BatchMode=yes -o StrictHostKeyChecking=yes
+                   -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=3)
+          log="$RUNNER_TEMP/deploy.log"
+          status=0
+          # The release values are expanded here on purpose.
+          # shellcheck disable=SC2029
+          ssh "${options[@]}" "$NEST_USER@$NEST_HOST" \
             "RELEASE_SHA=$RELEASE_SHA RELEASE_ARCHIVE=/tmp/loadout-$RELEASE_SHA.tgz APP_ROOT=/srv/loadout bash -s" \
-            < apps/landing/scripts/deploy-nest.sh
+            < apps/landing/scripts/deploy-nest.sh | tee "$log" || status=$?
+          if [ "$status" -eq 0 ]; then exit 0; fi
+          # SSH sometimes exits 255 after the script has finished. Accept that only when the script reported
+          # success and a new connection shows this release is current and ready.
+          if [ "$status" -ne 255 ] || ! grep -q "^Deployed $RELEASE_SHA from " "$log"; then
+            exit "$status"
+          fi
+          # Single quotes on purpose: this command substitution runs on the host.
+          # shellcheck disable=SC2016
+          printf -v verify_command '[ "$(readlink -f /srv/loadout/current)" = %q ] && curl --fail --silent --show-error --max-time 10 http://127.0.0.1:3001/api/health/ready >/dev/null' \
+            "/srv/loadout/releases/$RELEASE_SHA"
+          if printf '%s\n' "$verify_command" | ssh "${options[@]}" "$NEST_USER@$NEST_HOST" 'bash -s'; then
+            echo "::warning::SSH exited 255 after the deploy finished; the release is current and ready."
+            exit 0
+          fi
+          echo "::error::SSH exited 255 and the new release could not be confirmed."
+          exit 1

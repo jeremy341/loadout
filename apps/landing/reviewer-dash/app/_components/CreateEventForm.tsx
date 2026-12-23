@@ -11,7 +11,7 @@ export function CreateEventForm({ action, types }: { action: (fd: FormData) => v
 
   return (
     <form action={action} className="flex max-w-3xl flex-col gap-4">
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="hc-align-fields grid gap-3 sm:grid-cols-2">
         <Field label="Event type">
           <NativeSelect name="type" value={type} onChange={(e) => setType(e.target.value)}>
             {keys.map((k) => (

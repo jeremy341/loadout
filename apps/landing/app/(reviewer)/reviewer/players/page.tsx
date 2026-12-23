@@ -64,7 +64,7 @@ export default async function PlayersPage({
         <Card>
           <CardHeader title="Mass action" icon="people-3" />
           <p className="hc-caption mb-4 text-sm">Tick builders below, then apply the action to all of them at once.</p>
-          <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 xl:grid-cols-[9rem_minmax(0,1fr)_16rem_9rem_auto]">
+          <div className="hc-align-fields grid grid-cols-1 items-end gap-3 sm:grid-cols-2 xl:grid-cols-[9rem_minmax(0,1fr)_16rem_9rem_auto]">
             <Field label="Action">
               <NativeSelect name="massAction" defaultValue={defaultAction}>
                 {canWarn && <option value="warn">Warn</option>}

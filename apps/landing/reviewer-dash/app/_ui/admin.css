@@ -806,6 +806,15 @@
   color: var(--muted);
 }
 
+/* Paired fields: labels start level and controls end level, whether or not each one has a hint. */
+.hc-align-fields > .hc-label {
+  align-self: stretch;
+}
+
+.hc-align-fields > .hc-label > :last-child {
+  margin-top: auto;
+}
+
 .hc-input,
 .hc-textarea {
   background: var(--sunken);

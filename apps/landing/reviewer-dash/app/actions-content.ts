@@ -5,6 +5,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { sampleActionRefusal } from "../lib/sample/availability";
+import { withNotice } from "../lib/sample/referer";
 import { requirePage } from "../lib/guard";
 import { MAX_ORE_PRICE, parseOrePrice } from "../lib/amounts";
 import { serializeGroups } from "../lib/shopOptions";
@@ -19,6 +20,7 @@ import {
   deleteDbCommunityGoal,
   deleteDbEvent,
   FORM_QUESTIONS_MAX,
+  formExists,
   saveDbFormConfig,
   setDbSubmissionInterest,
   stopDbEvent,
@@ -431,7 +433,8 @@ export async function saveFormConfigState(_prev: FormState, formData: FormData):
   const formKey = text(formData, "formKey", 50);
   if (!/^[a-z0-9_-]{1,50}$/.test(formKey)) return { status: "error", message: "The form key must be 1 to 50 lowercase letters, numbers, dashes or underscores." };
   const closeRaw = text(formData, "closeAt", 40);
-  const close = closeRaw ? new Date(closeRaw) : null;
+  // The editor's field has no zone and is labelled UTC, so it is read as UTC whatever zone the server is in.
+  const close = closeRaw ? new Date(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(closeRaw) ? `${closeRaw}Z` : closeRaw) : null;
   if (close && isNaN(close.getTime())) return { status: "error", field: "closeAt", message: "The closing time is not a valid date." };
   const checked = checkFormQuestions(String(formData.get("questionsJson") ?? "[]"));
   if (!checked.ok) return { status: "error", field: "questions", message: checked.message };
@@ -468,9 +471,28 @@ export async function saveFormConfigState(_prev: FormState, formData: FormData):
   return { status: "saved", message: "Saved." };
 }
 
-// The plain form action (the "New form" box on the Forms page), which has no place to show a result.
-export async function saveFormConfig(formData: FormData): Promise<void> {
-  await saveFormConfigState({ status: "idle" }, formData);
+// The "New form" box on the Forms page. It only creates an empty form; the editor saves everything after that.
+export async function createFormConfig(formData: FormData): Promise<void> {
+  await requirePage("owner");
+  const formKey = text(formData, "formKey", 50);
+  const back = (kind: "ok" | "error", message: string): never => redirect(withNotice("/forms", kind, message));
+  if (!/^[a-z0-9_-]{1,50}$/.test(formKey)) back("error", "The form key must be 1 to 50 lowercase letters, numbers, dashes or underscores.");
+  const empty = { form_key: formKey, title: "", description: "", questions: [], close_at: null, updated_by: actor(), updated_at: new Date().toISOString() };
+  let problem = "";
+  try {
+    if (writeTarget() === "db") {
+      await saveDbFormConfig({ formKey, title: "", description: "", questions: [], closeAt: null }, await personId(), new Date(), true);
+    } else if (content.configs.some((c) => c.form_key === formKey)) {
+      problem = formExists(formKey);
+    } else {
+      content.configs.push(empty);
+    }
+  } catch (error) {
+    problem = error instanceof Error && error.message ? error.message : "The form could not be created.";
+  }
+  if (problem) back("error", problem);
+  refresh();
+  back("ok", `Form "${formKey}" created. Add its questions under Form settings.`);
 }
 
 export async function decideFormSubmission(formData: FormData): Promise<void> {

@@ -5,7 +5,7 @@ import { listFormSubmissions, listFormConfigs, type FormSubmissionRow } from "@/
 import { slackAvatarsFor, slackHandles } from "@/reviewer-dash/lib/slack";
 import {
   decideFormSubmission,
-  saveFormConfig,
+  createFormConfig,
   markFormSubmissionInteresting,
   unmarkFormSubmissionInteresting,
 } from "@/reviewer-dash/app/actions";
@@ -19,6 +19,7 @@ import {
   Details,
   EmptyState,
   Field,
+  Flash,
   Input,
   Mono,
   Muted,
@@ -109,8 +110,9 @@ function SubmissionCard({
 }
 
 // Decisions on database submissions are saved with their notes. Development sample submissions are kept in memory.
-export default async function FormsPage() {
+export default async function FormsPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   await requirePage("owner");
+  const { ok, error } = await searchParams;
   const [submissions, configs] = await Promise.all([listFormSubmissions(), listFormConfigs()]);
   // form_key -> {question key -> label}, so an answer's heading shows the
   // actual question asked instead of its internal storage key (e.g.
@@ -127,6 +129,8 @@ export default async function FormsPage() {
         description="Decisions and notes on builder submissions are saved. Decisions on development sample submissions reset with the server. Nothing is sent to submitters."
       />
 
+      <Flash error={error} ok={ok} />
+
       {/* The settings are edited rarely and are long; the submissions below are the daily work. Closed by default, one click to edit. */}
       <Details summary={`Form settings (${configs.length} form${configs.length === 1 ? "" : "s"})`}>
       <section className="flex flex-col gap-3">
@@ -135,14 +139,10 @@ export default async function FormsPage() {
         ))}
         <Card>
           <CardHeader title="New form" icon="plus" />
-          <form action={saveFormConfig} className="flex flex-wrap items-end gap-2">
+          <form action={createFormConfig} className="flex flex-wrap items-end gap-2">
             <Field label="Form key" hint='Used in the URL, e.g. "review" for /form/review.'>
               <Input name="formKey" placeholder="my-form" className="w-56" required pattern="[a-z0-9_-]{1,50}" />
             </Field>
-            <input type="hidden" name="title" value="" />
-            <input type="hidden" name="description" value="" />
-            <input type="hidden" name="closeAt" value="" />
-            <input type="hidden" name="questionsJson" value="[]" />
             <ActionButton size="sm" variant="outline" pendingLabel="Creating...">
               Create
             </ActionButton>

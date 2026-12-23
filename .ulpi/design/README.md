@@ -62,6 +62,7 @@ Written from the code on this base. Each names its routes and code, and says wha
 | [`reviewer-staff-shop.md`](reviewer-staff-shop.md) | Scoped brief, 21 Dec 2026 | The staff Shop and Item details pages on the real catalogue: shown, units left and price |
 | [`reviewer-hub-tabs.md`](reviewer-hub-tabs.md) | Scoped brief, 21 Dec 2026 | The owner rail as 14 links, with related pages as tabs on a hub |
 | [`reviewer-desk-real-ships.md`](reviewer-desk-real-ships.md) | Record, 23 Dec 2026 | Desk pages that only worked on sample data: history, the Reviewed tab, project actions, forms, age exceptions, settings and the public queue bar |
+| [`reviewer-desk-cleanup.md`](reviewer-desk-cleanup.md) | Scoped brief, 23 Dec 2026 | One data note per page, a desk not-found page, stacked tables and one-row phone bar, a quieter double-dip banner and consistent confirms |
 
 ## Staff-stream briefs (open or untouched)
 

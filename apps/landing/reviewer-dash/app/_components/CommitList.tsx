@@ -244,7 +244,7 @@ function CommitRow({
             href={c.url}
             target="_blank"
             rel="noreferrer"
-            className="hc-link"
+            className="hc-link inline-block py-1"
             onMouseEnter={canDiff && !open ? () => schedule(true, 350) : undefined}
             onMouseLeave={canDiff ? () => schedule(false, 200) : undefined}
             title={c.sha}

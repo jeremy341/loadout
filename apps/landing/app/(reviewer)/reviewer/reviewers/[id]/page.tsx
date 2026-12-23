@@ -195,7 +195,7 @@ export default async function ReviewerPage({
                       {a.on_desk === false ? (
                         <span className="font-bold">{a.project_name}</span>
                       ) : (
-                        <TextLink href={`/projects/${a.project_id}`} className="font-bold">
+                        <TextLink href={`/projects/${a.project_id}`} className="inline-block py-1 font-bold">
                           {a.project_name}
                         </TextLink>
                       )}

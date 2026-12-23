@@ -11,16 +11,16 @@ import { readViewer } from "@/lib/platform/session";
 import { AGE_EXCEPTIONS } from "@/lib/reviewer/desk/records-fixtures";
 import { normaliseHandle } from "@/lib/reviewer/desk/records-erasure";
 import type { PayoutTotals } from "../db";
-import { handleFor } from "../session";
+import { sessionFor } from "../session";
 import { store } from "./store";
 
 const sampleAllowed = (rowCount: number): boolean => records.sampleFallbackAllowed({ nodeEnv: process.env.NODE_ENV, rowCount });
 
-// The signed-in person's Person id, when the signed-in staff member is the one the session handle names. The handle is the sample id.
+// The signed-in person's Person id, when the signed-in staff member is the one the session's staff id names.
 async function signedInPersonId(slackId: string): Promise<string | null> {
   const viewer = await readViewer();
   if (!viewer?.access) return null;
-  return handleFor(viewer.access, viewer.displayName) === slackId ? viewer.id : null;
+  return sessionFor(viewer).slackId === slackId ? viewer.id : null;
 }
 
 async function signedInViewerId(): Promise<string> {

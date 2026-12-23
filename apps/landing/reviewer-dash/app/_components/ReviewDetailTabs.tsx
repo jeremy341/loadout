@@ -7,7 +7,7 @@ import { ReadmePanel } from "@/reviewer-dash/app/_components/ReadmePanel";
 import type { CommitResult } from "@/reviewer-dash/lib/commits";
 import type { HackatimePersonReport, LapseEvidence } from "@/reviewer-dash/lib/hackatimeEvidence";
 import type { JournalRow, ReviewAuditRow } from "@/reviewer-dash/lib/db";
-import type { YswsShip } from "@/reviewer-dash/lib/ysws";
+import type { ReviewArchiveStatus, YswsShip } from "@/reviewer-dash/lib/ysws";
 import { CommitList } from "@/reviewer-dash/app/_components/CommitList";
 import { renderMarkdown } from "@/reviewer-dash/lib/markdown";
 import { HackatimePanel } from "@/reviewer-dash/app/_components/HackatimePanel";
@@ -221,7 +221,7 @@ export function ReviewDetailTabs({
   contributorNames: Record<string, string>;
   reviewAudits: ReviewAuditRow[];
   yswsShips: YswsShip[];
-  yswsArchiveStatus: "ready" | "loading" | "unavailable";
+  yswsArchiveStatus: ReviewArchiveStatus;
   yswsImport: YswsImport | null;
   /** One report per contributor with linked Hackatime projects. */
   hackatimeReports: HackatimePersonReport[];
@@ -259,6 +259,8 @@ export function ReviewDetailTabs({
   }, [hackatimeReports.length]);
 
   const yswsMatches = yswsShips.filter((s) => s.urlMatch);
+  // A count of 0 reads as "checked, none found", so the tab shows no number until something was compared.
+  const yswsFound = yswsMatches.length + (yswsImport ? 1 : 0);
   const multipleContributors = hackatimeReports.length > 1 || Object.keys(contributorNames).length > 1;
 
   // An update ship shows its own entries; the ones approved on an earlier ship fold away, read only, since their hours were credited.
@@ -274,7 +276,7 @@ export function ReviewDetailTabs({
     { key: "journals", label: "Journals", count: currentJournals.length },
     { key: "hackatime", label: "Hackatime" },
     { key: "reviews", label: "Past reviews", count: reviewAudits.length },
-    { key: "ysws", label: "Other YSWS", count: yswsMatches.length + (yswsImport ? 1 : 0) },
+    { key: "ysws", label: "Other YSWS", count: yswsArchiveStatus === "ready" || yswsFound > 0 ? yswsFound : undefined },
     ...(canViewAiTime ? [{ key: "ai_time" as const, label: "AI time" }] : []),
   ];
 
@@ -429,12 +431,14 @@ export function ReviewDetailTabs({
             </Callout>
           </div>
         )}
-        {sampleShip && (
-          <DataNote kind="not-connected" className="mx-4 mt-3">
-            The archive of other programs is not connected on staging. A result below is sample data and is not a clean duplicate check.
-          </DataNote>
-        )}
-        {yswsArchiveStatus !== "ready" ? (
+        {yswsArchiveStatus === "not_connected" ? (
+          <div className="p-4">
+            <Callout tone="warning" icon="important">
+              Not run: no archive of other programs is connected, so this ship was not compared with any. Do not treat this as a
+              clean duplicate check. Look the repository and demo up by hand if you have doubts.
+            </Callout>
+          </div>
+        ) : yswsArchiveStatus !== "ready" ? (
           <div className="p-4">
             <Callout tone="warning" icon="important">
               {yswsArchiveStatus === "loading"

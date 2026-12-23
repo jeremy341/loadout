@@ -61,6 +61,7 @@ Written from the code on this base. Each names its routes and code, and says wha
 | [`reviewer-fields-deflation.md`](reviewer-fields-deflation.md) | Scoped brief, 21 Dec 2026 | Per-person hours on team ships and owner-defined review questions |
 | [`reviewer-staff-shop.md`](reviewer-staff-shop.md) | Scoped brief, 21 Dec 2026 | The staff Shop and Item details pages on the real catalogue: shown, units left and price |
 | [`reviewer-hub-tabs.md`](reviewer-hub-tabs.md) | Scoped brief, 21 Dec 2026 | The owner rail as 14 links, with related pages as tabs on a hub |
+| [`reviewer-desk-real-ships.md`](reviewer-desk-real-ships.md) | Record, 23 Dec 2026 | Desk pages that only worked on sample data: history, the Reviewed tab, project actions, forms, age exceptions, settings and the public queue bar |
 
 ## Staff-stream briefs (open or untouched)
 

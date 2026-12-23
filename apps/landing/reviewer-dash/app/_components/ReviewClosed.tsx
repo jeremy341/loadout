@@ -33,7 +33,7 @@ export function ReviewClosed({
   if (isOwn)
     return (
       <EmptyState title="Your own submission" icon="private">
-        Someone else has to review it.
+        {isFinalStage ? "Another owner has to give the final verdict." : "Someone else has to review it."}
       </EmptyState>
     );
   if (!isReviewer)

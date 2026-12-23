@@ -204,7 +204,6 @@ export default async function ReviewDetail({
   // Matched by Person id and by handle, so it holds for real ships and sample ones alike.
   const isProjectOwner = viewerIsOnProject(access, p, []);
   const isOwn = isProjectOwner || viewerIsOnProject(access, p, allCollaborators);
-  const isCollaborator = isOwn && !isProjectOwner;
   // Other reviewers' words about the builder's own work (past review notes, staff notes, the first reviewer's note) are not shown to
   // the builder or a collaborator; the verdicts themselves still are.
   const reviewAudits = isOwn ? withoutReviewerNotes(data.reviewAudits) : data.reviewAudits;
@@ -662,7 +661,7 @@ export default async function ReviewDetail({
               />
             ) : (
               <div className="flex flex-col items-start gap-3 rounded-lg border border-[var(--border)] bg-[var(--sunken)] p-4">
-                <p className="font-bold text-sm">Preview mode: another reviewer has this ship</p>
+                <p className="font-bold text-sm">Preview mode</p>
                 <p className="hc-caption text-sm">
                   You can inspect the project and its evidence. The form opens here when they finish or their claim expires
                   (it lasts 30 minutes without activity).
@@ -1216,17 +1215,6 @@ export default async function ReviewDetail({
                 An owner lets you do the first pass on your own ship for now. It earns no reviewer pay, and someone else still gives
                 the final verdict.
               </p>
-            </Callout>
-          )}
-
-          {isCollaborator && ownBlocked && p.status === "shipped" && (
-            <Callout tone="warning" icon="private">
-              This is your own submission. Another reviewer has to do the first pass.
-            </Callout>
-          )}
-          {isCollaborator && isFinalStage && (
-            <Callout tone="warning" icon="private">
-              Your own submission. Another owner has to give the final verdict.
             </Callout>
           )}
 

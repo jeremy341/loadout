@@ -224,3 +224,44 @@ describe("the chat module", () => {
     expect(clock.timers).toHaveLength(0);
   });
 });
+
+describe("questions the public Docs cover", () => {
+  const covered = { text: "Ore is earned by shipping.", links: ["/docs/ore"] };
+
+  test("an @-mention or a direct message is answered through the Docs path, with no conversation call", async () => {
+    for (const event of [{ text: `<@${BOT_USER_ID}> how do I earn Ore?` }, { text: "how do I earn Ore?", channel: "D0000000001", channel_type: "im" }]) {
+      const s = await setup();
+      const asked: [string, string | undefined][] = [];
+      s.ctx.answer = async (question, asker) => {
+        asked.push([question, asker?.lane]);
+        return covered;
+      };
+      await s.send(event);
+      await s.run();
+      expect(asked).toEqual([["how do I earn Ore?", "ask"]]);
+      expect(s.lanesCalled()).toEqual([]);
+      expect(String(s.ctx.says[0]?.text)).toContain("Ore is earned by shipping.");
+      expect(String(s.ctx.says[0]?.text)).toContain("/docs/ore");
+    }
+  });
+
+  test("not covered, unavailable or only named: the ordinary reply follows", async () => {
+    const answers = [null, { unavailable: true } as const, { text: "That detail is not published yet.", links: [], notice: true as const }];
+    for (const answer of answers) {
+      const s = await setup();
+      s.ctx.answer = async () => answer;
+      await s.send({ text: `<@${BOT_USER_ID}> how do I earn Ore?` });
+      await s.run();
+      expect(s.ctx.says[0]?.text).toBe("nice, love that");
+    }
+    const named = await setup();
+    let asks = 0;
+    named.ctx.answer = async () => {
+      asks += 1;
+      return covered;
+    };
+    await named.send({ text: "hannes, how do I earn Ore?" });
+    await named.run();
+    expect(asks).toBe(0);
+  });
+});

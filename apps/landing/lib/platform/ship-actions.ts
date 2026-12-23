@@ -23,7 +23,10 @@ import { uploadsEnabled } from "./uploads";
 import { shipSources } from "./ship-sources";
 import { checkShip, needsChangeNote, type ShipBlocker } from "./ship-gate";
 import { checkProjectRecordInput } from "./project-record";
+import { notifyResubmitted } from "./review-notify";
+import { alertShipSubmitted } from "./team-alerts";
 import { builderMove, canonicalStatus } from "./ship";
+import { SUBMISSIONS_CLOSED_MESSAGE, submissionDeadline, submissionsClosedFor } from "./submission-deadline";
 import { requireWritableViewer } from "./session";
 import type { Prisma } from "../generated/prisma/client";
 
@@ -50,6 +53,9 @@ const SHIP_FIELDS = {
   resubmitCount: true,
   approvedMinutes: true,
   firstShippedAt: true,
+  submittedAt: true,
+  statusChangedAt: true,
+  deadlineExtendedUntil: true,
 } as const;
 const JOURNAL_FIELDS = { id: true, hours: true, body: true, createdAt: true, keptMinutes: true, lapseUrl: true, status: true } as const;
 
@@ -97,6 +103,9 @@ export async function submitShip(_prev: FormState, formData: FormData): Promise<
   if (!record.ok) return error(record.message, record.field);
 
   const now = new Date();
+  // Off unless a deadline is configured (submission-deadline.ts). Checked again inside the transaction.
+  const deadline = submissionDeadline();
+  if (submissionsClosedFor({ ...project, status: canonicalStatus(project.status) }, now, deadline)) return error(SUBMISSIONS_CLOSED_MESSAGE);
   const changeNote = text(formData.get("changeNote"));
   // The README and the account checks wait on other services, so they run before the journal lock is taken.
   const sources = await shipSources(project);
@@ -110,6 +119,7 @@ export async function submitShip(_prev: FormState, formData: FormData): Promise<
     await lockProjectJournal(tx, project.id);
     const current = await tx.project.findFirst({ where: { id: project.id, ownerId: viewer.id, status: project.status }, select: SHIP_FIELDS });
     if (!current) return { ok: false as const, state: error(CHANGED) };
+    if (submissionsClosedFor({ ...current, status: canonicalStatus(current.status) }, now, deadline)) return { ok: false as const, state: error(SUBMISSIONS_CLOSED_MESSAGE) };
     const entries = await tx.journalEntry.findMany({
       where: { projectId: current.id, author: { bannedAt: null } },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
@@ -145,6 +155,10 @@ export async function submitShip(_prev: FormState, formData: FormData): Promise<
   if (!submitted.ok) return submitted.state;
   // The review channel invite, once per person (after the first shipped project). Never fails the submit.
   await queueReviewInvite(viewer.id);
+  // The team's review channel, when switched on (team-alerts.ts). Never fails the submit.
+  await alertShipSubmitted(project.id, move, now);
+  // The reviewer who asked for changes hears the ship is back, if they asked to. Never fails the submit.
+  if (move === "resubmit") await notifyResubmitted(project.id);
   // Double-dip evidence (lib/platform/fraud): compare the links with earlier credited work and leave a FraudCheck row for the desk.
   // It runs after the response so the archive lookup never makes the builder wait, and a failure here never fails the submit.
   try {

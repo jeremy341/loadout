@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { searchPlayers, type PlayerHit } from "@/reviewer-dash/app/actions";
+import { searchPlayers, sendNotification, type PlayerHit } from "@/reviewer-dash/app/actions";
 import { Button, Card, CardHeader, Field, Input, Muted, Textarea } from "@/reviewer-dash/app/_ui/ui";
 
 export function NotifyForm() {
@@ -73,8 +73,10 @@ export function NotifyForm() {
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
       <Card>
-        <form onSubmit={(event) => event.preventDefault()} className="flex flex-col gap-4">
-
+        <form action={sendNotification} className="flex flex-col gap-4">
+          <input type="hidden" name="backTo" value="/notify" />
+          <input type="hidden" name="audience" value={everyone ? "everyone" : "one"} />
+          <input type="hidden" name="userId" value={everyone ? "" : (selected?.id ?? "")} />
           <div className="flex flex-col gap-2">
             <span className="hc-label">Audience</span>
             <div className="hc-segmented w-fit" role="group" aria-label="Audience">
@@ -171,13 +173,18 @@ export function NotifyForm() {
             />
           </Field>
 
+          {everyone && (
+            <label className="hc-check">
+              <input type="checkbox" name="confirm" value="yes" required />
+              <span>Yes, send this to every builder.</span>
+            </label>
+          )}
+
           <div className="flex flex-wrap items-center gap-3">
-            <Button type="submit" icon="send-fill" disabled aria-describedby="notify-unavailable">
-              Sending unavailable
+            <Button type="submit" icon="send-fill">
+              Send
             </Button>
-            <Muted className="text-sm">
-              <span id="notify-unavailable">Nothing is sent from this site yet. This is a draft and preview only.</span>
-            </Muted>
+            <Muted className="text-sm">Goes to the in-app list and, for linked Slack accounts, as a DM from Hannes.</Muted>
           </div>
         </form>
       </Card>

@@ -68,6 +68,8 @@ const AUDIT_VERDICT: Record<string, { label: string; tone: Tone }> = {
   first_pass_banned: { label: "First pass proposed ban", tone: "danger" },
   ban_overturned: { label: "Ban overturned", tone: "info" },
   sent_back: { label: "Sent back to first pass", tone: "info" },
+  unshipped: { label: "Unshipped", tone: "info" },
+  ban_lifted: { label: "Ban lifted", tone: "info" },
   approved: { label: "Approved", tone: "success" },
   needs_changes: { label: "Changes requested", tone: "danger" },
   banned: { label: "Banned", tone: "danger" },
@@ -136,11 +138,11 @@ export default async function ProjectPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; ok?: string }>;
 }) {
   const access = await requirePage("reviewer");
   const { id } = await params;
-  const { error } = await searchParams;
+  const { error, ok } = await searchParams;
   const projectId = Number(id);
   if (!Number.isFinite(projectId)) notFound();
   const data = await getProject(projectId);
@@ -204,17 +206,27 @@ export default async function ProjectPage({
   // Banning, archiving, rejecting and sending back are admin actions;
   // reviewers only grade. Owner-only.
   const canModerate = can(access, "owner");
+  // Send back, archive, reject, ban and lift only change sample rows: nothing behind them exists for a real ship, so they are not
+  // offered there. Correcting approved hours is real (lib/platform/review-actions.ts).
+  const isReal = isRealId(project.id);
   // The Flagship mark is a grading call, not moderation, so any reviewer can do it, same as the initial verdict.
-  // Flagships are planned but not built (plans/ROADMAP.md), so a real ship has no Flagship mark to set.
-  const canPeak = can(access, "reviewer") && !isRealId(project.id);
-  const canReReview = canModerate && (project.status === "approved" || project.status === "needs_changes");
+  // On a real ship the mark is only set on one that was submitted and isn't banned, and never on the viewer's own (desk-extras.ts).
+  const canPeak = can(access, "reviewer") && (!isReal || (!ownProject && !project.banned_at && project.status !== "draft"));
+  const canReReview = canModerate && !isReal && (project.status === "approved" || project.status === "needs_changes");
   // Changing approved hours moves Ore and can cancel a builder's orders, so owners only (see deflateProjectHours in actions-people.ts).
-  const canDeflate = access.isOwner && project.status === "approved" && !project.banned_at && !project.rejected_at;
+  const canDeflate = access.isOwner && project.status === "approved" && !project.banned_at && !project.rejected_at && !(isReal && ownProject);
   const ownerName = (handle: string | null) =>
     project.users
       ? // Legal name for owners/final reviewers only.
         builderNameFor(access, project.users, { handle })
       : project.user_id;
+  // On a real team ship the hours are corrected one journal entry at a time, because the Ore belongs to that entry's author.
+  const teamEntries = isReal && journals.some((j) => j.user_id !== project.user_id);
+  const authorName = (userId: string) => {
+    if (userId === project.user_id) return ownerName(null);
+    const mate = collaborators.find((c) => c.user_id === userId);
+    return mate?.users ? builderNameFor(access, mate.users) : userId;
+  };
 
   return (
     <div className="flex flex-col gap-6">
@@ -295,17 +307,13 @@ export default async function ProjectPage({
 
       <ProjectRecordSummary project={project} />
 
-      {(error || project.rejected_at || project.banned_at || project.system_note || project.hours_deflated_at) && (
+      {(error || ok || project.rejected_at || project.banned_at || project.system_note || project.hours_deflated_at) && (
         <div className="flex flex-col gap-2">
-          <Flash error={error} />
+          <Flash error={error} ok={ok} />
           {project.rejected_at && (
             <Callout tone="danger" icon="view-close">
               <div className="font-bold">Rejected{project.reject_by ? ` by ${project.reject_by}` : ""}</div>
               {project.reject_reason && <div className="mt-1 break-words">{project.reject_reason}</div>}
-              <div className="mt-2 text-xs">
-                The builder was told who rejected it, the reason, and to contact the LOADOUT team if it&apos;s a
-                mistake.
-              </div>
             </Callout>
           )}
           {project.banned_at && (
@@ -313,8 +321,7 @@ export default async function ProjectPage({
               <div className="font-bold">Banned permanently{project.ban_by ? ` by ${project.ban_by}` : ""}</div>
               {project.ban_reason && <div className="mt-1 break-words">{project.ban_reason}</div>}
               <div className="mt-2 text-xs">
-                This project can never be shipped again. The builder was told who banned it, the reason, and to
-                contact the LOADOUT team.
+                This project can never be shipped again.
               </div>
             </Callout>
           )}
@@ -557,9 +564,23 @@ export default async function ProjectPage({
             <Card>
               <CardHeader title="Staff actions" icon="admin-badge" />
               <p className="hc-caption mb-3 text-sm">
-                Everything here is reversible and kept in history. Nothing is erased.
+                {isReal
+                  ? "Archive, reject and send back are not built for real ships yet. A ship is banned with the Ban verdict in its second pass, and an owner can lift that ban here."
+                  : "Everything here is reversible and kept in history. Nothing is erased."}
               </p>
-              <div className="flex flex-wrap items-center gap-2">
+              {isReal && project.banned_at && !ownProject && (
+                <form action={unbanProject} className="flex flex-col gap-2">
+                  <input type="hidden" name="projectId" value={project.id} />
+                  <p className="hc-caption text-sm">Lifting puts the ship back in review and tells the builder. No Ore moves.</p>
+                  <Input name="reason" required placeholder="Why lift the ban (kept in the audit log)" />
+                  <div>
+                    <ActionButton variant="outline" size="sm" pendingLabel="Lifting..." confirm="Lift the ban on this project?">
+                      Lift ban
+                    </ActionButton>
+                  </div>
+                </form>
+              )}
+              {!isReal && <div className="flex flex-wrap items-center gap-2">
                 {canReReview && (
                   <form action={reReviewProject}>
                     <input type="hidden" name="projectId" value={project.id} />
@@ -595,25 +616,25 @@ export default async function ProjectPage({
                     </ActionButton>
                   </form>
                 )}
-              </div>
+              </div>}
 
-              {!project.rejected_at && (
+              {!isReal && !project.rejected_at && (
                 <div className={DIVIDER}>
                   <h3 className="hc-heading text-sm">Reject project</h3>
                   <p className="hc-caption mb-2 mt-1 text-xs">
-                    Removes this project from LOADOUT and tells the builder who rejected it and why. Reversible. This is
+                    Removes this project from LOADOUT. No message is sent to the builder. Reversible. This is
                     not a builder ban: propose that from the{" "}
                     <TextLink href={`/players/${project.user_id}`}>builder page</TextLink>.
                   </p>
                   <form action={rejectProject} className="flex flex-col gap-2">
                     <input type="hidden" name="projectId" value={project.id} />
-                    <Input name="reason" required placeholder="Reason (shown to the builder)" />
+                    <Input name="reason" required placeholder="Reason" />
                     <div>
                       <ActionButton
                         variant="danger"
                         size="sm"
                         pendingLabel="Rejecting..."
-                        confirm="Reject this project? The builder is told who rejected it and why."
+                        confirm="Reject this project?"
                       >
                         Reject project
                       </ActionButton>
@@ -622,7 +643,7 @@ export default async function ProjectPage({
                 </div>
               )}
 
-              {!project.banned_at && (
+              {!isReal && !project.banned_at && (
                 <div className={DIVIDER}>
                   <h3 className="hc-heading text-sm">Ban project (permanent)</h3>
                   <p className="hc-caption mb-2 mt-1 text-xs">
@@ -631,7 +652,7 @@ export default async function ProjectPage({
                   </p>
                   <form action={banProject} className="flex flex-col gap-2">
                     <input type="hidden" name="projectId" value={project.id} />
-                    <Input name="reason" required placeholder="Reason for the ban (shown to the builder)" />
+                    <Input name="reason" required placeholder="Reason for the ban" />
                     <div>
                       <ActionButton
                         variant="danger"
@@ -652,45 +673,80 @@ export default async function ProjectPage({
                   <h3 className="hc-heading text-sm">Correct approved hours</h3>
                   <p className="hc-caption mb-2 mt-1 text-xs">
                     Changes credited hours after approval, up or down, e.g. when a second pass found an over-claim
-                    or more work. Fill in the new hours only for the people who should change, a blank box leaves
-                    that person alone. Lowering takes their Ore back down to what the new hours are worth
-                    ({ORE_PER_HOUR} Ore an hour) and cancels any pending order that can no longer be covered.
-                    Raising credits the difference. Either way they are told your reason.
+                    or more work.{" "}
+                    {isReal ? (
+                      <>
+                        Lowering takes back the Ore ({ORE_PER_HOUR} Ore an hour) that is still unspent; raising credits the
+                        difference. Pending orders are not cancelled and no message is sent. When Ore moves, your reason is
+                        written on that person&apos;s ledger entry.
+                      </>
+                    ) : (
+                      <>
+                        Fill in the new hours only for the people who should change, a blank box leaves that person alone.
+                        Lowering takes their Ore back down to what the new hours are worth ({ORE_PER_HOUR} Ore an hour) and
+                        cancels any pending order that can no longer be covered. Raising credits the difference. No message
+                        is sent.
+                      </>
+                    )}
                   </p>
                   <form action={deflateProjectHours} className="flex flex-col gap-2">
                     <input type="hidden" name="projectId" value={project.id} />
-                    <div className="flex flex-col gap-1.5">
-                      <label className="flex items-center gap-2 text-sm">
-                        <Input name="hours_owner" type="number" step="0.1" min="0" placeholder="New hours" className="w-32" />
-                        <span>
-                          {project.users ? ownerName(null) : project.user_id}
-                          <span className="hc-caption"> (builder, now {project.approved_hours ?? totalHours}h)</span>
-                        </span>
-                      </label>
-                      {collaborators
-                        .filter((c) => c.status === "accepted" && Number(c.approved_hours) > 0)
-                        .map((c) => (
-                          <label key={c.id} className="flex items-center gap-2 text-sm">
-                            <Input name={`hours_${c.id}`} type="number" step="0.1" min="0" placeholder="New hours" className="w-32" />
-                            <span>
-                              {c.users ? builderNameFor(access, c.users) : c.user_id}
-                              <span className="hc-caption"> (teammate, now {Number(c.approved_hours)}h)</span>
-                            </span>
+                    {isReal ? (
+                      <div className="flex flex-col gap-1.5">
+                        {teamEntries && (
+                          <label className="flex flex-col gap-1 text-sm">
+                            <span>Journal entry</span>
+                            <select name="journalSeq" required defaultValue="" className="hc-input">
+                              <option value="" disabled>Pick the entry to correct</option>
+                              {journals.map((j) => (
+                                <option key={j.id} value={j.id}>
+                                  {authorName(j.user_id)}: {j.title || `Entry ${j.id}`} (keeps {Math.round((j.approved_hours ?? j.hours) * 10) / 10}h of {Math.round(j.hours * 10) / 10}h)
+                                </option>
+                              ))}
+                            </select>
                           </label>
-                        ))}
-                    </div>
+                        )}
+                        <label className="flex items-center gap-2 text-sm">
+                          <Input name="hours" type="number" step="0.1" min="0" required placeholder="New hours" className="w-32" />
+                          <span className="hc-caption">
+                            {teamEntries ? "hours this entry keeps" : `approved total, now ${Math.round((project.approved_hours ?? 0) * 10) / 10}h`}
+                          </span>
+                        </label>
+                      </div>
+                    ) : (
+                      <div className="flex flex-col gap-1.5">
+                        <label className="flex items-center gap-2 text-sm">
+                          <Input name="hours_owner" type="number" step="0.1" min="0" placeholder="New hours" className="w-32" />
+                          <span>
+                            {project.users ? ownerName(null) : project.user_id}
+                            <span className="hc-caption"> (builder, now {project.approved_hours ?? totalHours}h)</span>
+                          </span>
+                        </label>
+                        {collaborators
+                          .filter((c) => c.status === "accepted" && Number(c.approved_hours) > 0)
+                          .map((c) => (
+                            <label key={c.id} className="flex items-center gap-2 text-sm">
+                              <Input name={`hours_${c.id}`} type="number" step="0.1" min="0" placeholder="New hours" className="w-32" />
+                              <span>
+                                {c.users ? builderNameFor(access, c.users) : c.user_id}
+                                <span className="hc-caption"> (teammate, now {Number(c.approved_hours)}h)</span>
+                              </span>
+                            </label>
+                          ))}
+                      </div>
+                    )}
                     <Textarea
                       name="reason"
                       required
                       rows={2}
-                      placeholder="Reason (shown to the builder, and any affected teammates)"
+                      placeholder="Reason"
                     />
                     <div>
                       <ActionButton
                         variant="danger"
                         size="sm"
                         pendingLabel="Saving..."
-                        confirm="Change this project's hours? This immediately adjusts Ore (lowering takes it back and may cancel pending orders, raising credits the difference) for the people you filled in, and tells them why."
+                        confirm="Change this project's hours? This adjusts Ore immediately."
                       >
                         Change hours
                       </ActionButton>

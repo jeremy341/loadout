@@ -17,6 +17,7 @@ import { runErasureJob } from "./jobs/erasure";
 import { runHackatimeSync } from "./jobs/hackatime-sync";
 import { runQueueHealth } from "./jobs/queue-health";
 import { runRateLimitCleanup } from "./jobs/rate-limit-cleanup";
+import { runReviewAssignments } from "./jobs/review-assignments";
 import { runSessionCleanup } from "./jobs/session-cleanup";
 import { runSponsorCleanup } from "./jobs/sponsor-cleanup";
 import { runStatsSnapshot } from "./jobs/stats-snapshot";
@@ -38,6 +39,7 @@ export type JobName =
   | "hackatime-sync"
   | "stats-snapshot"
   | "queue-health"
+  | "review-assignments"
   | "rate-limit-cleanup"
   | "session-cleanup"
   | "sponsor-cleanup"
@@ -75,6 +77,10 @@ export const JOBS: Readonly<Record<JobName, JobDefinition>> = Object.freeze({
   "queue-health": {
     description: "Counts the review-queue ships waiting too long and the failing or stuck BotOutbox rows. Reads only.",
     run: runQueueHealth,
+  },
+  "review-assignments": {
+    description: "Reminds reviewers of re-shipped ships and returns overdue ones to the queue; off unless LOADOUT_REVIEW_ASSIGNMENT_REMINDERS is on.",
+    run: (now) => runReviewAssignments(now),
   },
   "session-cleanup": {
     description: "Removes expired sessions, old bot cache rows, and other data past retention.",

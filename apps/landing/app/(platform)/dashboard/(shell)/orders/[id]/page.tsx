@@ -9,6 +9,8 @@ import { Metric, MetricStrip } from "@/components/ui/Data";
 import { Status } from "@/components/ui/Status";
 import { CancelOrder } from "@/app/_components/platform/expeditions/CancelOrder";
 import { nextStepText, statusDay } from "@/lib/platform/orders";
+import { isDeliveryLink } from "@/lib/platform/delivery-code";
+import { buyerCatalogue } from "@/lib/platform/shop-catalogue";
 import { viewCount, viewLines, viewTotal } from "@/lib/platform/orders-view";
 import { getEarnedShopProgress } from "@/lib/platform/earned-shop-progress";
 import { requireViewer } from "@/lib/platform/session";
@@ -22,21 +24,32 @@ const ore = (value: number) => `${value.toLocaleString("en-GB")} Ore`;
 // One order of the signed-in person (the address is the order number in lower case, as in /dashboard/orders/lo-1101): where it
 // is on its rail (Placed, Packed, Shipped, Delivered), what happens next, and its lines as paid. A cancelled order shows a
 // Cancelled status, where its rail stopped and that the Ore went back. The stat sheets show only what is stored: the day it was placed, the items, the total and, once
-// it has shipped, the tracking or grant reference. A ship-to address is not stored, so it is not shown. Cancel order is offered only while it is placed and the shop-ordering flag is on. An unknown id,
+// it has shipped, the tracking or grant reference. A ship-to address is not shown here. An order with nothing to post shows its link
+// or code once it is sent (only to its buyer), and one staff cancelled shows their reason. Cancel order is offered only while it is
+// placed, nobody has claimed it and the shop-ordering flag is on. An unknown id,
 // or someone else's order, is a plain 404. Local development shows fixture orders for a person with no real ones.
 export default async function OrderPage({ params }: { params: Promise<{ id: string }> }) {
   const viewer = await requireViewer();
   const { id } = await params;
-  const [order, progress] = await Promise.all([
+  const [order, progress, catalogue] = await Promise.all([
     orderForViewer(viewer.id, id),
     getEarnedShopProgress(viewer.id),
+    buyerCatalogue(viewer.id),
   ]);
   if (!order) notFound();
   const { approved } = progress;
   const cancelled = order.cancelled === true;
-  const canCancel = !cancelled && order.status === "placed" && order.paid !== undefined && (await shopOrderingOn());
+  const cancellable = !cancelled && order.status === "placed" && order.paid !== undefined && (await shopOrderingOn());
+  const canCancel = cancellable && !order.claimed;
 
-  const lines = viewLines(order, approved);
+  const lines = viewLines(order, approved, catalogue.find);
+  const open = order.status === "placed" || order.status === "packed";
+  const next = !order.noParcel
+    ? nextStepText(order.status)
+    : open
+      ? "Nothing is posted. Your link or code appears here once the team sends it."
+      : "Sent. There is nothing to wait for in the post.";
+  const link = order.delivery?.value && isDeliveryLink(order.delivery.value) ? order.delivery.value : null;
 
   return (
     <div className="ol-detail">
@@ -72,13 +85,32 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
       <section className="ol-section pf-paper" aria-labelledby="progress-heading">
         <h2 id="progress-heading" className="pf-z-heading">Progress</h2>
         <OrderRail days order={order} label="Order progress" />
-        <p className="ex-closed">{cancelled ? "This order was cancelled. The Ore you paid went back to your balance." : nextStepText(order.status)}</p>
+        <p className="ex-closed">{cancelled ? "This order was cancelled. The Ore you paid went back to your balance." : next}</p>
+        {cancelled && order.cancelReason ? <p className="ex-closed">Reason from the team: {order.cancelReason}</p> : null}
+        {cancellable && order.claimed ? <p className="ex-closed">Someone is already sourcing this order, so it can no longer be cancelled here. Ask the LOADOUT team in Slack.</p> : null}
         {canCancel ? (
           <div className="ol-meta-actions">
             <CancelOrder number={order.number} action={cancelOrderAction} />
           </div>
         ) : null}
       </section>
+
+      {order.delivery ? (
+        <section className="ol-section pf-paper" aria-labelledby="delivery-heading">
+          <h2 id="delivery-heading" className="pf-z-heading">{order.delivery.value ? "Your link or code" : "How it was sent"}</h2>
+          {link ? (
+            <p>
+              <a className="ol-code" href={link} target="_blank" rel="noopener noreferrer">
+                {link}
+              </a>
+            </p>
+          ) : order.delivery.value ? (
+            <p className="ol-code">{order.delivery.value}</p>
+          ) : null}
+          {order.delivery.note ? <p>{order.delivery.note}</p> : null}
+          {order.delivery.value ? <p className="ex-closed">Keep it to yourself: anyone who has it can use it.</p> : null}
+        </section>
+      ) : null}
 
       <section className="ol-section pf-paper" aria-labelledby="items-heading">
         <h2 id="items-heading" className="pf-z-heading">Items</h2>
@@ -103,7 +135,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                     <span className="ex-thumb">
                       <ShopPhoto item={line.item} />
                     </span>
-                    <Link href={`/dashboard/shop/${line.item.id}`}>{line.item.name}</Link>
+                    {line.item.offShelf ? line.item.name : <Link href={`/dashboard/shop/${line.item.id}`}>{line.item.name}</Link>}
                   </span>
                 </th>
                 <td className="ol-right">{line.quantity}</td>

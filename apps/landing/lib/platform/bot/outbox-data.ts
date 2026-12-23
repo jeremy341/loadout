@@ -3,8 +3,8 @@
 // API:
 //   enqueue(input) -> EnqueueResult                       idempotent on dedupeKey; the href must be a site path
 //   enqueueNotificationDm(personId, input) -> { ok, queued } | { ok: false }
-//                                                         queued only when the person has a linked Slack id, is not banned and has the kind on.
-//                                                         The site's notify() can call this later; it is not wired in yet.
+//                                                         queued only when the person has a linked Slack id, is not banned and has the kind on
+//                                                         (moderation and team-access notices skip the last two).
 //   enqueueThreadReply(ticket, messageId, text, client?)  a helper's dashboard reply for the bot to post into the ticket's thread.
 //                                                         Encoding (the bot reads it this way): kind "ticket-reply:<ticketId>",
 //                                                         slackId = the ticket's channel id, href = the ticket's message time (the
@@ -26,7 +26,7 @@
 //   failOutbox(id, code, final, now?)                     order alerts fail immediately; other kinds use failDecision (outbox.ts)
 import { randomUUID } from "crypto";
 import type { PrismaClient } from "../../generated/prisma/client";
-import { checkPrefKind } from "../notifications";
+import { checkPrefKind, isMandatory } from "../notifications";
 import { getPrefs } from "../notifications-data";
 import { db } from "../db";
 import { checkChannelSlackId, isSlackId } from "./auth";
@@ -44,6 +44,7 @@ import {
   OUTBOX_CLAIM_MAX,
   OUTBOX_LEASE_MS,
   resolverText,
+  reviewDeskBase,
   sentRowsCutoff,
   siteBase,
   ticketReplyDedupe,
@@ -76,7 +77,7 @@ async function put(client: Client, row: { kind: string; slackId: string; text: s
 export async function enqueue(input: NewItem, client?: Client): Promise<EnqueueResult> {
   if (!isSlackId(input.slackId)) return { ok: false, message: "slackId must be a Slack id" };
   if (input.dedupeKey.trim() === "") return { ok: false, message: "dedupeKey is required" };
-  const href = checkHref(input.href, siteBase());
+  const href = checkHref(input.href, siteBase(), reviewDeskBase());
   if (!href.ok) return { ok: false, message: href.message };
   const row = await put(client ?? db(), { kind: input.kind, slackId: input.slackId, text: clipOutbox(input.text), href: href.value, dedupeKey: input.dedupeKey });
   return { ok: true, id: row.id };
@@ -89,7 +90,7 @@ export async function enqueueNotificationDm(
   const kind = checkPrefKind(input.kind);
   if (!kind) return { ok: false, message: "unknown notification kind" };
   const person = await db().person.findUnique({ where: { id: personId }, select: { slackId: true, bannedAt: true } });
-  if (!person || person.bannedAt || !isSlackId(person.slackId)) return { ok: true, queued: false };
+  if (!person || (person.bannedAt && !isMandatory(kind)) || !isSlackId(person.slackId)) return { ok: true, queued: false };
   const prefs = await getPrefs(personId);
   if (!prefs[kind]) return { ok: true, queued: false };
   const result = await enqueue({
@@ -341,7 +342,13 @@ export async function failOutbox(
     // CAS on both status and the exact attempt count. A concurrent ack (status sent) or another failure (attempts moved on)
     // makes this match 0 rows; re-read and recompute instead of overwriting a newer attempt count with a stale one.
     const won = await db().botOutbox.updateMany({ where: { id, status: "pending", attempts: row.attempts }, data });
-    if (won.count === 1) return { ok: true, status: data.status };
+    if (won.count !== 1) continue;
+    // A public verdict post that will never be sent: the owners are told. Loaded late, so the outbox does not depend on the notices.
+    if (data.status === "failed" && row.kind === channelPostKind("review-verdict")) {
+      const { tellOwnersPostFailed } = await import("../verdict-alerts");
+      await tellOwnersPostFailed({ key: row.dedupeKey, code, href: row.href });
+    }
+    return { ok: true, status: data.status };
   }
 }
 

@@ -16,11 +16,14 @@ import { store } from "./store";
 import type { ReportRow } from "./moderation-data";
 import { listBans, listViolations, moderationForPlayer, reportsAgainstOwner } from "./moderation";
 import { listLiveAccounts, liveAccount, liveProjectsByOwner } from "./people-live";
+import { loadCountedAudits, loadReal, sampleShipsOn } from "../real";
+import { isReviewVerdict } from "../reviewStats";
 import {
   OWNER_IDS,
   peopleStore,
   playerById,
   playerRows,
+  teamKeysForPeople,
   addUnshippedProjects,
   type HelperRowSample,
   type TeamLogRow,
@@ -48,7 +51,7 @@ const projectOf = (row: ProjectRow): ProjectRow => ({ ...row, ...(store.override
 // u-<handle>; an account is its Person id, which is what the moderation, order and report rows link by. `live` tells them apart.
 export async function listPlayers(query?: string) {
   const needle = (query ?? "").replace(/[,()%*\\]/g, " ").trim().toLowerCase();
-  const sample = playerRows()
+  const sample = (sampleShipsOn() ? playerRows() : [])
     .filter((u) => !needle || u.display_name.toLowerCase().includes(needle) || u.real_name.toLowerCase().includes(needle))
     .map((u) => ({ ...u, live: false }));
   const accounts = (await listLiveAccounts(needle)).map((u) => ({ ...u, live: true }));
@@ -69,7 +72,7 @@ export async function listPlayers(query?: string) {
 // A sample builder (u-<handle>) first, then the account whose Person id or handle the address names. A real person's projects are the
 // ships the desk holds; the bans, violations and proposals are the database rows for that id either way.
 export async function getPlayer(id: string) {
-  const sample = playerById(id);
+  const sample = sampleShipsOn() ? playerById(id) : null;
   const user = sample ?? (await liveAccount(id));
   if (!user) return null;
   const live = !sample;
@@ -107,25 +110,28 @@ const projectNumber = (query?: string): number | null => {
   return m ? Number(m[1]) : null;
 };
 
+// The real ships the desk holds, and the sample projects only in sample mode. `limit` is for the page; the export takes all.
 export async function listProjects(
   query?: string,
-  opts: { archived?: boolean; includeArchived?: boolean } = {},
+  opts: { archived?: boolean; includeArchived?: boolean; limit?: number } = {},
 ): Promise<ProjectWithUser[]> {
   const needle = (query ?? "").trim().toLowerCase();
   const number = projectNumber(query);
-  const rows = PROJECTS.map(projectOf).filter((p) => {
+  const real = await loadReal();
+  const sample = sampleShipsOn();
+  const rows = [...(sample ? PROJECTS.map(projectOf) : []), ...real.projects].filter((p) => {
     if (opts.archived) {
       if (!p.archived_at) return false;
     } else if (!opts.includeArchived && p.archived_at) return false;
     if (!needle) return true;
     return p.name.toLowerCase().includes(needle) || (number !== null && p.id === number);
   });
-  const users = USERS();
+  const users = new Map(sample ? USERS().map((row) => [row.id, row]) : []);
   return rows
     .sort((a, b) => b.created_at.localeCompare(a.created_at))
-    .slice(0, 500)
+    .slice(0, opts.limit ?? 500)
     .map((p) => {
-      const u = users.find((row) => row.id === p.user_id);
+      const u = real.users.get(p.user_id) ?? users.get(p.user_id);
       return { ...p, users: u ? { id: u.id, display_name: u.display_name, real_name: u.real_name, slack_id: u.slack_id, birthday: u.birthday } : null };
     });
 }
@@ -169,8 +175,12 @@ const reviewerIdOf = (label: string): string => /\(([^)]+)\)\s*$/.exec(label)?.[
 
 export async function reviewerStatsBySlackId(): Promise<Map<string, ReviewerStats>> {
   const map = new Map<string, ReviewerStats & { _seconds: number; _timed: number; _repo: number }>();
-  for (const a of [...store.audits, ...AUDITS]) {
-    const id = reviewerIdOf(a.reviewer);
+  const real = await loadCountedAudits();
+  // A real reviewer is keyed by the person, as the team pages key their rows.
+  const keys = await teamKeysForPeople(real.flatMap((a) => (a.actor_id ? [a.actor_id] : [])));
+  for (const a of [...real, ...(sampleShipsOn() ? [...store.audits, ...AUDITS] : [])]) {
+    if (!isReviewVerdict(a.verdict)) continue;
+    const id = (a.actor_id && keys.get(a.actor_id)) || reviewerIdOf(a.reviewer);
     const s = map.get(id) ?? { reviews: 0, approved: 0, firstPass: 0, needsChanges: 0, hoursApproved: 0, avgSeconds: 0, repoOpenRate: 0, flagged: 0, lastReview: null, _seconds: 0, _timed: 0, _repo: 0 };
     s.reviews += 1;
     if (a.verdict === "approved") {

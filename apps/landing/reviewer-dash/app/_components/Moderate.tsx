@@ -93,7 +93,7 @@ export function LiftBanForm({ userId, name }: { userId: string; name?: string })
   );
 }
 
-export function IdeaBanForm({ ideaId }: { ideaId: number }) {
+export function IdeaBanForm({ ideaId }: { ideaId: number | string }) {
   return (
     <form action={banIdea} className="flex flex-wrap items-center gap-2">
       <input type="hidden" name="ideaId" value={ideaId} />
@@ -106,7 +106,7 @@ export function IdeaBanForm({ ideaId }: { ideaId: number }) {
   );
 }
 
-export function IdeaUnbanForm({ ideaId }: { ideaId: number }) {
+export function IdeaUnbanForm({ ideaId }: { ideaId: number | string }) {
   return (
     <form action={unbanIdea}>
       <input type="hidden" name="ideaId" value={ideaId} />
@@ -154,7 +154,7 @@ export function DeleteAccountForm({ userId }: { userId: string }) {
       <input type="hidden" name="userId" value={userId} />
       <Input
         name="reason"
-        placeholder="Reason, e.g. data removal request (they are told first)"
+        placeholder="Reason, e.g. data removal request"
         maxLength={1000}
         className="min-w-48 flex-1"
         required

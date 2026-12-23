@@ -11,6 +11,7 @@ import { saleEndText } from "@/lib/platform/shop-sale";
 import { requireViewer } from "@/lib/platform/session";
 import { ledgerBalances } from "@/lib/platform/ledger-data";
 import { listSaved } from "@/lib/platform/wishlist-data";
+import { buyerCatalogue } from "@/lib/platform/shop-catalogue";
 import {
   DISCOUNT_CAP_PERCENT,
   filterShopItems,
@@ -18,7 +19,6 @@ import {
   parseShopPage,
   parseShopQuery,
   recentlyAdded,
-  SHOP_ITEMS,
   SHOP_TAGS,
   shopHref,
   visibleItems,
@@ -39,22 +39,23 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
   const raw = await searchParams;
   const query = parseShopQuery(raw);
   const page = parseShopPage(raw);
-  const [{ approved, sale }, balance, saved, storedSale] = await Promise.all([
+  const [{ approved, sale }, balance, saved, storedSale, catalogue] = await Promise.all([
     getEarnedShopProgress(viewer.id),
     ledgerBalances(viewer.id),
     listSaved(viewer.id),
     readShopSale(),
+    buyerCatalogue(viewer.id),
   ]);
   // The banner shows only while a sale runs (sale is 0 otherwise), with the end from the stored row.
   const saleEnds = storedSale?.endsAt ?? null;
   const ore = balance.available;
   const savedIds = new Set(saved);
-  const items = filterShopItems(SHOP_ITEMS, query, approved, ore, sale);
+  const items = filterShopItems(catalogue.items, query, approved, ore, sale);
   const { shown, total, next } = visibleItems(items, page);
   const filtered = query.q !== "" || query.tag !== null || query.afford;
   const hub = !filtered && page === 1;
-  const reach = hub ? withinReach(SHOP_ITEMS, approved, ore, sale).slice(0, 8) : [];
-  const fresh = hub ? recentlyAdded() : [];
+  const reach = hub ? withinReach(catalogue.items, approved, ore, sale).slice(0, 8) : [];
+  const fresh = hub ? recentlyAdded(catalogue.items) : [];
   const heading = query.tag ?? (query.q ? "Search results" : "All items");
 
   return (

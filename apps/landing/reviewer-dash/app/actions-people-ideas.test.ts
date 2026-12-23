@@ -24,12 +24,24 @@ mock.module("next/navigation", () => ({
 afterAll(() => {
   mock.module("../lib/guard", () => real.guard);
   mock.module("next/navigation", () => real.navigation);
+  mock.module("@/lib/platform/review-actions", () => realReviewActions);
   mock.restore();
   restoreEnv("NODE_ENV", saved.node);
   restoreEnv("LOADOUT_REVIEWER_SAMPLES", saved.samples);
 });
 const saved = { node: testEnv.NODE_ENV, samples: process.env.LOADOUT_REVIEWER_SAMPLES };
 const restoreEnv = (key: string, value: string | undefined) => value === undefined ? delete process.env[key] : (process.env[key] = value);
+
+// A real ship's hours correction goes to the platform, which is mocked here.
+const realReviewActions = { ...(await import("@/lib/platform/review-actions")) };
+const corrected: Record<string, string>[] = [];
+mock.module("@/lib/platform/review-actions", () => ({
+  ...realReviewActions,
+  correctApprovedHours: async (_previous: unknown, data: FormData) => {
+    corrected.push(Object.fromEntries(data) as Record<string, string>);
+    return { status: "saved", message: "Saved. Paid 5 Ore." };
+  },
+}));
 
 const actions = await import("./actions-people");
 
@@ -85,5 +97,17 @@ describe("sample Ideas moderation actions", () => {
     expect(redirects.at(-1)).toBe("/ideas");
     expect(idea.banned_at).not.toBeNull();
     expect(idea.ban_reason).toBe("Off topic");
+  });
+});
+
+describe("correcting a real ship's approved hours", () => {
+  test("hands the form to the platform and shows its answer", async () => {
+    const data = new FormData();
+    for (const [key, value] of Object.entries({ projectId: "100001", hours: "12", reason: "Second pass found more work.", journalSeq: "3" })) data.set(key, value);
+    await expect(actions.deflateProjectHours(data)).rejects.toThrow("REDIRECT");
+    expect(corrected).toEqual([{ ship: "100001", hours: "12", reason: "Second pass found more work.", journalSeq: "3" }]);
+    const url = new URL(redirects.at(-1)!, "https://review.loadout.test");
+    expect(url.pathname).toBe("/projects/100001");
+    expect(url.searchParams.get("ok")).toBe("Saved. Paid 5 Ore.");
   });
 });

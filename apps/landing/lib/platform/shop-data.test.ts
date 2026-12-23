@@ -96,9 +96,9 @@ describe("seedShopFromStatic and the shop change post", () => {
     await seedShopFromStatic(client);
     expect(outbox).toHaveLength(1);
     expect(outbox[0]).toMatchObject({ kind: "channel-post:shop", slackId: "C0123456789", href: null });
-    expect(outbox[0]?.text).toContain("Shop update (prices are provisional):");
-    expect(outbox[0]?.text).toContain("- Jetson Nano");
-    expect(outbox[0]?.text).toContain(`~ ${first.name}: price ${first.baseOre + 5} to ${first.baseOre} Ore`);
+    expect(outbox[0]?.text).toContain("Shop news. All prices are provisional.");
+    expect(outbox[0]?.text).toContain("Out of the shop: Jetson Nano");
+    expect(outbox[0]?.text).toContain(`Changed: ${first.name} (price was ${first.baseOre + 5} Ore, now ${first.baseOre} Ore)`);
   });
 
   test("a price an owner set on Item details is kept and not posted as a change", async () => {

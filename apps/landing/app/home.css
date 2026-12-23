@@ -1388,3 +1388,15 @@ html:is([data-reading-size="150"], [data-reading-size="200"]) .home #toolbelt .r
 .home .ar.ar-solid .ar-lit { color: rgba(233, 235, 231, .8); }
 .home:has(#theme:checked) .ar.ar-solid .ar-base { color: rgba(26, 23, 20, .28); }
 .home:has(#theme:checked) .ar.ar-solid .ar-lit { color: rgba(26, 23, 20, .85); }
+
+/* ---- The bar under the section in view (SlidingPill.tsx); it draws the same bar the links show on hover. ---- */
+.home .nav-links { position: relative; }
+.home .nav-here { position: absolute; top: 0; left: 0; visibility: hidden; pointer-events: none; }
+.home .nav-here::after { content: ""; position: absolute; left: 0; right: 0; bottom: 4px; height: 3px; background: var(--ac); }
+.home .nav-links[data-pill="on"] > .nav-here { visibility: visible; }
+.home .nav-here[data-ready="true"] { transition: transform 260ms var(--ease), width 260ms var(--ease); }
+@media (forced-colors: active) { .home .nav-here::after { background: Highlight; forced-color-adjust: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  .home .nav-sheet { transition: opacity 180ms var(--ease), translate 180ms var(--ease); }
+  @starting-style { .home .nav-sheet { opacity: 0; translate: 0 -6px; } }
+}

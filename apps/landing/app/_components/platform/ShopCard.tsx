@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Status } from "@/components/ui/Status";
-import { hoursOfWork, lockFor, priceFor, type ShopItem, type TrackHours } from "@/lib/platform/shop";
+import { availabilityOf, hoursOfWork, lockFor, priceFor, type ShopItem, type TrackHours } from "@/lib/platform/shop";
 import { formatDiscount } from "@/lib/platform/progress";
 import { trackSlug } from "@/lib/platform/tracks";
 import { WishlistButton } from "./ShopWishlist";
@@ -73,20 +73,21 @@ export function OrePrice({ base, final, large = false }: Readonly<{ base: number
 export function ShopCard({ item, approved, saved, sale = 0 }: Readonly<{ item: ShopItem; approved: TrackHours; saved: boolean; sale?: number }>) {
   const price = priceFor(item, approved, sale);
   const lock = lockFor(item, approved);
+  const { soldOut, left } = availabilityOf(item);
   return (
-    <div className="pf-shop-card pf-paper" data-locked={lock ? "true" : undefined}>
+    <div className="pf-shop-card pf-paper" data-locked={lock || soldOut ? "true" : undefined}>
       <Link className="pf-shop-link" href={`/dashboard/shop/${item.id}`}>
         <div className="pf-shop-cover">
           <ShopPhoto item={item} />
-          {item.limited || lock ? (
+          {item.limited || lock || soldOut ? (
             <span className="pf-shop-badges">
-              {item.limited ? <Status status="limited" /> : null}
+              {soldOut ? <Status status="sold-out" /> : item.limited ? <Status status="limited" /> : null}
               {lock ? <Status status="locked" /> : null}
             </span>
           ) : null}
         </div>
         <div className="pf-shop-body">
-          <span className="pf-shop-kind">{item.kind}</span>
+          <span className="pf-shop-kind">{item.personal ? `Only for you · ${item.kind}` : item.kind}</span>
           <h3 className="pf-shop-name">{item.name}</h3>
           {lock ? (
             <span className="pf-shop-need">
@@ -99,7 +100,7 @@ export function ShopCard({ item, approved, saved, sale = 0 }: Readonly<{ item: S
             {price.final < price.base ? <span className="pf-shop-off">−{formatDiscount(price.percent)}</span> : null}
           </span>
           <span className="pf-shop-foot">
-            <span className="pf-shop-hours">{hoursOfWork(price.final)} H of work</span>
+            <span className="pf-shop-hours">{left !== null ? `${left} left · ` : null}{hoursOfWork(price.final)} H of work</span>
             <span className="pf-shop-go" aria-hidden="true">
               &rarr;
             </span>

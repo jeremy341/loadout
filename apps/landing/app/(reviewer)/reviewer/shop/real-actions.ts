@@ -3,7 +3,8 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requirePage } from "@/reviewer-dash/lib/guard";
-import { checkStock, setShopItemPricing, setShopItemShown, setShopItemStock } from "@/lib/platform/shop-admin-data";
+import { checkStock, createShopItem, csvClashes, deleteShopItem, editShopItem, importShopItems, setShopItemPricing, setShopItemShown, setShopItemStock, type ImportResult } from "@/lib/platform/shop-admin-data";
+import { parseShopCsv } from "@/lib/platform/shop-item-rules";
 import { checkSaleInput } from "@/lib/platform/shop-sale";
 import { endShopSale, setShopSale } from "@/lib/platform/shop-sale-data";
 
@@ -24,7 +25,62 @@ function back(page: string, result: { ok: true } | { ok: false; message: string 
 export async function showShopItem(formData: FormData): Promise<void> {
   const access = await requirePage("owner");
   const shown = text(formData, "shown") === "1";
-  back("/shop", await setShopItemShown(text(formData, "id"), shown, access.session.personId), shown ? "shown" : "hidden");
+  back("/shop", await setShopItemShown(text(formData, "id"), shown, access.session.personId, silent(formData)), shown ? "shown" : "hidden");
+}
+
+const silent = (formData: FormData): boolean => text(formData, "silent") === "1";
+
+const itemInput = (formData: FormData) => ({
+  name: text(formData, "name"),
+  kind: text(formData, "kind"),
+  blurb: text(formData, "blurb"),
+  tracks: formData.getAll("tracks"),
+  delivery: text(formData, "delivery"),
+  limited: text(formData, "limited") === "1",
+  baseOre: text(formData, "price"),
+});
+
+export async function addItem(formData: FormData): Promise<void> {
+  const access = await requirePage("owner");
+  const units = text(formData, "stock").trim() === "" ? null : checkStock(text(formData, "stock"));
+  if (units === null && text(formData, "stock").trim() !== "") back("/shop", { ok: false, message: "Enter the units left as a whole number." }, "");
+  const handle = text(formData, "handle").trim();
+  const result = await createShopItem(itemInput(formData), access.session.personId, { stock: units, ...(handle ? { forHandle: handle } : {}), hidden: text(formData, "hidden") === "1", silent: silent(formData) });
+  back("/shop", result, "added");
+}
+
+export async function editItem(formData: FormData): Promise<void> {
+  const access = await requirePage("owner");
+  back("/shop-detail", await editShopItem(text(formData, "id"), itemInput(formData), access.session.personId, silent(formData)), "edited");
+}
+
+export async function removeItem(formData: FormData): Promise<void> {
+  const access = await requirePage("owner");
+  back("/shop-detail", await deleteShopItem(text(formData, "id"), access.session.personId, silent(formData)), "deleted");
+}
+
+// ---- CSV upload. The file's text is parsed and checked here, both for the preview and for the import. ----
+
+export type CsvPreview =
+  | { ok: true; items: { name: string; baseOre: number; currentOre: number | null }[]; ignored: string[] }
+  | { ok: false; errors: string[] };
+
+export async function checkShopCsv(source: string): Promise<CsvPreview> {
+  await requirePage("owner");
+  const parsed = parseShopCsv(String(source));
+  if (!parsed.ok) return parsed;
+  const clashes = await csvClashes(parsed.items.map((item) => item.name));
+  return { ok: true, ignored: parsed.ignored, items: parsed.items.map((item) => ({ name: item.name, baseOre: item.baseOre, currentOre: clashes[item.name.toLowerCase()]?.baseOre ?? null })) };
+}
+
+export async function importShopCsv(source: string, replace: string[], quietly: boolean): Promise<ImportResult | { ok: false; errors: string[] }> {
+  const access = await requirePage("owner");
+  const parsed = parseShopCsv(String(source));
+  if (!parsed.ok) return parsed;
+  const result = await importShopItems(parsed.items, Array.isArray(replace) ? replace.map(String) : [], access.session.personId, quietly === true);
+  revalidatePath("/shop");
+  revalidatePath("/dashboard/shop", "layout");
+  return result;
 }
 
 export async function setItemStock(formData: FormData): Promise<void> {
@@ -38,7 +94,7 @@ export async function setItemPricing(formData: FormData): Promise<void> {
   const access = await requirePage("owner");
   const raw = text(formData, "price").trim();
   const baseOre = /^\d+$/.test(raw) ? Number(raw) : Number.NaN;
-  const result = await setShopItemPricing(text(formData, "id"), { baseOre, source: text(formData, "source"), altSource: text(formData, "alt_source") }, access.session.personId);
+  const result = await setShopItemPricing(text(formData, "id"), { baseOre, source: text(formData, "source"), altSource: text(formData, "alt_source") }, access.session.personId, new Date(), silent(formData));
   back("/shop-detail", result, "priced");
 }
 

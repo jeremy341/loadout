@@ -5,6 +5,7 @@
 // API:
 //   recordReferral(referredId, rawReferrerHandle)    -> WriteResult   once per referred builder; a bad or unknown handle is refused
 //   qualifyReferralFor(personId)                     -> boolean       true when this call made the referral count; safe to call twice
+//   listStaffReferrals(limit)                        -> every referral, for the owners' page on the review site
 //   listOwnReferrals(referrerId)                     -> ReferredBuilder[]   shaped like REFERRED_BUILDERS in referrals.ts; hides banned
 //                                                                    builders, anyone blocked either way, and referred builders with no
 //                                                                    handle yet (their name is not known to the referrer)
@@ -105,4 +106,22 @@ export async function listOwnReferrals(referrerId: string): Promise<ReferredBuil
     });
     return [{ handle, completed }];
   });
+}
+
+// Every referral for the owners' page, newest first. Names are display names; nothing else about either builder is read.
+export async function listStaffReferrals(limit: number) {
+  const rows = await db().referral.findMany({
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    take: limit,
+    select: { id: true, referrerId: true, referredId: true, createdAt: true, qualifiedAt: true, referrer: { select: { displayName: true } }, referred: { select: { displayName: true } } },
+  });
+  return rows.map((row) => ({
+    id: row.id,
+    referrer_id: row.referrerId,
+    referred_id: row.referredId,
+    created_at: row.createdAt.toISOString(),
+    qualified_at: row.qualifiedAt?.toISOString() ?? null,
+    referrer_name: row.referrer.displayName,
+    referred_name: row.referred.displayName,
+  }));
 }

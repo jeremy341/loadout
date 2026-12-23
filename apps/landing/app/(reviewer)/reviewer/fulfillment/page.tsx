@@ -5,9 +5,12 @@ import NotAvailableYet from "@/reviewer-dash/app/_ui/NotAvailableYet";
 import { Badge, EmptyState, Icon, buttonClass, formatDate } from "@/reviewer-dash/app/_ui/ui";
 import { databaseConfigured } from "@/lib/platform/db";
 import {
+  DESK_SORT_LABEL,
+  DESK_SORTS,
   DESK_STAGE_LABEL,
   DESK_STAGES,
   deskHref,
+  idleDays,
   formatUsd,
   parseDeskFilters,
   type DeskFilters,
@@ -52,11 +55,18 @@ function Money({ row }: { row: DeskRow }) {
 }
 
 function Claimer({ row }: { row: DeskRow }) {
-  if (row.kind === "custom") return <span className="hc-muted">n/a</span>;
+  if (row.kind === "custom" && !row.stage) return <span className="hc-muted">n/a</span>;
   if (row.claimedByViewer) return <strong>You</strong>;
   if (row.claimerName) return <span>{row.claimerName}</span>;
   // A claim closes when the order ships or is cancelled, so only a placed order is waiting for one.
   return <span className="hc-muted">{row.stage === "placed" ? "Unclaimed" : "No open claim"}</span>;
+}
+
+// Days since anything happened; a finished order is waiting for nobody.
+function Idle({ row }: { row: DeskRow }) {
+  if (row.stage === "delivered" || row.stage === "cancelled") return <span className="hc-muted">—</span>;
+  const days = idleDays(row.lastAt);
+  return <span className="tabular-nums">{days === 0 ? "Today" : `${days} d`}</span>;
 }
 
 function StageCell({ row }: { row: DeskRow }) {
@@ -122,6 +132,7 @@ export default async function FulfilmentListPage({ searchParams }: { searchParam
           {filters.mine ? <input type="hidden" name="mine" value="1" /> : null}
           {filters.flagged ? <input type="hidden" name="flagged" value="1" /> : null}
           {filters.fulfiller ? <input type="hidden" name="fulfiller" value={filters.fulfiller} /> : null}
+          {filters.sort !== "newest" ? <input type="hidden" name="sort" value={filters.sort} /> : null}
           <label htmlFor="fd-q" className="sr-only">Search orders</label>
           <input id="fd-q" name="q" type="search" className="hc-input" defaultValue={filters.q} maxLength={100} placeholder="Order number, item or handle" />
           <button type="submit" className={buttonClass("outline", "sm")}>Search</button>
@@ -146,6 +157,16 @@ export default async function FulfilmentListPage({ searchParams }: { searchParam
             ))}
           </nav>
         </div>
+        <div className="fd-chip-row">
+          <span className="fd-chip-label" aria-hidden="true">Sort</span>
+          <nav className="fd-chips" aria-label="Sort orders">
+            {DESK_SORTS.map((sort) => (
+              <Link key={sort} href={deskHref(filters, { sort })} className="fd-chip" aria-current={filters.sort === sort ? "page" : undefined}>
+                {DESK_SORT_LABEL[sort]}
+              </Link>
+            ))}
+          </nav>
+        </div>
         {filters.fulfiller ? (
           <p className="fd-active-filter">
             Orders claimed or shipped by <strong>{fulfillerName ?? "a former fulfiller"}</strong>.{" "}
@@ -166,7 +187,7 @@ export default async function FulfilmentListPage({ searchParams }: { searchParam
         <>
           <div className="hc-table-wrap fd-table" role="region" aria-label="Orders" tabIndex={0}>
             <table className="hc-table">
-              <caption className="sr-only">Orders, newest first</caption>
+              <caption className="sr-only">Orders, sorted: {DESK_SORT_LABEL[filters.sort]}</caption>
               <thead>
                 <tr>
                   <th scope="col">Order</th>
@@ -176,6 +197,7 @@ export default async function FulfilmentListPage({ searchParams }: { searchParam
                   <th scope="col">Ore and budget</th>
                   <th scope="col">Claimed by</th>
                   <th scope="col">Placed</th>
+                  <th scope="col">Idle</th>
                 </tr>
               </thead>
               <tbody>
@@ -190,12 +212,13 @@ export default async function FulfilmentListPage({ searchParams }: { searchParam
                     <td><Money row={row} /></td>
                     <td><Claimer row={row} /></td>
                     <td className="tabular-nums">{formatDate(row.placedAt)}</td>
+                    <td><Idle row={row} /></td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-          <ol className="fd-rows" aria-label="Orders, newest first">
+          <ol className="fd-rows" aria-label="Orders">
             {rows.map((row) => (
               <li key={row.ref} className="fd-row">
                 <h2 className="fd-row-title">
@@ -204,7 +227,7 @@ export default async function FulfilmentListPage({ searchParams }: { searchParam
                 </h2>
                 <p className="fd-row-item">{row.item}</p>
                 <p className="hc-caption">
-                  {row.country ?? "Country not given"} · <Money row={row} /> · <Claimer row={row} />
+                  {row.country ?? "Country not given"} · <Money row={row} /> · <Claimer row={row} /> · <Idle row={row} />
                 </p>
               </li>
             ))}

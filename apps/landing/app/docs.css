@@ -415,3 +415,17 @@ html:is([data-strong-contrast="true"], [data-system-contrast="true"]) :is(.docs,
   html:not([data-motion-paused="true"], [data-strong-contrast="true"], [data-system-contrast="true"]) .docs .doc-page:hover::before,
   html:not([data-motion-paused="true"], [data-strong-contrast="true"], [data-system-contrast="true"]) .docs:has(.docs-nav:hover) .docs-paper::before { animation: z-edge-boil .56s steps(1, end) 1; }
 }
+
+/* The current guide's plate and the current heading's rule slide between links (SlidingPill.tsx). */
+.docs-navigation, .docs-toc nav { position: relative; }
+.docs-slide { position: absolute; top: 0; left: 0; visibility: hidden; pointer-events: none; }
+.docs-nav .docs-slide { background: var(--pf-paper-sunk); border-left: 4px solid var(--hl); }
+.docs-toc .docs-slide { border-left: 4px solid var(--hl); z-index: 1; }
+.docs-slide[data-ready="true"] { transition: transform 260ms cubic-bezier(.22, 1, .36, 1), width 260ms cubic-bezier(.22, 1, .36, 1), height 260ms cubic-bezier(.22, 1, .36, 1); }
+.docs .pxw { transition: opacity 220ms ease; }
+@media not (forced-colors: active) {
+  [data-pill="on"] > .docs-slide { visibility: visible; }
+  .docs-nav .docs-navigation[data-pill="on"] .section-link { position: relative; }
+  .docs-nav .docs-navigation[data-pill="on"] .section-link.active { background: transparent; border-left-color: transparent; }
+  .docs-toc nav[data-pill="on"] a[aria-current] { border-left-color: var(--stroke); }
+}

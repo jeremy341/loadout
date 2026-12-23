@@ -76,6 +76,7 @@ export const ROUTES: readonly RouteEntry[] = [
   page("/review/reviewed", "review/(tabs)/reviewed/page.tsx", "reviewer"),
   page("/review/history", "review/(tabs)/history/page.tsx", "reviewer", "owner", { inPage: "owner, else redirect to /review" }),
   page("/review/stats", "review/(tabs)/stats/page.tsx", "reviewer"),
+  page("/review/ending-score", "review/(tabs)/ending-score/page.tsx", "reviewer"),
   page("/review/guidelines", "review/(tabs)/guidelines/page.tsx", "reviewer"),
   page("/review/second-pass", "review/(tabs)/second-pass/page.tsx", "reviewer", FINAL, { inPage: "owner or final reviewer, else redirect to /review" }),
   page("/review/fraud-reviews", "review/(tabs)/fraud-reviews/page.tsx", FRAUD),
@@ -103,6 +104,8 @@ export const ROUTES: readonly RouteEntry[] = [
   page("/reviewers/[id]", "reviewers/[id]/page.tsx", "owner", "owner", { sample: "/reviewers/tamsin" }),
   page("/admins", "admins/page.tsx", "owner"),
   page("/fulfillers", "fulfillers/page.tsx", "owner"),
+  page("/fulfillers/[id]", "fulfillers/[id]/page.tsx", "owner", "owner", { sample: "/fulfillers/u-kestrel42" }),
+  page("/fulfillment/grants", "fulfillment/grants/page.tsx", "owner"),
   // Moderation: moderators and owners. Confirming, rejecting and lifting a ban are owner-only inside the Bans page and its actions.
   page("/reports", "reports/page.tsx", "moderator"),
   page("/reports/[id]", "reports/[id]/page.tsx", "moderator", "moderator", { sample: "/reports/312" }),
@@ -130,9 +133,11 @@ export const ROUTES: readonly RouteEntry[] = [
   // JSON endpoints the review components call. Plain 404 without a role, 403 with a role that is not enough.
   api("/api/review/pending", "review/pending/route.ts", "reviewer"),
   api("/api/projects/export", "projects/export/route.ts", "owner"),
+  api("/api/grants/export", "grants/export/route.ts", "owner"),
   api("/api/projects/[id]/commits", "projects/[id]/commits/route.ts", "reviewer", { sample: "/api/projects/2041/commits" }),
   api("/api/projects/[id]/commits/[sha]", "projects/[id]/commits/[sha]/route.ts", "reviewer", { sample: "/api/projects/2041/commits/abc1234" }),
   api("/api/projects/[id]/readme", "projects/[id]/readme/route.ts", "reviewer", { sample: "/api/projects/2041/readme" }),
+  api("/api/projects/[id]/note-images/[file]", "projects/[id]/note-images/[file]/route.ts", "reviewer", { sample: "/api/projects/100001/note-images/abc.png" }),
   api("/api/search", "search/route.ts", "staff", { sample: "/api/search?q=ke" }),
   // The tickets endpoints use helperOnly (reviewer-dash/lib/ticketsApi.ts): helpers and owners, else a plain 404 for everyone else.
   api("/api/tickets", "tickets/route.ts", "helper", { denied: 404 }),

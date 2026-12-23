@@ -80,9 +80,15 @@ function focusNote(e: KeyboardEvent): void {
   openPanel(0, () => document.querySelector<HTMLElement>("[data-review-note]")?.focus());
 }
 
+// An arrow key on a region that scrolls sideways moves that region, not to another ship.
+function scrollsSideways(el: Element | null): boolean {
+  return !!el && el.scrollWidth > el.clientWidth && /auto|scroll/.test(getComputedStyle(el).overflowX);
+}
+
 function clickShortcut(e: KeyboardEvent): void {
   const selector = KEYS[e.key];
   if (!selector) return;
+  if (e.key.startsWith("Arrow") && scrollsSideways(document.activeElement)) return;
   const target = document.querySelector<HTMLElement>(selector);
   if (!target) return;
   e.preventDefault();

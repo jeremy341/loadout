@@ -181,3 +181,16 @@ html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .pf.pf-wor
 /* ---- Field Zine: a rust current-page rule. The sidebar keeps the text wordmark (owner, 3 Dec 2026). ---- */
 .pf.pf-workbench .pf-tabs a[aria-current="page"] { border-left-color: var(--pf-paper-title); }
 @media (forced-colors: active) { .pf.pf-workbench .pf-tabs a[aria-current="page"] { border-left-color: Highlight; } }
+
+/* The current link's one signal, the 2px bar, slides between links (SlidingPill.tsx). */
+.pf .pf-tabs { position: relative; }
+.pf .pf-side-mark { position: absolute; top: 0; left: 0; visibility: hidden; pointer-events: none; z-index: 1; }
+.pf .pf-side-mark::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 2px; background: var(--pf-link); }
+.pf.pf-workbench .pf-side-mark::before { background: var(--pf-paper-title); }
+.pf .pf-side-mark[data-ready="true"] { transition: transform 260ms var(--pf-ease), height 260ms var(--pf-ease); }
+@media not (forced-colors: active) {
+  .pf .pf-tabs[data-pill="on"] > .pf-side-mark { visibility: visible; }
+  .pf.pf .pf-tabs[data-pill="on"] a[aria-current="page"] { border-left-color: transparent; }
+}
+@media (prefers-reduced-motion: reduce) { .pf .pf-side-mark[data-ready="true"] { transition: none; } }
+html[data-motion-paused="true"] .pf .pf-side-mark { transition: none; }

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { CountBadge } from "@/reviewer-dash/app/_ui/ui";
+import SlidingPill from "@/reviewer-dash/app/_ui/SlidingPill";
 
 export function ReviewTabs({
   isSuper,
@@ -40,6 +41,7 @@ export function ReviewTabs({
         { href: "/review", label: "Needs review", count: queues ? queues[kind] : pending, title: pendingLabel },
         { href: "/review/reviewed", label: "Reviewed" },
         { href: "/review/stats", label: "Stats" },
+        { href: "/review/ending-score", label: "Ending score" },
       ];
   if (canFraudReview) {
     // Ships with an AI-usage or double-dip flag.
@@ -59,6 +61,7 @@ export function ReviewTabs({
 
   return (
     <nav className="hc-tabs hc-tabs-fill hc-tabs-wrap mb-6" aria-label="Review sections">
+      <SlidingPill id="review-sections" />
       {tabs.map((t) => (
         <Link key={t.href} href={t.href} className="hc-tab gap-2" aria-current={t.href === active ? "page" : undefined} title={t.title}>
           {t.label}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import SlidingPill from "./SlidingPill";
 
 export interface TabItem {
   key: string;
@@ -46,6 +47,7 @@ export default function Tabs({
         role="tablist"
         onKeyDown={onKeyDown}
       >
+        <SlidingPill id={base} />
         {tabs.map((tab) => (
           <button
             key={tab.key}

@@ -22,6 +22,7 @@ import Sidebar from "@/reviewer-dash/app/_ui/Sidebar";
 import { RailProvider, RailToggle } from "@/reviewer-dash/app/_ui/RailState";
 import CommandPalette from "@/reviewer-dash/app/_ui/CommandPalette";
 import Tooltips from "@/reviewer-dash/app/_ui/Tooltips";
+import NavPending from "@/reviewer-dash/app/_ui/NavPending";
 import ThemeBridge from "@/reviewer-dash/app/_ui/ThemeBridge";
 import ViewAs from "@/reviewer-dash/app/_ui/ViewAs";
 import SampleDataInfo from "@/reviewer-dash/app/_ui/SampleDataInfo";
@@ -72,6 +73,7 @@ export default async function ReviewerLayout({ children }: { children: React.Rea
       <ThemeBridge theme={settings.theme} font={settings.font} monoFont={settings.monoFont} density={settings.compact ? "compact" : "normal"} />
       <div className="admin-shell">
         <Tooltips />
+        <NavPending />
         <a className="rv-skip" href="#main">
           Skip to content
         </a>
@@ -87,7 +89,7 @@ export default async function ReviewerLayout({ children }: { children: React.Rea
             </Link>
             {!sidebar && <TopNav nav={nav} counts={counts} countLabels={labels} />}
             <div className="rv-topbar-search">
-              <CommandPalette nav={nav} />
+              <CommandPalette nav={nav} confetti={settings.confetti} sound={settings.sound} />
             </div>
             {/* Beside the search, not inside the end cluster: on a phone it shares the search row, so the cluster keeps its width. */}
             {viewAs && (

@@ -130,7 +130,7 @@ export interface ShowNTellEntry {
 }
 
 export interface ReferralRow {
-  id: number;
+  id: number | string;
   referrer_id: string;
   referred_id: string;
   created_at: string;

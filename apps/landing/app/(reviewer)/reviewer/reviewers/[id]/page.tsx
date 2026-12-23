@@ -78,6 +78,12 @@ const VERDICT_BADGE: Record<string, { label: string; tone: Tone }> = {
   first_pass_approved: { label: "first pass", tone: "neutral" },
   needs_changes: { label: "needs changes", tone: "warning" },
   reverted: { label: "reverted", tone: "danger" },
+  banned: { label: "banned", tone: "danger" },
+  first_pass_banned: { label: "ban proposed", tone: "danger" },
+  ban_overturned: { label: "ban overturned", tone: "neutral" },
+  sent_back: { label: "sent back", tone: "neutral" },
+  unshipped: { label: "unshipped", tone: "neutral" },
+  ban_lifted: { label: "ban lifted", tone: "neutral" },
 };
 
 const QUEUE_SCOPES = [
@@ -183,9 +189,13 @@ export default async function ReviewerPage({
               return (
                 <tr key={a.id} className="align-top">
                   <td>
-                    <TextLink href={`/projects/${a.project_id}`} className="font-bold">
-                      {a.project_name}
-                    </TextLink>
+                    {a.on_desk === false ? (
+                      <span className="font-bold">{a.project_name}</span>
+                    ) : (
+                      <TextLink href={`/projects/${a.project_id}`} className="font-bold">
+                        {a.project_name}
+                      </TextLink>
+                    )}
                     <div className="hc-caption text-xs">
                       by <TextLink href={`/players/${a.user_id}`}>{a.player_name}</TextLink>
                     </div>
@@ -241,8 +251,8 @@ export default async function ReviewerPage({
             <CardHeader title="Message" icon="send" />
             <form action={messageReviewer} className="flex flex-col gap-3">
               <input type="hidden" name="slackId" value={slackId} />
-              <Field label="Direct message" hint="Not sent from this site yet. The message is not stored.">
-                <Textarea name="message" required maxLength={1500} rows={4} placeholder="Write your message" />
+              <Field label="Direct message" hint="Sent by Hannes as a DM and kept in their notifications. The audit log records the send, not the text.">
+                <Textarea name="message" required maxLength={500} rows={4} placeholder="Write your message" />
               </Field>
               <div>
                 <ActionButton icon="send" pendingLabel="Sending...">

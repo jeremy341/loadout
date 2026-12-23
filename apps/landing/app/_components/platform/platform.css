@@ -575,3 +575,5 @@ html[data-display-theme="light"] .pf [data-track="hardware"] { --tk-deep: #E2CB8
 
 /* The link in a box head ("See all", "+ Start one") is a real 44px target, not a 12px line of text. */
 .pf .pf-box-head a { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 4px; margin-right: -4px; }
+
+.pf .pf-theme .pxw { transition: opacity 220ms ease; }

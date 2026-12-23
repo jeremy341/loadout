@@ -1,3 +1,4 @@
+import SlidingPill from "@/reviewer-dash/app/_ui/SlidingPill";
 import Link from "next/link";
 import { PageHeader } from "@/reviewer-dash/app/_ui/ui";
 
@@ -21,14 +22,15 @@ export function ReviewSettingsHeader({
   return (
     <div>
       <PageHeader title="Review settings" />
-      <nav className="hc-tabs hc-tabs-fill hc-tabs-wrap" aria-label="Review settings">
+      <nav className="hc-tabs hc-tabs-fill hc-tabs-wrap mb-3" aria-label="Review settings">
+        <SlidingPill id="review-settings" />
         {tools.map(([key, label]) => (
           <Link key={key} href={`/review/${key}`} aria-current={key === active ? "page" : undefined} className="hc-tab">
             {label}
           </Link>
         ))}
       </nav>
-      <p className="hc-caption mt-3 text-sm">
+      <p className="hc-caption text-sm">
         {description}{readOnlyNote && " Controls on this page are read-only during staging."}
       </p>
     </div>

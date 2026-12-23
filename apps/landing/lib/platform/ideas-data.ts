@@ -11,10 +11,14 @@
 //   decideApplication(authorId, applicationId, rawDecision)  -> WriteResult   "accept" takes the idea and declines the other pending
 //                                                                applications in one transaction, then notifies the applicant; "decline" only declines
 //   setIdeaStatus(actorId, ideaId, rawStatus)    -> WriteResult    the author closes or reopens; "taken" comes only from accepting
+//   listStaffIdeas(query?)                       -> StaffIdea[]    every idea, removed ones included, newest first (owners' page)
+//   removeIdea(actorId, ideaId, reason)          -> WriteResult    hides it from every builder page and tells the author
+//   restoreIdea(actorId, ideaId)                 -> WriteResult    shows it again
 //   WriteResult = { ok: true } | { ok: false, message }
 import { recordAudit } from "./audit";
 import { notBlockedWith, isBlockedEitherWay, lockPairAndCheckBlock } from "./blocks-data";
 import { db } from "./db";
+import { tell } from "./notices";
 import { clipText } from "./notifications";
 import { notify } from "./notifications-data";
 import { createRateLimiter } from "./rate-limit";
@@ -93,7 +97,7 @@ export async function createIdea(authorId: string, raw: { title?: unknown; body?
     await lockAuthor(tx, authorId);
     const author = await tx.person.findUnique({ where: { id: authorId }, select: { bannedAt: true } });
     if (!author || author.bannedAt) return { ok: false, message: "Your account cannot post ideas." } as const;
-    const open = await tx.idea.count({ where: { authorId, status: "open" } });
+    const open = await tx.idea.count({ where: { authorId, status: "open", removedAt: null } });
     const limit = checkOpenIdeaLimit(open);
     if (!limit.ok) return limit;
     const idea = await tx.idea.create({ data: { authorId, title: draft.title, body: draft.body }, select: { id: true } });
@@ -107,6 +111,7 @@ export async function listIdeas(viewerId: string, options: IdeaListOptions = {})
   const sort: IdeaSort = parseIdeaSort(options.sort);
   const where: Prisma.IdeaWhereInput = {
     status,
+    removedAt: null,
     author: { bannedAt: null, ...notBlockedWith(viewerId) },
     ...(query
       ? {
@@ -191,9 +196,9 @@ export async function voteIdea(viewerId: string, ideaId: unknown, rawValue: unkn
   if (value && !value.ok) return value;
   const idea = await db().idea.findUnique({
     where: { id: ideaId },
-    select: { authorId: true, author: { select: { bannedAt: true } } },
+    select: { authorId: true, removedAt: true, author: { select: { bannedAt: true } } },
   });
-  if (!idea || idea.author.bannedAt) return { ok: false, message: NOT_FOUND };
+  if (!idea || idea.removedAt || idea.author.bannedAt) return { ok: false, message: NOT_FOUND };
   if (await isBlockedEitherWay(viewerId, idea.authorId)) return { ok: false, message: NOT_FOUND };
   if (!removing) {
     const verdict = canVote({ viewerId, idea });
@@ -227,9 +232,9 @@ export async function applyToIdea(viewerId: string, ideaId: unknown, rawMessage:
   if (!message.ok) return message;
   const idea = await db().idea.findUnique({
     where: { id: ideaId },
-    select: { id: true, title: true, authorId: true, status: true, author: { select: { bannedAt: true } } },
+    select: { id: true, title: true, authorId: true, status: true, removedAt: true, author: { select: { bannedAt: true } } },
   });
-  if (!idea || idea.author.bannedAt) return { ok: false, message: NOT_FOUND };
+  if (!idea || idea.removedAt || idea.author.bannedAt) return { ok: false, message: NOT_FOUND };
   if (await isBlockedEitherWay(viewerId, idea.authorId)) return { ok: false, message: NOT_FOUND };
   const existing = await db().ideaCollabApplication.findUnique({
     where: { ideaId_personId: { ideaId, personId: viewerId } },
@@ -245,8 +250,8 @@ export async function applyToIdea(viewerId: string, ideaId: unknown, rawMessage:
       // A shared lock on the idea, read again under it: an accept takes the idea with an exclusive write, so it waits for this
       // application and then declines it, and an accept that committed first is seen here as a refusal.
       await tx.$queryRaw`SELECT "id" FROM "Idea" WHERE "id" = ${ideaId} FOR SHARE`;
-      const current = await tx.idea.findUnique({ where: { id: ideaId }, select: { status: true } });
-      if (current?.status !== "open") throw new WriteRefused("This idea is not taking applications.");
+      const current = await tx.idea.findUnique({ where: { id: ideaId }, select: { status: true, removedAt: true } });
+      if (current?.status !== "open" || current.removedAt) throw new WriteRefused("This idea is not taking applications.");
       await tx.ideaCollabApplication.create({ data: { ideaId, personId: viewerId, message: message.message } });
     });
   } catch (e) {
@@ -273,10 +278,10 @@ export async function decideApplication(authorId: string, applicationId: unknown
       id: true,
       status: true,
       personId: true,
-      idea: { select: { id: true, title: true, authorId: true, status: true } },
+      idea: { select: { id: true, title: true, authorId: true, status: true, removedAt: true } },
     },
   });
-  if (!application) return { ok: false, message: "That application was not found." };
+  if (!application || application.idea.removedAt) return { ok: false, message: "That application was not found." };
   const verdict = canDecide({ actorId: authorId, idea: application.idea, application });
   if (!verdict.ok) return { ok: false, message: verdict.message };
 
@@ -292,7 +297,7 @@ export async function decideApplication(authorId: string, applicationId: unknown
       // Both conditional updates are race guards, and a refusal rolls back the lot. The idea must still be open: only one accept can
       // move it to taken. It is written first, so a second accept waits here holding nothing the first still needs. The application
       // must still be pending: a decline that committed first must not be followed by an accept.
-      const taken = await tx.idea.updateMany({ where: { id: application.idea.id, status: "open" }, data: { status: "taken" } });
+      const taken = await tx.idea.updateMany({ where: { id: application.idea.id, status: "open", removedAt: null }, data: { status: "taken" } });
       if (taken.count !== 1) throw new WriteRefused("This idea is not taking applications.");
       const answered = await tx.ideaCollabApplication.updateMany({ where: { id: application.id, status: "pending" }, data: { status: "accepted" } });
       if (answered.count !== 1) throw new WriteRefused("This application was already answered.");
@@ -332,9 +337,9 @@ export async function setIdeaStatus(actorId: string, ideaId: unknown, rawStatus:
   return db().$transaction(async (tx) => {
     // The author's lock comes first, as in createIdea, so the open count checked below cannot change before the write.
     await lockAuthor(tx, owner.authorId);
-    const idea = await tx.idea.findUnique({ where: { id: ideaId }, select: { id: true, authorId: true, status: true } });
-    if (!idea) return { ok: false, message: NOT_FOUND } as const;
-    const openCount = await tx.idea.count({ where: { authorId: idea.authorId, status: "open" } });
+    const idea = await tx.idea.findUnique({ where: { id: ideaId }, select: { id: true, authorId: true, status: true, removedAt: true } });
+    if (!idea || idea.removedAt) return { ok: false, message: NOT_FOUND } as const;
+    const openCount = await tx.idea.count({ where: { authorId: idea.authorId, status: "open", removedAt: null } });
     const verdict = canSetIdeaStatus({ actorId, idea, next: rawStatus, openCount });
     if (!verdict.ok) return { ok: false, message: verdict.message } as const;
     // The write names the status it checked, so an acceptance that committed in between is not overwritten.
@@ -351,4 +356,56 @@ export async function setIdeaStatus(actorId: string, ideaId: unknown, rawStatus:
     });
     return { ok: true } as const;
   });
+}
+
+// ---- Staff moderation. The caller checks the person's role; these only do the write and record it. ----
+
+export type StaffIdea = { id: string; authorId: string; authorName: string; title: string; body: string; createdAt: Date; removedAt: Date | null; removedByName: string; removeReason: string };
+
+export async function listStaffIdeas(rawQuery?: string): Promise<StaffIdea[]> {
+  const query = normalizeIdeaQuery(rawQuery);
+  const rows = await db().idea.findMany({
+    where: query ? { title: { contains: query, mode: "insensitive" } } : {},
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    take: 500,
+    select: { id: true, authorId: true, title: true, body: true, createdAt: true, removedAt: true, removedBy: true, removeReason: true, author: { select: { displayName: true } } },
+  });
+  const removers = await db().person.findMany({ where: { id: { in: rows.flatMap((row) => (row.removedBy ? [row.removedBy] : [])) } }, select: { id: true, displayName: true } });
+  const names = new Map(removers.map((person) => [person.id, person.displayName]));
+  return rows.map((row) => ({
+    id: row.id,
+    authorId: row.authorId,
+    authorName: row.author.displayName,
+    title: row.title,
+    body: row.body,
+    createdAt: row.createdAt,
+    removedAt: row.removedAt,
+    removedByName: names.get(row.removedBy ?? "") ?? "",
+    removeReason: row.removeReason ?? "",
+  }));
+}
+
+export async function removeIdea(actorId: string, ideaId: string, rawReason: unknown): Promise<WriteResult> {
+  const reason = typeof rawReason === "string" ? rawReason.trim().slice(0, 500) : "";
+  if (!reason) return { ok: false, message: "A reason is required to remove an idea." };
+  const at = new Date();
+  const removed = await db().$transaction(async (tx) => {
+    const done = await tx.idea.updateMany({ where: { id: ideaId, removedAt: null }, data: { removedAt: at, removedBy: actorId, removeReason: reason } });
+    if (done.count !== 1) return null;
+    await recordAudit(tx, { actorId, action: "idea.remove", targetType: "Idea", targetId: ideaId, reason, after: { removed: true } });
+    return tx.idea.findUnique({ where: { id: ideaId }, select: { authorId: true, title: true } });
+  });
+  if (!removed) return { ok: false, message: "That idea was not found, or it is already removed." };
+  await tell(removed.authorId, "moderation", { title: clipText(`Your idea "${removed.title}" was removed`, 120), body: `Reason: ${reason}` }, `idea-removed:${ideaId}:${at.getTime()}`);
+  return { ok: true };
+}
+
+export async function restoreIdea(actorId: string, ideaId: string): Promise<WriteResult> {
+  const restored = await db().$transaction(async (tx) => {
+    const done = await tx.idea.updateMany({ where: { id: ideaId, removedAt: { not: null } }, data: { removedAt: null, removedBy: null, removeReason: null } });
+    if (done.count !== 1) return false;
+    await recordAudit(tx, { actorId, action: "idea.restore", targetType: "Idea", targetId: ideaId, reason: "Restored a removed idea.", after: { removed: false } });
+    return true;
+  });
+  return restored ? { ok: true } : { ok: false, message: "That idea was not found, or it is not removed." };
 }

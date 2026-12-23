@@ -1,6 +1,6 @@
 // Pure help-desk rules, no I/O.
 // API: eligible(message) -> is this a new question; isPersonSubtype(subtype) -> a person's own message despite a subtype; isOnlyEmoji(text); parseMacro(text, isHelper) -> resolve | reopen | faq | null;
-//      shouldAutoClose(ticket, now) -> quiet for 5 days; looksNonEnglish(text);
+//      isUnknownMacro(text); shouldAutoClose(ticket, now) -> quiet for 5 days; looksNonEnglish(text);
 //      escapeMrkdwn(text) for Slack mrkdwn bodies.
 import type { TicketRow } from "../../types";
 
@@ -56,6 +56,12 @@ export function parseMacro(text: string, isHelper: boolean): Macro | null {
   const first = text.trim().split(/\s+/)[0]?.toLowerCase();
   if (!first) return null;
   return MACROS.get(first) ?? null;
+}
+
+// A helper's message that is nothing but an unknown "?word": almost certainly a mistyped macro.
+export function isUnknownMacro(text: string): boolean {
+  const word = text.trim().toLowerCase();
+  return /^\?[a-z]+$/.test(word) && !MACROS.has(word);
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;

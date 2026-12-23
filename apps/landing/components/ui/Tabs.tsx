@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useId, useLayoutEffect, useRef, type FocusEvent, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { cx } from "./cx";
 import { nextIndex } from "./roving";
+import SlidingPill from "./SlidingPill";
 import "./tabs.css";
 
 export type TabItem = {
@@ -160,6 +161,8 @@ function Strip({ kind, label, items, value, onChange, idBase, className }: Reado
   return (
     <Wrapper className={cx("ui-tabs", className)} data-kind={kind} aria-label={linkMode ? label : undefined}>
       <ul {...listRole(kind, linkMode, label)} ref={list} className="ui-tabs-list" onKeyDown={onKeyDown} onFocus={onFocus}>
+        {/* Section tabs only: a filter or sort choice switches at once. */}
+        {kind === "tabs" ? <SlidingPill id={`ui-tabs-${idBase ?? label}`} as="li" items=".ui-tab" className="ui-tab-slide" /> : null}
         {items.map((item) => (
           <li key={item.key} role={linkMode ? undefined : "presentation"}>
             <TabControl item={item} kind={kind} linkMode={linkMode} selected={item.key === value} tabStop={item.key === open} base={base} onChange={onChange} />

@@ -29,6 +29,19 @@ export type HackatimeDayEvidence = {
   flags: HackatimeFlag[];
 };
 
+// One Hackatime project's stored time inside the report's window, with the first and last day it was coded.
+export type HackatimeProjectTime = { name: string; seconds: number; firstDay: string; lastDay: string };
+
+// "3h 20m", "20m", "45s".
+export function formatSeconds(seconds: number): string {
+  if (seconds > 0 && seconds < 60) return `${Math.round(seconds)}s`;
+  const minutes = Math.round(seconds / 60);
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  if (h === 0) return `${m}m`;
+  return m === 0 ? `${h}h` : `${h}h ${m}m`;
+}
+
 export type HackatimeReport = {
   scope: "project" | "account";
   linked: boolean;
@@ -39,6 +52,8 @@ export type HackatimeReport = {
   projectNames: string[];
   totalSeconds: number | null;
   days: HackatimeDayEvidence[];
+  // Longest first. Empty for sample evidence without stored days.
+  projects: HackatimeProjectTime[];
 };
 
 export type HackatimePersonReport = {
@@ -70,6 +85,7 @@ export function emptyHackatimeReport(sample = false, scope: HackatimeReport["sco
     projectNames: [],
     totalSeconds: null,
     days: [],
+    projects: [],
   };
 }
 
@@ -88,6 +104,7 @@ export function sampleHackatimeReport(
     projectNames: projects.map((project) => project.name),
     totalSeconds: projects.reduce((sum, project) => sum + project.minutes * 60, 0),
     days: [],
+    projects: [],
   };
 }
 export function buildHackatimeReport(input: HackatimeReportInput): HackatimeReport {
@@ -118,10 +135,17 @@ export function buildHackatimeReport(input: HackatimeReportInput): HackatimeRepo
   for (const flag of normalized.flags) flagsByDay.set(flag.day, [...(flagsByDay.get(flag.day) ?? []), flag]);
 
   const secondsByDay = new Map<string, number>();
+  const byProject = new Map<string, HackatimeProjectTime>();
   for (const row of selectedHours) {
     const seconds = Number.isFinite(row.seconds) && row.seconds > 0 ? Math.round(row.seconds) : 0;
     const day = dateKey(row.day);
     secondsByDay.set(day, (secondsByDay.get(day) ?? 0) + seconds);
+    if (seconds === 0) continue;
+    const project = byProject.get(row.hackatimeName) ?? { name: row.hackatimeName, seconds: 0, firstDay: day, lastDay: day };
+    project.seconds += seconds;
+    if (day < project.firstDay) project.firstDay = day;
+    if (day > project.lastDay) project.lastDay = day;
+    byProject.set(row.hackatimeName, project);
   }
   const days = [...secondsByDay.entries()]
     .sort(([a], [b]) => a.localeCompare(b))
@@ -141,6 +165,7 @@ export function buildHackatimeReport(input: HackatimeReportInput): HackatimeRepo
     projectNames,
     totalSeconds: selectedHours.length > 0 ? totalSeconds : null,
     days,
+    projects: [...byProject.values()].sort((a, b) => b.seconds - a.seconds || a.name.localeCompare(b.name)),
   };
 }
 

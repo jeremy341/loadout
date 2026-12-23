@@ -1,7 +1,10 @@
 // queue-health: the operational pulse. Counts the ships the review queue owes attention to and the outbox rows the
-// bot has stopped draining, and writes the numbers into the JobRun detail. It reads only — nothing is fixed here, and
-// it does not message anyone (posting the numbers to Slack is a later job's move). Its point is the trend line the
-// hourly rows give: an overdueFirstPass that keeps climbing says the desk is underwater.
+// bot has stopped draining, and writes the numbers into the JobRun detail. Nothing is fixed here. Its point is the trend
+// line the rows give: an overdueFirstPass that keeps climbing says the desk is underwater.
+//
+// Once a day, from DIGEST_HOUR_UTC, it can also queue Pixl's queue reminder for a team channel: counts only, and only
+// when something waits. Off unless LOADOUT_QUEUE_DIGEST_POSTS is exactly "on" and LOADOUT_QUEUE_DIGEST_CHANNEL_ID is a
+// channel's Slack id.
 //
 // What it counts, and why those numbers:
 //   firstPass / inReview — the first-pass queue (submitted = nobody has taken it, in-review = claimed for a first
@@ -16,6 +19,8 @@
 //
 // Server only (reads the database). Counts only: never an id, a handle or a message body.
 import type { JobSummary } from "../registry";
+import { channelPostKind } from "../../bot/channel-posts";
+import { enqueueChannelPost } from "../../bot/outbox-data";
 import { db } from "../../db";
 import { assignmentWindow } from "../../review-rules";
 
@@ -29,6 +34,33 @@ export const OUTBOX_STUCK_MS = OUTBOX_STUCK_MINUTES * 60_000;
 const FIRST_PASS = ["submitted", "in-review"] as const;
 
 const DAY_MS = 86_400_000;
+export const DIGEST_HOUR_UTC = 9;
+const CHANNEL = /^[CG][A-Z0-9]{8,20}$/;
+
+type Env = Record<string, string | undefined>;
+
+async function queueDigest(now: Date, counts: { firstPass: number; secondPass: number; oldestDays: number }, env: Env): Promise<void> {
+  const channelId = (env.LOADOUT_QUEUE_DIGEST_CHANNEL_ID ?? "").trim();
+  if (env.LOADOUT_QUEUE_DIGEST_POSTS !== "on" || !CHANNEL.test(channelId)) return;
+  const waiting = counts.firstPass + counts.secondPass;
+  if (waiting === 0 || now.getUTCHours() < DIGEST_HOUR_UTC) return;
+  const lines = [
+    `LOADOUT review queue: ${waiting} ${waiting === 1 ? "ship" : "ships"} waiting (${counts.firstPass} first pass, ${counts.secondPass} second pass).`,
+    counts.oldestDays >= 1 ? `The oldest first pass has waited ${counts.oldestDays} ${counts.oldestDays === 1 ? "day" : "days"}.` : "",
+  ];
+  try {
+    const queued = await enqueueChannelPost({
+      topic: "queue-digest",
+      channelId,
+      text: lines.filter(Boolean).join("\n"),
+      href: null,
+      dedupeKey: `${channelPostKind("queue-digest")}:${now.toISOString().slice(0, 10)}`,
+    });
+    if (!queued.ok) console.warn("queue.digest_not_queued");
+  } catch {
+    console.warn("queue.digest_failed");
+  }
+}
 
 // Pure: is a first-pass ship overdue? Aged past the threshold and not locked to a reviewer inside the assignment
 // window — the same locked read the desk's assignmentView makes (lib/platform/review-data.ts), so the alarm and the
@@ -44,7 +76,7 @@ export function firstPassOverdue(
   return assignmentWindow({ reshippedAt: ship.reshippedAt, now }).backToQueue;
 }
 
-export async function runQueueHealth(now: Date): Promise<JobSummary> {
+export async function runQueueHealth(now: Date, env: Env = process.env): Promise<JobSummary> {
   const stuckBefore = new Date(now.getTime() - OUTBOX_STUCK_MS);
   const [firstPass, inReview, secondPass, banProposals, outboxFailed, outboxStuck, queueRows, oldest] = await Promise.all([
     db().project.count({ where: { status: "submitted" } }),
@@ -69,6 +101,8 @@ export async function runQueueHealth(now: Date): Promise<JobSummary> {
   const oldestFirstPassDays = oldest?.submittedAt
     ? Math.max(0, Math.floor((now.getTime() - oldest.submittedAt.getTime()) / DAY_MS))
     : 0;
+
+  await queueDigest(now, { firstPass: firstPass + inReview, secondPass, oldestDays: oldestFirstPassDays }, env);
 
   return {
     firstPass,

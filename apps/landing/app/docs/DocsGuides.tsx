@@ -7,6 +7,7 @@ import { DocsSearch } from "./DocsSearch";
 import { AccessibilityLink } from "../_components/Accessibility";
 import { docsBackFor } from "@/lib/platform/docs-layout";
 import { useDocsOrigin } from "./docs-origin";
+import SlidingPill from "@/components/ui/SlidingPill";
 
 // The documentation sections, shown in the platform sidebar in place of the participant links while a signed-in participant reads the docs.
 // The platform already supplies the top bar (with its Display button) and the theme switch, so none of those are repeated here. On a phone
@@ -22,6 +23,7 @@ export function DocsGuides({ groups }: { groups: DocsGroup[] }) {
       </Link>
       <DocsSearch key={pathname} />
       <nav className="docs-guides-nav" aria-label="Documentation sections">
+        <SlidingPill id="docs-guides" items="a.docs-guides-link" selected='a[aria-current="page"]' className="docs-slide" />
         {groups.map((group) => (
           <details className="docs-guides-group" key={group.label} open>
             <summary className="docs-guides-label">{group.label}</summary>

@@ -37,7 +37,7 @@ export async function liveBudgetData(client: Reader = db(), now: Date = new Date
       where: { ...who, status: { not: "cancelled" } },
       select: { status: true, createdAt: true, totalOre: true, lines: { select: { quantity: true, baseUnitOre: true, item: { select: { baseOre: true } } } } },
     }),
-    client.customOrderAcceptance.findMany({ where: who, select: { totalOre: true, acceptedAt: true, quote: { select: { baseOre: true } } } }),
+    client.customOrderAcceptance.findMany({ where: who, select: { totalOre: true, acceptedAt: true, quote: { select: { baseOre: true } }, order: { select: { orderedAt: true } } } }),
     client.reviewPayout.groupBy({ by: ["status"], where: { ...(people ? { reviewerId: { in: [...people] } } : {}), status: { in: ["pending", "paid"] } }, _sum: { amountOre: true } }),
     activeSalePercent(client, now),
   ]);
@@ -47,7 +47,7 @@ export async function liveBudgetData(client: Reader = db(), now: Date = new Date
   const builders = [...ledgerByPerson(ledger)].map(([personId, entries]) => builderFrom(entries, hours.get(personId) ?? noHours(), spent.get(personId) ?? {}, salePercent));
   const orders: BudgetOrder[] = [
     ...shopOrders.map((order) => ({ open: order.status === "placed", placedAt: order.createdAt, paidOre: order.totalOre, baseOre: budgetOreOf(order.lines, order.totalOre) })),
-    ...customOrders.map((order) => ({ open: true, placedAt: order.acceptedAt, paidOre: order.totalOre, baseOre: Math.max(order.quote.baseOre, order.totalOre) })),
+    ...customOrders.map((order) => ({ open: !order.order.orderedAt, placedAt: order.acceptedAt, paidOre: order.totalOre, baseOre: Math.max(order.quote.baseOre, order.totalOre) })),
   ];
   const payOf = (status: string) => payouts.find((row) => row.status === status)?._sum.amountOre ?? 0;
   return { live: true, readAt: now, builders, orders, tracks: trackRows(credited), reviewerPay: { pendingOre: payOf("pending"), paidOre: payOf("paid") }, salePercent };

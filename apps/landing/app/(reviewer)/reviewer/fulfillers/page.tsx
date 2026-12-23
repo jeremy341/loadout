@@ -59,7 +59,7 @@ export default async function FulfillersPage() {
               {rows.map((row) => (
                 <tr key={row.personId}>
                   <th scope="row">
-                    {row.name}
+                    <Link href={`/fulfillers/${row.personId}`} className="hc-link">{row.name}</Link>
                     {row.handle ? <span className="hc-caption block">@{row.handle}</span> : null}
                   </th>
                   <td className="tabular-nums">{row.inQueue}</td>

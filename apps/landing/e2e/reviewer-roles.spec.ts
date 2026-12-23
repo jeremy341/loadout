@@ -40,6 +40,12 @@ test.describe("the route matrix", () => {
         // Nothing to find while LOADOUT_SUPERADMIN_BOOTSTRAP_SECRET is unset: the page is a deliberate 404, which local
         // development is. With the secret set it renders for a reviewer.
         expect([200, 404], where).toContain(response.status());
+      } else if (route.path === "/fulfillers/[id]") {
+        // Fulfillers are real accounts only, so the sample address is a 404.
+        expect([200, 404], where).toContain(response.status());
+      } else if (route.path.includes("/note-images/")) {
+        // A note screenshot exists only after a reviewer uploads one, so the sample address is a 404.
+        expect([200, 404], where).toContain(response.status());
       } else if (route.path === "/fulfillment/[ref]") {
         // Orders are real records only: until one is placed there is nothing to open, so the sample address is a 404.
         expect([200, 404], where).toContain(response.status());

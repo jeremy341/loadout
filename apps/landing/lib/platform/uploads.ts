@@ -31,3 +31,6 @@ export function detectImageType(bytes: Uint8Array): ImageType | null {
   if (startsWith(bytes, [0x52, 0x49, 0x46, 0x46]) && startsWith(bytes, [0x57, 0x45, 0x42, 0x50], 8)) return "webp";
   return null;
 }
+
+// A reviewer note's screenshot. Below the server action body limit (next.config.ts), with room for the form itself.
+export const NOTE_IMAGE_MAX_BYTES = 3 * 1024 * 1024;

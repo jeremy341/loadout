@@ -4,6 +4,7 @@
 .fd-page { display: flex; flex-direction: column; gap: var(--s-6); width: 100%; min-width: 0; max-width: 100%; }
 .fd-page > * { min-width: 0; max-width: 100%; }
 .fd-back { align-self: flex-start; font-size: 14px; }
+.fd-links { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 
 .fd-head { margin: 0; }
 .fd-head-actions { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -216,3 +217,8 @@
   .fd-label-address p:first-child { font-size: 15pt; font-weight: 700; }
   .fd-label-foot { font-size: 8pt; }
 }
+
+/* ---- Grants records: the tick box is a full-size target, and the note sits under the table ---- */
+.fd-tick { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
+.fd-grant-send { max-width: 32rem; }
+.fd-panel .fd-grant-table td:first-child { min-width: 0; width: 44px; }

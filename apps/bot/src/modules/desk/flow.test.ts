@@ -212,3 +212,45 @@ describe("desk thread replies", () => {
     expect(ctx.site.calls.some((c) => c.method === "addTicketMessage")).toBe(false);
   });
 });
+
+describe("desk feedback", () => {
+  const HELPER = "U0000000002";
+  const ticketCtx = (status: "open" | "closed") => {
+    const ctx = fakeCtx({ helpers: [HELPER] });
+    const ticket = { ...newTicketRow({ channelId: CHANNEL, messageTs: "1700.1", authorSlackId: MEMBER_ID, text: "q" }, "t1", "1700.1"), status };
+    ctx.site.findTicketByMessage = async () => ticket;
+    ctx.site.getTicket = async () => ticket;
+    ctx.site.updateTicket = async () => ticket;
+    return ctx;
+  };
+  const reply = (text: string) => ({ channel: CHANNEL, ts: "1700.5", thread_ts: "1700.1", user: HELPER, text });
+
+  test("the resolved note names who resolved and the reopen note names who reopened", async () => {
+    const open = recordingFlow(ticketCtx("open"), async () => null);
+    await open.flow.resolveByButton("t1", HELPER, CHANNEL);
+    expect(String(textsOf(open.calls, "post")[0])).toStartWith(`<@${HELPER}> Marked as resolved`);
+    const closed = recordingFlow(ticketCtx("closed"), async () => null);
+    await closed.flow.handleThreadMessage(reply("?reopen"));
+    expect(textsOf(closed.calls, "post")).toEqual([`<@${HELPER}> reopened this.`]);
+  });
+
+  test("resolving a resolved ticket and reopening an open one say so", async () => {
+    const closed = recordingFlow(ticketCtx("closed"), async () => null);
+    await closed.flow.handleThreadMessage(reply("?resolve"));
+    await closed.flow.resolveByButton("t1", HELPER, CHANNEL);
+    expect(textsOf(closed.calls, "ephemeral")).toEqual(["This ticket is already resolved.", "This ticket is already resolved."]);
+    const open = recordingFlow(ticketCtx("open"), async () => null);
+    await open.flow.reopenByButton("t1", HELPER, CHANNEL);
+    expect(textsOf(open.calls, "ephemeral")).toEqual(["This ticket is already open."]);
+  });
+
+  test("an unknown macro lists the valid ones and is not kept; a sentence that starts with a question mark is", async () => {
+    const ctx = ticketCtx("open");
+    const { flow, calls } = recordingFlow(ctx, async () => null);
+    await flow.handleThreadMessage(reply("?resovle"));
+    expect(String(textsOf(calls, "ephemeral")[0])).toContain("?resolve");
+    expect(ctx.site.calls.some((c) => c.method === "addTicketMessage")).toBe(false);
+    await flow.handleThreadMessage(reply("?? did you try another cable"));
+    expect(textsOf(calls, "ephemeral")).toHaveLength(1);
+  });
+});

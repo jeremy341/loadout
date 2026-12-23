@@ -25,6 +25,7 @@ export const STATUSES = {
   // Availability of a shop item and the state of an expedition, both read from the data layer (lib/platform/shop, lib/platform/expeditions).
   limited: { label: "Limited", tone: "warning" },
   locked: { label: "Locked", tone: "neutral" },
+  "sold-out": { label: "Sold out", tone: "neutral" },
   "in-progress": { label: "In progress", tone: "info" },
   equipped: { label: "Equipped", tone: "info" },
   done: { label: "Done", tone: "success" },

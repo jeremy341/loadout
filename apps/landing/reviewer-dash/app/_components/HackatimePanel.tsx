@@ -1,16 +1,11 @@
 import { Badge, EmptyState, formatDateTime, Muted } from "@/reviewer-dash/app/_ui/ui";
-import type { HackatimeFlag, HackatimeReport } from "@/reviewer-dash/lib/hackatimeEvidence";
+import { formatSeconds, type HackatimeFlag, type HackatimeReport } from "@/reviewer-dash/lib/hackatimeEvidence";
 
 const FLAG_LABEL: Record<HackatimeFlag["kind"], string> = {
   suspicious: "High day compared with recent activity",
   capped: "Daily time cap applied",
   overlap: "Overlapping Hackatime projects mapped here",
 };
-
-function formatHours(seconds: number): string {
-  const hours = seconds / 3600;
-  return `${Number.isInteger(hours) ? hours : hours.toFixed(1)}h`;
-}
 
 function syncStatus(report: HackatimeReport): string {
   if (report.sample) return "Sample data";
@@ -71,11 +66,32 @@ function DailyEvidence({ report }: { report: HackatimeReport }) {
     <div className="flex flex-col gap-4 p-4">
       <div>
         <p className="hc-eyebrow">Total Hackatime hours</p>
-        <p className="hc-stat-value mt-1">{formatHours(report.totalSeconds)}</p>
+        <p className="hc-stat-value mt-1">{formatSeconds(report.totalSeconds)}</p>
+        {report.days.length > 0 && (
+          <p className="hc-caption mt-1 text-sm">
+            First coded {report.days[0].day}, last {report.days[report.days.length - 1].day}.
+          </p>
+        )}
       </div>
+      {report.projects.length > 0 && (
+        <div>
+          <p className="hc-eyebrow mb-2">By project</p>
+          <ul className="divide-y divide-[var(--border)]">
+            {report.projects.map((project) => (
+              <li key={project.name} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2 text-sm first:pt-0 last:pb-0">
+                <span className="min-w-0 break-all font-bold">{project.name}</span>
+                <span className="hc-caption">
+                  {project.firstDay} to {project.lastDay}
+                </span>
+                <span className="hc-mono ml-auto">{formatSeconds(project.seconds)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <div>
         <p className="hc-eyebrow mb-2">
-          {report.scope === "project" ? "Seconds by day in the project window" : "Seconds by day in the last 120 days"}
+          {report.scope === "project" ? "By day in the project window" : "By day in the last 120 days"}
         </p>
         {report.days.length === 0 ? (
           <p className="hc-caption text-sm">Daily rows are not available for this sample evidence.</p>
@@ -85,7 +101,7 @@ function DailyEvidence({ report }: { report: HackatimeReport }) {
               <li key={row.day} className="flex flex-col gap-1 py-3 first:pt-0 last:pb-0">
                 <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
                   <time dateTime={row.day} className="hc-mono">{row.day}</time>
-                  <span className="hc-mono">{row.seconds} sec</span>
+                  <span className="hc-mono">{formatSeconds(row.seconds)}</span>
                 </div>
                 {row.flags.map((flag) => (
                   <p key={`${row.day}-${flag.kind}`} className="text-sm">

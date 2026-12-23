@@ -140,3 +140,12 @@ html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .pf .pf-si
 @media (forced-colors: active) {
   .pf .docs-side .docs-guides-link.active { border: 2px solid Highlight; }
 }
+
+/* Inside the platform the current guide's 2px bar slides, as the sidebar's does (SlidingPill.tsx). */
+.pf .docs-side .docs-guides-nav { position: relative; }
+.pf .docs-side .docs-slide { position: absolute; top: 0; left: 0; visibility: hidden; pointer-events: none; z-index: 1; border-left: 2px solid var(--pf-link); }
+.pf .docs-side .docs-slide[data-ready="true"] { transition: transform 260ms var(--pf-ease), height 260ms var(--pf-ease); }
+@media not (forced-colors: active) {
+  .pf .docs-side .docs-guides-nav[data-pill="on"] > .docs-slide { visibility: visible; }
+  .pf .docs-side .docs-guides-nav[data-pill="on"] .docs-guides-link.active { border-left-color: transparent; }
+}

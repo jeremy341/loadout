@@ -11,6 +11,7 @@ import { verdictPost, channelPostKind } from "./bot/channel-posts";
 import { enqueueChannelPost } from "./bot/outbox-data";
 import { db } from "./db";
 import type { VerdictKind } from "./review-decisions";
+import { tellOwnersPostFailed } from "./verdict-alerts";
 
 const CHANNEL = /^[CG][A-Z0-9]{8,20}$/;
 
@@ -27,6 +28,10 @@ export function verdictPostConfig(env: Record<string, string | undefined> = proc
 async function ownerIsBanned(ownerId: string): Promise<boolean> {
   const owner = await db().person.findUnique({ where: { id: ownerId }, select: { bannedAt: true } });
   return !owner || owner.bannedAt !== null;
+}
+
+function failure(shipId: string, decidedAt: Date, code: string) {
+  return { key: `${shipId}:${decidedAt.getTime()}`, code, href: `/dashboard/explore/${encodeURIComponent(shipId)}` };
 }
 
 export async function announceApproval(
@@ -46,8 +51,12 @@ export async function announceApproval(
       href: post.href,
       dedupeKey: `${channelPostKind("review-verdict")}:${ship.id}:${decidedAt.getTime()}`,
     });
-    if (!queued.ok) console.warn("review.verdict_post_not_queued");
+    if (!queued.ok) {
+      console.warn("review.verdict_post_not_queued");
+      await tellOwnersPostFailed(failure(ship.id, decidedAt, "not_queued"));
+    }
   } catch {
     console.warn("review.verdict_post_failed");
+    await tellOwnersPostFailed(failure(ship.id, decidedAt, "not_queued"));
   }
 }

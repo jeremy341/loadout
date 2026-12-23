@@ -1,0 +1,269 @@
+/* The ship desk's frame (review/[id]). On a wide window the desk fits the window: the page itself does not scroll, the project column
+   and the review panel each scroll inside themselves, and Prev and Next have their own row under both. A narrow or very short window
+   keeps one scrolling page. Tokens come from admin.css. */
+
+/* The evidence card is never taller than the space it is read in: its tabs stay put and the open panel scrolls under them. */
+.rv-evidence {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  max-height: max(24rem, calc(100dvh - 15rem));
+}
+
+/* The tabs wrap rather than scroll: with no scrollbar showing, a mouse could not reach the ones past the edge. */
+.rv-evidence > .hc-tabs {
+  flex: none;
+  flex-wrap: wrap;
+  overflow: visible;
+}
+
+/* Seven tabs: each takes its own width, not an equal share, so they stay on one row in a column about 700px wide. */
+.rv-evidence > .hc-tabs > .hc-tab {
+  flex: 1 1 auto;
+  padding-inline: var(--s-2);
+}
+
+/* Where they do wrap, a tab left on the last row keeps its own width, so the pill under it is not stretched across half the card. */
+@container (max-width: 660px) {
+  .rv-evidence > .hc-tabs > .hc-tab {
+    flex-grow: 0;
+  }
+}
+
+.rv-evidence > [role="tabpanel"]:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+}
+
+.rv-evidence > [role="tabpanel"] > * {
+  flex-shrink: 0;
+}
+
+/* Commits, on the desk and on the project page: the table is the part that scrolls, between its caption and its pager, with the heads
+   pinned. */
+.rv-commits {
+  container-type: inline-size;
+}
+
+.rv-commits > .hc-table-wrap {
+  max-height: max(20rem, calc(100dvh - 14rem));
+  overflow: auto;
+}
+
+.rv-evidence > [role="tabpanel"] > .rv-commits {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.rv-commits > * {
+  flex: none;
+}
+
+.rv-commits > .hc-table-wrap {
+  flex: 0 1 auto;
+  min-height: 8rem;
+}
+
+.rv-commits .hc-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background-color: var(--surface);
+}
+
+/* A column too narrow for six cells stacks each commit instead of cutting the last ones off: the message first, the rest under it.
+   The heads stay for screen readers. */
+@container (max-width: 780px) {
+  .rv-commits .hc-table,
+  .rv-commits .hc-table tbody {
+    display: block;
+  }
+
+  .rv-commits .hc-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .rv-commits .hc-table tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s-1) var(--s-3);
+    padding: var(--s-3) var(--s-4);
+    border-bottom: var(--hair) solid var(--border);
+  }
+
+  .rv-commits .hc-table tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .rv-commits .hc-table tbody tr:not(.hc-diff-row):hover {
+    background: var(--surface-hover);
+  }
+
+  .rv-commits .hc-table tbody tr:hover > * {
+    background-color: transparent;
+    border-radius: 0;
+  }
+
+  .rv-commits .hc-table tbody tr > td {
+    display: block;
+    min-width: 0;
+    max-width: 100%;
+    height: auto;
+    padding: 0;
+    background-image: none;
+  }
+
+  .rv-commits .hc-table td .hc-badge {
+    height: auto;
+    max-width: 100%;
+    white-space: normal;
+  }
+
+  .rv-commits .hc-table tbody tr > td:nth-child(3) {
+    order: -1;
+    flex: 1 1 100%;
+  }
+
+  .rv-commits .hc-table tbody tr.hc-diff-row {
+    padding: 0;
+  }
+
+  .rv-commits .hc-table tbody tr.hc-diff-row > td {
+    flex: 1 1 100%;
+    order: 0;
+  }
+}
+
+.rv-desk :is(.rv-desk-main, .rv-desk-panel, .hc-table-wrap, [role="tabpanel"]):focus-visible {
+  outline-offset: -2px;
+}
+
+/* A saved panel width must not squeeze the project column away on a smaller window. */
+@media (min-width: 1024px) {
+  .rv-desk .hc-review-split {
+    grid-template-columns: minmax(0, 1fr) min(var(--review-right, 460px), 60%);
+  }
+
+  .rv-desk .hc-review-handle {
+    right: calc(min(var(--review-right, 460px), 60%) + 6px);
+  }
+}
+
+@media (min-width: 1024px) and (min-height: 560px) {
+  /* From the window down to the two columns, each level passes the remaining height on, so no top bar height is assumed. */
+  .admin-shell:has(.rv-desk) {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    min-height: 0;
+  }
+
+  .admin-shell:has(.rv-desk) > .hc-topbar,
+  .admin-shell:has(.rv-desk) .rv-frame > .hc-topbar {
+    flex: none;
+  }
+
+  .admin-shell:has(.rv-desk) .rv-frame {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .admin-shell:has(.rv-desk) .rv-body {
+    flex: 1;
+    align-items: stretch;
+    min-height: 0;
+  }
+
+  .reviewer-root .rv-page:has(.rv-desk) {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    padding-block: var(--s-3) 0;
+  }
+
+  .reviewer-root .rv-desk {
+    flex: 1;
+    gap: var(--s-3);
+    min-height: 0;
+  }
+
+  .rv-desk > * {
+    flex: none;
+  }
+
+  .rv-desk > .hc-review-split {
+    flex: 1 1 0;
+    grid-template-rows: minmax(0, 1fr);
+    min-height: 0;
+  }
+
+  .rv-desk-main {
+    container-type: size;
+    min-height: 0;
+    margin: -2px;
+    padding: 2px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+
+  .rv-desk-panel {
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  .rv-desk-main > *,
+  .rv-desk-panel > * {
+    flex-shrink: 0;
+  }
+
+  .rv-desk-main .rv-evidence {
+    max-height: 100cqh;
+  }
+
+  .rv-desk-main .rv-evidence iframe {
+    height: min(75vh, calc(100cqh - 4rem));
+  }
+
+  .rv-desk .hc-review-handle {
+    display: flex;
+    align-items: center;
+  }
+
+  .rv-desk .hc-review-handle > span {
+    position: static;
+  }
+
+  .rv-desk .rv-page-footer {
+    position: static;
+    margin-bottom: 0;
+    padding-block: 0 var(--s-3);
+  }
+}
+
+/* Where the whole page scrolls, the top bar is what stays at the top, so the panel's tabs scroll with their panel instead of pinning
+   underneath it. Prev and Next sit on a solid bar there, so the page passes under them rather than showing around them. */
+@media (max-width: 1023.98px), (max-height: 559.98px) {
+  .rv-desk .rv-page-footer {
+    background: var(--background);
+    border-top: var(--hair) solid var(--border);
+    pointer-events: auto;
+  }
+
+  .reviewer-root .rv-desk-panel .hc-tabs-sticky {
+    position: relative;
+    top: auto;
+  }
+}

@@ -6,7 +6,7 @@ import { checkReason, recordAudit } from "./audit";
 import { db } from "./db";
 import { admissionRefusal, eligibilityRefusal } from "./eligibility-gate";
 import { forgetFlag, isKnownFlag, KNOWN_FLAGS, writeFlag } from "./flags";
-import { removeImage } from "./media-store";
+import { removeImage, removeNoteImages } from "./media-store";
 import { checkProjectInput, deleteConfirmed, deleteRefusal, SOFTWARE_TRACKS, trackForEdit } from "./projects";
 import { checkProjectRecordInput } from "./project-record";
 import { mapProjectNamesInTransaction } from "./hackatime/data";
@@ -143,6 +143,7 @@ export async function deleteProject(_prev: FormState, formData: FormData): Promi
   const removed = await db().project.deleteMany({ where: { id: project.id, ownerId: viewer.id, status: { in: [...OPEN_STATUSES] }, approvedMinutes: 0 } });
   if (removed.count === 0) return { status: "error", message: "This project can't be deleted right now." };
   for (const file of files) await removeImage(file.path).catch(() => {});
+  await removeNoteImages(project.id).catch(() => {});
   revalidatePath("/dashboard");
   revalidatePath("/dashboard/projects");
   redirect("/dashboard/projects");

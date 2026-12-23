@@ -11,9 +11,9 @@ export function pickNextShip(queue: readonly NextRow[], excludeId: number, openI
   return next ? Number(next.id) : null;
 }
 
-/** Where a verdict, and the Next button, send the reviewer: the next ship's page, or the queue when there is none. */
-export function nextReviewHref(next: number | null): string {
-  return next ? `/review/${next}` : "/review";
+/** Where a verdict, and the Next button, send the reviewer: the next ship's page, or the queue they were in when there is none. */
+export function nextReviewHref(next: number | null, from: "shipped" | "second_review" = "shipped"): string {
+  return next ? `/review/${next}` : from === "second_review" ? "/review/second-pass" : "/review";
 }
 
 export type NextViewer = {

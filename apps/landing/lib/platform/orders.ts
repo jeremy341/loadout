@@ -128,13 +128,13 @@ export type WishlistEntry = { item: ShopItem; price: ShopPrice; lock: ReturnType
 
 // The wishlist as catalog items with today's price (with any shop-wide sale) and any level lock. An id that is not in the catalog is
 // dropped, and a repeated id shows once.
-export function wishlistEntries(ids: readonly string[], approved: TrackHours, salePercent = 0): WishlistEntry[] {
+export function wishlistEntries(ids: readonly string[], approved: TrackHours, salePercent = 0, find: (id: string) => ShopItem | null = shopItemById): WishlistEntry[] {
   const entries: WishlistEntry[] = [];
   const seen = new Set<string>();
   for (const id of ids) {
     if (seen.has(id)) continue;
     seen.add(id);
-    const item = shopItemById(id);
+    const item = find(id);
     if (item) entries.push({ item, price: priceFor(item, approved, salePercent), lock: lockFor(item, approved) });
   }
   return entries;

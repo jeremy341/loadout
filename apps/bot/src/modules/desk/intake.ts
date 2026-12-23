@@ -61,7 +61,7 @@ async function answerSafely(d: DeskDeps, text: string, asker: { userId: string; 
 }
 
 // Doc citations arrive as site paths ("/docs/ore"); they get the site base URL and only https links are shown.
-function absoluteLink(d: DeskDeps, link: string): SafeText {
+function absoluteLink(d: Pick<DeskDeps, "siteBaseUrl">, link: string): SafeText {
   return safeLink(link.startsWith("/") ? `${d.siteBaseUrl.replace(/\/+$/, "")}${link}` : link);
 }
 
@@ -84,11 +84,16 @@ async function similarThread(d: DeskDeps, text: string): Promise<SafeText | null
   }
 }
 
-function docsBody(d: DeskDeps, docs: Docs, similar: SafeText | null): SafeText {
-  if (!docs) return similar ? mrkdwn`${COPY.helperWillAnswer}\n\n${similar}` : COPY.helperWillAnswer;
+// A Docs answer as the bot posts it, here and in conversation: the text, then up to three page links.
+export function docsAnswerText(d: Pick<DeskDeps, "siteBaseUrl">, docs: NonNullable<Docs>): SafeText {
   const body = userText(docs.text);
   const links = docs.links.slice(0, 3).map((l) => absoluteLink(d, l)).filter((l) => l !== "");
   return links.length > 0 ? mrkdwn`${body}\n\n${COPY.readMore} ${joinSafe(links, " ")}` : body;
+}
+
+function docsBody(d: DeskDeps, docs: Docs, similar: SafeText | null): SafeText {
+  if (docs) return docsAnswerText(d, docs);
+  return similar ? mrkdwn`${COPY.helperWillAnswer}\n\n${similar}` : COPY.helperWillAnswer;
 }
 
 function replyFor(d: DeskDeps, docs: Docs, similar: SafeText | null, ticketId: string): Reply {

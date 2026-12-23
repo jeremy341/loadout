@@ -9,6 +9,7 @@
 import type { Prisma } from "../generated/prisma/client";
 import { recordAudit } from "./audit";
 import { db } from "./db";
+import { formDecided, formKept } from "./notices";
 
 // ---- Shapes the reviewer pages read (Pixl's, as in reviewer-dash/lib/sample/content-data.ts) ----
 
@@ -432,6 +433,7 @@ export async function decideDbSubmission(
     canDecideSubmission,
     "Only a pending submission can be decided.",
   );
+  await formDecided(id, decision, note.slice(0, 1000));
 }
 
 export async function setDbSubmissionInterest(id: string, on: boolean, actorId: string, now: Date = new Date()): Promise<void> {
@@ -445,6 +447,7 @@ export async function setDbSubmissionInterest(id: string, on: boolean, actorId: 
       canDecideSubmission,
       "Only a pending submission can be kept.",
     );
+    await formKept(id, "");
   } else {
     await writeSubmissionPatch(id, { interesting_at: null, interesting_by: "" }, "form_submission.uninterest", actorId, "Owner removed a form submission from the kept list.", null, "");
   }

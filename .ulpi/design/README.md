@@ -16,6 +16,7 @@ Updated 15 Dec 2026 (docs refresh, D5). The briefs were merged into one record p
 ## Working briefs
 
 - [Homepage rotating ASCII](home-rotating-ascii.md)
+- [Site motion](site-motion.md)
 - [Docs sidebar sections](docs-sidebar-disclosures.md)
 - [Accessibility modal refresh](accessibility-modal-refresh.md)
 - [Docs sidebar sections](docs-sidebar-disclosures.md)

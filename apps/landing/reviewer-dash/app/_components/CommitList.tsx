@@ -1,10 +1,19 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { createPortal } from "react-dom";
+import "@/reviewer-dash/app/_ui/review-desk.css";
 import type { Commit, CommitDiff, CommitResult } from "@/reviewer-dash/lib/commits";
 import { Badge, Button, Callout, EmptyState, formatDate, formatDateTime, Icon, Mono, Muted } from "@/reviewer-dash/app/_ui/ui";
 
 const PER_PAGE = 10;
+
+/** The rows a page shows, counted from 1. A page past the end falls back to the last one. */
+export function commitPage(total: number, page: number) {
+  const pages = Math.max(1, Math.ceil(total / PER_PAGE));
+  const current = Math.min(Math.max(page, 0), pages - 1);
+  return { page: current, pages, from: total === 0 ? 0 : current * PER_PAGE + 1, to: Math.min(total, (current + 1) * PER_PAGE) };
+}
 
 // The commit list isn't GitHub-only, so error copy names whichever host
 // actually answered instead of blaming GitHub for a Codeberg timeout.
@@ -145,6 +154,25 @@ function DiffView({ projectId, sha }: { projectId: number; sha: string }) {
   );
 }
 
+// The preview floats over the page, because the table's own scroll region would cut it off. It opens under the hash, or above it
+// when there is more room there.
+function popoverPlace(hash: Element): CSSProperties {
+  const box = hash.getBoundingClientRect();
+  const width = Math.min(820, window.innerWidth * 0.7);
+  const below = window.innerHeight - box.bottom;
+  const above = box.top;
+  const under = below >= above;
+  return {
+    position: "fixed",
+    left: Math.max(8, Math.min(box.left, window.innerWidth - width - 8)),
+    width,
+    top: under ? box.bottom + 2 : "auto",
+    bottom: under ? "auto" : window.innerHeight - box.top + 2,
+    maxHeight: (under ? below : above) - 12,
+    overflow: "auto",
+  };
+}
+
 // A commit row. Hovering the hash previews the diff in a popover; clicking the
 // message opens it in a row underneath, where it stays until closed.
 function CommitRow({
@@ -165,14 +193,30 @@ function CommitRow({
   hasTracking: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const [preview, setPreview] = useState(false);
+  const [preview, setPreview] = useState<{ style: CSSProperties; host: Element } | null>(null);
+  const hash = useRef<HTMLAnchorElement>(null);
+  const popover = useRef<HTMLDivElement>(null);
   const timer = useRef<number | null>(null);
   const canDiff = projectId !== undefined;
 
   function schedule(show: boolean, delay: number) {
     if (timer.current) window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setPreview(show), delay);
+    timer.current = window.setTimeout(() => {
+      const anchor = hash.current;
+      if (!show) setPreview(null);
+      else if (anchor) setPreview((shown) => shown ?? { style: popoverPlace(anchor), host: anchor.closest(".admin-shell") ?? document.body });
+    }, delay);
   }
+
+  // Scrolling moves the hash out from under a floating preview, so it closes. Scrolling inside the preview does not.
+  useEffect(() => {
+    if (!preview) return;
+    const close = (e: Event) => {
+      if (!popover.current?.contains(e.target as Node)) setPreview(null);
+    };
+    window.addEventListener("scroll", close, true);
+    return () => window.removeEventListener("scroll", close, true);
+  }, [preview]);
 
   useEffect(
     () => () => {
@@ -196,6 +240,7 @@ function CommitRow({
         </td>
         <td className="relative whitespace-nowrap">
           <a
+            ref={hash}
             href={c.url}
             target="_blank"
             rel="noreferrer"
@@ -206,15 +251,22 @@ function CommitRow({
           >
             <Mono>{c.sha.slice(0, 7)}</Mono>
           </a>
-          {canDiff && preview && !open && (
-            <div
-              className="hc-diff-popover"
-              onMouseEnter={() => schedule(true, 0)}
-              onMouseLeave={() => schedule(false, 200)}
-            >
-              <DiffView projectId={projectId} sha={c.sha} />
-            </div>
-          )}
+          {canDiff &&
+            preview &&
+            !open &&
+            createPortal(
+              <div
+                ref={popover}
+                className="hc-diff-popover"
+                style={preview.style}
+                data-lenis-prevent
+                onMouseEnter={() => schedule(true, 0)}
+                onMouseLeave={() => schedule(false, 200)}
+              >
+                <DiffView projectId={projectId} sha={c.sha} />
+              </div>,
+              preview.host,
+            )}
         </td>
         <td className="min-w-[16rem] max-w-[420px]">
           <div className="flex flex-wrap items-center gap-2">
@@ -224,7 +276,7 @@ function CommitRow({
                 className="hc-commit-toggle min-w-0"
                 aria-expanded={open}
                 onClick={() => {
-                  setPreview(false);
+                  setPreview(null);
                   setOpen((o) => !o);
                 }}
               >
@@ -233,6 +285,11 @@ function CommitRow({
               </button>
             ) : (
               <span className="min-w-0 break-words">{c.message}</span>
+            )}
+            {dump && (
+              <span title="A lot of added code with almost no tracked coding time behind it: a possible paste or AI dump. Read the diff.">
+                <Badge tone="danger">Possible code dump</Badge>
+              </span>
             )}
             {c.ai && (
               <span title="Signed by an AI tool (co-author trailer, bot author or generated-with footer). Check the AI-used disclosure.">
@@ -295,8 +352,13 @@ export function CommitList({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [nextPage, setNextPage] = useState(2);
   const [page, setPage] = useState(0);
+  const tableWrap = useRef<HTMLDivElement>(null);
+  const pager = useRef<HTMLElement>(null);
+  // The list this component last handed up, so that its own "Load 100 more" coming back down does not start over.
+  const reported = useRef<CommitResult | null>(null);
 
   useEffect(() => {
+    if (result === reported.current) return;
     setCommits(result.commits);
     setHasMore(Boolean(result.hasMore));
     setNextPage(2);
@@ -323,7 +385,8 @@ export function CommitList({
         const updated = [...commits, ...data.commits];
         setCommits(updated);
         setNextPage((p) => p + 1);
-        onCommitsChange?.({ ...result, commits: updated, hasMore: Boolean(data.hasMore) });
+        reported.current = { ...result, commits: updated, hasMore: Boolean(data.hasMore) };
+        onCommitsChange?.(reported.current);
       }
       setHasMore(Boolean(data.hasMore));
     } catch {
@@ -371,9 +434,18 @@ export function CommitList({
   if (result.commits.length === 0 && commits.length === 0) return <EmptyState title="No commits" icon="github" />;
 
   const total = commits.length;
-  const pages = Math.ceil(total / PER_PAGE);
-  const start = page * PER_PAGE;
-  const shown = commits.slice(start, start + PER_PAGE);
+  const range = commitPage(total, page);
+  const shown = commits.slice(range.from - 1, range.to);
+  const atStart = range.page === 0;
+  const atEnd = range.page === range.pages - 1;
+  // aria-disabled, not disabled: the button keeps keyboard focus when it reaches the first or last page.
+  const turn = (to: number) => {
+    if (to < 0 || to >= range.pages) return;
+    setPage(to);
+    if (tableWrap.current) tableWrap.current.scrollTop = 0;
+    // A shorter or longer page moves the pager; keep it in view so it can be pressed again.
+    requestAnimationFrame(() => pager.current?.scrollIntoView({ block: "nearest" }));
+  };
   const hasTracking = commits.some((c) => c.tracked !== undefined);
   const hasStats = commits.some((c) => c.additions !== undefined);
   const headers = ["When", "Commit", "Message", ...(hasStats ? ["Lines"] : []), ...(hasTracking ? ["Coded"] : []), "Author"];
@@ -387,7 +459,7 @@ export function CommitList({
   }
 
   return (
-    <div>
+    <div className="rv-commits">
       <p className="hc-caption border-b border-[var(--border)] px-4 py-3 text-sm">
         <Mono>{result.repo}</Mono> · {total} commits{hasMore ? "+" : ""}
         {asc.length > 0 && (
@@ -404,7 +476,7 @@ export function CommitList({
           </>
         )}
       </p>
-      <div className="hc-table-wrap">
+      <div ref={tableWrap} className="hc-table-wrap" role="region" aria-label="Commits" tabIndex={0}>
         <table className="hc-table">
           <thead>
             <tr>
@@ -437,36 +509,25 @@ export function CommitList({
         </table>
       </div>
 
-      {(pages > 1 || (projectId && hasMore)) && (
-        <nav className="flex items-center justify-between gap-4 border-t border-[var(--border)] px-4 py-3">
-          <span className="hc-caption text-sm">
-            Page {page + 1} of {Math.max(1, pages)}
-          </span>
-          <div className="flex items-center gap-2">
-            {page > 0 && (
-              <Button type="button" variant="outline" size="sm" onClick={() => setPage(page - 1)}>
-                Previous
-              </Button>
-            )}
-            {page < pages - 1 && (
-              <Button type="button" variant="outline" size="sm" onClick={() => setPage(page + 1)}>
-                Next
-              </Button>
-            )}
-            {projectId && hasMore && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={loadingMore}
-                onClick={handleLoadMore}
-              >
-                {loadingMore ? "Loading..." : "Load 100 more"}
-              </Button>
-            )}
-          </div>
-        </nav>
-      )}
+      <nav ref={pager} aria-label="Commit pages" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-[var(--border)] px-4 py-3">
+        <span className="hc-caption text-sm tabular-nums" aria-live="polite">
+          {range.from} to {range.to} of {total}
+          {hasMore ? "+" : ""} commits
+        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" variant="outline" size="sm" aria-disabled={atStart} onClick={() => turn(range.page - 1)}>
+            Previous
+          </Button>
+          <Button type="button" variant="outline" size="sm" aria-disabled={atEnd} onClick={() => turn(range.page + 1)}>
+            Next
+          </Button>
+          {projectId && hasMore && (
+            <Button type="button" variant="outline" size="sm" disabled={loadingMore} onClick={handleLoadMore}>
+              {loadingMore ? "Loading..." : "Load 100 more"}
+            </Button>
+          )}
+        </div>
+      </nav>
       {loadError && (
         <div className="hc-problem px-4 py-2 text-sm border-t border-[var(--border)]">
           {loadError}

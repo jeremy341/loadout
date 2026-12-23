@@ -88,7 +88,8 @@ describe("preferences", () => {
     expect(view.kudos).toBe(true);
     expect(Object.keys(view)).toEqual([
       "kudos", "follow", "collab-invite", "collab-accepted", "idea-application",
-      "ship-approved", "ship-needs-changes", "order-update", "referral-qualified",
+      "ship-approved", "ship-needs-changes", "order-update", "referral-qualified", "review-reshipped",
+      "review-assignment", "staff-pay", "project-update", "team-decision", "team-message", "moderation", "team-access",
     ]);
   });
   test("checkPrefKind accepts only known kinds", () => {

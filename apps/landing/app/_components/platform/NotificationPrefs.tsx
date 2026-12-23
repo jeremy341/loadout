@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { setPrefAction } from "@/app/(platform)/dashboard/(shell)/notifications/actions";
-import { NOTIFICATION_KINDS, type NotificationKind } from "@/lib/platform/notifications";
+import { isMandatory, NOTIFICATION_KINDS, type NotificationKind } from "@/lib/platform/notifications";
 import { InlineError } from "@/components/ui/InlineError";
 import { Switch } from "@/components/ui/Field";
 import "./notifications.css";
@@ -17,6 +17,14 @@ const LABELS: Record<NotificationKind, string> = {
   "ship-needs-changes": "A ship of yours needs changes",
   "order-update": "An order of yours changes",
   "referral-qualified": "A referral of yours counts",
+  "review-reshipped": "For reviewers: a ship you asked to hear about is sent again",
+  "review-assignment": "For reviewers: a ship reserved for you is waiting or goes back to the queue",
+  "staff-pay": "For staff: Ore you earn for reviews and shipping orders",
+  "project-update": "A project of yours moves in review or has its hours corrected",
+  "team-decision": "The team decides a form you sent or a report you made",
+  "team-message": "The team sends you a message",
+  moderation: "Warnings and bans (always on)",
+  "team-access": "Your staff access changes (always on)",
 };
 
 // One switch per kind. A change saves at once and the status line says "Saved."; if the save fails the switch goes back and an error
@@ -50,7 +58,7 @@ export function NotificationPrefs({ initial }: Readonly<{ initial: Record<Notifi
       <h2 id="pf-nt-prefs" className="pf-nt-h pf-z-heading">Tell me when</h2>
       <p className="pf-nt-note pf-z-note" id="pf-nt-prefs-note">Each change saves as soon as you switch it.</p>
       <ul className="pf-nt-prefs" aria-describedby="pf-nt-prefs-note">
-        {NOTIFICATION_KINDS.map((kind) => (
+        {NOTIFICATION_KINDS.filter((kind) => !isMandatory(kind)).map((kind) => (
           <li key={kind}>
             <Switch label={LABELS[kind]} checked={prefs[kind]} onChange={(event) => void change(kind, event.currentTarget.checked)} />
           </li>

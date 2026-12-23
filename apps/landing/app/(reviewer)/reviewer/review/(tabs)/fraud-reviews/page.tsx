@@ -3,7 +3,7 @@ import { QueuePagination } from "../QueuePagination";
 import { paginate, type Query } from "../queue-view";
 import { requirePage, requireGuidelinesAck } from "@/reviewer-dash/lib/guard";
 import { reviewerSamplesOn } from "@/reviewer-dash/lib/sample/availability";
-import { listIntegrityFlags } from "@/reviewer-dash/lib/sample/integrity";
+import { integrityRows } from "@/reviewer-dash/lib/integrity";
 import NotAvailableYet from "@/reviewer-dash/app/_ui/NotAvailableYet";
 import DataNote from "@/reviewer-dash/app/_ui/DataNote";
 import { Badge, Card, CardHeader, EmptyState, Mono, Muted, StatusBadge, Table, TextLink } from "@/reviewer-dash/app/_ui/ui";
@@ -11,9 +11,11 @@ import { Badge, Card, CardHeader, EmptyState, Mono, Muted, StatusBadge, Table, T
 export const metadata = { title: "Integrity reviews" };
 export const dynamic = "force-dynamic";
 
-const KIND_LABEL = { ai: "AI usage", "double-dip": "Double dip" } as const;
+const KIND_LABEL = { ai: "AI usage", "double-dip": "Double dip", evidence: "Evidence" } as const;
 const STATUS_OF: Record<string, string> = {
   waiting: "shipped",
+  submitted: "shipped",
+  "in-review": "shipped",
   claimed: "shipped",
   "second-pass": "second_review",
   "proposed-ban": "second_review",
@@ -25,17 +27,19 @@ const STATUS_OF: Record<string, string> = {
 export default async function IntegrityReviewsPage({ searchParams }: { searchParams: Promise<Query> }) {
   const access = await requirePage({ review: "fraud" });
   if (access.isReviewer) await requireGuidelinesAck(access);
-  if (!reviewerSamplesOn()) {
-    return <NotAvailableYet>Live integrity checks are not connected to reviewer records yet.</NotAvailableYet>;
+  const flags = await integrityRows(access.session.personId, access.reviewQueues);
+  if (!flags.available) {
+    return <NotAvailableYet>There are no reviewer records to check here.</NotAvailableYet>;
   }
 
-  const pagination = paginate(listIntegrityFlags(), await searchParams);
+  const pagination = paginate(flags.rows, await searchParams);
   const { rows, total, start } = pagination;
   return (
     <div className="flex flex-col gap-6">
-      <DataNote kind="sample">These read-only integrity flags are generated from sample projects. They do not issue verdicts.</DataNote>
+      {reviewerSamplesOn() && <DataNote kind="sample">Rows for sample projects are sample flags. They do not issue verdicts.</DataNote>}
       <p className="hc-caption max-w-2xl text-sm">
-        Sample integrity checks flag possible AI usage or double dipping. Flags do not issue verdicts.
+        Ships in review with something to look at: copied or thin journals, very long days, hours with no tracked time, and possible
+        double dipping. Your own ships are left out. A flag never gives a verdict.
         {access.isReviewer && " Open a ship to see its evidence."}
       </p>
       <Card padding="flush">

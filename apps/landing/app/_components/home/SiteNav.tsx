@@ -5,7 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import { siteConfig } from "../../site-config";
 import { RSVP_ENABLED, RSVP_URL } from "./rsvp-url";
 import { Logo } from "./Logo";
-import { ThemeSwitch } from "../ThemeSwitch";
+import { ThemeSwitch, ThemeSwitchLabel } from "../ThemeSwitch";
+import SlidingPill from "@/components/ui/SlidingPill";
 import { AccessibilityLink } from "../Accessibility";
 
 // The bar carries the in-page sections, as main does. DOCS is reached from the mobile
@@ -19,10 +20,20 @@ const sections = [
 const sheetLinks = [...sections, ["DOCS", "/docs"]] as const;
 
 // Docs live on their own route; in-page anchors stay plain links.
-function NavLink({ href, onClick, children }: { href: string; onClick?: () => void; children: React.ReactNode }) {
+function NavLink({ href, onClick, here, children }: { href: string; onClick?: () => void; here?: boolean; children: React.ReactNode }) {
   return href.startsWith("/")
     ? <Link href={href} onClick={onClick}>{children}</Link>
-    : <a href={href} onClick={onClick}>{children}</a>;
+    : <a href={href} onClick={onClick} aria-current={here ? "location" : undefined}>{children}</a>;
+}
+
+// The linked section crossing the reading line, two fifths down the window. Null in the hero and in sections the bar does not list.
+function sectionInView() {
+  const line = window.innerHeight * 0.4;
+  const found = sections.find(([, href]) => {
+    const box = document.getElementById(href.slice(1))?.getBoundingClientRect();
+    return box ? box.top <= line && box.bottom > line : false;
+  });
+  return found?.[1] ?? null;
 }
 
 // Behaviour carried over from the pre-redesign nav: the bar hides while scrolling down
@@ -31,6 +42,7 @@ function NavLink({ href, onClick, children }: { href: string; onClick?: () => vo
 // Off the homepage (the 404 page) `anchorBase="/"` turns the in-page anchors into links back to the homepage.
 export function SiteNav({ anchorBase = "" }: { anchorBase?: string }) {
   const [hidden, setHidden] = useState(false);
+  const [here, setHere] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [focused, setFocused] = useState(false);
   // One filled button per screen: while the page's own hero primary is in view, the nav RSVP is the quiet paper button.
@@ -80,6 +92,7 @@ export function SiteNav({ anchorBase = "" }: { anchorBase?: string }) {
         const y = window.scrollY;
         if (y > 120 && y > last + 4) setHidden(true);
         else if (y < last - 4 || y <= 120) setHidden(false);
+        setHere(sectionInView());
         last = y;
         frame = 0;
       });
@@ -91,6 +104,7 @@ export function SiteNav({ anchorBase = "" }: { anchorBase?: string }) {
         toggle.current?.focus();
       }
     };
+    onScroll(); // a reload or a hash link can open inside a section
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("keydown", onKey);
     return () => {
@@ -111,8 +125,9 @@ export function SiteNav({ anchorBase = "" }: { anchorBase?: string }) {
         <Logo />
       </a>
       <div className="nav-links">
+        <SlidingPill id="home-sections" items="a" selected='a[aria-current="location"]' className="nav-here" />
         {sections.map(([label, href]) => (
-          <NavLink key={href} href={anchorBase + href}>{label}</NavLink>
+          <NavLink key={href} href={anchorBase + href} here={!anchorBase && here === href}>{label}</NavLink>
         ))}
       </div>
       <button
@@ -129,10 +144,10 @@ export function SiteNav({ anchorBase = "" }: { anchorBase?: string }) {
       <div className="nav-actions">
         <span className="lang" aria-hidden="true">◍ EN</span>
         <ThemeSwitch />
-        <label className="tg" htmlFor="theme">
+        <ThemeSwitchLabel className="tg">
           <span className="pxw mo" aria-hidden="true"><i className="b" /></span>
           <span className="pxw su" aria-hidden="true"><i className="a" /></span>
-        </label>
+        </ThemeSwitchLabel>
         {siteConfig.loginUrl && <a href={siteConfig.loginUrl}>LOGIN</a>}
         <a className={`btn pri${quietAction ? " nav-action-quiet" : ""}`} href={RSVP_URL}>{RSVP_ENABLED ? "RSVP NOW" : "EXPLORE TRACKS"}</a>
       </div>

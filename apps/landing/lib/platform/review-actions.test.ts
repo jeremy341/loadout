@@ -31,6 +31,8 @@ const tx = {
     findUnique: mock(async (args: unknown) => { record("project.findUnique", [args]); return null; }),
   },
   journalEntry: { updateMany: mock(async (args: unknown) => { record("journalEntry.updateMany", [args]); return { count: 1 }; }) },
+  // No owner-granted self-review exception unless a test says so (self-review.ts).
+  selfReviewException: { findFirst: mock(async () => null) },
   evidenceFlagDismissal: {
     findUnique: mock(async (args: unknown) => { record("evidenceFlagDismissal.findUnique", [args]); return null; }),
     create: mock(async (args: unknown) => { record("evidenceFlagDismissal.create", [args]); return {}; }),
@@ -90,6 +92,10 @@ mock.module("./fraud/evidence-flags-data", () => ({
 let reviewFields: import("./review-fields").ReviewField[] = [];
 const realFieldsData = await import("./review-fields-data");
 mock.module("./review-fields-data", () => ({ ...realFieldsData, listReviewFields: async () => reviewFields }));
+
+// What the desk would send (review-notify.ts, tested against a database in review-notify.db.test.ts).
+const realNotify = await import("./review-notify");
+mock.module("./review-notify", () => ({ ...realNotify, notifyVerdict: async (input: unknown) => { record("notifyVerdict", [input]); } }));
 
 // Bun's module mocks are process-wide: restore them after this file so sibling tests import the real session/db modules.
 afterAll(() => mock.restore());
@@ -700,5 +706,42 @@ describe("review questions on a verdict", () => {
     ship = makeShip({ status: "second-pass", facts: { status: "second-pass" } });
     const result = await A.reviewVerdict(IDLE, form({ verdict: "needs_changes", note: "Please add a README that says how to run it.", reasonCode: "readme" }));
     expect(result.status).toBe("saved");
+  });
+});
+
+describe("what a verdict tells the builder", () => {
+  const verdict = (extra: Record<string, string>) => A.reviewVerdict(IDLE, form({ verdict: "needs_changes", note: "Add a readme.", ...extra }));
+  const sent = () => call("notifyVerdict")?.args[0] as { verdict: string; reviewer: string | null; note: string } | undefined;
+  const auditAfter = () => (callsOf("auditEvent.create").at(-1)!.args[0] as { data: { after: Record<string, unknown> } }).data.after;
+
+  it("sends needs changes without a name unless the reviewer ticked it, and keeps the resubmit choice on the audit row", async () => {
+    expect((await verdict({})).status).toBe("saved");
+    expect(sent()).toMatchObject({ verdict: "needs_changes", reviewer: null, note: "Add a readme." });
+    expect(auditAfter()).not.toHaveProperty("notifyOnResubmit");
+
+    calls.length = 0;
+    expect((await verdict({ revealName: "1", notifyOnResubmit: "1" })).status).toBe("saved");
+    expect(sent()?.reviewer).toBe("Rev");
+    expect(auditAfter().notifyOnResubmit).toBe(true);
+  });
+
+  it("sends nothing when the verdict loses its race", async () => {
+    projectUpdateCount = 0;
+    expect((await verdict({})).status).toBe("error");
+    expect(sent()).toBeUndefined();
+    projectUpdateCount = 1;
+  });
+
+  it("sends nothing for a first-pass approval, and tells the builder on the final one", async () => {
+    const approve = () => A.reviewVerdict(IDLE, form({ verdict: "approved", note: "Nice work.", auditNote: fullAuditNote() }));
+    expect((await approve()).status).toBe("saved");
+    expect(sent()).toBeUndefined();
+
+    calls.length = 0;
+    viewer = makeViewer({ access: { isOwner: true, isReviewer: true, canSecondPass: true, reviewQueues: "both" } });
+    ship = makeShip({ status: "second-pass", facts: { status: "second-pass" } });
+    const result = await approve();
+    expect(result).toMatchObject({ status: "saved" });
+    expect(sent()?.verdict).toBe("approved");
   });
 });

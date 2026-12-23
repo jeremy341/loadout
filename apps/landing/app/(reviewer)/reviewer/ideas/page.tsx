@@ -1,6 +1,8 @@
 import "@/reviewer-dash/app/_ui/stacked-table.css";
 import { requirePage } from "@/reviewer-dash/lib/guard";
 import { listIdeas } from "@/reviewer-dash/lib/db";
+import { databaseConfigured } from "@/lib/platform/db";
+import { listStaffIdeas } from "@/lib/platform/ideas-data";
 import { IdeaBanForm, IdeaUnbanForm } from "@/reviewer-dash/app/_components/Moderate";
 import { reviewerSamplesOn } from "@/reviewer-dash/lib/sample/availability";
 import NotAvailableYet from "@/reviewer-dash/app/_ui/NotAvailableYet";
@@ -26,26 +28,42 @@ export default async function IdeasPage({
   searchParams: Promise<{ q?: string; error?: string }>;
 }) {
   await requirePage("owner");
-  if (process.env.NODE_ENV === "production" || !reviewerSamplesOn()) {
+  // Real ideas whenever a database is configured; the sample posts only without one, and never in production.
+  const real = databaseConfigured();
+  if (!real && (process.env.NODE_ENV === "production" || !reviewerSamplesOn())) {
     // The page head stays so Moderation's tabs (drawn under it) still lead to the other queues.
     return (
       <div className="flex flex-col gap-6 [&>header]:mb-0">
         <PageHeader title="Ideas" />
-        <NotAvailableYet>Ideas are a local sample exercise; a live reader and safe moderation action are not available yet.</NotAvailableYet>
+        <NotAvailableYet>No database is connected, so there are no ideas to read.</NotAvailableYet>
       </div>
     );
   }
   const { q, error } = await searchParams;
-  const ideas = await listIdeas(q);
+  const ideas = real
+    ? (await listStaffIdeas(q)).map((idea) => ({
+        id: idea.id as number | string,
+        user_id: idea.authorId,
+        title: idea.title,
+        body: idea.body,
+        created_at: idea.createdAt.toISOString(),
+        banned_at: idea.removedAt?.toISOString() ?? null,
+        ban_reason: idea.removeReason,
+        ban_by: idea.removedByName,
+        users: { display_name: idea.authorName, real_name: "" },
+      }))
+    : await listIdeas(q);
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Ideas"
         count={ideas.length}
-        description="Practise removing and restoring ideas on sample posts. Changes apply only to this list and send no notifications."
+        description={real
+          ? "Removing an idea hides it from every builder and tells its author the reason. Restoring shows it again."
+          : "Practise removing and restoring ideas on sample posts. Changes apply only to this list and send no notifications."}
       />
-      <DataNote kind="sample">Idea posts and moderation changes stay in this server's sample list.</DataNote>
+      {!real && <DataNote kind="sample">Idea posts and moderation changes stay in this server&apos;s sample list.</DataNote>}
       <Flash error={error} />
       <div>
         <FilterBar q={q} placeholder="Search by title" />
@@ -54,7 +72,7 @@ export default async function IdeasPage({
           <Table headers={["Title", "Author", "Status", "Posted", ""]}>
             {ideas.map((idea) => (
               <tr key={idea.id}>
-                <td className="max-w-80 sm:max-w-80">
+                <td className="max-w-56 sm:max-w-56 xl:max-w-80">
                   <div className="truncate font-bold">{idea.title}</div>
                   {idea.body && <div className="truncate text-xs"><Muted>{idea.body}</Muted></div>}
                 </td>
@@ -71,7 +89,7 @@ export default async function IdeasPage({
                 <td data-end>{idea.banned_at ? <IdeaUnbanForm ideaId={idea.id} /> : <IdeaBanForm ideaId={idea.id} />}</td>
               </tr>
             ))}
-            {ideas.length === 0 && <EmptyRow colSpan={5} title={q ? "No ideas match that search" : "No sample ideas"} icon="lightbulb" />}
+            {ideas.length === 0 && <EmptyRow colSpan={5} title={q ? "No ideas match that search" : "No ideas yet"} icon="lightbulb" />}
           </Table>
           </div>
         </Card>

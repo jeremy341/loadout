@@ -78,7 +78,7 @@ test("production refuses a sample report decision before calling the database wr
   expect(decideReport).not.toHaveBeenCalled();
 });
 
-test("the builder Notify form reports that no message was sent", async () => {
+test("the builder Notify form sends nothing to a sample builder, and says so", async () => {
   const form = new FormData();
   form.set("userId", "u-test-builder");
   form.set("title", "Review update");
@@ -87,5 +87,12 @@ test("the builder Notify form reports that no message was sent", async () => {
   const destination = new URL(redirects.at(-1)!, "https://review.loadout.test");
   expect(destination.pathname).toBe("/players/u-test-builder");
   expect(destination.searchParams.get("error")).toContain("not sent");
+  // Everyone needs its tick box.
+  const broadcast = new FormData();
+  broadcast.set("audience", "everyone");
+  broadcast.set("title", "Hello");
+  broadcast.set("body", "Everyone");
+  await expect(actions.sendNotification(broadcast)).rejects.toThrow("REDIRECT");
+  expect(new URL(redirects.at(-1)!, "https://review.loadout.test").searchParams.get("error")).toContain("Tick the box");
   expect(destination.searchParams.has("sent")).toBe(false);
 });

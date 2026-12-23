@@ -6,6 +6,7 @@
 // It stays out of the help channel (the desk answers there), the style training channel, and the silenced and review channels, and it
 // ignores the other modules' own words ("<NAME>:recap" and the like, and the memory, style and orders words in a direct message).
 // API: chatIntent(event, settings) -> "reply" | "join" | null, threadMute(text, botName), conversationKey(event), batchDelayMs(intent),
+//      docsQuestion(event, botUserId),
 //      parseJoinDecision(text), parseFacts(text), factProblem(text), personaPrompt(...), CHAT_* limits.
 import { parseMemoryCommand } from "../memory/command";
 import { parseOrdersCommand } from "../notices/orders";
@@ -116,6 +117,14 @@ export function chatIntent(event: ChatEvent, settings: ChatSettings): ChatIntent
   if (event.channel_type === "im") return isDmCommand(text) ? null : "reply";
   if (staysOut(event, settings) || isOtherWords(text, settings.botName)) return null;
   return channelIntent(event, text, settings);
+}
+
+// A question put to the bot by @-mention or direct message, which the public Docs may answer: the words without the mention, or null.
+export function docsQuestion(event: ChatEvent, botUserId: string): string | null {
+  const raw = event.text ?? "";
+  if (event.channel_type !== "im" && !mentionsBot(raw, botUserId)) return null;
+  const text = raw.replace(new RegExp(`<@${escapeRegex(botUserId)}(?:\\|[^>]*)?>`, "g"), " ").replace(/\s+/g, " ").trim();
+  return /\?|^(?:how|what|when|where|why|who|which|can|could|do|does|is|are|will|would|should)\b/i.test(text) ? text : null;
 }
 
 export function batchDelayMs(intent: ChatIntent): number {

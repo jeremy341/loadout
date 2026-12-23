@@ -31,7 +31,7 @@ export type ApplicationRow = { id: string; handle: string | null; message: strin
 export async function getIdea(viewerId: string, ideaId: string): Promise<IdeaDetail | null> {
   if (!/^[A-Za-z0-9_-]{1,64}$/.test(ideaId)) return null;
   const row = await db().idea.findFirst({
-    where: { id: ideaId, author: { bannedAt: null, ...notBlockedWith(viewerId) } },
+    where: { id: ideaId, removedAt: null, author: { bannedAt: null, ...notBlockedWith(viewerId) } },
     select: {
       id: true,
       title: true,
@@ -63,7 +63,7 @@ export async function getIdea(viewerId: string, ideaId: string): Promise<IdeaDet
 
 export async function listApplications(authorId: string, ideaId: string): Promise<ApplicationRow[]> {
   const rows = await db().ideaCollabApplication.findMany({
-    where: { ideaId, idea: { authorId }, person: { bannedAt: null, ...notBlockedWith(authorId) } },
+    where: { ideaId, idea: { authorId, removedAt: null }, person: { bannedAt: null, ...notBlockedWith(authorId) } },
     orderBy: { createdAt: "desc" },
     take: 50,
     select: { id: true, message: true, status: true, createdAt: true, person: { select: { handle: true } } },

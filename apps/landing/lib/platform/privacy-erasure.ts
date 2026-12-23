@@ -7,7 +7,7 @@ import { deleteBotDataForSlackIdInTransaction } from "./bot/erasure-data";
 import { ORDER_ALERT_KIND } from "./bot/order-alerts";
 import { db } from "./db";
 import { revokeStoredHackatimeGrant, type StoredHackatimeTokens } from "./hackatime/oauth-data";
-import { removeImage } from "./media-store";
+import { removeImage, removeNoteImages } from "./media-store";
 import { erasureGraceDays, isErasureEligible } from "./privacy";
 import { HOUR_CREDIT_KINDS, releasePendingFor } from "./project-credit-data";
 import { creditEntries } from "./team-credit";
@@ -57,6 +57,8 @@ async function removePersonMedia(tx: Tx, personId: string, removeMedia: typeof r
     select: { path: true },
   });
   for (const row of rows) await removeMedia(row.path);
+  const owned = await tx.project.findMany({ where: { ownerId: personId }, select: { id: true } });
+  for (const project of owned) await removeNoteImages(project.id);
   return rows.length;
 }
 
@@ -256,15 +258,18 @@ async function redactRetainedRows(
   // Keep the accepted quote and status history, but remove participant-entered request details and event notes.
   await tx.customOrder.updateMany({
     where: { personId },
-    data: { itemName: null, supplierUrl: null, specifications: null, technicalUse: null, projectUrl: null, country: null },
+    data: { itemName: null, supplierUrl: null, specifications: null, technicalUse: null, projectUrl: null, country: null, shipTo: null, trackingNumber: null, carrier: null },
   });
+  await tx.customOrder.updateMany({ where: { claimedById: personId }, data: { claimedById: null } });
+  // A personal shop item stays reserved (clearing that would publish it) but is removed and loses its words.
+  await tx.shopItem.updateMany({ where: { reservedForId: personId }, data: { name: "Removed item", blurb: "", active: false, deletedAt: now } });
   await tx.customOrderEvent.updateMany({ where: { orderId: { in: [...references.customOrderIds] } }, data: { note: "Account erased" } });
   await tx.customOrderEvent.updateMany({ where: { actorId: personId }, data: { actorId: "system", note: "Account erased" } });
   await tx.customOrderQuote.updateMany({ where: { createdById: personId }, data: { createdById: "system" } });
   await tx.ledgerEntry.updateMany({ where: { personId }, data: { reason: "Account erased", projectId: null } });
   await tx.shopOrder.updateMany({
     where: { personId },
-    data: { region: null, shipTo: null, trackingNumber: null, carrier: null, supplier: null, shippedById: null },
+    data: { region: null, shipTo: null, trackingNumber: null, carrier: null, supplier: null, shippedById: null, note: null, cancelReason: null, deliveryCode: null },
   });
   await tx.shopOrder.updateMany({ where: { shippedById: personId }, data: { shippedById: null } });
   await tx.orderStatusEvent.updateMany({ where: { actorId: personId }, data: { actorId: null } });
@@ -371,6 +376,15 @@ export async function completeErasureRequest(
           where: {
             kind: ORDER_ALERT_KIND,
             OR: references.customOrderIds.map((id) => ({ dedupeKey: { startsWith: `${ORDER_ALERT_KIND}:${id}:` } })),
+          },
+        });
+      }
+      // A ship alert that could not be sent stays in the outbox, and it names the builder.
+      if (references.projectIds.length > 0) {
+        await tx.botOutbox.deleteMany({
+          where: {
+            kind: "channel-post:ship-alert",
+            OR: references.projectIds.map((id) => ({ dedupeKey: { startsWith: `channel-post:ship-alert:${id}:` } })),
           },
         });
       }

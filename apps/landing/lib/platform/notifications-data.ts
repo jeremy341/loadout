@@ -3,7 +3,8 @@
 //
 // API:
 //   notify(personId, kind, draft)          -> NotifyResult   { ok: true, sent } | { ok: false, message }. sent is false when the
-//                                             person is missing or banned, or has turned this kind off. A bad draft returns ok false.
+//                                             person is missing or banned, or has turned this kind off (MANDATORY_KINDS ignore both
+//                                             the switch and a ban). A bad draft returns ok false.
 //   listNotifications(personId, cursor?)   -> NotificationPage   newest first, PAGE_SIZE rows; nextCursor is null on the last page
 //   unreadCount(personId)                  -> number
 //   markRead(personId, ids)                -> WriteResult    only the person's own unread rows are changed
@@ -25,6 +26,7 @@ import {
   prefsView,
   retentionCutoff,
   isKindEnabled,
+  isMandatory,
 } from "./notifications";
 import { createRateLimiter } from "./rate-limit";
 
@@ -53,7 +55,7 @@ export async function notify(personId: string, rawKind: NotificationKind, draft:
   const { kind, title, body, href } = check.value;
 
   const person = await db().person.findUnique({ where: { id: personId }, select: { bannedAt: true } });
-  if (!person || person.bannedAt) return { ok: true, sent: false };
+  if (!person || (person.bannedAt && !isMandatory(kind))) return { ok: true, sent: false };
   const prefs = await db().notificationPref.findMany({ where: { personId }, select: { kind: true, enabled: true } });
   if (!isKindEnabled(kind, prefs)) return { ok: true, sent: false };
 

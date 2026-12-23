@@ -52,7 +52,12 @@ export function RailGroup({ group, expanded, here, onToggle, ...shared }: { grou
         <HeadStatus expanded={expanded} here={here} total={groupCount(group, shared.counts)} />
         <Icon glyph="down-caret" size={16} className="rv-rail-caret" aria-hidden />
       </button>
-      <RailList items={group.items} id={listId} {...shared} />
+      {/* Folded groups stay in the page so they can slide; inert keeps them out of the keyboard and screen-reader order. */}
+      <div className="rv-rail-reveal" inert={!expanded && !shared.collapsed}>
+        <div className="rv-rail-clip">
+          <RailList items={group.items} id={listId} {...shared} />
+        </div>
+      </div>
     </div>
   );
 }

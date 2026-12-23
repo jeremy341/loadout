@@ -4,7 +4,7 @@
 //
 // API:
 //   CHANNEL_POST_PREFIX = "channel-post:"
-//   type ChannelPostTopic = "review-verdict" | "code-host" | "shop"
+//   type ChannelPostTopic = "review-verdict" | "code-host" | "shop" | "queue-digest" | "ship-alert" | "report-alert"
 //   channelPostKind(topic) -> string
 //   postSafeText(text, max) -> string   hidden characters removed, one line, angle brackets turned into lookalikes (so no Slack link or
 //                                       mention syntax survives), cut to max characters. The bot still escapes the text itself: this
@@ -22,7 +22,7 @@ const TITLE_MAX = 120;
 const SUBJECT_MAX = 40;
 const LOGIN_MAX = 39;
 
-export type ChannelPostTopic = "review-verdict" | "code-host" | "shop";
+export type ChannelPostTopic = "review-verdict" | "code-host" | "shop" | "queue-digest" | "ship-alert" | "report-alert";
 export type PushCommit = { sha: string; subject: string };
 
 export function channelPostKind(topic: ChannelPostTopic): string {

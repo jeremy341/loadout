@@ -1,6 +1,6 @@
 // The fulfilment desk's reads. Server only (uses the database). Rules are in fulfilment-desk.ts; transitions in orders-data.ts and
 // fulfilment-data.ts. Brief: .ulpi/design/fulfilment-desk.md.
-//   listDeskRows(filters, viewer)   -> { rows, hasNext }   shop orders and Custom Orders in one newest-first list
+//   listDeskRows(filters, viewer)   -> { rows, hasNext }   shop orders and Custom Orders in one list, sorted as the filters say
 //   deskShopOrder(number, viewer)   -> DeskShopOrder | null the order page; the address is opened only for the claimer or an owner
 //   rosterRows()                    -> RosterRow[]         people holding the fulfiller role, with what each has in hand and shipped
 //
@@ -15,6 +15,7 @@ import {
   CUSTOM_STATUS_LABEL,
   DESK_PAGE_SIZE,
   DESK_STAGE_LABEL,
+  type DeskSort,
   deskRefFor,
   deskStage,
   overBudgetApproved,
@@ -45,7 +46,11 @@ export type DeskRow = {
   claimedByViewer: boolean;
   flagged: boolean;
   placedAt: Date;
+  // The last time anything happened: placed, claimed or a status step.
+  lastAt: Date;
 };
+
+const latest = (...times: (Date | null | undefined)[]): Date => new Date(Math.max(...times.map((time) => time?.getTime() ?? 0)));
 
 type PersonLite = { id: string; displayName: string; handle: string | null; slackId: string | null };
 const PERSON = { select: { id: true, displayName: true, handle: true, slackId: true } } as const;
@@ -78,8 +83,8 @@ async function shopRows(filters: DeskFilters, viewer: DeskViewer): Promise<DeskR
       region: true,
       createdAt: true,
       lines: { select: { quantity: true, baseUnitOre: true, item: { select: { name: true, baseOre: true } } } },
-      events: { where: { status: { in: ["flagged", "flag_cleared"] } }, select: { status: true, at: true } },
-      commitments: { where: { doneAt: null }, take: 1, select: { fulfillerId: true, fulfiller: { select: { person: { select: { displayName: true } } } } } },
+      events: { select: { status: true, at: true } },
+      commitments: { where: { doneAt: null }, take: 1, select: { committedAt: true, fulfillerId: true, fulfiller: { select: { person: { select: { displayName: true } } } } } },
       person: PERSON,
     },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
@@ -113,26 +118,39 @@ async function shopRows(filters: DeskFilters, viewer: DeskViewer): Promise<DeskR
       claimedByViewer: claim?.fulfillerId === viewer.personId,
       flagged,
       placedAt: row.createdAt,
+      lastAt: latest(row.createdAt, claim?.committedAt, ...row.events.map((event) => event.at)),
     });
   }
   return out;
 }
 
-async function customRows(filters: DeskFilters): Promise<DeskRow[]> {
-  // Custom Orders have no claim, flag or fulfiller, and their own statuses: they show under Open, All and the Custom type.
-  if (filters.type === "shop" || filters.mine || filters.flagged || filters.fulfiller) return [];
-  if (filters.stage !== "open" && filters.stage !== "all") return [];
+async function customRows(filters: DeskFilters, viewer: DeskViewer): Promise<DeskRow[]> {
+  // A request still being decided has its own statuses and shows under Open, All and the Custom type. An accepted one is fulfilled
+  // like any order and follows the same stages. Custom Orders are never flagged.
+  if (filters.type === "shop" || filters.flagged) return [];
+  const stages = stagesForFilter(filters.stage);
   const rows = await db().customOrder.findMany({
-    select: { id: true, personId: true, itemName: true, country: true, status: true, createdAt: true, currentQuote: { select: { priceWithoutRequisitionOre: true, baseOre: true } }, acceptance: { select: { totalOre: true } } },
+    where: {
+      ...(filters.mine ? { claimedById: viewer.personId } : {}),
+      ...(filters.fulfiller ? { claimedById: filters.fulfiller } : {}),
+    },
+    select: { id: true, personId: true, itemName: true, country: true, status: true, createdAt: true, updatedAt: true, claimedById: true, orderedAt: true, shippedAt: true, deliveredAt: true, currentQuote: { select: { priceWithoutRequisitionOre: true, baseOre: true } }, acceptance: { select: { totalOre: true } } },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: DESK_SCAN,
   });
-  const people = await db().person.findMany({ where: { id: { in: [...new Set(rows.map((row) => row.personId))] } }, select: { id: true, handle: true } });
+  const people = await db().person.findMany({
+    where: { id: { in: [...new Set(rows.flatMap((row) => [row.personId, row.claimedById ?? row.personId]))] } },
+    select: { id: true, handle: true, displayName: true },
+  });
   const handles = new Map(people.map((person) => [person.id, person.handle]));
+  const names = new Map(people.map((person) => [person.id, person.displayName]));
   const needle = filters.q.toLowerCase();
   const out: DeskRow[] = [];
   for (const row of rows) {
-    if (filters.stage === "open" && !customOrderOpen(row.status)) continue;
+    const stage = customStage(row);
+    if (stage) {
+      if (!stages.includes(stage)) continue;
+    } else if (filters.mine || filters.fulfiller || (filters.stage !== "all" && !(filters.stage === "open" && customOrderOpen(row.status)))) continue;
     const item = row.itemName ?? "Request details removed";
     const short = row.id.slice(-6).toUpperCase();
     if (needle && ![row.id, short, item, handles.get(row.personId) ?? ""].some((field) => lower(field).includes(needle))) continue;
@@ -144,23 +162,41 @@ async function customRows(filters: DeskFilters): Promise<DeskRow[]> {
       kind: "custom",
       label: `Custom ${short}`,
       item,
-      stage: null,
-      stageLabel: CUSTOM_STATUS_LABEL[row.status] ?? "Unknown status",
+      stage,
+      stageLabel: stage ? DESK_STAGE_LABEL[stage] : (CUSTOM_STATUS_LABEL[row.status] ?? "Unknown status"),
       country: row.country,
       totalOre: ore,
       budgetCents: budgetOre === null ? null : budgetCents(budgetOre),
-      claimerName: null,
-      claimedByViewer: false,
+      claimerName: row.claimedById ? (names.get(row.claimedById) ?? null) : null,
+      claimedByViewer: row.claimedById === viewer.personId,
       flagged: false,
       placedAt: row.createdAt,
+      lastAt: latest(row.createdAt, row.updatedAt),
     });
   }
   return out;
 }
 
+// An accepted Custom Order's stage, from its claim and dates. Null while it is still being decided.
+export function customStage(row: { status: string; claimedById: string | null; orderedAt: Date | null; shippedAt: Date | null; deliveredAt: Date | null }): DeskStage | null {
+  if (row.status !== "accepted") return null;
+  if (row.deliveredAt) return "delivered";
+  if (row.shippedAt) return "shipped";
+  if (row.orderedAt) return "ordered";
+  return row.claimedById ? "sourcing" : "placed";
+}
+
+const DESK_ORDER: Record<DeskSort, (a: DeskRow, b: DeskRow) => number> = {
+  newest: (a, b) => b.placedAt.getTime() - a.placedAt.getTime(),
+  oldest: (a, b) => a.placedAt.getTime() - b.placedAt.getTime(),
+  // Longest waiting first; finished orders wait for nobody, so they come last.
+  idle: (a, b) => Number(finished(a)) - Number(finished(b)) || a.lastAt.getTime() - b.lastAt.getTime(),
+};
+const finished = (row: DeskRow): boolean => row.stage === "delivered" || row.stage === "cancelled";
+
 export async function listDeskRows(filters: DeskFilters, viewer: DeskViewer): Promise<{ rows: DeskRow[]; hasNext: boolean }> {
-  const [shop, custom] = await Promise.all([shopRows(filters, viewer), customRows(filters)]);
-  const all = [...shop, ...custom].sort((a, b) => b.placedAt.getTime() - a.placedAt.getTime() || a.ref.localeCompare(b.ref));
+  const [shop, custom] = await Promise.all([shopRows(filters, viewer), customRows(filters, viewer)]);
+  const all = [...shop, ...custom].sort((a, b) => DESK_ORDER[filters.sort](a, b) || a.ref.localeCompare(b.ref));
   const start = (filters.page - 1) * DESK_PAGE_SIZE;
   return { rows: all.slice(start, start + DESK_PAGE_SIZE), hasNext: all.length > start + DESK_PAGE_SIZE };
 }
@@ -179,7 +215,12 @@ export type DeskShopOrder = {
   paidCents: number | null;
   country: string | null;
   createdAt: Date;
-  lines: { name: string; option: string; quantity: number; unitOre: number }[];
+  // priceSourceUrl and altSourceUrl are where the team priced the item (Item details), for buying it.
+  lines: { name: string; option: string; quantity: number; unitOre: number; priceSourceUrl: string; altSourceUrl: string }[];
+  // The buyer's note to the fulfiller, only for someone who may see the buyer's details.
+  note: string | null;
+  cancelReason: string | null;
+  noParcel: boolean;
   itemCount: number;
   buyer: PersonLite;
   claim: { personId: string; name: string; since: Date } | null;
@@ -216,7 +257,9 @@ export async function deskShopOrder(number: string, viewer: DeskViewer): Promise
       carrier: true,
       supplier: true,
       shipTo: true,
-      lines: { select: { option: true, quantity: true, unitOre: true, baseUnitOre: true, item: { select: { name: true, baseOre: true } } } },
+      note: true,
+      cancelReason: true,
+      lines: { select: { option: true, quantity: true, unitOre: true, baseUnitOre: true, item: { select: { name: true, baseOre: true, delivery: true, priceSourceUrl: true, altSourceUrl: true } } } },
       events: { orderBy: { at: "asc" }, select: { status: true, at: true, actorId: true } },
       commitments: { orderBy: { committedAt: "asc" }, select: { fulfillerId: true, committedAt: true, doneAt: true, fulfiller: { select: { person: { select: { displayName: true } } } } } },
       person: PERSON,
@@ -259,7 +302,10 @@ export async function deskShopOrder(number: string, viewer: DeskViewer): Promise
     paidCents,
     country: row.region,
     createdAt: row.createdAt,
-    lines: row.lines.map((line) => ({ name: line.item.name, option: line.option, quantity: line.quantity, unitOre: line.unitOre })),
+    lines: row.lines.map((line) => ({ name: line.item.name, option: line.option, quantity: line.quantity, unitOre: line.unitOre, priceSourceUrl: line.item.priceSourceUrl, altSourceUrl: line.item.altSourceUrl })),
+    note: canSeeBuyer ? row.note : null,
+    cancelReason: row.cancelReason,
+    noParcel: row.lines.length > 0 && row.lines.every((line) => line.item.delivery === "digital"),
     itemCount: itemCountOf(row.lines),
     buyer: row.person,
     claim: claim ? { personId: claim.fulfillerId, name: claim.fulfiller.person.displayName, since: claim.committedAt } : null,

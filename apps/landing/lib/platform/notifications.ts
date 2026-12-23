@@ -25,9 +25,21 @@ export const NOTIFICATION_KINDS = [
   "ship-needs-changes",
   "order-update",
   "referral-qualified",
+  "review-reshipped",
+  "review-assignment",
+  "staff-pay",
+  "project-update",
+  "team-decision",
+  "team-message",
+  "moderation",
+  "team-access",
 ] as const;
 
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
+
+// These cannot be switched off, and they reach a banned person too: a ban or a warning, and a change to someone's staff access.
+export const MANDATORY_KINDS: readonly NotificationKind[] = ["moderation", "team-access"];
+export const isMandatory = (kind: NotificationKind): boolean => MANDATORY_KINDS.includes(kind);
 
 export const TITLE_MAX = 120;
 export const BODY_MAX = 500;
@@ -90,6 +102,7 @@ export function clipText(text: string, max: number): string {
 
 // A missing row means the kind is on. Preferences are per person and per kind (NotificationPref).
 export function isKindEnabled(kind: NotificationKind, prefs: readonly { kind: string; enabled: boolean }[]): boolean {
+  if (isMandatory(kind)) return true;
   const row = prefs.find((pref) => pref.kind === kind);
   return row ? row.enabled : true;
 }

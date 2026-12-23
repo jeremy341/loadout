@@ -8,7 +8,8 @@ import type { Ctx, Logger, SiteClient, Stats } from "../../types";
 import type { SlackWeb } from "../../slack/app";
 import { createQuestionIntake, TICKET_TEXT_MAX } from "./intake";
 import { createTicketLifecycle } from "./lifecycle";
-import { parseMacro } from "./rules";
+import { COPY } from "./copy";
+import { isUnknownMacro, parseMacro } from "./rules";
 import { createTitlePrompts } from "./titles";
 
 export { TITLE_CALLBACK } from "./titles";
@@ -56,6 +57,11 @@ export function createDeskFlow(d: DeskDeps) {
       await lifecycle.runMacro(ticket, macro, m.user);
       const removed = await d.web.remove(m.channel, m.ts);
       if (!removed.ok) d.log.info("macro_not_deleted", { code: removed.code });
+      return;
+    }
+    // Not kept on the ticket: it is a command that did not work, not a reply.
+    if (helper && isUnknownMacro(words)) {
+      await d.web.ephemeral({ channel: m.channel, user: m.user, text: COPY.unknownMacro, threadTs: m.thread_ts });
       return;
     }
     await d.site.addTicketMessage(ticket.id, {

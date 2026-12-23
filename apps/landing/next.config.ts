@@ -38,6 +38,8 @@ const reviewHostPattern = reviewHosts.length
 
 const nextConfig: NextConfig = {
   agentRules: false,
+  // Reviewer notes take a screenshot of up to 3 MB through a server action.
+  experimental: { serverActions: { bodySizeLimit: "4mb" } },
   devIndicators: false,
   poweredByHeader: false,
   async headers() {

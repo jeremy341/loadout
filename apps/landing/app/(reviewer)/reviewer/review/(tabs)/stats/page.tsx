@@ -3,11 +3,12 @@ import { REVIEWER_PAY_TEXT } from "@/lib/platform/review-rules";
 import { paginate, queryValue, type Query } from "../queue-view";
 import { requirePage, requireGuidelinesAck } from "@/reviewer-dash/lib/guard";
 import { staffName } from "@/reviewer-dash/lib/staffName";
-import { db, type ReviewAuditRow } from "@/reviewer-dash/lib/db";
+import { listStatsAudits, type ReviewAuditRow } from "@/reviewer-dash/lib/db";
 import { ReviewVerdictChart, type VerdictWindow } from "@/reviewer-dash/app/_components/ReviewVerdictChart";
-import { WEEKLY_REVIEW_MINIMUM, countReviewsSince, reviewWeekStartMs, slackIdFromLabel, summarizeWindow } from "@/reviewer-dash/lib/reviewStats";
+import { WEEKLY_REVIEW_MINIMUM, countReviewsSince, reviewWeekStartMs, isReviewVerdict, slackIdFromLabel, summarizeWindow } from "@/reviewer-dash/lib/reviewStats";
 import { Badge, Card, CardHeader, EmptyRow, Flash, Muted, Table, TextLink, formatDate } from "@/reviewer-dash/app/_ui/ui";
 import { reviewerPlayerId, reviewerPlayerIds } from "../reviewerLinks";
+import { earningsByReviewer } from "@/reviewer-dash/lib/reviewerRecords";
 
 export const metadata = { title: "Review stats" };
 export const dynamic = "force-dynamic";
@@ -41,9 +42,7 @@ export default async function ReviewStatsPage({
   const access = await requirePage("reviewer");
   await requireGuidelinesAck(access);
   const params = await searchParams;
-  const { data, error } = await db.from("review_audits").select("*").order("created_at", { ascending: false }).limit(2000);
-  if (error) console.error("review stats", error.message);
-  const audits = (data ?? []) as ReviewAuditRow[];
+  const audits = await listStatsAudits();
   // The board is open to anyone who can reach /review. Avg time stays
   // owner-only: it's a moderation signal about a reviewer, not a scoreboard
   // stat, and reading it as a ranking gets it wrong.
@@ -71,7 +70,8 @@ export default async function ReviewStatsPage({
   // owner-only).
 
   const byReviewer = new Map<string, ReviewAuditRow[]>();
-  for (const a of audits) {
+  // Only reviews make the table: a send back, an unship or a ban lift is in the history but is not a review.
+  for (const a of audits.filter((row) => isReviewVerdict(row.verdict))) {
     const list = byReviewer.get(a.reviewer) ?? [];
     list.push(a);
     byReviewer.set(a.reviewer, list);
@@ -95,10 +95,14 @@ export default async function ReviewStatsPage({
   stats.sort((a, b) => b.total - a.total);
   const pagination = paginate(stats, params);
   const reviewerIds = access.isOwner ? await reviewerPlayerIds(pagination.rows.map((row) => row.reviewer)) : new Map<string, string>();
-  const reviewerLink = (label: string) => reviewerPlayerId(reviewerIds, label);
+  // A real reviewer's builder page is their own account.
+  const personByLabel = new Map(audits.flatMap((row) => (row.actor_id ? [[row.reviewer, row.actor_id] as const] : [])));
+  const reviewerLink = (label: string) => (access.isOwner ? (personByLabel.get(label) ?? reviewerPlayerId(reviewerIds, label)) : null);
+  const earnings = await earningsByReviewer();
 
   // The viewer's own week against the minimum. A new week starts Saturday 00:00 UTC.
-  const myWeek = stats.find((s) => slackIdFromLabel(s.reviewer) === access.session.slackId)?.thisWeek ?? 0;
+  const mine = audits.filter((row) => (row.actor_id ? row.actor_id === access.session.personId : slackIdFromLabel(row.reviewer) === access.session.slackId));
+  const myWeek = countReviewsSince(mine, weekStart);
   const myWeekPct = Math.min(100, Math.round((myWeek / WEEKLY_REVIEW_MINIMUM) * 100));
   const daysLeftInWeek = Math.max(1, Math.ceil((weekStart + 7 * 86_400_000 - now.getTime()) / 86_400_000));
 
@@ -110,6 +114,7 @@ export default async function ReviewStatsPage({
     "First pass",
     "Changes",
     "Hours credited",
+    "Earned",
     ...(showAuditColumns ? ["Avg time"] : []),
     "Last active",
   ];
@@ -148,7 +153,7 @@ export default async function ReviewStatsPage({
       <Card padding="flush">
         <CardHeader title="Reviewers" icon="leaders" count={stats.length} />
         <p className="hc-caption px-4 py-3 text-sm">
-          From the review audit log: verdicts and hours credited per reviewer
+          From the review audit log: verdicts and hours credited per reviewer. Earned is their reviewer pay, pending and paid
           {showAuditColumns ? ", plus time spent per review." : "."} {REVIEWER_PAY_TEXT} Milestone perks are not set yet.
         </p>
         <Table headers={headers}>
@@ -174,6 +179,7 @@ export default async function ReviewStatsPage({
                 <td className="hc-mono">{s.firstPass}</td>
                 <td className="hc-mono">{s.changes}</td>
                 <td className="hc-mono">{s.hoursCredited}h</td>
+                <td className="hc-mono whitespace-nowrap">{earnings.has(s.reviewer) ? `${earnings.get(s.reviewer)} Ore` : "-"}</td>
                 {showAuditColumns && (
                   <td>
                     {rushed ? (

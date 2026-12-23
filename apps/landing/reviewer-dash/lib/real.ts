@@ -15,8 +15,12 @@
 import { cache } from "react";
 import { deskViewer } from "@/lib/platform/review";
 import { isRealReviewId, REAL_REVIEW_ID_BASE, reviewerSamplesOn } from "./reviewerSamples";
-import { assignmentView, listDeskShips, listPersonNames, listShipAudits, type DeskShip, type ShipAudit } from "@/lib/platform/review-data";
+import { assignmentView, listAuditProjects, listDeskShips, listPersonNames, listShipAudits, type DeskShip, type ShipAudit } from "@/lib/platform/review-data";
+import { db } from "@/lib/platform/db";
+import { PAYOUT_REMOVED_ACTION } from "@/lib/platform/payout-removal";
+import { withoutRemovedPasses } from "./endingScore";
 import { answersFromAudit } from "@/lib/platform/review-fields";
+import { isFinalResubmit, submissionDeadline } from "@/lib/platform/submission-deadline";
 import type { JournalRow, ProjectNoteRow, ProjectRow, ReviewAuditRow, UserRow } from "./db";
 
 export const REAL_ID_BASE = REAL_REVIEW_ID_BASE;
@@ -156,7 +160,8 @@ export function projectRow(ship: DeskShip, handleOf: (id: string | null | undefi
     sidequest_id: null,
     trial_prize_order_id: null,
     eligibility_attested: true,
-    is_peak: false,
+    is_peak: !!ship.flagshipAt,
+    final_resubmit: (status === "shipped" || status === "second_review") && isFinalResubmit(ship, submissionDeadline()),
     robert_project_id: null,
     robert_submitted_at: null,
     robert_trust_score: null,
@@ -167,9 +172,10 @@ export function projectRow(ship: DeskShip, handleOf: (id: string | null | undefi
     robert_outcome_at: null,
     robert_error: "",
     airtable_record_id: null,
-    second_pass_telescreen_checked: false,
-    second_pass_hours_deflated: false,
-    second_pass_heartbeats_added: false,
+    // The desk keeps Pixl's three column names; the database stores which of the three are ticked.
+    second_pass_telescreen_checked: ship.secondPassChecks.includes("time"),
+    second_pass_hours_deflated: ship.secondPassChecks.includes("hours"),
+    second_pass_heartbeats_added: ship.secondPassChecks.includes("evidence"),
     hours_extended_since: null,
     hours_extended_by: "",
     hours_extended_note: "",
@@ -239,35 +245,45 @@ export function journalRow(ship: Pick<DeskShip, "seq" | "status">, entry: DeskSh
 
 // ---- History and notes, from the audit rows ----
 
-const VERDICTS = new Set(["first_pass_approved", "approved", "needs_changes", "first_pass_banned", "banned", "ban_overturned", "sent_back"]);
+// The rows that are history: verdicts and the moves that undo one. Claims and heartbeats are not read.
+export const HISTORY_ACTIONS = ["review.verdict", "review.ban", "review.sendback", "review.unship", "review.ban_lift"] as const;
+const NOTE_ACTION = "review.note";
+// Rows whose verdict is the action itself (older unship rows carry none).
+const ACTION_VERDICT: Record<string, string> = { "review.unship": "unshipped", "review.ban_lift": "ban_lifted" };
+const VERDICTS = new Set(["first_pass_approved", "approved", "needs_changes", "first_pass_banned", "banned", "ban_overturned", "sent_back", "unshipped", "ban_lifted"]);
+const OFF_DESK = new Set(["draft"]);
 
-export const loadAudits = cache(async (): Promise<{ audits: ReviewAuditRow[]; notes: ProjectNoteRow[] }> => {
-  const [rows, snap] = await Promise.all([listShipAudits(undefined, 400), loadReal()]);
-  const byId = new Map(snap.ships.map((ship) => [ship.id, ship]));
-  const names = await listPersonNames(rows.map((row) => row.actorId));
+const verdictOfRow = (row: ShipAudit): string => ACTION_VERDICT[row.action] ?? String(row.after.verdict ?? "");
+
+async function auditRowsFrom(rows: readonly ShipAudit[]): Promise<{ audits: ReviewAuditRow[]; notes: ProjectNoteRow[] }> {
+  const projects = await listAuditProjects(rows.map((row) => row.projectId));
+  const names = await listPersonNames([...rows.map((row) => row.actorId), ...[...projects.values()].map((project) => project.ownerId)]);
   const audits: ReviewAuditRow[] = [];
   const notes: ProjectNoteRow[] = [];
-  rows.forEach((row: ShipAudit, index) => {
-    const ship = byId.get(row.projectId);
-    if (!ship) return;
+  rows.forEach((row, index) => {
+    const project = projects.get(row.projectId);
+    if (!project) return;
     const handle = handleOfName(names.get(row.actorId) ?? "");
     const after = row.after;
-    if (row.action === "review.note") {
-      notes.push({ id: 200_000 + index, project_id: ship.seq, author: labelOf(handle), body: String(after.body ?? row.reason), image_url: null, created_at: row.createdAt.toISOString() });
+    if (row.action === NOTE_ACTION) {
+      const file = typeof after.image === "string" ? after.image.split("/").pop() : "";
+      notes.push({ id: 200_000 + index, project_id: project.seq, author: labelOf(handle), body: String(after.body ?? row.reason), image_url: file ? `/api/projects/${project.seq}/note-images/${file}` : null, created_at: row.createdAt.toISOString() });
       return;
     }
-    const verdict = String(after.verdict ?? "");
+    const verdict = verdictOfRow(row);
     if (!VERDICTS.has(verdict)) return;
     const approvedMinutes = typeof after.approvedMinutes === "number" ? after.approvedMinutes : null;
     audits.push({
       id: 200_000 + index,
-      project_id: ship.seq,
-      user_id: ship.owner.id,
+      project_id: project.seq,
+      user_id: project.ownerId,
+      actor_id: row.actorId,
+      on_desk: !OFF_DESK.has(project.status),
       reviewer: labelOf(handle),
       verdict,
       note: row.reason,
       audit_note: String(after.auditNote ?? ""),
-      claimed_hours: (typeof after.claimedMinutes === "number" ? after.claimedMinutes : 0) / 60,
+      claimed_hours: typeof after.claimedMinutes === "number" ? after.claimedMinutes / 60 : null,
       approved_hours: verdict === "approved" || verdict === "first_pass_approved" ? (approvedMinutes ?? 0) / 60 : null,
       repo_opened: after.repoOpened === true,
       demo_opened: after.demoOpened === true,
@@ -276,9 +292,32 @@ export const loadAudits = cache(async (): Promise<{ audits: ReviewAuditRow[]; no
       total_seconds: Number(after.totalSeconds) || 0,
       field_answers: answersFromAudit(after.fieldAnswers),
       created_at: row.createdAt.toISOString(),
-      player_name: ship.owner.displayName,
-      project_name: ship.title,
+      player_name: names.get(project.ownerId) ?? "",
+      project_name: project.title,
     });
   });
   return { audits, notes };
+}
+
+// Every verdict on every ship, newest first.
+export const loadAudits = cache(async () => auditRowsFrom(await listShipAudits({ actions: HISTORY_ACTIONS })));
+
+// One project's verdicts and notes.
+export const loadProjectAudits = cache(async (seq: number): Promise<{ audits: ReviewAuditRow[]; notes: ProjectNoteRow[] }> => {
+  const ship = (await loadReal()).shipFor(seq);
+  if (!ship) return { audits: [], notes: [] };
+  return auditRowsFrom(await listShipAudits({ projectId: ship.id, actions: [...HISTORY_ACTIONS, NOTE_ACTION] }));
+});
+
+// The verdicts the figures count: a first pass whose pay was taken back is left out, as the ending score leaves it out.
+export const loadCountedAudits = cache(async (): Promise<ReviewAuditRow[]> => {
+  const [rows, removals] = await Promise.all([
+    listShipAudits({ actions: HISTORY_ACTIONS }),
+    db().auditEvent.findMany({ where: { targetType: "project", action: PAYOUT_REMOVED_ACTION }, select: { targetId: true, after: true, createdAt: true } }),
+  ]);
+  const standing = withoutRemovedPasses(
+    rows.map((row) => ({ reviewerId: row.actorId, projectId: row.projectId, verdict: verdictOfRow(row), at: row.createdAt, row })),
+    removals.map((row) => ({ reviewerId: String(((row.after ?? {}) as Record<string, unknown>).reviewerId ?? ""), projectId: row.targetId, at: row.createdAt })),
+  );
+  return (await auditRowsFrom(standing.map((review) => review.row))).audits;
 });

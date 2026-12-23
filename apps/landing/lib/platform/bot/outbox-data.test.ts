@@ -472,3 +472,15 @@ test("invalid enqueue inputs are refused before resolving the default database",
   await expect(enqueueChannelPost({ topic: "shop", channelId: "U12345678", text: "hi", href: null, dedupeKey: "x" }))
     .resolves.toMatchObject({ ok: false });
 });
+
+describe("a verdict post that will not be sent", () => {
+  test("tells the owners once it has failed for good, and not while it is retried", async () => {
+    const told: unknown[] = [];
+    mock.module("../verdict-alerts", () => ({ tellOwnersPostFailed: async (failure: unknown) => void told.push(failure) }));
+    rows.set("v", { id: "v", status: "pending", attempts: 0, dedupeKey: "channel-post:review-verdict:p1:1", kind: "channel-post:review-verdict", href: "/dashboard/explore/p1" });
+    await failOutbox("v", "rate_limited", false);
+    expect(told).toEqual([]);
+    await failOutbox("v", "not_in_channel", true);
+    expect(told).toEqual([{ key: "channel-post:review-verdict:p1:1", code: "not_in_channel", href: "/dashboard/explore/p1" }]);
+  });
+});

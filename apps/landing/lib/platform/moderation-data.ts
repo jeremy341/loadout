@@ -17,7 +17,9 @@ import type { ReviewerAccess } from "../reviewer/access";
 import { lengthLabel } from "../reviewer/moderation";
 import { checkReason, recordAudit } from "./audit";
 import { db } from "./db";
+import { accountBanned, banLifted, projectBanned, reportReviewed, warned } from "./notices";
 import { lockPeople, lockShipCredit } from "./project-credit-data";
+import { alertReportFiled } from "./team-alerts";
 import {
   BAN_DAYS_MAX,
   BAN_DAYS_MIN,
@@ -545,6 +547,7 @@ export async function banPerson(input: {
       });
       return ban.id;
     });
+    await accountBanned(input.personId, checked.reason, banExpiry(input.days, now), banId);
     return { ok: true, banId };
   } catch (caught) {
     if (caught instanceof Race) return fail(caught.message);
@@ -575,6 +578,7 @@ export async function liftBans(input: { access: ReviewerAccess | null; actorId: 
       return open.length;
     });
     if (lifted === 0) return fail("This builder has no open ban.");
+    await banLifted(input.personId, now);
     return { ok: true, lifted };
   } catch (caught) {
     if (caught instanceof Race) return fail(caught.message);
@@ -832,10 +836,24 @@ export async function decideBanProposal(input: {
       });
       return banRowId;
     });
+    if (effective === "confirm" && banId) {
+      await accountBanned(target.personId, target.reason, banExpiry(days, now), banId);
+      if (target.projectId) await tellProjectBanned(target.projectId, target.reason, now);
+    }
     return { ok: true, banId };
   } catch (caught) {
     if (caught instanceof Race) return { ok: false, message: caught.message };
     throw caught;
+  }
+}
+
+// The project a confirmed proposal banned, read after the commit. Never throws.
+async function tellProjectBanned(projectId: string, reason: string, at: Date): Promise<void> {
+  try {
+    const project = await db().project.findUnique({ where: { id: projectId }, select: { id: true, title: true, ownerId: true, bannedAt: true } });
+    if (project?.bannedAt) await projectBanned(project, reason, at);
+  } catch {
+    console.warn("notice.failed", "moderation");
   }
 }
 
@@ -859,7 +877,9 @@ export async function createReport(input: ReportInput): Promise<Result<{ id: num
       status: "open",
     },
   });
-  return { ok: true, id: numericIdFor("report", row.id) };
+  const number = numericIdFor("report", row.id);
+  await alertReportFiled({ id: row.id, number, reason: checked.value.reason });
+  return { ok: true, id: number };
 }
 
 async function subjectOf(targetType: string, targetId: string): Promise<{ title: string; ownerId: string } | null> {
@@ -883,7 +903,7 @@ export async function decideReport(input: {
   if (!gate.ok) return fail(gate.message);
   const id = await reportIdFor(input.reportNumber);
   if (!id) return fail("That report was not found.");
-  const report = await db().report.findUnique({ where: { id }, select: { id: true, status: true, targetType: true, targetId: true } });
+  const report = await db().report.findUnique({ where: { id }, select: { id: true, status: true, targetType: true, targetId: true, reporterId: true } });
   if (!report) return fail("That report was not found.");
   if (!canMoveReport(report.status, input.to)) return fail("This report is already decided.");
   const subject = await subjectOf(report.targetType, report.targetId);
@@ -902,6 +922,7 @@ export async function decideReport(input: {
       });
       await recordAudit(tx, { actorId: input.actorId, action: `moderation.report_${input.to}`, targetType: "report", targetId: id, reason: note });
     });
+    if (report.reporterId) await reportReviewed(report.reporterId, id, input.to === "dismissed");
     return { ok: true };
   } catch (caught) {
     if (caught instanceof Race) return fail(caught.message);
@@ -945,6 +966,7 @@ export async function recordViolation(input: {
     await recordAudit(tx, { actorId: input.actorId, action: "moderation.violation", targetType: "person", targetId: input.personId, reason: checked.reason, after: { kind: input.kind } });
     return row.id;
   });
+  await warned(input.personId, checked.reason, id);
   return { ok: true, id: numericIdFor("violation", id) };
 }
 

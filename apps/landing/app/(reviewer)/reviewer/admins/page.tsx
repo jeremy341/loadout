@@ -28,6 +28,7 @@ import {
 } from "@/reviewer-dash/app/actions";
 import { TeamLog } from "@/reviewer-dash/app/_components/TeamLog";
 import { TeamDataNote } from "@/reviewer-dash/app/_components/TeamDataNote";
+import { SelfReviewCard } from "@/reviewer-dash/app/_components/SelfReviewCard";
 import {
   ActionButton,
   Badge,
@@ -35,6 +36,7 @@ import {
   Card,
   CardHeader,
   EmptyRow,
+  Flash,
   Input,
   Mono,
   Muted,
@@ -145,8 +147,9 @@ function DeskRoleCards({ admins }: { admins: { slack_id: string; permissions: st
   );
 }
 
-export default async function AdminsPage() {
+export default async function AdminsPage({ searchParams }: { searchParams: Promise<{ error?: string; ok?: string }> }) {
   await requirePage("owner");
+  const { error, ok } = await searchParams;
   const owners = ownerSlackIds();
   const [admins, helpers, fulfillers, secondPassIds] = await Promise.all([listAdmins(), listHelpers(), listFulfillers(), secondPassSlackIds()]);
   const reviewers = admins.filter(
@@ -166,6 +169,8 @@ export default async function AdminsPage() {
       />
 
       <TeamDataNote />
+
+      {(error || ok) && <Flash error={error} ok={ok} />}
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
         <Card padding="flush">
@@ -277,6 +282,8 @@ export default async function AdminsPage() {
         />
 
         <DeskRoleCards admins={admins} />
+
+        <SelfReviewCard />
       </div>
 
       <div id="team-log">

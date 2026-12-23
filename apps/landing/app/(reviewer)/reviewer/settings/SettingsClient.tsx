@@ -229,13 +229,13 @@ export default function SettingsClient({
               <div className="mt-2 flex flex-col">
                 <Toggle
                   label="Review sound"
-                  hint="A short sound after you submit a review."
+                  hint="A short sound after you send an approval."
                   checked={settings.sound}
                   onChange={(sound) => update({ sound })}
                 />
                 <Toggle
                   label="Confetti"
-                  hint="Confetti after you submit a review."
+                  hint="Confetti after you send an approval."
                   checked={settings.confetti}
                   onChange={(confetti) => update({ confetti })}
                 />

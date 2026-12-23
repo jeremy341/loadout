@@ -212,6 +212,8 @@
   --t-quick: 100ms;
   --t-press: 90ms;
   --ease: cubic-bezier(0.2, 0, 0, 1);
+  --t-slide: 260ms;
+  --ease-slide: cubic-bezier(0.22, 1, 0.36, 1);
 
   /* ---- Focus: a solid accent ring with a gap, never the browser's own glow. Inside scrollers use a -2px offset. ---- */
   --focus-width: 2px;

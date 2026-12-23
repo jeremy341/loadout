@@ -6,7 +6,8 @@
 //
 // While no ShopItem rows exist at all, the reads fall back to the static catalog (stock null) so the shop still renders. Ordering
 // needs rows: placeOrder refuses an item with no stock row, so nothing can be bought until the seed has run.
-// The seed never resets stock or `active` on a re-run; it only fills in rows that are missing.
+// The seed never resets stock or `active` on a re-run; it only fills in rows that are missing. Deleted and personal items are not
+// part of these reads (a buyer's own pages use shop-catalogue.ts).
 import type { Prisma, PrismaClient } from "../generated/prisma/client";
 import { announceShopChanges } from "./bot/shop-posts-data";
 import { shopChanges, type ShopSnapshot } from "./bot/shop-posts";
@@ -19,7 +20,7 @@ export type ShopItemView = ShopItem & { stock: number | null };
 export async function listShopItems(): Promise<ShopItemView[]> {
   if ((await db().shopItem.count()) === 0) return SHOP_ITEMS.map((item) => ({ ...item, stock: null }));
   const rows = await db().shopItem.findMany({
-    where: { active: true },
+    where: { active: true, deletedAt: null, reservedForId: null },
     include: { stock: true },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
   });
@@ -32,7 +33,7 @@ export async function shopItemFromDb(id: string): Promise<ShopItemView | null> {
     return base ? { ...base, stock: null } : null;
   }
   const row = await db().shopItem.findUnique({ where: { id }, include: { stock: true } });
-  return row && row.active ? toView(row) : null;
+  return row && row.active && !row.deletedAt && !row.reservedForId ? toView(row) : null;
 }
 
 type ItemWithStock = Prisma.ShopItemGetPayload<{ include: { stock: true } }>;
@@ -54,15 +55,23 @@ export async function seedShopFromStatic(client?: PrismaClient): Promise<{ items
     async (tx) => {
       // Serialize the snapshot and writes so concurrent seeds cannot report the same change.
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"loadout:shop-seed"}))`;
-      const rows = await tx.shopItem.findMany({ select: { id: true, name: true, baseOre: true, blurb: true, limited: true, active: true, priceSetAt: true } });
+      const rows = await tx.shopItem.findMany({ select: { id: true, name: true, kind: true, tracks: true, baseOre: true, blurb: true, limited: true, active: true, priceSetAt: true, editedAt: true, deletedAt: true } });
       before = rows.map((row) => ({ id: row.id, name: row.name, baseOre: row.baseOre, blurb: row.blurb, limited: row.limited, active: row.active }));
       // A price an owner set on Item details stays: the catalogue file's price only fills a row nobody has priced by hand.
       const staffPrice = new Map(rows.filter((row) => row.priceSetAt).map((row) => [row.id, row.baseOre]));
-      catalog = SHOP_ITEMS.map((item) => (staffPrice.has(item.id) ? { ...item, baseOre: staffPrice.get(item.id)! } : item));
-      for (const item of catalog) {
+      // So do the words of an item an owner edited, and a deleted item stays deleted and is never posted.
+      const edited = new Map(rows.filter((row) => row.editedAt).map((row) => [row.id, row]));
+      const deleted = new Set(rows.filter((row) => row.deletedAt).map((row) => row.id));
+      const merged = SHOP_ITEMS.map((item) => {
+        const row = edited.get(item.id);
+        const words = row ? { name: row.name, kind: row.kind, blurb: row.blurb, tracks: row.tracks as ShopItem["tracks"], limited: row.limited } : {};
+        return { ...item, ...words, ...(staffPrice.has(item.id) ? { baseOre: staffPrice.get(item.id)! } : {}) };
+      });
+      catalog = merged.filter((item) => !deleted.has(item.id));
+      for (const item of merged) {
         const limited = Boolean(item.limited);
         const fields = { name: item.name, kind: item.kind, baseOre: item.baseOre, tracks: [...item.tracks], blurb: item.blurb, limited };
-        await tx.shopItem.upsert({ where: { id: item.id }, create: { id: item.id, active: true, ...fields }, update: fields });
+        await tx.shopItem.upsert({ where: { id: item.id }, create: { id: item.id, active: true, delivery: item.delivery ?? "parcel", ...fields }, update: fields });
 
         const existing = await tx.shopOptionStock.findUnique({ where: { itemId_option: { itemId: item.id, option: "" } } });
         if (!existing) {

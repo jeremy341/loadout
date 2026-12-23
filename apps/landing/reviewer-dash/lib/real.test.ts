@@ -51,6 +51,8 @@ describe("real reviewer project row", () => {
       owner: { id: "builder", displayName: "Builder", birthday: null },
       journals: [],
       claimedMinutes: 0,
+      secondPassChecks: [],
+      flagshipAt: null,
       facts: { claimHeartbeatAt: null, claimedAt: null },
     } as unknown as DeskShip;
 
@@ -85,6 +87,6 @@ describe("real journal entries on an update ship", () => {
 
 test("a builder who declared no AI reads as not using AI", () => {
   const ship = { aiUseCategories: ["no-ai"], aiEstimatedPercent: null, aiGeneratedDescription: null } as unknown as DeskShip;
-  const row = projectRow({ ...(ship as object), owner: { id: "b", displayName: "B", birthday: null }, journals: [], facts: {}, createdAt: new Date(), status: "submitted", track: "Tools" } as unknown as DeskShip, () => "");
+  const row = projectRow({ ...(ship as object), owner: { id: "b", displayName: "B", birthday: null }, journals: [], facts: {}, secondPassChecks: [], createdAt: new Date(), status: "submitted", track: "Tools" } as unknown as DeskShip, () => "");
   expect(row.used_ai).toBe(false);
 });

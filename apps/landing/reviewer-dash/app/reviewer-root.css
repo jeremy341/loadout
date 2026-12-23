@@ -56,6 +56,14 @@ html:has(.reviewer-root) {
     transition-duration: 0.01ms !important;
   }
 }
+/* The site's own Reduce motion setting asks for the same as the device setting. */
+html[data-motion-paused="true"] .reviewer-root *,
+html[data-motion-paused="true"] .reviewer-root *::before,
+html[data-motion-paused="true"] .reviewer-root *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
 
 /* The site-wide sample-data sentence, opened from the info button in the top bar (app/_ui/SampleDataInfo.tsx). */
 .reviewer-sample-note {
@@ -206,9 +214,11 @@ html:has(.reviewer-root) {
   /* Tabs wrap onto more rows instead of scrolling sideways with the scrollbar hidden, where the later tabs were unreachable. */
   .hc-tabs.hc-tabs-wrap {
     flex-wrap: wrap;
-    gap: 0 4px;
-    padding: 0;
+    gap: var(--s-1);
+    padding: var(--s-1);
     overflow: visible;
+    /* Half a tab plus the padding: one row is still a capsule, and several rows do not become an oval that the corner tabs stick out of. */
+    border-radius: calc(22px + var(--s-1));
   }
   .hc-tabs-wrap .hc-tab {
     flex: 1 1 auto;

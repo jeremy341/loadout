@@ -4,6 +4,7 @@
 // real database where their pages promise a saved change. No Slack, image upload or other service is called. Re-exported from ./actions.ts.
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { sampleActionRefusal } from "../lib/sample/availability";
 import { requirePage } from "../lib/guard";
 import { MAX_ORE_PRICE, parseOrePrice } from "../lib/amounts";
 import { serializeGroups } from "../lib/shopOptions";
@@ -517,9 +518,15 @@ export async function unmarkFormSubmissionInteresting(formData: FormData): Promi
 }
 
 // ---- Show & Tell ----
+// Staff rounds are a sample exercise held in memory, so production never acts on them.
+function refuseProductionShowWrite(): void {
+  const message = sampleActionRefusal();
+  if (message) redirect(`/show-n-tell?error=${encodeURIComponent(message)}`);
+}
 
 export async function createShowNTellRound(formData: FormData): Promise<void> {
   await requirePage("owner");
+  refuseProductionShowWrite();
   const title = text(formData, "title", 120);
   if (!title) return;
   content.rounds.push({ id: nextContentId(), title, is_open: false, opened_at: null, closed_at: null, created_by: actor(), created_at: new Date().toISOString() });
@@ -528,6 +535,7 @@ export async function createShowNTellRound(formData: FormData): Promise<void> {
 
 export async function openShowNTellRound(formData: FormData): Promise<void> {
   await requirePage("owner");
+  refuseProductionShowWrite();
   const id = num(formData, "id");
   const round = content.rounds.find((r) => r.id === id);
   if (!round) return;
@@ -539,6 +547,7 @@ export async function openShowNTellRound(formData: FormData): Promise<void> {
 
 export async function closeShowNTellRound(formData: FormData): Promise<void> {
   await requirePage("owner");
+  refuseProductionShowWrite();
   const round = content.rounds.find((r) => r.id === num(formData, "id"));
   if (round) Object.assign(round, { is_open: false, closed_at: new Date().toISOString() });
   refresh();
@@ -546,6 +555,7 @@ export async function closeShowNTellRound(formData: FormData): Promise<void> {
 
 export async function addShowNTellEntry(formData: FormData): Promise<void> {
   await requirePage("owner");
+  refuseProductionShowWrite();
   const roundId = num(formData, "roundId");
   const projectId = num(formData, "projectId");
   if (!roundId || !projectId) return;
@@ -557,6 +567,7 @@ export async function addShowNTellEntry(formData: FormData): Promise<void> {
 
 export async function addCustomShowNTellEntry(formData: FormData): Promise<void> {
   await requirePage("owner");
+  refuseProductionShowWrite();
   const roundId = num(formData, "roundId");
   const customName = text(formData, "customName", 120);
   if (!roundId || !customName) return;
@@ -566,6 +577,7 @@ export async function addCustomShowNTellEntry(formData: FormData): Promise<void>
 
 export async function removeShowNTellEntry(formData: FormData): Promise<void> {
   await requirePage("owner");
+  refuseProductionShowWrite();
   const id = num(formData, "id");
   content.entries = content.entries.filter((e) => e.id !== id);
   refresh();

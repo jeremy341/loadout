@@ -6,7 +6,7 @@ import { ProjectRecordSummary } from "@/reviewer-dash/app/_components/ProjectRec
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { requirePage, can } from "@/reviewer-dash/lib/guard";
-import { db, getProject, listCollaboratorsForProject, listProjectNotes } from "@/reviewer-dash/lib/db";
+import { getProject, listCollaboratorsForProject, listProjectNotes } from "@/reviewer-dash/lib/db";
 import { builderNameFor, canReadReviewEvidence, viewerIsOnProject } from "@/reviewer-dash/lib/reviewAccess";
 import { fetchCommits, type CommitResult } from "@/reviewer-dash/lib/commits";
 import { fetchHackatimeReportsForProject, fetchLapsesForProject, type HackatimeContributor } from "@/reviewer-dash/lib/hackatime";
@@ -53,18 +53,6 @@ import {
 
 export const dynamic = "force-dynamic";
 
-interface ReviewAuditRow {
-  id: number;
-  reviewer: string;
-  verdict: string;
-  note: string | null;
-  audit_note: string | null;
-  claimed_hours: number | null;
-  approved_hours: number | null;
-  total_seconds: number | null;
-  created_at: string;
-}
-
 const AUDIT_VERDICT: Record<string, { label: string; tone: Tone }> = {
   first_pass_approved: { label: "First pass approved", tone: "neutral" },
   first_pass_banned: { label: "First pass proposed ban", tone: "danger" },
@@ -80,13 +68,9 @@ const AUDIT_VERDICT: Record<string, { label: string; tone: Tone }> = {
   reverted: { label: "Reverted", tone: "info" },
 };
 
-const HISTORY_ACTION: Record<string, { label: string; tone: Tone }> = {
-  project_approved: { label: "Approved", tone: "success" },
-  review_reverted: { label: "Reverted", tone: "info" },
-  project_first_pass: { label: "First pass", tone: "neutral" },
-  project_hours_deflated: { label: "Hours deflated", tone: "warning" },
-  project_hours_raised: { label: "Hours raised", tone: "success" },
-};
+// A verdict this page has no label for is shown by its own name.
+const verdictBadge = (verdict: string): { label: string; tone: Tone } =>
+  AUDIT_VERDICT[verdict] ?? { label: verdict.replace(/_/g, " "), tone: "danger" };
 
 const DIVIDER = "mt-4 border-t border-[var(--border)] pt-4";
 
@@ -153,21 +137,12 @@ export default async function ProjectPage({
   // Added for the role model (R roles): the same visibility as the review desk and the search. A reviewer limited to one queue gets a
   // 404 for a ship of the other queue; the integrity and second-pass stages need the integrity tab.
   if (!canReadReviewEvidence(access, data.project)) notFound();
-  const { project, journals, verdicts } = data;
+  const { project, journals } = data;
   // Reviewers' internal justifications are staff context, same audience as the review page, so they need review access.
   const canSeeReviews = can(access, "reviewer");
-  const [notes, collaborators, audits] = await Promise.all([
-    listProjectNotes(projectId),
-    listCollaboratorsForProject(projectId),
-    canSeeReviews
-      ? db
-          .from("review_audits")
-          .select("id, reviewer, verdict, note, audit_note, claimed_hours, approved_hours, total_seconds, created_at")
-          .eq("project_id", projectId)
-          .order("created_at", { ascending: false })
-          .then((r) => (r.data ?? []) as ReviewAuditRow[])
-      : Promise.resolve([] as ReviewAuditRow[]),
-  ]);
+  // The verdicts on record, from the same rows the review view shows.
+  const audits = canSeeReviews ? data.reviewAudits : [];
+  const [notes, collaborators] = await Promise.all([listProjectNotes(projectId), listCollaboratorsForProject(projectId)]);
   // A reviewer who built this project or collaborates on it reads its evidence and verdicts, but not what other reviewers wrote about
   // it: the justifications, the staff notes and the words in the review history are for the staff who judge it.
   const ownProject = viewerIsOnProject(access, project, collaborators);
@@ -474,10 +449,7 @@ export default async function ProjectPage({
               ) : (
                 <ul>
                   {audits.map((a) => {
-                    const verdict = AUDIT_VERDICT[a.verdict] ?? {
-                      label: a.verdict.replace(/_/g, " "),
-                      tone: "danger" as Tone,
-                    };
+                    const verdict = verdictBadge(a.verdict);
                     return (
                       <li
                         key={a.id}
@@ -519,21 +491,21 @@ export default async function ProjectPage({
           )}
 
           <Card>
-            <CardHeader title="Review history" icon="history" count={verdicts.length} />
+            <CardHeader title="Review history" icon="history" count={audits.length} />
+            {/* Who decided what and when. The words written with a verdict are in the justifications above, for staff only. */}
             <Timeline
               empty="Not reviewed yet"
-              entries={verdicts.map((v) => {
-                const action = HISTORY_ACTION[v.action] ?? { label: "Sent back", tone: "danger" as Tone };
+              entries={audits.map((a) => {
+                const verdict = verdictBadge(a.verdict);
                 return {
-                  key: v.id,
+                  key: a.id,
                   title: (
                     <>
-                      <Badge tone={action.tone}>{action.label}</Badge>
-                      <span className="font-bold">{v.actor}</span>
+                      <Badge tone={verdict.tone}>{verdict.label}</Badge>
+                      <span className="font-bold">{staffName(a.reviewer)}</span>
                     </>
                   ),
-                  meta: formatDateTime(v.created_at),
-                  body: v.detail && !ownProject ? <div className="break-words text-sm">{v.detail}</div> : undefined,
+                  meta: formatDateTime(a.created_at),
                 };
               })}
             />

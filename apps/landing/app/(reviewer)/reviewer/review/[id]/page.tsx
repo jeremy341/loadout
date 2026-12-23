@@ -32,6 +32,7 @@ import { isAllowedImageSrc, isSafeUrl } from "@/reviewer-dash/lib/safeUrl";
 import { githubRepoOwnerProfile } from "@/reviewer-dash/lib/githubRepoOwner";
 import { ReviewForm } from "@/reviewer-dash/app/_components/ReviewForm";
 import { ReviewClosed } from "@/reviewer-dash/app/_components/ReviewClosed";
+import { FirstPassCard } from "@/reviewer-dash/app/_components/FirstPassCard";
 import {
   beginReviewClaim,
   rerunShipEvidence,
@@ -302,9 +303,10 @@ export default async function ReviewDetail({
     journals,
   });
   // Hours and minutes are shown from the unrounded sums: rounding to a tenth first turns 1h 15m into 1h 18m.
-  const exactSum = (rows: typeof journals) => rows.reduce((s, j) => s + (Number(j.approved_hours ?? j.hours) || 0), 0);
-  const shownHours = computeClaimedHours({ hackatimeSeconds: p.hackatime_seconds, kind: p.kind, ownerUserId: p.user_id, journals, exact: true });
-  const htPct = hackatimeHours !== null && hours > 0 ? Math.round((hackatimeHours / hours) * 100) : 0;
+  // What the screen calls "logged" is what the builder logged, before any cut. What is credited stays `hours`.
+  const exactSum = (rows: typeof journals) => rows.reduce((s, j) => s + (Number(j.hours) || 0), 0);
+  const loggedHours = computeClaimedHours({ hackatimeSeconds: p.hackatime_seconds, kind: p.kind, ownerUserId: p.user_id, journals, raw: true, exact: true });
+  const htPct = hackatimeHours !== null && loggedHours > 0 ? Math.min(100, Math.round((hackatimeHours / loggedHours) * 100)) : 0;
   const payoutHours = hours;
   const ownerJournalHoursOnly = sumHours(ownerJournals, true);
 
@@ -349,9 +351,6 @@ export default async function ReviewDetail({
         ? Number(p.first_pass_hours)
         : payoutHours;
   const firstPassAudit = firstPassAuditNote ? parseAuditNote(firstPassAuditNote) : null;
-  const firstPassDeflated = p.first_pass_hours != null ? round1(hours - p.first_pass_hours) : 0;
-  const firstPassCutPct =
-    p.first_pass_hours != null && hours > 0 ? Math.round(((hours - p.first_pass_hours) / hours) * 100) : 0;
 
   const ageFlag = turnedNineteenSinceShipping(p.users?.birthday, shippedAt);
 
@@ -469,7 +468,7 @@ export default async function ReviewDetail({
           {acceptedCollaborators.length > 0 && <> with {collaboratorHours.map((c) => c.name).join(", ")}</>}
         </span>
         <span>Submitted {ago(p.shipped_at)}</span>
-        <span>{hoursAndMinutes(shownHours)} logged</span>
+        <span>{hoursAndMinutes(loggedHours)} logged</span>
         {hackatimeProjectNames.length > 0 && (
           <a href="#hackatime" className="hc-link">
             Hackatime: {hackatimeProjectNames.join(", ")}
@@ -576,53 +575,18 @@ export default async function ReviewDetail({
   // What the first reviewer decided and wrote, for the final reviewer who may overturn it. It sits at the top of the Review tab, so the
   // final reviewer reads it before the form instead of flipping to Overview. The pipeline strip stays on Overview.
   const firstPassCard = isFinalStage && (
-    <Card padding="compact">
-      <p className="hc-heading text-sm">First pass</p>
-      {p.first_pass_verdict && p.first_pass_verdict !== "approved" && (
-        <div className="mt-2">
-          <Callout tone="danger" icon="important">
-            First reviewer proposed {p.first_pass_verdict === "banned" ? "a BAN" : "changes"}. Confirm it, or approve to overturn.
-            {p.first_pass_verdict === "banned" && !access.isOwner && (
-              <p className="mt-1">Only an owner can confirm a ban. Approving sends it to the owner&apos;s second pass.</p>
-            )}
-          </Callout>
-        </div>
-      )}
-      <p className="mt-2 text-sm">
-        {p.first_pass_verdict === "banned"
-          ? "Ban proposed by "
-          : p.first_pass_verdict === "needs_changes"
-            ? "Changes proposed by "
-            : "Passed by "}
-        <strong>{staffName(p.first_pass_by, "a reviewer")}</strong>
-        {p.first_pass_at && (
-          <>
-            {" "}
-            on{" "}
-            <span title={new Date(p.first_pass_at).toUTCString()}>
-              {new Date(p.first_pass_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}
-            </span>
-          </>
-        )}
-        {p.first_pass_hours != null && (
-          <>
-            {" "}
-            · credited <Mono>{p.first_pass_hours}h</Mono> of <Mono>{hours}h</Mono> claimed
-          </>
-        )}
-      </p>
-      {firstPassDeflated > 0 && (
-        <p className="hc-problem mt-1 text-sm">
-          Deflated {firstPassDeflated}h{firstPassCutPct > 0 ? ` (-${firstPassCutPct}%)` : ""}
-        </p>
-      )}
-      {p.first_pass_note && !isOwn && (
-        <div className="mt-2">
-          <p className="hc-eyebrow mb-1">Their note</p>
-          <p className="whitespace-pre-wrap break-words text-sm">{p.first_pass_note}</p>
-        </div>
-      )}
-    </Card>
+    <FirstPassCard
+      verdict={p.first_pass_verdict ?? null}
+      by={p.first_pass_by ?? null}
+      at={p.first_pass_at ?? null}
+      credited={p.first_pass_hours != null ? Number(p.first_pass_hours) : null}
+      logged={loggedHours}
+      journals={journals}
+      totalReason={firstPassAudit?.["DEFLATION REASON"] || null}
+      note={p.first_pass_note || null}
+      isOwner={access.isOwner}
+      isOwn={isOwn}
+    />
   );
 
   const reviewTab = (
@@ -853,7 +817,7 @@ export default async function ReviewDetail({
       <Card>
         <p className="hc-eyebrow">Logged hours</p>
         <p className="mt-1 mb-3">
-          <span className="hc-stat-value">{hoursAndMinutes(shownHours)}</span> <Muted className="text-sm">logged</Muted>
+          <span className="hc-stat-value">{hoursAndMinutes(loggedHours)}</span> <Muted className="text-sm">logged</Muted>
         </p>
         <div className="flex h-2 gap-0.5 rounded-full bg-[var(--sunken)] shadow-[inset_0_0_0_1px_var(--border)]">
           {htPct > 0 && (
@@ -863,7 +827,7 @@ export default async function ReviewDetail({
               title={hackatimeHours === null ? "" : `Hackatime: ${hoursAndMinutes(hackatimeHours)}`}
             />
           )}
-          {htPct < 100 && hours > 0 && (
+          {htPct < 100 && loggedHours > 0 && (
             <div
               className="h-full rounded-full"
               style={{ width: `${100 - htPct}%`, ...HOURS_FILL.journals }}

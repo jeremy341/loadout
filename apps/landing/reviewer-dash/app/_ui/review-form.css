@@ -60,11 +60,10 @@
   scroll-margin-bottom: 11rem;
 }
 
-/* The verdict bar. It sticks to the bottom of whatever scrolls: the review panel where the desk fits the window (review-desk.css), the
-   page otherwise (where it rides above the sticky Prev/Next bar, which is about 4.25rem tall). */
+/* The verdict bar. Where the desk fits the window (two columns, review-desk.css) it sticks to the bottom of the review panel. On a
+   narrower or very short screen it stays in the page, because pinned it covered the note field; it sticks there only while a verdict is
+   waiting to be sent, above the Prev/Next bar (about 4.25rem tall), so Undo stays in reach. */
 .rf-bar {
-  position: sticky;
-  bottom: 4.25rem;
   z-index: 2;
   display: flex;
   flex-direction: column;
@@ -76,8 +75,15 @@
   box-shadow: 0 -10px 12px -10px color-mix(in srgb, var(--border) 80%, transparent);
 }
 
+.rf-bar:has(.rf-bar-countdown) {
+  position: sticky;
+  bottom: 4.25rem;
+}
+
 @media (min-width: 1024px) and (min-height: 560px) {
-  .rf-bar {
+  .rf-bar,
+  .rf-bar:has(.rf-bar-countdown) {
+    position: sticky;
     bottom: 0;
   }
 }

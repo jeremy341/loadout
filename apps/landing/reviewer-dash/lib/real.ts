@@ -21,7 +21,7 @@ import { PAYOUT_REMOVED_ACTION } from "@/lib/platform/payout-removal";
 import { withoutRemovedPasses } from "./endingScore";
 import { answersFromAudit } from "@/lib/platform/review-fields";
 import { isFinalResubmit, submissionDeadline } from "@/lib/platform/submission-deadline";
-import type { JournalRow, ProjectNoteRow, ProjectRow, ReviewAuditRow, UserRow } from "./db";
+import type { CollaboratorRow, JournalRow, ProjectNoteRow, ProjectRow, ReviewAuditRow, UserRow } from "./db";
 import { staffIdFor } from "./sample/role-grants";
 
 export const REAL_ID_BASE = REAL_REVIEW_ID_BASE;
@@ -227,6 +227,33 @@ export const loadReal = cache(async (): Promise<RealSnapshot> => {
   const byId = new Map(ships.map((ship) => [ship.seq, ship]));
   return { ships, projects: ships.map((ship) => projectRow(ship, handleOf, nameOf)), journals, users, handleOf, shipFor: (id) => byId.get(id) ?? null };
 });
+
+// A real ship's team, accepted and invited ("pending" in the desk's words). Read from the rows and not from the ship's facts, which
+// drop a teammate who holds a self-review exception.
+export async function realCollaborators(seq: number): Promise<CollaboratorRow[]> {
+  const rows = await db().projectCollaborator.findMany({
+    where: { project: { seq }, status: { in: ["invited", "accepted"] } },
+    select: { personId: true, status: true, invitedById: true },
+    orderBy: [{ createdAt: "asc" }, { personId: "asc" }],
+  });
+  if (rows.length === 0) return [];
+  const people = await staffPeople(rows.map((row) => row.personId));
+  return rows.map((row, index) => {
+    const person = people.get(row.personId);
+    const name = person?.name ?? "";
+    return {
+      id: index + 1,
+      project_id: seq,
+      user_id: row.personId,
+      invited_by: row.invitedById,
+      status: row.status === "accepted" ? "accepted" : "pending",
+      hackatime_projects: [],
+      hackatime_seconds: 0,
+      approved_hours: null,
+      users: { id: row.personId, display_name: name, real_name: "", slack_id: person?.handle ?? row.personId },
+    };
+  });
+}
 
 // One journal entry as the desk shows it.
 export function journalRow(ship: Pick<DeskShip, "seq" | "status">, entry: DeskShip["journals"][number]): JournalRow {

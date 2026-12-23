@@ -480,7 +480,7 @@ import { sampleDb } from "./sample/query";
 import { sampleActionRefusal } from "./sample/availability";
 import { store } from "./sample/store";
 import { AUDITS, COLLABORATORS, JOURNALS, NOTES, PROJECTS, USERS } from "./sample/index";
-import { isRealId, loadAudits, loadCountedAudits, loadProjectAudits, loadReal, sampleShipsOn } from "./real";
+import { isRealId, loadAudits, loadCountedAudits, loadProjectAudits, loadReal, realCollaborators, sampleShipsOn } from "./real";
 import { teamKeysForPeople } from "./sample/people-data";
 
 export const db = sampleDb;
@@ -760,8 +760,7 @@ export async function listProjectNotes(projectId: number): Promise<ProjectNoteRo
 }
 
 export async function listCollaboratorsForProject(projectId: number): Promise<CollaboratorRow[]> {
-  // There is no collaborator table yet, so a real ship has none.
-  if (isRealId(projectId)) return [];
+  if (isRealId(projectId)) return realCollaborators(projectId);
   return COLLABORATORS.filter((c) => c.project_id === projectId && (c.status === "pending" || c.status === "accepted"));
 }
 

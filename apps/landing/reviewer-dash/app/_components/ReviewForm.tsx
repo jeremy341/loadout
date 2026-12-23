@@ -19,6 +19,7 @@ import { implicitSubmitKey } from "@/reviewer-dash/lib/reviewKeys";
 import { mayShowBan } from "@/reviewer-dash/lib/reviewGates";
 import { isRealReviewId } from "@/reviewer-dash/lib/reviewerSamples";
 import { settleLeftVerdict } from "@/reviewer-dash/lib/verdictLeave";
+import { staffName } from "@/reviewer-dash/lib/staffName";
 import { announceVerdict } from "@/reviewer-dash/app/_ui/VerdictNotice";
 import {
   CHANGE_REASONS,
@@ -1116,7 +1117,7 @@ export function ReviewForm({
           )}
           {draftSource === "server" && (
             <Callout tone="info" icon="history">
-              Started from {serverDraft?.by || "another reviewer"}&apos;s in-progress notes
+              Started from {staffName(serverDraft?.by, "another reviewer")}&apos;s in-progress notes
               {serverDraft?.at ? ` (${formatDateTime(serverDraft.at)})` : ""}. Edit anything before you
               decide. Whatever you type here saves for anyone else who opens this project too.
             </Callout>

@@ -1,3 +1,4 @@
+import "@/reviewer-dash/app/_ui/stacked-table.css";
 import { requirePage } from "@/reviewer-dash/lib/guard";
 import { BuilderName } from "@/reviewer-dash/app/_components/BuilderName";
 
@@ -90,49 +91,51 @@ export default async function ViolationsPage({
               })),
             ]}
           />
-          <Table headers={["Builder", "What happened", "Rule", "When", "Action"]}>
-            {slice.map((v) => {
-              const name = v.users?.display_name || v.user_id;
-              return (
-                <tr key={v.id}>
-                  <td>
-                    <BuilderName id={v.user_id} linked={owner}>
-                      {name}
-                    </BuilderName>
-                  </td>
-                  <td className="max-w-md break-words">
-                    <Quote>{v.content}</Quote>
-                  </td>
-                  <td>
-                    <Badge>{v.kind}</Badge>
-                  </td>
-                  <td className="whitespace-nowrap">
-                    <Muted>{formatDateTime(v.created_at)}</Muted>
-                  </td>
-                  <td>
-                    {/* The warn and ban forms are the same ones as before; they sit behind a disclosure so a long list reads as a list. */}
-                    <details className="group w-fit max-w-full">
-                      <summary
-                        className="hc-btn hc-btn-outline hc-btn-sm cursor-pointer list-none before:hidden [&::-webkit-details-marker]:hidden"
-                        aria-label={`Moderate ${name}`}
-                      >
-                        Moderate
-                      </summary>
-                      <div className="mt-2 flex flex-col gap-2">
-                        <WarnForm userId={v.user_id} compact />
-                        <BanForm userId={v.user_id} compact />
-                      </div>
-                    </details>
-                  </td>
-                </tr>
-              );
-            })}
-            {slice.length === 0 && (
-              <EmptyRow colSpan={5} title="No violations match" icon="search">
-                Try a different filter or search.
-              </EmptyRow>
-            )}
-          </Table>
+          <div className="stk">
+            <Table headers={["Builder", "What happened", "Rule", "When", "Action"]}>
+              {slice.map((v) => {
+                const name = v.users?.display_name || v.user_id;
+                return (
+                  <tr key={v.id}>
+                    <td>
+                      <BuilderName id={v.user_id} linked={owner}>
+                        {name}
+                      </BuilderName>
+                    </td>
+                    <td className="max-w-md break-words" data-wide>
+                      <Quote>{v.content}</Quote>
+                    </td>
+                    <td>
+                      <Badge>{v.kind}</Badge>
+                    </td>
+                    <td className="whitespace-nowrap">
+                      <Muted>{formatDateTime(v.created_at)}</Muted>
+                    </td>
+                    <td>
+                      {/* The warn and ban forms are the same ones as before; they sit behind a disclosure so a long list reads as a list. */}
+                      <details className="group w-fit max-w-full">
+                        <summary
+                          className="hc-btn hc-btn-outline hc-btn-sm cursor-pointer list-none before:hidden [&::-webkit-details-marker]:hidden"
+                          aria-label={`Moderate ${name}`}
+                        >
+                          Moderate
+                        </summary>
+                        <div className="mt-2 flex flex-col gap-2">
+                          <WarnForm userId={v.user_id} compact />
+                          <BanForm userId={v.user_id} compact />
+                        </div>
+                      </details>
+                    </td>
+                  </tr>
+                );
+              })}
+              {slice.length === 0 && (
+                <EmptyRow colSpan={5} title="No violations match" icon="search">
+                  Try a different filter or search.
+                </EmptyRow>
+              )}
+            </Table>
+          </div>
         </Card>
 
         <Pagination page={cur} totalPages={pages} hrefFor={(p) => withParams({ page: String(p) })} />

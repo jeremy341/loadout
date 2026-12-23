@@ -1,3 +1,4 @@
+import "@/reviewer-dash/app/_ui/stacked-table.css";
 import {
   requirePage,
   EDIT_SUBMISSION,
@@ -121,51 +122,53 @@ export default async function ReviewersPage({
         <FilterBar q={q} placeholder="Search reviewers by name or handle" />
         <Card padding="flush">
           <CardHeader title={needle ? `Matching "${q}"` : "Reviewers"} icon="leaders" count={total} />
-          <Table headers={["Reviewer", "Reviews", "Approved", "Hours credited", "Flags", "Last review"]}>
-            {reviewers.map((r) => {
-              const handle = handles.get(r.slack_id) ?? r.slack_id;
-              const s = stats.get(r.slack_id) ?? EMPTY_STATS;
-              return (
-                <tr key={r.slack_id}>
-                  <td>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <TextLink href={`/reviewers/${r.slack_id}`} className="font-bold">
-                        {displayFor(r)}
-                      </TextLink>
-                      {owners.has(r.slack_id) && <Badge outline>Owner</Badge>}
-                      {isFinalReviewer(r.slack_id, r.permissions) && <Badge outline>Final reviewer</Badge>}
-                      {r.permissions.includes(EDIT_SUBMISSION) && <Badge outline>Edits submissions</Badge>}
-                    </div>
-                    {handle !== displayFor(r) && (
-                      <Muted className="text-xs">
-                        <Mono>{handle}</Mono>
-                      </Muted>
-                    )}
-                  </td>
-                  <td className="hc-mono">{s.reviews}</td>
-                  <td className="hc-mono">{s.approved}</td>
-                  <td className="hc-mono">{Math.round(s.hoursApproved * 10) / 10}</td>
-                  <td>
-                    {s.flagged > 0 ? (
-                      <Badge tone="danger" icon="flag">
-                        {s.flagged}
-                      </Badge>
-                    ) : (
-                      <span className="hc-mono">0</span>
-                    )}
-                  </td>
-                  <td className="whitespace-nowrap">
-                    <Muted>{s.lastReview ? formatDate(s.lastReview) : "never"}</Muted>
-                  </td>
-                </tr>
-              );
-            })}
-            {reviewers.length === 0 && (
-              <EmptyRow colSpan={6} title={needle ? "No reviewers match that search" : "No reviewers yet"} icon="leaders">
-                {needle ? undefined : "Add reviewers on Team & roles to start clearing the queue."}
-              </EmptyRow>
-            )}
-          </Table>
+          <div className="stk">
+            <Table headers={["Reviewer", "Reviews", "Approved", "Hours credited", "Flags", "Last review"]}>
+              {reviewers.map((r) => {
+                const handle = handles.get(r.slack_id) ?? r.slack_id;
+                const s = stats.get(r.slack_id) ?? EMPTY_STATS;
+                return (
+                  <tr key={r.slack_id}>
+                    <td>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <TextLink href={`/reviewers/${r.slack_id}`} className="font-bold">
+                          {displayFor(r)}
+                        </TextLink>
+                        {owners.has(r.slack_id) && <Badge outline>Owner</Badge>}
+                        {isFinalReviewer(r.slack_id, r.permissions) && <Badge outline>Final reviewer</Badge>}
+                        {r.permissions.includes(EDIT_SUBMISSION) && <Badge outline>Edits submissions</Badge>}
+                      </div>
+                      {handle !== displayFor(r) && (
+                        <Muted className="text-xs">
+                          <Mono>{handle}</Mono>
+                        </Muted>
+                      )}
+                    </td>
+                    <td className="hc-mono" data-label="Reviews">{s.reviews}</td>
+                    <td className="hc-mono" data-label="Approved">{s.approved}</td>
+                    <td className="hc-mono" data-label="Hours credited">{Math.round(s.hoursApproved * 10) / 10}</td>
+                    <td data-label="Flags">
+                      {s.flagged > 0 ? (
+                        <Badge tone="danger" icon="flag">
+                          {s.flagged}
+                        </Badge>
+                      ) : (
+                        <span className="hc-mono">0</span>
+                      )}
+                    </td>
+                    <td className="whitespace-nowrap" data-label="Last review">
+                      <Muted>{s.lastReview ? formatDate(s.lastReview) : "never"}</Muted>
+                    </td>
+                  </tr>
+                );
+              })}
+              {reviewers.length === 0 && (
+                <EmptyRow colSpan={6} title={needle ? "No reviewers match that search" : "No reviewers yet"} icon="leaders">
+                  {needle ? undefined : "Add reviewers on Team & roles to start clearing the queue."}
+                </EmptyRow>
+              )}
+            </Table>
+          </div>
         </Card>
         <Pagination page={cur} totalPages={pages} hrefFor={qp} />
       </div>

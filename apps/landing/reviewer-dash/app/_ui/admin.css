@@ -2213,7 +2213,7 @@ html[data-density="compact"] .rv-page {
   .hc-settings-nav {
     position: static;
     flex-direction: row;
-    overflow-x: auto;
+    flex-wrap: wrap;
   }
 }
 

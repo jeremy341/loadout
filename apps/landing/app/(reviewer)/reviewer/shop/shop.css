@@ -5,8 +5,7 @@
 .sp-page { min-width: 0; max-width: 100%; }
 .sp-page > * { min-width: 0; max-width: 100%; }
 
-/* Tabs scroll sideways on a phone instead of wrapping onto a second line. */
-.sp-page .hc-tabs-wrap { flex-wrap: nowrap; max-width: 100%; }
+.sp-page .hc-tabs-wrap { max-width: 100%; }
 
 .sp-thumb {
   display: grid;

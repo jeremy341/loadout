@@ -1,3 +1,4 @@
+import "@/reviewer-dash/app/_ui/stacked-table.css";
 import type { ReactNode } from "react";
 import { ActionsHeader } from "@/reviewer-dash/app/_components/ActionsHeader";
 import {
@@ -116,24 +117,26 @@ function PeopleCard({
       <CardHeader title={title} icon={icon} count={ids.length} />
       <SlackIdForm action={add} label={addLabel} />
       {note && <p className="hc-caption px-4 pb-4 text-sm">{note}</p>}
-      <Table headers={["Person", <ActionsHeader key="a" />]}>
-        {ids.map((id) => (
-          <tr key={id}>
-            <td className="font-bold">
-              <Person id={id} names={names} />
-            </td>
-            <td className="text-right">
-              <form action={remove}>
-                <input type="hidden" name="slackId" value={id} />
-                <ActionButton variant="ghost" size="sm" pendingLabel="Removing..." confirm={`Remove ${names.get(id) ?? id}?`}>
-                  Remove
-                </ActionButton>
-              </form>
-            </td>
-          </tr>
-        ))}
-        {ids.length === 0 && <EmptyRow colSpan={2} title="Nobody yet" icon={icon} />}
-      </Table>
+      <div className="stk">
+        <Table headers={["Person", <ActionsHeader key="a" />]}>
+          {ids.map((id) => (
+            <tr key={id}>
+              <td className="font-bold">
+                <Person id={id} names={names} />
+              </td>
+              <td className="text-right" data-end>
+                <form action={remove}>
+                  <input type="hidden" name="slackId" value={id} />
+                  <ActionButton variant="ghost" size="sm" pendingLabel="Removing..." confirm={`Remove ${names.get(id) ?? id}?`}>
+                    Remove
+                  </ActionButton>
+                </form>
+              </td>
+            </tr>
+          ))}
+          {ids.length === 0 && <EmptyRow colSpan={2} title="Nobody yet" icon={icon} />}
+        </Table>
+      </div>
     </Card>
   );
 }
@@ -195,20 +198,22 @@ export default async function AdminsPage({ searchParams }: { searchParams: Promi
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
         <Card padding="flush">
           <CardHeader title="Owners" icon="admin-badge" count={owners.length} />
-          <Table headers={["Owner"]}>
-            {owners.map((id) => (
-              <tr key={id}>
-                <td className="font-bold">
-                  <Person id={id} names={names} />
-                </td>
-              </tr>
-            ))}
-            {owners.length === 0 && (
-              <EmptyRow colSpan={1} title="Nobody is an owner" icon="admin-badge">
-                No owner is set in the deployment settings.
-              </EmptyRow>
-            )}
-          </Table>
+          <div className="stk">
+            <Table headers={["Owner"]}>
+              {owners.map((id) => (
+                <tr key={id}>
+                  <td className="font-bold">
+                    <Person id={id} names={names} />
+                  </td>
+                </tr>
+              ))}
+              {owners.length === 0 && (
+                <EmptyRow colSpan={1} title="Nobody is an owner" icon="admin-badge">
+                  No owner is set in the deployment settings.
+                </EmptyRow>
+              )}
+            </Table>
+          </div>
           <p className="hc-caption p-4 text-sm">
             Owners come from the owner list in the deployment settings only. Change it there and redeploy; it
             can&apos;t be changed from this site or the database.
@@ -230,45 +235,47 @@ export default async function AdminsPage({ searchParams }: { searchParams: Promi
           <p className="hc-caption px-4 pb-4 text-sm">
             Final reviewer, queue scope (software or hardware), edit-submission access and removal are on each reviewer&apos;s page.
           </p>
-          <Table headers={["Reviewer", "Handle", "Access", <ActionsHeader key="a" />]}>
-            {reviewers.map((r) => {
-              const scope = reviewQueueScopeFor(r.permissions);
-              const finalReviewer = r.permissions.includes(SECOND_PASS) || secondPassIds.includes(r.slack_id);
-              const href = `/reviewers/${encodeURIComponent(r.slack_id)}`;
-              return (
-                <tr key={r.slack_id}>
-                  <td>
-                    <TextLink href={href} className="font-bold">
-                      {r.name || r.slack_id}
-                    </TextLink>
-                  </td>
-                  <td>
-                    <Mono>{r.slack_id}</Mono>
-                  </td>
-                  <td>
-                    <div className="flex flex-wrap gap-1">
-                      {finalReviewer && <Badge outline>Final reviewer</Badge>}
-                      {scope !== "both" && (
-                        <Badge outline>
-                          <span className="capitalize">{scope}</span> only
-                        </Badge>
-                      )}
-                      {r.permissions.includes(EDIT_SUBMISSION) && <Badge outline>Edits submissions</Badge>}
-                      {!finalReviewer && scope === "both" && !r.permissions.includes(EDIT_SUBMISSION) && (
-                        <Muted>-</Muted>
-                      )}
-                    </div>
-                  </td>
-                  <td className="text-right">
-                    <ButtonLink href={href} variant="ghost" size="sm">
-                      Manage
-                    </ButtonLink>
-                  </td>
-                </tr>
-              );
-            })}
-            {reviewers.length === 0 && <EmptyRow colSpan={4} title="No reviewers yet" icon="checkmark" />}
-          </Table>
+          <div className="stk">
+            <Table headers={["Reviewer", "Handle", "Access", <ActionsHeader key="a" />]}>
+              {reviewers.map((r) => {
+                const scope = reviewQueueScopeFor(r.permissions);
+                const finalReviewer = r.permissions.includes(SECOND_PASS) || secondPassIds.includes(r.slack_id);
+                const href = `/reviewers/${encodeURIComponent(r.slack_id)}`;
+                return (
+                  <tr key={r.slack_id}>
+                    <td>
+                      <TextLink href={href} className="font-bold">
+                        {r.name || r.slack_id}
+                      </TextLink>
+                    </td>
+                    <td>
+                      <Mono>{r.slack_id}</Mono>
+                    </td>
+                    <td data-label="Access">
+                      <div className="flex flex-wrap gap-1">
+                        {finalReviewer && <Badge outline>Final reviewer</Badge>}
+                        {scope !== "both" && (
+                          <Badge outline>
+                            <span className="capitalize">{scope}</span> only
+                          </Badge>
+                        )}
+                        {r.permissions.includes(EDIT_SUBMISSION) && <Badge outline>Edits submissions</Badge>}
+                        {!finalReviewer && scope === "both" && !r.permissions.includes(EDIT_SUBMISSION) && (
+                          <Muted>-</Muted>
+                        )}
+                      </div>
+                    </td>
+                    <td className="text-right" data-end>
+                      <ButtonLink href={href} variant="ghost" size="sm">
+                        Manage
+                      </ButtonLink>
+                    </td>
+                  </tr>
+                );
+              })}
+              {reviewers.length === 0 && <EmptyRow colSpan={4} title="No reviewers yet" icon="checkmark" />}
+            </Table>
+          </div>
         </Card>
 
         <PeopleCard

@@ -1,3 +1,4 @@
+import "@/reviewer-dash/app/_ui/stacked-table.css";
 import Link from "next/link";
 import { requirePage } from "@/reviewer-dash/lib/guard";
 import NotAvailableYet from "@/reviewer-dash/app/_ui/NotAvailableYet";
@@ -42,41 +43,43 @@ export default async function FulfillersPage() {
       {rows.length === 0 ? (
         <EmptyState title="No fulfillers yet." icon="person" />
       ) : (
-        <div className="hc-table-wrap fd-roster-wrap" role="region" aria-label="Fulfillers" tabIndex={0}>
-          <table className="hc-table fd-roster">
-            <caption className="sr-only">Fulfillers</caption>
-            <thead>
-              <tr>
-                <th scope="col">Fulfiller</th>
-                <th scope="col">In queue</th>
-                <th scope="col">Shipped</th>
-                <th scope="col">Last active</th>
-                <th scope="col">Order alerts</th>
-                <th scope="col"><span className="sr-only">Orders</span></th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr key={row.personId}>
-                  <th scope="row">
-                    <Link href={`/fulfillers/${row.personId}`} className="hc-link">{row.name}</Link>
-                    {row.handle ? <span className="hc-caption block">@{row.handle}</span> : null}
-                  </th>
-                  <td className="tabular-nums">{row.inQueue}</td>
-                  <td className="tabular-nums">{row.shipped}</td>
-                  <td>{row.lastActive ? formatDate(row.lastActive) : <span className="hc-muted">Not yet</span>}</td>
-                  <td>{row.alertsOn ? "On" : <span className="hc-muted">Off</span>}</td>
-                  <td>
-                    <div className="fd-roster-actions">
-                      <Link href={`/fulfillment?stage=all&fulfiller=${row.personId}`} className="hc-link">
-                        Orders<span className="sr-only"> of {row.name}</span>
-                      </Link>
-                    </div>
-                  </td>
+        <div className="stk">
+          <div className="hc-table-wrap fd-roster-wrap" role="region" aria-label="Fulfillers" tabIndex={0}>
+            <table className="hc-table fd-roster">
+              <caption className="sr-only">Fulfillers</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Fulfiller</th>
+                  <th scope="col">In queue</th>
+                  <th scope="col">Shipped</th>
+                  <th scope="col">Last active</th>
+                  <th scope="col">Order alerts</th>
+                  <th scope="col"><span className="sr-only">Orders</span></th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {rows.map((row) => (
+                  <tr key={row.personId}>
+                    <th scope="row">
+                      <Link href={`/fulfillers/${row.personId}`} className="hc-link">{row.name}</Link>
+                      {row.handle ? <span className="hc-caption block">@{row.handle}</span> : null}
+                    </th>
+                    <td className="tabular-nums" data-label="In queue">{row.inQueue}</td>
+                    <td className="tabular-nums" data-label="Shipped">{row.shipped}</td>
+                    <td data-label="Last active">{row.lastActive ? formatDate(row.lastActive) : <span className="hc-muted">Not yet</span>}</td>
+                    <td data-label="Order alerts">{row.alertsOn ? "On" : <span className="hc-muted">Off</span>}</td>
+                    <td data-end>
+                      <div className="fd-roster-actions">
+                        <Link href={`/fulfillment?stage=all&fulfiller=${row.personId}`} className="hc-link">
+                          Orders<span className="sr-only"> of {row.name}</span>
+                        </Link>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
     </div>

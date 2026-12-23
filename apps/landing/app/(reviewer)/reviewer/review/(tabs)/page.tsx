@@ -1,3 +1,4 @@
+import "@/reviewer-dash/app/_ui/stacked-table.css";
 import SlidingPill from "@/reviewer-dash/app/_ui/SlidingPill";
 import Link from "next/link";
 import { QueueFilters } from "./QueueFilters";
@@ -156,28 +157,30 @@ export default async function ReviewListPage({
         <details>
           <summary className="hc-caption mb-3 cursor-pointer text-sm font-bold">Recently reviewed by you</summary>
           <Card padding="flush">
-            <Table headers={["Project", "Verdict", "Builder", "When"]}>
-              {myRecent.map((a) => (
-                <tr key={a.id}>
-                  <td>
-                    {openable.has(a.project_id) ? (
-                      <TextLink href={`/projects/${a.project_id}`} className="font-bold">
-                        {a.project_name}
-                      </TextLink>
-                    ) : (
-                      <span className="font-bold">{a.project_name}</span>
-                    )}
-                  </td>
-                  <td>
-                    <Badge>{a.verdict.replaceAll("_", " ")}</Badge>
-                  </td>
-                  <td>{a.player_name}</td>
-                  <td className="whitespace-nowrap">
-                    <Muted>{formatDateTime(a.created_at)}</Muted>
-                  </td>
-                </tr>
-              ))}
-            </Table>
+            <div className="stk">
+              <Table headers={["Project", "Verdict", "Builder", "When"]}>
+                {myRecent.map((a) => (
+                  <tr key={a.id}>
+                    <td>
+                      {openable.has(a.project_id) ? (
+                        <TextLink href={`/projects/${a.project_id}`} className="font-bold">
+                          {a.project_name}
+                        </TextLink>
+                      ) : (
+                        <span className="font-bold">{a.project_name}</span>
+                      )}
+                    </td>
+                    <td>
+                      <Badge>{a.verdict.replaceAll("_", " ")}</Badge>
+                    </td>
+                    <td data-label="By">{a.player_name}</td>
+                    <td className="whitespace-nowrap">
+                      <Muted>{formatDateTime(a.created_at)}</Muted>
+                    </td>
+                  </tr>
+                ))}
+              </Table>
+            </div>
           </Card>
         </details>
       )}

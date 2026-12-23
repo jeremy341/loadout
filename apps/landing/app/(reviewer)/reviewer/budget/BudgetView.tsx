@@ -16,6 +16,7 @@ import type { GlyphName } from "@hackclub/icons";
 import { Callout, Card, CardHeader, EmptyRow, Icon, PageHeader } from "@/reviewer-dash/app/_ui/ui";
 import type { ReactNode } from "react";
 import { BudgetCharts } from "./BudgetCharts";
+import "@/reviewer-dash/app/_ui/stacked-table.css";
 import "./budget.css";
 
 // The shared Stat puts a dt inside a div inside a dl, which a screen reader reads as a broken list (axe: definition-list, dlitem). Each tile
@@ -35,11 +36,13 @@ function StatTile({ icon, label, value, hint }: { icon: GlyphName; label: string
 // A table that scrolls sideways on a phone must be reachable by keyboard and named, so it is a labelled, focusable region.
 function Table({ label, headers, children }: { label: string; headers: string[]; children: ReactNode }) {
   return (
-    <div className="hc-table-wrap" role="region" aria-label={label} tabIndex={0}>
-      <table className="hc-table">
-        <thead><tr>{headers.map((header) => <th key={header} scope="col">{header}</th>)}</tr></thead>
-        <tbody>{children}</tbody>
-      </table>
+    <div className="stk">
+      <div className="hc-table-wrap" role="region" aria-label={label} tabIndex={0}>
+        <table className="hc-table">
+          <thead><tr>{headers.map((header) => <th key={header} scope="col">{header}</th>)}</tr></thead>
+          <tbody>{children}</tbody>
+        </table>
+      </div>
     </div>
   );
 }
@@ -77,13 +80,13 @@ export function BudgetView({ data, children }: { data: BudgetData; children?: Re
             {owed.lines.map((line) => (
               <tr key={line.id}>
                 <td>{line.label}</td>
-                <td className="tabular-nums">{formatOre(line.ore)}</td>
-                <td className="tabular-nums">{formatUsd(line.cents)}</td>
-                <td className="tabular-nums">{formatUsd(line.expectedCents)}</td>
-                <td className="tabular-nums">{formatUsd(line.maxCents)}</td>
+                <td className="tabular-nums" data-label="Ore">{formatOre(line.ore)}</td>
+                <td className="tabular-nums" data-label="Before discounts">{formatUsd(line.cents)}</td>
+                <td className="tabular-nums" data-label="Expected">{formatUsd(line.expectedCents)}</td>
+                <td className="tabular-nums" data-label="At most">{formatUsd(line.maxCents)}</td>
               </tr>
             ))}
-            <tr className="font-bold"><td>Total reserved</td><td>{formatOre(owed.totalOre)}</td><td>{formatUsd(owed.totalCents)}</td><td>{formatUsd(owed.totalExpectedCents)}</td><td>{formatUsd(owed.totalMaxCents)}</td></tr>
+            <tr className="font-bold"><td>Total reserved</td><td data-label="Ore">{formatOre(owed.totalOre)}</td><td data-label="Before discounts">{formatUsd(owed.totalCents)}</td><td data-label="Expected">{formatUsd(owed.totalExpectedCents)}</td><td data-label="At most">{formatUsd(owed.totalMaxCents)}</td></tr>
           </Table>
           <ul className="hc-caption mt-3 list-disc pl-5 text-xs">
             {owed.lines.map((line) => <li key={line.id}><strong>{line.label}.</strong> {line.note}</li>)}
@@ -111,7 +114,7 @@ export function BudgetView({ data, children }: { data: BudgetData; children?: Re
         <BudgetCharts kind="months" rows={[...months].reverse().map((row) => ({ label: row.month, value: row.cents }))} />
         <Table label="Orders by month" headers={["Month", "Orders", "Ore paid", "Item cost before discounts"]}>
           {months.map((row) => (
-            <tr key={row.month}><td>{row.month}</td><td>{row.orders}</td><td className="tabular-nums">{formatOre(row.ore)}</td><td className="tabular-nums">{formatUsd(row.cents)}</td></tr>
+            <tr key={row.month}><td>{row.month}</td><td data-label="Orders">{row.orders}</td><td className="tabular-nums" data-label="Ore paid">{formatOre(row.ore)}</td><td className="tabular-nums" data-label="Item cost before discounts">{formatUsd(row.cents)}</td></tr>
           ))}
           {months.length === 0 && <EmptyRow colSpan={4} title="No orders yet" />}
         </Table>
@@ -122,7 +125,7 @@ export function BudgetView({ data, children }: { data: BudgetData; children?: Re
         <CardHeader title="Ore earned by track" icon="checkmark" />
         <Table label="Ore earned by track" headers={["Track", "Builders", "Hours", "Ore", "USD equivalent"]}>
           {tracks.map((row) => (
-            <tr key={row.track}><td className="font-bold">{row.track}</td><td>{row.builders}</td><td className="tabular-nums">{hoursText(row.hours)}</td><td className="tabular-nums">{formatOre(row.ore)}</td><td className="tabular-nums">{formatUsd(row.cents)}</td></tr>
+            <tr key={row.track}><td className="font-bold">{row.track}</td><td data-label="Builders">{row.builders}</td><td className="tabular-nums" data-label="Hours">{hoursText(row.hours)}</td><td className="tabular-nums" data-label="Ore">{formatOre(row.ore)}</td><td className="tabular-nums" data-label="USD equivalent">{formatUsd(row.cents)}</td></tr>
           ))}
         </Table>
         <p className="hc-caption mt-3 text-xs">Builders earn 10 Ore for each approved hour. {REVIEWER_PAY_TEXT} Reviewer pay owed is a reserve above.</p>

@@ -1,3 +1,4 @@
+import "@/reviewer-dash/app/_ui/stacked-table.css";
 import { requirePage } from "@/reviewer-dash/lib/guard";
 import { listReports } from "@/reviewer-dash/lib/db";
 import {
@@ -57,62 +58,64 @@ export default async function ReportsPage({
             { key: "all", href: "/reports?status=all", label: "All", count: all.length },
           ]}
         />
-        <Table headers={["Reported builder", "Status", "Rule", "Reported by", "Filed"]}>
-          {rows.map((r) => {
-            const targetTotal = targetCounts.get(r.target_id) ?? 0;
-            const reporterFlagged = (reporterCounts.get(r.reporter_id) ?? 0) >= REPEAT_THRESHOLD;
-            return (
-              <tr key={r.id}>
-                <td className="max-w-md min-w-56 whitespace-normal">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <TextLink href={`/reports/${r.id}`} className="font-bold">
-                      {r.target_name}
-                    </TextLink>
-                    {targetTotal >= REPEAT_THRESHOLD && (
-                      <Badge tone="danger" icon="flag">
-                        {targetTotal} reports
-                      </Badge>
-                    )}
-                  </div>
-                  <div className="mt-1 text-xs break-words">
-                    <Muted>{r.subject}</Muted>
-                  </div>
-                  {r.reason && <div className="mt-1 line-clamp-2 text-sm break-words">{r.reason}</div>}
-                </td>
-                <td>
-                  <Badge tone={REPORT_STATUS_TONE[r.status] ?? "neutral"}>
-                    <span className="capitalize">{r.status}</span>
-                  </Badge>
-                </td>
-                <td>
-                  <Badge tone="neutral">{r.rule}</Badge>
-                </td>
-                <td>
-                  {!r.anonymous || reporterFlagged ? (
-                    <span className="flex flex-wrap items-center gap-2">
-                      {r.reporter_name}
-                      {r.anonymous && (
+        <div className="stk">
+          <Table headers={["Reported builder", "Status", "Rule", "Reported by", "Filed"]}>
+            {rows.map((r) => {
+              const targetTotal = targetCounts.get(r.target_id) ?? 0;
+              const reporterFlagged = (reporterCounts.get(r.reporter_id) ?? 0) >= REPEAT_THRESHOLD;
+              return (
+                <tr key={r.id}>
+                  <td className="max-w-md min-w-56 whitespace-normal">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <TextLink href={`/reports/${r.id}`} className="font-bold">
+                        {r.target_name}
+                      </TextLink>
+                      {targetTotal >= REPEAT_THRESHOLD && (
                         <Badge tone="danger" icon="flag">
-                          Unmasked
+                          {targetTotal} reports
                         </Badge>
                       )}
-                    </span>
-                  ) : (
-                    <Muted>Anonymous</Muted>
-                  )}
-                </td>
-                <td className="whitespace-nowrap">
-                  <Muted>{formatDateTime(r.created_at)}</Muted>
-                </td>
-              </tr>
-            );
-          })}
-          {rows.length === 0 && (
-            <EmptyRow colSpan={5} title="No reports here" icon="checkmark-all">
-              Nothing matches this filter.
-            </EmptyRow>
-          )}
-        </Table>
+                    </div>
+                    <div className="mt-1 text-xs break-words">
+                      <Muted>{r.subject}</Muted>
+                    </div>
+                    {r.reason && <div className="mt-1 line-clamp-2 text-sm break-words">{r.reason}</div>}
+                  </td>
+                  <td>
+                    <Badge tone={REPORT_STATUS_TONE[r.status] ?? "neutral"}>
+                      <span className="capitalize">{r.status}</span>
+                    </Badge>
+                  </td>
+                  <td>
+                    <Badge tone="neutral">{r.rule}</Badge>
+                  </td>
+                  <td data-label="By">
+                    {!r.anonymous || reporterFlagged ? (
+                      <span className="flex flex-wrap items-center gap-2">
+                        {r.reporter_name}
+                        {r.anonymous && (
+                          <Badge tone="danger" icon="flag">
+                            Unmasked
+                          </Badge>
+                        )}
+                      </span>
+                    ) : (
+                      <Muted>Anonymous</Muted>
+                    )}
+                  </td>
+                  <td className="whitespace-nowrap" data-label="Filed">
+                    <Muted>{formatDateTime(r.created_at)}</Muted>
+                  </td>
+                </tr>
+              );
+            })}
+            {rows.length === 0 && (
+              <EmptyRow colSpan={5} title="No reports here" icon="checkmark-all">
+                Nothing matches this filter.
+              </EmptyRow>
+            )}
+          </Table>
+        </div>
       </Card>
     </div>
   );

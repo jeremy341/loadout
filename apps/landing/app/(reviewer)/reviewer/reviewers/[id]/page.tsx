@@ -1,3 +1,4 @@
+import "@/reviewer-dash/app/_ui/stacked-table.css";
 import { notFound } from "next/navigation";
 import {
   requirePage,
@@ -183,58 +184,60 @@ export default async function ReviewerPage({
             icon="history"
             count={audits.length}
           />
-          <Table headers={["Project", "Verdict", "Hours", "Time", "Checked", "When"]}>
-            {audits.map((a) => {
-              const badge = VERDICT_BADGE[a.verdict] ?? { label: a.verdict, tone: "neutral" as const };
-              const flags = auditFlags(a);
-              return (
-                <tr key={a.id} className="align-top">
-                  <td>
-                    {a.on_desk === false ? (
-                      <span className="font-bold">{a.project_name}</span>
-                    ) : (
-                      <TextLink href={`/projects/${a.project_id}`} className="font-bold">
-                        {a.project_name}
-                      </TextLink>
-                    )}
-                    <div className="hc-caption text-xs">
-                      by <TextLink href={`/players/${a.user_id}`}>{a.player_name}</TextLink>
-                    </div>
-                    {a.note && (
-                      <div className="hc-caption max-w-72 truncate text-xs" title={a.note}>
-                        {a.note}
+          <div className="stk">
+            <Table headers={["Project", "Verdict", "Hours", "Time", "Checked", "When"]}>
+              {audits.map((a) => {
+                const badge = VERDICT_BADGE[a.verdict] ?? { label: a.verdict, tone: "neutral" as const };
+                const flags = auditFlags(a);
+                return (
+                  <tr key={a.id} className="align-top">
+                    <td>
+                      {a.on_desk === false ? (
+                        <span className="font-bold">{a.project_name}</span>
+                      ) : (
+                        <TextLink href={`/projects/${a.project_id}`} className="font-bold">
+                          {a.project_name}
+                        </TextLink>
+                      )}
+                      <div className="hc-caption text-xs">
+                        by <TextLink href={`/players/${a.user_id}`}>{a.player_name}</TextLink>
                       </div>
-                    )}
-                  </td>
-                  <td>
-                    <div className="flex flex-col items-start gap-1">
-                      <Badge tone={badge.tone}>{badge.label}</Badge>
-                      {flags.map((f) => (
-                        <Badge key={f} tone="danger" icon="important">
-                          {f}
-                        </Badge>
-                      ))}
-                    </div>
-                  </td>
-                  <td className="hc-mono whitespace-nowrap">
-                    {a.claimed_hours}
-                    {a.approved_hours != null ? ` to ${a.approved_hours}` : ""}
-                  </td>
-                  <td className="hc-mono whitespace-nowrap">{fmtDuration(a.total_seconds)}</td>
-                  <td className="whitespace-nowrap">
-                    <Muted className="text-xs">
-                      {[a.repo_opened ? "repo" : null, a.demo_opened ? "demo" : null].filter(Boolean).join(", ") ||
-                        "-"}
-                    </Muted>
-                  </td>
-                  <td className="whitespace-nowrap">
-                    <Muted>{formatDateTime(a.created_at)}</Muted>
-                  </td>
-                </tr>
-              );
-            })}
-            {audits.length === 0 && <EmptyRow colSpan={6} title="No reviews yet" icon="history" />}
-          </Table>
+                      {a.note && (
+                        <div className="hc-caption max-w-72 truncate text-xs" title={a.note}>
+                          {a.note}
+                        </div>
+                      )}
+                    </td>
+                    <td>
+                      <div className="flex flex-col items-start gap-1">
+                        <Badge tone={badge.tone}>{badge.label}</Badge>
+                        {flags.map((f) => (
+                          <Badge key={f} tone="danger" icon="important">
+                            {f}
+                          </Badge>
+                        ))}
+                      </div>
+                    </td>
+                    <td className="hc-mono whitespace-nowrap" data-label="Hours">
+                      {a.claimed_hours}
+                      {a.approved_hours != null ? ` to ${a.approved_hours}` : ""}
+                    </td>
+                    <td className="hc-mono whitespace-nowrap" data-label="Time">{fmtDuration(a.total_seconds)}</td>
+                    <td className="whitespace-nowrap" data-label="Checked">
+                      <Muted className="text-xs">
+                        {[a.repo_opened ? "repo" : null, a.demo_opened ? "demo" : null].filter(Boolean).join(", ") ||
+                          "-"}
+                      </Muted>
+                    </td>
+                    <td className="whitespace-nowrap">
+                      <Muted>{formatDateTime(a.created_at)}</Muted>
+                    </td>
+                  </tr>
+                );
+              })}
+              {audits.length === 0 && <EmptyRow colSpan={6} title="No reviews yet" icon="history" />}
+            </Table>
+          </div>
         </Card>
 
         <div className="flex flex-col gap-6">

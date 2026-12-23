@@ -1,3 +1,4 @@
+import "@/reviewer-dash/app/_ui/stacked-table.css";
 import { QueuePagination } from "../QueuePagination";
 import { REVIEWER_PAY_TEXT } from "@/lib/platform/review-rules";
 import { paginate, queryValue, type Query } from "../queue-view";
@@ -156,51 +157,54 @@ export default async function ReviewStatsPage({
           From the review audit log: verdicts and hours credited per reviewer. Earned is their reviewer pay, pending and paid
           {showAuditColumns ? ", plus time spent per review." : "."} {REVIEWER_PAY_TEXT} Milestone perks are not set yet.
         </p>
-        <Table headers={headers}>
-          {pagination.rows.map((s) => {
-            const rushed = s.avgSeconds > 0 && s.avgSeconds < 60;
-            return (
-              <tr key={s.reviewer}>
-                <td className="font-bold break-words">
-                  {reviewerLink(s.reviewer) ? (
-                    <TextLink href={`/players/${reviewerLink(s.reviewer)}`}>{staffName(s.reviewer)}</TextLink>
-                  ) : (
-                    staffName(s.reviewer)
-                  )}
-                </td>
-                <td className="hc-mono">{s.total}</td>
-                <td
-                  className={`hc-mono ${s.thisWeek >= WEEKLY_REVIEW_MINIMUM ? "font-bold" : "hc-muted"}`}
-                  title={`Minimum is ${WEEKLY_REVIEW_MINIMUM} reviews a week`}
-                >
-                  {s.thisWeek} / {WEEKLY_REVIEW_MINIMUM}
-                </td>
-                <td className="hc-mono font-bold">{s.approved}</td>
-                <td className="hc-mono">{s.firstPass}</td>
-                <td className="hc-mono">{s.changes}</td>
-                <td className="hc-mono">{s.hoursCredited}h</td>
-                <td className="hc-mono whitespace-nowrap">{earnings.has(s.reviewer) ? `${earnings.get(s.reviewer)} Ore` : "-"}</td>
-                {showAuditColumns && (
-                  <td>
-                    {rushed ? (
-                      <span title="Under a minute per review. Rubber-stamping?">
-                        <Badge tone="danger" icon="important">
-                          {fmtDur(s.avgSeconds)}
-                        </Badge>
-                      </span>
+        <div className="stk">
+          <Table headers={headers}>
+            {pagination.rows.map((s) => {
+              const rushed = s.avgSeconds > 0 && s.avgSeconds < 60;
+              return (
+                <tr key={s.reviewer}>
+                  <td className="font-bold break-words">
+                    {reviewerLink(s.reviewer) ? (
+                      <TextLink href={`/players/${reviewerLink(s.reviewer)}`}>{staffName(s.reviewer)}</TextLink>
                     ) : (
-                      <span className="hc-mono">{fmtDur(s.avgSeconds)}</span>
+                      staffName(s.reviewer)
                     )}
                   </td>
-                )}
-                <td className="whitespace-nowrap">
-                  <Muted>{s.lastActive ? formatDate(s.lastActive) : "-"}</Muted>
-                </td>
-              </tr>
-            );
-          })}
-          {stats.length === 0 && <EmptyRow colSpan={headers.length} title="No reviews logged yet" icon="history" />}
-        </Table>
+                  <td className="hc-mono" data-label="Reviews">{s.total}</td>
+                  <td
+                    data-label="This week"
+                    className={`hc-mono ${s.thisWeek >= WEEKLY_REVIEW_MINIMUM ? "font-bold" : "hc-muted"}`}
+                    title={`Minimum is ${WEEKLY_REVIEW_MINIMUM} reviews a week`}
+                  >
+                    {s.thisWeek} / {WEEKLY_REVIEW_MINIMUM}
+                  </td>
+                  <td className="hc-mono font-bold" data-label="Approved">{s.approved}</td>
+                  <td className="hc-mono" data-label="First pass">{s.firstPass}</td>
+                  <td className="hc-mono" data-label="Changes">{s.changes}</td>
+                  <td className="hc-mono" data-label="Hours credited">{s.hoursCredited}h</td>
+                  <td className="hc-mono whitespace-nowrap" data-label="Earned">{earnings.has(s.reviewer) ? `${earnings.get(s.reviewer)} Ore` : "-"}</td>
+                  {showAuditColumns && (
+                    <td data-label="Avg time">
+                      {rushed ? (
+                        <span title="Under a minute per review. Rubber-stamping?">
+                          <Badge tone="danger" icon="important">
+                            {fmtDur(s.avgSeconds)}
+                          </Badge>
+                        </span>
+                      ) : (
+                        <span className="hc-mono">{fmtDur(s.avgSeconds)}</span>
+                      )}
+                    </td>
+                  )}
+                  <td className="whitespace-nowrap" data-label="Last active">
+                    <Muted>{s.lastActive ? formatDate(s.lastActive) : "-"}</Muted>
+                  </td>
+                </tr>
+              );
+            })}
+            {stats.length === 0 && <EmptyRow colSpan={headers.length} title="No reviews logged yet" icon="history" />}
+          </Table>
+        </div>
       </Card>
       <QueuePagination pagination={pagination} path="/review/stats" />
     </div>

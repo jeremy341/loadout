@@ -80,11 +80,8 @@
 @media (max-width: 640px) {
   .fd-table { display: none; }
   .fd-rows { display: block; }
-  /* Phone targets stay 44px; the chip rows scroll sideways instead of stacking into four lines. */
+  /* Phone targets stay 44px. The chips wrap, so no filter sits off the screen. */
   .fd-chip { min-height: 44px; }
-  .fd-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-block: 2px; margin-inline: -16px; padding-inline: 16px; scroll-padding-inline: 16px; }
-  .fd-chips::-webkit-scrollbar { display: none; }
-  .fd-chips .fd-chip:focus-visible { outline-offset: -2px; }
   .fd-chip-row { flex-direction: column; align-items: stretch; gap: 2px; }
   .fd-chip-label { width: auto; }
   .fd-search { max-width: none; }

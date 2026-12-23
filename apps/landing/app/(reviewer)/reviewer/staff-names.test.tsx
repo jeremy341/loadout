@@ -62,7 +62,7 @@ describe("staff names on the desk", () => {
 
   test("form decisions and settings name the owner", async () => {
     const Page = (await import("./forms/page")).default;
-    const html = renderToStaticMarkup(await Page());
+    const html = renderToStaticMarkup(await Page({ searchParams: Promise.resolve({}) }));
     expect(html).toContain("last edited by Jane Doe");
     expect(html).toMatch(/by (<!-- -->)?Jane Doe/);
     expect(html).not.toContain("cmowner");

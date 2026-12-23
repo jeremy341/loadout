@@ -92,7 +92,10 @@ describe.skipIf(!process.env.DATABASE_URL)("review site real data", () => {
     expect((await desk.listReviewAuditsForProject(project.seq)).map((row) => row.verdict)).toEqual(["first_pass_approved"]);
     expect((await desk.listProjectNotes(project.seq)).map((note) => note.body)).toEqual(["An old note"]);
     expect((await desk.listReviewAudits(Infinity)).some((row) => row.project_id === project.seq)).toBe(true);
-    expect((await desk.listReviewAudits(100, `${RUN}first`)).some((row) => row.project_id === project.seq)).toBe(true);
+    // By the session id a signed-in reviewer has, and by the team-page key (the email handle while the sample team is on).
+    for (const key of [ids.first, `${RUN}_first`]) {
+      expect((await desk.listReviewAudits(100, key)).some((row) => row.project_id === project.seq), key).toBe(true);
+    }
   });
 
   test("an unship stays in the history after the ship leaves the desk", async () => {

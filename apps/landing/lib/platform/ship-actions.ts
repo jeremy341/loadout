@@ -28,6 +28,7 @@ import { alertShipSubmitted } from "./team-alerts";
 import { builderMove, canonicalStatus } from "./ship";
 import { SUBMISSIONS_CLOSED_MESSAGE, submissionDeadline, submissionsClosedFor } from "./submission-deadline";
 import { requireWritableViewer } from "./session";
+import { clearJournalDecisions } from "./journal-decisions";
 import type { Prisma } from "../generated/prisma/client";
 
 const text = (value: FormDataEntryValue | null): string => (typeof value === "string" ? value : "");
@@ -152,6 +153,8 @@ export async function submitShip(_prev: FormState, formData: FormData): Promise<
       },
     });
     if (result.count === 0) return { ok: false as const, state: error(CHANGED) };
+    // A new ship is a new review: the last one's journal decisions go.
+    await clearJournalDecisions(tx, current.id);
     return { ok: true as const };
   });
   if (!submitted.ok) return submitted.state;

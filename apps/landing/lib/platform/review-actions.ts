@@ -88,6 +88,7 @@ import { resubmitNotice, submissionDeadline } from "./submission-deadline";
 import { capAuthorMinutes, correctionPay, creditEntries, teamApprovalPay } from "./team-credit";
 import { fieldsForTrack, readFieldAnswers } from "./review-fields";
 import { listReviewFields } from "./review-fields-data";
+import { clearJournalDecisions } from "./journal-decisions";
 
 const text = (value: FormDataEntryValue | null): string => (typeof value === "string" ? value : "");
 const error = (message: string, field?: string): FormState => ({ status: "error", message, field });
@@ -303,8 +304,8 @@ export async function claimShip(_prev: FormState, formData: FormData): Promise<F
   });
 }
 
-// submitted -> in-review, one updateMany guarded by the status. A fresh cycle starts: the earlier decisions on entries that were not
-// approved before are cleared.
+// submitted -> in-review, one updateMany guarded by the status. Decisions on journal entries stay: a ship that went back to the queue
+// only because a claim ran out is the same review (journal-decisions.ts says when they are cleared).
 export async function pickUpShip(_prev: FormState, formData: FormData): Promise<FormState> {
   const { viewer, actor: staff } = await context();
   const ship = await shipFrom(formData);
@@ -331,7 +332,6 @@ async function pickUp(reviewer: { id: string; displayName: string }, ship: DeskS
           data: { status: "in-review", statusChangedAt: now, claimedBy: reviewer.id, claimedAt: now, claimHeartbeatAt: now, firstPassBy: null, firstPassAt: null, firstPassNote: null, firstPassMinutes: null, triage: null, triageBy: null, triageNote: null, triageAt: null, proposedBanBy: null, proposedBanReason: null, secondPassChecks: [] },
         }),
       );
-      await tx.journalEntry.updateMany({ where: { projectId: ship.id, status: { not: "approved" } }, data: { reviewAction: null, keptMinutes: null, reviewReason: null } });
       // The fresh cycle clears the first-pass recommendation, so any pending Ore left from an earlier one goes with it.
       await releasePending(tx, ship, people, "Pending Ore released: the review started again.", now);
       await audit(tx, { actorId: reviewer.id, action: "review.pickup", ship, reason: `Picked up ${ship.title}.`, before: { status: "submitted" }, after: { status: "in-review", claimedBy: reviewer.id, reviewer: reviewer.displayName } });
@@ -882,7 +882,7 @@ export async function unshipProject(_prev: FormState, formData: FormData): Promi
 
 // Send a second-pass ship back to the first pass (owner or final reviewer, review-decisions.ts maySendBack). The ship returns to the
 // queue with its first-pass recommendation and the claim cleared, and the pending Ore that recommendation wrote is released. Nothing
-// confirmed changes. The next pick-up starts a fresh cycle, which clears the decisions on entries that were not approved before.
+// confirmed changes, and the journal decisions on entries that were not approved before are cleared for the fresh look.
 export async function sendBackShip(_prev: FormState, formData: FormData): Promise<FormState> {
   const { viewer, actor } = await context();
   const ship = await shipFrom(formData);
@@ -908,6 +908,7 @@ export async function sendBackShip(_prev: FormState, formData: FormData): Promis
         }),
       );
       await releasePending(tx, ship, people, "Pending Ore released: the ship went back to the first pass.", now);
+      await clearJournalDecisions(tx, ship.id);
       if (voidPayout) removal = await removeFirstPassPayout(tx, { actorId: actor.id, projectId: ship.id, reviewerId: ship.firstPassBy, reason: reason.reason });
       await audit(tx, { actorId: actor.id, action: "review.sendback", ship, reason: reason.reason, before: { status: "second-pass", firstPassBy: ship.firstPassBy }, after: { verdict: "sent_back", status: "submitted", reviewer: viewer.displayName } });
     });

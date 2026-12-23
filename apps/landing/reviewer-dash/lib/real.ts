@@ -228,12 +228,13 @@ export const loadReal = cache(async (): Promise<RealSnapshot> => {
   return { ships, projects: ships.map((ship) => projectRow(ship, handleOf, nameOf)), journals, users, handleOf, shipFor: (id) => byId.get(id) ?? null };
 });
 
-// A real ship's team, accepted and invited ("pending" in the desk's words). Read from the rows and not from the ship's facts, which
-// drop a teammate who holds a self-review exception.
-export async function realCollaborators(seq: number): Promise<CollaboratorRow[]> {
+// The teams of real ships, accepted and invited ("pending" in the desk's words). Read from the rows and not from the ship's facts,
+// which drop a teammate who holds a self-review exception.
+export async function realCollaborators(seqs: readonly number[]): Promise<CollaboratorRow[]> {
+  if (seqs.length === 0) return [];
   const rows = await db().projectCollaborator.findMany({
-    where: { project: { seq }, status: { in: ["invited", "accepted"] } },
-    select: { personId: true, status: true, invitedById: true },
+    where: { project: { seq: { in: [...seqs] } }, status: { in: ["invited", "accepted"] } },
+    select: { personId: true, status: true, invitedById: true, project: { select: { seq: true } } },
     orderBy: [{ createdAt: "asc" }, { personId: "asc" }],
   });
   if (rows.length === 0) return [];
@@ -243,7 +244,7 @@ export async function realCollaborators(seq: number): Promise<CollaboratorRow[]>
     const name = person?.name ?? "";
     return {
       id: index + 1,
-      project_id: seq,
+      project_id: row.project.seq,
       user_id: row.personId,
       invited_by: row.invitedById,
       status: row.status === "accepted" ? "accepted" : "pending",

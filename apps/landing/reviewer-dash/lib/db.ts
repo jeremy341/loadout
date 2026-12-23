@@ -771,13 +771,13 @@ export async function listProjectNotes(projectId: number): Promise<ProjectNoteRo
 }
 
 export async function listCollaboratorsForProject(projectId: number): Promise<CollaboratorRow[]> {
-  if (isRealId(projectId)) return realCollaborators(projectId);
+  if (isRealId(projectId)) return realCollaborators([projectId]);
   return COLLABORATORS.filter((c) => c.project_id === projectId && (c.status === "pending" || c.status === "accepted"));
 }
 
 export async function collaboratorsByProject(projectIds: number[]): Promise<Map<number, CollaboratorRow[]>> {
   const map = new Map<number, CollaboratorRow[]>();
-  for (const c of COLLABORATORS) {
+  for (const c of [...COLLABORATORS, ...(await realCollaborators(projectIds.filter(isRealId)))]) {
     if (!projectIds.includes(c.project_id) || c.status !== "accepted") continue;
     map.set(c.project_id, [...(map.get(c.project_id) ?? []), c]);
   }

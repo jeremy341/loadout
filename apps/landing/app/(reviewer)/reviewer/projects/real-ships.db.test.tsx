@@ -41,6 +41,11 @@ async function detail(seq: number): Promise<string> {
   return render(await Page({ params: Promise.resolve({ id: String(seq) }), searchParams: Promise.resolve({}) }));
 }
 
+async function list(): Promise<string> {
+  const Page = (await import("./page")).default;
+  return render(await Page({ searchParams: Promise.resolve({ q: RUN }) }));
+}
+
 const section = (html: string, title: string): string => html.slice(html.indexOf(title));
 
 describe.skipIf(!process.env.DATABASE_URL)("a real ship's project pages", () => {
@@ -103,5 +108,13 @@ describe.skipIf(!process.env.DATABASE_URL)("a real ship's project pages", () => 
     expect(html).not.toContain("Review justifications");
     expect(html).not.toContain(NOTE);
     expect(html).not.toContain(INTERNAL);
+  });
+
+  test("the list counts the accepted teammates", async () => {
+    viewerId = ids.reviewer;
+    const html = await list();
+    expect(html).toContain(`${RUN} approved`);
+    expect(html.match(/\+1 teammate/g)).toHaveLength(1);
+    expect(html).not.toContain("teammates");
   });
 });

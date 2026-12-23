@@ -83,13 +83,10 @@ export async function requirePage(req: Requirement = "staff"): Promise<AdminAcce
 export async function requireGuidelinesAck(access: AdminAccess): Promise<void> {
   const acked = await getGuidelinesAck(access.session.slackId);
   if (acked !== null && acked >= GUIDELINES_VERSION) return;
-  // "Skip for now" grants exactly one pass and is audited when set. Consuming it here means the next gated request sends
-  // the reviewer back to the guidelines, as the button promises.
+  // "Skip for now" is a short-lived pass, audited when set. It is only read here: a page render may not write cookies, and the
+  // verdict action checks this gate again, so the pass has to last until the cookie expires.
   const jar = await cookies();
-  if (jar.get(GUIDELINES_SKIP_COOKIE)?.value === guidelinesSkipValue()) {
-    jar.delete(GUIDELINES_SKIP_COOKIE);
-    return;
-  }
+  if (jar.get(GUIDELINES_SKIP_COOKIE)?.value === guidelinesSkipValue()) return;
   redirect("/review/guidelines");
 }
 

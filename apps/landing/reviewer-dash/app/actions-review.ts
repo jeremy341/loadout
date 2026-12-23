@@ -196,7 +196,7 @@ export async function acknowledgeGuidelines(): Promise<void> {
 
 export async function skipGuidelines(): Promise<void> {
   const access = await requirePage("reviewer");
-  // A skip is not an acknowledgement: record it, then hand out one short-lived pass that requireGuidelinesAck consumes.
+  // A skip is not an acknowledgement: record it, then hand out a short-lived pass that requireGuidelinesAck accepts until it expires.
   await audit({
     action: "review.guidelines.skipped",
     result: "ok",

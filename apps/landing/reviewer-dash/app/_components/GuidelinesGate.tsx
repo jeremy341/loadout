@@ -110,7 +110,7 @@ export function GuidelinesGate() {
             Back
           </Button>
           <form action={skipGuidelines}>
-            <span title="Skips the read-through. You will be asked again next time.">
+            <span title="Skips the read-through for one hour. After that you are asked again.">
               <ActionButton variant="ghost" pendingLabel="Skipping...">
                 Skip for now
               </ActionButton>

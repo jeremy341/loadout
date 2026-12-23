@@ -32,10 +32,18 @@ mock.module("react", () => ({
 }));
 mock.module("./audit", () => ({ ...realAudit, audit }));
 mock.module("next/navigation", () => ({ notFound, redirect }));
+// The guidelines gate's two reads. A Server Component render may not write cookies, so the jar's writes throw as Next's do.
+let skipCookie: string | undefined;
+const readOnly = (): never => {
+  throw new Error("Cookies can only be modified in a Server Action or Route Handler.");
+};
+mock.module("next/headers", () => ({ cookies: async () => ({ get: () => (skipCookie ? { value: skipCookie } : undefined), set: readOnly, delete: readOnly }) }));
+mock.module("./db", () => ({ getGuidelinesAck: async () => null }));
 
 afterAll(() => mock.restore());
 
-const { guardedAction, guardedRoute, ownerSlackIds, requirePage, secondPassSlackIds } = await import("./guard");
+const { guardedAction, guardedRoute, ownerSlackIds, requireGuidelinesAck, requirePage, secondPassSlackIds } = await import("./guard");
+const { guidelinesSkipValue } = await import("./guidelines");
 
 const person = (email: string, roles: string[] = []) => ({ id: "p1", email, displayName: "Test Person", roles, access: null });
 
@@ -213,5 +221,21 @@ describe("the new roles at the guards", () => {
     expect(await guardedAction("fulfilment.take_over", "fulfilment_lead", async () => "ok")()).toBe("ok");
     viewer = person("f@test.local", ["fulfiller"]);
     await expect(guardedAction("fulfilment.take_over", "fulfilment_lead", async () => "x")()).rejects.toThrow("You need the fulfilment lead role for that.");
+  });
+});
+
+describe("Skip for now", () => {
+  const access = { session: { slackId: "p1", personId: "p1", name: "Test Person" } } as never;
+
+  test("lets every gated page render while the pass lasts, without writing a cookie", async () => {
+    skipCookie = guidelinesSkipValue();
+    await requireGuidelinesAck(access);
+    await requireGuidelinesAck(access);
+    expect(redirect).not.toHaveBeenCalled();
+  });
+
+  test("without a pass the reviewer goes to the guidelines", async () => {
+    skipCookie = undefined;
+    await expect(requireGuidelinesAck(access)).rejects.toThrow("REDIRECT");
   });
 });

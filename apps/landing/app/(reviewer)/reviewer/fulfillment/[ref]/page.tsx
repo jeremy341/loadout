@@ -17,6 +17,7 @@ import { canSeeBuyerDetails } from "@/lib/reviewer/access";
 import { CustomOrderDecisionForms } from "../CustomOrderDecisions";
 import { CustomSteps } from "../CustomSteps";
 import { History, NextStepPanel, ShippingLabel, ShipToPanel, StageBadge, Steps } from "../parts";
+import "@/reviewer-dash/app/_ui/stacked-table.css";
 import "../desk.css";
 
 export const dynamic = "force-dynamic";
@@ -106,39 +107,41 @@ async function ShopOrderPage({ number, access }: { number: string; access: Admin
 
           <section className="fd-panel" aria-labelledby="fd-items-title">
             <h2 id="fd-items-title" className="hc-heading text-base">Items</h2>
-            <div className="hc-table-wrap" role="region" aria-labelledby="fd-items-title" tabIndex={0}>
-              <table className="hc-table">
-                <thead>
-                  <tr>
-                    <th scope="col">Item</th>
-                    <th scope="col">Option</th>
-                    <th scope="col">Quantity</th>
-                    <th scope="col">Ore each</th>
-                    <th scope="col">Where to buy</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {order.lines.map((line, index) => (
-                    <tr key={index}>
-                      <td>{line.name}</td>
-                      <td>{line.option || <span className="hc-muted">None</span>}</td>
-                      <td className="tabular-nums">{line.quantity}</td>
-                      <td className="tabular-nums">{line.unitOre.toLocaleString("en-GB")}</td>
-                      <td>
-                        {webLinks(line).length === 0 ? (
-                          <span className="hc-muted">No link</span>
-                        ) : (
-                          <span className="fd-links">
-                            {webLinks(line).map((link) => (
-                              <a key={link.label} href={link.href} className="hc-link" target="_blank" rel="noopener noreferrer">{link.label}</a>
-                            ))}
-                          </span>
-                        )}
-                      </td>
+            <div className="stk">
+              <div className="hc-table-wrap" role="region" aria-labelledby="fd-items-title" tabIndex={0}>
+                <table className="hc-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Item</th>
+                      <th scope="col">Option</th>
+                      <th scope="col">Quantity</th>
+                      <th scope="col">Ore each</th>
+                      <th scope="col">Where to buy</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {order.lines.map((line, index) => (
+                      <tr key={index}>
+                        <td>{line.name}</td>
+                        <td data-label="Option">{line.option || <span className="hc-muted">None</span>}</td>
+                        <td className="tabular-nums" data-label="Quantity">{line.quantity}</td>
+                        <td className="tabular-nums" data-label="Ore each">{line.unitOre.toLocaleString("en-GB")}</td>
+                        <td data-label="Where to buy">
+                          {webLinks(line).length === 0 ? (
+                            <span className="hc-muted">No link</span>
+                          ) : (
+                            <span className="fd-links">
+                              {webLinks(line).map((link) => (
+                                <a key={link.label} href={link.href} className="hc-link" target="_blank" rel="noopener noreferrer">{link.label}</a>
+                              ))}
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
             <p className="fd-total">Total <strong>{formatOre(order.totalOre)}</strong></p>
           </section>

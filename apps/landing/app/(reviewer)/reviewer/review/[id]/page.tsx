@@ -593,24 +593,28 @@ export default async function ReviewDetail({
       {canReview ? (
         <>
           <Card>
-            <h3 className="hc-heading text-base">
-              {isProposedBan ? "Final pass" : secondPassStage ? "Second pass" : "First pass"}
-            </h3>
-            <details className="rv-howto">
-            <summary>How this pass works</summary>
-            <p className="hc-caption text-sm">
-              {isProposedBan
-                ? `A first-pass reviewer proposed banning this. Confirm it, or approve to overturn. Approving credits ${ORE_PER_HOUR} Ore and ${TRACK_XP_PER_HOUR} Track XP for each approved hour. Every verdict needs a note. You can only lower the credited hours.`
-                : secondPassStage
-                  ? `The final verdict, after the first pass. Approving credits ${ORE_PER_HOUR} Ore and ${TRACK_XP_PER_HOUR} Track XP for each approved hour. Every verdict needs a note. You can only lower the credited hours.`
-                  : "Every verdict needs a note. Approving sends this to Second pass, where an owner or a final reviewer gives the verdict, so even with final-reviewer rights your first look is still a proposal. You can only lower the credited hours."}
-            </p>
-            </details>
-            {isReal && (
-              <p className="hc-caption my-3 text-sm">
-                The ship&apos;s hours are the sum of its journal entries. Lower a single entry on the Journals tab, or lower the total here; an entry you leave alone counts in full.
-              </p>
-            )}
+            {/* One row, so the note field stays on screen at 720px tall. Everything that repeats on every ship sits under the link. */}
+            <div className="rf-head">
+              <h3 className="hc-heading text-base">
+                {isProposedBan ? "Final pass" : secondPassStage ? "Second pass" : "First pass"}
+              </h3>
+              <details className="rv-howto">
+                <summary>How this pass works</summary>
+                <p className="hc-caption text-sm">
+                  {isProposedBan
+                    ? `A first-pass reviewer proposed banning this. Confirm it, or approve to overturn. Approving credits ${ORE_PER_HOUR} Ore and ${TRACK_XP_PER_HOUR} Track XP for each approved hour. Every verdict needs a note. You can only lower the credited hours.`
+                    : secondPassStage
+                      ? `The final verdict, after the first pass. Approving credits ${ORE_PER_HOUR} Ore and ${TRACK_XP_PER_HOUR} Track XP for each approved hour. Every verdict needs a note. You can only lower the credited hours.`
+                      : "Every verdict needs a note. Approving sends this to Second pass, where an owner or a final reviewer gives the verdict, so even with final-reviewer rights your first look is still a proposal. You can only lower the credited hours."}
+                </p>
+                {isReal && (
+                  <p className="hc-caption mt-2 text-sm">
+                    The ship&apos;s hours are the sum of its journal entries. Lower a single entry on the Journals tab, or lower the
+                    total here; an entry you leave alone counts in full.
+                  </p>
+                )}
+              </details>
+            </div>
             {!claimedByOther ? (
               <ReviewForm
               claimed={hasActiveClaim}

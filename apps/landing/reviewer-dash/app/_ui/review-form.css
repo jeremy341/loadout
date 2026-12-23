@@ -27,6 +27,24 @@
   gap: 8px;
 }
 
+/* The pass name and the "How this pass works" link share a row; the opened text takes the full width under them. */
+.rf-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 12px;
+  margin-bottom: 8px;
+}
+
+.rf-head .rv-howto {
+  margin-top: 0;
+}
+
+.rf-head .rv-howto[open] {
+  flex-basis: 100%;
+}
+
 .rf-form {
   display: flex;
   flex-direction: column;
@@ -111,9 +129,21 @@
   line-height: 1.5;
 }
 
-@media (min-width: 1024px) and (min-height: 640px) {
+@media (min-width: 1024px) and (min-height: 800px) {
   .rf-hints {
     display: flex;
+  }
+}
+
+/* A short screen (1280x720): the pinned bar takes less, so the note field above it shows without scrolling. */
+@media (min-width: 1024px) and (max-height: 799.98px) {
+  .rf-bar {
+    gap: 4px;
+    padding-top: 8px;
+  }
+
+  .rf-bar-status {
+    min-height: 0;
   }
 }
 

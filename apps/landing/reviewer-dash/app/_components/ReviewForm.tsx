@@ -211,6 +211,8 @@ function ReviewFieldInput({ field, onChange }: { field: ReviewField; onChange: (
   );
 }
 
+const NOTE_HINT_ID = "review-note-hint";
+
 function PersonHoursInput({ person, onCut }: { person: PersonHours; onCut: (cutHours: number) => void }) {
   const [value, setValue] = useState(String(person.hours));
   return (
@@ -1041,23 +1043,6 @@ export function ReviewForm({
         }}
         className="rf-form"
       >
-        {draftSource === "local" && (
-          <Callout tone="warning" icon="history">
-            Restored your unsaved notes from last time you had this open.
-          </Callout>
-        )}
-        {draftSource === "server" && (
-          <Callout tone="info" icon="history">
-            Started from {serverDraft?.by || "another reviewer"}&apos;s in-progress notes
-            {serverDraft?.at ? ` (${formatDateTime(serverDraft.at)})` : ""}. Edit anything before you
-            decide. Whatever you type here saves for anyone else who opens this project too.
-          </Callout>
-        )}
-        {draftSource === "firstPass" && (
-          <Callout tone="neutral" icon="history">
-            Started from the first reviewer&apos;s notes. Edit anything before you decide.
-          </Callout>
-        )}
         <input type="hidden" name="projectId" value={projectId} />
         <input type="hidden" name="repoOpened" defaultValue="0" ref={repoOpened} />
         <input type="hidden" name="demoOpened" defaultValue="0" ref={demoOpened} />
@@ -1078,13 +1063,11 @@ export function ReviewForm({
           </Callout>
         )}
         <div className="flex flex-col gap-4">
-          <p className="hc-eyebrow">Verdict</p>
-          <Field
-            label="Note to the builder"
-            hint={`Required. Be friendly and specific, and show their work is good. Built-in shortcuts: ${REVIEW_MACROS.map((m) => m.trigger).join(", ")}. Your custom shortcuts work here too.`}
-          >
+          {/* The note comes first and its guidance follows it, so the box is on screen when the page opens. */}
+          <Field label="Note to the builder">
             <AuditTextarea
               name="note"
+              aria-describedby={NOTE_HINT_ID}
               data-review-note
               required
               maxLength={MAX_REVIEW_NOTE_LENGTH}
@@ -1109,6 +1092,27 @@ export function ReviewForm({
               rows={4}
             />
           </Field>
+          <p id={NOTE_HINT_ID} className="hc-label-hint -mt-2">
+            Required. Be friendly and specific, and show their work is good. Built-in shortcuts:{" "}
+            {REVIEW_MACROS.map((m) => m.trigger).join(", ")}. Your custom shortcuts work here too.
+          </p>
+          {draftSource === "local" && (
+            <Callout tone="warning" icon="history">
+              Restored your unsaved notes from last time you had this open.
+            </Callout>
+          )}
+          {draftSource === "server" && (
+            <Callout tone="info" icon="history">
+              Started from {serverDraft?.by || "another reviewer"}&apos;s in-progress notes
+              {serverDraft?.at ? ` (${formatDateTime(serverDraft.at)})` : ""}. Edit anything before you
+              decide. Whatever you type here saves for anyone else who opens this project too.
+            </Callout>
+          )}
+          {draftSource === "firstPass" && (
+            <Callout tone="neutral" icon="history">
+              Started from the first reviewer&apos;s notes. Edit anything before you decide.
+            </Callout>
+          )}
           <div className="flex flex-col gap-2">
             <p className="hc-label">
               If you request changes, why?

@@ -464,6 +464,7 @@ import { queueWaitStartMs, type QueueWaitInput } from "./queueWait";
 import { isPrecheckRunning } from "./precheck";
 import { lockedForViewer, openableQueueIds, type AssignmentFields } from "./reviewAssignment";
 import { pickNextShip } from "./reviewNext";
+import { canReadReviewEvidence } from "./reviewAccess";
 import { DEFAULT_STAFF_SETTINGS, parseStaffSettings, type StaffSettings } from "./staffSettings";
 import { databaseConfigured, db as platformDb } from "@/lib/platform/db";
 import type { Prisma } from "@/lib/generated/prisma/client";
@@ -759,6 +760,13 @@ export async function collaboratorsByProject(projectIds: number[]): Promise<Map<
     map.set(c.project_id, [...(map.get(c.project_id) ?? []), c]);
   }
   return map;
+}
+
+// The projects whose own page this viewer can open, by the rule that page applies: an unshipped ship is off the desk, a
+// one-queue reviewer keeps to that queue, and a ship past its first pass needs the integrity tab.
+export async function openableProjectIds(viewer: Parameters<typeof canReadReviewEvidence>[0], ids: readonly number[]): Promise<Set<number>> {
+  const wanted = new Set(ids);
+  return new Set((await snapshot()).projects.filter((p) => wanted.has(p.id) && canReadReviewEvidence(viewer, p)).map((p) => p.id));
 }
 
 export async function getProject(id: number) {

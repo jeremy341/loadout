@@ -6,7 +6,8 @@ import { findQueueRows, paginate, queryValue, reviewHref, type Query } from "./q
 import { integrityRows } from "@/reviewer-dash/lib/integrity";
 import { requirePage, requireGuidelinesAck } from "@/reviewer-dash/lib/guard";
 import { canSeeBuilderPII } from "@/reviewer-dash/lib/reviewAccess";
-import { countPendingByKind, listShippedProjects, listReviewAudits } from "@/reviewer-dash/lib/db";
+import { countPendingByKind, listShippedProjects, listReviewAudits, openableProjectIds } from "@/reviewer-dash/lib/db";
+import { isReviewVerdict } from "@/reviewer-dash/lib/reviewStats";
 import { slackHandles, warmSlackHandles } from "@/reviewer-dash/lib/slack";
 import { ReviewTable } from "@/reviewer-dash/app/_components/ReviewTable";
 import {
@@ -62,11 +63,14 @@ export default async function ReviewListPage({
 
   // First-pass work only. Second passs are on the Second pass tab.
   // The per-queue split is for a reviewer who can open both queues; a one-queue reviewer is never shown the other queue's number.
-  const [myRecent, rowsAll, byKind] = await Promise.all([
-    listReviewAudits(5, viewer, { realNames: canSeeBuilderPII(access) }),
+  const [myHistory, rowsAll, byKind] = await Promise.all([
+    listReviewAudits(Infinity, viewer, { realNames: canSeeBuilderPII(access) }),
     listShippedProjects(viewer, kind, { includeClaimed: true }),
     access.reviewQueues === "both" ? countPendingByKind() : Promise.resolve(null),
   ]);
+  // Only reviews: an unship or an hour correction is in the history but is not something the viewer reviewed.
+  const myRecent = myHistory.filter((row) => isReviewVerdict(row.verdict)).slice(0, 5);
+  const openable = await openableProjectIds(access, myRecent.map((row) => row.project_id));
   const nowMs = Date.now();
   // Everyone can open every row except one reserved for another reviewer.
   // See lib/reviewAssignment.ts.
@@ -156,9 +160,13 @@ export default async function ReviewListPage({
               {myRecent.map((a) => (
                 <tr key={a.id}>
                   <td>
-                    <TextLink href={`/projects/${a.project_id}`} className="font-bold">
-                      {a.project_name}
-                    </TextLink>
+                    {openable.has(a.project_id) ? (
+                      <TextLink href={`/projects/${a.project_id}`} className="font-bold">
+                        {a.project_name}
+                      </TextLink>
+                    ) : (
+                      <span className="font-bold">{a.project_name}</span>
+                    )}
                   </td>
                   <td>
                     <Badge>{a.verdict.replaceAll("_", " ")}</Badge>

@@ -117,6 +117,16 @@ describe.skipIf(!process.env.DATABASE_URL)("review site real data", () => {
     expect(feedText(row.reviewer, row.verdict, "Ship")).toEndWith(" corrected the hours on Ship");
   });
 
+  test("only a project whose page would open is linked", async () => {
+    const parked = await ship();
+    const approved = await ship({ status: "approved" });
+    const unshipped = await ship({ status: "draft" });
+    const seqs = [parked.seq, approved.seq, unshipped.seq];
+    const open = async (canFraudReview: boolean) => [...(await desk.openableProjectIds({ reviewQueues: "both", canFraudReview }, seqs))].sort();
+    expect(await open(false)).toEqual([approved.seq]);
+    expect(await open(true)).toEqual([parked.seq, approved.seq].sort());
+  });
+
   test("a removed first pass is not counted, and unships are not reviews", async () => {
     const project = await ship();
     await audit(project.id, "review.verdict", { verdict: "first_pass_approved" }, new Date(Date.now() - 60_000), ids.other);

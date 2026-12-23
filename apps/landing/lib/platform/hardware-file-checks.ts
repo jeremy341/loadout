@@ -1,4 +1,4 @@
-const CAD_SOURCE = /\.(?:f3d|f3z|fcstd|sldprt|sldasm|blend|scad|ipt|iam|skp|3dm|catpart|prt)$/i;
+const CAD_SOURCE = /\.(?:f3d|f3z|fcstd|sldprt|sldasm|blend|scad|ipt|iam|skp|3dm|catpart|prt|kicad_pcb|kicad_sch)$/i;
 const STEP_EXPORT = /\.(?:step|stp)$/i;
 const CSV_FILE = /\.csv$/i;
 const ONSHAPE_URL = /https?:\/\/(?:[a-z0-9-]+\.)*onshape\.com(?:\/|(?=[\s)>]|$))/i;

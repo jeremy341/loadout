@@ -1196,6 +1196,7 @@ export default async function ReviewDetail({
                   repoUrl={p.repo_url ?? null}
                   usedAi={!!p.used_ai}
                   aiNotes={p.ai_notes ?? null}
+                  noAiDeclaration={isReal && !p.used_ai && !p.ai_use_categories?.includes("no-ai")}
                   canViewAiTime={canViewAiTime}
                 />
               )}

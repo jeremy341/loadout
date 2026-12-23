@@ -211,6 +211,7 @@ export function ReviewDetailTabs({
   repoUrl,
   usedAi,
   aiNotes,
+  noAiDeclaration,
   canViewAiTime,
 }: {
   projectId: number;
@@ -231,6 +232,8 @@ export function ReviewDetailTabs({
   repoUrl: string | null;
   usedAi: boolean;
   aiNotes: string | null;
+  /** The ship carries no AI answer at all. */
+  noAiDeclaration?: boolean;
   /** Owner or second-pass reviewer only - hidden from first-pass-only reviewers. */
   canViewAiTime: boolean;
 }) {
@@ -270,7 +273,8 @@ export function ReviewDetailTabs({
     {
       key: "commits",
       label: "Commits",
-      count: commitsState.hasMore ? `${commitsState.commits.length}+` : commitsState.commits.length,
+      // No number when the list could not be read: a 0 would read as "no commits".
+      count: commitsState.error ? undefined : commitsState.hasMore ? `${commitsState.commits.length}+` : commitsState.commits.length,
     },
     ...(repoUrl ? [{ key: "readme" as const, label: "README" }] : []),
     { key: "journals", label: "Journals", count: currentJournals.length },
@@ -558,9 +562,10 @@ export function ReviewDetailTabs({
       {canViewAiTime && (
         <div {...panelProps("ai_time")}>
           <AiTimePanel
-            commits={commitsState.commits}
+            result={commitsState}
             usedAi={usedAi}
             aiNotes={aiNotes}
+            noDeclaration={noAiDeclaration}
           />
         </div>
       )}

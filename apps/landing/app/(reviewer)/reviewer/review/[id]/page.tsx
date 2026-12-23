@@ -8,8 +8,6 @@ import { decryptPII } from "@/lib/platform/pii-crypto";
 import { builderDetailsView, builderNameFor, canSeeBuilderPII, viewerIsOnProject, withoutReviewerNotes } from "@/reviewer-dash/lib/reviewAccess";
 import {
   getProject,
-  listShippedQueueCached,
-  listSecondReviewProjects,
   REVIEW_LOCK_MS,
   firstPassAccess,
   turnedNineteenSinceShipping,
@@ -17,6 +15,7 @@ import {
   getFirstPassAuditNote,
   listProjectNotes,
   nextReviewId,
+  reviewQueueIds,
 } from "@/reviewer-dash/lib/db";
 import { mayShowHold, mayShowVerdictForm, sendBackRefusal, unshipRefusal } from "@/reviewer-dash/lib/reviewGates";
 import { nextReviewArgs, nextReviewHref } from "@/reviewer-dash/lib/reviewNext";
@@ -275,10 +274,9 @@ export default async function ReviewDetail({
   const bomPromise = p.kind === "hardware" && p.bom_url ? fetchBomRows(p.bom_url) : null;
   const claimHandlePromise = claimedByOther ? slackHandle(claimedByOther) : null;
   const stageNow = isFinalStage ? "second_review" : "shipped";
-  const nextPromise = nextReviewId(nextReviewArgs(access, viewer, p.id, stageNow)).then((next) => nextReviewHref(next, stageNow));
-  const queuePromise = isFinalStage
-    ? listSecondReviewProjects(viewer, undefined, { includeClaimed: true })
-    : listShippedQueueCached(viewer, undefined);
+  const nextArgs = nextReviewArgs(access, viewer, p.id, stageNow);
+  const nextPromise = nextReviewId(nextArgs).then((next) => nextReviewHref(next, stageNow));
+  const queuePromise = reviewQueueIds({ ...nextArgs, currentId: p.id });
 
   // approved_hours is a reviewer's per-entry deflation set from the Journals
   // tab (see setJournalHours in app/actions.ts). null means "use the builder's
@@ -1229,12 +1227,10 @@ export default async function ReviewDetail({
         <Suspense fallback={<QueueNav prevId={null} nextHref={null} index={-1} total={0} />}>
           <Await promise={Promise.all([queuePromise, nextPromise])}>
             {([queue, nextHref]) => {
-              // projects.id is a Postgres bigint; compare numerically so a
-              // bigint serialized as a string doesn't miss the match.
-              const idx = queue.findIndex((q) => Number(q.id) === projectId);
+              const idx = queue.indexOf(projectId);
               return (
                 <QueueNav
-                  prevId={idx > 0 ? queue[idx - 1].id : null}
+                  prevId={idx > 0 ? queue[idx - 1] : null}
                   nextHref={nextHref}
                   index={idx}
                   total={queue.length}

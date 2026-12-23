@@ -692,26 +692,37 @@ async function secondPassQueue(viewer: string, kind: Kind | undefined, isOwner: 
   return oldestWaitFirst(rows);
 }
 
-export async function nextReviewId(opts: {
+type StageQueueOpts = {
   viewer: string;
-  by: string;
   canSecondPass: boolean;
   isSuper: boolean;
   fullQueue?: boolean;
-  excludeId: number;
   prefer: "shipped" | "second_review";
   reviewQueues?: "software" | "hardware" | "both";
-  secondPass?: boolean;
-}): Promise<number | null> {
+};
+
+// The queue a review page walks, for Next and for Previous alike: the second-pass queue for a final reviewer on a second-pass ship,
+// the first-pass queue otherwise, kept to the viewer's kind. `openIds` are the rows they may open now.
+async function stageQueue(opts: StageQueueOpts): Promise<{ rows: ShippedProject[]; openIds: ReadonlySet<number> }> {
   const kind = opts.reviewQueues && opts.reviewQueues !== "both" ? opts.reviewQueues : undefined;
   if (opts.prefer === "second_review" && opts.canSecondPass) {
-    const second = await secondPassQueue(opts.viewer, kind, opts.isSuper);
-    return pickNextShip(second, opts.excludeId, new Set(second.map((p) => Number(p.id))));
+    const rows = await secondPassQueue(opts.viewer, kind, opts.isSuper);
+    return { rows, openIds: new Set(rows.map((p) => Number(p.id))) };
   }
-  const queue = await listShippedProjects(opts.viewer, kind, { includeClaimed: true });
-  const open = openableQueueIds(queue, opts.viewer, opts.isSuper || !!opts.fullQueue, Date.now());
+  const rows = await listShippedQueueCached(opts.viewer, kind);
+  return { rows, openIds: openableQueueIds(rows, opts.viewer, opts.isSuper || !!opts.fullQueue, Date.now()) };
+}
+
+export async function nextReviewId(opts: StageQueueOpts & { by: string; excludeId: number; secondPass?: boolean }): Promise<number | null> {
+  const { rows, openIds } = await stageQueue(opts);
   // The rule is in reviewNext.ts so the Next button on the review page follows exactly the same one.
-  return pickNextShip(queue, opts.excludeId, open);
+  return pickNextShip(rows, opts.excludeId, openIds);
+}
+
+/** The ships Previous walks and the page counts: the same queue as Next, less those the viewer may not open. */
+export async function reviewQueueIds(opts: StageQueueOpts & { currentId: number }): Promise<number[]> {
+  const { rows, openIds } = await stageQueue(opts);
+  return rows.map((p) => Number(p.id)).filter((id) => id === opts.currentId || openIds.has(id));
 }
 
 // ---- Verdict history ----

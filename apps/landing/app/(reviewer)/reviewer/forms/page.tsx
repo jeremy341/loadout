@@ -78,7 +78,7 @@ function SubmissionCard({
           <ActionButton name="decision" value="accepted" size="sm" variant="outline" icon="checkmark" pendingLabel="Accepting...">
             Accept
           </ActionButton>
-          <ActionButton name="decision" value="rejected" size="sm" variant="danger" pendingLabel="Rejecting...">
+          <ActionButton name="decision" value="rejected" size="sm" variant="danger" pendingLabel="Rejecting..." confirm="Reject this submission?">
             Reject
           </ActionButton>
         </div>

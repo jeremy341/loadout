@@ -20,7 +20,7 @@ export function WarnForm({ userId, compact = false }: { userId: string; compact?
     <form action={warnPlayer} className="flex items-center gap-2">
       <input type="hidden" name="userId" value={userId} />
       {!compact && <Input name="message" placeholder="Note to the builder (optional)" aria-label="Note to the builder" className="min-w-0 flex-1" />}
-      <ActionButton variant="outline" size="sm" icon="important" pendingLabel="Warning...">
+      <ActionButton variant="outline" size="sm" icon="important" pendingLabel="Warning..." confirm="Record a warning? It shows on the builder's page.">
         Warn
       </ActionButton>
     </form>
@@ -99,7 +99,7 @@ export function IdeaBanForm({ ideaId }: { ideaId: number | string }) {
       <input type="hidden" name="ideaId" value={ideaId} />
       <input type="hidden" name="returnTo" value="/ideas" />
       <Input name="reason" placeholder="Reason" maxLength={1000} className="w-40" required />
-      <ActionButton variant="danger" size="sm" pendingLabel="Removing...">
+      <ActionButton variant="danger" size="sm" pendingLabel="Removing..." confirm="Remove this idea from the board?">
         Remove
       </ActionButton>
     </form>

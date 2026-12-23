@@ -77,7 +77,7 @@ function SaleCard({ sale, now }: { sale: ShopSale | null; now: Date }) {
 function EndSaleForm({ ended }: { ended: boolean }) {
   return (
     <form action={endSale}>
-      <ActionButton variant="outline" size="sm" pendingLabel="Ending...">{ended ? "Clear" : "End sale now"}</ActionButton>
+      <ActionButton variant="outline" size="sm" pendingLabel="Ending..." confirm={ended ? undefined : "End the shop-wide sale now?"}>{ended ? "Clear" : "End sale now"}</ActionButton>
     </form>
   );
 }

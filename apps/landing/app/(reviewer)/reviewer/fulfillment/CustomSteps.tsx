@@ -65,7 +65,7 @@ export function CustomSteps({
     }
   } else if (stage === "shipped") {
     sentence = isLead ? "Shipped. Mark it delivered when it arrives." : "Shipped. An owner or a fulfilment lead marks it delivered.";
-    if (isLead) form = <DeskForm action={deliverCustomDeskOrder} submit="Mark delivered" pending="Saving…">{order}</DeskForm>;
+    if (isLead) form = <DeskForm action={deliverCustomDeskOrder} submit="Mark delivered" pending="Saving…" confirm="Mark this order delivered? Its shipping address is then deleted.">{order}</DeskForm>;
   } else {
     sentence = "Delivered. Nothing left to do.";
   }

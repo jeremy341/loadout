@@ -96,7 +96,7 @@ export function ReviewMacroEditor({
                   <Button type="button" size="sm" variant="outline" disabled={saving} onClick={() => startEdit(macro)}>
                     Edit
                   </Button>
-                  <Button type="button" size="sm" variant="danger" disabled={saving} onClick={() => remove(macro.trigger)}>
+                  <Button type="button" size="sm" variant="danger" disabled={saving} onClick={() => window.confirm(`Delete ${macro.trigger}?`) && remove(macro.trigger)}>
                     Delete
                   </Button>
                 </div>

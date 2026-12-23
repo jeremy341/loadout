@@ -309,7 +309,7 @@ export default async function ReviewerPage({
                   <input type="hidden" name="name" value={display} />
                   <input type="hidden" name="enable" value={hasSecondPass ? "0" : "1"} />
                   {hasSecondPass ? (
-                    <ActionButton variant="ghost" size="sm" pendingLabel="Removing...">
+                    <ActionButton variant="ghost" size="sm" pendingLabel="Removing..." confirm={`Remove ${display} as a final reviewer?`}>
                       Remove final reviewer
                     </ActionButton>
                   ) : (
@@ -332,7 +332,7 @@ export default async function ReviewerPage({
                     value={admin.permissions.includes(EDIT_SUBMISSION) ? "0" : "1"}
                   />
                   {admin.permissions.includes(EDIT_SUBMISSION) ? (
-                    <ActionButton variant="ghost" size="sm" pendingLabel="Removing...">
+                    <ActionButton variant="ghost" size="sm" pendingLabel="Removing..." confirm={`Stop ${display} editing submission details?`}>
                       Remove submission editing
                     </ActionButton>
                   ) : (
@@ -348,7 +348,7 @@ export default async function ReviewerPage({
                   <input type="hidden" name="slackId" value={slackId} />
                   <input type="hidden" name="enable" value={hasFullQueue ? "0" : "1"} />
                   {hasFullQueue ? (
-                    <ActionButton variant="ghost" size="sm" pendingLabel="Removing...">
+                    <ActionButton variant="ghost" size="sm" pendingLabel="Removing..." confirm={`Remove full queue access from ${display}?`}>
                       Remove full queue access
                     </ActionButton>
                   ) : (

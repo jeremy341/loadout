@@ -109,7 +109,7 @@ export default async function ShowNTellPage({
                   {r.is_open ? (
                     <form action={closeShowNTellRound}>
                       <input type="hidden" name="id" value={r.id} />
-                      <ActionButton variant="outline" size="sm" pendingLabel="Closing...">
+                      <ActionButton variant="outline" size="sm" pendingLabel="Closing..." confirm={`Close the round "${r.title}"?`}>
                         Close
                       </ActionButton>
                     </form>
@@ -247,7 +247,7 @@ export default async function ShowNTellPage({
                     <div className="flex justify-end">
                       <form action={removeShowNTellEntry}>
                         <input type="hidden" name="id" value={e.id} />
-                        <ActionButton variant="ghost" size="sm" icon="delete" pendingLabel="Removing...">
+                        <ActionButton variant="ghost" size="sm" icon="delete" pendingLabel="Removing..." confirm={`Remove "${e.project_name}" from this round?`}>
                           Remove
                         </ActionButton>
                       </form>

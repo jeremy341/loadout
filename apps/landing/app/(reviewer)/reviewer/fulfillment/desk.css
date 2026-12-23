@@ -6,8 +6,7 @@
 .fd-back { align-self: flex-start; font-size: 14px; }
 .fd-links { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 
-.fd-head { margin: 0; }
-.fd-head-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.fd-page > .hc-page-head { margin: 0; }
 
 /* ---- List tools: one search row, then the two filter rows as quiet, scrollable chips ---- */
 .fd-tools { display: flex; flex-direction: column; gap: 12px; }

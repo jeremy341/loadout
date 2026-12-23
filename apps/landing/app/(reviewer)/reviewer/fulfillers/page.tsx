@@ -2,8 +2,7 @@ import "@/reviewer-dash/app/_ui/stacked-table.css";
 import Link from "next/link";
 import { requirePage } from "@/reviewer-dash/lib/guard";
 import NotAvailableYet from "@/reviewer-dash/app/_ui/NotAvailableYet";
-import HubTabs from "@/reviewer-dash/app/_ui/HubTabs";
-import { EmptyState, formatDate } from "@/reviewer-dash/app/_ui/ui";
+import { EmptyState, formatDate, PageHeader } from "@/reviewer-dash/app/_ui/ui";
 import { databaseConfigured } from "@/lib/platform/db";
 import { rosterRows } from "@/lib/platform/fulfilment-desk-data";
 import "../fulfillment/desk.css";
@@ -19,8 +18,7 @@ export default async function FulfillersPage() {
   if (!databaseConfigured()) {
     return (
       <div className="fd-page">
-        <h1 className="hc-title">Fulfillers</h1>
-        <HubTabs />
+        <PageHeader title="Fulfillers" />
         <NotAvailableYet>The database is not connected here.</NotAvailableYet>
       </div>
     );
@@ -29,16 +27,15 @@ export default async function FulfillersPage() {
 
   return (
     <div className="fd-page">
-      <header className="fd-head hc-page-head">
-        <div className="hc-page-head-text">
-          <h1 className="hc-title">Fulfillers</h1>
-          <p className="hc-page-desc">
+      <PageHeader
+        title="Fulfillers"
+        description={
+          <>
             Who can claim and ship orders, what each holds and has shipped.{" "}
             <Link href="/admins" className="hc-link">Add or remove fulfillers on Team &amp; roles</Link>
-          </p>
-        </div>
-      </header>
-      <HubTabs />
+          </>
+        }
+      />
 
       {rows.length === 0 ? (
         <EmptyState title="No fulfillers yet." icon="person" />

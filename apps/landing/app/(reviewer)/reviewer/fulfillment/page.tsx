@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { requirePage } from "@/reviewer-dash/lib/guard";
-import HubTabs from "@/reviewer-dash/app/_ui/HubTabs";
 import NotAvailableYet from "@/reviewer-dash/app/_ui/NotAvailableYet";
-import { Badge, EmptyState, Icon, buttonClass, formatDate } from "@/reviewer-dash/app/_ui/ui";
+import { Badge, EmptyState, Icon, buttonClass, formatDate, PageHeader } from "@/reviewer-dash/app/_ui/ui";
 import { databaseConfigured } from "@/lib/platform/db";
 import {
   DESK_SORT_LABEL,
@@ -86,8 +85,7 @@ export default async function FulfilmentListPage({ searchParams }: { searchParam
   if (!databaseConfigured()) {
     return (
       <div className="fd-page">
-        <h1 className="hc-title">Fulfilment</h1>
-        <HubTabs />
+        <PageHeader title="Fulfilment" />
         <NotAvailableYet>The orders database is not connected here.</NotAvailableYet>
       </div>
     );
@@ -101,29 +99,26 @@ export default async function FulfilmentListPage({ searchParams }: { searchParam
 
   return (
     <div className="fd-page">
-      <header className="fd-head hc-page-head">
-        <div className="hc-page-head-text">
-          <h1 className="hc-title">{title}</h1>
-          <p className="hc-page-desc">
-            Claim an order, source it within budget, order it, ship it. Staging only: no real orders are sent from here yet.
-          </p>
-        </div>
-        <div className="fd-head-actions hc-page-actions">
-          <Link
-            href={deskHref(filters, { mine: !filters.mine })}
-            className={buttonClass(filters.mine ? "primary" : "outline", "sm")}
-            aria-current={filters.mine ? "true" : undefined}
-          >
-            <Icon glyph="list" size={16} />
-            My queue
-          </Link>
-          <Link href={deskHref(filters, { flagged: !filters.flagged })} className={buttonClass(filters.flagged ? "primary" : "outline", "sm")} aria-current={filters.flagged ? "true" : undefined}>
-            <Icon glyph="important" size={16} />
-            Over budget
-          </Link>
-        </div>
-      </header>
-      <HubTabs />
+      <PageHeader
+        title={title}
+        description="Claim an order, source it within budget, order it, ship it. Staging only: no real orders are sent from here yet."
+        actions={
+          <>
+            <Link
+              href={deskHref(filters, { mine: !filters.mine })}
+              className={buttonClass(filters.mine ? "primary" : "outline", "sm")}
+              aria-current={filters.mine ? "true" : undefined}
+            >
+              <Icon glyph="list" size={16} />
+              My queue
+            </Link>
+            <Link href={deskHref(filters, { flagged: !filters.flagged })} className={buttonClass(filters.flagged ? "primary" : "outline", "sm")} aria-current={filters.flagged ? "true" : undefined}>
+              <Icon glyph="important" size={16} />
+              Over budget
+            </Link>
+          </>
+        }
+      />
 
       <section className="fd-tools" aria-label="Find orders">
         <form action="/fulfillment" method="get" role="search" className="fd-search">

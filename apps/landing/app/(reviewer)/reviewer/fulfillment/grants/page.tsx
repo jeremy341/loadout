@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { requirePage } from "@/reviewer-dash/lib/guard";
-import HubTabs from "@/reviewer-dash/app/_ui/HubTabs";
 import NotAvailableYet from "@/reviewer-dash/app/_ui/NotAvailableYet";
-import { Badge, Checkbox, EmptyState, Field, Input, buttonClass, formatDate } from "@/reviewer-dash/app/_ui/ui";
+import { Badge, Checkbox, EmptyState, Field, Input, buttonClass, formatDate, PageHeader } from "@/reviewer-dash/app/_ui/ui";
 import { databaseConfigured } from "@/lib/platform/db";
 import { DELIVERY_NOTE_MAX } from "@/lib/platform/delivery-code";
 import { deskRefFor, formatUsd } from "@/lib/platform/fulfilment-desk";
@@ -39,21 +38,15 @@ function Buyer({ record }: { record: GrantRecord }) {
 export default async function GrantsPage() {
   const access = await requirePage("owner");
   const head = (
-    <header className="fd-head hc-page-head">
-      <div className="hc-page-head-text">
-        <h1 className="hc-title">Grants and digital items</h1>
-        <p className="hc-page-desc">
-          Orders where nothing is posted. Send a link or code from the order&apos;s page, or send several some other way and mark them here. No
-          money moves from this page.
-        </p>
-      </div>
-    </header>
+    <PageHeader
+      title="Grants and digital items"
+      description="Orders where nothing is posted. Send a link or code from the order's page, or send several some other way and mark them here. No money moves from this page."
+    />
   );
   if (!databaseConfigured()) {
     return (
       <div className="fd-page">
         {head}
-        <HubTabs />
         <NotAvailableYet>The orders database is not connected here.</NotAvailableYet>
       </div>
     );
@@ -65,7 +58,6 @@ export default async function GrantsPage() {
   return (
     <div className="fd-page">
       {head}
-      <HubTabs />
 
       <section className="fd-panel stk" aria-labelledby="grants-waiting">
         <h2 id="grants-waiting" className="hc-heading text-base">Waiting to be sent ({waiting.length})</h2>

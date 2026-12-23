@@ -1,9 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/reviewer-dash/lib/guard";
-import HubTabs from "@/reviewer-dash/app/_ui/HubTabs";
 import NotAvailableYet from "@/reviewer-dash/app/_ui/NotAvailableYet";
-import { Badge, EmptyState, Stat, StatGrid, formatDate } from "@/reviewer-dash/app/_ui/ui";
+import { Badge, EmptyState, Stat, StatGrid, formatDate, PageHeader } from "@/reviewer-dash/app/_ui/ui";
 import { databaseConfigured } from "@/lib/platform/db";
 import { fulfillerProfile, FULFILLER_HISTORY_MAX, type FulfillerOrder } from "@/lib/platform/fulfiller-profile";
 import "@/reviewer-dash/app/_ui/stacked-table.css";
@@ -57,8 +56,7 @@ export default async function FulfillerPage({ params }: { params: Promise<{ id: 
   if (!databaseConfigured()) {
     return (
       <div className="fd-page">
-        <h1 className="hc-title">Fulfiller</h1>
-        <HubTabs />
+        <PageHeader title="Fulfiller" />
         <NotAvailableYet>The database is not connected here.</NotAvailableYet>
       </div>
     );
@@ -70,18 +68,19 @@ export default async function FulfillerPage({ params }: { params: Promise<{ id: 
   return (
     <div className="fd-page">
       <Link href="/fulfillers" className="hc-link fd-back">All fulfillers</Link>
-      <header className="fd-head hc-page-head">
-        <div className="hc-page-head-text">
-          <h1 className="hc-title">
+      <PageHeader
+        title={
+          <>
             {profile.name} {roster ? null : <Badge outline>No longer a fulfiller</Badge>}
-          </h1>
-          <p className="hc-page-desc">
+          </>
+        }
+        description={
+          <>
             {profile.handle ? `@${profile.handle}. ` : ""}
             <Link href="/admins" className="hc-link">{roster ? "Remove the role on Team & roles" : "Roles are managed on Team & roles"}</Link>
-          </p>
-        </div>
-      </header>
-      <HubTabs />
+          </>
+        }
+      />
 
       <StatGrid label="Fulfiller totals">
         <Stat label="In queue" value={roster?.inQueue ?? profile.claims.length} />

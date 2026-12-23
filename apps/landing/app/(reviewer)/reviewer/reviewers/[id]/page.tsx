@@ -159,6 +159,8 @@ export default async function ReviewerPage({
         }
       />
 
+      <TeamDataNote />
+
       <Flash error={flashError} ok={flashOk} />
 
       <StatGrid>
@@ -177,7 +179,8 @@ export default async function ReviewerPage({
         />
       </StatGrid>
 
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+      {/* One column: the six history columns do not fit beside a side panel on a laptop. */}
+      <div className="flex flex-col gap-6">
         <Card padding="flush">
           <CardHeader
             title={audits.length === 100 ? "Review history (last 100)" : "Review history"}
@@ -240,7 +243,7 @@ export default async function ReviewerPage({
           </div>
         </Card>
 
-        <div className="flex flex-col gap-6">
+        <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-2">
           <Card>
             <CardHeader title="Profile" icon="person" />
             <DescriptionList
@@ -265,8 +268,6 @@ export default async function ReviewerPage({
               </div>
             </form>
           </Card>
-
-          <TeamDataNote />
 
           <Card>
             <CardHeader title="Queue access" icon="list" />

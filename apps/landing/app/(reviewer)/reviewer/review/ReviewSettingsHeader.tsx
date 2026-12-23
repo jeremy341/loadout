@@ -7,8 +7,8 @@ const tools = [
   ["macros", "Macros"],
   ["fields", "Review fields"],
   ["pay", "Pay and perks"],
-  ["age-exceptions", "Age exceptions"],
   ["erasure", "Erasure"],
+  ["age-exceptions", "Age exceptions"],
 ] as const;
 
 export function ReviewSettingsHeader({

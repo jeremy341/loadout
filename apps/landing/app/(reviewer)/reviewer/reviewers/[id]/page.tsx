@@ -84,6 +84,7 @@ const VERDICT_BADGE: Record<string, { label: string; tone: Tone }> = {
   sent_back: { label: "sent back", tone: "neutral" },
   unshipped: { label: "unshipped", tone: "neutral" },
   ban_lifted: { label: "ban lifted", tone: "neutral" },
+  hours_corrected: { label: "hours corrected", tone: "warning" },
 };
 
 const QUEUE_SCOPES = [

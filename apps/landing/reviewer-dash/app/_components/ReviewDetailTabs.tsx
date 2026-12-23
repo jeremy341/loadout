@@ -506,11 +506,14 @@ export function ReviewDetailTabs({
                       <Badge tone={meta.tone}>{meta.label}</Badge>
                       <span className="min-w-0 flex-1">
                         {staffName(v.reviewer)}
-                        <Muted>
-                          {v.approved_hours !== null && v.approved_hours !== v.claimed_hours
-                            ? ` · ${v.claimed_hours}h → ${v.approved_hours}h credited`
-                            : ` · ${v.claimed_hours}h credited`}
-                        </Muted>
+                        {/* An unship, a lifted ban or an hour correction carries no hours of its own. */}
+                        {v.claimed_hours !== null && (
+                          <Muted>
+                            {v.approved_hours !== null && v.approved_hours !== v.claimed_hours
+                              ? ` · ${v.claimed_hours}h → ${v.approved_hours}h credited`
+                              : ` · ${v.claimed_hours}h credited`}
+                          </Muted>
+                        )}
                       </span>
                       <Muted className="text-xs font-normal">{formatDateTime(v.created_at)}</Muted>
                     </summary>

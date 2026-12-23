@@ -246,14 +246,23 @@ export function journalRow(ship: Pick<DeskShip, "seq" | "status">, entry: DeskSh
 // ---- History and notes, from the audit rows ----
 
 // The rows that are history: verdicts and the moves that undo one. Claims and heartbeats are not read.
-export const HISTORY_ACTIONS = ["review.verdict", "review.ban", "review.sendback", "review.unship", "review.ban_lift"] as const;
+export const HISTORY_ACTIONS = ["review.verdict", "review.ban", "review.sendback", "review.unship", "review.ban_lift", "review.correction"] as const;
 const NOTE_ACTION = "review.note";
 // Rows whose verdict is the action itself (older unship rows carry none).
-const ACTION_VERDICT: Record<string, string> = { "review.unship": "unshipped", "review.ban_lift": "ban_lifted" };
-const VERDICTS = new Set(["first_pass_approved", "approved", "needs_changes", "first_pass_banned", "banned", "ban_overturned", "sent_back", "unshipped", "ban_lifted"]);
+const ACTION_VERDICT: Record<string, string> = { "review.unship": "unshipped", "review.ban_lift": "ban_lifted", "review.correction": "hours_corrected" };
+const VERDICTS = new Set(["first_pass_approved", "approved", "needs_changes", "first_pass_banned", "banned", "ban_overturned", "sent_back", "unshipped", "ban_lifted", "hours_corrected"]);
 const OFF_DESK = new Set(["draft"]);
 
 const verdictOfRow = (row: ShipAudit): string => ACTION_VERDICT[row.action] ?? String(row.after.verdict ?? "");
+
+// A correction's note says what changed: its hours are not in approved_hours, so no total counts them a second time.
+function correctionNote(row: ShipAudit): string {
+  const hours = (minutes: unknown): string => `${Math.round((Number(minutes) / 60) * 100) / 100}h`;
+  const { journalSeq, keptMinutesBefore, keptMinutesAfter, approvedMinutes } = row.after;
+  const entry = typeof journalSeq === "number" ? `Entry ${journalSeq}: ${hours(keptMinutesBefore)} to ${hours(keptMinutesAfter)}. ` : "";
+  const total = typeof approvedMinutes === "number" ? `Approved total is now ${hours(approvedMinutes)}. ` : "";
+  return `${entry}${total}${row.reason}`;
+}
 
 async function auditRowsFrom(rows: readonly ShipAudit[]): Promise<{ audits: ReviewAuditRow[]; notes: ProjectNoteRow[] }> {
   const projects = await listAuditProjects(rows.map((row) => row.projectId));
@@ -281,7 +290,7 @@ async function auditRowsFrom(rows: readonly ShipAudit[]): Promise<{ audits: Revi
       on_desk: !OFF_DESK.has(project.status),
       reviewer: labelOf(handle),
       verdict,
-      note: row.reason,
+      note: verdict === "hours_corrected" ? correctionNote(row) : row.reason,
       audit_note: String(after.auditNote ?? ""),
       claimed_hours: typeof after.claimedMinutes === "number" ? after.claimedMinutes / 60 : null,
       approved_hours: verdict === "approved" || verdict === "first_pass_approved" ? (approvedMinutes ?? 0) / 60 : null,

@@ -104,6 +104,19 @@ describe.skipIf(!process.env.DATABASE_URL)("review site real data", () => {
     expect(row?.on_desk).toBe(false);
   });
 
+  test("an hour correction is in the history, and is nobody's review", async () => {
+    const project = await ship({ status: "approved", approvedMinutes: 120 });
+    viewer = owner();
+    expect((await actions.correctApprovedHours(IDLE, form(project.seq, { hours: "1.5", reason: REASON }))).status).toBe("saved");
+    const [row] = await desk.listReviewAuditsForProject(project.seq);
+    expect(row).toMatchObject({ verdict: "hours_corrected", approved_hours: null });
+    expect(row.note).toContain("Approved total is now 1.5h.");
+    expect((await desk.listReviewAudits(Infinity)).some((item) => item.project_id === project.seq)).toBe(true);
+    expect((await desk.reviewerStatsBySlackId()).get(`${RUN}_owner`)).toBeUndefined();
+    const { feedText } = await import("@/reviewer-dash/lib/deskViews");
+    expect(feedText(row.reviewer, row.verdict, "Ship")).toEndWith(" corrected the hours on Ship");
+  });
+
   test("a removed first pass is not counted, and unships are not reviews", async () => {
     const project = await ship();
     await audit(project.id, "review.verdict", { verdict: "first_pass_approved" }, new Date(Date.now() - 60_000), ids.other);

@@ -70,6 +70,7 @@ const AUDIT_VERDICT: Record<string, { label: string; tone: Tone }> = {
   sent_back: { label: "Sent back to first pass", tone: "info" },
   unshipped: { label: "Unshipped", tone: "info" },
   ban_lifted: { label: "Ban lifted", tone: "info" },
+  hours_corrected: { label: "Hours corrected", tone: "warning" },
   approved: { label: "Approved", tone: "success" },
   needs_changes: { label: "Changes requested", tone: "danger" },
   banned: { label: "Banned", tone: "danger" },

@@ -563,11 +563,20 @@ export async function saveReviewPanelWidth(width: number): Promise<{ ok: boolean
 
 // ---- Journals and notes ----
 
-export async function setJournalHours(formData: FormData): Promise<void> {
+// What a save made on the ship's page answers. It never redirects back to that page: a redirect remounts it, which drops the open
+// tab and whatever was typed. The revalidation shows the saved value in place.
+export type InPlaceResult = { error?: string };
+
+const saved = (): InPlaceResult => {
+  revalidatePath("/", "layout");
+  return {};
+};
+
+export async function setJournalHours(formData: FormData): Promise<InPlaceResult> {
   const access = await requireReviewAction("reviewer");
   const journalId = Number(formData.get("journalId") ?? 0);
   const projectId = Number(formData.get("projectId") ?? 0);
-  if (!journalId || !projectId) return;
+  if (!journalId || !projectId) return { error: "That entry was not found." };
   if (isRealId(projectId)) {
     const fd = new FormData();
     fd.set("ship", String(projectId));
@@ -575,20 +584,21 @@ export async function setJournalHours(formData: FormData): Promise<void> {
     fd.set("hours", String(formData.get("hours") ?? ""));
     fd.set("reason", String(formData.get("deflationReason") ?? ""));
     await claimUnlessHeld(access, projectId);
-    await real(projectId, fd, decideJournal);
-    redirect(back(projectId));
+    const result = await decideJournal(IDLE, fd);
+    return result.status === "error" ? { error: result.message } : saved();
   }
-  await authorize(access, projectId);
+  const { message } = await authorizeRefusal(access, projectId);
+  if (message) return { error: message };
   const entry = JOURNALS.find((j) => j.id === journalId && j.project_id === projectId);
-  if (!entry) return;
+  if (!entry) return { error: "That entry was not found." };
   const hours = Number(formData.get("hours"));
-  if (!Number.isFinite(hours) || hours < 0) bounce(projectId, "Hours must be a number of 0 or more.");
+  if (!Number.isFinite(hours) || hours < 0) return { error: "Hours must be a number of 0 or more." };
   const kept = Math.min(Math.round(hours * 100) / 100, entry.hours);
   const reason = String(formData.get("deflationReason") ?? "").trim();
-  if (kept < entry.hours && !reason) bounce(projectId, "Explain why the hours were lowered.");
+  if (kept < entry.hours && !reason) return { error: "Explain why the hours were lowered." };
   const action = kept >= entry.hours ? "approve-all" : kept <= 0 ? "reject" : "partial";
   store.journalApprovals.set(journalId, { approved_hours: kept < entry.hours ? kept : null, deflation_reason: kept < entry.hours ? reason : null, review_action: action });
-  redirect(back(projectId));
+  return saved();
 }
 
 // "Re-run the evidence" on a real ship: the desk forgets its cached commits and README, and the platform reads Hackatime and runs the
@@ -616,26 +626,27 @@ export async function dismissShipFlag(formData: FormData): Promise<void> {
   fd.set("key", String(formData.get("key") ?? ""));
   fd.set("reason", String(formData.get("reason") ?? ""));
   await real(projectId, fd, dismissEvidenceFlag);
-  redirect(back(projectId));
+  revalidatePath("/", "layout");
 }
 
-export async function addProjectNote(formData: FormData): Promise<void> {
+export async function addProjectNote(formData: FormData): Promise<InPlaceResult> {
   const access = await requireReviewAction("reviewer");
   const projectId = Number(formData.get("projectId") ?? 0);
   const body = String(formData.get("body") ?? "").trim().slice(0, 2000);
-  if (!projectId || !body) return;
+  if (!projectId || !body) return { error: "Write the note first." };
   if (isRealId(projectId)) {
     const fd = new FormData();
     fd.set("ship", String(projectId));
     fd.set("body", body);
     const image = formData.get("image");
     if (image instanceof File && image.size > 0) fd.set("image", image);
-    await real(projectId, fd, addReviewNote);
-    redirect(back(projectId));
+    const result = await addReviewNote(IDLE, fd);
+    return result.status === "error" ? { error: result.message } : saved();
   }
-  await authorize(access, projectId);
+  const { message } = await authorizeRefusal(access, projectId);
+  if (message) return { error: message };
   store.notes.unshift({ id: nextSampleId(), project_id: projectId, author: nameOf(access), body, image_url: null, created_at: new Date().toISOString() });
-  redirect(back(projectId));
+  return saved();
 }
 
 export async function updateSecondPassChecklist(formData: FormData): Promise<void> {
@@ -651,11 +662,12 @@ export async function updateSecondPassChecklist(formData: FormData): Promise<voi
     fd.set("field", ["time", "hours", "evidence"][allowed.indexOf(field)]);
     fd.set("checked", String(formData.get("checked") ?? ""));
     await real(projectId, fd, setSecondPassCheck);
-    redirect(back(projectId));
+    revalidatePath("/", "layout");
+    return;
   }
   await authorize(access, projectId);
   patchProject(projectId, { [field]: formData.get("checked") === "true" } as Partial<ProjectRow>);
-  redirect(back(projectId));
+  revalidatePath("/", "layout");
 }
 
 // Takes back the pending first-pass reviewer pay on a real ship (desk-extras.ts checks the person and the stage).

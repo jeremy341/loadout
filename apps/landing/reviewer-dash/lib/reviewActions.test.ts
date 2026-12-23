@@ -2,6 +2,7 @@ import { afterAll, beforeEach, describe, expect, mock, test } from "bun:test";
 import * as realGuard from "./guard";
 import * as realHeaders from "next/headers";
 import * as realNavigation from "next/navigation";
+import * as realCache from "next/cache";
 import * as realReviewActions from "@/lib/platform/review-actions";
 import * as realReviewData from "@/lib/platform/review-data";
 import type { AdminAccess } from "./roles";
@@ -12,6 +13,7 @@ const real = {
   guard: { ...realGuard },
   navigation: { ...realNavigation },
   headers: { ...realHeaders },
+  cache: { ...realCache },
   reviewActions: { ...realReviewActions },
   reviewData: { ...realReviewData },
 };
@@ -44,6 +46,7 @@ mock.module("next/navigation", () => ({
     throw new Error(`REDIRECT ${url}`);
   },
 }));
+mock.module("next/cache", () => ({ ...realCache, revalidatePath: () => {} }));
 mock.module("next/headers", () => ({ cookies: async () => ({ get: () => undefined, set: () => {}, delete: () => {} }) }));
 mock.module("@/lib/platform/review-actions", () => ({ ...realReviewActions, unshipProject: unshipReal, claimShip: claimReal, decideJournal: decideReal }));
 // No database: the desk reads its real ships from review-data, so the tests give it none and run on the sample ships alone.
@@ -62,6 +65,7 @@ afterAll(() => {
   mock.module("./guard", () => real.guard);
   mock.module("next/navigation", () => real.navigation);
   mock.module("next/headers", () => real.headers);
+  mock.module("next/cache", () => real.cache);
   mock.module("@/lib/platform/review-actions", () => real.reviewActions);
   mock.module("@/lib/platform/review-data", () => real.reviewData);
   mock.restore();
@@ -258,13 +262,34 @@ describe("setJournalHours takes the claim the form would", () => {
   const decide = (id: number) => actions.setJournalHours(form({ projectId: String(id), journalId: "3", hours: "2", deflationReason: "x" }));
 
   test("a real ship's journal decision claims the ship first, then decides", async () => {
-    await expect(decide(REAL_SHIP)).rejects.toThrow(`REDIRECT /review/${REAL_SHIP}`);
+    // It answers in place: a redirect to the same page would drop the open tab.
+    expect(await decide(REAL_SHIP)).toEqual({});
     expect(calls).toEqual(["claim", "decide"]);
+    expect(redirects).toEqual([]);
   });
 
   test("a sample ship's journal hours need no claim", async () => {
-    await decide(FIRST_PASS_FREE).catch(() => undefined);
+    await decide(FIRST_PASS_FREE);
     expect(calls).toEqual([]);
+  });
+});
+
+describe("saving a journal decision or a note stays on the page", () => {
+  test("a refusal is answered in place, with no redirect", async () => {
+    access = viewer({ isReviewer: false });
+    const journal = await actions.setJournalHours(form({ projectId: String(FIRST_PASS_FREE), journalId: "3", hours: "2" }));
+    const note = await actions.addProjectNote(form({ projectId: String(FIRST_PASS_FREE), body: "The demo link loads." }));
+    expect(journal.error).toBeTruthy();
+    expect(note.error).toBeTruthy();
+    expect(redirects).toEqual([]);
+  });
+
+  test("a saved note answers with no error and no redirect", async () => {
+    const before = store.notes.length;
+    expect(await actions.addProjectNote(form({ projectId: String(FIRST_PASS_FREE), body: "The demo link loads." }))).toEqual({});
+    expect(store.notes.length).toBe(before + 1);
+    expect(redirects).toEqual([]);
+    store.notes.shift();
   });
 });
 

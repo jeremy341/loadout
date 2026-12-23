@@ -1,8 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
-import { addProjectNote } from "@/reviewer-dash/app/actions";
-import { ActionButton, Card, CardHeader, EmptyState, Field, Textarea, formatDateTime } from "@/reviewer-dash/app/_ui/ui";
+import { Card, CardHeader, EmptyState, formatDateTime } from "@/reviewer-dash/app/_ui/ui";
 import type { ProjectNoteRow } from "@/reviewer-dash/lib/db";
-import NoteImageInput from "./NoteImageInput";
+import NoteForm from "./NoteForm";
 import { staffName } from "@/reviewer-dash/lib/staffName";
 import { isRealReviewId as isRealId } from "@/reviewer-dash/lib/reviewerSamples";
 import { NOTE_IMAGE_MAX_BYTES, uploadsEnabled } from "@/lib/platform/uploads";
@@ -71,27 +70,8 @@ export function ProjectNotes({
             ))}
           </ol>
         )}
-        <form action={addProjectNote} className="mt-4 flex flex-col gap-3 border-t border-[var(--border)] pt-4">
-          <input type="hidden" name="projectId" value={projectId} />
-          <Textarea
-            name="body"
-            required
-            maxLength={2000}
-            rows={2}
-            placeholder="Leave a note for whoever looks at this project next..."
-          />
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            {/* A screenshot is kept for a real ship, when uploads are on. */}
-            {isRealId(projectId) && uploadsEnabled() ? (
-              <Field label="Screenshot" hint="Optional. PNG, JPEG or WebP, up to 3 MB.">
-                <NoteImageInput maxBytes={NOTE_IMAGE_MAX_BYTES} />
-              </Field>
-            ) : <span />}
-            <ActionButton size="sm" icon="send" pendingLabel="Adding...">
-              Add note
-            </ActionButton>
-          </div>
-        </form>
+        {/* A screenshot is kept for a real ship, when uploads are on. */}
+        <NoteForm projectId={projectId} imageMaxBytes={isRealId(projectId) && uploadsEnabled() ? NOTE_IMAGE_MAX_BYTES : null} />
       </Card>
     </div>
   );

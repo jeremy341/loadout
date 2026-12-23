@@ -80,8 +80,8 @@ function JournalHoursForm({
     setResult(null);
     startTransition(async () => {
       try {
-        await setJournalHours(fd);
-        setResult({ ok: true, text: "Saved." });
+        const answer = await setJournalHours(fd);
+        setResult(answer.error ? { ok: false, text: answer.error } : { ok: true, text: "Saved." });
       } catch (err) {
         setResult({ ok: false, text: actionErrorMessage(err, "save this entry's hours") });
       }
@@ -111,7 +111,9 @@ function JournalHoursForm({
         <Button type="submit" variant="outline" size="sm" disabled={pending}>
           {pending ? "Saving…" : "Set"}
         </Button>
-        {result?.ok && <span className="hc-save-status" data-tone="success">{result.text}</span>}
+        <span className="hc-save-status" data-tone="success" role="status">
+          {result?.ok ? result.text : ""}
+        </span>
       </label>
       {willDeflate && (
         <Textarea
@@ -125,9 +127,11 @@ function JournalHoursForm({
         />
       )}
       {result && !result.ok && (
-        <Callout tone="danger" icon="important">
-          {result.text}
-        </Callout>
+        <div role="alert">
+          <Callout tone="danger" icon="important">
+            {result.text}
+          </Callout>
+        </div>
       )}
     </form>
   );

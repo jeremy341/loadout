@@ -211,7 +211,7 @@ function ReviewFieldInput({ field, onChange }: { field: ReviewField; onChange: (
   );
 }
 
-function PersonHoursInput({ person, onCut }: { person: PersonHours; onCut: (personId: string, cutHours: number) => void }) {
+function PersonHoursInput({ person, onCut }: { person: PersonHours; onCut: (cutHours: number) => void }) {
   const [value, setValue] = useState(String(person.hours));
   return (
     <InlineNumber label={`${person.name}'s hours to credit`} hint={`At most ${person.hours}h, their journal time this ship`}>
@@ -226,7 +226,7 @@ function PersonHoursInput({ person, onCut }: { person: PersonHours; onCut: (pers
         onBlur={() => {
           const kept = Math.min(person.hours, Math.max(0, Math.round((Number(value) || 0) * 10) / 10));
           setValue(String(kept));
-          onCut(person.personId, round1(person.hours - kept));
+          onCut(round1(person.hours - kept));
         }}
         className="w-28"
       />
@@ -459,7 +459,10 @@ export function ReviewForm({
   // pre-journal total in the label.
   // Per-person cuts on a team ship, in hours, by person: any cut needs the deflation reason too.
   const [teamCuts, setTeamCuts] = useState<Record<string, number>>({});
-  const teamCut = round1(Object.values(teamCuts).reduce((sum, cut) => sum + cut, 0));
+  // Keyed by the person and their journal hours: a journal cut changes the hours without remounting the form, so the input starts
+  // again from the new figure and a cut typed against the old one no longer counts.
+  const cutKey = (person: PersonHours) => `${person.personId}:${person.hours}`;
+  const teamCut = round1(team.reduce((sum, person) => sum + (teamCuts[cutKey(person)] ?? 0), 0));
   const needsDeflationReason = deflated || journalDeflatedHours > 0 || teamCut > 0;
   const rawClaimedHours = round1(claimedHours + journalDeflatedHours);
 
@@ -1171,7 +1174,7 @@ export function ReviewForm({
             <div className="flex flex-col gap-2">
               <p className="hc-caption text-xs">Lower one person&apos;s hours here to cut only their entries. The ship total above still caps the whole team.</p>
               {team.map((person) => (
-                <PersonHoursInput key={person.personId} person={person} onCut={(personId, cut) => setTeamCuts((all) => ({ ...all, [personId]: cut }))} />
+                <PersonHoursInput key={cutKey(person)} person={person} onCut={(cut) => setTeamCuts((all) => ({ ...all, [cutKey(person)]: cut }))} />
               ))}
             </div>
           )}

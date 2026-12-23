@@ -27,7 +27,7 @@ import { fetchBomRows } from "@/reviewer-dash/lib/bom";
 import { fetchHackatimeReportsForProject, fetchLapsesForProject, type HackatimeContributor } from "@/reviewer-dash/lib/hackatime";
 import { yswsShipsForReview } from "@/reviewer-dash/lib/ysws";
 import { renderMarkdown } from "@/reviewer-dash/lib/markdown";
-import { computeClaimedHours, round1 } from "@/reviewer-dash/lib/hours";
+import { computeClaimedHours, hoursAndMinutes, round1 } from "@/reviewer-dash/lib/hours";
 import { isAllowedImageSrc, isSafeUrl } from "@/reviewer-dash/lib/safeUrl";
 import { githubRepoOwnerProfile } from "@/reviewer-dash/lib/githubRepoOwner";
 import { ReviewForm } from "@/reviewer-dash/app/_components/ReviewForm";
@@ -111,12 +111,6 @@ function ageFrom(bday: string | null | undefined): number | null {
   const m = now.getMonth() - b.getMonth();
   if (m < 0 || (m === 0 && now.getDate() < b.getDate())) a--;
   return a;
-}
-
-function fmtHM(hours: number): string {
-  const h = Math.floor(hours);
-  const m = Math.round((hours - h) * 60);
-  return m > 0 ? `${h}h ${m}m` : `${h}h`;
 }
 
 function ago(iso: string | null): string {
@@ -306,6 +300,9 @@ export default async function ReviewDetail({
     ownerUserId: p.user_id,
     journals,
   });
+  // Hours and minutes are shown from the unrounded sums: rounding to a tenth first turns 1h 15m into 1h 18m.
+  const exactSum = (rows: typeof journals) => rows.reduce((s, j) => s + (Number(j.approved_hours ?? j.hours) || 0), 0);
+  const shownHours = computeClaimedHours({ hackatimeSeconds: p.hackatime_seconds, kind: p.kind, ownerUserId: p.user_id, journals, exact: true });
   const htPct = hackatimeHours !== null && hours > 0 ? Math.round((hackatimeHours / hours) * 100) : 0;
   const payoutHours = hours;
   const ownerJournalHoursOnly = sumHours(ownerJournals, true);
@@ -319,8 +316,8 @@ export default async function ReviewDetail({
       id: c.id,
       userId: c.user_id,
       name: builderNameFor(access, c.users, { fallback: c.user_id }),
-      hackatimeHours: cHackatimeHours,
-      journalHours: cJournalHours,
+      hackatimeHours: cSeconds == null ? null : cSeconds / 3600,
+      journalHours: exactSum(journals.filter((j) => j.user_id === c.user_id)),
       claimedHours: cHackatimeHours !== null && cHackatimeHours > 0 ? cHackatimeHours : cJournalHours,
     };
   });
@@ -338,7 +335,7 @@ export default async function ReviewDetail({
   // reviewer sees the Slack handle or display name.
   const ownerNameFor = (handle: string | null) => builderNameFor(access, p.users, { handle, fallback: p.user_id });
   const contributorsFor = (ownerName: string) => [
-    { userId: p.user_id, name: ownerName, hackatimeHours: ownerHackatimeHours, journalHours: ownerJournalHoursOnly },
+    { userId: p.user_id, name: ownerName, hackatimeHours: ownerSeconds == null ? null : ownerSeconds / 3600, journalHours: exactSum(ownerJournals) },
     ...collaboratorHours,
   ];
 
@@ -471,7 +468,7 @@ export default async function ReviewDetail({
           {acceptedCollaborators.length > 0 && <> with {collaboratorHours.map((c) => c.name).join(", ")}</>}
         </span>
         <span>Submitted {ago(p.shipped_at)}</span>
-        <span>{fmtHM(hours)} logged</span>
+        <span>{hoursAndMinutes(shownHours)} logged</span>
         {hackatimeProjectNames.length > 0 && (
           <a href="#hackatime" className="hc-link">
             Hackatime: {hackatimeProjectNames.join(", ")}
@@ -503,7 +500,7 @@ export default async function ReviewDetail({
               items={contributors.map((c) => [
                 c.name,
                 <Mono key={c.userId}>
-                  {c.hackatimeHours === null ? "No Hackatime data" : `${fmtHM(c.hackatimeHours)} Hackatime`} · {fmtHM(c.journalHours)} journals
+                  {c.hackatimeHours === null ? "No Hackatime data" : `${hoursAndMinutes(c.hackatimeHours)} Hackatime`} · {hoursAndMinutes(c.journalHours)} journals
                 </Mono>,
               ])}
             />
@@ -873,21 +870,21 @@ export default async function ReviewDetail({
       <Card>
         <p className="hc-eyebrow">Logged hours</p>
         <p className="mt-1 mb-3">
-          <span className="hc-stat-value">{fmtHM(hours)}</span> <Muted className="text-sm">logged</Muted>
+          <span className="hc-stat-value">{hoursAndMinutes(shownHours)}</span> <Muted className="text-sm">logged</Muted>
         </p>
         <div className="flex h-2 gap-0.5 rounded-full bg-[var(--sunken)] shadow-[inset_0_0_0_1px_var(--border)]">
           {htPct > 0 && (
             <div
               className="h-full rounded-full"
               style={{ width: `${htPct}%`, ...HOURS_FILL.hackatime }}
-              title={hackatimeHours === null ? "" : `Hackatime: ${fmtHM(hackatimeHours)}`}
+              title={hackatimeHours === null ? "" : `Hackatime: ${hoursAndMinutes(hackatimeHours)}`}
             />
           )}
           {htPct < 100 && hours > 0 && (
             <div
               className="h-full rounded-full"
               style={{ width: `${100 - htPct}%`, ...HOURS_FILL.journals }}
-              title={`Journals: ${fmtHM(journalHours)}`}
+              title={`Journals: ${hoursAndMinutes(exactSum(journals))}`}
             />
           )}
         </div>
@@ -895,12 +892,12 @@ export default async function ReviewDetail({
           <a href="#hackatime" className="hc-link flex items-center gap-2" title="See Hackatime evidence">
             <span className="inline-block size-2.5 shrink-0 rounded-[3px]" style={HOURS_FILL.hackatime} aria-hidden="true" />
             Hackatime
-            <span className="ml-auto">{hackatimeHours === null ? "No Hackatime data" : <span className="hc-mono">{fmtHM(hackatimeHours)}</span>}</span>
+            <span className="ml-auto">{hackatimeHours === null ? "No Hackatime data" : <span className="hc-mono">{hoursAndMinutes(hackatimeHours)}</span>}</span>
           </a>
           <div className="flex items-center gap-2">
             <span className="inline-block size-2.5 shrink-0 rounded-[3px]" style={HOURS_FILL.journals} aria-hidden="true" />
             Journals
-            <span className="hc-mono ml-auto">{fmtHM(journalHours)}</span>
+            <span className="hc-mono ml-auto">{hoursAndMinutes(exactSum(journals))}</span>
           </div>
         </div>
       </Card>

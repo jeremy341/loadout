@@ -17,6 +17,7 @@ import DataNote from "@/reviewer-dash/app/_ui/DataNote";
 import { setJournalHours } from "@/reviewer-dash/app/actions";
 import { staffName } from "@/reviewer-dash/lib/staffName";
 import { parseAuditNote, type AuditHeader } from "@/reviewer-dash/lib/auditNote";
+import { hoursCut, round2 } from "@/reviewer-dash/lib/hours";
 import { isSafeUrl } from "@/reviewer-dash/lib/safeUrl";
 import { Badge, Button, Callout, Card, CountBadge, EmptyState, formatDate, formatDateTime, Input, Mono, Muted, Textarea, TextLink, type Tone } from "@/reviewer-dash/app/_ui/ui";
 import { actionErrorMessage } from "@/reviewer-dash/app/_ui/actionError";
@@ -64,7 +65,7 @@ function JournalHoursForm({
   approvedHours: number | null;
   deflationReason: string | null;
 }) {
-  const [value, setValue] = useState(String(approvedHours ?? claimed));
+  const [value, setValue] = useState(String(round2(Number(approvedHours ?? claimed))));
   // Seeded from the persisted reason so reopening shows what was written.
   const [reason, setReason] = useState(deflationReason ?? "");
   const [pending, startTransition] = useTransition();
@@ -98,7 +99,7 @@ function JournalHoursForm({
           type="number"
           min={0}
           max={claimed}
-          step="0.1"
+          step="0.01"
           value={value}
           onChange={(e) => {
             setValue(e.target.value);
@@ -144,9 +145,9 @@ function Section({ label, children }: { label: string; children: ReactNode }) {
 // One journal entry. readOnly is an entry approved on an earlier ship: its hours were credited already, so it shows what was credited
 // and offers no decision.
 function JournalEntry({ entry: j, projectId, contributor, readOnly = false }: { entry: JournalRow; projectId: number; contributor: string | null; readOnly?: boolean }) {
-  const claimed = Math.round((Number(j.hours) || 0) * 10) / 10;
-  const credited = j.approved_hours != null ? Math.round(Number(j.approved_hours) * 10) / 10 : claimed;
-  const deflated = !readOnly && j.approved_hours != null && Number(j.approved_hours) !== claimed;
+  const claimed = round2(Number(j.hours) || 0);
+  const credited = j.approved_hours != null ? round2(Number(j.approved_hours)) : claimed;
+  const deflated = !readOnly && hoursCut(Number(j.hours) || 0, j.approved_hours);
   return (
     <li className="flex flex-col gap-2 hc-list-row p-4">
       <div className="flex flex-wrap items-center gap-2">

@@ -117,6 +117,17 @@ describe.skipIf(!process.env.DATABASE_URL)("review site real data", () => {
     expect(feedText(row.reviewer, row.verdict, "Ship")).toEndWith(" corrected the hours on Ship");
   });
 
+  test("the Reviewed list is dated and ordered by the verdict, not the ship", async () => {
+    const early = await ship({ status: "approved", submittedAt: new Date(Date.now() - 60_000), firstShippedAt: new Date(Date.now() - 60_000) });
+    const late = await ship({ status: "approved", submittedAt: new Date(Date.now() - 900_000_000), firstShippedAt: new Date(Date.now() - 900_000_000) });
+    await audit(early.id, "review.verdict", { verdict: "approved" }, new Date(Date.now() - 172_800_000));
+    const verdictAt = new Date(Date.now() - 3_600_000);
+    await audit(late.id, "review.verdict", { verdict: "approved" }, verdictAt);
+    const rows = (await desk.listReviewedProjects()).filter((row) => row.id === early.seq || row.id === late.seq);
+    expect(rows.map((row) => row.id)).toEqual([late.seq, early.seq]);
+    expect(rows[0].reviewed_at).toBe(verdictAt.toISOString());
+  });
+
   test("only a project whose page would open is linked", async () => {
     const parked = await ship();
     const approved = await ship({ status: "approved" });

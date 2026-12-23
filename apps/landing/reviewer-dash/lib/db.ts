@@ -293,6 +293,8 @@ export interface ShippedProject extends Pick<ProjectRow, (typeof QUEUE_FIELDS)[n
   own?: boolean;
   /** Slack id of another reviewer actively holding this, if any. */
   claimedBy?: string;
+  /** The Reviewed tab only: when the verdict was given, null where no verdict row says. */
+  reviewed_at?: string | null;
 }
 
 export interface IdeaWithUser {
@@ -609,12 +611,17 @@ export async function listSecondReviewProjects(
   return opts?.includeClaimed ? annotateClaims(rows, viewer) : rows.filter((p) => !claimedByOther(p, viewer));
 }
 
+// Newest verdict first. A ship with no verdict row (some sample ships) comes last, by its ship date.
 export async function listReviewedProjects(): Promise<ShippedProject[]> {
-  const snap = await snapshot();
+  const [snap, audits] = await Promise.all([snapshot(), auditRows()]);
+  const decided = new Map<number, string>();
+  for (const a of audits) {
+    if ((a.verdict === "approved" || a.verdict === "needs_changes") && a.created_at > (decided.get(a.project_id) ?? "")) decided.set(a.project_id, a.created_at);
+  }
   return snap.projects
     .filter((p) => (p.status === "approved" || p.status === "needs_changes") && !p.archived_at)
-    .sort((a, b) => String(b.shipped_at).localeCompare(String(a.shipped_at)))
-    .map((p) => toShipped(p, snap));
+    .sort((a, b) => (decided.get(b.id) ?? "").localeCompare(decided.get(a.id) ?? "") || String(b.shipped_at).localeCompare(String(a.shipped_at)))
+    .map((p) => ({ ...toShipped(p, snap), reviewed_at: decided.get(p.id) ?? null }));
 }
 
 export async function listSecondPassProjects(viewer?: string, kind?: Kind, opts?: { includeClaimed?: boolean }): Promise<ShippedProject[]> {

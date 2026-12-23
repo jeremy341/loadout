@@ -30,6 +30,9 @@ function waited(iso: string | null): string {
   return `${Math.floor(d / 3_600_000)}h`;
 }
 
+const reviewedOn = (iso: string | null | undefined): string =>
+  iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : "-";
+
 // The queue's project list. Renders a bare table: callers put it inside a
 // <Card padding="flush"> (or a Details) with their own header.
 export function ReviewTable({
@@ -40,6 +43,7 @@ export function ReviewTable({
   selectName,
   locks,
   flaggedIds,
+  reviewed = false,
 }: {
   rows: ShippedProject[];
   handles: Map<string, string>;
@@ -53,6 +57,8 @@ export function ReviewTable({
    * aren't clickable (first-pass queue only, see openableQueueIds). */
   locks?: Record<number, QueueLock>;
   flaggedIds?: number[];
+  /** Ships that already have a verdict: show when it was given instead of a wait that would keep counting. */
+  reviewed?: boolean;
 }) {
   const router = useRouter();
   // claimedBy is a bare handle: show the reviewer name.
@@ -66,7 +72,7 @@ export function ReviewTable({
     "Maker",
     "Status",
     ...(showFirstPass ? ["First pass"] : []),
-    "Waiting",
+    reviewed ? "Reviewed" : "Waiting",
   ];
 
   return (
@@ -190,7 +196,7 @@ export function ReviewTable({
               </td>
             )}
             <td className="whitespace-nowrap" data-col="wait">
-              <div className="font-bold">{waited(queueWaitSince(p))}</div>
+              <div className="font-bold">{reviewed ? reviewedOn(p.reviewed_at) : waited(queueWaitSince(p))}</div>
               <Muted className="text-xs">{fmtHM(p.hours)} logged</Muted>
             </td>
           </tr>

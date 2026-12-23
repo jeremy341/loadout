@@ -10,8 +10,7 @@
 import { revalidatePath } from "next/cache";
 import { Prisma } from "../generated/prisma/client";
 import type { FormState } from "./actions";
-import { bookmarkVerdict } from "./discover-data";
-import { checkBookmarkLimit } from "./bookmarks";
+import { canBookmark, checkBookmarkLimit, MAX_BOOKMARKS } from "./bookmarks";
 import { db } from "./db";
 import { admissionRefusal } from "./eligibility-gate";
 import { requireSandboxViewer } from "./session";
@@ -25,26 +24,40 @@ export async function toggleBookmark(_prev: FormState, formData: FormData): Prom
   const raw = formData.get("projectId");
   const projectId = typeof raw === "string" ? raw : "";
   if (projectId === "") return NOT_FOUND;
-  const key = { personId_projectId: { personId: viewer.id, projectId } };
+  let outcome: "removed" | "saved" | "limit" | "not-visible";
+  try {
+    outcome = await db().$transaction(async (tx) => {
+      // Serialize this person's count-and-add check so concurrent saves cannot exceed MAX_BOOKMARKS.
+      await tx.$queryRaw`SELECT "id" FROM "Person" WHERE "id" = ${viewer.id} FOR UPDATE`;
+      const key = { personId_projectId: { personId: viewer.id, projectId } };
+      const existing = await tx.projectBookmark.findUnique({ where: key, select: { id: true } });
+      if (existing) {
+        await tx.projectBookmark.deleteMany({ where: { personId: viewer.id, projectId } });
+        return "removed" as const;
+      }
 
-  const existing = await db().projectBookmark.findUnique({ where: key, select: { id: true } });
-  let message: string;
-  if (existing) {
-    await db().projectBookmark.deleteMany({ where: { personId: viewer.id, projectId } });
-    message = "Removed from Saved.";
-  } else {
-    const verdict = await bookmarkVerdict(viewer.id, projectId);
-    if (!verdict || !verdict.ok) return NOT_FOUND;
-    const limit = checkBookmarkLimit(await db().projectBookmark.count({ where: { personId: viewer.id } }));
-    if (!limit.ok) return { status: "error", message: limit.reason };
-    try {
-      await db().projectBookmark.create({ data: { personId: viewer.id, projectId } });
-    } catch (e) {
-      // A second click racing the first: the row exists, which is the state the person asked for.
-      if (!(e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002")) throw e;
-    }
-    message = "Saved.";
+      const project = await tx.project.findUnique({
+        where: { id: projectId },
+        select: { ownerId: true, status: true, owner: { select: { bannedAt: true } } },
+      });
+      if (!project || !canBookmark({
+        viewer: { id: viewer.id },
+        project: { ownerId: project.ownerId, status: project.status, ownerBanned: project.owner.bannedAt !== null },
+      }).ok) return "not-visible" as const;
+
+      if (!checkBookmarkLimit(await tx.projectBookmark.count({ where: { personId: viewer.id } })).ok) return "limit" as const;
+      await tx.projectBookmark.create({ data: { personId: viewer.id, projectId } });
+      return "saved" as const;
+    });
+  } catch (e) {
+    // A concurrent save for the same project: the unique row holds the requested saved state.
+    if (!(e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002")) throw e;
+    outcome = "saved";
   }
+
+  if (outcome === "not-visible") return NOT_FOUND;
+  if (outcome === "limit") return { status: "error", message: `You can save up to ${MAX_BOOKMARKS} projects. Remove one first.` };
+  const message = outcome === "removed" ? "Removed from Saved." : "Saved.";
   revalidatePath("/dashboard/explore");
   revalidatePath(`/dashboard/explore/${projectId}`);
   revalidatePath("/dashboard/profile");

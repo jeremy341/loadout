@@ -689,9 +689,7 @@ describe("assignmentReminderDue (Pixl: a day into the window, once per re-ship)"
 
 describe("the human fraud triage is retired (plans step 2.3)", () => {
   it("no second-pass verdict waits on a triage any more", () => {
-    expect(canGiveSecondPassVerdict({ triage: null }).ok).toBe(true);
-    expect(canGiveSecondPassVerdict({ triage: "fraud" }).ok).toBe(true);
-    expect(canGiveSecondPassVerdict({ triage: "not-fraud" }).ok).toBe(true);
+    expect(canGiveSecondPassVerdict().ok).toBe(true);
   });
 });
 

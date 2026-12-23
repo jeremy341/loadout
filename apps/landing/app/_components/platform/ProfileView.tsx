@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Avatar } from "@/lib/platform/avatar";
 import { dayTotals } from "@/lib/platform/activity";
-import { listActivity } from "@/lib/platform/activity-data";
+import { activityModeForProfile, listActivity } from "@/lib/platform/activity-data";
 import { db } from "@/lib/platform/db";
 import { followCounts } from "@/lib/platform/follows-data";
 import { ledgerBalances } from "@/lib/platform/ledger-data";
@@ -31,7 +31,7 @@ export async function ProfileView({ person, own, tab }: Readonly<{ person: Perso
   const wantsProjects = tab === "overview" || tab === "projects";
   const [rows, activity, balance, counts, tools, progress] = await Promise.all([
     wantsProjects ? listProfileProjects(person.id, own ? "all" : "public") : Promise.resolve([]),
-    tab === "activity" ? listActivity(person.id, now, "all") : Promise.resolve(null),
+    tab === "activity" ? listActivity(person.id, now, activityModeForProfile(own)) : Promise.resolve(null),
     ledgerBalances(person.id),
     followCounts(person.id),
     tab === "toolbelt" ? listToolsUsedBy(person.id) : Promise.resolve([]),

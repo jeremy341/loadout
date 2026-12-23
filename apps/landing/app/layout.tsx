@@ -40,12 +40,10 @@ export const metadata: Metadata = {
   title: siteConfig.title,
   description: siteConfig.description,
   metadataBase: new URL(siteConfig.metadataOrigin),
-  alternates: siteConfig.origin ? { canonical: "/" } : undefined,
   robots: { index: siteConfig.allowIndexing, follow: siteConfig.allowIndexing },
   openGraph: {
     title: siteConfig.title,
     description: siteConfig.description,
-    url: siteConfig.origin,
     type: "website",
     locale: "en_US",
     siteName: "LOADOUT",

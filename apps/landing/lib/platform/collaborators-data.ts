@@ -42,6 +42,15 @@ export async function inviteCollaborator(ownerId: string, projectId: unknown, ra
   const result = await db().$transaction(async (tx) => {
     // Read under the pair's lock, so a block cannot commit between this check and the invite.
     const blocked = await lockPairAndCheckBlock(tx, ownerId, target.id);
+    // A person ban can commit after the initial lookup, so lock and reread the target before creating the invite.
+    const targets = await tx.$queryRaw<{ bannedAt: Date | null; handle: string | null }[]>`
+      SELECT "bannedAt", "handle" FROM "Person" WHERE "id" = ${target.id} FOR SHARE`;
+    const currentTarget = targets[0];
+    if (!currentTarget) return { ok: false as const, message: NOT_BUILDER_MESSAGE };
+    const erased = currentTarget.handle === null || Boolean(await tx.erasureRequest.findFirst({
+      where: { personId: target.id, status: "done" },
+      select: { id: true },
+    }));
     // Lock and read the project together, then keep the capacity check and insert under that lock.
     const projects = await tx.$queryRaw<{ ownerId: string; status: string; title: string; ownerHandle: string | null }[]>`
       SELECT p."ownerId", p."status", p."title", owner."handle" AS "ownerHandle"
@@ -62,7 +71,7 @@ export async function inviteCollaborator(ownerId: string, projectId: unknown, ra
     const verdict = canInvite({
       actorId: ownerId,
       project,
-      target: { id: target.id, banned: target.bannedAt !== null },
+      target: { id: target.id, banned: currentTarget.bannedAt !== null || erased },
       blocked,
       existingStatus: existing?.status ?? null,
       activeCount,

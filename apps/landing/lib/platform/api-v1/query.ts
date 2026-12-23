@@ -14,6 +14,8 @@
 //   pageOf(rows, limit, keyOf) -> { items, nextCursor }                 rows fetched with take = limit + 1
 export const DEFAULT_LIMIT = 25;
 export const MAX_LIMIT = 100;
+export const PROJECT_SEARCH_MAX = 80;
+export const BUILDER_SEARCH_MAX = 24;
 
 export type Parsed<T> = { ok: true; value: T } | { ok: false; message: string };
 
@@ -32,6 +34,12 @@ export function parseLimit(raw: string | null): Parsed<number> {
   if (value < 1 || value > MAX_LIMIT) {
     return { ok: false, message: `limit has to be a whole number from 1 to ${MAX_LIMIT}.` };
   }
+  return { ok: true, value };
+}
+
+export function parseSearchText(raw: string | null, max: number): Parsed<string> {
+  const value = raw ?? "";
+  if (Array.from(value).length > max) return { ok: false, message: `q has to be at most ${max} characters.` };
   return { ok: true, value };
 }
 

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { AccessibilityTab } from "./_components/Accessibility";
 import { NoiseGrain } from "./_components/NoiseGrain";
 import { DocsTab } from "./_components/home/DocsTab";
@@ -16,6 +17,19 @@ import { Mole } from "./_components/mole/Mole";
 import { ShiftStamp } from "./_components/home/ShiftStamp";
 import { ConsoleGreeting } from "./_components/home/ConsoleGreeting";
 import { getDocs } from "./docs/docs-source";
+import { siteConfig } from "./site-config";
+
+export const metadata: Metadata = {
+  alternates: siteConfig.origin ? { canonical: "/" } : undefined,
+  openGraph: {
+    title: siteConfig.title,
+    description: siteConfig.description,
+    url: siteConfig.origin ? `${siteConfig.origin}/` : undefined,
+    type: "website",
+    locale: "en_US",
+    siteName: "LOADOUT",
+  },
+};
 
 // The homepage (.ulpi/design/homepage-redesign.md): six sections on the dashboard's paper, nothing hidden until scrolled,
 // with the film grain, the page darkening as you scroll (Owner, 20 Dec 2026, back from the old homepage), and Orry the mole as the one moving thing. The shift stamp and the console greeting stay as hidden extras.

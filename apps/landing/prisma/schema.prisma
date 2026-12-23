@@ -531,6 +531,7 @@ model ShopOrder {
   // The number shown to people ("LO-1042"); the address uses it in lower case.
   number       String                  @unique
   personId     String
+  requestKey   String?
   person       Person                  @relation(fields: [personId], references: [id], onDelete: Restrict)
   // placed | packed | shipped | delivered | cancelled
   status       String                  @default("placed")
@@ -561,6 +562,7 @@ model ShopOrder {
 
   @@index([personId])
   @@index([status])
+  @@unique([personId, requestKey])
 }
 
 model ShopOrderLine {
@@ -781,6 +783,7 @@ model Block {
   createdAt DateTime @default(now())
 
   @@id([blockerId, blockedId])
+  @@index([blockedId])
 }
 
 model ErasureRequest {
@@ -794,6 +797,7 @@ model ErasureRequest {
   completedAt  DateTime?
 
   @@index([status, scheduledFor])
+  @@index([personId, status])
 }
 
 model AgeException {
@@ -949,6 +953,7 @@ model IdeaCollabApplication {
   createdAt DateTime @default(now())
 
   @@unique([ideaId, personId])
+  @@index([personId, status])
 }
 
 model ProjectCollaborator {
@@ -962,6 +967,7 @@ model ProjectCollaborator {
   createdAt   DateTime @default(now())
 
   @@id([projectId, personId])
+  @@index([personId, status, createdAt])
 }
 
 // Counted once the referred builder has an approved ship (qualifiedAt).
@@ -1311,6 +1317,8 @@ model Impersonation {
   reason    String
   startedAt DateTime  @default(now())
   endedAt   DateTime?
+
+  @@index([actorId, endedAt])
 }
 
 model ProgramOperation {

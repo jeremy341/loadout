@@ -4,7 +4,7 @@ import { blockBuilder, isBlockedEitherWay } from "./blocks-data";
 import { applyToIdea, createIdea, decideApplication, listIdeas, setIdeaStatus, voteIdea } from "./ideas-data";
 import { getIdea } from "./ideas-view-data";
 import { MAX_OPEN_IDEAS } from "./ideas";
-import { settledOrBlocked } from "./lock-waits.test-helper";
+import { settledOrBlocked, transactionBackendPid } from "./lock-waits.test-helper";
 
 const RUN = `ideas-${Date.now().toString(36)}`;
 const personIds: string[] = [];
@@ -46,12 +46,13 @@ describe.skipIf(!process.env.DATABASE_URL)("idea limits and status changes under
     let reopenFirst: Promise<unknown> | undefined;
     let reopenSecond: Promise<unknown> | undefined;
     await db().$transaction(async (tx) => {
+      const blockerPid = await transactionBackendPid(tx);
       // Holding the first idea's row stops its reopening after it has counted. The second then runs with that count unwritten.
       await tx.$queryRaw`SELECT "id" FROM "Idea" WHERE "id" = ${first.id} FOR UPDATE`;
       reopenFirst = setIdeaStatus(authorId, first.id, "open");
-      await settledOrBlocked(reopenFirst);
+      await settledOrBlocked(reopenFirst, 1, blockerPid);
       reopenSecond = setIdeaStatus(authorId, second.id, "open");
-      await settledOrBlocked(reopenSecond, 2);
+      await settledOrBlocked(reopenSecond, 2, blockerPid);
     });
     await Promise.all([reopenFirst, reopenSecond]);
     expect(await db().idea.count({ where: { authorId, status: "open" } })).toBe(MAX_OPEN_IDEAS);
@@ -62,9 +63,10 @@ describe.skipIf(!process.env.DATABASE_URL)("idea limits and status changes under
     const idea = await db().idea.create({ data: { authorId, title: "Taken soon", body: "An idea body of some length here.", status: "open" }, select: { id: true } });
     let pending: Promise<unknown> | undefined;
     await db().$transaction(async (tx) => {
+      const blockerPid = await transactionBackendPid(tx);
       await tx.idea.update({ where: { id: idea.id }, data: { status: "taken" } });
       pending = setIdeaStatus(authorId, idea.id, "closed");
-      await settledOrBlocked(pending);
+      await settledOrBlocked(pending, 1, blockerPid);
     });
     const result = (await pending) as { ok: boolean };
     expect(result.ok).toBe(false);
@@ -85,9 +87,10 @@ describe.skipIf(!process.env.DATABASE_URL)("idea limits and status changes under
     });
     let pending: Promise<unknown> | undefined;
     await db().$transaction(async (tx) => {
+      const blockerPid = await transactionBackendPid(tx);
       await tx.ideaCollabApplication.update({ where: { id: application.id }, data: { status: "declined" } });
       pending = decideApplication(authorId, application.id, "accept");
-      await settledOrBlocked(pending);
+      await settledOrBlocked(pending, 1, blockerPid);
     });
     const result = (await pending) as { ok: boolean };
     expect(result.ok).toBe(false);
@@ -130,10 +133,11 @@ describe.skipIf(!process.env.DATABASE_URL)("idea limits and status changes under
     });
     let pending: Promise<unknown> | undefined;
     await db().$transaction(async (tx) => {
+      const blockerPid = await transactionBackendPid(tx);
       // An accept that has not committed yet: the decline's conditional update waits for it, then finds nothing pending.
       await tx.ideaCollabApplication.update({ where: { id: application.id }, data: { status: "accepted" } });
       pending = decideApplication(authorId, application.id, "decline");
-      await settledOrBlocked(pending);
+      await settledOrBlocked(pending, 1, blockerPid);
     });
     const result = (await pending) as { ok: boolean };
     expect(result.ok).toBe(false);
@@ -152,13 +156,14 @@ describe.skipIf(!process.env.DATABASE_URL)("idea limits and status changes under
     let applied: Promise<unknown> | undefined;
     let blocking: Promise<unknown> | undefined;
     await db().$transaction(async (tx) => {
+      const blockerPid = await transactionBackendPid(tx);
       // The application is still open when the author blocks the applicant: it holds the applicant's row and waits on the idea.
       await tx.$queryRaw`SELECT "id" FROM "Idea" WHERE "id" = ${idea.id} FOR UPDATE`;
       applied = applyToIdea(applicant.id, idea.id, "I can help with this one, and I have time next week.");
-      await settledOrBlocked(applied);
+      await settledOrBlocked(applied, 1, blockerPid);
       blocking = blockBuilder(authorId, handle);
       // A block that must wait for the application ends the wait with the application decided; one that does not wait has committed.
-      await settledOrBlocked(blocking, 2);
+      await settledOrBlocked(blocking, 2, blockerPid);
     });
     await Promise.all([applied, blocking]);
     expect(await db().ideaCollabApplication.count({ where: { ideaId: idea.id, personId: applicant.id, status: "pending" } })).toBe(0);
@@ -176,9 +181,10 @@ describe.skipIf(!process.env.DATABASE_URL)("idea limits and status changes under
     });
     let pending: Promise<unknown> | undefined;
     await db().$transaction(async (tx) => {
+      const blockerPid = await transactionBackendPid(tx);
       await tx.idea.update({ where: { id: idea.id }, data: { status: "closed" } });
       pending = decideApplication(authorId, application.id, "accept");
-      await settledOrBlocked(pending);
+      await settledOrBlocked(pending, 1, blockerPid);
     });
     expect(((await pending) as { ok: boolean }).ok).toBe(false);
     expect((await db().idea.findUnique({ where: { id: idea.id }, select: { status: true } }))?.status).toBe("closed");
@@ -200,11 +206,12 @@ describe.skipIf(!process.env.DATABASE_URL)("idea limits and status changes under
     }
     const accepts: Promise<{ ok: boolean }>[] = [];
     await db().$transaction(async (tx) => {
+      const blockerPid = await transactionBackendPid(tx);
       await tx.$queryRaw`SELECT "id" FROM "Idea" WHERE "id" = ${idea.id} FOR UPDATE`;
       for (const [index, id] of applications.entries()) {
         accepts.push(decideApplication(authorId, id, "accept"));
         accepts[index].catch(() => {});
-        await settledOrBlocked(accepts[index], index + 1);
+        await settledOrBlocked(accepts[index], index + 1, blockerPid);
       }
     });
     const results = await Promise.all(accepts);
@@ -223,9 +230,10 @@ describe.skipIf(!process.env.DATABASE_URL)("idea limits and status changes under
     const idea = await db().idea.create({ data: { authorId, title: "Taken first", body: "An idea body of some length here.", status: "open" }, select: { id: true } });
     let pending: Promise<unknown> | undefined;
     await db().$transaction(async (tx) => {
+      const blockerPid = await transactionBackendPid(tx);
       await tx.idea.update({ where: { id: idea.id }, data: { status: "taken" } });
       pending = applyToIdea(applicant.id, idea.id, "I can help with this one, and I have time next week.");
-      await settledOrBlocked(pending);
+      await settledOrBlocked(pending, 1, blockerPid);
     });
     const result = (await pending) as { ok: boolean };
     expect(result.ok).toBe(false);

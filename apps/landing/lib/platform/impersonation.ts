@@ -119,49 +119,53 @@ export async function startImpersonation(input: {
   if (!reason.ok) return { ok: false, message: reason.message };
   const now = input.now ?? new Date();
   const owners = ownerEmails();
-
-  const [actor, subject] = await Promise.all([
-    db().person.findUnique({ where: { id: input.actorId }, include: { roles: true } }),
-    db().person.findUnique({ where: { id: input.subjectId }, include: { roles: true } }),
-  ]);
-  if (!actor || actor.bannedAt) return { ok: false, message: "You can't do that." };
-  const actorPerson: StaffPerson = { id: actor.id, email: actor.email, roles: actor.roles.map((grant) => grant.role) };
-  if (!mayImpersonate(actorPerson, owners)) return { ok: false, message: "Impersonating needs an owner or admin." };
-  if (!subject) return { ok: false, message: "That builder has no account to act as." };
-  const erasure = await db().erasureRequest.findFirst({
-    where: { personId: subject.id, status: { in: ["requested", "done"] } },
-    select: { id: true },
-  });
-  const refusal = subjectRefusal(
-    actorPerson,
-    {
-      id: subject.id,
-      email: subject.email,
-      roles: subject.roles.map((grant) => grant.role),
-      bannedAt: subject.bannedAt,
-      erasureRequested: !!erasure,
-    },
-    owners,
-  );
-  if (refusal) {
-    // The refusal is a staff action worth recording: the audit row carries the specific reason, the caller gets only the generic
-    // message. Written outside the transaction because nothing else changes on a refusal.
-    await recordAudit(db(), {
-      actorId: actor.id,
-      action: "impersonation.refused",
-      targetType: "Person",
-      targetId: subject.id,
-      reason: refusal.reason,
-      before: { code: refusal.code },
-    });
-    return { ok: false, message: refusal.message };
-  }
-
   const token = newToken();
   const tokenHash = hashToken(token);
   const expiresAt = impersonationExpiry(now);
 
-  const created = await db().$transaction(async (tx) => {
+  const outcome = await db().$transaction(async (tx) => {
+    // Serialize starts for one staff member and coordinate with erasure's Person-row lock. A stable order avoids deadlocks when
+    // the same two accounts appear in overlapping start requests.
+    for (const personId of [...new Set([input.actorId, input.subjectId])].sort()) {
+      await tx.$queryRaw`SELECT "id" FROM "Person" WHERE "id" = ${personId} FOR UPDATE`;
+    }
+    const [actor, subject] = await Promise.all([
+      tx.person.findUnique({ where: { id: input.actorId }, include: { roles: true } }),
+      tx.person.findUnique({ where: { id: input.subjectId }, include: { roles: true } }),
+    ]);
+    if (!actor || actor.bannedAt) return { ok: false as const, message: "You can't do that." };
+    const actorPerson: StaffPerson = { id: actor.id, email: actor.email, roles: actor.roles.map((grant) => grant.role) };
+    if (!mayImpersonate(actorPerson, owners)) return { ok: false as const, message: "Impersonating needs an owner or admin." };
+    if (!subject) return { ok: false as const, message: "That builder has no account to act as." };
+
+    const erasure = await tx.erasureRequest.findFirst({
+      where: { personId: subject.id, status: { in: ["requested", "done"] } },
+      select: { id: true },
+    });
+    const refusal = subjectRefusal(
+      actorPerson,
+      {
+        id: subject.id,
+        email: subject.email,
+        roles: subject.roles.map((grant) => grant.role),
+        bannedAt: subject.bannedAt,
+        erasureRequested: !!erasure,
+      },
+      owners,
+    );
+    if (refusal) {
+      // The audit row carries the specific reason; the caller sees only the generic refusal.
+      await recordAudit(tx, {
+        actorId: actor.id,
+        action: "impersonation.refused",
+        targetType: "Person",
+        targetId: subject.id,
+        reason: refusal.reason,
+        before: { code: refusal.code },
+      });
+      return { ok: false as const, message: refusal.message };
+    }
+
     const open = await tx.impersonation.findMany({ where: { actorId: actor.id, endedAt: null } });
     for (const row of open) await closeRow(tx, row, "Replaced by a new impersonation.", now);
     const row = await tx.impersonation.create({
@@ -175,9 +179,10 @@ export async function startImpersonation(input: {
       reason: reason.reason,
       after: { impersonationId: row.id, subjectId: subject.id, expiresAt: expiresAt.toISOString() },
     });
-    return row;
+    return { ok: true as const, impersonationId: row.id };
   });
-  return { ok: true, token, expiresAt, impersonationId: created.id };
+  if (!outcome.ok) return outcome;
+  return { ok: true, token, expiresAt, impersonationId: outcome.impersonationId };
 }
 
 // Ends the impersonation the cookie token belongs to. Anyone holding the token may end it (it is httpOnly, held only by the

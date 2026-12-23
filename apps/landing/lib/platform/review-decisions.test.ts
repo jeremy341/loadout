@@ -115,12 +115,8 @@ describe("mayClaim", () => {
 });
 
 describe("secondPassVerdictAllowed (no triage gate)", () => {
-  it("never blocks a verdict on a triage value", () => {
-    for (const triage of [null, "not-fraud", "fraud"]) {
-      for (const kind of ["approve", "needs_changes", "banned"] as const) {
-        expect(secondPassVerdictAllowed(triage, kind).ok).toBe(true);
-      }
-    }
+  it("does not gate a verdict", () => {
+    expect(secondPassVerdictAllowed().ok).toBe(true);
   });
 });
 

@@ -4,7 +4,7 @@ import { db } from "./db";
 import { blockBuilder, isBlockedEitherWay } from "./blocks-data";
 import { inviteCollaborator } from "./collaborators-data";
 import { followBuilder } from "./follows-data";
-import { settledOrBlocked } from "./lock-waits.test-helper";
+import { settledOrBlocked, transactionBackendPid } from "./lock-waits.test-helper";
 
 const RUN = `blockrace${Date.now().toString(36)}`;
 const personIds: string[] = [];
@@ -35,12 +35,13 @@ describe.skipIf(!process.env.DATABASE_URL)("a block against a write between the 
     let invited: Promise<unknown> | undefined;
     let blocking: Promise<unknown> | undefined;
     await db().$transaction(async (tx) => {
+      const blockerPid = await transactionBackendPid(tx);
       // The invite has checked for a block and waits on the project row when the block arrives.
       await tx.$queryRaw`SELECT "id" FROM "Project" WHERE "id" = ${projectId} FOR UPDATE`;
       invited = inviteCollaborator(owner.id, projectId, invitee.handle);
-      await settledOrBlocked(invited);
+      await settledOrBlocked(invited, 1, blockerPid);
       blocking = blockBuilder(invitee.id, owner.handle);
-      await settledOrBlocked(blocking, 2);
+      await settledOrBlocked(blocking, 2, blockerPid);
     });
     await Promise.all([invited, blocking]);
     expect(await db().projectCollaborator.count({ where: { projectId, personId: invitee.id, status: "invited" } })).toBe(0);
@@ -54,12 +55,13 @@ describe.skipIf(!process.env.DATABASE_URL)("a block against a write between the 
     let blocking: Promise<unknown> | undefined;
     await db()
       .$transaction(async (tx) => {
+        const blockerPid = await transactionBackendPid(tx);
         // An uncommitted copy of the same follow holds the real one at its insert. Rolling back lets it through.
         await tx.follow.create({ data: { followerId: viewer.id, followeeId: target.id } });
         followed = followBuilder(viewer.id, target.handle);
-        await settledOrBlocked(followed);
+        await settledOrBlocked(followed, 1, blockerPid);
         blocking = blockBuilder(target.id, viewer.handle);
-        await settledOrBlocked(blocking, 2);
+        await settledOrBlocked(blocking, 2, blockerPid);
         throw new Rollback();
       })
       .catch((error: unknown) => {

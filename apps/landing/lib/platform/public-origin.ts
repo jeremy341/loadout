@@ -3,18 +3,24 @@
 // request.url therefore sends people to localhost. This helper prefers the configured origin and falls back to the request
 // only when nothing is configured (local development).
 
-function originOf(value: string | undefined): string | null {
+function originOf(value: string | undefined, production: boolean): string | null {
   const trimmed = (value ?? "").trim();
   if (!trimmed) return null;
   try {
-    return new URL(trimmed).origin;
+    const url = new URL(trimmed);
+    if (url.username || url.password || (production ? url.protocol !== "https:" : !["http:", "https:"].includes(url.protocol))) return null;
+    return url.origin;
   } catch {
     return null;
   }
 }
 
 export function publicOrigin(request: Request, env: NodeJS.ProcessEnv = process.env): string {
-  return originOf(env.NEXT_PUBLIC_LOADOUT_SITE_URL) ?? originOf(env.HCA_REDIRECT_URI) ?? new URL(request.url).origin;
+  const production = env.NODE_ENV === "production";
+  const configured = originOf(env.NEXT_PUBLIC_LOADOUT_SITE_URL, production) ?? originOf(env.HCA_REDIRECT_URI, production);
+  if (configured) return configured;
+  if (production) throw new Error("A public HTTPS origin is required in production");
+  return new URL(request.url).origin;
 }
 
 export function publicUrl(request: Request, path: string, env: NodeJS.ProcessEnv = process.env): URL {

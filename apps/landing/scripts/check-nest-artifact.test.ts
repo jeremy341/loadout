@@ -5,6 +5,8 @@ import { tmpdir } from "node:os";
 import { inspectNestArtifact } from "./check-nest-artifact";
 
 const roots: string[] = [];
+// The first native-module resolution touches a cold Windows temp tree and can exceed Bun's default five seconds.
+const testTimeout = process.platform === "win32" ? 30_000 : 5_000;
 
 function makeRoot(): string {
   const root = mkdtempSync(join(tmpdir(), "loadout-nest-artifact-"));
@@ -52,7 +54,7 @@ afterEach(() => {
 describe("Nest artifact inventory", () => {
   test("accepts a complete Linux release artifact", () => {
     expect(inspectNestArtifact(completeArtifact(), "linux", "x64")).toEqual({ ok: true, missing: [] });
-  });
+  }, testTimeout);
 
   test("rejects missing Docs, migrations, static assets, and native modules", () => {
     const root = completeArtifact();
@@ -70,5 +72,5 @@ describe("Nest artifact inventory", () => {
     expect(result.missing).toContain("apps/landing/.next/static/*");
     expect(result.missing).toContain("@next/swc-linux-x64-gnu");
     expect(result.missing).toContain("sharp native modules");
-  });
+  }, testTimeout);
 });

@@ -66,7 +66,7 @@ export async function advanceIfScored(client: Store, projectId: string, now: Dat
 export const advanceIfCleared = advanceIfScored;
 
 const isFraudStatusRow = (status: string): status is "cleared" | "flagged" => status === "cleared" || status === "flagged";
-const advancesOn = (status: string): boolean => isFraudStatusRow(status) && scoreMoveFor(status) === "advance";
+const advancesOn = (status: string): boolean => isFraudStatusRow(status) && scoreMoveFor() === "advance";
 
 type RobertDetail = { externalId?: string; robertProjectId?: string; attempts?: number };
 const detailOf = (value: unknown): RobertDetail => (value && typeof value === "object" && !Array.isArray(value) ? (value as RobertDetail) : {});

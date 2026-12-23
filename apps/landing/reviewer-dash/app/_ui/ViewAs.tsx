@@ -15,7 +15,7 @@ export default function ViewAs({ options, current }: { options: readonly ViewAsO
         aria-label="View the reviewer site as a test account (development only)"
         onChange={(event) => {
           document.cookie = `loadout_preview_role=${encodeURIComponent(event.target.value)}; path=/; SameSite=Lax`;
-          window.location.assign("/");
+          window.location.assign(new URL("/", window.location.origin).href);
         }}
       >
         {options.map((option) => (

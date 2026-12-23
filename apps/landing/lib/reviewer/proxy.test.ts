@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { NextRequest } from "next/server";
 import { config, proxy } from "../../proxy";
 import { PROXY_MATCHER } from "./host";
@@ -8,6 +8,26 @@ function run(url: string, host: string) {
   const rewrite = response.headers.get("x-middleware-rewrite");
   return { rewrite: rewrite ? new URL(rewrite) : null, response };
 }
+
+const originalEnv = {
+  NODE_ENV: process.env.NODE_ENV,
+  LOADOUT_REVIEW_HOST: process.env.LOADOUT_REVIEW_HOST,
+  LOADOUT_PLATFORM_PASSWORD: process.env.LOADOUT_PLATFORM_PASSWORD,
+};
+
+beforeAll(() => {
+  // Proxy expectations describe the local test contract, independent of a developer's ignored env file.
+  Reflect.set(process.env, "NODE_ENV", "test");
+  delete process.env.LOADOUT_REVIEW_HOST;
+  delete process.env.LOADOUT_PLATFORM_PASSWORD;
+});
+
+afterAll(() => {
+  for (const [key, value] of Object.entries(originalEnv)) {
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+  }
+});
 
 describe("proxy", () => {
   test("the matcher in proxy.ts is the tested pattern", () => {
@@ -99,5 +119,7 @@ describe("proxy", () => {
     const redirected = run("http://review.localhost:3011/stats", "review.localhost:3011").response;
     expect(redirected.status).toBe(308);
     expect(redirected.headers.get("x-robots-tag")).toBe("noindex, nofollow");
+    expect(redirected.headers.get("cache-control")).toBe("private, no-store");
+    expect(redirected.headers.get("vary")).toContain("Cookie");
   });
 });

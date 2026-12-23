@@ -82,7 +82,7 @@ export function proxy(request: NextRequest) {
     if (moved) {
       const redirect = NextResponse.redirect(movedUrl(request.nextUrl.clone(), moved), 308);
       redirect.headers.set("X-Robots-Tag", "noindex, nofollow");
-      return redirect;
+      return markPrivate(redirect);
     }
     const target = request.nextUrl.clone();
     target.pathname = reviewerRoute(pathname);

@@ -6,6 +6,7 @@ import { checkReason, recordAudit } from "./audit";
 import { db } from "./db";
 import { admissionRefusal, eligibilityRefusal } from "./eligibility-gate";
 import { forgetFlag, isKnownFlag, KNOWN_FLAGS, writeFlag } from "./flags";
+import { lockProjectJournal } from "./journal-lock";
 import { removeImage, removeNoteImages } from "./media-store";
 import { checkProjectInput, deleteConfirmed, deleteRefusal, SOFTWARE_TRACKS, trackForEdit } from "./projects";
 import { checkProjectRecordInput } from "./project-record";
@@ -137,13 +138,18 @@ export async function deleteProject(_prev: FormState, formData: FormData): Promi
     return { status: "error", field: "confirm", message: "Type the project name exactly to confirm." };
   }
 
-  // The uploaded files go with the project. Their paths are read first, because the rows cascade away with the project.
-  const files = await db().journalMedia.findMany({ where: { projectId: project.id }, select: { path: true } });
-  // The status is part of the delete, so a project that was submitted a moment ago is not removed.
-  const removed = await db().project.deleteMany({ where: { id: project.id, ownerId: viewer.id, status: { in: [...OPEN_STATUSES] }, approvedMinutes: 0 } });
-  if (removed.count === 0) return { status: "error", message: "This project can't be deleted right now." };
-  for (const file of files) await removeImage(file.path).catch(() => {});
-  await removeNoteImages(project.id).catch(() => {});
+  // The uploaded files go with the project. Uploads take the journal lock before creating a media row, so reading the paths and
+  // deleting under it means an upload is either cleaned up here or sees the project is gone and removes its own file.
+  const result = await db().$transaction(async (tx) => {
+    await lockProjectJournal(tx, project.id);
+    const files = await tx.journalMedia.findMany({ where: { projectId: project.id }, select: { path: true } });
+    // The status is part of the delete, so a project that was submitted a moment ago is not removed.
+    const removed = await tx.project.deleteMany({ where: { id: project.id, ownerId: viewer.id, status: { in: [...OPEN_STATUSES] }, approvedMinutes: 0 } });
+    return { removed: removed.count > 0, files };
+  });
+  if (!result.removed) return { status: "error", message: "This project can't be deleted right now." };
+  for (const file of result.files) await removeImage(file.path).catch(() => console.warn("project.media_cleanup_failed"));
+  await removeNoteImages(project.id).catch(() => console.warn("project.media_cleanup_failed"));
   revalidatePath("/dashboard");
   revalidatePath("/dashboard/projects");
   redirect("/dashboard/projects");

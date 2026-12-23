@@ -1,7 +1,7 @@
 "use server";
 
 // Server actions for the Shop item page. Each re-checks the signed-in viewer and the shop-ordering flag on the server.
-//   placeOrderAction   form fields: itemId, quantity (1 to 10), requisition ("1" to use a Field Requisition).
+//   placeOrderAction   form fields: itemId, requestKey (UUID), quantity (1 to 10), requisition ("1" to use a Field Requisition).
 //                      The action sends intent only; checkout re-reads current approved hours and requisitions in its transaction.
 //                      Prices come from the catalog, never from the form. The shipping address comes from the session (HCA), never the form. On success it redirects to the new order. A refusal
 //                      comes back as an error message.
@@ -26,12 +26,16 @@ import { listSaved, saveItem, unsaveItem } from "@/lib/platform/wishlist-data";
 
 const CLOSED: FormState = { status: "error", message: "Ordering opens later." };
 const text = (value: FormDataEntryValue | null) => (typeof value === "string" ? value.trim() : "");
+const REQUEST_KEY = /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i;
 
 export async function placeOrderAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const viewer = await requireWritableViewer();
   const notAdmitted = await admissionRefusal(viewer);
   if (notAdmitted) return { status: "error", message: notAdmitted };
   if (!(await shopOrderingOn())) return CLOSED;
+
+  const requestKey = text(formData.get("requestKey"));
+  if (!REQUEST_KEY.test(requestKey)) return { status: "error", message: "This order form is missing a valid request key. Refresh and try again." };
 
   const item = (await buyerCatalogue(viewer.id)).find(text(formData.get("itemId")));
   if (!item || item.offShelf) return { status: "error", message: "That item is not in the shop." };
@@ -52,7 +56,7 @@ export async function placeOrderAction(_prev: FormState, formData: FormData): Pr
   // which every fulfiller sees; the full address is stored sealed for the claiming fulfiller.
   const shipTo = await sessionShipTo(viewer.id);
   const region = openShipTo(shipTo)?.country ?? null;
-  const result = await placeOrder({ personId: viewer.id, lines: [{ itemId: item.id, quantity }], useRequisition, shipTo, region, note: text(formData.get("note")) });
+  const result = await placeOrder({ personId: viewer.id, requestKey, lines: [{ itemId: item.id, quantity }], useRequisition, shipTo, region, note: text(formData.get("note")) });
   if (!result.ok) return { status: "error", message: result.refusal.message };
 
   revalidatePath("/dashboard/orders");

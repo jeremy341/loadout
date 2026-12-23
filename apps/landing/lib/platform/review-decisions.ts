@@ -9,7 +9,7 @@
 //   authorizeShip(actor, ship, opts?)        Pixl authorizeProjectAction: reviewer, queue scope, self and collaborator and pending invite
 //   mayClaim(actor, ship, now)               a claim: queue and role per stage, assignment lock, other reviewer's live claim, hold
 //   mayGiveVerdict(actor, ship, verdict, now) first pass, second pass and proposed ban gates, with what the verdict does
-//   secondPassVerdictAllowed(triage, kind)   no gate: Robert's score is the evidence, the human triage is gone
+//   secondPassVerdictAllowed()               no gate: Robert's score is the evidence, the human triage is gone
 //   mayHold(actor, ship) / mayRelease(actor, ship)
 //   mayDecideJournal(actor, ship, now)       per-journal decisions need the live claim at either pass
 //   mayAddNote(actor, ship)                  a review note: a ship that has been submitted, not a draft or a banned project
@@ -121,9 +121,8 @@ function holdsClaim(actor: ReviewActor, ship: ShipFacts, now: Date): boolean {
   return claim.state === "active" && claim.holder === actor.id;
 }
 
-// Kept as a function so callers and tests do not need to change, but the human triage is gone: a verdict is never blocked by a
-// triage value. Robert's score is recorded as evidence on the ship and read by the final reviewer.
-export function secondPassVerdictAllowed(_triage: string | null | undefined, _kind: "approve" | "needs_changes" | "banned"): Checked<true> {
+// The human triage gate is gone: a verdict is never blocked by triage. Robert's score is recorded as evidence on the ship and read by the final reviewer.
+export function secondPassVerdictAllowed(): Checked<true> {
   return yes(true);
 }
 
@@ -169,7 +168,7 @@ export function mayGiveVerdict(actor: ReviewActor, ship: ShipFacts, kind: Verdic
     return yes({ stage, final: false, proposal: false, reroute: true });
   }
 
-  const gate = secondPassVerdictAllowed(ship.triage, kind);
+  const gate = secondPassVerdictAllowed();
   if (!gate.ok) return gate;
   if (kind === "banned") {
     const confirmed = canConfirmBan({ confirmerIsOwner: actor.isOwner });

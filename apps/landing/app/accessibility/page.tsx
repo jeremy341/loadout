@@ -9,6 +9,14 @@ import { LOADOUT_HELP_URL, siteConfig } from "../site-config";
 export const metadata: Metadata = {
   title: "Accessibility | LOADOUT",
   description: "LOADOUT display preferences, accessibility support and review status.",
+  alternates: siteConfig.origin ? { canonical: "/accessibility" } : undefined,
+  openGraph: {
+    title: "Accessibility | LOADOUT",
+    description: "LOADOUT display preferences, accessibility support and review status.",
+    url: siteConfig.origin ? `${siteConfig.origin}/accessibility` : undefined,
+    type: "website",
+    siteName: "LOADOUT",
+  },
 };
 
 export default function AccessibilityPage() {

@@ -1,5 +1,5 @@
-// Server-only account erasure. Each request is finalized in one database transaction per person; physical media removal is
-// idempotent and happens before database deletes so a failed path leaves the request open for the next job run.
+// Server-only account erasure. Each request is finalized in one database transaction per person; media paths are snapshotted under
+// the journal lock and physical files are removed after the database commit.
 import { randomUUID } from "node:crypto";
 import { Prisma, type PrismaClient } from "../generated/prisma/client";
 import { recordAudit } from "./audit";
@@ -7,6 +7,7 @@ import { deleteBotDataForSlackIdInTransaction } from "./bot/erasure-data";
 import { ORDER_ALERT_KIND } from "./bot/order-alerts";
 import { db } from "./db";
 import { revokeStoredHackatimeGrant, type StoredHackatimeTokens } from "./hackatime/oauth-data";
+import { lockProjectJournal } from "./journal-lock";
 import { removeImage, removeNoteImages } from "./media-store";
 import { erasureGraceDays, isErasureEligible } from "./privacy";
 import { HOUR_CREDIT_KINDS, releasePendingFor } from "./project-credit-data";
@@ -51,15 +52,25 @@ export async function listDueErasureRequests(
   return rows.filter((row) => isErasureEligible(row, now, graceDays));
 }
 
-async function removePersonMedia(tx: Tx, personId: string, removeMedia: typeof removeImage): Promise<number> {
+async function personMediaProjectIds(tx: Tx, personId: string): Promise<string[]> {
+  const [projects, entries] = await Promise.all([
+    tx.project.findMany({ where: { ownerId: personId }, select: { id: true } }),
+    tx.journalEntry.findMany({ where: { authorId: personId }, select: { projectId: true } }),
+  ]);
+  return [...new Set([...projects.map((row) => row.id), ...entries.map((row) => row.projectId)])].sort();
+}
+
+// What to remove from disk once the rows are gone: journal files by path, and reviewer note screenshots by project.
+type PersonMedia = { paths: string[]; ownedProjectIds: string[] };
+const NO_MEDIA: PersonMedia = { paths: [], ownedProjectIds: [] };
+
+async function personMedia(tx: Tx, personId: string): Promise<PersonMedia> {
   const rows = await tx.journalMedia.findMany({
     where: { OR: [{ project: { ownerId: personId } }, { entry: { authorId: personId } }] },
     select: { path: true },
   });
-  for (const row of rows) await removeMedia(row.path);
   const owned = await tx.project.findMany({ where: { ownerId: personId }, select: { id: true } });
-  for (const project of owned) await removeNoteImages(project.id);
-  return rows.length;
+  return { paths: rows.map((row) => row.path), ownedProjectIds: owned.map((project) => project.id) };
 }
 
 // The person's hour credit on ships someone else owns (team credit). Their journal entries are deleted with the account, so their
@@ -350,26 +361,37 @@ export async function completeErasureRequest(
   const graceDays = input.graceDays ?? erasureGraceDays();
   // The Hackatime tokens are read inside the transaction that deletes them, and revoked upstream only after it commits: no
   // provider call holds the row locks, and a request that is not completed revokes nothing.
-  const outcome = await client.$transaction(async (tx): Promise<{ done: boolean; hackatime: StoredHackatimeTokens | null }> => {
+  const outcome = await client.$transaction(async (tx): Promise<{ done: boolean; hackatime: StoredHackatimeTokens | null; media: PersonMedia }> => {
     let hackatime: StoredHackatimeTokens | null = null;
     const request = await tx.erasureRequest.findUnique({
       where: { id: input.requestId },
       select: { id: true, personId: true, status: true, requestedAt: true, scheduledFor: true },
     });
-    if (!request || !isErasureEligible(request, input.now, graceDays)) return { done: false, hackatime };
+    if (!request || !isErasureEligible(request, input.now, graceDays)) return { done: false, hackatime, media: NO_MEDIA };
+
+    // Match upload order: take every affected project's journal lock in a stable order before row locks, media paths, or cascades.
+    const lockedProjectIds = await personMediaProjectIds(tx, request.personId);
+    for (const projectId of lockedProjectIds) await lockProjectJournal(tx, projectId);
     await tx.$queryRaw`SELECT "id" FROM "Person" WHERE "id" = ${request.personId} FOR UPDATE`;
     await tx.$queryRaw`SELECT "id" FROM "ErasureRequest" WHERE "id" = ${request.id} FOR UPDATE`;
     const lockedRequest = await tx.erasureRequest.findUnique({
       where: { id: request.id },
       select: { id: true, personId: true, status: true, requestedAt: true, scheduledFor: true },
     });
-    if (!lockedRequest || !isErasureEligible(lockedRequest, input.now, graceDays)) return { done: false, hackatime };
+    if (!lockedRequest || !isErasureEligible(lockedRequest, input.now, graceDays)) return { done: false, hackatime, media: NO_MEDIA };
 
     const person = await tx.person.findUnique({ where: { id: request.personId }, select: { id: true, slackId: true } });
+    let media = NO_MEDIA;
     if (person) {
+      // A project or journal entry may have committed while the initial lock set was being assembled. The person row lock now
+      // prevents more from appearing; retry the request if that changed the set so we never acquire media locks out of order.
+      const currentProjectIds = await personMediaProjectIds(tx, person.id);
+      if (currentProjectIds.some((projectId) => !lockedProjectIds.includes(projectId))) {
+        return { done: false, hackatime, media: NO_MEDIA };
+      }
+      media = await personMedia(tx, person.id);
       const references = await loadErasureReferences(tx, person.id, person.slackId);
       await tx.rateLimitHit.deleteMany({ where: { OR: rateLimitKeys(person.id, references.apiKeyIds, person.slackId) } });
-      await removePersonMedia(tx, person.id, removeMedia);
       if (person.slackId) await deleteBotDataForSlackIdInTransaction(tx, person.slackId);
       if (references.customOrderIds.length > 0) {
         await tx.botOutbox.deleteMany({
@@ -399,8 +421,22 @@ export async function completeErasureRequest(
       await deletePersonalRows(tx, person.id);
     }
     await completeRequest(tx, request.personId, input.now);
-    return { done: true, hackatime };
+    return { done: true, hackatime, media };
   });
+  // Database rows and the request are committed before touching storage. Failures are best-effort and logged without a path.
+  if (outcome.done) {
+    const removals = [
+      ...outcome.media.paths.map((path) => () => removeMedia(path)),
+      ...outcome.media.ownedProjectIds.map((projectId) => () => removeNoteImages(projectId)),
+    ];
+    for (const remove of removals) {
+      try {
+        await remove();
+      } catch {
+        console.warn("person.erasure_media_cleanup_failed");
+      }
+    }
+  }
   // Best effort: the only stored copy of the tokens is already gone, so a failed revoke leaves a grant nobody holds.
   if (outcome.done && outcome.hackatime) await revokeHackatime(outcome.hackatime).catch(() => undefined);
   return outcome.done;

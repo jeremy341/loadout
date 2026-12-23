@@ -24,12 +24,15 @@ function matches(row: Row, where: Row = {}): boolean {
   return true;
 }
 
-function fakeClient(initial: State) {
+function fakeClient(initial: State, events: string[] = []) {
   let state = structuredClone(initial);
   let transactions = 0;
   const tx = new Proxy({
     $queryRaw: async () => [],
-    $executeRaw: async () => 1,
+    $executeRaw: async (_sql: TemplateStringsArray, ...values: unknown[]) => {
+      if (typeof values[0] === "string" && values[0].startsWith("journal-media:")) events.push(`lock:${values[0]}`);
+      return 1;
+    },
   }, {
     get(target, key: string) {
       if (key in target) return target[key as keyof typeof target];
@@ -38,7 +41,10 @@ function fakeClient(initial: State) {
           return async (args: { where?: Row; data?: Row } = {}) => {
             const rows = state[key] ?? (state[key] = []);
             if (method === "findUnique") return rows.find((row) => matches(row, args.where)) ?? null;
-            if (method === "findMany") return key === "journalMedia" ? [...rows] : rows.filter((row) => matches(row, args.where));
+            if (method === "findMany") {
+              if (key === "journalMedia") events.push("media-path-snapshot");
+              return key === "journalMedia" ? [...rows] : rows.filter((row) => matches(row, args.where));
+            }
             if (method === "create") {
               const row = { ...args.data };
               rows.push(row);
@@ -72,8 +78,12 @@ function fakeClient(initial: State) {
       transactions += 1;
       const before = structuredClone(state);
       try {
-        return await run(tx);
+        events.push("transaction-start");
+        const result = await run(tx);
+        events.push("transaction-commit");
+        return result;
       } catch (error) {
+        events.push("transaction-rollback");
         state = before;
         throw error;
       }
@@ -161,6 +171,20 @@ const initialState = (): State => ({
 const { completeErasureRequest } = await import("./privacy-erasure");
 
 describe("completeErasureRequest", () => {
+  test("locks affected projects before snapshotting media and removes files after commit", async () => {
+    const events: string[] = [];
+    const fake = fakeClient(initialState(), events);
+
+    await completeErasureRequest({ requestId: "request-1", now: NOW, graceDays: 14 }, {
+      client: fake.client,
+      removeMedia: async (path: string) => { events.push(`remove:${path}`); },
+    });
+
+    expect(events.indexOf("lock:journal-media:project-1")).toBeGreaterThanOrEqual(0);
+    expect(events.indexOf("lock:journal-media:project-1")).toBeLessThan(events.indexOf("media-path-snapshot"));
+    expect(events.indexOf("transaction-commit")).toBeLessThan(events.indexOf("remove:uploads/person-1.png"));
+  });
+
   test("completes once and makes a rerun a no-op", async () => {
     const fake = fakeClient(initialState());
     const removed: string[] = [];
@@ -175,24 +199,29 @@ describe("completeErasureRequest", () => {
     expect(fake.transactions).toBe(2);
   });
 
-  test("leaves the request due when media deletion fails, then succeeds on retry", async () => {
+  test("completes the request when post-commit media cleanup fails", async () => {
     const fake = fakeClient(initialState());
     let attempts = 0;
+    const logged: string[] = [];
+    const previousWarn = console.warn;
+    console.warn = (...args: unknown[]) => { logged.push(args.map(String).join(" ")); };
     const deps = {
       client: fake.client,
-      removeMedia: async () => {
+      removeMedia: async (path: string) => {
         attempts += 1;
-        if (attempts === 1) throw new Error("storage unavailable");
+        throw new Error(`storage unavailable for ${path}`);
       },
     };
-
-    await expect(completeErasureRequest({ requestId: "request-1", now: NOW, graceDays: 14 }, deps)).rejects.toThrow("storage unavailable");
-    expect(fake.state.erasureRequest[0].status).toBe("requested");
-    expect(fake.state.session).toHaveLength(1);
-    expect(fake.state.person[0].email).toBe("builder@example.test");
-    expect(await completeErasureRequest({ requestId: "request-1", now: NOW, graceDays: 14 }, deps)).toBe(true);
-    expect(attempts).toBe(2);
-    expect(fake.state.erasureRequest[0].status).toBe("done");
+    try {
+      expect(await completeErasureRequest({ requestId: "request-1", now: NOW, graceDays: 14 }, deps)).toBe(true);
+      expect(attempts).toBe(1);
+      expect(fake.state.erasureRequest[0].status).toBe("done");
+      expect(fake.state.person[0].email).toMatch(/@invalid\.invalid$/);
+      expect(logged).toEqual(["person.erasure_media_cleanup_failed"]);
+      expect(logged.join(" ")).not.toContain("uploads/person-1.png");
+    } finally {
+      console.warn = previousWarn;
+    }
   });
 
   test("revokes credentials, keeps accounting rows, and anonymizes their personal fields", async () => {
@@ -291,11 +320,12 @@ describe("Hackatime grant on erasure", () => {
   test("nothing is revoked when the erasure does not commit", async () => {
     const fake = fakeClient(initialState());
     const revoked: unknown[] = [];
+    const failedClient = { $transaction: async () => { throw new Error("database unavailable"); } } as never;
     await expect(completeErasureRequest({ requestId: "request-1", now: NOW, graceDays: 14 }, {
-      client: fake.client,
-      removeMedia: async () => { throw new Error("storage unavailable"); },
+      client: failedClient,
+      removeMedia: async () => {},
       revokeHackatime: async (tokens) => { revoked.push(tokens); },
-    })).rejects.toThrow("storage unavailable");
+    })).rejects.toThrow("database unavailable");
     expect(revoked).toEqual([]);
     expect(fake.state.hackatimeLink).toHaveLength(1);
   });

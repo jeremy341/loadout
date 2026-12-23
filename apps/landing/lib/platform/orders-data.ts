@@ -1,5 +1,5 @@
 // Shop orders in the database. Server only (uses the database). The rules are in shop-rules.ts; this file runs them in transactions.
-//   placeOrder({ personId, lines, useRequisition?, region? })           -> PlaceResult; after the commit, queues fulfiller order alerts
+//   placeOrder({ personId, requestKey?, lines, useRequisition?, region? }) -> PlaceResult; a repeated key returns the first order; after the commit, queues fulfiller order alerts
 //                                                                        (bot/order-alerts-data.ts; off unless LOADOUT_ORDER_ALERTS is "on")
 //   cancelOrder(orderId, personId)                                        buyer: placed and unclaimed only; restocks and refunds the total
 //   listOrdersFor(personId) / orderForPerson(personId, id)               the buyer's rows; tracking is on each shipped row
@@ -85,6 +85,7 @@ export type Result = { ok: true } | { ok: false; message: string; code?: string 
 
 export type PlaceInput = {
   personId: string;
+  requestKey?: string;
   lines: readonly OrderRequestLine[];
   useRequisition?: Track;
   region?: string | null;
@@ -182,7 +183,11 @@ async function placeWithRetries(input: PlaceInput, lines: readonly MergedLine[],
       return { ok: true, ...placed };
     } catch (error) {
       if (error instanceof Refused) return { ok: false, refusal: error.refusal };
-      if (isUniqueViolation(error) && attempt < MAX_ATTEMPTS) continue;
+      if (isUniqueViolation(error)) {
+        const existing = await orderForRequest(db(), input);
+        if (existing) return { ok: true, ...existing };
+        if (attempt < MAX_ATTEMPTS) continue;
+      }
       throw error;
     }
   }
@@ -190,6 +195,16 @@ async function placeWithRetries(input: PlaceInput, lines: readonly MergedLine[],
 
 function isUniqueViolation(error: unknown): boolean {
   return typeof error === "object" && error !== null && (error as { code?: unknown }).code === "P2002";
+}
+
+// The order an earlier submit of the same form already made.
+async function orderForRequest(client: Pick<Prisma.TransactionClient, "shopOrder">, input: PlaceInput) {
+  if (!input.requestKey) return null;
+  const order = await client.shopOrder.findUnique({
+    where: { personId_requestKey: { personId: input.personId, requestKey: input.requestKey } },
+    select: { id: true, number: true, totalOre: true },
+  });
+  return order ? { orderId: order.id, number: order.number, totalOre: order.totalOre } : null;
 }
 
 async function placeInTx(
@@ -200,6 +215,9 @@ async function placeInTx(
 ): Promise<{ orderId: string; number: string; totalOre: number }> {
   const person = await lockPerson(tx, input.personId);
   if (!person || person.bannedAt) throw new Refused({ code: "person_unavailable", message: "This account cannot order right now." });
+
+  const existing = await orderForRequest(tx, input);
+  if (existing) return existing;
 
   const rows = await tx.shopItem.findMany({ where: { id: { in: lines.map((line) => line.itemId) } }, include: { stock: true } });
   const byId = new Map(rows.map((row) => [row.id, row]));
@@ -244,6 +262,8 @@ async function placeInTx(
   }
 
   // The highest existing number is read in the database, not every order number into memory for each placement (L10).
+  // Different buyers can reach this point at once, so reserve the next number while holding a transaction-scoped lock.
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"loadout:shop-order-number"}))`;
   const [{ top }] = await tx.$queryRaw<{ top: bigint | null }[]>`
     SELECT MAX(CAST(SUBSTRING("number" FROM '^LO-([0-9]+)$') AS BIGINT)) AS top FROM "ShopOrder"`;
   const number = nextOrderNumber(top === null ? [] : [`LO-${top.toString()}`]);
@@ -256,6 +276,7 @@ async function placeInTx(
     data: {
       number,
       personId: input.personId,
+      ...(input.requestKey ? { requestKey: input.requestKey } : {}),
       status: "placed",
       totalOre: priced.value.totalOre,
       region,

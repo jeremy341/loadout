@@ -4,6 +4,7 @@ import { listProjects, collaboratorsByProject } from "@/reviewer-dash/lib/db";
 import { builderNameFor, canReadReviewEvidence, redactBuilderUser } from "@/reviewer-dash/lib/reviewAccess";
 import { isSafeUrl } from "@/reviewer-dash/lib/safeUrl";
 import { BeaconBadge, TrackBadge } from "@/reviewer-dash/app/_components/ProjectBadges";
+import type { Track } from "@/lib/platform/progress";
 import {
   Badge,
   ButtonLink,
@@ -115,7 +116,7 @@ export default async function ProjectsPage({
                 <td>
                   <div className="flex flex-wrap items-center gap-1">
                     <StatusBadge status={p.status} />
-                    <TrackBadge projectId={p.id} />
+                    <TrackBadge projectId={p.id} track={p.track as Track | null | undefined} />
                     {p.is_peak && <BeaconBadge />}
                     {p.archived_at && <Badge>Archived</Badge>}
                   </div>

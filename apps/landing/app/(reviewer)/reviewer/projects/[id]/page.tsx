@@ -23,6 +23,7 @@ import {
   deflateProjectHours,
 } from "@/reviewer-dash/app/actions";
 import { ORE_PER_HOUR } from "@/lib/platform/review";
+import type { Track } from "@/lib/platform/progress";
 import { TrackBadge, trackOfProject, BeaconBadge, ShipBadges } from "@/reviewer-dash/app/_components/ProjectBadges";
 import { CommitList } from "@/reviewer-dash/app/_components/CommitList";
 import { ProjectNotes } from "@/reviewer-dash/app/_components/ProjectNotes";
@@ -195,7 +196,7 @@ export default async function ProjectPage({
   const commits = fetchCommits(project.repo_url);
 
   // One track per project: picked at creation, open until it is submitted, locked from then on.
-  const track = trackOfProject(project.id);
+  const track = project.track ?? trackOfProject(project.id);
   const trackOpen = ["draft", "logging", "needs_changes"].includes(project.status);
   const journalHours = Math.round(journals.reduce((s, j) => s + (Number(j.hours) || 0), 0) * 10) / 10;
   const hasHackatimeData = hackatimeReports.some((person) => person.report.totalSeconds !== null);
@@ -257,7 +258,7 @@ export default async function ProjectPage({
                 <span className="break-words">{project.name}</span>
                 <span className="flex flex-wrap items-center gap-1">
                   <StatusBadge status={project.status} />
-                  <TrackBadge projectId={project.id} />
+                  <TrackBadge projectId={project.id} track={project.track as Track | null | undefined} />
                   {project.is_peak && <BeaconBadge />}
                   <ShipBadges project={project} />
                   {project.archived_at && <Badge>Archived</Badge>}
@@ -566,7 +567,7 @@ export default async function ProjectPage({
               <CardHeader title="Staff actions" icon="admin-badge" />
               <p className="hc-caption mb-3 text-sm">
                 {isReal
-                  ? "Archive, reject and send back are not built for real ships yet. A ship is banned with the Ban verdict in its second pass, and an owner can lift that ban here."
+                  ? "Archive, reject and send back are not built for real ships yet. To take an approved ship back to draft, use Unship to draft in its review view. A ship is banned with the Ban verdict in its second pass, and an owner can lift that ban here."
                   : "Everything here is reversible and kept in history. Nothing is erased."}
               </p>
               {isReal && project.banned_at && !ownProject && (

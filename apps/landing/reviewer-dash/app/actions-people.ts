@@ -331,10 +331,15 @@ export async function undoTeamChange(formData: FormData): Promise<void> {
 const projectId = (formData: FormData): number => Number(formData.get("projectId") ?? 0);
 const projectPage = (id: number): string => `/projects/${id}`;
 const known = (id: number): boolean => PROJECTS.some((row) => row.id === id);
+// Archive, reject and send back have no store for a real ship. The page does not offer them; a posted one is refused, not dropped.
+const refuseReal = (id: number): void => {
+  if (isRealId(id)) redirect(withNotice(projectPage(id), "error", "That is not built for real ships yet, so nothing was changed."));
+};
 
 export async function archiveProject(formData: FormData): Promise<void> {
   await requirePage("owner");
   const id = projectId(formData);
+  refuseReal(id);
   if (!id || !known(id)) return;
   patchProject(id, { archived_at: formData.get("unarchive") === "1" ? null : iso(0) });
   redirect(projectPage(id));
@@ -344,6 +349,7 @@ export async function rejectProject(formData: FormData): Promise<void> {
   const access = await requirePage("owner");
   const id = projectId(formData);
   const reason = String(formData.get("reason") ?? "").trim().slice(0, 1000);
+  refuseReal(id);
   if (!id || !known(id)) return;
   if (!reason) redirect(withNotice(projectPage(id), "error", "A reason is required to reject a project."));
   patchProject(id, { rejected_at: iso(0), reject_reason: reason, reject_by: actor(access) });
@@ -353,6 +359,7 @@ export async function rejectProject(formData: FormData): Promise<void> {
 export async function unrejectProject(formData: FormData): Promise<void> {
   await requirePage("owner");
   const id = projectId(formData);
+  refuseReal(id);
   if (!id || !known(id)) return;
   patchProject(id, { rejected_at: null, reject_reason: "", reject_by: "" });
   redirect(projectPage(id));
@@ -377,6 +384,7 @@ export async function unbanProject(formData: FormData): Promise<void> {
 export async function reReviewProject(formData: FormData): Promise<void> {
   await requirePage("owner");
   const id = projectId(formData);
+  refuseReal(id);
   const row = PROJECTS.find((p) => p.id === id);
   if (!row) return;
   const status = store.overrides.get(id)?.status ?? row.status;

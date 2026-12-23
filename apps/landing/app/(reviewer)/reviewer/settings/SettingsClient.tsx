@@ -78,21 +78,25 @@ function ThemeCard({ theme, selected, onPick }: { theme: Theme; selected: boolea
   );
 }
 
-// The settings page: a sidebar of sections. A change applies at once and is kept for this handle until the server restarts (sample data).
+// The settings page: a sidebar of sections. A change applies at once and is saved to the person's account. A preview with no
+// database keeps it for the server run only, or not at all, and the line under the section says which.
 export default function SettingsClient({
   initial,
   account,
   canEditReviewMacros,
   flags,
   kept,
+  durable,
 }: {
   initial: StaffSettings;
   account: { name: string; slackId: string };
   canEditReviewMacros: boolean;
   // The feature flags, for owners; null for everyone else, who then get no Flags section.
   flags: FlagRow[] | null;
-  // False when a save is refused (production, where staff settings are not stored yet): the page then says so up front.
+  // False when a save is refused (production with no database): the page then says so up front.
   kept: boolean;
+  // True when a save reaches the database, so it survives a restart.
+  durable: boolean;
 }) {
   const [settings, setSettings] = useState(initial);
   const [section, setSection] = useState<Section>("appearance");
@@ -132,7 +136,7 @@ export default function SettingsClient({
     });
   }
 
-  let status = kept ? "Kept for this server run only." : "Not stored yet. Changes apply until you reload.";
+  let status = durable ? "Changes are saved to your account." : kept ? "Kept for this server run only." : "Not stored yet. Changes apply until you reload.";
   if (saving) status = "Saving...";
   else if (failed && kept) status = "Couldn't keep that. It will reset when you reload.";
 
@@ -213,14 +217,18 @@ export default function SettingsClient({
                 <p className="hc-caption mt-1 mb-4 text-sm">
                   Set up your personal /shortcuts for notes to builders. You can edit them here anytime.
                 </p>
-                <ReviewMacroEditor
-                  macros={settings.reviewMacros}
-                  onChange={(reviewMacros) => setSettings((current) => ({
-                    ...current,
-                    reviewMacros,
-                    reviewMacroPromptDismissed: current.reviewMacroPromptDismissed || reviewMacros.length > 0,
-                  }))}
-                />
+                {kept ? (
+                  <ReviewMacroEditor
+                    macros={settings.reviewMacros}
+                    onChange={(reviewMacros) => setSettings((current) => ({
+                      ...current,
+                      reviewMacros,
+                      reviewMacroPromptDismissed: current.reviewMacroPromptDismissed || reviewMacros.length > 0,
+                    }))}
+                  />
+                ) : (
+                  <p className="text-sm">Custom macros cannot be saved here: no database is connected.</p>
+                )}
               </Card>
             )}
 

@@ -4,7 +4,7 @@ import type { ShippedProject } from "@/reviewer-dash/lib/db";
 
 mock.module("next/navigation", () => ({ useRouter: () => ({ push: () => {} }), usePathname: () => "/review" }));
 
-const { ReviewTable } = await import("./ReviewTable");
+const { ReviewTable, opensRow } = await import("./ReviewTable");
 
 const row = {
   id: 100001,
@@ -30,5 +30,16 @@ describe("the queue table", () => {
     const queue = renderToStaticMarkup(<ReviewTable rows={[row]} handles={new Map()} />);
     expect(queue).toContain("Waiting");
     expect(queue).not.toContain("3 Feb 2026");
+  });
+});
+
+describe("a click on a queue row", () => {
+  const plain = { defaultPrevented: false, button: 0, ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, target: { closest: () => null } };
+
+  test("opens the ship only when the browser is not already following a link or opening a tab", () => {
+    expect(opensRow(plain)).toBe(true);
+    for (const key of ["ctrlKey", "metaKey", "shiftKey", "altKey"] as const) expect(opensRow({ ...plain, [key]: true })).toBe(false);
+    expect(opensRow({ ...plain, button: 1 })).toBe(false);
+    expect(opensRow({ ...plain, target: { closest: (selector: string) => (selector === "a" ? {} : null) } })).toBe(false);
   });
 });

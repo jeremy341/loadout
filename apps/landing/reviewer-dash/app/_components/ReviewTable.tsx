@@ -33,6 +33,12 @@ function waited(iso: string | null): string {
 const reviewedOn = (iso: string | null | undefined): string =>
   iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : "-";
 
+// A click on a link, or one that asks for a new tab or window, is the browser's to handle: the row must not move this tab too.
+export function opensRow(event: { defaultPrevented: boolean; button: number; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; altKey: boolean; target: unknown }): boolean {
+  if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return false;
+  return !(event.target as { closest?: (selector: string) => unknown } | null)?.closest?.("a");
+}
+
 // The queue's project list. Renders a bare table: callers put it inside a
 // <Card padding="flush"> (or a Details) with their own header.
 export function ReviewTable({
@@ -96,7 +102,7 @@ export function ReviewTable({
           <tr
             key={p.id}
             className={lock ? "cursor-not-allowed opacity-60" : "cursor-pointer"}
-            onClick={lock ? undefined : () => router.push(href)}
+            onClick={lock ? undefined : (event) => { if (opensRow(event)) router.push(href); }}
             title={lockLabel ?? undefined}
           >
             {selectName && (

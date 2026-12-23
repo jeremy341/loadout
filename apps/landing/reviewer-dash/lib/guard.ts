@@ -18,8 +18,8 @@ import { readViewer, ownerEmails, secondPassEmails } from "@/lib/platform/sessio
 import { describeRequirement, landingFor, resolvePersonAccess } from "@/lib/reviewer/access";
 import { sessionFor } from "./session";
 import { satisfies, type AdminAccess, type Requirement } from "./roles";
-import { handleForEmail, rolesAfterTeamLog, sampleStaffEnabled } from "./sample/role-grants";
-import { peopleStore, refreshTeamStoreFromDatabase, teamKeysForEmails } from "./sample/people-data";
+import { rolesAfterTeamLog, sampleStaffEnabled } from "./sample/role-grants";
+import { ownerTeamKeys, peopleStore, refreshTeamStoreFromDatabase, teamKeysForEmails } from "./sample/people-data";
 import { getGuidelinesAck } from "./db";
 import { GUIDELINES_SKIP_COOKIE, guidelinesSkipValue, GUIDELINES_VERSION } from "./guidelines";
 import { audit, type AuditResult } from "./audit";
@@ -31,9 +31,9 @@ const START_KEY = "__loadoutReviewerStarted";
 const startRoot = globalThis as unknown as Record<string, number | undefined>;
 const STARTED = (startRoot[START_KEY] ??= Date.now() - 2000);
 
-// Display keys for configured owners only. Access itself is resolved from owner emails and DB grants below.
-export function ownerSlackIds(): string[] {
-  return [...new Set(ownerEmails().map(handleForEmail))];
+// Team-page keys for configured owners only. Access itself is resolved from owner emails and DB grants below.
+export async function ownerSlackIds(): Promise<string[]> {
+  return ownerTeamKeys(ownerEmails());
 }
 
 // The team-page keys of the final reviewers named in LOADOUT_SECOND_PASS_EMAILS, so their badge shows on Team & roles and Reviewers.

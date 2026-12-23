@@ -112,7 +112,7 @@ export default async function ReviewerPage({
   }
 
   const admin = await getAdmin(slackId);
-  const isSuper = ownerSlackIds().includes(slackId);
+  const isSuper = (await ownerSlackIds()).includes(slackId);
   const inTable = !!admin?.permissions.includes(REVIEW);
   const blocked = !!admin?.permissions.includes(NO_REVIEW);
   const implied = isSuper && !blocked;

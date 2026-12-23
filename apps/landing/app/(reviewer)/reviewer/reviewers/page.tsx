@@ -56,7 +56,7 @@ export default async function ReviewersPage({
   const inTable = new Set(tableReviewers.map((r) => r.slack_id));
   const blocked = new Set(admins.filter((a) => a.permissions.includes(NO_REVIEW)).map((a) => a.slack_id));
   // Owners review whether or not they have a team row.
-  const owners = new Set(ownerSlackIds());
+  const owners = new Set(await ownerSlackIds());
   // Owners are always final reviewers, and LOADOUT_SECOND_PASS_EMAILS adds to the grant (lib/reviewer/access.ts resolveAccess).
   const secondPassIds = await secondPassSlackIds();
   const isFinalReviewer = (id: string, perms: string[]) => perms.includes(SECOND_PASS) || secondPassIds.includes(id) || owners.has(id);

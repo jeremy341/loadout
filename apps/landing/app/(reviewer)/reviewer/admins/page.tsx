@@ -150,8 +150,7 @@ function DeskRoleCards({ admins }: { admins: { slack_id: string; permissions: st
 export default async function AdminsPage({ searchParams }: { searchParams: Promise<{ error?: string; ok?: string }> }) {
   await requirePage("owner");
   const { error, ok } = await searchParams;
-  const owners = ownerSlackIds();
-  const [admins, helpers, fulfillers, secondPassIds] = await Promise.all([listAdmins(), listHelpers(), listFulfillers(), secondPassSlackIds()]);
+  const [owners, admins, helpers, fulfillers, secondPassIds] = await Promise.all([ownerSlackIds(), listAdmins(), listHelpers(), listFulfillers(), secondPassSlackIds()]);
   const reviewers = admins.filter(
     (a) => a.permissions.includes(REVIEW) && !a.permissions.includes(NO_REVIEW),
   );

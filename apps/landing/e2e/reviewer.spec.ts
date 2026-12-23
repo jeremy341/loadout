@@ -258,6 +258,13 @@ test("a ban proposed on a builder page waits on Bans > Proposed with Withdraw an
   await expect(page.getByRole("row").filter({ hasText: reason })).toHaveCount(0);
 });
 
+test("an address that does not exist stays inside the desk for staff", async ({ page }) => {
+  await page.goto("/nothing/here");
+  await expect(page.getByRole("heading", { level: 1, name: "Page not found" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Go to the review queue" })).toHaveAttribute("href", "/review");
+  await expect(page.getByRole("link", { name: "LOADOUT Review" })).toBeVisible();
+});
+
 test.describe("shop and fulfilment", () => {
   test("the shop prices items in Ore and has no regions", async ({ page }) => {
     // The browser database is seeded, so both pages show the real catalogue: stock and visibility on Shop, the price on Item details.

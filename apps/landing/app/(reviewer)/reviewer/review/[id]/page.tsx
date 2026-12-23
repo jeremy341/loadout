@@ -17,7 +17,7 @@ import {
   nextReviewId,
   reviewQueueIds,
 } from "@/reviewer-dash/lib/db";
-import { mayShowHold, mayShowVerdictForm, sendBackRefusal, unshipRefusal } from "@/reviewer-dash/lib/reviewGates";
+import { mayShowBan, mayShowHold, mayShowVerdictForm, sendBackRefusal, unshipRefusal } from "@/reviewer-dash/lib/reviewGates";
 import { nextReviewArgs, nextReviewHref } from "@/reviewer-dash/lib/reviewNext";
 import { parseAuditNote } from "@/reviewer-dash/lib/auditNote";
 import { fetchCommits } from "@/reviewer-dash/lib/commits";
@@ -218,8 +218,12 @@ export default async function ReviewDetail({
   // real ship; every other action here still treats the ship as their own.
   const selfReviewing = isOwn && isReal && p.status === "shipped" && access.isReviewer && (await hasSelfReviewGrant(access.session.personId));
   const ownBlocked = isOwn && !selfReviewing;
-  const canReview = mayShowVerdictForm(access, { ...gateShip, isOwn: ownBlocked, secondPassStage });
   const deskShip = isReal ? (await loadReal()).shipFor(p.id) : null;
+  // A ban proposal is decided by someone other than the person who made it, unless they are an owner.
+  const ownProposal = isProposedBan && !access.isOwner && deskShip?.proposedBanBy === access.session.personId;
+  const canReview = mayShowVerdictForm(access, { ...gateShip, isOwn: ownBlocked, secondPassStage, ownProposal });
+  const finalStageVerdict = secondPassStage || isProposedBan;
+  const canBan = mayShowBan(access, finalStageVerdict);
   const deadline = submissionDeadline();
   const finalReviewer = access.isOwner || access.canSecondPass;
   // Pending first-pass pay a final reviewer can still take back while the ship waits for the final pass.
@@ -602,7 +606,7 @@ export default async function ReviewDetail({
                 <summary>How this pass works</summary>
                 <p className="hc-caption text-sm">
                   {isProposedBan
-                    ? `A first-pass reviewer proposed banning this. Confirm it, or approve to overturn. Approving credits ${ORE_PER_HOUR} Ore and ${TRACK_XP_PER_HOUR} Track XP for each approved hour. Every verdict needs a note. You can only lower the credited hours.`
+                    ? `A first-pass reviewer proposed banning this. ${canBan ? "Confirm it, overturn it, or request changes." : "Overturn it or request changes; only an owner can confirm a ban."} Overturning returns the ship to Second pass and credits nothing yet. Every verdict needs a note.`
                     : secondPassStage
                       ? `The final verdict, after the first pass. Approving credits ${ORE_PER_HOUR} Ore and ${TRACK_XP_PER_HOUR} Track XP for each approved hour. Every verdict needs a note. You can only lower the credited hours.`
                       : "Every verdict needs a note. Approving sends this to Second pass, where an owner or a final reviewer gives the verdict, so even with final-reviewer rights your first look is still a proposal. You can only lower the credited hours."}
@@ -627,7 +631,8 @@ export default async function ReviewDetail({
               isSuper={access.isOwner}
               canEditSubmission={access.canEditSubmission}
               canEditFields={!isReal || (access.canEditSubmission && !isOwn)}
-              secondPass={secondPassStage || isProposedBan}
+              secondPass={finalStageVerdict}
+              proposedBan={isProposedBan}
               track={track}
               researchMode={Boolean(p.research_mode)}
               kind={p.kind === "hardware" ? "hardware" : "software"}
@@ -680,6 +685,7 @@ export default async function ReviewDetail({
           isOwn={isOwn}
           isReviewer={access.isReviewer}
           isFinalStage={isFinalStage}
+          ownProposal={ownProposal}
         />
       )}
       {flagshipCard}
@@ -804,7 +810,7 @@ export default async function ReviewDetail({
         </Details>
       )}
 
-      {canReview && (
+      {canReview && canBan && (
         <p className="hc-caption text-sm">
           To ban or propose a ban, use the ban button beside the verdicts on the Review tab. There is one way to do it, so the reason
           and the note go in one place.
@@ -1143,6 +1149,8 @@ export default async function ReviewDetail({
                   hackatimeDetail={isReal ? reviewDetailState() : undefined}
                   lapses={lapses}
                   repoUrl={p.repo_url ?? null}
+                  // The platform refuses an entry decision outside a ship this reviewer can judge now, so none is offered there.
+                  journalDecisions={!isReal || (canReview && !isProposedBan && !claimedByOther)}
                   usedAi={!!p.used_ai}
                   aiNotes={p.ai_notes ?? null}
                   noAiDeclaration={isReal && !p.used_ai && !p.ai_use_categories?.includes("no-ai")}

@@ -11,6 +11,7 @@ export function ReviewClosed({
   isOwn,
   isReviewer,
   isFinalStage,
+  ownProposal = false,
 }: {
   projectId: number;
   status: string;
@@ -19,6 +20,7 @@ export function ReviewClosed({
   isOwn: boolean;
   isReviewer: boolean;
   isFinalStage: boolean;
+  ownProposal?: boolean;
 }) {
   if (banned)
     return (
@@ -44,6 +46,12 @@ export function ReviewClosed({
     return (
       <Callout tone="warning" icon="private">
         On hold by {staffName(held.by, "an owner")}. No verdict can be given until the hold is released.
+      </Callout>
+    );
+  if (ownProposal)
+    return (
+      <Callout tone="neutral" icon="clock">
+        You proposed this ban. Another final reviewer or an owner has to confirm or overturn it.
       </Callout>
     );
   if (isFinalStage)

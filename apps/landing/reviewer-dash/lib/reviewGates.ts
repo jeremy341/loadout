@@ -45,7 +45,8 @@ const refuseNotReviewing: Check<Who> = ({ viewer }) => refuseIf(!viewer.isReview
 
 // ---- The verdict form (page, M5) ----
 
-type VerdictShip = GateShip & { isProposedBan: boolean; secondPassStage: boolean };
+/** `ownProposal`: the viewer proposed the ban that waits, and is not an owner, so another person has to decide it. */
+type VerdictShip = GateShip & { isProposedBan: boolean; secondPassStage: boolean; ownProposal?: boolean };
 
 // The project's own owner is refused like a collaborator, and so is a person set to not review.
 const cannotJudge = (viewer: GateViewer, ship: GateShip): boolean => ship.isOwn || !viewer.isReviewer;
@@ -64,8 +65,16 @@ function stageAllowsVerdict(viewer: GateViewer, ship: VerdictShip): boolean {
  * no_review marker: the actions refuse both, so the form never offers a verdict that always fails.
  */
 export function mayShowVerdictForm(viewer: GateViewer, ship: VerdictShip): boolean {
-  if (isHeldOrBanned(ship) || cannotJudge(viewer, ship)) return false;
+  if (isHeldOrBanned(ship) || cannotJudge(viewer, ship) || ship.ownProposal) return false;
   return stageAllowsVerdict(viewer, ship);
+}
+
+/**
+ * Whether the verdict bar offers a ban. A first pass proposes one; in the final stage only an owner gives or confirms it
+ * (review-rules.ts canConfirmBan), so nobody else is shown a button that is always refused.
+ */
+export function mayShowBan(viewer: Pick<GateViewer, "isOwner">, finalStage: boolean): boolean {
+  return !finalStage || viewer.isOwner;
 }
 
 // ---- Acting on one ship (every project action) ----

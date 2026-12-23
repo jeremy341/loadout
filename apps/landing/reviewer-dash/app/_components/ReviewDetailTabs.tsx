@@ -157,7 +157,20 @@ function decisionState(action: string | null | undefined, cut: boolean): { label
 
 // One journal entry. readOnly is an entry approved on an earlier ship: its hours were credited already, so it shows what was credited
 // and offers no decision.
-function JournalEntry({ entry: j, projectId, contributor, readOnly = false }: { entry: JournalRow; projectId: number; contributor: string | null; readOnly?: boolean }) {
+function JournalEntry({
+  entry: j,
+  projectId,
+  contributor,
+  readOnly = false,
+  decidable = true,
+}: {
+  entry: JournalRow;
+  projectId: number;
+  contributor: string | null;
+  readOnly?: boolean;
+  /** False where the viewer can't set this entry's hours. */
+  decidable?: boolean;
+}) {
   const claimed = round2(Number(j.hours) || 0);
   const credited = j.approved_hours != null ? round2(Number(j.approved_hours)) : claimed;
   const deflated = !readOnly && hoursCut(Number(j.hours) || 0, j.approved_hours);
@@ -191,7 +204,7 @@ function JournalEntry({ entry: j, projectId, contributor, readOnly = false }: { 
         </p>
       )}
       {j.lapse_url && j.lapse_verified === false && <p className="text-sm">The host is unverified. Check the recording link manually.</p>}
-      {!readOnly && (
+      {!readOnly && decidable && (
         <JournalHoursForm journalId={j.id} projectId={projectId} claimed={claimed} approvedHours={j.approved_hours} deflationReason={j.deflation_reason} />
       )}
     </li>
@@ -217,6 +230,7 @@ export function ReviewDetailTabs({
   aiNotes,
   noAiDeclaration,
   canViewAiTime,
+  journalDecisions = true,
 }: {
   projectId: number;
   commits: CommitResult;
@@ -240,6 +254,7 @@ export function ReviewDetailTabs({
   noAiDeclaration?: boolean;
   /** Owner or second-pass reviewer only - hidden from first-pass-only reviewers. */
   canViewAiTime: boolean;
+  journalDecisions?: boolean;
 }) {
   const [tab, setTab] = useState<TabKey>("commits");
   // A desk id below 100000 is a sample ship (REAL_ID_BASE in lib/real.ts, which a client file cannot import). Its commits and Hackatime
@@ -401,7 +416,7 @@ export function ReviewDetailTabs({
             ) : (
               <ul>
                 {currentJournals.map((j) => (
-                  <JournalEntry key={j.id} entry={j} projectId={projectId} contributor={multipleContributors ? (contributorNames[j.user_id] ?? "unknown") : null} />
+                  <JournalEntry key={j.id} entry={j} projectId={projectId} contributor={multipleContributors ? (contributorNames[j.user_id] ?? "unknown") : null} decidable={journalDecisions} />
                 ))}
               </ul>
             )}

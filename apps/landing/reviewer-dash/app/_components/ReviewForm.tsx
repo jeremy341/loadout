@@ -16,6 +16,8 @@ import { dismissReviewerMacroPrompt } from "@/reviewer-dash/app/actions";
 import { reviewProject, applySubmissionEdits, saveReviewDraft, claimForReview, endReviewClaim, sendVerdictOnLeave } from "@/reviewer-dash/app/actions";
 import { redirectErrorMessage, redirectTarget } from "@/reviewer-dash/lib/redirectTarget";
 import { implicitSubmitKey } from "@/reviewer-dash/lib/reviewKeys";
+import { mayShowBan } from "@/reviewer-dash/lib/reviewGates";
+import { isRealReviewId } from "@/reviewer-dash/lib/reviewerSamples";
 import { settleLeftVerdict } from "@/reviewer-dash/lib/verdictLeave";
 import { announceVerdict } from "@/reviewer-dash/app/_ui/VerdictNotice";
 import {
@@ -74,12 +76,14 @@ function AuditTextarea(props: ComponentPropsWithRef<"textarea">) {
   );
 }
 
-type ServerSave = "idle" | "saving" | "saved" | "error" | "stale";
+// "local": a real ship keeps no shared draft, so the only copy is this browser's.
+type ServerSave = "idle" | "saving" | "saved" | "local" | "error" | "stale";
 
 const SAVE_LABELS: Record<ServerSave, string> = {
   idle: "Autosaves as you type",
   saving: "Saving draft…",
   saved: "Draft saved",
+  local: "Draft kept in this browser",
   error: "Draft kept in this browser only",
   stale: "Draft kept in this browser only",
 };
@@ -337,6 +341,7 @@ export function ReviewForm({
   defaultHours,
   journalDeflatedHours = 0,
   secondPass = false,
+  proposedBan = false,
   track,
   researchMode = false,
   kind = "software",
@@ -368,6 +373,8 @@ export function ReviewForm({
    * (Journals tab / setJournalHours), shown apart from what this form lowers. */
   journalDeflatedHours?: number;
   secondPass?: boolean;
+  /** The verdict decides a proposed ban. */
+  proposedBan?: boolean;
   /** The project's one track (Tools, Systems, Compute or Hardware). All Track XP from this ship goes to it. */
   track: string;
   /** Research Mode is a modifier: expect a question, a method, measurements and a write-up. It earns no extra XP. */
@@ -553,6 +560,10 @@ export function ReviewForm({
     // exist, so every further save would fail the same way (one per keystroke).
     // Stop trying and ask for a reload instead; the local copy carries over.
     if (staleDeploy.current) return;
+    if (isRealReviewId(projectId)) {
+      setServerSave("local");
+      return;
+    }
     // Notes of a ship this reviewer does not hold stay in this browser only: they must not overwrite the draft of whoever does.
     if (claimRefused.current || !claimedRef.current) return;
     setServerSave("saving");
@@ -979,7 +990,9 @@ export function ReviewForm({
   };
 
   const credit = creditFor(hours * 60);
-  const creditLine = secondPass ? (
+  const creditLine = proposedBan ? (
+    <>Overturning returns the ship to Second pass. Nothing is credited yet.</>
+  ) : secondPass ? (
     <>
       Approving credits <span className="font-bold">{hours}h</span> · {credit.ore.toLocaleString()} Ore · {round1(hours * TRACK_XP_PER_HOUR).toLocaleString()} Track XP
     </>
@@ -1341,6 +1354,8 @@ export function ReviewForm({
 
         <ReviewVerdictBar
           secondPass={secondPass}
+          overturn={proposedBan}
+          canBan={mayShowBan({ isOwner: isSuper }, secondPass)}
           pendingVerdict={pendingVerdict}
           undoLeft={undoLeft}
           undone={undone}

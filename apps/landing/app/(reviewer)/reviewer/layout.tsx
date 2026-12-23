@@ -25,6 +25,7 @@ import Tooltips from "@/reviewer-dash/app/_ui/Tooltips";
 import NavPending from "@/reviewer-dash/app/_ui/NavPending";
 import ThemeBridge from "@/reviewer-dash/app/_ui/ThemeBridge";
 import ViewAs from "@/reviewer-dash/app/_ui/ViewAs";
+import VerdictNotice from "@/reviewer-dash/app/_ui/VerdictNotice";
 import SampleDataInfo from "@/reviewer-dash/app/_ui/SampleDataInfo";
 import { buildNav } from "@/reviewer-dash/app/_ui/nav";
 import { Icon, Mono } from "@/reviewer-dash/app/_ui/ui";
@@ -74,6 +75,7 @@ export default async function ReviewerLayout({ children }: { children: React.Rea
       <div className="admin-shell">
         <Tooltips />
         <NavPending />
+        <VerdictNotice />
         <a className="rv-skip" href="#main">
           Skip to content
         </a>

@@ -13,7 +13,10 @@ import {
 } from "react";
 import { REVIEW_MACROS, MAX_REVIEW_NOTE_LENGTH, expandMacro, hasUnfilledMacroPlaceholder, showReviewMacroPrompt, type CustomReviewMacro } from "@/reviewer-dash/lib/reviewMacros";
 import { dismissReviewerMacroPrompt } from "@/reviewer-dash/app/actions";
-import { reviewProject, applySubmissionEdits, saveReviewDraft, claimForReview, endReviewClaim } from "@/reviewer-dash/app/actions";
+import { reviewProject, applySubmissionEdits, saveReviewDraft, claimForReview, endReviewClaim, sendVerdictOnLeave } from "@/reviewer-dash/app/actions";
+import { redirectErrorMessage } from "@/reviewer-dash/lib/redirectTarget";
+import { settleLeftVerdict } from "@/reviewer-dash/lib/verdictLeave";
+import { announceVerdict } from "@/reviewer-dash/app/_ui/VerdictNotice";
 import {
   CHANGE_REASONS,
   CHANGE_REASON_LABELS,
@@ -68,19 +71,6 @@ function AuditTextarea(props: ComponentPropsWithRef<"textarea">) {
       <TextareaExpand />
     </span>
   );
-}
-
-// The ?error= message of a redirect() an action threw, or null for any other
-// error (including a redirect onward to the next project).
-function bouncedError(err: unknown): string | null {
-  const digest = err && typeof err === "object" && "digest" in err ? err.digest : null;
-  if (typeof digest !== "string" || !digest.startsWith("NEXT_REDIRECT")) return null;
-  const target = digest.split(";").slice(2, -2).join(";");
-  try {
-    return new URL(target, window.location.href).searchParams.get("error");
-  } catch {
-    return null;
-  }
 }
 
 type ServerSave = "idle" | "saving" | "saved" | "error" | "stale";
@@ -709,9 +699,32 @@ export function ReviewForm({
   // of this same URL, which unmounts with submittedRef set; comparing the
   // pathname keeps the draft in that case.
   const mountedPathname = useRef<string | null>(null);
+  const mounted = useRef(false);
+  // The verdict waiting out its Undo window, captured at click time.
+  const pendingFd = useRef<FormData | null>(null);
   useEffect(() => {
+    mounted.current = true;
     mountedPathname.current = window.location.pathname;
     return () => {
+      mounted.current = false;
+      const waiting = pendingFd.current;
+      if (waiting) {
+        // Leaving the screen inside the Undo window sends the verdict: only Undo cancels it (lib/verdictLeave.ts).
+        pendingFd.current = null;
+        void settleLeftVerdict({
+          shipId: projectId,
+          openedAt: mountedPathname.current ?? "",
+          now: window.location.pathname,
+          claim: claimedRef.current ? Promise.resolve(true) : (claimRequest.current ?? Promise.resolve(false)),
+          send: () => sendVerdictOnLeave(waiting),
+        })
+          .catch((err: unknown) => ({ ok: false, shipId: projectId, message: actionErrorMessage(err, "send your verdict") }))
+          .then((notice) => {
+            if (notice.ok) clearDraft();
+            announceVerdict(notice);
+          });
+        return;
+      }
       if (submittedRef.current && window.location.pathname !== mountedPathname.current) clearDraft();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -827,7 +840,6 @@ export function ReviewForm({
   // it. The FormData is captured at click time and held here until then.
   const [undoLeft, setUndoLeft] = useState<number | null>(null);
   const undoWindowOpen = undoLeft !== null;
-  const pendingFd = useRef<FormData | null>(null);
 
   useEffect(() => {
     if (undoLeft === null) return;
@@ -841,7 +853,8 @@ export function ReviewForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [undoLeft]);
 
-  // Leaving the page inside the window would drop the verdict silently.
+  // Closing or reloading the tab inside the window would drop the verdict, so the browser asks first. Leaving by an in-app route
+  // sends it instead (the unmount effect above).
   useEffect(() => {
     if (!undoWindowOpen) return;
     const warn = (ev: BeforeUnloadEvent) => ev.preventDefault();
@@ -887,17 +900,19 @@ export function ReviewForm({
     setSubmitError("");
     setUndone(false);
     setPendingVerdict(verdict);
-    const start = () => {
-      pendingFd.current = fd;
-      setUndoLeft(UNDO_SECONDS);
-    };
+    pendingFd.current = fd;
     // The verdict needs the claim. Normally an edit took it long ago; a verdict sent straight from a restored draft takes it here,
     // and the countdown starts only once the server has said yes.
-    if (claimedRef.current) start();
+    if (claimedRef.current) setUndoLeft(UNDO_SECONDS);
     else
       void ensureClaim().then((ok) => {
-        if (ok) start();
-        else setPendingVerdict(null);
+        // Left while claiming: the unmount effect has the verdict now.
+        if (!mounted.current) return;
+        if (ok) setUndoLeft(UNDO_SECONDS);
+        else {
+          pendingFd.current = null;
+          setPendingVerdict(null);
+        }
       });
   };
 
@@ -925,7 +940,9 @@ export function ReviewForm({
         // A validation failure redirects back to this same page with ?error=,
         // which doesn't remount the form: re-enable it and repeat the message
         // next to the buttons, where the reviewer is looking.
-        const bounced = bouncedError(err);
+        const bounced = redirectErrorMessage(err);
+        // Left the screen while it was being sent: say a refusal from the layout, since this form is gone.
+        if (bounced && !mounted.current) announceVerdict({ ok: false, shipId: projectId, message: bounced });
         if (bounced) {
           submittedRef.current = false;
           setPendingVerdict(null);

@@ -25,6 +25,8 @@ import { type AdminAccess } from "../lib/roles";
 import { queueAllows } from "../lib/reviewAccess";
 import { projectActionRefusal, sampleClaimRefusal, sendBackRefusal, unshipRefusal, type GateShip } from "../lib/reviewGates";
 import { nextReviewArgs, nextReviewHref } from "../lib/reviewNext";
+import { redirectTarget } from "../lib/redirectTarget";
+import type { VerdictResult } from "../lib/verdictLeave";
 import type { ProjectRow, ReviewAuditRow } from "../lib/db";
 import { refererPath, withNotice } from "../lib/sample/referer";
 import { forgetRepo } from "../lib/commits";
@@ -435,6 +437,26 @@ export async function reviewProject(formData: FormData): Promise<void> {
   // The same rule the Next button on the review page follows (reviewNext.ts).
   const from = finalStage ? "second_review" : "shipped";
   redirect(nextReviewHref(await nextReviewId(nextReviewArgs(access, by, projectId, from)), from));
+}
+
+// The same verdict as reviewProject, for one still inside its Undo window when the reviewer left the ship's screen. It answers
+// instead of redirecting, so sending it does not pull them away from where they went. A verdict that sticks redirects to the next
+// ship or the queue; a refusal redirects back with ?error=.
+export async function sendVerdictOnLeave(formData: FormData): Promise<VerdictResult> {
+  const notSent: VerdictResult = { ok: false, message: "The verdict did not go through. Open the ship to see where it stands." };
+  try {
+    await reviewProject(formData);
+    return notSent;
+  } catch (err) {
+    const target = redirectTarget(err);
+    if (target === null) throw err;
+    const url = new URL(target, "http://desk.invalid");
+    const message = url.searchParams.get("error");
+    if (message) return { ok: false, message };
+    if (url.pathname !== "/review" && !url.pathname.startsWith("/review/")) return notSent;
+    revalidatePath("/", "layout");
+    return { ok: true };
+  }
 }
 
 // A real ship's verdict. The credited hours work as Pixl's do: the form's "Hours to credit" is one total for the ship, at most the

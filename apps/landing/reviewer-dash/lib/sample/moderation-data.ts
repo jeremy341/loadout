@@ -83,6 +83,8 @@ export interface SampleViolation {
   user_id: string;
   kind: string;
   content: string;
+  // Who recorded it, as shown.
+  issued_by?: string;
   created_at: string;
   users?: { id: string; display_name: string; real_name: string; slack_id: string | null } | null;
 }
@@ -170,7 +172,7 @@ function buildViolations(): SampleViolation[] {
   }
   return rows
     .sort((a, b) => b.created_at.localeCompare(a.created_at))
-    .map((r) => ({ ...r, users: embedUser(handleOf(r.user_id)) }));
+    .map((r) => ({ ...r, issued_by: STAFF[r.id % STAFF.length], users: embedUser(handleOf(r.user_id)) }));
 }
 
 // ---- Reports ----

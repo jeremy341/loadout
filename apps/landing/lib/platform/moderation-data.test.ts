@@ -183,7 +183,8 @@ describe("owner emails", () => {
 
 describe("violation rows", () => {
   test("a violation's content is its note, and the person is embedded", () => {
-    const row = toViolationRow({ id: "cvio1", personId: "p-builder", kind: "Privacy", note: "Named another builder's school.", createdAt: when }, names);
+    const row = toViolationRow({ id: "cvio1", personId: "p-builder", createdById: "p-reporter", kind: "Privacy", note: "Named another builder's school.", createdAt: when }, names);
+    expect(row.issued_by).toBe("Tamsin");
     expect(row.kind).toBe("Privacy");
     expect(row.content).toBe("Named another builder's school.");
     expect(row.users?.display_name).toBe("Pennant");

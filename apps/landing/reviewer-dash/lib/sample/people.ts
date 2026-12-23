@@ -84,7 +84,7 @@ export async function getPlayer(id: string) {
   const states: PlayerStateRow[] = [];
   // The same log the Bans page shows, so a ban, a lift or a warning made anywhere appears here at once.
   const actions: ModActionRow[] = [
-    ...violations.map((v, i): ModActionRow => ({ id: 800 + i, user_id: user.id, action: "note", detail: `${v.kind}: ${v.content}`, actor: "bellwether", created_at: v.created_at })),
+    ...violations.map((v, i): ModActionRow => ({ id: 800 + i, user_id: user.id, action: "note", detail: `${v.kind}: ${v.content}`, actor: v.issued_by || "Unknown", created_at: v.created_at })),
     ...logRows.map((row): ModActionRow => ({ id: row.id, user_id: user.id, action: row.action, detail: row.detail, actor: row.actor, created_at: row.created_at })),
   ].sort((a, b) => b.created_at.localeCompare(a.created_at));
   return { user, live, states, projects, violations: violations as ViolationRow[], bans: bans as BanRow[], actions, proposals };

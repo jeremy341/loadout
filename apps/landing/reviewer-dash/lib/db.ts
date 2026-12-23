@@ -45,6 +45,7 @@ export interface ViolationRow {
   user_id: string;
   kind: string;
   content: string;
+  issued_by?: string;
   created_at: string;
   users?: Pick<UserRow, "id" | "display_name" | "real_name" | "slack_id"> | null;
 }

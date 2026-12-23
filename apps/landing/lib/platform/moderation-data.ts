@@ -234,12 +234,13 @@ export function toFlaggedProposalRow(
   };
 }
 
-export function toViolationRow(row: { id: string; personId: string; kind: string; note: string; createdAt: Date }, names: Names): SampleViolation {
+export function toViolationRow(row: { id: string; personId: string; createdById: string; kind: string; note: string; createdAt: Date }, names: Names): SampleViolation {
   return {
     id: numericIdFor("violation", row.id),
     user_id: row.personId,
     kind: row.kind,
     content: row.note,
+    issued_by: nameOf(names, row.createdById),
     created_at: row.createdAt.toISOString(),
     users: embed(row.personId, names),
   };
@@ -377,7 +378,7 @@ export async function getBanProposalRow(id: number): Promise<BanProposalRow | nu
 
 export async function listViolationRows(limit = 100): Promise<SampleViolation[]> {
   const rows = await db().violation.findMany({ orderBy: { createdAt: "desc" }, take: limit });
-  const names = await namesFor(rows.map((row) => row.personId));
+  const names = await namesFor(rows.flatMap((row) => [row.personId, row.createdById]));
   return rows.map((row) => toViolationRow(row, names));
 }
 
@@ -396,7 +397,7 @@ export async function listBanLogRowsFor(personId: string, limit = 200): Promise<
 
 export async function listViolationRowsFor(personId: string, limit = 200): Promise<SampleViolation[]> {
   const rows = await db().violation.findMany({ where: { personId }, orderBy: { createdAt: "desc" }, take: limit });
-  const names = await namesFor([personId]);
+  const names = await namesFor([personId, ...rows.map((row) => row.createdById)]);
   return rows.map((row) => toViolationRow(row, names));
 }
 

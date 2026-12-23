@@ -38,6 +38,13 @@ describe("Nest release deployment contract", () => {
     expect(cronRunner).toContain("skipped: not configured");
   });
 
+  test("treats an SSH 255 after success as deployed only once a new connection confirms the release", () => {
+    expect(workflow).toContain('[ "$status" -ne 255 ]');
+    expect(workflow).toContain('grep -q "^Deployed $RELEASE_SHA from "');
+    expect(workflow).toContain("readlink -f /srv/loadout/current");
+    expect(workflow).toContain("/api/health/ready");
+  });
+
   test("ships the runtime Docs corpus and checks the built artifact", () => {
     expect(workflow).toContain("scripts/check-nest-artifact.ts");
     expect(workflow).toContain("apps/landing content/docs node_modules package.json bun.lock");

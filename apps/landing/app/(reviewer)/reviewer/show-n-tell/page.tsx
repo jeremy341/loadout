@@ -79,7 +79,7 @@ export default async function ShowNTellPage({
       <Card padding="flush">
         <CardHeader title="Rounds" icon="event-code" count={rounds.length} />
         <div className="stk">
-        <Table headers={["Round", "Status", "When", ""]}>
+        <Table headers={["Round", "Status", "When", <span key="actions" className="sr-only">Actions</span>]}>
           {rounds.map((r) => (
             <tr key={r.id}>
               <td>
@@ -207,7 +207,7 @@ export default async function ShowNTellPage({
               count={entries.length}
             />
             <div className="stk">
-            <Table headers={["Project", "Votes", "Added by", ""]}>
+            <Table headers={["Project", "Votes", "Added by", <span key="actions" className="sr-only">Actions</span>]}>
               {sortedEntries.map((e) => (
                 <tr key={e.id}>
                   <td>

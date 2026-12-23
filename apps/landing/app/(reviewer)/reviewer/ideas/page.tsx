@@ -69,7 +69,7 @@ export default async function IdeasPage({
         <FilterBar q={q} placeholder="Search by title" />
         <Card padding="flush">
           <div className="stk">
-          <Table headers={["Title", "Author", "Status", "Posted", ""]}>
+          <Table headers={["Title", "Author", "Status", "Posted", <span key="actions" className="sr-only">Actions</span>]}>
             {ideas.map((idea) => (
               <tr key={idea.id}>
                 <td className="max-w-56 sm:max-w-56 xl:max-w-80">

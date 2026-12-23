@@ -75,7 +75,7 @@ export default async function EventsPage({
       <Card padding="flush">
         <CardHeader title="All events" icon="event-code" count={events.length} />
         <div className="stk">
-        <Table headers={["Event", "Status", "Window (UTC)", ""]}>
+        <Table headers={["Event", "Status", "Window (UTC)", <span key="actions" className="sr-only">Actions</span>]}>
           {events.map((ev) => {
             const st = status(ev);
             const note = typeof ev.config.note === "string" ? ev.config.note : "";

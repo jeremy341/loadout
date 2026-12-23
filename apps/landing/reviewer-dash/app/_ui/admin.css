@@ -566,6 +566,10 @@
   content: "";
   display: var(--mk-display, none);
 }
+/* A badge with its own icon needs no second mark beside it. */
+.hc-badge:has(> svg)::before {
+  display: none;
+}
 /* A figure keeps its ink; only its mark takes the status colour. */
 .hc-stat-value::before {
   margin-right: 8px;

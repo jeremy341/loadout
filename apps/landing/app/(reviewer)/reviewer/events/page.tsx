@@ -95,7 +95,9 @@ export default async function EventsPage({
                   )}
                 </td>
                 <td>
-                  <Badge tone={STATUS_TONE[st]}>{st}</Badge>
+                  <Badge tone={STATUS_TONE[st]}>
+                    <span className="capitalize">{st}</span>
+                  </Badge>
                 </td>
                 <td className="text-sm" data-wide>
                   <div>

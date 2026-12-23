@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { requirePage } from "@/reviewer-dash/lib/guard";
+import { LOG_LABEL, LOG_TONE } from "@/reviewer-dash/lib/moderationLabels";
 import { banIsActive, getPlayer, listReportsAgainst } from "@/reviewer-dash/lib/db";
 import { creditFor } from "@/lib/platform/review";
 import { impersonationEnabled } from "@/lib/platform/impersonation";
@@ -340,7 +341,7 @@ export default async function PlayerPage({
           <ul>
             {actions.map((a) => (
               <li key={a.id} className={`${ROW} flex flex-wrap items-baseline gap-3 text-sm`}>
-                <Badge>{a.action}</Badge>
+                <Badge tone={LOG_TONE[a.action] ?? "neutral"}>{LOG_LABEL[a.action] ?? a.action}</Badge>
                 <span className="flex-1 break-words">{a.detail}</span>
                 <Muted className="text-xs">
                   {names.get(a.actor) ?? a.actor}, <Mono>{formatDateTime(a.created_at)}</Mono>

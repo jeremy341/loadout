@@ -2,6 +2,7 @@ import "@/reviewer-dash/app/_ui/stacked-table.css";
 import { canDecide } from "@/lib/reviewer/moderation";
 import { ActionsHeader } from "@/reviewer-dash/app/_components/ActionsHeader";
 import { requirePage, can } from "@/reviewer-dash/lib/guard";
+import { LOG_LABEL, LOG_TONE } from "@/reviewer-dash/lib/moderationLabels";
 import { BuilderName } from "@/reviewer-dash/app/_components/BuilderName";
 
 import { listBans, listBanLog, listBanProposals, banIsActive } from "@/reviewer-dash/lib/db";
@@ -31,8 +32,6 @@ const DESCRIPTIONS = {
   logs: "Every ban proposal, ban, lift and warning with who did it, newest first.",
 };
 
-const LOG_LABEL: Record<string, string> = { ban: "Banned", unban: "Lifted", propose: "Proposed", warn: "Warned", overturn: "Overturned", withdraw: "Withdrawn" };
-const LOG_TONE: Record<string, "danger" | "success" | "warning"> = { ban: "danger", unban: "success", propose: "warning", warn: "warning", overturn: "success", withdraw: "success" };
 
 export default async function BansPage({
   searchParams,

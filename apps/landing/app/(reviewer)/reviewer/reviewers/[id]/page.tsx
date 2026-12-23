@@ -75,17 +75,17 @@ function fmtDuration(seconds: number): string {
 }
 
 const VERDICT_BADGE: Record<string, { label: string; tone: Tone }> = {
-  approved: { label: "approved", tone: "success" },
-  first_pass_approved: { label: "first pass", tone: "neutral" },
-  needs_changes: { label: "needs changes", tone: "warning" },
-  reverted: { label: "reverted", tone: "danger" },
-  banned: { label: "banned", tone: "danger" },
-  first_pass_banned: { label: "ban proposed", tone: "danger" },
-  ban_overturned: { label: "ban overturned", tone: "neutral" },
-  sent_back: { label: "sent back", tone: "neutral" },
-  unshipped: { label: "unshipped", tone: "neutral" },
-  ban_lifted: { label: "ban lifted", tone: "neutral" },
-  hours_corrected: { label: "hours corrected", tone: "warning" },
+  approved: { label: "Approved", tone: "success" },
+  first_pass_approved: { label: "First pass", tone: "neutral" },
+  needs_changes: { label: "Needs changes", tone: "warning" },
+  reverted: { label: "Reverted", tone: "danger" },
+  banned: { label: "Banned", tone: "danger" },
+  first_pass_banned: { label: "Ban proposed", tone: "danger" },
+  ban_overturned: { label: "Ban overturned", tone: "neutral" },
+  sent_back: { label: "Sent back", tone: "neutral" },
+  unshipped: { label: "Unshipped", tone: "neutral" },
+  ban_lifted: { label: "Ban lifted", tone: "neutral" },
+  hours_corrected: { label: "Hours corrected", tone: "warning" },
 };
 
 const QUEUE_SCOPES = [

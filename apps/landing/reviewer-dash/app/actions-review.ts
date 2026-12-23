@@ -19,7 +19,7 @@ import { buildAuditNote, TECHNICAL_FEATURES_MIN } from "../lib/auditNote";
 import { GUIDELINES_SKIP_COOKIE, guidelinesSkipCookieOptions, guidelinesSkipValue, GUIDELINES_VERSION } from "../lib/guidelines";
 import { audit } from "../lib/audit";
 import { clampReviewPanelWidth } from "../lib/staffSettings";
-import { baseProject, staffLabel, JOURNALS } from "../lib/sample/index";
+import { baseProject, shipFor, staffLabel, JOURNALS } from "../lib/sample/index";
 import { patchProject, store, nextSampleId } from "../lib/sample/store";
 import { type AdminAccess } from "../lib/roles";
 import { queueAllows } from "../lib/reviewAccess";
@@ -430,7 +430,7 @@ export async function reviewProject(formData: FormData): Promise<void> {
     demo_seconds: Number(formData.get("demoSeconds") ?? 0) || 0,
     total_seconds: Number(formData.get("totalSeconds") ?? 0) || 0,
     created_at: now,
-    player_name: "",
+    player_name: shipFor(projectId)?.builder ?? project.user_id,
     project_name: project.name,
   });
 
@@ -804,7 +804,7 @@ function sampleAudit(project: ProjectRow, reviewer: string, verdict: ReviewAudit
   return {
     id: nextSampleId(), project_id: project.id, user_id: project.user_id, reviewer, verdict, note, audit_note: "",
     claimed_hours: 0, approved_hours: null, repo_opened: false, demo_opened: false, repo_seconds: 0, demo_seconds: 0, total_seconds: 0,
-    created_at: new Date().toISOString(), player_name: "", project_name: project.name,
+    created_at: new Date().toISOString(), player_name: shipFor(project.id)?.builder ?? project.user_id, project_name: project.name,
   };
 }
 

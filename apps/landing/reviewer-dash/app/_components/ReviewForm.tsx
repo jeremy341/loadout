@@ -14,7 +14,7 @@ import {
 import { REVIEW_MACROS, MAX_REVIEW_NOTE_LENGTH, expandMacro, hasUnfilledMacroPlaceholder, showReviewMacroPrompt, type CustomReviewMacro } from "@/reviewer-dash/lib/reviewMacros";
 import { dismissReviewerMacroPrompt } from "@/reviewer-dash/app/actions";
 import { reviewProject, applySubmissionEdits, saveReviewDraft, claimForReview, endReviewClaim, sendVerdictOnLeave } from "@/reviewer-dash/app/actions";
-import { redirectErrorMessage } from "@/reviewer-dash/lib/redirectTarget";
+import { redirectErrorMessage, redirectTarget } from "@/reviewer-dash/lib/redirectTarget";
 import { implicitSubmitKey } from "@/reviewer-dash/lib/reviewKeys";
 import { settleLeftVerdict } from "@/reviewer-dash/lib/verdictLeave";
 import { announceVerdict } from "@/reviewer-dash/app/_ui/VerdictNotice";
@@ -937,7 +937,9 @@ export function ReviewForm({
           "The verdict didn't go through. The project probably changed while you had it open (someone else reviewed it, or it left the review queue). Reload to see where it stands. Your notes are kept in this browser.",
         );
       } catch (err) {
-        clearReviewCheer();
+        // A verdict that sticks arrives here too (the redirect to the next ship), so the celebration flag is only dropped for a
+        // refusal or a real error.
+        if (redirectTarget(err) === null || redirectErrorMessage(err)) clearReviewCheer();
         // A validation failure redirects back to this same page with ?error=,
         // which doesn't remount the form: re-enable it and repeat the message
         // next to the buttons, where the reviewer is looking.

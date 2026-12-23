@@ -15,6 +15,7 @@ import { REVIEW_MACROS, MAX_REVIEW_NOTE_LENGTH, expandMacro, hasUnfilledMacroPla
 import { dismissReviewerMacroPrompt } from "@/reviewer-dash/app/actions";
 import { reviewProject, applySubmissionEdits, saveReviewDraft, claimForReview, endReviewClaim, sendVerdictOnLeave } from "@/reviewer-dash/app/actions";
 import { redirectErrorMessage } from "@/reviewer-dash/lib/redirectTarget";
+import { implicitSubmitKey } from "@/reviewer-dash/lib/reviewKeys";
 import { settleLeftVerdict } from "@/reviewer-dash/lib/verdictLeave";
 import { announceVerdict } from "@/reviewer-dash/app/_ui/VerdictNotice";
 import {
@@ -1025,7 +1026,16 @@ export function ReviewForm({
     <div className="rf flex flex-col gap-4">
       {claimRow}
 
-      <form ref={formRef} data-review-form onSubmit={onSubmit} onInput={onEdit} className="rf-form">
+      <form
+        ref={formRef}
+        data-review-form
+        onSubmit={onSubmit}
+        onInput={onEdit}
+        onKeyDown={(e) => {
+          if (implicitSubmitKey(e, (e.target as HTMLElement).tagName)) e.preventDefault();
+        }}
+        className="rf-form"
+      >
         {draftSource === "local" && (
           <Callout tone="warning" icon="history">
             Restored your unsaved notes from last time you had this open.

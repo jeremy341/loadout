@@ -114,6 +114,13 @@ export default async function FormsPage({ searchParams }: { searchParams: Promis
   await requirePage("owner");
   const { ok, error } = await searchParams;
   const [submissions, configs] = await Promise.all([listFormSubmissions(), listFormConfigs()]);
+  // Saved rows hold the staff member's id; show the name.
+  const names = await slackHandles([
+    ...submissions.flatMap((s) => [s.decided_by, s.interesting_by]),
+    ...configs.map((c) => c.updated_by),
+  ]);
+  const nameOf = (id: string) => names.get(id) ?? id;
+  const shownSubmissions = submissions.map((s) => ({ ...s, decided_by: nameOf(s.decided_by), interesting_by: nameOf(s.interesting_by) }));
   // form_key -> {question key -> label}, so an answer's heading shows the
   // actual question asked instead of its internal storage key (e.g.
   // "message"). Falls back to the raw key if a question was since
@@ -135,7 +142,7 @@ export default async function FormsPage({ searchParams }: { searchParams: Promis
       <Details summary={`Form settings (${configs.length} form${configs.length === 1 ? "" : "s"})`}>
       <section className="flex flex-col gap-3">
         {configs.map((c) => (
-          <FormEditor key={c.form_key} config={c} />
+          <FormEditor key={c.form_key} config={{ ...c, updated_by: nameOf(c.updated_by) }} />
         ))}
         <Card>
           <CardHeader title="New form" icon="plus" />
@@ -151,7 +158,7 @@ export default async function FormsPage({ searchParams }: { searchParams: Promis
       </section>
       </Details>
 
-      <Submissions submissions={submissions} labels={questionLabelsByForm} />
+      <Submissions submissions={shownSubmissions} labels={questionLabelsByForm} />
     </div>
   );
 }

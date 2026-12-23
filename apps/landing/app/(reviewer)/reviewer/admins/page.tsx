@@ -13,6 +13,7 @@ import {
 } from "@/reviewer-dash/lib/guard";
 import { FULFILMENT_LEAD, MODERATOR } from "@/lib/reviewer/access";
 import { listAdmins, listHelpers, listFulfillers } from "@/reviewer-dash/lib/db";
+import { slackHandles } from "@/reviewer-dash/lib/slack";
 import {
   addReviewer,
   addFraudReviewer,
@@ -56,6 +57,21 @@ export const dynamic = "force-dynamic";
 //   the one page that adds or removes staff (owner decision, 21 Dec 2026): Tickets, Reviewers and Fulfillers only list people. Removing
 //   a reviewer needs a written reason, so it sits on their own page, opened with Manage here, beside their access settings.
 
+// Rows are keyed by the team identifier, which for a signed-up account without a handle or Slack ID is its internal id. The name
+// leads and the identifier stays beside it, so two people with the same name can still be told apart.
+function Person({ id, names }: { id: string; names: Map<string, string> }) {
+  const name = names.get(id) ?? id;
+  if (name === id) return <Mono>{id}</Mono>;
+  return (
+    <>
+      {name}{" "}
+      <Muted className="text-xs font-normal">
+        <Mono>{id}</Mono>
+      </Muted>
+    </>
+  );
+}
+
 function SlackIdForm({
   action,
   label,
@@ -80,6 +96,7 @@ function PeopleCard({
   title,
   icon,
   ids,
+  names,
   add,
   addLabel,
   remove,
@@ -88,6 +105,7 @@ function PeopleCard({
   title: string;
   icon: GlyphName;
   ids: string[];
+  names: Map<string, string>;
   add: (formData: FormData) => Promise<void>;
   addLabel: string;
   remove: (formData: FormData) => Promise<void>;
@@ -98,16 +116,16 @@ function PeopleCard({
       <CardHeader title={title} icon={icon} count={ids.length} />
       <SlackIdForm action={add} label={addLabel} />
       {note && <p className="hc-caption px-4 pb-4 text-sm">{note}</p>}
-      <Table headers={["Handle", <ActionsHeader key="a" />]}>
+      <Table headers={["Person", <ActionsHeader key="a" />]}>
         {ids.map((id) => (
           <tr key={id}>
             <td className="font-bold">
-              <Mono>{id}</Mono>
+              <Person id={id} names={names} />
             </td>
             <td className="text-right">
               <form action={remove}>
                 <input type="hidden" name="slackId" value={id} />
-                <ActionButton variant="ghost" size="sm" pendingLabel="Removing..." confirm={`Remove ${id}?`}>
+                <ActionButton variant="ghost" size="sm" pendingLabel="Removing..." confirm={`Remove ${names.get(id) ?? id}?`}>
                   Remove
                 </ActionButton>
               </form>
@@ -121,12 +139,13 @@ function PeopleCard({
 }
 
 // The two roles LOADOUT added (lib/reviewer/access.ts): each is one grant on the person's team row, added and removed here.
-function DeskRoleCards({ admins }: { admins: { slack_id: string; permissions: string[] }[] }) {
+function DeskRoleCards({ admins, names }: { admins: { slack_id: string; permissions: string[] }[]; names: Map<string, string> }) {
   return (
     <>
       <PeopleCard
         title="Moderators"
         icon="private"
+        names={names}
         ids={admins.filter((a) => a.permissions.includes(MODERATOR)).map((a) => a.slack_id)}
         add={addModerator}
         addLabel="Add moderator"
@@ -137,6 +156,7 @@ function DeskRoleCards({ admins }: { admins: { slack_id: string; permissions: st
       <PeopleCard
         title="Fulfilment leads"
         icon="package"
+        names={names}
         ids={admins.filter((a) => a.permissions.includes(FULFILMENT_LEAD)).map((a) => a.slack_id)}
         add={addFulfilmentLead}
         addLabel="Add fulfilment lead"
@@ -154,6 +174,7 @@ export default async function AdminsPage({ searchParams }: { searchParams: Promi
   const reviewers = admins.filter(
     (a) => a.permissions.includes(REVIEW) && !a.permissions.includes(NO_REVIEW),
   );
+  const names = await slackHandles([...owners, ...[...helpers, ...fulfillers].map((p) => p.slack_user_id), ...admins.map((a) => a.slack_id)]);
 
   return (
     <div className="flex flex-col gap-6 [&>header]:mb-0">
@@ -178,7 +199,7 @@ export default async function AdminsPage({ searchParams }: { searchParams: Promi
             {owners.map((id) => (
               <tr key={id}>
                 <td className="font-bold">
-                  <Mono>{id}</Mono>
+                  <Person id={id} names={names} />
                 </td>
               </tr>
             ))}
@@ -253,6 +274,7 @@ export default async function AdminsPage({ searchParams }: { searchParams: Promi
         <PeopleCard
           title="Integrity reviewers"
           icon="view"
+          names={names}
           ids={admins.filter((a) => a.permissions.includes(FRAUD_REVIEW)).map((a) => a.slack_id)}
           add={addFraudReviewer}
           addLabel="Add integrity reviewer"
@@ -263,6 +285,7 @@ export default async function AdminsPage({ searchParams }: { searchParams: Promi
         <PeopleCard
           title="Helpers"
           icon="support-fill"
+          names={names}
           ids={helpers.map((h) => h.slack_user_id)}
           add={addHelperAction}
           addLabel="Add helper"
@@ -273,6 +296,7 @@ export default async function AdminsPage({ searchParams }: { searchParams: Promi
         <PeopleCard
           title="Fulfillers"
           icon="package-seam"
+          names={names}
           ids={fulfillers.map((f) => f.slack_user_id)}
           add={addFulfillerAction}
           addLabel="Add fulfiller"
@@ -280,7 +304,7 @@ export default async function AdminsPage({ searchParams }: { searchParams: Promi
           note="Fulfillers pack and ship orders. Nothing else on this site opens for them. Someone still holding open orders can't be removed until those are taken over or finished."
         />
 
-        <DeskRoleCards admins={admins} />
+        <DeskRoleCards admins={admins} names={names} />
 
         <SelfReviewCard />
       </div>

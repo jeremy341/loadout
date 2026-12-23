@@ -100,10 +100,13 @@ export default async function ReviewerLayout({ children }: { children: React.Rea
             )}
             <div className="rv-topbar-end flex min-w-0 max-w-full items-center justify-end gap-2 sm:gap-3">
               <span className="hidden text-sm 2xl:inline">
-                <span className="font-medium">{firstName}</span>{" "}
-                <span className="hc-muted">
-                  (<Mono>{session.slackId}</Mono>)
-                </span>
+                <span className="font-medium">{firstName}</span>
+                {session.slackId !== session.personId && (
+                  <span className="hc-muted">
+                    {" "}
+                    (<Mono>{session.slackId}</Mono>)
+                  </span>
+                )}
               </span>
               {/* The page note and this control explain the reviewer sample-preview boundary. */}
               {reviewerSamplesOn() && <SampleDataInfo />}

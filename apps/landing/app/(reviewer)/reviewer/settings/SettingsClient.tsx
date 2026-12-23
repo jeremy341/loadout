@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition, type CSSProperties } from "react";
+import { useEffect, useState, useTransition, type CSSProperties, type ReactNode } from "react";
 import Icon from "@hackclub/icons";
 import { saveStaffSettings } from "@/reviewer-dash/app/actions";
 import { ReviewMacroEditor } from "@/reviewer-dash/app/_components/ReviewMacroEditor";
@@ -89,7 +89,7 @@ export default function SettingsClient({
   durable,
 }: {
   initial: StaffSettings;
-  account: { name: string; slackId: string };
+  account: { name: string; slackId: string | null };
   canEditReviewMacros: boolean;
   // The feature flags, for owners; null for everyone else, who then get no Flags section.
   flags: FlagRow[] | null;
@@ -260,7 +260,7 @@ export default function SettingsClient({
             <DescriptionList
               items={[
                 ["Name", account.name],
-                ["Handle", <Mono key="handle">{account.slackId}</Mono>],
+                ...(account.slackId ? [["Handle", <Mono key="handle">{account.slackId}</Mono>] as [string, ReactNode]] : []),
               ]}
             />
             <p className="hc-caption mt-3 text-sm">

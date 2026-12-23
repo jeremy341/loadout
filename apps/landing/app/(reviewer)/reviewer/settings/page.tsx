@@ -24,7 +24,7 @@ export default async function SettingsPage() {
       <Muted className="mb-4 block">
         To use the reviewer site from Claude Code or another MCP client, make a token on <TextLink href="/mcp">MCP access</TextLink>.
       </Muted>
-      <SettingsClient initial={settings} account={{ name: access.session.name, slackId: access.session.slackId }} canEditReviewMacros={access.isReviewer || access.isOwner} flags={flags} kept={kept} durable={durable} />
+      <SettingsClient initial={settings} account={{ name: access.session.name, slackId: access.session.slackId === access.session.personId ? null : access.session.slackId }} canEditReviewMacros={access.isReviewer || access.isOwner} flags={flags} kept={kept} durable={durable} />
     </div>
   );
 }

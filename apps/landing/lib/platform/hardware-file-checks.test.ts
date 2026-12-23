@@ -20,6 +20,24 @@ describe("checkHardwareFiles", () => {
     });
   });
 
+  it("recognizes editable KiCad board and schematic files on their own", () => {
+    for (const source of ["pcb/controller.KICAD_PCB", "pcb/controller.kicad_sch"]) {
+      expect(checkHardwareFiles([source, "exports/controller.step", "bom.csv"], "![Board](./board.png)")).toEqual({
+        bomMissing: "pass",
+        stepMissing: "pass",
+        cadSourceMissing: "pass",
+        readmeNoImage: "pass",
+      });
+    }
+  });
+
+  it("does not mistake KiCad settings, Gerbers or STEP for editable source", () => {
+    expect(checkHardwareFiles([
+      "pcb/controller.kicad_pro", "pcb/controller.kicad_prl", "exports/controller.gbr",
+      "exports/controller.drl", "exports/controller.step", "bom.csv", "pcb/controller.kicad_pcb.bak",
+    ], "![Board](./board.png)").cadSourceMissing).toBe("fail");
+  });
+
   it("accepts an Onshape URL when no CAD file is in the repository", () => {
     expect(checkHardwareFiles([], "Open the design at https://cad.onshape.com/documents/example").cadSourceMissing).toBe("pass");
   });

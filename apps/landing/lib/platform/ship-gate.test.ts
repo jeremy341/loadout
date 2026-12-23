@@ -142,6 +142,30 @@ describe("checkShip", () => {
     }
   });
 
+  it("ships a complete KiCad board with editable sources and an automatically linked Lapse", () => {
+    const readmeText = Array(120).fill("word").join(" ") + "\n\n![Board](./images/board.png)";
+    const context: ShipContext = {
+      ...ready,
+      repoFiles: ["pcb/controller.kicad_pcb", "pcb/controller.kicad_sch", "pcb/controller.kicad_pro", "exports/controller.step", "bom.csv"],
+      readmeText,
+      lapseRecordings: 1,
+      finishedBuild: true,
+    };
+    const project = { ...good, track: "Hardware" };
+    const result = checkShip(project, [entry()], NOW, context);
+    expect(result.items.find((item) => item.code === "cad_source_missing")?.state).toBe("pass");
+    expect(result.ok).toBe(true);
+    expect(firstTriggerBlocker(result)).toBeNull();
+
+    const exportOnly = checkShip(project, [entry()], NOW, {
+      ...context,
+      repoFiles: ["pcb/controller.kicad_pro", "exports/controller.step", "exports/controller.gbr", "bom.csv"],
+    });
+    expect(exportOnly.ok).toBe(false);
+    expect(exportOnly.blockers.map((blocker) => blocker.code)).toEqual(["cad_source_missing"]);
+    expect(firstTriggerBlocker(exportOnly)?.code).toBe("cad_source_missing");
+  });
+
   it("accepts an Onshape README link as the CAD source", () => {
     const readmeText = Array(120).fill("word").join(" ") + "\n\nhttps://cad.onshape.com/documents/example";
     const result = checkShip({ ...good, track: "Hardware" }, [entry()], NOW, { ...ready, repoFiles: [], readmeText });

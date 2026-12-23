@@ -32,7 +32,7 @@ For hardware, help us follow the design through to the device you built. A rende
 | Photos and a working demonstration | The real assembly, its connections and its output. |
 | Tests or measurements | What you checked, under which conditions and what happened. |
 
-Hardware ships also need a bill of materials as a `.csv` file. The ship check looks for it, with a STEP export, the CAD source and a project image in the README. If you fixed a board with a jumper wire, show the fix and update the design files to match. Someone building the published version shouldn't have to rediscover the same fault. Say clearly which parts are simulated, unfinished or untested.
+Hardware ships also need a bill of materials as a `.csv` file. The ship check looks for it, with a STEP export, the editable design source and a project image in the README. For KiCad, the native board (`.kicad_pcb`) or schematic (`.kicad_sch`) counts as source; project settings and Gerber exports alone do not. If you fixed a board with a jumper wire, show the fix and update the design files to match. Someone building the published version shouldn't have to rediscover the same fault. Say clearly which parts are simulated, unfinished or untested.
 
 ## Web apps {#web}
 

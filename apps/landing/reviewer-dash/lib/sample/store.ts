@@ -9,7 +9,7 @@ type Globals = {
   overrides: Map<number, Partial<ProjectRow>>;
   notes: ProjectNoteRow[];
   audits: ReviewAuditRow[];
-  journalApprovals: Map<number, { approved_hours: number | null; deflation_reason: string | null }>;
+  journalApprovals: Map<number, { approved_hours: number | null; deflation_reason: string | null; review_action: string }>;
   ackedGuidelines: Map<string, number>;
   settings: Map<string, StaffSettings>;
   nextId: number;

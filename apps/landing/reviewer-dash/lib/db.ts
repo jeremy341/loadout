@@ -411,6 +411,9 @@ export interface JournalRow {
   // approved_hours deflates, cleared back to null whenever it doesn't (see
   // 0178_journal_deflation_reason.sql).
   deflation_reason: string | null;
+  // What a reviewer decided on this entry this cycle: "approve-all", "partial", "reject" or "clarify". Absent or null means
+  // nobody has decided it, so it counts in full.
+  review_action?: string | null;
   created_at: string;
   edited_at: string | null;
   lapse_url?: string | null;
@@ -512,7 +515,7 @@ async function snapshot(): Promise<Snap> {
   const sampleJournals = (projectId: number): JournalRow[] =>
     JOURNALS.filter((row) => row.project_id === projectId).map((row) => {
       const set = store.journalApprovals.get(row.id);
-      return set ? { ...row, approved_hours: set.approved_hours, deflation_reason: set.deflation_reason } : row;
+      return set ? { ...row, approved_hours: set.approved_hours, deflation_reason: set.deflation_reason, review_action: set.review_action } : row;
     });
   return {
     projects: [...(sample ? PROJECTS.map(current) : []), ...real.projects],

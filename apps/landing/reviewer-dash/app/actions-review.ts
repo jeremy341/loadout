@@ -586,7 +586,8 @@ export async function setJournalHours(formData: FormData): Promise<void> {
   const kept = Math.min(Math.round(hours * 100) / 100, entry.hours);
   const reason = String(formData.get("deflationReason") ?? "").trim();
   if (kept < entry.hours && !reason) bounce(projectId, "Explain why the hours were lowered.");
-  store.journalApprovals.set(journalId, { approved_hours: kept < entry.hours ? kept : null, deflation_reason: kept < entry.hours ? reason : null });
+  const action = kept >= entry.hours ? "approve-all" : kept <= 0 ? "reject" : "partial";
+  store.journalApprovals.set(journalId, { approved_hours: kept < entry.hours ? kept : null, deflation_reason: kept < entry.hours ? reason : null, review_action: action });
   redirect(back(projectId));
 }
 

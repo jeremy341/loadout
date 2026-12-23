@@ -241,6 +241,7 @@ export function journalRow(ship: Pick<DeskShip, "seq" | "status">, entry: DeskSh
     hours: entry.hours,
     approved_hours: kept != null ? kept / 60 : null,
     deflation_reason: cut ? (entry.reviewReason ?? "") : null,
+    review_action: entry.reviewAction,
     created_at: entry.createdAt.toISOString(),
     edited_at: null,
     lapse_url: entry.lapseUrl,

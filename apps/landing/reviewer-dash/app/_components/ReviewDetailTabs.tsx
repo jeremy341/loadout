@@ -142,12 +142,22 @@ function Section({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
+// Where an entry stands this cycle, in words, so an entry nobody has looked at never reads like an approved one.
+function decisionState(action: string | null | undefined, cut: boolean): { label: string; tone: Tone } {
+  if (action === "approve-all") return { label: "Approved", tone: "success" };
+  if (action === "partial") return cut ? { label: "Lowered", tone: "warning" } : { label: "Approved", tone: "success" };
+  if (action === "reject") return { label: "Rejected", tone: "danger" };
+  if (action === "clarify") return { label: "Sent back to clarify", tone: "warning" };
+  return { label: "Not decided · counts in full", tone: "neutral" };
+}
+
 // One journal entry. readOnly is an entry approved on an earlier ship: its hours were credited already, so it shows what was credited
 // and offers no decision.
 function JournalEntry({ entry: j, projectId, contributor, readOnly = false }: { entry: JournalRow; projectId: number; contributor: string | null; readOnly?: boolean }) {
   const claimed = round2(Number(j.hours) || 0);
   const credited = j.approved_hours != null ? round2(Number(j.approved_hours)) : claimed;
   const deflated = !readOnly && hoursCut(Number(j.hours) || 0, j.approved_hours);
+  const state = decisionState(j.review_action, deflated);
   return (
     <li className="flex flex-col gap-2 hc-list-row p-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -160,6 +170,7 @@ function JournalEntry({ entry: j, projectId, contributor, readOnly = false }: { 
               <Badge>{claimed}h claimed</Badge>
             </span>
             {deflated && <Badge tone="warning">{credited}h credited</Badge>}
+            <Badge tone={state.tone} outline={!j.review_action}>{state.label}</Badge>
           </>
         )}
         {j.edited_at && <Muted className="text-xs">edited {formatDateTime(j.edited_at)}</Muted>}

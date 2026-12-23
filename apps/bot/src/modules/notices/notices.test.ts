@@ -489,3 +489,19 @@ describe("notice text from the site is escaped", () => {
     expect<string>(composeText("hello", "javascript:alert(1)", "https://site.test")).toBe("hello");
   });
 });
+
+describe("a helper's dashboard reply", () => {
+  const reply = (text: string) => item({ kind: "ticket-reply:tk_1", slackId: "C0000000009", href: "1700.5", text });
+
+  test("is posted with a mention of its author", async () => {
+    const h = harness();
+    await deliverItem(reply("[by:U0000000005] Try <this>."), h.deps);
+    expect(h.app.posts[0]?.text).toBe("<@U0000000005>: Try &lt;this&gt;.");
+  });
+
+  test("says a helper when the author has no Slack id", async () => {
+    const h = harness();
+    await deliverItem(reply("[by:helper] Try this."), h.deps);
+    expect(h.app.posts[0]?.text).toBe("A helper: Try this.");
+  });
+});

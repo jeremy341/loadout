@@ -192,6 +192,12 @@ model Project {
   proposedBanBy        String?
   proposedBanReason    String?
   bannedAt             DateTime?
+  // Review desk extras (lib/platform/desk-extras.ts): the cosmetic Flagship mark, the final reviewer's checklist ticks and an
+  // owner's one-off extension past the submission deadline (lib/platform/submission-deadline.ts).
+  flagshipAt            DateTime?
+  flagshipBy            String?
+  secondPassChecks      String[]  @default([])
+  deadlineExtendedUntil DateTime?
   createdAt            DateTime              @default(now())
   // Public source and demo addresses (https only, checked in lib/platform/profile.ts).
   repoUrl              String?
@@ -483,6 +489,14 @@ model ShopItem {
   // Where the team priced the item, for checking the price against the real listing (Item details).
   priceSourceUrl String            @default("")
   altSourceUrl   String            @default("")
+  // "parcel" is posted; "digital" (grants, credits, licences) is sent as a link or code with no tracking number.
+  delivery       String            @default("parcel")
+  // A personal item: only this person sees it, and can buy it once. Null for the catalogue everyone sees.
+  reservedForId  String?
+  // Set when staff add or edit an item: the seed then leaves its name, kind, blurb, tracks and limited mark alone.
+  editedAt       DateTime?
+  // Staff deleted the item. The row stays so orders keep their lines.
+  deletedAt      DateTime?
   createdAt DateTime          @default(now())
   updatedAt DateTime          @updatedAt
   stock     ShopOptionStock[]
@@ -532,6 +546,12 @@ model ShopOrder {
   // The sealed shipping address copied from the buyer's session at placement (lib/platform/ship-to.ts). Cleared in the same
   // transaction that marks the order delivered or cancelled. Only the claiming fulfiller and owners may read it.
   shipTo         String?
+  // The buyer's note to the fulfiller. Cleared with shipTo when the order is delivered or cancelled.
+  note           String?
+  // The staff reason for a cancellation, shown to the buyer.
+  cancelReason   String?
+  // The link or code of a no-parcel delivery, sealed like shipTo. A secret: never logged, audited or put in a notice.
+  deliveryCode   String?
   createdAt    DateTime                @default(now())
   updatedAt    DateTime                @updatedAt
   lines        ShopOrderLine[]
@@ -897,6 +917,10 @@ model Idea {
   // open | taken | closed
   status       String                  @default("open")
   createdAt    DateTime                @default(now())
+  // Set while staff have removed it: hidden from every builder page, with the staff-only remover.
+  removedAt    DateTime?
+  removedBy    String?
+  removeReason String?
   votes        IdeaVote[]
   applications IdeaCollabApplication[]
 }
@@ -1326,6 +1350,15 @@ model CustomOrder {
   country         String?
   status          String                  @default("submitted")
   currentQuoteId  String?                 @unique
+  // Fulfilment of an accepted request (status stays "accepted"): who holds it and when it was bought, sent and delivered.
+  claimedById     String?
+  orderedAt       DateTime?
+  shippedAt       DateTime?
+  deliveredAt     DateTime?
+  trackingNumber  String?
+  carrier         String?
+  // Sealed address from the buyer's session at acceptance (ship-to.ts), cleared on delivery.
+  shipTo          String?
   createdAt       DateTime                @default(now())
   updatedAt       DateTime                @updatedAt
   quotes          CustomOrderQuote[]      @relation("CustomOrderQuotes")

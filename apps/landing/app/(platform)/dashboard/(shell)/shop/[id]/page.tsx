@@ -12,8 +12,11 @@ import { Status } from "@/components/ui/Status";
 import { formatDiscount } from "@/lib/platform/progress";
 import { COUPON_LEVELS, requisitionOffer, requisitionReasonText, requisitionsAvailable, requisitionsEarned } from "@/lib/platform/requisitions";
 import { getEarnedShopProgress } from "@/lib/platform/earned-shop-progress";
-import { requireViewer } from "@/lib/platform/session";
-import { hoursOfWork, lockFor, priceFor, shopItemById } from "@/lib/platform/shop";
+import { requireViewer, sessionShipTo } from "@/lib/platform/session";
+import { openShipTo, shipToLines } from "@/lib/platform/ship-to";
+import { availabilityOf, hoursOfWork, lockFor, priceFor } from "@/lib/platform/shop";
+import { buyerCatalogue } from "@/lib/platform/shop-catalogue";
+import { ORDER_MAX_QUANTITY } from "@/lib/platform/shop-rules";
 import { shopOrderingOn } from "@/lib/platform/shop-ordering";
 import { listSaved } from "@/lib/platform/wishlist-data";
 import { placeOrderAction } from "./actions";
@@ -40,8 +43,9 @@ export default async function ShopItemPage({
   const viewer = await requireViewer();
   const { id } = await params;
   const raw = await searchParams;
-  const item = shopItemById(id);
-  if (!item) notFound();
+  const item = (await buyerCatalogue(viewer.id)).find(id);
+  if (!item || item.offShelf) notFound();
+  const { soldOut, left } = availabilityOf(item);
 
   const [ordering, savedIds, progress] = await Promise.all([
     shopOrderingOn(),
@@ -57,6 +61,10 @@ export default async function ShopItemPage({
   const using = offer.eligible && wanted;
   const final = using ? offer.priceWith : price.final;
   const reason = requisitionReasonText(offer.reason);
+  const noParcel = item.delivery === "digital";
+  // The buyer's own address, shown back to them before they spend anything. Only read when there is something to order and post.
+  const address = ordering && !noParcel && !soldOut && !lock ? openShipTo(await sessionShipTo(viewer.id)) : null;
+  const maxQuantity = item.personal ? 1 : Math.max(1, Math.min(ORDER_MAX_QUANTITY, item.stock ?? ORDER_MAX_QUANTITY));
   // Only when the builder simply has none yet: say how one is earned, from the same level table the offer uses.
   const unlock = offer.reason === "no_requisition_available" ? `You earn one at each coupon level in a track: LV.${COUPON_LEVELS.join(", ")}.` : null;
 
@@ -92,14 +100,15 @@ export default async function ShopItemPage({
 
         <div className="pf-shop-item-side">
           <section className="pf-shop-buy pf-paper" aria-labelledby="price-heading">
-            <span className="pf-shop-kind">{item.kind}</span>
+            <span className="pf-shop-kind">{item.personal ? `Only for you · ${item.kind}` : item.kind}</span>
             <h1 className="pf-z-title" data-long="">{item.name}</h1>
-            {item.limited || lock ? (
+            {item.limited || lock || soldOut ? (
               <span className="pf-shop-states">
-                {item.limited ? <Status status="limited" /> : null}
+                {soldOut ? <Status status="sold-out" /> : item.limited ? <Status status="limited" /> : null}
                 {lock ? <Status status="locked" /> : null}
               </span>
             ) : null}
+            {left !== null ? <p className="pf-hint">{left} left</p> : null}
             <OrePrice base={price.base} final={final} large />
             <p className="pf-hint">That is about {hoursOfWork(final)} approved hours of work.</p>
 
@@ -137,9 +146,26 @@ export default async function ShopItemPage({
 
             <RequisitionChoice useRequisition={using} available={offer.available} reason={offer.eligible ? null : reason} unlock={unlock} ordering={ordering} />
 
-            {ordering ? (
-              <ShopOrderForm itemId={item.id} requisition={using} action={placeOrderAction} />
-            ) : (
+            {ordering && soldOut ? (
+              <>
+                <Button variant="primary" size="lg" className="pf-shop-order" aria-disabled="true" aria-describedby="shop-order-why">
+                  Sold out
+                </Button>
+                <p className="pf-hint" id="shop-order-why">None are left. Save it to your wishlist to find it again.</p>
+              </>
+            ) : ordering && !lock ? (
+              <ShopOrderForm
+                itemId={item.id}
+                name={item.name}
+                requisition={using}
+                action={placeOrderAction}
+                unit={price.final}
+                saving={using ? price.final - offer.priceWith : 0}
+                maxQuantity={maxQuantity}
+                noParcel={noParcel}
+                address={address ? shipToLines(address) : null}
+              />
+            ) : ordering ? null : (
               <Button variant="primary" size="lg" className="pf-shop-order" aria-disabled="true" aria-describedby="shop-order-why">
                 Order opens later
               </Button>

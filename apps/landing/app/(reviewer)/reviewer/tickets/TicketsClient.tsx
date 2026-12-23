@@ -1,5 +1,6 @@
 "use client";
 
+import SlidingPill from "@/reviewer-dash/app/_ui/SlidingPill";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Avatar, Badge, Button, Callout, Card, EmptyState, Icon, Input, Muted, Textarea } from "@/reviewer-dash/app/_ui/ui";
 
@@ -260,6 +261,7 @@ export function TicketsClient() {
     <Card padding="flush">
       <div className="flex flex-wrap items-center justify-between gap-3 p-4" style={{ borderBottom: "1px solid var(--border)" }}>
         <div className="hc-segmented w-fit" role="group" aria-label="Filter tickets by status">
+          <SlidingPill id="ticket-status" />
           {TABS.map((t) => (
             <button
               key={t.key}

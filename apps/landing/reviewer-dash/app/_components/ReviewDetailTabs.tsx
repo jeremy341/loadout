@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, useTransition, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import SlidingPill from "@/reviewer-dash/app/_ui/SlidingPill";
+import { useEffect, useRef, useState, useTransition, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { AiTimePanel } from "@/reviewer-dash/app/_components/AiTimePanel";
 import { ReadmePanel } from "@/reviewer-dash/app/_components/ReadmePanel";
 import type { CommitResult } from "@/reviewer-dash/lib/commits";
@@ -10,6 +11,7 @@ import type { YswsShip } from "@/reviewer-dash/lib/ysws";
 import { CommitList } from "@/reviewer-dash/app/_components/CommitList";
 import { renderMarkdown } from "@/reviewer-dash/lib/markdown";
 import { HackatimePanel } from "@/reviewer-dash/app/_components/HackatimePanel";
+import { HackatimeDetail, type HackatimeDetailState } from "./HackatimeDetail";
 import { LapsePanel } from "@/reviewer-dash/app/_components/LapsePanel";
 import DataNote from "@/reviewer-dash/app/_ui/DataNote";
 import { setJournalHours } from "@/reviewer-dash/app/actions";
@@ -27,6 +29,8 @@ const VERDICT_LABEL: Record<string, { label: string; tone: Tone }> = {
   first_pass_banned: { label: "Ban proposed", tone: "danger" },
   ban_overturned: { label: "Ban overturned", tone: "info" },
   sent_back: { label: "Sent back to first pass", tone: "info" },
+  unshipped: { label: "Unshipped", tone: "info" },
+  ban_lifted: { label: "Ban lifted", tone: "info" },
   reverted: { label: "Reverted", tone: "info" },
 };
 
@@ -190,6 +194,7 @@ export function ReviewDetailTabs({
   yswsArchiveStatus,
   yswsImport,
   hackatimeReports,
+  hackatimeDetail,
   lapses,
   repoUrl,
   usedAi,
@@ -208,6 +213,8 @@ export function ReviewDetailTabs({
   yswsImport: YswsImport | null;
   /** One report per contributor with linked Hackatime projects. */
   hackatimeReports: HackatimePersonReport[];
+  // Set for a real ship: whether live Hackatime detail can be read here.
+  hackatimeDetail?: HackatimeDetailState;
   lapses: LapseEvidence[];
   repoUrl: string | null;
   usedAi: boolean;
@@ -227,9 +234,12 @@ export function ReviewDetailTabs({
   }, [commits]);
 
   // The page header links to #hackatime.
+  const tabStrip = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const open = () => {
-      if (location.hash === "#hackatime" && hackatimeReports.length > 0) setTab("hackatime");
+      if (location.hash !== "#hackatime" || hackatimeReports.length === 0) return;
+      setTab("hackatime");
+      tabStrip.current?.scrollIntoView({ block: "nearest" });
     };
     open();
     window.addEventListener("hashchange", open);
@@ -293,14 +303,26 @@ export function ReviewDetailTabs({
     buttons[next]?.focus();
   };
 
+  // Each panel can scroll, so each one takes keyboard focus.
+  const panelProps = (key: TabKey) => ({
+    id: `evidence-panel-${key}`,
+    role: "tabpanel",
+    "aria-labelledby": `evidence-tab-${key}`,
+    tabIndex: 0,
+    hidden: tab !== key,
+  });
+
   return (
-    <Card padding="flush">
-      <div className="hc-tabs hc-tabs-fill hc-tabs-wrap" role="tablist" onKeyDown={onTabsKeyDown}>
+    <Card padding="flush" className="rv-evidence">
+      <div ref={tabStrip} className="hc-tabs hc-tabs-fill hc-tabs-wrap" role="tablist" onKeyDown={onTabsKeyDown}>
+        <SlidingPill id="ship-evidence" />
         {tabs.map((t, i) => (
           <button
             key={t.key}
+            id={`evidence-tab-${t.key}`}
             type="button"
             role="tab"
+            aria-controls={`evidence-panel-${t.key}`}
             aria-selected={tab === t.key}
             tabIndex={tab === t.key ? 0 : -1}
             className="hc-tab gap-2"
@@ -313,7 +335,7 @@ export function ReviewDetailTabs({
         ))}
       </div>
 
-      <div role="tabpanel" hidden={tab !== "commits"}>
+      <div {...panelProps("commits")}>
         {sampleShip && (
           <DataNote kind="sample" className="mx-4 mt-3">
             These commits are sample evidence. No repository was read. Nothing here is saved.
@@ -322,11 +344,11 @@ export function ReviewDetailTabs({
         <CommitList result={commitsState} projectId={projectId} onCommitsChange={setCommitsState} />
       </div>
 
-      <div role="tabpanel" hidden={tab !== "readme"}>
+      <div {...panelProps("readme")}>
         <ReadmePanel projectId={projectId} active={tab === "readme"} />
       </div>
 
-      <div role="tabpanel" hidden={tab !== "hackatime"}>
+      <div {...panelProps("hackatime")}>
         {sampleHackatime && (
           <DataNote kind="sample" className="mx-4 mt-3">
             Sample data. Hackatime is not connected; no account was queried.
@@ -337,6 +359,7 @@ export function ReviewDetailTabs({
             {multipleContributors && (
               <p className="hc-eyebrow px-4 pt-4">{contributorNames[userId] ?? name ?? "Contributor"}</p>
             )}
+            {hackatimeDetail && <HackatimeDetail projectId={projectId} userId={userId} state={hackatimeDetail} />}
             <HackatimePanel report={report} />
           </div>
         ))}
@@ -346,7 +369,7 @@ export function ReviewDetailTabs({
         </section>
       </div>
 
-      <div role="tabpanel" hidden={tab !== "journals"}>
+      <div {...panelProps("journals")}>
         {journals.length === 0 ? (
           <EmptyState title="No journal entries" icon="docs" />
         ) : (
@@ -377,7 +400,7 @@ export function ReviewDetailTabs({
         )}
       </div>
 
-      <div role="tabpanel" hidden={tab !== "ysws"}>
+      <div {...panelProps("ysws")}>
         {yswsImport && (
           <div className="border-b border-[var(--border)] p-4">
             <Callout tone="info" icon="important">
@@ -461,7 +484,7 @@ export function ReviewDetailTabs({
         )}
       </div>
 
-      <div role="tabpanel" hidden={tab !== "reviews"}>
+      <div {...panelProps("reviews")}>
         {reviewAudits.length === 0 ? (
           <EmptyState title="No past reviews" icon="history">
             This is the first time anyone is reviewing it.
@@ -514,7 +537,7 @@ export function ReviewDetailTabs({
       </div>
 
       {canViewAiTime && (
-        <div role="tabpanel" hidden={tab !== "ai_time"}>
+        <div {...panelProps("ai_time")}>
           <AiTimePanel
             commits={commitsState.commits}
             usedAi={usedAi}

@@ -1,4 +1,5 @@
 /* eslint-disable @next/next/no-img-element */
+import SlidingPill from "@/reviewer-dash/app/_ui/SlidingPill";
 import Link from "next/link";
 import type { ComponentProps, ComponentPropsWithoutRef, ReactNode } from "react";
 import HcIcon, { type GlyphName } from "@hackclub/icons";
@@ -648,6 +649,7 @@ export function LinkTabs({
   return (
     // Navigation, not a tab widget: links with aria-current, no tablist/tab roles.
     <nav className="hc-tabs hc-tabs-wrap" aria-label="Sections">
+      <SlidingPill id="link-tabs" />
       {tabs.map((tab) => (
         <Link
           key={tab.key}

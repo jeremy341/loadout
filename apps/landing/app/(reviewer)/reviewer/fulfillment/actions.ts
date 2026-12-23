@@ -8,6 +8,7 @@ import type { FormState } from "@/lib/platform/actions";
 import { checkReason } from "@/lib/platform/audit";
 import { databaseConfigured } from "@/lib/platform/db";
 import { declineCustomOrder, issueCustomOrderQuote, requestCustomOrderChanges } from "@/lib/platform/custom-orders-data";
+import * as custom from "@/lib/platform/custom-fulfilment-data";
 import * as fulfilment from "@/lib/platform/fulfilment-data";
 import * as orders from "@/lib/platform/orders-data";
 import { parseCostUsd } from "@/reviewer-dash/lib/amounts";
@@ -83,8 +84,63 @@ export const approveDeskBudget = guardedAction("fulfilment.approve_budget", "ful
 
 export const cancelDeskOrder = guardedAction("fulfilment.cancel", "owner", async (access, _prev: FormState, formData: FormData) => {
   if (!confirmed(formData)) return { status: "error", message: "Tick the box to confirm the cancellation first." } satisfies FormState;
-  return transition(formData, (orderId) => orders.cancelOrderAsStaff(orderId, as(access), field(formData, "expectedStatus")), "Cancelled and refunded. The address was deleted.");
+  return transition(formData, (orderId) => orders.cancelOrderAsStaff(orderId, as(access), field(formData, "expectedStatus"), formData.get("reason")), "Cancelled and refunded. The buyer can read your reason. The address was deleted.");
 });
+
+// ---- Releasing, undoing and sending without a parcel ----
+
+export const unclaimDeskOrder = guardedAction("fulfilment.unclaim", "fulfiller", async (access, _prev: FormState, formData: FormData) =>
+  transition(formData, (orderId) => fulfilment.unclaimOrder(orderId, as(access), access.isOwner || access.isFulfilmentLead), "Released. Anyone can claim it now."),
+);
+
+export const unfulfilDeskOrder = guardedAction("fulfilment.unfulfil", "owner", async (access, _prev: FormState, formData: FormData) =>
+  transition(formData, (orderId) => orders.unfulfilOrder(orderId, as(access), formData.get("reason")), "Undone. The order is placed again and its payout was taken back."),
+);
+
+// The link or code is a secret. It goes straight to the data layer, which seals it; it is never echoed back in a message.
+const delivery = (formData: FormData) => ({ value: formData.get("value"), note: formData.get("note") });
+
+export const sendDeskDelivery = guardedAction("fulfilment.send_delivery", "fulfiller", async (access, _prev: FormState, formData: FormData) => {
+  const cost = field(formData, "cost") ? costCents(formData) : undefined;
+  if (cost === null) return { status: "error", message: "Enter what you paid in US dollars, for example 12.50." } satisfies FormState;
+  return transition(formData, (orderId) => orders.sendDelivery(orderId, as(access), { ...delivery(formData), costCents: cost }, access.isOwner), "Sent. The buyer can see it on their order page.");
+});
+
+export const replaceDeskDelivery = guardedAction("fulfilment.replace_delivery", "owner", async (access, _prev: FormState, formData: FormData) =>
+  transition(formData, (orderId) => orders.replaceDelivery(orderId, as(access), { ...delivery(formData), reason: formData.get("reason") }), "Replaced."),
+);
+
+// ---- Accepted Custom Orders: claimed, bought, shipped and delivered like any order ----
+
+async function customStep(formData: FormData, run: (id: string) => Promise<Outcome>, saved: string): Promise<FormState> {
+  if (!databaseConfigured()) return { status: "error", message: "The orders database is not connected here." };
+  const outcome = await run(field(formData, "order").slice(0, 40));
+  if (!outcome.ok) return { status: "error", message: outcome.message };
+  refresh();
+  return { status: "saved", message: saved };
+}
+
+export const claimCustomDeskOrder = guardedAction("custom-order.claim", "fulfiller", async (access, _prev: FormState, formData: FormData) =>
+  customStep(formData, (id) => custom.claimCustomOrder(id, as(access), access.isOwner), "Claimed."),
+);
+
+export const releaseCustomDeskOrder = guardedAction("custom-order.release", "fulfiller", async (access, _prev: FormState, formData: FormData) =>
+  customStep(formData, (id) => custom.releaseCustomOrder(id, as(access), access.isOwner || access.isFulfilmentLead), "Released."),
+);
+
+export const buyCustomDeskOrder = guardedAction("custom-order.buy", "fulfiller", async (access, _prev: FormState, formData: FormData) => {
+  const cost = costCents(formData);
+  if (cost === null) return { status: "error", message: "Enter what you paid in US dollars, for example 12.50." } satisfies FormState;
+  return customStep(formData, (id) => custom.buyCustomOrder(id, as(access), { supplier: formData.get("supplier"), costCents: cost }, access.isOwner), "Marked ordered.");
+});
+
+export const shipCustomDeskOrder = guardedAction("custom-order.ship", "fulfiller", async (access, _prev: FormState, formData: FormData) =>
+  customStep(formData, (id) => custom.shipCustomOrder(id, as(access), { trackingNumber: formData.get("tracking"), carrier: formData.get("carrier") }), "Marked shipped."),
+);
+
+export const deliverCustomDeskOrder = guardedAction("custom-order.deliver", "fulfilment_lead", async (access, _prev: FormState, formData: FormData) =>
+  customStep(formData, (id) => custom.deliverCustomOrder(id, as(access), access.isOwner), "Marked delivered. The address was deleted."),
+);
 
 export const correctDeskShipment = guardedAction("fulfilment.correct", "owner", async (access, _prev: FormState, formData: FormData) => {
   const reason = checkReason(formData.get("reason"));
@@ -127,12 +183,25 @@ export const requestCustomOrderChangesAction = guardedAction("custom-order.chang
   const result = await requestCustomOrderChanges(field(formData, "orderId"), as(access), formData.get("reason"));
   if (!result.ok) return { status: "error", field: result.field, message: result.message };
   refresh();
-  return { status: "saved", message: "Changes requested. The participant was notified." };
+  return { status: "saved", message: "Changes requested." };
 });
 
 export const declineCustomOrderAction = guardedAction("custom-order.decline", "owner", async (access, _previous: FormState, formData: FormData): Promise<FormState> => {
   const result = await declineCustomOrder(field(formData, "orderId"), as(access), formData.get("reason"));
   if (!result.ok) return { status: "error", field: result.field, message: result.message };
   refresh();
-  return { status: "saved", message: "Request declined with a reason. The participant was notified." };
+  return { status: "saved", message: "Request declined with a reason." };
+});
+
+// ---- Grants and digital items sent outside LOADOUT ----
+
+export const markGrantsSent = guardedAction("fulfilment.mark_grants_sent", "owner", async (access, _prev: FormState, formData: FormData): Promise<FormState> => {
+  if (!databaseConfigured()) return { status: "error", message: "The orders database is not connected here." };
+  if (!confirmed(formData)) return { status: "error", message: "Tick the box to confirm these have been sent." };
+  const ids = formData.getAll("order").filter((value): value is string => typeof value === "string" && value.length <= 40);
+  const result = await orders.markSentElsewhere(ids, as(access), formData.get("note"));
+  if (!result.ok) return { status: "error", message: result.message };
+  refresh();
+  const skipped = result.skipped ? ` ${result.skipped} skipped (already sent, flagged, or your own).` : "";
+  return { status: "saved", message: `Marked ${result.sent} as sent.${skipped}` };
 });

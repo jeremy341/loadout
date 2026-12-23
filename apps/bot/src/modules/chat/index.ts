@@ -12,13 +12,15 @@ import { isOwnMessage } from "../../contracts/identity";
 import { escapeText, userText } from "../../slack/egress";
 import { getSlackWeb, type SlackWeb } from "../../slack/app";
 import type { BotModule, Ctx, TimeoutScheduler } from "../../types";
+import { docsAnswerText } from "../desk/intake";
+import { plainSlackText } from "../../slack/incoming-text";
 import { identityProblem } from "../memory/identity";
 import { labelPeople, mentionsKnownName, neutraliseText, type People } from "../recap/neutral";
 import { filterReply } from "../safety/filter";
 import { SEARCH_DECISION_SYSTEM, parseSearchQuery, resultsBlock, webSearch } from "./search";
 import {
   CHAT_INPUT_MAX, CHAT_MAX_TOKENS, CONTEXT_MESSAGES, FACTS_IN_PROMPT, JOIN_DECISION_SYSTEM, MEMORY_SYSTEM,
-  TRAIT_CHANCE, TRAITS_SYSTEM, batchDelayMs, chatIntent, conversationKey, parseFacts, parseJoinDecision, parseReaction, parseTraits, personaPrompt, threadMute,
+  TRAIT_CHANCE, TRAITS_SYSTEM, batchDelayMs, chatIntent, conversationKey, docsQuestion, parseFacts, parseJoinDecision, parseReaction, parseTraits, personaPrompt, threadMute,
   type ChatEvent, type ChatIntent,
 } from "./rules";
 
@@ -252,10 +254,28 @@ async function plannedReply(env: Env, batch: Batch, talk: Conversation, target: 
   return { reaction, text: checkedReply(env, batch.intent, text, talk.people) };
 }
 
+// The same answer path as /loadout-ask, with its switch (DOCS_ANSWERS_ENABLED) and limits. Null when the Docs do not cover the question
+// or the path is unavailable; the ordinary conversation reply follows then.
+async function docsReply(env: Env, target: ChatEvent) {
+  const { ctx } = env;
+  const question = docsQuestion(target, ctx.botUserId);
+  if (question === null) return null;
+  const answer = await ctx
+    .answer(plainSlackText(question), { lane: "ask", userId: target.user ?? "", channelId: target.channel })
+    .catch(() => null);
+  if (!answer || answer.unavailable || answer.notice) return null;
+  return docsAnswerText(ctx.config, answer);
+}
+
 async function runBatch(env: Env, batch: Batch): Promise<void> {
   const { ctx } = env;
   const target = targetOf(env, batch);
   const speaker = target.user ?? "";
+  const covered = batch.intent === "reply" ? await docsReply(env, target) : null;
+  if (covered !== null) {
+    await ctx.say({ channel: target.channel, text: covered, ...replyThread(target) });
+    return;
+  }
   const talk = await conversation(env, batch);
   if (batch.intent === "join" && !(await shouldJoin(env, batch, talk, speaker))) return;
   const planned = await plannedReply(env, batch, talk, target);

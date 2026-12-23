@@ -6,7 +6,7 @@
 //   listDeskShips()                        every ship in a desk state, oldest wait first
 //   listPersonNames(ids)                   id -> display name
 //   pendingOreFor(projectId)               sum of pending approved-hours rows for the project
-//   listShipAudits(projectId?, limit?)     the review history from AuditEvent rows (action "review.*", audit.ts REVIEW_AUDIT_PREFIX)
+//   listShipAudits({projectId?, actions?, limit?})  the review history from AuditEvent rows (action "review.*", audit.ts REVIEW_AUDIT_PREFIX)
 //   assignmentView(ship, now)              { reservedFor, hoursLeft, locked, reminderDue } for the first-pass queue
 //   factsForReviewer(ship, viewerId)       the ShipFacts a viewer's decision is made on: a collaborator or invitee under a
 //                                          SelfReviewException for this project is taken off the lists for that viewer only
@@ -92,6 +92,10 @@ export type DeskShip = {
   assignmentRemindedAt: Date | null;
   proposedBanBy: string | null;
   proposedBanReason: string | null;
+  flagshipAt: Date | null;
+  secondPassChecks: string[];
+  deadlineExtendedUntil: Date | null;
+  statusChangedAt: Date | null;
   // No email. birthday is read on both loads: the reviewer dash shows the "turned 19 since shipping" flag, and the server
   // verdict action derives that same flag itself so a caller cannot drop the age justification.
   owner: { id: string; displayName: string; birthday: Date | null };
@@ -146,6 +150,10 @@ const baseSelect = {
   assignmentRemindedAt: true,
   proposedBanBy: true,
   proposedBanReason: true,
+  flagshipAt: true,
+  secondPassChecks: true,
+  deadlineExtendedUntil: true,
+  statusChangedAt: true,
   claimedBy: true,
   claimedAt: true,
   claimHeartbeatAt: true,
@@ -268,13 +276,28 @@ export async function pendingOreFor(projectId: string): Promise<number> {
 
 export type ShipAudit = { id: string; projectId: string; actorId: string; action: string; reason: string; after: Record<string, unknown>; createdAt: Date };
 
-export async function listShipAudits(projectId?: string, limit = 200): Promise<ShipAudit[]> {
+// The history rows. `actions` narrows to the rows that are wanted (verdicts, notes): claims and five-minute heartbeats are
+// "review." rows too and would otherwise crowd the real history out of any limit. No limit unless one is asked for.
+export async function listShipAudits(filter: { projectId?: string; actions?: readonly string[]; limit?: number } = {}): Promise<ShipAudit[]> {
   const rows = await db().auditEvent.findMany({
-    where: { targetType: "project", action: { startsWith: REVIEW_AUDIT_PREFIX }, ...(projectId ? { targetId: projectId } : {}) },
+    where: {
+      targetType: "project",
+      action: filter.actions ? { in: [...filter.actions] } : { startsWith: REVIEW_AUDIT_PREFIX },
+      ...(filter.projectId ? { targetId: filter.projectId } : {}),
+    },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-    take: limit,
+    ...(filter.limit ? { take: filter.limit } : {}),
   });
   return rows.map((row) => ({ id: row.id, projectId: row.targetId, actorId: row.actorId, action: row.action, reason: row.reason, after: (row.after as Record<string, unknown> | null) ?? {}, createdAt: row.createdAt }));
+}
+
+// Who and what an audit row is about, for any project: an unshipped one is a draft again and no longer on the desk.
+export type AuditProject = { id: string; seq: number; title: string; status: string; ownerId: string };
+export async function listAuditProjects(ids: readonly string[]): Promise<Map<string, AuditProject>> {
+  const unique = [...new Set(ids)];
+  if (unique.length === 0) return new Map();
+  const rows = await db().project.findMany({ where: { id: { in: unique } }, select: { id: true, seq: true, title: true, status: true, ownerId: true } });
+  return new Map(rows.map((row) => [row.id, row]));
 }
 
 // First-pass queue flags, computed on read (no cron yet): who the ship is reserved for, how long is left, and whether the 24 hour

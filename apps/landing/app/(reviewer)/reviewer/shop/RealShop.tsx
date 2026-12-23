@@ -2,10 +2,43 @@ import { listStaffCatalogue, STOCK_MAX, type StaffCatalogueItem } from "@/lib/pl
 import { DISCOUNT_CAP_PERCENT } from "@/lib/platform/shop";
 import { saleEndField, saleEndText, salePercentAt, SALE_MAX_PERCENT, type ShopSale } from "@/lib/platform/shop-sale";
 import { readShopSale } from "@/lib/platform/shop-sale-data";
-import { ActionButton, Badge, Card, CardHeader, EmptyState, Field, Flash, Input, PageHeader, Table } from "@/reviewer-dash/app/_ui/ui";
-import { endSale, setItemStock, setSale, showShopItem } from "./real-actions";
+import { ActionButton, Badge, Card, CardHeader, Checkbox, Details, EmptyState, Field, Flash, Input, PageHeader, Table } from "@/reviewer-dash/app/_ui/ui";
+import { CsvImport } from "./CsvImport";
+import { ItemFields, SilentBox } from "./ItemFields";
+import { addItem, endSale, setItemStock, setSale, showShopItem } from "./real-actions";
 
-const OK_MESSAGE: Record<string, string> = { shown: "Item shown in the shop.", hidden: "Item hidden from the shop.", stock: "Stock saved.", sale: "Sale saved.", "sale-ended": "Sale ended." };
+const OK_MESSAGE: Record<string, string> = { added: "Item added.", shown: "Item shown in the shop.", hidden: "Item hidden from the shop.", stock: "Stock saved.", sale: "Sale saved.", "sale-ended": "Sale ended." };
+
+function AddItemCard({ kinds, open }: { kinds: string[]; open: boolean }) {
+  return (
+    <Card className="sp-add">
+      <Details summary="Add an item" open={open}>
+        <form action={addItem} className="flex flex-col gap-4">
+          <ItemFields kinds={kinds} listId="sp-kinds-new" />
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Field label="Base price (Ore)">
+              <Input name="price" type="number" min={0} step={1} required />
+            </Field>
+            <Field label="Units left" hint="Blank uses the usual number.">
+              <Input name="stock" type="number" min={0} max={STOCK_MAX} step={1} />
+            </Field>
+            <Field label="Only for one builder" hint="Their handle. One unit, bought once, never posted.">
+              <Input name="handle" maxLength={40} placeholder="Blank for everyone" />
+            </Field>
+          </div>
+          <Checkbox name="hidden" value="1" label="Add it hidden" />
+          <SilentBox />
+          <div>
+            <ActionButton pendingLabel="Adding...">Add item</ActionButton>
+          </div>
+        </form>
+      </Details>
+      <Details summary="Upload from CSV">
+        <CsvImport />
+      </Details>
+    </Card>
+  );
+}
 
 // What the sale card says first: the sale running, or that none is.
 function saleStatus(sale: ShopSale | null, running: number): string {
@@ -70,7 +103,12 @@ function ItemRow({ item }: { item: StaffCatalogueItem }) {
           <Badge outline>{item.kind}</Badge>
           {item.limited && <Badge tone="warning">Limited</Badge>}
           {!item.shown && <Badge tone="warning">Hidden</Badge>}
+          {item.reservedFor && <Badge tone="info">Only for {item.reservedFor}</Badge>}
+          {item.delivery === "digital" && <Badge outline>Link or code</Badge>}
         </span>
+        <a href={`/shop-detail?q=${encodeURIComponent(item.name)}`} className="hc-link mt-1 inline-block text-sm">
+          Edit<span className="sr-only"> {item.name}</span>
+        </a>
       </td>
       <td className="whitespace-nowrap">{item.baseOre.toLocaleString("en-GB")} Ore</td>
       <td>
@@ -87,9 +125,10 @@ function ItemRow({ item }: { item: StaffCatalogueItem }) {
 
 function ShowForm({ item }: { item: StaffCatalogueItem }) {
   return (
-    <form action={showShopItem}>
+    <form action={showShopItem} className="flex flex-col items-start gap-2">
       <input type="hidden" name="id" value={item.id} />
       <input type="hidden" name="shown" value={item.shown ? "0" : "1"} />
+      {item.reservedFor ? null : <Checkbox name="silent" value="1" label="Silently" />}
       <ActionButton variant="outline" size="sm" icon={item.shown ? "private" : "view"} pendingLabel={item.shown ? "Hiding..." : "Showing..."}>
         {item.shown ? "Hide" : "Show"}
       </ActionButton>
@@ -114,10 +153,11 @@ export async function RealShop({ ok, error }: { ok?: string; error?: string }) {
     <div className="sp-page flex flex-col gap-6">
       <PageHeader
         title="Shop"
-        description="The shop participants see. Run a shop-wide sale, hide an item or set its units left here; set its price on Item details. Names, descriptions and photos come from the catalogue file and the shop seed."
+        description="The shop participants see. Add items, run a shop-wide sale, hide an item or set its units left here; edit or delete one on Item details. Photos come from the catalogue file, so an item added here shows a plain sprite."
       />
       <ShopFlash ok={OK_MESSAGE[ok ?? ""] ?? null} error={error} />
       <SaleCard sale={sale} now={new Date()} />
+      <AddItemCard kinds={[...new Set(items.map((item) => item.kind))].sort()} open={Boolean(error)} />
       <Card padding="flush">
         <CardHeader title="Catalogue" icon="bag" count={items.length} />
         {items.length === 0 ? (

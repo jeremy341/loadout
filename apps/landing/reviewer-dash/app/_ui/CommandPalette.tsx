@@ -18,7 +18,7 @@ function isPaletteToggle(e: KeyboardEvent): boolean {
 // /api/search; when that is absent (a 404, an HTML error page, a network failure) the palette stops asking for the rest of the session
 // and says it is searching pages only. The desk's shortcut list and the approval celebration are mounted from here because this is the one
 // client component the layout already renders.
-export default function CommandPalette({ nav }: { nav: NavModel }) {
+export default function CommandPalette({ nav, confetti, sound }: { nav: NavModel; confetti: boolean; sound: boolean }) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   const [q, setQ] = useState("");
@@ -109,7 +109,7 @@ export default function CommandPalette({ nav }: { nav: NavModel }) {
         <PaletteFooter onShortcuts={openShortcuts} />
       </dialog>
       <Shortcuts nav={nav} />
-      <ReviewCheer />
+      <ReviewCheer confetti={confetti} sound={sound} />
     </>
   );
 }

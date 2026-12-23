@@ -1269,6 +1269,51 @@
     var(--shadow-thumb);
 }
 
+/* The sliding pill (SlidingPill.tsx). Once it has measured, it draws the selected item's surface and the item itself goes bare. */
+.hc-tabs,
+.hc-segmented:not(.hc-tabs-sticky) {
+  position: relative;
+}
+.hc-pill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  pointer-events: none;
+  border-radius: inherit;
+  corner-shape: round;
+  background: var(--surface);
+  box-shadow:
+    var(--lit),
+    var(--shadow-thumb);
+}
+.hc-segmented > .hc-pill {
+  border-radius: calc(var(--r-control) - var(--s-1));
+}
+.hc-pill[data-ready="true"] {
+  transition:
+    transform var(--t-slide) var(--ease-slide),
+    width var(--t-slide) var(--ease-slide);
+}
+[data-pill="on"] > .hc-pill {
+  visibility: visible;
+}
+[data-pill="on"] > :is(.hc-tab, .hc-segmented-item) {
+  position: relative;
+}
+[data-pill="on"] > :is(.hc-tab, .hc-segmented-item):is([aria-selected="true"], [aria-current="page"], [aria-pressed="true"]) {
+  background: transparent;
+  box-shadow: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hc-pill[data-ready="true"] {
+    transition: none;
+  }
+}
+html[data-motion-paused="true"] .hc-pill {
+  transition: none;
+}
+
 /* The segmented control: a sunken tray holding one raised segment. The gap inside the tray is 4px, so the radius inside is the tray's minus 4. */
 .hc-segmented {
   --outer-r: var(--r-control);
@@ -2038,6 +2083,7 @@ html:has(.admin-shell)::-webkit-scrollbar-corner,
   /* Concentric: the panel's radius minus the results' 8px padding. */
   border-radius: max(var(--r-floor), calc(var(--r-panel) - var(--s-2)));
   cursor: pointer;
+  transition: background-color var(--t-quick) ease;
 }
 
 .hc-search-item svg {
@@ -2045,14 +2091,23 @@ html:has(.admin-shell)::-webkit-scrollbar-corner,
   flex-shrink: 0;
 }
 
-.hc-search-item[aria-selected="true"] {
+/* The rows are buttons, so the keyboard cursor is aria-pressed (app/_ui/PaletteParts.tsx). */
+.hc-search-item[aria-pressed="true"] {
   background: var(--surface-active);
   color: var(--text);
   font-weight: var(--w-medium);
 }
 
-.hc-search-item[aria-selected="true"] svg {
+.hc-search-item[aria-pressed="true"] svg {
   color: var(--accent-mark);
+}
+
+/* A chosen chip, such as a reason on "Why request changes". */
+.hc-btn-outline[aria-pressed="true"],
+.hc-btn-outline[aria-pressed="true"]:hover:not(:disabled, [aria-disabled="true"]) {
+  background-color: var(--surface-active);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
 }
 
 .hc-search-footer {
@@ -2782,4 +2837,143 @@ html[data-density="compact"] .rv-page {
   border: 1px solid var(--border);
   border-radius: 4px 14px 14px 14px;
   line-height: 1.5;
+}
+
+/* ---- Slim bar highlight ---- */
+.rv-bar-links {
+  position: relative;
+}
+.rv-bar-pill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  pointer-events: none;
+  border-radius: var(--r-control);
+  background: var(--surface-active);
+}
+[data-pill="on"] > .rv-bar-pill {
+  visibility: visible;
+}
+[data-pill="on"] > .hc-nav-link {
+  position: relative;
+}
+[data-pill="on"] > .hc-nav-link[data-active] {
+  background: transparent;
+}
+.rv-bar-pill[data-ready="true"] {
+  transition:
+    transform var(--t-slide) var(--ease-slide),
+    width var(--t-slide) var(--ease-slide);
+}
+
+/* ---- Waiting for the next page (NavPending.tsx) ---- */
+.rv-nav-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 70;
+  height: 3px;
+  background: var(--accent-mark);
+  transform-origin: left;
+  transform: scaleX(0.9);
+  animation: rv-nav-progress 8s cubic-bezier(0.1, 0.9, 0.2, 1) both;
+  pointer-events: none;
+}
+@keyframes rv-nav-progress {
+  from {
+    transform: scaleX(0.08);
+  }
+}
+.admin-shell:has(> .rv-nav-progress) .rv-main {
+  opacity: 0.65;
+  transition: opacity 0.2s ease 0.15s;
+}
+
+/* ---- Dialogs and menus: a short way in and out. --dialog-from is where a dialog comes from. ---- */
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion-paused="true"]) .hc-dialog[open] {
+    opacity: 1;
+    transform: none;
+    transition:
+      opacity 0.18s var(--ease-slide),
+      transform 0.18s var(--ease-slide);
+  }
+  html:not([data-motion-paused="true"]) .hc-dialog[open]::backdrop {
+    opacity: 1;
+    transition: opacity 0.18s ease;
+  }
+  @starting-style {
+    html:not([data-motion-paused="true"]) .hc-dialog[open] {
+      opacity: 0;
+      transform: var(--dialog-from, translateY(8px) scale(0.98));
+    }
+    html:not([data-motion-paused="true"]) .hc-dialog[open]::backdrop {
+      opacity: 0;
+    }
+  }
+  /* Leaving needs the top layer to be held, which only some browsers can do; elsewhere the dialog closes at once. */
+  @supports (overlay: auto) {
+    html:not([data-motion-paused="true"]) .hc-dialog:not([open]) {
+      opacity: 0;
+      transform: var(--dialog-from, translateY(8px) scale(0.98));
+      pointer-events: none;
+      transition:
+        opacity 0.13s ease,
+        transform 0.13s ease,
+        overlay 0.13s allow-discrete,
+        display 0.13s allow-discrete;
+    }
+    html:not([data-motion-paused="true"]) .hc-dialog[open] {
+      transition:
+        opacity 0.18s var(--ease-slide),
+        transform 0.18s var(--ease-slide),
+        overlay 0.18s allow-discrete,
+        display 0.18s allow-discrete;
+    }
+    html:not([data-motion-paused="true"]) .hc-dialog:not([open])::backdrop {
+      opacity: 0;
+      transition:
+        opacity 0.13s ease,
+        overlay 0.13s allow-discrete,
+        display 0.13s allow-discrete;
+    }
+  }
+  @supports selector(::details-content) {
+    html:not([data-motion-paused="true"]) .hc-nav-menu::details-content {
+      opacity: 0;
+      translate: 0 -4px;
+      transition:
+        opacity 0.13s ease,
+        translate 0.13s ease,
+        content-visibility 0.13s allow-discrete;
+    }
+    html:not([data-motion-paused="true"]) .hc-nav-menu[open]::details-content {
+      opacity: 1;
+      translate: none;
+    }
+  }
+  html:not([data-motion-paused="true"]) :is(.hc-select-menu, .hc-rv-floating) {
+    transition:
+      opacity 0.15s var(--ease-slide),
+      translate 0.15s var(--ease-slide);
+  }
+  @starting-style {
+    html:not([data-motion-paused="true"]) :is(.hc-select-menu, .hc-rv-floating) {
+      opacity: 0;
+      translate: 0 -4px;
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rv-bar-pill[data-ready="true"],
+  .rv-nav-progress {
+    transition: none;
+    animation: none;
+  }
+}
+html[data-motion-paused="true"] :is(.rv-bar-pill, .rv-nav-progress) {
+  transition: none;
+  animation: none;
 }

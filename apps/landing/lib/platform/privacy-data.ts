@@ -25,6 +25,9 @@ export type WriteResult = { ok: true } | { ok: false; message: string };
 export const SHIPPING_ADDRESS_HELD =
   "Held, encrypted, for this order until it is delivered or cancelled: a copy of the primary address on your Hack Club Auth account, shown only to the fulfiller who claimed the order and to owners.";
 
+// A link or code is worth money to whoever holds it, so the download says one is held and where to read it.
+export const DELIVERY_HELD = "A link or code was sent for this order. Open the order in LOADOUT to read it.";
+
 function shippingAddressNote(sealed: string | null): string | null {
   return sealed ? SHIPPING_ADDRESS_HELD : null;
 }
@@ -176,6 +179,9 @@ export async function buildExport(personId: string, now: Date = new Date()): Pro
           totalOre: true,
           region: true,
           shipTo: true,
+          note: true,
+          cancelReason: true,
+          deliveryCode: true,
           createdAt: true,
           updatedAt: true,
           lines: { select: { itemId: true, option: true, quantity: true, unitOre: true } },
@@ -193,6 +199,12 @@ export async function buildExport(personId: string, now: Date = new Date()): Pro
           projectUrl: true,
           country: true,
           status: true,
+          shipTo: true,
+          trackingNumber: true,
+          carrier: true,
+          orderedAt: true,
+          shippedAt: true,
+          deliveredAt: true,
           createdAt: true,
           updatedAt: true,
           quotes: {
@@ -327,8 +339,8 @@ export async function buildExport(personId: string, now: Date = new Date()): Pro
     hackatime: hackatime ? { linked: true, ...hackatime } : { linked: false },
     hours: hours.map((h) => ({ project: h.hackatimeName, day: h.day.toISOString().slice(0, 10), seconds: h.seconds, source: h.source })),
     ledger,
-    orders: orders.map(({ shipTo, ...order }) => ({ ...order, shippingAddress: shippingAddressNote(shipTo) })),
-    customOrders,
+    orders: orders.map(({ shipTo, deliveryCode, ...order }) => ({ ...order, shippingAddress: shippingAddressNote(shipTo), deliveryLinkOrCode: deliveryCode ? DELIVERY_HELD : null })),
+    customOrders: customOrders.map(({ shipTo, ...order }) => ({ ...order, shippingAddress: shippingAddressNote(shipTo) })),
     notifications,
     notificationPreferences: prefs,
     following: following.map((f) => ({ handle: f.followee.handle, since: f.createdAt })),

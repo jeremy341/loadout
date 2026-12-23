@@ -187,6 +187,31 @@ describe("what the viewer does next", () => {
   });
 });
 
+describe("releasing, sending without a parcel and undoing", () => {
+  const base: NextStepInput = { stage: "sourcing", viewerIsOwner: false, viewerIsClaimer: true, viewerIsBuyer: false, claimerName: null, flagged: false, budget: "$10.00", noParcel: true };
+  const step = (patch: Partial<NextStepInput>) => nextStep({ ...base, ...patch });
+
+  test("a no-parcel order is sent as a link or code, never shipped", () => {
+    expect(step({}).primary).toBe("send_delivery");
+    expect(step({ stage: "ordered" }).primary).toBe("send_delivery");
+    expect(step({ noParcel: false }).primary).toBe("mark_ordered");
+  });
+
+  test("the claim is released only before anything is bought", () => {
+    expect(step({}).unclaim).toBe(true);
+    expect(step({ stage: "ordered" }).unclaim).toBe(false);
+    expect(step({ viewerIsClaimer: false }).unclaim).toBe(false);
+    expect(step({ viewerIsClaimer: false, viewerIsLead: true }).unclaim).toBe(true);
+  });
+
+  test("only an owner undoes a shipment or replaces a code, and never on their own order", () => {
+    expect(step({ stage: "delivered", viewerIsOwner: true })).toMatchObject({ unfulfil: true, replace: true, correct: false });
+    expect(step({ stage: "shipped", viewerIsOwner: true, noParcel: false })).toMatchObject({ unfulfil: true, replace: false, correct: true });
+    expect(step({ stage: "delivered", viewerIsLead: true })).toMatchObject({ unfulfil: false, replace: false });
+    expect(step({ stage: "delivered", viewerIsOwner: true, viewerIsBuyer: true })).toMatchObject({ unfulfil: false, replace: false });
+  });
+});
+
 describe("the address panel", () => {
   test("only someone allowed to see it gets the address, and only while the order is open", () => {
     expect(addressState({ stage: "sourcing", canSee: false, hasAddress: true })).toBe("hidden");
@@ -221,7 +246,10 @@ describe("order addresses", () => {
 
 describe("list filters", () => {
   test("the defaults are open orders of every type, page one", () => {
-    expect(parseDeskFilters({}, false)).toEqual({ stage: "open", type: "all", mine: false, flagged: false, q: "", fulfiller: null, page: 1 });
+    expect(parseDeskFilters({}, false)).toEqual({ sort: "newest", stage: "open", type: "all", mine: false, flagged: false, q: "", fulfiller: null, page: 1 });
+    expect(parseDeskFilters({ sort: "idle" }, false).sort).toBe("idle");
+    expect(parseDeskFilters({ sort: "price" }, false).sort).toBe("newest");
+    expect(deskHref(parseDeskFilters({ sort: "oldest" }, false))).toBe("/fulfillment?sort=oldest");
   });
 
   test("unknown values fall back, and the search and page are bounded", () => {

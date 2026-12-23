@@ -2,7 +2,7 @@ import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 
 const TRAP_STOPS = "a[href], button:not([disabled])";
 
-const isShown = (el: HTMLElement) => el.offsetParent !== null;
+const isShown = (el: HTMLElement) => el.offsetParent !== null && !el.closest?.("[inert]");
 
 // The controls under `root` that match `selector` and are on screen, in document order.
 export function focusStops(root: HTMLElement, selector: string): HTMLElement[] {

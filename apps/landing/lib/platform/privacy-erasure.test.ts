@@ -220,10 +220,10 @@ describe("completeErasureRequest", () => {
     expect(fake.state.ledgerEntry).toHaveLength(1);
     expect(fake.state.ledgerEntry[0]).toMatchObject({ personId: "person-1", amountOre: 45, status: "confirmed", reason: "Account erased", projectId: null });
     expect(fake.state.shopOrder).toHaveLength(1);
-    expect(fake.state.shopOrder[0]).toMatchObject({ personId: "person-1", number: "ORD-1", region: null, shipTo: null, trackingNumber: null, carrier: null, supplier: null, shippedById: null });
+    expect(fake.state.shopOrder[0]).toMatchObject({ personId: "person-1", number: "ORD-1", region: null, shipTo: null, trackingNumber: null, carrier: null, supplier: null, shippedById: null, note: null, cancelReason: null, deliveryCode: null });
     expect(fake.state.customOrder).toEqual([{
       id: "custom-order-1", personId: "person-1", itemName: null, supplierUrl: null, specifications: null,
-      technicalUse: null, projectUrl: null, country: null, status: "accepted",
+      technicalUse: null, projectUrl: null, country: null, status: "accepted", shipTo: null, trackingNumber: null, carrier: null,
     }]);
     expect(fake.state.customOrderQuote).toEqual([{ id: "quote-1", orderId: "custom-order-1", createdById: "system", exactItem: "quoted item", baseOre: 100 }]);
     expect(fake.state.customOrderAcceptance).toEqual([

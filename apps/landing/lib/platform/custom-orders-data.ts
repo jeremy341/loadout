@@ -9,6 +9,8 @@ import { OWN_ORDER_MESSAGE } from "./shop-rules";
 import { approvedTrackHoursFromProjects } from "./earned-shop-progress";
 import { balances } from "./ledger";
 import { notify } from "./notifications-data";
+import { customOrderDm } from "./notices";
+import { customOrderNotice } from "./order-notices";
 import { acceptCustomOrderQuote, canSubmitCustomOrder, calculateCustomQuote, checkCustomOrderQuote, checkCustomOrderRequest, customOrdersEnabled, requestEligibility, transitionCustomOrder, type AcceptCustomOrderTx, type CustomOrderQuoteSnapshot, type CustomOrderStatus, type Eligibility } from "./custom-orders";
 import { requisitionsAvailable, requisitionsEarned, type RequisitionCounts } from "./requisitions";
 import { TRACKS, type Track } from "./progress";
@@ -80,6 +82,17 @@ async function lockOrder(tx: Prisma.TransactionClient, orderId: string) {
   });
 }
 
+// The same for the fulfilment steps (custom-fulfilment-data.ts).
+export async function tellCustomOrderBuilder(personId: string, orderId: string, title: string, body: string): Promise<void> {
+  await tellBuilder(personId, orderId, title, body);
+}
+
+// A move staff made: the in-app row and a DM from Hannes. The builder's own moves stay in the app.
+async function tellBuilder(personId: string, orderId: string, title: string, body: string): Promise<void> {
+  await notifyBuilder(personId, orderId, title, body);
+  await customOrderDm(personId, orderId, title, body);
+}
+
 async function notifyBuilder(personId: string, orderId: string, title: string, body: string): Promise<void> {
   try {
     await notify(personId, "order-update", { title, body, href: `/dashboard/custom-orders/${orderId}` });
@@ -147,7 +160,8 @@ export async function submitCustomOrder(
     return { ok: true, id: order.id, personId };
   });
   if (created.ok) {
-    await notifyBuilder(personId, created.id, "Custom Order request received", "Your request is waiting for staff review.");
+    const { title, body } = customOrderNotice({ step: "received" });
+    await notifyBuilder(personId, created.id, title, body);
     await queueCustomOrderAlert(created.id, env);
   }
   return created;
@@ -184,9 +198,8 @@ async function staffTransition(
     return { ok: true, id: input.orderId, personId: order.personId };
   });
   if (result.ok && result.personId) {
-    const title = input.action === "request_changes" ? "Custom Order changes requested" : "Custom Order declined";
-    const body = input.action === "request_changes" ? "Staff left a note on your request." : reason;
-    await notifyBuilder(result.personId, input.orderId, title, body);
+    const { title, body } = customOrderNotice(input.action === "request_changes" ? { step: "changes-requested" } : { step: "declined", reason });
+    await tellBuilder(result.personId, input.orderId, title, body);
   }
   return result;
 }
@@ -256,7 +269,10 @@ export async function issueCustomOrderQuote(
     });
     return { ok: true, id: orderId, personId: order.personId, quoteVersion: version };
   });
-  if (result.ok && result.personId) await notifyBuilder(result.personId, orderId, "Custom Order quote ready", "Review the quote and its delivery terms before responding.");
+  if (result.ok && result.personId) {
+    const { title, body } = customOrderNotice({ step: "quote-ready" });
+    await tellBuilder(result.personId, orderId, title, body);
+  }
   return result;
 }
 
@@ -292,7 +308,10 @@ export async function resubmitCustomOrder(
     });
     return { ok: true, id: order.id, personId: input.personId };
   });
-  if (result.ok) await notifyBuilder(input.personId, input.orderId, "Custom Order updates received", "Your updated request is waiting for staff review.");
+  if (result.ok) {
+    const { title, body } = customOrderNotice({ step: "resubmitted" });
+    await notifyBuilder(input.personId, input.orderId, title, body);
+  }
   return result;
 }
 
@@ -322,7 +341,10 @@ export async function declineCustomOrderQuote(input: { orderId: string; personId
     });
     return { ok: true, id: order.id, personId: input.personId };
   });
-  if (result.ok) await notifyBuilder(input.personId, input.orderId, "Custom Order quote declined", "Your request is closed. No Ore was charged.");
+  if (result.ok) {
+    const { title, body } = customOrderNotice({ step: "quote-declined" });
+    await notifyBuilder(input.personId, input.orderId, title, body);
+  }
   return result;
 }
 
@@ -385,16 +407,20 @@ function acceptanceTx(tx: Prisma.TransactionClient, personId: string): AcceptCus
   };
 }
 
-export async function acceptCustomOrder(input: { orderId: string; personId: string; quoteId: string; useRequisition: boolean }, env: Record<string, string | undefined> = process.env): Promise<CustomOrderActionResult> {
+// shipTo is the buyer's sealed address from their own session (ship-to.ts), kept on the request for the fulfiller who claims it.
+export async function acceptCustomOrder(input: { orderId: string; personId: string; quoteId: string; useRequisition: boolean; shipTo?: string | null }, env: Record<string, string | undefined> = process.env): Promise<CustomOrderActionResult> {
   if (!customOrdersEnabled(env)) return fail("feature_off", "Custom Orders are paused while the feature flag is off.");
   // Null when the account is missing or banned: the transaction then writes nothing.
   const result = await db().$transaction(async (tx) => {
     if (!(await lockPerson(tx, input.personId))) return null;
-    return acceptCustomOrderQuote(acceptanceTx(tx, input.personId), input);
+    const accepted = await acceptCustomOrderQuote(acceptanceTx(tx, input.personId), input);
+    if (accepted.ok && !accepted.alreadyAccepted && input.shipTo) await tx.customOrder.update({ where: { id: input.orderId }, data: { shipTo: input.shipTo } });
+    return accepted;
   }, { timeout: 15_000 });
   if (!result) return fail("account_unavailable", "This account cannot accept a Custom Order right now.");
   if (result.ok && !result.alreadyAccepted) {
-    await notifyBuilder(input.personId, input.orderId, "Custom Order accepted", `${result.totalOre.toLocaleString("en-US")} Ore was debited from your confirmed balance.`);
+    const { title, body } = customOrderNotice({ step: "accepted", totalOre: result.totalOre });
+    await notifyBuilder(input.personId, input.orderId, title, body);
     return { ok: true, id: input.orderId, totalOre: result.totalOre, alreadyAccepted: false };
   }
   return result.ok ? { ok: true, id: input.orderId, totalOre: result.totalOre, alreadyAccepted: true } : result;
@@ -424,6 +450,11 @@ const participantOrderSelect = {
   country: true,
   createdAt: true,
   updatedAt: true,
+  orderedAt: true,
+  shippedAt: true,
+  deliveredAt: true,
+  trackingNumber: true,
+  carrier: true,
   currentQuote: { select: quoteSelect },
   quotes: { orderBy: { version: "asc" as const }, select: quoteSelect },
   events: { orderBy: { createdAt: "asc" as const }, select: { id: true, fromStatus: true, toStatus: true, actorType: true, note: true, quoteVersion: true, createdAt: true } },
@@ -453,6 +484,13 @@ export async function customOrderForStaff(orderId: string) {
       status: true,
       createdAt: true,
       updatedAt: true,
+      claimedById: true,
+      orderedAt: true,
+      shippedAt: true,
+      deliveredAt: true,
+      trackingNumber: true,
+      carrier: true,
+      shipTo: true,
       currentQuoteId: true,
       currentQuote: { select: quoteSelect },
       quotes: { orderBy: { version: "asc" }, select: quoteSelect },

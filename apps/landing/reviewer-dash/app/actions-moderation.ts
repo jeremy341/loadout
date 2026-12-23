@@ -2,15 +2,16 @@
 // Server actions for the moderation pages: a ban proposal (confirm, overturn or withdraw), a report (action or dismiss) and the notify form.
 // Same names and call shapes as Pixl's. The role is checked here (requirePage), then the rule: lib/platform/moderation-data.ts checks the
 // gates from lib/platform/moderation-rules.ts and writes the row, the ban and the audit row in one transaction. The person is the
-// signed-in Person (readViewer), never the sample handle. The notify form is still sample data: no DM, e-mail or notification is sent.
+// signed-in Person (readViewer), never the sample handle.
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requirePage } from "../lib/guard";
 import { safeRedirectPath } from "../lib/safeUrl";
 import { refererPath, withNotice } from "../lib/sample/referer";
-import { databaseConfigured } from "@/lib/platform/db";
+import { databaseConfigured, db } from "@/lib/platform/db";
 import * as live from "@/lib/platform/moderation-data";
 import { ownerEmails, readViewer } from "@/lib/platform/session";
+import { findRecipients, sendStaffMessage } from "@/lib/platform/staff-messages";
 import { canDecide } from "@/lib/reviewer/moderation";
 import { iso } from "../lib/sample/index";
 import { allProposals, allReports, changes, knownPlayers, nextModerationId, type BanProposalRow } from "../lib/sample/moderation-data";
@@ -128,15 +129,27 @@ export async function resolveReport(formData: FormData): Promise<void> {
   revalidatePath(`/reports/${id}`);
 }
 
+// The Notify page and the form on a builder's page. A send to everyone needs its tick box. The message goes to the in-app list and,
+// for a linked Slack account, out as a DM from Hannes (lib/platform/staff-messages.ts has the limits and the audit row).
 export async function sendNotification(formData: FormData): Promise<void> {
-  await requirePage("owner");
+  const access = await requirePage("owner");
   const title = String(formData.get("title") ?? "").trim().slice(0, 100);
   const body = String(formData.get("body") ?? "").trim().slice(0, 500);
-  // Use the provided same-site address, or return to the page that invoked this unavailable stub.
   const rawBackTo = String(formData.get("backTo") ?? "");
   const backTo = rawBackTo ? safeRedirectPath(rawBackTo, "/notify") : await refererPath("/notify");
   if (!title || !body) redirect(withNotice(backTo, "error", "Title and message are required."));
-  redirect(withNotice(backTo, "error", "Sample data. Notifications are not sent from this reviewer desk."));
+  const everyone = formData.get("audience") === "everyone";
+  if (everyone && formData.get("confirm") !== "yes") redirect(withNotice(backTo, "error", "Tick the box to confirm a message to everyone. It was not sent."));
+  if (!databaseConfigured()) redirect(withNotice(backTo, "error", "The database is not connected here, so the message was not sent."));
+  let recipients: string[] | "everyone" = "everyone";
+  if (!everyone) {
+    const ref = String(formData.get("userId") ?? "").trim() || String(formData.get("playerName") ?? "").trim();
+    recipients = await findRecipients(ref ? [ref] : []);
+    if (recipients.length !== 1) redirect(withNotice(backTo, "error", "Pick one builder with an account here. The message was not sent."));
+  }
+  const result = await sendStaffMessage({ actorId: access.session.personId, recipients, title, body });
+  if (!result.ok) redirect(withNotice(backTo, "error", result.message));
+  redirect(withNotice(backTo, "ok", `Sent to ${result.count} ${result.count === 1 ? "person" : "people"}; ${result.dms} Slack ${result.dms === 1 ? "message" : "messages"} queued.`));
 }
 
 export interface PlayerHit {
@@ -144,12 +157,17 @@ export interface PlayerHit {
   name: string;
 }
 
-// Typeahead for the notify page: find builders by handle so an owner can pick one instead of guessing the spelling.
+// Typeahead for the notify page: find builders by handle or name so an owner picks one instead of guessing the spelling.
 export async function searchPlayers(query: string): Promise<PlayerHit[]> {
   await requirePage("owner");
   const clean = query.replace(/[%_,()\\]/g, " ").trim().toLowerCase();
   if (clean.length < 2) return [];
-  return knownPlayers()
-    .filter((p) => p.name.toLowerCase().includes(clean))
-    .slice(0, 8);
+  if (!databaseConfigured()) return knownPlayers().filter((p) => p.name.toLowerCase().includes(clean)).slice(0, 8);
+  const rows = await db().person.findMany({
+    where: { bannedAt: null, OR: [{ handle: { contains: clean, mode: "insensitive" } }, { displayName: { contains: clean, mode: "insensitive" } }] },
+    select: { id: true, handle: true, displayName: true },
+    orderBy: { displayName: "asc" },
+    take: 8,
+  });
+  return rows.map((row) => ({ id: row.id, name: row.handle ?? row.displayName }));
 }

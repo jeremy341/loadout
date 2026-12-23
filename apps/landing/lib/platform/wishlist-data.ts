@@ -17,7 +17,7 @@ export async function saveItem(personId: string, itemId: string): Promise<SaveRe
   const verdict = canSave(count, Boolean(already));
   if (!verdict.ok) return verdict;
 
-  const item = await db().shopItem.findFirst({ where: { id: itemId, active: true }, select: { id: true } });
+  const item = await db().shopItem.findFirst({ where: { id: itemId, active: true, deletedAt: null, OR: [{ reservedForId: null }, { reservedForId: personId }] }, select: { id: true } });
   if (!item) return { ok: false, message: "That item is not in the shop." };
 
   await db().shopSave.upsert({

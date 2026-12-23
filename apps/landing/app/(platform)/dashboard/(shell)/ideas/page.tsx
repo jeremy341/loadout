@@ -17,7 +17,7 @@ export default async function IdeasPage({ searchParams }: Readonly<{ searchParam
   const query = normalizeIdeaQuery(params.q);
   const [ideas, openCount] = await Promise.all([
     listIdeas(viewer.id, { status, sort, query }),
-    db().idea.count({ where: { authorId: viewer.id, status: "open" } }),
+    db().idea.count({ where: { authorId: viewer.id, status: "open", removedAt: null } }),
   ]);
 
   return <IdeaBoard ideas={ideas} viewerId={viewer.id} openCount={openCount} status={status} sort={sort} query={query} />;

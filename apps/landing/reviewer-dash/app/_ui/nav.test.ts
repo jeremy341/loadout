@@ -107,7 +107,7 @@ function legacyHrefs(access: ReviewerAccess): string[] {
     [owner && access.isFulfiller, "/fulfillment"],
     // The moderator role added the Moderation hub (its three tabs) to a non-owner's bar.
     ...["/reports", "/violations", "/bans"].map((href): [boolean, string] => [!owner && access.isModerator, href]),
-    ...["/shop", "/shop-detail", "/events", "/show-n-tell", "/community-goals", "/referrals", "/ideas", "/forms", "/reviewers", "/admins", "/reports", "/violations", "/bans", "/notify", "/budget"].map(
+    ...["/fulfillment/grants", "/shop", "/shop-detail", "/events", "/show-n-tell", "/community-goals", "/referrals", "/ideas", "/forms", "/reviewers", "/admins", "/reports", "/violations", "/bans", "/notify", "/budget"].map(
       (href): [boolean, string] => [owner, href],
     ),
   ];
@@ -275,7 +275,8 @@ describe("hubs and their tabs", () => {
     const nav = owner();
     const shop = hubTabsFor("/shop", nav);
     expect(shop?.hub.label).toBe("Fulfilment");
-    expect(shop?.tabs.map((tab) => tab.label)).toEqual(["Orders", "Shop", "Item details", "Fulfillers"]);
+    expect(shop?.tabs.map((tab) => tab.label)).toEqual(["Orders", "Grants", "Shop", "Item details", "Fulfillers"]);
+    expect(hubTabsFor("/fulfillment/grants", nav)?.active).toBe("/fulfillment/grants");
     expect(shop?.active).toBe("/shop");
     expect(hubTabsFor("/fulfillment/lo-1101", nav)?.active).toBe("/fulfillment");
     expect(hubTabsFor("/shop-detail", nav)?.active).toBe("/shop-detail");

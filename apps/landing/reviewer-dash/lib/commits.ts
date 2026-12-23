@@ -224,9 +224,39 @@ export async function fetchCommits(
   );
   return { repo: ref.path, commits, error: null, provider: "forgejo", host: ref.host, hasMore: false };
 }
-export async function attachCommitStats(result: CommitResult, cap = 20): Promise<void> {
-  void result;
-  void cap;
+type CommitSize = { additions: number; deletions: number };
+const sizeCache = new Map<string, { result: CommitSize; at: number }>();
+
+// Lines added and removed for the newest commits of a GitHub repository, which the list endpoint leaves out (Pixl's
+// attachCommitStats). Each commit is one request, so this only runs with LOADOUT_GITHUB_TOKEN set: without it, twenty requests a
+// page would use up the hourly allowance the commit list itself needs. A commit never changes, so a size is read once.
+export async function attachCommitStats(result: CommitResult, cap = 20, options: GithubOptions = {}): Promise<void> {
+  if (result.provider !== "github" || !result.repo) return;
+  if (!(options.env ?? process.env).LOADOUT_GITHUB_TOKEN?.trim()) return;
+  const repo = result.repo;
+  const queue = result.commits.slice(0, cap).filter((commit) => SHA_RX.test(commit.sha));
+  await Promise.all(
+    Array.from({ length: Math.min(4, queue.length) }, async () => {
+      for (let commit = queue.shift(); commit; commit = queue.shift()) {
+        const key = `${repo}@${commit.sha}`.toLowerCase();
+        let size = options.fetch ? undefined : sizeCache.get(key)?.result;
+        if (!size) {
+          try {
+            const r = await ghFetch(`https://api.github.com/repos/${repo}/commits/${commit.sha}`, options);
+            if (!r.ok) continue;
+            const stats = ((await r.json()) as { stats?: { additions?: number; deletions?: number } }).stats;
+            if (!stats) continue;
+            size = { additions: Number(stats.additions) || 0, deletions: Number(stats.deletions) || 0 };
+            if (!options.fetch) remember(sizeCache, key, size);
+          } catch {
+            continue;
+          }
+        }
+        commit.additions = size.additions;
+        commit.deletions = size.deletions;
+      }
+    }),
+  );
 }
 
 export interface DiffFile {

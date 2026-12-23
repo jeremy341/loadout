@@ -154,6 +154,8 @@ export interface ProjectRow {
   // Reviewer-only cosmetic flag, see toggleProjectPeak in actions.ts. Never
   // player-set, never affects payout.
   is_peak: boolean;
+  // A ship sent in after the submission deadline: asking for changes again doesn't reopen it (lib/platform/submission-deadline.ts).
+  final_resubmit?: boolean;
   // Robert fraud review (telescreen.hackclub.com), the fraud determination
   // now - see lib/robert.ts/robertSync.ts. robert_error holds the last
   // submission failure so a stuck project explains itself in the UI.
@@ -263,6 +265,7 @@ const QUEUE_FIELDS = [
   "needs_funding",
   "funding_usd",
   "is_peak",
+  "final_resubmit",
   "is_update",
   "hold_at",
   "hold_reason",
@@ -326,7 +329,7 @@ export interface ReviewAuditRow {
   verdict: string;
   note: string;
   audit_note: string;
-  claimed_hours: number;
+  claimed_hours: number | null;
   approved_hours: number | null;
   repo_opened: boolean;
   demo_opened: boolean;
@@ -338,6 +341,9 @@ export interface ReviewAuditRow {
   project_name: string;
   /** The owners' review questions answered on this verdict, each with its label as it read then. Real ships only. */
   field_answers?: FieldAnswer[];
+  /** Real rows only: the reviewer's person id, and whether the ship still has pages on the desk (an unshipped draft has none). */
+  actor_id?: string;
+  on_desk?: boolean;
 }
 
 // player_name is the builder's legal name only with opts.realNames (owners and
@@ -466,7 +472,8 @@ import { sampleDb } from "./sample/query";
 import { sampleActionRefusal } from "./sample/availability";
 import { store } from "./sample/store";
 import { AUDITS, COLLABORATORS, JOURNALS, NOTES, PROJECTS, USERS } from "./sample/index";
-import { isRealId, loadAudits, loadReal, sampleShipsOn } from "./real";
+import { isRealId, loadAudits, loadCountedAudits, loadProjectAudits, loadReal, sampleShipsOn } from "./real";
+import { teamKeysForPeople } from "./sample/people-data";
 
 export const db = sampleDb;
 
@@ -664,6 +671,14 @@ export async function listRobertReviews(limit = 300): Promise<RobertReviewRow[]>
   return [];
 }
 
+// The second-pass queue as "Next" walks it: the ships waiting for a final decision, oldest wait first. Ban proposals are an
+// owner's to confirm, so only an owner is walked into them.
+async function secondPassQueue(viewer: string, kind: Kind | undefined, isOwner: boolean): Promise<ShippedProject[]> {
+  const rows = [...(await listSecondPassProjects(viewer, kind, { includeClaimed: true })), ...(isOwner ? annotateClaims(await listProposedBanProjects(kind), viewer) : [])];
+  for (const p of rows) if (ownedByViewer(p, viewer)) p.own = true;
+  return oldestWaitFirst(rows);
+}
+
 export async function nextReviewId(opts: {
   viewer: string;
   by: string;
@@ -676,6 +691,10 @@ export async function nextReviewId(opts: {
   secondPass?: boolean;
 }): Promise<number | null> {
   const kind = opts.reviewQueues && opts.reviewQueues !== "both" ? opts.reviewQueues : undefined;
+  if (opts.prefer === "second_review" && opts.canSecondPass) {
+    const second = await secondPassQueue(opts.viewer, kind, opts.isSuper);
+    return pickNextShip(second, opts.excludeId, new Set(second.map((p) => Number(p.id))));
+  }
   const queue = await listShippedProjects(opts.viewer, kind, { includeClaimed: true });
   const open = openableQueueIds(queue, opts.viewer, opts.isSuper || !!opts.fullQueue, Date.now());
   // The rule is in reviewNext.ts so the Next button on the review page follows exactly the same one.
@@ -691,8 +710,11 @@ export async function listReviewAudits(
 ): Promise<ReviewAuditRow[]> {
   void opts;
   const all = (await auditRows()).sort((a, b) => b.created_at.localeCompare(a.created_at));
-  const rows = reviewerSlackId ? all.filter((a) => a.reviewer.includes(`(${reviewerSlackId})`)) : all;
-  return rows.slice(0, limit);
+  if (!reviewerSlackId) return all.slice(0, limit);
+  // A real reviewer is matched by the person behind the row, as the team pages key them, not only by the name in the label.
+  const keys = await teamKeysForPeople(all.flatMap((a) => (a.actor_id ? [a.actor_id] : [])));
+  const mine = all.filter((a) => a.reviewer.includes(`(${reviewerSlackId})`) || (!!a.actor_id && (a.actor_id === reviewerSlackId || keys.get(a.actor_id) === reviewerSlackId)));
+  return mine.slice(0, limit);
 }
 
 // Real verdicts from the audit rows, plus the sample history when the sample ships are on.
@@ -701,8 +723,17 @@ async function auditRows(): Promise<ReviewAuditRow[]> {
   return [...real.audits, ...(sampleShipsOn() ? [...store.audits, ...AUDITS] : [])];
 }
 
+// What the stats page counts: real verdicts that still stand, plus the sample history when the sample ships are on.
+export async function listStatsAudits(): Promise<ReviewAuditRow[]> {
+  const real = await loadCountedAudits();
+  return [...real, ...(sampleShipsOn() ? [...store.audits, ...AUDITS] : [])].sort((a, b) => b.created_at.localeCompare(a.created_at));
+}
+
 export async function listReviewAuditsForProject(projectId: number): Promise<ReviewAuditRow[]> {
-  return (await auditRows()).filter((a) => a.project_id === projectId).sort((a, b) => b.created_at.localeCompare(a.created_at)).map((a) => ({ ...a, player_name: isRealId(projectId) ? a.player_name : "", project_name: isRealId(projectId) ? a.project_name : "" }));
+  const newest = (a: ReviewAuditRow, b: ReviewAuditRow) => b.created_at.localeCompare(a.created_at);
+  if (isRealId(projectId)) return [...(await loadProjectAudits(projectId)).audits].sort(newest);
+  if (!sampleShipsOn()) return [];
+  return [...store.audits, ...AUDITS].filter((a) => a.project_id === projectId).sort(newest).map((a) => ({ ...a, player_name: "", project_name: "" }));
 }
 
 export async function getFirstPassAuditNote(projectId: number): Promise<string | null> {
@@ -711,7 +742,7 @@ export async function getFirstPassAuditNote(projectId: number): Promise<string |
 }
 
 export async function listProjectNotes(projectId: number): Promise<ProjectNoteRow[]> {
-  if (isRealId(projectId)) return (await loadAudits()).notes.filter((n) => n.project_id === projectId).sort((a, b) => b.created_at.localeCompare(a.created_at));
+  if (isRealId(projectId)) return [...(await loadProjectAudits(projectId)).notes].sort((a, b) => b.created_at.localeCompare(a.created_at));
   return [...store.notes, ...NOTES].filter((n) => n.project_id === projectId).sort((a, b) => b.created_at.localeCompare(a.created_at));
 }
 

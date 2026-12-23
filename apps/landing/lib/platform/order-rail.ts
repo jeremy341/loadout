@@ -37,7 +37,9 @@ export function orderRail(order: ViewOrder): OrderRail {
   return {
     mode: delivered ? "delivered" : "moving",
     stages: ORDER_STATUSES.map((key, index) => {
-      if (delivered) return stage(order, key, grant && !order.dates[key] ? "skipped" : "done");
+      // Nothing is posted for a link or code, so it is never said to be shipped.
+      if (order.noParcel && key === "shipped") return { ...stage(order, key, "skipped"), day: null };
+      if (delivered) return stage(order, key, (grant || order.noParcel) && !order.dates[key] ? "skipped" : "done");
       return stage(order, key, index < at ? "done" : index === at ? "current" : "todo");
     }),
     at,

@@ -1,3 +1,4 @@
+import SlidingPill from "@/reviewer-dash/app/_ui/SlidingPill";
 import Link from "next/link";
 import { Button, Field, NativeSelect } from "@/reviewer-dash/app/_ui/ui";
 import type { AuditSortKey } from "@/reviewer-dash/lib/auditReviewerView";
@@ -14,6 +15,7 @@ function HistoryViewNav({ selection, size }: { selection: HistorySelection; size
   const { filters } = selection;
   return (
     <nav className="hc-segmented" aria-label="Review history views">
+      <SlidingPill id="review-history" />
       {HISTORY_VIEWS.map(([key, label]) => (
         <Link key={key} href={reviewHref(HISTORY_PATH, { ...filters, view: key, size: String(size) })}
           aria-current={key === filters.view ? "page" : undefined} className="hc-segmented-item">{label}</Link>

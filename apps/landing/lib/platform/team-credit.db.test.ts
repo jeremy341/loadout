@@ -27,7 +27,7 @@ const IDLE = { status: "idle" } as const;
 const REASON = "Owner decision after checking the evidence on the project and the ledger.";
 const NOTE = "Approved after reviewing the repo and demo.";
 const ZERO_HOURS = { Tools: 0, Systems: 0, Compute: 0, Hardware: 0 };
-const SPEND_ITEM = "domain";
+const SPEND_ITEM = "cable-kit";
 
 const people: string[] = [];
 const projects: string[] = [];
@@ -434,7 +434,7 @@ describe.skipIf(!HAS_DB)("team credit against the database", () => {
         await lockPeople(tx, [lo]);
         ship = settle(shipOrder(order.id, lo, { trackingNumber: "TRACK-1234567890" }, false));
         await until(async () => (await lockWaiters()) >= 1, "the shipment to wait on the fulfiller");
-        cancel = settle(cancelOrderAsStaff(order.id, reviewerId, "packed")).then((done) => { cancelled = true; return done; });
+        cancel = settle(cancelOrderAsStaff(order.id, reviewerId, "packed", "Cancelled while it was being shipped.")).then((done) => { cancelled = true; return done; });
         await until(async () => cancelled || (await lockWaiters()) >= 2, "the cancel to finish or wait");
         await lockPeople(tx, [hi]);
       }, { timeout: 15_000 }));

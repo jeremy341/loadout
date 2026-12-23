@@ -263,6 +263,8 @@ function EditSubmission({
   const [pending, startTransition] = useTransition();
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  // A real ship has no project image to replace, and its description is shorter (lib/platform/projects.ts).
+  const real = projectId >= 100_000;
 
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -281,7 +283,7 @@ function EditSubmission({
   };
 
   return (
-    <Details summary="Edit submission: title, image, repo and demo links, description">
+    <Details summary={real ? "Edit submission: title, repo and demo links, description" : "Edit submission: title, image, repo and demo links, description"}>
       <form onSubmit={onSubmit} className="flex flex-col gap-3">
         <p className="hc-caption text-xs">
           Applies immediately and updates the project everywhere: the builder&apos;s own page and the next reviewer who
@@ -291,23 +293,25 @@ function EditSubmission({
         <Field label="Title">
           <Input name="editedName" defaultValue={currentName ?? ""} maxLength={200} />
         </Field>
-        <Field label="Replace image" hint="Optional. Leave empty to keep the current one.">
-          {currentImageUrl && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={currentImageUrl}
-              alt=""
-              className="h-20 w-auto self-start rounded border border-[var(--border)] object-cover"
+        {!real && (
+          <Field label="Replace image" hint="Optional. Leave empty to keep the current one.">
+            {currentImageUrl && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={currentImageUrl}
+                alt=""
+                className="h-20 w-auto self-start rounded border border-[var(--border)] object-cover"
+              />
+            )}
+            <input
+              ref={fileRef}
+              name="editedImage"
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              className="hc-file"
             />
-          )}
-          <input
-            ref={fileRef}
-            name="editedImage"
-            type="file"
-            accept="image/png,image/jpeg,image/webp"
-            className="hc-file"
-          />
-        </Field>
+          </Field>
+        )}
         <Field label="Repo URL">
           <Input name="editedRepoUrl" defaultValue={repoUrl ?? ""} placeholder="https://github.com/…" />
         </Field>
@@ -315,7 +319,7 @@ function EditSubmission({
           <Input name="editedDemoUrl" defaultValue={demoUrl ?? ""} placeholder="https://…" />
         </Field>
         <Field label="Description">
-          <Textarea name="editedDescription" defaultValue={currentDescription ?? ""} maxLength={5000} rows={4} />
+          <Textarea name="editedDescription" defaultValue={currentDescription ?? ""} maxLength={real ? 500 : 5000} rows={4} />
         </Field>
         {result && (
           <Callout tone={result.ok ? "success" : "danger"} icon={result.ok ? "checkmark" : "important"}>
@@ -1099,7 +1103,7 @@ export function ReviewForm({
             <input type="hidden" name="changeReason" value={changeReason} />
             {changeReason === "track" && (
               <p className="hc-caption text-xs">
-                The builder is told the work does not fit {track}, and that they may change the project&apos;s track or add more work in {track}
+                The builder&apos;s project page says the work does not fit {track}, and that they may change the project&apos;s track or add more work in {track}
                 before shipping again. Type /track in the note to add that message.
               </p>
             )}

@@ -57,9 +57,12 @@ export const SESSION_ROUTES: readonly RouteRule[] = Object.freeze([
   { method: "*", pattern: "/api/journal-media" },
   { method: "*", pattern: "/api/journal-media/:id" },
   { method: "GET", pattern: "/api/projects/export" },
+  // Grant records CSV: owner only, checked in the handler.
+  { method: "GET", pattern: "/api/grants/export" },
   { method: "GET", pattern: "/api/projects/:id/commits" },
   { method: "GET", pattern: "/api/projects/:id/commits/:sha" },
   { method: "GET", pattern: "/api/projects/:id/readme" },
+  { method: "GET", pattern: "/api/projects/:id/note-images/:file" },
   { method: "GET", pattern: "/api/review/pending" },
   { method: "GET", pattern: "/api/search" },
   // Session, plus the reviewer role checked in the handler.

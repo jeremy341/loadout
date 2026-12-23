@@ -1,6 +1,7 @@
 "use client";
 
 import { useDisplayPreferences } from "../display-preferences";
+import { fadeTheme } from "../fade-theme";
 
 // The homepage's light and dark switch, with the same pixel moon and sun, for the platform. It writes the same saved
 // preference the homepage and Docs read, so the choice follows the builder across all three. It is a switch button,
@@ -16,7 +17,7 @@ export function PlatformThemeToggle({ className = "", showLabel = false }: Reado
       aria-checked={light}
       aria-label="Light mode"
       className={`pf-theme ${className}`.trim()}
-      onClick={() => setTheme(light ? "dark" : "light")}
+      onClick={(event) => fadeTheme(event, () => setTheme(light ? "dark" : "light"))}
     >
       <span className="pxw mo" aria-hidden="true"><i className="b" /></span>
       <span className="pxw su" aria-hidden="true"><i className="a" /></span>

@@ -1,7 +1,7 @@
 // Shop orders in the database. Server only (uses the database). The rules are in shop-rules.ts; this file runs them in transactions.
 //   placeOrder({ personId, lines, useRequisition?, region? })           -> PlaceResult; after the commit, queues fulfiller order alerts
 //                                                                        (bot/order-alerts-data.ts; off unless LOADOUT_ORDER_ALERTS is "on")
-//   cancelOrder(orderId, personId)                                        buyer: placed only; restocks and refunds the stored total
+//   cancelOrder(orderId, personId)                                        buyer: placed and unclaimed only; restocks and refunds the total
 //   listOrdersFor(personId) / orderForPerson(personId, id)               the buyer's rows; tracking is on each shipped row
 //   isActivePerson(personId)                                             false for a missing or banned person
 //
@@ -13,7 +13,13 @@
 //   shipOrder(orderId, fulfillerId, { trackingNumber, carrier?, supplier?, costCents? })
 //                                                                        packed -> shipped; claim holder only; no self-payout
 //   advanceOrder(orderId, actorId, "delivered")                          owner: shipped -> delivered. Other steps have their own functions.
-//   cancelOrderAsStaff(orderId, actorId, expectedStatus)                 owner: placed or packed -> cancelled; restocks; refunds through the ledger
+//   cancelOrderAsStaff(orderId, actorId, expectedStatus, reason)         owner: placed or packed -> cancelled; restocks; refunds through the
+//                                                                        ledger; the buyer reads the reason
+//   sendDelivery(orderId, actorId, { value, note?, costCents? })         a no-parcel order: placed or packed -> delivered with a sealed
+//                                                                        link or code; claim holder only; 1 Ore payout
+//   markSentElsewhere(orderIds, actorId, note)                           owner: no-parcel orders sent outside LOADOUT -> delivered, in bulk
+//   replaceDelivery(orderId, actorId, { value, note?, reason })          owner: corrects a sent link or code
+//   unfulfilOrder(orderId, actorId, reason)                              owner: shipped or delivered -> placed again; takes the payout back
 //   flagOrder / clearOrderFlag                                           over-budget flag, kept as order status events
 //   updateShipmentInfo(orderId, actorId, { expectedStatus, ... })        owner: corrects tracking, carrier, supplier, cost after packing
 //
@@ -35,7 +41,9 @@ import { queueOrderAlerts } from "./bot/order-alerts-data";
 import { checkReason, recordAudit } from "./audit";
 import { budgetOreOf, checkOrderedCost, overBudgetApproved } from "./fulfilment-desk";
 import { db } from "./db";
+import { fulfilmentPaid, orderUpdate } from "./notices";
 import { getEarnedShopProgress } from "./earned-shop-progress";
+import { checkDelivery, DELIVERY_NOTE_MAX, openDelivery, sealDelivery } from "./delivery-code";
 import { balances, checkLedgerEntry, type LedgerKind } from "./ledger";
 import type { OrderStatus } from "./orders";
 import type { Track } from "./progress";
@@ -65,6 +73,7 @@ import {
   priceOrder,
   shopItemFromRow,
   stockNeeds,
+  UNFULFILLED_STATUS,
   type MergedLine,
   type OrderRefusal,
   type OrderRequestLine,
@@ -81,7 +90,11 @@ export type PlaceInput = {
   region?: string | null;
   // The sealed Hack Club Auth address from the buyer's own session (ship-to.ts), or null. Stored as is; never read here.
   shipTo?: string | null;
+  // The buyer's note to the fulfiller, up to ORDER_NOTE_MAX characters.
+  note?: unknown;
 };
+
+export const ORDER_NOTE_MAX = 300;
 
 export type PlaceResult = { ok: true; orderId: string; number: string; totalOre: number } | { ok: false; refusal: OrderRefusal };
 
@@ -101,7 +114,7 @@ export async function isActivePerson(personId: string): Promise<boolean> {
 }
 
 // Locks one Person row for the rest of the transaction.
-async function lockPerson(tx: Prisma.TransactionClient, personId: string): Promise<{ bannedAt: Date | null } | null> {
+export async function lockPerson(tx: Prisma.TransactionClient, personId: string): Promise<{ bannedAt: Date | null } | null> {
   await tx.$queryRaw`SELECT "id" FROM "Person" WHERE "id" = ${personId} FOR UPDATE`;
   return tx.person.findUnique({ where: { id: personId }, select: { bannedAt: true } });
 }
@@ -127,7 +140,7 @@ async function isFlagged(tx: Prisma.TransactionClient, orderId: string): Promise
 }
 
 // Appends one confirmed ledger entry. checkLedgerEntry validates the sign and the kind before the write.
-async function appendLedger(tx: Prisma.TransactionClient, personId: string, input: { amountOre: number; kind: LedgerKind; reason: string }): Promise<void> {
+export async function appendLedger(tx: Prisma.TransactionClient, personId: string, input: { amountOre: number; kind: LedgerKind; reason: string }): Promise<void> {
   const entry = checkLedgerEntry({ amountOre: input.amountOre, status: "confirmed", kind: input.kind, reason: input.reason });
   if (!entry.ok) throw new Error(entry.message);
   await tx.ledgerEntry.create({
@@ -152,6 +165,9 @@ export async function placeOrder(input: PlaceInput): Promise<PlaceResult> {
   if (!request.ok) return request;
   const region = checkRegion(input.region);
   if (!region.ok) return region;
+  if (typeof input.note === "string" && input.note.trim().length > ORDER_NOTE_MAX) {
+    return { ok: false, refusal: { code: "bad_note", message: `Keep the note to the fulfiller under ${ORDER_NOTE_MAX} characters.` } };
+  }
 
   const result = await placeWithRetries(input, request.value, region.value);
   // After the commit. The alerts never fail the order: queueOrderAlerts catches its own errors.
@@ -189,7 +205,10 @@ async function placeInTx(
   const byId = new Map(rows.map((row) => [row.id, row]));
   const items: PricingItem[] = lines.map((line) => {
     const row = byId.get(line.itemId);
-    if (!row) throw new Refused({ code: "unknown_item", message: "That item is not in the shop.", itemId: line.itemId });
+    // Another person's personal item and a deleted item are the same as no item.
+    if (!row || row.deletedAt || (row.reservedForId && row.reservedForId !== input.personId)) {
+      throw new Refused({ code: "unknown_item", message: "That item is not in the shop.", itemId: line.itemId });
+    }
     const stock = row.stock.find((entry) => entry.option === line.option);
     return {
       item: shopItemFromRow(row, shopItemById(row.id)),
@@ -199,6 +218,13 @@ async function placeInTx(
       active: row.active,
     };
   });
+
+  // A personal item is bought once: one unit, and no other order of theirs for it that still stands.
+  for (const row of rows.filter((entry) => entry.reservedForId)) {
+    const quantity = lines.filter((line) => line.itemId === row.id).reduce((sum, line) => sum + line.quantity, 0);
+    const bought = await tx.shopOrderLine.count({ where: { itemId: row.id, order: { personId: input.personId, status: { not: "cancelled" } } } });
+    if (quantity > 1 || bought > 0) throw new Refused({ code: "bad_quantity", message: `${row.name} can be bought once.`, itemId: row.id });
+  }
 
   const { approved, usedRequisitions, sale } = await getEarnedShopProgress(input.personId, tx);
   const available = requisitionsAvailable(requisitionsEarned(approved), usedRequisitions);
@@ -222,6 +248,9 @@ async function placeInTx(
     SELECT MAX(CAST(SUBSTRING("number" FROM '^LO-([0-9]+)$') AS BIGINT)) AS top FROM "ShopOrder"`;
   const number = nextOrderNumber(top === null ? [] : [`LO-${top.toString()}`]);
   const now = new Date();
+  // Nothing is posted for a no-parcel order, so no address is kept for it.
+  const noParcel = rows.every((row) => row.delivery === "digital");
+  const note = typeof input.note === "string" ? input.note.trim() : "";
 
   const order = await tx.shopOrder.create({
     data: {
@@ -230,7 +259,8 @@ async function placeInTx(
       status: "placed",
       totalOre: priced.value.totalOre,
       region,
-      ...(input.shipTo ? { shipTo: input.shipTo } : {}),
+      ...(input.shipTo && !noParcel ? { shipTo: input.shipTo } : {}),
+      ...(note ? { note } : {}),
       lines: {
         create: priced.value.lines.map((line) => ({ itemId: line.itemId, option: line.option, quantity: line.quantity, unitOre: line.unitOre, baseUnitOre: line.baseUnitOre })),
       },
@@ -272,7 +302,7 @@ export async function resolveOrderId(ref: string): Promise<{ id: string; number:
 // Owner or fulfilment lead: shipped -> delivered. A lead passes isOwner false, so they cannot deliver their own order. Packing and shipping have their own functions, because they check the claim and record the shipment.
 export async function advanceOrder(orderId: string, actorId: string, next: OrderStatus, isOwner: boolean): Promise<Result> {
   if (next !== "delivered") return no("use_action", "Pack and ship orders with their own actions, so the claim and the tracking are recorded.");
-  return db().$transaction(async (tx): Promise<Result> => {
+  const result = await db().$transaction(async (tx): Promise<Result> => {
     const order = await lockedOrder(tx, orderId);
     if (!order) return no("not_found", "That order does not exist.");
     if (!canFulfilOwnOrder(actorId, order.personId, isOwner)) return no("own_order", OWN_ORDER_MESSAGE);
@@ -280,7 +310,7 @@ export async function advanceOrder(orderId: string, actorId: string, next: Order
     if (!verdict.ok) return no("wrong_status", verdict.message);
 
     // Delivered is the end of the order's life on the desk, so the buyer's address goes in the same write (ship-to.ts).
-    const moved = await tx.shopOrder.updateMany({ where: { id: orderId, status: order.status }, data: { status: next, shipTo: null } });
+    const moved = await tx.shopOrder.updateMany({ where: { id: orderId, status: order.status }, data: { status: next, shipTo: null, note: null } });
     if (moved.count !== 1) return no("changed", CHANGED_MESSAGE);
 
     await tx.orderStatusEvent.create({ data: { orderId, status: next, actorId } });
@@ -295,6 +325,8 @@ export async function advanceOrder(orderId: string, actorId: string, next: Order
     });
     return { ok: true };
   });
+  if (result.ok) await orderUpdate(orderId, "delivered");
+  return result;
 }
 
 // Claimed -> packed. Only the fulfiller holding the open claim can pack, and not while the order is flagged over budget. The supplier
@@ -311,7 +343,7 @@ export async function packOrder(
   if (!supplier.ok) return no("bad_supplier", supplier.message);
   const supplierName = supplier.value.supplier ?? null;
 
-  return db().$transaction(async (tx): Promise<Result> => {
+  const result = await db().$transaction(async (tx): Promise<Result> => {
     const order = await lockedOrder(tx, orderId);
     if (!order) return no("not_found", "That order does not exist.");
     if (!canFulfilOwnOrder(fulfillerId, order.personId, isOwner)) return no("own_order", OWN_ORDER_MESSAGE);
@@ -341,6 +373,8 @@ export async function packOrder(
     });
     return { ok: true };
   });
+  if (result.ok) await orderUpdate(orderId, "ordered");
+  return result;
 }
 
 // Packed -> shipped. The claim holder records the tracking number (required), the carrier and the supplier. Eligible fulfillers get
@@ -358,7 +392,8 @@ export async function shipOrder(
   const cost = input.costCents === undefined ? { ok: true as const, value: null } : checkCostCents(input.costCents);
   if (!cost.ok) return no("bad_cost", cost.message);
 
-  return db().$transaction(async (tx): Promise<Result> => {
+  let paid = null as { number: string; ore: number } | null;
+  const result = await db().$transaction(async (tx): Promise<Result> => {
     // The payout row below locks the fulfiller's Person row through its foreign key. Taking that lock before the order's keeps
     // the Person-then-row order every other path uses, so a team verdict holding the fulfiller and a staff cancel holding the
     // buyer cannot wait on this transaction in a cycle.
@@ -367,6 +402,8 @@ export async function shipOrder(
     if (!order) return no("not_found", "That order does not exist.");
     if (!canFulfilOwnOrder(actorId, order.personId, isOwner)) return no("own_order", OWN_ORDER_MESSAGE);
     if (!(await hasOpenClaim(tx, orderId, actorId))) return no("not_claimer", "Only the fulfiller who claimed this order can ship it.");
+    // No tracking number is invented for something that was never posted.
+    if (await hasOnlyNoParcelLines(tx, orderId)) return no("no_parcel", "Nothing is posted for this order. Send the link or code instead.");
     // A packed order can still be flagged (checkFlaggable), so the flag is checked again here: a flagged order is not shipped and
     // its fulfiller is not paid until an owner clears the flag.
     if (await isFlagged(tx, orderId)) return no("flagged", "This order is flagged over budget. An owner must clear the flag before it is shipped.");
@@ -392,6 +429,7 @@ export async function shipOrder(
     const items = itemCountOf(order.lines);
     const payout = canReceiveFulfilmentPayout(actorId, order.personId) ? fulfilmentPayoutOre({ items, grant: false }) : 0;
     if (payout > 0) await appendLedger(tx, actorId, { amountOre: payout, kind: "fulfilment_payout", reason: `Shipped ${order.number}, ${items} item${items === 1 ? "" : "s"}` });
+    if (payout > 0) paid = { number: order.number, ore: payout };
 
     await recordAudit(tx, {
       actorId,
@@ -404,9 +442,16 @@ export async function shipOrder(
     });
     return { ok: true };
   });
+  if (result.ok) {
+    await orderUpdate(orderId, "shipped");
+    if (paid) await fulfilmentPaid(actorId, paid.number, paid.ore);
+  }
+  return result;
 }
 
-// A builder cancels their own order while it is placed. Stock goes back and the stored total is refunded as a positive ledger
+export const CLAIMED_CANCEL_MESSAGE = "Someone is already sourcing this order, so it can no longer be cancelled here. Ask the LOADOUT team in Slack.";
+
+// A builder cancels their own order while it is placed and nobody has claimed it. Stock goes back and the stored total is refunded as a positive ledger
 // entry. The requisition row stays linked to the order; availability ignores requisitions whose order is cancelled, so it can be spent again.
 // A stock row that is missing would lose the units while the refund still happens. The cancel rolls back and says so instead (L11).
 class StockRecordMissing extends Error {}
@@ -431,15 +476,17 @@ async function cancelOrderOnce(orderId: string, personId: string): Promise<Resul
     const person = await lockPerson(tx, personId);
     if (!person || person.bannedAt) return no("person_unavailable", "This account cannot change orders right now.");
 
+    // The order row lock is the one a claim takes (commitOrder), so a claim cannot land between the check below and the cancel.
+    await tx.$queryRaw`SELECT "id" FROM "ShopOrder" WHERE "id" = ${orderId} FOR UPDATE`;
     const order = await tx.shopOrder.findFirst({ where: { id: orderId, personId }, include: { lines: true } });
     if (!order) return no("not_found", "That order does not exist.");
     const verdict = checkCancel(order.status);
     if (!verdict.ok) return no("wrong_status", verdict.message);
+    // A fulfiller sourcing it may already be buying it.
+    if ((await tx.fulfillmentCommitment.count({ where: { orderId, doneAt: null } })) > 0) return no("claimed", CLAIMED_CANCEL_MESSAGE);
 
-    const moved = await tx.shopOrder.updateMany({ where: { id: orderId, status: "placed" }, data: { status: "cancelled", shipTo: null } });
+    const moved = await tx.shopOrder.updateMany({ where: { id: orderId, status: "placed" }, data: { status: "cancelled", shipTo: null, note: null } });
     if (moved.count !== 1) return no("changed", CHANGED_MESSAGE);
-    // A fulfiller may be sourcing it already; their claim ends with the order.
-    await tx.fulfillmentCommitment.updateMany({ where: { orderId, doneAt: null }, data: { doneAt: new Date() } });
 
     for (const need of stockNeeds(order.lines)) {
       const back = await tx.shopOptionStock.updateMany({
@@ -465,17 +512,19 @@ async function cancelOrderOnce(orderId: string, personId: string): Promise<Resul
   });
 }
 
-// Owner: cancel and refund before the order ships. Restocks every line, refunds the stored total through the ledger, closes any
+// Owner: cancel and refund before the order ships, with a reason the buyer reads. Restocks every line, refunds the stored total through the ledger, closes any
 // open claim, and refuses if the order has moved on from expectedStatus (a stale form cannot cancel a newer order).
-export async function cancelOrderAsStaff(orderId: string, actorId: string, expectedStatus: string): Promise<Result> {
-  return withStockCheck(() => cancelOrderAsStaffOnce(orderId, actorId, expectedStatus));
+export async function cancelOrderAsStaff(orderId: string, actorId: string, expectedStatus: string, reason: unknown): Promise<Result> {
+  const checked = checkReason(reason);
+  if (!checked.ok) return no("reason_required", checked.message);
+  return withStockCheck(() => cancelOrderAsStaffOnce(orderId, actorId, expectedStatus, checked.reason));
 }
 
-async function cancelOrderAsStaffOnce(orderId: string, actorId: string, expectedStatus: string): Promise<Result> {
+async function cancelOrderAsStaffOnce(orderId: string, actorId: string, expectedStatus: string, reason: string): Promise<Result> {
   const target = await db().shopOrder.findUnique({ where: { id: orderId }, select: { personId: true } });
   if (!target) return no("not_found", "That order does not exist.");
 
-  return db().$transaction(async (tx): Promise<Result> => {
+  const result = await db().$transaction(async (tx): Promise<Result> => {
     await lockPerson(tx, target.personId);
     const order = await lockedOrder(tx, orderId);
     if (!order) return no("not_found", "That order does not exist.");
@@ -484,7 +533,7 @@ async function cancelOrderAsStaffOnce(orderId: string, actorId: string, expected
     if (!verdict.ok) return no("wrong_status", verdict.message);
     if (expectedStatus !== order.status) return no("status_changed", "The order has moved on since the form was opened. Reload and check it first.");
 
-    const moved = await tx.shopOrder.updateMany({ where: { id: orderId, status: order.status }, data: { status: "cancelled", shipTo: null } });
+    const moved = await tx.shopOrder.updateMany({ where: { id: orderId, status: order.status }, data: { status: "cancelled", shipTo: null, note: null, cancelReason: reason } });
     if (moved.count !== 1) return no("changed", CHANGED_MESSAGE);
 
     for (const need of stockNeeds(order.lines)) {
@@ -504,12 +553,14 @@ async function cancelOrderAsStaffOnce(orderId: string, actorId: string, expected
       action: "shop.order.cancelled_by_staff",
       targetType: "ShopOrder",
       targetId: orderId,
-      reason: `Owner cancelled order ${order.number} and refunded it through the ledger.`,
+      reason,
       before: { status: order.status },
       after: { status: "cancelled", refundOre: order.totalOre },
     });
     return { ok: true };
   });
+  if (result.ok) await orderUpdate(orderId, "cancelled");
+  return result;
 }
 
 // Over budget: the claim holder flags the order, and it cannot be packed, shipped or granted until an owner clears the flag. The note is the audit reason.
@@ -581,7 +632,7 @@ export async function updateShipmentInfo(
   const cost = input.costCents === undefined || input.costCents === null ? { ok: true as const, value: null } : checkCostCents(input.costCents);
   if (!cost.ok) return no("bad_cost", cost.message);
 
-  return db().$transaction(async (tx): Promise<Result> => {
+  const result = await db().$transaction(async (tx): Promise<Result> => {
     const order = await lockedOrder(tx, orderId);
     if (!order) return no("not_found", "That order does not exist.");
     if (order.personId === actorId) return no("own_order", OWN_ORDER_MESSAGE);
@@ -604,9 +655,27 @@ export async function updateShipmentInfo(
     });
     return { ok: true };
   });
+  // The buyer hears only about a change to what they track.
+  if (result.ok && (edit.value.trackingNumber || edit.value.carrier)) await orderUpdate(orderId, "corrected");
+  return result;
 }
 
-const ORDER_INCLUDE = { lines: true, events: true } as const;
+const ORDER_INCLUDE = {
+  lines: { include: { item: { select: { delivery: true } } } },
+  events: true,
+  commitments: { where: { doneAt: null }, select: { id: true } },
+} as const;
+
+type BuyerOrder = Prisma.ShopOrderGetPayload<{ include: typeof ORDER_INCLUDE }>;
+
+function buyerRow(row: BuyerOrder): OrderRow {
+  return orderRowFromDb({
+    ...row,
+    lines: row.lines.map((line) => ({ itemId: line.itemId, option: line.option, quantity: line.quantity, unitOre: line.unitOre })),
+    claimed: row.commitments.length > 0,
+    noParcel: row.lines.length > 0 && row.lines.every((line) => line.item.delivery === "digital"),
+  });
+}
 
 export async function listOrdersFor(personId: string): Promise<OrderRow[]> {
   if (!(await isActivePerson(personId))) return [];
@@ -615,7 +684,7 @@ export async function listOrdersFor(personId: string): Promise<OrderRow[]> {
     include: ORDER_INCLUDE,
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
   });
-  return rows.map(orderRowFromDb);
+  return rows.map(buyerRow);
 }
 
 // The id the pages use is the order number in lower case. A cuid is not accepted.
@@ -624,5 +693,216 @@ export async function orderForPerson(personId: string, id: string): Promise<Orde
   const number = id.trim().toUpperCase();
   if (!/^LO-\d+$/.test(number)) return null;
   const row = await db().shopOrder.findFirst({ where: { personId, number }, include: ORDER_INCLUDE });
-  return row ? orderRowFromDb(row) : null;
+  if (!row) return null;
+  // The one place a link or code is opened: the buyer's own order page.
+  const delivery = openDelivery(row.deliveryCode);
+  return { ...buyerRow(row), ...(delivery ? { delivery } : {}) };
+}
+
+// ---- No-parcel delivery ----
+
+async function hasOnlyNoParcelLines(tx: Prisma.TransactionClient, orderId: string): Promise<boolean> {
+  const lines = await tx.shopOrderLine.findMany({ where: { orderId }, select: { item: { select: { delivery: true } } } });
+  return lines.length > 0 && lines.every((line) => line.item.delivery === "digital");
+}
+
+// The write every no-parcel delivery shares: the order is delivered at once, with no tracking number, and the address and the note go.
+// Null when the order moved on. The payout is the grant rate, never for the actor's own order.
+async function finishDelivery(
+  tx: Prisma.TransactionClient,
+  orderId: string,
+  actorId: string,
+  order: { number: string; status: string; personId: string },
+  sealed: string,
+): Promise<{ payoutOre: number } | null> {
+  const moved = await tx.shopOrder.updateMany({
+    where: { id: orderId, status: order.status },
+    data: { status: "delivered", shippedById: actorId, shipTo: null, note: null, deliveryCode: sealed },
+  });
+  if (moved.count !== 1) return null;
+  const now = new Date();
+  await tx.orderStatusEvent.createMany({ data: [{ orderId, status: "shipped", actorId, at: now }, { orderId, status: "delivered", actorId, at: now }] });
+  await tx.fulfillmentCommitment.updateMany({ where: { orderId, doneAt: null }, data: { doneAt: now } });
+  const payoutOre = canReceiveFulfilmentPayout(actorId, order.personId) ? fulfilmentPayoutOre({ items: 1, grant: true }) : 0;
+  if (payoutOre > 0) await appendLedger(tx, actorId, { amountOre: payoutOre, kind: "fulfilment_payout", reason: `Sent ${order.number}` });
+  return { payoutOre };
+}
+
+const NO_KEY_MESSAGE = "Links and codes can't be stored here: LOADOUT_PII_KEY is not set.";
+
+// The claim holder sends a link or code. From placed (bought and sent in one step, so the cost is required and checked against the
+// budget) or from packed. The value is sealed on the order; no audit row, event or notice carries it.
+export async function sendDelivery(
+  orderId: string,
+  actorId: string,
+  input: { value: unknown; note?: unknown; costCents?: number },
+  isOwner: boolean,
+): Promise<Result> {
+  const checked = checkDelivery(input);
+  if (!checked.ok) return no("bad_delivery", checked.message);
+  const sealed = sealDelivery(checked.value);
+  if (!sealed) return no("no_key", NO_KEY_MESSAGE);
+  const cost = input.costCents === undefined ? null : checkCostCents(input.costCents);
+  if (cost && !cost.ok) return no("bad_cost", cost.message);
+  const costCents = cost && cost.ok ? cost.value : null;
+
+  let paid = null as { number: string; ore: number } | null;
+  const result = await db().$transaction(async (tx): Promise<Result> => {
+    await lockPerson(tx, actorId);
+    const order = await lockedOrder(tx, orderId);
+    if (!order) return no("not_found", "That order does not exist.");
+    if (!canFulfilOwnOrder(actorId, order.personId, isOwner)) return no("own_order", OWN_ORDER_MESSAGE);
+    if (!(await hasOpenClaim(tx, orderId, actorId))) return no("not_claimer", "Only the fulfiller who claimed this order can send it.");
+    if (!(await hasOnlyNoParcelLines(tx, orderId))) return no("needs_parcel", "This order has something to post. Ship it with a tracking number.");
+    if (order.status !== "placed" && order.status !== "packed") return no("wrong_status", `This order is ${order.status}, so nothing can be sent for it.`);
+    const events = await tx.orderStatusEvent.findMany({ where: { orderId, status: { in: [FLAG_STATUS, FLAG_CLEARED_STATUS] } }, select: { status: true, at: true } });
+    if (isFlaggedFromEvents(events)) return no("flagged", "This order is flagged over budget. An owner must clear the flag first.");
+    if (order.status === "placed") {
+      if (costCents === null) return no("cost_required", "Enter what you paid in US dollars.");
+      const budget = checkOrderedCost({ costCents, budgetOre: budgetOreOf(order.lines, order.totalOre), flagged: false, approved: overBudgetApproved(events) });
+      if (!budget.ok) return no(budget.code, budget.message);
+    }
+    const done = await finishDelivery(tx, orderId, actorId, order, sealed);
+    if (!done) return no("changed", CHANGED_MESSAGE);
+    if (done.payoutOre > 0) paid = { number: order.number, ore: done.payoutOre };
+    await recordAudit(tx, {
+      actorId,
+      action: "shop.order.delivery_sent",
+      targetType: "ShopOrder",
+      targetId: orderId,
+      reason: `Order ${order.number} sent without a parcel.`,
+      before: { status: order.status },
+      after: { status: "delivered", costCents, payoutOre: done.payoutOre },
+    });
+    return { ok: true };
+  });
+  if (result.ok) {
+    await orderUpdate(orderId, "delivered");
+    if (paid) await fulfilmentPaid(actorId, paid.number, paid.ore);
+  }
+  return result;
+}
+
+// Owner: grants and codes sent outside LOADOUT (by email from the provider, say) are marked sent in one go. The note says how they
+// were sent and the buyer reads it. Orders that are not open no-parcel orders, flagged ones and the actor's own are skipped.
+export async function markSentElsewhere(orderIds: readonly string[], actorId: string, note: unknown): Promise<{ ok: true; sent: number; skipped: number } | { ok: false; message: string }> {
+  const text = typeof note === "string" ? note.trim() : "";
+  if (text.length < 10 || text.length > DELIVERY_NOTE_MAX) return { ok: false, message: `Say how they were sent, in 10 to ${DELIVERY_NOTE_MAX} characters. The buyer reads it.` };
+  const sealed = sealDelivery({ value: null, note: text });
+  if (!sealed) return { ok: false, message: NO_KEY_MESSAGE };
+  const ids = [...new Set(orderIds)].slice(0, 100);
+  if (ids.length === 0) return { ok: false, message: "Tick at least one order." };
+  let sent = 0;
+  for (const orderId of ids) {
+    let paid = null as { number: string; ore: number } | null;
+    const done = await db().$transaction(async (tx): Promise<boolean> => {
+      await lockPerson(tx, actorId);
+      const order = await lockedOrder(tx, orderId);
+      if (!order || order.personId === actorId || (order.status !== "placed" && order.status !== "packed")) return false;
+      if (!(await hasOnlyNoParcelLines(tx, orderId)) || (await isFlagged(tx, orderId))) return false;
+      const finished = await finishDelivery(tx, orderId, actorId, order, sealed);
+      if (!finished) return false;
+      if (finished.payoutOre > 0) paid = { number: order.number, ore: finished.payoutOre };
+      await recordAudit(tx, {
+        actorId,
+        action: "shop.order.delivery_sent",
+        targetType: "ShopOrder",
+        targetId: orderId,
+        reason: text,
+        before: { status: order.status },
+        after: { status: "delivered", outsideLoadout: true, payoutOre: finished.payoutOre },
+      });
+      return true;
+    });
+    if (!done) continue;
+    sent += 1;
+    await orderUpdate(orderId, "delivered");
+    if (paid) await fulfilmentPaid(actorId, paid.number, paid.ore);
+  }
+  return { ok: true, sent, skipped: ids.length - sent };
+}
+
+// Owner: a sent link or code was wrong. The new one replaces it; neither is written to the audit row.
+export async function replaceDelivery(orderId: string, actorId: string, input: { value: unknown; note?: unknown; reason: unknown }): Promise<Result> {
+  const reason = checkReason(input.reason);
+  if (!reason.ok) return no("reason_required", reason.message);
+  const checked = checkDelivery(input);
+  if (!checked.ok) return no("bad_delivery", checked.message);
+  const sealed = sealDelivery(checked.value);
+  if (!sealed) return no("no_key", NO_KEY_MESSAGE);
+  const result = await db().$transaction(async (tx): Promise<Result> => {
+    const order = await lockedOrder(tx, orderId);
+    if (!order) return no("not_found", "That order does not exist.");
+    if (order.personId === actorId) return no("own_order", OWN_ORDER_MESSAGE);
+    if (order.status !== "delivered" || !(await hasOnlyNoParcelLines(tx, orderId))) return no("wrong_status", "Only a sent no-parcel order has a link or code to replace.");
+    await tx.shopOrder.update({ where: { id: orderId }, data: { deliveryCode: sealed } });
+    await recordAudit(tx, { actorId, action: "shop.order.delivery_replaced", targetType: "ShopOrder", targetId: orderId, reason: reason.reason });
+    return { ok: true };
+  });
+  if (result.ok) await orderUpdate(orderId, "corrected");
+  return result;
+}
+
+// ---- Undoing a shipment ----
+
+// Owner: a lost or wrong parcel, or a mark made by mistake. The order goes back to placed for another attempt, and the fulfiller who
+// sent it holds the claim again if they can still take orders. The order stands and is not refunded. The payout for the undone attempt
+// is taken back with an adjustment row, so the next attempt pays once; the ledger is never edited. A delivered order's address was
+// already erased, so it has to be asked for again.
+export async function unfulfilOrder(orderId: string, actorId: string, reason: unknown): Promise<Result> {
+  const checked = checkReason(reason);
+  if (!checked.ok) return no("reason_required", checked.message);
+  const target = await db().shopOrder.findUnique({ where: { id: orderId }, select: { shippedById: true } });
+  if (!target) return no("not_found", "That order does not exist.");
+
+  const result = await db().$transaction(async (tx): Promise<Result> => {
+    // Person before order, as shipOrder locks them.
+    if (target.shippedById) await lockPerson(tx, target.shippedById);
+    const order = await lockedOrder(tx, orderId);
+    if (!order) return no("not_found", "That order does not exist.");
+    if (order.personId === actorId) return no("own_order", OWN_ORDER_MESSAGE);
+    if (order.status !== "shipped" && order.status !== "delivered") return no("wrong_status", "Only a shipped or delivered order can be undone.");
+    const sent = await tx.shopOrder.findUniqueOrThrow({ where: { id: orderId }, select: { shippedById: true, trackingNumber: true, carrier: true } });
+    if (sent.shippedById !== target.shippedById) return no("changed", CHANGED_MESSAGE);
+
+    const moved = await tx.shopOrder.updateMany({
+      where: { id: orderId, status: order.status },
+      data: { status: "placed", trackingNumber: null, carrier: null, supplier: null, shippedById: null, deliveryCode: null },
+    });
+    if (moved.count !== 1) return no("changed", CHANGED_MESSAGE);
+
+    let takenBackOre = 0;
+    if (sent.shippedById) {
+      const attempt = await tx.auditEvent.findFirst({
+        where: { targetType: "ShopOrder", targetId: orderId, actorId: sent.shippedById, action: { in: ["shop.order.shipped", "shop.order.delivery_sent"] } },
+        orderBy: { createdAt: "desc" },
+        select: { after: true },
+      });
+      const payout = (attempt?.after as { payoutOre?: unknown } | null)?.payoutOre;
+      if (typeof payout === "number" && payout > 0) {
+        takenBackOre = payout;
+        await appendLedger(tx, sent.shippedById, { amountOre: -payout, kind: "adjustment", reason: `Shipment of ${order.number} undone` });
+      }
+      const holder = await tx.person.findUnique({ where: { id: sent.shippedById }, select: { bannedAt: true } });
+      const granted = await tx.roleGrant.count({ where: { personId: sent.shippedById, role: "fulfiller" } });
+      if (holder && !holder.bannedAt && granted > 0) {
+        await tx.fulfiller.upsert({ where: { personId: sent.shippedById }, create: { personId: sent.shippedById, addedById: actorId }, update: {} });
+        await tx.fulfillmentCommitment.create({ data: { orderId, fulfillerId: sent.shippedById } });
+      }
+    }
+
+    await tx.orderStatusEvent.create({ data: { orderId, status: UNFULFILLED_STATUS, actorId } });
+    await recordAudit(tx, {
+      actorId,
+      action: "shop.order.unfulfilled",
+      targetType: "ShopOrder",
+      targetId: orderId,
+      reason: checked.reason,
+      before: { status: order.status, trackingNumber: sent.trackingNumber, carrier: sent.carrier, shippedById: sent.shippedById },
+      after: { status: "placed", takenBackOre },
+    });
+    return { ok: true };
+  });
+  if (result.ok) await orderUpdate(orderId, "corrected");
+  return result;
 }

@@ -53,10 +53,15 @@ export function reviewWeekStartMs(nowMs: number): number {
 export function countReviewsSince(audits: readonly AuditLike[], since: number): number {
   let n = 0;
   for (const a of audits) {
-    if (bucketFor(a.verdict) === null && a.verdict !== "first_pass_banned") continue;
+    if (!isReviewVerdict(a.verdict)) continue;
     if (new Date(a.created_at).getTime() >= since) n++;
   }
   return n;
+}
+
+// Whether an audit row is a review at all. A send back, an unship or a ban lift is in the history but is nobody's review.
+export function isReviewVerdict(verdict: string): boolean {
+  return bucketFor(verdict) !== null || verdict === "first_pass_banned";
 }
 
 // Verdict counts plus how many distinct reviewers submitted them, for one time

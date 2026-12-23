@@ -48,12 +48,12 @@ test("tickets reloads through the reviewer gate when the session is lost", async
   await expect(page).toHaveURL("/tickets");
 });
 
-test("notify previews a draft with delivery disabled", async ({ context, page }) => {
+test("notify previews a draft and asks for confirmation before it goes to everyone", async ({ context, page }) => {
   await actAs(context, "owner");
   await page.goto("/notify");
 
-  await expect(page.getByText("Nothing is sent yet.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Sending unavailable" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Send", exact: true })).toBeEnabled();
+  await expect(page.getByRole("checkbox", { name: "Yes, send this to every builder." })).toHaveAttribute("required", "");
   await page.getByLabel("Title").fill("A builder update");
   await expect(page.getByText("A builder update", { exact: true })).toBeVisible();
 });

@@ -64,7 +64,7 @@ export function GrowthChart({
             aspectRatio="auto"
             className="h-full"
             animationDuration={reduced ? 0 : 650}
-            margin={{ top: 14, right: 16, bottom: 32, left: 48 }}
+            margin={{ top: 14, right: 24, bottom: 32, left: 48 }}
           >
             <Grid horizontal numTicksRows={4} />
             <Area dataKey="value" stroke={color} fill={color} fillOpacity={0.14} animate={!reduced} />
@@ -79,7 +79,7 @@ export function GrowthChart({
             aspectRatio="auto"
             className="h-full"
             animationDuration={reduced ? 0 : 650}
-            margin={{ top: 14, right: 16, bottom: 32, left: 48 }}
+            margin={{ top: 14, right: 24, bottom: 32, left: 48 }}
           >
             <Grid horizontal numTicksRows={4} />
             <Bar dataKey="value" fill={color} animate={!reduced} />

@@ -191,11 +191,12 @@ test.describe("the review desk", () => {
     await expect(note).not.toHaveValue(/\/track/);
   });
 
-  test("the review panel is sticky and its divider resizes with the arrow keys", async ({ page }) => {
+  test("the review panel stays inside the window and its divider resizes with the arrow keys", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await startReviewing(page);
     const aside = page.locator("aside").filter({ hasText: "First pass" });
-    await expect(aside).toHaveCSS("position", "sticky");
+    // The desk fills the window and each column scrolls inside itself, so the panel ends above the bottom edge.
+    await expect.poll(async () => { const box = (await aside.boundingBox())!; return box.y + box.height; }).toBeLessThanOrEqual(900);
     const width = async () => (await aside.boundingBox())!.width;
     const divider = page.getByRole("separator", { name: "Resize the review panel" });
     const start = await width();

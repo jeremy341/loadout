@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import type { FormState } from "@/lib/platform/actions";
 import { acceptCustomOrder, declineCustomOrderQuote, resubmitCustomOrder, submitCustomOrder } from "@/lib/platform/custom-orders-data";
 import { admissionRefusal } from "@/lib/platform/eligibility-gate";
-import { requireWritableViewer } from "@/lib/platform/session";
+import { requireWritableViewer, sessionShipTo } from "@/lib/platform/session";
 
 const text = (formData: FormData, key: string) => String(formData.get(key) ?? "").trim();
 const requestValues = (formData: FormData) => ({
@@ -37,7 +37,7 @@ export async function acceptCustomOrderAction(_previous: FormState, formData: Fo
   const orderId = text(formData, "orderId");
   const quoteId = text(formData, "quoteId");
   if (!orderId || !quoteId) return { status: "error", message: "Review the current quote before responding." };
-  const result = await acceptCustomOrder({ orderId, personId: viewer.id, quoteId, useRequisition: formData.get("useRequisition") === "on" });
+  const result = await acceptCustomOrder({ orderId, personId: viewer.id, quoteId, useRequisition: formData.get("useRequisition") === "on", shipTo: await sessionShipTo(viewer.id) });
   if (!result.ok) return { status: "error", message: result.message };
   revalidatePath("/dashboard/custom-orders");
   revalidatePath(`/dashboard/custom-orders/${orderId}`);

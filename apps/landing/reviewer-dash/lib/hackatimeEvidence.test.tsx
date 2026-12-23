@@ -31,7 +31,7 @@ test("maps stored Hackatime rows to project-day totals and rule flags rendered f
   expect(report.totalSeconds).toBe(50_400);
   expect(html).toContain("Loadout build");
   expect(html).toContain("2026-12-08");
-  expect(html).toContain("43200 sec");
+  expect(html).toContain("12h");
   expect(html).toContain("High day compared with recent activity");
   expect(html).toContain(formatDateTime("2026-12-08T10:30:00.000Z"));
 });
@@ -87,8 +87,8 @@ test("account summaries identify their rolling window and do not require a proje
   });
   const html = renderHackatime(report);
   expect(report.scope).toBe("account");
-  expect(html).toContain("Seconds by day in the last 120 days");
-  expect(html).toContain("1800 sec");
+  expect(html).toContain("By day in the last 120 days");
+  expect(html).toContain("30m");
 });
 test("labels sample totals as sample data instead of a linked Hackatime account", () => {
   expect(evidenceModule).not.toBeNull();

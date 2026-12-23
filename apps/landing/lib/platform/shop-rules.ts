@@ -35,7 +35,8 @@ export type OrderRefusalCode =
   | "out_of_stock"
   | "requisition"
   | "insufficient_ore"
-  | "bad_total";
+  | "bad_total"
+  | "bad_note";
 
 export type OrderRefusal = { code: OrderRefusalCode; message: string; itemId?: string };
 export type Checked<T> = { ok: true; value: T } | { ok: false; refusal: OrderRefusal };
@@ -295,10 +296,19 @@ export function canRemoveFulfiller(openClaims: number): Verdict {
 
 export type OrderEventRow = { status: string; at: Date };
 
+// Staff can undo a shipment (orders-data.ts unfulfilOrder). Steps reached before the newest undo no longer count; the order was
+// still placed when it was placed.
+export const UNFULFILLED_STATUS = "unfulfilled";
+
+export function currentEvents<T extends OrderEventRow>(events: readonly T[]): T[] {
+  const undone = Math.max(-Infinity, ...events.filter((event) => event.status === UNFULFILLED_STATUS).map((event) => event.at.getTime()));
+  return events.filter((event) => event.status === "placed" || event.at.getTime() > undone);
+}
+
 // The day each status was first reached (UTC day, as the ledger groups days), for the statuses reached so far.
 export function datesFromEvents(events: readonly OrderEventRow[]): Partial<Record<OrderStatus, string>> {
   const earliest: Partial<Record<OrderStatus, Date>> = {};
-  for (const event of events) {
+  for (const event of currentEvents(events)) {
     if (!isOrderStatus(event.status)) continue;
     const seen = earliest[event.status];
     if (!seen || event.at.getTime() < seen.getTime()) earliest[event.status] = event.at;
@@ -323,6 +333,10 @@ export type OrderDbRow = {
   // Fulfilment, written when the order ships. Optional so older callers and tests can build a row without them.
   trackingNumber?: string | null;
   carrier?: string | null;
+  cancelReason?: string | null;
+  // A fulfiller holds an open claim, and whether every line is sent without a parcel.
+  claimed?: boolean;
+  noParcel?: boolean;
 };
 
 // What the buyer may read about a shipped order: the tracking number and, when staff recorded one, the carrier.
@@ -339,6 +353,11 @@ export type OrderRow = Order & {
   cancelledOn?: string;
   paid: readonly OrderDbLine[];
   tracking: OrderTracking | null;
+  cancelReason?: string;
+  claimed?: boolean;
+  noParcel?: boolean;
+  // The link or code of a sent no-parcel order. Set only on the buyer's own order page (orders-data.ts orderForPerson).
+  delivery?: { value: string | null; note: string | null };
 };
 
 export function orderRowFromDb(row: OrderDbRow): OrderRow {
@@ -362,6 +381,9 @@ export function orderRowFromDb(row: OrderDbRow): OrderRow {
     ...(cancelEvent ? { cancelledOn: dayKey(cancelEvent.at) } : {}),
     paid: row.lines,
     tracking: trackingNumber ? { number: trackingNumber, carrier: row.carrier?.trim() || null } : null,
+    ...(row.cancelReason ? { cancelReason: row.cancelReason } : {}),
+    ...(row.claimed ? { claimed: true } : {}),
+    ...(row.noParcel ? { noParcel: true } : {}),
   };
 }
 
@@ -453,7 +475,7 @@ export function isTrack(value: string): value is Track {
   return (TRACKS as readonly string[]).includes(value);
 }
 
-export type ShopItemRow = { id: string; name: string; kind: string; baseOre: number; tracks: readonly string[]; blurb: string; limited: boolean };
+export type ShopItemRow = { id: string; name: string; kind: string; baseOre: number; tracks: readonly string[]; blurb: string; limited: boolean; delivery?: string };
 
 // A stand-in photo for a row that has no static catalog entry (a sprite from the homepage set).
 export const SPRITE_FALLBACK = "/loadout/sprites/ore.png";
@@ -462,10 +484,12 @@ export const SPRITE_FALLBACK = "/loadout/sprites/ore.png";
 // the static catalog, matched by id.
 export function shopItemFromRow(row: ShopItemRow, base: ShopItem | null): ShopItem {
   const tracks = row.tracks.filter(isTrack);
+  const delivery = row.delivery === "digital" ? { delivery: "digital" as const } : row.delivery === "parcel" ? { delivery: "parcel" as const } : {};
   if (base) {
-    return { ...base, name: row.name, kind: row.kind, baseOre: row.baseOre, blurb: row.blurb, tracks, limited: row.limited };
+    return { ...base, name: row.name, kind: row.kind, baseOre: row.baseOre, blurb: row.blurb, tracks, limited: row.limited, ...delivery };
   }
   return {
+    ...delivery,
     id: row.id,
     name: row.name,
     kind: row.kind,

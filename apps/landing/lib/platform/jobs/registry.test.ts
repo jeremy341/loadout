@@ -7,6 +7,7 @@ describe("the job registry", () => {
       "hackatime-sync",
       "stats-snapshot",
       "queue-health",
+      "review-assignments",
       "session-cleanup",
       "sponsor-cleanup",
       "rate-limit-cleanup",

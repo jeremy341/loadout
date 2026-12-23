@@ -21,6 +21,9 @@ const labels: Record<string, string> = {
   accepted: "Accepted",
   declined: "Declined by staff",
   offer_declined: "Quote declined",
+  ordered: "Ordered from a supplier",
+  shipped: "Shipped",
+  delivered: "Delivered",
 };
 
 function DateLabel({ value }: { value: Date }) {
@@ -120,6 +123,22 @@ export default async function CustomOrderDetailPage({ params }: { params: Promis
                 </ol>
               </div>
             ) : null}
+          </section>
+        ) : null}
+
+        {order.status === "accepted" ? (
+          <section className="pf-paper pf-z-sheet" aria-labelledby="custom-order-delivery-heading">
+            <h2 id="custom-order-delivery-heading" className="pf-z-heading">Delivery</h2>
+            <p>
+              {order.deliveredAt
+                ? "Delivered."
+                : order.shippedAt
+                  ? "Shipped. Delivery time depends on your region."
+                  : order.orderedAt
+                    ? "Bought from a supplier. It ships next."
+                    : "Waiting for a fulfiller to buy it."}
+            </p>
+            {order.trackingNumber ? <p>Tracking: {order.carrier ? `${order.carrier} ` : ""}<span className="pf-co-num">{order.trackingNumber}</span></p> : null}
           </section>
         ) : null}
 

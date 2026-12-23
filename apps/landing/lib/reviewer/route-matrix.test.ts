@@ -112,7 +112,7 @@ describe("the matrix covers every route, and only real ones", () => {
   });
 
   test("the retired desk addresses are not routes any more", () => {
-    for (const path of ["/custom-orders", "/custom-orders/[id]", "/fulfillment/airbridge-preview", "/fulfillment/label/[id]", "/fulfillers/[id]"]) {
+    for (const path of ["/custom-orders", "/custom-orders/[id]", "/fulfillment/airbridge-preview", "/fulfillment/label/[id]"]) {
       expect(ROUTES.some((route) => route.path === path)).toBe(false);
     }
   });

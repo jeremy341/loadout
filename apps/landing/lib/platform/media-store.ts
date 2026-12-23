@@ -92,3 +92,10 @@ export async function removeImage(stored: string): Promise<void> {
   const full = resolveStored(stored);
   if (full) await rm(full, { force: true });
 }
+
+// A project's reviewer-note screenshots live in their own folder, so they can be removed with the project.
+export const noteFolder = (projectId: string): string => `note-${projectId}`;
+export async function removeNoteImages(projectId: string): Promise<void> {
+  if (!/^[A-Za-z0-9_-]+$/.test(projectId)) return;
+  await rm(path.join(storeRoot(), noteFolder(projectId)), { recursive: true, force: true });
+}

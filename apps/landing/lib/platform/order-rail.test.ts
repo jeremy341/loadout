@@ -37,6 +37,13 @@ describe("orderRail", () => {
     expect(rail.stages.map(railDayText)).toEqual(["1 Nov 2026", "Skipped", "Skipped", "4 Nov 2026"]);
   });
 
+  test("an order with nothing to post is never said to be shipped", () => {
+    const sent = orderRail(order({ status: "delivered", noParcel: true, dates: { placed: "2026-11-01", shipped: "2026-11-04", delivered: "2026-11-04" } }));
+    expect(states(sent)).toEqual(["Placed done", "Packed skipped", "Shipped skipped", "Delivered done"]);
+    const waiting = orderRail(order({ noParcel: true }));
+    expect(states(waiting)).toEqual(["Placed current", "Packed todo", "Shipped skipped", "Delivered todo"]);
+  });
+
   test("a delivered order without a grant never says a stage was skipped", () => {
     const rail = orderRail(order({ status: "delivered", dates: { placed: "2026-11-01", delivered: "2026-11-04" }, tracking: { number: "1Z9", carrier: "UPS" } }));
     expect(states(rail)).toEqual(["Placed done", "Packed done", "Shipped done", "Delivered done"]);

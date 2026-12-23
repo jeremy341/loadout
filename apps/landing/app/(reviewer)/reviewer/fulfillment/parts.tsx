@@ -3,7 +3,9 @@ import type { ReactNode } from "react";
 import { Badge, Card, CardHeader, Checkbox, Details, Field, Icon, Input, Textarea, formatDate, type Tone } from "@/reviewer-dash/app/_ui/ui";
 import { DESK_STAGE_LABEL, DESK_STEPS, formatUsd, type AddressState, type DeskStage, type NextStep } from "@/lib/platform/fulfilment-desk";
 import type { DeskEvent, DeskShopOrder } from "@/lib/platform/fulfilment-desk-data";
+import { DELIVERY_NOTE_MAX, DELIVERY_VALUE_MAX } from "@/lib/platform/delivery-code";
 import { shipToLines, type ShipTo } from "@/lib/platform/ship-to";
+import { currentEvents } from "@/lib/platform/shop-rules";
 import {
   approveDeskBudget,
   cancelDeskOrder,
@@ -13,7 +15,11 @@ import {
   markDeskDelivered,
   markDeskOrdered,
   markDeskShipped,
+  replaceDeskDelivery,
+  sendDeskDelivery,
   takeOverDeskOrder,
+  unclaimDeskOrder,
+  unfulfilDeskOrder,
 } from "./actions";
 import { DeskForm } from "./DeskForm";
 import { PrintLabelButton } from "./PrintLabelButton";
@@ -34,12 +40,15 @@ export function StageBadge({ stage }: { stage: DeskStage }) {
 // ---- Steps: this one order's progress, in words ----
 
 function reachedAt(order: DeskShopOrder, step: DeskStage): Date | null {
-  const first = (status: string) => order.events.find((event) => event.status === status)?.at ?? null;
+  // Steps before an undone shipment no longer count.
+  const current = currentEvents(order.events);
+  const undone = order.events.some((event) => event.status === "unfulfilled");
+  const first = (status: string) => current.find((event) => event.status === status)?.at ?? null;
   switch (step) {
     case "placed":
       return order.createdAt;
     case "sourcing":
-      return order.firstClaimAt;
+      return undone ? (order.claim?.since ?? null) : order.firstClaimAt;
     case "ordered":
       return first("packed");
     case "shipped":
@@ -158,6 +167,7 @@ const EVENT_LABEL: Record<string, string> = {
   cancelled: "Cancelled and refunded",
   flagged: "Flagged over budget",
   flag_cleared: "Approved over budget",
+  unfulfilled: "Shipment undone",
 };
 
 export function History({ events }: { events: DeskEvent[] }) {
@@ -187,6 +197,20 @@ function OrderField({ order }: { order: DeskShopOrder }) {
 
 function Secondary({ summary, children }: { summary: string; children: ReactNode }) {
   return <Details summary={summary}>{children}</Details>;
+}
+
+// The fields of a link or code. Never pre-filled: a sent one is not read back to staff.
+function DeliveryFields() {
+  return (
+    <>
+      <Field label="Link or code" hint="Only the buyer can read it.">
+        <Input name="value" required maxLength={DELIVERY_VALUE_MAX} autoComplete="off" spellCheck={false} className="font-mono" />
+      </Field>
+      <Field label="How to use it (optional)">
+        <Input name="note" maxLength={DELIVERY_NOTE_MAX} />
+      </Field>
+    </>
+  );
 }
 
 export function NextStepPanel({ order, next }: { order: DeskShopOrder; next: NextStep }) {
@@ -223,11 +247,23 @@ export function NextStepPanel({ order, next }: { order: DeskShopOrder; next: Nex
         );
       case "mark_delivered":
         return <DeskForm action={markDeskDelivered} submit="Mark delivered" pending="Saving…"><OrderField order={order} /></DeskForm>;
+      case "send_delivery":
+        return (
+          <DeskForm action={sendDeskDelivery} submit="Send to the buyer" pending="Sending…">
+            <OrderField order={order} />
+            <DeliveryFields />
+            {order.status === "placed" ? (
+              <Field label="What you paid, in US dollars" hint={`Budget ${budget}.`}>
+                <Input name="cost" required inputMode="decimal" pattern="[0-9]+([.][0-9]{1,2})?" placeholder="0.00" />
+              </Field>
+            ) : null}
+          </DeskForm>
+        );
       default:
         return null;
     }
   })();
-  const anySecondary = next.flag || next.approve || next.takeOver || next.cancel || next.correct;
+  const anySecondary = next.flag || next.approve || next.takeOver || next.cancel || next.correct || next.unclaim || next.unfulfil || next.replace;
 
   return (
     <Card className="fd-next">
@@ -258,6 +294,34 @@ export function NextStepPanel({ order, next }: { order: DeskShopOrder; next: Nex
               <DeskForm action={takeOverDeskOrder} submit="Take over" pending="Taking over…" variant="outline"><OrderField order={order} /></DeskForm>
             </Secondary>
           ) : null}
+          {next.unclaim ? (
+            <Secondary summary="Release this order">
+              <p className="hc-caption">The claim ends and anyone can take the order. Nothing has been bought yet.</p>
+              <DeskForm action={unclaimDeskOrder} submit="Release" pending="Releasing…" variant="outline"><OrderField order={order} /></DeskForm>
+            </Secondary>
+          ) : null}
+          {next.replace ? (
+            <Secondary summary="Replace the link or code">
+              <DeskForm action={replaceDeskDelivery} submit="Replace" pending="Saving…" variant="outline">
+                <OrderField order={order} />
+                <DeliveryFields />
+                <Field label="Why"><Textarea name="reason" required minLength={10} maxLength={500} rows={2} /></Field>
+              </DeskForm>
+            </Secondary>
+          ) : null}
+          {next.unfulfil ? (
+            <Secondary summary="Undo the shipment">
+              <p className="hc-caption">
+                For a lost or wrong parcel, or a mistake. The order goes back to placed, the fulfiller&apos;s payout for it is taken back and the
+                buyer is not refunded.{order.stage === "delivered" && !order.noParcel ? " The address was already deleted, so ask the buyer for it again." : ""}
+              </p>
+              <DeskForm action={unfulfilDeskOrder} submit="Undo shipment" pending="Undoing…" variant="danger">
+                <OrderField order={order} />
+                <Field label="Why"><Textarea name="reason" required minLength={10} maxLength={500} rows={2} /></Field>
+                <Checkbox name="confirm" value="yes" required label="Yes, undo this shipment" />
+              </DeskForm>
+            </Secondary>
+          ) : null}
           {next.correct ? (
             <Secondary summary="Correct shipment details">
               <DeskForm action={correctDeskShipment} submit="Save correction" pending="Saving…" variant="outline">
@@ -278,6 +342,9 @@ export function NextStepPanel({ order, next }: { order: DeskShopOrder; next: Nex
               <DeskForm action={cancelDeskOrder} submit="Cancel and refund" pending="Cancelling…" variant="danger">
                 <OrderField order={order} />
                 <input type="hidden" name="expectedStatus" value={order.status} />
+                <Field label="Reason" hint="The buyer reads this.">
+                  <Textarea name="reason" required minLength={10} maxLength={500} rows={2} />
+                </Field>
                 <Checkbox name="confirm" value="yes" required label="Yes, cancel this order and refund the buyer" />
               </DeskForm>
             </Secondary>

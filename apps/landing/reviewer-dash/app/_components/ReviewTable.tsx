@@ -130,6 +130,7 @@ export function ReviewTable({
                     <TypeBadge type={p.project_type} />
                     {p.is_game && <Badge tone="purple">Game</Badge>}
                     {p.is_peak && <BeaconBadge />}
+                    {p.final_resubmit && <Badge tone="warning">Final resubmit</Badge>}
                   </div>
                 </div>
               </div>

@@ -85,7 +85,7 @@ function Editor({ state, onType, onClosed }: { state: EditorState; onType: (text
   const limit = state.maxLength ? ` At most ${state.maxLength.toLocaleString()} characters.` : "";
 
   return createPortal(
-    <dialog ref={dialog} className="hc-dialog hc-expand-dialog" aria-labelledby="hc-expand-title" onClose={onClosed} onClick={(e) => e.target === dialog.current && close()}>
+    <dialog ref={dialog} className="hc-dialog hc-expand-dialog" aria-labelledby="hc-expand-title" data-lenis-prevent onClose={onClosed} onClick={(e) => e.target === dialog.current && close()}>
       <div className="hc-expand-head">
         <h2 id="hc-expand-title" className="hc-heading text-base">
           {state.title}
@@ -118,13 +118,17 @@ function Editor({ state, onType, onClosed }: { state: EditorState; onType: (text
 
 export function TextareaExpand() {
   const button = useRef<HTMLButtonElement>(null);
-  const [editor, setEditor] = useState<EditorState | null>(null);
+  const [editor, setEditor] = useState<(EditorState & { turn: number }) | null>(null);
+  const leaving = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const turn = useRef(0);
+  useEffect(() => () => clearTimeout(leaving.current), []);
 
   const box = () => button.current?.closest(".hc-textarea-wrap")?.querySelector<HTMLTextAreaElement>("textarea") ?? null;
 
   const open = () => {
     const b = box();
-    if (b) setEditor(editorFor(b));
+    clearTimeout(leaving.current);
+    if (b) setEditor({ ...editorFor(b), turn: (turn.current += 1) });
   };
 
   const type = (text: string) => {
@@ -133,8 +137,9 @@ export function TextareaExpand() {
   };
 
   const closed = () => {
-    setEditor(null);
     focusAtEnd(box());
+    // Left in place while the dialog fades out.
+    leaving.current = setTimeout(() => setEditor(null), 150);
   };
 
   return (
@@ -152,7 +157,7 @@ export function TextareaExpand() {
       >
         <ExpandIcon />
       </button>
-      {editor && <Editor state={editor} onType={type} onClosed={closed} />}
+      {editor && <Editor key={editor.turn} state={editor} onType={type} onClosed={closed} />}
     </>
   );
 }

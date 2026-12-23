@@ -3,6 +3,7 @@
 //   removeFulfiller(actorId, personId, reason)   -> Result; takes the role away, alerts off, history kept; refused while a claim is open
 //   commitOrder(orderId, fulfillerId)            -> CommitResult; one open commitment per order; audited in the same transaction
 //   reassignCommitment(orderId, actorId)         -> Result; owner takes the claim: closes the open one, opens one for the actor
+//   unclaimOrder(orderId, actorId, isLead)      -> Result; the holder or a lead releases the claim before the order is bought
 //   completeCommitment(commitmentId, fulfillerId) -> Result; marks the fulfiller's own commitment done
 //   listCommitments(opts?)                        -> CommitmentRow[], newest first
 //
@@ -15,6 +16,7 @@
 import type { Prisma } from "../generated/prisma/client";
 import { checkReason, recordAudit } from "./audit";
 import { db } from "./db";
+import { teamAccessChanged } from "./notices";
 import { canCommit, canRemoveFulfiller } from "./shop-rules";
 
 // The role grant value lib/reviewer/access.ts reads as FULFILLER.
@@ -39,7 +41,7 @@ export async function addFulfiller(actorId: string, personId: string, reason: un
   const checked = checkReason(reason);
   if (!checked.ok) return { ok: false, message: checked.message };
 
-  return db().$transaction(async (tx): Promise<Result> => {
+  const result = await db().$transaction(async (tx): Promise<Result> => {
     const person = await tx.person.findUnique({ where: { id: personId }, select: { bannedAt: true } });
     if (!person || person.bannedAt) return { ok: false, message: "That person cannot be a fulfiller." };
     const granted = await tx.roleGrant.findUnique({ where: { personId_role: { personId, role: FULFILLER_ROLE } }, select: { id: true } });
@@ -57,6 +59,8 @@ export async function addFulfiller(actorId: string, personId: string, reason: un
     });
     return { ok: true };
   });
+  if (result.ok) await teamAccessChanged(personId, { added: ["fulfiller"], removed: [], reason: checked.reason }, `fulfiller-added:${personId}:${Date.now()}`);
+  return result;
 }
 
 // Removing takes the role away and turns their order alerts off. Their Fulfiller row and claim history stay. Refused while they still
@@ -65,11 +69,13 @@ export async function removeFulfiller(actorId: string, personId: string, reason:
   const checked = checkReason(reason);
   if (!checked.ok) return { ok: false, message: checked.message };
 
-  return db().$transaction(async (tx): Promise<Result> => {
+  const result = await db().$transaction(async (tx): Promise<Result> => {
     const granted = await tx.roleGrant.findUnique({ where: { personId_role: { personId, role: FULFILLER_ROLE } }, select: { id: true } });
     if (!granted) return { ok: false, message: "That person is not a fulfiller." };
     const open = await tx.fulfillmentCommitment.count({ where: { fulfillerId: personId, doneAt: null } });
-    const verdict = canRemoveFulfiller(open);
+    // An unshipped Custom Order is a claim too.
+    const custom = await tx.customOrder.count({ where: { claimedById: personId, status: "accepted", shippedAt: null } });
+    const verdict = canRemoveFulfiller(open + custom);
     if (!verdict.ok) return verdict;
 
     await tx.roleGrant.delete({ where: { id: granted.id } });
@@ -85,6 +91,8 @@ export async function removeFulfiller(actorId: string, personId: string, reason:
     });
     return { ok: true };
   });
+  if (result.ok) await teamAccessChanged(personId, { added: [], removed: ["fulfiller"], reason: checked.reason }, `fulfiller-removed:${personId}:${Date.now()}`);
+  return result;
 }
 
 // isFulfiller comes from the session (the "fulfiller" role grant, or an owner): the role is the roster. The Fulfiller row that holds
@@ -150,6 +158,31 @@ export async function reassignCommitment(orderId: string, actorId: string, isOwn
       reason: `${isOwner ? "Owner" : "Fulfilment lead"} took over the claim on order ${order.number}.`,
       before: { claimedBy: previous.map((row) => row.fulfillerId) },
       after: { claimedBy: actorId, commitmentId: commitment.id },
+    });
+    return { ok: true };
+  });
+}
+
+// Releases a claim so someone else can take the order. Only before it is bought: after that the money is spent by the holder, and a
+// lead takes it over instead.
+export async function unclaimOrder(orderId: string, actorId: string, isLead: boolean): Promise<Result> {
+  return db().$transaction(async (tx): Promise<Result> => {
+    await tx.$queryRaw`SELECT "id" FROM "ShopOrder" WHERE "id" = ${orderId} FOR UPDATE`;
+    const order = await tx.shopOrder.findUnique({ where: { id: orderId }, select: { number: true, status: true } });
+    if (!order) return { ok: false, message: "That order does not exist." };
+    const claim = await tx.fulfillmentCommitment.findFirst({ where: { orderId, doneAt: null }, select: { id: true, fulfillerId: true } });
+    if (!claim) return { ok: false, message: "Nobody holds this order." };
+    if (claim.fulfillerId !== actorId && !isLead) return { ok: false, message: "Only the fulfiller who claimed it, or a lead, can release it." };
+    if (order.status !== "placed") return { ok: false, message: "It is already bought, so it stays with its fulfiller. A lead can take it over." };
+    await tx.fulfillmentCommitment.update({ where: { id: claim.id }, data: { doneAt: new Date() } });
+    await recordAudit(tx, {
+      actorId,
+      action: "shop.order.unclaimed",
+      targetType: "ShopOrder",
+      targetId: orderId,
+      reason: `Claim on order ${order.number} released.`,
+      before: { claimedBy: claim.fulfillerId },
+      after: { claimedBy: null },
     });
     return { ok: true };
   });

@@ -1,5 +1,6 @@
 "use client";
 
+import SlidingPill from "@/components/ui/SlidingPill";
 import { AccessibilityLink, AccessibilityTab } from "../_components/Accessibility";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -7,7 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import type { MouseEvent } from "react";
 import type { DocsGroup } from "./docs-data";
 import { DocsSearch } from "./DocsSearch";
-import { ThemeSwitch } from "../_components/ThemeSwitch";
+import { ThemeSwitch, ThemeSwitchLabel } from "../_components/ThemeSwitch";
 import { NoiseGrain } from "../_components/NoiseGrain";
 import { Logo } from "../_components/home/Logo";
 
@@ -133,7 +134,7 @@ export function DocsShell({ children, groups }: { children: React.ReactNode; gro
       <div className="docs-nav-head"><AccessibilityTab /><Link className="docs-brand" href="/"><Logo /><span>DOCS</span></Link>
         <div className="docs-nav-actions">
           <ThemeSwitch />
-          <label className="tg docs-theme" htmlFor="theme"><span className="pxw mo"><i className="b" /></span><span className="pxw su"><i className="a" /></span></label>
+          <ThemeSwitchLabel className="tg docs-theme"><span className="pxw mo"><i className="b" /></span><span className="pxw su"><i className="a" /></span></ThemeSwitchLabel>
           <button ref={toggleRef} className="docs-guides-toggle" type="button" aria-expanded={mobileOpen} aria-controls="docs-guides" aria-label="Guides" onClick={() => setMobileOpen(!mobileOpen)}><span className="docs-icon docs-icon-guides" aria-hidden="true" /></button>
         </div></div>
       <div className="docs-guides" id="docs-guides" data-open={mobileOpen}>
@@ -141,6 +142,7 @@ export function DocsShell({ children, groups }: { children: React.ReactNode; gro
         <Link className="docs-back-button" href="/">← BACK TO LOADOUT</Link>
         <DocsSearch key={pathname} onNavigate={navigate} />
         <nav className="docs-navigation" aria-label="Documentation sections">
+        <SlidingPill id="docs-nav" items="a.section-link" selected='a[aria-current="page"]' className="docs-slide" />
         {groups.map((group) => {
           const activeGroup = group.items.some((item) => item.slug === active);
           const open = activeGroup || expandedGroups.includes(group.label);

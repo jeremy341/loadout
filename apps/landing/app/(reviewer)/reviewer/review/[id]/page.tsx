@@ -21,7 +21,8 @@ import {
 import { mayShowVerdictForm, sendBackRefusal, unshipRefusal } from "@/reviewer-dash/lib/reviewGates";
 import { nextReviewArgs, nextReviewHref } from "@/reviewer-dash/lib/reviewNext";
 import { parseAuditNote } from "@/reviewer-dash/lib/auditNote";
-import { fetchCommits, attachCommitStats } from "@/reviewer-dash/lib/commits";
+import { fetchCommits } from "@/reviewer-dash/lib/commits";
+import { attachCommitEvidence } from "@/reviewer-dash/lib/commitEvidence";
 import { fetchBomRows } from "@/reviewer-dash/lib/bom";
 import { fetchHackatimeReportsForProject, fetchLapsesForProject, type HackatimeContributor } from "@/reviewer-dash/lib/hackatime";
 import { yswsShipsForReview } from "@/reviewer-dash/lib/ysws";
@@ -38,8 +39,15 @@ import {
   toggleProjectPeak,
   holdReview,
   releaseReviewHold,
+  removeReviewerPay,
+  extendDeadline,
 } from "@/reviewer-dash/app/actions";
-import { isRealId } from "@/reviewer-dash/lib/real";
+import { isRealId, loadReal } from "@/reviewer-dash/lib/real";
+import { db } from "@/lib/platform/db";
+import { pendingFirstPassPay } from "@/lib/platform/payout-removal";
+import { reviewDetailState } from "@/lib/platform/hackatime/review-evidence";
+import { hasSelfReviewGrant } from "@/lib/platform/self-review";
+import { submissionDeadline, utcLabel } from "@/lib/platform/submission-deadline";
 import { listReviewFields } from "@/lib/platform/review-fields-data";
 import { fieldsForTrack } from "@/lib/platform/review-fields";
 import { DoubleDipBanner } from "@/reviewer-dash/app/_components/DoubleDipBanner";
@@ -51,6 +59,7 @@ import type { Track } from "@/lib/platform/progress";
 import { ReviewDetailTabs } from "@/reviewer-dash/app/_components/ReviewDetailTabs";
 import { ReviewSplit } from "./ReviewSplit";
 import { ReviewShortcuts } from "./ReviewShortcuts";
+import "@/reviewer-dash/app/_ui/review-desk.css";
 import { getStaffSettings } from "@/reviewer-dash/lib/db";
 import { ReviewHeartbeat } from "@/reviewer-dash/app/_components/ReviewHeartbeat";
 import { FitGatePanel } from "@/reviewer-dash/app/_components/FitGatePanel";
@@ -210,7 +219,18 @@ export default async function ReviewDetail({
   // Only the reviewer who set it (or an owner) may release it.
   const heldByMe = isHeld && p.hold_by?.match(/\(([^)]+)\)\s*$/)?.[1] === viewer;
   const gateShip = { status: p.status, isReal, isHeld, isBanned: !!p.banned_at, isOwn, isProposedBan };
-  const canReview = mayShowVerdictForm(access, { ...gateShip, secondPassStage });
+  // An owner can lift the own-ship rule for a named reviewer for a few days (Admins page). It covers the first pass only, on a
+  // real ship; every other action here still treats the ship as their own.
+  const selfReviewing = isOwn && isReal && p.status === "shipped" && access.isReviewer && (await hasSelfReviewGrant(access.session.personId));
+  const ownBlocked = isOwn && !selfReviewing;
+  const canReview = mayShowVerdictForm(access, { ...gateShip, isOwn: ownBlocked, secondPassStage });
+  const deskShip = isReal ? (await loadReal()).shipFor(p.id) : null;
+  const deadline = submissionDeadline();
+  const finalReviewer = access.isOwner || access.canSecondPass;
+  // Pending first-pass pay a final reviewer can still take back while the ship waits for the final pass.
+  const firstPassPay =
+    deskShip && isFinalStage && finalReviewer && !isOwn ? await pendingFirstPassPay(db(), deskShip.id, deskShip.firstPassBy) : null;
+  const canExtend = !!deskShip && !!deadline && access.isOwner && !isOwn && !p.banned_at;
   // Reviewer-side unship and send back show by the same rules the actions enforce (reviewGates.ts): owners and final reviewers,
   // never on your own project or while a hold is set, and an owner only for a real ship (mayUnship checks it again there).
   const unshipNote =
@@ -252,17 +272,14 @@ export default async function ReviewDetail({
   const hackatimeByUser = new Map(hackatimeReports.map((person) => [person.userId, person.report]));
   const hackatimeProjectNames = [...new Set(hackatimeReports.flatMap((person) => person.report.projectNames))];
   const lapsesPromise = fetchLapsesForProject(p.id);
-  const commitsPromise = (async () => {
-    const commits = await fetchCommits(p.repo_url);
-    await attachCommitStats(commits);
-    return commits;
-  })();
+  const commitsPromise = fetchCommits(p.repo_url).then((commits) => attachCommitEvidence(commits, p.id));
   const yswsPromise = yswsShipsForReview(p.users?.slack_id, p.repo_url, p.demo_url);
   const ownerHandlePromise = slackHandle(p.users?.slack_id);
   // Hardware ships carry a bill of materials; reviewers read its parts alongside the stored Lapse links.
   const bomPromise = p.kind === "hardware" && p.bom_url ? fetchBomRows(p.bom_url) : null;
   const claimHandlePromise = claimedByOther ? slackHandle(claimedByOther) : null;
-  const nextPromise = nextReviewId(nextReviewArgs(access, viewer, p.id, isFinalStage && !isReal ? "second_review" : "shipped")).then(nextReviewHref);
+  const stageNow = isFinalStage ? "second_review" : "shipped";
+  const nextPromise = nextReviewId(nextReviewArgs(access, viewer, p.id, stageNow)).then((next) => nextReviewHref(next, stageNow));
   const queuePromise = isFinalStage
     ? listSecondReviewProjects(viewer, undefined, { includeClaimed: true })
     : listShippedQueueCached(viewer, undefined);
@@ -524,8 +541,8 @@ export default async function ReviewDetail({
   // ---- Right column tabs.
 
   // The Flagship award (Pixl's Beacon) sits next to the verdict: reviewers decide it while grading.
-  // toggleProjectPeak re-checks the reviewer role and own-project rule. Flagships are not built for real ships yet (plans/ROADMAP.md).
-  const flagshipCard = !isOwn && !isReal && access.isReviewer && (
+  // toggleProjectPeak re-checks the reviewer role and own-project rule, on sample and real ships alike.
+  const flagshipCard = !isOwn && access.isReviewer && !p.banned_at && p.status !== "draft" && (
     <Card
       padding="compact"
     >
@@ -645,7 +662,7 @@ export default async function ReviewDetail({
               journalDeflatedHours={journalDeflatedHours}
               isSuper={access.isOwner}
               canEditSubmission={access.canEditSubmission}
-              canEditFields={!isReal}
+              canEditFields={!isReal || (access.canEditSubmission && !isOwn)}
               secondPass={secondPassStage || isProposedBan}
               track={track}
               researchMode={Boolean(p.research_mode)}
@@ -758,6 +775,12 @@ export default async function ReviewDetail({
               Not confident enough to confirm or overturn the first pass yourself? Send it back to the first-pass queue
               for a fresh look instead. This gives no verdict, and the Ore the first pass left pending is released.
             </p>
+            {isReal && p.first_pass_by && (
+              <label className="hc-check">
+                <input type="checkbox" name="voidPayout" />
+                <span>Also remove the first-pass reviewer&apos;s pay</span>
+              </label>
+            )}
             <Textarea
               name="reason"
               required
@@ -778,18 +801,59 @@ export default async function ReviewDetail({
             <p className="hc-caption text-sm">
               Takes this out of the queue and hands it back to the builder as an editable draft. They fix it and
               reship, and review starts from scratch: the first-pass verdict (including a ban proposal), notes and
-              second-pass checklist are all cleared. The builder and any collaborators are notified with your reason.
+              second-pass checklist are all cleared. {isReal ? "The builder and their teammates are told, and they see your reason." : "Sample ship: no message is sent."}
             </p>
             <Callout tone="warning" icon="important">
               {unshipNote}
             </Callout>
-            <Textarea name="reason" required rows={2} placeholder="Why unship this (shown to the builder)..." />
+            {isReal && p.first_pass_by && (
+              <label className="hc-check">
+                <input type="checkbox" name="voidPayout" />
+                <span>Also remove the first-pass reviewer&apos;s pay</span>
+              </label>
+            )}
+            <Textarea name="reason" required rows={2} placeholder={isReal ? "Why unship this (the builder sees it)..." : "Why unship this..."} />
             <ActionButton
               variant="danger"
               pendingLabel="Unshipping..."
-              confirm={`${unshipNote}\n\nUnship this project back to a draft? The owner is notified and it leaves the queue.`}
+              confirm={`${unshipNote}\n\nUnship this project back to a draft? It leaves the queue.`}
             >
               Unship to draft
+            </ActionButton>
+          </form>
+        </Details>
+      )}
+
+      {firstPassPay !== null && (
+        <Details summary="Remove first-pass pay">
+          <form action={removeReviewerPay} className="flex flex-col gap-3">
+            <input type="hidden" name="projectId" value={p.id} />
+            <p className="hc-caption text-sm">
+              For a first pass that shouldn&apos;t be paid. Removes the pending {firstPassPay} Ore of reviewer pay. The ship stays
+              where it is, and no Ore balance changes.
+            </p>
+            <Textarea name="reason" required rows={2} placeholder="Why remove this pay (kept in the audit log)..." />
+            <ActionButton variant="outline" pendingLabel="Removing..." confirm="Remove the first-pass reviewer's pay for this ship?">
+              Remove first-pass pay
+            </ActionButton>
+          </form>
+        </Details>
+      )}
+
+      {canExtend && (
+        <Details summary="Extend the submission deadline">
+          <form action={extendDeadline} className="flex flex-col gap-3">
+            <input type="hidden" name="projectId" value={p.id} />
+            <p className="hc-caption text-sm">
+              Lets the builder ship this project for 24 more hours from now, whatever the deadline says. The builder and their
+              teammates are told.
+              {deskShip?.deadlineExtendedUntil && deskShip.deadlineExtendedUntil.getTime() > Date.now()
+                ? ` Already extended until ${utcLabel(deskShip.deadlineExtendedUntil)}.`
+                : ""}
+            </p>
+            <Textarea name="reason" required rows={2} placeholder="Why extend this (kept in the audit log)..." />
+            <ActionButton variant="outline" pendingLabel="Extending..." confirm="Give this project 24 more hours?">
+              Extend by 24 hours
             </ActionButton>
           </form>
         </Details>
@@ -849,7 +913,7 @@ export default async function ReviewDetail({
             firstPassAt={p.first_pass_at}
             status={p.status}
           />
-          {isFinalStage && canSecondPass && !isReal && (
+          {isFinalStage && canSecondPass && (!isReal || !isOwn) && (
             <SecondPassChecklist
               projectId={p.id}
               values={{
@@ -890,7 +954,7 @@ export default async function ReviewDetail({
   ];
 
   return (
-    <div className="hc-review rv-page-full flex flex-col gap-6">
+    <div className="hc-review rv-page-full rv-desk flex flex-col gap-6" data-lenis-prevent>
       {hasActiveClaim && canReview && <ReviewHeartbeat projectId={projectId} />}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -919,7 +983,7 @@ export default async function ReviewDetail({
       )}
 
       <ReviewSplit initialWidth={staffSettings.reviewPanelWidth}>
-        <div className="flex min-w-0 flex-col gap-6">
+        <div className="rv-desk-main flex min-w-0 flex-col gap-6" role="region" aria-label="Project and evidence" tabIndex={0}>
           <header className="rv-desk-head">
             <h1 className="hc-title break-words">{p.name}</h1>
             <div className="rv-desk-meta">
@@ -974,12 +1038,12 @@ export default async function ReviewDetail({
           </Suspense>
 
           {isReal ? <ProjectRecordSummary project={p} showFitGateOutcome={false} /> : null}
-          {isReal ? <FitGatePanel shipId={p.id} currentOutcome={p.fit_gate_outcome ?? null} canDecide={access.isReviewer && p.status === "shipped" && !isOwn && !isHeld} /> : null}
+          {isReal ? <FitGatePanel shipId={p.id} currentOutcome={p.fit_gate_outcome ?? null} canDecide={access.isReviewer && p.status === "shipped" && !ownBlocked && !isHeld} /> : null}
 
           <DoubleDipBanner systemNote={p.system_note} />
           <PrecheckCallout view={precheckView(p)} />
           {/* The automated checks LOADOUT runs itself (lib/platform/fraud): pre-check, double dip, Telescreen and Fraudy. Read-only. */}
-          {isReal && access.isReviewer && !isOwn && RERUN_STAGES.includes(p.status) && (
+          {isReal && access.isReviewer && !ownBlocked && RERUN_STAGES.includes(p.status) && (
             <form action={rerunShipEvidence} className="flex flex-wrap items-center gap-3">
               <input type="hidden" name="projectId" value={p.id} />
               <ActionButton variant="outline" size="sm" icon="view-reload" pendingLabel="Reading again...">
@@ -1130,6 +1194,7 @@ export default async function ReviewDetail({
                       : null
                   }
                   hackatimeReports={hackatimeReports}
+                  hackatimeDetail={isReal ? reviewDetailState() : undefined}
                   lapses={lapses}
                   repoUrl={p.repo_url ?? null}
                   usedAi={!!p.used_ai}
@@ -1141,7 +1206,7 @@ export default async function ReviewDetail({
           </Suspense>
         </div>
 
-        <aside data-review-panel className="rv-desk-panel flex min-w-0 flex-col gap-4 lg:sticky lg:top-20 lg:max-h-[calc(100dvh-12.5rem)] lg:self-start lg:overflow-y-auto">
+        <aside data-review-panel className="rv-desk-panel flex min-w-0 flex-col gap-4" aria-label="Review panel" tabIndex={0}>
           {/* Pinned above the tabs, never behind a click: the "stop and look
               at this before you decide" states. */}
           {isHeld && (
@@ -1179,7 +1244,27 @@ export default async function ReviewDetail({
             </Callout>
           )}
 
-          {isCollaborator && p.status === "shipped" && (
+          {p.final_resubmit && (
+            <Callout tone="warning" icon="important">
+              <p className="font-bold">Final resubmit</p>
+              <p className="mt-1">
+                This was shipped after the deadline. Approve it or ban it: if you ask for changes again, it can&apos;t be shipped
+                again.
+              </p>
+            </Callout>
+          )}
+
+          {selfReviewing && (
+            <Callout tone="warning" icon="private">
+              <p className="font-bold">Self-review exception</p>
+              <p className="mt-1">
+                An owner lets you do the first pass on your own ship for now. It earns no reviewer pay, and someone else still gives
+                the final verdict.
+              </p>
+            </Callout>
+          )}
+
+          {isCollaborator && ownBlocked && p.status === "shipped" && (
             <Callout tone="warning" icon="private">
               This is your own submission. Another reviewer has to do the first pass.
             </Callout>

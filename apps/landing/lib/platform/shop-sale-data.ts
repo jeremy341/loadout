@@ -7,6 +7,7 @@
 //   endShopSale(actorId)                        ends it now (deletes the row); ending when there is none is not an error
 import type { Prisma } from "../generated/prisma/client";
 import { recordAudit } from "./audit";
+import { announceShopSale } from "./bot/shop-posts-data";
 import { db } from "./db";
 import { salePercentAt, type ShopSale } from "./shop-sale";
 
@@ -25,20 +26,26 @@ export async function activeSalePercent(client: SaleReader = db(), now: Date = n
 const asJson = (sale: ShopSale | null) => (sale ? { percent: sale.percent, endsAt: sale.endsAt?.toISOString() ?? null } : null);
 
 export async function setShopSale(sale: ShopSale, actorId: string): Promise<{ ok: true }> {
-  return db().$transaction(async (tx) => {
+  const result = await db().$transaction(async (tx) => {
     const before = await readShopSale(tx);
     await tx.shopSale.upsert({ where: { id: ID }, create: { id: ID, percent: sale.percent, endsAt: sale.endsAt, setById: actorId }, update: { percent: sale.percent, endsAt: sale.endsAt, setById: actorId } });
     await recordAudit(tx, { actorId, action: "shop.sale.set", targetType: "shop_sale", targetId: ID, reason: before ? "An owner changed the shop-wide sale." : "An owner started a shop-wide sale.", before: asJson(before) ?? undefined, after: asJson(sale) ?? undefined });
     return { ok: true as const };
   });
+  await announceShopSale(sale);
+  return result;
 }
 
 export async function endShopSale(actorId: string): Promise<{ ok: true }> {
-  return db().$transaction(async (tx) => {
+  let ended = false;
+  const result = await db().$transaction(async (tx) => {
     const before = await readShopSale(tx);
     if (!before) return { ok: true as const };
     await tx.shopSale.delete({ where: { id: ID } });
     await recordAudit(tx, { actorId, action: "shop.sale.ended", targetType: "shop_sale", targetId: ID, reason: "An owner ended the shop-wide sale.", before: asJson(before) ?? undefined });
+    ended = true;
     return { ok: true as const };
   });
+  if (ended) await announceShopSale(null);
+  return result;
 }

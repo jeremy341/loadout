@@ -2,7 +2,7 @@
 // API: createTicketLifecycle(deps) -> { runMacro, resolveByButton, reopenByButton, runAutoClose }.
 import { mrkdwn, safeLink } from "../../slack/egress";
 import type { TicketRow } from "../../types";
-import { COPY } from "./copy";
+import { COPY, reopenedNote, resolvedNote } from "./copy";
 import type { DeskDeps } from "./flow";
 import { postResolved, swapTicketReaction } from "./resolve-slack";
 import { shouldAutoClose, type Macro } from "./rules";
@@ -20,12 +20,20 @@ function swapReaction(d: DeskDeps, t: TicketRow, to: "open" | "resolved"): Promi
 async function resolveTicket(d: DeskDeps, t: TicketRow, actor: string): Promise<void> {
   await d.site.updateTicket(t.id, { status: "closed", closedBy: actor });
   await swapReaction(d, t, "resolved");
-  await postResolved(d.web, t, COPY.resolved);
+  await postResolved(d.web, t, resolvedNote(actor));
 }
 
 async function reopenTicket(d: DeskDeps, t: TicketRow, actor: string): Promise<void> {
   await d.site.updateTicket(t.id, { status: "open", closedBy: null, actorSlackId: actor });
   await swapReaction(d, t, "open");
+  const posted = await d.web.post({ channel: t.channelId, threadTs: t.messageTs, text: reopenedNote(actor) });
+  if (!posted.ok) d.log.warn("reopen_note_failed", { code: posted.code });
+}
+
+// Told only to the person who tried, inside the ticket's thread.
+async function sayNoChange(d: DeskDeps, t: TicketRow, actor: string): Promise<void> {
+  const text = t.status === "closed" ? COPY.alreadyResolved : COPY.alreadyOpen;
+  await d.web.ephemeral({ channel: t.channelId, user: actor, text, threadTs: t.messageTs });
 }
 
 async function postFaq(d: DeskDeps, t: TicketRow): Promise<void> {
@@ -36,22 +44,25 @@ async function postFaq(d: DeskDeps, t: TicketRow): Promise<void> {
 async function runMacro(d: DeskDeps, ticket: TicketRow, macro: Macro, actor: string): Promise<void> {
   if (macro === "reopen") {
     if (ticket.status === "closed") await reopenTicket(d, ticket, actor);
+    else await sayNoChange(d, ticket, actor);
     return;
   }
   // The FAQ macro posts the link first and then resolves like ?resolve.
   if (macro !== "resolve") await postFaq(d, ticket);
   if (ticket.status === "open") await resolveTicket(d, ticket, actor);
+  else if (macro === "resolve") await sayNoChange(d, ticket, actor);
 }
 
 // The author or a helper may press the button, and only on a ticket in the state the button changes.
 async function changeByButton(d: DeskDeps, click: ButtonClick, change: ButtonChange): Promise<void> {
   const t = await d.site.getTicket(click.ticketId);
-  if (!t || t.status !== change.from) return;
+  if (!t) return;
   const allowed = click.actor === t.authorSlackId || (await d.isHelper(click.actor));
   if (!allowed) {
     await d.web.ephemeral({ channel: click.channel ?? t.channelId, user: click.actor, text: COPY.resolveDenied });
     return;
   }
+  if (t.status !== change.from) return sayNoChange(d, t, click.actor);
   await change.apply(d, t, click.actor);
 }
 

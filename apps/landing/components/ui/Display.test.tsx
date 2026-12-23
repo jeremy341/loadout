@@ -32,7 +32,7 @@ describe("Status", () => {
   });
 
   test("shop availability and expedition states are present", () => {
-    for (const key of ["limited", "locked", "in-progress", "equipped", "done"]) expect(key in STATUSES).toBe(true);
+    for (const key of ["limited", "locked", "sold-out", "in-progress", "equipped", "done"]) expect(key in STATUSES).toBe(true);
   });
 
   test("the order steps of the data layer are present", () => {

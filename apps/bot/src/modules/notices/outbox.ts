@@ -10,7 +10,7 @@
 // A malformed item of one of the new families fails final as bad_item and is never sent as a DM.
 import type { SlackWeb } from "../../slack/app";
 import { joinSafe, mention, mrkdwn, safeLink, userText, type SafeText } from "../../slack/egress";
-import { COPY } from "../desk/copy";
+import { resolvedNote } from "../desk/copy";
 import { postResolved, swapTicketReaction, type EmojiNames } from "../desk/resolve-slack";
 import type { Ctx, OutboxItem, SiteClient } from "../../types";
 
@@ -110,9 +110,18 @@ function settlePost(deps: DeliverDeps, item: OutboxItem, posted: Awaited<ReturnT
   return posted.ok ? ackItem(deps, item) : failItem(deps, item, posted.code, posted.final);
 }
 
+// A dashboard reply starts with "[by:<Slack id>]" (the site's signedReply). The first marker is the site's own, so words typed after it
+// cannot name somebody else.
+function replyText(text: string): SafeText {
+  const signed = /^\[by:([A-Za-z0-9]{1,30})\] /.exec(text);
+  if (!signed) return userText(text, { max: MAX_NOTICE_TEXT });
+  const body = userText(text.slice(signed[0].length), { max: MAX_NOTICE_TEXT });
+  return USER_ID.test(signed[1]!) ? mrkdwn`${mention(signed[1]!)}: ${body}` : mrkdwn`A helper: ${body}`;
+}
+
 async function deliverToThread(item: OutboxItem, route: { channel: string; threadTs: string | null }, deps: DeliverDeps): Promise<Outcome> {
   if (!route.threadTs) return failItem(deps, item, "bad_item", true);
-  const posted = await deps.web.post({ channel: route.channel, text: userText(item.text, { max: MAX_NOTICE_TEXT }), threadTs: route.threadTs });
+  const posted = await deps.web.post({ channel: route.channel, text: replyText(item.text), threadTs: route.threadTs });
   return settlePost(deps, item, posted);
 }
 
@@ -127,11 +136,6 @@ async function deliverChannelPost(item: OutboxItem, channel: string, deps: Deliv
 async function deliverDm(item: OutboxItem, deps: DeliverDeps): Promise<Outcome> {
   const res = await deps.ctx.dm(item.slackId, composeText(item.text, item.href, deps.ctx.config.siteBaseUrl));
   return res.ok ? ackItem(deps, item) : failItem(deps, item, res.code, res.final);
-}
-
-// The resolved note: the resolver is mentioned only when the site named a real user; otherwise it is the plain note.
-function resolvedNote(resolver: string): SafeText {
-  return USER_ID.test(resolver) ? mrkdwn`${mention(resolver)} ${COPY.resolved}` : COPY.resolved;
 }
 
 // A ticket the site has already resolved: only the Slack side is done here (the reaction and the resolved note with Reopen). A ticket

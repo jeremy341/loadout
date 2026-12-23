@@ -4,6 +4,7 @@ import { createContext, useContext, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { hubTabsFor, type NavModel } from "./nav";
+import SlidingPill from "./SlidingPill";
 
 // The nav the layout built, handed down so a hub's tab strip can sit under the page's own head: one placement on every page, as on
 // Review and Review settings, instead of above the head on the hubs and below it there.
@@ -23,6 +24,7 @@ export default function HubTabs() {
   if (!hub) return null;
   return (
     <nav className="hc-tabs hc-tabs-fill hc-tabs-wrap rv-hub-tabs" aria-label={hub.hub.label}>
+      <SlidingPill id={`hub-${hub.hub.href}`} />
       {hub.tabs.map((tab) => (
         <Link key={tab.href} href={tab.href} className="hc-tab" aria-current={tab.href === hub.active ? "page" : undefined}>
           {tab.label}

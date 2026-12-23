@@ -1,3 +1,4 @@
+import SlidingPill from "@/reviewer-dash/app/_ui/SlidingPill";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requirePage, can, landingFor } from "@/reviewer-dash/lib/guard";
@@ -54,6 +55,7 @@ export default async function Overview({
 
   const rangePicker = (
     <nav className="hc-segmented" aria-label="Chart range">
+      <SlidingPill id="chart-range" />
       {RANGES.map((r) => (
         <Link
           key={r}

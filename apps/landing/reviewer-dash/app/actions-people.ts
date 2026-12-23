@@ -2,16 +2,21 @@
 // Server actions for the People pages: team (reviewers, integrity reviewers, helpers, fulfillers, moderators, fulfilment leads), projects (archive, reject, ban
 // lifts, send back, hours correction) and mass builder actions. Same names and call shapes as Pixl's where the page is Pixl's. They
 // check the owner role and run Pixl's input rules. Staff grants use transactional RoleGrant writes; builder bans, lifts and warnings
-// use the database moderation functions. Other project actions and sample builders still use the local stores. No message is sent.
+// use the database moderation functions. Other project actions and sample builders still use the local stores. Messages go through lib/platform/staff-messages.ts.
 // A handle stands in for a Slack id. LOADOUT rule for bans: a person only PROPOSES a
 // ban (proposeBan); a different owner confirms it on the Bans page (actions-moderation.ts).
 import { redirect } from "next/navigation";
 import { databaseConfigured, db } from "@/lib/platform/db";
 import * as live from "@/lib/platform/moderation-data";
+import { liftProjectBan } from "@/lib/platform/desk-extras";
+import { removeIdea, restoreIdea } from "@/lib/platform/ideas-data";
+import { correctApprovedHours } from "@/lib/platform/review-actions";
 import { canRemoveFulfiller } from "@/lib/platform/shop-rules";
+import { findRecipients, sendStaffMessage } from "@/lib/platform/staff-messages";
 import { ownerEmails, readViewer } from "@/lib/platform/session";
 import { FULFILMENT_LEAD, MODERATOR, type ReviewerAccess } from "@/lib/reviewer/access";
 import { requirePage } from "../lib/guard";
+import { isRealId } from "../lib/real";
 import {
   EDIT_SUBMISSION,
   FRAUD_REVIEW,
@@ -34,7 +39,6 @@ import { allBans, allProposals, banLength, changes, nextModerationId } from "../
 import { content } from "../lib/sample/content-data";
 import { sampleActionRefusal } from "../lib/sample/availability";
 
-const NOT_SAVED = "Sample data. Nothing was saved.";
 const ACCOUNT_READ_ONLY = "A real account's name and email can't be edited from this site.";
 const HANDLE_RE = /^[a-z0-9_.-]{2,40}$/;
 
@@ -111,15 +115,19 @@ export async function setReviewQueueAccess(formData: FormData): Promise<void> {
 }
 
 export async function messageReviewer(formData: FormData): Promise<void> {
-  await requirePage("owner");
+  const access = await requirePage("owner");
   const slackId = String(formData.get("slackId") ?? "").trim();
-  const message = String(formData.get("message") ?? "").trim().slice(0, 1500);
+  const message = String(formData.get("message") ?? "").trim().slice(0, 500);
   if (!slackId || !message) return;
   const back = `/reviewers/${encodeURIComponent(slackId)}`;
   const [target, implicit] = await Promise.all([getTeamRoleTarget(slackId), isOwnerTarget(slackId)]);
   const isReviewerTeamMember = target?.permissions.some((permission) => !KEPT_ON_REVIEWER_REMOVAL.includes(permission)) ?? false;
   if (!isReviewerTeamMember && !implicit) redirect(withNotice(back, "error", "That person isn't on the review team."));
-  redirect(withNotice(back, "ok", "Sample data. Nothing was sent."));
+  const recipients = databaseConfigured() ? await findRecipients([target?.id ?? slackId, slackId]) : [];
+  if (recipients.length !== 1) redirect(withNotice(back, "error", "That person has no account here, so nothing was sent."));
+  const result = await sendStaffMessage({ actorId: access.session.personId, recipients, title: `Message from ${access.session.name} on the LOADOUT team`.slice(0, 120), body: message });
+  if (!result.ok) redirect(withNotice(back, "error", result.message));
+  redirect(withNotice(back, "ok", result.dms > 0 ? "Message sent." : "Message sent to their in-app list. They have no Slack account linked."));
 }
 
 export async function addReviewer(formData: FormData): Promise<void> {
@@ -224,7 +232,8 @@ export async function addFulfillerAction(formData: FormData): Promise<void> {
 // Open claims of a fulfiller, from the database. A sample person (no database row) holds none.
 async function openClaimsOf(personId: string): Promise<number> {
   if (!databaseConfigured()) return 0;
-  return db().fulfillmentCommitment.count({ where: { fulfillerId: personId, doneAt: null } });
+  const shop = await db().fulfillmentCommitment.count({ where: { fulfillerId: personId, doneAt: null } });
+  return shop + (await db().customOrder.count({ where: { claimedById: personId, status: "accepted", shippedAt: null } }));
 }
 
 export async function removeFulfillerAction(formData: FormData): Promise<void> {
@@ -352,6 +361,14 @@ export async function unrejectProject(formData: FormData): Promise<void> {
 export async function unbanProject(formData: FormData): Promise<void> {
   await requirePage("owner");
   const id = projectId(formData);
+  if (isRealId(id)) {
+    const fd = new FormData();
+    fd.set("ship", String(id));
+    fd.set("reason", String(formData.get("reason") ?? ""));
+    const result = await liftProjectBan({ status: "idle" }, fd);
+    if (result.status === "idle") return redirect(projectPage(id));
+    return redirect(withNotice(projectPage(id), result.status === "error" ? "error" : "ok", result.message));
+  }
   if (!id || !known(id)) return;
   patchProject(id, { banned_at: null, ban_reason: "", ban_by: "" });
   redirect(projectPage(id));
@@ -368,9 +385,21 @@ export async function reReviewProject(formData: FormData): Promise<void> {
   redirect(projectPage(id));
 }
 
+// A real ship's correction is the platform's (lib/platform/review-actions.ts correctApprovedHours): it checks the person and the
+// ship again, moves the Ore through the ledger and writes the audit row. `journalSeq` is set on a team ship.
+async function correctRealHours(id: number, formData: FormData): Promise<never> {
+  const fd = new FormData();
+  fd.set("ship", String(id));
+  for (const key of ["hours", "reason", "journalSeq"]) fd.set(key, String(formData.get(key) ?? ""));
+  const result = await correctApprovedHours({ status: "idle" }, fd);
+  if (result.status === "idle") return redirect(projectPage(id));
+  return redirect(withNotice(projectPage(id), result.status === "error" ? "error" : "ok", result.message));
+}
+
 export async function deflateProjectHours(formData: FormData): Promise<void> {
   const access = await requirePage("owner");
   const id = projectId(formData);
+  if (isRealId(id)) return correctRealHours(id, formData);
   if (!id || !known(id)) return;
   const reason = String(formData.get("reason") ?? "").trim().slice(0, 1000);
   if (!reason) redirect(withNotice(projectPage(id), "error", "A reason is required to change hours."));
@@ -549,7 +578,14 @@ export async function massPlayerAction(formData: FormData): Promise<void> {
     if (failed > 0) redirect(withNotice(back, "error", `Warned ${plural(warned)}. ${failed} could not be warned, so nothing was saved for them.`));
     redirect(withNotice(back, "done", `Warned ${plural(warned)}.`));
   }
-  redirect(withNotice(back, "done", `Notified ${plural(ids.length)}. ${NOT_SAVED}`));
+  // Notify: MassActionButton has asked for confirmation with the count before this runs.
+  if (!databaseConfigured()) bounce("The database is not connected here, so nothing was sent.");
+  const recipients = await findRecipients(ids);
+  if (recipients.length === 0) bounce("None of those builders has an account here, so nothing was sent.");
+  const title = String(formData.get("title") ?? "").trim().slice(0, 100) || "Message from the LOADOUT team";
+  const result = await sendStaffMessage({ actorId: access.session.personId, recipients, title, body: message });
+  if (!result.ok) return bounce(result.message);
+  redirect(withNotice(back, "done", `Notified ${plural(result.count)}; ${result.dms} Slack messages queued.`));
 }
 
 export async function updatePlayerInfo(formData: FormData): Promise<void> {
@@ -613,17 +649,25 @@ export async function liftBan(formData: FormData): Promise<void> {
   redirect(withNotice(await refererClean(`/players/${userId}`), "ok", "Ban lifted."));
 }
 
-// The Ideas list is a sample-only exercise, so production never acts on it: the result is a visible refusal, not a silent success.
+// Sample ideas are a local exercise, so production never acts on one: the result is a visible refusal, not a silent success.
 function refuseProductionIdeaWrite(returnTo: string): void {
   const message = sampleActionRefusal();
   if (message) redirect(withNotice(returnTo, "error", message));
 }
 
+// A real idea (a database id) is removed or restored for every builder; a numeric id is one of the sample posts.
+const isSampleIdea = (id: string): boolean => /^\d*$/.test(id);
+
 export async function banIdea(formData: FormData): Promise<void> {
   const access = await requirePage("owner");
-  const ideaId = Number(formData.get("ideaId") ?? 0);
+  const key = String(formData.get("ideaId") ?? "").trim();
   const reason = String(formData.get("reason") ?? "").trim().slice(0, 1000);
   const returnTo = safeRedirectPath(formData.get("returnTo"), "/ideas");
+  if (!isSampleIdea(key) && databaseConfigured()) {
+    const result = await removeIdea(access.session.personId, key, reason);
+    redirect(result.ok ? returnTo : withNotice(returnTo, "error", result.message));
+  }
+  const ideaId = Number(key);
   refuseProductionIdeaWrite(returnTo);
   if (!ideaId) return;
   if (!reason) redirect(withNotice(returnTo, "error", "A reason is required to remove an idea."));
@@ -633,8 +677,13 @@ export async function banIdea(formData: FormData): Promise<void> {
 }
 
 export async function unbanIdea(formData: FormData): Promise<void> {
-  await requirePage("owner");
-  const ideaId = Number(formData.get("ideaId") ?? 0);
+  const access = await requirePage("owner");
+  const key = String(formData.get("ideaId") ?? "").trim();
+  if (!isSampleIdea(key) && databaseConfigured()) {
+    const result = await restoreIdea(access.session.personId, key);
+    redirect(result.ok ? "/ideas" : withNotice("/ideas", "error", result.message));
+  }
+  const ideaId = Number(key);
   refuseProductionIdeaWrite("/ideas");
   if (!ideaId) return;
   const idea = content.ideas.find((row) => row.id === ideaId);

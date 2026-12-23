@@ -4,14 +4,14 @@ import { afterAll, beforeAll, describe, expect, mock, test } from "bun:test";
 
 const HAS_DB = Boolean(process.env.DATABASE_URL);
 const RUN = `desk-${Date.now().toString(36)}`;
-const ITEM = "domain";
+const ITEM = "cable-kit";
 const SEALED = "enc:v1:sealed-address-for-test";
 
 mock.module("next/cache", () => ({ revalidatePath: () => {} }));
 
 const { db } = await import("./db");
 const { placeOrder, packOrder, advanceOrder, shipOrder, cancelOrder, cancelOrderAsStaff, flagOrder, clearOrderFlag } = await import("./orders-data");
-const { addFulfiller, removeFulfiller, commitOrder } = await import("./fulfilment-data");
+const { addFulfiller, removeFulfiller, commitOrder, unclaimOrder } = await import("./fulfilment-data");
 const { budgetCents } = await import("./fulfilment-desk");
 const { seedShopFromStatic } = await import("./shop-data");
 
@@ -83,12 +83,15 @@ describe.skipIf(!HAS_DB)("the fulfilment desk against the database", () => {
     expect(await openClaims(placed.id)).toBe(0);
   });
 
-  test("a buyer's cancel clears the address and closes the open claim", async () => {
+  test("a buyer cannot cancel a claimed order; once released they can, and the address is cleared", async () => {
     const buyer = await person("buyer", 10_000);
     const fulfiller = await person("fulfiller");
     const placed = await order(buyer);
     expect((await commitOrder(placed.id, fulfiller, false)).ok).toBe(true);
     expect(await openClaims(placed.id)).toBe(1);
+    expect(await cancelOrder(placed.id, buyer)).toMatchObject({ ok: false, code: "claimed" });
+    expect(await shipToOf(placed.id)).toBe(SEALED);
+    expect((await unclaimOrder(placed.id, fulfiller, false)).ok).toBe(true);
     expect((await cancelOrder(placed.id, buyer)).ok).toBe(true);
     expect(await shipToOf(placed.id)).toBeNull();
     expect(await openClaims(placed.id)).toBe(0);
@@ -98,8 +101,10 @@ describe.skipIf(!HAS_DB)("the fulfilment desk against the database", () => {
     const buyer = await person("buyer", 10_000);
     const owner = await person("owner");
     const placed = await order(buyer);
-    expect((await cancelOrderAsStaff(placed.id, owner, "placed")).ok).toBe(true);
+    expect(await cancelOrderAsStaff(placed.id, owner, "placed", "too short")).toMatchObject({ ok: false, code: "reason_required" });
+    expect((await cancelOrderAsStaff(placed.id, owner, "placed", "The supplier no longer sells this.")).ok).toBe(true);
     expect(await shipToOf(placed.id)).toBeNull();
+    expect((await db().shopOrder.findUniqueOrThrow({ where: { id: placed.id }, select: { cancelReason: true } })).cancelReason).toBe("The supplier no longer sells this.");
   });
 
   test("Ordered over the budget is refused, refused again while flagged, and goes through once an owner approves", async () => {
@@ -131,7 +136,7 @@ describe.skipIf(!HAS_DB)("the fulfilment desk against the database", () => {
     expect((await commitOrder(placed.id, helper, false)).ok).toBe(true);
     const refused = await removeFulfiller(owner, helper, "Leaving the fulfilment team.");
     expect(refused.ok).toBe(false);
-    expect((await cancelOrderAsStaff(placed.id, owner, "placed")).ok).toBe(true);
+    expect((await cancelOrderAsStaff(placed.id, owner, "placed", "Cancelled to end the test order.")).ok).toBe(true);
     expect((await removeFulfiller(owner, helper, "Leaving the fulfilment team.")).ok).toBe(true);
     expect(await db().roleGrant.count({ where: { personId: helper, role: "fulfiller" } })).toBe(0);
   });

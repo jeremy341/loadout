@@ -167,3 +167,12 @@ html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .pf .pf-sp
 
 /* The edit dialog form: the dialog body scrolls, the actions stay pinned. */
 .pf .pf-pr-form { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
+
+/* The account menu drops in and lifts out. */
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion-paused="true"]) .pf .pf-account-menu { transition: opacity 180ms var(--pf-ease), translate 180ms var(--pf-ease), display 180ms allow-discrete; }
+  html:not([data-motion-paused="true"]) .pf .pf-account-menu[hidden] { opacity: 0; translate: 0 -6px; pointer-events: none; transition-duration: 130ms; }
+  @starting-style {
+    html:not([data-motion-paused="true"]) .pf .pf-account-menu:not([hidden]) { opacity: 0; translate: 0 -6px; }
+  }
+}

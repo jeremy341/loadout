@@ -24,8 +24,10 @@
 // makes a reviewer, and no_review still wins.
 //
 // Self-review: a reviewer may never review a ship they own (owners included). A collaborator or a pending invitee is also
-// blocked, except under a SelfReviewException: an unexpired grant scoped to that one project (projectId set). A grant with no
-// project never lifts self-review, and an exception never lets anyone review a ship they own. Grants are written by
+// blocked, except under a SelfReviewException, which only an owner grants and which always expires. A grant scoped to one
+// project (projectId set) applies to collaborators and invitees of that project and never to its owner. A grant with no project
+// (the one the Admins page writes, after Pixl) lifts self-review for the first pass only, the person's own ships included; the
+// second pass still needs someone who is not on the ship (lib/platform/self-review.ts). Grants are written by
 // records-data.ts grantSelfReviewException, which is audited.
 
 import { buyerDetailsVisible, isOwnPurchase } from "./buyer-rules";
@@ -172,7 +174,7 @@ export function resolvePersonAccess(
 }
 
 // A SelfReviewException row as the review desk reads it (records-data.ts). projectId null is a person-wide grant, which
-// never counts toward a ship.
+// is not counted here: it applies to the first pass through lib/platform/self-review.ts.
 export type SelfReviewGrant = { personId: string; projectId: string | null; expiresAt: Date };
 
 // The person ids a project-scoped, unexpired grant lifts self-review for on this project. An expired, person-wide or

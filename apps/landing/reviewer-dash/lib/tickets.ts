@@ -7,6 +7,7 @@
 import type { PrismaClient } from "@/lib/generated/prisma/client";
 import { recordAudit } from "@/lib/platform/audit";
 import { db } from "@/lib/platform/db";
+import { signedReply } from "@/lib/platform/bot/outbox";
 import { enqueueThreadReply, enqueueTicketResolved } from "@/lib/platform/bot/outbox-data";
 import { dayBuckets, resolverRows, statusChange, type ActivityPoint, type ResolverRow, type TicketRecord } from "@/lib/platform/bot/tickets";
 import { opsStore, type PixlThreadMessage, type PixlTicket } from "./sample/ops";
@@ -163,7 +164,7 @@ export async function ticketReply(ts: string, text: string, actor: { slackId?: s
       data: { ticketId: ticket.id, authorKind: "helper", authorSlackId: actor.slackId ?? null, text: body },
     });
     await tx.ticket.update({ where: { id: ticket.id }, data: { lastMessageAt: new Date() } });
-    await enqueueThreadReply(ticket, message.id, body, tx);
+    await enqueueThreadReply(ticket, message.id, signedReply(actor.slackId, body), tx);
   });
   return { saved: true };
 }

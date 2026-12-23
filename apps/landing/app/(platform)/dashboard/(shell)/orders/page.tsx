@@ -11,6 +11,7 @@ import { Tabs } from "@/components/ui/Tabs";
 import "@/app/_components/platform/filter-rows.css";
 import { ORDERS_CLOSED_SENTENCE, ORDERS_TAB_LABELS, ORDERS_TABS, ordersHref, parseOrdersTab, wishlistEntries } from "@/lib/platform/orders";
 import { getEarnedShopProgress } from "@/lib/platform/earned-shop-progress";
+import { buyerCatalogue } from "@/lib/platform/shop-catalogue";
 import { requireViewer } from "@/lib/platform/session";
 import { ordersForViewer, savedForViewer, shopOrderingOn } from "@/lib/platform/shop-ordering";
 import { removeSavedAction } from "./actions";
@@ -25,14 +26,15 @@ export const metadata: Metadata = { title: "Orders - LOADOUT" };
 export default async function OrdersPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const viewer = await requireViewer();
   const tab = parseOrdersTab(await searchParams);
-  const [progress, orders, saved, ordering] = await Promise.all([
+  const [progress, orders, saved, ordering, catalogue] = await Promise.all([
     getEarnedShopProgress(viewer.id),
     ordersForViewer(viewer.id),
     savedForViewer(viewer.id),
     shopOrderingOn(),
+    buyerCatalogue(viewer.id),
   ]);
   const { approved } = progress;
-  const wishlist = wishlistEntries(saved, approved, progress.sale);
+  const wishlist = wishlistEntries(saved, approved, progress.sale, catalogue.find);
   const counts = { orders: orders.length, wishlist: wishlist.length };
 
   return (
@@ -62,7 +64,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
             </h2>
             <ul className="ol-list">
               {orders.map((order) => (
-                <OrderRow key={order.id} order={order} approved={approved} />
+                <OrderRow key={order.id} order={order} approved={approved} find={catalogue.find} />
               ))}
             </ul>
           </section>

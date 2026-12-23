@@ -5,6 +5,9 @@
 // writes to the database (see "Real ships" below). A sample ship (a development fixture) is kept in the in-memory sample store
 // (reviewer-dash/lib/sample/store.ts), which is empty again when the server restarts. No Slack, Airtable, Pixo or other service
 // is called.
+import { loadDeskShip } from "@/lib/platform/review-data";
+import { deadlineExtended, guidelinesSkipped, payoutRemoved } from "@/lib/platform/notices";
+import { ownerEmails } from "@/lib/platform/session";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -43,6 +46,11 @@ import {
   unshipProject as unshipRealProject,
 } from "@/lib/platform/review-actions";
 import { isRealId } from "../lib/real";
+import { canReadReviewEvidence } from "../lib/reviewAccess";
+import { db } from "@/lib/platform/db";
+import { loadFileTime, loadInsights, type Detail, type Insights } from "@/lib/platform/hackatime/review-evidence";
+import type { FileTimeReport } from "@/lib/platform/hackatime/file-time";
+import { editSubmission, extendSubmission, grantSelfReview, removeShipPayout, revokeSelfReview, setFlagship, setSecondPassCheck } from "@/lib/platform/desk-extras";
 import { canConfirmBan, canReleaseHold, placeHold as placeHoldRule, UPDATE_MIN_HOURS, updateMinimumMet } from "@/lib/platform/review-rules";
 
 const back = (id: number): string => `/review/${id}`;
@@ -148,6 +156,33 @@ async function requireReviewAction(req: Parameters<typeof requirePage>[0] = "rev
   return access;
 }
 
+// ---- Hackatime detail ----
+
+// The project behind a real desk id, only for a reviewer who may read its evidence and only for someone who is on it.
+async function hackatimeSubject(projectId: number, personId: string) {
+  const access = await requireReviewAction("reviewer");
+  if (!isRealId(projectId)) return null;
+  const data = await getProject(projectId);
+  if (!data || !canReadReviewEvidence(access, data.project)) return null;
+  const project = await db().project.findUnique({
+    where: { seq: projectId },
+    select: { id: true, ownerId: true, createdAt: true, submittedAt: true, collaborators: { where: { status: "accepted" }, select: { personId: true } } },
+  });
+  if (!project || (project.ownerId !== personId && !project.collaborators.some((c) => c.personId === personId))) return null;
+  return project;
+}
+
+export async function loadHackatimeInsights(projectId: number, personId: string): Promise<Detail<Insights>> {
+  const project = await hackatimeSubject(projectId, String(personId));
+  return project ? loadInsights(String(personId), project.id) : { ok: false, message: "Project not found." };
+}
+
+export async function loadHackatimeFileTime(projectId: number, personId: string): Promise<Detail<FileTimeReport>> {
+  const project = await hackatimeSubject(projectId, String(personId));
+  if (!project) return { ok: false, message: "Project not found." };
+  return loadFileTime(String(personId), project.id, { from: project.createdAt, to: project.submittedAt ?? new Date() });
+}
+
 // ---- Guidelines ----
 
 export async function acknowledgeGuidelines(): Promise<void> {
@@ -168,6 +203,8 @@ export async function skipGuidelines(): Promise<void> {
     target: "review/guidelines",
     meta: { version: GUIDELINES_VERSION },
   });
+  // Pixl DMs its owners about a skip, so it never goes unnoticed.
+  await guidelinesSkipped({ personId: access.session.personId, displayName: access.session.name }, ownerEmails(), new Date());
   (await cookies()).set(GUIDELINES_SKIP_COOKIE, guidelinesSkipValue(), guidelinesSkipCookieOptions());
   redirect("/review");
 }
@@ -393,7 +430,8 @@ export async function reviewProject(formData: FormData): Promise<void> {
   });
 
   // The same rule the Next button on the review page follows (reviewNext.ts).
-  redirect(nextReviewHref(await nextReviewId(nextReviewArgs(access, by, projectId, finalStage ? "second_review" : "shipped"))));
+  const from = finalStage ? "second_review" : "shipped";
+  redirect(nextReviewHref(await nextReviewId(nextReviewArgs(access, by, projectId, from)), from));
 }
 
 // A real ship's verdict. The credited hours work as Pixl's do: the form's "Hours to credit" is one total for the ship, at most the
@@ -425,12 +463,14 @@ async function reviewReal(access: AdminAccess, projectId: number, verdict: strin
       NOTES: notes,
     }),
   );
-  for (const key of ["repoOpened", "demoOpened", "repoSeconds", "demoSeconds", "totalSeconds"]) fd.set(key, String(formData.get(key) ?? ""));
+  for (const key of ["revealName", "notifyOnResubmit", "repoOpened", "demoOpened", "repoSeconds", "demoSeconds", "totalSeconds"]) fd.set(key, String(formData.get(key) ?? ""));
   // Per-person hours on a team ship (personHours:<person id>); the platform checks each one against that person's entries.
   // The owners' review questions (field_<id>); the platform reads only the fields this ship is asked.
   for (const [key, value] of formData.entries()) if ((key.startsWith("personHours:") || key.startsWith("field_")) && typeof value === "string") fd.set(key, value);
+  // Read before the verdict moves it: a second-pass verdict is followed by the next second-pass ship.
+  const from = (await loadDeskShip({ seq: projectId }))?.status === "second-pass" ? "second_review" : "shipped";
   await real(projectId, fd, reviewVerdict);
-  redirect(nextReviewHref(await nextReviewId(nextReviewArgs(access, nameOf(access), projectId, "shipped"))));
+  redirect(nextReviewHref(await nextReviewId(nextReviewArgs(access, nameOf(access), projectId, from)), from));
 }
 
 export async function applySubmissionEdits(formData: FormData): Promise<void> {
@@ -438,7 +478,13 @@ export async function applySubmissionEdits(formData: FormData): Promise<void> {
   const projectId = Number(formData.get("projectId") ?? 0);
   if (!projectId) return;
   if (!access.canEditSubmission) bounce(projectId, "You can't edit this submission.");
-  if (isRealId(projectId)) bounce(projectId, NOT_FOR_REAL);
+  if (isRealId(projectId)) {
+    const fd = new FormData();
+    fd.set("ship", String(projectId));
+    for (const key of ["editedName", "editedRepoUrl", "editedDemoUrl", "editedDescription"]) fd.set(key, String(formData.get(key) ?? ""));
+    await real(projectId, fd, editSubmission);
+    redirect(back(projectId));
+  }
   await authorize(access, projectId);
   const text = (key: string) => String(formData.get(key) ?? "").trim();
   const patch: Partial<ProjectRow> = {};
@@ -556,6 +602,8 @@ export async function addProjectNote(formData: FormData): Promise<void> {
     const fd = new FormData();
     fd.set("ship", String(projectId));
     fd.set("body", body);
+    const image = formData.get("image");
+    if (image instanceof File && image.size > 0) fd.set("image", image);
     await real(projectId, fd, addReviewNote);
     redirect(back(projectId));
   }
@@ -568,13 +616,63 @@ export async function updateSecondPassChecklist(formData: FormData): Promise<voi
   const access = await requireReviewAction("reviewer");
   const projectId = Number(formData.get("projectId") ?? 0);
   if (!access.canSecondPass) redirect(`/review?error=${encodeURIComponent("Only a final reviewer can update this.")}`);
-  if (isRealId(projectId)) bounce(projectId, NOT_FOR_REAL);
-  await authorize(access, projectId);
   const field = String(formData.get("field") ?? "");
   const allowed = ["second_pass_telescreen_checked", "second_pass_hours_deflated", "second_pass_heartbeats_added"];
   if (!allowed.includes(field)) return;
+  if (isRealId(projectId)) {
+    const fd = new FormData();
+    fd.set("ship", String(projectId));
+    fd.set("field", ["time", "hours", "evidence"][allowed.indexOf(field)]);
+    fd.set("checked", String(formData.get("checked") ?? ""));
+    await real(projectId, fd, setSecondPassCheck);
+    redirect(back(projectId));
+  }
+  await authorize(access, projectId);
   patchProject(projectId, { [field]: formData.get("checked") === "true" } as Partial<ProjectRow>);
   redirect(back(projectId));
+}
+
+// Takes back the pending first-pass reviewer pay on a real ship (desk-extras.ts checks the person and the stage).
+export async function removeReviewerPay(formData: FormData): Promise<void> {
+  await requireReviewAction("reviewer");
+  const projectId = Number(formData.get("projectId") ?? 0);
+  if (!projectId || !isRealId(projectId)) return;
+  const fd = new FormData();
+  fd.set("ship", String(projectId));
+  fd.set("reason", String(formData.get("reason") ?? ""));
+  const since = new Date();
+  const message = await real(projectId, fd, removeShipPayout);
+  await payoutRemoved({ seq: projectId }, since);
+  redirect(withNotice(back(projectId), "ok", message || "Saved."));
+}
+
+// 24 more hours past the submission deadline for one project (owners only).
+export async function extendDeadline(formData: FormData): Promise<void> {
+  await requireReviewAction("owner");
+  const projectId = Number(formData.get("projectId") ?? 0);
+  if (!projectId || !isRealId(projectId)) return;
+  const fd = new FormData();
+  fd.set("ship", String(projectId));
+  fd.set("reason", String(formData.get("reason") ?? ""));
+  const message = await real(projectId, fd, extendSubmission);
+  await deadlineExtended(projectId);
+  redirect(withNotice(back(projectId), "ok", message || "Saved."));
+}
+
+// Self-review exceptions, on the Admins page (owners only; desk-extras.ts checks again and audits).
+async function selfReviewChange(formData: FormData, action: (prev: FormState, fd: FormData) => Promise<FormState>): Promise<never> {
+  await requirePage("owner");
+  const result = await action(IDLE, formData);
+  revalidatePath("/", "layout");
+  redirect(withNotice("/admins", result.status === "error" ? "error" : "ok", result.status === "idle" ? "Saved." : result.message));
+}
+
+export async function addSelfReviewException(formData: FormData): Promise<void> {
+  await selfReviewChange(formData, grantSelfReview);
+}
+
+export async function endSelfReviewException(formData: FormData): Promise<void> {
+  await selfReviewChange(formData, revokeSelfReview);
 }
 
 // ---- Holds, peaks, unship, ban ----
@@ -629,7 +727,13 @@ export async function toggleProjectPeak(formData: FormData): Promise<void> {
   const access = await requireReviewAction("reviewer");
   const projectId = Number(formData.get("projectId") ?? 0);
   if (!projectId) return;
-  if (isRealId(projectId)) bounce(projectId, NOT_FOR_REAL);
+  if (isRealId(projectId)) {
+    const fd = new FormData();
+    fd.set("ship", String(projectId));
+    fd.set("flagship", String(formData.get("isPeak") ?? ""));
+    await real(projectId, fd, setFlagship);
+    redirect(await refererPath(back(projectId)));
+  }
   await authorize(access, projectId, { ownMessage: "You can't mark a project you own or collaborate on." });
   patchProject(projectId, { is_peak: formData.get("isPeak") === "1" });
   redirect(await refererPath(back(projectId)));

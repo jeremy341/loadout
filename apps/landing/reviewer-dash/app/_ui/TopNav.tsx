@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
 import Icon from "@hackclub/icons";
+import SlidingPill from "./SlidingPill";
 import { glyphStyle } from "./glyphs";
 import { activeNavHref, type NavItem, type NavModel } from "./nav";
 
@@ -80,6 +81,7 @@ export default function TopNav({ nav, counts, countLabels = {} }: { nav: NavMode
   return (
     <nav aria-label="Reviewer site" className="rv-bar" data-count={nav.primary.length}>
       <div className="rv-bar-links">
+        <SlidingPill id="top-nav" items=".hc-nav-link" className="rv-bar-pill" />
         {nav.primary.map((item) => (
           <NavLink key={item.href} item={item} count={counts[item.href]} label={countLabels[item.href]} active={item.href === activeHref} />
         ))}

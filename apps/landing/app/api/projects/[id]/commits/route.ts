@@ -1,4 +1,5 @@
 import { notFoundJson, reviewApi } from "@/reviewer-dash/lib/apiGuard";
+import { attachCommitEvidence } from "@/reviewer-dash/lib/commitEvidence";
 import { fetchCommits } from "@/reviewer-dash/lib/commits";
 import { getProject } from "@/reviewer-dash/lib/db";
 import { canReadReviewEvidence } from "@/reviewer-dash/lib/reviewAccess";
@@ -8,5 +9,5 @@ export const GET = reviewApi<{ params: Promise<{ id: string }> }>("api.projects.
   const data = await getProject(Number((await params).id));
   if (!data || !canReadReviewEvidence(access, data.project)) return notFoundJson();
   const page = Math.min(Math.max(Number(new URL(request.url).searchParams.get("page")) || 1, 1), 50);
-  return Response.json(await fetchCommits(data.project.repo_url, undefined, { page }));
+  return Response.json(await attachCommitEvidence(await fetchCommits(data.project.repo_url, undefined, { page }), data.project.id));
 });

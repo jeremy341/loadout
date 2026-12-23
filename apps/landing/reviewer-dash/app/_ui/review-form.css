@@ -33,15 +33,17 @@
   gap: 16px;
 }
 
-/* A focused field must not end up behind the pinned verdict bar (WCAG 2.4.11): keep it clear of it when the browser scrolls to it. */
+/* A focused field must not end up behind the panel's pinned tabs or verdict bar (WCAG 2.4.11): keep it clear of them when the browser
+   scrolls to it. */
 .rf-form :focus-visible,
 .rf-form textarea:focus,
 .rf-form input:focus {
+  scroll-margin-top: 4.5rem;
   scroll-margin-bottom: 11rem;
 }
 
-/* The verdict bar. It sticks to the bottom of whatever scrolls: the review panel on a wide screen, the page on a narrow one (where it
-   rides above the sticky Prev/Next bar, which is about 4.25rem tall). */
+/* The verdict bar. It sticks to the bottom of whatever scrolls: the review panel where the desk fits the window (review-desk.css), the
+   page otherwise (where it rides above the sticky Prev/Next bar, which is about 4.25rem tall). */
 .rf-bar {
   position: sticky;
   bottom: 4.25rem;
@@ -56,7 +58,7 @@
   box-shadow: 0 -10px 12px -10px color-mix(in srgb, var(--border) 80%, transparent);
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 1024px) and (min-height: 560px) {
   .rf-bar {
     bottom: 0;
   }
@@ -109,7 +111,7 @@
   line-height: 1.5;
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 1024px) and (min-height: 640px) {
   .rf-hints {
     display: flex;
   }

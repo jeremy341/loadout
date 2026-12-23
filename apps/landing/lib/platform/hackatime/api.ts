@@ -110,7 +110,7 @@ function parseProjects(body: unknown): ProjectTotal[] {
   return out;
 }
 
-type Span = { start: number; end: number };
+export type Span = { start: number; end: number };
 
 function parseSpans(body: unknown): Span[] {
   const root = asRecord(body);
@@ -145,6 +145,73 @@ export async function fetchProjects(hackatimeUserId: string, deps: ApiDeps = {})
   if (!isValidHackatimeUserId(hackatimeUserId)) throw new HackatimeApiError("invalid_user_id");
   const body = await getJson(`/api/v1/users/${encodeURIComponent(hackatimeUserId)}/stats?features=projects`, deps);
   return parseProjects(body);
+}
+
+// ---- Review desk reads (lib/platform/hackatime/review-evidence.ts) ----
+
+// One project's coding spans, as the sync reads them.
+export async function fetchSpans(hackatimeUserId: string, name: string, deps: ApiDeps = {}): Promise<Span[]> {
+  if (!isValidHackatimeUserId(hackatimeUserId)) throw new HackatimeApiError("invalid_user_id");
+  return parseSpans(
+    await getJson(`/api/v1/users/${encodeURIComponent(hackatimeUserId)}/heartbeats/spans?filter_by_project=${encodeURIComponent(name)}`, deps),
+  );
+}
+
+export type Breakdown = { name: string; seconds: number; percent: number };
+export type AccountStats = { languages: Breakdown[]; editors: Breakdown[]; operatingSystems: Breakdown[]; machines: Breakdown[] };
+
+function parseBreakdown(value: unknown): Breakdown[] {
+  if (!Array.isArray(value)) return [];
+  const out: Breakdown[] = [];
+  for (const item of value) {
+    const row = asRecord(item);
+    if (!row) continue;
+    const name = typeof row.name === "string" ? row.name.trim().slice(0, MAX_NAME_LENGTH) : "";
+    const seconds = Number(row.total_seconds) || 0;
+    if (name && seconds > 0) out.push({ name, seconds, percent: Number(row.percent) || 0 });
+  }
+  return out.sort((a, b) => b.seconds - a.seconds).slice(0, 8);
+}
+
+// Languages, editors, operating systems and machines. With project names, only that time is counted.
+export async function fetchAccountStats(hackatimeUserId: string, projects: string[] = [], deps: ApiDeps = {}): Promise<AccountStats> {
+  if (!isValidHackatimeUserId(hackatimeUserId)) throw new HackatimeApiError("invalid_user_id");
+  const filter = projects.length > 0 ? `&filter_by_project=${encodeURIComponent(projects.join(","))}` : "";
+  const root = asRecord(await getJson(`/api/v1/users/${encodeURIComponent(hackatimeUserId)}/stats?features=languages,editors,operating_systems,machines${filter}`, deps));
+  const data = asRecord(root?.data);
+  if (!data) throw new HackatimeApiError("bad_response");
+  return {
+    languages: parseBreakdown(data.languages),
+    editors: parseBreakdown(data.editors),
+    operatingSystems: parseBreakdown(data.operating_systems),
+    machines: parseBreakdown(data.machines),
+  };
+}
+
+// Hackatime's own judgement of an account.
+export type TrustFactor = { level: string; value: number };
+export async function fetchTrustFactor(hackatimeUserId: string, deps: ApiDeps = {}): Promise<TrustFactor | null> {
+  if (!isValidHackatimeUserId(hackatimeUserId)) throw new HackatimeApiError("invalid_user_id");
+  const root = asRecord(await getJson(`/api/v1/users/${encodeURIComponent(hackatimeUserId)}/trust_factor`, deps));
+  if (!root) throw new HackatimeApiError("bad_response");
+  const level = typeof root.trust_level === "string" ? root.trust_level.trim().slice(0, 40) : "";
+  return level ? { level, value: Number(root.trust_value) || 0 } : null;
+}
+
+export type Heartbeat = { time: number; entity: string; project: string };
+
+// The token owner's own heartbeats for one UTC day (the endpoint takes no user id).
+export async function fetchOwnHeartbeats(day: string, deps: ApiDeps): Promise<Heartbeat[]> {
+  if (!DAY_PATTERN.test(day) || !deps.token) throw new HackatimeApiError("bad_request");
+  const root = asRecord(await getJson(`/api/v1/my/heartbeats?start_time=${day}T00:00:00Z&end_time=${day}T23:59:59Z`, deps));
+  if (!root || !Array.isArray(root.heartbeats)) throw new HackatimeApiError("bad_response");
+  const out: Heartbeat[] = [];
+  for (const item of root.heartbeats) {
+    const beat = asRecord(item);
+    if (!beat || typeof beat.project !== "string") continue;
+    out.push({ time: Number(beat.time), entity: String(beat.entity ?? ""), project: beat.project });
+  }
+  return out;
 }
 
 // Spans for each project name, one request at a time, clipped to [fromDay, toDay] (both inclusive, UTC).

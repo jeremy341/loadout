@@ -5,6 +5,8 @@ import { content, shippableProjects, type DashEventRow } from "./content-data";
 import { databaseConfigured } from "@/lib/platform/db";
 import * as platform from "@/lib/platform/content-data";
 import { sampleFallbackAllowed } from "@/lib/platform/records-data";
+import { listStaffReferrals } from "@/lib/platform/referrals-data";
+import { reviewerSamplesOn } from "./availability";
 
 // Reads the real table when a database is configured. The sample rows answer only when the table is empty and the server runs in
 // development (sampleFallbackAllowed). Production shows the real list, even when it is empty, and without a database it is empty.
@@ -103,16 +105,17 @@ export async function listFormConfigs(): Promise<FormConfigRow[]> {
 // ---- Show & Tell ----
 
 export async function listShowNTellRounds(): Promise<ShowNTellRound[]> {
+  if (!reviewerSamplesOn()) return [];
   return [...content.rounds].sort((a, b) => b.created_at.localeCompare(a.created_at));
 }
 
 export async function listShowNTellEntries(roundId: number): Promise<ShowNTellEntry[]> {
-  return content.entries.filter((e) => e.round_id === roundId);
+  return reviewerSamplesOn() ? content.entries.filter((e) => e.round_id === roundId) : [];
 }
 
 export async function searchShippableProjects(query: string): Promise<{ id: number; name: string; owner: string }[]> {
   const q = norm(query.trim());
-  if (!q) return [];
+  if (!q || !reviewerSamplesOn()) return [];
   return shippableProjects()
     .filter((p) => norm(p.name).includes(q) || norm(p.owner).includes(q))
     .slice(0, 15);
@@ -122,8 +125,9 @@ export async function searchShippableProjects(query: string): Promise<{ id: numb
 // LOADOUT has no referral reward (plans/ROADMAP.md): a referral counts once the invited builder has a first approved ship, and
 // the reward values are still open. The page is a read-only list of who invited whom, so nothing here is paid or computed in Ore.
 
-export async function listReferrals(limit = 500): Promise<ReferralRow[]> {
-  return [...content.referrals].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, limit);
+export async function listReferrals(limit = 10_000): Promise<ReferralRow[]> {
+  if (databaseConfigured()) return listStaffReferrals(limit);
+  return reviewerSamplesOn() ? [...content.referrals].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, limit) : [];
 }
 
 export async function referrerLeaderboard(rows: ReferralRow[]): Promise<ReferrerLeaderboardRow[]> {

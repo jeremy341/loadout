@@ -40,7 +40,8 @@ export function SmoothScroll({ children }: { children: React.ReactNode }) {
       }
       if (!active || currentGeneration !== generation || preference.matches) return;
       // No extra anchor offset: Lenis already honours the page's scroll-padding-top, as native anchors do.
-      lenis = new LenisConstructor({ anchors: true, duration: 0.7 });
+      // allowNestedScroll: the wheel over a list, table or panel that scrolls by itself moves it, not the page behind it.
+      lenis = new LenisConstructor({ anchors: true, duration: 0.7, allowNestedScroll: true });
       function raf(time: number) {
         lenis?.raf(time);
         frame = requestAnimationFrame(raf);

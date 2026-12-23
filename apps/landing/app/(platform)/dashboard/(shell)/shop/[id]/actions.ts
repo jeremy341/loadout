@@ -18,7 +18,8 @@ import { requisitionOffer, requisitionReasonText, requisitionsAvailable, requisi
 import type { Track } from "@/lib/platform/progress";
 import { requireSandboxViewer, requireWritableViewer, sessionShipTo } from "@/lib/platform/session";
 import { openShipTo } from "@/lib/platform/ship-to";
-import { priceFor, shopItemById } from "@/lib/platform/shop";
+import { availabilityOf, priceFor } from "@/lib/platform/shop";
+import { buyerCatalogue } from "@/lib/platform/shop-catalogue";
 import { shopOrderingOn } from "@/lib/platform/shop-ordering";
 import { ORDER_MAX_QUANTITY } from "@/lib/platform/shop-rules";
 import { listSaved, saveItem, unsaveItem } from "@/lib/platform/wishlist-data";
@@ -32,8 +33,9 @@ export async function placeOrderAction(_prev: FormState, formData: FormData): Pr
   if (notAdmitted) return { status: "error", message: notAdmitted };
   if (!(await shopOrderingOn())) return CLOSED;
 
-  const item = shopItemById(text(formData.get("itemId")));
-  if (!item) return { status: "error", message: "That item is not in the shop." };
+  const item = (await buyerCatalogue(viewer.id)).find(text(formData.get("itemId")));
+  if (!item || item.offShelf) return { status: "error", message: "That item is not in the shop." };
+  if (availabilityOf(item).soldOut) return { status: "error", message: `${item.name} is sold out.` };
   const raw = text(formData.get("quantity"));
   const quantity = /^\d{1,2}$/.test(raw) ? Number(raw) : 0;
   if (quantity < 1 || quantity > ORDER_MAX_QUANTITY) return { status: "error", message: `Quantities are whole numbers from 1 to ${ORDER_MAX_QUANTITY}.` };
@@ -50,7 +52,7 @@ export async function placeOrderAction(_prev: FormState, formData: FormData): Pr
   // which every fulfiller sees; the full address is stored sealed for the claiming fulfiller.
   const shipTo = await sessionShipTo(viewer.id);
   const region = openShipTo(shipTo)?.country ?? null;
-  const result = await placeOrder({ personId: viewer.id, lines: [{ itemId: item.id, quantity }], useRequisition, shipTo, region });
+  const result = await placeOrder({ personId: viewer.id, lines: [{ itemId: item.id, quantity }], useRequisition, shipTo, region, note: text(formData.get("note")) });
   if (!result.ok) return { status: "error", message: result.refusal.message };
 
   revalidatePath("/dashboard/orders");
@@ -62,7 +64,9 @@ export async function placeOrderAction(_prev: FormState, formData: FormData): Pr
 export async function toggleSaveAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const viewer = await requireSandboxViewer();
   const itemId = text(formData.get("itemId"));
-  if (!shopItemById(itemId)) return { status: "error", message: "That item is not in the shop." };
+  // Removing works for anything once saved; saving needs an item on their shelf (wishlist-data.ts checks it again).
+  const item = (await buyerCatalogue(viewer.id)).find(itemId);
+  if (!item) return { status: "error", message: "That item is not in the shop." };
 
   const intent = text(formData.get("intent"));
   const saved = (await listSaved(viewer.id)).includes(itemId);

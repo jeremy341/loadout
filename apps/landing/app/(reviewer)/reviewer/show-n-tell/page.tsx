@@ -1,5 +1,7 @@
 import "@/reviewer-dash/app/_ui/stacked-table.css";
 import { requirePage } from "@/reviewer-dash/lib/guard";
+import { reviewerSamplesOn } from "@/reviewer-dash/lib/sample/availability";
+import NotAvailableYet from "@/reviewer-dash/app/_ui/NotAvailableYet";
 import { listShowNTellRounds, listShowNTellEntries, searchShippableProjects } from "@/reviewer-dash/lib/db";
 import {
   createShowNTellRound,
@@ -35,6 +37,14 @@ export default async function ShowNTellPage({
   searchParams: Promise<{ q?: string; round?: string }>;
 }) {
   await requirePage("owner");
+  if (!reviewerSamplesOn()) {
+    return (
+      <div className="flex flex-col gap-6 [&>header]:mb-0">
+        <PageHeader title="Show & Tell" />
+        <NotAvailableYet>Show and Tell rounds are not saved yet, so there is nothing to run from here.</NotAvailableYet>
+      </div>
+    );
+  }
   const { q, round: roundParam } = await searchParams;
 
   const rounds = await listShowNTellRounds();

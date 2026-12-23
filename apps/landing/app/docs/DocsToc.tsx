@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { MouseEvent } from "react";
 import type { DocsHeading } from "./docs-data";
+import SlidingPill from "@/components/ui/SlidingPill";
 
 // Where the article scrolls to for a heading. A section heading sits inside its sheet's padding, so the sheet's top edge is used.
 function scrollTopFor(main: HTMLElement, heading: HTMLElement) {
@@ -93,6 +94,7 @@ export function DocsToc({ headings }: { headings: DocsHeading[] }) {
   return <aside className="docs-toc">
     <nav aria-label="On this page">
       <p>ON THIS PAGE</p>
+      <SlidingPill id="docs-toc" items="a" selected="a[aria-current]" className="docs-slide" />
       {headings.map((heading) => <a className={heading.depth === 3 ? "subheading" : undefined} href={`#${heading.id}`} key={heading.id} aria-current={activeId === heading.id ? "location" : undefined} onClick={(event) => followHeading(event, heading.id)}>{heading.text}</a>)}
     </nav>
   </aside>;

@@ -39,7 +39,7 @@ export type SlackWeb = {
   permalink(channel: string, ts: string): Promise<Result<string>>;
   react(channel: string, ts: string, name: string): Promise<Result<null>>;
   unreact(channel: string, ts: string, name: string): Promise<Result<null>>;
-  ephemeral(args: { channel: string; user: string; text: SafeText; blocks?: SlackBlock[] }): Promise<Result<null>>;
+  ephemeral(args: { channel: string; user: string; text: SafeText; blocks?: SlackBlock[]; threadTs?: string }): Promise<Result<null>>;
   openModal(triggerId: string, view: SlackModal): Promise<Result<null>>;
   dm(slackId: string, text: SafeText): Promise<{ ok: true } | Failure>;
   // Joins a public channel. Already being in it counts as joined.
@@ -130,7 +130,7 @@ function messageMethods(client: SlackClient, call: Call): Pick<SlackWeb, "say" |
 
     async ephemeral(args) {
       return asVoid(await call("chat.postEphemeral", args.channel, () =>
-        client.chat.postEphemeral({ channel: args.channel, user: args.user, text: args.text, blocks: args.blocks }),
+        client.chat.postEphemeral({ channel: args.channel, user: args.user, text: args.text, blocks: args.blocks, thread_ts: args.threadTs }),
       ));
     },
   };

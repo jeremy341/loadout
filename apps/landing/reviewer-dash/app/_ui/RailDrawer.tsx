@@ -1,4 +1,5 @@
 import Icon from "@hackclub/icons";
+import { useEffect, useState } from "react";
 import type { NavModel } from "./nav";
 import { RailNav } from "./RailNav";
 import type { Counts } from "./railModel";
@@ -28,6 +29,14 @@ function DrawerBody({ nav, counts, countLabels, onClose }: DrawerProps) {
 // while it is open.
 export function RailDrawer({ open, ...props }: DrawerProps & { open: boolean }) {
   const dialog = useModalDialog(open);
+  // The body stays for the length of the closing transition.
+  const [mounted, setMounted] = useState(open);
+  if (open && !mounted) setMounted(true);
+  useEffect(() => {
+    if (open) return;
+    const timer = setTimeout(() => setMounted(false), 150);
+    return () => clearTimeout(timer);
+  }, [open]);
   return (
     <dialog
       ref={dialog}
@@ -38,7 +47,7 @@ export function RailDrawer({ open, ...props }: DrawerProps & { open: boolean }) 
       onKeyDown={wrapTab}
       onClick={(e) => onScrimClick(e, dialog.current, props.onClose)}
     >
-      {open && <DrawerBody {...props} />}
+      {(open || mounted) && <DrawerBody {...props} />}
     </dialog>
   );
 }

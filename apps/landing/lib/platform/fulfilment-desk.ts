@@ -99,7 +99,7 @@ export function checkOrderedCost(input: { costCents: number; budgetOre: number; 
 
 // ---- What the viewer does next ----
 
-export type Primary = "claim" | "mark_ordered" | "approve_budget" | "mark_shipped" | "mark_delivered" | null;
+export type Primary = "claim" | "mark_ordered" | "approve_budget" | "mark_shipped" | "mark_delivered" | "send_delivery" | null;
 
 export type NextStepInput = {
   stage: DeskStage;
@@ -112,6 +112,8 @@ export type NextStepInput = {
   claimerName: string | null;
   flagged: boolean;
   budget: string;
+  // Every line is sent as a link or code: no parcel, no tracking number.
+  noParcel?: boolean;
 };
 
 export type NextStep = {
@@ -122,6 +124,10 @@ export type NextStep = {
   takeOver: boolean;
   cancel: boolean;
   correct: boolean;
+  // Release the claim (before anything is bought); undo a shipment (owner); replace a sent link or code (owner).
+  unclaim: boolean;
+  unfulfil: boolean;
+  replace: boolean;
 };
 
 // A flagged order waits for someone who may approve it: an owner or a fulfilment lead who neither holds the claim nor bought it
@@ -149,6 +155,8 @@ export function nextStep(input: NextStepInput): NextStep {
   const ownOrder = input.viewerIsBuyer && !owner;
   const who = input.claimerName ?? "Another fulfiller";
   const open = stage === "placed" || stage === "sourcing" || stage === "ordered";
+  const noParcel = input.noParcel === true;
+  const sent = stage === "shipped" || stage === "delivered";
   const base: NextStep = {
     sentence: "",
     primary: null,
@@ -158,7 +166,11 @@ export function nextStep(input: NextStepInput): NextStep {
     approve: lead && flagged && open && !input.viewerIsBuyer && !claimer,
     takeOver: lead && (stage === "sourcing" || stage === "ordered") && !claimer && !input.viewerIsBuyer,
     cancel: owner && open && !input.viewerIsBuyer,
-    correct: owner && (stage === "ordered" || stage === "shipped" || stage === "delivered") && !input.viewerIsBuyer,
+    // A sent no-parcel order has no shipment to correct; its link or code is replaced instead.
+    correct: owner && (stage === "ordered" || (sent && !noParcel)) && !input.viewerIsBuyer,
+    unclaim: stage === "sourcing" && (claimer || (lead && !input.viewerIsBuyer)),
+    unfulfil: owner && sent && !input.viewerIsBuyer,
+    replace: owner && noParcel && stage === "delivered" && !input.viewerIsBuyer,
   };
 
   switch (stage) {
@@ -167,11 +179,13 @@ export function nextStep(input: NextStepInput): NextStep {
       return { ...base, sentence: "Nobody has this yet. Claim it to see where it ships.", primary: "claim" };
     case "sourcing":
       if (flagged) return flaggedStep(base, input, lead);
+      if (claimer && noParcel) return { ...base, sentence: `Get it for ${input.budget} or less, then send the link or code. Nothing is posted.`, primary: "send_delivery" };
       if (claimer) return { ...base, sentence: `Find it for ${input.budget} or less, buy it, then record what you paid.`, primary: "mark_ordered" };
       return { ...base, sentence: `${who} is sourcing this.` };
     case "ordered":
       // A packed order can be flagged too (checkFlaggable), and a flagged order is not shipped until an owner clears it.
       if (flagged) return flaggedStep(base, input, lead);
+      if (claimer && noParcel) return { ...base, sentence: "Bought. Send the link or code.", primary: "send_delivery" };
       if (claimer) return { ...base, sentence: "Bought. Ship it and add the tracking number.", primary: "mark_shipped" };
       return { ...base, sentence: `${who} has bought this and will ship it.` };
     case "shipped":
@@ -222,7 +236,17 @@ export type StageFilter = (typeof STAGE_FILTERS)[number];
 export const TYPE_FILTERS = ["all", "shop", "custom"] as const;
 export type TypeFilter = (typeof TYPE_FILTERS)[number];
 
+export const DESK_SORTS = ["newest", "oldest", "idle"] as const;
+export type DeskSort = (typeof DESK_SORTS)[number];
+export const DESK_SORT_LABEL: Record<DeskSort, string> = { newest: "Newest", oldest: "Oldest", idle: "Longest waiting" };
+
+// Whole days since something last happened on an order.
+export function idleDays(lastAt: Date, now: Date = new Date()): number {
+  return Math.max(0, Math.floor((now.getTime() - lastAt.getTime()) / 86_400_000));
+}
+
 export type DeskFilters = {
+  sort: DeskSort;
   stage: StageFilter;
   type: TypeFilter;
   mine: boolean;
@@ -242,7 +266,9 @@ export function parseDeskFilters(params: Record<string, string | string[] | unde
   const type = one(params.type);
   const page = Number(one(params.page));
   const fulfiller = one(params.fulfiller).trim();
+  const sort = one(params.sort);
   return {
+    sort: (DESK_SORTS as readonly string[]).includes(sort) ? (sort as DeskSort) : "newest",
     stage: (STAGE_FILTERS as readonly string[]).includes(stage) ? (stage as StageFilter) : "open",
     type: (TYPE_FILTERS as readonly string[]).includes(type) ? (type as TypeFilter) : "all",
     mine: one(params.mine) === "1",
@@ -263,6 +289,7 @@ export function deskHref(filters: DeskFilters, patch: Partial<DeskFilters> = {})
   if (next.flagged) params.set("flagged", "1");
   if (next.q) params.set("q", next.q);
   if (next.fulfiller) params.set("fulfiller", next.fulfiller);
+  if (next.sort !== "newest") params.set("sort", next.sort);
   if (next.page > 1) params.set("page", String(next.page));
   const query = params.toString();
   return query ? `/fulfillment?${query}` : "/fulfillment";
@@ -284,6 +311,9 @@ export const CUSTOM_STATUS_LABEL: Record<string, string> = {
   accepted: "Accepted",
   declined: "Declined",
   offer_declined: "Quote declined",
+  ordered: "Ordered from a supplier",
+  shipped: "Shipped",
+  delivered: "Delivered",
 };
 
 // A Custom Order counts as open while staff or the buyer still has a decision to make.

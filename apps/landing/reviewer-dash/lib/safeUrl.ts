@@ -87,8 +87,11 @@ export function isJournalMediaPath(url: string | null | undefined): url is strin
 
 // Where an <img src> may point on the reviewer site: the shop/CDN allowlist or the participant media path. Anything else is shown
 // as a link or as nothing. Pair it with referrerPolicy="no-referrer" so the picture's host never sees which page is being reviewed.
+// A reviewer note's screenshot, served by the review site's own guarded route.
+const isNoteImagePath = (url: string | null | undefined): boolean => /^\/api\/projects\/\d+\/note-images\/[A-Za-z0-9_-]+\.(jpg|png|webp)$/.test(String(url ?? ""));
+
 export function isAllowedImageSrc(url: string | null | undefined): url is string {
-  return isSafeImageUrl(url) || isJournalMediaPath(url);
+  return isSafeImageUrl(url) || isJournalMediaPath(url) || isNoteImagePath(url);
 }
 
 // HTML-attribute escaping for a value written into a string of markup (a srcDoc, a <base href>).

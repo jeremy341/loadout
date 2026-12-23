@@ -5,6 +5,7 @@ import { FULFILLERS } from "@/lib/reviewer/fulfilment";
 import { REVIEWERS } from "@/lib/platform/review";
 import { databaseConfigured, db } from "@/lib/platform/db";
 import { checkReason, recordAudit } from "@/lib/platform/audit";
+import { teamAccessChanged } from "@/lib/platform/notices";
 import { ownerEmails } from "@/lib/platform/session";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { emailForHandle, handleForEmail, roleDelta, roleKeysForLog, sampleStaffEnabled, toPixlPermissions } from "./role-grants";
@@ -411,7 +412,16 @@ async function applyPersistedTeamChange(tx: TeamTransaction, input: TeamRoleChan
 // Every writer locks the target Person before reading grants, so competing workers serialize on the same row.
 export async function persistTeamRoleChange(input: TeamRoleChange): Promise<PersistedTeamRoleChange | null> {
   if (!databaseConfigured() || !input.personKey.trim()) return null;
-  return db().$transaction((tx) => applyPersistedTeamChange(tx, input));
+  return tellTeamChange(await db().$transaction((tx) => applyPersistedTeamChange(tx, input)), checkedTeamReason(input.reason));
+}
+
+// The person whose roles changed hears it, after the change has committed. Nothing is sent when no role moved.
+async function tellTeamChange(saved: PersistedTeamRoleChange | null, reason: string): Promise<PersistedTeamRoleChange | null> {
+  if (saved?.auditId) {
+    const delta = roleDelta(saved.before, saved.after);
+    await teamAccessChanged(saved.id, { added: delta.add, removed: delta.remove, reason }, saved.auditId);
+  }
+  return saved;
 }
 
 function auditPermissionList(value: Prisma.JsonValue | null): string[] {
@@ -461,7 +471,8 @@ async function applyPersistedUndo(tx: TeamTransaction, auditId: string, actorId:
 
 export async function undoPersistedTeamRoleChange(auditId: string, actorId: string): Promise<PersistedTeamRoleChange | null> {
   if (!databaseConfigured() || !auditId.trim()) return null;
-  return db().$transaction((tx) => applyPersistedUndo(tx, auditId, actorId));
+  const undone = await db().$transaction((tx) => applyPersistedUndo(tx, auditId, actorId));
+  return tellTeamChange(undone, "An earlier change to your access was undone.");
 }
 
 function teamIdentifier(person: TeamPerson): string {
@@ -480,6 +491,14 @@ export async function teamKeysForEmails(emails: readonly string[]): Promise<stri
     select: { id: true, email: true, displayName: true, handle: true, slackId: true },
   });
   return people.map(teamIdentifier);
+}
+
+// The team-page key of each of these people, the same key teamKeysForEmails and the roster use.
+export async function teamKeysForPeople(ids: readonly string[]): Promise<Map<string, string>> {
+  const unique = [...new Set(ids)];
+  if (unique.length === 0 || !databaseConfigured()) return new Map();
+  const people = await db().person.findMany({ where: { id: { in: unique } }, select: { id: true, email: true, displayName: true, handle: true, slackId: true } });
+  return new Map(people.map((person) => [person.id, sampleStaffEnabled() ? handleForEmail(person.email) : teamIdentifier(person)]));
 }
 
 function personCreatedAt(grants: readonly { grantedAt: Date }[], fallback: Date): string {

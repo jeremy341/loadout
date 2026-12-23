@@ -116,7 +116,7 @@ function sources(over: Partial<McpSources> = {}, calls: Calls = { propose: [], l
       { msg_ts: "1794759095.100006", description: "Help please", title: "Stuck", status: "open", opened_by_slack_id: "U01234567AB", claimed_by_slack_id: null, closed_by_slack_id: null, closed_at: null, permalink: null, ticket_number: 7 },
     ],
     deskOrders: async () => [
-      { ref: "lo-1101", kind: "shop", label: "lo-1101", item: "Soldering iron", stage: null, stageLabel: "Waiting", country: "DE", totalOre: 120, budgetCents: 2500, claimerName: null, claimedByViewer: false, flagged: false, placedAt: new Date("2026-12-19T00:00:00Z") },
+      { ref: "lo-1101", kind: "shop", label: "lo-1101", item: "Soldering iron", stage: null, stageLabel: "Waiting", country: "DE", totalOre: 120, budgetCents: 2500, claimerName: null, claimedByViewer: false, flagged: false, placedAt: new Date("2026-12-19T00:00:00Z"), lastAt: new Date("2026-12-19T00:00:00Z") },
     ],
     players: async () => [
       { ...(SECRETS as object), id: "p-builder", display_name: "kestrel", created_at: "2026-11-01T00:00:00Z", live: true, projectCount: 1, violationCount: 0, activeBan: false } as never,

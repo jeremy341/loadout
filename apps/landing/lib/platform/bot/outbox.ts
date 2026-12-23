@@ -23,6 +23,8 @@
 //   ticketResolvedDedupe(ticketId, closedAtMs) -> string    one item per resolve (the closing time is part of the key)
 //   resolverText(slackId) -> string                         the resolver's Slack id, or "resolved" when it is not a person's id
 //   ticketThreadSyncOn(env?) -> boolean                     LOADOUT_TICKET_THREAD_SYNC is exactly "on"
+//   reviewDeskBase(env?) -> string | null                   https://<first LOADOUT_REVIEW_HOST>; checkHref also allows links under it
+//   signedReply(slackId, body) -> string                    a dashboard reply with its author's marker, "[by:<slack id or helper>] ..."
 //   OUTBOX_SENT_KEEP_MS = 7 days; sentRowsCutoff(now) -> Date    sent rows older than the cutoff are swept (outbox-data.ts)
 import type { Check } from "./auth";
 import { CHANNEL_INVITE_PREFIX } from "./channel-invites";
@@ -44,12 +46,18 @@ export function clipOutbox(text: string): string {
   return clipText(text, OUTBOX_TEXT_MAX);
 }
 
-export function checkHref(href: string | null | undefined, base: string): Check<string | null> {
+// The review desk is its own host, so a link to it is absolute. Null without LOADOUT_REVIEW_HOST (the first host when several).
+export function reviewDeskBase(env: Record<string, string | undefined> = process.env): string | null {
+  const host = (env.LOADOUT_REVIEW_HOST ?? "").split(",")[0]!.trim().toLowerCase();
+  return /^[a-z0-9.-]+(:\d{1,5})?$/.test(host) ? `https://${host}` : null;
+}
+
+export function checkHref(href: string | null | undefined, base: string, deskBase: string | null = null): Check<string | null> {
   if (href === null || href === undefined || href === "") return { ok: true, value: null };
   if (href.length > HREF_MAX) return { ok: false, message: `href must be at most ${HREF_MAX} characters` };
   const onSite = href.startsWith("/") && !href.startsWith("//");
   const underBase = base !== "" && href.startsWith(`${base}/`);
-  if (onSite || underBase) return { ok: true, value: href };
+  if (onSite || underBase || (deskBase !== null && href.startsWith(`${deskBase}/`))) return { ok: true, value: href };
   return { ok: false, message: "href must be a path on the site" };
 }
 
@@ -80,6 +88,12 @@ export function ticketReplyDedupe(ticketId: string, messageId: string): string {
 export function messageIdFromDedupe(dedupeKey: string): string | null {
   const match = /^ticket-reply:[^:]+:(.+)$/.exec(dedupeKey);
   return match ? match[1] : null;
+}
+
+// A dashboard reply carries its author's Slack id as a leading marker, which the bot turns into a mention (modules/notices/outbox.ts).
+export function signedReply(authorSlackId: string | null | undefined, body: string): string {
+  const author = authorSlackId && PERSON_ID.test(authorSlackId) ? authorSlackId : "helper";
+  return `[by:${author}] ${body}`;
 }
 
 export function ticketResolvedKind(ticketId: string): string {

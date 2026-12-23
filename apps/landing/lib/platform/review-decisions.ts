@@ -23,7 +23,10 @@ import { proposedBanDecision, queueAllows, type ReviewQueueScope } from "@/lib/r
 export type DeskKind = "software" | "hardware";
 export const kindOfTrack = (track: string | null | undefined): DeskKind => (track === "Hardware" ? "hardware" : "software");
 
-export type ReviewActor = { id: string; isOwner: boolean; isReviewer: boolean; canSecondPass: boolean; reviewQueues: ReviewQueueScope };
+// selfReview: the actor holds an unexpired owner grant (lib/platform/self-review.ts). It lifts the self-review refusal for the first
+// pass only; the second pass and everything after it still refuse anyone on the ship.
+export type ReviewActor = { id: string; isOwner: boolean; isReviewer: boolean; canSecondPass: boolean; reviewQueues: ReviewQueueScope; selfReview?: boolean };
+export const SELF_REVIEW_STATUSES = ["submitted", "in-review"] as const;
 
 export type ShipFacts = {
   ownerId: string;
@@ -71,9 +74,10 @@ const isFinalReviewer = (actor: ReviewActor): boolean => actor.isOwner || actor.
 
 // Pixl authorizeProjectAction: a reviewer (an owner set to no_review is not one), inside their queue, and not on a ship they own or
 // collaborate on or are invited to. `allowOwn` is the hold exception: the ship's own owner may hold it, a collaborator may not.
-export function authorizeShip(actor: ReviewActor, ship: Pick<ShipFacts, "ownerId" | "kind" | "collaboratorIds" | "pendingInviteIds">, opts: { allowOwn?: boolean; ownMessage?: string } = {}): Checked<true> {
+export function authorizeShip(actor: ReviewActor, ship: Pick<ShipFacts, "ownerId" | "kind" | "status" | "collaboratorIds" | "pendingInviteIds">, opts: { allowOwn?: boolean; ownMessage?: string } = {}): Checked<true> {
   if (!actor.isReviewer) return deny("Your account is set to not review.");
   if (!queueAllows(actor.reviewQueues, ship.kind)) return deny("This project isn't in your review queue.");
+  if (actor.selfReview && (SELF_REVIEW_STATUSES as readonly string[]).includes(ship.status)) return yes(true);
   const reviewerId = actor.id;
   if (opts.allowOwn) {
     if (!canHold({ reviewerId, ownerId: ship.ownerId, collaboratorIds: ship.collaboratorIds, pendingInviteIds: ship.pendingInviteIds })) return deny(opts.ownMessage ?? "You can't review a project you collaborate on.");
@@ -253,6 +257,45 @@ export const RERUN_GAP_MINUTES = 10;
 export function mayRerunEvidence(actor: ReviewActor, ship: ShipFacts): Checked<true> {
   if (!(RERUN_STATUSES as readonly string[]).includes(ship.status)) return deny("Only a ship waiting for review can have its evidence read again.");
   return authorizeShip(actor, ship);
+}
+
+// The Flagship mark is cosmetic (Pixl's Beacon): any reviewer of the queue, never on a ship they are on.
+export function mayFlagship(actor: ReviewActor, ship: ShipFacts): Checked<true> {
+  if (ship.status === "banned" || ship.status === "draft") return deny("Only a submitted project can be marked.");
+  return authorizeShip({ ...actor, selfReview: false }, ship);
+}
+
+// The second-pass checklist: a final reviewer's own ticks while the ship waits for the final verdict.
+export function mayCheckSecondPass(actor: ReviewActor, ship: ShipFacts): Checked<true> {
+  if (ship.status !== "second-pass") return deny("The checklist is for a ship waiting for its final pass.");
+  const own = authorizeShip({ ...actor, selfReview: false }, ship);
+  if (!own.ok) return own;
+  if (!isFinalReviewer(actor)) return deny("Only an owner or a final reviewer can update the checklist.");
+  return yes(true);
+}
+
+// Editing a submission's name, links and description: the edit_submission right (owners and final reviewers have it).
+export function mayEditSubmission(actor: ReviewActor, ship: ShipFacts, canEdit: boolean): Checked<true> {
+  if (!canEdit) return deny("You can't edit this submission.");
+  if (ship.status === "banned" || ship.status === "draft") return deny("Only a submitted project can be edited from the desk.");
+  return authorizeShip({ ...actor, selfReview: false }, ship);
+}
+
+// Taking back the first-pass reviewer's pay before the final verdict (Pixl's removeFirstPassPayout).
+export function mayRemovePayout(actor: ReviewActor, ship: ShipFacts): Checked<true> {
+  if (ship.status !== "fraud-review" && ship.status !== "second-pass") return deny("The first-pass pay can be removed while a ship waits for its final pass.");
+  const own = authorizeShip({ ...actor, selfReview: false }, ship);
+  if (!own.ok) return own;
+  if (!isFinalReviewer(actor)) return deny("Only an owner or a final reviewer can remove first-pass pay.");
+  return yes(true);
+}
+
+// One project's extension past the submission deadline: owners only, never on a ship they are on.
+export function mayExtendDeadline(actor: ReviewActor, ship: ShipFacts): Checked<true> {
+  if (ship.status === "banned") return deny("A banned project can't be extended.");
+  if (!actor.isOwner) return deny("Only an owner can extend a project's deadline.");
+  if (ship.ownerId === actor.id || ship.collaboratorIds.includes(actor.id) || ship.pendingInviteIds.includes(actor.id)) return deny("You can't extend a project you own or collaborate on.");
+  return yes(true);
 }
 
 export const NEEDS_CHANGES_REASONS = ["track", "readme", "hours", "ai", "other"] as const;

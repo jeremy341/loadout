@@ -102,6 +102,8 @@ Layout: header (back link "All orders", h1 "LO-1234", stage badge, type), then t
 
 One table: Fulfiller (display name, handle), In queue (open claims), Shipped (orders they moved to shipped), Last active (latest claim or shipment), Alerts (on/off, read only; fulfillers change it in Slack), and actions: "Orders" (links to the list filtered by that fulfiller, stage All) and Remove. Above it, an Add form: one field, "Handle or Slack ID", and the button "Add fulfiller".
 
+Since 23 Dec 2026 (shop-fulfilment-gaps.md) each name opens `/fulfillers/[id]` (owners): totals, open claims, shipped history and payouts, read only; `/fulfillment/grants` (owners) lists grants and digital items with CSV records and a bulk "Mark sent".
+
 The roster is data, not code: a fulfiller is a person with the `fulfiller` role grant, and their `Fulfiller` row holds their claims and alert opt-in. Adding writes both in one audited transaction; removing deletes the grant and turns alerts off, keeps the history, and is refused while they hold an open claim ("Take over or finish their 2 open orders first."). The Team & roles page can still grant the role; the first claim creates the `Fulfiller` row.
 
 ## States

@@ -41,14 +41,14 @@ describe("shopPostText", () => {
   test("names what was added, retired and changed, with prices labelled provisional in the header", () => {
     const before = [stored("a", "Old", 100), stored("b", "Bee", 80)];
     const changes = shopChanges(before, [catalogItem("a", "New", 120), catalogItem("c", "Fresh", 50)], ["b"]);
-    expect(shopPostText(changes)).toBe(`${SHOP_HEADER}\n+ Fresh, 50 Ore\n- Bee\n~ Old: renamed to New; price 100 to 120 Ore`);
+    expect(shopPostText(changes)).toBe(`${SHOP_HEADER}\nIn the shop: Fresh for 50 Ore\nOut of the shop: Bee\nChanged: Old (now called New, price was 100 Ore, now 120 Ore)`);
     expect(SHOP_HEADER).toContain("provisional");
   });
 
   test("a description change is said without quoting the description", () => {
     const changes = shopChanges([stored("a", "Alpha", 100, { blurb: "secret old text" })], [catalogItem("a", "Alpha", 100, "new text")], []);
     const text = shopPostText(changes) ?? "";
-    expect(text).toContain("~ Alpha: description changed");
+    expect(text).toContain("Changed: Alpha (new description)");
     expect(text).not.toContain("secret old text");
   });
 
@@ -62,7 +62,7 @@ describe("shopPostText", () => {
     const added = Array.from({ length: 200 }, (_, index) => ({ name: `Item ${"x".repeat(60)} ${index}`, baseOre: 100 + index }));
     const text = shopPostText({ added, retired: [], changed: [] }) ?? "";
     expect(text.length).toBeLessThanOrEqual(OUTBOX_TEXT_MAX);
-    const more = /and (\d+) more$/.exec(text);
+    const more = /Not listed here: (\d+) more\.$/.exec(text);
     expect(more).not.toBeNull();
     const shownLines = text.split("\n").length - 2;
     expect(shownLines + Number(more?.[1])).toBe(200);

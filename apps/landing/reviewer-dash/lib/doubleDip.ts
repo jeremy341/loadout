@@ -11,6 +11,22 @@ export interface DoubleDipView {
   text: string;
 }
 
+// The note as a lead sentence and one line per match. The note repeats the banner title ("Possible double dip.") and joins
+// its matches with "; ", which reads as one long block.
+export function doubleDipLines(text: string): { lead: string; matches: string[] } {
+  const clean = text.replace(/\s*Possible double dip\./i, "").trim();
+  const first = clean.indexOf("; ");
+  if (first < 0) return { lead: clean, matches: [] };
+  const sentence = clean.lastIndexOf(". ", first);
+  return {
+    lead: sentence < 0 ? "" : clean.slice(0, sentence + 1),
+    matches: clean
+      .slice(sentence < 0 ? 0 : sentence + 2)
+      .replace(/\.$/, "")
+      .split("; "),
+  };
+}
+
 export function doubleDipView(systemNote: string): DoubleDipView | null {
   const note = systemNote.trim();
   if (!note) return null;

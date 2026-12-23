@@ -6,15 +6,17 @@ order: 30
 status: draft
 ---
 
-Wondering if your idea belongs here? Tell us what you'll actually build. A small command-line tool can fix a problem nobody else has, and an ordinary-looking app can hide a sync engine you spent weeks on. Show us that work, not just a name or a screenshot.
+If you're wondering whether your idea belongs here, start by telling us what you'll actually build. A small command-line tool might solve a problem nobody has fixed for you, while an ordinary-looking app could hide a sync engine you spent weeks getting right. We need to see that work to understand the project, so give us more to go on than its name or a screenshot.
 
-Accepted projects must be open source. Publish the source and any design files under an open-source license so other builders can inspect and use them. Hardware ships must include their design files and a bill of materials.
+Accepted projects must be open source. Publish the source and relevant design files under an open-source license so other builders can inspect and use the work. Hardware ships must include their design files and a bill of materials.
 
 ## What makes a project fit? {#fit}
 
-Say what the project should do, then which parts you'll build or substantially improve yourself. Someone else should be able to inspect those parts and see the result.
+Start by explaining what you want the project to do, then tell us which parts you'll build or substantially improve yourself. Once you've built it, someone else should be able to inspect those parts and see the result. That's how we work out what you've contributed.
 
-“A notes app” tells us very little. “A notes app whose sync engine recovers after two devices edit offline” gives us a problem to look at. You could show the merge behavior, explain a conflict you had to resolve and test losing the connection halfway through a save. A reviewer still checks the implementation before approving it.
+For example, “a notes app” tells us very little. “A notes app whose sync engine recovers after two devices edit offline” gives us a specific problem to look at. You could show the merge behavior, explain a conflict you had to resolve and include tests for losing the connection halfway through a save.
+
+With that explanation, a reviewer can look at the problem you solved and the work behind it. A reviewer still checks the implementation before approving it.
 
 ## The four tracks {#tracks}
 
@@ -41,7 +43,7 @@ Once the work fits LOADOUT, the team considers **Originality, Technical Depth, E
 
 ## Research Mode {#research}
 
-Comparing algorithms, reproducing a paper or testing a hardware design can fit too. Show how you reached your answer and give other builders a way to check it. [Research Mode](/docs/research) explains what to include.
+What if your project is an investigation? Comparing algorithms, reproducing a paper or testing a hardware design can fit too. In that case, you'll need to show how you reached your answer and give other builders a way to check it. [Research Mode](/docs/research) explains what to include.
 
 ## Not sure your idea fits?
 

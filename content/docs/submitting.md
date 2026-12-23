@@ -6,13 +6,13 @@ order: 65
 status: draft
 ---
 
-Bring the source, demo and journal together and explain the version you're shipping. Imagine a reviewer opening it without you there. They should know what to try, where the files are and what you want them to look at. If they'd need you on Slack to explain, put that explanation in the submission.
+Before you send your project in, bring the source, demo and journal together and explain the version you're shipping. Imagine a reviewer opening it without you there: they should know what to try, where to find the files and which parts you want them to look at. If they'd need you to walk them through everything over Slack, add that explanation to the submission.
 
 ## Where should I start? {#send}
 
-First ship? Introduce what you've built so far. Sending an update? Start with what's new and include the records for the new hours, so the reviewer doesn't have to work out what was already paid for.
+If it's your first ship, introduce what you've built so far. If you're sending an update, start with what's new since the last version and include the records for those new hours. The reviewer can then focus on those changes instead of trying to work out what was already paid for.
 
-Open your links in a signed-out browser, or ask a friend to. A demo that relies on your own account can look fine to you and be locked for everyone else.
+Check the links from a signed-out browser or ask a friend to open them. A demo that depends on your own account may look fine to you and be completely inaccessible to everyone else.
 
 ## A submission outline {#outline}
 
@@ -26,7 +26,7 @@ Not sure how to put the description together? These headings give you somewhere 
 6. **AI and sources.** Where you got help, what you changed and how you checked it.
 7. **Known limits.** What remains missing, unreliable or untested.
 
-In the [sensor board](/docs/shipping#example), “evidence” is the board files and firmware, a working demo and measurements that back up the claims, not just a photo.
+For the [sensor board](/docs/shipping#example), “evidence” means more than a photo. It includes the board files and firmware, a working demonstration and measurements that support the claimed behavior. The journal then explains the decisions that connect those files to the finished version.
 
 ## What we check first {#reviewers}
 
@@ -36,6 +36,6 @@ Once those checks pass, the team looks at Originality, Technical Depth, Executio
 
 ## Credit and AI disclosure {#disclosure}
 
-Say where you had help as you explain the project. If you used a vendor driver unchanged but wrote the storage layer yourself, say so next to the storage explanation. It tells the reviewer more than “used some libraries” at the bottom.
+As you explain the project, say where you had help. For example, you might have used a vendor driver unchanged but written the storage layer yourself. Mentioning that alongside the storage explanation helps the reviewer understand your part much more than “used some libraries” at the bottom of the page.
 
 Name the designs, tutorials and AI tools you used, follow the relevant licenses and explain what you added. For a team build, each person describes their own contribution. [Teams & credit](/docs/teams) explains how Ore is split and who can write journal entries today. [AI & team contributions](/docs/ai-teams) includes examples.

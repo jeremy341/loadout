@@ -98,7 +98,7 @@ export async function runDoubleDipCheck(projectId: string, deps: DoubleDipDeps =
     const skipped: string[] = [];
     const archive = await loadArchive(deps);
     if (archive.index) matches.push(...findInArchive(archive.index, repoUrl, demoUrl));
-    else if (archive.configured) skipped.push("YSWS archive unavailable");
+    else skipped.push(archive.configured ? "YSWS archive unavailable" : "YSWS archive not connected");
 
     // Each person's own claimed time is their journal hours on this project (Hackatime is not linked to the desk yet).
     const journals = await client.journalEntry.groupBy({ by: ["authorId"], where: { projectId: project.id }, _sum: { hours: true } });

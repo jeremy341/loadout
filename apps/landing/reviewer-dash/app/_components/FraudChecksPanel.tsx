@@ -1,6 +1,7 @@
 import { isRealId } from "@/reviewer-dash/lib/real";
 import { doubleDipView } from "@/reviewer-dash/lib/doubleDip";
-import { shipChecksForSeq, type CheckRow } from "@/lib/platform/fraud/checks";
+import { FRAUD_KINDS, shipChecksForSeq, type CheckRow } from "@/lib/platform/fraud/checks";
+import { archiveUrl } from "@/lib/platform/fraud/config";
 import { shipFlags, type ShownFlag } from "@/lib/platform/fraud/evidence-flags-data";
 import { dismissShipFlag } from "@/reviewer-dash/app/actions";
 import { Badge, Button, Card, CardHeader, Input, Muted, formatDateTime, type Tone } from "@/reviewer-dash/app/_ui/ui";
@@ -26,11 +27,22 @@ const STATUS_LABEL: Record<string, string> = { cleared: "Clear", flagged: "Flagg
 
 const asRecord = (value: unknown): Record<string, unknown> => (value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {});
 
+// The parts of a check that did not run. A double-dip row written before the unconnected archive was recorded says nothing about it.
+function notChecked(row: CheckRow): string[] {
+  const skipped = asRecord(row.detail).skipped;
+  const out = Array.isArray(skipped) ? skipped.filter((item): item is string => typeof item === "string") : [];
+  if (row.kind === "double-dip" && out.length === 0 && !archiveUrl()) out.push("YSWS archive not connected");
+  return out;
+}
+
 // The extra lines a row can carry in its detail. Text only, shortened again here as a second line of defense.
 function extras(row: CheckRow): string[] {
   const d = asRecord(row.detail);
   const out: string[] = [];
   if (row.kind === "double-dip") {
+    // Newer rows say what was skipped in their summary; an older one gets the line here.
+    const missed = notChecked(row).filter((item) => !row.summary?.includes(item));
+    if (row.status === "cleared" && missed.length > 0) out.push(`Not checked: ${missed.join("; ")}.`);
     const view = doubleDipView(String(d.systemNote ?? ""));
     if (view) out.push(view.text);
   }
@@ -65,15 +77,15 @@ export async function FraudChecksPanel({ projectId, showScores, canDismiss = fal
   const earlier = split.earlier.filter(visible);
   const open = flags.filter((flag) => !flag.dismissed);
   const dismissed = flags.filter((flag) => flag.dismissed);
-  if (rows.length === 0 && earlier.length === 0 && flags.length === 0) return null;
   // A re-ship keeps the last ship's results. They fold away under their own heading, so nothing from an earlier ship reads as current.
-  const waiting = earlier.filter((old) => !rows.some((row) => row.kind === old.kind)).map((old) => KIND_LABEL[old.kind] ?? old.kind);
+  // A check with no result for this ship is named, so a missing row never reads as a clean one.
+  const missing = FRAUD_KINDS.filter((kind) => (showScores || (kind !== "robert" && kind !== "fraudy")) && !rows.some((row) => row.kind === kind)).map((kind) => KIND_LABEL[kind]);
   return (
     <Card>
-      <CardHeader title="Automated checks" icon="info" count={rows.length + open.length} />
+      <CardHeader title="Automated checks" icon="info" count={rows.length + open.length || undefined} />
       {open.length > 0 && <FlagList flags={open} projectId={projectId} canDismiss={canDismiss} />}
       {rows.length > 0 && <CheckList rows={rows} />}
-      {waiting.length > 0 && <Muted className="block text-sm">Not run on this ship yet: {waiting.join(", ")}.</Muted>}
+      {missing.length > 0 && <Muted className="block text-sm">Not run on this ship: {missing.join(", ")}.</Muted>}
       {dismissed.length > 0 && (
         <details className="hc-details mt-4">
           <summary>
@@ -106,9 +118,13 @@ function CheckList({ rows }: { rows: CheckRow[] }) {
         <li key={row.id} className="flex flex-col gap-1">
           <div className="flex flex-wrap items-center gap-2">
             <strong>{KIND_LABEL[row.kind] ?? row.kind}</strong>
-            <Badge tone={STATUS_TONE[row.status] ?? "neutral"}>{STATUS_LABEL[row.status] ?? row.status}</Badge>
+            {row.status === "cleared" && notChecked(row).length > 0 ? (
+              <Badge tone="warning">Partly checked</Badge>
+            ) : (
+              <Badge tone={STATUS_TONE[row.status] ?? "neutral"}>{STATUS_LABEL[row.status] ?? row.status}</Badge>
+            )}
             {row.score !== null && <Badge outline>{row.kind === "fraudy" ? `${row.score}% by a person` : `Score ${row.score}`}</Badge>}
-            <Muted className="ml-auto text-sm">{formatDateTime(row.checkedAt)} UTC</Muted>
+            <Muted className="ml-auto text-sm">{formatDateTime(row.checkedAt)}</Muted>
           </div>
           {row.summary && <span className="break-words text-sm">{row.summary}</span>}
           {extras(row).map((line, i) => (
@@ -138,7 +154,7 @@ function FlagList({ flags, projectId, canDismiss }: { flags: ShownFlag[]; projec
           <span className="break-words text-sm">{flag.what}</span>
           {flag.dismissed && (
             <span className="hc-caption text-sm">
-              Dismissed by {flag.dismissed.by} on {formatDateTime(flag.dismissed.at)} UTC: {flag.dismissed.reason}
+              Dismissed by {flag.dismissed.by} on {formatDateTime(flag.dismissed.at)}: {flag.dismissed.reason}
             </span>
           )}
           {!flag.dismissed && canDismiss && (

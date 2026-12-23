@@ -136,9 +136,11 @@ export default async function ReviewersPage({
                       {isFinalReviewer(r.slack_id, r.permissions) && <Badge outline>Final reviewer</Badge>}
                       {r.permissions.includes(EDIT_SUBMISSION) && <Badge outline>Edits submissions</Badge>}
                     </div>
-                    <Muted className="text-xs">
-                      <Mono>{handle}</Mono>
-                    </Muted>
+                    {handle !== displayFor(r) && (
+                      <Muted className="text-xs">
+                        <Mono>{handle}</Mono>
+                      </Muted>
+                    )}
                   </td>
                   <td className="hc-mono">{s.reviews}</td>
                   <td className="hc-mono">{s.approved}</td>

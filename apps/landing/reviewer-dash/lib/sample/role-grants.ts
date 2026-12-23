@@ -101,6 +101,14 @@ const SAMPLE_HANDLE_BY_EMAIL: Record<string, string> = {
 
 export const HANDLE_BY_EMAIL: Record<string, string> = sampleStaffEnabled() ? SAMPLE_HANDLE_BY_EMAIL : {};
 
+// The one staff identity: the id the session shows, and the id that claims, holds, reservations, history labels and figures carry.
+// It is the stable Person id; a seeded local test account answers with its sample handle. A display name is never part of it, so
+// two people who share a name stay two people.
+export function staffIdFor(personId: string, email?: string | null): string {
+  const key = email?.trim().toLowerCase() ?? "";
+  return Object.hasOwn(HANDLE_BY_EMAIL, key) ? HANDLE_BY_EMAIL[key] : personId;
+}
+
 export function handleForEmail(email: string): string {
   const key = email.trim().toLowerCase();
   return HANDLE_BY_EMAIL[key] ?? key.split("@")[0].replace(/[^a-z0-9]+/g, "_");

@@ -45,7 +45,7 @@ import {
   sendBackShip,
   unshipProject as unshipRealProject,
 } from "@/lib/platform/review-actions";
-import { isRealId } from "../lib/real";
+import { isRealId, labelOf } from "../lib/real";
 import { canReadReviewEvidence } from "../lib/reviewAccess";
 import { db } from "@/lib/platform/db";
 import { loadFileTime, loadInsights, type Detail, type Insights } from "@/lib/platform/hackatime/review-evidence";
@@ -62,7 +62,10 @@ function current(id: number): ProjectRow | null {
   return { ...base, ...(store.overrides.get(id) ?? {}) };
 }
 
-const nameOf = (access: AdminAccess): string => staffLabel(access.session.slackId);
+// The label a sample move is recorded under. A real account is "Name (staff id)", as its real history reads; a sample account keeps
+// the fixtures' own "handle (handle)", so its rows group with them.
+const nameOf = ({ session }: AdminAccess): string =>
+  session.slackId === session.personId ? labelOf(session.name, session.slackId) : staffLabel(session.slackId);
 
 // ---- Real ships ----
 // A ship with a real desk id (Project.seq, 100000 and up) is a database ship: the actions below hand the form to

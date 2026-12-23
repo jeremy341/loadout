@@ -13,6 +13,7 @@ import {
   type ViolationRow,
 } from "./db";
 import { loadAudits } from "./real";
+import { staffName } from "./staffName";
 import { reviewerSamplesOn } from "./sample/availability";
 
 type Loaded<T> = { source: "live" | "sample"; data: T } | { source: "unavailable" };
@@ -43,7 +44,7 @@ async function liveFeed(limit: number): Promise<FeedItem[]> {
   const { audits } = await loadAudits();
   return audits.slice(0, limit).map((audit) => ({
     kind: "review" as const,
-    text: feedText(audit.reviewer, audit.verdict, audit.project_name),
+    text: feedText(staffName(audit.reviewer), audit.verdict, audit.project_name),
     detail: audit.note.slice(0, 140),
     href: `/review/${audit.project_id}`,
     when: audit.created_at,

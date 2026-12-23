@@ -467,6 +467,7 @@ import { isPrecheckRunning } from "./precheck";
 import { lockedForViewer, openableQueueIds, type AssignmentFields } from "./reviewAssignment";
 import { pickNextShip } from "./reviewNext";
 import { canReadReviewEvidence } from "./reviewAccess";
+import { staffName } from "./staffName";
 import { DEFAULT_STAFF_SETTINGS, parseStaffSettings, type StaffSettings } from "./staffSettings";
 import { databaseConfigured, db as platformDb } from "@/lib/platform/db";
 import type { Prisma } from "@/lib/generated/prisma/client";
@@ -881,7 +882,7 @@ export async function listActivityFeed(opts: {
   if (!opts.review) return [];
   return AUDITS.slice(0, Number(opts.limit) || 8).map((a) => ({
     kind: "review" as const,
-    text: `${a.reviewer.replace(/\s*\(.*\)$/, "")} gave ${a.verdict.replaceAll("_", " ")} on ${a.project_name}`,
+    text: `${staffName(a.reviewer)} gave ${a.verdict.replaceAll("_", " ")} on ${a.project_name}`,
     detail: a.note.slice(0, 140),
     href: `/review/${a.project_id}`,
     when: a.created_at,

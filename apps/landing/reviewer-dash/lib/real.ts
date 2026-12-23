@@ -4,8 +4,9 @@
 //
 // Ids: a real ship's desk id is Project.seq, a real journal's is JournalEntry.seq. Both start at 100000, so they never meet the
 // sample ships (ids below 4000). isRealId() tells them apart.
-// People: Pixl compares Slack ids. Here a person's handle stands in: the sample handle of a local test account, else the display
-// name as a slug (the same rule as reviewer-dash/lib/session.ts). The real authorisation always uses Person ids.
+// People: Pixl compares Slack ids. Here the staff id stands in (staffIdFor): the Person id, or the sample handle of a local test
+// account, the same value the session carries, so a reviewer recognises their own claim, hold and verdicts. Where a row is read by
+// a person it is a "Name (staff id)" label (labelOf). The real authorisation always uses Person ids.
 //
 // Status words: submitted and in-review are Pixl's "shipped" (a reviewer's lock is the claim, not a status); second-pass is
 // "second_review" (with first_pass_verdict "banned" for a ban proposal); needs-changes is "needs_changes".
@@ -13,15 +14,15 @@
 // Sample ships are shown outside production, or when LOADOUT_REVIEWER_SAMPLES=1 explicitly opts them into production.
 
 import { cache } from "react";
-import { deskViewer } from "@/lib/platform/review";
 import { isRealReviewId, REAL_REVIEW_ID_BASE, reviewerSamplesOn } from "./reviewerSamples";
-import { assignmentView, listAuditProjects, listDeskShips, listPersonNames, listShipAudits, type DeskShip, type ShipAudit } from "@/lib/platform/review-data";
+import { assignmentView, listAuditProjects, listDeskPeople, listDeskShips, listShipAudits, type DeskShip, type ShipAudit } from "@/lib/platform/review-data";
 import { db } from "@/lib/platform/db";
 import { PAYOUT_REMOVED_ACTION } from "@/lib/platform/payout-removal";
 import { withoutRemovedPasses } from "./endingScore";
 import { answersFromAudit } from "@/lib/platform/review-fields";
 import { isFinalResubmit, submissionDeadline } from "@/lib/platform/submission-deadline";
 import type { JournalRow, ProjectNoteRow, ProjectRow, ReviewAuditRow, UserRow } from "./db";
+import { staffIdFor } from "./sample/role-grants";
 
 export const REAL_ID_BASE = REAL_REVIEW_ID_BASE;
 export const isRealId = isRealReviewId;
@@ -30,12 +31,14 @@ export function sampleShipsOn(env: NodeJS.ProcessEnv = process.env): boolean {
   return reviewerSamplesOn(env);
 }
 
-const NO_ACCESS = { isOwner: false, canSecondPass: false, reviewQueues: "both" } as const;
-export function handleOfName(displayName: string): string {
-  const mapped = deskViewer(NO_ACCESS, displayName).reviewer;
-  return mapped || displayName.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "reviewer";
+// "Name (staff id)": staffName() shows the name, and slackIdFromLabel() groups and matches by the id.
+export const labelOf = (name: string, handle: string): string => (handle ? `${name.trim() || handle} (${handle})` : "");
+
+export type StaffPerson = { handle: string; name: string };
+export async function staffPeople(ids: readonly string[]): Promise<Map<string, StaffPerson>> {
+  const people = await listDeskPeople(ids);
+  return new Map([...people].map(([id, person]) => [id, { handle: staffIdFor(id, person.email), name: person.displayName }]));
 }
-export const labelOf = (handle: string): string => (handle ? `${handle} (${handle})` : "");
 
 const iso = (date: Date | null | undefined): string | null => (date ? date.toISOString() : null);
 
@@ -73,13 +76,17 @@ export function reviewStatusOf(shipStatus: string): string {
   return shipStatus;
 }
 
-export function projectRow(ship: DeskShip, handleOf: (id: string | null | undefined) => string): ProjectRow {
+export function projectRow(
+  ship: DeskShip,
+  handleOf: (id: string | null | undefined) => string,
+  nameOf: (id: string | null | undefined) => string = () => "",
+): ProjectRow {
+  const labelFor = (id: string | null | undefined): string => (id ? labelOf(nameOf(id), handleOf(id)) : "");
   const second = ship.status === "second-pass";
   const proposedBan = second && !!ship.proposedBanBy;
   const status = reviewStatusOf(ship.status);
   const claimTouch = ship.facts.claimHeartbeatAt ?? ship.facts.claimedAt;
   const view = assignmentView(ship, new Date());
-  const firstBy = handleOf(ship.firstPassBy);
   const reshipped = ship.reshippedAt ?? ship.submittedAt;
   return {
     id: ship.seq,
@@ -144,12 +151,12 @@ export function projectRow(ship: DeskShip, handleOf: (id: string | null | undefi
     journal_share_token: null,
     reviewing_by: ship.facts.claimedBy ? handleOf(ship.facts.claimedBy) : "",
     reviewing_at: iso(claimTouch),
-    first_pass_by: proposedBan ? handleOf(ship.proposedBanBy) : firstBy,
+    first_pass_by: labelFor(proposedBan ? ship.proposedBanBy : ship.firstPassBy),
     first_pass_at: iso(ship.firstPassAt),
     first_pass_note: ship.firstPassNote ?? "",
     first_pass_hours: ship.firstPassMinutes != null ? ship.firstPassMinutes / 60 : null,
     first_pass_verdict: proposedBan ? "banned" : ship.firstPassBy ? "approved" : null,
-    second_pass_by: ship.triageBy ? handleOf(ship.triageBy) : "",
+    second_pass_by: labelFor(ship.triageBy),
     second_pass_at: iso(ship.triageAt),
     second_pass_note: ship.triageNote ?? "",
     second_pass_hours: null,
@@ -183,7 +190,7 @@ export function projectRow(ship: DeskShip, handleOf: (id: string | null | undefi
     hours_deflated_at: null,
     hours_deflated_by: "",
     hold_at: iso(ship.heldAt),
-    hold_by: ship.heldBy ? labelOf(handleOf(ship.heldBy)) : "",
+    hold_by: labelFor(ship.heldBy),
     hold_reason: ship.holdReason ?? "",
     assigned_reviewer_slack_id: view.locked || ship.status === "needs-changes" ? handleOf(ship.assignedTo) : "",
     assigned_at: iso(ship.reshippedAt),
@@ -199,9 +206,9 @@ export function projectRow(ship: DeskShip, handleOf: (id: string | null | undefi
 export const loadReal = cache(async (): Promise<RealSnapshot> => {
   const ships = await listDeskShips();
   const ids = ships.flatMap((ship) => [ship.owner.id, ship.facts.claimedBy, ship.firstPassBy, ship.heldBy, ship.assignedTo, ship.proposedBanBy, ship.triageBy, ...ship.journals.map((entry) => entry.authorId)]);
-  const names = await listPersonNames(ids.filter((id): id is string => !!id));
-  const handles = new Map([...names].map(([id, name]) => [id, handleOfName(name)]));
-  const handleOf = (id: string | null | undefined): string => (id ? (handles.get(id) ?? "") : "");
+  const people = await staffPeople(ids.filter((id): id is string => !!id));
+  const handleOf = (id: string | null | undefined): string => (id ? (people.get(id)?.handle ?? id) : "");
+  const nameOf = (id: string | null | undefined): string => (id ? (people.get(id)?.name ?? "") : "");
   const users = new Map<string, UserRow & { hackatime_token: string | null }>();
   for (const ship of ships) {
     if (users.has(ship.owner.id)) continue;
@@ -218,7 +225,7 @@ export const loadReal = cache(async (): Promise<RealSnapshot> => {
   }
   const journals: JournalRow[] = ships.flatMap((ship) => ship.journals.map((entry) => journalRow(ship, entry)));
   const byId = new Map(ships.map((ship) => [ship.seq, ship]));
-  return { ships, projects: ships.map((ship) => projectRow(ship, handleOf)), journals, users, handleOf, shipFor: (id) => byId.get(id) ?? null };
+  return { ships, projects: ships.map((ship) => projectRow(ship, handleOf, nameOf)), journals, users, handleOf, shipFor: (id) => byId.get(id) ?? null };
 });
 
 // One journal entry as the desk shows it.
@@ -266,17 +273,18 @@ function correctionNote(row: ShipAudit): string {
 
 async function auditRowsFrom(rows: readonly ShipAudit[]): Promise<{ audits: ReviewAuditRow[]; notes: ProjectNoteRow[] }> {
   const projects = await listAuditProjects(rows.map((row) => row.projectId));
-  const names = await listPersonNames([...rows.map((row) => row.actorId), ...[...projects.values()].map((project) => project.ownerId)]);
+  const people = await staffPeople([...rows.map((row) => row.actorId), ...[...projects.values()].map((project) => project.ownerId)]);
   const audits: ReviewAuditRow[] = [];
   const notes: ProjectNoteRow[] = [];
   rows.forEach((row, index) => {
     const project = projects.get(row.projectId);
     if (!project) return;
-    const handle = handleOfName(names.get(row.actorId) ?? "");
+    const actor = people.get(row.actorId);
+    const label = labelOf(actor?.name ?? "", actor?.handle ?? row.actorId);
     const after = row.after;
     if (row.action === NOTE_ACTION) {
       const file = typeof after.image === "string" ? after.image.split("/").pop() : "";
-      notes.push({ id: 200_000 + index, project_id: project.seq, author: labelOf(handle), body: String(after.body ?? row.reason), image_url: file ? `/api/projects/${project.seq}/note-images/${file}` : null, created_at: row.createdAt.toISOString() });
+      notes.push({ id: 200_000 + index, project_id: project.seq, author: label, body: String(after.body ?? row.reason), image_url: file ? `/api/projects/${project.seq}/note-images/${file}` : null, created_at: row.createdAt.toISOString() });
       return;
     }
     const verdict = verdictOfRow(row);
@@ -288,7 +296,7 @@ async function auditRowsFrom(rows: readonly ShipAudit[]): Promise<{ audits: Revi
       user_id: project.ownerId,
       actor_id: row.actorId,
       on_desk: !OFF_DESK.has(project.status),
-      reviewer: labelOf(handle),
+      reviewer: label,
       verdict,
       note: verdict === "hours_corrected" ? correctionNote(row) : row.reason,
       audit_note: String(after.auditNote ?? ""),
@@ -301,7 +309,7 @@ async function auditRowsFrom(rows: readonly ShipAudit[]): Promise<{ audits: Revi
       total_seconds: Number(after.totalSeconds) || 0,
       field_answers: answersFromAudit(after.fieldAnswers),
       created_at: row.createdAt.toISOString(),
-      player_name: names.get(project.ownerId) ?? "",
+      player_name: people.get(project.ownerId)?.name ?? "",
       project_name: project.title,
     });
   });

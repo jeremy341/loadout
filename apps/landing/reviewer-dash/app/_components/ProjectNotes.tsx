@@ -3,6 +3,7 @@ import { addProjectNote } from "@/reviewer-dash/app/actions";
 import { ActionButton, Card, CardHeader, EmptyState, Field, Textarea, formatDateTime } from "@/reviewer-dash/app/_ui/ui";
 import type { ProjectNoteRow } from "@/reviewer-dash/lib/db";
 import NoteImageInput from "./NoteImageInput";
+import { staffName } from "@/reviewer-dash/lib/staffName";
 import { isRealReviewId as isRealId } from "@/reviewer-dash/lib/reviewerSamples";
 import { NOTE_IMAGE_MAX_BYTES, uploadsEnabled } from "@/lib/platform/uploads";
 import { isAllowedImageSrc, isSafeUrl } from "@/reviewer-dash/lib/safeUrl";
@@ -49,11 +50,11 @@ export function ProjectNotes({
             {thread.map((n) => (
               <li key={n.id} className="hc-chat-message">
                 <span className="hc-chat-avatar" style={authorStyle(n.author)} aria-hidden>
-                  {(n.author.trim()[0] ?? "?").toUpperCase()}
+                  {(staffName(n.author).trim()[0] ?? "?").toUpperCase()}
                 </span>
                 <div className="min-w-0">
                   <p className="hc-chat-meta">
-                    <span className="font-bold">{n.author}</span> <span>{formatDateTime(n.created_at)}</span>
+                    <span className="font-bold">{staffName(n.author)}</span> <span>{formatDateTime(n.created_at)}</span>
                   </p>
                   <div className="hc-chat-bubble">
                     <p className="whitespace-pre-wrap break-words">{n.body}</p>

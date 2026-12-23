@@ -30,6 +30,7 @@ import { ProjectNotes } from "@/reviewer-dash/app/_components/ProjectNotes";
 import { renderMarkdown } from "@/reviewer-dash/lib/markdown";
 import { isAllowedImageSrc, isSafeUrl } from "@/reviewer-dash/lib/safeUrl";
 import { slackHandle } from "@/reviewer-dash/lib/slack";
+import { staffName } from "@/reviewer-dash/lib/staffName";
 import {
   ActionButton,
   Badge,
@@ -484,7 +485,7 @@ export default async function ProjectPage({
                       >
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
                           <Badge tone={verdict.tone}>{verdict.label}</Badge>
-                          <span className="font-bold">{a.reviewer}</span>
+                          <span className="font-bold">{staffName(a.reviewer)}</span>
                           {a.claimed_hours != null && (
                             <Muted className="text-xs">
                               {a.claimed_hours}h claimed

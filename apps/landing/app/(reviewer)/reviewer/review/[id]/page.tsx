@@ -18,7 +18,7 @@ import {
   listProjectNotes,
   nextReviewId,
 } from "@/reviewer-dash/lib/db";
-import { mayShowVerdictForm, sendBackRefusal, unshipRefusal } from "@/reviewer-dash/lib/reviewGates";
+import { mayShowHold, mayShowVerdictForm, sendBackRefusal, unshipRefusal } from "@/reviewer-dash/lib/reviewGates";
 import { nextReviewArgs, nextReviewHref } from "@/reviewer-dash/lib/reviewNext";
 import { parseAuditNote } from "@/reviewer-dash/lib/auditNote";
 import { fetchCommits } from "@/reviewer-dash/lib/commits";
@@ -31,6 +31,7 @@ import { computeClaimedHours, hoursAndMinutes, round1 } from "@/reviewer-dash/li
 import { isAllowedImageSrc, isSafeUrl } from "@/reviewer-dash/lib/safeUrl";
 import { githubRepoOwnerProfile } from "@/reviewer-dash/lib/githubRepoOwner";
 import { ReviewForm } from "@/reviewer-dash/app/_components/ReviewForm";
+import { ReviewClosed } from "@/reviewer-dash/app/_components/ReviewClosed";
 import {
   beginReviewClaim,
   rerunShipEvidence,
@@ -704,45 +705,26 @@ export default async function ReviewDetail({
             )}
           </Card>
         </>
-      ) : p.banned_at ? (
-        <Callout tone="danger" icon="important">
-          <strong>This project was banned{p.ban_by ? ` by ${p.ban_by}` : ""} on {formatDateTime(p.banned_at)}.</strong>{" "}
-          It can't be reviewed anymore and can never be shipped again.
-          {p.ban_reason && <span className="mt-1 block whitespace-pre-wrap break-words">Reason: {p.ban_reason}</span>}
-        </Callout>
-      ) : isOwn ? (
-        <EmptyState title="Your own submission" icon="private">
-          Someone else has to review it.
-        </EmptyState>
-      ) : !access.isReviewer ? (
-        <EmptyState title="You are not reviewing" icon="private">
-          Your account is set to not review, so this page is read-only for you.
-        </EmptyState>
-      ) : isFinalStage ? (
-        <Callout tone="neutral" icon="clock">
-          Passed the first review. Waiting on a final reviewer to sign off before Ore is credited.
-        </Callout>
       ) : (
-        <Callout tone="neutral" icon="checkmark">
-          <span className="inline-flex flex-wrap items-center gap-2">
-            Already reviewed <StatusBadge status={p.status} />
-          </span>
-          <p className="mt-1">
-            See the{" "}
-            <TextLink href={`/projects/${p.id}`} className="font-bold">
-              project page
-            </TextLink>{" "}
-            to revert or take further action.
-          </p>
-        </Callout>
+        <ReviewClosed
+          projectId={p.id}
+          status={p.status}
+          banned={p.banned_at ? { by: p.ban_by ?? null, at: p.banned_at, reason: p.ban_reason ?? null } : null}
+          held={isHeld ? { by: p.hold_by ?? null } : null}
+          isOwn={isOwn}
+          isReviewer={access.isReviewer}
+          isFinalStage={isFinalStage}
+        />
       )}
       {flagshipCard}
     </div>
   );
 
+  const showHold = mayShowHold(access, { ...gateShip, isProjectOwner });
+  const noActions = !showHold && !canSendBack && !unshipNote && firstPassPay === null && !canExtend && !canReview;
   const actionsTab = (
     <div className="flex flex-col gap-4 pt-4">
-      {!isHeld && (
+      {showHold && (
         <Details summary="Put this review on hold">
           <form action={holdReview} className="flex flex-col gap-3">
             <input type="hidden" name="projectId" value={p.id} />
@@ -862,6 +844,7 @@ export default async function ReviewDetail({
           and the note go in one place.
         </p>
       )}
+      {noActions && <p className="hc-caption text-sm">No actions are open to you on this ship.</p>}
     </div>
   );
 

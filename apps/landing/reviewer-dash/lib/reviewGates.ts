@@ -158,3 +158,17 @@ const SEND_BACK_CHECKS: readonly Check<Who>[] = [
 export function sendBackRefusal(viewer: GateViewer, ship: GateShip): string | null {
   return firstRefusal({ viewer, ship }, SEND_BACK_CHECKS);
 }
+
+// ---- Holds ----
+
+const HOLDABLE = ["shipped", "second_review", "fraud_review", "fraud-review"];
+
+/**
+ * Whether the page offers a hold: a reviewer, on a ship that waits for review and has none. The ship's owner may hold their own
+ * ship, a collaborator may not (review-decisions.ts mayHold, for a real ship).
+ */
+export function mayShowHold(viewer: GateViewer, ship: GateShip & { isProjectOwner: boolean }): boolean {
+  if (!viewer.isReviewer || isHeldOrBanned(ship)) return false;
+  if (ship.isOwn && !ship.isProjectOwner) return false;
+  return HOLDABLE.includes(ship.status);
+}

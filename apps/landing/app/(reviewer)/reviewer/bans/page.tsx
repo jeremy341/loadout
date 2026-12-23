@@ -4,6 +4,7 @@ import { requirePage, can } from "@/reviewer-dash/lib/guard";
 import { BuilderName } from "@/reviewer-dash/app/_components/BuilderName";
 
 import { listBans, listBanLog, listBanProposals, banIsActive } from "@/reviewer-dash/lib/db";
+import { slackHandles } from "@/reviewer-dash/lib/slack";
 import { moderationSamplesOn } from "@/reviewer-dash/lib/sample/moderation";
 import DataNote from "@/reviewer-dash/app/_ui/DataNote";
 import { banLength } from "@/reviewer-dash/lib/sample/moderation-data";
@@ -53,6 +54,8 @@ export default async function BansPage({
     listBanProposals("pending"),
     moderationSamplesOn(sampleTables),
   ]);
+  // A move on a sample builder is saved under the staff member's id; show the name.
+  const names = await slackHandles([...proposals.map((p) => p.proposed_by), ...log.map((r) => r.actor)]);
 
   return (
     <div className="flex flex-col gap-6 [&>header]:mb-0">
@@ -135,7 +138,7 @@ export default async function BansPage({
                   <td className="max-w-md break-words">{p.reason}</td>
                   <td className="whitespace-nowrap">{banLength(p.days)}</td>
                   <td>
-                    {p.proposed_by}
+                    {names.get(p.proposed_by) ?? p.proposed_by}
                     {own && (
                       <div className="mt-1">
                         <Badge outline>You proposed this</Badge>
@@ -191,7 +194,7 @@ export default async function BansPage({
                 <td>
                   <Badge tone={LOG_TONE[r.action] ?? "neutral"}>{LOG_LABEL[r.action] ?? r.action}</Badge>
                 </td>
-                <td className="font-bold">{r.actor}</td>
+                <td className="font-bold">{names.get(r.actor) ?? r.actor}</td>
                 <td>
                   <BuilderName id={r.user_id} linked={owner}>
                     {r.player_name}

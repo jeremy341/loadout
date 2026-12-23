@@ -401,7 +401,7 @@ export default async function ProjectPage({
             {project.review_note && (
               <div className="hc-panel mt-4 text-sm">
                 <div className="hc-eyebrow">
-                  Reviewer note{project.review_note_by ? `, by ${project.review_note_by}` : ""}
+                  Reviewer note{project.review_note_by ? `, by ${staffName(project.review_note_by)}` : ""}
                 </div>
                 <div className="mt-1 break-words">{project.review_note}</div>
               </div>

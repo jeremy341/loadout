@@ -118,7 +118,8 @@ export default async function ReviewerLayout({ children }: { children: React.Rea
               </Link>
               <form method="post" action="/api/auth/signout">
                 <button type="submit" className="hc-btn hc-btn-ghost hc-btn-sm" title="Sign out" aria-label="Sign out">
-                  Sign out
+                  <Icon glyph="door-leave" size={20} className="rv-topbar-icon" />
+                  <span className="rv-topbar-word">Sign out</span>
                 </button>
               </form>
             </div>

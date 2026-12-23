@@ -15,7 +15,7 @@ function NavLink({ item, count, label, active }: { item: NavItem; count?: number
   return (
     <Link href={item.href} className="hc-nav-link" data-active={active ? true : undefined} aria-current={active ? "page" : undefined}>
       <Icon glyph={item.glyph} size={20} style={glyphStyle(item.glyph)} aria-hidden />
-      {item.label}
+      <span className="rv-nav-word">{item.label}</span>
       {shown && <span className="hc-nav-count" title={label} aria-hidden={label ? true : undefined}>{count}</span>}
       {shown && label && <span className="sr-only">{label}</span>}
       {shown && label && <span className="hc-nav-count-note" aria-hidden>{label}</span>}
@@ -53,7 +53,7 @@ function Menu({ items, counts, countLabels, activeHref }: { items: NavItem[]; co
     <details ref={ref} className="hc-nav-menu rv-bar-menu" data-active={active ? true : undefined}>
       <summary className="hc-nav-link">
         <Icon glyph="menu" size={20} aria-hidden />
-        Menu
+        <span className="rv-bar-menu-word">Menu</span>
         {total > 0 && (
           <span className="hc-nav-count" title={items.filter((item) => counts[item.href]).map((item) => countLabels[item.href]).filter(Boolean).join(". ") || undefined}>
             {total}

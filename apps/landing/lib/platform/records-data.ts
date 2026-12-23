@@ -289,11 +289,12 @@ export async function latestShipsSnapshot() {
 }
 
 // An age exception is for one builder, and optionally for one of their projects (the page's "ship"). The project must exist.
+// `project` is the ship number staff see on the desk ("#100003" or "100003"); a database id is read as well.
 export async function grantAgeException(
   handle: string,
   justification: string,
   grantedById: string,
-  projectId: string | null = null,
+  project: string | null = null,
 ): Promise<{ id: string }> {
   const key = normaliseHandle(handle);
   const text = justification.trim();
@@ -305,10 +306,13 @@ export async function grantAgeException(
     await tx.$queryRaw`SELECT "id" FROM "Person" WHERE "id" = ${person.id} FOR UPDATE`;
     const existing = await tx.ageException.findFirst({ where: { personId: person.id }, select: { id: true } });
     if (existing) throw new Error("This handle already has an exception.");
-    if (projectId) {
-      const project = await tx.project.findUnique({ where: { id: projectId }, select: { ownerId: true } });
-      if (!project) throw new Error("That project does not exist.");
-      if (project.ownerId !== person.id) throw new Error("That project belongs to someone else.");
+    let projectId: string | null = null;
+    if (project) {
+      const number = /^#?(\d{1,9})$/.exec(project);
+      const found = await tx.project.findUnique({ where: number ? { seq: Number(number[1]) } : { id: project }, select: { id: true, ownerId: true } });
+      if (!found) throw new Error("That project does not exist.");
+      if (found.ownerId !== person.id) throw new Error("That project belongs to someone else.");
+      projectId = found.id;
     }
     const row = await tx.ageException.create({ data: { personId: person.id, grantedById, reason: text, projectId } });
     await recordAudit(tx, {
@@ -331,7 +335,12 @@ export async function listAgeExceptions(): Promise<{ id: string; handle: string;
     select: { id: true, handle: true },
   });
   const handles = new Map(people.map((person) => [person.id, person.handle]));
+  const projects = await db().project.findMany({
+    where: { id: { in: rows.flatMap((row) => (row.projectId ? [row.projectId] : [])) } },
+    select: { id: true, seq: true },
+  });
+  const numbers = new Map(projects.map((project) => [project.id, `#${project.seq}`]));
   return rows.map((row) =>
-    ageExceptionFromRow({ id: row.id, reason: row.reason, projectId: row.projectId, person: { handle: handles.get(row.personId) ?? null } }),
+    ageExceptionFromRow({ id: row.id, reason: row.reason, projectId: row.projectId ? (numbers.get(row.projectId) ?? row.projectId) : null, person: { handle: handles.get(row.personId) ?? null } }),
   );
 }

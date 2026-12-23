@@ -2,8 +2,6 @@ import { requirePage } from "@/reviewer-dash/lib/guard";
 import { BuilderName } from "@/reviewer-dash/app/_components/BuilderName";
 
 import { listViolations } from "@/reviewer-dash/lib/db";
-import { moderationSamplesOn } from "@/reviewer-dash/lib/sample/moderation";
-import DataNote from "@/reviewer-dash/app/_ui/DataNote";
 import { BanForm, WarnForm } from "@/reviewer-dash/app/_components/Moderate";
 import { RULE_KINDS, ruleSlug } from "@/reviewer-dash/lib/sample/moderation-data";
 import {
@@ -33,7 +31,7 @@ export default async function ViolationsPage({
   const access = await requirePage("moderator");
   const owner = access.isOwner;
   const { rule, q, page, ok, error } = await searchParams;
-  const [all, samplePreview] = await Promise.all([listViolations(500), moderationSamplesOn(["violation"])]);
+  const all = await listViolations(500);
 
   // Violations are filed under a LOADOUT rule (Kindness, Own work, Safety, Privacy, Fair play, Other).
   const counts = new Map<string, number>(RULE_KINDS.map((name) => [ruleSlug(name), 0]));
@@ -72,7 +70,6 @@ export default async function ViolationsPage({
         count={all.length}
         description="Every recorded breach of a LOADOUT rule, newest first."
       />
-      {samplePreview && <DataNote kind="sample">These violation rows are preview records; changes are not saved to the database.</DataNote>}
       <Flash error={error} ok={ok} />
 
       <div>

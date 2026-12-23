@@ -32,7 +32,7 @@ export default async function ReviewAgeExceptionsPage({ searchParams }: { search
   const created = query.created === "1";
   return (
     <div className="flex flex-col gap-6">
-      <ReviewSettingsHeader active="age-exceptions" description="Builders kept in the program outside ages 13 to 18, and why. Every exception needs a reason." readOnlyNote={false} />
+      <ReviewSettingsHeader active="age-exceptions" description="Builders kept in the program outside ages 13 to 18, and why. Every exception needs a reason." />
       {(error || created) && (
         <div role={error ? "alert" : "status"}>
           <Flash error={error} ok={created ? "Age exception added." : null} />

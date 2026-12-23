@@ -5,11 +5,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import * as realDataScopeNote from "@/reviewer-dash/app/_ui/DataScopeNote";
 import * as realGuard from "@/reviewer-dash/lib/guard";
 import * as realDb from "@/reviewer-dash/lib/db";
-import * as realModeration from "@/reviewer-dash/lib/sample/moderation";
 import * as realSlack from "@/reviewer-dash/lib/slack";
 import { toProposalRow } from "@/lib/platform/moderation-data";
 
-const real = { note: { ...realDataScopeNote }, guard: { ...realGuard }, db: { ...realDb }, moderation: { ...realModeration }, slack: { ...realSlack } };
+const real = { note: { ...realDataScopeNote }, guard: { ...realGuard }, db: { ...realDb }, slack: { ...realSlack } };
 let me = "cm-owner-one";
 
 const proposal = toProposalRow(
@@ -28,13 +27,11 @@ mock.module("@/reviewer-dash/lib/guard", () => ({
 }));
 mock.module("@/reviewer-dash/lib/db", () => ({ ...realDb, listBanProposals: async () => rows }));
 mock.module("@/reviewer-dash/lib/slack", () => ({ ...realSlack, slackHandles: async (ids: string[]) => new Map(ids.map((id) => [id, id === "cm-owner-one" ? "Jane Doe" : id])) }));
-mock.module("@/reviewer-dash/lib/sample/moderation", () => ({ ...realModeration, moderationSamplesOn: async () => false }));
 
 afterAll(() => {
   mock.module("@/reviewer-dash/app/_ui/DataScopeNote", () => real.note);
   mock.module("@/reviewer-dash/lib/guard", () => real.guard);
   mock.module("@/reviewer-dash/lib/db", () => real.db);
-  mock.module("@/reviewer-dash/lib/sample/moderation", () => real.moderation);
   mock.module("@/reviewer-dash/lib/slack", () => real.slack);
   mock.restore();
 });

@@ -98,7 +98,6 @@ export default async function ReviewFieldsPage({ searchParams }: { searchParams:
       <ReviewSettingsHeader
         active="fields"
         description="Questions added to the review form for real ships. Required ones must be answered to approve; every answer is kept on the review with the label it had then."
-        readOnlyNote={false}
       />
       {(error || ok) && (
         <div role={error ? "alert" : "status"}>

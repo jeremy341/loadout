@@ -29,12 +29,6 @@ async function sampleFallbackFor(table: CountedTable, configured: boolean): Prom
   return usesSampleRows({ nodeEnv: process.env.NODE_ENV, databaseConfigured: configured, tableEmpty });
 }
 
-export async function moderationSamplesOn(tables: readonly CountedTable[]): Promise<boolean> {
-  if (process.env.NODE_ENV !== "development") return false;
-  const configured = databaseConfigured();
-  const results = await Promise.all(tables.map((table) => sampleFallbackFor(table, configured)));
-  return results.some(Boolean);
-}
 async function rowsOr<T>(table: live.CountedTable, real: () => Promise<T[]>, sample: () => T[]): Promise<T[]> {
   const configured = databaseConfigured();
   if (await sampleFallbackFor(table, configured)) return sample();

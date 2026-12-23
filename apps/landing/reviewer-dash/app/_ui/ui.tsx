@@ -178,12 +178,15 @@ export function PageHeader({
   description,
   actions,
   eyebrow,
+  dataNote = true,
 }: {
   title: ReactNode;
   count?: number;
   description?: ReactNode;
   actions?: ReactNode;
   eyebrow?: ReactNode;
+  /** False when the page draws its data note itself, under its own tab strip. */
+  dataNote?: boolean;
 }) {
   // A hub's tab strip follows the head on every hub page (HubTabs.tsx); it draws nothing elsewhere.
   return (
@@ -196,7 +199,7 @@ export function PageHeader({
             {count !== undefined && <CountBadge>{count}</CountBadge>}
           </h1>
           {description && <p className="hc-page-desc">{description}</p>}
-          <DataScopeNote />
+          {dataNote && <DataScopeNote />}
         </div>
         {actions && <div className="hc-page-actions">{actions}</div>}
       </header>

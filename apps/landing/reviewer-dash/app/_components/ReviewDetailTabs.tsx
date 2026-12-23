@@ -388,7 +388,7 @@ export function ReviewDetailTabs({
       <div {...panelProps("hackatime")}>
         {sampleHackatime && (
           <DataNote kind="sample" className="mx-4 mt-3">
-            Sample data. Hackatime is not connected; no account was queried.
+            Hackatime is not connected; no account was queried.
           </DataNote>
         )}
         {hackatimeReports.map(({ userId, name, report }) => (

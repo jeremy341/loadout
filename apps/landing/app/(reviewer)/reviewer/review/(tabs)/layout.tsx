@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { requirePage, landingFor } from "@/reviewer-dash/lib/guard";
 import { countPendingByKind, countPendingReviews, countSecondPassProjects, listProposedBanProjects } from "@/reviewer-dash/lib/db";
 import { ReviewTabs } from "@/reviewer-dash/app/_components/ReviewTabs";
+import DataScopeNote from "@/reviewer-dash/app/_ui/DataScopeNote";
 import { PageHeader } from "@/reviewer-dash/app/_ui/ui";
 
 export const dynamic = "force-dynamic";
@@ -59,10 +60,13 @@ export default async function ReviewLayout({ children }: { children: React.React
 
   return (
     <div>
-      <PageHeader title="Review" />
+      <PageHeader title="Review" dataNote={false} />
       <Suspense fallback={<ReviewTabs {...tabProps} />}>
         <ReviewTabsWithCounts {...tabProps} access={access} wants={wants} />
       </Suspense>
+      <div className="mb-4 empty:hidden">
+        <DataScopeNote />
+      </div>
       {children}
     </div>
   );

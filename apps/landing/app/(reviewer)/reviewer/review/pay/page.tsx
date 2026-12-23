@@ -43,8 +43,8 @@ export default async function ReviewPayPage({ searchParams }: { searchParams: Pr
   return (
     <div className="flex flex-col gap-6">
       <ReviewSettingsHeader active="pay" description="What reviewers are paid and the perks they earn at review milestones." />
-      <DataNote kind="sample">Pay, milestones, and reviewer progress are preview data. The controls remain unavailable.</DataNote>
       <PayPerReview />
+      <DataNote kind="sample">Milestones and reviewer progress below are preview data.</DataNote>
       <Card padding="flush">
         <CardHeader title="Milestone perks" icon="rep" />
         <p className="hc-caption px-4 py-3 text-sm">{PERKS_PROVISIONAL} A milestone is a number of reviews. Reviews are every counted verdict.</p>

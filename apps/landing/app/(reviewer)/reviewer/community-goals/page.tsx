@@ -46,11 +46,13 @@ export default async function CommunityGoalsPage({
       <PageHeader
         title="Community Goals"
         count={goals.length}
+        description={
+          <>
+            These goals appear under Shared goals, so keep personal information out. A key uses lower-case letters, numbers and dashes. The{" "}
+            <code>era-threshold</code> goal is not listed there because the Era summary already shows it.
+          </>
+        }
       />
-      <p className="text-sm">
-        These values appear under Shared goals. Keep personal information out. Keys use lower-case letters, numbers, and dashes;
-        <code> era-threshold</code> stays hidden there because the Era summary already shows it.
-      </p>
       <Flash error={error} ok={saved ? "Saved." : null} />
 
       <Card>

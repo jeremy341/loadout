@@ -76,12 +76,6 @@ const embed = (personId: string, names: Names) => ({
   slack_id: null,
 });
 
-// The handle the reviewer pages use for a person (the same shape as handleFor's fallback in reviewer-dash/lib/session.ts). The bans page
-// compares a proposal's proposer with the signed-in handle, so proposed_by is written in this shape.
-export function handleLike(displayName: string): string {
-  return displayName.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "reviewer";
-}
-
 // Whether a person's sign-in email is one of the owner emails (LOADOUT_OWNER_EMAILS). Compared without case.
 export function isOwnerEmail(email: string, ownerEmails: readonly string[]): boolean {
   const wanted = email.trim().toLowerCase();
@@ -208,7 +202,8 @@ export function toProposalRow(
     reason: row.reason,
     // The stored length; a row from before the column existed reads its length from the propose log. Unknown reads as permanent.
     days: row.days ?? meta?.days ?? 0,
-    proposed_by: handleLike(nameOf(names, row.proposedById)),
+    proposed_by: nameOf(names, row.proposedById) || "Unknown",
+    proposed_by_id: row.proposedById,
     status: proposalPageStatus(row.status),
     decided_by: row.decidedById ? nameOf(names, row.decidedById) : null,
     decided_at: iso(row.decidedAt),
@@ -228,7 +223,8 @@ export function toFlaggedProposalRow(
     user_id: project.ownerId,
     reason: project.proposedBanReason ?? "",
     days: 0,
-    proposed_by: handleLike(nameOf(names, project.proposedBanBy)),
+    proposed_by: nameOf(names, project.proposedBanBy) || "Unknown",
+    proposed_by_id: project.proposedBanBy ?? undefined,
     status: "pending",
     decided_by: null,
     decided_at: null,

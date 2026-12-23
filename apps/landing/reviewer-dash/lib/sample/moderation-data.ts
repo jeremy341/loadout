@@ -56,7 +56,9 @@ export interface BanProposalRow {
   reason: string;
   // Ban length in days; 0 is permanent.
   days: number;
+  // Shown to people. A sample row holds the proposer's sample handle; a database row holds their name and their Person id.
   proposed_by: string;
+  proposed_by_id?: string;
   status: "pending" | "confirmed" | "rejected";
   decided_by: string | null;
   decided_at: string | null;

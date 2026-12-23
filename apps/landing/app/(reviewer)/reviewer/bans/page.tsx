@@ -123,7 +123,8 @@ export default async function BansPage({
           <Table headers={["Builder", "Reason", "Length", "Proposed", <ActionsHeader key="a" />]}>
             {proposals.map((p) => {
               const name = p.users?.display_name || p.user_id;
-              const own = !canDecide({ proposedBy: p.proposed_by }, me);
+              // A database row names its proposer by Person id; a sample row by sample handle.
+              const own = p.proposed_by_id ? p.proposed_by_id === access.session.personId : !canDecide({ proposedBy: p.proposed_by }, me);
               return (
                 <tr key={p.id}>
                   <td>

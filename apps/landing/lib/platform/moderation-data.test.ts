@@ -3,7 +3,6 @@ import { numericIdFor } from "./moderation-rules";
 import {
   decodeDetail,
   encodeDetail,
-  handleLike,
   isOwnerEmail,
   lengthText,
   recordsCurrentFlag,
@@ -143,7 +142,8 @@ describe("ban proposal rows", () => {
     expect(row.status).toBe("pending");
     expect(row.days).toBe(7);
     expect(row.id).toBe(numericIdFor("proposal", "cprop1"));
-    expect(row.proposed_by).toBe("tamsin");
+    expect(row.proposed_by).toBe("Tamsin");
+    expect(row.proposed_by_id).toBe("p-reporter");
     expect(row.decided_by).toBeNull();
   });
 
@@ -168,17 +168,12 @@ describe("ban proposal rows", () => {
     expect(row.status).toBe("pending");
     expect(row.days).toBe(0);
     expect(row.created_at).toBe(later.toISOString());
-    expect(row.proposed_by).toBe("tamsin");
+    expect(row.proposed_by).toBe("Tamsin");
+    expect(row.proposed_by_id).toBe("p-reporter");
   });
 });
 
-describe("handles and owner emails", () => {
-  test("a display name becomes the handle the reviewer pages use", () => {
-    expect(handleLike("Jeremy Smith")).toBe("jeremy_smith");
-    expect(handleLike("  Lintel!  ")).toBe("lintel");
-    expect(handleLike("")).toBe("reviewer");
-  });
-
+describe("owner emails", () => {
   test("an owner email matches without case or spaces, and a builder's does not", () => {
     expect(isOwnerEmail(" Owner@Loadout.Test ", ["owner@loadout.test"])).toBe(true);
     expect(isOwnerEmail("builder@loadout.test", ["owner@loadout.test"])).toBe(false);

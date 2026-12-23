@@ -23,7 +23,7 @@ export default function CommandPalette({ nav, confetti, sound }: { nav: NavModel
   const dialog = useRef<HTMLDialogElement>(null);
   const [q, setQ] = useState("");
   const [cursor, setCursor] = useState(0);
-  const { builders, projects, remote } = usePaletteSearch(q, () => setCursor(0));
+  const { builders, projects, remote, searching } = usePaletteSearch(q, () => setCursor(0));
 
   function open() {
     dialog.current?.showModal();
@@ -105,7 +105,7 @@ export default function CommandPalette({ nav, confetti, sound }: { nav: NavModel
         <p className="rv-search-note" aria-live="polite">
           {remote ? "" : "Pages only. Builder and project search is not connected."}
         </p>
-        <PaletteResults hits={hits} cursor={cursor} onCursor={setCursor} onOpen={go} />
+        <PaletteResults hits={hits} searching={searching} cursor={cursor} onCursor={setCursor} onOpen={go} />
         <PaletteFooter onShortcuts={openShortcuts} />
       </dialog>
       <Shortcuts nav={nav} />

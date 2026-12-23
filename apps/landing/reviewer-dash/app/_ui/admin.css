@@ -2037,7 +2037,8 @@ html:has(.admin-shell)::-webkit-scrollbar-corner,
 }
 
 /* The palette's own field has no box ring; focus shows as a 2px accent bar under the row (3:1 against the panel, see the focus rule). */
-.admin-shell .hc-search-input input:focus-visible {
+/* The attribute selector outweighs the shared focus-ring rule, which otherwise drew a box inside the box. */
+.admin-shell .hc-search-input input[aria-label]:focus-visible {
   outline: none;
 }
 .hc-search-input:focus-within {
@@ -2116,12 +2117,20 @@ html:has(.admin-shell)::-webkit-scrollbar-corner,
 
 .hc-search-footer {
   display: flex;
+  align-items: center;
   gap: var(--s-4);
   padding: var(--s-2) var(--s-4);
   border-top: var(--hair) solid var(--border);
   background: var(--sunken);
   color: var(--muted);
   font-size: calc(12px * var(--reviewer-reading-scale, 1));
+}
+
+/* Key hints mean nothing on a touch screen. */
+@media (pointer: coarse) {
+  .hc-search-footer > span {
+    display: none;
+  }
 }
 
 /* ---- Settings (app/settings): accents, density, swatches, switches ---- */

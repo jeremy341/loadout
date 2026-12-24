@@ -103,7 +103,7 @@ describe("the matrix covers every route, and only real ones", () => {
   });
 
   test("the fulfilment desk is for fulfillers and owners, and only owners manage the roster", () => {
-    const desk = ["/fulfillment", "/fulfillment/[ref]", "/fulfillment/label/[ref]"].map((path) => ROUTES.find((route) => route.path === path));
+    const desk = ["/fulfillment", "/fulfillment/[ref]", "/fulfillment/label/[ref]", "/fulfillment/airbridge-preview"].map((path) => ROUTES.find((route) => route.path === path));
     const roster = ROUTES.find((route) => route.path === "/fulfillers");
     expect(desk.every(Boolean) && Boolean(roster)).toBe(true);
     const reviewer = resolveAccess({ id: "reviewer", email: "reviewer@example.test" }, { ownerEmails: [], roles: ["reviewer"], secondPassEmails: [] });
@@ -122,7 +122,7 @@ describe("the matrix covers every route, and only real ones", () => {
   });
 
   test("the retired desk addresses are not routes any more", () => {
-    for (const path of ["/custom-orders", "/custom-orders/[id]", "/fulfillment/airbridge-preview", "/fulfillment/label/[id]"]) {
+    for (const path of ["/custom-orders", "/custom-orders/[id]", "/fulfillment/label/[id]"]) {
       expect(ROUTES.some((route) => route.path === path)).toBe(false);
     }
   });
@@ -231,7 +231,7 @@ describe("what each level may open (from the matrix)", () => {
 
   test("a helper opens Tickets and a fulfiller opens the order pages, nothing else", () => {
     expect(opens(by("helper")).sort()).toEqual(["/mcp", "/settings", "/tickets"].sort());
-    expect(opens(by("fulfiller")).sort()).toEqual(["/fulfillment", "/fulfillment/[ref]", "/fulfillment/label/[ref]", "/mcp", "/settings"].sort());
+    expect(opens(by("fulfiller")).sort()).toEqual(["/fulfillment", "/fulfillment/[ref]", "/fulfillment/label/[ref]", "/fulfillment/airbridge-preview", "/mcp", "/settings"].sort());
   });
 
   test("a moderator opens the Moderation pages, the settings and MCP access, nothing else", () => {

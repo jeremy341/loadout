@@ -116,6 +116,7 @@ export default async function FulfilmentListPage({ searchParams }: { searchParam
               <Icon glyph="important" size={16} />
               Over budget
             </Link>
+            <Link href="/fulfillment/airbridge-preview" className="hc-link">Airbridge preview</Link>
           </>
         }
       />

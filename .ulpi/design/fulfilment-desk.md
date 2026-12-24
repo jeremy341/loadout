@@ -12,7 +12,7 @@ Binds to: [the design system](../../docs/design/system/design-system.md) via [`D
 - Four active stages, then an end: **Placed → Sourcing → Ordered → Shipped**, then **Delivered** or **Cancelled**.
 - One list with filters and search, and one order page. Custom Orders sit in the same list behind a type filter.
 - Kept: claiming and **My queue**, the **over-budget check**, a **printable A6 label**, and the **fulfiller roster** as data.
-- Dropped: the pipeline bar, the funding disclosure, the leaderboard and stats, the Airbridge preview, tickets inside the desk, the separate Custom Orders desk, and the sample (fixture) orders.
+- Dropped: the pipeline bar, the funding disclosure, the leaderboard and stats, tickets inside the desk, the separate Custom Orders desk, and the sample (fixture) orders.
 - Addresses come from Hack Club Auth (HCA), not from a checkout form. The address scope is off unless `LOADOUT_HCA_ADDRESS=on` **and** HQ has ticked the scope on the HCA app page. Without it the fulfiller sees a clear "ask the buyer in Slack" state.
 
 ## Design read
@@ -98,6 +98,10 @@ Layout: header (back link "All orders", h1 "LO-1234", stage badge, type), then t
 
 **Custom Order page** (same route, `co-` ref): header and Steps replaced by the request card (item, supplier link, specifications, technical use, project link, country, submitted), the current quote, quote history and status history, and in the side panel the existing decision forms (issue quote, ask for changes, decline) for people who may decide (owner or reviewer, as before). An accepted Custom Order says: "Accepted. Custom Orders are not fulfilled through this desk yet; arrange it with the owner." (open question for the owner).
 
+### `/fulfillment/airbridge-preview` (fulfillers and owners)
+
+Owner request, 24 Dec 2026, replacing the earlier decision to drop it. Linked from the list header. Read-only diagnostics of what `AirbridgePreviewCheck` holds: a "Not connected" notice, the stored, never verified and last attempt figures, then up to 100 records, never verified first. No live client, write, action or network call, and no sample data. With nothing stored it says so. See [operations-airbridge.md](operations-airbridge.md).
+
 ### `/fulfillers`, the roster (owners)
 
 One table: Fulfiller (display name, handle), In queue (open claims), Shipped (orders they moved to shipped), Last active (latest claim or shipment), Alerts (on/off, read only; fulfillers change it in Slack), and actions: "Orders" (links to the list filtered by that fulfiller, stage All) and Remove. Above it, an Add form: one field, "Handle or Slack ID", and the button "Add fulfiller".
@@ -147,7 +151,7 @@ The roster is data, not code: a fulfiller is a person with the `fulfiller` role 
 4. The label page prints at A6 with the address, only for a claimer or owner with an address available; anyone else gets a 404, and both outcomes are audited.
 5. The roster adds and removes fulfillers as data, shows in-queue and shipped counts, and links to each fulfiller's orders.
 6. Address panel shows the right state in all five cases; no address appears for anyone else or after Delivered/Cancelled.
-7. No pipeline bar, stats, leaderboard, funding disclosure, Airbridge preview, tickets or fixture data on the desk.
+7. No pipeline bar, stats, leaderboard, funding disclosure, tickets or fixture data on the desk.
 8. axe finds no serious or critical issue on the list, an order page and the roster at 375 and 1440 px; no sideways scroll at 375 px.
 
 ## Pre-flight

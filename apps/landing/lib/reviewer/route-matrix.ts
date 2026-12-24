@@ -128,6 +128,7 @@ export const ROUTES: readonly RouteEntry[] = [
   // every gate.
   page("/tickets", "tickets/page.tsx", "helper"),
   page("/fulfillment", "fulfillment/page.tsx", "fulfiller", "fulfiller", { inPage: "the fulfiller filter is the owner's (parseDeskFilters)" }),
+  page("/fulfillment/airbridge-preview", "fulfillment/airbridge-preview/page.tsx", "fulfiller"),
   page("/fulfillment/label/[ref]", "fulfillment/label/[ref]/page.tsx", "fulfiller", "fulfiller", { sample: "/fulfillment/label/lo-1101", inPage: "404 unless the viewer may see the order's address: the fulfiller who claimed it, or an owner" }),
   page("/fulfillment/[ref]", "fulfillment/[ref]/page.tsx", "fulfiller", "fulfiller", { sample: "/fulfillment/lo-1101", inPage: "the address and label link only for the fulfiller who claimed the order, or an owner; Custom Order decisions for owners only" }),
 

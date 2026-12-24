@@ -2,10 +2,8 @@ import "@/reviewer-dash/app/_ui/stacked-table.css";
 import { QueuePagination } from "../QueuePagination";
 import { paginate, type Query } from "../queue-view";
 import { requirePage, requireGuidelinesAck } from "@/reviewer-dash/lib/guard";
-import { reviewerSamplesOn } from "@/reviewer-dash/lib/sample/availability";
 import { integrityRows } from "@/reviewer-dash/lib/integrity";
 import NotAvailableYet from "@/reviewer-dash/app/_ui/NotAvailableYet";
-import DataNote from "@/reviewer-dash/app/_ui/DataNote";
 import { Badge, Card, CardHeader, EmptyState, Mono, Muted, StatusBadge, Table, TextLink } from "@/reviewer-dash/app/_ui/ui";
 
 export const metadata = { title: "Integrity reviews" };
@@ -36,7 +34,6 @@ export default async function IntegrityReviewsPage({ searchParams }: { searchPar
   const { rows, total, start } = pagination;
   return (
     <div className="flex flex-col gap-6">
-      {reviewerSamplesOn() && <DataNote kind="sample">Rows for sample projects are sample flags. They do not issue verdicts.</DataNote>}
       <p className="hc-caption max-w-2xl text-sm">
         Ships in review with something to look at: copied or thin journals, very long days, hours with no tracked time, and possible
         double dipping. Your own ships are left out. A flag never gives a verdict.

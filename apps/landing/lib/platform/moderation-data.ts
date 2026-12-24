@@ -76,12 +76,6 @@ const embed = (personId: string, names: Names) => ({
   slack_id: null,
 });
 
-// The handle the reviewer pages use for a person (the same shape as handleFor's fallback in reviewer-dash/lib/session.ts). The bans page
-// compares a proposal's proposer with the signed-in handle, so proposed_by is written in this shape.
-export function handleLike(displayName: string): string {
-  return displayName.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "reviewer";
-}
-
 // Whether a person's sign-in email is one of the owner emails (LOADOUT_OWNER_EMAILS). Compared without case.
 export function isOwnerEmail(email: string, ownerEmails: readonly string[]): boolean {
   const wanted = email.trim().toLowerCase();
@@ -208,7 +202,8 @@ export function toProposalRow(
     reason: row.reason,
     // The stored length; a row from before the column existed reads its length from the propose log. Unknown reads as permanent.
     days: row.days ?? meta?.days ?? 0,
-    proposed_by: handleLike(nameOf(names, row.proposedById)),
+    proposed_by: nameOf(names, row.proposedById) || "Unknown",
+    proposed_by_id: row.proposedById,
     status: proposalPageStatus(row.status),
     decided_by: row.decidedById ? nameOf(names, row.decidedById) : null,
     decided_at: iso(row.decidedAt),
@@ -228,7 +223,8 @@ export function toFlaggedProposalRow(
     user_id: project.ownerId,
     reason: project.proposedBanReason ?? "",
     days: 0,
-    proposed_by: handleLike(nameOf(names, project.proposedBanBy)),
+    proposed_by: nameOf(names, project.proposedBanBy) || "Unknown",
+    proposed_by_id: project.proposedBanBy ?? undefined,
     status: "pending",
     decided_by: null,
     decided_at: null,
@@ -238,12 +234,13 @@ export function toFlaggedProposalRow(
   };
 }
 
-export function toViolationRow(row: { id: string; personId: string; kind: string; note: string; createdAt: Date }, names: Names): SampleViolation {
+export function toViolationRow(row: { id: string; personId: string; createdById: string; kind: string; note: string; createdAt: Date }, names: Names): SampleViolation {
   return {
     id: numericIdFor("violation", row.id),
     user_id: row.personId,
     kind: row.kind,
     content: row.note,
+    issued_by: nameOf(names, row.createdById),
     created_at: row.createdAt.toISOString(),
     users: embed(row.personId, names),
   };
@@ -381,7 +378,7 @@ export async function getBanProposalRow(id: number): Promise<BanProposalRow | nu
 
 export async function listViolationRows(limit = 100): Promise<SampleViolation[]> {
   const rows = await db().violation.findMany({ orderBy: { createdAt: "desc" }, take: limit });
-  const names = await namesFor(rows.map((row) => row.personId));
+  const names = await namesFor(rows.flatMap((row) => [row.personId, row.createdById]));
   return rows.map((row) => toViolationRow(row, names));
 }
 
@@ -400,7 +397,7 @@ export async function listBanLogRowsFor(personId: string, limit = 200): Promise<
 
 export async function listViolationRowsFor(personId: string, limit = 200): Promise<SampleViolation[]> {
   const rows = await db().violation.findMany({ where: { personId }, orderBy: { createdAt: "desc" }, take: limit });
-  const names = await namesFor([personId]);
+  const names = await namesFor([personId, ...rows.map((row) => row.createdById)]);
   return rows.map((row) => toViolationRow(row, names));
 }
 

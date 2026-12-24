@@ -7,11 +7,13 @@ const DEBOUNCE_MS = 200;
 
 /**
  * Builder and project matches for the palette's text, debounced and cancelled as the text changes. `remote` turns false once
- * /api/search has failed in a way that means it is not there; the palette then keeps working on page names.
+ * /api/search has failed in a way that means it is not there; the palette then keeps working on page names. `searching` is true
+ * from the moment the text changes until the answer for it is back, so the palette never says "No results" too early.
  */
-export function usePaletteSearch(q: string, onNewTerm: () => void): RemoteHits & { remote: boolean } {
+export function usePaletteSearch(q: string, onNewTerm: () => void): RemoteHits & { remote: boolean; searching: boolean } {
   const [hits, setHits] = useState<RemoteHits>(NO_REMOTE_HITS);
   const [remote, setRemote] = useState(true);
+  const [answered, setAnswered] = useState("");
 
   useEffect(() => {
     const term = q.trim();
@@ -22,6 +24,7 @@ export function usePaletteSearch(q: string, onNewTerm: () => void): RemoteHits &
     }
     const ctrl = new AbortController();
     const apply = (result: RemoteResult | null) => {
+      if (!ctrl.signal.aborted) setAnswered(term);
       if (result?.kind === "hits") setHits(result.hits);
       else if (result?.kind === "absent") setRemote(false);
     };
@@ -34,5 +37,6 @@ export function usePaletteSearch(q: string, onNewTerm: () => void): RemoteHits &
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q, remote]);
 
-  return { ...hits, remote };
+  const term = q.trim();
+  return { ...hits, remote, searching: remote && term.length >= MIN_TERM_LENGTH && answered !== term };
 }

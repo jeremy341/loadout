@@ -127,7 +127,7 @@ export default async function ShopPage({
                 size={20}
                 className="hc-muted pointer-events-none absolute top-1/2 left-2 -translate-y-1/2"
               />
-              <Input name="q" type="search" defaultValue={q ?? ""} placeholder="Search items..." className="hc-input-search" />
+              <Input aria-label="Search items" name="q" type="search" defaultValue={q ?? ""} placeholder="Search items..." className="hc-input-search" />
             </div>
             {q && (
               <ButtonLink href={tab === "all" ? "/shop" : `/shop?track=${tab}`} variant="ghost" size="sm">

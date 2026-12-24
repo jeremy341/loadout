@@ -22,7 +22,7 @@ export default async function ReviewedPage({ searchParams }: { searchParams: Pro
     <div>
       <Card padding="flush">
         <CardHeader title="Reviewed" icon="history" count={total} />
-        <ReviewTable makerLinks={access.isOwner} rows={rows} handles={handles} emptyLabel="No projects reviewed yet." />
+        <ReviewTable reviewed makerLinks={access.isOwner} rows={rows} handles={handles} emptyLabel="No projects reviewed yet." />
       </Card>
       <QueuePagination pagination={pagination} path="/review/reviewed" />
     </div>

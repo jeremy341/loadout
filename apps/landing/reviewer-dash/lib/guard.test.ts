@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, describe, expect, mock, test } from "bun:test";
 import * as realReact from "react";
+import * as realPlatformDb from "@/lib/platform/db";
 import * as realSession from "@/lib/platform/session";
 import * as realAudit from "./audit";
 import { peopleStore } from "./sample/people-data";
@@ -32,10 +33,21 @@ mock.module("react", () => ({
 }));
 mock.module("./audit", () => ({ ...realAudit, audit }));
 mock.module("next/navigation", () => ({ notFound, redirect }));
+let database = false;
+const findOwners = async () => [{ id: "cm-jane", email: "jane@example.org", displayName: "Jane Doe", handle: null, slackId: null }];
+mock.module("@/lib/platform/db", () => ({ ...realPlatformDb, databaseConfigured: () => database, db: () => ({ person: { findMany: findOwners } }) }));
+// The guidelines gate's two reads. A Server Component render may not write cookies, so the jar's writes throw as Next's do.
+let skipCookie: string | undefined;
+const readOnly = (): never => {
+  throw new Error("Cookies can only be modified in a Server Action or Route Handler.");
+};
+mock.module("next/headers", () => ({ cookies: async () => ({ get: () => (skipCookie ? { value: skipCookie } : undefined), set: readOnly, delete: readOnly }) }));
+mock.module("./db", () => ({ getGuidelinesAck: async () => null }));
 
 afterAll(() => mock.restore());
 
-const { guardedAction, guardedRoute, ownerSlackIds, requirePage, secondPassSlackIds } = await import("./guard");
+const { guardedAction, guardedRoute, ownerSlackIds, requireGuidelinesAck, requirePage, secondPassSlackIds } = await import("./guard");
+const { guidelinesSkipValue } = await import("./guidelines");
 
 const person = (email: string, roles: string[] = []) => ({ id: "p1", email, displayName: "Test Person", roles, access: null });
 
@@ -162,9 +174,26 @@ describe("production staff revocation", () => {
   });
 });
 
-test("the owner bootstrap list comes only from configured owner emails", () => {
+test("the owner bootstrap list comes only from configured owner emails", async () => {
   owners = ["owner@example.test"];
-  expect(ownerSlackIds()).toEqual(["owner"]);
+  expect(await ownerSlackIds()).toEqual(["owner"]);
+});
+
+// Outside sample staff the team rows are keyed by the person, so an owner keyed by their email would be listed twice.
+test("a real owner is keyed as their team row is, and one who never signed in by their email", async () => {
+  const env = process.env as Record<string, string | undefined>;
+  const saved = { node: env.NODE_ENV, sample: env.LOADOUT_SAMPLE_STAFF };
+  env.NODE_ENV = "production";
+  delete env.LOADOUT_SAMPLE_STAFF;
+  database = true;
+  owners = ["jane@example.org", "new.owner@example.org"];
+  try {
+    expect(await ownerSlackIds()).toEqual(["cm-jane", "new_owner"]);
+  } finally {
+    database = false;
+    env.NODE_ENV = saved.node;
+    if (saved.sample !== undefined) env.LOADOUT_SAMPLE_STAFF = saved.sample;
+  }
 });
 
 // LOADOUT_SECOND_PASS_EMAILS made someone a final reviewer on the server (lib/platform/session.ts) but not on the dashboard, which
@@ -213,5 +242,21 @@ describe("the new roles at the guards", () => {
     expect(await guardedAction("fulfilment.take_over", "fulfilment_lead", async () => "ok")()).toBe("ok");
     viewer = person("f@test.local", ["fulfiller"]);
     await expect(guardedAction("fulfilment.take_over", "fulfilment_lead", async () => "x")()).rejects.toThrow("You need the fulfilment lead role for that.");
+  });
+});
+
+describe("Skip for now", () => {
+  const access = { session: { slackId: "p1", personId: "p1", name: "Test Person" } } as never;
+
+  test("lets every gated page render while the pass lasts, without writing a cookie", async () => {
+    skipCookie = guidelinesSkipValue();
+    await requireGuidelinesAck(access);
+    await requireGuidelinesAck(access);
+    expect(redirect).not.toHaveBeenCalled();
+  });
+
+  test("without a pass the reviewer goes to the guidelines", async () => {
+    skipCookie = undefined;
+    await expect(requireGuidelinesAck(access)).rejects.toThrow("REDIRECT");
   });
 });

@@ -71,3 +71,33 @@ describe("database Community Goals actions", () => {
     }
   });
 });
+
+describe("the form close time", () => {
+  beforeEach(() => { denyOwnerWrites = false; });
+
+  test("is read as UTC whatever zone the server is in, and the editor shows it back unchanged", async () => {
+    const env = process.env as Record<string, string | undefined>;
+    const before = { url: env.DATABASE_URL, node: env.NODE_ENV, zone: env.TZ };
+    delete env.DATABASE_URL;
+    env.NODE_ENV = "development";
+    env.TZ = "Europe/Berlin";
+    try {
+      const data = new FormData();
+      data.set("formKey", "utc-check");
+      data.set("closeAt", "2027-03-01T12:00");
+      data.set("questionsJson", "[]");
+      expect((await actions.saveFormConfigState({ status: "idle" }, data)).status).toBe("saved");
+      const { content } = await import("../lib/sample/content-data");
+      const stored = content.configs.find((row) => row.form_key === "utc-check")!;
+      expect(stored.close_at).toBe("2027-03-01T12:00:00.000Z");
+      const { toUtcInputValue } = await import("../../app/(reviewer)/reviewer/forms/FormEditor");
+      expect(toUtcInputValue(stored.close_at)).toBe("2027-03-01T12:00");
+      content.configs.splice(content.configs.indexOf(stored), 1);
+    } finally {
+      for (const [key, value] of [["DATABASE_URL", before.url], ["NODE_ENV", before.node], ["TZ", before.zone]] as const) {
+        if (value === undefined) delete env[key];
+        else env[key] = value;
+      }
+    }
+  });
+});

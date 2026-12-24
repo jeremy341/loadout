@@ -6,7 +6,7 @@ import { ProjectRecordSummary } from "@/reviewer-dash/app/_components/ProjectRec
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { requirePage, can } from "@/reviewer-dash/lib/guard";
-import { db, getProject, listCollaboratorsForProject, listProjectNotes } from "@/reviewer-dash/lib/db";
+import { getProject, listCollaboratorsForProject, listProjectNotes } from "@/reviewer-dash/lib/db";
 import { builderNameFor, canReadReviewEvidence, viewerIsOnProject } from "@/reviewer-dash/lib/reviewAccess";
 import { fetchCommits, type CommitResult } from "@/reviewer-dash/lib/commits";
 import { fetchHackatimeReportsForProject, fetchLapsesForProject, type HackatimeContributor } from "@/reviewer-dash/lib/hackatime";
@@ -23,12 +23,14 @@ import {
   deflateProjectHours,
 } from "@/reviewer-dash/app/actions";
 import { ORE_PER_HOUR } from "@/lib/platform/review";
+import type { Track } from "@/lib/platform/progress";
 import { TrackBadge, trackOfProject, BeaconBadge, ShipBadges } from "@/reviewer-dash/app/_components/ProjectBadges";
 import { CommitList } from "@/reviewer-dash/app/_components/CommitList";
 import { ProjectNotes } from "@/reviewer-dash/app/_components/ProjectNotes";
 import { renderMarkdown } from "@/reviewer-dash/lib/markdown";
 import { isAllowedImageSrc, isSafeUrl } from "@/reviewer-dash/lib/safeUrl";
 import { slackHandle } from "@/reviewer-dash/lib/slack";
+import { staffName } from "@/reviewer-dash/lib/staffName";
 import {
   ActionButton,
   Badge,
@@ -51,18 +53,6 @@ import {
 
 export const dynamic = "force-dynamic";
 
-interface ReviewAuditRow {
-  id: number;
-  reviewer: string;
-  verdict: string;
-  note: string | null;
-  audit_note: string | null;
-  claimed_hours: number | null;
-  approved_hours: number | null;
-  total_seconds: number | null;
-  created_at: string;
-}
-
 const AUDIT_VERDICT: Record<string, { label: string; tone: Tone }> = {
   first_pass_approved: { label: "First pass approved", tone: "neutral" },
   first_pass_banned: { label: "First pass proposed ban", tone: "danger" },
@@ -70,6 +60,7 @@ const AUDIT_VERDICT: Record<string, { label: string; tone: Tone }> = {
   sent_back: { label: "Sent back to first pass", tone: "info" },
   unshipped: { label: "Unshipped", tone: "info" },
   ban_lifted: { label: "Ban lifted", tone: "info" },
+  hours_corrected: { label: "Hours corrected", tone: "warning" },
   approved: { label: "Approved", tone: "success" },
   needs_changes: { label: "Changes requested", tone: "danger" },
   banned: { label: "Banned", tone: "danger" },
@@ -77,13 +68,9 @@ const AUDIT_VERDICT: Record<string, { label: string; tone: Tone }> = {
   reverted: { label: "Reverted", tone: "info" },
 };
 
-const HISTORY_ACTION: Record<string, { label: string; tone: Tone }> = {
-  project_approved: { label: "Approved", tone: "success" },
-  review_reverted: { label: "Reverted", tone: "info" },
-  project_first_pass: { label: "First pass", tone: "neutral" },
-  project_hours_deflated: { label: "Hours deflated", tone: "warning" },
-  project_hours_raised: { label: "Hours raised", tone: "success" },
-};
+// A verdict this page has no label for is shown by its own name.
+const verdictBadge = (verdict: string): { label: string; tone: Tone } =>
+  AUDIT_VERDICT[verdict] ?? { label: verdict.replace(/_/g, " "), tone: "danger" };
 
 const DIVIDER = "mt-4 border-t border-[var(--border)] pt-4";
 
@@ -150,21 +137,12 @@ export default async function ProjectPage({
   // Added for the role model (R roles): the same visibility as the review desk and the search. A reviewer limited to one queue gets a
   // 404 for a ship of the other queue; the integrity and second-pass stages need the integrity tab.
   if (!canReadReviewEvidence(access, data.project)) notFound();
-  const { project, journals, verdicts } = data;
+  const { project, journals } = data;
   // Reviewers' internal justifications are staff context, same audience as the review page, so they need review access.
   const canSeeReviews = can(access, "reviewer");
-  const [notes, collaborators, audits] = await Promise.all([
-    listProjectNotes(projectId),
-    listCollaboratorsForProject(projectId),
-    canSeeReviews
-      ? db
-          .from("review_audits")
-          .select("id, reviewer, verdict, note, audit_note, claimed_hours, approved_hours, total_seconds, created_at")
-          .eq("project_id", projectId)
-          .order("created_at", { ascending: false })
-          .then((r) => (r.data ?? []) as ReviewAuditRow[])
-      : Promise.resolve([] as ReviewAuditRow[]),
-  ]);
+  // The verdicts on record, from the same rows the review view shows.
+  const audits = canSeeReviews ? data.reviewAudits : [];
+  const [notes, collaborators] = await Promise.all([listProjectNotes(projectId), listCollaboratorsForProject(projectId)]);
   // A reviewer who built this project or collaborates on it reads its evidence and verdicts, but not what other reviewers wrote about
   // it: the justifications, the staff notes and the words in the review history are for the staff who judge it.
   const ownProject = viewerIsOnProject(access, project, collaborators);
@@ -194,7 +172,7 @@ export default async function ProjectPage({
   const commits = fetchCommits(project.repo_url);
 
   // One track per project: picked at creation, open until it is submitted, locked from then on.
-  const track = trackOfProject(project.id);
+  const track = project.track ?? trackOfProject(project.id);
   const trackOpen = ["draft", "logging", "needs_changes"].includes(project.status);
   const journalHours = Math.round(journals.reduce((s, j) => s + (Number(j.hours) || 0), 0) * 10) / 10;
   const hasHackatimeData = hackatimeReports.some((person) => person.report.totalSeconds !== null);
@@ -256,7 +234,7 @@ export default async function ProjectPage({
                 <span className="break-words">{project.name}</span>
                 <span className="flex flex-wrap items-center gap-1">
                   <StatusBadge status={project.status} />
-                  <TrackBadge projectId={project.id} />
+                  <TrackBadge projectId={project.id} track={project.track as Track | null | undefined} />
                   {project.is_peak && <BeaconBadge />}
                   <ShipBadges project={project} />
                   {project.archived_at && <Badge>Archived</Badge>}
@@ -398,7 +376,7 @@ export default async function ProjectPage({
             {project.review_note && (
               <div className="hc-panel mt-4 text-sm">
                 <div className="hc-eyebrow">
-                  Reviewer note{project.review_note_by ? `, by ${project.review_note_by}` : ""}
+                  Reviewer note{project.review_note_by ? `, by ${staffName(project.review_note_by)}` : ""}
                 </div>
                 <div className="mt-1 break-words">{project.review_note}</div>
               </div>
@@ -471,10 +449,7 @@ export default async function ProjectPage({
               ) : (
                 <ul>
                   {audits.map((a) => {
-                    const verdict = AUDIT_VERDICT[a.verdict] ?? {
-                      label: a.verdict.replace(/_/g, " "),
-                      tone: "danger" as Tone,
-                    };
+                    const verdict = verdictBadge(a.verdict);
                     return (
                       <li
                         key={a.id}
@@ -482,7 +457,7 @@ export default async function ProjectPage({
                       >
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
                           <Badge tone={verdict.tone}>{verdict.label}</Badge>
-                          <span className="font-bold">{a.reviewer}</span>
+                          <span className="font-bold">{staffName(a.reviewer)}</span>
                           {a.claimed_hours != null && (
                             <Muted className="text-xs">
                               {a.claimed_hours}h claimed
@@ -516,21 +491,21 @@ export default async function ProjectPage({
           )}
 
           <Card>
-            <CardHeader title="Review history" icon="history" count={verdicts.length} />
+            <CardHeader title="Review history" icon="history" count={audits.length} />
+            {/* Who decided what and when. The words written with a verdict are in the justifications above, for staff only. */}
             <Timeline
               empty="Not reviewed yet"
-              entries={verdicts.map((v) => {
-                const action = HISTORY_ACTION[v.action] ?? { label: "Sent back", tone: "danger" as Tone };
+              entries={audits.map((a) => {
+                const verdict = verdictBadge(a.verdict);
                 return {
-                  key: v.id,
+                  key: a.id,
                   title: (
                     <>
-                      <Badge tone={action.tone}>{action.label}</Badge>
-                      <span className="font-bold">{v.actor}</span>
+                      <Badge tone={verdict.tone}>{verdict.label}</Badge>
+                      <span className="font-bold">{staffName(a.reviewer)}</span>
                     </>
                   ),
-                  meta: formatDateTime(v.created_at),
-                  body: v.detail && !ownProject ? <div className="break-words text-sm">{v.detail}</div> : undefined,
+                  meta: formatDateTime(a.created_at),
                 };
               })}
             />
@@ -565,14 +540,14 @@ export default async function ProjectPage({
               <CardHeader title="Staff actions" icon="admin-badge" />
               <p className="hc-caption mb-3 text-sm">
                 {isReal
-                  ? "Archive, reject and send back are not built for real ships yet. A ship is banned with the Ban verdict in its second pass, and an owner can lift that ban here."
+                  ? "Archive, reject and send back are not built for real ships yet. To take an approved ship back to draft, use Unship to draft in its review view. A ship is banned with the Ban verdict in its second pass, and an owner can lift that ban here."
                   : "Everything here is reversible and kept in history. Nothing is erased."}
               </p>
               {isReal && project.banned_at && !ownProject && (
                 <form action={unbanProject} className="flex flex-col gap-2">
                   <input type="hidden" name="projectId" value={project.id} />
                   <p className="hc-caption text-sm">Lifting puts the ship back in review and tells the builder. No Ore moves.</p>
-                  <Input name="reason" required placeholder="Why lift the ban (kept in the audit log)" />
+                  <Input aria-label="Why lift the ban" name="reason" required placeholder="Why lift the ban (kept in the audit log)" />
                   <div>
                     <ActionButton variant="outline" size="sm" pendingLabel="Lifting..." confirm="Lift the ban on this project?">
                       Lift ban
@@ -628,7 +603,7 @@ export default async function ProjectPage({
                   </p>
                   <form action={rejectProject} className="flex flex-col gap-2">
                     <input type="hidden" name="projectId" value={project.id} />
-                    <Input name="reason" required placeholder="Reason" />
+                    <Input aria-label="Reason" name="reason" required placeholder="Reason" />
                     <div>
                       <ActionButton
                         variant="danger"
@@ -652,7 +627,7 @@ export default async function ProjectPage({
                   </p>
                   <form action={banProject} className="flex flex-col gap-2">
                     <input type="hidden" name="projectId" value={project.id} />
-                    <Input name="reason" required placeholder="Reason for the ban" />
+                    <Input aria-label="Reason for the ban" name="reason" required placeholder="Reason for the ban" />
                     <div>
                       <ActionButton
                         variant="danger"
@@ -736,6 +711,7 @@ export default async function ProjectPage({
                       </div>
                     )}
                     <Textarea
+                      aria-label="Reason"
                       name="reason"
                       required
                       rows={2}

@@ -74,7 +74,7 @@ function HistoryRow({ row, ids }: { row: ReviewAuditRow; ids: Map<string, string
       <td data-label="Reviewer"><ReviewerCell row={row} ids={ids} /></td>
       <td className="whitespace-nowrap" data-label="Hours">
         <div>{formatHours(row.claimed_hours)} claimed</div>
-        <Muted>{formatHours(row.approved_hours)} approved</Muted>
+        {row.approved_hours != null && <Muted>{formatHours(row.approved_hours)} approved</Muted>}
       </td>
       <td data-label="Review time">{formatDuration(row.total_seconds)}</td>
       <td className="whitespace-nowrap" data-label="When"><Muted>{formatDateTime(row.created_at)}</Muted></td>
@@ -89,7 +89,7 @@ export function HistoryReviewerSummary({ selected }: { selected: HistorySelectio
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
       <strong>{label}</strong>
-      <Muted>{summary.reviews} reviews · {formatHours(summary.approvedHours)} approved · {formatHours(summary.claimedHours)} claimed</Muted>
+      <Muted>{summary.reviews} {summary.reviews === 1 ? "review" : "reviews"} · {formatHours(summary.approvedHours)} approved · {formatHours(summary.claimedHours)} claimed</Muted>
       {Object.entries(summary.byVerdict).map(([key, count]) => {
         const badge = verdictBadge(key);
         return <Badge key={key} tone={badge.tone}>{badge.label} ({count})</Badge>;

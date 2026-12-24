@@ -18,8 +18,8 @@ import { readViewer, ownerEmails, secondPassEmails } from "@/lib/platform/sessio
 import { describeRequirement, landingFor, resolvePersonAccess } from "@/lib/reviewer/access";
 import { sessionFor } from "./session";
 import { satisfies, type AdminAccess, type Requirement } from "./roles";
-import { handleForEmail, rolesAfterTeamLog, sampleStaffEnabled } from "./sample/role-grants";
-import { peopleStore, refreshTeamStoreFromDatabase, teamKeysForEmails } from "./sample/people-data";
+import { rolesAfterTeamLog, sampleStaffEnabled } from "./sample/role-grants";
+import { ownerTeamKeys, peopleStore, refreshTeamStoreFromDatabase, teamKeysForEmails } from "./sample/people-data";
 import { getGuidelinesAck } from "./db";
 import { GUIDELINES_SKIP_COOKIE, guidelinesSkipValue, GUIDELINES_VERSION } from "./guidelines";
 import { audit, type AuditResult } from "./audit";
@@ -31,9 +31,9 @@ const START_KEY = "__loadoutReviewerStarted";
 const startRoot = globalThis as unknown as Record<string, number | undefined>;
 const STARTED = (startRoot[START_KEY] ??= Date.now() - 2000);
 
-// Display keys for configured owners only. Access itself is resolved from owner emails and DB grants below.
-export function ownerSlackIds(): string[] {
-  return [...new Set(ownerEmails().map(handleForEmail))];
+// Team-page keys for configured owners only. Access itself is resolved from owner emails and DB grants below.
+export async function ownerSlackIds(): Promise<string[]> {
+  return ownerTeamKeys(ownerEmails());
 }
 
 // The team-page keys of the final reviewers named in LOADOUT_SECOND_PASS_EMAILS, so their badge shows on Team & roles and Reviewers.
@@ -83,13 +83,10 @@ export async function requirePage(req: Requirement = "staff"): Promise<AdminAcce
 export async function requireGuidelinesAck(access: AdminAccess): Promise<void> {
   const acked = await getGuidelinesAck(access.session.slackId);
   if (acked !== null && acked >= GUIDELINES_VERSION) return;
-  // "Skip for now" grants exactly one pass and is audited when set. Consuming it here means the next gated request sends
-  // the reviewer back to the guidelines, as the button promises.
+  // "Skip for now" is a short-lived pass, audited when set. It is only read here: a page render may not write cookies, and the
+  // verdict action checks this gate again, so the pass has to last until the cookie expires.
   const jar = await cookies();
-  if (jar.get(GUIDELINES_SKIP_COOKIE)?.value === guidelinesSkipValue()) {
-    jar.delete(GUIDELINES_SKIP_COOKIE);
-    return;
-  }
+  if (jar.get(GUIDELINES_SKIP_COOKIE)?.value === guidelinesSkipValue()) return;
   redirect("/review/guidelines");
 }
 

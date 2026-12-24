@@ -1,3 +1,4 @@
+import "@/reviewer-dash/app/_ui/stacked-table.css";
 import { listTeamLog, type TeamLogRow } from "@/reviewer-dash/lib/db";
 import { ActionsHeader } from "@/reviewer-dash/app/_components/ActionsHeader";
 import { undoTeamChange } from "@/reviewer-dash/app/actions";
@@ -63,39 +64,41 @@ export async function TeamLog() {
   return (
     <Card padding="flush">
       <CardHeader title="Team log" icon="history" />
-      <Table headers={["Change", "By", <ActionsHeader key="a" />]}>
-        {rows.map((row) => (
-          <tr key={`${row.source}-${row.id}`} className="align-top">
-            <td className="min-w-64 whitespace-normal">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-bold">{row.name || row.slack_id}</span>
-                <Badge tone={ACTION_TONE[row.action] ?? "neutral"}>{row.action}</Badge>
-                <span>{describe(row)}</span>
-              </div>
-              {row.reason && <Muted className="mt-1 block text-xs">Reason: {row.reason}</Muted>}
-            </td>
-            <td className="whitespace-nowrap">
-              <div>{row.actor || "unknown"}</div>
-              <Muted className="text-xs">{formatDateTime(row.created_at)}</Muted>
-            </td>
-            <td className="w-px">
-              {row.source === "audit" && row.action !== "undo" && (
-                <form action={undoTeamChange}>
-                  <input type="hidden" name="id" value={row.id} />
-                  <ActionButton
-                    variant="outline"
-                    size="sm"
-                    pendingLabel="Undoing..."
-                    confirm="Undo this team change?"
-                  >
-                    Undo
-                  </ActionButton>
-                </form>
-              )}
-            </td>
-          </tr>
-        ))}
-      </Table>
+      <div className="stk">
+        <Table headers={["Change", "By", <ActionsHeader key="a" />]}>
+          {rows.map((row) => (
+            <tr key={`${row.source}-${row.id}`} className="align-top">
+              <td className="min-w-64 whitespace-normal" data-wide>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-bold">{row.name || row.slack_id}</span>
+                  <Badge tone={ACTION_TONE[row.action] ?? "neutral"}>{row.action}</Badge>
+                  <span>{describe(row)}</span>
+                </div>
+                {row.reason && <Muted className="mt-1 block text-xs">Reason: {row.reason}</Muted>}
+              </td>
+              <td className="whitespace-nowrap" data-label="By">
+                <div className="inline min-[900px]:block">{row.actor || "unknown"}</div>
+                <Muted className="ml-2 text-xs min-[900px]:ml-0">{formatDateTime(row.created_at)}</Muted>
+              </td>
+              <td className="min-[900px]:w-px" data-end>
+                {row.source === "audit" && row.action !== "undo" && (
+                  <form action={undoTeamChange}>
+                    <input type="hidden" name="id" value={row.id} />
+                    <ActionButton
+                      variant="outline"
+                      size="sm"
+                      pendingLabel="Undoing..."
+                      confirm="Undo this team change?"
+                    >
+                      Undo
+                    </ActionButton>
+                  </form>
+                )}
+              </td>
+            </tr>
+          ))}
+        </Table>
+      </div>
     </Card>
   );
 }

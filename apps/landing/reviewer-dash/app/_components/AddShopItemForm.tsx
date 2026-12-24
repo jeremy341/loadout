@@ -21,7 +21,7 @@ export function AddShopItemForm({ action }: { action: (fd: FormData) => void }) 
   return (
     <form action={action} className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_15rem]">
       <div className="flex min-w-0 flex-col gap-5">
-        <div className="grid gap-4 sm:grid-cols-[1fr_10rem]">
+        <div className="hc-align-fields grid gap-4 sm:grid-cols-[1fr_10rem]">
           <Field label="Name">
             <Input
               name="name"

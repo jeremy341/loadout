@@ -19,12 +19,14 @@ import { buildAuditNote, TECHNICAL_FEATURES_MIN } from "../lib/auditNote";
 import { GUIDELINES_SKIP_COOKIE, guidelinesSkipCookieOptions, guidelinesSkipValue, GUIDELINES_VERSION } from "../lib/guidelines";
 import { audit } from "../lib/audit";
 import { clampReviewPanelWidth } from "../lib/staffSettings";
-import { baseProject, staffLabel, JOURNALS } from "../lib/sample/index";
+import { baseProject, shipFor, staffLabel, JOURNALS } from "../lib/sample/index";
 import { patchProject, store, nextSampleId } from "../lib/sample/store";
 import { type AdminAccess } from "../lib/roles";
 import { queueAllows } from "../lib/reviewAccess";
 import { projectActionRefusal, sampleClaimRefusal, sendBackRefusal, unshipRefusal, type GateShip } from "../lib/reviewGates";
 import { nextReviewArgs, nextReviewHref } from "../lib/reviewNext";
+import { redirectTarget } from "../lib/redirectTarget";
+import type { VerdictResult } from "../lib/verdictLeave";
 import type { ProjectRow, ReviewAuditRow } from "../lib/db";
 import { refererPath, withNotice } from "../lib/sample/referer";
 import { forgetRepo } from "../lib/commits";
@@ -45,7 +47,7 @@ import {
   sendBackShip,
   unshipProject as unshipRealProject,
 } from "@/lib/platform/review-actions";
-import { isRealId } from "../lib/real";
+import { isRealId, labelOf } from "../lib/real";
 import { canReadReviewEvidence } from "../lib/reviewAccess";
 import { db } from "@/lib/platform/db";
 import { loadFileTime, loadInsights, type Detail, type Insights } from "@/lib/platform/hackatime/review-evidence";
@@ -62,7 +64,10 @@ function current(id: number): ProjectRow | null {
   return { ...base, ...(store.overrides.get(id) ?? {}) };
 }
 
-const nameOf = (access: AdminAccess): string => staffLabel(access.session.slackId);
+// The label a sample move is recorded under. A real account is "Name (staff id)", as its real history reads; a sample account keeps
+// the fixtures' own "handle (handle)", so its rows group with them.
+const nameOf = ({ session }: AdminAccess): string =>
+  session.slackId === session.personId ? labelOf(session.name, session.slackId) : staffLabel(session.slackId);
 
 // ---- Real ships ----
 // A ship with a real desk id (Project.seq, 100000 and up) is a database ship: the actions below hand the form to
@@ -193,7 +198,7 @@ export async function acknowledgeGuidelines(): Promise<void> {
 
 export async function skipGuidelines(): Promise<void> {
   const access = await requirePage("reviewer");
-  // A skip is not an acknowledgement: record it, then hand out one short-lived pass that requireGuidelinesAck consumes.
+  // A skip is not an acknowledgement: record it, then hand out a short-lived pass that requireGuidelinesAck accepts until it expires.
   await audit({
     action: "review.guidelines.skipped",
     result: "ok",
@@ -425,13 +430,33 @@ export async function reviewProject(formData: FormData): Promise<void> {
     demo_seconds: Number(formData.get("demoSeconds") ?? 0) || 0,
     total_seconds: Number(formData.get("totalSeconds") ?? 0) || 0,
     created_at: now,
-    player_name: "",
+    player_name: shipFor(projectId)?.builder ?? project.user_id,
     project_name: project.name,
   });
 
   // The same rule the Next button on the review page follows (reviewNext.ts).
   const from = finalStage ? "second_review" : "shipped";
   redirect(nextReviewHref(await nextReviewId(nextReviewArgs(access, by, projectId, from)), from));
+}
+
+// The same verdict as reviewProject, for one still inside its Undo window when the reviewer left the ship's screen. It answers
+// instead of redirecting, so sending it does not pull them away from where they went. A verdict that sticks redirects to the next
+// ship or the queue; a refusal redirects back with ?error=.
+export async function sendVerdictOnLeave(formData: FormData): Promise<VerdictResult> {
+  const notSent: VerdictResult = { ok: false, message: "The verdict did not go through. Open the ship to see where it stands." };
+  try {
+    await reviewProject(formData);
+    return notSent;
+  } catch (err) {
+    const target = redirectTarget(err);
+    if (target === null) throw err;
+    const url = new URL(target, "http://desk.invalid");
+    const message = url.searchParams.get("error");
+    if (message) return { ok: false, message };
+    if (url.pathname !== "/review" && !url.pathname.startsWith("/review/")) return notSent;
+    revalidatePath("/", "layout");
+    return { ok: true };
+  }
 }
 
 // A real ship's verdict. The credited hours work as Pixl's do: the form's "Hours to credit" is one total for the ship, at most the
@@ -538,11 +563,20 @@ export async function saveReviewPanelWidth(width: number): Promise<{ ok: boolean
 
 // ---- Journals and notes ----
 
-export async function setJournalHours(formData: FormData): Promise<void> {
+// What a save made on the ship's page answers. It never redirects back to that page: a redirect remounts it, which drops the open
+// tab and whatever was typed. The revalidation shows the saved value in place.
+export type InPlaceResult = { error?: string };
+
+const saved = (): InPlaceResult => {
+  revalidatePath("/", "layout");
+  return {};
+};
+
+export async function setJournalHours(formData: FormData): Promise<InPlaceResult> {
   const access = await requireReviewAction("reviewer");
   const journalId = Number(formData.get("journalId") ?? 0);
   const projectId = Number(formData.get("projectId") ?? 0);
-  if (!journalId || !projectId) return;
+  if (!journalId || !projectId) return { error: "That entry was not found." };
   if (isRealId(projectId)) {
     const fd = new FormData();
     fd.set("ship", String(projectId));
@@ -550,19 +584,21 @@ export async function setJournalHours(formData: FormData): Promise<void> {
     fd.set("hours", String(formData.get("hours") ?? ""));
     fd.set("reason", String(formData.get("deflationReason") ?? ""));
     await claimUnlessHeld(access, projectId);
-    await real(projectId, fd, decideJournal);
-    redirect(back(projectId));
+    const result = await decideJournal(IDLE, fd);
+    return result.status === "error" ? { error: result.message } : saved();
   }
-  await authorize(access, projectId);
+  const { message } = await authorizeRefusal(access, projectId);
+  if (message) return { error: message };
   const entry = JOURNALS.find((j) => j.id === journalId && j.project_id === projectId);
-  if (!entry) return;
+  if (!entry) return { error: "That entry was not found." };
   const hours = Number(formData.get("hours"));
-  if (!Number.isFinite(hours) || hours < 0) bounce(projectId, "Hours must be a number of 0 or more.");
+  if (!Number.isFinite(hours) || hours < 0) return { error: "Hours must be a number of 0 or more." };
   const kept = Math.min(Math.round(hours * 100) / 100, entry.hours);
   const reason = String(formData.get("deflationReason") ?? "").trim();
-  if (kept < entry.hours && !reason) bounce(projectId, "Explain why the hours were lowered.");
-  store.journalApprovals.set(journalId, { approved_hours: kept < entry.hours ? kept : null, deflation_reason: kept < entry.hours ? reason : null });
-  redirect(back(projectId));
+  if (kept < entry.hours && !reason) return { error: "Explain why the hours were lowered." };
+  const action = kept >= entry.hours ? "approve-all" : kept <= 0 ? "reject" : "partial";
+  store.journalApprovals.set(journalId, { approved_hours: kept < entry.hours ? kept : null, deflation_reason: kept < entry.hours ? reason : null, review_action: action });
+  return saved();
 }
 
 // "Re-run the evidence" on a real ship: the desk forgets its cached commits and README, and the platform reads Hackatime and runs the
@@ -590,26 +626,27 @@ export async function dismissShipFlag(formData: FormData): Promise<void> {
   fd.set("key", String(formData.get("key") ?? ""));
   fd.set("reason", String(formData.get("reason") ?? ""));
   await real(projectId, fd, dismissEvidenceFlag);
-  redirect(back(projectId));
+  revalidatePath("/", "layout");
 }
 
-export async function addProjectNote(formData: FormData): Promise<void> {
+export async function addProjectNote(formData: FormData): Promise<InPlaceResult> {
   const access = await requireReviewAction("reviewer");
   const projectId = Number(formData.get("projectId") ?? 0);
   const body = String(formData.get("body") ?? "").trim().slice(0, 2000);
-  if (!projectId || !body) return;
+  if (!projectId || !body) return { error: "Write the note first." };
   if (isRealId(projectId)) {
     const fd = new FormData();
     fd.set("ship", String(projectId));
     fd.set("body", body);
     const image = formData.get("image");
     if (image instanceof File && image.size > 0) fd.set("image", image);
-    await real(projectId, fd, addReviewNote);
-    redirect(back(projectId));
+    const result = await addReviewNote(IDLE, fd);
+    return result.status === "error" ? { error: result.message } : saved();
   }
-  await authorize(access, projectId);
+  const { message } = await authorizeRefusal(access, projectId);
+  if (message) return { error: message };
   store.notes.unshift({ id: nextSampleId(), project_id: projectId, author: nameOf(access), body, image_url: null, created_at: new Date().toISOString() });
-  redirect(back(projectId));
+  return saved();
 }
 
 export async function updateSecondPassChecklist(formData: FormData): Promise<void> {
@@ -625,11 +662,12 @@ export async function updateSecondPassChecklist(formData: FormData): Promise<voi
     fd.set("field", ["time", "hours", "evidence"][allowed.indexOf(field)]);
     fd.set("checked", String(formData.get("checked") ?? ""));
     await real(projectId, fd, setSecondPassCheck);
-    redirect(back(projectId));
+    revalidatePath("/", "layout");
+    return;
   }
   await authorize(access, projectId);
   patchProject(projectId, { [field]: formData.get("checked") === "true" } as Partial<ProjectRow>);
-  redirect(back(projectId));
+  revalidatePath("/", "layout");
 }
 
 // Takes back the pending first-pass reviewer pay on a real ship (desk-extras.ts checks the person and the stage).
@@ -766,7 +804,7 @@ function sampleAudit(project: ProjectRow, reviewer: string, verdict: ReviewAudit
   return {
     id: nextSampleId(), project_id: project.id, user_id: project.user_id, reviewer, verdict, note, audit_note: "",
     claimed_hours: 0, approved_hours: null, repo_opened: false, demo_opened: false, repo_seconds: 0, demo_seconds: 0, total_seconds: 0,
-    created_at: new Date().toISOString(), player_name: "", project_name: project.name,
+    created_at: new Date().toISOString(), player_name: shipFor(project.id)?.builder ?? project.user_id, project_name: project.name,
   };
 }
 

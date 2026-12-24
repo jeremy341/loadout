@@ -17,7 +17,11 @@ function walk(dir: string, names: string[]): string[] {
   });
 }
 
-const pageFiles = walk(join(APP, "app", "(reviewer)", "reviewer"), ["page.tsx"]).map(rel);
+// The catch-all only answers with the desk's own 404, so it has no role to state. A test below holds it to that.
+const NOT_FOUND_PAGE = "app/(reviewer)/reviewer/[...missing]/page.tsx";
+const pageFiles = walk(join(APP, "app", "(reviewer)", "reviewer"), ["page.tsx"])
+  .map(rel)
+  .filter((file) => file !== NOT_FOUND_PAGE);
 // API routes without a reviewer-role guard. Each one is named with its handler-level access rule; new routes must be classified intentionally.
 const NON_REVIEWER_API_ROUTES = new Set([
   "app/api/health/route.ts", // liveness check; it returns no user or staff data
@@ -77,6 +81,12 @@ describe("the matrix covers every route, and only real ones", () => {
     const listed = new Set(ROUTES.map((route) => route.file));
     const missing = pageFiles.filter((file) => !listed.has(file));
     expect(missing, `pages with no matrix entry (add them to lib/reviewer/route-matrix.ts): ${missing.join(", ")}`).toEqual([]);
+  });
+
+  test("the unlisted catch-all reads nothing and only answers 404", () => {
+    const source = readFileSync(join(APP, NOT_FOUND_PAGE), "utf8");
+    expect(source.match(/^import .*$/gm)?.map((line) => line.trim())).toEqual(['import { notFound } from "next/navigation";']);
+    expect(source).toMatch(/export default function \w+\(\) \{\s*notFound\(\);\s*\}/);
   });
 
   test("every api route has an entry", () => {

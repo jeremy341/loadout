@@ -1,10 +1,10 @@
-/* Tables that stack into rows on a phone. A wrapper with the class .stk turns every table row inside it into a small block under
-   760px: the first cell takes the whole line, the others flow after it, and a cell with data-end sits at the right edge (row actions).
+/* Tables that stack into rows on a phone or a tablet. A wrapper with the class .stk turns every table row inside it into a small block under
+   900px: the first cell takes the whole line, the others flow after it, and a cell with data-end sits at the right edge (row actions).
    A cell with data-label shows that label in front of its value, because the column heads are hidden (kept for screen readers).
    Without this the table scrolls sideways inside its card and the status or action column sits out of sight. Markup is unchanged.
    Colours, radii and type come from the shared tokens. Prefix stk. */
 
-@media (max-width: 759.98px) {
+@media (max-width: 899.98px) {
   .admin-shell .stk .hc-table thead {
     position: absolute;
     width: 1px;
@@ -12,6 +12,12 @@
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
+  }
+
+  .admin-shell .stk .hc-table,
+  .admin-shell .stk .hc-table tbody {
+    display: block;
+    width: 100%;
   }
 
   .admin-shell .stk .hc-table tbody tr {
@@ -36,10 +42,16 @@
     background: none;
     border-radius: 0;
     overflow-wrap: anywhere;
+    white-space: normal;
   }
 
   .admin-shell .stk .hc-table tbody tr > :first-child {
     flex: 1 1 100%;
+  }
+
+  /* A short first cell, such as a rank, shares its line with the next one. */
+  .admin-shell .stk .hc-table tbody tr > td[data-inline]:first-child {
+    flex: 0 0 auto;
   }
 
   .admin-shell .stk .hc-table tbody td[data-end] {

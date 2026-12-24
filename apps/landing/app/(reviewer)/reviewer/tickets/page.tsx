@@ -1,3 +1,4 @@
+import "@/reviewer-dash/app/_ui/stacked-table.css";
 import { requirePage } from "@/reviewer-dash/lib/guard";
 import { ticketStats, ticketActivity, resolverLeaderboard } from "@/reviewer-dash/lib/tickets";
 import SlackName from "@/reviewer-dash/app/_ui/SlackName";
@@ -22,22 +23,24 @@ async function ResolverLeaderboard() {
   return (
     <Card padding="flush">
       <CardHeader title="Top resolvers" icon="trophy-fill" />
-      <Table headers={["#", "Helper", "Last 7 days", "Last 30 days", "All time"]}>
-        {rows.map((r, i) => (
-          <tr key={r.slackId}>
-            <td>
-              <Muted>{i + 1}</Muted>
-            </td>
-            <td className="font-bold">
-              <SlackName id={r.slackId} fallback={`@${r.slackId}`} />
-            </td>
-            <td className="tabular-nums">{r.last7d}</td>
-            <td className="tabular-nums">{r.last30d}</td>
-            <td className="font-bold tabular-nums">{r.total}</td>
-          </tr>
-        ))}
-        {rows.length === 0 && <EmptyRow colSpan={5} title="No resolved tickets yet" icon="trophy-fill" />}
-      </Table>
+      <div className="stk">
+        <Table headers={["#", "Helper", "Last 7 days", "Last 30 days", "All time"]}>
+          {rows.map((r, i) => (
+            <tr key={r.slackId}>
+              <td data-inline>
+                <Muted>{i + 1}</Muted>
+              </td>
+              <td className="font-bold">
+                <SlackName id={r.slackId} fallback={`@${r.slackId}`} />
+              </td>
+              <td className="tabular-nums" data-label="Last 7 days">{r.last7d}</td>
+              <td className="tabular-nums" data-label="Last 30 days">{r.last30d}</td>
+              <td className="font-bold tabular-nums" data-label="All time">{r.total}</td>
+            </tr>
+          ))}
+          {rows.length === 0 && <EmptyRow colSpan={5} title="No resolved tickets yet" icon="trophy-fill" />}
+        </Table>
+      </div>
     </Card>
   );
 }

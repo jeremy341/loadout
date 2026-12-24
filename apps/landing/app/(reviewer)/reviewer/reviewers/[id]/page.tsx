@@ -1,3 +1,4 @@
+import "@/reviewer-dash/app/_ui/stacked-table.css";
 import { notFound } from "next/navigation";
 import {
   requirePage,
@@ -74,16 +75,17 @@ function fmtDuration(seconds: number): string {
 }
 
 const VERDICT_BADGE: Record<string, { label: string; tone: Tone }> = {
-  approved: { label: "approved", tone: "success" },
-  first_pass_approved: { label: "first pass", tone: "neutral" },
-  needs_changes: { label: "needs changes", tone: "warning" },
-  reverted: { label: "reverted", tone: "danger" },
-  banned: { label: "banned", tone: "danger" },
-  first_pass_banned: { label: "ban proposed", tone: "danger" },
-  ban_overturned: { label: "ban overturned", tone: "neutral" },
-  sent_back: { label: "sent back", tone: "neutral" },
-  unshipped: { label: "unshipped", tone: "neutral" },
-  ban_lifted: { label: "ban lifted", tone: "neutral" },
+  approved: { label: "Approved", tone: "success" },
+  first_pass_approved: { label: "First pass", tone: "neutral" },
+  needs_changes: { label: "Needs changes", tone: "warning" },
+  reverted: { label: "Reverted", tone: "danger" },
+  banned: { label: "Banned", tone: "danger" },
+  first_pass_banned: { label: "Ban proposed", tone: "danger" },
+  ban_overturned: { label: "Ban overturned", tone: "neutral" },
+  sent_back: { label: "Sent back", tone: "neutral" },
+  unshipped: { label: "Unshipped", tone: "neutral" },
+  ban_lifted: { label: "Ban lifted", tone: "neutral" },
+  hours_corrected: { label: "Hours corrected", tone: "warning" },
 };
 
 const QUEUE_SCOPES = [
@@ -111,7 +113,7 @@ export default async function ReviewerPage({
   }
 
   const admin = await getAdmin(slackId);
-  const isSuper = ownerSlackIds().includes(slackId);
+  const isSuper = (await ownerSlackIds()).includes(slackId);
   const inTable = !!admin?.permissions.includes(REVIEW);
   const blocked = !!admin?.permissions.includes(NO_REVIEW);
   const implied = isSuper && !blocked;
@@ -157,6 +159,8 @@ export default async function ReviewerPage({
         }
       />
 
+      <TeamDataNote />
+
       <Flash error={flashError} ok={flashOk} />
 
       <StatGrid>
@@ -175,68 +179,71 @@ export default async function ReviewerPage({
         />
       </StatGrid>
 
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+      {/* One column: the six history columns do not fit beside a side panel on a laptop. */}
+      <div className="flex flex-col gap-6">
         <Card padding="flush">
           <CardHeader
             title={audits.length === 100 ? "Review history (last 100)" : "Review history"}
             icon="history"
             count={audits.length}
           />
-          <Table headers={["Project", "Verdict", "Hours", "Time", "Checked", "When"]}>
-            {audits.map((a) => {
-              const badge = VERDICT_BADGE[a.verdict] ?? { label: a.verdict, tone: "neutral" as const };
-              const flags = auditFlags(a);
-              return (
-                <tr key={a.id} className="align-top">
-                  <td>
-                    {a.on_desk === false ? (
-                      <span className="font-bold">{a.project_name}</span>
-                    ) : (
-                      <TextLink href={`/projects/${a.project_id}`} className="font-bold">
-                        {a.project_name}
-                      </TextLink>
-                    )}
-                    <div className="hc-caption text-xs">
-                      by <TextLink href={`/players/${a.user_id}`}>{a.player_name}</TextLink>
-                    </div>
-                    {a.note && (
-                      <div className="hc-caption max-w-72 truncate text-xs" title={a.note}>
-                        {a.note}
+          <div className="stk">
+            <Table headers={["Project", "Verdict", "Hours", "Time", "Checked", "When"]}>
+              {audits.map((a) => {
+                const badge = VERDICT_BADGE[a.verdict] ?? { label: a.verdict, tone: "neutral" as const };
+                const flags = auditFlags(a);
+                return (
+                  <tr key={a.id} className="align-top">
+                    <td>
+                      {a.on_desk === false ? (
+                        <span className="font-bold">{a.project_name}</span>
+                      ) : (
+                        <TextLink href={`/projects/${a.project_id}`} className="inline-block py-1 font-bold">
+                          {a.project_name}
+                        </TextLink>
+                      )}
+                      <div className="hc-caption text-xs">
+                        by <TextLink href={`/players/${a.user_id}`}>{a.player_name}</TextLink>
                       </div>
-                    )}
-                  </td>
-                  <td>
-                    <div className="flex flex-col items-start gap-1">
-                      <Badge tone={badge.tone}>{badge.label}</Badge>
-                      {flags.map((f) => (
-                        <Badge key={f} tone="danger" icon="important">
-                          {f}
-                        </Badge>
-                      ))}
-                    </div>
-                  </td>
-                  <td className="hc-mono whitespace-nowrap">
-                    {a.claimed_hours}
-                    {a.approved_hours != null ? ` to ${a.approved_hours}` : ""}
-                  </td>
-                  <td className="hc-mono whitespace-nowrap">{fmtDuration(a.total_seconds)}</td>
-                  <td className="whitespace-nowrap">
-                    <Muted className="text-xs">
-                      {[a.repo_opened ? "repo" : null, a.demo_opened ? "demo" : null].filter(Boolean).join(", ") ||
-                        "-"}
-                    </Muted>
-                  </td>
-                  <td className="whitespace-nowrap">
-                    <Muted>{formatDateTime(a.created_at)}</Muted>
-                  </td>
-                </tr>
-              );
-            })}
-            {audits.length === 0 && <EmptyRow colSpan={6} title="No reviews yet" icon="history" />}
-          </Table>
+                      {a.note && (
+                        <div className="hc-caption max-w-72 truncate text-xs" title={a.note}>
+                          {a.note}
+                        </div>
+                      )}
+                    </td>
+                    <td>
+                      <div className="flex flex-col items-start gap-1">
+                        <Badge tone={badge.tone}>{badge.label}</Badge>
+                        {flags.map((f) => (
+                          <Badge key={f} tone="danger" icon="important">
+                            {f}
+                          </Badge>
+                        ))}
+                      </div>
+                    </td>
+                    <td className="hc-mono whitespace-nowrap" data-label="Hours">
+                      {a.claimed_hours}
+                      {a.approved_hours != null ? ` to ${a.approved_hours}` : ""}
+                    </td>
+                    <td className="hc-mono whitespace-nowrap" data-label="Time">{fmtDuration(a.total_seconds)}</td>
+                    <td className="whitespace-nowrap" data-label="Checked">
+                      <Muted className="text-xs">
+                        {[a.repo_opened ? "repo" : null, a.demo_opened ? "demo" : null].filter(Boolean).join(", ") ||
+                          "-"}
+                      </Muted>
+                    </td>
+                    <td className="whitespace-nowrap">
+                      <Muted>{formatDateTime(a.created_at)}</Muted>
+                    </td>
+                  </tr>
+                );
+              })}
+              {audits.length === 0 && <EmptyRow colSpan={6} title="No reviews yet" icon="history" />}
+            </Table>
+          </div>
         </Card>
 
-        <div className="flex flex-col gap-6">
+        <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-2">
           <Card>
             <CardHeader title="Profile" icon="person" />
             <DescriptionList
@@ -261,8 +268,6 @@ export default async function ReviewerPage({
               </div>
             </form>
           </Card>
-
-          <TeamDataNote />
 
           <Card>
             <CardHeader title="Queue access" icon="list" />
@@ -305,7 +310,7 @@ export default async function ReviewerPage({
                   <input type="hidden" name="name" value={display} />
                   <input type="hidden" name="enable" value={hasSecondPass ? "0" : "1"} />
                   {hasSecondPass ? (
-                    <ActionButton variant="ghost" size="sm" pendingLabel="Removing...">
+                    <ActionButton variant="ghost" size="sm" pendingLabel="Removing..." confirm={`Remove ${display} as a final reviewer?`}>
                       Remove final reviewer
                     </ActionButton>
                   ) : (
@@ -328,7 +333,7 @@ export default async function ReviewerPage({
                     value={admin.permissions.includes(EDIT_SUBMISSION) ? "0" : "1"}
                   />
                   {admin.permissions.includes(EDIT_SUBMISSION) ? (
-                    <ActionButton variant="ghost" size="sm" pendingLabel="Removing...">
+                    <ActionButton variant="ghost" size="sm" pendingLabel="Removing..." confirm={`Stop ${display} editing submission details?`}>
                       Remove submission editing
                     </ActionButton>
                   ) : (
@@ -344,7 +349,7 @@ export default async function ReviewerPage({
                   <input type="hidden" name="slackId" value={slackId} />
                   <input type="hidden" name="enable" value={hasFullQueue ? "0" : "1"} />
                   {hasFullQueue ? (
-                    <ActionButton variant="ghost" size="sm" pendingLabel="Removing...">
+                    <ActionButton variant="ghost" size="sm" pendingLabel="Removing..." confirm={`Remove full queue access from ${display}?`}>
                       Remove full queue access
                     </ActionButton>
                   ) : (

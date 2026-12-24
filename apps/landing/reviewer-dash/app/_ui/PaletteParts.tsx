@@ -40,18 +40,20 @@ function HitRow({
 
 export function PaletteResults({
   hits,
+  searching = false,
   cursor,
   onCursor,
   onOpen,
 }: {
   hits: Hit[];
+  searching?: boolean;
   cursor: number;
   onCursor: (index: number) => void;
   onOpen: (href: string) => void;
 }) {
   return (
     <ul className="hc-search-results">
-      {hits.length === 0 && <li className="hc-caption p-6 text-center text-sm">No results found.</li>}
+      {hits.length === 0 && <li className="hc-caption p-6 text-center text-sm">{searching ? "Searching..." : "No results found."}</li>}
       {hits.map((hit, i) => (
         <li key={`${hit.group}:${hit.href}`}>
           {startsGroup(hits, i) && <p className="hc-search-group">{hit.group}</p>}

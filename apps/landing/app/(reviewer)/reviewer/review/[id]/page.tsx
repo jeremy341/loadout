@@ -8,8 +8,6 @@ import { decryptPII } from "@/lib/platform/pii-crypto";
 import { builderDetailsView, builderNameFor, canSeeBuilderPII, viewerIsOnProject, withoutReviewerNotes } from "@/reviewer-dash/lib/reviewAccess";
 import {
   getProject,
-  listShippedQueueCached,
-  listSecondReviewProjects,
   REVIEW_LOCK_MS,
   firstPassAccess,
   turnedNineteenSinceShipping,
@@ -17,8 +15,9 @@ import {
   getFirstPassAuditNote,
   listProjectNotes,
   nextReviewId,
+  reviewQueueIds,
 } from "@/reviewer-dash/lib/db";
-import { mayShowVerdictForm, sendBackRefusal, unshipRefusal } from "@/reviewer-dash/lib/reviewGates";
+import { mayShowBan, mayShowHold, mayShowVerdictForm, sendBackRefusal, unshipRefusal } from "@/reviewer-dash/lib/reviewGates";
 import { nextReviewArgs, nextReviewHref } from "@/reviewer-dash/lib/reviewNext";
 import { parseAuditNote } from "@/reviewer-dash/lib/auditNote";
 import { fetchCommits } from "@/reviewer-dash/lib/commits";
@@ -27,10 +26,12 @@ import { fetchBomRows } from "@/reviewer-dash/lib/bom";
 import { fetchHackatimeReportsForProject, fetchLapsesForProject, type HackatimeContributor } from "@/reviewer-dash/lib/hackatime";
 import { yswsShipsForReview } from "@/reviewer-dash/lib/ysws";
 import { renderMarkdown } from "@/reviewer-dash/lib/markdown";
-import { computeClaimedHours, round1 } from "@/reviewer-dash/lib/hours";
+import { computeClaimedHours, hoursAndMinutes, round1 } from "@/reviewer-dash/lib/hours";
 import { isAllowedImageSrc, isSafeUrl } from "@/reviewer-dash/lib/safeUrl";
 import { githubRepoOwnerProfile } from "@/reviewer-dash/lib/githubRepoOwner";
 import { ReviewForm } from "@/reviewer-dash/app/_components/ReviewForm";
+import { ReviewClosed } from "@/reviewer-dash/app/_components/ReviewClosed";
+import { FirstPassCard } from "@/reviewer-dash/app/_components/FirstPassCard";
 import {
   beginReviewClaim,
   rerunShipEvidence,
@@ -111,12 +112,6 @@ function ageFrom(bday: string | null | undefined): number | null {
   const m = now.getMonth() - b.getMonth();
   if (m < 0 || (m === 0 && now.getDate() < b.getDate())) a--;
   return a;
-}
-
-function fmtHM(hours: number): string {
-  const h = Math.floor(hours);
-  const m = Math.round((hours - h) * 60);
-  return m > 0 ? `${h}h ${m}m` : `${h}h`;
 }
 
 function ago(iso: string | null): string {
@@ -209,7 +204,6 @@ export default async function ReviewDetail({
   // Matched by Person id and by handle, so it holds for real ships and sample ones alike.
   const isProjectOwner = viewerIsOnProject(access, p, []);
   const isOwn = isProjectOwner || viewerIsOnProject(access, p, allCollaborators);
-  const isCollaborator = isOwn && !isProjectOwner;
   // Other reviewers' words about the builder's own work (past review notes, staff notes, the first reviewer's note) are not shown to
   // the builder or a collaborator; the verdicts themselves still are.
   const reviewAudits = isOwn ? withoutReviewerNotes(data.reviewAudits) : data.reviewAudits;
@@ -223,8 +217,12 @@ export default async function ReviewDetail({
   // real ship; every other action here still treats the ship as their own.
   const selfReviewing = isOwn && isReal && p.status === "shipped" && access.isReviewer && (await hasSelfReviewGrant(access.session.personId));
   const ownBlocked = isOwn && !selfReviewing;
-  const canReview = mayShowVerdictForm(access, { ...gateShip, isOwn: ownBlocked, secondPassStage });
   const deskShip = isReal ? (await loadReal()).shipFor(p.id) : null;
+  // A ban proposal is decided by someone other than the person who made it, unless they are an owner.
+  const ownProposal = isProposedBan && !access.isOwner && deskShip?.proposedBanBy === access.session.personId;
+  const canReview = mayShowVerdictForm(access, { ...gateShip, isOwn: ownBlocked, secondPassStage, ownProposal });
+  const finalStageVerdict = secondPassStage || isProposedBan;
+  const canBan = mayShowBan(access, finalStageVerdict);
   const deadline = submissionDeadline();
   const finalReviewer = access.isOwner || access.canSecondPass;
   // Pending first-pass pay a final reviewer can still take back while the ship waits for the final pass.
@@ -279,10 +277,9 @@ export default async function ReviewDetail({
   const bomPromise = p.kind === "hardware" && p.bom_url ? fetchBomRows(p.bom_url) : null;
   const claimHandlePromise = claimedByOther ? slackHandle(claimedByOther) : null;
   const stageNow = isFinalStage ? "second_review" : "shipped";
-  const nextPromise = nextReviewId(nextReviewArgs(access, viewer, p.id, stageNow)).then((next) => nextReviewHref(next, stageNow));
-  const queuePromise = isFinalStage
-    ? listSecondReviewProjects(viewer, undefined, { includeClaimed: true })
-    : listShippedQueueCached(viewer, undefined);
+  const nextArgs = nextReviewArgs(access, viewer, p.id, stageNow);
+  const nextPromise = nextReviewId(nextArgs).then((next) => nextReviewHref(next, stageNow));
+  const queuePromise = reviewQueueIds({ ...nextArgs, currentId: p.id });
 
   // approved_hours is a reviewer's per-entry deflation set from the Journals
   // tab (see setJournalHours in app/actions.ts). null means "use the builder's
@@ -306,7 +303,11 @@ export default async function ReviewDetail({
     ownerUserId: p.user_id,
     journals,
   });
-  const htPct = hackatimeHours !== null && hours > 0 ? Math.round((hackatimeHours / hours) * 100) : 0;
+  // Hours and minutes are shown from the unrounded sums: rounding to a tenth first turns 1h 15m into 1h 18m.
+  // What the screen calls "logged" is what the builder logged, before any cut. What is credited stays `hours`.
+  const exactSum = (rows: typeof journals) => rows.reduce((s, j) => s + (Number(j.hours) || 0), 0);
+  const loggedHours = computeClaimedHours({ hackatimeSeconds: p.hackatime_seconds, kind: p.kind, ownerUserId: p.user_id, journals, raw: true, exact: true });
+  const htPct = hackatimeHours !== null && loggedHours > 0 ? Math.min(100, Math.round((hackatimeHours / loggedHours) * 100)) : 0;
   const payoutHours = hours;
   const ownerJournalHoursOnly = sumHours(ownerJournals, true);
 
@@ -319,8 +320,8 @@ export default async function ReviewDetail({
       id: c.id,
       userId: c.user_id,
       name: builderNameFor(access, c.users, { fallback: c.user_id }),
-      hackatimeHours: cHackatimeHours,
-      journalHours: cJournalHours,
+      hackatimeHours: cSeconds == null ? null : cSeconds / 3600,
+      journalHours: exactSum(journals.filter((j) => j.user_id === c.user_id)),
       claimedHours: cHackatimeHours !== null && cHackatimeHours > 0 ? cHackatimeHours : cJournalHours,
     };
   });
@@ -338,7 +339,7 @@ export default async function ReviewDetail({
   // reviewer sees the Slack handle or display name.
   const ownerNameFor = (handle: string | null) => builderNameFor(access, p.users, { handle, fallback: p.user_id });
   const contributorsFor = (ownerName: string) => [
-    { userId: p.user_id, name: ownerName, hackatimeHours: ownerHackatimeHours, journalHours: ownerJournalHoursOnly },
+    { userId: p.user_id, name: ownerName, hackatimeHours: ownerSeconds == null ? null : ownerSeconds / 3600, journalHours: exactSum(ownerJournals) },
     ...collaboratorHours,
   ];
 
@@ -351,9 +352,6 @@ export default async function ReviewDetail({
         ? Number(p.first_pass_hours)
         : payoutHours;
   const firstPassAudit = firstPassAuditNote ? parseAuditNote(firstPassAuditNote) : null;
-  const firstPassDeflated = p.first_pass_hours != null ? round1(hours - p.first_pass_hours) : 0;
-  const firstPassCutPct =
-    p.first_pass_hours != null && hours > 0 ? Math.round(((hours - p.first_pass_hours) / hours) * 100) : 0;
 
   const ageFlag = turnedNineteenSinceShipping(p.users?.birthday, shippedAt);
 
@@ -442,7 +440,6 @@ export default async function ReviewDetail({
           <ButtonLink href={demoUrl} external variant="outline" icon="link">
             Live demo
           </ButtonLink>
-          <TypeBadge type={p.project_type} />
         </span>
       ) : (
         <Badge tone="danger">No demo</Badge>
@@ -471,7 +468,7 @@ export default async function ReviewDetail({
           {acceptedCollaborators.length > 0 && <> with {collaboratorHours.map((c) => c.name).join(", ")}</>}
         </span>
         <span>Submitted {ago(p.shipped_at)}</span>
-        <span>{fmtHM(hours)} logged</span>
+        <span>{hoursAndMinutes(loggedHours)} logged</span>
         {hackatimeProjectNames.length > 0 && (
           <a href="#hackatime" className="hc-link">
             Hackatime: {hackatimeProjectNames.join(", ")}
@@ -503,7 +500,7 @@ export default async function ReviewDetail({
               items={contributors.map((c) => [
                 c.name,
                 <Mono key={c.userId}>
-                  {c.hackatimeHours === null ? "No Hackatime data" : `${fmtHM(c.hackatimeHours)} Hackatime`} · {fmtHM(c.journalHours)} journals
+                  {c.hackatimeHours === null ? "No Hackatime data" : `${hoursAndMinutes(c.hackatimeHours)} Hackatime`} · {hoursAndMinutes(c.journalHours)} journals
                 </Mono>,
               ])}
             />
@@ -578,53 +575,18 @@ export default async function ReviewDetail({
   // What the first reviewer decided and wrote, for the final reviewer who may overturn it. It sits at the top of the Review tab, so the
   // final reviewer reads it before the form instead of flipping to Overview. The pipeline strip stays on Overview.
   const firstPassCard = isFinalStage && (
-    <Card padding="compact">
-      <p className="hc-heading text-sm">First pass</p>
-      {p.first_pass_verdict && p.first_pass_verdict !== "approved" && (
-        <div className="mt-2">
-          <Callout tone="danger" icon="important">
-            First reviewer proposed {p.first_pass_verdict === "banned" ? "a BAN" : "changes"}. Confirm it, or approve to overturn.
-            {p.first_pass_verdict === "banned" && !access.isOwner && (
-              <p className="mt-1">Only an owner can confirm a ban. Approving sends it to the owner&apos;s second pass.</p>
-            )}
-          </Callout>
-        </div>
-      )}
-      <p className="mt-2 text-sm">
-        {p.first_pass_verdict === "banned"
-          ? "Ban proposed by "
-          : p.first_pass_verdict === "needs_changes"
-            ? "Changes proposed by "
-            : "Passed by "}
-        <strong>{staffName(p.first_pass_by, "a reviewer")}</strong>
-        {p.first_pass_at && (
-          <>
-            {" "}
-            on{" "}
-            <span title={new Date(p.first_pass_at).toUTCString()}>
-              {new Date(p.first_pass_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}
-            </span>
-          </>
-        )}
-        {p.first_pass_hours != null && (
-          <>
-            {" "}
-            · credited <Mono>{p.first_pass_hours}h</Mono> of <Mono>{hours}h</Mono> claimed
-          </>
-        )}
-      </p>
-      {firstPassDeflated > 0 && (
-        <p className="hc-problem mt-1 text-sm">
-          Deflated {firstPassDeflated}h{firstPassCutPct > 0 ? ` (-${firstPassCutPct}%)` : ""}
-        </p>
-      )}
-      {p.first_pass_note && !isOwn && (
-        <div className="mt-2">
-          <p className="hc-eyebrow mb-1">Their note</p>
-          <p className="whitespace-pre-wrap break-words text-sm">{p.first_pass_note}</p>
-        </div>
-      )}
-    </Card>
+    <FirstPassCard
+      verdict={p.first_pass_verdict ?? null}
+      by={p.first_pass_by ?? null}
+      at={p.first_pass_at ?? null}
+      credited={p.first_pass_hours != null ? Number(p.first_pass_hours) : null}
+      logged={loggedHours}
+      journals={journals}
+      totalReason={firstPassAudit?.["DEFLATION REASON"] || null}
+      note={p.first_pass_note || null}
+      isOwner={access.isOwner}
+      isOwn={isOwn}
+    />
   );
 
   const reviewTab = (
@@ -633,24 +595,28 @@ export default async function ReviewDetail({
       {canReview ? (
         <>
           <Card>
-            <h3 className="hc-heading text-base">
-              {isProposedBan ? "Final pass" : secondPassStage ? "Second pass" : "First pass"}
-            </h3>
-            <details className="rv-howto">
-            <summary>How this pass works</summary>
-            <p className="hc-caption text-sm">
-              {isProposedBan
-                ? `A first-pass reviewer proposed banning this. Confirm it, or approve to overturn. Approving credits ${ORE_PER_HOUR} Ore and ${TRACK_XP_PER_HOUR} Track XP for each approved hour. Every verdict needs a note. You can only lower the credited hours.`
-                : secondPassStage
-                  ? `The final verdict, after the first pass. Approving credits ${ORE_PER_HOUR} Ore and ${TRACK_XP_PER_HOUR} Track XP for each approved hour. Every verdict needs a note. You can only lower the credited hours.`
-                  : "Every verdict needs a note. Approving sends this to Second pass, where an owner or a final reviewer gives the verdict, so even with final-reviewer rights your first look is still a proposal. You can only lower the credited hours."}
-            </p>
-            </details>
-            {isReal && (
-              <p className="hc-caption my-3 text-sm">
-                The ship&apos;s hours are the sum of its journal entries. Lower a single entry on the Journals tab, or lower the total here; an entry you leave alone counts in full.
-              </p>
-            )}
+            {/* One row, so the note field stays on screen at 720px tall. Everything that repeats on every ship sits under the link. */}
+            <div className="rf-head">
+              <h3 className="hc-heading text-base">
+                {isProposedBan ? "Final pass" : secondPassStage ? "Second pass" : "First pass"}
+              </h3>
+              <details className="rv-howto">
+                <summary>How this pass works</summary>
+                <p className="hc-caption text-sm">
+                  {isProposedBan
+                    ? `A first-pass reviewer proposed banning this. ${canBan ? "Confirm it, overturn it, or request changes." : "Overturn it or request changes; only an owner can confirm a ban."} Overturning returns the ship to Second pass and credits nothing yet. Every verdict needs a note.`
+                    : secondPassStage
+                      ? `The final verdict, after the first pass. Approving credits ${ORE_PER_HOUR} Ore and ${TRACK_XP_PER_HOUR} Track XP for each approved hour. Every verdict needs a note. You can only lower the credited hours.`
+                      : "Every verdict needs a note. Approving sends this to Second pass, where an owner or a final reviewer gives the verdict, so even with final-reviewer rights your first look is still a proposal. You can only lower the credited hours."}
+                </p>
+                {isReal && (
+                  <p className="hc-caption mt-2 text-sm">
+                    The ship&apos;s hours are the sum of its journal entries. Lower a single entry on the Journals tab, or lower the
+                    total here; an entry you leave alone counts in full.
+                  </p>
+                )}
+              </details>
+            </div>
             {!claimedByOther ? (
               <ReviewForm
               claimed={hasActiveClaim}
@@ -663,7 +629,8 @@ export default async function ReviewDetail({
               isSuper={access.isOwner}
               canEditSubmission={access.canEditSubmission}
               canEditFields={!isReal || (access.canEditSubmission && !isOwn)}
-              secondPass={secondPassStage || isProposedBan}
+              secondPass={finalStageVerdict}
+              proposedBan={isProposedBan}
               track={track}
               researchMode={Boolean(p.research_mode)}
               kind={p.kind === "hardware" ? "hardware" : "software"}
@@ -694,7 +661,7 @@ export default async function ReviewDetail({
               />
             ) : (
               <div className="flex flex-col items-start gap-3 rounded-lg border border-[var(--border)] bg-[var(--sunken)] p-4">
-                <p className="font-bold text-sm">Preview mode: another reviewer has this ship</p>
+                <p className="font-bold text-sm">Preview mode</p>
                 <p className="hc-caption text-sm">
                   You can inspect the project and its evidence. The form opens here when they finish or their claim expires
                   (it lasts 30 minutes without activity).
@@ -707,45 +674,27 @@ export default async function ReviewDetail({
             )}
           </Card>
         </>
-      ) : p.banned_at ? (
-        <Callout tone="danger" icon="important">
-          <strong>This project was banned{p.ban_by ? ` by ${p.ban_by}` : ""} on {formatDateTime(p.banned_at)}.</strong>{" "}
-          It can't be reviewed anymore and can never be shipped again.
-          {p.ban_reason && <span className="mt-1 block whitespace-pre-wrap break-words">Reason: {p.ban_reason}</span>}
-        </Callout>
-      ) : isOwn ? (
-        <EmptyState title="Your own submission" icon="private">
-          Someone else has to review it.
-        </EmptyState>
-      ) : !access.isReviewer ? (
-        <EmptyState title="You are not reviewing" icon="private">
-          Your account is set to not review, so this page is read-only for you.
-        </EmptyState>
-      ) : isFinalStage ? (
-        <Callout tone="neutral" icon="clock">
-          Passed the first review. Waiting on a final reviewer to sign off before Ore is credited.
-        </Callout>
       ) : (
-        <Callout tone="neutral" icon="checkmark">
-          <span className="inline-flex flex-wrap items-center gap-2">
-            Already reviewed <StatusBadge status={p.status} />
-          </span>
-          <p className="mt-1">
-            See the{" "}
-            <TextLink href={`/projects/${p.id}`} className="font-bold">
-              project page
-            </TextLink>{" "}
-            to revert or take further action.
-          </p>
-        </Callout>
+        <ReviewClosed
+          projectId={p.id}
+          status={p.status}
+          banned={p.banned_at ? { by: p.ban_by ?? null, at: p.banned_at, reason: p.ban_reason ?? null } : null}
+          held={isHeld ? { by: p.hold_by ?? null } : null}
+          isOwn={isOwn}
+          isReviewer={access.isReviewer}
+          isFinalStage={isFinalStage}
+          ownProposal={ownProposal}
+        />
       )}
       {flagshipCard}
     </div>
   );
 
+  const showHold = mayShowHold(access, { ...gateShip, isProjectOwner });
+  const noActions = !showHold && !canSendBack && !unshipNote && firstPassPay === null && !canExtend && !canReview;
   const actionsTab = (
     <div className="flex flex-col gap-4 pt-4">
-      {!isHeld && (
+      {showHold && (
         <Details summary="Put this review on hold">
           <form action={holdReview} className="flex flex-col gap-3">
             <input type="hidden" name="projectId" value={p.id} />
@@ -754,7 +703,7 @@ export default async function ReviewDetail({
               Blocks any verdict on this project until you or an admin releases it, e.g. mid-investigation. It stays
               visible in the queue.
             </p>
-            <Textarea name="reason" required rows={2} placeholder="Why hold this (internal, not shown to the builder)..." />
+            <Textarea aria-label="Why hold this" name="reason" required rows={2} placeholder="Why hold this (internal, not shown to the builder)..." />
             <ActionButton
               variant="outline"
               pendingLabel="Holding..."
@@ -782,6 +731,7 @@ export default async function ReviewDetail({
               </label>
             )}
             <Textarea
+              aria-label="Why send this back"
               name="reason"
               required
               rows={2}
@@ -812,7 +762,7 @@ export default async function ReviewDetail({
                 <span>Also remove the first-pass reviewer&apos;s pay</span>
               </label>
             )}
-            <Textarea name="reason" required rows={2} placeholder={isReal ? "Why unship this (the builder sees it)..." : "Why unship this..."} />
+            <Textarea aria-label="Why unship this" name="reason" required rows={2} placeholder={isReal ? "Why unship this (the builder sees it)..." : "Why unship this..."} />
             <ActionButton
               variant="danger"
               pendingLabel="Unshipping..."
@@ -832,7 +782,7 @@ export default async function ReviewDetail({
               For a first pass that shouldn&apos;t be paid. Removes the pending {firstPassPay} Ore of reviewer pay. The ship stays
               where it is, and no Ore balance changes.
             </p>
-            <Textarea name="reason" required rows={2} placeholder="Why remove this pay (kept in the audit log)..." />
+            <Textarea aria-label="Why remove this pay" name="reason" required rows={2} placeholder="Why remove this pay (kept in the audit log)..." />
             <ActionButton variant="outline" pendingLabel="Removing..." confirm="Remove the first-pass reviewer's pay for this ship?">
               Remove first-pass pay
             </ActionButton>
@@ -851,7 +801,7 @@ export default async function ReviewDetail({
                 ? ` Already extended until ${utcLabel(deskShip.deadlineExtendedUntil)}.`
                 : ""}
             </p>
-            <Textarea name="reason" required rows={2} placeholder="Why extend this (kept in the audit log)..." />
+            <Textarea aria-label="Why extend this" name="reason" required rows={2} placeholder="Why extend this (kept in the audit log)..." />
             <ActionButton variant="outline" pendingLabel="Extending..." confirm="Give this project 24 more hours?">
               Extend by 24 hours
             </ActionButton>
@@ -859,12 +809,13 @@ export default async function ReviewDetail({
         </Details>
       )}
 
-      {canReview && (
+      {canReview && canBan && (
         <p className="hc-caption text-sm">
           To ban or propose a ban, use the ban button beside the verdicts on the Review tab. There is one way to do it, so the reason
           and the note go in one place.
         </p>
       )}
+      {noActions && <p className="hc-caption text-sm">No actions are open to you on this ship.</p>}
     </div>
   );
 
@@ -873,21 +824,21 @@ export default async function ReviewDetail({
       <Card>
         <p className="hc-eyebrow">Logged hours</p>
         <p className="mt-1 mb-3">
-          <span className="hc-stat-value">{fmtHM(hours)}</span> <Muted className="text-sm">logged</Muted>
+          <span className="hc-stat-value">{hoursAndMinutes(loggedHours)}</span> <Muted className="text-sm">logged</Muted>
         </p>
         <div className="flex h-2 gap-0.5 rounded-full bg-[var(--sunken)] shadow-[inset_0_0_0_1px_var(--border)]">
           {htPct > 0 && (
             <div
               className="h-full rounded-full"
               style={{ width: `${htPct}%`, ...HOURS_FILL.hackatime }}
-              title={hackatimeHours === null ? "" : `Hackatime: ${fmtHM(hackatimeHours)}`}
+              title={hackatimeHours === null ? "" : `Hackatime: ${hoursAndMinutes(hackatimeHours)}`}
             />
           )}
-          {htPct < 100 && hours > 0 && (
+          {htPct < 100 && loggedHours > 0 && (
             <div
               className="h-full rounded-full"
               style={{ width: `${100 - htPct}%`, ...HOURS_FILL.journals }}
-              title={`Journals: ${fmtHM(journalHours)}`}
+              title={`Journals: ${hoursAndMinutes(exactSum(journals))}`}
             />
           )}
         </div>
@@ -895,12 +846,12 @@ export default async function ReviewDetail({
           <a href="#hackatime" className="hc-link flex items-center gap-2" title="See Hackatime evidence">
             <span className="inline-block size-2.5 shrink-0 rounded-[3px]" style={HOURS_FILL.hackatime} aria-hidden="true" />
             Hackatime
-            <span className="ml-auto">{hackatimeHours === null ? "No Hackatime data" : <span className="hc-mono">{fmtHM(hackatimeHours)}</span>}</span>
+            <span className="ml-auto">{hackatimeHours === null ? "No Hackatime data" : <span className="hc-mono">{hoursAndMinutes(hackatimeHours)}</span>}</span>
           </a>
           <div className="flex items-center gap-2">
             <span className="inline-block size-2.5 shrink-0 rounded-[3px]" style={HOURS_FILL.journals} aria-hidden="true" />
             Journals
-            <span className="hc-mono ml-auto">{fmtHM(journalHours)}</span>
+            <span className="hc-mono ml-auto">{hoursAndMinutes(exactSum(journals))}</span>
           </div>
         </div>
       </Card>
@@ -1197,8 +1148,11 @@ export default async function ReviewDetail({
                   hackatimeDetail={isReal ? reviewDetailState() : undefined}
                   lapses={lapses}
                   repoUrl={p.repo_url ?? null}
+                  // The platform refuses an entry decision outside a ship this reviewer can judge now, so none is offered there.
+                  journalDecisions={!isReal || (canReview && !isProposedBan && !claimedByOther)}
                   usedAi={!!p.used_ai}
                   aiNotes={p.ai_notes ?? null}
+                  noAiDeclaration={isReal && !p.used_ai && !p.ai_use_categories?.includes("no-ai")}
                   canViewAiTime={canViewAiTime}
                 />
               )}
@@ -1264,17 +1218,6 @@ export default async function ReviewDetail({
             </Callout>
           )}
 
-          {isCollaborator && ownBlocked && p.status === "shipped" && (
-            <Callout tone="warning" icon="private">
-              This is your own submission. Another reviewer has to do the first pass.
-            </Callout>
-          )}
-          {isCollaborator && isFinalStage && (
-            <Callout tone="warning" icon="private">
-              Your own submission. Another owner has to give the final verdict.
-            </Callout>
-          )}
-
           <Tabs variant="segmented" sticky tabs={rightTabs} />
         </aside>
       </ReviewSplit>
@@ -1284,12 +1227,10 @@ export default async function ReviewDetail({
         <Suspense fallback={<QueueNav prevId={null} nextHref={null} index={-1} total={0} />}>
           <Await promise={Promise.all([queuePromise, nextPromise])}>
             {([queue, nextHref]) => {
-              // projects.id is a Postgres bigint; compare numerically so a
-              // bigint serialized as a string doesn't miss the match.
-              const idx = queue.findIndex((q) => Number(q.id) === projectId);
+              const idx = queue.indexOf(projectId);
               return (
                 <QueueNav
-                  prevId={idx > 0 ? queue[idx - 1].id : null}
+                  prevId={idx > 0 ? queue[idx - 1] : null}
                   nextHref={nextHref}
                   index={idx}
                   total={queue.length}

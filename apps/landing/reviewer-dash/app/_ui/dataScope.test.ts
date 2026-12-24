@@ -14,11 +14,8 @@ describe("dataScopeFor", () => {
     }
   });
 
-  test("review sub-pages built from fixtures are read-only sample data", () => {
-    for (const path of ["/review/pay", "/review/macros", "/review/erasure"]) {
-      expect(dataScopeFor(path)?.kind).toBe("sample");
-      expect(dataScopeFor(path)?.text).toContain("Read only");
-    }
+  test("pay and erasure draw their own preview note, and built-in macros are not sample rows", () => {
+    for (const path of ["/review/pay", "/review/macros", "/review/erasure"]) expect(dataScopeFor(path), path).toBeNull();
   });
 
   test("age exceptions identify their database writes and audit trail", () => {
@@ -28,10 +25,10 @@ describe("dataScopeFor", () => {
     expect(scope?.text).toContain("audit");
   });
 
-  test("tickets and news are saved, and the Overview never claims a write", () => {
+  test("tickets and news are saved, and the Overview leaves its note to the figures", () => {
     expect(dataScopeFor("/tickets")?.text).toContain("saved to the database");
     expect(dataScopeFor("/news")?.kind).toBe("saved");
-    expect(dataScopeFor("/")?.label).toBe("Read only");
+    expect(dataScopeFor("/")).toBeNull();
   });
 
   test("Community Goals says its participant-facing rows are saved", () => {
@@ -42,7 +39,7 @@ describe("dataScopeFor", () => {
   test("pages that carry their own notice get none", () => {
     expect(dataScopeFor("/notify")).toBeNull();
     expect(dataScopeFor("/review/guidelines")).toBeNull();
-    for (const path of ["/admins", "/reviewers", "/reviewers/lintel"]) expect(dataScopeFor(path), path).toBeNull();
+    for (const path of ["/admins", "/reviewers", "/reviewers/lintel", "/ideas"]) expect(dataScopeFor(path), path).toBeNull();
   });
 
   test("the fulfilment desk and roster say their data is in the database", () => {
@@ -54,7 +51,7 @@ describe("dataScopeFor", () => {
   test("an unknown page defaults to the sample warning, a trailing slash is ignored, and the staff shop is saved", () => {
     expect(dataScopeFor("/shop/")?.kind).toBe("saved");
     expect(dataScopeFor("/shop-detail")?.kind).toBe("saved");
-    expect(dataScopeFor("/ideas")?.text).toContain("memory");
+    expect(dataScopeFor("/projects")?.text).toContain("memory");
     expect(dataScopeFor("/operations/")?.kind).toBe("saved");
   });
 });

@@ -111,7 +111,7 @@ export default async function ShopDetailPage({
               </div>
             </div>
 
-            <form action={updateShopItemDetails} className="mt-4 grid gap-3 sm:grid-cols-[8rem_1fr_1fr_auto] sm:items-end">
+            <form action={updateShopItemDetails} className="hc-align-fields mt-4 grid gap-3 sm:grid-cols-[8rem_1fr_1fr_auto] sm:items-end">
               <input type="hidden" name="id" value={item.id} />
               <Field label="Base price (Ore)" hint={`About $${(item.price * config.economy.oreValueUsd).toFixed(2)} budget`}>
                 <Input name="price" type="number" min={0} defaultValue={item.price} />

@@ -14,7 +14,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   "invalid-handle": "Enter a handle.",
   "short-justification": `Write a justification of at least ${MIN_JUSTIFICATION} characters.`,
   "long-justification": `Keep the justification under ${MAX_JUSTIFICATION} characters.`,
-  "project-id-too-long": "Project IDs can be at most 64 characters.",
+  "project-id-too-long": "That ship number is too long.",
   "unknown-builder": "No builder has that handle.",
   duplicate: "This handle already has an exception.",
   "unknown-project": "That project does not exist.",
@@ -32,7 +32,7 @@ export default async function ReviewAgeExceptionsPage({ searchParams }: { search
   const created = query.created === "1";
   return (
     <div className="flex flex-col gap-6">
-      <ReviewSettingsHeader active="age-exceptions" description="Builders kept in the program outside ages 13 to 18, and why. Every exception needs a reason." readOnlyNote={false} />
+      <ReviewSettingsHeader active="age-exceptions" description="Builders kept in the program outside ages 13 to 18, and why. Every exception needs a reason." />
       {(error || created) && (
         <div role={error ? "alert" : "status"}>
           <Flash error={error} ok={created ? "Age exception added." : null} />
@@ -64,8 +64,8 @@ export default async function ReviewAgeExceptionsPage({ searchParams }: { search
             <Field label="Builder handle" hint="The handle they sign in with.">
               <Input name="handle" autoComplete="off" maxLength={33} required />
             </Field>
-            <Field label="Project ID (optional)" hint="Leave blank for a builder-wide exception.">
-              <Input name="projectId" autoComplete="off" maxLength={64} />
+            <Field label="Ship number (optional)" hint="The # number on the desk. Leave blank for a builder-wide exception.">
+              <Input name="projectId" autoComplete="off" maxLength={64} placeholder="#100003" />
             </Field>
           </div>
           <Field label="Justification" hint={`${MIN_JUSTIFICATION}–${MAX_JUSTIFICATION} characters`}>

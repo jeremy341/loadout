@@ -334,10 +334,14 @@ export async function listDbFormConfigs(): Promise<FormConfigView[]> {
   return rows.map(formConfigView);
 }
 
+export const formExists = (key: string): string => `A form called "${key}" already exists, so nothing was changed. Edit it in its own settings.`;
+
 export async function saveDbFormConfig(
   input: { formKey: string; title: string; description: string; questions: FormQuestionView[]; closeAt: Date | null },
   actorId: string,
   now: Date = new Date(),
+  // The "New form" box: an existing key is refused, so creating never writes over a form.
+  createOnly = false,
 ): Promise<void> {
   if (!/^[a-z0-9_-]{1,50}$/.test(input.formKey)) throw new Error("Form keys use lower-case letters, digits, dashes and underscores.");
   const fields = {
@@ -349,11 +353,14 @@ export async function saveDbFormConfig(
   };
   await db().$transaction(async (tx) => {
     const before = await tx.formConfig.findUnique({ where: { id: input.formKey } });
-    await tx.formConfig.upsert({
-      where: { id: input.formKey },
-      create: { id: input.formKey, name: input.title, fields, open: formOpen(input.closeAt, now) },
-      update: { name: input.title, fields, open: formOpen(input.closeAt, now) },
-    });
+    const create = { id: input.formKey, name: input.title, fields, open: formOpen(input.closeAt, now) };
+    if (createOnly) {
+      if (before) throw new Error(formExists(input.formKey));
+      // A plain create: of two at once, the second fails on the key.
+      await tx.formConfig.create({ data: create });
+    } else {
+      await tx.formConfig.upsert({ where: { id: input.formKey }, create, update: { name: input.title, fields, open: formOpen(input.closeAt, now) } });
+    }
     await recordAudit(tx, {
       actorId,
       action: "form_config.save",

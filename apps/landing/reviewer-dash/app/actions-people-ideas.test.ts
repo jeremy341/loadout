@@ -111,3 +111,17 @@ describe("correcting a real ship's approved hours", () => {
     expect(url.searchParams.get("ok")).toBe("Saved. Paid 5 Ore.");
   });
 });
+
+describe("owner actions with no store for a real ship", () => {
+  beforeEach(() => { redirects.length = 0; });
+
+  test("say that nothing changed instead of returning quietly", async () => {
+    for (const run of [actions.archiveProject, actions.rejectProject, actions.unrejectProject, actions.reReviewProject]) {
+      const data = new FormData();
+      data.set("projectId", "100001");
+      data.set("reason", "Not for this programme.");
+      await expect(run(data)).rejects.toThrow("REDIRECT /projects/100001");
+      expect(noticeError()).toContain("nothing was changed");
+    }
+  });
+});

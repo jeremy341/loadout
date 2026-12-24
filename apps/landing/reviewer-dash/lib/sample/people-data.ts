@@ -493,6 +493,18 @@ export async function teamKeysForEmails(emails: readonly string[]): Promise<stri
   return people.map(teamIdentifier);
 }
 
+// The team-page key of each owner email, so an owner is one row on the team pages, not one under the email and one under their key.
+// An owner who has never signed in has no person row yet; the name part of the email stands in until they do.
+export async function ownerTeamKeys(emails: readonly string[]): Promise<string[]> {
+  if (sampleStaffEnabled() || !databaseConfigured() || emails.length === 0) return [...new Set(emails.map(handleForEmail))];
+  const people = await db().person.findMany({
+    where: { email: { in: [...emails] } },
+    select: { id: true, email: true, displayName: true, handle: true, slackId: true },
+  });
+  const keys = new Map(people.map((person) => [person.email.toLowerCase(), teamIdentifier(person)]));
+  return [...new Set(emails.map((email) => keys.get(email.toLowerCase()) ?? handleForEmail(email)))];
+}
+
 // The team-page key of each of these people, the same key teamKeysForEmails and the roster use.
 export async function teamKeysForPeople(ids: readonly string[]): Promise<Map<string, string>> {
   const unique = [...new Set(ids)];

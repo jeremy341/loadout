@@ -144,6 +144,7 @@ export function BulkUploadShopItemsForm() {
       <div className="flex flex-col gap-1.5">
         <input
           ref={fileRef}
+          aria-label="CSV file"
           type="file"
           accept=".csv,text/csv"
           onChange={onFile}

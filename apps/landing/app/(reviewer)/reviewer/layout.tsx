@@ -25,6 +25,7 @@ import Tooltips from "@/reviewer-dash/app/_ui/Tooltips";
 import NavPending from "@/reviewer-dash/app/_ui/NavPending";
 import ThemeBridge from "@/reviewer-dash/app/_ui/ThemeBridge";
 import ViewAs from "@/reviewer-dash/app/_ui/ViewAs";
+import VerdictNotice from "@/reviewer-dash/app/_ui/VerdictNotice";
 import SampleDataInfo from "@/reviewer-dash/app/_ui/SampleDataInfo";
 import { buildNav } from "@/reviewer-dash/app/_ui/nav";
 import { Icon, Mono } from "@/reviewer-dash/app/_ui/ui";
@@ -74,6 +75,7 @@ export default async function ReviewerLayout({ children }: { children: React.Rea
       <div className="admin-shell">
         <Tooltips />
         <NavPending />
+        <VerdictNotice />
         <a className="rv-skip" href="#main">
           Skip to content
         </a>
@@ -100,10 +102,13 @@ export default async function ReviewerLayout({ children }: { children: React.Rea
             )}
             <div className="rv-topbar-end flex min-w-0 max-w-full items-center justify-end gap-2 sm:gap-3">
               <span className="hidden text-sm 2xl:inline">
-                <span className="font-medium">{firstName}</span>{" "}
-                <span className="hc-muted">
-                  (<Mono>{session.slackId}</Mono>)
-                </span>
+                <span className="font-medium">{firstName}</span>
+                {session.slackId !== session.personId && (
+                  <span className="hc-muted">
+                    {" "}
+                    (<Mono>{session.slackId}</Mono>)
+                  </span>
+                )}
               </span>
               {/* The page note and this control explain the reviewer sample-preview boundary. */}
               {reviewerSamplesOn() && <SampleDataInfo />}
@@ -113,7 +118,8 @@ export default async function ReviewerLayout({ children }: { children: React.Rea
               </Link>
               <form method="post" action="/api/auth/signout">
                 <button type="submit" className="hc-btn hc-btn-ghost hc-btn-sm" title="Sign out" aria-label="Sign out">
-                  Sign out
+                  <Icon glyph="door-leave" size={20} className="rv-topbar-icon" />
+                  <span className="rv-topbar-word">Sign out</span>
                 </button>
               </form>
             </div>

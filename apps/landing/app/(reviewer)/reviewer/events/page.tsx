@@ -2,6 +2,8 @@ import "@/reviewer-dash/app/_ui/stacked-table.css";
 import { requirePage } from "@/reviewer-dash/lib/guard";
 import { listEvents, EVENT_TYPES, type DashEventRow } from "@/reviewer-dash/lib/db";
 import { createEvent, stopEvent, deleteEvent } from "@/reviewer-dash/app/actions";
+import { slackHandles } from "@/reviewer-dash/lib/slack";
+import { staffName } from "@/reviewer-dash/lib/staffName";
 import { CreateEventForm } from "@/reviewer-dash/app/_components/CreateEventForm";
 import {
   ActionButton,
@@ -53,6 +55,7 @@ export default async function EventsPage({
   await requirePage("owner");
   const { error, created } = await searchParams;
   const events = await listEvents();
+  const names = await slackHandles(events.map((ev) => ev.created_by));
 
   return (
     <div className="flex flex-col gap-6">
@@ -72,7 +75,7 @@ export default async function EventsPage({
       <Card padding="flush">
         <CardHeader title="All events" icon="event-code" count={events.length} />
         <div className="stk">
-        <Table headers={["Event", "Status", "Window (UTC)", ""]}>
+        <Table headers={["Event", "Status", "Window (UTC)", <span key="actions" className="sr-only">Actions</span>]}>
           {events.map((ev) => {
             const st = status(ev);
             const note = typeof ev.config.note === "string" ? ev.config.note : "";
@@ -92,7 +95,9 @@ export default async function EventsPage({
                   )}
                 </td>
                 <td>
-                  <Badge tone={STATUS_TONE[st]}>{st}</Badge>
+                  <Badge tone={STATUS_TONE[st]}>
+                    <span className="capitalize">{st}</span>
+                  </Badge>
                 </td>
                 <td className="text-sm" data-wide>
                   <div>
@@ -100,7 +105,7 @@ export default async function EventsPage({
                   </div>
                   {ev.created_by && (
                     <div className="text-xs">
-                      <Muted>by {ev.created_by.replace(/\s*\([^)]*\)\s*$/, "")}</Muted>
+                      <Muted>by {staffName(names.get(ev.created_by) ?? ev.created_by)}</Muted>
                     </div>
                   )}
                 </td>

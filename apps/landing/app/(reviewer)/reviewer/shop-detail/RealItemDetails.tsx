@@ -19,7 +19,7 @@ function PricingCard({ item, kinds }: { item: StaffCatalogueItem; kinds: string[
         {item.reservedFor && <Badge tone="info">Only for {item.reservedFor}</Badge>}
         {item.delivery === "digital" && <Badge outline>Link or code</Badge>}
       </div>
-      <form action={setItemPricing} className="mt-4 grid gap-3 sm:grid-cols-[8rem_1fr_1fr_auto] sm:items-end">
+      <form action={setItemPricing} className="hc-align-fields mt-4 grid gap-3 sm:grid-cols-[8rem_1fr_1fr_auto] sm:items-end">
         <input type="hidden" name="id" value={item.id} />
         <Field label="Base price (Ore)" hint={`About $${(item.baseOre * config.economy.oreValueUsd).toFixed(2)} budget`}>
           <Input name="price" type="number" min={0} max={PRICE_MAX} step={1} defaultValue={item.baseOre} required />

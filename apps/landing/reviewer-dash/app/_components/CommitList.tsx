@@ -244,7 +244,7 @@ function CommitRow({
             href={c.url}
             target="_blank"
             rel="noreferrer"
-            className="hc-link"
+            className="hc-link inline-block py-1"
             onMouseEnter={canDiff && !open ? () => schedule(true, 350) : undefined}
             onMouseLeave={canDiff ? () => schedule(false, 200) : undefined}
             title={c.sha}
@@ -378,7 +378,7 @@ export function CommitList({
       }
       const data = (await res.json()) as CommitResult;
       if (data.error) {
-        setLoadError(data.error);
+        setLoadError("Failed to load more commits. Try again in a moment.");
         return;
       }
       if (data.commits.length > 0) {
@@ -428,7 +428,7 @@ export function CommitList({
   if (result.error)
     return (
       <EmptyState title="Couldn't load commits" icon="github">
-        {result.error}
+        Open the repo link to check the commits, or reload to try again.
       </EmptyState>
     );
   if (result.commits.length === 0 && commits.length === 0) return <EmptyState title="No commits" icon="github" />;

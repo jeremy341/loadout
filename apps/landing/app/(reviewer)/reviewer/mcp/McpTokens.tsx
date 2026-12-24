@@ -77,7 +77,10 @@ export function McpTokens({
         setLabel("");
       } else setError(res.error);
     });
-  const revoke = (id: number) => start(async () => void (await revokeMcpToken(id)));
+  const revoke = (id: number) => {
+    if (!window.confirm("Revoke this token? Anything using it stops working.")) return;
+    start(async () => void (await revokeMcpToken(id)));
+  };
 
   return (
     <>

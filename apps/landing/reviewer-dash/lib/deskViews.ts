@@ -13,6 +13,7 @@ import {
   type ViolationRow,
 } from "./db";
 import { loadAudits } from "./real";
+import { staffName } from "./staffName";
 import { reviewerSamplesOn } from "./sample/availability";
 
 type Loaded<T> = { source: "live" | "sample"; data: T } | { source: "unavailable" };
@@ -33,11 +34,17 @@ export type OverviewData = {
 };
 type OverviewScope = { days: number; moderation: boolean; review: boolean };
 
+// A correction is not a verdict, so it is not worded as one.
+export function feedText(reviewer: string, verdict: string, project: string): string {
+  const name = reviewer.replace(/\s*\(.*\)$/, "");
+  return verdict === "hours_corrected" ? `${name} corrected the hours on ${project}` : `${name} gave ${verdict.replaceAll("_", " ")} on ${project}`;
+}
+
 async function liveFeed(limit: number): Promise<FeedItem[]> {
   const { audits } = await loadAudits();
   return audits.slice(0, limit).map((audit) => ({
     kind: "review" as const,
-    text: `${audit.reviewer.replace(/\s*\(.*\)$/, "")} gave ${audit.verdict.replaceAll("_", " ")} on ${audit.project_name}`,
+    text: feedText(staffName(audit.reviewer), audit.verdict, audit.project_name),
     detail: audit.note.slice(0, 140),
     href: `/review/${audit.project_id}`,
     when: audit.created_at,

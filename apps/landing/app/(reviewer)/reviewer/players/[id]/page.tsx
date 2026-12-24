@@ -1,9 +1,11 @@
 import { notFound } from "next/navigation";
 import { requirePage } from "@/reviewer-dash/lib/guard";
+import { LOG_LABEL, LOG_TONE } from "@/reviewer-dash/lib/moderationLabels";
 import { banIsActive, getPlayer, listReportsAgainst } from "@/reviewer-dash/lib/db";
 import { creditFor } from "@/lib/platform/review";
 import { impersonationEnabled } from "@/lib/platform/impersonation";
 import { banLength } from "@/reviewer-dash/lib/sample/moderation-data";
+import { slackHandles } from "@/reviewer-dash/lib/slack";
 import { isSafeUrl } from "@/reviewer-dash/lib/safeUrl";
 import { fetchHackatimeReportForPlayer } from "@/reviewer-dash/lib/hackatime";
 import { emptyHackatimeReport } from "@/reviewer-dash/lib/hackatimeEvidence";
@@ -67,6 +69,8 @@ export default async function PlayerPage({
   const activeBan = bans.find(banIsActive) ?? null;
   const reports = owner ? await listReportsAgainst(user.id) : [];
   const openReports = reports.filter((r) => r.status === "open").length;
+  // A move on a sample builder is saved under the staff member's id; show the name.
+  const names = await slackHandles([...proposals.map((p) => p.proposed_by), ...actions.map((a) => a.actor)]);
 
   const approvedHours =
     Math.round(
@@ -300,7 +304,7 @@ export default async function PlayerPage({
                 <li key={`p-${p.id}`} className={`${ROW} flex flex-wrap items-baseline gap-3 text-sm`}>
                   <Badge tone="warning">Proposed</Badge>
                   <span className="flex-1">
-                    {banLength(p.days)}, {p.reason}, by {p.proposed_by}. A different owner confirms it on Bans.
+                    {banLength(p.days)}, {p.reason}, by {names.get(p.proposed_by) ?? p.proposed_by}. A different owner confirms it on Bans.
                   </span>
                   <Muted className="text-xs">
                     <Mono>{formatDateTime(p.created_at)}</Mono>
@@ -337,10 +341,10 @@ export default async function PlayerPage({
           <ul>
             {actions.map((a) => (
               <li key={a.id} className={`${ROW} flex flex-wrap items-baseline gap-3 text-sm`}>
-                <Badge>{a.action}</Badge>
+                <Badge tone={LOG_TONE[a.action] ?? "neutral"}>{LOG_LABEL[a.action] ?? a.action}</Badge>
                 <span className="flex-1 break-words">{a.detail}</span>
                 <Muted className="text-xs">
-                  {a.actor}, <Mono>{formatDateTime(a.created_at)}</Mono>
+                  {names.get(a.actor) ?? a.actor}, <Mono>{formatDateTime(a.created_at)}</Mono>
                 </Muted>
               </li>
             ))}

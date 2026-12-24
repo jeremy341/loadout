@@ -34,7 +34,6 @@ export default function SampleDataInfo() {
         aria-expanded={open}
         aria-controls="rv-info-panel"
         aria-label="About the data on this site"
-        title="About the data on this site"
         onClick={() => setOpen((o) => !o)}
       >
         <Icon glyph="info" size={20} />

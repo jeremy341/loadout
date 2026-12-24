@@ -1,5 +1,20 @@
 import { describe, expect, test } from "bun:test";
-import { doubleDipView } from "./doubleDip";
+import { doubleDipLines, doubleDipView } from "./doubleDip";
+
+describe("doubleDipLines", () => {
+  test("drops the repeated title and gives each match its own line", () => {
+    const lines = doubleDipLines("https://x already appears in Sprig but the builder did NOT disclose it. Possible double dip. same repository; same commits.");
+    expect(lines.lead).toBe("https://x already appears in Sprig but the builder did NOT disclose it.");
+    expect(lines.matches).toEqual(["same repository", "same commits"]);
+  });
+
+  test("a note with one match stays one paragraph", () => {
+    expect(doubleDipLines("Builder disclosed this was submitted to Sprig. same repository.")).toEqual({
+      lead: "Builder disclosed this was submitted to Sprig. same repository.",
+      matches: [],
+    });
+  });
+});
 
 describe("doubleDipView", () => {
   test("no note, no banner", () => {

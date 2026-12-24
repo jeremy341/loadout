@@ -246,7 +246,7 @@ export function NextStepPanel({ order, next }: { order: DeskShopOrder; next: Nex
           </DeskForm>
         );
       case "mark_delivered":
-        return <DeskForm action={markDeskDelivered} submit="Mark delivered" pending="Saving…"><OrderField order={order} /></DeskForm>;
+        return <DeskForm action={markDeskDelivered} submit="Mark delivered" pending="Saving…" confirm="Mark this order delivered? Its shipping address is then deleted."><OrderField order={order} /></DeskForm>;
       case "send_delivery":
         return (
           <DeskForm action={sendDeskDelivery} submit="Send to the buyer" pending="Sending…">

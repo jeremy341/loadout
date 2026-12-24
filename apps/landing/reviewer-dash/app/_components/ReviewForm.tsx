@@ -13,7 +13,14 @@ import {
 } from "react";
 import { REVIEW_MACROS, MAX_REVIEW_NOTE_LENGTH, expandMacro, hasUnfilledMacroPlaceholder, showReviewMacroPrompt, type CustomReviewMacro } from "@/reviewer-dash/lib/reviewMacros";
 import { dismissReviewerMacroPrompt } from "@/reviewer-dash/app/actions";
-import { reviewProject, applySubmissionEdits, saveReviewDraft, claimForReview, endReviewClaim } from "@/reviewer-dash/app/actions";
+import { reviewProject, applySubmissionEdits, saveReviewDraft, claimForReview, endReviewClaim, sendVerdictOnLeave } from "@/reviewer-dash/app/actions";
+import { redirectErrorMessage, redirectTarget } from "@/reviewer-dash/lib/redirectTarget";
+import { implicitSubmitKey } from "@/reviewer-dash/lib/reviewKeys";
+import { mayShowBan } from "@/reviewer-dash/lib/reviewGates";
+import { isRealReviewId } from "@/reviewer-dash/lib/reviewerSamples";
+import { settleLeftVerdict } from "@/reviewer-dash/lib/verdictLeave";
+import { staffName } from "@/reviewer-dash/lib/staffName";
+import { announceVerdict } from "@/reviewer-dash/app/_ui/VerdictNotice";
 import {
   CHANGE_REASONS,
   CHANGE_REASON_LABELS,
@@ -70,25 +77,14 @@ function AuditTextarea(props: ComponentPropsWithRef<"textarea">) {
   );
 }
 
-// The ?error= message of a redirect() an action threw, or null for any other
-// error (including a redirect onward to the next project).
-function bouncedError(err: unknown): string | null {
-  const digest = err && typeof err === "object" && "digest" in err ? err.digest : null;
-  if (typeof digest !== "string" || !digest.startsWith("NEXT_REDIRECT")) return null;
-  const target = digest.split(";").slice(2, -2).join(";");
-  try {
-    return new URL(target, window.location.href).searchParams.get("error");
-  } catch {
-    return null;
-  }
-}
-
-type ServerSave = "idle" | "saving" | "saved" | "error" | "stale";
+// "local": a real ship keeps no shared draft, so the only copy is this browser's.
+type ServerSave = "idle" | "saving" | "saved" | "local" | "error" | "stale";
 
 const SAVE_LABELS: Record<ServerSave, string> = {
   idle: "Autosaves as you type",
   saving: "Saving draft…",
   saved: "Draft saved",
+  local: "Draft kept in this browser",
   error: "Draft kept in this browser only",
   stale: "Draft kept in this browser only",
 };
@@ -220,7 +216,9 @@ function ReviewFieldInput({ field, onChange }: { field: ReviewField; onChange: (
   );
 }
 
-function PersonHoursInput({ person, onCut }: { person: PersonHours; onCut: (personId: string, cutHours: number) => void }) {
+const NOTE_HINT_ID = "review-note-hint";
+
+function PersonHoursInput({ person, onCut }: { person: PersonHours; onCut: (cutHours: number) => void }) {
   const [value, setValue] = useState(String(person.hours));
   return (
     <InlineNumber label={`${person.name}'s hours to credit`} hint={`At most ${person.hours}h, their journal time this ship`}>
@@ -235,7 +233,7 @@ function PersonHoursInput({ person, onCut }: { person: PersonHours; onCut: (pers
         onBlur={() => {
           const kept = Math.min(person.hours, Math.max(0, Math.round((Number(value) || 0) * 10) / 10));
           setValue(String(kept));
-          onCut(person.personId, round1(person.hours - kept));
+          onCut(round1(person.hours - kept));
         }}
         className="w-28"
       />
@@ -344,6 +342,7 @@ export function ReviewForm({
   defaultHours,
   journalDeflatedHours = 0,
   secondPass = false,
+  proposedBan = false,
   track,
   researchMode = false,
   kind = "software",
@@ -375,6 +374,8 @@ export function ReviewForm({
    * (Journals tab / setJournalHours), shown apart from what this form lowers. */
   journalDeflatedHours?: number;
   secondPass?: boolean;
+  /** The verdict decides a proposed ban. */
+  proposedBan?: boolean;
   /** The project's one track (Tools, Systems, Compute or Hardware). All Track XP from this ship goes to it. */
   track: string;
   /** Research Mode is a modifier: expect a question, a method, measurements and a write-up. It earns no extra XP. */
@@ -468,7 +469,10 @@ export function ReviewForm({
   // pre-journal total in the label.
   // Per-person cuts on a team ship, in hours, by person: any cut needs the deflation reason too.
   const [teamCuts, setTeamCuts] = useState<Record<string, number>>({});
-  const teamCut = round1(Object.values(teamCuts).reduce((sum, cut) => sum + cut, 0));
+  // Keyed by the person and their journal hours: a journal cut changes the hours without remounting the form, so the input starts
+  // again from the new figure and a cut typed against the old one no longer counts.
+  const cutKey = (person: PersonHours) => `${person.personId}:${person.hours}`;
+  const teamCut = round1(team.reduce((sum, person) => sum + (teamCuts[cutKey(person)] ?? 0), 0));
   const needsDeflationReason = deflated || journalDeflatedHours > 0 || teamCut > 0;
   const rawClaimedHours = round1(claimedHours + journalDeflatedHours);
 
@@ -557,6 +561,10 @@ export function ReviewForm({
     // exist, so every further save would fail the same way (one per keystroke).
     // Stop trying and ask for a reload instead; the local copy carries over.
     if (staleDeploy.current) return;
+    if (isRealReviewId(projectId)) {
+      setServerSave("local");
+      return;
+    }
     // Notes of a ship this reviewer does not hold stay in this browser only: they must not overwrite the draft of whoever does.
     if (claimRefused.current || !claimedRef.current) return;
     setServerSave("saving");
@@ -709,9 +717,32 @@ export function ReviewForm({
   // of this same URL, which unmounts with submittedRef set; comparing the
   // pathname keeps the draft in that case.
   const mountedPathname = useRef<string | null>(null);
+  const mounted = useRef(false);
+  // The verdict waiting out its Undo window, captured at click time.
+  const pendingFd = useRef<FormData | null>(null);
   useEffect(() => {
+    mounted.current = true;
     mountedPathname.current = window.location.pathname;
     return () => {
+      mounted.current = false;
+      const waiting = pendingFd.current;
+      if (waiting) {
+        // Leaving the screen inside the Undo window sends the verdict: only Undo cancels it (lib/verdictLeave.ts).
+        pendingFd.current = null;
+        void settleLeftVerdict({
+          shipId: projectId,
+          openedAt: mountedPathname.current ?? "",
+          now: window.location.pathname,
+          claim: claimedRef.current ? Promise.resolve(true) : (claimRequest.current ?? Promise.resolve(false)),
+          send: () => sendVerdictOnLeave(waiting),
+        })
+          .catch((err: unknown) => ({ ok: false, shipId: projectId, message: actionErrorMessage(err, "send your verdict") }))
+          .then((notice) => {
+            if (notice.ok) clearDraft();
+            announceVerdict(notice);
+          });
+        return;
+      }
       if (submittedRef.current && window.location.pathname !== mountedPathname.current) clearDraft();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -827,7 +858,6 @@ export function ReviewForm({
   // it. The FormData is captured at click time and held here until then.
   const [undoLeft, setUndoLeft] = useState<number | null>(null);
   const undoWindowOpen = undoLeft !== null;
-  const pendingFd = useRef<FormData | null>(null);
 
   useEffect(() => {
     if (undoLeft === null) return;
@@ -841,7 +871,8 @@ export function ReviewForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [undoLeft]);
 
-  // Leaving the page inside the window would drop the verdict silently.
+  // Closing or reloading the tab inside the window would drop the verdict, so the browser asks first. Leaving by an in-app route
+  // sends it instead (the unmount effect above).
   useEffect(() => {
     if (!undoWindowOpen) return;
     const warn = (ev: BeforeUnloadEvent) => ev.preventDefault();
@@ -887,17 +918,19 @@ export function ReviewForm({
     setSubmitError("");
     setUndone(false);
     setPendingVerdict(verdict);
-    const start = () => {
-      pendingFd.current = fd;
-      setUndoLeft(UNDO_SECONDS);
-    };
+    pendingFd.current = fd;
     // The verdict needs the claim. Normally an edit took it long ago; a verdict sent straight from a restored draft takes it here,
     // and the countdown starts only once the server has said yes.
-    if (claimedRef.current) start();
+    if (claimedRef.current) setUndoLeft(UNDO_SECONDS);
     else
       void ensureClaim().then((ok) => {
-        if (ok) start();
-        else setPendingVerdict(null);
+        // Left while claiming: the unmount effect has the verdict now.
+        if (!mounted.current) return;
+        if (ok) setUndoLeft(UNDO_SECONDS);
+        else {
+          pendingFd.current = null;
+          setPendingVerdict(null);
+        }
       });
   };
 
@@ -921,11 +954,15 @@ export function ReviewForm({
           "The verdict didn't go through. The project probably changed while you had it open (someone else reviewed it, or it left the review queue). Reload to see where it stands. Your notes are kept in this browser.",
         );
       } catch (err) {
-        clearReviewCheer();
+        // A verdict that sticks arrives here too (the redirect to the next ship), so the celebration flag is only dropped for a
+        // refusal or a real error.
+        if (redirectTarget(err) === null || redirectErrorMessage(err)) clearReviewCheer();
         // A validation failure redirects back to this same page with ?error=,
         // which doesn't remount the form: re-enable it and repeat the message
         // next to the buttons, where the reviewer is looking.
-        const bounced = bouncedError(err);
+        const bounced = redirectErrorMessage(err);
+        // Left the screen while it was being sent: say a refusal from the layout, since this form is gone.
+        if (bounced && !mounted.current) announceVerdict({ ok: false, shipId: projectId, message: bounced });
         if (bounced) {
           submittedRef.current = false;
           setPendingVerdict(null);
@@ -954,7 +991,9 @@ export function ReviewForm({
   };
 
   const credit = creditFor(hours * 60);
-  const creditLine = secondPass ? (
+  const creditLine = proposedBan ? (
+    <>Overturning returns the ship to Second pass. Nothing is credited yet.</>
+  ) : secondPass ? (
     <>
       Approving credits <span className="font-bold">{hours}h</span> · {credit.ore.toLocaleString()} Ore · {round1(hours * TRACK_XP_PER_HOUR).toLocaleString()} Track XP
     </>
@@ -1008,24 +1047,16 @@ export function ReviewForm({
     <div className="rf flex flex-col gap-4">
       {claimRow}
 
-      <form ref={formRef} data-review-form onSubmit={onSubmit} onInput={onEdit} className="rf-form">
-        {draftSource === "local" && (
-          <Callout tone="warning" icon="history">
-            Restored your unsaved notes from last time you had this open.
-          </Callout>
-        )}
-        {draftSource === "server" && (
-          <Callout tone="info" icon="history">
-            Started from {serverDraft?.by || "another reviewer"}&apos;s in-progress notes
-            {serverDraft?.at ? ` (${formatDateTime(serverDraft.at)})` : ""}. Edit anything before you
-            decide. Whatever you type here saves for anyone else who opens this project too.
-          </Callout>
-        )}
-        {draftSource === "firstPass" && (
-          <Callout tone="neutral" icon="history">
-            Started from the first reviewer&apos;s notes. Edit anything before you decide.
-          </Callout>
-        )}
+      <form
+        ref={formRef}
+        data-review-form
+        onSubmit={onSubmit}
+        onInput={onEdit}
+        onKeyDown={(e) => {
+          if (implicitSubmitKey(e, (e.target as HTMLElement).tagName)) e.preventDefault();
+        }}
+        className="rf-form"
+      >
         <input type="hidden" name="projectId" value={projectId} />
         <input type="hidden" name="repoOpened" defaultValue="0" ref={repoOpened} />
         <input type="hidden" name="demoOpened" defaultValue="0" ref={demoOpened} />
@@ -1046,13 +1077,11 @@ export function ReviewForm({
           </Callout>
         )}
         <div className="flex flex-col gap-4">
-          <p className="hc-eyebrow">Verdict</p>
-          <Field
-            label="Note to the builder"
-            hint={`Required. Be friendly and specific, and show their work is good. Built-in shortcuts: ${REVIEW_MACROS.map((m) => m.trigger).join(", ")}. Your custom shortcuts work here too.`}
-          >
+          {/* The note comes first and its guidance follows it, so the box is on screen when the page opens. */}
+          <Field label="Note to the builder">
             <AuditTextarea
               name="note"
+              aria-describedby={NOTE_HINT_ID}
               data-review-note
               required
               maxLength={MAX_REVIEW_NOTE_LENGTH}
@@ -1077,6 +1106,27 @@ export function ReviewForm({
               rows={4}
             />
           </Field>
+          <p id={NOTE_HINT_ID} className="hc-label-hint -mt-2">
+            Required. Be friendly and specific, and show their work is good. Built-in shortcuts:{" "}
+            {REVIEW_MACROS.map((m) => m.trigger).join(", ")}. Your custom shortcuts work here too.
+          </p>
+          {draftSource === "local" && (
+            <Callout tone="warning" icon="history">
+              Restored your unsaved notes from last time you had this open.
+            </Callout>
+          )}
+          {draftSource === "server" && (
+            <Callout tone="info" icon="history">
+              Started from {staffName(serverDraft?.by, "another reviewer")}&apos;s in-progress notes
+              {serverDraft?.at ? ` (${formatDateTime(serverDraft.at)})` : ""}. Edit anything before you
+              decide. Whatever you type here saves for anyone else who opens this project too.
+            </Callout>
+          )}
+          {draftSource === "firstPass" && (
+            <Callout tone="neutral" icon="history">
+              Started from the first reviewer&apos;s notes. Edit anything before you decide.
+            </Callout>
+          )}
           <div className="flex flex-col gap-2">
             <p className="hc-label">
               If you request changes, why?
@@ -1142,7 +1192,7 @@ export function ReviewForm({
             <div className="flex flex-col gap-2">
               <p className="hc-caption text-xs">Lower one person&apos;s hours here to cut only their entries. The ship total above still caps the whole team.</p>
               {team.map((person) => (
-                <PersonHoursInput key={person.personId} person={person} onCut={(personId, cut) => setTeamCuts((all) => ({ ...all, [personId]: cut }))} />
+                <PersonHoursInput key={cutKey(person)} person={person} onCut={(cut) => setTeamCuts((all) => ({ ...all, [cutKey(person)]: cut }))} />
               ))}
             </div>
           )}
@@ -1305,6 +1355,8 @@ export function ReviewForm({
 
         <ReviewVerdictBar
           secondPass={secondPass}
+          overturn={proposedBan}
+          canBan={mayShowBan({ isOwner: isSuper }, secondPass)}
           pendingVerdict={pendingVerdict}
           undoLeft={undoLeft}
           undone={undone}

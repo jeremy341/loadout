@@ -1,3 +1,4 @@
+import "@/reviewer-dash/app/_ui/stacked-table.css";
 import { listStaffCatalogue, STOCK_MAX, type StaffCatalogueItem } from "@/lib/platform/shop-admin-data";
 import { DISCOUNT_CAP_PERCENT } from "@/lib/platform/shop";
 import { saleEndField, saleEndText, salePercentAt, SALE_MAX_PERCENT, type ShopSale } from "@/lib/platform/shop-sale";
@@ -76,7 +77,7 @@ function SaleCard({ sale, now }: { sale: ShopSale | null; now: Date }) {
 function EndSaleForm({ ended }: { ended: boolean }) {
   return (
     <form action={endSale}>
-      <ActionButton variant="outline" size="sm" pendingLabel="Ending...">{ended ? "Clear" : "End sale now"}</ActionButton>
+      <ActionButton variant="outline" size="sm" pendingLabel="Ending..." confirm={ended ? undefined : "End the shop-wide sale now?"}>{ended ? "Clear" : "End sale now"}</ActionButton>
     </form>
   );
 }
@@ -97,7 +98,7 @@ function StockForm({ item, option, units }: { item: StaffCatalogueItem; option: 
 function ItemRow({ item }: { item: StaffCatalogueItem }) {
   return (
     <tr className="align-top">
-      <td className="min-w-48">
+      <td className="min-w-48" data-wide>
         <span className="font-bold">{item.name}</span>
         <span className="mt-1 flex flex-wrap gap-1">
           <Badge outline>{item.kind}</Badge>
@@ -110,15 +111,15 @@ function ItemRow({ item }: { item: StaffCatalogueItem }) {
           Edit<span className="sr-only"> {item.name}</span>
         </a>
       </td>
-      <td className="whitespace-nowrap">{item.baseOre.toLocaleString("en-GB")} Ore</td>
-      <td>
+      <td className="whitespace-nowrap" data-label="Price">{item.baseOre.toLocaleString("en-GB")} Ore</td>
+      <td data-label="Units left">
         {item.stock.length === 0 ? (
           <span className="hc-caption text-sm">No stock row: run the shop seed.</span>
         ) : (
           <div className="flex flex-col gap-1">{item.stock.map((row) => <StockForm key={row.option} item={item} option={row.option} units={row.units} />)}</div>
         )}
       </td>
-      <td><ShowForm item={item} /></td>
+      <td data-end><ShowForm item={item} /></td>
     </tr>
   );
 }
@@ -163,9 +164,11 @@ export async function RealShop({ ok, error }: { ok?: string; error?: string }) {
         {items.length === 0 ? (
           <EmptyState title="The shop is not seeded yet" icon="bag">Run the shop seed to add the catalogue to the database.</EmptyState>
         ) : (
-          <Table headers={["Item", "Price", "Units left", "Shown"]}>
-            {items.map((item) => <ItemRow key={item.id} item={item} />)}
-          </Table>
+          <div className="stk">
+            <Table headers={["Item", "Price", "Units left", "Shown"]}>
+              {items.map((item) => <ItemRow key={item.id} item={item} />)}
+            </Table>
+          </div>
         )}
       </Card>
     </div>

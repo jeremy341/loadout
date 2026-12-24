@@ -6,8 +6,7 @@
 .fd-back { align-self: flex-start; font-size: 14px; }
 .fd-links { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 
-.fd-head { margin: 0; }
-.fd-head-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.fd-page > .hc-page-head { margin: 0; }
 
 /* ---- List tools: one search row, then the two filter rows as quiet, scrollable chips ---- */
 .fd-tools { display: flex; flex-direction: column; gap: 12px; }
@@ -80,11 +79,8 @@
 @media (max-width: 640px) {
   .fd-table { display: none; }
   .fd-rows { display: block; }
-  /* Phone targets stay 44px; the chip rows scroll sideways instead of stacking into four lines. */
+  /* Phone targets stay 44px. The chips wrap, so no filter sits off the screen. */
   .fd-chip { min-height: 44px; }
-  .fd-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-block: 2px; margin-inline: -16px; padding-inline: 16px; scroll-padding-inline: 16px; }
-  .fd-chips::-webkit-scrollbar { display: none; }
-  .fd-chips .fd-chip:focus-visible { outline-offset: -2px; }
   .fd-chip-row { flex-direction: column; align-items: stretch; gap: 2px; }
   .fd-chip-label { width: auto; }
   .fd-search { max-width: none; }
@@ -127,7 +123,8 @@
   background: var(--surface);
   box-shadow: var(--shadow-raised);
 }
-.fd-panel > .hc-table-wrap { --row-pad: var(--s-3); position: relative; border-radius: calc(var(--r-card) - var(--s-4)); background: var(--sunken); box-shadow: inset 0 0 0 1px var(--border); }
+.fd-panel > .hc-table-wrap,
+.fd-panel > .stk > .hc-table-wrap { --row-pad: var(--s-3); position: relative; border-radius: calc(var(--r-card) - var(--s-4)); background: var(--sunken); box-shadow: inset 0 0 0 1px var(--border); }
 .fd-panel-body { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .fd-panel-body > * { max-width: 100%; }
 .fd-address {
@@ -158,6 +155,16 @@
 .fd-steps > li[aria-current="step"] .fd-step-name { font-weight: var(--w-medium); }
 .fd-step-mark { display: inline-flex; height: 16px; }
 .fd-step-at { font-variant-numeric: tabular-nums; }
+/* On a phone the steps run down the page, each on one line, so the progress bar never wraps into two half rows. */
+@media (max-width: 560px) {
+  .fd-steps { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .fd-steps > li { flex-direction: row; align-items: center; gap: 8px; min-height: 36px; padding-left: 12px; border-left: 4px solid var(--border-strong); }
+  .fd-steps > li::before { display: none; }
+  .fd-steps > li[data-done="true"] { border-left-color: var(--accent-mark); }
+  .fd-steps > li[data-cancelled="true"] { border-left: 4px dashed var(--st-err); }
+  .fd-step-mark { width: 16px; }
+  .fd-step-at { margin-left: auto; }
+}
 
 .fd-history { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
 .fd-history > li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 8px 0; }

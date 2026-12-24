@@ -92,7 +92,10 @@ describe.skipIf(!process.env.DATABASE_URL)("review site real data", () => {
     expect((await desk.listReviewAuditsForProject(project.seq)).map((row) => row.verdict)).toEqual(["first_pass_approved"]);
     expect((await desk.listProjectNotes(project.seq)).map((note) => note.body)).toEqual(["An old note"]);
     expect((await desk.listReviewAudits(Infinity)).some((row) => row.project_id === project.seq)).toBe(true);
-    expect((await desk.listReviewAudits(100, `${RUN}first`)).some((row) => row.project_id === project.seq)).toBe(true);
+    // By the session id a signed-in reviewer has, and by the team-page key (the email handle while the sample team is on).
+    for (const key of [ids.first, `${RUN}_first`]) {
+      expect((await desk.listReviewAudits(100, key)).some((row) => row.project_id === project.seq), key).toBe(true);
+    }
   });
 
   test("an unship stays in the history after the ship leaves the desk", async () => {
@@ -102,6 +105,40 @@ describe.skipIf(!process.env.DATABASE_URL)("review site real data", () => {
     const row = (await desk.listReviewAudits(Infinity)).find((item) => item.project_id === project.seq);
     expect(row?.verdict).toBe("unshipped");
     expect(row?.on_desk).toBe(false);
+  });
+
+  test("an hour correction is in the history, and is nobody's review", async () => {
+    const project = await ship({ status: "approved", approvedMinutes: 120 });
+    viewer = owner();
+    expect((await actions.correctApprovedHours(IDLE, form(project.seq, { hours: "1.5", reason: REASON }))).status).toBe("saved");
+    const [row] = await desk.listReviewAuditsForProject(project.seq);
+    expect(row).toMatchObject({ verdict: "hours_corrected", approved_hours: null });
+    expect(row.note).toContain("Approved total is now 1.5h.");
+    expect((await desk.listReviewAudits(Infinity)).some((item) => item.project_id === project.seq)).toBe(true);
+    expect((await desk.reviewerStatsBySlackId()).get(`${RUN}_owner`)).toBeUndefined();
+    const { feedText } = await import("@/reviewer-dash/lib/deskViews");
+    expect(feedText(row.reviewer, row.verdict, "Ship")).toEndWith(" corrected the hours on Ship");
+  });
+
+  test("the Reviewed list is dated and ordered by the verdict, not the ship", async () => {
+    const early = await ship({ status: "approved", submittedAt: new Date(Date.now() - 60_000), firstShippedAt: new Date(Date.now() - 60_000) });
+    const late = await ship({ status: "approved", submittedAt: new Date(Date.now() - 900_000_000), firstShippedAt: new Date(Date.now() - 900_000_000) });
+    await audit(early.id, "review.verdict", { verdict: "approved" }, new Date(Date.now() - 172_800_000));
+    const verdictAt = new Date(Date.now() - 3_600_000);
+    await audit(late.id, "review.verdict", { verdict: "approved" }, verdictAt);
+    const rows = (await desk.listReviewedProjects()).filter((row) => row.id === early.seq || row.id === late.seq);
+    expect(rows.map((row) => row.id)).toEqual([late.seq, early.seq]);
+    expect(rows[0].reviewed_at).toBe(verdictAt.toISOString());
+  });
+
+  test("only a project whose page would open is linked", async () => {
+    const parked = await ship();
+    const approved = await ship({ status: "approved" });
+    const unshipped = await ship({ status: "draft" });
+    const seqs = [parked.seq, approved.seq, unshipped.seq];
+    const open = async (canFraudReview: boolean) => [...(await desk.openableProjectIds({ reviewQueues: "both", canFraudReview }, seqs))].sort();
+    expect(await open(false)).toEqual([approved.seq]);
+    expect(await open(true)).toEqual([parked.seq, approved.seq].sort());
   });
 
   test("a removed first pass is not counted, and unships are not reviews", async () => {

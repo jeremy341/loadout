@@ -45,7 +45,8 @@ const refuseNotReviewing: Check<Who> = ({ viewer }) => refuseIf(!viewer.isReview
 
 // ---- The verdict form (page, M5) ----
 
-type VerdictShip = GateShip & { isProposedBan: boolean; secondPassStage: boolean };
+/** `ownProposal`: the viewer proposed the ban that waits, and is not an owner, so another person has to decide it. */
+type VerdictShip = GateShip & { isProposedBan: boolean; secondPassStage: boolean; ownProposal?: boolean };
 
 // The project's own owner is refused like a collaborator, and so is a person set to not review.
 const cannotJudge = (viewer: GateViewer, ship: GateShip): boolean => ship.isOwn || !viewer.isReviewer;
@@ -64,8 +65,16 @@ function stageAllowsVerdict(viewer: GateViewer, ship: VerdictShip): boolean {
  * no_review marker: the actions refuse both, so the form never offers a verdict that always fails.
  */
 export function mayShowVerdictForm(viewer: GateViewer, ship: VerdictShip): boolean {
-  if (isHeldOrBanned(ship) || cannotJudge(viewer, ship)) return false;
+  if (isHeldOrBanned(ship) || cannotJudge(viewer, ship) || ship.ownProposal) return false;
   return stageAllowsVerdict(viewer, ship);
+}
+
+/**
+ * Whether the verdict bar offers a ban. A first pass proposes one; in the final stage only an owner gives or confirms it
+ * (review-rules.ts canConfirmBan), so nobody else is shown a button that is always refused.
+ */
+export function mayShowBan(viewer: Pick<GateViewer, "isOwner">, finalStage: boolean): boolean {
+  return !finalStage || viewer.isOwner;
 }
 
 // ---- Acting on one ship (every project action) ----
@@ -157,4 +166,18 @@ const SEND_BACK_CHECKS: readonly Check<Who>[] = [
  */
 export function sendBackRefusal(viewer: GateViewer, ship: GateShip): string | null {
   return firstRefusal({ viewer, ship }, SEND_BACK_CHECKS);
+}
+
+// ---- Holds ----
+
+const HOLDABLE = ["shipped", "second_review", "fraud_review", "fraud-review"];
+
+/**
+ * Whether the page offers a hold: a reviewer, on a ship that waits for review and has none. The ship's owner may hold their own
+ * ship, a collaborator may not (review-decisions.ts mayHold, for a real ship).
+ */
+export function mayShowHold(viewer: GateViewer, ship: GateShip & { isProjectOwner: boolean }): boolean {
+  if (!viewer.isReviewer || isHeldOrBanned(ship)) return false;
+  if (ship.isOwn && !ship.isProjectOwner) return false;
+  return HOLDABLE.includes(ship.status);
 }

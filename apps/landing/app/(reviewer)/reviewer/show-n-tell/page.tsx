@@ -79,7 +79,7 @@ export default async function ShowNTellPage({
       <Card padding="flush">
         <CardHeader title="Rounds" icon="event-code" count={rounds.length} />
         <div className="stk">
-        <Table headers={["Round", "Status", "When", ""]}>
+        <Table headers={["Round", "Status", "When", <span key="actions" className="sr-only">Actions</span>]}>
           {rounds.map((r) => (
             <tr key={r.id}>
               <td>
@@ -109,7 +109,7 @@ export default async function ShowNTellPage({
                   {r.is_open ? (
                     <form action={closeShowNTellRound}>
                       <input type="hidden" name="id" value={r.id} />
-                      <ActionButton variant="outline" size="sm" pendingLabel="Closing...">
+                      <ActionButton variant="outline" size="sm" pendingLabel="Closing..." confirm={`Close the round "${r.title}"?`}>
                         Close
                       </ActionButton>
                     </form>
@@ -147,6 +147,7 @@ export default async function ShowNTellPage({
                   className="hc-muted pointer-events-none absolute top-1/2 left-2 -translate-y-1/2"
                 />
                 <Input
+                  aria-label="Search projects by name"
                   name="q"
                   type="search"
                   defaultValue={q ?? ""}
@@ -206,7 +207,7 @@ export default async function ShowNTellPage({
               count={entries.length}
             />
             <div className="stk">
-            <Table headers={["Project", "Votes", "Added by", ""]}>
+            <Table headers={["Project", "Votes", "Added by", <span key="actions" className="sr-only">Actions</span>]}>
               {sortedEntries.map((e) => (
                 <tr key={e.id}>
                   <td>
@@ -247,7 +248,7 @@ export default async function ShowNTellPage({
                     <div className="flex justify-end">
                       <form action={removeShowNTellEntry}>
                         <input type="hidden" name="id" value={e.id} />
-                        <ActionButton variant="ghost" size="sm" icon="delete" pendingLabel="Removing...">
+                        <ActionButton variant="ghost" size="sm" icon="delete" pendingLabel="Removing..." confirm={`Remove "${e.project_name}" from this round?`}>
                           Remove
                         </ActionButton>
                       </form>

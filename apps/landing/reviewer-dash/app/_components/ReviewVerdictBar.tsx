@@ -17,8 +17,19 @@ function banLabel(pending: boolean, secondPass: boolean): string {
   return secondPass ? "Ban project" : "Propose ban";
 }
 
+// Approving a proposed ban only overturns it: the ship goes back to Second pass and nothing is credited.
+function approveLabel(pending: boolean, secondPass: boolean, overturn: boolean): string {
+  if (pending) return overturn ? "Overturning…" : "Approving…";
+  if (overturn) return "Overturn ban";
+  return secondPass ? "Approve & credit Ore" : "Approve";
+}
+
 type Props = {
   secondPass: boolean;
+  /** The verdict is on a proposed ban. */
+  overturn: boolean;
+  /** False where a ban would always be refused (reviewGates.ts mayShowBan). */
+  canBan: boolean;
   /** The verdict currently being submitted, or null when idle. */
   pendingVerdict: string | null;
   /** Seconds left before the verdict is sent, or null when no verdict is waiting. */
@@ -46,6 +57,8 @@ type Props = {
 // the save status or the send countdown, the error, the three verdicts and the key hints.
 export function ReviewVerdictBar({
   secondPass,
+  overturn,
+  canBan,
   pendingVerdict,
   undoLeft,
   undone,
@@ -112,7 +125,7 @@ export function ReviewVerdictBar({
           aria-keyshortcuts="Control+Enter Meta+Enter"
           onClick={(e) => select("approved", e)}
         >
-          {pendingVerdict === "approved" ? "Approving…" : secondPass ? "Approve & credit Ore" : "Approve"}
+          {approveLabel(pendingVerdict === "approved", secondPass, overturn)}
         </Button>
         <Button
           type="submit"
@@ -126,22 +139,24 @@ export function ReviewVerdictBar({
           {pendingVerdict === "needs_changes" ? "Sending back…" : "Request changes"}
         </Button>
         {/* The one ban path on the page. A first pass only proposes a ban; an owner's final pass bans. */}
-        <Button
-          type="submit"
-          name="verdict"
-          value="ban"
-          variant="danger"
-          size="sm"
-          className="rf-ban"
-          disabled={busy}
-          onClick={(e) => select("ban", e)}
-        >
-          {banLabel(pendingVerdict === "ban", secondPass)}
-        </Button>
+        {canBan && (
+          <Button
+            type="submit"
+            name="verdict"
+            value="ban"
+            variant="danger"
+            size="sm"
+            className="rf-ban"
+            disabled={busy}
+            onClick={(e) => select("ban", e)}
+          >
+            {banLabel(pendingVerdict === "ban", secondPass)}
+          </Button>
+        )}
       </div>
       <p className="rf-hints hc-caption" aria-hidden="true">
         <span className="rf-hint">
-          <kbd className="hc-mono">Ctrl</kbd> <kbd className="hc-mono">Enter</kbd> approve
+          <kbd className="hc-mono">Ctrl</kbd> <kbd className="hc-mono">Enter</kbd> {overturn ? "overturn ban" : "approve"}
         </span>
         <span className="rf-hint">
           <kbd className="hc-mono">Ctrl</kbd> <kbd className="hc-mono">Shift</kbd> <kbd className="hc-mono">Enter</kbd> request changes

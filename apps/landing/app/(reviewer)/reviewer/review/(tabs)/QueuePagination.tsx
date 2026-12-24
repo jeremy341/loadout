@@ -12,10 +12,12 @@ export function QueuePagination({
 }) {
   const { page, totalPages, start, end, total, size } = pagination;
   const format = (count: number) => count.toLocaleString("en-US");
+  // An empty table already says so. A list that fits the smallest page has nothing to page or resize.
+  if (total === 0) return null;
   return (
-    <div className="mt-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="hc-caption text-sm">Showing {format(start)} to {format(end)} of {format(total)}</p>
+    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 [&>nav]:mt-0">
+      <p className="hc-caption text-sm">Showing {format(start)} to {format(end)} of {format(total)}</p>
+      {total > PAGE_SIZES[0] && (
         <form action={path} className="flex flex-wrap items-center gap-2">
           {Object.entries(filters).map(([key, value]) => typeof value === "string" && value
             ? <input key={key} type="hidden" name={key} value={value} />
@@ -28,7 +30,7 @@ export function QueuePagination({
           </label>
           <Button type="submit" variant="outline" size="sm">Set size</Button>
         </form>
-      </div>
+      )}
       <Pagination page={page} totalPages={totalPages} hrefFor={(n) => reviewHref(path, {
         ...filters, size: String(size), page: String(n),
       })} />

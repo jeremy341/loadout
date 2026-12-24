@@ -93,7 +93,7 @@ export function GuidelinesGate() {
           Page {i + 1} of {pages.length}
         </div>
         <h3 className="hc-heading mb-3 text-lg">{pages[i].title}</h3>
-        <div ref={contentRef} className="max-h-[55vh] overflow-y-auto pr-1">
+        <div ref={contentRef} role="region" aria-label={pages[i].title} tabIndex={0} className="max-h-[55vh] overflow-y-auto pr-1">
           {pages[i].body}
         </div>
       </Card>
@@ -110,7 +110,7 @@ export function GuidelinesGate() {
             Back
           </Button>
           <form action={skipGuidelines}>
-            <span title="Skips the read-through. You will be asked again next time.">
+            <span title="Skips the read-through for one hour. After that you are asked again.">
               <ActionButton variant="ghost" pendingLabel="Skipping...">
                 Skip for now
               </ActionButton>

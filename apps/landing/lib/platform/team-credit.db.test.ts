@@ -685,11 +685,11 @@ describe.skipIf(!HAS_DB)("team credit against the database", () => {
       expect((await A.reviewVerdict(IDLE, form(ship.seq, { verdict: "needs_changes", note: "The README is missing the build steps.", reasonCode: "readme" }))).status).toBe("saved");
       expect(await pending(mate, ship.id)).toBe(50);
       await liftBan(mate);
-      // The builder fixes it and re-ships; the next reviewer picks it up, which starts a fresh cycle.
+      // The builder fixes it and re-ships; the next reviewer picks it up.
       await db().project.update({ where: { id: ship.id }, data: { status: "submitted", claimedBy: null, claimedAt: null, claimHeartbeatAt: null, assignedTo: null, reshippedAt: null } });
       expect((await A.pickUpShip(IDLE, form(ship.seq, {}))).status).toBe("saved");
       expect(await pending(mate, ship.id)).toBe(0);
-      // The fresh cycle cleared the per-entry decisions, so the reviewer decides them again.
+      // The reviewer decides every entry again.
       await db().journalEntry.updateMany({ where: { projectId: ship.id }, data: { reviewAction: "approve-all", keptMinutes: 300 } });
       expect((await approve(ship.seq)).status).toBe("saved");
       await toSecondPass(ship.id);

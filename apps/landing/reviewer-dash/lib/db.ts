@@ -45,6 +45,7 @@ export interface ViolationRow {
   user_id: string;
   kind: string;
   content: string;
+  issued_by?: string;
   created_at: string;
   users?: Pick<UserRow, "id" | "display_name" | "real_name" | "slack_id"> | null;
 }
@@ -293,6 +294,8 @@ export interface ShippedProject extends Pick<ProjectRow, (typeof QUEUE_FIELDS)[n
   own?: boolean;
   /** Slack id of another reviewer actively holding this, if any. */
   claimedBy?: string;
+  /** The Reviewed tab only: when the verdict was given, null where no verdict row says. */
+  reviewed_at?: string | null;
 }
 
 export interface IdeaWithUser {
@@ -408,6 +411,9 @@ export interface JournalRow {
   // approved_hours deflates, cleared back to null whenever it doesn't (see
   // 0178_journal_deflation_reason.sql).
   deflation_reason: string | null;
+  // What a reviewer decided on this entry this cycle: "approve-all", "partial", "reject" or "clarify". Absent or null means
+  // nobody has decided it, so it counts in full.
+  review_action?: string | null;
   created_at: string;
   edited_at: string | null;
   lapse_url?: string | null;
@@ -464,6 +470,8 @@ import { queueWaitStartMs, type QueueWaitInput } from "./queueWait";
 import { isPrecheckRunning } from "./precheck";
 import { lockedForViewer, openableQueueIds, type AssignmentFields } from "./reviewAssignment";
 import { pickNextShip } from "./reviewNext";
+import { canReadReviewEvidence } from "./reviewAccess";
+import { staffName } from "./staffName";
 import { DEFAULT_STAFF_SETTINGS, parseStaffSettings, type StaffSettings } from "./staffSettings";
 import { databaseConfigured, db as platformDb } from "@/lib/platform/db";
 import type { Prisma } from "@/lib/generated/prisma/client";
@@ -472,7 +480,7 @@ import { sampleDb } from "./sample/query";
 import { sampleActionRefusal } from "./sample/availability";
 import { store } from "./sample/store";
 import { AUDITS, COLLABORATORS, JOURNALS, NOTES, PROJECTS, USERS } from "./sample/index";
-import { isRealId, loadAudits, loadCountedAudits, loadProjectAudits, loadReal, sampleShipsOn } from "./real";
+import { isRealId, loadAudits, loadCountedAudits, loadProjectAudits, loadReal, realCollaborators, sampleShipsOn } from "./real";
 import { teamKeysForPeople } from "./sample/people-data";
 
 export const db = sampleDb;
@@ -507,7 +515,7 @@ async function snapshot(): Promise<Snap> {
   const sampleJournals = (projectId: number): JournalRow[] =>
     JOURNALS.filter((row) => row.project_id === projectId).map((row) => {
       const set = store.journalApprovals.get(row.id);
-      return set ? { ...row, approved_hours: set.approved_hours, deflation_reason: set.deflation_reason } : row;
+      return set ? { ...row, approved_hours: set.approved_hours, deflation_reason: set.deflation_reason, review_action: set.review_action } : row;
     });
   return {
     projects: [...(sample ? PROJECTS.map(current) : []), ...real.projects],
@@ -608,12 +616,17 @@ export async function listSecondReviewProjects(
   return opts?.includeClaimed ? annotateClaims(rows, viewer) : rows.filter((p) => !claimedByOther(p, viewer));
 }
 
+// Newest verdict first. A ship with no verdict row (some sample ships) comes last, by its ship date.
 export async function listReviewedProjects(): Promise<ShippedProject[]> {
-  const snap = await snapshot();
+  const [snap, audits] = await Promise.all([snapshot(), auditRows()]);
+  const decided = new Map<number, string>();
+  for (const a of audits) {
+    if ((a.verdict === "approved" || a.verdict === "needs_changes") && a.created_at > (decided.get(a.project_id) ?? "")) decided.set(a.project_id, a.created_at);
+  }
   return snap.projects
     .filter((p) => (p.status === "approved" || p.status === "needs_changes") && !p.archived_at)
-    .sort((a, b) => String(b.shipped_at).localeCompare(String(a.shipped_at)))
-    .map((p) => toShipped(p, snap));
+    .sort((a, b) => (decided.get(b.id) ?? "").localeCompare(decided.get(a.id) ?? "") || String(b.shipped_at).localeCompare(String(a.shipped_at)))
+    .map((p) => ({ ...toShipped(p, snap), reviewed_at: decided.get(p.id) ?? null }));
 }
 
 export async function listSecondPassProjects(viewer?: string, kind?: Kind, opts?: { includeClaimed?: boolean }): Promise<ShippedProject[]> {
@@ -679,26 +692,37 @@ async function secondPassQueue(viewer: string, kind: Kind | undefined, isOwner: 
   return oldestWaitFirst(rows);
 }
 
-export async function nextReviewId(opts: {
+type StageQueueOpts = {
   viewer: string;
-  by: string;
   canSecondPass: boolean;
   isSuper: boolean;
   fullQueue?: boolean;
-  excludeId: number;
   prefer: "shipped" | "second_review";
   reviewQueues?: "software" | "hardware" | "both";
-  secondPass?: boolean;
-}): Promise<number | null> {
+};
+
+// The queue a review page walks, for Next and for Previous alike: the second-pass queue for a final reviewer on a second-pass ship,
+// the first-pass queue otherwise, kept to the viewer's kind. `openIds` are the rows they may open now.
+async function stageQueue(opts: StageQueueOpts): Promise<{ rows: ShippedProject[]; openIds: ReadonlySet<number> }> {
   const kind = opts.reviewQueues && opts.reviewQueues !== "both" ? opts.reviewQueues : undefined;
   if (opts.prefer === "second_review" && opts.canSecondPass) {
-    const second = await secondPassQueue(opts.viewer, kind, opts.isSuper);
-    return pickNextShip(second, opts.excludeId, new Set(second.map((p) => Number(p.id))));
+    const rows = await secondPassQueue(opts.viewer, kind, opts.isSuper);
+    return { rows, openIds: new Set(rows.map((p) => Number(p.id))) };
   }
-  const queue = await listShippedProjects(opts.viewer, kind, { includeClaimed: true });
-  const open = openableQueueIds(queue, opts.viewer, opts.isSuper || !!opts.fullQueue, Date.now());
+  const rows = await listShippedQueueCached(opts.viewer, kind);
+  return { rows, openIds: openableQueueIds(rows, opts.viewer, opts.isSuper || !!opts.fullQueue, Date.now()) };
+}
+
+export async function nextReviewId(opts: StageQueueOpts & { by: string; excludeId: number; secondPass?: boolean }): Promise<number | null> {
+  const { rows, openIds } = await stageQueue(opts);
   // The rule is in reviewNext.ts so the Next button on the review page follows exactly the same one.
-  return pickNextShip(queue, opts.excludeId, open);
+  return pickNextShip(rows, opts.excludeId, openIds);
+}
+
+/** The ships Previous walks and the page counts: the same queue as Next, less those the viewer may not open. */
+export async function reviewQueueIds(opts: StageQueueOpts & { currentId: number }): Promise<number[]> {
+  const { rows, openIds } = await stageQueue(opts);
+  return rows.map((p) => Number(p.id)).filter((id) => id === opts.currentId || openIds.has(id));
 }
 
 // ---- Verdict history ----
@@ -747,18 +771,24 @@ export async function listProjectNotes(projectId: number): Promise<ProjectNoteRo
 }
 
 export async function listCollaboratorsForProject(projectId: number): Promise<CollaboratorRow[]> {
-  // There is no collaborator table yet, so a real ship has none.
-  if (isRealId(projectId)) return [];
+  if (isRealId(projectId)) return realCollaborators([projectId]);
   return COLLABORATORS.filter((c) => c.project_id === projectId && (c.status === "pending" || c.status === "accepted"));
 }
 
 export async function collaboratorsByProject(projectIds: number[]): Promise<Map<number, CollaboratorRow[]>> {
   const map = new Map<number, CollaboratorRow[]>();
-  for (const c of COLLABORATORS) {
+  for (const c of [...COLLABORATORS, ...(await realCollaborators(projectIds.filter(isRealId)))]) {
     if (!projectIds.includes(c.project_id) || c.status !== "accepted") continue;
     map.set(c.project_id, [...(map.get(c.project_id) ?? []), c]);
   }
   return map;
+}
+
+// The projects whose own page this viewer can open, by the rule that page applies: an unshipped ship is off the desk, a
+// one-queue reviewer keeps to that queue, and a ship past its first pass needs the integrity tab.
+export async function openableProjectIds(viewer: Parameters<typeof canReadReviewEvidence>[0], ids: readonly number[]): Promise<Set<number>> {
+  const wanted = new Set(ids);
+  return new Set((await snapshot()).projects.filter((p) => wanted.has(p.id) && canReadReviewEvidence(viewer, p)).map((p) => p.id));
 }
 
 export async function getProject(id: number) {
@@ -866,7 +896,7 @@ export async function listActivityFeed(opts: {
   if (!opts.review) return [];
   return AUDITS.slice(0, Number(opts.limit) || 8).map((a) => ({
     kind: "review" as const,
-    text: `${a.reviewer.replace(/\s*\(.*\)$/, "")} gave ${a.verdict.replaceAll("_", " ")} on ${a.project_name}`,
+    text: `${staffName(a.reviewer)} gave ${a.verdict.replaceAll("_", " ")} on ${a.project_name}`,
     detail: a.note.slice(0, 140),
     href: `/review/${a.project_id}`,
     when: a.created_at,

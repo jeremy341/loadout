@@ -89,6 +89,10 @@
 .rv-topbar-end {
   flex: none;
 }
+/* The theme and sign-out buttons show a word; on a phone they show an icon and the word stays as their name. */
+.rv-topbar-end .rv-topbar-icon {
+  display: none;
+}
 
 /* The development-only account switcher (ViewAs.tsx). Its size lives here, not inline, so the phone rule can widen it. */
 .rv-viewas {
@@ -102,29 +106,72 @@
   padding: 0 8px;
   font-size: calc(13px * var(--reviewer-reading-scale, 1));
 }
-/* On a phone the bar is three rows: brand, then search and the switcher, then the end controls on a row of their own. Before this the
-   end cluster could not wrap, so the switcher was pushed off the left edge of the screen. */
+/* On a phone the bar is one row of 44px controls: the site name after LOADOUT goes, search, theme and sign out show as icons, and
+   their words stay as their names. The development account switcher takes a second row. */
 @media (max-width: 760px) {
+  .hc-topbar .rv-topbar-inner {
+    column-gap: 2px;
+    padding-inline: 8px;
+  }
+  .rv-topbar-inner > a {
+    min-height: 44px;
+  }
+  .rv-brand-name {
+    display: none;
+  }
   .rv-topbar-search {
-    flex-basis: calc(100% - 9.5rem);
+    flex: 1 0 44px;
+    min-width: 44px;
+    justify-content: flex-end;
   }
-  /* The wordmark link and the search trigger were 18px and 36px tall; the rest of the bar is already 44px here. */
-  .rv-topbar-inner > a,
   .rv-topbar-search .hc-search-trigger {
-    min-height: 44px;
-  }
-  .rv-viewas {
-    flex: 0 1 8.5rem;
-    min-width: 0;
-  }
-  .rv-viewas select.hc-input {
-    width: 100%;
-    max-width: none;
+    justify-content: center;
+    width: 44px;
     height: 44px;
-    min-height: 44px;
+    padding: 0;
   }
   .hc-topbar .rv-topbar-end {
+    gap: 0;
+  }
+  .rv-topbar-end .hc-btn {
+    min-width: 44px;
+    padding-inline: 0;
+  }
+  .rv-topbar-end .rv-topbar-icon {
+    display: block;
+  }
+  /* A reviewer has the same menu as a single icon button; the counts are on the rows inside it. */
+  .rv-bar-links > .hc-nav-link,
+  .rv-bar-menu > summary {
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    padding-inline: 0;
+  }
+  .rv-bar-links > .hc-nav-link > .hc-nav-count,
+  .rv-bar-links > .hc-nav-link > .hc-nav-count-note,
+  .rv-bar-menu > summary > :not(:first-child):not(.rv-bar-menu-word) {
+    display: none;
+  }
+  .rv-topbar-search .hc-search-trigger > span,
+  .rv-bar-menu-word,
+  .rv-bar-links > .hc-nav-link > .rv-nav-word,
+  .rv-topbar-end .rv-topbar-word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .rv-viewas {
+    order: 1;
     flex: 1 0 100%;
+    justify-content: flex-end;
+  }
+  .rv-viewas select.hc-input {
+    max-width: none;
+    height: 44px;
   }
 }
 

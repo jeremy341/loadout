@@ -30,6 +30,15 @@ function waited(iso: string | null): string {
   return `${Math.floor(d / 3_600_000)}h`;
 }
 
+const reviewedOn = (iso: string | null | undefined): string =>
+  iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : "-";
+
+// A click on a link, or one that asks for a new tab or window, is the browser's to handle: the row must not move this tab too.
+export function opensRow(event: { defaultPrevented: boolean; button: number; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; altKey: boolean; target: unknown }): boolean {
+  if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return false;
+  return !(event.target as { closest?: (selector: string) => unknown } | null)?.closest?.("a");
+}
+
 // The queue's project list. Renders a bare table: callers put it inside a
 // <Card padding="flush"> (or a Details) with their own header.
 export function ReviewTable({
@@ -40,6 +49,7 @@ export function ReviewTable({
   selectName,
   locks,
   flaggedIds,
+  reviewed = false,
 }: {
   rows: ShippedProject[];
   handles: Map<string, string>;
@@ -53,6 +63,8 @@ export function ReviewTable({
    * aren't clickable (first-pass queue only, see openableQueueIds). */
   locks?: Record<number, QueueLock>;
   flaggedIds?: number[];
+  /** Ships that already have a verdict: show when it was given instead of a wait that would keep counting. */
+  reviewed?: boolean;
 }) {
   const router = useRouter();
   // claimedBy is a bare handle: show the reviewer name.
@@ -66,7 +78,7 @@ export function ReviewTable({
     "Maker",
     "Status",
     ...(showFirstPass ? ["First pass"] : []),
-    "Waiting",
+    reviewed ? "Reviewed" : "Waiting",
   ];
 
   return (
@@ -90,7 +102,7 @@ export function ReviewTable({
           <tr
             key={p.id}
             className={lock ? "cursor-not-allowed opacity-60" : "cursor-pointer"}
-            onClick={lock ? undefined : () => router.push(href)}
+            onClick={lock ? undefined : (event) => { if (opensRow(event)) router.push(href); }}
             title={lockLabel ?? undefined}
           >
             {selectName && (
@@ -190,7 +202,7 @@ export function ReviewTable({
               </td>
             )}
             <td className="whitespace-nowrap" data-col="wait">
-              <div className="font-bold">{waited(queueWaitSince(p))}</div>
+              <div className="font-bold">{reviewed ? reviewedOn(p.reviewed_at) : waited(queueWaitSince(p))}</div>
               <Muted className="text-xs">{fmtHM(p.hours)} logged</Muted>
             </td>
           </tr>

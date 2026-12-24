@@ -5,7 +5,7 @@ import { ERASURE_SAMPLE_HANDLE, erasurePlan } from "@/lib/reviewer/desk/records-
 import { reviewerSamplesOn } from "@/reviewer-dash/lib/sample/availability";
 import NotAvailableYet from "@/reviewer-dash/app/_ui/NotAvailableYet";
 import DataNote from "@/reviewer-dash/app/_ui/DataNote";
-import { Badge, Button, Card, CardHeader, Field, Input, Mono, Table } from "@/reviewer-dash/app/_ui/ui";
+import { Badge, Card, CardHeader, Table } from "@/reviewer-dash/app/_ui/ui";
 
 export const metadata = { title: "Erasure" };
 export const dynamic = "force-dynamic";
@@ -25,7 +25,7 @@ export default async function ReviewErasurePage() {
   return (
     <div className="flex flex-col gap-6">
       <ReviewSettingsHeader active="erasure" description="Remove one person's data. Shown on a sample handle." />
-      <DataNote kind="sample">This erasure plan is a preview. No account data is removed.</DataNote>
+      <DataNote kind="sample">This erasure plan is a preview. Erasing an account is not available yet, so no account data is removed.</DataNote>
       <Card padding="flush">
         <CardHeader title={`What removing @${ERASURE_SAMPLE_HANDLE} takes away`} icon="private" count={plan.length} />
         <div className="stk">
@@ -38,15 +38,6 @@ export default async function ReviewErasurePage() {
             </tr>
           ))}
         </Table>
-        </div>
-      </Card>
-      <Card>
-        <CardHeader title="Confirm" icon="important" />
-        <div className="flex flex-wrap items-end gap-3">
-          <Field label="Type the handle to confirm" hint={`Type ${ERASURE_SAMPLE_HANDLE} to enable the button.`}>
-            <Input disabled placeholder={ERASURE_SAMPLE_HANDLE} aria-label="Handle to confirm" />
-          </Field>
-          <Button type="button" variant="danger" disabled>Erase <Mono>@{ERASURE_SAMPLE_HANDLE}</Mono></Button>
         </div>
       </Card>
     </div>

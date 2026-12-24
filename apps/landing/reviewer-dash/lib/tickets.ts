@@ -11,6 +11,7 @@ import { signedReply } from "@/lib/platform/bot/outbox";
 import { enqueueThreadReply, enqueueTicketResolved } from "@/lib/platform/bot/outbox-data";
 import { dayBuckets, resolverRows, statusChange, type ActivityPoint, type ResolverRow, type TicketRecord } from "@/lib/platform/bot/tickets";
 import { opsStore, type PixlThreadMessage, type PixlTicket } from "./sample/ops";
+import { slackHandles } from "./slack";
 
 const TICKET_TS = /^\d{10}\.\d{6}$/;
 export function isValidTicketTs(ts: unknown): ts is string {
@@ -122,10 +123,12 @@ export async function ticketThread(ts: string): Promise<ThreadMessage[]> {
   const ticket = await byTs(ts);
   if (!ticket) throw new SlackApiError("conversations.replies", "thread_not_found");
   const messages = await db().ticketMessage.findMany({ where: { ticketId: ticket.id }, orderBy: { createdAt: "asc" } });
+  const names = await slackHandles([ticket.authorSlackId, ...messages.map((message) => message.authorSlackId)]);
+  const nameOf = (id: string) => names.get(id) ?? id;
   const first: ThreadMessage = {
     ts: ticket.messageTs,
     text: ticket.text,
-    name: ticket.authorSlackId,
+    name: nameOf(ticket.authorSlackId),
     avatar: null,
     isFirst: true,
     isBot: false,
@@ -134,7 +137,7 @@ export async function ticketThread(ts: string): Promise<ThreadMessage[]> {
   const rest = messages.map<ThreadMessage>((message, index) => ({
     ts: message.slackTs ?? `${Math.floor(message.createdAt.getTime() / 1000)}.${String(index + 1).padStart(6, "0")}`,
     text: message.text,
-    name: message.authorSlackId ?? (message.authorKind === "bot" ? "Bot" : "Support"),
+    name: message.authorSlackId ? nameOf(message.authorSlackId) : message.authorKind === "bot" ? "Bot" : "Support",
     avatar: null,
     isFirst: false,
     isBot: message.authorKind === "bot",

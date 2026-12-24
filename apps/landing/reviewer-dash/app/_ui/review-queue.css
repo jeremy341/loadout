@@ -13,6 +13,13 @@
     white-space: nowrap;
   }
 
+  /* Without this the table keeps its columns' minimum width, and a long name pushes each block past the screen. */
+  .admin-shell .rq .hc-table,
+  .admin-shell .rq .hc-table tbody {
+    display: block;
+    width: 100%;
+  }
+
   .admin-shell .rq .hc-table tbody tr {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;

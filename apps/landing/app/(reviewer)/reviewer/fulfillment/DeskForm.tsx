@@ -12,6 +12,7 @@ export function DeskForm({
   submit,
   pending,
   variant = "primary",
+  confirm,
   children,
   className = "",
 }: {
@@ -19,6 +20,8 @@ export function DeskForm({
   submit: string;
   pending: string;
   variant?: ButtonVariant;
+  /** Ask this first, for a step that cannot be taken back. */
+  confirm?: string;
   children?: ReactNode;
   className?: string;
 }) {
@@ -36,7 +39,7 @@ export function DeskForm({
         </div>
       ) : null}
       {children}
-      <ActionButton variant={variant} pendingLabel={pending}>{submit}</ActionButton>
+      <ActionButton variant={variant} pendingLabel={pending} confirm={confirm}>{submit}</ActionButton>
     </form>
   );
 }

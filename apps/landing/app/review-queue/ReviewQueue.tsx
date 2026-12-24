@@ -36,6 +36,9 @@ function waitTime(start: string, now: string) {
   return rest ? `${Math.floor(hours / 24)}d ${rest}h` : `${Math.floor(hours / 24)}d`;
 }
 
+// The bar fills as the project nears the front: first in line is full, last in line has one step.
+export const queueProgress = (position: number, length: number): number => length - position + 1;
+
 export function ReviewQueue({ initialSearch, visitor = false }: { initialSearch: string; visitor?: boolean }) {
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [offline, setOffline] = useState(false);
@@ -179,7 +182,7 @@ export function ReviewQueue({ initialSearch, visitor = false }: { initialSearch:
                   <strong className="pf-rq-position"><span className="pf-z-figure">#{result.position}</span>{" "}<span>of {result.length} in the {kind} queue</span></strong>
                   <p>{waitTime(result.row.wait_start, snapshot.generated_at)} waiting, {result.position - 1} ahead</p>
                   {movement?.key === resultKey ? <p className="pf-rq-hint">{movement.text}</p> : null}
-                  <progress aria-label="Position in queue" value={result.position} max={result.length} />
+                  <progress aria-label="Progress through the queue" value={queueProgress(result.position, result.length)} max={result.length} />
                 </div>
               ) : hits.length > 1 ? (
                 <div className="pf-rq-result-body">

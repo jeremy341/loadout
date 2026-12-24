@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { randomUUID } from "node:crypto";
 import { db } from "./db";
-import { acknowledgeGuidelines, grantAgeException, reviewerPayoutTotalsFromDb } from "./records-data";
+import { acknowledgeGuidelines, grantAgeException, listAgeExceptions, reviewerPayoutTotalsFromDb } from "./records-data";
 import { settledOrBlocked } from "./lock-waits.test-helper";
 
 const REVIEWER_ID = `audit-payout-${Date.now().toString(36)}`;
@@ -108,5 +108,32 @@ describe.skipIf(!process.env.DATABASE_URL)("guidelines acknowledgement database 
     await acknowledgeGuidelines(ACK_PERSON, "2");
     expect(await db().guidelinesAck.count({ where: { personId: ACK_PERSON } })).toBe(2);
     expect(await db().auditEvent.count({ where: { action: "guidelines.acknowledge", targetId: ACK_PERSON } })).toBe(1);
+  });
+});
+
+describe.skipIf(!process.env.DATABASE_URL)("an age exception for one ship", () => {
+  const handle = `age-ship-${randomUUID().replaceAll("-", "").slice(0, 10)}`;
+  const people: string[] = [];
+  let seq = 0;
+
+  beforeAll(async () => {
+    for (const name of [handle, `${handle}-x`]) {
+      people.push((await db().person.create({ data: { email: `${name}@example.test`, displayName: name, handle: name }, select: { id: true } })).id);
+    }
+    seq = (await db().project.create({ data: { ownerId: people[0], title: "Age exception ship" }, select: { seq: true } })).seq;
+  });
+
+  afterAll(async () => {
+    await db().ageException.deleteMany({ where: { personId: { in: people } } });
+    await db().auditEvent.deleteMany({ where: { action: "age_exception.grant", targetId: { in: people } } });
+    await db().project.deleteMany({ where: { ownerId: { in: people } } });
+    await db().person.deleteMany({ where: { id: { in: people } } });
+  });
+
+  test("takes the ship number the desk shows, and shows it back", async () => {
+    const other = await grantAgeException(`${handle}-x`, JUSTIFICATION, people[0], `#${seq}`).then(() => "", (error: Error) => error.message);
+    expect(other).toContain("belongs to someone else");
+    await grantAgeException(handle, JUSTIFICATION, people[1], `#${seq}`);
+    expect((await listAgeExceptions()).find((row) => row.handle === handle)?.ship).toBe(`#${seq}`);
   });
 });

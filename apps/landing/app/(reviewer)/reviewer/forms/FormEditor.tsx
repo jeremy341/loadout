@@ -33,20 +33,16 @@ function checkQuestions(questions: FormQuestion[]): RowErrors[] {
   });
 }
 
-// A datetime-local input wants "YYYY-MM-DDTHH:mm" in local time, not the ISO
-// UTC string form_configs.close_at stores. This only affects the editor's
-// own display, saveFormConfig re-converts to UTC on submit.
-function toLocalInputValue(iso: string | null): string {
-  if (!iso) return "";
-  const d = new Date(iso);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+// A datetime-local input wants "YYYY-MM-DDTHH:mm". It is filled and read back in UTC (the field says so), so a save that
+// leaves the time alone never moves it.
+export function toUtcInputValue(iso: string | null): string {
+  return iso ? new Date(iso).toISOString().slice(0, 16) : "";
 }
 
 export function FormEditor({ config }: { config: FormConfigRow }) {
   const [title, setTitle] = useState(config.title);
   const [description, setDescription] = useState(config.description);
-  const [closeAt, setCloseAt] = useState(toLocalInputValue(config.close_at));
+  const [closeAt, setCloseAt] = useState(toUtcInputValue(config.close_at));
   const [questions, setQuestions] = useState<FormQuestion[]>(
     config.questions.length ? config.questions : [{ key: "", label: "" }],
   );
@@ -113,7 +109,7 @@ export function FormEditor({ config }: { config: FormConfigRow }) {
               }}
             />
           </Field>
-          <Field label="Closes at" hint="Leave blank for open-ended.">
+          <Field label="Closes at (UTC)" hint="Leave blank for open-ended.">
             <Input
               type="datetime-local"
               name="closeAt"

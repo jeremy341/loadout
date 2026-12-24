@@ -7,7 +7,7 @@ import { ReadmePanel } from "@/reviewer-dash/app/_components/ReadmePanel";
 import type { CommitResult } from "@/reviewer-dash/lib/commits";
 import type { HackatimePersonReport, LapseEvidence } from "@/reviewer-dash/lib/hackatimeEvidence";
 import type { JournalRow, ReviewAuditRow } from "@/reviewer-dash/lib/db";
-import type { YswsShip } from "@/reviewer-dash/lib/ysws";
+import type { ReviewArchiveStatus, YswsShip } from "@/reviewer-dash/lib/ysws";
 import { CommitList } from "@/reviewer-dash/app/_components/CommitList";
 import { renderMarkdown } from "@/reviewer-dash/lib/markdown";
 import { HackatimePanel } from "@/reviewer-dash/app/_components/HackatimePanel";
@@ -17,6 +17,7 @@ import DataNote from "@/reviewer-dash/app/_ui/DataNote";
 import { setJournalHours } from "@/reviewer-dash/app/actions";
 import { staffName } from "@/reviewer-dash/lib/staffName";
 import { parseAuditNote, type AuditHeader } from "@/reviewer-dash/lib/auditNote";
+import { hoursCut, round2 } from "@/reviewer-dash/lib/hours";
 import { isSafeUrl } from "@/reviewer-dash/lib/safeUrl";
 import { Badge, Button, Callout, Card, CountBadge, EmptyState, formatDate, formatDateTime, Input, Mono, Muted, Textarea, TextLink, type Tone } from "@/reviewer-dash/app/_ui/ui";
 import { actionErrorMessage } from "@/reviewer-dash/app/_ui/actionError";
@@ -64,7 +65,7 @@ function JournalHoursForm({
   approvedHours: number | null;
   deflationReason: string | null;
 }) {
-  const [value, setValue] = useState(String(approvedHours ?? claimed));
+  const [value, setValue] = useState(String(round2(Number(approvedHours ?? claimed))));
   // Seeded from the persisted reason so reopening shows what was written.
   const [reason, setReason] = useState(deflationReason ?? "");
   const [pending, startTransition] = useTransition();
@@ -79,8 +80,8 @@ function JournalHoursForm({
     setResult(null);
     startTransition(async () => {
       try {
-        await setJournalHours(fd);
-        setResult({ ok: true, text: "Saved." });
+        const answer = await setJournalHours(fd);
+        setResult(answer.error ? { ok: false, text: answer.error } : { ok: true, text: "Saved." });
       } catch (err) {
         setResult({ ok: false, text: actionErrorMessage(err, "save this entry's hours") });
       }
@@ -98,7 +99,7 @@ function JournalHoursForm({
           type="number"
           min={0}
           max={claimed}
-          step="0.1"
+          step="0.01"
           value={value}
           onChange={(e) => {
             setValue(e.target.value);
@@ -110,10 +111,13 @@ function JournalHoursForm({
         <Button type="submit" variant="outline" size="sm" disabled={pending}>
           {pending ? "Saving…" : "Set"}
         </Button>
-        {result?.ok && <span className="hc-save-status" data-tone="success">{result.text}</span>}
+        <span className="hc-save-status" data-tone="success" role="status">
+          {result?.ok ? result.text : ""}
+        </span>
       </label>
       {willDeflate && (
         <Textarea
+          aria-label="Why lower this entry's hours"
           name="deflationReason"
           required
           rows={2}
@@ -124,9 +128,11 @@ function JournalHoursForm({
         />
       )}
       {result && !result.ok && (
-        <Callout tone="danger" icon="important">
-          {result.text}
-        </Callout>
+        <div role="alert">
+          <Callout tone="danger" icon="important">
+            {result.text}
+          </Callout>
+        </div>
       )}
     </form>
   );
@@ -141,12 +147,35 @@ function Section({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
+// Where an entry stands this cycle, in words, so an entry nobody has looked at never reads like an approved one.
+function decisionState(action: string | null | undefined, cut: boolean): { label: string; tone: Tone } {
+  if (action === "approve-all") return { label: "Approved", tone: "success" };
+  if (action === "partial") return cut ? { label: "Lowered", tone: "warning" } : { label: "Approved", tone: "success" };
+  if (action === "reject") return { label: "Rejected", tone: "danger" };
+  if (action === "clarify") return { label: "Sent back to clarify", tone: "warning" };
+  return { label: "Not decided · counts in full", tone: "neutral" };
+}
+
 // One journal entry. readOnly is an entry approved on an earlier ship: its hours were credited already, so it shows what was credited
 // and offers no decision.
-function JournalEntry({ entry: j, projectId, contributor, readOnly = false }: { entry: JournalRow; projectId: number; contributor: string | null; readOnly?: boolean }) {
-  const claimed = Math.round((Number(j.hours) || 0) * 10) / 10;
-  const credited = j.approved_hours != null ? Math.round(Number(j.approved_hours) * 10) / 10 : claimed;
-  const deflated = !readOnly && j.approved_hours != null && Number(j.approved_hours) !== claimed;
+function JournalEntry({
+  entry: j,
+  projectId,
+  contributor,
+  readOnly = false,
+  decidable = true,
+}: {
+  entry: JournalRow;
+  projectId: number;
+  contributor: string | null;
+  readOnly?: boolean;
+  /** False where the viewer can't set this entry's hours. */
+  decidable?: boolean;
+}) {
+  const claimed = round2(Number(j.hours) || 0);
+  const credited = j.approved_hours != null ? round2(Number(j.approved_hours)) : claimed;
+  const deflated = !readOnly && hoursCut(Number(j.hours) || 0, j.approved_hours);
+  const state = decisionState(j.review_action, deflated);
   return (
     <li className="flex flex-col gap-2 hc-list-row p-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -159,6 +188,7 @@ function JournalEntry({ entry: j, projectId, contributor, readOnly = false }: { 
               <Badge>{claimed}h claimed</Badge>
             </span>
             {deflated && <Badge tone="warning">{credited}h credited</Badge>}
+            <Badge tone={state.tone} outline={!j.review_action}>{state.label}</Badge>
           </>
         )}
         {j.edited_at && <Muted className="text-xs">edited {formatDateTime(j.edited_at)}</Muted>}
@@ -175,7 +205,7 @@ function JournalEntry({ entry: j, projectId, contributor, readOnly = false }: { 
         </p>
       )}
       {j.lapse_url && j.lapse_verified === false && <p className="text-sm">The host is unverified. Check the recording link manually.</p>}
-      {!readOnly && (
+      {!readOnly && decidable && (
         <JournalHoursForm journalId={j.id} projectId={projectId} claimed={claimed} approvedHours={j.approved_hours} deflationReason={j.deflation_reason} />
       )}
     </li>
@@ -199,7 +229,9 @@ export function ReviewDetailTabs({
   repoUrl,
   usedAi,
   aiNotes,
+  noAiDeclaration,
   canViewAiTime,
+  journalDecisions = true,
 }: {
   projectId: number;
   commits: CommitResult;
@@ -209,7 +241,7 @@ export function ReviewDetailTabs({
   contributorNames: Record<string, string>;
   reviewAudits: ReviewAuditRow[];
   yswsShips: YswsShip[];
-  yswsArchiveStatus: "ready" | "loading" | "unavailable";
+  yswsArchiveStatus: ReviewArchiveStatus;
   yswsImport: YswsImport | null;
   /** One report per contributor with linked Hackatime projects. */
   hackatimeReports: HackatimePersonReport[];
@@ -219,8 +251,11 @@ export function ReviewDetailTabs({
   repoUrl: string | null;
   usedAi: boolean;
   aiNotes: string | null;
+  /** The ship carries no AI answer at all. */
+  noAiDeclaration?: boolean;
   /** Owner or second-pass reviewer only - hidden from first-pass-only reviewers. */
   canViewAiTime: boolean;
+  journalDecisions?: boolean;
 }) {
   const [tab, setTab] = useState<TabKey>("commits");
   // A desk id below 100000 is a sample ship (REAL_ID_BASE in lib/real.ts, which a client file cannot import). Its commits and Hackatime
@@ -247,6 +282,8 @@ export function ReviewDetailTabs({
   }, [hackatimeReports.length]);
 
   const yswsMatches = yswsShips.filter((s) => s.urlMatch);
+  // A count of 0 reads as "checked, none found", so the tab shows no number until something was compared.
+  const yswsFound = yswsMatches.length + (yswsImport ? 1 : 0);
   const multipleContributors = hackatimeReports.length > 1 || Object.keys(contributorNames).length > 1;
 
   // An update ship shows its own entries; the ones approved on an earlier ship fold away, read only, since their hours were credited.
@@ -256,13 +293,14 @@ export function ReviewDetailTabs({
     {
       key: "commits",
       label: "Commits",
-      count: commitsState.hasMore ? `${commitsState.commits.length}+` : commitsState.commits.length,
+      // No number when the list could not be read: a 0 would read as "no commits".
+      count: commitsState.error ? undefined : commitsState.hasMore ? `${commitsState.commits.length}+` : commitsState.commits.length,
     },
     ...(repoUrl ? [{ key: "readme" as const, label: "README" }] : []),
     { key: "journals", label: "Journals", count: currentJournals.length },
     { key: "hackatime", label: "Hackatime" },
     { key: "reviews", label: "Past reviews", count: reviewAudits.length },
-    { key: "ysws", label: "Other YSWS", count: yswsMatches.length + (yswsImport ? 1 : 0) },
+    { key: "ysws", label: "Other YSWS", count: yswsArchiveStatus === "ready" || yswsFound > 0 ? yswsFound : undefined },
     ...(canViewAiTime ? [{ key: "ai_time" as const, label: "AI time" }] : []),
   ];
 
@@ -351,7 +389,7 @@ export function ReviewDetailTabs({
       <div {...panelProps("hackatime")}>
         {sampleHackatime && (
           <DataNote kind="sample" className="mx-4 mt-3">
-            Sample data. Hackatime is not connected; no account was queried.
+            Hackatime is not connected; no account was queried.
           </DataNote>
         )}
         {hackatimeReports.map(({ userId, name, report }) => (
@@ -379,7 +417,7 @@ export function ReviewDetailTabs({
             ) : (
               <ul>
                 {currentJournals.map((j) => (
-                  <JournalEntry key={j.id} entry={j} projectId={projectId} contributor={multipleContributors ? (contributorNames[j.user_id] ?? "unknown") : null} />
+                  <JournalEntry key={j.id} entry={j} projectId={projectId} contributor={multipleContributors ? (contributorNames[j.user_id] ?? "unknown") : null} decidable={journalDecisions} />
                 ))}
               </ul>
             )}
@@ -417,12 +455,14 @@ export function ReviewDetailTabs({
             </Callout>
           </div>
         )}
-        {sampleShip && (
-          <DataNote kind="not-connected" className="mx-4 mt-3">
-            The archive of other programs is not connected on staging. A result below is sample data and is not a clean duplicate check.
-          </DataNote>
-        )}
-        {yswsArchiveStatus !== "ready" ? (
+        {yswsArchiveStatus === "not_connected" ? (
+          <div className="p-4">
+            <Callout tone="warning" icon="important">
+              Not run: no archive of other programs is connected, so this ship was not compared with any. Do not treat this as a
+              clean duplicate check. Look the repository and demo up by hand if you have doubts.
+            </Callout>
+          </div>
+        ) : yswsArchiveStatus !== "ready" ? (
           <div className="p-4">
             <Callout tone="warning" icon="important">
               {yswsArchiveStatus === "loading"
@@ -506,11 +546,14 @@ export function ReviewDetailTabs({
                       <Badge tone={meta.tone}>{meta.label}</Badge>
                       <span className="min-w-0 flex-1">
                         {staffName(v.reviewer)}
-                        <Muted>
-                          {v.approved_hours !== null && v.approved_hours !== v.claimed_hours
-                            ? ` · ${v.claimed_hours}h → ${v.approved_hours}h credited`
-                            : ` · ${v.claimed_hours}h credited`}
-                        </Muted>
+                        {/* An unship, a lifted ban or an hour correction carries no hours of its own. */}
+                        {v.claimed_hours !== null && (
+                          <Muted>
+                            {v.approved_hours !== null && v.approved_hours !== v.claimed_hours
+                              ? ` · ${v.claimed_hours}h → ${v.approved_hours}h credited`
+                              : ` · ${v.claimed_hours}h credited`}
+                          </Muted>
+                        )}
                       </span>
                       <Muted className="text-xs font-normal">{formatDateTime(v.created_at)}</Muted>
                     </summary>
@@ -539,9 +582,10 @@ export function ReviewDetailTabs({
       {canViewAiTime && (
         <div {...panelProps("ai_time")}>
           <AiTimePanel
-            commits={commitsState.commits}
+            result={commitsState}
             usedAi={usedAi}
             aiNotes={aiNotes}
+            noDeclaration={noAiDeclaration}
           />
         </div>
       )}

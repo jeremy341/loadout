@@ -28,6 +28,8 @@ export const BLOCKED_REPLY = escapeText("I'd better not answer that one here. A 
 const NAME_TTL_MS = 60 * 60_000;
 const NAME_CACHE_MAX = 500;
 const NOTES_TTL_MS = 5 * 60_000;
+// Slack's largest page for replies. A page starts at the thread's first message, so a short one would miss the latest messages.
+const THREAD_LIMIT = 1000;
 
 type ContextMessage = { ts: string; user?: string; text?: string; subtype?: string; bot_id?: string };
 type ContextClient = {
@@ -95,7 +97,7 @@ async function sharedNotes(env: Env): Promise<{ style: string | null; facts: str
 async function readContext(env: Env, event: ChatEvent): Promise<ContextMessage[]> {
   try {
     const read = event.thread_ts
-      ? await env.client.conversations.replies({ channel: event.channel, ts: event.thread_ts, limit: CONTEXT_MESSAGES * 2 })
+      ? await env.client.conversations.replies({ channel: event.channel, ts: event.thread_ts, limit: THREAD_LIMIT })
       : await env.client.conversations.history({ channel: event.channel, limit: CONTEXT_MESSAGES });
     const messages = [...(read.messages ?? [])].sort((a, b) => Number(a.ts) - Number(b.ts));
     return messages.slice(-CONTEXT_MESSAGES);

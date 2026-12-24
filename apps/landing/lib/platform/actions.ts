@@ -22,7 +22,9 @@ export type FormState =
 
 const CREATE_RATE = { limit: 10, windowMs: 60_000 } as const;
 
-class HackatimeMappingError extends Error {}
+class HackatimeMappingError extends Error {
+  constructor(readonly code: "not-found" | "locked") { super(code); }
+}
 
 // A builder starts a project. Any signed-in, active builder can do this; it is not a staff write, so no audit row.
 export async function createProject(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -63,12 +65,17 @@ export async function createProject(_prev: FormState, formData: FormData): Promi
       });
       if (names.length === 0) return { ...created, mapped: 0 };
       const mapping = await mapProjectNamesInTransaction(tx, viewer.id, names, created.id);
-      if (!mapping.ok) throw new HackatimeMappingError();
+      if (!mapping.ok) throw new HackatimeMappingError(mapping.code);
       return { ...created, mapped: mapping.mapped };
     });
   } catch (error) {
     if (error instanceof HackatimeMappingError) {
-      return { status: "error", message: "Your Hackatime link changed. Refresh the page before creating this project." };
+      return {
+        status: "error",
+        message: error.code === "locked"
+          ? "One of those Hackatime projects belongs to a submitted or approved project, so it can't move. Untick it and try again."
+          : "Your Hackatime link changed. Refresh the page before creating this project.",
+      };
     }
     throw error;
   }

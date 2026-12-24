@@ -14,6 +14,8 @@ export function db(): PrismaClient {
   if (!globalForDb.loadoutDbClientReview) {
     globalForDb.loadoutDbClientReview = new PrismaClient({
       adapter: new PrismaPg({ connectionString }),
+      // A whole project row must never carry the public journal link's secret to a page or an export.
+      omit: { project: { journalShareToken: true } },
     });
   }
   return globalForDb.loadoutDbClientReview;

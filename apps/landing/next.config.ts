@@ -36,6 +36,14 @@ const reviewHostPattern = reviewHosts.length
   ? `^(${reviewHosts.map((host) => host.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})(?::\\d+)?$`
   : "^review\\.";
 
+// The public journal link holds a secret in its address: it is never indexed, cached or sent on as a referrer. Listed after the
+// general headers, so this Referrer-Policy wins.
+const sharedJournalHeaders = [
+  { key: "Referrer-Policy", value: "no-referrer" },
+  { key: "X-Robots-Tag", value: "noindex, nofollow" },
+  { key: "Cache-Control", value: "private, no-store" },
+];
+
 const nextConfig: NextConfig = {
   agentRules: false,
   // Reviewer notes take a screenshot of up to 3 MB through a server action.
@@ -45,6 +53,7 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
+      ...["/journals/:path*", "/api/journals/:path*"].map((source) => ({ source, headers: sharedJournalHeaders })),
       // Signed-in pages and the member API answer differently per cookie. They must never be stored by a shared cache.
       ...["/dashboard/:path*", "/api/v1/me/:path*", "/review/:path*"].map((source) => ({
         source,

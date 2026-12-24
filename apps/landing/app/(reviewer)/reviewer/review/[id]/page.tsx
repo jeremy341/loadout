@@ -67,6 +67,7 @@ import { FitGatePanel } from "@/reviewer-dash/app/_components/FitGatePanel";
 import { ProjectRecordSummary } from "@/reviewer-dash/app/_components/ProjectRecordSummary";
 import { activeReviewClaim } from "@/reviewer-dash/lib/reviewClaimState";
 import { ProjectNotes } from "@/reviewer-dash/app/_components/ProjectNotes";
+import { JournalShareLink } from "@/reviewer-dash/app/_components/JournalShareLink";
 import { TrackBadge, TypeBadge, ShipBadges, StatusBadge } from "@/reviewer-dash/app/_components/ProjectBadges";
 import { CardSkeleton } from "@/reviewer-dash/app/_components/Loading";
 import { slackHandle } from "@/reviewer-dash/lib/slack";
@@ -691,7 +692,9 @@ export default async function ReviewDetail({
   );
 
   const showHold = mayShowHold(access, { ...gateShip, isProjectOwner });
-  const noActions = !showHold && !canSendBack && !unshipNote && firstPassPay === null && !canExtend && !canReview;
+  // The journal share link: any real ship that is not banned (the public page refuses a banned one).
+  const canShare = isReal && !p.banned_at;
+  const noActions = !showHold && !canSendBack && !unshipNote && firstPassPay === null && !canExtend && !canReview && !canShare;
   const actionsTab = (
     <div className="flex flex-col gap-4 pt-4">
       {showHold && (
@@ -789,6 +792,8 @@ export default async function ReviewDetail({
           </form>
         </Details>
       )}
+
+      {canShare && <JournalShareLink seq={p.id} isOwner={access.isOwner} />}
 
       {canExtend && (
         <Details summary="Extend the submission deadline">

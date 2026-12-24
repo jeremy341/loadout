@@ -48,6 +48,7 @@ import {
   unshipProject as unshipRealProject,
 } from "@/lib/platform/review-actions";
 import { isRealId, labelOf } from "../lib/real";
+import { changeShareLink, type ShareChange } from "@/lib/platform/journal-share-data";
 import { canReadReviewEvidence } from "../lib/reviewAccess";
 import { db } from "@/lib/platform/db";
 import { loadFileTime, loadInsights, type Detail, type Insights } from "@/lib/platform/hackatime/review-evidence";
@@ -682,6 +683,38 @@ export async function removeReviewerPay(formData: FormData): Promise<void> {
   const message = await real(projectId, fd, removeShipPayout);
   await payoutRemoved({ seq: projectId }, since);
   redirect(withNotice(back(projectId), "ok", message || "Saved."));
+}
+
+// The public journal link of a real ship (lib/platform/journal-share-data.ts). A reviewer who may read the ship's evidence can
+// create it; only an owner replaces it or takes it away.
+export async function createJournalShareLink(formData: FormData): Promise<void> {
+  await journalShareChange(await requireReviewAction("reviewer"), "create", formData);
+}
+
+export async function regenerateJournalShareLink(formData: FormData): Promise<void> {
+  await journalShareChange(await requireReviewAction("owner"), "regenerate", formData);
+}
+
+export async function revokeJournalShareLink(formData: FormData): Promise<void> {
+  await journalShareChange(await requireReviewAction("owner"), "revoke", formData);
+}
+
+const SHARE_DONE: Record<ShareChange, string> = {
+  create: "Journal link created.",
+  regenerate: "New journal link. The old one no longer works.",
+  revoke: "Journal link revoked.",
+};
+
+async function journalShareChange(access: AdminAccess, change: ShareChange, formData: FormData): Promise<void> {
+  const projectId = Number(formData.get("projectId") ?? 0);
+  if (!projectId || !isRealId(projectId)) return;
+  const data = await getProject(projectId);
+  if (!data || !canReadReviewEvidence(access, data.project)) bounce(projectId, "Project not found.");
+  const project = await db().project.findUnique({ where: { seq: projectId }, select: { id: true } });
+  if (!project) bounce(projectId, "Project not found.");
+  const changed = await changeShareLink(project!.id, change, access.session.personId);
+  revalidatePath("/", "layout");
+  redirect(withNotice(back(projectId), "ok", changed ? SHARE_DONE[change] : "Nothing to change."));
 }
 
 // 24 more hours past the submission deadline for one project (owners only).

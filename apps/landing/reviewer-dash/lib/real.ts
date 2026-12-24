@@ -148,6 +148,7 @@ export function projectRow(
     banned_at: iso(ship.bannedAt),
     ban_reason: ship.status === "banned" ? (ship.proposedBanReason ?? "") : "",
     ban_by: "",
+    // Not carried in the desk rows: the ship page reads the link on its own (app/_components/JournalShareLink.tsx).
     journal_share_token: null,
     reviewing_by: ship.facts.claimedBy ? handleOf(ship.facts.claimedBy) : "",
     reviewing_at: iso(claimTouch),

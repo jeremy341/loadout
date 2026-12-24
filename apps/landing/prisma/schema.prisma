@@ -198,6 +198,9 @@ model Project {
   flagshipBy            String?
   secondPassChecks      String[]  @default([])
   deadlineExtendedUntil DateTime?
+  // The secret in the public journal link (lib/platform/journal-share.ts). Null when no link exists. Left out of every query
+  // that does not ask for it by name (lib/platform/db.ts).
+  journalShareToken     String?
   createdAt            DateTime              @default(now())
   // Public source and demo addresses (https only, checked in lib/platform/profile.ts).
   repoUrl              String?

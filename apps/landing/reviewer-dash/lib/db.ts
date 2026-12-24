@@ -122,9 +122,8 @@ export interface ProjectRow {
   banned_at: string | null;
   ban_reason: string;
   ban_by: string;
-  /** Long random token for the public, no-login journal-only page (see
-   * ensureJournalShareToken below and apps/game/web/journals). Null until
-   * lazily generated, the first time this project is pushed to Airtable. */
+  /** Pixl's column for the public journal link. Real ships keep theirs on Project.journalShareToken
+   * (lib/platform/journal-share.ts), so this stays null. */
   journal_share_token: string | null;
   reviewing_by: string;
   reviewing_at: string | null;

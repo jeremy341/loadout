@@ -45,6 +45,8 @@ export const PUBLIC_ROUTES: readonly RouteRule[] = Object.freeze([
   // Signed code host webhook (GitHub's scheme, app/api/code-host). No session: the handler checks the HMAC over the raw body and
   // answers 503 until its switch, secret and channel are set.
   { method: "POST", pattern: "/api/code-host" },
+  // One photo of a publicly shared journal. No session: the handler checks the link's secret token (lib/platform/journal-share-data.ts).
+  { method: "GET", pattern: "/api/journals/:projectId/:token/media/:mediaId" },
 ] as const);
 
 // Needs a signed-in session cookie. Reviewer and admin routes also check the role inside the handler.

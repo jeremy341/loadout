@@ -39,6 +39,8 @@ const NON_REVIEWER_API_ROUTES = new Set([
   // Participant routes, not reviewer routes: each checks the signed in builder and the project owner itself (journal photos and covers).
   "app/api/journal-media/route.ts", // POST: the owner uploads a photo or cover
   "app/api/journal-media/[id]/route.ts", // GET: a signed in builder reads an image; DELETE: the owner removes it
+  // One photo of a publicly shared journal: the link's secret token is the permission (lib/platform/journal-share-data.ts).
+  "app/api/journals/[projectId]/[token]/media/[mediaId]/route.ts",
   // Cron jobs, not reviewer routes: each one answers only a Bearer CRON_SECRET request and 403s while the env is unset
   // (lib/platform/jobs and lib/platform/fraud own the guard; lib/platform/public-routes.ts lists them for the /api classifier).
   "app/api/cron/[job]/route.ts", // the job runner for every scheduled job (lib/platform/jobs/registry.ts)

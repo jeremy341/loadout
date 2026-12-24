@@ -382,6 +382,14 @@ Spec: `.ulpi/design/reviewer-people-v2.md`. Gates and who may do what did not ch
 - The queue pager keeps the selected filters and shows a range and page size. Reviewed and Second pass respect the viewer's queue scope, as does the pending endpoint.
 - Integrity-only reviewers can read flagged ship titles. Ship links require the reviewer role. Macros, Pay and perks, Age exceptions, and Erasure share a Review settings header and keep their owner gates.
 
+## Review tabs (24 Dec 2026)
+
+Replaces the merged tabs of "Reviewer queues v2" and the hand-set "Integrity reviews" label.
+
+- The tabs are Needs review, Reviewed, Stats, Ending score, Fraud reviews, Proposed bans (owner, counted), Spot check (owner or final reviewer, counted), Reviewer log (owner), Audit notes (owner) and Guidelines.
+- Spot check and Proposed bans share `FinalQueue.tsx`. Reviewer log lists every verdict with its checks in the row. Audit notes has the reviewer, sort and order pickers. Selection and formatting live in `audit-view.ts`. The History verdict filter is gone.
+- `/review/second-pass` and `/review/history` are redirected by the proxy, by their `view`.
+
 ## Reviewer action audit (10 Dec 2026)
 
 - `app/actions-review.ts`: dismissing the macro setup prompt now persists its dismissed flag; the unavailable hours cutoff redirects with an error notice that nothing changed; the unused Robert and food-grant exports were removed.

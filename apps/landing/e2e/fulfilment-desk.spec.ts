@@ -157,6 +157,10 @@ test.describe("as a fulfiller", () => {
     const shipTo = page.getByRole("region", { name: "Ship to" });
     await expect(shipTo).toContainText(ADDRESS.name);
     await expect(shipTo).toContainText("EX1 1AA");
+    await page.getByRole("link", { name: "Shipping label (A6)" }).click();
+    // The first visit compiles the route under next dev, which can outlast the default wait.
+    await expect(page).toHaveURL(/\/fulfillment\/label\/lo-9102$/, { timeout: 30_000 });
+    await expect(page.getByRole("region", { name: "Shipping label" })).toContainText(ADDRESS.line1);
     await expect(page.getByRole("button", { name: /print label/i })).toBeVisible();
 
     await page.emulateMedia({ media: "print" });
@@ -173,8 +177,27 @@ test.describe("as a fulfiller", () => {
     const shipTo = page.getByRole("region", { name: "Ship to" });
     await expect(shipTo).toContainText("Address not available.");
     await expect(shipTo).toContainText("Ask the buyer in Slack");
-    await expect(page.getByRole("button", { name: /print label/i })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Shipping label (A6)" })).toHaveCount(0);
     await expect(page.locator(".fd-label")).toHaveCount(0);
+  });
+
+  test("the label of an order this fulfiller may not see is the same 404 as a missing one, and both are recorded", async ({ page }) => {
+    for (const ref of ["lo-9105", "lo-999999"]) {
+      const response = await page.goto(`/fulfillment/label/${ref}`);
+      expect(response?.status(), ref).toBe(404);
+      await expect(page.locator(".fd-label")).toHaveCount(0);
+      await expect
+        .poll(() => withDb(async (db) => (await db.query(`SELECT 1 FROM "AuditEvent" WHERE "action" = 'guard.fulfillment.label_view' AND "targetId" = $1 AND "reason" = 'result=denied'`, [`order:${ref.toUpperCase()}`])).rowCount))
+        .toBeGreaterThan(0);
+    }
+  });
+
+  test("the list links to the Airbridge preview, which says it is not connected", async ({ page }) => {
+    await page.goto("/fulfillment");
+    await page.getByRole("link", { name: "Airbridge preview" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Airbridge preview" })).toBeVisible();
+    await expect(page.getByText("Airbridge is not connected in this staging build", { exact: false })).toBeVisible();
+    await expect(page.getByRole("button", { name: /sync|refresh|approve/i })).toHaveCount(0);
   });
 
   test("a delivered order holds no address any more", async ({ page }) => {
@@ -226,10 +249,10 @@ test.describe("accessibility and screenshots", () => {
   });
 
   for (const [width, height] of [[375, 812], [1440, 900]] as const) {
-    test(`the list and an order page have no WCAG 2.2 AA violations at ${width}px`, async ({ page }) => {
+    test(`the list, an order page, a label and the Airbridge preview have no WCAG 2.2 AA violations at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height });
       await page.emulateMedia({ reducedMotion: "reduce" });
-      for (const path of ["/fulfillment", "/fulfillment/lo-9102", "/fulfillment/lo-9104"]) {
+      for (const path of ["/fulfillment", "/fulfillment/lo-9102", "/fulfillment/lo-9104", "/fulfillment/label/lo-9102", "/fulfillment/airbridge-preview"]) {
         await page.goto(path);
         await expect(page.locator(".fd-page")).toBeVisible();
         const result = await new AxeBuilder({ page }).withTags(TAGS).analyze();
@@ -251,6 +274,11 @@ test.describe("accessibility and screenshots", () => {
       await page.goto("/fulfillment/lo-9102");
       await expect(page.getByRole("heading", { level: 1, name: "LO-9102" })).toBeVisible();
       await page.screenshot({ path: join(folder!, `fulfilment-order-${name}.png`), fullPage: true });
+      for (const [slug, path] of [["label", "/fulfillment/label/lo-9102"], ["airbridge", "/fulfillment/airbridge-preview"]]) {
+        await page.goto(path);
+        await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+        await page.screenshot({ path: join(folder!, `fulfilment-${slug}-${name}.png`), fullPage: true });
+      }
     }
   });
 });

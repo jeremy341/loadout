@@ -122,9 +122,8 @@ export interface ProjectRow {
   banned_at: string | null;
   ban_reason: string;
   ban_by: string;
-  /** Long random token for the public, no-login journal-only page (see
-   * ensureJournalShareToken below and apps/game/web/journals). Null until
-   * lazily generated, the first time this project is pushed to Airtable. */
+  /** Pixl's column for the public journal link. Real ships keep theirs on Project.journalShareToken
+   * (lib/platform/journal-share.ts), so this stays null. */
   journal_share_token: string | null;
   reviewing_by: string;
   reviewing_at: string | null;
@@ -139,7 +138,7 @@ export interface ProjectRow {
   // in Second pass), carrying Robert's own note here. second_pass_hours is
   // unused by Robert (null) - kept for the Second pass reviewer to still see
   // what a verdict's hours were historically. null verdict = still parked
-  // in fraud_review, awaiting Robert (see the Second pass tab).
+  // in fraud_review, awaiting Robert (see the Spot check tab).
   second_pass_by: string;
   second_pass_at: string | null;
   second_pass_note: string;

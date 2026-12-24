@@ -176,8 +176,30 @@
 .fd-roster-wrap { position: relative; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-raised); }
 .fd-roster-wrap:focus-visible { outline-offset: 2px; }
 
-/* ---- The A6 label: never on screen; the only thing printed from an order page that has one ---- */
-.fd-label { display: none; }
+/* ---- The A6 label: its own page shows it as a sheet of paper; printing that page prints nothing else ---- */
+.fd-label {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 105mm;
+  aspect-ratio: 105 / 148;
+  padding: 9mm 8mm;
+  box-sizing: border-box;
+  border-radius: var(--r-tile);
+  box-shadow: var(--shadow-raised);
+  color-scheme: light;
+  background: Canvas;
+  color: CanvasText;
+  font-family: var(--font-body);
+  overflow-wrap: anywhere;
+}
+.fd-label p { margin: 0; }
+.fd-label-brand { font-size: 14pt; font-weight: 800; letter-spacing: 0.18em; }
+.fd-label-to { margin-top: 10mm !important; font-size: 8pt; letter-spacing: 0.12em; text-transform: uppercase; }
+.fd-label-address { flex: 1; margin-top: 2mm; font-size: 13pt; line-height: 1.45; }
+.fd-label-address p:first-child { font-size: 15pt; font-weight: 700; }
+.fd-label-foot { font-size: 8pt; }
+.fd-label-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 
 @page fd-label {
   size: 105mm 148mm;
@@ -205,24 +227,15 @@
   }
   .fd-label {
     page: fd-label;
-    display: flex;
-    flex-direction: column;
     width: 105mm;
+    max-width: none;
     /* A hair under 148mm, so rounding can never spill onto a second sheet. */
     height: 147.5mm;
-    padding: 9mm 8mm;
-    box-sizing: border-box;
-    background: Canvas;
-    color: CanvasText;
-    font-family: var(--font-body);
+    aspect-ratio: auto;
+    border-radius: 0;
+    box-shadow: none;
     break-inside: avoid;
   }
-  .fd-label p { margin: 0; }
-  .fd-label-brand { font-size: 14pt; font-weight: 800; letter-spacing: 0.18em; }
-  .fd-label-to { margin-top: 10mm !important; font-size: 8pt; letter-spacing: 0.12em; text-transform: uppercase; }
-  .fd-label-address { flex: 1; margin-top: 2mm; font-size: 13pt; line-height: 1.45; }
-  .fd-label-address p:first-child { font-size: 15pt; font-weight: 700; }
-  .fd-label-foot { font-size: 8pt; }
 }
 
 /* ---- Grants records: the tick box is a full-size target, and the note sits under the table ---- */

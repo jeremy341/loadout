@@ -992,7 +992,7 @@ export function ReviewForm({
 
   const credit = creditFor(hours * 60);
   const creditLine = proposedBan ? (
-    <>Overturning returns the ship to Second pass. Nothing is credited yet.</>
+    <>Overturning returns the ship to Spot check. Nothing is credited yet.</>
   ) : secondPass ? (
     <>
       Approving credits <span className="font-bold">{hours}h</span> · {credit.ore.toLocaleString()} Ore · {round1(hours * TRACK_XP_PER_HOUR).toLocaleString()} Track XP

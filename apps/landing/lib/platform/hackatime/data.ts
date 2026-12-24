@@ -9,6 +9,7 @@
 //   manualRefresh(personId, now)                   -> SyncResult     syncPerson behind a 10 minute limit (rate-limited, retryAt)
 //   listLinkedPersonIds()                          -> string[]       linked people who are not banned, oldest link first
 //   SyncResult: { ok: true, days, flagged } | { ok: false, code } where code is "not-linked" | "banned" | "rate-limited" | HackatimeErrorCode
+import { isLocked } from "../ship";
 import type { Prisma } from "../../generated/prisma/client";
 import { recordAudit } from "../audit";
 import { db } from "../db";
@@ -61,7 +62,7 @@ export async function mapProjectNamesInTransaction(
   personId: string,
   names: readonly string[],
   projectId: string,
-): Promise<{ ok: true; mapped: number } | { ok: false; code: "not-found" }> {
+): Promise<{ ok: true; mapped: number } | { ok: false; code: "not-found" | "locked" }> {
   const uniqueNames = [...new Set(names.map((name) => name.trim()))];
   if (
     !hackatimeLinkEnabled() || uniqueNames.length === 0 || uniqueNames.length > 50 ||
@@ -70,12 +71,16 @@ export async function mapProjectNamesInTransaction(
   const [project, link, rows] = await Promise.all([
     tx.project.findFirst({ where: { id: projectId, ownerId: personId }, select: { id: true } }),
     tx.hackatimeLink.findUnique({ where: { personId }, select: { accessTokenEncrypted: true, consentedAt: true, consentVersion: true } }),
-    tx.hackatimeProject.findMany({ where: { personId, name: { in: uniqueNames } }, select: { id: true, projectId: true } }),
+    tx.hackatimeProject.findMany({ where: { personId, name: { in: uniqueNames } }, select: { id: true, projectId: true, project: { select: { status: true, approvedMinutes: true } } } }),
   ]);
   if (
     !project || !link?.accessTokenEncrypted || !link.consentedAt || link.consentVersion !== HACKATIME_CONSENT_VERSION ||
     rows.length !== uniqueNames.length
   ) return { ok: false, code: "not-found" };
+  // A mapping is review evidence, so it stays with a project that is in review or already approved.
+  if (rows.some((row) => row.projectId !== projectId && row.project && (isLocked(row.project.status) || row.project.approvedMinutes > 0))) {
+    return { ok: false, code: "locked" };
+  }
 
   for (const row of rows) {
     await tx.hackatimeProject.update({ where: { id: row.id }, data: { projectId } });

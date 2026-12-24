@@ -76,10 +76,26 @@ function readStorage(): string | null {
     return null;
   }
 }
-function writeStorage(draft: WizardDraft | null, step = 0, keep = true) {
+const PICKS_KEY = `${STORAGE_KEY}.hackatime`;
+
+function readPicks(): string[] {
   try {
-    if (draft && keep) window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ ...draft, step }));
-    else window.sessionStorage.removeItem(STORAGE_KEY);
+    const value: unknown = JSON.parse(window.sessionStorage.getItem(PICKS_KEY) ?? "[]");
+    return Array.isArray(value) ? value.filter((name): name is string => typeof name === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeStorage(draft: WizardDraft | null, step = 0, keep = true, picks: readonly string[] = []) {
+  try {
+    if (draft && keep) {
+      window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ ...draft, step }));
+      window.sessionStorage.setItem(PICKS_KEY, JSON.stringify(picks));
+    } else {
+      window.sessionStorage.removeItem(STORAGE_KEY);
+      window.sessionStorage.removeItem(PICKS_KEY);
+    }
   } catch {
     // Nothing to do: the draft just will not survive a refresh.
   }
@@ -108,6 +124,7 @@ export function NewProjectWizard({
   // The track of the last project made in this browser, and whether the track now picked is that memory and not the builder's own pick.
   const [remembered, setRemembered] = useState<string | null>(null);
   const [preselected, setPreselected] = useState(false);
+  const [picked, setPicked] = useState<readonly string[]>([]);
 
   const heading = useRef<HTMLHeadingElement>(null);
   const serverNote = useRef<HTMLDivElement>(null);
@@ -160,6 +177,7 @@ export function NewProjectWizard({
     focusedStep.current = restoredStep;
     setStep(restoredStep);
     setRestored(true);
+    setPicked(readPicks());
     /* eslint-enable react-hooks/set-state-in-effect */
   }, []);
 
@@ -171,8 +189,8 @@ export function NewProjectWizard({
       mounted.current = true;
       return;
     }
-    writeStorage(draft, step, dirty);
-  }, [draft, step, dirty]);
+    writeStorage(draft, step, dirty, picked);
+  }, [draft, step, dirty, picked]);
 
   // Focus follows the step: the heading, or the field a server error names. Never on first load or a restore. Keyboard builders
   // still see the focus indicator (the heading and fields use :focus-visible, which a script's focus() shows after a key press).
@@ -285,10 +303,18 @@ export function NewProjectWizard({
   const current = steps[Math.min(step, steps.length - 1)];
   const serverMessage = state.status === "error" && !state.field ? state.message : null;
 
+  const pickHackatime = (name: string, checked: boolean) =>
+    setPicked((current) => checked ? [...new Set([...current, name])] : current.filter((entry) => entry !== name));
+  // Only names the panel is showing are posted: a restored pick may have left Hackatime since.
+  const pickedNames = hackatime.state === "linked" && !hackatime.lastError
+    ? picked.filter((name) => hackatime.projects.some((project) => project.name === name))
+    : [];
+
   // Drops the restored draft and begins again at the first step. A returning builder gets their last track picked again.
   const startOver = () => {
     writeStorage(null);
     dispatch({ type: "reset" });
+    setPicked([]);
     const track = startingTrack(false, "", readMemory());
     if (track) dispatch({ type: "set", key: "track", value: track });
     setPreselected(track !== "");
@@ -315,6 +341,7 @@ export function NewProjectWizard({
       <input type="hidden" name="title" value={draft.title} />
       <input type="hidden" name="repoUrl" value={draft.repoUrl} />
       <input type="hidden" name="demoUrl" value={draft.demoUrl} />
+      {pickedNames.map((name) => <input key={name} type="hidden" name="hackatimeProjectName" value={name} />)}
 
       <header className="pf-wiz-top">
         <div className="pf-wiz-top-row">
@@ -579,7 +606,7 @@ export function NewProjectWizard({
             </div>
             {/* The connection panel is hidden for hardware. The step body is keyed by step, so it remounts on every step change. */}
             <div className="pf-wiz-hours-panel pf-paper" hidden={kind === "hardware"}>
-              {showsWaitingRow(hackatime) ? <CodingHoursRow notice={hackatimeNotice} /> : <HackatimeProjects data={hackatime} notice={hackatimeNotice} />}
+              {showsWaitingRow(hackatime) ? <CodingHoursRow notice={hackatimeNotice} /> : <HackatimeProjects data={hackatime} notice={hackatimeNotice} picked={picked} onPick={pickHackatime} />}
             </div>
           </div>
 

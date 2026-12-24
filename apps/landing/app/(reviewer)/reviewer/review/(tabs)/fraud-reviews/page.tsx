@@ -6,7 +6,7 @@ import { integrityRows } from "@/reviewer-dash/lib/integrity";
 import NotAvailableYet from "@/reviewer-dash/app/_ui/NotAvailableYet";
 import { Badge, Card, CardHeader, EmptyState, Mono, Muted, StatusBadge, Table, TextLink } from "@/reviewer-dash/app/_ui/ui";
 
-export const metadata = { title: "Integrity reviews" };
+export const metadata = { title: "Fraud reviews" };
 export const dynamic = "force-dynamic";
 
 const KIND_LABEL = { ai: "AI usage", "double-dip": "Double dip", evidence: "Evidence" } as const;
@@ -22,7 +22,7 @@ const STATUS_OF: Record<string, string> = {
   banned: "banned",
 };
 
-export default async function IntegrityReviewsPage({ searchParams }: { searchParams: Promise<Query> }) {
+export default async function FraudReviewsPage({ searchParams }: { searchParams: Promise<Query> }) {
   const access = await requirePage({ review: "fraud" });
   if (access.isReviewer) await requireGuidelinesAck(access);
   const flags = await integrityRows(access.session.personId, access.reviewQueues);
@@ -40,7 +40,7 @@ export default async function IntegrityReviewsPage({ searchParams }: { searchPar
         {access.isReviewer && " Open a ship to see its evidence."}
       </p>
       <Card padding="flush">
-        <CardHeader title="Integrity reviews" icon="private" count={total} />
+        <CardHeader title="Fraud reviews" icon="private" count={total} />
         <div className="stk">
         <Table headers={["Project", "Flag", "What was found", "Status"]}>
           {rows.map((row, index) => (

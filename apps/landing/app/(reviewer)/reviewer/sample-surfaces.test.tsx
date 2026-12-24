@@ -77,7 +77,7 @@ describe("sample-only reviewer pages", () => {
     }
   });
 
-  test("Integrity reviews in production reads the database, and with none shows an unavailable state, never the sample", async () => {
+  test("Fraud reviews in production reads the database, and with none shows an unavailable state, never the sample", async () => {
     const url = process.env.DATABASE_URL;
     delete process.env.DATABASE_URL;
     try {

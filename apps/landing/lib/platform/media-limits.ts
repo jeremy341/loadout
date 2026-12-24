@@ -7,7 +7,6 @@
 //   MAX_BODY_BYTES                  the biggest multipart body accepted (the file plus a little for the other fields)
 //   readCappedBody(request, max)    -> Uint8Array | null   null when the body is bigger than max; stops reading as soon as it is
 //   parseMultipart(bytes, contentType) -> Promise<FormData>
-//   UNDECIDED_ENTRY                 Prisma where fragment: an entry a reviewer has not decided (status logged, nothing kept)
 //   checkMediaWrite(input)          the status and cap decision repeated inside the upload transaction, before the row is created
 import { journalOpen } from "./journal";
 import { MAX_PHOTOS_PER_ENTRY } from "./journal-writer";
@@ -17,9 +16,6 @@ export const MAX_STAGED_PHOTOS_PER_PROJECT = 12;
 export const MAX_MEDIA_PER_PROJECT = 150;
 export const UPLOAD_RATE = { limit: 20, windowMs: 60_000 } as const;
 export const MAX_BODY_BYTES = MAX_UPLOAD_BYTES + 64 * 1024;
-
-// An entry is the builder's to change only while it is plain "logged": no approval, no kept minutes, no review action.
-export const UNDECIDED_ENTRY = { status: "logged", keptMinutes: null, reviewAction: null } as const;
 
 // Messages shared by the early route checks and the transaction re-check, so both refuse for the same reason.
 export const LOCKED_MESSAGE = "This project is submitted, so its journal and cover can't change.";

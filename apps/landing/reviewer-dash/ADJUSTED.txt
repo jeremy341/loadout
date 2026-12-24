@@ -209,8 +209,8 @@ reviewer-dash/app/_ui/dataScope.test.ts
 # Reviewer queues v2
 app/(reviewer)/reviewer/review/(tabs)/second-pass/page.tsx
 app/(reviewer)/reviewer/review/(tabs)/history/page.tsx
-app/(reviewer)/reviewer/review/(tabs)/history/history-view.ts
-app/(reviewer)/reviewer/review/(tabs)/history/history-view.test.ts
+app/(reviewer)/reviewer/review/(tabs)/audit-view.ts
+app/(reviewer)/reviewer/review/(tabs)/audit-view.test.ts
 app/(reviewer)/reviewer/review/(tabs)/history/HistoryFilters.tsx
 app/(reviewer)/reviewer/review/(tabs)/history/HistoryTable.tsx
 app/(reviewer)/reviewer/review/(tabs)/QueueFilters.tsx

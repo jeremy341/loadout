@@ -41,7 +41,7 @@ test.describe("the queue", () => {
   test("shows the review tabs and a table of ships", async ({ page }) => {
     await page.goto("/review");
     await expect(page).toHaveTitle(/LOADOUT Review/);
-    for (const name of [/^Needs review/, /^Reviewed/, /^Stats/, /^Integrity reviews/, /^Second pass/, /^History/, /^Guidelines/]) {
+    for (const name of [/^Needs review/, /^Reviewed/, /^Stats/, /^Ending score/, /^Fraud reviews/, /^Proposed bans/, /^Spot check/, /^Reviewer log/, /^Audit notes/, /^Guidelines/]) {
       await expect(page.getByRole("link", { name }).first()).toBeVisible();
     }
     await expect(page.getByRole("link", { name: /^Needs review/ }).first()).toHaveAttribute("aria-current", "page");

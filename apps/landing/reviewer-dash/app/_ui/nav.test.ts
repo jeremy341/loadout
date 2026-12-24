@@ -73,7 +73,7 @@ describe("isShipDesk", () => {
     expect(isShipDesk("/review/2041")).toBe(true);
     expect(isShipDesk("/reviewer/review/2041")).toBe(true);
     expect(isShipDesk("/review/cm0abc123")).toBe(true);
-    for (const page of ["/review", "/review/", "/review/reviewed", "/review/macros", "/review/fraud-reviews", "/review/second-pass", "/review/2041/extra", "/projects/2041", "/reviewers"]) {
+    for (const page of ["/review", "/review/", "/review/reviewed", "/review/macros", "/review/fraud-reviews", "/review/spot-check", "/review/2041/extra", "/projects/2041", "/reviewers"]) {
       expect(isShipDesk(page), page).toBe(false);
     }
   });
@@ -217,7 +217,7 @@ describe("the nav offers each role exactly what it did, plus the new owner pages
     expect(labels(by(["reviewer", "second_pass"]))).toEqual(["Review", "Projects"]);
     expect(labels(by(["reviewer", "reviewer_hardware_only"]))).toEqual(["Review", "Projects"]);
     expect(labels(by(["reviewer", "reviewer_software_only"]))).toEqual(["Review", "Projects"]);
-    expect(labels(by(["fraud_review"]))).toEqual(["Integrity reviews"]);
+    expect(labels(by(["fraud_review"]))).toEqual(["Fraud reviews"]);
     expect(labels(by(["helper"]))).toEqual(["Tickets"]);
     expect(labels(by(["fulfiller"]))).toEqual(["Fulfilment"]);
     expect(labels(by(["reviewer", "helper"]))).toEqual(["Review", "Projects", "Tickets"]);

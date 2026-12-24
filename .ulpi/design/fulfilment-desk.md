@@ -12,7 +12,7 @@ Binds to: [the design system](../../docs/design/system/design-system.md) via [`D
 - Four active stages, then an end: **Placed → Sourcing → Ordered → Shipped**, then **Delivered** or **Cancelled**.
 - One list with filters and search, and one order page. Custom Orders sit in the same list behind a type filter.
 - Kept: claiming and **My queue**, the **over-budget check**, a **printable A6 label**, and the **fulfiller roster** as data.
-- Dropped: the pipeline bar, the funding disclosure, the leaderboard and stats, the Airbridge preview, tickets inside the desk, the separate Custom Orders desk, and the sample (fixture) orders.
+- Dropped: the pipeline bar, the funding disclosure, the leaderboard and stats, tickets inside the desk, the separate Custom Orders desk, and the sample (fixture) orders.
 - Addresses come from Hack Club Auth (HCA), not from a checkout form. The address scope is off unless `LOADOUT_HCA_ADDRESS=on` **and** HQ has ticked the scope on the HCA app page. Without it the fulfiller sees a clear "ask the buyer in Slack" state.
 
 ## Design read
@@ -85,7 +85,7 @@ Layout: header (back link "All orders", h1 "LO-1234", stage badge, type), then t
 1. **Steps**: an ordered list of the five steps with the date each was reached ("Placed 12 Dec", "Sourcing 12 Dec", "Ordered —"). Text and a check glyph mark reached steps; colour is never the only sign. A cancelled order shows "Cancelled 13 Dec" in place of the remaining steps. This is the single order's progress, not a pipeline across orders.
 2. **Ship to** (`fd-shipto`), the address panel, five states:
    - *Hidden*: viewer is not the claimer or an owner. "Claim this order to see where it ships." plus the country.
-   - *Available*: name, address lines, postcode, country. A "Print label" button (`window.print()`).
+   - *Available*: name, address lines, postcode, country. A "Shipping label (A6)" link to the label page.
    - *Not available*: "Address not available. Hack Club Auth did not share one for this order. Ask the buyer in Slack before you ship." with a Slack link when the buyer has a Slack id, else their handle. Shown when the scope is off, the buyer has no address in HCA, the order predates the scope, or the stored value cannot be read.
    - *Removed*: delivered or cancelled. "The address was deleted when this order was delivered." (or cancelled).
    - Owners and claimers only ever see the address on this page and the label; it is never in the list, the search, the audit rows or the logs.
@@ -94,9 +94,13 @@ Layout: header (back link "All orders", h1 "LO-1234", stage badge, type), then t
 5. **Buyer**: handle and country for everyone; display name for claimer and owner. A Slack link when known.
 6. **History**: the order's status events, newest last, with who and when.
 
-**The label**: an A6 (105 × 148 mm) block that is `display: none` on screen and is the only thing printed (`@page { size: 105mm 148mm; margin: 0 }`). Lines: "LOADOUT", Ship to, name, address lines, country, then a footer with the order number and item count. No contents list beyond the count, no Ore value (customs and privacy). Only rendered in the *Available* state, so printing an order with no address prints nothing; the button is not shown then.
+**The label** (owner request, 24 Dec 2026): its own page, `/fulfillment/label/[ref]`, for shop orders, linked from Ship to. It has the address access rule exactly: the claiming fulfiller or an owner, and everyone else gets the same 404 as a missing order. A view of the label is audited as "label viewed" and a refusal as a denied label view, with the order number only. An allowed viewer with nothing to print (no address, address deleted, or no parcel) sees one sentence saying why. The page shows an A6 (105 × 148 mm) sheet and one "Print label (A6)" button (`window.print()`); printing gives only the sheet (`@page { size: 105mm 148mm; margin: 0 }`). Lines: "LOADOUT", Ship to, name, address lines, country, then a footer with the order number and item count. No contents list beyond the count, no Ore value (customs and privacy). The order page does not print a label itself, and the link is not prefetched, so no view is recorded until it is opened.
 
 **Custom Order page** (same route, `co-` ref): header and Steps replaced by the request card (item, supplier link, specifications, technical use, project link, country, submitted), the current quote, quote history and status history, and in the side panel the existing decision forms (issue quote, ask for changes, decline) for people who may decide (owner or reviewer, as before). An accepted Custom Order says: "Accepted. Custom Orders are not fulfilled through this desk yet; arrange it with the owner." (open question for the owner).
+
+### `/fulfillment/airbridge-preview` (fulfillers and owners)
+
+Owner request, 24 Dec 2026, replacing the earlier decision to drop it. Linked from the list header. Read-only diagnostics of what `AirbridgePreviewCheck` holds: a "Not connected" notice, the stored, never verified and last attempt figures, then up to 100 records, never verified first. No live client, write, action or network call, and no sample data. With nothing stored it says so. See [operations-airbridge.md](operations-airbridge.md).
 
 ### `/fulfillers`, the roster (owners)
 
@@ -129,7 +133,7 @@ The roster is data, not code: a fulfiller is a person with the `fulfiller` role 
 - Steps list is an `<ol>`; reached steps carry "done" in text for screen readers.
 - Forms: visible labels, `required`, `inputMode="decimal"` for cost, errors announced in a `role="alert"` callout.
 - Targets at least 40 px (44 px under 760 px, the shell rule). Focus ring is the shell's.
-- Print button has a text label; the label block is `aria-hidden` on screen.
+- Print button has a text label; the label sheet is a labelled region.
 - No motion beyond the shell's existing transitions; reduced motion already zeroes them.
 - Contrast: only existing `hc-*` tokens.
 
@@ -144,10 +148,10 @@ The roster is data, not code: a fulfiller is a person with the `fulfiller` role 
 1. The list shows real database orders and Custom Orders, filters and search work through the address, and My queue shows only the viewer's open claims.
 2. The order page shows the stage, steps, items, budget, buyer and history, and exactly one next-step sentence per viewer and stage, per the table.
 3. Claim, Mark ordered (with the budget check), Flag, Approve over budget, Take over, Mark shipped, Mark delivered, Cancel and refund, and Correct shipment work and are audited.
-4. The label prints at A6 with the address, and only for a claimer or owner with an address available.
+4. The label page prints at A6 with the address, only for a claimer or owner with an address available; anyone else gets a 404, and both outcomes are audited.
 5. The roster adds and removes fulfillers as data, shows in-queue and shipped counts, and links to each fulfiller's orders.
 6. Address panel shows the right state in all five cases; no address appears for anyone else or after Delivered/Cancelled.
-7. No pipeline bar, stats, leaderboard, funding disclosure, Airbridge preview, tickets or fixture data on the desk.
+7. No pipeline bar, stats, leaderboard, funding disclosure, tickets or fixture data on the desk.
 8. axe finds no serious or critical issue on the list, an order page and the roster at 375 and 1440 px; no sideways scroll at 375 px.
 
 ## Pre-flight

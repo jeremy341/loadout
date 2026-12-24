@@ -6,34 +6,37 @@ test.use({ baseURL: REVIEW_BASE });
 test.setTimeout(90_000);
 const navigationTimeout = { timeout: 15_000 };
 
-test("legacy bookmarks redirect with their filters and history keeps the owner gate", async ({ context, page }) => {
+test("legacy bookmarks redirect with their filters and the owner tabs keep their gate", async ({ context, page }) => {
   await actAs(context, "owner");
   for (const [from, to] of [
-    ["/review/proposed-bans", "/review/second-pass?view=bans"],
-    ["/review/log", "/review/history?view=verdicts"],
-    ["/review/audit?sort=hours&page=2", "/review/history?sort=hours&page=2&view=notes"],
+    ["/review/second-pass", "/review/spot-check"],
+    ["/review/second-pass?view=bans", "/review/proposed-bans"],
+    ["/review/history", "/review/log"],
+    ["/review/history?view=verdicts", "/review/log"],
+    ["/review/history?view=notes&sort=hours&page=2", "/review/audit?sort=hours&page=2"],
   ]) {
     await page.goto(from);
     await expect(page, from).toHaveURL(REVIEW_BASE + to, navigationTimeout);
   }
 
   await actAs(context, "final-reviewer");
-  await page.goto("/review/second-pass");
-  await expect(page.getByRole("link", { name: "Second pass", exact: false })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Ban proposals" })).toHaveCount(0);
-  for (const path of ["/review/second-pass?view=bans", "/review/proposed-bans", "/review/history", "/review/log", "/review/audit"]) {
+  await page.goto("/review/spot-check");
+  const tabs = page.getByRole("navigation", { name: "Review sections" });
+  await expect(tabs.getByRole("link", { name: /^Spot check/ })).toHaveAttribute("aria-current", "page");
+  await expect(tabs.getByRole("link", { name: /^Proposed bans/ })).toHaveCount(0);
+  for (const path of ["/review/proposed-bans", "/review/log", "/review/audit", "/review/history"]) {
     await page.goto(path);
     await expect(page).toHaveURL(/\/review$/, navigationTimeout);
   }
 
   const builder = await reviewClient("builder");
   try {
-    expect((await builder.get("/review/history")).status()).toBe(404);
+    expect((await builder.get("/review/log")).status()).toBe(404);
     // An old address is a redirect in the proxy for everyone, like the other moved addresses; the page it leads to keeps the gate.
-    const moved = await builder.get("/review/proposed-bans");
+    const moved = await builder.get("/review/second-pass?view=bans");
     expect(moved.status()).toBe(308);
-    expect(moved.headers().location).toContain("/review/second-pass?view=bans");
-    expect((await builder.get("/review/second-pass?view=bans")).status()).toBe(404);
+    expect(moved.headers().location).toContain("/review/proposed-bans");
+    expect((await builder.get("/review/proposed-bans")).status()).toBe(404);
   } finally {
     await builder.dispose();
   }
@@ -65,7 +68,7 @@ test("pagination preserves filters and a new size starts from page one", async (
   await expect(page).toHaveURL(/kind=software.*sort=newest.*size=50$/, navigationTimeout);
   await expect(page.getByText(/^Showing 1 to \d+ of \d+$/)).toBeVisible();
 
-  await page.goto("/review/history?view=notes");
+  await page.goto("/review/audit");
   await expect(page.getByRole("link", { name: "Audit notes" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByText(/^Showing \d+ to \d+ of \d+$/)).toBeVisible();
 });

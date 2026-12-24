@@ -70,7 +70,7 @@ export function ProjectTimeline({
                   <Button variant="ghost" href={`/dashboard/projects/${projectId}/journal/${entry.id}/edit`} aria-label={`Edit entry ${entry.title}`}>
                     Edit
                   </Button>
-                  <DeleteJournalEntry id={entry.id} title={entry.title} />
+                  {entry.status === "approved" ? null : <DeleteJournalEntry id={entry.id} title={entry.title} />}
                 </div>
               ) : null}
             </JournalEntryCard>

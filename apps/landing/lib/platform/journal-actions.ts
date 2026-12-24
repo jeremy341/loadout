@@ -21,7 +21,6 @@ import { checkJournalBody, checkJournalHours, checkJournalText, checkJournalTitl
 import { checkPhotoAlt, MAX_PHOTOS_PER_ENTRY } from "./journal-writer";
 import { lockProjectJournal } from "./journal-lock";
 import { checkLapseUrl, validateLapseUrl } from "./lapse";
-import { UNDECIDED_ENTRY } from "./media-limits";
 import { removeImage } from "./media-store";
 import { requireViewer, requireSandboxViewer, requireWritableViewer } from "./session";
 import type { Prisma } from "../generated/prisma/client";
@@ -87,7 +86,7 @@ export async function listJournalLapseEntries(projectId: string): Promise<LapseJ
   const entries = await db().journalEntry.findMany({
     where: { projectId, authorId: viewer.id, project: { ownerId: viewer.id, track: "Hardware" } },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-    select: { id: true, title: true, lapseUrl: true, status: true, keptMinutes: true, reviewAction: true },
+    select: { id: true, title: true, lapseUrl: true },
   });
   return {
     ok: true,
@@ -99,7 +98,7 @@ export async function listJournalLapseEntries(projectId: string): Promise<LapseJ
         title: entry.title,
         lapseUrl: link?.ok ? link.value : null,
         verified: link?.ok ? link.verified : null,
-        editable: open && entry.status === "logged" && entry.keptMinutes === null && entry.reviewAction === null,
+        editable: open,
       };
     }),
   };
@@ -119,13 +118,13 @@ export async function setJournalLapseUrl(_prev: JournalLapseFormState, formData:
   const saved = await db().$transaction(async (tx) => {
     await lockProjectJournal(tx, projectId);
     const entry = await tx.journalEntry.findFirst({
-      where: { id: entryId, projectId, authorId: viewer.id, project: { ownerId: viewer.id, track: "Hardware" }, ...UNDECIDED_ENTRY },
+      where: { id: entryId, projectId, authorId: viewer.id, project: { ownerId: viewer.id, track: "Hardware" } },
       select: { id: true, projectId: true, project: { select: { status: true } } },
     });
     if (!entry) return { ok: false as const, state: error(ENTRY_NOT_FOUND) };
     if (!journalOpen(entry.project.status)) return { ok: false as const, state: error(LOCKED) };
     const updated = await tx.journalEntry.updateMany({
-      where: { id: entry.id, projectId: entry.projectId, authorId: viewer.id, ...UNDECIDED_ENTRY },
+      where: { id: entry.id, projectId: entry.projectId, authorId: viewer.id },
       data: { lapseUrl: lapse.value },
     });
     if (updated.count === 0) return { ok: false as const, state: error(ENTRY_NOT_FOUND) };
@@ -249,13 +248,15 @@ export async function updateJournalEntry(_prev: JournalFormState, formData: Form
   const saved = await db().$transaction(async (tx) => {
     await lockProjectJournal(tx, projectId);
     const entry = await tx.journalEntry.findFirst({
-      where: { id: entryId, authorId: viewer.id, project: { ownerId: viewer.id }, ...UNDECIDED_ENTRY },
-      select: { id: true, projectId: true, project: { select: { status: true, track: true } } },
+      where: { id: entryId, authorId: viewer.id, project: { ownerId: viewer.id } },
+      select: { id: true, projectId: true, hours: true, status: true, project: { select: { status: true, track: true } } },
     });
     if (!entry) return { ok: false as const, state: error(ENTRY_NOT_FOUND) };
     if (!journalOpen(entry.project.status)) return { ok: false as const, state: error(LOCKED) };
+    // Approved hours are already paid, so they stay. The words and photos can still change.
+    if (entry.status === "approved" && entry.hours !== hours.value) return { ok: false as const, state: error("These hours are already approved, so they can\'t change.", "hours") };
     const updated = await tx.journalEntry.updateMany({
-      where: { id: entry.id, authorId: viewer.id, ...UNDECIDED_ENTRY },
+      where: { id: entry.id, authorId: viewer.id },
       data: { title: title.value, body: body.value, hours: hours.value, lapseUrl: entry.project.track === "Hardware" ? lapse.value : null },
     });
     if (updated.count === 0) return { ok: false as const, state: error(ENTRY_NOT_FOUND) };
@@ -286,14 +287,16 @@ export async function deleteJournalEntry(_prev: FormState, formData: FormData): 
   const removed = await db().$transaction(async (tx) => {
     await lockProjectJournal(tx, projectId);
     const entry = await tx.journalEntry.findFirst({
-      where: { id: entryId, authorId: viewer.id, project: { ownerId: viewer.id }, ...UNDECIDED_ENTRY },
-      select: { id: true, projectId: true, project: { select: { status: true } } },
+      where: { id: entryId, authorId: viewer.id, project: { ownerId: viewer.id } },
+      select: { id: true, projectId: true, status: true, project: { select: { status: true } } },
     });
     if (!entry) return { ok: false as const, state: error(ENTRY_NOT_FOUND) };
     if (!journalOpen(entry.project.status)) return { ok: false as const, state: error(LOCKED) };
+    // An approved entry's hours stay in the project's paid total, so deleting it would let the same work be logged and paid again.
+    if (entry.status === "approved") return { ok: false as const, state: error("This entry's hours are already approved, so it can\'t be deleted.") };
     // The rows go with the entry (cascade); the files are removed after the deletion has committed.
     const files = await tx.journalMedia.findMany({ where: { entryId: entry.id, deletedAt: null }, select: { path: true } });
-    const deleted = await tx.journalEntry.deleteMany({ where: { id: entry.id, authorId: viewer.id, ...UNDECIDED_ENTRY } });
+    const deleted = await tx.journalEntry.deleteMany({ where: { id: entry.id, authorId: viewer.id } });
     if (deleted.count === 0) return { ok: false as const, state: error(ENTRY_NOT_FOUND) };
     return { ok: true as const, projectId: entry.projectId, files: files.map((file) => file.path) };
   });

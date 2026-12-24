@@ -1,6 +1,6 @@
-// Pure selection, filtering and formatting for the owner-only Review history page.
-// The page reads the audit batch once; everything below turns that batch and the
-// query into the rows and filter state the components draw.
+// Pure selection and formatting for the owner-only Reviewer log and Audit notes tabs.
+// A page reads the audit batch once; everything below turns that batch and the
+// query into the rows and filter state it draws.
 import type { ReviewAuditRow } from "@/reviewer-dash/lib/db";
 import type { AuditHeader } from "@/reviewer-dash/lib/auditNote";
 import { parseAuditNote } from "@/reviewer-dash/lib/auditNote";
@@ -16,21 +16,12 @@ import {
   type SortDir,
 } from "@/reviewer-dash/lib/auditReviewerView";
 import type { Tone } from "@/reviewer-dash/app/_ui/ui";
-import { queryValue, type Query } from "../queue-view";
+import { queryValue, type Query } from "./queue-view";
 
-export const HISTORY_PATH = "/review/history";
+export const AUDIT_PATH = "/review/audit";
 
-export type HistoryView = "verdicts" | "notes";
-
-export const HISTORY_VIEWS: readonly (readonly [HistoryView, string])[] = [
-  ["verdicts", "Verdicts"],
-  ["notes", "Audit notes"],
-];
-
-export const EMPTY_TITLE: Record<HistoryView, string> = {
-  verdicts: "No matching verdicts",
-  notes: "No matching audit notes",
-};
+/** How many of the newest audits the everyone view reads. */
+export const EVERYONE_LIMIT = 200;
 
 export const SECTION_LABEL: Record<AuditHeader, string> = {
   "TECHNICAL FEATURES": "Technical features",
@@ -80,10 +71,6 @@ export function hasText(value: string | null | undefined): boolean {
   return Boolean(value?.trim());
 }
 
-export function parseHistoryView(raw: Query[string]): HistoryView {
-  return raw === "notes" ? "notes" : "verdicts";
-}
-
 export type ReviewerEntry = { label: string; count: number };
 
 /** Reviewers who left at least one audit, keyed by Slack id, with their name and review count. */
@@ -102,58 +89,29 @@ export function reviewerOptions(reviewers: Map<string, ReviewerEntry>): [string,
   return [...reviewers].sort((a, b) => a[1].label.localeCompare(b[1].label));
 }
 
-export function knownVerdicts(audits: readonly ReviewAuditRow[]): string[] {
-  return [...new Set(audits.map((audit) => audit.verdict))].sort();
-}
+export type AuditFilters = { reviewer: string; sort: AuditSortKey; dir: SortDir };
 
-/** The requested verdict when the batch holds it, otherwise "" for all verdicts. */
-export function pickVerdict(known: readonly string[], raw: Query[string]): string {
-  const requested = queryValue(raw) ?? "";
-  return known.includes(requested) ? requested : "";
-}
-
-function matchesVerdict(audit: ReviewAuditRow, verdict: string): boolean {
-  return !verdict || audit.verdict === verdict;
-}
-
-function matchesView(audit: ReviewAuditRow, view: HistoryView): boolean {
-  return view === "verdicts" || hasText(audit.audit_note);
-}
-
-export type HistoryFilters = {
-  reviewer: string;
-  verdict: string;
-  sort: AuditSortKey;
-  dir: SortDir;
-  view: HistoryView;
-};
-
-export type HistorySelection = {
-  filters: HistoryFilters;
+export type AuditSelection = {
+  filters: AuditFilters;
   reviewerOptions: [string, ReviewerEntry][];
-  verdictKeys: string[];
   selected: { label: string; summary: ReviewerSummary } | null;
+  /** One reviewer: every review they made, sorted. Everyone: the latest audits that carry a note, newest first. */
   rows: ReviewAuditRow[];
 };
 
-/** Everything the page draws, from the audit batch and the query. Rows are filtered and sorted but not yet paged. */
-export function selectHistory(audits: ReviewAuditRow[], params: Query): HistorySelection {
-  const view = parseHistoryView(params.view);
+/** Everything the Audit notes tab draws, from the newest-first audit batch and the query. Rows are not yet paged. */
+export function selectAudits(audits: ReviewAuditRow[], params: Query): AuditSelection {
   const sort = parseAuditSort(queryValue(params.sort));
   const dir = parseSortDir(queryValue(params.dir));
   const reviewers = reviewerDirectory(audits);
-  const requestedReviewer = queryValue(params.reviewer) ?? "";
-  const reviewer = reviewers.get(requestedReviewer);
-  const verdictKeys = knownVerdicts(audits);
-  const verdict = pickVerdict(verdictKeys, params.verdict);
-  const reviewerAudits = reviewer ? audits.filter((audit) => slackIdFromLabel(audit.reviewer) === requestedReviewer) : audits;
-  const matching = reviewerAudits.filter((audit) => matchesVerdict(audit, verdict) && matchesView(audit, view));
+  const requested = queryValue(params.reviewer) ?? "";
+  const reviewer = reviewers.get(requested);
+  const own = reviewer ? audits.filter((audit) => slackIdFromLabel(audit.reviewer) === requested) : [];
   return {
-    filters: { reviewer: reviewer ? requestedReviewer : "", verdict, sort, dir, view },
+    filters: { reviewer: reviewer ? requested : "", sort, dir },
     reviewerOptions: reviewerOptions(reviewers),
-    verdictKeys,
-    selected: reviewer ? { label: reviewer.label, summary: summarizeAudits(reviewerAudits) } : null,
-    rows: sortAudits(matching, sort, dir),
+    selected: reviewer ? { label: reviewer.label, summary: summarizeAudits(own) } : null,
+    rows: reviewer ? sortAudits(own, sort, dir) : audits.slice(0, EVERYONE_LIMIT).filter((audit) => hasText(audit.audit_note)),
   };
 }
 
@@ -165,10 +123,6 @@ export function noteSections(auditNote: string): NoteSection[] {
   return (Object.keys(SECTION_LABEL) as AuditHeader[])
     .filter((key) => hasText(sections[key]))
     .map((key) => ({ key, label: SECTION_LABEL[key], text: sections[key] }));
-}
-
-export function detailsSummary(row: ReviewAuditRow): string {
-  return hasText(row.audit_note) ? "Notes and checks" : "Details";
 }
 
 /** Repo and demo checks are not recorded for reverts. */
@@ -187,4 +141,12 @@ export function noteToBuilder(row: ReviewAuditRow): string | null {
 /** An audit note with no recognised headers is shown whole. */
 export function unstructuredNote(row: ReviewAuditRow, sections: readonly NoteSection[]): string | null {
   return !sections.length && hasText(row.audit_note) ? row.audit_note : null;
+}
+
+/** The hours line of a reviewer log row. A verdict that credits nothing shows the claim only. */
+export function hoursLine(row: Pick<ReviewAuditRow, "claimed_hours" | "approved_hours">): string {
+  if (row.approved_hours == null) return `${formatHours(row.claimed_hours)} claimed`;
+  return Number(row.approved_hours) === Number(row.claimed_hours)
+    ? `${formatHours(row.claimed_hours)} credited as logged`
+    : `hours ${formatHours(row.claimed_hours)} to ${formatHours(row.approved_hours)}`;
 }

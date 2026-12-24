@@ -1,4 +1,4 @@
-// The integrity flags on real ships, for the Integrity reviews tab and the queue filter: evidence flags nobody has dismissed
+// The integrity flags on real ships, for the Fraud reviews tab and the queue filter: evidence flags nobody has dismissed
 // (evidence-flags.ts) and a double-dip check whose latest run is flagged. Server only. A flag is a reason to look, never a verdict.
 import { db } from "../db";
 import { kindOfTrack } from "../review-decisions";

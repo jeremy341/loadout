@@ -67,6 +67,7 @@ import { FitGatePanel } from "@/reviewer-dash/app/_components/FitGatePanel";
 import { ProjectRecordSummary } from "@/reviewer-dash/app/_components/ProjectRecordSummary";
 import { activeReviewClaim } from "@/reviewer-dash/lib/reviewClaimState";
 import { ProjectNotes } from "@/reviewer-dash/app/_components/ProjectNotes";
+import { JournalShareLink } from "@/reviewer-dash/app/_components/JournalShareLink";
 import { TrackBadge, TypeBadge, ShipBadges, StatusBadge } from "@/reviewer-dash/app/_components/ProjectBadges";
 import { CardSkeleton } from "@/reviewer-dash/app/_components/Loading";
 import { slackHandle } from "@/reviewer-dash/lib/slack";
@@ -607,7 +608,7 @@ export default async function ReviewDetail({
                     ? `A first-pass reviewer proposed banning this. ${canBan ? "Confirm it, overturn it, or request changes." : "Overturn it or request changes; only an owner can confirm a ban."} Overturning returns the ship to Second pass and credits nothing yet. Every verdict needs a note.`
                     : secondPassStage
                       ? `The final verdict, after the first pass. Approving credits ${ORE_PER_HOUR} Ore and ${TRACK_XP_PER_HOUR} Track XP for each approved hour. Every verdict needs a note. You can only lower the credited hours.`
-                      : "Every verdict needs a note. Approving sends this to Second pass, where an owner or a final reviewer gives the verdict, so even with final-reviewer rights your first look is still a proposal. You can only lower the credited hours."}
+                      : "Every verdict needs a note. Approving sends this to Spot check, where an owner or a final reviewer gives the verdict, so even with final-reviewer rights your first look is still a proposal. You can only lower the credited hours."}
                 </p>
                 {isReal && (
                   <p className="hc-caption mt-2 text-sm">
@@ -691,7 +692,9 @@ export default async function ReviewDetail({
   );
 
   const showHold = mayShowHold(access, { ...gateShip, isProjectOwner });
-  const noActions = !showHold && !canSendBack && !unshipNote && firstPassPay === null && !canExtend && !canReview;
+  // The journal share link: any real ship that is not banned (the public page refuses a banned one).
+  const canShare = isReal && !p.banned_at;
+  const noActions = !showHold && !canSendBack && !unshipNote && firstPassPay === null && !canExtend && !canReview && !canShare;
   const actionsTab = (
     <div className="flex flex-col gap-4 pt-4">
       {showHold && (
@@ -789,6 +792,8 @@ export default async function ReviewDetail({
           </form>
         </Details>
       )}
+
+      {canShare && <JournalShareLink seq={p.id} isOwner={access.isOwner} />}
 
       {canExtend && (
         <Details summary="Extend the submission deadline">

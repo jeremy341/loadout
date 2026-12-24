@@ -92,11 +92,11 @@ describe("setJournalLapseUrl", () => {
     expect(calls.some((call) => call.name === "journalEntry.updateMany")).toBe(false);
   });
 
-  test("stores a validated URL on the builder's own undecided entry", async () => {
+  test("stores a validated URL on the builder's own entry, even one a reviewer has marked", async () => {
     const result = await actions.setJournalLapseUrl({ status: "idle" }, form({ projectId: "p1", entryId: "j1", lapseUrl: "https://lapse.hackclub.com/timelapse/abc" }));
     expect(result).toMatchObject({ status: "saved", savedUrl: "https://lapse.hackclub.com/timelapse/abc" });
     const write = calls.find((call) => call.name === "journalEntry.updateMany")?.args as { where: Record<string, unknown>; data: Record<string, unknown> };
-    expect(write.where).toMatchObject({ id: "j1", authorId: "builder", status: "logged", keptMinutes: null, reviewAction: null });
+    expect(write.where).toEqual({ id: "j1", projectId: "p1", authorId: "builder" });
     expect(write.data).toEqual({ lapseUrl: "https://lapse.hackclub.com/timelapse/abc" });
   });
 
@@ -105,5 +105,24 @@ describe("setJournalLapseUrl", () => {
     expect(result).toMatchObject({ status: "saved", savedUrl: null });
     const write = calls.find((call) => call.name === "journalEntry.updateMany")?.args as { data: Record<string, unknown> };
     expect(write.data).toEqual({ lapseUrl: null });
+  });
+});
+
+describe("updateJournalEntry on an approved entry", () => {
+  const edit = (hours: string) => form({ entryId: "j1", title: "Board assembly", body: "Soldered the board and checked every joint. ".repeat(10), hours });
+  beforeEach(() => {
+    entry = { id: "j1", projectId: "p1", hours: 2, status: "approved", project: { status: "needs-changes", track: "Tools" } };
+  });
+
+  test("refuses to change the approved hours", async () => {
+    const result = await actions.updateJournalEntry({ status: "idle" }, edit("3"));
+    expect(result).toMatchObject({ status: "error", field: "hours" });
+    expect(calls.some((call) => call.name === "journalEntry.updateMany")).toBe(false);
+  });
+
+  test("refuses to delete it, so its hours cannot be logged and paid twice", async () => {
+    const result = await actions.deleteJournalEntry({ status: "idle" }, form({ entryId: "j1" }));
+    expect(result).toMatchObject({ status: "error", message: expect.stringContaining("already approved") });
+    expect(calls.some((call) => call.name === "journalEntry.deleteMany")).toBe(false);
   });
 });

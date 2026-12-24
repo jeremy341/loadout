@@ -286,7 +286,7 @@ export default async function AdminsPage({ searchParams }: { searchParams: Promi
           add={addFraudReviewer}
           addLabel="Add integrity reviewer"
           remove={removeFraudReviewer}
-          note="Sees the Integrity reviews tab (AI-use and double-dip flags) and nothing else. Final reviewers already see it."
+          note="Sees the Fraud reviews tab (AI-use and double-dip flags) and nothing else. Final reviewers already see it."
         />
 
         <PeopleCard

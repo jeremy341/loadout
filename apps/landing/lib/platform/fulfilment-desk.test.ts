@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
-  addressState,
+  addressState, labelView,
   budgetCents,
   budgetOreOf,
   checkOrderedCost,
@@ -219,6 +219,25 @@ describe("the address panel", () => {
     expect(addressState({ stage: "ordered", canSee: true, hasAddress: false })).toBe("unavailable");
     expect(addressState({ stage: "delivered", canSee: true, hasAddress: true })).toBe("removed");
     expect(addressState({ stage: "cancelled", canSee: false, hasAddress: false })).toBe("removed");
+  });
+});
+
+describe("labelView", () => {
+  const order = { stage: "sourcing", canSee: true, hasAddress: true, noParcel: false } as const;
+
+  test("someone who may not see the address gets the same answer as for a missing order, at every stage", () => {
+    expect(labelView(null)).toBe("not_found");
+    for (const stage of ["placed", "sourcing", "ordered", "shipped", "delivered", "cancelled"] as const) {
+      for (const noParcel of [false, true]) expect(labelView({ ...order, stage, noParcel, canSee: false }), stage).toBe("not_found");
+    }
+  });
+
+  test("an allowed viewer gets the label, or the reason there is none", () => {
+    expect(labelView(order)).toBe("available");
+    expect(labelView({ ...order, hasAddress: false })).toBe("unavailable");
+    expect(labelView({ ...order, stage: "delivered" })).toBe("removed");
+    expect(labelView({ ...order, stage: "cancelled" })).toBe("removed");
+    expect(labelView({ ...order, noParcel: true })).toBe("no_parcel");
   });
 });
 

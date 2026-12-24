@@ -11,7 +11,8 @@ const ALLOWED = [
   "p", "br", "strong", "em", "del", "a", "ul", "ol", "li", "blockquote", "code", "pre", "h1", "h2", "h3", "h4", "h5", "h6", "hr", "img",
 ];
 
-export function JournalMarkdown({ source, className = "pf-md" }: Readonly<{ source: string; className?: string }>) {
+// images={false} (the public journal link) shows an image as a plain link, so opening the page calls no other site.
+export function JournalMarkdown({ source, className = "pf-md", images = true }: Readonly<{ source: string; className?: string; images?: boolean }>) {
   return (
     <div className={className}>
       <ReactMarkdown
@@ -28,11 +29,18 @@ export function JournalMarkdown({ source, className = "pf-md" }: Readonly<{ sour
             ) : (
               <>{children}</>
             ),
-          img: ({ src, alt }) =>
-            typeof src === "string" && src ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={src} alt={alt ?? ""} loading="lazy" referrerPolicy="no-referrer" />
-            ) : null,
+          img: ({ src, alt }) => {
+            if (typeof src !== "string" || !src) return null;
+            if (!images) {
+              return (
+                <a href={src} target="_blank" rel="noopener noreferrer nofollow">
+                  {alt || "Image"}
+                </a>
+              );
+            }
+            // eslint-disable-next-line @next/next/no-img-element
+            return <img src={src} alt={alt ?? ""} loading="lazy" referrerPolicy="no-referrer" />;
+          },
           h1: ({ children }) => <h4>{children}</h4>,
           h2: ({ children }) => <h4>{children}</h4>,
           h3: ({ children }) => <h5>{children}</h5>,

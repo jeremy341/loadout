@@ -152,7 +152,6 @@ function ProjectList({
             {project.mappedProjectTitle && (
               <span className="pf-wiz-hk-mapping">Mapped to {project.mappedProjectTitle}. Selecting it will replace that mapping.</span>
             )}
-            {picked.includes(project.name) && <input type="hidden" name="hackatimeProjectName" value={project.name} />}
           </label>
         </li>
       ))}
@@ -259,8 +258,15 @@ function LinkedPanel({
 export function HackatimeProjects({
   data,
   notice = null,
-}: Readonly<{ data: HackatimePanelData; notice?: string | null }>) {
-  const [picked, setPicked] = useState<readonly string[]>([]);
+  picked,
+  onPick,
+}: Readonly<{
+  data: HackatimePanelData;
+  notice?: string | null;
+  // Held by the caller, which posts them: this panel is rebuilt on every wizard step.
+  picked: readonly string[];
+  onPick: (name: string, checked: boolean) => void;
+}>) {
   const [consented, setConsented] = useState(false);
   const [relinking, setRelinking] = useState(false);
   const [confirmUnlink, setConfirmUnlink] = useState(false);
@@ -336,10 +342,6 @@ export function HackatimeProjects({
     }
   }
 
-  function choose(name: string, checked: boolean) {
-    setPicked((current) => checked ? [...new Set([...current, name])] : current.filter((entry) => entry !== name));
-  }
-
   switch (data.state) {
     case "disabled":
     case "not-configured":
@@ -367,7 +369,7 @@ export function HackatimeProjects({
           connecting={connecting}
           updating={updating}
           confirmUnlink={confirmUnlink}
-          onPick={choose}
+          onPick={onPick}
           onConsent={setConsented}
           onConnect={connect}
           onRefresh={refresh}

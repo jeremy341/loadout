@@ -88,6 +88,14 @@ describe.skipIf(!process.env.DATABASE_URL)("Hackatime OAuth persistence", () => 
     expect(mapped).toEqual({ ok: true, mapped: 1 });
     expect((await db().hackatimeProject.findFirst({ where: { personId, name: "old-name" } }))?.projectId).toBe(project.id);
 
+    // A mapping is review evidence: a new project cannot take it from a submitted or approved one.
+    const second = await db().project.create({ data: { ownerId: personId, title: "Second project", track: "Tools" }, select: { id: true } });
+    for (const held of [{ status: "submitted", approvedMinutes: 0 }, { status: "draft", approvedMinutes: 60 }]) {
+      await db().project.update({ where: { id: project.id }, data: held });
+      expect(await db().$transaction((tx) => mapProjectNamesInTransaction(tx, personId, ["old-name"], second.id))).toEqual({ ok: false, code: "locked" });
+    }
+    expect((await db().hackatimeProject.findFirst({ where: { personId, name: "old-name" } }))?.projectId).toBe(project.id);
+
     const relinked = await linkAs("67890", new Date(now.getTime() + 1_000));
     expect(relinked).toEqual({ ok: true, relinked: true });
     expect(await db().hackatimeProject.count({ where: { personId } })).toBe(0);

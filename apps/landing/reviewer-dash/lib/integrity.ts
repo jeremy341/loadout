@@ -1,4 +1,4 @@
-// The Integrity reviews rows: the flags on real ships (lib/platform/fraud/integrity-data.ts), then the sample ships' flags outside
+// The Fraud reviews rows: the flags on real ships (lib/platform/fraud/integrity-data.ts), then the sample ships' flags outside
 // production. `available` is false only when there is neither a database nor samples to read.
 import { databaseConfigured } from "@/lib/platform/db";
 import type { ReviewQueueScope } from "@/lib/reviewer/access";

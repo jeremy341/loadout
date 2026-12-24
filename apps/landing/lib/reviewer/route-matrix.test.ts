@@ -39,6 +39,8 @@ const NON_REVIEWER_API_ROUTES = new Set([
   // Participant routes, not reviewer routes: each checks the signed in builder and the project owner itself (journal photos and covers).
   "app/api/journal-media/route.ts", // POST: the owner uploads a photo or cover
   "app/api/journal-media/[id]/route.ts", // GET: a signed in builder reads an image; DELETE: the owner removes it
+  // One photo of a publicly shared journal: the link's secret token is the permission (lib/platform/journal-share-data.ts).
+  "app/api/journals/[projectId]/[token]/media/[mediaId]/route.ts",
   // Cron jobs, not reviewer routes: each one answers only a Bearer CRON_SECRET request and 403s while the env is unset
   // (lib/platform/jobs and lib/platform/fraud own the guard; lib/platform/public-routes.ts lists them for the /api classifier).
   "app/api/cron/[job]/route.ts", // the job runner for every scheduled job (lib/platform/jobs/registry.ts)
@@ -103,7 +105,7 @@ describe("the matrix covers every route, and only real ones", () => {
   });
 
   test("the fulfilment desk is for fulfillers and owners, and only owners manage the roster", () => {
-    const desk = ["/fulfillment", "/fulfillment/[ref]"].map((path) => ROUTES.find((route) => route.path === path));
+    const desk = ["/fulfillment", "/fulfillment/[ref]", "/fulfillment/label/[ref]", "/fulfillment/airbridge-preview"].map((path) => ROUTES.find((route) => route.path === path));
     const roster = ROUTES.find((route) => route.path === "/fulfillers");
     expect(desk.every(Boolean) && Boolean(roster)).toBe(true);
     const reviewer = resolveAccess({ id: "reviewer", email: "reviewer@example.test" }, { ownerEmails: [], roles: ["reviewer"], secondPassEmails: [] });
@@ -122,7 +124,7 @@ describe("the matrix covers every route, and only real ones", () => {
   });
 
   test("the retired desk addresses are not routes any more", () => {
-    for (const path of ["/custom-orders", "/custom-orders/[id]", "/fulfillment/airbridge-preview", "/fulfillment/label/[id]"]) {
+    for (const path of ["/custom-orders", "/custom-orders/[id]", "/fulfillment/label/[id]"]) {
       expect(ROUTES.some((route) => route.path === path)).toBe(false);
     }
   });
@@ -211,13 +213,13 @@ describe("what each level may open (from the matrix)", () => {
   test("a reviewer opens the review area and projects, and no owner page", () => {
     const paths = opens(by("reviewer"));
     for (const path of ["/review", "/review/reviewed", "/review/stats", "/review/guidelines", "/review/[id]", "/projects", "/projects/[id]", "/settings", "/mcp"]) expect(paths).toContain(path);
-    for (const path of ["/", "/players", "/admins", "/review/second-pass", "/review/history", "/review/fraud-reviews", "/tickets", "/fulfillment", "/budget"]) expect(paths).not.toContain(path);
+    for (const path of ["/", "/players", "/admins", "/review/spot-check", "/review/proposed-bans", "/review/log", "/review/audit", "/review/fraud-reviews", "/tickets", "/fulfillment", "/budget"]) expect(paths).not.toContain(path);
   });
 
-  test("a final reviewer adds Second pass and the integrity tab, nothing else", () => {
+  test("a final reviewer adds Spot check and the fraud tab, nothing else", () => {
     const reviewer = new Set(opens(by("reviewer")));
     const extra = opens(by("final reviewer")).filter((path) => !reviewer.has(path));
-    expect(extra.sort()).toEqual(["/review/fraud-reviews", "/review/second-pass"]);
+    expect(extra.sort()).toEqual(["/review/fraud-reviews", "/review/spot-check"]);
   });
 
   test("queue-limited reviewers open the same pages as a reviewer (the queue is narrowed inside the pages and actions)", () => {
@@ -231,7 +233,7 @@ describe("what each level may open (from the matrix)", () => {
 
   test("a helper opens Tickets and a fulfiller opens the order pages, nothing else", () => {
     expect(opens(by("helper")).sort()).toEqual(["/mcp", "/settings", "/tickets"].sort());
-    expect(opens(by("fulfiller")).sort()).toEqual(["/fulfillment", "/fulfillment/[ref]", "/mcp", "/settings"].sort());
+    expect(opens(by("fulfiller")).sort()).toEqual(["/fulfillment", "/fulfillment/[ref]", "/fulfillment/label/[ref]", "/fulfillment/airbridge-preview", "/mcp", "/settings"].sort());
   });
 
   test("a moderator opens the Moderation pages, the settings and MCP access, nothing else", () => {
@@ -285,7 +287,7 @@ describe("the nav offers each level only pages it may open", () => {
     expect(labels("reviewer")).toEqual(["Review", "Projects"]);
     expect(labels("final reviewer")).toEqual(["Review", "Projects"]);
     expect(labels("hardware-only reviewer")).toEqual(["Review", "Projects"]);
-    expect(labels("integrity reviewer")).toEqual(["Integrity reviews"]);
+    expect(labels("integrity reviewer")).toEqual(["Fraud reviews"]);
     expect(labels("helper")).toEqual(["Tickets"]);
     expect(labels("fulfiller")).toEqual(["Fulfilment"]);
     expect(labels("moderator")).toEqual(["Moderation"]);

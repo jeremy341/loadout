@@ -12,7 +12,8 @@ mock.module("next/cache", () => ({ revalidatePath: () => {} }));
 const { db } = await import("./db");
 const { placeOrder, packOrder, advanceOrder, shipOrder, cancelOrder, cancelOrderAsStaff, flagOrder, clearOrderFlag } = await import("./orders-data");
 const { addFulfiller, removeFulfiller, commitOrder, unclaimOrder } = await import("./fulfilment-data");
-const { budgetCents } = await import("./fulfilment-desk");
+const { budgetCents, labelView } = await import("./fulfilment-desk");
+const { deskShopOrder } = await import("./fulfilment-desk-data");
 const { seedShopFromStatic } = await import("./shop-data");
 
 const people: string[] = [];
@@ -81,6 +82,31 @@ describe.skipIf(!HAS_DB)("the fulfilment desk against the database", () => {
     expect(await shipToOf(placed.id)).toBe(SEALED);
     expect(await commitOrder(placed.id, other, false)).toMatchObject({ ok: false, message: "This order is shipped, so nobody can take it." });
     expect(await openClaims(placed.id)).toBe(0);
+  });
+
+  test("the label is for the claimer or an owner; to anyone else the order does not exist", async () => {
+    const buyer = await person("buyer", 10_000);
+    const fulfiller = await person("fulfiller");
+    const other = await person("other");
+    const placed = await order(buyer);
+    const { number } = await db().shopOrder.findUniqueOrThrow({ where: { id: placed.id }, select: { number: true } });
+    const viewFor = async (personId: string, isOwner = false) => {
+      const found = await deskShopOrder(number, { personId, isOwner });
+      return labelView(found && { stage: found.stage, canSee: found.canSeeBuyer, hasAddress: found.shipTo !== null, noParcel: found.noParcel });
+    };
+
+    expect(await viewFor(fulfiller)).toBe("not_found");
+    expect((await commitOrder(placed.id, fulfiller, false)).ok).toBe(true);
+    // The sealed text in this test is not a real address, so the allowed viewer is told there is none.
+    expect(await viewFor(fulfiller)).toBe("unavailable");
+    expect(await viewFor(other)).toBe("not_found");
+    expect(await viewFor(buyer)).toBe("not_found");
+    expect(await viewFor(other, true)).toBe("unavailable");
+    expect((await packOrder(placed.id, fulfiller, { costCents: 1 }, false)).ok).toBe(true);
+    expect((await shipOrder(placed.id, fulfiller, { trackingNumber: "EX3" }, false)).ok).toBe(true);
+    // Shipping closed the claim, and the address went with it.
+    expect(await viewFor(fulfiller)).toBe("not_found");
+    expect(await viewFor(other, true)).toBe("unavailable");
   });
 
   test("a buyer cannot cancel a claimed order; once released they can, and the address is cleared", async () => {

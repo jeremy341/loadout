@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { SIGN_IN_PATH } from "@/lib/platform/hca";
+import { isSharedJournalPath } from "@/lib/platform/journal-share";
 import { publicOrigin } from "@/lib/platform/public-origin";
 import { hasPlatformUnlockCookie, PLATFORM_GATE_COOKIE, platformGateEnabled } from "@/lib/platform/platform-gate";
 import { isPrivatePagePath, isReviewerRoute, isReviewHost, isStaticFilePath, movedTo, movedUrl, reviewerRoute } from "@/lib/reviewer/host";
@@ -37,6 +38,8 @@ function isGateExempt(pathname: string, review: boolean): boolean {
   if (pathname.startsWith("/_next/") || isStaticFilePath(pathname)) return true;
   // Public pages stay public only on the main site. Every address on the review host is staff-only.
   if (!review && (pathname === "/" || pathname === "/accessibility" || pathname === "/docs" || pathname.startsWith("/docs/"))) return true;
+  // A shared journal link is its own permission (lib/platform/journal-share.ts). Only that exact shape, only on the main site.
+  if (!review && isSharedJournalPath(pathname)) return true;
   return false;
 }
 
@@ -78,7 +81,7 @@ export function proxy(request: NextRequest) {
     }
 
     // An address from before the move to Pixl's paths goes to its new home, keeping the query.
-    const moved = movedTo(pathname);
+    const moved = movedTo(pathname, request.nextUrl.searchParams);
     if (moved) {
       const redirect = NextResponse.redirect(movedUrl(request.nextUrl.clone(), moved), 308);
       redirect.headers.set("X-Robots-Tag", "noindex, nofollow");

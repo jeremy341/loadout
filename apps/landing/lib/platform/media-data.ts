@@ -8,7 +8,7 @@ import { db } from "./db";
 import { journalOpen } from "./journal";
 import { lockProjectJournal } from "./journal-lock";
 import { photoRuleApplies } from "./journal-writer";
-import { checkMediaWrite, LOCKED_MESSAGE, UNDECIDED_ENTRY } from "./media-limits";
+import { checkMediaWrite, LOCKED_MESSAGE } from "./media-limits";
 import { removeImage, saveImage } from "./media-store";
 import type { ImageType, MediaKind } from "./uploads";
 import type { ShipJournal } from "./ship-gate";
@@ -93,7 +93,6 @@ export class MediaConflict extends Error {
   }
 }
 
-const DECIDED_MESSAGE = "A reviewer already decided this entry, so its photos can't change.";
 export async function storeJournalMedia(
   image: { bytes: Buffer; type: ImageType; width: number; height: number },
   input: { projectId: string; entryId: string | null; kind: MediaKind },
@@ -152,25 +151,17 @@ export async function deleteJournalMedia(input: { id: string; viewerId: string }
   const { client, remove } = deps;
   const row = await client.journalMedia.findFirst({
     where: { id: input.id, deletedAt: null, project: { ownerId: input.viewerId } },
-    select: { id: true, path: true, projectId: true, entryId: true, project: { select: { status: true } } },
+    select: { id: true, path: true, projectId: true, project: { select: { status: true } } },
   });
   if (!row) return { ok: false, status: 404, message: "That file was not found." };
   if (!journalOpen(row.project.status)) return { ok: false, status: 409, message: LOCKED_MESSAGE };
-  if (row.entryId) {
-    const entry = await client.journalEntry.findFirst({ where: { id: row.entryId, ...UNDECIDED_ENTRY }, select: { id: true } });
-    if (!entry) return { ok: false, status: 409, message: DECIDED_MESSAGE };
-  }
 
-  // Re-read both gates under the project's lock, immediately before the update: a ship or a review decision may have landed since
+  // Re-read the gate under the project's lock, immediately before the update: a ship may have landed since
   // the row was fetched. The file is removed only after the transaction has committed the deletion.
   const outcome = await client.$transaction(async (tx) => {
     await lockProjectJournal(tx, row.projectId);
     const project = await tx.project.findFirst({ where: { id: row.projectId }, select: { status: true } });
     if (!project || !journalOpen(project.status)) return { ok: false as const, status: 409, message: LOCKED_MESSAGE };
-    if (row.entryId) {
-      const entry = await tx.journalEntry.findFirst({ where: { id: row.entryId, ...UNDECIDED_ENTRY }, select: { id: true } });
-      if (!entry) return { ok: false as const, status: 409, message: DECIDED_MESSAGE };
-    }
     await tx.journalMedia.update({ where: { id: row.id }, data: { deletedAt: new Date() } });
     return { ok: true as const };
   });

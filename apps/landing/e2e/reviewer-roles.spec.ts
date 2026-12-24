@@ -46,7 +46,7 @@ test.describe("the route matrix", () => {
       } else if (route.path.includes("/note-images/")) {
         // A note screenshot exists only after a reviewer uploads one, so the sample address is a 404.
         expect([200, 404], where).toContain(response.status());
-      } else if (route.path === "/fulfillment/[ref]") {
+      } else if (route.path === "/fulfillment/[ref]" || route.path === "/fulfillment/label/[ref]") {
         // Orders are real records only: until one is placed there is nothing to open, so the sample address is a 404.
         expect([200, 404], where).toContain(response.status());
       } else {
@@ -75,7 +75,7 @@ test.describe("the route matrix", () => {
 
 test.describe("roles with a landing page", () => {
   test("a reviewer is sent from owner-only pages to the queue and keeps the review pages", async ({ context, page }) => {
-    // /review/proposed-bans, /review/log and /review/audit are redirected by the proxy to owner views, which send a reviewer on.
+    // Proposed bans, Reviewer log and Audit notes are owner tabs, which send a reviewer on.
     await actAs(context, "reviewer");
     for (const path of ["/players", "/bans", "/shop", "/admins", "/review/proposed-bans", "/review/log", "/review/audit", "/review/macros"]) {
       await page.goto(path);
@@ -90,13 +90,13 @@ test.describe("roles with a landing page", () => {
     }
   });
 
-  test("a reviewer who is not a final reviewer is sent from Second pass to the queue; a final reviewer opens it", async ({ context, page }) => {
+  test("a reviewer who is not a final reviewer is sent from Spot check to the queue; a final reviewer opens it", async ({ context, page }) => {
     await actAs(context, "reviewer");
-    await page.goto("/review/second-pass");
+    await page.goto("/review/spot-check");
     await expect(page).toHaveURL(/\/review$/);
     await actAs(context, "final-reviewer");
-    expect((await page.goto("/review/second-pass"))?.status()).toBe(200);
-    await expect(page).toHaveURL(/\/review\/second-pass$/);
+    expect((await page.goto("/review/spot-check"))?.status()).toBe(200);
+    await expect(page).toHaveURL(/\/review\/spot-check$/);
   });
 
   test("a helper lands on Tickets and a fulfiller on Fulfillment", async ({ context, page }) => {
@@ -121,7 +121,7 @@ test.describe("roles with a landing page", () => {
       await page.goto(path);
       await expect(page, path).toHaveURL(/\/review\/fraud-reviews$/);
     }
-    await expect(page.getByRole("navigation", { name: "Review sections" }).getByRole("link", { name: /^Integrity reviews/ })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Review sections" }).getByRole("link", { name: /^Fraud reviews/ })).toBeVisible();
   });
 });
 

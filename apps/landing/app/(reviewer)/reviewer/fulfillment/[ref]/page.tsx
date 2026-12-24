@@ -16,7 +16,7 @@ import { openShipTo, shipToLines } from "@/lib/platform/ship-to";
 import { canSeeBuyerDetails } from "@/lib/reviewer/access";
 import { CustomOrderDecisionForms } from "../CustomOrderDecisions";
 import { CustomSteps } from "../CustomSteps";
-import { History, NextStepPanel, ShippingLabel, ShipToPanel, StageBadge, Steps } from "../parts";
+import { History, NextStepPanel, ShipToPanel, StageBadge, Steps } from "../parts";
 import "@/reviewer-dash/app/_ui/stacked-table.css";
 import "../desk.css";
 
@@ -181,7 +181,6 @@ async function ShopOrderPage({ number, access }: { number: string; access: Admin
           <History events={order.events} />
         </div>
       </div>
-      {state === "available" && order.shipTo ? <ShippingLabel order={order} address={order.shipTo} /> : null}
     </div>
   );
 }

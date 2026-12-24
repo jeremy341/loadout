@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { POST } from "../../app/api/journal-media/route";
 import { DELETE } from "../../app/api/journal-media/[id]/route";
-import { checkMediaWrite, MAX_BODY_BYTES, MAX_MEDIA_PER_PROJECT, MAX_STAGED_PHOTOS_PER_PROJECT, parseMultipart, readCappedBody, UNDECIDED_ENTRY } from "./media-limits";
+import { checkMediaWrite, MAX_BODY_BYTES, MAX_MEDIA_PER_PROJECT, MAX_STAGED_PHOTOS_PER_PROJECT, parseMultipart, readCappedBody } from "./media-limits";
 import { MAX_PHOTOS_PER_ENTRY } from "./journal-writer";
 import { sameOrigin } from "./same-origin";
 
@@ -32,12 +32,6 @@ describe("readCappedBody", () => {
     const parsed = await parseMultipart(bytes!, request.headers.get("content-type"));
     expect(parsed.get("projectId")).toBe("p1");
     expect((parsed.get("file") as File).size).toBe(32);
-  });
-});
-
-describe("UNDECIDED_ENTRY", () => {
-  test("only a plain logged entry with nothing kept", () => {
-    expect(UNDECIDED_ENTRY).toEqual({ status: "logged", keptMinutes: null, reviewAction: null });
   });
 });
 

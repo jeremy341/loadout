@@ -81,14 +81,13 @@ function storeHarness(options: { statusAtWrite?: string; live?: number; held?: n
   return { rec, deps: depsFor(rec, client) };
 }
 
-function deleteHarness(options: { found?: boolean; statusAtWrite?: string; entryId?: string | null; entryUndecidedAtWrite?: boolean } = {}) {
+function deleteHarness(options: { found?: boolean; statusAtWrite?: string; entryId?: string | null } = {}) {
   const rec = recorder();
   const tx = {
     $executeRaw: async (_sql: TemplateStringsArray, ...args: unknown[]) => {
       rec.events.push(`lock:${JSON.stringify(args)}`);
     },
     project: { findFirst: async () => ({ status: options.statusAtWrite ?? "draft" }) },
-    journalEntry: { findFirst: async () => (options.entryUndecidedAtWrite === false ? null : { id: "e1" }) },
     journalMedia: {
       update: async () => {
         rec.events.push("update");
@@ -173,14 +172,6 @@ describe("deleteJournalMedia", () => {
     const { rec, deps } = deleteHarness({ statusAtWrite: "submitted" });
     const result = await deleteJournalMedia({ id: "m1", viewerId: "v1" }, deps);
     expect(result).toEqual({ ok: false, status: 409, message: "This project is submitted, so its journal and cover can't change." });
-    expect(rec.events).not.toContain("update");
-    expect(rec.removed).toEqual([]);
-  });
-
-  test("refuses when the entry was decided before the update", async () => {
-    const { rec, deps } = deleteHarness({ entryId: "e1", entryUndecidedAtWrite: false });
-    const result = await deleteJournalMedia({ id: "m1", viewerId: "v1" }, deps);
-    expect(result).toEqual({ ok: false, status: 409, message: "A reviewer already decided this entry, so its photos can't change." });
     expect(rec.events).not.toContain("update");
     expect(rec.removed).toEqual([]);
   });

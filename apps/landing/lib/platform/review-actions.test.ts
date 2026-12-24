@@ -520,6 +520,15 @@ describe("verdict routing, parking and reviewer pay (plans step 2.1, 2.3, 2.7)",
     expect(result.status === "saved" && result.message).toContain("Parked");
   });
 
+  it("a first-pass hardware approval goes straight to the second pass, with its Ore still pending", async () => {
+    viewer = makeViewer();
+    ship = makeShip({ kind: "hardware", track: "Hardware" });
+    const result = await A.reviewVerdict(IDLE, form({ verdict: "approve", note: "Approved after reviewing the repo and demo.", auditNote: fullAuditNote() }));
+    expect(result.status).toBe("saved");
+    expect(statusWritten()).toBe("second-pass");
+    expect(payouts()).toEqual([{ reviewerId: "rev", projectId: "p1", kind: "first-pass-approve", amountOre: 2, status: "pending" }]);
+  });
+
   it("a second-pass approval needs no fraud triage and pays the final reviewer 2 Ore", async () => {
     viewer = makeViewer({ access: { isOwner: false, isReviewer: true, canSecondPass: true, reviewQueues: "both" } });
     ship = makeShip({ status: "second-pass", facts: { status: "second-pass", triage: null } });

@@ -599,18 +599,20 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
         return;
       }
       if (kind === "approve" && stage === "first-pass") {
-        // Parked: the ship waits for Robert's fraud score. Its Ore stays pending, and the reviewer's pay row stays pending too.
+        // Parked: a software ship waits for Robert's fraud score. Hardware is never sent to Robert, so it goes straight to the
+        // second pass, as in Pixl. Either way its Ore stays pending, and the reviewer's pay row stays pending too.
+        const parked = ship.kind === "hardware" ? "second-pass" : PARKED_STATUS;
         must(
           await tx.project.updateMany({
             where: guard,
-            data: { status: PARKED_STATUS, firstPassBy: actor.id, firstPassAt: now, firstPassNote: note, firstPassMinutes: keptMinutes, reviewNote: null, reviewReason: null, ...reviewedAs },
+            data: { status: parked, firstPassBy: actor.id, firstPassAt: now, firstPassNote: note, firstPassMinutes: keptMinutes, reviewNote: null, reviewReason: null, ...reviewedAs },
           }),
         );
         for (const pay of split.pays) {
           if (pay.ore > 0) await ledgerRow(tx, { personId: pay.personId, projectId: ship.id, amountOre: pay.ore, status: "pending", kind: "approved_hours", reason: `Pending: ${hoursText(pay.newMinutes)} approved hours recommended at the first pass on ${ship.title}.`, now });
         }
         if (!selfReviewed) await reviewerPay(tx, actor.id, ship, "first-pass-approve");
-        await audit(tx, { actorId: actor.id, action: "review.verdict", ship, reason: note, before, after: { ...base, verdict: "first_pass_approved", status: PARKED_STATUS, pendingOre: ore, ...team } });
+        await audit(tx, { actorId: actor.id, action: "review.verdict", ship, reason: note, before, after: { ...base, verdict: "first_pass_approved", status: parked, pendingOre: ore, ...team } });
         return;
       }
       if (kind === "approve") {
@@ -679,7 +681,7 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
     if (announcesVerdict(kind, { final, reroute })) await announceApproval({ id: ship.id, title: ship.title, ownerId: ship.owner.id }, now);
     const message =
       reroute ? "Saved. The ban proposal was overturned and the ship is back in the second pass."
-      : kind === "approve" ? (final ? "Saved. Approved, and the Ore is confirmed." : "Saved. Parked until Robert's fraud score clears it. The Ore stays pending.")
+      : kind === "approve" ? (final ? "Saved. Approved, and the Ore is confirmed." : ship.kind === "hardware" ? "Saved. Sent to the second pass. The Ore stays pending." : "Saved. Parked until Robert's fraud score clears it. The Ore stays pending.")
       : kind === "needs_changes" ? "Saved. Sent back to the builder."
       : proposal ? "Saved. Ban proposed for an owner to confirm."
       : "Saved. The project is banned.";

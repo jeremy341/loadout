@@ -119,4 +119,10 @@ describe("updateJournalEntry on an approved entry", () => {
     expect(result).toMatchObject({ status: "error", field: "hours" });
     expect(calls.some((call) => call.name === "journalEntry.updateMany")).toBe(false);
   });
+
+  test("refuses to delete it, so its hours cannot be logged and paid twice", async () => {
+    const result = await actions.deleteJournalEntry({ status: "idle" }, form({ entryId: "j1" }));
+    expect(result).toMatchObject({ status: "error", message: expect.stringContaining("already approved") });
+    expect(calls.some((call) => call.name === "journalEntry.deleteMany")).toBe(false);
+  });
 });

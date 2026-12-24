@@ -288,10 +288,12 @@ export async function deleteJournalEntry(_prev: FormState, formData: FormData): 
     await lockProjectJournal(tx, projectId);
     const entry = await tx.journalEntry.findFirst({
       where: { id: entryId, authorId: viewer.id, project: { ownerId: viewer.id } },
-      select: { id: true, projectId: true, project: { select: { status: true } } },
+      select: { id: true, projectId: true, status: true, project: { select: { status: true } } },
     });
     if (!entry) return { ok: false as const, state: error(ENTRY_NOT_FOUND) };
     if (!journalOpen(entry.project.status)) return { ok: false as const, state: error(LOCKED) };
+    // An approved entry's hours stay in the project's paid total, so deleting it would let the same work be logged and paid again.
+    if (entry.status === "approved") return { ok: false as const, state: error("This entry's hours are already approved, so it can\'t be deleted.") };
     // The rows go with the entry (cascade); the files are removed after the deletion has committed.
     const files = await tx.journalMedia.findMany({ where: { entryId: entry.id, deletedAt: null }, select: { path: true } });
     const deleted = await tx.journalEntry.deleteMany({ where: { id: entry.id, authorId: viewer.id } });

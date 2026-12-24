@@ -46,7 +46,7 @@ test.describe("the route matrix", () => {
       } else if (route.path.includes("/note-images/")) {
         // A note screenshot exists only after a reviewer uploads one, so the sample address is a 404.
         expect([200, 404], where).toContain(response.status());
-      } else if (route.path === "/fulfillment/[ref]") {
+      } else if (route.path === "/fulfillment/[ref]" || route.path === "/fulfillment/label/[ref]") {
         // Orders are real records only: until one is placed there is nothing to open, so the sample address is a 404.
         expect([200, 404], where).toContain(response.status());
       } else {

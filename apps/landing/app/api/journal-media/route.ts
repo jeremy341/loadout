@@ -4,7 +4,7 @@ import { db } from "@/lib/platform/db";
 import { admissionRefusal } from "@/lib/platform/eligibility-gate";
 import { journalOpen } from "@/lib/platform/journal";
 import { MAX_PHOTOS_PER_ENTRY } from "@/lib/platform/journal-writer";
-import { MAX_MEDIA_PER_PROJECT, MAX_STAGED_PHOTOS_PER_PROJECT, parseMultipart, readCappedBody, UNDECIDED_ENTRY, UPLOAD_RATE } from "@/lib/platform/media-limits";
+import { MAX_MEDIA_PER_PROJECT, MAX_STAGED_PHOTOS_PER_PROJECT, parseMultipart, readCappedBody, UPLOAD_RATE } from "@/lib/platform/media-limits";
 import { processImage, UploadError } from "@/lib/platform/media-store";
 import { mediaUrl } from "@/lib/platform/media-url";
 import { checkLimit, rateLimitHeaders } from "@/lib/platform/rate-limit-db";
@@ -61,7 +61,7 @@ export async function POST(request: Request) {
     const rawEntry = String(form.get("entryId") ?? "");
     if (rawEntry) {
       const entry = await db().journalEntry.findFirst({
-        where: { id: rawEntry, projectId: project.id, authorId: viewer.id, ...UNDECIDED_ENTRY },
+        where: { id: rawEntry, projectId: project.id, authorId: viewer.id },
         select: { id: true },
       });
       if (!entry) return fail("That entry was not found.", 404);

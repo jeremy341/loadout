@@ -197,7 +197,7 @@ test("a real owner is keyed as their team row is, and one who never signed in by
 });
 
 // LOADOUT_SECOND_PASS_EMAILS made someone a final reviewer on the server (lib/platform/session.ts) but not on the dashboard, which
-// passed an empty list. The dashboard now reads the same list, so the Second pass tab and the Team & roles badge agree with the server.
+// passed an empty list. The dashboard now reads the same list, so the Spot check tab and the Team & roles badge agree with the server.
 describe("final reviewers named in LOADOUT_SECOND_PASS_EMAILS", () => {
   async function withSecondPassEmails(value: string, run: () => Promise<void>): Promise<void> {
     const old = process.env.LOADOUT_SECOND_PASS_EMAILS;
@@ -210,7 +210,7 @@ describe("final reviewers named in LOADOUT_SECOND_PASS_EMAILS", () => {
     }
   }
 
-  test("a reviewer on the list opens Second pass, and their team key carries the badge", async () => {
+  test("a reviewer on the list opens Spot check, and their team key carries the badge", async () => {
     await withSecondPassEmails("Final@Test.Local", async () => {
       viewer = person("final@test.local", ["reviewer"]);
       const access = await requirePage({ review: "second_pass" });

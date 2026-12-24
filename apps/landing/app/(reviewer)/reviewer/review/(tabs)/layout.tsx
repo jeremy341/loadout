@@ -15,18 +15,18 @@ async function ReviewTabsWithCounts({
   wants,
   access,
   ...tabProps
-}: Omit<TabProps, "pending" | "secondPassCount" | "queues" | "queueScope"> & {
-  wants: { pending: boolean; secondPass: boolean; proposedBans: boolean };
+}: Omit<TabProps, "pending" | "spotCheckCount" | "proposedBanCount" | "queues" | "queueScope"> & {
+  wants: { pending: boolean; spotCheck: boolean; proposedBans: boolean };
   access: { reviewQueues: "software" | "hardware" | "both" };
 }) {
   // A reviewer limited to one queue is counted that queue only. One who can open both also gets the split, so the badge can follow the
   // queue the page lists instead of adding software and hardware together.
   const queue = access.reviewQueues === "both" ? undefined : access.reviewQueues;
-  const [pending, queues, secondPass, proposedBans] = await Promise.all([
+  const [pending, queues, spotCheck, proposedBans] = await Promise.all([
     wants.pending && queue ? countPendingReviews({ kind: queue }) : undefined,
     wants.pending && !queue ? countPendingByKind() : undefined,
-    wants.secondPass ? countSecondPassProjects(queue) : undefined,
-    wants.proposedBans ? listProposedBanProjects(queue).then((rows) => rows.length) : 0,
+    wants.spotCheck ? countSecondPassProjects(queue) : undefined,
+    wants.proposedBans ? listProposedBanProjects(queue).then((rows) => rows.length) : undefined,
   ]);
   return (
     <ReviewTabs
@@ -34,7 +34,8 @@ async function ReviewTabsWithCounts({
       queues={queues}
       queueScope={access.reviewQueues}
       pending={pending}
-      secondPassCount={secondPass === undefined ? undefined : secondPass + proposedBans}
+      spotCheckCount={spotCheck}
+      proposedBanCount={proposedBans}
     />
   );
 }
@@ -43,20 +44,20 @@ async function ReviewTabsWithCounts({
 // count queries) in the layout means it stays mounted across tab clicks, and
 // loading.tsx only swaps the content below it.
 export default async function ReviewLayout({ children }: { children: React.ReactNode }) {
-  // Integrity reviewers get in too, but only to the Integrity reviews tab: every
+  // Fraud reviewers get in too, but only to the Fraud reviews tab: every
   // other tab page re-checks requirePage("reviewer") and bounces them.
   const access = await requirePage("staff");
   if (!access.isReviewer && !access.canFraudReview) redirect(landingFor(access));
   const fraudOnly = !access.isReviewer && !access.isOwner;
-  // Second pass is worked by owners and final reviewers (second_pass).
-  const canSecondPass = access.isOwner || access.canSecondPass;
+  // Spot check is worked by owners and final reviewers (second_pass).
+  const canSpotCheck = access.isOwner || access.canSecondPass;
   const tabProps = {
     isSuper: access.isOwner,
-    canSecondPass,
+    canSpotCheck,
     canFraudReview: access.canFraudReview,
     fraudOnly,
   };
-  const wants = { pending: !fraudOnly, secondPass: canSecondPass, proposedBans: access.isOwner };
+  const wants = { pending: !fraudOnly, spotCheck: canSpotCheck, proposedBans: access.isOwner };
 
   return (
     <div>

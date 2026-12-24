@@ -321,7 +321,7 @@ function sampleVerdictRefusal(access: AdminAccess, project: ProjectRow, verdict:
   if (activeReviewClaim(project, Date.now(), REVIEW_LOCK_MS) !== access.session.slackId)
     return "Start reviewing first, or reclaim this project if your lock expired.";
   if (project.status !== "second_review") return null;
-  if (!access.isOwner && !access.canSecondPass) return "Only an owner or a final reviewer gives the final verdict, in Second pass.";
+  if (!access.isOwner && !access.canSecondPass) return "Only an owner or a final reviewer gives the final verdict, in Spot check.";
   if (verdict !== "ban") return null;
   const confirmed = canConfirmBan({ confirmerIsOwner: access.isOwner });
   return confirmed.ok ? null : confirmed.message;

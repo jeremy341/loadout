@@ -57,7 +57,7 @@ export function buildNav(access: AdminAccess): NavModel {
   const primary = pick([
     [owner, { href: "/", label: "Overview", glyph: "dashboard-meter" }],
     [reviewer, { href: "/review", label: "Review", glyph: "view" }],
-    [!reviewer && access.canFraudReview, { href: "/review/fraud-reviews", label: "Integrity reviews", glyph: "view" }],
+    [!reviewer && access.canFraudReview, { href: "/review/fraud-reviews", label: "Fraud reviews", glyph: "view" }],
     [reviewer, { href: "/projects", label: "Projects", glyph: "rep" }],
     [owner || access.isHelper, { href: "/tickets", label: "Tickets", glyph: "support" }],
     // The shop and the fulfiller roster are owners' tabs of Fulfilment; a fulfiller (and a fulfilment lead, whose extra steps are on
@@ -193,9 +193,11 @@ export const REVIEW_PAGES = [
   "stats",
   "ending-score",
   "guidelines",
-  "second-pass",
-  "history",
   "fraud-reviews",
+  "proposed-bans",
+  "spot-check",
+  "log",
+  "audit",
   "macros",
   "fields",
   "pay",

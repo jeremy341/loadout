@@ -34,8 +34,3 @@ export function findQueueRows<T extends { id: number | string; name: string | nu
   );
   return newestFirst ? matches.reverse() : matches;
 }
-
-export function secondPassView(view: Query[string], owner: boolean) {
-  if (view === "bans") return owner ? "bans" : null;
-  return "reviews";
-}

@@ -172,7 +172,7 @@ test.describe("the review desk against the database", () => {
       await expect(pendingRow).toHaveAttribute("data-status", "pending");
 
       // The final reviewer: the scored ship is in Second pass and the verdict form is open without a human triage gate.
-      const secondRow = await openShip(final.page, "/review/second-pass", name);
+      const secondRow = await openShip(final.page, "/review/spot-check", name);
       await secondRow.click();
       await expect(final.page.getByRole("heading", { name })).toBeVisible({ timeout: 30000 });
       const secondUrl = final.page.url();

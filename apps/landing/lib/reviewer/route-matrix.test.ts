@@ -213,13 +213,13 @@ describe("what each level may open (from the matrix)", () => {
   test("a reviewer opens the review area and projects, and no owner page", () => {
     const paths = opens(by("reviewer"));
     for (const path of ["/review", "/review/reviewed", "/review/stats", "/review/guidelines", "/review/[id]", "/projects", "/projects/[id]", "/settings", "/mcp"]) expect(paths).toContain(path);
-    for (const path of ["/", "/players", "/admins", "/review/second-pass", "/review/history", "/review/fraud-reviews", "/tickets", "/fulfillment", "/budget"]) expect(paths).not.toContain(path);
+    for (const path of ["/", "/players", "/admins", "/review/spot-check", "/review/proposed-bans", "/review/log", "/review/audit", "/review/fraud-reviews", "/tickets", "/fulfillment", "/budget"]) expect(paths).not.toContain(path);
   });
 
-  test("a final reviewer adds Second pass and the integrity tab, nothing else", () => {
+  test("a final reviewer adds Spot check and the fraud tab, nothing else", () => {
     const reviewer = new Set(opens(by("reviewer")));
     const extra = opens(by("final reviewer")).filter((path) => !reviewer.has(path));
-    expect(extra.sort()).toEqual(["/review/fraud-reviews", "/review/second-pass"]);
+    expect(extra.sort()).toEqual(["/review/fraud-reviews", "/review/spot-check"]);
   });
 
   test("queue-limited reviewers open the same pages as a reviewer (the queue is narrowed inside the pages and actions)", () => {
@@ -287,7 +287,7 @@ describe("the nav offers each level only pages it may open", () => {
     expect(labels("reviewer")).toEqual(["Review", "Projects"]);
     expect(labels("final reviewer")).toEqual(["Review", "Projects"]);
     expect(labels("hardware-only reviewer")).toEqual(["Review", "Projects"]);
-    expect(labels("integrity reviewer")).toEqual(["Integrity reviews"]);
+    expect(labels("integrity reviewer")).toEqual(["Fraud reviews"]);
     expect(labels("helper")).toEqual(["Tickets"]);
     expect(labels("fulfiller")).toEqual(["Fulfilment"]);
     expect(labels("moderator")).toEqual(["Moderation"]);

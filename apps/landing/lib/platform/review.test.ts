@@ -383,7 +383,7 @@ describe("desk lists", () => {
   test("each status goes back to the list it came from", () => {
     expect(listFor({ status: "waiting", kind: "software" })).toEqual({ href: "/review", label: "Review queue" });
     expect(listFor({ status: "claimed", kind: "hardware" }).href).toBe("/review?kind=hardware");
-    expect(listFor({ status: "second-pass", kind: "software" }).href).toBe("/review/second-pass");
+    expect(listFor({ status: "second-pass", kind: "software" }).href).toBe("/review/spot-check");
     expect(listFor({ status: "proposed-ban", kind: "software" }).href).toBe("/review/proposed-bans");
     expect(listFor({ status: "approved", kind: "software" }).href).toBe("/review/reviewed");
     expect(listFor({ status: "needs-changes", kind: "hardware" }).href).toBe("/review/reviewed");

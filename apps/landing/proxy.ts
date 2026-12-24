@@ -81,7 +81,7 @@ export function proxy(request: NextRequest) {
     }
 
     // An address from before the move to Pixl's paths goes to its new home, keeping the query.
-    const moved = movedTo(pathname);
+    const moved = movedTo(pathname, request.nextUrl.searchParams);
     if (moved) {
       const redirect = NextResponse.redirect(movedUrl(request.nextUrl.clone(), moved), 308);
       redirect.headers.set("X-Robots-Tag", "noindex, nofollow");

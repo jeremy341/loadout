@@ -226,6 +226,13 @@ html[data-motion-paused="true"] .reviewer-root *::after {
   }
 }
 
+/* The review strip has up to ten tabs, more than one row holds beside the rail, so it wraps at every width. */
+.hc-tabs.hc-tabs-wrap.rv-review-tabs {
+  flex-wrap: wrap;
+  overflow: visible;
+  border-radius: calc(22px + var(--s-1));
+}
+
 /* Reading sizes at 150% and 200% must not clip the enlarged text inside fixed-height controls. */
 html:is([data-reading-size="150"], [data-reading-size="200"]) .reviewer-root :is(
   .hc-btn,

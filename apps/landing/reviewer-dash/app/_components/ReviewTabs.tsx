@@ -7,21 +7,23 @@ import SlidingPill from "@/reviewer-dash/app/_ui/SlidingPill";
 
 export function ReviewTabs({
   isSuper,
-  canSecondPass,
+  canSpotCheck,
   canFraudReview,
   fraudOnly,
   pending,
-  secondPassCount,
+  spotCheckCount,
+  proposedBanCount,
   queues,
   queueScope,
 }: {
   isSuper: boolean;
-  /** Owners and final reviewers (second_pass) work the Second pass queue. */
-  canSecondPass: boolean;
+  /** Owners and final reviewers (second_pass) work the Spot check queue. */
+  canSpotCheck: boolean;
   canFraudReview: boolean;
   fraudOnly: boolean;
   pending?: number;
-  secondPassCount?: number;
+  spotCheckCount?: number;
+  proposedBanCount?: number;
   /** Ships waiting per queue, for a viewer who can open both. The Needs review badge follows the queue the page lists. */
   queues?: { software: number; hardware: number };
   /** The queue the badge counts when the viewer is limited to one. */
@@ -34,7 +36,7 @@ export function ReviewTabs({
     : pending !== undefined && queueScope && queueScope !== "both"
       ? `${pending} ${queueScope} ships waiting for first review`
       : undefined;
-  // An integrity reviewer sees the Integrity reviews tab and nothing else.
+  // A fraud reviewer sees the Fraud reviews tab and nothing else.
   const tabs: { href: string; label: string; count?: number; title?: string }[] = fraudOnly
     ? []
     : [
@@ -45,13 +47,17 @@ export function ReviewTabs({
       ];
   if (canFraudReview) {
     // Ships with an AI-usage or double-dip flag.
-    tabs.push({ href: "/review/fraud-reviews", label: "Integrity reviews" });
-  }
-  if (canSecondPass) {
-    tabs.push({ href: "/review/second-pass", label: "Second pass", count: secondPassCount, title: secondPassCount === undefined ? undefined : `${secondPassCount} ships waiting for a final review in the queues you can open` });
+    tabs.push({ href: "/review/fraud-reviews", label: "Fraud reviews" });
   }
   if (isSuper) {
-    tabs.push({ href: "/review/history", label: "History" });
+    tabs.push({ href: "/review/proposed-bans", label: "Proposed bans", count: proposedBanCount, title: proposedBanCount === undefined ? undefined : `${proposedBanCount} ban proposals waiting for a decision` });
+  }
+  if (canSpotCheck) {
+    tabs.push({ href: "/review/spot-check", label: "Spot check", count: spotCheckCount, title: spotCheckCount === undefined ? undefined : `${spotCheckCount} ships waiting for a final review in the queues you can open` });
+  }
+  if (isSuper) {
+    tabs.push({ href: "/review/log", label: "Reviewer log" });
+    tabs.push({ href: "/review/audit", label: "Audit notes" });
   }
   // The guidelines gate only fires once per guidelines version, so this is
   // the way back in for anyone who skipped or wants a refresher.
@@ -60,7 +66,7 @@ export function ReviewTabs({
   const active = activeTab(pathname, tabs.map((t) => t.href));
 
   return (
-    <nav className="hc-tabs hc-tabs-fill hc-tabs-wrap mb-6" aria-label="Review sections">
+    <nav className="hc-tabs hc-tabs-fill hc-tabs-wrap rv-review-tabs mb-6" aria-label="Review sections">
       <SlidingPill id="review-sections" />
       {tabs.map((t) => (
         <Link key={t.href} href={t.href} className="hc-tab gap-2" aria-current={t.href === active ? "page" : undefined} title={t.title}>

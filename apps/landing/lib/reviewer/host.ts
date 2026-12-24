@@ -60,28 +60,36 @@ export function publicPath(pathname: string): string {
 // A target may carry a query (a view of the page it now lives on); movedUrl adds it to the visitor's own query.
 const MOVED: Record<string, string> = {
   "/hardware": "/review?kind=hardware",
-  "/second-pass": "/review/second-pass",
-  "/spot-check": "/review/second-pass",
+  "/second-pass": "/review/spot-check",
+  "/spot-check": "/review/spot-check",
   "/reviewed": "/review/reviewed",
   "/stats": "/review/stats",
-  "/log": "/review/history?view=verdicts",
+  "/log": "/review/log",
   "/guidelines": "/review/guidelines",
-  "/proposed-bans": "/review/second-pass?view=bans",
+  "/proposed-bans": "/review/proposed-bans",
   "/goals": "/community-goals",
   "/show-and-tell": "/show-n-tell",
   // The Custom Orders desk joined the fulfilment desk (14 Dec 2026).
   "/custom-orders": "/fulfillment",
-  // These had pages that only redirected (21 Dec 2026). The page they land on still checks the role: History and the ban
-  // proposals are owners', so anyone else is sent on to the queue there, and the queue shows a one-queue reviewer their own.
+  // /review/hardware had a page that only redirected (21 Dec 2026).
   "/review/hardware": "/review?kind=hardware",
-  "/review/log": "/review/history?view=verdicts",
-  "/review/audit": "/review/history?view=notes",
-  "/review/proposed-bans": "/review/second-pass?view=bans",
 };
 
+// Two review pages were split into tabs of their own (24 Dec 2026). Which tab an old address means depends on its `view`.
+const SPLIT: Record<string, { view: string; matching: string; otherwise: string }> = {
+  "/review/second-pass": { view: "bans", matching: "/review/proposed-bans", otherwise: "/review/spot-check" },
+  "/review/history": { view: "notes", matching: "/review/audit", otherwise: "/review/log" },
+};
+
+const trimmed = (pathname: string) => (pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname);
+
 // Where an old address now lives, or null when the address has not moved. A ship's address, /ship/abc, becomes /review/abc.
-export function movedTo(pathname: string): string | null {
-  const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+export function movedTo(pathname: string, query?: URLSearchParams): string | null {
+  const path = trimmed(pathname);
+  if (Object.hasOwn(SPLIT, path)) {
+    const split = SPLIT[path];
+    return query?.get("view") === split.view ? split.matching : split.otherwise;
+  }
   if (Object.hasOwn(MOVED, path)) return MOVED[path];
   // Ship numbers follow Pixl's: sh-2041 is now 2041 (the desk is /review/2041), so the old sh- form still lands.
   const old = /^\/(?:ship|review)\/sh-(\d+)$/.exec(path);
@@ -96,9 +104,10 @@ export function movedTo(pathname: string): string | null {
 }
 
 // Points a copy of the request's address at where it moved: the new path, the visitor's query, then the target's own parameters,
-// which win (an old /review/audit?view=verdicts still opens the audit notes).
+// which win. The `view` of a split page only chose the tab, so it is not carried over.
 export function movedUrl<T extends { pathname: string; searchParams: URLSearchParams }>(to: T, moved: string): T {
   const target = new URL(moved, "http://moved.invalid");
+  if (Object.hasOwn(SPLIT, trimmed(to.pathname))) to.searchParams.delete("view");
   to.pathname = target.pathname;
   for (const [key, value] of target.searchParams) to.searchParams.set(key, value);
   return to;

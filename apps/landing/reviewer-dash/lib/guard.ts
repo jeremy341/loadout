@@ -54,7 +54,7 @@ export const getAccess = cache(async (): Promise<AdminAccess | null> => {
   const personKeys = [viewer.id, viewer.email.trim().toLowerCase()];
   const roles = sampleMode ? rolesAfterTeamLog(personKeys, viewer.roles, peopleStore.log, STARTED) : viewer.roles;
   // The final-reviewer override comes from the same environment list the server's session reads, so a reviewer named there gets the
-  // Second pass tab here as well.
+  // Spot check tab here as well.
   const resolved = resolvePersonAccess({ id: viewer.id, email: viewer.email, roles }, ownerEmails(), secondPassEmails());
   if (!resolved) return null;
   // Legacy roster readers consume this in-memory projection. In production it is refreshed from DB grants and audit rows;

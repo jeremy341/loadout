@@ -2,18 +2,16 @@ import { describe, expect, test } from "bun:test";
 import type { ReviewAuditRow } from "@/reviewer-dash/lib/db";
 import {
   checkStatus,
-  detailsSummary,
   formatDuration,
   formatHours,
+  hoursLine,
   noteSections,
   noteToBuilder,
-  parseHistoryView,
-  pickVerdict,
-  selectHistory,
+  selectAudits,
   showsChecks,
   unstructuredNote,
   verdictBadge,
-} from "./history-view";
+} from "./audit-view";
 
 function audit(overrides: Partial<ReviewAuditRow>): ReviewAuditRow {
   return {
@@ -31,12 +29,11 @@ const rows = [
   audit({ id: 4, reviewer: "Unlabelled", verdict: "reverted", created_at: "2026-01-04T00:00:00Z" }),
 ];
 
-describe("review history selection", () => {
-  test("defaults to the verdicts view, newest first, with every reviewer and verdict", () => {
-    const selection = selectHistory(rows, {});
-    expect(selection.filters).toEqual({ reviewer: "", verdict: "", sort: "date", dir: "desc", view: "verdicts" });
-    expect(selection.rows.map((row) => row.id)).toEqual([4, 1, 2, 3]);
-    expect(selection.verdictKeys).toEqual(["approved", "banned", "reverted"]);
+describe("audit notes selection", () => {
+  test("everyone shows only the rows with a note, in the order read", () => {
+    const selection = selectAudits(rows, { sort: "project", dir: "asc" });
+    expect(selection.filters).toEqual({ reviewer: "", sort: "project", dir: "asc" });
+    expect(selection.rows.map((row) => row.id)).toEqual([1]);
     expect(selection.reviewerOptions).toEqual([
       ["UADA", { label: "Ada", count: 2 }],
       ["UBO", { label: "Bo", count: 1 }],
@@ -44,29 +41,21 @@ describe("review history selection", () => {
     expect(selection.selected).toBeNull();
   });
 
-  test("the notes view keeps only rows with an audit note", () => {
-    expect(selectHistory(rows, { view: "notes" }).rows.map((row) => row.id)).toEqual([1]);
-    expect(parseHistoryView("notes")).toBe("notes");
-    expect(parseHistoryView(["notes"])).toBe("verdicts");
-    expect(parseHistoryView("anything")).toBe("verdicts");
-  });
-
-  test("one reviewer selects their rows and totals; an unknown reviewer or verdict falls back to all", () => {
-    const one = selectHistory(rows, { reviewer: "UADA", verdict: "banned" });
-    expect(one.filters).toMatchObject({ reviewer: "UADA", verdict: "banned" });
-    expect(one.rows.map((row) => row.id)).toEqual([2]);
+  test("one reviewer shows every review they made, sorted, with totals", () => {
+    const one = selectAudits(rows, { reviewer: "UADA", sort: "date", dir: "asc" });
+    expect(one.rows.map((row) => row.id)).toEqual([2, 1]);
     expect(one.selected?.label).toBe("Ada");
     expect(one.selected?.summary.reviews).toBe(2);
+  });
 
-    const unknown = selectHistory(rows, { reviewer: "UNOPE", verdict: "nope", sort: "bad", dir: "bad" });
-    expect(unknown.filters).toEqual({ reviewer: "", verdict: "", sort: "date", dir: "desc", view: "verdicts" });
-    expect(unknown.rows).toHaveLength(4);
+  test("an unknown reviewer or sort falls back", () => {
+    const unknown = selectAudits(rows, { reviewer: "UNOPE", sort: "bad", dir: "bad" });
+    expect(unknown.filters).toEqual({ reviewer: "", sort: "date", dir: "desc" });
     expect(unknown.selected).toBeNull();
-    expect(pickVerdict(["approved"], ["approved"])).toBe("");
   });
 });
 
-describe("review history details", () => {
+describe("audit row details", () => {
   test("splits the audit note into labelled sections and falls back to the raw text", () => {
     const structured = audit({ audit_note: "TECHNICAL FEATURES:\nHandles retries\n\nNOTES:\nWorth a look" });
     const sections = noteSections(structured.audit_note);
@@ -81,9 +70,10 @@ describe("review history details", () => {
     expect(unstructuredNote(audit({ audit_note: "  " }), [])).toBeNull();
   });
 
-  test("labels the disclosure, the checks and the builder note", () => {
-    expect(detailsSummary(audit({ audit_note: "NOTES:\nx" }))).toBe("Notes and checks");
-    expect(detailsSummary(audit({ audit_note: " " }))).toBe("Details");
+  test("labels the checks, the builder note and the hours", () => {
+    expect(hoursLine(audit({ claimed_hours: 4, approved_hours: 3 }))).toBe("hours 4h to 3h");
+    expect(hoursLine(audit({ claimed_hours: 4, approved_hours: 4 }))).toBe("4h credited as logged");
+    expect(hoursLine(audit({ claimed_hours: 4, approved_hours: null }))).toBe("4h claimed");
     expect(showsChecks(audit({ verdict: "reverted" }))).toBe(false);
     expect(showsChecks(audit({ verdict: "approved" }))).toBe(true);
     expect(checkStatus(true, 75)).toBe("opened, 1m 15s");

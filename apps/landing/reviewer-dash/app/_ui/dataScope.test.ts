@@ -9,7 +9,7 @@ describe("dataScopeFor", () => {
   });
 
   test("ship pages are mixed: reviews saved, sample ships in memory", () => {
-    for (const path of ["/review", "/review/2041", "/review/stats", "/review/second-pass"]) {
+    for (const path of ["/review", "/review/2041", "/review/stats", "/review/spot-check"]) {
       expect(dataScopeFor(path)?.kind).toBe("mixed");
     }
   });

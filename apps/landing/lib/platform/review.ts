@@ -750,7 +750,7 @@ export function deskStage(ship: Pick<ReviewShip, "status">): DeskStage {
 export function listFor(ship: Pick<ReviewShip, "status" | "kind">): { href: string; label: string } {
   switch (ship.status) {
     case "second-pass":
-      return { href: "/review/second-pass", label: "Second pass" };
+      return { href: "/review/spot-check", label: "Spot check" };
     case "proposed-ban":
       return { href: "/review/proposed-bans", label: "Proposed bans" };
     case "approved":

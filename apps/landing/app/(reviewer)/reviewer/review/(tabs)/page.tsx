@@ -62,7 +62,7 @@ export default async function ReviewListPage({
   const flagged = access.canFraudReview && params.integrity === "flagged";
   const flaggedIds = new Set(access.canFraudReview ? (await integrityRows(access.session.personId, access.reviewQueues)).rows.map((flag) => flag.projectId) : []);
 
-  // First-pass work only. Second passs are on the Second pass tab.
+  // First-pass work only. Final decisions are on the Spot check and Proposed bans tabs.
   // The per-queue split is for a reviewer who can open both queues; a one-queue reviewer is never shown the other queue's number.
   const [myHistory, rowsAll, byKind] = await Promise.all([
     listReviewAudits(Infinity, viewer, { realNames: canSeeBuilderPII(access) }),

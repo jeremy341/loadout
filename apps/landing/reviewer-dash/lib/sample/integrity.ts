@@ -1,4 +1,4 @@
-// The Integrity reviews tab's rows (Pixl's Fraud reviews tab, with Robert's scores removed): ships carrying an AI-usage flag or a
+// The Fraud reviews tab's rows (Pixl's Fraud reviews tab, with Robert's scores removed): ships carrying an AI-usage flag or a
 // double-dip flag in the sample. Nothing is checked live; the flags come from the desk's cached sample checks.
 import { REVIEW_SHIPS, undisclosedAiCommits } from "@/lib/platform/review";
 import { AI_CHECKS, doubleDipFor } from "@/lib/reviewer/desk/evidence-fixtures";

@@ -8,7 +8,7 @@
 //
 // Two columns, because Pixl does some of its checks inside the page:
 //   guard  what the page's own requirePage(...) asks for.
-//   access who actually gets the page. Often the same. A page such as Second pass asks for a reviewer and then sends a reviewer who
+//   access who actually gets the page. Often the same. A page such as Spot check asks for a reviewer and then sends a reviewer who
 //          is not a final reviewer back to /review; `access` is the stricter one and `inPage` says how the page enforces it.
 // Someone with a role who fails `access` is redirected to their own landing page (landingFor), except where `inPage` sends them to /review.
 // Someone with no role at all (a builder, nobody signed in) gets the plain 404 on every entry, pages and APIs alike.
@@ -70,15 +70,17 @@ export const ROUTES: readonly RouteEntry[] = [
   // and the page itself is a 404 while LOADOUT_SUPERADMIN_BOOTSTRAP_SECRET is unset (lib/platform bootstrap).
   page("/superadmin", "superadmin/page.tsx", "reviewer"),
 
-  // Review area (Pixl's review tabs). Old addresses that only pointed elsewhere (/review/hardware, /review/log, /review/audit,
-  // /review/proposed-bans, /stats) have no page: the proxy redirects them (movedTo in lib/reviewer/host.ts).
+  // Review area (Pixl's review tabs). Old addresses that only point elsewhere (/review/hardware, /review/second-pass,
+  // /review/history, /stats) have no page: the proxy redirects them (movedTo in lib/reviewer/host.ts).
   page("/review", "review/(tabs)/page.tsx", "reviewer", "reviewer", { inPage: "lists only the viewer's queue (kind)" }),
   page("/review/reviewed", "review/(tabs)/reviewed/page.tsx", "reviewer"),
-  page("/review/history", "review/(tabs)/history/page.tsx", "reviewer", "owner", { inPage: "owner, else redirect to /review" }),
+  page("/review/proposed-bans", "review/(tabs)/proposed-bans/page.tsx", "reviewer", "owner", { inPage: "owner, else redirect to /review" }),
+  page("/review/log", "review/(tabs)/log/page.tsx", "reviewer", "owner", { inPage: "owner, else redirect to /review" }),
+  page("/review/audit", "review/(tabs)/audit/page.tsx", "reviewer", "owner", { inPage: "owner, else redirect to /review" }),
   page("/review/stats", "review/(tabs)/stats/page.tsx", "reviewer"),
   page("/review/ending-score", "review/(tabs)/ending-score/page.tsx", "reviewer"),
   page("/review/guidelines", "review/(tabs)/guidelines/page.tsx", "reviewer"),
-  page("/review/second-pass", "review/(tabs)/second-pass/page.tsx", "reviewer", FINAL, { inPage: "owner or final reviewer, else redirect to /review" }),
+  page("/review/spot-check", "review/(tabs)/spot-check/page.tsx", "reviewer", FINAL, { inPage: "owner or final reviewer, else redirect to /review" }),
   page("/review/fraud-reviews", "review/(tabs)/fraud-reviews/page.tsx", FRAUD),
   page("/review/[id]", "review/[id]/page.tsx", "reviewer", "reviewer", {
     sample: "/review/2041",

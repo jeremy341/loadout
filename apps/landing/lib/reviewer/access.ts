@@ -14,7 +14,7 @@
 //              delivered and approve an over-budget flag (never their own claim or flag). Cancelling, refunds, corrections, the
 //              roster and Custom Order decisions stay with owners.
 // A person with none of these has no access at all, and the reviewer site answers 404 for them.
-// - Integrity reviewer (Pixl's Fraud reviewer): a "fraud_review" grant with no reviewer grant. Sees the Integrity reviews tab
+// - Integrity reviewer (Pixl's Fraud reviewer): a "fraud_review" grant with no reviewer grant. Sees the Fraud reviews tab
 //              (AI-usage and double-dip flags) and nothing else: no queue, no verdicts.
 // Markers on a reviewer (Pixl's names, LOADOUT spelling): second_pass, reviewer_hardware_only, reviewer_software_only,
 // edit_submission, full_queue, no_review. Not ported: the game-side roles, Slack ids, and Pixl's removed roles.

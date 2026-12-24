@@ -138,7 +138,7 @@ export interface ProjectRow {
   // in Second pass), carrying Robert's own note here. second_pass_hours is
   // unused by Robert (null) - kept for the Second pass reviewer to still see
   // what a verdict's hours were historically. null verdict = still parked
-  // in fraud_review, awaiting Robert (see the Second pass tab).
+  // in fraud_review, awaiting Robert (see the Spot check tab).
   second_pass_by: string;
   second_pass_at: string | null;
   second_pass_note: string;

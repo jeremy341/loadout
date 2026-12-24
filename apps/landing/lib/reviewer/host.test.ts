@@ -81,7 +81,7 @@ describe("reviewerRoute", () => {
     expect(reviewerRoute("/review")).toBe("/reviewer/review");
     expect(reviewerRoute("/review/sh-2041")).toBe("/reviewer/review/sh-2041");
     expect(reviewerRoute("/reviewers")).toBe("/reviewer/reviewers");
-    expect(reviewerRoute("/review/second-pass")).toBe("/reviewer/review/second-pass");
+    expect(reviewerRoute("/review/spot-check")).toBe("/reviewer/review/spot-check");
   });
 });
 
@@ -108,13 +108,13 @@ describe("publicPath", () => {
 describe("movedTo", () => {
   test("old addresses go to Pixl's paths", () => {
     expect(movedTo("/hardware")).toBe("/review?kind=hardware");
-    expect(movedTo("/second-pass")).toBe("/review/second-pass");
-    expect(movedTo("/spot-check")).toBe("/review/second-pass");
+    expect(movedTo("/second-pass")).toBe("/review/spot-check");
+    expect(movedTo("/spot-check")).toBe("/review/spot-check");
     expect(movedTo("/reviewed")).toBe("/review/reviewed");
     expect(movedTo("/stats")).toBe("/review/stats");
-    expect(movedTo("/log")).toBe("/review/history?view=verdicts");
+    expect(movedTo("/log")).toBe("/review/log");
     expect(movedTo("/guidelines")).toBe("/review/guidelines");
-    expect(movedTo("/proposed-bans")).toBe("/review/second-pass?view=bans");
+    expect(movedTo("/proposed-bans")).toBe("/review/proposed-bans");
     expect(movedTo("/goals")).toBe("/community-goals");
     expect(movedTo("/show-and-tell")).toBe("/show-n-tell");
     expect(movedTo("/ship/sh-2041")).toBe("/review/2041");
@@ -128,25 +128,34 @@ describe("movedTo", () => {
     expect(movedTo("/fulfillment/label/lo-1101")).toBeNull();
   });
 
-  test("the review pages that only redirected are redirected here, to a view of the page they pointed at", () => {
+  test("the hardware page that only redirected goes to the queue's hardware view", () => {
     expect(movedTo("/review/hardware")).toBe("/review?kind=hardware");
-    expect(movedTo("/review/log")).toBe("/review/history?view=verdicts");
-    expect(movedTo("/review/audit/")).toBe("/review/history?view=notes");
-    expect(movedTo("/review/proposed-bans")).toBe("/review/second-pass?view=bans");
+  });
+
+  test("the merged review pages go to the tab their view meant", () => {
+    expect(movedTo("/review/second-pass")).toBe("/review/spot-check");
+    expect(movedTo("/review/second-pass/", new URLSearchParams("view=bans"))).toBe("/review/proposed-bans");
+    expect(movedTo("/review/history")).toBe("/review/log");
+    expect(movedTo("/review/history", new URLSearchParams("view=verdicts"))).toBe("/review/log");
+    expect(movedTo("/review/history", new URLSearchParams("view=notes"))).toBe("/review/audit");
   });
 
   test("current addresses, lookalikes and the root do not move", () => {
-    for (const path of ["/", "/review", "/review/stats", "/review/2041", "/reviews", "/statsx", "/logs", "/players", "/ship", "/ship/a/b", "/community-goals", "/constructor", "/toString"]) {
+    for (const path of ["/", "/review", "/review/stats", "/review/log", "/review/audit", "/review/proposed-bans", "/review/spot-check", "/review/2041", "/reviews", "/statsx", "/logs", "/players", "/ship", "/ship/a/b", "/community-goals", "/constructor", "/toString"]) {
       expect(movedTo(path)).toBeNull();
     }
   });
 });
 
 describe("movedUrl", () => {
-  test("keeps the visitor's query and adds the target's own, which wins", () => {
-    const to = (from: string) => movedUrl(new URL(from), movedTo(new URL(from).pathname) ?? "").toString();
-    expect(to("http://review.localhost:3011/review/audit?sort=hours&page=2")).toBe("http://review.localhost:3011/review/history?sort=hours&page=2&view=notes");
-    expect(to("http://review.localhost:3011/review/log?view=notes")).toBe("http://review.localhost:3011/review/history?view=verdicts");
+  test("keeps the visitor's query and adds the target's own, without the view that chose a tab", () => {
+    const to = (from: string) => {
+      const url = new URL(from);
+      return movedUrl(new URL(from), movedTo(url.pathname, url.searchParams) ?? "").toString();
+    };
+    expect(to("http://review.localhost:3011/review/history?view=notes&sort=hours&page=2")).toBe("http://review.localhost:3011/review/audit?sort=hours&page=2");
+    expect(to("http://review.localhost:3011/review/second-pass?view=bans&q=box")).toBe("http://review.localhost:3011/review/proposed-bans?q=box");
+    expect(to("http://review.localhost:3011/hardware?view=x")).toBe("http://review.localhost:3011/review?view=x&kind=hardware");
     expect(to("http://review.localhost:3011/stats?x=1")).toBe("http://review.localhost:3011/review/stats?x=1");
   });
 });

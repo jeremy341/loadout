@@ -87,6 +87,19 @@ describe("the chat module", () => {
     expect(sent).not.toContain("Ada");
   });
 
+  test("in a long thread the model sees the latest messages, not the first ones", async () => {
+    const s = await setup();
+    const parent = "1700000000.000000";
+    const thread = Array.from({ length: 60 }, (_, i) => ({ ts: `${1700000000 + i}.000000`, thread_ts: parent, user: OTHER, text: `message number ${i};` }));
+    // Slack answers a page of replies from the start of the thread, so a short page of a long thread holds only its oldest messages.
+    (s.app.client as { conversations: Record<string, unknown> }).conversations.replies = async (args: { limit: number }) => ({ ok: true, messages: thread.slice(0, args.limit) });
+    await s.send({ text: "hannes, what do you think?", ts: "1700000060.000000", thread_ts: parent });
+    await s.run();
+    const prompt = s.ai.calls.find((call) => call.lane === "chat")!.prompt;
+    const seen = [...prompt.matchAll(/message number (\d+);/g)].map((match) => Number(match[1]));
+    expect(seen).toEqual(Array.from({ length: 12 }, (_, i) => 48 + i));
+  });
+
   test("joins in only when the model sees a good opening and the odds allow, then waits out the cooldown", async () => {
     const no = await setup();
     await no.send({ text: "just shipped my synth!" });

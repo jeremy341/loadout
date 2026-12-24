@@ -123,6 +123,11 @@ describe("movedTo", () => {
     expect(movedTo("/stats/")).toBe("/review/stats");
   });
 
+  test("an old numbered label address opens the label page; the current one does not move", () => {
+    expect(movedTo("/fulfillment/label/1101")).toBe("/fulfillment/label/lo-1101");
+    expect(movedTo("/fulfillment/label/lo-1101")).toBeNull();
+  });
+
   test("the review pages that only redirected are redirected here, to a view of the page they pointed at", () => {
     expect(movedTo("/review/hardware")).toBe("/review?kind=hardware");
     expect(movedTo("/review/log")).toBe("/review/history?view=verdicts");

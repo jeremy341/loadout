@@ -157,6 +157,9 @@ test.describe("as a fulfiller", () => {
     const shipTo = page.getByRole("region", { name: "Ship to" });
     await expect(shipTo).toContainText(ADDRESS.name);
     await expect(shipTo).toContainText("EX1 1AA");
+    await page.getByRole("link", { name: "Shipping label (A6)" }).click();
+    await expect(page).toHaveURL(/\/fulfillment\/label\/lo-9102$/);
+    await expect(page.getByRole("region", { name: "Shipping label" })).toContainText(ADDRESS.line1);
     await expect(page.getByRole("button", { name: /print label/i })).toBeVisible();
 
     await page.emulateMedia({ media: "print" });
@@ -173,8 +176,19 @@ test.describe("as a fulfiller", () => {
     const shipTo = page.getByRole("region", { name: "Ship to" });
     await expect(shipTo).toContainText("Address not available.");
     await expect(shipTo).toContainText("Ask the buyer in Slack");
-    await expect(page.getByRole("button", { name: /print label/i })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Shipping label (A6)" })).toHaveCount(0);
     await expect(page.locator(".fd-label")).toHaveCount(0);
+  });
+
+  test("the label of an order this fulfiller may not see is the same 404 as a missing one, and both are recorded", async ({ page }) => {
+    for (const ref of ["lo-9105", "lo-999999"]) {
+      const response = await page.goto(`/fulfillment/label/${ref}`);
+      expect(response?.status(), ref).toBe(404);
+      await expect(page.locator(".fd-label")).toHaveCount(0);
+      await expect
+        .poll(() => withDb(async (db) => (await db.query(`SELECT 1 FROM "AuditEvent" WHERE "action" = 'guard.fulfillment.label_view' AND "targetId" = $1 AND "reason" = 'result=denied'`, [`order:${ref.toUpperCase()}`])).rowCount))
+        .toBeGreaterThan(0);
+    }
   });
 
   test("a delivered order holds no address any more", async ({ page }) => {

@@ -1,6 +1,7 @@
 // The order page's pieces (brief: .ulpi/design/fulfilment-desk.md). Server components; the forms post through DeskForm.
+import Link from "next/link";
 import type { ReactNode } from "react";
-import { Badge, Card, CardHeader, Checkbox, Details, Field, Icon, Input, Textarea, formatDate, type Tone } from "@/reviewer-dash/app/_ui/ui";
+import { Badge, Card, CardHeader, Checkbox, Details, Field, Icon, Input, Textarea, buttonClass, formatDate, type Tone } from "@/reviewer-dash/app/_ui/ui";
 import { DESK_STAGE_LABEL, DESK_STEPS, formatUsd, type AddressState, type DeskStage, type NextStep } from "@/lib/platform/fulfilment-desk";
 import type { DeskEvent, DeskShopOrder } from "@/lib/platform/fulfilment-desk-data";
 import { DELIVERY_NOTE_MAX, DELIVERY_VALUE_MAX } from "@/lib/platform/delivery-code";
@@ -22,7 +23,6 @@ import {
   unfulfilDeskOrder,
 } from "./actions";
 import { DeskForm } from "./DeskForm";
-import { PrintLabelButton } from "./PrintLabelButton";
 
 const STAGE_TONE: Record<DeskStage, Tone> = {
   placed: "warning",
@@ -110,7 +110,11 @@ export function ShipToPanel({ state, order, removedAs }: { state: AddressState; 
           ))}
         </address>
         <p className="hc-caption">From the buyer&apos;s Hack Club Auth account when they ordered. Deleted when the order is delivered or cancelled.</p>
-        <PrintLabelButton />
+        {/* No prefetch: opening the label is recorded as a view of the address. */}
+        <Link href={`/fulfillment/label/${order.number.toLowerCase()}`} prefetch={false} className={buttonClass("outline", "sm")}>
+          <Icon glyph="docs" size={16} />
+          Shipping label (A6)
+        </Link>
       </>
     );
   } else {
@@ -139,10 +143,10 @@ export function ShipToPanel({ state, order, removedAs }: { state: AddressState; 
   );
 }
 
-// The A6 label. Rendered only when the address is available to this viewer; on screen it is hidden, and printing shows only it.
+// The A6 label, on its own page. Rendered only when the address is available to this viewer; printing that page shows only it.
 export function ShippingLabel({ order, address }: { order: DeskShopOrder; address: ShipTo }) {
   return (
-    <div className="fd-label" aria-hidden="true">
+    <div className="fd-label" role="region" aria-label="Shipping label">
       <p className="fd-label-brand">LOADOUT</p>
       <p className="fd-label-to">Ship to</p>
       <div className="fd-label-address">

@@ -86,11 +86,11 @@ export function movedTo(pathname: string): string | null {
   // Ship numbers follow Pixl's: sh-2041 is now 2041 (the desk is /review/2041), so the old sh- form still lands.
   const old = /^\/(?:ship|review)\/sh-(\d+)$/.exec(path);
   if (old) return `/review/${old[1]}`;
-  // The old Custom Order and label addresses open the one order page.
+  // The old Custom Order addresses open the one order page. A label address with a bare number gets the order's ref.
   const custom = /^\/custom-orders\/([a-z0-9]+)$/i.exec(path);
   if (custom) return `/fulfillment/co-${custom[1]}`;
   const label = /^\/fulfillment\/label\/(\d+)$/.exec(path);
-  if (label) return `/fulfillment/lo-${label[1]}`;
+  if (label) return `/fulfillment/label/lo-${label[1]}`;
   const ship = /^\/ship\/([^/]+)$/.exec(path);
   return ship ? `/review/${ship[1]}` : null;
 }

@@ -208,6 +208,17 @@ export function addressState(input: { stage: DeskStage; canSee: boolean; hasAddr
   return input.hasAddress ? "available" : "unavailable";
 }
 
+// What the label page does for one viewer. The rule is the address rule: whoever may not see the address gets "not_found", the same
+// answer as an order that does not exist. Everyone else learns why there is no label, when there is none.
+export type LabelView = "not_found" | "no_parcel" | "available" | "unavailable" | "removed";
+
+export function labelView(order: { stage: DeskStage; canSee: boolean; hasAddress: boolean; noParcel: boolean } | null): LabelView {
+  if (!order || !order.canSee) return "not_found";
+  if (order.noParcel) return "no_parcel";
+  const state = addressState(order);
+  return state === "hidden" ? "not_found" : state;
+}
+
 // ---- Addresses and filters ----
 
 export type DeskRef = { kind: "shop"; number: string } | { kind: "custom"; id: string };

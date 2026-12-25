@@ -269,3 +269,16 @@
     top: auto;
   }
 }
+
+/* The folded first pass on a final review: its summary line already names the card. */
+.rv-desk .rv-first-pass .hc-card {
+  padding-block: 0;
+}
+
+.rv-desk .rv-first-pass .hc-card > .hc-heading:first-child {
+  display: none;
+}
+
+.rv-desk-panel .rv-first-pass .hc-details {
+  box-shadow: inset 0 0 0 1px var(--border);
+}

@@ -29,7 +29,7 @@ export const userIdFor = (handle: string): string => `u-${handle}`;
 export const staffLabel = (handle: string): string => `${handle} (${handle})`;
 
 // "3 Nov" means the 3rd of the last November that is not in the future.
-function dayToIso(day: string, index: number): string {
+export function dayToIso(day: string, index: number): string {
   const match = /^(\d{1,2}) ([A-Za-z]{3})/.exec(day);
   const month = match ? MONTHS.indexOf(match[2].toLowerCase()) : 0;
   const date = match ? Number(match[1]) : 1;

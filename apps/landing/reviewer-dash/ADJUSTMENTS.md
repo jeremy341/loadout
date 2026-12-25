@@ -566,3 +566,12 @@ Owner decision: journal edits, the public journal link and the project actions b
 - The pending-queue poll writes no audit row when allowed (refusals still do) and pauses while the tab is hidden.
 - Archive, unarchive, reject, restore and send back to review work on real ships (`lib/platform/desk-extras.ts`, `review-actions.ts`). Owners only, never on their own or a team project, with a reason and an audit row. Rejected is a flag beside the status. Send back takes back the Ore the ship earned (the same code as Unship) and puts it at the front of the first-pass queue.
 - Spot check counts claimed ships, as its list does. A decided ban proposal returns to Proposed bans when no ship follows. `/second-pass?view=bans` opens Proposed bans. Desk text says Spot check.
+
+## Hackatime tab: stats and charts (26 Dec 2026)
+
+Brief: `.ulpi/design/reviewer-hackatime-tab.md`. Matches Pixl's `HackatimePanel`, `FileTimeCard` and trust card, on LOADOUT's stored daily rows.
+
+- `HackatimePanel.tsx`: tiles (tracked time, coding sessions, days coded, longest day), `HackatimeDays.tsx` (time by day or week, flagged days striped, a table of every value) and a bar per linked Hackatime project. Project and builder pages use the same panel without the live parts.
+- `HackatimeDetail.tsx` (`HackatimePerson`): coding sessions through `loadSessions` (`lib/platform/hackatime/review-evidence.ts`), counted from the spans commits already use; trust factor, `HackatimeBreakdown.tsx` donut and time by file stay behind `LOADOUT_HACKATIME_REVIEW_DETAIL`. Read once, when the tab is first opened.
+- Not taken from Pixl: "% of all-time" per project, because it would show how much a builder codes elsewhere.
+- `ChartFills.tsx`: the budget page's pattern fills, now shared. Sample ships fill the charts from their own journal days, languages and trust.

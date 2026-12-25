@@ -160,6 +160,9 @@ export async function fetchSpans(hackatimeUserId: string, name: string, deps: Ap
 export type Breakdown = { name: string; seconds: number; percent: number };
 export type AccountStats = { languages: Breakdown[]; editors: Breakdown[]; operatingSystems: Breakdown[]; machines: Breakdown[] };
 
+// Enough that the shares on the review desk are of the whole, not of the first few.
+const MAX_BREAKDOWN_ROWS = 100;
+
 function parseBreakdown(value: unknown): Breakdown[] {
   if (!Array.isArray(value)) return [];
   const out: Breakdown[] = [];
@@ -170,7 +173,7 @@ function parseBreakdown(value: unknown): Breakdown[] {
     const seconds = Number(row.total_seconds) || 0;
     if (name && seconds > 0) out.push({ name, seconds, percent: Number(row.percent) || 0 });
   }
-  return out.sort((a, b) => b.seconds - a.seconds).slice(0, 8);
+  return out.sort((a, b) => b.seconds - a.seconds).slice(0, MAX_BREAKDOWN_ROWS);
 }
 
 // Languages, editors, operating systems and machines. With project names, only that time is counted.

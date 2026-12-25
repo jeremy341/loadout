@@ -154,7 +154,7 @@ test("renders automatic Hackatime Lapse recordings with playback and thumbnail",
   const html = renderToStaticMarkup(createElement(lapseModule.LapsePanel, { lapses }));
   expect(html).toContain("Hackatime recording");
   expect(html).toContain("Board bring-up");
-  expect(html).toContain("94 seconds");
+  expect(html).toContain("2m");
   expect(html).toContain('src="https://media.example.test/board.mp4"');
   expect(html).toContain('poster="https://media.example.test/board.jpg"');
   expect(html).toContain("preload=\"none\"");

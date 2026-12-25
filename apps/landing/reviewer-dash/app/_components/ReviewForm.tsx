@@ -24,7 +24,6 @@ import { announceVerdict } from "@/reviewer-dash/app/_ui/VerdictNotice";
 import {
   CHANGE_REASONS,
   CHANGE_REASON_LABELS,
-  QUALITY_DIMENSIONS,
   TRACK_XP_PER_HOUR,
   creditFor,
   type ChangeReason,
@@ -1253,7 +1252,7 @@ export function ReviewForm({
                 setFeaturesLen(e.target.value.trim().length);
                 saveDraft();
               }}
-              placeholder="Example: a React image encoder with drag and drop; the README explains how to run it and the demo is hosted."
+              placeholder={"Example: The demo features a light-mode landing page with an action button labeled \"Encode some data\" and a secondary \"Decode an image\". The encoding page has a drag-and-drop box that shows the image's resolution, total pixels and size, and lets you encode text, image, audio or a file into it. The repository has a broad README with screenshots and sections (Features, Tech Stack, How to use, Run locally). Written with React.\n\nThen cover the README (is it clear, does it explain how to run locally and how it was made) and the demo (how it is hosted)."}
               rows={5}
             />
             <span className="hc-counter" data-done={featuresLen >= TECHNICAL_FEATURES_MIN ? true : undefined}>
@@ -1269,7 +1268,7 @@ export function ReviewForm({
                 name="deflationReason"
                 ref={deflationReasonRef}
                 onChange={() => saveDraft()}
-                placeholder="Example: AI comments in the HTML and vague commits, so 10h submitted becomes 8h."
+                placeholder={"Example: The HTML has AI comments like <!-- Open Graph tags -->, the CSS and JS do not and look handwritten. The commits are numerous and consistent but not descriptive (\"added css\" for all of them), so they do not show progress. I deflate 2h from the 10h submitted to approve 8h."}
                 rows={3}
               />
             </Field>
@@ -1280,35 +1279,23 @@ export function ReviewForm({
                 name="ageJustification"
                 ref={ageJustificationRef}
                 onChange={() => saveDraft()}
-                placeholder="Document the builder's age at shipping and now. An owner decides on any age exception."
+                placeholder={"Document the builder's age at shipping vs. now."}
                 rows={3}
               />
             </Field>
           )}
           <Field
             label="Additional notes"
-            hint="Required to approve: a line on each quality dimension and why the hours stand."
+            hint="Required to approve: a line each on originality, technical depth, execution and documentation, and why the hours stand."
           >
             <AuditTextarea
               name="notes"
               ref={notesRef}
               onChange={() => saveDraft()}
-              placeholder="Example: 38 descriptive commits show steady progress and match the journals, so the 8h stands."
+              placeholder={"Example: User is advanced, several ships in HC, active in many channels, 37 repos. 38 descriptive commits showing steady progress, like 002793b adding a loading state to the delete button (22 lines in 6 minutes) or 3af0c0b adding 200 lines in 1.2h for custom artwork. The longest gap between commits is 1.2h, which is consistent. There is 1 detailed journal adding 8h of unlapsed art made in Krita; it is their first time doing art and it looks legit. The 8h for the whole site is legit, but I still deflate to respect the guidelines."}
               rows={5}
             />
           </Field>
-          <Details summary="The four quality dimensions">
-            <ul className="flex flex-col gap-1 text-sm">
-              {QUALITY_DIMENSIONS.map((d) => (
-                <li key={d.name}>
-                  <span className="font-bold">{d.name}.</span> {d.ask}
-                </li>
-              ))}
-            </ul>
-            <p className="hc-caption mt-2 text-xs">
-              One line in the notes for each. They are a way to explain the hours, not four scores, and they set no Ore by themselves.
-            </p>
-          </Details>
         </div>
 
         <div className="flex flex-col gap-4 border-t border-[var(--border)] pt-4">
@@ -1336,7 +1323,7 @@ export function ReviewForm({
                 saveDraft();
               }}
               placeholder={
-                "Say what works, what to fix first, and finish with a short motivation like \"Keep it up!\"."
+                "If the site was a restaurant menu, play along and talk like you are ordering before telling them it is a great project. Finish with a short motivation like \"Keep it up!\"."
               }
               rows={4}
             />

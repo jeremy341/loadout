@@ -10,41 +10,10 @@ import { Bar } from "@/reviewer-dash/components/charts/bar";
 import { BarXAxis } from "@/reviewer-dash/components/charts/bar-x-axis";
 import { Grid } from "@/reviewer-dash/components/charts/grid";
 import { ChartTooltip } from "@/reviewer-dash/components/charts/tooltip/chart-tooltip";
+import { ChartFillsPattern, FILL_COUNT, FillSwatch } from "@/reviewer-dash/app/_components/ChartFills";
 
 const money = (cents: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100);
 const theme = { "--foreground": "var(--text)", "--chart-label": "var(--secondary)", "--chart-grid": "var(--border-strong)", "--chart-line-primary": "var(--chart-1)", "--chart-foreground-muted": "var(--muted)", "--card": "var(--surface)", "--muted-foreground": "var(--secondary)" } as CSSProperties;
-
-// A series is told apart by its fill pattern and by its label, never by colour alone. Seven fills in LOADOUT's chart colour, each
-// readable on the paper and on the graphite surface: solid, hatch, dots, solid gray, crosshatch, light gray, rules.
-const INK = { fill: "var(--chart-1)" } as const;
-const PAPER = { fill: "var(--surface)" } as const;
-const LINE = { stroke: "var(--chart-1)", strokeWidth: 1.6 } as const;
-const SERIES_COUNT = 7;
-
-// The name holds "Pattern" so the chart hoists these definitions into its svg (see isPatternDefComponent).
-function BudgetPatterns({ id }: { id: string }) {
-  return (
-    <defs>
-      <pattern id={`${id}-0`} width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" style={INK} /></pattern>
-      <pattern id={`${id}-1`} width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" style={PAPER} /><line x1="0" y1="0" x2="0" y2="8" style={LINE} /></pattern>
-      <pattern id={`${id}-2`} width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" style={PAPER} /><circle cx="4" cy="4" r="1.6" style={INK} /></pattern>
-      <pattern id={`${id}-3`} width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" style={{ fill: "var(--secondary)" }} /></pattern>
-      <pattern id={`${id}-4`} width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" style={PAPER} /><path d="M0 0H8M0 0V8" style={LINE} /></pattern>
-      <pattern id={`${id}-5`} width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" style={{ fill: "var(--muted)" }} /></pattern>
-      <pattern id={`${id}-6`} width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" style={PAPER} /><line x1="0" y1="2" x2="8" y2="2" style={LINE} /></pattern>
-    </defs>
-  );
-}
-
-// A legend swatch drawn with the same fill as its slice, so the legend and the plot say the same thing.
-function Swatch({ id, index }: { id: string; index: number }) {
-  return (
-    <svg width="16" height="16" className="shrink-0 rounded-[4px] border border-[var(--border-strong)]" aria-hidden="true">
-      <BudgetPatterns id={`${id}-sw`} />
-      <rect width="16" height="16" fill={`url(#${id}-sw-${index % SERIES_COUNT})`} />
-    </svg>
-  );
-}
 
 const enterTransition = { duration: 0.6 };
 const reducedTransition = { duration: 0 };
@@ -73,14 +42,14 @@ export function BudgetCharts({ kind, rows }: { kind: "obligations" | "expenses" 
   return <div className="my-4 grid items-center gap-4 min-w-0 sm:grid-cols-[220px_minmax(0,1fr)]" style={theme}>
     <div className="mx-auto h-[220px] w-[220px]" aria-hidden="true">
       <PieChart data={data} size={220} innerRadius={70} padAngle={0.025} cornerRadius={4} hoveredIndex={hovered} onHoverChange={setHovered} enterTransition={reduced ? reducedTransition : enterTransition}>
-        <BudgetPatterns id={id} />
-        {data.map((row, i) => <PieSlice key={row.label} index={i} fill={`url(#${id}-${i % SERIES_COUNT})`} animate={!reduced} hoverEffect={reduced ? "none" : "grow"} />)}
+        <ChartFillsPattern id={id} />
+        {data.map((row, i) => <PieSlice key={row.label} index={i} fill={`url(#${id}-${i % FILL_COUNT})`} animate={!reduced} hoverEffect={reduced ? "none" : "grow"} />)}
         <PieCenter defaultLabel={kind === "expenses" ? "Cash sent" : "Reserved"}>{({ value, label }) => <div className="text-center"><div className="text-xl font-medium tabular-nums">{money(value)}</div><div className="hc-caption mt-1 max-w-28 text-xs">{label}</div></div>}</PieCenter>
       </PieChart>
     </div>
     <ul className="space-y-2 text-sm" aria-label={kind === "expenses" ? "Cash expenses in USD" : "Reserves in USD"}>{data.map((row, i) => <li key={row.label}>
       <button type="button" className="flex min-h-8 w-full items-center justify-between gap-3 rounded-[var(--r-tile)] px-2 py-1 text-left hover:bg-[var(--surface-hover)]" onMouseEnter={() => setHovered(i)} onMouseLeave={() => setHovered(null)} onFocus={() => setHovered(i)} onBlur={() => setHovered(null)}>
-        <span className="flex items-center gap-2"><Swatch id={id} index={i} />{row.label}</span><strong className="tabular-nums">{money(row.value)}</strong>
+        <span className="flex items-center gap-2"><FillSwatch id={id} index={i} />{row.label}</span><strong className="tabular-nums">{money(row.value)}</strong>
       </button>
     </li>)}</ul>
   </div>;

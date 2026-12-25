@@ -1,5 +1,5 @@
 // Live Hackatime reads for the review desk: languages, editors, machines and the trust factor, time per file, and the spans behind
-// each commit's tracked time. Server only. Every read uses the builder's own consented token and is limited to the Hackatime projects
+// each commit's tracked time and the coding session counts. Server only. Every read uses the builder's own consented token and is limited to the Hackatime projects
 // they mapped to this LOADOUT project.
 //
 // The consent builders accept today covers project names and daily time spans (app/_components/platform/HackatimeProjects.tsx).
@@ -140,7 +140,55 @@ export async function loadFileTime(
   return { ok: true, data: aggregateFileTime(beats, names, missingDays) };
 }
 
-const spanCache = new Map<string, { spans: Span[]; at: number }>();
+const spanCache = new Map<string, { byName: Map<string, Span[]>; at: number }>();
+
+// The first moment the 120 days the sync reads cover, in unix seconds. Nothing older is used.
+const knownFromAt = (now: Date): number => Date.parse(`${addDays(dayKey(now), -HISTORY_DAYS)}T00:00:00Z`) / 1000;
+
+// One person's spans per Hackatime project mapped to this project, kept for five minutes.
+async function personSpans(personId: string, projectId: string, deps: ApiDeps, now: Date): Promise<Detail<Map<string, Span[]>>> {
+  const key = `${personId}:${projectId}`;
+  const hit = deps.fetch ? undefined : spanCache.get(key);
+  if (hit && now.getTime() - hit.at < SPAN_CACHE_MS) return { ok: true, data: hit.byName };
+  const account = await accountFor(personId, projectId, now);
+  if (!account.ok) return account;
+  const byName = new Map<string, Span[]>();
+  try {
+    for (const name of account.data.names) byName.set(name, await fetchSpans(account.data.hackatimeUserId, name, { ...deps, token: account.data.token }));
+  } catch {
+    return fail("Hackatime could not be read. Try again in a minute.");
+  }
+  if (!deps.fetch) {
+    if (spanCache.size >= 200) spanCache.delete(spanCache.keys().next().value ?? "");
+    spanCache.set(key, { byName, at: now.getTime() });
+  }
+  return { ok: true, data: byName };
+}
+
+// Coding sessions behind each mapped Hackatime project inside the ship's window. A session is one Hackatime span, as in Pixl. Only
+// counts and one length leave here, never when somebody coded.
+export type SessionCounts = { total: number; longestSeconds: number; byProject: Record<string, number> };
+export async function loadSessions(
+  personId: string,
+  projectId: string,
+  window: { from: Date; to: Date },
+  deps: ApiDeps = {},
+  now: Date = new Date(),
+): Promise<Detail<SessionCounts>> {
+  if (reviewDetailState() === "not-connected") return fail(NOT_CONNECTED);
+  const read = await personSpans(personId, projectId, deps, now);
+  if (!read.ok) return read;
+  const from = Math.max(knownFromAt(now), Date.parse(`${dayKey(window.from)}T00:00:00Z`) / 1000);
+  const to = Date.parse(`${addDays(dayKey(window.to), 1)}T00:00:00Z`) / 1000;
+  const counts: SessionCounts = { total: 0, longestSeconds: 0, byProject: {} };
+  for (const [name, spans] of read.data) {
+    const inside = spans.filter((span) => span.end > from && span.start < to);
+    counts.byProject[name] = inside.length;
+    counts.total += inside.length;
+    for (const span of inside) counts.longestSeconds = Math.max(counts.longestSeconds, Math.round(Math.min(span.end, to) - Math.max(span.start, from)));
+  }
+  return { ok: true, data: counts };
+}
 
 // The merged spans of everyone on a project, for tracked time per commit. Null unless every one of them can be read: with a
 // teammate missing, their commits would look like code that arrived with no time behind it.
@@ -151,29 +199,12 @@ export async function loadProjectSpans(
   now: Date = new Date(),
 ): Promise<{ spans: Span[]; knownFrom: number } | null> {
   if (reviewDetailState() === "not-connected" || personIds.length === 0) return null;
-  // The same 120 days the sync reads.
-  const knownFrom = Date.parse(`${addDays(dayKey(now), -HISTORY_DAYS)}T00:00:00Z`) / 1000;
+  const knownFrom = knownFromAt(now);
   const spans: Span[] = [];
   for (const personId of personIds) {
-    const key = `${personId}:${projectId}`;
-    const hit = deps.fetch ? undefined : spanCache.get(key);
-    if (hit && now.getTime() - hit.at < SPAN_CACHE_MS) {
-      spans.push(...hit.spans);
-      continue;
-    }
-    const account = await accountFor(personId, projectId, now);
-    if (!account.ok) return null;
-    const own: Span[] = [];
-    try {
-      for (const name of account.data.names) own.push(...(await fetchSpans(account.data.hackatimeUserId, name, { ...deps, token: account.data.token })));
-    } catch {
-      return null;
-    }
-    if (!deps.fetch) {
-      if (spanCache.size >= 200) spanCache.delete(spanCache.keys().next().value ?? "");
-      spanCache.set(key, { spans: own, at: now.getTime() });
-    }
-    spans.push(...own);
+    const read = await personSpans(personId, projectId, deps, now);
+    if (!read.ok) return null;
+    for (const own of read.data.values()) spans.push(...own);
   }
   return { spans: mergeSpans(spans).filter((span) => span.end > knownFrom), knownFrom };
 }

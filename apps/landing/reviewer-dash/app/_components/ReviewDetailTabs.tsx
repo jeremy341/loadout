@@ -11,8 +11,7 @@ import type { JournalRow, ReviewAuditRow } from "@/reviewer-dash/lib/db";
 import type { ReviewArchiveStatus, YswsShip } from "@/reviewer-dash/lib/ysws";
 import { CommitList } from "@/reviewer-dash/app/_components/CommitList";
 import { renderMarkdown } from "@/reviewer-dash/lib/markdown";
-import { HackatimePanel } from "@/reviewer-dash/app/_components/HackatimePanel";
-import { HackatimeDetail, type HackatimeDetailState } from "./HackatimeDetail";
+import { HackatimePerson, type HackatimeDetailState } from "./HackatimeDetail";
 import { LapsePanel } from "@/reviewer-dash/app/_components/LapsePanel";
 import DataNote from "@/reviewer-dash/app/_ui/DataNote";
 import { setJournalHours } from "@/reviewer-dash/app/actions";
@@ -400,8 +399,7 @@ export function ReviewDetailTabs({
             {multipleContributors && (
               <p className="hc-eyebrow px-4 pt-4">{contributorNames[userId] ?? name ?? "Contributor"}</p>
             )}
-            {hackatimeDetail && <HackatimeDetail projectId={projectId} userId={userId} state={hackatimeDetail} />}
-            <HackatimePanel report={report} />
+            <HackatimePerson projectId={projectId} userId={userId} report={report} state={hackatimeDetail} active={tab === "hackatime"} />
           </div>
         ))}
         <section className="border-t border-[var(--border)]">

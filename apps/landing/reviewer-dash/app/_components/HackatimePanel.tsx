@@ -1,11 +1,12 @@
-import { Badge, EmptyState, formatDateTime, Muted } from "@/reviewer-dash/app/_ui/ui";
-import { formatSeconds, hackatimeMissingReason, type HackatimeFlag, type HackatimeReport } from "@/reviewer-dash/lib/hackatimeEvidence";
+import type { ReactNode } from "react";
+import { Badge, EmptyState, formatDate, formatDateTime, Muted, Stat, StatGrid } from "@/reviewer-dash/app/_ui/ui";
+import { longestDay } from "@/reviewer-dash/lib/hackatimeCharts";
+import { formatSeconds, hackatimeMissingReason, type HackatimeReport } from "@/reviewer-dash/lib/hackatimeEvidence";
+import type { SessionCounts } from "@/lib/platform/hackatime/review-evidence";
+import { HackatimeDays } from "./HackatimeDays";
 
-const FLAG_LABEL: Record<HackatimeFlag["kind"], string> = {
-  suspicious: "High day compared with recent activity",
-  capped: "Daily time cap applied",
-  overlap: "Overlapping Hackatime projects mapped here",
-};
+// Coding sessions are read live, so they arrive after the stored rows, or not at all.
+export type SessionsState = { status: "loading" } | { status: "ready"; counts: SessionCounts } | { status: "none"; reason: string };
 
 function syncStatus(report: HackatimeReport): string {
   if (report.sample) return "Sample data";
@@ -45,101 +46,134 @@ function AccountFacts({ report }: { report: HackatimeReport }) {
   );
 }
 
-function DailyEvidence({ report }: { report: HackatimeReport }) {
-  if (report.totalSeconds === null) {
-    const reason = hackatimeMissingReason(report);
-    const message: Record<string, string> = {
-      "No sample time": "No sample time is available for this entry.",
-      "Not connected": "This person has not linked Hackatime.",
-      "No Hackatime project linked":
-        report.scope === "project"
-          ? "This person has linked no Hackatime project to this project."
-          : "This person has linked no Hackatime project to a LOADOUT project.",
-      "Not synced yet": "Hackatime is linked but has not been read yet.",
-      "Last sync failed": "Nothing is stored for this window, and the last read of Hackatime failed.",
-      "No time recorded":
-        report.scope === "project"
-          ? "There are no stored rows in this project window."
-          : "There are no stored Hackatime rows in the last 120 days.",
-    };
-    return (
-      <div className="p-4">
-        <EmptyState title={reason} icon="clock" />
-        <p className="hc-caption mt-2 text-sm">{message[reason]}</p>
-      </div>
-    );
-  }
-
+function MissingEvidence({ report }: { report: HackatimeReport }) {
+  const reason = hackatimeMissingReason(report);
+  const message: Record<string, string> = {
+    "No sample time": "No sample time is available for this entry.",
+    "Not connected": "This person has not linked Hackatime.",
+    "No Hackatime project linked":
+      report.scope === "project"
+        ? "This person has linked no Hackatime project to this project."
+        : "This person has linked no Hackatime project to a LOADOUT project.",
+    "Not synced yet": "Hackatime is linked but has not been read yet.",
+    "Last sync failed": "Nothing is stored for this window, and the last read of Hackatime failed.",
+    "No time recorded":
+      report.scope === "project"
+        ? "There are no stored rows in this project window."
+        : "There are no stored Hackatime rows in the last 120 days.",
+  };
   return (
-    <div className="flex flex-col gap-4 p-4">
-      <div>
-        <p className="hc-eyebrow">Total Hackatime hours</p>
-        <p className="hc-stat-value mt-1">{formatSeconds(report.totalSeconds)}</p>
-        {report.days.length > 0 && (
-          <p className="hc-caption mt-1 text-sm">
-            First coded {report.days[0].day}, last {report.days[report.days.length - 1].day}.
-          </p>
-        )}
-      </div>
-      {report.projects.length > 0 && (
-        <div>
-          <p className="hc-eyebrow mb-2">By project</p>
-          <ul className="divide-y divide-[var(--border)]">
-            {report.projects.map((project) => (
-              <li key={project.name} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2 text-sm first:pt-0 last:pb-0">
-                <span className="min-w-0 break-all font-bold">{project.name}</span>
-                <span className="hc-caption">
-                  {project.firstDay} to {project.lastDay}
-                </span>
-                <span className="hc-mono ml-auto">{formatSeconds(project.seconds)}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-      <div>
-        <p className="hc-eyebrow mb-2">
-          {report.scope === "project" ? "By day in the project window" : "By day in the last 120 days"}
-        </p>
-        {report.days.length === 0 ? (
-          <p className="hc-caption text-sm">Daily rows are not available for this sample evidence.</p>
-        ) : (
-          <ul className="divide-y divide-[var(--border)]">
-            {report.days.map((row) => (
-              <li key={row.day} className="flex flex-col gap-1 py-3 first:pt-0 last:pb-0">
-                <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
-                  <time dateTime={row.day} className="hc-mono">{row.day}</time>
-                  <span className="hc-mono">{formatSeconds(row.seconds)}</span>
-                </div>
-                {row.flags.map((flag) => (
-                  <p key={`${row.day}-${flag.kind}`} className="text-sm">
-                    <Badge tone="warning">{FLAG_LABEL[flag.kind]}</Badge>
-                  </p>
-                ))}
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+    <div className="p-4">
+      <EmptyState title={reason} icon="clock" />
+      <p className="hc-caption mt-2 text-sm">{message[reason]}</p>
     </div>
   );
 }
 
-export function HackatimePanel({ report }: { report: HackatimeReport }) {
+function sessionsHint(sessions: SessionsState): string {
+  if (sessions.status === "loading") return "Reading Hackatime";
+  if (sessions.status === "none") return sessions.reason;
+  return sessions.counts.longestSeconds > 0 ? `Longest ${formatSeconds(sessions.counts.longestSeconds)}` : "Hackatime's own session count";
+}
+
+function Totals({ report, totalSeconds, sessions }: { report: HackatimeReport; totalSeconds: number; sessions?: SessionsState }) {
+  const coded = report.days.filter((row) => row.seconds > 0);
+  const longest = longestDay(report.days);
+  return (
+    <StatGrid label="Hackatime totals">
+      <Stat
+        label={report.scope === "project" ? "Coded on this project" : "Total Hackatime hours"}
+        value={formatSeconds(totalSeconds)}
+        icon="clock"
+        hint={coded.length > 0 ? `First coded ${formatDate(coded[0].day)}, last ${formatDate(coded[coded.length - 1].day)}` : undefined}
+      />
+      {sessions && (
+        <Stat
+          label="Coding sessions"
+          value={sessions.status === "ready" ? sessions.counts.total : <Muted>{sessions.status === "loading" ? "..." : "Not read"}</Muted>}
+          hint={sessionsHint(sessions)}
+        />
+      )}
+      {coded.length > 0 && (
+        <Stat label="Days coded" value={coded.length} hint={`${formatSeconds(totalSeconds / coded.length)} on an average coding day`} />
+      )}
+      {longest && (
+        <Stat label="Longest day" value={formatSeconds(longest.seconds)} tone={longest.flags.length > 0 ? "warning" : undefined}
+          hint={longest.flags.length > 0 ? `${formatDate(longest.day)}, flagged` : formatDate(longest.day)} />
+      )}
+    </StatGrid>
+  );
+}
+
+// A bar per Hackatime project. The share is of the time shown here, never of everything the builder codes.
+function ProjectBars({ report, sessions }: { report: HackatimeReport; sessions?: SessionsState }) {
+  const total = report.projects.reduce((sum, project) => sum + project.seconds, 0);
+  const longest = Math.max(1, ...report.projects.map((project) => project.seconds));
+  const timed = new Set(report.projects.map((project) => project.name));
+  const untimed = report.projectNames.filter((name) => !timed.has(name));
+  const counts = sessions?.status === "ready" ? sessions.counts.byProject : {};
+  if (report.projectNames.length === 0) return null;
+  return (
+    <section className="border-b border-[var(--border)] p-4">
+      <p className="hc-eyebrow mb-3">{report.scope === "project" ? "Hackatime projects linked to this ship" : "Hackatime projects"}</p>
+      {report.projects.length > 0 && (
+        <ul className="flex flex-col gap-4">
+          {report.projects.map((project) => (
+            <li key={project.name} className="flex flex-col gap-2">
+              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
+                <span className="min-w-0 break-all font-bold">{project.name}</span>
+                <span className="hc-mono ml-auto">{formatSeconds(project.seconds)}</span>
+                <Muted className="hc-mono text-xs">{Math.round((project.seconds / Math.max(1, total)) * 100)}%</Muted>
+              </div>
+              <div className="h-2 overflow-hidden rounded-full bg-[var(--sunken)]" aria-hidden="true">
+                <div className="h-full rounded-full bg-[var(--chart-1)]" style={{ width: `${(project.seconds / longest) * 100}%` }} />
+              </div>
+              <p className="hc-caption flex flex-wrap gap-x-5 gap-y-1 text-xs">
+                {counts[project.name] > 0 && <span>{counts[project.name]} coding session{counts[project.name] === 1 ? "" : "s"}</span>}
+                <span>first coded {formatDate(project.firstDay)}</span>
+                <span>last coded {formatDate(project.lastDay)}</span>
+              </p>
+            </li>
+          ))}
+        </ul>
+      )}
+      {untimed.length > 0 && (
+        <p className={`hc-caption break-words text-sm ${report.projects.length > 0 ? "mt-4" : ""}`}>
+          {report.totalSeconds === null || report.projects.length > 0 ? "No time stored here: " : ""}
+          {untimed.join(", ")}
+        </p>
+      )}
+    </section>
+  );
+}
+
+// One person's Hackatime evidence. `children` is the live detail (languages, trust, time by file), shown where a page can read it.
+export function HackatimePanel({ report, sessions, children }: { report: HackatimeReport; sessions?: SessionsState; children?: ReactNode }) {
+  if (report.totalSeconds === null) {
+    return (
+      <div>
+        <AccountFacts report={report} />
+        <ProjectBars report={report} />
+        <MissingEvidence report={report} />
+        {children}
+      </div>
+    );
+  }
   return (
     <div>
+      <div className="border-b border-[var(--border)] p-4">
+        <Totals report={report} totalSeconds={report.totalSeconds} sessions={sessions} />
+      </div>
+      <div className="border-b border-[var(--border)] p-4">
+        {report.days.length === 0 ? (
+          <p className="hc-caption text-sm">Daily rows are not available for this sample evidence.</p>
+        ) : (
+          <HackatimeDays days={report.days} windowLabel={report.scope === "project" ? "in the project window" : "in the last 120 days"} />
+        )}
+      </div>
+      <ProjectBars report={report} sessions={sessions} />
+      {children}
       <AccountFacts report={report} />
-      {report.projectNames.length > 0 && (
-        <div className="border-b border-[var(--border)] px-4 py-3">
-          <p className="hc-eyebrow mb-2">
-            {report.scope === "project" ? "Mapped Hackatime projects" : "Hackatime project names"}
-          </p>
-          <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-            {report.projectNames.map((name) => <li key={name} className="break-all">{name}</li>)}
-          </ul>
-        </div>
-      )}
-      <DailyEvidence report={report} />
     </div>
   );
 }

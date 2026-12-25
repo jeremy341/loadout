@@ -53,7 +53,7 @@ import { isRealId, labelOf } from "../lib/real";
 import { changeShareLink, type ShareChange } from "@/lib/platform/journal-share-data";
 import { canReadReviewEvidence } from "../lib/reviewAccess";
 import { db } from "@/lib/platform/db";
-import { loadFileTime, loadInsights, type Detail, type Insights } from "@/lib/platform/hackatime/review-evidence";
+import { loadFileTime, loadInsights, loadSessions, type Detail, type Insights, type SessionCounts } from "@/lib/platform/hackatime/review-evidence";
 import type { FileTimeReport } from "@/lib/platform/hackatime/file-time";
 import { editSubmission, extendSubmission, grantSelfReview, removeShipPayout, revokeSelfReview, setFlagship, setSecondPassCheck } from "@/lib/platform/desk-extras";
 import { canConfirmBan, canReleaseHold, placeHold as placeHoldRule, UPDATE_MIN_HOURS, updateMinimumMet } from "@/lib/platform/review-rules";
@@ -193,6 +193,12 @@ export async function loadHackatimeFileTime(projectId: number, personId: string)
   const project = await hackatimeSubject(projectId, String(personId));
   if (!project) return { ok: false, message: "Project not found." };
   return loadFileTime(String(personId), project.id, { from: project.createdAt, to: project.submittedAt ?? new Date() });
+}
+
+export async function loadHackatimeSessions(projectId: number, personId: string): Promise<Detail<SessionCounts>> {
+  const project = await hackatimeSubject(projectId, String(personId));
+  if (!project) return { ok: false, message: "Project not found." };
+  return loadSessions(String(personId), project.id, { from: project.createdAt, to: project.submittedAt ?? new Date() });
 }
 
 // ---- Guidelines ----

@@ -25,30 +25,30 @@ for (const scheme of ["dark", "light"] as const) {
     const panel = await open(page, real, scheme);
     await expect(panel.getByRole("region", { name: "Hackatime time breakdown" })).toBeVisible({ timeout: 30_000 });
     await page.waitForTimeout(1500);
-    await page.screenshot({ path: `${DIR}/real-${scheme}-screen.png` });
+    await page.screenshot({ path: `${DIR}/real-${scheme}-screen.jpg`, type: "jpeg", quality: 82 });
     await panel.getByRole("button", { name: "Load time by file" }).click();
     await expect(panel.getByRole("list", { name: "Files by time" })).toBeVisible({ timeout: 60_000 });
     // Tall enough that the panel does not scroll inside itself.
     await page.setViewportSize({ width: 1600, height: 3600 });
     await page.waitForTimeout(1500);
-    await panel.screenshot({ path: `${DIR}/real-${scheme}-panel.png` });
+    await panel.screenshot({ path: `${DIR}/real-${scheme}-panel.jpg`, type: "jpeg", quality: 82 });
     const axe = await new AxeBuilder({ page }).include("#evidence-panel-hackatime").analyze();
     console.log(`axe ${scheme}:`, JSON.stringify(axe.violations.map((v) => [v.id, v.impact, v.nodes.map((n) => n.html.slice(0, 200))])));
     await panel.getByRole("button", { name: "Editors" }).click();
     await page.waitForTimeout(500);
-    await panel.getByRole("region", { name: "Hackatime time breakdown" }).screenshot({ path: `${DIR}/real-${scheme}-editors.png` });
+    await panel.getByRole("region", { name: "Hackatime time breakdown" }).screenshot({ path: `${DIR}/real-${scheme}-editors.jpg`, type: "jpeg", quality: 82 });
     const chart = panel.getByRole("region", { name: "Coded time by day" });
     const box = await chart.boundingBox();
     if (box) await page.mouse.move(box.x + box.width * 0.5, box.y + 120);
     await page.waitForTimeout(700);
-    await chart.screenshot({ path: `${DIR}/real-${scheme}-hover.png` });
+    await chart.screenshot({ path: `${DIR}/real-${scheme}-hover.jpg`, type: "jpeg", quality: 82 });
   });
 
   test(`sample ship ${scheme}`, async ({ page }) => {
     await page.setViewportSize({ width: 1600, height: 1000 });
     await open(page, "2043", scheme);
     await page.waitForTimeout(1500);
-    await page.screenshot({ path: `${DIR}/sample-${scheme}-screen.png` });
+    await page.screenshot({ path: `${DIR}/sample-${scheme}-screen.jpg`, type: "jpeg", quality: 82 });
   });
 }
 
@@ -57,6 +57,6 @@ test("phone", async ({ page }) => {
   const panel = await open(page, real, "dark");
   await expect(panel.getByRole("region", { name: "Hackatime time breakdown" })).toBeVisible({ timeout: 30_000 });
   await page.waitForTimeout(1500);
-  await panel.screenshot({ path: `${DIR}/real-phone.png` });
+  await panel.screenshot({ path: `${DIR}/real-phone.jpg`, type: "jpeg", quality: 82 });
   console.log("overflow", await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth));
 });

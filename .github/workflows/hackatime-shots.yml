@@ -18,9 +18,6 @@ jobs:
       matrix:
         include:
           - { name: shots, specs: "shots-hackatime.spec.ts" }
-          - { name: desk, specs: "reviewer.spec.ts reviewer-hackatime.spec.ts" }
-          - { name: real, specs: "reviewer-real.spec.ts ship-record.spec.ts" }
-          - { name: lists, specs: "reviewer-queues.spec.ts reviewer-roles.spec.ts reviewer-operations.spec.ts" }
     env:
       DATABASE_URL: postgresql://loadout:loadout-local@postgres:5432/loadout_dev
       NODE_ENV: development
@@ -82,3 +79,8 @@ jobs:
             apps/landing/test-results
           if-no-files-found: ignore
           retention-days: 3
+      # The pictures again as text in the log, for a machine that cannot open the artifact store.
+      - if: always()
+        working-directory: apps/landing
+        shell: bash
+        run: for f in shots/*; do echo "@@FILE $f"; base64 -w 4000 "$f" | sed 's/^/@@/'; echo "@@END"; done

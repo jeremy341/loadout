@@ -593,7 +593,7 @@ export async function refreshTeamStoreFromDatabase(): Promise<void> {
     const createdAt = personCreatedAt(person.roles, person.createdAt);
     const adminPermissions = permissions.filter((permission) => permission !== "helper" && permission !== "fulfiller");
     if (adminPermissions.length) {
-      admins.set(key, { slack_id: key, name: person.displayName, permissions: adminPermissions, added_by: "database", created_at: createdAt });
+      admins.set(key, { slack_id: key, name: person.displayName, permissions: adminPermissions, added_by: "", created_at: createdAt });
     }
     if (permissions.includes("helper")) helpers.set(key, { slack_user_id: key, created_at: createdAt });
     if (permissions.includes("fulfiller")) fulfillers.set(key, { slack_user_id: key, created_at: createdAt });

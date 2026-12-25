@@ -1,6 +1,7 @@
 import "@/reviewer-dash/app/_ui/stacked-table.css";
 import { requirePage } from "@/reviewer-dash/lib/guard";
-import { listReports } from "@/reviewer-dash/lib/db";
+import { pageReports } from "@/reviewer-dash/lib/db";
+import { ListPager } from "@/reviewer-dash/app/_components/ListPager";
 import {
   Badge,
   Card,
@@ -20,23 +21,15 @@ export const dynamic = "force-dynamic";
 export default async function ReportsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string; verror?: string; error?: string; ok?: string }>;
+  searchParams: Promise<{ status?: string; page?: string; verror?: string; error?: string; ok?: string }>;
 }) {
   await requirePage("moderator");
-  const { status, verror, error, ok } = await searchParams;
-  const all = await listReports(500);
-
-  const targetCounts = new Map<string, number>();
-  const reporterCounts = new Map<string, number>();
-  for (const r of all) {
-    targetCounts.set(r.target_id, (targetCounts.get(r.target_id) ?? 0) + 1);
-    reporterCounts.set(r.reporter_id, (reporterCounts.get(r.reporter_id) ?? 0) + 1);
-  }
-
-  const openCount = all.filter((r) => r.status === "open").length;
+  const { status, page, verror, error, ok } = await searchParams;
   const activeStatus =
     status === "resolved" || status === "dismissed" || status === "all" ? status : "open";
-  const rows = activeStatus === "all" ? all : all.filter((r) => r.status === activeStatus);
+  const found = await pageReports(activeStatus, page);
+  const { rows, targetCounts, reporterCounts, open: openCount } = found;
+  const hrefFor = (n: number) => (activeStatus === "open" ? `/reports?page=${n}` : `/reports?status=${activeStatus}&page=${n}`);
 
   return (
     <div className="flex flex-col gap-6 [&>header]:mb-0">
@@ -55,7 +48,7 @@ export default async function ReportsPage({
             { key: "open", href: "/reports", label: "Open", count: openCount },
             { key: "resolved", href: "/reports?status=resolved", label: "Resolved" },
             { key: "dismissed", href: "/reports?status=dismissed", label: "Dismissed" },
-            { key: "all", href: "/reports?status=all", label: "All", count: all.length },
+            { key: "all", href: "/reports?status=all", label: "All", count: found.all },
           ]}
         />
         <div className="stk">
@@ -117,6 +110,7 @@ export default async function ReportsPage({
           </Table>
         </div>
       </Card>
+      <ListPager slot={found} className="-mt-6" hrefFor={hrefFor} />
     </div>
   );
 }

@@ -12,6 +12,7 @@ import { enqueueThreadReply, enqueueTicketResolved } from "@/lib/platform/bot/ou
 import { dayBuckets, resolverRows, statusChange, type ActivityPoint, type ResolverRow, type TicketRecord } from "@/lib/platform/bot/tickets";
 import { opsStore, type PixlThreadMessage, type PixlTicket } from "./sample/ops";
 import { slackHandles } from "./slack";
+import { pageRows, pageSlot, type Paged } from "./paging";
 
 const TICKET_TS = /^\d{10}\.\d{6}$/;
 export function isValidTicketTs(ts: unknown): ts is string {
@@ -24,7 +25,8 @@ export interface TicketStats {
   resolved: number;
 }
 
-export type Ticket = PixlTicket;
+// opened_by_name is set on the Tickets page's reads when the Slack id belongs to a known person.
+export type Ticket = PixlTicket & { opened_by_name?: string | null };
 export type FullTicketRow = PixlTicket;
 export type ThreadMessage = PixlThreadMessage;
 export type { ActivityPoint, ResolverRow };
@@ -72,18 +74,65 @@ export async function ticketStats(): Promise<TicketStats> {
   return { total, open, resolved };
 }
 
-export async function listTickets(status: "open" | "closed" | "all" = "open", search = ""): Promise<Ticket[]> {
-  if (await sampleMode()) return sampleList(status, search);
+function ticketWhere(status: "open" | "closed" | "all", search: string) {
   const q = search.trim();
+  return {
+    ...(status === "all" ? {} : { status }),
+    ...(q ? { text: { contains: q, mode: "insensitive" as const } } : {}),
+  };
+}
+
+export async function listTickets(status: "open" | "closed" | "all" = "open", search = ""): Promise<Ticket[]> {
+  if (await sampleMode()) return sampleList(status, search).slice(0, 200);
   const rows = await db().ticket.findMany({
-    where: {
-      ...(status === "all" ? {} : { status }),
-      ...(q ? { text: { contains: q, mode: "insensitive" as const } } : {}),
-    },
+    where: ticketWhere(status, search),
     orderBy: { createdAt: "desc" },
     take: 200,
   });
   return rows.map(pixlTicket);
+}
+
+// Names in place of Slack ids: who opened each ticket, and the <@U...> mentions in its text.
+const MENTION = /<@([A-Z0-9]+)(?:\|[^>]*)?>/g;
+const mentionsIn = (text: string): string[] => [...text.matchAll(MENTION)].map((match) => match[1]);
+
+function withMentions(text: string, names: Map<string, string>): string {
+  return text.replace(MENTION, (whole, id: string) => {
+    const name = names.get(id);
+    return name && name !== id ? `@${name}` : whole;
+  });
+}
+
+async function named(tickets: PixlTicket[]): Promise<Ticket[]> {
+  const names = await slackHandles(tickets.flatMap((t) => [t.opened_by_slack_id, ...mentionsIn(t.description)]));
+  return tickets.map((t) => {
+    const name = names.get(t.opened_by_slack_id);
+    return { ...t, description: withMentions(t.description, names), opened_by_name: name && name !== t.opened_by_slack_id ? name : null };
+  });
+}
+
+// One page of the Tickets page's list. The total is counted, so every ticket is reachable.
+export async function pageTickets(status: "open" | "closed" | "all" = "open", search = "", page?: string): Promise<Paged<Ticket>> {
+  if (await sampleMode()) {
+    const found = pageRows(sampleList(status, search), page);
+    return { ...found, rows: await named(found.rows) };
+  }
+  const where = ticketWhere(status, search);
+  const slot = pageSlot(page, await db().ticket.count({ where }));
+  const rows = await db().ticket.findMany({ where, orderBy: [{ createdAt: "desc" }, { id: "desc" }], skip: slot.skip, take: slot.per });
+  return { ...slot, rows: await named(rows.map(pixlTicket)) };
+}
+
+// One ticket whatever its status or page, for a link to it. Null when there is none.
+export async function findTicket(ts: string): Promise<Ticket | null> {
+  if (!isValidTicketTs(ts)) return null;
+  let found: PixlTicket | undefined;
+  if (await sampleMode()) found = opsStore.tickets.get(ts);
+  else {
+    const row = await byTs(ts);
+    found = row ? pixlTicket(row) : undefined;
+  }
+  return found ? (await named([found]))[0] : null;
 }
 
 export async function ticketActivity(): Promise<ActivityPoint[]> {
@@ -123,11 +172,12 @@ export async function ticketThread(ts: string): Promise<ThreadMessage[]> {
   const ticket = await byTs(ts);
   if (!ticket) throw new SlackApiError("conversations.replies", "thread_not_found");
   const messages = await db().ticketMessage.findMany({ where: { ticketId: ticket.id }, orderBy: { createdAt: "asc" } });
-  const names = await slackHandles([ticket.authorSlackId, ...messages.map((message) => message.authorSlackId)]);
+  const texts = [ticket.text, ...messages.map((message) => message.text)];
+  const names = await slackHandles([ticket.authorSlackId, ...messages.map((message) => message.authorSlackId), ...texts.flatMap(mentionsIn)]);
   const nameOf = (id: string) => names.get(id) ?? id;
   const first: ThreadMessage = {
     ts: ticket.messageTs,
-    text: ticket.text,
+    text: withMentions(ticket.text, names),
     name: nameOf(ticket.authorSlackId),
     avatar: null,
     isFirst: true,
@@ -136,7 +186,7 @@ export async function ticketThread(ts: string): Promise<ThreadMessage[]> {
   // A message the bot has not yet recorded a Slack time for gets a stable time built from its creation time.
   const rest = messages.map<ThreadMessage>((message, index) => ({
     ts: message.slackTs ?? `${Math.floor(message.createdAt.getTime() / 1000)}.${String(index + 1).padStart(6, "0")}`,
-    text: message.text,
+    text: withMentions(message.text, names),
     name: message.authorSlackId ? nameOf(message.authorSlackId) : message.authorKind === "bot" ? "Bot" : "Support",
     avatar: null,
     isFirst: false,
@@ -233,8 +283,7 @@ function sampleList(status: "open" | "closed" | "all", search: string): Ticket[]
   return [...opsStore.tickets.values()]
     .filter((ticket) => status === "all" || ticket.status === status)
     .filter((ticket) => !q || ticket.description.toLowerCase().includes(q))
-    .sort((a, b) => parseFloat(b.msg_ts) - parseFloat(a.msg_ts))
-    .slice(0, 200);
+    .sort((a, b) => parseFloat(b.msg_ts) - parseFloat(a.msg_ts));
 }
 
 function sampleActivity(): ActivityPoint[] {

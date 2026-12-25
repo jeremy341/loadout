@@ -1,9 +1,10 @@
 import "@/reviewer-dash/app/_ui/stacked-table.css";
 import { requirePage } from "@/reviewer-dash/lib/guard";
-import { listEvents, EVENT_TYPES, type DashEventRow } from "@/reviewer-dash/lib/db";
+import { pageEvents, EVENT_TYPES, type DashEventRow } from "@/reviewer-dash/lib/db";
 import { createEvent, stopEvent, deleteEvent } from "@/reviewer-dash/app/actions";
 import { slackHandles } from "@/reviewer-dash/lib/slack";
 import { staffName } from "@/reviewer-dash/lib/staffName";
+import { ListPager } from "@/reviewer-dash/app/_components/ListPager";
 import { CreateEventForm } from "@/reviewer-dash/app/_components/CreateEventForm";
 import {
   ActionButton,
@@ -50,18 +51,19 @@ function fmt(iso: string): string {
 export default async function EventsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; created?: string }>;
+  searchParams: Promise<{ error?: string; created?: string; page?: string }>;
 }) {
   await requirePage("owner");
-  const { error, created } = await searchParams;
-  const events = await listEvents();
+  const { error, created, page } = await searchParams;
+  const found = await pageEvents(page);
+  const events = found.rows;
   const names = await slackHandles(events.map((ev) => ev.created_by));
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Events"
-        count={events.length}
+        count={found.total}
         description="Events builders see on the platform. Only Show and Tell is planned, so that is the only type. All times are UTC. An event gives no Ore or Track XP."
       />
       <Flash error={error} ok={created ? "Event created." : null} />
@@ -73,7 +75,7 @@ export default async function EventsPage({
       </Card>
 
       <Card padding="flush">
-        <CardHeader title="All events" icon="event-code" count={events.length} />
+        <CardHeader title="All events" icon="event-code" count={found.total} />
         <div className="stk">
         <Table headers={["Event", "Status", "Window (UTC)", <span key="actions" className="sr-only">Actions</span>]}>
           {events.map((ev) => {
@@ -151,6 +153,7 @@ export default async function EventsPage({
         </Table>
         </div>
       </Card>
+      <ListPager slot={found} className="-mt-6" hrefFor={(n) => `/events?page=${n}`} />
     </div>
   );
 }

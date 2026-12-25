@@ -603,7 +603,6 @@ export function CommitList({
       </div>
       )}
 
-      {(range.pages > 1 || open) && (
       <nav ref={pager} aria-label="Commit pages" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-[var(--border)] px-4 py-3">
         <span className="hc-caption text-sm tabular-nums" aria-live={searching ? "off" : "polite"}>
           {loadingMore
@@ -630,7 +629,6 @@ export function CommitList({
           )}
         </div>
       </nav>
-      )}
       {older && (
         <p className="hc-caption border-t border-[var(--border)] px-4 py-3 text-sm">
           The desk pages through the newest {number(MAX_LOADED_COMMITS)} commits.{" "}

@@ -226,7 +226,7 @@ test.describe("the review desk", () => {
 
   test("/track in the note expands to the reason for the ship's track", async ({ page }) => {
     await startReviewing(page);
-    const note = page.getByPlaceholder(/Say what works/);
+    const note = page.getByPlaceholder(/restaurant menu/);
     // Typing before the page has hydrated is lost when React takes over, so type again until the shortcut expands.
     await expect(async () => {
       await note.fill("");

@@ -36,6 +36,18 @@ describe.skipIf(!HAS_DB)("the staff shop against the database", () => {
     expect((await db().shopItem.findUnique({ where: { id: ID } }))?.priceSetAt).toBeNull();
   });
 
+  test("item details cannot price a personal item at 0", async () => {
+    const buyer = await db().person.create({ data: { email: `${RUN}@example.test`, displayName: RUN }, select: { id: true } });
+    try {
+      await db().shopItem.update({ where: { id: ID }, data: { reservedForId: buyer.id } });
+      expect(await admin.setShopItemPricing(ID, { baseOre: 0, source: "", altSource: "" }, "owner-1")).toEqual({ ok: false, message: "A personal item needs a price above 0." });
+      expect((await db().shopItem.findUniqueOrThrow({ where: { id: ID } })).baseOre).toBe(140);
+    } finally {
+      await db().shopItem.update({ where: { id: ID }, data: { reservedForId: null, baseOre: 140 } });
+      await db().person.delete({ where: { id: buyer.id } });
+    }
+  });
+
   test("bad values and unknown items are refused", async () => {
     expect((await admin.setShopItemStock(ID, "", -1, "owner-1")).ok).toBe(false);
     expect((await admin.setShopItemStock(ID, "Large", 2, "owner-1")).ok).toBe(false);

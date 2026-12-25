@@ -316,8 +316,8 @@ export function NextStepPanel({ order, next }: { order: DeskShopOrder; next: Nex
           {next.unfulfil ? (
             <Secondary summary="Undo the shipment">
               <p className="hc-caption">
-                For a lost or wrong parcel, or a mistake. The order goes back to placed, the fulfiller&apos;s payout for it is taken back and the
-                buyer is not refunded.{order.stage === "delivered" && !order.noParcel ? " The address was already deleted, so ask the buyer for it again." : ""}
+                For a lost or wrong parcel, or a mistake. The order goes back to placed. The fulfiller keeps the Ore already paid and is paid
+                again when it is sent again. The buyer is not refunded.{order.stage === "delivered" && !order.noParcel ? " The address was already deleted, so ask the buyer for it again." : ""}
               </p>
               <DeskForm action={unfulfilDeskOrder} submit="Undo shipment" pending="Undoing…" variant="danger">
                 <OrderField order={order} />

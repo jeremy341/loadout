@@ -153,7 +153,7 @@ async function customRows(filters: DeskFilters, viewer: DeskViewer): Promise<Des
     } else if (filters.mine || filters.fulfiller || (filters.stage !== "all" && !(filters.stage === "open" && customOrderOpen(row.status)))) continue;
     const item = row.itemName ?? "Request details removed";
     const short = row.id.slice(-6).toUpperCase();
-    if (needle && ![row.id, short, item, handles.get(row.personId) ?? ""].some((field) => lower(field).includes(needle))) continue;
+    if (needle && ![row.id, `CO-${short}`, item, handles.get(row.personId) ?? ""].some((field) => lower(field).includes(needle))) continue;
     const ore = row.acceptance?.totalOre ?? row.currentQuote?.priceWithoutRequisitionOre ?? null;
     // The quote's base price is what the item costs before the builder's discount, so it sets the buy budget.
     const budgetOre = row.currentQuote ? Math.max(row.currentQuote.baseOre, ore ?? 0) : ore;
@@ -275,7 +275,7 @@ export async function deskShopOrder(number: string, viewer: DeskViewer): Promise
   const [actors, audits] = await Promise.all([
     db().person.findMany({ where: { id: { in: actorIds } }, select: { id: true, displayName: true } }),
     db().auditEvent.findMany({
-      where: { targetType: "ShopOrder", targetId: row.id, action: { in: ["shop.order.packed", "shop.order.flagged", "shop.order.info_updated"] } },
+      where: { targetType: "ShopOrder", targetId: row.id, action: { in: ["shop.order.packed", "shop.order.delivery_sent", "shop.order.flagged", "shop.order.info_updated"] } },
       orderBy: { createdAt: "asc" },
       select: { action: true, reason: true, after: true },
     }),

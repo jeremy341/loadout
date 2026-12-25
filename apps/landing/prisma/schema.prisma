@@ -145,7 +145,8 @@ model Project {
   resubmitCount        Int                   @default(0)
   // The reviewer's reason, shown to the builder. At most 1000 characters. Written by the review desk, never by the builder.
   reviewNote           String?
-  // A hold is a flag, not a status (plans/ROADMAP.md). Reviewers only; the builder never sees it.
+  // A hold is a flag, not a status (plans/ROADMAP.md). While it is set the builder can't take the ship back or delete the project,
+  // and is told only that it is on hold: who and why are for reviewers.
   heldAt               DateTime?
   statusChangedAt      DateTime?
   // True while an approved project is open again for an update ship.
@@ -369,6 +370,9 @@ model JournalEntry {
   reviewAction String?
   keptMinutes  Int?
   reviewReason String?
+  // Minutes a verdict's lowered total took off this entry on top of its own decision (team-credit.ts totalCut). Progress reads
+  // keptMinutes less this; Ore and hour corrections read keptMinutes.
+  totalCutMinutes Int         @default(0)
   // Hardware entries only: a Lapse timelapse address. Reviewer only; never read by a public page.
   lapseUrl     String?
   createdAt    DateTime       @default(now())
@@ -382,21 +386,23 @@ model JournalEntry {
 
 // A photo on a journal entry, or a project's cover (lib/platform/uploads.ts). The bytes live in the local store (.uploads/) or,
 // later, in an S3 compatible bucket; path says where. A deleted row keeps its record (deletedAt) and loses its file. entryId is
-// null for a cover and for a photo that is uploaded but not saved with an entry yet.
+// null for a cover and for a photo that is uploaded but not saved with an entry yet; draftForEntryId then names the saved entry it
+// was added to while editing, and is null for an upload waiting on a new entry.
 model JournalMedia {
-  id        String        @id @default(cuid())
-  projectId String
-  project   Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  entryId   String?
-  entry     JournalEntry? @relation(fields: [entryId], references: [id], onDelete: Cascade)
-  kind      String
-  alt       String        @default("")
-  path      String
-  width     Int
-  height    Int
-  byteSize  Int
-  createdAt DateTime      @default(now())
-  deletedAt DateTime?
+  id              String        @id @default(cuid())
+  projectId       String
+  project         Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  entryId         String?
+  entry           JournalEntry? @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  draftForEntryId String?
+  kind            String
+  alt             String        @default("")
+  path            String
+  width           Int
+  height          Int
+  byteSize        Int
+  createdAt       DateTime      @default(now())
+  deletedAt       DateTime?
 
   @@index([projectId, kind])
   @@index([entryId])
@@ -810,6 +816,16 @@ model ErasureRequest {
 
   @@index([status, scheduledFor])
   @@index([personId, status])
+}
+
+// All that account erasure keeps to re-apply a ban: a keyed hash of the Hack Club Auth id, and the tombstone that holds the ban
+// (lib/platform/erased-ban.ts). Deleted at the first sign-in after the ban is lifted or has run out.
+model ErasedBan {
+  identityHash String   @id
+  personId     String
+  createdAt    DateTime @default(now())
+
+  @@index([personId])
 }
 
 model AgeException {

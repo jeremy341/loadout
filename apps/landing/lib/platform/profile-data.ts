@@ -2,7 +2,8 @@
 // visibility rules in profile.ts / toolbelt.ts, hides banned people, and selects only public columns; never an email or display name.
 //
 // API:
-//   getProfileByHandle(handle)            -> PublicProfile | null    null for unknown handle, no handle set, or banned person
+//   getProfileByHandle(handle, viewerId)  -> PublicProfile | null    null for unknown handle, no handle set, banned person, or
+//                                                                    another sponsor guest
 //   getOwnProfile(personId)               -> OwnProfile | null
 //   listProfileProjects(personId, mode)   -> ProfileProjectRow[]      mode "own": every project, newest first;
 //                                                                      mode "public": publicProjects() only, pinned first, newest first
@@ -18,6 +19,7 @@ import { LIVE_PROJECT, NOT_ARCHIVED } from "./project-shelf";
 import { parseAvatar, type Avatar } from "./avatar";
 import { db } from "./db";
 import { isPublicProject, normalizeStatus, pinnedFirst, publicProjects } from "./profile";
+import { noOtherGuests } from "./sponsor-login";
 import { publicToolUses } from "./toolbelt";
 
 export const TOOL_SEARCH_LIMIT = 20;
@@ -91,9 +93,9 @@ export async function usedByCounts(projectIds: readonly string[]): Promise<Recor
   return counts;
 }
 
-export async function getProfileByHandle(handle: string): Promise<PublicProfile | null> {
+export async function getProfileByHandle(handle: string, viewerId: string): Promise<PublicProfile | null> {
   const person = await db().person.findUnique({
-    where: { handle: handle.trim().toLowerCase() },
+    where: { handle: handle.trim().toLowerCase(), ...noOtherGuests(viewerId) },
     select: { id: true, handle: true, bio: true, createdAt: true, bannedAt: true, avatar: true },
   });
   if (!person || person.bannedAt || !person.handle) return null;

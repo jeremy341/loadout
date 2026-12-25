@@ -8,6 +8,9 @@
 //   removeCollaborator(actorId, projectId, handle)    -> WriteResult   owner removes anyone; a collaborator may remove themself
 //   listCollaborators(projectId, viewerId)            -> { handle, status }[]   accepted only, plus pending invites for the owner
 //   listInvitesFor(personId)                          -> InviteRow[]   pending invites for this builder, hiding banned owners and blocks
+//   listCollaborationsFor(personId)                   -> InviteRow[]   projects this builder has joined
+//   collaborationFor(personId, projectId)             -> { status, title, ownerHandle } | null   the builder's own place on a project;
+//                                                        a pending invite is hidden on the same terms as in listInvitesFor
 //   WriteResult = { ok: true } | { ok: false, message }
 import { LIVE_PROJECT, NOT_ARCHIVED } from "./project-shelf";
 import { cleanHandle } from "./clean-handle";
@@ -178,20 +181,40 @@ export async function listCollaborators(projectId: string, viewerId: string): Pr
   return rows.flatMap((row) => (row.person.handle ? [{ handle: row.person.handle, status: row.status }] : []));
 }
 
+// An invite from a banned owner, on a banned, archived or rejected project or across a block is not shown.
+const openInvite = (personId: string) =>
+  ({ status: "invited", project: { status: { not: "banned" }, ...LIVE_PROJECT, owner: { bannedAt: null, ...notBlockedWith(personId) } } }) as const;
+const PLACE_SELECT = { projectId: true, status: true, project: { select: { title: true, owner: { select: { handle: true } } } } } as const;
+
 export async function listInvitesFor(personId: string): Promise<InviteRow[]> {
   const rows = await db().projectCollaborator.findMany({
-    where: {
-      personId,
-      status: "invited",
-      project: { status: { not: "banned" }, ...LIVE_PROJECT, owner: { bannedAt: null, ...notBlockedWith(personId) } },
-    },
+    where: { personId, ...openInvite(personId) },
     orderBy: { createdAt: "desc" },
     take: 50,
-    select: { projectId: true, project: { select: { title: true, owner: { select: { handle: true } } } } },
+    select: PLACE_SELECT,
   });
-  return rows.map((row) => ({
-    projectId: row.projectId,
-    projectTitle: clipText(row.project.title, 120),
-    ownerHandle: row.project.owner.handle,
-  }));
+  return rows.map(toInviteRow);
+}
+
+// A project already joined is listed, so it can be left, unless it is archived or rejected (project-shelf.ts).
+export async function listCollaborationsFor(personId: string): Promise<InviteRow[]> {
+  const rows = await db().projectCollaborator.findMany({
+    where: { personId, status: "accepted", project: LIVE_PROJECT },
+    orderBy: { createdAt: "desc" },
+    take: 50,
+    select: PLACE_SELECT,
+  });
+  return rows.map(toInviteRow);
+}
+
+export async function collaborationFor(personId: string, projectId: string): Promise<{ status: string; title: string; ownerHandle: string | null } | null> {
+  const row = await db().projectCollaborator.findFirst({
+    where: { personId, projectId, project: LIVE_PROJECT, OR: [{ status: { not: "invited" } }, openInvite(personId)] },
+    select: PLACE_SELECT,
+  });
+  return row ? { status: row.status, title: row.project.title, ownerHandle: row.project.owner.handle } : null;
+}
+
+function toInviteRow(row: { projectId: string; project: { title: string; owner: { handle: string | null } } }): InviteRow {
+  return { projectId: row.projectId, projectTitle: clipText(row.project.title, 120), ownerHandle: row.project.owner.handle };
 }

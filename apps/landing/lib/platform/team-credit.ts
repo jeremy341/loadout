@@ -98,6 +98,25 @@ export function teamApprovalPay(input: { ownerId: string; priorApprovedMinutes: 
   return { ore: sumOf(pays.map((pay) => pay.ore)), pays };
 }
 
+// The minutes a verdict's total takes off each entry when it credits less than the entries keep (the desk's "Credited hours"
+// box), so that track progress takes the cut from the authors who did the work. This cycle's entries carry it first, in
+// proportion to what each keeps; only what is left (a total below the hours approved before) comes off the earlier ones.
+// minutes: what counts for the entry now. Returns the cut per entry id.
+export type TotalCutEntry = { id: string; minutes: number; fresh: boolean };
+export function totalCut(input: { priorApprovedMinutes: number; totalMinutes: number; entries: readonly TotalCutEntry[] }): Map<string, number> {
+  const out = new Map<string, number>();
+  const of = (fresh: boolean) => input.entries.filter((entry) => entry.fresh === fresh && entry.minutes > 0);
+  let left = input.priorApprovedMinutes + sumOf(of(true).map((entry) => entry.minutes)) - input.totalMinutes;
+  for (const group of [of(true), of(false)]) {
+    const take = Math.min(left, sumOf(group.map((entry) => entry.minutes)));
+    if (take <= 0) continue;
+    // The same exact largest-remainder split as the Ore, with entries in place of people.
+    for (const [id, cut] of allocateOre(take, group.map((entry) => ({ personId: entry.id, minutes: entry.minutes })), "")) if (cut > 0) out.set(id, cut);
+    left -= take;
+  }
+  return out;
+}
+
 // A correction of one journal entry. The project's Ore moves from creditFor(prior) to creditFor(corrected), and the whole change
 // belongs to the entry's author. Negative: the Ore to claw back from the author (the caller caps it at their balance). Positive:
 // the Ore to pay, less what the author still holds from a clawback that fell short, and never more than the team pool (what

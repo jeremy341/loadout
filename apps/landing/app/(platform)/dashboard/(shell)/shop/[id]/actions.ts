@@ -11,8 +11,9 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { FormState } from "@/lib/platform/actions";
+import { db } from "@/lib/platform/db";
 import { getEarnedShopProgress } from "@/lib/platform/earned-shop-progress";
-import { placeOrder } from "@/lib/platform/orders-data";
+import { orderForRequest, placeOrder } from "@/lib/platform/orders-data";
 import { admissionRefusal } from "@/lib/platform/eligibility-gate";
 import { requisitionOffer, requisitionReasonText, requisitionsAvailable, requisitionsEarned } from "@/lib/platform/requisitions";
 import type { Track } from "@/lib/platform/progress";
@@ -28,6 +29,14 @@ const CLOSED: FormState = { status: "error", message: "Ordering opens later." };
 const text = (value: FormDataEntryValue | null) => (typeof value === "string" ? value.trim() : "");
 const REQUEST_KEY = /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i;
 
+// The pages an order changes, then the order itself.
+function showOrder(number: string): never {
+  revalidatePath("/dashboard/orders");
+  revalidatePath("/dashboard/shop", "layout");
+  revalidatePath("/dashboard/ledger");
+  redirect(`/dashboard/orders/${number.toLowerCase()}`);
+}
+
 export async function placeOrderAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const viewer = await requireWritableViewer();
   const notAdmitted = await admissionRefusal(viewer);
@@ -37,9 +46,17 @@ export async function placeOrderAction(_prev: FormState, formData: FormData): Pr
   const requestKey = text(formData.get("requestKey"));
   if (!REQUEST_KEY.test(requestKey)) return { status: "error", message: "This order form is missing a valid request key. Refresh and try again." };
 
+  // A retry of an order that went through can fail these checks, because that order took the last unit or the last Field
+  // Requisition. So a refusal first looks for the order this form already made.
+  const refuse = async (message: string): Promise<FormState> => {
+    const placed = await orderForRequest(db(), { personId: viewer.id, requestKey });
+    if (placed) showOrder(placed.number);
+    return { status: "error", message };
+  };
+
   const item = (await buyerCatalogue(viewer.id)).find(text(formData.get("itemId")));
-  if (!item || item.offShelf) return { status: "error", message: "That item is not in the shop." };
-  if (availabilityOf(item).soldOut) return { status: "error", message: `${item.name} is sold out.` };
+  if (!item || item.offShelf) return refuse("That item is not in the shop.");
+  if (availabilityOf(item).soldOut) return refuse(`${item.name} is sold out.`);
   const raw = text(formData.get("quantity"));
   const quantity = /^\d{1,2}$/.test(raw) ? Number(raw) : 0;
   if (quantity < 1 || quantity > ORDER_MAX_QUANTITY) return { status: "error", message: `Quantities are whole numbers from 1 to ${ORDER_MAX_QUANTITY}.` };
@@ -49,7 +66,7 @@ export async function placeOrderAction(_prev: FormState, formData: FormData): Pr
     const { approved, usedRequisitions, sale } = await getEarnedShopProgress(viewer.id);
     const offer = requisitionOffer(item, priceFor(item, approved, sale), requisitionsAvailable(requisitionsEarned(approved), usedRequisitions));
     if (offer.eligible && offer.track) useRequisition = offer.track;
-    else return { status: "error", message: requisitionReasonText(offer.reason) ?? "That Field Requisition is no longer available." };
+    else return refuse(requisitionReasonText(offer.reason) ?? "That Field Requisition is no longer available.");
   }
 
   // The Hack Club Auth address held on this sign-in session, if any (lib/platform/ship-to.ts). Its country is the order's region,
@@ -59,10 +76,7 @@ export async function placeOrderAction(_prev: FormState, formData: FormData): Pr
   const result = await placeOrder({ personId: viewer.id, requestKey, lines: [{ itemId: item.id, quantity }], useRequisition, shipTo, region, note: text(formData.get("note")) });
   if (!result.ok) return { status: "error", message: result.refusal.message };
 
-  revalidatePath("/dashboard/orders");
-  revalidatePath("/dashboard/shop", "layout");
-  revalidatePath("/dashboard/ledger");
-  redirect(`/dashboard/orders/${result.number.toLowerCase()}`);
+  showOrder(result.number);
 }
 
 export async function toggleSaveAction(_prev: FormState, formData: FormData): Promise<FormState> {

@@ -24,11 +24,12 @@ The sign-in screen is a small bare card: a logo, a title, one line and one field
 
 - One new guest account per sign-in (`sponsor-<random>@guest.loadout.invalid`), so sponsors never see each other's work. The session lasts 20 minutes, the same as the account.
 - Deleting the `Person` cascades to everything the guest owns. The `sponsor-cleanup` job (every five minutes) and every sponsor sign-in delete guests past 20 minutes, so the work is gone 20 to 25 minutes after sign-in. Only accounts with the `sponsor` role and the reserved address are ever touched.
+- What a guest writes (projects and their journals, idea posts, profile) is seen by that guest only, not by participants or other guests. Staff pages still list it.
 - Writes are opt-in. `requireSandboxViewer` admits a guest for: create, edit and delete its own projects; its own journal entries; bookmarks; its own profile, pins and links; an idea post; shop saves; marking notifications read. Every other write keeps `requireWritableViewer`, which refuses a guest: orders and custom orders, shipping a project for review, RSVPs and forms, comments, kudos, follows, blocks, collaborator invites, votes, expeditions, Hackatime and code-host links, settings, data export.
 - Why those are closed: they reach real people (notifications, the review queue), real money or stock (Ore, orders), or outside services. They also keep the database rows that block deleting a person (ledger, orders, requisitions) from ever existing for a guest.
 - A guest counts as eligible without a Hack Club identity or pilot-cohort entry (`eligibility-gate.ts`).
 - No staff access: the role grants none, so the reviewer site stays a 404.
-- The sponsor password also unlocks the shared platform gate when the gate is on.
+- The sponsor password also unlocks the shared platform gate when the gate is on. That unlock ends with the guest account (20 minutes), enforced on the server; a longer unlock the visitor already holds is kept.
 - Rate limited per IP like the access-password route; a wrong password gives one generic message.
 
 ## States

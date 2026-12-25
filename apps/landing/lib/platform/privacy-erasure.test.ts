@@ -61,6 +61,11 @@ function fakeClient(initial: State, events: string[] = []) {
               for (const row of found) Object.assign(row, args.data);
               return { count: found.length };
             }
+            if (method === "upsert") {
+              const row = { ...(args as unknown as { create: Row }).create };
+              rows.push(row);
+              return row;
+            }
             if (method === "deleteMany") {
               const remaining = rows.filter((row) => !matches(row, args.where));
               const count = rows.length - remaining.length;

@@ -210,7 +210,7 @@ export function checkShip(project: ShipProject, journals: readonly ShipJournal[]
   if (readme.status === "waiting") {
     add("readme_waiting", "README has 100 words", "waiting", "The README can't be read from this source address yet. It does not block you.");
   } else if (readme.status === "missing") {
-    add("readme_missing", "README has 100 words", "fail", "Your source has no README. Add one that explains the project in at least 100 words.");
+    add("readme_missing", "README has 100 words", "fail", "We found no README to read. Only GitHub repositories are read, so link a public one with a README that explains the project in at least 100 words.");
   } else {
     add(
       "readme_too_short",

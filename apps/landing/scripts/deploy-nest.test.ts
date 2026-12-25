@@ -29,6 +29,28 @@ describe("Nest release deployment contract", () => {
     expect(deployScript).toContain("/api/health/ready");
   });
 
+  test("refuses a release that runs erasure without a ban hash key of 32 characters or more, and never prints it", () => {
+    const start = deployScript.indexOf("require_release_config() {");
+    const check = deployScript.slice(start, deployScript.indexOf("\n}\n", start) + 3);
+    const run = (key: string, erasure = "1") => {
+      const names = ["DATABASE_URL", "HCA_CLIENT_ID", "HCA_CLIENT_SECRET", "HCA_REDIRECT_URI", "CRON_SECRET", "LOADOUT_REVIEW_HOST", "NEXT_PUBLIC_LOADOUT_SITE_URL"];
+      const env = { ...process.env, ...Object.fromEntries(names.map((name) => [name, "fixture"])), LOADOUT_TRUST_PROXY: "true", LOADOUT_BAN_HASH_KEY: key, LOADOUT_ERASURE_JOB_ENABLED: erasure };
+      const result = Bun.spawnSync(["bash", "-c", `${check}require_release_config`], { env });
+      return { code: result.exitCode, output: result.stdout.toString() + result.stderr.toString() };
+    };
+
+    expect(run("k".repeat(32)).code).toBe(0);
+    expect(run("", "").code).toBe(0);
+    for (const short of ["", "s".repeat(31), `   ${"s".repeat(20)}            `]) {
+      const refused = run(short);
+      expect(refused.code).toBe(1);
+      expect(refused.output).toContain("LOADOUT_BAN_HASH_KEY");
+      expect(refused.output).not.toContain("sssss");
+    }
+    const example = readFileSync(join(import.meta.dir, "../.env.example"), "utf8");
+    expect(example).toMatch(/^LOADOUT_BAN_HASH_KEY=\r?$/m);
+  });
+
   test("installs authenticated fraud schedules and logs disabled services as successful skips", () => {
     for (const job of ["fraud-precheck", "fraud-robert-sync"]) {
       expect(deployScript).toContain(`run-cron-job.sh ${job} $SHARED_ENV`);

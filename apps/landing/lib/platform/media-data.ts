@@ -1,8 +1,10 @@
 // Journal media reads and writes. Server only. A deleted row (deletedAt set) is never returned. A photo that is uploaded but not saved
-// with an entry yet (entryId null) is the owner's alone; the public readers only ask for photos that belong to an entry.
+// with an entry yet (entryId null) is the owner's alone; the public readers only ask for photos that belong to an entry. An upload made
+// while editing a saved entry stays unsaved too, marked with that entry (draftForEntryId), until Save attaches it.
 //   photosByEntry(entryIds)  -> Record<entryId, MediaPhoto[]>   oldest first
 //   coverOf(projectId)       -> { id, width, height } | null
-//   pendingPhotos(projectId) -> MediaPhoto[]                     owner only: uploaded, not yet on an entry
+//   pendingPhotos(projectId, entryId?) -> MediaPhoto[]           owner only: uploaded for that entry (or a new one), not saved yet
+//   heldPhotosWhere(projectId, entryId)                          the rows that count towards one entry's (or a new entry's) limit
 //   mediaUrl(id)             -> the address the file is served from
 import { NOT_ARCHIVED } from "./project-shelf";
 import { db } from "./db";
@@ -38,12 +40,17 @@ export async function coverOf(projectId: string): Promise<{ id: string; width: n
   });
 }
 
-export async function pendingPhotos(projectId: string): Promise<MediaPhoto[]> {
+export async function pendingPhotos(projectId: string, entryId: string | null = null): Promise<MediaPhoto[]> {
   return db().journalMedia.findMany({
-    where: { projectId, entryId: null, kind: "photo", deletedAt: null },
+    where: { projectId, entryId: null, draftForEntryId: entryId, kind: "photo", deletedAt: null },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     select: { id: true, entryId: true, alt: true, width: true, height: true },
   });
+}
+
+export function heldPhotosWhere(projectId: string, entryId: string | null) {
+  const held = { projectId, kind: "photo", deletedAt: null };
+  return entryId === null ? { ...held, entryId: null, draftForEntryId: null } : { ...held, OR: [{ entryId }, { draftForEntryId: entryId }] };
 }
 
 type ShipJournalSource = { id: string; hours: number; body: string; createdAt: Date; keptMinutes?: number | null; lapseUrl?: string | null; status?: string };
@@ -109,14 +116,15 @@ export async function storeJournalMedia(
       await lockProjectJournal(tx, input.projectId);
       const project = await tx.project.findFirst({ where: { id: input.projectId, ...NOT_ARCHIVED }, select: { status: true } });
       const live = await tx.journalMedia.count({ where: { projectId: input.projectId, deletedAt: null } });
-      const held = await tx.journalMedia.count({ where: { projectId: input.projectId, kind: "photo", deletedAt: null, entryId: input.entryId } });
+      const held = await tx.journalMedia.count({ where: heldPhotosWhere(input.projectId, input.entryId) });
       const allowed = checkMediaWrite({ status: project?.status ?? "", live, held, kind: input.kind, entryId: input.entryId });
       if (!allowed.ok) throw new MediaConflict(allowed.status, allowed.message);
 
       const created = await tx.journalMedia.create({
         data: {
           projectId: input.projectId,
-          entryId: input.entryId,
+          // input.entryId is the entry the photo is for. It goes on that entry when the entry is saved, not before.
+          draftForEntryId: input.entryId,
           kind: input.kind,
           path: stored,
           width: image.width,

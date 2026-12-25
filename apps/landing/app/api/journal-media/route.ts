@@ -1,6 +1,6 @@
 import { NOT_ARCHIVED } from "@/lib/platform/project-shelf";
 import { NextResponse } from "next/server";
-import { mediaWriteDeps, MediaConflict, storeJournalMedia } from "@/lib/platform/media-data";
+import { heldPhotosWhere, mediaWriteDeps, MediaConflict, storeJournalMedia } from "@/lib/platform/media-data";
 import { db } from "@/lib/platform/db";
 import { admissionRefusal } from "@/lib/platform/eligibility-gate";
 import { journalOpen } from "@/lib/platform/journal";
@@ -15,7 +15,7 @@ import { isMediaKind, MAX_UPLOAD_BYTES, uploadsEnabled } from "@/lib/platform/up
 
 // POST /api/journal-media  (multipart: file, projectId, kind = photo | cover, entryId optional)
 // Owner only. Images only (checked by their first bytes), 10 MB, re-encoded without metadata. Off unless LOADOUT_UPLOADS=true.
-// A photo is stored unattached; saving the entry attaches it. A cover replaces the old one.
+// A photo is stored unattached, noting the entry it is for; saving the entry attaches it. A cover replaces the old one.
 // The body is capped while it is read (the declared length is only a quick refusal), uploads are rate limited per viewer, and a
 // project holds a bounded number of live files. A cover follows the journal's lock: no upload while the project is locked.
 // The early checks below are a courtesy to the caller; the authoritative checks are repeated in media-data's project-locked
@@ -68,8 +68,8 @@ export async function POST(request: Request) {
       if (!entry) return fail("That entry was not found.", 404);
       entryId = entry.id;
     }
-    // Six photos per entry. Photos not on an entry yet are staged per project, under a separate cap.
-    const held = await db().journalMedia.count({ where: { projectId: project.id, kind: "photo", deletedAt: null, entryId } });
+    // Six photos per entry. Photos waiting for a new entry are staged per project, under a separate cap.
+    const held = await db().journalMedia.count({ where: heldPhotosWhere(project.id, entryId) });
     if (entryId !== null && held >= MAX_PHOTOS_PER_ENTRY) return fail(`One entry holds up to ${MAX_PHOTOS_PER_ENTRY} photos.`, 409);
     if (entryId === null && held >= MAX_STAGED_PHOTOS_PER_PROJECT) return fail("Save your entry or remove a photo before adding more.", 409);
   }

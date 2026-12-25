@@ -100,6 +100,16 @@ require_release_config() {
     echo "LOADOUT_TRUST_PROXY must be \"true\" in the host environment"
     return 1
   fi
+  # Erasing a banned account keys the one record it keeps with this (lib/platform/erased-ban.ts). It must be 32 characters or more
+  # (spaces at the ends do not count) and must never change: a record made under another key matches nobody.
+  local ban_key="${LOADOUT_BAN_HASH_KEY:-}"
+  ban_key="${ban_key#"${ban_key%%[![:space:]]*}"}"
+  ban_key="${ban_key%"${ban_key##*[![:space:]]}"}"
+  # Only the erasure job writes those records, so a host that does not run it can deploy without the key.
+  if [ "${LOADOUT_ERASURE_JOB_ENABLED:-}" = "1" ] && [ "${#ban_key}" -lt 32 ]; then
+    echo "LOADOUT_BAN_HASH_KEY must be 32 characters or more in the host environment before account erasure is switched on, and must never change once set"
+    return 1
+  fi
 }
 require_release_config
 

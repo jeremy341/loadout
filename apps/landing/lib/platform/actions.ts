@@ -14,7 +14,7 @@ import { checkProjectRecordInput } from "./project-record";
 import { mapProjectNamesInTransaction } from "./hackatime/data";
 import { checkLimit } from "./rate-limit-db";
 import { requireAccess, requireSandboxViewer } from "./session";
-import { isLocked, lockedReason, OPEN_STATUSES } from "./ship";
+import { HELD_MESSAGE, isLocked, lockedReason, OPEN_STATUSES } from "./ship";
 
 export type FormState =
   | { status: "idle" }
@@ -135,8 +135,9 @@ export async function deleteProject(_prev: FormState, formData: FormData): Promi
   const notAdmitted = await admissionRefusal(viewer);
   if (notAdmitted) return { status: "error", message: notAdmitted };
   const id = String(formData.get("id") ?? "");
-  const project = await db().project.findFirst({ where: { id, ownerId: viewer.id, ...NOT_ARCHIVED }, select: { id: true, title: true, status: true, approvedMinutes: true } });
+  const project = await db().project.findFirst({ where: { id, ownerId: viewer.id, ...NOT_ARCHIVED }, select: { id: true, title: true, status: true, approvedMinutes: true, heldAt: true } });
   if (!project) return { status: "error", message: "That project was not found." };
+  if (project.heldAt) return { status: "error", message: HELD_MESSAGE };
   // An approved, paid project reopened for an update is a draft again, so the status lock alone would let it go.
   const approved = deleteRefusal(project);
   if (approved) return { status: "error", message: approved };
@@ -151,8 +152,8 @@ export async function deleteProject(_prev: FormState, formData: FormData): Promi
   const result = await db().$transaction(async (tx) => {
     await lockProjectJournal(tx, project.id);
     const files = await tx.journalMedia.findMany({ where: { projectId: project.id }, select: { path: true } });
-    // The status is part of the delete, so a project that was submitted a moment ago is not removed.
-    const removed = await tx.project.deleteMany({ where: { id: project.id, ownerId: viewer.id, status: { in: [...OPEN_STATUSES] }, approvedMinutes: 0 } });
+    // The status and the hold are part of the delete, so a project submitted or held a moment ago is not removed.
+    const removed = await tx.project.deleteMany({ where: { id: project.id, ownerId: viewer.id, status: { in: [...OPEN_STATUSES] }, approvedMinutes: 0, heldAt: null } });
     return { removed: removed.count > 0, files };
   });
   if (!result.removed) return { status: "error", message: "This project can't be deleted right now." };

@@ -2,14 +2,14 @@
 
 // Server actions for the builder side of shipping. Same shape as journal-actions.ts: (previous state, FormData) -> FormState.
 // A signed in, active builder is required and the owner check is part of every query. Nothing here approves anything: that is
-// the review desk's job. A reviewer's fields and pending Ore are touched only to clear the note on an unsubmit and to end the old
-// review when a rejected project is shipped again.
+// the review desk's job. A reviewer's fields and pending Ore are touched only to end the old review when a rejected project is
+// shipped again.
 // Each status change is one updateMany that also names the status it expects, so a reviewer picking the ship up at the same
 // moment makes the change fail with "project state changed" instead of overwriting it. A submit reads the journal and writes the
 // status under the project's journal lock (journal-lock.ts), so a journal write cannot land between the check and the submit.
 // Form fields:
 //   submitShip     projectId, attested ("on" when ticked), changeNote (a resubmit or an update ship)
-//   unsubmitShip   projectId
+//   unsubmitShip   projectId, confirmFinal ("yes", needed when the ship could not be submitted again)
 //   requestUpdate  projectId
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
@@ -26,8 +26,8 @@ import { checkShip, needsChangeNote, shipsAgain, type ShipBlocker } from "./ship
 import { checkProjectRecordInput } from "./project-record";
 import { notifyResubmitted } from "./review-notify";
 import { alertShipSubmitted } from "./team-alerts";
-import { builderMove, canonicalStatus } from "./ship";
-import { SUBMISSIONS_CLOSED_MESSAGE, submissionDeadline, submissionsClosedFor } from "./submission-deadline";
+import { builderMove, canonicalStatus, HELD_MESSAGE } from "./ship";
+import { SUBMISSIONS_CLOSED_MESSAGE, submissionDeadline, submissionsClosedFor, TAKE_BACK_FINAL_MESSAGE, takeBackIsFinal } from "./submission-deadline";
 import { requireWritableViewer } from "./session";
 import { clearJournalDecisions } from "./journal-decisions";
 import type { Prisma } from "../generated/prisma/client";
@@ -65,10 +65,11 @@ const SHIP_FIELDS = {
 } as const;
 const JOURNAL_FIELDS = { id: true, hours: true, body: true, createdAt: true, keptMinutes: true, lapseUrl: true, status: true } as const;
 
+// A hold is not part of the review that starts over: only staff lift it (actions.ts refuses to delete a held project).
 const SHIPPED_AGAIN = {
-  rejectedAt: null, rejectReason: null, rejectBy: null, isUpdate: false, reviewNote: null, secondPassChecks: [],
+  rejectedAt: null, rejectReason: null, rejectBy: null, isUpdate: false, secondPassChecks: [],
   firstPassBy: null, firstPassAt: null, firstPassNote: null, firstPassMinutes: null, triage: null, triageBy: null, triageNote: null, triageAt: null,
-  proposedBanBy: null, proposedBanReason: null, heldAt: null, heldBy: null, holdReason: null, claimedBy: null, claimedAt: null, claimHeartbeatAt: null,
+  proposedBanBy: null, proposedBanReason: null, claimedBy: null, claimedAt: null, claimHeartbeatAt: null,
 };
 
 // Photos saved on each entry, counted in the same transaction as the journal they belong to.
@@ -159,12 +160,15 @@ export async function submitShip(_prev: FormState, formData: FormData): Promise<
       data: {
         // Shipping again ends a rejection, and whatever review the rejection interrupted starts over.
         ...(again ? SHIPPED_AGAIN : {}),
+        // A resubmission keeps the note that asked for the changes, so taking it back lists them again.
+        ...(again && move !== "resubmit" ? { reviewNote: null } : {}),
         revertedAt: null,
         status: "submitted",
         submittedAt: now,
         statusChangedAt: now,
         ...record.input,
-        ...(move === "resubmit" ? { resubmitCount: { increment: 1 }, reshippedAt: now } : {}),
+        // reshippedAt marks a resubmission for as long as it is out: the reviewer's reservation, and what "take it back" restores.
+        ...(move === "resubmit" ? { resubmitCount: { increment: 1 }, reshippedAt: now } : { reshippedAt: null }),
         ...(current.firstShippedAt ? {} : { firstShippedAt: now }),
         changeNote: noted ? changeNote.replace(/\s+/g, " ").trim() : null,
       },
@@ -194,23 +198,48 @@ export async function submitShip(_prev: FormState, formData: FormData): Promise<
   return { status: "saved", message: "Submitted. A reviewer will pick it up." };
 }
 
-// Take a ship back. Only while it is plain submitted: once a reviewer has it, it is theirs until they decide.
+// When the changes a resubmission answers were asked for: the last "needs changes" verdict in the audit log.
+async function changesAskedAt(projectId: string): Promise<Date | null> {
+  const verdict = await db().auditEvent.findFirst({
+    where: { targetType: "project", targetId: projectId, action: "review.verdict", after: { path: ["verdict"], equals: "needs_changes" } },
+    orderBy: { createdAt: "desc" },
+    select: { createdAt: true },
+  });
+  return verdict?.createdAt ?? null;
+}
+
+// Take a ship back. Only while it is plain submitted: once a reviewer has it, it is theirs until they decide. A first submission
+// goes back to a draft. A resubmission goes back to "needs changes", so the reviewer's note stays and the resubmit window still
+// counts from when the changes were asked (submission-deadline.ts).
 export async function unsubmitShip(_prev: FormState, formData: FormData): Promise<FormState> {
   const viewer = await requireWritableViewer();
   const notAdmitted = await admissionRefusal(viewer);
   if (notAdmitted) return error(notAdmitted);
   const projectId = text(formData.get("projectId"));
-  const project = await db().project.findFirst({ where: { id: projectId, ownerId: viewer.id, ...NOT_ARCHIVED }, select: { id: true, status: true } });
+  const project = await db().project.findFirst({ where: { id: projectId, ownerId: viewer.id, ...NOT_ARCHIVED }, select: { id: true, status: true, heldAt: true, reshippedAt: true, deadlineExtendedUntil: true } });
   if (!project) return error(NOT_FOUND);
+  if (project.heldAt) return error(HELD_MESSAGE);
   if (builderMove(project.status, "draft") !== "unsubmit") return error("A reviewer already has this project, so it can't be taken back.");
+  // Asked here too, so a page loaded before the deadline can't take a ship back for good unannounced.
+  if (takeBackIsFinal(project, new Date(), submissionDeadline()) && formData.get("confirmFinal") !== "yes") return error(TAKE_BACK_FINAL_MESSAGE, "confirmFinal");
 
+  const askedAt = project.reshippedAt ? ((await changesAskedAt(project.id)) ?? project.reshippedAt) : null;
+  // heldAt is part of the write, so a hold placed since the read still stops it.
   const result = await db().project.updateMany({
-    where: { id: project.id, ownerId: viewer.id, status: "submitted", ...NOT_ARCHIVED },
-    data: { status: "draft", submittedAt: null, statusChangedAt: new Date(), reviewNote: null },
+    where: { id: project.id, ownerId: viewer.id, status: "submitted", heldAt: null, reshippedAt: project.reshippedAt, ...NOT_ARCHIVED },
+    data: {
+      submittedAt: null,
+      ...(askedAt
+        ? { status: "needs-changes", statusChangedAt: askedAt, reshippedAt: null, resubmitCount: { decrement: 1 } }
+        : { status: "draft", statusChangedAt: new Date() }),
+    },
   });
-  if (result.count === 0) return error("A reviewer already has this project, so it can't be taken back.");
+  if (result.count === 0) {
+    const held = await db().project.count({ where: { id: project.id, heldAt: { not: null } } });
+    return error(held ? HELD_MESSAGE : "A reviewer already has this project, so it can't be taken back.");
+  }
   refresh(project.id);
-  return { status: "saved", message: "Taken back. The project is a draft again." };
+  return { status: "saved", message: askedAt ? "Taken back. The changes the reviewer asked for are listed again." : "Taken back. The project is a draft again." };
 }
 
 // An approved project opens again as a draft for an update ship. The earlier approval stays banked (see `updateShipCredit` in review-rules.ts).

@@ -15,6 +15,7 @@ const { db } = await import("./db");
 const orders = await import("./orders-data");
 const admin = await import("./shop-admin-data");
 const { addFulfiller, commitOrder } = await import("./fulfilment-data");
+const { deskShopOrder } = await import("./fulfilment-desk-data");
 const custom = await import("./custom-fulfilment-data");
 const { buyerCatalogue } = await import("./shop-catalogue");
 const { grantCsv, grantRecords } = await import("./grant-records");
@@ -139,6 +140,8 @@ describe.skipIf(!HAS_DB)("shop and fulfilment additions against the database", (
     expect(row.deliveryCode).toStartWith("enc:v1:");
     const number = (await db().shopOrder.findUniqueOrThrow({ where: { id }, select: { number: true } })).number;
     expect((await orders.orderForPerson(buyer, number.toLowerCase()))?.delivery?.value).toBe(SECRET);
+    // The cost entered at send shows as paid on the desk's order page.
+    expect((await deskShopOrder(number, { personId: owner, isOwner: true }))?.paidCents).toBe(1);
     expect(await orders.orderForPerson(fulfiller, number.toLowerCase())).toBeNull();
 
     const audit = await db().auditEvent.findMany({ where: { targetId: id } });
@@ -146,6 +149,25 @@ describe.skipIf(!HAS_DB)("shop and fulfilment additions against the database", (
     const records = await grantRecords("all");
     for (const text of [JSON.stringify(audit), JSON.stringify(notices), grantCsv(records, "all"), grantCsv(records, "waiting")]) expect(text).not.toContain(SECRET);
     expect(await ledger(fulfiller)).toBe(1);
+  });
+
+  test("each replaced link or code tells the buyer once", async () => {
+    const owner = await person("owner");
+    const buyer = await person("buyer", { balance: 1000 });
+    const fulfiller = await person("fulfiller");
+    const slackId = `U${Date.now().toString(36).toUpperCase().padStart(10, "0").slice(-10)}`;
+    await db().person.update({ where: { id: buyer }, data: { slackId } });
+    const id = await bought(buyer, await item(owner, "Replaced grant", { delivery: "digital" }));
+    expect((await commitOrder(id, fulfiller, false)).ok).toBe(true);
+    expect((await orders.sendDelivery(id, fulfiller, { value: `${SECRET}-1`, costCents: 1 }, false)).ok).toBe(true);
+    const told = async () => (await db().botOutbox.findMany({ where: { slackId } })).filter((row) => row.text.includes("delivery details updated")).length;
+
+    expect((await orders.replaceDelivery(id, owner, { value: `${SECRET}-2`, reason: "The first code was already used." })).ok).toBe(true);
+    expect(await told()).toBe(1);
+    expect((await orders.replaceDelivery(id, owner, { value: `${SECRET}-3`, reason: "The second code did not work either." })).ok).toBe(true);
+    expect(await told()).toBe(2);
+    expect(JSON.stringify(await db().botOutbox.findMany({ where: { slackId } }))).not.toContain(SECRET);
+    await db().botOutbox.deleteMany({ where: { slackId } });
   });
 
   test("grants sent outside LOADOUT are marked in one go, skipping what cannot be", async () => {
@@ -164,7 +186,7 @@ describe.skipIf(!HAS_DB)("shop and fulfilment additions against the database", (
     expect((await stored(posted)).status).toBe("placed");
   });
 
-  test("undoing a shipment takes the payout back and sends the order round again", async () => {
+  test("undoing a shipment keeps the payout and sending it again pays again", async () => {
     const owner = await person("owner");
     const buyer = await person("buyer", { balance: 1000 });
     const fulfiller = await person("fulfiller");
@@ -177,14 +199,21 @@ describe.skipIf(!HAS_DB)("shop and fulfilment additions against the database", (
     expect((await orders.shipOrder(id, fulfiller, { trackingNumber: "EX9" }, false)).ok).toBe(true);
     expect(await ledger(fulfiller)).toBe(2);
 
+    // They have already spent the pay: undoing must not put them below zero.
+    await db().ledgerEntry.create({ data: { personId: fulfiller, amountOre: -2, status: "confirmed", kind: "shop_purchase", reason: "Spent the pay", confirmedAt: new Date() } });
     expect((await orders.unfulfilOrder(id, owner, "The parcel never left the shop.")).ok).toBe(true);
     expect(await ledger(fulfiller)).toBe(0);
     expect((await stored(id)).status).toBe("placed");
     const profile = await fulfillerProfile(fulfiller);
-    expect(profile?.paidOre).toBe(0);
-    expect(profile?.payouts).toHaveLength(2);
+    expect(profile?.paidOre).toBe(2);
+    expect(profile?.payouts).toHaveLength(1);
     expect(profile?.claims.map((claim) => claim.key)).toContain(id);
     expect((await orders.unfulfilOrder(id, owner, "The parcel never left the shop.")).ok).toBe(false);
+
+    expect((await orders.packOrder(id, fulfiller, { costCents: 1 }, false)).ok).toBe(true);
+    expect((await orders.shipOrder(id, fulfiller, { trackingNumber: "EX10" }, false)).ok).toBe(true);
+    expect(await ledger(fulfiller)).toBe(2);
+    expect((await fulfillerProfile(fulfiller))?.paidOre).toBe(4);
   });
 
   test("an accepted Custom Order is claimed, bought, shipped and delivered, paying once", async () => {

@@ -10,6 +10,7 @@ import { handleLabel, summariseHandles } from "@/lib/platform/profile-view";
 import { projectHours } from "@/lib/platform/progress";
 import { visitorNotice } from "@/lib/platform/project-page";
 import { trackSlugOf } from "@/lib/platform/search-view";
+import { noOtherGuests } from "@/lib/platform/sponsor-login";
 import { ProjectComments } from "@/app/(platform)/dashboard/(shell)/projects/[id]/ProjectComments";
 import { Callout } from "@/components/ui/Callout";
 import { Panel } from "@/components/ui/Panel";
@@ -29,10 +30,10 @@ const JOURNAL_SHOWN = 50;
 // public, drafts included (owner, 16 Nov 2026); a project that is not approved carries a plain notice instead of a status tag.
 // Visitors see approved and pending hours and never Ore. The owner's Visitor view tab renders this same component (embedded: no back
 // link, and the title is a second level heading under the owner page's own title). Returns null for an unknown, banned or
-// banned-owner project so the caller can answer 404.
+// banned-owner project, or another sponsor guest's, so the caller can answer 404.
 export async function PublicProject({ id, viewerId, embedded = false }: Readonly<{ id: string; viewerId: string; embedded?: boolean }>) {
   const project = await db().project.findFirst({
-    where: { id, status: { not: "banned" }, ...LIVE_PROJECT, owner: { bannedAt: null } },
+    where: { id, status: { not: "banned" }, ...LIVE_PROJECT, owner: { bannedAt: null, ...noOtherGuests(viewerId) } },
     select: {
       id: true, title: true, description: true, track: true, status: true, repoUrl: true, demoUrl: true, createdAt: true, approvedMinutes: true,
       owner: { select: { id: true, handle: true } },

@@ -2,7 +2,7 @@
 // minutes, split between the authors deterministically; Ore a clawback could not take back is never paid twice, per person.
 import { describe, expect, it } from "bun:test";
 import { creditFor, oreOwed } from "./review-rules";
-import { allocateOre, capAuthorMinutes, correctionPay, creditEntries, teamApprovalPay, type CreditEntry } from "./team-credit";
+import { allocateOre, capAuthorMinutes, correctionPay, creditEntries, teamApprovalPay, totalCut, type CreditEntry } from "./team-credit";
 
 const sum = (values: Iterable<number>): number => [...values].reduce((total, value) => total + value, 0);
 const paid = (result: { pays: { personId: string; ore: number }[] }) => Object.fromEntries(result.pays.map((pay) => [pay.personId, pay.ore]));
@@ -199,4 +199,12 @@ describe("capAuthorMinutes", () => {
     expect(capAuthorMinutes(entries, "ada", 180).size).toBe(0);
     expect([...capAuthorMinutes(entries, "sam", 0)]).toEqual([[3, 0]]);
   });
+});
+
+it("a lowered total comes off this cycle's entries first, in proportion, and only then off earlier ones", () => {
+  const entries = [{ id: "old", minutes: 300, fresh: false }, { id: "a", minutes: 600, fresh: true }, { id: "b", minutes: 200, fresh: true }];
+  const cut = (totalMinutes: number) => Object.fromEntries(totalCut({ priorApprovedMinutes: 300, totalMinutes, entries }));
+  expect(cut(1100)).toEqual({});
+  expect(cut(700)).toEqual({ a: 300, b: 100 });
+  expect(cut(200)).toEqual({ a: 600, b: 200, old: 100 });
 });

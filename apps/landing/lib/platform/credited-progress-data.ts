@@ -6,8 +6,8 @@
 //
 // The rule:
 // - Approved time goes to whoever did the work (team-credit decision 5, 10 Dec 2026). A journal author is credited the minutes their
-//   approved entries kept; the builder gets the project's approved minutes less their teammates' share. A solo project gives its
-//   builder its approved minutes.
+//   approved entries kept, less their part of any lowered verdict total (totalCutMinutes); the builder gets the project's
+//   approved minutes less their teammates' share. A solo project gives its builder its approved minutes.
 // - Approved minutes are cumulative and stay on the project through an update: a project counts while its update is a draft, in the
 //   queue or in review, not only while its status is "approved". A first ship has no approved minutes until its final approval.
 // - A banned project counts nowhere: not for its builder and not for a teammate. The Ore it already paid stays on the ledger (a ban
@@ -22,10 +22,10 @@ export async function creditedProjects(client: Reader, personId: string): Promis
     SELECT p."track", p."ownerId" = ${personId} AS "owned",
       CASE WHEN p."ownerId" = ${personId}
         THEN GREATEST(p."approvedMinutes" - COALESCE((
-          SELECT SUM(COALESCE(j."keptMinutes", FLOOR(j."hours" * 60 + 0.5))) FROM "JournalEntry" j
+          SELECT SUM(GREATEST(COALESCE(j."keptMinutes", FLOOR(j."hours" * 60 + 0.5)) - j."totalCutMinutes", 0)) FROM "JournalEntry" j
           WHERE j."projectId" = p."id" AND j."status" = 'approved' AND j."authorId" <> ${personId}), 0), 0)
         ELSE COALESCE((
-          SELECT SUM(COALESCE(j."keptMinutes", FLOOR(j."hours" * 60 + 0.5))) FROM "JournalEntry" j
+          SELECT SUM(GREATEST(COALESCE(j."keptMinutes", FLOOR(j."hours" * 60 + 0.5)) - j."totalCutMinutes", 0)) FROM "JournalEntry" j
           WHERE j."projectId" = p."id" AND j."status" = 'approved' AND j."authorId" = ${personId}), 0)
       END::int AS "approvedMinutes"
     FROM "Project" p
@@ -43,7 +43,7 @@ export type CreditedTrackMinutes = { personId: string; track: string | null; min
 export async function creditedTrackMinutesForAll(client: Reader): Promise<CreditedTrackMinutes[]> {
   const rows = await client.$queryRaw<{ personId: string; track: string | null; minutes: number | bigint }[]>`
     WITH kept AS (
-      SELECT j."projectId", j."authorId", SUM(COALESCE(j."keptMinutes", FLOOR(j."hours" * 60 + 0.5))) AS "m"
+      SELECT j."projectId", j."authorId", SUM(GREATEST(COALESCE(j."keptMinutes", FLOOR(j."hours" * 60 + 0.5)) - j."totalCutMinutes", 0)) AS "m"
       FROM "JournalEntry" j WHERE j."status" = 'approved' GROUP BY j."projectId", j."authorId"
     ), live AS (
       SELECT p."id", p."track", p."ownerId", p."approvedMinutes" FROM "Project" p WHERE p."bannedAt" IS NULL AND p."status" <> 'banned'

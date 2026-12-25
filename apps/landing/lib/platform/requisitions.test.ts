@@ -102,6 +102,16 @@ describe("requisitionOffer", () => {
     expect(capped.priceWith).toBe(1551);
   });
 
+  test("at_cap: a ticket that would take nothing off is not offered", () => {
+    const entry = item("mac-mini");
+    const approved = hours({ Systems: 999 });
+    const price = priceFor(entry, approved, 20);
+    const result = requisitionOffer(entry, price, requisitionsAvailable(requisitionsEarned(approved)));
+    expect(price.percent).toBe(DISCOUNT_CAP_PERCENT);
+    expect(result).toMatchObject({ eligible: false, reason: "at_cap", percentWith: DISCOUNT_CAP_PERCENT, priceWith: price.final });
+    expect(requisitionReasonText(result.reason)).toContain("40%");
+  });
+
   test("not eligible keeps the level-discount price", () => {
     const entry = item("framework-12");
     const price = priceFor(entry, hours({ Tools: 10 }));
@@ -159,7 +169,8 @@ describe("a Field Requisition during a shop-wide sale", () => {
     const result = requisitionOffer(entry, price, requisitionsAvailable(requisitionsEarned(approved)));
     expect(result.eligible).toBe(true);
     expect(result.percentWith).toBe(Math.min(DISCOUNT_CAP_PERCENT, price.percent + REQUISITION_PERCENT));
-    const big = requisitionOffer(entry, priceFor(entry, hours({ Systems: 999 }), 20), requisitionsAvailable(requisitionsEarned(hours({ Systems: 999 }))));
-    expect(big.percentWith).toBe(DISCOUNT_CAP_PERCENT);
+    // LV.20 and a 15% sale leave room under the cap, so the ticket still saves the last 5%.
+    const big = requisitionOffer(entry, priceFor(entry, hours({ Systems: 999 }), 15), requisitionsAvailable(requisitionsEarned(hours({ Systems: 999 }))));
+    expect(big).toMatchObject({ eligible: true, percentWith: DISCOUNT_CAP_PERCENT });
   });
 });

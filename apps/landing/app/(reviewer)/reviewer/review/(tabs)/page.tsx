@@ -11,6 +11,7 @@ import { countPendingByKind, listShippedProjects, listReviewAudits, openableProj
 import { isReviewVerdict } from "@/reviewer-dash/lib/reviewStats";
 import { slackHandles, warmSlackHandles } from "@/reviewer-dash/lib/slack";
 import { ReviewTable } from "@/reviewer-dash/app/_components/ReviewTable";
+import { erasureDays } from "@/reviewer-dash/app/_components/ErasureNotice";
 import {
   assigneeOf,
   assignmentDeadlineMs,
@@ -144,6 +145,7 @@ export default async function ReviewListPage({
             rows={slice}
             handles={handles}
             locks={locks}
+            erasure={await erasureDays(slice, access.session.personId)}
             flaggedIds={slice.map((row) => Number(row.id)).filter((id) => flaggedIds.has(id))}
             emptyLabel={search || flagged || typeFilter !== "all"
               ? "No ships match these filters."

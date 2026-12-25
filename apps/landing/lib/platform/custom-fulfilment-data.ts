@@ -14,6 +14,7 @@ import { customOrderNotice } from "./order-notices";
 import { db } from "./db";
 import { budgetCents, formatUsd } from "./fulfilment-desk";
 import { fulfilmentPaid } from "./notices";
+import { customOrderShortId } from "./custom-orders";
 import { appendLedger, lockPerson, type Result } from "./orders-data";
 import {
   canFulfilOwnOrder,
@@ -28,7 +29,7 @@ import {
 
 const no = (code: string, message: string): Result => ({ ok: false, code, message });
 
-export const customOrderShortId = (id: string): string => id.slice(-6).toUpperCase();
+export { customOrderShortId };
 
 async function lockedCustomOrder(tx: Prisma.TransactionClient, id: string) {
   await tx.$queryRaw`SELECT "id" FROM "CustomOrder" WHERE "id" = ${id} FOR UPDATE`;

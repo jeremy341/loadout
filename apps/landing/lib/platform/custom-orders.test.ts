@@ -152,6 +152,11 @@ describe("Custom Order quote pricing", () => {
     expect(calculateCustomQuote({ baseOre: 399, tracks: ["Tools"], approvedHours: emptyHours, requisitionEligible: true })).toMatchObject({ ok: true, requisitionEligible: false, priceWithRequisitionOre: 399 });
     expect(calculateCustomQuote({ baseOre: 500, tracks: [], approvedHours: emptyHours, requisitionEligible: true })).toMatchObject({ ok: true, requisitionEligible: false, priceWithRequisitionOre: 500 });
   });
+
+  test("a quote already at the 40% cap does not take a Requisition", () => {
+    const result = calculateCustomQuote({ baseOre: 1000, tracks: ["Tools"], approvedHours: { ...emptyHours, Tools: 999 }, requisitionEligible: true, salePercent: 20 });
+    expect(result).toMatchObject({ ok: true, priceWithoutRequisitionOre: 600, requisitionEligible: false, priceWithRequisitionOre: 600 });
+  });
 });
 
 type FakeState = {

@@ -6,12 +6,15 @@ import { recordAudit } from "./audit";
 import { deleteBotDataForSlackIdInTransaction } from "./bot/erasure-data";
 import { ORDER_ALERT_KIND } from "./bot/order-alerts";
 import { db } from "./db";
+import { clipText, TITLE_MAX } from "./notifications";
+import { erasedBanHash, hasStandingBan } from "./erased-ban";
 import { revokeStoredHackatimeGrant, type StoredHackatimeTokens } from "./hackatime/oauth-data";
 import { lockProjectJournal } from "./journal-lock";
 import { removeImage, removeNoteImages } from "./media-store";
 import { erasureGraceDays, isErasureEligible } from "./privacy";
 import { HOUR_CREDIT_KINDS, releasePendingFor } from "./project-credit-data";
 import { creditEntries } from "./team-credit";
+import { scrubKeptBanReasons } from "./scrub-identity";
 
 type Tx = Prisma.TransactionClient;
 type Client = Pick<PrismaClient, "$transaction">;
@@ -81,7 +84,7 @@ async function personMedia(tx: Tx, personId: string): Promise<PersonMedia> {
 async function releaseTeamCredit(tx: Tx, personId: string, now: Date): Promise<void> {
   const journals = await tx.journalEntry.findMany({
     where: { authorId: personId, project: { ownerId: { not: personId } } },
-    select: { projectId: true, hours: true, status: true, reviewAction: true, keptMinutes: true },
+    select: { projectId: true, hours: true, status: true, reviewAction: true, keptMinutes: true, totalCutMinutes: true },
   });
   const pending = await tx.ledgerEntry.findMany({
     where: { personId, status: "pending", kind: { in: [...HOUR_CREDIT_KINDS] }, project: { ownerId: { not: personId } } },
@@ -94,9 +97,35 @@ async function releaseTeamCredit(tx: Tx, personId: string, now: Date): Promise<v
     await releasePendingFor(tx, project, [personId], "Pending Ore released: the author's account was erased", now);
     const approved = journals
       .filter((entry) => entry.projectId === projectId && entry.status === "approved")
-      .map((entry) => ({ authorId: personId, minutes: Math.round(entry.hours * 60), status: entry.status, reviewAction: entry.reviewAction, keptMinutes: entry.keptMinutes }));
-    const kept = creditEntries(approved).reduce((sum, entry) => sum + entry.keptMinutes, 0);
+      .map((entry) => ({ authorId: personId, minutes: Math.round(entry.hours * 60), status: entry.status, reviewAction: entry.reviewAction, keptMinutes: entry.keptMinutes, cut: entry.totalCutMinutes }));
+    // A lowered verdict total already left their part of it out of the ship's approved total.
+    const kept = approved.reduce((sum, entry) => sum + Math.max(0, (creditEntries([entry])[0]?.keptMinutes ?? 0) - entry.cut), 0);
     if (kept > 0) await tx.$executeRaw`UPDATE "Project" SET "approvedMinutes" = GREATEST(0, "approvedMinutes" - ${kept}) WHERE "id" = ${projectId}`;
+  }
+}
+
+// Notifications other people hold that start with this person's handle (follows, invites, applications, referrals) or link to
+// their profile. An older handle, from before a rename, is not on record and cannot be found.
+const HANDLE_TITLE_KINDS = ["follow", "idea-application", "collab-invite", "collab-accepted", "referral-qualified"];
+
+async function scrubHandleFromNotifications(tx: Tx, handle: string): Promise<void> {
+  const prefix = `${handle} `;
+  const profile = `/dashboard/builders/${handle}`;
+  const rows = await tx.notification.findMany({
+    where: { OR: [{ href: profile }, { kind: { in: HANDLE_TITLE_KINDS }, title: { startsWith: prefix } }] },
+    select: { id: true, kind: true, title: true, href: true },
+  });
+  for (const row of rows) {
+    // Checked here as well: the database reads "_" in a handle as a wildcard.
+    const named = HANDLE_TITLE_KINDS.includes(row.kind) && row.title.startsWith(prefix);
+    if (!named && row.href !== profile) continue;
+    await tx.notification.update({
+      where: { id: row.id },
+      data: {
+        title: named ? clipText(`A deleted builder ${row.title.slice(prefix.length)}`, TITLE_MAX) : row.title,
+        href: row.href === profile ? null : row.href,
+      },
+    });
   }
 }
 
@@ -265,6 +294,7 @@ async function redactRetainedRows(
   personId: string,
   now: Date,
   references: ErasureReferences,
+  banned: boolean,
 ): Promise<void> {
   // Keep the accepted quote and status history, but remove participant-entered request details and event notes.
   await tx.customOrder.updateMany({
@@ -301,7 +331,10 @@ async function redactRetainedRows(
     where: { OR: [{ personId }, { grantedById: personId }, { projectId: { in: [...references.projectIds] } }] },
     data: { reason: "Account erased", projectId: null },
   });
-  await tx.ban.updateMany({ where: { OR: [{ personId }, { bannedById: personId }, { liftedById: personId }] }, data: { reason: "Account erased" } });
+  // A ban that still holds keeps its reason, with the person's name already taken out (scrub-identity.ts): whoever handles an
+  // appeal has to see what was decided.
+  const ownBans = banned ? { personId, liftedAt: { not: null } } : { personId };
+  await tx.ban.updateMany({ where: { OR: [ownBans, { bannedById: personId }, { liftedById: personId }] }, data: { reason: "Account erased" } });
   await tx.banProposal.updateMany({
     where: { OR: [{ personId }, { proposedById: personId }, { decidedById: personId }, { projectId: { in: [...references.projectIds] } }] },
     data: { reason: "Account erased", projectId: null },
@@ -321,8 +354,8 @@ async function redactRetainedRows(
     data: {
       email: `erased-${randomUUID()}@invalid.invalid`,
       displayName: "Deleted account",
-      bannedAt: null,
-      banReason: null,
+      // A standing ban stays on the tombstone, where it can still be lifted (erased-ban.ts).
+      ...(banned ? {} : { bannedAt: null, banReason: null }),
       createdAt: now,
       handle: null,
       bio: null,
@@ -380,7 +413,7 @@ export async function completeErasureRequest(
     });
     if (!lockedRequest || !isErasureEligible(lockedRequest, input.now, graceDays)) return { done: false, hackatime, media: NO_MEDIA };
 
-    const person = await tx.person.findUnique({ where: { id: request.personId }, select: { id: true, slackId: true } });
+    const person = await tx.person.findUnique({ where: { id: request.personId }, select: { id: true, slackId: true, hcaId: true, bannedAt: true, handle: true } });
     let media = NO_MEDIA;
     if (person) {
       // A project or journal entry may have committed while the initial lock set was being assembled. The person row lock now
@@ -389,6 +422,16 @@ export async function completeErasureRequest(
       if (currentProjectIds.some((projectId) => !lockedProjectIds.includes(projectId))) {
         return { done: false, hackatime, media: NO_MEDIA };
       }
+      // A banned account is erased like any other, but its identity must not come back clean. Without the key that hash is made
+      // with, the request waits.
+      const banned = await hasStandingBan(tx, person.id, person.bannedAt, input.now);
+      const identityHash = banned && person.hcaId ? erasedBanHash(person.hcaId) : null;
+      if (banned && person.hcaId && !identityHash) {
+        console.warn("person.erasure_waiting_for_ban_key");
+        return { done: false, hackatime, media: NO_MEDIA };
+      }
+      // While the name, handle and addresses that may appear in the reason are still here to be found.
+      if (banned) await scrubKeptBanReasons(tx, person.id);
       media = await personMedia(tx, person.id);
       const references = await loadErasureReferences(tx, person.id, person.slackId);
       await tx.rateLimitHit.deleteMany({ where: { OR: rateLimitKeys(person.id, references.apiKeyIds, person.slackId) } });
@@ -416,9 +459,13 @@ export async function completeErasureRequest(
       });
       if (link) hackatime = { accessTokenEncrypted: link.accessTokenEncrypted, refreshTokenEncrypted: link.refreshTokenEncrypted };
       await scrubTickets(tx, person.id, person.slackId);
+      if (person.handle) await scrubHandleFromNotifications(tx, person.handle);
       await releaseTeamCredit(tx, person.id, input.now);
-      await redactRetainedRows(tx, person.id, input.now, references);
+      await redactRetainedRows(tx, person.id, input.now, references, banned);
       await deletePersonalRows(tx, person.id);
+      if (identityHash) {
+        await tx.erasedBan.upsert({ where: { identityHash }, create: { identityHash, personId: person.id }, update: { personId: person.id } });
+      }
     }
     await completeRequest(tx, request.personId, input.now);
     return { done: true, hackatime, media };

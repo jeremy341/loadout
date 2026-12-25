@@ -81,6 +81,8 @@ export const ERASURE_KEPT_MODELS: readonly string[] = Object.freeze([
   "CustomOrderQuote",
   "CustomOrderAcceptance",
   "CustomOrderEvent",
+  // A banned account's keyed identity hash, so the ban holds after erasure (erased-ban.ts).
+  "ErasedBan",
   "ErasureRequest",
   "Fulfiller",
   "FulfillmentCommitment",

@@ -27,7 +27,10 @@ import {
   removeModerator,
   addFulfilmentLead,
   removeFulfilmentLead,
+  removeAdminMarker,
 } from "@/reviewer-dash/app/actions";
+import { databaseConfigured } from "@/lib/platform/db";
+import { adminMarkerHolders } from "../superadmin/bootstrap";
 import { TeamLog } from "@/reviewer-dash/app/_components/TeamLog";
 import { TeamDataNote } from "@/reviewer-dash/app/_components/TeamDataNote";
 import { SelfReviewCard } from "@/reviewer-dash/app/_components/SelfReviewCard";
@@ -170,10 +173,42 @@ function DeskRoleCards({ admins, names }: { admins: { slack_id: string; permissi
   );
 }
 
+// The admin marker (lib/platform/impersonation.ts) is not a team permission. It is listed only while someone holds it.
+function AdminMarkerCard({ holders }: { holders: { id: string; displayName: string; handle: string | null }[] }) {
+  if (holders.length === 0) return null;
+  return (
+    <Card padding="flush">
+      <CardHeader title="Admin markers" icon="admin-badge" count={holders.length} />
+      <p className="hc-caption px-4 pb-4 text-sm">
+        A reviewer with this marker can act as a builder to see their dashboard. Removing someone as a reviewer removes it too.
+      </p>
+      <div className="stk">
+        <Table headers={["Person", <ActionsHeader key="a" />]}>
+          {holders.map((person) => (
+            <tr key={person.id}>
+              <td className="font-bold">
+                {person.displayName} {person.handle && <Muted className="text-xs font-normal"><Mono>{person.handle}</Mono></Muted>}
+              </td>
+              <td className="text-right" data-end>
+                <form action={removeAdminMarker}>
+                  <input type="hidden" name="personId" value={person.id} />
+                  <ActionButton variant="ghost" size="sm" pendingLabel="Removing..." confirm={`Remove the admin marker from ${person.displayName}?`}>
+                    Remove
+                  </ActionButton>
+                </form>
+              </td>
+            </tr>
+          ))}
+        </Table>
+      </div>
+    </Card>
+  );
+}
+
 export default async function AdminsPage({ searchParams }: { searchParams: Promise<{ error?: string; ok?: string }> }) {
   await requirePage("owner");
   const { error, ok } = await searchParams;
-  const [owners, admins, helpers, fulfillers, secondPassIds] = await Promise.all([ownerSlackIds(), listAdmins(), listHelpers(), listFulfillers(), secondPassSlackIds()]);
+  const [owners, admins, helpers, fulfillers, secondPassIds, markers] = await Promise.all([ownerSlackIds(), listAdmins(), listHelpers(), listFulfillers(), secondPassSlackIds(), databaseConfigured() ? adminMarkerHolders() : []]);
   const reviewers = admins.filter(
     (a) => a.permissions.includes(REVIEW) && !a.permissions.includes(NO_REVIEW),
   );
@@ -312,6 +347,8 @@ export default async function AdminsPage({ searchParams }: { searchParams: Promi
         />
 
         <DeskRoleCards admins={admins} names={names} />
+
+        <AdminMarkerCard holders={markers} />
 
         <SelfReviewCard />
       </div>

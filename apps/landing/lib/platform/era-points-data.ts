@@ -50,7 +50,7 @@ type ApprovalRow = {
   eraBaseMinutes?: number;
   eraBaseStartedAt?: Date | null;
   statusChangedAt: Date | null;
-  owner: { handle: string | null; bannedAt: Date | null };
+  owner: { handle: string | null; bannedAt: Date | null; blocksSent?: unknown[]; blocksGot?: unknown[] };
 };
 
 type CurrentApproval = {
@@ -58,6 +58,8 @@ type CurrentApproval = {
   ownerId: string;
   title: string;
   handle: string | null;
+  // Blocked either way between the viewer and the owner: kept in the totals, left out of the feed.
+  blocked: boolean;
   record: ApprovedHourRecord;
 };
 
@@ -69,6 +71,7 @@ function approvalFromRow(row: ApprovalRow, eraStart: Date): CurrentApproval | nu
     ownerId: row.ownerId,
     title: row.title,
     handle: row.owner.handle,
+    blocked: Boolean(row.owner.blocksSent?.length || row.owner.blocksGot?.length),
     record: {
       approvedAt: row.statusChangedAt,
       approvedHours: eraMinutesFor({ approvedMinutes: row.approvedMinutes, eraBaseStartedAt: row.eraBaseStartedAt ?? null, eraBaseMinutes: row.eraBaseMinutes ?? 0 }, eraStart) / 60,
@@ -98,7 +101,14 @@ export async function readCurrentEraPoints(
       eraBaseMinutes: true,
       eraBaseStartedAt: true,
       statusChangedAt: true,
-      owner: { select: { handle: true, bannedAt: true } },
+      owner: {
+        select: {
+          handle: true,
+          bannedAt: true,
+          blocksSent: { where: { blockedId: viewerId ?? "" }, select: { blockedId: true } },
+          blocksGot: { where: { blockerId: viewerId ?? "" }, select: { blockerId: true } },
+        },
+      },
     },
   });
   const approvals = (rows as ApprovalRow[]).flatMap((row) => {
@@ -110,7 +120,7 @@ export async function readCurrentEraPoints(
     ? calculateEraPoints(approvals.filter((approval) => approval.ownerId === viewerId).map((approval) => approval.record), window).totalPoints
     : 0;
   const latest = approvals
-    .filter((approval) => eraPointsForApproval(approval.record, window) > 0)
+    .filter((approval) => !approval.blocked && eraPointsForApproval(approval.record, window) > 0)
     .slice(0, 3)
     .map((approval) => ({
       id: approval.id,

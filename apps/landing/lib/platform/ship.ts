@@ -11,6 +11,7 @@
 //   nextStatuses(status, actor)      -> the statuses the actor may move the project to
 //   builderMove(status, to)          -> "submit" | "resubmit" | "unsubmit" | "update" | null, the builder move that makes this change
 //   canUnsubmit(status)              true only while plain submitted
+//   HELD_MESSAGE                     what a builder reads on a held project, which they can't take back or delete
 //   RESERVED_REVIEWER_MOVES          the moves the review batch will own
 
 import { canonicalStatus, PROJECT_STATUSES, statusesIn, type ProjectStatus } from "./project-status";
@@ -42,8 +43,8 @@ export const RESERVED_REVIEWER_MOVES: readonly { from: ShipStatus; to: ShipStatu
   { from: "second-pass", to: "banned" },
 ];
 
-// The builder may send a draft or a logging project, and a sent-back one, to submitted. A plain submitted project can go back to
-// draft (unsubmit) because nobody has picked it up. An approved project reopens as a draft for an update ship. Nothing else.
+// The builder may send a draft or a logging project, and a sent-back one, to submitted. A plain submitted project can be taken
+// back (unsubmit, listed here as the move to draft; a resubmission returns to needs-changes) because nobody has picked it up. An approved project reopens as a draft for an update ship. Nothing else.
 // The reviewer's moves are not granted here: nextStatuses(status, "reviewer") is empty until the review batch fills it in.
 export function nextStatuses(status: string, actor: ShipActor): ShipStatus[] {
   if (actor === "reviewer") return [];
@@ -73,6 +74,9 @@ export function builderMove(from: string, to: string): BuilderMove | null {
 export function canUnsubmit(status: string): boolean {
   return canonicalStatus(status) === "submitted";
 }
+
+// A hold (Project.heldAt) keeps the ship where it is (owner decision, 24 Dec 2026). The builder is not told who holds it or why.
+export const HELD_MESSAGE = "This project is on hold while something is checked, so you can't take it back or delete it.";
 
 // Plain words for a status, used by the stage text and the locked messages.
 export function lockedReason(status: string): string | null {

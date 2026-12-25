@@ -38,6 +38,18 @@ function gateMac(env: Env, issuedAt: string): string {
   return createHmac("sha256", configuredSecret(env)).update(`${GATE_LABEL}:${issuedAt}`).digest("base64url");
 }
 
+// A token that runs out lifetimeSeconds from now instead of after the full week. It is issued as if already that old, so the
+// age check on the server ends it on time, whatever the browser keeps.
+export function shortPlatformGateToken(lifetimeSeconds: number, env: Env = process.env, now: number = Math.floor(Date.now() / 1000)): string {
+  return platformGateToken(env, now - (GATE_MAX_AGE_SECONDS - lifetimeSeconds));
+}
+
+// Whether a cookie value unlocks the gate now and still will after lifetimeSeconds.
+export function platformUnlockLasts(token: string | null | undefined, lifetimeSeconds: number, env: Env = process.env): boolean {
+  const now = Math.floor(Date.now() / 1000);
+  return tokenMatches(token, env, now) && tokenMatches(token, env, now + lifetimeSeconds);
+}
+
 // The unlock must reach every host the session reaches (the dashboard and the reviewer desk), so it shares the same
 // SESSION_COOKIE_DOMAIN as the session cookie. Without it the gate cookie stays host-only and the other host sends the
 // reviewer back to the password page. Secure exactly when the session cookie is (sessionCookieOptions).

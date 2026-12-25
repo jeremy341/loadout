@@ -3,13 +3,17 @@
 // the parcel's tracking. It never carries an address or a delivery link or code.
 //
 // API:
-//   shopOrderNotice(orderId, order, event) -> { notice, key }   key makes one DM per order and state, or per new tracking
+//   shopOrderNotice(orderId, order, event) -> { notice, key }   key makes one DM per order and state, or per new tracking, and one more
+//                                                              of each after every undone shipment (order.undone) and for every
+//                                                              replaced link or code (order.replacement)
 //   customOrderNotice(step) -> { title, body }
 import { BODY_MAX, clipText } from "./notifications";
 
 export type OrderEvent = "ordered" | "shipped" | "delivered" | "cancelled" | "corrected";
 
-export type OrderFacts = { number: string; totalOre: number; trackingNumber: string | null; carrier: string | null };
+// undone counts the shipments staff have undone on this order (orders-data.ts unfulfilOrder). replacement names one replaced link or
+// code (the id of its audit row), so each replacement is told once.
+export type OrderFacts = { number: string; totalOre: number; trackingNumber: string | null; carrier: string | null; undone?: number; replacement?: string };
 
 type Wording = { title: string; body: string };
 
@@ -38,7 +42,10 @@ function dedupeKey(orderId: string, order: OrderFacts, event: OrderEvent): strin
 }
 
 export function shopOrderNotice(orderId: string, order: OrderFacts, event: OrderEvent): { notice: Wording & { href: string }; key: string } {
-  return { notice: { ...SHOP_ORDER[event](order), href: "/dashboard/orders" }, key: dedupeKey(orderId, order, event) };
+  // The order goes through its states again after an undo, so each round needs its own key. The first round keeps the plain one.
+  const round = order.undone ? `:undone-${order.undone}` : "";
+  const replaced = order.replacement ? `:replaced-${order.replacement}` : "";
+  return { notice: { ...SHOP_ORDER[event](order), href: "/dashboard/orders" }, key: `${dedupeKey(orderId, order, event)}${replaced}${round}` };
 }
 
 export type CustomOrderStep =

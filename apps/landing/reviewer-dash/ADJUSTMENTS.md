@@ -552,6 +552,9 @@ Owner decision, 22 Dec 2026: alongside each builder's own discount, the shop som
 - The builder shop shows a banner while a sale runs, with its end.
 - Budget prices each balance at the builder's biggest discount today with the sale on top (`bestDiscountPercent(approved, available, salePercent)`), still capped at 40%, and the balances line names the sale. `BudgetData.salePercent` is the sale running when the page loaded.
 
+## Erasure notice on held and disputed ships (25 Dec 2026)
+
+Erasure is not delayed for a hold or a ban proposal, so the desk says when it is about to happen. `ErasureNotice.tsx` (LOADOUT) holds the callout and the row data; `ReviewTable` takes an `erasure` map and shows one badge in the Status cell; the Needs review, Spot check, Proposed bans and ship review pages pass it in. Brief: `.ulpi/design/reviewer-erasure-notice.md`.
 ## Desk fixes (25 Dec 2026)
 
 Owner decision: journal edits, the public journal link and the project actions behave as Pixl's do. No NPS page.

@@ -21,6 +21,11 @@ describe("shopOrderNotice", () => {
     expect(shopOrderNotice("o1", order, "cancelled").notice.body).toBe("40 Ore went back to your balance.");
   });
 
+  test("an undone shipment starts a new round of keys", () => {
+    expect(shopOrderNotice("o1", { ...order, undone: 0 }, "shipped").key).toBe("order:o1:shipped");
+    expect(shopOrderNotice("o1", { ...order, undone: 1 }, "shipped").key).toBe("order:o1:shipped:undone-1");
+  });
+
   test("the key is one per state, and a correction is keyed by its tracking", () => {
     expect(shopOrderNotice("o1", order, "shipped").key).toBe("order:o1:shipped");
     expect(shopOrderNotice("o1", order, "corrected").key).toBe("order:o1:corrected:Tracking: PostNord AB123");

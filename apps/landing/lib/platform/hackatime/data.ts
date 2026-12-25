@@ -58,6 +58,19 @@ export async function unlinkHackatime(personId: string, actorId: string = person
   return { ok: true };
 }
 
+// The overlap rule of normaliseDays (rules.ts) for hours already stored: on each day, the Hackatime projects mapped to one LOADOUT
+// project keep only the largest value. Without it the dropped hours would count until the next sync rebuilds the window.
+async function dropOverlappingDays(tx: Prisma.TransactionClient, personId: string, projectId: string): Promise<void> {
+  const mapped = await tx.hackatimeProject.findMany({ where: { personId, projectId }, select: { name: true } });
+  const stored = await tx.hoursDay.findMany({
+    where: { personId, hackatimeName: { in: mapped.map((row) => row.name) } },
+    orderBy: [{ day: "asc" }, { seconds: "desc" }, { hackatimeName: "asc" }],
+    select: { id: true, day: true },
+  });
+  const extra = stored.filter((row, index) => index > 0 && row.day.getTime() === stored[index - 1].day.getTime()).map((row) => row.id);
+  if (extra.length > 0) await tx.hoursDay.deleteMany({ where: { id: { in: extra } } });
+}
+
 export async function mapProjectNamesInTransaction(
   tx: Prisma.TransactionClient,
   personId: string,
@@ -95,6 +108,7 @@ export async function mapProjectNamesInTransaction(
       after: { projectId },
     });
   }
+  await dropOverlappingDays(tx, personId, projectId);
   return { ok: true, mapped: rows.length };
 }
 

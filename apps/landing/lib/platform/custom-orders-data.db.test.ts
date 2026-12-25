@@ -1,6 +1,9 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { db } from "./db";
-import { acceptCustomOrder, customOrderEligibilityForPerson, customOrderRequisitionsForPerson } from "./custom-orders-data";
+import { orderAlertDedupe } from "./bot/order-alerts";
+import { acceptCustomOrder, customOrderEligibilityForPerson, customOrderRequisitionsForPerson, submitCustomOrder } from "./custom-orders-data";
+import { parseDeskFilters } from "./fulfilment-desk";
+import { listDeskRows } from "./fulfilment-desk-data";
 
 const RUN = `audit-custom-progress-${Date.now().toString(36)}`;
 const TRACKS = ["Tools", "Systems", "Compute", "Hardware"] as const;
@@ -126,5 +129,33 @@ describe.skipIf(!process.env.DATABASE_URL)("Custom Order progress aggregation da
     expect(results.filter((result) => !result.ok && result.code === "insufficient_ore")).toHaveLength(1);
     expect(balance._sum.amountOre).toBe(100);
     expect(await db().customOrderAcceptance.count({ where: { personId: spendingPersonId } })).toBe(1);
+  });
+
+  test("the fulfiller alert carries a reference the desk can find", async () => {
+    const buyer = await db().person.create({ data: { email: `${RUN}-alert-buyer@example.test`, displayName: "Alert buyer" } });
+    const slackId = `U${Date.now().toString(36).toUpperCase()}`;
+    const fulfiller = await db().person.create({ data: { email: `${RUN}-alert-fulfiller@example.test`, displayName: "Alert fulfiller", slackId } });
+    try {
+      await db().project.create({ data: { ownerId: buyer.id, title: "Alert fixture", track: "Tools", status: "approved", approvedMinutes: 999 * 60 } });
+      await db().fulfiller.create({ data: { personId: fulfiller.id, addedById: buyer.id, alertsOn: true } });
+      const request = { itemName: "Alert item", supplierUrl: "https://example.test/item", specifications: "One of them", technicalUse: "Testing the alert", country: "Germany" };
+      const made = await submitCustomOrder(buyer.id, request, { LOADOUT_CUSTOM_ORDERS_ENABLED: "on", LOADOUT_ORDER_ALERTS: "on" });
+      if (!made.ok) throw new Error(made.message);
+      customOrderIds.push(made.id);
+
+      const alert = await db().botOutbox.findUniqueOrThrow({ where: { dedupeKey: orderAlertDedupe(made.id, fulfiller.id) } });
+      const ref = /CO-\w+/.exec(alert.text)?.[0] ?? "";
+      const { rows } = await listDeskRows(parseDeskFilters({ q: ref }, true), { personId: fulfiller.id, isOwner: true });
+      expect(ref).not.toBe("");
+      expect(rows.map((row) => row.ref)).toEqual([`co-${made.id}`]);
+    } finally {
+      await db().botOutbox.deleteMany({ where: { slackId } });
+      await db().customOrder.deleteMany({ where: { personId: buyer.id } });
+      await db().notification.deleteMany({ where: { personId: buyer.id } });
+      await db().auditEvent.deleteMany({ where: { actorId: buyer.id } });
+      await db().fulfiller.deleteMany({ where: { personId: fulfiller.id } });
+      await db().project.deleteMany({ where: { ownerId: buyer.id } });
+      await db().person.deleteMany({ where: { id: { in: [buyer.id, fulfiller.id] } } });
+    }
   });
 });

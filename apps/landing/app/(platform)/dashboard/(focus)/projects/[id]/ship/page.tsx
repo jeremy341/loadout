@@ -13,6 +13,7 @@ import { NOT_SUBMITTABLE_STATUSES } from "@/lib/platform/project-status";
 import { shipSources } from "@/lib/platform/ship-sources";
 import { requireViewer } from "@/lib/platform/session";
 import { checkShip, firstTriggerBlocker, needsChangeNote, shipsAgain } from "@/lib/platform/ship-gate";
+import { submissionDeadline, takeBackIsFinal } from "@/lib/platform/submission-deadline";
 import { AI_USE_CATEGORIES, type AiUseCategory } from "@/lib/platform/project-record";
 import { uploadsEnabled } from "@/lib/platform/uploads";
 
@@ -61,6 +62,8 @@ export default async function ShipPage({ params }: { params: Promise<{ id: strin
         aiGeneratedDescription={project.aiGeneratedDescription}
         doneHref={back}
         status={status}
+        held={project.heldAt !== null}
+        takeBackFinal={takeBackIsFinal(project, new Date(), submissionDeadline())}
         items={ship.items}
         triggerReason={firstTriggerBlocker(ship)?.message ?? null}
         needsNote={needsChangeNote(project)}

@@ -27,8 +27,9 @@ import { selfReviewExceptionIds, type SelfReviewGrant } from "../reviewer/access
 import { assignmentReminderDue, assignmentWindow } from "./review-rules";
 import { kindOfTrack, type DeskKind, type ShipFacts } from "./review-decisions";
 import { LAPSE_HOSTS, validateLapseUrl } from "./lapse";
+import { PARKED_STATUS } from "./review";
 
-export const DESK_STATUSES = ["submitted", "in-review", "second-pass", "needs-changes", "approved", "banned"] as const;
+export const DESK_STATUSES = ["submitted", "in-review", PARKED_STATUS, "second-pass", "needs-changes", "approved", "banned"] as const;
 
 export const minutesOf = (hours: number): number => Math.round(hours * 60);
 
@@ -42,6 +43,7 @@ export type DeskJournal = {
   status: string;
   reviewAction: string | null;
   keptMinutes: number | null;
+  totalCutMinutes?: number;
   reviewReason: string | null;
   authorId: string;
   createdAt: Date;
@@ -172,7 +174,7 @@ const baseSelect = {
   collaborators: { select: { personId: true, status: true } },
   journal: {
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-    select: { id: true, seq: true, title: true, body: true, hours: true, status: true, reviewAction: true, keptMinutes: true, reviewReason: true, authorId: true, createdAt: true, editedAt: true, lapseUrl: true },
+    select: { id: true, seq: true, title: true, body: true, hours: true, status: true, reviewAction: true, keptMinutes: true, totalCutMinutes: true, reviewReason: true, authorId: true, createdAt: true, editedAt: true, lapseUrl: true },
   },
 } satisfies Prisma.ProjectSelect;
 

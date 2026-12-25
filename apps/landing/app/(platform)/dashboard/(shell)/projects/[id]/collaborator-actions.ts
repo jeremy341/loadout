@@ -4,10 +4,13 @@
 // lib/platform/collaborators-data.ts. Hours stay per person, so none of this moves hours.
 //   inviteAction    fields: projectId, handle.
 //   removeAction    fields: projectId, handle.            The owner removes anyone; a collaborator may remove themself.
+//   leaveAction     fields: projectId.                    The viewer leaves, then goes to their projects.
 //   respondAction   fields: projectId, decision ("accept" | "decline").   The invited builder only.
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import type { FormState } from "@/lib/platform/actions";
 import { inviteCollaborator, removeCollaborator, respondToInvite } from "@/lib/platform/collaborators-data";
+import { db } from "@/lib/platform/db";
 import { admissionRefusal } from "@/lib/platform/eligibility-gate";
 import { requireWritableViewer } from "@/lib/platform/session";
 
@@ -41,6 +44,18 @@ export async function removeAction(_prev: FormState, formData: FormData): Promis
   if (!result.ok) return { status: "error", message: result.message };
   refresh(projectId);
   return { status: "saved", message: "Removed." };
+}
+
+// Leaving redirects: the page it is pressed on is a 404 once the place is gone.
+export async function leaveAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const viewer = await requireWritableViewer();
+  const notAdmitted = await admissionRefusal(viewer);
+  if (notAdmitted) return { status: "error", message: notAdmitted };
+  const me = await db().person.findUnique({ where: { id: viewer.id }, select: { handle: true } });
+  const result = await removeCollaborator(viewer.id, text(formData, "projectId"), me?.handle);
+  if (!result.ok) return { status: "error", message: result.message };
+  revalidatePath("/dashboard/projects");
+  redirect("/dashboard/projects");
 }
 
 export async function respondAction(_prev: FormState, formData: FormData): Promise<FormState> {

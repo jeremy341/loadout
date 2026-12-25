@@ -83,6 +83,7 @@ EOF
 load_host_env() {
   export DATABASE_URL=fixture HCA_CLIENT_ID=fixture HCA_CLIENT_SECRET=fixture HCA_REDIRECT_URI=fixture
   export CRON_SECRET=fixture LOADOUT_REVIEW_HOST=fixture NEXT_PUBLIC_LOADOUT_SITE_URL=fixture LOADOUT_TRUST_PROXY=true
+  export LOADOUT_BAN_HASH_KEY=fixture-ban-hash-key-0123456789abcdef
 }
 EOF
   done

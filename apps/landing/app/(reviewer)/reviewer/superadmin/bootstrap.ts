@@ -118,6 +118,16 @@ export async function grantAdmin(personId: string): Promise<{ created: boolean }
   });
 }
 
+// Everyone who holds the admin marker, for Team & roles, which is where an owner removes it.
+export async function adminMarkerHolders(): Promise<{ id: string; displayName: string; handle: string | null }[]> {
+  const grants = await db().roleGrant.findMany({
+    where: { role: ADMIN_ROLE },
+    orderBy: { person: { displayName: "asc" } },
+    select: { person: { select: { id: true, displayName: true, handle: true } } },
+  });
+  return grants.map((grant) => grant.person);
+}
+
 // Removes the admin marker (M5): the only way it ends, since bootstrap grants are otherwise permanent. The caller checks that the
 // actor is an owner; this writes the audit row in the same transaction.
 export async function revokeAdmin(personId: string, actorId: string): Promise<{ removed: boolean }> {

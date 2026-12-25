@@ -69,6 +69,7 @@ const orderActions = await import("../../app/(platform)/dashboard/(shell)/orders
 const shopActions = await import("../../app/(platform)/dashboard/(shell)/shop/[id]/actions");
 const mediaDeleteRoute = await import("../../app/api/journal-media/[id]/route");
 const mediaPostRoute = await import("../../app/api/journal-media/route");
+const formActions = await import("../../app/form/[key]/actions");
 const IDLE = { status: "idle" } as const;
 const form = () => new FormData();
 
@@ -89,6 +90,15 @@ describe("participant write admission guards", () => {
 
   test("ship actions return the admission state before loading or changing a project", async () => {
     const result = await shipActions.submitShip(IDLE, form());
+    expect(result).toEqual({ status: "error", message: denial });
+    expect(failDatabaseAccess).not.toHaveBeenCalled();
+  });
+
+  test("participant forms return the admission state before reading answers or saving", async () => {
+    const answers = form();
+    answers.set("formKey", "waitlist");
+    answers.set("formRevision", "1");
+    const result = await formActions.submitFormAction({ status: "idle" }, answers);
     expect(result).toEqual({ status: "error", message: denial });
     expect(failDatabaseAccess).not.toHaveBeenCalled();
   });

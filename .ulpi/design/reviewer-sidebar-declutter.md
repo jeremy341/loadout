@@ -27,3 +27,5 @@ Keyboard and focus for every change, axe in light and dark, 1920, 1366 and 390 w
 ## Order
 
 As in Pixl: hours, audit notes, note to the builder, options, pinned buttons. The bar shows the credit, one "Still needs" line and the buttons.
+
+Left column: what Pixl shows first, in its order, then contributor details and LOADOUT checks. "Leave without claiming" is removed; "Review queue" does the same.

@@ -1118,12 +1118,7 @@ export function ReviewForm({
       ) : claim.state === "claiming" ? (
         <p className="hc-caption text-xs">Claiming this ship...</p>
       ) : (
-        <>
-          <p className="hc-caption text-xs">Not claimed yet. It is reserved for you from your first edit.</p>
-          <Link href="/review" prefetch={false} className={buttonClass("outline", "sm")}>
-            Leave without claiming
-          </Link>
-        </>
+        <p className="hc-caption text-xs">Not claimed yet. It is reserved for you from your first edit.</p>
       )}
     </div>
   );
@@ -1290,18 +1285,6 @@ export function ReviewForm({
               />
             </Field>
           )}
-          <Details summary="The four quality dimensions">
-            <ul className="flex flex-col gap-1 text-sm">
-              {QUALITY_DIMENSIONS.map((d) => (
-                <li key={d.name}>
-                  <span className="font-bold">{d.name}.</span> {d.ask}
-                </li>
-              ))}
-            </ul>
-            <p className="hc-caption mt-2 text-xs">
-              One line in the notes for each. They are a way to explain the hours, not four scores, and they set no Ore by themselves.
-            </p>
-          </Details>
           <Field
             label="Additional notes"
             hint="Required to approve: a line on each quality dimension and why the hours stand."
@@ -1314,6 +1297,18 @@ export function ReviewForm({
               rows={5}
             />
           </Field>
+          <Details summary="The four quality dimensions">
+            <ul className="flex flex-col gap-1 text-sm">
+              {QUALITY_DIMENSIONS.map((d) => (
+                <li key={d.name}>
+                  <span className="font-bold">{d.name}.</span> {d.ask}
+                </li>
+              ))}
+            </ul>
+            <p className="hc-caption mt-2 text-xs">
+              One line in the notes for each. They are a way to explain the hours, not four scores, and they set no Ore by themselves.
+            </p>
+          </Details>
         </div>
 
         <div className="flex flex-col gap-4 border-t border-[var(--border)] pt-4">

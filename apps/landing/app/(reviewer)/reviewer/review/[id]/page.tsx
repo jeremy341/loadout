@@ -454,9 +454,7 @@ export default async function ReviewDetail({
             Live demo
           </ButtonLink>
         </span>
-      ) : (
-        <Badge tone="danger">No demo</Badge>
-      )}
+      ) : null}
     </div>
   );
 

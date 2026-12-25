@@ -29,7 +29,7 @@ for (const scheme of ["dark", "light"] as const) {
     await panel.getByRole("button", { name: "Load time by file" }).click();
     await expect(panel.getByRole("list", { name: "Files by time" })).toBeVisible({ timeout: 60_000 });
     // Tall enough that the panel does not scroll inside itself.
-    await page.setViewportSize({ width: 1600, height: 3600 });
+    await page.setViewportSize({ width: 1600, height: 2300 });
     await page.waitForTimeout(1500);
     await panel.screenshot({ path: `${DIR}/real-${scheme}-panel.jpg`, type: "jpeg", quality: 82 });
     const axe = await new AxeBuilder({ page }).include("#evidence-panel-hackatime").analyze();

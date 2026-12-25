@@ -18,6 +18,9 @@ jobs:
       matrix:
         include:
           - { name: shots, specs: "shots-hackatime.spec.ts" }
+          - { name: desk, specs: "reviewer.spec.ts reviewer-hackatime.spec.ts" }
+          - { name: real, specs: "reviewer-real.spec.ts ship-record.spec.ts" }
+          - { name: lists, specs: "reviewer-queues.spec.ts reviewer-roles.spec.ts reviewer-operations.spec.ts" }
     env:
       DATABASE_URL: postgresql://loadout:loadout-local@postgres:5432/loadout_dev
       NODE_ENV: development

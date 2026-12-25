@@ -46,7 +46,8 @@ async function liveFeed(limit: number): Promise<FeedItem[]> {
     kind: "review" as const,
     text: feedText(staffName(audit.reviewer), audit.verdict, audit.project_name),
     detail: audit.note.slice(0, 140),
-    href: `/review/${audit.project_id}`,
+    // A ship that is off the desk (unshipped) has no review page to open.
+    href: audit.on_desk === false ? null : `/review/${audit.project_id}`,
     when: audit.created_at,
   }));
 }

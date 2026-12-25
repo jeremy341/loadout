@@ -1,8 +1,9 @@
 import "@/reviewer-dash/app/_ui/stacked-table.css";
 import { requirePage } from "@/reviewer-dash/lib/guard";
 import { BuilderName } from "@/reviewer-dash/app/_components/BuilderName";
+import { ListPager } from "@/reviewer-dash/app/_components/ListPager";
 
-import { listViolations } from "@/reviewer-dash/lib/db";
+import { pageViolations } from "@/reviewer-dash/lib/db";
 import { BanForm, WarnForm } from "@/reviewer-dash/app/_components/Moderate";
 import { RULE_KINDS, ruleSlug } from "@/reviewer-dash/lib/sample/moderation-data";
 import {
@@ -14,15 +15,12 @@ import {
   LinkTabs,
   Muted,
   PageHeader,
-  Pagination,
   Quote,
   Table,
   formatDateTime,
 } from "@/reviewer-dash/app/_ui/ui";
 
 export const dynamic = "force-dynamic";
-
-const PER = 20;
 
 export default async function ViolationsPage({
   searchParams,
@@ -32,27 +30,11 @@ export default async function ViolationsPage({
   const access = await requirePage("moderator");
   const owner = access.isOwner;
   const { rule, q, page, ok, error } = await searchParams;
-  const all = await listViolations(500);
-
   // Violations are filed under a LOADOUT rule (Kindness, Own work, Safety, Privacy, Fair play, Other).
-  const counts = new Map<string, number>(RULE_KINDS.map((name) => [ruleSlug(name), 0]));
-  for (const v of all) counts.set(ruleSlug(v.kind), (counts.get(ruleSlug(v.kind)) ?? 0) + 1);
+  const activeKind = rule && RULE_KINDS.some((name) => ruleSlug(name) === rule) ? rule : "all";
+  const found = await pageViolations({ rule: activeKind, query: q ?? "", page });
+  const { rows, counts, all } = found;
 
-  const query = (q ?? "").trim().toLowerCase();
-  let rows = all;
-  if (rule && counts.has(rule)) rows = rows.filter((v) => ruleSlug(v.kind) === rule);
-  if (query)
-    rows = rows.filter(
-      (v) => (v.users?.display_name || "").toLowerCase().includes(query) || (v.content ?? "").toLowerCase().includes(query),
-    );
-
-  const total = rows.length;
-  const pages = Math.max(1, Math.ceil(total / PER));
-  const cur = Math.min(Math.max(parseInt(page ?? "1", 10) || 1, 1), pages);
-  const start = (cur - 1) * PER;
-  const slice = rows.slice(start, start + PER);
-
-  const activeKind = rule && counts.has(rule) ? rule : "all";
   const withParams = (over: Record<string, string>) => {
     const k = over.rule ?? activeKind;
     const p = new URLSearchParams();
@@ -68,7 +50,7 @@ export default async function ViolationsPage({
     <div className="flex flex-col gap-6 [&>header]:mb-0">
       <PageHeader
         title="Violations"
-        count={all.length}
+        count={all}
         description="Every recorded breach of a LOADOUT rule, newest first."
       />
       <Flash error={error} ok={ok} />
@@ -82,7 +64,7 @@ export default async function ViolationsPage({
           <LinkTabs
             active={activeKind}
             tabs={[
-              { key: "all", href: withParams({ rule: "all" }), label: "All", count: all.length },
+              { key: "all", href: withParams({ rule: "all" }), label: "All", count: all },
               ...RULE_KINDS.map((name) => ({
                 key: ruleSlug(name),
                 href: withParams({ rule: ruleSlug(name) }),
@@ -93,7 +75,7 @@ export default async function ViolationsPage({
           />
           <div className="stk">
             <Table headers={["Builder", "What happened", "Rule", "When", "Action"]}>
-              {slice.map((v) => {
+              {rows.map((v) => {
                 const name = v.users?.display_name || v.user_id;
                 return (
                   <tr key={v.id}>
@@ -129,7 +111,7 @@ export default async function ViolationsPage({
                   </tr>
                 );
               })}
-              {slice.length === 0 && (
+              {rows.length === 0 && (
                 <EmptyRow colSpan={5} title="No violations match" icon="search">
                   Try a different filter or search.
                 </EmptyRow>
@@ -138,7 +120,7 @@ export default async function ViolationsPage({
           </div>
         </Card>
 
-        <Pagination page={cur} totalPages={pages} hrefFor={(p) => withParams({ page: String(p) })} />
+        <ListPager slot={found} hrefFor={(p) => withParams({ page: String(p) })} />
       </div>
     </div>
   );

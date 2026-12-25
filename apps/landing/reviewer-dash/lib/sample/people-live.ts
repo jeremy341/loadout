@@ -9,7 +9,7 @@
 import { databaseConfigured, db } from "@/lib/platform/db";
 import type { ProjectRow, UserRow } from "../db";
 
-// The most accounts the list appends. The list is searchable, so a larger team narrows it with the search box.
+// The most accounts one unpaged read returns (the search tools). The Builders page reads by page instead.
 export const LIVE_PLAYER_LIMIT = 300;
 
 const KEY_RE = /^[A-Za-z0-9_.-]{1,64}$/;
@@ -69,15 +69,21 @@ export async function liveAccount(raw: string): Promise<UserRow | null> {
   return found ? accountToUserRow(found) : null;
 }
 
+const matching = (needle: string) =>
+  needle ? { OR: [{ displayName: { contains: needle, mode: "insensitive" as const } }, { handle: { contains: needle, mode: "insensitive" as const } }] } : undefined;
+
+export async function countLiveAccounts(needle: string): Promise<number> {
+  return databaseConfigured() ? db().person.count({ where: matching(needle) }) : 0;
+}
+
 // Accounts for the list, newest first, narrowed by the search words when there are any.
-export async function listLiveAccounts(needle: string): Promise<UserRow[]> {
+export async function listLiveAccounts(needle: string, range: { skip?: number; take?: number } = {}): Promise<UserRow[]> {
   if (!databaseConfigured()) return [];
   const rows = await db().person.findMany({
-    where: needle
-      ? { OR: [{ displayName: { contains: needle, mode: "insensitive" } }, { handle: { contains: needle, mode: "insensitive" } }] }
-      : undefined,
-    orderBy: { createdAt: "desc" },
-    take: LIVE_PLAYER_LIMIT,
+    where: matching(needle),
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    skip: range.skip ?? 0,
+    take: range.take ?? LIVE_PLAYER_LIMIT,
     select: SELECT,
   });
   return rows.map(accountToUserRow);

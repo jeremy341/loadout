@@ -48,6 +48,9 @@ export function reportStoredStatus(page: string): ReportStatus | null {
   return null;
 }
 
+// The tabs of the desk's Reports page.
+export type ReportPageFilter = "open" | "resolved" | "dismissed" | "all";
+
 export const PROPOSAL_STATUSES = ["open", "confirmed", "overturned"] as const;
 export type ProposalStatus = (typeof PROPOSAL_STATUSES)[number];
 

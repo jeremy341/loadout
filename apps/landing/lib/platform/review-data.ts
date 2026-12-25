@@ -30,6 +30,9 @@ import { LAPSE_HOSTS, validateLapseUrl } from "./lapse";
 
 export const DESK_STATUSES = ["submitted", "in-review", "fraud-review", "second-pass", "needs-changes", "approved", "banned"] as const;
 
+// The projects the desk lists: every ship in a desk state, and archived or rejected ones whatever their status.
+export const DESK_LISTED_WHERE = { OR: [{ status: { in: [...DESK_STATUSES] } }, { archivedAt: { not: null } }, { rejectedAt: { not: null } }] };
+
 export const minutesOf = (hours: number): number => Math.round(hours * 60);
 
 export type DeskJournal = {
@@ -263,7 +266,7 @@ export async function loadDeskShip(where: { id: string } | { seq: number }, now:
 export async function listDeskShips(now: Date = new Date()): Promise<DeskShip[]> {
   const rows = await db().project.findMany({
     // Archived and rejected ships stay listed whatever their status, so staff can still open and restore them.
-    where: { OR: [{ status: { in: [...DESK_STATUSES] } }, { archivedAt: { not: null } }, { rejectedAt: { not: null } }] },
+    where: DESK_LISTED_WHERE,
     select: listSelect,
     orderBy: [{ firstShippedAt: "asc" }, { submittedAt: "asc" }, { seq: "asc" }],
   });

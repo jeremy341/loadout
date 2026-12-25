@@ -1,5 +1,6 @@
 import { requirePage } from "@/reviewer-dash/lib/guard";
-import { listPlayers } from "@/reviewer-dash/lib/db";
+import { pagePlayers } from "@/reviewer-dash/lib/playerList";
+import { ListPager } from "@/reviewer-dash/app/_components/ListPager";
 import { massPlayerAction } from "@/reviewer-dash/app/actions";
 import { SelectAllBox, RowSelect, MassActionButton } from "@/reviewer-dash/app/_components/MassSelect";
 import {
@@ -15,15 +16,12 @@ import {
   Muted,
   NativeSelect,
   PageHeader,
-  Pagination,
   Table,
   TextLink,
   formatDate,
 } from "@/reviewer-dash/app/_ui/ui";
 
 export const dynamic = "force-dynamic";
-
-const PER = 25;
 
 // The route is /players (the sample keeps Pixl's path); the page says builders.
 export default async function PlayersPage({
@@ -33,18 +31,11 @@ export default async function PlayersPage({
 }) {
   const access = await requirePage("owner");
   const { q, page, done, error } = await searchParams;
-  const all = await listPlayers(q);
-
-  const total = all.length;
-  const pages = Math.max(1, Math.ceil(total / PER));
-  const cur = Math.min(Math.max(parseInt(page ?? "1", 10) || 1, 1), pages);
-  const start = (cur - 1) * PER;
-  const players = all.slice(start, start + PER);
+  const found = await pagePlayers(q, page);
+  const { rows: players, total, mixed } = found;
   const qp = (n: number) => `/players?page=${n}${q ? `&q=${encodeURIComponent(q)}` : ""}`;
 
   // Accounts and sample builders can share the list; a "Sample" badge keeps a fixture from passing for an account.
-  const mixed = all.some((p) => p.live) && all.some((p) => !p.live);
-
   const canWarn = access.isOwner;
   const canNotify = access.isOwner;
   const canBan = access.isOwner;
@@ -59,7 +50,7 @@ export default async function PlayersPage({
       </div>
 
       <form action={massPlayerAction} className="flex flex-col gap-6">
-        <input type="hidden" name="back" value={qp(cur)} />
+        <input type="hidden" name="back" value={qp(found.page)} />
 
         <Card>
           <CardHeader title="Mass action" icon="people-3" />
@@ -136,15 +127,10 @@ export default async function PlayersPage({
             </Table>
             </div>
           </Card>
-          {total > 0 && (
-            <p className="hc-caption mt-3 text-sm">
-              Showing {start + 1} to {Math.min(start + PER, total)} of {total}
-            </p>
-          )}
         </div>
       </form>
 
-      <Pagination page={cur} totalPages={pages} hrefFor={qp} />
+      <ListPager slot={found} className="-mt-6" hrefFor={qp} />
     </div>
   );
 }

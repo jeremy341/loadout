@@ -106,10 +106,14 @@ async function handlesFor(authorIds: readonly string[]): Promise<Map<string, str
 
 // The programme notes, newest first. News keeps the author's Person id but no relation column, so the authors are read
 // separately (authorHandles).
-export async function listNews(limit = 50): Promise<NewsRow[]> {
-  const rows = await db().news.findMany({ orderBy: [{ publishedAt: "desc" }, { id: "desc" }], take: limit, select: NEWS_FIELDS });
+export async function listNews(limit = 50, skip = 0): Promise<NewsRow[]> {
+  const rows = await db().news.findMany({ orderBy: [{ publishedAt: "desc" }, { id: "desc" }], take: limit, skip, select: NEWS_FIELDS });
   const handles = await handlesFor(rows.map((row) => row.authorId));
   return rows.map((row) => newsRowFrom(row, handles));
+}
+
+export async function countNews(): Promise<number> {
+  return db().news.count();
 }
 
 // One note for its page. An unknown id is null, and the page answers 404.

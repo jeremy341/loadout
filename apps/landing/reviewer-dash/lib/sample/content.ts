@@ -7,6 +7,7 @@ import * as platform from "@/lib/platform/content-data";
 import { sampleFallbackAllowed } from "@/lib/platform/records-data";
 import { listStaffReferrals } from "@/lib/platform/referrals-data";
 import { reviewerSamplesOn } from "./availability";
+import { pageRows, pageSlot, type Paged } from "../paging";
 
 // Reads the real table when a database is configured. The sample rows answer only when the table is empty and the server runs in
 // development (sampleFallbackAllowed). Production shows the real list, even when it is empty, and without a database it is empty.
@@ -78,6 +79,16 @@ export async function listEvents(limit = 100): Promise<DashEventRow[]> {
     () => platform.listDbEvents(limit),
     () => [...content.events].sort((a, b) => b.starts_at.localeCompare(a.starts_at)).slice(0, limit),
   );
+}
+
+// One page for the Events page, with the same sample fallback as listEvents (an empty table, in development).
+export async function pageEvents(page?: string): Promise<Paged<DashEventRow>> {
+  const total = databaseConfigured() ? await platform.countDbEvents() : 0;
+  if (sampleFallbackAllowed({ nodeEnv: process.env.NODE_ENV, rowCount: total })) {
+    return pageRows([...content.events].sort((a, b) => b.starts_at.localeCompare(a.starts_at)), page);
+  }
+  const slot = pageSlot(page, total);
+  return { ...slot, rows: total ? await platform.listDbEvents(slot.per, slot.skip) : [] };
 }
 
 // ---- Forms ----

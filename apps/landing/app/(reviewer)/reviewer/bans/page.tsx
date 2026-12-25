@@ -4,8 +4,9 @@ import { ActionsHeader } from "@/reviewer-dash/app/_components/ActionsHeader";
 import { requirePage, can } from "@/reviewer-dash/lib/guard";
 import { LOG_LABEL, LOG_TONE } from "@/reviewer-dash/lib/moderationLabels";
 import { BuilderName } from "@/reviewer-dash/app/_components/BuilderName";
+import { ListPager } from "@/reviewer-dash/app/_components/ListPager";
 
-import { listBans, listBanLog, listBanProposals, banIsActive } from "@/reviewer-dash/lib/db";
+import { pageBans, pageBanLog, listBanProposals, banIsActive } from "@/reviewer-dash/lib/db";
 import { slackHandles } from "@/reviewer-dash/lib/slack";
 import { banLength } from "@/reviewer-dash/lib/sample/moderation-data";
 import { LiftBanForm } from "@/reviewer-dash/app/_components/Moderate";
@@ -36,20 +37,23 @@ const DESCRIPTIONS = {
 export default async function BansPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string; error?: string; ok?: string }>;
+  searchParams: Promise<{ tab?: string; page?: string; error?: string; ok?: string }>;
 }) {
   // Moderators read every tab; confirming, rejecting and lifting a ban stay with owners.
   const access = await requirePage("moderator");
   const canConfirm = can(access, "owner");
   const owner = canConfirm;
-  const { tab, error, ok } = await searchParams;
+  const { tab, page, error, ok } = await searchParams;
   const me = access.session.slackId;
   const active = tab === "logs" ? "logs" : tab === "proposed" ? "proposed" : "bans";
-  const [bans, log, proposals] = await Promise.all([
-    active === "bans" ? listBans() : Promise.resolve([]),
-    active === "logs" ? listBanLog() : Promise.resolve([]),
+  const [banPage, logPage, proposals] = await Promise.all([
+    active === "bans" ? pageBans(page) : null,
+    active === "logs" ? pageBanLog(page) : null,
     listBanProposals("pending"),
   ]);
+  const bans = banPage?.rows ?? [];
+  const log = logPage?.rows ?? [];
+  const slot = banPage ?? logPage;
   // A move on a sample builder is saved under the staff member's id; show the name.
   const names = await slackHandles([...proposals.map((p) => p.proposed_by), ...log.map((r) => r.actor)]);
 
@@ -211,6 +215,7 @@ export default async function BansPage({
           </div>
         )}
       </Card>
+      {slot && <ListPager slot={slot} className="-mt-6" hrefFor={(n) => (active === "logs" ? `/bans?tab=logs&page=${n}` : `/bans?page=${n}`)} />}
     </div>
   );
 }

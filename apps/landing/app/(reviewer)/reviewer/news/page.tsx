@@ -13,7 +13,9 @@ import {
   Textarea,
 } from "@/reviewer-dash/app/_ui/ui";
 import { NEWS_BODY_MAX, NEWS_TITLE_MAX } from "@/lib/platform/content-data";
-import { listNews } from "@/lib/platform/community-data";
+import { countNews, listNews } from "@/lib/platform/community-data";
+import { pageSlot } from "@/reviewer-dash/lib/paging";
+import { ListPager } from "@/reviewer-dash/app/_components/ListPager";
 
 export const dynamic = "force-dynamic";
 
@@ -24,17 +26,18 @@ export const dynamic = "force-dynamic";
 export default async function NewsAdminPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; created?: string }>;
+  searchParams: Promise<{ error?: string; created?: string; page?: string }>;
 }) {
   await requirePage("owner");
-  const { error, created } = await searchParams;
-  const items = await listNews();
+  const { error, created, page } = await searchParams;
+  const slot = pageSlot(page, await countNews());
+  const items = await listNews(slot.per, slot.skip);
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
         title="News"
-        count={items.length}
+        count={slot.total}
         description="Publish plain-text program updates to Community News."
       />
       <Flash error={error} ok={created ? "News published." : null} />
@@ -55,7 +58,7 @@ export default async function NewsAdminPage({
       </Card>
 
       <Card>
-        <CardHeader title="Published notes" icon="notification" count={items.length} />
+        <CardHeader title="Published notes" icon="notification" count={slot.total} />
         {items.length === 0 ? (
           <EmptyState title="No published notes" icon="notification">
             Write a note above to post the first update.
@@ -80,6 +83,7 @@ export default async function NewsAdminPage({
           </ul>
         )}
       </Card>
+      <ListPager slot={slot} className="-mt-6" hrefFor={(n) => `/news?page=${n}`} />
     </div>
   );
 }

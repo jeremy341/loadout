@@ -12,6 +12,7 @@
 //
 // No Next imports: the server actions own revalidation, redirects and the signed-in person (readViewer).
 import { LIVE_PROJECT, shelvedOf } from "./project-shelf";
+import { LIST_PER, pageSlot, type Paged } from "@/reviewer-dash/lib/paging";
 import type { Prisma } from "../generated/prisma/client";
 import type { BanLogRow, BanProposalRow, ReportRow, SampleBan, SampleViolation } from "@/reviewer-dash/lib/sample/moderation-data";
 import type { ReviewerAccess } from "../reviewer/access";
@@ -40,16 +41,25 @@ import {
   numericIdFor,
   proposalPageStatus,
   reportPageStatus,
+  reportStoredStatus,
   stillBanned,
   checkReportInput,
   type ActorAccess,
   type Gate,
   type ProposalStatus,
   type ReportInput,
+  type ReportPageFilter,
   type ReportStatus,
 } from "./moderation-rules";
 
 // ---- Results ----
+
+export type ReportPage = Paged<ReportRow> & {
+  open: number;
+  all: number;
+  targetCounts: Map<string, number>;
+  reporterCounts: Map<string, number>;
+};
 
 export type Result<T = object> = ({ ok: true } & T) | { ok: false; message: string };
 
@@ -383,6 +393,72 @@ export async function listViolationRows(limit = 100): Promise<SampleViolation[]>
   return rows.map((row) => toViolationRow(row, names));
 }
 
+// The bans in force now for these people, newest first. Not capped by age: an old permanent ban still counts.
+export async function listActiveBanRows(personIds: readonly string[]): Promise<SampleBan[]> {
+  if (personIds.length === 0) return [];
+  const rows = await db().ban.findMany({
+    where: { personId: { in: [...personIds] }, liftedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] },
+    orderBy: { createdAt: "desc" },
+  });
+  const names = await namesFor(rows.flatMap((row) => [row.personId, row.bannedById]));
+  return rows.map((row) => toBanRow(row, names));
+}
+
+// People whose handle contains the words typed in a search box.
+export async function personIdsByHandle(query: string): Promise<string[]> {
+  const needle = query.trim().replace(/^@/, "");
+  if (!needle) return [];
+  const rows = await db().person.findMany({ where: { handle: { contains: needle, mode: "insensitive" } }, select: { id: true } });
+  return rows.map((row) => row.id);
+}
+
+// ---- Paged reads (the Bans, Violations and Reports pages) ----
+// Each takes its total from a count and reads only the rows of one page, so no list is cut off silently.
+
+export async function pageBanRows(page: string | undefined, per = LIST_PER): Promise<Paged<SampleBan>> {
+  const slot = pageSlot(page, await db().ban.count(), per);
+  const rows = await db().ban.findMany({ orderBy: [{ createdAt: "desc" }, { id: "desc" }], skip: slot.skip, take: per });
+  const names = await namesFor(rows.flatMap((row) => [row.personId, row.bannedById]));
+  return { ...slot, rows: rows.map((row) => toBanRow(row, names)) };
+}
+
+export async function pageBanLogRows(page: string | undefined, per = LIST_PER): Promise<Paged<BanLogRow>> {
+  const where = { action: { in: BAN_LOG_ACTIONS }, personId: { not: null } };
+  const slot = pageSlot(page, await db().modAction.count({ where }), per);
+  const rows = await db().modAction.findMany({ where, orderBy: [{ createdAt: "desc" }, { id: "desc" }], skip: slot.skip, take: per });
+  const names = await namesFor(rows.flatMap((row) => [row.actorId, row.personId]));
+  return { ...slot, rows: rows.map((row) => toBanLogRow(row, names)) };
+}
+
+// Violation counts per stored kind, and one page narrowed to some kinds and to words in the note or the builder's name or handle.
+export async function pageViolationRows(
+  options: { kinds: (stored: string) => boolean; query: string; page: string | undefined },
+  per = LIST_PER,
+): Promise<Paged<SampleViolation> & { kindCounts: { kind: string; count: number }[] }> {
+  const kindCounts = (await db().violation.groupBy({ by: ["kind"], _count: { _all: true } })).map((row) => ({ kind: row.kind, count: row._count._all }));
+  const where: Prisma.ViolationWhereInput = { kind: { in: kindCounts.map((row) => row.kind).filter(options.kinds) } };
+  if (options.query) {
+    const contains = { contains: options.query, mode: "insensitive" as const };
+    const violators = await db().violation.findMany({ distinct: ["personId"], select: { personId: true } });
+    const named = await db().person.findMany({
+      where: { id: { in: violators.map((row) => row.personId) }, displayName: contains },
+      select: { id: true },
+    });
+    where.OR = [{ note: contains }, { personId: { in: [...named.map((row) => row.id), ...(await personIdsByHandle(options.query))] } }];
+  }
+  const slot = pageSlot(options.page, await db().violation.count({ where }), per);
+  const rows = await db().violation.findMany({ where, orderBy: [{ createdAt: "desc" }, { id: "desc" }], skip: slot.skip, take: per });
+  const names = await namesFor(rows.flatMap((row) => [row.personId, row.createdById]));
+  return { ...slot, rows: rows.map((row) => toViolationRow(row, names)), kindCounts };
+}
+
+// Violation counts for the builders on one page of the list.
+export async function violationCountsFor(personIds: readonly string[]): Promise<Map<string, number>> {
+  if (personIds.length === 0) return new Map();
+  const counts = await db().violation.groupBy({ by: ["personId"], where: { personId: { in: [...personIds] } }, _count: { _all: true } });
+  return new Map(counts.map((row) => [row.personId, row._count._all]));
+}
+
 // Reads for one person (the player page). Same row shapes as the list reads above.
 export async function listBanRowsFor(personId: string, limit = 200): Promise<SampleBan[]> {
   const rows = await db().ban.findMany({ where: { personId }, orderBy: { createdAt: "desc" }, take: limit });
@@ -438,8 +514,8 @@ async function subjectsFor(rows: readonly { targetType: string; targetId: string
   return map;
 }
 
-async function loadReports(where: Prisma.ReportWhereInput, take: number): Promise<ReportRow[]> {
-  const rows = await db().report.findMany({ where, orderBy: { createdAt: "desc" }, take });
+async function loadReports(where: Prisma.ReportWhereInput, take: number, skip = 0): Promise<ReportRow[]> {
+  const rows = await db().report.findMany({ where, orderBy: [{ createdAt: "desc" }, { id: "desc" }], skip, take });
   const subjects = await subjectsFor(rows);
   const names = await namesFor(
     rows.flatMap((row) => [row.reporterId, row.resolvedById, subjects.get(`${row.targetType}:${row.targetId}`)?.ownerId]),
@@ -449,6 +525,39 @@ async function loadReports(where: Prisma.ReportWhereInput, take: number): Promis
 
 export async function listReportRows(limit = 500): Promise<ReportRow[]> {
   return loadReports({}, limit);
+}
+
+// Anything not decided reads as open (reportPageStatus), so "open" is everything but the two decided words.
+function reportStatusWhere(status: ReportPageFilter): Prisma.ReportWhereInput {
+  if (status === "all") return {};
+  return status === "open" ? { status: { notIn: ["actioned", "dismissed"] } } : { status: reportStoredStatus(status) ?? status };
+}
+
+// One page of the reports in a status. The status is filtered before the page is cut, so an old open report is never dropped. The
+// tallies count every report, not just this page.
+export async function pageReportRows(status: ReportPageFilter, page: string | undefined, per = LIST_PER): Promise<ReportPage> {
+  const where = reportStatusWhere(status);
+  const [total, open, all] = await Promise.all([
+    db().report.count({ where }),
+    db().report.count({ where: reportStatusWhere("open") }),
+    db().report.count(),
+  ]);
+  const slot = pageSlot(page, total, per);
+  const rows = await loadReports(where, per, slot.skip);
+  const owners = [...new Set(rows.map((row) => row.target_id))];
+  const reporters = [...new Set(rows.map((row) => row.reporter_id).filter(Boolean))];
+  const [targets, byReporter] = await Promise.all([
+    Promise.all(owners.map(async (owner) => [owner, owner ? (await reportCountsFor(owner, "")).againstTarget : 0] as const)),
+    reporters.length ? db().report.groupBy({ by: ["reporterId"], where: { reporterId: { in: reporters } }, _count: { _all: true } }) : [],
+  ]);
+  return {
+    ...slot,
+    rows,
+    open,
+    all,
+    targetCounts: new Map(targets),
+    reporterCounts: new Map(byReporter.map((row) => [row.reporterId ?? "", row._count._all])),
+  };
 }
 
 // The stored id of the report with this page number, or null.

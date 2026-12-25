@@ -257,8 +257,12 @@ export function canDecideSubmission(view: { status: SubmissionStatus }): boolean
 
 // ---- Database: events ----
 
-export async function listDbEvents(limit = 100): Promise<EventView[]> {
-  const rows = await db().event.findMany({ orderBy: { startsAt: "desc" }, take: limit });
+export async function countDbEvents(): Promise<number> {
+  return db().event.count();
+}
+
+export async function listDbEvents(limit = 100, skip = 0): Promise<EventView[]> {
+  const rows = await db().event.findMany({ orderBy: [{ startsAt: "desc" }, { id: "desc" }], take: limit, skip });
   return rows.map(eventView);
 }
 

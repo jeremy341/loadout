@@ -182,7 +182,7 @@ export default async function ReviewStatsPage({
                   <td className="hc-mono" data-label="First pass">{s.firstPass}</td>
                   <td className="hc-mono" data-label="Changes">{s.changes}</td>
                   <td className="hc-mono" data-label="Hours credited">{s.hoursCredited}h</td>
-                  <td className="hc-mono whitespace-nowrap" data-label="Earned">{earnings.has(s.reviewer) ? `${earnings.get(s.reviewer)} Ore` : "-"}</td>
+                  <td className="hc-mono whitespace-nowrap" data-label="Earned">{`${earnings.get(s.reviewer) ?? 0} Ore`}</td>
                   {showAuditColumns && (
                     <td data-label="Avg time">
                       {rushed ? (

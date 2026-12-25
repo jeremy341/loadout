@@ -77,7 +77,7 @@ export default async function McpPage() {
 
   if (!databaseConfigured()) {
     return (
-      <div className="mx-auto flex max-w-4xl flex-col gap-6">
+      <div className="flex max-w-4xl flex-col gap-6">
         {header}
         <NotAvailableYet>Tokens are kept in the database, and none is configured here, so no token can be made.</NotAvailableYet>
         {toolList}
@@ -88,7 +88,7 @@ export default async function McpPage() {
   const { mine, others } = await tokenViews(personId, access.isOwner);
 
   return (
-    <div className="mx-auto flex max-w-4xl flex-col gap-6">
+    <div className="flex max-w-4xl flex-col gap-6">
       {header}
       <McpTokens
         mine={mine}

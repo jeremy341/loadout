@@ -23,3 +23,7 @@ Replaces the key hints and help text rules in reviewer-form-v2.md. No required f
 ## Checks
 
 Keyboard and focus for every change, axe in light and dark, 1920, 1366 and 390 wide.
+
+## Order
+
+As in Pixl: hours, audit notes, note to the builder, options, pinned buttons. The bar shows the credit, one "Still needs" line and the buttons.

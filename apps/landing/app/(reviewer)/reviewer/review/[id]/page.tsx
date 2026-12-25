@@ -54,6 +54,7 @@ import { hasSelfReviewGrant } from "@/lib/platform/self-review";
 import { submissionDeadline, utcLabel } from "@/lib/platform/submission-deadline";
 import { listReviewFields } from "@/lib/platform/review-fields-data";
 import { fieldsForTrack } from "@/lib/platform/review-fields";
+import { ClampText } from "@/reviewer-dash/app/_components/ClampText";
 import { DoubleDipBanner } from "@/reviewer-dash/app/_components/DoubleDipBanner";
 import { ChecksToLookAt, FraudChecksPanel } from "@/reviewer-dash/app/_components/FraudChecksPanel";
 import { ReviewPipelineSteps } from "@/reviewer-dash/app/_components/ReviewPipelineSteps";
@@ -1004,21 +1005,16 @@ export default async function ReviewDetail({
             />
           )}
 
-          {p.description && (
-            <Details
-              open
-              summary={
-                <>
-                  <Icon glyph="docs" size={18} className="hc-muted" />
-                  Description
-                </>
-              }
-            >
-              <div className="hc-markdown" dangerouslySetInnerHTML={{ __html: renderMarkdown(p.description) }} />
-            </Details>
-          )}
-
-          <div className="rv-desk-links">{projectLinks}</div>
+          <div className="rv-desk-intro">
+            {p.description ? (
+              <ClampText label="description">
+                <div className="hc-markdown" dangerouslySetInnerHTML={{ __html: renderMarkdown(p.description) }} />
+              </ClampText>
+            ) : (
+              <Muted className="text-sm">No description.</Muted>
+            )}
+            <div className="rv-desk-links">{projectLinks}</div>
+          </div>
 
           <DoubleDipBanner systemNote={p.system_note} />
           <PrecheckCallout view={precheckView(p)} />
@@ -1060,36 +1056,29 @@ export default async function ReviewDetail({
               {p.other_ysws_notes}
             </NoteCallout>
           )}
-          {p.ship_note && (
-            <Details
-              open
-              summary={
-                <>
-                  <Icon glyph="message" size={18} className="hc-muted" />
-                  Note from the builder
-                </>
-              }
-            >
-              <div className="whitespace-pre-wrap break-words text-sm">{p.ship_note}</div>
-            </Details>
-          )}
-          {p.used_ai && (
-            <Details
-              open
-              summary={
-                <>
-                  <Icon glyph="code" size={18} className="hc-muted" />
-                  AI declaration
-                </>
-              }
-            >
-              <div className="whitespace-pre-wrap break-words text-sm">
-                {p.ai_notes || "The builder ticked “AI used” but gave no details."}
-              </div>
-            </Details>
+          {(p.ship_note || p.used_ai) && (
+            <div className="rv-desk-notes">
+              {p.ship_note && (
+                <div>
+                  <h2 className="hc-eyebrow">Note from the builder</h2>
+                  <ClampText label="builder's note">
+                    <p className="whitespace-pre-wrap text-sm">{p.ship_note}</p>
+                  </ClampText>
+                </div>
+              )}
+              {p.used_ai && (
+                <div>
+                  <h2 className="hc-eyebrow">AI declaration</h2>
+                  <ClampText label="AI declaration">
+                    <p className="whitespace-pre-wrap text-sm">{p.ai_notes || "The builder ticked “AI used” but gave no details."}</p>
+                  </ClampText>
+                </div>
+              )}
+            </div>
           )}
 
-          {/* What Pixl shows comes first, in its order; what LOADOUT adds follows. */}
+          {/* Two folded sections share a row; an open one takes the full width. */}
+          <div className="rv-desk-folds">
           <Suspense fallback={ownerDetails(ownerNameFor(null))}>
             <Await promise={ownerHandlePromise}>{(handle) => ownerDetails(ownerNameFor(handle))}</Await>
           </Suspense>
@@ -1121,6 +1110,7 @@ export default async function ReviewDetail({
               </Suspense>
             </div>
           </details>
+          </div>
 
           {p.kind === "hardware" && (
             <Card>

@@ -2595,7 +2595,7 @@ html[data-density="compact"] .rv-page {
 }
 
 /* The LOADOUT checks section: its parts run edge to edge, ruled off from each other like the rest of the sheet. */
-.rv-desk-sheet > .rv-checks > .hc-details-body {
+.rv-desk-folds > .rv-checks > .hc-details-body {
   padding: 0;
 }
 
@@ -2659,14 +2659,75 @@ html[data-density="compact"] .rv-page {
   background-image: none;
 }
 
-.rv-desk-links {
+.rv-desk-intro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s-3) var(--s-4);
+  padding: var(--s-4) 20px;
+}
+
+.rv-desk-intro > :first-child {
+  flex: 1 1 28rem;
+  overflow-wrap: anywhere;
+}
+
+.rv-desk-notes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
+  gap: var(--s-4);
+  padding: var(--s-3) 20px var(--s-4);
+  overflow-wrap: anywhere;
+}
+
+.rv-clamp {
+  max-height: 4lh;
+  overflow: hidden;
+}
+
+.rv-clamp[data-long] {
+  mask-image: linear-gradient(#000 60%, transparent);
+}
+
+.rv-clamp[data-open] {
+  max-height: none;
+}
+
+.rv-desk-folds {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
+  align-items: start;
+}
+
+.rv-desk-folds > [open] {
+  grid-column: 1 / -1;
+}
+
+.rv-desk-folds > .hc-details {
+  background-color: transparent;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.rv-desk-folds > .hc-details > summary {
+  min-height: 48px;
   padding: var(--s-3) 20px;
+  border-radius: 0;
+}
+
+.rv-desk-folds > .hc-details > summary:hover {
+  background-color: var(--surface-hover);
+}
+
+.rv-desk-folds > .hc-details > .hc-details-body {
+  padding: 0 20px 20px;
 }
 
 .rv-desk-image {
   display: block;
   width: 100%;
-  max-height: 24rem;
+  max-height: 12rem;
   object-fit: contain;
   background: var(--sunken);
 }

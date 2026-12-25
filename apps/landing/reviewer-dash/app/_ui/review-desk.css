@@ -249,8 +249,20 @@
     flex-shrink: 0;
   }
 
+  /* The evidence card takes the rest of the column, and at least 28rem of it, so a short project description gives it more room.
+     Its list scrolls inside. */
   .rv-desk-main .rv-evidence {
+    flex: 1 1 0;
+    min-height: min(28rem, 100cqh);
     max-height: 100cqh;
+  }
+
+  .rv-desk-main .rv-evidence > [role="tabpanel"]:not([hidden]) {
+    flex: 1 1 auto;
+  }
+
+  .rv-desk-main .rv-commits > .hc-table-wrap {
+    flex: 1 1 0;
   }
 
   .rv-desk-main .rv-evidence iframe {

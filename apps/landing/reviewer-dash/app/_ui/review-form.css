@@ -27,24 +27,6 @@
   gap: 8px;
 }
 
-/* The pass name and the "How this pass works" link share a row; the opened text takes the full width under them. */
-.rf-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0 12px;
-  margin-bottom: 8px;
-}
-
-.rf-head .rv-howto {
-  margin-top: 0;
-}
-
-.rf-head .rv-howto[open] {
-  flex-basis: 100%;
-}
-
 .rf-form {
   display: flex;
   flex-direction: column;

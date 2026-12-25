@@ -2671,40 +2671,6 @@ html[data-density="compact"] .rv-page {
   background: var(--sunken);
 }
 
-/* The "How this pass works" note: a small link that opens a short paragraph, not a box of its own. */
-.rv-howto {
-  margin-top: var(--s-1);
-}
-
-.rv-howto > summary {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--accent);
-  font-size: var(--t-callout);
-  font-weight: var(--w-medium);
-  list-style: none;
-  cursor: pointer;
-}
-
-.rv-howto > summary::-webkit-details-marker {
-  display: none;
-}
-
-.rv-howto > summary::before {
-  content: none;
-  display: none;
-}
-
-.rv-howto > summary:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.rv-howto[open] > summary {
-  margin-bottom: var(--s-2);
-}
-
 @media (min-width: 1024px) {
   .rv-desk-panel {
     gap: var(--s-3);

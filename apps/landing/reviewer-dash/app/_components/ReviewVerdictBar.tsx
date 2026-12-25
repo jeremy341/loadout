@@ -1,6 +1,7 @@
 "use client";
 
-import type { ReactNode, RefObject } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { createPortal } from "react-dom";
 import { Button, Callout } from "@/reviewer-dash/app/_ui/ui";
 
 /** Seconds a verdict waits, with Undo, before it is sent. */
@@ -75,6 +76,37 @@ export function ReviewVerdictBar({
   onSendNow,
 }: Props) {
   const busy = pendingVerdict !== null || blocked;
+  // The countdown and its announcement are drawn in the review panel itself, outside the tab panels, so switching tabs never hides a
+  // verdict that is about to be sent. Without a panel around the form they stay in the bar.
+  const [panel, setPanel] = useState<Element | null>(null);
+  useEffect(() => setPanel(rowRef.current?.closest("[data-review-panel]") ?? null), [rowRef]);
+  // The button that was pressed is disabled now: put a keyboard or screen reader user on Undo, the first button of the countdown.
+  const countdownRef = useRef<HTMLDivElement>(null);
+  const counting = undoLeft !== null;
+  useEffect(() => {
+    if (counting) countdownRef.current?.querySelector("button")?.focus({ preventScroll: true });
+  }, [counting]);
+  const announcement = (
+    // Always mounted so a screen reader announces it. The message is said once, not on every tick of the countdown.
+    <div role="status" aria-live="polite" className="sr-only">
+      {undoAnnouncement(undoLeft, undone)}
+    </div>
+  );
+  const countdown = counting ? (
+    <div ref={countdownRef} className="rf-bar-status">
+      <span aria-hidden="true" className="rf-bar-countdown">
+        Sending your verdict in {undoLeft}s. Nothing is posted or credited until then.
+      </span>
+      <span className="rf-bar-actions">
+        <Button type="button" variant="outline" size="sm" onClick={onUndo}>
+          Undo
+        </Button>
+        <Button type="button" variant="success" size="sm" onClick={onSendNow}>
+          Send now
+        </Button>
+      </span>
+    </div>
+  ) : null;
   const select = (verdict: string, e: React.MouseEvent) => {
     if (!onVerdictSelect(verdict)) e.preventDefault();
   };
@@ -87,34 +119,27 @@ export function ReviewVerdictBar({
           </Callout>
         </div>
       )}
-      {/* Always mounted so a screen reader announces it. The message is said once, not on every tick of the countdown. */}
-      <div role="status" aria-live="polite" className="sr-only">
-        {undoAnnouncement(undoLeft, undone)}
-      </div>
-      <div className="rf-bar-status">
-        {undoLeft !== null ? (
-          <>
-            <span aria-hidden="true" className="rf-bar-countdown">
-              Sending your verdict in {undoLeft}s. Nothing is posted or credited until then.
-            </span>
-            <span className="rf-bar-actions">
-              <Button type="button" variant="outline" size="sm" onClick={onUndo}>
-                Undo
-              </Button>
-              <Button type="button" variant="success" size="sm" onClick={onSendNow}>
-                Send now
-              </Button>
-            </span>
-          </>
-        ) : (
-          <>
-            <span className="rf-bar-credit">{credit}</span>
-            <span className="hc-save-status" data-tone={saveTone}>
-              {saveLabel}
-            </span>
-          </>
-        )}
-      </div>
+      {panel
+        ? createPortal(
+            <>
+              {announcement}
+              {countdown && (
+                <div className="rf-bar" role="group" aria-label="Verdict countdown">
+                  {countdown}
+                </div>
+              )}
+            </>,
+            panel,
+          )
+        : announcement}
+      {(!panel && countdown) || (
+        <div className="rf-bar-status">
+          <span className="rf-bar-credit">{credit}</span>
+          <span className="hc-save-status" data-tone={saveTone}>
+            {saveLabel}
+          </span>
+        </div>
+      )}
       <div ref={rowRef} className="rf-bar-row">
         <Button
           type="submit"

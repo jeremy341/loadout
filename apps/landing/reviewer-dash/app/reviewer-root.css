@@ -233,11 +233,44 @@ body :where(.reviewer-root) :is(h1, h2, h3, p) {
   }
 }
 
-/* The review strip has up to ten tabs, more than one row holds beside the rail, so it wraps at every width. */
+/* The review strip wraps where one row does not hold it: a phone, a narrow window, large reading sizes. */
 .hc-tabs.hc-tabs-wrap.rv-review-tabs {
   flex-wrap: wrap;
   overflow: visible;
   border-radius: calc(22px + var(--s-1));
+}
+
+/* The More button and its list of links (ReviewTabs.tsx). */
+.rv-more {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+}
+.rv-more > .hc-tab {
+  flex: 1;
+  justify-content: center;
+}
+.rv-more > .hc-tab[aria-current="true"] {
+  color: var(--text);
+}
+.rv-review-tabs:not([data-pill="on"]) .rv-more > .hc-tab[aria-current="true"] {
+  background: var(--surface);
+  box-shadow:
+    var(--lit),
+    var(--shadow-thumb);
+}
+.hc-select-menu.rv-more-menu {
+  left: auto;
+  min-width: max(100%, 12rem);
+}
+.rv-more-menu .hc-select-option {
+  justify-content: flex-start;
+  min-height: 44px;
+  text-decoration: none;
+}
+.rv-more-menu .hc-select-option[aria-current="page"] {
+  color: var(--text);
+  background: var(--surface-active);
 }
 
 /* Reading sizes at 150% and 200% must not clip the enlarged text inside fixed-height controls. */

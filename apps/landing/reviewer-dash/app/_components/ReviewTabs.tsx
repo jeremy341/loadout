@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { CountBadge } from "@/reviewer-dash/app/_ui/ui";
+import { useEffect, useRef, useState } from "react";
+import { CountBadge, Icon } from "@/reviewer-dash/app/_ui/ui";
 import SlidingPill from "@/reviewer-dash/app/_ui/SlidingPill";
 
 export function ReviewTabs({
@@ -36,12 +37,17 @@ export function ReviewTabs({
     : pending !== undefined && queueScope && queueScope !== "both"
       ? `${pending} ${queueScope} ships waiting for first review`
       : undefined;
+  // The daily queues sit in the strip; the pages opened now and then are listed under More, in the order of `more`.
   // A fraud reviewer sees the Fraud reviews tab and nothing else.
   const tabs: { href: string; label: string; count?: number; title?: string }[] = fraudOnly
     ? []
     : [
         { href: "/review", label: "Needs review", count: queues ? queues[kind] : pending, title: pendingLabel },
         { href: "/review/reviewed", label: "Reviewed" },
+      ];
+  const more: { href: string; label: string }[] = fraudOnly
+    ? []
+    : [
         { href: "/review/stats", label: "Stats" },
         { href: "/review/ending-score", label: "Ending score" },
       ];
@@ -56,18 +62,18 @@ export function ReviewTabs({
     tabs.push({ href: "/review/spot-check", label: "Spot check", count: spotCheckCount, title: spotCheckCount === undefined ? undefined : `${spotCheckCount} ships waiting for a final review in the queues you can open` });
   }
   if (isSuper) {
-    tabs.push({ href: "/review/log", label: "Reviewer log" });
-    tabs.push({ href: "/review/audit", label: "Audit notes" });
+    more.push({ href: "/review/log", label: "Reviewer log" });
+    more.push({ href: "/review/audit", label: "Audit notes" });
   }
   // The guidelines gate only fires once per guidelines version, so this is
   // the way back in for anyone who skipped or wants a refresher.
-  if (!fraudOnly) tabs.push({ href: "/review/guidelines", label: "Guidelines" });
+  if (!fraudOnly) more.push({ href: "/review/guidelines", label: "Guidelines" });
 
-  const active = activeTab(pathname, tabs.map((t) => t.href));
+  const active = activeTab(pathname, [...tabs, ...more].map((t) => t.href));
 
   return (
     <nav className="hc-tabs hc-tabs-fill hc-tabs-wrap rv-review-tabs mb-6" aria-label="Review sections">
-      <SlidingPill id="review-sections" />
+      <SlidingPill id="review-sections" selected=".hc-tab[aria-current]" />
       {tabs.map((t) => (
         <Link key={t.href} href={t.href} className="hc-tab gap-2" aria-current={t.href === active ? "page" : undefined} title={t.title}>
           {t.label}
@@ -75,7 +81,56 @@ export function ReviewTabs({
           {t.title && t.count ? <span className="sr-only">{t.title}</span> : null}
         </Link>
       ))}
+      {more.length > 0 ? <MoreTabs key={pathname} items={more} active={active} /> : null}
     </nav>
+  );
+}
+
+// A button that shows a short list of links. It is keyed by the path, so arriving on a page closes it.
+function MoreTabs({ items, active }: Readonly<{ items: { href: string; label: string }[]; active: string | undefined }>) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const current = items.find((item) => item.href === active);
+
+  useEffect(() => {
+    if (!open) return;
+    const outside = (event: Event) => {
+      if (!box.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setOpen(false);
+      button.current?.focus();
+    };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("focusin", outside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("focusin", outside);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [open]);
+
+  return (
+    <div ref={box} className="rv-more">
+      <button ref={button} type="button" className="hc-tab gap-2" aria-expanded={open} aria-current={current ? "true" : undefined} onClick={() => setOpen(!open)}>
+        {current?.label ?? "More"}
+        <Icon glyph="down-caret" size={16} />
+      </button>
+      {open ? (
+        <ul className="hc-select-menu hc-rv-floating rv-more-menu">
+          {items.map((item) => (
+            <li key={item.href}>
+              <Link href={item.href} className="hc-select-option" aria-current={item.href === active ? "page" : undefined} onClick={() => setOpen(false)}>
+                {item.label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
   );
 }
 

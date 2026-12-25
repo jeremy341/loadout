@@ -41,9 +41,21 @@ test.describe("the queue", () => {
   test("shows the review tabs and a table of ships", async ({ page }) => {
     await page.goto("/review");
     await expect(page).toHaveTitle(/LOADOUT Review/);
-    for (const name of [/^Needs review/, /^Reviewed/, /^Stats/, /^Ending score/, /^Fraud reviews/, /^Proposed bans/, /^Spot check/, /^Reviewer log/, /^Audit notes/, /^Guidelines/]) {
+    for (const name of [/^Needs review/, /^Reviewed/, /^Fraud reviews/, /^Proposed bans/, /^Spot check/]) {
       await expect(page.getByRole("link", { name }).first()).toBeVisible();
     }
+    const more = page.getByRole("navigation", { name: "Review sections" }).getByRole("button", { name: "More" });
+    // A press before the page has hydrated does nothing, so press again until the list shows.
+    await expect(async () => {
+      if ((await more.getAttribute("aria-expanded")) !== "true") await more.click();
+      await expect(page.getByRole("link", { name: "Stats" })).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 20000 });
+    for (const name of ["Stats", "Ending score", "Reviewer log", "Audit notes", "Guidelines"]) {
+      await expect(page.getByRole("link", { name, exact: true })).toBeVisible();
+    }
+    await page.keyboard.press("Escape");
+    await expect(more).toHaveAttribute("aria-expanded", "false");
+    await expect(more).toBeFocused();
     await expect(page.getByRole("link", { name: /^Needs review/ }).first()).toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("columnheader", { name: "Maker" })).toBeVisible();
     await expect(page.locator(SHIP_LINKS).first()).toBeVisible();

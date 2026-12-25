@@ -1,0 +1,84 @@
+name: Hackatime tab screenshots
+
+# Throwaway. Runs only on this branch, which is deleted afterwards.
+on:
+  push:
+    branches: [chore/hackatime-tab-shots]
+
+permissions:
+  contents: read
+
+jobs:
+  look:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: shots, specs: "shots-hackatime.spec.ts" }
+          - { name: desk, specs: "reviewer.spec.ts reviewer-hackatime.spec.ts" }
+          - { name: real, specs: "reviewer-real.spec.ts ship-record.spec.ts" }
+          - { name: lists, specs: "reviewer-queues.spec.ts reviewer-roles.spec.ts reviewer-operations.spec.ts" }
+    env:
+      DATABASE_URL: postgresql://loadout:loadout-local@postgres:5432/loadout_dev
+      NODE_ENV: development
+      LOADOUT_LOCAL_TEST_ACCOUNTS: "true"
+      LOADOUT_SEED_ALLOW_HOST: postgres
+      LOADOUT_SEED_DATABASE: loadout_dev
+      LOADOUT_E2E_WORKERS: "1"
+      LOADOUT_GITHUB_TOKEN: ${{ github.token }}
+    container:
+      image: mcr.microsoft.com/playwright:v1.63.0-noble
+      options: --user root
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: loadout
+          POSTGRES_PASSWORD: loadout-local
+          POSTGRES_DB: loadout_dev
+        options: >-
+          --health-cmd "pg_isready -U loadout -d loadout_dev"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - run: apt-get update -qq && apt-get install -y -qq --no-install-recommends unzip
+      - uses: ./.github/actions/install-landing
+      - name: Prepare the database
+        working-directory: apps/landing
+        run: |
+          bunx prisma generate
+          bunx prisma migrate deploy
+          bun run scripts/seed-local-accounts.ts
+          bun run scripts/seed-local-explore.ts
+          bun run scripts/seed-community.ts
+          bun run scripts/seed-shop.ts
+      - name: Run
+        working-directory: apps/landing
+        shell: bash
+        run: |
+          if [ "${{ matrix.name }}" = shots ]; then
+            # Made-up values: the Hackatime they point at is the mock on this runner.
+            export HACKATIME_BASE=http://127.0.0.1:4999 HACKATIME_LINK_ENABLED=on HACKATIME_OAUTH_CLIENT_ID=mock HACKATIME_OAUTH_CLIENT_SECRET=mock \
+              HACKATIME_OAUTH_AUTHORIZE_URL=http://localhost:4999/a HACKATIME_OAUTH_TOKEN_URL=http://localhost:4999/t HACKATIME_OAUTH_USERINFO_URL=http://localhost:4999/u \
+              HACKATIME_OAUTH_REDIRECT_URI=http://localhost:3001/api/auth/hackatime/callback HACKATIME_OAUTH_USER_ID_FIELD=id HACKATIME_OAUTH_SCOPES=profile HACKATIME_OAUTH_PKCE=off \
+              LOADOUT_HACKATIME_REVIEW_DETAIL=on LOADOUT_PII_KEY="$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+            bun run scripts/shots-seed.ts
+            (bun run scripts/shots-mock-hackatime.ts > /tmp/mock.log 2>&1 &)
+          fi
+          bunx playwright test ${{ matrix.specs }}
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ${{ matrix.name }}
+          path: |
+            apps/landing/shots
+            apps/landing/test-results
+          if-no-files-found: ignore
+          retention-days: 3

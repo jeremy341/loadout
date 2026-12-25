@@ -108,24 +108,15 @@
   margin-left: auto;
 }
 
-/* What Approve still needs: one wrapping line of links to the fields. */
-.rf-needs,
-.rf-needs ul {
+/* What Approve still needs: one line. */
+.rf-needs {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0 12px;
-}
-
-.rf-needs {
+  gap: 0 6px;
+  margin: 0;
   color: var(--muted);
   font-size: calc(12px * var(--reviewer-reading-scale, 1));
-}
-
-.rf-needs ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 
 .rf-needs button {

@@ -185,11 +185,16 @@ test.describe("the review desk", () => {
 
   test("what Approve still needs is listed, and each item focuses its field", async ({ page }) => {
     await startReviewing(page);
-    const list = page.getByRole("list", { name: "Approve still needs" });
-    await list.getByRole("button", { name: "Additional notes" }).click();
+    const needs = page.locator(".rf-needs");
+    await needs.getByRole("button", { name: "Technical features" }).click();
+    await expect(page.getByLabel("Technical features")).toBeFocused();
+    await page.getByLabel("Technical features").fill("A two pass assembler with a symbol table, expression parser, listing output and tests for each opcode form.");
+    await needs.getByRole("button", { name: "Why lower the hours?" }).click();
+    await page.getByLabel("Why lower the hours?").fill("Two journal entries were cut.");
+    await needs.getByRole("button", { name: "Additional notes" }).click();
     await expect(page.getByLabel("Additional notes")).toBeFocused();
     await page.getByLabel("Additional notes").fill("Checked on the repository.");
-    await expect(list.getByRole("button", { name: "Additional notes" })).toHaveCount(0);
+    await expect(needs.getByRole("button", { name: "Additional notes" })).toHaveCount(0);
   });
 
   test("Request changes offers the reasons first, Esc backs out and a second press sends", async ({ page }) => {
@@ -215,7 +220,7 @@ test.describe("the review desk", () => {
   test("there is one ban path: the Actions tab points to the verdict bar", async ({ page }) => {
     await startReviewing(page);
     await page.getByRole("tab", { name: "Actions" }).click();
-    await expect(page.getByText("use the ban button beside the verdicts")).toBeVisible();
+    await expect(page.getByText("use the ban button on the Review tab")).toBeVisible();
     await expect(page.getByText("Ban project (permanent)")).toHaveCount(0);
   });
 

@@ -30,9 +30,10 @@ async function missing(verdict: string, filled: Record<string, string>, over: { 
 describe("the first field a verdict still needs", () => {
   const features = "An OAuth app with a queue.";
 
-  test("an empty approval starts at the note to the builder", async () => {
-    expect(await missing("approved", {}, { needsDeflationReason: true, ageFlag: true, reviewFields: [tick] })).toBe("note");
-    expect(await missing("approved", { note: "   " })).toBe("note");
+  test("an empty approval starts at the top of the form, and the note comes last", async () => {
+    expect(await missing("approved", {}, { needsDeflationReason: true, ageFlag: true, reviewFields: [tick] })).toBe("field_ran");
+    expect(await missing("approved", {})).toBe("technicalFeatures");
+    expect(await missing("approved", { technicalFeatures: features, notes: features, note: "   " })).toBe("note");
   });
 
   test("an approval then goes down the form in the order it is laid out", async () => {
@@ -43,7 +44,7 @@ describe("the first field a verdict still needs", () => {
       order.push(name);
       filled[name] = name === "field_ran" ? "1" : features;
     }
-    expect(order).toEqual(["note", "field_ran", "technicalFeatures", "deflationReason", "ageJustification", "notes"]);
+    expect(order).toEqual(["field_ran", "technicalFeatures", "deflationReason", "ageJustification", "notes", "note"]);
   });
 
   test("sending a ship back or banning needs the note only", async () => {
@@ -59,7 +60,7 @@ describe("the list of what Approve still needs", () => {
     const { firstMissingField, missingFields } = await import("../app/_components/ReviewForm");
     const needs = { verdict: "approved", value: () => "", checked: () => false, needsDeflationReason: true, ageFlag: true, reviewFields: [tick] };
     const list = missingFields(needs);
-    expect(list.map((m) => m.name)).toEqual(["note", "field_ran", "technicalFeatures", "deflationReason", "ageJustification", "notes"]);
+    expect(list.map((m) => m.name)).toEqual(["field_ran", "technicalFeatures", "deflationReason", "ageJustification", "notes", "note"]);
     expect(firstMissingField(needs)).toEqual(list[0]!);
   });
 });

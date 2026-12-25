@@ -134,7 +134,7 @@ export function McpTokens({
               content: (
                 <div className="flex flex-col gap-2 pt-3">
                   <span>{client.how}</span>
-                  <pre className="hc-mono whitespace-pre-wrap break-all">{client.text}</pre>
+                  <pre className="hc-mono whitespace-pre-wrap [overflow-wrap:anywhere]">{client.text}</pre>
                   {client.note && <Muted>{client.note}</Muted>}
                 </div>
               ),

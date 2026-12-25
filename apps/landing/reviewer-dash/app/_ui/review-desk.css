@@ -75,6 +75,24 @@
   background-color: var(--surface);
 }
 
+.rv-commit-bar,
+.rv-commit-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-4);
+  padding: var(--s-2) var(--s-4);
+  border-bottom: var(--hair) solid var(--border);
+}
+
+.rv-commit-bar {
+  justify-content: space-between;
+}
+
+.rv-commit-bar > .hc-input {
+  width: min(16rem, 100%);
+}
+
 /* A column too narrow for six cells stacks each commit instead of cutting the last ones off: the message first, the rest under it.
    The heads stay for screen readers. */
 @container (max-width: 780px) {

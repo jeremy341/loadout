@@ -296,7 +296,7 @@ export function ReviewDetailTabs({
       key: "commits",
       label: "Commits",
       // No number when the list could not be read: a 0 would read as "no commits".
-      count: commitsState.error ? undefined : commitsState.hasMore ? `${commitsState.commits.length}+` : commitsState.commits.length,
+      count: commitsState.error ? undefined : (commitsState.total ?? (commitsState.hasMore ? `${commitsState.commits.length}+` : commitsState.commits.length)),
     },
     ...(repoUrl ? [{ key: "readme" as const, label: "README" }] : []),
     { key: "journals", label: "Journals", count: currentJournals.length },
@@ -379,7 +379,7 @@ export function ReviewDetailTabs({
       <div {...panelProps("commits")}>
         {sampleShip && (
           <DataNote kind="sample" className="mx-4 mt-3">
-            These commits are sample evidence. No repository was read. Nothing here is saved.
+            No repository was read.
           </DataNote>
         )}
         <CommitList result={commitsState} projectId={projectId} onCommitsChange={setCommitsState} />

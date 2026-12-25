@@ -5,7 +5,7 @@ Ten tabs are too many to scan. Daily queues stay in the bar; the rest move under
 ## Scope
 
 - Bar: Needs review, Reviewed, Fraud reviews, Proposed bans, Spot check, More.
-- More: Stats, Ending score, Reviewer log, Audit notes, Guidelines. Each viewer sees only the ones their role already had.
+- More: Stats, Reviewer log, Audit notes, Guidelines. Ending score is hidden for now. Each viewer sees only the ones their role already had.
 - On a page under More, the button shows that page's name and takes the selected look.
 - Same addresses, access rules and counts. Fraud-only reviewers see no change.
 

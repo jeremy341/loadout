@@ -2594,8 +2594,24 @@ html[data-density="compact"] .rv-page {
   margin: 0;
 }
 
-.rv-desk-sheet > form {
+/* The LOADOUT checks section: its parts run edge to edge, ruled off from each other like the rest of the sheet. */
+.rv-desk-sheet > .rv-checks > .hc-details-body {
+  padding: 0;
+}
+
+.rv-checks > .hc-details-body > .hc-card {
+  background: transparent;
+  border-radius: 0;
+  box-shadow: none;
+  padding: var(--s-4) 20px 20px;
+}
+
+.rv-checks > .hc-details-body > form {
   padding: var(--s-3) 20px;
+}
+
+.rv-checks > .hc-details-body > * {
+  border-top: 1px solid var(--border);
 }
 
 .rv-desk-sheet > * + * {

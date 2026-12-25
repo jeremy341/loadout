@@ -5,6 +5,7 @@
 // typed, so there is nothing to forge. LOADOUT_GITHUB_TOKEN raises the limit from 60 calls an hour and only ever goes to api.github.com.
 import { REVIEW_SHIPS, type ReviewShip } from "@/lib/platform/review";
 import { fetchGithubReadme, forgetGithubReadme, parseGithubRepo } from "@/lib/platform/readme-source";
+import { MAX_LOADED_COMMITS } from "./commitSearch";
 import { reviewerSamplesOn } from "./reviewerSamples";
 
 export type GitProvider = "github" | "forgejo" | "gitlab";
@@ -16,6 +17,8 @@ export interface Commit {
   date: string;
   url: string;
   tracked?: number;
+  /** Why there is no tracked time, in a few words. Set by commitEvidence.ts. */
+  trackedNote?: string;
   additions?: number;
   deletions?: number;
   ai?: boolean;
@@ -33,6 +36,8 @@ export interface CommitResult {
   host?: string;
   /** Whether the host indicates additional commits exist past this page. */
   hasMore?: boolean;
+  /** Commits on the default branch, when there is more than one page of them and GitHub said how many. */
+  total?: number;
 }
 
 export interface RepoRef {
@@ -167,11 +172,24 @@ export function forgetRepo(repoUrl: string | null): void {
   for (const key of [...commitsCache.keys()]) if (key.startsWith(`${prefix}#`)) commitsCache.delete(key);
 }
 
+// The list does not say how many commits there are. Asked for one a page, GitHub's "last" link carries that number.
+async function countGithubCommits(path: string, options: GithubOptions): Promise<number | undefined> {
+  try {
+    const r = await ghFetch(`https://api.github.com/repos/${path}/commits?per_page=1`, options);
+    const last = r.ok ? /[?&]page=(\d+)[^<>]*>;\s*rel="last"/.exec(r.headers.get("link") ?? "") : null;
+    return last ? Number(last[1]) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 async function fetchGithubCommits(repoUrl: string, limit: number, page: number, options: GithubOptions): Promise<CommitResult> {
   const repo = parseGithubRepo(repoUrl)!;
   const path = `${repo.owner}/${repo.repo}`;
   const fail = (error: string, detail?: string): CommitResult => ({ repo: path, commits: [], error, detail, provider: "github", host: "github.com" });
   const perPage = Math.min(Math.max(1, limit), 100);
+  // Nothing past the desk's cap is read, whatever page the request names.
+  if ((page - 1) * perPage >= MAX_LOADED_COMMITS) return { repo: path, commits: [], error: null, provider: "github", host: "github.com", hasMore: false };
   const key = `${path.toLowerCase()}#${perPage}@${page}`;
   const hit = options.fetch ? undefined : commitsCache.get(key);
   if (hit && Date.now() - hit.at < CACHE_MS) return { ...hit.result, commits: hit.result.commits.map((c) => ({ ...c })) };
@@ -186,6 +204,7 @@ async function fetchGithubCommits(repoUrl: string, limit: number, page: number, 
     const commits = (json as GithubCommitJson[]).map(mapGithubCommit);
     const link = r.headers.get("link");
     const result: CommitResult = { repo: path, commits, error: null, provider: "github", host: "github.com", hasMore: link ? link.includes('rel="next"') : commits.length === perPage };
+    if (page === 1 && result.hasMore) result.total = await countGithubCommits(path, options);
     if (!options.fetch) remember(commitsCache, key, result);
     return { ...result, commits: result.commits.map((c) => ({ ...c })) };
   } catch {

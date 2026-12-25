@@ -30,6 +30,8 @@ model Person {
   // Text as HCA gave it (verified, pending, needs_submission ...). Never trusted on its own.
   verificationStatus String?
   hcaSyncedAt        DateTime?
+  // Whether HCA held a complete mailing address at the last sign-in (ship-gate.ts). The address itself is not kept here.
+  hcaHasAddress      Boolean?
   roles              RoleGrant[]
   sessions           Session[]
   projects           Project[]

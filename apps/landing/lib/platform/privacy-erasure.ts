@@ -331,6 +331,7 @@ async function redactRetainedRows(
       birthday: null,
       verificationStatus: null,
       hcaSyncedAt: null,
+      hcaHasAddress: null,
       statsVisible: false,
       slackId: null,
     },

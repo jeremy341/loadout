@@ -53,7 +53,9 @@ import { activeUses, EQUIP_STATUSES, TOOLBELT_MAX_PER_PROJECT } from "@/lib/plat
 export const metadata: Metadata = { title: "Project - LOADOUT" };
 
 // Ship blockers a builder clears by editing the project's details, so the next step opens Settings and not the journal.
-const FIXED_IN_SETTINGS: readonly string[] = ["description_required", "track_required", "source_required", "source_invalid", "demo_invalid"];
+const FIXED_IN_SETTINGS: readonly string[] = ["description_required", "track_required", "source_required", "source_invalid", "demo_required", "demo_invalid", "demo_is_repo", "design_demo_invalid", "build_demo_video_required", "repo_not_git", "repo_not_found", "demo_unreachable"];
+// A journal entry cannot clear these, so it is not offered as the next step for them.
+const NOT_FIXED_BY_JOURNAL: readonly string[] = ["cover_required", "hackatime_hours", "address_required"];
 
 export default async function ProjectPage({
   params,
@@ -124,7 +126,7 @@ export default async function ProjectPage({
   const shipHint = shipStatus === "needs-changes" ? "Read the changes requested" : !canShip ? "See where it stands" : triggerReason === null ? "Ready to ship" : null;
   const nextStepText = shipStatus === "needs-changes" ? (shipHint ?? "Read the changes requested") : canShip ? (triggerReason ?? shipHint ?? "Add a journal entry when you have work to record.") : (shipHint ?? "Check the current status in Ship.");
   // Which control is the one filled button for this state. It changes no rule: the ship page and the server still check everything.
-  const nextAction = !canShip ? "wait" : shipStatus === "needs-changes" ? "changes" : trigger === null ? "ship" : FIXED_IN_SETTINGS.includes(trigger.code) ? "details" : open ? "journal" : "wait";
+  const nextAction = !canShip ? "wait" : shipStatus === "needs-changes" ? "changes" : trigger === null ? "ship" : FIXED_IN_SETTINGS.includes(trigger.code) ? "details" : open && !NOT_FIXED_BY_JOURNAL.includes(trigger.code) ? "journal" : "wait";
   const shipRequirementsSummary = canShip ? (shipLine ?? "No blocking ship checks right now.") : "Check the Ship tab for the current project status.";
   // Same unit as the approved hours beside it: a number and H, hundredths at most.
   const loggedHours = Number.isInteger(stats.hours) ? stats.hours : Math.round(stats.hours * 100) / 100;

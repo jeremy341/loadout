@@ -5,6 +5,7 @@ import {
   attemptExpiry,
   checkAttempt,
   decideBinding,
+  hcaAddressOn,
   newRandom,
   parseIdentity,
   placeholderEmail,
@@ -147,6 +148,8 @@ export async function bindIdentity(identity: HcaIdentity, now = new Date()): Pro
       const synced = {
         verificationStatus: identity.verificationStatus,
         hcaSyncedAt: now,
+        // A yes or no for the ship check, never the address. Cleared while the address scope is off.
+        hcaHasAddress: hcaAddressOn() ? identity.hasAddress : null,
       };
       if (decision.action === "create") {
         const person = await tx.person.create({

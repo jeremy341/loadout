@@ -21,7 +21,9 @@ import { uploadsEnabled } from "./uploads";
 import { listSaved } from "./wishlist-data";
 
 // Ship blockers a builder clears by editing the project's details, so the step opens Settings and not the journal.
-const FIXED_IN_SETTINGS: readonly string[] = ["description_required", "track_required", "source_required", "source_invalid", "demo_invalid"];
+const FIXED_IN_SETTINGS: readonly string[] = ["description_required", "track_required", "source_required", "source_invalid", "demo_required", "demo_invalid", "demo_is_repo", "design_demo_invalid", "build_demo_video_required", "repo_not_git", "repo_not_found", "demo_unreachable"];
+// Blockers a journal entry cannot clear: the project page holds the image control and the rest are fixed outside LOADOUT.
+const NOT_FIXED_BY_JOURNAL: readonly string[] = ["cover_required", "hackatime_hours", "address_required"];
 
 export type NextStep = { text: string; label: string; href: string };
 
@@ -40,6 +42,7 @@ export function nextStepFor(project: { id: string; status: string }, blocker: Sh
   if (status === "needs-changes") return { text: "A reviewer asked for changes.", label: "See what to change", href: `${base}/ship` };
   if (!blocker) return { text: "Ready to ship.", label: "Review and ship", href: `${base}/ship` };
   if (FIXED_IN_SETTINGS.includes(blocker.code)) return { text: blocker.message, label: "Edit project details", href: projectTabHref(base, "settings") };
+  if (NOT_FIXED_BY_JOURNAL.includes(blocker.code)) return { text: blocker.message, label: "Open the project", href: base };
   return { text: blocker.message, label: "New journal entry", href: `${base}/journal/new` };
 }
 

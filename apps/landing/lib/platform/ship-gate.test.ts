@@ -7,7 +7,7 @@ const good: ShipProject = {
   description: "A small tool that turns a messy log file into a clean table.",
   track: "Tools",
   repoUrl: "https://github.com/someone/log-table",
-  demoUrl: null,
+  demoUrl: "https://demo.example.dev/app",
 };
 const entry = (hours = 2, length = 400, lapseUrl: string | null = null): ShipJournal => ({ hours, body: "x".repeat(length), lapseUrl });
 const codes = (project: ShipProject, journals: ShipJournal[], context: ShipContext = {}) => checkShip(project, journals, NOW, context).blockers.map((b) => b.code);
@@ -23,8 +23,8 @@ describe("checkShip", () => {
   });
 
   it("lists blockers in checklist order", () => {
-    const empty = { ...good, description: null, track: null, repoUrl: null };
-    expect(codes(empty, [])).toEqual(["description_required", "track_required", "source_required", "eligibility_blocked", "attestation_required"]);
+    const empty = { ...good, description: null, track: null, repoUrl: null, demoUrl: null };
+    expect(codes(empty, [])).toEqual(["description_required", "track_required", "source_required", "demo_required", "eligibility_blocked", "attestation_required"]);
   });
 
   it("needs a description of 40 characters", () => {
@@ -48,8 +48,11 @@ describe("checkShip", () => {
     expect(codes({ ...good, repoUrl: "https://localhost/a" }, [entry()], ready)).toEqual(["source_invalid"]);
   });
 
-  it("treats the demo as optional but checks it when given", () => {
-    expect(codes({ ...good, demoUrl: "" }, [entry()], ready)).toEqual([]);
+  it("needs a public https demo address", () => {
+    expect(codes({ ...good, demoUrl: "" }, [entry()], ready)).toEqual(["demo_required"]);
+    expect(codes({ ...good, demoUrl: null }, [entry()], ready)).toEqual(["demo_required"]);
+    expect(codes({ ...good, demoUrl: "   " }, [entry()], ready)).toEqual(["demo_required"]);
+    expect(codes({ ...good, track: "Hardware", demoUrl: null }, [entry(2, 400, "https://clips.example.test/watch")], ready)).toEqual(["demo_required"]);
     expect(codes({ ...good, demoUrl: "https://demo.example.dev/app" }, [entry()], ready)).toEqual([]);
     expect(codes({ ...good, demoUrl: "ftp://x.dev" }, [entry()], ready)).toEqual(["demo_invalid"]);
   });
@@ -99,7 +102,7 @@ describe("checkShip", () => {
 
   it("waits for unknown Lapse availability and only blocks on a known empty source", () => {
     const software = checkShip(good, [entry()], NOW, ready).items;
-    expect(software.filter((i) => i.state === "waiting").map((i) => i.code)).toEqual(["images_waiting", "readme_waiting", "hackatime_waiting"]);
+    expect(software.filter((i) => i.state === "waiting").map((i) => i.code)).toEqual(["cover_waiting", "images_waiting", "readme_waiting", "address_waiting", "hackatime_waiting"]);
     const hardwareProject = { ...good, track: "Hardware" };
     const unknown = checkShip(hardwareProject, [entry()], NOW, ready);
     expect(unknown.blockers.map((blocker) => blocker.code)).not.toContain("lapse_required");
@@ -151,7 +154,8 @@ describe("checkShip", () => {
       lapseRecordings: 1,
       finishedBuild: true,
     };
-    const project = { ...good, track: "Hardware" };
+    // A finished build needs a video demo, as in Pixl.
+    const project = { ...good, track: "Hardware", demoUrl: "https://youtu.be/controller-demo" };
     const result = checkShip(project, [entry()], NOW, context);
     expect(result.items.find((item) => item.code === "cad_source_missing")?.state).toBe("pass");
     expect(result.ok).toBe(true);
@@ -282,5 +286,47 @@ describe("the image check and the uploads flag", () => {
   it("leaves out entries created before the rule starts", () => {
     expect(codes(good, [withPhotos(8, 0, false)], onReady)).not.toContain("journal_images");
     expect(codes(good, [entry()], onReady)).not.toContain("journal_images");
+  });
+});
+
+describe("the project image", () => {
+  const onReady: ShipContext = { ...ready, uploadsOn: true };
+  const item = (project: ShipProject, context: ShipContext) => checkShip(project, [], NOW, context).items.find((i) => i.code.startsWith("cover_"));
+
+  it("is required when uploads are on", () => {
+    expect(codes(good, [], { ...onReady, hasCover: false })).toEqual(["cover_required"]);
+    expect(item(good, { ...onReady, hasCover: true })?.state).toBe("pass");
+  });
+
+  it("only waits while uploads are off or the project is locked", () => {
+    expect(item(good, { ...ready, hasCover: false })?.state).toBe("waiting");
+    expect(item({ ...good, status: "approved", rejectedAt: NOW }, { ...onReady, hasCover: false })?.state).toBe("waiting");
+  });
+});
+
+describe("the Hackatime hour", () => {
+  it("blocks a software ship under 1 hour of real data", () => {
+    expect(codes(good, [], { ...ready, hackatimeSeconds: 3599 })).toEqual(["hackatime_hours"]);
+    expect(codes(good, [], { ...ready, hackatimeSeconds: 0 })).toEqual(["hackatime_hours"]);
+    expect(codes(good, [], { ...ready, hackatimeSeconds: 3600 })).toEqual([]);
+  });
+
+  it("waits without real data, and journal hours don't stand in", () => {
+    const result = checkShip(good, [], NOW, { ...ready, hackatimeSeconds: null });
+    expect(result.items.find((i) => i.code === "hackatime_waiting")?.state).toBe("waiting");
+    expect(codes(good, [entry(5, 600)], { ...ready, hackatimeSeconds: 0 })).toEqual(["hackatime_hours"]);
+  });
+
+  it("has no floor for Hardware", () => {
+    const result = checkShip({ ...good, track: "Hardware" }, [entry()], NOW, { ...ready, hackatimeSeconds: 0 });
+    expect(result.items.some((i) => i.code.startsWith("hackatime_"))).toBe(false);
+  });
+});
+
+describe("the mailing address", () => {
+  it("blocks only on a reported missing address", () => {
+    expect(codes(good, [], { ...ready, hasMailingAddress: false })).toEqual(["address_required"]);
+    expect(codes(good, [], { ...ready, hasMailingAddress: true })).toEqual([]);
+    expect(checkShip(good, [], NOW, { ...ready, hasMailingAddress: null }).items.find((i) => i.code === "address_waiting")?.state).toBe("waiting");
   });
 });

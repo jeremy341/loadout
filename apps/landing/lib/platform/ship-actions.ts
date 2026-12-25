@@ -22,6 +22,7 @@ import { toShipJournal } from "./media-data";
 import { lockProjectJournal } from "./journal-lock";
 import { uploadsEnabled } from "./uploads";
 import { shipSources } from "./ship-sources";
+import { checkShipLinks } from "./link-check";
 import { checkShip, needsChangeNote, shipsAgain, type ShipBlocker } from "./ship-gate";
 import { checkProjectRecordInput } from "./project-record";
 import { notifyResubmitted } from "./review-notify";
@@ -48,6 +49,7 @@ function refresh(projectId: string) {
 const FIELD_FOR_CODE: Record<string, string> = { attestation_required: "attested", change_note_required: "changeNote" };
 const SHIP_FIELDS = {
   id: true,
+  ownerId: true,
   title: true,
   status: true,
   description: true,
@@ -118,6 +120,8 @@ export async function submitShip(_prev: FormState, formData: FormData): Promise<
   const changeNote = text(formData.get("changeNote"));
   // The README and the account checks wait on other services, so they run before the journal lock is taken.
   const sources = await shipSources(project);
+  // Only at submit, never on page views. Off in tests, whose addresses are made up.
+  const links = process.env.LOADOUT_LINK_CHECK === "off" || process.env.NODE_ENV === "test" ? undefined : await checkShipLinks(project);
   const eligibility = await eligibilityRefusal(viewer);
   const uploadsOn = uploadsEnabled();
   const attested = text(formData.get("attested")) === "on";
@@ -131,7 +135,7 @@ export async function submitShip(_prev: FormState, formData: FormData): Promise<
     const current = await tx.project.findFirst({ where: { id: project.id, ownerId: viewer.id, status: project.status, rejectedAt: project.rejectedAt, ...NOT_ARCHIVED }, select: SHIP_FIELDS });
     if (!current) return { ok: false as const, state: error(CHANGED) };
     // README text was fetched before the transaction. If the source link changed meanwhile, that text no longer belongs to this project.
-    if (current.repoUrl !== project.repoUrl) return { ok: false as const, state: error(CHANGED) };
+    if (current.repoUrl !== project.repoUrl || current.demoUrl !== project.demoUrl) return { ok: false as const, state: error(CHANGED) };
     if (submissionsClosedFor({ ...current, status: canonicalStatus(current.status) }, now, deadline)) return { ok: false as const, state: error(SUBMISSIONS_CLOSED_MESSAGE) };
     const entries = await tx.journalEntry.findMany({
       where: { projectId: current.id, author: { bannedAt: null } },
@@ -143,6 +147,9 @@ export async function submitShip(_prev: FormState, formData: FormData): Promise<
       uploadsOn,
       eligibilityRefusal: eligibility,
       ...sources,
+      links,
+      // Read again under the lock: removing a cover takes it too, so one cannot disappear between the check and the submit.
+      ...(uploadsOn ? { hasCover: Boolean(await tx.journalMedia.findFirst({ where: { projectId: current.id, kind: "cover", deletedAt: null }, select: { id: true } })) } : {}),
       attested,
       changeNote,
       priorApprovedMinutes: current.approvedMinutes,

@@ -213,6 +213,14 @@ Kernel asked on 22 December 2026 for the features left out on the same day to be
 - **Left out.** Pixl's custom workspace emoji, as Kernel asked.
 - **For the owner.** These features now apply to 13 to 18 year olds: roasts can name another member in public, style notes are stored about them unless they send `memory off`, slang meanings come from a user-written dictionary, and web search queries leave for Brave Search. The safeguards are listed in the bot README; whether they are enough is the owner's call. No Pixorpheus code was copied; see [ATTRIBUTION.md](ATTRIBUTION.md#slack-bot-rest-of-pixorpheus-features-2026-12-22).
 
+## Owner decision — 25 December 2026: a demo is required to ship
+
+A project needs a public `https` demo address to be submitted, as in Pixl (`demo_required` in `apps/server/src/routes/projects.ts`). The ship gate (`ship-gate.ts`) blocks with `demo_required` when there is none and `demo_invalid` when the address is bad. Creating and saving a project still work without one. It applies to every track, Hardware included.
+
+## Owner decision — 25 December 2026: ship requirements match Pixl
+
+A submission also needs what Pixl's ship route needs: a project image, 1 hour of Hackatime for software (none for Hardware), and a mailing address from Hack Club Auth. Each blocks only when the builder can clear it, and otherwise shows as waiting: the image while uploads are off or the project is locked; the hour without a healthy Hackatime link and a mapped project; the address while the `address` scope is off. The account stores only a yes or no for the address. Unlike Pixl, a postcode is not required for an address to count, and journal hours never stand in for Hackatime time. Journal entries stay optional.
+
 ## Open owner questions
 
 These are not decided. Do not answer them in public copy. Each one needs an owner decision.

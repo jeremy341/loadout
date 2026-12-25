@@ -849,6 +849,16 @@ function sampleAudit(project: ProjectRow, reviewer: string, verdict: ReviewAudit
   };
 }
 
+// Real ships only: the sample desk has none waiting for a score. The platform action checks who may (maySkipFraudScore).
+export async function moveToSpotCheck(formData: FormData): Promise<void> {
+  const access = await requireReviewAction("reviewer");
+  const projectId = Number(formData.get("projectId") ?? 0);
+  if (!isRealId(projectId)) return;
+  if (!(await gateShip(access, projectId))) bounce(projectId, "Project not found.");
+  await real(projectId, formData, skipFraudScore);
+  redirect("/review/spot-check");
+}
+
 export async function sendBackToFirstPass(formData: FormData): Promise<void> {
   const access = await requireReviewAction("reviewer");
   const projectId = Number(formData.get("projectId") ?? 0);

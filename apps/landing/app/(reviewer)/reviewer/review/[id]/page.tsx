@@ -5,7 +5,8 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { requirePage, requireGuidelinesAck } from "@/reviewer-dash/lib/guard";
 import { decryptPII } from "@/lib/platform/pii-crypto";
-import { builderDetailsView, builderNameFor, canSeeBuilderPII, viewerIsOnProject, withoutReviewerNotes } from "@/reviewer-dash/lib/reviewAccess";
+import { builderDetailsView, builderNameFor, canSeeBuilderPII, viewerIsOnProject, withoutReviewerNotes, slackIdFromActorName } from "@/reviewer-dash/lib/reviewAccess";
+import { PASSED_ON_HREF, shipVisibility } from "@/reviewer-dash/lib/shipVisibility";
 import {
   getProject,
   REVIEW_LOCK_MS,
@@ -182,13 +183,12 @@ export default async function ReviewDetail({
   ]);
   if (!data) notFound();
   const { project: p, journals } = data;
-  // A reviewer restricted to one queue can't open a project from the other.
-  // Treat it the same as a missing project rather than exposing that it exists.
-  if (access.reviewQueues !== "both" && p.kind !== access.reviewQueues) notFound();
-  // Second pass (second pass) belongs to final reviewers, integrity reviewers and owners. A normal reviewer gets the same
-  // "not found" as a missing project, so the first-pass triage notes never reach them.
-  // A ship waiting for its fraud score has a first pass too, so the same rule holds.
-  if ((p.status === "second_review" || p.status === "fraud_review") && !access.canFraudReview) notFound();
+  // A reviewer restricted to one queue can't open a project from the other, and a ship in second review or waiting for its
+  // fraud score belongs to final reviewers, integrity reviewers and owners (so the first-pass triage notes never reach anyone
+  // else). Both read the same as a missing project. The first-pass reviewer of such a ship goes back to the queue instead.
+  const visibility = shipVisibility(access, { kind: p.kind, status: p.status, passedByViewer: slackIdFromActorName(p.first_pass_by) === viewer });
+  if (visibility === "missing") notFound();
+  if (visibility === "passed_on") redirect(PASSED_ON_HREF);
   // First pass: a project reserved for another reviewer can't be opened (owners
   // and full_queue reviewers exempt). The queue greys it out, this covers
   // someone typing the URL. See lib/reviewAssignment.ts.

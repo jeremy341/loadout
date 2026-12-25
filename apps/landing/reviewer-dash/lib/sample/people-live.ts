@@ -89,6 +89,19 @@ export async function listLiveAccounts(needle: string, range: { skip?: number; t
   return rows.map(accountToUserRow);
 }
 
+// The display name only (the MCP search), with % and _ read as themselves.
+const named = (needle: string) => ({ displayName: { contains: needle.replace(/[\\%_]/g, "\\$&"), mode: "insensitive" as const } });
+
+export async function countAccountsByName(needle: string): Promise<number> {
+  return databaseConfigured() ? db().person.count({ where: named(needle) }) : 0;
+}
+
+export async function listAccountsByName(needle: string, take: number): Promise<UserRow[]> {
+  if (!databaseConfigured()) return [];
+  const rows = await db().person.findMany({ where: named(needle), orderBy: [{ createdAt: "desc" }, { id: "desc" }], take, select: SELECT });
+  return rows.map(accountToUserRow);
+}
+
 // The ships the desk holds, grouped by owner. A read failure propagates so a broken query is not shown as zero projects.
 export async function liveProjectsByOwner(): Promise<Map<string, ProjectRow[]>> {
   const byOwner = new Map<string, ProjectRow[]>();
@@ -103,24 +116,37 @@ export async function liveProjectsByOwner(): Promise<Map<string, ProjectRow[]>> 
 }
 
 // The fields a project search reads: the title and number it matches on, and the kind and status the evidence check uses.
-export type SearchShip = Pick<ProjectRow, "id" | "name" | "kind" | "status">;
+export type SearchShip = Pick<ProjectRow, "id" | "name" | "kind" | "status" | "assigned_reviewer_slack_id" | "assigned_at" | "shipped_at">;
 
-// The same ships as liveProjectsByOwner, in the same order and grouped the same way, read with four columns instead of a full
-// snapshot (journals, collaborators, grants, names). A search runs on every keystroke, so it must not load the whole desk.
+// The same ships as liveProjectsByOwner, in the same order and grouped the same way, read with a few columns instead of a full
+// snapshot (journals, collaborators, grants). The only names read are the reserving reviewers', for the reservation rule. A search runs on every keystroke, so it must not load the whole desk.
 // The query's ordering and status filter are the ones listDeskShips uses; lib/real.ts maps the status and kind the same way.
 export async function searchShipsByOwner(): Promise<Map<string, SearchShip[]>> {
   const { DESK_STATUSES } = await import("@/lib/platform/review-data");
   const { kindOfTrack } = await import("@/lib/platform/review-decisions");
-  const { reviewStatusOf } = await import("../real");
+  const { assignmentView } = await import("@/lib/platform/review-data");
+  const { reviewStatusOf, staffPeople } = await import("../real");
   const rows = await db().project.findMany({
     where: { OR: [{ status: { in: [...DESK_STATUSES] } }, { archivedAt: { not: null } }, { rejectedAt: { not: null } }] },
-    select: { seq: true, title: true, track: true, status: true, ownerId: true },
+    select: { seq: true, title: true, track: true, status: true, ownerId: true, assignedTo: true, assignmentRemindedAt: true, reshippedAt: true, submittedAt: true },
     orderBy: [{ firstShippedAt: "asc" }, { submittedAt: "asc" }, { seq: "asc" }],
   });
+  const assignees = await staffPeople([...new Set(rows.flatMap((row) => (row.assignedTo ? [row.assignedTo] : [])))]);
+  const now = new Date();
   const byOwner = new Map<string, SearchShip[]>();
   for (const row of rows) {
     const list = byOwner.get(row.ownerId) ?? [];
-    list.push({ id: row.seq, name: row.title, kind: kindOfTrack(row.track), status: reviewStatusOf(row.status) });
+    // The reservation fields, filled as lib/real.ts projectRow fills them for the queue and the review page.
+    const reserved = row.assignedTo && (assignmentView(row, now).locked || row.status === "needs-changes");
+    list.push({
+      id: row.seq,
+      name: row.title,
+      kind: kindOfTrack(row.track),
+      status: reviewStatusOf(row.status),
+      assigned_reviewer_slack_id: reserved ? (assignees.get(row.assignedTo!)?.handle ?? row.assignedTo!) : "",
+      assigned_at: row.reshippedAt?.toISOString() ?? null,
+      shipped_at: (row.reshippedAt ?? row.submittedAt)?.toISOString() ?? null,
+    });
     byOwner.set(row.ownerId, list);
   }
   return byOwner;

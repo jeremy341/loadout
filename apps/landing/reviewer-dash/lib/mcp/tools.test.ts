@@ -97,6 +97,8 @@ function queueRow(over: Partial<ShippedProject> = {}): ShippedProject {
 
 type Calls = { propose: unknown[]; lift: unknown[]; claimed: Set<string> };
 
+const found = <T,>(rows: T[], total = rows.length) => ({ rows, total });
+
 function sources(over: Partial<McpSources> = {}, calls: Calls = { propose: [], lift: [], claimed: new Set() }): McpSources {
   return {
     now: () => NOW,
@@ -111,27 +113,26 @@ function sources(over: Partial<McpSources> = {}, calls: Calls = { propose: [], l
       { verdict: "needs_changes", created_at: "2026-10-01T00:00:00Z" },
     ] as never,
     guidelinesVersion: async () => 1,
-    tickets: async () => [
+    tickets: async () => found([
       { msg_ts: "1794759095.100006", description: "Help please", title: "Stuck", status: "open", opened_by_slack_id: "U01234567AB", claimed_by_slack_id: null, closed_by_slack_id: null, closed_at: null, permalink: null, ticket_number: 7 },
-    ],
-    deskOrders: async () => [
+    ]),
+    deskOrders: async () => found([
       { ref: "lo-1101", kind: "shop", label: "lo-1101", item: "Soldering iron", stage: null, stageLabel: "Waiting", country: "DE", totalOre: 120, budgetCents: 2500, claimerName: null, claimedByViewer: false, flagged: false, placedAt: new Date("2026-12-19T00:00:00Z"), lastAt: new Date("2026-12-19T00:00:00Z") },
-    ],
-    players: async () => [
+    ]),
+    players: async () => found([
       { ...(SECRETS as object), id: "p-builder", display_name: "kestrel", created_at: "2026-11-01T00:00:00Z", live: true, projectCount: 1, violationCount: 0, activeBan: false } as never,
-    ],
-    reports: async () => [
+    ]),
+    reports: async (status) => found([
       { id: 312, reporter_id: "p-a", target_id: "p-builder", reason: "Copied project", rule: "Originality" as never, subject: "Project: Weather clock", status: "open", handled_by: "", handled_at: null, created_at: "2026-12-18T00:00:00Z", anonymous: false, reporter_name: "otter", target_name: "kestrel" },
       { id: 313, reporter_id: "p-a", target_id: "p-builder", reason: "Old", rule: "Other" as never, subject: "Project: x", status: "resolved", handled_by: "", handled_at: null, created_at: "2026-12-01T00:00:00Z", anonymous: false, reporter_name: "otter", target_name: "kestrel" },
-    ],
-    bans: async () => [
+    ].filter((report) => report.status === status)),
+    bans: async () => found([
       { id: 1, user_id: "p-builder", reason: "Spam", banned_by: "p-owner", expires_at: null, lifted_at: null, created_at: "2026-12-01T00:00:00Z", users: { id: "p-builder", display_name: "kestrel", real_name: SECRETS.real_name } } as BanRow,
-      { id: 2, user_id: "p-x", reason: "Old", banned_by: "p-owner", expires_at: "2026-12-02T00:00:00Z", lifted_at: null, created_at: "2026-12-01T00:00:00Z" } as BanRow,
-    ],
-    auditEvents: async () => [
+    ]),
+    auditEvents: async () => found([
       { at: new Date(NOW), actorId: "p-owner", action: "guard.mcp.loadout_whoami", targetType: "Guard", targetId: "", reason: "result=ok" },
       { at: new Date(NOW), actorId: "p-owner", action: "moderation.ban", targetType: "person", targetId: "p-builder", reason: "free text with jane@example.com" },
-    ],
+    ]),
     team: async () => [{ name: "Tamsin", owner: false, roles: ["reviewer"] }],
     activeTokens: async () => [],
     person: async (id) => (id === "p-builder" ? { id, displayName: "kestrel", activeBans: 0 } : id === "p-banned" ? { id, displayName: "heron", activeBans: 1 } : null),
@@ -272,6 +273,23 @@ describe("read tools return only allowlisted fields", () => {
     await expect(run("orders_queue", fulfiller(), {}, sources({ deskOrders: async () => null }))).rejects.toThrow("no database");
     const out = await run("orders_queue", fulfiller());
     expect((out.orders as Record<string, unknown>[])[0]!.budget_usd).toBe(25);
+  });
+
+  test("a cut list says so and how many there are", async () => {
+    const asked: unknown[] = [];
+    const cut = sources({
+      reports: async (status, limit) => {
+        asked.push(status, limit);
+        return { rows: [], total: 812 };
+      },
+      tickets: async () => ({ rows: [], total: 0 }),
+    });
+    const reports = await serverFor(owner(), cut).call("reports_open", { limit: 5 });
+    expect(JSON.parse(reports.content[0].text)).toMatchObject({ total: 812, truncated: true });
+    // The status and the limit go to the source, so the cut is made after the status filter.
+    expect(asked).toEqual(["open", 5]);
+    const tickets = await serverFor(owner(), cut).call("tickets_open");
+    expect(JSON.parse(tickets.content[0].text)).toMatchObject({ total: 0, truncated: false });
   });
 
   test("player_find, reports_open and bans_active carry no personal fields", async () => {

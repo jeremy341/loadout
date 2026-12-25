@@ -17,6 +17,7 @@ import {
   type TypeFilter,
 } from "@/lib/platform/fulfilment-desk";
 import { listDeskRows, rosterName, type DeskRow } from "@/lib/platform/fulfilment-desk-data";
+import { ListPager } from "@/reviewer-dash/app/_components/ListPager";
 import { StageBadge } from "./parts";
 import "./desk.css";
 
@@ -91,10 +92,11 @@ export default async function FulfilmentListPage({ searchParams }: { searchParam
     );
   }
 
-  const [{ rows, hasNext }, fulfillerName] = await Promise.all([
+  const [found, fulfillerName] = await Promise.all([
     listDeskRows(filters, viewer),
     filters.fulfiller ? rosterName(filters.fulfiller) : Promise.resolve(null),
   ]);
+  const { rows } = found;
   const title = filters.mine ? "My queue" : "Fulfilment";
 
   return (
@@ -231,15 +233,7 @@ export default async function FulfilmentListPage({ searchParams }: { searchParam
         </>
       )}
 
-      {filters.page > 1 || hasNext ? (
-        <nav className="fd-pager" aria-label="Pages">
-          <span className="hc-muted">Page {filters.page}</span>
-          <span className="fd-pager-links">
-            {filters.page > 1 ? <Link href={deskHref(filters, { page: filters.page - 1 })} className={buttonClass("outline", "sm")}>Previous</Link> : null}
-            {hasNext ? <Link href={deskHref(filters, { page: filters.page + 1 })} className={buttonClass("outline", "sm")}>Next</Link> : null}
-          </span>
-        </nav>
-      ) : null}
+      <ListPager slot={found} hrefFor={(n) => deskHref(filters, { page: n })} />
     </div>
   );
 }

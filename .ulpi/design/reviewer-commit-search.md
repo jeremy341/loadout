@@ -26,3 +26,5 @@ Applies to the commit list on the ship page and the project page. Existing desk 
 ## Above the list
 
 One row: repo, count and dates, then a small search box (label for screen readers). What the search covers and the match count show only while searching. The "Coded" explanation is the column head's tooltip.
+
+Line counts and diff lines use the status green and red, with the + and - kept.

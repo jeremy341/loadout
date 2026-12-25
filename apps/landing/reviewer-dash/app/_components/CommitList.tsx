@@ -123,8 +123,8 @@ function DiffView({ projectId, sha }: { projectId: number; sha: string }) {
             <Mono>{file.path}</Mono>
             {file.status !== "modified" && <Badge>{file.status}</Badge>}
             <span className="hc-mono ml-auto shrink-0 text-xs tabular-nums">
-              <span>+{file.additions}</span>{" "}
-              <span className="hc-muted">-{file.deletions}</span>
+              <span className="rv-add">+{file.additions}</span>{" "}
+              <span className="rv-del">-{file.deletions}</span>
             </span>
           </summary>
           {file.patch ? (
@@ -303,8 +303,8 @@ function CommitRow({
                 className={`hc-mono text-xs tabular-nums ${dump ? "font-bold" : ""}`}
                 title={dump ? "Huge amount of code vs almost no tracked coding time: possible paste or AI dump." : "Lines added / removed"}
               >
-                <span>+{c.additions}</span>{" "}
-                <span className="hc-muted">-{c.deletions ?? 0}</span>
+                <span className="rv-add">+{c.additions}</span>{" "}
+                <span className="rv-del">-{c.deletions ?? 0}</span>
               </span>
             )}
           </td>

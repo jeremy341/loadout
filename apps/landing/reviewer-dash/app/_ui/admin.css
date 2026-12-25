@@ -2453,13 +2453,21 @@ html[data-density="compact"] .rv-page {
   white-space: pre;
 }
 
+/* Added lines are green and removed lines red. The + and - stay, so colour is never the only sign. */
+.rv-add {
+  color: var(--st-ok);
+}
+
+.rv-del {
+  color: var(--st-err);
+}
+
 .hc-diff-file pre span[data-kind="add"] {
-  background: light-dark(rgb(0 0 0 / 0.07), rgb(255 255 255 / 0.12));
+  background: var(--st-ok-soft);
 }
 
 .hc-diff-file pre span[data-kind="del"] {
-  color: var(--secondary);
-  background: repeating-linear-gradient(135deg, light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.12)) 0 2px, transparent 2px 6px);
+  background: var(--st-err-soft);
 }
 
 .hc-diff-file pre span[data-kind="hunk"] {

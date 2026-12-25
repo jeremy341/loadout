@@ -58,7 +58,6 @@ import { DoubleDipBanner } from "@/reviewer-dash/app/_components/DoubleDipBanner
 import { ChecksToLookAt, FraudChecksPanel } from "@/reviewer-dash/app/_components/FraudChecksPanel";
 import { ReviewPipelineSteps } from "@/reviewer-dash/app/_components/ReviewPipelineSteps";
 import { SecondPassChecklist } from "@/reviewer-dash/app/_components/SecondPassChecklist";
-import { ORE_PER_HOUR, TRACK_XP_PER_HOUR } from "@/lib/platform/review";
 import type { Track } from "@/lib/platform/progress";
 import { ReviewDetailTabs } from "@/reviewer-dash/app/_components/ReviewDetailTabs";
 import { QueueBackLink } from "../QueueMemory";
@@ -609,28 +608,9 @@ export default async function ReviewDetail({
       {canReview ? (
         <>
           <Card>
-            {/* One row, so the note field stays on screen at 720px tall. Everything that repeats on every ship sits under the link. */}
-            <div className="rf-head">
-              <h3 className="hc-heading text-base">
-                {isProposedBan ? "Final pass" : secondPassStage ? "Spot check" : "First pass"}
-              </h3>
-              <details className="rv-howto">
-                <summary>How this pass works</summary>
-                <p className="hc-caption text-sm">
-                  {isProposedBan
-                    ? `A first-pass reviewer proposed banning this. ${canBan ? "Confirm it, overturn it, or request changes." : "Overturn it or request changes; only an owner can confirm a ban."} Overturning returns the ship to Spot check and credits nothing yet. Every verdict needs a note.`
-                    : secondPassStage
-                      ? `The final verdict, after the first pass. Approving credits ${ORE_PER_HOUR} Ore and ${TRACK_XP_PER_HOUR} Track XP for each approved hour. Every verdict needs a note. You can only lower the credited hours.`
-                      : "Every verdict needs a note. Approving sends this to Spot check, where an owner or a final reviewer gives the verdict, so even with final-reviewer rights your first look is still a proposal. You can only lower the credited hours."}
-                </p>
-                {isReal && (
-                  <p className="hc-caption mt-2 text-sm">
-                    The ship&apos;s hours are the sum of its journal entries. Lower a single entry on the Journals tab, or lower the
-                    total here; an entry you leave alone counts in full.
-                  </p>
-                )}
-              </details>
-            </div>
+            <h3 className="hc-heading mb-2 text-base">
+              {isProposedBan ? "Final pass" : secondPassStage ? "Spot check" : "First pass"}
+            </h3>
             {!claimedByOther ? (
               <ReviewForm
               claimed={hasActiveClaim}

@@ -117,16 +117,15 @@ test.describe("the review desk", () => {
     await expect(page.getByText("Not claimed yet").or(page.getByText("Review claimed by you"))).toBeVisible();
   });
 
-  test("editing the form shows the one-track line, the live credit line and the verdict buttons", async ({ page }) => {
+  test("editing the form shows the live credit line and the verdict buttons", async ({ page }) => {
     await startReviewing(page);
-    await expect(page.getByText(/All Track XP from this ship goes to this track/)).toBeVisible();
-    const credit = page.getByText(/^Credit: \d+ Ore/);
-    await expect(credit).toBeVisible();
-    // Hours can only be lowered; the credit line follows without a save.
+    // Hours, Ore and Track XP are stated once, by the buttons, and follow the hours field without a save.
+    const credit = page.locator(".rf-bar-credit");
+    await expect(credit).toHaveText("Proposes 6h · 60 Ore · 60 Track XP for the final pass");
     await page.getByLabel("Hours to credit").fill("5");
-    await expect(credit).toHaveText(/^Credit: 50 Ore/);
+    await expect(credit).toContainText("50 Ore");
     await page.getByLabel("Hours to credit").fill("6");
-    await expect(credit).toHaveText(/^Credit: 60 Ore/);
+    await expect(credit).toContainText("60 Ore");
     for (const name of ["Approve", "Request changes", "Propose ban"]) {
       await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
     }
@@ -182,6 +181,35 @@ test.describe("the review desk", () => {
     await expect(page.getByText(/Sending your verdict in/)).toHaveCount(0);
     // Nothing was sent: the ship is still in this stage and the notes are still there.
     await expect(page.getByLabel("Note to the builder")).toHaveValue("Nice work on the assembler. Keep it up!");
+  });
+
+  test("what Approve still needs is listed, and each item focuses its field", async ({ page }) => {
+    await startReviewing(page);
+    const list = page.getByRole("list", { name: "Approve still needs" });
+    await list.getByRole("button", { name: "Additional notes" }).click();
+    await expect(page.getByLabel("Additional notes")).toBeFocused();
+    await page.getByLabel("Additional notes").fill("Checked on the repository.");
+    await expect(list.getByRole("button", { name: "Additional notes" })).toHaveCount(0);
+  });
+
+  test("Request changes offers the reasons first, Esc backs out and a second press sends", async ({ page }) => {
+    await startReviewing(page);
+    await page.getByLabel("Note to the builder").fill("Please add run steps to the README.");
+    const reasons = page.getByRole("group", { name: "Reason for requesting changes" });
+    const send = page.getByRole("button", { name: "Request changes", exact: true });
+    await expect(reasons).toHaveCount(0);
+    await send.click();
+    await expect(reasons.getByRole("button").first()).toBeFocused();
+    await expect(page.getByText(/Sending your verdict in/)).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(reasons).toHaveCount(0);
+    await expect(send).toBeFocused();
+    await page.keyboard.press("Control+Shift+Enter");
+    await expect(reasons).toBeVisible();
+    await page.keyboard.press("Control+Shift+Enter");
+    await expect(page.getByText("Sending your verdict in 5s")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByText(/Sending your verdict in/)).toHaveCount(0);
   });
 
   test("there is one ban path: the Actions tab points to the verdict bar", async ({ page }) => {

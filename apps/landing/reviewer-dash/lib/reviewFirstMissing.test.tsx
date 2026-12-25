@@ -53,3 +53,13 @@ describe("the first field a verdict still needs", () => {
     }
   });
 });
+
+describe("the list of what Approve still needs", () => {
+  test("names every missing field in form order, starting with the one a press would report", async () => {
+    const { firstMissingField, missingFields } = await import("../app/_components/ReviewForm");
+    const needs = { verdict: "approved", value: () => "", checked: () => false, needsDeflationReason: true, ageFlag: true, reviewFields: [tick] };
+    const list = missingFields(needs);
+    expect(list.map((m) => m.name)).toEqual(["note", "field_ran", "technicalFeatures", "deflationReason", "ageJustification", "notes"]);
+    expect(firstMissingField(needs)).toEqual(list[0]!);
+  });
+});

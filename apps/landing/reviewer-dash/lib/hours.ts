@@ -62,3 +62,27 @@ export function computeClaimedHours(params: {
 
   return round(rawTrackedHours + journalHours);
 }
+
+export type TimeSplitRow = { key: "tracked" | "journals"; label: string; hours: number };
+
+/**
+ * The rows that make up logged time, in whole minutes so they add up to the total shown. Whatever is not journals is tracked time
+ * the total already counts (only sample ships carry it). Hackatime that the total does not count is returned apart, as evidence.
+ */
+export function timeSplit(params: {
+  loggedHours: number;
+  journalHours: number;
+  hardware: boolean;
+  /** Unrounded Hackatime evidence, or null when there is none. */
+  hackatimeHours: number | null;
+}): { counted: TimeSplitRow[]; evidence: { hours: number | null } | null } {
+  const { loggedHours, journalHours, hardware, hackatimeHours } = params;
+  const total = Math.round(loggedHours * 60);
+  const journals = Math.min(total, Math.round(journalHours * 60));
+  const tracked = total - journals;
+  const counted: TimeSplitRow[] = [{ key: "journals", label: "Journals", hours: journals / 60 }];
+  if (tracked > 0) counted.unshift({ key: "tracked", label: hardware ? "Lapse" : "Hackatime", hours: tracked / 60 });
+  // The Hackatime row already says it when the counted time and the evidence are the same figure.
+  const inTotal = !hardware && tracked > 0 && hackatimeHours !== null && Math.round(hackatimeHours * 60) === tracked;
+  return { counted, evidence: inTotal ? null : { hours: hackatimeHours } };
+}

@@ -103,6 +103,9 @@ export async function fetchRepoInputs(ref: RepoRef, token: string | null, fetchI
 
 export type PromptInput = { kind: ProjectKind; name: string; description: string; readme: string; files: string[] | null; asked: Requirement[] };
 
+// A submitter's text must not be able to end the block it sits in and speak as the instructions around it.
+const fenced = (text: string): string => text.replace(/<(?=\s*\/?\s*(?:name|description|files|readme)\b)/gi, "&lt;");
+
 export function buildPrompt(p: PromptInput): string {
   const files = p.files
     ? p.files.slice(0, MAX_FILES_IN_PROMPT).join("\n") + (p.files.length > MAX_FILES_IN_PROMPT ? `\n... and ${p.files.length - MAX_FILES_IN_PROMPT} more` : "")
@@ -125,13 +128,13 @@ Then "notes": up to 5 short observations for the human reviewer about quality (d
 Reply with JSON only, no prose:
 {"requirements":{"<id>":{"met":true,"confident":true,"evidence":"..."}},"notes":["..."],"summary":"..."}
 
-<name>${p.name.slice(0, 200)}</name>
-<description>${p.description.slice(0, 2000)}</description>
+<name>${fenced(p.name.slice(0, 200))}</name>
+<description>${fenced(p.description.slice(0, 2000))}</description>
 <files>
-${files}
+${fenced(files)}
 </files>
 <readme>
-${p.readme.slice(0, MAX_README_CHARS)}
+${fenced(p.readme.slice(0, MAX_README_CHARS))}
 </readme>`;
 }
 

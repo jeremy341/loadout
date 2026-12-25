@@ -1,0 +1,12 @@
+[
+  { "name": "queue-health", "schedule": "*/10 * * * *" },
+  { "name": "session-cleanup", "schedule": "17 * * * *" },
+  { "name": "sponsor-cleanup", "schedule": "*/5 * * * *" },
+  { "name": "rate-limit-cleanup", "schedule": "23 * * * *" },
+  { "name": "stats-snapshot", "schedule": "5 */12 * * *" },
+  { "name": "hackatime-sync", "schedule": "15 3 * * *" },
+  { "name": "fraud-precheck", "schedule": "10,40 * * * *" },
+  { "name": "fraud-robert-sync", "schedule": "25,55 * * * *" },
+  { "name": "review-assignments", "schedule": "47 * * * *" },
+  { "name": "erasure", "schedule": "35 4 * * *" }
+]

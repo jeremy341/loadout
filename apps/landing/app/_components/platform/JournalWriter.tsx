@@ -434,6 +434,9 @@ export function JournalWriter({ data, uploadsOn }: Readonly<{ data: WriterData; 
                     <p className="pf-hint pf-jw-cap" id={ids.photoHint}>
                       JPEG, PNG or WebP, up to 10 MB each, up to {MAX_PHOTOS_PER_ENTRY} per entry. Drop or paste a picture into the writing box, or use the Photo button. Location data is removed. Describe each photo for people who can&apos;t see it.
                     </p>
+                    {data.keptPhotoIds.length > 0 ? (
+                      <p className="pf-hint pf-jw-cap" role="note">A reviewer has decided this entry, so its saved photos stay. You can still add photos.</p>
+                    ) : null}
                     {photos.length > 0 ? (
                       <ul className="pf-jw-photolist" data-testid="photo-list">
                         {photos.map((photo, index) => {
@@ -451,9 +454,11 @@ export function JournalWriter({ data, uploadsOn }: Readonly<{ data: WriterData; 
                                   onChange={(event) => setPhotos((list) => list.map((item) => (item.id === photo.id ? { ...item, alt: event.target.value } : item)))}
                                 />
                               </Field>
-                              <Button variant="danger" onClick={() => setRemoveId(photo.id)} aria-label={`Remove photo ${index + 1}`}>
-                                Remove
-                              </Button>
+                              {data.keptPhotoIds.includes(photo.id) ? null : (
+                                <Button variant="danger" onClick={() => setRemoveId(photo.id)} aria-label={`Remove photo ${index + 1}`}>
+                                  Remove
+                                </Button>
+                              )}
                             </li>
                           );
                         })}

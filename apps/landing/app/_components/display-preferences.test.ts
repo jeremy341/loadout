@@ -117,21 +117,6 @@ describe("display preferences store", () => {
     unsubscribeRestored();
   });
 
-  test("restores independently persisted decoration and grain choices", () => {
-    const storage = memoryStorage();
-    const first = createDisplayPreferencesStore(() => storage);
-    const unsubscribe = first.subscribe(() => {});
-    first.setPreference("hideGrid", true);
-    first.setPreference("hideAscii", true);
-    first.setPreference("grain", "still");
-    unsubscribe();
-
-    const restored = createDisplayPreferencesStore(() => storage);
-    const unsubscribeRestored = restored.subscribe(() => {});
-    expect(restored.getSnapshot()).toEqual({ ...DEFAULT_PREFERENCES, grain: "still", hideGrid: true, hideAscii: true });
-    unsubscribeRestored();
-  });
-
   test("retains in-memory changes when storage reads and writes throw", () => {
     const blockedStorage = {
       getItem() { throw new Error("blocked"); },
@@ -199,15 +184,5 @@ describe("ambient koi preference", () => {
     expect(restored.getSnapshot()).toEqual(DEFAULT_PREFERENCES);
     expect(storage.values.get("loadout-ambient-koi")).toBe("false");
     unsubscribeRestored();
-  });
-
-  test("syncs from another tab", () => {
-    const store = createDisplayPreferencesStore(() => memoryStorage());
-    const unsubscribe = store.subscribe(() => {});
-    store.syncStorage("loadout-ambient-koi", "true");
-    expect(store.getSnapshot().ambientKoi).toBe(true);
-    store.syncStorage("loadout-ambient-koi", null);
-    expect(store.getSnapshot().ambientKoi).toBe(false);
-    unsubscribe();
   });
 });

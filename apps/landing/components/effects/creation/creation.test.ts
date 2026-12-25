@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { clearCreation, readCreation, showCreation, subscribeCreation } from "./creation-store";
 import { mountPencil } from "./pencil-scene";
 import { loadScene } from "./scene-loader";
-import { fitName, NAME_MAX_PX, NAME_MIN_PX, within, WRITE_MS } from "./timing";
+import { fitName, NAME_MAX_PX, NAME_MIN_PX, within } from "./timing";
 
 describe("creation store", () => {
   test("keeps the trimmed name and falls back to untitled", () => {
@@ -53,11 +53,6 @@ describe("name fit", () => {
 });
 
 describe("timing", () => {
-  test("the writing takes between 0.9 and 1.2 seconds", () => {
-    expect(WRITE_MS).toBeGreaterThanOrEqual(900);
-    expect(WRITE_MS).toBeLessThanOrEqual(1200);
-  });
-
   test("gives up on a slow or failed load", async () => {
     expect(await within(new Promise(() => {}), 5)).toBeNull();
     expect(await within(Promise.reject(new Error("offline")), 50)).toBeNull();

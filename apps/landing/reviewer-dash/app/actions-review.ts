@@ -29,6 +29,7 @@ import { redirectTarget } from "../lib/redirectTarget";
 import type { VerdictResult } from "../lib/verdictLeave";
 import type { ProjectRow, ReviewAuditRow } from "../lib/db";
 import { refererPath, withNotice } from "../lib/sample/referer";
+import { sampleActionRefusal } from "../lib/sample/availability";
 import { forgetRepo } from "../lib/commits";
 import { safeRedirectPath } from "../lib/safeUrl";
 import type { FormState } from "@/lib/platform/actions";
@@ -45,6 +46,7 @@ import {
   dismissEvidenceFlag,
   rerunEvidence,
   sendBackShip,
+  skipFraudScore,
   unshipProject as unshipRealProject,
 } from "@/lib/platform/review-actions";
 import { isRealId, labelOf } from "../lib/real";
@@ -119,6 +121,9 @@ async function authorizeRefusal(
   projectId: number,
   opts: { allowOwn?: boolean; ownMessage?: string; needsReviewer?: boolean } = {},
 ): Promise<{ project: ProjectRow | null; message: string | null }> {
+  // A production preview shows sample ships and changes none. Every sample write to one ship asks here, or asks the same question.
+  const unavailable = sampleActionRefusal();
+  if (unavailable) return { project: null, message: unavailable };
   const project = current(projectId);
   if (!project) return { project: null, message: "Project not found." };
   const message = projectActionRefusal({
@@ -283,7 +288,7 @@ export async function endReviewClaim(formData: FormData): Promise<void> {
     await real(id, formData, releaseClaim);
     redirect("/review");
   }
-  const project = current(id);
+  const project = sampleActionRefusal() ? null : current(id);
   if (project && project.reviewing_by === access.session.slackId) patchProject(id, { reviewing_by: "", reviewing_at: null });
   redirect("/review");
 }
@@ -296,7 +301,7 @@ export async function heartbeatReview(projectId: number): Promise<void> {
     await heartbeat(IDLE, fd);
     return;
   }
-  const project = current(projectId);
+  const project = sampleActionRefusal() ? null : current(projectId);
   if (project && project.reviewing_by === access.session.slackId) patchProject(projectId, { reviewing_at: new Date().toISOString() });
 }
 
@@ -308,7 +313,7 @@ export async function releaseReviewClaim(projectId: number): Promise<void> {
     await releaseClaim(IDLE, fd);
     return;
   }
-  const project = current(projectId);
+  const project = sampleActionRefusal() ? null : current(projectId);
   if (project && project.reviewing_by === access.session.slackId) patchProject(projectId, { reviewing_by: "", reviewing_at: null });
 }
 
@@ -528,7 +533,7 @@ export async function saveReviewDraft(projectId: number, draft: Record<string, s
   const access = await requireReviewAction("reviewer");
   if (!Number.isSafeInteger(projectId) || projectId <= 0) return;
   // A real ship keeps no shared draft yet; the form keeps its own copy in the browser.
-  if (isRealId(projectId)) return;
+  if (isRealId(projectId) || sampleActionRefusal()) return;
   patchProject(projectId, { review_draft: draft, review_draft_by: nameOf(access), review_draft_at: new Date().toISOString() });
 }
 
@@ -866,6 +871,17 @@ export async function sendBackToFirstPass(formData: FormData): Promise<void> {
   redirect("/review");
 }
 
+// A parked software ship moves to Spot check with no fraud score. Real ships only; the platform action checks the switch, the
+// person and the ship again.
+export async function continueWithoutFraudScore(formData: FormData): Promise<void> {
+  const access = await requireReviewAction("reviewer");
+  await requireGuidelinesAck(access);
+  const projectId = Number(formData.get("projectId") ?? 0);
+  if (!isRealId(projectId)) return;
+  await real(projectId, formData, skipFraudScore);
+  redirect(back(projectId));
+}
+
 export async function banProject(formData: FormData): Promise<void> {
   const access = await requireReviewAction("owner");
   const projectId = Number(formData.get("projectId") ?? 0);
@@ -874,6 +890,8 @@ export async function banProject(formData: FormData): Promise<void> {
   const returnTo = safeRedirectPath(formData.get("returnTo"), `/projects/${projectId}`);
   if (!reason) redirect(withNotice(returnTo, "error", "A reason is required to ban a project."));
   if (isRealId(projectId)) redirect(withNotice(returnTo, "error", "A real ship is banned with the Ban verdict in its spot check."));
+  const unavailable = sampleActionRefusal();
+  if (unavailable) redirect(withNotice(returnTo, "error", unavailable));
   patchProject(projectId, { banned_at: new Date().toISOString(), ban_reason: reason, ban_by: nameOf(access) });
   redirect(returnTo);
 }

@@ -80,6 +80,7 @@ function NoteCard({ row, ids }: { row: ReviewAuditRow; ids: Map<string, string> 
         <Muted className="ml-auto text-xs">{formatDateTime(row.created_at)}</Muted>
       </div>
       <div className="mt-3 grid gap-2">
+        {row.no_fraud_score && <p className="font-bold">No fraud score was run.</p>}
         {sections.map((section) => <NoteBlock key={section.key} title={section.label} text={section.text} />)}
         {wholeNote && <p className="whitespace-pre-wrap break-words">{wholeNote}</p>}
         {builderNote && <NoteBlock title="Note to builder" text={builderNote} />}

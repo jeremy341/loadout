@@ -44,15 +44,16 @@ export type NotificationRow = {
 };
 export type NotificationPage = { items: NotificationRow[]; nextCursor: string | null };
 
-// One limiter for every write. The key says which write and who, so one busy person cannot slow someone else.
+// One limiter for every write. The key says which write and who, so one busy person cannot slow someone else. Notices are counted
+// per recipient and kind, so a run of follows from someone else cannot use up the room for a verdict or a ban notice.
 const writeLimiter = createRateLimiter({ limit: 60, windowMs: 60_000 });
 const SLOW_DOWN = "Slow down a little and try again.";
 
 export async function notify(personId: string, rawKind: NotificationKind, draft: NotificationDraft): Promise<NotifyResult> {
   const check = checkNotification(rawKind, draft);
   if (!check.ok) return check;
-  if (!writeLimiter.check(`notify:${personId}`).ok) return { ok: false, message: SLOW_DOWN };
   const { kind, title, body, href } = check.value;
+  if (!writeLimiter.check(`notify:${personId}:${kind}`).ok) return { ok: false, message: SLOW_DOWN };
 
   const person = await db().person.findUnique({ where: { id: personId }, select: { bannedAt: true } });
   if (!person || (person.bannedAt && !isMandatory(kind))) return { ok: true, sent: false };

@@ -230,7 +230,8 @@ async function readImpersonatedViewer(now: Date): Promise<Viewer | null> {
   if (!active) return null;
   const viewer = toViewer({ ...active.subject });
   if (!viewer) return null;
-  return { ...viewer, impersonation: { id: active.id, actorId: active.actor.id, actorName: active.actor.displayName } };
+  // Never the subject's staff access: desk actions can be posted on this host, and acting as someone lends none of their powers.
+  return { ...viewer, access: null, impersonation: { id: active.id, actorId: active.actor.id, actorName: active.actor.displayName } };
 }
 
 export async function readViewer(now = new Date()): Promise<Viewer | null> {

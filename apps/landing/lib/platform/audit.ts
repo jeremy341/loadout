@@ -44,6 +44,7 @@ export const REVIEW_AUDIT_VERBS = [
   "triage",
   "journal",
   "verdict",
+  "fraud_skip",
   "ban",
   "hold",
   "release_hold",

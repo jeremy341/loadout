@@ -93,9 +93,15 @@ function shopItemError(message: string): never {
 const PRICE_ERROR = `Enter a price in whole Ore, from 0 to ${MAX_ORE_PRICE.toLocaleString("en-GB")}.`;
 
 // ---- Shop ----
+// The catalogue here is a sample held in memory, so production never writes to it.
+function refuseProductionShopWrite(refuse: (message: string) => void): void {
+  const message = sampleActionRefusal();
+  if (message) refuse(message);
+}
 
 export async function addShopItem(formData: FormData): Promise<void> {
   await requirePage("owner");
+  refuseProductionShopWrite(shopItemError);
   const name = text(formData, "name", 60);
   const description = text(formData, "description", 300);
   const price = parseOrePrice(formData.get("price"));
@@ -135,6 +141,7 @@ export async function addShopItem(formData: FormData): Promise<void> {
 
 export async function updateShopItem(formData: FormData): Promise<void> {
   await requirePage("owner");
+  refuseProductionShopWrite(shopItemError);
   const id = num(formData, "id");
   const row = content.shop.find((r) => r.id === id);
   if (!row) return;
@@ -159,6 +166,7 @@ export async function updateShopItem(formData: FormData): Promise<void> {
 // The supplier reference for one item: the Ore price (one, the same everywhere) and the links the team priced it from.
 export async function updateShopItemDetails(formData: FormData): Promise<void> {
   await requirePage("owner");
+  refuseProductionShopWrite(shopItemError);
   const row = content.shop.find((r) => r.id === num(formData, "id"));
   if (!row) return;
   const price = formData.get("price");
@@ -176,6 +184,7 @@ export async function updateShopItemDetails(formData: FormData): Promise<void> {
 
 export async function toggleShopItem(formData: FormData): Promise<void> {
   await requirePage("owner");
+  refuseProductionShopWrite(shopItemError);
   const id = num(formData, "id");
   const active = String(formData.get("active") ?? "") === "1";
   const row = content.shop.find((r) => r.id === id);
@@ -186,6 +195,7 @@ export async function toggleShopItem(formData: FormData): Promise<void> {
 
 export async function deleteShopItem(formData: FormData): Promise<void> {
   await requirePage("owner");
+  refuseProductionShopWrite(shopItemError);
   const id = num(formData, "id");
   if (!id) return;
   content.shop = content.shop.filter((r) => r.id !== id);
@@ -213,6 +223,8 @@ export async function commitShopItemsCsv(
   let replaced = 0;
   let skipped = 0;
   const errors: string[] = [];
+  const refusal = sampleActionRefusal();
+  if (refusal) return { added, replaced, skipped, errors: [refusal] };
   for (const r of rows) {
     const name = r.name.trim().slice(0, 60);
     if (!name) {
@@ -274,6 +286,7 @@ function personalItemError(message: string): never {
 
 export async function createPersonalShopItem(formData: FormData): Promise<void> {
   await requirePage("owner");
+  refuseProductionShopWrite(personalItemError);
   const name = text(formData, "name", 60);
   const builder = text(formData, "builder", 80);
   const price = parseOrePrice(formData.get("price"));
@@ -313,6 +326,7 @@ export async function createPersonalShopItem(formData: FormData): Promise<void> 
 
 export async function setPersonalShopItemActive(formData: FormData): Promise<void> {
   await requirePage("owner");
+  refuseProductionShopWrite(personalItemError);
   const item = content.personal.find((i) => i.id === num(formData, "id"));
   if (!item) return;
   item.active = formData.get("active") === "1";
@@ -321,6 +335,7 @@ export async function setPersonalShopItemActive(formData: FormData): Promise<voi
 
 export async function deletePersonalShopItem(formData: FormData): Promise<void> {
   await requirePage("owner");
+  refuseProductionShopWrite(personalItemError);
   const id = num(formData, "id");
   const item = content.personal.find((i) => i.id === id);
   if (!item) return;
@@ -370,13 +385,25 @@ export async function createEvent(formData: FormData): Promise<void> {
   redirect("/events?created=1");
 }
 
+// A write the database rules refuse (already stopped, already decided by another owner) is said on the page, as createEvent does.
+async function writeOrExplain(page: "/events" | "/forms", write: () => Promise<void>): Promise<void> {
+  let error = "";
+  try {
+    await write();
+  } catch (e) {
+    error = e instanceof Error && e.message ? e.message : "Could not save the change.";
+  }
+  if (error) redirect(withNotice(page, "error", error));
+  refresh();
+}
+
 // A stop sets the event's stopped time, and leaves its end alone (lib/platform/content-data.ts). An event that is already stopped is refused.
 export async function stopEvent(formData: FormData): Promise<void> {
   await requirePage("owner");
   const id = text(formData, "id", 64);
   if (writeTarget() === "db" && !isSampleId(id)) {
-    await stopDbEvent(id, await personId());
-    refresh();
+    const by = await personId();
+    await writeOrExplain("/events", () => stopDbEvent(id, by));
     return;
   }
   const event = content.events.find((e) => e.id === id);
@@ -501,8 +528,8 @@ export async function decideFormSubmission(formData: FormData): Promise<void> {
   const id = text(formData, "id", 64);
   if (writeTarget() === "db" && !isSampleId(id)) {
     if (decision !== "accepted" && decision !== "rejected") return;
-    await decideDbSubmission(id, decision, text(formData, "note", 1000), await personId());
-    refresh();
+    const by = await personId();
+    await writeOrExplain("/forms", () => decideDbSubmission(id, decision, text(formData, "note", 1000), by));
     return;
   }
   const row = content.submissions.find((s) => s.id === id);
@@ -515,8 +542,8 @@ export async function markFormSubmissionInteresting(formData: FormData): Promise
   await requirePage("owner");
   const id = text(formData, "id", 64);
   if (writeTarget() === "db" && !isSampleId(id)) {
-    await setDbSubmissionInterest(id, true, await personId());
-    refresh();
+    const by = await personId();
+    await writeOrExplain("/forms", () => setDbSubmissionInterest(id, true, by));
     return;
   }
   const row = content.submissions.find((s) => s.id === id);
@@ -529,8 +556,8 @@ export async function unmarkFormSubmissionInteresting(formData: FormData): Promi
   await requirePage("owner");
   const id = text(formData, "id", 64);
   if (writeTarget() === "db" && !isSampleId(id)) {
-    await setDbSubmissionInterest(id, false, await personId());
-    refresh();
+    const by = await personId();
+    await writeOrExplain("/forms", () => setDbSubmissionInterest(id, false, by));
     return;
   }
   const row = content.submissions.find((s) => s.id === id);

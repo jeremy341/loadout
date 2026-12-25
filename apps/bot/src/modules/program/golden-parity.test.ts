@@ -59,9 +59,9 @@ test("published Docs drive calculator outputs and the expected unavailable facts
   expect(value("cap.field")).toBe(30);
 
   const missing = new Set(facts.missing());
-  expect(expected.intentionalUnavailable.map(({ key }) => key).sort()).toEqual(["levels.max"]);
-  expect([...missing].sort()).toEqual(["levels.max"]);
-  expect(value("levels.max")).toBeNull();
+  expect(expected.intentionalUnavailable.map(({ key }) => key)).toEqual([]);
+  expect([...missing]).toEqual([]);
+  expect(value("levels.max")).toBe(20);
 
   expect(calculateOre({ hours: 10, rate: value("ore.per_hour") })).toEqual({ value: 100, status: "available" });
   expect(calculateOre({ hours: 10, rate: value("ore.per_hour"), eraEligible: true, eraBonusPercent: value("era.bonus_percent") })).toEqual({ value: 110, status: "available" });

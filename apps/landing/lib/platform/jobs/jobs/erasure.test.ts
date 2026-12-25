@@ -15,6 +15,16 @@ describe("erasure job", () => {
     expect(await runErasureJob(NOW, { env: { LOADOUT_ERASURE_JOB_ENABLED: "0" }, listDue, complete })).toEqual({ enabled: false, due: 0, completed: 0 });
   });
 
+  // It is in the crontab, so anything short of the exact value has to leave every account alone.
+  test.each([undefined, "", "true", "yes", "on", "01", "11", " 1", "1 "])("stays a no-op with the switch at %p", async (value) => {
+    const listDue = mock(async () => due);
+    const complete = mock(async () => true);
+
+    expect(await runErasureJob(NOW, { env: { LOADOUT_ERASURE_JOB_ENABLED: value }, listDue, complete })).toEqual({ enabled: false, due: 0, completed: 0 });
+    expect(listDue).not.toHaveBeenCalled();
+    expect(complete).not.toHaveBeenCalled();
+  });
+
   test("passes the configured grace period and reports counts without identifiers", async () => {
     let graceDays = 0;
     const listDue = async (_now: Date, days: number) => { graceDays = days; return due; };

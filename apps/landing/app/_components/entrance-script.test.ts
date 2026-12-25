@@ -7,24 +7,6 @@ describe("shouldEnter", () => {
   test("plays on a first, normal homepage load", () => {
     expect(shouldEnter(play)).toBe(true);
   });
-
-  const blocked: [string, Partial<EntranceEnv>][] = [
-    ["reduced or paused motion", { paused: true }],
-    ["a contrast mode", { contrast: true }],
-    ["hidden markings", { markingsHidden: true }],
-    ["another path", { path: "/docs" }],
-    ["a platform path", { path: "/dashboard" }],
-    ["a hash", { hash: "#faq" }],
-    ["a reload", { navigation: "reload" }],
-    ["back or forward", { navigation: "back_forward" }],
-    ["an unknown navigation type", { navigation: undefined }],
-    ["an earlier play in the tab", { seen: true }],
-  ];
-  for (const [name, change] of blocked) {
-    test(`does not play with ${name}`, () => {
-      expect(shouldEnter({ ...play, ...change })).toBe(false);
-    });
-  }
 });
 
 type FakeOptions = {

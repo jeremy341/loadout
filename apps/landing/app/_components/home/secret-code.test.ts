@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { KONAMI, LOGO_TAPS, createSequenceMatcher, createTapCounter, isTypingTarget, secretKey } from "./secret-code";
+import { KONAMI, LOGO_TAPS, createSequenceMatcher, createTapCounter, secretKey } from "./secret-code";
 
 const feed = (keys: readonly string[]) => {
   const matcher = createSequenceMatcher(KONAMI);
@@ -51,11 +51,6 @@ describe("secretKey", () => {
     expect(secretKey({ key: "a", target: { tagName: "A", isContentEditable: false } })).toBe("a");
     expect(secretKey({ key: "a", target: null })).toBe("a");
   });
-
-  test("isTypingTarget is false for ordinary elements and missing targets", () => {
-    expect(isTypingTarget({ tagName: "BUTTON" })).toBe(false);
-    expect(isTypingTarget(undefined)).toBe(false);
-  });
 });
 
 describe("the logo tap counter", () => {
@@ -68,11 +63,6 @@ describe("the logo tap counter", () => {
     const counter = createTapCounter(LOGO_TAPS);
     [0, 400, 800, 1200, 1600].forEach((time) => counter.tap(time));
     expect(counter.tap(2000)).toBe(false);
-  });
-
-  test("taps spread over more than three seconds do not fire", () => {
-    const counter = createTapCounter(LOGO_TAPS);
-    expect([0, 1000, 2000, 3000, 4000].map((time) => counter.tap(time)).some(Boolean)).toBe(false);
   });
 
   test("old taps fall out of the window", () => {

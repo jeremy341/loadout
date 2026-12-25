@@ -38,7 +38,7 @@
 .pf .pf-strip-tip[data-edge="end"] { right: 0; left: auto; transform: none; }
 
 /* The coupon levels: their own grid under the cells. Each item sits in its own track, so two captions can never meet, whatever the
-   width (lib/platform/level-layout.ts states the rule and has the test). */
+   width. */
 .pf .pf-strip-rewards { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--pf-space-3) var(--pf-space-4); margin: var(--pf-space-5) 0 0; padding: 0; list-style: none; }
 .pf .pf-strip-rewards li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: var(--pf-space-2); min-width: 0; color: var(--pf-mut); }
 .pf .pf-strip-rewards li[data-reached="true"] { color: var(--pf-fg); }

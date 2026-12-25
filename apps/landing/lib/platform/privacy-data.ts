@@ -10,7 +10,7 @@
 //   WriteResult = { ok: true } | { ok: false, message }
 //
 // The export keeps the person's own data, including what the Slack bot holds about them (see bot/export.ts). It never includes a key
-// hash, a session token, a reviewer's note or a staff-only field (hold reasons, lapse addresses, ban reasons). For a shipping
+// or token hash, a session token, a reviewer's note or a staff-only field (hold reasons, lapse addresses, ban reasons). For a shipping
 // address it says whether one is held for each order and for how long, not the address itself (SHIPPING_ADDRESS_HELD).
 import { recordAudit, type AuditInput } from "./audit";
 import { db } from "./db";
@@ -151,6 +151,8 @@ export async function buildExport(personId: string, now: Date = new Date()): Pro
     toolbeltBlocks,
     supportTickets,
     toolbeltUses,
+    reportsFiled,
+    mcpTokens,
   ] =
     await Promise.all([
       db().project.findMany({
@@ -327,6 +329,18 @@ export async function buildExport(personId: string, now: Date = new Date()): Pro
         orderBy: { createdAt: "asc" },
         select: { note: true, status: true, createdAt: true, decidedAt: true, project: { select: { title: true } }, tool: { select: { title: true } } },
       }),
+      // Reports this person filed, without the staff member who decided them. Reports about them are their reporter's.
+      db().report.findMany({
+        where: { reporterId: personId },
+        orderBy: { createdAt: "asc" },
+        select: { targetType: true, targetId: true, reason: true, detail: true, anonymous: true, status: true, createdAt: true, resolvedAt: true },
+      }),
+      // Staff MCP tokens: what the MCP page lists, never the hash or who revoked one.
+      db().mcpToken.findMany({
+        where: { personId },
+        orderBy: { createdAt: "asc" },
+        select: { label: true, prefix: true, createdAt: true, expiresAt: true, lastUsedAt: true, revokedAt: true },
+      }),
     ]);
 
   // The Slack bot's data is keyed by the Slack id on the person row. A person with no Slack id gets the empty values.
@@ -362,6 +376,8 @@ export async function buildExport(personId: string, now: Date = new Date()): Pro
     bookmarks,
     kudos,
     apiKeys: keys,
+    mcpTokens,
+    reportsFiled,
     collaborations,
     collaboratorInvitations: collaboratorInvitations.map((invitation) => ({
       projectTitle: invitation.project.title,

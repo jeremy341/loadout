@@ -83,3 +83,10 @@ test("a failed extraction is not cached for the callers that come after it", asy
   fail = false;
   expect((await provider.current()).get("ore.per_hour")?.value).toBe(10);
 });
+
+test("the level maximum is read with or without the word lifetime", async () => {
+  for (const sentence of ["Each track has **20 levels**.", "Each track has **20 lifetime levels**."]) {
+    const facts = await extractFacts(createFakeDocsFromMarkdown({ "/docs/progress": `# Progress\n${sentence}` }));
+    expect(facts.get("levels.max")?.value).toBe(20);
+  }
+});

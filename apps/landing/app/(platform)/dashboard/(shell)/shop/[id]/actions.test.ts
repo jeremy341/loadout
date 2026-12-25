@@ -62,9 +62,10 @@ describe("placeOrderAction", () => {
     formData.set("itemId", "domain");
     formData.set("quantity", "1");
     formData.set("requestKey", requestKey);
+    formData.set("expectedTotal", "120");
 
     await placeOrderAction({ status: "idle" }, formData);
 
-    expect(placeOrder).toHaveBeenCalledWith(expect.objectContaining({ personId: "person-1", requestKey }));
+    expect(placeOrder).toHaveBeenCalledWith(expect.objectContaining({ personId: "person-1", requestKey, expectedTotalOre: 120 }));
   });
 });

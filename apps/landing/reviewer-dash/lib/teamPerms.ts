@@ -112,6 +112,9 @@ function auditReason(raw: string | undefined): string {
   return checked.ok ? checked.reason : DEFAULT_TEAM_CHANGE_REASON;
 }
 
+// No account answers to the handle the owner typed: a typo, or someone who has not signed in yet.
+export class TeamTargetMissing extends Error {}
+
 async function saveTeamChange(access: AdminAccess, request: ChangeRequest): Promise<void> {
   const slackId = request.slackId.trim();
   if (!slackId) throw new Error("A team target is required.");
@@ -128,7 +131,8 @@ async function saveTeamChange(access: AdminAccess, request: ChangeRequest): Prom
     });
   }
   if (!saved && !sampleMode) {
-    throw new Error(databaseConfigured() ? "Team target not found in the database." : "Database is not configured for staff changes.");
+    if (databaseConfigured()) throw new TeamTargetMissing("Team target not found in the database.");
+    throw new Error("Database is not configured for staff changes.");
   }
   const before = saved?.before ?? samplePermissions(slackId);
   const after = saved?.after ?? normalizedPermissions(request.update([...before]));

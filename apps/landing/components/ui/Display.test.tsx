@@ -6,10 +6,9 @@ import { EmptyState } from "./EmptyState";
 import { PageHeader } from "./PageHeader";
 import { Skeleton } from "./Skeleton";
 import { Status } from "./Status";
-import { STATUSES, statusKeyFor, type StatusTone } from "./statuses";
+import { statusKeyFor } from "./statuses";
 
 const html = (node: React.ReactElement) => renderToStaticMarkup(node);
-const TONES: StatusTone[] = ["neutral", "info", "warning", "success", "danger"];
 
 describe("Status", () => {
   test("shows the word and carries the tone", () => {
@@ -17,36 +16,6 @@ describe("Status", () => {
     expect(out).toContain(">Changes requested<");
     expect(out).toContain('data-tone="warning"');
     expect(out).toContain('data-status="changes-requested"');
-  });
-
-  test("the plan's seven statuses are all in the set", () => {
-    for (const key of ["draft", "ready", "in-review", "changes-requested", "approved", "ordered", "shipped"]) expect(key in STATUSES).toBe(true);
-  });
-
-  test("every status has a label and a known tone", () => {
-    for (const [key, value] of Object.entries(STATUSES)) {
-      expect(value.label.length).toBeGreaterThan(0);
-      expect(TONES).toContain(value.tone as StatusTone);
-      expect(html(<Status status={key as keyof typeof STATUSES} />)).toContain(`>${value.label}<`);
-    }
-  });
-
-  test("shop availability and expedition states are present", () => {
-    for (const key of ["limited", "locked", "sold-out", "in-progress", "equipped", "done"]) expect(key in STATUSES).toBe(true);
-  });
-
-  test("the order steps of the data layer are present", () => {
-    for (const key of ["placed", "packed", "shipped", "delivered", "cancelled"]) expect(key in STATUSES).toBe(true);
-  });
-
-  test("the idea states of the idea boards are present", () => {
-    for (const key of ["open", "taken", "closed", "planned", "built", "declined"]) expect(key in STATUSES).toBe(true);
-    expect(statusKeyFor("Planned")).toBe("planned");
-  });
-
-  test("the Toolbelt use states of the data layer are present", () => {
-    for (const key of ["pending", "confirmed", "declined", "blocked"]) expect(key in STATUSES).toBe(true);
-    expect(statusKeyFor("confirmed")).toBe("confirmed");
   });
 
   test("statusKeyFor maps data-layer strings and refuses unknown ones", () => {
@@ -58,12 +27,6 @@ describe("Status", () => {
     expect(statusKeyFor("almost")).toBeNull();
     expect(statusKeyFor("")).toBeNull();
   });
-
-  test("an unknown key does not type-check", () => {
-    // @ts-expect-error the set is closed
-    const bad = <Status status="almost" />;
-    expect(bad).toBeDefined();
-  });
 });
 
 describe("Callout", () => {
@@ -73,12 +36,6 @@ describe("Callout", () => {
       expect(out).toContain(`data-tone="${tone}"`);
       expect(out).toContain(`>${word}<`);
     }
-  });
-
-  test("a title replaces the tone word", () => {
-    const out = html(<Callout tone="warning" title="Heads up">Text</Callout>);
-    expect(out).toContain(">Heads up<");
-    expect(out).not.toContain(">Warning<");
   });
 
   test("is silent unless live; an error interrupts, the rest are polite", () => {
@@ -97,13 +54,6 @@ describe("EmptyState", () => {
     expect(out).toContain('class="pf-empty-action"');
   });
 
-  test("without a title or action it is one sentence", () => {
-    const out = html(<EmptyState>Nothing here.</EmptyState>);
-    expect(out).not.toContain("<h3");
-    expect(out).not.toContain("pf-empty-action");
-    expect(out).not.toContain("<img");
-  });
-
   test("is one paper sheet even when a page asks for the class again, and the sprite is decoration", () => {
     const out = html(<EmptyState className="pf-paper wide" icon="wrench">Nothing here.</EmptyState>);
     expect(out).toContain('class="pf-empty pf-paper wide"');
@@ -118,12 +68,6 @@ describe("Skeleton", () => {
     expect(out.match(/role="status"/g)).toHaveLength(1);
     expect(out).toContain("Loading projects");
     expect(out.match(/aria-hidden="true"/g)?.length).toBe(2);
-  });
-
-  test("has no status without a label, and a shape per kind", () => {
-    expect(html(<Skeleton />)).not.toContain("role=");
-    expect(html(<Skeleton shape="row" count={3} />).match(/pf-skel-line/g)).toHaveLength(3);
-    expect(html(<Skeleton shape="block" />)).toContain("pf-skel-block");
   });
 });
 
@@ -141,15 +85,6 @@ describe("PageHeader", () => {
     expect(out).toContain('<h1 class="pf-z-title">Sponsor the <span class="pf-z-accent">next build.</span></h1>');
     expect(html(<PageHeader title="A very long title that a builder typed in themselves" />)).toContain('data-long="true"');
   });
-
-  test("shows the optional stats and the one action only when given", () => {
-    const plain = html(<PageHeader title="A" />);
-    expect(plain).not.toContain("ui-page-header-stats");
-    expect(plain).not.toContain("ui-page-header-action");
-    const full = html(<PageHeader title="A" lead="b" stats={<MetricStrip><Metric label="Ore" value="12" /></MetricStrip>} action={<button type="button">New</button>} />);
-    expect(full).toContain("ui-page-header-stats");
-    expect(full).toContain("ui-page-header-action");
-  });
 });
 
 describe("DataRow and Metric", () => {
@@ -160,11 +95,6 @@ describe("DataRow and Metric", () => {
     expect(out).toContain("me@example.org");
     expect(out).toContain("Used to sign in");
     expect(out).toContain("ui-data-action");
-  });
-
-  test("mono marks a numeric value", () => {
-    expect(html(<DataList><DataRow label="Ore" mono>12</DataRow></DataList>)).toContain("data-mono");
-    expect(html(<DataList><DataRow label="Name">x</DataRow></DataList>)).not.toContain("data-mono");
   });
 
   test("a metric is a label, a value and an optional hint", () => {

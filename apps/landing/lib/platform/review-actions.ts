@@ -11,6 +11,7 @@
 //   heartbeat                    ship, awayMinutes (5 or more releases the claim)
 //   decideJournal                ship, journalId (or journalSeq), action (approve-all | partial | clarify | reject), keptMinutes or hours, reason
 //   sendBackShip / unshipProject also take voidPayout ("on": remove the first-pass reviewer's pending pay, payout-removal.ts)
+//   skipFraudScore               ship (only while approvesWithoutFraudScore; fraud-review to second-pass with no score)
 //   reviewVerdict                ship, verdict (approved | needs_changes | ban), note, reasonCode, auditNote, repoOpened ...,
 //                                revealName and notifyOnResubmit ("1" when ticked; review-notify.ts sends what they ask for)
 //   placeHold / releaseHold      ship, reason
@@ -49,6 +50,7 @@ import {
   mayShelve,
   RERUN_GAP_MINUTES,
   maySendBack,
+  maySkipFraudScore,
   mayUnship,
   authorizeShip,
   NOTE_STATUSES,
@@ -85,6 +87,8 @@ import { runDoubleDipCheck } from "./fraud/double-dip-data";
 import { precheckOne } from "./fraud/precheck-data";
 import { evidenceFlags } from "./fraud/evidence-flags";
 import { flagInputFor } from "./fraud/evidence-flags-data";
+import { approvesWithoutFraudScore } from "./fraud/config";
+import { FRAUD_SKIP_ACTION, noFraudScore, SCORE_NOT_RUN, SKIP_REASON } from "./fraud/no-score";
 import { syncPerson } from "./hackatime/data";
 import { payoutRemovalNote, removeFirstPassPayout, type PayoutRemoval } from "./payout-removal";
 import { actorFor } from "./self-review";
@@ -568,7 +572,9 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
   };
   const personMinutes = caps.value.size === 0 ? {} : { personMinutes: Object.fromEntries([...new Set(fresh.map((entry) => entry.authorId))].map((authorId) => [authorId, fresh.filter((entry) => entry.authorId === authorId).reduce((sum, entry) => sum + keptNow(entry), 0)])) };
   const fieldAnswers = answers.value.length === 0 ? {} : { fieldAnswers: answers.value };
-  const base = { claimedMinutes: ship.claimedMinutes, approvedMinutes: keptMinutes, reviewer: viewer.displayName, ...evidence, ...personMinutes, ...fieldAnswers, ...(selfReviewed ? { selfReview: true } : {}) };
+  // A final-pass verdict on a ship that never got its fraud score says so in the audit record.
+  const unscored = stage !== "first-pass" && (await noFraudScore(db(), ship));
+  const base = { claimedMinutes: ship.claimedMinutes, approvedMinutes: keptMinutes, reviewer: viewer.displayName, ...evidence, ...personMinutes, ...fieldAnswers, ...(selfReviewed ? { selfReview: true } : {}), ...(unscored ? { fraudScore: SCORE_NOT_RUN } : {}) };
   const guard = { id: ship.id, status: ship.status, claimedBy: actor.id, heldAt: null, ...LIVE_PROJECT };
   // A verdict also ends a sent-back ship's place at the front of the queue.
   const reviewedAs = { statusChangedAt: now, revertedAt: null, ...CLEAR_CLAIM };
@@ -699,7 +705,7 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
     if (announcesVerdict(kind, { final, reroute })) await announceApproval({ id: ship.id, title: ship.title, ownerId: ship.owner.id }, now);
     const message =
       reroute ? "Saved. The ban proposal was overturned and the ship is back in Spot check."
-      : kind === "approve" ? (final ? "Saved. Approved, and the Ore is confirmed." : ship.kind === "hardware" ? "Saved. Sent to Spot check. The Ore stays pending." : "Saved. Parked until Robert's fraud score clears it. The Ore stays pending.")
+      : kind === "approve" ? (final ? `Saved. Approved, and the Ore is confirmed.${unscored ? " No fraud score was run." : ""}` : ship.kind === "hardware" ? "Saved. Sent to Spot check. The Ore stays pending." : approvesWithoutFraudScore() ? "Saved. Parked: Telescreen is not set up, so an owner or a final reviewer can move it on without a fraud score. The Ore stays pending." : "Saved. Parked until Robert's fraud score clears it. The Ore stays pending.")
       : kind === "needs_changes" ? "Saved. Sent back to the builder."
       : proposal ? "Saved. Ban proposed for an owner to confirm."
       : "Saved. The project is banned.";
@@ -708,6 +714,24 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
 }
 
 // ---- Hold ----
+
+// A parked software ship moves to the second pass with no fraud score, while the switch for it is on and Telescreen is off.
+export async function skipFraudScore(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { viewer, actor } = await context();
+  const ship = await shipFrom(formData);
+  if (!ship) return error(NOT_FOUND);
+  const gate = maySkipFraudScore(actor, ship.facts, approvesWithoutFraudScore());
+  if (!gate.ok) return error(gate.message);
+  const now = new Date();
+  return run(async () => {
+    await db().$transaction(async (tx) => {
+      must(await tx.project.updateMany({ where: { id: ship.id, status: PARKED_STATUS, submittedAt: ship.submittedAt, heldAt: null, ...LIVE_PROJECT }, data: { status: "second-pass", statusChangedAt: now, ...CLEAR_CLAIM } }));
+      await audit(tx, { actorId: actor.id, action: FRAUD_SKIP_ACTION, ship, reason: SKIP_REASON, before: { status: PARKED_STATUS }, after: { status: "second-pass", fraudScore: SCORE_NOT_RUN, reviewer: viewer.displayName } });
+    });
+    refresh(ship);
+    return { status: "saved", message: "Moved to Spot check. No fraud score was run." };
+  });
+}
 
 export async function placeHold(_prev: FormState, formData: FormData): Promise<FormState> {
   const { viewer, actor: staff } = await context();

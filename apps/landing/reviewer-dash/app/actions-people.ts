@@ -33,7 +33,7 @@ import {
 import { iso, PROJECTS } from "../lib/sample/index";
 import { patchProject, store } from "../lib/sample/store";
 import { peopleStore, playerById, playerEdits, TeamChangeRefused, undoPersistedTeamRoleChange, type UndoCheck } from "../lib/sample/people-data";
-import { getTeamRoleTarget, isOwnerTarget, rememberTeamChange, setTeamPerms } from "../lib/teamPerms";
+import { getTeamRoleTarget, isOwnerTarget, rememberTeamChange, setTeamPerms, TeamTargetMissing, type TeamChange } from "../lib/teamPerms";
 import { sampleStaffEnabled } from "../lib/sample/role-grants";
 import { refererClean, refererPath, withNotice } from "../lib/sample/referer";
 import { safeRedirectPath } from "../lib/safeUrl";
@@ -55,6 +55,17 @@ async function stay(fallback: string): Promise<never> {
   return redirect(await refererClean(fallback));
 }
 
+// A handle no account answers to, or one that may not hold the role, is said on the page. Anything else is a fault and is thrown.
+async function saveTeam(access: AdminAccess, change: TeamChange): Promise<void> {
+  try {
+    await setTeamPerms(access, change);
+  } catch (error) {
+    if (error instanceof TeamChangeRefused) await fail(error.message);
+    if (!(error instanceof TeamTargetMissing)) throw error;
+    await fail("Nobody with that handle or Slack ID has an account here yet. Ask them to sign in once, then add them.");
+  }
+}
+
 // ---- Reviewers ----
 
 export async function setSecondPass(formData: FormData): Promise<void> {
@@ -67,7 +78,7 @@ export async function setSecondPass(formData: FormData): Promise<void> {
   const implicit = await isOwnerTarget(slackId);
   if (!target && !implicit) await fail("That person isn't on the staff roster.", `/reviewers/${slackId}`);
   if (enable && !target?.permissions.includes(REVIEW) && !implicit) await fail("Add them as a reviewer first.", `/reviewers/${slackId}`);
-  await setTeamPerms(access, {
+  await saveTeam(access, {
     slackId,
     name,
     update: (before) => {
@@ -86,7 +97,7 @@ export async function setEditSubmission(formData: FormData): Promise<void> {
   const name = String(formData.get("name") ?? "").trim();
   const enable = formData.get("enable") === "1";
   if (!slackId) return;
-  await setTeamPerms(access, {
+  await saveTeam(access, {
     slackId,
     name,
     update: (before) => enable
@@ -104,7 +115,7 @@ export async function setReviewQueueAccess(formData: FormData): Promise<void> {
   const scope = String(formData.get("scope") ?? "both") as ReviewQueueScope;
   if (!slackId || !["software", "hardware", "both"].includes(scope)) return;
   const marker = scope === "hardware" ? REVIEW_HARDWARE_ONLY : scope === "software" ? REVIEW_SOFTWARE_ONLY : null;
-  await setTeamPerms(access, {
+  await saveTeam(access, {
     slackId,
     name,
     update: (before) => {
@@ -138,7 +149,7 @@ export async function addReviewer(formData: FormData): Promise<void> {
   const name = String(formData.get("name") ?? "").trim();
   if (!HANDLE_RE.test(slackId)) await fail("Enter a valid handle (letters, numbers and underscores).");
   const implicit = await isOwnerTarget(slackId);
-  await setTeamPerms(access, {
+  await saveTeam(access, {
     slackId,
     name,
     update: (before) => {
@@ -159,7 +170,7 @@ export async function removeReviewer(formData: FormData): Promise<void> {
   const target = await getTeamRoleTarget(slackId);
   const implicit = await isOwnerTarget(slackId);
   if (!target && !implicit) await fail("That person isn't on the staff roster.", `/reviewers/${slackId}`);
-  await setTeamPerms(access, {
+  await saveTeam(access, {
     slackId,
     name: target?.displayName ?? peopleStore.admins.get(slackId)?.name ?? "",
     update: (before) => {
@@ -188,7 +199,7 @@ export async function addFraudReviewer(formData: FormData): Promise<void> {
   const access = await requirePage("owner");
   const slackId = String(formData.get("slackId") ?? "").trim().toLowerCase();
   if (!HANDLE_RE.test(slackId)) await fail("Enter a valid handle (letters, numbers and underscores).");
-  await setTeamPerms(access, {
+  await saveTeam(access, {
     slackId,
     name: peopleStore.admins.get(slackId)?.name ?? slackId,
     update: (before) => before.includes(FRAUD_REVIEW) ? [...before] : [...before, FRAUD_REVIEW],
@@ -203,7 +214,7 @@ export async function removeFraudReviewer(formData: FormData): Promise<void> {
   if (slackId) {
     const target = await getTeamRoleTarget(slackId);
     if (!target) return fail("That person isn't on the staff roster.");
-    await setTeamPerms(access, {
+    await saveTeam(access, {
       slackId,
       name: target.displayName,
       update: (before) => before.filter((permission) => permission !== FRAUD_REVIEW),
@@ -217,7 +228,7 @@ export async function addHelperAction(formData: FormData): Promise<void> {
   const access = await requirePage("owner");
   const slackId = String(formData.get("slackId") ?? "").trim().toLowerCase();
   if (!HANDLE_RE.test(slackId)) await fail("Enter a valid handle (letters, numbers and underscores).");
-  await setTeamPerms(access, { slackId, name: slackId, update: (before) => [...before, "helper"], label: "helper added" });
+  await saveTeam(access, { slackId, name: slackId, update: (before) => [...before, "helper"], label: "helper added" });
   await stay("/admins");
 }
 
@@ -227,7 +238,7 @@ export async function removeHelperAction(formData: FormData): Promise<void> {
   if (slackId) {
     const target = await getTeamRoleTarget(slackId);
     if (!target) return fail("That person isn't on the staff roster.");
-    await setTeamPerms(access, { slackId, name: target.displayName, update: (before) => before.filter((permission) => permission !== "helper"), label: "helper removed" });
+    await saveTeam(access, { slackId, name: target.displayName, update: (before) => before.filter((permission) => permission !== "helper"), label: "helper removed" });
   }
   await stay("/admins");
 }
@@ -236,7 +247,7 @@ export async function addFulfillerAction(formData: FormData): Promise<void> {
   const access = await requirePage("owner");
   const slackId = String(formData.get("slackId") ?? "").trim().toLowerCase();
   if (!HANDLE_RE.test(slackId)) await fail("Enter a valid handle (letters, numbers and underscores).");
-  await setTeamPerms(access, { slackId, name: slackId, update: (before) => [...before, "fulfiller"], label: "fulfiller added" });
+  await saveTeam(access, { slackId, name: slackId, update: (before) => [...before, "fulfiller"], label: "fulfiller added" });
   await stay("/admins");
 }
 
@@ -271,7 +282,7 @@ export async function removeFulfillerAction(formData: FormData): Promise<void> {
     // Team & roles is the only place a fulfiller is removed now, so it keeps the Fulfillers page's rule.
     const refusal = await openOrderRefusal(target.id);
     if (refusal) return fail(refusal);
-    await setTeamPerms(access, { slackId, name: target.displayName, update: (before) => before.filter((permission) => permission !== "fulfiller"), label: "fulfiller removed" });
+    await saveTeam(access, { slackId, name: target.displayName, update: (before) => before.filter((permission) => permission !== "fulfiller"), label: "fulfiller removed" });
   }
   redirect(await refererPath("/admins").then((path) => (path.startsWith("/fulfillers/") ? "/admins" : path)));
 }
@@ -286,7 +297,7 @@ async function addDeskRole(formData: FormData, grant: DeskRole): Promise<void> {
   const access = await requirePage("owner");
   const slackId = String(formData.get("slackId") ?? "").trim().toLowerCase();
   if (!HANDLE_RE.test(slackId)) await fail("Enter a valid handle (letters, numbers and underscores).");
-  await setTeamPerms(access, {
+  await saveTeam(access, {
     slackId,
     name: peopleStore.admins.get(slackId)?.name ?? slackId,
     update: (before) => (before.includes(grant.role) ? [...before] : [...before, grant.role]),
@@ -306,7 +317,7 @@ async function removeDeskRole(formData: FormData, grant: DeskRole): Promise<void
       const refusal = await openOrderRefusal(target.id);
       if (refusal) return fail(refusal);
     }
-    await setTeamPerms(access, {
+    await saveTeam(access, {
       slackId,
       name: target.displayName,
       update: (before) => before.filter((permission) => permission !== grant.role),
@@ -356,7 +367,7 @@ export async function undoTeamChange(formData: FormData): Promise<void> {
     await stay("/admins");
   }
   if (!row?.slack_id) return fail("That team change is missing.");
-  await setTeamPerms(access, { slackId: row.slack_id, name: row.name, permissions: row.before, label: "undo" });
+  await saveTeam(access, { slackId: row.slack_id, name: row.name, permissions: row.before, label: "undo" });
   await stay("/admins");
 }
 
@@ -387,6 +398,7 @@ export async function archiveProject(formData: FormData): Promise<void> {
   const id = projectId(formData);
   const archived = formData.get("unarchive") === "1" ? "0" : "1";
   if (isRealId(id)) return realStaffAction(id, formData, setProjectArchived, { archived });
+  refuseProductionSampleWrite(projectPage(id));
   if (!id || !known(id)) return;
   patchProject(id, { archived_at: archived === "0" ? null : iso(0) });
   redirect(projectPage(id));
@@ -397,6 +409,7 @@ export async function rejectProject(formData: FormData): Promise<void> {
   const id = projectId(formData);
   const reason = String(formData.get("reason") ?? "").trim().slice(0, 1000);
   if (isRealId(id)) return realStaffAction(id, formData, setProjectRejected, { rejected: "1" });
+  refuseProductionSampleWrite(projectPage(id));
   if (!id || !known(id)) return;
   if (!reason) redirect(withNotice(projectPage(id), "error", "A reason is required to reject a project."));
   patchProject(id, { rejected_at: iso(0), reject_reason: reason, reject_by: actor(access) });
@@ -407,6 +420,7 @@ export async function unrejectProject(formData: FormData): Promise<void> {
   await requirePage("owner");
   const id = projectId(formData);
   if (isRealId(id)) return realStaffAction(id, formData, setProjectRejected, { rejected: "0" });
+  refuseProductionSampleWrite(projectPage(id));
   if (!id || !known(id)) return;
   patchProject(id, { rejected_at: null, reject_reason: "", reject_by: "" });
   redirect(projectPage(id));
@@ -423,6 +437,7 @@ export async function unbanProject(formData: FormData): Promise<void> {
     if (result.status === "idle") return redirect(projectPage(id));
     return redirect(withNotice(projectPage(id), result.status === "error" ? "error" : "ok", result.message));
   }
+  refuseProductionSampleWrite(projectPage(id));
   if (!id || !known(id)) return;
   patchProject(id, { banned_at: null, ban_reason: "", ban_by: "" });
   redirect(projectPage(id));
@@ -432,6 +447,7 @@ export async function reReviewProject(formData: FormData): Promise<void> {
   await requirePage("owner");
   const id = projectId(formData);
   if (isRealId(id)) return realStaffAction(id, formData, sendBackToReview);
+  refuseProductionSampleWrite(projectPage(id));
   const row = PROJECTS.find((p) => p.id === id);
   if (!row) return;
   const status = store.overrides.get(id)?.status ?? row.status;
@@ -455,6 +471,7 @@ export async function deflateProjectHours(formData: FormData): Promise<void> {
   const access = await requirePage("owner");
   const id = projectId(formData);
   if (isRealId(id)) return correctRealHours(id, formData);
+  refuseProductionSampleWrite(projectPage(id));
   if (!id || !known(id)) return;
   const reason = String(formData.get("reason") ?? "").trim().slice(0, 1000);
   if (!reason) redirect(withNotice(projectPage(id), "error", "A reason is required to change hours."));
@@ -611,14 +628,16 @@ export async function massPlayerAction(formData: FormData): Promise<void> {
   const plural = (n: number) => `${n} builder${n === 1 ? "" : "s"}`;
   if (action === "ban") {
     // Proposals only: an owner other than you confirms each one on the Bans page.
-    const skipped: string[] = [];
+    const problems: string[] = [];
     let made = 0;
     for (const id of ids) {
       const problem = await propose(access, id, message, days);
-      if (problem) skipped.push(id.replace(/^u-/, ""));
+      if (problem) problems.push(problem);
       else made += 1;
     }
-    const tail = skipped.length > 0 ? ` Skipped ${skipped.length} (already banned or already proposed).` : "";
+    const why = [...new Set(problems)].join(" ");
+    if (made === 0) bounce(`No ban was proposed. ${why}`);
+    const tail = problems.length > 0 ? ` Skipped ${problems.length}. ${why}` : "";
     redirect(withNotice(back, "done", `Proposed a ban for ${plural(made)}. A different owner confirms each one on Bans.${tail}`));
   }
   if (action === "unban") {
@@ -651,6 +670,7 @@ export async function updatePlayerInfo(formData: FormData): Promise<void> {
   if (!displayName) redirect(withNotice(`/players/${userId}`, "error", "The display name can't be empty."));
   // Only a sample builder is edited here. A real account's name and email come from the account itself, so nothing is written for one.
   if (!playerById(userId)) redirect(withNotice(`/players/${userId}`, "error", ACCOUNT_READ_ONLY));
+  refuseProductionSampleWrite(`/players/${userId}`);
   playerEdits.set(userId, {
     display_name: displayName,
     email: String(formData.get("email") ?? "").trim().slice(0, 200) || null,
@@ -704,8 +724,8 @@ export async function liftBan(formData: FormData): Promise<void> {
   redirect(withNotice(await refererClean(`/players/${userId}`), "ok", "Ban lifted."));
 }
 
-// Sample ideas are a local exercise, so production never acts on one: the result is a visible refusal, not a silent success.
-function refuseProductionIdeaWrite(returnTo: string): void {
+// Sample records are a local exercise, so production never acts on one: the result is a visible refusal, not a silent success.
+function refuseProductionSampleWrite(returnTo: string): void {
   const message = sampleActionRefusal();
   if (message) redirect(withNotice(returnTo, "error", message));
 }
@@ -723,7 +743,7 @@ export async function banIdea(formData: FormData): Promise<void> {
     redirect(result.ok ? returnTo : withNotice(returnTo, "error", result.message));
   }
   const ideaId = Number(key);
-  refuseProductionIdeaWrite(returnTo);
+  refuseProductionSampleWrite(returnTo);
   if (!ideaId) return;
   if (!reason) redirect(withNotice(returnTo, "error", "A reason is required to remove an idea."));
   const idea = content.ideas.find((row) => row.id === ideaId);
@@ -739,7 +759,7 @@ export async function unbanIdea(formData: FormData): Promise<void> {
     redirect(result.ok ? "/ideas" : withNotice("/ideas", "error", result.message));
   }
   const ideaId = Number(key);
-  refuseProductionIdeaWrite("/ideas");
+  refuseProductionSampleWrite("/ideas");
   if (!ideaId) return;
   const idea = content.ideas.find((row) => row.id === ideaId);
   if (idea) Object.assign(idea, { banned_at: null, ban_reason: "", ban_by: "" });

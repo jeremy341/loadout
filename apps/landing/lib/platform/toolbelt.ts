@@ -24,7 +24,6 @@ export const USE_NOTE_MAX = 500;
 // A project can equip tools only in these states; once submitted the equipping is part of what is reviewed.
 export const EQUIP_STATUSES: readonly string[] = ["draft", "logging", "needs-changes"];
 
-export type UseStatus = "pending" | "confirmed" | "declined";
 export type ToolbeltUseLike = { projectId: string; toolId: string; status: string };
 export type ToolbeltBlockLike = { makerId: string; blockedId: string };
 

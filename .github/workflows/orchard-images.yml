@@ -1,0 +1,81 @@
+name: Orchard images
+
+# Builds the two container images and pushes them to the GitHub Container Registry, for an Orchard deployment that runs a
+# pre-built image (docs/development/ORCHARD.md). Off unless the repository variable ORCHARD_IMAGES_ENABLED is "true".
+# It deploys nothing and calls nothing on Orchard.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: orchard-images
+  cancel-in-progress: false
+
+jobs:
+  images:
+    if: ${{ vars.ORCHARD_IMAGES_ENABLED == 'true' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Check out the commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Check the build configuration
+        env:
+          NEXT_PUBLIC_LOADOUT_SITE_URL: ${{ vars.NEXT_PUBLIC_LOADOUT_SITE_URL }}
+          LOADOUT_REVIEW_HOST: ${{ vars.LOADOUT_REVIEW_HOST }}
+        run: |
+          set -euo pipefail
+          for name in NEXT_PUBLIC_LOADOUT_SITE_URL LOADOUT_REVIEW_HOST; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::$name must be configured as a repository variable before building the Orchard images."
+              exit 1
+            fi
+          done
+
+      - name: Build the site and bot images
+        env:
+          NEXT_PUBLIC_LOADOUT_SITE_URL: ${{ vars.NEXT_PUBLIC_LOADOUT_SITE_URL }}
+          NEXT_PUBLIC_LOADOUT_JOIN_URL: ${{ vars.NEXT_PUBLIC_LOADOUT_JOIN_URL }}
+          NEXT_PUBLIC_LOADOUT_LOGIN_URL: ${{ vars.NEXT_PUBLIC_LOADOUT_LOGIN_URL }}
+          NEXT_PUBLIC_LOADOUT_COMMUNITY_URL: ${{ vars.NEXT_PUBLIC_LOADOUT_COMMUNITY_URL }}
+          LOADOUT_REVIEW_HOST: ${{ vars.LOADOUT_REVIEW_HOST }}
+          LOADOUT_ALLOW_INDEXING: ${{ vars.LOADOUT_ALLOW_INDEXING }}
+          REGISTRY_OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          # An unset repository variable is left out, so the app keeps its default instead of reading an empty value.
+          args=()
+          for name in NEXT_PUBLIC_LOADOUT_SITE_URL NEXT_PUBLIC_LOADOUT_JOIN_URL NEXT_PUBLIC_LOADOUT_LOGIN_URL \
+                      NEXT_PUBLIC_LOADOUT_COMMUNITY_URL LOADOUT_REVIEW_HOST LOADOUT_ALLOW_INDEXING; do
+            if [ -n "${!name:-}" ]; then args+=(--build-arg "$name=${!name}"); fi
+          done
+          # Registry names are lower case.
+          owner="${REGISTRY_OWNER,,}"
+          docker build -f apps/landing/Dockerfile "${args[@]}" -t "ghcr.io/$owner/loadout-site:$GITHUB_SHA" .
+          docker build -f apps/bot/Dockerfile -t "ghcr.io/$owner/loadout-bot:$GITHUB_SHA" .
+
+      - name: Push the images
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REGISTRY_OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          owner="${REGISTRY_OWNER,,}"
+          for name in loadout-site loadout-bot; do
+            docker push "ghcr.io/$owner/$name:$GITHUB_SHA"
+            docker tag "ghcr.io/$owner/$name:$GITHUB_SHA" "ghcr.io/$owner/$name:latest"
+            docker push "ghcr.io/$owner/$name:latest"
+          done

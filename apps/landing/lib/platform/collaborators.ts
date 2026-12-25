@@ -19,7 +19,6 @@ import { clipText } from "./notifications";
 export const MAX_COLLABORATORS = 4;
 
 export const COLLABORATOR_STATUSES = ["invited", "accepted", "declined"] as const;
-export type CollaboratorStatus = (typeof COLLABORATOR_STATUSES)[number];
 
 // The statuses the limit counts. The database invite path filters on this same list.
 export const LIMIT_STATUSES = ["invited", "accepted"] as const;

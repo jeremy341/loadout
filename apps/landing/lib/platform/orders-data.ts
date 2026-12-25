@@ -25,7 +25,8 @@
 //   updateShipmentInfo(orderId, actorId, { expectedStatus, ... })        owner: corrects tracking, carrier, supplier, cost after packing
 //
 // Approved hours and spent requisitions are read from persisted project/order data in the placement transaction, never supplied
-// by the caller. Prices are always re-read from the catalog: a line's price is never taken from the client.
+// by the caller. Prices are always re-read from the catalog: a line's price is never taken from the client. The total the client
+// confirmed is only compared with that price, and a difference refuses the order.
 //
 // Caller checks: the staff functions take the actor id from the server session, never from form input. The actor is checked against the
 // claim (fulfiller functions) and the owner role is checked by the action that calls the owner functions.
@@ -89,6 +90,8 @@ export type PlaceInput = {
   requestKey?: string;
   lines: readonly OrderRequestLine[];
   useRequisition?: Track;
+  // The total the buyer confirmed. Checkout refuses with "price_changed" when its own total differs.
+  expectedTotalOre?: number;
   region?: string | null;
   // The sealed Hack Club Auth address from the buyer's own session (ship-to.ts), or null. Stored as is; never read here.
   shipTo?: string | null;
@@ -177,10 +180,14 @@ export async function placeOrder(input: PlaceInput): Promise<PlaceResult> {
   return result;
 }
 
+// Every order takes the order-number lock in turn and each holds its connection while it waits, so a burst queues for a connection
+// too. maxWait is that wait: Prisma's default of 2 seconds refused orders that only had to stand in line.
+const ORDER_TRANSACTION = { maxWait: 15_000, timeout: 15_000 } as const;
+
 async function placeWithRetries(input: PlaceInput, lines: readonly MergedLine[], region: string | null): Promise<PlaceResult> {
   for (let attempt = 1; ; attempt += 1) {
     try {
-      const placed = await db().$transaction((tx) => placeInTx(tx, input, lines, region), { timeout: 15_000 });
+      const placed = await db().$transaction((tx) => placeInTx(tx, input, lines, region), ORDER_TRANSACTION);
       return { ok: true, ...placed };
     } catch (error) {
       if (error instanceof Refused) return { ok: false, refusal: error.refusal };
@@ -251,7 +258,7 @@ async function placeInTx(
   const groups = await tx.ledgerEntry.groupBy({ by: ["status"], where: { personId: input.personId }, _sum: { amountOre: true } });
   const confirmedOre = balances(groups.map((group) => ({ status: group.status, amountOre: group._sum.amountOre ?? 0 }))).confirmed;
 
-  const priced = priceOrder({ items, approved, available, requisitionTrack: input.useRequisition ?? null, confirmedOre, salePercent: sale });
+  const priced = priceOrder({ items, approved, available, requisitionTrack: input.useRequisition ?? null, confirmedOre, salePercent: sale, expectedTotalOre: input.expectedTotalOre });
   if (!priced.ok) throw new Refused(priced.refusal);
 
   for (const need of stockNeeds(priced.value.lines)) {

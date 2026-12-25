@@ -89,6 +89,7 @@ These belong to the reviewer desk and the staff stream. They were not edited in 
 | [`reviewer-desk-staging-honesty.md`](reviewer-desk-staging-honesty.md) | Untouched |
 | [`operations-airbridge.md`](operations-airbridge.md) | Untouched |
 | [`community-goals-management.md`](community-goals-management.md) | Untouched. Owner-managed goal records |
+| [`open-review-findings.md`](open-review-findings.md) | New, 25 Dec 2026. Fraud-score switch on the desk and the other open review fixes |
 
 ## Where the rest lives
 

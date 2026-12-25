@@ -13,7 +13,7 @@ import type { FormState } from "./actions";
 import { db } from "./db";
 import { admissionRefusal } from "./eligibility-gate";
 import { listEquipped, progressFor } from "./expedition-data";
-import { requireWritableViewer } from "./session";
+import { requireViewer, requireWritableViewer } from "./session";
 import { approvedHoursFromMinutes, canEquipExpedition, expeditionsSamplePreviewOn, isDone, missionById, MISSIONS, stepsDone, type Mission } from "./expeditions";
 
 const text = (value: FormDataEntryValue | null): string => (typeof value === "string" ? value : "");
@@ -78,7 +78,8 @@ export type ExpeditionPanel = { availability: "preview"; track: string | null; c
 
 // What the Toolbelt tab shows for one project: the expedition on it and the ones in its track that could be equipped.
 export async function loadExpeditionPanel(projectId: string): Promise<ExpeditionPanel> {
-  const viewer = await requireWritableViewer();
+  // A read, so a sponsor guest and a read-only impersonation may load it; equipping still needs a writable viewer.
+  const viewer = await requireViewer();
   if (!expeditionsSamplePreviewOn()) return { availability: "closed" };
   const project = await db().project.findFirst({ where: { id: projectId, ownerId: viewer.id, ...NOT_ARCHIVED }, select: { id: true, ownerId: true, track: true, approvedMinutes: true } });
   if (!project) return null;

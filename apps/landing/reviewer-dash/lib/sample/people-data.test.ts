@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { db } from "@/lib/platform/db";
+import { createSponsorGuest } from "@/lib/platform/sponsor-account";
 import { resolvePersonAccess } from "@/lib/reviewer/access";
 import { persistTeamRoleChange, readTeamRoleTarget, undoPersistedTeamRoleChange } from "./people-data";
 
@@ -133,6 +134,26 @@ describe.skipIf(!process.env.DATABASE_URL)("persistTeamRoleChange", () => {
     expect(event?.action).toBe("team.role.undo");
     expect(event?.before).toEqual({ roles: ["helper"] });
     expect(event?.after).toEqual({ roles: ["helper", "reviewer"] });
+  });
+
+  test("an undo gives no staff role back to a sponsor guest", async () => {
+    const id = await createSponsorGuest();
+    try {
+      await db().roleGrant.create({ data: { personId: id, role: "helper" } });
+      const removed = await persistTeamRoleChange({
+        personKey: id,
+        update: (roles: readonly string[]) => roles.filter((role) => role !== "helper"),
+        actorId: personId,
+        reason: "A guest account should hold no staff role.",
+      });
+      expect(removed).toMatchObject({ before: ["helper"], after: [] });
+      const refused = await undoPersistedTeamRoleChange(removed?.auditId ?? "", personId).then(() => null, (error: Error) => error.message);
+      expect(refused).toContain("sponsor guest");
+      expect((await db().roleGrant.findMany({ where: { personId: id }, select: { role: true } })).map((grant) => grant.role)).toEqual(["sponsor"]);
+    } finally {
+      await db().auditEvent.deleteMany({ where: { targetId: id } });
+      await db().person.deleteMany({ where: { id } });
+    }
   });
 
   test("an ID match takes precedence when it collides with another person's handle", async () => {

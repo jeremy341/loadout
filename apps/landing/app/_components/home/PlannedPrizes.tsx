@@ -1,9 +1,8 @@
-import Image from "next/image";
-import type { CSSProperties } from "react";
 import { shopItemById, type ShopItem } from "@/lib/platform/shop";
 import { ART } from "./art";
 import { AsciiField } from "./AsciiField";
 import { PrizeCarousel } from "./PrizeCarousel";
+import { StickerImage } from "./StickerImage";
 
 // Planned prizes (.ulpi/design/prize-record.md, homepage-redesign.md): one example per planned category, cut out like zine
 // stickers on one sheet. The examples are ideas, not a catalog, and none can be ordered yet. Photos are from Pixl (MIT,
@@ -32,8 +31,8 @@ export function PlannedPrizes() {
           const { name, baseOre, limited } = catalog(id);
           return (
             <li className="zsheet zprize" key={category}>
-              <div className="zprize-photo" style={{ "--mask": `url(/loadout/prizes/${photo}.webp)` } as CSSProperties}>
-                <Image className="zsticker" src={`/loadout/prizes/${photo}.webp`} alt="" width={width} height={height} sizes="160px" />
+              <div className="zprize-photo">
+                <StickerImage className="zsticker" src={`/loadout/prizes/${photo}.webp`} alt="" width={width} height={height} sizes="160px" />
               </div>
               <div className="zprize-body">
                 <span className="zprize-kind">

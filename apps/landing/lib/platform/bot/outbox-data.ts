@@ -20,12 +20,14 @@
 //   cleanupBotOutbox(now) -> number                       deletes sent rows older than 7 days, except channel invites (their dedupe key
 //                                                         is the once-per-person guard). Failed rows stay: queue-health counts them.
 //   claimOutbox(now?, limiter?) -> OutboxItem[]           up to 20 due items; each is leased for 2 minutes so two polls never send one twice.
+//                                                         Ticket replies and resolved lines come first, so a broadcast cannot hold
+//                                                         them; while other items wait they take at most 15 of the 20 places.
 //                                                         A direct message over its limit (dbDmLimiter, on with LOADOUT_BOT_DM_LIMITS=on) is
 //                                                         deferred to the reset time. Stale invites, order alerts and ticket resolves are cancelled.
 //   ackOutbox(id, slackTs?, now?)                         sent. A ticket reply with slackTs gets the Slack timestamp on its TicketMessage.
 //   failOutbox(id, code, final, now?)                     order alerts fail immediately; other kinds use failDecision (outbox.ts)
 import { randomUUID } from "crypto";
-import type { PrismaClient } from "../../generated/prisma/client";
+import type { Prisma, PrismaClient } from "../../generated/prisma/client";
 import { checkPrefKind, isMandatory } from "../notifications";
 import { getPrefs } from "../notifications-data";
 import { db } from "../db";
@@ -37,6 +39,7 @@ import { ORDER_ALERT_KIND } from "./order-alerts";
 import {
   checkHref,
   clipOutbox,
+  clipReply,
   failDecision,
   messageIdFromDedupe,
   noticeKind,
@@ -113,7 +116,7 @@ export async function enqueueThreadReply(
   await put(client, {
     kind: ticketReplyKind(ticket.id),
     slackId: ticket.channelId,
-    text: clipOutbox(text),
+    text: clipReply(text),
     href: ticket.messageTs,
     dedupeKey: ticketReplyDedupe(ticket.id, messageId),
   });
@@ -292,12 +295,26 @@ async function claimRow(row: DueRow, now: Date, limiter: DmLimiter | null): Prom
   return null;
 }
 
+// What a person in a help thread is waiting for. These go ahead of everything else, but while other items wait they leave a
+// quarter of each poll to them, so a broadcast keeps moving however many replies are queued.
+const THREAD_ROWS: Prisma.BotOutboxWhereInput[] = [{ kind: { startsWith: ticketReplyKind("") } }, { kind: { startsWith: TICKET_RESOLVED_PREFIX } }];
+const THREAD_CLAIM_MAX = 15;
+
+async function dueRows(now: Date) {
+  const find = (where: Prisma.BotOutboxWhereInput) =>
+    db().botOutbox.findMany({
+      where: { status: "pending", nextAttemptAt: { lte: now }, ...where },
+      orderBy: { nextAttemptAt: "asc" },
+      take: OUTBOX_CLAIM_MAX,
+    });
+  const [thread, rest] = await Promise.all([find({ OR: THREAD_ROWS }), find({ NOT: { OR: THREAD_ROWS } })]);
+  const kept = Math.min(rest.length, OUTBOX_CLAIM_MAX - THREAD_CLAIM_MAX);
+  const first = thread.slice(0, OUTBOX_CLAIM_MAX - kept);
+  return [...first, ...rest.slice(0, OUTBOX_CLAIM_MAX - first.length)];
+}
+
 export async function claimOutbox(now = new Date(), limiter: DmLimiter | null = limiterFromEnv()): Promise<OutboxItem[]> {
-  const due = await db().botOutbox.findMany({
-    where: { status: "pending", nextAttemptAt: { lte: now } },
-    orderBy: { nextAttemptAt: "asc" },
-    take: OUTBOX_CLAIM_MAX,
-  });
+  const due = await dueRows(now);
   const claimed: OutboxItem[] = [];
   for (const row of due) {
     if (!(await validateDueRow(row, now))) continue;

@@ -38,6 +38,7 @@ import {
   beginReviewClaim,
   rerunShipEvidence,
   sendBackToFirstPass,
+  continueWithoutFraudScore,
   unshipProject,
   toggleProjectPeak,
   holdReview,
@@ -52,6 +53,8 @@ import { reviewDetailState } from "@/lib/platform/hackatime/review-evidence";
 import { hasSelfReviewGrant } from "@/lib/platform/self-review";
 import { submissionDeadline, utcLabel } from "@/lib/platform/submission-deadline";
 import { listReviewFields } from "@/lib/platform/review-fields-data";
+import { approvesWithoutFraudScore } from "@/lib/platform/fraud/config";
+import { noFraudScore } from "@/lib/platform/fraud/no-score";
 import { fieldsForTrack } from "@/lib/platform/review-fields";
 import { DoubleDipBanner } from "@/reviewer-dash/app/_components/DoubleDipBanner";
 import { FraudChecksPanel } from "@/reviewer-dash/app/_components/FraudChecksPanel";
@@ -236,6 +239,11 @@ export default async function ReviewDetail({
       ? await pendingFirstPassPay(db(), deskShip.id, deskShip.firstPassBy)
       : null;
   const canExtend = !!deskShip && !!deadline && access.isOwner && !isOwn && !p.banned_at;
+  // A software ship that has no fraud score and will get none (lib/platform/fraud/no-score.ts). Said on the desk at every stage
+  // after the first pass, and the button shows to the people the action accepts.
+  const noScoreComing = approvesWithoutFraudScore();
+  const unscored = !!deskShip && ["fraud_review", "second_review", "approved"].includes(p.status) && (await noFraudScore(db(), deskShip));
+  const canSkipScore = unscored && noScoreComing && p.status === "fraud_review" && finalReviewer && access.isReviewer && !isOwn;
   // Reviewer-side unship and send back show by the same rules the actions enforce (reviewGates.ts): owners and final reviewers,
   // never on your own project or while a hold is set, and an owner only for a real ship (mayUnship checks it again there).
   const unshipNote =
@@ -598,6 +606,11 @@ export default async function ReviewDetail({
 
   const reviewTab = (
     <div className="flex flex-col gap-4 pt-4">
+      {unscored && (
+        <Callout tone="warning" icon="important">
+          <strong>No fraud score was run on this ship.</strong> Telescreen did not check it, so your review is the only fraud check.
+        </Callout>
+      )}
       {firstPassCard}
       {canReview ? (
         <>
@@ -692,6 +705,20 @@ export default async function ReviewDetail({
           isReviewer={access.isReviewer}
           isFinalStage={isFinalStage}
           ownProposal={ownProposal}
+          noScoreComing={noScoreComing && p.kind !== "hardware"}
+          continueForm={canSkipScore ? (
+            <form action={continueWithoutFraudScore} className="mt-3">
+              <input type="hidden" name="projectId" value={p.id} />
+              <ActionButton
+                variant="cream"
+                size="sm"
+                pendingLabel="Moving..."
+                confirm="No fraud score was run on this ship. Move it to Spot check without one? The audit record will say so."
+              >
+                Continue without a fraud score
+              </ActionButton>
+            </form>
+          ) : null}
         />
       )}
       {flagshipCard}

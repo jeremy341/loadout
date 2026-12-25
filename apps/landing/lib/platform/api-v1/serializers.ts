@@ -168,10 +168,6 @@ export function serializeLedgerEntry(entry: LedgerRowLike) {
   };
 }
 
-export function serializeHoursDay(row: { start: string; seconds: number }) {
-  return { start: row.start, seconds: row.seconds };
-}
-
 export type TrackLevelRow = {
   track: string;
   approvedHours: number;

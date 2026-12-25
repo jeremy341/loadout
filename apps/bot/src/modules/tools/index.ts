@@ -43,8 +43,9 @@ async function runJob(client: PollClient, ctx: Ctx, job: JobRow): Promise<void> 
       await ctx.say({ channel: job.payload.channelId, text: mrkdwn`${mention(job.ownerSlackId)} time is up: ${userText(job.payload.label, { oneLine: true, defangDomains: true })}` });
     } else if (job.kind === "poll" && isPollPayload(job.payload)) {
       const p = job.payload;
-      // reactions.get returns the message's reactions; votes are counted per option number.
-      const res = (await client.reactions.get({ channel: p.channelId, timestamp: p.messageTs })) as {
+      // reactions.get returns the message's reactions; votes are counted per option number. full asks for every
+      // voter: without it Slack may list only some of them.
+      const res = (await client.reactions.get({ channel: p.channelId, timestamp: p.messageTs, full: true })) as {
         message?: { reactions?: SlackReaction[] };
       };
       const reactions = res.message?.reactions ?? [];
@@ -62,7 +63,7 @@ async function runJob(client: PollClient, ctx: Ctx, job: JobRow): Promise<void> 
 type PollClient = {
   reactions: {
     add(args: { channel: string; timestamp: string; name: string }): Promise<unknown>;
-    get(args: { channel: string; timestamp: string }): Promise<unknown>;
+    get(args: { channel: string; timestamp: string; full?: boolean }): Promise<unknown>;
   };
 };
 

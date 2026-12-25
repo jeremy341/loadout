@@ -110,12 +110,13 @@ export async function respondToInvite(personId: string, projectId: unknown, rawD
   if (!verdict.ok) return verdict;
   const status = rawDecision === "accept" ? "accepted" : "declined";
   const moved = await db().$transaction(async (tx) => {
-    // A banned project takes no new collaborators. A shared lock on the project, read under it: a ban writes this row, so it
-    // either committed first and is seen here, or waits for this accept. Declining stays open, so an invite can always be turned down.
+    // Only an invite that is still listed can be accepted (openInvite): a page loaded before the project was closed or the
+    // owner banned still has the button. A shared lock on the project, read under it: a ban, archive or reject writes this row,
+    // so it either committed first and is seen here, or waits for this accept. Declining stays open, so an invite can always be
+    // turned down.
     if (status === "accepted") {
       await tx.$queryRaw`SELECT "id" FROM "Project" WHERE "id" = ${projectId} FOR SHARE`;
-      const project = await tx.project.findUnique({ where: { id: projectId, ...NOT_ARCHIVED }, select: { status: true } });
-      if (project?.status === "banned") return 0;
+      if ((await tx.projectCollaborator.count({ where: { projectId, personId, ...openInvite(personId) } })) === 0) return 0;
     }
     // The status guard keeps a double click from notifying the owner twice.
     const written = await tx.projectCollaborator.updateMany({

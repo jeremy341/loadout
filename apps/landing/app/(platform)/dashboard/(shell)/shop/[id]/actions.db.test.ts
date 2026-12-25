@@ -5,7 +5,8 @@ const HAS_DB = Boolean(process.env.DATABASE_URL);
 const RUN = `order-retry-${Date.now().toString(36)}`;
 
 let viewerId = "";
-mock.module("next/cache", () => ({ revalidatePath: () => {} }));
+const revalidated: string[] = [];
+mock.module("next/cache", () => ({ revalidatePath: (path: string) => { revalidated.push(path); } }));
 mock.module("@/lib/platform/session", () => ({ requireViewer: async () => ({ id: viewerId }), requireWritableViewer: async () => ({ id: viewerId }), requireSandboxViewer: async () => ({ id: viewerId }), sessionShipTo: async () => null }));
 mock.module("@/lib/platform/shop-ordering", () => ({ shopOrderingOn: async () => true }));
 mock.module("@/lib/platform/eligibility-gate", () => ({ admissionRefusal: async () => null }));
@@ -31,9 +32,14 @@ async function fixture(name: string, options: { stock: number; approvedHours?: n
   return itemId;
 }
 
+// What the item page showed for one of these items: 400 Ore, or less with the discount and Requisition that 23 Tools hours give.
+const SHOWN = 400;
+const SHOWN_WITH_REQUISITION = 352;
+
 // Where the action sent the browser, or the message it answered with.
-async function submit(itemId: string, requestKey: string, requisition = false): Promise<string> {
+async function submit(itemId: string, requestKey: string, requisition = false, shown = requisition ? SHOWN_WITH_REQUISITION : SHOWN): Promise<string> {
   const form = new FormData();
+  form.set("expectedTotal", String(shown));
   form.set("itemId", itemId);
   form.set("quantity", "1");
   form.set("requestKey", requestKey);
@@ -84,5 +90,33 @@ describe.skipIf(!HAS_DB)("a retried order against the database", () => {
     expect(await db().requisitionUse.count({ where: { personId: viewerId } })).toBe(1);
     // A new order cannot spend it again.
     expect(await submit(itemId, "44444444-4444-4444-8444-444444444444", true)).toContain("no Field Requisition");
+  });
+  test("a price that went up after the page was shown is refused with the new price", async () => {
+    const itemId = await fixture("repriced", { stock: 5 });
+    await db().shopItem.update({ where: { id: itemId }, data: { baseOre: 650 } });
+    const requestKey = "55555555-5555-4555-8555-555555555555";
+    revalidated.length = 0;
+
+    expect(await submit(itemId, requestKey)).toBe("The price changed while you were on this page. This order now costs 650 Ore. Check it and place it again.");
+    expect(await orders()).toBe(0);
+    // The page is rebuilt, so the confirmation shows the new price.
+    expect(revalidated).toContain(`/dashboard/shop/${itemId}`);
+    expect(await submit(itemId, requestKey, false, 650)).toStartWith("/dashboard/orders/lo-");
+  });
+
+  test("a sale that ended after the page was shown is refused with the full price", async () => {
+    const itemId = await fixture("sale-ended", { stock: 5 });
+    const requestKey = "66666666-6666-4666-8666-666666666666";
+
+    // The page showed the sale price; no sale is running by the time the form arrives.
+    expect(await submit(itemId, requestKey, false, 360)).toContain("now costs 400 Ore");
+    expect(await orders()).toBe(0);
+  });
+
+  test("a form that names no price is not placed", async () => {
+    const itemId = await fixture("no-price", { stock: 5 });
+
+    expect(await submit(itemId, "77777777-7777-4777-8777-777777777777", false, Number.NaN)).toContain("Refresh and try again");
+    expect(await orders()).toBe(0);
   });
 });

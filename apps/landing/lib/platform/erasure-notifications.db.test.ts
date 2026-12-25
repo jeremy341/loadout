@@ -2,7 +2,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { inviteCollaborator, respondToInvite } from "./collaborators-data";
 import { db } from "./db";
-import { patientErasureClient } from "./erasure-client.test-helper";
 import { followBuilder } from "./follows-data";
 import { applyToIdea, createIdea } from "./ideas-data";
 import { completeErasureRequest } from "./privacy-erasure";
@@ -43,7 +42,7 @@ describe.skipIf(!process.env.DATABASE_URL)("an erased handle in other people's n
     expect((await titles()).filter((title) => title.startsWith(HANDLE))).toHaveLength(4);
 
     const request = await db().erasureRequest.create({ data: { personId: leaving, status: "requested", requestedAt: PAST, scheduledFor: PAST } });
-    expect(await completeErasureRequest({ requestId: request.id, now: new Date() }, { client: patientErasureClient })).toBe(true);
+    expect(await completeErasureRequest({ requestId: request.id, now: new Date() })).toBe(true);
   });
 
   afterAll(async () => {

@@ -27,10 +27,6 @@ export async function listPendingJobs(): Promise<JobRow[]> {
   return rows.map(toJob);
 }
 
-export async function countPendingJobs(ownerSlackId: string, kind: JobKind): Promise<number> {
-  return db().botJob.count({ where: { ownerSlackId, kind, doneAt: null } });
-}
-
 export async function createJob(input: { kind: JobKind; ownerSlackId: string; runAt: Date; payload: Record<string, unknown> }): Promise<CreateJobResult> {
   // A transaction-scoped advisory lock keyed to (owner, kind) serialises the count and the insert. Without it two callers can
   // both see N-1 pending jobs and both create, blowing the quota by one. The lock is released when the transaction ends.

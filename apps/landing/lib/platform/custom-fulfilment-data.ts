@@ -13,6 +13,7 @@ import { tellCustomOrderBuilder } from "./custom-orders-data";
 import { customOrderNotice } from "./order-notices";
 import { db } from "./db";
 import { budgetCents, formatUsd } from "./fulfilment-desk";
+import { holdsDeskRole } from "./fulfilment-data";
 import { fulfilmentPaid } from "./notices";
 import { customOrderShortId } from "./custom-orders";
 import { appendLedger, lockPerson, type Result } from "./orders-data";
@@ -85,6 +86,7 @@ async function record(
 
 export async function claimCustomOrder(id: string, actorId: string, isOwner: boolean): Promise<Result> {
   return move(id, actorId, async (tx, order) => {
+    if (!isOwner && !(await holdsDeskRole(tx, actorId))) return no("person_unavailable", "You are no longer a fulfiller.");
     if (!canFulfilOwnOrder(actorId, order.personId, isOwner)) return no("own_order", "You cannot fulfil your own order.");
     if (order.claimedById) return no("claimed", "Someone has already claimed this.");
     // A bought order whose holder is gone can still be picked up, so it gets shipped.
@@ -94,7 +96,7 @@ export async function claimCustomOrder(id: string, actorId: string, isOwner: boo
     await tx.customOrder.update({ where: { id }, data: { claimedById: actorId } });
     await record(tx, order, actorId, { action: "custom-order.claimed", reason: "Fulfiller claimed the Custom Order.", after: { claimedBy: actorId } });
     return { ok: true };
-  });
+  }, true);
 }
 
 export async function releaseCustomOrder(id: string, actorId: string, isLead: boolean): Promise<Result> {

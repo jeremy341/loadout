@@ -9,7 +9,7 @@ job="${1:?job name is required}"
 env_file="${2:?shared env file is required}"
 
 case "$job" in
-  hackatime-sync|stats-snapshot|queue-health|rate-limit-cleanup|session-cleanup|sponsor-cleanup|fraud-precheck|fraud-robert-sync|review-assignments) ;;
+  hackatime-sync|stats-snapshot|queue-health|rate-limit-cleanup|session-cleanup|sponsor-cleanup|fraud-precheck|fraud-robert-sync|review-assignments|erasure) ;;
   *) echo "unknown job: $job"; exit 2 ;;
 esac
 
@@ -27,7 +27,10 @@ fi
 
 # Still call disabled jobs so their authenticated route records a JobRun row. Missing service configuration stays a successful skip.
 if [ "$job" = "fraud-precheck" ]; then
-  if [ "${LOADOUT_PRECHECK:-off}" = "off" ]; then echo "fraud-precheck precheck: skipped: not configured"; fi
+  # As the app reads it (lib/platform/fraud/config.ts): on unless "off". The job's own answer, logged below, has the final word.
+  precheck="${LOADOUT_PRECHECK:-}"
+  precheck="${precheck//[[:space:]]/}"
+  if [ "${precheck,,}" = "off" ]; then echo "fraud-precheck precheck: skipped: not configured"; fi
   if [ -z "${LOADOUT_FRAUDY_KEY:-}" ]; then echo "fraud-precheck fraudy: skipped: not configured"; fi
 fi
 if [ "$job" = "fraud-robert-sync" ] && { [ -z "${LOADOUT_TELESCREEN_URL:-}" ] || [ -z "${LOADOUT_TELESCREEN_KEY:-}" ]; }; then

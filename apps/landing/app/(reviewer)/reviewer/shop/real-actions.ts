@@ -87,7 +87,9 @@ export async function setItemStock(formData: FormData): Promise<void> {
   const access = await requirePage("owner");
   const units = checkStock(text(formData, "stock"));
   if (units === null) back("/shop", { ok: false, message: "Enter the units left as a whole number." }, "");
-  back("/shop", await setShopItemStock(text(formData, "id"), text(formData, "option"), units, access.session.personId), "stock");
+  const seen = checkStock(text(formData, "seen"));
+  if (seen === null) back("/shop", { ok: false, message: "Reload the page and set the units again." }, "");
+  back("/shop", await setShopItemStock(text(formData, "id"), text(formData, "option"), units, access.session.personId, seen), "stock");
 }
 
 export async function setItemPricing(formData: FormData): Promise<void> {

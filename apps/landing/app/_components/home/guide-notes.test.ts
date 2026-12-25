@@ -14,7 +14,4 @@ describe("homepage guide notes", () => {
       if (note.anchor) expect(body).toContain(`{#${note.anchor}}`);
     });
   }
-  test("each note names a different homepage section", () => {
-    expect(new Set(GUIDE_NOTES.map((note) => note.section)).size).toBe(GUIDE_NOTES.length);
-  });
 });

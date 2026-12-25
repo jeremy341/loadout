@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { PLACEHOLDER_ADAPTERS, PLACEHOLDER_IDS, placeholderStatuses } from "./placeholders";
+import { airtableSettings } from "./service-settings";
 import { PROVISIONAL_LABEL, formatProvisional, isFinal, provisional } from "./provisional";
 import { fraudyStatus } from "./fraudy-status";
 import { signWebhook, verifyWebhook, WEBHOOK_TOLERANCE_SECONDS } from "./webhook-signature";
@@ -10,20 +11,67 @@ const NOW = new Date("2026-11-22T12:00:00Z");
 const ts = String(Math.floor(NOW.getTime() / 1000));
 const body = '{"event":"outcome.set"}';
 
+const FILLED = {
+  LOADOUT_AIRTABLE_TOKEN: "patSecretTokenValue",
+  LOADOUT_AIRTABLE_BASE_ID: "appAAAAAAAAAAAAAA",
+  LOADOUT_AIRTABLE_TABLE_ID: "tblBBBBBBBBBBBBBB",
+  LOADOUT_AIRBRIDGE_URL: "https://airbridge.example/secret-path",
+  LOADOUT_HCB_ORG_SLUG: "secret-org",
+  LOADOUT_YSWS_ARCHIVE_URL: "https://ships.example/secret-list",
+};
+
 describe("placeholder adapters", () => {
-  test("every placeholder answers not connected with no live data", async () => {
-    for (const id of PLACEHOLDER_IDS) {
-      const result = await PLACEHOLDER_ADAPTERS[id].read();
-      expect(result.ok).toBe(false);
-      expect(result.state).toBe("not_connected");
-      expect(result.live).toBe(false);
-      expect(result.message).toContain("not connected");
+  test("every placeholder answers not connected with no live data, filled in or not", async () => {
+    for (const env of [{}, FILLED, { ...FILLED, LOADOUT_AIRTABLE_SYNC: "on" }]) {
+      for (const id of PLACEHOLDER_IDS) {
+        const result = await PLACEHOLDER_ADAPTERS[id].read(env);
+        expect(result.ok).toBe(false);
+        expect(result.live).toBe(false);
+      }
     }
   });
-  test("status lines cover all five services in a fixed order", async () => {
-    const lines = await placeholderStatuses();
-    expect(lines.map((l) => l.id)).toEqual(["airtable", "unified-database", "ships", "airbridge", "hcb"]);
-    expect(lines.every((l) => l.state === "not_connected" && l.live === false)).toBe(true);
+  test("an empty environment names what is missing, in a fixed order", async () => {
+    const lines = await placeholderStatuses({});
+    expect(lines.map((l) => [l.id, l.state, l.missing])).toEqual([
+      ["airtable", "not_configured", ["LOADOUT_AIRTABLE_TOKEN", "LOADOUT_AIRTABLE_BASE_ID", "LOADOUT_AIRTABLE_TABLE_ID"]],
+      ["unified-database", "no_settings", []],
+      ["ships", "not_configured", ["LOADOUT_YSWS_ARCHIVE_URL"]],
+      ["airbridge", "not_configured", ["LOADOUT_AIRBRIDGE_URL"]],
+      ["hcb", "not_configured", ["LOADOUT_HCB_ORG_SLUG"]],
+    ]);
+    expect(lines.filter((l) => l.id !== "ships").every((l) => l.message.includes("not connected"))).toBe(true);
+  });
+  test("filled-in settings are reported as not connected, never as live, and no value is shown", async () => {
+    for (const sync of [undefined, "on"]) {
+      const lines = await placeholderStatuses({ ...FILLED, LOADOUT_AIRTABLE_SYNC: sync });
+      expect(lines.map((l) => l.state)).toEqual(["configured_not_connected", "no_settings", "configured_unverified", "configured_not_connected", "configured_not_connected"]);
+      expect(lines.every((l) => l.missing.length === 0)).toBe(true);
+      const shown = JSON.stringify(lines);
+      for (const value of Object.values(FILLED)) expect(shown).not.toContain(value);
+    }
+  });
+});
+
+describe("environment reference", () => {
+  test("lists every setting these services need, empty, so the switch starts off", async () => {
+    const example = await Bun.file(new URL("../../../.env.example", import.meta.url)).text();
+    const needed = (await placeholderStatuses({})).flatMap((line) => line.missing);
+    for (const name of [...needed, "LOADOUT_AIRTABLE_SYNC"]) expect(example).toMatch(new RegExp(`^${name}=\\r?$`, "m"));
+  });
+});
+
+describe("Airtable settings", () => {
+  test("the switch is off unless it is exactly on", () => {
+    for (const value of [undefined, "", "true", "1", "ON", "off"]) expect(airtableSettings({ LOADOUT_AIRTABLE_SYNC: value }).syncOn).toBe(false);
+    expect(airtableSettings({ LOADOUT_AIRTABLE_SYNC: "on" }).syncOn).toBe(true);
+  });
+  test("a connection needs all three settings in Airtable's shape", () => {
+    expect(airtableSettings(FILLED).connection).toEqual({ token: "patSecretTokenValue", baseId: "appAAAAAAAAAAAAAA", tableId: "tblBBBBBBBBBBBBBB" });
+    for (const bad of ["", "app123", "appAAAAAAAAAAAAAA/../x", "tblAAAAAAAAAAAAAA"]) {
+      const settings = airtableSettings({ ...FILLED, LOADOUT_AIRTABLE_BASE_ID: bad });
+      expect(settings.connection).toBeNull();
+      expect(settings.missing).toEqual(["LOADOUT_AIRTABLE_BASE_ID"]);
+    }
   });
 });
 

@@ -11,10 +11,5 @@
     "fmtHours 1e-7": "0",
     "fmtHours NaN": "—"
   },
-  "intentionalUnavailable": [
-    {
-      "reason": "The public Docs do not publish a maximum level fact; only specific approved-hour milestones are exposed.",
-      "key": "levels.max"
-    }
-  ]
+  "intentionalUnavailable": []
 }

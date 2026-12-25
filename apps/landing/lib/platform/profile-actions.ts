@@ -82,7 +82,7 @@ export async function pinProject(_prev: FormState, formData: FormData): Promise<
         const project = await tx.project.findFirst({ where: { id, ownerId: viewer.id, ...NOT_ARCHIVED }, select: { status: true } });
         if (!project) return error(NOT_FOUND);
         if (pinned) {
-          const elsewhere = await tx.project.count({ where: { ownerId: viewer.id, pinned: true, id: { not: id } } });
+          const elsewhere = await tx.project.count({ where: { ownerId: viewer.id, pinned: true, id: { not: id }, ...NOT_ARCHIVED } });
           const check = checkPin(project, elsewhere);
           if (!check.ok) return error(check.message);
         }

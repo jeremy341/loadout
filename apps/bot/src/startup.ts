@@ -1,7 +1,7 @@
 // The steps of startup that index.ts runs: registering the desk and the optional modules, and shutting down cleanly.
 // Separate from index.ts, which starts the bot as soon as it is imported.
-// API: moduleKey(path), registerDesk(target), registerOptional(target, path, load), shutdownSteps(app, log, hooks),
-//      installShutdown(app, log).
+// API: moduleKey(path), registerDesk(target), registerOptional(target, path, load), shutdownSteps(app, log, hooks, closers),
+//      installShutdown(app, log, closers).
 import type { App } from "@slack/bolt";
 import type { BotModule, Ctx, Logger } from "./types";
 import { shutdownHooks, type ShutdownHook } from "./shutdown";
@@ -62,8 +62,7 @@ export async function registerOptional(
   }
 }
 
-// The drain hooks first (each bounds its own wait, and a failing one is logged), then the app stops taking events.
-export async function shutdownSteps(app: Pick<App, "stop">, log: Logger, hooks: readonly ShutdownHook[]): Promise<void> {
+async function runHooks(log: Logger, hooks: readonly ShutdownHook[]): Promise<void> {
   for (const hook of hooks) {
     try {
       await hook();
@@ -71,20 +70,32 @@ export async function shutdownSteps(app: Pick<App, "stop">, log: Logger, hooks: 
       log.warn("shutdown_hook_failed", { errorName: errorName(error) });
     }
   }
+}
+
+// The drain hooks first (each bounds its own wait, and a failing one is logged), then the app stops taking events. The closers
+// run last: an event that arrives during the drain is still handled, so what its handler needs must still be open.
+export async function shutdownSteps(
+  app: Pick<App, "stop">,
+  log: Logger,
+  hooks: readonly ShutdownHook[],
+  closers: readonly ShutdownHook[] = [],
+): Promise<void> {
+  await runHooks(log, hooks);
   try {
     await app.stop();
   } catch (err) {
     log.warn("stop_failed", { error: err });
   }
+  await runHooks(log, closers);
 }
 
-export function installShutdown(app: Pick<App, "stop">, log: Logger): void {
+export function installShutdown(app: Pick<App, "stop">, log: Logger, closers: readonly ShutdownHook[] = []): void {
   let stopping = false;
   const shutdown = async (signal: string) => {
     if (stopping) return;
     stopping = true;
     log.info("shutdown", { signal });
-    await shutdownSteps(app, log, shutdownHooks());
+    await shutdownSteps(app, log, shutdownHooks(), closers);
     process.exit(0);
   };
   process.once("SIGINT", () => void shutdown("SIGINT"));

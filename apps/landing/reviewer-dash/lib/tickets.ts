@@ -161,7 +161,7 @@ export async function ticketReply(ts: string, text: string, actor: { slackId?: s
   const ticket = await byTs(ts);
   if (!ticket) throw new SlackApiError("chat.postMessage", "thread_not_found");
   const body = text.trim();
-  // The reply is stored in full; the bot gets it clipped to its outbox limit (outbox-data.ts). It is queued in the same transaction.
+  // The reply is stored and queued for the bot in full (the route refuses one over the ticket message limit), in one transaction.
   await db().$transaction(async (tx) => {
     const message = await tx.ticketMessage.create({
       data: { ticketId: ticket.id, authorKind: "helper", authorSlackId: actor.slackId ?? null, text: body },

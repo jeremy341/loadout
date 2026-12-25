@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import type { CSSProperties } from "react";
 import localFont from "next/font/local";
 import { DotGothic16, JetBrains_Mono } from "next/font/google";
 import "./loadout.css";
@@ -33,6 +34,15 @@ const mono = localFont({ src: [
   { path: "../public/fonts/IBMPlexMono-Regular.woff2", weight: "400" },
   { path: "../public/fonts/IBMPlexMono-SemiBold.woff2", weight: "600" },
 ], variable: "--font-ui", display: "swap" });
+// The pixel face draws a 2, a 5 and an 8 almost alike, so every digit in it comes from IBM Plex Mono instead: the range below leaves
+// the letters, the dollar sign and the rest in the pixel face. It is the same two files as --font-ui, built under the same address,
+// so they are downloaded once. Only the digit face itself goes into --font-digits: the metric fallback that next/font adds has no
+// range and would take the letters too.
+const digits = localFont({ src: [
+  { path: "../public/fonts/IBMPlexMono-Regular.woff2", weight: "100 500" },
+  { path: "../public/fonts/IBMPlexMono-SemiBold.woff2", weight: "600 900" },
+], declarations: [{ prop: "unicode-range", value: "U+0030-0039" }], display: "swap" });
+const digitsFace = { "--font-digits": digits.style.fontFamily.split(",")[0] } as CSSProperties;
 const dot = DotGothic16({ subsets: ["latin"], weight: "400", variable: "--font-dot", display: "swap" });
 const artMono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-mono-art", display: "swap" });
 
@@ -51,7 +61,7 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
-  return <html lang="en" data-motion-paused="true" suppressHydrationWarning className={`${display.variable} ${pixel.variable} ${mono.variable} ${dot.variable} ${artMono.variable}`}>
+  return <html lang="en" data-motion-paused="true" suppressHydrationWarning style={digitsFace} className={`${display.variable} ${pixel.variable} ${mono.variable} ${dot.variable} ${artMono.variable}`}>
     <head><script dangerouslySetInnerHTML={{ __html: PRE_PAINT_SCRIPT }} /></head>
     <body><AccessibilityProvider><DisplayPreferencesEffects /><MotionPreference /><DocsOriginTracker /><SmoothScroll>{children}</SmoothScroll><CreationEffectHost /></AccessibilityProvider></body>
   </html>;

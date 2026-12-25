@@ -15,6 +15,8 @@ const { addFulfiller, removeFulfiller, commitOrder, unclaimOrder } = await impor
 const { budgetCents, labelView } = await import("./fulfilment-desk");
 const { deskShopOrder } = await import("./fulfilment-desk-data");
 const { seedShopFromStatic } = await import("./shop-data");
+const { createSponsorGuest } = await import("./sponsor-account");
+const { completeErasureRequest } = await import("./privacy-erasure");
 
 const people: string[] = [];
 let savedStock: number | null = null;
@@ -22,6 +24,8 @@ let savedStock: number | null = null;
 async function person(name: string, balance = 0): Promise<string> {
   const row = await db().person.create({ data: { email: `${RUN}-${name}-${people.length}@example.test`, displayName: `${name} ${RUN}` }, select: { id: true } });
   people.push(row.id);
+  // A claim re-reads the grant, so the people these tests treat as fulfillers need one.
+  if (name === "fulfiller" || name === "other" || name === "leaver") await db().roleGrant.create({ data: { personId: row.id, role: "fulfiller" } });
   if (balance) await db().ledgerEntry.create({ data: { personId: row.id, amountOre: balance, status: "confirmed", kind: "dev_seed", reason: "Test balance", confirmedAt: new Date() } });
   return row.id;
 }
@@ -51,6 +55,7 @@ describe.skipIf(!HAS_DB)("the fulfilment desk against the database", () => {
     await db().auditEvent.deleteMany({ where: { OR: [{ actorId: { in: people } }, { targetId: { in: people } }] } });
     await db().ledgerEntry.deleteMany({ where: { personId: { in: people } } });
     await db().fulfiller.deleteMany({ where: { personId: { in: people } } });
+    await db().erasureRequest.deleteMany({ where: { personId: { in: people } } });
     await db().person.deleteMany({ where: { id: { in: people } } });
   });
 
@@ -123,6 +128,25 @@ describe.skipIf(!HAS_DB)("the fulfilment desk against the database", () => {
     expect(await openClaims(placed.id)).toBe(0);
   });
 
+  test("erasing a fulfiller releases the orders they had not bought, so the buyer can cancel again", async () => {
+    const buyer = await person("buyer", 10_000);
+    const fulfiller = await person("leaver");
+    const placed = await order(buyer);
+    const bought = await order(buyer);
+    expect((await commitOrder(placed.id, fulfiller, false)).ok).toBe(true);
+    expect((await commitOrder(bought.id, fulfiller, false)).ok).toBe(true);
+    expect((await packOrder(bought.id, fulfiller, { costCents: 1 }, false)).ok).toBe(true);
+
+    const due = new Date(Date.now() - 60 * 86_400_000);
+    const request = await db().erasureRequest.create({ data: { personId: fulfiller, status: "requested", requestedAt: due, scheduledFor: due } });
+    expect(await completeErasureRequest({ requestId: request.id, now: new Date() })).toBe(true);
+
+    expect(await openClaims(placed.id)).toBe(0);
+    expect((await cancelOrder(placed.id, buyer)).ok).toBe(true);
+    // A bought order stays with its holder, as when a fulfiller releases one: a lead takes it over.
+    expect(await openClaims(bought.id)).toBe(1);
+  });
+
   test("a staff cancel clears the address", async () => {
     const buyer = await person("buyer", 10_000);
     const owner = await person("owner");
@@ -165,5 +189,13 @@ describe.skipIf(!HAS_DB)("the fulfilment desk against the database", () => {
     expect((await cancelOrderAsStaff(placed.id, owner, "placed", "Cancelled to end the test order.")).ok).toBe(true);
     expect((await removeFulfiller(owner, helper, "Leaving the fulfilment team.")).ok).toBe(true);
     expect(await db().roleGrant.count({ where: { personId: helper, role: "fulfiller" } })).toBe(0);
+  });
+
+  test("a sponsor guest cannot be made a fulfiller", async () => {
+    const owner = await person("owner");
+    const guest = await createSponsorGuest();
+    people.push(guest);
+    expect(await addFulfiller(owner, guest, "Joining the fulfilment team for the pilot.")).toEqual({ ok: false, message: "That person cannot be a fulfiller." });
+    expect(await db().roleGrant.count({ where: { personId: guest, role: "fulfiller" } })).toBe(0);
   });
 });

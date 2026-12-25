@@ -1,7 +1,6 @@
 // Erasing a banned account must not lift the ban (docs/development/erasure-inventory.md).
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { db } from "./db";
-import { patientErasureClient } from "./erasure-client.test-helper";
 import { bindIdentity } from "./hca-actions";
 import type { HcaIdentity } from "./hca";
 import { banPerson, liftBans } from "./moderation-data";
@@ -42,7 +41,7 @@ async function request(personId: string): Promise<string> {
   return row.id;
 }
 
-const erase = async (personId: string) => completeErasureRequest({ requestId: await request(personId), now: new Date() }, { client: patientErasureClient });
+const erase = async (personId: string) => completeErasureRequest({ requestId: await request(personId), now: new Date() });
 
 describe.skipIf(!process.env.DATABASE_URL)("erasing a banned account", () => {
   beforeAll(async () => {

@@ -38,11 +38,6 @@ export async function listGoals(): Promise<GoalRow[]> {
   }));
 }
 
-// The Overview strip: the open goals, in the same order as the Goals page.
-export async function openGoals(): Promise<GoalRow[]> {
-  return (await listGoals()).filter((goal) => goal.closedAt === null);
-}
-
 // ---- Era contributions ----
 
 export type EraContribution = { id: string; title: string; handle: string | null; points: number };

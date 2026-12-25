@@ -7,21 +7,13 @@
 //                                                                         names go under track null; largest first
 //   bucket(rows: {day, seconds}[], granularity: "day" | "week") -> {start, seconds}[]   week starts on Monday (ISO)
 // API (database):
-//   hoursByDay(personId, from, to)  -> {day, seconds}[]    inclusive window
 //   hoursByTrack(personId)          -> {track, seconds}[]  HackatimeProject.projectId -> Project.track
 //   totalSeconds(personId)          -> number
-//   realHoursOrNull(personId)       -> RealHours | null    null when the person has no Hackatime link
 import { db } from "../db";
-import { addDays, dayKey } from "./rules";
+import { addDays } from "./rules";
 
 export type DaySeconds = { day: string; seconds: number };
 export type TrackSeconds = { track: string | null; seconds: number };
-export type RealHours = {
-  totalSeconds: number;
-  byTrack: TrackSeconds[];
-  lastSyncAt: Date | null;
-  lastStatus: string | null;
-};
 
 export function sumByDay(rows: DaySeconds[]): DaySeconds[] {
   const totals = new Map<string, number>();
@@ -52,16 +44,6 @@ export function bucket(rows: DaySeconds[], granularity: "day" | "week"): { start
   return sumByDay(keyed.map((r) => ({ day: r.start, seconds: r.seconds }))).map((r) => ({ start: r.day, seconds: r.seconds }));
 }
 
-const UTC_DAY = (day: string) => new Date(`${day}T00:00:00.000Z`);
-
-export async function hoursByDay(personId: string, from: string, to: string): Promise<DaySeconds[]> {
-  const rows = await db().hoursDay.findMany({
-    where: { personId, day: { gte: UTC_DAY(from), lte: UTC_DAY(to) } },
-    select: { day: true, seconds: true },
-  });
-  return sumByDay(rows.map((r) => ({ day: dayKey(r.day), seconds: r.seconds })));
-}
-
 export async function hoursByTrack(personId: string): Promise<TrackSeconds[]> {
   const [projects, grouped] = await Promise.all([
     db().hackatimeProject.findMany({
@@ -80,14 +62,4 @@ export async function hoursByTrack(personId: string): Promise<TrackSeconds[]> {
 export async function totalSeconds(personId: string): Promise<number> {
   const agg = await db().hoursDay.aggregate({ where: { personId }, _sum: { seconds: true } });
   return agg._sum.seconds ?? 0;
-}
-
-export async function realHoursOrNull(personId: string): Promise<RealHours | null> {
-  const link = await db().hackatimeLink.findUnique({
-    where: { personId },
-    select: { lastSyncAt: true, lastStatus: true },
-  });
-  if (!link) return null;
-  const [byTrack, total] = await Promise.all([hoursByTrack(personId), totalSeconds(personId)]);
-  return { totalSeconds: total, byTrack, lastSyncAt: link.lastSyncAt, lastStatus: link.lastStatus };
 }

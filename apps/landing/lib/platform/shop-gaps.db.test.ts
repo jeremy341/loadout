@@ -32,6 +32,8 @@ async function person(name: string, options: { balance?: number; handle?: string
     select: { id: true },
   });
   people.push(row.id);
+  // A claim re-reads the grant, so the people these tests treat as fulfillers need one.
+  if (name === "fulfiller" || name === "other") await db().roleGrant.create({ data: { personId: row.id, role: "fulfiller" } });
   if (options.balance) await db().ledgerEntry.create({ data: { personId: row.id, amountOre: options.balance, status: "confirmed", kind: "dev_seed", reason: "Test balance", confirmedAt: new Date() } });
   return row.id;
 }
@@ -189,7 +191,7 @@ describe.skipIf(!HAS_DB)("shop and fulfilment additions against the database", (
   test("undoing a shipment keeps the payout and sending it again pays again", async () => {
     const owner = await person("owner");
     const buyer = await person("buyer", { balance: 1000 });
-    const fulfiller = await person("fulfiller");
+    const fulfiller = await person("shipper");
     const parcel = await item(owner, "Undo");
     // The claim goes back to the shipper only while they are still a fulfiller.
     expect((await addFulfiller(owner, fulfiller, "Joining the fulfilment team for the test.")).ok).toBe(true);

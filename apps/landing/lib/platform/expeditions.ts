@@ -37,22 +37,6 @@ export type Mission = {
 export const MISSION_STATUSES = ["in-progress", "available", "locked", "done"] as const;
 export type MissionStatus = (typeof MISSION_STATUSES)[number];
 
-// The labels group headings and filters use. "Locked" says why in the page text.
-export const MISSION_STATUS_LABELS: Record<MissionStatus, string> = {
-  "in-progress": "In progress",
-  available: "Available",
-  locked: "Locked behind a prerequisite",
-  done: "Done",
-};
-
-// Shorter names for the filter chips.
-export const MISSION_STATUS_CHIPS: Record<MissionStatus, string> = {
-  "in-progress": "In progress",
-  available: "Available",
-  locked: "Locked",
-  done: "Done",
-};
-
 export const MISSIONS: readonly Mission[] = [
   // Tools
   {

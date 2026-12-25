@@ -304,3 +304,11 @@ reviewer-dash/app/_components/LiveReview.tsx
 reviewer-dash/lib/guard.test.ts
 reviewer-dash/lib/reviewStats.ts
 reviewer-dash/lib/unship.ts
+
+# Copied files edited by hand after the copy (25 Dec 2026 check against the pinned Pixl commit)
+reviewer-dash/app/_components/DoubleDipBanner.tsx
+reviewer-dash/app/_components/OptionsEditor.tsx
+reviewer-dash/app/_components/bklitTheme.ts
+reviewer-dash/components/charts/grid-lines.tsx
+reviewer-dash/lib/doubleDip.test.ts
+reviewer-dash/lib/endingScore.ts

@@ -114,3 +114,22 @@ describe("timed polls", () => {
     expect(sent).toEqual([{ text: "The poll is posted, but I could not set it to close, so it will not close by itself.", response_type: "ephemeral" }]);
   });
 });
+
+describe("closing a poll", () => {
+  // Without full, Slack may return only some of the people in a reaction's user list, and the count is taken from that list.
+  test("asks Slack for every voter", async () => {
+    const app = fakeApp();
+    const asked: unknown[] = [];
+    (app.client as unknown as { reactions: { get(args: unknown): Promise<unknown> } }).reactions.get = async (args) => {
+      asked.push(args);
+      return { ok: true, message: { reactions: [] } };
+    };
+    const ctx = fakeCtx();
+    const payload = { question: "Pizza?", options: ["Yes", "No"], channelId: "C0000000003", messageTs: "1700000000.000100" };
+    ctx.site.jobs = [job({ id: "p1", kind: "poll", runAt: "2000-01-01T00:00:00.000Z", payload })];
+    await tools.register(app, ctx);
+    await Bun.sleep(20);
+    expect(asked).toEqual([{ channel: "C0000000003", timestamp: "1700000000.000100", full: true }]);
+    expect(ctx.says[0]?.text).toContain("Poll closed: Pizza?");
+  });
+});

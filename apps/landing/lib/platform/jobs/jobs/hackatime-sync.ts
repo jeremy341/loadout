@@ -12,22 +12,38 @@ import { listLinkedPersonIds, syncPerson } from "../../hackatime/data";
 
 const PAUSE_MS = 1000;
 
-export async function runHackatimeSync(now: Date): Promise<JobSummary> {
-  const ids = await listLinkedPersonIds();
+type Runtime = { list: typeof listLinkedPersonIds; sync: typeof syncPerson; pauseMs: number };
+
+export async function runHackatimeSync(now: Date, overrides: Partial<Runtime> = {}): Promise<JobSummary> {
+  const sync = overrides.sync ?? syncPerson;
+  const pauseMs = overrides.pauseMs ?? PAUSE_MS;
+  const ids = await (overrides.list ?? listLinkedPersonIds)();
   let synced = 0;
   let flagged = 0;
   const failures: Record<string, number> = {};
+  let threw = false;
 
   for (let i = 0; i < ids.length; i++) {
-    const result = await syncPerson(ids[i], now);
-    if (result.ok) {
-      synced++;
-      flagged += result.flagged;
-    } else {
-      // Only the fixed code (rate-limited, network, ...): a message could carry Hackatime detail.
-      failures[result.code] = (failures[result.code] ?? 0) + 1;
+    try {
+      const result = await sync(ids[i], now);
+      if (result.ok) {
+        synced++;
+        flagged += result.flagged;
+      } else {
+        // Only the fixed code (rate-limited, network, ...): a message could carry Hackatime detail.
+        failures[result.code] = (failures[result.code] ?? 0) + 1;
+      }
+    } catch {
+      // A database error for one account must not stop the accounts after it.
+      threw = true;
     }
-    if (i < ids.length - 1) await new Promise((resolve) => setTimeout(resolve, PAUSE_MS));
+    if (i < ids.length - 1) await new Promise((resolve) => setTimeout(resolve, pauseMs));
+  }
+  if (threw) {
+    // The runner records the name only, like every job error.
+    const error = new Error("One or more Hackatime syncs failed; they are tried again on the next run.");
+    error.name = "HackatimeSyncFailed";
+    throw error;
   }
 
   const failed = Object.values(failures).reduce((sum, n) => sum + n, 0);

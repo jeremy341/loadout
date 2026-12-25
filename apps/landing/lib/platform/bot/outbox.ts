@@ -7,6 +7,7 @@
 //   FINAL_CODES = ["user_not_found", "cannot_dm_bot"]
 //   siteBase(env?) -> string                   NEXT_PUBLIC_LOADOUT_SITE_URL or SITE_BASE_URL, without a trailing slash
 //   clipOutbox(text) -> string                 600 characters at most
+//   clipReply(text) -> string                  a dashboard reply: a whole ticket message (4,000 characters) plus its author marker
 //   checkHref(href, base) -> Check<string | null>    a site path (starting with a single "/") or a link under the site
 //   failDecision(attempts, code, final) -> { status: "pending", delayMs } | { status: "failed" }
 //                                              attempts counts this failure (1 for the first)
@@ -29,9 +30,11 @@
 import type { Check } from "./auth";
 import { CHANNEL_INVITE_PREFIX } from "./channel-invites";
 import { CHANNEL_POST_PREFIX } from "./channel-posts";
-import { clipText } from "./tickets";
+import { clipText, TICKET_TEXT_MAX } from "./tickets";
 
 export const OUTBOX_TEXT_MAX = 600;
+// Room for a reply's "[by:<Slack id>] " marker (signedReply) on top of the ticket message limit.
+const OUTBOX_REPLY_MAX = TICKET_TEXT_MAX + 40;
 export const OUTBOX_CLAIM_MAX = 20;
 export const OUTBOX_LEASE_MS = 120_000;
 export const BACKOFF_MINUTES = [1, 5, 30] as const;
@@ -44,6 +47,10 @@ export function siteBase(env: Record<string, string | undefined> = process.env):
 
 export function clipOutbox(text: string): string {
   return clipText(text, OUTBOX_TEXT_MAX);
+}
+
+export function clipReply(text: string): string {
+  return clipText(text, OUTBOX_REPLY_MAX);
 }
 
 // The review desk is its own host, so a link to it is absolute. Null without LOADOUT_REVIEW_HOST (the first host when several).

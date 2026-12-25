@@ -18,6 +18,9 @@ import { scrubKeptBanReasons } from "./scrub-identity";
 
 type Tx = Prisma.TransactionClient;
 type Client = Pick<PrismaClient, "$transaction">;
+// One query per ticket, notification, team project and stored leaderboard day: an account with history runs well past Prisma's
+// five-second default, and a timed-out erasure would fail the same way on every retry.
+const ERASURE_TRANSACTION = { maxWait: 10_000, timeout: 60_000 } as const;
 type Dependencies = {
   client: Client;
   removeMedia: typeof removeImage;
@@ -315,6 +318,9 @@ async function redactRetainedRows(
   await tx.shopOrder.updateMany({ where: { shippedById: personId }, data: { shippedById: null } });
   await tx.orderStatusEvent.updateMany({ where: { actorId: personId }, data: { actorId: null } });
   await tx.fulfiller.updateMany({ where: { personId }, data: { alertsOn: false } });
+  // A shop order they claimed but had not bought goes back to the queue, so it can be claimed or cancelled again. A bought one stays
+  // for a lead to take over, as when a claim is released by hand (fulfilment-data.ts unclaimOrder).
+  await tx.fulfillmentCommitment.updateMany({ where: { fulfillerId: personId, doneAt: null, order: { status: "placed" } }, data: { doneAt: now } });
   await tx.fulfiller.updateMany({ where: { addedById: personId }, data: { addedById: "system" } });
   // Invitations sent to other builders survive this person's erasure, so remove the scalar inviter reference from those rows.
   await tx.projectCollaborator.updateMany({ where: { invitedById: personId }, data: { invitedById: "erased" } });
@@ -469,7 +475,7 @@ export async function completeErasureRequest(
     }
     await completeRequest(tx, request.personId, input.now);
     return { done: true, hackatime, media };
-  });
+  }, ERASURE_TRANSACTION);
   // Database rows and the request are committed before touching storage. Failures are best-effort and logged without a path.
   if (outcome.done) {
     const removals = [

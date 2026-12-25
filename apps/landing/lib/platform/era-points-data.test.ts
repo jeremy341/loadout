@@ -7,6 +7,7 @@ type ProjectRow = {
   track: string | null;
   approvedMinutes: number;
   statusChangedAt: Date | null;
+  status: string;
   owner: { handle: string | null; bannedAt: Date | null };
 };
 
@@ -58,16 +59,22 @@ describe("current Era points reader", () => {
 
   test("uses final approved project hours, approval time, tracks, and owner ban state", async () => {
     rows = [
-      { id: "p-latest", ownerId: "person-2", title: "Board logger", track: "Hardware", approvedMinutes: 90, statusChangedAt: new Date("2026-12-04T00:00:00.000Z"), owner: { handle: "wren", bannedAt: null } },
-      { id: "p-banned", ownerId: "person-3", title: "Banned project", track: "Systems", approvedMinutes: 60, statusChangedAt: new Date("2026-12-03T00:00:00.000Z"), owner: { handle: "hidden", bannedAt: new Date("2026-12-05T00:00:00.000Z") } },
-      { id: "p-mine", ownerId: "viewer", title: "Build tool", track: "Tools", approvedMinutes: 180, statusChangedAt: new Date("2026-12-02T00:00:00.000Z"), owner: { handle: "builder", bannedAt: null } },
-      { id: "p-before", ownerId: "viewer", title: "Older project", track: "Tools", approvedMinutes: 300, statusChangedAt: new Date("2026-11-30T00:00:00.000Z"), owner: { handle: "builder", bannedAt: null } },
+      { id: "p-latest", ownerId: "person-2", title: "Board logger", track: "Hardware", approvedMinutes: 90, status: "approved", statusChangedAt: new Date("2026-12-04T00:00:00.000Z"), owner: { handle: "wren", bannedAt: null } },
+      { id: "p-banned", ownerId: "person-3", title: "Banned project", track: "Systems", approvedMinutes: 60, status: "approved", statusChangedAt: new Date("2026-12-03T00:00:00.000Z"), owner: { handle: "hidden", bannedAt: new Date("2026-12-05T00:00:00.000Z") } },
+      { id: "p-mine", ownerId: "viewer", title: "Build tool", track: "Tools", approvedMinutes: 180, status: "approved", statusChangedAt: new Date("2026-12-02T00:00:00.000Z"), owner: { handle: "builder", bannedAt: null } },
+      { id: "p-before", ownerId: "viewer", title: "Older project", track: "Tools", approvedMinutes: 300, status: "approved", statusChangedAt: new Date("2026-11-30T00:00:00.000Z"), owner: { handle: "builder", bannedAt: null } },
     ];
 
     const result = await readCurrentEraPoints("viewer", configured);
 
     expect(findMany.mock.calls[0]?.[0]).toMatchObject({
-      where: { status: "approved", statusChangedAt: { gte: new Date("2026-12-01T00:00:00.000Z") }, approvedMinutes: { gt: 0 } },
+      where: {
+        approvedMinutes: { gt: 0 },
+        OR: [
+          { status: "approved", statusChangedAt: { gte: new Date("2026-12-01T00:00:00.000Z") } },
+          { status: { notIn: ["approved", "banned"] }, eraBaseStartedAt: new Date("2026-12-01T00:00:00.000Z") },
+        ],
+      },
     });
     expect(result).toMatchObject({
       era: { name: "Build Window", targetPoints: 4, targetIsProvisional: true },
@@ -87,7 +94,7 @@ describe("current Era points reader", () => {
 
   test("reviewer reads return the shared result without a personal contribution", async () => {
     rows = [
-      { id: "p-one", ownerId: "person-2", title: "Project", track: "Compute", approvedMinutes: 60, statusChangedAt: new Date("2026-12-02T00:00:00.000Z"), owner: { handle: null, bannedAt: null } },
+      { id: "p-one", ownerId: "person-2", title: "Project", track: "Compute", approvedMinutes: 60, status: "approved", statusChangedAt: new Date("2026-12-02T00:00:00.000Z"), owner: { handle: null, bannedAt: null } },
     ];
 
     const result = await readCurrentEraPoints(null, configured);

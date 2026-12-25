@@ -53,7 +53,7 @@ Set the public build variables as GitHub repository variables, and repeat the sa
 
 Keep values in the host secret store. Never put a secret value in Git, a workflow log, a cron entry or this page. The readiness response reports missing names and never returns values.
 
-Fraud integrations are opt-in. `LOADOUT_PRECHECK` is `off` when it is absent. Fraudy needs `LOADOUT_FRAUDY_KEY`. Robert needs `LOADOUT_TELESCREEN_URL` and `LOADOUT_TELESCREEN_KEY`. When a service is not configured, its route records a `JobRun`, and the cron log reports `skipped: not configured` without failing the scheduler.
+Fraud integrations are opt-in. The Nest deploy sets `LOADOUT_PRECHECK` to `off` when it is absent; the app itself leaves the pre-check on unless the value is `off`, so set it on any other host. Fraudy needs `LOADOUT_FRAUDY_KEY`. Robert needs `LOADOUT_TELESCREEN_URL` and `LOADOUT_TELESCREEN_KEY`. Robert is not optional for a live review queue: a software ship that passes the first review waits at `fraud-review` until Robert scores it, so without these two settings no software ship can be fully approved unless the switch below is on. Hardware ships go straight to the second pass. `LOADOUT_APPROVE_WITHOUT_FRAUD_SCORE` (off unless exactly `on`, and ignored while both Telescreen settings are present) lets an owner or a final reviewer move a parked software ship to the final pass without a score, one ship at a time, from the ship's page on the desk. The desk says that no fraud score was run, and the audit rows for the move and for the final verdict record `fraudScore: "not run"`. Turn it on only while there is no Telescreen access: nothing else checks those ships for fraud. The public Docs say software approvals wait for the score, so correct them if the program runs with this on. When a service is not configured, its route records a `JobRun`, and the cron log reports `skipped: not configured` without failing the scheduler.
 
 ### Readiness and scheduled jobs
 
@@ -61,6 +61,42 @@ Fraud integrations are opt-in. `LOADOUT_PRECHECK` is `off` when it is absent. Fr
 - `GET /api/health/ready` returns 200 only when PostgreSQL answers, the migration names match the release, the required auth and reviewer-host names are present, and the Docs corpus loads. Otherwise it returns 503 with the failed check names only.
 - Deployment checks the artifact, the required configuration, the migrations and candidate readiness before it changes the live release.
 - The scheduler runs `fraud-precheck` and `fraud-robert-sync`. Each request is authenticated with `CRON_SECRET`, and each writes a `JobRun` row. Other schedules are defined in `apps/landing/scripts/deploy-nest.sh`.
+
+## Launch checklist: outside services
+
+A live YSWS needs these. This is a list of what is missing, not a claim that any of it works: nothing here has been verified against a live provider, and the [staging posture](staging-posture.md) still applies. `/api/health/ready` does not check this list. For the services with no client yet, `bun run scripts/check-integrations.ts` in `apps/landing` prints what is still unset, by name only. Every variable is described in `apps/landing/.env.example` (the bot's in `apps/bot/.env.example`).
+
+### The code exists: fill in the values
+
+| Service | Variables | The owner supplies |
+| --- | --- | --- |
+| Hack Club Auth | `HCA_CLIENT_ID`, `HCA_CLIENT_SECRET`, `HCA_REDIRECT_URI`, `HCA_SCOPES`; `LOADOUT_HCA_ADDRESS` with `LOADOUT_PII_KEY` for addresses | A registered app, and the `address` scope ticked by HQ (see the sign-in smoke below) |
+| Slack | `SLACK_BOT_TOKEN`, `SERVICE_KEY_SLACK_BOT`, `BOT_ADMIN_SLACK_IDS`, the channel ids; the bot also needs `SLACK_APP_TOKEN` | A Slack app and its channels ([bot operations](slack-bot-operations.md)) |
+| Hackatime account link | `HACKATIME_LINK_ENABLED`, `HACKATIME_OAUTH_*` | An OAuth app and a confirmed provider contract |
+| Fraud desk (Telescreen) | `LOADOUT_TELESCREEN_URL`, `LOADOUT_TELESCREEN_KEY`, `LOADOUT_FRAUD_WEBHOOK_SECRET`, `CRON_SECRET` | An event on the desk, its key and its webhook secret |
+| Fraudy | `LOADOUT_FRAUDY_KEY` | A key allowed to call the AI check |
+| Hack Club Ships archive | `LOADOUT_YSWS_ARCHIVE_URL` | The confirmed list address. The double-dip check reads it |
+
+### No client yet: values alone do nothing
+
+| Service | Variables | The owner supplies | Still to build |
+| --- | --- | --- | --- |
+| Airtable YSWS Project Submission | `LOADOUT_AIRTABLE_SYNC` (off), `LOADOUT_AIRTABLE_TOKEN`, `LOADOUT_AIRTABLE_BASE_ID`, `LOADOUT_AIRTABLE_TABLE_ID` | A base and table for LOADOUT, the confirmed column names, and a token limited to that base (`data.records:read`, `data.records:write`, `schema.bases:read`) | The client and the send action |
+| Unified Database | None | LOADOUT registered as a YSWS programme, and who forwards records from the Airtable base | Nothing in this app, if forwarding stays inside Airtable |
+| Airbridge | `LOADOUT_AIRBRIDGE_URL` | The confirmed address and what may be looked up | The client |
+| HCB | `LOADOUT_HCB_ORG_SLUG` | The LOADOUT organisation on HCB, and how grants are recorded | The ledger link and grant import |
+| Object storage | `LOADOUT_S3_*` (reserved) | A bucket and keys, before uploads are public. Until then `LOADOUT_UPLOADS` writes to `LOADOUT_UPLOAD_DIR` | The storage adapter |
+| Email | `LOADOUT_RESEND_API_KEY`, `LOADOUT_EMAIL_FROM` (reserved) | A verified sender domain | Sending |
+
+### Before anything is sent to Airtable
+
+The field mapping (`lib/platform/integrations/airtable-record.ts`) is provisional and nothing calls it. These are decisions and code, not values:
+
+- [ ] Confirm every column name against the real table.
+- [ ] Decide how legal names, birthday and address are obtained and consented to. LOADOUT cannot fill those columns today, nor a screenshot address or Hackatime date ranges.
+- [ ] Store the Airtable record id for each project and person (needs a migration), so a re-send updates and does not duplicate.
+- [ ] Have account erasure delete those records, and record it in the [erasure inventory](erasure-inventory.md).
+- [ ] State the data sharing in the public privacy page before the first record leaves the app.
 
 ## Verify a deployment
 

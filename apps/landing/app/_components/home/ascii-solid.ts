@@ -11,7 +11,7 @@ const SS = 3;
 // A character cell is about twice as tall as it is wide.
 const CELL_ASPECT = 2;
 
-type Three = typeof import("three");
+type Three = typeof import("./three-parts");
 type Geometry = import("three").BufferGeometry;
 type Material = import("three").Material;
 type Mesh = import("three").Mesh;
@@ -176,7 +176,7 @@ function toText(image: Image, cols: number, rows: number) {
 }
 
 export async function createSolid(shape: SolidShape, cols: number, rows: number): Promise<Solid> {
-  const THREE = await import("three");
+  const THREE = await import("./three-parts");
   const w = cols * SS;
   const h = rows * SS;
   const canvas = document.createElement("canvas");

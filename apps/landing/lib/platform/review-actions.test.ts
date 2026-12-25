@@ -46,7 +46,10 @@ const tx = {
   auditEvent: {
     create: mock(async (args: unknown) => { record("auditEvent.create", [args]); return {}; }),
     findFirst: mock(async (args: unknown) => { record("auditEvent.findFirst", [args]); return recentRerun; }),
+    count: mock(async () => 0),
   },
+  // The final-pass read for a missing fraud score (fraud/no-score.ts): no score row and no skip.
+  fraudCheck: { findFirst: mock(async () => null) },
   // The ban read (project-credit-data.ts bannedAmong): nobody in these tests is banned.
   person: { findMany: mock(async (args: unknown) => { record("person.findMany", [args]); return []; }) },
   $transaction: mock(async (fn: (client: typeof tx) => Promise<unknown>) => fn(tx)),

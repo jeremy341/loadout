@@ -518,6 +518,7 @@ export default async function ProjectPage({
                           )}
                           <Muted className="ml-auto text-xs">{formatDateTime(a.created_at)}</Muted>
                         </div>
+                        {a.no_fraud_score && <p className="text-sm font-bold">No fraud score was run.</p>}
                         {a.audit_note && cleanNote(a.audit_note) && <AuditNoteText text={a.audit_note} />}
                         {a.note && cleanNote(a.note) && (
                           <div className="hc-panel whitespace-pre-wrap break-words text-sm">

@@ -1,8 +1,8 @@
 "use client";
 
-import Image from "next/image";
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useMotionPreference } from "../motion-preference";
+import { StickerImage } from "./StickerImage";
 
 // The hero's right side (Owner, 20 Dec 2026): the planned prizes ride one spiral path around a tilted ball. Each prize sits
 // on a helix drawn over a sphere (its longitude advances STEP radians per prize while its latitude climbs from south to
@@ -200,8 +200,8 @@ export function HeroOrbit({ gear }: { gear: readonly Gear[] }) {
       </svg>
       <ul className="zorbit-list">
         {gear.map((item, index) => (
-          <li key={item.photo} ref={(node) => { items.current[index] = node; }} style={{ ...initial[index], "--mask": `url(/loadout/prizes/${item.photo}.webp)` } as CSSProperties}>
-            <Image className="zsticker" src={`/loadout/prizes/${item.photo}.webp`} alt={item.label} width={item.width} height={item.height} sizes="(min-width: 1400px) 210px, (min-width: 900px) 180px, 150px" priority={index < 2} draggable={false} />
+          <li key={item.photo} ref={(node) => { items.current[index] = node; }} style={initial[index]}>
+            <StickerImage className="zsticker" src={`/loadout/prizes/${item.photo}.webp`} alt={item.label} width={item.width} height={item.height} sizes="(min-width: 1400px) 210px, (min-width: 900px) 180px, 150px" priority={index < 2} draggable={false} />
           </li>
         ))}
       </ul>

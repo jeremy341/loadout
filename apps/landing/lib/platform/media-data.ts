@@ -8,7 +8,7 @@
 //   mediaUrl(id)             -> the address the file is served from
 import { NOT_ARCHIVED } from "./project-shelf";
 import { db } from "./db";
-import { journalOpen } from "./journal";
+import { DECIDED_ENTRY, journalOpen, KEPT_PHOTO_MESSAGE } from "./journal";
 import { lockProjectJournal } from "./journal-lock";
 import { photoRuleApplies } from "./journal-writer";
 import { checkMediaWrite, LOCKED_MESSAGE } from "./media-limits";
@@ -17,8 +17,6 @@ import type { ImageType, MediaKind } from "./uploads";
 import type { ShipJournal } from "./ship-gate";
 
 export type MediaPhoto = { id: string; entryId: string | null; alt: string; width: number; height: number };
-
-export { mediaUrl } from "./media-url";
 
 export async function photosByEntry(entryIds: readonly string[]): Promise<Record<string, MediaPhoto[]>> {
   const out: Record<string, MediaPhoto[]> = {};
@@ -165,12 +163,14 @@ export async function deleteJournalMedia(input: { id: string; viewerId: string }
   if (!row) return { ok: false, status: 404, message: "That file was not found." };
   if (!journalOpen(row.project.status)) return { ok: false, status: 409, message: LOCKED_MESSAGE };
 
-  // Re-read the gate under the project's lock, immediately before the update: a ship may have landed since
+  // Re-read the gates under the project's lock, immediately before the update: a ship may have landed since
   // the row was fetched. The file is removed only after the transaction has committed the deletion.
   const outcome = await client.$transaction(async (tx) => {
     await lockProjectJournal(tx, row.projectId);
     const project = await tx.project.findFirst({ where: { id: row.projectId, ...NOT_ARCHIVED }, select: { status: true } });
     if (!project || !journalOpen(project.status)) return { ok: false as const, status: 409, message: LOCKED_MESSAGE };
+    const decided = await tx.journalMedia.findFirst({ where: { id: row.id, entry: DECIDED_ENTRY }, select: { id: true } });
+    if (decided) return { ok: false as const, status: 409, message: KEPT_PHOTO_MESSAGE };
     await tx.journalMedia.update({ where: { id: row.id }, data: { deletedAt: new Date() } });
     return { ok: true as const };
   });

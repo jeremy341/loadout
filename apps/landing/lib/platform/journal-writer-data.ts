@@ -2,7 +2,7 @@
 //   loadWriter(viewerId, projectId, entryId?) -> WriterData | null
 import { NOT_ARCHIVED } from "./project-shelf";
 import { db } from "./db";
-import { journalOpen } from "./journal";
+import { DECIDED_ENTRY, journalOpen } from "./journal";
 import { photosByEntry, pendingPhotos, type MediaPhoto } from "./media-data";
 import { normalizeStatus } from "./profile";
 
@@ -11,6 +11,8 @@ export type WriterData = {
   open: boolean;
   entry: { id: string; title: string; body: string; hours: number; lapseUrl: string | null; createdAt: Date } | null;
   photos: MediaPhoto[];
+  // Saved photos on a decided entry: the writer offers no Remove for them.
+  keptPhotoIds: string[];
 };
 
 export async function loadWriter(viewerId: string, projectId: string, entryId?: string): Promise<WriterData | null> {
@@ -30,10 +32,12 @@ export async function loadWriter(viewerId: string, projectId: string, entryId?: 
   // to the new-entry writer alone.
   const saved = entry ? ((await photosByEntry([entry.id]))[entry.id] ?? []) : [];
   const photos = [...saved, ...(await pendingPhotos(project.id, entry?.id ?? null))];
+  const decided = entry ? await db().journalEntry.count({ where: { id: entry.id, ...DECIDED_ENTRY } }) : 0;
   return {
     project: { id: project.id, title: project.title, track: project.track, status: project.status, handle: project.owner.handle },
     open: journalOpen(normalizeStatus(project.status)),
     entry,
     photos,
+    keptPhotoIds: decided > 0 ? saved.map((photo) => photo.id) : [],
   };
 }

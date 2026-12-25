@@ -390,13 +390,14 @@ html:is([data-reading-size="150"], [data-reading-size="200"]) .home .ztrack .zh3
 
 /* ===== Halftone on the stickers (Owner, 20 Dec 2026) =====
    Each sticker gets a screen of fine dots that grows toward its lower right, clipped to the sticker's own outline (the same
-   picture is its mask) so it never shows outside the cut-out. */
+   picture is its mask) so it never shows outside the cut-out. StickerImage.tsx sets --mask once the picture has loaded; until then
+   the mask is empty and no dots are drawn. */
 .home .zorbit-list li::after, .home .zprize-photo::after {
   content: ""; position: absolute; inset: 0; pointer-events: none; mix-blend-mode: multiply;
   background: radial-gradient(circle at center, rgba(0, 0, 0, .62) 0 1.2px, transparent 1.7px) 0 0 / 5px 5px;
-  -webkit-mask: var(--mask) center / contain no-repeat, linear-gradient(135deg, transparent 20%, #000 95%);
+  -webkit-mask: var(--mask, linear-gradient(transparent, transparent)) center / contain no-repeat, linear-gradient(135deg, transparent 20%, #000 95%);
   -webkit-mask-composite: source-in;
-  mask: var(--mask) center / contain no-repeat, linear-gradient(135deg, transparent 20%, #000 95%);
+  mask: var(--mask, linear-gradient(transparent, transparent)) center / contain no-repeat, linear-gradient(135deg, transparent 20%, #000 95%);
   mask-composite: intersect;
 }
 .home .zprize-photo { position: relative; }

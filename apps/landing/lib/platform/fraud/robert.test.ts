@@ -153,7 +153,11 @@ function fakeSync(ships: Record<string, unknown>[]) {
     typeof where.status === "string" ? where.status === status : ((where.status as { in: string[] } | undefined)?.in.includes(String(status)) ?? true);
   const client = {
     project: {
-      findMany: async ({ where }: { where: { status?: unknown } }) => ships.filter((s) => matchesStatus(s.status, where)),
+      findMany: async ({ where, orderBy, take }: { where: { status?: unknown }; orderBy?: { submittedAt: "asc" }; take?: number }) => {
+        const found = ships.filter((s) => matchesStatus(s.status, where));
+        if (orderBy) found.sort((a, b) => (a.submittedAt as Date).getTime() - (b.submittedAt as Date).getTime());
+        return found.slice(0, take);
+      },
       findUnique: async ({ where }: { where: { id: string } }) => ships.find((s) => s.id === where.id) ?? null,
       updateMany: async ({ where, data }: { where: { id: string | { in: string[] }; status: string }; data: Record<string, unknown> }) => {
         const hit = ships.filter((s) => (typeof where.id === "string" ? s.id === where.id : where.id.in.includes(String(s.id))) && s.status === where.status);
@@ -310,6 +314,21 @@ describe("syncRobert", () => {
     expect(flagged).toMatchObject({ scored: 1, advanced: 1 });
     expect(ships[0].status).toBe("second-pass");
     expect(rows.at(-1)).toMatchObject({ status: "flagged", score: FRAUD_SCORE_THRESHOLD });
+  });
+
+  test("the oldest scored ship moves on even when more than 200 ships are parked", async () => {
+    // Listed newest first, so an unordered read of 200 rows leaves the oldest one out.
+    const ships = Array.from({ length: 201 }, (_, index) => ({
+      ...ship(new Date(Date.UTC(2026, 10, 19, 9, 0, 200 - index)).toISOString()),
+      id: `p${index}`,
+      seq: 100123 + index,
+    }));
+    const { client, rows } = fakeSync(ships);
+    const oldest = ships[200];
+    const externalId = robertExternalId(oldest.seq, oldest.submittedAt);
+    rows.push({ id: "r-old", projectId: oldest.id, kind: "robert", status: "cleared", score: 8, summary: null, detail: { externalId }, checkedAt: new Date("2026-11-19T11:00:00Z") });
+    await syncRobert({ env, client, fetch: answer(null, () => []), now: () => new Date("2026-11-19T12:00:00Z") });
+    expect(oldest.status).toBe("second-pass");
   });
 
   test("a cleared row written by an earlier run is still moved on by the next run", async () => {

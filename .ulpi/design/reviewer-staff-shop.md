@@ -18,6 +18,7 @@
 | --- | --- | --- |
 | Shop | not seeded | "The shop is not seeded yet" empty state |
 | Units left | no stock row | "No stock row: run the shop seed." |
+| Units left | stock moved since the page loaded | Error flash: "The units left changed while this page was open: there are N now. Check the number and save again." Nothing is written, and the box shows N. |
 | Item details | nothing matches | "Nothing matches that search." |
 
 No new components, tokens, fonts, assets or motion: the table, badges, inputs, buttons and flashes are the existing ones. Each stock box has a label naming the item and option.

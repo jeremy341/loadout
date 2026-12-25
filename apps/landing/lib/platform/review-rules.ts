@@ -35,7 +35,6 @@ export function trackXpFor(approvedMinutes: number): number {
 
 export type JournalActionKind = "approve-all" | "partial" | "clarify" | "reject";
 export type JournalDecision = { action: JournalActionKind; keptMinutes: number; resolved: boolean };
-export const JOURNAL_ACTION_KINDS: readonly JournalActionKind[] = ["approve-all", "partial", "clarify", "reject"];
 
 // What one journal entry keeps. approve-all keeps everything claimed. partial keeps a whole number of minutes from 0 to the
 // claimed minutes. reject (unverifiable) keeps zero. clarify keeps nothing yet and is not a decision: resolved is false, so
@@ -423,10 +422,6 @@ export function assignmentReminderDue({ reshippedAt, reminderSentAt, now }: { re
 }
 
 // ---- Fraud triage (retired) ----
-
-// The human fraud triage and its second-pass gate are gone (plans/ROADMAP.md). Robert's score is the fraud signal, and it decides
-// whether a parked ship moves on (robert-outcome.ts).
-export type FraudTriage = "not-fraud" | "fraud";
 
 // Always passes. There is no triage to require any more.
 export function canGiveSecondPassVerdict(): Checked<true> {

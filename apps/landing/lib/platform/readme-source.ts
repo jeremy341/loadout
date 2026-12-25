@@ -130,16 +130,22 @@ export async function fetchGithubReadme(
 async function readFromGithub(repo: GithubRepo, fetchImpl: typeof fetch): Promise<string | null> {
   try {
     // The readme endpoint returns the default branch's README in raw form, whatever its file name.
-    const response = await fetchImpl(`https://api.github.com/repos/${repo.owner}/${repo.repo}/readme`, {
-      headers: {
-        Accept: "application/vnd.github.raw",
-        "User-Agent": "loadout-readme-check",
-        // LOADOUT_GITHUB_TOKEN raises the limit from 60 calls an hour. It only ever goes to api.github.com.
-        ...(process.env.LOADOUT_GITHUB_TOKEN?.trim() ? { Authorization: `Bearer ${process.env.LOADOUT_GITHUB_TOKEN.trim()}` } : {}),
-      },
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-      redirect: "error",
-    });
+    const read = (token: string | undefined) =>
+      fetchImpl(`https://api.github.com/repos/${repo.owner}/${repo.repo}/readme`, {
+        headers: {
+          Accept: "application/vnd.github.raw",
+          "User-Agent": "loadout-readme-check",
+          // LOADOUT_GITHUB_TOKEN raises the limit from 60 calls an hour. It only ever goes to api.github.com.
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+        redirect: "error",
+      });
+    const token = process.env.LOADOUT_GITHUB_TOKEN?.trim();
+    let response = await read(token);
+    // 401 with a token is about the token (expired or revoked), not the repository: read it as a visitor instead of telling
+    // every builder their repository has no README.
+    if (response.status === 401 && token) response = await read(undefined);
     if (response.status === 404) return "";
     // GitHub answers 403 with an exhausted rate limit; that is temporary, not a missing README.
     const rateLimited = response.status === 403 && response.headers.get("x-ratelimit-remaining") === "0";

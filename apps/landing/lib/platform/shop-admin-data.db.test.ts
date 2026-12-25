@@ -8,6 +8,7 @@ const ID = `${RUN}-item`;
 
 const { db } = await import("./db");
 const admin = await import("./shop-admin-data");
+const { settledOrBlocked, transactionBackendPid } = await import("./lock-waits.test-helper");
 
 describe.skipIf(!HAS_DB)("the staff shop against the database", () => {
   afterAll(async () => {
@@ -19,7 +20,7 @@ describe.skipIf(!HAS_DB)("the staff shop against the database", () => {
     await db().shopItem.create({ data: { id: ID, name: `Item ${RUN}`, kind: "Tools", baseOre: 100, tracks: [], stock: { create: { option: "", stock: 25 } } } });
 
     expect(await admin.setShopItemShown(ID, false, "owner-1")).toEqual({ ok: true });
-    expect(await admin.setShopItemStock(ID, "", 3, "owner-1")).toEqual({ ok: true });
+    expect(await admin.setShopItemStock(ID, "", 3, "owner-1", 25)).toEqual({ ok: true });
     expect(await admin.setShopItemPricing(ID, { baseOre: 140, source: "https://example.com/item", altSource: "" }, "owner-1")).toEqual({ ok: true });
 
     const item = (await admin.listStaffCatalogue()).find((row) => row.id === ID);
@@ -48,9 +49,24 @@ describe.skipIf(!HAS_DB)("the staff shop against the database", () => {
     }
   });
 
+  test("a stock form opened before an order took a unit does not put the unit back", async () => {
+    const where = { itemId_option: { itemId: ID, option: "" } };
+    await db().shopOptionStock.update({ where, data: { stock: 10 } });
+    let pending: Promise<unknown> = Promise.resolve();
+    // The order's decrement is held open while the owner saves the form that still shows 10.
+    await db().$transaction(async (tx) => {
+      await tx.shopOptionStock.update({ where, data: { stock: { decrement: 1 } } });
+      pending = admin.setShopItemStock(ID, "", 12, "owner-1", 10);
+      await settledOrBlocked(pending, 1, await transactionBackendPid(tx));
+    }, { timeout: 15_000 });
+
+    expect(await pending).toEqual({ ok: false, message: "The units left changed while this page was open: there are 9 now. Check the number and save again." });
+    expect((await db().shopOptionStock.findUniqueOrThrow({ where })).stock).toBe(9);
+  });
+
   test("bad values and unknown items are refused", async () => {
-    expect((await admin.setShopItemStock(ID, "", -1, "owner-1")).ok).toBe(false);
-    expect((await admin.setShopItemStock(ID, "Large", 2, "owner-1")).ok).toBe(false);
+    expect((await admin.setShopItemStock(ID, "", -1, "owner-1", 3)).ok).toBe(false);
+    expect((await admin.setShopItemStock(ID, "Large", 2, "owner-1", 3)).ok).toBe(false);
     expect((await admin.setShopItemPricing(ID, { baseOre: 10, source: "javascript:alert(1)", altSource: "" }, "owner-1")).ok).toBe(false);
     expect((await admin.setShopItemPricing(ID, { baseOre: Number.NaN, source: "", altSource: "" }, "owner-1")).ok).toBe(false);
     expect((await admin.setShopItemShown("missing", true, "owner-1")).ok).toBe(false);

@@ -1,0 +1,34 @@
+# Build context for apps/landing/Dockerfile and apps/bot/Dockerfile (both built from the repo root).
+# An allowlist: nothing enters the context unless it is listed, so internal/, references/, docs/ (keepsakes included),
+# env files and databases cannot end up in an image.
+*
+!package.json
+!bun.lock
+!apps/landing
+!apps/bot
+!content/docs
+
+**/node_modules
+**/.next
+**/.env
+**/.env.*
+**/.vercel
+**/.uploads
+**/coverage
+**/dist
+**/out
+**/test-results
+**/playwright-report
+**/*.tsbuildinfo
+**/*.log
+**/*.db
+**/*.sqlite
+**/*.sqlite3
+**/*.pem
+**/*.key
+**/trace.zip
+**/*.test.ts
+**/*.test.tsx
+apps/landing/e2e
+apps/landing/playwright.config.ts
+apps/landing/lib/generated

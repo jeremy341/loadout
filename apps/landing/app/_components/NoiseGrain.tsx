@@ -43,15 +43,18 @@ function startGrain(canvas: HTMLCanvasElement, paused: boolean) {
 
   let pad = 0;
   const draw = () => drawGrain(canvas, context, pattern);
+  // The canvas is one pad larger than the window and starts one pad up and left. That offset is part of the transform, not
+  // left/top, so starting the grain is not counted as a layout shift.
+  const move = (x: number, y: number) => {
+    canvas.style.transform = `translate3d(${x - pad}px, ${y - pad}px, 0)`;
+  };
   const resize = () => {
     pad = Math.min(TILE, Math.max(1, Math.floor(Math.min(window.innerWidth, window.innerHeight) / 8)));
     canvas.width = window.innerWidth + pad;
     canvas.height = window.innerHeight + pad;
-    canvas.style.left = `${-pad}px`;
-    canvas.style.top = `${-pad}px`;
     canvas.style.width = `${canvas.width}px`;
     canvas.style.height = `${canvas.height}px`;
-    canvas.style.transform = "translate3d(0px, 0px, 0px)";
+    move(0, 0);
     draw();
   };
   resize();
@@ -59,7 +62,7 @@ function startGrain(canvas: HTMLCanvasElement, paused: boolean) {
   const still = paused;
   canvas.dataset.animated = String(!still);
   const shift = () => {
-    canvas.style.transform = `translate3d(${Math.floor(Math.random() * pad)}px, ${Math.floor(Math.random() * pad)}px, 0)`;
+    move(Math.floor(Math.random() * pad), Math.floor(Math.random() * pad));
   };
   let timer: number | undefined;
   const animate = () => {

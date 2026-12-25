@@ -27,8 +27,8 @@ function outboxCalls({ call, list }: Transport): OutboxCalls {
   return {
     // GET /outbox claims and leases rows, so retrying it after a lost response could claim a second batch.
     outbox: () => list<OutboxItem>("outbox", "items", undefined, { safeToRetry: false }),
-    ackOutbox: async (id) => {
-      await call<unknown>("POST", `outbox/${enc(id)}/ack`);
+    ackOutbox: async (id, slackTs) => {
+      await call<unknown>("POST", `outbox/${enc(id)}/ack`, slackTs ? { body: { slackTs } } : undefined);
     },
     failOutbox: async (id, code, final) => {
       await call<unknown>("POST", `outbox/${enc(id)}/fail`, { body: { code, final } });

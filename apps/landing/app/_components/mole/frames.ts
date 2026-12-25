@@ -8,7 +8,6 @@ export const ATLAS_ROWS = 20;
 export const FEET = 60; // the mole's feet end on this row of the 64 px frame
 export const FX_SIZE = 32;
 export const FX_COLS = 8;
-export const FX_ROWS = 3;
 
 const SHEETS = ["A", "B", "C", "D", "E", "G", "H", "I", "J", "K", "L", "M"] as const;
 type Sheet = (typeof SHEETS)[number];

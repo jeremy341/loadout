@@ -97,7 +97,7 @@ describe("OpenAPI document", () => {
       "/api/v1/me/activity": ["from", "to", "timezone", "days"],
       "/api/v1/me/export": [
         "profile", "projects", "journal", "hackatime", "hours", "ledger", "orders", "customOrders", "notifications",
-        "notificationPreferences", "following", "followers", "blocks", "bookmarks", "kudos", "apiKeys", "collaborations",
+        "notificationPreferences", "following", "followers", "blocks", "bookmarks", "kudos", "apiKeys", "mcpTokens", "reportsFiled", "collaborations",
         "collaboratorInvitations", "ideas", "referrals", "referralsReceived", "formSubmissions", "pollVotes", "eventRsvps",
         "projectComments", "ideaVotes", "ideaApplications", "guidelinesAcknowledged", "requisitionUses", "hackatimeProjects",
         "shopSaves", "toolbeltBlocks", "supportTickets", "slackBot", "format", "version", "exportedAt",

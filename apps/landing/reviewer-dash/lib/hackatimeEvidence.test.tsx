@@ -48,7 +48,7 @@ test("shows no Hackatime data when no linked project rows exist and prints no to
     window: { from: new Date("2026-12-01T00:00:00.000Z"), to: new Date("2026-12-08T00:00:00.000Z") },
   });
   const html = renderHackatime(report);
-  expect(html).toContain("No Hackatime data");
+  expect(html).toContain("Not connected");
   expect(html).not.toContain("0h");
   expect(html).not.toContain("0 sec");
 });
@@ -67,7 +67,7 @@ test("shows no numeric total for a linked account without rows in the project wi
   const html = renderHackatime(report);
   expect(report.linked).toBe(true);
   expect(report.totalSeconds).toBeNull();
-  expect(html).toContain("No Hackatime data");
+  expect(html).toContain("No time recorded");
   expect(html).toContain("Loadout build");
   expect(html).not.toContain("0h");
   expect(html).not.toContain("0 sec");

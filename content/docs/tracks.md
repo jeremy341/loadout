@@ -33,6 +33,3 @@ As you keep building in a track, your approved hours add up and your level rises
 
 You can still buy most prizes outside your specialty with the Ore you've earned. The item's related tracks determine which discount applies; [Pricing](/docs/pricing) walks through that calculation.
 
-## Research is a mode
-
-[Research Mode](/docs/research) fits inside the four tracks. Comparing two renderers is Compute research; measuring a circuit is Hardware research. The question changes what you ship, while the technical field stays the same.

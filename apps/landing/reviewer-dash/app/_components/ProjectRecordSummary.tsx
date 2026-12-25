@@ -35,10 +35,6 @@ export function ProjectRecordSummary({ project, showFitGateOutcome = true }: Rea
           <dt className="hc-label">Open-source licence</dt>
           <dd className="mt-1 break-words">{value(project.open_source_license)}</dd>
         </div>
-        <div>
-          <dt className="hc-label">Research Mode</dt>
-          <dd className="mt-1">{project.research_mode ? "Marked" : "Not marked"}</dd>
-        </div>
         <div className="min-w-0 sm:col-span-2">
           <dt className="hc-label">AI use</dt>
           <dd className="mt-1 whitespace-pre-wrap break-words">{aiUse}</dd>

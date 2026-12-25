@@ -369,7 +369,7 @@ export const TOOLS: McpToolDef[] = [
     name: "review_project_evidence",
     title: "Ship evidence for review",
     description:
-      "What a reviewer reads before a verdict: the ship's public fields, track, Research Mode, hours, AI pre-check status (status only) and its latest journal entries with hours. Only ships your review scope may open. " +
+      "What a reviewer reads before a verdict: the ship's public fields, track, hours, AI pre-check status (status only) and its latest journal entries with hours. Only ships your review scope may open. " +
       NO_PII +
       " " +
       UNTRUSTED,
@@ -386,7 +386,6 @@ export const TOOLS: McpToolDef[] = [
           status: safeText(p.status, 24),
           kind: safeText(p.kind, 16),
           track: p.track ? safeText(p.track, 24) : null,
-          research_mode: p.research_mode === true,
           project_type: safeText(p.project_type, 32),
           description: safeText(p.description, 2000),
           repo_url: safeHttp(p.repo_url),

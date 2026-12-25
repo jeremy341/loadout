@@ -232,7 +232,7 @@ export default async function ProjectPage({
       panel: (
         <>
           <Panel title="Project details" className="pf-op-tab-panel">
-            <ProjectSettingsForm project={{ id: project.id, title: project.title, description: project.description, capabilityStatement: project.capabilityStatement, openSourceLicense: project.openSourceLicense, researchMode: project.researchMode, track: project.track, status: project.status, repoUrl: project.repoUrl, demoUrl: project.demoUrl }} />
+            <ProjectSettingsForm project={{ id: project.id, title: project.title, description: project.description, capabilityStatement: project.capabilityStatement, openSourceLicense: project.openSourceLicense, track: project.track, status: project.status, repoUrl: project.repoUrl, demoUrl: project.demoUrl }} />
           </Panel>
           <div className="pf-wb-pair">
             <Panel title="Collaborator management" className="pf-op-tab-panel">

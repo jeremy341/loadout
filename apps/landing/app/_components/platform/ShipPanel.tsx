@@ -119,7 +119,6 @@ type DraftProps = Readonly<{
   projectTitle: string;
   track: string | null;
   capabilityStatement: string | null;
-  researchMode: boolean | null;
   aiUseCategories: AiUseCategory[];
   aiEstimatedPercent: number | null;
   aiGeneratedDescription: string | null;
@@ -136,7 +135,7 @@ type DraftProps = Readonly<{
 // The submission itself, in two steps on one page. "Check": the checklist, the change note when one is needed and the confirmation;
 // the one primary action opens the review. "Review": what will be sent, then the one primary action sends it. Missing pieces show at
 // their field and take focus. The server checks every rule again (checkShip), so nothing here decides alone.
-function DraftFlow({ projectId, projectTitle, track, capabilityStatement: initialCapabilityStatement, researchMode: initialResearchMode, aiUseCategories: initialAiUseCategories, aiEstimatedPercent: initialAiEstimatedPercent, aiGeneratedDescription: initialAiGeneratedDescription, doneHref, items, triggerReason, needsNote, reviewNote, reviewReason, needsChanges, isUpdate }: DraftProps) {
+function DraftFlow({ projectId, projectTitle, track, capabilityStatement: initialCapabilityStatement, aiUseCategories: initialAiUseCategories, aiEstimatedPercent: initialAiEstimatedPercent, aiGeneratedDescription: initialAiGeneratedDescription, doneHref, items, triggerReason, needsNote, reviewNote, reviewReason, needsChanges, isUpdate }: DraftProps) {
   const router = useRouter();
   // A saved ship leaves for the project's Ship tab from here, not from an effect: the page re-renders as "submitted" the moment the
   // server answers, which unmounts this component before an effect could run.
@@ -153,7 +152,6 @@ function DraftFlow({ projectId, projectTitle, track, capabilityStatement: initia
   const [note, setNote] = useState("");
   const [attested, setAttested] = useState(false);
   const [capabilityStatement, setCapabilityStatement] = useState(initialCapabilityStatement ?? "");
-  const [researchMode, setResearchMode] = useState(Boolean(initialResearchMode));
   const [aiUseCategories, setAiUseCategories] = useState<AiUseCategory[]>(initialAiUseCategories);
   const [aiEstimatedPercent, setAiEstimatedPercent] = useState(initialAiEstimatedPercent === null ? "" : String(initialAiEstimatedPercent));
   const [aiGeneratedDescription, setAiGeneratedDescription] = useState(initialAiGeneratedDescription ?? "");
@@ -173,7 +171,7 @@ function DraftFlow({ projectId, projectTitle, track, capabilityStatement: initia
     } else if (state.status === "error" && state.field === "attested") {
       setStage("check");
       setTickError(state.message);
-    } else if (state.status === "error" && ["capabilityStatement", "researchMode", "aiUseCategories", "aiEstimatedPercent", "aiGeneratedDescription"].includes(state.field ?? "")) {
+    } else if (state.status === "error" && ["capabilityStatement", "aiUseCategories", "aiEstimatedPercent", "aiGeneratedDescription"].includes(state.field ?? "")) {
       setStage("check");
     }
     /* eslint-enable react-hooks/set-state-in-effect */
@@ -223,8 +221,6 @@ function DraftFlow({ projectId, projectTitle, track, capabilityStatement: initia
         <input type="hidden" name="changeNote" value={needsNote ? note : ""} />
         <input type="hidden" name="attested" value={attested ? "on" : ""} />
         <input type="hidden" name="capabilityStatement" value={capabilityStatement} />
-        <input type="hidden" name="researchModePresent" value="1" />
-        <input type="hidden" name="researchMode" value={researchMode ? "on" : "false"} />
         <input type="hidden" name="aiDeclarationPresent" value="1" />
         {aiUseCategories.map((category) => <input key={category} type="hidden" name="aiUseCategories" value={category} />)}
         <input type="hidden" name="aiEstimatedPercent" value={aiEstimatedPercent} />
@@ -248,10 +244,6 @@ function DraftFlow({ projectId, projectTitle, track, capabilityStatement: initia
             <div>
               <dt>Capability Statement</dt>
               <dd className="pf-ship-summary-note">{capabilityStatement.trim() || "Not supplied"}</dd>
-            </div>
-            <div>
-              <dt>Research Mode</dt>
-              <dd>{researchMode ? "Marked" : "Not marked"}</dd>
             </div>
             <div>
               <dt>AI use</dt>
@@ -317,14 +309,6 @@ function DraftFlow({ projectId, projectTitle, track, capabilityStatement: initia
         >
           <Textarea name="capabilityStatement" rows={4} maxLength={CAPABILITY_STATEMENT_MAX} value={capabilityStatement} onChange={(event) => setCapabilityStatement(event.target.value)} />
         </Field>
-        <Checkbox
-          name="researchMode"
-          label="Research Mode"
-          hint="A modifier for a technical experiment, reproduction, benchmark, reverse-engineering effort, or investigation. It stays in the selected technical track."
-          checked={researchMode}
-          onChange={(event) => setResearchMode(event.target.checked)}
-          error={recordFieldError("researchMode")}
-        />
         <div className="ui-field" role="group" aria-labelledby="pf-ship-ai-label" aria-describedby={recordFieldError("aiUseCategories") ? "pf-ship-ai-hint pf-ship-ai-error" : "pf-ship-ai-hint"}>
           <p className="ui-field-label" id="pf-ship-ai-label">How did you use AI?</p>
           <p className="ui-field-hint" id="pf-ship-ai-hint">Select the categories that apply. The plan does not set a percentage limit.</p>
@@ -393,7 +377,6 @@ export function ShipPanel({
   projectTitle,
   track,
   capabilityStatement,
-  researchMode,
   aiUseCategories,
   aiEstimatedPercent,
   aiGeneratedDescription,
@@ -413,7 +396,6 @@ export function ShipPanel({
   projectTitle: string;
   track: string | null;
   capabilityStatement: string | null;
-  researchMode: boolean | null;
   aiUseCategories: AiUseCategory[];
   aiEstimatedPercent: number | null;
   aiGeneratedDescription: string | null;
@@ -482,7 +464,6 @@ export function ShipPanel({
       projectTitle={projectTitle}
       track={track}
       capabilityStatement={capabilityStatement}
-      researchMode={researchMode}
       aiUseCategories={aiUseCategories}
       aiEstimatedPercent={aiEstimatedPercent}
       aiGeneratedDescription={aiGeneratedDescription}

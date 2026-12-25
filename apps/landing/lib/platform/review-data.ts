@@ -60,7 +60,6 @@ export type DeskShip = {
   description: string | null;
   capabilityStatement: string | null;
   openSourceLicense: string | null;
-  researchMode: boolean | null;
   aiUseCategories: string[];
   aiEstimatedPercent: number | null;
   aiGeneratedDescription: string | null;
@@ -132,7 +131,6 @@ const baseSelect = {
   description: true,
   capabilityStatement: true,
   openSourceLicense: true,
-  researchMode: true,
   aiUseCategories: true,
   aiEstimatedPercent: true,
   aiGeneratedDescription: true,

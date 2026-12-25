@@ -7,19 +7,17 @@ import { isGrounded } from "../docs/grounding";
 import { filterReply as defaultFilter } from "../safety/filter";
 import { classifyIdea, ideaTooThin } from "./classify";
 import { readTracks, FOUR_FIELDS_CITATION, type Track } from "./tracks";
-import { isResearchMode, RESEARCH_MODIFIER_LABEL } from "./research";
 
 export type AdvisorInput = { idea: string; userId: string; channelId: string };
-export type AdvisorAnswer = { track: Track | null; research: boolean; text: string; links: string[] };
+export type AdvisorAnswer = { track: Track | null; text: string; links: string[] };
 export type AdvisorDeps = { ai: ModelGate; docs: DocsSource; filter?: FilterReply; siteBaseUrl: string; model?: string };
 
 const REVIEW_LABEL = "Guidance only: this is not a review decision or a promise of acceptance.";
 
-function safeFallback(track: Track, evidence: string, research: boolean): string {
+function safeFallback(track: Track, evidence: string): string {
   const label = `${track[0]?.toUpperCase() ?? ""}${track.slice(1)}`;
   const lines = [`This work most closely matches the published ${label} examples.`];
   if (evidence) lines.push(`What to show: ${evidence}`);
-  if (research) lines.push(RESEARCH_MODIFIER_LABEL, "Include the question, method, evidence, and result so the investigation can be followed.");
   lines.push("Log the decisions you made and show the finished work in use.", REVIEW_LABEL);
   return lines.join("\n\n");
 }
@@ -52,23 +50,22 @@ function filterWithFallback(draft: string, base: string, check: (text: string) =
 }
 
 function noPlacement(guidance: string): AdvisorAnswer {
-  return { track: null, research: false, text: `${guidance}\n\n${REVIEW_LABEL}`, links: [FOUR_FIELDS_CITATION] };
+  return { track: null, text: `${guidance}\n\n${REVIEW_LABEL}`, links: [FOUR_FIELDS_CITATION] };
 }
 
 type Placement = { name: Track; track: { builds: string; evidence: string }; signals: string[]; modelAvailable: boolean };
 
 async function placedAdvice(input: AdvisorInput, deps: AdvisorDeps, placement: Placement): Promise<AdvisorAnswer | null> {
   const { name, track, signals } = placement;
-  const research = isResearchMode(input.idea);
   const retrievedText = `${track.builds} ${track.evidence}`.trim();
   const request = { ai: deps.ai, track: name, builds: track.builds, evidence: track.evidence, signals, userId: input.userId, channelId: input.channelId, model: deps.model };
   const rationale = await groundedRationale(placement.modelAvailable ? request : null, retrievedText);
-  const base = safeFallback(name, track.evidence, research);
+  const base = safeFallback(name, track.evidence);
   const draft = rationale ? `${rationale}\n\n${base}` : base;
   const filter = deps.filter ?? defaultFilter;
   const context = filterContext(retrievedText, deps);
   const text = filterWithFallback(draft, base, (candidate) => filter(candidate, context));
-  return text === null ? null : { track: name, research, text, links: [FOUR_FIELDS_CITATION] };
+  return text === null ? null : { track: name, text, links: [FOUR_FIELDS_CITATION] };
 }
 
 export async function adviseIdea(input: AdvisorInput, deps: AdvisorDeps): Promise<AdvisorAnswer | null> {

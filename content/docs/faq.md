@@ -66,10 +66,6 @@ Yes. Explain where it helped, what you changed and what you checked yourself. We
 
 Fraud, such as fake hours, copied work or invented evidence, can lead to a ban. A ban can run for a set number of days or have no end date. While it holds, your Ore is frozen: you can't spend it, pending Ore is held, and nothing is taken away. Lifting the ban unfreezes it. [Bans & appeals](/docs/bans) explains what a ban does, and [Project review](/docs/review#fraud) describes fake hours, copied work and invented evidence.
 
-### Is Research Mode a fifth track?
-
-No. Research Mode is a modifier on a project, and the research belongs in that project's one track. The research bonus is planned, and research isn't folded into the platform yet. [Research Mode](/docs/research) explains how to submit an experiment, benchmark or finding other people can reproduce.
-
 ### Can I ask for something that isn't in the catalog?
 
 Not yet. [Custom Orders](/docs/custom-orders) are planned for after the first run, so they aren't open. When they open, you'll explain what you want and what you'll build with it, and you'll need our approval and enough Ore for the quote.

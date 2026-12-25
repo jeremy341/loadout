@@ -344,7 +344,6 @@ export function ReviewForm({
   secondPass = false,
   proposedBan = false,
   track,
-  researchMode = false,
   kind = "software",
   ageFlag = false,
   team = [],
@@ -378,8 +377,6 @@ export function ReviewForm({
   proposedBan?: boolean;
   /** The project's one track (Tools, Systems, Compute or Hardware). All Track XP from this ship goes to it. */
   track: string;
-  /** Research Mode is a modifier: expect a question, a method, measurements and a write-up. It earns no extra XP. */
-  researchMode?: boolean;
   /** Hardware ships are reviewed with Lapse recordings and the bill of materials. */
   kind?: "software" | "hardware";
   ageFlag?: boolean;
@@ -1310,12 +1307,6 @@ export function ReviewForm({
             <Callout tone="info" icon="view">
               Hardware ship: check available Lapse recordings against the bill of materials. Recordings can come from linked Hackatime projects or a journal fallback. The parts need quantities and sources, and the
               design files must be in the public source.
-            </Callout>
-          )}
-          {researchMode && (
-            <Callout tone="info" icon="idea">
-              Research Mode: expect a question, a method, measurements and a public write-up. It is a modifier, so it earns no extra XP and
-              does not lower the shipping requirement.
             </Callout>
           )}
         </div>

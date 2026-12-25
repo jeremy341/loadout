@@ -104,10 +104,6 @@ export async function submitShip(_prev: FormState, formData: FormData): Promise<
 
   const recordInput: Parameters<typeof checkProjectRecordInput>[0] = {};
   if (formData.has("capabilityStatement")) recordInput.capabilityStatement = formData.get("capabilityStatement");
-  if (formData.get("researchModePresent") === "1") {
-    recordInput.researchModePresent = true;
-    recordInput.researchMode = formData.get("researchMode");
-  }
   if (formData.get("aiDeclarationPresent") === "1") {
     recordInput.aiUseCategories = formData.getAll("aiUseCategories");
     recordInput.aiEstimatedPercent = formData.get("aiEstimatedPercent");

@@ -659,7 +659,6 @@ export default async function ReviewDetail({
               secondPass={finalStageVerdict}
               proposedBan={isProposedBan}
               track={track}
-              researchMode={Boolean(p.research_mode)}
               kind={p.kind === "hardware" ? "hardware" : "software"}
               ageFlag={ageFlag}
               team={teamHours}

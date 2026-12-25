@@ -115,7 +115,6 @@ export function projectRow(
     image_url: "",
     level: 1,
     track: ship.track,
-    research_mode: ship.researchMode,
     ai_use_categories: ship.aiUseCategories,
     ai_estimated_percent: ship.aiEstimatedPercent,
     ai_generated_description: ship.aiGeneratedDescription,

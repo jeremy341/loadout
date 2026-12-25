@@ -72,6 +72,23 @@ describe("GET /api/search", () => {
     });
   });
 
+  test("leaves out a ship reserved for another reviewer, unless the viewer may open the full queue", async () => {
+    const now = new Date().toISOString();
+    const old = new Date(Date.now() - 4 * 86_400_000).toISOString();
+    const reservedFor = (id: number, assignee: string, at: string) =>
+      ({ id, name: `Live ${id}`, kind: "software", status: "shipped", assigned_reviewer_slack_id: assignee, assigned_at: at, shipped_at: at }) as ProjectRow;
+    liveProjects.set("person-live", [reservedFor(50, "someone-else", now), reservedFor(51, "staff", now), reservedFor(52, "someone-else", old)]);
+    const ids = async () => {
+      const response = await GET(new Request("https://review.loadout.test/api/search?q=live"), undefined);
+      return ((await response.json()) as { projects: { id: number }[] }).projects.map((project) => project.id);
+    };
+    expect(await ids()).toEqual([51, 52]);
+    access.canOpenFullQueue = true;
+    expect(await ids()).toEqual([50, 51, 52]);
+    access.canOpenFullQueue = false;
+    liveProjects.set("person-live", [{ id: 42, name: "Live Project", kind: "software", status: "shipped" } as ProjectRow]);
+  });
+
   test("still filters live projects through the viewer's queue and evidence access", async () => {
     liveProjects.set("person-live", [
       { id: 42, name: "Live Project", kind: "software", status: "shipped" } as ProjectRow,

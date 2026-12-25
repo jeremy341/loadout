@@ -10,6 +10,7 @@ const COPY: Record<string, string> = {
   second_pass: "Only a final reviewer can update this decision.",
   "Only a final reviewer can update this.": "Only a final reviewer can update this decision.",
   not_found: "That project is no longer in the queue.",
+  passed_on: "You already sent your first pass on that ship. It is with the final checks now.",
 };
 
 const FALLBACK = "That action could not be completed. Reload and try again.";

@@ -59,6 +59,16 @@ function extras(row: CheckRow): string[] {
   return out.map((line) => line.slice(0, 600)).slice(0, 8);
 }
 
+// How many open flags and flagged checks this viewer would find in the panel, for the heading of the closed section around it.
+export async function ChecksToLookAt({ projectId, showScores }: { projectId: number; showScores: boolean }) {
+  if (!isRealId(projectId)) return null;
+  const [split, flags] = await Promise.all([shipChecksForSeq(projectId), shipFlags(projectId)]);
+  const count =
+    flags.filter((flag) => !flag.dismissed).length +
+    split.current.filter((row) => row.status === "flagged" && (showScores || (row.kind !== "robert" && row.kind !== "fraudy"))).length;
+  return count > 0 ? <Badge tone="warning">{count} to look at</Badge> : null;
+}
+
 export async function FraudChecksPanel({ projectId, showScores, canDismiss = false }: { projectId: number; showScores: boolean; canDismiss?: boolean }) {
   if (!isRealId(projectId)) {
     return (

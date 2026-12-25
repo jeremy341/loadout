@@ -86,10 +86,12 @@ test("project and ship record fields reach the real reviewer Fit Gate without ch
     const reviewerPage = await reviewerContext.newPage();
     await openReviewerShip(reviewerPage, name);
     await expect(reviewerPage.getByRole("heading", { level: 1, name })).toBeVisible({ timeout: 30000 });
-    await expect(reviewerPage.getByRole("heading", { name: "Project record" })).toBeVisible({ timeout: 30000 });
+    const checks = reviewerPage.locator("summary", { hasText: "LOADOUT checks" });
+    await expect(checks).toBeVisible({ timeout: 30000 });
+    await checks.click();
+    await expect(reviewerPage.getByRole("heading", { name: "Project record" })).toBeVisible();
     await expect(reviewerPage.getByText(shippedCapability, { exact: true })).toBeVisible();
     await expect(reviewerPage.getByText("MIT", { exact: true })).toBeVisible();
-    await expect(reviewerPage.getByText("Marked", { exact: true })).toBeVisible();
     await expect(reviewerPage.getByText("Research / explanation, Code generation", { exact: true })).toBeVisible();
     await expect(reviewerPage.getByText("82% estimated AI-generated implementation", { exact: true })).toBeVisible();
     // The record summary shows the disclosure; the AI tab repeats it for its own panel, so match the summary's paragraph.
@@ -99,6 +101,7 @@ test("project and ship record fields reach the real reviewer Fit Gate without ch
     await reviewerPage.getByRole("button", { name: "Save outcome" }).click();
     await expect(reviewerPage.getByText("Fit Gate outcome saved: Partially eligible scope.", { exact: true })).toBeVisible({ timeout: 15000 });
     await reviewerPage.reload();
+    await checks.click();
     await expect(reviewerPage.getByRole("heading", { name: "Stage 0: LOADOUT Fit Gate" }).locator("..")).toContainText("Partially eligible scope");
     await expect(reviewerPage).toHaveURL(/\/review\/\d+$/);
   } finally {

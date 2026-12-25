@@ -9,7 +9,9 @@ import { requirePage, can } from "@/reviewer-dash/lib/guard";
 import { getProject, listCollaboratorsForProject, listProjectNotes } from "@/reviewer-dash/lib/db";
 import { builderNameFor, canReadReviewEvidence, viewerIsOnProject } from "@/reviewer-dash/lib/reviewAccess";
 import { fetchCommits, type CommitResult } from "@/reviewer-dash/lib/commits";
+import { attachCommitEvidence } from "@/reviewer-dash/lib/commitEvidence";
 import { fetchHackatimeReportsForProject, fetchLapsesForProject, type HackatimeContributor } from "@/reviewer-dash/lib/hackatime";
+import { hackatimeSummaryText } from "@/reviewer-dash/lib/hackatimeEvidence";
 import { HackatimePanel } from "@/reviewer-dash/app/_components/HackatimePanel";
 import { LapsePanel } from "@/reviewer-dash/app/_components/LapsePanel";
 import {
@@ -156,7 +158,7 @@ async function OwnerHandleName({
 
 async function CommitCount({ commits }: { commits: Promise<CommitResult> }) {
   const c = await commits;
-  return <>{c.commits.length}{c.hasMore ? "+" : ""}</>;
+  return <>{c.total ?? `${c.commits.length}${c.hasMore ? "+" : ""}`}</>;
 }
 
 async function Commits({ commits, projectId }: { commits: Promise<CommitResult>; projectId: number }) {
@@ -212,7 +214,7 @@ export default async function ProjectPage({
     fetchLapsesForProject(project.id),
   ]);
   // Started now, awaited inside Suspense boundaries below.
-  const commits = fetchCommits(project.repo_url);
+  const commits = fetchCommits(project.repo_url).then((result) => attachCommitEvidence(result, project.id));
 
   // One track per project: picked at creation, open until it is submitted, locked from then on.
   const track = project.track ?? trackOfProject(project.id);
@@ -361,14 +363,15 @@ export default async function ProjectPage({
 
       <StatTiles>
         <StatTile
-          label={hackatimeHours !== null ? "Hackatime hours" : "Logged hours"}
-          value={`${totalHours}h`}
-          icon="clock"
+          label="Journal hours"
+          value={`${journalHours}h`}
+          icon="docs"
           hint={project.approved_hours !== null ? `${project.approved_hours}h credited` : undefined}
         />
+        <StatTile label="Hackatime time" value={hackatimeSummaryText(hackatimeReports)} icon="clock" />
         <StatTile label="Journal entries" value={journals.length} icon="docs" />
         <StatTile
-          label="Recent commits"
+          label="Commits"
           value={
             <Suspense fallback={<Muted>...</Muted>}>
               <CommitCount commits={commits} />

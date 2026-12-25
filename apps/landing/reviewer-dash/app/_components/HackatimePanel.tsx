@@ -1,5 +1,5 @@
 import { Badge, EmptyState, formatDateTime, Muted } from "@/reviewer-dash/app/_ui/ui";
-import { formatSeconds, type HackatimeFlag, type HackatimeReport } from "@/reviewer-dash/lib/hackatimeEvidence";
+import { formatSeconds, hackatimeMissingReason, type HackatimeFlag, type HackatimeReport } from "@/reviewer-dash/lib/hackatimeEvidence";
 
 const FLAG_LABEL: Record<HackatimeFlag["kind"], string> = {
   suspicious: "High day compared with recent activity",
@@ -47,17 +47,25 @@ function AccountFacts({ report }: { report: HackatimeReport }) {
 
 function DailyEvidence({ report }: { report: HackatimeReport }) {
   if (report.totalSeconds === null) {
-    const emptyMessage = report.sample
-      ? "No sample time is available for this entry."
-      : report.linked
-        ? report.scope === "project"
+    const reason = hackatimeMissingReason(report);
+    const message: Record<string, string> = {
+      "No sample time": "No sample time is available for this entry.",
+      "Not connected": "This person has not linked Hackatime.",
+      "No Hackatime project linked":
+        report.scope === "project"
+          ? "This person has linked no Hackatime project to this project."
+          : "This person has linked no Hackatime project to a LOADOUT project.",
+      "Not synced yet": "Hackatime is linked but has not been read yet.",
+      "Last sync failed": "Nothing is stored for this window, and the last read of Hackatime failed.",
+      "No time recorded":
+        report.scope === "project"
           ? "There are no stored rows in this project window."
-          : "There are no stored Hackatime rows in the last 120 days."
-        : "This person has not linked Hackatime.";
+          : "There are no stored Hackatime rows in the last 120 days.",
+    };
     return (
       <div className="p-4">
-        <EmptyState title="No Hackatime data" icon="clock" />
-        <p className="hc-caption mt-2 text-sm">{emptyMessage}</p>
+        <EmptyState title={reason} icon="clock" />
+        <p className="hc-caption mt-2 text-sm">{message[reason]}</p>
       </div>
     );
   }

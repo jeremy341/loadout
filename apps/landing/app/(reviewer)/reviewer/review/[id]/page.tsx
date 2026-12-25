@@ -24,6 +24,7 @@ import { fetchCommits } from "@/reviewer-dash/lib/commits";
 import { attachCommitEvidence } from "@/reviewer-dash/lib/commitEvidence";
 import { fetchBomRows } from "@/reviewer-dash/lib/bom";
 import { fetchHackatimeReportsForProject, fetchLapsesForProject, type HackatimeContributor } from "@/reviewer-dash/lib/hackatime";
+import { hackatimeSummaryText, hackatimeTimeText } from "@/reviewer-dash/lib/hackatimeEvidence";
 import { yswsShipsForReview } from "@/reviewer-dash/lib/ysws";
 import { renderMarkdown } from "@/reviewer-dash/lib/markdown";
 import { computeClaimedHours, hoursAndMinutes, realShipClaim, round1, timeSplit } from "@/reviewer-dash/lib/hours";
@@ -310,8 +311,7 @@ export default async function ReviewDetail({
   const rawJournalHours = sumHours(journals, false);
   const hasHackatimeData = hackatimeReports.some((person) => person.report.totalSeconds !== null);
   const hackatimeTotalSeconds = hackatimeReports.reduce((sum, person) => sum + (person.report.totalSeconds ?? 0), 0);
-  const ownerSeconds = hackatimeByUser.get(p.user_id)?.totalSeconds;
-  const ownerHackatimeHours = ownerSeconds == null ? null : round1(ownerSeconds / 3600);
+  const hackatimeSummary = hackatimeSummaryText(hackatimeReports);
   // Evidence hours are display-only; claimed hours and verdict defaults keep their existing inputs.
   // A real ship's claim is the platform's: on an update ship, the earlier ship counts at what was approved for it.
   const realClaim = isReal ? realShipClaim(Number(p.prior_approved_hours) || 0, journals) : null;
@@ -341,7 +341,7 @@ export default async function ReviewDetail({
       id: c.id,
       userId: c.user_id,
       name: builderNameFor(access, c.users, { fallback: c.user_id }),
-      hackatimeHours: cSeconds == null ? null : cSeconds / 3600,
+      hackatime: hackatimeByUser.get(c.user_id),
       journalHours: exactSum(journals.filter((j) => j.user_id === c.user_id)),
       claimedHours: cHackatimeHours !== null && cHackatimeHours > 0 ? cHackatimeHours : cJournalHours,
     };
@@ -360,7 +360,7 @@ export default async function ReviewDetail({
   // reviewer sees the Slack handle or display name.
   const ownerNameFor = (handle: string | null) => builderNameFor(access, p.users, { handle, fallback: p.user_id });
   const contributorsFor = (ownerName: string) => [
-    { userId: p.user_id, name: ownerName, hackatimeHours: ownerSeconds == null ? null : ownerSeconds / 3600, journalHours: exactSum(ownerJournals) },
+    { userId: p.user_id, name: ownerName, hackatime: hackatimeByUser.get(p.user_id), journalHours: exactSum(ownerJournals) },
     ...collaboratorHours,
   ];
 
@@ -492,11 +492,10 @@ export default async function ReviewDetail({
         </span>
         <span>Submitted {ago(p.shipped_at)}</span>
         <span>{hoursAndMinutes(loggedHours)} logged</span>
-        {hackatimeProjectNames.length > 0 && (
-          <a href="#hackatime" className="hc-link">
-            Hackatime: {hackatimeProjectNames.join(", ")}
-          </a>
-        )}
+        <a href="#hackatime" className="hc-link">
+          Hackatime: {hackatimeSummary}
+          {hackatimeProjectNames.length > 0 && ` · ${hackatimeProjectNames.join(", ")}`}
+        </a>
         <Mono>#{p.id}</Mono>
       </p>
     );
@@ -523,7 +522,7 @@ export default async function ReviewDetail({
               items={contributors.map((c) => [
                 c.name,
                 <Mono key={c.userId}>
-                  {c.hackatimeHours === null ? "No Hackatime data" : `${hoursAndMinutes(c.hackatimeHours)} Hackatime`} · {hoursAndMinutes(c.journalHours)} journals
+                  Hackatime: {hackatimeTimeText(c.hackatime)} · {hoursAndMinutes(c.journalHours)} journals
                 </Mono>,
               ])}
             />
@@ -909,7 +908,7 @@ export default async function ReviewDetail({
             <a href="#hackatime" className="hc-link flex items-center gap-2" title="See Hackatime evidence">
               Hackatime evidence
               <span className="ml-auto">
-                {split.evidence.hours === null ? "No Hackatime data" : <span className="hc-mono">{hoursAndMinutes(split.evidence.hours)}</span>}
+                <span className={split.evidence.hours === null ? undefined : "hc-mono"}>{hackatimeSummary}</span>
               </span>
             </a>
             <p className="hc-caption mt-1 text-xs">Shown for checking. Not added to logged time.</p>

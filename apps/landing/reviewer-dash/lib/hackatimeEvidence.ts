@@ -62,6 +62,32 @@ export type HackatimePersonReport = {
   report: HackatimeReport;
 };
 
+// Why there is no tracked figure to show. Missing data is never a zero.
+export function hackatimeMissingReason(report: HackatimeReport | undefined): string {
+  if (report?.sample) return "No sample time";
+  if (!report?.linked) return "Not connected";
+  if (report.projectNames.length === 0) return "No Hackatime project linked";
+  if (!report.syncStatus) return "Not synced yet";
+  if (report.syncStatus !== "ok") return "Last sync failed";
+  return "No time recorded";
+}
+
+/** One person's Hackatime time as a figure ("0m" for a stored zero), or why there is none. */
+export const hackatimeTimeText = (report: HackatimeReport | undefined): string =>
+  report && report.totalSeconds !== null ? formatSeconds(report.totalSeconds) : hackatimeMissingReason(report);
+
+/** A ship's Hackatime time across its people. A partial total says how many people it leaves out. */
+export function hackatimeSummaryText(people: HackatimePersonReport[]): string {
+  const known = people.flatMap((person) => (person.report.totalSeconds === null ? [] : [person.report.totalSeconds]));
+  if (known.length === 0) {
+    const reasons = [...new Set(people.map((person) => hackatimeMissingReason(person.report)))];
+    return reasons.join(", ") || hackatimeMissingReason(undefined);
+  }
+  const total = formatSeconds(known.reduce((sum, seconds) => sum + seconds, 0));
+  const missing = people.length - known.length;
+  return missing === 0 ? total : `${total} (${missing} of ${people.length} people without data)`;
+}
+
 export type HackatimeReportInput = {
   personId: string;
   projectId: string | null;

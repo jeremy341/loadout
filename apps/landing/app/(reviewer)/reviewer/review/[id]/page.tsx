@@ -64,6 +64,7 @@ import { SecondPassChecklist } from "@/reviewer-dash/app/_components/SecondPassC
 import { ORE_PER_HOUR, TRACK_XP_PER_HOUR } from "@/lib/platform/review";
 import type { Track } from "@/lib/platform/progress";
 import { ReviewDetailTabs } from "@/reviewer-dash/app/_components/ReviewDetailTabs";
+import { QueueBackLink } from "../QueueMemory";
 import { ReviewSplit } from "./ReviewSplit";
 import { ReviewShortcuts } from "./ReviewShortcuts";
 import "@/reviewer-dash/app/_ui/review-desk.css";
@@ -471,10 +472,14 @@ export default async function ReviewDetail({
       <p className="rv-desk-byline">
         <span>
           by{" "}
-          <TextLink href={`/players/${p.user_id}`} className="font-medium">
-            {ownerName}
-          </TextLink>
-          {handle && handle !== ownerName && (
+          {access.isOwner ? (
+            <TextLink href={`/players/${p.user_id}`} className="font-medium">
+              {ownerName}
+            </TextLink>
+          ) : (
+            <span className="font-medium">{ownerName}</span>
+          )}
+          {handle && handle !== ownerName && handle !== p.user_id && (
             <>
               {" "}
               <span className="hc-muted">
@@ -967,9 +972,7 @@ export default async function ReviewDetail({
       {hasActiveClaim && canReview && <ReviewHeartbeat projectId={projectId} />}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <ButtonLink href="/review" variant="ghost" size="sm" icon="view-back">
-          Review queue
-        </ButtonLink>
+        <QueueBackLink />
         <div className="flex flex-wrap items-center gap-3">
           <ButtonLink href={`/projects/${p.id}`} variant="outline" size="sm">
             Open in project view

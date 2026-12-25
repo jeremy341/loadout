@@ -66,6 +66,16 @@ function errorText(data: Record<string, unknown>, fallback: string): string {
   return typeof data.error === "string" && data.error ? data.error : fallback;
 }
 
+// The open ticket is in the address (?t=) and its unsent reply in this tab's storage, so a reload or a shared link keeps them.
+const draftKey = (ts: string) => `loadout-ticket-draft:${ts}`;
+
+function showInAddress(ts: string | null) {
+  const url = new URL(window.location.href);
+  if (ts) url.searchParams.set("t", ts);
+  else url.searchParams.delete("t");
+  window.history.replaceState(window.history.state, "", url);
+}
+
 const THREAD_POLL_MS = 5000;
 const THREAD_POLL_MAX_MS = 5 * 60 * 1000;
 
@@ -161,6 +171,14 @@ export function TicketsClient() {
   }, []);
 
   useEffect(() => {
+    const ts = new URL(window.location.href).searchParams.get("t");
+    if (!ts || !/^[0-9.]+$/.test(ts)) return;
+    setExpanded(ts);
+    setDraft(sessionStorage.getItem(draftKey(ts)) ?? "");
+    loadThread(ts);
+  }, [loadThread]);
+
+  useEffect(() => {
     if (!expanded) return;
     let delay = THREAD_POLL_MS;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -205,10 +223,12 @@ export function TicketsClient() {
     if (expanded === ts) {
       setExpanded(null);
       setThread(null);
+      showInAddress(null);
       return;
     }
     setExpanded(ts);
-    setDraft("");
+    showInAddress(ts);
+    setDraft(sessionStorage.getItem(draftKey(ts)) ?? "");
     loadThread(ts);
   }
 
@@ -245,6 +265,7 @@ export function TicketsClient() {
       const data = await readJson(res);
       if (res.ok && data.ok) {
         setDraft("");
+        sessionStorage.removeItem(draftKey(ts));
         setRowStatus({ msg: "Sent", kind: "ok" });
         loadThread(ts, true);
       } else {
@@ -385,7 +406,10 @@ export function TicketsClient() {
                       <div className="flex flex-col gap-2">
                         <Textarea
                           value={draft}
-                          onChange={(e) => setDraft(e.target.value)}
+                          onChange={(e) => {
+                            setDraft(e.target.value);
+                            sessionStorage.setItem(draftKey(t.msg_ts), e.target.value);
+                          }}
                           placeholder="Reply in the thread as you"
                           aria-label="Reply in the thread"
                           rows={2}

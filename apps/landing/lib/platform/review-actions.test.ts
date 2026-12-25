@@ -215,6 +215,14 @@ describe("claim, pick up, release and heartbeat", () => {
     expect(result.status).toBe("saved");
     expect(auditActions()).toContain("review.release_claim");
   });
+
+  it("claimShip takes over a claim past its hard limit even while its heartbeat is fresh", async () => {
+    ship = makeShip({ facts: { claimedBy: "someone-else", claimedAt: ago(5 * 3_600_000), claimHeartbeatAt: ago(1000) } });
+    const result = await A.claimShip(IDLE, form({}));
+    expect(result.status).toBe("saved");
+    const where = JSON.stringify((call("project.updateMany")?.args[0] as { where: unknown }).where);
+    expect(where).toContain('"claimedAt":{"lte"');
+  });
 });
 
 describe("LOADOUT Fit Gate outcome", () => {

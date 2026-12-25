@@ -172,18 +172,14 @@ export function ReviewVerdictBar({
       )}
       {reasonStep}
       {needs.length > 0 && pendingVerdict === null && !blocked && reasonStep === null && (
-        <div className="rf-needs">
-          <span id="review-needs">Approve still needs</span>
-          <ul aria-labelledby="review-needs">
-            {needs.map((need) => (
-              <li key={need.name}>
-                <button type="button" onClick={() => onNeed(need.name)}>
-                  {need.label}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
+        // One line: the first thing missing, and how many follow it. Filling it brings up the next.
+        <p className="rf-needs">
+          <span>Still needs</span>
+          <button type="button" onClick={() => onNeed(needs[0]!.name)}>
+            {needs[0]!.label}
+          </button>
+          {needs.length > 1 && <span>and {needs.length - 1} more</span>}
+        </p>
       )}
       <div ref={rowRef} className="rf-bar-row">
         <Button

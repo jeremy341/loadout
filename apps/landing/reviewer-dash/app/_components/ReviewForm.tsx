@@ -79,7 +79,7 @@ function AuditTextarea(props: ComponentPropsWithRef<"textarea">) {
 type ServerSave = "idle" | "saving" | "saved" | "local" | "error" | "stale";
 
 const SAVE_LABELS: Record<ServerSave, string> = {
-  idle: "Autosaves as you type",
+  idle: "",
   saving: "Saving draft…",
   saved: "Draft saved",
   local: "Draft kept in this browser",
@@ -125,8 +125,13 @@ export function missingFields({ verdict, value, checked, needsDeflationReason, a
   const missing: Missing[] = [];
   const need = (name: string, message: string) => missing.push({ name, message });
   // Every verdict needs the note. The rest only matters to an approval: hours are only credited then.
-  if (empty("note")) need("note", "Write a note to the builder before deciding.");
-  if (verdict !== "approved") return missing;
+  const note = () => {
+    if (empty("note")) need("note", "Write a note to the builder before deciding.");
+  };
+  if (verdict !== "approved") {
+    note();
+    return missing;
+  }
   for (const field of reviewFields.filter((f) => f.required)) {
     const name = `${FIELD_PREFIX}${field.id}`;
     if (field.kind === "checkbox" ? !checked(name) : empty(name))
@@ -137,6 +142,7 @@ export function missingFields({ verdict, value, checked, needsDeflationReason, a
   if (needsDeflationReason && empty("deflationReason")) need("deflationReason", "Say why you're lowering the hours before deciding.");
   if (ageFlag && empty("ageJustification")) need("ageJustification", "Age justification is required before deciding.");
   if (empty("notes")) need("notes", "Additional notes is required before approving.");
+  note();
   return missing;
 }
 
@@ -1159,38 +1165,6 @@ export function ReviewForm({
           </Callout>
         )}
         <div className="flex flex-col gap-4">
-          {/* The note comes first and its guidance follows it, so the box is on screen when the page opens. */}
-          <Field label="Note to the builder">
-            <AuditTextarea
-              name="note"
-              aria-describedby={NOTE_HINT_ID}
-              data-review-note
-              required
-              maxLength={MAX_REVIEW_NOTE_LENGTH}
-              ref={noteRef}
-              onChange={(e) => {
-                // Macros (lib/reviewMacros.ts): typing /ai or /track swaps in the canned
-                // text. Only after something was typed or pasted, so deleting
-                // back down to "/ai" never expands it.
-                const input = e.currentTarget;
-                if ((e.nativeEvent as InputEvent).inputType?.startsWith("insert")) {
-                  const expanded = expandMacro(input.value, input.selectionStart ?? input.value.length, [...REVIEW_MACROS, ...customMacros], { track });
-                  if (expanded) {
-                    input.value = expanded.value;
-                    input.setSelectionRange(expanded.caret, expanded.caret);
-                  }
-                }
-                saveDraft();
-              }}
-              placeholder={
-                "Say what works, what to fix first, and finish with a short motivation like \"Keep it up!\"."
-              }
-              rows={4}
-            />
-          </Field>
-          <p id={NOTE_HINT_ID} className="hc-label-hint -mt-2">
-            Required. Be friendly and specific. Shortcuts: {REVIEW_MACROS.map((m) => m.trigger).join(", ")}.
-          </p>
           {draftSource === "local" && (
             <Callout tone="warning" icon="history">
               Restored your unsaved notes from last time you had this open.
@@ -1340,6 +1314,41 @@ export function ReviewForm({
               rows={5}
             />
           </Field>
+        </div>
+
+        <div className="flex flex-col gap-4 border-t border-[var(--border)] pt-4">
+          {/* Hours and the audit notes come first, then what the builder reads, as in Pixl. */}
+          <Field label="Note to the builder">
+            <AuditTextarea
+              name="note"
+              aria-describedby={NOTE_HINT_ID}
+              data-review-note
+              required
+              maxLength={MAX_REVIEW_NOTE_LENGTH}
+              ref={noteRef}
+              onChange={(e) => {
+                // Macros (lib/reviewMacros.ts): typing /ai or /track swaps in the canned
+                // text. Only after something was typed or pasted, so deleting
+                // back down to "/ai" never expands it.
+                const input = e.currentTarget;
+                if ((e.nativeEvent as InputEvent).inputType?.startsWith("insert")) {
+                  const expanded = expandMacro(input.value, input.selectionStart ?? input.value.length, [...REVIEW_MACROS, ...customMacros], { track });
+                  if (expanded) {
+                    input.value = expanded.value;
+                    input.setSelectionRange(expanded.caret, expanded.caret);
+                  }
+                }
+                saveDraft();
+              }}
+              placeholder={
+                "Say what works, what to fix first, and finish with a short motivation like \"Keep it up!\"."
+              }
+              rows={4}
+            />
+          </Field>
+          <p id={NOTE_HINT_ID} className="hc-label-hint -mt-2">
+            Required. Be friendly and specific. Shortcuts: {REVIEW_MACROS.map((m) => m.trigger).join(", ")}.
+          </p>
         </div>
 
         <Details summary="Options">

@@ -47,9 +47,8 @@ describe("the verdict countdown", () => {
 
 describe("the quiet verdict bar", () => {
   test("lists what Approve still needs, not while a verdict is waiting, and draws no key hints", () => {
-    expect(bar(null)).toContain("Approve still needs");
-    expect(bar(null)).toContain("Additional notes</button>");
-    expect(bar(3)).not.toContain("Approve still needs");
+    expect(bar(null)).toContain("Still needs");
+    expect(bar(3)).not.toContain("Still needs");
     expect(bar(null)).not.toContain("<kbd");
   });
 });

@@ -57,7 +57,6 @@ function project(over: Partial<ProjectRow> = {}): ProjectRow & { users: Record<s
     approved_hours: 2,
     kind: "software",
     track: "Tools",
-    research_mode: false,
     project_type: "web",
     is_update: false,
     shipped_at: "2026-12-20T10:00:00Z",

@@ -5,7 +5,7 @@ import { useActionState, useEffect, useId, useState } from "react";
 import { ActionBar } from "@/components/ui/ActionBar";
 import { Button } from "@/components/ui/Button";
 import { Callout } from "@/components/ui/Callout";
-import { Checkbox, Field, Input, Textarea } from "@/components/ui/Field";
+import { Field, Input, Textarea } from "@/components/ui/Field";
 import { InlineError } from "@/components/ui/InlineError";
 import { updateProject, type FormState } from "@/lib/platform/actions";
 import { checkLinkUrl } from "@/lib/platform/profile";
@@ -20,7 +20,6 @@ export type EditableProject = {
   description: string | null;
   capabilityStatement?: string | null;
   openSourceLicense?: string | null;
-  researchMode?: boolean | null;
   track: string | null;
   status: string;
   repoUrl?: string | null;
@@ -52,7 +51,6 @@ export function ProjectSettingsForm({ project }: Readonly<{ project: EditablePro
   const [description, setDescription] = useState(project.description ?? "");
   const [capabilityStatement, setCapabilityStatement] = useState(project.capabilityStatement ?? "");
   const [openSourceLicense, setOpenSourceLicense] = useState(project.openSourceLicense ?? "");
-  const [researchMode, setResearchMode] = useState(Boolean(project.researchMode));
   const [repoUrl, setRepoUrl] = useState(project.repoUrl ?? "");
   const [demoUrl, setDemoUrl] = useState(project.demoUrl ?? "");
   const [track, setTrack] = useState(project.track ?? "");
@@ -95,15 +93,6 @@ export function ProjectSettingsForm({ project }: Readonly<{ project: EditablePro
         >
           <Input name="openSourceLicense" type="text" maxLength={OPEN_SOURCE_LICENSE_MAX} value={openSourceLicense} onChange={(event) => setOpenSourceLicense(event.target.value)} />
         </Field>
-        <input type="hidden" name="researchModePresent" value="1" />
-        <Checkbox
-          name="researchMode"
-          label="Research Mode"
-          hint="Mark this project when its main purpose is a technical experiment, reproduction, benchmark, reverse-engineering effort, or investigation. It stays in the selected technical track."
-          checked={researchMode}
-          onChange={(event) => setResearchMode(event.target.checked)}
-          error={fieldError("researchMode")}
-        />
         <Field label="Source code address (optional)" hint="A public https address. Needed if you want other builders to equip your project from the Toolbelt." error={fieldError("repoUrl")}>
           <Input name="repoUrl" type="url" inputMode="url" autoComplete="off" spellCheck={false} value={repoUrl} onChange={(event) => setRepoUrl(event.target.value)} />
         </Field>

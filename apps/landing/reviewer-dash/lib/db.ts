@@ -82,8 +82,6 @@ export interface ProjectRow {
   level: number;
   /** The project's one track (Tools, Systems, Compute or Hardware). LOADOUT has no tiers: `level` is kept for the copied code and not shown. */
   track?: string | null;
-  /** Research Mode is a modifier (a question, a method, measurements and a write-up). It earns no extra XP. */
-  research_mode?: boolean | null;
   ai_use_categories?: string[];
   ai_estimated_percent?: number | null;
   ai_generated_description?: string | null;

@@ -56,7 +56,6 @@ export default async function ShipPage({ params }: { params: Promise<{ id: strin
         projectTitle={project.title}
         track={project.track}
         capabilityStatement={project.capabilityStatement}
-        researchMode={project.researchMode}
         aiUseCategories={aiUseCategories}
         aiEstimatedPercent={project.aiEstimatedPercent}
         aiGeneratedDescription={project.aiGeneratedDescription}

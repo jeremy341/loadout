@@ -13,7 +13,6 @@ test("reads the four published track descriptions and evidence from Docs tables"
         ["Systems", "Servers, databases and kernels", "Architecture notes and failure handling"],
         ["Compute", "Renderers, solvers and ML pipelines", "Benchmarks with the method"],
         ["Hardware", "Boards, enclosures and firmware", "Design files, bill of materials and photos"],
-        ["Research Mode", "A modifier", "Not a track"],
       ],
     }],
   }});
@@ -22,7 +21,6 @@ test("reads the four published track descriptions and evidence from Docs tables"
 
   expect(Object.keys(tracks)).toEqual([...TRACKS]);
   expect(tracks.hardware.evidence).toContain("Design files");
-  expect(Object.keys(tracks)).not.toContain("research");
 });
 
 test("does not invent evidence when the public track table is missing", async () => {

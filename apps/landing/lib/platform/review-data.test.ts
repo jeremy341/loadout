@@ -79,7 +79,6 @@ describe("toDeskShip: project and Stage 0 fields", () => {
     const ship = toDeskShip(row({
       capabilityStatement: "A small compiler that converts trace data into a compact runtime.",
       openSourceLicense: "MIT",
-      researchMode: true,
       aiUseCategories: ["research-explanation", "code-generation"],
       aiEstimatedPercent: 72,
       aiGeneratedDescription: "Generated the parser tests.",
@@ -90,7 +89,6 @@ describe("toDeskShip: project and Stage 0 fields", () => {
     expect(ship).toMatchObject({
       capabilityStatement: "A small compiler that converts trace data into a compact runtime.",
       openSourceLicense: "MIT",
-      researchMode: true,
       aiUseCategories: ["research-explanation", "code-generation"],
       aiEstimatedPercent: 72,
       aiGeneratedDescription: "Generated the parser tests.",

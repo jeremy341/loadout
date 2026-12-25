@@ -171,7 +171,8 @@ These were recorded in the cleanup brief of 14 December 2026 (internal brief, no
 - **Repeat ships need at least 5 approved hours.** An update to an approved project must add 5 new approved hours. Code: `UPDATE_MIN_MINUTES` (300) in `apps/landing/lib/platform/review-rules.ts`. The first ship has its own rule in the same code.
 - **Hackatime is not live yet, but it is needed.** The participant link stays off until its OAuth contract is confirmed (`HACKATIME_LINK_ENABLED`). The code stays. Account erasure deletes stored Hackatime tokens and, when `HACKATIME_OAUTH_REVOKE_URL` is set, revokes the grant upstream. Do not describe the link as live.
 - **The staff password gate is temporary.** `LOADOUT_PLATFORM_PASSWORD` and the admission flag (`LOADOUT_ADMISSION_REQUIRED`) are stopgaps and will change. Do not describe them as the permanent design.
-- **The research bonus is planned.** It should exist, but research is not folded into the platform yet and no code awards it. Public text says it is planned, with no numbers and no promise of bonus Track XP now.
+- **The research bonus is planned.** Superseded on 25 December 2026: see Research Mode below.
+- **Research Mode is an experimental future idea** (25 December 2026). It is removed from the platform, the reviewer desk, the bot and the public Docs apart from one page that says so. The `researchMode` database column stays, unused, so earlier answers are not lost.
 - **Account erasure waits 14 days.** The default is `ERASURE_DELAY_DAYS` (14) in `apps/landing/lib/platform/privacy.ts`. Production may set `LOADOUT_ERASURE_GRACE_DAYS`. The erasure job completes deletions only when `LOADOUT_ERASURE_JOB_ENABLED` is exactly `1`. Accounting rows (ledger, orders, requisitions and fulfiller rows) are kept, with identifying fields cleared.
 
 ## Owner decisions — recorded 15 December 2026

@@ -13,7 +13,6 @@ export type AiUseCategory = (typeof AI_USE_CATEGORIES)[number];
 export type ProjectRecordInput = Partial<{
   capabilityStatement: string | null;
   openSourceLicense: string | null;
-  researchMode: boolean;
   aiUseCategories: AiUseCategory[];
   aiEstimatedPercent: number | null;
   aiGeneratedDescription: string | null;
@@ -49,12 +48,6 @@ function percent(raw: unknown): { ok: true; value: number | null } | { ok: false
   return { ok: true, value: Number(text) };
 }
 
-function researchMode(raw: unknown): { ok: true; value: boolean } | { ok: false; message: string } {
-  if (raw === true || raw === "on" || raw === "true") return { ok: true, value: true };
-  if (raw === false || raw === null || raw === "" || raw === "false" || raw === undefined) return { ok: true, value: false };
-  return { ok: false, message: "Choose whether this is a Research Mode project." };
-}
-
 type Parsed<T> = { ok: true; value: T } | { ok: false; message: string };
 
 function aiUseCategories(raw: unknown): Parsed<AiUseCategory[]> {
@@ -67,8 +60,6 @@ function aiUseCategories(raw: unknown): Parsed<AiUseCategory[]> {
 type RecordFields = {
   capabilityStatement?: unknown;
   openSourceLicense?: unknown;
-  researchMode?: unknown;
-  researchModePresent?: boolean;
   aiUseCategories?: unknown;
   aiEstimatedPercent?: unknown;
   aiGeneratedDescription?: unknown;
@@ -80,7 +71,6 @@ type FieldRule = { field: keyof ProjectRecordInput; present: (raw: RecordFields)
 const FIELD_RULES: readonly FieldRule[] = [
   { field: "capabilityStatement", present: (raw) => raw.capabilityStatement !== undefined, read: (raw) => optionalText(raw.capabilityStatement, "the Capability Statement", CAPABILITY_STATEMENT_MAX) },
   { field: "openSourceLicense", present: (raw) => raw.openSourceLicense !== undefined, read: (raw) => optionalText(raw.openSourceLicense, "the open-source licence", OPEN_SOURCE_LICENSE_MAX) },
-  { field: "researchMode", present: (raw) => raw.researchModePresent === true, read: (raw) => researchMode(raw.researchMode) },
   { field: "aiUseCategories", present: (raw) => raw.aiUseCategories !== undefined, read: (raw) => aiUseCategories(raw.aiUseCategories) },
   { field: "aiEstimatedPercent", present: (raw) => raw.aiEstimatedPercent !== undefined, read: (raw) => percent(raw.aiEstimatedPercent) },
   { field: "aiGeneratedDescription", present: (raw) => raw.aiGeneratedDescription !== undefined, read: (raw) => optionalText(raw.aiGeneratedDescription, "the AI-generated-work description", AI_DESCRIPTION_MAX) },

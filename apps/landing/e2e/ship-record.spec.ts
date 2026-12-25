@@ -45,7 +45,6 @@ test("project and ship record fields reach the real reviewer Fit Gate without ch
       description: DESCRIPTION,
       capabilityStatement: capability,
       openSourceLicense: "MIT",
-      researchMode: true,
       repoUrl: SOURCE,
       track: "Systems",
     });
@@ -56,7 +55,6 @@ test("project and ship record fields reach the real reviewer Fit Gate without ch
     await expect(checklist.locator('[data-code="capability_statement"]')).toHaveCount(0);
     await expect(checklist.locator('[data-code="ai_limit"]')).toHaveCount(0);
     await expect(page.getByLabel("Capability Statement")).toHaveValue(capability);
-    await expect(page.getByLabel("Research Mode")).toBeChecked();
 
     await page.getByLabel("Capability Statement").fill(shippedCapability);
     await page.getByLabel("Research / explanation").check();
@@ -82,7 +80,6 @@ test("project and ship record fields reach the real reviewer Fit Gate without ch
     const settings = page.getByRole("region", { name: "Project details" });
     await expect(settings.getByLabel("Capability Statement")).toHaveValue(shippedCapability);
     await expect(settings.getByLabel("Open-source licence")).toHaveValue("MIT");
-    await expect(settings.getByLabel("Research Mode")).toBeChecked();
 
     reviewerContext = await browser.newContext({ baseURL: REVIEW_BASE, viewport: { width: 1280, height: 1000 } });
     await actAs(reviewerContext, "reviewer");

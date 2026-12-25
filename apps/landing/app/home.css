@@ -597,16 +597,6 @@ body:has(.home):has(#theme:checked) { background:#DDD3BF }
   .home #shop .card.sm { min-height: 198px; }
 }
 
-/* Research Mode strip: icon | copy | status columns (main: 38px, 1fr, 30ch). */
-.home .strip { display: grid; grid-template-columns: 38px minmax(0, 1fr) minmax(0, 30ch); align-items: center; }
-.home .strip .ic.l { width: 38px; height: 42px; }
-.home .strip > div { min-width: 0; }
-.home .strip .chip { justify-self: end; border: 0; background: none; padding: 0; text-align: right; color: var(--mut); font-size: 12px; letter-spacing: .06em; }
-@media (max-width: 900px) {
-  .home .strip { grid-template-columns: 38px minmax(0, 1fr); align-items: start; }
-  .home .strip .chip { grid-column: 2; justify-self: start; text-align: left; }
-}
-
 /* How it works steps: number | icon | copy columns (main: .flow-node). */
 .home #process .fl > .fn { display: grid; grid-template-columns: 44px 48px minmax(0, 1fr); column-gap: 20px; row-gap: 12px; align-items: start; }
 .home #process .fl > .fn .ct { display: contents; }

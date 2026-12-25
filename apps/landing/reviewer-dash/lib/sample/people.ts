@@ -14,7 +14,7 @@ import type {
 import { AUDITS, PROJECTS, USERS } from "./index";
 import { store } from "./store";
 import type { ReportRow } from "./moderation-data";
-import { listBans, listViolations, moderationForPlayer, reportsAgainstOwner } from "./moderation";
+import { listActiveBans, listViolations, moderationForPlayer, reportsAgainstOwner } from "./moderation";
 import { listLiveAccounts, liveAccount, liveProjectsByOwner } from "./people-live";
 import { loadCountedAudits, loadReal, sampleShipsOn } from "../real";
 import { isReviewVerdict } from "../reviewStats";
@@ -58,7 +58,7 @@ export async function listPlayers(query?: string) {
   const taken = new Set(sample.map((u) => u.id));
   const users = [...sample, ...accounts.filter((u) => !taken.has(u.id))].sort((a, b) => b.created_at.localeCompare(a.created_at));
   // The ban and violation rows come from the database when its tables have rows (see ./moderation); a sample builder matches none of them.
-  const bans = await listBans();
+  const bans = await listActiveBans(users.map((u) => u.id));
   const violations = await listViolations(5000);
   const shipped = accounts.length > 0 ? await liveProjectsByOwner() : new Map();
   return users.map((u) => ({

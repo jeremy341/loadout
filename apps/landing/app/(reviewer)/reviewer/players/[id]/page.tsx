@@ -2,7 +2,8 @@ import { notFound } from "next/navigation";
 import { requirePage } from "@/reviewer-dash/lib/guard";
 import { LOG_LABEL, LOG_TONE } from "@/reviewer-dash/lib/moderationLabels";
 import { banIsActive, getPlayer, listReportsAgainst } from "@/reviewer-dash/lib/db";
-import { creditFor } from "@/lib/platform/review";
+import { creditFor, USD_PER_TEN_ORE } from "@/lib/platform/review";
+import { builderTotals } from "@/lib/platform/builder-totals";
 import { impersonationEnabled } from "@/lib/platform/impersonation";
 import { banLength } from "@/reviewer-dash/lib/sample/moderation-data";
 import { slackHandles } from "@/reviewer-dash/lib/slack";
@@ -72,12 +73,11 @@ export default async function PlayerPage({
   // A move on a sample builder is saved under the staff member's id; show the name.
   const names = await slackHandles([...proposals.map((p) => p.proposed_by), ...actions.map((a) => a.actor)]);
 
-  const approvedHours =
-    Math.round(
-      projects.filter((p) => p.status === "approved").reduce((s, p) => s + (Number(p.approved_hours) || 0), 0) * 10,
-    ) / 10;
-  // Ore comes from approved hours at the one rate in lib/platform/review.ts (10 Ore an hour).
-  const credit = creditFor(approvedHours * 60);
+  // A real builder's figures come from the ledger and per-person credit. A sample builder has neither, so theirs are worked from
+  // the sample projects at the one rate in lib/platform/review.ts.
+  const sampleMinutes = projects.filter((p) => p.status === "approved").reduce((s, p) => s + (Number(p.approved_hours) || 0), 0) * 60;
+  const totals = live ? await builderTotals(user.id) : { ore: creditFor(sampleMinutes).ore, pendingOre: 0, approvedMinutes: sampleMinutes };
+  const approvedHours = Math.round(totals.approvedMinutes / 6) / 10;
 
   return (
     <div className="flex flex-col gap-6 [&>header]:mb-0">
@@ -119,7 +119,12 @@ export default async function PlayerPage({
       <Flash error={error} ok={ok} />
 
       <StatGrid>
-        <Stat label="Ore" value={fmt(credit.ore)} icon="purse-fill" hint={`$${credit.usd.toFixed(2)}`} />
+        <Stat
+          label="Ore"
+          value={fmt(totals.ore)}
+          icon="purse-fill"
+          hint={`$${((totals.ore * USD_PER_TEN_ORE) / 10).toFixed(2)}${totals.pendingOre ? `, ${totals.pendingOre} pending` : ""}`}
+        />
         <Stat label="Approved hours" value={`${fmt(approvedHours)}h`} icon="clock" />
         <Stat label="Projects" value={projects.length} icon="rep" />
         <Stat label="Violations" value={violations.length} icon="important" tone={violations.length > 0 ? "warning" : undefined} />

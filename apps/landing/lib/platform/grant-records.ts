@@ -35,11 +35,10 @@ export function faceValueUsd(name: string): number | null {
 export type GrantScope = "waiting" | "all";
 
 export async function grantRecords(scope: GrantScope): Promise<GrantRecord[]> {
-  const rows = await db().shopOrder.findMany({
-    where: {
-      lines: { some: {}, every: { item: { delivery: "digital" } } },
-      ...(scope === "waiting" ? { status: { in: ["placed", "packed"] } } : {}),
-    },
+  // Waiting orders are read in full, so none is ever left unsent. Only the history is capped, and it keeps the newest.
+  const digital = { lines: { some: {}, every: { item: { delivery: "digital" } } } };
+  const waitingStatuses = ["placed", "packed"];
+  const query = {
     select: {
       id: true,
       number: true,
@@ -52,9 +51,14 @@ export async function grantRecords(scope: GrantScope): Promise<GrantRecord[]> {
       lines: { select: { itemId: true, quantity: true, baseUnitOre: true, item: { select: { name: true, baseOre: true } } } },
       events: { select: { status: true, at: true } },
     },
-    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-    take: GRANT_ROWS_MAX,
-  });
+  } as const;
+  const [waiting, history] = await Promise.all([
+    db().shopOrder.findMany({ ...query, where: { ...digital, status: { in: waitingStatuses } } }),
+    scope === "all"
+      ? db().shopOrder.findMany({ ...query, where: { ...digital, status: { notIn: waitingStatuses } }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: GRANT_ROWS_MAX })
+      : [],
+  ]);
+  const rows = [...waiting, ...history].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id));
   const senderIds = [...new Set(rows.flatMap((row) => (row.shippedById ? [row.shippedById] : [])))];
   const senders = new Map(
     (senderIds.length ? await db().person.findMany({ where: { id: { in: senderIds } }, select: { id: true, displayName: true } }) : []).map((person) => [person.id, person.displayName]),

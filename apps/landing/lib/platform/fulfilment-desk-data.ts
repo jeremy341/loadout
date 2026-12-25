@@ -339,28 +339,35 @@ export async function rosterRows(): Promise<RosterRow[]> {
   const grants = await db().roleGrant.findMany({ where: { role: "fulfiller", person: { bannedAt: null } }, select: { personId: true, person: PERSON } });
   const ids = grants.map((grant) => grant.personId);
   if (ids.length === 0) return [];
-  const [fulfillers, open, shipped, lastClaim, lastShip] = await Promise.all([
+  const [fulfillers, open, shipped, lastClaim, lastShip, customOpen, customShipped, lastCustom] = await Promise.all([
     db().fulfiller.findMany({ where: { personId: { in: ids } }, select: { personId: true, alertsOn: true } }),
     db().fulfillmentCommitment.groupBy({ by: ["fulfillerId"], where: { fulfillerId: { in: ids }, doneAt: null }, _count: { _all: true } }),
     db().shopOrder.groupBy({ by: ["shippedById"], where: { shippedById: { in: ids } }, _count: { _all: true } }),
     db().fulfillmentCommitment.groupBy({ by: ["fulfillerId"], where: { fulfillerId: { in: ids } }, _max: { committedAt: true } }),
     db().orderStatusEvent.groupBy({ by: ["actorId"], where: { actorId: { in: ids }, status: { in: ["packed", "shipped"] } }, _max: { at: true } }),
+    // Custom Orders, counted as the fulfiller's own page lists them (fulfiller-profile.ts). A claim writes only an audit row.
+    db().customOrder.groupBy({ by: ["claimedById"], where: { claimedById: { in: ids }, shippedAt: null, status: "accepted" }, _count: { _all: true } }),
+    db().customOrder.groupBy({ by: ["claimedById"], where: { claimedById: { in: ids }, shippedAt: { not: null } }, _count: { _all: true } }),
+    db().auditEvent.groupBy({ by: ["actorId"], where: { actorId: { in: ids }, action: { in: ["custom-order.claimed", "custom-order.ordered", "custom-order.shipped"] } }, _max: { createdAt: true } }),
   ]);
   const alerts = new Map(fulfillers.map((row) => [row.personId, row.alertsOn]));
   const openBy = new Map(open.map((row) => [row.fulfillerId, row._count._all]));
   const shippedBy = new Map(shipped.map((row) => [row.shippedById ?? "", row._count._all]));
   const claimAt = new Map(lastClaim.map((row) => [row.fulfillerId, row._max.committedAt]));
   const shipAt = new Map(lastShip.map((row) => [row.actorId ?? "", row._max.at]));
+  const customOpenBy = new Map(customOpen.map((row) => [row.claimedById ?? "", row._count._all]));
+  const customShippedBy = new Map(customShipped.map((row) => [row.claimedById ?? "", row._count._all]));
+  const customAt = new Map(lastCustom.map((row) => [row.actorId, row._max.createdAt]));
   return grants
     .map(({ personId, person }) => {
-      const times = [claimAt.get(personId), shipAt.get(personId)].filter((value): value is Date => value instanceof Date);
+      const times = [claimAt.get(personId), shipAt.get(personId), customAt.get(personId)].filter((value): value is Date => value instanceof Date);
       return {
         personId,
         name: person.displayName,
         handle: person.handle,
         slackId: person.slackId,
-        inQueue: openBy.get(personId) ?? 0,
-        shipped: shippedBy.get(personId) ?? 0,
+        inQueue: (openBy.get(personId) ?? 0) + (customOpenBy.get(personId) ?? 0),
+        shipped: (shippedBy.get(personId) ?? 0) + (customShippedBy.get(personId) ?? 0),
         lastActive: times.length ? new Date(Math.max(...times.map((time) => time.getTime()))) : null,
         alertsOn: alerts.get(personId) ?? false,
       };

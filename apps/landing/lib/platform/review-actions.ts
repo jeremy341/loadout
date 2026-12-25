@@ -267,6 +267,7 @@ async function activeClaimCount(reviewerId: string, now: Date, excludeShipId: st
     where: {
       id: { not: excludeShipId },
       claimedBy: reviewerId,
+      claimedAt: { gt: new Date(now.getTime() - CLAIM_MAX_MINUTES * 60_000) },
       OR: [{ claimHeartbeatAt: { gte: cutoff } }, { claimHeartbeatAt: null, claimedAt: { gte: cutoff } }],
     },
   });
@@ -298,7 +299,7 @@ export async function claimShip(_prev: FormState, formData: FormData): Promise<F
         where: {
           id: ship.id, status: ship.status, heldAt: null, ...LIVE_PROJECT,
           assignedTo: ship.assignedTo, reshippedAt: ship.reshippedAt,
-          OR: [{ claimedBy: null }, { claimedBy: actor.id }, { claimedAt: null }, { claimHeartbeatAt: { lt: cutoff } }, { claimHeartbeatAt: null, claimedAt: { lt: cutoff } }],
+          OR: [{ claimedBy: null }, { claimedBy: actor.id }, { claimedAt: null }, { claimedAt: { lte: new Date(now.getTime() - CLAIM_MAX_MINUTES * 60_000) } }, { claimHeartbeatAt: { lt: cutoff } }, { claimHeartbeatAt: null, claimedAt: { lt: cutoff } }],
         },
         data: { claimedBy: actor.id, claimedAt: now, claimHeartbeatAt: now },
       });

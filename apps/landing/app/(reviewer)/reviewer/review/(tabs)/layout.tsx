@@ -5,6 +5,7 @@ import { countPendingByKind, countPendingReviews, countSecondPassProjects, listP
 import { ReviewTabs } from "@/reviewer-dash/app/_components/ReviewTabs";
 import DataScopeNote from "@/reviewer-dash/app/_ui/DataScopeNote";
 import { PageHeader } from "@/reviewer-dash/app/_ui/ui";
+import { RememberQueue } from "../QueueMemory";
 
 export const dynamic = "force-dynamic";
 
@@ -62,6 +63,9 @@ export default async function ReviewLayout({ children }: { children: React.React
   return (
     <div>
       <PageHeader title="Review" dataNote={false} />
+      <Suspense fallback={null}>
+        <RememberQueue />
+      </Suspense>
       <Suspense fallback={<ReviewTabs {...tabProps} />}>
         <ReviewTabsWithCounts {...tabProps} access={access} wants={wants} />
       </Suspense>

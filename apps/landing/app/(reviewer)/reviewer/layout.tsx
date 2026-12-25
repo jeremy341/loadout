@@ -112,7 +112,7 @@ export default async function ReviewerLayout({ children }: { children: React.Rea
               </span>
               {/* The page note and this control explain the reviewer sample-preview boundary. */}
               {reviewerSamplesOn() && <SampleDataInfo />}
-              <ThemeToggle />
+              <ThemeToggle key={settings.theme} settings={settings} />
               <Link href="/settings" className="hc-btn hc-btn-ghost hc-btn-sm hc-btn-icon" title="Settings" aria-label="Settings">
                 <Icon glyph="settings" size={20} />
               </Link>

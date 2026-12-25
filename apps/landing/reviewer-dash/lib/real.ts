@@ -14,6 +14,7 @@
 //
 // Sample ships are shown outside production, or when LOADOUT_REVIEWER_SAMPLES=1 explicitly opts them into production.
 
+import { CLAIM_MAX_MINUTES } from "@/lib/platform/review-rules";
 import { cache } from "react";
 import { isRealReviewId, REAL_REVIEW_ID_BASE, reviewerSamplesOn } from "./reviewerSamples";
 import { assignmentView, listAuditProjects, listDeskPeople, listDeskShips, listShipAudits, type DeskShip, type ShipAudit } from "@/lib/platform/review-data";
@@ -88,6 +89,8 @@ export function projectRow(
   const proposedBan = second && !!ship.proposedBanBy;
   const status = reviewStatusOf(ship.status);
   const claimTouch = ship.facts.claimHeartbeatAt ?? ship.facts.claimedAt;
+  // Past its hard limit a claim holds nothing, however fresh its last heartbeat (review-rules.ts claimState).
+  const claimant = ship.facts.claimedAt && Date.now() - ship.facts.claimedAt.getTime() >= CLAIM_MAX_MINUTES * 60_000 ? null : ship.facts.claimedBy;
   const view = assignmentView(ship, new Date());
   const reshipped = ship.reshippedAt ?? ship.submittedAt;
   return {
@@ -153,7 +156,7 @@ export function projectRow(
     ban_by: "",
     // Not carried in the desk rows: the ship page reads the link on its own (app/_components/JournalShareLink.tsx).
     journal_share_token: null,
-    reviewing_by: ship.facts.claimedBy ? handleOf(ship.facts.claimedBy) : "",
+    reviewing_by: claimant ? handleOf(claimant) : "",
     reviewing_at: iso(claimTouch),
     first_pass_by: labelFor(proposedBan ? ship.proposedBanBy : ship.firstPassBy),
     first_pass_at: iso(ship.firstPassAt),

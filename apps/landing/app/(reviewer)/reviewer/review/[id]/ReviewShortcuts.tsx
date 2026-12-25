@@ -116,6 +116,8 @@ export function ReviewShortcuts() {
 
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing) return;
+      // Nothing behind an open dialog hears a key. A dialog the verdict form opened itself still takes the verdict chords.
+      if (document.querySelector("dialog[open]") && !document.activeElement?.closest("[data-review-form]")) return;
       if (handleVerdictChord(e)) return;
       if (!singleKeysEnabled(e)) return;
 

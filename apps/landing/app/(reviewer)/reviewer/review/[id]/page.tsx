@@ -26,7 +26,7 @@ import { fetchBomRows } from "@/reviewer-dash/lib/bom";
 import { fetchHackatimeReportsForProject, fetchLapsesForProject, type HackatimeContributor } from "@/reviewer-dash/lib/hackatime";
 import { yswsShipsForReview } from "@/reviewer-dash/lib/ysws";
 import { renderMarkdown } from "@/reviewer-dash/lib/markdown";
-import { computeClaimedHours, hoursAndMinutes, realShipClaim, round1 } from "@/reviewer-dash/lib/hours";
+import { computeClaimedHours, hoursAndMinutes, realShipClaim, round1, timeSplit } from "@/reviewer-dash/lib/hours";
 import { isAllowedImageSrc, isSafeUrl } from "@/reviewer-dash/lib/safeUrl";
 import { githubRepoOwnerProfile } from "@/reviewer-dash/lib/githubRepoOwner";
 import { ErasureCallout } from "@/reviewer-dash/app/_components/ErasureNotice";
@@ -152,10 +152,10 @@ function NoteCallout({
   );
 }
 
-// The two sources of logged hours, told apart by pattern as well as colour: Hackatime is solid, journals are stripes on the sunken track.
+// The two parts of logged time, told apart by pattern as well as colour: tracked time is solid, journals are stripes on the sunken track.
 // The legend swatches below use the same fills, and each row also names its source and its hours.
-const HOURS_FILL: Record<"hackatime" | "journals", CSSProperties> = {
-  hackatime: { background: "var(--chart-1)" },
+const HOURS_FILL: Record<"tracked" | "journals", CSSProperties> = {
+  tracked: { background: "var(--chart-1)" },
   journals: { background: "repeating-linear-gradient(135deg, var(--chart-2) 0 2px, transparent 2px 5px)", boxShadow: "inset 0 0 0 1px var(--chart-2)" },
 };
 
@@ -310,7 +310,6 @@ export default async function ReviewDetail({
   const rawJournalHours = sumHours(journals, false);
   const hasHackatimeData = hackatimeReports.some((person) => person.report.totalSeconds !== null);
   const hackatimeTotalSeconds = hackatimeReports.reduce((sum, person) => sum + (person.report.totalSeconds ?? 0), 0);
-  const hackatimeHours = hasHackatimeData ? round1(hackatimeTotalSeconds / 3600) : null;
   const ownerSeconds = hackatimeByUser.get(p.user_id)?.totalSeconds;
   const ownerHackatimeHours = ownerSeconds == null ? null : round1(ownerSeconds / 3600);
   // Evidence hours are display-only; claimed hours and verdict defaults keep their existing inputs.
@@ -324,7 +323,12 @@ export default async function ReviewDetail({
   // What the screen calls "logged" is what the builder logged, before any cut. What is credited stays `hours`.
   const exactSum = (rows: typeof journals) => rows.reduce((s, j) => s + (Number(j.hours) || 0), 0);
   const loggedHours = computeClaimedHours({ hackatimeSeconds: p.hackatime_seconds, kind: p.kind, ownerUserId: p.user_id, journals, raw: true, exact: true });
-  const htPct = hackatimeHours !== null && loggedHours > 0 ? Math.min(100, Math.round((hackatimeHours / loggedHours) * 100)) : 0;
+  const split = timeSplit({
+    loggedHours,
+    journalHours: exactSum(journals),
+    hardware: p.kind === "hardware",
+    hackatimeHours: hasHackatimeData ? hackatimeTotalSeconds / 3600 : null,
+  });
   const payoutHours = hours;
   const ownerJournalHoursOnly = sumHours(ownerJournals, true);
 
@@ -610,14 +614,35 @@ export default async function ReviewDetail({
     />
   );
 
+  // While the verdict form is open the first pass is folded to one line, so the form starts high enough for its verdict buttons to be
+  // in view. A proposed ban or change request stays named on that line.
+  const firstPassCredited = p.first_pass_hours != null ? Number(p.first_pass_hours) : null;
+  const firstPassCutHours = firstPassCredited === null ? 0 : Math.max(0, Math.round((loggedHours - firstPassCredited) * 60) / 60);
+  const firstPassProposal = p.first_pass_verdict === "banned" ? "ban" : p.first_pass_verdict === "needs_changes" ? "changes" : null;
+  const firstPassBlock =
+    firstPassCard && canReview && !claimedByOther ? (
+      <div className="rv-first-pass">
+        <Details
+          summary={
+            <span className="min-w-0 break-words">
+              <strong>First pass:</strong>{" "}
+              {firstPassProposal ? <span className="hc-problem">{firstPassProposal} proposed by </span> : "passed by "}
+              {staffName(p.first_pass_by, "a reviewer")}
+              {firstPassCredited !== null && ` · ${hoursAndMinutes(firstPassCredited)} of ${hoursAndMinutes(loggedHours)}`}
+              {firstPassCutHours > 0 && ` · cut ${hoursAndMinutes(firstPassCutHours)}`}
+            </span>
+          }
+        >
+          {firstPassCard}
+        </Details>
+      </div>
+    ) : (
+      firstPassCard
+    );
+
   const reviewTab = (
     <div className="flex flex-col gap-4 pt-4">
-      {unscored && (
-        <Callout tone="warning" icon="important">
-          <strong>No fraud score was run on this ship.</strong> Telescreen did not check it, so your review is the only fraud check.
-        </Callout>
-      )}
-      {firstPassCard}
+      {firstPassBlock}
       {canReview ? (
         <>
           <Card>
@@ -715,7 +740,9 @@ export default async function ReviewDetail({
   // The journal share link, for owners and final reviewers only, on a real ship that is not banned (the public page refuses one).
   const share = isReal && !p.banned_at && (access.isOwner || access.canSecondPass) ? await shareState(p.id) : null;
   const canShare = share !== null && (share.token !== null || (access.isOwner && share.canCreate));
-  const noActions = !showHold && !canSkipFraud && !canSendBack && !unshipNote && firstPassPay === null && !canExtend && !canReview && !canShare;
+  // The ban button is in the verdict form, which someone previewing another reviewer's ship does not get.
+  const banOnReviewTab = canReview && canBan && !claimedByOther;
+  const noActions = !showHold && !canSkipFraud && !canSendBack && !unshipNote && firstPassPay === null && !canExtend && !banOnReviewTab && !canShare;
   const actionsTab = (
     <div className="flex flex-col gap-4 pt-4">
       {showHold && (
@@ -851,7 +878,7 @@ export default async function ReviewDetail({
         </Details>
       )}
 
-      {canReview && canBan && (
+      {banOnReviewTab && (
         <p className="hc-caption text-sm">
           To ban or propose a ban, use the ban button beside the verdicts on the Review tab. There is one way to do it, so the reason
           and the note go in one place.
@@ -869,33 +896,48 @@ export default async function ReviewDetail({
           <span className="hc-stat-value">{hoursAndMinutes(loggedHours)}</span> <Muted className="text-sm">logged</Muted>
         </p>
         <div className="flex h-2 gap-0.5 rounded-full bg-[var(--sunken)] shadow-[inset_0_0_0_1px_var(--border)]">
-          {htPct > 0 && (
-            <div
-              className="h-full rounded-full"
-              style={{ width: `${htPct}%`, ...HOURS_FILL.hackatime }}
-              title={hackatimeHours === null ? "" : `Hackatime: ${hoursAndMinutes(hackatimeHours)}`}
-            />
-          )}
-          {htPct < 100 && loggedHours > 0 && (
-            <div
-              className="h-full rounded-full"
-              style={{ width: `${100 - htPct}%`, ...HOURS_FILL.journals }}
-              title={`Journals: ${hoursAndMinutes(exactSum(journals))}`}
-            />
-          )}
+          {split.counted
+            .filter((row) => row.hours > 0)
+            .map((row) => (
+              <div
+                key={row.key}
+                className="h-full basis-0 rounded-full"
+                style={{ flexGrow: row.hours, ...HOURS_FILL[row.key] }}
+                title={`${row.label}: ${hoursAndMinutes(row.hours)}`}
+              />
+            ))}
         </div>
         <div className="mt-4 flex flex-col gap-2 text-sm">
-          <a href="#hackatime" className="hc-link flex items-center gap-2" title="See Hackatime evidence">
-            <span className="inline-block size-2.5 shrink-0 rounded-[3px]" style={HOURS_FILL.hackatime} aria-hidden="true" />
-            Hackatime
-            <span className="ml-auto">{hackatimeHours === null ? "No Hackatime data" : <span className="hc-mono">{hoursAndMinutes(hackatimeHours)}</span>}</span>
-          </a>
-          <div className="flex items-center gap-2">
-            <span className="inline-block size-2.5 shrink-0 rounded-[3px]" style={HOURS_FILL.journals} aria-hidden="true" />
-            Journals
-            <span className="hc-mono ml-auto">{hoursAndMinutes(exactSum(journals))}</span>
-          </div>
+          {split.counted.map((row) => {
+            const content = (
+              <>
+                <span className="inline-block size-2.5 shrink-0 rounded-[3px]" style={HOURS_FILL[row.key]} aria-hidden="true" />
+                {row.label}
+                <span className="hc-mono ml-auto">{hoursAndMinutes(row.hours)}</span>
+              </>
+            );
+            return row.label === "Hackatime" ? (
+              <a key={row.key} href="#hackatime" className="hc-link flex items-center gap-2" title="See Hackatime evidence">
+                {content}
+              </a>
+            ) : (
+              <div key={row.key} className="flex items-center gap-2">
+                {content}
+              </div>
+            );
+          })}
         </div>
+        {split.evidence && (
+          <div className="mt-3 border-t border-[var(--border)] pt-3 text-sm">
+            <a href="#hackatime" className="hc-link flex items-center gap-2" title="See Hackatime evidence">
+              Hackatime evidence
+              <span className="ml-auto">
+                {split.evidence.hours === null ? "No Hackatime data" : <span className="hc-mono">{hoursAndMinutes(split.evidence.hours)}</span>}
+              </span>
+            </a>
+            <p className="hc-caption mt-1 text-xs">Shown for checking. Not added to logged time.</p>
+          </div>
+        )}
       </Card>
 
       <Card>

@@ -583,9 +583,7 @@ export default async function ReviewDetail({
           </form>
         </div>
       </div>
-      <p className="hc-caption mt-2 text-xs">
-        A standout project. The mark is cosmetic: it never changes the Ore or Track XP credited.
-      </p>
+      <p className="hc-caption mt-2 text-xs">A cosmetic mark that never changes Ore or Track XP.</p>
     </Card>
   );
 
@@ -728,10 +726,7 @@ export default async function ReviewDetail({
           <form action={holdReview} className="flex flex-col gap-3">
             <input type="hidden" name="projectId" value={p.id} />
             <input type="hidden" name="returnTo" value={returnTo} />
-            <p className="hc-caption text-sm">
-              Blocks any verdict on this project until you or an admin releases it, e.g. mid-investigation. It stays
-              visible in the queue.
-            </p>
+            <p className="hc-caption text-sm">Blocks any verdict until released; the ship stays in the queue.</p>
             <Textarea aria-label="Why hold this" name="reason" required rows={2} placeholder="Why hold this (internal, not shown to the builder)..." />
             <ActionButton
               variant="outline"
@@ -749,10 +744,7 @@ export default async function ReviewDetail({
         <Details summary="Move to Spot check without a fraud score">
           <form action={moveToSpotCheck} className="flex flex-col gap-3">
             <input type="hidden" name="projectId" value={p.id} />
-            <p className="hc-caption text-sm">
-              For a ship the fraud service will not score. It skips that check, and your reason is kept in the ship&apos;s notes for
-              the final reviewer. The Ore stays pending.
-            </p>
+            <p className="hc-caption text-sm">Skips the fraud score, and the Ore stays pending.</p>
             <Textarea aria-label="Why skip the fraud score" name="reason" required rows={2} placeholder="Why move this on without a score (internal)..." />
             <ActionButton variant="cream" pendingLabel="Moving..." confirm="Move this ship to Spot check without a fraud score?">
               Move to Spot check
@@ -765,10 +757,7 @@ export default async function ReviewDetail({
         <Details summary="Send back to first pass">
           <form action={sendBackToFirstPass} className="flex flex-col gap-3">
             <input type="hidden" name="projectId" value={p.id} />
-            <p className="hc-caption text-sm">
-              Not confident enough to confirm or overturn the first pass yourself? Send it back to the first-pass queue
-              for a fresh look instead. This gives no verdict, and the Ore the first pass left pending is released.
-            </p>
+            <p className="hc-caption text-sm">Gives no verdict and releases the Ore the first pass left pending.</p>
             {isReal && p.first_pass_by && (
               <label className="hc-check">
                 <input type="checkbox" name="voidPayout" />
@@ -793,11 +782,6 @@ export default async function ReviewDetail({
         <Details summary="Unship to draft">
           <form action={unshipProject} className="flex flex-col gap-3">
             <input type="hidden" name="projectId" value={p.id} />
-            <p className="hc-caption text-sm">
-              Takes this out of the queue and hands it back to the builder as an editable draft. They fix it and
-              reship, and review starts from scratch: the first-pass verdict (including a ban proposal), notes and
-              spot check checklist are all cleared. {isReal ? "The builder and their teammates are told, and they see your reason." : "Sample ship: no message is sent."}
-            </p>
             <Callout tone="warning" icon="important">
               {unshipNote}
             </Callout>
@@ -823,10 +807,7 @@ export default async function ReviewDetail({
         <Details summary="Remove first-pass pay">
           <form action={removeReviewerPay} className="flex flex-col gap-3">
             <input type="hidden" name="projectId" value={p.id} />
-            <p className="hc-caption text-sm">
-              For a first pass that shouldn&apos;t be paid. Removes the pending {firstPassPay} Ore of reviewer pay. The ship stays
-              where it is, and no Ore balance changes.
-            </p>
+            <p className="hc-caption text-sm">Removes the pending {firstPassPay} Ore of reviewer pay; the ship stays where it is.</p>
             <Textarea aria-label="Why remove this pay" name="reason" required rows={2} placeholder="Why remove this pay (kept in the audit log)..." />
             <ActionButton variant="outline" pendingLabel="Removing..." confirm="Remove the first-pass reviewer's pay for this ship?">
               Remove first-pass pay
@@ -842,8 +823,7 @@ export default async function ReviewDetail({
           <form action={extendDeadline} className="flex flex-col gap-3">
             <input type="hidden" name="projectId" value={p.id} />
             <p className="hc-caption text-sm">
-              Lets the builder ship this project for 24 more hours from now, whatever the deadline says. The builder and their
-              teammates are told.
+              Gives 24 more hours from now to ship, and tells the builder and teammates.
               {deskShip?.deadlineExtendedUntil && deskShip.deadlineExtendedUntil.getTime() > Date.now()
                 ? ` Already extended until ${utcLabel(deskShip.deadlineExtendedUntil)}.`
                 : ""}
@@ -858,8 +838,7 @@ export default async function ReviewDetail({
 
       {banOnReviewTab && (
         <p className="hc-caption text-sm">
-          To ban or propose a ban, use the ban button beside the verdicts on the Review tab. There is one way to do it, so the reason
-          and the note go in one place.
+          To ban or propose a ban, use the ban button on the Review tab.
         </p>
       )}
       {noActions && <p className="hc-caption text-sm">No actions are open to you on this ship.</p>}

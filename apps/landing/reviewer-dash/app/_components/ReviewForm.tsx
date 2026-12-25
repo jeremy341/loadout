@@ -24,15 +24,13 @@ import { announceVerdict } from "@/reviewer-dash/app/_ui/VerdictNotice";
 import {
   CHANGE_REASONS,
   CHANGE_REASON_LABELS,
-  ORE_PER_HOUR,
   QUALITY_DIMENSIONS,
   TRACK_XP_PER_HOUR,
-  USD_PER_TEN_ORE,
   creditFor,
   type ChangeReason,
 } from "@/lib/platform/review";
 import { TECHNICAL_FEATURES_MIN } from "@/reviewer-dash/lib/auditNote";
-import { ActionButton, Badge, Button, ButtonLink, Callout, Checkbox, Details, Field, buttonClass, formatDateTime, Input, NativeSelect, Textarea } from "@/reviewer-dash/app/_ui/ui";
+import { ActionButton, Button, ButtonLink, Callout, Checkbox, Details, Field, buttonClass, formatDateTime, Input, NativeSelect, Textarea } from "@/reviewer-dash/app/_ui/ui";
 import { ANSWER_MAX, FIELD_PREFIX, type ReviewField } from "@/lib/platform/review-fields";
 import { TextareaExpand } from "@/reviewer-dash/app/_ui/TextareaExpand";
 import { ReviewVerdictBar, UNDO_SECONDS } from "./ReviewVerdictBar";
@@ -118,79 +116,38 @@ function fillBlanksFromServer(draft: Draft, server: Draft | null | undefined): v
 
 type Verdict = { verdict: string; value: (name: string) => string; checked: (name: string) => boolean };
 
-/** The first field the verdict still needs, going down the form as it is laid out, or null when nothing is missing. */
-export function firstMissingField({
-  verdict,
-  value,
-  checked,
-  needsDeflationReason,
-  ageFlag,
-  reviewFields,
-}: Verdict & { needsDeflationReason: boolean; ageFlag: boolean; reviewFields: ReviewField[] }): { name: string; message: string } | null {
+type Missing = { name: string; message: string };
+type Needs = Verdict & { needsDeflationReason: boolean; ageFlag: boolean; reviewFields: ReviewField[] };
+
+/** Every field the verdict still needs, going down the form as it is laid out. */
+export function missingFields({ verdict, value, checked, needsDeflationReason, ageFlag, reviewFields }: Needs): Missing[] {
   const empty = (name: string) => !value(name).trim();
+  const missing: Missing[] = [];
+  const need = (name: string, message: string) => missing.push({ name, message });
   // Every verdict needs the note. The rest only matters to an approval: hours are only credited then.
-  if (empty("note")) return { name: "note", message: "Write a note to the builder before deciding." };
-  if (verdict !== "approved") return null;
+  if (empty("note")) need("note", "Write a note to the builder before deciding.");
+  if (verdict !== "approved") return missing;
   for (const field of reviewFields.filter((f) => f.required)) {
     const name = `${FIELD_PREFIX}${field.id}`;
     if (field.kind === "checkbox" ? !checked(name) : empty(name))
-      return { name, message: field.kind === "checkbox" ? `Tick "${field.label}" to approve.` : `Answer "${field.label}" to approve.` };
+      need(name, field.kind === "checkbox" ? `Tick "${field.label}" to approve.` : `Answer "${field.label}" to approve.`);
   }
   if (value("technicalFeatures").trim().length < TECHNICAL_FEATURES_MIN)
-    return { name: "technicalFeatures", message: `Technical features needs at least ${TECHNICAL_FEATURES_MIN} characters.` };
-  if (needsDeflationReason && empty("deflationReason")) return { name: "deflationReason", message: "Say why you're lowering the hours before deciding." };
-  if (ageFlag && empty("ageJustification")) return { name: "ageJustification", message: "Age justification is required before deciding." };
-  if (empty("notes")) return { name: "notes", message: "Additional notes is required before approving." };
-  return null;
+    need("technicalFeatures", `Technical features needs at least ${TECHNICAL_FEATURES_MIN} characters.`);
+  if (needsDeflationReason && empty("deflationReason")) need("deflationReason", "Say why you're lowering the hours before deciding.");
+  if (ageFlag && empty("ageJustification")) need("ageJustification", "Age justification is required before deciding.");
+  if (empty("notes")) need("notes", "Additional notes is required before approving.");
+  return missing;
 }
 
-function PayoutRow({ label, value, strong = false }: { label: ReactNode; value: ReactNode; strong?: boolean }) {
-  return (
-    <div className="flex justify-between gap-3">
-      <span className={strong ? "font-bold" : "hc-muted"}>{label}</span>
-      <span className={strong ? "font-bold" : ""}>{value}</span>
-    </div>
-  );
+/** The first of those, or null when nothing is missing. */
+export function firstMissingField(needs: Needs): Missing | null {
+  return missingFields(needs)[0] ?? null;
 }
 
-/**
- * The ship's one track plus what the credited hours become, worked out live so a reviewer never has to do the arithmetic. A
- * project has exactly one track (picked by the builder, locked on submit): all Track XP goes to it, so there is nothing to
- * set here. The rates come from lib/platform/review.ts (ORE_PER_HOUR, USD_PER_TEN_ORE, TRACK_XP_PER_HOUR).
- */
-function TrackAndCredit({ hours, track }: { hours: number; track: string }) {
-  const credit = creditFor(hours * 60);
-  return (
-    <div className="hc-panel flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="hc-label">Track</span>
-        <Badge tone="info">{track}</Badge>
-      </div>
-      <p className="hc-caption text-xs">
-        Track: {track}. All Track XP from this ship goes to this track. If the work does not fit it, request changes with the
-        reason Does not fit the track.
-      </p>
-      <Details
-        summary={
-          <span className="tabular-nums">
-            Credit: {credit.ore.toLocaleString()} Ore · ${credit.usd.toFixed(2)} · {round1(hours * TRACK_XP_PER_HOUR).toLocaleString()} Track XP
-          </span>
-        }
-      >
-        <div className="flex flex-col gap-1 text-sm tabular-nums">
-          <PayoutRow label={`This ship · ${hours}h × ${ORE_PER_HOUR} Ore/h`} value={`${credit.ore.toLocaleString()} Ore`} />
-          <PayoutRow label={`Worth (ten Ore = $${USD_PER_TEN_ORE.toFixed(2)})`} value={`$${credit.usd.toFixed(2)}`} />
-          <PayoutRow
-            label={`Track XP · ${hours}h × ${TRACK_XP_PER_HOUR} per hour`}
-            value={`${round1(hours * TRACK_XP_PER_HOUR).toLocaleString()} to ${track}`}
-          />
-        </div>
-        <p className="hc-caption text-xs">
-          Credit is for approved hours only. Pending hours are not counted, and nothing here is credited until a final verdict.
-        </p>
-      </Details>
-    </div>
-  );
+/** A field inside a folded block cannot take focus: open the blocks around it. */
+function unfold(field: HTMLElement) {
+  for (let block = field.closest("details"); block; block = block.parentElement?.closest("details") ?? null) block.open = true;
 }
 
 function InlineNumber({
@@ -213,8 +170,6 @@ function InlineNumber({
   );
 }
 
-// Per-person deflation on a team ship (lib/platform/review-actions.ts personCaps): lowering one person's hours cuts their journal
-// entries only, so their teammates keep what they earned.
 // One of the owners' review questions. Required ones are checked before an approve only, so no input is marked required here:
 // sending a ship back never needs them.
 function ReviewFieldInput({ field, onChange }: { field: ReviewField; onChange: () => void }) {
@@ -245,7 +200,10 @@ function ReviewFieldInput({ field, onChange }: { field: ReviewField; onChange: (
 }
 
 const NOTE_HINT_ID = "review-note-hint";
+const REASON_HELP_ID = "review-reason-help";
 
+// Per-person deflation on a team ship (lib/platform/review-actions.ts personCaps): lowering one person's hours cuts their journal
+// entries only, so their teammates keep what they earned.
 function PersonHoursInput({ person, onCut }: { person: PersonHours; onCut: (cutHours: number) => void }) {
   const [value, setValue] = useState(String(person.hours));
   return (
@@ -698,6 +656,7 @@ export function ReviewForm({
   // Submission, audit notes and verdict all sit on one scrolling form, so
   // nothing has to be opened or clicked through before judging.
   const [stepError, setStepError] = useState("");
+  const [asking, setAsking] = useState(false);
   // Focus target for errors that are not about one field (a failed or bounced submit).
   const errorRef = useRef<HTMLDivElement>(null);
   const verdictRowRef = useRef<HTMLDivElement>(null);
@@ -797,6 +756,34 @@ export function ReviewForm({
     };
   }, []);
 
+  const control = (name: string) => formRef.current?.querySelector<HTMLInputElement>(`[name="${name}"]`);
+  const needsFor = (verdict: string): Needs => ({
+    verdict,
+    value: (name) => control(name)?.value ?? "",
+    checked: (name) => control(name)?.checked ?? false,
+    needsDeflationReason,
+    ageFlag,
+    reviewFields,
+  });
+
+  // What Approve still needs, listed above the buttons. The fields are uncontrolled, so this reads them after each render (a
+  // restored draft, lowered hours) and on each keystroke. Before the first read it is the list for an empty form.
+  const [needed, setNeeded] = useState(() =>
+    missingFields({ verdict: "approved", value: () => "", checked: () => false, needsDeflationReason, ageFlag, reviewFields }).map((m) => m.name),
+  );
+  const refreshNeeded = () => {
+    const next = missingFields(needsFor("approved")).map((m) => m.name);
+    setNeeded((now) => (now.join() === next.join() ? now : next));
+  };
+  useEffect(refreshNeeded);
+  const needs = needed.map((name) => ({ name, label: FIELD_LABEL[name] ?? reviewFields.find((f) => `${FIELD_PREFIX}${f.id}` === name)?.label ?? name }));
+  const goToField = (name: string) => {
+    const field = control(name);
+    if (!field) return;
+    unfold(field);
+    field.focus();
+  };
+
   // Technical features / additional notes are only required for approve
   // (reviewProject relaxes them for needs_changes and ban too). The verdict bar is
   // pinned, so the fields can be far above it when it is clicked: this checks
@@ -817,6 +804,7 @@ export function ReviewForm({
     const fail = (field: HTMLElement | null | undefined, message: string) => {
       setStepError(message);
       if (field) {
+        unfold(field);
         field.setAttribute("aria-invalid", "true");
         field.setAttribute("aria-describedby", STEP_ERROR_ID);
         field.focus();
@@ -835,19 +823,12 @@ export function ReviewForm({
       el?.removeAttribute("aria-invalid");
       el?.removeAttribute("aria-describedby");
     }
+    if (verdict !== "needs_changes") setAsking(false);
     if (claim.state === "refused") return fail(null, claim.message);
     if (verdict === "needs_changes" && hasUnfilledMacroPlaceholder(noteRef.current?.value ?? "")) {
       return fail(noteRef.current, "Specify what's missing from the README before requesting changes.");
     }
-    const control = (name: string) => formRef.current?.querySelector<HTMLInputElement>(`[name="${name}"]`);
-    const missing = firstMissingField({
-      verdict,
-      value: (name) => control(name)?.value ?? "",
-      checked: (name) => control(name)?.checked ?? false,
-      needsDeflationReason,
-      ageFlag,
-      reviewFields,
-    });
+    const missing = firstMissingField(needsFor(verdict));
     if (missing) return fail(control(missing.name), missing.message);
     // Anything else the browser would reject (an hours value off the 0.1 step,
     // above the cap, ...): named here, since its own bubble can be scrolled
@@ -857,6 +838,13 @@ export function ReviewForm({
     );
     if (invalid) return fail(invalid, `${fieldLabel(invalid.name)}: ${invalid.validationMessage}`);
     setStepError("");
+    // Request changes takes two presses: the first offers the preset reasons, the second sends. A press still takes the claim.
+    if (verdict === "needs_changes" && !asking) {
+      onEdit();
+      setAsking(true);
+      return false;
+    }
+    setAsking(false);
     return true;
   };
 
@@ -899,6 +887,31 @@ export function ReviewForm({
   }, [undoWindowOpen]);
 
   const [undone, setUndone] = useState(false);
+
+  // The reason step, between the first and second press of Request changes.
+  const reasonRef = useRef<HTMLDivElement>(null);
+  const reasonOpen = asking && pendingVerdict === null && claim.state !== "refused";
+  useEffect(() => {
+    if (!reasonOpen) return;
+    const group = reasonRef.current;
+    (group?.querySelector<HTMLButtonElement>('[aria-pressed="true"]') ?? group?.querySelector("button"))?.focus();
+  }, [reasonOpen]);
+  const closeReason = () => {
+    setAsking(false);
+    verdictRowRef.current?.querySelector<HTMLButtonElement>('button[value="needs_changes"]')?.focus();
+  };
+  useEffect(() => {
+    if (!reasonOpen) return;
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key !== "Escape" || ev.defaultPrevented || ev.metaKey || ev.ctrlKey || ev.altKey || ev.shiftKey) return;
+      if (document.querySelector("dialog[open]")) return;
+      ev.preventDefault();
+      closeReason();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [reasonOpen]);
+
   const undoVerdict = () => {
     pendingFd.current = null;
     setUndoLeft(null);
@@ -1015,17 +1028,59 @@ export function ReviewForm({
   };
 
   const credit = creditFor(hours * 60);
+  const creditFigures = `${credit.ore.toLocaleString()} Ore · ${round1(hours * TRACK_XP_PER_HOUR).toLocaleString()} Track XP`;
   const creditLine = proposedBan ? (
     <>Overturning returns the ship to Spot check. Nothing is credited yet.</>
   ) : secondPass ? (
     <>
-      Approving credits <span className="font-bold">{hours}h</span> · {credit.ore.toLocaleString()} Ore · {round1(hours * TRACK_XP_PER_HOUR).toLocaleString()} Track XP
+      Approving credits <span className="font-bold">{hours}h</span> · {creditFigures}
     </>
   ) : (
     <>
-      Proposes <span className="font-bold">{hours}h</span> for the final pass
+      Proposes <span className="font-bold">{hours}h</span> · {creditFigures} for the final pass
     </>
   );
+
+  const reasonStep = reasonOpen ? (
+    <div className="rf-reason">
+      <p id={REASON_HELP_ID} className="hc-label-hint">
+        Why? Optional. Press Request changes again to send, or Esc to go back.
+      </p>
+      <div ref={reasonRef} className="rf-reason-options" role="group" aria-label="Reason for requesting changes" aria-describedby={REASON_HELP_ID}>
+        {CHANGE_REASONS.map((code) => (
+          <button
+            key={code}
+            type="button"
+            className="hc-btn hc-btn-outline hc-btn-sm"
+            aria-pressed={changeReason === code}
+            data-active={changeReason === code ? true : undefined}
+            onClick={() => {
+              const next = changeReason === code ? "" : code;
+              setChangeReason(next);
+              saveDraft({ changeReason: next });
+            }}
+          >
+            {CHANGE_REASON_LABELS[code]}
+          </button>
+        ))}
+        <button type="button" className="hc-btn hc-btn-ghost hc-btn-sm" onClick={closeReason}>
+          Cancel
+        </button>
+      </div>
+      {changeReason === "track" && (
+        <p className="hc-caption text-xs">
+          The builder is told the work does not fit {track} and that they may change the track. Type /track in the note to add that message.
+        </p>
+      )}
+    </div>
+  ) : null;
+
+  // A refused verdict that the form itself explains above the buttons or at its top, repeated for a reviewer on another tab.
+  const awayError =
+    stepError ||
+    submitError ||
+    (claim.state === "refused" ? `Can't claim this ship. ${claim.message}` : "") ||
+    (serverSave === "stale" ? "A new version of the dashboard was deployed. Reload, then submit again." : "");
 
   // The claim line sits above the form, outside it (Stop reviewing is its own form).
   const claimRow = (
@@ -1075,7 +1130,10 @@ export function ReviewForm({
         ref={formRef}
         data-review-form
         onSubmit={onSubmit}
-        onInput={onEdit}
+        onInput={() => {
+          onEdit();
+          refreshNeeded();
+        }}
         onKeyDown={(e) => {
           if (implicitSubmitKey(e, (e.target as HTMLElement).tagName)) e.preventDefault();
         }}
@@ -1131,8 +1189,7 @@ export function ReviewForm({
             />
           </Field>
           <p id={NOTE_HINT_ID} className="hc-label-hint -mt-2">
-            Required. Be friendly and specific, and show their work is good. Built-in shortcuts:{" "}
-            {REVIEW_MACROS.map((m) => m.trigger).join(", ")}. Your custom shortcuts work here too.
+            Required. Be friendly and specific. Shortcuts: {REVIEW_MACROS.map((m) => m.trigger).join(", ")}.
           </p>
           {draftSource === "local" && (
             <Callout tone="warning" icon="history">
@@ -1151,37 +1208,7 @@ export function ReviewForm({
               Started from the first reviewer&apos;s notes. Edit anything before you decide.
             </Callout>
           )}
-          <div className="flex flex-col gap-2">
-            <p className="hc-label">
-              If you request changes, why?
-              <span className="hc-label-hint">Optional. A preset reason for the builder.</span>
-            </p>
-            <div className="flex flex-wrap gap-2" role="group" aria-label="Reason for requesting changes">
-              {CHANGE_REASONS.map((code) => (
-                <button
-                  key={code}
-                  type="button"
-                  className="hc-btn hc-btn-outline hc-btn-sm"
-                  aria-pressed={changeReason === code}
-                  data-active={changeReason === code ? true : undefined}
-                  onClick={() => {
-                    const next = changeReason === code ? "" : code;
-                    setChangeReason(next);
-                    saveDraft({ changeReason: next });
-                  }}
-                >
-                  {CHANGE_REASON_LABELS[code]}
-                </button>
-              ))}
-            </div>
-            <input type="hidden" name="changeReason" value={changeReason} />
-            {changeReason === "track" && (
-              <p className="hc-caption text-xs">
-                The builder&apos;s project page says the work does not fit {track}, and that they may change the project&apos;s track or add more work in {track}
-                before shipping again. Type /track in the note to add that message.
-              </p>
-            )}
-          </div>
+          <input type="hidden" name="changeReason" value={changeReason} />
           <InlineNumber
             label="Hours to credit"
             hint={hoursHint(journalDeflatedHours, deflated ? round1(claimedHours - hours) : 0)}
@@ -1212,13 +1239,21 @@ export function ReviewForm({
               className="w-28"
             />
           </InlineNumber>
+          {kind === "hardware" && (
+            <Callout tone="info" icon="view">
+              Hardware ship: check available Lapse recordings against the bill of materials. Recordings can come from linked Hackatime projects or a journal fallback. The parts need quantities and sources, and the
+              design files must be in the public source.
+            </Callout>
+          )}
           {team.length > 1 && (
-            <div className="flex flex-col gap-2">
-              <p className="hc-caption text-xs">Lower one person&apos;s hours here to cut only their entries. The ship total above still caps the whole team.</p>
-              {team.map((person) => (
-                <PersonHoursInput key={cutKey(person)} person={person} onCut={(cut) => setTeamCuts((all) => ({ ...all, [cutKey(person)]: cut }))} />
-              ))}
-            </div>
+            <Details summary={teamCut > 0 ? `Hours per person (${teamCut}h cut)` : "Hours per person"}>
+              <div className="flex flex-col gap-2">
+                <p className="hc-caption text-xs">Lowering one person cuts only their entries; the ship total still caps the team.</p>
+                {team.map((person) => (
+                  <PersonHoursInput key={cutKey(person)} person={person} onCut={(cut) => setTeamCuts((all) => ({ ...all, [cutKey(person)]: cut }))} />
+                ))}
+              </div>
+            </Details>
           )}
         </div>
 
@@ -1230,20 +1265,16 @@ export function ReviewForm({
         )}
 
         <div className="flex flex-col gap-4 border-t border-[var(--border)] pt-4">
-          <p className="hc-eyebrow">Audit notes</p>
-
-          <p className="hc-eyebrow">
-            Internal audit note, never shown to the builder. Someone who wasn&apos;t involved should reach the same
-            conclusion you did.
-          </p>
+          <div>
+            <p className="hc-eyebrow">Audit notes</p>
+            <p className="hc-caption text-xs">Internal, never shown to the builder.</p>
+          </div>
           <Field
             label="Technical features"
             hint={
-              <>
-                A detailed explanation of what the project is, to show you actually checked it. Use specific technical
-                terms (&quot;OAuth app&quot;, not generic words). If you can&apos;t find any, describe in detail what
-                it looks like and does. For hardware, name the parts and what the automatic or pasted Lapse recordings show.
-              </>
+              kind === "hardware"
+                ? "What it is, in specific terms: name the parts and what the Lapse recordings show."
+                : "What it is and does, in specific technical terms, so it is clear you checked."
             }
           >
             <AuditTextarea
@@ -1253,9 +1284,7 @@ export function ReviewForm({
                 setFeaturesLen(e.target.value.trim().length);
                 saveDraft();
               }}
-              placeholder={
-                "Example: The demo is a single-page tool with an action button labeled \"Encode some data\" and a secondary \"Decode an image\". The encoding page has a drag-and-drop box that shows the image's resolution and size, and lets you encode text, an image or a file into it. The repository has a broad README with screenshots and sections (Features, Tech Stack, How to use, Run locally). Written with React.\n\nThen cover the README (is it clear, does it explain how to run locally and how it was made) and the demo (how it is hosted)."
-              }
+              placeholder="Example: a React image encoder with drag and drop; the README explains how to run it and the demo is hosted."
               rows={5}
             />
             <span className="hc-counter" data-done={featuresLen >= TECHNICAL_FEATURES_MIN ? true : undefined}>
@@ -1265,15 +1294,13 @@ export function ReviewForm({
           {needsDeflationReason && (
             <Field
               label={`Why lower the hours? (${rawClaimedHours}h claimed → ${hours}h credited)`}
-              hint="A short justification: what made you deflate (suspected AI use, too few proofs such as few commits and no journal) and how much you deflated and approved."
+              hint="What made you lower the hours, and by how much."
             >
               <AuditTextarea
                 name="deflationReason"
                 ref={deflationReasonRef}
                 onChange={() => saveDraft()}
-                placeholder={
-                  "Example: The HTML has AI comments like <!-- Open Graph tags -->, the CSS and JS do not and look handwritten. The commits are numerous and consistent but not descriptive (\"added css\" for all of them), so they do not show progress. I deflate 2h from the 10h submitted to approve 8h."
-                }
+                placeholder="Example: AI comments in the HTML and vague commits, so 10h submitted becomes 8h."
                 rows={3}
               />
             </Field>
@@ -1303,73 +1330,46 @@ export function ReviewForm({
           </Details>
           <Field
             label="Additional notes"
-            hint={
-              <>
-                Required for approval. Show your thinking, one line for each quality dimension (
-                {QUALITY_DIMENSIONS.map((d) => d.name).join(", ")}): what you saw and what it means for the hours. Say why you
-                didn&apos;t deflate (commit count, whether they are descriptive and show steady progress, journals), and any
-                other proof that supports the time.
-              </>
-            }
+            hint="Required to approve: a line on each quality dimension and why the hours stand."
           >
             <AuditTextarea
               name="notes"
               ref={notesRef}
               onChange={() => saveDraft()}
-              placeholder={
-                "Example: Originality: a new approach to the encoder, not a tutorial copy. Technical Depth: the core codec is theirs, 38 descriptive commits show steady progress, like 002793b adding a loading state (22 lines in 6 minutes). Execution: it runs from a clean checkout. Documentation: the README has build steps and an example. The longest gap between commits is 1.2h, which is consistent with the journals, so the 8h stands."
-              }
+              placeholder="Example: 38 descriptive commits show steady progress and match the journals, so the 8h stands."
               rows={5}
             />
           </Field>
         </div>
 
-        <div className="flex flex-col gap-4 border-t border-[var(--border)] pt-4">
-          <p className="hc-eyebrow">Submission details</p>
-          <p className="hc-caption text-xs">
-            Journals are optional. Credit one total for the ship; an entry you did not cut in the Journals tab counts in full.
-          </p>
-          <TrackAndCredit hours={hours} track={track} />
-          {kind === "hardware" && (
-            <Callout tone="info" icon="view">
-              Hardware ship: check available Lapse recordings against the bill of materials. Recordings can come from linked Hackatime projects or a journal fallback. The parts need quantities and sources, and the
-              design files must be in the public source.
-            </Callout>
-          )}
-        </div>
-
-        <div className="flex flex-col gap-4 border-t border-[var(--border)] pt-4">
-          <p className="hc-eyebrow">Options</p>
-          {showReviewMacroPrompt(customMacros, macroPromptDismissed) && (
-            <div className="rounded-lg border border-[var(--border)] bg-[var(--sunken)] p-3">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-sm font-bold">Want your own review shortcuts?</p>
-                  <p className="hc-muted text-xs">Optional: create a personal /macro in Settings. This invitation disappears once you save one or dismiss it.</p>
+        <Details summary="Options">
+          <div className="flex flex-col gap-3">
+            <Checkbox name="revealName" value="1" defaultChecked={defaultRevealName} label={'Show my name to the builder (otherwise "the review team")'} />
+            <Checkbox
+              name="notifyOnResubmit"
+              value="1"
+              defaultChecked={defaultNotifyOnResubmit}
+              label="If I request changes, tell me when they ship again"
+            />
+            {showReviewMacroPrompt(customMacros, macroPromptDismissed) && (
+              <div className="rounded-lg border border-[var(--border)] bg-[var(--sunken)] p-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold">Want your own review shortcuts?</p>
+                    <p className="hc-muted text-xs">Optional: create a personal /macro in Settings. This invitation disappears once you save one or dismiss it.</p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <ButtonLink href="/settings#review" variant="outline" size="sm">Set up macros</ButtonLink>
+                    <Button type="button" size="sm" variant="ghost" disabled={macroPromptSaving} onClick={() => { void dismissMacroInvite(); }}>
+                      {macroPromptSaving ? "Dismissing..." : "Not now"}
+                    </Button>
+                  </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <ButtonLink href="/settings#review" variant="outline" size="sm">Set up macros</ButtonLink>
-                  <Button type="button" size="sm" variant="ghost" disabled={macroPromptSaving} onClick={() => { void dismissMacroInvite(); }}>
-                    {macroPromptSaving ? "Dismissing..." : "Not now"}
-                  </Button>
-                </div>
+                {macroPromptError && <p className="hc-problem mt-2 text-xs" role="alert">Could not dismiss the invitation. Try again.</p>}
               </div>
-              {macroPromptError && <p className="hc-problem mt-2 text-xs" role="alert">Could not dismiss the invitation. Try again.</p>}
-            </div>
-          )}
-          <Checkbox
-            name="revealName"
-            value="1"
-            defaultChecked={defaultRevealName}
-            label={'Show my name to the builder in this verdict\'s notification (approved / needs changes). Untick to send it as "the review team" instead.'}
-          />
-          <Checkbox
-            name="notifyOnResubmit"
-            value="1"
-            defaultChecked={defaultNotifyOnResubmit}
-            label="If you request changes: tell me when the builder ships this project again, so I can re-review it while I still remember it."
-          />
-        </div>
+            )}
+          </div>
+        </Details>
 
         <ReviewVerdictBar
           secondPass={secondPass}
@@ -1387,6 +1387,10 @@ export function ReviewForm({
           blocked={claim.state === "refused"}
           rowRef={verdictRowRef}
           onVerdictSelect={onVerdictSelect}
+          needs={needs}
+          onNeed={goToField}
+          reasonStep={reasonStep}
+          awayError={awayError}
           onUndo={undoVerdict}
           onSendNow={sendVerdict}
         />

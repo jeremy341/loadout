@@ -57,14 +57,16 @@
   box-shadow: 0 -10px 12px -10px color-mix(in srgb, var(--border) 80%, transparent);
 }
 
-.rf-bar:has(.rf-bar-countdown) {
+.rf-bar:has(.rf-bar-countdown),
+.rf-bar-away {
   position: sticky;
   bottom: 4.25rem;
 }
 
 @media (min-width: 1024px) and (min-height: 560px) {
   .rf-bar,
-  .rf-bar:has(.rf-bar-countdown) {
+  .rf-bar:has(.rf-bar-countdown),
+  .rf-bar-away {
     position: sticky;
     bottom: 0;
   }
@@ -106,21 +108,46 @@
   margin-left: auto;
 }
 
-/* The keyboard hints: a quiet row under the buttons, each shortcut kept whole on its line. */
-.rf-hints {
-  display: none;
-  gap: 4px 14px;
+/* What Approve still needs: one wrapping line of links to the fields. */
+.rf-needs,
+.rf-needs ul {
+  display: flex;
   flex-wrap: wrap;
-  padding-top: 2px;
-  color: var(--muted);
-  font-size: calc(12px * var(--reviewer-reading-scale, 1));
-  line-height: 1.5;
+  align-items: center;
+  gap: 0 12px;
 }
 
-@media (min-width: 1024px) and (min-height: 800px) {
-  .rf-hints {
-    display: flex;
-  }
+.rf-needs {
+  color: var(--muted);
+  font-size: calc(12px * var(--reviewer-reading-scale, 1));
+}
+
+.rf-needs ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rf-needs button {
+  min-height: 24px;
+  color: inherit;
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.rf-reason,
+.rf-reason-options {
+  display: flex;
+  gap: 8px;
+}
+
+.rf-reason {
+  flex-direction: column;
+}
+
+.rf-reason-options {
+  flex-wrap: wrap;
 }
 
 /* A short screen (1280x720): the pinned bar takes less, so the note field above it shows without scrolling. */
@@ -133,16 +160,4 @@
   .rf-bar-status {
     min-height: 0;
   }
-}
-
-.rf-hint {
-  white-space: nowrap;
-}
-
-.rf-hints kbd {
-  padding: 0 4px;
-  border: 1px solid var(--border);
-  border-radius: calc(var(--r-tile) - 4px);
-  background: var(--sunken);
-  font-size: calc(11px * var(--reviewer-reading-scale, 1));
 }

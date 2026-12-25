@@ -1071,6 +1071,11 @@
   text-align: center;
 }
 
+/* Inside a card an empty list is one short note, not a screenful. */
+.hc-card .hc-empty {
+  padding-block: var(--s-6);
+}
+
 .hc-empty-icon {
   display: inline-flex;
   align-items: center;

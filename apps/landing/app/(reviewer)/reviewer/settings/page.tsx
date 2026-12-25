@@ -19,7 +19,7 @@ export default async function SettingsPage() {
   const flags = access.isOwner ? await listFlagRows() : null;
 
   return (
-    <div className="mx-auto max-w-5xl">
+    <div className="max-w-5xl">
       <PageHeader title="Settings" description={kept ? (durable ? "Your display and review preferences, saved to your account." : "Your display and review preferences. They are kept for this preview until the server restarts.") : "Your display and review preferences. They are not stored yet, so they apply until you reload the page."} />
       <Muted className="mb-4 block">
         To use the reviewer site from Claude Code or another MCP client, make a token on <TextLink href="/mcp">MCP access</TextLink>.

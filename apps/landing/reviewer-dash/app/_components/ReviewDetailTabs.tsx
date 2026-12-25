@@ -1,5 +1,6 @@
 "use client";
 
+import { readEnabled } from "../_ui/shortcutKeys";
 import SlidingPill from "@/reviewer-dash/app/_ui/SlidingPill";
 import { useEffect, useRef, useState, useTransition, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { AiTimePanel } from "@/reviewer-dash/app/_components/AiTimePanel";
@@ -315,6 +316,7 @@ export function ReviewDetailTabs({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+      if (!readEnabled() || document.querySelector("dialog[open]")) return;
       const el = document.activeElement;
       if (el instanceof HTMLElement && (el.isContentEditable || el.matches("input, textarea, select"))) return;
       if (!/^[1-9]$/.test(e.key)) return;

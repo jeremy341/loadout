@@ -1043,40 +1043,9 @@ export default async function ReviewDetail({
 
           <div className="rv-desk-links">{projectLinks}</div>
 
-          <Suspense fallback={ownerDetails(ownerNameFor(null))}>
-            <Await promise={ownerHandlePromise}>{(handle) => ownerDetails(ownerNameFor(handle))}</Await>
-          </Suspense>
-
           <DoubleDipBanner systemNote={p.system_note} />
           <PrecheckCallout view={precheckView(p)} />
 
-          {/* What LOADOUT adds to the ship page, folded away. The count keeps a warning inside from going unseen. */}
-          <details className="hc-details rv-checks">
-            <summary>
-              <Icon glyph="list-checked" size={18} className="hc-muted" />
-              LOADOUT checks
-              <Suspense fallback={null}>
-                <ChecksToLookAt projectId={p.id} showScores={canViewAiTime || access.canFraudReview} />
-              </Suspense>
-            </summary>
-            <div className="hc-details-body">
-              {isReal ? <ProjectRecordSummary project={p} showFitGateOutcome={false} /> : null}
-              {isReal ? <FitGatePanel shipId={p.id} currentOutcome={p.fit_gate_outcome ?? null} canDecide={access.isReviewer && p.status === "shipped" && !ownBlocked && !isHeld && !shelved} /> : null}
-              {isReal && access.isReviewer && !ownBlocked && RERUN_STAGES.includes(p.status) && (
-                <form action={rerunShipEvidence} className="flex flex-wrap items-center gap-3">
-                  <input type="hidden" name="projectId" value={p.id} />
-                  <ActionButton variant="outline" size="sm" icon="view-reload" pendingLabel="Reading again...">
-                    Re-run the evidence
-                  </ActionButton>
-                  <Muted className="text-sm">Reads the repo, Hackatime and the automated checks again. Once every 10 minutes.</Muted>
-                </form>
-              )}
-              {/* The automated checks LOADOUT runs itself (lib/platform/fraud): pre-check, double dip, Telescreen and Fraudy. Read-only. */}
-              <Suspense fallback={null}>
-                <FraudChecksPanel projectId={p.id} showScores={canViewAiTime || access.canFraudReview} canDismiss={access.isReviewer && !isOwn} />
-              </Suspense>
-            </div>
-          </details>
           {!p.used_ai && (
             <Suspense fallback={null}>
               <Await promise={commitsPromise}>
@@ -1142,6 +1111,39 @@ export default async function ReviewDetail({
               </div>
             </Details>
           )}
+
+          {/* What Pixl shows comes first, in its order; what LOADOUT adds follows. */}
+          <Suspense fallback={ownerDetails(ownerNameFor(null))}>
+            <Await promise={ownerHandlePromise}>{(handle) => ownerDetails(ownerNameFor(handle))}</Await>
+          </Suspense>
+
+          {/* What LOADOUT adds to the ship page, folded away. The count keeps a warning inside from going unseen. */}
+          <details className="hc-details rv-checks">
+            <summary>
+              <Icon glyph="list-checked" size={18} className="hc-muted" />
+              LOADOUT checks
+              <Suspense fallback={null}>
+                <ChecksToLookAt projectId={p.id} showScores={canViewAiTime || access.canFraudReview} />
+              </Suspense>
+            </summary>
+            <div className="hc-details-body">
+              {isReal ? <ProjectRecordSummary project={p} showFitGateOutcome={false} /> : null}
+              {isReal ? <FitGatePanel shipId={p.id} currentOutcome={p.fit_gate_outcome ?? null} canDecide={access.isReviewer && p.status === "shipped" && !ownBlocked && !isHeld && !shelved} /> : null}
+              {isReal && access.isReviewer && !ownBlocked && RERUN_STAGES.includes(p.status) && (
+                <form action={rerunShipEvidence} className="flex flex-wrap items-center gap-3">
+                  <input type="hidden" name="projectId" value={p.id} />
+                  <ActionButton variant="outline" size="sm" icon="view-reload" pendingLabel="Reading again...">
+                    Re-run the evidence
+                  </ActionButton>
+                  <Muted className="text-sm">Reads the repo, Hackatime and the automated checks again. Once every 10 minutes.</Muted>
+                </form>
+              )}
+              {/* The automated checks LOADOUT runs itself (lib/platform/fraud): pre-check, double dip, Telescreen and Fraudy. Read-only. */}
+              <Suspense fallback={null}>
+                <FraudChecksPanel projectId={p.id} showScores={canViewAiTime || access.canFraudReview} canDismiss={access.isReviewer && !isOwn} />
+              </Suspense>
+            </div>
+          </details>
 
           {p.kind === "hardware" && (
             <Card>

@@ -200,7 +200,6 @@ export type ReviewShip = {
   isGame: boolean;
   // The project's one track. Picked at creation, locked on submit; all Track XP from the ship goes to it.
   track: Track;
-  researchMode: boolean;
   status: ReviewStatus;
   // When this ship was sent in. A fix-and-reship counts from the first time the builder sent it in (firstShippedHoursAgo), an
   // update of an approved ship only from this ship (Pixl: lib/queueWait.ts).

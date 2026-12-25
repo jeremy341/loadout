@@ -51,7 +51,7 @@ ban and a different owner confirms it on the Bans page, so there is no direct ba
 | `tickets_open` | helper | Support tickets (no Slack ids, no thread replies) |
 | `review_queue_summary` | reviewer | First-pass counts within your queue scope; second-pass count for final reviewers, proposed bans for owners |
 | `review_queue_list` | reviewer | First-pass ships you may open (same reservation rules as the queue page) |
-| `review_project_evidence` | reviewer | A ship's public fields, track, Research Mode, hours, AI pre-check status, journal entries |
+| `review_project_evidence` | reviewer | A ship's public fields, track, hours, AI pre-check status, journal entries |
 | `review_my_activity` | reviewer | Your own verdict counts, 7 and 30 days |
 | `orders_queue` | fulfiller | Fulfilment desk orders with country, item, stage and claim; no buyer identity or street address |
 | `loadout_stats` | owner | The Overview page's counts, with where they came from |

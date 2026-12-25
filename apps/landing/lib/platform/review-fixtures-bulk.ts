@@ -194,7 +194,6 @@ function buildShip(plan: Plan): ReviewShip {
     projectType: plan.projectType,
     isGame: plan.isGame,
     track: plan.track,
-    researchMode: false,
     status: plan.status,
     submittedHoursAgo: plan.submittedHoursAgo,
     claimedBy: null,

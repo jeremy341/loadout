@@ -135,7 +135,7 @@ model Project {
   // Builder record fields from plans/ROADMAP.md. Nullable for existing projects and drafts.
   capabilityStatement  String?               @db.Text
   openSourceLicense    String?               @db.Text
-  // Research Mode is an optional modifier, not a track. Null is an unfilled legacy value.
+  // Unused. Research Mode is a future idea; the column stays so earlier answers are not lost.
   researchMode         Boolean?
   // One of the track names in lib/platform/progress.ts. Null until the builder picks one.
   track                String?

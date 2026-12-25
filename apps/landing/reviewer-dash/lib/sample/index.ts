@@ -170,7 +170,6 @@ function buildProject(ship: ReviewShip): ProjectRow {
     image_url: "",
     level: 1,
     track: ship.track,
-    research_mode: ship.researchMode,
     project_type: ship.projectType,
     is_game: ship.isGame,
     kind: ship.kind,

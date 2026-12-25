@@ -71,7 +71,7 @@ LOADOUT is a ship-it program for high-school students aged 13 to 18. Builders ma
 | Community Eras and Era Points | Built. Staging. Each Era's target is set by configuration. |
 | Era +10% Ore bonus for Era projects | Planned. Not paid yet. |
 | Expeditions (guided missions) | Built. Staging. |
-| Research Mode (a project option) | Built as a project option. The Research bonus is planned, with no rule or numbers yet. |
+| Research Mode | Experimental future idea. Not built. |
 | General Requisitions and Flagships | Planned. Not built. |
 | Referrals | Planned. Reward values are open. Referral links open with the platform release. |
 | Hackatime account link | Built behind a switch. Its OAuth is not live, so Hackatime hours show as waiting. |
@@ -93,7 +93,6 @@ These are owner decisions. Nothing here is settled by the code.
 - Flagships: how they are built and checked, and how General Requisition tickets are recorded.
 - Custom Orders: tiers, limits, quote validity, cancellation and refunds.
 - Eras: whether reviewers decide Era qualification; where a finished Era's total is kept; how the Era bonus is paid and stacked.
-- Research Mode bonus: values and criteria.
 - Referral reward values and the milestone ladder.
 - Toolbelt: the significant-use check.
 - Hackatime: go-live and the provider contract.

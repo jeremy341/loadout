@@ -49,12 +49,12 @@ describe('participant documentation scope', () => {
     const text = pages.map((page) => page.body).join(' ');
     expect(text).not.toMatch(/\bEras?\b[^.]*\btwo weeks\b/i);
   });
-  test('keeps owner-decided wording: bans freeze Ore, no dollar rate, no live research bonus', () => {
+  test('keeps owner-decided wording: bans freeze Ore, no dollar rate, research is only a future idea', () => {
     const text = pages.map((page) => page.body).join(' ');
     expect(text).not.toMatch(/taken back|\$4\.35|4\.35 ?USD/i);
     expect(text).toMatch(/freezes your Ore/);
     expect(pages.find((page) => page.slug === 'bans')?.body).toMatch(/nothing is taken away/i);
-    expect(pages.find((page) => page.slug === 'research')?.body).toMatch(/Research bonus is planned/);
+    expect(pages.find((page) => page.slug === 'research')?.body).toMatch(/experimental idea for a later version/);
     expect(text).not.toMatch(/bonus Track XP/i);
   });
   test('rejects metadata that could accidentally expose a nonpublic document', () => {

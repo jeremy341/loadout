@@ -53,8 +53,8 @@ const commitsFor = (seed: string, author: string, rows: CommitRow[]): ReviewComm
 const readme = (title: string, ...sections: [string, string][]): Readme => ({ title, sections: sections.map(([heading, text]) => ({ heading, text })) });
 const note = (id: string, author: string, hoursAgo: number, body: string): ProjectNote => ({ id, author, hoursAgo, body });
 
-type ShipSeed = Omit<ReviewShip, "projectType" | "isGame" | "researchMode" | "claimedBy" | "demo" | "notes" | "builderAge" | "builderCountry"> &
-  Partial<Pick<ReviewShip, "projectType" | "isGame" | "researchMode" | "claimedBy" | "demo" | "notes" | "builderAge" | "builderCountry">>;
+type ShipSeed = Omit<ReviewShip, "projectType" | "isGame" | "claimedBy" | "demo" | "notes" | "builderAge" | "builderCountry"> &
+  Partial<Pick<ReviewShip, "projectType" | "isGame" | "claimedBy" | "demo" | "notes" | "builderAge" | "builderCountry">>;
 
 function ship(seed: ShipSeed): ReviewShip {
   const first = seed.journals[0]?.day ?? "";
@@ -66,7 +66,6 @@ function ship(seed: ShipSeed): ReviewShip {
   return {
     projectType: seed.kind === "hardware" ? "hardware" : "other",
     isGame: false,
-    researchMode: false,
     claimedBy: null,
     demo: null,
     notes: [],
@@ -326,7 +325,6 @@ const HAND_SHIPS: readonly ReviewShip[] = [
     kind: "software",
     projectType: "python",
     track: "Compute",
-    researchMode: true,
     status: "waiting",
     submittedHoursAgo: 36,
     firstShippedHoursAgo: 310,
@@ -862,7 +860,7 @@ const HAND_AUDITS: readonly ReviewAudit[] = [
   audit("au-09", 290, "saltmarsh", "sh-2053", "first_pass_approved", 900, 840, 840, 300, 45, "Own parser and a tested rule engine. Cut one hour from the rule engine entry."),
   audit("au-08", 300, "saltmarsh", "sh-2047", "needs_changes", 2160, 0, 1080, 420, null, "Good question and a careful method. The write-up does not yet list the exact commands or the raw numbers, so nobody else could repeat it. Add them and ship again.", {
     technical: "A benchmark of INT8 quantisation across four models and three devices. The harness is original and the model versions are pinned.",
-    notes: "Research Mode: the question and the method are strong. Reserved for me to re-review on the next ship.",
+    notes: "The question and the method are strong. Reserved for me to re-review on the next ship.",
   }),
   audit("au-07", 380, "orrery", "sh-2052", "approved", 1200, 1200, 1140, 600, null, "A complete build with real range tests. The build log and range numbers make the documentation strong.", {
     technical: "A solar LoRa weather node that relays readings between nodes. Range tested to 2.4 km line of sight, 9 days on a small panel in shade.",

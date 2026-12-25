@@ -175,7 +175,7 @@ const TRACKS_DATA = {
 const EXPORT_ARRAY_SCHEMAS: Record<string, Record<string, unknown>> = {
   projects: ARRAY(OBJECT({
     id: STRING, title: STRING, description: NULLABLE_STRING, capabilityStatement: NULLABLE_STRING, openSourceLicense: NULLABLE_STRING,
-    researchMode: { type: "boolean" }, aiUseCategories: ARRAY(STRING), aiEstimatedPercent: NULLABLE_INTEGER,
+    aiUseCategories: ARRAY(STRING), aiEstimatedPercent: NULLABLE_INTEGER,
     aiGeneratedDescription: NULLABLE_STRING, track: NULLABLE_STRING, status: STRING, isUpdate: { type: "boolean" },
     approvedMinutes: INTEGER, changeNote: NULLABLE_STRING, repoUrl: NULLABLE_STRING, demoUrl: NULLABLE_STRING,
     createdAt: DATE_TIME, submittedAt: NULLABLE_DATE_TIME, firstShippedAt: NULLABLE_DATE_TIME,

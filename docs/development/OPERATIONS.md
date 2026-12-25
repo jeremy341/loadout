@@ -49,6 +49,7 @@ Set the public build variables as GitHub repository variables, and repeat the sa
 - `LOADOUT_REVIEW_HOST`
 - `NEXT_PUBLIC_LOADOUT_SITE_URL`
 - `LOADOUT_TRUST_PROXY`, set to `true`
+- `LOADOUT_BAN_HASH_KEY`, 32 characters or more, required once `LOADOUT_ERASURE_JOB_ENABLED` is `1`. It must never change once set ([erasure inventory](erasure-inventory.md)).
 
 Keep values in the host secret store. Never put a secret value in Git, a workflow log, a cron entry or this page. The readiness response reports missing names and never returns values.
 

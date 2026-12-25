@@ -610,7 +610,7 @@ export async function firstPassAccess(
   return { ok: true };
 }
 
-// Pixl's second pass is Robert's fraud review. LOADOUT has no such service, so nothing is ever parked there.
+// Ships parked after their first pass until Telescreen returns a fraud score (lib/platform/fraud/robert-sync.ts).
 export async function listSecondReviewProjects(
   viewer?: string,
   kind?: Kind,
@@ -769,7 +769,8 @@ export async function listReviewAuditsForProject(projectId: number): Promise<Rev
 }
 
 export async function getFirstPassAuditNote(projectId: number): Promise<string | null> {
-  const found = (await listReviewAuditsForProject(projectId)).find((a) => a.verdict.startsWith("first_pass_"));
+  // An overturned ban proposal is the newer first pass: it replaces the proposal's note.
+  const found = (await listReviewAuditsForProject(projectId)).find((a) => a.verdict.startsWith("first_pass_") || a.verdict === "ban_overturned");
   return found?.audit_note ?? null;
 }
 

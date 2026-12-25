@@ -26,12 +26,14 @@ export async function loadWriter(viewerId: string, projectId: string, entryId?: 
       })
     : null;
   if (entryId && !entry) return null;
-  const attached = entry ? ((await photosByEntry([entry.id]))[entry.id] ?? []) : [];
-  const pending = await pendingPhotos(project.id);
+  // A saved entry shows its own photos and the uploads added to it that are not saved yet. Uploads waiting for a new entry belong
+  // to the new-entry writer alone.
+  const saved = entry ? ((await photosByEntry([entry.id]))[entry.id] ?? []) : [];
+  const photos = [...saved, ...(await pendingPhotos(project.id, entry?.id ?? null))];
   return {
     project: { id: project.id, title: project.title, track: project.track, status: project.status, handle: project.owner.handle },
     open: journalOpen(normalizeStatus(project.status)),
     entry,
-    photos: [...attached, ...pending],
+    photos,
   };
 }

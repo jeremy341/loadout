@@ -10,6 +10,7 @@ import { notBlockedWith } from "./blocks-data";
 import { db } from "./db";
 import type { IdeaStatus } from "./ideas";
 import { summaryOf, voteSummaries } from "./ideas-data";
+import { noOtherGuests } from "./sponsor-login";
 
 export type IdeaDetail = {
   id: string;
@@ -31,7 +32,7 @@ export type ApplicationRow = { id: string; handle: string | null; message: strin
 export async function getIdea(viewerId: string, ideaId: string): Promise<IdeaDetail | null> {
   if (!/^[A-Za-z0-9_-]{1,64}$/.test(ideaId)) return null;
   const row = await db().idea.findFirst({
-    where: { id: ideaId, removedAt: null, author: { bannedAt: null, ...notBlockedWith(viewerId) } },
+    where: { id: ideaId, removedAt: null, author: { bannedAt: null, ...notBlockedWith(viewerId), ...noOtherGuests(viewerId) } },
     select: {
       id: true,
       title: true,

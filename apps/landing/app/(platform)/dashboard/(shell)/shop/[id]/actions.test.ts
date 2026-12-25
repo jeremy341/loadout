@@ -8,7 +8,7 @@ mock.module("@/lib/platform/shop-ordering", () => ({ shopOrderingOn: async () =>
 mock.module("@/lib/platform/eligibility-gate", () => ({ admissionRefusal: async () => null }));
 mock.module("@/lib/platform/earned-shop-progress", () => ({ getEarnedShopProgress: async () => ({ approved: { Tools: 0, Systems: 0, Compute: 0, Hardware: 0 }, usedRequisitions: [] }) }));
 mock.module("@/lib/platform/shop-catalogue", () => ({ buyerCatalogue: async () => ({ find: () => ({ id: "domain", name: "Domain", offShelf: false }) }) }));
-mock.module("@/lib/platform/orders-data", () => ({ placeOrder }));
+mock.module("@/lib/platform/orders-data", () => ({ placeOrder, orderForRequest: async () => null }));
 mock.module("@/lib/platform/wishlist-data", () => ({ listSaved: async () => [], saveItem: async () => ({ ok: true }), unsaveItem: async () => undefined }));
 afterAll(() => mock.restore());
 beforeEach(() => {

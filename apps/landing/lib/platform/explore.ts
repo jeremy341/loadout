@@ -2,7 +2,7 @@ import type { Track } from "./progress";
 import { trackBySlug } from "./tracks";
 
 // Explore lists projects other builders can see. Every project is public, drafts included (owner, 16 Nov 2026); the data
-// layer (discover-data.ts) leaves out only banned projects and banned owners.
+// layer (discover-data.ts) leaves out banned projects, banned owners, other sponsor guests and blocks either way.
 export const EXPLORE_QUERY_MAX = 80;
 export const EXPLORE_PAGE_SIZE = 60;
 

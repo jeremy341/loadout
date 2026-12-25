@@ -32,12 +32,16 @@ If your approved hours were on a project someone else owns, those hours stop cou
 
 ### What is kept, without your name {#kept}
 
-Some records have to stay so the program's books and safety records add up. Your name and links to you are removed from them:
+Some records have to stay so the program's books and safety records add up. Your name and links to you are removed from them, apart from what a ban needs:
 
 - Your Ore ledger and your shop orders.
 - Custom Orders, support tickets and reviewer payouts.
 - Moderation records such as reports, bans and the audit log.
 - A blank account record that can't sign in, so those records still make sense.
+
+### If your account is banned {#banned}
+
+Deleting a banned account removes the same things, but it doesn't remove the ban. To enforce it we keep a scrambled fingerprint of your Hack Club Auth ID, made with a secret key, with no name or email in it. We also keep the ban's dates and the reason staff wrote down. Signing in with the same Hack Club account is refused until the ban is lifted or runs out. After that you can sign in as a new account, and the fingerprint is deleted when you do.
 
 A Hackatime connection isn't live yet. When it is, deleting your account will remove the tokens we hold for it.
 

@@ -31,6 +31,9 @@ export function customOrdersEnabled(env: Record<string, string | undefined> = pr
 
 export type Eligibility = { eligible: boolean; provisional: boolean; code?: "approved_project_required" | "required_level" | "invalid_required_level" };
 
+// The short reference people see for a Custom Order, as CO-XXXXXX in alerts and payouts.
+export const customOrderShortId = (id: string): string => id.slice(-6).toUpperCase();
+
 export function requestEligibility(input: { approvedProjectCount: number; trackHours: TrackHours; requiredLevel?: number | null }): Eligibility {
   if (!Number.isInteger(input.approvedProjectCount) || input.approvedProjectCount < 1) return { eligible: false, provisional: false, code: "approved_project_required" };
   const requiredLevel = input.requiredLevel === undefined ? CUSTOM_ORDERS_REQUIRED_LEVEL : input.requiredLevel;

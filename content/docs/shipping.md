@@ -29,7 +29,7 @@ Before you can submit, LOADOUT checks a few things for you. Each one that isn't 
 | Source | A public `https` link to your source code. A demo link is optional. If you add one, it must also be a public `https` link. |
 | Journal | Optional. You can ship with no entries. An entry that is too short to save never reaches this check. [Your project journal](/docs/journal) has the entry rules. |
 | Photos | Waiting for uploads. Once uploads are on, each entry needs one photo for every 4 hours it logs, and at least one. |
-| README | A README of at least 100 words. Badges, links and code don't count. |
+| README | A README of at least 100 words, in a public GitHub repository: only GitHub repositories are read, so a README anywhere else doesn't count. Badges, links and code don't count. |
 | Eligibility | Your account is eligible to take part. |
 | Your statement | You confirm the work isn't school work and isn't paid Hack Club work. |
 | Update note | For an update, or a resubmit after changes, a note of at least 100 characters about what changed. |

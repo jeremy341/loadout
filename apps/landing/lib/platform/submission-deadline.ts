@@ -51,6 +51,14 @@ export function submissionsClosedFor(ship: DeadlineShip, now: Date, deadline: Da
   return !!ship.submittedAt && ship.submittedAt > deadline;
 }
 
+export const TAKE_BACK_FINAL_MESSAGE = "Submissions have closed. If you take this back, you can't submit it again.";
+
+// A first submission (or update) goes back to a draft when taken back, and after the deadline a draft can't be shipped. A
+// resubmission goes back to "needs changes" instead and keeps its window.
+export function takeBackIsFinal(ship: { reshippedAt: Date | null; deadlineExtendedUntil: Date | null }, now: Date, deadline: Date | null): boolean {
+  return !ship.reshippedAt && submissionsClosedFor({ status: "draft", firstShippedAt: null, submittedAt: null, statusChangedAt: null, deadlineExtendedUntil: ship.deadlineExtendedUntil }, now, deadline);
+}
+
 // A ship submitted after the deadline is the last one: the desk marks it "Final resubmit".
 export function isFinalResubmit(ship: Pick<DeadlineShip, "submittedAt">, deadline: Date | null): boolean {
   return !!deadline && !!ship.submittedAt && ship.submittedAt > deadline;

@@ -3,7 +3,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { db } from "./db";
 import { runReviewAssignments } from "./jobs/jobs/review-assignments";
-import { accountBanned, deadlineExtended, orderUpdate, payoutRemoved, reviewerPaid, tell, warned } from "./notices";
+import { accountBanned, deadlineExtended, fulfilmentPaid, orderUpdate, payoutRemoved, reviewerPaid, tell, warned } from "./notices";
 import { runQueueHealth } from "./jobs/jobs/queue-health";
 import { removeFirstPassPayout } from "./payout-removal";
 import { findRecipients, sendStaffMessage, STAFF_MESSAGE_LIMITS } from "./staff-messages";
@@ -55,6 +55,30 @@ describe.skipIf(!process.env.DATABASE_URL)("notices", () => {
     await orderUpdate(order.id, "shipped");
     await orderUpdate(order.id, "shipped");
     expect(await dms(SLACK[0])).toEqual(["notice:order-update"]);
+  });
+
+  test("sending an order again after an undone shipment tells the buyer and the fulfiller again", async () => {
+    await clear();
+    const texts = async (id: string) => (await db().botOutbox.findMany({ where: { slackId: id }, orderBy: { createdAt: "asc" } })).map((row) => row.text);
+    const number = `${RUN}-2`;
+    const order = await db().shopOrder.create({ data: { number, personId: ada, totalOre: 40, trackingNumber: "FIRST-1" } as never, select: { id: true } });
+    const send = async () => {
+      await orderUpdate(order.id, "ordered");
+      await orderUpdate(order.id, "shipped");
+      await orderUpdate(order.id, "delivered");
+      await fulfilmentPaid(bea, number, 2);
+    };
+    await send();
+    await db().orderStatusEvent.create({ data: { orderId: order.id, status: "unfulfilled", actorId: bea } });
+    await db().shopOrder.update({ where: { id: order.id }, data: { trackingNumber: "SECOND-2" } });
+    await send();
+    // A retried call for the same attempt still queues nothing new.
+    await send();
+
+    const buyer = await texts(SLACK[0]);
+    expect(buyer).toHaveLength(6);
+    expect(buyer.filter((text) => text.includes("SECOND-2"))).toHaveLength(1);
+    expect(await texts(SLACK[1])).toHaveLength(2);
   });
 
   test("a staff message skips banned and opted-out people and is rate limited", async () => {

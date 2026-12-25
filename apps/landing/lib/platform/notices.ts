@@ -17,6 +17,7 @@ import { BODY_MAX, clipText, type NotificationKind, TITLE_MAX } from "./notifica
 import { notify } from "./notifications-data";
 import { type OrderEvent, shopOrderNotice } from "./order-notices";
 import { PAYOUT_REMOVED_ACTION } from "./payout-removal";
+import { UNFULFILLED_STATUS } from "./shop-rules";
 
 export type Notice = { title: string; body?: string; href?: string | null };
 
@@ -166,10 +167,14 @@ export function reviewerPaid(reviewerId: string, project: { id: string; title: s
 }
 
 export function fulfilmentPaid(fulfillerId: string, orderNumber: string, ore: number): Promise<void> {
-  return tell(fulfillerId, "staff-pay", {
-    title: `${ore} Ore for shipping order ${orderNumber}`,
-    body: "Thanks for keeping orders moving.",
-  }, `fulfilment-pay:${orderNumber}:${fulfillerId}`);
+  return safely("staff-pay", async () => {
+    // An order whose shipment was undone pays again, so each round has its own key.
+    const undone = await db().orderStatusEvent.count({ where: { status: UNFULFILLED_STATUS, order: { number: orderNumber } } });
+    await tell(fulfillerId, "staff-pay", {
+      title: `${ore} Ore for shipping order ${orderNumber}`,
+      body: "Thanks for keeping orders moving.",
+    }, `fulfilment-pay:${orderNumber}:${fulfillerId}${undone ? `:undone-${undone}` : ""}`);
+  });
 }
 
 // Every removal writes one audit row (payout-removal.ts), so the reviewer and the amount are read from what was recorded.
@@ -289,14 +294,14 @@ export function guidelinesSkipped(reviewer: { personId: string; displayName: str
 export type { OrderEvent };
 
 // Only the buyer is told. tell() applies their order-update switch and ban, and never throws.
-export function orderUpdate(orderId: string, event: OrderEvent): Promise<void> {
+export function orderUpdate(orderId: string, event: OrderEvent, replacement?: string): Promise<void> {
   return safely("order-update", async () => {
     const order = await db().shopOrder.findUnique({
       where: { id: orderId },
-      select: { number: true, personId: true, totalOre: true, trackingNumber: true, carrier: true },
+      select: { number: true, personId: true, totalOre: true, trackingNumber: true, carrier: true, events: { where: { status: UNFULFILLED_STATUS }, select: { id: true } } },
     });
     if (!order) return;
-    const { notice, key } = shopOrderNotice(orderId, order, event);
+    const { notice, key } = shopOrderNotice(orderId, { ...order, undone: order.events.length, replacement }, event);
     await tell(order.personId, "order-update", notice, key);
   });
 }

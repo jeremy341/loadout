@@ -5,6 +5,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActivityHeatmap } from "@/app/_components/platform/ActivityHeatmap";
 import { ProjectExpedition } from "@/app/_components/platform/expeditions/ProjectExpedition";
+import { CollaboratorProject } from "@/app/_components/platform/CollaboratorProject";
 import { CollaboratorsBlock } from "@/app/_components/platform/CollaboratorsBlock";
 import { DeleteProject } from "@/app/_components/platform/DeleteProject";
 import { LapsePanel } from "@/app/_components/platform/LapsePanel";
@@ -46,6 +47,7 @@ import { projectStatusLabel } from "@/lib/platform/projects";
 import { relativeTime } from "@/lib/platform/explore-feed";
 import { repoHost } from "@/lib/platform/search-view";
 import { requireViewer } from "@/lib/platform/session";
+import { HELD_MESSAGE } from "@/lib/platform/ship";
 import { checkShip, firstTriggerBlocker, shipsAgain } from "@/lib/platform/ship-gate";
 import { TOOLBELT_USERS_MAX } from "@/lib/platform/toolbelt-ui";
 import { activeUses, EQUIP_STATUSES, TOOLBELT_MAX_PER_PROJECT } from "@/lib/platform/toolbelt";
@@ -69,7 +71,8 @@ export default async function ProjectPage({
   const justCreated = query.created === "1";
   const tab = parseProjectTab(query.tab);
   const project = await db().project.findFirst({ where: { id, ownerId: viewer.id, ...NOT_ARCHIVED }, include: { owner: { select: { handle: true } } } });
-  if (!project) notFound();
+  // Not the owner: a collaborator gets their own view here, anyone else a 404.
+  if (!project) return (await CollaboratorProject({ id, viewerId: viewer.id })) ?? notFound();
 
   const hours = projectHours(project);
   // A level belongs to the whole track, so it counts the approved hours of all the builder's projects on it.
@@ -240,7 +243,9 @@ export default async function ProjectPage({
             </Panel>
           </div>
           <Panel title="Danger zone" tone="error" className="pf-op-tab-panel">
-            {project.approvedMinutes > 0 ? (
+            {project.heldAt ? (
+              <p className="pf-muted">{HELD_MESSAGE}</p>
+            ) : project.approvedMinutes > 0 ? (
               <p className="pf-muted">This project has approved hours, so it can&apos;t be deleted.</p>
             ) : (
               <DeleteProject id={project.id} title={project.title} />

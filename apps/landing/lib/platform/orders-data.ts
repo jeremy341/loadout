@@ -1,6 +1,7 @@
 // Shop orders in the database. Server only (uses the database). The rules are in shop-rules.ts; this file runs them in transactions.
 //   placeOrder({ personId, requestKey?, lines, useRequisition?, region? }) -> PlaceResult; a repeated key returns the first order; after the commit, queues fulfiller order alerts
 //                                                                        (bot/order-alerts-data.ts; off unless LOADOUT_ORDER_ALERTS is "on")
+//   orderForRequest(db(), { personId, requestKey })                      the order an earlier submit of the same form made, or null
 //   cancelOrder(orderId, personId)                                        buyer: placed and unclaimed only; restocks and refunds the total
 //   listOrdersFor(personId) / orderForPerson(personId, id)               the buyer's rows; tracking is on each shipped row
 //   isActivePerson(personId)                                             false for a missing or banned person
@@ -19,7 +20,7 @@
 //                                                                        link or code; claim holder only; 1 Ore payout
 //   markSentElsewhere(orderIds, actorId, note)                           owner: no-parcel orders sent outside LOADOUT -> delivered, in bulk
 //   replaceDelivery(orderId, actorId, { value, note?, reason })          owner: corrects a sent link or code
-//   unfulfilOrder(orderId, actorId, reason)                              owner: shipped or delivered -> placed again; takes the payout back
+//   unfulfilOrder(orderId, actorId, reason)                              owner: shipped or delivered -> placed again; the payout stays
 //   flagOrder / clearOrderFlag                                           over-budget flag, kept as order status events
 //   updateShipmentInfo(orderId, actorId, { expectedStatus, ... })        owner: corrects tracking, carrier, supplier, cost after packing
 //
@@ -198,7 +199,7 @@ function isUniqueViolation(error: unknown): boolean {
 }
 
 // The order an earlier submit of the same form already made.
-async function orderForRequest(client: Pick<Prisma.TransactionClient, "shopOrder">, input: PlaceInput) {
+export async function orderForRequest(client: Pick<Prisma.TransactionClient, "shopOrder">, input: Pick<PlaceInput, "personId" | "requestKey">) {
   if (!input.requestKey) return null;
   const order = await client.shopOrder.findUnique({
     where: { personId_requestKey: { personId: input.personId, requestKey: input.requestKey } },
@@ -851,25 +852,26 @@ export async function replaceDelivery(orderId: string, actorId: string, input: {
   if (!checked.ok) return no("bad_delivery", checked.message);
   const sealed = sealDelivery(checked.value);
   if (!sealed) return no("no_key", NO_KEY_MESSAGE);
+  let replacement: string | undefined;
   const result = await db().$transaction(async (tx): Promise<Result> => {
     const order = await lockedOrder(tx, orderId);
     if (!order) return no("not_found", "That order does not exist.");
     if (order.personId === actorId) return no("own_order", OWN_ORDER_MESSAGE);
     if (order.status !== "delivered" || !(await hasOnlyNoParcelLines(tx, orderId))) return no("wrong_status", "Only a sent no-parcel order has a link or code to replace.");
     await tx.shopOrder.update({ where: { id: orderId }, data: { deliveryCode: sealed } });
-    await recordAudit(tx, { actorId, action: "shop.order.delivery_replaced", targetType: "ShopOrder", targetId: orderId, reason: reason.reason });
+    replacement = (await recordAudit(tx, { actorId, action: "shop.order.delivery_replaced", targetType: "ShopOrder", targetId: orderId, reason: reason.reason })).id;
     return { ok: true };
   });
-  if (result.ok) await orderUpdate(orderId, "corrected");
+  if (result.ok) await orderUpdate(orderId, "corrected", replacement);
   return result;
 }
 
 // ---- Undoing a shipment ----
 
 // Owner: a lost or wrong parcel, or a mark made by mistake. The order goes back to placed for another attempt, and the fulfiller who
-// sent it holds the claim again if they can still take orders. The order stands and is not refunded. The payout for the undone attempt
-// is taken back with an adjustment row, so the next attempt pays once; the ledger is never edited. A delivered order's address was
-// already erased, so it has to be asked for again.
+// sent it holds the claim again if they can still take orders. The order stands and is not refunded. As in Pixl (owner, 24 Dec 2026),
+// the fulfiller keeps what the undone attempt paid and the next send pays again, so undoing never touches their balance. A delivered
+// order's address was already erased, so it has to be asked for again.
 export async function unfulfilOrder(orderId: string, actorId: string, reason: unknown): Promise<Result> {
   const checked = checkReason(reason);
   if (!checked.ok) return no("reason_required", checked.message);
@@ -892,18 +894,7 @@ export async function unfulfilOrder(orderId: string, actorId: string, reason: un
     });
     if (moved.count !== 1) return no("changed", CHANGED_MESSAGE);
 
-    let takenBackOre = 0;
     if (sent.shippedById) {
-      const attempt = await tx.auditEvent.findFirst({
-        where: { targetType: "ShopOrder", targetId: orderId, actorId: sent.shippedById, action: { in: ["shop.order.shipped", "shop.order.delivery_sent"] } },
-        orderBy: { createdAt: "desc" },
-        select: { after: true },
-      });
-      const payout = (attempt?.after as { payoutOre?: unknown } | null)?.payoutOre;
-      if (typeof payout === "number" && payout > 0) {
-        takenBackOre = payout;
-        await appendLedger(tx, sent.shippedById, { amountOre: -payout, kind: "adjustment", reason: `Shipment of ${order.number} undone` });
-      }
       const holder = await tx.person.findUnique({ where: { id: sent.shippedById }, select: { bannedAt: true } });
       const granted = await tx.roleGrant.count({ where: { personId: sent.shippedById, role: "fulfiller" } });
       if (holder && !holder.bannedAt && granted > 0) {
@@ -920,7 +911,7 @@ export async function unfulfilOrder(orderId: string, actorId: string, reason: un
       targetId: orderId,
       reason: checked.reason,
       before: { status: order.status, trackingNumber: sent.trackingNumber, carrier: sent.carrier, shippedById: sent.shippedById },
-      after: { status: "placed", takenBackOre },
+      after: { status: "placed" },
     });
     return { ok: true };
   });

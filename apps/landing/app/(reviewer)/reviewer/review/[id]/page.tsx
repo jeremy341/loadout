@@ -26,9 +26,11 @@ import { fetchBomRows } from "@/reviewer-dash/lib/bom";
 import { fetchHackatimeReportsForProject, fetchLapsesForProject, type HackatimeContributor } from "@/reviewer-dash/lib/hackatime";
 import { yswsShipsForReview } from "@/reviewer-dash/lib/ysws";
 import { renderMarkdown } from "@/reviewer-dash/lib/markdown";
-import { computeClaimedHours, hoursAndMinutes, round1 } from "@/reviewer-dash/lib/hours";
+import { computeClaimedHours, hoursAndMinutes, realShipClaim, round1 } from "@/reviewer-dash/lib/hours";
 import { isAllowedImageSrc, isSafeUrl } from "@/reviewer-dash/lib/safeUrl";
 import { githubRepoOwnerProfile } from "@/reviewer-dash/lib/githubRepoOwner";
+import { ErasureCallout } from "@/reviewer-dash/app/_components/ErasureNotice";
+import { erasureNotices } from "@/lib/platform/erasure-notice";
 import { ReviewForm } from "@/reviewer-dash/app/_components/ReviewForm";
 import { ReviewClosed } from "@/reviewer-dash/app/_components/ReviewClosed";
 import { FirstPassCard } from "@/reviewer-dash/app/_components/FirstPassCard";
@@ -100,7 +102,7 @@ import Tabs from "@/reviewer-dash/app/_ui/Tabs";
 import { Await } from "./Await";
 
 // The desk statuses a re-run of the evidence is offered for (review-decisions.ts RERUN_STATUSES, in the desk's words).
-const RERUN_STAGES = ["shipped", "fraud-review", "second_review"];
+const RERUN_STAGES = ["shipped", "fraud_review", "second_review"];
 
 export const metadata = { title: "Review desk" };
 export const dynamic = "force-dynamic";
@@ -183,9 +185,9 @@ export default async function ReviewDetail({
   // A reviewer restricted to one queue can't open a project from the other.
   // Treat it the same as a missing project rather than exposing that it exists.
   if (access.reviewQueues !== "both" && p.kind !== access.reviewQueues) notFound();
-  // Second pass (second pass) belongs to final reviewers, integrity reviewers and owners. A normal reviewer gets the same
-  // "not found" as a missing project, so the first-pass triage notes never reach them.
-  if (p.status === "second_review" && !access.canFraudReview) notFound();
+  // Second pass (second pass) belongs to final reviewers, integrity reviewers and owners, and so does a ship parked for its
+  // fraud score. A normal reviewer gets the same "not found" as a missing project, so the first-pass triage notes never reach them.
+  if ((p.status === "second_review" || p.status === "fraud_review") && !access.canFraudReview) notFound();
   // First pass: a project reserved for another reviewer can't be opened (owners
   // and full_queue reviewers exempt). The queue greys it out, this covers
   // someone typing the URL. See lib/reviewAssignment.ts.
@@ -230,7 +232,9 @@ export default async function ReviewDetail({
   const finalReviewer = access.isOwner || access.canSecondPass;
   // Pending first-pass pay a final reviewer can still take back while the ship waits for the final pass.
   const firstPassPay =
-    deskShip && isFinalStage && finalReviewer && !isOwn ? await pendingFirstPassPay(db(), deskShip.id, deskShip.firstPassBy) : null;
+    deskShip && (isFinalStage || p.status === "fraud_review") && finalReviewer && !isOwn
+      ? await pendingFirstPassPay(db(), deskShip.id, deskShip.firstPassBy)
+      : null;
   const canExtend = !!deskShip && !!deadline && access.isOwner && !isOwn && !p.banned_at;
   // Reviewer-side unship and send back show by the same rules the actions enforce (reviewGates.ts): owners and final reviewers,
   // never on your own project or while a hold is set, and an owner only for a real ship (mayUnship checks it again there).
@@ -238,10 +242,11 @@ export default async function ReviewDetail({
     unshipRefusal(access, gateShip) === null
       ? isReal && p.status === "approved"
         ? "This project is approved. Unshipping sends it back to draft, takes back the Ore it earned and clears the review, so it starts again from the first pass."
-        : unshipWarning(p.status === "fraud-review" ? "fraud_review" : p.status)
+        : unshipWarning(p.status)
       : null;
   const canSendBack = sendBackRefusal(access, gateShip) === null && canReview;
   const shippedAt = (p as { shipped_at?: string | null }).shipped_at ?? null;
+  const erasure = isReal ? (await erasureNotices([p.id], { viewerId: access.session.personId })).get(p.id) : undefined;
   // Viewing must never reserve a project; only an explicit POST may claim it.
   const currentClaim = activeReviewClaim(p, Date.now(), REVIEW_LOCK_MS);
   const hasActiveClaim = currentClaim === viewer;
@@ -293,19 +298,18 @@ export default async function ReviewDetail({
   const ownerJournals = journals.filter((j) => j.user_id === p.user_id);
   const journalHours = sumHours(journals, true);
   const rawJournalHours = sumHours(journals, false);
-  const journalDeflatedHours = Math.max(0, round1(rawJournalHours - journalHours));
   const hasHackatimeData = hackatimeReports.some((person) => person.report.totalSeconds !== null);
   const hackatimeTotalSeconds = hackatimeReports.reduce((sum, person) => sum + (person.report.totalSeconds ?? 0), 0);
   const hackatimeHours = hasHackatimeData ? round1(hackatimeTotalSeconds / 3600) : null;
   const ownerSeconds = hackatimeByUser.get(p.user_id)?.totalSeconds;
   const ownerHackatimeHours = ownerSeconds == null ? null : round1(ownerSeconds / 3600);
   // Evidence hours are display-only; claimed hours and verdict defaults keep their existing inputs.
-  const hours = computeClaimedHours({
-    hackatimeSeconds: p.hackatime_seconds,
-    kind: p.kind,
-    ownerUserId: p.user_id,
-    journals,
-  });
+  // A real ship's claim is the platform's: on an update ship, the earlier ship counts at what was approved for it.
+  const realClaim = isReal ? realShipClaim(Number(p.prior_approved_hours) || 0, journals) : null;
+  const hours = realClaim
+    ? realClaim.claimed
+    : computeClaimedHours({ hackatimeSeconds: p.hackatime_seconds, kind: p.kind, ownerUserId: p.user_id, journals });
+  const journalDeflatedHours = realClaim ? realClaim.deflated : Math.max(0, round1(rawJournalHours - journalHours));
   // Hours and minutes are shown from the unrounded sums: rounding to a tenth first turns 1h 15m into 1h 18m.
   // What the screen calls "logged" is what the builder logged, before any cut. What is credited stays `hours`.
   const exactSum = (rows: typeof journals) => rows.reduce((s, j) => s + (Number(j.hours) || 0), 0);
@@ -1196,6 +1200,8 @@ export default async function ReviewDetail({
               )}
             </Callout>
           )}
+
+          {erasure && <ErasureCallout notice={erasure} />}
 
           {ageFlag && (
             <Callout tone="warning" icon="important">

@@ -1,6 +1,7 @@
 // Reads for Saved projects, project search and the Explore rails. Server only (uses the database). Rows carry handles, never an
-// email or a display name, and only projects the viewer may see (public: approved, owner not banned; plus the viewer's
-// own projects in listBookmarks). The pure rules are in search.ts, bookmarks.ts and toolbelt.ts; this file only fetches.
+// email or a display name, and only projects the viewer may see (public: approved, owner not banned, not another sponsor
+// guest's, no block either way; plus the viewer's own projects in listBookmarks). The pure rules are in search.ts, bookmarks.ts
+// and toolbelt.ts; this file only fetches.
 //
 // API:
 //   SEARCH_DEFAULT_LIMIT = 8, SEARCH_MAX_LIMIT = 30, RAIL_SIZE = 6, SEARCH_WINDOW = 300
@@ -26,6 +27,7 @@
 //       canEquip accepts. includeBlocked true: also rows it refuses, each with `equip: { ok: false, code, reason }` (for example
 //       "already-equipped" shows as code "duplicate", a maker block as "blocked"). unavailable is the reason the whole project
 //       can't equip right now ("not-your-project" | "project-status" | "limit") or null.
+import { notBlockedWith } from "./blocks-data";
 import { LIVE_PROJECT, NOT_ARCHIVED } from "./project-shelf";
 import { db } from "./db";
 import { canBookmark } from "./bookmarks";
@@ -35,6 +37,7 @@ import { usedByCounts } from "./profile-data";
 import { TRACKS, type Track } from "./progress";
 import { rankResults, parseSearchQuery } from "./search";
 import { repoHost } from "./search-view";
+import { noOtherGuests } from "./sponsor-login";
 import { canEquip, EQUIP_STATUSES, TOOLBELT_MAX_PER_PROJECT, activeUses, type EquipCode } from "./toolbelt";
 import { trackBySlug } from "./tracks";
 
@@ -136,8 +139,12 @@ export async function countBookmarks(viewerId: string): Promise<number> {
 }
 
 // The shared "what may a stranger see" filter. Every project is public, drafts included (owner, 16 Nov 2026); only a banned
-// project or a banned owner is left out.
-const publicWhere = { status: { not: "banned" }, ...LIVE_PROJECT, owner: { bannedAt: null } } as const;
+// project, an archived or rejected one, a banned owner, another sponsor guest's project or a builder blocked either way is left out.
+const publicWhere = (viewerId: string) => ({
+  status: { not: "banned" },
+  ...LIVE_PROJECT,
+  owner: { bannedAt: null, ...noOtherGuests(viewerId), ...notBlockedWith(viewerId) },
+});
 
 type Where = NonNullable<Parameters<ReturnType<typeof db>["project"]["findMany"]>[0]>["where"];
 
@@ -162,7 +169,7 @@ function matchWhere(viewerId: string, opts: SearchOptions, extra: Where[] = []):
   if (opts.savedOnly) and.push({ bookmarks: { some: { personId: viewerId } } });
   if (opts.excludeProjectId) and.push({ id: { not: opts.excludeProjectId } });
   for (const part of extra) if (part) and.push(part);
-  return { where: { ...publicWhere, AND: and }, tokens: parsed.tokens };
+  return { where: { ...publicWhere(viewerId), AND: and }, tokens: parsed.tokens };
 }
 
 async function fetchWindow(where: Where): Promise<Candidate[]> {
@@ -192,7 +199,7 @@ export async function listBookmarks(viewerId: string, opts: { limit?: number; of
   const rows = await db().projectBookmark.findMany({
     where: {
       personId: viewerId,
-      project: { OR: [{ ownerId: viewerId, ...NOT_ARCHIVED }, publicWhere] },
+      project: { OR: [{ ownerId: viewerId, ...NOT_ARCHIVED }, publicWhere(viewerId)] },
     },
     orderBy: [{ createdAt: "desc" }, { id: "asc" }],
     skip: offset,
@@ -209,16 +216,16 @@ export async function discoverRails(viewerId: string): Promise<{
   mostUsed: SearchRow[];
   savedByTrack: { track: Track; rows: BookmarkRow[] }[];
 }> {
-  const newestRows = await db().project.findMany({ where: publicWhere, orderBy: [{ createdAt: "desc" }, { id: "asc" }], take: RAIL_SIZE, select });
+  const newestRows = await db().project.findMany({ where: publicWhere(viewerId), orderBy: [{ createdAt: "desc" }, { id: "asc" }], take: RAIL_SIZE, select });
   const usedGroups = await db().toolbeltUse.groupBy({
     by: ["toolId"],
-    where: { status: "confirmed", project: { ...LIVE_PROJECT, owner: { bannedAt: null } }, tool: publicWhere },
+    where: { status: "confirmed", project: { ...LIVE_PROJECT, owner: { bannedAt: null } }, tool: publicWhere(viewerId) },
     _count: { _all: true },
     orderBy: [{ _count: { toolId: "desc" } }, { toolId: "asc" }],
     take: RAIL_SIZE,
   });
   const usedIds = usedGroups.map((g) => g.toolId);
-  const usedRows = usedIds.length ? await db().project.findMany({ where: { ...publicWhere, id: { in: usedIds } }, select }) : [];
+  const usedRows = usedIds.length ? await db().project.findMany({ where: { ...publicWhere(viewerId), id: { in: usedIds } }, select }) : [];
   const usedOrder = new Map(usedIds.map((id, i) => [id, i]));
   usedRows.sort((a, b) => (usedOrder.get(a.id) ?? 0) - (usedOrder.get(b.id) ?? 0));
 

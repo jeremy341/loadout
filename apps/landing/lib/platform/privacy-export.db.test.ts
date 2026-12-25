@@ -41,6 +41,9 @@ describe.skipIf(!process.env.DATABASE_URL)("personal data export records", () =>
     await db().projectCollaborator.create({
       data: { projectId: ownProject.id, personId: otherPersonId, status: "invited", invitedById: personId, createdAt: NOW },
     });
+    await db().toolbeltUse.create({ data: { projectId: ownProject.id, toolId: project.id, note: "Why I used this tool", createdAt: NOW } });
+    // Someone else's note about using this person's project is theirs, not part of this export.
+    await db().toolbeltUse.create({ data: { projectId: project.id, toolId: ownProject.id, note: "The other builder's note", createdAt: NOW } });
 
     itemId = `item-${RUN}`;
     await db().shopItem.create({ data: { id: itemId, name: "Saved item", kind: "sticker", baseOre: 20, tracks: [] } });
@@ -120,6 +123,7 @@ describe.skipIf(!process.env.DATABASE_URL)("personal data export records", () =>
       collaboratorInvitations: [{ collaboratorHandle: `${RUN}-other`, projectTitle: "Own project", status: "invited" }],
       shopSaves: [{ itemId, itemName: "Saved item", createdAt: NOW.toISOString() }],
       toolbeltBlocks: [{ handle: `${RUN}-other`, createdAt: NOW.toISOString() }],
+      toolbeltUses: [{ projectTitle: "Own project", toolTitle: "Commented project", note: "Why I used this tool", status: "pending", createdAt: NOW.toISOString(), decidedAt: null }],
       hackatimeProjects: [{ name: "Focus project", totalSeconds: 7200 }],
       supportTickets: [{
         title: "Help request",
@@ -139,5 +143,19 @@ describe.skipIf(!process.env.DATABASE_URL)("personal data export records", () =>
       requisitionUses: [{ track: "Tools", usedAt: NOW.toISOString() }],
       referralsReceived: [{ otherHandle: `${RUN}-other`, createdAt: NOW.toISOString() }],
     });
+  });
+
+  test("returns the shelf marks, edit time and share of a lowered total, without the staff id behind a rejection", async () => {
+    const { id } = await db().project.create({
+      data: { ownerId: personId, title: "Shelved project", track: "Tools", archivedAt: NOW, rejectedAt: NOW, rejectReason: "No demo", rejectBy: "staff-person-id", revertedAt: NOW },
+      select: { id: true },
+    });
+    await db().journalEntry.create({ data: { projectId: id, authorId: personId, title: "Cut entry", body: "Soldered.", hours: 2, totalCutMinutes: 30, editedAt: NOW } });
+    const exported = JSON.parse(JSON.stringify(await buildExport(personId, NOW)));
+    const stamp = NOW.toISOString();
+    expect(exported.projects.find((row: { title: string }) => row.title === "Shelved project")).toMatchObject({ archivedAt: stamp, rejectedAt: stamp, rejectReason: "No demo", revertedAt: stamp });
+    expect(JSON.stringify(exported)).toContain('"totalCutMinutes":30');
+    expect(JSON.stringify(exported)).toContain(`"editedAt":"${stamp}"`);
+    expect(JSON.stringify(exported)).not.toContain("staff-person-id");
   });
 });

@@ -69,6 +69,7 @@ export const EXPORT_JOURNAL_FIELDS = {
   hours: true,
   status: true,
   keptMinutes: true,
+  totalCutMinutes: true,
   reviewReason: true,
   createdAt: true,
   updatedAt: true,
@@ -149,6 +150,7 @@ export async function buildExport(personId: string, now: Date = new Date()): Pro
     staffSetting,
     toolbeltBlocks,
     supportTickets,
+    toolbeltUses,
   ] =
     await Promise.all([
       db().project.findMany({
@@ -319,6 +321,12 @@ export async function buildExport(personId: string, now: Date = new Date()): Pro
           messages: { orderBy: { createdAt: "asc" }, select: { authorKind: true, text: true, createdAt: true } },
         },
       }),
+      // The tools equipped on the person's own projects, with the note they wrote. Another builder's note about using theirs is not.
+      db().toolbeltUse.findMany({
+        where: { project: { ownerId: personId } },
+        orderBy: { createdAt: "asc" },
+        select: { note: true, status: true, createdAt: true, decidedAt: true, project: { select: { title: true } }, tool: { select: { title: true } } },
+      }),
     ]);
 
   // The Slack bot's data is keyed by the Slack id on the person row. A person with no Slack id gets the empty values.
@@ -404,6 +412,7 @@ export async function buildExport(personId: string, now: Date = new Date()): Pro
     shopSaves: shopSaves.map((save) => ({ itemId: save.itemId, itemName: save.item.name, createdAt: save.createdAt })),
     staffSettings: staffSetting,
     toolbeltBlocks: toolbeltBlocks.map((block) => ({ handle: block.blocked.handle, createdAt: block.createdAt })),
+    toolbeltUses: toolbeltUses.map(({ project, tool, ...use }) => ({ projectTitle: project.title, toolTitle: tool.title, ...use })),
     supportTickets: supportTickets.map((ticket) => ({
       title: ticket.title,
       text: ticket.text,

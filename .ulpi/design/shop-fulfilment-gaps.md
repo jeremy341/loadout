@@ -34,5 +34,6 @@ own region; at phone width the existing card lists apply. Targets stay at least 
 ## Acceptance
 
 Buyer price, visibility and stock match checkout. A code never appears in a log, audit row, notice, export or staff list. Refunds,
-payouts and reversals are ledger rows; nothing is edited. No money moves and no HCB call. Keyboard and screen reader can do every
+payouts and reversals are ledger rows; nothing is edited. Undoing a shipment keeps the fulfiller's payout, and sending the order
+again pays again, as in Pixl (owner, 24 Dec 2026). No money moves and no HCB call. Keyboard and screen reader can do every
 step. No new design-debt counts.

@@ -11,7 +11,7 @@ import { balances } from "./ledger";
 import { notify } from "./notifications-data";
 import { customOrderDm } from "./notices";
 import { customOrderNotice } from "./order-notices";
-import { acceptCustomOrderQuote, canSubmitCustomOrder, calculateCustomQuote, checkCustomOrderQuote, checkCustomOrderRequest, customOrdersEnabled, requestEligibility, transitionCustomOrder, type AcceptCustomOrderTx, type CustomOrderQuoteSnapshot, type CustomOrderStatus, type Eligibility } from "./custom-orders";
+import { acceptCustomOrderQuote, canSubmitCustomOrder, calculateCustomQuote, checkCustomOrderQuote, checkCustomOrderRequest, customOrdersEnabled, customOrderShortId, requestEligibility, transitionCustomOrder, type AcceptCustomOrderTx, type CustomOrderQuoteSnapshot, type CustomOrderStatus, type Eligibility } from "./custom-orders";
 import { requisitionsAvailable, requisitionsEarned, type RequisitionCounts } from "./requisitions";
 import { TRACKS, type Track } from "./progress";
 import type { TrackHours } from "./shop";
@@ -112,7 +112,7 @@ async function queueCustomOrderAlert(orderId: string, env: Record<string, string
     });
     const recipients = alertRecipients(rows.map((row) => ({ personId: row.personId, slackId: row.person.slackId, bannedAt: row.person.bannedAt })), order.personId);
     const text = orderAlertText({
-      number: `CO-${orderId.slice(0, 12)}`,
+      number: `CO-${customOrderShortId(orderId)}`,
       lines: [{ name: `Custom Order: ${order.itemName ?? "request details removed"}`, quantity: 1 }],
       at: order.createdAt,
     });

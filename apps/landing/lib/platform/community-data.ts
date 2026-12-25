@@ -52,11 +52,11 @@ const ERA_LATEST = 3;
 const ERA_COUNTED_WHERE = { ...LIVE_PROJECT, status: { not: "banned" }, approvedMinutes: { gte: 60 }, owner: { bannedAt: null } } as const;
 
 // What This Era shows beside the meter: the viewer's own Era Points and the projects that added points most recently, newest
-// first. It is a feed, not a ranking.
+// first. It is a feed, not a ranking. A builder blocked either way is left out of the feed, as in Explore.
 export async function eraContributions(viewerId: string): Promise<{ yours: number; latest: EraContribution[] }> {
   const [latest, mine] = await Promise.all([
     db().project.findMany({
-      where: ERA_COUNTED_WHERE,
+      where: { ...ERA_COUNTED_WHERE, owner: { bannedAt: null, ...notBlockedWith(viewerId) } },
       orderBy: [{ statusChangedAt: { sort: "desc", nulls: "last" } }, { id: "asc" }],
       take: ERA_LATEST,
       select: { id: true, title: true, approvedMinutes: true, owner: { select: { handle: true } } },

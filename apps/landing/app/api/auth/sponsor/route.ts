@@ -1,7 +1,13 @@
 import { NextResponse } from "next/server";
 import { clientIp, UNKNOWN_IP } from "@/lib/platform/client-ip";
 import { SIGN_IN_PATH, type SignInError } from "@/lib/platform/hca";
-import { PLATFORM_GATE_COOKIE, platformGateCookieOptions, platformGateEnabled, platformGateToken } from "@/lib/platform/platform-gate";
+import {
+  PLATFORM_GATE_COOKIE,
+  platformGateCookieOptions,
+  platformGateEnabled,
+  platformUnlockLasts,
+  shortPlatformGateToken,
+} from "@/lib/platform/platform-gate";
 import { publicUrl } from "@/lib/platform/public-origin";
 import { checkLimit, rateLimitHeaders } from "@/lib/platform/rate-limit-db";
 import { sameOrigin } from "@/lib/platform/same-origin";
@@ -14,7 +20,7 @@ export const dynamic = "force-dynamic";
 // POST /api/auth/sponsor   takes the shared sponsor password and opens a session for a new private sponsor guest account that, with its
 // session and everything it writes, is deleted after 20 minutes (sponsor-account.ts, the sponsor-cleanup job). Off unless
 // LOADOUT_SPONSOR_PASSWORD is set to 12 characters or more. When the shared platform gate is on, the sponsor password also sets the
-// gate cookie, so a sponsor needs one password. Guesses are rate limited per IP, as on the access-password route; a wrong password
+// gate cookie, so a sponsor needs one password. That unlock ends with the guest account; a longer one the visitor already holds is kept. Guesses are rate limited per IP, as on the access-password route; a wrong password
 // gets one generic message and nothing that was typed is echoed back.
 const SPONSOR_PER_MINUTE = { limit: 10, windowMs: 60_000 } as const;
 const SHARED_PER_MINUTE = { limit: 100, windowMs: 60_000 } as const;
@@ -58,13 +64,22 @@ async function passwordMatches(request: Request): Promise<boolean> {
   return checkSponsorPassword(form?.get("password"));
 }
 
+function holdsLongerUnlock(request: Request, seconds: number): boolean {
+  const prefix = `${PLATFORM_GATE_COOKIE}=`;
+  const cookies = (request.headers.get("cookie") ?? "").split(";").map((part) => part.trim());
+  return cookies.some((part) => part.startsWith(prefix) && platformUnlockLasts(part.slice(prefix.length), seconds));
+}
+
 // The guest's session cookie, and the platform gate cookie when the gate is on, on the redirect into the dashboard.
 async function signedIn(request: Request, personId: string, now: Date): Promise<Response> {
   const { token, expires } = await createSession(personId, now, null, SPONSOR_TTL_MS);
   const response = NextResponse.redirect(publicUrl(request, "/dashboard/projects"), 303);
   response.headers.set("Cache-Control", "no-store");
   response.cookies.set(SESSION_COOKIE, token, sessionCookieOptions(expires));
-  if (platformGateEnabled()) response.cookies.set(PLATFORM_GATE_COOKIE, platformGateToken(), platformGateCookieOptions());
+  const unlockSeconds = SPONSOR_TTL_MS / 1000;
+  if (platformGateEnabled() && !holdsLongerUnlock(request, unlockSeconds)) {
+    response.cookies.set(PLATFORM_GATE_COOKIE, shortPlatformGateToken(unlockSeconds), { ...platformGateCookieOptions(), maxAge: unlockSeconds });
+  }
   return response;
 }
 

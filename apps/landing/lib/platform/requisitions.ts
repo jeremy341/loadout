@@ -41,7 +41,7 @@ export function requisitionsAvailable(earned: RequisitionCounts, used: readonly 
   return available;
 }
 
-export type RequisitionReason = "no_requisition_available" | "wrong_track" | "under_minimum" | "general_item" | "ok";
+export type RequisitionReason = "no_requisition_available" | "wrong_track" | "under_minimum" | "general_item" | "at_cap" | "ok";
 
 export type RequisitionOffer = {
   eligible: boolean;
@@ -54,8 +54,8 @@ export type RequisitionOffer = {
   priceWith: number;
 };
 
-// What a Field Requisition would do on one item. It stacks with the level discount, capped at 40%. When the item is not
-// eligible, percentWith and priceWith are the plain level-discount figures.
+// What a Field Requisition would do on one item. It stacks with the level discount, capped at 40%. A ticket that would take
+// nothing off is never used up (at_cap). When the item is not eligible, percentWith and priceWith are the plain level-discount figures.
 export function requisitionOffer(item: ShopItem, price: ShopPrice, available: RequisitionCounts): RequisitionOffer {
   let track: Track | null = null;
   let count = 0;
@@ -66,18 +66,22 @@ export function requisitionOffer(item: ShopItem, price: ShopPrice, available: Re
     }
   }
   const anywhere = TRACKS.some((entry) => available[entry] > 0);
+  const capped = Math.min(DISCOUNT_CAP_PERCENT, price.percent + REQUISITION_PERCENT);
+  const saves = Math.round(item.baseOre * (1 - capped / 100)) < price.final;
   const reason: RequisitionReason =
     item.tracks.length === 0
       ? "general_item"
       : item.baseOre < REQUISITION_MIN_ORE
         ? "under_minimum"
         : count > 0
-          ? "ok"
+          ? saves
+            ? "ok"
+            : "at_cap"
           : anywhere
             ? "wrong_track"
             : "no_requisition_available";
   const eligible = reason === "ok";
-  const percentWith = eligible ? Math.min(DISCOUNT_CAP_PERCENT, price.percent + REQUISITION_PERCENT) : price.percent;
+  const percentWith = eligible ? capped : price.percent;
   return { eligible, reason, available: count, track, percentWith, priceWith: Math.round(item.baseOre * (1 - percentWith / 100)) };
 }
 
@@ -92,6 +96,8 @@ export function requisitionReasonText(reason: RequisitionReason): string | null 
       return `Requisitions need an item of ${REQUISITION_MIN_ORE} Ore or more.`;
     case "wrong_track":
       return "This item is in another track.";
+    case "at_cap":
+      return `This price is already at the ${DISCOUNT_CAP_PERCENT}% cap, so a Field Requisition would take nothing off. Keep it for later.`;
     case "no_requisition_available":
       return "You have no Field Requisition for this track yet.";
   }

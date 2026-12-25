@@ -1,5 +1,5 @@
 // Idea reads and writes. Server only (uses the database). Pure rules are in ideas.ts.
-// Every list hides banned authors and anyone blocked either way with the viewer. A list shows the newest 100 ideas of the chosen
+// Every list hides banned authors, anyone blocked either way with the viewer and other sponsor guests' ideas. A list shows the newest 100 ideas of the chosen
 // status, ranked by score and then newest. Idea status changes are audited (AuditEvent, action "idea.status"), as is accepting an
 // application (which takes the idea). Declining and voting are not audited.
 //
@@ -22,6 +22,7 @@ import { tell } from "./notices";
 import { clipText } from "./notifications";
 import { notify } from "./notifications-data";
 import { createRateLimiter } from "./rate-limit";
+import { noOtherGuests } from "./sponsor-login";
 import {
   canApply,
   canDecide,
@@ -112,7 +113,7 @@ export async function listIdeas(viewerId: string, options: IdeaListOptions = {})
   const where: Prisma.IdeaWhereInput = {
     status,
     removedAt: null,
-    author: { bannedAt: null, ...notBlockedWith(viewerId) },
+    author: { bannedAt: null, ...notBlockedWith(viewerId), ...noOtherGuests(viewerId) },
     ...(query
       ? {
           OR: [

@@ -9,7 +9,8 @@
 // a person it is a "Name (staff id)" label (labelOf). The real authorisation always uses Person ids.
 //
 // Status words: submitted and in-review are Pixl's "shipped" (a reviewer's lock is the claim, not a status); second-pass is
-// "second_review" (with first_pass_verdict "banned" for a ban proposal); needs-changes is "needs_changes".
+// "second_review" (with first_pass_verdict "banned" for a ban proposal); fraud-review (parked for its fraud score) is
+// "fraud_review"; needs-changes is "needs_changes".
 //
 // Sample ships are shown outside production, or when LOADOUT_REVIEWER_SAMPLES=1 explicitly opts them into production.
 
@@ -72,6 +73,7 @@ const BASE_USER = {
 export function reviewStatusOf(shipStatus: string): string {
   if (shipStatus === "submitted" || shipStatus === "in-review") return "shipped";
   if (shipStatus === "second-pass") return "second_review";
+  if (shipStatus === "fraud-review") return "fraud_review";
   if (shipStatus === "needs-changes") return "needs_changes";
   return shipStatus;
 }

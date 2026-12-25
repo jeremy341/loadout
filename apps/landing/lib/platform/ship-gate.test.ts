@@ -97,6 +97,13 @@ describe("checkShip", () => {
     expect(codes(good, [entry()], { ...ready, readmeText: Array(120).fill("word").join(" ") })).toEqual([]);
   });
 
+  it("says only GitHub is read when there is no README to read", () => {
+    const hosted = { ...good, repoUrl: "https://gitlab.com/someone/log-table" };
+    const blocker = checkShip(hosted, [entry()], NOW, { ...ready, readmeText: "" }).blockers[0];
+    expect(blocker.code).toBe("readme_missing");
+    expect(blocker.message).toContain("Only GitHub repositories are read");
+  });
+
   it("waits for unknown Lapse availability and only blocks on a known empty source", () => {
     const software = checkShip(good, [entry()], NOW, ready).items;
     expect(software.filter((i) => i.state === "waiting").map((i) => i.code)).toEqual(["images_waiting", "readme_waiting", "hackatime_waiting"]);

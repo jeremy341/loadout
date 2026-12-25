@@ -2,6 +2,7 @@ import { NOT_ARCHIVED } from "@/lib/platform/project-shelf";
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { notBlockedWith } from "@/lib/platform/blocks-data";
+import { noOtherGuests } from "@/lib/platform/sponsor-login";
 import { db } from "@/lib/platform/db";
 import { admissionRefusal } from "@/lib/platform/eligibility-gate";
 import { deleteJournalMedia, mediaWriteDeps } from "@/lib/platform/media-data";
@@ -36,7 +37,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       id,
       deletedAt: null,
       // Archived: nobody here. Rejected: the owner only.
-      project: { status: { not: "banned" }, ...NOT_ARCHIVED, OR: [{ rejectedAt: null }, { ownerId: viewer.id }], owner: { bannedAt: null, ...notBlockedWith(viewer.id) } },
+      project: { status: { not: "banned" }, ...NOT_ARCHIVED, OR: [{ rejectedAt: null }, { ownerId: viewer.id }], owner: { bannedAt: null, ...notBlockedWith(viewer.id), ...noOtherGuests(viewer.id) } },
     },
     select: { path: true, entryId: true, kind: true, project: { select: { ownerId: true } } },
   });

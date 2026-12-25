@@ -15,6 +15,8 @@ import type { FormState } from "@/lib/platform/actions";
 import { STATUS } from "@/lib/platform/project-status";
 import { shipChecksLeft, shipChecksLine } from "@/lib/platform/project-tabs";
 import { checkChangeNote } from "@/lib/platform/review-rules";
+import { HELD_MESSAGE } from "@/lib/platform/ship";
+import { TAKE_BACK_FINAL_MESSAGE } from "@/lib/platform/submission-deadline";
 import { AI_DESCRIPTION_MAX, AI_USE_CATEGORIES, CAPABILITY_STATEMENT_MAX, type AiUseCategory } from "@/lib/platform/project-record";
 import { requestUpdate, submitShip, unsubmitShip } from "@/lib/platform/ship-actions";
 import type { ShipItem } from "@/lib/platform/ship-gate";
@@ -82,23 +84,32 @@ function StepTitle({ step, children }: Readonly<{ step: number; children: string
   );
 }
 
-// "Take it back" and "Request an update": one button, one server action, the page refreshes with the new status.
+// "Take it back" and "Request an update": one button, one server action, the page refreshes with the new status. With finalWarning
+// (or once the server asks), the warning shows above the button and has to be ticked first.
 function ActionButton({
   action,
   projectId,
   label,
   pendingLabel,
-}: Readonly<{ action: (prev: FormState, data: FormData) => Promise<FormState>; projectId: string; label: string; pendingLabel: string }>) {
+  finalWarning = false,
+}: Readonly<{ action: (prev: FormState, data: FormData) => Promise<FormState>; projectId: string; label: string; pendingLabel: string; finalWarning?: boolean }>) {
   const [state, run, pending] = useActionState(action, idle);
   const router = useRouter();
   useEffect(() => {
     if (state.status === "saved") router.refresh();
   }, [state, router]);
+  const serverAsks = state.status === "error" && state.field === "confirmFinal";
   return (
     <form action={run} className="pf-ship-action">
       <input type="hidden" name="projectId" value={projectId} />
+      {finalWarning || serverAsks ? (
+        <>
+          <Callout tone="warning" live={serverAsks}>{TAKE_BACK_FINAL_MESSAGE}</Callout>
+          <Checkbox name="confirmFinal" value="yes" required label="I understand I can't submit it again" />
+        </>
+      ) : null}
       <Button type="submit" variant="primary" loading={pending} loadingLabel={pendingLabel}>{label}</Button>
-      {state.status === "error" ? <Callout tone="error" live>{state.message}</Callout> : null}
+      {state.status === "error" && !serverAsks ? <Callout tone="error" live>{state.message}</Callout> : null}
     </form>
   );
 }
@@ -388,6 +399,8 @@ export function ShipPanel({
   aiGeneratedDescription,
   doneHref,
   status,
+  held = false,
+  takeBackFinal = false,
   items,
   triggerReason,
   needsNote,
@@ -407,6 +420,10 @@ export function ShipPanel({
   // Where a saved submission goes: the project's Ship tab.
   doneHref: string;
   status: string;
+  // A held ship can't be taken back.
+  held?: boolean;
+  // Taking it back now would leave no way to submit it again (submission-deadline.ts takeBackIsFinal).
+  takeBackFinal?: boolean;
   items: readonly ShipItem[];
   triggerReason: string | null;
   needsNote: boolean;
@@ -421,8 +438,8 @@ export function ShipPanel({
       <div className="pf-ship-flow">
         <Panel title="Review status" tone="accent" className="pf-ship-panel pf-ship-status" bodyClassName="pf-ship-panel-body">
           <SubmissionStamp />
-          <p className="pf-ship-state" data-ship="submitted">Submitted. Nobody has picked it up yet, so you can still take it back to edit it.</p>
-          <ActionButton action={unsubmitShip} projectId={projectId} label="Take it back" pendingLabel="Taking it back" />
+          <p className="pf-ship-state" data-ship="submitted">{held ? `Submitted. ${HELD_MESSAGE}` : takeBackFinal ? "Submitted. Nobody has picked it up yet." : "Submitted. Nobody has picked it up yet, so you can still take it back to edit it."}</p>
+          {held ? null : <ActionButton action={unsubmitShip} projectId={projectId} label="Take it back" pendingLabel="Taking it back" finalWarning={takeBackFinal} />}
         </Panel>
       </div>
     );

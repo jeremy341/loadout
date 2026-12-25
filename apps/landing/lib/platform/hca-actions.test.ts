@@ -76,6 +76,11 @@ const fakePrisma = {
     update: async ({ data }: { data: Record<string, unknown> }) => { personWrites.push(data); return {}; },
     create: async ({ data }: { data: Record<string, unknown> }) => { personWrites.push(data); return { id: "new-person" }; },
   },
+  // No account on record was erased while banned (erased-ban.db.test.ts covers the ones that were).
+  erasedBan: {
+    findUnique: async () => null,
+    count: async () => 0,
+  },
   ban: {
     findMany: async () => openBans,
   },

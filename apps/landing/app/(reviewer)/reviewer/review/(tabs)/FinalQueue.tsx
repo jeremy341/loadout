@@ -4,6 +4,7 @@ import type { requirePage } from "@/reviewer-dash/lib/guard";
 import { slackHandles } from "@/reviewer-dash/lib/slack";
 import { Card, CardHeader, Muted } from "@/reviewer-dash/app/_ui/ui";
 import { ReviewTable } from "@/reviewer-dash/app/_components/ReviewTable";
+import { erasureDays } from "@/reviewer-dash/app/_components/ErasureNotice";
 import { QueueFilters } from "./QueueFilters";
 import { QueuePagination } from "./QueuePagination";
 import { findQueueRows, paginate, queryValue, type Query } from "./queue-view";
@@ -39,7 +40,7 @@ export async function FinalQueue({ access, params, path, title, icon, source, em
           </QueueFilters>
           <Muted className="ml-auto text-sm">{total.toLocaleString()} of {source.length.toLocaleString()} ships</Muted>
         </div>
-        <ReviewTable makerLinks={access.isOwner} rows={rows} handles={handles}
+        <ReviewTable makerLinks={access.isOwner} rows={rows} handles={handles} erasure={await erasureDays(rows, access.session.personId)}
           flaggedIds={rows.map((row) => Number(row.id)).filter((id) => flaggedIds.has(id))}
           emptyLabel={search || flagged ? "No ships match these filters." : emptyLabel} />
       </Card>

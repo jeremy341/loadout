@@ -128,6 +128,7 @@ export async function setShopItemPricing(id: string, input: { baseOre: number; s
   const result = await db().$transaction(async (tx) => {
     const row = await tx.shopItem.findUnique({ where: { id }, select: { name: true, baseOre: true, priceSourceUrl: true, altSourceUrl: true, priceSetAt: true, deletedAt: true, reservedForId: true } });
     if (!row || row.deletedAt) return { ok: false as const, message: "That item is not in the shop." };
+    if (row.reservedForId && input.baseOre === 0) return { ok: false as const, message: "A personal item needs a price above 0." };
     const priced = row.baseOre !== input.baseOre;
     await tx.shopItem.update({
       where: { id },

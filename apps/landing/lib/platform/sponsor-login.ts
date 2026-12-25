@@ -40,6 +40,12 @@ export function isSponsorViewer(viewer: { roles?: readonly string[] }): boolean 
   return viewer.roles?.includes(SPONSOR_ROLE) ?? false;
 }
 
+// Spread into a Person filter (a query on people, or an owner or author relation): what a guest writes is seen by that guest only.
+// The rest of the platform stays open to a guest as to anyone.
+export function noOtherGuests(viewerId: string) {
+  return { AND: [{ OR: [{ id: viewerId }, { roles: { none: { role: SPONSOR_ROLE } } }] }] };
+}
+
 export function sponsorGuestEmail(id: string): string {
   return `sponsor-${id}@${SPONSOR_EMAIL_DOMAIN}`;
 }

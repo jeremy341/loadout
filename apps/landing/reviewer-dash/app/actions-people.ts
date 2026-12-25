@@ -8,6 +8,7 @@
 import { redirect } from "next/navigation";
 import { databaseConfigured, db } from "@/lib/platform/db";
 import * as live from "@/lib/platform/moderation-data";
+import { revokeAdmin } from "@/app/(reviewer)/reviewer/superadmin/bootstrap";
 import { liftProjectBan, setProjectArchived, setProjectRejected } from "@/lib/platform/desk-extras";
 import type { FormState } from "@/lib/platform/actions";
 import { removeIdea, restoreIdea } from "@/lib/platform/ideas-data";
@@ -31,7 +32,7 @@ import {
 } from "../lib/roles";
 import { iso, PROJECTS } from "../lib/sample/index";
 import { patchProject, store } from "../lib/sample/store";
-import { peopleStore, playerById, playerEdits, undoPersistedTeamRoleChange } from "../lib/sample/people-data";
+import { peopleStore, playerById, playerEdits, TeamChangeRefused, undoPersistedTeamRoleChange, type UndoCheck } from "../lib/sample/people-data";
 import { getTeamRoleTarget, isOwnerTarget, rememberTeamChange, setTeamPerms } from "../lib/teamPerms";
 import { sampleStaffEnabled } from "../lib/sample/role-grants";
 import { refererClean, refererPath, withNotice } from "../lib/sample/referer";
@@ -169,7 +170,16 @@ export async function removeReviewer(formData: FormData): Promise<void> {
     label: "removed",
     reason,
   });
+  // The admin marker is not a team permission, so it goes separately: left behind, adding them again would restore impersonation.
+  if (target && databaseConfigured()) await revokeAdmin(target.id, access.session.personId);
   redirect("/reviewers");
+}
+
+export async function removeAdminMarker(formData: FormData): Promise<void> {
+  const access = await requirePage("owner");
+  const personId = String(formData.get("personId") ?? "").trim();
+  if (personId && databaseConfigured()) await revokeAdmin(personId, access.session.personId);
+  await stay("/admins");
 }
 
 // ---- Integrity reviewers (Pixl: fraud reviewers), helpers, fulfillers ----
@@ -237,16 +247,30 @@ async function openClaimsOf(personId: string): Promise<number> {
   return shop + (await db().customOrder.count({ where: { claimedById: personId, status: "accepted", shippedAt: null } }));
 }
 
+// No order may be left claimed by someone who can no longer open it. The one rule for the remove buttons and for Undo.
+async function openOrderRefusal(personId: string): Promise<string | null> {
+  const claims = canRemoveFulfiller(await openClaimsOf(personId));
+  return claims.ok ? null : claims.message;
+}
+
+// Undo can take the same roles away. A fulfiller goes only with no open order; a lead too, unless they stay a fulfiller or are an
+// owner, who can still open their orders.
+const undoRefusal: UndoCheck = async (person, before, after) => {
+  const loses = (role: string): boolean => before.includes(role) && !after.includes(role);
+  const isOwner = ownerEmails().some((email) => email.trim().toLowerCase() === person.email.toLowerCase());
+  const strandsOrders = loses("fulfiller") || (loses(FULFILMENT_LEAD) && !after.includes("fulfiller") && !isOwner);
+  return strandsOrders ? openOrderRefusal(person.id) : null;
+};
+
 export async function removeFulfillerAction(formData: FormData): Promise<void> {
   const access = await requirePage("owner");
   const slackId = String(formData.get("slackId") ?? "").trim();
   if (slackId) {
     const target = await getTeamRoleTarget(slackId);
     if (!target) return fail("That person isn't on the staff roster.");
-    // Team & roles is the only place a fulfiller is removed now, so it keeps the Fulfillers page's rule: no order may be left
-    // claimed by someone who can no longer open it.
-    const claims = canRemoveFulfiller(await openClaimsOf(target.id));
-    if (!claims.ok) return fail(claims.message);
+    // Team & roles is the only place a fulfiller is removed now, so it keeps the Fulfillers page's rule.
+    const refusal = await openOrderRefusal(target.id);
+    if (refusal) return fail(refusal);
     await setTeamPerms(access, { slackId, name: target.displayName, update: (before) => before.filter((permission) => permission !== "fulfiller"), label: "fulfiller removed" });
   }
   redirect(await refererPath("/admins").then((path) => (path.startsWith("/fulfillers/") ? "/admins" : path)));
@@ -277,6 +301,11 @@ async function removeDeskRole(formData: FormData, grant: DeskRole): Promise<void
   if (slackId) {
     const target = await getTeamRoleTarget(slackId);
     if (!target) return fail("That person isn't on the staff roster.");
+    // The fulfiller's rule (removeFulfillerAction) for a lead. One who stays a fulfiller or is an owner can still open their orders.
+    if (grant === LEAD_ROLE && !target.permissions.includes("fulfiller") && !(await isOwnerTarget(slackId))) {
+      const refusal = await openOrderRefusal(target.id);
+      if (refusal) return fail(refusal);
+    }
     await setTeamPerms(access, {
       slackId,
       name: target.displayName,
@@ -310,7 +339,11 @@ export async function undoTeamChange(formData: FormData): Promise<void> {
   const row = sampleStaffEnabled() && /^\d+$/.test(id) ? peopleStore.log.find((entry) => String(entry.id) === id) : undefined;
   const auditId = row?.audit_id ?? (!sampleStaffEnabled() || !/^\d+$/.test(id) ? id : null);
   if (auditId) {
-    const undone = await undoPersistedTeamRoleChange(auditId, access.session.personId);
+    const undone = await undoPersistedTeamRoleChange(auditId, access.session.personId, undoRefusal).catch((error: unknown) => {
+      if (error instanceof TeamChangeRefused) return error;
+      throw error;
+    });
+    if (undone instanceof TeamChangeRefused) return fail(undone.message);
     if (!undone) return fail("That team change is missing or has already been undone.");
     rememberTeamChange(access, {
       slackId: undone.handle ?? undone.slackId ?? undone.id,

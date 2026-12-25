@@ -17,7 +17,7 @@ When you send in your project, the team checks that it fits LOADOUT and that we 
 | Second check | The team | Every accepted ship gets a second look before its Ore is confirmed. |
 | Payout | The system | Adds Ore and Track XP once the second check confirms the ship. Until then the Ore is pending. |
 
-We can hold a ship while something is checked. A held ship gets no decision until the hold is released.
+We can hold a ship while something is checked. A held ship gets no decision until the hold is released. Until then you also can't take it back or delete the project.
 
 We check every ship the same way. If your demo doesn't open or a file is missing, we'll ask you to fix that first.
 

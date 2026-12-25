@@ -49,6 +49,7 @@ export function ReviewTable({
   selectName,
   locks,
   flaggedIds,
+  erasure,
   reviewed = false,
 }: {
   rows: ShippedProject[];
@@ -63,6 +64,8 @@ export function ReviewTable({
    * aren't clickable (first-pass queue only, see openableQueueIds). */
   locks?: Record<number, QueueLock>;
   flaggedIds?: number[];
+  /** project id -> the day account erasure completes, for a held or disputed ship an erasing builder is on (ErasureNotice.tsx). */
+  erasure?: Record<number, string>;
   /** Ships that already have a verdict: show when it was given instead of a wait that would keep counting. */
   reviewed?: boolean;
 }) {
@@ -166,6 +169,11 @@ export function ReviewTable({
                 <StatusBadge status={p.status} />
                 {flaggedIds?.includes(Number(p.id)) && <Badge tone="warning">Integrity flag</Badge>}
                 {p.own && <Badge tone="warning">Yours</Badge>}
+                {erasure?.[Number(p.id)] && (
+                  <span title="A builder on this ship asked for erasure. Settle the ship first: erasure is not delayed for it.">
+                    <Badge tone="danger">{`Erasure ${erasure[Number(p.id)]}`}</Badge>
+                  </span>
+                )}
                 {p.hold_at && (
                   <span title={p.hold_reason || "On hold"}>
                     <Badge icon="private">On hold</Badge>

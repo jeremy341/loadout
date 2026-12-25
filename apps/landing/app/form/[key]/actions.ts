@@ -1,5 +1,6 @@
 "use server";
 
+import { admissionRefusal } from "@/lib/platform/eligibility-gate";
 import { requireWritableViewer } from "@/lib/platform/session";
 import { FORM_QUESTIONS_MAX } from "@/lib/platform/form-contract";
 import { submitParticipantForm } from "@/lib/platform/participant-forms-data";
@@ -7,6 +8,8 @@ import type { FormActionState } from "./form-state";
 
 export async function submitFormAction(_previous: FormActionState, formData: FormData): Promise<FormActionState> {
   const viewer = await requireWritableViewer();
+  const notAdmitted = await admissionRefusal(viewer);
+  if (notAdmitted) return { status: "error", message: notAdmitted };
   const formKey = formData.get("formKey");
   if (typeof formKey !== "string") return { status: "error", message: "This form is no longer available." };
   const formRevision = formData.get("formRevision");

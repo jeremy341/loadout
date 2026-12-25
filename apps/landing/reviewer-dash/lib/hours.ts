@@ -21,6 +21,19 @@ export interface JournalRow {
   user_id?: string;
 }
 
+/**
+ * What a real ship claims on the verdict form, counted as the platform counts it (lib/platform/review-actions.ts): the hours
+ * approved before, plus this ship's entries as the journals keep them. An earlier ship's entries are already in the approved hours,
+ * which can be lower than what those entries add up to. `deflated` is what the journals cut on this ship's entries.
+ */
+export function realShipClaim(priorApprovedHours: number, journals: readonly (JournalRow & { earlier_ship?: boolean })[]): { claimed: number; deflated: number } {
+  const minutes = (hours: number | string) => Math.round((Number(hours) || 0) * 60);
+  const fresh = journals.filter((j) => !j.earlier_ship);
+  const logged = fresh.reduce((sum, j) => sum + minutes(j.hours), 0);
+  const kept = fresh.reduce((sum, j) => sum + minutes(j.approved_hours ?? j.hours), 0);
+  return { claimed: round1((minutes(priorApprovedHours) + kept) / 60), deflated: Math.max(0, round1((logged - kept) / 60)) };
+}
+
 export function computeClaimedHours(params: {
   hackatimeSeconds: number | null | undefined;
   kind?: string | null;

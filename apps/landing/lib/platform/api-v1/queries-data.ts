@@ -1,6 +1,7 @@
 // Reads behind the /api/v1 routes. Server only (uses the database). Read only: nothing here writes.
 // Every query that serves another builder applies the visibility rules: banned people and banned projects are left out, and a
-// block either way hides the row (notBlockedWith in blocks-data.ts). Public rows carry handles, never an email or a name.
+// block either way hides the row (notBlockedWith in blocks-data.ts), and another sponsor guest's rows are left out. Public rows
+// carry handles, never an email or a name.
 //
 // API (own data, for the signed-in key's person):
 //   ownPerson(personId)                         -> SelfPerson | null
@@ -19,12 +20,14 @@
 // API (stats):
 //   latestSnapshot(kind)                        -> { day, data } | null
 //   snapshotsBetween(kind, from, to)            -> { day, data }[]
-//   visibleStatsPeople(personIds)               -> Map<personId, handle>   only people who turned stats on, not banned
+//   visibleStatsPeople(personIds, viewerId?)    -> Map<personId, handle>   only people who turned stats on, not banned; with a
+//                                                                          viewer, nobody blocked either way with them
 import { LIVE_PROJECT, NOT_ARCHIVED } from "../project-shelf";
 import { notBlockedWith } from "../blocks-data";
 import { creditedProjects } from "../credited-progress-data";
 import { db } from "../db";
 import { parseSearchQuery } from "../search";
+import { noOtherGuests } from "../sponsor-login";
 import type { SelfPerson } from "./serializers";
 import type { OwnProjectRow, PublicProjectRow, JournalRowLike, BuilderRow, LedgerRowLike } from "./serializers";
 import { dayKey } from "../hackatime/rules";
@@ -35,7 +38,7 @@ function visibleProjectWhere(viewerId: string) {
     bannedAt: null,
     ...LIVE_PROJECT,
     status: { notIn: ["banned"] },
-    owner: { bannedAt: null, handle: { not: null }, ...notBlockedWith(viewerId) },
+    owner: { bannedAt: null, handle: { not: null }, ...notBlockedWith(viewerId), ...noOtherGuests(viewerId) },
   };
 }
 
@@ -216,6 +219,7 @@ export async function publicBuilders(viewerId: string, q: string, afterHandle: s
       handle: { not: null, ...(afterHandle ? { gt: afterHandle } : {}), ...(term ? { contains: literal(term) } : {}) },
       bannedAt: null,
       ...notBlockedWith(viewerId),
+      ...noOtherGuests(viewerId),
     },
     orderBy: { handle: "asc" },
     take: limit + 1,
@@ -226,7 +230,7 @@ export async function publicBuilders(viewerId: string, q: string, afterHandle: s
 
 export async function publicBuilder(viewerId: string, handle: string): Promise<{ person: BuilderRow; projectCount: number } | null> {
   const person = await db().person.findFirst({
-    where: { handle, bannedAt: null, ...notBlockedWith(viewerId) },
+    where: { handle, bannedAt: null, ...notBlockedWith(viewerId), ...noOtherGuests(viewerId) },
     select: { id: true, handle: true, bio: true, createdAt: true },
   });
   if (!person || !person.handle) return null;
@@ -250,10 +254,10 @@ export async function snapshotsBetween(kind: string, from: string, to: string): 
 
 // The leaderboard snapshot is written nightly, so a person who has just turned stats off may still be in it. Every read
 // checks the current setting, so the switch takes effect at once.
-export async function visibleStatsPeople(personIds: string[]): Promise<Map<string, string>> {
+export async function visibleStatsPeople(personIds: string[], viewerId?: string): Promise<Map<string, string>> {
   if (personIds.length === 0) return new Map();
   const rows = await db().person.findMany({
-    where: { id: { in: personIds }, statsVisible: true, bannedAt: null, handle: { not: null } },
+    where: { id: { in: personIds }, statsVisible: true, bannedAt: null, handle: { not: null }, ...(viewerId ? notBlockedWith(viewerId) : {}) },
     select: { id: true, handle: true },
   });
   return new Map(rows.map((r) => [r.id, r.handle ?? ""]));

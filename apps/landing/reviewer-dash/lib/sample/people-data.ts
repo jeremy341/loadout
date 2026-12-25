@@ -438,7 +438,11 @@ function reverseAuditedDelta(current: readonly string[], before: readonly string
   return toPixlPermissions(restored);
 }
 
-async function applyPersistedUndo(tx: TeamTransaction, auditId: string, actorId: string): Promise<PersistedTeamRoleChange | null> {
+// Why an undo may not go ahead, or null. Asked after the target's row is locked, with the roles as they are and as they would be.
+export type UndoCheck = (person: { id: string; email: string }, before: string[], after: string[]) => Promise<string | null>;
+export class TeamChangeRefused extends Error {}
+
+async function applyPersistedUndo(tx: TeamTransaction, auditId: string, actorId: string, check?: UndoCheck): Promise<PersistedTeamRoleChange | null> {
   const original = await tx.auditEvent.findUnique({ where: { id: auditId } });
   if (!original || original.action !== "team.role.change" || original.targetType !== "Person") return null;
   const person = await tx.person.findUnique({
@@ -455,6 +459,8 @@ async function applyPersistedUndo(tx: TeamTransaction, auditId: string, actorId:
   if (alreadyUndone) return null;
   const before = await currentPermissions(tx, person.id);
   const after = reverseAuditedDelta(before, auditPermissionList(original.before), auditPermissionList(original.after));
+  const refusal = await check?.(person, before, after);
+  if (refusal) throw new TeamChangeRefused(refusal);
   const delta = roleDelta(before, after);
   await writeGrantDelta(tx, person.id, delta);
   const event = await recordAudit(tx, {
@@ -469,9 +475,9 @@ async function applyPersistedUndo(tx: TeamTransaction, auditId: string, actorId:
   return { ...person, permissions: after, before, after, auditId: event.id };
 }
 
-export async function undoPersistedTeamRoleChange(auditId: string, actorId: string): Promise<PersistedTeamRoleChange | null> {
+export async function undoPersistedTeamRoleChange(auditId: string, actorId: string, check?: UndoCheck): Promise<PersistedTeamRoleChange | null> {
   if (!databaseConfigured() || !auditId.trim()) return null;
-  const undone = await db().$transaction((tx) => applyPersistedUndo(tx, auditId, actorId));
+  const undone = await db().$transaction((tx) => applyPersistedUndo(tx, auditId, actorId, check));
   return tellTeamChange(undone, "An earlier change to your access was undone.");
 }
 

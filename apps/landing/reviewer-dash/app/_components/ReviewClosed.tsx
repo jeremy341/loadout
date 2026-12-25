@@ -66,6 +66,12 @@ export function ReviewClosed({
         You proposed this ban. Another final reviewer or an owner has to confirm or overturn it.
       </Callout>
     );
+  if (status === "fraud_review")
+    return (
+      <Callout tone="neutral" icon="clock">
+        Passed the first review. Parked until Telescreen returns its fraud score; the Ore stays pending.
+      </Callout>
+    );
   if (isFinalStage)
     return (
       <Callout tone="neutral" icon="clock">

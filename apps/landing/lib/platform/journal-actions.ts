@@ -6,11 +6,11 @@
 // Form fields:
 //   addJournalEntry     projectId, title, body, hours, photos (JSON [{id, alt}], optional), lapseUrl (Hardware only, optional)
 //   updateJournalEntry  entryId, title, body, hours, photos, lapseUrl
-// Photos are uploaded first (app/api/journal-media); saving the entry attaches them and stores their alt text. On an update the
-// photos list is the whole truth: a photo the entry held that is not in the list is removed.
+// Photos are uploaded first (app/api/journal-media); saving the entry they were added to attaches them and stores their alt text.
+// On an update the photos list is the whole truth: a photo the entry held that is not in the list is removed.
 //   deleteJournalEntry  entryId
-// Update and delete only touch an entry a reviewer has not decided (status "logged", nothing kept, no review action); any other
-// answers "not found".
+// An entry can be edited or deleted while the project is open, reviewed or not. An approved entry keeps its hours and cannot be
+// deleted, so the same work cannot be paid twice.
 // Every write checks that the project is still open and makes its change under the project's journal lock (journal-lock.ts), so a
 // ship that submits the project at the same moment either sees this change or refuses it.
 import { NOT_ARCHIVED } from "./project-shelf";
@@ -143,12 +143,13 @@ export async function setJournalLapseUrl(_prev: JournalLapseFormState, formData:
   };
 }
 
-// Attach the listed photos to the entry and store their alt text. Only the project's own live photos that are free or already on this entry.
-async function attachPhotos(tx: Prisma.TransactionClient, projectId: string, entryId: string, photos: PhotoInput[]) {
+// Attach the listed photos to the entry and store their alt text. Only the project's own live photos that are already on this entry, or
+// were uploaded for it: draftFor is the entry's id, or null for an entry being added.
+async function attachPhotos(tx: Prisma.TransactionClient, projectId: string, entryId: string, draftFor: string | null, photos: PhotoInput[]) {
   for (const photo of photos) {
     await tx.journalMedia.updateMany({
-      where: { id: photo.id, projectId, kind: "photo", deletedAt: null, OR: [{ entryId: null }, { entryId }] },
-      data: { entryId, alt: photo.alt },
+      where: { id: photo.id, projectId, kind: "photo", deletedAt: null, OR: [{ entryId: null, draftForEntryId: draftFor }, { entryId }] },
+      data: { entryId, draftForEntryId: null, alt: photo.alt },
     });
   }
 }
@@ -212,7 +213,7 @@ export async function addJournalEntry(_prev: JournalFormState, formData: FormDat
       },
       select: { id: true },
     });
-    await attachPhotos(tx, project.id, entry.id, photos.value);
+    await attachPhotos(tx, project.id, entry.id, null, photos.value);
     return { ok: true as const, projectId: project.id, entryId: entry.id };
   });
   if (!created.ok) return created.state;
@@ -261,7 +262,7 @@ export async function updateJournalEntry(_prev: JournalFormState, formData: Form
       data: { title: title.value, body: body.value, hours: hours.value, lapseUrl: entry.project.track === "Hardware" ? lapse.value : null, editedAt: new Date() },
     });
     if (updated.count === 0) return { ok: false as const, state: error(ENTRY_NOT_FOUND) };
-    await attachPhotos(tx, entry.projectId, entry.id, photos.value);
+    await attachPhotos(tx, entry.projectId, entry.id, entry.id, photos.value);
     // The edit is authoritative: a photo the entry held that the form no longer lists is removed (record kept, file deleted).
     const omitted = formData.has("photos") ? await dropOmittedPhotos(tx, entry.id, photos.value.map((photo) => photo.id)) : [];
     return { ok: true as const, projectId: entry.projectId, entryId: entry.id, omitted };
@@ -295,10 +296,11 @@ export async function deleteJournalEntry(_prev: FormState, formData: FormData): 
     if (!journalOpen(entry.project.status)) return { ok: false as const, state: error(LOCKED) };
     // An approved entry's hours stay in the project's paid total, so deleting it would let the same work be logged and paid again.
     if (entry.status === "approved") return { ok: false as const, state: error("This entry's hours are already approved, so it can\'t be deleted.") };
-    // The rows go with the entry (cascade); the files are removed after the deletion has committed.
-    const files = await tx.journalMedia.findMany({ where: { entryId: entry.id, deletedAt: null }, select: { path: true } });
+    // The rows go with the entry (cascade, and by hand for uploads never saved onto it); the files are removed after the deletion has committed.
+    const files = await tx.journalMedia.findMany({ where: { OR: [{ entryId: entry.id }, { draftForEntryId: entry.id }], deletedAt: null }, select: { path: true } });
     const deleted = await tx.journalEntry.deleteMany({ where: { id: entry.id, authorId: viewer.id } });
     if (deleted.count === 0) return { ok: false as const, state: error(ENTRY_NOT_FOUND) };
+    await tx.journalMedia.deleteMany({ where: { draftForEntryId: entry.id } });
     return { ok: true as const, projectId: entry.projectId, files: files.map((file) => file.path) };
   });
   if (!removed.ok) return removed.state;

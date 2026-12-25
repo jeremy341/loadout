@@ -17,7 +17,7 @@ export { REVIEW_AUDITS, REVIEW_LOG, REVIEW_SHIPS, REVIEWERS };
 // The parking state between the first pass and the second pass (plans/ROADMAP.md). A first-pass
 // approval writes this word to Project.status. A Robert score above 4 moves the ship on to "second-pass"; a score of 4 or less keeps
 // it parked, and the flagged FraudCheck row is the alert. It is not in ReviewStatus: review-decisions.ts reads it as "closed" (no
-// claim, no verdict), so the desk shows nothing for it until the desk's labels are added.
+// claim, no verdict). The desk still lists it, on Spot check, so it can be read, noted and unshipped.
 export const PARKED_STATUS = "fraud-review";
 
 export type ReviewKind = "software" | "hardware";

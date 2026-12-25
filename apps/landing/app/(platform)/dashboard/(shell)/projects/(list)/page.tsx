@@ -1,5 +1,6 @@
 import { NOT_ARCHIVED } from "@/lib/platform/project-shelf";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Button } from "@/components/ui/Button";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { ProjectInvites } from "@/app/_components/platform/ProjectInvites";
@@ -7,7 +8,7 @@ import { NewProjectCard } from "@/app/_components/platform/NewProjectLink";
 import { ProjectsEmpty } from "@/app/_components/platform/ProjectsEmpty";
 import { ProjectsGridCard } from "@/app/_components/platform/ProjectsGridCard";
 import "@/app/_components/platform/projects-list.css";
-import { listInvitesFor } from "@/lib/platform/collaborators-data";
+import { listCollaborationsFor, listInvitesFor } from "@/lib/platform/collaborators-data";
 import { db } from "@/lib/platform/db";
 import { gridItems, parseProjectsQuery, PROJECTS_PATH } from "@/lib/platform/projects-view";
 import { requireViewer } from "@/lib/platform/session";
@@ -32,12 +33,27 @@ export default async function ProjectsPage({ searchParams }: Readonly<{ searchPa
     select: { id: true, projectId: true, width: true, height: true },
   });
   const invites = await listInvitesFor(viewer.id);
+  const joined = await listCollaborationsFor(viewer.id);
 
   return (
     <>
       <PageHeader title="Projects" lead="Every project you have started, newest first." />
 
       <ProjectInvites invites={invites} />
+
+      {joined.length > 0 ? (
+        <section className="pf-invites" aria-labelledby="pf-joined-h">
+          <h2 id="pf-joined-h" className="pf-nt-h">Projects you collaborate on</h2>
+          <ul>
+            {joined.map((item) => (
+              <li key={item.projectId}>
+                <Link href={`${PROJECTS_PATH}/${item.projectId}`}>{item.projectTitle}</Link>
+                <span>{item.ownerHandle ?? "A builder"}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       {all.length === 0 ? (
         <ProjectsEmpty />

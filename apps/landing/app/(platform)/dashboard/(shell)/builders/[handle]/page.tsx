@@ -24,7 +24,7 @@ export default async function BuilderPage({
   } catch {
     notFound();
   }
-  const person = await getProfileByHandle(raw.toLowerCase());
+  const person = await getProfileByHandle(raw.toLowerCase(), viewer.id);
   if (!person) notFound();
 
   const rawTab = (await searchParams).tab;

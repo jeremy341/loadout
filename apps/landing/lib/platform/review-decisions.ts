@@ -185,7 +185,8 @@ export function mayGiveVerdict(actor: ReviewActor, ship: ShipFacts, kind: Verdic
 export function mayHold(actor: ReviewActor, ship: ShipFacts, reason: string, now: Date): Checked<Hold> {
   const own = authorizeShip(actor, ship, { allowOwn: true });
   if (!own.ok) return own;
-  if (stageOf(ship) === "closed") return deny("Only a ship waiting for review can be held.");
+  // A ship parked for its fraud score still waits for its final verdict, so it can be held like one.
+  if (stageOf(ship) === "closed" && ship.status !== "fraud-review") return deny("Only a ship waiting for review can be held.");
   const existing: Hold | null = ship.heldAt && ship.heldBy ? { by: ship.heldBy, reason: ship.holdReason ?? "", at: ship.heldAt } : null;
   const placed = placeHold({ reason, by: actor.id, now, existing, isOwner: actor.isOwner });
   if (!placed.ok && placed.message.startsWith("Another")) return deny("Another reviewer already holds this review. Only they, or an owner, can change it.");
@@ -212,7 +213,7 @@ export function mayDecideJournal(actor: ReviewActor, ship: ShipFacts, now: Date)
 
 // A review note is written on a ship that is in the review pipeline or has been through it (queue to approved). Not on a draft, a
 // banned project, or a status the desk does not know: those would leave audit rows about nothing.
-export const NOTE_STATUSES = ["submitted", "in-review", "second-pass", "needs-changes", "approved"] as const;
+export const NOTE_STATUSES = ["submitted", "in-review", "fraud-review", "second-pass", "needs-changes", "approved"] as const;
 export function mayAddNote(actor: ReviewActor, ship: ShipFacts): Checked<true> {
   const own = authorizeShip(actor, ship);
   if (!own.ok) return own;

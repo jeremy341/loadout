@@ -1,5 +1,6 @@
 import { storeSlackId } from "./bot/channel-invites-data";
 import { db } from "./db";
+import { erasedBanRefusal } from "./erased-ban";
 import { releaseExpiredBan } from "./moderation-data";
 import {
   attemptExpiry,
@@ -139,6 +140,12 @@ export async function bindIdentity(identity: HcaIdentity, now = new Date()): Pro
       ]);
       const decision = decideBinding({ hcaId: identity.id, email: identity.email, byHcaId, byEmail });
       if (decision.action === "conflict") return { error: "identity_conflict" };
+      // An erased account that was banned holds no hcaId or email, so it is found by the keyed hash. Read after the person
+      // lookups: an erasure that committed before them has committed its record too.
+      if (decision.action !== "use") {
+        const refused = await erasedBanRefusal(tx, identity.id, now);
+        if (refused) return { error: refused };
+      }
       // Owners come from LOADOUT_OWNER_EMAILS, matched on the stored email. Only an address Hack Club Auth marks verified may
       // take that role, so an unverified claim on an owner address cannot bind (or re-bind) an owner row.
       if (identity.email && ownerEmails().includes(identity.email) && identity.verificationStatus !== "verified") {

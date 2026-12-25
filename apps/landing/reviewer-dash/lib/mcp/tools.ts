@@ -71,6 +71,12 @@ export interface TeamMember {
 
 export type WriteResult<T> = ({ ok: true } & T) | { ok: false; message: string };
 
+/** The first rows of a list and how many there are in all. */
+export interface Found<T> {
+  rows: T[];
+  total: number;
+}
+
 /** What the tools read and write. ./sources.ts is the live one; tests pass their own. */
 export interface McpSources {
   now(): number;
@@ -81,13 +87,14 @@ export interface McpSources {
   firstPassAccess(id: number, viewer: string): Promise<{ ok: boolean }>;
   reviewAudits(viewer: string): Promise<ReviewAuditRow[]>;
   guidelinesVersion(access: AdminAccess): Promise<number | null>;
-  tickets(status: "open" | "closed"): Promise<PixlTicket[]>;
+  tickets(status: "open" | "closed", limit: number): Promise<Found<PixlTicket>>;
   /** null when there is no database (the fulfilment desk has no sample rows). */
-  deskOrders(access: AdminAccess, stage: string): Promise<DeskRow[] | null>;
-  players(query: string): Promise<PlayerLite[]>;
-  reports(): Promise<ReportRow[]>;
-  bans(): Promise<BanRow[]>;
-  auditEvents(filter: { since: Date; actionPrefix?: string; actorId?: string; limit: number }): Promise<AuditLite[]>;
+  deskOrders(access: AdminAccess, stage: string): Promise<Found<DeskRow> | null>;
+  players(query: string, limit: number): Promise<Found<PlayerLite>>;
+  reports(status: "open" | "resolved" | "dismissed", limit: number): Promise<Found<ReportRow>>;
+  /** Bans in force now. */
+  bans(limit: number): Promise<Found<BanRow>>;
+  auditEvents(filter: { since: Date; actionPrefix?: string; actorId?: string; limit: number }): Promise<Found<AuditLite>>;
   team(): Promise<TeamMember[]>;
   activeTokens(): Promise<McpTokenRow[]>;
   // Writes.
@@ -110,6 +117,11 @@ const SOURCE_NOTE =
   "data_source says where the figures came from: live is the database, sample is development fixture data that is not real.";
 
 const MAX_RESULT_CHARS = 150_000;
+const COUNT_NOTE = "total is how many there are in all; truncated is true when the list holds only some of them.";
+
+function counted(total: number, shown: number): { total: number; truncated: boolean } {
+  return { total, truncated: total > shown };
+}
 
 export interface McpToolDef {
   name: string;
@@ -274,6 +286,8 @@ export const TOOLS: McpToolDef[] = [
     title: "Support tickets",
     description:
       "Support tickets, newest first: number, title, status, opened time and the opening message. Slack ids and thread replies are not included. " +
+      COUNT_NOTE +
+      " " +
       UNTRUSTED,
     requirement: "helper",
     input: z.object({
@@ -281,8 +295,9 @@ export const TOOLS: McpToolDef[] = [
       limit: z.number().int().min(1).max(50).optional().describe("1-50, default 20"),
     }),
     run: async (_a, args, src) => {
-      const rows = (await src.tickets(args.status ?? "open")).slice(0, args.limit ?? 20);
+      const { rows, total } = await src.tickets(args.status ?? "open", args.limit ?? 20);
       return {
+        ...counted(total, rows.length),
         tickets: rows.map((r) => ({
           number: r.ticket_number === null ? null : finiteNumber(r.ticket_number),
           title: safeText(r.title, 160),
@@ -342,8 +357,8 @@ export const TOOLS: McpToolDef[] = [
       const rows = await src.shippedQueue(viewer, kind);
       // The same openable filter the queue page applies (canOpenFullQueue is passed in the owner slot there too).
       const open = openableQueueIds(rows, viewer, access.canOpenFullQueue, src.now());
-      const projects = rows
-        .filter((p) => open.has(Number(p.id)))
+      const openable = rows.filter((p) => open.has(Number(p.id)));
+      const projects = openable
         .slice(0, args.limit ?? 15)
         .map((p) => ({
           id: finiteNumber(p.id),
@@ -361,7 +376,7 @@ export const TOOLS: McpToolDef[] = [
           mine: p.own === true,
           held_by_other_reviewer: Boolean(p.claimedBy),
         }));
-      return { kind, projects };
+      return { kind, ...counted(openable.length, projects.length), projects };
     },
   }),
 
@@ -399,6 +414,8 @@ export const TOOLS: McpToolDef[] = [
           author: safeText(p.users?.display_name, 80),
         },
         ai_precheck_status: safeText(p.ai_review_status, 24),
+        journals_total: journals.length,
+        journals_truncated: journals.length > 20,
         journals: journals.slice(0, 20).map((j) => ({
           at: isoOrNull(j.created_at),
           hours: Math.max(0, finiteNumber(j.hours)),
@@ -446,10 +463,12 @@ export const TOOLS: McpToolDef[] = [
       limit: z.number().int().min(1).max(25).optional().describe("1-25, default 25"),
     }),
     run: async (access, args, src) => {
-      const rows = await src.deskOrders(access, args.stage ?? "open");
-      if (rows === null) throw new McpToolError("The fulfilment desk has no database here, so there are no orders to show.");
+      const found = await src.deskOrders(access, args.stage ?? "open");
+      if (found === null) throw new McpToolError("The fulfilment desk has no database here, so there are no orders to show.");
+      const rows = found.rows.slice(0, args.limit ?? 25);
       return {
-        orders: rows.slice(0, args.limit ?? 25).map((r) => ({
+        ...counted(found.total, rows.length),
+        orders: rows.map((r) => ({
           ref: safeText(r.ref, 64),
           kind: r.kind,
           label: safeText(r.label, 64),
@@ -490,6 +509,8 @@ export const TOOLS: McpToolDef[] = [
       "Builders whose display name contains the text, newest first: id (for ban_propose and ban_lift), display name, joined date, project and violation counts, and whether a ban is active. live is false for development sample builders, which MCP changes cannot reach. " +
       NO_PII +
       " " +
+      COUNT_NOTE +
+      " " +
       UNTRUSTED,
     requirement: "owner",
     input: z.object({
@@ -497,10 +518,10 @@ export const TOOLS: McpToolDef[] = [
       limit: z.number().int().min(1).max(25).optional().describe("1-25, default 10"),
     }),
     run: async (_a, args, src) => {
-      const needle = args.query.toLowerCase();
-      const rows = (await src.players(args.query)).filter((u) => u.display_name.toLowerCase().includes(needle));
+      const { rows, total } = await src.players(args.query, args.limit ?? 10);
       return {
-        builders: rows.slice(0, args.limit ?? 10).map((u) => ({
+        ...counted(total, rows.length),
+        builders: rows.map((u) => ({
           id: safeText(u.id, 40),
           display_name: safeText(u.display_name, 80),
           joined_at: isoOrNull(u.created_at),
@@ -518,6 +539,8 @@ export const TOOLS: McpToolDef[] = [
     title: "Reports",
     description:
       "Reports from builders, newest first: number, the rule picked, what was reported, the report text, status, and the display names of the reporter and the reported builder. " +
+      COUNT_NOTE +
+      " " +
       UNTRUSTED,
     requirement: "moderator",
     input: z.object({
@@ -526,8 +549,9 @@ export const TOOLS: McpToolDef[] = [
     }),
     run: async (_a, args, src) => {
       const status = args.status ?? "open";
-      const rows = (await src.reports()).filter((r) => r.status === status).slice(0, args.limit ?? 20);
+      const { rows, total } = await src.reports(status, args.limit ?? 20);
       return {
+        ...counted(total, rows.length),
         reports: rows.map((r) => ({
           number: finiteNumber(r.id),
           rule: safeText(r.rule, 40),
@@ -547,14 +571,16 @@ export const TOOLS: McpToolDef[] = [
   defineTool({
     name: "bans_active",
     title: "Active bans",
-    description: "Bans that are in force now: builder id and display name, the staff reason, when it started and when it ends (null for no end).",
+    description:
+      "Bans that are in force now, newest first: builder id and display name, the staff reason, when it started and when it ends (null for no end). " +
+      COUNT_NOTE,
     requirement: "moderator",
-    input: noInput,
-    run: async (_a, _args, src) => {
-      const now = src.now();
-      const active = (await src.bans()).filter((b) => !b.lifted_at && (!b.expires_at || Date.parse(b.expires_at) > now));
+    input: z.object({ limit: z.number().int().min(1).max(100).optional().describe("1-100, default 50") }),
+    run: async (_a, args, src) => {
+      const { rows, total } = await src.bans(args.limit ?? 50);
       return {
-        bans: active.map((b) => ({
+        ...counted(total, rows.length),
+        bans: rows.map((b) => ({
           builder_id: safeText(b.user_id, 40),
           builder: safeText(b.users?.display_name, 80),
           reason: safeText(b.reason, 500),
@@ -657,13 +683,14 @@ export const TOOLS: McpToolDef[] = [
       limit: z.number().int().min(1).max(100).optional().describe("1-100, default 50"),
     }),
     run: async (_a, args, src) => {
-      const rows = await src.auditEvents({
+      const { rows, total } = await src.auditEvents({
         since: new Date(src.now() - (args.hours ?? 24) * 3_600_000),
         actionPrefix: args.actionPrefix,
         actorId: args.actorId,
         limit: args.limit ?? 50,
       });
       return {
+        ...counted(total, rows.length),
         events: rows.map((r) => ({
           at: isoOrNull(r.at),
           actor_id: safeText(r.actorId, 60),

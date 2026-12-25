@@ -6,7 +6,7 @@ import { LOG_LABEL, LOG_TONE } from "@/reviewer-dash/lib/moderationLabels";
 import { BuilderName } from "@/reviewer-dash/app/_components/BuilderName";
 import { ListPager } from "@/reviewer-dash/app/_components/ListPager";
 
-import { pageBans, pageBanLog, listBanProposals, banIsActive } from "@/reviewer-dash/lib/db";
+import { pageBans, pageBanLog, pageBanProposals, banIsActive } from "@/reviewer-dash/lib/db";
 import { slackHandles } from "@/reviewer-dash/lib/slack";
 import { banLength } from "@/reviewer-dash/lib/sample/moderation-data";
 import { LiftBanForm } from "@/reviewer-dash/app/_components/Moderate";
@@ -46,14 +46,16 @@ export default async function BansPage({
   const { tab, page, error, ok } = await searchParams;
   const me = access.session.slackId;
   const active = tab === "logs" ? "logs" : tab === "proposed" ? "proposed" : "bans";
-  const [banPage, logPage, proposals] = await Promise.all([
+  const [banPage, logPage, proposalPage] = await Promise.all([
     active === "bans" ? pageBans(page) : null,
     active === "logs" ? pageBanLog(page) : null,
-    listBanProposals("pending"),
+    // Read on every tab: the Proposed tab shows how many are waiting.
+    pageBanProposals(active === "proposed" ? page : undefined),
   ]);
   const bans = banPage?.rows ?? [];
   const log = logPage?.rows ?? [];
-  const slot = banPage ?? logPage;
+  const proposals = proposalPage.rows;
+  const slot = banPage ?? logPage ?? (active === "proposed" ? proposalPage : null);
   // A move on a sample builder is saved under the staff member's id; show the name.
   const names = await slackHandles([...proposals.map((p) => p.proposed_by), ...log.map((r) => r.actor)]);
 
@@ -71,7 +73,7 @@ export default async function BansPage({
               key: "proposed",
               href: "/bans?tab=proposed",
               label: "Proposed",
-              count: proposals.length || undefined,
+              count: proposalPage.total || undefined,
             },
             { key: "logs", href: "/bans?tab=logs", label: "Ban log" },
           ]}
@@ -215,7 +217,7 @@ export default async function BansPage({
           </div>
         )}
       </Card>
-      {slot && <ListPager slot={slot} className="-mt-6" hrefFor={(n) => (active === "logs" ? `/bans?tab=logs&page=${n}` : `/bans?page=${n}`)} />}
+      {slot && <ListPager slot={slot} className="-mt-6" hrefFor={(n) => (active === "bans" ? `/bans?page=${n}` : `/bans?tab=${active}&page=${n}`)} />}
     </div>
   );
 }

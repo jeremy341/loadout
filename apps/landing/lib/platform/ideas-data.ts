@@ -11,10 +11,11 @@
 //   decideApplication(authorId, applicationId, rawDecision)  -> WriteResult   "accept" takes the idea and declines the other pending
 //                                                                applications in one transaction, then notifies the applicant; "decline" only declines
 //   setIdeaStatus(actorId, ideaId, rawStatus)    -> WriteResult    the author closes or reopens; "taken" comes only from accepting
-//   listStaffIdeas(query?)                       -> StaffIdea[]    every idea, removed ones included, newest first (owners' page)
+//   pageStaffIdeas(query?, page?)                -> Paged<StaffIdea>  every idea, removed ones included, newest first (owners' page)
 //   removeIdea(actorId, ideaId, reason)          -> WriteResult    hides it from every builder page and tells the author
 //   restoreIdea(actorId, ideaId)                 -> WriteResult    shows it again
 //   WriteResult = { ok: true } | { ok: false, message }
+import { LIST_PER, pageSlot, type Paged } from "@/reviewer-dash/lib/paging";
 import { recordAudit } from "./audit";
 import { notBlockedWith, isBlockedEitherWay, lockPairAndCheckBlock } from "./blocks-data";
 import { db } from "./db";
@@ -362,27 +363,33 @@ export async function setIdeaStatus(actorId: string, ideaId: unknown, rawStatus:
 
 export type StaffIdea = { id: string; authorId: string; authorName: string; title: string; body: string; createdAt: Date; removedAt: Date | null; removedByName: string; removeReason: string };
 
-export async function listStaffIdeas(rawQuery?: string): Promise<StaffIdea[]> {
+export async function pageStaffIdeas(rawQuery?: string, page?: string, per = LIST_PER): Promise<Paged<StaffIdea>> {
   const query = normalizeIdeaQuery(rawQuery);
+  const where = query ? { title: { contains: query, mode: "insensitive" as const } } : {};
+  const slot = pageSlot(page, await db().idea.count({ where }), per);
   const rows = await db().idea.findMany({
-    where: query ? { title: { contains: query, mode: "insensitive" } } : {},
+    where,
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-    take: 500,
+    skip: slot.skip,
+    take: per,
     select: { id: true, authorId: true, title: true, body: true, createdAt: true, removedAt: true, removedBy: true, removeReason: true, author: { select: { displayName: true } } },
   });
   const removers = await db().person.findMany({ where: { id: { in: rows.flatMap((row) => (row.removedBy ? [row.removedBy] : [])) } }, select: { id: true, displayName: true } });
   const names = new Map(removers.map((person) => [person.id, person.displayName]));
-  return rows.map((row) => ({
-    id: row.id,
-    authorId: row.authorId,
-    authorName: row.author.displayName,
-    title: row.title,
-    body: row.body,
-    createdAt: row.createdAt,
-    removedAt: row.removedAt,
-    removedByName: names.get(row.removedBy ?? "") ?? "",
-    removeReason: row.removeReason ?? "",
-  }));
+  return {
+    ...slot,
+    rows: rows.map((row) => ({
+      id: row.id,
+      authorId: row.authorId,
+      authorName: row.author.displayName,
+      title: row.title,
+      body: row.body,
+      createdAt: row.createdAt,
+      removedAt: row.removedAt,
+      removedByName: names.get(row.removedBy ?? "") ?? "",
+      removeReason: row.removeReason ?? "",
+    })),
+  };
 }
 
 export async function removeIdea(actorId: string, ideaId: string, rawReason: unknown): Promise<WriteResult> {

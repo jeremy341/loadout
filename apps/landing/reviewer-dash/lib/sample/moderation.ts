@@ -6,7 +6,7 @@ import type { BanRow, ViolationRow } from "../db";
 import { databaseConfigured } from "@/lib/platform/db";
 import * as live from "@/lib/platform/moderation-data";
 import { pageRows, type Paged } from "../paging";
-import { usesSampleRows, proposalStoredStatus, type ReportPageFilter } from "@/lib/platform/moderation-rules";
+import { usesSampleRows, type ReportPageFilter } from "@/lib/platform/moderation-rules";
 import type { CountedTable } from "@/lib/platform/moderation-data";
 import { readViewer } from "@/lib/platform/session";
 import {
@@ -38,12 +38,8 @@ async function rowsOr<T>(table: live.CountedTable, real: () => Promise<T[]>, sam
   return configured ? real() : [];
 }
 
-export async function listBans(): Promise<BanRow[]> {
-  return (await rowsOr("ban", () => live.listBanRows(200), () => allBans().slice(0, 200))) as BanRow[];
-}
-
 // The bans for these builders, for the list's status column; the caller still checks banIsActive. Read by person, so a ban older
-// than listBans' newest 200 is not missed.
+// than any list's page is not missed.
 export async function listActiveBans(userIds: readonly string[]): Promise<BanRow[]> {
   const wanted = new Set(userIds);
   return (await rowsOr("ban", () => live.listActiveBanRows(userIds), () => allBans().filter((b) => wanted.has(b.user_id)))) as BanRow[];
@@ -53,6 +49,16 @@ export async function pageBans(page?: string): Promise<Paged<BanRow>> {
   const configured = databaseConfigured();
   if (await sampleFallbackFor("ban", configured)) return pageRows(allBans() as BanRow[], page);
   return configured ? ((await live.pageBanRows(page)) as Paged<BanRow>) : pageRows<BanRow>([], page);
+}
+
+// The bans in force now, newest first, with how many there are.
+export async function activeBans(limit: number): Promise<{ rows: BanRow[]; total: number }> {
+  const configured = databaseConfigured();
+  const sample = await sampleFallbackFor("ban", configured);
+  if (!sample && configured) return (await live.activeBanRows(limit)) as { rows: BanRow[]; total: number };
+  const now = Date.now();
+  const active = (sample ? (allBans() as BanRow[]) : []).filter((b) => !b.lifted_at && (!b.expires_at || Date.parse(b.expires_at) > now));
+  return { rows: active.slice(0, limit), total: active.length };
 }
 
 export async function pageBanLog(page?: string): Promise<Paged<BanLogRow>> {
@@ -65,20 +71,11 @@ export async function listBanLog(limit = 100): Promise<BanLogRow[]> {
   return rowsOr("modAction", () => live.listBanLogRows(limit), () => allBanLog().slice(0, limit));
 }
 
-// The status is the Pixl word (pending, confirmed, rejected); no status lists everything.
-export async function listBanProposals(status?: string): Promise<BanProposalRow[]> {
-  return rowsOr(
-    "proposal",
-    async () => {
-      if (!status) return live.listBanProposalRows({ take: 200 });
-      const stored = proposalStoredStatus(status);
-      return stored ? live.listBanProposalRows({ status: stored, take: 200 }) : [];
-    },
-    () => {
-      const rows = allProposals();
-      return (status ? rows.filter((p) => p.status === status) : rows).slice(0, 200);
-    },
-  );
+// One page of the ban proposals waiting on a different owner.
+export async function pageBanProposals(page?: string): Promise<Paged<BanProposalRow>> {
+  const configured = databaseConfigured();
+  if (await sampleFallbackFor("proposal", configured)) return pageRows(allProposals().filter((p) => p.status === "pending"), page);
+  return configured ? live.pageOpenProposalRows(page) : pageRows<BanProposalRow>([], page);
 }
 
 export async function getBanProposal(id: number): Promise<BanProposalRow | null> {
@@ -97,14 +94,10 @@ export async function listViolations(limit = 100): Promise<ViolationRow[]> {
   return (await rowsOr("violation", () => live.listViolationRows(limit), () => allViolations().slice(0, limit))) as ViolationRow[];
 }
 
-export async function listReports(limit = 500): Promise<ReportRow[]> {
-  return rowsOr("report", () => live.listReportRows(limit), () => allReports().slice(0, limit));
-}
-
-export async function pageReports(status: ReportPageFilter, page?: string): Promise<live.ReportPage> {
+export async function pageReports(status: ReportPageFilter, page?: string, per?: number): Promise<live.ReportPage> {
   const configured = databaseConfigured();
   const sample = await sampleFallbackFor("report", configured);
-  if (!sample && configured) return live.pageReportRows(status, page);
+  if (!sample && configured) return live.pageReportRows(status, page, per);
   const all = sample ? allReports() : [];
   const tally = (key: (row: ReportRow) => string) => {
     const counts = new Map<string, number>();
@@ -112,7 +105,7 @@ export async function pageReports(status: ReportPageFilter, page?: string): Prom
     return counts;
   };
   return {
-    ...pageRows(status === "all" ? all : all.filter((row) => row.status === status), page),
+    ...pageRows(status === "all" ? all : all.filter((row) => row.status === status), page, per),
     open: all.filter((row) => row.status === "open").length,
     all: all.length,
     targetCounts: tally((row) => row.target_id),
@@ -224,13 +217,13 @@ export async function moderationForPlayer(userId: string): Promise<{
   return { bans, actions, violations, proposals };
 }
 
-// Reports against anything this builder owns (the Players page lists them against the builder).
-export async function reportsAgainstOwner(ownerId: string, limit = 50): Promise<ReportRow[]> {
-  return rowsOr(
-    "report",
-    () => live.listReportRowsAgainstOwner(ownerId, limit),
-    () => allReports().filter((r) => r.target_id === ownerId).slice(0, limit),
-  );
+// Reports against anything this builder owns (the Players page lists them against the builder), one page at a time.
+export async function reportsAgainstOwner(ownerId: string, page?: string): Promise<Paged<ReportRow> & { open: number }> {
+  const configured = databaseConfigured();
+  const sample = await sampleFallbackFor("report", configured);
+  if (!sample && configured) return live.pageReportRowsAgainstOwner(ownerId, page);
+  const all = sample ? allReports().filter((r) => r.target_id === ownerId) : [];
+  return { ...pageRows(all, page), open: all.filter((r) => r.status === "open").length };
 }
 
 // The notify page's typeahead reads this (see app/actions-moderation.ts, searchPlayers). Still sample data: nothing is sent.

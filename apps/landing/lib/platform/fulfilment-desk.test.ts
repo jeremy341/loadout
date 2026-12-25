@@ -272,8 +272,8 @@ describe("list filters", () => {
   });
 
   test("unknown values fall back, and the search and page are bounded", () => {
-    const filters = parseDeskFilters({ stage: "lost", type: "grant", page: "99999", q: ` ${"x".repeat(150)} ` }, false);
-    expect(filters).toMatchObject({ stage: "open", type: "all", page: 1000 });
+    const filters = parseDeskFilters({ stage: "lost", type: "grant", page: "99999999", q: ` ${"x".repeat(150)} ` }, false);
+    expect(filters).toMatchObject({ stage: "open", type: "all", page: 1_000_000 });
     expect(filters.q).toHaveLength(100);
     expect(parseDeskFilters({ page: "-3" }, false).page).toBe(1);
     expect(parseDeskFilters({ page: "2.5" }, false).page).toBe(1);

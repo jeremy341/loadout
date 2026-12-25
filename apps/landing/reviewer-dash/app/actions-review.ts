@@ -45,6 +45,7 @@ import {
   dismissEvidenceFlag,
   rerunEvidence,
   sendBackShip,
+  skipFraudScore,
   unshipProject as unshipRealProject,
 } from "@/lib/platform/review-actions";
 import { isRealId, labelOf } from "../lib/real";
@@ -842,6 +843,16 @@ function sampleAudit(project: ProjectRow, reviewer: string, verdict: ReviewAudit
     claimed_hours: 0, approved_hours: null, repo_opened: false, demo_opened: false, repo_seconds: 0, demo_seconds: 0, total_seconds: 0,
     created_at: new Date().toISOString(), player_name: shipFor(project.id)?.builder ?? project.user_id, project_name: project.name,
   };
+}
+
+// Real ships only: the sample desk has none waiting for a score. The platform action checks who may (maySkipFraudScore).
+export async function moveToSpotCheck(formData: FormData): Promise<void> {
+  const access = await requireReviewAction("reviewer");
+  const projectId = Number(formData.get("projectId") ?? 0);
+  if (!isRealId(projectId)) return;
+  if (!(await gateShip(access, projectId))) bounce(projectId, "Project not found.");
+  await real(projectId, formData, skipFraudScore);
+  redirect("/review/spot-check");
 }
 
 export async function sendBackToFirstPass(formData: FormData): Promise<void> {

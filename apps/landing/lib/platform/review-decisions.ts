@@ -212,7 +212,7 @@ export function mayDecideJournal(actor: ReviewActor, ship: ShipFacts, now: Date)
 
 // A review note is written on a ship that is in the review pipeline or has been through it (queue to approved). Not on a draft, a
 // banned project, or a status the desk does not know: those would leave audit rows about nothing.
-export const NOTE_STATUSES = ["submitted", "in-review", "second-pass", "needs-changes", "approved"] as const;
+export const NOTE_STATUSES = ["submitted", "in-review", "fraud-review", "second-pass", "needs-changes", "approved"] as const;
 export function mayAddNote(actor: ReviewActor, ship: ShipFacts): Checked<true> {
   const own = authorizeShip(actor, ship);
   if (!own.ok) return own;
@@ -238,6 +238,16 @@ export function mayUnship(actor: ReviewActor, ship: ShipFacts): Checked<true> {
   const own = authorizeShip(actor, ship);
   if (!own.ok) return own;
   if (!actor.isOwner) return deny("Only an owner can unship a ship.");
+  return yes(true);
+}
+
+// Move a parked ship on without its fraud score: an owner, never on their own ship or a held one.
+export function maySkipFraudScore(actor: ReviewActor, ship: ShipFacts): Checked<true> {
+  if (ship.status !== "fraud-review") return deny("Only a ship waiting for its fraud score can be moved on.");
+  const own = authorizeShip({ ...actor, selfReview: false }, ship);
+  if (!own.ok) return own;
+  if (!actor.isOwner) return deny("Only an owner can move a ship on without its fraud score.");
+  if (ship.heldAt) return deny("This project is on hold or banned.");
   return yes(true);
 }
 

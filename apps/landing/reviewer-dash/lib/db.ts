@@ -610,7 +610,7 @@ export async function firstPassAccess(
   return { ok: true };
 }
 
-// Pixl's second pass is Robert's fraud review. LOADOUT has no such service, so nothing is ever parked there.
+// Ships parked after a first-pass approval until their fraud score is in (PARKED_STATUS). Spot check lists them apart.
 export async function listSecondReviewProjects(
   viewer?: string,
   kind?: Kind,

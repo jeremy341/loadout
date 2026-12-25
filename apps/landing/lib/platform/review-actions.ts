@@ -49,6 +49,7 @@ import {
   mayShelve,
   RERUN_GAP_MINUTES,
   maySendBack,
+  maySkipFraudScore,
   mayUnship,
   authorizeShip,
   NOTE_STATUSES,
@@ -88,7 +89,7 @@ import { syncPerson } from "./hackatime/data";
 import { payoutRemovalNote, removeFirstPassPayout, type PayoutRemoval } from "./payout-removal";
 import { actorFor } from "./self-review";
 import { resubmitNotice, submissionDeadline } from "./submission-deadline";
-import { capAuthorMinutes, correctionPay, creditEntries, teamApprovalPay } from "./team-credit";
+import { capAuthorMinutes, capMinutesAcross, correctionPay, creditEntries, teamApprovalPay } from "./team-credit";
 import { fieldsForTrack, readFieldAnswers } from "./review-fields";
 import { listReviewFields } from "./review-fields-data";
 import { clearJournalDecisions } from "./journal-decisions";
@@ -485,9 +486,22 @@ function personCaps(formData: FormData, fresh: readonly DeskShip["journals"][num
     if (value === "" || !authors.has(authorId)) continue;
     const hours = Number(value);
     if (!Number.isFinite(hours) || hours < 0) return { ok: false, message: "Each person's hours must be a number of 0 or more." };
-    for (const [seq, kept] of capAuthorMinutes(entries, authorId, Math.round(hours * 10) * 6)) out.set(seq, kept);
+    // The box is prefilled to a tenth of an hour, so a value at or above the kept time to a tenth is not a cut.
+    const tenths = Math.round(hours * 10);
+    const have = entries.filter((entry) => entry.authorId === authorId).reduce((sum, entry) => sum + entry.keptMinutes, 0);
+    if (tenths >= tenthsOfHour(have)) continue;
+    for (const [seq, kept] of capAuthorMinutes(entries, authorId, tenths * 6)) out.set(seq, kept);
   }
   return { ok: true, value: out };
+}
+
+// The ship with these entry decisions applied, so the totals and the pay split read them.
+function withKept(ship: DeskShip, kept: ReadonlyMap<number, number>): DeskShip {
+  if (kept.size === 0) return ship;
+  return {
+    ...ship,
+    journals: ship.journals.map((entry) => (kept.has(entry.seq) ? { ...entry, reviewAction: kept.get(entry.seq)! >= entry.minutes ? "approve-all" : "partial", keptMinutes: kept.get(entry.seq)! } : entry)),
+  };
 }
 
 export async function reviewVerdict(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -516,10 +530,7 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
   const caps = kind === "approve" && !reroute ? personCaps(formData, ship.journals.filter((entry) => entry.status !== "approved")) : { ok: true as const, value: new Map<number, number>() };
   if (!caps.ok) return error(caps.message);
   // A per-person cut is a decision on that person's entries, applied here so the totals and the split below read it.
-  const cutShip: DeskShip = caps.value.size === 0 ? ship : {
-    ...ship,
-    journals: ship.journals.map((entry) => (caps.value.has(entry.seq) ? { ...entry, reviewAction: caps.value.get(entry.seq)! >= entry.minutes ? "approve-all" : "partial", keptMinutes: caps.value.get(entry.seq)! } : entry)),
-  };
+  let cutShip = withKept(ship, caps.value);
   const fresh = cutShip.journals.filter((entry) => entry.status !== "approved");
   const freshKept = keptTotal(forVerdict({ ...cutShip, journals: fresh }));
   const journalMinutes = ship.approvedMinutes + (freshKept.ok ? freshKept.value.kept : 0);
@@ -530,6 +541,16 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
   if (!credited.ok) return error(credited.message, "approvedHours");
   const keptMinutes = credited.value ?? journalMinutes;
   const journals = forVerdict(cutShip);
+  // The final approval writes a cut of the total onto this cycle's entries, so they add up to what the ship was credited: later
+  // corrections and update ships read the entries. Until then the first pass keeps the total in firstPassMinutes only.
+  const totalCuts = new Map<number, number>();
+  if (kind === "approve" && !reroute && stage !== "first-pass" && freshKept.ok && keptMinutes < journalMinutes) {
+    if (keptMinutes < ship.approvedMinutes) return error(`This ship already has ${hoursText(ship.approvedMinutes)} approved hours, so it can't be credited less. Correct the hours once it is approved.`, "approvedHours");
+    const open = fresh.map((entry) => ({ seq: entry.seq, authorId: entry.authorId, keptMinutes: keptNow(entry) }));
+    for (const [seq, kept] of capMinutesAcross(open, keptMinutes - ship.approvedMinutes)) totalCuts.set(seq, kept);
+    cutShip = withKept(cutShip, totalCuts);
+  }
+  const entryCuts = new Map([...caps.value, ...totalCuts]);
   const effect = reroute ? null : verdictEffect(kind === "approve" ? { kind } : kind === "needs_changes" ? { kind, reason: note, reasonCode } : { kind, reason: note }, journals, { stage: stage === "first-pass" ? "first-pass" : "second-pass", priorApprovedMinutes: ship.approvedMinutes, creditedMinutes: keptMinutes });
   if (effect && !effect.ok) return error(effect.message);
   const auditNoteRaw = text(formData.get("auditNote")).slice(0, 4000);
@@ -588,13 +609,13 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
       if (kind === "approve" && !reroute) {
         await refuseIfFrozen(tx, ship, [ship.owner.id, ...split.pays.filter((pay) => pay.ore > 0).map((pay) => pay.personId)], "Approve this ship once the ban is lifted.");
       }
-      // The per-person cuts, written as decisions on those entries, guarded on the decision just read.
+      // The per-person and total cuts, written as decisions on those entries, guarded on the decision just read.
       for (const entry of ship.journals) {
-        const kept = caps.value.get(entry.seq);
+        const kept = entryCuts.get(entry.seq);
         if (kept === undefined) continue;
         must(await tx.journalEntry.updateMany({
           where: { id: entry.id, projectId: ship.id, status: { not: "approved" }, reviewAction: entry.reviewAction, keptMinutes: entry.keptMinutes },
-          data: { reviewAction: kept >= entry.minutes ? "approve-all" : "partial", keptMinutes: kept, reviewReason: kept >= entry.minutes ? null : "Lowered for this person at the verdict." },
+          data: { reviewAction: kept >= entry.minutes ? "approve-all" : "partial", keptMinutes: kept, reviewReason: kept >= entry.minutes ? null : totalCuts.has(entry.seq) ? "Lowered with the ship's total hours at the verdict." : "Lowered for this person at the verdict." },
         }));
       }
       if (reroute) {
@@ -980,6 +1001,28 @@ export async function sendBackShip(_prev: FormState, formData: FormData): Promis
     refresh(ship);
     if (voidPayout) await payoutRemoved({ id: ship.id }, now);
     return { status: "saved", message: `Saved. The ship is back in the first-pass queue.${payoutRemovalNote(removal)}` };
+  });
+}
+
+// A ship parked for its fraud score moves to the second pass without one (owner only). It is for a ship the fraud service will
+// never score, so the reason is kept where the final reviewer reads it: the audit log and the ship's notes.
+export async function skipFraudScore(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { viewer, actor } = await context();
+  const ship = await shipFrom(formData);
+  if (!ship) return error(NOT_FOUND);
+  const gate = maySkipFraudScore(actor, ship.facts);
+  if (!gate.ok) return error(gate.message);
+  const reason = checkReason(formData.get("reason"));
+  if (!reason.ok) return error(reason.message, "reason");
+  return run(async () => {
+    const now = new Date();
+    await db().$transaction(async (tx) => {
+      must(await tx.project.updateMany({ where: { id: ship.id, status: PARKED_STATUS, heldAt: null, ...LIVE_PROJECT }, data: { status: "second-pass", statusChangedAt: now } }));
+      await audit(tx, { actorId: actor.id, action: "review.fraud_skip", ship, reason: reason.reason, before: { status: PARKED_STATUS }, after: { status: "second-pass", reviewer: viewer.displayName } });
+      await audit(tx, { actorId: actor.id, action: "review.note", ship, reason: reason.reason, after: { body: `Moved to Spot check without a fraud score: ${reason.reason}`, reviewer: viewer.displayName } });
+    });
+    refresh(ship);
+    return { status: "saved", message: "Saved. The ship is in Spot check, without a fraud score." };
   });
 }
 

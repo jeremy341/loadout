@@ -72,6 +72,12 @@ export function ReviewClosed({
         Passed the first review. Waiting on a final reviewer to sign off before Ore is credited.
       </Callout>
     );
+  if (status === "fraud_review")
+    return (
+      <Callout tone="neutral" icon="clock">
+        Passed the first review. Waiting for a fraud score before Spot check. An owner can move it on from Actions.
+      </Callout>
+    );
   return (
     <Callout tone="neutral" icon="checkmark">
       <span className="inline-flex flex-wrap items-center gap-2">

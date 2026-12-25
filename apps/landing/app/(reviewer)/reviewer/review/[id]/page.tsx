@@ -35,6 +35,7 @@ import { FirstPassCard } from "@/reviewer-dash/app/_components/FirstPassCard";
 import {
   beginReviewClaim,
   rerunShipEvidence,
+  moveToSpotCheck,
   sendBackToFirstPass,
   unshipProject,
   toggleProjectPeak,
@@ -100,7 +101,7 @@ import Tabs from "@/reviewer-dash/app/_ui/Tabs";
 import { Await } from "./Await";
 
 // The desk statuses a re-run of the evidence is offered for (review-decisions.ts RERUN_STATUSES, in the desk's words).
-const RERUN_STAGES = ["shipped", "fraud-review", "second_review"];
+const RERUN_STAGES = ["shipped", "fraud_review", "second_review"];
 
 export const metadata = { title: "Review desk" };
 export const dynamic = "force-dynamic";
@@ -185,7 +186,8 @@ export default async function ReviewDetail({
   if (access.reviewQueues !== "both" && p.kind !== access.reviewQueues) notFound();
   // Second pass (second pass) belongs to final reviewers, integrity reviewers and owners. A normal reviewer gets the same
   // "not found" as a missing project, so the first-pass triage notes never reach them.
-  if (p.status === "second_review" && !access.canFraudReview) notFound();
+  // A ship waiting for its fraud score has a first pass too, so the same rule holds.
+  if ((p.status === "second_review" || p.status === "fraud_review") && !access.canFraudReview) notFound();
   // First pass: a project reserved for another reviewer can't be opened (owners
   // and full_queue reviewers exempt). The queue greys it out, this covers
   // someone typing the URL. See lib/reviewAssignment.ts.
@@ -238,9 +240,10 @@ export default async function ReviewDetail({
     unshipRefusal(access, gateShip) === null
       ? isReal && p.status === "approved"
         ? "This project is approved. Unshipping sends it back to draft, takes back the Ore it earned and clears the review, so it starts again from the first pass."
-        : unshipWarning(p.status === "fraud-review" ? "fraud_review" : p.status)
+        : unshipWarning(p.status)
       : null;
   const canSendBack = sendBackRefusal(access, gateShip) === null && canReview;
+  const canSkipFraud = isReal && p.status === "fraud_review" && access.isOwner && !isOwn && !isHeld && !shelved;
   const shippedAt = (p as { shipped_at?: string | null }).shipped_at ?? null;
   // Viewing must never reserve a project; only an explicit POST may claim it.
   const currentClaim = activeReviewClaim(p, Date.now(), REVIEW_LOCK_MS);
@@ -311,7 +314,10 @@ export default async function ReviewDetail({
   const exactSum = (rows: typeof journals) => rows.reduce((s, j) => s + (Number(j.hours) || 0), 0);
   const loggedHours = computeClaimedHours({ hackatimeSeconds: p.hackatime_seconds, kind: p.kind, ownerUserId: p.user_id, journals, raw: true, exact: true });
   const htPct = hackatimeHours !== null && loggedHours > 0 ? Math.min(100, Math.round((hackatimeHours / loggedHours) * 100)) : 0;
-  const payoutHours = hours;
+  // An update ship claims what was approved before (whatever it was credited at) plus this cycle's entries, as the verdict action
+  // does. Summing every entry would count hours an earlier verdict did not credit.
+  const priorApprovedHours = isReal ? Number(p.prior_approved_hours) || 0 : 0;
+  const payoutHours = priorApprovedHours > 0 ? round1(priorApprovedHours + sumHours(journals.filter((j) => !j.earlier_ship), true)) : hours;
   const ownerJournalHoursOnly = sumHours(ownerJournals, true);
 
   const acceptedCollaborators = allCollaborators.filter((c) => c.status === "accepted");
@@ -628,7 +634,7 @@ export default async function ReviewDetail({
               demoUrl={p.demo_url}
               claimedHours={payoutHours}
               defaultHours={formDefaultHours}
-              journalDeflatedHours={journalDeflatedHours}
+              journalDeflatedHours={priorApprovedHours > 0 ? Math.max(0, round1(sumHours(journals.filter((j) => !j.earlier_ship), false) - sumHours(journals.filter((j) => !j.earlier_ship), true))) : journalDeflatedHours}
               isSuper={access.isOwner}
               canEditSubmission={access.canEditSubmission}
               canEditFields={!isReal || (access.canEditSubmission && !isOwn)}
@@ -698,7 +704,7 @@ export default async function ReviewDetail({
   // The journal share link, for owners and final reviewers only, on a real ship that is not banned (the public page refuses one).
   const share = isReal && !p.banned_at && (access.isOwner || access.canSecondPass) ? await shareState(p.id) : null;
   const canShare = share !== null && (share.token !== null || (access.isOwner && share.canCreate));
-  const noActions = !showHold && !canSendBack && !unshipNote && firstPassPay === null && !canExtend && !canReview && !canShare;
+  const noActions = !showHold && !canSkipFraud && !canSendBack && !unshipNote && firstPassPay === null && !canExtend && !canReview && !canShare;
   const actionsTab = (
     <div className="flex flex-col gap-4 pt-4">
       {showHold && (
@@ -722,6 +728,22 @@ export default async function ReviewDetail({
         </Details>
       )}
 
+
+      {canSkipFraud && (
+        <Details summary="Move to Spot check without a fraud score">
+          <form action={moveToSpotCheck} className="flex flex-col gap-3">
+            <input type="hidden" name="projectId" value={p.id} />
+            <p className="hc-caption text-sm">
+              For a ship the fraud service will not score. It skips that check, and your reason is kept in the ship&apos;s notes for
+              the final reviewer. The Ore stays pending.
+            </p>
+            <Textarea aria-label="Why skip the fraud score" name="reason" required rows={2} placeholder="Why move this on without a score (internal)..." />
+            <ActionButton variant="cream" pendingLabel="Moving..." confirm="Move this ship to Spot check without a fraud score?">
+              Move to Spot check
+            </ActionButton>
+          </form>
+        </Details>
+      )}
 
       {canSendBack && (
         <Details summary="Send back to first pass">

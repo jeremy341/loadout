@@ -691,6 +691,73 @@ describe("per-person deflation on a team ship", () => {
   });
 });
 
+describe("hours a verdict cuts are written on the journal entries", () => {
+  const owner = () => makeViewer({ access: { isOwner: true, isReviewer: true, canSecondPass: true, reviewQueues: "both" } });
+  const entry = (seq: number, authorId: string, minutes: number, over: Record<string, unknown> = {}) => ({
+    id: `j${seq}`, seq, title: "", body: "Work", hours: minutes / 60, minutes, status: "logged", reviewAction: null, keptMinutes: null, reviewReason: null, authorId, createdAt: ago(60_000), ...over,
+  });
+  const teamShip = (journals: ReturnType<typeof entry>[], over: Record<string, unknown> = {}) =>
+    makeShip({ status: "second-pass", journals, facts: { status: "second-pass", collaboratorIds: ["mate"] }, ...over });
+  const approve = (fields: Record<string, string>) => A.reviewVerdict(IDLE, form({ verdict: "approve", note: "Approved after reviewing the repo and demo.", auditNote: fullAuditNote(), ...fields }));
+  const written = () => Object.fromEntries(
+    callsOf("journalEntry.updateMany").map((item) => item.args[0] as { where: { id?: string }; data: { keptMinutes?: number } }).filter((args) => args.where.id).map((args) => [args.where.id, args.data.keptMinutes]),
+  );
+
+  it("spreads a lowered total over the entries at the final approval", async () => {
+    viewer = owner();
+    ship = teamShip([entry(1, "builder", 300), entry(2, "mate", 300)]);
+    expect((await approve({ approvedHours: "5" })).status).toBe("saved");
+    expect(written()).toEqual({ j1: 150, j2: 150 });
+  });
+
+  it("leaves the entries alone when the first pass lowers the total", async () => {
+    viewer = makeViewer();
+    ship = makeShip();
+    expect((await approve({ approvedHours: "5" })).status).toBe("saved");
+    expect(written()).toEqual({});
+  });
+
+  it("counts an update ship's earlier hours as they were credited, so a new cut applies", async () => {
+    viewer = owner();
+    ship = teamShip([entry(1, "builder", 600, { status: "approved", reviewAction: "partial", keptMinutes: 300 }), entry(2, "builder", 600)], { approvedMinutes: 300 });
+    expect(await approve({ approvedHours: "11" })).toMatchObject({ status: "saved" });
+    expect(written()).toEqual({ j2: 360 });
+  });
+
+  it("refuses to credit less than was already approved", async () => {
+    viewer = owner();
+    ship = teamShip([entry(1, "builder", 300, { status: "approved" }), entry(2, "builder", 60)], { approvedMinutes: 300 });
+    expect((await approve({ approvedHours: "4" })).status).toBe("error");
+  });
+
+  it("does not treat a person's prefilled hours, rounded to a tenth, as a cut", async () => {
+    viewer = owner();
+    ship = teamShip([entry(1, "builder", 140), entry(2, "mate", 300)]);
+    expect((await approve({ "personHours:builder": "2.3", "personHours:mate": "5", auditNote: fullAuditNote({ "DEFLATION REASON": "" }) })).status).toBe("saved");
+    expect(written()).toEqual({});
+  });
+});
+
+describe("moving a parked ship on without its fraud score", () => {
+  const parked = () => makeShip({ status: "fraud-review", facts: { status: "fraud-review", claimedBy: null, claimedAt: null, claimHeartbeatAt: null } });
+  const reason = "The fraud service is not configured, so no score is coming.";
+
+  it("lets an owner move it to the second pass and keeps the reason in the notes", async () => {
+    viewer = makeViewer({ access: { isOwner: true, isReviewer: true, canSecondPass: true, reviewQueues: "both" } });
+    ship = parked();
+    expect((await A.skipFraudScore(IDLE, form({ reason }))).status).toBe("saved");
+    expect((call("project.updateMany")?.args[0] as { data: { status: string } }).data.status).toBe("second-pass");
+    expect(auditActions()).toEqual(["review.fraud_skip", "review.note"]);
+  });
+
+  it("refuses anyone who is not an owner", async () => {
+    viewer = makeViewer({ access: { isOwner: false, isReviewer: true, canSecondPass: true, reviewQueues: "both" } });
+    ship = parked();
+    expect((await A.skipFraudScore(IDLE, form({ reason }))).status).toBe("error");
+    expect(call("project.updateMany")).toBeUndefined();
+  });
+});
+
 describe("review questions on a verdict", () => {
   const ran = { id: "ran", label: "Ran it locally", help: "", kind: "checkbox" as const, options: [], required: true, tracks: [], position: 0, archived: false };
   const wiring = { id: "wire", label: "Wiring checked", help: "", kind: "checkbox" as const, options: [], required: true, tracks: ["Hardware"], position: 1, archived: false };

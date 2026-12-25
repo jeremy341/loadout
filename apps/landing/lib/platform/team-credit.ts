@@ -116,11 +116,16 @@ export function correctionPay(input: { ownerId: string; authorId: string; priorA
 // up to the cap exactly. A cap at or above what the author keeps changes nothing. Returns the new kept minutes per entry seq.
 export type CapEntry = { seq: number; authorId: string; keptMinutes: number };
 export function capAuthorMinutes(entries: readonly CapEntry[], authorId: string, capMinutes: number): Map<number, number> {
-  const own = entries.filter((entry) => entry.authorId === authorId && entry.keptMinutes > 0);
+  return capMinutesAcross(entries.filter((entry) => entry.authorId === authorId), capMinutes);
+}
+
+// The same spread over every entry given, whoever wrote it: a cut of the ship's total at the verdict (review-actions.ts), so the
+// entries never keep more than the ship was credited.
+export function capMinutesAcross(entries: readonly CapEntry[], capMinutes: number): Map<number, number> {
+  const own = entries.filter((entry) => entry.keptMinutes > 0);
   const have = sumOf(own.map((entry) => entry.keptMinutes));
   const cap = Math.max(0, Math.floor(capMinutes));
   if (cap >= have) return new Map();
-  if (have === 0) return new Map();
   const rows = own.map((entry) => ({ seq: entry.seq, kept: Math.floor((cap * entry.keptMinutes) / have), rest: (cap * entry.keptMinutes) % have }));
   let left = cap - sumOf(rows.map((row) => row.kept));
   for (const row of [...rows].sort((a, b) => b.rest - a.rest || a.seq - b.seq)) {

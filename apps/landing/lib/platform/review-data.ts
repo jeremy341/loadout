@@ -28,7 +28,7 @@ import { assignmentReminderDue, assignmentWindow } from "./review-rules";
 import { kindOfTrack, type DeskKind, type ShipFacts } from "./review-decisions";
 import { LAPSE_HOSTS, validateLapseUrl } from "./lapse";
 
-export const DESK_STATUSES = ["submitted", "in-review", "second-pass", "needs-changes", "approved", "banned"] as const;
+export const DESK_STATUSES = ["submitted", "in-review", "fraud-review", "second-pass", "needs-changes", "approved", "banned"] as const;
 
 export const minutesOf = (hours: number): number => Math.round(hours * 60);
 

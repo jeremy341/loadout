@@ -234,7 +234,7 @@ Rules: `.ulpi/design/reviewer-roles.md`. Matrix: `lib/reviewer/route-matrix.ts` 
 | `app/_ui/ViewAs.tsx`, `app/(reviewer)/reviewer/layout.tsx` | Development-only "View as" menu; badge count scoped to the viewer's queue. | role preview |
 | `review/hardware`, `removed`, `stats` pages | Added the missing `requirePage`. | unguarded pages |
 | `review/(tabs)/layout.tsx`, `lib/db.ts` | Queue-scoped counts (`countReviewTabs(kind)`). | hardware-only reviewers never see software counts |
-| `_components/ReviewTabs.tsx`, `reviewer-root.css` | Stats, Ending score, Reviewer log, Audit notes and Guidelines sit under a More button. | ten tabs were too many to scan (owner, Dec 2026) |
+| `_components/ReviewTabs.tsx`, `reviewer-root.css` | Stats, Reviewer log, Audit notes and Guidelines sit under a More button. Ending score is hidden (`ENDING_SCORE_SHOWN`); its code stays. | ten tabs were too many to scan (owner, Dec 2026) |
 | `projects/page.tsx`, `projects/[id]/page.tsx` | Queue and stage visibility (`canReadReviewEvidence`), as the desk and search. | Pixl leaves the project pages open to every reviewer |
 | `review/[id]/page.tsx` | Read-only notice and no Flagship card for a person set to not review. | no_review |
 | `reviewers/[id]/page.tsx` | Full-queue control. | marker had no control |

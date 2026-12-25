@@ -2,6 +2,9 @@
 // than sending a ship back, so the last stretch isn't spent bouncing everything. LOADOUT's dates are not decided, so the window is
 // read from LOADOUT_ENDING_SCORE_START and LOADOUT_ENDING_SCORE_END, and there is no score while either is unset.
 
+// Hidden for now (owner, 25 Dec 2026): no link to it and its page is not found. Set to true to bring it back.
+export const ENDING_SCORE_SHOWN: boolean = false;
+
 export const APPROVAL_POINTS = 3;
 export const RETURN_POINTS = 1;
 const APPROVALS = new Set(["approved", "first_pass_approved"]);

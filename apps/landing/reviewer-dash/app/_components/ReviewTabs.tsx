@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { CountBadge, Icon } from "@/reviewer-dash/app/_ui/ui";
+import { ENDING_SCORE_SHOWN } from "@/reviewer-dash/lib/endingScore";
 import SlidingPill from "@/reviewer-dash/app/_ui/SlidingPill";
 
 export function ReviewTabs({
@@ -49,7 +50,7 @@ export function ReviewTabs({
     ? []
     : [
         { href: "/review/stats", label: "Stats" },
-        { href: "/review/ending-score", label: "Ending score" },
+        ...(ENDING_SCORE_SHOWN ? [{ href: "/review/ending-score", label: "Ending score" }] : []),
       ];
   if (canFraudReview) {
     // Ships with an AI-usage or double-dip flag.

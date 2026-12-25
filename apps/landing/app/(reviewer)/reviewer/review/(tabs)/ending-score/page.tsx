@@ -1,7 +1,8 @@
+import { notFound } from "next/navigation";
 import { requirePage, requireGuidelinesAck } from "@/reviewer-dash/lib/guard";
 import { databaseConfigured } from "@/lib/platform/db";
 import { utcLabel } from "@/lib/platform/submission-deadline";
-import { APPROVAL_POINTS, RETURN_POINTS, scoringWindow, timeLeft } from "@/reviewer-dash/lib/endingScore";
+import { APPROVAL_POINTS, ENDING_SCORE_SHOWN, RETURN_POINTS, scoringWindow, timeLeft } from "@/reviewer-dash/lib/endingScore";
 import { endingScoreRows } from "@/reviewer-dash/lib/reviewerRecords";
 import NotAvailableYet from "@/reviewer-dash/app/_ui/NotAvailableYet";
 import { Badge, Card, CardHeader, EmptyRow, EmptyState, Table } from "@/reviewer-dash/app/_ui/ui";
@@ -10,6 +11,7 @@ export const metadata = { title: "Ending score" };
 export const dynamic = "force-dynamic";
 
 export default async function EndingScorePage() {
+  if (!ENDING_SCORE_SHOWN) notFound();
   const access = await requirePage("reviewer");
   await requireGuidelinesAck(access);
   const window = scoringWindow();

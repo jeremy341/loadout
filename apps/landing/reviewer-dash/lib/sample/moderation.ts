@@ -5,7 +5,8 @@
 import type { BanRow, ViolationRow } from "../db";
 import { databaseConfigured } from "@/lib/platform/db";
 import * as live from "@/lib/platform/moderation-data";
-import { usesSampleRows, proposalStoredStatus } from "@/lib/platform/moderation-rules";
+import { pageRows, type Paged } from "../paging";
+import { usesSampleRows, proposalStoredStatus, type ReportPageFilter } from "@/lib/platform/moderation-rules";
 import type { CountedTable } from "@/lib/platform/moderation-data";
 import { readViewer } from "@/lib/platform/session";
 import {
@@ -15,6 +16,8 @@ import {
   allReports,
   allViolations,
   knownPlayers,
+  RULE_KINDS,
+  ruleSlug,
   type BanLogRow,
   type BanProposalRow,
   type ReportRow,
@@ -37,6 +40,25 @@ async function rowsOr<T>(table: live.CountedTable, real: () => Promise<T[]>, sam
 
 export async function listBans(): Promise<BanRow[]> {
   return (await rowsOr("ban", () => live.listBanRows(200), () => allBans().slice(0, 200))) as BanRow[];
+}
+
+// The bans for these builders, for the list's status column; the caller still checks banIsActive. Read by person, so a ban older
+// than listBans' newest 200 is not missed.
+export async function listActiveBans(userIds: readonly string[]): Promise<BanRow[]> {
+  const wanted = new Set(userIds);
+  return (await rowsOr("ban", () => live.listActiveBanRows(userIds), () => allBans().filter((b) => wanted.has(b.user_id)))) as BanRow[];
+}
+
+export async function pageBans(page?: string): Promise<Paged<BanRow>> {
+  const configured = databaseConfigured();
+  if (await sampleFallbackFor("ban", configured)) return pageRows(allBans() as BanRow[], page);
+  return configured ? ((await live.pageBanRows(page)) as Paged<BanRow>) : pageRows<BanRow>([], page);
+}
+
+export async function pageBanLog(page?: string): Promise<Paged<BanLogRow>> {
+  const configured = databaseConfigured();
+  if (await sampleFallbackFor("modAction", configured)) return pageRows(allBanLog(), page);
+  return configured ? live.pageBanLogRows(page) : pageRows<BanLogRow>([], page);
 }
 
 export async function listBanLog(limit = 100): Promise<BanLogRow[]> {
@@ -77,6 +99,61 @@ export async function listViolations(limit = 100): Promise<ViolationRow[]> {
 
 export async function listReports(limit = 500): Promise<ReportRow[]> {
   return rowsOr("report", () => live.listReportRows(limit), () => allReports().slice(0, limit));
+}
+
+export async function pageReports(status: ReportPageFilter, page?: string): Promise<live.ReportPage> {
+  const configured = databaseConfigured();
+  const sample = await sampleFallbackFor("report", configured);
+  if (!sample && configured) return live.pageReportRows(status, page);
+  const all = sample ? allReports() : [];
+  const tally = (key: (row: ReportRow) => string) => {
+    const counts = new Map<string, number>();
+    for (const row of all) counts.set(key(row), (counts.get(key(row)) ?? 0) + 1);
+    return counts;
+  };
+  return {
+    ...pageRows(status === "all" ? all : all.filter((row) => row.status === status), page),
+    open: all.filter((row) => row.status === "open").length,
+    all: all.length,
+    targetCounts: tally((row) => row.target_id),
+    reporterCounts: tally((row) => row.reporter_id),
+  };
+}
+
+// One page of the violations. `rule` is a tab's slug ("all" for every one); the counts are per slug, over every violation.
+export async function pageViolations(options: { rule: string; query: string; page?: string }): Promise<Paged<ViolationRow> & { counts: Map<string, number>; all: number }> {
+  const query = options.query.trim().toLowerCase();
+  const wanted = (kind: string) => options.rule === "all" || ruleSlug(kind) === options.rule;
+  const configured = databaseConfigured();
+  const sample = await sampleFallbackFor("violation", configured);
+  let found: Paged<ViolationRow>;
+  let kindCounts: { kind: string; count: number }[];
+  if (!sample && configured) {
+    const real = await live.pageViolationRows({ kinds: wanted, query, page: options.page });
+    found = real as Paged<ViolationRow>;
+    kindCounts = real.kindCounts;
+  } else {
+    const all = (sample ? allViolations() : []) as ViolationRow[];
+    kindCounts = all.map((row) => ({ kind: row.kind, count: 1 }));
+    found = pageRows(
+      all.filter(
+        (v) => wanted(v.kind) && (!query || (v.users?.display_name || "").toLowerCase().includes(query) || (v.content ?? "").toLowerCase().includes(query)),
+      ),
+      options.page,
+    );
+  }
+  const counts = new Map<string, number>(RULE_KINDS.map((name) => [ruleSlug(name), 0]));
+  for (const row of kindCounts) counts.set(ruleSlug(row.kind), (counts.get(ruleSlug(row.kind)) ?? 0) + row.count);
+  return { ...found, counts, all: kindCounts.reduce((sum, row) => sum + row.count, 0) };
+}
+
+// Violation counts and active bans for one page of builders. Sample builders match no database row once the tables have rows.
+export async function builderMarks(ids: string[]): Promise<{ violations: Map<string, number>; bans: BanRow[] }> {
+  const configured = databaseConfigured();
+  const [sample, bans] = await Promise.all([sampleFallbackFor("violation", configured), listActiveBans(ids)]);
+  const violations = configured ? await live.violationCountsFor(ids) : new Map<string, number>();
+  if (sample) for (const v of allViolations()) violations.set(v.user_id, (violations.get(v.user_id) ?? 0) + 1);
+  return { violations, bans };
 }
 
 // Opening a report records the reviewer who opened it (ReportViewer), when there is a signed-in person to record.

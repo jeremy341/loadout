@@ -12,7 +12,7 @@ export function unshipWarning(status: string): string | null {
   if (status === "fraud_review")
     return "This is in fraud review. Unshipping discards the first-pass approval and the fraud review in progress; a reship starts review over from the beginning.";
   if (status === "second_review")
-    return "This is awaiting its final pass. Unshipping discards the first-pass verdict (including a ban proposal) and any second-pass checklist progress.";
+    return "This is awaiting its final pass. Unshipping discards the first-pass verdict (including a ban proposal) and any spot check checklist progress.";
   return null;
 }
 

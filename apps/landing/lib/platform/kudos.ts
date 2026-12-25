@@ -13,7 +13,7 @@ export type KudosResult = { ok: true } | { ok: false; code: KudosCode; reason: s
 
 export type KudosInput = {
   viewer: { id: string };
-  project: { ownerId: string; status: string; ownerBanned?: boolean };
+  project: { ownerId: string; status: string; ownerBanned?: boolean; archivedAt?: Date | null; rejectedAt?: Date | null };
 };
 
 export function canGiveKudos({ viewer, project }: KudosInput): KudosResult {

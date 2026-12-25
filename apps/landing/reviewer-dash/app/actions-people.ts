@@ -8,9 +8,10 @@
 import { redirect } from "next/navigation";
 import { databaseConfigured, db } from "@/lib/platform/db";
 import * as live from "@/lib/platform/moderation-data";
-import { liftProjectBan } from "@/lib/platform/desk-extras";
+import { liftProjectBan, setProjectArchived, setProjectRejected } from "@/lib/platform/desk-extras";
+import type { FormState } from "@/lib/platform/actions";
 import { removeIdea, restoreIdea } from "@/lib/platform/ideas-data";
-import { correctApprovedHours } from "@/lib/platform/review-actions";
+import { correctApprovedHours, sendBackToReview } from "@/lib/platform/review-actions";
 import { canRemoveFulfiller } from "@/lib/platform/shop-rules";
 import { findRecipients, sendStaffMessage } from "@/lib/platform/staff-messages";
 import { ownerEmails, readViewer } from "@/lib/platform/session";
@@ -331,17 +332,30 @@ export async function undoTeamChange(formData: FormData): Promise<void> {
 const projectId = (formData: FormData): number => Number(formData.get("projectId") ?? 0);
 const projectPage = (id: number): string => `/projects/${id}`;
 const known = (id: number): boolean => PROJECTS.some((row) => row.id === id);
-// Archive, reject and send back have no store for a real ship. The page does not offer them; a posted one is refused, not dropped.
-const refuseReal = (id: number): void => {
-  if (isRealId(id)) redirect(withNotice(projectPage(id), "error", "That is not built for real ships yet, so nothing was changed."));
-};
+// Archive, reject, restore and send back on a real ship are the platform's (desk-extras.ts and review-actions.ts): they check the
+// person, the ship and the reason again, do the work and write the audit row.
+async function realStaffAction(
+  id: number,
+  formData: FormData,
+  action: (previous: FormState, fields: FormData) => Promise<FormState>,
+  extra: Record<string, string> = {},
+): Promise<never> {
+  const fd = new FormData();
+  fd.set("ship", String(id));
+  fd.set("reason", String(formData.get("reason") ?? ""));
+  for (const [key, value] of Object.entries(extra)) fd.set(key, value);
+  const result = await action({ status: "idle" }, fd);
+  if (result.status === "idle") return redirect(projectPage(id));
+  return redirect(withNotice(projectPage(id), result.status === "error" ? "error" : "ok", result.message));
+}
 
 export async function archiveProject(formData: FormData): Promise<void> {
   await requirePage("owner");
   const id = projectId(formData);
-  refuseReal(id);
+  const archived = formData.get("unarchive") === "1" ? "0" : "1";
+  if (isRealId(id)) return realStaffAction(id, formData, setProjectArchived, { archived });
   if (!id || !known(id)) return;
-  patchProject(id, { archived_at: formData.get("unarchive") === "1" ? null : iso(0) });
+  patchProject(id, { archived_at: archived === "0" ? null : iso(0) });
   redirect(projectPage(id));
 }
 
@@ -349,7 +363,7 @@ export async function rejectProject(formData: FormData): Promise<void> {
   const access = await requirePage("owner");
   const id = projectId(formData);
   const reason = String(formData.get("reason") ?? "").trim().slice(0, 1000);
-  refuseReal(id);
+  if (isRealId(id)) return realStaffAction(id, formData, setProjectRejected, { rejected: "1" });
   if (!id || !known(id)) return;
   if (!reason) redirect(withNotice(projectPage(id), "error", "A reason is required to reject a project."));
   patchProject(id, { rejected_at: iso(0), reject_reason: reason, reject_by: actor(access) });
@@ -359,7 +373,7 @@ export async function rejectProject(formData: FormData): Promise<void> {
 export async function unrejectProject(formData: FormData): Promise<void> {
   await requirePage("owner");
   const id = projectId(formData);
-  refuseReal(id);
+  if (isRealId(id)) return realStaffAction(id, formData, setProjectRejected, { rejected: "0" });
   if (!id || !known(id)) return;
   patchProject(id, { rejected_at: null, reject_reason: "", reject_by: "" });
   redirect(projectPage(id));
@@ -384,7 +398,7 @@ export async function unbanProject(formData: FormData): Promise<void> {
 export async function reReviewProject(formData: FormData): Promise<void> {
   await requirePage("owner");
   const id = projectId(formData);
-  refuseReal(id);
+  if (isRealId(id)) return realStaffAction(id, formData, sendBackToReview);
   const row = PROJECTS.find((p) => p.id === id);
   if (!row) return;
   const status = store.overrides.get(id)?.status ?? row.status;

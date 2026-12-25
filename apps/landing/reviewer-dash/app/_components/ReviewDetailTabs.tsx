@@ -18,6 +18,7 @@ import { setJournalHours } from "@/reviewer-dash/app/actions";
 import { staffName } from "@/reviewer-dash/lib/staffName";
 import { parseAuditNote, type AuditHeader } from "@/reviewer-dash/lib/auditNote";
 import { hoursCut, round2 } from "@/reviewer-dash/lib/hours";
+import { creditWord } from "@/reviewer-dash/lib/reviewStats";
 import { isSafeUrl } from "@/reviewer-dash/lib/safeUrl";
 import { Badge, Button, Callout, Card, CountBadge, EmptyState, formatDate, formatDateTime, Input, Mono, Muted, Textarea, TextLink, type Tone } from "@/reviewer-dash/app/_ui/ui";
 import { actionErrorMessage } from "@/reviewer-dash/app/_ui/actionError";
@@ -550,8 +551,8 @@ export function ReviewDetailTabs({
                         {v.claimed_hours !== null && (
                           <Muted>
                             {v.approved_hours !== null && v.approved_hours !== v.claimed_hours
-                              ? ` · ${v.claimed_hours}h → ${v.approved_hours}h credited`
-                              : ` · ${v.claimed_hours}h credited`}
+                              ? ` · ${v.claimed_hours}h → ${v.approved_hours}h ${creditWord(v.verdict)}`
+                              : ` · ${v.claimed_hours}h ${creditWord(v.verdict)}`}
                           </Muted>
                         )}
                       </span>

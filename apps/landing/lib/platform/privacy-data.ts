@@ -54,6 +54,10 @@ export const EXPORT_PROJECT_FIELDS = {
   createdAt: true,
   submittedAt: true,
   firstShippedAt: true,
+  archivedAt: true,
+  rejectedAt: true,
+  rejectReason: true,
+  revertedAt: true,
   expeditions: { select: { expeditionId: true, equippedAt: true, unequippedAt: true } },
 } as const;
 
@@ -68,6 +72,7 @@ export const EXPORT_JOURNAL_FIELDS = {
   reviewReason: true,
   createdAt: true,
   updatedAt: true,
+  editedAt: true,
   media: { select: { kind: true, alt: true, width: true, height: true, byteSize: true, createdAt: true, deletedAt: true } },
 } as const;
 

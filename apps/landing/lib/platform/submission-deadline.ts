@@ -31,6 +31,7 @@ export type DeadlineShip = {
   // When the changes were asked for (statusChangedAt while the project is in needs-changes).
   statusChangedAt: Date | null;
   deadlineExtendedUntil: Date | null;
+  rejectedAt?: Date | null;
 };
 
 export const SUBMISSIONS_CLOSED_MESSAGE =
@@ -38,6 +39,8 @@ export const SUBMISSIONS_CLOSED_MESSAGE =
 
 export function submissionsClosedFor(ship: DeadlineShip, now: Date, deadline: Date | null): boolean {
   if (!deadline || now <= deadline) return false;
+  // A rejected project is never shipped after the deadline (Pixl).
+  if (ship.rejectedAt) return true;
   if (ship.deadlineExtendedUntil && now <= ship.deadlineExtendedUntil) return false;
   if (ship.status !== "needs-changes" || !ship.firstShippedAt || !ship.statusChangedAt) return true;
   const requested = ship.statusChangedAt.getTime();

@@ -35,13 +35,13 @@ export async function toggleKudos(_prev: FormState, formData: FormData): Promise
   } else {
     const project = await db().project.findUnique({
       where: { id: projectId },
-      select: { ownerId: true, status: true, owner: { select: { bannedAt: true } } },
+      select: { ownerId: true, status: true, archivedAt: true, rejectedAt: true, owner: { select: { bannedAt: true } } },
     });
     if (!project) return NOT_FOUND;
     if (await isBlockedEitherWay(viewer.id, project.ownerId)) return NOT_FOUND;
     const verdict = canGiveKudos({
       viewer: { id: viewer.id },
-      project: { ownerId: project.ownerId, status: project.status, ownerBanned: project.owner.bannedAt !== null },
+      project: { ownerId: project.ownerId, status: project.status, ownerBanned: project.owner.bannedAt !== null, archivedAt: project.archivedAt, rejectedAt: project.rejectedAt },
     });
     if (!verdict.ok) return { status: "error", message: verdict.reason };
     try {

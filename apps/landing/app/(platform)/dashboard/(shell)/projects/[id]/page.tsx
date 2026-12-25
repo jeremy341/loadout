@@ -1,3 +1,4 @@
+import { NOT_ARCHIVED } from "@/lib/platform/project-shelf";
 import type { Metadata } from "next";
 import { shipSources } from "@/lib/platform/ship-sources";
 import Link from "next/link";
@@ -45,7 +46,7 @@ import { projectStatusLabel } from "@/lib/platform/projects";
 import { relativeTime } from "@/lib/platform/explore-feed";
 import { repoHost } from "@/lib/platform/search-view";
 import { requireViewer } from "@/lib/platform/session";
-import { checkShip, firstTriggerBlocker } from "@/lib/platform/ship-gate";
+import { checkShip, firstTriggerBlocker, shipsAgain } from "@/lib/platform/ship-gate";
 import { TOOLBELT_USERS_MAX } from "@/lib/platform/toolbelt-ui";
 import { activeUses, EQUIP_STATUSES, TOOLBELT_MAX_PER_PROJECT } from "@/lib/platform/toolbelt";
 
@@ -67,7 +68,7 @@ export default async function ProjectPage({
   const query = await searchParams;
   const justCreated = query.created === "1";
   const tab = parseProjectTab(query.tab);
-  const project = await db().project.findFirst({ where: { id, ownerId: viewer.id }, include: { owner: { select: { handle: true } } } });
+  const project = await db().project.findFirst({ where: { id, ownerId: viewer.id, ...NOT_ARCHIVED }, include: { owner: { select: { handle: true } } } });
   if (!project) notFound();
 
   const hours = projectHours(project);
@@ -112,15 +113,19 @@ export default async function ProjectPage({
   const showMakerView = (status === "approved" && Boolean(project.repoUrl)) || users.length > 0;
   const usedBy = (await usedByCounts([project.id]))[project.id] ?? 0;
 
-  const pinnedCount = await db().project.count({ where: { ownerId: viewer.id, pinned: true } });
+  const pinnedCount = await db().project.count({ where: { ownerId: viewer.id, pinned: true, ...NOT_ARCHIVED } });
   const shipLeft = shipChecksLeft(ship.items);
   const shipLine = shipChecksLine(shipLeft);
   // The one text link beside the title that points at Ship. It only restates the status and the checks the Ship tab already shows.
-  const shipHint = status === "needs-changes" ? "Read the changes requested" : !open ? "See where it stands" : triggerReason === null ? "Ready to ship" : null;
-  const nextStepText = status === "needs-changes" ? (shipHint ?? "Read the changes requested") : open ? (triggerReason ?? shipHint ?? "Add a journal entry when you have work to record.") : (shipHint ?? "Check the current status in Ship.");
+  // A rejected project can be shipped again from where it stands, so the ship controls treat it as not yet shipped.
+  const again = shipsAgain(project);
+  const shipStatus = again ? "draft" : status;
+  const canShip = open || again;
+  const shipHint = shipStatus === "needs-changes" ? "Read the changes requested" : !canShip ? "See where it stands" : triggerReason === null ? "Ready to ship" : null;
+  const nextStepText = shipStatus === "needs-changes" ? (shipHint ?? "Read the changes requested") : canShip ? (triggerReason ?? shipHint ?? "Add a journal entry when you have work to record.") : (shipHint ?? "Check the current status in Ship.");
   // Which control is the one filled button for this state. It changes no rule: the ship page and the server still check everything.
-  const nextAction = !open ? "wait" : status === "needs-changes" ? "changes" : trigger === null ? "ship" : FIXED_IN_SETTINGS.includes(trigger.code) ? "details" : "journal";
-  const shipRequirementsSummary = open ? (shipLine ?? "No blocking ship checks right now.") : "Check the Ship tab for the current project status.";
+  const nextAction = !canShip ? "wait" : shipStatus === "needs-changes" ? "changes" : trigger === null ? "ship" : FIXED_IN_SETTINGS.includes(trigger.code) ? "details" : open ? "journal" : "wait";
+  const shipRequirementsSummary = canShip ? (shipLine ?? "No blocking ship checks right now.") : "Check the Ship tab for the current project status.";
   // Same unit as the approved hours beside it: a number and H, hundredths at most.
   const loggedHours = Number.isInteger(stats.hours) ? stats.hours : Math.round(stats.hours * 100) / 100;
   // The cover block only shows while it can change or when there is a picture; a locked project with none has nothing to show.
@@ -167,7 +172,7 @@ export default async function ProjectPage({
       panel: (
         <>
           <Panel title="Submission" className="pf-op-tab-panel">
-            <ShipTabEntry projectId={project.id} status={status} checksLeft={shipLeft} seq={project.seq} hardware={hardware} primary={!open} />
+            <ShipTabEntry projectId={project.id} status={shipStatus} checksLeft={shipLeft} seq={project.seq} hardware={hardware} primary={!open} />
           </Panel>
           {hardware ? (
             <div className="pf-wb-pair">
@@ -258,6 +263,13 @@ export default async function ProjectPage({
       {justCreated ? (
         <Panel title="Project created" tone="success" className="pf-op-created">
           <p role="status">Project created. Write your first journal entry when you start work.</p>
+        </Panel>
+      ) : null}
+
+      {project.rejectedAt ? (
+        <Panel title="Rejected" tone="error" className="pf-op-created">
+          <p>{project.rejectReason ?? "A reviewer rejected this project."}</p>
+          <p>You can fix it and ship it again.</p>
         </Panel>
       ) : null}
 

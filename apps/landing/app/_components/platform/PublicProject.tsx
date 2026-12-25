@@ -1,3 +1,4 @@
+import { LIVE_PROJECT } from "@/lib/platform/project-shelf";
 import Link from "next/link";
 import { db } from "@/lib/platform/db";
 import { isBookmarked, kudosCounts, kudosGivenIds } from "@/lib/platform/discover-data";
@@ -31,7 +32,7 @@ const JOURNAL_SHOWN = 50;
 // banned-owner project so the caller can answer 404.
 export async function PublicProject({ id, viewerId, embedded = false }: Readonly<{ id: string; viewerId: string; embedded?: boolean }>) {
   const project = await db().project.findFirst({
-    where: { id, status: { not: "banned" }, owner: { bannedAt: null } },
+    where: { id, status: { not: "banned" }, ...LIVE_PROJECT, owner: { bannedAt: null } },
     select: {
       id: true, title: true, description: true, track: true, status: true, repoUrl: true, demoUrl: true, createdAt: true, approvedMinutes: true,
       owner: { select: { id: true, handle: true } },

@@ -179,11 +179,12 @@ const EXPORT_ARRAY_SCHEMAS: Record<string, Record<string, unknown>> = {
     aiGeneratedDescription: NULLABLE_STRING, track: NULLABLE_STRING, status: STRING, isUpdate: { type: "boolean" },
     approvedMinutes: INTEGER, changeNote: NULLABLE_STRING, repoUrl: NULLABLE_STRING, demoUrl: NULLABLE_STRING,
     createdAt: DATE_TIME, submittedAt: NULLABLE_DATE_TIME, firstShippedAt: NULLABLE_DATE_TIME,
+    archivedAt: NULLABLE_DATE_TIME, rejectedAt: NULLABLE_DATE_TIME, rejectReason: NULLABLE_STRING, revertedAt: NULLABLE_DATE_TIME,
     expeditions: ARRAY(OBJECT({ expeditionId: STRING, equippedAt: DATE_TIME, unequippedAt: NULLABLE_DATE_TIME })),
   })),
   journal: ARRAY(OBJECT({
     id: STRING, projectId: STRING, title: STRING, body: STRING, hours: NUMBER, status: STRING, keptMinutes: NULLABLE_INTEGER,
-    reviewReason: NULLABLE_STRING, createdAt: DATE_TIME, updatedAt: DATE_TIME,
+    reviewReason: NULLABLE_STRING, createdAt: DATE_TIME, updatedAt: DATE_TIME, editedAt: NULLABLE_DATE_TIME,
     media: ARRAY(OBJECT({ kind: STRING, alt: NULLABLE_STRING, width: NULLABLE_INTEGER, height: NULLABLE_INTEGER, byteSize: INTEGER, createdAt: DATE_TIME, deletedAt: NULLABLE_DATE_TIME })),
   })),
   hours: ARRAY(OBJECT({ project: STRING, day: DATE, seconds: INTEGER, source: STRING })),

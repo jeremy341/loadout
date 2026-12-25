@@ -551,3 +551,14 @@ Owner decision, 22 Dec 2026: alongside each builder's own discount, the shop som
 - `getEarnedShopProgress` reads the running sale, so the shop grid, Within reach, the afford filter, the item page (a "Shop-wide sale" row), the wishlist and checkout all use the same percent. Checkout reads it inside its own transaction. Orders already placed keep the price they paid. A Custom Order quote takes the sale running when it is issued and keeps it, as it keeps the level discount.
 - The builder shop shows a banner while a sale runs, with its end.
 - Budget prices each balance at the builder's biggest discount today with the sale on top (`bestDiscountPercent(approved, available, salePercent)`), still capped at 40%, and the balances line names the sale. `BudgetData.salePercent` is the sale running when the page loaded.
+
+## Desk fixes (25 Dec 2026)
+
+Owner decision: journal edits, the public journal link and the project actions behave as Pixl's do. No NPS page.
+
+- A builder's edit of a journal entry sets `JournalEntry.editedAt` (only `updateJournalEntry` does). The review page, the desk project page and the public journal show "edited <date>"; the builder sees "(edited)".
+- Checks (repo, demo, review time) are printed only for real verdicts. A first pass says hours were recommended, not credited.
+- The public journal link is made at final approval. Only owners and final reviewers see it. An owner can still make one for an approved project that has none; replace and revoke stay with owners.
+- The pending-queue poll writes no audit row when allowed (refusals still do) and pauses while the tab is hidden.
+- Archive, unarchive, reject, restore and send back to review work on real ships (`lib/platform/desk-extras.ts`, `review-actions.ts`). Owners only, never on their own or a team project, with a reason and an audit row. Rejected is a flag beside the status. Send back takes back the Ore the ship earned (the same code as Unship) and puts it at the front of the first-pass queue.
+- Spot check counts claimed ships, as its list does. A decided ban proposal returns to Proposed bans when no ship follows. `/second-pass?view=bans` opens Proposed bans. Desk text says Spot check.

@@ -26,12 +26,14 @@ import { checkReason, recordAudit } from "./audit";
 import { noteFolder, processImage, removeImage, saveImage, UploadError } from "./media-store";
 import { NOTE_IMAGE_MAX_BYTES, uploadsEnabled } from "./uploads";
 import { db } from "./db";
+import { ensureShareLink } from "./journal-share-data";
+import { LIVE_PROJECT } from "./project-shelf";
 import { checkLedgerEntry, clawbackPlan } from "./ledger";
 import { bannedAmong, creditHolders, heldByPerson, lockPeople, releasePendingFor } from "./project-credit-data";
 import { eraBaseForApproval } from "./era-points";
 import { eraConfigFromEnvironment } from "./era-points-data";
 import { PARKED_STATUS } from "./review";
-import { firstPassPassed, hoursCorrected, payoutRemoved, projectBanned, projectUnshipped, reviewerPaid } from "./notices";
+import { firstPassPassed, hoursCorrected, payoutRemoved, projectBanned, projectSentBack, projectUnshipped, reviewerPaid } from "./notices";
 import { notifyVerdict } from "./review-notify";
 import { announceApproval, announcesVerdict } from "./review-posts";
 import { loadDeskShip, minutesOf, type DeskShip } from "./review-data";
@@ -44,6 +46,7 @@ import {
   mayHold,
   mayRelease,
   mayRerunEvidence,
+  mayShelve,
   RERUN_GAP_MINUTES,
   maySendBack,
   mayUnship,
@@ -148,6 +151,7 @@ export async function recordFitGateOutcome(_prev: FormState, formData: FormData)
         where: {
           id: ship.id,
           status: ship.status,
+          ...LIVE_PROJECT,
           claimedBy: ship.facts.claimedBy,
           assignedTo: ship.assignedTo,
           reshippedAt: ship.reshippedAt,
@@ -290,7 +294,7 @@ export async function claimShip(_prev: FormState, formData: FormData): Promise<F
       // read cannot be claimed here. The same guard is used by pickUp and heartbeat.
       const result = await tx.project.updateMany({
         where: {
-          id: ship.id, status: ship.status, heldAt: null,
+          id: ship.id, status: ship.status, heldAt: null, ...LIVE_PROJECT,
           assignedTo: ship.assignedTo, reshippedAt: ship.reshippedAt,
           OR: [{ claimedBy: null }, { claimedBy: actor.id }, { claimedAt: null }, { claimHeartbeatAt: { lt: cutoff } }, { claimHeartbeatAt: null, claimedAt: { lt: cutoff } }],
         },
@@ -328,7 +332,7 @@ async function pickUp(reviewer: { id: string; displayName: string }, ship: DeskS
       must(
         await tx.project.updateMany({
           // The assignment a re-ship earned is part of the guard: if it changed after the gate read, this write matches nothing.
-          where: { id: ship.id, status: "submitted", heldAt: null, assignedTo: ship.assignedTo, reshippedAt: ship.reshippedAt },
+          where: { id: ship.id, status: "submitted", heldAt: null, ...LIVE_PROJECT, assignedTo: ship.assignedTo, reshippedAt: ship.reshippedAt },
           data: { status: "in-review", statusChangedAt: now, claimedBy: reviewer.id, claimedAt: now, claimHeartbeatAt: now, firstPassBy: null, firstPassAt: null, firstPassNote: null, firstPassMinutes: null, triage: null, triageBy: null, triageNote: null, triageAt: null, proposedBanBy: null, proposedBanReason: null, secondPassChecks: [] },
         }),
       );
@@ -377,7 +381,7 @@ export async function heartbeat(_prev: FormState, formData: FormData): Promise<F
       // Same assignment guard as a claim: a re-ship that changed the reservation after the ship was read cannot be kept alive.
       // claimedAt is also bounded so repeated heartbeats cannot hold one ship forever.
       const result = await tx.project.updateMany({
-        where: { id: ship.id, claimedBy: actor.id, claimHeartbeatAt: { gte: cutoff }, claimedAt: { gte: deadline }, assignedTo: ship.assignedTo, reshippedAt: ship.reshippedAt },
+        where: { id: ship.id, ...LIVE_PROJECT, claimedBy: actor.id, claimHeartbeatAt: { gte: cutoff }, claimedAt: { gte: deadline }, assignedTo: ship.assignedTo, reshippedAt: ship.reshippedAt },
         data: { claimHeartbeatAt: now },
       });
       if (result.count === 0) return false;
@@ -421,7 +425,7 @@ export async function decideJournal(_prev: FormState, formData: FormData): Promi
     await db().$transaction(async (tx) => {
       must(
         await tx.journalEntry.updateMany({
-          where: { id: entry.id, projectId: ship.id, status: { not: "approved" }, project: { status: ship.status, claimedBy: actor.id, heldAt: null } },
+          where: { id: entry.id, projectId: ship.id, status: { not: "approved" }, project: { status: ship.status, claimedBy: actor.id, heldAt: null, ...LIVE_PROJECT } },
           data: { reviewAction: action, keptMinutes: decision.value.keptMinutes, reviewReason: cut || action === "clarify" ? reason : null },
         }),
       );
@@ -564,8 +568,9 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
   const personMinutes = caps.value.size === 0 ? {} : { personMinutes: Object.fromEntries([...new Set(fresh.map((entry) => entry.authorId))].map((authorId) => [authorId, fresh.filter((entry) => entry.authorId === authorId).reduce((sum, entry) => sum + keptNow(entry), 0)])) };
   const fieldAnswers = answers.value.length === 0 ? {} : { fieldAnswers: answers.value };
   const base = { claimedMinutes: ship.claimedMinutes, approvedMinutes: keptMinutes, reviewer: viewer.displayName, ...evidence, ...personMinutes, ...fieldAnswers, ...(selfReviewed ? { selfReview: true } : {}) };
-  const guard = { id: ship.id, status: ship.status, claimedBy: actor.id, heldAt: null };
-  const reviewedAs = { statusChangedAt: now, ...CLEAR_CLAIM };
+  const guard = { id: ship.id, status: ship.status, claimedBy: actor.id, heldAt: null, ...LIVE_PROJECT };
+  // A verdict also ends a sent-back ship's place at the front of the queue.
+  const reviewedAs = { statusChangedAt: now, revertedAt: null, ...CLEAR_CLAIM };
 
   return run(async () => {
     await db().$transaction(async (tx) => {
@@ -666,6 +671,8 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
       await reviewerPay(tx, actor.id, ship, "ban");
       await audit(tx, { actorId: actor.id, action: "review.ban", ship, reason: note, before, after: { ...base, verdict: "banned", status: "banned" } });
     });
+    // A final approval makes the public journal link, for the auditors (journal-share-data.ts). It cannot undo the verdict.
+    if (!reroute && kind === "approve" && final) await ensureShareLink(ship.id, actor.id);
     refresh(ship);
     // The builder hears about a first pass, a final approval, changes asked for and a ban. A ban proposal and an overturned one send
     // nothing. The reviewer hears what the verdict paid them.
@@ -680,8 +687,8 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
     }
     if (announcesVerdict(kind, { final, reroute })) await announceApproval({ id: ship.id, title: ship.title, ownerId: ship.owner.id }, now);
     const message =
-      reroute ? "Saved. The ban proposal was overturned and the ship is back in the second pass."
-      : kind === "approve" ? (final ? "Saved. Approved, and the Ore is confirmed." : ship.kind === "hardware" ? "Saved. Sent to the second pass. The Ore stays pending." : "Saved. Parked until Robert's fraud score clears it. The Ore stays pending.")
+      reroute ? "Saved. The ban proposal was overturned and the ship is back in Spot check."
+      : kind === "approve" ? (final ? "Saved. Approved, and the Ore is confirmed." : ship.kind === "hardware" ? "Saved. Sent to Spot check. The Ore stays pending." : "Saved. Parked until Robert's fraud score clears it. The Ore stays pending.")
       : kind === "needs_changes" ? "Saved. Sent back to the builder."
       : proposal ? "Saved. Ban proposed for an owner to confirm."
       : "Saved. The project is banned.";
@@ -704,7 +711,7 @@ export async function placeHold(_prev: FormState, formData: FormData): Promise<F
       // Compare and swap on the hold just read, so a hold placed by someone else in between is not overwritten.
       must(
         await tx.project.updateMany({
-          where: { id: ship.id, status: ship.status, heldBy: ship.heldBy },
+          where: { id: ship.id, status: ship.status, heldBy: ship.heldBy, ...LIVE_PROJECT },
           data: { heldAt: placed.value.at, heldBy: actor.id, holdReason: placed.value.reason, ...CLEAR_CLAIM },
         }),
       );
@@ -776,7 +783,7 @@ export async function correctApprovedHours(_prev: FormState, formData: FormData)
       // placeOrder does, so the balance and the ledger row written from it cannot interleave with a concurrent spend.
       const people = await lockShipPeople(tx, ship);
       await refuseIfFrozen(tx, ship, [recipient], "Correct these hours once the ban is lifted.");
-      must(await tx.project.updateMany({ where: { id: ship.id, status: "approved", approvedMinutes: ship.approvedMinutes }, data: { approvedMinutes: correctedMinutes } }));
+      must(await tx.project.updateMany({ where: { id: ship.id, status: "approved", approvedMinutes: ship.approvedMinutes, ...LIVE_PROJECT }, data: { approvedMinutes: correctedMinutes } }));
       if (entry) {
         // The entry keeps its corrected minutes, so a later update ship counts them, guarded on the decision just read.
         must(await tx.journalEntry.updateMany({
@@ -816,6 +823,40 @@ export async function correctApprovedHours(_prev: FormState, formData: FormData)
   });
 }
 
+// What a ship forgets when its verdicts stop standing: unship and send back to review clear the same columns.
+function verdictReset() {
+  return {
+    reviewNote: null, reviewReason: null, approvedMinutes: 0, eraBaseMinutes: 0, eraBaseStartedAt: null, isUpdate: false, reshippedAt: null, revertedAt: null,
+    firstPassBy: null, firstPassAt: null, firstPassNote: null, firstPassMinutes: null, triage: null, triageBy: null, triageNote: null, triageAt: null,
+    assignedTo: null, assignmentRemindedAt: null, proposedBanBy: null, proposedBanReason: null, heldAt: null, heldBy: null, holdReason: null, secondPassChecks: [], ...CLEAR_CLAIM,
+  };
+}
+
+// Each person gives back only the confirmed credit they hold for this ship themselves. The caller has locked `people`
+// (lockShipPeople) and refused a ban. `lead` starts the ledger reason.
+async function clawBack(tx: Tx, ship: Pick<DeskShip, "id" | "title" | "owner">, people: readonly string[], lead: string, now: Date) {
+  const held = await heldByPerson(tx, ship.id, people);
+  const split: Record<string, { clawedBackOre: number; shortfallOre: number }> = {};
+  let clawedBack = 0;
+  let shortfallOre = 0;
+  for (const personId of people) {
+    const net = held.get(personId) ?? 0;
+    if (personId !== ship.owner.id && net <= 0) continue;
+    // The clawback stops at what the person still holds (confirmed earned minus spent, over every project), so the balance never
+    // goes negative silently. What was already spent is the shortfall: it is named in the ledger reason, the audit row and the message.
+    const balance = await tx.ledgerEntry.aggregate({ where: { personId, status: "confirmed" }, _sum: { amountOre: true } });
+    const plan = clawbackPlan({ netEarnedOre: net, confirmedBalanceOre: balance._sum.amountOre ?? 0 });
+    shortfallOre += plan.shortfallOre;
+    clawedBack += plan.clawbackOre;
+    split[personId] = { clawedBackOre: plan.clawbackOre, shortfallOre: plan.shortfallOre };
+    if (plan.clawbackOre > 0) {
+      const tail = plan.shortfallOre > 0 ? `: ${plan.clawbackOre} of ${net} Ore taken back, ${plan.shortfallOre} Ore already spent.` : `: ${plan.clawbackOre} Ore taken back.`;
+      await ledgerRow(tx, { personId, projectId: ship.id, amountOre: -plan.clawbackOre, status: "confirmed", kind: "adjustment", reason: `${lead} ${ship.title.slice(0, 60)}${tail}`, now });
+    }
+  }
+  return { clawedBack, shortfallOre, split };
+}
+
 // Unship a project back to a draft (owner only). From the fraud review (parked), the second pass or approved (unshipFrom). The clearing
 // list is Pixl's unshipResetFields, in LOADOUT's columns. Clawback takes back only confirmed credit the ship earned; a parked or
 // second-pass ship has none, so nothing is clawed back and its pending Ore is released.
@@ -841,35 +882,14 @@ export async function unshipProject(_prev: FormState, formData: FormData): Promi
       await refuseIfFrozen(tx, ship, [ship.owner.id, ...(await creditHolders(tx, ship.id))], "Unship this project once the ban is lifted.");
       must(
         await tx.project.updateMany({
-          where: { id: ship.id, status: ship.status },
-          data: {
-            status: "draft", submittedAt: null, statusChangedAt: now, reviewNote: null, reviewReason: null, approvedMinutes: 0, eraBaseMinutes: 0, eraBaseStartedAt: null, isUpdate: false, changeNote: null, resubmitCount: 0, firstShippedAt: null, reshippedAt: null,
-            firstPassBy: null, firstPassAt: null, firstPassNote: null, firstPassMinutes: null, triage: null, triageBy: null, triageNote: null, triageAt: null,
-            assignedTo: null, assignmentRemindedAt: null, proposedBanBy: null, proposedBanReason: null, heldAt: null, heldBy: null, holdReason: null, secondPassChecks: [], ...CLEAR_CLAIM,
-          },
+          where: { id: ship.id, status: ship.status, ...LIVE_PROJECT },
+          data: { status: "draft", submittedAt: null, statusChangedAt: now, changeNote: null, resubmitCount: 0, firstShippedAt: null, ...verdictReset() },
         }),
       );
       await tx.journalEntry.updateMany({ where: { projectId: ship.id }, data: { status: "logged", reviewAction: null, keptMinutes: null, reviewReason: null } });
       await releasePending(tx, ship, people, "Pending Ore released: the project was unshipped.", now);
-      // Each person gives back only the confirmed credit they hold for this ship themselves.
-      const held = await heldByPerson(tx, ship.id, people);
-      const clawed: Record<string, { clawedBackOre: number; shortfallOre: number }> = {};
-      let clawedBack = 0;
-      for (const personId of people) {
-        const net = held.get(personId) ?? 0;
-        if (personId !== ship.owner.id && net <= 0) continue;
-        // The clawback stops at what the person still holds (confirmed earned minus spent, over every project), so the balance never
-        // goes negative silently. What was already spent is the shortfall: it is named in the ledger reason, the audit row and the message.
-        const balance = await tx.ledgerEntry.aggregate({ where: { personId, status: "confirmed" }, _sum: { amountOre: true } });
-        const plan = clawbackPlan({ netEarnedOre: net, confirmedBalanceOre: balance._sum.amountOre ?? 0 });
-        shortfall += plan.shortfallOre;
-        clawedBack += plan.clawbackOre;
-        clawed[personId] = { clawedBackOre: plan.clawbackOre, shortfallOre: plan.shortfallOre };
-        if (plan.clawbackOre > 0) {
-          const tail = plan.shortfallOre > 0 ? `: ${plan.clawbackOre} of ${net} Ore taken back, ${plan.shortfallOre} Ore already spent.` : `: ${plan.clawbackOre} Ore taken back.`;
-          await ledgerRow(tx, { personId, projectId: ship.id, amountOre: -plan.clawbackOre, status: "confirmed", kind: "adjustment", reason: `Unshipped ${ship.title.slice(0, 60)}${tail}`, now });
-        }
-      }
+      const { clawedBack, split: clawed, shortfallOre } = await clawBack(tx, ship, people, "Unshipped", now);
+      shortfall = shortfallOre;
       if (voidPayout) removal = await removeFirstPassPayout(tx, { actorId: actor.id, projectId: ship.id, reviewerId: ship.firstPassBy, reason: reason.reason });
       const team = Object.keys(clawed).length > 1 ? { split: clawed } : {};
       await audit(tx, { actorId: actor.id, action: "review.unship", ship, reason: reason.reason, before: { status: ship.status, approvedMinutes: ship.approvedMinutes }, after: { verdict: "unshipped", status: "draft", clawedBackOre: clawedBack, shortfallOre: shortfall, reviewer: viewer.displayName, ...team } });
@@ -879,6 +899,49 @@ export async function unshipProject(_prev: FormState, formData: FormData): Promi
     if (voidPayout) await payoutRemoved({ id: ship.id }, now);
     const spent = shortfall > 0 ? ` ${shortfall} Ore of what it earned was already spent, so that part was not taken back.` : "";
     return { status: "saved", message: `Saved. The project is a draft again.${spent}${payoutRemovalNote(removal)}` };
+  });
+}
+
+// Pixl's reReviewProject: an approved or needs-changes ship goes back to review (owner only). The verdict is void: the ship is
+// first in the first-pass queue (oldest sent back first), every entry is undecided again, and the Ore it earned is taken back from
+// everyone credited, with unship's locked and ban-aware clawback. The next approval pays the whole ship again, less anything
+// already spent that could not be taken back (team-credit.ts counts what each person still holds). Reviewer pay stays.
+export async function sendBackToReview(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { viewer, actor } = await context();
+  const ship = await shipFrom(formData);
+  if (!ship) return error(NOT_FOUND);
+  const gate = mayShelve(actor, ship.facts);
+  if (!gate.ok) return error(gate.message);
+  if (ship.facts.shelved) return error("Restore or unarchive this project first.");
+  if (ship.status !== "approved" && ship.status !== "needs-changes") return error("Only an approved project or one waiting on changes can be sent back to review.");
+  const reason = checkReason(formData.get("reason"));
+  if (!reason.ok) return error(reason.message, "reason");
+  return run(async () => {
+    const now = new Date();
+    let shortfall = 0;
+    let taken: Record<string, { clawedBackOre: number; shortfallOre: number }> = {};
+    await db().$transaction(async (tx) => {
+      const people = await lockShipPeople(tx, ship);
+      await refuseIfFrozen(tx, ship, [ship.owner.id, ...(await creditHolders(tx, ship.id))], "Send this project back once the ban is lifted.");
+      must(
+        await tx.project.updateMany({
+          where: { id: ship.id, status: ship.status, ...LIVE_PROJECT },
+          data: { status: "submitted", submittedAt: ship.submittedAt ?? now, statusChangedAt: now, ...verdictReset(), revertedAt: now },
+        }),
+      );
+      await tx.journalEntry.updateMany({ where: { projectId: ship.id }, data: { status: "logged", reviewAction: null, keptMinutes: null, reviewReason: null } });
+      await releasePending(tx, ship, people, "Pending Ore released: the project was sent back to review.", now);
+      const { clawedBack, split, shortfallOre } = await clawBack(tx, ship, people, "Sent back to review:", now);
+      shortfall = shortfallOre;
+      taken = split;
+      const team = Object.keys(split).length > 1 ? { split } : {};
+      await audit(tx, { actorId: actor.id, action: "review.revert", ship, reason: reason.reason, before: { status: ship.status, approvedMinutes: ship.approvedMinutes }, after: { verdict: "reverted", status: "submitted", clawedBackOre: clawedBack, shortfallOre, reviewer: viewer.displayName, ...team } });
+    });
+    refresh(ship);
+    const ore = Object.fromEntries(Object.entries(taken).map(([personId, row]) => [personId, row.clawedBackOre]));
+    await projectSentBack({ id: ship.id, title: ship.title, ownerId: ship.owner.id }, reason.reason, ore, now);
+    const spent = shortfall > 0 ? ` ${shortfall} Ore of what it earned was already spent, so that part was not taken back.` : "";
+    return { status: "saved", message: `Saved. The project is back at the front of the review queue.${spent}` };
   });
 }
 
@@ -902,7 +965,7 @@ export async function sendBackShip(_prev: FormState, formData: FormData): Promis
       const people = await lockShipPeople(tx, ship);
       must(
         await tx.project.updateMany({
-          where: { id: ship.id, status: "second-pass", heldAt: null, proposedBanBy: null },
+          where: { id: ship.id, status: "second-pass", heldAt: null, proposedBanBy: null, ...LIVE_PROJECT },
           data: {
             status: "submitted", statusChangedAt: now,
             firstPassBy: null, firstPassAt: null, firstPassNote: null, firstPassMinutes: null, triage: null, triageBy: null, triageNote: null, triageAt: null, secondPassChecks: [], ...CLEAR_CLAIM,

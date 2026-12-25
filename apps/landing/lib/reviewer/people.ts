@@ -555,13 +555,13 @@ export const ROLE_SUMMARY: Record<TeamRole, string> = {
 export type RoleMarker = typeof SECOND_PASS | typeof HARDWARE_ONLY | typeof SOFTWARE_ONLY | typeof NO_REVIEW;
 export const ROLE_MARKERS: readonly RoleMarker[] = [SECOND_PASS, HARDWARE_ONLY, SOFTWARE_ONLY, NO_REVIEW];
 export const MARKER_LABELS: Record<RoleMarker, string> = {
-  [SECOND_PASS]: "Second pass",
+  [SECOND_PASS]: "Spot check",
   [HARDWARE_ONLY]: "Hardware only",
   [SOFTWARE_ONLY]: "Software only",
   [NO_REVIEW]: "Not reviewing",
 };
 export const MARKER_MEANING: Record<RoleMarker, string> = {
-  [SECOND_PASS]: "Makes a reviewer a final reviewer, who can take parked ships, second passes and ban proposals.",
+  [SECOND_PASS]: "Makes a reviewer a final reviewer, who can take parked ships, spot checks and ban proposals.",
   [HARDWARE_ONLY]: "Limits a reviewer to the hardware queue.",
   [SOFTWARE_ONLY]: "Limits a reviewer to the software queue.",
   [NO_REVIEW]: "Takes reviewing away from an owner, who otherwise reviews like a reviewer. Their tabs stay the same.",
@@ -789,7 +789,7 @@ export type TeamLogEntry = { id: string; handle: string; action: TeamLogAction; 
 // Newest first. Roles are named the way the Team and roles page names them.
 export const TEAM_LOG: readonly TeamLogEntry[] = [
   { id: "tl-7", handle: "examplepack", action: "added", by: "ironlark", hoursAgo: 190, before: [], after: ["fulfiller"], reason: null },
-  { id: "tl-6", handle: "orrery", action: "updated", by: "ironlark", hoursAgo: 330, before: ["reviewer"], after: ["reviewer", "second pass"], reason: "Took on final reviews for hardware." },
+  { id: "tl-6", handle: "orrery", action: "updated", by: "ironlark", hoursAgo: 330, before: ["reviewer"], after: ["reviewer", "spot check"], reason: "Took on final reviews for hardware." },
   { id: "tl-5", handle: "fenwick", action: "updated", by: "ironlark", hoursAgo: 500, before: ["reviewer"], after: ["reviewer", "hardware only"], reason: "Works the hardware queue only." },
   { id: "tl-4", handle: "wick", action: "added", by: "ironlark", hoursAgo: 290, before: [], after: ["helper"], reason: null },
   { id: "tl-3", handle: "wick", action: "updated", by: "ironlark", hoursAgo: 289, before: ["helper"], after: ["helper", "reviewer"], reason: "Added by mistake." },

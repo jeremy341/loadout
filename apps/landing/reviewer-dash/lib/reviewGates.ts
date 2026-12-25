@@ -20,6 +20,8 @@ export type GateShip = {
   isOwn: boolean;
   /** A first-pass reviewer proposed a ban; an owner confirms or overturns it with the verdict. */
   isProposedBan?: boolean;
+  /** Archived or rejected: nothing about it can be reviewed until it is restored. */
+  isShelved?: boolean;
 };
 
 type Check<T> = (input: T) => string | null;
@@ -39,7 +41,7 @@ function firstRefusal<T>(input: T, checks: readonly Check<T>[]): string | null {
   return null;
 }
 
-const isHeldOrBanned = (ship: GateShip): boolean => ship.isHeld || ship.isBanned;
+const isHeldOrBanned = (ship: GateShip): boolean => ship.isHeld || ship.isBanned || !!ship.isShelved;
 const canReviewFinalPass = (viewer: GateViewer): boolean => viewer.isOwner || viewer.canSecondPass;
 const refuseNotReviewing: Check<Who> = ({ viewer }) => refuseIf(!viewer.isReviewer, NOT_REVIEWING);
 
@@ -155,6 +157,7 @@ const SEND_BACK_CHECKS: readonly Check<Who>[] = [
   refuseNotReviewing,
   ({ viewer }) => refuseIf(!canReviewFinalPass(viewer), "Only an owner or a final reviewer can send a ship back to the first pass."),
   ({ ship }) => refuseIf(ship.isOwn, "You can't send back a project you own or collaborate on."),
+  ({ ship }) => refuseIf(!!ship.isShelved, "This project is archived or rejected."),
   ({ ship }) => refuseIf(isHeldOrBanned(ship), "This project is on hold or banned."),
   ({ ship }) => refuseIf(ship.status !== "second_review", "Only a ship awaiting its final pass can be sent back."),
   ({ ship }) => refuseIf(!!ship.isProposedBan, "A ban proposal is confirmed or overturned with the verdict, not sent back."),

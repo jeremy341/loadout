@@ -6,6 +6,7 @@ import { Callout, EmptyState, TextLink, formatDateTime } from "@/reviewer-dash/a
 export function ReviewClosed({
   projectId,
   status,
+  shelved = null,
   banned,
   held,
   isOwn,
@@ -15,6 +16,7 @@ export function ReviewClosed({
 }: {
   projectId: number;
   status: string;
+  shelved?: "archived" | "rejected" | null;
   banned: { by: string | null; at: string; reason: string | null } | null;
   held: { by: string | null } | null;
   isOwn: boolean;
@@ -28,6 +30,16 @@ export function ReviewClosed({
         <strong>This project was banned{banned.by ? ` by ${banned.by}` : ""} on {formatDateTime(banned.at)}.</strong>{" "}
         It can't be reviewed anymore and can never be shipped again.
         {banned.reason && <span className="mt-1 block whitespace-pre-wrap break-words">Reason: {banned.reason}</span>}
+      </Callout>
+    );
+  if (shelved)
+    return (
+      <Callout tone="neutral" icon="private">
+        This project is {shelved}. No verdict can be given. An owner can restore it on the{" "}
+        <TextLink href={`/projects/${projectId}`} className="font-bold">
+          project page
+        </TextLink>
+        .
       </Callout>
     );
   if (isOwn)

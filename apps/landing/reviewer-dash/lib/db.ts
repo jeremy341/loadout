@@ -119,6 +119,8 @@ export interface ProjectRow {
   rejected_at: string | null;
   reject_reason: string;
   reject_by: string;
+  /** Sent back to review: first in the first-pass queue until it gets a verdict. */
+  reverted_at?: string | null;
   banned_at: string | null;
   ban_reason: string;
   ban_by: string;
@@ -282,6 +284,7 @@ const QUEUE_FIELDS = [
   "assigned_reviewer_slack_id",
   "assigned_at",
   "assignment_reminded_at",
+  "reverted_at",
 ] as const;
 
 export interface ShippedProject extends Pick<ProjectRow, (typeof QUEUE_FIELDS)[number]> {
@@ -543,6 +546,12 @@ function oldestWaitFirst<T extends QueueWaitInput>(rows: T[]): T[] {
   return [...rows].sort((a, b) => queueWaitStartMs(a) - queueWaitStartMs(b));
 }
 
+// Sent-back ships go to the front of the first-pass queue, the one sent back first leading. The rest keep their order.
+function sentBackFirst<T extends { reverted_at?: string | null }>(rows: T[]): T[] {
+  const place = (row: T): number => (row.reverted_at ? Date.parse(row.reverted_at) : Number.MAX_SAFE_INTEGER);
+  return [...rows].sort((a, b) => place(a) - place(b));
+}
+
 const live = (row: ProjectRow): boolean => !row.archived_at && !row.rejected_at && !row.banned_at;
 
 function claimedByOther(p: ShippedProject, viewer?: string): boolean {
@@ -570,9 +579,8 @@ export async function listShippedProjects(
   opts?: { includeClaimed?: boolean },
 ): Promise<ShippedProject[]> {
   const snap = await snapshot();
-  const rows = oldestWaitFirst(snap.projects.filter((p) => p.status === "shipped" && live(p) && ofKind(kind)(p)).map((p) => toShipped(p, snap))).filter(
-    (p) => !isPrecheckRunning(p),
-  );
+  const waiting = oldestWaitFirst(snap.projects.filter((p) => p.status === "shipped" && live(p) && ofKind(kind)(p)).map((p) => toShipped(p, snap)));
+  const rows = sentBackFirst(waiting).filter((p) => !isPrecheckRunning(p));
   const visible = opts?.includeClaimed ? annotateClaims(rows, viewer) : rows.filter((p) => !claimedByOther(p, viewer));
   for (const p of visible) if (ownedByViewer(p, viewer)) p.own = true;
   return visible;
@@ -641,7 +649,8 @@ export async function listSecondPassProjects(viewer?: string, kind?: Kind, opts?
 }
 
 export async function countSecondPassProjects(kind?: Kind): Promise<number> {
-  return (await listSecondPassProjects(undefined, kind)).length;
+  // Claimed ships too, as the Spot check list counts them (FinalQueue.tsx).
+  return (await listSecondPassProjects(undefined, kind, { includeClaimed: true })).length;
 }
 
 export async function listProposedBanProjects(kind?: Kind): Promise<ShippedProject[]> {

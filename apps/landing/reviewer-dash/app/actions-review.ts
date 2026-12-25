@@ -149,6 +149,7 @@ async function gateShip(access: AdminAccess, projectId: number): Promise<GateShi
     isReal: real,
     isHeld: !!project.hold_at,
     isBanned: !!project.banned_at,
+    isShelved: !!(project.archived_at || project.rejected_at),
     isOwn: await ownsOrCollaborates(access, projectId),
     isProposedBan: project.status === "second_review" && project.first_pass_verdict === "banned",
   };
@@ -437,7 +438,7 @@ export async function reviewProject(formData: FormData): Promise<void> {
 
   // The same rule the Next button on the review page follows (reviewNext.ts).
   const from = finalStage ? "second_review" : "shipped";
-  redirect(nextReviewHref(await nextReviewId(nextReviewArgs(access, by, projectId, from)), from));
+  redirect(nextReviewHref(await nextReviewId(nextReviewArgs(access, by, projectId, from)), from, !!proposedBan));
 }
 
 // The same verdict as reviewProject, for one still inside its Undo window when the reviewer left the ship's screen. It answers
@@ -494,9 +495,10 @@ async function reviewReal(access: AdminAccess, projectId: number, verdict: strin
   // The owners' review questions (field_<id>); the platform reads only the fields this ship is asked.
   for (const [key, value] of formData.entries()) if ((key.startsWith("personHours:") || key.startsWith("field_")) && typeof value === "string") fd.set(key, value);
   // Read before the verdict moves it: a second-pass verdict is followed by the next second-pass ship.
-  const from = (await loadDeskShip({ seq: projectId }))?.status === "second-pass" ? "second_review" : "shipped";
+  const before = await loadDeskShip({ seq: projectId });
+  const from = before?.status === "second-pass" ? "second_review" : "shipped";
   await real(projectId, fd, reviewVerdict);
-  redirect(nextReviewHref(await nextReviewId(nextReviewArgs(access, nameOf(access), projectId, from)), from));
+  redirect(nextReviewHref(await nextReviewId(nextReviewArgs(access, nameOf(access), projectId, from)), from, !!before?.proposedBanBy));
 }
 
 export async function applySubmissionEdits(formData: FormData): Promise<void> {
@@ -685,10 +687,10 @@ export async function removeReviewerPay(formData: FormData): Promise<void> {
   redirect(withNotice(back(projectId), "ok", message || "Saved."));
 }
 
-// The public journal link of a real ship (lib/platform/journal-share-data.ts). A reviewer who may read the ship's evidence can
-// create it; only an owner replaces it or takes it away.
+// The public journal link of a real ship (lib/platform/journal-share-data.ts). It is made at final approval; only an owner makes one
+// for an approved ship that has none, replaces it or takes it away.
 export async function createJournalShareLink(formData: FormData): Promise<void> {
-  await journalShareChange(await requireReviewAction("reviewer"), "create", formData);
+  await journalShareChange(await requireReviewAction("owner"), "create", formData);
 }
 
 export async function regenerateJournalShareLink(formData: FormData): Promise<void> {
@@ -714,7 +716,8 @@ async function journalShareChange(access: AdminAccess, change: ShareChange, form
   if (!project) bounce(projectId, "Project not found.");
   const changed = await changeShareLink(project!.id, change, access.session.personId);
   revalidatePath("/", "layout");
-  redirect(withNotice(back(projectId), "ok", changed ? SHARE_DONE[change] : "Nothing to change."));
+  const refused = change === "create" ? "A link needs an approved project with at least one journal entry, and only one is made." : "Nothing to change.";
+  redirect(withNotice(back(projectId), changed ? "ok" : "error", changed ? SHARE_DONE[change] : refused));
 }
 
 // 24 more hours past the submission deadline for one project (owners only).
@@ -870,7 +873,7 @@ export async function banProject(formData: FormData): Promise<void> {
   if (!projectId) return;
   const returnTo = safeRedirectPath(formData.get("returnTo"), `/projects/${projectId}`);
   if (!reason) redirect(withNotice(returnTo, "error", "A reason is required to ban a project."));
-  if (isRealId(projectId)) redirect(withNotice(returnTo, "error", "A real ship is banned with the Ban verdict in its second pass."));
+  if (isRealId(projectId)) redirect(withNotice(returnTo, "error", "A real ship is banned with the Ban verdict in its spot check."));
   patchProject(projectId, { banned_at: new Date().toISOString(), ban_reason: reason, ban_by: nameOf(access) });
   redirect(returnTo);
 }

@@ -1,6 +1,7 @@
 // What the home page (/dashboard) shows: the one next step, the Ore balances, the first saved shop item and the four track levels.
 // Server only (uses the database). Read only. The pure rules (which project, what it needs, how far the Ore gets) are tested in
 // home-data.test.ts. The next step follows the project page's: the same ship checks, the same button for each kind of blocker.
+import { NOT_ARCHIVED } from "./project-shelf";
 import { db } from "./db";
 import { eligibilityRefusal } from "./eligibility-gate";
 import { journalOpen } from "./journal";
@@ -52,7 +53,7 @@ export type HomeProject = { id: string; title: string; track: string | null; ste
 
 // Null when there is nothing unfinished: the page then offers to start a project.
 export async function homeNextStep(viewer: { id: string; email: string }): Promise<HomeProject | null> {
-  const projects = await db().project.findMany({ where: { ownerId: viewer.id }, orderBy: [{ createdAt: "desc" }, { id: "desc" }] });
+  const projects = await db().project.findMany({ where: { ownerId: viewer.id, ...NOT_ARCHIVED }, orderBy: [{ createdAt: "desc" }, { id: "desc" }] });
   const project = newestUnfinished(projects);
   if (!project) return null;
 

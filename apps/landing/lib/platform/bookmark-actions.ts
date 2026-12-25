@@ -38,11 +38,11 @@ export async function toggleBookmark(_prev: FormState, formData: FormData): Prom
 
       const project = await tx.project.findUnique({
         where: { id: projectId },
-        select: { ownerId: true, status: true, owner: { select: { bannedAt: true } } },
+        select: { ownerId: true, status: true, archivedAt: true, rejectedAt: true, owner: { select: { bannedAt: true } } },
       });
       if (!project || !canBookmark({
         viewer: { id: viewer.id },
-        project: { ownerId: project.ownerId, status: project.status, ownerBanned: project.owner.bannedAt !== null },
+        project: { ownerId: project.ownerId, status: project.status, ownerBanned: project.owner.bannedAt !== null, archivedAt: project.archivedAt, rejectedAt: project.rejectedAt },
       }).ok) return "not-visible" as const;
 
       if (!checkBookmarkLimit(await tx.projectBookmark.count({ where: { personId: viewer.id } })).ok) return "limit" as const;

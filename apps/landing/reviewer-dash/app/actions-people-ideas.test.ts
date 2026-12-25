@@ -25,6 +25,7 @@ afterAll(() => {
   mock.module("../lib/guard", () => real.guard);
   mock.module("next/navigation", () => real.navigation);
   mock.module("@/lib/platform/review-actions", () => realReviewActions);
+  mock.module("@/lib/platform/desk-extras", () => realDeskExtras);
   mock.restore();
   restoreEnv("NODE_ENV", saved.node);
   restoreEnv("LOADOUT_REVIEWER_SAMPLES", saved.samples);
@@ -32,7 +33,7 @@ afterAll(() => {
 const saved = { node: testEnv.NODE_ENV, samples: process.env.LOADOUT_REVIEWER_SAMPLES };
 const restoreEnv = (key: string, value: string | undefined) => value === undefined ? delete process.env[key] : (process.env[key] = value);
 
-// A real ship's hours correction goes to the platform, which is mocked here.
+// A real ship's staff actions go to the platform, which is mocked here.
 const realReviewActions = { ...(await import("@/lib/platform/review-actions")) };
 const corrected: Record<string, string>[] = [];
 mock.module("@/lib/platform/review-actions", () => ({
@@ -41,7 +42,18 @@ mock.module("@/lib/platform/review-actions", () => ({
     corrected.push(Object.fromEntries(data) as Record<string, string>);
     return { status: "saved", message: "Saved. Paid 5 Ore." };
   },
+  sendBackToReview: async (_previous: unknown, data: FormData) => {
+    moved.push({ action: "sendBack", ...(Object.fromEntries(data) as Record<string, string>) });
+    return { status: "error", message: "Refused by the platform." };
+  },
 }));
+const moved: Record<string, string>[] = [];
+const realDeskExtras = { ...(await import("@/lib/platform/desk-extras")) };
+const shelve = (action: string) => async (_previous: unknown, data: FormData) => {
+  moved.push({ action, ...(Object.fromEntries(data) as Record<string, string>) });
+  return { status: "saved" as const, message: "Saved." };
+};
+mock.module("@/lib/platform/desk-extras", () => ({ ...realDeskExtras, setProjectArchived: shelve("archive"), setProjectRejected: shelve("reject") }));
 
 const actions = await import("./actions-people");
 
@@ -112,16 +124,28 @@ describe("correcting a real ship's approved hours", () => {
   });
 });
 
-describe("owner actions with no store for a real ship", () => {
-  beforeEach(() => { redirects.length = 0; });
+describe("owner actions on a real ship", () => {
+  beforeEach(() => { redirects.length = 0; moved.length = 0; });
 
-  test("say that nothing changed instead of returning quietly", async () => {
-    for (const run of [actions.archiveProject, actions.rejectProject, actions.unrejectProject, actions.reReviewProject]) {
+  test("go to the platform with the ship and the reason, and show its answer", async () => {
+    const send = async (run: (data: FormData) => Promise<void>, extra: Record<string, string> = {}) => {
       const data = new FormData();
-      data.set("projectId", "100001");
-      data.set("reason", "Not for this programme.");
+      for (const [key, value] of Object.entries({ projectId: "100001", reason: "Not for this programme.", ...extra })) data.set(key, value);
       await expect(run(data)).rejects.toThrow("REDIRECT /projects/100001");
-      expect(noticeError()).toContain("nothing was changed");
-    }
+    };
+    await send(actions.archiveProject);
+    await send(actions.archiveProject, { unarchive: "1" });
+    await send(actions.rejectProject);
+    await send(actions.unrejectProject);
+    await send(actions.reReviewProject);
+    const sent = { ship: "100001", reason: "Not for this programme." };
+    expect(moved).toEqual([
+      { action: "archive", ...sent, archived: "1" },
+      { action: "archive", ...sent, archived: "0" },
+      { action: "reject", ...sent, rejected: "1" },
+      { action: "reject", ...sent, rejected: "0" },
+      { action: "sendBack", ...sent },
+    ]);
+    expect(noticeError()).toBe("Refused by the platform.");
   });
 });

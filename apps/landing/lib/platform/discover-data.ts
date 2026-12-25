@@ -26,6 +26,7 @@
 //       canEquip accepts. includeBlocked true: also rows it refuses, each with `equip: { ok: false, code, reason }` (for example
 //       "already-equipped" shows as code "duplicate", a maker block as "blocked"). unavailable is the reason the whole project
 //       can't equip right now ("not-your-project" | "project-status" | "limit") or null.
+import { LIVE_PROJECT, NOT_ARCHIVED } from "./project-shelf";
 import { db } from "./db";
 import { canBookmark } from "./bookmarks";
 import { openSourceFirst } from "./explore-feed";
@@ -136,7 +137,7 @@ export async function countBookmarks(viewerId: string): Promise<number> {
 
 // The shared "what may a stranger see" filter. Every project is public, drafts included (owner, 16 Nov 2026); only a banned
 // project or a banned owner is left out.
-const publicWhere = { status: { not: "banned" }, owner: { bannedAt: null } } as const;
+const publicWhere = { status: { not: "banned" }, ...LIVE_PROJECT, owner: { bannedAt: null } } as const;
 
 type Where = NonNullable<Parameters<ReturnType<typeof db>["project"]["findMany"]>[0]>["where"];
 
@@ -191,7 +192,7 @@ export async function listBookmarks(viewerId: string, opts: { limit?: number; of
   const rows = await db().projectBookmark.findMany({
     where: {
       personId: viewerId,
-      project: { OR: [{ ownerId: viewerId }, publicWhere] },
+      project: { OR: [{ ownerId: viewerId, ...NOT_ARCHIVED }, publicWhere] },
     },
     orderBy: [{ createdAt: "desc" }, { id: "asc" }],
     skip: offset,
@@ -211,7 +212,7 @@ export async function discoverRails(viewerId: string): Promise<{
   const newestRows = await db().project.findMany({ where: publicWhere, orderBy: [{ createdAt: "desc" }, { id: "asc" }], take: RAIL_SIZE, select });
   const usedGroups = await db().toolbeltUse.groupBy({
     by: ["toolId"],
-    where: { status: "confirmed", project: { owner: { bannedAt: null } }, tool: publicWhere },
+    where: { status: "confirmed", project: { ...LIVE_PROJECT, owner: { bannedAt: null } }, tool: publicWhere },
     _count: { _all: true },
     orderBy: [{ _count: { toolId: "desc" } }, { toolId: "asc" }],
     take: RAIL_SIZE,
@@ -238,7 +239,7 @@ export async function searchEquippableTools(
 ): Promise<{ rows: EquipRow[]; total: number; unavailable: "not-your-project" | "project-status" | "limit" | null }> {
   const limit = clampInt(opts.limit, SEARCH_DEFAULT_LIMIT, 1, SEARCH_MAX_LIMIT);
   const offset = clampInt(opts.offset, 0, 0, 100_000);
-  const project = await db().project.findUnique({ where: { id: projectId }, select: { id: true, ownerId: true, status: true } });
+  const project = await db().project.findUnique({ where: { id: projectId, ...NOT_ARCHIVED }, select: { id: true, ownerId: true, status: true } });
   if (!project || project.ownerId !== viewerId) return { rows: [], total: 0, unavailable: "not-your-project" };
 
   const [existingUses, blocks] = await Promise.all([
@@ -282,11 +283,11 @@ export async function searchEquippableTools(
 export async function bookmarkVerdict(viewerId: string, projectId: string) {
   const project = await db().project.findUnique({
     where: { id: projectId },
-    select: { ownerId: true, status: true, owner: { select: { bannedAt: true } } },
+    select: { ownerId: true, status: true, archivedAt: true, rejectedAt: true, owner: { select: { bannedAt: true } } },
   });
   if (!project) return null;
   return canBookmark({
     viewer: { id: viewerId },
-    project: { ownerId: project.ownerId, status: project.status, ownerBanned: project.owner.bannedAt !== null },
+    project: { ownerId: project.ownerId, status: project.status, ownerBanned: project.owner.bannedAt !== null, archivedAt: project.archivedAt, rejectedAt: project.rejectedAt },
   });
 }

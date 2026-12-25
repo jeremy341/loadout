@@ -1,5 +1,6 @@
 // What the journal writer page needs. Server only. The owner check is part of the query: any other id answers null (a 404).
 //   loadWriter(viewerId, projectId, entryId?) -> WriterData | null
+import { NOT_ARCHIVED } from "./project-shelf";
 import { db } from "./db";
 import { journalOpen } from "./journal";
 import { photosByEntry, pendingPhotos, type MediaPhoto } from "./media-data";
@@ -14,7 +15,7 @@ export type WriterData = {
 
 export async function loadWriter(viewerId: string, projectId: string, entryId?: string): Promise<WriterData | null> {
   const project = await db().project.findFirst({
-    where: { id: projectId, ownerId: viewerId },
+    where: { id: projectId, ownerId: viewerId, ...NOT_ARCHIVED },
     select: { id: true, title: true, track: true, status: true, owner: { select: { handle: true } } },
   });
   if (!project) return null;

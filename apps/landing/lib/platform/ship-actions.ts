@@ -1,8 +1,9 @@
 "use server";
 
 // Server actions for the builder side of shipping. Same shape as journal-actions.ts: (previous state, FormData) -> FormState.
-// A signed in, active builder is required and the owner check is part of every query. Nothing here approves anything, writes a
-// ledger row or touches a reviewer field except to clear the note on an unsubmit: approval is the review desk's job.
+// A signed in, active builder is required and the owner check is part of every query. Nothing here approves anything: that is
+// the review desk's job. A reviewer's fields and pending Ore are touched only to clear the note on an unsubmit and to end the old
+// review when a rejected project is shipped again.
 // Each status change is one updateMany that also names the status it expects, so a reviewer picking the ship up at the same
 // moment makes the change fail with "project state changed" instead of overwriting it. A submit reads the journal and writes the
 // status under the project's journal lock (journal-lock.ts), so a journal write cannot land between the check and the submit.
@@ -21,7 +22,7 @@ import { toShipJournal } from "./media-data";
 import { lockProjectJournal } from "./journal-lock";
 import { uploadsEnabled } from "./uploads";
 import { shipSources } from "./ship-sources";
-import { checkShip, needsChangeNote, type ShipBlocker } from "./ship-gate";
+import { checkShip, needsChangeNote, shipsAgain, type ShipBlocker } from "./ship-gate";
 import { checkProjectRecordInput } from "./project-record";
 import { notifyResubmitted } from "./review-notify";
 import { alertShipSubmitted } from "./team-alerts";
@@ -30,6 +31,8 @@ import { SUBMISSIONS_CLOSED_MESSAGE, submissionDeadline, submissionsClosedFor } 
 import { requireWritableViewer } from "./session";
 import { clearJournalDecisions } from "./journal-decisions";
 import type { Prisma } from "../generated/prisma/client";
+import { NOT_ARCHIVED } from "./project-shelf";
+import { lockShipCredit, releasePendingFor } from "./project-credit-data";
 
 const text = (value: FormDataEntryValue | null): string => (typeof value === "string" ? value : "");
 const error = (message: string, field?: string): FormState => ({ status: "error", message, field });
@@ -45,6 +48,7 @@ function refresh(projectId: string) {
 const FIELD_FOR_CODE: Record<string, string> = { attestation_required: "attested", change_note_required: "changeNote" };
 const SHIP_FIELDS = {
   id: true,
+  title: true,
   status: true,
   description: true,
   track: true,
@@ -57,8 +61,15 @@ const SHIP_FIELDS = {
   submittedAt: true,
   statusChangedAt: true,
   deadlineExtendedUntil: true,
+  rejectedAt: true,
 } as const;
 const JOURNAL_FIELDS = { id: true, hours: true, body: true, createdAt: true, keptMinutes: true, lapseUrl: true, status: true } as const;
+
+const SHIPPED_AGAIN = {
+  rejectedAt: null, rejectReason: null, rejectBy: null, isUpdate: false, reviewNote: null, secondPassChecks: [],
+  firstPassBy: null, firstPassAt: null, firstPassNote: null, firstPassMinutes: null, triage: null, triageBy: null, triageNote: null, triageAt: null,
+  proposedBanBy: null, proposedBanReason: null, heldAt: null, heldBy: null, holdReason: null, claimedBy: null, claimedAt: null, claimHeartbeatAt: null,
+};
 
 // Photos saved on each entry, counted in the same transaction as the journal they belong to.
 async function photoCounts(tx: Prisma.TransactionClient, entryIds: string[]): Promise<Map<string, number>> {
@@ -83,10 +94,11 @@ export async function submitShip(_prev: FormState, formData: FormData): Promise<
   const viewer = await requireWritableViewer();
   const notAdmitted = await admissionRefusal(viewer);
   if (notAdmitted) return error(notAdmitted);
-  const project = await db().project.findFirst({ where: { id: text(formData.get("projectId")), ownerId: viewer.id }, select: SHIP_FIELDS });
+  const project = await db().project.findFirst({ where: { id: text(formData.get("projectId")), ownerId: viewer.id, ...NOT_ARCHIVED }, select: SHIP_FIELDS });
   if (!project) return error(NOT_FOUND);
 
-  const move = builderMove(project.status, "submitted");
+  const again = shipsAgain(project);
+  const move = builderMove(project.status, "submitted") ?? (again ? "submit" : null);
   if (!move) return error("This project can't be submitted right now. It is already with a reviewer, approved or banned.");
 
   const recordInput: Parameters<typeof checkProjectRecordInput>[0] = {};
@@ -115,10 +127,12 @@ export async function submitShip(_prev: FormState, formData: FormData): Promise<
   const attested = text(formData.get("attested")) === "on";
 
   const submitted = await db().$transaction(async (tx) => {
+    // Shipping a rejected project again moves its pending Ore below, so its people are locked first, as every credit path does.
+    const people = again ? await lockShipCredit(tx, project.id, [viewer.id]) : [];
     // The lock comes before the journal is read: a journal write that is already under it commits first and is checked, and a later
     // one waits and then finds the project submitted.
     await lockProjectJournal(tx, project.id);
-    const current = await tx.project.findFirst({ where: { id: project.id, ownerId: viewer.id, status: project.status }, select: SHIP_FIELDS });
+    const current = await tx.project.findFirst({ where: { id: project.id, ownerId: viewer.id, status: project.status, rejectedAt: project.rejectedAt, ...NOT_ARCHIVED }, select: SHIP_FIELDS });
     if (!current) return { ok: false as const, state: error(CHANGED) };
     // README text was fetched before the transaction. If the source link changed meanwhile, that text no longer belongs to this project.
     if (current.repoUrl !== project.repoUrl) return { ok: false as const, state: error(CHANGED) };
@@ -141,8 +155,11 @@ export async function submitShip(_prev: FormState, formData: FormData): Promise<
 
     const noted = needsChangeNote({ ...current, status: canonicalStatus(current.status) });
     const result = await tx.project.updateMany({
-      where: { id: current.id, ownerId: viewer.id, status: current.status },
+      where: { id: current.id, ownerId: viewer.id, status: current.status, rejectedAt: current.rejectedAt, ...NOT_ARCHIVED },
       data: {
+        // Shipping again ends a rejection, and whatever review the rejection interrupted starts over.
+        ...(again ? SHIPPED_AGAIN : {}),
+        revertedAt: null,
         status: "submitted",
         submittedAt: now,
         statusChangedAt: now,
@@ -153,6 +170,8 @@ export async function submitShip(_prev: FormState, formData: FormData): Promise<
       },
     });
     if (result.count === 0) return { ok: false as const, state: error(CHANGED) };
+    // The rejected review may have left Ore pending from its first pass. The new first pass writes its own.
+    if (again) await releasePendingFor(tx, project, people, "Pending Ore released: the rejected project was shipped again.", now, { holdBanned: true });
     // A new ship is a new review: the last one's journal decisions go.
     await clearJournalDecisions(tx, current.id);
     return { ok: true as const };
@@ -181,12 +200,12 @@ export async function unsubmitShip(_prev: FormState, formData: FormData): Promis
   const notAdmitted = await admissionRefusal(viewer);
   if (notAdmitted) return error(notAdmitted);
   const projectId = text(formData.get("projectId"));
-  const project = await db().project.findFirst({ where: { id: projectId, ownerId: viewer.id }, select: { id: true, status: true } });
+  const project = await db().project.findFirst({ where: { id: projectId, ownerId: viewer.id, ...NOT_ARCHIVED }, select: { id: true, status: true } });
   if (!project) return error(NOT_FOUND);
   if (builderMove(project.status, "draft") !== "unsubmit") return error("A reviewer already has this project, so it can't be taken back.");
 
   const result = await db().project.updateMany({
-    where: { id: project.id, ownerId: viewer.id, status: "submitted" },
+    where: { id: project.id, ownerId: viewer.id, status: "submitted", ...NOT_ARCHIVED },
     data: { status: "draft", submittedAt: null, statusChangedAt: new Date(), reviewNote: null },
   });
   if (result.count === 0) return error("A reviewer already has this project, so it can't be taken back.");
@@ -200,12 +219,12 @@ export async function requestUpdate(_prev: FormState, formData: FormData): Promi
   const notAdmitted = await admissionRefusal(viewer);
   if (notAdmitted) return error(notAdmitted);
   const projectId = text(formData.get("projectId"));
-  const project = await db().project.findFirst({ where: { id: projectId, ownerId: viewer.id }, select: { id: true, status: true } });
+  const project = await db().project.findFirst({ where: { id: projectId, ownerId: viewer.id, ...NOT_ARCHIVED }, select: { id: true, status: true } });
   if (!project) return error(NOT_FOUND);
   if (builderMove(project.status, "draft") !== "update") return error("Only an approved project can be opened for an update.");
 
   const result = await db().project.updateMany({
-    where: { id: project.id, ownerId: viewer.id, status: "approved" },
+    where: { id: project.id, ownerId: viewer.id, status: "approved", ...NOT_ARCHIVED },
     data: { status: "draft", isUpdate: true, statusChangedAt: new Date(), changeNote: null },
   });
   if (result.count === 0) return error(CHANGED);

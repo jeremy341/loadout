@@ -7,6 +7,7 @@
 //
 // API:
 //   runReviewAssignments(now, env?) -> { status: "off" } | { checked, reminded, released }
+import { LIVE_PROJECT } from "../../project-shelf";
 import { recordAudit } from "../../audit";
 import { db } from "../../db";
 import { tell } from "../../notices";
@@ -62,7 +63,7 @@ export async function runReviewAssignments(now: Date, env: Record<string, string
   if (env.LOADOUT_REVIEW_ASSIGNMENT_REMINDERS !== "on") return { status: "off" };
   // A held ship waits for its hold, not for its reviewer.
   const rows = await db().project.findMany({
-    where: { status: "submitted", heldAt: null, assignedTo: { not: null }, reshippedAt: { not: null } },
+    where: { status: "submitted", heldAt: null, assignedTo: { not: null }, reshippedAt: { not: null }, ...LIVE_PROJECT },
     select: { id: true, seq: true, title: true, assignedTo: true, reshippedAt: true, assignmentRemindedAt: true },
   });
   let reminded = 0;

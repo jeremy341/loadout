@@ -1,3 +1,4 @@
+import { LIVE_PROJECT } from "@/lib/platform/project-shelf";
 import { clientIp, UNKNOWN_IP } from "@/lib/platform/client-ip";
 import { db } from "@/lib/platform/db";
 import { hasPlatformUnlock } from "@/lib/platform/platform-gate";
@@ -20,11 +21,12 @@ function toHour(at: Date): string {
   return new Date(Math.floor(at.getTime() / HOUR_MS) * HOUR_MS).toISOString();
 }
 
-type Waiting = { at: number; row: QueueRow };
+// front: when a sent-back ship was sent back. Those lead the queue, as on the desk.
+type Waiting = { at: number; front: number; row: QueueRow };
 
 // Placed by the exact wait start (kept only here), published rounded down to the hour. Final checks are a count, never a list.
 function publicQueue(queue: { waiting: Waiting[]; final_checks_count: number }) {
-  const waiting = [...queue.waiting].sort((a, b) => a.at - b.at || a.row.id - b.row.id).map((entry) => entry.row);
+  const waiting = [...queue.waiting].sort((a, b) => a.front - b.front || a.at - b.at || a.row.id - b.row.id).map((entry) => entry.row);
   return { waiting, final_checks_count: queue.final_checks_count };
 }
 
@@ -58,6 +60,7 @@ export async function GET(request: Request) {
         status: { in: WAITING_STATUSES },
         submittedAt: { not: null },
         bannedAt: null,
+        ...LIVE_PROJECT,
         owner: { bannedAt: null, handle: { not: null } },
       },
       select: {
@@ -68,6 +71,7 @@ export async function GET(request: Request) {
         submittedAt: true,
         firstShippedAt: true,
         isUpdate: true,
+        revertedAt: true,
         owner: { select: { handle: true } },
       },
     }),
@@ -99,6 +103,7 @@ export async function GET(request: Request) {
     }
     queue.waiting.push({
       at: startedAt.getTime(),
+      front: project.revertedAt?.getTime() ?? Number.MAX_SAFE_INTEGER,
       row: {
         id: project.seq,
         name: project.title,

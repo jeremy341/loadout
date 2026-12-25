@@ -10,11 +10,12 @@ import { DESCRIPTION_MIN } from "@/lib/platform/ship-gate";
 import { PinGlyph } from "./PinGlyph";
 import { ProjectCover } from "./ProjectCover";
 
-export type ProjectsGridCardData = { id: string; title: string; description: string | null; track: string | null; status: string; repoUrl: string | null; approvedMinutes: number; pinned?: boolean; cover?: { id: string; width: number; height: number } | null };
+export type ProjectsGridCardData = { id: string; title: string; description: string | null; track: string | null; status: string; repoUrl: string | null; approvedMinutes: number; rejectedAt?: Date | null; pinned?: boolean; cover?: { id: string; width: number; height: number } | null };
 
 // The one line under a card that says what comes next, from the project's own record. The fields are asked for in the ship gate's
 // order. The full ship checks (journals, README, eligibility) run on the project page, not once per card.
 function nextLine(project: ProjectsGridCardData): string {
+  if (project.rejectedAt) return "Next: fix it and ship again";
   const phase = phaseOf(project.status);
   if (phase === "waiting") return "Waiting for a reviewer";
   if (phase === "decided") return parseStatus(project.status) === "approved" ? "Shipped" : "Ask support";
@@ -43,7 +44,7 @@ export function ProjectsGridCard({ project }: Readonly<{ project: ProjectsGridCa
           <span className="pf-sg-title-text">{project.title}</span>
         </span>
         <span className="pf-sg-meta">
-          {statusKey ? <Status status={statusKey} /> : <span>{projectStatusLabel(project.status)}</span>}
+          {project.rejectedAt ? <span>Rejected</span> : statusKey ? <Status status={statusKey} /> : <span>{projectStatusLabel(project.status)}</span>}
           <span className="pf-sg-track">{project.track ?? "Track not picked"}</span>
         </span>
         <span className="pf-sr" id={footId}>

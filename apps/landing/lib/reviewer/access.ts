@@ -307,7 +307,7 @@ export function proposedBanDecision(
   context: { own: boolean; proposedById: string },
 ): ProposedBanDecision {
   if (context.own) return { kind: "deny", reason: "You can't decide on a project you own or collaborate on." };
-  if (!viewer.canSecondPass && !viewer.isOwner) return { kind: "deny", reason: "You don't have second-pass review access." };
+  if (!viewer.canSecondPass && !viewer.isOwner) return { kind: "deny", reason: "You don't have spot check access." };
   if (!viewer.isOwner && (!context.proposedById || context.proposedById === viewer.personId)) {
     return { kind: "deny", reason: "A different reviewer must confirm or overturn this ban proposal." };
   }

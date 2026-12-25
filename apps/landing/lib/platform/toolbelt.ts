@@ -161,7 +161,7 @@ export function checkBlockTarget(makerId: string, blockedId: string): { ok: true
   return { ok: true };
 }
 
-type Visible = { status: string };
+type Visible = { status: string; archivedAt?: Date | null; rejectedAt?: Date | null };
 // Public Toolbelt rows (the "Toolbelt" section of a profile and the "used by" list on Explore): confirmed uses where the equipping
 // project and the tool are both public. Every project is public, drafts included; only a banned project is left out.
 export function publicToolUses<T extends { status: string; project: Visible; tool: Visible }>(uses: readonly T[]): T[] {

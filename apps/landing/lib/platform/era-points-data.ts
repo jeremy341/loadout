@@ -1,5 +1,6 @@
 // Server reader for the configured current Era. CommunityGoal has no Era start or current name, so the complete live definition
 // is supplied by environment configuration until a persisted current-Era record exists.
+import { LIVE_PROJECT } from "./project-shelf";
 import { calculateEraPoints, eraMinutesFor, eraPointsForApproval, type ApprovedHourRecord, type EraPointCalculation, type EraWindow } from "./era-points";
 import { db } from "./db";
 
@@ -86,7 +87,7 @@ export async function readCurrentEraPoints(
 
   const window: EraWindow = { start: era.startedAt, targetPoints: era.targetPoints };
   const rows = await db().project.findMany({
-    where: { status: "approved", statusChangedAt: { gte: era.startedAt }, approvedMinutes: { gt: 0 } },
+    where: { status: "approved", statusChangedAt: { gte: era.startedAt }, approvedMinutes: { gt: 0 }, ...LIVE_PROJECT },
     orderBy: [{ statusChangedAt: { sort: "desc", nulls: "last" } }, { id: "asc" }],
     select: {
       id: true,

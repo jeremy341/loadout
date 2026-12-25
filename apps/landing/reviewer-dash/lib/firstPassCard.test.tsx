@@ -19,7 +19,7 @@ describe("what the final reviewer sees of the first pass", () => {
   test("hours logged and credited, the total cut, and each cut entry with its reason", () => {
     const html = text(card());
     expect(logged).toBe(6.5);
-    expect(html).toContain("credited 5h of 6h 30m logged");
+    expect(html).toContain("recommended 5h of 6h 30m logged");
     expect(html).toContain("Cut 1h 30m (-23%)");
     expect(html).toContain("Solder the board: 4h to 2h 45m. No commits for this stretch");
     expect(html).toContain("Rounded down for the unused enclosure");

@@ -2,6 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { pollWhileVisible } from "@/reviewer-dash/lib/pollWhileVisible";
+
+const POLL_MS = 12_000;
 
 // Polls the pending-review count and refreshes the queue in place when it
 // changes, so newly shipped projects appear without a manual reload.
@@ -12,10 +15,7 @@ export function LiveReview() {
   const [flash, setFlash] = useState(false);
 
   useEffect(() => {
-    let stopped = false;
-    let timer: ReturnType<typeof setTimeout>;
-
-    const tick = async () => {
+    return pollWhileVisible(async () => {
       try {
         const res = await fetch("/api/review/pending", { cache: "no-store" });
         if (res.ok) {
@@ -35,22 +35,7 @@ export function LiveReview() {
       } catch {
         setLive(false);
       }
-      if (!stopped) timer = setTimeout(tick, 12000);
-    };
-
-    timer = setTimeout(tick, 12000);
-    const onVisible = () => {
-      if (document.visibilityState === "visible") {
-        clearTimeout(timer);
-        tick();
-      }
-    };
-    document.addEventListener("visibilitychange", onVisible);
-    return () => {
-      stopped = true;
-      clearTimeout(timer);
-      document.removeEventListener("visibilitychange", onVisible);
-    };
+    }, POLL_MS, document);
   }, [router]);
 
   return (

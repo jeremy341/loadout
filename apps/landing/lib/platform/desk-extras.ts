@@ -10,6 +10,8 @@
 //   editSubmission         editedName, editedRepoUrl, editedDemoUrl, editedDescription (empty keeps the current value)
 //   liftProjectBan         reason                                    (owner)
 //   removeShipPayout       reason
+//   setProjectArchived     archived ("1" to archive, anything else to unarchive), reason        (owner)
+//   setProjectRejected     rejected ("1" to reject, anything else to restore), reason           (owner)
 //   extendSubmission       reason
 //   grantSelfReview        personId, days (1 to 30), reason          (owner; no ship)
 //   revokeSelfReview       id                                        (owner; no ship)
@@ -18,7 +20,7 @@ import type { Prisma } from "../generated/prisma/client";
 import type { FormState } from "./actions";
 import { checkReason, recordAudit } from "./audit";
 import { db } from "./db";
-import { tellMany } from "./notices";
+import { projectRejected, projectRestored, tellMany } from "./notices";
 import { payoutRemovalNote, removeFirstPassPayout } from "./payout-removal";
 import { checkLinkUrl } from "./profile";
 import { PROJECT_DESCRIPTION_MAX, titleProblem } from "./projects";
@@ -30,6 +32,7 @@ import {
   mayExtendDeadline,
   mayFlagship,
   mayRemovePayout,
+  mayShelve,
   type ReviewActor,
 } from "./review-decisions";
 import { listSelfReviewCandidates, SELF_REVIEW_DEFAULT_DAYS, SELF_REVIEW_MAX_DAYS } from "./self-review";
@@ -205,6 +208,7 @@ export async function liftProjectBan(_prev: FormState, formData: FormData): Prom
   const team = [ship.facts.ownerId, ...ship.facts.collaboratorIds, ...ship.facts.pendingInviteIds];
   if (team.includes(actor.id)) return error("You can't lift the ban on your own project.");
   if (ship.status !== "banned") return error("This project isn't banned.");
+  if (ship.facts.shelved) return error("Restore or unarchive this project first.");
   const reason = checkReason(formData.get("reason"));
   if (!reason.ok) return error(reason.message, "reason");
   const toSecond = Boolean(ship.firstPassBy) && ship.firstPassMinutes != null;
@@ -228,6 +232,63 @@ export async function liftProjectBan(_prev: FormState, formData: FormData): Prom
       href: `/dashboard/projects/${ship.id}`,
     }, `project-unban:${ship.id}:${now.getTime()}`);
   }
+  return result;
+}
+
+const CLEAR_CLAIM = { claimedBy: null, claimedAt: null, claimHeartbeatAt: null } as const;
+
+// The owner check and the reason that archive and reject share.
+async function shelveRequest(formData: FormData) {
+  const { viewer, actor } = await context();
+  const ship = await shipFrom(formData);
+  if (!ship) return { ok: false as const, state: error(NOT_FOUND) };
+  const gate = mayShelve(actor, ship.facts);
+  if (!gate.ok) return { ok: false as const, state: error(gate.message) };
+  const reason = checkReason(formData.get("reason"));
+  if (!reason.ok) return { ok: false as const, state: error(reason.message, "reason") };
+  return { ok: true as const, viewer, actor, ship, reason: reason.reason };
+}
+
+// Pixl's archiveProject. Archived, a project is in no queue, count or public place and not on the builder's own list. No Ore
+// moves and nothing is sent.
+export async function setProjectArchived(_prev: FormState, formData: FormData): Promise<FormState> {
+  const request = await shelveRequest(formData);
+  if (!request.ok) return request.state;
+  const { viewer, actor, ship, reason } = request;
+  const archive = text(formData.get("archived")) === "1";
+  if (archive === Boolean(ship.archivedAt)) return error(archive ? "This project is already archived." : "This project isn't archived.");
+  return change(
+    ship,
+    { archivedAt: ship.archivedAt },
+    archive ? { archivedAt: new Date(), ...(ship.status === "in-review" ? { status: "submitted" } : {}), ...CLEAR_CLAIM } : { archivedAt: null },
+    { actorId: actor.id, action: archive ? "review.archive" : "review.unarchive", reason, after: { archived: archive, reviewer: viewer.displayName } },
+    archive ? "Saved. The project is archived." : "Saved. The project is out of the archive.",
+  );
+}
+
+// Pixl's rejectProject and unrejectProject. A rejection needs a reason, which the builder sees, and moves no Ore. The builder can
+// ship the project again, which clears it (ship-actions.ts).
+export async function setProjectRejected(_prev: FormState, formData: FormData): Promise<FormState> {
+  const request = await shelveRequest(formData);
+  if (!request.ok) return request.state;
+  const { viewer, actor, ship, reason } = request;
+  const reject = text(formData.get("rejected")) === "1";
+  if (ship.archivedAt) return error("Unarchive this project first.");
+  if (reject && ship.status === "banned") return error("A banned project can't be rejected.");
+  if (reject === Boolean(ship.rejectedAt)) return error(reject ? "This project is already rejected." : "This project isn't rejected.");
+  const now = new Date();
+  const project = { id: ship.id, title: ship.title, ownerId: ship.owner.id };
+  const result = await change(
+    ship,
+    { rejectedAt: ship.rejectedAt, archivedAt: null },
+    // A ship that was open with a reviewer goes back to plain submitted, as a released claim does.
+    reject
+      ? { rejectedAt: now, rejectReason: reason, rejectBy: actor.id, ...(ship.status === "in-review" ? { status: "submitted" } : {}), ...CLEAR_CLAIM }
+      : { rejectedAt: null, rejectReason: null, rejectBy: null },
+    { actorId: actor.id, action: reject ? "review.reject" : "review.restore", reason, before: { status: ship.status }, after: { rejected: reject, reviewer: viewer.displayName } },
+    reject ? "Saved. The project is rejected and the builder was told why." : "Saved. The project is restored and the builder was told.",
+  );
+  if (result.status === "saved") await (reject ? projectRejected(project, reason, now) : projectRestored(project, now));
   return result;
 }
 

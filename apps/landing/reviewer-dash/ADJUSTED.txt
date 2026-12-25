@@ -47,7 +47,7 @@ app/(reviewer)/reviewer/fulfillers/[id]/page.tsx
 
 reviewer-dash/app/_ui/nav.ts
 app/(reviewer)/reviewer/review/hardware/page.tsx
-# Tombstone: this page was removed on purpose. The line stops a re-run of the copy script from recreating it.
+# The Spot check page is LOADOUT's own. The line keeps a re-run of the copy script from overwriting it.
 app/(reviewer)/reviewer/removed/page.tsx
 app/(reviewer)/reviewer/stats/page.tsx
 app/(reviewer)/reviewer/review/(tabs)/layout.tsx
@@ -55,7 +55,6 @@ app/(reviewer)/reviewer/review/(tabs)/layout.tsx
 # R roles
 reviewer-dash/lib/sample/role-grants.ts
 reviewer-dash/app/_ui/ViewAs.tsx
-reviewer-dash/lib/apiGuard.ts
 reviewer-dash/app/actions-review.ts
 
 # P4 operations and fulfilment: hand-written stand-ins and edited copies.
@@ -80,9 +79,7 @@ app/api/tickets/[ts]/resolve/route.ts
 app/api/tickets/[ts]/reply/route.ts
 reviewer-dash/app/actions-roles.ts
 app/(reviewer)/reviewer/reviewers/[id]/page.tsx
-reviewer-dash/app/actions-review.ts
 app/api/projects/export/route.ts
-app/(reviewer)/reviewer/projects/page.tsx
 app/(reviewer)/reviewer/projects/page.tsx
 app/(reviewer)/reviewer/projects/[id]/page.tsx
 app/(reviewer)/reviewer/players/page.tsx
@@ -297,3 +294,13 @@ app/api/mcp/route.ts
 app/(reviewer)/reviewer/mcp/page.tsx
 app/(reviewer)/reviewer/mcp/actions.ts
 app/(reviewer)/reviewer/mcp/McpTokens.tsx
+
+# Desk fixes (25 Dec 2026)
+app/(reviewer)/reviewer/fulfillment/grants/page.tsx
+app/(reviewer)/reviewer/review/(tabs)/ending-score/page.tsx
+app/(reviewer)/reviewer/review/[id]/ReviewSplit.tsx
+app/(reviewer)/reviewer/tickets/TicketsActivityChart.tsx
+reviewer-dash/app/_components/LiveReview.tsx
+reviewer-dash/lib/guard.test.ts
+reviewer-dash/lib/reviewStats.ts
+reviewer-dash/lib/unship.ts

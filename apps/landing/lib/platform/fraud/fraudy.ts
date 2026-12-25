@@ -13,6 +13,7 @@
 // displays the split. The summary is built from numbers only. Nothing in a row changes the ship or the hours that are credited.
 //
 // Unset LOADOUT_FRAUDY_KEY: the job answers { disabled: true }.
+import { LIVE_PROJECT } from "../project-shelf";
 import type { PrismaClient } from "../../generated/prisma/client";
 import { db } from "../db";
 import { fraudyConfig, type Env, type FraudyConfig } from "./config";
@@ -118,7 +119,7 @@ export async function sweepFraudy(deps: FraudySweepDeps = {}): Promise<FraudySwe
   const summary = { considered: 0, checked: 0, flagged: 0, failed: 0, skipped: 0, writeFailed: 0 };
 
   const ships = await client.project.findMany({
-    where: { status: { in: [...FRAUDY_STATES] }, submittedAt: { not: null } },
+    where: { status: { in: [...FRAUDY_STATES] }, submittedAt: { not: null }, ...LIVE_PROJECT },
     select: { id: true, ownerId: true, submittedAt: true },
     orderBy: { submittedAt: "asc" },
     take: 200,

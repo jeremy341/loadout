@@ -123,6 +123,22 @@ describe("guardedRoute audit", () => {
     expect(audit).toHaveBeenCalledTimes(1);
     expect(audit.mock.calls[0][0]).toMatchObject({ action: "api.secret", result: "denied", actorType: "anonymous" });
   });
+
+  test("a polled route can leave allowed calls unaudited, and a refused one is still written", async () => {
+    const handler = mock(async () => new Response("ok"));
+    const route = guardedRoute("api.review.pending", "owner", handler, { auditAllowed: false });
+    const request = () => new Request("https://x.test/api/review/pending");
+
+    expect((await route(request(), undefined)).status).toBe(200);
+    expect(handler).toHaveBeenCalledTimes(1);
+    expect(audit).not.toHaveBeenCalled();
+
+    viewer = person("helper@test.local", ["helper"]);
+    expect((await route(request(), undefined)).status).toBe(403);
+    viewer = null;
+    expect((await route(request(), undefined)).status).toBe(404);
+    expect(audit.mock.calls.map((call) => (call[0] as { result: string }).result)).toEqual(["denied", "denied"]);
+  });
 });
 
 describe("production staff revocation", () => {

@@ -39,6 +39,7 @@ export default async function SharedJournalPage({ params }: { params: Promise<{ 
             <Panel title={entry.title}>
               <p className="pf-shared-journal-meta">
                 <time dateTime={entry.createdAt.toISOString()}>{dateFormat.format(entry.createdAt)}</time>
+                {entry.editedAt ? <span>edited {dateFormat.format(entry.editedAt)}</span> : null}
                 {entry.contributor ? <span>{entry.contributor}</span> : null}
                 <span>{hoursText(entry.hours)} logged</span>
                 {entry.creditedHours === null ? null : <span>{hoursText(entry.creditedHours)} credited</span>}

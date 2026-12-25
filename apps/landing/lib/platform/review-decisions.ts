@@ -18,6 +18,7 @@
 //   mayRerunEvidence(actor, ship)            read the repo, Hackatime and the automated checks again for a ship waiting for review
 //   NEEDS_CHANGES_REASONS, reasonCodeOf(raw)
 import { canReleaseHold, claimState, assignmentWindow, canConfirmBan, canHold, canReview, placeHold, type Checked, type Hold } from "./review-rules";
+import { SHELVED_REVIEW_MESSAGE, type Shelved } from "./project-shelf";
 import { proposedBanDecision, queueAllows, type ReviewQueueScope } from "@/lib/reviewer/access";
 
 export type DeskKind = "software" | "hardware";
@@ -48,6 +49,8 @@ export type ShipFacts = {
   // The builder is banned now. A ban freezes their Ore (plans/ROADMAP.md, bans), so the ship cannot be
   // approved until the ban is lifted.
   ownerBanned?: boolean;
+  // Archived or rejected (project-shelf.ts): nothing about its review can change.
+  shelved?: Shelved;
 };
 
 export const BANNED_BUILDER_MESSAGE = "The builder is banned, so their Ore is frozen. Approve this ship once the ban is lifted; you can still ask for changes or ban the project.";
@@ -74,7 +77,8 @@ const isFinalReviewer = (actor: ReviewActor): boolean => actor.isOwner || actor.
 
 // Pixl authorizeProjectAction: a reviewer (an owner set to no_review is not one), inside their queue, and not on a ship they own or
 // collaborate on or are invited to. `allowOwn` is the hold exception: the ship's own owner may hold it, a collaborator may not.
-export function authorizeShip(actor: ReviewActor, ship: Pick<ShipFacts, "ownerId" | "kind" | "status" | "collaboratorIds" | "pendingInviteIds">, opts: { allowOwn?: boolean; ownMessage?: string } = {}): Checked<true> {
+export function authorizeShip(actor: ReviewActor, ship: Pick<ShipFacts, "ownerId" | "kind" | "status" | "collaboratorIds" | "pendingInviteIds" | "shelved">, opts: { allowOwn?: boolean; ownMessage?: string } = {}): Checked<true> {
+  if (ship.shelved) return deny(SHELVED_REVIEW_MESSAGE[ship.shelved]);
   if (!actor.isReviewer) return deny("Your account is set to not review.");
   if (!queueAllows(actor.reviewQueues, ship.kind)) return deny("This project isn't in your review queue.");
   if (actor.selfReview && (SELF_REVIEW_STATUSES as readonly string[]).includes(ship.status)) return yes(true);
@@ -106,7 +110,7 @@ export function mayClaim(actor: ReviewActor, ship: ShipFacts, now: Date): Checke
   const own = authorizeShip(actor, ship);
   if (!own.ok) return own;
   if (ship.heldAt) return deny("This project is on hold, so it can't be claimed.");
-  if (stage !== "queue" && stage !== "first-pass" && !isFinalReviewer(actor)) return deny("Only an owner or a final reviewer works the second pass.");
+  if (stage !== "queue" && stage !== "first-pass" && !isFinalReviewer(actor)) return deny("Only an owner or a final reviewer works spot checks.");
   if ((stage === "queue" || stage === "first-pass") && assignmentLocked(actor, ship, now)) {
     return deny("This project is reserved for the reviewer who requested its changes. It goes back to the shared queue if they don't review it within 3 days of the re-ship.");
   }
@@ -152,7 +156,7 @@ export function mayGiveVerdict(actor: ReviewActor, ship: ShipFacts, kind: Verdic
   if (stage === "first-pass") {
     return yes({ stage, final: false, proposal: kind === "banned", reroute: false });
   }
-  if (!isFinalReviewer(actor)) return deny("Only an owner or a final reviewer gives the final verdict, in the second pass.");
+  if (!isFinalReviewer(actor)) return deny("Only an owner or a final reviewer gives the final verdict, in Spot check.");
 
   if (stage === "proposed-ban") {
     const verdict = kind === "banned" ? "ban" : kind === "approve" ? "approved" : "needs_changes";
@@ -201,7 +205,7 @@ export function mayDecideJournal(actor: ReviewActor, ship: ShipFacts, now: Date)
   const own = authorizeShip(actor, ship);
   if (!own.ok) return own;
   if (ship.heldAt) return deny(HOLD_MESSAGE);
-  if (stage === "second-pass" && !isFinalReviewer(actor)) return deny("Only an owner or a final reviewer works the second pass.");
+  if (stage === "second-pass" && !isFinalReviewer(actor)) return deny("Only an owner or a final reviewer works spot checks.");
   if (!holdsClaim(actor, ship, now)) return deny("Start reviewing first, or reclaim this project if your lock expired.");
   return yes(true);
 }
@@ -230,7 +234,7 @@ export function mayCorrect(actor: ReviewActor, ship: ShipFacts): Checked<true> {
 // actor rule stays a LOADOUT rule. Clawback still happens only where confirmed Ore exists, so a parked ship has nothing to take back.
 const UNSHIP_STATUSES = ["fraud-review", "second-pass", "approved"] as const;
 export function mayUnship(actor: ReviewActor, ship: ShipFacts): Checked<true> {
-  if (!(UNSHIP_STATUSES as readonly string[]).includes(ship.status)) return deny("Only a ship in fraud review, the second pass or approved can be unshipped.");
+  if (!(UNSHIP_STATUSES as readonly string[]).includes(ship.status)) return deny("Only a ship in fraud review, Spot check or approved can be unshipped.");
   const own = authorizeShip(actor, ship);
   if (!own.ok) return own;
   if (!actor.isOwner) return deny("Only an owner can unship a ship.");
@@ -290,7 +294,16 @@ export function mayRemovePayout(actor: ReviewActor, ship: ShipFacts): Checked<tr
 }
 
 // One project's extension past the submission deadline: owners only, never on a ship they are on.
+// Archive, unarchive, reject, restore and send back to review (Pixl's owner actions): an owner, never on their own project or
+// team. It does not ask authorizeShip, which refuses the archived and rejected ships these act on.
+export function mayShelve(actor: ReviewActor, ship: ShipFacts): Checked<true> {
+  if (!actor.isOwner) return deny("Only an owner can do this.");
+  if (ship.ownerId === actor.id || ship.collaboratorIds.includes(actor.id) || ship.pendingInviteIds.includes(actor.id)) return deny("You can't do this on a project you own or collaborate on.");
+  return yes(true);
+}
+
 export function mayExtendDeadline(actor: ReviewActor, ship: ShipFacts): Checked<true> {
+  if (ship.shelved) return deny("An archived or rejected project can't be extended.");
   if (ship.status === "banned") return deny("A banned project can't be extended.");
   if (!actor.isOwner) return deny("Only an owner can extend a project's deadline.");
   if (ship.ownerId === actor.id || ship.collaboratorIds.includes(actor.id) || ship.pendingInviteIds.includes(actor.id)) return deny("You can't extend a project you own or collaborate on.");

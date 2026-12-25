@@ -8,10 +8,10 @@ import {
   noteSections,
   noteToBuilder,
   selectAudits,
-  showsChecks,
   unstructuredNote,
   verdictBadge,
 } from "./audit-view";
+import { showsChecks } from "@/reviewer-dash/lib/reviewStats";
 
 function audit(overrides: Partial<ReviewAuditRow>): ReviewAuditRow {
   return {
@@ -74,8 +74,13 @@ describe("audit row details", () => {
     expect(hoursLine(audit({ claimed_hours: 4, approved_hours: 3 }))).toBe("hours 4h to 3h");
     expect(hoursLine(audit({ claimed_hours: 4, approved_hours: 4 }))).toBe("4h credited as logged");
     expect(hoursLine(audit({ claimed_hours: 4, approved_hours: null }))).toBe("4h claimed");
-    expect(showsChecks(audit({ verdict: "reverted" }))).toBe(false);
-    expect(showsChecks(audit({ verdict: "approved" }))).toBe(true);
+    expect(hoursLine(audit({ verdict: "first_pass_approved", claimed_hours: 4, approved_hours: 4 }))).toBe("4h recommended as logged");
+    for (const verdict of ["approved", "first_pass_approved", "needs_changes", "banned", "first_pass_banned", "ban_overturned"]) {
+      expect(showsChecks(audit({ verdict }))).toBe(true);
+    }
+    for (const verdict of ["reverted", "unshipped", "sent_back", "ban_lifted", "hours_corrected"]) {
+      expect(showsChecks(audit({ verdict }))).toBe(false);
+    }
     expect(checkStatus(true, 75)).toBe("opened, 1m 15s");
     expect(checkStatus(false, 75)).toBe("never opened");
     expect(noteToBuilder(audit({ note: "  " }))).toBeNull();

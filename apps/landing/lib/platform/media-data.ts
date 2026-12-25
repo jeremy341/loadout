@@ -4,6 +4,7 @@
 //   coverOf(projectId)       -> { id, width, height } | null
 //   pendingPhotos(projectId) -> MediaPhoto[]                     owner only: uploaded, not yet on an entry
 //   mediaUrl(id)             -> the address the file is served from
+import { NOT_ARCHIVED } from "./project-shelf";
 import { db } from "./db";
 import { journalOpen } from "./journal";
 import { lockProjectJournal } from "./journal-lock";
@@ -106,7 +107,7 @@ export async function storeJournalMedia(
     const row = await client.$transaction(async (tx) => {
       // Serialise every writer for this project: the cap and status checks below must see the rows the others committed.
       await lockProjectJournal(tx, input.projectId);
-      const project = await tx.project.findFirst({ where: { id: input.projectId }, select: { status: true } });
+      const project = await tx.project.findFirst({ where: { id: input.projectId, ...NOT_ARCHIVED }, select: { status: true } });
       const live = await tx.journalMedia.count({ where: { projectId: input.projectId, deletedAt: null } });
       const held = await tx.journalMedia.count({ where: { projectId: input.projectId, kind: "photo", deletedAt: null, entryId: input.entryId } });
       const allowed = checkMediaWrite({ status: project?.status ?? "", live, held, kind: input.kind, entryId: input.entryId });
@@ -150,7 +151,7 @@ export type MediaDeleteResult = { ok: true; projectId: string; path: string } | 
 export async function deleteJournalMedia(input: { id: string; viewerId: string }, deps: MediaWriteDeps): Promise<MediaDeleteResult> {
   const { client, remove } = deps;
   const row = await client.journalMedia.findFirst({
-    where: { id: input.id, deletedAt: null, project: { ownerId: input.viewerId } },
+    where: { id: input.id, deletedAt: null, project: { ownerId: input.viewerId, ...NOT_ARCHIVED } },
     select: { id: true, path: true, projectId: true, project: { select: { status: true } } },
   });
   if (!row) return { ok: false, status: 404, message: "That file was not found." };
@@ -160,7 +161,7 @@ export async function deleteJournalMedia(input: { id: string; viewerId: string }
   // the row was fetched. The file is removed only after the transaction has committed the deletion.
   const outcome = await client.$transaction(async (tx) => {
     await lockProjectJournal(tx, row.projectId);
-    const project = await tx.project.findFirst({ where: { id: row.projectId }, select: { status: true } });
+    const project = await tx.project.findFirst({ where: { id: row.projectId, ...NOT_ARCHIVED }, select: { status: true } });
     if (!project || !journalOpen(project.status)) return { ok: false as const, status: 409, message: LOCKED_MESSAGE };
     await tx.journalMedia.update({ where: { id: row.id }, data: { deletedAt: new Date() } });
     return { ok: true as const };

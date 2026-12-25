@@ -1,3 +1,4 @@
+import { NOT_ARCHIVED } from "@/lib/platform/project-shelf";
 import { NextResponse } from "next/server";
 import { mediaWriteDeps, MediaConflict, storeJournalMedia } from "@/lib/platform/media-data";
 import { db } from "@/lib/platform/db";
@@ -49,7 +50,7 @@ export async function POST(request: Request) {
   if (!(file instanceof File)) return fail("Choose an image first.", 400);
   if (file.size > MAX_UPLOAD_BYTES) return fail("Images can be up to 10 MB.", 413);
 
-  const project = await db().project.findFirst({ where: { id: projectId, ownerId: viewer.id }, select: { id: true, status: true } });
+  const project = await db().project.findFirst({ where: { id: projectId, ownerId: viewer.id, ...NOT_ARCHIVED }, select: { id: true, status: true } });
   if (!project) return fail("That project was not found.", 404);
   if (!journalOpen(project.status)) return fail("This project is submitted, so its journal and cover can't change.", 409);
 

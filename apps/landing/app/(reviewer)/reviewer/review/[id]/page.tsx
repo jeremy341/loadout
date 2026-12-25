@@ -68,6 +68,7 @@ import { ProjectRecordSummary } from "@/reviewer-dash/app/_components/ProjectRec
 import { activeReviewClaim } from "@/reviewer-dash/lib/reviewClaimState";
 import { ProjectNotes } from "@/reviewer-dash/app/_components/ProjectNotes";
 import { JournalShareLink } from "@/reviewer-dash/app/_components/JournalShareLink";
+import { shareState } from "@/lib/platform/journal-share-data";
 import { TrackBadge, TypeBadge, ShipBadges, StatusBadge } from "@/reviewer-dash/app/_components/ProjectBadges";
 import { CardSkeleton } from "@/reviewer-dash/app/_components/Loading";
 import { slackHandle } from "@/reviewer-dash/lib/slack";
@@ -213,7 +214,8 @@ export default async function ReviewDetail({
   // hold_by is stored as "Name (handle)" (see holdReview in app/actions.ts).
   // Only the reviewer who set it (or an owner) may release it.
   const heldByMe = isHeld && p.hold_by?.match(/\(([^)]+)\)\s*$/)?.[1] === viewer;
-  const gateShip = { status: p.status, isReal, isHeld, isBanned: !!p.banned_at, isOwn, isProposedBan };
+  const shelved = p.archived_at ? "archived" : p.rejected_at ? "rejected" : null;
+  const gateShip = { status: p.status, isReal, isHeld, isBanned: !!p.banned_at, isShelved: !!shelved, isOwn, isProposedBan };
   // An owner can lift the own-ship rule for a named reviewer for a few days (Admins page). It covers the first pass only, on a
   // real ship; every other action here still treats the ship as their own.
   const selfReviewing = isOwn && isReal && p.status === "shipped" && access.isReviewer && (await hasSelfReviewGrant(access.session.personId));
@@ -279,7 +281,7 @@ export default async function ReviewDetail({
   const claimHandlePromise = claimedByOther ? slackHandle(claimedByOther) : null;
   const stageNow = isFinalStage ? "second_review" : "shipped";
   const nextArgs = nextReviewArgs(access, viewer, p.id, stageNow);
-  const nextPromise = nextReviewId(nextArgs).then((next) => nextReviewHref(next, stageNow));
+  const nextPromise = nextReviewId(nextArgs).then((next) => nextReviewHref(next, stageNow, isProposedBan));
   const queuePromise = reviewQueueIds({ ...nextArgs, currentId: p.id });
 
   // approved_hours is a reviewer's per-entry deflation set from the Journals
@@ -599,13 +601,13 @@ export default async function ReviewDetail({
             {/* One row, so the note field stays on screen at 720px tall. Everything that repeats on every ship sits under the link. */}
             <div className="rf-head">
               <h3 className="hc-heading text-base">
-                {isProposedBan ? "Final pass" : secondPassStage ? "Second pass" : "First pass"}
+                {isProposedBan ? "Final pass" : secondPassStage ? "Spot check" : "First pass"}
               </h3>
               <details className="rv-howto">
                 <summary>How this pass works</summary>
                 <p className="hc-caption text-sm">
                   {isProposedBan
-                    ? `A first-pass reviewer proposed banning this. ${canBan ? "Confirm it, overturn it, or request changes." : "Overturn it or request changes; only an owner can confirm a ban."} Overturning returns the ship to Second pass and credits nothing yet. Every verdict needs a note.`
+                    ? `A first-pass reviewer proposed banning this. ${canBan ? "Confirm it, overturn it, or request changes." : "Overturn it or request changes; only an owner can confirm a ban."} Overturning returns the ship to Spot check and credits nothing yet. Every verdict needs a note.`
                     : secondPassStage
                       ? `The final verdict, after the first pass. Approving credits ${ORE_PER_HOUR} Ore and ${TRACK_XP_PER_HOUR} Track XP for each approved hour. Every verdict needs a note. You can only lower the credited hours.`
                       : "Every verdict needs a note. Approving sends this to Spot check, where an owner or a final reviewer gives the verdict, so even with final-reviewer rights your first look is still a proposal. You can only lower the credited hours."}
@@ -679,6 +681,7 @@ export default async function ReviewDetail({
         <ReviewClosed
           projectId={p.id}
           status={p.status}
+          shelved={shelved}
           banned={p.banned_at ? { by: p.ban_by ?? null, at: p.banned_at, reason: p.ban_reason ?? null } : null}
           held={isHeld ? { by: p.hold_by ?? null } : null}
           isOwn={isOwn}
@@ -692,8 +695,9 @@ export default async function ReviewDetail({
   );
 
   const showHold = mayShowHold(access, { ...gateShip, isProjectOwner });
-  // The journal share link: any real ship that is not banned (the public page refuses a banned one).
-  const canShare = isReal && !p.banned_at;
+  // The journal share link, for owners and final reviewers only, on a real ship that is not banned (the public page refuses one).
+  const share = isReal && !p.banned_at && (access.isOwner || access.canSecondPass) ? await shareState(p.id) : null;
+  const canShare = share !== null && (share.token !== null || (access.isOwner && share.canCreate));
   const noActions = !showHold && !canSendBack && !unshipNote && firstPassPay === null && !canExtend && !canReview && !canShare;
   const actionsTab = (
     <div className="flex flex-col gap-4 pt-4">
@@ -754,7 +758,7 @@ export default async function ReviewDetail({
             <p className="hc-caption text-sm">
               Takes this out of the queue and hands it back to the builder as an editable draft. They fix it and
               reship, and review starts from scratch: the first-pass verdict (including a ban proposal), notes and
-              second-pass checklist are all cleared. {isReal ? "The builder and their teammates are told, and they see your reason." : "Sample ship: no message is sent."}
+              spot check checklist are all cleared. {isReal ? "The builder and their teammates are told, and they see your reason." : "Sample ship: no message is sent."}
             </p>
             <Callout tone="warning" icon="important">
               {unshipNote}
@@ -793,7 +797,7 @@ export default async function ReviewDetail({
         </Details>
       )}
 
-      {canShare && <JournalShareLink seq={p.id} isOwner={access.isOwner} />}
+      {share && canShare && <JournalShareLink seq={p.id} projectId={share.projectId} token={share.token} isOwner={access.isOwner} />}
 
       {canExtend && (
         <Details summary="Extend the submission deadline">
@@ -994,7 +998,7 @@ export default async function ReviewDetail({
           </Suspense>
 
           {isReal ? <ProjectRecordSummary project={p} showFitGateOutcome={false} /> : null}
-          {isReal ? <FitGatePanel shipId={p.id} currentOutcome={p.fit_gate_outcome ?? null} canDecide={access.isReviewer && p.status === "shipped" && !ownBlocked && !isHeld} /> : null}
+          {isReal ? <FitGatePanel shipId={p.id} currentOutcome={p.fit_gate_outcome ?? null} canDecide={access.isReviewer && p.status === "shipped" && !ownBlocked && !isHeld && !shelved} /> : null}
 
           <DoubleDipBanner systemNote={p.system_note} />
           <PrecheckCallout view={precheckView(p)} />
@@ -1280,10 +1284,10 @@ function QueueNav({
         href={nextHref}
         prefetch={false}
         data-shortcut="next"
-        title={nextHref === "/review" ? "No other ship is waiting. Back to the queue." : "The next ship that needs a verdict"}
+        title={!/^\/review\/\d+$/.test(nextHref) ? "No other ship is waiting. Back to the queue." : "The next ship that needs a verdict"}
         className={buttonClass("outline", "md")}
       >
-        {nextHref === "/review" ? "Back to queue" : "Next to review"} <Icon glyph="view-forward" size={18} />
+        {!/^\/review\/\d+$/.test(nextHref) ? "Back to queue" : "Next to review"} <Icon glyph="view-forward" size={18} />
       </Link>
     ) : (
       <span className={`${buttonClass("outline", "md")} pointer-events-none opacity-40`} aria-disabled>

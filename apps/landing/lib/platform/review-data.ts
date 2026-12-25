@@ -20,6 +20,7 @@
 // slack id. A builder sees only their own reviewNote and reviewReason through the builder pages and api-v1 (privacy.ts).
 import type { Prisma } from "../generated/prisma/client";
 import { db } from "./db";
+import { shelvedOf } from "./project-shelf";
 import { REVIEW_AUDIT_PREFIX } from "./audit";
 import { teamFacts } from "./team-actions";
 import { selfReviewExceptionIds, type SelfReviewGrant } from "../reviewer/access";
@@ -44,6 +45,7 @@ export type DeskJournal = {
   reviewReason: string | null;
   authorId: string;
   createdAt: Date;
+  editedAt: Date | null;
   lapseUrl: string | null;
   lapseVerified: boolean | null;
 };
@@ -101,6 +103,11 @@ export type DeskShip = {
   owner: { id: string; displayName: string; birthday: Date | null };
   journals: DeskJournal[];
   claimedMinutes: number;
+  archivedAt: Date | null;
+  rejectedAt: Date | null;
+  rejectReason: string | null;
+  rejectBy: string | null;
+  revertedAt: Date | null;
   facts: ShipFacts;
   // Person ids that an active, project-scoped SelfReviewException lifts self-review for on this ship. Read with factsForReviewer.
   selfReviewExceptionIds: string[];
@@ -157,10 +164,15 @@ const baseSelect = {
   claimedBy: true,
   claimedAt: true,
   claimHeartbeatAt: true,
+  archivedAt: true,
+  rejectedAt: true,
+  rejectReason: true,
+  rejectBy: true,
+  revertedAt: true,
   collaborators: { select: { personId: true, status: true } },
   journal: {
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-    select: { id: true, seq: true, title: true, body: true, hours: true, status: true, reviewAction: true, keptMinutes: true, reviewReason: true, authorId: true, createdAt: true, lapseUrl: true },
+    select: { id: true, seq: true, title: true, body: true, hours: true, status: true, reviewAction: true, keptMinutes: true, reviewReason: true, authorId: true, createdAt: true, editedAt: true, lapseUrl: true },
   },
 } satisfies Prisma.ProjectSelect;
 
@@ -217,6 +229,7 @@ export function toDeskShip(row: DeskRow, exceptionIds: readonly string[] = [], l
       collaboratorIds: team.collaboratorIds,
       pendingInviteIds: team.pendingInviteIds,
       ownerBanned: Boolean(row.owner.bannedAt),
+      shelved: shelvedOf(row),
     },
   };
 }
@@ -251,7 +264,8 @@ export async function loadDeskShip(where: { id: string } | { seq: number }, now:
 
 export async function listDeskShips(now: Date = new Date()): Promise<DeskShip[]> {
   const rows = await db().project.findMany({
-    where: { status: { in: [...DESK_STATUSES] } },
+    // Archived and rejected ships stay listed whatever their status, so staff can still open and restore them.
+    where: { OR: [{ status: { in: [...DESK_STATUSES] } }, { archivedAt: { not: null } }, { rejectedAt: { not: null } }] },
     select: listSelect,
     orderBy: [{ firstShippedAt: "asc" }, { submittedAt: "asc" }, { seq: "asc" }],
   });

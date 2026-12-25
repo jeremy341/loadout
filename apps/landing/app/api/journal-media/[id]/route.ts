@@ -1,3 +1,4 @@
+import { NOT_ARCHIVED } from "@/lib/platform/project-shelf";
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { notBlockedWith } from "@/lib/platform/blocks-data";
@@ -31,7 +32,12 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   }
   const { id } = await params;
   const row = await db().journalMedia.findFirst({
-    where: { id, deletedAt: null, project: { status: { not: "banned" }, owner: { bannedAt: null, ...notBlockedWith(viewer.id) } } },
+    where: {
+      id,
+      deletedAt: null,
+      // Archived: nobody here. Rejected: the owner only.
+      project: { status: { not: "banned" }, ...NOT_ARCHIVED, OR: [{ rejectedAt: null }, { ownerId: viewer.id }], owner: { bannedAt: null, ...notBlockedWith(viewer.id) } },
+    },
     select: { path: true, entryId: true, kind: true, project: { select: { ownerId: true } } },
   });
   if (!row) return notFound();

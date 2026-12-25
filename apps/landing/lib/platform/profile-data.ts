@@ -14,6 +14,7 @@
 //   listToolsUsedBy(personId)             -> ToolUsedRow[]            public: confirmed uses by this builder's public projects of public tools
 //   searchEquippableTools(viewerId, q)    -> EquippableTool[]         approved, visible, open-source, not own, maker has not blocked the viewer
 //   usedByCounts(projectIds)              -> Record<id, number>       confirmed uses only; every requested id is present
+import { LIVE_PROJECT, NOT_ARCHIVED } from "./project-shelf";
 import { parseAvatar, type Avatar } from "./avatar";
 import { db } from "./db";
 import { isPublicProject, normalizeStatus, pinnedFirst, publicProjects } from "./profile";
@@ -83,7 +84,7 @@ export async function usedByCounts(projectIds: readonly string[]): Promise<Recor
   if (projectIds.length === 0) return counts;
   const rows = await db().toolbeltUse.groupBy({
     by: ["toolId"],
-    where: { toolId: { in: [...projectIds] }, status: "confirmed", project: { owner: { bannedAt: null } } },
+    where: { toolId: { in: [...projectIds] }, status: "confirmed", project: { ...LIVE_PROJECT, owner: { bannedAt: null } } },
     _count: { _all: true },
   });
   for (const row of rows) counts[row.toolId] = row._count._all;
@@ -122,10 +123,10 @@ export async function listProfileProjects(personId: string, mode: "own" | "publi
   const owner = await db().person.findUnique({ where: { id: personId }, select: { bannedAt: true } });
   if (!owner || owner.bannedAt) return [];
   const projects = await db().project.findMany({
-    where: { ownerId: personId },
+    where: { ownerId: personId, ...NOT_ARCHIVED },
     orderBy: { createdAt: "desc" },
     select: {
-      id: true, title: true, description: true, track: true, status: true, pinned: true,
+      id: true, title: true, description: true, track: true, status: true, pinned: true, archivedAt: true, rejectedAt: true,
       repoUrl: true, demoUrl: true, createdAt: true, approvedMinutes: true,
     },
   });
@@ -140,7 +141,7 @@ export async function listUsesForProject(projectId: string): Promise<UseRow[]> {
     orderBy: { createdAt: "asc" },
     select: {
       id: true, status: true, note: true, createdAt: true, decidedAt: true,
-      tool: { select: { id: true, title: true, track: true, status: true, owner: publicOwner } },
+      tool: { select: { id: true, title: true, track: true, status: true, archivedAt: true, rejectedAt: true, owner: publicOwner } },
     },
   });
   return rows.map((row) => ({
@@ -152,7 +153,7 @@ export async function listUsesForProject(projectId: string): Promise<UseRow[]> {
 export async function listUsersOfTool(projectId: string, viewerId: string): Promise<ToolUserRow[]> {
   const tool = await db().project.findUnique({
     where: { id: projectId },
-    select: { ownerId: true, status: true },
+    select: { ownerId: true, status: true, archivedAt: true, rejectedAt: true },
   });
   if (!tool) return [];
   const isMaker = tool.ownerId === viewerId;
@@ -162,12 +163,12 @@ export async function listUsersOfTool(projectId: string, viewerId: string): Prom
     orderBy: { createdAt: "asc" },
     select: {
       id: true, status: true, note: true, createdAt: true,
-      project: { select: { id: true, title: true, status: true, owner: { select: { id: true, handle: true } } } },
+      project: { select: { id: true, title: true, status: true, archivedAt: true, rejectedAt: true, owner: { select: { id: true, handle: true } } } },
     },
   });
   const visible = isMaker
     ? rows
-    : publicToolUses(rows.map((row) => ({ ...row, tool: { status: tool.status } })));
+    : publicToolUses(rows.map((row) => ({ ...row, tool })));
   return visible.map((row) => ({
     id: row.id, status: row.status, note: row.note, createdAt: row.createdAt,
     userId: row.project.owner.id, userHandle: row.project.owner.handle,
@@ -183,8 +184,8 @@ export async function listToolsUsedBy(personId: string): Promise<ToolUsedRow[]> 
     orderBy: { createdAt: "desc" },
     select: {
       id: true, status: true, note: true,
-      project: { select: { id: true, title: true, status: true } },
-      tool: { select: { id: true, title: true, track: true, status: true, owner: publicOwner } },
+      project: { select: { id: true, title: true, status: true, archivedAt: true, rejectedAt: true } },
+      tool: { select: { id: true, title: true, track: true, status: true, archivedAt: true, rejectedAt: true, owner: publicOwner } },
     },
   });
   return publicToolUses(rows).map((row) => ({
@@ -199,6 +200,7 @@ export async function searchEquippableTools(viewerId: string, q: string): Promis
   const rows = await db().project.findMany({
     where: {
       status: "approved",
+      ...LIVE_PROJECT,
       repoUrl: { not: null },
       ownerId: { not: viewerId },
       owner: { bannedAt: null, blocksMade: { none: { blockedId: viewerId } } },

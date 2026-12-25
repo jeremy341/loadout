@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, mock, test } from "bun:test";
+import { afterAll, beforeAll, beforeEach, describe, expect, mock, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import * as realGuard from "@/reviewer-dash/lib/guard";
 import * as realDataScopeNote from "@/reviewer-dash/app/_ui/DataScopeNote";
@@ -56,6 +56,12 @@ beforeEach(() => {
   operationQueries.length = 0;
   for (const key of Object.keys(answers)) delete answers[key];
 });
+
+// The first import of a page compiles its whole tree, which on Windows takes longer than one test's 5 seconds.
+beforeAll(async () => {
+  await import("./page");
+  await import("./operations/page");
+}, 60_000);
 
 const overview = async () => renderToStaticMarkup(await (await import("./page")).default({ searchParams: Promise.resolve({}) }));
 const operations = async (searchParams: Record<string, string> = {}) =>

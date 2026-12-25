@@ -135,6 +135,7 @@ describe("movedTo", () => {
   test("the merged review pages go to the tab their view meant", () => {
     expect(movedTo("/review/second-pass")).toBe("/review/spot-check");
     expect(movedTo("/review/second-pass/", new URLSearchParams("view=bans"))).toBe("/review/proposed-bans");
+    expect(movedTo("/second-pass", new URLSearchParams("view=bans"))).toBe("/review/proposed-bans");
     expect(movedTo("/review/history")).toBe("/review/log");
     expect(movedTo("/review/history", new URLSearchParams("view=verdicts"))).toBe("/review/log");
     expect(movedTo("/review/history", new URLSearchParams("view=notes"))).toBe("/review/audit");

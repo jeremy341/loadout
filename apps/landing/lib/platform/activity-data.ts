@@ -24,7 +24,7 @@ export async function listActivity(personId: string, now: Date, mode: "own" | "p
     where: { authorId: personId, createdAt: { gte: since }, author: { bannedAt: null } },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: MAX_ROWS,
-    select: { id: true, title: true, hours: true, createdAt: true, projectId: true, project: { select: { title: true, status: true } } },
+    select: { id: true, title: true, hours: true, createdAt: true, projectId: true, project: { select: { title: true, status: true, archivedAt: true, rejectedAt: true } } },
   });
   const visible = mode !== "public" ? rows : rows.filter((row) => isPublicProject(row.project));
   return {

@@ -57,6 +57,7 @@ const SCOPES: readonly (readonly [RegExp, DataScope | null])[] = [
   [/^\/community-goals(\/|$)/, { ...SAVED, text: "Community Goals are saved to the database and shown on the participant Community page." }],
   [/^\/review\/guidelines(\/|$)/, null],
   [/^\/review(\/|$)/, SHIPS],
+  [/^\/projects(\/|$)/, { ...SHIPS, text: "Staff actions and notes on a project are saved to the database. Sample ships, shown only in development, are kept in memory." }],
   [/^\/(bans|reports|violations)(\/|$)/, MODERATION],
   [/^\/(events|forms)(\/|$)/, { kind: "mixed", label: "Saved and sample", text: "Events, form settings and submission decisions are saved to the database. Sample rows, shown only in development, are kept in memory." }],
   // The real catalogue (lib/platform/shop-admin-data.ts): shown or hidden, units left and the price, each audited.

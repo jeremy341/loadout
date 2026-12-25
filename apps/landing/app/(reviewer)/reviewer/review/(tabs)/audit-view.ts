@@ -4,7 +4,7 @@
 import type { ReviewAuditRow } from "@/reviewer-dash/lib/db";
 import type { AuditHeader } from "@/reviewer-dash/lib/auditNote";
 import { parseAuditNote } from "@/reviewer-dash/lib/auditNote";
-import { slackIdFromLabel } from "@/reviewer-dash/lib/reviewStats";
+import { creditWord, slackIdFromLabel } from "@/reviewer-dash/lib/reviewStats";
 import { staffName } from "@/reviewer-dash/lib/staffName";
 import {
   parseAuditSort,
@@ -125,11 +125,6 @@ export function noteSections(auditNote: string): NoteSection[] {
     .map((key) => ({ key, label: SECTION_LABEL[key], text: sections[key] }));
 }
 
-/** Repo and demo checks are not recorded for reverts. */
-export function showsChecks(row: ReviewAuditRow): boolean {
-  return row.verdict !== "reverted";
-}
-
 export function checkStatus(opened: boolean, seconds: number): string {
   return opened ? `opened, ${formatDuration(seconds)}` : "never opened";
 }
@@ -144,9 +139,9 @@ export function unstructuredNote(row: ReviewAuditRow, sections: readonly NoteSec
 }
 
 /** The hours line of a reviewer log row. A verdict that credits nothing shows the claim only. */
-export function hoursLine(row: Pick<ReviewAuditRow, "claimed_hours" | "approved_hours">): string {
+export function hoursLine(row: Pick<ReviewAuditRow, "verdict" | "claimed_hours" | "approved_hours">): string {
   if (row.approved_hours == null) return `${formatHours(row.claimed_hours)} claimed`;
   return Number(row.approved_hours) === Number(row.claimed_hours)
-    ? `${formatHours(row.claimed_hours)} credited as logged`
+    ? `${formatHours(row.claimed_hours)} ${creditWord(row.verdict)} as logged`
     : `hours ${formatHours(row.claimed_hours)} to ${formatHours(row.approved_hours)}`;
 }

@@ -16,13 +16,14 @@ export type JournalRow = {
   status: string;
   createdAt: Date;
   updatedAt: Date;
+  editedAt: Date | null;
 };
 
 export async function listJournal(projectId: string): Promise<JournalRow[]> {
   return db().journalEntry.findMany({
     where: { projectId, author: { bannedAt: null } },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-    select: { id: true, projectId: true, authorId: true, title: true, body: true, hours: true, keptMinutes: true, status: true, createdAt: true, updatedAt: true },
+    select: { id: true, projectId: true, authorId: true, title: true, body: true, hours: true, keptMinutes: true, status: true, createdAt: true, updatedAt: true, editedAt: true },
   });
 }
 

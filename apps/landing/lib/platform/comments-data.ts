@@ -54,9 +54,9 @@ export async function addProjectComment(viewerId: string, projectId: string, raw
   if (!limiter.check(`comment:${viewerId}`).ok) return SLOW_DOWN;
   const project = await db().project.findFirst({
     where: { id: projectId },
-    select: { status: true, ownerId: true, owner: { select: { bannedAt: true } } },
+    select: { status: true, ownerId: true, archivedAt: true, rejectedAt: true, owner: { select: { bannedAt: true } } },
   });
-  if (!project || project.owner.bannedAt !== null || !isPublicProject({ status: project.status })) return NOT_FOUND;
+  if (!project || project.owner.bannedAt !== null || !isPublicProject(project)) return NOT_FOUND;
   if (await isBlockedEitherWay(viewerId, project.ownerId)) return NOT_FOUND;
   const check = checkComment(rawBody);
   if (!check.ok) return { ok: false, message: check.message };

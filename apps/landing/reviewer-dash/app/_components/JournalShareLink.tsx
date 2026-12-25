@@ -1,19 +1,20 @@
 import { headers } from "next/headers";
-import { db } from "@/lib/platform/db";
 import { sharedJournalPath } from "@/lib/platform/journal-share";
-import { shareToken } from "@/lib/platform/journal-share-data";
 import { publicOrigin } from "@/lib/platform/public-origin";
 import { createJournalShareLink, regenerateJournalShareLink, revokeJournalShareLink } from "../actions-review";
 import { ActionButton, Details } from "../_ui/ui";
 
-// The public journal link of a real ship, on its Actions tab. The page that renders this has already checked that the viewer may
-// read the ship; the actions check again. The address is on the main site, never on the review host.
-export async function JournalShareLink({ seq, isOwner }: Readonly<{ seq: number; isOwner: boolean }>) {
-  const project = await db().project.findUnique({ where: { seq }, select: { id: true } });
-  if (!project) return null;
-  const token = await shareToken(project.id);
+// The public journal link of a real ship, on its Actions tab. Only owners and final reviewers are shown it, and the page that
+// renders this has already checked that; the actions check again. The link is made at final approval; an owner can make one for an
+// approved ship that has none. The address is on the main site, never on the review host.
+export async function JournalShareLink({
+  seq,
+  projectId,
+  token,
+  isOwner,
+}: Readonly<{ seq: number; projectId: string; token: string | null; isOwner: boolean }>) {
   const host = ((await headers()).get("host") ?? "localhost").replace(/^review\./, "");
-  const url = token ? `${publicOrigin(new Request(`http://${host}`))}${sharedJournalPath(project.id, token)}` : null;
+  const url = token ? `${publicOrigin(new Request(`http://${host}`))}${sharedJournalPath(projectId, token)}` : null;
   const hidden = <input type="hidden" name="projectId" value={seq} />;
 
   return (

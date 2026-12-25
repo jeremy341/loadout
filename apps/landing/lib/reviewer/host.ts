@@ -60,7 +60,6 @@ export function publicPath(pathname: string): string {
 // A target may carry a query (a view of the page it now lives on); movedUrl adds it to the visitor's own query.
 const MOVED: Record<string, string> = {
   "/hardware": "/review?kind=hardware",
-  "/second-pass": "/review/spot-check",
   "/spot-check": "/review/spot-check",
   "/reviewed": "/review/reviewed",
   "/stats": "/review/stats",
@@ -78,6 +77,7 @@ const MOVED: Record<string, string> = {
 // Two review pages were split into tabs of their own (24 Dec 2026). Which tab an old address means depends on its `view`.
 const SPLIT: Record<string, { view: string; matching: string; otherwise: string }> = {
   "/review/second-pass": { view: "bans", matching: "/review/proposed-bans", otherwise: "/review/spot-check" },
+  "/second-pass": { view: "bans", matching: "/review/proposed-bans", otherwise: "/review/spot-check" },
   "/review/history": { view: "notes", matching: "/review/audit", otherwise: "/review/log" },
 };
 

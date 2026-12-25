@@ -219,8 +219,10 @@
     scrollbar-width: thin;
   }
 
+  /* The left column reaches 2px past the grid on each side (its focus ring needs the room), so the panel does too. */
   .rv-desk-panel {
     min-height: 0;
+    margin-block: -2px;
     overflow-y: auto;
   }
 

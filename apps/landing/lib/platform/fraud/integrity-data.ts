@@ -1,5 +1,6 @@
 // The integrity flags on real ships, for the Fraud reviews tab and the queue filter: evidence flags nobody has dismissed
 // (evidence-flags.ts) and a double-dip check whose latest run is flagged. Server only. A flag is a reason to look, never a verdict.
+import { LIVE_PROJECT } from "../project-shelf";
 import { db } from "../db";
 import { kindOfTrack } from "../review-decisions";
 import { queueAllows, type ReviewQueueScope } from "@/lib/reviewer/access";
@@ -26,6 +27,7 @@ export async function listRealIntegrityFlags(viewerId: string, queues: ReviewQue
   const all = await db().project.findMany({
     where: {
       status: { in: IN_REVIEW },
+      ...LIVE_PROJECT,
       ownerId: { not: viewerId },
       collaborators: { none: { personId: viewerId, status: { in: ["accepted", "pending"] } } },
     },

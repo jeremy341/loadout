@@ -28,8 +28,9 @@ export function JournalEntryCard({
   titleId,
   justSaved = false,
   arrivalEntryId,
+  edited = false,
   children,
-}: Readonly<{ entry: PreviewEntry; handle: string | null; titleId: string; justSaved?: boolean; arrivalEntryId?: string; children?: ReactNode }>) {
+}: Readonly<{ entry: PreviewEntry; handle: string | null; titleId: string; justSaved?: boolean; arrivalEntryId?: string; edited?: boolean; children?: ReactNode }>) {
   const when = new Date(entry.dateIso);
   return (
     <article className="pf-spp-entry" aria-labelledby={titleId}>
@@ -52,6 +53,7 @@ export function JournalEntryCard({
               {dateFormat.format(when)}
             </time>
             <span className="pf-spp-muted">{relativeTime(when)}</span>
+            {edited ? <span className="pf-spp-muted">(edited)</span> : null}
           </p>
         </header>
         {entry.empty ? <p className="pf-muted">Nothing written yet.</p> : <JournalMarkdown source={entry.body} className="pf-md pf-spp-entry-body" />}

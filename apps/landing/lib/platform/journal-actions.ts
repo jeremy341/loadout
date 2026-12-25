@@ -13,6 +13,7 @@
 // answers "not found".
 // Every write checks that the project is still open and makes its change under the project's journal lock (journal-lock.ts), so a
 // ship that submits the project at the same moment either sees this change or refuses it.
+import { NOT_ARCHIVED } from "./project-shelf";
 import { revalidatePath } from "next/cache";
 import type { FormState } from "./actions";
 import { db } from "./db";
@@ -84,7 +85,7 @@ export async function listJournalLapseEntries(projectId: string): Promise<LapseJ
   if (!project) return { ok: false, message: "That Hardware project was not found." };
   const open = journalOpen(project.status);
   const entries = await db().journalEntry.findMany({
-    where: { projectId, authorId: viewer.id, project: { ownerId: viewer.id, track: "Hardware" } },
+    where: { projectId, authorId: viewer.id, project: { ownerId: viewer.id, track: "Hardware", ...NOT_ARCHIVED } },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     select: { id: true, title: true, lapseUrl: true },
   });
@@ -118,7 +119,7 @@ export async function setJournalLapseUrl(_prev: JournalLapseFormState, formData:
   const saved = await db().$transaction(async (tx) => {
     await lockProjectJournal(tx, projectId);
     const entry = await tx.journalEntry.findFirst({
-      where: { id: entryId, projectId, authorId: viewer.id, project: { ownerId: viewer.id, track: "Hardware" } },
+      where: { id: entryId, projectId, authorId: viewer.id, project: { ownerId: viewer.id, track: "Hardware", ...NOT_ARCHIVED } },
       select: { id: true, projectId: true, project: { select: { status: true } } },
     });
     if (!entry) return { ok: false as const, state: error(ENTRY_NOT_FOUND) };
@@ -197,7 +198,7 @@ export async function addJournalEntry(_prev: JournalFormState, formData: FormDat
 
   const created = await db().$transaction(async (tx) => {
     await lockProjectJournal(tx, projectId);
-    const project = await tx.project.findFirst({ where: { id: projectId, ownerId: viewer.id }, select: { id: true, status: true, track: true } });
+    const project = await tx.project.findFirst({ where: { id: projectId, ownerId: viewer.id, ...NOT_ARCHIVED }, select: { id: true, status: true, track: true } });
     if (!project) return { ok: false as const, state: error(NOT_FOUND) };
     if (!journalOpen(project.status)) return { ok: false as const, state: error(LOCKED) };
     const entry = await tx.journalEntry.create({
@@ -248,7 +249,7 @@ export async function updateJournalEntry(_prev: JournalFormState, formData: Form
   const saved = await db().$transaction(async (tx) => {
     await lockProjectJournal(tx, projectId);
     const entry = await tx.journalEntry.findFirst({
-      where: { id: entryId, authorId: viewer.id, project: { ownerId: viewer.id } },
+      where: { id: entryId, authorId: viewer.id, project: { ownerId: viewer.id, ...NOT_ARCHIVED } },
       select: { id: true, projectId: true, hours: true, status: true, project: { select: { status: true, track: true } } },
     });
     if (!entry) return { ok: false as const, state: error(ENTRY_NOT_FOUND) };
@@ -257,7 +258,7 @@ export async function updateJournalEntry(_prev: JournalFormState, formData: Form
     if (entry.status === "approved" && entry.hours !== hours.value) return { ok: false as const, state: error("These hours are already approved, so they can\'t change.", "hours") };
     const updated = await tx.journalEntry.updateMany({
       where: { id: entry.id, authorId: viewer.id },
-      data: { title: title.value, body: body.value, hours: hours.value, lapseUrl: entry.project.track === "Hardware" ? lapse.value : null },
+      data: { title: title.value, body: body.value, hours: hours.value, lapseUrl: entry.project.track === "Hardware" ? lapse.value : null, editedAt: new Date() },
     });
     if (updated.count === 0) return { ok: false as const, state: error(ENTRY_NOT_FOUND) };
     await attachPhotos(tx, entry.projectId, entry.id, photos.value);
@@ -287,7 +288,7 @@ export async function deleteJournalEntry(_prev: FormState, formData: FormData): 
   const removed = await db().$transaction(async (tx) => {
     await lockProjectJournal(tx, projectId);
     const entry = await tx.journalEntry.findFirst({
-      where: { id: entryId, authorId: viewer.id, project: { ownerId: viewer.id } },
+      where: { id: entryId, authorId: viewer.id, project: { ownerId: viewer.id, ...NOT_ARCHIVED } },
       select: { id: true, projectId: true, status: true, project: { select: { status: true } } },
     });
     if (!entry) return { ok: false as const, state: error(ENTRY_NOT_FOUND) };

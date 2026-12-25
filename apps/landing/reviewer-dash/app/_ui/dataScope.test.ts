@@ -9,7 +9,7 @@ describe("dataScopeFor", () => {
   });
 
   test("ship pages are mixed: reviews saved, sample ships in memory", () => {
-    for (const path of ["/review", "/review/2041", "/review/stats", "/review/spot-check"]) {
+    for (const path of ["/review", "/review/2041", "/review/stats", "/review/spot-check", "/projects", "/projects/2041"]) {
       expect(dataScopeFor(path)?.kind).toBe("mixed");
     }
   });
@@ -51,7 +51,7 @@ describe("dataScopeFor", () => {
   test("an unknown page defaults to the sample warning, a trailing slash is ignored, and the staff shop is saved", () => {
     expect(dataScopeFor("/shop/")?.kind).toBe("saved");
     expect(dataScopeFor("/shop-detail")?.kind).toBe("saved");
-    expect(dataScopeFor("/projects")?.text).toContain("memory");
+    expect(dataScopeFor("/no-such-page")?.text).toContain("memory");
     expect(dataScopeFor("/operations/")?.kind).toBe("saved");
   });
 });

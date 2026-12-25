@@ -87,7 +87,7 @@ describe("what a reviewer decided on each entry", () => {
   test("a real entry carries its decision to the desk", () => {
     const row = journalRow(
       { seq: 100001, status: "in-review" },
-      { id: "e", seq: 3, title: "t", body: "b", hours: 1, minutes: 60, status: "logged", reviewAction: "reject", keptMinutes: 0, reviewReason: "No commits.", authorId: "cmnotaseededaccount", createdAt: new Date(), lapseUrl: null, lapseVerified: null },
+      { id: "e", seq: 3, title: "t", body: "b", hours: 1, minutes: 60, status: "logged", reviewAction: "reject", keptMinutes: 0, reviewReason: "No commits.", authorId: "cmnotaseededaccount", createdAt: new Date(), editedAt: null, lapseUrl: null, lapseVerified: null },
     );
     expect(row.review_action).toBe("reject");
     expect(row.approved_hours).toBe(0);

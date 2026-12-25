@@ -8,6 +8,7 @@
 //   saveFunding({ personId, projectId, amount, payoutOre }) -> FundingSaveResult
 //       server only: writes one PENDING "funding_deduction" ledger entry for the project. Pending Ore is not spendable, and the review
 //       approval of the ship is what confirms it. One saved request per project; the ledger is append-only.
+import { NOT_ARCHIVED } from "./project-shelf";
 import type { Prisma } from "../generated/prisma/client";
 import { recordAudit } from "./audit";
 import { db } from "./db";
@@ -70,7 +71,7 @@ export async function saveFunding(input: { personId: string; projectId: string; 
     const person = await tx.person.findUnique({ where: { id: input.personId }, select: { bannedAt: true } });
     if (!person || person.bannedAt) return { ok: false, code: "person_unavailable", message: "This account cannot ask for funding right now." };
 
-    const project = await tx.project.findFirst({ where: { id: input.projectId, ownerId: input.personId }, select: { id: true, title: true } });
+    const project = await tx.project.findFirst({ where: { id: input.projectId, ownerId: input.personId, ...NOT_ARCHIVED }, select: { id: true, title: true } });
     if (!project) return { ok: false, code: "not_found", message: "That project is not yours." };
 
     const saved = await tx.ledgerEntry.count({ where: { personId: input.personId, projectId: project.id, kind: "funding_deduction" } });

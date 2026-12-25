@@ -37,7 +37,7 @@ export function ReviewPipelineSteps({
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
       <Step label="Submitted" state={shippedAt ? "done" : "upcoming"} />
       <Step label="First pass" state={firstPassThisCycle ? "done" : shippedAt ? "current" : "upcoming"} />
-      <Step label="Second pass" state={secondPass} />
+      <Step label="Spot check" state={secondPass} />
       <Step label="Approved" state={approved ? "done" : "upcoming"} />
     </div>
   );

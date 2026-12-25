@@ -18,6 +18,7 @@
 //   not polled in half an hour, so nothing queued is being sent.
 //
 // Server only (reads the database). Counts only: never an id, a handle or a message body.
+import { LIVE_PROJECT } from "../../project-shelf";
 import type { JobSummary } from "../registry";
 import { channelPostKind } from "../../bot/channel-posts";
 import { enqueueChannelPost } from "../../bot/outbox-data";
@@ -79,19 +80,19 @@ export function firstPassOverdue(
 export async function runQueueHealth(now: Date, env: Env = process.env): Promise<JobSummary> {
   const stuckBefore = new Date(now.getTime() - OUTBOX_STUCK_MS);
   const [firstPass, inReview, secondPass, banProposals, outboxFailed, outboxStuck, queueRows, oldest] = await Promise.all([
-    db().project.count({ where: { status: "submitted" } }),
-    db().project.count({ where: { status: "in-review" } }),
-    db().project.count({ where: { status: "second-pass" } }),
-    db().project.count({ where: { status: "second-pass", proposedBanBy: { not: null } } }),
+    db().project.count({ where: { status: "submitted", ...LIVE_PROJECT } }),
+    db().project.count({ where: { status: "in-review", ...LIVE_PROJECT } }),
+    db().project.count({ where: { status: "second-pass", ...LIVE_PROJECT } }),
+    db().project.count({ where: { status: "second-pass", proposedBanBy: { not: null }, ...LIVE_PROJECT } }),
     db().botOutbox.count({ where: { status: "failed" } }),
     db().botOutbox.count({ where: { status: "pending", nextAttemptAt: { lt: stuckBefore } } }),
     // The whole first-pass queue without holds, so the overdue count can be decided by the same pure rule everywhere.
     db().project.findMany({
-      where: { status: { in: [...FIRST_PASS] }, heldAt: null },
+      where: { status: { in: [...FIRST_PASS] }, heldAt: null, ...LIVE_PROJECT },
       select: { submittedAt: true, reshippedAt: true, assignedTo: true },
     }),
     db().project.findFirst({
-      where: { status: { in: [...FIRST_PASS] }, heldAt: null, submittedAt: { not: null } },
+      where: { status: { in: [...FIRST_PASS] }, heldAt: null, submittedAt: { not: null }, ...LIVE_PROJECT },
       orderBy: { submittedAt: "asc" },
       select: { submittedAt: true },
     }),

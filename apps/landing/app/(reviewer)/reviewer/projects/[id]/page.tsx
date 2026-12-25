@@ -31,6 +31,7 @@ import { renderMarkdown } from "@/reviewer-dash/lib/markdown";
 import { isAllowedImageSrc, isSafeUrl } from "@/reviewer-dash/lib/safeUrl";
 import { slackHandle } from "@/reviewer-dash/lib/slack";
 import { staffName } from "@/reviewer-dash/lib/staffName";
+import { creditWord, showsChecks } from "@/reviewer-dash/lib/reviewStats";
 import {
   ActionButton,
   Badge,
@@ -95,6 +96,48 @@ function AuditNoteText({ text }: { text: string }) {
           <div key={i}>{line || " "}</div>
         ),
       )}
+    </div>
+  );
+}
+
+// One staff action on a real ship: what it does, a reason and the button.
+function ReasonAction({
+  projectId,
+  action,
+  fields = {},
+  title,
+  note,
+  label,
+  pending,
+  confirm,
+  danger = false,
+}: {
+  projectId: number;
+  action: (formData: FormData) => Promise<void>;
+  fields?: Record<string, string>;
+  title: string;
+  note: string;
+  label: string;
+  pending: string;
+  confirm: string;
+  danger?: boolean;
+}) {
+  return (
+    <div className={DIVIDER}>
+      <h3 className="hc-heading text-sm">{title}</h3>
+      <p className="hc-caption mb-2 mt-1 text-xs">{note}</p>
+      <form action={action} className="flex flex-col gap-2">
+        <input type="hidden" name="projectId" value={projectId} />
+        {Object.entries(fields).map(([name, value]) => (
+          <input key={name} type="hidden" name={name} value={value} />
+        ))}
+        <Input aria-label={`Reason: ${title}`} name="reason" required placeholder="Reason (at least a short sentence)" />
+        <div>
+          <ActionButton variant={danger ? "danger" : "outline"} size="sm" pendingLabel={pending} confirm={confirm}>
+            {label}
+          </ActionButton>
+        </div>
+      </form>
     </div>
   );
 }
@@ -184,15 +227,15 @@ export default async function ProjectPage({
   // Banning, archiving, rejecting and sending back are admin actions;
   // reviewers only grade. Owner-only.
   const canModerate = can(access, "owner");
-  // Send back, archive, reject, ban and lift only change sample rows: nothing behind them exists for a real ship, so they are not
-  // offered there. Correcting approved hours is real (lib/platform/review-actions.ts).
+  // On a real ship archive, reject, restore, send back, lifting a ban and correcting hours are real (lib/platform). Banning is the
+  // Ban verdict in a second pass, so the ban form below is for sample ships.
   const isReal = isRealId(project.id);
   // The Flagship mark is a grading call, not moderation, so any reviewer can do it, same as the initial verdict.
   // On a real ship the mark is only set on one that was submitted and isn't banned, and never on the viewer's own (desk-extras.ts).
   const canPeak = can(access, "reviewer") && (!isReal || (!ownProject && !project.banned_at && project.status !== "draft"));
-  const canReReview = canModerate && !isReal && (project.status === "approved" || project.status === "needs_changes");
+  const canReReview = canModerate && (project.status === "approved" || project.status === "needs_changes") && !(isReal && (project.archived_at || project.rejected_at || ownProject));
   // Changing approved hours moves Ore and can cancel a builder's orders, so owners only (see deflateProjectHours in actions-people.ts).
-  const canDeflate = access.isOwner && project.status === "approved" && !project.banned_at && !project.rejected_at && !(isReal && ownProject);
+  const canDeflate = access.isOwner && project.status === "approved" && !project.banned_at && !project.rejected_at && !(isReal && (ownProject || project.archived_at));
   const ownerName = (handle: string | null) =>
     project.users
       ? // Legal name for owners/final reviewers only.
@@ -462,13 +505,13 @@ export default async function ProjectPage({
                             <Muted className="text-xs">
                               {a.claimed_hours}h claimed
                               {a.approved_hours != null && a.approved_hours !== a.claimed_hours
-                                ? `, ${a.approved_hours}h credited`
+                                ? `, ${a.approved_hours}h ${creditWord(a.verdict)}`
                                 : a.approved_hours != null
-                                  ? ", credited in full"
+                                  ? `, ${creditWord(a.verdict)} in full`
                                   : ""}
                             </Muted>
                           )}
-                          {a.total_seconds != null && a.total_seconds > 0 && (
+                          {showsChecks(a) && a.total_seconds != null && a.total_seconds > 0 && (
                             <Muted className="text-xs">
                               {Math.floor(a.total_seconds / 60)}m {a.total_seconds % 60}s on the review
                             </Muted>
@@ -539,9 +582,11 @@ export default async function ProjectPage({
             <Card>
               <CardHeader title="Staff actions" icon="admin-badge" />
               <p className="hc-caption mb-3 text-sm">
-                {isReal
-                  ? "Archive, reject and send back are not built for real ships yet. To take an approved ship back to draft, use Unship to draft in its review view. A ship is banned with the Ban verdict in its second pass, and an owner can lift that ban here."
-                  : "Everything here is reversible and kept in history. Nothing is erased."}
+                {!isReal
+                  ? "Everything here is reversible and kept in history. Nothing is erased."
+                  : ownProject
+                    ? "This is your own project or your team's, so another owner has to act on it."
+                    : "Every action here needs a reason and is kept in history. A ship is banned with the Ban verdict in its spot check, and unshipped from its review view."}
               </p>
               {isReal && project.banned_at && !ownProject && (
                 <form action={unbanProject} className="flex flex-col gap-2">
@@ -554,6 +599,58 @@ export default async function ProjectPage({
                     </ActionButton>
                   </div>
                 </form>
+              )}
+              {isReal && !ownProject && (
+                <>
+                  {canReReview && (
+                    <ReasonAction
+                      projectId={project.id}
+                      action={reReviewProject}
+                      title="Send back to review"
+                      note="Voids the verdict, takes back the Ore it earned from everyone credited and puts the ship first in the review queue. They are told why."
+                      label="Send back to review"
+                      pending="Sending..."
+                      confirm="Send this project back to review? The Ore it earned is taken back."
+                    />
+                  )}
+                  <ReasonAction
+                    projectId={project.id}
+                    action={archiveProject}
+                    fields={project.archived_at ? { unarchive: "1" } : {}}
+                    title={project.archived_at ? "Unarchive project" : "Archive project"}
+                    note={
+                      project.archived_at
+                        ? "Puts it back where it was. No message is sent."
+                        : "Hides it from every queue, count and public page, and from the builder's own list. No Ore moves and no message is sent."
+                    }
+                    label={project.archived_at ? "Unarchive" : "Archive"}
+                    pending={project.archived_at ? "Unarchiving..." : "Archiving..."}
+                    confirm={project.archived_at ? "Unarchive this project?" : "Archive this project?"}
+                  />
+                  {!project.archived_at && project.rejected_at && (
+                    <ReasonAction
+                      projectId={project.id}
+                      action={unrejectProject}
+                      title="Restore project"
+                      note="Undoes the rejection and tells the builder."
+                      label="Restore (un-reject)"
+                      pending="Restoring..."
+                      confirm="Restore this project?"
+                    />
+                  )}
+                  {!project.archived_at && !project.rejected_at && !project.banned_at && (
+                    <ReasonAction
+                      projectId={project.id}
+                      action={rejectProject}
+                      title="Reject project"
+                      note="Hides it from public pages and queues. The builder is told your reason and can ship it again. No Ore moves."
+                      label="Reject project"
+                      pending="Rejecting..."
+                      confirm="Reject this project? The builder is told your reason."
+                      danger
+                    />
+                  )}
+                </>
               )}
               {!isReal && <div className="flex flex-wrap items-center gap-2">
                 {canReReview && (
@@ -647,7 +744,7 @@ export default async function ProjectPage({
                 <div className={DIVIDER}>
                   <h3 className="hc-heading text-sm">Correct approved hours</h3>
                   <p className="hc-caption mb-2 mt-1 text-xs">
-                    Changes credited hours after approval, up or down, e.g. when a second pass found an over-claim
+                    Changes credited hours after approval, up or down, e.g. when a spot check found an over-claim
                     or more work.{" "}
                     {isReal ? (
                       <>

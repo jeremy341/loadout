@@ -1,4 +1,5 @@
 // The sidebar core box's two reads, both scoped to one builder's own projects. Pass the signed-in person only.
+import { LIVE_PROJECT } from "./project-shelf";
 import { ownTrackProjects } from "./api-v1/queries-data";
 import { coreModel, WAITING_STATUSES, type Core } from "./core-box";
 import { db } from "./db";
@@ -9,7 +10,7 @@ export async function coreForPerson(personId: string): Promise<Core> {
   const [projects, waiting] = await Promise.all([
     ownTrackProjects(personId),
     db().journalEntry.aggregate({
-      where: { status: { not: "approved" }, project: { ownerId: personId, status: { in: [...WAITING_STATUSES] } } },
+      where: { status: { not: "approved" }, project: { ownerId: personId, ...LIVE_PROJECT, status: { in: [...WAITING_STATUSES] } } },
       _sum: { hours: true },
     }),
   ]);

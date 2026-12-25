@@ -12,6 +12,7 @@ import {
   verdictBadge,
   type AuditSelection,
 } from "../audit-view";
+import { showsChecks } from "@/reviewer-dash/lib/reviewStats";
 
 export function ReviewerSummaryCard({ selected }: { selected: NonNullable<AuditSelection["selected"]> }) {
   const { label, summary } = selected;
@@ -44,7 +45,7 @@ export function ReviewerTable({ rows }: { rows: ReviewAuditRow[] }) {
                 <td data-label="Verdict"><Badge tone={badge.tone}>{badge.label}</Badge></td>
                 <td data-label="Claimed">{formatHours(row.claimed_hours)}</td>
                 <td data-label="Approved">{formatHours(row.approved_hours)}</td>
-                <td data-label="Review time">{formatDuration(row.total_seconds)}</td>
+                <td data-label="Review time">{showsChecks(row) ? formatDuration(row.total_seconds) : "—"}</td>
                 <td data-label="Note">{hasText(row.audit_note) ? "Yes" : "No"}</td>
               </tr>
             );

@@ -300,7 +300,7 @@ describe("LOADOUT Fit Gate refusals", () => {
     });
     expect((await A.recordFitGateOutcome(IDLE, form({ outcome: "fits-loadout" }))).status).toBe("saved");
     const update = call("project.updateMany")?.args[0] as { where: Record<string, unknown> };
-    expect(update.where).toEqual({ id: "p1", status: "in-review", claimedBy: "rev", assignedTo: "rev", reshippedAt, fitGateOutcome: null, fitGateAt: null });
+    expect(update.where).toEqual({ id: "p1", status: "in-review", claimedBy: "rev", assignedTo: "rev", reshippedAt, fitGateOutcome: null, fitGateAt: null, archivedAt: null, rejectedAt: null });
   });
 
   it("refuses a ship reserved for the reviewer who asked for changes", async () => {

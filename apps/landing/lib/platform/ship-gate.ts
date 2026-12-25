@@ -33,6 +33,9 @@ export type ShipProject = {
   // True while an approved project is open for an update ship.
   isUpdate?: boolean;
   resubmitCount?: number;
+  // Set while a rejection stands. The builder may ship it again whatever its status (never when banned), and that ship is not an
+  // update, as in Pixl.
+  rejectedAt?: Date | null;
 };
 // photos: how many live photos the entry holds. photoRule: true when the photo rule covers this entry (it was created after uploads
 // shipped, see photoRuleApplies in journal-writer.ts). Both are only read when the context says uploads are on.
@@ -110,17 +113,22 @@ export type ShipCheck = { ok: boolean; blockers: ShipBlocker[]; items: ShipItem[
 export { journalTextLength, journalTextNeeded };
 
 // A note is needed when the ship follows a "needs changes", is an update of an approved project, or repeats an earlier resubmit.
-export function needsChangeNote(project: Pick<ShipProject, "status" | "isUpdate" | "resubmitCount">): boolean {
-  return canonicalStatus(project.status) === "needs-changes" || project.isUpdate === true || (project.resubmitCount ?? 0) > 0;
+export function needsChangeNote(project: Pick<ShipProject, "status" | "isUpdate" | "resubmitCount" | "rejectedAt">): boolean {
+  return canonicalStatus(project.status) === "needs-changes" || (project.isUpdate && !project.rejectedAt) === true || (project.resubmitCount ?? 0) > 0;
 }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+// A rejected project can be shipped again from any status but banned (Pixl's ship route).
+export function shipsAgain(project: Pick<ShipProject, "status" | "rejectedAt">): boolean {
+  return Boolean(project.rejectedAt) && canonicalStatus(project.status) !== "banned";
+}
 
 export function checkShip(project: ShipProject, journals: readonly ShipJournal[], _now: Date, context: ShipContext = {}): ShipCheck {
   const items: ShipItem[] = [];
   const add = (code: ShipCode, label: string, state: ShipItemState, message: string) => items.push({ code, label, state, message });
 
-  if (isLocked(project.status)) {
+  if (isLocked(project.status) && !shipsAgain(project)) {
     add("status_locked", "Project can be submitted", "fail", "This project can't be submitted right now. It is already with a reviewer, approved or banned.");
   }
 
@@ -165,7 +173,7 @@ export function checkShip(project: ShipProject, journals: readonly ShipJournal[]
     );
   }
 
-  if (project.isUpdate === true) {
+  if ((project.isUpdate && !project.rejectedAt) === true) {
     // New work is what the entries written since the last approval log. Entries approved before are already in the approved total,
     // whatever the reviewer credited for them (the ship total can be lower than the entries, as in Pixl), so they never count again.
     // An older caller that does not say which entries were approved falls back to comparing kept minutes with the prior total.

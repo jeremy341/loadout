@@ -7,6 +7,7 @@
 // Only the project's owner can use them. The rules are canEquipExpedition in lib/platform/expeditions.ts; the checks and the
 // write share one transaction that first locks the owner's Person row, so two quick presses cannot put two expeditions on one
 // project or one expedition on two projects.
+import { NOT_ARCHIVED } from "./project-shelf";
 import { revalidatePath } from "next/cache";
 import type { FormState } from "./actions";
 import { db } from "./db";
@@ -35,7 +36,7 @@ export async function equipExpedition(_prev: FormState, formData: FormData): Pro
   const result = await db().$transaction(async (tx): Promise<FormState> => {
     // Equips by the same builder wait here, so each reads what the one before it wrote.
     await tx.$queryRaw`SELECT "id" FROM "Person" WHERE "id" = ${viewer.id} FOR UPDATE`;
-    const project = await tx.project.findFirst({ where: { id: projectId, ownerId: viewer.id }, select: { id: true, ownerId: true, track: true } });
+    const project = await tx.project.findFirst({ where: { id: projectId, ownerId: viewer.id, ...NOT_ARCHIVED }, select: { id: true, ownerId: true, track: true } });
     if (!project) return { status: "error", message: NOT_FOUND, field: "projectId" };
     const rows = await listEquipped(viewer.id, tx);
     const verdict = canEquipExpedition({
@@ -79,7 +80,7 @@ export type ExpeditionPanel = { availability: "preview"; track: string | null; c
 export async function loadExpeditionPanel(projectId: string): Promise<ExpeditionPanel> {
   const viewer = await requireWritableViewer();
   if (!expeditionsSamplePreviewOn()) return { availability: "closed" };
-  const project = await db().project.findFirst({ where: { id: projectId, ownerId: viewer.id }, select: { id: true, ownerId: true, track: true, approvedMinutes: true } });
+  const project = await db().project.findFirst({ where: { id: projectId, ownerId: viewer.id, ...NOT_ARCHIVED }, select: { id: true, ownerId: true, track: true, approvedMinutes: true } });
   if (!project) return null;
   const rows = await listEquipped(viewer.id);
   const progress = progressFor(rows);

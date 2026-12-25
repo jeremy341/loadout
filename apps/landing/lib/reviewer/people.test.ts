@@ -325,8 +325,8 @@ describe("team and roles", () => {
   });
 
   test("markers read as words, and a reviewer without a queue marker takes both queues", () => {
-    expect(markerWords(memberFor("bellwether")!)).toBe("Second pass, Both queues");
-    expect(markerWords(memberFor("orrery")!)).toBe("Second pass, Hardware only");
+    expect(markerWords(memberFor("bellwether")!)).toBe("Spot check, Both queues");
+    expect(markerWords(memberFor("orrery")!)).toBe("Spot check, Hardware only");
     expect(markerWords(memberFor("tamsin")!)).toBe("Software only");
     expect(markerWords(memberFor("tolliver")!)).toBe("Not reviewing");
     expect(markerWords(memberFor("wick")!)).toBe("None");

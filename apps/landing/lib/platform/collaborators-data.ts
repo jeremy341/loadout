@@ -9,6 +9,7 @@
 //   listCollaborators(projectId, viewerId)            -> { handle, status }[]   accepted only, plus pending invites for the owner
 //   listInvitesFor(personId)                          -> InviteRow[]   pending invites for this builder, hiding banned owners and blocks
 //   WriteResult = { ok: true } | { ok: false, message }
+import { LIVE_PROJECT, NOT_ARCHIVED } from "./project-shelf";
 import { cleanHandle } from "./clean-handle";
 import { recordAudit } from "./audit";
 import { lockPairAndCheckBlock, notBlockedWith } from "./blocks-data";
@@ -56,7 +57,7 @@ export async function inviteCollaborator(ownerId: string, projectId: unknown, ra
       SELECT p."ownerId", p."status", p."title", owner."handle" AS "ownerHandle"
       FROM "Project" p
       JOIN "Person" owner ON owner."id" = p."ownerId"
-      WHERE p."id" = ${projectId}
+      WHERE p."id" = ${projectId} AND p."archivedAt" IS NULL
       FOR UPDATE OF p`;
     const project = projects[0];
     if (!project) return { ok: false as const, message: NOT_FOUND_MESSAGE };
@@ -110,7 +111,7 @@ export async function respondToInvite(personId: string, projectId: unknown, rawD
     // either committed first and is seen here, or waits for this accept. Declining stays open, so an invite can always be turned down.
     if (status === "accepted") {
       await tx.$queryRaw`SELECT "id" FROM "Project" WHERE "id" = ${projectId} FOR SHARE`;
-      const project = await tx.project.findUnique({ where: { id: projectId }, select: { status: true } });
+      const project = await tx.project.findUnique({ where: { id: projectId, ...NOT_ARCHIVED }, select: { status: true } });
       if (project?.status === "banned") return 0;
     }
     // The status guard keeps a double click from notifying the owner twice.
@@ -161,7 +162,7 @@ export async function removeCollaborator(actorId: string, projectId: unknown, ra
 }
 
 export async function listCollaborators(projectId: string, viewerId: string): Promise<{ handle: string; status: string }[]> {
-  const project = await db().project.findUnique({ where: { id: projectId }, select: { ownerId: true } });
+  const project = await db().project.findUnique({ where: { id: projectId, ...NOT_ARCHIVED }, select: { ownerId: true } });
   if (!project) return [];
   const isOwner = project.ownerId === viewerId;
   const rows = await db().projectCollaborator.findMany({
@@ -182,7 +183,7 @@ export async function listInvitesFor(personId: string): Promise<InviteRow[]> {
     where: {
       personId,
       status: "invited",
-      project: { status: { not: "banned" }, owner: { bannedAt: null, ...notBlockedWith(personId) } },
+      project: { status: { not: "banned" }, ...LIVE_PROJECT, owner: { bannedAt: null, ...notBlockedWith(personId) } },
     },
     orderBy: { createdAt: "desc" },
     take: 50,

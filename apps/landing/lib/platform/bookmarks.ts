@@ -16,7 +16,7 @@ export type BookmarkResult = { ok: true } | { ok: false; code: BookmarkCode; rea
 
 export type BookmarkInput = {
   viewer: { id: string };
-  project: { ownerId: string; status: string; ownerBanned?: boolean };
+  project: { ownerId: string; status: string; ownerBanned?: boolean; archivedAt?: Date | null; rejectedAt?: Date | null };
 };
 
 export function canBookmark({ viewer, project }: BookmarkInput): BookmarkResult {

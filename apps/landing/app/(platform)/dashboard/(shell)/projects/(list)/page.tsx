@@ -1,3 +1,4 @@
+import { NOT_ARCHIVED } from "@/lib/platform/project-shelf";
 import type { Metadata } from "next";
 import { Button } from "@/components/ui/Button";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -19,9 +20,9 @@ export default async function ProjectsPage({ searchParams }: Readonly<{ searchPa
   const viewer = await requireViewer();
   const { page } = parseProjectsQuery(await searchParams);
   const all = await db().project.findMany({
-    where: { ownerId: viewer.id },
+    where: { ownerId: viewer.id, ...NOT_ARCHIVED },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-    select: { id: true, title: true, description: true, track: true, status: true, repoUrl: true, submittedAt: true, statusChangedAt: true, approvedMinutes: true },
+    select: { id: true, title: true, description: true, track: true, status: true, repoUrl: true, submittedAt: true, statusChangedAt: true, approvedMinutes: true, rejectedAt: true },
   });
   const { items, paging } = gridItems(all, page);
   // The uploaded covers of the projects on this page, newest first: the first one found for a project is the one it shows.

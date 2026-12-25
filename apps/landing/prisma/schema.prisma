@@ -201,6 +201,13 @@ model Project {
   // The secret in the public journal link (lib/platform/journal-share.ts). Null when no link exists. Left out of every query
   // that does not ask for it by name (lib/platform/db.ts).
   journalShareToken     String?
+  // Flags beside status (lib/platform/project-shelf.ts). rejectReason is shown to the builder; rejectBy is the owner's person id.
+  archivedAt            DateTime?
+  rejectedAt            DateTime?
+  rejectReason          String?
+  rejectBy              String?
+  // Set by "send back to review": the ship is first in the first-pass queue until it gets a verdict.
+  revertedAt            DateTime?
   createdAt            DateTime              @default(now())
   // Public source and demo addresses (https only, checked in lib/platform/profile.ts).
   repoUrl              String?
@@ -366,6 +373,8 @@ model JournalEntry {
   lapseUrl     String?
   createdAt    DateTime       @default(now())
   updatedAt    DateTime       @updatedAt
+  // Set on every builder edit of the entry (lib/platform/journal-actions.ts), never by a review decision. Shown as "edited".
+  editedAt     DateTime?
   media        JournalMedia[]
 
   @@index([projectId])

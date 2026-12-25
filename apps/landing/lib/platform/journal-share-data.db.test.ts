@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { db } from "./db";
 import { newShareToken } from "./journal-share";
-import { changeShareLink, readSharedJournal, shareReadAllowed, shareToken, sharedPhotoFile } from "./journal-share-data";
+import { changeShareLink, ensureShareLink, readSharedJournal, shareReadAllowed, shareState, shareToken, sharedPhotoFile } from "./journal-share-data";
 
 const RUN = `share-${Date.now().toString(36)}`;
 const made = { people: [] as string[], project: "", other: "", photo: "", cover: "", staged: "", token: "" };
@@ -16,8 +16,8 @@ describe.skipIf(!process.env.DATABASE_URL)("public journal link", () => {
   beforeAll(async () => {
     const owner = await person("owner", `${RUN}-owner`);
     const mate = await person("mate", `${RUN}-mate`);
-    const project = await db().project.create({ data: { ownerId: owner, title: "Shared build" }, select: { id: true } });
-    const other = await db().project.create({ data: { ownerId: owner, title: "Other build" }, select: { id: true } });
+    const project = await db().project.create({ data: { ownerId: owner, title: "Shared build", status: "approved" }, select: { id: true } });
+    const other = await db().project.create({ data: { ownerId: owner, title: "Other build", status: "approved" }, select: { id: true } });
     made.project = project.id;
     made.other = other.id;
     const entry = await db().journalEntry.create({ data: { projectId: project.id, authorId: owner, title: "One", body: "Soldered.", hours: 2, keptMinutes: 60 }, select: { id: true } });
@@ -82,6 +82,27 @@ describe.skipIf(!process.env.DATABASE_URL)("public journal link", () => {
     expect(await changeShareLink(made.project, "revoke", "staff")).toBe(true);
     expect(await readSharedJournal(made.project, next)).toBeNull();
     expect(await changeShareLink(made.project, "revoke", "staff")).toBe(false);
+  });
+
+  test("a link is only made for an approved project with entries, and making one never throws", async () => {
+    const owner = made.people[0];
+    const project = await db().project.create({ data: { ownerId: owner, title: "Fresh build", status: "second-pass" }, select: { id: true, seq: true } });
+    await ensureShareLink(project.id, "staff");
+    expect(await changeShareLink(project.id, "create", "staff")).toBe(false);
+    await db().project.update({ where: { id: project.id }, data: { status: "approved" } });
+    // Approved, but there is nothing to show yet.
+    expect((await shareState(project.seq))?.canCreate).toBe(false);
+    expect(await changeShareLink(project.id, "create", "staff")).toBe(false);
+    await db().journalEntry.create({ data: { projectId: project.id, authorId: owner, title: "One", body: "Soldered.", hours: 1, editedAt: new Date() } });
+    expect((await shareState(project.seq))?.canCreate).toBe(true);
+    await ensureShareLink(project.id, "staff");
+    const token = await shareToken(project.id);
+    expect(token).not.toBeNull();
+    await ensureShareLink(project.id, "staff");
+    expect(await shareToken(project.id)).toBe(token);
+    expect((await readSharedJournal(project.id, token!))?.entries[0].editedAt).toBeInstanceOf(Date);
+    expect(await db().auditEvent.count({ where: { targetId: project.id, action: "journal-share.create" } })).toBe(1);
+    await db().auditEvent.deleteMany({ where: { targetId: project.id } });
   });
 
   test("one address may read the page 30 times a minute", async () => {

@@ -1,5 +1,6 @@
 "use server";
 
+import { NOT_ARCHIVED } from "./project-shelf";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { checkReason, recordAudit } from "./audit";
@@ -108,7 +109,7 @@ export async function updateProject(_prev: FormState, formData: FormData): Promi
   const record = checkProjectRecordInput(recordInput);
   if (!record.ok) return { status: "error", field: record.field, message: record.message };
 
-  const current = await db().project.findFirst({ where: { id, ownerId: viewer.id }, select: { status: true, track: true, approvedMinutes: true } });
+  const current = await db().project.findFirst({ where: { id, ownerId: viewer.id, ...NOT_ARCHIVED }, select: { status: true, track: true, approvedMinutes: true } });
   if (!current) return { status: "error", message: "That project was not found." };
   if (isLocked(current.status)) return { status: "error", message: lockedReason(current.status) ?? "This project can't change right now." };
   const savedTrack = trackForEdit({ currentTrack: current.track, approvedMinutes: current.approvedMinutes, requestedTrack: checked.input.track });
@@ -134,7 +135,7 @@ export async function deleteProject(_prev: FormState, formData: FormData): Promi
   const notAdmitted = await admissionRefusal(viewer);
   if (notAdmitted) return { status: "error", message: notAdmitted };
   const id = String(formData.get("id") ?? "");
-  const project = await db().project.findFirst({ where: { id, ownerId: viewer.id }, select: { id: true, title: true, status: true, approvedMinutes: true } });
+  const project = await db().project.findFirst({ where: { id, ownerId: viewer.id, ...NOT_ARCHIVED }, select: { id: true, title: true, status: true, approvedMinutes: true } });
   if (!project) return { status: "error", message: "That project was not found." };
   // An approved, paid project reopened for an update is a draft again, so the status lock alone would let it go.
   const approved = deleteRefusal(project);

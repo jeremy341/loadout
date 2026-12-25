@@ -134,11 +134,14 @@ export { normalizeStatus };
 
 // What a visitor may see: every project, whatever its stage. Drafts, logging, submitted, in review, needs changes and approved
 // projects are all public (owner decision, 16 Nov 2026). Only a banned project is withheld.
-export function isPublicProject(project: Pick<ProfileProject, "status">): boolean {
-  return normalizeStatus(project.status) !== "banned";
+// The two shelf flags (project-shelf.ts). A caller that reads projects from the database selects them.
+export type Visibility = { status: string; archivedAt?: Date | null; rejectedAt?: Date | null };
+
+export function isPublicProject(project: Visibility): boolean {
+  return normalizeStatus(project.status) !== "banned" && !project.archivedAt && !project.rejectedAt;
 }
 
-export function publicProjects<T extends Pick<ProfileProject, "status">>(projects: readonly T[]): T[] {
+export function publicProjects<T extends Visibility>(projects: readonly T[]): T[] {
   return projects.filter(isPublicProject);
 }
 

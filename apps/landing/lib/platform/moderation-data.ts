@@ -11,6 +11,7 @@
 // Detail text on ModAction is JSON ({text, days, proposal, ban}); older plain text reads as the text itself.
 //
 // No Next imports: the server actions own revalidation, redirects and the signed-in person (readViewer).
+import { LIVE_PROJECT, shelvedOf } from "./project-shelf";
 import type { Prisma } from "../generated/prisma/client";
 import type { BanLogRow, BanProposalRow, ReportRow, SampleBan, SampleViolation } from "@/reviewer-dash/lib/sample/moderation-data";
 import type { ReviewerAccess } from "../reviewer/access";
@@ -328,7 +329,7 @@ export function recordsCurrentFlag(row: { createdAt: Date }, project: { statusCh
 // twice). A row left from an earlier proposal on the same project does not hide a new one.
 async function unrecordedFlaggedProjects(take: number) {
   const projects = await db().project.findMany({
-    where: { proposedBanBy: { not: null }, bannedAt: null },
+    where: { proposedBanBy: { not: null }, bannedAt: null, ...LIVE_PROJECT },
     orderBy: { statusChangedAt: "desc" },
     take,
   });
@@ -763,9 +764,9 @@ export async function decideBanProposal(input: {
         // The desk may have decided the flag (or another reviewer's proposal replaced it) since it was read: only that proposal is decided.
         const flagged = await tx.project.findUnique({
           where: { id: target.projectId ?? "" },
-          select: { proposedBanBy: true, bannedAt: true, status: true, statusChangedAt: true, createdAt: true },
+          select: { proposedBanBy: true, bannedAt: true, status: true, statusChangedAt: true, createdAt: true, archivedAt: true, rejectedAt: true },
         });
-        if (!flagged || flagged.proposedBanBy !== target.proposedById || flagged.bannedAt !== null || flagged.status !== "second-pass") {
+        if (!flagged || flagged.proposedBanBy !== target.proposedById || flagged.bannedAt !== null || flagged.status !== "second-pass" || shelvedOf(flagged)) {
           throw new Race(RACE_MESSAGE);
         }
         const recorded = await tx.banProposal.findMany({ where: { projectId: target.projectId ?? undefined }, select: { createdAt: true } });

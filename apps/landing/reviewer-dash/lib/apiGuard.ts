@@ -32,8 +32,9 @@ export function reviewApi<C = unknown>(
   name: string,
   req: Requirement,
   fn: (access: AdminAccess, request: Request, ctx: C) => Promise<Response>,
+  options?: { auditAllowed?: boolean },
 ): (request: Request, ctx: C) => Promise<Response> {
-  const guarded = guardedRoute<C>(name, req, fn);
+  const guarded = guardedRoute<C>(name, req, fn, options);
   return async (request: Request, ctx: C) => {
     if (!isReviewHost((await headers()).get("host"))) return notFoundJson();
     return noStore(await guarded(request, ctx));

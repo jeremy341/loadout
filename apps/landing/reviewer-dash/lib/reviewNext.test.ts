@@ -22,6 +22,12 @@ describe("pickNextShip", () => {
 });
 
 describe("nextReviewHref", () => {
+  test("after the last ban proposal the reviewer goes back to the proposed bans", () => {
+    expect(nextReviewHref(null, "second_review", true)).toBe("/review/proposed-bans");
+    expect(nextReviewHref(2043, "second_review", true)).toBe("/review/2043");
+    expect(nextReviewHref(null, "second_review")).toBe("/review/spot-check");
+  });
+
   test("the next ship's page, or the queue when there is none", () => {
     expect(nextReviewHref(2043)).toBe("/review/2043");
     expect(nextReviewHref(null)).toBe("/review");

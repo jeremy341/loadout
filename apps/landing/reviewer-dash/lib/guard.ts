@@ -126,6 +126,9 @@ export function guardedRoute<C = unknown>(
   name: string,
   req: Requirement,
   fn: (access: AdminAccess, request: Request, ctx: C) => Promise<Response>,
+  // auditAllowed false is for a read-only route the page polls on a timer, where a row per call would only bury the log.
+  // A refused call is always audited.
+  { auditAllowed = true }: { auditAllowed?: boolean } = {},
 ): (request: Request, ctx: C) => Promise<Response> {
   return async (request: Request, ctx: C): Promise<Response> => {
     const access = await getAccess();
@@ -137,7 +140,7 @@ export function guardedRoute<C = unknown>(
       await writeAudit(name, access, "denied", request);
       return Response.json({ error: "forbidden" }, { status: 403 });
     }
-    await writeAudit(name, access, "ok", request);
+    if (auditAllowed) await writeAudit(name, access, "ok", request);
     return fn(access, request, ctx);
   };
 }

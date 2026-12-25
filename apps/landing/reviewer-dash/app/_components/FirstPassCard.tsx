@@ -43,7 +43,7 @@ export function FirstPassCard({
         <div className="mt-2">
           <Callout tone="danger" icon="important">
             First reviewer proposed {verdict === "banned" ? "a BAN" : "changes"}. Confirm it, or approve to overturn.
-            {verdict === "banned" && !isOwner && <p className="mt-1">Only an owner can confirm a ban. Approving sends it to the owner&apos;s second pass.</p>}
+            {verdict === "banned" && !isOwner && <p className="mt-1">Only an owner can confirm a ban. Approving sends it back to Spot check.</p>}
           </Callout>
         </div>
       )}
@@ -59,7 +59,7 @@ export function FirstPassCard({
         {credited !== null && (
           <>
             {" "}
-            · credited <Mono>{hoursAndMinutes(credited)}</Mono> of <Mono>{hoursAndMinutes(logged)}</Mono> logged
+            · recommended <Mono>{hoursAndMinutes(credited)}</Mono> of <Mono>{hoursAndMinutes(logged)}</Mono> logged
           </>
         )}
       </p>

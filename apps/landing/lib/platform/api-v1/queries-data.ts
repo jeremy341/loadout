@@ -20,6 +20,7 @@
 //   latestSnapshot(kind)                        -> { day, data } | null
 //   snapshotsBetween(kind, from, to)            -> { day, data }[]
 //   visibleStatsPeople(personIds)               -> Map<personId, handle>   only people who turned stats on, not banned
+import { LIVE_PROJECT, NOT_ARCHIVED } from "../project-shelf";
 import { notBlockedWith } from "../blocks-data";
 import { creditedProjects } from "../credited-progress-data";
 import { db } from "../db";
@@ -32,6 +33,7 @@ import { dayKey } from "../hackatime/rules";
 function visibleProjectWhere(viewerId: string) {
   return {
     bannedAt: null,
+    ...LIVE_PROJECT,
     status: { notIn: ["banned"] },
     owner: { bannedAt: null, handle: { not: null }, ...notBlockedWith(viewerId) },
   };
@@ -68,7 +70,7 @@ export async function ownPerson(personId: string): Promise<SelfPerson | null> {
 
 export async function ownProjects(personId: string, cursor: { at: Date; id: string } | null, limit: number): Promise<OwnProjectRow[]> {
   return db().project.findMany({
-    where: { ownerId: personId, ...newestFirstAfter(cursor?.at ?? null, cursor?.id ?? null) },
+    where: { ownerId: personId, ...NOT_ARCHIVED, ...newestFirstAfter(cursor?.at ?? null, cursor?.id ?? null) },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: limit + 1,
     select: OWN_PROJECT_SELECT,

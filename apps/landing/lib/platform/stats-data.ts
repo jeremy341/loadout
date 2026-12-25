@@ -5,6 +5,7 @@
 // API:
 //   computeSnapshots(now) -> { day, rows: { kind, data }[] }       reads only; no writes
 //   refreshStats(now?) -> { day, counts: Record<SnapshotKind, number> }   computes and upserts; counts are numbers only
+import { LIVE_PROJECT } from "./project-shelf";
 import type { Prisma } from "../generated/prisma/client";
 import { db } from "./db";
 import { TRACKS } from "./progress";
@@ -39,7 +40,7 @@ export async function computeSnapshots(now: Date): Promise<{ day: string; rows: 
     db().journalEntry.findMany({ where: { createdAt: { gte: activeFrom } }, distinct: ["authorId"], select: { authorId: true } }),
     db().hoursDay.findMany({ where: { day: { gte: activeFrom }, seconds: { gt: 0 } }, distinct: ["personId"], select: { personId: true } }),
     db().hoursDay.aggregate({ _sum: { seconds: true } }),
-    db().project.count({ where: { firstShippedAt: { not: null } } }),
+    db().project.count({ where: { firstShippedAt: { not: null }, ...LIVE_PROJECT } }),
     db().hoursDay.groupBy({ by: ["personId", "hackatimeName"], _sum: { seconds: true } }),
     db().hackatimeProject.findMany({ select: { personId: true, name: true, project: { select: { track: true } } } }),
     db().person.findMany({ where: { statsVisible: true, bannedAt: null, handle: { not: null } }, select: { id: true, handle: true } }),

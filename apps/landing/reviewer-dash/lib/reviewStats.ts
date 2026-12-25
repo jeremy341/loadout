@@ -64,6 +64,17 @@ export function isReviewVerdict(verdict: string): boolean {
   return bucketFor(verdict) !== null || verdict === "first_pass_banned";
 }
 
+// Whether an audit row records what the reviewer opened and how long they took: every review verdict, and a ban overturned at
+// the final pass. An unship, a send back, a lifted ban, an hour correction and a revert record none of it.
+export function showsChecks(row: { verdict: string }): boolean {
+  return isReviewVerdict(row.verdict) || row.verdict === "ban_overturned";
+}
+
+// A first pass only recommends hours. Nothing is credited until a final reviewer signs off.
+export function creditWord(verdict: string): "recommended" | "credited" {
+  return verdict === "first_pass_approved" ? "recommended" : "credited";
+}
+
 // Verdict counts plus how many distinct reviewers submitted them, for one time
 // window (`since` is a UTC ms timestamp, null = all time). A reviewer is keyed
 // by Slack id when the label has one (so a renamed "Name (ID)" label is still

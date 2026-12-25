@@ -12,6 +12,7 @@
 //   blockBuilder        blockedId   (the builder to block, from listUsersOfTool().userId)
 //   unblockBuilder      blockedId
 // These are not staff writes, so, like createProject, they do not write audit rows.
+import { NOT_ARCHIVED, shelvedOf } from "./project-shelf";
 import { revalidatePath } from "next/cache";
 import { Prisma } from "../generated/prisma/client";
 import type { FormState } from "./actions";
@@ -78,7 +79,7 @@ export async function pinProject(_prev: FormState, formData: FormData): Promise<
   try {
     const result = await db().$transaction(
       async (tx): Promise<FormState> => {
-        const project = await tx.project.findFirst({ where: { id, ownerId: viewer.id }, select: { status: true } });
+        const project = await tx.project.findFirst({ where: { id, ownerId: viewer.id, ...NOT_ARCHIVED }, select: { status: true } });
         if (!project) return error(NOT_FOUND);
         if (pinned) {
           const elsewhere = await tx.project.count({ where: { ownerId: viewer.id, pinned: true, id: { not: id } } });
@@ -108,7 +109,7 @@ export async function setProjectLinks(_prev: FormState, formData: FormData): Pro
   if (!repo.ok) return error(repo.message, "repoUrl");
   const demo = checkLinkUrl(formData.get("demoUrl"), "demo link");
   if (!demo.ok) return error(demo.message, "demoUrl");
-  const current = await db().project.findFirst({ where: { id, ownerId: viewer.id }, select: { status: true } });
+  const current = await db().project.findFirst({ where: { id, ownerId: viewer.id, ...NOT_ARCHIVED }, select: { status: true } });
   if (current && isLocked(current.status)) return error(lockedReason(current.status) ?? "This project can't change right now.");
   const result = await db().project.updateMany({
     where: { id, ownerId: viewer.id, status: { in: [...OPEN_STATUSES] } },
@@ -132,13 +133,13 @@ export async function equipTool(_prev: FormState, formData: FormData): Promise<F
   try {
     return await prisma.$transaction(
       async (tx): Promise<FormState> => {
-        const project = await tx.project.findFirst({ where: { id: projectId, ownerId: viewer.id }, select: { id: true, ownerId: true, status: true } });
+        const project = await tx.project.findFirst({ where: { id: projectId, ownerId: viewer.id, ...NOT_ARCHIVED }, select: { id: true, ownerId: true, status: true } });
         if (!project) return error(NOT_FOUND);
         const tool = await tx.project.findUnique({
           where: { id: toolId },
-          select: { id: true, ownerId: true, status: true, repoUrl: true, owner: { select: { bannedAt: true } } },
+          select: { id: true, ownerId: true, status: true, archivedAt: true, rejectedAt: true, repoUrl: true, owner: { select: { bannedAt: true } } },
         });
-        if (!tool || tool.owner.bannedAt) return error("That tool was not found.", "toolId");
+        if (!tool || tool.owner.bannedAt || shelvedOf(tool)) return error("That tool was not found.", "toolId");
         const [existingUses, blocks] = await Promise.all([
           tx.toolbeltUse.findMany({ where: { projectId }, select: { projectId: true, toolId: true, status: true } }),
           tx.toolbeltBlock.findMany({ where: { makerId: tool.ownerId, blockedId: viewer.id }, select: { makerId: true, blockedId: true } }),

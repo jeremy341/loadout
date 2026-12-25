@@ -141,10 +141,11 @@ export function projectRow(
     imported_from_ysws: null,
     imported_ysws_hours: null,
     imported_ysws_approved_at: null,
-    archived_at: null,
-    rejected_at: null,
-    reject_reason: "",
-    reject_by: "",
+    archived_at: iso(ship.archivedAt),
+    rejected_at: iso(ship.rejectedAt),
+    reject_reason: ship.rejectReason ?? "",
+    reject_by: labelFor(ship.rejectBy),
+    reverted_at: iso(ship.revertedAt),
     banned_at: iso(ship.bannedAt),
     ban_reason: ship.status === "banned" ? (ship.proposedBanReason ?? "") : "",
     ban_by: "",
@@ -272,7 +273,7 @@ export function journalRow(ship: Pick<DeskShip, "seq" | "status">, entry: DeskSh
     deflation_reason: cut ? (entry.reviewReason ?? "") : null,
     review_action: entry.reviewAction,
     created_at: entry.createdAt.toISOString(),
-    edited_at: null,
+    edited_at: entry.editedAt?.toISOString() ?? null,
     lapse_url: entry.lapseUrl,
     lapse_verified: entry.lapseVerified,
     // While the ship is under review again, an entry approved before belongs to an earlier ship.
@@ -283,11 +284,11 @@ export function journalRow(ship: Pick<DeskShip, "seq" | "status">, entry: DeskSh
 // ---- History and notes, from the audit rows ----
 
 // The rows that are history: verdicts and the moves that undo one. Claims and heartbeats are not read.
-export const HISTORY_ACTIONS = ["review.verdict", "review.ban", "review.sendback", "review.unship", "review.ban_lift", "review.correction"] as const;
+export const HISTORY_ACTIONS = ["review.verdict", "review.ban", "review.sendback", "review.unship", "review.ban_lift", "review.correction", "review.revert"] as const;
 const NOTE_ACTION = "review.note";
 // Rows whose verdict is the action itself (older unship rows carry none).
-const ACTION_VERDICT: Record<string, string> = { "review.unship": "unshipped", "review.ban_lift": "ban_lifted", "review.correction": "hours_corrected" };
-const VERDICTS = new Set(["first_pass_approved", "approved", "needs_changes", "first_pass_banned", "banned", "ban_overturned", "sent_back", "unshipped", "ban_lifted", "hours_corrected"]);
+const ACTION_VERDICT: Record<string, string> = { "review.unship": "unshipped", "review.ban_lift": "ban_lifted", "review.correction": "hours_corrected", "review.revert": "reverted" };
+const VERDICTS = new Set(["first_pass_approved", "approved", "needs_changes", "first_pass_banned", "banned", "ban_overturned", "sent_back", "unshipped", "ban_lifted", "hours_corrected", "reverted"]);
 const OFF_DESK = new Set(["draft"]);
 
 const verdictOfRow = (row: ShipAudit): string => ACTION_VERDICT[row.action] ?? String(row.after.verdict ?? "");

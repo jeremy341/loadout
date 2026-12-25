@@ -9,6 +9,7 @@
 //   manualRefresh(personId, now)                   -> SyncResult     syncPerson behind a 10 minute limit (rate-limited, retryAt)
 //   listLinkedPersonIds()                          -> string[]       linked people who are not banned, oldest link first
 //   SyncResult: { ok: true, days, flagged } | { ok: false, code } where code is "not-linked" | "banned" | "rate-limited" | HackatimeErrorCode
+import { NOT_ARCHIVED } from "../project-shelf";
 import { isLocked } from "../ship";
 import type { Prisma } from "../../generated/prisma/client";
 import { recordAudit } from "../audit";
@@ -69,7 +70,7 @@ export async function mapProjectNamesInTransaction(
     uniqueNames.some((name) => !name || name.length > 200)
   ) return { ok: false, code: "not-found" };
   const [project, link, rows] = await Promise.all([
-    tx.project.findFirst({ where: { id: projectId, ownerId: personId }, select: { id: true } }),
+    tx.project.findFirst({ where: { id: projectId, ownerId: personId, ...NOT_ARCHIVED }, select: { id: true } }),
     tx.hackatimeLink.findUnique({ where: { personId }, select: { accessTokenEncrypted: true, consentedAt: true, consentVersion: true } }),
     tx.hackatimeProject.findMany({ where: { personId, name: { in: uniqueNames } }, select: { id: true, projectId: true, project: { select: { status: true, approvedMinutes: true } } } }),
   ]);

@@ -1,3 +1,4 @@
+import { NOT_ARCHIVED } from "@/lib/platform/project-shelf";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -60,7 +61,7 @@ export default async function ExpeditionPage({ params }: { params: Promise<{ id:
   const track = trackSlug(mission.track);
   const onHours = on ? approvedHoursFromMinutes(on.approvedMinutes) : 0;
 
-  const owned = await db().project.findMany({ where: { ownerId: viewer.id, track: mission.track }, orderBy: { createdAt: "desc" }, select: { id: true, title: true, ownerId: true, track: true } });
+  const owned = await db().project.findMany({ where: { ownerId: viewer.id, track: mission.track, ...NOT_ARCHIVED }, orderBy: { createdAt: "desc" }, select: { id: true, title: true, ownerId: true, track: true } });
   const projects: EquipProject[] = owned.map((project) => {
     const verdict = canEquipExpedition({
       viewerId: viewer.id,

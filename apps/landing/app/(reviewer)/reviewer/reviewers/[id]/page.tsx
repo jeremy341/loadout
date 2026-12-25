@@ -27,6 +27,7 @@ import {
   messageReviewer,
 } from "@/reviewer-dash/app/actions";
 import { slackHandle } from "@/reviewer-dash/lib/slack";
+import { showsChecks } from "@/reviewer-dash/lib/reviewStats";
 import { TeamDataNote } from "@/reviewer-dash/app/_components/TeamDataNote";
 import {
   ActionButton,
@@ -225,7 +226,7 @@ export default async function ReviewerPage({
                       {a.claimed_hours}
                       {a.approved_hours != null ? ` to ${a.approved_hours}` : ""}
                     </td>
-                    <td className="hc-mono whitespace-nowrap" data-label="Time">{fmtDuration(a.total_seconds)}</td>
+                    <td className="hc-mono whitespace-nowrap" data-label="Time">{showsChecks(a) ? fmtDuration(a.total_seconds) : "-"}</td>
                     <td className="whitespace-nowrap" data-label="Checked">
                       <Muted className="text-xs">
                         {[a.repo_opened ? "repo" : null, a.demo_opened ? "demo" : null].filter(Boolean).join(", ") ||

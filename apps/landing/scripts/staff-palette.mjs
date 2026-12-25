@@ -155,13 +155,18 @@ function namedInTsx(line) {
   return [...(line.match(/["'`][^"'`]*["'`]/g) ?? []).join(" ").matchAll(NAMED)].map((m) => m[0]);
 }
 
+// Text in TSX that looks like a colour and is not one: an example in a placeholder, a value being compared with (a trust level called
+// "blue") and React's numbered errors.
+const NOT_PAINT = /placeholder="[^"]*"|[=!]==\s*"[^"]*"|\berror #\d+/gi;
+
 function scan(file, isCss) {
   const text = strip(readFileSync(file, "utf8"), isCss);
-  const tokens = isCss && TOKEN_FILE.test(file);
+  const tokens = isCss && TOKEN_FILE.test(file.split(path.sep).join("/")); // Windows paths use backslashes
   // In tokens.css a hued colour must be in the palette; anywhere else it must not be written out at all.
   const allowed = (hex) => tokens && hex !== null && PALETTE.has(hex);
   const named = isCss ? namedInCss : namedInTsx;
-  return text.split("\n").flatMap((line, index) => [...literalHits(line, allowed), ...named(line)].map((value) => ({ line: index + 1, value })));
+  const painted = isCss ? text : text.replace(NOT_PAINT, "");
+  return painted.split("\n").flatMap((line, index) => [...literalHits(line, allowed), ...named(line)].map((value) => ({ line: index + 1, value })));
 }
 
 /** Print every hit under the roots and return how many there were. */

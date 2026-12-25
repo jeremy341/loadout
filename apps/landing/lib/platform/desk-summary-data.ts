@@ -2,6 +2,7 @@
 // a sum over rows the platform already stores; there is no fixture here, and an empty database yields zeros, not invented numbers.
 //   readDeskCounts(now?)             -> DeskCounts          builders, projects, violations in 7 days, active bans
 //   readDeskGrowth(days, now?)       -> DeskGrowth          cumulative builders and projects, daily violations
+import { LIVE_PROJECT } from "./project-shelf";
 import { db } from "./db";
 import { dailySeries, seriesStart, type DailyPoint } from "./desk-summary";
 
@@ -28,8 +29,8 @@ export async function readDeskCounts(now: Date = new Date()): Promise<DeskCounts
     joined(startOfDay(now)),
     joined(since(now, 7)),
     joined(since(now, 30)),
-    client.project.count(),
-    client.project.count({ where: { firstShippedAt: { gte: since(now, 7) } } }),
+    client.project.count({ where: LIVE_PROJECT }),
+    client.project.count({ where: { firstShippedAt: { gte: since(now, 7) }, ...LIVE_PROJECT } }),
     client.violation.count({ where: { createdAt: { gte: since(now, 7) } } }),
     client.ban.count({ where: { liftedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] } }),
   ]);
@@ -47,8 +48,8 @@ export async function readDeskGrowth(days: number, now: Date = new Date()): Prom
   const [peopleBefore, people, projectsBefore, projects, violations] = await Promise.all([
     client.person.count({ where: before }),
     client.person.findMany({ where: inWindow, select }),
-    client.project.count({ where: before }),
-    client.project.findMany({ where: inWindow, select }),
+    client.project.count({ where: { ...before, ...LIVE_PROJECT } }),
+    client.project.findMany({ where: { ...inWindow, ...LIVE_PROJECT }, select }),
     client.violation.findMany({ where: inWindow, select }),
   ]);
   const series = (rows: { createdAt: Date }[], earlier: number) => dailySeries({ before: earlier, dates: rows.map((row) => row.createdAt), days, now });

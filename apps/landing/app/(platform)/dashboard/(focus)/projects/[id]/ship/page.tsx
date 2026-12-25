@@ -1,3 +1,4 @@
+import { NOT_ARCHIVED } from "@/lib/platform/project-shelf";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -11,7 +12,7 @@ import { normalizeStatus } from "@/lib/platform/profile";
 import { NOT_SUBMITTABLE_STATUSES } from "@/lib/platform/project-status";
 import { shipSources } from "@/lib/platform/ship-sources";
 import { requireViewer } from "@/lib/platform/session";
-import { checkShip, firstTriggerBlocker, needsChangeNote } from "@/lib/platform/ship-gate";
+import { checkShip, firstTriggerBlocker, needsChangeNote, shipsAgain } from "@/lib/platform/ship-gate";
 import { AI_USE_CATEGORIES, type AiUseCategory } from "@/lib/platform/project-record";
 import { uploadsEnabled } from "@/lib/platform/uploads";
 
@@ -23,10 +24,12 @@ export const metadata: Metadata = { title: "Ship - LOADOUT" };
 export default async function ShipPage({ params }: { params: Promise<{ id: string }> }) {
   const viewer = await requireViewer();
   const { id } = await params;
-  const project = await db().project.findFirst({ where: { id, ownerId: viewer.id } });
+  const project = await db().project.findFirst({ where: { id, ownerId: viewer.id, ...NOT_ARCHIVED } });
   if (!project) notFound();
 
-  const status = normalizeStatus(project.status);
+  // A rejected project is shipped again as a new submission, not as an update.
+  const again = shipsAgain(project);
+  const status = again ? "draft" : normalizeStatus(project.status);
   const entries = await listJournal(project.id);
   const ship = checkShip(project, await shipJournals(entries), new Date(), {
     uploadsOn: uploadsEnabled(),
@@ -64,7 +67,7 @@ export default async function ShipPage({ params }: { params: Promise<{ id: strin
         reviewNote={project.reviewNote}
         reviewReason={project.reviewReason}
         approvedMinutes={project.approvedMinutes}
-        isUpdate={project.isUpdate}
+        isUpdate={!again && project.isUpdate}
       />
     </div>
   );

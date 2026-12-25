@@ -7,6 +7,7 @@
 //   lastApprovedShip(slackId) -> ShipView | null  the newest approved project
 //   approvedShips(slackId) -> ShipView[]          every approved project, newest first, at most 50
 //   The shapes match PersonView, ShipView in apps/bot/src/types.ts.
+import { LIVE_PROJECT } from "../project-shelf";
 import { db } from "../db";
 import { trackLevelRows } from "../api-v1/views";
 import { ownTrackProjects } from "../api-v1/queries-data";
@@ -49,7 +50,7 @@ async function shipsFor(slackId: string, take: number): Promise<ShipView[]> {
   if (!person) return [];
   const base = siteBase();
   const rows = await db().project.findMany({
-    where: { ownerId: person.id, status: "approved" },
+    where: { ownerId: person.id, status: "approved", ...LIVE_PROJECT },
     orderBy: [{ statusChangedAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
     take,
     select: { id: true, title: true, statusChangedAt: true, createdAt: true },

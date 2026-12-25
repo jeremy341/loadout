@@ -6,7 +6,8 @@ import { listReviewAudits, type ReviewAuditRow } from "@/reviewer-dash/lib/db";
 import { Badge, Card, CardHeader, EmptyRow, Muted, Table, formatDateTime } from "@/reviewer-dash/app/_ui/ui";
 import { AuditBuilder, AuditProject, AuditReviewer } from "../AuditCells";
 import { QueuePagination } from "../QueuePagination";
-import { checkStatus, formatDuration, hoursLine, noteToBuilder, showsChecks, verdictBadge } from "../audit-view";
+import { checkStatus, formatDuration, hoursLine, noteToBuilder, verdictBadge } from "../audit-view";
+import { showsChecks } from "@/reviewer-dash/lib/reviewStats";
 import { paginate, type Query } from "../queue-view";
 import { reviewerPlayerIds } from "../reviewerLinks";
 

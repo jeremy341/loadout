@@ -107,7 +107,7 @@ export async function searchShipsByOwner(): Promise<Map<string, SearchShip[]>> {
   const { kindOfTrack } = await import("@/lib/platform/review-decisions");
   const { reviewStatusOf } = await import("../real");
   const rows = await db().project.findMany({
-    where: { status: { in: [...DESK_STATUSES] } },
+    where: { OR: [{ status: { in: [...DESK_STATUSES] } }, { archivedAt: { not: null } }, { rejectedAt: { not: null } }] },
     select: { seq: true, title: true, track: true, status: true, ownerId: true },
     orderBy: [{ firstShippedAt: "asc" }, { submittedAt: "asc" }, { seq: "asc" }],
   });

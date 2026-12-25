@@ -8,7 +8,7 @@
 // API:
 //   tell(personId, kind, notice, key)         one person, both channels
 //   tellMany(personIds, kind, notice, key)    the same notice to several people, each once
-//   one function per event, below: projectBanned, projectUnshipped, hoursCorrected, firstPassPassed, reviewerPaid, accountBanned,
+//   one function per event, below: projectBanned, projectRejected, projectRestored, projectSentBack, projectUnshipped, hoursCorrected, firstPassPassed, reviewerPaid, accountBanned,
 //   payoutRemoved, deadlineExtended, banLifted, warned, reportReviewed, formDecided, formKept, teamAccessChanged, guidelinesSkipped, orderUpdate, fulfilmentPaid,
 //   customOrderDm
 import { enqueueNotificationDm } from "./bot/outbox-data";
@@ -81,6 +81,43 @@ export function projectUnshipped(project: { id: string; title: string; ownerId: 
       body: `Edit it and ship it again when it is ready.\nReason: ${reason}`,
       href: projectHref(project.id),
     }, `unship:${project.id}:${at.getTime()}`);
+  });
+}
+
+export function projectRejected(project: { id: string; title: string; ownerId: string }, reason: string, at: Date): Promise<void> {
+  return safely("moderation", async () => {
+    const people = [project.ownerId, ...(await collaboratorIdsOf(project.id))];
+    await tellMany(people, "moderation", {
+      title: `${name(project.title)} was rejected`,
+      body: `It is hidden from public pages and the review queue. You can fix it and ship it again.\nReason: ${reason}\n${CONTACT}`,
+      href: projectHref(project.id),
+    }, `project-reject:${project.id}:${at.getTime()}`);
+  });
+}
+
+export function projectRestored(project: { id: string; title: string; ownerId: string }, at: Date): Promise<void> {
+  return safely("moderation", async () => {
+    const people = [project.ownerId, ...(await collaboratorIdsOf(project.id))];
+    await tellMany(people, "moderation", {
+      title: `${name(project.title)} was restored`,
+      body: "It is visible again. Sorry for the mix-up.",
+      href: projectHref(project.id),
+    }, `project-restore:${project.id}:${at.getTime()}`);
+  });
+}
+
+// Each person hears what was taken back from them. people without an amount (no Ore held) hear the move only.
+export function projectSentBack(project: { id: string; title: string; ownerId: string }, reason: string, takenOre: Record<string, number>, at: Date): Promise<void> {
+  return safely("project-update", async () => {
+    const people = [project.ownerId, ...(await collaboratorIdsOf(project.id)), ...Object.keys(takenOre)];
+    for (const personId of new Set(people)) {
+      const ore = takenOre[personId] ?? 0;
+      await tell(personId, "project-update", {
+        title: `${name(project.title)} is back in review`,
+        body: `The review team is taking another look.${ore > 0 ? ` The ${ore} Ore it earned you were taken back until the new verdict.` : ""}\nReason: ${reason}`,
+        href: projectHref(project.id),
+      }, `revert:${project.id}:${at.getTime()}`);
+    }
   });
 }
 

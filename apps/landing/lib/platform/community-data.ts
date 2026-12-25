@@ -7,6 +7,7 @@
 //     builders immediately (the reviewer site's Stop says so).
 //   - The leaderboard: the same nightly snapshot totals that serve /api/v1/leaderboards/hours (lib/platform/api-v1/
 //     queries-data.ts), filtered to people who turned stats on. The math is theirs; this file never recomputes hours.
+import { LIVE_PROJECT } from "./project-shelf";
 import { Prisma } from "../generated/prisma/client";
 import { latestSnapshot, visibleStatsPeople } from "./api-v1/queries-data";
 import { notBlockedWith } from "./blocks-data";
@@ -48,7 +49,7 @@ export type EraContribution = { id: string; title: string; handle: string | null
 
 const ERA_LATEST = 3;
 // Projects that have added at least one Era Point: an hour or more approved, not banned, owner not banned.
-const ERA_COUNTED_WHERE = { status: { not: "banned" }, approvedMinutes: { gte: 60 }, owner: { bannedAt: null } } as const;
+const ERA_COUNTED_WHERE = { ...LIVE_PROJECT, status: { not: "banned" }, approvedMinutes: { gte: 60 }, owner: { bannedAt: null } } as const;
 
 // What This Era shows beside the meter: the viewer's own Era Points and the projects that added points most recently, newest
 // first. It is a feed, not a ranking.

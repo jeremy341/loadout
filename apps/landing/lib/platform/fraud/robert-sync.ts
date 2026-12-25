@@ -17,6 +17,7 @@
 //
 // Unset LOADOUT_TELESCREEN_URL or LOADOUT_TELESCREEN_KEY: the run answers { disabled: true } and does nothing else. Parked ships stay
 // parked until the job is configured.
+import { LIVE_PROJECT } from "../project-shelf";
 import type { Prisma, PrismaClient } from "../../generated/prisma/client";
 import { db } from "../db";
 import { PARKED_STATUS } from "../review";
@@ -100,7 +101,7 @@ const noCounts = (): Counters => ({ candidates: 0, submitted: 0, submitFailed: 0
 
 const findWaiting = (client: Store) =>
   client.project.findMany({
-    where: { status: { in: [...ROBERT_SUBMIT_STATES] }, submittedAt: { not: null } },
+    where: { status: { in: [...ROBERT_SUBMIT_STATES] }, submittedAt: { not: null }, ...LIVE_PROJECT },
     select: { id: true, seq: true, title: true, status: true, track: true, repoUrl: true, demoUrl: true, submittedAt: true, ownerId: true, owner: { select: { slackId: true } } },
     orderBy: { submittedAt: "asc" },
     take: 200,
@@ -259,7 +260,7 @@ async function pollPending(run: SyncRun): Promise<void> {
 // as the alert. A score left from an earlier submission moves nothing. This runs after the poll, so a score written above is moved in
 // the same run, and a failed move is retried here.
 async function advanceParked(run: SyncRun): Promise<void> {
-  const parked = await run.client.project.findMany({ where: { status: PARKED_STATUS }, select: { id: true, seq: true, submittedAt: true }, take: 200 });
+  const parked = await run.client.project.findMany({ where: { status: PARKED_STATUS, ...LIVE_PROJECT }, select: { id: true, seq: true, submittedAt: true }, take: 200 });
   const latestByProject = await latestRobertRows(run.client, parked.map((ship) => ship.id));
   const ids = parked
     .filter((ship) => {

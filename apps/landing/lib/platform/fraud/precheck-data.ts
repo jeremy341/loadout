@@ -16,6 +16,7 @@
 // Outcomes: flagged (a confident miss), cleared (nothing missing; the model's notes ride in detail), error (nothing could be read at
 // all, so "nothing missing" would be a lie). A link that is not a GitHub repo is not applicable and gets no row. LOADOUT_PRECHECK=off
 // answers { disabled: true }. With no model key the fixed rules still run and the row says the README content check was skipped.
+import { LIVE_PROJECT } from "../project-shelf";
 import type { PrismaClient } from "../../generated/prisma/client";
 import { db } from "../db";
 import { kindOfTrack } from "../review-decisions";
@@ -96,7 +97,7 @@ export async function sweepPrecheck(deps: PrecheckSweepDeps = {}): Promise<Prech
   const summary = { considered: 0, checked: 0, flagged: 0, failed: 0, skipped: 0, writeFailed: 0 };
 
   const ships = await client.project.findMany({
-    where: { status: { in: [...PRECHECK_STATES] }, submittedAt: { not: null }, repoUrl: { contains: "github.com", mode: "insensitive" } },
+    where: { status: { in: [...PRECHECK_STATES] }, submittedAt: { not: null }, repoUrl: { contains: "github.com", mode: "insensitive" }, ...LIVE_PROJECT },
     select: { id: true, title: true, description: true, track: true, repoUrl: true, submittedAt: true },
     orderBy: { submittedAt: "asc" },
     take: 200,

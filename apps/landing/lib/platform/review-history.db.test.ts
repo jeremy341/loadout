@@ -188,7 +188,7 @@ describe.skipIf(!process.env.DATABASE_URL)("review site real data", () => {
     expect(await listed()).toBe(false);
     expect(await views.getIdea(ids.other, idea.id)).toBeNull();
     expect((await ideas.voteIdea(ids.other, idea.id, 1)).ok).toBe(false);
-    expect((await ideas.listStaffIdeas(RUN)).find((row) => row.id === idea.id)?.removeReason).toBe("Off topic");
+    expect((await ideas.pageStaffIdeas(RUN)).rows.find((row) => row.id === idea.id)?.removeReason).toBe("Off topic");
     expect((await ideas.restoreIdea(ids.owner, idea.id)).ok).toBe(true);
     expect(await listed()).toBe(true);
   });

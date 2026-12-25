@@ -288,12 +288,6 @@ export async function countRows(table: CountedTable): Promise<number> {
   }
 }
 
-export async function listBanRows(limit = 200): Promise<SampleBan[]> {
-  const rows = await db().ban.findMany({ orderBy: { createdAt: "desc" }, take: limit });
-  const names = await namesFor(rows.flatMap((row) => [row.personId, row.bannedById]));
-  return rows.map((row) => toBanRow(row, names));
-}
-
 export async function listBanLogRows(limit = 100): Promise<BanLogRow[]> {
   const rows = await db().modAction.findMany({
     where: { action: { in: BAN_LOG_ACTIONS }, personId: { not: null } },
@@ -337,9 +331,9 @@ export function recordsCurrentFlag(row: { createdAt: Date }, project: { statusCh
 
 // The review desk's flagged projects whose current proposal is not yet a proposal row (one row per proposal, so nothing is listed
 // twice). A row left from an earlier proposal on the same project does not hide a new one.
-async function unrecordedFlaggedProjects(take: number) {
+async function unrecordedFlaggedProjects(take?: number, ownerId?: string) {
   const projects = await db().project.findMany({
-    where: { proposedBanBy: { not: null }, bannedAt: null, ...LIVE_PROJECT },
+    where: { proposedBanBy: { not: null }, bannedAt: null, ...LIVE_PROJECT, ...(ownerId ? { ownerId } : {}) },
     orderBy: { statusChangedAt: "desc" },
     take,
   });
@@ -361,6 +355,23 @@ async function projectMemberIds(projectId: string, ownerId: string): Promise<str
   return [ownerId, ...collaborators.map((c) => c.personId)];
 }
 
+type StoredProposal = Awaited<ReturnType<ReturnType<typeof db>["banProposal"]["findMany"]>>[number];
+type FlaggedProject = Awaited<ReturnType<typeof unrecordedFlaggedProjects>>[number];
+
+// Stored proposals and flagged projects as one list, newest first, cut to a range. Names are read for the rows kept.
+async function proposalRows(stored: StoredProposal[], flagged: FlaggedProject[], skip: number, take: number): Promise<BanProposalRow[]> {
+  const at = (entry: { row: StoredProposal } | { project: FlaggedProject }) => ("row" in entry ? entry.row.createdAt : flaggedSince(entry.project)).getTime();
+  const kept = [...stored.map((row) => ({ row })), ...flagged.map((project) => ({ project }))].sort((a, b) => at(b) - at(a)).slice(skip, skip + take);
+  const rows = kept.flatMap((entry) => ("row" in entry ? [entry.row] : []));
+  const projects = kept.flatMap((entry) => ("project" in entry ? [entry.project] : []));
+  const meta = await proposalMeta(rows.map((row) => row.personId));
+  const names = await namesFor([
+    ...rows.flatMap((row) => [row.personId, row.proposedById, row.decidedById]),
+    ...projects.flatMap((p) => [p.ownerId, p.proposedBanBy]),
+  ]);
+  return kept.map((entry) => ("row" in entry ? toProposalRow(entry.row, meta.get(entry.row.id), names) : toFlaggedProposalRow(entry.project, names)));
+}
+
 export async function listBanProposalRows(options: { status?: ProposalStatus; take?: number } = {}): Promise<BanProposalRow[]> {
   const take = options.take ?? 200;
   const stored = await db().banProposal.findMany({
@@ -369,16 +380,17 @@ export async function listBanProposalRows(options: { status?: ProposalStatus; ta
     take,
   });
   const flagged = !options.status || options.status === "open" ? await unrecordedFlaggedProjects(take) : [];
-  const meta = await proposalMeta(stored.map((row) => row.personId));
-  const names = await namesFor([
-    ...stored.flatMap((row) => [row.personId, row.proposedById, row.decidedById]),
-    ...flagged.flatMap((p) => [p.ownerId, p.proposedBanBy]),
-  ]);
-  const rows: BanProposalRow[] = [
-    ...stored.map((row) => toProposalRow(row, meta.get(row.id), names)),
-    ...flagged.map((p) => toFlaggedProposalRow(p, names)),
-  ];
-  return rows.sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, take);
+  return proposalRows(stored, flagged, 0, take);
+}
+
+// One page of the proposals waiting on a decision. The total counts every stored and flagged one.
+export async function pageOpenProposalRows(page: string | undefined, per = LIST_PER): Promise<Paged<BanProposalRow>> {
+  const where = { status: "open" };
+  const [count, flagged] = await Promise.all([db().banProposal.count({ where }), unrecordedFlaggedProjects()]);
+  const slot = pageSlot(page, count + flagged.length, per);
+  // The two sources are merged by date, so the stored rows are read from the top down to the end of this page.
+  const stored = await db().banProposal.findMany({ where, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: slot.skip + per });
+  return { ...slot, rows: await proposalRows(stored, flagged, slot.skip, per) };
 }
 
 // The proposal with this page number, from any status. Scans the rows, which stays small for proposals.
@@ -431,6 +443,17 @@ export async function pageBanLogRows(page: string | undefined, per = LIST_PER): 
 }
 
 // Violation counts per stored kind, and one page narrowed to some kinds and to words in the note or the builder's name or handle.
+// The bans in force now: the newest `take` of them, with the count of all of them.
+export async function activeBanRows(take: number): Promise<{ rows: SampleBan[]; total: number }> {
+  const where = { liftedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] };
+  const [total, rows] = await Promise.all([
+    db().ban.count({ where }),
+    db().ban.findMany({ where, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take }),
+  ]);
+  const names = await namesFor(rows.flatMap((row) => [row.personId, row.bannedById]));
+  return { total, rows: rows.map((row) => toBanRow(row, names)) };
+}
+
 export async function pageViolationRows(
   options: { kinds: (stored: string) => boolean; query: string; page: string | undefined },
   per = LIST_PER,
@@ -479,25 +502,28 @@ export async function listViolationRowsFor(personId: string, limit = 200): Promi
 }
 
 export async function listOpenProposalRowsFor(personId: string): Promise<BanProposalRow[]> {
-  return (await listBanProposalRows({ status: "open", take: 500 })).filter((row) => row.user_id === personId);
+  const [stored, flagged] = await Promise.all([
+    db().banProposal.findMany({ where: { status: "open", personId }, orderBy: { createdAt: "desc" } }),
+    unrecordedFlaggedProjects(undefined, personId),
+  ]);
+  return proposalRows(stored, flagged, 0, stored.length + flagged.length);
 }
 
-// Reports against anything this person owns (projects and posts).
-export async function listReportRowsAgainstOwner(ownerId: string, limit = 50): Promise<ReportRow[]> {
+// Reports against anything this person owns (projects and posts), one page at a time, with the count of the open ones.
+export async function pageReportRowsAgainstOwner(ownerId: string, page: string | undefined, per = LIST_PER): Promise<Paged<ReportRow> & { open: number }> {
   const [projects, journals] = await Promise.all([
     db().project.findMany({ where: { ownerId }, select: { id: true } }),
     db().journalEntry.findMany({ where: { authorId: ownerId }, select: { id: true } }),
   ]);
-  if (projects.length === 0 && journals.length === 0) return [];
-  return loadReports(
-    {
-      OR: [
-        { targetType: "project", targetId: { in: projects.map((p) => p.id) } },
-        { targetType: "journal", targetId: { in: journals.map((j) => j.id) } },
-      ],
-    },
-    limit,
-  );
+  const where: Prisma.ReportWhereInput = {
+    OR: [
+      { targetType: "project", targetId: { in: projects.map((p) => p.id) } },
+      { targetType: "journal", targetId: { in: journals.map((j) => j.id) } },
+    ],
+  };
+  const [total, open] = await Promise.all([db().report.count({ where }), db().report.count({ where: { AND: [where, reportStatusWhere("open")] } })]);
+  const slot = pageSlot(page, total, per);
+  return { ...slot, open, rows: await loadReports(where, per, slot.skip) };
 }
 
 // Projects and journal entries the reports point at, by "kind:id".
@@ -521,10 +547,6 @@ async function loadReports(where: Prisma.ReportWhereInput, take: number, skip = 
     rows.flatMap((row) => [row.reporterId, row.resolvedById, subjects.get(`${row.targetType}:${row.targetId}`)?.ownerId]),
   );
   return rows.map((row) => toReportRow(row, subjects.get(`${row.targetType}:${row.targetId}`), names));
-}
-
-export async function listReportRows(limit = 500): Promise<ReportRow[]> {
-  return loadReports({}, limit);
 }
 
 // Anything not decided reads as open (reportPageStatus), so "open" is everything but the two decided words.

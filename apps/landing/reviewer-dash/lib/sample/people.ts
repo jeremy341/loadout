@@ -13,7 +13,6 @@ import type {
 } from "../db";
 import { AUDITS, PROJECTS, USERS } from "./index";
 import { store } from "./store";
-import type { ReportRow } from "./moderation-data";
 import { listActiveBans, listViolations, moderationForPlayer, reportsAgainstOwner } from "./moderation";
 import { listLiveAccounts, liveAccount, liveProjectsByOwner } from "./people-live";
 import { loadCountedAudits, loadReal, sampleShipsOn } from "../real";
@@ -90,8 +89,8 @@ export async function getPlayer(id: string) {
   return { user, live, states, projects, violations: violations as ViolationRow[], bans: bans as BanRow[], actions, proposals };
 }
 
-export async function listReportsAgainst(targetId: string, limit = 50): Promise<ReportRow[]> {
-  return reportsAgainstOwner(targetId, limit);
+export async function pageReportsAgainst(targetId: string, page?: string) {
+  return reportsAgainstOwner(targetId, page);
 }
 
 export async function displayNamesBySlackId(ids: string[]): Promise<Map<string, string>> {

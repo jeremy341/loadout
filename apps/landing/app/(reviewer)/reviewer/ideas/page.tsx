@@ -2,7 +2,9 @@ import "@/reviewer-dash/app/_ui/stacked-table.css";
 import { requirePage } from "@/reviewer-dash/lib/guard";
 import { listIdeas } from "@/reviewer-dash/lib/db";
 import { databaseConfigured } from "@/lib/platform/db";
-import { listStaffIdeas } from "@/lib/platform/ideas-data";
+import { pageStaffIdeas } from "@/lib/platform/ideas-data";
+import { ListPager } from "@/reviewer-dash/app/_components/ListPager";
+import { pageRows } from "@/reviewer-dash/lib/paging";
 import { IdeaBanForm, IdeaUnbanForm } from "@/reviewer-dash/app/_components/Moderate";
 import { reviewerSamplesOn } from "@/reviewer-dash/lib/sample/availability";
 import NotAvailableYet from "@/reviewer-dash/app/_ui/NotAvailableYet";
@@ -25,7 +27,7 @@ export const dynamic = "force-dynamic";
 export default async function IdeasPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; error?: string }>;
+  searchParams: Promise<{ q?: string; page?: string; error?: string }>;
 }) {
   await requirePage("owner");
   // Real ideas whenever a database is configured; the sample posts only without one, and never in production.
@@ -39,9 +41,11 @@ export default async function IdeasPage({
       </div>
     );
   }
-  const { q, error } = await searchParams;
-  const ideas = real
-    ? (await listStaffIdeas(q)).map((idea) => ({
+  const { q, page, error } = await searchParams;
+  const found = real ? await pageStaffIdeas(q, page) : null;
+  const slot = found ?? pageRows(await listIdeas(q), page);
+  const ideas = found
+    ? found.rows.map((idea) => ({
         id: idea.id as number | string,
         user_id: idea.authorId,
         title: idea.title,
@@ -52,13 +56,13 @@ export default async function IdeasPage({
         ban_by: idea.removedByName,
         users: { display_name: idea.authorName, real_name: "" },
       }))
-    : await listIdeas(q);
+    : (slot.rows as Awaited<ReturnType<typeof listIdeas>>);
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Ideas"
-        count={ideas.length}
+        count={slot.total}
         description={real
           ? "Removing an idea hides it from every builder and tells its author the reason. Restoring shows it again."
           : "Practise removing and restoring ideas on sample posts. Changes apply only to this list and send no notifications."}
@@ -93,6 +97,7 @@ export default async function IdeasPage({
           </Table>
           </div>
         </Card>
+        <ListPager slot={slot} hrefFor={(n) => (q ? `/ideas?q=${encodeURIComponent(q)}&page=${n}` : `/ideas?page=${n}`)} />
       </div>
     </div>
   );

@@ -286,7 +286,7 @@ export function parseDeskFilters(params: Record<string, string | string[] | unde
     flagged: one(params.flagged) === "1",
     q: one(params.q).trim().slice(0, 100),
     fulfiller: viewerIsOwner && /^[a-z0-9]{8,40}$/i.test(fulfiller) ? fulfiller : null,
-    page: Number.isSafeInteger(page) && page > 1 ? Math.min(page, 1000) : 1,
+    page: Number.isSafeInteger(page) && page > 1 ? Math.min(page, 1_000_000) : 1,
   };
 }
 

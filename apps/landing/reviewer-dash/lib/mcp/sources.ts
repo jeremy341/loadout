@@ -10,10 +10,9 @@ import {
   countSecondPassProjects,
   firstPassAccess,
   getProject,
-  listBans,
-  listPlayers,
+  activeBans,
   listProposedBanProjects,
-  listReports,
+  pageReports,
   listReviewAudits,
   listShippedProjects,
 } from "../db";
@@ -21,7 +20,8 @@ import { loadOverview } from "../deskViews";
 import type { AdminAccess } from "../roles";
 import { store } from "../sample/store";
 import { sessionFor } from "../session";
-import { listTickets } from "../tickets";
+import { newestTickets } from "../tickets";
+import { findPlayers } from "../playerList";
 import { listActiveTokens } from "./tokenStore";
 import type { McpSources } from "./tools";
 
@@ -92,42 +92,54 @@ export const liveSources: McpSources = {
     return records.highestGuidelinesVersion(await records.guidelinesAcknowledged(access.session.personId));
   },
 
-  tickets: (status) => listTickets(status),
+  tickets: (status, limit) => newestTickets(status, limit),
 
   async deskOrders(access, stage) {
     if (!databaseConfigured()) return null;
     const filters = parseDeskFilters({ stage }, access.isOwner);
-    return (await listDeskRows(filters, { personId: access.session.personId, isOwner: access.isOwner })).rows;
+    const { rows, total } = await listDeskRows(filters, { personId: access.session.personId, isOwner: access.isOwner });
+    return { rows, total };
   },
 
-  async players(query) {
-    const rows = await listPlayers(query);
-    return rows.map((u) => ({
-      id: u.id,
-      display_name: u.display_name,
-      created_at: u.created_at,
-      live: u.live,
-      projectCount: u.projectCount,
-      violationCount: u.violationCount,
-      activeBan: Boolean(u.activeBan),
-    }));
+  async players(query, limit) {
+    const { rows, total } = await findPlayers(query, limit);
+    return {
+      total,
+      rows: rows.map((u) => ({
+        id: u.id,
+        display_name: u.display_name,
+        created_at: u.created_at,
+        live: u.live,
+        projectCount: u.projectCount,
+        violationCount: u.violationCount,
+        activeBan: Boolean(u.activeBan),
+      })),
+    };
   },
 
-  reports: () => listReports(500),
-  bans: () => listBans(),
+  async reports(status, limit) {
+    const found = await pageReports(status, "1", limit);
+    return { rows: found.rows, total: found.total };
+  },
+  bans: (limit) => activeBans(limit),
 
   async auditEvents(filter) {
-    if (!databaseConfigured()) return [];
-    return db().auditEvent.findMany({
-      where: {
-        createdAt: { gte: filter.since },
-        ...(filter.actionPrefix ? { action: { startsWith: filter.actionPrefix } } : {}),
-        ...(filter.actorId ? { actorId: filter.actorId } : {}),
-      },
-      orderBy: { createdAt: "desc" },
-      take: filter.limit,
-      select: { createdAt: true, actorId: true, action: true, targetType: true, targetId: true, reason: true },
-    }).then((rows) => rows.map(({ createdAt, ...rest }) => ({ at: createdAt, ...rest })));
+    if (!databaseConfigured()) return { rows: [], total: 0 };
+    const where = {
+      createdAt: { gte: filter.since },
+      ...(filter.actionPrefix ? { action: { startsWith: filter.actionPrefix } } : {}),
+      ...(filter.actorId ? { actorId: filter.actorId } : {}),
+    };
+    const [total, rows] = await Promise.all([
+      db().auditEvent.count({ where }),
+      db().auditEvent.findMany({
+        where,
+        orderBy: { createdAt: "desc" },
+        take: filter.limit,
+        select: { createdAt: true, actorId: true, action: true, targetType: true, targetId: true, reason: true },
+      }),
+    ]);
+    return { total, rows: rows.map(({ createdAt, ...rest }) => ({ at: createdAt, ...rest })) };
   },
 
   async team() {
@@ -137,7 +149,6 @@ export const liveSources: McpSources = {
       where: { OR: [{ roles: { some: {} } }, ...(owners.length > 0 ? [{ email: { in: owners, mode: "insensitive" as const } }] : [])] },
       select: { displayName: true, email: true, roles: { select: { role: true } } },
       orderBy: { displayName: "asc" },
-      take: 500,
     });
     return people.map((p) => ({
       name: p.displayName,

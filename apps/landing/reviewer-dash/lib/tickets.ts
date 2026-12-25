@@ -82,14 +82,18 @@ function ticketWhere(status: "open" | "closed" | "all", search: string) {
   };
 }
 
-export async function listTickets(status: "open" | "closed" | "all" = "open", search = ""): Promise<Ticket[]> {
-  if (await sampleMode()) return sampleList(status, search).slice(0, 200);
-  const rows = await db().ticket.findMany({
-    where: ticketWhere(status, search),
-    orderBy: { createdAt: "desc" },
-    take: 200,
-  });
-  return rows.map(pixlTicket);
+// The newest tickets in a status, for the MCP tool, with how many there are in all.
+export async function newestTickets(status: "open" | "closed", limit: number): Promise<{ rows: Ticket[]; total: number }> {
+  if (await sampleMode()) {
+    const all = sampleList(status, "");
+    return { rows: all.slice(0, limit), total: all.length };
+  }
+  const where = ticketWhere(status, "");
+  const [total, rows] = await Promise.all([
+    db().ticket.count({ where }),
+    db().ticket.findMany({ where, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: limit }),
+  ]);
+  return { total, rows: rows.map(pixlTicket) };
 }
 
 // Names in place of Slack ids: who opened each ticket, and the <@U...> mentions in its text.

@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { requirePage } from "@/reviewer-dash/lib/guard";
 import { LOG_LABEL, LOG_TONE } from "@/reviewer-dash/lib/moderationLabels";
-import { banIsActive, getPlayer, listReportsAgainst } from "@/reviewer-dash/lib/db";
+import { banIsActive, getPlayer, pageReportsAgainst } from "@/reviewer-dash/lib/db";
 import { creditFor, USD_PER_TEN_ORE } from "@/lib/platform/review";
 import { builderTotals } from "@/lib/platform/builder-totals";
 import { impersonationEnabled } from "@/lib/platform/impersonation";
@@ -10,6 +10,7 @@ import { slackHandles } from "@/reviewer-dash/lib/slack";
 import { isSafeUrl } from "@/reviewer-dash/lib/safeUrl";
 import { fetchHackatimeReportForPlayer } from "@/reviewer-dash/lib/hackatime";
 import { emptyHackatimeReport } from "@/reviewer-dash/lib/hackatimeEvidence";
+import { ListPager } from "@/reviewer-dash/app/_components/ListPager";
 import { HackatimePanel } from "@/reviewer-dash/app/_components/HackatimePanel";
 import { reviewerSamplesOn } from "@/reviewer-dash/lib/reviewerSamples";
 import { ImpersonateCard } from "./ImpersonateCard";
@@ -55,21 +56,21 @@ export default async function PlayerPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ ok?: string; error?: string }>;
+  searchParams: Promise<{ ok?: string; error?: string; page?: string }>;
 }) {
   const access = await requirePage("owner");
   // Every builder action (warn, propose a ban, notify, edit, delete) is owner-only.
   const owner = access.isOwner;
   const { id } = await params;
-  const { ok, error } = await searchParams;
+  const { ok, error, page } = await searchParams;
   if (id.startsWith("u-") && !reviewerSamplesOn()) notFound();
   const data = await getPlayer(id);
   if (!data || (!data.live && !reviewerSamplesOn())) notFound();
   const { user, live, projects, violations, bans, actions, proposals } = data;
   const hackatime = live ? await fetchHackatimeReportForPlayer(user.id) : emptyHackatimeReport(true, "account");
   const activeBan = bans.find(banIsActive) ?? null;
-  const reports = owner ? await listReportsAgainst(user.id) : [];
-  const openReports = reports.filter((r) => r.status === "open").length;
+  const reports = owner ? await pageReportsAgainst(user.id, page) : null;
+  const openReports = reports?.open ?? 0;
   // A move on a sample builder is saved under the staff member's id; show the name.
   const names = await slackHandles([...proposals.map((p) => p.proposed_by), ...actions.map((a) => a.actor)]);
 
@@ -128,10 +129,10 @@ export default async function PlayerPage({
         <Stat label="Approved hours" value={`${fmt(approvedHours)}h`} icon="clock" />
         <Stat label="Projects" value={projects.length} icon="rep" />
         <Stat label="Violations" value={violations.length} icon="important" tone={violations.length > 0 ? "warning" : undefined} />
-        {owner && (
+        {reports && (
           <Stat
             label="Reports"
-            value={reports.length}
+            value={reports.total}
             icon="flag-fill"
             tone={openReports > 0 ? "danger" : undefined}
             href="/reports"
@@ -251,14 +252,14 @@ export default async function PlayerPage({
         )}
       </Card>
 
-      {owner && (
+      {reports && (
         <Card padding="flush">
-          <CardHeader title="Reports" icon="flag-fill" count={reports.length} />
-          {reports.length === 0 ? (
+          <CardHeader title="Reports" icon="flag-fill" count={reports.total} />
+          {reports.total === 0 ? (
             <EmptyState title="No reports filed against this builder" icon="checkmark-all" />
           ) : (
             <ul>
-              {reports.map((r) => (
+              {reports.rows.map((r) => (
                 <li key={r.id} className={ROW}>
                   <div className="flex flex-wrap items-baseline gap-3">
                     <Badge tone={r.status === "open" ? "warning" : "neutral"}>{r.status}</Badge>
@@ -278,6 +279,7 @@ export default async function PlayerPage({
           )}
         </Card>
       )}
+      {reports && <ListPager slot={reports} className="-mt-6" hrefFor={(n) => `/players/${id}?page=${n}`} />}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card padding="flush">

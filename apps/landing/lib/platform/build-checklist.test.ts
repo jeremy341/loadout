@@ -46,7 +46,7 @@ describe("software build check", () => {
   });
 
   test("states follow the draft: Done, Not yet, Waiting and Optional", () => {
-    expect(states(softwareChecklist(draft))).toEqual({ track: "done", description: "done", source: "not-yet", readme: "waiting", demo: "optional" });
+    expect(states(softwareChecklist(draft))).toEqual({ track: "done", description: "done", source: "not-yet", readme: "waiting", demo: "not-yet" });
     const filled = { ...draft, repoUrl: "https://github.com/example/router", demoUrl: "https://example.com/demo" };
     expect(states(softwareChecklist(filled))).toMatchObject({ source: "done", demo: "done" });
     expect(states(softwareChecklist({ ...draft, description: "Short idea here", demoUrl: "http://example.com" }))).toMatchObject({ description: "not-yet", demo: "not-yet" });
@@ -54,7 +54,7 @@ describe("software build check", () => {
   });
 
   test("the state words are plain", () => {
-    expect(STATE_WORDS).toEqual({ done: "Done", "not-yet": "Not yet", waiting: "Waiting", optional: "Optional" });
+    expect(STATE_WORDS).toEqual({ done: "Done", "not-yet": "Not yet", waiting: "Waiting" });
   });
 });
 

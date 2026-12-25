@@ -40,7 +40,7 @@ export const SEED_PROJECTS: SeedProject[] = [
   { id: "seed-fan-curve", owner: "bolt@loadout.test", title: "Fan Curve", description: "In review: a quiet fan controller.", track: "Hardware", status: "in-review", repoUrl: `${EXAMPLE}/fan-curve` },
   { id: "seed-cable-tidy", owner: "builder@loadout.test", title: "Cable Tidy", description: "A cable label maker that prints from a text list.", track: "Tools", status: "approved", repoUrl: `${EXAMPLE}/cable-tidy`, pinned: true },
   { id: "seed-draft-radio", owner: "builder@loadout.test", title: "Draft Radio", description: "A draft: a small radio receiver.", track: "Hardware", status: "draft", repoUrl: null },
-  { id: "seed-mini-router", owner: "builder@loadout.test", title: "Mini Router", description: "Currently building: a small packet router.", track: "Systems", status: "logging", repoUrl: `${EXAMPLE}/mini-router` },
+  { id: "seed-mini-router", owner: "builder@loadout.test", title: "Mini Router", description: "Currently building: a small packet router.", track: "Systems", status: "logging", repoUrl: `${EXAMPLE}/mini-router`, demoUrl: "https://mini-router.example/demo" },
   { id: "seed-private-wiki", owner: "builder@loadout.test", title: "Private Wiki", description: "A logging project kept off the public profile.", track: "Tools", status: "logging", repoUrl: null },
 ];
 

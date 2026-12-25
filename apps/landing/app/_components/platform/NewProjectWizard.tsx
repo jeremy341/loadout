@@ -569,7 +569,7 @@ export function NewProjectWizard({
               </>
             ) : null}
             {/* The hardware introduction above already says nothing here is needed to create the project. */}
-            {kind === "hardware" ? null : <p className="pf-wiz-sub pf-wiz-optional">This step is optional. Skip it and add any of it from the project page later.</p>}
+            {kind === "hardware" ? null : <p className="pf-wiz-sub pf-wiz-optional">You can skip this step and add these from the project page later. A source and a demo address are needed before you submit.</p>}
             <div className="pf-wiz-links">
               <div className="pf-field">
                 <label htmlFor={FIELD_ID.repoUrl}>Source address</label>

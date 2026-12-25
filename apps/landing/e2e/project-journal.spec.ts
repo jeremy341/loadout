@@ -270,6 +270,7 @@ test("shipping locks the draft journal controls and taking it back opens them ag
     await saveProjectSettings(page, {
       description: "A small tool that turns a messy log file into a tidy table for quick reading.",
       repoUrl: "https://github.com/jeremy341/loadout",
+      demoUrl: "https://example.com/demo",
       track: "Tools",
     });
     await addJournalEntryViaPage(page, {

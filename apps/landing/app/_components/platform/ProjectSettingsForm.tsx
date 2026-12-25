@@ -96,7 +96,7 @@ export function ProjectSettingsForm({ project }: Readonly<{ project: EditablePro
         <Field label="Source code address (optional)" hint="A public https address. Needed if you want other builders to equip your project from the Toolbelt." error={fieldError("repoUrl")}>
           <Input name="repoUrl" type="url" inputMode="url" autoComplete="off" spellCheck={false} value={repoUrl} onChange={(event) => setRepoUrl(event.target.value)} />
         </Field>
-        <Field label="Demo address (optional)" error={fieldError("demoUrl")}>
+        <Field label="Demo address" hint="A public https address. Needed before you can submit." error={fieldError("demoUrl")}>
           <Input name="demoUrl" type="url" inputMode="url" autoComplete="off" spellCheck={false} value={demoUrl} onChange={(event) => setDemoUrl(event.target.value)} />
         </Field>
         <fieldset className="pf-field pf-choices" aria-describedby={trackError ? trackErrorId : undefined}>

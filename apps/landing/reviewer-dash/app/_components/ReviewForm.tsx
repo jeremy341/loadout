@@ -116,6 +116,34 @@ function fillBlanksFromServer(draft: Draft, server: Draft | null | undefined): v
   }
 }
 
+type Verdict = { verdict: string; value: (name: string) => string; checked: (name: string) => boolean };
+
+/** The first field the verdict still needs, going down the form as it is laid out, or null when nothing is missing. */
+export function firstMissingField({
+  verdict,
+  value,
+  checked,
+  needsDeflationReason,
+  ageFlag,
+  reviewFields,
+}: Verdict & { needsDeflationReason: boolean; ageFlag: boolean; reviewFields: ReviewField[] }): { name: string; message: string } | null {
+  const empty = (name: string) => !value(name).trim();
+  // Every verdict needs the note. The rest only matters to an approval: hours are only credited then.
+  if (empty("note")) return { name: "note", message: "Write a note to the builder before deciding." };
+  if (verdict !== "approved") return null;
+  for (const field of reviewFields.filter((f) => f.required)) {
+    const name = `${FIELD_PREFIX}${field.id}`;
+    if (field.kind === "checkbox" ? !checked(name) : empty(name))
+      return { name, message: field.kind === "checkbox" ? `Tick "${field.label}" to approve.` : `Answer "${field.label}" to approve.` };
+  }
+  if (value("technicalFeatures").trim().length < TECHNICAL_FEATURES_MIN)
+    return { name: "technicalFeatures", message: `Technical features needs at least ${TECHNICAL_FEATURES_MIN} characters.` };
+  if (needsDeflationReason && empty("deflationReason")) return { name: "deflationReason", message: "Say why you're lowering the hours before deciding." };
+  if (ageFlag && empty("ageJustification")) return { name: "ageJustification", message: "Age justification is required before deciding." };
+  if (empty("notes")) return { name: "notes", message: "Additional notes is required before approving." };
+  return null;
+}
+
 function PayoutRow({ label, value, strong = false }: { label: ReactNode; value: ReactNode; strong?: boolean }) {
   return (
     <div className="flex justify-between gap-3">
@@ -811,23 +839,16 @@ export function ReviewForm({
     if (verdict === "needs_changes" && hasUnfilledMacroPlaceholder(noteRef.current?.value ?? "")) {
       return fail(noteRef.current, "Specify what's missing from the README before requesting changes.");
     }
-    // Hours are only credited on an approve, so only an approve needs the reason.
-    if (verdict === "approved" && needsDeflationReason && !deflationReasonRef.current?.value.trim())
-      return fail(deflationReasonRef.current, "Say why you're lowering the hours before deciding.");
-    if (verdict === "approved" && ageFlag && !ageJustificationRef.current?.value.trim())
-      return fail(ageJustificationRef.current, "Age justification is required before deciding.");
-    if (verdict === "approved") {
-      for (const field of reviewFields.filter((f) => f.required)) {
-        const el = formRef.current?.querySelector<HTMLInputElement | HTMLSelectElement>(`[name="${FIELD_PREFIX}${field.id}"]`);
-        const answered = el instanceof HTMLInputElement && el.type === "checkbox" ? el.checked : Boolean(el?.value.trim());
-        if (!answered) return fail(el ?? null, field.kind === "checkbox" ? `Tick "${field.label}" to approve.` : `Answer "${field.label}" to approve.`);
-      }
-    }
-    if (required) {
-      if ((technicalFeaturesRef.current?.value.trim().length ?? 0) < TECHNICAL_FEATURES_MIN)
-        return fail(technicalFeaturesRef.current, `Technical features needs at least ${TECHNICAL_FEATURES_MIN} characters.`);
-      if (!notesRef.current?.value.trim()) return fail(notesRef.current, "Additional notes is required before approving.");
-    }
+    const control = (name: string) => formRef.current?.querySelector<HTMLInputElement>(`[name="${name}"]`);
+    const missing = firstMissingField({
+      verdict,
+      value: (name) => control(name)?.value ?? "",
+      checked: (name) => control(name)?.checked ?? false,
+      needsDeflationReason,
+      ageFlag,
+      reviewFields,
+    });
+    if (missing) return fail(control(missing.name), missing.message);
     // Anything else the browser would reject (an hours value off the 0.1 step,
     // above the cap, ...): named here, since its own bubble can be scrolled
     // out of view.
@@ -884,7 +905,13 @@ export function ReviewForm({
     setPendingVerdict(null);
     setUndone(true);
     // The Undo button is about to unmount: put focus back on the verdict buttons (they re-enable on this render).
-    requestAnimationFrame(() => verdictRowRef.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus());
+    // With another tab open the form is hidden and cannot take focus, so it goes to the open tab instead.
+    requestAnimationFrame(() => {
+      const button = verdictRowRef.current?.querySelector<HTMLButtonElement>("button:not(:disabled)");
+      button?.focus();
+      if (document.activeElement !== button)
+        formRef.current?.closest("[data-review-panel]")?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
+    });
   };
 
   // Escape cancels a verdict that is counting down, for a keyboard user who never reaches the Undo button.

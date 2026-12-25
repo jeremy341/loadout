@@ -70,6 +70,7 @@ export function ReviewClosed({
     return (
       <Callout tone="neutral" icon="clock">
         Passed the first review. Parked until Telescreen returns its fraud score; the Ore stays pending.
+        An owner can move it on from Actions.
       </Callout>
     );
   if (isFinalStage)

@@ -49,6 +49,7 @@ import {
   mayShelve,
   RERUN_GAP_MINUTES,
   maySendBack,
+  maySkipFraudScore,
   mayUnship,
   authorizeShip,
   NOTE_STATUSES,
@@ -486,7 +487,11 @@ function personCaps(formData: FormData, fresh: readonly DeskShip["journals"][num
     if (value === "" || !authors.has(authorId)) continue;
     const hours = Number(value);
     if (!Number.isFinite(hours) || hours < 0) return { ok: false, message: "Each person's hours must be a number of 0 or more." };
-    for (const [seq, kept] of capAuthorMinutes(entries, authorId, Math.round(hours * 10) * 6)) out.set(seq, kept);
+    // The box is prefilled to a tenth of an hour, so a value at or above the kept time to a tenth is not a cut.
+    const tenths = Math.round(hours * 10);
+    const have = entries.filter((entry) => entry.authorId === authorId).reduce((sum, entry) => sum + entry.keptMinutes, 0);
+    if (tenths >= tenthsOfHour(have)) continue;
+    for (const [seq, kept] of capAuthorMinutes(entries, authorId, tenths * 6)) out.set(seq, kept);
   }
   return { ok: true, value: out };
 }
@@ -994,6 +999,28 @@ export async function sendBackShip(_prev: FormState, formData: FormData): Promis
     refresh(ship);
     if (voidPayout) await payoutRemoved({ id: ship.id }, now);
     return { status: "saved", message: `Saved. The ship is back in the first-pass queue.${payoutRemovalNote(removal)}` };
+  });
+}
+
+// A ship parked for its fraud score moves to the second pass without one (owner only). It is for a ship the fraud service will
+// never score, so the reason is kept where the final reviewer reads it: the audit log and the ship's notes.
+export async function skipFraudScore(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { viewer, actor } = await context();
+  const ship = await shipFrom(formData);
+  if (!ship) return error(NOT_FOUND);
+  const gate = maySkipFraudScore(actor, ship.facts);
+  if (!gate.ok) return error(gate.message);
+  const reason = checkReason(formData.get("reason"));
+  if (!reason.ok) return error(reason.message, "reason");
+  return run(async () => {
+    const now = new Date();
+    await db().$transaction(async (tx) => {
+      must(await tx.project.updateMany({ where: { id: ship.id, status: PARKED_STATUS, heldAt: null, ...LIVE_PROJECT }, data: { status: "second-pass", statusChangedAt: now } }));
+      await audit(tx, { actorId: actor.id, action: "review.fraud_skip", ship, reason: reason.reason, before: { status: PARKED_STATUS }, after: { status: "second-pass", reviewer: viewer.displayName } });
+      await audit(tx, { actorId: actor.id, action: "review.note", ship, reason: reason.reason, after: { body: `Moved to Spot check without a fraud score: ${reason.reason}`, reviewer: viewer.displayName } });
+    });
+    refresh(ship);
+    return { status: "saved", message: "Saved. The ship is in Spot check, without a fraud score." };
   });
 }
 

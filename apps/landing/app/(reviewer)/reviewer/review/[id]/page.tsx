@@ -37,6 +37,7 @@ import { FirstPassCard } from "@/reviewer-dash/app/_components/FirstPassCard";
 import {
   beginReviewClaim,
   rerunShipEvidence,
+  moveToSpotCheck,
   sendBackToFirstPass,
   unshipProject,
   toggleProjectPeak,
@@ -245,6 +246,7 @@ export default async function ReviewDetail({
         : unshipWarning(p.status)
       : null;
   const canSendBack = sendBackRefusal(access, gateShip) === null && canReview;
+  const canSkipFraud = isReal && p.status === "fraud_review" && access.isOwner && !isOwn && !isHeld && !shelved;
   const shippedAt = (p as { shipped_at?: string | null }).shipped_at ?? null;
   const erasure = isReal ? (await erasureNotices([p.id], { viewerId: access.session.personId })).get(p.id) : undefined;
   // Viewing must never reserve a project; only an explicit POST may claim it.
@@ -702,7 +704,7 @@ export default async function ReviewDetail({
   // The journal share link, for owners and final reviewers only, on a real ship that is not banned (the public page refuses one).
   const share = isReal && !p.banned_at && (access.isOwner || access.canSecondPass) ? await shareState(p.id) : null;
   const canShare = share !== null && (share.token !== null || (access.isOwner && share.canCreate));
-  const noActions = !showHold && !canSendBack && !unshipNote && firstPassPay === null && !canExtend && !canReview && !canShare;
+  const noActions = !showHold && !canSkipFraud && !canSendBack && !unshipNote && firstPassPay === null && !canExtend && !canReview && !canShare;
   const actionsTab = (
     <div className="flex flex-col gap-4 pt-4">
       {showHold && (
@@ -726,6 +728,22 @@ export default async function ReviewDetail({
         </Details>
       )}
 
+
+      {canSkipFraud && (
+        <Details summary="Move to Spot check without a fraud score">
+          <form action={moveToSpotCheck} className="flex flex-col gap-3">
+            <input type="hidden" name="projectId" value={p.id} />
+            <p className="hc-caption text-sm">
+              For a ship the fraud service will not score. It skips that check, and your reason is kept in the ship&apos;s notes for
+              the final reviewer. The Ore stays pending.
+            </p>
+            <Textarea aria-label="Why skip the fraud score" name="reason" required rows={2} placeholder="Why move this on without a score (internal)..." />
+            <ActionButton variant="cream" pendingLabel="Moving..." confirm="Move this ship to Spot check without a fraud score?">
+              Move to Spot check
+            </ActionButton>
+          </form>
+        </Details>
+      )}
 
       {canSendBack && (
         <Details summary="Send back to first pass">

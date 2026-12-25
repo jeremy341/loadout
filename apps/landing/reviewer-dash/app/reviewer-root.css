@@ -73,6 +73,13 @@ html[data-motion-paused="true"] .reviewer-root *::after {
   font-size: calc(12px * var(--reviewer-reading-scale, 1));
   line-height: 1.45;
 }
+/* The public site's stylesheet zeroes margins on every h1, h2, h3 and p, outside any cascade layer, so it also beat the desk's own
+   spacing classes (mt-3, mb-4). Give those elements back to the layered styles. Specificity stays below any class, so a desk
+   class that sets a margin still wins. */
+body :where(.reviewer-root) :is(h1, h2, h3, p) {
+  margin: revert-layer;
+}
+
 /* A project row with no cover image: a gray square with the project's first letter. (Its track tone is no longer a colour.) */
 .rv-thumb {
   display: grid;

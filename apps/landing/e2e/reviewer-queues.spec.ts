@@ -69,7 +69,7 @@ test("pagination preserves filters and a new size starts from page one", async (
   await expect(page.getByText(/^Showing 1 to \d+ of \d+$/)).toBeVisible();
 
   await page.goto("/review/audit");
-  await expect(page.getByRole("link", { name: "Audit notes" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("navigation", { name: "Review sections" }).getByRole("button", { name: "Audit notes" })).toHaveAttribute("aria-current", "true");
   await expect(page.getByText(/^Showing \d+ to \d+ of \d+$/)).toBeVisible();
 });
 

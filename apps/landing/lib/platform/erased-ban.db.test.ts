@@ -22,7 +22,7 @@ let ownerId = "";
 const OWNER = () => ({ personId: ownerId, isOwner: true, isReviewer: true, canSecondPass: true }) as never;
 
 function identity(name: string): HcaIdentity {
-  return { id: `ident!${RUN}-${name}`, email: `${RUN}-${name}@example.test.invalid`, displayName: `Real ${name}`, verificationStatus: "verified", slackId: null, shipTo: null };
+  return { id: `ident!${RUN}-${name}`, email: `${RUN}-${name}@example.test.invalid`, displayName: `Real ${name}`, verificationStatus: "verified", slackId: null, shipTo: null, hasAddress: null };
 }
 
 async function signUp(name: string): Promise<string> {

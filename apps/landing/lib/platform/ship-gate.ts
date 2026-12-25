@@ -9,20 +9,25 @@
 //   needsChangeNote(project)                     true when the ship must carry a change note
 //   journalTextLength(body), journalTextNeeded(hours), DESCRIPTION_MIN
 //
-// Order: status, description, track, source, demo (optional), journal text (only when an entry is too short), update minimum (updates only), images (a blocker when uploads are on, else waiting), README,
-// eligibility, attestation, change note. Hardware needs one Lapse recording (pasted or from a linked
-// Hackatime project) and the build files; a check waits when its source is unavailable. Software still waits for Hackatime.
-import { formatHours, journalTextLength, journalTextNeeded } from "./journal";
+// Order: status, description, track, source, demo, project image (a blocker when uploads are on, else waiting), journal text (only when an entry is too short), update minimum (updates only), images (a blocker when uploads are on, else waiting), README,
+// eligibility, mailing address, attestation, change note, Hackatime hour (not Hardware). Hardware needs one Lapse recording (pasted or from a linked
+// Hackatime project) and the build files; a check waits when its source is unavailable. The image, the hour and the address are
+// Pixl's ship rules; each blocks only when the builder can clear it here.
+import { formatHours, journalOpen, journalTextLength, journalTextNeeded } from "./journal";
 import { photosNeeded } from "./journal-writer";
 import { checkLinkUrl } from "./profile";
 import { TRACKS } from "./progress";
 import { checkReadme, MIN_README_WORDS, type ReadmeGate } from "./readme";
+import { checkDemoRules } from "./demo-rules";
+import type { LinkVerdict, RepoVerdict } from "./link-check";
 import { checkBuildMedia, checkHardwareFiles } from "./hardware-file-checks";
 import { checkChangeNote, UPDATE_MIN_HOURS, updateMinimumMet } from "./review-rules";
 import { canonicalStatus, isLocked } from "./ship";
 import { LAPSE_HOSTS, validateLapseUrl } from "./lapse";
 
 export const DESCRIPTION_MIN = 40;
+// Pixl's floor for a software ship. Hardware has none.
+export const HACKATIME_MIN_SECONDS = 3600;
 
 export type ShipProject = {
   status: string;
@@ -57,6 +62,8 @@ export type ShipContext = {
   eligibilityRefusal?: string | null;
   // The "not school work, not paid Hack Club work" tick.
   attested?: boolean;
+  // Whether the addresses answered, asked only at submit (link-check.ts). Absent on page previews.
+  links?: { repo: { verdict: RepoVerdict } | null; demo: { verdict: LinkVerdict } | null };
   // README text once the source link check has fetched it. null or undefined: not available yet.
   readmeText?: string | null;
   changeNote?: string | null;
@@ -64,6 +71,12 @@ export type ShipContext = {
   priorApprovedMinutes?: number;
   // True when the LOADOUT_UPLOADS flag is on. Off or undefined: the image check only waits and never blocks.
   uploadsOn?: boolean;
+  // Whether the project has a live cover image. Only read when uploadsOn is true.
+  hasCover?: boolean;
+  // Synced seconds on the Hackatime projects the owner mapped to this project. null or undefined: no real data, so the check waits.
+  hackatimeSeconds?: number | null;
+  // Whether Hack Club Auth held a complete mailing address at the owner's last sign-in. null or undefined: not reported.
+  hasMailingAddress?: boolean | null;
   // File paths from a complete repository tree. Missing or truncated source data leaves Hardware file checks waiting.
   repoFiles?: readonly string[] | null;
   // Recordings reported by a connected source, when that source answered.
@@ -80,7 +93,16 @@ export const SHIP_CODES = [
   "track_required",
   "source_required",
   "source_invalid",
+  "demo_required",
   "demo_invalid",
+  "demo_is_repo",
+  "design_demo_invalid",
+  "build_demo_video_required",
+  "repo_not_git",
+  "repo_not_found",
+  "demo_unreachable",
+  "cover_required",
+  "cover_waiting",
   "journal_too_short",
   "update_minimum",
   "images_waiting",
@@ -89,9 +111,12 @@ export const SHIP_CODES = [
   "readme_too_short",
   "readme_waiting",
   "eligibility_blocked",
+  "address_required",
+  "address_waiting",
   "attestation_required",
   "change_note_required",
   "hackatime_waiting",
+  "hackatime_hours",
   "lapse_required",
   "bom_missing",
   "step_missing",
@@ -156,9 +181,37 @@ export function checkShip(project: ShipProject, journals: readonly ShipJournal[]
   }
 
   const demoText = (project.demoUrl ?? "").trim();
-  if (demoText !== "") {
+  if (demoText === "") {
+    add("demo_required", "Demo address is a public https address", "fail", "Add the public https address of your demo.");
+  } else {
     const demo = checkLinkUrl(demoText, "demo link");
     add("demo_invalid", "Demo address is a public https address", demo.ok ? "pass" : "fail", demo.ok ? "" : demo.message);
+  }
+
+  if (demoText !== "" && checkLinkUrl(demoText, "demo link").ok) {
+    const rule = checkDemoRules({ demoUrl: demoText, isHardware: project.track === "Hardware", finishedBuild: context.finishedBuild });
+    if (rule) add(rule.code, "Demo shows the project working", "fail", rule.message);
+  }
+
+  const repoLink = context.links?.repo?.verdict;
+  if (repoLink === "not-git") {
+    add("repo_not_git", "Source code address is a repository", "fail", "The source address has to be a git repository.");
+  } else if (repoLink === "dead" || repoLink === "blocked") {
+    add("repo_not_found", "Source code address opens", "fail", "The source address does not open. Check it is public and spelled correctly.");
+  }
+  const demoLink = context.links?.demo?.verdict;
+  if (demoLink === "dead" || demoLink === "blocked") {
+    add("demo_unreachable", "Demo address opens", "fail", "The demo address does not open. Check it is public and spelled correctly.");
+  }
+
+  // The cover can only be uploaded while uploads are on and the project is unlocked (a rejected project can ship again while
+  // locked), so outside that the check waits.
+  if (context.uploadsOn === true && context.hasCover === true) {
+    add("cover_required", "Project image", "pass", "");
+  } else if (context.uploadsOn === true && context.hasCover === false && journalOpen(canonicalStatus(project.status))) {
+    add("cover_required", "Project image", "fail", "Upload a project image on the project page.");
+  } else {
+    add("cover_waiting", "Project image", "waiting", "A project image can't be added here right now. This does not block you.");
   }
 
   // Journals are optional, as in Pixl: no entry is needed to ship, and there is no entry-per-hours rule. The text rule is checked
@@ -223,6 +276,14 @@ export function checkShip(project: ShipProject, journals: readonly ShipJournal[]
   const refusal = context.eligibilityRefusal === undefined ? "Eligibility could not be confirmed." : context.eligibilityRefusal;
   add("eligibility_blocked", "Account is eligible", refusal === null ? "pass" : "fail", refusal ?? "");
 
+  if (context.hasMailingAddress === true) {
+    add("address_required", "Mailing address on Hack Club Auth", "pass", "");
+  } else if (context.hasMailingAddress === false) {
+    add("address_required", "Mailing address on Hack Club Auth", "fail", "Add your mailing address to your Hack Club Auth account, then sign out of LOADOUT and sign in again.");
+  } else {
+    add("address_waiting", "Mailing address on Hack Club Auth", "waiting", "LOADOUT can't check for a mailing address yet. This does not block you.");
+  }
+
   add(
     "attestation_required",
     "Not school work and not paid Hack Club work",
@@ -280,7 +341,17 @@ export function checkShip(project: ShipProject, journals: readonly ShipJournal[]
           : "This check is waiting for reliable finished-build and media status. It does not block you.",
     );
   } else {
-    add("hackatime_waiting", "Hackatime hours", "waiting", "Waiting for Hackatime. It does not block you yet.");
+    const seconds = context.hackatimeSeconds;
+    if (typeof seconds === "number" && Number.isFinite(seconds)) {
+      add(
+        "hackatime_hours",
+        "At least 1 hour in Hackatime",
+        seconds >= HACKATIME_MIN_SECONDS ? "pass" : "fail",
+        seconds >= HACKATIME_MIN_SECONDS ? "" : "Track at least 1 hour in the Hackatime project linked to this one. New time counts after Hackatime syncs.",
+      );
+    } else {
+      add("hackatime_waiting", "Hackatime hours", "waiting", "Waiting for Hackatime. It does not block you yet.");
+    }
   }
 
   const blockers = items.filter((item) => item.state === "fail").map(({ code, message }) => ({ code, message }));

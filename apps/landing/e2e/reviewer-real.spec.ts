@@ -41,6 +41,7 @@ async function shipProject(page: Page, name: string) {
     description: "A small tool that turns a messy log file into a tidy table for quick reading by people.",
     // The README gate only fetches GitHub sources; other hosts fail closed and keep Submit for review disabled.
     repoUrl: "https://github.com/jeremy341/loadout",
+    demoUrl: "https://example.com/demo",
     track: "Tools",
   });
   await addJournalEntryViaPage(page, {
@@ -130,7 +131,11 @@ async function writeVerdict(page: Page, opts: { note: string; features?: string;
   if (opts.features) await page.getByLabel("Technical features").fill(opts.features);
   if (opts.notes) await page.getByLabel("Additional notes").fill(opts.notes);
   await page.getByLabel("Note to the builder").fill(opts.note);
-  if (opts.reason) await page.getByRole("button", { name: opts.reason }).click();
+  if (opts.reason) {
+    // The preset reasons appear after the first press of Request changes; the second press sends.
+    await page.getByRole("button", { name: opts.button }).click();
+    await page.getByRole("button", { name: opts.reason }).click();
+  }
   await page.getByRole("button", { name: opts.button }).click();
 }
 

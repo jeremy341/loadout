@@ -59,7 +59,7 @@ async function project(builder: string, over: Record<string, unknown> = {}, entr
   const row = await db().project.create({
     data: {
       ownerId: builder, title, track: "Tools", status: "submitted", submittedAt: now, firstShippedAt: now,
-      description: "A project description that is long enough for the ship check to accept it as written.", repoUrl: "https://github.com/example/shelf", ...over,
+      description: "A project description that is long enough for the ship check to accept it as written.", repoUrl: "https://github.com/example/shelf", demoUrl: "https://shelf.example.dev/demo", ...over,
     },
     select: { id: true, seq: true },
   });

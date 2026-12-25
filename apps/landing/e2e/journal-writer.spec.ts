@@ -403,6 +403,7 @@ test("a submitted project's journal writer is locked and shows no form", async (
       description: "A small tool that turns a messy log file into a tidy table for quick reading.",
       // The README gate only reads GitHub sources; another host fails closed and keeps Submit for review disabled.
       repoUrl: "https://github.com/jeremy341/loadout",
+      demoUrl: "https://example.com/demo",
       track: "Tools",
     });
     await addJournalEntryViaPage(page, {

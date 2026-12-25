@@ -12,7 +12,7 @@ const dbFake = {
   project: {
     findFirst: mock(async () => ({
       id: "p1", status: "draft", description: null, track: "Tools", repoUrl: "https://github.com/example/tool",
-      demoUrl: null, isUpdate: false, resubmitCount: 0, approvedMinutes: 0, firstShippedAt: null,
+      demoUrl: "https://tool.example.dev/demo", isUpdate: false, resubmitCount: 0, approvedMinutes: 0, firstShippedAt: null,
     })),
     updateMany: mock(async (args: { where: { status?: { in?: string[] } }; data: Record<string, unknown> }) => {
       writes.push("project.updateMany");

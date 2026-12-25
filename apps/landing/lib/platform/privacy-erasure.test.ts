@@ -106,7 +106,7 @@ const requestedAt = new Date("2026-11-24T12:00:00.000Z");
 const initialState = (): State => ({
   person: [{
     id: "person-1", email: "builder@example.test", displayName: "Builder Name", handle: "builder", bio: "private bio",
-    birthday: new Date("2010-01-02T00:00:00.000Z"), hcaId: "hca-1", hcaSyncedAt: NOW, verificationStatus: "verified",
+    birthday: new Date("2010-01-02T00:00:00.000Z"), hcaId: "hca-1", hcaSyncedAt: NOW, verificationStatus: "verified", hcaHasAddress: true,
     slackId: "U0123456789", avatar: { url: "private" }, statsVisible: true, bannedAt: null, banReason: null, createdAt: requestedAt,
   }],
   erasureRequest: [{ id: "request-1", personId: "person-1", status: "requested", requestedAt, scheduledFor: NOW, completedAt: null }],
@@ -271,7 +271,7 @@ describe("completeErasureRequest", () => {
     expect(fake.state.projectCollaborator).toEqual([
       { projectId: "project-2", personId: "person-2", status: "accepted", invitedById: "erased" },
     ]);
-    expect(fake.state.person[0]).toMatchObject({ displayName: "Deleted account", handle: null, bio: null, birthday: null, hcaId: null, slackId: null, statsVisible: false });
+    expect(fake.state.person[0]).toMatchObject({ displayName: "Deleted account", handle: null, bio: null, birthday: null, hcaId: null, hcaHasAddress: null, slackId: null, statsVisible: false });
     expect(fake.state.person[0].email).toMatch(/@invalid\.invalid$/);
     expect(fake.state.rateLimitHit.map(({ key }) => key)).toEqual(["api-ip:203.0.113.1:minute"]);
     expect(fake.state.statSnapshot[0].data).toEqual({ rows: [{ rank: 1, personId: "person-2", handle: "another", hours: 1 }] });

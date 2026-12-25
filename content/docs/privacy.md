@@ -8,6 +8,12 @@ status: draft
 
 Everything on this page is in **Settings**, under **Privacy and data**. LOADOUT hasn't opened to participants, so no real account has been deleted yet. [owner: confirm] The full privacy notice and retention periods are still being finalised, so this page covers what the controls do.
 
+## Your mailing address {#address}
+
+Once the mailing address check is on, sign-in asks Hack Club Auth for your address. There's no address form on LOADOUT. For the ship check, your account keeps only a yes or no: whether Hack Club Auth had a complete address when you last signed in. Your download includes that answer, and deleting your account removes it.
+
+The team can also send parcels to that address. Then an encrypted copy is held while you're signed in, and on an order until it's delivered or cancelled. [owner: confirm] when this is switched on.
+
 ## Public stats {#stats}
 
 Your handle and your hours can appear on the [leaderboard](/docs/community#leaderboard) and in public stats, but only if you turn that on. It starts **off**. When it's on, people see your handle and your hours and nothing else. Turning it off takes effect straight away. [owner: confirm] the leaderboard counts synced tracker hours, not approved hours.

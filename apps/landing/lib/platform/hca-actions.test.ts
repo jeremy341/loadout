@@ -233,6 +233,7 @@ const identity = (overrides: Partial<HcaIdentity> = {}): HcaIdentity => ({
   verificationStatus: null,
   slackId: null,
   shipTo: null,
+  hasAddress: null,
   ...overrides,
 });
 
@@ -279,6 +280,20 @@ describe("bindIdentity", () => {
     personByHcaId = { id: "p2", hcaId: "hca-1", bannedAt: null };
     bannedAtAfter = new Date("2026-11-19T00:00:00Z");
     expect(await bindIdentity(identity(), T0)).toEqual({ error: "account_closed" });
+  });
+
+  test("keeps only a yes or no for the address, and nothing while the scope is off", async () => {
+    const before = process.env.LOADOUT_HCA_ADDRESS;
+    try {
+      process.env.LOADOUT_HCA_ADDRESS = "on";
+      await bindIdentity(identity({ hasAddress: true }), T0);
+      process.env.LOADOUT_HCA_ADDRESS = "";
+      await bindIdentity(identity({ hasAddress: false }), T0);
+    } finally {
+      if (before === undefined) delete process.env.LOADOUT_HCA_ADDRESS;
+      else process.env.LOADOUT_HCA_ADDRESS = before;
+    }
+    expect(personWrites.map((write) => (write as { hcaHasAddress?: boolean | null }).hcaHasAddress)).toEqual([true, null]);
   });
 
   test("does not write a birthday from the identity object", async () => {

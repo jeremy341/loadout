@@ -46,6 +46,7 @@ test("project and ship record fields reach the real reviewer Fit Gate without ch
       capabilityStatement: capability,
       openSourceLicense: "MIT",
       repoUrl: SOURCE,
+      demoUrl: "https://example.com/demo",
       track: "Systems",
     });
     await addJournalEntryViaPage(page, JOURNAL);

@@ -98,8 +98,9 @@ export async function runDoubleDipCheck(projectId: string, deps: DoubleDipDeps =
     if (archive.index) matches.push(...findInArchive(archive.index, repoUrl, demoUrl));
     else skipped.push(archive.configured ? "YSWS archive unavailable" : "YSWS archive not connected");
 
-    // Each person's own claimed time is their journal hours on this project (Hackatime is not linked to the desk yet).
-    const journals = await client.journalEntry.groupBy({ by: ["authorId"], where: { projectId: project.id, tracked: false }, _sum: { hours: true } });
+    // Each person's own claimed time is their journal hours on this project plus this submission's tracked time. Tracked lines an
+    // earlier approval already counted are left out.
+    const journals = await client.journalEntry.groupBy({ by: ["authorId"], where: { projectId: project.id, OR: [{ tracked: false }, { status: { not: "approved" } }] }, _sum: { hours: true } });
     const hoursBy = new Map(journals.map((j) => [j.authorId, j._sum.hours ?? 0]));
     const team = (person: { id: string; displayName: string; slackId: string | null }): TeamMember => ({
       slackId: person.slackId ?? "",

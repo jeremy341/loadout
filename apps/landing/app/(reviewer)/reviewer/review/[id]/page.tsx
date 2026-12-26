@@ -65,6 +65,7 @@ import { ClampText } from "@/reviewer-dash/app/_components/ClampText";
 import { journalPhotos } from "@/reviewer-dash/lib/journalPhotos";
 import type { AiSplit } from "@/reviewer-dash/app/_components/AiSplitNotice";
 import { aiSuggestion, teamAiHours } from "@/reviewer-dash/lib/aiSuggestion";
+import { overlapOf } from "@/reviewer-dash/lib/overlap";
 import { PERSON_CUT_REASON } from "@/lib/platform/team-credit";
 import { checkAsOf, shipChecksForSeq } from "@/lib/platform/fraud/checks";
 import { doubleDipCheck } from "@/reviewer-dash/lib/doubleDipCheck";
@@ -453,6 +454,8 @@ export default async function ReviewDetail({
   const suggestion = isProposedBan
     ? null
     : aiSuggestion({ check: aiTimeCheck, claimed: payoutHours, prior: Number(p.prior_approved_hours) || 0, people: teamRows.length || 1 });
+  // Hours another approval already covered. Not shown to someone on the project, and not on a ban proposal.
+  const overlap = isProposedBan || isOwn ? null : overlapOf(await dipPromise);
   const splitDetail = aiTimeCheck?.detail as { humanSeconds?: unknown; aiSeconds?: unknown } | null | undefined;
   // Never shown to someone on the project: the check is the reviewers' evidence.
   // A team's cut is worked out person by person, from each one's own checked time.
@@ -762,6 +765,7 @@ export default async function ReviewDetail({
               // A first pass nobody has started opens at the suggestion; a later pass keeps what the earlier one decided.
               defaultHours={suggestion && !finalStageVerdict ? suggestion.hours : formDefaultHours}
               aiSuggestion={suggestion ?? undefined}
+              overlap={overlap ?? undefined}
               aiStart={finalStageVerdict ? (p.first_pass_ai_hours != null ? round1(Number(p.first_pass_ai_hours)) : undefined) : suggestion?.aiHours}
               aiCheck={isOwn || !aiTimeCheck ? undefined : (suggestion?.aiHours ?? (Number(splitDetail?.aiSeconds) === 0 && Number(splitDetail?.humanSeconds) > 0 ? 0 : undefined))}
               aiMax={payoutHours - (Number(p.prior_approved_hours) || 0)}

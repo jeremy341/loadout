@@ -22,6 +22,29 @@ export const personCreditOf = (person: PersonHours, value: PersonValue): number 
 export const personAiOf = (person: PersonHours, value: PersonValue): number => round1(Math.min(person.claimed, Math.max(0, Number(value.ai) || 0)));
 
 /** What the time check found and what it takes off, with one click to undo that or to do it. Nothing to say when no AI time was found. */
+export function OverlapLine({ off, where, applied, ours, onSet }: {
+  /** The hours another approval covered. */
+  off: number;
+  where: string;
+  applied: boolean;
+  /** The box holds a figure worked out here, not one the reviewer typed. */
+  ours: boolean;
+  onSet: (on: boolean) => void;
+}) {
+  return (
+    <div className="rv-cut" data-applied={(applied && ours) || undefined}>
+      <span>
+        {applied && ours ? <strong>Auto-deflated {off}h: </strong> : `${off}h `}already approved in {where}.
+      </span>
+      {ours && (
+        <Button type="button" variant="outline" size="sm" onClick={() => onSet(!applied)}>
+          {applied ? "Undo" : `Deflate ${off}h`}
+        </Button>
+      )}
+    </div>
+  );
+}
+
 export function AiCutLine({ claimed, aiHours, available, credit, most, onSet }: {
   /** The new journal hours the share applies to. */
   claimed: number;

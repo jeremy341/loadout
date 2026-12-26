@@ -11,7 +11,8 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
-import { BY_HAND, aiReasonByHand, aiReason, hoursForAi, type AiSuggestion, personCredit, teamAiReason } from "@/reviewer-dash/lib/aiSuggestion";
+import { aiAfter, creditAfter, cutReason, type Overlap } from "@/reviewer-dash/lib/overlap";
+import { BY_HAND, aiReasonByHand, type AiSuggestion, personCredit, teamAiReason } from "@/reviewer-dash/lib/aiSuggestion";
 import { REVIEW_MACROS, MAX_REVIEW_NOTE_LENGTH, expandMacro, hasUnfilledMacroPlaceholder, showReviewMacroPrompt, type CustomReviewMacro } from "@/reviewer-dash/lib/reviewMacros";
 import { dismissReviewerMacroPrompt } from "@/reviewer-dash/app/actions";
 import { reviewProject, applySubmissionEdits, saveReviewDraft, claimForReview, endReviewClaim, sendVerdictOnLeave } from "@/reviewer-dash/app/actions";
@@ -38,7 +39,7 @@ import { actionErrorMessage, isStaleDeployError } from "@/reviewer-dash/app/_ui/
 import { hoursAndMinutes, round1 } from "@/reviewer-dash/lib/hours";
 import { UPDATE_MIN_HOURS } from "@/lib/platform/review-rules";
 import { publishTeamCredit } from "@/reviewer-dash/lib/teamCredit";
-import { AiCutLine, TeamHours, personAiOf, personCreditOf, type PersonHours, type PersonValue } from "./TeamHours";
+import { AiCutLine, OverlapLine, TeamHours, personAiOf, personCreditOf, type PersonHours, type PersonValue } from "./TeamHours";
 import { clearReviewCheer, markReviewCheer } from "@/reviewer-dash/app/_ui/cheerFlag";
 
 type Draft = Record<string, string | number>;
@@ -316,6 +317,7 @@ export function ReviewForm({
   firstAnswers = {},
   firstPass,
   aiSuggestion,
+  overlap,
   aiStart,
   aiCheck,
   aiMax,
@@ -364,6 +366,8 @@ export function ReviewForm({
    * starts from what was already written instead of a blank form. */
   /** Set when the AI time check found AI-assisted time. */
   aiSuggestion?: AiSuggestion;
+  /** Hours another approval already covered (overlap.ts). Solo ships on their first approval. */
+  overlap?: Overlap;
   /** What the "AI hours" box opens with: the earlier pass's figure, or the time check's. */
   aiStart?: number;
   /** The time check's AI hours, shown while the box is empty. */
@@ -438,7 +442,17 @@ export function ReviewForm({
   // The default can come from an earlier reviewer (first or second-pass pass), so
   // it may predate a journal deflation that has since lowered claimedHours. Never
   // start above what can actually be credited (the input's own max).
-  const baseHours = round1(Math.min(defaultHours ?? claimedHours, claimedHours));
+  // Time another approval already covered is off from the start, unless an earlier reviewer put it back.
+  const overlapHours = overlap && team.length <= 1 && priorHours <= 0 ? round1(Math.min(overlap.hours, claimedHours)) : 0;
+  const overlapWhere = overlap?.where ?? "";
+  const autoAi = overlapHours > 0 ? aiAfter(aiSuggestion?.aiHours ?? 0, claimedHours, overlapHours) : 0;
+  const baseHours = overlapHours > 0 && !secondPass ? creditAfter(claimedHours, overlapHours, autoAi) : round1(Math.min(defaultHours ?? claimedHours, claimedHours));
+  const startOverlap = overlapHours > 0 && (!secondPass || Math.abs(baseHours - creditAfter(claimedHours, overlapHours, aiStart ?? 0)) < 0.05);
+  const [overlapOn, setOverlapOn] = useState(startOverlap);
+  const off = overlapOn ? overlapHours : 0;
+  /** What the hours box holds with `ai` AI hours and the overlap on or off. */
+  const creditWith = (ai: number, cut = off) => creditAfter(claimedHours, cut, ai);
+  const reasonWith = (ai: number, cut = off) => cutReason({ claimed: claimedHours, off: cut, where: overlapWhere, ai, paid: priorHours });
   const [soloHours, setHours] = useState(baseHours);
   const [hoursInput, setHoursInput] = useState(String(baseHours));
   // Why changes were asked for (a CHANGE_REASONS code). "track" tells the builder they may change the track.
@@ -513,18 +527,18 @@ export function ReviewForm({
     saveDraft({ hours: total });
   };
   // AI-assisted hours count one third: typing them sets the hours to credit and the reason. Typing the hours leaves them alone.
-  const [aiInput, setAiInput] = useState(aiStart === undefined ? "" : String(aiStart));
+  const [aiInput, setAiInput] = useState(startOverlap && !secondPass ? String(autoAi) : aiStart === undefined ? "" : String(aiStart));
   const aiLimit = round1(Math.max(0, aiMax ?? claimedHours));
   const aiValue = Math.min(aiLimit, Math.max(0, Number(aiInput) || 0));
-  const lastAiReason = useRef(aiSuggestion?.reason ?? "");
+  const lastAiReason = useRef(startOverlap ? reasonWith(secondPass ? (aiStart ?? 0) : autoAi) : (aiSuggestion?.reason ?? ""));
   const onAiHours = (raw: string) => {
     setAiInput(raw);
     hoursEditedRef.current = true;
     const ai = round1(Math.min(aiLimit, Math.max(0, Number(raw) || 0)));
-    const next = hoursForAi(claimedHours, ai);
+    const next = creditWith(ai);
     setHours(next);
     setHoursInput(String(next));
-    const reason = ai > 0 ? aiReason(claimedHours, ai, priorHours) : "";
+    const reason = reasonWith(ai);
     const box = deflationReasonRef.current;
     // A reason the reviewer wrote themselves stays.
     if (box) {
@@ -538,7 +552,8 @@ export function ReviewForm({
   const dropStaleAiReason = (next: number) => {
     const box = deflationReasonRef.current;
     if (!box || box.value !== lastAiReason.current || !lastAiReason.current) return;
-    const reason = next === hoursForAi(claimedHours, aiValue) ? aiReason(claimedHours, aiValue, priorHours) : aiValue > 0 ? aiReasonByHand(aiValue, round1(next - priorHours)) : "";
+    const byHand = aiValue > 0 ? aiReasonByHand(aiValue, round1(next - priorHours)) : off > 0 ? `Changed by hand to ${next}h, ${BY_HAND}` : "";
+    const reason = next === creditWith(aiValue) ? reasonWith(aiValue) : [off > 0 ? reasonWith(0) : "", byHand].filter(Boolean).join(" ");
     box.value = reason;
     lastAiReason.current = reason;
   };
@@ -551,6 +566,20 @@ export function ReviewForm({
     } else if (reason) pendingDraft.current = { deflationReason: reason };
     lastAiReason.current = reason;
   };
+  // Taking the overlap off or putting it back leaves the AI share as it was.
+  const onOverlap = (on: boolean) => {
+    const cut = on ? overlapHours : 0;
+    const full = round1(Math.min(aiLimit, aiCheck || aiSuggestion?.aiHours || 0));
+    const ai = aiValue <= 0 ? 0 : Math.abs(aiValue - aiAfter(full, claimedHours, off)) < 0.05 ? aiAfter(full, claimedHours, cut) : aiAfter(aiValue, claimedHours - off, cut - off);
+    const next = creditWith(ai, cut);
+    setOverlapOn(on);
+    hoursEditedRef.current = true;
+    setAiInput(ai > 0 ? String(ai) : "");
+    setHours(next);
+    setHoursInput(String(next));
+    followReason(reasonWith(ai, cut));
+    saveDraft({ hours: next, aiHours: ai > 0 ? String(ai) : "", overlapOn: on });
+  };
   // A journal deflation changes the hours the AI share applies to. The share stays, so the AI hours and, unless the reviewer
   // typed their own figure, the credited hours follow the new claim.
   const claimBefore = useRef(claimedHours);
@@ -560,11 +589,11 @@ export function ReviewForm({
     if (isTeam || before === claimedHours || aiValue <= 0 || before - priorHours <= 0) return;
     const ai = round1(Math.max(0, (aiValue * (claimedHours - priorHours)) / (before - priorHours)));
     setAiInput(String(ai));
-    if (Math.abs(hours - hoursForAi(before, aiValue)) >= 0.05 && hoursEditedRef.current) return;
-    const next = hoursForAi(claimedHours, ai);
+    if (Math.abs(hours - creditAfter(before, off, aiValue)) >= 0.05 && hoursEditedRef.current) return;
+    const next = creditWith(ai);
     setHours(next);
     setHoursInput(String(next));
-    followReason(ai > 0 ? aiReason(claimedHours, ai, priorHours) : "");
+    followReason(reasonWith(ai));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only a changed claim moves these.
   }, [claimedHours]);
 
@@ -703,7 +732,8 @@ export function ReviewForm({
       setDraftSource("firstPass");
     }
     // Nobody has written anything yet and the box starts at the suggestion, so its reason starts filled in too.
-    if (!draft && aiSuggestion && baseHours === aiSuggestion.hours) pendingDraft.current = { deflationReason: aiSuggestion.reason };
+    if (!draft && startOverlap && !secondPass) pendingDraft.current = { deflationReason: lastAiReason.current };
+    else if (!draft && aiSuggestion && baseHours === aiSuggestion.hours) pendingDraft.current = { deflationReason: aiSuggestion.reason };
     if (!draft && isTeam && !secondPass && teamReason(values)) {
       lastAiReason.current = teamReason(values);
       pendingDraft.current = { deflationReason: lastAiReason.current };
@@ -735,10 +765,12 @@ export function ReviewForm({
       hoursEditedRef.current = true;
       setHours(draft.hours);
       setHoursInput(String(draft.hours));
+      const restored = typeof draft.overlapOn === "number" ? draft.overlapOn === 1 && overlapHours > 0 : overlapOn;
+      setOverlapOn(restored);
       if (typeof draft.aiHours === "string") {
         setAiInput(draft.aiHours);
         // So a restored reason that was filled in still follows the box.
-        lastAiReason.current = aiReason(claimedHours, Number(draft.aiHours) || 0, priorHours);
+        lastAiReason.current = reasonWith(Number(draft.aiHours) || 0, restored ? overlapHours : 0);
       }
     }
     if (isTeam) {
@@ -766,12 +798,13 @@ export function ReviewForm({
   // Callers that just called setHours pass the new value, since
   // state hasn't updated yet inside the same handler.
   const serverDraftTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const saveDraft = (overrides?: { hours?: number; aiHours?: string; changeReason?: string; team?: Record<string, PersonValue> }) => {
+  const saveDraft = (overrides?: { hours?: number; aiHours?: string; overlapOn?: boolean; changeReason?: string; team?: Record<string, PersonValue> }) => {
     onEdit();
     const snapshot = {
       hours: overrides?.hours ?? hours,
       aiHours: overrides?.aiHours ?? aiInput,
       baseHours,
+      overlapOn: (overrides?.overlapOn ?? overlapOn) ? 1 : 0,
       changeReason: overrides?.changeReason ?? changeReason,
       technicalFeatures: technicalFeaturesRef.current?.value ?? "",
       deflationReason: deflationReasonRef.current?.value ?? "",
@@ -1403,12 +1436,15 @@ export function ReviewForm({
             />
           </InlineNumber>
           )}
+          {overlapHours > 0 && (
+            <OverlapLine off={overlapHours} where={overlapWhere} applied={overlapOn} ours={Math.abs(hours - creditWith(aiValue)) < 0.05} onSet={onOverlap} />
+          )}
           <AiCutLine
-            claimed={round1(claimedHours - priorHours)}
+            claimed={round1(claimedHours - priorHours - off)}
             aiHours={round1(aiValue)}
-            available={round1(Math.min(aiLimit, aiCheck || aiStart || 0))}
+            available={aiAfter(round1(Math.min(aiLimit, aiCheck || aiStart || 0)), claimedHours - priorHours, off)}
             credit={newHours}
-            most={round1(claimedHours - priorHours)}
+            most={round1(claimedHours - priorHours - off)}
             onSet={(ai) => onAiHours(String(ai))}
           />
           {priorHours > 0 && <p className="hc-caption text-sm">{round1(priorHours)}h already paid.</p>}

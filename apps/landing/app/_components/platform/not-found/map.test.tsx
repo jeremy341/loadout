@@ -33,7 +33,7 @@ describe("the page", () => {
 
   test("has one heading and the two ways back", () => {
     expect(html.match(/<h1/g)).toHaveLength(1);
-    expect(html).toContain("rock bottom");
+    expect(html).toContain("Page not found");
     expect(html).toContain('href="/dashboard"');
     expect(html).toContain('href="/docs"');
   });

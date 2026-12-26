@@ -77,7 +77,7 @@ test("on a phone the twenty cells make two rows of ten, each wide enough to tap"
 // local storage or database rows and leave no state for later tests to clean up.
 test.describe("track page edge cases", () => {
   const UNKNOWN_TRACK = "/dashboard/tracks/not-a-real-track";
-  const NOT_FOUND_TITLE = "Sorry, you’ve hit rock bottom.";
+  const NOT_FOUND_TITLE = "Page not found";
 
   test("an unknown track slug is a real 404 with no track UI", async ({ page }) => {
     const response = await page.goto(UNKNOWN_TRACK);
@@ -85,7 +85,7 @@ test.describe("track page edge cases", () => {
     await expect(page.getByRole("heading", { level: 1, name: NOT_FOUND_TITLE })).toBeVisible({ timeout: 30000 });
     // The address is named once the client component hydrates, and the way back is the dashboard.
     await expect(page.getByRole("main")).toContainText(UNKNOWN_TRACK);
-    await expect(page.getByRole("main").getByRole("link", { name: /back to the surface/i })).toHaveAttribute("href", "/dashboard");
+    await expect(page.getByRole("main").getByRole("link", { name: "Go home" })).toHaveAttribute("href", "/dashboard");
     // The dashboard layout and Next's own 404 handling both add a robots tag; either one keeps the page out of search.
     await expect(page.locator('meta[name="robots"][content*="noindex"]').first()).toBeAttached();
     // A slug that resolves to no track never renders the track page, its switcher or a level strip.

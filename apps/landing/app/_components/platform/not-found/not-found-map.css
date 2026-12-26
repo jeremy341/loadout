@@ -1,7 +1,5 @@
-/* The participant 404. Tokens only; the title and buttons are the shared ones. */
-.pf .pf-nf { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--pf-space-4); min-height: 70vh; min-width: 0; text-align: center; }
-.pf .pf-nf > * { margin: 0; max-width: 100%; }
-.pf .pf-nf-depth { font-family: var(--pf-font-display); font-size: clamp(56px, 12vw, 160px); line-height: 1; color: var(--pf-cell-off); }
-.pf .pf-nf-depth b { font-weight: 400; white-space: nowrap; }
+/* The participant 404. The header and the sheet are the shared ones; this only places them. */
+.pf .pf-nf { min-width: 0; max-width: var(--pf-narrow, 760px); }
+.pf .pf-nf[data-variant="focus"] { margin-inline: auto; }
 .pf .pf-nf-path { font-family: var(--pf-font-mono); overflow-wrap: anywhere; }
-.pf .pf-nf-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--pf-space-3); }
+.pf .pf-nf-actions { display: flex; flex-wrap: wrap; gap: var(--pf-space-3); }

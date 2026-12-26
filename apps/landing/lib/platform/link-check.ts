@@ -335,6 +335,8 @@ export async function checkLiveLink(url: string, deps: LinkCheckDeps = {}): Prom
   // 401 and 403 mean something is there and wants a sign-in.
   if ((status >= 200 && status < 300) || status === 401 || status === 403) return { verdict: "ok", reason: "it answered" };
   if (status === 408 || status === 429) return { verdict: "unknown", reason: `the host asked us to try later (${status})` };
+  // A fault on the host's side passes, so it never counts against the builder.
+  if (status >= 500) return { verdict: "unknown", reason: `the host could not answer (${status})` };
   return { verdict: "dead", reason: `the host answered ${status}` };
 }
 

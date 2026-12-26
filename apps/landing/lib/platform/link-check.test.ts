@@ -83,10 +83,11 @@ describe("pinnedLookup", () => {
 });
 
 describe("checkLiveLink", () => {
-  test("2xx, 401 and 403 are alive; 404 and 500 are dead; 429 says nothing", async () => {
+  test("2xx, 401 and 403 are alive; 404 is dead; 429 and server errors say nothing", async () => {
     const verdict = async (status: number) => (await checkLiveLink("https://example.com/", world(() => ({ status })).deps)).verdict;
     for (const status of [200, 204, 401, 403]) expect(await verdict(status)).toBe("ok");
-    for (const status of [404, 410, 500]) expect(await verdict(status)).toBe("dead");
+    for (const status of [404, 410]) expect(await verdict(status)).toBe("dead");
+    for (const status of [500, 502, 503]) expect(await verdict(status)).toBe("unknown");
     expect(await verdict(429)).toBe("unknown");
   });
 

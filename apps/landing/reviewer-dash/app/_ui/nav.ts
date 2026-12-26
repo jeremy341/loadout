@@ -66,7 +66,6 @@ export function buildNav(access: AdminAccess): NavModel {
       [true, { href: "/fulfillment", label: "Orders", glyph: "package" }],
       [owner, { href: "/fulfillment/grants", label: "Grants", glyph: "payment" }],
       [owner, { href: "/shop", label: "Shop", glyph: "bag" }],
-      [owner, { href: "/shop-detail", label: "Item details", glyph: "search" }],
       [owner, { href: "/fulfillers", label: "Fulfillers", glyph: "person" }],
     ]))],
     // The owner also has the shop, grants and fulfillers straight in the rail; they stay tabs of Fulfilment too.

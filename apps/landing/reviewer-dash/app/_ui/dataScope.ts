@@ -39,7 +39,7 @@ const SCOPES: readonly (readonly [RegExp, DataScope | null])[] = [
   [/^\/fulfillment\/airbridge-preview(\/|$)/, null],
   // The fulfilment desk reads and writes real orders and claims (lib/platform/fulfilment-desk-data.ts). The roster reads real role
   // grants; they are changed on Team & roles.
-  [/^\/fulfil{1,2}ment(\/|$)/, { ...SAVED, text: "Orders, claims and fulfiller changes are saved to the database. Every change is recorded in the audit history." }],
+  [/^\/fulfil{1,2}ment(\/|$)/, { ...SAVED, quiet: true, text: "Orders, claims and fulfiller changes are saved to the database. Every change is recorded in the audit history." }],
   [/^\/fulfillers(\/|$)/, { ...SAVED, text: "Fulfillers are read from the database. They are added and removed on Team & roles, where every change is in the team log." }],
   // The Overview only reads, and labels its own figures when they are fixtures.
   [/^\/$/, null],
@@ -62,7 +62,7 @@ const SCOPES: readonly (readonly [RegExp, DataScope | null])[] = [
   [/^\/(bans|reports|violations)(\/|$)/, MODERATION],
   [/^\/(events|forms)(\/|$)/, { kind: "mixed", label: "Saved and sample", text: "Events, form settings and submission decisions are saved to the database. Sample rows, shown only in development, are kept in memory." }],
   // The real catalogue (lib/platform/shop-admin-data.ts): shown or hidden, units left and the price, each audited.
-  [/^\/shop(-detail)?(\/|$)/, { ...SAVED, text: "Whether an item is shown, its units left and its price are saved to the database. Every change is recorded in the audit history." }],
+  [/^\/shop(-detail)?(\/|$)/, { ...SAVED, quiet: true, text: "Whether an item is shown, its units left and its price are saved to the database. Every change is recorded in the audit history." }],
   // Budget is preview data only (production shows "not available yet"): one note, in the page head, instead of three.
   [/^\/budget(\/|$)/, { kind: "mixed", label: "Read only", text: "Figures are read from the database each time the page loads. A preview with no database shows invented builders and orders." }],
   [/^\/players(\/|$)/, { kind: "mixed", label: "Saved and sample", text: "Bans, lifts and warnings for real builders are saved to the database. Team, project and profile changes are kept in memory and are gone when the server restarts." }],

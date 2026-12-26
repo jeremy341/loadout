@@ -18,6 +18,7 @@ import {
 } from "@/lib/platform/fulfilment-desk";
 import { listDeskRows, rosterName, type DeskRow } from "@/lib/platform/fulfilment-desk-data";
 import { ListPager } from "@/reviewer-dash/app/_components/ListPager";
+import { FilterSelect } from "./FilterSelect";
 import { StageBadge } from "./parts";
 import "./desk.css";
 
@@ -126,46 +127,16 @@ export default async function FulfilmentListPage({ searchParams }: { searchParam
 
       <section className="fd-tools" aria-label="Find orders">
         <form action="/fulfillment" method="get" role="search" className="fd-search">
-          {filters.stage !== "open" ? <input type="hidden" name="stage" value={filters.stage} /> : null}
-          {filters.type !== "all" ? <input type="hidden" name="type" value={filters.type} /> : null}
           {filters.mine ? <input type="hidden" name="mine" value="1" /> : null}
           {filters.flagged ? <input type="hidden" name="flagged" value="1" /> : null}
           {filters.fulfiller ? <input type="hidden" name="fulfiller" value={filters.fulfiller} /> : null}
-          {filters.sort !== "newest" ? <input type="hidden" name="sort" value={filters.sort} /> : null}
           <label htmlFor="fd-q" className="sr-only">Search orders</label>
           <input id="fd-q" name="q" type="search" className="hc-input" defaultValue={filters.q} maxLength={100} placeholder="Order number, item or handle" />
+          <FilterSelect name="stage" label="Stage" value={filters.stage} options={STAGE_CHIPS} />
+          <FilterSelect name="type" label="Type" value={filters.type} options={TYPE_CHIPS} />
+          <FilterSelect name="sort" label="Sort" value={filters.sort} options={DESK_SORTS.map((sort) => ({ key: sort, label: DESK_SORT_LABEL[sort] }))} />
           <button type="submit" className={buttonClass("outline", "sm")}>Search</button>
         </form>
-        <div className="fd-chip-row">
-          <span className="fd-chip-label" aria-hidden="true">Stage</span>
-          <nav className="fd-chips" aria-label="Filter by stage">
-            {STAGE_CHIPS.map((chip) => (
-              <Link key={chip.key} href={deskHref(filters, { stage: chip.key })} className="fd-chip" aria-current={filters.stage === chip.key ? "page" : undefined}>
-                {chip.label}
-              </Link>
-            ))}
-          </nav>
-        </div>
-        <div className="fd-chip-row">
-          <span className="fd-chip-label" aria-hidden="true">Type</span>
-          <nav className="fd-chips" aria-label="Filter by type">
-            {TYPE_CHIPS.map((chip) => (
-              <Link key={chip.key} href={deskHref(filters, { type: chip.key })} className="fd-chip" aria-current={filters.type === chip.key ? "page" : undefined}>
-                {chip.label}
-              </Link>
-            ))}
-          </nav>
-        </div>
-        <div className="fd-chip-row">
-          <span className="fd-chip-label" aria-hidden="true">Sort</span>
-          <nav className="fd-chips" aria-label="Sort orders">
-            {DESK_SORTS.map((sort) => (
-              <Link key={sort} href={deskHref(filters, { sort })} className="fd-chip" aria-current={filters.sort === sort ? "page" : undefined}>
-                {DESK_SORT_LABEL[sort]}
-              </Link>
-            ))}
-          </nav>
-        </div>
         {filters.fulfiller ? (
           <p className="fd-active-filter">
             Orders claimed or shipped by <strong>{fulfillerName ?? "a former fulfiller"}</strong>.{" "}

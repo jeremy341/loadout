@@ -104,21 +104,21 @@ test.describe("as a fulfiller", () => {
     for (const number of ["LO-9101", "LO-9102", "LO-9103", "LO-9104", "LO-9105", "LO-9107"]) await expect(table(page)).toContainText(number);
     await expect(table(page)).not.toContainText("LO-9106");
 
-    const stages = page.getByRole("navigation", { name: "Filter by stage" });
-    for (const name of ["Open", "Placed", "Sourcing", "Ordered", "Shipped", "Delivered", "Cancelled", "All"]) await expect(stages.getByRole("link", { name, exact: true })).toBeVisible();
-    await expect(stages.getByRole("link", { name: "Open", exact: true })).toHaveAttribute("aria-current", "page");
+    const stage = page.getByRole("combobox", { name: "Stage" });
+    await expect(stage.locator("option")).toHaveText(["Open", "Placed", "Sourcing", "Ordered", "Shipped", "Delivered", "Cancelled", "All"]);
+    await expect(stage).toHaveValue("open");
 
-    await stages.getByRole("link", { name: "Delivered", exact: true }).click();
+    await stage.selectOption("delivered");
     await expect(page).toHaveURL(/stage=delivered/);
     await expect(table(page)).toContainText("LO-9106");
     await expect(table(page)).not.toContainText("LO-9101");
 
-    await stages.getByRole("link", { name: "All", exact: true }).click();
+    await stage.selectOption("all");
     // The search form carries the current filters, so wait for the All page before searching from it.
-    await expect(stages.getByRole("link", { name: "All", exact: true })).toHaveAttribute("aria-current", "page");
+    await expect(table(page)).toContainText("LO-9101");
     await page.getByRole("searchbox", { name: "Search orders" }).fill("LO-9105");
     await page.getByRole("button", { name: "Search", exact: true }).click();
-    await expect(page).toHaveURL(/stage=all&q=LO-9105/);
+    await expect(page).toHaveURL(/q=LO-9105&stage=all/);
     await expect(table(page).locator("tbody tr")).toHaveCount(1);
     await expect(table(page)).toContainText("LO-9105");
   });

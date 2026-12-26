@@ -10,6 +10,7 @@ import { OWN_PASS_MESSAGE,
   mayRelease,
   mayUnship,
   maySendBack,
+  maySkipFraudScore,
   mayRerunEvidence,
   mayAddNote,
   NOTE_STATUSES,
@@ -287,5 +288,24 @@ describe("the second pass is a second pair of eyes", () => {
   it("lets another final reviewer take it, and an owner finish their own", () => {
     expect(mayClaim({ ...finalReviewer, id: "other" }, passed, NOW).ok).toBe(true);
     expect(mayClaim(owner, ship({ ...unclaimed, firstPassBy: owner.id }), NOW).ok).toBe(true);
+  });
+});
+
+describe("maySkipFraudScore", () => {
+  const parked = (over: Partial<ShipFacts> = {}) => ship({ status: "fraud-review", claimedBy: null, claimedAt: null, claimHeartbeatAt: null, ...over });
+
+  it("lets an owner skip at any time, and a final reviewer only while no score can come", () => {
+    for (const noScoreComing of [true, false]) expect(maySkipFraudScore(owner, parked(), noScoreComing).ok).toBe(true);
+    expect(maySkipFraudScore(finalReviewer, parked(), true).ok).toBe(true);
+    expect(maySkipFraudScore(finalReviewer, parked(), false).ok).toBe(false);
+    for (const noScoreComing of [true, false]) expect(maySkipFraudScore(reviewer, parked(), noScoreComing).ok).toBe(false);
+  });
+
+  it("refuses an owner on their own ship, a held one, hardware and a ship that is not parked", () => {
+    expect(maySkipFraudScore(owner, parked({ ownerId: "own" }), false).ok).toBe(false);
+    expect(maySkipFraudScore(owner, parked({ collaboratorIds: ["own"] }), false).ok).toBe(false);
+    expect(maySkipFraudScore(owner, parked({ heldAt: minutesAgo(5), heldBy: "fin" }), false).ok).toBe(false);
+    expect(maySkipFraudScore(owner, parked({ kind: "hardware" }), false).ok).toBe(false);
+    for (const status of ["in-review", "second-pass", "approved"]) expect(maySkipFraudScore(owner, ship({ status }), false).ok).toBe(false);
   });
 });

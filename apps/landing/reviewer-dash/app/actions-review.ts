@@ -919,7 +919,7 @@ export async function sendBackToFirstPass(formData: FormData): Promise<void> {
 }
 
 // A parked software ship moves to Spot check with no fraud score. Real ships only; the platform action checks the switch, the
-// person and the ship again.
+// person, the ship and the owner's reason again.
 export async function continueWithoutFraudScore(formData: FormData): Promise<void> {
   const access = await requireReviewAction("reviewer");
   await requireGuidelinesAck(access);

@@ -204,15 +204,15 @@ export function mayHold(actor: ReviewActor, ship: ShipFacts, reason: string, now
   return placed;
 }
 
-// Moving a parked software ship on with no fraud score (fraud/config.ts approvesWithoutFraudScore), for an owner or a final
-// reviewer, as Pixl's manual skip of its fraud desk.
-export function maySkipFraudScore(actor: ReviewActor, ship: ShipFacts, available: boolean): Checked<true> {
-  if (!available) return deny("A ship can't move on without a fraud score here.");
+// Moving a parked software ship on with no fraud score, as Pixl's manual skip of its fraud desk. An owner may at any time; a final
+// reviewer only while no score can come (`noScoreComing`, fraud/config.ts approvesWithoutFraudScore).
+export function maySkipFraudScore(actor: ReviewActor, ship: ShipFacts, noScoreComing: boolean): Checked<true> {
   if (ship.status !== "fraud-review" || ship.kind !== "software") return deny("Only a software ship waiting for its fraud score can move on without one.");
   const own = authorizeShip(actor, ship);
   if (!own.ok) return own;
   if (ship.heldAt) return deny("This project is on hold. Release the hold first.");
   if (!isFinalReviewer(actor)) return deny("Only an owner or a final reviewer can move a ship on without a fraud score.");
+  if (!actor.isOwner && !noScoreComing) return deny("Only an owner can move a ship on while its fraud score may still come.");
   return yes(true);
 }
 

@@ -249,6 +249,8 @@ export default async function ReviewDetail({
   const noScoreComing = approvesWithoutFraudScore();
   const unscored = !!deskShip && ["fraud_review", "second_review", "approved"].includes(p.status) && (await noFraudScore(db(), deskShip));
   const canSkipScore = unscored && noScoreComing && p.status === "fraud_review" && finalReviewer && access.isReviewer && !isOwn;
+  // At any other time an owner may still move it on, with a reason, from Actions (review-decisions.ts maySkipFraudScore).
+  const ownerSkipsScore = !noScoreComing && deskShip?.kind === "software" && p.status === "fraud_review" && access.isOwner && !isOwn && !isHeld && !shelved;
   const shippedAt = (p as { shipped_at?: string | null }).shipped_at ?? null;
 
   // ---- Read-only evidence lookups. Hackatime and Lapse come from stored rows; only the YSWS archive may be external.
@@ -884,7 +886,7 @@ export default async function ReviewDetail({
   const canShare = share !== null && (share.token !== null || (access.isOwner && share.canCreate));
   // The ban button is in the verdict form, which someone previewing another reviewer's ship does not get.
   const banOnReviewTab = canReview && canBan && !claimedByOther;
-  const noActions = !showHold && !canSendBack && !unshipNote && firstPassPay === null && !canExtend && !banOnReviewTab && !canShare;
+  const noActions = !showHold && !ownerSkipsScore && !canSendBack && !unshipNote && firstPassPay === null && !canExtend && !banOnReviewTab && !canShare;
   const actionsTab = (
     <div className="flex flex-col gap-4 pt-4">
       {showHold && (
@@ -905,6 +907,18 @@ export default async function ReviewDetail({
         </Details>
       )}
 
+      {ownerSkipsScore && (
+        <Details summary="Move to Spot check without a fraud score">
+          <form action={continueWithoutFraudScore} className="flex flex-col gap-3">
+            <input type="hidden" name="projectId" value={p.id} />
+            <p className="hc-caption text-sm">Skips the fraud score, and the Ore stays pending. The audit record says no score was run.</p>
+            <Textarea aria-label="Why skip the fraud score" name="reason" required rows={2} placeholder="Why move this on without a score (internal)..." />
+            <ActionButton variant="cream" pendingLabel="Moving..." confirm="Move this ship to Spot check without a fraud score?">
+              Move to Spot check
+            </ActionButton>
+          </form>
+        </Details>
+      )}
 
       {canSendBack && (
         <Details summary="Send back to first pass">

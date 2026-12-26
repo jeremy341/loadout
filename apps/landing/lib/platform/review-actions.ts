@@ -11,7 +11,7 @@
 //   heartbeat                    ship, awayMinutes (5 or more releases the claim)
 //   decideJournal                ship, journalId (or journalSeq), action (approve-all | partial | clarify | reject), keptMinutes or hours, reason
 //   sendBackShip / unshipProject also take voidPayout ("on": remove the first-pass reviewer's pending pay, payout-removal.ts)
-//   skipFraudScore               ship (only while approvesWithoutFraudScore; fraud-review to second-pass with no score)
+//   skipFraudScore               ship reason (fraud-review to second-pass with no score; an owner any time, a final reviewer only while approvesWithoutFraudScore)
 //   reviewVerdict                ship, verdict (approved | needs_changes | ban), note, reasonCode, auditNote, repoOpened ...,
 //                                revealName and notifyOnResubmit ("1" when ticked; review-notify.ts sends what they ask for)
 //   placeHold / releaseHold      ship, reason
@@ -758,18 +758,24 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
 
 // ---- Hold ----
 
-// A parked software ship moves to the second pass with no fraud score, while the switch for it is on and Telescreen is off.
+// A parked software ship moves to the second pass with no fraud score. While the switch for it is on and Telescreen is off, the
+// record gives that as the reason. At any other time it is an owner's own call, so they write why, and the reason also goes in the
+// ship's notes, where the final reviewer reads it.
 export async function skipFraudScore(_prev: FormState, formData: FormData): Promise<FormState> {
   const { viewer, actor } = await context();
   const ship = await shipFrom(formData);
   if (!ship) return error(NOT_FOUND);
-  const gate = maySkipFraudScore(actor, ship.facts, approvesWithoutFraudScore());
+  const noScoreComing = approvesWithoutFraudScore();
+  const gate = maySkipFraudScore(actor, ship.facts, noScoreComing);
   if (!gate.ok) return error(gate.message);
+  const given = noScoreComing ? { ok: true as const, reason: SKIP_REASON } : checkReason(formData.get("reason"));
+  if (!given.ok) return error(given.message, "reason");
   const now = new Date();
   return run(async () => {
     await db().$transaction(async (tx) => {
       must(await tx.project.updateMany({ where: { id: ship.id, status: PARKED_STATUS, submittedAt: ship.submittedAt, heldAt: null, ...LIVE_PROJECT }, data: { status: "second-pass", statusChangedAt: now, ...CLEAR_CLAIM } }));
-      await audit(tx, { actorId: actor.id, action: FRAUD_SKIP_ACTION, ship, reason: SKIP_REASON, before: { status: PARKED_STATUS }, after: { status: "second-pass", fraudScore: SCORE_NOT_RUN, reviewer: viewer.displayName } });
+      await audit(tx, { actorId: actor.id, action: FRAUD_SKIP_ACTION, ship, reason: given.reason, before: { status: PARKED_STATUS }, after: { status: "second-pass", fraudScore: SCORE_NOT_RUN, reviewer: viewer.displayName } });
+      if (!noScoreComing) await audit(tx, { actorId: actor.id, action: "review.note", ship, reason: given.reason, after: { body: `Moved to Spot check without a fraud score: ${given.reason}`, reviewer: viewer.displayName } });
     });
     refresh(ship);
     return { status: "saved", message: "Moved to Spot check. No fraud score was run." };

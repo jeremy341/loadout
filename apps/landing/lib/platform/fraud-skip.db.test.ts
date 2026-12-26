@@ -1,5 +1,5 @@
 // A software ship parks for its Robert score. With Telescreen not set up nothing can score it, so a switch lets an owner or a
-// final reviewer move it on without one, and everything says no score was run. Run with DATABASE_URL exported and --isolate (the
+// final reviewer move it on without one. An owner may do so at any time, with a reason. Everything says no score was run. Run with DATABASE_URL exported and --isolate (the
 // session and next/cache module mocks are process-wide).
 import { afterAll, beforeEach, describe, expect, mock, test } from "bun:test";
 import { renderToReadableStream } from "react-dom/server";
@@ -20,7 +20,7 @@ mock.module("./session", () => ({ ...realSession, requireAccess: async () => vie
 const realGuard = await import("@/reviewer-dash/lib/guard");
 mock.module("@/reviewer-dash/lib/guard", () => ({
   ...realGuard,
-  requirePage: async () => ({ session: { slackId: viewer.id, personId: viewer.id, name: "Reviewer" }, isOwner: true, isReviewer: true, canSecondPass: true, canFraudReview: true, reviewQueues: "both" }),
+  requirePage: async () => ({ session: { slackId: viewer.id, personId: viewer.id, name: "Reviewer" }, isOwner: (viewer.access as { isOwner?: boolean }).isOwner === true, isReviewer: true, canSecondPass: true, canFraudReview: true, reviewQueues: "both" }),
   requireGuidelinesAck: async () => {},
 }));
 
@@ -84,7 +84,7 @@ const auditNote = buildAuditNote({
   NOTES: "Originality and technical depth were checked against the repo and demo",
 });
 const approve = (seq: number) => A.reviewVerdict(IDLE, form(seq, { verdict: "approve", note: NOTE, auditNote }));
-const skip = (seq: number) => A.skipFraudScore(IDLE, form(seq));
+const skip = (seq: number, reason?: string) => A.skipFraudScore(IDLE, form(seq, reason === undefined ? {} : { reason }));
 const stored = (id: string) => db().project.findUniqueOrThrow({ where: { id } });
 const audits = (id: string, action: string) => db().auditEvent.findMany({ where: { targetId: id, action }, orderBy: { createdAt: "asc" } });
 
@@ -130,12 +130,36 @@ describe.skipIf(!HAS_DB)("approving without a fraud score", () => {
     expect(await approve(row.seq)).toMatchObject({ message: "Saved. Parked until Robert's fraud score clears it. The Ore stays pending." });
     for (const env of [{}, { [SWITCH]: "on", ...TELESCREEN }]) {
       setEnv(env);
-      expect((await skip(row.seq)).status).toBe("error");
+      // A final reviewer waits for the score, and an owner has to say why.
+      signIn(reviewerId, { isOwner: false });
+      expect((await skip(row.seq, "The score is taking too long to come back.")).status).toBe("error");
+      expect(await reviewHtml(row.seq)).not.toContain("Why skip the fraud score");
+      signIn(reviewerId);
+      expect(await skip(row.seq)).toMatchObject({ status: "error", field: "reason" });
       expect((await stored(row.id)).status).toBe("fraud-review");
       const html = await reviewHtml(row.seq);
       expect(html).toContain("Parked until Telescreen returns its fraud score");
       expect(html).not.toContain("No fraud score was run");
       expect(html).not.toContain("Continue without a fraud score");
+    }
+  }, 120_000);
+
+  test("an owner moves it on at any time with a reason, which the audit record and the notes keep", async () => {
+    const reason = "The builder waited a week and the repo checks out.";
+    for (const [name, env] of [["owner-off", {}], ["owner-telescreen", TELESCREEN]] as const) {
+      setEnv({});
+      const row = await ship(name);
+      expect((await approve(row.seq)).status).toBe("saved");
+      setEnv(env);
+      expect(await reviewHtml(row.seq)).toContain("Why skip the fraud score");
+      expect((await skip(row.seq, reason)).status).toBe("saved");
+      expect((await stored(row.id)).status).toBe("second-pass");
+      const [skipped] = await audits(row.id, "review.fraud_skip");
+      expect(skipped).toMatchObject({ actorId: reviewerId, reason });
+      expect(skipped?.after).toMatchObject({ status: "second-pass", fraudScore: "not run" });
+      expect((await audits(row.id, "review.note")).map((note) => (note.after as { body?: string }).body)).toEqual([`Moved to Spot check without a fraud score: ${reason}`]);
+      expect(await reviewHtml(row.seq)).toContain("No fraud score was run");
+      expect((await skip(row.seq, reason)).status).toBe("error");
     }
   }, 120_000);
 

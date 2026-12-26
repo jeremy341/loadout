@@ -343,9 +343,9 @@ export async function loadHourStats(days: StatWindow, now: Date = new Date()) {
     cuts[entry.reviewAction === "reject" ? "rejected" : "trimmed"] += Math.max(0, claimed - decided);
     cuts.lowered += entry.totalCutMinutes;
   }
-  // The AI cut is part of the lowered totals, so it is shown on its own and taken out of them.
-  const aiCut = aiCutMinutes(nowFigures.latest);
-  cuts.lowered = Math.max(0, cuts.lowered - aiCut);
+  // AI time lowers a total, not an entry, so its bar comes out of the lowered totals and can never add to them.
+  const aiCut = Math.min(cuts.lowered, aiCutMinutes(nowFigures.latest));
+  cuts.lowered -= aiCut;
 
   const groups = trackGroups(current);
   const inGroup = (tracks: readonly string[], rows: readonly Approval[]) => hoursOf(sum(rows.filter((row) => tracks.includes(row.track)).map((row) => row.minutes)));

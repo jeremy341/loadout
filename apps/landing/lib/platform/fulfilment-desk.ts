@@ -19,7 +19,7 @@ export const DESK_STAGE_LABEL: Record<DeskStage, string> = {
 };
 
 // The stages still waiting on someone. The list opens on these.
-const OPEN_STAGES: readonly DeskStage[] = ["placed", "sourcing", "ordered", "shipped"];
+export const OPEN_STAGES: readonly DeskStage[] = ["placed", "sourcing", "ordered", "shipped"];
 // The steps an order walks through, in order, as the order page lists them.
 export const DESK_STEPS: readonly DeskStage[] = ["placed", "sourcing", "ordered", "shipped", "delivered"];
 
@@ -268,8 +268,6 @@ export function deskRefFor(ref: DeskRef): string {
   return ref.kind === "shop" ? ref.number.toLowerCase() : `co-${ref.id}`;
 }
 
-export const STAGE_FILTERS = ["open", ...DESK_STAGES, "all"] as const;
-export type StageFilter = (typeof STAGE_FILTERS)[number];
 export const TYPE_FILTERS = ["all", "shop", "custom"] as const;
 export type TypeFilter = (typeof TYPE_FILTERS)[number];
 
@@ -284,7 +282,8 @@ export function idleDays(lastAt: Date, now: Date = new Date()): number {
 
 export type DeskFilters = {
   sort: DeskSort;
-  stage: StageFilter;
+  // The stages shown, in their usual order. Never empty.
+  stages: readonly DeskStage[];
   type: TypeFilter;
   mine: boolean;
   flagged: boolean;
@@ -299,15 +298,17 @@ const one = (value: string | string[] | undefined): string => (Array.isArray(val
 
 // Reads the list's address. Unknown values fall back to the defaults; the fulfiller filter is for owners only.
 export function parseDeskFilters(params: Record<string, string | string[] | undefined>, viewerIsOwner: boolean): DeskFilters {
-  const stage = one(params.stage);
-  const type = one(params.type);
+  const asked = [params.stage ?? []].flat();
+  const types = [params.type ?? []].flat();
+  // Ticking both kinds is the same as ticking neither.
+  const type = types.includes("shop") === types.includes("custom") ? "all" : types.includes("shop") ? "shop" : "custom";
   const page = Number(one(params.page));
   const fulfiller = one(params.fulfiller).trim();
   const sort = one(params.sort);
   return {
     sort: (DESK_SORTS as readonly string[]).includes(sort) ? (sort as DeskSort) : "newest",
-    stage: (STAGE_FILTERS as readonly string[]).includes(stage) ? (stage as StageFilter) : "open",
-    type: (TYPE_FILTERS as readonly string[]).includes(type) ? (type as TypeFilter) : "all",
+    stages: stagesAsked(asked),
+    type,
     mine: one(params.mine) === "1",
     flagged: one(params.flagged) === "1",
     q: one(params.q).trim().slice(0, 100),
@@ -316,11 +317,25 @@ export function parseDeskFilters(params: Record<string, string | string[] | unde
   };
 }
 
+// "open" and "all" are shorthands; anything else names one stage. Nothing usable means the open stages.
+function stagesAsked(asked: readonly string[]): readonly DeskStage[] {
+  const picked = DESK_STAGES.filter((stage) => asked.includes(stage) || asked.includes("all") || (asked.includes("open") && OPEN_STAGES.includes(stage)));
+  return picked.length > 0 ? picked : OPEN_STAGES;
+}
+
+// What a set of stages is called: "open", "all", or null for any other mix.
+export function stagePreset(stages: readonly DeskStage[]): "open" | "all" | null {
+  if (stages.length === DESK_STAGES.length) return "all";
+  return stages.length === OPEN_STAGES.length && OPEN_STAGES.every((stage) => stages.includes(stage)) ? "open" : null;
+}
+
 // The list address for a set of filters, with defaults left out so links stay short.
 export function deskHref(filters: DeskFilters, patch: Partial<DeskFilters> = {}): string {
   const next = { ...filters, page: 1, ...patch };
   const params = new URLSearchParams();
-  if (next.stage !== "open") params.set("stage", next.stage);
+  const preset = stagePreset(next.stages);
+  if (preset === "all") params.set("stage", "all");
+  else if (preset === null) for (const stage of next.stages) params.append("stage", stage);
   if (next.type !== "all") params.set("type", next.type);
   if (next.mine) params.set("mine", "1");
   if (next.flagged) params.set("flagged", "1");
@@ -330,13 +345,6 @@ export function deskHref(filters: DeskFilters, patch: Partial<DeskFilters> = {})
   if (next.page > 1) params.set("page", String(next.page));
   const query = params.toString();
   return query ? `/fulfillment?${query}` : "/fulfillment";
-}
-
-// Which stages a stage filter shows.
-export function stagesForFilter(stage: StageFilter): readonly DeskStage[] {
-  if (stage === "open") return OPEN_STAGES;
-  if (stage === "all") return DESK_STAGES;
-  return [stage];
 }
 
 // ---- Custom Orders in the same list ----

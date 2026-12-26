@@ -8,40 +8,42 @@ import {
   DESK_SORTS,
   DESK_STAGE_LABEL,
   DESK_STAGES,
+  OPEN_STAGES,
+  stagePreset,
   deskHref,
   idleDays,
   formatUsd,
   parseDeskFilters,
   type DeskFilters,
-  type StageFilter,
-  type TypeFilter,
 } from "@/lib/platform/fulfilment-desk";
 import { listDeskRows, rosterName, type DeskRow } from "@/lib/platform/fulfilment-desk-data";
 import { ListPager } from "@/reviewer-dash/app/_components/ListPager";
-import { FilterSelect } from "./FilterSelect";
+import { FilterMenu, FilterShortcut } from "./FilterMenu";
 import { StageBadge } from "./parts";
 import "./desk.css";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Fulfilment" };
 
-const STAGE_CHIPS: { key: StageFilter; label: string }[] = [
-  { key: "open", label: "Open" },
-  ...DESK_STAGES.map((stage) => ({ key: stage as StageFilter, label: DESK_STAGE_LABEL[stage] })),
-  { key: "all", label: "All" },
-];
-const TYPE_CHIPS: { key: TypeFilter; label: string }[] = [
-  { key: "all", label: "Shop and Custom" },
+const STAGE_OPTIONS = DESK_STAGES.map((stage) => ({ key: stage, label: DESK_STAGE_LABEL[stage] }));
+const TYPE_OPTIONS = [
   { key: "shop", label: "Shop" },
   { key: "custom", label: "Custom" },
 ];
+
+// The closed menu names one or two stages and counts more.
+function stageSummary(stages: DeskFilters["stages"]): string {
+  const preset = stagePreset(stages);
+  if (preset) return preset === "all" ? "All" : "Open";
+  return stages.length > 2 ? `${stages.length} stages` : stages.map((stage) => DESK_STAGE_LABEL[stage]).join(", ");
+}
 
 function emptyTitle(filters: DeskFilters): string {
   if (filters.q) return `No orders match "${filters.q}".`;
   if (filters.mine) return "Nothing in your queue.";
   if (filters.flagged) return "Nothing flagged over budget.";
-  if (filters.stage === "placed") return "Nothing waiting to be claimed.";
-  if (filters.stage === "open") return "No open orders.";
+  if (filters.stages.join() === "placed") return "Nothing waiting to be claimed.";
+  if (stagePreset(filters.stages) === "open") return "No open orders.";
   return "No orders here.";
 }
 
@@ -132,9 +134,19 @@ export default async function FulfilmentListPage({ searchParams }: { searchParam
           {filters.fulfiller ? <input type="hidden" name="fulfiller" value={filters.fulfiller} /> : null}
           <label htmlFor="fd-q" className="sr-only">Search orders</label>
           <input id="fd-q" name="q" type="search" className="hc-input" defaultValue={filters.q} maxLength={100} placeholder="Order number, item or handle" />
-          <FilterSelect name="stage" label="Stage" value={filters.stage} options={STAGE_CHIPS} />
-          <FilterSelect name="type" label="Type" value={filters.type} options={TYPE_CHIPS} />
-          <FilterSelect name="sort" label="Sort" value={filters.sort} options={DESK_SORTS.map((sort) => ({ key: sort, label: DESK_SORT_LABEL[sort] }))} />
+          <FilterMenu name="stage" label="Stage" summary={stageSummary(filters.stages)} selected={filters.stages} options={STAGE_OPTIONS} multiple>
+            <FilterShortcut href={deskHref(filters, { stages: OPEN_STAGES })}>Open orders</FilterShortcut>
+            <FilterShortcut href={deskHref(filters, { stages: DESK_STAGES })}>All stages</FilterShortcut>
+          </FilterMenu>
+          <FilterMenu
+            name="type"
+            label="Type"
+            summary={filters.type === "all" ? "Shop and Custom" : filters.type === "shop" ? "Shop" : "Custom"}
+            selected={filters.type === "all" ? ["shop", "custom"] : [filters.type]}
+            options={TYPE_OPTIONS}
+            multiple
+          />
+          <FilterMenu name="sort" label="Sort" summary={DESK_SORT_LABEL[filters.sort]} selected={[filters.sort]} options={DESK_SORTS.map((sort) => ({ key: sort, label: DESK_SORT_LABEL[sort] }))} />
           <button type="submit" className={buttonClass("outline", "sm")}>Search</button>
         </form>
         {filters.fulfiller ? (
@@ -147,7 +159,7 @@ export default async function FulfilmentListPage({ searchParams }: { searchParam
 
       {rows.length === 0 ? (
         <EmptyState title={emptyTitle(filters)} icon="package">
-          {filters.q || filters.mine || filters.flagged || filters.fulfiller || filters.type !== "all" || filters.stage !== "open" ? (
+          {filters.q || filters.mine || filters.flagged || filters.fulfiller || filters.type !== "all" || stagePreset(filters.stages) !== "open" ? (
             <Link href="/fulfillment" className="hc-link">Back to open orders</Link>
           ) : (
             "New orders appear here as builders place them."

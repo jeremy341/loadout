@@ -14,7 +14,6 @@ import {
   supplierFromUrl,
   parseDeskFilters,
   parseDeskRef,
-  stagesForFilter,
   statusesFor,
   type NextStepInput,
 } from "./fulfilment-desk";
@@ -48,9 +47,9 @@ describe("stages", () => {
   });
 
   test("Open is every stage still waiting on someone; All is every stage", () => {
-    expect(stagesForFilter("open")).toEqual(["placed", "sourcing", "ordered", "shipped"]);
-    expect(stagesForFilter("all")).toHaveLength(6);
-    expect(stagesForFilter("ordered")).toEqual(["ordered"]);
+    expect(parseDeskFilters({ stage: "open" }, false).stages).toEqual(["placed", "sourcing", "ordered", "shipped"]);
+    expect(parseDeskFilters({ stage: "all" }, false).stages).toHaveLength(6);
+    expect(parseDeskFilters({ stage: "ordered" }, false).stages).toEqual(["ordered"]);
   });
 });
 
@@ -288,7 +287,7 @@ describe("order addresses", () => {
 
 describe("list filters", () => {
   test("the defaults are open orders of every type, page one", () => {
-    expect(parseDeskFilters({}, false)).toEqual({ sort: "newest", stage: "open", type: "all", mine: false, flagged: false, q: "", fulfiller: null, page: 1 });
+    expect(parseDeskFilters({}, false)).toEqual({ sort: "newest", stages: ["placed", "sourcing", "ordered", "shipped"], type: "all", mine: false, flagged: false, q: "", fulfiller: null, page: 1 });
     expect(parseDeskFilters({ sort: "idle" }, false).sort).toBe("idle");
     expect(parseDeskFilters({ sort: "price" }, false).sort).toBe("newest");
     expect(deskHref(parseDeskFilters({ sort: "oldest" }, false))).toBe("/fulfillment?sort=oldest");
@@ -296,7 +295,7 @@ describe("list filters", () => {
 
   test("unknown values fall back, and the search and page are bounded", () => {
     const filters = parseDeskFilters({ stage: "lost", type: "grant", page: "99999999", q: ` ${"x".repeat(150)} ` }, false);
-    expect(filters).toMatchObject({ stage: "open", type: "all", page: 1_000_000 });
+    expect(filters).toMatchObject({ stages: ["placed", "sourcing", "ordered", "shipped"], type: "all", page: 1_000_000 });
     expect(filters.q).toHaveLength(100);
     expect(parseDeskFilters({ page: "-3" }, false).page).toBe(1);
     expect(parseDeskFilters({ page: "2.5" }, false).page).toBe(1);
@@ -309,7 +308,9 @@ describe("list filters", () => {
   });
 
   test("a repeated parameter uses its first value", () => {
-    expect(parseDeskFilters({ stage: ["shipped", "placed"], mine: ["1", "0"] }, false)).toMatchObject({ stage: "shipped", mine: true });
+    expect(parseDeskFilters({ stage: ["shipped", "placed"], mine: ["1", "0"] }, false)).toMatchObject({ stages: ["placed", "shipped"], mine: true });
+    expect(deskHref(parseDeskFilters({ stage: ["sourcing", "placed"], type: ["shop", "custom"] }, false))).toBe("/fulfillment?stage=placed&stage=sourcing");
+    expect(deskHref(parseDeskFilters({ stage: "all" }, false))).toBe("/fulfillment?stage=all");
   });
 
   test("links leave the defaults out and go back to page one when a filter changes", () => {

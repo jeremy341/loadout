@@ -20,10 +20,11 @@ import {
   type DeskSort,
   deskRefFor,
   deskStage,
-  stagesForFilter,
   statusesFor,
   type DeskFilters,
   type DeskStage,
+  DESK_STAGES,
+  OPEN_STAGES,
 } from "./fulfilment-desk";
 import { openShipTo, type ShipTo } from "./ship-to";
 import { GRANT_CARRIER, isFlaggedFromEvents, itemCountOf, UNFULFILLED_STATUS } from "./shop-rules";
@@ -74,7 +75,7 @@ function shopKeys(filters: DeskFilters, viewer: DeskViewer): Prisma.Sql | null {
   if (filters.type === "custom") return null;
   const claimedBy = (personId: string, open: boolean) =>
     Prisma.sql`EXISTS (SELECT 1 FROM "FulfillmentCommitment" f WHERE f."orderId" = o."id" AND f."fulfillerId" = ${personId}${open ? Prisma.sql` AND f."doneAt" IS NULL` : Prisma.empty})`;
-  const stages = stagesForFilter(filters.stage);
+  const { stages } = filters;
   // The stored statuses narrow the scan; the derived stage tells Placed from Sourcing.
   const where = [Prisma.sql`o."status" IN (${list(stages.flatMap(statusesFor))})`, Prisma.sql`s."stage" IN (${list(stages)})`];
   if (filters.mine) where.push(claimedBy(viewer.personId, true));
@@ -106,16 +107,18 @@ function shopKeys(filters: DeskFilters, viewer: DeskViewer): Prisma.Sql | null {
 }
 
 function customKeys(filters: DeskFilters, viewer: DeskViewer): Prisma.Sql | null {
-  // A request still being decided has its own statuses and shows under Open, All and the Custom type. An accepted one is fulfilled
+  // A request still being decided has its own statuses and shows when every stage, or every open one, is ticked. An accepted one is fulfilled
   // like any order and follows the same stages. Custom Orders are never flagged.
   if (filters.type === "shop" || filters.flagged) return null;
+  const all = filters.stages.length === DESK_STAGES.length;
+  const open = OPEN_STAGES.every((stage) => filters.stages.includes(stage));
   const undecided =
-    filters.mine || filters.fulfiller || (filters.stage !== "all" && filters.stage !== "open")
+    filters.mine || filters.fulfiller || !open
       ? Prisma.sql`FALSE`
-      : filters.stage === "all"
+      : all
         ? Prisma.sql`TRUE`
         : Prisma.sql`o."status" IN ('submitted', 'changes_requested', 'quoted')`;
-  const where = [Prisma.sql`(s."stage" IN (${list(stagesForFilter(filters.stage))}) OR (s."stage" IS NULL AND ${undecided}))`];
+  const where = [Prisma.sql`(s."stage" IN (${list(filters.stages)}) OR (s."stage" IS NULL AND ${undecided}))`];
   if (filters.mine) where.push(Prisma.sql`o."claimedById" = ${viewer.personId}`);
   if (filters.fulfiller) where.push(Prisma.sql`o."claimedById" = ${filters.fulfiller}`);
   if (filters.q) {

@@ -1,3 +1,5 @@
+/// <reference types="next/image-types/global" />
+
 import a1Mini from "@/public/loadout/prizes/a1-mini.webp";
 import domainGrant from "@/public/loadout/prizes/domain-grant.webp";
 import esp32 from "@/public/loadout/prizes/esp32.webp";

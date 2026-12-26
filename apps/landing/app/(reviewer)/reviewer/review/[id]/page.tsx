@@ -758,6 +758,7 @@ export default async function ReviewDetail({
               repoUrl={p.repo_url}
               demoUrl={p.demo_url}
               claimedHours={payoutHours}
+              claimedMinutes={realClaim?.minutes}
               // A first pass nobody has started opens at the suggestion; a later pass keeps what the earlier one decided.
               defaultHours={suggestion && !finalStageVerdict ? suggestion.hours : formDefaultHours}
               aiSuggestion={suggestion ?? undefined}

@@ -36,7 +36,7 @@ import { TextareaExpand } from "@/reviewer-dash/app/_ui/TextareaExpand";
 import { ReviewVerdictBar, UNDO_SECONDS } from "./ReviewVerdictBar";
 import "@/reviewer-dash/app/_ui/review-form.css";
 import { actionErrorMessage, isStaleDeployError } from "@/reviewer-dash/app/_ui/actionError";
-import { round1 } from "@/reviewer-dash/lib/hours";
+import { hoursAndMinutes, round1 } from "@/reviewer-dash/lib/hours";
 import { UPDATE_MIN_HOURS } from "@/lib/platform/review-rules";
 import { publishTeamCredit } from "@/reviewer-dash/lib/teamCredit";
 import { AiCutLine, TeamHours, personAiOf, personCreditOf, type PersonHours, type PersonValue } from "./TeamHours";
@@ -303,6 +303,7 @@ export function ReviewForm({
   repoUrl,
   demoUrl,
   claimedHours,
+  claimedMinutes,
   defaultHours,
   journalDeflatedHours = 0,
   secondPass = false,
@@ -338,6 +339,8 @@ export function ReviewForm({
   repoUrl: string | null;
   demoUrl: string | null;
   claimedHours: number;
+  /** The claim to the minute, for showing. A sample ship has none. */
+  claimedMinutes?: number;
   defaultHours?: number;
   /** Hours the credited total already lost to per-journal-entry deflation
    * (Journals tab / setJournalHours), shown apart from what this form lowers. */
@@ -1345,7 +1348,7 @@ export function ReviewForm({
           <>
           <div className="flex items-center justify-between gap-3">
             <span className="hc-label">{priorHours > 0 ? "New time" : "Total time"}</span>
-            <span className="text-sm font-bold tabular-nums">{round1(claimedHours - priorHours)}h</span>
+            <span className="text-sm font-bold tabular-nums">{hoursAndMinutes((claimedMinutes ?? claimedHours * 60) / 60 - priorHours)}</span>
           </div>
           {/* The AI share is set by the line under the box, never typed. */}
           <input type="hidden" name="aiHours" value={aiInput} />

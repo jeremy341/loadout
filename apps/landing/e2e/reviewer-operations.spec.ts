@@ -96,7 +96,7 @@ test("the owner creates, edits, and deletes a participant-visible community goal
     expect(mobileA11y.violations).toEqual([]);
     await page.setViewportSize({ width: 1280, height: 800 });
 
-    await expect(create.getByLabel("Current")).toHaveValue("");
+    await expect(create.getByLabel("Current (manual count only)")).toHaveValue("0");
     await expect(create.getByLabel("Target")).toHaveValue("");
     await create.getByLabel("Key").fill(key);
     await create.getByLabel("Title").fill("Community goal before edit");

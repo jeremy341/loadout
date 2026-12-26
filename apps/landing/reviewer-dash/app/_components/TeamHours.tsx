@@ -37,16 +37,22 @@ export function AiCutLine({ claimed, aiHours, available, credit, most, onSet }: 
   const share = Math.round(((aiHours || available) / claimed) * 100);
   const cut = personCredit(claimed, aiHours || available, most);
   const applied = aiHours > 0 && Math.abs(credit - cut) < 0.05;
-  const off = round1(Math.max(0, Math.min(most, claimed) - cut));
+  const full = round1(Math.min(most, claimed));
+  const off = round1(Math.max(0, full - cut));
+  // The button only switches between the two figures it knows: the full hours and the cut ones. Any other figure is the
+  // reviewer's own, which may already allow for the AI time, so nothing is offered over it.
+  const undone = Math.abs(credit - full) < 0.05;
   return (
     <div className="rv-cut" data-applied={applied || undefined}>
       <span>
         {applied && <strong>Auto-deflated {off}h. </strong>}
         Hackatime reports {share}% AI.
       </span>
-      <Button type="button" variant="outline" size="sm" onClick={() => onSet(applied ? 0 : aiHours || available)}>
-        {applied ? "Undo" : `Deflate ${off}h`}
-      </Button>
+      {(applied || undone) && (
+        <Button type="button" variant="outline" size="sm" onClick={() => onSet(applied ? 0 : aiHours || available)}>
+          {applied ? "Undo" : `Deflate ${off}h`}
+        </Button>
+      )}
     </div>
   );
 }

@@ -220,7 +220,6 @@ export default async function Shop({ range }: { range: StatRange }) {
               tip: { title: row.name, value: plural(row.units, "unit"), share: shareOf(row.units, units, "shown units"), rows: [{ label: "Orders", value: String(row.orders) }] },
             }))}
           />
-          )
         </Card>
       ),
     },

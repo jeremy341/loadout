@@ -174,13 +174,13 @@ function InlineNumber({
 
 // One of the owners' review questions. Required ones are checked before an approve only, so no input is marked required here:
 // sending a ship back never needs them.
-function ReviewFieldInput({ field, onChange }: { field: ReviewField; onChange: () => void }) {
+function ReviewFieldInput({ field, answer = "", onChange }: { field: ReviewField; answer?: string; onChange: () => void }) {
   const name = `${FIELD_PREFIX}${field.id}`;
   const label = field.required ? `${field.label} (required to approve)` : field.label;
   if (field.kind === "checkbox") {
     return (
       <div className="flex flex-col gap-1">
-        <Checkbox name={name} value="1" label={label} onChange={onChange} />
+        <Checkbox name={name} value="1" label={label} defaultChecked={answer === "yes"} onChange={onChange} />
         {field.help && <span className="hc-label-hint">{field.help}</span>}
       </div>
     );
@@ -188,14 +188,14 @@ function ReviewFieldInput({ field, onChange }: { field: ReviewField; onChange: (
   return (
     <Field label={label} hint={field.help || undefined}>
       {field.kind === "select" ? (
-        <NativeSelect name={name} defaultValue="" onChange={onChange}>
+        <NativeSelect name={name} defaultValue={field.options.includes(answer) ? answer : ""} onChange={onChange}>
           <option value="">Choose…</option>
           {field.options.map((option) => <option key={option} value={option}>{option}</option>)}
         </NativeSelect>
       ) : field.kind === "number" ? (
-        <Input name={name} type="number" step="any" onChange={onChange} className="w-40" />
+        <Input name={name} type="number" step="any" defaultValue={answer} onChange={onChange} className="w-40" />
       ) : (
-        <Textarea name={name} rows={2} maxLength={ANSWER_MAX} onChange={onChange} />
+        <Textarea name={name} rows={2} maxLength={ANSWER_MAX} defaultValue={answer} onChange={onChange} />
       )}
     </Field>
   );
@@ -312,6 +312,7 @@ export function ReviewForm({
   team = [],
   priorHours = 0,
   reviewFields = [],
+  firstAnswers = {},
   firstPass,
   aiSuggestion,
   aiStart,
@@ -354,6 +355,8 @@ export function ReviewForm({
   priorHours?: number;
   /** The owners' extra questions for this ship (Review settings, Review fields). Real ships only. */
   reviewFields?: ReviewField[];
+  /** The first pass's answers to them, by field id. */
+  firstAnswers?: Record<string, string>;
   /** The first pass's own audit note + builder note, so the final reviewer
    * starts from what was already written instead of a blank form. */
   /** Set when the AI time check found AI-assisted time. */
@@ -666,6 +669,14 @@ export function ReviewForm({
       ageJustificationRef.current.value = draft.ageJustification;
     if (typeof draft.notes === "string" && notesRef.current) notesRef.current.value = draft.notes;
     if (typeof draft.note === "string" && noteRef.current) noteRef.current.value = draft.note;
+    for (const field of reviewFields) {
+      const name = `${FIELD_PREFIX}${field.id}`;
+      const saved = draft[name];
+      const input = formRef.current?.querySelector<HTMLInputElement>(`[name="${name}"]`);
+      if (typeof saved !== "string" || !input) continue;
+      if (field.kind === "checkbox") input.checked = saved === "1";
+      else input.value = saved;
+    }
     // The deflation reason box only renders once `deflated` is true, which
     // depends on the hours this draft is about to set, so fill it in later.
     pendingDraft.current = draft;
@@ -719,6 +730,13 @@ export function ReviewForm({
       ageJustification: ageJustificationRef.current?.value ?? "",
       notes: notesRef.current?.value ?? "",
       note: noteRef.current?.value ?? "",
+      ...Object.fromEntries(
+        reviewFields.map((field) => {
+          const name = `${FIELD_PREFIX}${field.id}`;
+          const input = formRef.current?.querySelector<HTMLInputElement>(`[name="${name}"]`);
+          return [name, field.kind === "checkbox" ? (input?.checked ? "1" : "") : (input?.value ?? "")];
+        }),
+      ),
       ...(isTeam
         ? Object.fromEntries(
             team.flatMap((person) => {
@@ -1330,7 +1348,7 @@ export function ReviewForm({
         {reviewFields.length > 0 && (
           <div className="flex flex-col gap-3 border-t border-[var(--border)] pt-4">
             <p className="hc-eyebrow">Review questions</p>
-            {reviewFields.map((field) => <ReviewFieldInput key={field.id} field={field} onChange={() => saveDraft()} />)}
+            {reviewFields.map((field) => <ReviewFieldInput key={field.id} field={field} answer={firstAnswers[field.id]} onChange={() => saveDraft()} />)}
           </div>
         )}
 

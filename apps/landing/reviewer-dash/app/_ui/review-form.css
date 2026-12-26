@@ -166,43 +166,34 @@
 .rv-team-note { grid-column: 1 / -1; }
 
 /* The AI time check beside the commits: the ship's pill, then one per person on a team. */
-.rv-ai { display: flex; flex-direction: column; gap: 6px; padding: 12px 16px 0; }
-.rv-ai-people { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.rv-ai-pill,
-.rv-ai-person {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 12px;
-  align-self: flex-start;
-  margin: 0;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  font-size: 0.875rem;
-}
-.rv-ai-pill { padding: 6px 16px; }
-.rv-ai-person { gap: 8px; padding: 4px 12px; font-size: 0.8125rem; }
-.rv-ai-percent { font-size: 1.125rem; }
-.rv-ai[data-ai] .rv-ai-pill { border: 2px solid var(--st-warn); background: var(--st-warn-soft); }
-.rv-ai[data-ai] .rv-ai-percent,
-.rv-ai-person[data-ai] strong { color: var(--st-warn); }
+.rv-ai { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; align-self: flex-start; margin: 12px 16px 0; border: 1px solid var(--border); border-radius: 6px; padding: 4px 10px; font-size: 0.8125rem; }
+.rv-ai[data-ai] { border-color: var(--st-warn); background: var(--st-warn-soft); }
+.rv-ai-mark { color: var(--st-warn); }
 
 /* One person's work: the picker above the evidence tabs. */
 .rv-people {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--s-2);
-  padding: var(--s-3) var(--s-4) 0;
+  gap: 6px;
+  padding: var(--s-2) var(--s-4) 0;
 }
 .rv-people button {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
   border: 1px solid var(--border);
-  border-radius: 999px;
-  padding: var(--s-1) var(--s-3);
+  border-radius: 6px;
+  padding: 3px 10px;
   font-size: 0.8125rem;
 }
+.rv-people button[data-ai] {
+  border-color: var(--st-warn);
+  background: var(--st-warn-soft);
+}
 .rv-people button[aria-pressed="true"] {
-  border-color: var(--text);
-  background: var(--surface-active);
+  outline: 2px solid var(--text);
+  outline-offset: -2px;
   font-weight: 700;
 }
 .rv-commit-author {

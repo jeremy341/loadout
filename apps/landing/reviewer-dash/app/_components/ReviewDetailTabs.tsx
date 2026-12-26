@@ -13,7 +13,7 @@ import { ClampText } from "@/reviewer-dash/app/_components/ClampText";
 import { DipCheckPanel } from "@/reviewer-dash/app/_components/DipCheckPanel";
 import type { DipCheck } from "@/reviewer-dash/lib/doubleDipCheck";
 import type { ReviewArchiveStatus, YswsShip } from "@/reviewer-dash/lib/ysws";
-import { AiSplitNotice, type AiSplit } from "@/reviewer-dash/app/_components/AiSplitNotice";
+import { aiPercent, trackedSplit, AiSplitNotice, type AiSplit } from "@/reviewer-dash/app/_components/AiSplitNotice";
 import { CommitList } from "@/reviewer-dash/app/_components/CommitList";
 import { renderMarkdown } from "@/reviewer-dash/lib/markdown";
 import { HackatimePerson, type HackatimeDetailState } from "./HackatimeDetail";
@@ -328,6 +328,8 @@ export function ReviewDetailTabs({
   const people = Object.entries(contributorNames);
   const person = picked !== null && contributorNames[picked] !== undefined ? picked : null;
   const sampleShip = projectId < 100_000;
+  // The time check's figures, when there are any to show.
+  const split = aiSplit && aiSplit.humanSeconds + aiSplit.aiSeconds > 0 ? aiSplit : null;
   const sampleHackatime = hackatimeReports.some((person) => person.report.sample);
   const [commitsState, setCommitsState] = useState(commits);
 
@@ -446,11 +448,22 @@ export function ReviewDetailTabs({
 
       {people.length > 1 && (
         <div className="rv-people" role="group" aria-label="Show one person's work">
-          {[[null, "Everyone"] as const, ...people].map(([id, name]) => (
-            <button key={id ?? "all"} type="button" aria-pressed={person === id} onClick={() => setPicked(id)}>
-              {name}
-            </button>
-          ))}
+          <button type="button" aria-pressed={person === null} data-ai={split?.aiSeconds ? "" : undefined} title={split ? trackedSplit(split) : undefined} onClick={() => setPicked(null)}>
+            Everyone
+            {split && <strong className="rv-ai-mark">{aiPercent(split)}% AI</strong>}
+            {split && <span>{trackedSplit(split)}</span>}
+            {split?.off != null && <strong>take off {split.off}h</strong>}
+          </button>
+          {people.map(([id, name]) => {
+            const ai = split?.people?.find((row) => row.personId === id);
+            return (
+              <button key={id} type="button" aria-pressed={person === id} onClick={() => setPicked(id)}>
+                {name}
+                {ai && <strong className={ai.percent ? "rv-ai-mark" : undefined}>{ai.percent === null ? "not checked" : `${ai.percent}% AI`}</strong>}
+                {ai !== undefined && ai.off > 0 && <span>take off {ai.off}h</span>}
+              </button>
+            );
+          })}
         </div>
       )}
 
@@ -460,7 +473,7 @@ export function ReviewDetailTabs({
             No repository was read.
           </DataNote>
         )}
-        {aiSplit !== undefined && <AiSplitNotice split={aiSplit} />}
+        {aiSplit !== undefined && (people.length < 2 || !split) && <AiSplitNotice split={aiSplit} />}
         {person !== null && <p className="hc-caption px-4 pt-3 text-sm">Commits aren&rsquo;t linked to people. Pick an author below.</p>}
         <CommitList team={people.length > 1} result={commitsState} projectId={projectId} onCommitsChange={setCommitsState} />
       </div>

@@ -778,6 +778,12 @@ export async function getFirstPassPersonAi(projectId: number): Promise<Record<st
   return found?.person_ai_minutes ?? {};
 }
 
+/** The first pass's answers to the owners' review questions, by field id. */
+export async function getFirstPassFieldAnswers(projectId: number): Promise<Record<string, string>> {
+  const found = (await listReviewAuditsForProject(projectId)).find((a) => a.verdict.startsWith("first_pass_") || a.verdict === "ban_overturned");
+  return Object.fromEntries((found?.field_answers ?? []).map((answer) => [answer.id, answer.value]));
+}
+
 export async function getFirstPassAuditNote(projectId: number): Promise<string | null> {
   // An overturned ban proposal is the newer first pass: it replaces the proposal's note.
   const found = (await listReviewAuditsForProject(projectId)).find((a) => a.verdict.startsWith("first_pass_") || a.verdict === "ban_overturned");

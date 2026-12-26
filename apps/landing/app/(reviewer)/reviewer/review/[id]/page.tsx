@@ -13,7 +13,7 @@ import {
   firstPassAccess,
   turnedNineteenSinceShipping,
   listCollaboratorsForProject,
-  getFirstPassAuditNote, getFirstPassPersonAi,
+  getFirstPassAuditNote, getFirstPassFieldAnswers, getFirstPassPersonAi,
   listProjectNotes,
   nextReviewId,
   reviewQueueIds,
@@ -428,6 +428,8 @@ export default async function ReviewDetail({
   });
   // The owners' review questions for this ship's track (Review settings, Review fields). Answers go on a real ship's verdict only.
   const reviewFields = isReal ? fieldsForTrack(await listReviewFields(), p.track ?? null) : [];
+  // The final pass starts from the first reviewer's answers to them.
+  const firstAnswers = finalStageVerdict && reviewFields.length > 0 ? await getFirstPassFieldAnswers(projectId) : {};
   // Legal name for owners/final reviewers only (builderNameFor); a first-pass
   // reviewer sees the Slack handle or display name.
   const ownerNameFor = (handle: string | null) => builderNameFor(access, p.users, { handle, fallback: p.user_id });
@@ -450,7 +452,7 @@ export default async function ReviewDetail({
   const personSplit = teamRows.map((person) => {
     const checked = splitPeople.find((row) => row.personId === person.personId);
     const tracked = checked ? checked.humanSeconds + checked.aiSeconds : 0;
-    return { name: person.name, percent: tracked > 0 ? Math.round((checked!.aiSeconds / tracked) * 100) : null, off: offOf(teamAi[person.personId] ?? 0) };
+    return { personId: person.personId, percent: tracked > 0 ? Math.round((checked!.aiSeconds / tracked) * 100) : null, off: offOf(teamAi[person.personId] ?? 0) };
   });
   const teamOff = offOf(Object.values(teamAi).reduce((sum, ai) => sum + ai, 0));
   const aiSplit: AiSplit | null | undefined = !isReal || isOwn ? undefined : aiTimeCheck
@@ -776,6 +778,7 @@ export default async function ReviewDetail({
               team={teamHours}
               priorHours={Number(p.prior_approved_hours) || 0}
               reviewFields={reviewFields}
+              firstAnswers={firstAnswers}
               currentName={p.name}
               currentDescription={p.description}
               currentImageUrl={p.image_url}

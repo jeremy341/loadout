@@ -18,7 +18,7 @@ import {
 } from "@/lib/platform/fulfilment-desk";
 import { listDeskRows, rosterName, type DeskRow } from "@/lib/platform/fulfilment-desk-data";
 import { ListPager } from "@/reviewer-dash/app/_components/ListPager";
-import { ClearTicks, FilterGroup, FilterPanel } from "./FilterPanel";
+import { FilterFold, FilterMenu, FilterOptions } from "./FilterPanel";
 import { StageBadge } from "./parts";
 import "./desk.css";
 
@@ -135,19 +135,19 @@ export default async function FulfilmentListPage({ searchParams }: { searchParam
           <label htmlFor="fd-q" className="sr-only">Search orders</label>
           <input id="fd-q" name="q" type="search" className="hc-input" defaultValue={filters.q} maxLength={100} placeholder="Order number, item or handle" />
           <button type="submit" className={buttonClass("outline", "sm")}>Search</button>
-          {/* The key remounts the filters after a navigation, so they close and their ticks follow the address. */}
-          <FilterPanel
-            key={deskHref(filters)}
-            summary={`${stageSummary(filters.stages)} · ${filters.type === "all" ? "Shop and Custom" : filters.type === "shop" ? "Shop" : "Custom"} · ${DESK_SORT_LABEL[filters.sort]}`}
-          >
-            <FilterGroup name="stage" label="Stage" selected={filters.stages} options={STAGE_OPTIONS} multiple>
-              <Link href={deskHref(filters, { stages: OPEN_STAGES })} className="hc-link">Open</Link>
-              <Link href={deskHref(filters, { stages: DESK_STAGES })} className="hc-link">All</Link>
-              <ClearTicks name="stage" />
-            </FilterGroup>
-            <FilterGroup name="type" label="Type" selected={filters.type === "all" ? ["shop", "custom"] : [filters.type]} options={TYPE_OPTIONS} multiple />
-            <FilterGroup name="sort" label="Sort" selected={[filters.sort]} options={DESK_SORTS.map((sort) => ({ key: sort, label: DESK_SORT_LABEL[sort] }))} />
-          </FilterPanel>
+          {/* The key remounts the menus after a navigation, so they close and their ticks follow the address. */}
+          <div className="fd-menus" key={deskHref(filters)}>
+            <FilterMenu label="Stage" summary={stageSummary(filters.stages)} multiple>
+              <FilterFold name="stage" label="Open orders" options={STAGE_OPTIONS.filter((option) => OPEN_STAGES.includes(option.key))} selected={filters.stages} />
+              <FilterFold name="stage" label="Finished" options={STAGE_OPTIONS.filter((option) => !OPEN_STAGES.includes(option.key))} selected={filters.stages} />
+            </FilterMenu>
+            <FilterMenu label="Type" summary={filters.type === "all" ? "Shop and Custom" : filters.type === "shop" ? "Shop" : "Custom"} multiple>
+              <FilterOptions name="type" options={TYPE_OPTIONS} selected={filters.type === "all" ? ["shop", "custom"] : [filters.type]} multiple />
+            </FilterMenu>
+            <FilterMenu label="Sort" summary={DESK_SORT_LABEL[filters.sort]}>
+              <FilterOptions name="sort" options={DESK_SORTS.map((sort) => ({ key: sort, label: DESK_SORT_LABEL[sort] }))} selected={[filters.sort]} />
+            </FilterMenu>
+          </div>
         </form>
         {filters.fulfiller ? (
           <p className="fd-active-filter">

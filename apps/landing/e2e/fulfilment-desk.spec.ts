@@ -104,26 +104,29 @@ test.describe("as a fulfiller", () => {
     for (const number of ["LO-9101", "LO-9102", "LO-9103", "LO-9104", "LO-9105", "LO-9107"]) await expect(table(page)).toContainText(number);
     await expect(table(page)).not.toContainText("LO-9106");
 
-    const menu = page.locator("details.fd-filters");
+    const menu = page.locator("details.fd-menu").filter({ has: page.getByRole("group", { name: "Stage", includeHidden: true }) });
     const stages = menu.getByRole("group", { name: "Stage" });
     const tick = (name: string) => stages.getByRole("checkbox", { name, exact: true });
-    await menu.locator("summary").click();
+    const apply = () => stages.getByRole("button", { name: "Apply" }).click();
+    await menu.locator("> summary").click();
     await expect(tick("Placed")).toBeChecked();
-    await expect(tick("Delivered")).not.toBeChecked();
+    // Finished stages are folded away until one of them is ticked.
+    await expect(tick("Delivered")).toBeHidden();
 
     // Several stages at once.
-    await menu.getByRole("button", { name: "Clear", exact: true }).click();
+    await stages.getByRole("button", { name: "Clear" }).click();
     await tick("Placed").check();
+    await stages.locator("summary", { hasText: "Finished" }).click();
     await tick("Delivered").check();
-    await menu.getByRole("button", { name: "Apply" }).click();
+    await apply();
     await expect(page).toHaveURL(/stage=placed&stage=delivered/);
     await expect(table(page)).toContainText("LO-9101");
     await expect(table(page)).toContainText("LO-9106");
     await expect(table(page)).not.toContainText("LO-9104");
 
-    await menu.locator("summary").click();
+    await menu.locator("> summary").click();
     for (const name of ["Sourcing", "Ordered", "Shipped", "Cancelled"]) await tick(name).check();
-    await menu.getByRole("button", { name: "Apply" }).click();
+    await apply();
     // The search form carries the current filters, so wait for the All page before searching from it.
     await expect(table(page)).toContainText("LO-9104");
     await page.getByRole("searchbox", { name: "Search orders" }).fill("LO-9105");

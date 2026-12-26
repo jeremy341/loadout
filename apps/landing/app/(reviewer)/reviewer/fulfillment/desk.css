@@ -8,18 +8,27 @@
 
 .fd-page > .hc-page-head { margin: 0; }
 
-/* ---- List tools: search, then the filters accordion ---- */
+/* ---- List tools: one row: search and three filter menus ---- */
 .fd-tools { display: flex; flex-direction: column; gap: 12px; }
 .fd-search { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .fd-search input.hc-input { flex: 1; min-width: 220px; max-width: 420px; }
-.fd-filters { flex-basis: 100%; }
-.fd-filters > summary .hc-muted { font-weight: 400; }
-.fd-filters-panel { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px 64px; }
-.fd-filter-group { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; border: 0; }
-.fd-filter-group legend { padding: 0; margin-bottom: 8px; }
-.fd-filter-links { display: flex; gap: 12px; }
-.fd-clear { padding: 0; border: 0; background: none; cursor: pointer; }
-.fd-filters-actions { display: flex; flex-basis: 100%; align-items: center; gap: 16px; }
+.fd-menus { display: flex; flex-wrap: wrap; gap: 8px; }
+.fd-menu { position: relative; }
+.fd-menu > summary, .fd-fold > summary { display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; }
+.fd-menu > summary { min-height: 36px; padding: 0 14px; border-radius: var(--r-control); background: var(--surface); white-space: nowrap; }
+.fd-menu > summary::-webkit-details-marker, .fd-fold > summary::-webkit-details-marker { display: none; }
+.fd-menu > summary::before, .fd-fold > summary::before { content: none; }
+.fd-menu > summary::after, .fd-fold > summary::after { content: ""; flex: none; width: 6px; height: 6px; margin: -3px 2px 0 4px; border-right: 1.5px solid var(--secondary); border-bottom: 1.5px solid var(--secondary); transform: rotate(45deg); }
+.fd-menu[open] > summary::after, .fd-fold[open] > summary::after { margin-top: 3px; transform: rotate(225deg); }
+.fd-menu-panel { position: absolute; z-index: 20; top: calc(100% + 6px); left: 0; display: flex; flex-direction: column; width: 240px; margin: 0; padding: 6px; background: var(--surface); border: 1px solid var(--separator); border-radius: var(--r-card); box-shadow: var(--shadow-raised); }
+.fd-fold > summary { min-height: 36px; padding: 0 10px; font-weight: 500; }
+.fd-fold > summary .hc-muted { margin-left: auto; font-weight: 400; }
+.fd-fold + .fd-fold { border-top: 1px solid var(--separator); }
+.fd-fold-body { padding-bottom: 4px; }
+.fd-menu-option { display: flex; align-items: center; gap: 10px; min-height: 32px; padding: 0 10px; border-radius: var(--r-control); cursor: pointer; }
+.fd-menu-option:hover { background: var(--surface-hover); }
+.fd-menu-actions { display: flex; align-items: center; justify-content: space-between; margin-top: 4px; padding: 8px 6px 2px; border-top: 1px solid var(--separator); }
+.fd-menu-actions button.hc-link { padding: 0; border: 0; background: none; cursor: pointer; }
 .fd-active-filter { font-size: var(--t-body); }
 
 /* ---- The list: a table in a hairline panel on wide screens, one stacked panel on phones ---- */

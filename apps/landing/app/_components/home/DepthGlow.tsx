@@ -9,6 +9,8 @@ import { useDisplayPreferences } from "../display-preferences";
 // marker gets --depth-light from its numeral, 40% of the glow at the shallowest and 100% at the deepest. The
 // glow runs only on devices with a fine pointer. Positions go into CSS variables, so moving the mouse never
 // re-renders React. Touch screens get no glow; home.css rests their markers in the muted text colour instead.
+const REACH = 150; // px, the radius of the glow's mask in home.css
+
 export function DepthGlow() {
   const { paused } = useMotionPreference();
   const { hideMarkings } = useDisplayPreferences();
@@ -24,6 +26,8 @@ export function DepthGlow() {
     let frame = 0;
     let pointerX = 0;
     let pointerY = 0;
+    // Only the pieces the glow reaches are written to, so a divider somewhere else on the page is not restyled and repainted.
+    const lit = new Set<HTMLElement>();
     const onPointerMove = (event: PointerEvent) => {
       pointerX = event.clientX;
       pointerY = event.clientY;
@@ -32,8 +36,13 @@ export function DepthGlow() {
         frame = 0;
         const boxes = numerals.map((numeral) => numeral.getBoundingClientRect());
         numerals.forEach((numeral, index) => {
-          numeral.style.setProperty("--mx", `${pointerX - boxes[index].left}px`);
-          numeral.style.setProperty("--my", `${pointerY - boxes[index].top}px`);
+          const box = boxes[index];
+          const near = pointerX > box.left - REACH && pointerX < box.right + REACH && pointerY > box.top - REACH && pointerY < box.bottom + REACH;
+          if (!near && !lit.has(numeral)) return;
+          if (near) lit.add(numeral);
+          else lit.delete(numeral);
+          numeral.style.setProperty("--mx", `${pointerX - box.left}px`);
+          numeral.style.setProperty("--my", `${pointerY - box.top}px`);
         });
       });
     };

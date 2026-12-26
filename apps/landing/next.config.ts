@@ -44,6 +44,15 @@ const sharedJournalHeaders = [
   { key: "Cache-Control", value: "private, no-store" },
 ];
 
+// Pictures and fonts in public/ go out with "max-age=0" by default, so a browser asks about each one again on every visit. Files there
+// can change under the same name, so they are kept for a day and then checked in the background. The shop pictures carry a hash of
+// their content in the name (shop.test.ts checks it), so a changed picture is a new address and the old one can be kept for a year.
+// Listed from general to specific: the last match wins.
+const publicFileHeaders = [
+  { source: "/:folder(loadout|fonts)/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }] },
+  { source: "/loadout/shop/:name.:hash([0-9a-f]{8}).webp", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
+];
+
 const nextConfig: NextConfig = {
   // Only the container image (apps/landing/Dockerfile) builds the self-contained server; Vercel and Nest builds are unchanged.
   ...(process.env.LOADOUT_STANDALONE === "1" ? { output: "standalone" as const } : {}),
@@ -55,6 +64,7 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
+      ...publicFileHeaders,
       ...["/journals/:path*", "/api/journals/:path*"].map((source) => ({ source, headers: sharedJournalHeaders })),
       // Signed-in pages and the member API answer differently per cookie. They must never be stored by a shared cache.
       ...["/dashboard/:path*", "/api/v1/me/:path*", "/review/:path*"].map((source) => ({

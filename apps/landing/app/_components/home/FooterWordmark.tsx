@@ -19,10 +19,13 @@ export function FooterWordmark() {
     let frame = 0;
     let pointerX = 0;
     let pointerY = 0;
+    let onScreen = false;
+    const observer = new IntersectionObserver(([entry]) => { onScreen = entry.isIntersecting; });
+    observer.observe(mark);
     const onPointerMove = (event: PointerEvent) => {
       pointerX = event.clientX;
       pointerY = event.clientY;
-      if (frame) return;
+      if (frame || !onScreen) return;
       frame = requestAnimationFrame(() => {
         frame = 0;
         const rect = mark.getBoundingClientRect();
@@ -34,6 +37,7 @@ export function FooterWordmark() {
     return () => {
       window.removeEventListener("pointermove", onPointerMove);
       cancelAnimationFrame(frame);
+      observer.disconnect();
       mark.style.removeProperty("--mx");
       mark.style.removeProperty("--my");
     };

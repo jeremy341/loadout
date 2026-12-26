@@ -1,0 +1,10 @@
+/* DotGothic16, the small-label face (--font-dot). It is a Japanese font that Google cuts into over 120 files, and next/font writes a rule for
+   every one of them into the stylesheet each page waits for: 34 KB compressed, over a third of the homepage's CSS. The site only
+   writes Latin text and a few signs in it, so only those files are kept, as Google cut them. To use another sign in this face, add the file that has it. */
+@font-face { font-family: "DotGothic16"; font-style: normal; font-weight: 400; font-display: swap; src: url("../public/fonts/dotgothic16/DotGothic16-arrow-left.woff2") format("woff2"); unicode-range: U+2190; }
+@font-face { font-family: "DotGothic16"; font-style: normal; font-weight: 400; font-display: swap; src: url("../public/fonts/dotgothic16/DotGothic16-arrow-right.woff2") format("woff2"); unicode-range: U+2192; }
+@font-face { font-family: "DotGothic16"; font-style: normal; font-weight: 400; font-display: swap; src: url("../public/fonts/dotgothic16/DotGothic16-star.woff2") format("woff2"); unicode-range: U+2605; }
+@font-face { font-family: "DotGothic16"; font-style: normal; font-weight: 400; font-display: swap; src: url("../public/fonts/dotgothic16/DotGothic16-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+/* Arial at DotGothic16's proportions, so text does not move when the font arrives. The numbers are the ones next/font works out. */
+@font-face { font-family: "DotGothic16 Fallback"; src: local("Arial"); ascent-override: 103.43%; descent-override: 25.68%; line-gap-override: 0%; size-adjust: 112.16%; }
+:root { --font-dot: "DotGothic16", "DotGothic16 Fallback"; }

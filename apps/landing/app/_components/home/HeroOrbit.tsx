@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useMotionPreference } from "../motion-preference";
+import { PRIZE_PHOTOS, type PrizePhoto } from "./prize-photos";
 import { StickerImage } from "./StickerImage";
 
 // The hero's right side (Owner, 20 Dec 2026): the planned prizes ride one spiral path around a tilted ball. Each prize sits
@@ -13,7 +14,7 @@ import { StickerImage } from "./StickerImage";
 // Everything that moves is written straight to the DOM each frame, so React renders once; the only state is which prize
 // is at the front, for the caption. With motion off (system reduced motion or the site's Reduce motion setting) the ball
 // stays still at a fixed, readable pose and takes no pointer input.
-export type Gear = { photo: string; width: number; height: number; label: string; ore: string };
+export type Gear = { photo: PrizePhoto; width: number; height: number; label: string; ore: string };
 
 const STEP = 2.4; // radians of longitude between neighbouring prizes
 const SPREAD = 0.78; // latitude, in radians either side of the equator
@@ -21,7 +22,7 @@ const TILT = -0.3; // the ball is seen from slightly above, so near items sit lo
 const SPIN = 0.24; // resting turn rate, radians per second
 const SLOW = 0.05; // turn rate while hovered
 const REST_ANGLE = 0.55;
-const SAMPLES = 180;
+const SAMPLES = 120;
 const DEFAULT = { rx: 150, ry: 190 };
 
 type Point = { x: number; y: number; d: number; z: number };
@@ -74,6 +75,7 @@ export function HeroOrbit({ gear }: { gear: readonly Gear[] }) {
   const frontPath = useRef<SVGPathElement>(null);
   const backPath = useRef<SVGPathElement>(null);
   const items = useRef<(HTMLLIElement | null)[]>([]);
+  const order = useRef<number[]>([]);
   const [front, setFront] = useState(0);
   const count = gear.length;
 
@@ -83,18 +85,24 @@ export function HeroOrbit({ gear }: { gear: readonly Gear[] }) {
   const draw = useCallback(() => {
     const s = live.current;
     const tilt = TILT + s.tilt;
-    let best = -1;
-    let bestDepth = -1;
-    for (let index = 0; index < count; index++) {
+    const points = items.current.slice(0, count).map((_, index) => helix(count === 1 ? 0 : index / (count - 1), count, { ...s, tilt }));
+    points.forEach((point, index) => {
       const el = items.current[index];
-      if (!el) continue;
-      const point = helix(count === 1 ? 0 : index / (count - 1), count, { ...s, tilt });
-      const style = place(point);
-      el.style.transform = style.transform;
-      el.style.opacity = style.opacity;
-      el.style.zIndex = style.zIndex;
-      if (point.d > bestDepth) { bestDepth = point.d; best = index; }
-    }
+      if (!el) return;
+      const { transform, opacity } = place(point);
+      el.style.transform = transform;
+      el.style.opacity = opacity;
+    });
+    // Far to near. The z-index is each prize's place in that order and is written only when two prizes trade places: a new z-index
+    // makes the browser sort and assemble the page's layers again, which a turning ball would otherwise ask for on every frame.
+    const farToNear = points.map((_, index) => index).sort((a, b) => points[a].d - points[b].d);
+    farToNear.forEach((index, rank) => {
+      const el = items.current[index];
+      if (!el || order.current[index] === rank) return;
+      order.current[index] = rank;
+      el.style.zIndex = String(rank);
+    });
+    const best = farToNear[farToNear.length - 1] ?? s.front;
     const paths = guidePaths(count, { ...s, tilt });
     frontPath.current?.setAttribute("d", paths.front);
     backPath.current?.setAttribute("d", paths.back);
@@ -201,7 +209,7 @@ export function HeroOrbit({ gear }: { gear: readonly Gear[] }) {
       <ul className="zorbit-list">
         {gear.map((item, index) => (
           <li key={item.photo} ref={(node) => { items.current[index] = node; }} style={initial[index]}>
-            <StickerImage className="zsticker" src={`/loadout/prizes/${item.photo}.webp`} alt={item.label} width={item.width} height={item.height} sizes="(min-width: 1400px) 210px, (min-width: 900px) 180px, 150px" priority={index < 2} draggable={false} />
+            <StickerImage className="zsticker" src={PRIZE_PHOTOS[item.photo]} alt={item.label} width={item.width} height={item.height} sizes="(min-width: 1400px) 210px, (min-width: 900px) 180px, 150px" priority={index < 2} draggable={false} />
           </li>
         ))}
       </ul>

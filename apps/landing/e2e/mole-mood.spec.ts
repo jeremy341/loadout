@@ -49,15 +49,19 @@ test("two quick taps tickle him, and a tap during the tickle cannot cut it short
 
 
 test("irritation stages play in order after a long uninterruptible sequence", async ({ page }) => {
-  test.setTimeout(45000);
+  test.setTimeout(60000);
   await open(page, "?mole=pop&speed=20");
   await waitForIdle(page);
   await record(page);
-  const { x, y } = await centre(page);
-  await page.mouse.click(x, y);
-  await page.waitForTimeout(150);
-  await page.mouse.click(x, y);
-  await expect.poll(() => state(page)).toBe("tickle");
+  // He only stays idle for a second or two, so he can walk off before the taps land. Then find him and tap again.
+  await expect(async () => {
+    await waitForIdle(page);
+    const { x, y } = await centre(page);
+    await page.mouse.click(x, y);
+    await page.waitForTimeout(150);
+    await page.mouse.click(x, y);
+    await expect.poll(() => state(page), { timeout: 1000 }).toBe("tickle");
+  }).toPass({ timeout: 20000 });
 
   const irritant = await page.evaluate(() => window.setInterval(() => window.loadoutMole!.spamForTest(), 25));
   try {

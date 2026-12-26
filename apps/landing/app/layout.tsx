@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import type { CSSProperties } from "react";
 import localFont from "next/font/local";
-import { DotGothic16, JetBrains_Mono } from "next/font/google";
+import { JetBrains_Mono } from "next/font/google";
 import "./loadout.css";
+import "./dot-font.css";
 import "./home.css";
 import "./home-zine.css";
 import "./rock-bottom.css";
@@ -43,8 +44,8 @@ const digits = localFont({ src: [
   { path: "../public/fonts/IBMPlexMono-SemiBold.woff2", weight: "600 900" },
 ], declarations: [{ prop: "unicode-range", value: "U+0030-0039" }], display: "swap" });
 const digitsFace = { "--font-digits": digits.style.fontFamily.split(",")[0] } as CSSProperties;
-const dot = DotGothic16({ subsets: ["latin"], weight: "400", variable: "--font-dot", display: "swap" });
-const artMono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-mono-art", display: "swap" });
+// The small-label face, DotGothic16, is in dot-font.css. The ASCII art is decoration, so its face is not fetched ahead of the page.
+const artMono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-mono-art", display: "swap", preload: false });
 
 export const metadata: Metadata = {
   title: siteConfig.title,
@@ -61,7 +62,7 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
-  return <html lang="en" data-motion-paused="true" suppressHydrationWarning style={digitsFace} className={`${display.variable} ${pixel.variable} ${mono.variable} ${dot.variable} ${artMono.variable}`}>
+  return <html lang="en" data-motion-paused="true" suppressHydrationWarning style={digitsFace} className={`${display.variable} ${pixel.variable} ${mono.variable} ${artMono.variable}`}>
     <head><script dangerouslySetInnerHTML={{ __html: PRE_PAINT_SCRIPT }} /></head>
     <body><AccessibilityProvider><DisplayPreferencesEffects /><MotionPreference /><DocsOriginTracker /><SmoothScroll>{children}</SmoothScroll><CreationEffectHost /></AccessibilityProvider></body>
   </html>;

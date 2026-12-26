@@ -71,16 +71,20 @@ export function utcLabel(date: Date): string {
 }
 
 // The sentence added to a changes-requested note around the deadline, or null when the builder can resubmit as usual.
-export function resubmitNotice(ship: Pick<DeadlineShip, "submittedAt">, now: Date, deadline: Date | null): string | null {
+// An owner's extension that ends later than the ordinary window is the date they get.
+export function resubmitNotice(ship: Pick<DeadlineShip, "submittedAt" | "deadlineExtendedUntil">, now: Date, deadline: Date | null): string | null {
   if (!deadline) return null;
+  const extended = ship.deadlineExtendedUntil && now <= ship.deadlineExtendedUntil ? ship.deadlineExtendedUntil : null;
+  const later = (until: Date) => (extended && extended > until ? extended : until);
+  if (extended && isFinalResubmit(ship, deadline)) return `Submissions have closed, but your deadline was extended. You can ship again until ${utcLabel(extended)}.`;
   if (isFinalResubmit(ship, deadline)) return "This was your one resubmit after the deadline, so this project can't be shipped again.";
   const end = deadline.getTime();
   if (now.getTime() > end) {
-    const until = new Date(now.getTime() + LATE_RESUBMIT_WINDOW_HOURS * HOUR_MS);
+    const until = later(new Date(now.getTime() + LATE_RESUBMIT_WINDOW_HOURS * HOUR_MS));
     return `Submissions have closed. You can ship once more until ${utcLabel(until)}; that is your last chance.`;
   }
   if (now.getTime() >= end - RESUBMIT_ELIGIBLE_HOURS * HOUR_MS) {
-    const until = new Date(end + RESUBMIT_WINDOW_HOURS * HOUR_MS);
+    const until = later(new Date(end + RESUBMIT_WINDOW_HOURS * HOUR_MS));
     return `The deadline is close. You can ship again until ${utcLabel(until)}; after the deadline that is your last chance.`;
   }
   return null;

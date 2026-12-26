@@ -4,9 +4,17 @@
 import { db } from "@/lib/platform/db";
 import { attachTrackedTime } from "@/lib/platform/hackatime/file-time";
 import { frozenAt } from "@/lib/platform/hackatime/freeze";
+import { isLocked } from "@/lib/platform/ship";
 import { loadProjectSpans, reviewDetailState } from "@/lib/platform/hackatime/review-evidence";
 import { attachCommitStats, type CommitResult } from "./commits";
 import { isRealReviewId } from "./reviewerSamples";
+
+/** Marks the commits that came after the ship was submitted. An open ship (draft, sent back) has none. */
+export function markAfterSubmit(result: CommitResult, ship: { status: string; submittedAt: Date | null }): void {
+  if (!ship.submittedAt || !isLocked(ship.status)) return;
+  const at = ship.submittedAt.getTime();
+  for (const commit of result.commits) if (Date.parse(commit.committedAt || commit.date) > at) commit.afterSubmit = true;
+}
 
 function noteUntracked(result: CommitResult, reason: string): CommitResult {
   for (const commit of result.commits) if (commit.tracked === undefined) commit.trackedNote = reason;
@@ -18,6 +26,10 @@ function noteUnmeasured(result: CommitResult, knownFrom: number): void {
   const dated = result.commits.filter((commit) => commit.date).sort((a, b) => a.date.localeCompare(b.date));
   result.commits.forEach((commit) => {
     if (commit.tracked !== undefined) return;
+    if (commit.afterSubmit) {
+      commit.trackedNote = "not counted";
+      return;
+    }
     const at = dated.indexOf(commit);
     if (at < 0) commit.trackedNote = "commit has no date";
     else if (at === 0) commit.trackedNote = result.hasMore ? "previous commit not loaded" : "first commit";
@@ -45,10 +57,12 @@ export async function attachCommitEvidence(result: CommitResult, projectSeq: num
       select: { id: true, ownerId: true, status: true, submittedAt: true, hoursFrozenAt: true, collaborators: { where: { status: "accepted" }, select: { personId: true } } },
     });
     if (!project) return noteUntracked(result, "couldn't read");
+    markAfterSubmit(result, project);
     const personIds = [project.ownerId, ...project.collaborators.map((c) => c.personId)];
     const read = await loadProjectSpans(project.id, personIds, {}, new Date(), frozenAt(project));
     if (!read) return noteUntracked(result, await unreadReason(project.id, personIds));
-    attachTrackedTime(result.commits, read.spans, read.knownFrom);
+    // Tracked time stops at the submit, so a later commit gets no figure rather than a false zero.
+    attachTrackedTime(result.commits.filter((commit) => !commit.afterSubmit), read.spans, read.knownFrom);
     noteUnmeasured(result, read.knownFrom);
   } catch {
     // Tracked time is extra evidence; the commits are still worth showing without it, with the reason.

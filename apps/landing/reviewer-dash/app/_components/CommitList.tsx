@@ -284,6 +284,11 @@ function CommitRow({
                 <Badge tone="danger">Possible code dump</Badge>
               </span>
             )}
+            {c.afterSubmit && (
+              <span title="Committed after this ship was submitted, so it is not part of what was shipped.">
+                <Badge tone="warning">After submit</Badge>
+              </span>
+            )}
             {c.ai && (
               <span title="Signed by an AI tool (co-author trailer, bot author or generated-with footer). Check the AI-used disclosure.">
                 <Badge tone="purple">AI commit</Badge>

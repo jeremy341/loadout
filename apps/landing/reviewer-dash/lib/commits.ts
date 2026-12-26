@@ -15,6 +15,10 @@ export interface Commit {
   message: string;
   author: string;
   date: string;
+  /** When the commit was written to the branch. A rebase or a backdated commit keeps an old `date` but not this. */
+  committedAt?: string;
+  /** Committed after the ship under review was submitted. Set by commitEvidence.ts. */
+  afterSubmit?: boolean;
   url: string;
   tracked?: number;
   /** Why there is no tracked time, in a few words. Set by commitEvidence.ts. */
@@ -133,7 +137,7 @@ type GithubCommitJson = {
   sha?: string;
   html_url?: string;
   author?: { login?: string } | null;
-  commit?: { message?: string; author?: { name?: string; email?: string; date?: string } };
+  commit?: { message?: string; author?: { name?: string; email?: string; date?: string }; committer?: { date?: string } };
 };
 
 function mapGithubCommit(c: GithubCommitJson): Commit {
@@ -146,6 +150,7 @@ function mapGithubCommit(c: GithubCommitJson): Commit {
     message: fullMessage.split("\n")[0].slice(0, 200),
     author,
     date: String(c.commit?.author?.date ?? ""),
+    committedAt: String(c.commit?.committer?.date ?? ""),
     url: String(c.html_url ?? ""),
     ai: looksAiAuthored(fullMessage, author, email) || undefined,
     ...(coAuthors.length > 0 ? { coAuthors } : {}),

@@ -1067,7 +1067,7 @@ export default async function ReviewDetail({
             <Suspense fallback={null}>
               <Await promise={commitsPromise}>
                 {(commits) => {
-                  const aiCommits = commits.commits.filter((c) => c.ai).length;
+                  const aiCommits = commits.commits.filter((c) => c.ai && !c.afterSubmit).length;
                   if (aiCommits === 0) return null;
                   return (
                     <Callout tone="danger" icon="important">

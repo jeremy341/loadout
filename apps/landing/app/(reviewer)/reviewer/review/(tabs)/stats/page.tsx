@@ -1,4 +1,5 @@
 import "@/reviewer-dash/app/_ui/stacked-table.css";
+import Link from "next/link";
 import { QueuePagination } from "../QueuePagination";
 import { REVIEWER_PAY_TEXT } from "@/lib/platform/review-rules";
 import { paginate, queryValue, type Query } from "../queue-view";
@@ -6,7 +7,7 @@ import { requirePage, requireGuidelinesAck } from "@/reviewer-dash/lib/guard";
 import { staffName } from "@/reviewer-dash/lib/staffName";
 import { listStatsAudits, type ReviewAuditRow } from "@/reviewer-dash/lib/db";
 import { ReviewVerdictChart, type VerdictWindow } from "@/reviewer-dash/app/_components/ReviewVerdictChart";
-import { WEEKLY_REVIEW_MINIMUM, countReviewsSince, reviewWeekStartMs, isReviewVerdict, slackIdFromLabel, summarizeWindow } from "@/reviewer-dash/lib/reviewStats";
+import { WEEKLY_REVIEW_MINIMUM, countReviewsSince, reviewWeekStartMs, isReviewVerdict, slackIdFromLabel, summarizeWindow, isApproval, standingHours } from "@/reviewer-dash/lib/reviewStats";
 import { Badge, Card, CardHeader, EmptyRow, Flash, Muted, Table, TextLink, formatDate } from "@/reviewer-dash/app/_ui/ui";
 import { reviewerPlayerId, reviewerPlayerIds } from "../reviewerLinks";
 import { earningsByReviewer } from "@/reviewer-dash/lib/reviewerRecords";
@@ -19,14 +20,45 @@ interface ReviewerStats {
   total: number;
   /** Outcome reviews since Saturday 00:00 UTC, against WEEKLY_REVIEW_MINIMUM. */
   thisWeek: number;
+  /** Final and first-pass approvals. */
   approved: number;
-  firstPass: number;
   changes: number;
-  reverted: number;
-  hoursCredited: number;
+  /** Ban proposals and bans. */
+  bans: number;
+  /** New hours this reviewer approved, at either pass. An update's earlier hours are not counted again. */
+  hours: number;
+  earned: number;
   avgSeconds: number;
   lastActive: string;
 }
+
+// The sortable columns, in table order. Earned and Avg time are the owner's.
+const COLUMNS = [
+  { key: "name", label: "Reviewer" },
+  { key: "total", label: "Reviews" },
+  { key: "week", label: "This week" },
+  { key: "approved", label: "Approved" },
+  { key: "changes", label: "Changes" },
+  { key: "bans", label: "Bans" },
+  { key: "hours", label: "Hours approved" },
+  { key: "earned", label: "Earned", ownerOnly: true },
+  { key: "time", label: "Avg time", ownerOnly: true },
+  { key: "active", label: "Last active" },
+] as const;
+type SortKey = (typeof COLUMNS)[number]["key"];
+
+const SORTS: Record<SortKey, (a: ReviewerStats, b: ReviewerStats) => number> = {
+  name: (a, b) => staffName(a.reviewer).localeCompare(staffName(b.reviewer)),
+  total: (a, b) => a.total - b.total,
+  week: (a, b) => a.thisWeek - b.thisWeek,
+  approved: (a, b) => a.approved - b.approved,
+  changes: (a, b) => a.changes - b.changes,
+  bans: (a, b) => a.bans - b.bans,
+  hours: (a, b) => a.hours - b.hours,
+  earned: (a, b) => a.earned - b.earned,
+  time: (a, b) => a.avgSeconds - b.avgSeconds,
+  active: (a, b) => a.lastActive.localeCompare(b.lastActive),
+};
 
 function fmtDur(secs: number): string {
   if (secs <= 0) return "-";
@@ -77,29 +109,38 @@ export default async function ReviewStatsPage({
     list.push(a);
     byReviewer.set(a.reviewer, list);
   }
+  const earnings = await earningsByReviewer();
+  // Worked out over the whole history: a later send back or revert is what takes hours away.
+  const standing = standingHours(audits);
   const stats: ReviewerStats[] = [...byReviewer.entries()].map(([reviewer, rows]) => {
-    const approved = rows.filter((r) => r.verdict === "approved");
+    const approved = rows.filter((r) => isApproval(r.verdict));
     const timed = rows.filter((r) => (r.total_seconds ?? 0) > 0);
     return {
       reviewer,
       total: rows.length,
       thisWeek: countReviewsSince(rows, weekStart),
       approved: approved.length,
-      firstPass: rows.filter((r) => r.verdict === "first_pass_approved").length,
       changes: rows.filter((r) => r.verdict === "needs_changes").length,
-      reverted: rows.filter((r) => r.verdict === "reverted").length,
-      hoursCredited: Math.round(approved.reduce((s, r) => s + (Number(r.approved_hours) || 0), 0) * 10) / 10,
+      bans: rows.filter((r) => r.verdict === "banned" || r.verdict === "first_pass_banned").length,
+      hours: Math.round(approved.reduce((s, r) => s + (standing.get(r) ?? 0), 0) * 10) / 10,
+      earned: earnings.get(reviewer) ?? 0,
       avgSeconds: timed.length > 0 ? timed.reduce((s, r) => s + r.total_seconds, 0) / timed.length : 0,
       lastActive: rows[0]?.created_at ?? "",
     };
   });
-  stats.sort((a, b) => b.total - a.total);
+
+  const columns = COLUMNS.filter((column) => showAuditColumns || !("ownerOnly" in column));
+  const sort = columns.find((column) => column.key === queryValue(params.sort))?.key ?? "total";
+  // A name reads best A to Z, a figure biggest first.
+  const firstDir = (key: SortKey) => (key === "name" ? "asc" : "desc");
+  const asked = queryValue(params.dir);
+  const dir = asked === "asc" || asked === "desc" ? asked : firstDir(sort);
+  stats.sort((a, b) => SORTS[sort](a, b) * (dir === "asc" ? 1 : -1) || b.total - a.total);
   const pagination = paginate(stats, params);
   const reviewerIds = access.isOwner ? await reviewerPlayerIds(pagination.rows.map((row) => row.reviewer)) : new Map<string, string>();
   // A real reviewer's builder page is their own account.
   const personByLabel = new Map(audits.flatMap((row) => (row.actor_id ? [[row.reviewer, row.actor_id] as const] : [])));
   const reviewerLink = (label: string) => (access.isOwner ? (personByLabel.get(label) ?? reviewerPlayerId(reviewerIds, label)) : null);
-  const earnings = await earningsByReviewer();
 
   // The viewer's own week against the minimum. A new week starts Saturday 00:00 UTC.
   const mine = audits.filter((row) => (row.actor_id ? row.actor_id === access.session.personId : slackIdFromLabel(row.reviewer) === access.session.slackId));
@@ -107,30 +148,33 @@ export default async function ReviewStatsPage({
   const myWeekPct = Math.min(100, Math.round((myWeek / WEEKLY_REVIEW_MINIMUM) * 100));
   const daysLeftInWeek = Math.max(1, Math.ceil((weekStart + 7 * 86_400_000 - now.getTime()) / 86_400_000));
 
-  const headers = [
-    "Reviewer",
-    "Reviews",
-    "This week",
-    "Approved",
-    "First pass",
-    "Changes",
-    "Hours credited",
-    "Earned",
-    ...(showAuditColumns ? ["Avg time"] : []),
-    "Last active",
-  ];
+  const headers = columns.map(({ key, label }) => {
+    const active = key === sort;
+    const next = active ? (dir === "desc" ? "asc" : "desc") : firstDir(key);
+    return (
+      <Link key={key} href={`/review/stats?sort=${key}&dir=${next}`} scroll={false} className="inline-flex items-center gap-1 whitespace-nowrap py-1 hover:underline">
+        {label}
+        {active && (
+          <>
+            <span aria-hidden="true">{dir === "desc" ? "↓" : "↑"}</span>
+            <span className="sr-only">, sorted {dir === "desc" ? "high to low" : "low to high"}</span>
+          </>
+        )}
+      </Link>
+    );
+  });
 
   return (
     <div className="flex flex-col gap-6">
       <Flash error={queryValue(params.error)} ok={queryValue(params.ok)} />
-      <Card>
-        <CardHeader title="Your week" icon="clock" />
-        <p className="hc-caption mb-3 text-sm">
-          Every reviewer is expected to do at least {WEEKLY_REVIEW_MINIMUM} reviews a week. A week runs from Saturday
-          00:00 UTC to Friday 23:59 UTC.
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <p className="text-sm font-bold" title="A week runs from Saturday 00:00 UTC to Friday 23:59 UTC.">
+          {myWeek >= WEEKLY_REVIEW_MINIMUM
+            ? `Your week: ${myWeek} reviews, minimum reached.`
+            : `Your week: ${myWeek} of ${WEEKLY_REVIEW_MINIMUM} reviews, ${daysLeftInWeek} day${daysLeftInWeek === 1 ? "" : "s"} left.`}
         </p>
         <div
-          className="mb-3 h-2 w-full overflow-hidden rounded-full bg-[var(--sunken)] shadow-[inset_0_0_0_1px_var(--border-strong)]"
+          className="h-2 min-w-40 flex-1 overflow-hidden rounded-full bg-[var(--sunken)] shadow-[inset_0_0_0_1px_var(--border-strong)]"
           role="progressbar"
           aria-label={`Reviews this week, of ${WEEKLY_REVIEW_MINIMUM} needed`}
           aria-valuenow={myWeekPct}
@@ -139,24 +183,15 @@ export default async function ReviewStatsPage({
         >
           <div className="h-full rounded-full bg-[var(--accent-mark)]" style={{ width: `${myWeekPct}%` }} />
         </div>
-        <p className="text-sm font-bold">
-          {myWeek >= WEEKLY_REVIEW_MINIMUM
-            ? `${myWeek} reviews this week, minimum reached.`
-            : `${myWeek} of ${WEEKLY_REVIEW_MINIMUM} reviews this week, ${WEEKLY_REVIEW_MINIMUM - myWeek} to go (${daysLeftInWeek} day${daysLeftInWeek === 1 ? "" : "s"} left).`}
-        </p>
-      </Card>
+      </div>
       <Card>
         <CardHeader title="Verdicts over time" icon="analytics" />
-        <p className="hc-caption mb-4 text-sm">Every review verdict across the whole team, by outcome.</p>
         <ReviewVerdictChart windows={verdictWindows} />
       </Card>
 
       <Card padding="flush">
         <CardHeader title="Reviewers" icon="leaders" count={stats.length} />
-        <p className="hc-caption px-4 py-3 text-sm">
-          From the review audit log: verdicts and hours credited per reviewer. Earned is their reviewer pay, pending and paid
-          {showAuditColumns ? ", plus time spent per review." : "."} {REVIEWER_PAY_TEXT} Milestone perks are not set yet.
-        </p>
+        <p className="hc-caption px-4 py-3 text-sm">{REVIEWER_PAY_TEXT}</p>
         <div className="stk">
           <Table headers={headers}>
             {pagination.rows.map((s) => {
@@ -179,10 +214,10 @@ export default async function ReviewStatsPage({
                     {s.thisWeek} / {WEEKLY_REVIEW_MINIMUM}
                   </td>
                   <td className="hc-mono font-bold" data-label="Approved">{s.approved}</td>
-                  <td className="hc-mono" data-label="First pass">{s.firstPass}</td>
                   <td className="hc-mono" data-label="Changes">{s.changes}</td>
-                  <td className="hc-mono" data-label="Hours credited">{s.hoursCredited}h</td>
-                  <td className="hc-mono whitespace-nowrap" data-label="Earned">{`${earnings.get(s.reviewer) ?? 0} Ore`}</td>
+                  <td className="hc-mono" data-label="Bans">{s.bans}</td>
+                  <td className="hc-mono" data-label="Hours approved">{s.hours}h</td>
+                  {showAuditColumns && <td className="hc-mono whitespace-nowrap" data-label="Earned">{`${s.earned} Ore`}</td>}
                   {showAuditColumns && (
                     <td data-label="Avg time">
                       {rushed ? (
@@ -206,7 +241,7 @@ export default async function ReviewStatsPage({
           </Table>
         </div>
       </Card>
-      <QueuePagination pagination={pagination} path="/review/stats" />
+      <QueuePagination pagination={pagination} path="/review/stats" filters={{ sort, dir }} />
     </div>
   );
 }

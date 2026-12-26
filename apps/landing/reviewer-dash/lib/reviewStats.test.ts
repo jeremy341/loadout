@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { summarizeWindow, slackIdFromLabel, bucketFor, countReviewsSince, reviewWeekStartMs, WEEKLY_REVIEW_MINIMUM } from "./reviewStats";
+import { summarizeWindow, standingHours, slackIdFromLabel, bucketFor, countReviewsSince, reviewWeekStartMs, WEEKLY_REVIEW_MINIMUM } from "./reviewStats";
 
 const d = (iso: string) => iso;
 const row = (reviewer: string, verdict: string, created_at: string) => ({ reviewer, verdict, created_at });
@@ -34,14 +34,14 @@ describe("summarizeWindow", () => {
   test("all time counts every reviewer who submitted an outcome verdict", () => {
     const s = summarizeWindow(audits, null);
     expect(s.reviewers).toBe(3);
-    expect(s.counts).toEqual({ approved: 1, firstPass: 1, changes: 1, rejected: 1 });
+    expect(s.counts).toEqual({ approved: 1, firstPass: 1, changes: 1, rejected: 1, banProposed: 0 });
   });
 
   test("respects the window start", () => {
     const since = Date.UTC(2026, 9, 4);
     const s = summarizeWindow(audits, since);
     expect(s.reviewers).toBe(1);
-    expect(s.counts).toEqual({ approved: 1, firstPass: 0, changes: 1, rejected: 0 });
+    expect(s.counts).toEqual({ approved: 1, firstPass: 0, changes: 1, rejected: 0, banProposed: 0 });
   });
 
   test("a reviewer with several reviews counts once", () => {
@@ -74,7 +74,7 @@ describe("summarizeWindow", () => {
 
   test("an empty window has zero of everything", () => {
     expect(summarizeWindow([], null)).toEqual({
-      counts: { approved: 0, firstPass: 0, changes: 0, rejected: 0 },
+      counts: { approved: 0, firstPass: 0, changes: 0, rejected: 0, banProposed: 0 },
       reviewers: 0,
       reviewerList: [],
     });
@@ -188,5 +188,21 @@ describe("summarizeWindow nameFor", () => {
       (label) => (label.endsWith("(U9)") ? "Me" : "Reviewer"),
     );
     expect(s.reviewerList.map((r) => r.name).sort()).toEqual(["Me", "Reviewer"]);
+  });
+});
+
+describe("standingHours", () => {
+  const at = (day: number, project_id: number, verdict: string, approved_hours: number | null, prior_hours = 0) => ({ project_id, verdict, approved_hours, prior_hours, created_at: `2026-10-${String(day).padStart(2, "0")}T00:00:00Z` });
+  const total = (rows: ReturnType<typeof at>[]) => [...standingHours(rows).values()].reduce((sum, hours) => sum + hours, 0);
+
+  test("counts an update's new hours only", () => {
+    expect(total([at(1, 1, "approved", 5), at(2, 1, "approved", 8, 5)])).toBe(8);
+  });
+
+  test("drops hours a revert, an unship or a send back took away", () => {
+    expect(total([at(1, 1, "first_pass_approved", 5), at(2, 1, "approved", 5), at(3, 1, "reverted", null)])).toBe(0);
+    expect(total([at(1, 1, "approved", 5), at(2, 1, "unshipped", null)])).toBe(0);
+    expect(total([at(1, 1, "first_pass_approved", 5), at(2, 1, "sent_back", null), at(3, 1, "first_pass_approved", 4)])).toBe(4);
+    expect(total([at(1, 1, "approved", 5), at(2, 1, "first_pass_approved", 8, 5), at(3, 1, "needs_changes", null)])).toBe(5);
   });
 });

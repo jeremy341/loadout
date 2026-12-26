@@ -337,6 +337,8 @@ export interface ReviewAuditRow {
   /** A team ship's AI-assisted minutes per person, as that verdict recorded them. Real ships only. */
   person_ai_minutes?: Record<string, number>;
   claimed_hours: number | null;
+  /** Hours an earlier approval already covered, so an update's new hours can be counted on their own. */
+  prior_hours?: number;
   approved_hours: number | null;
   repo_opened: boolean;
   demo_opened: boolean;

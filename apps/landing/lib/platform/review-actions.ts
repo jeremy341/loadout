@@ -613,9 +613,7 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
   };
   const personMinutes = caps.value.size === 0 ? {} : { personMinutes: Object.fromEntries([...new Set(fresh.map((entry) => entry.authorId))].map((authorId) => [authorId, fresh.filter((entry) => entry.authorId === authorId).reduce((sum, entry) => sum + keptNow(entry), 0)])) };
   const fieldAnswers = answers.value.length === 0 ? {} : { fieldAnswers: answers.value };
-  // A final-pass verdict on a ship that never got its fraud score says so in the audit record.
-  const unscored = stage !== "first-pass" && (await noFraudScore(db(), ship));
-  const base = { claimedMinutes: ship.claimedMinutes, approvedMinutes: keptMinutes, reviewer: viewer.displayName, ...evidence, ...personMinutes, ...fieldAnswers, ...(selfReviewed ? { selfReview: true } : {}), ...(unscored ? { fraudScore: SCORE_NOT_RUN } : {}) };
+  const base = { claimedMinutes: ship.claimedMinutes, approvedMinutes: keptMinutes, priorApprovedMinutes: ship.approvedMinutes, reviewer: viewer.displayName, ...evidence, ...personMinutes, ...fieldAnswers, ...(selfReviewed ? { selfReview: true } : {}) };
   const guard = { id: ship.id, status: ship.status, claimedBy: actor.id, heldAt: null, ...LIVE_PROJECT };
   // A verdict also ends a sent-back ship's place at the front of the queue.
   const reviewedAs = { statusChangedAt: now, revertedAt: null, ...CLEAR_CLAIM };

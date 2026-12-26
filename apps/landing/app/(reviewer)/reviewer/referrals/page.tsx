@@ -7,7 +7,7 @@ import {
   Badge,
   Card,
   CardHeader,
-  EmptyRow,
+  EmptyState,
   PageHeader,
   Table,
   formatDate,
@@ -33,6 +33,11 @@ export default async function ReferralsPage() {
         description={`${NO_REWARD_SENTENCE} A referral counts once the invited builder has a first approved ship. This list only shows who invited whom.`}
       />
 
+      {referrals.length === 0 ? (
+        <Card>
+          <EmptyState title="No referrals yet" icon="friend">They appear here once a builder joins through someone&apos;s link.</EmptyState>
+        </Card>
+      ) : (<>
       <StatTiles>
         <StatTile label="Total referrals" value={referrals.length} icon="friend" />
         <StatTile label="Qualified" value={qualified.length} icon="checkmark" tone="success" />
@@ -50,17 +55,11 @@ export default async function ReferralsPage() {
               </td>
             </tr>
           ))}
-          {leaderboard.length === 0 && <EmptyRow colSpan={2} title="No referrals yet" icon="friend" />}
         </Table>
       </Card>
 
       <Card padding="flush">
         <CardHeader title="All referrals" icon="list" count={referrals.length} />
-        {referrals.length === 0 ? (
-          <Table headers={["Referrer", "Referred", "Created", "Status"]}>
-            <EmptyRow colSpan={4} title="No referrals yet" icon="friend" />
-          </Table>
-        ) : (
           <div className="stk"><PaginatedTable
             pageSize={25}
             headers={["Referrer", "Referred", "Created", "Status"]}
@@ -81,8 +80,8 @@ export default async function ReferralsPage() {
               </tr>
             ))}
           /></div>
-        )}
       </Card>
+      </>)}
     </div>
   );
 }

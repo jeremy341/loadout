@@ -66,6 +66,7 @@ function NoteBlock({ title, text }: { title: string; text: string }) {
   );
 }
 
+// One review a row: who, what and when, with the note itself folded away so a page of reviews can be scanned.
 function NoteCard({ row, ids }: { row: ReviewAuditRow; ids: Map<string, string> }) {
   const badge = verdictBadge(row.verdict);
   const sections = noteSections(row.audit_note);
@@ -79,12 +80,15 @@ function NoteCard({ row, ids }: { row: ReviewAuditRow; ids: Map<string, string> 
         <Muted className="text-xs">by <AuditReviewer row={row} ids={ids} />, builder <AuditBuilder row={row} /></Muted>
         <Muted className="ml-auto text-xs">{formatDateTime(row.created_at)}</Muted>
       </div>
-      <div className="mt-3 grid gap-2">
-        {row.no_fraud_score && <p className="font-bold">No fraud score was run.</p>}
-        {sections.map((section) => <NoteBlock key={section.key} title={section.label} text={section.text} />)}
-        {wholeNote && <p className="whitespace-pre-wrap break-words">{wholeNote}</p>}
-        {builderNote && <NoteBlock title="Note to builder" text={builderNote} />}
-      </div>
+      {/* A bare disclosure, not the boxed one: a box per row is what made this page long. */}
+      <details className="mt-1">
+        <summary className="hc-link w-fit cursor-pointer py-1 text-sm">Notes</summary>
+        <div className="mt-2 grid gap-2">
+          {sections.map((section) => <NoteBlock key={section.key} title={section.label} text={section.text} />)}
+          {wholeNote && <p className="whitespace-pre-wrap break-words">{wholeNote}</p>}
+          {builderNote && <NoteBlock title="Note to builder" text={builderNote} />}
+        </div>
+      </details>
     </Card>
   );
 }

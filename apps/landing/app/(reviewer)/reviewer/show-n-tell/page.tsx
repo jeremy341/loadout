@@ -66,15 +66,15 @@ export default async function ShowNTellPage({
         description="One vote per builder per project. Builders sign in for real, so it's not a stuffable form. Open a round when a Show and Tell is happening, add the projects being shown, and close it when it wraps up. A round gives no Ore or Track XP."
       />
 
-      <Card>
-        <CardHeader title="New round" icon="plus" />
+      {/* Open on the first visit, when creating a round is the only thing to do. */}
+      <Details summary="New round" open={rounds.length === 0}>
         <form action={createShowNTellRound} className="flex flex-wrap items-end gap-3">
           <Field label="Title" className="min-w-48 flex-1">
             <Input name="title" required maxLength={120} placeholder="e.g. Show and Tell 5: Things with wheels" />
           </Field>
           <ActionButton pendingLabel="Creating...">Create round</ActionButton>
         </form>
-      </Card>
+      </Details>
 
       <Card padding="flush">
         <CardHeader title="Rounds" icon="event-code" count={rounds.length} />
@@ -116,7 +116,12 @@ export default async function ShowNTellPage({
                   ) : (
                     <form action={openShowNTellRound}>
                       <input type="hidden" name="id" value={r.id} />
-                      <ActionButton variant="outline" size="sm" pendingLabel="Opening...">
+                      <ActionButton
+                        variant="outline"
+                        size="sm"
+                        pendingLabel="Opening..."
+                        confirm={openRound ? `Open "${r.title}"? This closes "${openRound.title}".` : undefined}
+                      >
                         Open
                       </ActionButton>
                     </form>

@@ -226,6 +226,14 @@ describe("checkShip", () => {
     expect(codes(update, [approved, { ...entry(5, 800), approved: false }], context)).toEqual([]);
   });
 
+  it("counts an entry the last review cut in full, since shipping again clears the cut", () => {
+    const update = { ...good, isUpdate: true, status: "needs-changes" };
+    const context = { ...ready, changeNote: note(), priorApprovedMinutes: 600 };
+    const approved: ShipJournal = { ...entry(10, 1000), approved: true, keptMinutes: 600 };
+    expect(codes(update, [approved, { ...entry(5, 800), approved: false, keptMinutes: 0 }], context)).toEqual([]);
+    expect(codes(update, [approved, { ...entry(4.5, 800), approved: false, keptMinutes: 0 }], context)).toEqual(["update_minimum"]);
+  });
+
   it("keeps Pixl's rule for a resubmit after needs changes: no hour minimum", () => {
     const note = "n".repeat(100);
     expect(codes({ ...good, status: "needs-changes" }, [entry(1, 300)], { ...ready, changeNote: note })).toEqual([]);

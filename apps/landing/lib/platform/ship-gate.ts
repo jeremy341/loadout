@@ -52,8 +52,8 @@ export type ShipJournal = {
   lapseUrl?: string | null;
   photos?: number;
   photoRule?: boolean;
-  // Minutes a reviewer decided to keep for an already-reviewed entry. Unreviewed entries leave this undefined and still count
-  // their claimed hours, which is what the builder can see and edit.
+  // Minutes a reviewer decided to keep for an already-reviewed entry. Only read when no entry says whether it was approved: a
+  // cut on an entry not approved yet ends with the next ship, so that entry counts its claimed hours.
   keptMinutes?: number | null;
   // Approved in an earlier review, so its time is already in the project's approved total.
   approved?: boolean;
@@ -235,8 +235,9 @@ export function checkShip(project: ShipProject, journals: readonly ShipJournal[]
     // whatever the reviewer credited for them (the ship total can be lower than the entries, as in Pixl), so they never count again.
     // An older caller that does not say which entries were approved falls back to comparing kept minutes with the prior total.
     const knowsApproved = journals.some((entry) => entry.approved !== undefined);
+    // Shipping again clears the last review's cuts (journal-decisions.ts), so entries not approved yet count in full.
     const minutesOf = (entry: ShipJournal): number => {
-      if (Number.isFinite(entry.keptMinutes)) return Math.max(0, entry.keptMinutes as number);
+      if (!knowsApproved && Number.isFinite(entry.keptMinutes)) return Math.max(0, entry.keptMinutes as number);
       return Number.isFinite(entry.hours) ? Math.max(0, entry.hours) * 60 : 0;
     };
     const rule = knowsApproved

@@ -9,7 +9,7 @@ const row = (status: string, detail: object) =>
 describe("toDipCheck", () => {
   test("reads matches and turns their seconds into dates", () => {
     const check = toDipCheck(row("flagged", { systemNote: "SYSTEM: x", skipped: [], matches: [{ url: "https://a.test", program: "Other", hours: 4, approvedAt: 1_750_000_000, title: null }] }), false);
-    expect(check.matches).toEqual([{ url: "https://a.test", program: "Other", hours: 4, approvedAt: "2025-06-15T15:06:40.000Z", title: null }]);
+    expect(check.matches).toEqual([{ url: "https://a.test", program: "Other", hours: 4, builderHours: 0, approvedAt: "2025-06-15T15:06:40.000Z", title: null }]);
   });
 
   test("a row with no detail has no matches and nothing skipped", () => {

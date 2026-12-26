@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { buildDoubleDip, findInArchive, findInLoadout, fmtDate, hasBeenApproved, indexArchive, MAX_APPROVED_UNIX, normalizeProjectUrl, saneUnixSeconds, type OtherShip, type PriorEntry } from "./double-dip";
+import { builderHoursOf, buildDoubleDip, findInArchive, findInLoadout, fmtDate, hasBeenApproved, indexArchive, MAX_APPROVED_UNIX, normalizeProjectUrl, saneUnixSeconds, type OtherShip, type PriorEntry } from "./double-dip";
 
 const REPO = "https://github.com/someone/thing";
 const OWNER = "U0OWNER";
@@ -177,5 +177,19 @@ describe("buildDoubleDip", () => {
     const r = buildDoubleDip(input([prior("Future", 4, "")], { collaborators: [{ slackId: "U0FRIEND", label: "friend", claimedHours: 2 }] }));
     expect(r.systemNote).toContain("someone got 4h");
     expect(r.systemNote).toContain("friend: claims 2h here, no prior entry found for them specifically");
+  });
+});
+
+describe("builderHoursOf", () => {
+  const row = { url: "github.com/a/b", program: "Summer", hours: 10, approvedAt: null, slackId: "U1" };
+  test("counts a solo builder's own and unnamed rows, never a teammate's or a team ship's", () => {
+    expect(builderHoursOf(row, "U1", true)).toBe(10);
+    expect(builderHoursOf({ ...row, slackId: "" }, "U1", true)).toBe(10);
+    expect(builderHoursOf(row, "U2", true)).toBe(0);
+    expect(builderHoursOf(row, null, true)).toBe(0);
+    expect(builderHoursOf(row, "U1", false)).toBe(0);
+  });
+  test("takes the builder's part of an earlier LOADOUT ship over its total", () => {
+    expect(builderHoursOf({ ...row, builderHours: 4 }, "U1", true)).toBe(4);
   });
 });

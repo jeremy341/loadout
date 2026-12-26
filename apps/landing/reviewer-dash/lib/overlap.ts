@@ -7,12 +7,14 @@ export type Overlap = { hours: number; where: string };
 
 const round1 = (value: number): number => Math.round(value * 10) / 10;
 
-export function overlapOf(check: { status: string; earlier: boolean; matches: readonly { hours: number; program: string; title: string | null }[] } | null | undefined): Overlap | null {
+export function overlapOf(check: { status: string; earlier: boolean; matches: readonly { hours: number; builderHours: number; program: string; title: string | null }[] } | null | undefined): Overlap | null {
   if (!check || check.status !== "flagged" || check.earlier) return null;
   const counted = check.matches.filter((match) => match.hours > 0);
-  const hours = round1(counted.reduce((sum, match) => sum + match.hours, 0));
-  if (hours <= 0) return null;
-  return { hours, where: [...new Set(counted.map((match) => match.program))].join(", ") };
+  if (counted.length === 0) return null;
+  // Only what this builder was credited for comes off. With none, the match is still listed for the reviewer to judge.
+  const mine = counted.filter((match) => match.builderHours > 0);
+  const hours = round1(mine.reduce((sum, match) => sum + match.builderHours, 0));
+  return { hours, where: [...new Set((mine.length > 0 ? mine : counted).map((match) => match.program))].join(", ") };
 }
 
 /** The AI hours left once `off` of the claim is already covered: the same share of what remains. */

@@ -2,7 +2,7 @@ import { shipChecksForSeq, type CheckRow } from "@/lib/platform/fraud/checks";
 
 // The double-dip check saved when a ship was submitted (lib/platform/fraud/double-dip-data.ts), shaped for the desk. Nothing is
 // compared here.
-export type DipMatch = { url: string; program: string; hours: number; approvedAt: string | null; title: string | null };
+export type DipMatch = { url: string; program: string; hours: number; builderHours: number; approvedAt: string | null; title: string | null };
 export type DipCheck = {
   status: string;
   summary: string;
@@ -30,6 +30,7 @@ export function toDipCheck(row: CheckRow, earlier: boolean): DipCheck {
         url: text(match.url),
         program: text(match.program) || "Unknown program",
         hours: Number(match.hours) || 0,
+        builderHours: Number(match.builderHours) || 0,
         // Stored as Unix seconds.
         approvedAt: typeof match.approvedAt === "number" && match.approvedAt > 0 ? new Date(match.approvedAt * 1000).toISOString() : null,
         title: text(match.title) || null,

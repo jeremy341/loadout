@@ -10,7 +10,8 @@ import type { PrismaClient } from "../../generated/prisma/client";
 import { db } from "../db";
 import { archiveUrl, type Env } from "./config";
 import { recordCheck, type CheckStore } from "./checks";
-import { buildDoubleDip, doubleDipSummary, findInArchive, findInLoadout, indexArchive, normalizeProjectUrl, type ArchiveRow, type OtherShip, type PriorEntry, type TeamMember } from "./double-dip";
+import { creditedByPerson } from "../team-credit";
+import { builderHoursOf, buildDoubleDip, doubleDipSummary, findInArchive, findInLoadout, indexArchive, normalizeProjectUrl, type ArchiveRow, type OtherShip, type PriorEntry, type TeamMember } from "./double-dip";
 
 const CACHE_MS = 10 * 60_000;
 const RETRY_MS = 60_000;
@@ -75,7 +76,7 @@ export async function runDoubleDipCheck(projectId: string, deps: DoubleDipDeps =
         id: { not: project.id },
         OR: stems.flatMap((stem) => [{ repoUrl: { contains: stem, mode: "insensitive" as const } }, { demoUrl: { contains: stem, mode: "insensitive" as const } }]),
       },
-      select: { id: true, title: true, status: true, repoUrl: true, demoUrl: true, approvedMinutes: true, statusChangedAt: true, owner: { select: { slackId: true } } },
+      select: { id: true, title: true, status: true, repoUrl: true, demoUrl: true, approvedMinutes: true, statusChangedAt: true, ownerId: true, owner: { select: { slackId: true } }, journal: { select: { authorId: true, status: true, hours: true, reviewAction: true, keptMinutes: true, totalCutMinutes: true } } },
       take: 200,
     });
     const ships: OtherShip[] = others.map((o) => ({
@@ -87,6 +88,8 @@ export async function runDoubleDipCheck(projectId: string, deps: DoubleDipDeps =
       approvedMinutes: o.approvedMinutes,
       approvedAt: o.statusChangedAt,
       ownerSlackId: o.owner.slackId,
+      // A shared link may belong to a teammate or to someone else, so the builder's own part is read from that ship's journals.
+      builderMinutes: creditedByPerson({ ownerId: o.ownerId, approvedMinutes: o.approvedMinutes, journals: o.journal.map((entry) => ({ ...entry, minutes: Math.round(entry.hours * 60) })) }).get(project.owner.id)?.now ?? 0,
     }));
 
     const matches: PriorEntry[] = findInLoadout({ id: project.id, repoUrl, demoUrl }, ships);
@@ -121,7 +124,7 @@ export async function runDoubleDipCheck(projectId: string, deps: DoubleDipDeps =
         summary: doubleDipSummary(result, matches, skipped),
         detail: {
           systemNote: result.systemNote,
-          matches: matches.slice(0, 20).map((m) => ({ url: m.url, program: m.program, hours: m.hours, approvedAt: m.approvedAt, title: m.title ?? null })),
+          matches: matches.slice(0, 20).map((m) => ({ url: m.url, program: m.program, hours: m.hours, builderHours: builderHoursOf(m, project.owner.slackId, project.collaborators.length === 0), approvedAt: m.approvedAt, title: m.title ?? null })),
           skipped,
         },
       },

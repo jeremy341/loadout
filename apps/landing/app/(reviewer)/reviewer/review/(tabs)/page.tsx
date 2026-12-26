@@ -2,6 +2,7 @@ import "@/reviewer-dash/app/_ui/stacked-table.css";
 import SlidingPill from "@/reviewer-dash/app/_ui/SlidingPill";
 import Link from "next/link";
 import { QueueFilters } from "./QueueFilters";
+import { FilterMenu, FilterOptions } from "../../fulfillment/FilterPanel";
 import { QueuePagination } from "./QueuePagination";
 import { findQueueRows, paginate, queryValue, reviewHref, type Query } from "./queue-view";
 import { integrityRows } from "@/reviewer-dash/lib/integrity";
@@ -32,7 +33,6 @@ import {
   Card,
   CountBadge,
   Muted,
-  NativeSelect,
   Table,
   TextLink,
   formatDateTime,
@@ -137,9 +137,9 @@ export default async function ReviewListPage({
             <QueueFilters path="/review" search={search} sort={sort} flags={flagged} canSeeFlags={access.canFraudReview}>
               <input type="hidden" name="kind" value={kind} />
               <input type="hidden" name="size" value={size} />
-              <NativeSelect name="type" defaultValue={typeFilter} key={typeFilter} aria-label="Project type">
-                {types.map((filter) => <option key={filter.id} value={filter.id}>{filter.label} ({filter.count})</option>)}
-              </NativeSelect>
+              <FilterMenu key={`${kind}|${typeFilter}`} label="Project type" summary={types.find((filter) => filter.id === typeFilter)?.label ?? "All types"}>
+                <FilterOptions name="type" options={types.map((filter) => ({ key: filter.id, label: `${filter.label} (${filter.count})` }))} selected={[typeFilter]} />
+              </FilterMenu>
             </QueueFilters>
             <div className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-2">
               <Muted className="text-sm">{total.toLocaleString()} of {rowsAll.length.toLocaleString()} ships</Muted>

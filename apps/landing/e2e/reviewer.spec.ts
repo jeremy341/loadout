@@ -91,15 +91,17 @@ test.describe("the queue", () => {
 
   test("the type filter narrows the table to the chosen type", async ({ page }) => {
     await page.goto("/review");
-    const type = page.getByLabel("Project type");
-    const games = type.locator('option[value="games"]');
-    const expected = Number((await games.textContent())!.replace(/\D/g, ""));
-    await type.selectOption("games");
-    await page.getByRole("button", { name: "Apply" }).click();
+    const menu = page.locator("details.fd-menu").filter({ has: page.getByRole("group", { name: "Project type", includeHidden: true }) });
+    const type = menu.getByRole("group", { name: "Project type" });
+    await menu.locator("> summary").click();
+    const expected = Number((await type.locator("label", { hasText: "Games" }).textContent())!.replace(/\D/g, ""));
+    await type.getByRole("radio", { name: /^Games/ }).check();
+    await type.getByRole("button", { name: "Apply" }).click();
     await expect(page).toHaveURL(/type=games/);
     await expect(page.locator(SHIP_LINKS)).toHaveCount(expected);
-    await type.selectOption("all");
-    await page.getByRole("button", { name: "Apply" }).click();
+    await menu.locator("> summary").click();
+    await type.getByRole("radio", { name: /^All types/ }).check();
+    await type.getByRole("button", { name: "Apply" }).click();
     await expect(page).toHaveURL(/type=all/);
   });
 });

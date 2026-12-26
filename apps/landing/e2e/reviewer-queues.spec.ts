@@ -113,12 +113,12 @@ test("queue integrity labels and filtering follow the existing integrity grant",
   const rows = page.getByRole("table").first().locator("tbody tr");
   await expect(rows.first().getByText("Integrity flag", { exact: true })).toBeVisible();
   expect(await rows.getByText("Integrity flag", { exact: true }).count()).toBe(await rows.count());
-  await expect(page.getByLabel("Integrity", { exact: true })).toHaveValue("flagged");
+  await expect(page.locator('input[name="integrity"][value="flagged"]')).toBeChecked();
 
   await actAs(context, "reviewer");
   await page.goto("/review?integrity=flagged");
   await expect(page.getByRole("table").first().locator("tbody tr").first()).toBeVisible();
-  await expect(page.getByLabel("Integrity", { exact: true })).toHaveCount(0);
+  await expect(page.locator('input[name="integrity"]')).toHaveCount(0);
   await expect(page.getByText("Integrity flag", { exact: true })).toHaveCount(0);
 });
 

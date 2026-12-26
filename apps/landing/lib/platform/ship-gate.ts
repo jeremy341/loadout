@@ -45,6 +45,8 @@ export type ShipProject = {
 // photos: how many live photos the entry holds. photoRule: true when the photo rule covers this entry (it was created after uploads
 // shipped, see photoRuleApplies in journal-writer.ts). Both are only read when the context says uploads are on.
 export type ShipJournal = {
+  /** Hackatime time added at submit (tracked-time.ts): hours with no writing. */
+  tracked?: boolean;
   hours: number;
   body: string;
   lapseUrl?: string | null;
@@ -216,7 +218,7 @@ export function checkShip(project: ShipProject, journals: readonly ShipJournal[]
 
   // Journals are optional, as in Pixl: no entry is needed to ship, and there is no entry-per-hours rule. The text rule is checked
   // when an entry is saved; it is repeated here only for entries written before that check existed.
-  const short = journals.filter((entry) => journalTextLength(entry.body) < journalTextNeeded(entry.hours));
+  const short = journals.filter((entry) => !entry.tracked && journalTextLength(entry.body) < journalTextNeeded(entry.hours));
   if (short.length > 0) {
     add(
       "journal_too_short",
@@ -244,7 +246,7 @@ export function checkShip(project: ShipProject, journals: readonly ShipJournal[]
       "update_minimum",
       `At least ${UPDATE_MIN_HOURS} new hours`,
       rule.met ? "pass" : "fail",
-      `An update needs at least ${UPDATE_MIN_HOURS} new hours of work since the last approval. You have ${formatHours(rule.newMinutes / 60)} so far. Log ${formatHours(rule.missingMinutes / 60)} more and write them up in your journal.`,
+      `An update needs at least ${UPDATE_MIN_HOURS} new hours of work since the last approval. You have ${formatHours(rule.newMinutes / 60)} so far. You need ${formatHours(rule.missingMinutes / 60)} more, tracked in Hackatime or written up in your journal.`,
     );
   }
 

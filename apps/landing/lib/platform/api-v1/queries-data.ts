@@ -132,7 +132,7 @@ export async function ownJournalWindow(personId: string, from: string, to: strin
   const end = new Date(`${to}T00:00:00.000Z`);
   end.setUTCDate(end.getUTCDate() + 2);
   return db().journalEntry.findMany({
-    where: { authorId: personId, createdAt: { gte: start, lt: end } },
+    where: { authorId: personId, createdAt: { gte: start, lt: end }, tracked: false },
     select: { createdAt: true, hours: true },
   });
 }
@@ -201,6 +201,7 @@ export async function publicJournal(
   return db().journalEntry.findMany({
     where: {
       projectId,
+      tracked: false,
       // The project itself must be public to this viewer, so the query holds even if a caller skips publicProject first.
       project: visibleProjectWhere(viewerId),
       author: { bannedAt: null, ...notBlockedWith(viewerId) },

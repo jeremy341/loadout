@@ -54,6 +54,8 @@ export type DeskJournal = {
   editedAt: Date | null;
   lapseUrl: string | null;
   lapseVerified: boolean | null;
+  /** Hackatime time added at submit (tracked-time.ts). */
+  tracked?: boolean;
 };
 
 export type DeskShip = {
@@ -184,6 +186,10 @@ const baseSelect = {
   rejectBy: true,
   revertedAt: true,
   collaborators: { select: { personId: true, status: true } },
+  journal: {
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    select: { id: true, seq: true, title: true, body: true, hours: true, status: true, reviewAction: true, keptMinutes: true, totalCutMinutes: true, reviewReason: true, authorId: true, createdAt: true, editedAt: true, lapseUrl: true, tracked: true },
+  },
 } satisfies Prisma.ProjectSelect;
 
 // Both loads take the owner's name and birthday: the action needs the birthday to derive the age-justification flag, and the

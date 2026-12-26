@@ -35,6 +35,7 @@ import { eligibilityRefusal } from "@/lib/platform/eligibility-gate";
 import { journalOpen } from "@/lib/platform/journal";
 import { journalStats, listJournal } from "@/lib/platform/journal-data";
 import { coverOf, photosByEntry, shipJournals } from "@/lib/platform/media-data";
+import { pendingTracked, trackedShipJournals } from "@/lib/platform/tracked-time";
 import { uploadsEnabled } from "@/lib/platform/uploads";
 import { listUsersOfTool, listUsesForProject, usedByCounts } from "@/lib/platform/profile-data";
 import { normalizeStatus } from "@/lib/platform/profile";
@@ -92,7 +93,7 @@ export default async function ProjectPage({
   const collaborators = await listCollaborators(project.id, viewer.id);
   const uploadsOn = uploadsEnabled();
   // The 8 hour rule is a warning while the builder works and a blocker only at submit (checkShip).
-  const ship = checkShip(project, await shipJournals(entries), new Date(), {
+  const ship = checkShip(project, [...(await shipJournals(entries)), ...trackedShipJournals(await pendingTracked(db(), project, new Date()))], new Date(), {
     uploadsOn,
     eligibilityRefusal: await eligibilityRefusal(viewer),
     priorApprovedMinutes: project.approvedMinutes,

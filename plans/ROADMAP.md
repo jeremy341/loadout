@@ -14,6 +14,7 @@ LOADOUT is a ship-it program for high-school students aged 13 to 18. Builders ma
 
 - Every accepted project must be open source.
 - Software projects use Hackatime for time tracking. Hardware projects use Lapse recordings and a bill of materials.
+- Tracked Hackatime time counts toward a ship's hours, and journal entries add the time it can't see. Hardware adds only tracked time beyond the journals. The first day that counts is still to be confirmed (`LOADOUT_HACKATIME_START`).
 - The project journal is optional, as Pixl's is: entries are devlogs that can log hours, and a builder can ship with none.
 - Eligibility rests on a verified Hack Club Auth sign-in. LOADOUT does not ask for a birthday.
 

@@ -163,7 +163,7 @@ describe.skipIf(!process.env.DATABASE_URL)("archive, reject and send back", () =
 
   test("a rejected project can be shipped again, which clears the rejection", async () => {
     builderId = await person("reship");
-    const ship = await project(builderId, { status: "approved", approvedMinutes: 120, isUpdate: true });
+    const ship = await project(builderId, { status: "approved", approvedMinutes: 120, isUpdate: true }, [{ authorId: builderId, minutes: 360 }]);
     viewer = owner();
     expect((await extras.setProjectRejected(IDLE, form(ship.seq, { rejected: "1" }))).status).toBe("saved");
     expect(await stored(ship.id)).toMatchObject({ status: "approved", rejectReason: REASON, rejectBy: ownerId });

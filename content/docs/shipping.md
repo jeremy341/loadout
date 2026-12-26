@@ -12,7 +12,7 @@ Once you've got a version working, take a moment to look at it as someone who ha
 
 1. **Try a fresh copy.** Follow your own README. For software, check the dependencies and run commands from a clean checkout. For hardware, check that the design files match the device you're showing.
 2. **Show it working.** Include a demo, recording, release or photos that demonstrate the actual behavior. A picture of the interface alone won't show whether the underlying system works.
-3. **Match the hours to this version.** Check the project name, journal entries and time records. Leave out hours already paid for an earlier ship.
+3. **Match the hours to this version.** Check the project name, tracked time and journal entries. Don't write down time Hackatime already recorded. Leave out hours already paid for an earlier ship.
 4. **Explain the decisions.** Keep the failed attempts and tests that led to the result. Those often explain the difficult part better than a list of finished features.
 5. **Credit the help.** Say what you built, what came from teammates, libraries or AI, and what you haven't tested yet.
 

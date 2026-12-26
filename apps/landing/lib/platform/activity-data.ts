@@ -21,7 +21,7 @@ export function activityModeForProfile(own: boolean): "own" | "public" {
 export async function listActivity(personId: string, now: Date, mode: "own" | "public" | "all"): Promise<{ entries: ActivityEntry[]; recent: RecentEntry[] }> {
   const since = new Date(now.getTime() - (HEATMAP_WEEKS * 7 + 7) * 86_400_000);
   const rows = await db().journalEntry.findMany({
-    where: { authorId: personId, createdAt: { gte: since }, author: { bannedAt: null } },
+    where: { authorId: personId, createdAt: { gte: since }, author: { bannedAt: null }, tracked: false },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: MAX_ROWS,
     select: { id: true, title: true, hours: true, createdAt: true, projectId: true, project: { select: { title: true, status: true, archivedAt: true, rejectedAt: true } } },
@@ -34,3 +34,22 @@ export async function listActivity(personId: string, now: Date, mode: "own" | "p
 }
 
 export type ProfileJournalEntry = { id: string; title: string; body: string; hours: number; createdAt: Date; projectId: string; projectTitle: string; projectStatus: string };
+
+// The latest journal entries across a builder's projects, newest first, for the Journal tab. Journals are readable by others,
+// so there is no per viewer filter. Selects no email or name. A banned person has none.
+export async function listProfileJournal(personId: string, limit: number): Promise<{ entries: ProfileJournalEntry[]; total: number }> {
+  const where = { authorId: personId, author: { bannedAt: null }, tracked: false };
+  const [rows, total] = await Promise.all([
+    db().journalEntry.findMany({
+      where,
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: limit,
+      select: { id: true, title: true, body: true, hours: true, createdAt: true, projectId: true, project: { select: { title: true, status: true } } },
+    }),
+    db().journalEntry.count({ where }),
+  ]);
+  return {
+    entries: rows.map((row) => ({ id: row.id, title: row.title, body: row.body, hours: row.hours, createdAt: row.createdAt, projectId: row.projectId, projectTitle: row.project.title, projectStatus: row.project.status })),
+    total,
+  };
+}

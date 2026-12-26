@@ -207,7 +207,7 @@ describe("checkShip", () => {
     const short = checkShip(update, [entry(6.5, 800)], NOW, { ...ready, changeNote: note, priorApprovedMinutes: 120 });
     expect(short.blockers.map((b) => b.code)).toEqual(["update_minimum"]);
     expect(short.blockers[0].message).toContain("5 new hours");
-    expect(short.blockers[0].message).toContain("Log 0.5 hours more"); // the gap is counted against 5 hours, not the old 2.5
+    expect(short.blockers[0].message).toContain("You need 0.5 hours more"); // the gap is counted against 5 hours, not the old 2.5
     // 7 hours in all: exactly 5 new hours passes.
     expect(codes(update, [entry(7, 800)], { ...ready, changeNote: note, priorApprovedMinutes: 120 })).toEqual([]);
     // No prior minutes: the whole journal counts. 4.5 hours was enough under the old 2.5 hour rule and is not now.

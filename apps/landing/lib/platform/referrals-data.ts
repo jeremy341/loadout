@@ -92,7 +92,7 @@ export async function listOwnReferrals(referrerId: string): Promise<ReferredBuil
           handle: true,
           verificationStatus: true,
           hoursDays: { where: { seconds: { gt: 0 } }, select: { id: true }, take: 1 },
-          journal: { select: { id: true }, take: 1 },
+          journal: { where: { tracked: false }, select: { id: true }, take: 1 },
         },
       },
     },

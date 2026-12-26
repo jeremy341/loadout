@@ -340,7 +340,7 @@ export default async function ReviewDetail({
   const loggedHours = computeClaimedHours({ hackatimeSeconds: p.hackatime_seconds, kind: p.kind, ownerUserId: p.user_id, journals, raw: true, exact: true });
   const split = timeSplit({
     loggedHours,
-    journalHours: exactSum(journals),
+    journalHours: exactSum(journals.filter((j) => !j.tracked)),
     hardware: p.kind === "hardware",
     hackatimeHours: hasHackatimeData ? hackatimeTotalSeconds / 3600 : null,
   });
@@ -1026,7 +1026,7 @@ export default async function ReviewDetail({
                 <span className={split.evidence.hours === null ? undefined : "hc-mono"}>{hackatimeSummary}</span>
               </span>
             </a>
-            <p className="hc-caption mt-1 text-xs">Shown for checking. Not added to logged time.</p>
+            <p className="hc-caption mt-1 text-xs">All time in the linked projects. Only time not counted before is added above.</p>
           </div>
         )}
       </Card>

@@ -29,7 +29,7 @@ export async function flagInputFor(client: Store, projectId: string): Promise<{ 
       hoursFrozenAt: true,
       collaborators: { where: { status: "accepted" }, select: { personId: true } },
       hackatimeProjects: { select: { personId: true, name: true } },
-      journal: { select: { seq: true, authorId: true, hours: true, body: true, createdAt: true, status: true } },
+      journal: { where: { tracked: false }, select: { seq: true, authorId: true, hours: true, body: true, createdAt: true, status: true } },
     },
   });
   if (!project) return null;
@@ -40,7 +40,7 @@ export async function flagInputFor(client: Store, projectId: string): Promise<{ 
     client.person.findMany({ where: { id: { in: team } }, select: { id: true, displayName: true } }),
     client.hackatimeLink.findMany({ where: { personId: { in: team } }, select: { personId: true } }),
     client.journalEntry.findMany({
-      where: { authorId: { in: team }, projectId: { not: project.id } },
+      where: { authorId: { in: team }, projectId: { not: project.id }, tracked: false },
       select: { body: true, project: { select: { title: true, seq: true } } },
       orderBy: { createdAt: "desc" },
       take: OTHER_ENTRIES_MAX,

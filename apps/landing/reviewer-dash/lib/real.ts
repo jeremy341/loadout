@@ -295,6 +295,7 @@ export function journalRow(ship: Pick<DeskShip, "seq" | "status">, entry: DeskSh
     lapse_verified: entry.lapseVerified,
     // While the ship is under review again, an entry approved before belongs to an earlier ship.
     earlier_ship: entry.status === "approved" && ship.status !== "approved",
+    tracked: entry.tracked,
   };
 }
 

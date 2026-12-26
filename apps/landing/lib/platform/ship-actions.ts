@@ -23,6 +23,7 @@ import { hackatimeLinkEnabled } from "./hackatime/oauth";
 import { db } from "./db";
 import { admissionRefusal, eligibilityRefusal } from "./eligibility-gate";
 import { toShipJournal } from "./media-data";
+import { pendingTracked, trackedShipJournals, writeTrackedEntries } from "./tracked-time";
 import { lockProjectJournal } from "./journal-lock";
 import { uploadsEnabled } from "./uploads";
 import { shipSources } from "./ship-sources";
@@ -146,12 +147,14 @@ export async function submitShip(_prev: FormState, formData: FormData): Promise<
     if (current.repoUrl !== project.repoUrl || current.demoUrl !== project.demoUrl) return { ok: false as const, state: error(CHANGED) };
     if (submissionsClosedFor({ ...current, status: canonicalStatus(current.status) }, now, deadline)) return { ok: false as const, state: error(SUBMISSIONS_CLOSED_MESSAGE) };
     const entries = await tx.journalEntry.findMany({
-      where: { projectId: current.id, author: { bannedAt: null } },
+      where: { projectId: current.id, author: { bannedAt: null }, tracked: false },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       select: JOURNAL_FIELDS,
     });
     const photos = await photoCounts(tx, entries.map((entry) => entry.id));
-    const check = checkShip(current, entries.map((entry) => toShipJournal(entry, photos.get(entry.id) ?? 0)), now, {
+    // Hackatime time counts, with the journals on top (tracked-time.ts).
+    const tracked = await pendingTracked(tx, { id: current.id, ownerId: viewer.id, track: current.track }, now);
+    const check = checkShip(current, [...entries.map((entry) => toShipJournal(entry, photos.get(entry.id) ?? 0)), ...trackedShipJournals(tracked)], now, {
       uploadsOn,
       eligibilityRefusal: eligibility,
       ...sources,
@@ -190,6 +193,7 @@ export async function submitShip(_prev: FormState, formData: FormData): Promise<
     if (again) await releasePendingFor(tx, project, people, "Pending Ore released: the rejected project was shipped again.", now, { holdBanned: true });
     // A new ship is a new review: the last one's journal decisions go.
     await clearJournalDecisions(tx, current.id);
+    await writeTrackedEntries(tx, current.id, tracked);
     return { ok: true as const };
   });
   if (!submitted.ok) return submitted.state;

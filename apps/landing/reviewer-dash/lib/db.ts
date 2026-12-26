@@ -430,6 +430,8 @@ export interface JournalRow {
   lapse_verified?: boolean | null;
   // Approved on an earlier ship of the same project (an update ship). Read-only on the desk: its hours were credited already.
   earlier_ship?: boolean;
+  // Hackatime time added at submit. It counts toward the claim and is not listed as a journal entry.
+  tracked?: boolean;
 }
 
 export interface CollaboratorRow {

@@ -175,8 +175,9 @@ describe.skipIf(!HAS_DB)("staff desk findings", () => {
     await stream.allReady;
     const html = await new Response(stream).text();
     const box = html.match(/<input[^>]*name="approvedHours"[^>]*>/)?.[0] ?? "";
-    expect(box).toContain('max="25"');
+    // The total that is sent is the approved hours plus the new ones; the box the reviewer types in holds only the new ones.
     expect(box).toContain('value="25"');
+    expect(html).toMatch(/<input[^>]*max="20"[^>]*value="20"/);
     // The earlier ship's cut is not a cut on this one, so it asks for no reason.
     expect(html).not.toContain("deflated in journals");
 

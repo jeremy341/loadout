@@ -364,7 +364,7 @@ export function ReviewDetailTabs({
   const multipleContributors = hackatimeReports.length > 1 || Object.keys(contributorNames).length > 1;
 
   // An update ship shows its own entries; the ones approved on an earlier ship fold away, read only, since their hours were credited.
-  const theirJournals = person === null ? journals : journals.filter((j) => j.user_id === person);
+  const theirJournals = journals.filter((j) => !j.tracked && (person === null || j.user_id === person));
   const currentJournals = theirJournals.filter((j) => !j.earlier_ship);
   const earlierJournals = theirJournals.filter((j) => j.earlier_ship);
   const theirReports = person === null ? hackatimeReports : hackatimeReports.filter((report) => report.userId === person);

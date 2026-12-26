@@ -313,9 +313,9 @@ export function JournalWriter({ data, uploadsOn }: Readonly<{ data: WriterData; 
                 </Field>
 
                 <div className="pf-field pf-jw-time-field">
-                  <span className="pf-jw-label" id={`${ids.hours}-label`}>Time spent this session (optional)</span>
+                  <span className="pf-jw-label" id={`${ids.hours}-label`}>Time Hackatime didn&rsquo;t track (optional)</span>
                   <p className="pf-hint pf-jw-cap" id={ids.hoursHint}>
-                    Leave it at 0 for an entry that logs no time. Up to {JOURNAL_HOURS_MAX} hours in one entry. A reviewer approves them later.
+                    Hackatime time counts by itself, so don&rsquo;t enter it again. This is for work it can&rsquo;t see, such as art. Leave it at 0 for an entry that logs no time. Up to {JOURNAL_HOURS_MAX} hours in one entry. A reviewer approves them later.
                   </p>
                   <div className="pf-jw-time" role="group" aria-labelledby={`${ids.hours}-label`}>
                     <span className="pf-jw-unit">

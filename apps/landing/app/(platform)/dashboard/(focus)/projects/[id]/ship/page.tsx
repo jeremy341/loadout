@@ -8,6 +8,7 @@ import { db } from "@/lib/platform/db";
 import { eligibilityRefusal } from "@/lib/platform/eligibility-gate";
 import { listJournal } from "@/lib/platform/journal-data";
 import { shipJournals } from "@/lib/platform/media-data";
+import { pendingTracked, trackedShipJournals } from "@/lib/platform/tracked-time";
 import { normalizeStatus } from "@/lib/platform/profile";
 import { NOT_SUBMITTABLE_STATUSES } from "@/lib/platform/project-status";
 import { shipSources } from "@/lib/platform/ship-sources";
@@ -32,7 +33,7 @@ export default async function ShipPage({ params }: { params: Promise<{ id: strin
   const again = shipsAgain(project);
   const status = again ? "draft" : normalizeStatus(project.status);
   const entries = await listJournal(project.id);
-  const ship = checkShip(project, await shipJournals(entries), new Date(), {
+  const ship = checkShip(project, [...(await shipJournals(entries)), ...trackedShipJournals(await pendingTracked(db(), project, new Date()))], new Date(), {
     uploadsOn: uploadsEnabled(),
     eligibilityRefusal: await eligibilityRefusal(viewer),
     priorApprovedMinutes: project.approvedMinutes,

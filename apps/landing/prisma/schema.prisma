@@ -383,6 +383,9 @@ model JournalEntry {
   totalCutMinutes Int            @default(0)
   // Hardware entries only: a Lapse timelapse address. Reviewer only; never read by a public page.
   lapseUrl        String?
+  // Not written by anyone: the Hackatime time a submit added to the claim (tracked-time.ts). It counts like an entry wherever
+  // hours are credited, and is left out wherever journal entries are read as writing.
+  tracked         Boolean        @default(false)
   createdAt       DateTime       @default(now())
   updatedAt       DateTime       @updatedAt
   // Set on every builder edit of the entry (lib/platform/journal-actions.ts), never by a review decision. Shown as "edited".

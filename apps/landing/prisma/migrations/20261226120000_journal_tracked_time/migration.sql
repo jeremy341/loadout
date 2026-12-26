@@ -1,0 +1,1 @@
+ALTER TABLE "JournalEntry" ADD COLUMN "tracked" BOOLEAN NOT NULL DEFAULT false;

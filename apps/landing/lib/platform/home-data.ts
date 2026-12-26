@@ -8,6 +8,7 @@ import { journalOpen } from "./journal";
 import { listJournal } from "./journal-data";
 import { ledgerBalances } from "./ledger-data";
 import { shipJournals } from "./media-data";
+import { pendingTracked, trackedShipJournals } from "./tracked-time";
 import { getOwnProfile } from "./profile-data";
 import { trackProgressForPerson } from "./progress-data";
 import { approvedHoursByTrack } from "./progress";
@@ -64,7 +65,7 @@ export async function homeNextStep(viewer: { id: string; email: string }): Promi
   let blocker: ShipBlocker | null = null;
   if (journalOpen(project.status) && parseStatus(project.status) !== "needs-changes") {
     const [entries, refusal, sources] = await Promise.all([listJournal(project.id), eligibilityRefusal(viewer), shipSources(project)]);
-    const ship = checkShip(project, await shipJournals(entries), new Date(), {
+    const ship = checkShip(project, [...(await shipJournals(entries)), ...trackedShipJournals(await pendingTracked(db(), project, new Date()))], new Date(), {
       uploadsOn: uploadsEnabled(),
       eligibilityRefusal: refusal,
       priorApprovedMinutes: project.approvedMinutes,

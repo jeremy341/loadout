@@ -21,14 +21,14 @@ export type JournalRow = {
 
 export async function listJournal(projectId: string): Promise<JournalRow[]> {
   return db().journalEntry.findMany({
-    where: { projectId, author: { bannedAt: null } },
+    where: { projectId, author: { bannedAt: null }, tracked: false },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     select: { id: true, projectId: true, authorId: true, title: true, body: true, hours: true, keptMinutes: true, status: true, createdAt: true, updatedAt: true, editedAt: true },
   });
 }
 
 export async function journalStats(projectId: string): Promise<{ entries: number; hours: number }> {
-  const agg = await db().journalEntry.aggregate({ where: { projectId, author: { bannedAt: null } }, _sum: { hours: true }, _count: { _all: true } });
+  const agg = await db().journalEntry.aggregate({ where: { projectId, author: { bannedAt: null }, tracked: false }, _sum: { hours: true }, _count: { _all: true } });
   const hours = agg._sum.hours ?? 0;
   const entries = agg._count._all;
   return { entries, hours };

@@ -55,6 +55,7 @@ describe.skipIf(!HAS_DB)("Budget, read live from the database", () => {
     });
     const data = await liveBudgetData(db(), new Date(), [reviewer]);
     expect(data.reviewerPay).toEqual({ pendingOre: 3, paidOre: 2 });
+    expect(data.reviewers).toEqual([{ id: reviewer, name: `reviewer ${RUN}`, paidOre: 2, pendingOre: 3, paidCount: 1, pendingCount: 2 }]);
     expect(reserves(data).lines.find((line) => line.id === "reviewer-pay")?.ore).toBe(3);
   });
 
@@ -98,6 +99,7 @@ describe.skipIf(!HAS_DB)("Budget, read live from the database", () => {
     expect(balances.cents).toBe(oreCents(1_200));
     expect(balances.maxCents).toBe(costAtDiscount(oreCents(1_200), held[0].bestDiscountPercent));
     expect(data.tracks.find((row) => row.track === "Tools")).toEqual({ track: "Tools", hours: LEVEL_HOURS[14], builders: 1 });
+    expect(data.approvedHours).toBe(LEVEL_HOURS[14]);
   });
 
   test("placed orders are open and priced before the discount; bought and cancelled ones are not reserved", async () => {

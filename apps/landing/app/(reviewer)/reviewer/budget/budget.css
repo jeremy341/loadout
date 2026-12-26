@@ -1,5 +1,45 @@
-/* Budget (staff look: .ulpi/design/reviewer-orchard-layout.md). Scoped to .bud-page. */
+/* Budget (.ulpi/design/staff-budget.md). Scoped to .bud-page, which also takes .ps-page for the Program stats look. */
 .bud-page { max-width: 100%; }
 /* An absolutely positioned screen-reader label inside a scrolling table would otherwise widen the whole page on a phone. */
 .bud-page .hc-table-wrap { position: relative; }
 .bud-page .hc-table :is(th, td) { white-space: nowrap; }
+.bud-page .hc-table :is(th, td):not(:first-child) { text-align: right; }
+
+/* The headline and, beside it when there is room, what makes it up. */
+.bud-hero { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px 24px; align-items: start; }
+.bud-total { margin: 4px 0 0; font-size: 2.75rem; line-height: 1.1; font-weight: var(--w-strong); font-variant-numeric: tabular-nums; }
+.bud-sub { margin: 0; font-size: var(--t-callout); }
+.bud-facts { display: flex; flex-wrap: wrap; gap: 4px 24px; margin: 12px 0 0; }
+.bud-facts dt { font-size: var(--t-caption); color: var(--secondary); }
+.bud-facts dd { margin: 0; font-size: var(--t-headline); font-weight: var(--w-strong); font-variant-numeric: tabular-nums; }
+.bud-rate { margin: 12px 0 0; font-size: var(--t-caption); max-width: 46ch; }
+.bud-bar { display: block; height: 6px; margin-top: 4px; border-radius: 3px; background: var(--sunken); overflow: hidden; }
+.bud-bar > span { display: block; height: 100%; border-radius: 3px; background: var(--ps-signups); }
+.bud-sum td { font-weight: var(--w-strong); }
+
+/* Expected funding, what comes off it and what is left, in one row that wraps. */
+.bud-flow { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); gap: 12px 24px; margin: 0; }
+.bud-flow dt { font-size: var(--t-caption); color: var(--secondary); }
+.bud-flow dd { margin: 0; font-size: var(--t-title-2); font-weight: var(--w-strong); font-variant-numeric: tabular-nums; }
+.bud-flow dd.bud-how { font-size: var(--t-caption); font-weight: var(--w-regular); color: var(--secondary); }
+.bud-flow dd.bud-none { color: var(--secondary); font-size: var(--t-headline); font-weight: var(--w-medium); }
+.bud-subhead { margin: 16px 0 4px; padding-top: 10px; border-top: 1px solid var(--border); font-size: var(--t-caption); color: var(--secondary); }
+.bud-left { border-left: 2px solid var(--border-strong); padding-left: 12px; }
+
+/* The bar lists here show two figures at the end of a row. */
+.bud-page .ps-hbar { grid-template-columns: minmax(0, 9rem) minmax(24px, 1fr) auto; }
+
+.bud-more { display: grid; gap: 8px; font-size: var(--t-callout); }
+.bud-more ul { list-style: disc; margin: 0; padding-left: 32px; max-width: 100ch; }
+
+@media (min-width: 1200px) {
+  .bud-hero { grid-template-columns: minmax(230px, 290px) minmax(0, 1fr); }
+}
+
+/* On a phone the stacked rows use the card's own edge, and an odd last tile takes its whole line. */
+@media (max-width: 899.98px) {
+  .admin-shell .bud-page .stk .hc-table tbody tr { padding-inline: 0; }
+}
+@media (max-width: 519.98px) {
+  .bud-page .hc-stat-grid > li:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}

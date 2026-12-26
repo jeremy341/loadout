@@ -7,18 +7,21 @@ import { SAMPLE_NOW } from "./moderation";
 import { PLAYERS, approvedTotal, type Player } from "./people";
 
 // The Budget page, after Pixl's migration-free budget report (references/pixl/apps/internal-dashboard/app/budget and lib/budget*.ts):
-// cash, rewards still owed, and what remains, all read from tables that already exist, with no accounting writes. LOADOUT has no
-// cash ledger, no HCB link and no recorded supplier costs yet, so the cash side is "not set" and the page shows the platform budget
+// cash, rewards still owed, and what remains, all read from tables that already exist, with no accounting writes. Cash
+// comes from HCB (lib/platform/hcb-cash.ts) once it is connected, and until then the page says so. It also shows the platform budget
 // the owner decided, the Ore builders hold and the open orders that have to be bought: read live from the database on every load
 // (lib/platform/budget-data.ts), or from the sample in a preview with no database.
 // Pixl's pixel wallets and Trial rewards do not exist here, so those lines are left out. Reviewers are paid in Ore for each verdict
 // (review-rules.ts reviewPayoutFor), and the pay not paid out yet is one of the reserves.
 //
 // Decided (owner, 25 Oct 2026): the platform costs $300 for the run, and the run is 80 days. 10 Ore = $4.35 (owner, 14 Nov 2026),
-// an internal budgeting rate that is never promised to builders as a cash value (plans/ROADMAP.md). Everything else is "not set".
+// an internal budgeting rate that is never promised to builders as a cash value (plans/ROADMAP.md). Funding is expected at $8.50 for
+// each approved hour shipped to the Unified DB (owner, 26 Dec 2026).
 
 export const PLATFORM_BUDGET_CENTS = 30_000;
 export const RUN_DAYS = 80;
+// Funding for each approved hour once it is shipped to the Unified DB (owner, 26 Dec 2026). Expected money, not cash received; staff only.
+export const UNIFIED_FUNDING_CENTS_PER_HOUR = 850;
 export const ORE_PER_TEN_CENTS = Math.round(USD_PER_TEN_ORE * 100); // 10 Ore in cents, from the one rate in lib/platform/review.ts
 
 // Whole cents for an amount of Ore at the internal rate.
@@ -53,8 +56,11 @@ export type BudgetOrder = { open: boolean; placedAt: Date; paidOre: number; base
 export type BudgetTrackRow = { track: Track; hours: number; builders: number };
 // Reviewer pay: Ore owed for verdicts and not paid out yet (pending), and Ore paid out so far. Cancelled payouts count for neither.
 export type BudgetReviewerPay = { pendingOre: number; paidOre: number };
+// approvedHours is every credited hour, each counted once, with or without a track.
 // salePercent is the shop-wide sale running when the figures were read (0 when none); each builder's bestDiscountPercent includes it.
-export type BudgetData = { live: boolean; readAt: Date; builders: BudgetBuilder[]; orders: BudgetOrder[]; tracks: BudgetTrackRow[]; reviewerPay: BudgetReviewerPay; salePercent: number };
+// One reviewer's payouts, paid and still owed (cancelled ones left out).
+export type BudgetReviewer = { id: string; name: string; paidOre: number; pendingOre: number; paidCount: number; pendingCount: number };
+export type BudgetData = { live: boolean; readAt: Date; builders: BudgetBuilder[]; orders: BudgetOrder[]; tracks: BudgetTrackRow[]; approvedHours: number; reviewerPay: BudgetReviewerPay; reviewers: BudgetReviewer[]; salePercent: number };
 
 // ---- The sample ----
 
@@ -98,8 +104,10 @@ export function sampleBudgetData(players: readonly Player[] = PLAYERS, orders: r
       .filter((order) => !isCancelled(order))
       .map((order) => ({ open: RESERVED_STATUSES.has(order.status), placedAt: new Date(SAMPLE_NOW - order.placedHoursAgo * 3_600_000), paidOre: oreTotal(order), baseOre: Math.max(baseOreTotal(order), oreTotal(order)) })),
     tracks: hoursByTrack(players),
+    approvedHours: hoursByTrack(players).reduce((sum, row) => sum + row.hours, 0),
     // The sample has no review payouts (the Pay page's sample reviewers are counts only).
     reviewerPay: { pendingOre: 0, paidOre: 0 },
+    reviewers: [],
     salePercent: 0,
   };
 }
@@ -172,6 +180,20 @@ export function reserves(data: BudgetData): Reserves {
   return { lines, totalOre: sum("ore"), totalCents: sum("cents"), totalExpectedCents: sum("expectedCents"), totalMaxCents: sum("maxCents"), discountRatio: ratio };
 }
 
+// ---- Expected funding ----
+
+// What approved hours should bring in once shipped to Unified, against what may still be paid (reserves, at most) and the items on
+// orders already bought (before discounts; supplier cost is not recorded). Open orders are in the reserves, so they are not counted
+// again. The platform budget is a different cost and is not taken off. leftCents is an estimate and can be below zero.
+export type FundingEstimate = { hours: number; fundingCents: number; owedCents: number; pastOrderCents: number; leftCents: number };
+
+export function fundingEstimate(data: BudgetData): FundingEstimate {
+  const fundingCents = Math.round(data.approvedHours * UNIFIED_FUNDING_CENTS_PER_HOUR);
+  const owedCents = reserves(data).totalMaxCents;
+  const pastOrderCents = oreCents(data.orders.filter((order) => !order.open).reduce((sum, order) => sum + Math.max(order.baseOre, order.paidOre), 0));
+  return { hours: data.approvedHours, fundingCents, owedCents, pastOrderCents, leftCents: fundingCents - owedCents - pastOrderCents };
+}
+
 // ---- Orders over time ----
 
 export type MonthRow = { month: string; orders: number; ore: number; cents: number; share: number };
@@ -216,15 +238,3 @@ export function oreByTrack(tracks: readonly BudgetTrackRow[]): TrackOreRow[] {
   const busiest = Math.max(0, ...rows.map((row) => row.ore));
   return rows.map((row) => ({ ...row, share: busiest === 0 ? 0 : Math.round((row.ore / busiest) * 100) }));
 }
-
-// ---- What is not decided ----
-
-export type Undecided = { label: string; value: string; note: string };
-
-// Shown as "Not set" or "Not connected" on the page, never as a guessed figure.
-export const UNDECIDED: readonly Undecided[] = [
-  { label: "Funding for rewards and the shop", value: "Not set", note: "No sponsor or cash amount has been decided for the Ore builders spend." },
-  { label: "Cash in and out", value: "Not connected", note: "There is no ledger on this site, so no cash balance or remaining estimate can be shown." },
-  { label: "Supplier cost per order", value: "Not recorded", note: "An order records what the builder paid in Ore, not what the team paid the supplier." },
-  { label: "Event budget", value: "Not set here", note: "Events are costed outside this site, and no event amount is decided here." },
-];

@@ -2,133 +2,261 @@ import {
   type BudgetData,
   formatOre,
   formatUsd,
+  fundingEstimate,
+  oreCents,
   ordersByMonth,
   oreByTrack,
   PLATFORM_BUDGET_CENTS,
   platformCentsPerDay,
   reserves,
   RUN_DAYS,
-  UNDECIDED,
+  UNIFIED_FUNDING_CENTS_PER_HOUR,
 } from "@/lib/reviewer/budget";
+import { type Cash, remainingCashCents } from "@/lib/platform/hcb-cash";
 import { config } from "@/reviewer-dash/app/_generated/config";
-import type { GlyphName } from "@hackclub/icons";
-import { Callout, Card, CardHeader, EmptyRow, Icon, PageHeader } from "@/reviewer-dash/app/_ui/ui";
+import { StatTile, StatTiles } from "@/reviewer-dash/app/_components/StatTiles";
+import { Card, CardHeader, PageHeader } from "@/reviewer-dash/app/_ui/ui";
 import type { ReactNode } from "react";
-import { BudgetCharts } from "./BudgetCharts";
+import { BarList } from "../program-stats/charts";
+import { plural, shareOf, trackColor } from "../program-stats/charts/tips";
 import "@/reviewer-dash/app/_ui/stacked-table.css";
+// The Program stats look (cards, tiles, graphs); budget.css adds what is only here.
+import "../program-stats/program-stats.css";
 import "./budget.css";
-
-// The shared Stat puts a dt inside a div inside a dl, which a screen reader reads as a broken list (axe: definition-list, dlitem). Each tile
-// here is its own definition list, so the structure is valid; the look is the shared hc-card and hc-stat classes.
-function StatTile({ icon, label, value, hint }: { icon: GlyphName; label: string; value: string; hint: string }) {
-  return (
-    <div className="hc-card" data-density="compact">
-      <dl className="hc-stat m-0 flex flex-col gap-3">
-        <dt className="hc-eyebrow flex items-center gap-1"><Icon glyph={icon} size={18} />{label}</dt>
-        <dd className="hc-stat-value m-0">{value}</dd>
-        <dd className="hc-caption m-0 text-xs">{hint}</dd>
-      </dl>
-    </div>
-  );
-}
-
-// A table that scrolls sideways on a phone must be reachable by keyboard and named, so it is a labelled, focusable region.
-function Table({ label, headers, children }: { label: string; headers: string[]; children: ReactNode }) {
-  return (
-    <div className="stk">
-      <div className="hc-table-wrap" role="region" aria-label={label} tabIndex={0}>
-        <table className="hc-table">
-          <thead><tr>{headers.map((header) => <th key={header} scope="col">{header}</th>)}</tr></thead>
-          <tbody>{children}</tbody>
-        </table>
-      </div>
-    </div>
-  );
-}
 
 const hoursText = (hours: number) => hours.toLocaleString("en-GB", { maximumFractionDigits: 1 });
 
 // data: the live database (lib/platform/budget-data.ts) or the sample (sampleBudgetData). Every figure below is worked out from it when
 // the page loads.
-export function BudgetView({ data, children }: { data: BudgetData; children?: ReactNode }) {
+export function BudgetView({ data, cash, children }: { data: BudgetData; cash: Cash; children?: ReactNode }) {
   const owed = reserves(data);
   const months = ordersByMonth(data.orders);
   const tracks = oreByTrack(data.tracks);
+  const funding = fundingEstimate(data);
+  const ledger = cash.state === "ok" ? cash.ledger : null;
+  const missing = cash.state === "unavailable" ? "Unavailable" : "Not connected";
+  const remaining = remainingCashCents(cash, owed.totalMaxCents);
+  const oreUsd = (ore: number) => `${formatOre(ore)} · ${formatUsd(oreCents(ore))}`;
+  const peak = Math.max(1, ...owed.lines.map((line) => line.maxCents));
+  const monthCents = months.reduce((sum, row) => sum + row.cents, 0);
+  const trackOre = tracks.reduce((sum, row) => sum + row.ore, 0);
 
   return (
-    <div className="bud-page flex min-w-0 flex-col gap-6 [&>*]:min-w-0">
-      <PageHeader title="Budget" description="The platform budget for the run, the Ore builders hold, what open orders will cost and the Ore owed to reviewers. Dollar amounts are USD planning figures." />
+    <div className="ps-page bud-page">
+      <PageHeader title="Budget" />
       {children}
 
-      <div className="hc-stat-grid">
-        <StatTile icon="bank" label="Platform budget" value={formatUsd(PLATFORM_BUDGET_CENTS)} hint={`For the whole ${RUN_DAYS}-day run`} />
-        <StatTile icon="payment" label="Per day of the run" value={formatUsd(platformCentsPerDay())} hint={`${formatUsd(PLATFORM_BUDGET_CENTS)} over ${RUN_DAYS} days`} />
-        <StatTile icon="package" label="Owed in Ore, at most" value={formatUsd(owed.totalMaxCents)} hint={`About ${formatUsd(owed.totalExpectedCents)} expected, ${formatUsd(owed.totalCents)} before discounts`} />
-        <StatTile icon="payment" label="Remaining estimate" value="Not set" hint="There is no cash ledger to take it from" />
+      <Card className="min-w-0">
+        <div className="bud-hero">
+          <div className="min-w-0">
+            <h2 className="hc-eyebrow">We may still have to pay</h2>
+            <p className="bud-total">{formatUsd(owed.totalMaxCents)}</p>
+            <p className="hc-muted bud-sub">at most, for {formatOre(owed.totalOre)} still owed</p>
+            <dl className="bud-facts">
+              <div><dt>Expected</dt><dd>{formatUsd(owed.totalExpectedCents)}</dd></div>
+              <div><dt>Before discounts</dt><dd>{formatUsd(owed.totalCents)}</dd></div>
+            </dl>
+            <p className="hc-caption bud-rate">
+              10 Ore = {formatUsd(config.economy.oreValueUsd * 1000)}, the internal budgeting rate. It is never shown to builders as a cash value. USD planning figures.
+              {data.live ? "" : " Sample figures."}
+            </p>
+          </div>
+
+          <div className="stk min-w-0">
+            <div className="hc-table-wrap" role="region" aria-label="Reserves" tabIndex={0}>
+              <table className="hc-table">
+                <thead><tr>{["Reserve", "Ore", "Before discounts", "Expected", "At most"].map((header) => <th key={header} scope="col">{header}</th>)}</tr></thead>
+                <tbody>
+                  {owed.lines.map((line) => (
+                    <tr key={line.id}>
+                      <td>
+                        {line.label}
+                        <span className="bud-bar" aria-hidden="true"><span style={{ width: `${(line.maxCents / peak) * 100}%` }} /></span>
+                      </td>
+                      <td className="tabular-nums" data-label="Ore">{formatOre(line.ore)}</td>
+                      <td className="tabular-nums" data-label="Before discounts">{formatUsd(line.cents)}</td>
+                      <td className="tabular-nums" data-label="Expected">{formatUsd(line.expectedCents)}</td>
+                      <td className="tabular-nums" data-label="At most">{formatUsd(line.maxCents)}</td>
+                    </tr>
+                  ))}
+                  <tr className="bud-sum">
+                    <td>Total reserved</td>
+                    <td className="tabular-nums" data-label="Ore">{formatOre(owed.totalOre)}</td>
+                    <td className="tabular-nums" data-label="Before discounts">{formatUsd(owed.totalCents)}</td>
+                    <td className="tabular-nums" data-label="Expected">{formatUsd(owed.totalExpectedCents)}</td>
+                    <td className="tabular-nums" data-label="At most">{formatUsd(owed.totalMaxCents)}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </Card>
+
+      <Card className="min-w-0">
+        <CardHeader title="Cash" action={<span className="hc-caption">{ledger ? "From HCB, cached for one minute" : "HCB bank account"}</span>} />
+        <dl className="bud-flow">
+          {[
+            { label: "Cash in the bank", cents: ledger?.balanceCents ?? null },
+            { label: "Money in", cents: ledger?.incomingCents ?? null },
+            { label: "Money out", cents: ledger?.outgoingCents ?? null },
+          ].map((item) => (
+            <div key={item.label}>
+              <dt>{item.label}</dt>
+              <dd className={item.cents === null ? "bud-none" : undefined}>{item.cents === null ? missing : formatUsd(item.cents)}</dd>
+            </div>
+          ))}
+          <div className="bud-left">
+            <dt>Remaining estimate</dt>
+            <dd className={remaining === null ? "bud-none" : undefined}>{remaining !== null ? formatUsd(remaining) : ledger ? "Unavailable" : missing}</dd>
+            <dd className="bud-how">{ledger && remaining === null ? "The ledger does not match the balance, or is old" : "Cash less what we may still pay"}</dd>
+          </div>
+        </dl>
+        <h3 className="bud-subhead">Where cash has gone</h3>
+        {!ledger ? (
+          <p className="hc-muted ps-empty">{missing}.</p>
+        ) : ledger.spending.length === 0 ? (
+          <p className="hc-muted ps-empty">No money out yet.</p>
+        ) : (
+          <BarList
+            caption="Where cash has gone"
+            bars={ledger.spending.map((row) => ({
+              name: row.label,
+              value: row.cents,
+              color: "var(--ps-signups)",
+              label: formatUsd(row.cents),
+              tip: { title: row.label, value: formatUsd(row.cents), share: shareOf(row.cents, ledger.outgoingCents, "money out") },
+            }))}
+          />
+        )}
+      </Card>
+
+      <Card className="min-w-0">
+        <CardHeader title="Expected funding" action={<span className="hc-caption">Estimate, not cash received</span>} />
+        <dl className="bud-flow">
+          <div>
+            <dt>Expected funding</dt>
+            <dd>{formatUsd(funding.fundingCents)}</dd>
+            <dd className="bud-how">{hoursText(funding.hours)} approved {funding.hours === 1 ? "hour" : "hours"} × {formatUsd(UNIFIED_FUNDING_CENTS_PER_HOUR)}, once shipped to Unified</dd>
+          </div>
+          <div>
+            <dt>Minus what we may still pay</dt>
+            <dd>{formatUsd(funding.owedCents)}</dd>
+            <dd className="bud-how">At most, from above</dd>
+          </div>
+          <div>
+            <dt>Minus past order items</dt>
+            <dd>{formatUsd(funding.pastOrderCents)}</dd>
+            <dd className="bud-how">Before discounts, not actual spend</dd>
+          </div>
+          <div className="bud-left">
+            <dt>Estimated left</dt>
+            <dd>{formatUsd(funding.leftCents)}</dd>
+            <dd className="bud-how">Not a balance</dd>
+          </div>
+        </dl>
+      </Card>
+
+      <StatTiles label="Platform budget">
+        <StatTile label="Platform budget" value={formatUsd(PLATFORM_BUDGET_CENTS)} hint={`For the whole ${RUN_DAYS}-day run`} />
+        <StatTile label="Per day of the run" value={formatUsd(platformCentsPerDay())} hint={`${formatUsd(PLATFORM_BUDGET_CENTS)} over ${RUN_DAYS} days`} />
+      </StatTiles>
+
+      <div className="ps-two">
+        <Card>
+          <CardHeader title="Orders by month" action={months.length > 0 ? <span className="hc-caption">Item cost before discounts</span> : undefined} />
+          {months.length === 0 ? (
+            <p className="hc-muted ps-empty">No orders yet.</p>
+          ) : (
+            <div className={months.length > 6 ? "ps-scroll" : undefined}>
+              <BarList
+                caption="Orders by month"
+                bars={months.map((row) => ({
+                  name: row.month,
+                  value: row.cents,
+                  color: "var(--ps-signups)",
+                  label: `${formatUsd(row.cents)} · ${plural(row.orders, "order")}`,
+                  tip: {
+                    title: row.month,
+                    value: formatUsd(row.cents),
+                    share: shareOf(row.cents, monthCents, "all order costs"),
+                    rows: [{ label: "Orders", value: String(row.orders) }, { label: "Ore paid", value: formatOre(row.ore) }],
+                  },
+                }))}
+              />
+            </div>
+          )}
+        </Card>
+
+        <Card>
+          <CardHeader title="Ore earned by track" action={trackOre > 0 ? <span className="hc-caption">{formatOre(trackOre)}</span> : undefined} />
+          {tracks.every((row) => row.hours === 0 && row.builders === 0) ? (
+            <p className="hc-muted ps-empty">No approved hours yet.</p>
+          ) : (
+            <BarList
+              caption="Ore earned by track"
+              bars={tracks.map((row) => ({
+                name: row.track,
+                value: row.ore,
+                color: trackColor(row.track),
+                label: `${formatOre(row.ore)} · ${formatUsd(row.cents)}`,
+                tip: {
+                  title: row.track,
+                  value: formatOre(row.ore),
+                  share: shareOf(row.ore, trackOre, "Ore earned"),
+                  rows: [
+                    { label: "Builders", value: String(row.builders) },
+                    { label: "Hours", value: hoursText(row.hours) },
+                    { label: "USD equivalent", value: formatUsd(row.cents) },
+                  ],
+                },
+              }))}
+            />
+          )}
+        </Card>
       </div>
 
-      <Callout tone="info" icon="info">
-        <strong>10 Ore = {formatUsd(config.economy.oreValueUsd * 1000)}.</strong> This is the internal rate for budgeting. It is never shown to builders as a cash value.
-      </Callout>
+      <Card className="min-w-0">
+        <CardHeader title="Reviewer earnings" count={data.reviewers.length || undefined} />
+        {data.reviewers.length === 0 ? (
+          <p className="hc-muted ps-empty">No reviewer pay yet.</p>
+        ) : (
+          <div className="stk">
+            <div className="hc-table-wrap" role="region" aria-label="Reviewer earnings" tabIndex={0}>
+              <table className="hc-table">
+                <thead><tr>{["Reviewer", "Earned", "Paid", "Still owed", "Paid payouts", "Pending payouts"].map((header) => <th key={header} scope="col">{header}</th>)}</tr></thead>
+                <tbody>
+                  {data.reviewers.map((row) => (
+                    <tr key={row.id}>
+                      <td>{row.name}</td>
+                      <td className="tabular-nums" data-label="Earned">{oreUsd(row.paidOre + row.pendingOre)}</td>
+                      <td className="tabular-nums" data-label="Paid">{oreUsd(row.paidOre)}</td>
+                      <td className="tabular-nums" data-label="Still owed">{oreUsd(row.pendingOre)}</td>
+                      <td className="tabular-nums" data-label="Paid payouts">{row.paidCount}</td>
+                      <td className="tabular-nums" data-label="Pending payouts">{row.pendingCount}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+      </Card>
 
-      <div className="grid grid-cols-1 gap-4">
-        <Card className="min-w-0">
-          <CardHeader title="What we still need to cover" icon="bank" />
-          <BudgetCharts kind="obligations" rows={owed.lines.map((line) => ({ label: line.label, value: line.maxCents }))} />
-          <Table label="Reserves" headers={["Reserve", "Ore", "Before discounts", "Expected", "At most"]}>
-            {owed.lines.map((line) => (
-              <tr key={line.id}>
-                <td>{line.label}</td>
-                <td className="tabular-nums" data-label="Ore">{formatOre(line.ore)}</td>
-                <td className="tabular-nums" data-label="Before discounts">{formatUsd(line.cents)}</td>
-                <td className="tabular-nums" data-label="Expected">{formatUsd(line.expectedCents)}</td>
-                <td className="tabular-nums" data-label="At most">{formatUsd(line.maxCents)}</td>
-              </tr>
-            ))}
-            <tr className="font-bold"><td>Total reserved</td><td data-label="Ore">{formatOre(owed.totalOre)}</td><td data-label="Before discounts">{formatUsd(owed.totalCents)}</td><td data-label="Expected">{formatUsd(owed.totalExpectedCents)}</td><td data-label="At most">{formatUsd(owed.totalMaxCents)}</td></tr>
-          </Table>
-          <ul className="hc-caption mt-3 list-disc pl-5 text-xs">
+      <div className="bud-more">
+        <details className="hc-details">
+          <summary>How these are figured</summary>
+          <ul className="hc-details-body">
             {owed.lines.map((line) => <li key={line.id}><strong>{line.label}.</strong> {line.note}</li>)}
+            <li>Past orders were worth {Math.round((owed.discountRatio - 1) * 100)}% more than the Ore paid for them.</li>
+            <li>Ore paid is what builders spent at their own discount. Order costs price the same items before discounts, which is what a fulfiller may spend on them.</li>
+            <li>Builders earn 10 Ore for each approved hour. Reviewer pay is set on Review settings, Pay and perks; what is still owed is a reserve above. It is paid in Ore, not cash.</li>
+            <li>Expected funding counts each approved hour once, split between teammates, and leaves banned projects out. Nothing is submitted to the Unified DB from this site yet, so none of it is money received.</li>
+            <li>The platform budget is the cost of running the platform, decided by the owner. It is not compared with the reserves, which are a different cost, and is not taken off the estimate.</li>
+            <li>{data.live ? "Read from the database when this page loaded. Reload for the latest figures." : "Sample figures."}</li>
           </ul>
-          <p className="hc-caption mt-2 text-xs">
-            {data.live ? "Read from the database when this page loaded. Reload for the latest figures." : "Sample figures."} Past orders were worth {Math.round((owed.discountRatio - 1) * 100)}% more than the Ore paid for them.
-          </p>
-        </Card>
-        <Card className="min-w-0">
-          <CardHeader title="Not decided yet" icon="payment" />
-          <dl className="flex flex-col gap-4 text-sm">
-            {UNDECIDED.map((item) => (
-              <div key={item.label}>
-                <dt className="font-bold">{item.label}: <span className="hc-muted">{item.value}</span></dt>
-                <dd className="hc-caption text-xs">{item.note}</dd>
-              </div>
-            ))}
-          </dl>
-          <p className="hc-caption mt-4 text-xs">The platform budget is the cost of running the platform, decided by the owner. It is not compared with the reserves, which are a different cost.</p>
-        </Card>
+        </details>
       </div>
-
-      <Card className="min-w-0">
-        <CardHeader title="Orders over time" icon="analytics" />
-        <BudgetCharts kind="months" rows={[...months].reverse().map((row) => ({ label: row.month, value: row.cents }))} />
-        <Table label="Orders by month" headers={["Month", "Orders", "Ore paid", "Item cost before discounts"]}>
-          {months.map((row) => (
-            <tr key={row.month}><td>{row.month}</td><td data-label="Orders">{row.orders}</td><td className="tabular-nums" data-label="Ore paid">{formatOre(row.ore)}</td><td className="tabular-nums" data-label="Item cost before discounts">{formatUsd(row.cents)}</td></tr>
-          ))}
-          {months.length === 0 && <EmptyRow colSpan={4} title="No orders yet" />}
-        </Table>
-        <p className="hc-caption mt-3 text-xs">Ore paid is what builders spent at their own discount. The dollar column prices the same items before discounts, which is what a fulfiller may spend on them. The team&apos;s supplier cost is not recorded yet, so no cash spend is shown.</p>
-      </Card>
-
-      <Card className="min-w-0">
-        <CardHeader title="Ore earned by track" icon="checkmark" />
-        <Table label="Ore earned by track" headers={["Track", "Builders", "Hours", "Ore", "USD equivalent"]}>
-          {tracks.map((row) => (
-            <tr key={row.track}><td className="font-bold">{row.track}</td><td data-label="Builders">{row.builders}</td><td className="tabular-nums" data-label="Hours">{hoursText(row.hours)}</td><td className="tabular-nums" data-label="Ore">{formatOre(row.ore)}</td><td className="tabular-nums" data-label="USD equivalent">{formatUsd(row.cents)}</td></tr>
-          ))}
-        </Table>
-        <p className="hc-caption mt-3 text-xs">Builders earn 10 Ore for each approved hour. Reviewer pay is set on Review settings, Pay and perks; what is still owed is a reserve above.</p>
-      </Card>
     </div>
   );
 }

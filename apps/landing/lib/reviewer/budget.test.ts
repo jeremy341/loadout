@@ -7,6 +7,7 @@ import {
   discountRatio,
   formatOre,
   formatUsd,
+  fundingEstimate,
   openOrdersToBuy,
   oreByTrack,
   oreCents,
@@ -16,9 +17,9 @@ import {
   reserves,
   RUN_DAYS,
   sampleBudgetData,
-  UNDECIDED,
   type BudgetData,
   type BudgetOrder,
+  UNIFIED_FUNDING_CENTS_PER_HOUR,
 } from "./budget";
 import { baseOreTotal, FULFILMENT_ORDERS, oreTotal } from "./fulfilment";
 import { PLAYERS } from "./people";
@@ -40,6 +41,17 @@ describe("the decided figures", () => {
     expect(formatUsd(oreCents(1000))).toBe("$435.00");
   });
 
+  test("expected funding is $8.50 an approved hour, less what may still be paid and past order items", () => {
+    expect(UNIFIED_FUNDING_CENTS_PER_HOUR).toBe(850);
+    const orders: BudgetOrder[] = [
+      { open: false, placedAt: new Date(0), paidOre: 8, baseOre: 10 },
+      { open: true, placedAt: new Date(0), paidOre: 20, baseOre: 20 },
+    ];
+    const data: BudgetData = { ...sampleBudgetData(), approvedHours: 10, orders, builders: [], reviewerPay: { pendingOre: 0, paidOre: 0 } };
+    expect(fundingEstimate(data)).toEqual({ hours: 10, fundingCents: 8500, owedCents: 870, pastOrderCents: 435, leftCents: 7195 });
+    expect(fundingEstimate({ ...data, approvedHours: 0 }).leftCents).toBe(-1305);
+  });
+
   test("money and Ore read plainly", () => {
     expect(formatUsd(5)).toBe("$0.05");
     expect(formatUsd(123456)).toBe("$1,234.56");
@@ -47,13 +59,6 @@ describe("the decided figures", () => {
     expect(formatOre(1234)).toBe("1,234 Ore");
   });
 
-  test("what is not decided is never given a number", () => {
-    expect(UNDECIDED.length).toBeGreaterThanOrEqual(3);
-    for (const item of UNDECIDED) {
-      expect(item.value).toMatch(/^Not /);
-      expect(`${item.label} ${item.value} ${item.note}`).not.toMatch(/\$\d/);
-    }
-  });
 });
 
 describe("what is still owed", () => {

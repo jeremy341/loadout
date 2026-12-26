@@ -7,12 +7,12 @@
 //   running now.
 // - Orders: shop orders that are not cancelled, open while placed (their items are not bought yet), with what was paid and the items'
 //   price before discounts (budgetOreOf); and accepted Custom Orders, which stay open because buying one is not recorded yet.
-// - Tracks: credited hours per track and how many people have them.
-// - Reviewer pay: review payouts owed (pending) and paid out, in Ore. Cancelled payouts are left out.
+// - Tracks: credited hours per track and how many people have them; and all credited hours, for the expected funding.
+// - Reviewer pay: review payouts owed (pending) and paid out, in Ore, per reviewer. Cancelled payouts are left out.
 // Volume: one grouped read each for the ledger, credited minutes and requisitions, and every non-cancelled order with its lines. Fine
 // for a programme of this size; a much larger one would sum the orders by month in SQL.
 import type { Prisma } from "../generated/prisma/client";
-import type { BudgetBuilder, BudgetData, BudgetOrder, BudgetTrackRow } from "../reviewer/budget";
+import type { BudgetBuilder, BudgetData, BudgetOrder, BudgetReviewer, BudgetTrackRow } from "../reviewer/budget";
 import { creditedTrackMinutesForAll, type CreditedTrackMinutes } from "./credited-progress-data";
 import { db } from "./db";
 import { activeSalePercent } from "./shop-sale-data";
@@ -22,7 +22,7 @@ import { TRACKS, type Track } from "./progress";
 import { bestDiscountPercent, requisitionsAvailable, requisitionsEarned, type RequisitionCounts } from "./requisitions";
 import type { TrackHours } from "./shop";
 
-type Reader = Pick<Prisma.TransactionClient, "$queryRaw" | "ledgerEntry" | "requisitionUse" | "shopOrder" | "customOrderAcceptance" | "reviewPayout" | "shopSale">;
+type Reader = Pick<Prisma.TransactionClient, "$queryRaw" | "ledgerEntry" | "requisitionUse" | "shopOrder" | "customOrderAcceptance" | "reviewPayout" | "shopSale" | "person">;
 
 const isTrack = (value: string | null): value is Track => value !== null && (TRACKS as readonly string[]).includes(value);
 const noHours = (): TrackHours => ({ Tools: 0, Systems: 0, Compute: 0, Hardware: 0 });
@@ -38,7 +38,7 @@ export async function liveBudgetData(client: Reader = db(), now: Date = new Date
       select: { status: true, createdAt: true, totalOre: true, lines: { select: { quantity: true, baseUnitOre: true, item: { select: { baseOre: true } } } } },
     }),
     client.customOrderAcceptance.findMany({ where: { ...who, order: { status: { not: "cancelled" } } }, select: { totalOre: true, acceptedAt: true, quote: { select: { baseOre: true } }, order: { select: { orderedAt: true } } } }),
-    client.reviewPayout.groupBy({ by: ["status"], where: { ...(people ? { reviewerId: { in: [...people] } } : {}), status: { in: ["pending", "paid"] } }, _sum: { amountOre: true } }),
+    client.reviewPayout.groupBy({ by: ["reviewerId", "status"], where: { ...(people ? { reviewerId: { in: [...people] } } : {}), status: { in: ["pending", "paid"] } }, _sum: { amountOre: true }, _count: { _all: true } }),
     activeSalePercent(client, now),
   ]);
   const credited = people ? allCredited.filter((row) => people.includes(row.personId)) : allCredited;
@@ -49,8 +49,28 @@ export async function liveBudgetData(client: Reader = db(), now: Date = new Date
     ...shopOrders.map((order) => ({ open: order.status === "placed", placedAt: order.createdAt, paidOre: order.totalOre, baseOre: budgetOreOf(order.lines, order.totalOre) })),
     ...customOrders.map((order) => ({ open: !order.order.orderedAt, placedAt: order.acceptedAt, paidOre: order.totalOre, baseOre: Math.max(order.quote.baseOre, order.totalOre) })),
   ];
-  const payOf = (status: string) => payouts.find((row) => row.status === status)?._sum.amountOre ?? 0;
-  return { live: true, readAt: now, builders, orders, tracks: trackRows(credited), reviewerPay: { pendingOre: payOf("pending"), paidOre: payOf("paid") }, salePercent };
+  const reviewers = await reviewerRows(client, payouts);
+  const payOf = (key: "pendingOre" | "paidOre") => reviewers.reduce((sum, row) => sum + row[key], 0);
+  return { live: true, readAt: now, builders, orders, tracks: trackRows(credited), approvedHours: credited.reduce((sum, row) => sum + row.minutes, 0) / 60, reviewerPay: { pendingOre: payOf("pendingOre"), paidOre: payOf("paidOre") }, reviewers, salePercent };
+}
+
+// Each reviewer's payouts, most still owed first, with their display name.
+async function reviewerRows(client: Reader, payouts: readonly { reviewerId: string; status: string; _sum: { amountOre: number | null }; _count: { _all: number } }[]): Promise<BudgetReviewer[]> {
+  if (!payouts.length) return [];
+  const ids = [...new Set(payouts.map((row) => row.reviewerId))];
+  const named = await client.person.findMany({ where: { id: { in: ids } }, select: { id: true, displayName: true } });
+  const rows = ids.map((id) => {
+    const of = (status: string) => payouts.find((row) => row.reviewerId === id && row.status === status);
+    return {
+      id,
+      name: named.find((person) => person.id === id)?.displayName ?? "Unknown reviewer",
+      paidOre: of("paid")?._sum.amountOre ?? 0,
+      pendingOre: of("pending")?._sum.amountOre ?? 0,
+      paidCount: of("paid")?._count._all ?? 0,
+      pendingCount: of("pending")?._count._all ?? 0,
+    };
+  });
+  return rows.sort((a, b) => b.pendingOre - a.pendingOre || b.paidOre - a.paidOre || a.name.localeCompare(b.name));
 }
 
 // Credited hours per person, per track. A project with no track, or one that is not a track, counts for nobody here.

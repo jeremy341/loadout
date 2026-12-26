@@ -17,3 +17,8 @@ Owner asked for Pixl's default milestones and its locked food grant.
 - The shop item costs 46 Ore (draft), is sent as a code, and takes no level discount, sale or Requisition. It does not exist for anyone who has not earned one, and checkout checks the unused count under the buyer's lock.
 - Review stats tab, "Your food grants": count to buy, reviews and the next milestone, earned and bought, and one Buy button to the shop only while there is one to buy. Hidden when there is no food grant perk.
 - The shop card and item page mark it "Reviewers only".
+
+## Buying a food grant from the Stats tab (26 December 2026)
+
+The card's button opens a window with the price and Cancel (focused first) / "Buy for N Ore", and the order is placed from
+there for the signed-in person only, with the Shop's checks. A refusal shows in the window.

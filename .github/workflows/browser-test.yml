@@ -18,7 +18,7 @@ jobs:
       fail-fast: false
       matrix:
         shard: ["1/10", "2/10", "3/10", "4/10", "5/10", "6/10", "7/10", "8/10", "9/10", "10/10"]
-    env: &env
+    env:
       DATABASE_URL: postgresql://loadout:loadout-local@postgres:5432/loadout_dev
       NODE_ENV: development
       LOADOUT_LOCAL_TEST_ACCOUNTS: "true"
@@ -26,10 +26,10 @@ jobs:
       LOADOUT_SEED_DATABASE: loadout_dev
       LOADOUT_E2E_WORKERS: "1"
       LOADOUT_GITHUB_TOKEN: ${{ github.token }}
-    container: &container
+    container:
       image: mcr.microsoft.com/playwright:v1.63.0-noble
       options: --user root
-    services: &services
+    services:
       postgres:
         image: postgres:17
         env:
@@ -59,3 +59,69 @@ jobs:
       - name: Run
         working-directory: apps/landing
         run: LOADOUT_E2E_IGNORE="**/walk-*.spec.ts" bunx playwright test --shard=${{ matrix.shard }}
+  walk:
+    if: ${{ contains(github.event.head_commit.message, '[walk]') }}
+    name: walk ${{ matrix.walk }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        walk: [main, second]
+    env:
+      DATABASE_URL: postgresql://loadout:loadout-local@postgres:5432/loadout_dev
+      NODE_ENV: development
+      LOADOUT_LOCAL_TEST_ACCOUNTS: "true"
+      LOADOUT_SEED_ALLOW_HOST: postgres
+      LOADOUT_SEED_DATABASE: loadout_dev
+      LOADOUT_E2E_WORKERS: "1"
+      LOADOUT_GITHUB_TOKEN: ${{ github.token }}
+    container:
+      image: mcr.microsoft.com/playwright:v1.63.0-noble
+      options: --user root
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: loadout
+          POSTGRES_PASSWORD: loadout-local
+          POSTGRES_DB: loadout_dev
+        options: >-
+          --health-cmd "pg_isready -U loadout -d loadout_dev"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - run: apt-get update -qq && apt-get install -y -qq --no-install-recommends unzip
+      - uses: ./.github/actions/install-landing
+      - name: Prepare the database
+        working-directory: apps/landing
+        run: |
+          bunx prisma generate
+          bunx prisma migrate deploy
+          bun run scripts/seed-local-accounts.ts
+          bun run scripts/seed-local-explore.ts
+          bun run scripts/seed-community.ts
+          bun run scripts/seed-shop.ts
+      - name: Walk
+        working-directory: apps/landing
+        shell: bash
+        run: |
+          export WALK=${{ matrix.walk }}
+          if [ "$WALK" = second ]; then export LOADOUT_APPROVE_WITHOUT_FRAUD_SCORE=on LOADOUT_SUBMISSION_DEADLINE=$(date -u -d '3 days ago' +%Y-%m-%dT%H:%M:%SZ); fi
+          bun run scripts/walk-seed.ts
+          bunx playwright test e2e/walk-main.spec.ts
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: walk-${{ matrix.walk }}
+          path: apps/landing/shots
+          if-no-files-found: ignore
+          retention-days: 3
+      - if: always()
+        working-directory: apps/landing
+        shell: bash
+        run: for f in shots/*; do [ -f "$f" ] || continue; echo "@@FILE $f"; base64 -w 4000 "$f" | sed 's/^/@@/'; echo "@@END"; done

@@ -1,0 +1,61 @@
+name: Review dashboard browser test
+
+# Throwaway. Runs only on this branch, which is deleted afterwards.
+on:
+  push:
+    branches: [chore/review-dashboard-browser-test]
+
+permissions:
+  contents: read
+
+jobs:
+  suite:
+    if: ${{ contains(github.event.head_commit.message, '[suite]') }}
+    name: suite ${{ matrix.shard }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ["1/10", "2/10", "3/10", "4/10", "5/10", "6/10", "7/10", "8/10", "9/10", "10/10"]
+    env: &env
+      DATABASE_URL: postgresql://loadout:loadout-local@postgres:5432/loadout_dev
+      NODE_ENV: development
+      LOADOUT_LOCAL_TEST_ACCOUNTS: "true"
+      LOADOUT_SEED_ALLOW_HOST: postgres
+      LOADOUT_SEED_DATABASE: loadout_dev
+      LOADOUT_E2E_WORKERS: "1"
+      LOADOUT_GITHUB_TOKEN: ${{ github.token }}
+    container: &container
+      image: mcr.microsoft.com/playwright:v1.63.0-noble
+      options: --user root
+    services: &services
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: loadout
+          POSTGRES_PASSWORD: loadout-local
+          POSTGRES_DB: loadout_dev
+        options: >-
+          --health-cmd "pg_isready -U loadout -d loadout_dev"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - run: apt-get update -qq && apt-get install -y -qq --no-install-recommends unzip
+      - uses: ./.github/actions/install-landing
+      - name: Prepare the database
+        working-directory: apps/landing
+        run: |
+          bunx prisma generate
+          bunx prisma migrate deploy
+          bun run scripts/seed-local-accounts.ts
+          bun run scripts/seed-local-explore.ts
+          bun run scripts/seed-community.ts
+          bun run scripts/seed-shop.ts
+      - name: Run
+        working-directory: apps/landing
+        run: LOADOUT_E2E_IGNORE="**/walk-*.spec.ts" bunx playwright test --shard=${{ matrix.shard }}

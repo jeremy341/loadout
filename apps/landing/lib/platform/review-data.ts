@@ -239,7 +239,8 @@ function shipFields<J extends { minutes: number }>(row: ProjectFields, journals:
       assignedTo: row.assignedTo,
       reshippedAt: row.reshippedAt,
       proposedBanBy: row.proposedBanBy,
-      collaboratorIds: team.collaboratorIds,
+      // Anyone with a journal entry counts as on the team, even after leaving it: nobody reviews their own hours.
+      collaboratorIds: [...new Set([...team.collaboratorIds, ...journals.map((entry) => entry.authorId).filter((id) => id !== ownerId)])],
       pendingInviteIds: team.pendingInviteIds,
       ownerBanned: Boolean(row.owner.bannedAt),
       shelved: shelvedOf(row),

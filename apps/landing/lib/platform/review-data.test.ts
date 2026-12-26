@@ -66,6 +66,12 @@ describe("toDeskShip: team facts come from ProjectCollaborator", () => {
     expect(ship.facts.pendingInviteIds).toEqual(["i1"]);
   });
 
+  test("someone who left the team still counts while their journal entries are on the ship", () => {
+    const entry = (authorId: string) => ({ authorId, hours: "2", lapseUrl: null });
+    const ship = toDeskShip(row({ journal: [entry("owner-1"), entry("left-1"), entry("left-1")] } as never));
+    expect(ship.facts.collaboratorIds).toEqual(["left-1"]);
+  });
+
   test("with no collaborators both lists are empty", () => {
     const ship = toDeskShip(row());
     expect(ship.facts.collaboratorIds).toEqual([]);

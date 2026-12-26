@@ -219,7 +219,9 @@ export default async function ReviewDetail({
   // actions-review.ts). The form is also hidden from an owner set to not review.
   // Matched by Person id and by handle, so it holds for real ships and sample ones alike.
   const isProjectOwner = viewerIsOnProject(access, p, []);
-  const isOwn = isProjectOwner || viewerIsOnProject(access, p, allCollaborators);
+  // Someone who left the team still has their own journal entries here.
+  const wroteJournal = isRealId(p.id) && journals.some((j) => j.user_id === access.session.personId);
+  const isOwn = isProjectOwner || wroteJournal || viewerIsOnProject(access, p, allCollaborators);
   // Other reviewers' words about the builder's own work (past review notes, staff notes, the first reviewer's note) are not shown to
   // the builder or a collaborator; the verdicts themselves still are.
   const reviewAudits = isOwn ? withoutReviewerNotes(data.reviewAudits) : data.reviewAudits;

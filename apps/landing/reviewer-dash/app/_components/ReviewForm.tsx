@@ -505,27 +505,18 @@ export function ReviewForm({
   // On an update the box holds the new hours; what is sent is still the ship's total.
   const [newText, setNewText] = useState<string | null>(null);
   const maxNew = round1(Math.max(0, claimedHours - priorHours));
-  const setTotal = (total: number, reason?: string) => {
+  const setTotal = (total: number) => {
     hoursEditedRef.current = true;
     setHours(total);
     setHoursInput(String(total));
-    if (reason !== undefined) {
-      if (deflationReasonRef.current) deflationReasonRef.current.value = reason;
-      else pendingDraft.current = { deflationReason: reason };
-      lastAiReason.current = reason;
-    } else dropStaleAiReason(total);
+    dropStaleAiReason(total);
     saveDraft({ hours: total });
   };
-  // Fewer hours tracked since the last approval than the journals claim: offered, never applied on its own. The AI share of the
-  // new work still counts one third, so taking the tracked figure never gives back an AI cut.
-  const [beforeTracked, setBeforeTracked] = useState<{ total: number; reason: string } | null>(null);
-
   // AI-assisted hours count one third: typing them sets the hours to credit and the reason. Typing the hours leaves them alone.
   const [aiInput, setAiInput] = useState(aiStart === undefined ? "" : String(aiStart));
   const aiLimit = round1(Math.max(0, aiMax ?? claimedHours));
   const aiValue = Math.min(aiLimit, Math.max(0, Number(aiInput) || 0));
   const lastAiReason = useRef(aiSuggestion?.reason ?? "");
-  const offeredNew = !trackedNew ? 0 : aiValue > 0 && maxNew > 0 ? round1(trackedNew.hours * (1 - (2 / 3) * Math.min(1, aiValue / maxNew))) : trackedNew.hours;
   const onAiHours = (raw: string) => {
     setAiInput(raw);
     hoursEditedRef.current = true;
@@ -1332,20 +1323,39 @@ export function ReviewForm({
             </Callout>
           )}
           <input type="hidden" name="changeReason" value={changeReason} />
+          {isTeam && priorHours > 0 && <p className="hc-caption text-sm">{round1(priorHours)}h already paid, included in the total.</p>}
           {isTeam ? (
             <TeamHours people={team} values={values} total={hours} onAi={onPersonAi} onCredit={onPersonCredit} onDone={onPersonDone} />
           ) : (
           <>
-          {priorHours > 0 && (
-            <div className="flex items-center justify-between gap-3">
-              <span className="hc-label">
-                Approved before<span className="hc-label-hint">Already paid</span>
-              </span>
-              <span className="text-sm font-bold tabular-nums">{round1(priorHours)}h</span>
-            </div>
-          )}
-          {priorHours > 0 && (
-            <InlineNumber label="New hours to credit" hint={`of ${maxNew}h claimed since`}>
+          {/* One sum, top to bottom: what the journals claim, the AI share of it, and what is credited. */}
+          <div className="flex items-center justify-between gap-3">
+            <span className="hc-label">{priorHours > 0 ? "New in journals" : "In journals"}</span>
+            <span className="text-sm font-bold tabular-nums">{round1(claimedHours - priorHours)}h</span>
+          </div>
+          <div className="rf-of-which">
+            <InlineNumber label="of which AI" hint={aiValue > 0 ? `Counts as ${round1(aiValue / 3)}h` : "Counts one third"}>
+            <Input
+              type="number"
+              name="aiHours"
+              min={0}
+              max={aiLimit}
+              step="0.1"
+              value={aiInput}
+              placeholder={aiPlaceholder(aiCheck)}
+              onChange={(e) => onAiHours(e.target.value)}
+              onBlur={() => {
+                if (aiInput !== "" && Number(aiInput) !== round1(aiValue)) setAiInput(String(round1(aiValue)));
+              }}
+              className="w-28"
+            />
+            </InlineNumber>
+          </div>
+          {priorHours > 0 ? (
+            <>
+            {/* The total is what is sent; on an update it follows the new hours. */}
+            <input type="hidden" name="approvedHours" value={hoursInput} />
+            <InlineNumber label="Hours to credit" hint="New work only">
               <Input
                 type="number"
                 step="0.1"
@@ -1361,38 +1371,7 @@ export function ReviewForm({
                 className="w-28"
               />
             </InlineNumber>
-          )}
-          {trackedNew && (beforeTracked !== null || offeredNew < newHours - 0.45) && (
-            <p className="hc-caption text-sm">
-              {trackedNew.hours}h tracked since {trackedNew.date}.{" "}
-              <button
-                type="button"
-                className="hc-link"
-                onClick={() => {
-                  if (beforeTracked !== null) {
-                    setTotal(beforeTracked.total, beforeTracked.reason);
-                    setBeforeTracked(null);
-                  } else {
-                    setBeforeTracked({ total: hours, reason: deflationReasonRef.current?.value ?? "" });
-                    const ai = offeredNew < trackedNew.hours ? `, and its AI-assisted share counts one third` : "";
-                    setTotal(round1(priorHours + offeredNew), `${trackedNew.hours}h was tracked since the last approval on ${trackedNew.date}${ai}, so ${offeredNew} new hours are credited.`);
-                  }
-                }}
-              >
-                {beforeTracked !== null ? "Undo" : `Use ${offeredNew}h`}
-              </button>
-            </p>
-          )}
-          {priorHours > 0 ? (
-            // The total is what is sent; on an update it follows the new hours, so it is shown and not typed.
-            <div className="flex items-center justify-between gap-3">
-              <input type="hidden" name="approvedHours" value={hoursInput} />
-              <span className="hc-label">
-                Total after approval
-                <span className="hc-label-hint">{hoursHint(journalDeflatedHours, deflated ? round1(claimedHours - hours) : 0)}</span>
-              </span>
-              <span className="text-sm font-bold tabular-nums">{hours}h</span>
-            </div>
+            </>
           ) : (
           <InlineNumber
             label="Hours to credit"
@@ -1426,22 +1405,12 @@ export function ReviewForm({
             />
           </InlineNumber>
           )}
-          <InlineNumber label="AI hours" hint={aiValue > 0 ? `Counts as ${round1(aiValue / 3)}h` : "Counts one third"}>
-            <Input
-              type="number"
-              name="aiHours"
-              min={0}
-              max={aiLimit}
-              step="0.1"
-              value={aiInput}
-              placeholder={aiPlaceholder(aiCheck)}
-              onChange={(e) => onAiHours(e.target.value)}
-              onBlur={() => {
-                if (aiInput !== "" && Number(aiInput) !== round1(aiValue)) setAiInput(String(round1(aiValue)));
-              }}
-              className="w-28"
-            />
-          </InlineNumber>
+          {(priorHours > 0 || trackedNew) && (
+            <p className="hc-caption text-sm">
+              {priorHours > 0 ? `${round1(priorHours)}h already paid. ` : ""}
+              {trackedNew ? `${trackedNew.hours}h tracked since ${trackedNew.date}.` : ""}
+            </p>
+          )}
           </>
           )}
           {kind === "hardware" && (
@@ -1488,7 +1457,7 @@ export function ReviewForm({
           </Field>
           {needsDeflationReason && (
             <Field
-              label={`Why lower the hours? (${rawClaimedHours}h claimed → ${hours}h credited)`}
+              label={`Why lower the hours? (${round1(rawClaimedHours - priorHours)}h ${priorHours > 0 ? "new " : ""}claimed → ${round1(hours - priorHours)}h credited)`}
               hint="What made you lower the hours, and by how much."
             >
               <AuditTextarea

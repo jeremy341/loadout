@@ -198,3 +198,10 @@
   font-size: 0.8125rem;
   font-weight: 700;
 }
+
+/* The AI share is part of the hours above it, so it sits indented under them. */
+.rf-of-which {
+  margin-left: 0.25rem;
+  border-left: 2px solid var(--border);
+  padding-left: 0.75rem;
+}

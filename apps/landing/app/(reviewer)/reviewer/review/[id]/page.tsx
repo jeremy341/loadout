@@ -971,7 +971,7 @@ export default async function ReviewDetail({
       )}
 
       {banOnReviewTab && (
-        <p className="hc-caption text-sm">
+        <p className="hc-caption mt-3 text-sm">
           To ban or propose a ban, use the ban button on the Review tab.
         </p>
       )}
@@ -984,7 +984,7 @@ export default async function ReviewDetail({
       <Card>
         <p className="hc-eyebrow">Logged hours</p>
         <p className="mt-1 mb-3">
-          <span className="hc-stat-value">{hoursAndMinutes(loggedHours)}</span> <Muted className="text-sm">logged</Muted>
+          <span className="hc-stat-value">{hoursAndMinutes(loggedHours)}</span>
         </p>
         <div className="flex h-2 gap-0.5 rounded-full bg-[var(--sunken)] shadow-[inset_0_0_0_1px_var(--border)]">
           {split.counted

@@ -202,6 +202,7 @@ async function deletePersonalRows(tx: Tx, personId: string): Promise<void> {
   await tx.projectComment.deleteMany({ where: { authorId: personId } });
   await tx.journalEntry.deleteMany({ where: { authorId: personId } });
   await tx.project.deleteMany({ where: { ownerId: personId } });
+  await tx.reviewDraft.deleteMany({ where: { byId: personId } });
   await tx.impersonation.deleteMany({ where: { OR: [{ actorId: personId }, { subjectId: personId }] } });
   await tx.formSubmission.deleteMany({ where: { personId } });
   await tx.reportViewer.deleteMany({ where: { viewerId: personId } });

@@ -5,6 +5,7 @@
 // writes to the database (see "Real ships" below). A sample ship (a development fixture) is kept in the in-memory sample store
 // (reviewer-dash/lib/sample/store.ts), which is empty again when the server restarts. No Slack, Airtable, Pixo or other service
 // is called.
+import { saveDraftForShip } from "@/lib/platform/review-draft";
 import { loadDeskShip } from "@/lib/platform/review-data";
 import { deadlineExtended, guidelinesSkipped, payoutRemoved } from "@/lib/platform/notices";
 import { ownerEmails } from "@/lib/platform/session";
@@ -539,6 +540,7 @@ export async function applySubmissionEdits(formData: FormData): Promise<void> {
 }
 
 export async function saveReviewDraft(projectId: number, draft: Record<string, string | number>): Promise<void> {
+  if (isRealId(projectId)) return saveDraftForShip(projectId, draft);
   const access = await requireReviewAction("reviewer");
   if (!Number.isSafeInteger(projectId) || projectId <= 0) return;
   // A real ship keeps no shared draft yet; the form keeps its own copy in the browser.

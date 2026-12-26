@@ -19,7 +19,6 @@ import { reviewProject, applySubmissionEdits, saveReviewDraft, claimForReview, e
 import { redirectErrorMessage, redirectTarget } from "@/reviewer-dash/lib/redirectTarget";
 import { implicitSubmitKey } from "@/reviewer-dash/lib/reviewKeys";
 import { mayShowBan } from "@/reviewer-dash/lib/reviewGates";
-import { isRealReviewId } from "@/reviewer-dash/lib/reviewerSamples";
 import { settleLeftVerdict } from "@/reviewer-dash/lib/verdictLeave";
 import { staffName } from "@/reviewer-dash/lib/staffName";
 import { announceVerdict } from "@/reviewer-dash/app/_ui/VerdictNotice";
@@ -693,10 +692,6 @@ export function ReviewForm({
     // exist, so every further save would fail the same way (one per keystroke).
     // Stop trying and ask for a reload instead; the local copy carries over.
     if (staleDeploy.current) return;
-    if (isRealReviewId(projectId)) {
-      setServerSave("local");
-      return;
-    }
     // Notes of a ship this reviewer does not hold stay in this browser only: they must not overwrite the draft of whoever does.
     if (claimRefused.current || !claimedRef.current) return;
     setServerSave("saving");

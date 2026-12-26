@@ -4,6 +4,7 @@ import { precheckView, type PrecheckView } from "@/reviewer-dash/lib/precheck";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { requirePage, requireGuidelinesAck } from "@/reviewer-dash/lib/guard";
+import { draftForShip } from "@/lib/platform/review-draft";
 import { decryptPII } from "@/lib/platform/pii-crypto";
 import { builderDetailsView, builderNameFor, canSeeBuilderPII, viewerIsOnProject, withoutReviewerNotes, slackIdFromActorName } from "@/reviewer-dash/lib/reviewAccess";
 import { PASSED_ON_HREF, shipVisibility } from "@/reviewer-dash/lib/shipVisibility";
@@ -222,6 +223,7 @@ export default async function ReviewDetail({
   // A ship in second_review is either a proposed ban or waiting for a final verdict. A real ship reaches it when its fraud score
   // advances it; there is no human triage gate. Sample ships keep their old not-fraud marker from the fixture data.
   const isReal = isRealId(p.id);
+  const realDraft = isReal ? await draftForShip(p.id) : undefined;
   const secondPassStage = isFinalStage && !isProposedBan && (isReal || p.second_pass_verdict === "not_fraud");
   // Nobody reviews a project they own or collaborate on, owners included (the actions refuse it too, see authorize in
   // actions-review.ts). The form is also hidden from an owner set to not review.
@@ -816,7 +818,7 @@ export default async function ReviewDetail({
                   : undefined
               }
               serverDraft={
-                p.review_draft ? { draft: p.review_draft, by: p.review_draft_by, at: p.review_draft_at } : undefined
+                realDraft ?? (p.review_draft ? { draft: p.review_draft, by: p.review_draft_by, at: p.review_draft_at } : undefined)
               }
               />
             ) : (

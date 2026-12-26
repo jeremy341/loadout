@@ -245,6 +245,7 @@ model Project {
   shipHours              ShipHoursDay[]
 
   @@index([ownerId])
+  reviewDraft            ReviewDraft?
 }
 
 // "Saved": a builder keeps a project they may see. Private to the person who saved it; never listed publicly.
@@ -1282,6 +1283,18 @@ model EvidenceFlagDismissal {
 
 // A question the owners add to the review form (an idea from Ari's custom review fields). Answers live on the verdict's audit
 // row, with the label as it read then, so archiving or renaming a field never changes an old review.
+// A reviewer's unsent verdict notes on one ship, so they follow them to another device (lib/platform/review-draft.ts). It counts
+// only for the stage and submission it was written on.
+model ReviewDraft {
+  projectId   String    @id
+  project     Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  byId        String
+  stage       String
+  submittedAt DateTime?
+  data        Json
+  at          DateTime  @default(now())
+}
+
 model ReviewField {
   id          String    @id @default(cuid())
   label       String

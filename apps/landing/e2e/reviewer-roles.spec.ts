@@ -46,6 +46,9 @@ test.describe("the route matrix", () => {
       } else if (route.path.includes("/note-images/")) {
         // A note screenshot exists only after a reviewer uploads one, so the sample address is a 404.
         expect([200, 404], where).toContain(response.status());
+      } else if (route.path === "/shop-detail") {
+        // With a database, item details live on the Shop page and this address redirects there.
+        expect([200, 307], where).toContain(response.status());
       } else if (route.path.includes("/journal-photos/")) {
         // A photo exists only after a builder uploads one, so the sample address is a 404.
         expect([200, 404], where).toContain(response.status());

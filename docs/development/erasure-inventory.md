@@ -27,6 +27,7 @@ The schema requires a `Person` row for ledger, order, and fulfiller foreign keys
 | `ProjectBookmark` | Delete rows made by the person. | Personal saved-project activity. **Backup retention: OWNER TO DECIDE.** |
 | `ProjectKudos` | Delete rows made by the person. | Personal reaction history. **Backup retention: OWNER TO DECIDE.** |
 | `ProjectCollaborator` | Delete the person's memberships; rows on owned projects cascade with the project. | Removes account-linked collaboration and invitation state. **Backup retention: OWNER TO DECIDE.** |
+| `ReviewDraft` | Delete drafts the person wrote as a reviewer; drafts on owned projects cascade. | Unsent review notes. |
 | `ProjectComment` | Delete comments authored by the person; comments on owned projects cascade. | Removes personal text from public project pages. **Backup retention: OWNER TO DECIDE.** |
 | `ToolbeltBlock` | Delete rows where the person is maker or blocked account. | Personal block relationships. **Backup retention: OWNER TO DECIDE.** |
 | `Block` | Delete rows where the person is blocker or blocked account. | Personal block relationships. **Backup retention: OWNER TO DECIDE.** |

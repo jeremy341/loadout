@@ -6,8 +6,9 @@ export type AiSuggestion = { hours: number; aiHours: number; reason: string };
 /** The hours to credit when `aiHours` of the claim count one third. */
 export const hoursForAi = (claimed: number, aiHours: number): number => Math.round((claimed - (aiHours * 2) / 3) * 10) / 10;
 
-export const aiReason = (claimed: number, aiHours: number): string =>
-  `${aiHours}h was AI-assisted and counts one third, so ${hoursForAi(claimed, aiHours)}h of ${claimed}h is credited.`;
+/** The filled-in reason. `paid` is what an update ship had approved before: it is left out, so only new hours are quoted. */
+export const aiReason = (claimed: number, aiHours: number, paid = 0): string =>
+  `${aiHours}h was AI-assisted and counts one third, so ${round1(hoursForAi(claimed, aiHours) - paid)}h of ${round1(claimed - paid)}h ${paid > 0 ? "new " : ""}is credited.`;
 
 const round1 = (value: number): number => Math.round(value * 10) / 10;
 
@@ -30,7 +31,7 @@ export function aiSuggestion(input: {
   const aiHours = round1((fresh * ai) / (ai + human));
   const hours = hoursForAi(claimed, aiHours);
   if (hours >= claimed) return null;
-  return { hours, aiHours, reason: aiReason(claimed, aiHours) };
+  return { hours, aiHours, reason: aiReason(claimed, aiHours, prior) };
 }
 
 /** One person's hours to credit when `aiHours` of their `claimed` hours count one third, never above `most`. */
@@ -56,12 +57,12 @@ export function teamAiHours(check: { status: string; detail: unknown } | null, p
 export const BY_HAND = "because ";
 
 /** The filled-in reason for a team's cut: whose AI hours, what was changed by hand, and what is left. */
-export function teamAiReason(people: readonly { name: string; aiHours: number; byHand?: number }[], credited: number, claimed: number): string {
+export function teamAiReason(people: readonly { name: string; aiHours: number; byHand?: number }[], credited: number, claimed: number, paid = 0): string {
   const whose = people.filter((person) => person.aiHours > 0).map((person) => `${person.name} ${person.aiHours}h`);
   if (whose.length === 0) return "";
   const hand = people.filter((person) => person.byHand !== undefined).map((person) => `${person.name} to ${person.byHand}h`);
   const ai = `AI-assisted hours count one third (${whose.join(", ")})`;
-  return hand.length === 0 ? `${ai}, so ${credited}h of ${claimed}h is credited.` : `${ai}. Also changed by hand (${hand.join(", ")}), ${BY_HAND}`;
+  return hand.length === 0 ? `${ai}, so ${round1(credited - paid)}h of ${round1(claimed - paid)}h ${paid > 0 ? "new " : ""}is credited.` : `${ai}. Also changed by hand (${hand.join(", ")}), ${BY_HAND}`;
 }
 
 /** The solo form's reason once the hours are typed over an AI cut. */

@@ -10,6 +10,9 @@ describe("aiSuggestion", () => {
 
   test("an update deflates only its new time", () => {
     expect(aiSuggestion({ check: allAi, claimed: 16, prior: 10, people: 1 })?.hours).toBe(12);
+    // Only the new hours are quoted to whoever reads the reason.
+    expect(aiSuggestion({ check: allAi, claimed: 16, prior: 10, people: 1 })?.reason).toBe("6h was AI-assisted and counts one third, so 2h of 6h new is credited.");
+    expect(teamAiReason([{ name: "A", aiHours: 6 }], 12, 16, 10)).toBe("AI-assisted hours count one third (A 6h), so 2h of 6h new is credited.");
   });
 
   test("a mixed ship counts only its AI share at one third", () => {

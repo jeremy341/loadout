@@ -473,6 +473,7 @@ export function ReviewForm({
       }),
       totalOf(all),
       teamClaimed,
+      priorHours,
     );
   const deflated = isTeam ? hours < teamClaimed - 0.05 : hours < claimedHours;
   // claimedHours is already post-journal-deflation (payoutHours on the page),
@@ -521,7 +522,7 @@ export function ReviewForm({
     const next = hoursForAi(claimedHours, ai);
     setHours(next);
     setHoursInput(String(next));
-    const reason = ai > 0 ? aiReason(claimedHours, ai) : "";
+    const reason = ai > 0 ? aiReason(claimedHours, ai, priorHours) : "";
     const box = deflationReasonRef.current;
     // A reason the reviewer wrote themselves stays.
     if (box) {
@@ -535,7 +536,7 @@ export function ReviewForm({
   const dropStaleAiReason = (next: number) => {
     const box = deflationReasonRef.current;
     if (!box || box.value !== lastAiReason.current || !lastAiReason.current) return;
-    const reason = next === hoursForAi(claimedHours, aiValue) ? aiReason(claimedHours, aiValue) : aiValue > 0 ? aiReasonByHand(aiValue, next) : "";
+    const reason = next === hoursForAi(claimedHours, aiValue) ? aiReason(claimedHours, aiValue, priorHours) : aiValue > 0 ? aiReasonByHand(aiValue, round1(next - priorHours)) : "";
     box.value = reason;
     lastAiReason.current = reason;
   };
@@ -561,7 +562,7 @@ export function ReviewForm({
     const next = hoursForAi(claimedHours, ai);
     setHours(next);
     setHoursInput(String(next));
-    followReason(ai > 0 ? aiReason(claimedHours, ai) : "");
+    followReason(ai > 0 ? aiReason(claimedHours, ai, priorHours) : "");
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only a changed claim moves these.
   }, [claimedHours]);
 
@@ -735,7 +736,7 @@ export function ReviewForm({
       if (typeof draft.aiHours === "string") {
         setAiInput(draft.aiHours);
         // So a restored reason that was filled in still follows the box.
-        lastAiReason.current = aiReason(claimedHours, Number(draft.aiHours) || 0);
+        lastAiReason.current = aiReason(claimedHours, Number(draft.aiHours) || 0, priorHours);
       }
     }
     if (isTeam) {

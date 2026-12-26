@@ -1,10 +1,10 @@
 import { loadBuilderStats } from "@/lib/platform/program-people-stats";
-import type { StatWindow } from "@/lib/platform/program-stats";
+import type { StatRange } from "@/lib/platform/program-stats";
 import { MIN_GROUP } from "@/lib/platform/program-track-stats";
 import { StatTile, StatTiles } from "@/reviewer-dash/app/_components/StatTiles";
 import { Card, CardHeader } from "@/reviewer-dash/app/_ui/ui";
 import { BarList, TrendChart, type Tip } from "../charts";
-import { dayLabel, plural, shareOf, versus } from "../charts/tips";
+import { beforeWords, dayLabel, plural, shareOf, versus } from "../charts/tips";
 import { Heatmap } from "./Heatmap";
 
 const day = (date: Date) => dayLabel(date.toISOString().slice(0, 10));
@@ -13,9 +13,10 @@ const span = ({ from, to }: { from: Date; to: Date }) => {
   return last > from ? `${day(from)} to ${day(last)}` : day(from);
 };
 
-export default async function Builders({ days }: { days: number }) {
-  const stats = await loadBuilderStats(days as StatWindow);
-  const before = `the ${days} days before`;
+export default async function Builders({ range }: { range: StatRange }) {
+  const { days } = range;
+  const stats = await loadBuilderStats(days, range.end);
+  const before = beforeWords(days);
   const change = (by: number | null) => versus(by, before);
   const first = stats.funnel[0]!.count;
   const activeSum = stats.series.reduce((n, p) => n + p.active, 0);
@@ -32,12 +33,12 @@ export default async function Builders({ days }: { days: number }) {
 
       <div className="ps-two">
         <Card>
-          <CardHeader title="Funnel" action={<span className="hc-caption">Signups in these {days} days</span>} />
+          <CardHeader title="Funnel" action={<span className="hc-caption">{days === 1 ? "That day's signups" : `Signups in these ${days} days`}, as of now</span>} />
           {first === 0 ? (
             <p className="hc-muted ps-empty">No signups in this window.</p>
           ) : (
             <BarList
-              key={days}
+              key={`${range.from}:${range.to}`}
               caption="How far this window's signups have got"
               bars={stats.funnel.map((row) => ({
                 name: row.step,
@@ -55,7 +56,7 @@ export default async function Builders({ days }: { days: number }) {
             <p className="hc-muted ps-empty">Nobody was active in this window.</p>
           ) : (
             <TrendChart
-              key={days}
+              key={`${range.from}:${range.to}`}
               caption="Active builders over time, new and returning"
               labels={stats.series.map((p) => day(p.from))}
               stacked
@@ -84,7 +85,7 @@ export default async function Builders({ days }: { days: number }) {
             <p className="hc-muted ps-empty">No signup week with {MIN_GROUP} builders yet.</p>
           ) : (
             <Heatmap
-              key={days}
+              key={`${range.from}:${range.to}`}
               caption="Share of each signup week still active, by week since joining"
               rows={stats.retention.map((row) => ({
                 label: day(row.from),
@@ -98,12 +99,12 @@ export default async function Builders({ days }: { days: number }) {
           )}
         </Card>
         <Card>
-          <CardHeader title="Builders by level" action={<span className="hc-caption">Highest track</span>} />
+          <CardHeader title="Builders by level" action={<span className="hc-caption">Highest track, now</span>} />
           {stats.levels.every((band) => band.count === 0) ? (
             <p className="hc-muted ps-empty">Nobody has reached level 1 yet.</p>
           ) : (
             <BarList
-              key={days}
+              key={`${range.from}:${range.to}`}
               caption="Builders by level"
               bars={stats.levels.map((band) => ({
                 name: `LV.${band.low} to ${band.high}`,
@@ -128,7 +129,7 @@ export default async function Builders({ days }: { days: number }) {
             <p className="hc-muted ps-empty">No referrals in this window.</p>
           ) : (
             <TrendChart
-              key={days}
+              key={`${range.from}:${range.to}`}
               caption="Referrals made and counted over time"
               labels={stats.referrals.series.map((p) => day(p.from))}
               height={120}

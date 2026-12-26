@@ -5,7 +5,7 @@
 //   verdicts      review.verdict and review.ban audit rows. An outcome is a final one: approved, needs changes or banned.
 //   waits         projects whose latest ship is in the window: submittedAt to its first verdict, and to its first final one.
 //                 Earlier cycles of a reshipped project have no submit time on record.
-//   backlog       projects waiting now, by age. Not tied to the window.
+//   backlog       projects waiting now, by age, on the real clock (`clock`). Not tied to the window.
 //   approved      the newMinutes of final approvals, never more than the project still holds, so an unshipped one drops out.
 //   cut           claimed less approved on a project's latest approval; the kinds of cut are read from its journal entries.
 //   source        approved journal entries of those projects: Hackatime lines (tracked) against written ones.
@@ -105,7 +105,7 @@ function outcomeTotals(rows: readonly VerdictRow[]) {
   return { ...totals, decided, rate: percent(totals.approved, decided) };
 }
 
-export async function loadReviewStats(days: StatWindow, now: Date = new Date()) {
+export async function loadReviewStats(days: StatWindow, now: Date = new Date(), clock: Date = now) {
   const since = windowStart(now, days);
   const before = windowStart(since, days + 1);
   const end = new Date(windowStart(now, 1).getTime() + DAY_MS);
@@ -113,7 +113,8 @@ export async function loadReviewStats(days: StatWindow, now: Date = new Date()) 
 
   const [audits, ships, waiting] = await Promise.all([
     db().auditEvent.findMany({
-      where: { targetType: "project", action: { in: ["review.verdict", "review.ban"] }, createdAt: { gte: before, lt: end } },
+      // No upper bound: a ship late in a past window may have been answered after it. Outcomes are cut to the window below.
+      where: { targetType: "project", action: { in: ["review.verdict", "review.ban"] }, createdAt: { gte: before } },
       select: { targetId: true, actorId: true, action: true, after: true, createdAt: true },
     }),
     db().project.findMany({ where: { submittedAt: { gte: before, lt: end } }, select: { id: true, submittedAt: true, resubmitCount: true } }),
@@ -133,7 +134,7 @@ export async function loadReviewStats(days: StatWindow, now: Date = new Date()) 
       at: row.createdAt,
     };
   });
-  const current = rows.filter((row) => row.at >= since);
+  const current = rows.filter((row) => row.at >= since && row.at < end);
   const earlier = rows.filter((row) => row.at < since);
   const totals = outcomeTotals(current);
   const then = outcomeTotals(earlier);
@@ -166,7 +167,7 @@ export async function loadReviewStats(days: StatWindow, now: Date = new Date()) 
     dated.filter((ship) => ship.submittedAt < since),
     rows,
   );
-  const age = (rowsNow: typeof waiting) => histogram(rowsNow.map((row) => (now.getTime() - row.submittedAt!.getTime()) / HOUR_MS), WAIT_EDGES, WAIT_LABELS);
+  const age = (rowsNow: typeof waiting) => histogram(rowsNow.map((row) => (clock.getTime() - row.submittedAt!.getTime()) / HOUR_MS), WAIT_EDGES, WAIT_LABELS);
   const firstAge = age(waiting.filter((row) => row.status === "submitted" || row.status === "in-review"));
   const laterAge = age(waiting.filter((row) => row.status === PARKED_STATUS || row.status === "second-pass"));
 
@@ -281,9 +282,9 @@ export async function loadHourStats(days: StatWindow, now: Date = new Date()) {
   const end = new Date(windowStart(now, 1).getTime() + DAY_MS);
   const time = buckets(now, days);
 
-  // Every approval since the window before, up to now: the cap below needs the newest first.
+  // Every approval since the window before, up to today even for a past window: the cap below needs the newest first.
   const audits = await db().auditEvent.findMany({
-    where: { targetType: "project", action: "review.verdict", createdAt: { gte: before, lt: end }, after: { path: ["verdict"], equals: "approved" } },
+    where: { targetType: "project", action: "review.verdict", createdAt: { gte: before }, after: { path: ["verdict"], equals: "approved" } },
     select: { targetId: true, after: true, createdAt: true },
   });
   const projects = audits.length
@@ -312,7 +313,7 @@ export async function loadHourStats(days: StatWindow, now: Date = new Date()) {
     ];
   });
   const approvals = capToHeld(all, new Map(projects.map((p) => [p.id, p.approvedMinutes])));
-  const current = approvals.filter((row) => row.at >= since);
+  const current = approvals.filter((row) => row.at >= since && row.at < end);
   const nowFigures = hourFigures(current);
   const thenFigures = hourFigures(approvals.filter((row) => row.at < since));
   const comparable = thenFigures.ships > 0;
@@ -321,7 +322,7 @@ export async function loadHourStats(days: StatWindow, now: Date = new Date()) {
   const [entries, declared] = await Promise.all([
     ids.length
       ? db().journalEntry.findMany({
-          where: { projectId: { in: ids }, status: "approved" },
+          where: { projectId: { in: ids }, status: "approved", createdAt: { lt: end } },
           select: { hours: true, tracked: true, reviewAction: true, keptMinutes: true, totalCutMinutes: true },
         })
       : [],

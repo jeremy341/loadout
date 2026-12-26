@@ -2,10 +2,11 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { requirePage } from "@/reviewer-dash/lib/guard";
 import { databaseConfigured } from "@/lib/platform/db";
-import { loadProgramStats, STAT_WINDOWS, statWindow, type StatWindow } from "@/lib/platform/program-stats";
+import { loadProgramStats, STAT_WINDOWS, statRange, type StatRange } from "@/lib/platform/program-stats";
 import NotAvailableYet from "@/reviewer-dash/app/_ui/NotAvailableYet";
 import SlidingPill from "@/reviewer-dash/app/_ui/SlidingPill";
-import { LinkTabs, PageHeader } from "@/reviewer-dash/app/_ui/ui";
+import { Button, Input, LinkTabs, PageHeader } from "@/reviewer-dash/app/_ui/ui";
+import { rangeLabel } from "./charts/tips";
 import { Overview } from "./Overview";
 import Builders from "./tabs/Builders";
 import Hours from "./tabs/Hours";
@@ -17,43 +18,63 @@ import "./program-stats.css";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Program stats" };
 
-const overview = async ({ days }: { days: StatWindow }) => <Overview stats={await loadProgramStats(days)} />;
-
-const TABS: { key: string; label: string; render: (days: StatWindow) => ReactNode | Promise<ReactNode> }[] = [
-  { key: "overview", label: "Overview", render: (days) => overview({ days }) },
-  { key: "tracks", label: "Tracks", render: (days) => <Tracks days={days} /> },
-  { key: "reviews", label: "Reviews", render: (days) => <Reviews days={days} /> },
-  { key: "hours", label: "Hours", render: (days) => <Hours days={days} /> },
-  { key: "builders", label: "Builders", render: (days) => <Builders days={days} /> },
-  { key: "shop", label: "Shop", render: (days) => <Shop days={days} /> },
+const TABS: { key: string; label: string; render: (range: StatRange) => ReactNode | Promise<ReactNode> }[] = [
+  { key: "overview", label: "Overview", render: async (range) => <Overview stats={await loadProgramStats(range.days, range.end)} /> },
+  { key: "tracks", label: "Tracks", render: (range) => <Tracks range={range} /> },
+  { key: "reviews", label: "Reviews", render: (range) => <Reviews range={range} /> },
+  { key: "hours", label: "Hours", render: (range) => <Hours range={range} /> },
+  { key: "builders", label: "Builders", render: (range) => <Builders range={range} /> },
+  { key: "shop", label: "Shop", render: (range) => <Shop range={range} /> },
 ];
 
-const href = (days: number, tab: string) => `/program-stats?days=${days}${tab === "overview" ? "" : `&tab=${tab}`}`;
+const href = (range: { days: number; from: string; to: string; custom: boolean }, tab: string) =>
+  `/program-stats?${range.custom ? `from=${range.from}&to=${range.to}` : `days=${range.days}`}${tab === "overview" ? "" : `&tab=${tab}`}`;
 
-export default async function ProgramStatsPage({ searchParams }: { searchParams: Promise<{ days?: string | string[]; tab?: string | string[] }> }) {
+export default async function ProgramStatsPage({ searchParams }: { searchParams: Promise<{ days?: string | string[]; from?: string | string[]; to?: string | string[]; tab?: string | string[] }> }) {
   await requirePage("owner");
   if (!databaseConfigured()) return <NotAvailableYet>Program stats are counted from the database, and no database is connected.</NotAvailableYet>;
   const query = await searchParams;
-  const days = statWindow(query.days);
+  const range = statRange(query);
   const tab = TABS.find((entry) => entry.key === query.tab) ?? TABS[0]!;
+  const today = range.clock.toISOString().slice(0, 10);
 
   return (
     <div className="ps-page">
       <PageHeader
         title="Program stats"
         actions={
-          <nav className="hc-segmented" aria-label="Range">
-            <SlidingPill id="program-stats-range" />
-            {STAT_WINDOWS.map((n) => (
-              <Link key={n} href={href(n, tab.key)} aria-current={n === days ? "page" : undefined} className="hc-segmented-item inline-flex items-center justify-center px-3">
-                {n} days
-              </Link>
-            ))}
-          </nav>
+          <div className="ps-ranges">
+            <nav className="hc-segmented" aria-label="Range">
+              <SlidingPill id="program-stats-range" />
+              {STAT_WINDOWS.map((n) => (
+                <Link key={n} href={href({ days: n, from: "", to: "", custom: false }, tab.key)} aria-current={!range.custom && n === range.days ? "page" : undefined} className="hc-segmented-item inline-flex items-center justify-center px-3">
+                  {n === 1 ? "Today" : `${n} days`}
+                </Link>
+              ))}
+            </nav>
+            {/* A plain GET form, so the range is in the address and it works without scripts. The key shuts it on a new range. */}
+            <details className="ps-range" key={`${range.from}:${range.to}:${tab.key}`}>
+              <summary data-active={range.custom || undefined}>{range.custom ? rangeLabel(range.from, range.to, today.slice(0, 4)) : "Custom"}</summary>
+              <form method="get">
+                {tab.key !== "overview" && <input type="hidden" name="tab" value={tab.key} />}
+                <label className="hc-label">
+                  From
+                  <Input type="date" name="from" defaultValue={range.from} max={today} required />
+                </label>
+                <label className="hc-label">
+                  To
+                  <Input type="date" name="to" defaultValue={range.to} max={today} required />
+                </label>
+                <Button type="submit" size="sm">
+                  Show
+                </Button>
+              </form>
+            </details>
+          </div>
         }
       />
-      <LinkTabs active={tab.key} tabs={TABS.map((entry) => ({ key: entry.key, href: href(days, entry.key), label: entry.label }))} />
-      {await tab.render(days)}
+      <LinkTabs active={tab.key} tabs={TABS.map((entry) => ({ key: entry.key, href: href(range, entry.key), label: entry.label }))} />
+      {await tab.render(range)}
     </div>
   );
 }

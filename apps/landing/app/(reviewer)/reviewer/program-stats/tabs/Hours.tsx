@@ -1,9 +1,9 @@
 import { loadHourStats, MIN_GROUP, type Count } from "@/lib/platform/program-review-stats";
-import type { StatWindow } from "@/lib/platform/program-stats";
+import type { StatRange } from "@/lib/platform/program-stats";
 import { StatTile, StatTiles } from "@/reviewer-dash/app/_components/StatTiles";
 import { Card, CardHeader } from "@/reviewer-dash/app/_ui/ui";
 import { BarList, DonutChart, TrendChart, type Bar, type Slice, type Tip } from "../charts";
-import { dayLabel, plural, shareOf, trackColor, versus } from "../charts/tips";
+import { beforeWords, dayLabel, plural, shareOf, trackColor, versus, windowWords } from "../charts/tips";
 
 const value = (n: number | null, unit: string) => (n === null ? "-" : `${n}${unit}`);
 const total = (rows: readonly { count: number }[]) => Math.round(rows.reduce((sum, row) => sum + row.count, 0) * 10) / 10;
@@ -27,17 +27,18 @@ function Empty({ children }: { children: string }) {
   return <p className="hc-muted ps-empty">{children}</p>;
 }
 
-export default async function Hours({ days }: { days: number }) {
-  const stats = await loadHourStats(days as StatWindow);
+export default async function Hours({ range }: { range: StatRange }) {
+  const { days } = range;
+  const stats = await loadHourStats(days, range.end);
   const { changes, claim, source } = stats;
-  const before = `the ${days} days before`;
+  const before = beforeWords(days);
   const none = stats.hidden ? `Fewer than ${MIN_GROUP} builders, so not shown.` : "No approved hours in this window.";
   const spans = stats.buckets.map((b) => (b.from === b.to ? dayLabel(b.from) : `${dayLabel(b.from)} to ${dayLabel(b.to)}`));
   const series = stats.tracks.map((t) => ({ name: t.name, color: trackColor(t.name), values: t.counts }));
   const tips: Tip[] = stats.overTime.map((hours, i) => ({
     title: spans[i]!,
     value: `${hours}h approved`,
-    share: shareOf(hours, stats.hours ?? 0, `the ${days} days`),
+    share: shareOf(hours, stats.hours ?? 0, windowWords(days)),
     rows: series.map((s) => ({ label: s.name, value: `${s.values[i]}h`, color: s.color })),
   }));
   const hint = (by: number | null, unit: string) => <span className="ps-change">{versus(by, before, unit)}</span>;
@@ -54,7 +55,7 @@ export default async function Hours({ days }: { days: number }) {
       <div className="ps-two">
         <Card>
           <CardHeader title="Approved hours" />
-          {series.length === 0 ? <Empty>{none}</Empty> : <TrendChart key={days} caption="Approved hours over time by track" labels={stats.buckets.map((b) => dayLabel(b.from))} tips={tips} series={series} stacked height={180} />}
+          {series.length === 0 ? <Empty>{none}</Empty> : <TrendChart key={`${range.from}:${range.to}`} caption="Approved hours over time by track" labels={stats.buckets.map((b) => dayLabel(b.from))} tips={tips} series={series} stacked height={180} />}
         </Card>
         <Card>
           <CardHeader title="By track" />

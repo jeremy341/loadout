@@ -2,14 +2,14 @@ import { MIN_GROUP, type ProgramStats } from "@/lib/platform/program-stats";
 import { StatTile, StatTiles } from "@/reviewer-dash/app/_components/StatTiles";
 import { Card, CardHeader } from "@/reviewer-dash/app/_ui/ui";
 import { BarList, DonutChart, TrendChart, type Tip } from "./charts";
-import { dayLabel, plural, shareOf, trackColor, versus } from "./charts/tips";
+import { beforeWords, dayLabel, plural, shareOf, trackColor, versus, windowWords } from "./charts/tips";
 
 const hours = (value: number | null) => (value === null ? "-" : `${value}h`);
 
 // The change against the window before. Says nothing when there is nothing to compare with.
 function Change({ by, days, unit = "" }: { by: number | null; days: number; unit?: string }) {
   if (by === null) return null;
-  return <span className="ps-change">{versus(by, `the ${days} days before`, unit)}</span>;
+  return <span className="ps-change">{versus(by, beforeWords(days), unit)}</span>;
 }
 
 export function Overview({ stats }: { stats: ProgramStats }) {
@@ -21,13 +21,13 @@ export function Overview({ stats }: { stats: ProgramStats }) {
   const signupTips: Tip[] = stats.signups.map((row, i) => ({
     title: labels[i]!,
     value: plural(row.count, "signup"),
-    share: shareOf(row.count, totals.signups, `the ${days} days`),
+    share: shareOf(row.count, totals.signups, windowWords(days)),
     change: changes.signups === null ? undefined : versus(row.count - stats.signupsBefore[i]!, then(i)),
   }));
   const shipTips: Tip[] = stats.ships.map((row, i) => ({
     title: labels[i]!,
     value: plural(row.count, "ship"),
-    share: shareOf(row.count, totals.ships, `the ${days} days`),
+    share: shareOf(row.count, totals.ships, windowWords(days)),
     change: changes.ships === null ? undefined : versus(row.count - stats.shipsBefore[i]!, then(i)),
     rows: row.tracks.filter((t) => t.count > 0).map((t) => ({ label: t.track, value: String(t.count), color: trackColor(t.track) })),
   }));
@@ -105,7 +105,7 @@ export function Overview({ stats }: { stats: ProgramStats }) {
                   title: t.track,
                   value: plural(t.count, "ship"),
                   share: shareOf(t.count, totals.ships, "ships"),
-                  change: versus(t.change, `the ${days} days before`),
+                  change: versus(t.change, beforeWords(days)),
                   note: t.track === "Other" ? `Tracks with under ${MIN_GROUP} builders, and ships with no track.` : undefined,
                 },
               }))}
@@ -114,7 +114,7 @@ export function Overview({ stats }: { stats: ProgramStats }) {
         </Card>
 
         <Card>
-          <CardHeader title="Signups who shipped" action={<span className="hc-caption">By week joined</span>} />
+          <CardHeader title="Signups who shipped" action={<span className="hc-caption">By week joined, shipped to date</span>} />
           {stats.cohorts.every((row) => row.joined === 0) ? (
             <p className="hc-muted ps-empty">No signups in these weeks.</p>
           ) : (
@@ -162,7 +162,7 @@ export function Overview({ stats }: { stats: ProgramStats }) {
                     title: r.name,
                     value: plural(r.verdicts, "verdict"),
                     share: shareOf(r.verdicts, verdicts, "the verdicts listed"),
-                    change: versus(r.change, `the ${days} days before`),
+                    change: versus(r.change, beforeWords(days)),
                     rows: [{ label: "Pay", value: `${r.payOre} Ore` }],
                   },
                 }))}

@@ -8,6 +8,10 @@ describe("program people stats sums", () => {
   test("buckets are days, or weeks for the long window, ending today", () => {
     expect(buckets(NOW, 7)).toHaveLength(7);
     expect(buckets(NOW, 90)).toHaveLength(12);
+    expect(buckets(NOW, 1)).toHaveLength(1);
+    // A custom length keeps a short oldest week, so the chart covers the whole range.
+    expect(buckets(NOW, 45)).toHaveLength(7);
+    expect(buckets(NOW, 45)[0]!.from.toISOString()).toBe("2041-05-02T00:00:00.000Z");
     expect(buckets(NOW, 7).at(-1)!.to.toISOString()).toBe("2041-06-16T00:00:00.000Z");
   });
 

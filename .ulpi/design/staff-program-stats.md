@@ -3,7 +3,10 @@
 Owner asked for program figures as a desk tab: signups, retention, ship trends, review turnaround and a reviewer leaderboard.
 Simple and compact, no card walls. Layout ideas from Pixl's internal dashboard stats page; no code or art copied.
 
-**Flow.** Programme > Program stats (`/program-stats`), owners only. A 7 / 30 / 90 day switch (links, `?days=`; default 30).
+**Flow.** Programme > Program stats (`/program-stats`), owners only. A Today / 7 / 30 / 90 day switch (links, `?days=`; default 30) and a Custom
+control beside it: a `details` box with From and To date inputs, sent by GET (`?from=&to=`), keeping the tab. A custom range shows
+its dates on the control. Reversed dates are swapped, To stops at today, the length stops at 366 days, anything else falls back to
+the presets.
 
 **Layout.** Range picker in the page head, tabs below: Overview, Tracks, Reviews, Hours, Builders, Shop (one file each in
 `tabs/`). Overview: four stat tiles; signups (area) and ships (stacked areas by track); ships-by-track donut, signups-who-shipped
@@ -18,6 +21,10 @@ Transitions are short opacity and height changes, off under reduced motion. A tr
 **States.** No database: not available. Nothing in the window: one short line per block. Never sample figures.
 
 **Privacy.** Counts and reviewer display names only.
+
+**Ranges.** Comparisons are with the same number of days just before. Figures that are as they stand now (waiting queue, stuck
+orders, low stock, funnel steps, levels, Requisitions earned and unused) say so and do not move with the range. A range of one period
+draws bars. Charts past 30 days group by week.
 
 **Definitions.** UTC calendar days. A project counts once, at its latest ship. Shipped means a ship on record. Weeks are seven-day
 groups ending today, at least four.

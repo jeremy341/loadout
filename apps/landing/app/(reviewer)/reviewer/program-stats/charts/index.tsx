@@ -166,8 +166,12 @@ export function TrendChart({ caption, labels, series, tips, stacked = false, fil
   const ticks = ticksFor(peak);
   const max = ticks.at(-1)!;
   const left = Math.max(28, String(max).length * 7 + 12);
-  const step = Math.max(0, width - left - 6) / Math.max(1, labels.length - 1);
-  const x = (i: number) => left + i * step;
+  // One period makes no line: it is drawn as bars in the middle of the plot.
+  const single = labels.length === 1;
+  const plot = Math.max(0, width - left - 6);
+  const step = plot / Math.max(1, labels.length - 1);
+  const x = (i: number) => left + (single ? plot / 2 : i * step);
+  const bar = Math.min(48, plot / Math.max(1, stacked ? 1 : series.length));
   const y = (v: number) => 6 + (height - 12) * (1 - v / max);
   const spans = series.map((s, k) => labels.map((_, i): [number, number] => (layers ? [layers[k]![i]![0], layers[k]![i]![1]] : [0, s.values[i] ?? 0])));
   const hit = marks.active;
@@ -187,13 +191,16 @@ export function TrendChart({ caption, labels, series, tips, stacked = false, fil
           ))}
           {series.map((s, k) => (
             <g key={s.name} className="ps-series" aria-hidden="true" data-dim={(highlight.lit !== null && highlight.lit !== s.name) || undefined}>
-              {(filled || stacked) && (
+              {single && (
+                <rect x={x(0) + (stacked ? -bar / 2 : (k - series.length / 2) * bar + 1)} width={Math.max(0, stacked ? bar : bar - 2)} y={y(spans[k]![0]![1])} height={Math.max(0, y(spans[k]![0]![0]) - y(spans[k]![0]![1]))} fill={s.color} />
+              )}
+              {!single && (filled || stacked) && (
                 <path d={area<[number, number]>().x((_, i) => x(i)).y0((d) => y(d[0])).y1((d) => y(d[1])).curve(curveMonotoneX)(spans[k]!) ?? ""} fill={s.color} className={stacked ? "ps-area-solid" : "ps-area-soft"} />
               )}
-              <path d={line<[number, number]>().x((_, i) => x(i)).y((d) => y(d[1])).curve(curveMonotoneX)(spans[k]!) ?? ""} stroke={s.color} className="ps-stroke" />
+              {!single && <path d={line<[number, number]>().x((_, i) => x(i)).y((d) => y(d[1])).curve(curveMonotoneX)(spans[k]!) ?? ""} stroke={s.color} className="ps-stroke" />}
             </g>
           ))}
-          {hit !== null && (
+          {hit !== null && !single && (
             <g aria-hidden="true">
               <line x1={x(hit)} x2={x(hit)} y1={6} y2={height - 6} className="ps-cross" />
               {series.map((s, k) => (!stacked || (s.values[hit] ?? 0) > 0 ? <circle key={s.name} cx={x(hit)} cy={y(spans[k]![hit]![1])} r={4} fill={s.color} className="ps-dot" /> : null))}
@@ -205,10 +212,10 @@ export function TrendChart({ caption, labels, series, tips, stacked = false, fil
         </svg>
         {hit !== null && <TipBox tip={tips[hit]!} at={x(hit) / width} />}
       </div>
-      <p className="ps-axis" aria-hidden="true">
+      <p className="ps-axis" data-single={single || undefined} aria-hidden="true">
         <span>{labels[0]}</span>
-        <span>{labels[Math.floor((labels.length - 1) / 2)]}</span>
-        <span>{labels.at(-1)}</span>
+        {labels.length > 2 && <span>{labels[Math.floor((labels.length - 1) / 2)]}</span>}
+        {!single && <span>{labels.at(-1)}</span>}
       </p>
       <Fallback caption={caption} tips={tips} />
     </div>

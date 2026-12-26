@@ -1,8 +1,8 @@
 import { loadTrackStats, MIN_GROUP, type TrackFigures } from "@/lib/platform/program-track-stats";
-import type { StatWindow } from "@/lib/platform/program-stats";
+import type { StatRange } from "@/lib/platform/program-stats";
 import { Card, CardHeader } from "@/reviewer-dash/app/_ui/ui";
 import { BarList, DonutChart, MetricColumns, TrendChart, type Metric, type Tip } from "../charts";
-import { dayLabel, plural, shareOf, trackColor, versus } from "../charts/tips";
+import { beforeWords, dayLabel, plural, shareOf, trackColor, versus } from "../charts/tips";
 
 const METRICS: { key: keyof TrackFigures; label: string; unit: string; adds: boolean }[] = [
   { key: "ships", label: "Ships", unit: "", adds: true },
@@ -14,9 +14,10 @@ const METRICS: { key: keyof TrackFigures; label: string; unit: string; adds: boo
   { key: "created", label: "Projects", unit: "", adds: true },
 ];
 
-export default async function Tracks({ days }: { days: number }) {
-  const stats = await loadTrackStats(days as StatWindow);
-  const before = `the ${days} days before`;
+export default async function Tracks({ range }: { range: StatRange }) {
+  const { days } = range;
+  const stats = await loadTrackStats(days, range.end);
+  const before = beforeWords(days);
   const metrics: Metric[] = METRICS.map(({ key, label, unit, adds }) => {
     const total = stats.tracks.reduce((sum, row) => sum + (row.values?.[key] ?? 0), 0);
     return {
@@ -63,12 +64,12 @@ export default async function Tracks({ days }: { days: number }) {
     <>
       <div className="ps-two">
         <Card>
-          <CardHeader title="By track" action={<span className="hc-caption">Faint: {days} days before</span>} />
+          <CardHeader title="By track" action={<span className="hc-caption">Faint: {days === 1 ? "the day" : `${days} days`} before</span>} />
           <MetricColumns metrics={metrics} />
         </Card>
         <Card>
           <CardHeader title="Ships over time" />
-          {shipTotal === 0 ? <p className="hc-muted ps-empty">{none}</p> : <TrendChart key={days} caption="Ships over time by track" labels={buckets.map((b) => dayLabel(b.from))} tips={trendTips} series={lines} height={196} />}
+          {shipTotal === 0 ? <p className="hc-muted ps-empty">{none}</p> : <TrendChart key={`${range.from}:${range.to}`} caption="Ships over time by track" labels={buckets.map((b) => dayLabel(b.from))} tips={trendTips} series={lines} height={196} />}
         </Card>
       </div>
 
@@ -79,7 +80,7 @@ export default async function Tracks({ days }: { days: number }) {
             <p className="hc-muted ps-empty">{none}</p>
           ) : (
             <DonutChart
-              key={days}
+              key={`${range.from}:${range.to}`}
               caption="Share of ships by track"
               total={shipTotal}
               unit="ships"
@@ -95,7 +96,7 @@ export default async function Tracks({ days }: { days: number }) {
         <Card>
           <CardHeader title="Approval rate" />
           <BarList
-            key={days}
+            key={`${range.from}:${range.to}`}
             caption="Approval rate by track"
             bars={stats.tracks.map((row) => {
               const rate = row.values?.approvalRate ?? null;
@@ -118,7 +119,7 @@ export default async function Tracks({ days }: { days: number }) {
         <Card>
           <CardHeader title="Approved hours" />
           <BarList
-            key={days}
+            key={`${range.from}:${range.to}`}
             caption="Approved hours by track"
             bars={stats.tracks.map((row) => {
               const value = row.values?.approvedHours ?? 0;

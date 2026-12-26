@@ -1,9 +1,9 @@
 import { loadReviewStats, OUTCOMES, type Count, type Outcome } from "@/lib/platform/program-review-stats";
-import type { StatWindow } from "@/lib/platform/program-stats";
+import type { StatRange } from "@/lib/platform/program-stats";
 import { StatTile, StatTiles } from "@/reviewer-dash/app/_components/StatTiles";
 import { Card, CardHeader } from "@/reviewer-dash/app/_ui/ui";
 import { BarList, DonutChart, TrendChart, type Bar, type Tip } from "../charts";
-import { dayLabel, plural, shareOf, versus } from "../charts/tips";
+import { beforeWords, dayLabel, plural, shareOf, versus, windowWords } from "../charts/tips";
 
 const OUTCOME: Record<Outcome, { name: string; color: string }> = {
   approved: { name: "Approved", color: "var(--ps-compute)" },
@@ -27,10 +27,11 @@ function Empty({ children }: { children: string }) {
   return <p className="hc-muted ps-empty">{children}</p>;
 }
 
-export default async function Reviews({ days }: { days: number }) {
-  const stats = await loadReviewStats(days as StatWindow);
+export default async function Reviews({ range }: { range: StatRange }) {
+  const { days } = range;
+  const stats = await loadReviewStats(days, range.end, range.clock);
   const { totals, changes, waits, backlog } = stats;
-  const before = `the ${days} days before`;
+  const before = beforeWords(days);
   const spans = stats.buckets.map((b) => (b.from === b.to ? dayLabel(b.from) : `${dayLabel(b.from)} to ${dayLabel(b.to)}`));
   const labels = stats.buckets.map((b) => dayLabel(b.from));
 
@@ -38,7 +39,7 @@ export default async function Reviews({ days }: { days: number }) {
   const outcomeTips: Tip[] = stats.outcomes.map((row, i) => ({
     title: spans[i]!,
     value: plural(row.decided, "verdict"),
-    share: shareOf(row.decided, totals.decided, `the ${days} days`),
+    share: shareOf(row.decided, totals.decided, windowWords(days)),
     rows: OUTCOMES.map((key) => ({ label: OUTCOME[key].name, value: String(row[key]), color: OUTCOME[key].color })),
   }));
   // Only the days or weeks with a decision have a rate to plot.
@@ -93,15 +94,15 @@ export default async function Reviews({ days }: { days: number }) {
       <div className="ps-two">
         <Card>
           <CardHeader title="Verdicts" />
-          {totals.decided === 0 ? <Empty>No final verdicts in this window.</Empty> : <TrendChart key={days} caption="Final verdicts over time by outcome" labels={labels} tips={outcomeTips} series={outcomeSeries} stacked />}
+          {totals.decided === 0 ? <Empty>No final verdicts in this window.</Empty> : <TrendChart key={`${range.from}:${range.to}`} caption="Final verdicts over time by outcome" labels={labels} tips={outcomeTips} series={outcomeSeries} stacked />}
         </Card>
         <Card>
           <CardHeader title="Approval rate" />
-          {rated.length < 2 ? (
-            <Empty>Not enough verdicts to draw a trend.</Empty>
+          {rated.length === 0 ? (
+            <Empty>No verdicts to rate in this window.</Empty>
           ) : (
             <div className="ps-solo">
-              <TrendChart key={days} caption="Approval rate over time, percent" labels={rated.map((r) => r.label)} tips={rateTips} series={[{ name: "Approval rate", color: OUTCOME.approved.color, values: rated.map((r) => r.rate) }]} filled />
+              <TrendChart key={`${range.from}:${range.to}`} caption="Approval rate over time, percent" labels={rated.map((r) => r.label)} tips={rateTips} series={[{ name: "Approval rate", color: OUTCOME.approved.color, values: rated.map((r) => r.rate) }]} filled />
             </div>
           )}
         </Card>
@@ -134,7 +135,7 @@ export default async function Reviews({ days }: { days: number }) {
       <div className="ps-two">
         <Card>
           <CardHeader title="Reviewer activity" action={<span className="hc-caption">All passes</span>} />
-          {reviewerSeries.length === 0 ? <Empty>No verdicts in this window.</Empty> : <TrendChart key={days} caption="Verdicts over time by reviewer" labels={labels} tips={reviewerTips} series={reviewerSeries} stacked />}
+          {reviewerSeries.length === 0 ? <Empty>No verdicts in this window.</Empty> : <TrendChart key={`${range.from}:${range.to}`} caption="Verdicts over time by reviewer" labels={labels} tips={reviewerTips} series={reviewerSeries} stacked />}
         </Card>
         <Card>
           <CardHeader title="Why changes were asked" />

@@ -1,8 +1,8 @@
 // The Builders and Shop tabs of Program stats. Aggregate only: no builder is identified, a small group is hidden where it could point at
 // one person, and a personal shop item is never named. Server only; the page is owner-gated. The sums above the loaders are pure.
 //
-// The window is the last `days` UTC calendar days, today included. Charts over time use a bar or point per day, or per seven days for
-// the 90 day window.
+// The window is `days` UTC calendar days ending on the day of `now`. Charts over time use a bar or point per day, or per seven days
+// past 30 days. Stuck orders, low stock, levels, funnel steps and Requisitions earned are as they stand today, whatever the window.
 //   active     wrote a journal entry, or owns a project whose latest ship is, in the period
 //   new        active for the first time ever in the period; returning: had been active before it
 //   spent      confirmed Ore purchases and funding deductions, net of refunds. given: every other confirmed row, net of clawbacks
@@ -22,17 +22,21 @@ export const LOW_STOCK = 3;
 const DAY_MS = 86_400_000;
 const WEEK_MS = 7 * DAY_MS;
 const MIN_COHORTS = 8;
+// A year of weekly groups would be too small to read.
+const MAX_COHORTS = 13;
 
 export type Bucket = { from: Date; to: Date };
 
 const endOfToday = (now: Date) => new Date(windowStart(now, 1).getTime() + DAY_MS);
 
-/** The periods of a chart over time, oldest first, ending with today. A weekly series drops the oldest days that do not make a week. */
+/** The periods of a chart over time, oldest first, ending with the window's last day. A short oldest week is kept, except on the 90
+ * day preset, which shows twelve whole weeks. */
 export function buckets(now: Date, days: number): Bucket[] {
   const size = days > 30 ? 7 : 1;
   const end = endOfToday(now).getTime();
-  const count = Math.floor(days / size);
-  return Array.from({ length: count }, (_, i) => ({ from: new Date(end - (count - i) * size * DAY_MS), to: new Date(end - (count - i - 1) * size * DAY_MS) }));
+  const count = days === 90 ? 12 : Math.ceil(days / size);
+  const first = end - days * DAY_MS;
+  return Array.from({ length: count }, (_, i) => ({ from: new Date(Math.max(first, end - (count - i) * size * DAY_MS)), to: new Date(end - (count - i - 1) * size * DAY_MS) }));
 }
 
 /** A count that could point at one person is withheld: null for 1 or 2. */
@@ -124,7 +128,7 @@ export async function loadBuilderStats(days: StatWindow, now: Date = new Date())
   const since = windowStart(now, days);
   const before = windowStart(since, days + 1);
   const end = endOfToday(now);
-  const weeks = Math.max(MIN_COHORTS, cohortWeeks(days));
+  const weeks = Math.min(MAX_COHORTS, Math.max(MIN_COHORTS, cohortWeeks(days)));
   const cohortStart = new Date(end.getTime() - weeks * WEEK_MS);
   const from = before < cohortStart ? before : cohortStart;
   const recent = { gte: from, lt: end };
@@ -206,7 +210,7 @@ export async function loadBuilderStats(days: StatWindow, now: Date = new Date())
 
 export type BuilderStats = Awaited<ReturnType<typeof loadBuilderStats>>;
 
-export async function loadShopExtraStats(days: StatWindow, now: Date = new Date()) {
+export async function loadShopExtraStats(days: StatWindow, now: Date = new Date(), clock: Date = now) {
   const since = windowStart(now, days);
   const before = windowStart(since, days + 1);
   const end = endOfToday(now);
@@ -227,7 +231,7 @@ export async function loadShopExtraStats(days: StatWindow, now: Date = new Date(
       where: { status: { in: ["shipped", "delivered"] }, events: { some: { status: { in: ["shipped", "delivered"] }, at: recent } } },
       select: { personId: true, createdAt: true, events: { where: { status: { in: ["shipped", "delivered"] } }, select: { status: true, at: true }, orderBy: { at: "asc" } } },
     }),
-    db().shopOrder.groupBy({ by: ["status"], where: { status: { in: ["placed", "packed"] }, createdAt: { lt: new Date(now.getTime() - STUCK_DAYS * DAY_MS) } }, _count: { _all: true } }),
+    db().shopOrder.groupBy({ by: ["status"], where: { status: { in: ["placed", "packed"] }, createdAt: { lt: new Date(clock.getTime() - STUCK_DAYS * DAY_MS) } }, _count: { _all: true } }),
     db().shopOptionStock.findMany({
       where: { stock: { lte: LOW_STOCK }, item: { active: true, deletedAt: null, reservedForId: null } },
       select: { option: true, stock: true, item: { select: { name: true } } },

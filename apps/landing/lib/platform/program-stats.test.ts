@@ -1,13 +1,30 @@
 import { describe, expect, test } from "bun:test";
-import { byTrack, change, cohorts, cohortWeeks, namedTracks, perDay, statWindow, turnaround, windowStart } from "./program-stats";
+import { byTrack, change, cohorts, cohortWeeks, namedTracks, perDay, statRange, statWindow, turnaround, windowStart } from "./program-stats";
 
 const NOW = new Date("2026-03-15T12:00:00.000Z");
 const at = (value: string) => new Date(value);
 
 describe("program stats sums", () => {
-  test("the window is 7, 30 or 90 days, else 30", () => {
+  test("the preset window is 1, 7, 30 or 90 days, else 30", () => {
     expect([statWindow("7"), statWindow("90"), statWindow("14"), statWindow(undefined), statWindow(["7"])]).toEqual([7, 90, 30, 30, 30]);
     expect(windowStart(NOW, 7).toISOString()).toBe("2026-03-09T00:00:00.000Z");
+  });
+
+  test("a custom range needs two real dates, and is swapped, clamped to today and capped", () => {
+    const pick = (from?: unknown, to?: unknown, days?: unknown) => {
+      const range = statRange({ from, to, days }, NOW);
+      return [range.from, range.to, range.days, range.custom];
+    };
+    expect(pick("2026-03-01", "2026-03-07")).toEqual(["2026-03-01", "2026-03-07", 7, true]);
+    expect(pick("2026-03-07", "2026-03-01")).toEqual(["2026-03-01", "2026-03-07", 7, true]);
+    expect(pick("2026-03-02", "2026-03-02")).toEqual(["2026-03-02", "2026-03-02", 1, true]);
+    expect(pick("2026-03-10", "2027-01-01")).toEqual(["2026-03-10", "2026-03-15", 6, true]);
+    expect(pick("2027-01-01", "2027-02-01")).toEqual(["2026-03-15", "2026-03-15", 1, true]);
+    expect(pick("2020-01-01", "2026-03-15")).toEqual(["2025-03-15", "2026-03-15", 366, true]);
+    for (const bad of ["2026-02-30", "2026-3-1", "soon", "", undefined, ["2026-03-01"]]) expect(pick(bad, "2026-03-07", "7")).toEqual(["2026-03-09", "2026-03-15", 7, false]);
+    expect(pick(undefined, undefined, "1")).toEqual(["2026-03-15", "2026-03-15", 1, false]);
+    expect(statRange({ from: "2026-03-01", to: "2026-03-07" }, NOW).end.toISOString()).toBe("2026-03-07T23:59:59.999Z");
+    expect(statRange({ from: "2026-03-01", to: "2026-03-15" }, NOW).end).toEqual(NOW);
   });
 
   test("per day fills the empty days and leaves out what is outside the window", () => {

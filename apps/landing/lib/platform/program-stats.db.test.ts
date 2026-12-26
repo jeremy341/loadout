@@ -51,5 +51,11 @@ describe.skipIf(!HAS_DB)("program stats against the database", () => {
     expect(stats.turnaround).toEqual({ ships: 1, medianHours: 6, averageHours: 6 });
     expect(stats.reviewers).toEqual([{ id: reviewer, name: "Rev", verdicts: 1, payOre: 5, change: null }]);
     expect(JSON.stringify(stats)).not.toContain("example.test");
+
+    // A range that ended earlier leaves out everything after it.
+    const past = await loadProgramStats(7, new Date("2040-06-07T23:59:59.999Z"));
+    expect(past.totals).toEqual({ signups: 1, ships: 1 });
+    expect(past.cohorts[0]).toMatchObject({ joined: 1 });
+    expect(past.reviewers).toEqual([]);
   });
 });

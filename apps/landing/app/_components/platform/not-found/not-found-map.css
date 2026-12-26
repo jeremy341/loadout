@@ -1,5 +1,6 @@
-/* The participant 404. The header and the sheet are the shared ones; this only places them. */
-.pf .pf-nf { min-width: 0; max-width: var(--pf-narrow, 760px); }
-.pf .pf-nf[data-variant="focus"] { margin-inline: auto; }
+/* The participant 404. Centred in the room the frame leaves; tokens only, shared title and buttons. */
+.pf .pf-nf { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--pf-space-4); min-height: calc(100dvh - 160px); min-width: 0; text-align: center; }
+.pf .pf-nf > * { margin: 0; max-width: 100%; }
+.pf .pf-nf-code { font-family: var(--pf-font-display); font-size: clamp(96px, 18vw, 200px); line-height: 1; color: var(--pf-ac); }
 .pf .pf-nf-path { font-family: var(--pf-font-mono); overflow-wrap: anywhere; }
-.pf .pf-nf-actions { display: flex; flex-wrap: wrap; gap: var(--pf-space-3); }
+.pf .pf-nf-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--pf-space-3); }

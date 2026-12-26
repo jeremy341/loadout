@@ -1,25 +1,19 @@
 import { Button } from "@/components/ui/Button";
-import { EmptyState } from "@/components/ui/EmptyState";
-import { PageHeader } from "@/components/ui/PageHeader";
 import { AskedPath } from "./AskedPath";
 import "./not-found-map.css";
 
-// The participant 404, built like every other page of the platform: the page header, then the shared empty state.
+// The participant 404: centred in the page, the number, one title, one line and the way back.
 // `variant` says which frame it sits in: the sidebar shell or a focus page.
 export function PlatformNotFound({ variant }: Readonly<{ variant: "shell" | "focus" }>) {
   return (
     <div className="pf-nf" data-variant={variant}>
-      <PageHeader title="Page not found" lead={<AskedPath />} />
-      <EmptyState
-        action={
-          <span className="pf-nf-actions">
-            <Button href="/dashboard" variant="primary">Go home</Button>
-            <Button href="/docs">Read the guides</Button>
-          </span>
-        }
-      >
-        The link may be old or mistyped, or the page may have been removed.
-      </EmptyState>
+      <p className="pf-nf-code">404</p>
+      <h1 className="pf-z-title">Page not found</h1>
+      <p className="pf-lead"><AskedPath /></p>
+      <div className="pf-nf-actions">
+        <Button href="/dashboard" variant="primary">Go home</Button>
+        <Button href="/docs">Read the guides</Button>
+      </div>
     </div>
   );
 }

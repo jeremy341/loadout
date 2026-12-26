@@ -10,6 +10,11 @@ import { visibleTextLength } from "./text-evidence";
 
 export type Checked<T> = { ok: true; value: T } | { ok: false; message: string };
 
+// A verdict's note as it is stored: line breaks stay, since ticked findings and macros are lists, and other runs of space collapse.
+export function cleanNote(raw: string): string {
+  return raw.replace(/\r\n?/g, "\n").replace(/[^\S\n]+/g, " ").replace(/ ?\n ?/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+
 // ---- Ore ----
 
 function wholeMinutes(value: number): number {

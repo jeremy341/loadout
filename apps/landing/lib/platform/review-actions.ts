@@ -67,6 +67,7 @@ import {
   CLAIM_AWAY_RELEASE_MINUTES,
   CLAIM_LOCK_MINUTES,
   CLAIM_MAX_MINUTES,
+  cleanNote,
   cleanSeconds,
   correctionDelta,
   creditFor,
@@ -533,7 +534,7 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
   if (!ship) return error(NOT_FOUND);
   const kind = verdictKindOf(text(formData.get("verdict")));
   if (!kind) return error("That verdict is not known.");
-  const note = text(formData.get("note")).replace(/\s+/g, " ").trim();
+  const note = cleanNote(text(formData.get("note")));
   if (!note) return error("Feedback is required for every verdict.", "note");
   if (note.length > NOTE_MAX) return error(`Keep the feedback under ${NOTE_MAX} characters.`, "note");
   const now = new Date();
@@ -545,8 +546,8 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
   const { stage, final, proposal, reroute } = plan.value;
   // Around the submission deadline the builder's note also says until when they can ship again (submission-deadline.ts).
   const notice = kind === "needs_changes" ? resubmitNotice(ship, now, submissionDeadline()) : null;
-  const builderNote = notice ? `${note} ${notice}` : note;
-  if (builderNote.length > NOTE_MAX) return error(`Keep the feedback under ${NOTE_MAX - (notice?.length ?? 0) - 1} characters: the resubmit date is added to it.`, "note");
+  const builderNote = notice ? `${note}\n\n${notice}` : note;
+  if (builderNote.length > NOTE_MAX) return error(`Keep the feedback under ${NOTE_MAX - (notice?.length ?? 0) - 2} characters: the resubmit date is added to it.`, "note");
   const reasonCode = reasonCodeOf(formData.get("reasonCode"));
   // The claim, as in Pixl's journals: the time approved before (whatever it was credited at), plus this cycle's entries, an untouched
   // entry in full and a cut one at what the reviewer kept. claimNow is the same before any cut, for the deflation-reason rule.

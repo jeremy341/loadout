@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { hoursToOre, oreForMinutes } from "./ledger";
 import { creditFor as reviewCreditFor, TRACK_XP_PER_HOUR, USD_PER_TEN_ORE } from "./review";
 import {
+  cleanNote,
   assignmentWindow,
   assignmentReminderDue,
   canConfirmBan,
@@ -710,5 +711,13 @@ describe("updateMinimumMet (owner decision: a repeat ship needs 5 new approved h
   it("never counts negative or unreadable input as new time", () => {
     expect(updateMinimumMet({ priorApprovedMinutes: 600, totalMinutes: 300 })).toEqual({ met: false, newMinutes: 0, missingMinutes: 300 });
     expect(updateMinimumMet({ priorApprovedMinutes: Number.NaN, totalMinutes: Number.NaN }).newMinutes).toBe(0);
+  });
+});
+
+describe("cleanNote", () => {
+  it("keeps the lines of a list and tidies the rest", () => {
+    expect(cleanNote("  Before this can be approved, please fix:\r\n- Add  a readme.\n-\tLink the demo.  ")).toBe("Before this can be approved, please fix:\n- Add a readme.\n- Link the demo.");
+    expect(cleanNote("One\n\n\n \nTwo")).toBe("One\n\nTwo");
+    expect(cleanNote(" \n\t ")).toBe("");
   });
 });

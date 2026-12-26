@@ -776,6 +776,7 @@ export default async function ReviewDetail({
               ageFlag={ageFlag}
               team={teamHours}
               priorHours={Number(p.prior_approved_hours) || 0}
+              aiTracked={aiSplit && aiSplit.aiSeconds + aiSplit.humanSeconds > 0 ? { ai: round1(aiSplit.aiSeconds / 3600), total: round1((aiSplit.aiSeconds + aiSplit.humanSeconds) / 3600) } : undefined}
               trackedNew={ownerTrackedSince !== null && ownerTrackedSince > 0 ? { hours: ownerTrackedSince, date: sinceDate } : undefined}
               reviewFields={reviewFields}
               firstAnswers={firstAnswers}

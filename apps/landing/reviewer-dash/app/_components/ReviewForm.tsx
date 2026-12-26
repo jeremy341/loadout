@@ -313,6 +313,7 @@ export function ReviewForm({
   team = [],
   priorHours = 0,
   trackedNew,
+  aiTracked,
   reviewFields = [],
   firstAnswers = {},
   firstPass,
@@ -357,6 +358,8 @@ export function ReviewForm({
   priorHours?: number;
   /** An update ship only: the Hackatime hours tracked since the last approval, and its date. */
   trackedNew?: { hours: number; date: string };
+  /** A solo ship's Hackatime AI check, in hours: what was AI of what was tracked. */
+  aiTracked?: { ai: number; total: number };
   /** The owners' extra questions for this ship (Review settings, Review fields). Real ships only. */
   reviewFields?: ReviewField[];
   /** The first pass's answers to them, by field id. */
@@ -1328,13 +1331,34 @@ export function ReviewForm({
             <TeamHours people={team} values={values} total={hours} onAi={onPersonAi} onCredit={onPersonCredit} onDone={onPersonDone} />
           ) : (
           <>
-          {/* One sum, top to bottom: what the journals claim, the AI share of it, and what is credited. */}
+          {/* Top to bottom: what Hackatime measured, what the journals claim, the same AI share of those, and what is credited.
+              The AI figure comes from Hackatime only; journals carry no AI time of their own. */}
+          <div>
+            <div className="flex items-center justify-between gap-3">
+              <span className="hc-label">Hackatime</span>
+              <span className="text-sm font-bold tabular-nums">
+                {aiTracked ? `${Math.round((aiTracked.ai / aiTracked.total) * 100)}% AI` : "No AI check"}
+              </span>
+            </div>
+            <p className="hc-caption text-sm">
+              {aiTracked ? `${aiTracked.ai}h of ${aiTracked.total}h tracked` : trackedNew ? `${trackedNew.hours}h tracked` : "Nothing to measure AI time from"}
+              {trackedNew ? ` since ${trackedNew.date}` : ""}
+            </p>
+          </div>
           <div className="flex items-center justify-between gap-3">
             <span className="hc-label">{priorHours > 0 ? "New in journals" : "In journals"}</span>
             <span className="text-sm font-bold tabular-nums">{round1(claimedHours - priorHours)}h</span>
           </div>
           <div className="rf-of-which">
-            <InlineNumber label="of which AI" hint={aiValue > 0 ? `Counts as ${round1(aiValue / 3)}h` : "Counts one third"}>
+            <InlineNumber
+              label="Treated as AI"
+              hint={
+                aiValue <= 0
+                  ? "Counts one third"
+                  : // Say where the figure came from while it is still Hackatime's share of these hours.
+                    `${aiTracked && Math.abs(aiValue - ((claimedHours - priorHours) * aiTracked.ai) / aiTracked.total) < 0.15 ? `${Math.round((aiTracked.ai / aiTracked.total) * 100)}% of ${round1(claimedHours - priorHours)}h, ` : ""}counts as ${round1(aiValue / 3)}h`
+              }
+            >
             <Input
               type="number"
               name="aiHours"
@@ -1405,12 +1429,7 @@ export function ReviewForm({
             />
           </InlineNumber>
           )}
-          {(priorHours > 0 || trackedNew) && (
-            <p className="hc-caption text-sm">
-              {priorHours > 0 ? `${round1(priorHours)}h already paid. ` : ""}
-              {trackedNew ? `${trackedNew.hours}h tracked since ${trackedNew.date}.` : ""}
-            </p>
-          )}
+          {priorHours > 0 && <p className="hc-caption text-sm">{round1(priorHours)}h already paid.</p>}
           </>
           )}
           {kind === "hardware" && (

@@ -13,6 +13,7 @@ export function QueueFilters({
   flags,
   canSeeFlags,
   children,
+  menus,
 }: {
   path: string;
   search: string;
@@ -20,6 +21,7 @@ export function QueueFilters({
   flags: boolean;
   canSeeFlags: boolean;
   children?: ReactNode;
+  menus?: ReactNode;
 }) {
   return (
     <form action={path} className="flex min-w-0 flex-wrap items-center gap-2">
@@ -29,7 +31,7 @@ export function QueueFilters({
       <Button type="submit" size="sm" variant="outline">Search</Button>
       {/* The key remounts the menus after a navigation, so they close and their choices follow the address. */}
       <div className="fd-menus" key={`${search}|${sort}|${flags}`}>
-        {children}
+        {menus}
         <FilterMenu label="Sort by wait" summary={SORTS.find((option) => option.key === sort)!.label}>
           <FilterOptions name="sort" options={SORTS} selected={[sort]} />
         </FilterMenu>

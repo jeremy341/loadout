@@ -134,12 +134,13 @@ export default async function ReviewListPage({
                 ))}
               </nav>
             ) : <strong>{kind === "hardware" ? "Hardware queue" : "Software queue"}</strong>}
-            <QueueFilters path="/review" search={search} sort={sort} flags={flagged} canSeeFlags={access.canFraudReview}>
-              <input type="hidden" name="kind" value={kind} />
-              <input type="hidden" name="size" value={size} />
+            <QueueFilters path="/review" search={search} sort={sort} flags={flagged} canSeeFlags={access.canFraudReview} menus={
               <FilterMenu key={`${kind}|${typeFilter}`} label="Project type" summary={types.find((filter) => filter.id === typeFilter)?.label ?? "All types"}>
                 <FilterOptions name="type" options={types.map((filter) => ({ key: filter.id, label: `${filter.label} (${filter.count})` }))} selected={[typeFilter]} />
               </FilterMenu>
+            }>
+              <input type="hidden" name="kind" value={kind} />
+              <input type="hidden" name="size" value={size} />
             </QueueFilters>
             <div className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-2">
               <Muted className="text-sm">{total.toLocaleString()} of {rowsAll.length.toLocaleString()} ships</Muted>

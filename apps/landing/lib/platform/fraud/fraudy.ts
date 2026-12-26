@@ -90,7 +90,7 @@ export function verdictFromSplit(total: FraudyAiCheck): { status: "cleared" | "f
     : { status: "cleared", score: share, summary: `Fraudy: about ${share}% of the tracked time looks person-typed (${split}).${take}` };
 }
 
-type Store = Pick<PrismaClient, "fraudCheck" | "project" | "hackatimeProject" | "hackatimeLink">;
+type Store = Pick<PrismaClient, "fraudCheck" | "project" | "projectCollaborator" | "hackatimeProject" | "hackatimeLink">;
 export type FraudySweepDeps = FraudyDeps & { client?: Store; now?: () => Date };
 export type FraudySweepSummary = { disabled: true } | { disabled: false; considered: number; checked: number; flagged: number; failed: number; skipped: number; writeFailed: number };
 
@@ -113,19 +113,34 @@ export async function checkShip(
 
 type Tally = { checked: number; flagged: number; failed: number; skipped: number; writeFailed: number };
 
-// Asks about one ship and writes its row.
+// Asks about one ship and writes its row. A team ship is asked about person by person, each with their own Hackatime id and the
+// projects they mapped to it.
 async function checkOneShip(client: Store, config: FraudyConfig, ship: { id: string; ownerId: string }, summary: Tally, deps: FraudySweepDeps): Promise<void> {
-  const link = await client.hackatimeLink.findUnique({ where: { personId: ship.ownerId }, select: { hackatimeUserId: true } });
-  const names = await client.hackatimeProject.findMany({ where: { projectId: ship.id, personId: ship.ownerId }, select: { name: true } });
-  // Nothing Fraudy could answer: no link, an id that is not a whole number, or no Hackatime project mapped. Silent, no row.
-  if (!link || !/^[1-9]\d*$/.test(link.hackatimeUserId) || names.length === 0) {
+  const members = await client.projectCollaborator.findMany({ where: { projectId: ship.id, status: "accepted" }, select: { personId: true } });
+  const answers: FraudyAiCheck[] = [];
+  const split: { personId: string; humanSeconds: number; aiSeconds: number }[] = [];
+  let failures = 0;
+  let asked = 0;
+  for (const personId of [ship.ownerId, ...members.map((m) => m.personId)]) {
+    const link = await client.hackatimeLink.findUnique({ where: { personId }, select: { hackatimeUserId: true } });
+    const names = await client.hackatimeProject.findMany({ where: { projectId: ship.id, personId }, select: { name: true } });
+    // Nothing Fraudy could answer: no link, an id that is not a whole number, or no Hackatime project mapped.
+    if (!link || !/^[1-9]\d*$/.test(link.hackatimeUserId) || names.length === 0) continue;
+    asked += names.length;
+    const own = await checkShip(link.hackatimeUserId, names.map((n) => n.name), { config, fetch: deps.fetch });
+    failures += own.failures;
+    answers.push(own.total);
+    split.push({ personId, humanSeconds: own.total.humanSeconds, aiSeconds: own.total.aiSeconds });
+  }
+  // Nobody to ask about: silent, no row.
+  if (asked === 0) {
     summary.skipped += 1;
     return;
   }
-  const { total, failures } = await checkShip(link.hackatimeUserId, names.map((n) => n.name), { config, fetch: deps.fetch });
+  const total = addChecks(answers);
   if (failures > 0) {
     summary.failed += 1;
-    const failedRow = await recordCheck({ projectId: ship.id, kind: "fraudy", status: "error", summary: "Fraudy could not be reached for this ship; it will be tried again.", detail: { failures, projects: names.length } }, client as CheckStore);
+    const failedRow = await recordCheck({ projectId: ship.id, kind: "fraudy", status: "error", summary: "Fraudy could not be reached for this ship; it will be tried again.", detail: { failures, projects: asked } }, client as CheckStore);
     if (!failedRow.ok) summary.writeFailed += 1;
     return;
   }
@@ -134,14 +149,14 @@ async function checkOneShip(client: Store, config: FraudyConfig, ship: { id: str
     // No tracked time to split. An error row, so the retry gap and the attempt cap stop the ship being asked about every run;
     // nothing is cleared on no numbers.
     summary.failed += 1;
-    const emptyRow = await recordCheck({ projectId: ship.id, kind: "fraudy", status: "error", summary: "Fraudy found no tracked time for this ship's Hackatime projects; it will be asked again.", detail: { noTrackedTime: true, projects: names.length } }, client as CheckStore);
+    const emptyRow = await recordCheck({ projectId: ship.id, kind: "fraudy", status: "error", summary: "Fraudy found no tracked time for this ship's Hackatime projects; it will be asked again.", detail: { noTrackedTime: true, projects: asked } }, client as CheckStore);
     if (!emptyRow.ok) summary.writeFailed += 1;
     return;
   }
   summary.checked += 1;
   if (verdict.status === "flagged") summary.flagged += 1;
   const written = await recordCheck(
-    { projectId: ship.id, kind: "fraudy", status: verdict.status, score: verdict.score, summary: verdict.summary, detail: { humanSeconds: total.humanSeconds, aiSeconds: total.aiSeconds, deflationSeconds: total.deflationSeconds, projects: names.length } },
+    { projectId: ship.id, kind: "fraudy", status: verdict.status, score: verdict.score, summary: verdict.summary, detail: { humanSeconds: total.humanSeconds, aiSeconds: total.aiSeconds, deflationSeconds: total.deflationSeconds, projects: asked, people: split } },
     client as CheckStore,
   );
   if (!written.ok) summary.writeFailed += 1;

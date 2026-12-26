@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { aiSuggestion, hoursForAi } from "./aiSuggestion";
+import { aiSuggestion, hoursForAi, personCredit, teamAiHours, teamAiReason } from "./aiSuggestion";
 
 const allAi = { status: "flagged", detail: { humanSeconds: 0, aiSeconds: 3600 } };
 
@@ -29,4 +29,13 @@ describe("aiSuggestion", () => {
     expect(hoursForAi(70, 35)).toBe(46.7);
     expect(hoursForAi(16, 6)).toBe(12);
   });
+});
+
+test("a team's AI hours come from each person's own checked share, and someone unchecked gets none", () => {
+  const check = { status: "cleared", detail: { people: [{ personId: "a", humanSeconds: 3600, aiSeconds: 3600 }, { personId: "b", humanSeconds: 3600, aiSeconds: 0 }] } };
+  expect(teamAiHours(check, [{ personId: "a", claimed: 24 }, { personId: "b", claimed: 18 }, { personId: "c", claimed: 12 }])).toEqual({ a: 12 });
+  expect(personCredit(24, 12, 24)).toBe(16);
+  // A box never gives more than the entries can hold.
+  expect(personCredit(24, 0, 20)).toBe(20);
+  expect(teamAiReason([{ name: "A", aiHours: 12 }, { name: "B", aiHours: 0 }], 46, 54)).toBe("AI-assisted hours count one third (A 12h), so 46h of 54h is credited.");
 });

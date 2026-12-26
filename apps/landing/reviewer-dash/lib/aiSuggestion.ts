@@ -17,7 +17,7 @@ export function aiSuggestion(input: {
   claimed: number;
   /** Hours already approved on an earlier ship of an update; they are not deflated again. */
   prior: number;
-  /** The check reads the owner's time only, so a team ship gets no suggestion. */
+  /** A team ship is worked out person by person (teamAiHours), not here. */
   people: number;
 }): AiSuggestion | null {
   const { check, claimed, prior, people } = input;
@@ -31,4 +31,29 @@ export function aiSuggestion(input: {
   const hours = hoursForAi(claimed, aiHours);
   if (hours >= claimed) return null;
   return { hours, aiHours, reason: aiReason(claimed, aiHours) };
+}
+
+/** One person's hours to credit when `aiHours` of their `claimed` hours count one third, never above `most`. */
+export const personCredit = (claimed: number, aiHours: number, most: number): number => Math.max(0, Math.min(most, hoursForAi(claimed, aiHours)));
+
+/** The AI hours each person on a team ship starts with: their hours times the AI share of their own checked time. */
+export function teamAiHours(check: { status: string; detail: unknown } | null, people: readonly { personId: string; claimed: number }[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!check || (check.status !== "flagged" && check.status !== "cleared")) return out;
+  const rows = (check.detail as { people?: unknown } | null)?.people;
+  if (!Array.isArray(rows)) return out;
+  for (const person of people) {
+    const row = rows.find((r) => (r as { personId?: unknown } | null)?.personId === person.personId) as { humanSeconds?: unknown; aiSeconds?: unknown } | undefined;
+    const ai = Number(row?.aiSeconds) || 0;
+    const human = Number(row?.humanSeconds) || 0;
+    if (ai <= 0 || human < 0 || person.claimed <= 0) continue;
+    out[person.personId] = round1((person.claimed * ai) / (ai + human));
+  }
+  return out;
+}
+
+/** The filled-in reason for a team's AI cut: whose hours, and what is left. */
+export function teamAiReason(people: readonly { name: string; aiHours: number }[], credited: number, claimed: number): string {
+  const whose = people.filter((person) => person.aiHours > 0).map((person) => `${person.name} ${person.aiHours}h`);
+  return whose.length === 0 ? "" : `AI-assisted hours count one third (${whose.join(", ")}), so ${credited}h of ${claimed}h is credited.`;
 }

@@ -134,6 +134,8 @@ export function correctionPay(input: { ownerId: string; authorId: string; priorA
 // keeps now, whole minutes, the leftover minutes to the entries with the largest remainders (then the lower seq), so the entries add
 // up to the cap exactly. A cap at or above what the author keeps changes nothing. Returns the new kept minutes per entry seq.
 export type CapEntry = { seq: number; authorId: string; keptMinutes: number };
+/** Marks an entry cut by a person's box, so a later pass can raise that person again. */
+export const PERSON_CUT_REASON = "Lowered for this person at the verdict.";
 export function capAuthorMinutes(entries: readonly CapEntry[], authorId: string, capMinutes: number): Map<number, number> {
   const own = entries.filter((entry) => entry.authorId === authorId && entry.keptMinutes > 0);
   const have = sumOf(own.map((entry) => entry.keptMinutes));

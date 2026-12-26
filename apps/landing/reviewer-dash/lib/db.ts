@@ -333,6 +333,8 @@ export interface ReviewAuditRow {
   verdict: string;
   note: string;
   audit_note: string;
+  /** A team ship's AI-assisted minutes per person, as that verdict recorded them. Real ships only. */
+  person_ai_minutes?: Record<string, number>;
   claimed_hours: number | null;
   approved_hours: number | null;
   repo_opened: boolean;
@@ -769,6 +771,11 @@ export async function listReviewAuditsForProject(projectId: number): Promise<Rev
   if (isRealId(projectId)) return [...(await loadProjectAudits(projectId)).audits].sort(newest);
   if (!sampleShipsOn()) return [];
   return [...store.audits, ...AUDITS].filter((a) => a.project_id === projectId).sort(newest).map((a) => ({ ...a, player_name: "", project_name: "" }));
+}
+
+export async function getFirstPassPersonAi(projectId: number): Promise<Record<string, number>> {
+  const found = (await listReviewAuditsForProject(projectId)).find((a) => a.verdict.startsWith("first_pass_") || a.verdict === "ban_overturned");
+  return found?.person_ai_minutes ?? {};
 }
 
 export async function getFirstPassAuditNote(projectId: number): Promise<string | null> {

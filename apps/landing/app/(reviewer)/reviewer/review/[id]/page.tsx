@@ -13,7 +13,7 @@ import {
   firstPassAccess,
   turnedNineteenSinceShipping,
   listCollaboratorsForProject,
-  getFirstPassAuditNote,
+  getFirstPassAuditNote, getFirstPassPersonAi,
   listProjectNotes,
   nextReviewId,
   reviewQueueIds,
@@ -62,7 +62,8 @@ import { fieldsForTrack } from "@/lib/platform/review-fields";
 import { ClampText } from "@/reviewer-dash/app/_components/ClampText";
 import { journalPhotos } from "@/reviewer-dash/lib/journalPhotos";
 import type { AiSplit } from "@/reviewer-dash/app/_components/AiSplitNotice";
-import { aiSuggestion } from "@/reviewer-dash/lib/aiSuggestion";
+import { aiSuggestion, hoursForAi, teamAiHours } from "@/reviewer-dash/lib/aiSuggestion";
+import { PERSON_CUT_REASON } from "@/lib/platform/team-credit";
 import { shipChecksForSeq } from "@/lib/platform/fraud/checks";
 import { doubleDipCheck } from "@/reviewer-dash/lib/doubleDipCheck";
 import { FraudNote } from "@/reviewer-dash/app/_components/FraudNote";
@@ -359,14 +360,31 @@ export default async function ReviewDetail({
       claimedHours: cHackatimeHours !== null && cHackatimeHours > 0 ? cHackatimeHours : cJournalHours,
     };
   });
-  // Per-person deflation on a real team ship: each person's hours on this ship's entries as the journals keep them now.
+  // Per-person hours on a real team ship: everyone with an entry on this ship, a former teammate too, so the boxes add up to it.
+  // hours is what the entries keep now; most also counts back what an earlier box took off.
+  const fresh = journals.filter((j) => !j.earlier_ship);
   const keptOf = (j: (typeof journals)[number]) => Number(j.approved_hours ?? j.hours) || 0;
-  const teamPeople = [{ personId: p.user_id, name: builderNameFor(access, p.users, { fallback: p.user_id }) }, ...collaboratorHours.map((c) => ({ personId: c.userId, name: c.name }))];
-  const teamHours = isReal
-    ? teamPeople
-        .map((person) => ({ ...person, hours: round1(journals.filter((j) => !j.earlier_ship && j.user_id === person.personId).reduce((sum, j) => sum + keptOf(j), 0)) }))
-        .filter((person) => person.hours > 0)
+  const mostOf = (j: (typeof journals)[number]) => (j.deflation_reason === PERSON_CUT_REASON ? Number(j.hours) || 0 : keptOf(j));
+  const hoursOf = (rows: typeof fresh, read: (j: (typeof journals)[number]) => number) => round1(rows.reduce((sum, j) => sum + read(j), 0));
+  const nameOf = (userId: string) => {
+    if (userId === p.user_id) return builderNameFor(access, p.users, { fallback: userId });
+    const mate = allCollaborators.find((c) => c.user_id === userId);
+    return mate ? builderNameFor(access, mate.users, { fallback: userId }) : "Former teammate";
+  };
+  const teamRows = isReal
+    ? [...new Set([p.user_id, ...acceptedCollaborators.map((c) => c.user_id), ...fresh.map((j) => j.user_id)])]
+        .map((personId) => {
+          const own = fresh.filter((j) => j.user_id === personId);
+          return { personId, name: nameOf(personId), claimed: hoursOf(own, (j) => Number(j.hours) || 0), hours: hoursOf(own, keptOf), most: hoursOf(own, mostOf) };
+        })
+        .filter((person) => person.most > 0)
     : [];
+  const teamAiStart = teamRows.length < 2
+    ? {}
+    : finalStageVerdict
+      ? Object.fromEntries(Object.entries(await getFirstPassPersonAi(projectId)).map(([personId, minutes]) => [personId, round1(minutes / 60)]))
+      : teamAiHours(aiTimeCheck, teamRows);
+  const teamHours = teamRows.map((person) => ({ ...person, aiStart: (teamAiStart as Record<string, number>)[person.personId] }));
   // The owners' review questions for this ship's track (Review settings, Review fields). Answers go on a real ship's verdict only.
   const reviewFields = isReal ? fieldsForTrack(await listReviewFields(), p.track ?? null) : [];
   // Legal name for owners/final reviewers only (builderNameFor); a first-pass
@@ -384,8 +402,11 @@ export default async function ReviewDetail({
     : aiSuggestion({ check: aiTimeCheck, claimed: payoutHours, prior: Number(p.prior_approved_hours) || 0, people: 1 + acceptedCollaborators.length });
   const splitDetail = aiTimeCheck?.detail as { humanSeconds?: unknown; aiSeconds?: unknown } | null | undefined;
   // Never shown to someone on the project: the check is the reviewers' evidence.
+  // A team's cut is worked out person by person, from each one's own checked time.
+  const teamAiTotal = teamRows.length > 1 ? Object.values(teamAiHours(aiTimeCheck, teamRows)).reduce((sum, ai) => sum + ai, 0) : 0;
+  const teamSuggested = teamAiTotal > 0 ? hoursForAi(payoutHours, teamAiTotal) : null;
   const aiSplit: AiSplit | null | undefined = !isReal || isOwn ? undefined : aiTimeCheck
-    ? { humanSeconds: Number(splitDetail?.humanSeconds) || 0, aiSeconds: Number(splitDetail?.aiSeconds) || 0, claimed: payoutHours, suggested: suggestion?.hours ?? null, team: acceptedCollaborators.length > 0 }
+    ? { humanSeconds: Number(splitDetail?.humanSeconds) || 0, aiSeconds: Number(splitDetail?.aiSeconds) || 0, claimed: payoutHours, suggested: suggestion?.hours ?? teamSuggested }
     : null;
   const formDefaultHours =
     secondPassStage && p.second_pass_hours != null
@@ -693,6 +714,7 @@ export default async function ReviewDetail({
               kind={p.kind === "hardware" ? "hardware" : "software"}
               ageFlag={ageFlag}
               team={teamHours}
+              priorHours={Number(p.prior_approved_hours) || 0}
               reviewFields={reviewFields}
               currentName={p.name}
               currentDescription={p.description}

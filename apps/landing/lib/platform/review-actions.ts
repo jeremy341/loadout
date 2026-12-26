@@ -93,7 +93,7 @@ import { syncPerson } from "./hackatime/data";
 import { payoutRemovalNote, removeFirstPassPayout, type PayoutRemoval } from "./payout-removal";
 import { actorFor } from "./self-review";
 import { resubmitNotice, submissionDeadline } from "./submission-deadline";
-import { capAuthorMinutes, correctionPay, creditEntries, teamApprovalPay, totalCut } from "./team-credit";
+import { capAuthorMinutes, PERSON_CUT_REASON, correctionPay, creditEntries, teamApprovalPay, totalCut } from "./team-credit";
 import { fieldsForTrack, readFieldAnswers } from "./review-fields";
 import { listReviewFields } from "./review-fields-data";
 import { clearJournalDecisions } from "./journal-decisions";
@@ -477,11 +477,15 @@ function keptNow(entry: DeskShip["journals"][number]): number {
   return decided.ok ? decided.value.keptMinutes : 0;
 }
 
-// Per-person deflation on a team ship: the form's "personHours:<person id>" boxes, one per author of this cycle's entries. Each is
-// that person's hours to credit, at most what their entries keep now. The cuts become decisions on their entries (capAuthorMinutes),
-// so the split, the second pass and a later update ship all read them. Returns the new kept minutes per entry seq.
+// Per-person hours on a team ship: the form's "personHours:<person id>" boxes, one per author of this cycle's entries. Each is that
+// person's hours to credit, at most what their entries held before any earlier box cut them, so a later pass can lower or raise
+// them again. The cuts become decisions on their entries (capAuthorMinutes), so the split and a later update ship read them.
+// Returns the new kept minutes of every entry that changes, per entry seq.
 function personCaps(formData: FormData, fresh: readonly DeskShip["journals"][number][]): { ok: true; value: Map<number, number> } | { ok: false; message: string } {
-  const entries = fresh.map((entry) => ({ seq: entry.seq, authorId: entry.authorId, keptMinutes: keptNow(entry) }));
+  const entries = fresh.map((entry) => {
+    const now = keptNow(entry);
+    return { seq: entry.seq, authorId: entry.authorId, now, keptMinutes: entry.reviewReason === PERSON_CUT_REASON ? Math.max(0, entry.minutes) : now };
+  });
   const authors = new Set(entries.filter((entry) => entry.keptMinutes > 0).map((entry) => entry.authorId));
   const out = new Map<number, number>();
   for (const [key, raw] of formData.entries()) {
@@ -491,11 +495,33 @@ function personCaps(formData: FormData, fresh: readonly DeskShip["journals"][num
     if (value === "" || !authors.has(authorId)) continue;
     const hours = Number(value);
     if (!Number.isFinite(hours) || hours < 0) return { ok: false, message: "Each person's hours must be a number of 0 or more." };
-    // The box is prefilled to a tenth of an hour, so a value at or above the kept time to a tenth is not a cut.
+    const own = entries.filter((entry) => entry.authorId === authorId);
+    // The box is prefilled to a tenth of an hour, so the figure it opened with is no change.
     const tenths = Math.round(hours * 10);
-    const have = entries.filter((entry) => entry.authorId === authorId).reduce((sum, entry) => sum + entry.keptMinutes, 0);
-    if (tenths >= tenthsOfHour(have)) continue;
-    for (const [seq, kept] of capAuthorMinutes(entries, authorId, tenths * 6)) out.set(seq, kept);
+    if (tenths === tenthsOfHour(own.reduce((sum, entry) => sum + entry.now, 0))) continue;
+    const most = own.reduce((sum, entry) => sum + entry.keptMinutes, 0);
+    const caps = capAuthorMinutes(entries, authorId, tenths >= tenthsOfHour(most) ? most : tenths * 6);
+    for (const entry of own) {
+      const kept = caps.get(entry.seq) ?? entry.keptMinutes;
+      if (kept !== entry.now) out.set(entry.seq, kept);
+    }
+  }
+  return { ok: true, value: out };
+}
+
+// The form's "personAi:<person id>" boxes: each person's AI-assisted hours. Evidence for the next pass, like "AI hours".
+function personAi(formData: FormData, fresh: readonly DeskShip["journals"][number][]): { ok: true; value: Record<string, number> } | { ok: false; message: string } {
+  const out: Record<string, number> = {};
+  for (const [key, raw] of formData.entries()) {
+    if (!key.startsWith("personAi:")) continue;
+    const authorId = key.slice("personAi:".length);
+    const value = text(raw).trim();
+    const own = fresh.filter((entry) => entry.authorId === authorId);
+    if (value === "" || own.length === 0) continue;
+    const hours = Number(value);
+    const have = own.reduce((sum, entry) => sum + Math.max(0, entry.minutes), 0);
+    if (!Number.isFinite(hours) || hours < 0 || hours * 60 > have + 3) return { ok: false, message: "A person's AI hours can't be more than their hours." };
+    out[authorId] = Math.min(have, Math.round(hours * 60));
   }
   return { ok: true, value: out };
 }
@@ -525,6 +551,8 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
   // entry in full and a cut one at what the reviewer kept. claimNow is the same before any cut, for the deflation-reason rule.
   const caps = kind === "approve" && !reroute ? personCaps(formData, ship.journals.filter((entry) => entry.status !== "approved")) : { ok: true as const, value: new Map<number, number>() };
   if (!caps.ok) return error(caps.message);
+  const personAiMinutes = personAi(formData, ship.journals.filter((entry) => entry.status !== "approved"));
+  if (!personAiMinutes.ok) return error(personAiMinutes.message);
   // A per-person cut is a decision on that person's entries, applied here so the totals and the split below read it.
   const cutShip: DeskShip = caps.value.size === 0 ? ship : {
     ...ship,
@@ -543,7 +571,8 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
   const aiRaw = text(formData.get("aiHours")).trim();
   const aiHours = aiRaw === "" ? null : Number(aiRaw);
   if (aiHours !== null && !(Number.isFinite(aiHours) && aiHours >= 0 && aiHours * 60 <= claimNow + 3)) return error("AI hours can't be more than the hours claimed.", "aiHours");
-  const aiMinutes = aiHours === null ? null : Math.min(claimNow, Math.round(aiHours * 60));
+  const people = Object.values(personAiMinutes.value);
+  const aiMinutes = people.length > 0 ? people.reduce((sum, minutes) => sum + minutes, 0) : aiHours === null ? null : Math.min(claimNow, Math.round(aiHours * 60));
   const journals = forVerdict(cutShip);
   const effect = reroute ? null : verdictEffect(kind === "approve" ? { kind } : kind === "needs_changes" ? { kind, reason: note, reasonCode } : { kind, reason: note }, journals, { stage: stage === "first-pass" ? "first-pass" : "second-pass", priorApprovedMinutes: ship.approvedMinutes, creditedMinutes: keptMinutes });
   if (effect && !effect.ok) return error(effect.message);
@@ -573,6 +602,7 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
   const credit = updateShipCredit({ priorApprovedMinutes: ship.approvedMinutes, totalMinutes: keptMinutes });
   const evidence = {
     aiMinutes,
+    ...(people.length > 0 ? { personAiMinutes: personAiMinutes.value } : {}),
     auditNote: auditNoteRaw,
     repoOpened: text(formData.get("repoOpened")) === "1",
     demoOpened: text(formData.get("demoOpened")) === "1",
@@ -612,7 +642,7 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
         if (kept === undefined) continue;
         must(await tx.journalEntry.updateMany({
           where: { id: entry.id, projectId: ship.id, status: { not: "approved" }, reviewAction: entry.reviewAction, keptMinutes: entry.keptMinutes },
-          data: { reviewAction: kept >= entry.minutes ? "approve-all" : "partial", keptMinutes: kept, reviewReason: kept >= entry.minutes ? null : "Lowered for this person at the verdict." },
+          data: { reviewAction: kept >= entry.minutes ? "approve-all" : "partial", keptMinutes: kept, reviewReason: kept >= entry.minutes ? null : PERSON_CUT_REASON },
         }));
       }
       if (reroute) {

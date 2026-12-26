@@ -152,3 +152,15 @@
     min-height: 0;
   }
 }
+
+/* A team ship's hours: one row per person, the total under them. */
+.rv-team-hours {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 5.5rem 5.5rem;
+  gap: 8px;
+  align-items: center;
+}
+.rv-team-row { display: contents; }
+.rv-team-total { border-top: 1px solid var(--border); padding-top: 8px; }
+.rv-team-hours > span.rv-team-total { grid-column: 1 / 3; }
+.rv-team-note { grid-column: 1 / -1; }

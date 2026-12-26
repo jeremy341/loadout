@@ -90,10 +90,13 @@ function UnavailablePanel({ state }: Readonly<{ state: "disabled" | "not-configu
 function ProjectList({
   projects,
   picked,
+  kept,
   onPick,
 }: Readonly<{
   projects: Extract<HackatimePanelData, { state: "linked" }>["projects"];
   picked: readonly string[];
+  /** Already on this project: ticked for good, since a project can't be unlinked. */
+  kept: readonly string[];
   onPick: (name: string, checked: boolean) => void;
 }>) {
   return (
@@ -103,13 +106,14 @@ function ProjectList({
           <label className="pf-wiz-hk-row">
             <input
               type="checkbox"
-              checked={picked.includes(project.name)}
+              checked={kept.includes(project.name) || picked.includes(project.name)}
+              disabled={kept.includes(project.name)}
               aria-label={`Map ${project.name} to this project`}
               onChange={(event) => onPick(project.name, event.target.checked)}
             />
             <span className="pf-wiz-hk-name">{project.name}</span>
             <span className="pf-wiz-hk-hours">{project.hours} h</span>
-            {project.mappedProjectTitle && (
+            {kept.includes(project.name) ? <span className="pf-wiz-hk-mapping">On this project.</span> : project.mappedProjectTitle && (
               <span className="pf-wiz-hk-mapping">Mapped to {project.mappedProjectTitle}. Selecting it will replace that mapping.</span>
             )}
           </label>
@@ -131,6 +135,8 @@ function LinkActions({ updating, onRefresh, onToggleRelink }: Readonly<{ updatin
 function LinkedPanel({
   data,
   picked,
+  kept,
+  pickedHint,
   relinking,
   consented,
   connecting,
@@ -143,6 +149,8 @@ function LinkedPanel({
 }: Readonly<{
   data: Extract<HackatimePanelData, { state: "linked" }>;
   picked: readonly string[];
+  kept: readonly string[];
+  pickedHint: string;
   relinking: boolean;
   consented: boolean;
   connecting: boolean;
@@ -161,8 +169,8 @@ function LinkedPanel({
           <p className="pf-hint">Choose the Hackatime projects that belong to this LOADOUT project.</p>
           {data.projects.length === 0
             ? <p className="pf-hint">No Hackatime projects were returned yet. Track a session, then refresh.</p>
-            : <ProjectList projects={data.projects} picked={picked} onPick={onPick} />}
-          {picked.length > 0 && <p className="pf-hint">Selected projects map to this LOADOUT project when you create it.</p>}
+            : <ProjectList projects={data.projects} picked={picked} kept={kept} onPick={onPick} />}
+          {picked.length > 0 && <p className="pf-hint">{pickedHint}</p>}
         </>
       )}
       <LinkActions updating={updating} onRefresh={onRefresh} onToggleRelink={onToggleRelink} />
@@ -184,12 +192,16 @@ export function HackatimeProjects({
   notice = null,
   picked,
   onPick,
+  kept = [],
+  pickedHint = "Selected projects map to this LOADOUT project when you create it.",
 }: Readonly<{
   data: HackatimePanelData;
   notice?: string | null;
   // Held by the caller, which posts them: this panel is rebuilt on every wizard step.
   picked: readonly string[];
   onPick: (name: string, checked: boolean) => void;
+  kept?: readonly string[];
+  pickedHint?: string;
 }>) {
   const [consented, setConsented] = useState(false);
   const [relinking, setRelinking] = useState(false);
@@ -261,6 +273,8 @@ export function HackatimeProjects({
         <LinkedPanel
           data={data}
           picked={picked}
+          kept={kept}
+          pickedHint={pickedHint}
           relinking={relinking}
           consented={consented}
           connecting={connecting}

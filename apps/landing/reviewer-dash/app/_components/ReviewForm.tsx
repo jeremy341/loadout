@@ -11,7 +11,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
-import { aiReason, hoursForAi, type AiSuggestion } from "@/reviewer-dash/lib/aiSuggestion";
+import { aiReason, hoursForAi, type AiSuggestion, personCredit, teamAiReason } from "@/reviewer-dash/lib/aiSuggestion";
 import { REVIEW_MACROS, MAX_REVIEW_NOTE_LENGTH, expandMacro, hasUnfilledMacroPlaceholder, showReviewMacroPrompt, type CustomReviewMacro } from "@/reviewer-dash/lib/reviewMacros";
 import { dismissReviewerMacroPrompt } from "@/reviewer-dash/app/actions";
 import { reviewProject, applySubmissionEdits, saveReviewDraft, claimForReview, endReviewClaim, sendVerdictOnLeave } from "@/reviewer-dash/app/actions";
@@ -37,14 +37,8 @@ import { ReviewVerdictBar, UNDO_SECONDS } from "./ReviewVerdictBar";
 import "@/reviewer-dash/app/_ui/review-form.css";
 import { actionErrorMessage, isStaleDeployError } from "@/reviewer-dash/app/_ui/actionError";
 import { round1 } from "@/reviewer-dash/lib/hours";
+import { TeamHours, personAiOf, personCreditOf, type PersonHours, type PersonValue } from "./TeamHours";
 import { clearReviewCheer, markReviewCheer } from "@/reviewer-dash/app/_ui/cheerFlag";
-
-// One person on a team ship, for per-person deflation: their hours this cycle as the journals keep them now.
-export interface PersonHours {
-  personId: string;
-  name: string;
-  hours: number;
-}
 
 type Draft = Record<string, string | number>;
 
@@ -209,31 +203,6 @@ function ReviewFieldInput({ field, onChange }: { field: ReviewField; onChange: (
 const NOTE_HINT_ID = "review-note-hint";
 const REASON_HELP_ID = "review-reason-help";
 
-// Per-person deflation on a team ship (lib/platform/review-actions.ts personCaps): lowering one person's hours cuts their journal
-// entries only, so their teammates keep what they earned.
-function PersonHoursInput({ person, onCut }: { person: PersonHours; onCut: (cutHours: number) => void }) {
-  const [value, setValue] = useState(String(person.hours));
-  return (
-    <InlineNumber label={`${person.name}'s hours to credit`} hint={`At most ${person.hours}h, their journal time this ship`}>
-      <Input
-        name={`personHours:${person.personId}`}
-        type="number"
-        step="0.1"
-        min="0"
-        max={person.hours}
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
-        onBlur={() => {
-          const kept = Math.min(person.hours, Math.max(0, Math.round((Number(value) || 0) * 10) / 10));
-          setValue(String(kept));
-          onCut(round1(person.hours - kept));
-        }}
-        className="w-28"
-      />
-    </InlineNumber>
-  );
-}
-
 // Title/image/links/description edits. Applies on its own, independent of the
 // verdict form below.
 function EditSubmission({
@@ -340,6 +309,7 @@ export function ReviewForm({
   kind = "software",
   ageFlag = false,
   team = [],
+  priorHours = 0,
   reviewFields = [],
   firstPass,
   aiSuggestion,
@@ -378,6 +348,8 @@ export function ReviewForm({
   ageFlag?: boolean;
   /** A real team ship's people, for per-person deflation; empty on a solo or sample ship. */
   team?: PersonHours[];
+  /** Hours approved on an earlier ship of an update; a team's total starts from them. */
+  priorHours?: number;
   /** The owners' extra questions for this ship (Review settings, Review fields). Real ships only. */
   reviewFields?: ReviewField[];
   /** The first pass's own audit note + builder note, so the final reviewer
@@ -457,22 +429,36 @@ export function ReviewForm({
   // it may predate a journal deflation that has since lowered claimedHours. Never
   // start above what can actually be credited (the input's own max).
   const baseHours = round1(Math.min(defaultHours ?? claimedHours, claimedHours));
-  const [hours, setHours] = useState(baseHours);
+  const [soloHours, setHours] = useState(baseHours);
   const [hoursInput, setHoursInput] = useState(String(baseHours));
   // Why changes were asked for (a CHANGE_REASONS code). "track" tells the builder they may change the track.
   const [changeReason, setChangeReason] = useState<ChangeReason | "">("");
-  const deflated = hours < claimedHours;
+  // A team ship is credited person by person, and its total is their sum. An entry here is what is typed for one person.
+  const isTeam = team.length > 1;
+  // A total cut saved without per-person figures is shared out, so the boxes start at what was decided.
+  const teamKept = team.reduce((sum, person) => sum + person.hours, 0);
+  const share = defaultHours !== undefined && teamKept > 0 && defaultHours - priorHours < teamKept - 0.15 ? Math.max(0, defaultHours - priorHours) / teamKept : 1;
+  const startFor = (person: PersonHours): PersonValue => {
+    const ai = person.aiStart ?? 0;
+    // A first pass nobody has started opens at the check's figure; a later one at what the entries keep.
+    const credit = !secondPass && ai > 0 ? personCredit(person.claimed, ai, person.hours) : round1(person.hours * share);
+    return { ai: ai > 0 ? String(ai) : "", credit: String(credit) };
+  };
+  // Keyed by the person and their hours: a journal cut changes them without remounting the form, so their boxes start again.
+  const [typed, setTyped] = useState<Record<string, PersonValue>>({});
+  const keyOf = (person: PersonHours) => `${person.personId}:${person.hours}`;
+  const values: Record<string, PersonValue> = Object.fromEntries(team.map((person) => [person.personId, typed[keyOf(person)] ?? startFor(person)]));
+  const totalOf = (all: Record<string, PersonValue>) => round1(priorHours + team.reduce((sum, person) => sum + personCreditOf(person, all[person.personId]), 0));
+  const hours = isTeam ? totalOf(values) : soloHours;
+  const teamClaimed = round1(priorHours + team.reduce((sum, person) => sum + person.claimed, 0));
+  const teamReason = (all: Record<string, PersonValue>) =>
+    teamAiReason(team.map((person) => ({ name: person.name, aiHours: personAiOf(person, all[person.personId]) })), totalOf(all), teamClaimed);
+  const deflated = isTeam ? hours < teamClaimed - 0.05 : hours < claimedHours;
   // claimedHours is already post-journal-deflation (payoutHours on the page),
   // so a journal-only deflation would leave `deflated` false and skip the
   // required reason. Count journal-level deflation too, and show the true
   // pre-journal total in the label.
-  // Per-person cuts on a team ship, in hours, by person: any cut needs the deflation reason too.
-  const [teamCuts, setTeamCuts] = useState<Record<string, number>>({});
-  // Keyed by the person and their journal hours: a journal cut changes the hours without remounting the form, so the input starts
-  // again from the new figure and a cut typed against the old one no longer counts.
-  const cutKey = (person: PersonHours) => `${person.personId}:${person.hours}`;
-  const teamCut = round1(team.reduce((sum, person) => sum + (teamCuts[cutKey(person)] ?? 0), 0));
-  const needsDeflationReason = deflated || journalDeflatedHours > 0 || teamCut > 0;
+  const needsDeflationReason = deflated || journalDeflatedHours > 0;
   const rawClaimedHours = round1(claimedHours + journalDeflatedHours);
 
   // Deflating a journal entry revalidates this page without remounting, so
@@ -512,6 +498,33 @@ export function ReviewForm({
   const dropStaleAiReason = (next: number) => {
     const box = deflationReasonRef.current;
     if (box && box.value === lastAiReason.current && next !== hoursForAi(claimedHours, aiValue)) box.value = "";
+  };
+
+  // The filled-in reason follows the boxes; one the reviewer wrote themselves stays.
+  const followReason = (reason: string) => {
+    const box = deflationReasonRef.current;
+    if (box) {
+      if (!box.value.trim() || box.value === lastAiReason.current) box.value = reason;
+    } else if (reason) pendingDraft.current = { deflationReason: reason };
+    lastAiReason.current = reason;
+  };
+  const putPerson = (person: PersonHours, next: PersonValue, fromAi: boolean) => {
+    const all = { ...values, [person.personId]: next };
+    setTyped((before) => ({ ...before, [keyOf(person)]: next }));
+    if (fromAi) followReason(teamReason(all));
+    // A filled-in reason quotes a total; once a box says otherwise it is wrong, so it goes.
+    else if (deflationReasonRef.current && deflationReasonRef.current.value === lastAiReason.current && teamReason(all) !== lastAiReason.current) deflationReasonRef.current.value = "";
+    saveDraft({ team: all });
+  };
+  const onPersonAi = (person: PersonHours, raw: string) => {
+    const ai = personAiOf(person, { ai: raw, credit: "" });
+    putPerson(person, { ai: raw, credit: String(personCredit(person.claimed, ai, person.most)) }, true);
+  };
+  const onPersonCredit = (person: PersonHours, raw: string) => putPerson(person, { ...values[person.personId], credit: raw }, false);
+  const onPersonDone = (person: PersonHours) => {
+    const now = values[person.personId];
+    const next = { ai: now.ai === "" ? "" : String(personAiOf(person, now)), credit: String(personCreditOf(person, now)) };
+    if (next.ai !== now.ai || next.credit !== now.credit) setTyped((before) => ({ ...before, [keyOf(person)]: next }));
   };
 
   // The audit note is the one hard-to-redo part of a review, so it autosaves
@@ -632,6 +645,10 @@ export function ReviewForm({
     }
     // Nobody has written anything yet and the box starts at the suggestion, so its reason starts filled in too.
     if (!draft && aiSuggestion && baseHours === aiSuggestion.hours) pendingDraft.current = { deflationReason: aiSuggestion.reason };
+    if (!draft && isTeam && !secondPass && teamReason(values)) {
+      lastAiReason.current = teamReason(values);
+      pendingDraft.current = { deflationReason: lastAiReason.current };
+    }
     if (!draft) return;
     if (typeof draft.technicalFeatures === "string" && technicalFeaturesRef.current) {
       technicalFeaturesRef.current.value = draft.technicalFeatures;
@@ -657,6 +674,15 @@ export function ReviewForm({
         lastAiReason.current = aiReason(claimedHours, Number(draft.aiHours) || 0);
       }
     }
+    if (isTeam) {
+      const saved = team.flatMap((person) => {
+        const credit = draft[`personHours:${person.personId}:${person.hours}`];
+        const ai = draft[`personAi:${person.personId}:${person.hours}`];
+        return typeof credit === "string" && typeof ai === "string" ? [[keyOf(person), { ai, credit }] as const] : [];
+      });
+      setTyped(Object.fromEntries(saved));
+      lastAiReason.current = teamReason({ ...values, ...Object.fromEntries(saved.map(([key, value]) => [key.slice(0, key.lastIndexOf(":")), value])) });
+    }
     if (typeof draft.changeReason === "string" && (CHANGE_REASONS as readonly string[]).includes(draft.changeReason)) setChangeReason(draft.changeReason as ChangeReason);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -673,7 +699,7 @@ export function ReviewForm({
   // Callers that just called setHours pass the new value, since
   // state hasn't updated yet inside the same handler.
   const serverDraftTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const saveDraft = (overrides?: { hours?: number; aiHours?: string; changeReason?: string }) => {
+  const saveDraft = (overrides?: { hours?: number; aiHours?: string; changeReason?: string; team?: Record<string, PersonValue> }) => {
     onEdit();
     const snapshot = {
       hours: overrides?.hours ?? hours,
@@ -685,6 +711,14 @@ export function ReviewForm({
       ageJustification: ageJustificationRef.current?.value ?? "",
       notes: notesRef.current?.value ?? "",
       note: noteRef.current?.value ?? "",
+      ...(isTeam
+        ? Object.fromEntries(
+            team.flatMap((person) => {
+              const value = (overrides?.team ?? values)[person.personId];
+              return [[`personHours:${keyOf(person)}`, value.credit], [`personAi:${keyOf(person)}`, value.ai]];
+            }),
+          )
+        : {}),
     };
     try {
       localStorage.setItem(draftKey, JSON.stringify(snapshot));
@@ -1001,8 +1035,8 @@ export function ReviewForm({
     const submitter = (e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
     const fd = new FormData(e.currentTarget, submitter);
     // Ensure approvedHours in the submitted payload is rounded to tenths
-    const roundedHours = clampHours(hoursInput, claimedHours);
-    fd.set("approvedHours", String(roundedHours));
+    // A team's total is its people's boxes, so no total is sent and nothing is rounded twice.
+    if (!isTeam) fd.set("approvedHours", String(clampHours(hoursInput, claimedHours)));
     const verdict = String(fd.get("verdict") ?? "");
     setSubmitError("");
     setUndone(false);
@@ -1224,6 +1258,10 @@ export function ReviewForm({
             </Callout>
           )}
           <input type="hidden" name="changeReason" value={changeReason} />
+          {isTeam ? (
+            <TeamHours people={team} values={values} total={hours} onAi={onPersonAi} onCredit={onPersonCredit} onDone={onPersonDone} />
+          ) : (
+          <>
           <InlineNumber
             label="Hours to credit"
             hint={hoursHint(journalDeflatedHours, deflated ? round1(claimedHours - hours) : 0)}
@@ -1271,21 +1309,13 @@ export function ReviewForm({
               className="w-28"
             />
           </InlineNumber>
+          </>
+          )}
           {kind === "hardware" && (
             <Callout tone="info" icon="view">
               Hardware ship: check available Lapse recordings against the bill of materials. Recordings can come from linked Hackatime projects or a journal fallback. The parts need quantities and sources, and the
               design files must be in the public source.
             </Callout>
-          )}
-          {team.length > 1 && (
-            <Details summary={teamCut > 0 ? `Hours per person (${teamCut}h cut)` : "Hours per person"}>
-              <div className="flex flex-col gap-2">
-                <p className="hc-caption text-xs">Lowering one person cuts only their entries; the ship total still caps the team.</p>
-                {team.map((person) => (
-                  <PersonHoursInput key={cutKey(person)} person={person} onCut={(cut) => setTeamCuts((all) => ({ ...all, [cutKey(person)]: cut }))} />
-                ))}
-              </div>
-            </Details>
           )}
         </div>
 

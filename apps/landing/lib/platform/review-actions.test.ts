@@ -700,6 +700,19 @@ describe("per-person deflation on a team ship", () => {
     expect(result.status).toBe("saved");
     expect(callsOf("journalEntry.updateMany").filter((entry) => (entry.args[0] as { where: { id?: string } }).where.id !== undefined)).toHaveLength(0);
   });
+
+  it("lets a later pass give back what a person's box took off, and keeps their AI hours", async () => {
+    viewer = makeViewer({ access: { isOwner: true, isReviewer: true, canSecondPass: true, reviewQueues: "both" } });
+    ship = teamShip();
+    Object.assign((ship.journals as object[])[1], { reviewAction: "partial", keptMinutes: 120, reviewReason: "Lowered for this person at the verdict." });
+    expect((await A.reviewVerdict(IDLE, form({ verdict: "approve", note: "Approved after reviewing the repo and demo.", auditNote: fullAuditNote(), "personHours:mate": "5", "personAi:mate": "0" }))).status).toBe("saved");
+    const back = callsOf("journalEntry.updateMany").map((entry) => entry.args[0] as { where: { id?: string }; data: { keptMinutes?: number; reviewAction?: string } }).find((args) => args.where.id === "j2");
+    expect(back?.data).toMatchObject({ reviewAction: "approve-all", keptMinutes: 300 });
+    const verdict = callsOf("auditEvent.create").map((entry) => (entry.args[0] as { data: { action: string; after: Record<string, unknown> } }).data).find((data) => data.action === "review.verdict");
+    expect(verdict?.after).toMatchObject({ approvedMinutes: 900, aiMinutes: 0, personAiMinutes: { mate: 0 } });
+    ship = teamShip();
+    expect((await A.reviewVerdict(IDLE, form({ verdict: "approve", note: "Approved after reviewing the repo and demo.", auditNote: fullAuditNote(), "personAi:mate": "6" }))).status).toBe("error");
+  });
 });
 
 describe("a lowered total is shared between the entries once", () => {

@@ -347,6 +347,7 @@ async function auditRowsFrom(rows: readonly ShipAudit[]): Promise<{ audits: Revi
       verdict,
       note: verdict === "hours_corrected" ? correctionNote(row) : row.reason,
       audit_note: String(after.auditNote ?? ""),
+      person_ai_minutes: after.personAiMinutes && typeof after.personAiMinutes === "object" ? (after.personAiMinutes as Record<string, number>) : undefined,
       claimed_hours: typeof after.claimedMinutes === "number" ? after.claimedMinutes / 60 : null,
       approved_hours: verdict === "approved" || verdict === "first_pass_approved" ? (approvedMinutes ?? 0) / 60 : null,
       repo_opened: after.repoOpened === true,

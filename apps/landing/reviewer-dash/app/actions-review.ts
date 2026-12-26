@@ -504,9 +504,9 @@ async function reviewReal(access: AdminAccess, projectId: number, verdict: strin
     }),
   );
   for (const key of ["revealName", "notifyOnResubmit", "repoOpened", "demoOpened", "repoSeconds", "demoSeconds", "totalSeconds"]) fd.set(key, String(formData.get(key) ?? ""));
-  // Per-person hours on a team ship (personHours:<person id>); the platform checks each one against that person's entries.
+  // Per-person hours and AI hours on a team ship (personHours:<person id>, personAi:<person id>); the platform checks each one.
   // The owners' review questions (field_<id>); the platform reads only the fields this ship is asked.
-  for (const [key, value] of formData.entries()) if ((key.startsWith("personHours:") || key.startsWith("field_")) && typeof value === "string") fd.set(key, value);
+  for (const [key, value] of formData.entries()) if ((key.startsWith("personHours:") || key.startsWith("personAi:") || key.startsWith("field_")) && typeof value === "string") fd.set(key, value);
   // Read before the verdict moves it: a second-pass verdict is followed by the next second-pass ship.
   const before = await loadDeskShip({ seq: projectId });
   const from = before?.status === "second-pass" ? "second_review" : "shipped";

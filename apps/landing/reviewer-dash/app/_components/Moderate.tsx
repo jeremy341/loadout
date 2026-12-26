@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import {
   banIdea,
   deletePlayerAccount,
@@ -10,7 +11,7 @@ import {
   updatePlayerInfo,
   warnPlayer,
 } from "@/reviewer-dash/app/actions";
-import { ActionButton, Field, Input, NativeSelect, Textarea } from "@/reviewer-dash/app/_ui/ui";
+import { ActionButton, Button, Field, Input, NativeSelect, Textarea } from "@/reviewer-dash/app/_ui/ui";
 import { RULE_KINDS } from "@/lib/platform/rule-kinds";
 
 // Builder and idea moderation forms, shared by the builder (/players), violations, bans,
@@ -89,20 +90,32 @@ export function NotifyForm({ userId }: { userId: string }) {
   );
 }
 
+// Folded to one button, so a list of active bans is not a column of empty reason boxes.
 export function LiftBanForm({ userId, name, from }: { userId: string; name?: string; from?: "bans" }) {
+  const [step, setStep] = useState<"closed" | "open" | "cancelled">("closed");
+  if (step !== "open") {
+    return (
+      <Button type="button" variant="outline" size="sm" aria-expanded={false} autoFocus={step === "cancelled"} onClick={() => setStep("open")}>
+        Lift ban
+      </Button>
+    );
+  }
   return (
     <form action={liftBan} className="flex flex-wrap items-center justify-end gap-2">
       <input type="hidden" name="userId" value={userId} />
       {from && <input type="hidden" name="from" value={from} />}
-      <Input name="reason" placeholder="Reason (optional)" aria-label="Reason for lifting the ban" maxLength={500} className="w-40" />
+      <Input name="reason" placeholder="Reason (optional)" aria-label="Reason for lifting the ban" maxLength={500} className="w-40" autoFocus />
       <ActionButton
         variant="outline"
         size="sm"
         pendingLabel="Lifting..."
         confirm={`Lift every active ban on ${name ?? "this builder"}? They can sign in again straight away.`}
       >
-        Lift ban
+        Confirm lift
       </ActionButton>
+      <Button type="button" variant="ghost" size="sm" onClick={() => setStep("cancelled")}>
+        Cancel
+      </Button>
     </form>
   );
 }

@@ -37,7 +37,7 @@ type Labels = Map<string, string>;
 
 // Who can hear from this page is said beside the controls that send: a decision goes to the builder with the note, and keeping one
 // for later tells them they passed the first look. The note on "keep for later" stays with staff.
-function SubmissionCard({
+function SubmissionRow({
   s,
   showUnmark,
   questionLabels,
@@ -47,22 +47,25 @@ function SubmissionCard({
   questionLabels: Labels;
 }) {
   return (
-    <Card>
-      <div className="flex flex-wrap items-center gap-2">
-        <SlackAvatar slackId={s.slack_id} size={36} />
-        <span className="font-bold">{s.name || s.slack_id}</span>
-        <Badge tone="neutral" outline>
-          {s.form_key}
-        </Badge>
-        {s.interesting_at && (
-          <span title={`Kept by ${s.interesting_by} on ${formatDateTime(s.interesting_at)}`}>
-            <Badge tone="warning" icon="star">
-              interesting
-            </Badge>
-          </span>
-        )}
-        <Muted className="ml-auto text-xs">{formatDateTime(s.created_at)}</Muted>
-      </div>
+    <Details
+      summary={
+        <span className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+          <SlackAvatar slackId={s.slack_id} size={28} />
+          <span className="min-w-0 font-bold break-words">{s.name || s.slack_id}</span>
+          <Badge tone="neutral" outline>
+            {s.form_key}
+          </Badge>
+          {s.interesting_at && (
+            <span title={`Kept by ${s.interesting_by} on ${formatDateTime(s.interesting_at)}`}>
+              <Badge tone="warning" icon="star">
+                interesting
+              </Badge>
+            </span>
+          )}
+          <Muted className="ml-auto text-xs">{formatDateTime(s.created_at)}</Muted>
+        </span>
+      }
+    >
       {showUnmark && s.interesting_note && (
         <p className="mt-3 text-sm break-words whitespace-pre-wrap">
           <span className="hc-eyebrow">Staff note</span>
@@ -117,7 +120,7 @@ function SubmissionCard({
           </Details>
         )}
       </div>
-    </Card>
+    </Details>
   );
 }
 
@@ -175,7 +178,7 @@ export default async function FormsPage({ searchParams }: { searchParams: Promis
   );
 }
 
-// Avatars and handles come from a lookup that answers from the handle itself here; the pieces stream in on their own so the cards and
+// Avatars and handles come from a lookup that answers from the handle itself here; the pieces stream in on their own so the rows and
 // their note fields render immediately and are never re-rendered.
 const avatarOf = cache(async (slackId: string) => (await slackAvatarsFor([slackId])).get(slackId));
 const handleOf = cache(async (slackId: string) => (await slackHandles([slackId])).get(slackId));
@@ -257,8 +260,8 @@ function Submissions({
   const accepted = submissions.filter((s) => s.status === "accepted");
   const rejected = submissions.filter((s) => s.status === "rejected");
   const shown = pageRows(pending, page, 25);
-  const card = (s: FormSubmissionRow, kept: boolean) => (
-    <SubmissionCard key={s.id} s={s} showUnmark={kept} questionLabels={labels.get(s.form_key) ?? emptyLabels} />
+  const row = (s: FormSubmissionRow, kept: boolean) => (
+    <SubmissionRow key={s.id} s={s} showUnmark={kept} questionLabels={labels.get(s.form_key) ?? emptyLabels} />
   );
 
   return (
@@ -270,12 +273,12 @@ function Submissions({
             <EmptyState title="Nothing pending" />
           </Card>
         ) : (
-          shown.rows.map((s) => card(s, false))
+          shown.rows.map((s) => row(s, false))
         )}
         {shown.pages > 1 && <ListPager slot={shown} hrefFor={(n) => `/forms?page=${n}`} />}
       </section>
 
-      {interesting.length > 0 && <Details summary={`Kept for later (${interesting.length})`}><div className="flex flex-col gap-3">{interesting.map((s) => card(s, true))}</div></Details>}
+      {interesting.length > 0 && <Details summary={`Kept for later (${interesting.length})`}><div className="flex flex-col gap-3">{interesting.map((s) => row(s, true))}</div></Details>}
 
       {accepted.length > 0 && (
         <Details summary={`Accepted, to follow up later (${accepted.length})`}>

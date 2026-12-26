@@ -247,7 +247,9 @@ export default async function ReviewDetail({
   const deskShip = isReal ? (await loadReal()).shipFor(p.id) : null;
   // A ban proposal is decided by someone other than the person who made it, unless they are an owner.
   const ownProposal = isProposedBan && !access.isOwner && deskShip?.proposedBanBy === access.session.personId;
-  const canReview = mayShowVerdictForm(access, { ...gateShip, isOwn: ownBlocked, secondPassStage, ownProposal });
+  // Someone who passed it at first pass leaves the final verdict to another reviewer, unless they are an owner.
+  const ownPass = secondPassStage && !access.isOwner && slackIdFromActorName(p.first_pass_by) === viewer;
+  const canReview = !ownPass && mayShowVerdictForm(access, { ...gateShip, isOwn: ownBlocked, secondPassStage, ownProposal });
   const finalStageVerdict = secondPassStage || isProposedBan;
   const canBan = mayShowBan(access, finalStageVerdict);
   const deadline = submissionDeadline();
@@ -843,20 +845,7 @@ export default async function ReviewDetail({
           isReviewer={access.isReviewer}
           isFinalStage={isFinalStage}
           ownProposal={ownProposal}
-          noScoreComing={noScoreComing && p.kind !== "hardware"}
-          continueForm={canSkipScore ? (
-            <form action={continueWithoutFraudScore} className="mt-3">
-              <input type="hidden" name="projectId" value={p.id} />
-              <ActionButton
-                variant="cream"
-                size="sm"
-                pendingLabel="Moving..."
-                confirm="No fraud score was run on this ship. Move it to Spot check without one? The audit record will say so."
-              >
-                Continue without a fraud score
-              </ActionButton>
-            </form>
-          ) : null}
+          ownPass={ownPass}
         />
       )}
       {flagshipCard}

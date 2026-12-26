@@ -482,7 +482,7 @@ import { queueWaitStartMs, type QueueWaitInput } from "./queueWait";
 import { isPrecheckRunning } from "./precheck";
 import { lockedForViewer, openableQueueIds, type AssignmentFields } from "./reviewAssignment";
 import { pickNextShip } from "./reviewNext";
-import { canReadReviewEvidence } from "./reviewAccess";
+import { canReadReviewEvidence, slackIdFromActorName } from "./reviewAccess";
 import { staffName } from "./staffName";
 import { DEFAULT_STAFF_SETTINGS, parseStaffSettings, type StaffSettings } from "./staffSettings";
 import { databaseConfigured, db as platformDb } from "@/lib/platform/db";
@@ -648,7 +648,8 @@ export async function listReviewedProjects(): Promise<ShippedProject[]> {
     .map((p) => ({ ...toShipped(p, snap), reviewed_at: decided.get(p.id) ?? null }));
 }
 
-export async function listSecondPassProjects(viewer?: string, kind?: Kind, opts?: { includeClaimed?: boolean }): Promise<ShippedProject[]> {
+// hideOwnPass: leave out ships the viewer passed at first pass, which someone else finishes (everyone but owners).
+export async function listSecondPassProjects(viewer?: string, kind?: Kind, opts?: { includeClaimed?: boolean; hideOwnPass?: boolean }): Promise<ShippedProject[]> {
   const snap = await snapshot();
   // A sample ship waits here once its triage says not fraud (Robert's way). A real ship waits here from its first-pass approval:
   // the final reviewer records the triage on the ship's page, then gives the verdict.
@@ -657,12 +658,13 @@ export async function listSecondPassProjects(viewer?: string, kind?: Kind, opts?
       .filter((p) => p.status === "second_review" && p.first_pass_verdict !== "banned" && (isRealId(p.id) || p.second_pass_verdict === "not_fraud") && live(p) && ofKind(kind)(p))
       .map((p) => toShipped(p, snap)),
   );
-  return opts?.includeClaimed ? annotateClaims(rows, viewer) : rows.filter((p) => !claimedByOther(p, viewer));
+  const open = opts?.hideOwnPass && viewer ? rows.filter((p) => slackIdFromActorName(p.first_pass_by) !== viewer) : rows;
+  return opts?.includeClaimed ? annotateClaims(open, viewer) : open.filter((p) => !claimedByOther(p, viewer));
 }
 
-export async function countSecondPassProjects(kind?: Kind): Promise<number> {
+export async function countSecondPassProjects(kind?: Kind, hideOwnPassOf?: string): Promise<number> {
   // Claimed ships too, as the Spot check list counts them (FinalQueue.tsx).
-  return (await listSecondPassProjects(undefined, kind, { includeClaimed: true })).length;
+  return (await listSecondPassProjects(hideOwnPassOf, kind, { includeClaimed: true, hideOwnPass: !!hideOwnPassOf })).length;
 }
 
 export async function listProposedBanProjects(kind?: Kind): Promise<ShippedProject[]> {
@@ -707,7 +709,7 @@ export async function listRobertReviews(limit = 300): Promise<RobertReviewRow[]>
 // The second-pass queue as "Next" walks it: the ships waiting for a final decision, oldest wait first. Ban proposals are an
 // owner's to confirm, so only an owner is walked into them.
 async function secondPassQueue(viewer: string, kind: Kind | undefined, isOwner: boolean): Promise<ShippedProject[]> {
-  const rows = [...(await listSecondPassProjects(viewer, kind, { includeClaimed: true })), ...(isOwner ? annotateClaims(await listProposedBanProjects(kind), viewer) : [])];
+  const rows = [...(await listSecondPassProjects(viewer, kind, { includeClaimed: true, hideOwnPass: !isOwner })), ...(isOwner ? annotateClaims(await listProposedBanProjects(kind), viewer) : [])];
   for (const p of rows) if (ownedByViewer(p, viewer)) p.own = true;
   return oldestWaitFirst(rows);
 }

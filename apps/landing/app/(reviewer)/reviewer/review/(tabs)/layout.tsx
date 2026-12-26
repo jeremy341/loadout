@@ -17,7 +17,7 @@ async function ReviewTabsWithCounts({
   ...tabProps
 }: Omit<TabProps, "pending" | "spotCheckCount" | "proposedBanCount" | "queues" | "queueScope"> & {
   wants: { pending: boolean; spotCheck: boolean; proposedBans: boolean };
-  access: { reviewQueues: "software" | "hardware" | "both" };
+  access: { reviewQueues: "software" | "hardware" | "both"; isOwner: boolean; session: { slackId: string } };
 }) {
   // A reviewer limited to one queue is counted that queue only. One who can open both also gets the split, so the badge can follow the
   // queue the page lists instead of adding software and hardware together.
@@ -25,7 +25,7 @@ async function ReviewTabsWithCounts({
   const [pending, queues, spotCheck, proposedBans] = await Promise.all([
     wants.pending && queue ? countPendingReviews({ kind: queue }) : undefined,
     wants.pending && !queue ? countPendingByKind() : undefined,
-    wants.spotCheck ? countSecondPassProjects(queue) : undefined,
+    wants.spotCheck ? countSecondPassProjects(queue, access.isOwner ? undefined : access.session.slackId) : undefined,
     wants.proposedBans ? listProposedBanProjects(queue).then((rows) => rows.length) : undefined,
   ]);
   return (

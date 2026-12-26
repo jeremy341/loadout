@@ -81,7 +81,7 @@ Rules:
 - The optional Phantom Sans setting applies the readable and display font stacks to all site text and controls. The default font setting remains unchanged and ASCII illustration stays monospaced.
 - Homepage section headings are pixel, uppercase, 44px on desktop. Leads are 16px with a 1.65 line height, centred under the heading and no wider than 720px.
 - Essential body copy is 16px on the homepage and the Docs, and 15px on the participant platform (Participant platform roles, below). Do not shrink it further to fit.
-- Fonts are self-hosted, except DotGothic16 and JetBrains Mono, which load through `next/font/google`, with `display: swap`.
+- Fonts are self-hosted, except JetBrains Mono, which loads through `next/font/google` without a preload, with `display: swap`. DotGothic16 is in `app/dot-font.css` with only its Latin letters, ←, → and ★; add a file there to use another sign.
 - The scramble on the hero title measures its letters only after the pixel font has loaded.
 - `PixelifySans.ttf` is a patched copy of the stock font: the capital C and the lowercase c have a wider opening, because in the stock font a C differs from an O only by a one-pixel notch that shrinks to a hairline in the bold weights ("ROCK" read "ROOK"). The patch also empties the standard ligature rules for fi, fl, ff, ffi and ffl, because the joined "fi" reads as a capital A; browsers apply those rules by default, so no CSS has to turn ligatures off. Nothing else in the font changed, and the advance widths are identical, so no text reflows. The stock font and the script that makes the patched one are in `assets/editable/fonts/` (brief: `.ulpi/design/brand-and-type-record.md`). Regenerate with `python assets/editable/fonts/patch-pixelify-c.py` and check with `--check`.
 

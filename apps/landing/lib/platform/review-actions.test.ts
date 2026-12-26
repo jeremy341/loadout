@@ -701,6 +701,24 @@ describe("per-person deflation on a team ship", () => {
     expect(callsOf("journalEntry.updateMany").filter((entry) => (entry.args[0] as { where: { id?: string } }).where.id !== undefined)).toHaveLength(0);
   });
 
+  it("keeps the reason of a cut made by hand, so a person's box can't make it undoable", async () => {
+    viewer = makeViewer({ access: { isOwner: true, isReviewer: true, canSecondPass: true, reviewQueues: "both" } });
+    ship = teamShip();
+    Object.assign((ship.journals as object[])[1], { reviewAction: "partial", keptMinutes: 240, reviewReason: "Setup time only." });
+    expect((await A.reviewVerdict(IDLE, form({ verdict: "approve", note: "Approved after reviewing the repo and demo.", auditNote: fullAuditNote(), "personHours:mate": "2" }))).status).toBe("saved");
+    const cut = callsOf("journalEntry.updateMany").map((entry) => entry.args[0] as { where: { id?: string }; data: { keptMinutes?: number; reviewReason?: string } }).find((args) => args.where.id === "j2");
+    expect(cut?.data).toMatchObject({ keptMinutes: 120, reviewReason: "Setup time only." });
+  });
+
+  it("applies the person boxes when an approval overturns a ban proposal", async () => {
+    viewer = makeViewer({ access: { isOwner: true, isReviewer: true, canSecondPass: true, reviewQueues: "both" } });
+    ship = teamShip();
+    Object.assign(ship, { proposedBanBy: "other", facts: { ...(ship.facts as object), proposedBanBy: "other", claimedBy: "rev" } });
+    expect((await A.reviewVerdict(IDLE, form({ verdict: "approve", note: "Approved after reviewing the repo and demo.", auditNote: fullAuditNote(), "personHours:mate": "2" }))).status).toBe("saved");
+    const written = callsOf("project.updateMany").map((entry) => entry.args[0] as { data: { firstPassMinutes?: number } }).find((args) => args.data.firstPassMinutes !== undefined);
+    expect(written?.data.firstPassMinutes).toBe(720);
+  });
+
   it("lets a later pass give back what a person's box took off, and keeps their AI hours", async () => {
     viewer = makeViewer({ access: { isOwner: true, isReviewer: true, canSecondPass: true, reviewQueues: "both" } });
     ship = teamShip();

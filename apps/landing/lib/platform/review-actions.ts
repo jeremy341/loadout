@@ -549,7 +549,7 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
   const reasonCode = reasonCodeOf(formData.get("reasonCode"));
   // The claim, as in Pixl's journals: the time approved before (whatever it was credited at), plus this cycle's entries, an untouched
   // entry in full and a cut one at what the reviewer kept. claimNow is the same before any cut, for the deflation-reason rule.
-  const caps = kind === "approve" && !reroute ? personCaps(formData, ship.journals.filter((entry) => entry.status !== "approved")) : { ok: true as const, value: new Map<number, number>() };
+  const caps = kind === "approve" ? personCaps(formData, ship.journals.filter((entry) => entry.status !== "approved")) : { ok: true as const, value: new Map<number, number>() };
   if (!caps.ok) return error(caps.message);
   const personAiMinutes = personAi(formData, ship.journals.filter((entry) => entry.status !== "approved"));
   if (!personAiMinutes.ok) return error(personAiMinutes.message);
@@ -642,7 +642,7 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
         if (kept === undefined) continue;
         must(await tx.journalEntry.updateMany({
           where: { id: entry.id, projectId: ship.id, status: { not: "approved" }, reviewAction: entry.reviewAction, keptMinutes: entry.keptMinutes },
-          data: { reviewAction: kept >= entry.minutes ? "approve-all" : "partial", keptMinutes: kept, reviewReason: kept >= entry.minutes ? null : PERSON_CUT_REASON },
+          data: { reviewAction: kept >= entry.minutes ? "approve-all" : "partial", keptMinutes: kept, reviewReason: kept >= entry.minutes ? null : entry.reviewReason || PERSON_CUT_REASON },
         }));
       }
       if (reroute) {

@@ -399,7 +399,7 @@ export default async function ReviewDetail({
   // string, so it has to go through Number() before any hours math.
   const suggestion = isProposedBan
     ? null
-    : aiSuggestion({ check: aiTimeCheck, claimed: payoutHours, prior: Number(p.prior_approved_hours) || 0, people: 1 + acceptedCollaborators.length });
+    : aiSuggestion({ check: aiTimeCheck, claimed: payoutHours, prior: Number(p.prior_approved_hours) || 0, people: teamRows.length || 1 });
   const splitDetail = aiTimeCheck?.detail as { humanSeconds?: unknown; aiSeconds?: unknown } | null | undefined;
   // Never shown to someone on the project: the check is the reviewers' evidence.
   // A team's cut is worked out person by person, from each one's own checked time.

@@ -32,11 +32,13 @@ export type FoodGrants = {
   next: number | null;
   // How many milestones there are. 0 when the owners have no food grant perk.
   total: number;
+  // The review counts that earn one, lowest first.
+  milestones: number[];
 };
 
 export function foodGrants(reviews: number, perks: readonly Perk[], claimed: number): FoodGrants {
-  const milestones = perks.filter((row) => /food grant/i.test(row.perk)).map((row) => row.reviews);
+  const milestones = perks.filter((row) => /food grant/i.test(row.perk)).map((row) => row.reviews).sort((a, b) => a - b);
   const earned = milestones.filter((at) => at <= reviews).length;
   const ahead = milestones.filter((at) => at > reviews);
-  return { reviews, earned, claimed, available: Math.max(0, earned - claimed), next: ahead.length ? Math.min(...ahead) : null, total: milestones.length };
+  return { reviews, earned, claimed, available: Math.max(0, earned - claimed), next: ahead.length ? Math.min(...ahead) : null, total: milestones.length, milestones };
 }

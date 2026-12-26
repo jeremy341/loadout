@@ -2,6 +2,7 @@
 import type { Prisma } from "../generated/prisma/client";
 import { recordAudit } from "./audit";
 import { db } from "./db";
+import { tell } from "./notices";
 import { DEFAULT_PAY, checkPaySettings, type PaySettings } from "./pay-settings";
 
 type Client = Prisma.TransactionClient | ReturnType<typeof db>;
@@ -55,9 +56,21 @@ export async function payableByReviewer(client: Client = db()): Promise<Payable[
   return [...out.values()];
 }
 
+// Pay goes onto balances as verdicts land, as in Pixl. Called in the verdict's own transaction once a verdict other than a
+// first-pass approval is recorded: that settles every pending row on the ship, the first reviewer's included (an overturned
+// first pass keeps its pay). No projectId on the entry, so a later unship never takes review pay back as builder hours.
+export async function settleShipPay(tx: Prisma.TransactionClient, projectId: string, title: string, now: Date): Promise<void> {
+  const rows = await tx.reviewPayout.findMany({ where: { projectId, status: "pending" } });
+  for (const row of rows) {
+    const changed = await tx.reviewPayout.updateMany({ where: { id: row.id, status: "pending" }, data: { status: "paid", paidAt: now } });
+    if (changed.count !== 1 || row.amountOre <= 0) continue;
+    await tx.ledgerEntry.create({ data: { personId: row.reviewerId, amountOre: row.amountOre, status: "confirmed", kind: "adjustment", reason: `Review pay: ${title}`.slice(0, 200), confirmedAt: now } });
+  }
+}
+
 // Puts one reviewer's due pay on their Ore balance and marks those rows paid, in one step.
 export async function payReviewer(reviewerId: string, actorId: string, now: Date = new Date()): Promise<{ ok: true; ore: number } | { ok: false; message: string }> {
-  return db().$transaction(
+  const result = await db().$transaction(
     async (tx) => {
       const due = (await payableByReviewer(tx)).find((entry) => entry.reviewerId === reviewerId);
       if (!due || due.ore <= 0) return { ok: false as const, message: "Nothing is due for that reviewer." };
@@ -69,4 +82,6 @@ export async function payReviewer(reviewerId: string, actorId: string, now: Date
     },
     { isolationLevel: "Serializable" },
   );
+  if (result.ok) await tell(reviewerId, "staff-pay", { title: `${result.ore} Ore of review pay`, body: "It is on your Ore balance. Thanks for keeping the queue moving.", href: "/dashboard/ledger" }, `review-pay-out:${reviewerId}:${now.getTime()}`);
+  return result;
 }

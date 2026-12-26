@@ -52,22 +52,29 @@ export default async function ReviewPayPage() {
 
       <Card>
         <CardHeader title="Pay and bonus" icon="payment" />
-        <p className="hc-caption mb-4 text-sm">{payText(settings, new Date())} A first-pass approval&apos;s pay waits for the final verdict.</p>
+        <p className="hc-caption mb-4 text-sm">{payText(settings, new Date())} Pay goes onto balances on its own; a first-pass approval&apos;s at the final verdict.</p>
         <DeskForm action={savePay} submit="Save pay" pending="Saving...">
-          <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-5">
+          <div className="flex flex-wrap gap-x-4 gap-y-3">
             {RATE_KEYS.map((key) => (
-              <Field key={key} label={RATE_LABELS[key]}>
-                <Input name={key} type="number" min={0} max={PAY_MAX} step={1} required defaultValue={settings[key]} />
-              </Field>
+              <div key={key} className="w-44">
+                <Field label={RATE_LABELS[key]}>
+                  <Input name={key} type="number" min={0} max={PAY_MAX} step={1} required defaultValue={settings[key]} />
+                </Field>
+              </div>
             ))}
           </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Bonus percent" hint="100 is no bonus. 200 doubles pay.">
-              <Input name="bonusPercent" type="number" min={100} max={BONUS_MAX} step={1} required defaultValue={settings.bonusPercent} />
-            </Field>
-            <Field label="Bonus ends" hint="Last day of the bonus. Empty runs until you set 100.">
-              <Input name="bonusEndsAt" type="date" defaultValue={settings.bonusEndsAt?.slice(0, 10) ?? ""} />
-            </Field>
+          <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
+            <div className="w-44">
+              <Field label="Bonus percent">
+                <Input name="bonusPercent" type="number" min={100} max={BONUS_MAX} step={1} required defaultValue={settings.bonusPercent} />
+              </Field>
+            </div>
+            <div className="w-48">
+              <Field label="Bonus ends">
+                <Input name="bonusEndsAt" type="date" defaultValue={settings.bonusEndsAt?.slice(0, 10) ?? ""} />
+              </Field>
+            </div>
+            <p className="hc-caption pb-2 text-sm">100 is no bonus. No end date runs until you set 100.</p>
           </div>
           <Details summary="Milestone perks">
             <p className="hc-caption mb-3 text-sm">Reviews needed, and what the perk is. Clear a count to remove that row.</p>

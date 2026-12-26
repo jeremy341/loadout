@@ -2,6 +2,7 @@
 // nothing is edited, so a mistake is undone by the opposite entry.
 import { recordAudit } from "./audit";
 import { db } from "./db";
+import { tell } from "./notices";
 import { lockPeople } from "./project-credit-data";
 
 export const ORE_GRANT_MAX = 10_000;
@@ -26,7 +27,8 @@ export async function changeOre(input: OreGrantInput, actorId: string, now: Date
   const checked = checkOreGrant(input);
   if (!checked.ok) return checked;
   const key = input.who.trim().replace(/^@/, "");
-  return db().$transaction(async (tx) => {
+  let told: { id: string; entry: string } | null = null;
+  const result = await db().$transaction(async (tx) => {
       const person = await tx.person.findFirst({ where: { OR: [{ id: key }, { handle: key.toLowerCase() }] }, select: { id: true, displayName: true } });
       if (!person) return refuse("No account has that handle.");
       if (person.id === actorId) return refuse("You can't change your own Ore. Ask another owner.");
@@ -37,8 +39,15 @@ export async function changeOre(input: OreGrantInput, actorId: string, now: Date
         const balance = held._sum.amountOre ?? 0;
         if (balance + checked.amount < 0) return refuse(`They only have ${Math.max(0, balance)} Ore to take back.`);
       }
-      await tx.ledgerEntry.create({ data: { personId: person.id, amountOre: checked.amount, status: "confirmed", kind: "adjustment", reason: checked.reason, confirmedAt: now } });
+      const entry = await tx.ledgerEntry.create({ data: { personId: person.id, amountOre: checked.amount, status: "confirmed", kind: "adjustment", reason: checked.reason, confirmedAt: now } });
+      told = { id: person.id, entry: entry.id };
       await recordAudit(tx, { actorId, action: checked.amount > 0 ? "ore.grant" : "ore.deduct", targetType: "person", targetId: person.id, reason: checked.reason, after: { amountOre: checked.amount } });
       return { ok: true as const, message: `${checked.amount > 0 ? `Gave ${checked.amount} Ore to` : `Took ${-checked.amount} Ore from`} ${person.displayName}.` };
   });
+  // Pixl tells the person about a manual change; so does LOADOUT, after the change is saved.
+  const sent = told as { id: string; entry: string } | null;
+  if (result.ok && sent) {
+    await tell(sent.id, "team-message", { title: checked.amount > 0 ? `${checked.amount} Ore added to your balance` : `${-checked.amount} Ore taken from your balance`, body: `Reason: ${checked.reason}`, href: "/dashboard/ledger" }, `ore:${sent.entry}`);
+  }
+  return result;
 }

@@ -20,7 +20,7 @@
 //   unshipProject                ship, reason
 //   addReviewNote                ship, body
 import { payFor, type PayKind, type PayStage } from "./pay-settings";
-import { loadPaySettings } from "./pay-settings-data";
+import { loadPaySettings, settleShipPay } from "./pay-settings-data";
 import { revalidatePath } from "next/cache";
 import { parseAuditNote } from "@/reviewer-dash/lib/auditNote";
 import type { Prisma } from "../generated/prisma/client";
@@ -236,9 +236,10 @@ async function releasePending(tx: Tx, ship: Pick<DeskShip, "id" | "title">, peop
 
 // One ReviewPayout row for the reviewer who gave a verdict, at the rate and bonus the owners have set for that pass
 // (pay-settings.ts). Written in the verdict's own transaction, so a verdict that loses its race pays nothing.
-async function reviewerPay(tx: Tx, reviewerId: string, ship: Pick<DeskShip, "id">, kind: PayKind, stage: PayStage): Promise<void> {
+async function reviewerPay(tx: Tx, reviewerId: string, ship: Pick<DeskShip, "id" | "title">, kind: PayKind, stage: PayStage): Promise<void> {
   const amountOre = payFor(await loadPaySettings(tx), kind, stage, new Date());
   await tx.reviewPayout.create({ data: { reviewerId, projectId: ship.id, kind, amountOre, status: "pending" } });
+  if (kind !== "first-pass-approve") await settleShipPay(tx, ship.id, ship.title, new Date());
 }
 
 // Minutes as hours to one decimal ("1.7"), the same 0.1 hour rounding the Ore uses, for reasons and notes.

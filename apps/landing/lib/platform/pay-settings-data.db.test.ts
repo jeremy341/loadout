@@ -123,9 +123,11 @@ describe.skipIf(!HAS_DB)("reviewer pay against the database", () => {
 
     await claimAt(ship.id, "second-pass", t2);
     await verdict(t2, ship.seq, "approve");
-    expect(await payouts(t2)).toEqual([{ kind: "approve", amountOre: 11, status: "pending" }]);
-    expect(await due(t1)).toEqual({ ore: 7, waiting: 0 });
-    expect(await due(t2)).toEqual({ ore: 11, waiting: 0 });
+    // The final verdict pays both onto their balances by itself.
+    expect(await payouts(t1)).toEqual([{ kind: "first-pass-approve", amountOre: 7, status: "paid" }]);
+    expect(await payouts(t2)).toEqual([{ kind: "approve", amountOre: 11, status: "paid" }]);
+    expect((await db().ledgerEntry.findMany({ where: { personId: { in: [t1, t2] }, kind: "adjustment" } })).map((e) => e.amountOre).sort((x, y) => x - y)).toEqual([7, 11]);
+    expect((await payReviewer(t1, owner)).ok).toBe(false);
   });
 
   test("changes requested pay at the pass they were asked at, and an overturned first pass keeps its pay", async () => {
@@ -133,14 +135,14 @@ describe.skipIf(!HAS_DB)("reviewer pay against the database", () => {
     const [t1, t2] = [await person("t1"), await person("t2")];
     const early = await project(t1);
     await verdict(t1, early.seq, "needs_changes");
-    expect(await payouts(t1)).toEqual([{ kind: "needs-changes", amountOre: 3, status: "pending" }]);
+    expect(await payouts(t1)).toEqual([{ kind: "needs-changes", amountOre: 3, status: "paid" }]);
 
     const late = await project(t1);
     await verdict(t1, late.seq, "approve");
     await claimAt(late.id, "second-pass", t2);
     await verdict(t2, late.seq, "needs_changes");
-    expect(await payouts(t2)).toEqual([{ kind: "needs-changes", amountOre: 5, status: "pending" }]);
-    expect(await due(t1)).toEqual({ ore: 10, waiting: 0 });
+    expect(await payouts(t2)).toEqual([{ kind: "needs-changes", amountOre: 5, status: "paid" }]);
+    expect(await due(t1)).toEqual({ ore: 0, waiting: 0 });
   });
 
   test("a confirmed ban pays the ban rate and the bonus applies to new verdicts only", async () => {

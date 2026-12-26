@@ -20,6 +20,7 @@ const labels: Record<string, string> = {
   accepted: "Accepted",
   declined: "Declined by staff",
   offer_declined: "Quote declined",
+  cancelled: "Cancelled and refunded",
 };
 
 export default async function CustomOrdersPage() {

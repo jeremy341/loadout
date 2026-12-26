@@ -37,7 +37,7 @@ export async function liveBudgetData(client: Reader = db(), now: Date = new Date
       where: { ...who, status: { not: "cancelled" } },
       select: { status: true, createdAt: true, totalOre: true, lines: { select: { quantity: true, baseUnitOre: true, item: { select: { baseOre: true } } } } },
     }),
-    client.customOrderAcceptance.findMany({ where: who, select: { totalOre: true, acceptedAt: true, quote: { select: { baseOre: true } }, order: { select: { orderedAt: true } } } }),
+    client.customOrderAcceptance.findMany({ where: { ...who, order: { status: { not: "cancelled" } } }, select: { totalOre: true, acceptedAt: true, quote: { select: { baseOre: true } }, order: { select: { orderedAt: true } } } }),
     client.reviewPayout.groupBy({ by: ["status"], where: { ...(people ? { reviewerId: { in: [...people] } } : {}), status: { in: ["pending", "paid"] } }, _sum: { amountOre: true } }),
     activeSalePercent(client, now),
   ]);

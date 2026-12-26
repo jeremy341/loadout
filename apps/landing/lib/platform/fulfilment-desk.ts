@@ -322,6 +322,7 @@ export const CUSTOM_STATUS_LABEL: Record<string, string> = {
   accepted: "Accepted",
   declined: "Declined",
   offer_declined: "Quote declined",
+  cancelled: "Cancelled and refunded",
   ordered: "Ordered from a supplier",
   shipped: "Shipped",
   delivered: "Delivered",

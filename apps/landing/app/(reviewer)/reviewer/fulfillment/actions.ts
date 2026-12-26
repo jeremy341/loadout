@@ -138,6 +138,10 @@ export const shipCustomDeskOrder = guardedAction("custom-order.ship", "fulfiller
   customStep(formData, (id) => custom.shipCustomOrder(id, as(access), { trackingNumber: formData.get("tracking"), carrier: formData.get("carrier") }), "Marked shipped."),
 );
 
+export const cancelCustomDeskOrder = guardedAction("custom-order.cancel", "owner", async (access, _prev: FormState, formData: FormData) =>
+  customStep(formData, (id) => custom.cancelCustomOrder(id, as(access), formData.get("reason")), "Cancelled and refunded. The buyer can read your reason."),
+);
+
 export const deliverCustomDeskOrder = guardedAction("custom-order.deliver", "fulfilment_lead", async (access, _prev: FormState, formData: FormData) =>
   customStep(formData, (id) => custom.deliverCustomOrder(id, as(access), access.isOwner), "Marked delivered. The address was deleted."),
 );

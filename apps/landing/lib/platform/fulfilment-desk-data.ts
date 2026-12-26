@@ -129,6 +129,7 @@ function customKeys(filters: DeskFilters, viewer: DeskViewer): Prisma.Sql | null
       COALESCE(s."stage" IN ('delivered', 'cancelled'), FALSE) AS "finished"
     FROM "CustomOrder" o
     CROSS JOIN LATERAL (SELECT CASE
+      WHEN o."status" = 'cancelled' THEN 'cancelled'
       WHEN o."status" <> 'accepted' THEN NULL
       WHEN o."deliveredAt" IS NOT NULL THEN 'delivered'
       WHEN o."shippedAt" IS NOT NULL THEN 'shipped'
@@ -227,6 +228,7 @@ async function customRows(ids: string[], viewer: DeskViewer): Promise<Map<string
 
 // An accepted Custom Order's stage, from its claim and dates. Null while it is still being decided.
 export function customStage(row: { status: string; claimedById: string | null; orderedAt: Date | null; shippedAt: Date | null; deliveredAt: Date | null }): DeskStage | null {
+  if (row.status === "cancelled") return "cancelled";
   if (row.status !== "accepted") return null;
   if (row.deliveredAt) return "delivered";
   if (row.shippedAt) return "shipped";

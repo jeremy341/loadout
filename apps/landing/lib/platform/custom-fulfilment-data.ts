@@ -6,9 +6,10 @@
 //   buyCustomOrder(id, actorId, {supplier, costCents}, isOwner)   the holder; over the budget only an owner may record it
 //   shipCustomOrder(id, actorId, {trackingNumber, carrier})       the holder; pays the per-item fulfilment payout, never for your own
 //   deliverCustomOrder(id, actorId)                         a lead or owner; erases the address
-// There is no cancel or refund after acceptance.
+//   cancelCustomOrder(id, actorId, reason)                  an owner, before it ships, never their own: refunds the Ore, gives back
+//                                                           the Requisition it used and erases the address
 import type { Prisma } from "../generated/prisma/client";
-import { recordAudit } from "./audit";
+import { checkReason, recordAudit } from "./audit";
 import { tellCustomOrderBuilder } from "./custom-orders-data";
 import { customOrderNotice } from "./order-notices";
 import { db } from "./db";
@@ -45,7 +46,7 @@ async function lockedCustomOrder(tx: Prisma.TransactionClient, id: string) {
       shippedAt: true,
       deliveredAt: true,
       currentQuote: { select: { baseOre: true } },
-      acceptance: { select: { totalOre: true } },
+      acceptance: { select: { totalOre: true, requisitionTrack: true } },
     },
   });
 }
@@ -181,9 +182,42 @@ export async function deliverCustomOrder(id: string, actorId: string, isOwner: b
   return result;
 }
 
-async function notifyOwner(id: string, step: "bought" | "shipped" | "delivered"): Promise<void> {
+export async function cancelCustomOrder(id: string, actorId: string, reason: unknown): Promise<Result> {
+  const checked = checkReason(reason);
+  if (!checked.ok) return no("reason_required", checked.message);
+  const target = await db().customOrder.findUnique({ where: { id }, select: { personId: true } });
+  if (!target) return no("not_found", "That order does not exist.");
+  const result = await db().$transaction(async (tx): Promise<Result> => {
+    // The buyer first, as at acceptance: the refund and the Requisition cannot interleave with another spend.
+    await lockPerson(tx, target.personId);
+    const order = await lockedCustomOrder(tx, id);
+    if (!order) return no("not_found", "That order does not exist.");
+    if (order.personId === actorId) return no("own_order", OWN_ORDER_MESSAGE);
+    if (order.status !== "accepted" || !order.acceptance) return no("wrong_status", "Only an accepted Custom Order can be cancelled.");
+    if (order.shippedAt) return no("wrong_status", "It is already shipped, so it cannot be cancelled.");
+    const { totalOre, requisitionTrack } = order.acceptance;
+    await tx.customOrder.update({ where: { id }, data: { status: "cancelled", claimedById: null, shipTo: null } });
+    if (totalOre > 0) await appendLedger(tx, order.personId, { amountOre: totalOre, kind: "shop_refund", reason: `Refund for cancelled Custom Order ${customOrderShortId(id)}` });
+    if (requisitionTrack) {
+      // Uses without a shop order are all alike within a track, so giving back any one of them returns this one.
+      const use = await tx.requisitionUse.findFirst({ where: { personId: order.personId, orderId: null, track: requisitionTrack }, orderBy: { usedAt: "desc" }, select: { id: true } });
+      if (use) await tx.requisitionUse.delete({ where: { id: use.id } });
+    }
+    await record(tx, order, actorId, {
+      action: "custom-order.cancelled",
+      reason: checked.reason,
+      event: { toStatus: "cancelled", note: checked.reason },
+      after: { status: "cancelled", refundOre: totalOre, requisitionReturned: requisitionTrack ?? "none" },
+    });
+    return { ok: true };
+  });
+  if (result.ok) await notifyOwner(id, "cancelled", checked.reason);
+  return result;
+}
+
+async function notifyOwner(id: string, step: "bought" | "shipped" | "delivered" | "cancelled", reason = ""): Promise<void> {
   const order = await db().customOrder.findUnique({ where: { id }, select: { personId: true } });
   if (!order) return;
-  const { title, body } = customOrderNotice({ step });
+  const { title, body } = customOrderNotice(step === "cancelled" ? { step, reason } : { step });
   await tellCustomOrderBuilder(order.personId, id, title, body);
 }

@@ -21,6 +21,7 @@ const labels: Record<string, string> = {
   accepted: "Accepted",
   declined: "Declined by staff",
   offer_declined: "Quote declined",
+  cancelled: "Cancelled and refunded",
   ordered: "Ordered from a supplier",
   shipped: "Shipped",
   delivered: "Delivered",
@@ -41,6 +42,7 @@ export default async function CustomOrderDetailPage({ params }: { params: Promis
   const canUseRequisition = Boolean(quote?.requisitionEligible && available && quote.tracks.some((track) => (available[track as keyof typeof available] ?? 0) > 0));
   const changesNote = [...order.events].reverse().find((event) => event.toStatus === "changes_requested")?.note;
   const declinedNote = [...order.events].reverse().find((event) => event.toStatus === "declined")?.note;
+  const cancelledNote = [...order.events].reverse().find((event) => event.toStatus === "cancelled")?.note;
 
   return (
     <div className="pf-co-page">
@@ -77,6 +79,11 @@ export default async function CustomOrderDetailPage({ params }: { params: Promis
             <Callout title="Changes requested">{changesNote ?? "Staff asked you to update this request."}</Callout>
             <CustomOrderRequestForm orderId={order.id} values={order} />
           </>
+        ) : null}
+        {order.status === "cancelled" ? (
+          <Callout tone="warning" title="This order was cancelled">
+            Your Ore and any Requisition went back to you.{cancelledNote ? ` Reason: ${cancelledNote}` : ""}
+          </Callout>
         ) : null}
         {order.status === "declined" && declinedNote ? <Callout tone="warning" title="Staff declined this request">{declinedNote}</Callout> : null}
 

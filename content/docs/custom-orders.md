@@ -22,6 +22,8 @@ Explain the job the item will do. If you want a machine for a home server, tell 
 3. **Read the quote.** If approved, it should name the exact item, base Ore price, discounts, Requisition eligibility and delivery terms.
 4. **Accept or decline.** You need to meet the requirements and have enough Ore before accepting. Sending the request doesn't commit you to buying it.
 
+If we can't buy an accepted item, we cancel the order before it ships. Your Ore goes back to your balance, any Requisition you used is returned, and you can read why on the order.
+
 Wait for that quote before treating a price as agreed. A similar-looking model from another supplier can have a different total or different delivery terms.
 
 ## Example: a separate machine for your home server {#example}

@@ -222,6 +222,7 @@ async function CustomOrderPage({ id, access }: { id: string; access: AdminAccess
                 isClaimer={isClaimer}
                 isLead={access.isOwner || access.isFulfilmentLead}
                 isOwn={order.participant?.id === viewerId && !access.isOwner}
+                mayCancel={access.isOwner && order.participant?.id !== viewerId && order.status === "accepted" && !order.shippedAt}
                 claimerName={claimerName}
                 budget={formatUsd(budgetCents(customBudgetOre(order)))}
               />
@@ -238,8 +239,8 @@ async function CustomOrderPage({ id, access }: { id: string; access: AdminAccess
           {stage ? (
             <section className="fd-panel" aria-labelledby="fd-custom-shipto-title">
               <h2 id="fd-custom-shipto-title" className="hc-heading text-base">Ship to</h2>
-              {stage === "delivered" ? (
-                <p>The address was deleted when this order was delivered.</p>
+              {stage === "delivered" || stage === "cancelled" ? (
+                <p>The address was deleted when this order was {stage}.</p>
               ) : !canSee ? (
                 <p>Claim this order to see where it ships.</p>
               ) : address ? (

@@ -50,7 +50,7 @@ export function shopOrderNotice(orderId: string, order: OrderFacts, event: Order
 
 export type CustomOrderStep =
   | { step: "received" | "resubmitted" | "changes-requested" | "quote-ready" | "quote-declined" | "bought" | "shipped" | "delivered" }
-  | { step: "declined"; reason: string }
+  | { step: "declined" | "cancelled"; reason: string }
   | { step: "accepted"; totalOre: number };
 
 export function customOrderNotice(move: CustomOrderStep): Wording {
@@ -61,6 +61,8 @@ export function customOrderNotice(move: CustomOrderStep): Wording {
       return { title: "Custom Order: your changes are in", body: "Staff will look at the updated request." };
     case "changes-requested":
       return { title: "Custom Order: changes needed", body: "Open your request to read the note from staff." };
+    case "cancelled":
+      return { title: "Custom Order: cancelled and refunded", body: clipText(`Your Ore went back to your balance. Reason: ${move.reason}`, BODY_MAX) };
     case "declined":
       // The reason is written by staff and can be longer than a notification body.
       return { title: "Custom Order: request turned down", body: clipText(`Reason: ${move.reason}`, BODY_MAX) };

@@ -6,7 +6,7 @@ import { priceFor, REQUISITION_MIN_ORE, type ShopItem, type ShopPrice, type Trac
 export const CUSTOM_ORDERS_CLOSED_NOTICE = "Custom Orders open after the first run.";
 export const CUSTOM_ORDERS_REQUIRED_LEVEL: number | null = null;
 
-export const CUSTOM_ORDER_STATUSES = ["submitted", "changes_requested", "quoted", "accepted", "declined", "offer_declined"] as const;
+export const CUSTOM_ORDER_STATUSES = ["submitted", "changes_requested", "quoted", "accepted", "declined", "offer_declined", "cancelled"] as const;
 export type CustomOrderStatus = (typeof CUSTOM_ORDER_STATUSES)[number];
 
 export type CustomOrderAction = "submit" | "request_changes" | "issue_quote" | "staff_decline" | "resubmit" | "replace_quote" | "accept_quote" | "decline_quote";

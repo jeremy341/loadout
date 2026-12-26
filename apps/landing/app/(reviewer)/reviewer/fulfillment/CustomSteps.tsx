@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { Details, Field, Input } from "@/reviewer-dash/app/_ui/ui";
 import type { DeskStage } from "@/lib/platform/fulfilment-desk";
-import { buyCustomDeskOrder, claimCustomDeskOrder, deliverCustomDeskOrder, releaseCustomDeskOrder, shipCustomDeskOrder } from "./actions";
+import { buyCustomDeskOrder, cancelCustomDeskOrder, claimCustomDeskOrder, deliverCustomDeskOrder, releaseCustomDeskOrder, shipCustomDeskOrder } from "./actions";
 import { DeskForm } from "./DeskForm";
 
 export function CustomSteps({
@@ -12,6 +12,7 @@ export function CustomSteps({
   isClaimer,
   isLead,
   isOwn,
+  mayCancel,
   held,
   claimerName,
   budget,
@@ -21,6 +22,8 @@ export function CustomSteps({
   isClaimer: boolean;
   isLead: boolean;
   isOwn: boolean;
+  /** An owner, on someone else's order that has not shipped. */
+  mayCancel: boolean;
   held: boolean;
   claimerName: string | null;
   budget: string;
@@ -66,6 +69,8 @@ export function CustomSteps({
   } else if (stage === "shipped") {
     sentence = isLead ? "Shipped. Mark it delivered when it arrives." : "Shipped. An owner or a fulfilment lead marks it delivered.";
     if (isLead) form = <DeskForm action={deliverCustomDeskOrder} submit="Mark delivered" pending="Saving…" confirm="Mark this order delivered? Its shipping address is then deleted.">{order}</DeskForm>;
+  } else if (stage === "cancelled") {
+    sentence = "Cancelled. The Ore and any Requisition went back to the buyer.";
   } else {
     sentence = "Delivered. Nothing left to do.";
   }
@@ -74,6 +79,19 @@ export function CustomSteps({
     <>
       <p className="fd-next-sentence">{sentence}</p>
       {form}
+      {mayCancel ? (
+        <div className="fd-secondary">
+          <Details summary="Cancel and refund">
+            <p className="hc-caption">Use this when we cannot buy it. The buyer gets their Ore and Requisition back and can read your reason.</p>
+            <DeskForm action={cancelCustomDeskOrder} submit="Cancel and refund" pending="Cancelling…" variant="outline" confirm="Cancel this Custom Order and refund the buyer?">
+              {order}
+              <Field label="Reason">
+                <Input name="reason" required minLength={10} maxLength={500} />
+              </Field>
+            </DeskForm>
+          </Details>
+        </div>
+      ) : null}
       {(stage === "sourcing" && (isClaimer || isLead)) || (stage === "ordered" && held && isLead) ? (
         <div className="fd-secondary">
           <Details summary="Release this order">

@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { decryptPII } from "@/lib/platform/pii-crypto";
 import { db } from "../db";
-import { manualRefresh, mapProjectNamesInTransaction, unlinkHackatime } from "./data";
+import { manualRefresh, mapProjectNamesInTransaction } from "./data";
 import { completeOAuthLink, consumeOAuthAttempt, startOAuthAttempt } from "./oauth-data";
 import { HACKATIME_CONSENT_VERSION } from "./oauth";
 
@@ -48,7 +48,7 @@ describe.skipIf(!process.env.DATABASE_URL)("Hackatime OAuth persistence", () => 
     else process.env.HACKATIME_LINK_ENABLED = previousFlag;
   });
 
-  test("hashes and consumes consented attempts once, encrypts tokens, replaces relink data, and unlinks it", async () => {
+  test("hashes and consumes consented attempts once, encrypts tokens, replaces relink data", async () => {
     const notConsented = await startOAuthAttempt(personId, false, false, now);
     expect(notConsented).toEqual({ ok: false, code: "consent-required" });
 
@@ -96,16 +96,16 @@ describe.skipIf(!process.env.DATABASE_URL)("Hackatime OAuth persistence", () => 
     }
     expect((await db().hackatimeProject.findFirst({ where: { personId, name: "old-name" } }))?.projectId).toBe(project.id);
 
+    // A mapped Hackatime project keeps the account where it is.
+    expect(await linkAs("67890", new Date(now.getTime() + 500))).toEqual({ ok: false, code: "other-account" });
+    await db().hackatimeProject.updateMany({ where: { personId }, data: { projectId: null } });
+
     const relinked = await linkAs("67890", new Date(now.getTime() + 1_000));
     expect(relinked).toEqual({ ok: true, relinked: true });
     expect(await db().hackatimeProject.count({ where: { personId } })).toBe(0);
     expect(await db().hoursDay.count({ where: { personId } })).toBe(0);
     await db().hackatimeLink.update({ where: { personId }, data: { lastSyncAt: now } });
     expect(await manualRefresh(personId, new Date(now.getTime() + 60_000))).toMatchObject({ ok: false, code: "rate-limited" });
-
-    await unlinkHackatime(personId);
-    expect(await db().hackatimeLink.findUnique({ where: { personId } })).toBeNull();
-    expect(await db().hackatimeOAuthAttempt.count({ where: { personId } })).toBe(0);
 
     await linkAs("24680", new Date(now.getTime() + 120_000));
     const pending = await startOAuthAttempt(personId, true, false, new Date(now.getTime() + 180_000));

@@ -23,7 +23,7 @@ export type ProviderDeps = { fetch?: typeof fetch; now?: Date; timeoutMs?: numbe
 export type OAuthConsentAttempt = { consentedAt: Date | null; consentVersion: string | null; pkceEnabled: boolean };
 export type VerifiedOAuthIdentity = { tokens: OAuthTokens; hackatimeUserId: string };
 
-export const HACKATIME_CONSENT_VERSION = "2026-12-08";
+export const HACKATIME_CONSENT_VERSION = "2026-12-26";
 export const HACKATIME_NONCE_COOKIE = "loadout_hackatime_nonce";
 export const HACKATIME_PKCE_COOKIE = "loadout_hackatime_pkce";
 const OAUTH_TIMEOUT_MS = 10_000;

@@ -42,7 +42,7 @@ The footage and entry should explain the same session. For example, photos of an
 
 Whichever tracker you use, check it after a session. Does the project name look right, and does the record match what you were doing? If something is missing, make a note of the gap. We can look at what happened with you, but we need an honest record to do that.
 
-When the Hackatime connection opens, you'll choose which Hackatime projects belong to each LOADOUT project, and you can unlink at any time to remove the copy LOADOUT holds. Synced time is checked before it counts. A day counts at most 16 hours. If two Hackatime projects map to one LOADOUT project on the same day, only the larger of the two counts for that day. Reviewers see days that look unusual. Final setup instructions will follow once the integrations and eligible-time rules are ready.
+When the Hackatime connection opens, you'll choose which Hackatime projects belong to each LOADOUT project. The connection can't be removed once it's made; deleting your LOADOUT account removes the copy LOADOUT holds. Synced time is checked before it counts. A day counts at most 16 hours. If two Hackatime projects map to one LOADOUT project on the same day, only the larger of the two counts for that day. Reviewers see days that look unusual. Final setup instructions will follow once the integrations and eligible-time rules are ready.
 
 ## What a useful journal says
 

@@ -2,8 +2,6 @@
 // transaction (lib/platform/audit.ts). Audit rows and results never carry a Hackatime user id or a response body.
 //
 // API:
-//   unlinkHackatime(personId, actorId?)            -> { ok: true }   removes link, tokens, consent, project rows, hours and pending attempts;
-//                                                                    the audit row names actorId (the builder unless staff impersonate)
 //   mapProjectNamesInTransaction(tx, personId, names, projectId) -> owner-scoped mapping for project creation
 //   syncPerson(personId, now)                      -> SyncResult     fetch, normalise, replace the 120 day window, update the link
 //   manualRefresh(personId, now)                   -> SyncResult     syncPerson behind a 10 minute limit (rate-limited, retryAt)
@@ -38,25 +36,6 @@ function totalsForWindow(rows: readonly DailyRow[]): Map<string, number> {
   const totals = new Map<string, number>();
   for (const row of rows) totals.set(row.name, (totals.get(row.name) ?? 0) + row.seconds);
   return totals;
-}
-
-export async function unlinkHackatime(personId: string, actorId: string = personId): Promise<{ ok: true }> {
-  await db().$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT "id" FROM "Person" WHERE "id" = ${personId} FOR UPDATE`;
-    await tx.hackatimeOAuthAttempt.deleteMany({ where: { personId } });
-    await tx.hoursDay.deleteMany({ where: { personId } });
-    await tx.shipHoursDay.deleteMany({ where: { personId } });
-    await tx.hackatimeProject.deleteMany({ where: { personId } });
-    await tx.hackatimeLink.deleteMany({ where: { personId } });
-    await recordAudit(tx, {
-      actorId,
-      action: "hackatime.unlink",
-      targetType: "person",
-      targetId: personId,
-      reason: "Unlinked the Hackatime account",
-    });
-  });
-  return { ok: true };
 }
 
 // The overlap rule of normaliseDays (rules.ts) for hours already stored: on each day, the Hackatime projects mapped to one LOADOUT

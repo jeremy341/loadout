@@ -30,6 +30,14 @@
 }
 .ps-change { display: block; }
 .ps-empty { font-size: var(--t-body); }
+.ps-emptylinks { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: var(--s-4) 0 0; }
+.ps-missing p { margin: 0; }
+/* Program stats leaves empty cards out, so its rows stretch whatever is left and never keep a hole. Scoped: Budget shares these classes. */
+.ps-flow :is(.ps-two, .ps-three, .ps-four), .ps-flow .hc-stat-grid { display: flex; flex-wrap: wrap; }
+.ps-flow .ps-two > * { flex: 1 1 min(100%, 420px); }
+.ps-flow .ps-three > * { flex: 1 1 min(100%, 300px); }
+.ps-flow .ps-four > * { flex: 1 1 min(100%, 240px); }
+.ps-flow .hc-stat-grid > * { flex: 1 1 150px; }
 .ps-note { margin: 4px 0 0; }
 
 /* Card grids: .ps-two, .ps-three, .ps-four and .ps-tracksrow fill the row and stack when narrow. */

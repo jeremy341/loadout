@@ -1,10 +1,9 @@
-import { MIN_GROUP, type ProgramStats } from "@/lib/platform/program-stats";
+import { MIN_GROUP, type ProgramStats, type StatRange } from "@/lib/platform/program-stats";
 import { StatTile, StatTiles } from "@/reviewer-dash/app/_components/StatTiles";
 import { Card, CardHeader } from "@/reviewer-dash/app/_ui/ui";
 import { BarList, DonutChart, TrendChart, type Tip } from "./charts";
 import { beforeWords, dayLabel, plural, shareOf, trackColor, versus, windowWords } from "./charts/tips";
-
-const hours = (value: number | null) => (value === null ? "-" : `${value}h`);
+import { Grid, Missing, NoData, type Section } from "./tabs/Blank";
 
 // The change against the window before. Says nothing when there is nothing to compare with.
 function Change({ by, days, unit = "" }: { by: number | null; days: number; unit?: string }) {
@@ -12,7 +11,7 @@ function Change({ by, days, unit = "" }: { by: number | null; days: number; unit
   return <span className="ps-change">{versus(by, beforeWords(days), unit)}</span>;
 }
 
-export function Overview({ stats }: { stats: ProgramStats }) {
+export function Overview({ stats, range }: { stats: ProgramStats; range: StatRange }) {
   const { days, totals, changes, turnaround } = stats;
   const labels = stats.signups.map((row) => dayLabel(row.day));
   // The same day of the window before, for the tooltips.
@@ -36,6 +35,130 @@ export function Overview({ stats }: { stats: ProgramStats }) {
   const weeks = [...stats.cohorts].reverse();
   const rate = (row: { joined: number; shipped: number }) => (row.joined >= MIN_GROUP ? Math.round((row.shipped / row.joined) * 100) : null);
 
+  const top: Section[] = [
+    {
+      name: "Signups",
+      empty: totals.signups === 0,
+      card: (
+        <Card>
+          <CardHeader title="Signups" />
+          <div className="ps-solo">
+            <TrendChart key={days} caption="Signups per day" labels={labels} tips={signupTips} filled height={136} series={[{ name: "Signups", color: "var(--ps-signups)", values: stats.signups.map((r) => r.count) }]} />
+          </div>
+        </Card>
+      ),
+    },
+    {
+      name: "Ships",
+      empty: totals.ships === 0,
+      card: (
+        <Card>
+          <CardHeader title="Ships" />
+          <TrendChart key={days} caption="Ships per day by track" labels={labels} tips={shipTips} stacked series={trackSeries} height={136} />
+        </Card>
+      ),
+    },
+  ];
+  const cohortCard: Section = {
+    name: "Signups who shipped",
+    empty: stats.cohorts.every((row) => row.joined === 0),
+    card: (
+      <Card>
+        <CardHeader title="Signups who shipped" action={<span className="hc-caption">By week joined, shipped to date</span>} />
+        <div className="ps-scroll">
+          <BarList
+            key={days}
+            caption="Signups and how many shipped, by week joined"
+            bars={weeks.map((row, i) => {
+              const now = rate(row);
+              const last = i > 0 ? rate(weeks[i - 1]!) : null;
+              return {
+                name: dayLabel(row.from),
+                value: row.joined,
+                fill: now === null ? 0 : row.shipped,
+                color: "var(--ps-signups)",
+                label: now === null ? String(row.joined) : `${now}%`,
+                tip: {
+                  title: `Joined ${dayLabel(row.from)} to ${dayLabel(row.to)}`,
+                  value: now === null ? plural(row.joined, "signup") : `${row.shipped} of ${row.joined} shipped`,
+                  share: now === null ? undefined : `${now}% of that week`,
+                  change: now === null || last === null ? undefined : versus(now - last, "the week before", " pts"),
+                  note: now === null && row.joined > 0 ? `Under ${MIN_GROUP} signups: shipping is not shown.` : undefined,
+                },
+              };
+            })}
+          />
+        </div>
+      </Card>
+    ),
+  };
+  const bottom: Section[] = [
+    {
+      name: "Ships by track",
+      empty: totals.ships === 0,
+      card: (
+        <Card>
+          <CardHeader title="Ships by track" />
+          <DonutChart
+            key={days}
+            caption="Ships by track"
+            total={totals.ships}
+            unit="ships"
+            slices={stats.tracks.map((t) => ({
+              name: t.track,
+              value: t.count,
+              color: trackColor(t.track),
+              tip: {
+                title: t.track,
+                value: plural(t.count, "ship"),
+                share: shareOf(t.count, totals.ships, "ships"),
+                change: versus(t.change, beforeWords(days)),
+                note: t.track === "Other" ? `Tracks with under ${MIN_GROUP} builders, and ships with no track.` : undefined,
+              },
+            }))}
+          />
+        </Card>
+      ),
+    },
+    cohortCard,
+    {
+      name: "Reviewers",
+      empty: stats.reviewers.length === 0,
+      card: (
+        <Card>
+          <CardHeader title="Reviewers" action={<span className="hc-caption">Verdicts</span>} />
+          <div className="ps-scroll">
+            <BarList
+              key={days}
+              caption="Verdicts per reviewer"
+              bars={stats.reviewers.map((r) => ({
+                name: r.name,
+                value: r.verdicts,
+                color: "var(--ps-signups)",
+                tip: {
+                  title: r.name,
+                  value: plural(r.verdicts, "verdict"),
+                  share: shareOf(r.verdicts, verdicts, "the verdicts listed"),
+                  change: versus(r.change, beforeWords(days)),
+                  rows: [{ label: "Pay", value: `${r.payOre} Ore` }],
+                },
+              }))}
+            />
+          </div>
+        </Card>
+      ),
+    },
+  ];
+
+  if (totals.signups === 0 && totals.ships === 0 && stats.reviewers.length === 0) {
+    return (
+      <>
+        <NoData range={range} tab="overview" line="Signups, ships and verdicts appear here as they happen." />
+        <Grid className="ps-two" title="As it stands now" sections={[cohortCard]} />
+      </>
+    );
+  }
+
   return (
     <>
       <StatTiles>
@@ -50,127 +173,26 @@ export function Overview({ stats }: { stats: ProgramStats }) {
             </>
           }
         />
-        <StatTile
-          label="Median to first pass"
-          value={hours(turnaround.medianHours)}
-          hint={
-            <>
-              <Change by={changes.medianHours} days={days} unit="h" />
-              <span className="ps-change">
-                {turnaround.ships} of {totals.ships} ships reviewed
-              </span>
-            </>
-          }
-        />
-        <StatTile label="Average to first pass" value={hours(turnaround.averageHours)} hint={<Change by={changes.averageHours} days={days} unit="h" />} />
+        {turnaround.medianHours !== null && (
+          <StatTile
+            label="Median to first pass"
+            value={`${turnaround.medianHours}h`}
+            hint={
+              <>
+                <Change by={changes.medianHours} days={days} unit="h" />
+                <span className="ps-change">
+                  {turnaround.ships} of {totals.ships} ships reviewed
+                </span>
+              </>
+            }
+          />
+        )}
+        {turnaround.averageHours !== null && <StatTile label="Average to first pass" value={`${turnaround.averageHours}h`} hint={<Change by={changes.averageHours} days={days} unit="h" />} />}
       </StatTiles>
 
-      <div className="ps-two">
-        <Card>
-          <CardHeader title="Signups" />
-          {totals.signups === 0 ? (
-            <p className="hc-muted ps-empty">No signups in this window.</p>
-          ) : (
-            <div className="ps-solo">
-              <TrendChart key={days} caption="Signups per day" labels={labels} tips={signupTips} filled height={136} series={[{ name: "Signups", color: "var(--ps-signups)", values: stats.signups.map((r) => r.count) }]} />
-            </div>
-          )}
-        </Card>
-        <Card>
-          <CardHeader title="Ships" />
-          {totals.ships === 0 ? (
-            <p className="hc-muted ps-empty">No ships in this window.</p>
-          ) : (
-            <TrendChart key={days} caption="Ships per day by track" labels={labels} tips={shipTips} stacked series={trackSeries} height={136} />
-          )}
-        </Card>
-      </div>
-
-      <div className="ps-three">
-        <Card>
-          <CardHeader title="Ships by track" />
-          {totals.ships === 0 ? (
-            <p className="hc-muted ps-empty">No ships in this window.</p>
-          ) : (
-            <DonutChart
-              key={days}
-              caption="Ships by track"
-              total={totals.ships}
-              unit="ships"
-              slices={stats.tracks.map((t) => ({
-                name: t.track,
-                value: t.count,
-                color: trackColor(t.track),
-                tip: {
-                  title: t.track,
-                  value: plural(t.count, "ship"),
-                  share: shareOf(t.count, totals.ships, "ships"),
-                  change: versus(t.change, beforeWords(days)),
-                  note: t.track === "Other" ? `Tracks with under ${MIN_GROUP} builders, and ships with no track.` : undefined,
-                },
-              }))}
-            />
-          )}
-        </Card>
-
-        <Card>
-          <CardHeader title="Signups who shipped" action={<span className="hc-caption">By week joined, shipped to date</span>} />
-          {stats.cohorts.every((row) => row.joined === 0) ? (
-            <p className="hc-muted ps-empty">No signups in these weeks.</p>
-          ) : (
-            <div className="ps-scroll">
-              <BarList
-                key={days}
-                caption="Signups and how many shipped, by week joined"
-                bars={weeks.map((row, i) => {
-                  const now = rate(row);
-                  const last = i > 0 ? rate(weeks[i - 1]!) : null;
-                  return {
-                    name: dayLabel(row.from),
-                    value: row.joined,
-                    fill: now === null ? 0 : row.shipped,
-                    color: "var(--ps-signups)",
-                    label: now === null ? String(row.joined) : `${now}%`,
-                    tip: {
-                      title: `Joined ${dayLabel(row.from)} to ${dayLabel(row.to)}`,
-                      value: now === null ? plural(row.joined, "signup") : `${row.shipped} of ${row.joined} shipped`,
-                      share: now === null ? undefined : `${now}% of that week`,
-                      change: now === null || last === null ? undefined : versus(now - last, "the week before", " pts"),
-                      note: now === null && row.joined > 0 ? `Under ${MIN_GROUP} signups: shipping is not shown.` : undefined,
-                    },
-                  };
-                })}
-              />
-            </div>
-          )}
-        </Card>
-
-        <Card>
-          <CardHeader title="Reviewers" action={<span className="hc-caption">Verdicts</span>} />
-          {stats.reviewers.length === 0 ? (
-            <p className="hc-muted ps-empty">No verdicts in this window.</p>
-          ) : (
-            <div className="ps-scroll">
-              <BarList
-                key={days}
-                caption="Verdicts per reviewer"
-                bars={stats.reviewers.map((r) => ({
-                  name: r.name,
-                  value: r.verdicts,
-                  color: "var(--ps-signups)",
-                  tip: {
-                    title: r.name,
-                    value: plural(r.verdicts, "verdict"),
-                    share: shareOf(r.verdicts, verdicts, "the verdicts listed"),
-                    change: versus(r.change, beforeWords(days)),
-                    rows: [{ label: "Pay", value: `${r.payOre} Ore` }],
-                  },
-                }))}
-              />
-            </div>
-          )}
-        </Card>
-      </div>
+      <Grid className="ps-two" sections={top} />
+      <Grid className="ps-three" sections={bottom} />
+      <Missing sections={[...top, ...bottom]} />
     </>
   );
 }

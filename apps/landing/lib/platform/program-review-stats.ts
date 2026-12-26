@@ -258,6 +258,11 @@ export function trackGroups(rows: readonly { track: string; ownerId: string }[])
 
 const enough = (rows: readonly { ownerId: string }[]) => distinct(rows.map((row) => row.ownerId)) >= MIN_GROUP;
 
+// The hours the AI rule took off: AI-assisted time counts one third, and never more than the ship actually lost.
+export function aiCutMinutes(rows: readonly { claimed: number; total: number; ai: number | null }[]): number {
+  return sum(rows.map((row) => Math.max(0, Math.min(row.claimed - row.total, Math.round(((row.ai ?? 0) * 2) / 3)))));
+}
+
 function hourFigures(approvals: readonly Approval[]) {
   // A project approved twice in one window (an update ship) is one claim: its latest.
   const latest = [...new Map([...approvals].sort((a, b) => a.at.getTime() - b.at.getTime()).map((row) => [row.projectId, row])).values()];
@@ -338,6 +343,9 @@ export async function loadHourStats(days: StatWindow, now: Date = new Date()) {
     cuts[entry.reviewAction === "reject" ? "rejected" : "trimmed"] += Math.max(0, claimed - decided);
     cuts.lowered += entry.totalCutMinutes;
   }
+  // The AI cut is part of the lowered totals, so it is shown on its own and taken out of them.
+  const aiCut = aiCutMinutes(nowFigures.latest);
+  cuts.lowered = Math.max(0, cuts.lowered - aiCut);
 
   const groups = trackGroups(current);
   const inGroup = (tracks: readonly string[], rows: readonly Approval[]) => hoursOf(sum(rows.filter((row) => tracks.includes(row.track)).map((row) => row.minutes)));
@@ -373,6 +381,7 @@ export async function loadHourStats(days: StatWindow, now: Date = new Date()) {
     claim: enough(nowFigures.latest) ? { claimed: nowFigures.claimedHours!, cut: nowFigures.cutHours! } : null,
     cutKinds: enough(nowFigures.latest)
       ? [
+          { label: "AI time", count: hoursOf(aiCut) },
           { label: "Entries trimmed", count: hoursOf(cuts.trimmed) },
           { label: "Entries rejected", count: hoursOf(cuts.rejected) },
           { label: "Total lowered", count: hoursOf(cuts.lowered) },

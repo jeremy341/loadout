@@ -18,7 +18,12 @@ from the window before, breakdown), one tab stop per chart with arrow keys. Lege
 Each chart has a screen reader table. Track colours are set in `program-stats.css` and pass the dataviz checks in light and dark.
 Transitions are short opacity and height changes, off under reduced motion. A track with under three builders is never named.
 
-**States.** No database: not available. Nothing in the window: one short line per block. Never sample figures.
+**States.** No database: not available. Never sample figures.
+- A tab with nothing in the range: one empty state (the range, one short line, links to the longer presets, 30 and 90 days, keeping
+  the tab; both for a custom range, none at 90 days). Figures as they stand now that have values stay below it, under "As it stands
+  now". Too few builders to show says so instead.
+- Some sections empty: their cards are left out, the rest stretch to fill the row (no holes, no tall empty boxes), and one caption at
+  the foot names what is missing, small-group ones apart. A figure with no value has no tile. A bar for a small group reads "<3".
 
 **Privacy.** Counts and reviewer display names only.
 

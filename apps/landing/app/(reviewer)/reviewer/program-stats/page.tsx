@@ -8,6 +8,7 @@ import SlidingPill from "@/reviewer-dash/app/_ui/SlidingPill";
 import { Button, Input, LinkTabs, PageHeader } from "@/reviewer-dash/app/_ui/ui";
 import { rangeLabel } from "./charts/tips";
 import { Overview } from "./Overview";
+import { rangeHref as href } from "./tabs/Blank";
 import Builders from "./tabs/Builders";
 import Hours from "./tabs/Hours";
 import Reviews from "./tabs/Reviews";
@@ -19,16 +20,13 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Program stats" };
 
 const TABS: { key: string; label: string; render: (range: StatRange) => ReactNode | Promise<ReactNode> }[] = [
-  { key: "overview", label: "Overview", render: async (range) => <Overview stats={await loadProgramStats(range.days, range.end)} /> },
+  { key: "overview", label: "Overview", render: async (range) => <Overview range={range} stats={await loadProgramStats(range.days, range.end)} /> },
   { key: "tracks", label: "Tracks", render: (range) => <Tracks range={range} /> },
   { key: "reviews", label: "Reviews", render: (range) => <Reviews range={range} /> },
   { key: "hours", label: "Hours", render: (range) => <Hours range={range} /> },
   { key: "builders", label: "Builders", render: (range) => <Builders range={range} /> },
   { key: "shop", label: "Shop", render: (range) => <Shop range={range} /> },
 ];
-
-const href = (range: { days: number; from: string; to: string; custom: boolean }, tab: string) =>
-  `/program-stats?${range.custom ? `from=${range.from}&to=${range.to}` : `days=${range.days}`}${tab === "overview" ? "" : `&tab=${tab}`}`;
 
 export default async function ProgramStatsPage({ searchParams }: { searchParams: Promise<{ days?: string | string[]; from?: string | string[]; to?: string | string[]; tab?: string | string[] }> }) {
   await requirePage("owner");
@@ -39,7 +37,7 @@ export default async function ProgramStatsPage({ searchParams }: { searchParams:
   const today = range.clock.toISOString().slice(0, 10);
 
   return (
-    <div className="ps-page">
+    <div className="ps-page ps-flow">
       <PageHeader
         title="Program stats"
         actions={
@@ -47,7 +45,12 @@ export default async function ProgramStatsPage({ searchParams }: { searchParams:
             <nav className="hc-segmented" aria-label="Range">
               <SlidingPill id="program-stats-range" />
               {STAT_WINDOWS.map((n) => (
-                <Link key={n} href={href({ days: n, from: "", to: "", custom: false }, tab.key)} aria-current={!range.custom && n === range.days ? "page" : undefined} className="hc-segmented-item inline-flex items-center justify-center px-3">
+                <Link
+                  key={n}
+                  href={href({ days: n, from: "", to: "", custom: false }, tab.key)}
+                  aria-current={!range.custom && n === range.days ? "page" : undefined}
+                  className="hc-segmented-item inline-flex items-center justify-center px-3"
+                >
                   {n === 1 ? "Today" : `${n} days`}
                 </Link>
               ))}

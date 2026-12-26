@@ -4,6 +4,7 @@ import { StatTile, StatTiles } from "@/reviewer-dash/app/_components/StatTiles";
 import { Card, CardHeader } from "@/reviewer-dash/app/_ui/ui";
 import { BarList, DonutChart, TrendChart, type Bar, type Tip } from "../charts";
 import { beforeWords, dayLabel, plural, shareOf, versus, windowWords } from "../charts/tips";
+import { Grid, Missing, NoData, type Section } from "./Blank";
 
 const OUTCOME: Record<Outcome, { name: string; color: string }> = {
   approved: { name: "Approved", color: "var(--ps-compute)" },
@@ -12,7 +13,6 @@ const OUTCOME: Record<Outcome, { name: string; color: string }> = {
 };
 const PEOPLE = ["var(--ps-tools)", "var(--ps-systems)", "var(--ps-compute)", "var(--ps-hardware)", "var(--ps-signups)"];
 
-const hours = (value: number | null) => (value === null ? "-" : `${value}h`);
 const total = (rows: readonly { count: number }[]) => rows.reduce((sum, row) => sum + row.count, 0);
 
 const countBars = (rows: readonly Count[], color: string, one: string, of: string): Bar[] =>
@@ -22,10 +22,6 @@ const countBars = (rows: readonly Count[], color: string, one: string, of: strin
     color,
     tip: { title: row.label, value: plural(row.count, one), share: shareOf(row.count, total(rows), of) },
   }));
-
-function Empty({ children }: { children: string }) {
-  return <p className="hc-muted ps-empty">{children}</p>;
-}
 
 export default async function Reviews({ range }: { range: StatRange }) {
   const { days } = range;
@@ -82,75 +78,126 @@ export default async function Reviews({ range }: { range: StatRange }) {
     { title: "Wait to final verdict", key: "final" as const, color: "var(--ps-compute)" },
   ];
 
+  const answered = (key: "first" | "final") => waits.rows.map((row) => ({ label: row.label, count: row[key] }));
+  const waitCards: Section[] = waited.map((wait) => ({
+    name: wait.title,
+    empty: total(answered(wait.key)) === 0,
+    card: (
+      <Card>
+        <CardHeader title={wait.title} />
+        <BarList caption={wait.title} bars={countBars(answered(wait.key), wait.color, "ship", "answered ships")} />
+      </Card>
+    ),
+  }));
+  const backlogCard: Section = {
+    name: "Backlog by age",
+    empty: backlog.total === 0,
+    card: (
+      <Card>
+        <CardHeader title="Backlog by age" action={<span className="hc-caption">{backlog.total} now</span>} />
+        <BarList caption="Ships waiting now by age" bars={backlogBars} />
+      </Card>
+    ),
+  };
+
+  if (totals.decided === 0 && stats.ships === 0 && reviewerSeries.length === 0) {
+    return (
+      <>
+        <NoData range={range} tab="reviews" line="Verdicts and waiting times appear once ships are reviewed." />
+        <Grid className="ps-two" title="As it stands now" sections={[backlogCard]} />
+      </>
+    );
+  }
+
+  const top: Section[] = [
+    {
+      name: "Verdicts",
+      empty: totals.decided === 0,
+      card: (
+        <Card>
+          <CardHeader title="Verdicts" />
+          <TrendChart key={`${range.from}:${range.to}`} caption="Final verdicts over time by outcome" labels={labels} tips={outcomeTips} series={outcomeSeries} stacked />
+        </Card>
+      ),
+    },
+    {
+      name: "Approval rate",
+      empty: rated.length === 0,
+      card: (
+        <Card>
+          <CardHeader title="Approval rate" />
+          <div className="ps-solo">
+            <TrendChart
+              key={`${range.from}:${range.to}`}
+              caption="Approval rate over time, percent"
+              labels={rated.map((r) => r.label)}
+              tips={rateTips}
+              series={[{ name: "Approval rate", color: OUTCOME.approved.color, values: rated.map((r) => r.rate) }]}
+              filled
+            />
+          </div>
+        </Card>
+      ),
+    },
+  ];
+  const middle: Section[] = [
+    ...waitCards,
+    backlogCard,
+    {
+      name: "Resubmissions",
+      empty: stats.ships === 0,
+      card: (
+        <Card>
+          <CardHeader title="Resubmissions" />
+          <BarList
+            caption="Ships by times resubmitted"
+            bars={countBars(stats.resubmits, "var(--ps-tools)", "ship", "ships").map((bar) => ({ ...bar, name: `${bar.name}×`, tip: { ...bar.tip, title: `Resubmitted ${bar.name}×` } }))}
+          />
+        </Card>
+      ),
+    },
+  ];
+  const people: Section[] = [
+    {
+      name: "Reviewer activity",
+      empty: reviewerSeries.length === 0,
+      card: (
+        <Card>
+          <CardHeader title="Reviewer activity" action={<span className="hc-caption">All passes</span>} />
+          <TrendChart key={`${range.from}:${range.to}`} caption="Verdicts over time by reviewer" labels={labels} tips={reviewerTips} series={reviewerSeries} stacked />
+        </Card>
+      ),
+    },
+    {
+      name: "Why changes were asked",
+      empty: stats.reasons.length === 0,
+      card: (
+        <Card>
+          <CardHeader title="Why changes were asked" />
+          <DonutChart
+            caption="Needs changes verdicts by reason"
+            total={total(stats.reasons)}
+            unit="asked"
+            slices={countBars(stats.reasons, "", "verdict", "changes asked").map((bar, k) => ({ name: bar.name, value: bar.value, color: PEOPLE[k] ?? "var(--ps-other)", tip: bar.tip }))}
+          />
+        </Card>
+      ),
+    },
+  ];
+
   return (
     <>
       <StatTiles>
         <StatTile label="Final verdicts" value={totals.decided} hint={<span className="ps-change">{versus(changes.decided, before)}</span>} />
-        <StatTile label="Approval rate" value={totals.rate === null ? "-" : `${totals.rate}%`} hint={<span className="ps-change">{versus(changes.rate, before, " pts")}</span>} />
-        <StatTile label="Median to first verdict" value={hours(waits.firstHours)} hint={<span className="ps-change">{versus(changes.firstHours, before, "h")}</span>} />
-        <StatTile label="Median to final verdict" value={hours(waits.finalHours)} hint={<span className="ps-change">{versus(changes.finalHours, before, "h")}</span>} />
+        {totals.rate !== null && <StatTile label="Approval rate" value={`${totals.rate}%`} hint={<span className="ps-change">{versus(changes.rate, before, " pts")}</span>} />}
+        {waits.firstHours !== null && <StatTile label="Median to first verdict" value={`${waits.firstHours}h`} hint={<span className="ps-change">{versus(changes.firstHours, before, "h")}</span>} />}
+        {waits.finalHours !== null && <StatTile label="Median to final verdict" value={`${waits.finalHours}h`} hint={<span className="ps-change">{versus(changes.finalHours, before, "h")}</span>} />}
       </StatTiles>
 
-      <div className="ps-two">
-        <Card>
-          <CardHeader title="Verdicts" />
-          {totals.decided === 0 ? <Empty>No final verdicts in this window.</Empty> : <TrendChart key={`${range.from}:${range.to}`} caption="Final verdicts over time by outcome" labels={labels} tips={outcomeTips} series={outcomeSeries} stacked />}
-        </Card>
-        <Card>
-          <CardHeader title="Approval rate" />
-          {rated.length === 0 ? (
-            <Empty>No verdicts to rate in this window.</Empty>
-          ) : (
-            <div className="ps-solo">
-              <TrendChart key={`${range.from}:${range.to}`} caption="Approval rate over time, percent" labels={rated.map((r) => r.label)} tips={rateTips} series={[{ name: "Approval rate", color: OUTCOME.approved.color, values: rated.map((r) => r.rate) }]} filled />
-            </div>
-          )}
-        </Card>
-      </div>
-
-      <div className="ps-four">
-        {waited.map((wait) => {
-          const rows = waits.rows.map((row) => ({ label: row.label, count: row[wait.key] }));
-          return (
-            <Card key={wait.key}>
-              <CardHeader title={wait.title} />
-              {total(rows) === 0 ? <Empty>No answered ships in this window.</Empty> : <BarList caption={wait.title} bars={countBars(rows, wait.color, "ship", "answered ships")} />}
-            </Card>
-          );
-        })}
-        <Card>
-          <CardHeader title="Backlog by age" action={<span className="hc-caption">{backlog.total} now</span>} />
-          {backlog.total === 0 ? <Empty>Nothing is waiting.</Empty> : <BarList caption="Ships waiting now by age" bars={backlogBars} />}
-        </Card>
-        <Card>
-          <CardHeader title="Resubmissions" />
-          {stats.ships === 0 ? (
-            <Empty>No ships in this window.</Empty>
-          ) : (
-            <BarList caption="Ships by times resubmitted" bars={countBars(stats.resubmits, "var(--ps-tools)", "ship", "ships").map((bar) => ({ ...bar, name: `${bar.name}×`, tip: { ...bar.tip, title: `Resubmitted ${bar.name}×` } }))} />
-          )}
-        </Card>
-      </div>
-
-      <div className="ps-two">
-        <Card>
-          <CardHeader title="Reviewer activity" action={<span className="hc-caption">All passes</span>} />
-          {reviewerSeries.length === 0 ? <Empty>No verdicts in this window.</Empty> : <TrendChart key={`${range.from}:${range.to}`} caption="Verdicts over time by reviewer" labels={labels} tips={reviewerTips} series={reviewerSeries} stacked />}
-        </Card>
-        <Card>
-          <CardHeader title="Why changes were asked" />
-          {stats.reasons.length === 0 ? (
-            <Empty>No changes asked in this window.</Empty>
-          ) : (
-            <DonutChart
-              caption="Needs changes verdicts by reason"
-              total={total(stats.reasons)}
-              unit="asked"
-              slices={countBars(stats.reasons, "", "verdict", "changes asked").map((bar, k) => ({ name: bar.name, value: bar.value, color: PEOPLE[k] ?? "var(--ps-other)", tip: bar.tip }))}
-            />
-          )}
-        </Card>
-      </div>
+      <Grid className="ps-two" sections={top} />
+      <Grid className="ps-four" sections={middle} />
+      <Grid className="ps-two" sections={people} />
+      <Missing sections={[...top, ...middle, ...people]} />
     </>
   );
 }

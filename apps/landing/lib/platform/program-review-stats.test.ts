@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { buckets, capToHeld, histogram, median, OTHER_TRACKS, outcomeOf, trackGroups, waits, type VerdictRow } from "./program-review-stats";
+import { buckets, capToHeld, histogram, median, OTHER_TRACKS, outcomeOf, trackGroups, waits, type VerdictRow, aiCutMinutes } from "./program-review-stats";
 
 const NOW = new Date("2040-06-15T12:00:00Z");
 const at = (iso: string) => new Date(iso);
@@ -62,5 +62,11 @@ describe("program review stats sums", () => {
       { name: "Tools", tracks: ["Tools"] },
       { name: OTHER_TRACKS, tracks: ["Compute", "Systems"] },
     ]);
+  });
+});
+
+describe("the AI cut", () => {
+  test("is two thirds of the AI time, never more than the ship lost", () => {
+    expect(aiCutMinutes([{ claimed: 600, total: 400, ai: 300 }, { claimed: 600, total: 600, ai: 300 }, { claimed: 600, total: 540, ai: 300 }, { claimed: 600, total: 400, ai: null }])).toBe(260);
   });
 });

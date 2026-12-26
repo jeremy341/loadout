@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   APPLE_PRICE_FACTOR,
@@ -250,6 +251,14 @@ describe("the proposed catalog", () => {
 });
 
 describe("catalog photos", () => {
+  // next.config.ts lets browsers keep these files for a year, which is only safe while a changed picture gets a new name.
+  test("every shop picture carries the first eight characters of its own SHA-1 in its name", () => {
+    const folder = join(process.cwd(), "public/loadout/shop");
+    for (const name of readdirSync(folder)) {
+      const hash = createHash("sha1").update(readFileSync(join(folder, name))).digest("hex").slice(0, 8);
+      expect(name).toMatch(new RegExp(`^[a-z0-9-]+\\.${hash}\\.webp$`));
+    }
+  });
   test("every photo file exists in the public folder", () => {
     for (const entry of SHOP_ITEMS) {
       expect(existsSync(join(process.cwd(), "public", entry.photo))).toBe(true);

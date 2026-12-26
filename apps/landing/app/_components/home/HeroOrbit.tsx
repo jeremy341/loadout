@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useMotionPreference } from "../motion-preference";
+import { PRIZE_PHOTOS, type PrizePhoto } from "./prize-photos";
 import { StickerImage } from "./StickerImage";
 
 // The hero's right side (Owner, 20 Dec 2026): the planned prizes ride one spiral path around a tilted ball. Each prize sits
@@ -13,7 +14,7 @@ import { StickerImage } from "./StickerImage";
 // Everything that moves is written straight to the DOM each frame, so React renders once; the only state is which prize
 // is at the front, for the caption. With motion off (system reduced motion or the site's Reduce motion setting) the ball
 // stays still at a fixed, readable pose and takes no pointer input.
-export type Gear = { photo: string; width: number; height: number; label: string; ore: string };
+export type Gear = { photo: PrizePhoto; width: number; height: number; label: string; ore: string };
 
 const STEP = 2.4; // radians of longitude between neighbouring prizes
 const SPREAD = 0.78; // latitude, in radians either side of the equator
@@ -208,7 +209,7 @@ export function HeroOrbit({ gear }: { gear: readonly Gear[] }) {
       <ul className="zorbit-list">
         {gear.map((item, index) => (
           <li key={item.photo} ref={(node) => { items.current[index] = node; }} style={initial[index]}>
-            <StickerImage className="zsticker" src={`/loadout/prizes/${item.photo}.webp`} alt={item.label} width={item.width} height={item.height} sizes="(min-width: 1400px) 210px, (min-width: 900px) 180px, 150px" priority={index < 2} draggable={false} />
+            <StickerImage className="zsticker" src={PRIZE_PHOTOS[item.photo]} alt={item.label} width={item.width} height={item.height} sizes="(min-width: 1400px) 210px, (min-width: 900px) 180px, 150px" priority={index < 2} draggable={false} />
           </li>
         ))}
       </ul>

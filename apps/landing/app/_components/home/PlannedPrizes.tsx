@@ -2,6 +2,7 @@ import { shopItemById, type ShopItem } from "@/lib/platform/shop";
 import { ART } from "./art";
 import { AsciiField } from "./AsciiField";
 import { PrizeCarousel } from "./PrizeCarousel";
+import { PRIZE_PHOTOS } from "./prize-photos";
 import { StickerImage } from "./StickerImage";
 
 // Planned prizes (.ulpi/design/prize-record.md, homepage-redesign.md): one example per planned category, cut out like zine
@@ -32,7 +33,7 @@ export function PlannedPrizes() {
           return (
             <li className="zsheet zprize" key={category}>
               <div className="zprize-photo">
-                <StickerImage className="zsticker" src={`/loadout/prizes/${photo}.webp`} alt="" width={width} height={height} sizes="160px" />
+                <StickerImage className="zsticker" src={PRIZE_PHOTOS[photo]} alt="" width={width} height={height} sizes="160px" />
               </div>
               <div className="zprize-body">
                 <span className="zprize-kind">

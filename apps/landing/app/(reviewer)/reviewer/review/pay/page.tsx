@@ -10,7 +10,7 @@ import NotAvailableYet from "@/reviewer-dash/app/_ui/NotAvailableYet";
 import { Card, CardHeader, Details, EmptyRow, Field, Input, Table } from "@/reviewer-dash/app/_ui/ui";
 import { DeskFlash, DeskForm } from "../../fulfillment/DeskForm";
 import "../../fulfillment/desk.css";
-import { payOut, savePay } from "./actions";
+import { payEveryone, payOut, savePay, switchAutoPay } from "./actions";
 import { OreForm } from "./OreForm";
 
 export const metadata = { title: "Pay and perks" };
@@ -49,6 +49,7 @@ export default async function ReviewPayPage() {
     );
   }
   const [settings, rows] = await Promise.all([loadPaySettings(), reviewerRows()]);
+  const totalDue = rows.reduce((sum, row) => sum + row.ore, 0);
   const milestones = settings.perks.map((p, i) => ({ id: `perk-${i + 1}`, reviews: p.reviews, label: p.perk || `Milestone ${i + 1}`, perk: p.perk }));
   const perkRows = [...settings.perks, ...Array.from({ length: SPARE_PERK_ROWS }, () => null)];
 
@@ -102,6 +103,24 @@ export default async function ReviewPayPage() {
 
       <div className="flex min-w-0 flex-col gap-6">
       <DeskFlash>
+      <Card>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="font-bold">Automatic payouts: {settings.autoPay ? "on" : "off"}</p>
+            <p className="hc-caption text-sm">{settings.autoPay ? "Pay lands on balances with each verdict." : "Pay builds up as owed until you pay it."}</p>
+          </div>
+          <div className="flex flex-wrap items-start gap-2">
+            <DeskForm action={switchAutoPay} submit={settings.autoPay ? "Turn off" : "Turn on"} pending="Saving..." variant="outline">
+              <input type="hidden" name="autoPay" value={settings.autoPay ? "off" : "on"} />
+            </DeskForm>
+            {totalDue > 0 && (
+              <DeskForm action={payEveryone} submit={`Pay all ${totalDue} Ore`} pending="Paying..." confirm={`Put ${totalDue} Ore on reviewers' balances?`}>
+                {null}
+              </DeskForm>
+            )}
+          </div>
+        </div>
+      </Card>
       <Card padding="flush">
         <CardHeader title="Reviewers" icon="leaders" count={rows.length} />
         <div className="stk">

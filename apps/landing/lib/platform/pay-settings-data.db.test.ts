@@ -14,7 +14,7 @@ mock.module("./session", () => ({ ...realSession, requireAccess: async () => vie
 const { db } = await import("./db");
 const { reviewVerdict } = await import("./review-actions");
 const { DEFAULT_PAY } = await import("./pay-settings");
-const { loadPaySettings, savePaySettings, payableByReviewer, payReviewer } = await import("./pay-settings-data");
+const { loadPaySettings, savePaySettings, payableByReviewer, payReviewer, setAutoPay, settleShipPay } = await import("./pay-settings-data");
 
 const IDLE = { status: "idle" } as const;
 // A different number for every rate, so a row can only have come from the right one.
@@ -177,6 +177,19 @@ describe.skipIf(!HAS_DB)("reviewer pay against the database", () => {
     expect(await due(reviewer)).toEqual({ ore: 0, waiting: 2 });
     await db().project.update({ where: { id: ship.id }, data: { status: "approved" } });
     expect(await due(reviewer)).toEqual({ ore: 2, waiting: 0 });
+  });
+
+  test("switched off, a verdict leaves pay owed; the rates form keeps the switch as it is", async () => {
+    const reviewer = await person("manual");
+    const ship = await project(reviewer);
+    await row(reviewer, ship.id, "approve", 2);
+    expect((await setAutoPay(false, owner)).ok).toBe(true);
+    expect((await savePaySettings(Object.fromEntries(Object.entries(await loadPaySettings()).filter(([key]) => key !== "autoPay")), owner)).ok).toBe(true);
+    expect((await loadPaySettings()).autoPay).toBe(false);
+    await db().$transaction((tx) => settleShipPay(tx, ship.id, "Ship", new Date()));
+    expect(await ledger(reviewer)).toHaveLength(0);
+    expect((await payableByReviewer()).find((entry) => entry.reviewerId === reviewer)?.ore).toBe(2);
+    expect((await setAutoPay(true, owner)).ok).toBe(true);
   });
 
   test("paying writes one confirmed ledger entry, marks only the due rows, and cannot pay twice", async () => {

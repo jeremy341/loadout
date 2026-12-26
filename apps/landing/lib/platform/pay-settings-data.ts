@@ -15,15 +15,20 @@ export async function loadPaySettings(client: Client = db()): Promise<PaySetting
 }
 
 export async function savePaySettings(input: Record<string, unknown>, actorId: string): Promise<{ ok: true } | { ok: false; message: string }> {
-  const checked = checkPaySettings(input);
-  if (!checked.ok) return checked;
-  await db().$transaction(async (tx) => {
+  return db().$transaction(async (tx) => {
     const before = await loadPaySettings(tx);
+    // The rates form leaves automatic payouts as they are; only the switch sends it.
+    const checked = checkPaySettings({ autoPay: before.autoPay, ...input });
+    if (!checked.ok) return checked;
     const settings = checked.value as unknown as Prisma.InputJsonValue;
     await tx.paySetting.upsert({ where: { id: "pay" }, create: { id: "pay", settings, updatedById: actorId }, update: { settings, updatedById: actorId } });
     await recordAudit(tx, { actorId, action: "pay_settings.update", targetType: "pay_settings", targetId: "pay", reason: "An owner changed reviewer pay.", before: before as unknown as Prisma.InputJsonValue, after: settings });
+    return { ok: true as const };
   });
-  return { ok: true };
+}
+
+export async function setAutoPay(autoPay: boolean, actorId: string) {
+  return savePaySettings({ ...(await loadPaySettings()), autoPay }, actorId);
 }
 
 const VERDICT_KINDS = ["approve", "needs-changes", "ban"];
@@ -56,10 +61,11 @@ export async function payableByReviewer(client: Client = db()): Promise<Payable[
   return [...out.values()];
 }
 
-// Pay goes onto balances as verdicts land, as in Pixl. Called in the verdict's own transaction once a verdict other than a
+// Unless an owner switched automatic payouts off, pay goes onto balances as verdicts land, as in Pixl. Called in the verdict's own transaction once a verdict other than a
 // first-pass approval is recorded: that settles every pending row on the ship, the first reviewer's included (an overturned
 // first pass keeps its pay). No projectId on the entry, so a later unship never takes review pay back as builder hours.
 export async function settleShipPay(tx: Prisma.TransactionClient, projectId: string, title: string, now: Date): Promise<void> {
+  if (!(await loadPaySettings(tx)).autoPay) return;
   const rows = await tx.reviewPayout.findMany({ where: { projectId, status: "pending" } });
   for (const row of rows) {
     const changed = await tx.reviewPayout.updateMany({ where: { id: row.id, status: "pending" }, data: { status: "paid", paidAt: now } });

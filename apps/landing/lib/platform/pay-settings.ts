@@ -16,6 +16,8 @@ export type PaySettings = {
   /** When the bonus stops. null runs until an owner sets it back to 100. */
   bonusEndsAt: string | null;
   perks: Perk[];
+  /** Off keeps verdict pay owed until an owner pays it, for while funds are being built up. */
+  autoPay: boolean;
 };
 
 export const PAY_MAX = 1000;
@@ -32,6 +34,7 @@ export const DEFAULT_PAY: PaySettings = {
   bonusPercent: 100,
   bonusEndsAt: null,
   perks: [10, 25, 50, 100].map((reviews) => ({ reviews, perk: "" })),
+  autoPay: true,
 };
 
 export const RATE_KEYS = ["t1Approve", "t1Changes", "t2Approve", "t2Changes", "t2Ban"] as const;
@@ -102,5 +105,5 @@ export function checkPaySettings(input: Record<string, unknown>): Checked {
   if (ends && Number.isNaN(ends.getTime())) return { ok: false, message: "Give the bonus end as a date." };
   const perks = perkList(input.perks);
   if (!perks) return { ok: false, message: `Each perk needs a review count of at least 1 and text up to ${PERK_TEXT_MAX} characters.` };
-  return { ok: true, value: { ...value, bonusPercent: bonus, bonusEndsAt: ends ? ends.toISOString() : null, perks } };
+  return { ok: true, value: { ...value, bonusPercent: bonus, bonusEndsAt: ends ? ends.toISOString() : null, perks, autoPay: input.autoPay !== false } };
 }

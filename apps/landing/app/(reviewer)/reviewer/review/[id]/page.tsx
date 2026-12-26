@@ -61,6 +61,7 @@ import { noFraudScore } from "@/lib/platform/fraud/no-score";
 import { fieldsForTrack } from "@/lib/platform/review-fields";
 import { ClampText } from "@/reviewer-dash/app/_components/ClampText";
 import { journalPhotos } from "@/reviewer-dash/lib/journalPhotos";
+import { doubleDipCheck } from "@/reviewer-dash/lib/doubleDipCheck";
 import { DoubleDipBanner } from "@/reviewer-dash/app/_components/DoubleDipBanner";
 import { ChecksToLookAt, FraudChecksPanel } from "@/reviewer-dash/app/_components/FraudChecksPanel";
 import { ReviewPipelineSteps } from "@/reviewer-dash/app/_components/ReviewPipelineSteps";
@@ -295,6 +296,8 @@ export default async function ReviewDetail({
   const commitsPromise = fetchCommits(p.repo_url).then((commits) => attachCommitEvidence(commits, p.id));
   const yswsPromise = yswsShipsForReview(p.users?.slack_id, p.repo_url, p.demo_url);
   const ownerHandlePromise = slackHandle(p.users?.slack_id);
+  // A real ship carries the double-dip check saved when it was submitted; a sample ship carries its note on the row.
+  const dipPromise = isReal ? doubleDipCheck(p.id) : Promise.resolve(undefined);
   // Hardware ships carry a bill of materials; reviewers read its parts alongside the stored Lapse links.
   const bomPromise = p.kind === "hardware" && p.bom_url ? fetchBomRows(p.bom_url) : null;
   const claimHandlePromise = claimedByOther ? slackHandle(claimedByOther) : null;
@@ -1040,7 +1043,9 @@ export default async function ReviewDetail({
             <div className="rv-desk-links">{projectLinks}</div>
           </div>
 
-          <DoubleDipBanner systemNote={p.system_note} />
+          <Suspense fallback={null}>
+            <Await promise={dipPromise}>{(dip) => <DoubleDipBanner systemNote={dip ? (dip.status === "flagged" && !dip.earlier ? dip.systemNote : "") : p.system_note} />}</Await>
+          </Suspense>
           <PrecheckCallout view={precheckView(p)} />
 
           {!p.used_ai && (
@@ -1186,14 +1191,16 @@ export default async function ReviewDetail({
 
           <Suspense fallback={<CardSkeleton lines={6} />}>
             <Await
-              promise={Promise.all([commitsPromise, yswsPromise, ownerHandlePromise, lapsesPromise, isReal ? journalPhotos(p.id) : Promise.resolve({})])}
+              promise={Promise.all([commitsPromise, yswsPromise, ownerHandlePromise, lapsesPromise, isReal ? journalPhotos(p.id) : Promise.resolve({}), dipPromise])}
             >
-              {([commits, yswsArchive, ownerHandle, lapses, photos]) => (
+              {([commits, yswsArchive, ownerHandle, lapses, photos, dip]) => (
                 <ReviewDetailTabs
                   projectId={p.id}
                   commits={commits}
                   journals={journals}
                   journalPhotos={photos}
+                  dipCheck={dip}
+                  demoUrl={p.demo_url ?? null}
                   contributorNames={Object.fromEntries(
                     contributorsFor(ownerNameFor(ownerHandle)).map((c) => [c.userId, c.name]),
                   )}

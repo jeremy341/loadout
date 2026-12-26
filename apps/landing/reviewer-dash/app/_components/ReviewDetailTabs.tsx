@@ -10,6 +10,8 @@ import type { HackatimePersonReport, LapseEvidence } from "@/reviewer-dash/lib/h
 import type { JournalRow, ReviewAuditRow } from "@/reviewer-dash/lib/db";
 import type { JournalPhoto } from "@/reviewer-dash/lib/journalPhotos";
 import { ClampText } from "@/reviewer-dash/app/_components/ClampText";
+import { DipCheckPanel } from "@/reviewer-dash/app/_components/DipCheckPanel";
+import type { DipCheck } from "@/reviewer-dash/lib/doubleDipCheck";
 import type { ReviewArchiveStatus, YswsShip } from "@/reviewer-dash/lib/ysws";
 import { CommitList } from "@/reviewer-dash/app/_components/CommitList";
 import { renderMarkdown } from "@/reviewer-dash/lib/markdown";
@@ -150,6 +152,23 @@ function Section({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
+// The verdicts so far in one line, so a second reviewer sees at a glance whether changes were ever asked for.
+export function reviewTally(audits: readonly Pick<ReviewAuditRow, "verdict">[]): string {
+  const changes = audits.filter((a) => a.verdict === "needs_changes").length;
+  const approvals = audits.filter((a) => a.verdict === "approved" || a.verdict === "first_pass_approved").length;
+  const parts = [`${audits.length} past ${audits.length === 1 ? "review" : "reviews"}`];
+  if (changes > 0) parts.push(`${changes} asked for changes`);
+  if (approvals > 0) parts.push(`${approvals} ${approvals === 1 ? "approval" : "approvals"}`);
+  return parts.join(" · ");
+}
+
+// What the reviewer of that verdict opened, and how long they had the ship open.
+export function reviewEffort(v: Pick<ReviewAuditRow, "total_seconds" | "repo_opened" | "demo_opened">): string {
+  const minutes = Math.round(v.total_seconds / 60);
+  const time = minutes < 1 ? "under a minute" : `${minutes} min`;
+  return `${time} on the ship · repo ${v.repo_opened ? "opened" : "not opened"} · demo ${v.demo_opened ? "opened" : "not opened"}`;
+}
+
 // Where an entry stands this cycle, in words, so an entry nobody has looked at never reads like an approved one.
 function decisionState(action: string | null | undefined, cut: boolean): { label: string; tone: Tone } {
   if (action === "approve-all") return { label: "Approved", tone: "success" };
@@ -265,6 +284,8 @@ export function ReviewDetailTabs({
   canViewAiTime,
   journalDecisions = true,
   journalPhotos = {},
+  dipCheck,
+  demoUrl = null,
 }: {
   projectId: number;
   commits: CommitResult;
@@ -289,6 +310,9 @@ export function ReviewDetailTabs({
   /** Owner or second-pass reviewer only - hidden from first-pass-only reviewers. */
   canViewAiTime: boolean;
   journalDecisions?: boolean;
+  /** A real ship's saved double-dip check, null when none is saved. Left out for a sample ship. */
+  dipCheck?: DipCheck | null;
+  demoUrl?: string | null;
   /** Each entry's photos, by entry number. */
   journalPhotos?: Record<number, JournalPhoto[]>;
 }) {
@@ -318,7 +342,7 @@ export function ReviewDetailTabs({
 
   const yswsMatches = yswsShips.filter((s) => s.urlMatch);
   // A count of 0 reads as "checked, none found", so the tab shows no number until something was compared.
-  const yswsFound = yswsMatches.length + (yswsImport ? 1 : 0);
+  const yswsFound = yswsMatches.length + (yswsImport ? 1 : 0) + (dipCheck?.matches.length ?? 0);
   const multipleContributors = hackatimeReports.length > 1 || Object.keys(contributorNames).length > 1;
 
   // An update ship shows its own entries; the ones approved on an earlier ship fold away, read only, since their hours were credited.
@@ -497,7 +521,9 @@ export function ReviewDetailTabs({
             </Callout>
           </div>
         )}
-        {yswsArchiveStatus === "not_connected" ? (
+        {dipCheck !== undefined ? (
+          <DipCheckPanel check={dipCheck} repoUrl={repoUrl} demoUrl={demoUrl} />
+        ) : yswsArchiveStatus === "not_connected" ? (
           <div className="p-4">
             <Callout tone="warning" icon="important">
               Not run: no archive of other programs is connected, so this ship was not compared with any. Do not treat this as a
@@ -572,8 +598,10 @@ export function ReviewDetailTabs({
             This is the first time anyone is reviewing it.
           </EmptyState>
         ) : (
+          <>
+          <p className="hc-caption border-b border-[var(--border)] px-4 py-2 text-sm">{reviewTally(reviewAudits)}</p>
           <ul>
-            {reviewAudits.map((v) => {
+            {reviewAudits.map((v, index) => {
               const meta = VERDICT_LABEL[v.verdict] ?? { label: v.verdict.replaceAll("_", " "), tone: "neutral" as const };
               const sections = v.audit_note ? parseAuditNote(v.audit_note) : null;
               const sectionKeys = sections
@@ -583,7 +611,7 @@ export function ReviewDetailTabs({
               const hasMore = sectionKeys.length > 0 || !!v.note?.trim() || answers.length > 0 || !!v.no_fraud_score;
               return (
                 <li key={v.id} className="hc-list-row p-3">
-                  <details className="hc-details">
+                  <details className="hc-details rv-review" open={index === 0}>
                     <summary>
                       <Badge tone={meta.tone}>{meta.label}</Badge>
                       <span className="min-w-0 flex-1">
@@ -591,13 +619,17 @@ export function ReviewDetailTabs({
                         {/* An unship, a lifted ban or an hour correction carries no hours of its own. */}
                         {v.claimed_hours !== null && (
                           <Muted>
-                            {v.approved_hours !== null && v.approved_hours !== v.claimed_hours
-                              ? ` · ${v.claimed_hours}h → ${v.approved_hours}h ${creditWord(v.verdict)}`
-                              : ` · ${v.claimed_hours}h ${creditWord(v.verdict)}`}
+                            {/* A verdict that credits nothing shows the claim only. */}
+                            {v.approved_hours === null
+                              ? ` · ${v.claimed_hours}h claimed`
+                              : v.approved_hours !== v.claimed_hours
+                                ? ` · ${v.claimed_hours}h → ${v.approved_hours}h ${creditWord(v.verdict)}`
+                                : ` · ${v.claimed_hours}h ${creditWord(v.verdict)}`}
                           </Muted>
                         )}
                       </span>
                       <Muted className="text-xs font-normal">{formatDateTime(v.created_at)}</Muted>
+                      {v.note?.trim() && <span className="rv-review-preview hc-caption text-sm font-normal">{v.note}</span>}
                     </summary>
                     <div className="hc-details-body flex flex-col gap-3">
                       {v.no_fraud_score && <p className="text-sm font-bold">No fraud score was run.</p>}
@@ -613,12 +645,14 @@ export function ReviewDetailTabs({
                         </Section>
                       )}
                       {!hasMore && <p className="hc-caption text-sm">No additional notes.</p>}
+                      {v.total_seconds > 0 && <p className="hc-caption text-xs">{reviewEffort(v)}</p>}
                     </div>
                   </details>
                 </li>
               );
             })}
           </ul>
+          </>
         )}
       </div>
 

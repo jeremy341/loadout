@@ -61,6 +61,22 @@
   background: var(--sunken);
 }
 
+/* A closed past review shows the start of its note to the builder on a line of its own. */
+.rv-review summary {
+  flex-wrap: wrap;
+}
+
+.rv-review-preview {
+  flex-basis: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rv-review[open] .rv-review-preview {
+  display: none;
+}
+
 /* The "Set" status takes no dot until it has something to say. */
 .rv-evidence .hc-save-status:empty::before {
   display: none;

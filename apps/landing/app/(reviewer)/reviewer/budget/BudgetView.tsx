@@ -5,6 +5,7 @@ import {
   fundingEstimate,
   oreCents,
   ordersByMonth,
+  ordersByWeek,
   oreByTrack,
   PLATFORM_BUDGET_CENTS,
   platformCentsPerDay,
@@ -17,8 +18,8 @@ import { config } from "@/reviewer-dash/app/_generated/config";
 import { StatTile, StatTiles } from "@/reviewer-dash/app/_components/StatTiles";
 import { Card, CardHeader, PageHeader } from "@/reviewer-dash/app/_ui/ui";
 import type { ReactNode } from "react";
-import { BarList } from "../program-stats/charts";
-import { plural, shareOf, trackColor } from "../program-stats/charts/tips";
+import { BarList, TrendChart, type Tip } from "../program-stats/charts";
+import { dayLabel, plural, shareOf, trackColor } from "../program-stats/charts/tips";
 import "@/reviewer-dash/app/_ui/stacked-table.css";
 // The Program stats look (cards, tiles, graphs); budget.css adds what is only here.
 import "../program-stats/program-stats.css";
@@ -31,6 +32,7 @@ const hoursText = (hours: number) => hours.toLocaleString("en-GB", { maximumFrac
 export function BudgetView({ data, cash, children }: { data: BudgetData; cash: Cash; children?: ReactNode }) {
   const owed = reserves(data);
   const months = ordersByMonth(data.orders);
+  const weeks = ordersByWeek(data.orders, data.readAt);
   const tracks = oreByTrack(data.tracks);
   const funding = fundingEstimate(data);
   const ledger = cash.state === "ok" ? cash.ledger : null;
@@ -38,7 +40,14 @@ export function BudgetView({ data, cash, children }: { data: BudgetData; cash: C
   const remaining = remainingCashCents(cash, owed.totalMaxCents);
   const oreUsd = (ore: number) => `${formatOre(ore)} · ${formatUsd(oreCents(ore))}`;
   const peak = Math.max(1, ...owed.lines.map((line) => line.maxCents));
-  const monthCents = months.reduce((sum, row) => sum + row.cents, 0);
+  const orderCents = months.reduce((sum, row) => sum + row.cents, 0);
+  const day = (date: Date) => dayLabel(date.toISOString().slice(0, 10));
+  const weekTips: Tip[] = weeks.map((row) => ({
+    title: `${day(row.from)} to ${day(row.to)}`,
+    value: formatUsd(row.cents),
+    share: shareOf(row.cents, orderCents, "all order costs"),
+    rows: [{ label: "Orders", value: String(row.orders) }, { label: "Ore paid", value: formatOre(row.ore) }],
+  }));
   const trackOre = tracks.reduce((sum, row) => sum + row.ore, 0);
 
   return (
@@ -93,6 +102,26 @@ export function BudgetView({ data, cash, children }: { data: BudgetData; cash: C
         </div>
       </Card>
 
+      <div className="ps-two">
+      <Card className="bud-fund min-w-0">
+        <CardHeader title="Expected funding" action={<span className="hc-caption">Estimate, not cash received</span>} />
+        <p className="bud-say">
+          {hoursText(funding.hours)} approved {funding.hours === 1 ? "hour" : "hours"} × {formatUsd(UNIFIED_FUNDING_CENTS_PER_HOUR)}, once shipped to Unified.
+        </p>
+        <BarList
+          caption="Expected funding against costs"
+          bars={[
+            { name: "Expected funding", value: funding.fundingCents, color: "var(--ps-compute)", note: "Not money received." },
+            { name: "May still pay", value: funding.owedCents, color: "var(--ps-systems)", note: "At most, from the reserves." },
+            { name: "Past order items", value: funding.pastOrderCents, color: "var(--ps-hardware)", note: "Before discounts, not actual spend." },
+          ].map((bar) => ({ ...bar, label: formatUsd(bar.value), tip: { title: bar.name, value: formatUsd(bar.value), note: bar.note } }))}
+        />
+        <dl className="bud-result">
+          <dt>Estimated left<span>Funding less both costs. Not a balance.</span></dt>
+          <dd>{formatUsd(funding.leftCents)}</dd>
+        </dl>
+      </Card>
+
       <Card className="min-w-0">
         <CardHeader title="Cash" action={<span className="hc-caption">{ledger ? "From HCB, cached for one minute" : "HCB bank account"}</span>} />
         <dl className="bud-flow">
@@ -130,32 +159,7 @@ export function BudgetView({ data, cash, children }: { data: BudgetData; cash: C
           />
         )}
       </Card>
-
-      <Card className="min-w-0">
-        <CardHeader title="Expected funding" action={<span className="hc-caption">Estimate, not cash received</span>} />
-        <dl className="bud-flow">
-          <div>
-            <dt>Expected funding</dt>
-            <dd>{formatUsd(funding.fundingCents)}</dd>
-            <dd className="bud-how">{hoursText(funding.hours)} approved {funding.hours === 1 ? "hour" : "hours"} × {formatUsd(UNIFIED_FUNDING_CENTS_PER_HOUR)}, once shipped to Unified</dd>
-          </div>
-          <div>
-            <dt>Minus what we may still pay</dt>
-            <dd>{formatUsd(funding.owedCents)}</dd>
-            <dd className="bud-how">At most, from above</dd>
-          </div>
-          <div>
-            <dt>Minus past order items</dt>
-            <dd>{formatUsd(funding.pastOrderCents)}</dd>
-            <dd className="bud-how">Before discounts, not actual spend</dd>
-          </div>
-          <div className="bud-left">
-            <dt>Estimated left</dt>
-            <dd>{formatUsd(funding.leftCents)}</dd>
-            <dd className="bud-how">Not a balance</dd>
-          </div>
-        </dl>
-      </Card>
+      </div>
 
       <StatTiles label="Platform budget">
         <StatTile label="Platform budget" value={formatUsd(PLATFORM_BUDGET_CENTS)} hint={`For the whole ${RUN_DAYS}-day run`} />
@@ -164,27 +168,28 @@ export function BudgetView({ data, cash, children }: { data: BudgetData; cash: C
 
       <div className="ps-two">
         <Card>
-          <CardHeader title="Orders by month" action={months.length > 0 ? <span className="hc-caption">Item cost before discounts</span> : undefined} />
-          {months.length === 0 ? (
+          <CardHeader title="Order costs by week" action={weeks.length > 0 ? <span className="hc-caption">USD, before discounts</span> : undefined} />
+          {weeks.length === 0 ? (
             <p className="hc-muted ps-empty">No orders yet.</p>
           ) : (
-            <div className={months.length > 6 ? "ps-scroll" : undefined}>
-              <BarList
-                caption="Orders by month"
-                bars={months.map((row) => ({
-                  name: row.month,
-                  value: row.cents,
-                  color: "var(--ps-signups)",
-                  label: `${formatUsd(row.cents)} · ${plural(row.orders, "order")}`,
-                  tip: {
-                    title: row.month,
-                    value: formatUsd(row.cents),
-                    share: shareOf(row.cents, monthCents, "all order costs"),
-                    rows: [{ label: "Orders", value: String(row.orders) }, { label: "Ore paid", value: formatOre(row.ore) }],
-                  },
-                }))}
+            <>
+              <TrendChart
+                caption="Order costs by week, before discounts"
+                labels={weeks.map((row) => day(row.to))}
+                tips={weekTips}
+                filled
+                height={180}
+                series={[{ name: "Order costs (USD)", color: "var(--ps-signups)", values: weeks.map((row) => row.cents / 100) }]}
               />
-            </div>
+              <dl className="bud-months">
+                {[...months].reverse().map((row) => (
+                  <div key={row.month}>
+                    <dt>{row.month}</dt>
+                    <dd>{formatUsd(row.cents)} · {plural(row.orders, "order")}</dd>
+                  </div>
+                ))}
+              </dl>
+            </>
           )}
         </Card>
 
@@ -221,6 +226,25 @@ export function BudgetView({ data, cash, children }: { data: BudgetData; cash: C
         {data.reviewers.length === 0 ? (
           <p className="hc-muted ps-empty">No reviewer pay yet.</p>
         ) : (
+          <>
+          <p className="bud-say">Ore earned by each reviewer: solid is paid, faint is still owed.</p>
+          <div className="bud-reviewbars">
+            <BarList
+              caption="Reviewer pay, paid and still owed"
+              bars={data.reviewers.map((row) => ({
+                name: row.name,
+                value: row.paidOre + row.pendingOre,
+                fill: row.paidOre,
+                color: "var(--ps-signups)",
+                label: `${formatOre(row.pendingOre)} owed of ${formatOre(row.paidOre + row.pendingOre)}`,
+                tip: {
+                  title: row.name,
+                  value: `${oreUsd(row.paidOre + row.pendingOre)} earned`,
+                  rows: [{ label: "Paid", value: oreUsd(row.paidOre) }, { label: "Still owed", value: oreUsd(row.pendingOre) }],
+                },
+              }))}
+            />
+          </div>
           <div className="stk">
             <div className="hc-table-wrap" role="region" aria-label="Reviewer earnings" tabIndex={0}>
               <table className="hc-table">
@@ -240,6 +264,7 @@ export function BudgetView({ data, cash, children }: { data: BudgetData; cash: C
               </table>
             </div>
           </div>
+          </>
         )}
       </Card>
 

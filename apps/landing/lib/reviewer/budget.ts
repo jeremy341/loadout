@@ -218,6 +218,28 @@ export function ordersByMonth(orders: readonly BudgetOrder[]): MonthRow[] {
   return rows.map((row) => ({ month: row.label, orders: row.orders, ore: row.ore, cents: oreCents(row.base), share: busiest === 0 ? 0 : Math.round((row.ore / busiest) * 100) }));
 }
 
+// Orders in seven-day groups ending at now, oldest first, from the week of the first order and never fewer than four. cents is the item
+// cost before discounts, as in ordersByMonth. No orders gives no weeks.
+export type WeekRow = { from: Date; to: Date; orders: number; ore: number; cents: number };
+
+export function ordersByWeek(orders: readonly BudgetOrder[], now: Date): WeekRow[] {
+  if (!orders.length) return [];
+  const week = 7 * 86_400_000;
+  const age = (order: BudgetOrder) => Math.max(0, Math.floor((now.getTime() - order.placedAt.getTime()) / week));
+  const count = Math.max(4, 1 + Math.max(...orders.map(age)));
+  return Array.from({ length: count }, (_, i) => {
+    const back = count - 1 - i;
+    const mine = orders.filter((order) => age(order) === back);
+    return {
+      from: new Date(now.getTime() - (back + 1) * week + 86_400_000),
+      to: new Date(now.getTime() - back * week),
+      orders: mine.length,
+      ore: mine.reduce((sum, order) => sum + order.paidOre, 0),
+      cents: oreCents(mine.reduce((sum, order) => sum + Math.max(order.baseOre, order.paidOre), 0)),
+    };
+  });
+}
+
 // ---- Ore by track ----
 
 // Approved hours in each track across the players, and how many of them have hours in it.

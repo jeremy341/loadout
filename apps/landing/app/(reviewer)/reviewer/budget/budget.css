@@ -5,32 +5,57 @@
 .bud-page .hc-table :is(th, td) { white-space: nowrap; }
 .bud-page .hc-table :is(th, td):not(:first-child) { text-align: right; }
 
+/* Read at arm's length: this page sets its type a step or two above the desk's captions. */
+.ps-page.bud-page { gap: 16px; }
+.bud-page .hc-card { padding: 24px; }
+.bud-page .hc-card-header { margin-bottom: 14px; }
+.bud-page .hc-card-header .hc-heading { font-size: var(--t-title-2); }
+.bud-page .hc-caption, .bud-page .hc-eyebrow { font-size: var(--t-body); }
+.bud-page .hc-table th { font-size: var(--t-body); }
+.bud-page .hc-table td { font-size: var(--t-headline); padding-block: 14px; }
+.bud-page .hc-stat-value { font-size: calc(var(--t-title-1) * 1.2); }
+.bud-page .ps-empty, .bud-page .ps-hbar, .bud-page .ps-tip { font-size: var(--t-headline); }
+.bud-page .ps-tick, .bud-page .ps-axis, .bud-page .ps-legend button { font-size: var(--t-callout); }
+
 /* The headline and, beside it when there is room, what makes it up. */
-.bud-hero { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px 24px; align-items: start; }
-.bud-total { margin: 4px 0 0; font-size: 2.75rem; line-height: 1.1; font-weight: var(--w-strong); font-variant-numeric: tabular-nums; }
-.bud-sub { margin: 0; font-size: var(--t-callout); }
-.bud-facts { display: flex; flex-wrap: wrap; gap: 4px 24px; margin: 12px 0 0; }
-.bud-facts dt { font-size: var(--t-caption); color: var(--secondary); }
-.bud-facts dd { margin: 0; font-size: var(--t-headline); font-weight: var(--w-strong); font-variant-numeric: tabular-nums; }
-.bud-rate { margin: 12px 0 0; font-size: var(--t-caption); max-width: 46ch; }
-.bud-bar { display: block; height: 6px; margin-top: 4px; border-radius: 3px; background: var(--sunken); overflow: hidden; }
-.bud-bar > span { display: block; height: 100%; border-radius: 3px; background: var(--ps-signups); }
+.bud-hero { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px 32px; align-items: start; }
+.bud-total { margin: 6px 0 2px; font-size: 3.5rem; line-height: 1.05; font-weight: var(--w-strong); font-variant-numeric: tabular-nums; }
+.bud-sub { margin: 0; font-size: var(--t-headline); }
+.bud-facts { display: flex; flex-wrap: wrap; gap: 8px 32px; margin: 16px 0 0; }
+.bud-facts dt { font-size: var(--t-body); color: var(--secondary); }
+.bud-facts dd { margin: 0; font-size: var(--t-title-2); font-weight: var(--w-strong); font-variant-numeric: tabular-nums; }
+.bud-rate { margin: 16px 0 0; max-width: 46ch; }
+.bud-bar { display: block; height: 10px; margin-top: 8px; border-radius: 5px; background: var(--sunken); overflow: hidden; }
+.bud-bar > span { display: block; height: 100%; border-radius: 5px; background: var(--ps-signups); }
 .bud-sum td { font-weight: var(--w-strong); }
 
-/* Expected funding, what comes off it and what is left, in one row that wraps. */
-.bud-flow { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); gap: 12px 24px; margin: 0; }
-.bud-flow dt { font-size: var(--t-caption); color: var(--secondary); }
-.bud-flow dd { margin: 0; font-size: var(--t-title-2); font-weight: var(--w-strong); font-variant-numeric: tabular-nums; }
-.bud-flow dd.bud-how { font-size: var(--t-caption); font-weight: var(--w-regular); color: var(--secondary); }
-.bud-flow dd.bud-none { color: var(--secondary); font-size: var(--t-headline); font-weight: var(--w-medium); }
-.bud-subhead { margin: 16px 0 4px; padding-top: 10px; border-top: 1px solid var(--border); font-size: var(--t-caption); color: var(--secondary); }
+/* The cash figures, two or more to a row. */
+.bud-flow { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 18px 24px; margin: 0; }
+.bud-flow dt { font-size: var(--t-body); color: var(--secondary); }
+.bud-flow dd { margin: 0; font-size: var(--t-title-1); font-weight: var(--w-strong); font-variant-numeric: tabular-nums; }
+.bud-flow dd.bud-how { font-size: var(--t-body); font-weight: var(--w-regular); color: var(--secondary); }
+.bud-flow dd.bud-none { color: var(--secondary); font-size: var(--t-title-3); font-weight: var(--w-medium); }
+.bud-subhead { margin: 20px 0 6px; padding-top: 14px; border-top: 1px solid var(--border); font-size: var(--t-body); color: var(--secondary); }
 .bud-left { border-left: 2px solid var(--border-strong); padding-left: 12px; }
 
-/* The bar lists here show two figures at the end of a row. */
-.bud-page .ps-hbar { grid-template-columns: minmax(0, 9rem) minmax(24px, 1fr) auto; }
+.bud-say { margin: 0 0 12px; font-size: var(--t-body); color: var(--secondary); }
+.bud-result { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin: 16px 0 0; padding-top: 14px; border-top: 1px solid var(--border); }
+.bud-result dt { font-size: var(--t-headline); font-weight: var(--w-medium); }
+.bud-result dt span { display: block; font-size: var(--t-body); font-weight: var(--w-regular); color: var(--secondary); }
+.bud-result dd { margin: 0; font-size: calc(var(--t-title-1) * 1.2); font-weight: var(--w-strong); font-variant-numeric: tabular-nums; }
+.bud-months { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 14px 0 0; }
+.bud-months dt { font-size: var(--t-body); color: var(--secondary); }
+.bud-months dd { margin: 0; font-size: var(--t-headline); font-variant-numeric: tabular-nums; }
+.bud-reviewbars { margin-bottom: 16px; }
 
-.bud-more { display: grid; gap: 8px; font-size: var(--t-callout); }
-.bud-more ul { list-style: disc; margin: 0; padding-left: 32px; max-width: 100ch; }
+/* Larger bar lists, with room for a name and one or two figures. */
+.bud-page .ps-hbar { grid-template-columns: minmax(0, 10rem) minmax(24px, 1fr) 13rem; min-height: 40px; gap: 12px; }
+.bud-page .ps-htrack { height: 16px; }
+.bud-page .bud-fund .ps-hbar { grid-template-columns: minmax(0, 10rem) minmax(24px, 1fr) 6.5rem; }
+
+.bud-more { display: grid; gap: 8px; }
+.bud-more .hc-details > summary { font-size: var(--t-headline); padding: 16px 24px; }
+.bud-more ul { list-style: disc; margin: 0; padding-left: 40px; max-width: 100ch; font-size: var(--t-headline); }
 
 @media (min-width: 1200px) {
   .bud-hero { grid-template-columns: minmax(230px, 290px) minmax(0, 1fr); }
@@ -42,4 +67,10 @@
 }
 @media (max-width: 519.98px) {
   .bud-page .hc-stat-grid > li:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+@media (max-width: 519.98px) {
+  .bud-page .hc-card { padding: 16px; }
+  .bud-total { font-size: 2.75rem; }
+  .bud-page .ps-hbar, .bud-page .bud-fund .ps-hbar { grid-template-columns: minmax(0, 1fr) auto; row-gap: 4px; padding-block: 6px; font-size: var(--t-body); }
+  .bud-page .ps-htrack { grid-column: 1 / -1; grid-row: 2; }
 }

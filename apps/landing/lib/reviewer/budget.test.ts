@@ -12,6 +12,7 @@ import {
   oreByTrack,
   oreCents,
   ordersByMonth,
+  ordersByWeek,
   PLATFORM_BUDGET_CENTS,
   platformCentsPerDay,
   reserves,
@@ -169,6 +170,16 @@ describe("the tables", () => {
     expect(rows[0].month).toBe("Nov 2026");
     expect(Math.max(...rows.map((row) => row.share))).toBe(100);
     expect(ordersByMonth([])).toEqual([]);
+  });
+
+  test("orders by week run oldest first, at least four weeks, and add up to every order", () => {
+    const now = new Date("2026-12-26T12:00:00Z");
+    const at = (daysAgo: number): BudgetOrder => ({ open: false, placedAt: new Date(now.getTime() - daysAgo * 86_400_000), paidOre: 10, baseOre: 20 });
+    expect(ordersByWeek([], now)).toEqual([]);
+    expect(ordersByWeek([at(0)], now).map((row) => row.orders)).toEqual([0, 0, 0, 1]);
+    const rows = ordersByWeek([at(1), at(8), at(40)], now);
+    expect(rows.map((row) => row.orders)).toEqual([1, 0, 0, 0, 1, 1]);
+    expect(rows.at(-1)).toMatchObject({ ore: 10, cents: oreCents(20), to: now });
   });
 
   test("Ore by track covers the four tracks at ten Ore an hour", () => {

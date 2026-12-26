@@ -37,6 +37,10 @@ const SCOPES: readonly (readonly [RegExp, DataScope | null])[] = [
   // The Overview only reads, and labels its own figures when they are fixtures.
   [/^\/$/, null],
   [/^\/notify(\/|$)/, null],
+  // The Ore log only reads real ledger rows, and shows nothing without a database.
+  [/^\/ore(\/|$)/, null],
+  // Program stats only reads real counts, and shows nothing without a database.
+  [/^\/program-stats(\/|$)/, null],
   // The ideas list draws its own note when its posts are samples; the real ones need none.
   [/^\/ideas(\/|$)/, null],
   [/^\/mcp(\/|$)/, { ...SAVED, text: "Tokens are saved to the database. Only a hash of each token is kept, and every MCP call is recorded in the audit history." }],

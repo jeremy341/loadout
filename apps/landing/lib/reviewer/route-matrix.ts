@@ -119,6 +119,8 @@ export const ROUTES: readonly RouteEntry[] = [
   page("/news", "news/page.tsx", "owner"),
   page("/forms", "forms/page.tsx", "owner"),
   page("/budget", "budget/page.tsx", "owner"),
+  page("/ore", "ore/page.tsx", "owner"),
+  page("/program-stats", "program-stats/page.tsx", "owner"),
   page("/shop", "shop/page.tsx", "owner"),
   page("/shop-detail", "shop-detail/page.tsx", "owner"),
   page("/operations", "operations/page.tsx", "owner"),

@@ -104,6 +104,8 @@ export function buildNav(access: AdminAccess): NavModel {
         ])],
         [owner, { href: "/operations", label: "Operations", glyph: "clock" }],
         [owner, { href: "/budget", label: "Budget", glyph: "payment" }],
+        [owner, { href: "/ore", label: "Ore", glyph: "purse-fill" }],
+        [owner, { href: "/program-stats", label: "Program stats", glyph: "analytics" }],
         [owner, { ...hub({ href: "/review/macros", label: "Review settings", glyph: "settings" }, [
           { href: "/review/macros", label: "Review macros", glyph: "docs" },
           { href: "/review/fields", label: "Review fields", glyph: "checkbox" },

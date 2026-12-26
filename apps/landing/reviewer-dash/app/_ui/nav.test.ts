@@ -120,6 +120,8 @@ const ADDED_FOR_OWNERS = [
   "/mcp",
   "/news",
   "/operations",
+  "/ore",
+  "/program-stats",
   "/review/macros",
   "/review/fields",
   "/review/pay",
@@ -250,7 +252,7 @@ describe("the nav offers each role exactly what it did, plus the new owner pages
     expect(railItems(owner).map((item) => item.label)).toEqual([
       "Overview", "Review", "Projects", "Tickets", "Fulfilment",
       "Builders", "Reviewers", "Team & roles", "Notify",
-      "Moderation", "Community", "Operations", "Budget", "Review settings",
+      "Moderation", "Community", "Operations", "Budget", "Ore", "Program stats", "Review settings",
       "MCP access",
     ]);
     // The no-review marker takes reviewing from an owner but not their menu, as before.

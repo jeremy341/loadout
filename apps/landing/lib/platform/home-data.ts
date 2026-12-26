@@ -18,6 +18,7 @@ import { lockFor, priceFor } from "./shop";
 import { shopItemFromDb } from "./shop-data";
 import { checkShip, firstTriggerBlocker, type ShipBlocker } from "./ship-gate";
 import { shipSources } from "./ship-sources";
+import { activeSalePercent } from "./shop-sale-data";
 import { uploadsEnabled } from "./uploads";
 import { listSaved } from "./wishlist-data";
 
@@ -77,11 +78,12 @@ export async function homeNextStep(viewer: { id: string; email: string }): Promi
 }
 
 export async function homeSummary(personId: string) {
-  const [profile, balances, tracks, saved] = await Promise.all([
+  const [profile, balances, tracks, saved, sale] = await Promise.all([
     getOwnProfile(personId),
     ledgerBalances(personId),
     trackProgressForPerson(personId),
     listSaved(personId),
+    activeSalePercent(),
   ]);
 
   // The first saved item that is still in the shop, at this builder's price.
@@ -90,7 +92,7 @@ export async function homeSummary(personId: string) {
   for (const id of saved) {
     const item = await shopItemFromDb(id);
     if (!item) continue;
-    const price = priceFor(item, approved);
+    const price = priceFor(item, approved, sale);
     goal = { item, price, lock: lockFor(item, approved), ...towards(balances.confirmed, price.final) };
     break;
   }

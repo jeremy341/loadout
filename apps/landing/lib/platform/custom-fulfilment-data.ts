@@ -14,6 +14,7 @@ import { tellCustomOrderBuilder } from "./custom-orders-data";
 import { customOrderNotice } from "./order-notices";
 import { db } from "./db";
 import { budgetCents, formatUsd } from "./fulfilment-desk";
+import { holdsDeskRole } from "./fulfilment-data";
 import { fulfilmentCancelled, fulfilmentPaid } from "./notices";
 import { customOrderShortId } from "./custom-orders";
 import { appendLedger, lockPerson, type Result } from "./orders-data";

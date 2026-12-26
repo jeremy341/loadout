@@ -84,6 +84,7 @@ function NoteCard({ row, ids }: { row: ReviewAuditRow; ids: Map<string, string> 
       <details className="mt-1">
         <summary className="hc-link w-fit cursor-pointer py-1 text-sm">Notes</summary>
         <div className="mt-2 grid gap-2">
+          {row.no_fraud_score && <p className="font-bold">No fraud score was run.</p>}
           {sections.map((section) => <NoteBlock key={section.key} title={section.label} text={section.text} />)}
           {wholeNote && <p className="whitespace-pre-wrap break-words">{wholeNote}</p>}
           {builderNote && <NoteBlock title="Note to builder" text={builderNote} />}

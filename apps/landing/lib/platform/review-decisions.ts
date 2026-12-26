@@ -265,15 +265,6 @@ export function mayUnship(actor: ReviewActor, ship: ShipFacts): Checked<true> {
   return yes(true);
 }
 
-// Move a parked ship on without its fraud score: an owner, never on their own ship or a held one.
-export function maySkipFraudScore(actor: ReviewActor, ship: ShipFacts): Checked<true> {
-  if (ship.status !== "fraud-review") return deny("Only a ship waiting for its fraud score can be moved on.");
-  const own = authorizeShip({ ...actor, selfReview: false }, ship);
-  if (!own.ok) return own;
-  if (!actor.isOwner) return deny("Only an owner can move a ship on without its fraud score.");
-  if (ship.heldAt) return deny("This project is on hold or banned.");
-  return yes(true);
-}
 
 // Send a ship in the second pass back to the first pass, for an owner or a final reviewer (Pixl's sendBackToFirstPass). A ban proposal
 // is not sent back: an owner confirms or overturns it with the verdict. A held ship waits until its hold is released.

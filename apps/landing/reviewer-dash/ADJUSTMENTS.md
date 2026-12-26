@@ -575,3 +575,12 @@ Brief: `.ulpi/design/reviewer-hackatime-tab.md`. Matches Pixl's `HackatimePanel`
 - `HackatimeDetail.tsx` (`HackatimePerson`): coding sessions through `loadSessions` (`lib/platform/hackatime/review-evidence.ts`), counted from the spans commits already use; trust factor, `HackatimeBreakdown.tsx` donut and time by file stay behind `LOADOUT_HACKATIME_REVIEW_DETAIL`. Read once, when the tab is first opened.
 - Not taken from Pixl: "% of all-time" per project, because it would show how much a builder codes elsewhere.
 - `ChartFills.tsx`: the budget page's pattern fills, now shared. Sample ships fill the charts from their own journal days, languages and trust.
+
+## Hand edits the copy script would have undone (25 Dec 2026)
+
+These copied files had been edited here but were not in `ADJUSTED.txt`, so a re-run of the copy script would have put Pixl's version back. They are listed now:
+
+- `DoubleDipBanner.tsx`, `doubleDip.test.ts`: LOADOUT wording for the double-dip notice.
+- `OptionsEditor.tsx`: accessible names on its controls.
+- `bklitTheme.ts`, `components/charts/grid-lines.tsx`: chart colours come from the desk tokens.
+- `lib/endingScore.ts`: the scoring window comes from LOADOUT's environment variables.

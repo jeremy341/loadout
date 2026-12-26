@@ -406,9 +406,10 @@ export async function stopEvent(formData: FormData): Promise<void> {
   await requirePage("owner");
   const id = text(formData, "id", 64);
   if (writeTarget() === "db" && !isSampleId(id)) {
+    const by = await personId();
     let problem = "";
     try {
-      await stopDbEvent(id, await personId());
+      await stopDbEvent(id, by);
     } catch (error) {
       problem = error instanceof Error && error.message ? error.message : "The event could not be stopped.";
     }
@@ -553,9 +554,10 @@ export async function decideFormSubmission(formData: FormData): Promise<void> {
   if (decision !== "accepted" && decision !== "rejected") return;
   const word = decision === "accepted" ? "Accepted" : "Rejected";
   if (writeTarget() === "db" && !isSampleId(id)) {
+    const by = await personId();
     let problem = "";
     try {
-      await decideDbSubmission(id, decision, text(formData, "note", 1000), await personId());
+      await decideDbSubmission(id, decision, text(formData, "note", 1000), by);
     } catch (error) {
       problem = problemOf(error, "The decision could not be saved.");
     }
@@ -575,9 +577,10 @@ export async function markFormSubmissionInteresting(formData: FormData): Promise
   const id = text(formData, "id", 64);
   const note = text(formData, "note", 1000);
   if (writeTarget() === "db" && !isSampleId(id)) {
+    const by = await personId();
     let problem = "";
     try {
-      await setDbSubmissionInterest(id, true, await personId(), new Date(), note);
+      await setDbSubmissionInterest(id, true, by, new Date(), note);
     } catch (error) {
       problem = problemOf(error, "The submission could not be kept.");
     }

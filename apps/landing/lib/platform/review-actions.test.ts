@@ -780,26 +780,6 @@ describe("a lowered total is shared between the entries once", () => {
   });
 });
 
-describe("moving a parked ship on without its fraud score", () => {
-  const parked = () => makeShip({ status: "fraud-review", facts: { status: "fraud-review", claimedBy: null, claimedAt: null, claimHeartbeatAt: null } });
-  const reason = "The fraud service is not configured, so no score is coming.";
-
-  it("lets an owner move it to the second pass and keeps the reason in the notes", async () => {
-    viewer = makeViewer({ access: { isOwner: true, isReviewer: true, canSecondPass: true, reviewQueues: "both" } });
-    ship = parked();
-    expect((await A.skipFraudScore(IDLE, form({ reason }))).status).toBe("saved");
-    expect((call("project.updateMany")?.args[0] as { data: { status: string } }).data.status).toBe("second-pass");
-    expect(auditActions()).toEqual(["review.fraud_skip", "review.note"]);
-  });
-
-  it("refuses anyone who is not an owner", async () => {
-    viewer = makeViewer({ access: { isOwner: false, isReviewer: true, canSecondPass: true, reviewQueues: "both" } });
-    ship = parked();
-    expect((await A.skipFraudScore(IDLE, form({ reason }))).status).toBe("error");
-    expect(call("project.updateMany")).toBeUndefined();
-  });
-});
-
 describe("review questions on a verdict", () => {
   const ran = { id: "ran", label: "Ran it locally", help: "", kind: "checkbox" as const, options: [], required: true, tracks: [], position: 0, archived: false };
   const wiring = { id: "wire", label: "Wiring checked", help: "", kind: "checkbox" as const, options: [], required: true, tracks: ["Hardware"], position: 1, archived: false };

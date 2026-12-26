@@ -614,7 +614,9 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
   };
   const personMinutes = caps.value.size === 0 ? {} : { personMinutes: Object.fromEntries([...new Set(fresh.map((entry) => entry.authorId))].map((authorId) => [authorId, fresh.filter((entry) => entry.authorId === authorId).reduce((sum, entry) => sum + keptNow(entry), 0)])) };
   const fieldAnswers = answers.value.length === 0 ? {} : { fieldAnswers: answers.value };
-  const base = { claimedMinutes: ship.claimedMinutes, approvedMinutes: keptMinutes, priorApprovedMinutes: ship.approvedMinutes, reviewer: viewer.displayName, ...evidence, ...personMinutes, ...fieldAnswers, ...(selfReviewed ? { selfReview: true } : {}) };
+  // A final-pass verdict on a ship that never got its fraud score says so in the audit record.
+  const unscored = stage !== "first-pass" && (await noFraudScore(db(), ship));
+  const base = { claimedMinutes: ship.claimedMinutes, approvedMinutes: keptMinutes, priorApprovedMinutes: ship.approvedMinutes, reviewer: viewer.displayName, ...evidence, ...personMinutes, ...fieldAnswers, ...(selfReviewed ? { selfReview: true } : {}), ...(unscored ? { fraudScore: SCORE_NOT_RUN } : {}) };
   const guard = { id: ship.id, status: ship.status, claimedBy: actor.id, heldAt: null, ...LIVE_PROJECT };
   // A verdict also ends a sent-back ship's place at the front of the queue.
   const reviewedAs = { statusChangedAt: now, revertedAt: null, ...CLEAR_CLAIM };
@@ -1075,28 +1077,6 @@ export async function sendBackShip(_prev: FormState, formData: FormData): Promis
     refresh(ship);
     if (voidPayout) await payoutRemoved({ id: ship.id }, now);
     return { status: "saved", message: `Saved. The ship is back in the first-pass queue.${payoutRemovalNote(removal)}` };
-  });
-}
-
-// A ship parked for its fraud score moves to the second pass without one (owner only). It is for a ship the fraud service will
-// never score, so the reason is kept where the final reviewer reads it: the audit log and the ship's notes.
-export async function skipFraudScore(_prev: FormState, formData: FormData): Promise<FormState> {
-  const { viewer, actor } = await context();
-  const ship = await shipFrom(formData);
-  if (!ship) return error(NOT_FOUND);
-  const gate = maySkipFraudScore(actor, ship.facts);
-  if (!gate.ok) return error(gate.message);
-  const reason = checkReason(formData.get("reason"));
-  if (!reason.ok) return error(reason.message, "reason");
-  return run(async () => {
-    const now = new Date();
-    await db().$transaction(async (tx) => {
-      must(await tx.project.updateMany({ where: { id: ship.id, status: PARKED_STATUS, heldAt: null, ...LIVE_PROJECT }, data: { status: "second-pass", statusChangedAt: now } }));
-      await audit(tx, { actorId: actor.id, action: "review.fraud_skip", ship, reason: reason.reason, before: { status: PARKED_STATUS }, after: { status: "second-pass", reviewer: viewer.displayName } });
-      await audit(tx, { actorId: actor.id, action: "review.note", ship, reason: reason.reason, after: { body: `Moved to Spot check without a fraud score: ${reason.reason}`, reviewer: viewer.displayName } });
-    });
-    refresh(ship);
-    return { status: "saved", message: "Saved. The ship is in Spot check, without a fraud score." };
   });
 }
 

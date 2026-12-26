@@ -47,6 +47,10 @@ export async function listGoals(): Promise<GoalRow[]> {
   })));
 }
 
+export async function openGoals(): Promise<GoalRow[]> {
+  return (await listGoals()).filter((goal) => goal.closedAt === null);
+}
+
 // ---- Era contributions ----
 
 export type EraContribution = { id: string; title: string; handle: string | null; points: number };

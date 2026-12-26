@@ -6,7 +6,7 @@
 import { db } from "./db";
 import { REVIEWER_GRANT } from "./food-grant";
 import { foodGrantStatus } from "./food-grant-data";
-import { isActivePerson } from "./orders-data";
+import { isActivePerson, lockPerson } from "./orders-data";
 import { canSave } from "./shop-rules";
 
 export type SaveResult = { ok: true } | { ok: false; message: string };
@@ -22,8 +22,8 @@ export async function saveItem(personId: string, itemId: string): Promise<SaveRe
     const verdict = canSave(count, Boolean(already));
     if (!verdict.ok) return verdict;
 
-  const item = await db().shopItem.findFirst({ where: { id: itemId, active: true, deletedAt: null, OR: [{ reservedForId: null }, { reservedForId: personId }] }, select: { id: true } });
-  if (!item || (itemId === REVIEWER_GRANT.id && (await foodGrantStatus(personId)).available === 0)) return { ok: false, message: "That item is not in the shop." };
+    const item = await tx.shopItem.findFirst({ where: { id: itemId, active: true, deletedAt: null, OR: [{ reservedForId: null }, { reservedForId: personId }] }, select: { id: true } });
+    if (!item || (itemId === REVIEWER_GRANT.id && (await foodGrantStatus(personId, tx)).available === 0)) return { ok: false, message: "That item is not in the shop." };
 
     await tx.shopSave.upsert({
       where: { personId_itemId: { personId, itemId } },

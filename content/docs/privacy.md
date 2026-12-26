@@ -12,7 +12,7 @@ Everything on this page is in **Settings**, under **Privacy and data**. LOADOUT 
 
 Once the mailing address check is on, sign-in asks Hack Club Auth for your address. There's no address form on LOADOUT. For the ship check, your account keeps only a yes or no: whether Hack Club Auth had a complete address when you last signed in. Your download includes that answer, and deleting your account removes it.
 
-The team can also send parcels to that address. Then an encrypted copy is held while you're signed in, and on an order until it's delivered or cancelled. [owner: confirm] when this is switched on.
+The team can also send parcels to that address. Then an encrypted copy is held while you're signed in, and on an order until it's delivered or cancelled. It is not switched on yet.
 
 ## Public stats {#stats}
 

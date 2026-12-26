@@ -34,7 +34,7 @@ import {
 import { iso, PROJECTS } from "../lib/sample/index";
 import { patchProject, store } from "../lib/sample/store";
 import { peopleStore, playerById, playerEdits, TeamChangeRefused, undoPersistedTeamRoleChange, type UndoCheck } from "../lib/sample/people-data";
-import { getTeamRoleTarget, isOwnerTarget, rememberTeamChange, setTeamPerms, type TeamChange } from "../lib/teamPerms";
+import { getTeamRoleTarget, isOwnerTarget, rememberTeamChange, setTeamPerms, TeamTargetMissing, type TeamChange } from "../lib/teamPerms";
 import { sampleStaffEnabled } from "../lib/sample/role-grants";
 import { refererClean, refererPath, withNotice } from "../lib/sample/referer";
 import { safeRedirectPath } from "../lib/safeUrl";
@@ -157,7 +157,7 @@ async function staffKey(formData: FormData): Promise<string> {
     if (found.length > 1) await fail(`More than one account matches "${typed}". Use the exact Slack ID.`);
     if (found.length === 1) return found[0].handle ?? found[0].slackId ?? found[0].id;
   }
-  if (!sampleStaffEnabled()) await fail(`No account has the handle or Slack ID "${typed}". They need to sign in once first. Nothing was changed.`);
+  if (!sampleStaffEnabled()) await fail("Nobody with that handle or Slack ID has an account here yet. Ask them to sign in once, then add them.");
   return lower;
 }
 
@@ -169,7 +169,10 @@ async function addToTeam(formData: FormData, to: { words: string; back: string; 
   try {
     await setTeamPerms(access, { slackId: key, ...(await to.change(key)) });
   } catch (error) {
-    problem = error instanceof Error && error.message ? error.message : "That person could not be added.";
+    // A refusal or a missing account is said on the page. Anything else is a fault and is thrown.
+    if (error instanceof TeamChangeRefused) problem = error.message;
+    else if (error instanceof TeamTargetMissing) problem = "Nobody with that handle or Slack ID has an account here yet. Ask them to sign in once, then add them.";
+    else throw error;
   }
   if (problem) await fail(problem, to.back);
   redirect(withNotice(await refererClean(to.back), "ok", `Added ${key} as ${to.words}.`));

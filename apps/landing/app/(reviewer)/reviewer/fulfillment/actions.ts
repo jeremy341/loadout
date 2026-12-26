@@ -97,7 +97,7 @@ export const unclaimDeskOrder = guardedAction("fulfilment.unclaim", "fulfiller",
 );
 
 export const unfulfilDeskOrder = guardedAction("fulfilment.unfulfil", "owner", async (access, _prev: FormState, formData: FormData) =>
-  transition(formData, (orderId) => orders.unfulfilOrder(orderId, as(access), formData.get("reason")), "Undone. The order is placed again. The fulfiller keeps the payout."),
+  transition(formData, (orderId) => orders.unfulfilOrder(orderId, as(access), formData.get("reason")), "Undone. The order is placed again. The fulfiller keeps the Ore already paid and the buyer is not refunded."),
 );
 
 // The link or code is a secret. It goes straight to the data layer, which seals it; it is never echoed back in a message.

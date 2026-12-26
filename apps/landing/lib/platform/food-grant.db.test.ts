@@ -89,7 +89,6 @@ describe.skipIf(!HAS_DB)("buying the food grant", () => {
     expect((await api.saveItem(id, REVIEWER_GRANT.id)).ok).toBe(false);
     expect(await buy(id)).toMatchObject({ ok: false, refusal: { code: "unknown_item" } });
     expect(await api.shopItemFromDb(REVIEWER_GRANT.id)).toBeNull();
-    expect((await api.listShopItems()).some((item) => item.id === REVIEWER_GRANT.id)).toBe(false);
   });
 
   test("cancelled verdicts do not count", async () => {

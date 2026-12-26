@@ -15,6 +15,8 @@ export function ReviewClosed({
   isFinalStage,
   ownProposal = false,
   ownPass = false,
+  noScoreComing = false,
+  continueForm,
 }: {
   projectId: number;
   status: string;
@@ -26,6 +28,10 @@ export function ReviewClosed({
   isFinalStage: boolean;
   ownProposal?: boolean;
   ownPass?: boolean;
+  /** Telescreen is off and ships may move on without a score (fraud/config.ts). */
+  noScoreComing?: boolean;
+  /** The button that moves a parked ship on, for someone who may. */
+  continueForm?: ReactNode;
 }) {
   if (banned)
     return (
@@ -67,6 +73,14 @@ export function ReviewClosed({
     return (
       <Callout tone="neutral" icon="clock">
         You proposed this ban. Another final reviewer or an owner has to confirm or overturn it.
+      </Callout>
+    );
+  if (status === "fraud_review" && noScoreComing)
+    return (
+      <Callout tone="warning" icon="important">
+        Passed the first review. Telescreen is not set up, so no fraud score will come. An owner or a final reviewer can move it to
+        Spot check without one; the Ore stays pending until the final verdict.
+        {continueForm}
       </Callout>
     );
   if (ownPass)

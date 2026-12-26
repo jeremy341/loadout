@@ -42,7 +42,6 @@ import { FirstPassCard } from "@/reviewer-dash/app/_components/FirstPassCard";
 import {
   beginReviewClaim,
   rerunShipEvidence,
-  moveToSpotCheck,
   sendBackToFirstPass,
   continueWithoutFraudScore,
   unshipProject,
@@ -245,6 +244,11 @@ export default async function ReviewDetail({
   const gateShip = { status: p.status, isReal, isHeld, isBanned: !!p.banned_at, isShelved: !!shelved, isOwn, isProposedBan };
   const deskShip = isReal ? (await loadReal()).shipFor(p.id) : null;
   const finalReviewer = access.isOwner || access.canSecondPass;
+  // A software ship that has no fraud score and will get none (lib/platform/fraud/no-score.ts). Said on the desk at every stage
+  // after the first pass, and the button shows to the people the action accepts.
+  const noScoreComing = approvesWithoutFraudScore();
+  const unscored = !!deskShip && ["fraud_review", "second_review", "approved"].includes(p.status) && (await noFraudScore(db(), deskShip));
+  const canSkipScore = unscored && noScoreComing && p.status === "fraud_review" && finalReviewer && access.isReviewer && !isOwn;
   const shippedAt = (p as { shipped_at?: string | null }).shipped_at ?? null;
 
   // ---- Read-only evidence lookups. Hackatime and Lapse come from stored rows; only the YSWS archive may be external.
@@ -311,7 +315,6 @@ export default async function ReviewDetail({
         : unshipWarning(p.status)
       : null;
   const canSendBack = sendBackRefusal(access, gateShip) === null && canReview;
-  const canSkipFraud = isReal && p.status === "fraud_review" && access.isOwner && !isOwn && !isHeld && !shelved;
   // Viewing must never reserve a project; only an explicit POST may claim it.
   const currentClaim = activeReviewClaim(p, Date.now(), REVIEW_LOCK_MS);
   const hasActiveClaim = currentClaim === viewer;
@@ -377,7 +380,6 @@ export default async function ReviewDetail({
     return approvedOn && report && report.totalSeconds !== null ? round1(secondsSince(report.days, approvedOn) / 3600) : null;
   };
   const precheckRow = shipChecks.current.find((row) => row.kind === "precheck") ?? null;
-  const ownerJournalHoursOnly = sumHours(ownerJournals, true);
 
   const collaboratorHours = acceptedCollaborators.map((c) => {
     const cJournalHours = sumHours(journals.filter((j) => j.user_id === c.user_id), true);
@@ -761,6 +763,11 @@ export default async function ReviewDetail({
 
   const reviewTab = (
     <div className="flex flex-col gap-4 pt-4">
+      {unscored && (
+        <Callout tone="warning" icon="important">
+          <strong>No fraud score was run on this ship.</strong> Telescreen did not check it, so your review is the only fraud check.
+        </Callout>
+      )}
       {firstPassBlock}
       {/* Read where the verdict is made, by the same people who may see the fraud score. */}
       {isReal && isFinalStage && (canViewAiTime || access.canFraudReview) && (
@@ -853,6 +860,20 @@ export default async function ReviewDetail({
           isFinalStage={isFinalStage}
           ownProposal={ownProposal}
           ownPass={ownPass}
+          noScoreComing={noScoreComing && p.kind !== "hardware"}
+          continueForm={canSkipScore ? (
+            <form action={continueWithoutFraudScore} className="mt-3">
+              <input type="hidden" name="projectId" value={p.id} />
+              <ActionButton
+                variant="cream"
+                size="sm"
+                pendingLabel="Moving..."
+                confirm="No fraud score was run on this ship. Move it to Spot check without one? The audit record will say so."
+              >
+                Continue without a fraud score
+              </ActionButton>
+            </form>
+          ) : null}
         />
       )}
       {flagshipCard}
@@ -863,7 +884,7 @@ export default async function ReviewDetail({
   const canShare = share !== null && (share.token !== null || (access.isOwner && share.canCreate));
   // The ban button is in the verdict form, which someone previewing another reviewer's ship does not get.
   const banOnReviewTab = canReview && canBan && !claimedByOther;
-  const noActions = !showHold && !canSkipFraud && !canSendBack && !unshipNote && firstPassPay === null && !canExtend && !banOnReviewTab && !canShare;
+  const noActions = !showHold && !canSendBack && !unshipNote && firstPassPay === null && !canExtend && !banOnReviewTab && !canShare;
   const actionsTab = (
     <div className="flex flex-col gap-4 pt-4">
       {showHold && (
@@ -884,19 +905,6 @@ export default async function ReviewDetail({
         </Details>
       )}
 
-
-      {canSkipFraud && (
-        <Details summary="Move to Spot check without a fraud score">
-          <form action={moveToSpotCheck} className="flex flex-col gap-3">
-            <input type="hidden" name="projectId" value={p.id} />
-            <p className="hc-caption text-sm">Skips the fraud score, and the Ore stays pending.</p>
-            <Textarea aria-label="Why skip the fraud score" name="reason" required rows={2} placeholder="Why move this on without a score (internal)..." />
-            <ActionButton variant="cream" pendingLabel="Moving..." confirm="Move this ship to Spot check without a fraud score?">
-              Move to Spot check
-            </ActionButton>
-          </form>
-        </Details>
-      )}
 
       {canSendBack && (
         <Details summary="Send back to first pass">

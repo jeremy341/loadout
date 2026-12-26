@@ -79,7 +79,7 @@ describe.skipIf(!HAS_DB)("the staff shop against the database", () => {
     // Two units are ordered after the owner's page showed 10.
     await db().shopOptionStock.updateMany({ where: { itemId: ID, option: "" }, data: { stock: 8 } });
     const refused = await admin.setShopItemStock(ID, "", 10, "owner-1", 10);
-    expect(refused).toMatchObject({ ok: false, message: expect.stringContaining("now 8, not 10") });
+    expect(refused).toMatchObject({ ok: false, message: expect.stringContaining("there are 8 now") });
     expect((await db().shopOptionStock.findFirstOrThrow({ where: { itemId: ID, option: "" } })).stock).toBe(8);
     expect(await admin.setShopItemStock(ID, "", 12, "owner-1", 8)).toEqual({ ok: true });
     expect((await db().shopOptionStock.findFirstOrThrow({ where: { itemId: ID, option: "" } })).stock).toBe(12);

@@ -20,16 +20,6 @@ import { shopItemFromRow, stockForNewItem } from "./shop-rules";
 
 export type ShopItemView = ShopItem & { stock: number | null };
 
-export async function listShopItems(): Promise<ShopItemView[]> {
-  if ((await db().shopItem.count()) === 0) return SHOP_ITEMS.map((item) => ({ ...item, stock: null }));
-  const rows = await db().shopItem.findMany({
-    where: { id: { not: REVIEWER_GRANT.id }, active: true, deletedAt: null, reservedForId: null },
-    include: { stock: true },
-    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-  });
-  return rows.map(toView);
-}
-
 export async function shopItemFromDb(id: string): Promise<ShopItemView | null> {
   if ((await db().shopItem.count()) === 0) {
     const base = shopItemById(id);

@@ -223,6 +223,7 @@ PATH=$node_dir:/usr/local/bin:/usr/bin:/bin
 25,55 * * * * root bash $CURRENT_LINK/apps/landing/scripts/run-cron-job.sh fraud-robert-sync $SHARED_ENV >>/var/log/loadout-cron.log 2>&1
 47 * * * * root bash $CURRENT_LINK/apps/landing/scripts/run-cron-job.sh review-assignments $SHARED_ENV >>/var/log/loadout-cron.log 2>&1
 34 * * * * root bash $CURRENT_LINK/apps/landing/scripts/run-cron-job.sh auto-tidy $SHARED_ENV >>/var/log/loadout-cron.log 2>&1
+35 4 * * * root bash $CURRENT_LINK/apps/landing/scripts/run-cron-job.sh erasure $SHARED_ENV >>/var/log/loadout-cron.log 2>&1
 EOF
   if ! install -m 644 "$tmp" "$cron_file"; then
     rm -f "$tmp"

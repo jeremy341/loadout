@@ -124,8 +124,8 @@ export type DeskShip = {
 // The queue and the counts need only whose hours each entry holds. The text of every entry of every ship is read for one ship at a
 // time (loadDeskShip, loadDeskJournals), so the list does not grow with what builders have written.
 const journalOrder = [{ createdAt: "asc" }, { id: "asc" }] satisfies Prisma.JournalEntryOrderByWithRelationInput[];
-const journalSelect = { id: true, seq: true, title: true, body: true, hours: true, status: true, reviewAction: true, keptMinutes: true, totalCutMinutes: true, reviewReason: true, authorId: true, createdAt: true, editedAt: true, lapseUrl: true } satisfies Prisma.JournalEntrySelect;
-const listJournalSelect = { authorId: true, hours: true, keptMinutes: true } satisfies Prisma.JournalEntrySelect;
+const journalSelect = { id: true, seq: true, title: true, body: true, hours: true, status: true, reviewAction: true, keptMinutes: true, totalCutMinutes: true, reviewReason: true, authorId: true, createdAt: true, editedAt: true, lapseUrl: true, tracked: true } satisfies Prisma.JournalEntrySelect;
+const listJournalSelect = { authorId: true, hours: true, keptMinutes: true, tracked: true } satisfies Prisma.JournalEntrySelect;
 
 export type DeskListShip = Omit<DeskShip, "journals"> & { journals: { authorId: string; hours: number; minutes: number; keptMinutes: number | null }[] };
 
@@ -186,10 +186,6 @@ const baseSelect = {
   rejectBy: true,
   revertedAt: true,
   collaborators: { select: { personId: true, status: true } },
-  journal: {
-    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-    select: { id: true, seq: true, title: true, body: true, hours: true, status: true, reviewAction: true, keptMinutes: true, totalCutMinutes: true, reviewReason: true, authorId: true, createdAt: true, editedAt: true, lapseUrl: true, tracked: true },
-  },
 } satisfies Prisma.ProjectSelect;
 
 // Both loads take the owner's name and birthday: the action needs the birthday to derive the age-justification flag, and the
@@ -223,7 +219,7 @@ export function toDeskShip(row: DeskRow, exceptionIds: readonly string[] = [], l
   return shipFields(fields, journal.map((entry) => reviewerJournal(entry, lapseHosts)), exceptionIds);
 }
 
-function shipFields<J extends { minutes: number }>(row: ProjectFields, journals: J[], exceptionIds: readonly string[]): Omit<DeskShip, "journals"> & { journals: J[] } {
+function shipFields<J extends { minutes: number; authorId: string }>(row: ProjectFields, journals: J[], exceptionIds: readonly string[]): Omit<DeskShip, "journals"> & { journals: J[] } {
   const { collaborators, claimedBy, claimedAt, claimHeartbeatAt, ownerId, ...rest } = row;
   const team = teamFacts(collaborators);
   return {

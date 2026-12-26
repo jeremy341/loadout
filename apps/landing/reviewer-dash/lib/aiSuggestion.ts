@@ -52,8 +52,17 @@ export function teamAiHours(check: { status: string; detail: unknown } | null, p
   return out;
 }
 
-/** The filled-in reason for a team's AI cut: whose hours, and what is left. */
-export function teamAiReason(people: readonly { name: string; aiHours: number }[], credited: number, claimed: number): string {
+/** A reason that ends like this still needs the reviewer's "why"; the form does not accept it as it stands. */
+export const BY_HAND = "because ";
+
+/** The filled-in reason for a team's cut: whose AI hours, what was changed by hand, and what is left. */
+export function teamAiReason(people: readonly { name: string; aiHours: number; byHand?: number }[], credited: number, claimed: number): string {
   const whose = people.filter((person) => person.aiHours > 0).map((person) => `${person.name} ${person.aiHours}h`);
-  return whose.length === 0 ? "" : `AI-assisted hours count one third (${whose.join(", ")}), so ${credited}h of ${claimed}h is credited.`;
+  if (whose.length === 0) return "";
+  const hand = people.filter((person) => person.byHand !== undefined).map((person) => `${person.name} to ${person.byHand}h`);
+  const ai = `AI-assisted hours count one third (${whose.join(", ")})`;
+  return hand.length === 0 ? `${ai}, so ${credited}h of ${claimed}h is credited.` : `${ai}. Also changed by hand (${hand.join(", ")}), ${BY_HAND}`;
 }
+
+/** The solo form's reason once the hours are typed over an AI cut. */
+export const aiReasonByHand = (aiHours: number, credited: number): string => `${aiHours}h was AI-assisted and counts one third. Changed by hand to ${credited}h, ${BY_HAND}`;

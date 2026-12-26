@@ -152,6 +152,20 @@ export function splitByShip<T extends { kind: string; checkedAt: Date }>(rows: r
   };
 }
 
+/** The newest finished check of a kind written at or before `before`: what was known when that ship was approved. */
+export async function checkAsOf(seq: number, kind: string, before: Date, client?: CheckStore): Promise<CheckRow | null> {
+  if (!client && !databaseConfigured()) return null;
+  try {
+    const store = client ?? db();
+    const project = await store.project.findUnique({ where: { seq }, select: { id: true } });
+    if (!project) return null;
+    const rows = (await listChecks(project.id, store)).filter((row) => row.kind === kind && row.status !== "error" && row.status !== "pending" && row.checkedAt.getTime() <= before.getTime());
+    return rows.sort((a, b) => b.checkedAt.getTime() - a.checkedAt.getTime())[0] ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export async function shipChecksForSeq(seq: number, client?: CheckStore): Promise<ShipChecks<CheckRow>> {
   if (!client && !databaseConfigured()) return { current: [], earlier: [] };
   try {

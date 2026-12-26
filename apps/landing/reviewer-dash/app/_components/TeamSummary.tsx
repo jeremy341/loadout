@@ -25,7 +25,7 @@ export interface TeamSummaryRow {
 /** One row per person: what they claimed, what was tracked, and the Ore approving would pay them. Hours to credit are in the sidebar. */
 export function TeamSummary({ projectId, ownerId, rows, onPick }: { projectId: number; ownerId: string; rows: TeamSummaryRow[]; onPick: (personId: string) => void }) {
   const typed = useSyncExternalStore(watchTeamCredit, () => readTeamCredit(projectId), () => undefined);
-  const hoursOf = (row: TeamSummaryRow) => typed?.[row.personId] ?? row.hours;
+  const hoursOf = (row: TeamSummaryRow) => typed?.[row.personId]?.hours ?? row.hours;
   const minutes = rows.map((row) => ({ personId: row.personId, minutes: Math.round(hoursOf(row) * 60) }));
   const ore = allocateOre(creditFor({ approvedMinutes: minutes.reduce((sum, share) => sum + share.minutes, 0) }), minutes, ownerId);
   const showAi = rows.some((row) => row.ai !== undefined);
@@ -55,7 +55,13 @@ export function TeamSummary({ projectId, ownerId, rows, onPick }: { projectId: n
               <td>
                 <Mono>{row.tracked}</Mono>
               </td>
-              {showAi && <td>{row.ai}</td>}
+              {showAi && (
+                <td>
+                  {row.ai}
+                  {/* The reviewer's own figure, where the check saw nothing. */}
+                  {row.ai === "not checked" && (typed?.[row.personId]?.ai ?? 0) > 0 && <span className="hc-caption text-xs"> · {typed![row.personId]!.ai}h typed</span>}
+                </td>
+              )}
               <td>
                 <Mono>{ore.get(row.personId) ?? 0}</Mono>
               </td>

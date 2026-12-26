@@ -35,6 +35,7 @@ import { ErasureCallout } from "@/reviewer-dash/app/_components/ErasureNotice";
 import { erasureNotices } from "@/lib/platform/erasure-notice";
 import { ReviewForm } from "@/reviewer-dash/app/_components/ReviewForm";
 import { ReviewClosed } from "@/reviewer-dash/app/_components/ReviewClosed";
+import { lastApprovalAt, newWorkCheck, secondsSince } from "@/reviewer-dash/lib/sinceApproval";
 import { listDeskBirthdays, listDeskPeople } from "@/lib/platform/review-data";
 import { FirstPassCard } from "@/reviewer-dash/app/_components/FirstPassCard";
 import {
@@ -65,7 +66,7 @@ import { journalPhotos } from "@/reviewer-dash/lib/journalPhotos";
 import type { AiSplit } from "@/reviewer-dash/app/_components/AiSplitNotice";
 import { aiSuggestion, teamAiHours } from "@/reviewer-dash/lib/aiSuggestion";
 import { PERSON_CUT_REASON } from "@/lib/platform/team-credit";
-import { shipChecksForSeq } from "@/lib/platform/fraud/checks";
+import { checkAsOf, shipChecksForSeq } from "@/lib/platform/fraud/checks";
 import { doubleDipCheck } from "@/reviewer-dash/lib/doubleDipCheck";
 import { FraudNote } from "@/reviewer-dash/app/_components/FraudNote";
 import { DoubleDipBanner } from "@/reviewer-dash/app/_components/DoubleDipBanner";
@@ -344,7 +345,18 @@ export default async function ReviewDetail({
     hackatimeHours: hasHackatimeData ? hackatimeTotalSeconds / 3600 : null,
   });
   const payoutHours = hours;
-  const aiTimeCheck = isReal ? ((await shipChecksForSeq(p.id)).current.find((row) => row.kind === "fraudy" && row.status !== "error") ?? null) : null;
+  const shipChecks = isReal ? await shipChecksForSeq(p.id) : { current: [], earlier: [] };
+  // An update ship is read from the last approval on: tracked time and the AI split count only what is new since.
+  const approvedOn = isReal && Number(p.prior_approved_hours) > 0 ? lastApprovalAt(reviewAudits) : null;
+  const fraudyNow = shipChecks.current.find((row) => row.kind === "fraudy" && row.status !== "error") ?? null;
+  const aiTimeCheck = approvedOn ? newWorkCheck(fraudyNow, await checkAsOf(p.id, "fraudy", new Date(approvedOn))) : fraudyNow;
+  const sinceDate = approvedOn ? new Date(approvedOn).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }) : "";
+  const trackedSince = (userId: string): number | null => {
+    const report = hackatimeByUser.get(userId);
+    return approvedOn && report && report.totalSeconds !== null ? round1(secondsSince(report.days, approvedOn) / 3600) : null;
+  };
+  const ownerTrackedSince = p.kind === "hardware" ? null : trackedSince(p.user_id);
+  const precheckRow = shipChecks.current.find((row) => row.kind === "precheck") ?? null;
   const ownerJournalHoursOnly = sumHours(ownerJournals, true);
 
   const acceptedCollaborators = allCollaborators.filter((c) => c.status === "accepted");
@@ -418,7 +430,7 @@ export default async function ReviewDetail({
       name: nameOf(personId),
       claimed: hoursOf(own.filter((j) => !j.earlier_ship), (j) => Number(j.hours) || 0),
       earlier: hoursOf(own.filter((j) => j.earlier_ship), (j) => Number(j.hours) || 0),
-      tracked: hackatimeTimeText(hackatimeByUser.get(personId)),
+      tracked: trackedSince(personId) !== null ? `${trackedSince(personId)}h new` : hackatimeTimeText(hackatimeByUser.get(personId)),
       ai: isOwn ? undefined : seen > 0 ? `${Math.round((checked!.aiSeconds / seen) * 100)}%` : "not checked",
       age,
       ageWarning: age === null || age < 13 || age > 18 || turnedNineteenSinceShipping(born, shippedAt),
@@ -764,6 +776,7 @@ export default async function ReviewDetail({
               ageFlag={ageFlag}
               team={teamHours}
               priorHours={Number(p.prior_approved_hours) || 0}
+              trackedNew={ownerTrackedSince !== null && ownerTrackedSince > 0 ? { hours: ownerTrackedSince, date: sinceDate } : undefined}
               reviewFields={reviewFields}
               firstAnswers={firstAnswers}
               currentName={p.name}
@@ -1143,7 +1156,16 @@ export default async function ReviewDetail({
           <Suspense fallback={null}>
             <Await promise={dipPromise}>{(dip) => <DoubleDipBanner systemNote={dip ? (dip.status === "flagged" && !dip.earlier ? dip.systemNote : "") : p.system_note} />}</Await>
           </Suspense>
-          <PrecheckCallout view={precheckView(p)} />
+          {/* A real ship's pre-check is a stored check row; a sample ship carries it on the project. */}
+          <PrecheckCallout
+            view={precheckView(
+              !isReal
+                ? p
+                : precheckRow && !isOwn
+                  ? { ai_review_status: precheckRow.status === "cleared" ? "clear" : precheckRow.status, ai_review_summary: precheckRow.summary, ai_review_findings: precheckRow.detail, ai_review_error: "" }
+                  : {},
+            )}
+          />
 
           {!p.used_ai && (
             <Suspense fallback={null}>
@@ -1162,13 +1184,12 @@ export default async function ReviewDetail({
               </Await>
             </Suspense>
           )}
-          {p.is_update && (
+          {(p.is_update || Number(p.prior_approved_hours) > 0) && (
             <NoteCallout tone="info" icon="view-reload" title="Update ship">
               {Number(p.prior_approved_hours) > 0 && (
                 <p>
-                  {round1(Number(p.prior_approved_hours))}h were approved before, so about{" "}
-                  {Math.max(round1(hours - Number(p.prior_approved_hours)), 0)}h of the {hours}h total are new. Enter the credited
-                  total and lower only the new work: the Ore is the difference from what the project already earned.
+                  {round1(Number(p.prior_approved_hours))}h were approved {sinceDate ? `on ${sinceDate}` : "before"} and are not paid again. Commits,
+                  Hackatime and the AI check below are read from then on.
                 </p>
               )}
               <p className={Number(p.prior_approved_hours) > 0 ? "mt-2" : undefined}>
@@ -1295,6 +1316,7 @@ export default async function ReviewDetail({
                   projectId={p.id}
                   aiSplit={aiSplit}
                   commits={commits}
+                  since={approvedOn ?? undefined}
                   journals={journals}
                   team={summaryRows.length > 0 ? { ownerId: p.user_id, rows: summaryRows } : undefined}
                   journalPhotos={photos}

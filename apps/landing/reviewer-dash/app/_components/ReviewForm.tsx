@@ -11,7 +11,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
-import { aiReason, hoursForAi, type AiSuggestion, personCredit, teamAiReason } from "@/reviewer-dash/lib/aiSuggestion";
+import { BY_HAND, aiReasonByHand, aiReason, hoursForAi, type AiSuggestion, personCredit, teamAiReason } from "@/reviewer-dash/lib/aiSuggestion";
 import { REVIEW_MACROS, MAX_REVIEW_NOTE_LENGTH, expandMacro, hasUnfilledMacroPlaceholder, showReviewMacroPrompt, type CustomReviewMacro } from "@/reviewer-dash/lib/reviewMacros";
 import { dismissReviewerMacroPrompt } from "@/reviewer-dash/app/actions";
 import { reviewProject, applySubmissionEdits, saveReviewDraft, claimForReview, endReviewClaim, sendVerdictOnLeave } from "@/reviewer-dash/app/actions";
@@ -37,6 +37,7 @@ import { ReviewVerdictBar, UNDO_SECONDS } from "./ReviewVerdictBar";
 import "@/reviewer-dash/app/_ui/review-form.css";
 import { actionErrorMessage, isStaleDeployError } from "@/reviewer-dash/app/_ui/actionError";
 import { round1 } from "@/reviewer-dash/lib/hours";
+import { UPDATE_MIN_HOURS } from "@/lib/platform/review-rules";
 import { publishTeamCredit } from "@/reviewer-dash/lib/teamCredit";
 import { TeamHours, aiPlaceholder, personAiOf, personCreditOf, type PersonHours, type PersonValue } from "./TeamHours";
 import { clearReviewCheer, markReviewCheer } from "@/reviewer-dash/app/_ui/cheerFlag";
@@ -135,7 +136,7 @@ export function missingFields({ verdict, value, checked, needsDeflationReason, a
   }
   if (value("technicalFeatures").trim().length < TECHNICAL_FEATURES_MIN)
     need("technicalFeatures", `Technical features needs at least ${TECHNICAL_FEATURES_MIN} characters.`);
-  if (needsDeflationReason && empty("deflationReason")) need("deflationReason", "Say why you're lowering the hours before deciding.");
+  if (needsDeflationReason && (empty("deflationReason") || value("deflationReason").endsWith(BY_HAND) || value("deflationReason").endsWith(BY_HAND.trim()))) need("deflationReason", "Say why you're lowering the hours before deciding.");
   if (ageFlag && empty("ageJustification")) need("ageJustification", "Age justification is required before deciding.");
   if (empty("notes")) need("notes", "Additional notes is required before approving.");
   note();
@@ -311,6 +312,7 @@ export function ReviewForm({
   ageFlag = false,
   team = [],
   priorHours = 0,
+  trackedNew,
   reviewFields = [],
   firstAnswers = {},
   firstPass,
@@ -353,6 +355,8 @@ export function ReviewForm({
   team?: PersonHours[];
   /** Hours approved on an earlier ship of an update; a team's total starts from them. */
   priorHours?: number;
+  /** An update ship only: the Hackatime hours tracked since the last approval, and its date. */
+  trackedNew?: { hours: number; date: string };
   /** The owners' extra questions for this ship (Review settings, Review fields). Real ships only. */
   reviewFields?: ReviewField[];
   /** The first pass's answers to them, by field id. */
@@ -459,11 +463,20 @@ export function ReviewForm({
   const hours = isTeam ? totalOf(values) : soloHours;
   // The team table on the left follows these boxes.
   useEffect(() => {
-    if (isTeam) publishTeamCredit(projectId, Object.fromEntries(team.map((person) => [person.personId, personCreditOf(person, values[person.personId])])));
+    if (isTeam) publishTeamCredit(projectId, Object.fromEntries(team.map((person) => [person.personId, { hours: personCreditOf(person, values[person.personId]), ai: personAiOf(person, values[person.personId]) }])));
   });
   const teamClaimed = round1(priorHours + team.reduce((sum, person) => sum + person.claimed, 0));
   const teamReason = (all: Record<string, PersonValue>) =>
-    teamAiReason(team.map((person) => ({ name: person.name, aiHours: personAiOf(person, all[person.personId]) })), totalOf(all), teamClaimed);
+    teamAiReason(
+      team.map((person) => {
+        const ai = personAiOf(person, all[person.personId]);
+        const credit = personCreditOf(person, all[person.personId]);
+        const expected = ai > 0 ? personCredit(person.claimed, ai, person.most) : person.hours;
+        return { name: person.name, aiHours: ai, ...(Math.abs(credit - expected) >= 0.05 ? { byHand: credit } : {}) };
+      }),
+      totalOf(all),
+      teamClaimed,
+    );
   const deflated = isTeam ? hours < teamClaimed - 0.05 : hours < claimedHours;
   // claimedHours is already post-journal-deflation (payoutHours on the page),
   // so a journal-only deflation would leave `deflated` false and skip the
@@ -482,12 +495,37 @@ export function ReviewForm({
       setHoursInput(String(baseHours));
     }
   }, [baseHours]);
+  useEffect(() => {
+    if (soloHours > claimedHours) {
+      setHours(claimedHours);
+      setHoursInput(String(claimedHours));
+    }
+  }, [claimedHours, soloHours]);
+
+  // On an update the box holds the new hours; what is sent is still the ship's total.
+  const [newText, setNewText] = useState<string | null>(null);
+  const maxNew = round1(Math.max(0, claimedHours - priorHours));
+  const setTotal = (total: number, reason?: string) => {
+    hoursEditedRef.current = true;
+    setHours(total);
+    setHoursInput(String(total));
+    if (reason !== undefined) {
+      if (deflationReasonRef.current) deflationReasonRef.current.value = reason;
+      else pendingDraft.current = { deflationReason: reason };
+      lastAiReason.current = reason;
+    } else dropStaleAiReason(total);
+    saveDraft({ hours: total });
+  };
+  // Fewer hours tracked since the last approval than the journals claim: offered, never applied on its own. The AI share of the
+  // new work still counts one third, so taking the tracked figure never gives back an AI cut.
+  const [beforeTracked, setBeforeTracked] = useState<{ total: number; reason: string } | null>(null);
 
   // AI-assisted hours count one third: typing them sets the hours to credit and the reason. Typing the hours leaves them alone.
   const [aiInput, setAiInput] = useState(aiStart === undefined ? "" : String(aiStart));
   const aiLimit = round1(Math.max(0, aiMax ?? claimedHours));
   const aiValue = Math.min(aiLimit, Math.max(0, Number(aiInput) || 0));
   const lastAiReason = useRef(aiSuggestion?.reason ?? "");
+  const offeredNew = !trackedNew ? 0 : aiValue > 0 && maxNew > 0 ? round1(trackedNew.hours * (1 - (2 / 3) * Math.min(1, aiValue / maxNew))) : trackedNew.hours;
   const onAiHours = (raw: string) => {
     setAiInput(raw);
     hoursEditedRef.current = true;
@@ -505,10 +543,13 @@ export function ReviewForm({
     saveDraft({ hours: next, aiHours: raw });
   };
 
-  // The filled-in reason quotes a total. Once the hours are typed to something else it is wrong, so it goes.
+  // The filled-in reason quotes a total. Once the hours are typed to something else it says so, and asks why.
   const dropStaleAiReason = (next: number) => {
     const box = deflationReasonRef.current;
-    if (box && box.value === lastAiReason.current && next !== hoursForAi(claimedHours, aiValue)) box.value = "";
+    if (!box || box.value !== lastAiReason.current || !lastAiReason.current) return;
+    const reason = next === hoursForAi(claimedHours, aiValue) ? aiReason(claimedHours, aiValue) : aiValue > 0 ? aiReasonByHand(aiValue, next) : "";
+    box.value = reason;
+    lastAiReason.current = reason;
   };
 
   // The filled-in reason follows the boxes; one the reviewer wrote themselves stays.
@@ -522,9 +563,8 @@ export function ReviewForm({
   const putPerson = (person: PersonHours, next: PersonValue, fromAi: boolean) => {
     const all = { ...values, [person.personId]: next };
     setTyped((before) => ({ ...before, [keyOf(person)]: next }));
-    if (fromAi) followReason(teamReason(all));
-    // A filled-in reason quotes a total; once a box says otherwise it is wrong, so it goes.
-    else if (deflationReasonRef.current && deflationReasonRef.current.value === lastAiReason.current && teamReason(all) !== lastAiReason.current) deflationReasonRef.current.value = "";
+    // A change by hand keeps the AI split in the reason and asks why.
+    if (fromAi || deflationReasonRef.current?.value === lastAiReason.current) followReason(teamReason(all));
     saveDraft({ team: all });
   };
   const onPersonAi = (person: PersonHours, raw: string) => {
@@ -1139,17 +1179,20 @@ export function ReviewForm({
     });
   };
 
-  const credit = creditFor(hours * 60);
-  const creditFigures = `${credit.ore.toLocaleString()} Ore · ${round1(hours * TRACK_XP_PER_HOUR).toLocaleString()} Track XP`;
+  // Hours approved on an earlier ship were paid then.
+  const newHours = round1(Math.max(0, hours - priorHours));
+  const ore = Math.max(0, creditFor(hours * 60).ore - creditFor(priorHours * 60).ore);
+  const creditFigures = `${ore.toLocaleString()} Ore · ${round1(newHours * TRACK_XP_PER_HOUR).toLocaleString()} Track XP`;
+  const creditHours = priorHours > 0 ? `${newHours} new h (${hours}h total)` : `${hours}h`;
   const creditLine = proposedBan ? (
     <>Overturning returns the ship to Spot check. Nothing is credited yet.</>
   ) : secondPass ? (
     <>
-      Approving credits <span className="font-bold">{hours}h</span> · {creditFigures}
+      Approving credits <span className="font-bold">{creditHours}</span> · {creditFigures}
     </>
   ) : (
     <>
-      Proposes <span className="font-bold">{hours}h</span> · {creditFigures} for the final pass
+      Proposes <span className="font-bold">{creditHours}</span> · {creditFigures} for the final pass
     </>
   );
 
@@ -1283,11 +1326,74 @@ export function ReviewForm({
               Started from the first reviewer&apos;s notes. Edit anything before you decide.
             </Callout>
           )}
+          {priorHours > 0 && newHours < UPDATE_MIN_HOURS && (
+            <Callout tone="warning" icon="important">
+              An update needs {UPDATE_MIN_HOURS} new hours to be approved; this has {newHours}h. Request changes instead.
+            </Callout>
+          )}
           <input type="hidden" name="changeReason" value={changeReason} />
           {isTeam ? (
             <TeamHours people={team} values={values} total={hours} onAi={onPersonAi} onCredit={onPersonCredit} onDone={onPersonDone} />
           ) : (
           <>
+          {priorHours > 0 && (
+            <div className="flex items-center justify-between gap-3">
+              <span className="hc-label">
+                Approved before<span className="hc-label-hint">Already paid</span>
+              </span>
+              <span className="text-sm font-bold tabular-nums">{round1(priorHours)}h</span>
+            </div>
+          )}
+          {priorHours > 0 && (
+            <InlineNumber label="New hours to credit" hint={`of ${maxNew}h claimed since`}>
+              <Input
+                type="number"
+                step="0.1"
+                min="0"
+                max={maxNew}
+                value={newText ?? String(newHours)}
+                onChange={(e) => {
+                  setNewText(e.target.value);
+                  const num = Number(e.target.value);
+                  setTotal(round1(priorHours + (Number.isFinite(num) ? Math.min(maxNew, Math.max(0, num)) : 0)));
+                }}
+                onBlur={() => setNewText(null)}
+                className="w-28"
+              />
+            </InlineNumber>
+          )}
+          {trackedNew && (beforeTracked !== null || offeredNew < newHours - 0.45) && (
+            <p className="hc-caption text-sm">
+              {trackedNew.hours}h tracked since {trackedNew.date}.{" "}
+              <button
+                type="button"
+                className="hc-link"
+                onClick={() => {
+                  if (beforeTracked !== null) {
+                    setTotal(beforeTracked.total, beforeTracked.reason);
+                    setBeforeTracked(null);
+                  } else {
+                    setBeforeTracked({ total: hours, reason: deflationReasonRef.current?.value ?? "" });
+                    const ai = offeredNew < trackedNew.hours ? `, and its AI-assisted share counts one third` : "";
+                    setTotal(round1(priorHours + offeredNew), `${trackedNew.hours}h was tracked since the last approval on ${trackedNew.date}${ai}, so ${offeredNew} new hours are credited.`);
+                  }
+                }}
+              >
+                {beforeTracked !== null ? "Undo" : `Use ${offeredNew}h`}
+              </button>
+            </p>
+          )}
+          {priorHours > 0 ? (
+            // The total is what is sent; on an update it follows the new hours, so it is shown and not typed.
+            <div className="flex items-center justify-between gap-3">
+              <input type="hidden" name="approvedHours" value={hoursInput} />
+              <span className="hc-label">
+                Total after approval
+                <span className="hc-label-hint">{hoursHint(journalDeflatedHours, deflated ? round1(claimedHours - hours) : 0)}</span>
+              </span>
+              <span className="text-sm font-bold tabular-nums">{hours}h</span>
+            </div>
+          ) : (
           <InlineNumber
             label="Hours to credit"
             hint={hoursHint(journalDeflatedHours, deflated ? round1(claimedHours - hours) : 0)}
@@ -1319,6 +1425,7 @@ export function ReviewForm({
               className="w-28"
             />
           </InlineNumber>
+          )}
           <InlineNumber label="AI hours" hint={aiValue > 0 ? `Counts as ${round1(aiValue / 3)}h` : "Counts one third"}>
             <Input
               type="number"

@@ -13,6 +13,7 @@ import { ClampText } from "@/reviewer-dash/app/_components/ClampText";
 import { DipCheckPanel } from "@/reviewer-dash/app/_components/DipCheckPanel";
 import type { DipCheck } from "@/reviewer-dash/lib/doubleDipCheck";
 import type { ReviewArchiveStatus, YswsShip } from "@/reviewer-dash/lib/ysws";
+import { secondsSince } from "@/reviewer-dash/lib/sinceApproval";
 import { TeamSummary, type TeamSummaryRow } from "@/reviewer-dash/app/_components/TeamSummary";
 import { AiSplitNotice, type AiSplit } from "@/reviewer-dash/app/_components/AiSplitNotice";
 import { CommitList } from "@/reviewer-dash/app/_components/CommitList";
@@ -290,7 +291,10 @@ export function ReviewDetailTabs({
   dipCheck,
   demoUrl = null,
   team,
+  since,
 }: {
+  /** An update ship: when it was last approved. Commits and Hackatime mark what is new since. */
+  since?: string;
   /** A real team ship: its people, shown on their own tab, which opens first. */
   team?: { ownerId: string; rows: TeamSummaryRow[] };
   /** The time check's split, shown above the commits. Left out for sample ships and for people on the project. */
@@ -489,7 +493,7 @@ export function ReviewDetailTabs({
           </DataNote>
         )}
         {aiSplit !== undefined && !team && <AiSplitNotice split={aiSplit} />}
-        <CommitList team={people.length > 1} result={commitsState} projectId={projectId} onCommitsChange={setCommitsState} />
+        <CommitList since={since} team={people.length > 1} result={commitsState} projectId={projectId} onCommitsChange={setCommitsState} />
       </div>
 
       <div {...panelProps("readme")}>
@@ -507,6 +511,12 @@ export function ReviewDetailTabs({
           <div key={userId}>
             {multipleContributors && (
               <p className="hc-eyebrow px-4 pt-4">{contributorNames[userId] ?? name ?? "Contributor"}</p>
+            )}
+            {since && report.totalSeconds !== null && (
+              <p className="px-4 pt-3 text-sm">
+                <strong>{Math.round(secondsSince(report.days, since) / 360) / 10}h since the last approval</strong>
+                <span className="hc-caption"> · {Math.round(report.totalSeconds / 360) / 10}h in all</span>
+              </p>
             )}
             <HackatimePerson projectId={projectId} userId={userId} report={report} state={hackatimeDetail} active={tab === "hackatime"} />
           </div>

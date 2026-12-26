@@ -1,6 +1,6 @@
-// The hours each person would be credited, as the verdict form holds them now, so the team table follows the boxes as they are
+// Each person's hours to credit and AI hours, as the verdict form holds them now, so the team table follows the boxes as they are
 // typed. The form and the table sit in different columns, and only the form writes.
-export type TeamCredit = Readonly<Record<string, number>>;
+export type TeamCredit = Readonly<Record<string, { hours: number; ai: number }>>;
 
 const store = new Map<number, TeamCredit>();
 const listeners = new Set<() => void>();

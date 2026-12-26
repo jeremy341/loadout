@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import "@/reviewer-dash/app/_ui/review-desk.css";
 import type { Commit, CommitDiff, CommitResult } from "@/reviewer-dash/lib/commits";
@@ -338,7 +338,10 @@ export function CommitList({
   projectId,
   onCommitsChange,
   team = false,
+  since,
 }: {
+  /** An update ship: a line marks where the commits of the last approval begin. */
+  since?: string;
   /** More than one person on the ship: offers an author filter, and says whose time "Coded" is. */
   team?: boolean;
   result: CommitResult;
@@ -660,16 +663,18 @@ export function CommitList({
                 c.additions !== undefined &&
                 c.additions >= 200 &&
                 c.additions / (Math.max(c.tracked, 60) / 3600) > 1500;
+              // Newest first, so the line goes above the first commit dated at or before the approval.
+              const before = commits[commits.indexOf(c) - 1];
+              const boundary = since !== undefined && c.date <= since && (before === undefined || before.date > since);
               return (
-                <CommitRow
-                  key={c.sha}
-                  commit={c}
-                  dump={dump}
-                  gap={gaps.get(c.sha)}
-                  projectId={projectId}
-                  columns={headers.length}
-                  hasStats={hasStats}
-                />
+                <Fragment key={c.sha}>
+                  {boundary && (
+                    <tr className="rv-since">
+                      <td colSpan={headers.length}>Approved {formatDate(since)} · older commits below</td>
+                    </tr>
+                  )}
+                  <CommitRow commit={c} dump={dump} gap={gaps.get(c.sha)} projectId={projectId} columns={headers.length} hasStats={hasStats} />
+                </Fragment>
               );
             })}
           </tbody>

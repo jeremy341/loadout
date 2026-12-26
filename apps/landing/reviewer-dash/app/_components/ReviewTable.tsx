@@ -51,7 +51,10 @@ export function ReviewTable({
   flaggedIds,
   erasure,
   reviewed = false,
+  teamSizes,
 }: {
+  /** project id -> how many people are on it, for the "Team of" badge. */
+  teamSizes?: Record<number, number>;
   rows: ShippedProject[];
   handles: Map<string, string>;
   emptyLabel?: string;
@@ -167,6 +170,8 @@ export function ReviewTable({
             <td data-col="status">
               <div className="flex flex-wrap items-center gap-1.5">
                 <StatusBadge status={p.status} />
+                {Number(p.prior_approved_hours) > 0 && !reviewed && <Badge tone="info">Update</Badge>}
+                {(teamSizes?.[Number(p.id)] ?? 1) > 1 && <Badge>Team of {teamSizes![Number(p.id)]}</Badge>}
                 {flaggedIds?.includes(Number(p.id)) && <Badge tone="warning">Integrity flag</Badge>}
                 {p.own && <Badge tone="warning">Yours</Badge>}
                 {erasure?.[Number(p.id)] && (
@@ -211,7 +216,10 @@ export function ReviewTable({
             )}
             <td className="whitespace-nowrap" data-col="wait">
               <div className="font-bold">{reviewed ? reviewedOn(p.reviewed_at) : waited(queueWaitSince(p))}</div>
-              <Muted className="text-xs">{fmtHM(p.hours)} logged</Muted>
+              <Muted className="text-xs">
+                {/* After a first pass the figure is what was kept, not what was logged. */}
+                {fmtHM(p.hours)} {p.status === "second-pass" ? "to credit" : "logged"}
+              </Muted>
             </td>
           </tr>
         );

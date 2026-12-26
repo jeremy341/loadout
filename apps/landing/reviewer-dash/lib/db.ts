@@ -254,6 +254,7 @@ export interface ProjectWithUser extends ProjectRow {
 
 const QUEUE_FIELDS = [
   "id",
+  "prior_approved_hours",
   "user_id",
   "name",
   "image_url",

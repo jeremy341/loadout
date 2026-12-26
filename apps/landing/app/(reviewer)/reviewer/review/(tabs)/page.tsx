@@ -10,6 +10,7 @@ import { canSeeBuilderPII } from "@/reviewer-dash/lib/reviewAccess";
 import { countPendingByKind, listShippedProjects, listReviewAudits, openableProjectIds } from "@/reviewer-dash/lib/db";
 import { isReviewVerdict } from "@/reviewer-dash/lib/reviewStats";
 import { slackHandles, warmSlackHandles } from "@/reviewer-dash/lib/slack";
+import { realCollaborators, isRealId } from "@/reviewer-dash/lib/real";
 import { ReviewTable } from "@/reviewer-dash/app/_components/ReviewTable";
 import { erasureDays } from "@/reviewer-dash/app/_components/ErasureNotice";
 import {
@@ -92,6 +93,10 @@ export default async function ReviewListPage({
     list.flatMap((p) => [p.users?.slack_id, p.claimedBy, assigneeOf(p) || null]);
   const handles = await slackHandles(handleIds(slice), { maxWaitMs: HANDLE_WAIT_MS });
   warmSlackHandles(handleIds(matching.slice(page * size, (page + 1) * size)));
+  const teamSizes: Record<number, number> = {};
+  for (const row of await realCollaborators(slice.map((p) => Number(p.id)).filter(isRealId))) {
+    if (row.status === "accepted") teamSizes[row.project_id] = (teamSizes[row.project_id] ?? 1) + 1;
+  }
   // Rows this viewer can't open: reserved for another reviewer. Owners get none.
   const locks: Record<number, QueueLock> = {};
   for (const p of slice) {
@@ -143,6 +148,7 @@ export default async function ReviewListPage({
           </div>
           <ReviewTable makerLinks={access.isOwner}
             rows={slice}
+            teamSizes={teamSizes}
             handles={handles}
             locks={locks}
             erasure={await erasureDays(slice, access.session.personId)}

@@ -14,6 +14,11 @@ export interface ProjectHit {
   sub?: string;
   href?: string;
 }
+export interface OrderHit {
+  href: string;
+  label: string;
+  sub: string;
+}
 export interface Hit {
   href: string;
   label: string;
@@ -45,8 +50,12 @@ export function projectHit(p: ProjectHit): Hit {
   return { href: p.href ?? `/projects/${p.id}`, label: p.label, sub: p.sub, group: "Projects", glyph: "rep" };
 }
 
-export function combineHits(pages: Hit[], builders: BuilderHit[], projects: ProjectHit[]): Hit[] {
-  return [...pages, ...builders.map(builderHit), ...projects.map(projectHit)];
+export function orderHit(o: OrderHit): Hit {
+  return { ...o, group: "Orders", glyph: "package" };
+}
+
+export function combineHits(pages: Hit[], builders: BuilderHit[], projects: ProjectHit[], orders: OrderHit[] = []): Hit[] {
+  return [...pages, ...builders.map(builderHit), ...projects.map(projectHit), ...orders.map(orderHit)];
 }
 
 /** The cursor after an arrow key; any other key leaves it where it is. */
@@ -69,11 +78,13 @@ interface SearchBody {
   builders?: BuilderHit[];
   players?: BuilderHit[];
   projects?: ProjectHit[];
+  orders?: OrderHit[];
 }
 
 export interface RemoteHits {
   builders: BuilderHit[];
   projects: ProjectHit[];
+  orders: OrderHit[];
 }
 
 export type RemoteResult =
@@ -81,11 +92,11 @@ export type RemoteResult =
   | { kind: "absent" } // the endpoint is not there: stop asking
   | { kind: "skip" }; // a bad moment (500, rate limit): keep the old rows and try on the next keystroke
 
-export const NO_REMOTE_HITS: RemoteHits = { builders: [], projects: [] };
+export const NO_REMOTE_HITS: RemoteHits = { builders: [], projects: [], orders: [] };
 
 // The endpoint's key is still "players" (Pixl's name); "builders" is read first so the endpoint can be renamed.
 export function parseSearchBody(d: SearchBody): RemoteHits {
-  return { builders: d.builders ?? d.players ?? [], projects: d.projects ?? [] };
+  return { builders: d.builders ?? d.players ?? [], projects: d.projects ?? [], orders: d.orders ?? [] };
 }
 
 export function isAbortError(err: unknown): boolean {

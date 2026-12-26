@@ -98,6 +98,21 @@ test.describe("as a fulfiller", () => {
     await actAs(context, "fulfiller");
   });
 
+  test("the top bar search finds an order by number and opens it", async ({ page }) => {
+    await page.goto("/fulfillment");
+    // The button is on the page before its script is, so the press is repeated until the dialog opens.
+    const input = page.getByRole("textbox", { name: "Search" });
+    await expect(async () => {
+      await page.getByRole("button", { name: /^Search order numbers or items/ }).click();
+      await expect(input).toBeVisible({ timeout: 1000 });
+    }).toPass();
+    await input.fill("LO-9106");
+    const hit = page.locator(".hc-search-item", { hasText: "LO-9106" });
+    await expect(hit).toContainText("Delivered");
+    await hit.click();
+    await expect(page).toHaveURL(/\/fulfillment\/lo-9106/);
+  });
+
   test("the list opens on open orders, filters by stage, and finds an order by number", async ({ page }) => {
     await page.goto("/fulfillment");
     await expect(page.getByRole("heading", { level: 1, name: "Fulfilment" })).toBeVisible();

@@ -4,11 +4,14 @@ import Icon from "@hackclub/icons";
 import { glyphStyle } from "./glyphs";
 import { startsGroup, type Hit } from "./paletteSearch";
 
-// What the search can find depends on the role (app/api/search): owners builders and ships, reviewers ships, others pages.
-export type SearchScope = "owner" | "reviewer" | "pages";
+// What the search can find depends on the role (app/api/search): owners builders, ships and orders; reviewers ships; the order
+// queue's people orders; others pages.
+export type SearchScope = "owner" | "reviewer" | "fulfiller" | "reviewer-fulfiller" | "pages";
 const PLACEHOLDERS: Record<SearchScope, string> = {
-  owner: "Search builders, ship names or #numbers...",
+  owner: "Search builders, ships, orders...",
   reviewer: "Search ship names or #numbers...",
+  fulfiller: "Search order numbers or items...",
+  "reviewer-fulfiller": "Search ships or orders...",
   pages: "Search pages...",
 };
 

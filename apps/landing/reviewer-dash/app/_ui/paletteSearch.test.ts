@@ -48,6 +48,14 @@ describe("startsGroup", () => {
   });
 });
 
+describe("order rows", () => {
+  test("follow the builders and projects, in their own group, with the address the server gave", () => {
+    const hits = combineHits([], [], [{ id: 3, label: "Thing" }], [{ href: "/fulfillment/lo-9106", label: "LO-9106", sub: "Cable · Delivered" }]);
+    expect(hits.map((h) => [h.href, h.group])).toEqual([["/projects/3", "Projects"], ["/fulfillment/lo-9106", "Orders"]]);
+    expect(parseSearchBody({}).orders).toEqual([]);
+  });
+});
+
 describe("parseSearchBody", () => {
   test("reads builders first, then the legacy players key", () => {
     const p = [{ id: "1", label: "a", sub: "b" }];

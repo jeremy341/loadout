@@ -12,7 +12,7 @@ import { databaseConfigured } from "@/lib/platform/db";
 import { PREVIEW_COOKIE, readViewer, viewAsRoleKey } from "@/lib/platform/session";
 import { PREVIEW_ACCOUNTS, localTestAccountsEnabled } from "@/lib/platform/local-accounts";
 import { isReviewHost } from "@/lib/reviewer/host";
-import { getAccess } from "@/reviewer-dash/lib/guard";
+import { can, getAccess } from "@/reviewer-dash/lib/guard";
 import { reviewerSamplesOn } from "@/reviewer-dash/lib/sample/availability";
 import { getStaffSettings } from "@/reviewer-dash/lib/db";
 import { navCountsSafe } from "@/reviewer-dash/lib/nav-counts";
@@ -92,7 +92,7 @@ export default async function ReviewerLayout({ children }: { children: React.Rea
             </Link>
             {!sidebar && <TopNav nav={nav} counts={counts} countLabels={labels} />}
             <div className="rv-topbar-search">
-              <CommandPalette nav={nav} scope={access.isOwner ? "owner" : access.isReviewer ? "reviewer" : "pages"} confetti={settings.confetti} sound={settings.sound} />
+              <CommandPalette nav={nav} scope={access.isOwner ? "owner" : can(access, "fulfiller") ? (access.isReviewer ? "reviewer-fulfiller" : "fulfiller") : access.isReviewer ? "reviewer" : "pages"} confetti={settings.confetti} sound={settings.sound} />
             </div>
             {/* Beside the search, not inside the end cluster: on a phone it shares the search row, so the cluster keeps its width. */}
             {viewAs && (

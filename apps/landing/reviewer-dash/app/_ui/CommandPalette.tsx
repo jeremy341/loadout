@@ -23,7 +23,7 @@ export default function CommandPalette({ nav, scope, confetti, sound }: { nav: N
   const dialog = useRef<HTMLDialogElement>(null);
   const [q, setQ] = useState("");
   const [cursor, setCursor] = useState(0);
-  const { builders, projects, remote, searching } = usePaletteSearch(q, () => setCursor(0));
+  const { builders, projects, orders, remote, searching } = usePaletteSearch(q, () => setCursor(0));
 
   function open() {
     dialog.current?.showModal();
@@ -52,7 +52,7 @@ export default function CommandPalette({ nav, scope, confetti, sound }: { nav: N
     };
   }, []);
 
-  const hits = combineHits(pageHits(nav, q), builders, projects);
+  const hits = combineHits(pageHits(nav, q), builders, projects, orders);
 
   function go(href: string) {
     close();

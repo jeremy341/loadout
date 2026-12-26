@@ -45,6 +45,7 @@ export function FoodGrantBuy({ price, available, requestKey }: Readonly<{ price:
             1 × $20 food grant for <strong>{price} Ore</strong> from your balance. Nothing is posted.
           </p>
           <input type="hidden" name="requestKey" value={requestKey} />
+          <input type="hidden" name="expectedTotal" value={price} />
           {state.status === "error" ? (
             <div role="alert">
               <Callout tone="danger" icon="important">{state.message}</Callout>

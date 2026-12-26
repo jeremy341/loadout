@@ -27,7 +27,7 @@ export async function claimFoodGrant(_previous: FormState, formData: FormData): 
   const item = (await buyerCatalogue(person.id)).find(REVIEWER_GRANT.id);
   if (!item || item.offShelf) return refuse("The grant is not on sale.");
 
-  const result = await placeOrder({ personId: person.id, requestKey, lines: [{ itemId: item.id, quantity: 1 }] });
+  const result = await placeOrder({ personId: person.id, requestKey, lines: [{ itemId: item.id, quantity: 1 }], expectedTotalOre: Number(formData.get("expectedTotal")) });
   if (!result.ok) return refuse(result.refusal.message);
   revalidatePath("/", "layout");
   return { status: "saved", message: `Food grant ordered (${result.number}). The link or code arrives on your order page.` };

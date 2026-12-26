@@ -40,4 +40,4 @@ As you explain the project, say where you had help. For example, you might have 
 
 Name the designs, tutorials and AI tools you used, follow the relevant licenses and explain what you added. For a team build, each person describes their own contribution. [Teams & credit](/docs/teams) explains how Ore is split and who can write journal entries today. [AI & team contributions](/docs/ai-teams) includes examples.
 
-When the Hackatime connection opens, a time check will estimate how much of a solo project's tracked time was AI-assisted. Our provisional rule is that those hours are suggested at one third. A reviewer can change that before anything is credited.
+Once Hackatime opens, AI-assisted hours on solo projects will be suggested at one third. This rule is provisional, and a reviewer decides.

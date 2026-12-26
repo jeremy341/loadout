@@ -311,7 +311,7 @@ function DraftFlow({ projectId, projectTitle, track, capabilityStatement: initia
         </Field>
         <div className="ui-field" role="group" aria-labelledby="pf-ship-ai-label" aria-describedby={recordFieldError("aiUseCategories") ? "pf-ship-ai-hint pf-ship-ai-error" : "pf-ship-ai-hint"}>
           <p className="ui-field-label" id="pf-ship-ai-label">How did you use AI?</p>
-          <p className="ui-field-hint" id="pf-ship-ai-hint">Tick every way AI was part of your work. There is no percentage limit, but on a solo project the hours our time check finds AI-assisted are suggested at one third (a provisional rule), and a reviewer decides.</p>
+          <p className="ui-field-hint" id="pf-ship-ai-hint">Tick all that apply. No limit, but on solo projects AI-assisted hours are suggested at one third (provisional).</p>
           <div className="pf-ship-ai-choices">
             {AI_USE_CATEGORIES.map((category) => (
               <Checkbox

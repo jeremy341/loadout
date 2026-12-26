@@ -61,6 +61,7 @@ import { noFraudScore } from "@/lib/platform/fraud/no-score";
 import { fieldsForTrack } from "@/lib/platform/review-fields";
 import { ClampText } from "@/reviewer-dash/app/_components/ClampText";
 import { journalPhotos } from "@/reviewer-dash/lib/journalPhotos";
+import type { AiSplit } from "@/reviewer-dash/app/_components/AiSplitNotice";
 import { aiSuggestion } from "@/reviewer-dash/lib/aiSuggestion";
 import { shipChecksForSeq } from "@/lib/platform/fraud/checks";
 import { doubleDipCheck } from "@/reviewer-dash/lib/doubleDipCheck";
@@ -381,6 +382,11 @@ export default async function ReviewDetail({
   const suggestion = isProposedBan
     ? null
     : aiSuggestion({ check: aiTimeCheck, claimed: payoutHours, prior: Number(p.prior_approved_hours) || 0, people: 1 + acceptedCollaborators.length });
+  const splitDetail = aiTimeCheck?.detail as { humanSeconds?: unknown; aiSeconds?: unknown } | null | undefined;
+  // Never shown to someone on the project: the check is the reviewers' evidence.
+  const aiSplit: AiSplit | null | undefined = !isReal || isOwn ? undefined : aiTimeCheck
+    ? { humanSeconds: Number(splitDetail?.humanSeconds) || 0, aiSeconds: Number(splitDetail?.aiSeconds) || 0, claimed: payoutHours, suggested: suggestion?.hours ?? null, team: acceptedCollaborators.length > 0 }
+    : null;
   const formDefaultHours =
     secondPassStage && p.second_pass_hours != null
       ? Number(p.second_pass_hours)
@@ -1213,6 +1219,7 @@ export default async function ReviewDetail({
               {([commits, yswsArchive, ownerHandle, lapses, photos, dip]) => (
                 <ReviewDetailTabs
                   projectId={p.id}
+                  aiSplit={aiSplit}
                   commits={commits}
                   journals={journals}
                   journalPhotos={photos}

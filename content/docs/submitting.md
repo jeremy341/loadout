@@ -39,3 +39,5 @@ Once those checks pass, the team looks at Originality, Technical Depth, Executio
 As you explain the project, say where you had help. For example, you might have used a vendor driver unchanged but written the storage layer yourself. Mentioning that alongside the storage explanation helps the reviewer understand your part much more than “used some libraries” at the bottom of the page.
 
 Name the designs, tutorials and AI tools you used, follow the relevant licenses and explain what you added. For a team build, each person describes their own contribution. [Teams & credit](/docs/teams) explains how Ore is split and who can write journal entries today. [AI & team contributions](/docs/ai-teams) includes examples.
+
+When the Hackatime connection opens, a time check will estimate how much of a solo project's tracked time was AI-assisted. Our provisional rule is that those hours are suggested at one third. A reviewer can change that before anything is credited.

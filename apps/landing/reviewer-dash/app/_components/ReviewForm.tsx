@@ -1230,7 +1230,7 @@ export function ReviewForm({
           </InlineNumber>
           {aiSuggestion && (
             <Callout tone="warning" icon="important">
-              <p>AI time check: 100% AI-assisted. Counted at one third, that is {aiSuggestion.hours}h.</p>
+              <p>AI time suggests {aiSuggestion.hours}h.</p>
               <Button type="button" variant="outline" size="sm" onClick={() => applyHours(hours === aiSuggestion.hours ? claimedHours : aiSuggestion.hours)}>
                 {hours === aiSuggestion.hours ? `Restore ${claimedHours}h` : `Use ${aiSuggestion.hours}h`}
               </Button>

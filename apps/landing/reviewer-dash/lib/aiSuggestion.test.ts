@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { aiSuggestion } from "./aiSuggestion";
 
-const allAi = { status: "flagged", score: 0, detail: { humanSeconds: 0, aiSeconds: 3600 } };
+const allAi = { status: "flagged", detail: { humanSeconds: 0, aiSeconds: 3600 } };
 
 describe("aiSuggestion", () => {
   test("a fully AI ship counts one third", () => {
@@ -12,8 +12,13 @@ describe("aiSuggestion", () => {
     expect(aiSuggestion({ check: allAi, claimed: 16, prior: 10, people: 1 })?.hours).toBe(12);
   });
 
-  test("nothing is suggested for a mixed, dismissed, team or unchecked ship", () => {
-    expect(aiSuggestion({ check: { ...allAi, score: 40 }, claimed: 10, prior: 0, people: 1 })).toBeNull();
+  test("a mixed ship counts only its AI share at one third", () => {
+    const half = { status: "cleared", detail: { humanSeconds: 1800, aiSeconds: 1800 } };
+    expect(aiSuggestion({ check: half, claimed: 70, prior: 0, people: 1 })).toMatchObject({ hours: 46.7, percent: 50 });
+    expect(aiSuggestion({ check: { status: "cleared", detail: { humanSeconds: 3600, aiSeconds: 0 } }, claimed: 70, prior: 0, people: 1 })).toBeNull();
+  });
+
+  test("nothing is suggested for a dismissed, team or unchecked ship", () => {
     expect(aiSuggestion({ check: { ...allAi, status: "dismissed" }, claimed: 10, prior: 0, people: 1 })).toBeNull();
     expect(aiSuggestion({ check: allAi, claimed: 10, prior: 0, people: 2 })).toBeNull();
     expect(aiSuggestion({ check: null, claimed: 10, prior: 0, people: 1 })).toBeNull();

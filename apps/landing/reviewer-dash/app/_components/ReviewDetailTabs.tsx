@@ -13,6 +13,7 @@ import { ClampText } from "@/reviewer-dash/app/_components/ClampText";
 import { DipCheckPanel } from "@/reviewer-dash/app/_components/DipCheckPanel";
 import type { DipCheck } from "@/reviewer-dash/lib/doubleDipCheck";
 import type { ReviewArchiveStatus, YswsShip } from "@/reviewer-dash/lib/ysws";
+import { AiSplitNotice, type AiSplit } from "@/reviewer-dash/app/_components/AiSplitNotice";
 import { CommitList } from "@/reviewer-dash/app/_components/CommitList";
 import { renderMarkdown } from "@/reviewer-dash/lib/markdown";
 import { HackatimePerson, type HackatimeDetailState } from "./HackatimeDetail";
@@ -266,6 +267,7 @@ export function journalTotals(entries: readonly JournalRow[]) {
 type TabKey = "commits" | "readme" | "journals" | "reviews" | "ysws" | "hackatime" | "ai_time";
 
 export function ReviewDetailTabs({
+  aiSplit,
   projectId,
   commits,
   journals,
@@ -287,6 +289,8 @@ export function ReviewDetailTabs({
   dipCheck,
   demoUrl = null,
 }: {
+  /** The time check's split, shown above the commits. Left out for sample ships and for people on the project. */
+  aiSplit?: AiSplit | null;
   projectId: number;
   commits: CommitResult;
   journals: JournalRow[];
@@ -440,6 +444,7 @@ export function ReviewDetailTabs({
             No repository was read.
           </DataNote>
         )}
+        {aiSplit !== undefined && <AiSplitNotice split={aiSplit} />}
         <CommitList result={commitsState} projectId={projectId} onCommitsChange={setCommitsState} />
       </div>
 

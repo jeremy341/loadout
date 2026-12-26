@@ -84,7 +84,7 @@ export function verdictFromSplit(total: FraudyAiCheck): { status: "cleared" | "f
   if (all <= 0) return null;
   const share = Math.round((total.humanSeconds / all) * 100);
   const split = `${fraudyHours(total.humanSeconds)} h by a person, ${fraudyHours(total.aiSeconds)} h AI-assisted`;
-  const take = total.deflationSeconds > 0 ? ` The AI / 3 rule would take off ${fraudyHours(total.deflationSeconds)} h.` : "";
+  const take = total.deflationSeconds > 0 ? ` The AI / 3 rule would take off ${fraudyHours(total.deflationSeconds)} h of tracked time.` : "";
   return share < FRAUDY_FLAG_BELOW_PCT
     ? { status: "flagged", score: share, summary: `Fraudy: about ${share}% of the tracked time looks person-typed (${split}).${take}` }
     : { status: "cleared", score: share, summary: `Fraudy: about ${share}% of the tracked time looks person-typed (${split}).${take}` };

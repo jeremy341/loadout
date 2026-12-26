@@ -62,7 +62,7 @@ import { fieldsForTrack } from "@/lib/platform/review-fields";
 import { ClampText } from "@/reviewer-dash/app/_components/ClampText";
 import { journalPhotos } from "@/reviewer-dash/lib/journalPhotos";
 import type { AiSplit } from "@/reviewer-dash/app/_components/AiSplitNotice";
-import { aiSuggestion, hoursForAi, teamAiHours } from "@/reviewer-dash/lib/aiSuggestion";
+import { aiSuggestion, teamAiHours } from "@/reviewer-dash/lib/aiSuggestion";
 import { PERSON_CUT_REASON } from "@/lib/platform/team-credit";
 import { shipChecksForSeq } from "@/lib/platform/fraud/checks";
 import { doubleDipCheck } from "@/reviewer-dash/lib/doubleDipCheck";
@@ -403,10 +403,22 @@ export default async function ReviewDetail({
   const splitDetail = aiTimeCheck?.detail as { humanSeconds?: unknown; aiSeconds?: unknown } | null | undefined;
   // Never shown to someone on the project: the check is the reviewers' evidence.
   // A team's cut is worked out person by person, from each one's own checked time.
-  const teamAiTotal = teamRows.length > 1 ? Object.values(teamAiHours(aiTimeCheck, teamRows)).reduce((sum, ai) => sum + ai, 0) : 0;
-  const teamSuggested = teamAiTotal > 0 ? hoursForAi(payoutHours, teamAiTotal) : null;
+  const teamAi = teamRows.length > 1 ? teamAiHours(aiTimeCheck, teamRows) : {};
+  const offOf = (aiHours: number) => round1((aiHours * 2) / 3);
+  const splitPeople = (splitDetail as { people?: { personId: string; humanSeconds: number; aiSeconds: number }[] } | null)?.people ?? [];
+  const personSplit = teamRows.map((person) => {
+    const checked = splitPeople.find((row) => row.personId === person.personId);
+    const tracked = checked ? checked.humanSeconds + checked.aiSeconds : 0;
+    return { name: person.name, percent: tracked > 0 ? Math.round((checked!.aiSeconds / tracked) * 100) : null, off: offOf(teamAi[person.personId] ?? 0) };
+  });
+  const teamOff = offOf(Object.values(teamAi).reduce((sum, ai) => sum + ai, 0));
   const aiSplit: AiSplit | null | undefined = !isReal || isOwn ? undefined : aiTimeCheck
-    ? { humanSeconds: Number(splitDetail?.humanSeconds) || 0, aiSeconds: Number(splitDetail?.aiSeconds) || 0, claimed: payoutHours, suggested: suggestion?.hours ?? teamSuggested }
+    ? {
+        humanSeconds: Number(splitDetail?.humanSeconds) || 0,
+        aiSeconds: Number(splitDetail?.aiSeconds) || 0,
+        off: suggestion ? round1(payoutHours - suggestion.hours) : teamOff > 0 ? teamOff : null,
+        ...(teamRows.length > 1 ? { people: personSplit } : {}),
+      }
     : null;
   const formDefaultHours =
     secondPassStage && p.second_pass_hours != null

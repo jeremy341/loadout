@@ -60,6 +60,7 @@ import { approvesWithoutFraudScore } from "@/lib/platform/fraud/config";
 import { noFraudScore } from "@/lib/platform/fraud/no-score";
 import { fieldsForTrack } from "@/lib/platform/review-fields";
 import { ClampText } from "@/reviewer-dash/app/_components/ClampText";
+import { journalPhotos } from "@/reviewer-dash/lib/journalPhotos";
 import { DoubleDipBanner } from "@/reviewer-dash/app/_components/DoubleDipBanner";
 import { ChecksToLookAt, FraudChecksPanel } from "@/reviewer-dash/app/_components/FraudChecksPanel";
 import { ReviewPipelineSteps } from "@/reviewer-dash/app/_components/ReviewPipelineSteps";
@@ -1185,13 +1186,14 @@ export default async function ReviewDetail({
 
           <Suspense fallback={<CardSkeleton lines={6} />}>
             <Await
-              promise={Promise.all([commitsPromise, yswsPromise, ownerHandlePromise, lapsesPromise])}
+              promise={Promise.all([commitsPromise, yswsPromise, ownerHandlePromise, lapsesPromise, isReal ? journalPhotos(p.id) : Promise.resolve({})])}
             >
-              {([commits, yswsArchive, ownerHandle, lapses]) => (
+              {([commits, yswsArchive, ownerHandle, lapses, photos]) => (
                 <ReviewDetailTabs
                   projectId={p.id}
                   commits={commits}
                   journals={journals}
+                  journalPhotos={photos}
                   contributorNames={Object.fromEntries(
                     contributorsFor(ownerNameFor(ownerHandle)).map((c) => [c.userId, c.name]),
                   )}

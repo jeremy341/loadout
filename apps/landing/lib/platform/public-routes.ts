@@ -63,6 +63,7 @@ export const SESSION_ROUTES: readonly RouteRule[] = Object.freeze([
   { method: "GET", pattern: "/api/grants/export" },
   { method: "GET", pattern: "/api/projects/:id/commits" },
   { method: "GET", pattern: "/api/projects/:id/commits/:sha" },
+  { method: "GET", pattern: "/api/projects/:id/journal-photos/:photo" },
   { method: "GET", pattern: "/api/projects/:id/readme" },
   { method: "GET", pattern: "/api/projects/:id/note-images/:file" },
   { method: "GET", pattern: "/api/review/pending" },

@@ -8,6 +8,8 @@ import { ReadmePanel } from "@/reviewer-dash/app/_components/ReadmePanel";
 import type { CommitResult } from "@/reviewer-dash/lib/commits";
 import type { HackatimePersonReport, LapseEvidence } from "@/reviewer-dash/lib/hackatimeEvidence";
 import type { JournalRow, ReviewAuditRow } from "@/reviewer-dash/lib/db";
+import type { JournalPhoto } from "@/reviewer-dash/lib/journalPhotos";
+import { ClampText } from "@/reviewer-dash/app/_components/ClampText";
 import type { ReviewArchiveStatus, YswsShip } from "@/reviewer-dash/lib/ysws";
 import { CommitList } from "@/reviewer-dash/app/_components/CommitList";
 import { renderMarkdown } from "@/reviewer-dash/lib/markdown";
@@ -165,6 +167,7 @@ function JournalEntry({
   contributor,
   readOnly = false,
   decidable = true,
+  photos = [],
 }: {
   entry: JournalRow;
   projectId: number;
@@ -172,6 +175,7 @@ function JournalEntry({
   readOnly?: boolean;
   /** False where the viewer can't set this entry's hours. */
   decidable?: boolean;
+  photos?: JournalPhoto[];
 }) {
   const claimed = round2(Number(j.hours) || 0);
   const credited = j.approved_hours != null ? round2(Number(j.approved_hours)) : claimed;
@@ -179,6 +183,13 @@ function JournalEntry({
   const state = decisionState(j.review_action, deflated);
   return (
     <li className="flex flex-col gap-2 hc-list-row p-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+        <h3 className="min-w-0 break-words text-sm font-bold">{j.title || "Untitled entry"}</h3>
+        <Muted className="text-xs">
+          {formatDateTime(j.created_at)}
+          {j.edited_at ? ` · edited ${formatDateTime(j.edited_at)}` : ""}
+        </Muted>
+      </div>
       <div className="flex flex-wrap items-center gap-2">
         {contributor && <Badge outline>{contributor}</Badge>}
         {readOnly ? (
@@ -192,11 +203,24 @@ function JournalEntry({
             <Badge tone={state.tone} outline={!j.review_action}>{state.label}</Badge>
           </>
         )}
-        {j.edited_at && <Muted className="text-xs">edited {formatDateTime(j.edited_at)}</Muted>}
-        <Muted className="ml-auto text-xs">{formatDateTime(j.created_at)}</Muted>
       </div>
-      {j.title && <p className="text-sm font-bold">{j.title}</p>}
-      <div className="hc-markdown text-sm" dangerouslySetInnerHTML={{ __html: renderMarkdown(j.content) }} />
+      <ClampText label={`entry ${j.title}`}>
+        <div className="hc-markdown text-sm" dangerouslySetInnerHTML={{ __html: renderMarkdown(j.content) }} />
+      </ClampText>
+      {photos.length > 0 && (
+        <ul className="rv-journal-photos" aria-label="Photos">
+          {photos.map((photo, index) => {
+            const src = `/api/projects/${projectId}/journal-photos/${photo.id}`;
+            return (
+              <li key={photo.id}>
+                <a href={src} target="_blank" rel="noopener noreferrer">
+                  <img src={src} alt={photo.alt || `Photo ${index + 1}`} width={photo.width} height={photo.height} loading="lazy" />
+                </a>
+              </li>
+            );
+          })}
+        </ul>
+      )}
       {j.lapse_url && (
         <p className="break-all text-sm">
           <span className="font-semibold">Lapse recording: </span>
@@ -211,6 +235,13 @@ function JournalEntry({
       )}
     </li>
   );
+}
+
+// What this ship's entries add up to, so a reviewer need not count them.
+export function journalTotals(entries: readonly JournalRow[]) {
+  const claimed = entries.reduce((sum, j) => sum + (Number(j.hours) || 0), 0);
+  const credited = entries.reduce((sum, j) => sum + (Number(j.approved_hours ?? j.hours) || 0), 0);
+  return { claimed: round2(claimed), credited: round2(credited), undecided: entries.filter((j) => !j.review_action).length };
 }
 
 type TabKey = "commits" | "readme" | "journals" | "reviews" | "ysws" | "hackatime" | "ai_time";
@@ -233,6 +264,7 @@ export function ReviewDetailTabs({
   noAiDeclaration,
   canViewAiTime,
   journalDecisions = true,
+  journalPhotos = {},
 }: {
   projectId: number;
   commits: CommitResult;
@@ -257,6 +289,8 @@ export function ReviewDetailTabs({
   /** Owner or second-pass reviewer only - hidden from first-pass-only reviewers. */
   canViewAiTime: boolean;
   journalDecisions?: boolean;
+  /** Each entry's photos, by entry number. */
+  journalPhotos?: Record<number, JournalPhoto[]>;
 }) {
   const [tab, setTab] = useState<TabKey>("commits");
   // A desk id below 100000 is a sample ship (REAL_ID_BASE in lib/real.ts, which a client file cannot import). Its commits and Hackatime
@@ -290,6 +324,7 @@ export function ReviewDetailTabs({
   // An update ship shows its own entries; the ones approved on an earlier ship fold away, read only, since their hours were credited.
   const currentJournals = journals.filter((j) => !j.earlier_ship);
   const earlierJournals = journals.filter((j) => j.earlier_ship);
+  const totals = journalTotals(currentJournals);
   const tabs: { key: TabKey; label: string; count?: number | string }[] = [
     {
       key: "commits",
@@ -416,11 +451,17 @@ export function ReviewDetailTabs({
             {currentJournals.length === 0 ? (
               <EmptyState title="No new journal entries on this ship" icon="docs" />
             ) : (
+              <>
+                <p className="hc-caption border-b border-[var(--border)] px-4 py-2 text-sm tabular-nums">
+                  {currentJournals.length} {currentJournals.length === 1 ? "entry" : "entries"} · {totals.claimed}h claimed · {totals.credited}h
+                  credited{totals.undecided > 0 ? ` · ${totals.undecided} not decided` : ""}
+                </p>
               <ul>
                 {currentJournals.map((j) => (
-                  <JournalEntry key={j.id} entry={j} projectId={projectId} contributor={multipleContributors ? (contributorNames[j.user_id] ?? "unknown") : null} decidable={journalDecisions} />
+                  <JournalEntry key={j.id} entry={j} projectId={projectId} contributor={multipleContributors ? (contributorNames[j.user_id] ?? "unknown") : null} decidable={journalDecisions} photos={journalPhotos[j.id]} />
                 ))}
               </ul>
+              </>
             )}
             {earlierJournals.length > 0 && (
               <details className="hc-details border-t border-[var(--border)] p-4">
@@ -430,7 +471,7 @@ export function ReviewDetailTabs({
                 </summary>
                 <ul className="hc-details-body">
                   {earlierJournals.map((j) => (
-                    <JournalEntry key={j.id} entry={j} projectId={projectId} contributor={multipleContributors ? (contributorNames[j.user_id] ?? "unknown") : null} readOnly />
+                    <JournalEntry key={j.id} entry={j} projectId={projectId} contributor={multipleContributors ? (contributorNames[j.user_id] ?? "unknown") : null} readOnly photos={journalPhotos[j.id]} />
                   ))}
                 </ul>
               </details>

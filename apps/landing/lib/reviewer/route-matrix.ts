@@ -140,6 +140,7 @@ export const ROUTES: readonly RouteEntry[] = [
   api("/api/grants/export", "grants/export/route.ts", "owner"),
   api("/api/projects/[id]/commits", "projects/[id]/commits/route.ts", "reviewer", { sample: "/api/projects/2041/commits" }),
   api("/api/projects/[id]/commits/[sha]", "projects/[id]/commits/[sha]/route.ts", "reviewer", { sample: "/api/projects/2041/commits/abc1234" }),
+  api("/api/projects/[id]/journal-photos/[photo]", "projects/[id]/journal-photos/[photo]/route.ts", "reviewer", { sample: "/api/projects/2041/journal-photos/none" }),
   api("/api/projects/[id]/readme", "projects/[id]/readme/route.ts", "reviewer", { sample: "/api/projects/2041/readme" }),
   api("/api/projects/[id]/note-images/[file]", "projects/[id]/note-images/[file]/route.ts", "reviewer", { sample: "/api/projects/100001/note-images/abc.png" }),
   api("/api/search", "search/route.ts", "staff", { sample: "/api/search?q=ke" }),

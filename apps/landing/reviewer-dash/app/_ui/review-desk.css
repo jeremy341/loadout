@@ -41,6 +41,31 @@
   flex-shrink: 0;
 }
 
+.rv-journal-photos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+
+.rv-journal-photos li {
+  max-width: min(14rem, calc(50% - var(--s-2) / 2));
+}
+
+.rv-journal-photos img {
+  display: block;
+  width: auto;
+  height: 8rem;
+  max-width: 100%;
+  object-fit: cover;
+  border-radius: var(--r-control, 8px);
+  background: var(--sunken);
+}
+
+/* The "Set" status takes no dot until it has something to say. */
+.rv-evidence .hc-save-status:empty::before {
+  display: none;
+}
+
 /* Commits, on the desk and on the project page: the table is the part that scrolls, between its caption and its pager, with the heads
    pinned. */
 .rv-commits {

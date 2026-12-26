@@ -1,0 +1,9 @@
+/* Ore log (.ulpi/design/staff-ore-log.md). Scoped to .ore-page. */
+.ore-page { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.ore-page .hc-page-head, .ore-page .ore-figures { margin: 0; }
+.ore-figures { display: flex; flex-wrap: wrap; gap: 12px 40px; }
+.ore-figures dd { margin: 0; font-size: 1.5rem; font-weight: var(--w-medium); font-variant-numeric: tabular-nums; }
+.ore-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+.ore-filters label { display: grid; gap: 2px; min-width: 0; }
+.admin-shell .ore-filters :is(.hc-input, .hc-native-select) { width: 10rem; min-height: 32px; height: 32px; padding-block: 0; font-size: 0.875rem; }
+.ore-clear { align-self: center; font-size: 0.875rem; }

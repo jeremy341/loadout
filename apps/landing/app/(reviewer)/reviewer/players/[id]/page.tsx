@@ -1,9 +1,10 @@
 import { notFound } from "next/navigation";
-import { requirePage } from "@/reviewer-dash/lib/guard";
+import { can, requirePage } from "@/reviewer-dash/lib/guard";
 import { LOG_LABEL, LOG_TONE } from "@/reviewer-dash/lib/moderationLabels";
 import { banIsActive, getPlayer, pageReportsAgainst } from "@/reviewer-dash/lib/db";
 import { creditFor, USD_PER_TEN_ORE } from "@/lib/platform/review";
 import { builderTotals } from "@/lib/platform/builder-totals";
+import { builderHistory } from "@/lib/platform/builder-history";
 import { impersonationEnabled } from "@/lib/platform/impersonation";
 import { banLength } from "@/reviewer-dash/lib/sample/moderation-data";
 import { slackHandles } from "@/reviewer-dash/lib/slack";
@@ -13,6 +14,7 @@ import { emptyHackatimeReport } from "@/reviewer-dash/lib/hackatimeEvidence";
 import { ListPager } from "@/reviewer-dash/app/_components/ListPager";
 import { HackatimePanel } from "@/reviewer-dash/app/_components/HackatimePanel";
 import { reviewerSamplesOn } from "@/reviewer-dash/lib/reviewerSamples";
+import { BuilderHistorySections } from "./BuilderHistory";
 import { ImpersonateCard } from "./ImpersonateCard";
 import { OreForm } from "../../review/pay/OreForm";
 import {
@@ -80,6 +82,7 @@ export default async function PlayerPage({
   const hackatime = live ? await fetchHackatimeReportForPlayer(user.id) : emptyHackatimeReport(true, "account");
   const activeBan = bans.find(banIsActive) ?? null;
   const reports = owner ? await pageReportsAgainst(user.id, page) : null;
+  const history = live ? await builderHistory(user.id) : null;
   const openReports = reports?.open ?? 0;
   // A move on a sample builder is saved under the staff member's id; show the name.
   const names = await slackHandles([...proposals.map((p) => p.proposed_by), ...actions.map((a) => a.actor)]);
@@ -156,6 +159,8 @@ export default async function PlayerPage({
           <OreForm who={user.id} />
         </Details>
       )}
+
+      {history && <BuilderHistorySections history={history} personId={user.id} mayOpenOrders={can(access, "fulfiller")} />}
 
       {owner && (
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">

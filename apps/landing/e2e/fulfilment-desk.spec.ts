@@ -265,7 +265,8 @@ test.describe("other roles", () => {
     await actAs(context, "owner");
     await page.goto("/fulfillers");
     await expect(page.getByRole("heading", { level: 1, name: "Fulfillers" })).toBeVisible();
-    const row = page.getByRole("row").filter({ hasText: "Test fulfiller" });
+    // The leaderboard below lists the same names, so the roster is the first table.
+    const row = page.getByRole("table").first().getByRole("row").filter({ hasText: "Test fulfiller" });
     await expect(row).toBeVisible();
     // The roster is read-only: Team & roles is the one place that adds or removes staff.
     await expect(page.getByRole("heading", { name: "Add a fulfiller" })).toHaveCount(0);

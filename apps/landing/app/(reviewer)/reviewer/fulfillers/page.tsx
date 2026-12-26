@@ -4,6 +4,8 @@ import { requirePage } from "@/reviewer-dash/lib/guard";
 import NotAvailableYet from "@/reviewer-dash/app/_ui/NotAvailableYet";
 import { EmptyState, formatDate, PageHeader } from "@/reviewer-dash/app/_ui/ui";
 import { databaseConfigured } from "@/lib/platform/db";
+import { formatOre } from "@/lib/platform/ledger";
+import { fulfillerLeaderboard } from "@/lib/platform/fulfiller-leaderboard";
 import { rosterRows } from "@/lib/platform/fulfilment-desk-data";
 import "../fulfillment/desk.css";
 
@@ -23,7 +25,7 @@ export default async function FulfillersPage() {
       </div>
     );
   }
-  const rows = await rosterRows();
+  const [rows, ranks] = await Promise.all([rosterRows(), fulfillerLeaderboard()]);
 
   return (
     <div className="fd-page">
@@ -79,6 +81,40 @@ export default async function FulfillersPage() {
           </div>
         </div>
       )}
+
+      <section className="stk flex flex-col gap-3" aria-labelledby="fulfiller-board">
+        <h2 id="fulfiller-board" className="hc-heading text-base">Leaderboard</h2>
+        {ranks.length === 0 ? (
+          <EmptyState title="No completed orders yet." icon="package" />
+        ) : (
+          <div className="hc-table-wrap fd-roster-wrap" role="region" aria-label="Leaderboard" tabIndex={0}>
+            <table className="hc-table">
+              <caption className="sr-only">Fulfillers by orders completed</caption>
+              <thead>
+                <tr>
+                  <th scope="col" className="w-20">Rank</th>
+                  <th scope="col">Fulfiller</th>
+                  <th scope="col">Completed</th>
+                  <th scope="col">Ore paid</th>
+                </tr>
+              </thead>
+              <tbody>
+                {ranks.map((row) => (
+                  <tr key={row.personId}>
+                    <td data-inline className="tabular-nums">{row.rank}</td>
+                    <td>
+                      <Link href={`/fulfillers/${row.personId}`} className="hc-link">{row.name}</Link>
+                      {row.handle ? <span className="hc-caption block">@{row.handle}</span> : null}
+                    </td>
+                    <td className="tabular-nums" data-label="Completed">{row.completed}</td>
+                    <td className="tabular-nums" data-label="Ore paid">{formatOre(row.paidOre)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
     </div>
   );
 }

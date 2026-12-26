@@ -25,7 +25,7 @@ export type FulfillerProfile = {
 };
 
 // Undoing a shipment keeps the payout now. Older undos took it back with an adjustment row, and those rows still count.
-const PAYOUT_WHERE = { OR: [{ kind: "fulfilment_payout" }, { kind: "adjustment", reason: { startsWith: "Shipment of ", endsWith: " undone" } }] };
+export const PAYOUT_WHERE = { OR: [{ kind: "fulfilment_payout" }, { kind: "adjustment", reason: { startsWith: "Shipment of ", endsWith: " undone" } }] };
 
 const itemsOf = (lines: { quantity: number; item: { name: string } }[]): string =>
   lines.map((line) => `${line.item.name}${line.quantity > 1 ? ` ×${line.quantity}` : ""}`).join(", ");

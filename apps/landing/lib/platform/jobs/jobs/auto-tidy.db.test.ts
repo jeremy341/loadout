@@ -32,19 +32,24 @@ describe.skipIf(!HAS_DB)("auto-tidy", () => {
   test("releases only idle claims with nothing bought and nothing flagged", async () => {
     const [buyer, fulfiller] = [await person("buyer"), await person("fulfiller")];
     await db().fulfiller.create({ data: { personId: fulfiller, addedById: buyer } });
-    const order = async (suffix: string, days: number, status = "placed", flagged = false) => {
+    const order = async (suffix: string, days: number, status = "placed", events: { status: string; at: Date }[] = []) => {
       const row = await db().shopOrder.create({
-        data: { number: `${RUN}-${suffix}`, personId: buyer, status, totalOre: 10, commitments: { create: { fulfillerId: fulfiller, committedAt: ago(days) } }, ...(flagged ? { events: { create: { status: "flagged" } } } : {}) },
+        data: { number: `${RUN}-${suffix}`, personId: buyer, status, totalOre: 10, commitments: { create: { fulfillerId: fulfiller, committedAt: ago(days) } }, events: { create: events } },
         select: { id: true },
       });
       shop.push(row.id);
       return row.id;
     };
-    const [idle, fresh, bought, flagged] = [await order("idle", 6), await order("fresh", 4), await order("bought", 6, "packed"), await order("flagged", 6, "placed", true)];
+    const flag = { status: "flagged", at: ago(9) };
+    const [idle, fresh, bought, flagged] = [await order("idle", 6), await order("fresh", 4), await order("bought", 6, "packed"), await order("flagged", 10, "placed", [flag])];
+    // An approved order gets its days again from the approval.
+    const approved = await order("approved", 10, "placed", [flag, { status: "flag_cleared", at: ago(1) }]);
+    const approvedLongAgo = await order("approved-old", 10, "placed", [flag, { status: "flag_cleared", at: ago(6) }]);
 
     await runAutoTidy(now, env);
     const open = async (id: string) => db().fulfillmentCommitment.count({ where: { orderId: id, doneAt: null } });
     expect([await open(idle), await open(fresh), await open(bought), await open(flagged)]).toEqual([0, 1, 1, 1]);
+    expect([await open(approved), await open(approvedLongAgo)]).toEqual([1, 0]);
   });
 
   test("lapses an unanswered quote, and leaves it while Custom Orders are off", async () => {

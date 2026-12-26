@@ -2,7 +2,7 @@
 // money, gives a verdict or bans anyone. The day counts are provisional.
 //
 //   - An order claim with nothing bought after CLAIM_IDLE_DAYS goes back to the queue. Undo: claim it again. A flagged
-//     order is left alone, since its fulfiller is waiting on an owner.
+//     order is left alone, since its fulfiller is waiting on an owner, and the days start again once the flag is cleared.
 //   - A Custom Order quote the builder has not answered in QUOTE_LAPSE_DAYS goes back to them as "changes requested".
 //     Undo: they send the request again. Skipped while Custom Orders are switched off, when they could not.
 //   - A community goal closes once its end date has passed. Undo: reopen it. It is closed this way once only, so a
@@ -12,7 +12,7 @@ import { customOrdersEnabled, transitionCustomOrder, type CustomOrderStatus } fr
 import { tellCustomOrderBuilder } from "../../custom-orders-data";
 import { db } from "../../db";
 import { tell } from "../../notices";
-import { isFlaggedFromEvents } from "../../shop-rules";
+import { FLAG_CLEARED_STATUS, isFlaggedFromEvents } from "../../shop-rules";
 import type { JobSummary } from "../registry";
 
 export const CLAIM_IDLE_DAYS = 5;
@@ -33,6 +33,7 @@ async function releaseShopClaims(cutoff: Date, now: Date): Promise<number> {
       await tx.$queryRaw`SELECT "id" FROM "ShopOrder" WHERE "id" = ${claim.orderId} FOR UPDATE`;
       const order = await tx.shopOrder.findUnique({ where: { id: claim.orderId }, select: { number: true, status: true, events: { select: { status: true, at: true } } } });
       if (!order || order.status !== "placed" || isFlaggedFromEvents(order.events)) return null;
+      if (order.events.some((event) => event.status === FLAG_CLEARED_STATUS && event.at > cutoff)) return null;
       const closed = await tx.fulfillmentCommitment.updateMany({ where: { id: claim.id, doneAt: null }, data: { doneAt: now } });
       if (closed.count !== 1) return null;
       await recordAudit(tx, {

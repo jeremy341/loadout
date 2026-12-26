@@ -4,6 +4,7 @@
 //
 // Left out on purpose: ban_player (a ban takes two owners here: use ban_propose) and bounty_claims (LOADOUT has no bounties).
 // pixels_* are ore_*. A tool asks for the role of the dashboard page that shows the same data, so some are stricter than Pixl's.
+import { REVIEWER_GRANT } from "@/lib/platform/food-grant";
 import { z } from "zod";
 import { databaseConfigured, db } from "@/lib/platform/db";
 import { budgetCents, budgetOreOf, idleDays, approvedSpendCents } from "@/lib/platform/fulfilment-desk";
@@ -369,7 +370,7 @@ export function moreTools({ confirmed, fail }: WriteHelpers): McpToolDef[] {
   tool("shop_catalog", "Shop items", "fulfiller", "Shop items with price, category and whether they are on. Personal items are left out; only owners see switched-off items.",
     z.object({ q, activeOnly: z.boolean().optional(), limit }),
     async (a, access) => ({
-      items: (await db().shopItem.findMany({ where: { ...shared, ...(a.activeOnly || !access.isOwner ? { active: true } : {}), ...(a.q ? { name: { contains: a.q, mode: "insensitive" } } : {}) }, orderBy: { name: "asc" }, take: a.limit ?? 30, select: ITEM_SELECT })).map(item),
+      items: (await db().shopItem.findMany({ where: { ...shared, ...(access.isOwner ? {} : { id: { not: REVIEWER_GRANT.id } }), ...(a.activeOnly || !access.isOwner ? { active: true } : {}), ...(a.q ? { name: { contains: a.q, mode: "insensitive" } } : {}) }, orderBy: { name: "asc" }, take: a.limit ?? 30, select: ITEM_SELECT })).map(item),
     }));
 
   tool("shop_item_sources", "Where to buy an item", "fulfiller", "Supplier links for shop items.",

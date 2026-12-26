@@ -21,6 +21,7 @@ import { recordAudit } from "./audit";
 import type { ShopChanges } from "./bot/shop-posts";
 import { announceShopChanges } from "./bot/shop-posts-data";
 import { db } from "./db";
+import { REVIEWER_GRANT } from "./food-grant";
 import { stockForNewItem } from "./shop-rules";
 import { checkItem, ITEM_PRICE_MAX, ITEM_STOCK_MAX, newItemId, wholeNumber, type CsvItem, type ItemInput, type RawItem } from "./shop-item-rules";
 
@@ -47,6 +48,9 @@ export type StaffCatalogueItem = {
 };
 
 type Result = { ok: true } | { ok: false; message: string };
+
+// Only public items are news for the shop channel: not a personal item, and not the reviewers' food grant.
+const isPublic = (id: string, row: { reservedForId: string | null }): boolean => !row.reservedForId && id !== REVIEWER_GRANT.id;
 
 const wholeUpTo = (value: number, max: number): boolean => Number.isInteger(value) && value >= 0 && value <= max;
 
@@ -83,7 +87,7 @@ export async function setShopItemShown(id: string, shown: boolean, actorId: stri
     if (row.active === shown) return { ok: true as const };
     await tx.shopItem.update({ where: { id }, data: { active: shown } });
     await recordAudit(tx, { actorId, action: shown ? "shop.item.shown" : "shop.item.hidden", targetType: "shop_item", targetId: id, reason: shown ? "An owner showed the item in the shop." : "An owner hid the item from the shop.", before: { active: row.active }, after: { active: shown, name: row.name } });
-    if (!silent && !row.reservedForId) changed = { name: row.name, baseOre: row.baseOre };
+    if (!silent && isPublic(id, row)) changed = { name: row.name, baseOre: row.baseOre };
     return { ok: true as const };
   });
   // Showing or hiding a public item is news for the shop channel (bot/shop-posts.ts).
@@ -154,7 +158,7 @@ export async function setShopItemPricing(id: string, input: { baseOre: number; s
       before: { baseOre: row.baseOre, priceSourceUrl: row.priceSourceUrl, altSourceUrl: row.altSourceUrl },
       after: { baseOre: input.baseOre, priceSourceUrl: source, altSourceUrl: altSource, name: row.name },
     });
-    if (priced && !silent && !row.reservedForId) repriced = { name: row.name, oldOre: row.baseOre };
+    if (priced && !silent && isPublic(id, row)) repriced = { name: row.name, oldOre: row.baseOre };
     return { ok: true as const };
   });
   const change = repriced as { name: string; oldOre: number } | null;
@@ -267,7 +271,7 @@ async function editInTx(tx: Prisma.TransactionClient, id: string, input: ItemInp
   const renamed = row.name !== value.name;
   const described = row.blurb !== value.blurb;
   const limited = row.limited === value.limited ? null : value.limited;
-  const change = row.active && !row.reservedForId && (renamed || priced || described || limited !== null)
+  const change = row.active && isPublic(id, row) && (renamed || priced || described || limited !== null)
     ? { from: row.name, name: value.name, oldOre: row.baseOre, newOre: value.baseOre, renamed, priced, described, limited }
     : null;
   return { ok: true, change };
@@ -292,7 +296,7 @@ export async function deleteShopItem(id: string, actorId: string, silent = false
     await tx.shopItem.update({ where: { id }, data: { deletedAt: now, active: false } });
     await tx.shopSave.deleteMany({ where: { itemId: id } });
     await recordAudit(tx, { actorId, action: "shop.item.deleted", targetType: "shop_item", targetId: id, reason: "An owner deleted the item. Its orders are kept.", before: { name: row.name, active: row.active } });
-    if (row.active && !row.reservedForId && !silent) gone = { name: row.name };
+    if (row.active && isPublic(id, row) && !silent) gone = { name: row.name };
     return { ok: true };
   });
   const item = gone as { name: string } | null;

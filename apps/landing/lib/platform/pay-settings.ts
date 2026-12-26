@@ -33,7 +33,8 @@ export const DEFAULT_PAY: PaySettings = {
   t2Ban: 2,
   bonusPercent: 100,
   bonusEndsAt: null,
-  perks: [10, 25, 50, 100].map((reviews) => ({ reviews, perk: "" })),
+  // Pixl's milestones. A perk whose text says "food grant" unlocks the Reviewer Food Grant in the shop (food-grant.ts).
+  perks: [150, 200, 300, 400].map((reviews) => ({ reviews, perk: "$20 food grant" })),
   autoPay: true,
 };
 

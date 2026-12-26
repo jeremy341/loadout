@@ -88,7 +88,7 @@ export default async function ReviewPayPage() {
           </div>
           <p className="hc-caption text-sm">100% doubles pay. First-pass pay lands at the final verdict.</p>
           <Details summary="Milestone perks">
-            <p className="hc-caption mb-3 text-sm">Reviews needed, and what the perk is. Clear a count to remove that row.</p>
+            <p className="hc-caption mb-3 text-sm">Reviews needed, and what the perk is. A perk that says “food grant” lets the reviewer buy one Reviewer Food Grant in the shop. Clear a count to remove that row.</p>
             <div className="flex flex-col gap-2">
               {perkRows.map((p, i) => (
                 <div key={i} className="grid grid-cols-[5rem_minmax(0,1fr)] gap-2">

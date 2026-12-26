@@ -67,7 +67,7 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
       </Callout>
       {sale > 0 ? (
         <Callout tone="success" title={`Shop-wide sale: ${sale}% off`}>
-          <p>Every item is {sale}% off {saleEndText(saleEnds)}, on top of your level discount and any Field Requisition, up to {DISCOUNT_CAP_PERCENT}% off in all. The prices below include it.</p>
+          <p>Every item is {sale}% off {saleEndText(saleEnds)}, on top of your level discount and any Field Requisition, up to {DISCOUNT_CAP_PERCENT}% off in all. The prices below include it.{catalogue.items.some((item) => item.reviewerGrant) ? " The Reviewer Food Grant is never discounted." : ""}</p>
         </Callout>
       ) : null}
 

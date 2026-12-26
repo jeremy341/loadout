@@ -18,6 +18,7 @@
 //   fulfilmentPayoutOre({ items, grant })     2 Ore per item shipped, 1 Ore per grant (settled at ship in orders-data.ts)
 
 import { formatOre, dayKey } from "./ledger";
+import { REVIEWER_GRANT } from "./food-grant";
 import { isOrderStatus, nextStatus, ORDER_STATUSES, type Order, type OrderLine, type OrderStatus } from "./orders";
 import { TRACKS, type Track } from "./progress";
 import { priceFor, lockFor, type ShopItem, type TrackHours } from "./shop";
@@ -490,8 +491,11 @@ export const SPRITE_FALLBACK = "/loadout/sprites/ore.png";
 
 // The database holds the fields staff change (name, price, tracks, blurb, limited). The photo, the level lock and the credit stay in
 // the static catalog, matched by id.
-export function shopItemFromRow(row: ShopItemRow, base: ShopItem | null): ShopItem {
-  const tracks = row.tracks.filter(isTrack);
+export function shopItemFromRow(row: ShopItemRow, catalogued: ShopItem | null): ShopItem {
+  // The grant keeps its own entry and stays General whatever staff tick, so no level discount or Requisition can apply.
+  const grant = row.id === REVIEWER_GRANT.id;
+  const base = grant ? REVIEWER_GRANT : catalogued;
+  const tracks = grant ? [] : row.tracks.filter(isTrack);
   const delivery = row.delivery === "digital" ? { delivery: "digital" as const } : row.delivery === "parcel" ? { delivery: "parcel" as const } : {};
   if (base) {
     return { ...base, name: row.name, kind: row.kind, baseOre: row.baseOre, blurb: row.blurb, tracks, limited: row.limited, ...delivery };

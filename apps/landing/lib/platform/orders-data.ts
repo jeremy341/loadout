@@ -47,6 +47,8 @@ import { db } from "./db";
 import { fulfilmentCancelled, fulfilmentPaid, orderUpdate } from "./notices";
 import { getEarnedShopProgress } from "./earned-shop-progress";
 import { checkDelivery, DELIVERY_NOTE_MAX, openDelivery, sealDelivery } from "./delivery-code";
+import { REVIEWER_GRANT } from "./food-grant";
+import { foodGrantStatus } from "./food-grant-data";
 import { balances, checkLedgerEntry, type LedgerKind } from "./ledger";
 import type { OrderStatus } from "./orders";
 import type { Track } from "./progress";
@@ -256,6 +258,18 @@ async function placeInTx(
     const quantity = lines.filter((line) => line.itemId === row.id).reduce((sum, line) => sum + line.quantity, 0);
     const bought = await tx.shopOrderLine.count({ where: { itemId: row.id, order: { personId: input.personId, status: { not: "cancelled" } } } });
     if (quantity > 1 || bought > 0) throw new Refused({ code: "bad_quantity", message: `${row.name} can be bought once.`, itemId: row.id });
+  }
+
+  // The Reviewer Food Grant needs an unused earned grant. The buyer's row is locked above, so a parallel order waits and then
+  // counts this one. Someone who never earned it is told what they would be told for any unknown item.
+  const grantUnits = lines.filter((line) => line.itemId === REVIEWER_GRANT.id).reduce((sum, line) => sum + line.quantity, 0);
+  if (grantUnits > 0) {
+    const grants = await foodGrantStatus(input.personId, tx);
+    if (grants.earned === 0) throw new Refused({ code: "unknown_item", message: "That item is not in the shop.", itemId: REVIEWER_GRANT.id });
+    if (grantUnits > grants.available) {
+      const message = grants.available === 0 ? "You have no food grant left to use." : `You have ${grants.available} food grant${grants.available === 1 ? "" : "s"} to use.`;
+      throw new Refused({ code: "locked", message, itemId: REVIEWER_GRANT.id });
+    }
   }
 
   const { approved, usedRequisitions, sale } = await getEarnedShopProgress(input.personId, tx);

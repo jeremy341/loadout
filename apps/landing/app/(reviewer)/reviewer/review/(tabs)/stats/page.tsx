@@ -12,6 +12,7 @@ import { ReviewVerdictChart, type VerdictWindow } from "@/reviewer-dash/app/_com
 import { WEEKLY_REVIEW_MINIMUM, countReviewsSince, reviewWeekStartMs, isReviewVerdict, slackIdFromLabel, summarizeWindow, isApproval, standingHours } from "@/reviewer-dash/lib/reviewStats";
 import { Badge, Card, CardHeader, EmptyRow, Flash, Muted, Table, TextLink, formatDate } from "@/reviewer-dash/app/_ui/ui";
 import { reviewerPlayerId, reviewerPlayerIds } from "../reviewerLinks";
+import { FoodGrantsCard } from "./FoodGrantsCard";
 import { earningsByReviewer } from "@/reviewer-dash/lib/reviewerRecords";
 
 export const metadata = { title: "Review stats" };
@@ -186,6 +187,7 @@ export default async function ReviewStatsPage({
           <div className="h-full rounded-full bg-[var(--accent-mark)]" style={{ width: `${myWeekPct}%` }} />
         </div>
       </div>
+      {databaseConfigured() && <FoodGrantsCard personId={access.session.personId} />}
       <Card>
         <CardHeader title="Verdicts over time" icon="analytics" />
         <ReviewVerdictChart windows={verdictWindows} />

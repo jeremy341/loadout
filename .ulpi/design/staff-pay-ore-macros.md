@@ -8,3 +8,12 @@ Owner asked (26 Dec 2026) to set pay, bonus and perks in the UI, give Ore by han
 - Give or take back Ore: whole amount, required reason, never your own balance, never below zero, audited ledger adjustment.
 - Team macros: owners add, edit and delete shortcuts every reviewer gets. Built-ins stay in code.
 - Forms fold away until needed, and keep what was typed when refused.
+
+## Reviewer Food Grant (26 Dec 2026)
+
+Owner asked for Pixl's default milestones and its locked food grant.
+
+- Default perks are "$20 food grant" at 150, 200, 300 and 400 reviews. Any saved perk row whose text says "food grant" unlocks one. Saved settings are never rewritten.
+- The shop item costs 46 Ore (draft), is sent as a code, and takes no level discount, sale or Requisition. It does not exist for anyone who has not earned one, and checkout checks the unused count under the buyer's lock.
+- Review stats tab, "Your food grants": count to buy, reviews and the next milestone, earned and bought, and one Buy button to the shop only while there is one to buy. Hidden when there is no food grant perk.
+- The shop card and item page mark it "Reviewers only".

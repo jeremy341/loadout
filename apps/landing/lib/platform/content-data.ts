@@ -8,6 +8,8 @@
 // stoppedAt and leaves endsAt alone, and created_by is the creator's Person id.
 import type { Prisma } from "../generated/prisma/client";
 import { recordAudit } from "./audit";
+import { checkGoalLevel, GOAL_LEVELS_MAX, GOAL_METRICS, type GoalMetric } from "./community-goals";
+import { TRACKS } from "./progress";
 import { db } from "./db";
 import { formDecided, formKept } from "./notices";
 
@@ -171,6 +173,10 @@ export type CommunityGoalDraft = {
   target: number;
   endsAt: Date | null;
   closedAt: Date | null;
+  // Left out means a manual count of every track.
+  metric?: GoalMetric;
+  track?: string | null;
+  startsAt?: Date | null;
 };
 
 export function checkCommunityGoalDraft(input: {
@@ -181,7 +187,16 @@ export function checkCommunityGoalDraft(input: {
   target: unknown;
   endsAt: unknown;
   closedAt: unknown;
+  metric?: unknown;
+  track?: unknown;
+  startsAt?: unknown;
 }): Check {
+  if (input.metric !== undefined && !(GOAL_METRICS as readonly unknown[]).includes(input.metric)) return { ok: false, reason: "Choose how the goal is counted." };
+  if (input.track != null && !(TRACKS as readonly unknown[]).includes(input.track)) return { ok: false, reason: "Choose a track or all tracks." };
+  if (input.startsAt != null) {
+    if (!(input.startsAt instanceof Date) || Number.isNaN(input.startsAt.getTime())) return { ok: false, reason: "Enter a valid start date or leave it blank." };
+    if (input.endsAt instanceof Date && input.startsAt > input.endsAt) return { ok: false, reason: "The start date must not be after the end date." };
+  }
   const key = typeof input.key === "string" ? input.key.trim() : "";
   const title = typeof input.title === "string" ? input.title.trim() : "";
   const body = typeof input.body === "string" ? input.body.trim() : "";
@@ -469,7 +484,7 @@ export async function setDbSubmissionInterest(id: string, on: boolean, actorId: 
 
 // ---- Database: Community Goals ----
 
-type CommunityGoalAuditFields = Pick<CommunityGoalDraft, "key" | "current" | "target" | "endsAt" | "closedAt">;
+type CommunityGoalAuditFields = Pick<CommunityGoalDraft, "key" | "current" | "target" | "endsAt" | "closedAt"> & { metric: string; track: string | null; startsAt: Date | null };
 
 function communityGoalAuditFields(goal: CommunityGoalAuditFields): Prisma.InputJsonObject {
   return {
@@ -478,6 +493,9 @@ function communityGoalAuditFields(goal: CommunityGoalAuditFields): Prisma.InputJ
     target: goal.target,
     endsAt: goal.endsAt?.toISOString() ?? null,
     closedAt: goal.closedAt?.toISOString() ?? null,
+    metric: goal.metric,
+    track: goal.track,
+    startsAt: goal.startsAt?.toISOString() ?? null,
   };
 }
 
@@ -492,10 +510,14 @@ function communityGoalInput(input: CommunityGoalDraft) {
     key: input.key.trim(),
     title: input.title.trim(),
     body: input.body.trim(),
-    current: input.current,
+    // A counted goal's figure is never written by hand: the stored manual figure stays as it was.
+    current: input.metric && input.metric !== "manual" ? undefined : input.current,
     target: input.target,
     endsAt: input.endsAt,
     closedAt: input.closedAt,
+    metric: input.metric,
+    track: input.track,
+    startsAt: input.startsAt,
   };
 }
 
@@ -527,6 +549,9 @@ export async function updateDbCommunityGoal(id: string, input: CommunityGoalDraf
     await db().$transaction(async (tx) => {
       const before = await tx.communityGoal.findUnique({ where: { id } });
       if (!before) throw new Error("That Community Goal does not exist.");
+      if ((await tx.communityGoalLevel.count({ where: { goalId: id, threshold: { gt: data.target } } })) > 0) {
+        throw new Error("A reward level is above that target. Lower or remove it first.");
+      }
       const after = await tx.communityGoal.update({ where: { id }, data });
       await recordAudit(tx, {
         actorId,
@@ -633,6 +658,55 @@ export async function castPollVote(pollId: string, personId: string, option: num
       targetId: pollId,
       reason: "A person voted in a poll.",
       after: { option },
+    });
+  });
+}
+
+// ---- Database: Community Goal reward levels ----
+
+// Adds a level, or changes the one named by levelId. The goal row is locked so two saves cannot pass the limit together.
+export async function saveDbGoalLevel(goalId: string, input: { levelId?: string; threshold: number; reward: string }, actorId: string): Promise<void> {
+  const data = { threshold: input.threshold, reward: input.reward.trim() };
+  try {
+    await db().$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "CommunityGoal" WHERE "id" = ${goalId} FOR UPDATE`;
+      const goal = await tx.communityGoal.findUnique({ where: { id: goalId }, select: { target: true, levels: { select: { id: true, threshold: true, reward: true } } } });
+      if (!goal) throw new Error("That Community Goal does not exist.");
+      const check = checkGoalLevel(input, goal.target);
+      if (!check.ok) throw new Error(check.reason);
+      const before = goal.levels.find((level) => level.id === input.levelId);
+      if (input.levelId && !before) throw new Error("That reward level does not exist.");
+      if (!input.levelId && goal.levels.length >= GOAL_LEVELS_MAX) throw new Error(`A goal holds up to ${GOAL_LEVELS_MAX} reward levels.`);
+      if (before) await tx.communityGoalLevel.update({ where: { id: before.id }, data });
+      else await tx.communityGoalLevel.create({ data: { goalId, ...data } });
+      await recordAudit(tx, {
+        actorId,
+        action: before ? "community_goal.level_update" : "community_goal.level_add",
+        targetType: "community_goal",
+        targetId: goalId,
+        reason: "Owner saved a reward level on the Community Goals page.",
+        ...(before ? { before: { threshold: before.threshold, reward: before.reward } } : {}),
+        after: data,
+      });
+    });
+  } catch (error) {
+    if (isUniqueKeyError(error)) throw new Error("That goal already has a level at that figure.");
+    throw error;
+  }
+}
+
+export async function deleteDbGoalLevel(levelId: string, actorId: string): Promise<void> {
+  await db().$transaction(async (tx) => {
+    const level = await tx.communityGoalLevel.findUnique({ where: { id: levelId } });
+    if (!level) throw new Error("That reward level does not exist.");
+    await tx.communityGoalLevel.delete({ where: { id: levelId } });
+    await recordAudit(tx, {
+      actorId,
+      action: "community_goal.level_remove",
+      targetType: "community_goal",
+      targetId: level.goalId,
+      reason: "Owner removed a reward level on the Community Goals page.",
+      before: { threshold: level.threshold, reward: level.reward },
     });
   });
 }

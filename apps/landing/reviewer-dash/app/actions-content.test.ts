@@ -58,8 +58,10 @@ describe("database Community Goals actions", () => {
       createCommunityGoal?: (data: FormData) => Promise<void>;
       updateCommunityGoal?: (data: FormData) => Promise<void>;
       deleteCommunityGoal?: (data: FormData) => Promise<void>;
+      saveGoalLevel?: (data: FormData) => Promise<void>;
+      deleteGoalLevel?: (data: FormData) => Promise<void>;
     };
-    const writes = [goalActions.createCommunityGoal, goalActions.updateCommunityGoal, goalActions.deleteCommunityGoal];
+    const writes = [goalActions.createCommunityGoal, goalActions.updateCommunityGoal, goalActions.deleteCommunityGoal, goalActions.saveGoalLevel, goalActions.deleteGoalLevel];
     for (const write of writes) expect(write).toBeTypeOf("function");
     if (!writes.every((write): write is (data: FormData) => Promise<void> => typeof write === "function")) return;
 

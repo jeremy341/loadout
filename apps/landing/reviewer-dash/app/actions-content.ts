@@ -18,6 +18,8 @@ import {
   createDbEvent,
   decideDbSubmission,
   deleteDbCommunityGoal,
+  deleteDbGoalLevel,
+  saveDbGoalLevel,
   deleteDbEvent,
   FORM_QUESTIONS_MAX,
   formExists,
@@ -701,6 +703,9 @@ function communityGoalDraft(formData: FormData): CommunityGoalDraft {
     target: goalIntegerField(formData, "target"),
     endsAt: goalDateField(formData, "endsAt"),
     closedAt: goalDateField(formData, "closedAt"),
+    metric: (goalTextField(formData, "metric") || "manual") as CommunityGoalDraft["metric"],
+    track: goalTextField(formData, "track") || null,
+    startsAt: goalDateField(formData, "startsAt"),
   };
 }
 
@@ -713,7 +718,8 @@ function validCommunityGoalDraft(formData: FormData): CommunityGoalDraft {
 
 function goalWriteMessage(error: unknown): string {
   const message = error instanceof Error ? error.message : "";
-  if (message === "That goal key is already in use." || message.startsWith("That Community Goal does not exist.")) return message;
+  // Messages written for the desk; anything else (a database error) is not shown.
+  if (/^(That goal |That Community Goal |That reward level |A reward level |A goal holds |A level is |Write the reward )/.test(message)) return message;
   return "The goal could not be saved. Check the fields and try again.";
 }
 
@@ -747,6 +753,38 @@ export async function updateCommunityGoal(formData: FormData): Promise<void> {
   const input = validCommunityGoalDraft(formData);
   try {
     await updateDbCommunityGoal(id, input, access.session.personId);
+  } catch (error) {
+    goalsError(goalWriteMessage(error));
+  }
+  refresh();
+  redirect("/community-goals?saved=1");
+}
+
+export async function saveGoalLevel(formData: FormData): Promise<void> {
+  const access = await requirePage("owner");
+  requireGoalDatabase();
+  const id = requiredGoalId(formData);
+  const input = {
+    levelId: goalTextField(formData, "levelId") || undefined,
+    threshold: goalIntegerField(formData, "threshold"),
+    reward: goalTextField(formData, "reward"),
+  };
+  try {
+    await saveDbGoalLevel(id, input, access.session.personId);
+  } catch (error) {
+    goalsError(goalWriteMessage(error));
+  }
+  refresh();
+  redirect("/community-goals?saved=1");
+}
+
+export async function deleteGoalLevel(formData: FormData): Promise<void> {
+  const access = await requirePage("owner");
+  requireGoalDatabase();
+  const levelId = goalTextField(formData, "levelId");
+  if (!levelId || levelId.length > 128) goalsError("Choose a reward level.");
+  try {
+    await deleteDbGoalLevel(levelId, access.session.personId);
   } catch (error) {
     goalsError(goalWriteMessage(error));
   }

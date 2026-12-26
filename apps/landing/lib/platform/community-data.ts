@@ -1,7 +1,8 @@
 // Community reads and writes. Server only (uses the database). The pure rules and the still-fixture parts live in
 // community.ts; this file only picks rows. The fronts it serves:
-//   - Goals (CommunityGoal): open goals first, closed ones after. The current figure and target are staff-written in the
-//     reviewer Community Goals desk; nothing counts up on its own, and the local seed script does not add goal rows.
+//   - Goals (CommunityGoal): open goals first, closed ones after, each with its reward levels. The target is staff-written in
+//     the reviewer Community Goals desk; the current figure is too, unless the goal counts from real data
+//     (community-goals.ts). The local seed script does not add goal rows.
 //   - News (News): the staff-authored programme notes, newest first, with the author's handle when they have one.
 //   - Events (Event) with the live RSVP count (EventRsvp): a stopped event is not listed, because a stop closes it for
 //     builders immediately (the reviewer site's Stop says so).
@@ -13,29 +14,37 @@ import { latestSnapshot, visibleStatsPeople } from "./api-v1/queries-data";
 import { notBlockedWith } from "./blocks-data";
 import { db } from "./db";
 import { eraPointsFromMinutes, isRsvpOpen, visibleSnapshotRows, type CommunityGoalView, type LeaderRow, type LeaderboardRange } from "./community";
+import { goalCurrent, goalMetric, type GoalLevel, type GoalMetric } from "./community-goals";
 import { createRateLimiter } from "./rate-limit";
 import { LEADERBOARD_SIZE } from "./stats";
 
 // ---- Goals ----
 
-export type GoalRow = CommunityGoalView;
+export type GoalRow = CommunityGoalView & { metric: GoalMetric; track: string | null; startsAt: Date | null; levels: GoalLevel[] };
 
 // Every goal, the open ones first (oldest first, newest ones after them), then the closed ones by the time they closed.
 // A closed goal stays on the page with its closed date, because a shared goal that was met is part of the story.
 export async function listGoals(): Promise<GoalRow[]> {
-  const rows = await db().communityGoal.findMany({ orderBy: [{ closedAt: "asc" }, { createdAt: "asc" }] });
+  const rows = await db().communityGoal.findMany({
+    orderBy: [{ closedAt: "asc" }, { createdAt: "asc" }],
+    include: { levels: { orderBy: { threshold: "asc" }, select: { id: true, threshold: true, reward: true } } },
+  });
   const open = rows.filter((row) => row.closedAt === null);
   const closed = rows.filter((row) => row.closedAt !== null).sort((a, b) => (a.closedAt as Date).getTime() - (b.closedAt as Date).getTime());
-  return [...open, ...closed].map((row) => ({
+  return Promise.all([...open, ...closed].map(async (row) => ({
     id: row.id,
     key: row.key,
     title: row.title,
     body: row.body,
-    current: row.current,
+    current: await goalCurrent(row),
     target: row.target,
     endsAt: row.endsAt,
     closedAt: row.closedAt,
-  }));
+    metric: goalMetric(row.metric),
+    track: row.track,
+    startsAt: row.startsAt,
+    levels: row.levels,
+  })));
 }
 
 // ---- Era contributions ----

@@ -1348,6 +1348,26 @@ model CommunityGoal {
   endsAt    DateTime?
   closedAt  DateTime?
   createdAt DateTime  @default(now())
+  // How current is read: "manual" (the stored figure) or counted from real data, "ships" or "approved_hours"
+  // (lib/platform/community-goals.ts). A counted goal leaves current as it was.
+  metric    String    @default("manual")
+  // One of the track names in lib/platform/progress.ts, or null for every track.
+  track     String?
+  // The first day counted. Null means the day the goal was created.
+  startsAt  DateTime?
+  levels    CommunityGoalLevel[]
+}
+
+// A reward level on a goal, written by an owner. The threshold is in the goal's own unit and never above its target.
+model CommunityGoalLevel {
+  id        String        @id @default(cuid())
+  goalId    String
+  goal      CommunityGoal @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  threshold Int
+  reward    String
+  createdAt DateTime      @default(now())
+
+  @@unique([goalId, threshold])
 }
 
 // One person per event; the RSVP count on the events page is the live count of rows.

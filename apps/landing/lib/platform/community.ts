@@ -311,9 +311,9 @@ export function findSession(id: string, env: CommunityPreviewEnvironment = proce
 
 export const NEXT_SESSION_LINE = "Next session: date to be announced.";
 
-// ---- Goals (CommunityGoal rows; the figures are staff-written) ----
-// A goal counts the whole community's work toward one shared reward. The current figure and the target are written by staff
-// (the reviewer site or the seed script); nothing counts up on its own, so a goal always reads as it was written.
+// ---- Goals (CommunityGoal rows) ----
+// A goal counts the whole community's work toward one shared reward. The target is written by staff; the current figure is
+// either written by staff or counted from real data (community-goals.ts).
 export type CommunityGoalView = {
   id: string;
   key: string;

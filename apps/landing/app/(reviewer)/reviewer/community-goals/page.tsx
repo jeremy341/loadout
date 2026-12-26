@@ -1,8 +1,11 @@
 import { eraPreviewFor, eraProgress, type EraSummary } from "@/lib/platform/community";
 import { listGoals, type GoalRow } from "@/lib/platform/community-data";
+import { goalPercent } from "@/lib/platform/community";
+import { GOAL_LEVELS_MAX, GOAL_METRICS, GOAL_METRIC_LABELS, GOAL_REWARD_MAX } from "@/lib/platform/community-goals";
+import { TRACKS } from "@/lib/platform/progress";
 import { readCurrentEraPoints } from "@/lib/platform/era-points-data";
 import { requirePage } from "@/reviewer-dash/lib/guard";
-import { createCommunityGoal, deleteCommunityGoal, updateCommunityGoal } from "@/reviewer-dash/app/actions";
+import { createCommunityGoal, deleteCommunityGoal, deleteGoalLevel, saveGoalLevel, updateCommunityGoal } from "@/reviewer-dash/app/actions";
 import {
   ActionButton,
   Badge,
@@ -13,6 +16,7 @@ import {
   Field,
   Flash,
   Input,
+  NativeSelect,
   PageHeader,
   Textarea,
 } from "@/reviewer-dash/app/_ui/ui";
@@ -107,10 +111,11 @@ export default async function CommunityGoalsPage({
               <div className="mb-4 flex flex-wrap items-center gap-2">
                 <Badge tone="neutral">{goal.closedAt ? "Closed" : "Open"}</Badge>
                 <code className="text-xs">{goal.key}</code>
-                <span className="hc-caption text-sm">
-                  {goal.current} of {goal.target}
-                </span>
+                <Badge tone="neutral">{GOAL_METRIC_LABELS[goal.metric]}</Badge>
+                <Badge tone="neutral">{goal.track ?? "All tracks"}</Badge>
               </div>
+              <GoalProgress goal={goal} />
+              <GoalLevels goal={goal} />
               <Details summary="Edit or delete">
               <form action={updateCommunityGoal} aria-label={`Edit goal ${goal.key}`} className="flex flex-col gap-3">
                 <input type="hidden" name="id" value={goal.id} />
@@ -140,6 +145,59 @@ export default async function CommunityGoalsPage({
   );
 }
 
+function GoalProgress({ goal }: { goal: GoalRow }) {
+  const percent = goalPercent(goal.current, goal.target);
+  return (
+    <div className="mb-3 flex items-center gap-3">
+      <div role="progressbar" aria-label={`${goal.title} progress`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} className="relative h-2 flex-1 bg-[var(--border)]">
+        <span className="block h-full bg-[var(--accent)]" style={{ width: percent + "%" }} />
+        {goal.levels.map((level) => (
+          <span key={level.id} aria-hidden="true" className="absolute -inset-y-1 -ml-px w-0.5 bg-current" style={{ left: goalPercent(level.threshold, goal.target) + "%" }} />
+        ))}
+      </div>
+      <span className="text-sm font-bold tabular-nums">
+        {goal.current} of {goal.target} · {percent}%
+      </span>
+    </div>
+  );
+}
+
+// One row per level: its figure, the reward and whether it is reached. The last row adds one.
+function GoalLevels({ goal }: { goal: GoalRow }) {
+  return (
+    <div className="mb-3 flex flex-col gap-2">
+      {goal.levels.map((level) => (
+        <form key={level.id} action={saveGoalLevel} aria-label={`Level ${level.threshold} of ${goal.key}`} className="flex flex-wrap items-center gap-2">
+          <input type="hidden" name="id" value={goal.id} />
+          <input type="hidden" name="levelId" value={level.id} />
+          <LevelInputs target={goal.target} level={level} />
+          <ActionButton variant="outline" size="sm" pendingLabel="Saving...">Save</ActionButton>
+          <ActionButton variant="outline" size="sm" icon="delete" pendingLabel="Removing..." formAction={deleteGoalLevel} confirm={`Remove the level at ${level.threshold}?`}>
+            Remove
+          </ActionButton>
+          <Badge tone="neutral">{goal.current >= level.threshold ? "Reached" : "Not yet"}</Badge>
+        </form>
+      ))}
+      {goal.levels.length < GOAL_LEVELS_MAX ? (
+        <form action={saveGoalLevel} aria-label={`Add a level to ${goal.key}`} className="flex flex-wrap items-center gap-2">
+          <input type="hidden" name="id" value={goal.id} />
+          <LevelInputs target={goal.target} />
+          <ActionButton variant="outline" size="sm" pendingLabel="Adding...">Add level</ActionButton>
+        </form>
+      ) : null}
+    </div>
+  );
+}
+
+function LevelInputs({ target, level }: { target: number; level?: GoalRow["levels"][number] }) {
+  return (
+    <>
+      <Input className="!w-24" name="threshold" type="number" min={1} max={target} step={1} required aria-label="Level at" placeholder="At" defaultValue={level?.threshold ?? ""} />
+      <Input className="!w-72 max-w-full" name="reward" required maxLength={GOAL_REWARD_MAX} aria-label="Reward" placeholder="Reward" defaultValue={level?.reward ?? ""} />
+    </>
+  );
+}
+
 function GoalFields({ goal }: { goal?: GoalRow }) {
   return (
     <>
@@ -154,9 +212,29 @@ function GoalFields({ goal }: { goal?: GoalRow }) {
       <Field label="Body">
         <Textarea name="body" required maxLength={10000} rows={3} defaultValue={goal?.body ?? ""} />
       </Field>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <Field label="Count">
+          <NativeSelect name="metric" defaultValue={goal?.metric ?? "manual"}>
+            {GOAL_METRICS.map((metric) => (
+              <option key={metric} value={metric}>{GOAL_METRIC_LABELS[metric]}</option>
+            ))}
+          </NativeSelect>
+        </Field>
+        <Field label="Track">
+          <NativeSelect name="track" defaultValue={goal?.track ?? ""}>
+            <option value="">All tracks</option>
+            {TRACKS.map((track) => (
+              <option key={track} value={track}>{track}</option>
+            ))}
+          </NativeSelect>
+        </Field>
+        <Field label="Count from (optional)">
+          <Input name="startsAt" type="date" defaultValue={dayValue(goal?.startsAt ?? null)} />
+        </Field>
+      </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <Field label="Current">
-          <Input name="current" type="number" min={0} step={1} required defaultValue={goal?.current ?? ""} />
+        <Field label="Current (manual count only)">
+          <Input name="current" type="number" min={0} step={1} required defaultValue={goal?.current ?? 0} />
         </Field>
         <Field label="Target">
           <Input name="target" type="number" min={1} step={1} required defaultValue={goal?.target ?? ""} />

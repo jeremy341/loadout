@@ -10,7 +10,12 @@ export interface PersonHours {
   most: number;
   /** What the AI box opens with: the earlier pass's figure, or the time check's. */
   aiStart?: number;
+  /** The time check's figure, shown while the AI box is empty. */
+  aiCheck?: number;
 }
+
+/** What an empty AI box says: the time check's hours, or that there is none. */
+export const aiPlaceholder = (check: number | undefined): string => (check === undefined ? "no check" : `AI: ${check}h`);
 
 /** What is typed in one person's boxes. */
 export type PersonValue = { ai: string; credit: string };
@@ -52,7 +57,7 @@ export function TeamHours({
             min={0}
             max={person.claimed}
             step="0.1"
-            placeholder="0"
+            placeholder={aiPlaceholder(person.aiCheck)}
             value={values[person.personId]?.ai ?? ""}
             onChange={(e) => onAi(person, e.target.value)}
             onBlur={() => onDone(person)}

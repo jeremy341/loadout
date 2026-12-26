@@ -37,7 +37,7 @@ import { ReviewVerdictBar, UNDO_SECONDS } from "./ReviewVerdictBar";
 import "@/reviewer-dash/app/_ui/review-form.css";
 import { actionErrorMessage, isStaleDeployError } from "@/reviewer-dash/app/_ui/actionError";
 import { round1 } from "@/reviewer-dash/lib/hours";
-import { TeamHours, personAiOf, personCreditOf, type PersonHours, type PersonValue } from "./TeamHours";
+import { TeamHours, aiPlaceholder, personAiOf, personCreditOf, type PersonHours, type PersonValue } from "./TeamHours";
 import { clearReviewCheer, markReviewCheer } from "@/reviewer-dash/app/_ui/cheerFlag";
 
 type Draft = Record<string, string | number>;
@@ -314,6 +314,7 @@ export function ReviewForm({
   firstPass,
   aiSuggestion,
   aiStart,
+  aiCheck,
   aiMax,
   currentName,
   currentDescription,
@@ -358,6 +359,8 @@ export function ReviewForm({
   aiSuggestion?: AiSuggestion;
   /** What the "AI hours" box opens with: the earlier pass's figure, or the time check's. */
   aiStart?: number;
+  /** The time check's AI hours, shown while the box is empty. */
+  aiCheck?: number;
   /** The new hours on this ship; hours approved earlier are not counted again. */
   aiMax?: number;
   firstPass?: {
@@ -1301,7 +1304,7 @@ export function ReviewForm({
               max={aiLimit}
               step="0.1"
               value={aiInput}
-              placeholder="0"
+              placeholder={aiPlaceholder(aiCheck)}
               onChange={(e) => onAiHours(e.target.value)}
               onBlur={() => {
                 if (aiInput !== "" && Number(aiInput) !== round1(aiValue)) setAiInput(String(round1(aiValue)));

@@ -384,7 +384,14 @@ export default async function ReviewDetail({
     : finalStageVerdict
       ? Object.fromEntries(Object.entries(await getFirstPassPersonAi(projectId)).map(([personId, minutes]) => [personId, round1(minutes / 60)]))
       : teamAiHours(aiTimeCheck, teamRows);
-  const teamHours = teamRows.map((person) => ({ ...person, aiStart: (teamAiStart as Record<string, number>)[person.personId] }));
+  // The check's own figure, shown in an empty AI box. Someone the check did not see has none.
+  const checkAi = teamAiHours(aiTimeCheck, teamRows);
+  const checkedIds = new Set(((aiTimeCheck?.detail as { people?: { personId: string; humanSeconds: number; aiSeconds: number }[] } | null)?.people ?? []).filter((row) => row.humanSeconds + row.aiSeconds > 0).map((row) => row.personId));
+  const teamHours = teamRows.map((person) => ({
+    ...person,
+    aiStart: (teamAiStart as Record<string, number>)[person.personId],
+    aiCheck: !isOwn && checkedIds.has(person.personId) ? (checkAi[person.personId] ?? 0) : undefined,
+  }));
   // The owners' review questions for this ship's track (Review settings, Review fields). Answers go on a real ship's verdict only.
   const reviewFields = isReal ? fieldsForTrack(await listReviewFields(), p.track ?? null) : [];
   // Legal name for owners/final reviewers only (builderNameFor); a first-pass
@@ -715,6 +722,7 @@ export default async function ReviewDetail({
               defaultHours={suggestion && !finalStageVerdict ? suggestion.hours : formDefaultHours}
               aiSuggestion={suggestion ?? undefined}
               aiStart={finalStageVerdict ? (p.first_pass_ai_hours != null ? round1(Number(p.first_pass_ai_hours)) : undefined) : suggestion?.aiHours}
+              aiCheck={isOwn || !aiTimeCheck ? undefined : (suggestion?.aiHours ?? (Number(splitDetail?.aiSeconds) === 0 && Number(splitDetail?.humanSeconds) > 0 ? 0 : undefined))}
               aiMax={payoutHours - (Number(p.prior_approved_hours) || 0)}
               journalDeflatedHours={journalDeflatedHours}
               isSuper={access.isOwner}

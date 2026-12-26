@@ -114,14 +114,13 @@ test.describe("the review desk", () => {
     // The form shows with no click and no "Start reviewing" step: viewing claims nothing, the first edit does.
     await expect(page.getByLabel("Hours to credit")).toBeVisible();
     await expect(page.getByRole("button", { name: "Start reviewing" })).toHaveCount(0);
-    await expect(page.getByText("Not claimed yet").or(page.getByText("Review claimed by you"))).toBeVisible();
   });
 
   test("editing the form shows the live credit line and the verdict buttons", async ({ page }) => {
     await startReviewing(page);
-    // Hours, Ore and Track XP are stated once, by the buttons, and follow the hours field without a save.
+    // Hours and Ore are stated once, by the buttons, and follow the hours field without a save.
     const credit = page.locator(".rf-bar-credit");
-    await expect(credit).toHaveText("Proposes 6h · 60 Ore · 60 Track XP for the final pass");
+    await expect(credit).toHaveText("Proposes 6h · 60 Ore for the final pass");
     await page.getByLabel("Hours to credit").fill("5");
     await expect(credit).toContainText("50 Ore");
     await page.getByLabel("Hours to credit").fill("6");

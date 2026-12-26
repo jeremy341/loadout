@@ -25,7 +25,6 @@ import { announceVerdict } from "@/reviewer-dash/app/_ui/VerdictNotice";
 import {
   CHANGE_REASONS,
   CHANGE_REASON_LABELS,
-  TRACK_XP_PER_HOUR,
   creditFor,
   type ChangeReason,
 } from "@/lib/platform/review";
@@ -1191,7 +1190,7 @@ export function ReviewForm({
   // Hours approved on an earlier ship were paid then.
   const newHours = round1(Math.max(0, hours - priorHours));
   const ore = Math.max(0, creditFor(hours * 60).ore - creditFor(priorHours * 60).ore);
-  const creditFigures = `${ore.toLocaleString()} Ore · ${round1(newHours * TRACK_XP_PER_HOUR).toLocaleString()} Track XP`;
+  const creditFigures = `${ore.toLocaleString()} Ore`;
   const creditHours = priorHours > 0 ? `${newHours} new h (${hours}h total)` : `${hours}h`;
   const creditLine = proposedBan ? (
     <>Overturning returns the ship to Spot check. Nothing is credited yet.</>
@@ -1275,9 +1274,7 @@ export function ReviewForm({
         </>
       ) : claim.state === "claiming" ? (
         <p className="hc-caption text-xs">Claiming this ship...</p>
-      ) : (
-        <p className="hc-caption text-xs">Not claimed yet. It is reserved for you from your first edit.</p>
-      )}
+      ) : null}
     </div>
   );
 
@@ -1439,11 +1436,7 @@ export function ReviewForm({
           </div>
           <Field
             label="Technical features"
-            hint={
-              kind === "hardware"
-                ? "What it is, in specific terms: name the parts and what the Lapse recordings show."
-                : "What it is and does, in specific technical terms, so it is clear you checked."
-            }
+            hint={kind === "hardware" ? "What it is, in specific terms: name the parts and what the Lapse recordings show." : undefined}
           >
             <AuditTextarea
               name="technicalFeatures"

@@ -37,7 +37,7 @@ type Props = {
   /** Seconds left before the verdict is sent, or null when no verdict is waiting. */
   undoLeft: number | null;
   undone: boolean;
-  /** What approving does, in one line ("43h, 430 Ore, 430 Track XP"). */
+  /** What approving does, in one line ("43h, 430 Ore"). */
   credit: ReactNode;
   /** The draft save status, shown while nothing is being sent. */
   saveLabel: string;

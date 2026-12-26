@@ -23,7 +23,8 @@ export async function savePay(_previous: FormState, formData: FormData): Promise
   const reviews = formData.getAll("perkReviews").map(String);
   const perks = formData.getAll("perkText").map(String);
   const input: Record<string, unknown> = {
-    bonusPercent: text(formData, "bonusPercent"),
+    // The form asks for the extra percent; the setting is stored as the share of normal pay (100 is none).
+    bonusPercent: text(formData, "bonusExtra").trim() ? String(100 + Number(text(formData, "bonusExtra"))) : "",
     // The bonus runs through the whole of its last day, in UTC.
     bonusEndsAt: text(formData, "bonusEndsAt") ? `${text(formData, "bonusEndsAt")}T23:59:59Z` : null,
     // A row with no review count is an unused one.

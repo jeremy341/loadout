@@ -64,7 +64,7 @@ export function payFor(settings: PaySettings, kind: PayKind, stage: PayStage, no
 
 export function payText(settings: PaySettings, now: Date): string {
   const bonus = bonusOn(settings, now)
-    ? ` A ×${settings.bonusPercent / 100} bonus is on${settings.bonusEndsAt ? ` until ${settings.bonusEndsAt.slice(0, 10)}` : ""}.`
+    ? ` A +${settings.bonusPercent - 100}% bonus is on${settings.bonusEndsAt ? ` until ${settings.bonusEndsAt.slice(0, 10)}` : ""}.`
     : "";
   return `First pass (T1): ${settings.t1Approve} Ore for an approval, ${settings.t1Changes} for changes. Final pass (T2): ${settings.t2Approve} Ore for an approval, ${settings.t2Changes} for changes, ${settings.t2Ban} for a confirmed ban.${bonus}`;
 }
@@ -97,7 +97,7 @@ export function checkPaySettings(input: Record<string, unknown>): Checked {
     value[key] = rate;
   }
   const bonus = whole(input.bonusPercent, 100, BONUS_MAX);
-  if (bonus === null) return { ok: false, message: `The bonus is a whole percent from 100 (none) to ${BONUS_MAX}.` };
+  if (bonus === null) return { ok: false, message: `The bonus is a whole percent from 0 (none) to ${BONUS_MAX - 100}.` };
   const ends = typeof input.bonusEndsAt === "string" && input.bonusEndsAt ? new Date(input.bonusEndsAt) : null;
   if (ends && Number.isNaN(ends.getTime())) return { ok: false, message: "Give the bonus end as a date." };
   const perks = perkList(input.perks);

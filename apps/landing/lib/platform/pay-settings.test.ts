@@ -71,8 +71,8 @@ describe("bonus and pay", () => {
 
   test("payText states the rates and the bonus only while it is on", () => {
     expect(payText(settings(), NOW)).toBe("First pass (T1): 3 Ore for an approval, 1 for changes. Final pass (T2): 4 Ore for an approval, 2 for changes, 5 for a confirmed ban.");
-    expect(payText(settings({ bonusPercent: 150 }), NOW)).toEndWith(" A ×1.5 bonus is on.");
-    expect(payText(settings({ bonusPercent: 200, bonusEndsAt: "2026-12-31T23:59:59.000Z" }), NOW)).toEndWith(" A ×2 bonus is on until 2026-12-31.");
+    expect(payText(settings({ bonusPercent: 150 }), NOW)).toEndWith(" A +50% bonus is on.");
+    expect(payText(settings({ bonusPercent: 200, bonusEndsAt: "2026-12-31T23:59:59.000Z" }), NOW)).toEndWith(" A +100% bonus is on until 2026-12-31.");
     expect(payText(settings({ bonusPercent: 200, bonusEndsAt: "2026-12-01T00:00:00.000Z" }), NOW)).not.toContain("bonus");
   });
 });

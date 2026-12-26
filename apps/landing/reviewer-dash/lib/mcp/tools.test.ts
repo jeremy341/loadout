@@ -352,7 +352,7 @@ describe("review settings, stats and custom requests", () => {
 
   test("review_pay_settings reports the rates and a running bonus, and needs a database", async () => {
     const out = await run("review_pay_settings", owner());
-    expect(out).toMatchObject({ rates_ore: { t1Approve: 2, t2Ban: 2 }, bonus_percent: 200, bonus_active: true });
+    expect(out).toMatchObject({ rates_ore: { t1Approve: 2, t2Ban: 2 }, bonus_percent: 100, bonus_active: true });
     await expect(run("review_pay_settings", owner(), {}, sources({ paySettings: async () => null }))).rejects.toThrow("database");
   });
 

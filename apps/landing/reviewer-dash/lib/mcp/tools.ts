@@ -706,7 +706,7 @@ export const TOOLS: McpToolDef[] = [
     name: "review_pay_settings",
     title: "Reviewer pay and perks",
     description:
-      "What the Pay and perks page sets: Ore per verdict at the first pass (T1) and final pass (T2), the bonus percent and when it ends, and the milestone perks. Read-only: nothing here changes pay or grants Ore.",
+      "What the Pay and perks page sets: Ore per verdict at the first pass (T1) and final pass (T2), the extra bonus percent (0 is none) and when it ends, and the milestone perks. Read-only: nothing here changes pay or grants Ore.",
     requirement: "owner",
     input: noInput,
     run: async (_a, _args, src) => {
@@ -716,7 +716,7 @@ export const TOOLS: McpToolDef[] = [
       return {
         summary: safeText(payText(settings, now), 500),
         rates_ore: Object.fromEntries(RATE_KEYS.map((key) => [key, finiteNumber(settings[key])])),
-        bonus_percent: finiteNumber(settings.bonusPercent),
+        bonus_percent: finiteNumber(settings.bonusPercent - 100),
         bonus_active: bonusOn(settings, now),
         bonus_ends_at: isoOrNull(settings.bonusEndsAt),
         perks: settings.perks.map((p) => ({ reviews: finiteNumber(p.reviews), perk: safeText(p.perk, 120) })),

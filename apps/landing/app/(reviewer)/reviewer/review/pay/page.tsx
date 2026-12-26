@@ -64,9 +64,9 @@ export default async function ReviewPayPage() {
             ))}
           </div>
           <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
-            <div className="w-44">
-              <Field label="Bonus percent">
-                <Input name="bonusPercent" type="number" min={100} max={BONUS_MAX} step={1} required defaultValue={settings.bonusPercent} />
+            <div className="w-32">
+              <Field label="Bonus (%)">
+                <Input name="bonusExtra" type="number" min={0} max={BONUS_MAX - 100} step={1} required defaultValue={settings.bonusPercent - 100} />
               </Field>
             </div>
             <div className="w-48">
@@ -74,7 +74,7 @@ export default async function ReviewPayPage() {
                 <Input name="bonusEndsAt" type="date" defaultValue={settings.bonusEndsAt?.slice(0, 10) ?? ""} />
               </Field>
             </div>
-            <p className="hc-caption pb-2 text-sm">100 is no bonus. No end date runs until you set 100.</p>
+            <p className="hc-caption pb-2 text-sm">Extra on top of every rate: 0% is none, 100% doubles pay. No end date runs until you set 0%.</p>
           </div>
           <Details summary="Milestone perks">
             <p className="hc-caption mb-3 text-sm">Reviews needed, and what the perk is. Clear a count to remove that row.</p>

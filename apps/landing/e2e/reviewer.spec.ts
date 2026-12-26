@@ -306,7 +306,7 @@ test("a ban proposed on a builder page waits on Bans > Proposed with Withdraw an
 
 test("an address that does not exist stays inside the desk for staff", async ({ page }) => {
   await page.goto("/nothing/here");
-  await expect(page.getByRole("heading", { level: 1, name: "Page not found" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Sorry, you’ve hit rock bottom." })).toBeVisible();
   await expect(page.getByRole("link", { name: "Go to the review queue" })).toHaveAttribute("href", "/review");
   await expect(page.getByRole("link", { name: "LOADOUT Review" })).toBeVisible();
 });

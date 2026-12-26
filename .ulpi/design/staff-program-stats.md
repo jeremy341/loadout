@@ -1,0 +1,25 @@
+# Program stats
+
+Owner asked for program figures as a desk tab: signups, retention, ship trends, review turnaround and a reviewer leaderboard.
+Simple and compact, no card walls. Layout ideas from Pixl's internal dashboard stats page; no code or art copied.
+
+**Flow.** Programme > Program stats (`/program-stats`), owners only. A 7 / 30 / 90 day switch (links, `?days=`; default 30).
+
+**Layout.** Range picker in the page head, tabs below: Overview, Tracks, Reviews, Hours, Builders, Shop (one file each in
+`tabs/`). Overview: four stat tiles; signups (area) and ships (stacked areas by track); ships-by-track donut, signups-who-shipped
+bars, reviewer bars. Tracks: paired columns per track with a measure switch, ships-over-time lines, share donut, approval rate
+and approved hours bars.
+
+**Graphs.** `charts/`, hand-drawn SVG and HTML. Every mark gives the same tooltip on hover, focus and tap (value, share, change
+from the window before, breakdown), one tab stop per chart with arrow keys. Legends highlight on hover or focus and pin on press.
+Each chart has a screen reader table. Track colours are set in `program-stats.css` and pass the dataviz checks in light and dark.
+Transitions are short opacity and height changes, off under reduced motion. A track with under three builders is never named.
+
+**States.** No database: not available. Nothing in the window: one short line per block. Never sample figures.
+
+**Privacy.** Counts and reviewer display names only.
+
+**Definitions.** UTC calendar days. A project counts once, at its latest ship. Shipped means a ship on record. Weeks are seven-day
+groups ending today, at least four.
+
+**Accept when.** Owners alone can open it, the switch works without scripts, and it reads well at 1440px and on a phone.

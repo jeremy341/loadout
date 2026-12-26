@@ -1,0 +1,10 @@
+/* The retention grid on the Builders tab. One hue, light to full. */
+.ps-heatgrid { display: grid; gap: 2px; align-items: center; }
+.ps-heatrow { display: contents; }
+.ps-heatlabel, .ps-heatweek, .ps-heatkey { font-size: var(--t-caption); color: var(--secondary); white-space: nowrap; }
+.ps-heatweek { text-align: center; }
+.ps-cell { height: 20px; border-radius: 3px; cursor: pointer; }
+.ps-cell:hover, .ps-cell:focus-visible { outline: 2px solid var(--fg); outline-offset: -1px; }
+.ps-heatkey { display: flex; justify-content: space-between; gap: 8px; margin: 6px 0 0; }
+.ps-heatscale { display: inline-flex; align-items: center; gap: 6px; }
+.ps-heatscale i { width: 56px; height: 8px; border-radius: 2px; background: linear-gradient(90deg, color-mix(in srgb, var(--ps-signups) 8%, var(--surface)), var(--ps-signups)); }

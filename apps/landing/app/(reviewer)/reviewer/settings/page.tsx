@@ -1,9 +1,10 @@
 import { requirePage } from "@/reviewer-dash/lib/guard";
 import { getStaffSettings, staffSettingsKept } from "@/reviewer-dash/lib/db";
 import { databaseConfigured } from "@/lib/platform/db";
-import { Muted, PageHeader, TextLink } from "@/reviewer-dash/app/_ui/ui";
+import { ButtonLink, PageHeader } from "@/reviewer-dash/app/_ui/ui";
 import { listFlagRows } from "./flag-rows";
 import SettingsClient from "./SettingsClient";
+import "./settings.css";
 
 export const dynamic = "force-dynamic";
 
@@ -19,11 +20,15 @@ export default async function SettingsPage() {
   const flags = access.isOwner ? await listFlagRows() : null;
 
   return (
-    <div className="max-w-5xl">
-      <PageHeader title="Settings" description={kept ? (durable ? "Your display and review preferences, saved to your account." : "Your display and review preferences. They are kept for this preview until the server restarts.") : "Your display and review preferences. They are not stored yet, so they apply until you reload the page."} />
-      <Muted className="mb-4 block">
-        To use the reviewer site from Claude Code or another MCP client, make a token on <TextLink href="/mcp">MCP access</TextLink>.
-      </Muted>
+    <div className="max-w-6xl">
+      <PageHeader
+        title="Settings"
+        actions={
+          <ButtonLink href="/mcp" variant="outline" size="sm" icon="code">
+            MCP access
+          </ButtonLink>
+        }
+      />
       <SettingsClient initial={settings} account={{ name: access.session.name, slackId: access.session.slackId === access.session.personId ? null : access.session.slackId }} canEditReviewMacros={access.isReviewer || access.isOwner} flags={flags} kept={kept} durable={durable} />
     </div>
   );

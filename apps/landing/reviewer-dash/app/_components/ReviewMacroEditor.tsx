@@ -77,10 +77,7 @@ export function ReviewMacroEditor({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-3">
-        <p className="hc-muted text-sm">
-          Make your own /commands for the note to the builder. Type a command to insert its text.
-          Saved to your reviewer account, including on other devices. The built-in commands cannot be edited.
-        </p>
+        <p className="hc-muted text-sm">Type a shortcut in the note to the builder to insert its text.</p>
         {macros.length > 0 && (
           <div className="flex flex-col gap-2">
             {macros.map((macro) => (
@@ -105,7 +102,7 @@ export function ReviewMacroEditor({
           </div>
         )}
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Shortcut" hint="For example /nicework. Prefix conflicts with built-in macros are not allowed.">
+          <Field label="Shortcut">
             <Input
               value={trigger}
               onChange={(e) => setTrigger(e.target.value)}
@@ -115,7 +112,7 @@ export function ReviewMacroEditor({
               aria-label="Custom macro shortcut"
             />
           </Field>
-          <Field label="Name" hint="A short description for the reviewer.">
+          <Field label="Name">
             <Input
               value={label}
               onChange={(e) => setLabel(e.target.value)}
@@ -126,7 +123,7 @@ export function ReviewMacroEditor({
             />
           </Field>
         </div>
-        <Field label="Message" hint={`Up to ${MAX_CUSTOM_MACRO_TEXT_LENGTH} characters. Review the inserted text before sending a verdict.`}>
+        <Field label="Message">
           <Textarea
             value={text}
             onChange={(e) => setText(e.target.value)}

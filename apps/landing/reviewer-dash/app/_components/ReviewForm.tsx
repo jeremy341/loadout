@@ -39,7 +39,7 @@ import { actionErrorMessage, isStaleDeployError } from "@/reviewer-dash/app/_ui/
 import { round1 } from "@/reviewer-dash/lib/hours";
 import { UPDATE_MIN_HOURS } from "@/lib/platform/review-rules";
 import { publishTeamCredit } from "@/reviewer-dash/lib/teamCredit";
-import { TeamHours, aiPlaceholder, personAiOf, personCreditOf, type PersonHours, type PersonValue } from "./TeamHours";
+import { AiCutLine, TeamHours, personAiOf, personCreditOf, type PersonHours, type PersonValue } from "./TeamHours";
 import { clearReviewCheer, markReviewCheer } from "@/reviewer-dash/app/_ui/cheerFlag";
 
 type Draft = Record<string, string | number>;
@@ -90,6 +90,7 @@ function saveTone(save: ServerSave): "danger" | "success" | undefined {
 }
 
 /** The hint beside the hours field: what was already deflated in journals and on this form. */
+/** Hours typed by a reviewer, held between 0 and what can be credited and rounded to tenths. */
 function hoursHint(journalDeflatedHours: number, deflatedNow: number): string {
   const parts = [
     journalDeflatedHours > 0 ? `${journalDeflatedHours}h deflated in journals` : null,
@@ -98,7 +99,6 @@ function hoursHint(journalDeflatedHours: number, deflatedNow: number): string {
   return parts.length > 0 ? parts.join(" · ") : "Decrease only";
 }
 
-/** Hours typed by a reviewer, held between 0 and what can be credited and rounded to tenths. */
 function clampHours(input: string | number, max: number): number {
   return round1(Math.min(max, Math.max(0, Number(input) || 0)));
 }
@@ -312,8 +312,6 @@ export function ReviewForm({
   ageFlag = false,
   team = [],
   priorHours = 0,
-  trackedNew,
-  aiTracked,
   reviewFields = [],
   firstAnswers = {},
   firstPass,
@@ -356,10 +354,6 @@ export function ReviewForm({
   team?: PersonHours[];
   /** Hours approved on an earlier ship of an update; a team's total starts from them. */
   priorHours?: number;
-  /** An update ship only: the Hackatime hours tracked since the last approval, and its date. */
-  trackedNew?: { hours: number; date: string };
-  /** A solo ship's Hackatime AI check, in hours: what was AI of what was tracked. */
-  aiTracked?: { ai: number; total: number };
   /** The owners' extra questions for this ship (Review settings, Review fields). Real ships only. */
   reviewFields?: ReviewField[];
   /** The first pass's answers to them, by field id. */
@@ -554,6 +548,23 @@ export function ReviewForm({
     } else if (reason) pendingDraft.current = { deflationReason: reason };
     lastAiReason.current = reason;
   };
+  // A journal deflation changes the hours the AI share applies to. The share stays, so the AI hours and, unless the reviewer
+  // typed their own figure, the credited hours follow the new claim.
+  const claimBefore = useRef(claimedHours);
+  useEffect(() => {
+    const before = claimBefore.current;
+    claimBefore.current = claimedHours;
+    if (isTeam || before === claimedHours || aiValue <= 0 || before - priorHours <= 0) return;
+    const ai = round1(Math.max(0, (aiValue * (claimedHours - priorHours)) / (before - priorHours)));
+    setAiInput(String(ai));
+    if (Math.abs(hours - hoursForAi(before, aiValue)) >= 0.05 && hoursEditedRef.current) return;
+    const next = hoursForAi(claimedHours, ai);
+    setHours(next);
+    setHoursInput(String(next));
+    followReason(ai > 0 ? aiReason(claimedHours, ai) : "");
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a changed claim moves these.
+  }, [claimedHours]);
+
   const putPerson = (person: PersonHours, next: PersonValue, fromAi: boolean) => {
     const all = { ...values, [person.personId]: next };
     setTyped((before) => ({ ...before, [keyOf(person)]: next }));
@@ -1331,55 +1342,17 @@ export function ReviewForm({
             <TeamHours people={team} values={values} total={hours} onAi={onPersonAi} onCredit={onPersonCredit} onDone={onPersonDone} />
           ) : (
           <>
-          {/* Top to bottom: what Hackatime measured, what the journals claim, the same AI share of those, and what is credited.
-              The AI figure comes from Hackatime only; journals carry no AI time of their own. */}
-          <div>
-            <div className="flex items-center justify-between gap-3">
-              <span className="hc-label">Hackatime</span>
-              <span className="text-sm font-bold tabular-nums">
-                {aiTracked ? `${Math.round((aiTracked.ai / aiTracked.total) * 100)}% AI` : "No AI check"}
-              </span>
-            </div>
-            <p className="hc-caption text-sm">
-              {aiTracked ? `${aiTracked.ai}h of ${aiTracked.total}h tracked` : trackedNew ? `${trackedNew.hours}h tracked` : "Nothing to measure AI time from"}
-              {trackedNew ? ` since ${trackedNew.date}` : ""}
-            </p>
-          </div>
           <div className="flex items-center justify-between gap-3">
-            <span className="hc-label">{priorHours > 0 ? "New in journals" : "In journals"}</span>
+            <span className="hc-label">{priorHours > 0 ? "New time" : "Total time"}</span>
             <span className="text-sm font-bold tabular-nums">{round1(claimedHours - priorHours)}h</span>
           </div>
-          <div className="rf-of-which">
-            <InlineNumber
-              label="Treated as AI"
-              hint={
-                aiValue <= 0
-                  ? "Counts one third"
-                  : // Say where the figure came from while it is still Hackatime's share of these hours.
-                    `${aiTracked && Math.abs(aiValue - ((claimedHours - priorHours) * aiTracked.ai) / aiTracked.total) < 0.15 ? `${Math.round((aiTracked.ai / aiTracked.total) * 100)}% of ${round1(claimedHours - priorHours)}h, ` : ""}counts as ${round1(aiValue / 3)}h`
-              }
-            >
-            <Input
-              type="number"
-              name="aiHours"
-              min={0}
-              max={aiLimit}
-              step="0.1"
-              value={aiInput}
-              placeholder={aiPlaceholder(aiCheck)}
-              onChange={(e) => onAiHours(e.target.value)}
-              onBlur={() => {
-                if (aiInput !== "" && Number(aiInput) !== round1(aiValue)) setAiInput(String(round1(aiValue)));
-              }}
-              className="w-28"
-            />
-            </InlineNumber>
-          </div>
+          {/* The AI share is set by the line under the box, never typed. */}
+          <input type="hidden" name="aiHours" value={aiInput} />
           {priorHours > 0 ? (
             <>
             {/* The total is what is sent; on an update it follows the new hours. */}
             <input type="hidden" name="approvedHours" value={hoursInput} />
-            <InlineNumber label="Hours to credit" hint="New work only">
+            <InlineNumber label="Hours to credit" hint={hoursHint(journalDeflatedHours, deflated ? round1(claimedHours - hours) : 0)}>
               <Input
                 type="number"
                 step="0.1"
@@ -1429,6 +1402,14 @@ export function ReviewForm({
             />
           </InlineNumber>
           )}
+          <AiCutLine
+            claimed={round1(claimedHours - priorHours)}
+            aiHours={round1(aiValue)}
+            available={round1(Math.min(aiLimit, aiCheck || aiStart || 0))}
+            credit={newHours}
+            most={round1(claimedHours - priorHours)}
+            onSet={(ai) => onAiHours(String(ai))}
+          />
           {priorHours > 0 && <p className="hc-caption text-sm">{round1(priorHours)}h already paid.</p>}
           </>
           )}

@@ -355,7 +355,6 @@ export default async function ReviewDetail({
     const report = hackatimeByUser.get(userId);
     return approvedOn && report && report.totalSeconds !== null ? round1(secondsSince(report.days, approvedOn) / 3600) : null;
   };
-  const ownerTrackedSince = p.kind === "hardware" ? null : trackedSince(p.user_id);
   const precheckRow = shipChecks.current.find((row) => row.kind === "precheck") ?? null;
   const ownerJournalHoursOnly = sumHours(ownerJournals, true);
 
@@ -776,8 +775,6 @@ export default async function ReviewDetail({
               ageFlag={ageFlag}
               team={teamHours}
               priorHours={Number(p.prior_approved_hours) || 0}
-              aiTracked={aiSplit && aiSplit.aiSeconds + aiSplit.humanSeconds > 0 ? { ai: round1(aiSplit.aiSeconds / 3600), total: round1((aiSplit.aiSeconds + aiSplit.humanSeconds) / 3600) } : undefined}
-              trackedNew={ownerTrackedSince !== null && ownerTrackedSince > 0 ? { hours: ownerTrackedSince, date: sinceDate } : undefined}
               reviewFields={reviewFields}
               firstAnswers={firstAnswers}
               currentName={p.name}

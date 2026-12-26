@@ -1501,3 +1501,22 @@ model CustomOrderAcceptance {
 
   @@index([personId, acceptedAt])
 }
+
+// Reviewer pay, the bonus and the milestone perks, as the owners set them (lib/platform/pay-settings.ts). One row, id "pay".
+model PaySetting {
+  id          String   @id @default("pay")
+  settings    Json     @db.JsonB
+  updatedById String
+  updatedAt   DateTime @updatedAt
+}
+
+// Note shortcuts every reviewer gets, added by owners (lib/platform/team-macros-data.ts). The built-in ones stay in code.
+model TeamMacro {
+  id          String   @id @default(cuid())
+  trigger     String   @unique
+  label       String
+  text        String
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}

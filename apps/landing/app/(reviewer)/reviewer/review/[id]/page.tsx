@@ -52,6 +52,7 @@ import {
   removeReviewerPay,
   extendDeadline,
 } from "@/reviewer-dash/app/actions";
+import { listTeamMacros } from "@/lib/platform/team-macros-data";
 import { isRealId, loadReal } from "@/reviewer-dash/lib/real";
 import { ageExceptionReason } from "@/lib/platform/records-data";
 import { db } from "@/lib/platform/db";
@@ -808,6 +809,7 @@ export default async function ReviewDetail({
               defaultRevealName={staffSettings.reviewRevealName}
               defaultNotifyOnResubmit={staffSettings.reviewNotifyOnResubmit}
               initialReviewMacros={staffSettings.reviewMacros}
+              teamMacros={await listTeamMacros()}
               initialMacroPromptDismissed={staffSettings.reviewMacroPromptDismissed}
               firstPass={
                 firstPassAudit

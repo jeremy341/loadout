@@ -332,6 +332,7 @@ export function ReviewForm({
   defaultRevealName = true,
   defaultNotifyOnResubmit = false,
   initialReviewMacros = [],
+  teamMacros = [],
   initialMacroPromptDismissed = false,
   serverDraft,
   claimed = false,
@@ -400,6 +401,8 @@ export function ReviewForm({
   defaultNotifyOnResubmit?: boolean;
   /** Personal text macros saved on this reviewer\'s account. */
   initialReviewMacros?: CustomReviewMacro[];
+  /** Shortcuts the owners added for every reviewer. */
+  teamMacros?: CustomReviewMacro[];
   initialMacroPromptDismissed?: boolean;
   /** The shared server-side draft (saveReviewDraft). Used only when this
    * browser has no local draft of its own to restore. */
@@ -1544,7 +1547,7 @@ export function ReviewForm({
                 // back down to "/ai" never expands it.
                 const input = e.currentTarget;
                 if ((e.nativeEvent as InputEvent).inputType?.startsWith("insert")) {
-                  const expanded = expandMacro(input.value, input.selectionStart ?? input.value.length, [...REVIEW_MACROS, ...customMacros], { track });
+                  const expanded = expandMacro(input.value, input.selectionStart ?? input.value.length, [...REVIEW_MACROS, ...teamMacros, ...customMacros], { track });
                   if (expanded) {
                     input.value = expanded.value;
                     input.setSelectionRange(expanded.caret, expanded.caret);
@@ -1559,7 +1562,7 @@ export function ReviewForm({
             />
           </Field>
           <p id={NOTE_HINT_ID} className="hc-label-hint -mt-2">
-            Required. Be friendly and specific. Shortcuts: {REVIEW_MACROS.map((m) => m.trigger).join(", ")}.
+            Required. Be friendly and specific. Shortcuts: {[...REVIEW_MACROS, ...teamMacros].map((m) => m.trigger).join(", ")}.
           </p>
           <NoteWording
             noteRef={noteRef}

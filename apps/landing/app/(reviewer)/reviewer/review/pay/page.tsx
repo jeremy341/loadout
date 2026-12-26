@@ -1,8 +1,9 @@
+import { Fragment } from "react";
 import "@/reviewer-dash/app/_ui/stacked-table.css";
 import { ReviewSettingsHeader } from "../ReviewSettingsHeader";
 import { requirePage } from "@/reviewer-dash/lib/guard";
 import { databaseConfigured, db } from "@/lib/platform/db";
-import { BONUS_MAX, PAY_MAX, PERK_TEXT_MAX, RATE_KEYS, RATE_LABELS, payText } from "@/lib/platform/pay-settings";
+import { BONUS_MAX, PAY_MAX, PERK_TEXT_MAX, RATE_LABELS, type RateKey } from "@/lib/platform/pay-settings";
 import { loadPaySettings, payableByReviewer } from "@/lib/platform/pay-settings-data";
 import { perkProgress } from "@/lib/reviewer/desk/records-perks";
 import NotAvailableYet from "@/reviewer-dash/app/_ui/NotAvailableYet";
@@ -17,6 +18,11 @@ export const dynamic = "force-dynamic";
 
 const DESCRIPTION = "What reviewers are paid, the bonus, the perks, and Ore you give by hand.";
 const SPARE_PERK_ROWS = 2;
+const RATE_ROWS: { label: string; keys: (RateKey | null)[] }[] = [
+  { label: "Approval", keys: ["t1Approve", "t2Approve"] },
+  { label: "Changes requested", keys: ["t1Changes", "t2Changes"] },
+  { label: "Confirmed ban", keys: [null, "t2Ban"] },
+];
 
 async function reviewerRows() {
   const [due, counts] = await Promise.all([
@@ -50,37 +56,41 @@ export default async function ReviewPayPage() {
     <div className="flex flex-col gap-6">
       <ReviewSettingsHeader active="pay" description={DESCRIPTION} />
 
+      <div className="grid items-start gap-6 lg:grid-cols-[23rem_minmax(0,1fr)]">
       <Card>
         <CardHeader title="Pay and bonus" icon="payment" />
-        <p className="hc-caption mb-4 text-sm">{payText(settings, new Date())} Pay goes onto balances on its own; a first-pass approval&apos;s at the final verdict.</p>
         <DeskForm action={savePay} submit="Save pay" pending="Saving...">
-          <div className="flex flex-wrap gap-x-4 gap-y-3">
-            {RATE_KEYS.map((key) => (
-              <div key={key} className="w-44">
-                <Field label={RATE_LABELS[key]}>
-                  <Input name={key} type="number" min={0} max={PAY_MAX} step={1} required defaultValue={settings[key]} />
-                </Field>
-              </div>
+          <div className="grid grid-cols-[minmax(0,1fr)_5rem_5rem] items-center gap-x-3 gap-y-2 text-sm">
+            <span className="hc-caption">Ore per verdict</span>
+            <span className="hc-caption">First (T1)</span>
+            <span className="hc-caption">Final (T2)</span>
+            {RATE_ROWS.map((row) => (
+              <Fragment key={row.label}>
+                <span>{row.label}</span>
+                {row.keys.map((key, i) =>
+                  key ? (
+                    <Input key={key} name={key} type="number" min={0} max={PAY_MAX} step={1} required defaultValue={settings[key]} aria-label={RATE_LABELS[key]} />
+                  ) : (
+                    <span key={i} className="hc-caption" aria-hidden="true">–</span>
+                  ),
+                )}
+              </Fragment>
             ))}
           </div>
-          <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
-            <div className="w-32">
-              <Field label="Bonus (%)">
-                <Input name="bonusExtra" type="number" min={0} max={BONUS_MAX - 100} step={1} required defaultValue={settings.bonusPercent - 100} />
-              </Field>
-            </div>
-            <div className="w-48">
-              <Field label="Bonus ends">
-                <Input name="bonusEndsAt" type="date" defaultValue={settings.bonusEndsAt?.slice(0, 10) ?? ""} />
-              </Field>
-            </div>
-            <p className="hc-caption pb-2 text-sm">Extra on top of every rate: 0% is none, 100% doubles pay. No end date runs until you set 0%.</p>
+          <div className="grid grid-cols-[5rem_minmax(0,1fr)] gap-3">
+            <Field label="Bonus %">
+              <Input name="bonusExtra" type="number" min={0} max={BONUS_MAX - 100} step={1} required defaultValue={settings.bonusPercent - 100} />
+            </Field>
+            <Field label="Bonus ends">
+              <Input name="bonusEndsAt" type="date" defaultValue={settings.bonusEndsAt?.slice(0, 10) ?? ""} />
+            </Field>
           </div>
+          <p className="hc-caption text-sm">100% doubles pay. First-pass pay lands at the final verdict.</p>
           <Details summary="Milestone perks">
             <p className="hc-caption mb-3 text-sm">Reviews needed, and what the perk is. Clear a count to remove that row.</p>
             <div className="flex flex-col gap-2">
               {perkRows.map((p, i) => (
-                <div key={i} className="grid grid-cols-[7rem_minmax(0,1fr)] gap-3">
+                <div key={i} className="grid grid-cols-[5rem_minmax(0,1fr)] gap-2">
                   <Input name="perkReviews" type="number" min={1} step={1} defaultValue={p?.reviews ?? ""} aria-label={`Reviews for perk ${i + 1}`} placeholder="Reviews" />
                   <Input name="perkText" maxLength={PERK_TEXT_MAX} defaultValue={p?.perk ?? ""} aria-label={`Perk ${i + 1}`} placeholder="Perk, not set yet" />
                 </div>
@@ -90,6 +100,7 @@ export default async function ReviewPayPage() {
         </DeskForm>
       </Card>
 
+      <div className="flex min-w-0 flex-col gap-6">
       <DeskFlash>
       <Card padding="flush">
         <CardHeader title="Reviewers" icon="leaders" count={rows.length} />
@@ -123,6 +134,8 @@ export default async function ReviewPayPage() {
       <Details summary="Give or take back Ore">
         <OreForm />
       </Details>
+      </div>
+      </div>
     </div>
   );
 }

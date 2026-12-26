@@ -39,6 +39,7 @@ import { actionErrorMessage, isStaleDeployError } from "@/reviewer-dash/app/_ui/
 import { hoursAndMinutes, round1 } from "@/reviewer-dash/lib/hours";
 import { UPDATE_MIN_HOURS } from "@/lib/platform/review-rules";
 import { publishTeamCredit } from "@/reviewer-dash/lib/teamCredit";
+import NoteWording from "./NoteWording";
 import { AiCutLine, OverlapLine, TeamHours, personAiOf, personCreditOf, type PersonHours, type PersonValue } from "./TeamHours";
 import { clearReviewCheer, markReviewCheer } from "@/reviewer-dash/app/_ui/cheerFlag";
 
@@ -1560,6 +1561,7 @@ export function ReviewForm({
           <p id={NOTE_HINT_ID} className="hc-label-hint -mt-2">
             Required. Be friendly and specific. Shortcuts: {REVIEW_MACROS.map((m) => m.trigger).join(", ")}.
           </p>
+          <NoteWording noteRef={noteRef} approvedIn={overlap?.where} maxLength={MAX_REVIEW_NOTE_LENGTH} onChange={() => saveDraft()} />
         </div>
 
         <Details summary="Options">

@@ -12,7 +12,7 @@ export function overlapOf(check: { status: string; earlier: boolean; matches: re
   const counted = check.matches.filter((match) => match.hours > 0);
   const hours = round1(counted.reduce((sum, match) => sum + match.hours, 0));
   if (hours <= 0) return null;
-  return { hours, where: [...new Set(counted.map((match) => (match.title ? `"${match.title}" on ${match.program}` : match.program)))].join(", ") };
+  return { hours, where: [...new Set(counted.map((match) => (!match.title ? match.program : match.program === "LOADOUT" ? `"${match.title}"` : `"${match.title}" on ${match.program}`)))].join(", ") };
 }
 
 /** The AI hours left once `off` of the claim is already covered: the same share of what remains. */

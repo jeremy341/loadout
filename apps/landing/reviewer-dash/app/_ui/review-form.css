@@ -201,5 +201,7 @@
 }
 
 /* What the time check took off the hours, or offers to: tinted while it is in force, so it is never missed. */
-.rv-cut { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; font-size: 0.875rem; }
+.rv-cut { display: flex; align-items: center; justify-content: space-between; gap: 8px; border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; font-size: 0.875rem; }
+.rv-cut > span { flex: 1; min-width: 0; }
+.rv-cut > button { flex: none; }
 .rv-cut[data-applied] { border-color: var(--st-warn); background: var(--st-warn-soft); }

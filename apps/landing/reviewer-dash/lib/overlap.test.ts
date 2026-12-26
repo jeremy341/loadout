@@ -5,7 +5,7 @@ const match = { hours: 6, program: "LOADOUT", title: "Old tool" };
 
 describe("time already approved elsewhere", () => {
   test("adds up a flagged check's matches and says where", () => {
-    expect(overlapOf({ status: "flagged", earlier: false, matches: [match, { hours: 2.5, program: "Summer", title: null }] })).toEqual({ hours: 8.5, where: '"Old tool" on LOADOUT, Summer' });
+    expect(overlapOf({ status: "flagged", earlier: false, matches: [match, { hours: 2.5, program: "Summer", title: null }] })).toEqual({ hours: 8.5, where: '"Old tool", Summer' });
   });
   test("nothing from a cleared check, an earlier submission's, or a match with no hours", () => {
     expect(overlapOf({ status: "cleared", earlier: false, matches: [match] })).toBeNull();

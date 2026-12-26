@@ -156,7 +156,7 @@
 /* A team ship's hours: one row per person, the total under them. */
 .rv-team-hours {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 5.5rem 5.5rem;
+  grid-template-columns: minmax(0, 1fr) 6.25rem 5.5rem;
   gap: 8px;
   align-items: center;
 }

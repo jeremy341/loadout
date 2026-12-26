@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import "@/reviewer-dash/app/_ui/review-desk.css";
 import type { Commit, CommitDiff, CommitResult } from "@/reviewer-dash/lib/commits";
@@ -334,7 +334,7 @@ function CommitRow({
 
 // Pass projectId to let reviewers read each commit's diff in place.
 export function CommitList({
-  result,
+  result: given,
   projectId,
   onCommitsChange,
 }: {
@@ -342,9 +342,14 @@ export function CommitList({
   projectId?: number;
   onCommitsChange?: (result: CommitResult) => void;
 }) {
+  // A reload shows its own answer until the page hands down a new list.
+  const [reloaded, setReloaded] = useState<CommitResult | null>(null);
+  useEffect(() => setReloaded(null), [given]);
+  const result = reloaded ?? given;
   const [commits, setCommits] = useState(result.commits);
   const [hasMore, setHasMore] = useState(Boolean(result.hasMore));
   const [loadingMore, setLoadingMore] = useState(false);
+  const [reloading, setReloading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [nextPage, setNextPage] = useState(2);
   const [page, setPage] = useState(0);
@@ -369,12 +374,49 @@ export function CommitList({
     setPage(0);
     setQuery("");
     setLoadingMore(false);
+    setReloading(false);
     setLoadError(null);
   }, [result]);
 
   const canLoad = projectId !== undefined && hasMore && commits.length < MAX_LOADED_COMMITS;
 
   // Reads older commits, 100 at a time, until `count` are loaded, the history ends or the cap is reached. False if a read failed.
+  async function reload() {
+    if (busy.current) return;
+    busy.current = true;
+    const started = generation.current;
+    setReloading(true);
+    setLoadError(null);
+    let data: CommitResult | null = null;
+    try {
+      const res = await fetch(`/api/projects/${projectId}/commits?page=1`);
+      if (res.ok) data = (await res.json()) as CommitResult;
+    } catch {
+      data = null;
+    }
+    if (started !== generation.current) return;
+    busy.current = false;
+    setReloading(false);
+    // A failed reload keeps the list already on screen.
+    if (!data || (data.error && commits.length > 0)) {
+      setLoadError("Couldn't reload the commits. Try again in a moment.");
+      return;
+    }
+    setReloaded(data);
+    onCommitsChange?.(data);
+  }
+  const reloadButton = projectId !== undefined && (
+    <Button type="button" variant="outline" size="sm" aria-disabled={reloading} onClick={() => void reload()}>
+      {reloading ? "Reloading..." : "Reload"}
+    </Button>
+  );
+  const withReload = (notice: ReactNode) => (
+    <div className="flex flex-col items-start gap-2">
+      {notice}
+      <div className="px-4">{reloadButton}</div>
+    </div>
+  );
+
   async function loadUpTo(count: number): Promise<boolean> {
     if (busy.current) return false;
     busy.current = true;
@@ -431,33 +473,33 @@ export function CommitList({
       </EmptyState>
     );
   if (result.error === "not_found")
-    return (
+    return withReload(
       <Notice tone="danger">
         <Mono>{result.repo}</Mono>: repo not found or private (404){result.host ? ` on ${result.host}` : ""}.
       </Notice>
     );
   if (result.error === "rate_limited")
-    return (
+    return withReload(
       <Notice tone="warning">
         {hostLabel(result)} API rate limit hit. This is not &ldquo;no commits&rdquo;, the list just couldn&apos;t be
-        fetched right now. Wait a bit and reload, or ask an owner to set {tokenEnv(result)} on the dashboard to raise
+        fetched right now. Wait a bit, then reload, or ask an owner to set {tokenEnv(result)} on the dashboard to raise
         the limit.
       </Notice>
     );
   if (result.error === "forbidden")
-    return (
+    return withReload(
       <Notice tone="warning">
         {hostLabel(result)} refused this request. Not a rate limit, and not &ldquo;no commits&rdquo;.
         {result.detail && <span className="hc-caption mt-1 block text-sm">{result.detail}</span>}
       </Notice>
     );
   if (result.error)
-    return (
+    return withReload(
       <EmptyState title="Couldn't load commits" icon="github">
-        Open the repo link to check the commits, or reload to try again.
+        Open the repo link to check the commits, or reload.
       </EmptyState>
     );
-  if (result.commits.length === 0 && commits.length === 0) return <EmptyState title="No commits" icon="github" />;
+  if (result.commits.length === 0 && commits.length === 0) return withReload(<EmptyState title="No commits" icon="github" />);
 
   const loaded = commits.length;
   // All the commits there are, when known: everything is loaded, or GitHub said how many.
@@ -539,6 +581,7 @@ export function CommitList({
             search("");
           }}
         />
+        {reloadButton}
       </div>
       <div className={searching ? "rv-commit-search" : "sr-only"}>
         <p role="status" className="text-sm font-bold tabular-nums">

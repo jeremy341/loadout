@@ -681,6 +681,8 @@ export default async function ReviewDetail({
               // A first pass nobody has started opens at the suggestion; a later pass keeps what the earlier one decided.
               defaultHours={suggestion && !finalStageVerdict ? suggestion.hours : formDefaultHours}
               aiSuggestion={suggestion ?? undefined}
+              aiStart={finalStageVerdict ? (p.first_pass_ai_hours != null ? round1(Number(p.first_pass_ai_hours)) : undefined) : suggestion?.aiHours}
+              aiMax={payoutHours - (Number(p.prior_approved_hours) || 0)}
               journalDeflatedHours={journalDeflatedHours}
               isSuper={access.isOwner}
               canEditSubmission={access.canEditSubmission}

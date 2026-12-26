@@ -87,6 +87,7 @@ export type DeskShip = {
   firstPassBy: string | null;
   firstPassAt: Date | null;
   firstPassNote: string | null;
+  firstPassAiMinutes: number | null;
   firstPassMinutes: number | null;
   triage: string | null;
   triageBy: string | null;
@@ -157,6 +158,7 @@ const baseSelect = {
   firstPassBy: true,
   firstPassAt: true,
   firstPassNote: true,
+  firstPassAiMinutes: true,
   firstPassMinutes: true,
   triage: true,
   triageBy: true,

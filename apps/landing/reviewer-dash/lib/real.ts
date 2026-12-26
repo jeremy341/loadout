@@ -163,6 +163,7 @@ export function projectRow(
     first_pass_at: iso(ship.firstPassAt),
     first_pass_note: ship.firstPassNote ?? "",
     first_pass_hours: ship.firstPassMinutes != null ? ship.firstPassMinutes / 60 : null,
+    first_pass_ai_hours: ship.firstPassAiMinutes != null ? ship.firstPassAiMinutes / 60 : null,
     first_pass_verdict: proposedBan ? "banned" : ship.firstPassBy ? "approved" : null,
     second_pass_by: labelFor(ship.triageBy),
     second_pass_at: iso(ship.triageAt),

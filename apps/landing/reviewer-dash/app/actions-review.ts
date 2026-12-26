@@ -493,6 +493,7 @@ async function reviewReal(access: AdminAccess, projectId: number, verdict: strin
   fd.set("note", note);
   fd.set("reasonCode", String(formData.get("changeReason") ?? ""));
   fd.set("approvedHours", String(formData.get("approvedHours") ?? ""));
+  fd.set("aiHours", String(formData.get("aiHours") ?? ""));
   fd.set(
     "auditNote",
     buildAuditNote({

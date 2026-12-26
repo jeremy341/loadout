@@ -176,6 +176,8 @@ model Project {
   firstPassBy            String?
   firstPassAt            DateTime?
   firstPassNote          String?
+  // The AI-assisted time the first pass counted at one third, so the second pass sees the same figure.
+  firstPassAiMinutes   Int?
   firstPassMinutes       Int?
   // Fraud triage before a second-pass verdict: "not-fraud" or "fraud".
   triage                 String?

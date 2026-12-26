@@ -339,7 +339,7 @@ async function pickUp(reviewer: { id: string; displayName: string }, ship: DeskS
         await tx.project.updateMany({
           // The assignment a re-ship earned is part of the guard: if it changed after the gate read, this write matches nothing.
           where: { id: ship.id, status: "submitted", heldAt: null, ...LIVE_PROJECT, assignedTo: ship.assignedTo, reshippedAt: ship.reshippedAt },
-          data: { status: "in-review", statusChangedAt: now, claimedBy: reviewer.id, claimedAt: now, claimHeartbeatAt: now, firstPassBy: null, firstPassAt: null, firstPassNote: null, firstPassMinutes: null, triage: null, triageBy: null, triageNote: null, triageAt: null, proposedBanBy: null, proposedBanReason: null, secondPassChecks: [] },
+          data: { status: "in-review", statusChangedAt: now, claimedBy: reviewer.id, claimedAt: now, claimHeartbeatAt: now, firstPassBy: null, firstPassAt: null, firstPassNote: null, firstPassMinutes: null, firstPassAiMinutes: null, triage: null, triageBy: null, triageNote: null, triageAt: null, proposedBanBy: null, proposedBanReason: null, secondPassChecks: [] },
         }),
       );
       // The fresh cycle clears the first-pass recommendation, so any pending Ore left from an earlier one goes with it.
@@ -539,6 +539,11 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
   const credited = creditedMinutesOf(formData.get("approvedHours"), journalMinutes);
   if (!credited.ok) return error(credited.message, "approvedHours");
   const keptMinutes = credited.value ?? journalMinutes;
+  // The form's "AI hours": evidence for the next pass. The credit is the hours box, never worked out from this.
+  const aiRaw = text(formData.get("aiHours")).trim();
+  const aiHours = aiRaw === "" ? null : Number(aiRaw);
+  if (aiHours !== null && !(Number.isFinite(aiHours) && aiHours >= 0 && aiHours * 60 <= claimNow + 3)) return error("AI hours can't be more than the hours claimed.", "aiHours");
+  const aiMinutes = aiHours === null ? null : Math.min(claimNow, Math.round(aiHours * 60));
   const journals = forVerdict(cutShip);
   const effect = reroute ? null : verdictEffect(kind === "approve" ? { kind } : kind === "needs_changes" ? { kind, reason: note, reasonCode } : { kind, reason: note }, journals, { stage: stage === "first-pass" ? "first-pass" : "second-pass", priorApprovedMinutes: ship.approvedMinutes, creditedMinutes: keptMinutes });
   if (effect && !effect.ok) return error(effect.message);
@@ -567,6 +572,7 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
   }
   const credit = updateShipCredit({ priorApprovedMinutes: ship.approvedMinutes, totalMinutes: keptMinutes });
   const evidence = {
+    aiMinutes,
     auditNote: auditNoteRaw,
     repoOpened: text(formData.get("repoOpened")) === "1",
     demoOpened: text(formData.get("demoOpened")) === "1",
@@ -612,7 +618,7 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
       if (reroute) {
         // Overturning a ban proposal with an approval: back to the second pass for the approval. The overturner's approval is now the
         // first pass, with their note and hours, so the proposer is not shown as having approved.
-        must(await tx.project.updateMany({ where: guard, data: { firstPassBy: actor.id, firstPassAt: now, firstPassNote: note, firstPassMinutes: keptMinutes, proposedBanBy: null, proposedBanReason: null, triage: null, triageBy: null, triageNote: null, triageAt: null, ...reviewedAs } }));
+        must(await tx.project.updateMany({ where: guard, data: { firstPassBy: actor.id, firstPassAt: now, firstPassNote: note, firstPassMinutes: keptMinutes, firstPassAiMinutes: aiMinutes, proposedBanBy: null, proposedBanReason: null, triage: null, triageBy: null, triageNote: null, triageAt: null, ...reviewedAs } }));
         await audit(tx, { actorId: actor.id, action: "review.verdict", ship, reason: note, before, after: { ...base, verdict: "ban_overturned", status: "second-pass" } });
         return;
       }
@@ -623,7 +629,7 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
         must(
           await tx.project.updateMany({
             where: guard,
-            data: { status: parked, firstPassBy: actor.id, firstPassAt: now, firstPassNote: note, firstPassMinutes: keptMinutes, reviewNote: null, reviewReason: null, ...reviewedAs },
+            data: { status: parked, firstPassBy: actor.id, firstPassAt: now, firstPassNote: note, firstPassMinutes: keptMinutes, firstPassAiMinutes: aiMinutes, reviewNote: null, reviewReason: null, ...reviewedAs },
           }),
         );
         for (const pay of split.pays) {
@@ -680,7 +686,7 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
         must(
           await tx.project.updateMany({
             where: guard,
-            data: { status: "second-pass", firstPassBy: actor.id, firstPassAt: now, firstPassNote: note, firstPassMinutes: null, proposedBanBy: actor.id, proposedBanReason: note, triage: null, triageBy: null, triageNote: null, triageAt: null, ...reviewedAs },
+            data: { status: "second-pass", firstPassBy: actor.id, firstPassAt: now, firstPassNote: note, firstPassMinutes: null, firstPassAiMinutes: null, proposedBanBy: actor.id, proposedBanReason: note, triage: null, triageBy: null, triageNote: null, triageAt: null, ...reviewedAs },
           }),
         );
         await audit(tx, { actorId: actor.id, action: "review.verdict", ship, reason: note, before, after: { ...base, verdict: "first_pass_banned", status: "second-pass", proposedBy: actor.id } });
@@ -867,7 +873,7 @@ export async function correctApprovedHours(_prev: FormState, formData: FormData)
 function verdictReset() {
   return {
     reviewNote: null, reviewReason: null, approvedMinutes: 0, eraBaseMinutes: 0, eraBaseStartedAt: null, isUpdate: false, reshippedAt: null, revertedAt: null,
-    firstPassBy: null, firstPassAt: null, firstPassNote: null, firstPassMinutes: null, triage: null, triageBy: null, triageNote: null, triageAt: null,
+    firstPassBy: null, firstPassAt: null, firstPassNote: null, firstPassMinutes: null, firstPassAiMinutes: null, triage: null, triageBy: null, triageNote: null, triageAt: null,
     assignedTo: null, assignmentRemindedAt: null, proposedBanBy: null, proposedBanReason: null, heldAt: null, heldBy: null, holdReason: null, secondPassChecks: [], ...CLEAR_CLAIM,
   };
 }
@@ -1011,7 +1017,7 @@ export async function sendBackShip(_prev: FormState, formData: FormData): Promis
           where: { id: ship.id, status: "second-pass", heldAt: null, proposedBanBy: null, ...LIVE_PROJECT },
           data: {
             status: "submitted", statusChangedAt: now,
-            firstPassBy: null, firstPassAt: null, firstPassNote: null, firstPassMinutes: null, triage: null, triageBy: null, triageNote: null, triageAt: null, secondPassChecks: [], ...CLEAR_CLAIM,
+            firstPassBy: null, firstPassAt: null, firstPassNote: null, firstPassMinutes: null, firstPassAiMinutes: null, triage: null, triageBy: null, triageNote: null, triageAt: null, secondPassChecks: [], ...CLEAR_CLAIM,
           },
         }),
       );

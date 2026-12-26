@@ -273,6 +273,7 @@ export const REVIEWER_ONLY_SHIP_FIELDS: readonly string[] = Object.freeze([
   "firstPassBy",
   "firstPassAt",
   "firstPassNote",
+  "firstPassAiMinutes",
   "firstPassMinutes",
   "triage",
   "triageBy",

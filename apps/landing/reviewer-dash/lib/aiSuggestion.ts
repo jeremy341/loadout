@@ -1,7 +1,13 @@
 // Every AI-assisted hour counts one third ("AI / 3"): the hours box starts at that, using the share of the new time the AI time
 // check found AI-assisted. It is a suggestion: the reviewer can restore the full hours, and nothing is credited until a verdict.
 // The share is applied to the claimed (journal) hours, which are fixed at submit, never to what the builder has tracked since.
-export type AiSuggestion = { hours: number; percent: number; reason: string };
+export type AiSuggestion = { hours: number; aiHours: number; reason: string };
+
+/** The hours to credit when `aiHours` of the claim count one third. */
+export const hoursForAi = (claimed: number, aiHours: number): number => Math.round((claimed - (aiHours * 2) / 3) * 10) / 10;
+
+export const aiReason = (claimed: number, aiHours: number): string =>
+  `${aiHours}h was AI-assisted and counts one third, so ${hoursForAi(claimed, aiHours)}h of ${claimed}h is credited.`;
 
 const round1 = (value: number): number => Math.round(value * 10) / 10;
 
@@ -21,9 +27,8 @@ export function aiSuggestion(input: {
   const human = Number(detail?.humanSeconds) || 0;
   const fresh = claimed - prior;
   if (ai <= 0 || human < 0 || fresh <= 0) return null;
-  const share = ai / (ai + human);
-  const hours = round1(prior + fresh * (1 - (share * 2) / 3));
+  const aiHours = round1((fresh * ai) / (ai + human));
+  const hours = hoursForAi(claimed, aiHours);
   if (hours >= claimed) return null;
-  const percent = Math.round(share * 100);
-  return { hours, percent, reason: `The AI time check found ${percent}% AI-assisted time. Those hours count one third, so ${hours}h of ${claimed}h is credited.` };
+  return { hours, aiHours, reason: aiReason(claimed, aiHours) };
 }

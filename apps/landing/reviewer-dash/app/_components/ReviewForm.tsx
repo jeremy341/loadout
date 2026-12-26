@@ -11,7 +11,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
-import type { AiSuggestion } from "@/reviewer-dash/lib/aiSuggestion";
+import { aiReason, hoursForAi, type AiSuggestion } from "@/reviewer-dash/lib/aiSuggestion";
 import { REVIEW_MACROS, MAX_REVIEW_NOTE_LENGTH, expandMacro, hasUnfilledMacroPlaceholder, showReviewMacroPrompt, type CustomReviewMacro } from "@/reviewer-dash/lib/reviewMacros";
 import { dismissReviewerMacroPrompt } from "@/reviewer-dash/app/actions";
 import { reviewProject, applySubmissionEdits, saveReviewDraft, claimForReview, endReviewClaim, sendVerdictOnLeave } from "@/reviewer-dash/app/actions";
@@ -55,6 +55,7 @@ const FIELD_LABEL: Record<string, string> = {
   approvedHours: "Hours to credit",
   technicalFeatures: "Technical features",
   deflationReason: "Why lower the hours?",
+  aiHours: "AI hours",
   ageJustification: "Age justification",
   notes: "Additional notes",
   note: "Note to the builder",
@@ -342,6 +343,8 @@ export function ReviewForm({
   reviewFields = [],
   firstPass,
   aiSuggestion,
+  aiStart,
+  aiMax,
   currentName,
   currentDescription,
   currentImageUrl,
@@ -379,8 +382,12 @@ export function ReviewForm({
   reviewFields?: ReviewField[];
   /** The first pass's own audit note + builder note, so the final reviewer
    * starts from what was already written instead of a blank form. */
-  /** Set when the AI time check found only AI-assisted time. */
+  /** Set when the AI time check found AI-assisted time. */
   aiSuggestion?: AiSuggestion;
+  /** What the "AI hours" box opens with: the earlier pass's figure, or the time check's. */
+  aiStart?: number;
+  /** The new hours on this ship; hours approved earlier are not counted again. */
+  aiMax?: number;
   firstPass?: {
     technicalFeatures: string;
     deflationReason: string;
@@ -479,19 +486,32 @@ export function ReviewForm({
     }
   }, [baseHours]);
 
-  // The one-click switch between the AI suggestion and the full hours. The reason follows: the suggested text comes with the
-  // suggested hours, and leaves with them unless the reviewer rewrote it.
-  const applyHours = (next: number) => {
-    if (!aiSuggestion) return;
+  // AI-assisted hours count one third: typing them sets the hours to credit and the reason. Typing the hours leaves them alone.
+  const [aiInput, setAiInput] = useState(aiStart === undefined ? "" : String(aiStart));
+  const aiLimit = round1(Math.max(0, aiMax ?? claimedHours));
+  const aiValue = Math.min(aiLimit, Math.max(0, Number(aiInput) || 0));
+  const lastAiReason = useRef(aiSuggestion?.reason ?? "");
+  const onAiHours = (raw: string) => {
+    setAiInput(raw);
     hoursEditedRef.current = true;
+    const ai = round1(Math.min(aiLimit, Math.max(0, Number(raw) || 0)));
+    const next = hoursForAi(claimedHours, ai);
     setHours(next);
     setHoursInput(String(next));
+    const reason = ai > 0 ? aiReason(claimedHours, ai) : "";
     const box = deflationReasonRef.current;
-    if (next === aiSuggestion.hours) {
-      if (box && !box.value.trim()) box.value = aiSuggestion.reason;
-      else if (!box) pendingDraft.current = { deflationReason: aiSuggestion.reason };
-    } else if (box && box.value === aiSuggestion.reason) box.value = "";
-    saveDraft({ hours: next });
+    // A reason the reviewer wrote themselves stays.
+    if (box) {
+      if (!box.value.trim() || box.value === lastAiReason.current) box.value = reason;
+    } else if (reason) pendingDraft.current = { deflationReason: reason };
+    lastAiReason.current = reason;
+    saveDraft({ hours: next, aiHours: raw });
+  };
+
+  // The filled-in reason quotes a total. Once the hours are typed to something else it is wrong, so it goes.
+  const dropStaleAiReason = (next: number) => {
+    const box = deflationReasonRef.current;
+    if (box && box.value === lastAiReason.current && next !== hoursForAi(claimedHours, aiValue)) box.value = "";
   };
 
   // The audit note is the one hard-to-redo part of a review, so it autosaves
@@ -631,6 +651,11 @@ export function ReviewForm({
       hoursEditedRef.current = true;
       setHours(draft.hours);
       setHoursInput(String(draft.hours));
+      if (typeof draft.aiHours === "string") {
+        setAiInput(draft.aiHours);
+        // So a restored reason that was filled in still follows the box.
+        lastAiReason.current = aiReason(claimedHours, Number(draft.aiHours) || 0);
+      }
     }
     if (typeof draft.changeReason === "string" && (CHANGE_REASONS as readonly string[]).includes(draft.changeReason)) setChangeReason(draft.changeReason as ChangeReason);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -648,10 +673,11 @@ export function ReviewForm({
   // Callers that just called setHours pass the new value, since
   // state hasn't updated yet inside the same handler.
   const serverDraftTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const saveDraft = (overrides?: { hours?: number; changeReason?: string }) => {
+  const saveDraft = (overrides?: { hours?: number; aiHours?: string; changeReason?: string }) => {
     onEdit();
     const snapshot = {
       hours: overrides?.hours ?? hours,
+      aiHours: overrides?.aiHours ?? aiInput,
       baseHours,
       changeReason: overrides?.changeReason ?? changeReason,
       technicalFeatures: technicalFeaturesRef.current?.value ?? "",
@@ -1216,6 +1242,7 @@ export function ReviewForm({
                 const num = Number(raw);
                 const val = raw !== "" && Number.isFinite(num) ? Math.min(claimedHours, Math.max(0, num)) : 0;
                 setHours(val);
+                dropStaleAiReason(val);
                 saveDraft({ hours: val });
               }}
               onBlur={() => {
@@ -1228,14 +1255,22 @@ export function ReviewForm({
               className="w-28"
             />
           </InlineNumber>
-          {aiSuggestion && (
-            <Callout tone="warning" icon="important">
-              <p>AI time suggests {aiSuggestion.hours}h.</p>
-              <Button type="button" variant="outline" size="sm" onClick={() => applyHours(hours === aiSuggestion.hours ? claimedHours : aiSuggestion.hours)}>
-                {hours === aiSuggestion.hours ? `Restore ${claimedHours}h` : `Use ${aiSuggestion.hours}h`}
-              </Button>
-            </Callout>
-          )}
+          <InlineNumber label="AI hours" hint={aiValue > 0 ? `Counts as ${round1(aiValue / 3)}h` : "Counts one third"}>
+            <Input
+              type="number"
+              name="aiHours"
+              min={0}
+              max={aiLimit}
+              step="0.1"
+              value={aiInput}
+              placeholder="0"
+              onChange={(e) => onAiHours(e.target.value)}
+              onBlur={() => {
+                if (aiInput !== "" && Number(aiInput) !== round1(aiValue)) setAiInput(String(round1(aiValue)));
+              }}
+              className="w-28"
+            />
+          </InlineNumber>
           {kind === "hardware" && (
             <Callout tone="info" icon="view">
               Hardware ship: check available Lapse recordings against the bill of materials. Recordings can come from linked Hackatime projects or a journal fallback. The parts need quantities and sources, and the

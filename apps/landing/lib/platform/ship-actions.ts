@@ -74,7 +74,7 @@ const JOURNAL_FIELDS = { id: true, hours: true, body: true, createdAt: true, kep
 // A hold is not part of the review that starts over: only staff lift it (actions.ts refuses to delete a held project).
 const SHIPPED_AGAIN = {
   rejectedAt: null, rejectReason: null, rejectBy: null, isUpdate: false, secondPassChecks: [],
-  firstPassBy: null, firstPassAt: null, firstPassNote: null, firstPassMinutes: null, triage: null, triageBy: null, triageNote: null, triageAt: null,
+  firstPassBy: null, firstPassAt: null, firstPassNote: null, firstPassMinutes: null, firstPassAiMinutes: null, triage: null, triageBy: null, triageNote: null, triageAt: null,
   proposedBanBy: null, proposedBanReason: null, claimedBy: null, claimedAt: null, claimHeartbeatAt: null,
 };
 

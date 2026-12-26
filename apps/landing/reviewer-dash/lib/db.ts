@@ -131,6 +131,7 @@ export interface ProjectRow {
   first_pass_at: string | null;
   first_pass_note: string;
   first_pass_hours: number | null;
+  first_pass_ai_hours?: number | null;
   first_pass_verdict: string | null;
   // Second pass is now Robert's fraud review (lib/robertSync.ts), not a
   // human triage step - a landed review always writes second_pass_by

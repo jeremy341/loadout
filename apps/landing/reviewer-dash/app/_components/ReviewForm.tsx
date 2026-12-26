@@ -11,6 +11,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
+import { serverIsNewer } from "@/reviewer-dash/lib/draftChoice";
 import { aiAfter, creditAfter, cutReason, type Overlap } from "@/reviewer-dash/lib/overlap";
 import { BY_HAND, aiReasonByHand, type AiSuggestion, personCredit, teamAiReason } from "@/reviewer-dash/lib/aiSuggestion";
 import { REVIEW_MACROS, MAX_REVIEW_NOTE_LENGTH, expandMacro, hasUnfilledMacroPlaceholder, showReviewMacroPrompt, type CustomReviewMacro } from "@/reviewer-dash/lib/reviewMacros";
@@ -713,7 +714,7 @@ export function ReviewForm({
     } catch {
       draft = null;
     }
-    if (draft) {
+    if (draft && !serverIsNewer(draft, serverDraft?.draft)) {
       // A local copy is saved on any edit (hours, notes...), so it can hold a
       // blank text box; see fillBlanksFromServer.
       fillBlanksFromServer(draft, serverDraft?.draft);
@@ -800,6 +801,7 @@ export function ReviewForm({
   const saveDraft = (overrides?: { hours?: number; aiHours?: string; overlapOn?: boolean; changeReason?: string; team?: Record<string, PersonValue> }) => {
     onEdit();
     const snapshot = {
+      savedAt: Date.now(),
       hours: overrides?.hours ?? hours,
       aiHours: overrides?.aiHours ?? aiInput,
       baseHours,

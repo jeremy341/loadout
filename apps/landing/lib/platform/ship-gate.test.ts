@@ -228,7 +228,14 @@ describe("checkShip", () => {
 
   it("keeps Pixl's rule for a resubmit after needs changes: no hour minimum", () => {
     const note = "n".repeat(100);
-    expect(codes({ ...good, status: "needs-changes" }, [entry(1, 300)], { ...ready, changeNote: note, priorApprovedMinutes: 600 })).toEqual([]);
+    expect(codes({ ...good, status: "needs-changes" }, [entry(1, 300)], { ...ready, changeNote: note })).toEqual([]);
+  });
+
+  it("asks for new hours when hours were approved before, even once a rejection has ended the update", () => {
+    const context = { ...ready, changeNote: note(), priorApprovedMinutes: 600 };
+    const approved: ShipJournal = { ...entry(10, 1000), approved: true };
+    expect(codes(good, [approved, { ...entry(4.5, 800), approved: false }], context)).toEqual(["update_minimum"]);
+    expect(codes(good, [approved, { ...entry(5, 800), approved: false }], context)).toEqual([]);
   });
 
   it("only uses documented codes", () => {

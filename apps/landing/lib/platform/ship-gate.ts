@@ -67,7 +67,7 @@ export type ShipContext = {
   // README text once the source link check has fetched it. null or undefined: not available yet.
   readmeText?: string | null;
   changeNote?: string | null;
-  // Minutes already approved on this project (an update ship). Only read when project.isUpdate is true; undefined counts as 0.
+  // Minutes already approved on this project. Above 0, the ship needs new hours; undefined counts as 0.
   priorApprovedMinutes?: number;
   // True when the LOADOUT_UPLOADS flag is on. Off or undefined: the image check only waits and never blocks.
   uploadsOn?: boolean;
@@ -226,7 +226,9 @@ export function checkShip(project: ShipProject, journals: readonly ShipJournal[]
     );
   }
 
-  if ((project.isUpdate && !project.rejectedAt) === true) {
+  // Hours approved before mean a verdict needs new ones (review-rules), however the project came back: also after a
+  // rejection and a new ship, when it no longer counts as an update. Ask for them here, not at review.
+  if ((project.isUpdate && !project.rejectedAt) === true || (context.priorApprovedMinutes ?? 0) > 0) {
     // New work is what the entries written since the last approval log. Entries approved before are already in the approved total,
     // whatever the reviewer credited for them (the ship total can be lower than the entries, as in Pixl), so they never count again.
     // An older caller that does not say which entries were approved falls back to comparing kept minutes with the prior total.

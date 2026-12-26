@@ -130,9 +130,9 @@ export function hoursCorrected(
   return safely("project-update", () =>
     tellMany([project.ownerId, change.recipientId], "project-update", {
       title: `Approved hours corrected on ${name(project.title)}`,
-      body: `From ${change.fromHours} to ${change.toHours} hours. Any Ore was adjusted to match.\nReason: ${change.reason}\n${CONTACT}`,
+      body: `One person's hours went from ${change.fromHours} to ${change.toHours}. Any Ore was adjusted to match.\nReason: ${change.reason}\n${CONTACT}`,
       href: projectHref(project.id),
-    }, `hours:${project.id}:${at.getTime()}`),
+    }, `hours:${project.id}:${change.recipientId}:${at.getTime()}`),
   );
 }
 

@@ -750,8 +750,8 @@ export default async function ProjectPage({
                     {isReal ? (
                       <>
                         Lowering takes back the Ore ({ORE_PER_HOUR} Ore an hour) that is still unspent; raising credits the
-                        difference. Pending orders are not cancelled and no message is sent. When Ore moves, your reason is
-                        written on that person&apos;s ledger entry.
+                        difference. Pending orders are not cancelled. The builder is told, with your reason, which is
+                        also written on that person&apos;s ledger entry when Ore moves.
                       </>
                     ) : (
                       <>
@@ -768,7 +768,7 @@ export default async function ProjectPage({
                       <div className="flex flex-col gap-1.5">
                         {correction.map((person) => (
                           <label key={person.id} className="flex items-center gap-2 text-sm">
-                            <Input name={correction.length > 1 ? `hours_${person.id}` : "hours"} type="number" step="0.1" min="0" required={correction.length === 1} placeholder="New hours" className="w-32" />
+                            <Input name={correction.length > 1 ? `hours_${person.id}` : "hours"} type="number" step="any" min="0" required={correction.length === 1} placeholder="New hours" className="w-32" />
                             <span>
                               {correction.length > 1 && person.name}
                               <span className="hc-caption">{correction.length > 1 ? ` (now ${person.hours}h)` : `approved total, now ${person.hours}h`}</span>

@@ -14,8 +14,8 @@ export type CustomOrderAction = "submit" | "request_changes" | "issue_quote" | "
 const TRANSITIONS: Readonly<Record<string, Partial<Record<CustomOrderAction, CustomOrderStatus>>>> = {
   new: { submit: "submitted" },
   submitted: { request_changes: "changes_requested", issue_quote: "quoted", staff_decline: "declined" },
-  changes_requested: { resubmit: "submitted" },
-  quoted: { replace_quote: "quoted", accept_quote: "accepted", decline_quote: "offer_declined" },
+  changes_requested: { resubmit: "submitted", staff_decline: "declined" },
+  quoted: { replace_quote: "quoted", accept_quote: "accepted", decline_quote: "offer_declined", staff_decline: "declined" },
 };
 
 export function transitionCustomOrder(current: CustomOrderStatus | null, action: CustomOrderAction):

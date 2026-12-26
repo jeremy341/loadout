@@ -111,9 +111,10 @@ function transactionClient() {
     person: { findUnique: async () => ({ bannedAt: null }) },
     customOrder: {
       findFirst: async ({ where }: { where: { id: string } }) => orders.get(where.id) ?? null,
-      updateMany: async ({ where, data }: { where: { id: string; personId: string; status: string; currentQuoteId: string }; data: { status: string } }) => {
+      findUnique: async ({ where }: { where: { id: string } }) => orders.get(where.id) ?? null,
+      updateMany: async ({ where, data }: { where: { id: string; personId?: string; status: string; currentQuoteId?: string }; data: { status: string } }) => {
         const order = orders.get(where.id);
-        if (!order || order.personId !== where.personId || order.status !== where.status || order.currentQuoteId !== where.currentQuoteId) return { count: 0 };
+        if (!order || (where.personId && order.personId !== where.personId) || order.status !== where.status || (where.currentQuoteId && order.currentQuoteId !== where.currentQuoteId)) return { count: 0 };
         order.status = data.status;
         return { count: 1 };
       },
@@ -160,7 +161,7 @@ const prisma = {
 
 mock.module("./db", () => ({ db: () => prisma }));
 
-const { acceptCustomOrder, customOrderEligibilityForPerson, customOrderRequisitionsForPerson } = await import("./custom-orders-data");
+const { acceptCustomOrder, declineCustomOrder, customOrderEligibilityForPerson, customOrderRequisitionsForPerson } = await import("./custom-orders-data");
 afterAll(() => mock.restore());
 
 beforeEach(() => {
@@ -204,8 +205,8 @@ describe("Custom Order balance concurrency", () => {
     orders.set(second.id, second);
 
     const results = await Promise.all([
-      acceptCustomOrder({ orderId: first.id, personId: "person-1", quoteId: first.currentQuoteId, useRequisition: false }, { LOADOUT_CUSTOM_ORDERS_ENABLED: "on" }),
-      acceptCustomOrder({ orderId: second.id, personId: "person-1", quoteId: second.currentQuoteId, useRequisition: false }, { LOADOUT_CUSTOM_ORDERS_ENABLED: "on" }),
+      acceptCustomOrder({ orderId: first.id, personId: "person-1", quoteId: first.currentQuoteId, useRequisition: false }, { LOADOUT_CUSTOM_ORDERS_ENABLED: "on" } as unknown as NodeJS.ProcessEnv),
+      acceptCustomOrder({ orderId: second.id, personId: "person-1", quoteId: second.currentQuoteId, useRequisition: false }, { LOADOUT_CUSTOM_ORDERS_ENABLED: "on" } as unknown as NodeJS.ProcessEnv),
     ]);
 
     expect(results.filter((result) => result.ok)).toHaveLength(1);
@@ -213,4 +214,16 @@ describe("Custom Order balance concurrency", () => {
     expect(debits).toEqual([-400]);
     expect(confirmedBalance).toBe(100);
   });
+});
+
+describe("Custom Order staff decline", () => {
+  for (const status of ["changes_requested", "quoted"]) {
+    test(`closes a ${status} request without touching the ledger`, async () => {
+      orders.set("order-1", { ...quoteOrder("order-1"), status });
+      expect(await declineCustomOrder("order-1", "owner-1", "The builder never answered us.", { LOADOUT_CUSTOM_ORDERS_ENABLED: "on" } as unknown as NodeJS.ProcessEnv)).toMatchObject({ ok: true });
+      expect(orders.get("order-1")?.status).toBe("declined");
+      expect(debits).toEqual([]);
+      expect(await acceptCustomOrder({ orderId: "order-1", personId: "person-1", quoteId: "quote-order-1", useRequisition: false }, { LOADOUT_CUSTOM_ORDERS_ENABLED: "on" } as unknown as NodeJS.ProcessEnv)).toMatchObject({ ok: false, code: "illegal_transition" });
+    });
+  }
 });

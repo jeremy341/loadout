@@ -81,6 +81,8 @@ describe("Custom Order state machine", () => {
     ["quoted", "replace_quote", "quoted"],
     ["quoted", "accept_quote", "accepted"],
     ["quoted", "decline_quote", "offer_declined"],
+    ["changes_requested", "staff_decline", "declined"],
+    ["quoted", "staff_decline", "declined"],
   ];
 
   for (const [status, action, next] of valid) {

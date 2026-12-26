@@ -93,7 +93,11 @@ export default async function CustomOrderDetailPage({ params }: { params: Promis
         {quote ? (
           <section className="pf-paper pf-z-sheet" aria-labelledby="custom-order-quote-heading">
             <h2 id="custom-order-quote-heading" className="pf-z-heading">Quote version {quote.version}</h2>
-            <Callout title="Provisional quote">The working discount rules are still provisional. If you accept, the debit uses the total shown here.</Callout>
+            {order.status === "declined" ? (
+              <p>Staff declined the request, so this quote can no longer be accepted. No Ore was charged.</p>
+            ) : (
+              <Callout title="Provisional quote">The working discount rules are still provisional. If you accept, the debit uses the total shown here.</Callout>
+            )}
             {order.quotes.length > 1 ? <p>This is the current quote. Earlier versions remain in the history below.</p> : null}
             <div className="pf-co-quote">
               <dl className="pf-co-dl">

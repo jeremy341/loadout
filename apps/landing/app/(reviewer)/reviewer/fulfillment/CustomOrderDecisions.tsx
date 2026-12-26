@@ -88,16 +88,17 @@ export function CustomOrderDecisionForms({ orderId, status, enabled, defaults }:
         </section>
       ) : null}
       {status === "submitted" ? (
-        <div className="space-y-5">
-          <section className="fd-sub" aria-labelledby="custom-order-changes-heading">
-            <h2 id="custom-order-changes-heading" className="hc-heading mb-3">Ask for changes</h2>
-            <ReasonForm orderId={orderId} mode="changes" />
-          </section>
-          <section className="fd-sub" aria-labelledby="custom-order-decline-heading">
-            <h2 id="custom-order-decline-heading" className="hc-heading mb-3">Decline request</h2>
-            <ReasonForm orderId={orderId} mode="decline" />
-          </section>
-        </div>
+        <section className="fd-sub" aria-labelledby="custom-order-changes-heading">
+          <h2 id="custom-order-changes-heading" className="hc-heading mb-3">Ask for changes</h2>
+          <ReasonForm orderId={orderId} mode="changes" />
+        </section>
+      ) : null}
+      {/* A request still waiting on the builder can be closed too, so it cannot stay open for ever. */}
+      {status === "submitted" || status === "changes_requested" || status === "quoted" ? (
+        <section className="fd-sub" aria-labelledby="custom-order-decline-heading">
+          <h2 id="custom-order-decline-heading" className="hc-heading mb-3">Decline request</h2>
+          <ReasonForm orderId={orderId} mode="decline" />
+        </section>
       ) : null}
     </div>
   );

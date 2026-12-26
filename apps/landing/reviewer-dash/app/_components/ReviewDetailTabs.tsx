@@ -13,7 +13,8 @@ import { ClampText } from "@/reviewer-dash/app/_components/ClampText";
 import { DipCheckPanel } from "@/reviewer-dash/app/_components/DipCheckPanel";
 import type { DipCheck } from "@/reviewer-dash/lib/doubleDipCheck";
 import type { ReviewArchiveStatus, YswsShip } from "@/reviewer-dash/lib/ysws";
-import { aiPercent, trackedSplit, AiSplitNotice, type AiSplit } from "@/reviewer-dash/app/_components/AiSplitNotice";
+import { TeamSummary, type TeamSummaryRow } from "@/reviewer-dash/app/_components/TeamSummary";
+import { AiSplitNotice, type AiSplit } from "@/reviewer-dash/app/_components/AiSplitNotice";
 import { CommitList } from "@/reviewer-dash/app/_components/CommitList";
 import { renderMarkdown } from "@/reviewer-dash/lib/markdown";
 import { HackatimePerson, type HackatimeDetailState } from "./HackatimeDetail";
@@ -264,7 +265,7 @@ export function journalTotals(entries: readonly JournalRow[]) {
   return { claimed: round2(claimed), credited: round2(credited), undecided: entries.filter((j) => !j.review_action).length };
 }
 
-type TabKey = "commits" | "readme" | "journals" | "reviews" | "ysws" | "hackatime" | "ai_time";
+type TabKey = "team" | "commits" | "readme" | "journals" | "reviews" | "ysws" | "hackatime" | "ai_time";
 
 export function ReviewDetailTabs({
   aiSplit,
@@ -288,7 +289,10 @@ export function ReviewDetailTabs({
   journalPhotos = {},
   dipCheck,
   demoUrl = null,
+  team,
 }: {
+  /** A real team ship: its people, shown on their own tab, which opens first. */
+  team?: { ownerId: string; rows: TeamSummaryRow[] };
   /** The time check's split, shown above the commits. Left out for sample ships and for people on the project. */
   aiSplit?: AiSplit | null;
   projectId: number;
@@ -320,7 +324,7 @@ export function ReviewDetailTabs({
   /** Each entry's photos, by entry number. */
   journalPhotos?: Record<number, JournalPhoto[]>;
 }) {
-  const [tab, setTab] = useState<TabKey>("commits");
+  const [tab, setTab] = useState<TabKey>(team ? "team" : "commits");
   // A desk id below 100000 is a sample ship (REAL_ID_BASE in lib/real.ts, which a client file cannot import). Its commits and Hackatime
   // time come from the sample evidence, not from a repository or from Hackatime.
   // On a team ship one person can be picked, and Journals and Hackatime show only theirs.
@@ -362,6 +366,7 @@ export function ReviewDetailTabs({
   const theirReports = person === null ? hackatimeReports : hackatimeReports.filter((report) => report.userId === person);
   const totals = journalTotals(currentJournals);
   const tabs: { key: TabKey; label: string; count?: number | string }[] = [
+    ...(team ? [{ key: "team" as const, label: "Team", count: team.rows.length }] : []),
     {
       key: "commits",
       label: "Commits",
@@ -446,24 +451,34 @@ export function ReviewDetailTabs({
         ))}
       </div>
 
-      {people.length > 1 && (
-        <div className="rv-people" role="group" aria-label="Show one person's work">
-          <button type="button" aria-pressed={person === null} data-ai={split?.aiSeconds ? "" : undefined} title={split ? trackedSplit(split) : undefined} onClick={() => setPicked(null)}>
-            Everyone
-            {split && <strong className="rv-ai-mark">{aiPercent(split)}% AI</strong>}
-            {split && <span>{trackedSplit(split)}</span>}
-            {split?.off != null && <strong>take off {split.off}h</strong>}
-          </button>
-          {people.map(([id, name]) => {
-            const ai = split?.people?.find((row) => row.personId === id);
-            return (
-              <button key={id} type="button" aria-pressed={person === id} onClick={() => setPicked(id)}>
+      {/* One person's work. Commits aren't linked to people, so that tab has its own author filter. */}
+      {people.length > 1 && (tab === "journals" || tab === "hackatime") && (
+        <label className="rv-showing">
+          Showing
+          <select className="hc-input" value={person ?? ""} onChange={(e) => setPicked(e.target.value || null)}>
+            <option value="">Everyone</option>
+            {people.map(([id, name]) => (
+              <option key={id} value={id}>
                 {name}
-                {ai && <strong className={ai.percent ? "rv-ai-mark" : undefined}>{ai.percent === null ? "not checked" : `${ai.percent}% AI`}</strong>}
-                {ai !== undefined && ai.off > 0 && <span>take off {ai.off}h</span>}
-              </button>
-            );
-          })}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+
+      {team && (
+        <div {...panelProps("team")}>
+          {split && <AiSplitNotice split={split} />}
+          <TeamSummary
+            projectId={projectId}
+            ownerId={team.ownerId}
+            rows={team.rows}
+            onPick={(id) => {
+              setPicked(id);
+              setTab("journals");
+              tabStrip.current?.querySelector<HTMLButtonElement>("#evidence-tab-journals")?.focus();
+            }}
+          />
         </div>
       )}
 
@@ -473,8 +488,7 @@ export function ReviewDetailTabs({
             No repository was read.
           </DataNote>
         )}
-        {aiSplit !== undefined && (people.length < 2 || !split) && <AiSplitNotice split={aiSplit} />}
-        {person !== null && <p className="hc-caption px-4 pt-3 text-sm">Commits aren&rsquo;t linked to people. Pick an author below.</p>}
+        {aiSplit !== undefined && !team && <AiSplitNotice split={aiSplit} />}
         <CommitList team={people.length > 1} result={commitsState} projectId={projectId} onCommitsChange={setCommitsState} />
       </div>
 

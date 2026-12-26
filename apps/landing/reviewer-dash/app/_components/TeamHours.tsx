@@ -46,10 +46,7 @@ export function TeamHours({
       <span className="text-sm font-bold">To credit</span>
       {people.map((person) => (
         <div key={person.personId} className="rv-team-row">
-          <span className="min-w-0 text-sm">
-            {person.name}
-            <Muted className="block text-xs">{person.claimed}h claimed</Muted>
-          </span>
+          <span className="min-w-0 text-sm">{person.name}</span>
           <Input
             type="number"
             name={`personAi:${person.personId}`}

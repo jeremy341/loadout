@@ -22,8 +22,8 @@ export interface TeamSummaryRow {
   hours: number;
 }
 
-/** One row per person: what they claimed, what was tracked, and what approving would pay them. */
-export function TeamSummary({ projectId, ownerId, rows }: { projectId: number; ownerId: string; rows: TeamSummaryRow[] }) {
+/** One row per person: what they claimed, what was tracked, and the Ore approving would pay them. Hours to credit are in the sidebar. */
+export function TeamSummary({ projectId, ownerId, rows, onPick }: { projectId: number; ownerId: string; rows: TeamSummaryRow[]; onPick: (personId: string) => void }) {
   const typed = useSyncExternalStore(watchTeamCredit, () => readTeamCredit(projectId), () => undefined);
   const hoursOf = (row: TeamSummaryRow) => typed?.[row.personId] ?? row.hours;
   const minutes = rows.map((row) => ({ personId: row.personId, minutes: Math.round(hoursOf(row) * 60) }));
@@ -34,7 +34,7 @@ export function TeamSummary({ projectId, ownerId, rows }: { projectId: number; o
       <table className="hc-table rv-team-summary">
         <thead>
           <tr>
-            {["Person", "Age", "Claimed", "Tracked", ...(showAi ? ["AI"] : []), "To credit", "Ore"].map((head) => (
+            {["Person", "Age", "Claimed", "Tracked", ...(showAi ? ["AI"] : []), "Ore"].map((head) => (
               <th key={head}>{head}</th>
             ))}
           </tr>
@@ -42,7 +42,11 @@ export function TeamSummary({ projectId, ownerId, rows }: { projectId: number; o
         <tbody>
           {rows.map((row) => (
             <tr key={row.personId}>
-              <th scope="row">{row.name}</th>
+              <th scope="row">
+                <button type="button" className="hc-link text-left" title={`Show only ${row.name}'s work`} onClick={() => onPick(row.personId)}>
+                  {row.name}
+                </button>
+              </th>
               <td>{row.ageWarning ? <Badge tone="danger">{row.age ?? "missing"}</Badge> : row.age}</td>
               <td>
                 <Mono>{row.claimed}h</Mono>
@@ -52,9 +56,6 @@ export function TeamSummary({ projectId, ownerId, rows }: { projectId: number; o
                 <Mono>{row.tracked}</Mono>
               </td>
               {showAi && <td>{row.ai}</td>}
-              <td>
-                <Mono>{Math.round(hoursOf(row) * 10) / 10}h</Mono>
-              </td>
               <td>
                 <Mono>{ore.get(row.personId) ?? 0}</Mono>
               </td>

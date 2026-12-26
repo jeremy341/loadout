@@ -36,7 +36,6 @@ import { erasureNotices } from "@/lib/platform/erasure-notice";
 import { ReviewForm } from "@/reviewer-dash/app/_components/ReviewForm";
 import { ReviewClosed } from "@/reviewer-dash/app/_components/ReviewClosed";
 import { listDeskBirthdays, listDeskPeople } from "@/lib/platform/review-data";
-import { TeamSummary } from "@/reviewer-dash/app/_components/TeamSummary";
 import { FirstPassCard } from "@/reviewer-dash/app/_components/FirstPassCard";
 import {
   beginReviewClaim,
@@ -448,19 +447,12 @@ export default async function ReviewDetail({
   // A team's cut is worked out person by person, from each one's own checked time.
   const teamAi = teamRows.length > 1 ? teamAiHours(aiTimeCheck, teamRows) : {};
   const offOf = (aiHours: number) => round1((aiHours * 2) / 3);
-  const splitPeople = (splitDetail as { people?: { personId: string; humanSeconds: number; aiSeconds: number }[] } | null)?.people ?? [];
-  const personSplit = teamRows.map((person) => {
-    const checked = splitPeople.find((row) => row.personId === person.personId);
-    const tracked = checked ? checked.humanSeconds + checked.aiSeconds : 0;
-    return { personId: person.personId, percent: tracked > 0 ? Math.round((checked!.aiSeconds / tracked) * 100) : null, off: offOf(teamAi[person.personId] ?? 0) };
-  });
   const teamOff = offOf(Object.values(teamAi).reduce((sum, ai) => sum + ai, 0));
   const aiSplit: AiSplit | null | undefined = !isReal || isOwn ? undefined : aiTimeCheck
     ? {
         humanSeconds: Number(splitDetail?.humanSeconds) || 0,
         aiSeconds: Number(splitDetail?.aiSeconds) || 0,
         off: suggestion ? round1(payoutHours - suggestion.hours) : teamOff > 0 ? teamOff : null,
-        ...(teamRows.length > 1 ? { people: personSplit } : {}),
       }
     : null;
   const formDefaultHours =
@@ -601,7 +593,8 @@ export default async function ReviewDetail({
   // The builder's details, the eligibility checklist and, for a team, each contributor's time. One section of the evidence list.
   const ownerDetails = (ownerName: string) => {
     const contributors = contributorsFor(ownerName);
-    const team = acceptedCollaborators.length > 0 || summaryRows.length > 0;
+    // A real team ship lists its people on the Team tab below.
+    const team = acceptedCollaborators.length > 0 && summaryRows.length === 0;
     return (
       <Details
         open={team}
@@ -612,12 +605,6 @@ export default async function ReviewDetail({
           </>
         }
       >
-        {summaryRows.length > 0 && (
-          <div className="mb-4">
-            <p className="hc-eyebrow mb-2">Team</p>
-            <TeamSummary projectId={p.id} ownerId={p.user_id} rows={summaryRows} />
-          </div>
-        )}
         {team && summaryRows.length === 0 && (
           <div className="mb-4">
             <p className="hc-eyebrow mb-2">Time by contributor</p>
@@ -1309,6 +1296,7 @@ export default async function ReviewDetail({
                   aiSplit={aiSplit}
                   commits={commits}
                   journals={journals}
+                  team={summaryRows.length > 0 ? { ownerId: p.user_id, rows: summaryRows } : undefined}
                   journalPhotos={photos}
                   dipCheck={dip}
                   demoUrl={p.demo_url ?? null}

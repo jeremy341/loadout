@@ -170,35 +170,24 @@
 .rv-ai[data-ai] { border-color: var(--st-warn); background: var(--st-warn-soft); }
 .rv-ai-mark { color: var(--st-warn); }
 
-/* One person's work: the picker above the evidence tabs. */
-.rv-people {
+/* One person's work: the picker under the evidence tabs. */
+.rv-showing {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: var(--s-2) var(--s-4) 0;
-}
-.rv-people button {
-  display: inline-flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 2px 8px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 3px 10px;
-  font-size: 0.8125rem;
+  gap: var(--s-2);
+  padding: var(--s-2) var(--s-4) 0;
+  font-size: 0.875rem;
 }
-.rv-people button[data-ai] {
-  border-color: var(--st-warn);
-  background: var(--st-warn-soft);
-}
-.rv-people button[aria-pressed="true"] {
-  outline: 2px solid var(--text);
-  outline-offset: -2px;
-  font-weight: 700;
+.rv-showing select {
+  width: auto;
 }
 .rv-commit-author {
   width: auto;
 }
 .rv-team-summary th[scope="row"] {
   text-align: left;
+}
+.rv-team-summary th button {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }

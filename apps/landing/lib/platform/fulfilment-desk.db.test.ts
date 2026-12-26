@@ -168,8 +168,12 @@ describe.skipIf(!HAS_DB)("the fulfilment desk against the database", () => {
     expect(await packOrder(placed.id, fulfiller, { costCents: over }, false)).toMatchObject({ ok: false, code: "over_budget" });
     expect((await flagOrder(placed.id, fulfiller, "Cheapest listing found is above the budget.")).ok).toBe(true);
     expect(await packOrder(placed.id, fulfiller, { costCents: 1 }, false)).toMatchObject({ ok: false, code: "flagged" });
-    expect((await clearOrderFlag(placed.id, owner, "Approved: the only supplier that ships there.")).ok).toBe(true);
-    expect((await packOrder(placed.id, fulfiller, { costCents: over }, false)).ok).toBe(true);
+    expect((await clearOrderFlag(placed.id, owner, "Approved: the only supplier that ships there.", over)).ok).toBe(true);
+    // Only up to the approved amount; a dearer price is flagged again.
+    expect(await packOrder(placed.id, fulfiller, { costCents: over + 1 }, false)).toMatchObject({ ok: false, code: "over_budget" });
+    expect((await flagOrder(placed.id, fulfiller, "The price went up again while we waited.")).ok).toBe(true);
+    expect((await clearOrderFlag(placed.id, owner, "Approved the new price as well.", over + 1)).ok).toBe(true);
+    expect((await packOrder(placed.id, fulfiller, { costCents: over + 1 }, false)).ok).toBe(true);
     expect((await db().shopOrder.findUniqueOrThrow({ where: { id: placed.id }, select: { status: true } })).status).toBe("packed");
   });
 

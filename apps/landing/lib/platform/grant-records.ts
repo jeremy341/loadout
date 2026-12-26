@@ -23,6 +23,8 @@ export type GrantRecord = {
   buyerHandle: string | null;
   buyerEmail: string;
   buyerId: string;
+  // Who holds the order now, if anyone.
+  claim?: { personId: string; name: string } | null;
 };
 
 // The dollar value a grant states in its own name ("$50 hard drive grant"). Null when the name states none or more than one, so a
@@ -34,10 +36,18 @@ export function faceValueUsd(name: string): number | null {
 
 export type GrantScope = "waiting" | "all";
 
-export async function grantRecords(scope: GrantScope): Promise<GrantRecord[]> {
-  // Waiting orders are read in full, so none is ever left unsent. Only the history is capped, and it keeps the newest.
-  const digital = { lines: { some: {}, every: { item: { delivery: "digital" } } } };
-  const waitingStatuses = ["placed", "packed"];
+const DIGITAL = { lines: { some: {}, every: { item: { delivery: "digital" } } } };
+const WAITING_STATUSES = ["placed", "packed"];
+
+// How many sent and cancelled orders there are, to say when the page shows only the newest.
+export function grantHistoryCount(): Promise<number> {
+  return db().shopOrder.count({ where: { ...DIGITAL, status: { notIn: WAITING_STATUSES } } });
+}
+
+// historyMax caps the sent and cancelled orders for a page; the CSV passes none, so it holds every record.
+export async function grantRecords(scope: GrantScope, historyMax?: number): Promise<GrantRecord[]> {
+  // Waiting orders are read in full, so none is ever left unsent. A capped history keeps the newest.
+
   const query = {
     select: {
       id: true,
@@ -50,12 +60,13 @@ export async function grantRecords(scope: GrantScope): Promise<GrantRecord[]> {
       person: { select: { displayName: true, handle: true, email: true } },
       lines: { select: { itemId: true, quantity: true, baseUnitOre: true, item: { select: { name: true, baseOre: true } } } },
       events: { select: { status: true, at: true } },
+      commitments: { where: { doneAt: null }, take: 1, select: { fulfillerId: true, fulfiller: { select: { person: { select: { displayName: true } } } } } },
     },
   } as const;
   const [waiting, history] = await Promise.all([
-    db().shopOrder.findMany({ ...query, where: { ...digital, status: { in: waitingStatuses } } }),
+    db().shopOrder.findMany({ ...query, where: { ...DIGITAL, status: { in: WAITING_STATUSES } } }),
     scope === "all"
-      ? db().shopOrder.findMany({ ...query, where: { ...digital, status: { notIn: waitingStatuses } }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: GRANT_ROWS_MAX })
+      ? db().shopOrder.findMany({ ...query, where: { ...DIGITAL, status: { notIn: WAITING_STATUSES } }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: historyMax })
       : [],
   ]);
   const rows = [...waiting, ...history].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id));
@@ -78,6 +89,7 @@ export async function grantRecords(scope: GrantScope): Promise<GrantRecord[]> {
     buyerHandle: row.person.handle,
     buyerEmail: row.person.email,
     buyerId: row.personId,
+    claim: row.commitments[0] ? { personId: row.commitments[0].fulfillerId, name: row.commitments[0].fulfiller.person.displayName } : null,
   }));
 }
 

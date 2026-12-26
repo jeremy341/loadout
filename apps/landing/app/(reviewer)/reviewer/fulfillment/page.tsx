@@ -58,6 +58,7 @@ function Claimer({ row }: { row: DeskRow }) {
   if (row.kind === "custom" && !row.stage) return <span className="hc-muted">n/a</span>;
   if (row.claimedByViewer) return <strong>You</strong>;
   if (row.claimerName) return <span>{row.claimerName}</span>;
+  if (row.handledByName && (row.stage === "shipped" || row.stage === "delivered")) return <span className="hc-muted">{row.handledByName}</span>;
   // A claim closes when the order ships or is cancelled, so only a placed order is waiting for one.
   return <span className="hc-muted">{row.stage === "placed" ? "Unclaimed" : "No open claim"}</span>;
 }
@@ -103,7 +104,7 @@ export default async function FulfilmentListPage({ searchParams }: { searchParam
     <div className="fd-page">
       <PageHeader
         title={title}
-        description="Claim an order, source it within budget, order it, ship it. Staging only: no real orders are sent from here yet."
+        description="Staging only: no real orders are sent from here."
         actions={
           <>
             <Link

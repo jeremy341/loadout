@@ -10,7 +10,7 @@
 //   tellMany(personIds, kind, notice, key)    the same notice to several people, each once
 //   one function per event, below: projectBanned, projectRejected, projectRestored, projectSentBack, projectUnshipped, hoursCorrected, firstPassPassed, reviewerPaid, accountBanned,
 //   payoutRemoved, deadlineExtended, banLifted, warned, reportReviewed, formDecided, formKept, teamAccessChanged, guidelinesSkipped, orderUpdate, fulfilmentPaid,
-//   customOrderDm
+//   customOrderDm, fulfilmentCancelled
 import { enqueueNotificationDm } from "./bot/outbox-data";
 import { db } from "./db";
 import { BODY_MAX, clipText, type NotificationKind, TITLE_MAX } from "./notifications";
@@ -304,6 +304,14 @@ export function orderUpdate(orderId: string, event: OrderEvent, replacement?: st
     const { notice, key } = shopOrderNotice(orderId, { ...order, undone: order.events.length, replacement }, event);
     await tell(order.personId, "order-update", notice, key);
   });
+}
+
+// Staff cancelled an order a fulfiller holds or has bought. Only the order number: nothing about the buyer.
+export function fulfilmentCancelled(fulfillerIds: readonly string[], orderNumber: string, bought: boolean): Promise<void> {
+  return tellMany(fulfillerIds, "order-update", {
+    title: `Order ${orderNumber} was cancelled`,
+    body: bought ? "It is already bought: cancel the supplier order or keep the item. Do not send it." : "Stop sourcing it. Do not buy it.",
+  }, `fulfilment-cancel:${orderNumber}`);
 }
 
 // A Custom Order move made by staff. notifyBuilder in custom-orders-data.ts writes the in-app row; this adds the DM.

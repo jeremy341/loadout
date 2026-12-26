@@ -108,6 +108,11 @@
 .fd-secondary .hc-details > summary { padding-inline: 0; min-height: 40px; border-radius: var(--r-tile); }
 .fd-secondary .hc-details-body { display: flex; flex-direction: column; gap: 10px; padding: 0 0 12px; }
 
+/* "Other actions" is one disclosure holding that list. */
+.fd-other > .hc-details { background: transparent; border: 0; border-top: var(--hair) solid var(--border); border-radius: 0; box-shadow: none; }
+.fd-other > .hc-details > summary { padding-inline: 0; min-height: 44px; border-radius: var(--r-tile); }
+.fd-other > .hc-details > .hc-details-body { padding: 0; }
+
 .fd-form { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
 .fd-form > .hc-btn { align-self: flex-start; }
 

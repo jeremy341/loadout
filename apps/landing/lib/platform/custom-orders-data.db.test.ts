@@ -142,6 +142,16 @@ describe.skipIf(!process.env.DATABASE_URL)("Custom Order progress aggregation da
       const made = await submitCustomOrder(buyer.id, request, { LOADOUT_CUSTOM_ORDERS_ENABLED: "on", LOADOUT_ORDER_ALERTS: "on" });
       if (!made.ok) throw new Error(made.message);
       customOrderIds.push(made.id);
+      // Nothing to buy yet: the alert waits for the buyer to accept a quote.
+      expect(await db().botOutbox.count({ where: { dedupeKey: orderAlertDedupe(made.id, fulfiller.id) } })).toBe(0);
+
+      const quote = await db().customOrderQuote.create({
+        data: { orderId: made.id, version: 1, exactItem: "Alert item", baseOre: 100, tracks: [], discountPercent: 0, priceWithoutRequisitionOre: 100, requisitionEligible: false, priceWithRequisitionOre: 100, discountNote: "No discount applies.", requisitionNote: "No Requisition applies.", deliveryTerms: "Test only; nothing is sent.", createdById: fulfiller.id },
+        select: { id: true },
+      });
+      await db().customOrder.update({ where: { id: made.id }, data: { status: "quoted", currentQuoteId: quote.id } });
+      await db().ledgerEntry.create({ data: { personId: buyer.id, amountOre: 100, status: "confirmed", kind: "dev_seed", reason: "Test balance", confirmedAt: new Date() } });
+      expect(await acceptCustomOrder({ orderId: made.id, personId: buyer.id, quoteId: quote.id, useRequisition: false }, { LOADOUT_CUSTOM_ORDERS_ENABLED: "on", LOADOUT_ORDER_ALERTS: "on" })).toMatchObject({ ok: true });
 
       const alert = await db().botOutbox.findUniqueOrThrow({ where: { dedupeKey: orderAlertDedupe(made.id, fulfiller.id) } });
       const ref = /CO-\w+/.exec(alert.text)?.[0] ?? "";
@@ -152,6 +162,7 @@ describe.skipIf(!process.env.DATABASE_URL)("Custom Order progress aggregation da
       await db().botOutbox.deleteMany({ where: { slackId } });
       await db().customOrder.deleteMany({ where: { personId: buyer.id } });
       await db().notification.deleteMany({ where: { personId: buyer.id } });
+      await db().ledgerEntry.deleteMany({ where: { personId: buyer.id } });
       await db().auditEvent.deleteMany({ where: { actorId: buyer.id } });
       await db().fulfiller.deleteMany({ where: { personId: fulfiller.id } });
       await db().project.deleteMany({ where: { ownerId: buyer.id } });

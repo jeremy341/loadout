@@ -5,7 +5,7 @@ import { Badge, Checkbox, EmptyState, Field, Input, buttonClass, formatDate, Pag
 import { databaseConfigured } from "@/lib/platform/db";
 import { DELIVERY_NOTE_MAX } from "@/lib/platform/delivery-code";
 import { deskRefFor, formatUsd } from "@/lib/platform/fulfilment-desk";
-import { grantRecords, type GrantRecord } from "@/lib/platform/grant-records";
+import { GRANT_ROWS_MAX, grantHistoryCount, grantRecords, type GrantRecord } from "@/lib/platform/grant-records";
 import { markGrantsSent } from "../actions";
 import { DeskForm } from "../DeskForm";
 import "@/reviewer-dash/app/_ui/stacked-table.css";
@@ -51,7 +51,7 @@ export default async function GrantsPage() {
       </div>
     );
   }
-  const records = await grantRecords("all");
+  const [records, historyCount] = await Promise.all([grantRecords("all", GRANT_ROWS_MAX), grantHistoryCount()]);
   const waiting = records.filter((record) => record.status === "placed" || record.status === "packed");
   const done = records.filter((record) => !waiting.includes(record)).reverse();
 
@@ -81,11 +81,12 @@ export default async function GrantsPage() {
                 <tbody>
                   {waiting.map((record) => {
                     const own = record.buyerId === access.session.personId;
+                    const held = record.claim && record.claim.personId !== access.session.personId ? record.claim.name : null;
                     return (
                       <tr key={record.id}>
                         <td>
                           <label className="fd-tick">
-                            <input type="checkbox" name="order" value={record.id} disabled={own || record.flagged} />
+                            <input type="checkbox" name="order" value={record.id} disabled={own || record.flagged || held !== null} />
                             <span className="sr-only">Tick order {record.number}</span>
                           </label>
                         </td>
@@ -93,6 +94,7 @@ export default async function GrantsPage() {
                           <OrderLink record={record} />
                           {record.flagged ? <> <Badge tone="danger" icon="important">Over budget</Badge></> : null}
                           {own ? <span className="hc-caption block">Your own order</span> : null}
+                          {held ? <span className="hc-caption block">Claimed by {held}</span> : null}
                         </td>
                         <td data-wide>{items(record)}</td>
                         <td data-label="Buyer"><Buyer record={record} /></td>
@@ -120,7 +122,7 @@ export default async function GrantsPage() {
       </section>
 
       <section className="fd-panel stk" aria-labelledby="grants-done">
-        <h2 id="grants-done" className="hc-heading text-base">Sent and cancelled ({done.length})</h2>
+        <h2 id="grants-done" className="hc-heading text-base">Sent and cancelled ({historyCount > done.length ? `latest ${done.length} of ${historyCount}` : done.length})</h2>
         {done.length === 0 ? (
           <EmptyState title="Nothing sent yet." icon="package" />
         ) : (

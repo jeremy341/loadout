@@ -183,7 +183,7 @@ describe.skipIf(!HAS_DB)("shop and fulfilment additions against the database", (
     expect(grantCsv(await grantRecords("waiting"), "waiting")).toContain(`${RUN}-buyer`);
 
     expect(await orders.markSentElsewhere([sent, posted], owner, "short")).toMatchObject({ ok: false });
-    expect(await orders.markSentElsewhere([sent, posted], owner, "Sent by email from the provider.")).toEqual({ ok: true, sent: 1, skipped: 1 });
+    expect(await orders.markSentElsewhere([sent, posted], owner, "Sent by email from the provider.")).toEqual({ ok: true, sent: 1, skipped: 1, reasons: [expect.stringContaining("has something to post")] });
     expect((await stored(sent)).status).toBe("delivered");
     expect((await stored(posted)).status).toBe("placed");
   });

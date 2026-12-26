@@ -10,6 +10,7 @@ import { databaseConfigured } from "@/lib/platform/db";
 import { declineCustomOrder, issueCustomOrderQuote, requestCustomOrderChanges } from "@/lib/platform/custom-orders-data";
 import * as custom from "@/lib/platform/custom-fulfilment-data";
 import * as fulfilment from "@/lib/platform/fulfilment-data";
+import { formatUsd } from "@/lib/platform/fulfilment-desk";
 import * as orders from "@/lib/platform/orders-data";
 import { parseCostUsd } from "@/reviewer-dash/lib/amounts";
 import { guardedAction, type AdminAccess } from "@/reviewer-dash/lib/guard";
@@ -19,8 +20,8 @@ type Outcome = { ok: true } | { ok: false; code?: string; message: string };
 const refresh = (): void => revalidatePath("/", "layout");
 const field = (formData: FormData, name: string): string => String(formData.get(name) ?? "").trim();
 const confirmed = (formData: FormData): boolean => field(formData, "confirm") === "yes";
-const costCents = (formData: FormData): number | null => {
-  const usd = parseCostUsd(formData.get("cost"));
+const costCents = (formData: FormData, name = "cost"): number | null => {
+  const usd = parseCostUsd(formData.get(name));
   return usd === null ? null : Math.round(usd * 100);
 };
 
@@ -78,9 +79,11 @@ const approvalReason = (access: AdminAccess): string =>
   access.isOwner ? "Owner approved the order over budget." : "Fulfilment lead approved the order over budget.";
 
 // Four eyes: clearOrderFlag refuses whoever raised the flag or holds the claim, owner or lead.
-export const approveDeskBudget = guardedAction("fulfilment.approve_budget", "fulfilment_lead", async (access, _prev: FormState, formData: FormData) =>
-  transition(formData, (orderId) => orders.clearOrderFlag(orderId, as(access), approvalReason(access)), "Approved over budget. The fulfiller can buy it."),
-);
+export const approveDeskBudget = guardedAction("fulfilment.approve_budget", "fulfilment_lead", async (access, _prev: FormState, formData: FormData) => {
+  const amount = costCents(formData, "amount");
+  if (amount === null) return { status: "error", message: "Enter the most that may be spent in US dollars, for example 60." } satisfies FormState;
+  return transition(formData, (orderId) => orders.clearOrderFlag(orderId, as(access), approvalReason(access), amount), `Approved up to ${formatUsd(amount)}. The fulfiller can buy it.`);
+});
 
 export const cancelDeskOrder = guardedAction("fulfilment.cancel", "owner", async (access, _prev: FormState, formData: FormData) => {
   if (!confirmed(formData)) return { status: "error", message: "Tick the box to confirm the cancellation first." } satisfies FormState;
@@ -94,7 +97,7 @@ export const unclaimDeskOrder = guardedAction("fulfilment.unclaim", "fulfiller",
 );
 
 export const unfulfilDeskOrder = guardedAction("fulfilment.unfulfil", "owner", async (access, _prev: FormState, formData: FormData) =>
-  transition(formData, (orderId) => orders.unfulfilOrder(orderId, as(access), formData.get("reason")), "Undone. The order is placed again. The fulfiller keeps the Ore already paid and the buyer is not refunded."),
+  transition(formData, (orderId) => orders.unfulfilOrder(orderId, as(access), formData.get("reason")), "Undone. The order is placed again. The fulfiller keeps the payout."),
 );
 
 // The link or code is a secret. It goes straight to the data layer, which seals it; it is never echoed back in a message.
@@ -206,6 +209,8 @@ export const markGrantsSent = guardedAction("fulfilment.mark_grants_sent", "owne
   const result = await orders.markSentElsewhere(ids, as(access), formData.get("note"));
   if (!result.ok) return { status: "error", message: result.message };
   refresh();
-  const skipped = result.skipped ? ` ${result.skipped} skipped (already sent, flagged, or your own).` : "";
+  const shown = result.reasons.slice(0, 20);
+  const more = result.reasons.length - shown.length;
+  const skipped = result.skipped ? ` ${result.skipped} skipped: ${shown.join("; ")}${more > 0 ? `; and ${more} more` : ""}.` : "";
   return { status: "saved", message: `Marked ${result.sent} as sent.${skipped}` };
 });

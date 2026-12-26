@@ -14,8 +14,7 @@ import { tellCustomOrderBuilder } from "./custom-orders-data";
 import { customOrderNotice } from "./order-notices";
 import { db } from "./db";
 import { budgetCents, formatUsd } from "./fulfilment-desk";
-import { holdsDeskRole } from "./fulfilment-data";
-import { fulfilmentPaid } from "./notices";
+import { fulfilmentCancelled, fulfilmentPaid } from "./notices";
 import { customOrderShortId } from "./custom-orders";
 import { appendLedger, lockPerson, type Result } from "./orders-data";
 import {
@@ -187,6 +186,9 @@ export async function cancelCustomOrder(id: string, actorId: string, reason: unk
   if (!checked.ok) return no("reason_required", checked.message);
   const target = await db().customOrder.findUnique({ where: { id }, select: { personId: true } });
   if (!target) return no("not_found", "That order does not exist.");
+  // Who to tell: the fulfiller holding it and, once it is bought, whoever bought it (they may have been released since).
+  let fulfillers: string[] = [];
+  let bought = false;
   const result = await db().$transaction(async (tx): Promise<Result> => {
     // The buyer first, as at acceptance: the refund and the Requisition cannot interleave with another spend.
     await lockPerson(tx, target.personId);
@@ -196,6 +198,9 @@ export async function cancelCustomOrder(id: string, actorId: string, reason: unk
     if (order.status !== "accepted" || !order.acceptance) return no("wrong_status", "Only an accepted Custom Order can be cancelled.");
     if (order.shippedAt) return no("wrong_status", "It is already shipped, so it cannot be cancelled.");
     const { totalOre, requisitionTrack } = order.acceptance;
+    bought = order.orderedAt !== null;
+    const purchase = bought ? await tx.customOrderEvent.findFirst({ where: { orderId: id, toStatus: "ordered" }, orderBy: { createdAt: "desc" }, select: { actorId: true } }) : null;
+    fulfillers = [order.claimedById, purchase?.actorId].filter((person): person is string => Boolean(person) && person !== actorId);
     await tx.customOrder.update({ where: { id }, data: { status: "cancelled", claimedById: null, shipTo: null } });
     if (totalOre > 0) await appendLedger(tx, order.personId, { amountOre: totalOre, kind: "shop_refund", reason: `Refund for cancelled Custom Order ${customOrderShortId(id)}` });
     if (requisitionTrack) {
@@ -211,7 +216,10 @@ export async function cancelCustomOrder(id: string, actorId: string, reason: unk
     });
     return { ok: true };
   });
-  if (result.ok) await notifyOwner(id, "cancelled", checked.reason);
+  if (result.ok) {
+    await notifyOwner(id, "cancelled", checked.reason);
+    await fulfilmentCancelled(fulfillers, `CO-${customOrderShortId(id)}`, bought);
+  }
   return result;
 }
 

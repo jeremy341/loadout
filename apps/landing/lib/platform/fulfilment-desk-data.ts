@@ -13,20 +13,20 @@ import { db } from "./db";
 import {
   budgetCents,
   budgetOreOf,
+  approvedSpendCents,
   CUSTOM_STATUS_LABEL,
   DESK_PAGE_SIZE,
   DESK_STAGE_LABEL,
   type DeskSort,
   deskRefFor,
   deskStage,
-  overBudgetApproved,
   stagesForFilter,
   statusesFor,
   type DeskFilters,
   type DeskStage,
 } from "./fulfilment-desk";
 import { openShipTo, type ShipTo } from "./ship-to";
-import { GRANT_CARRIER, isFlaggedFromEvents, itemCountOf } from "./shop-rules";
+import { GRANT_CARRIER, isFlaggedFromEvents, itemCountOf, UNFULFILLED_STATUS } from "./shop-rules";
 import { canSeeBuyerDetails } from "../reviewer/access";
 
 export type DeskViewer = { personId: string; isOwner: boolean };
@@ -43,6 +43,8 @@ export type DeskRow = {
   budgetCents: number | null;
   claimerName: string | null;
   claimedByViewer: boolean;
+  // Who sent a shipped or delivered shop order: its claim closed when it left.
+  handledByName?: string | null;
   flagged: boolean;
   placedAt: Date;
   // The last time anything happened: placed, claimed or a status step.
@@ -148,6 +150,12 @@ const DESK_ORDER: Record<DeskSort, Prisma.Sql> = {
 
 type Key = { kind: "shop" | "custom"; id: string };
 
+async function namesOf(ids: (string | null)[]): Promise<Map<string, string>> {
+  const wanted = [...new Set(ids.filter((id): id is string => Boolean(id)))];
+  const people = wanted.length ? await db().person.findMany({ where: { id: { in: wanted } }, select: { id: true, displayName: true } }) : [];
+  return new Map(people.map((person) => [person.id, person.displayName]));
+}
+
 async function shopRows(ids: string[], viewer: DeskViewer): Promise<Map<string, DeskRow>> {
   const out = new Map<string, DeskRow>();
   if (ids.length === 0) return out;
@@ -160,11 +168,13 @@ async function shopRows(ids: string[], viewer: DeskViewer): Promise<Map<string, 
       totalOre: true,
       region: true,
       createdAt: true,
+      shippedById: true,
       lines: { select: { quantity: true, baseUnitOre: true, item: { select: { name: true, baseOre: true } } } },
       events: { select: { status: true, at: true } },
       commitments: { where: { doneAt: null }, take: 1, select: { committedAt: true, fulfillerId: true, fulfiller: { select: { person: { select: { displayName: true } } } } } },
     },
   });
+  const senders = await namesOf(rows.map((row) => row.shippedById));
   for (const row of rows) {
     const claim = row.commitments[0] ?? null;
     const stage = deskStage(row.status, claim !== null);
@@ -181,6 +191,7 @@ async function shopRows(ids: string[], viewer: DeskViewer): Promise<Map<string, 
       budgetCents: budgetCents(budgetOreOf(row.lines, row.totalOre)),
       claimerName: claim ? claim.fulfiller.person.displayName : null,
       claimedByViewer: claim?.fulfillerId === viewer.personId,
+      handledByName: row.shippedById ? (senders.get(row.shippedById) ?? null) : null,
       flagged: isFlaggedFromEvents(row.events),
       placedAt: row.createdAt,
       lastAt: latest(row.createdAt, claim?.committedAt, ...row.events.map((event) => event.at)),
@@ -250,7 +261,7 @@ export async function listDeskRows(filters: DeskFilters, viewer: DeskViewer): Pr
 
 // ---- The order page ----
 
-export type DeskEvent = { status: string; at: Date; actor: string | null };
+export type DeskEvent = { status: string; at: Date; actor: string | null; approvedCents: number | null };
 
 export type DeskShopOrder = {
   id: string;
@@ -275,7 +286,10 @@ export type DeskShopOrder = {
   firstClaimAt: Date | null;
   flagged: boolean;
   flagNote: string | null;
-  approved: boolean;
+  // The most that may be spent over the budget, when an owner or lead approved it.
+  approvedCents: number | null;
+  // Who sent it, once the claim has closed.
+  handledByName: string | null;
   tracking: { number: string; carrier: string | null } | null;
   grant: boolean;
   supplier: string | null;
@@ -303,11 +317,12 @@ export async function deskShopOrder(number: string, viewer: DeskViewer): Promise
       trackingNumber: true,
       carrier: true,
       supplier: true,
+      shippedById: true,
       shipTo: true,
       note: true,
       cancelReason: true,
       lines: { select: { option: true, quantity: true, unitOre: true, baseUnitOre: true, item: { select: { name: true, baseOre: true, delivery: true, priceSourceUrl: true, altSourceUrl: true } } } },
-      events: { orderBy: { at: "asc" }, select: { status: true, at: true, actorId: true } },
+      events: { orderBy: { at: "asc" }, select: { status: true, at: true, actorId: true, approvedCents: true } },
       commitments: { orderBy: { committedAt: "asc" }, select: { fulfillerId: true, committedAt: true, doneAt: true, fulfiller: { select: { person: { select: { displayName: true } } } } } },
       person: PERSON,
     },
@@ -318,20 +333,22 @@ export async function deskShopOrder(number: string, viewer: DeskViewer): Promise
   const stage = deskStage(row.status, claim !== null);
   if (!stage) return null;
 
-  const actorIds = [...new Set(row.events.map((event) => event.actorId).filter((id): id is string => Boolean(id)))];
+  const actorIds = [...new Set([...row.events.map((event) => event.actorId), row.shippedById].filter((id): id is string => Boolean(id)))];
   const [actors, audits] = await Promise.all([
     db().person.findMany({ where: { id: { in: actorIds } }, select: { id: true, displayName: true } }),
     db().auditEvent.findMany({
       where: { targetType: "ShopOrder", targetId: row.id, action: { in: ["shop.order.packed", "shop.order.delivery_sent", "shop.order.flagged", "shop.order.info_updated"] } },
       orderBy: { createdAt: "asc" },
-      select: { action: true, reason: true, after: true },
+      select: { action: true, reason: true, after: true, createdAt: true },
     }),
   ]);
   const names = new Map(actors.map((actor) => [actor.id, actor.displayName]));
   const flagged = isFlaggedFromEvents(row.events);
   let paidCents: number | null = null;
+  // A cost recorded before a shipment was undone belongs to that attempt, not to this one.
+  const undoneAt = Math.max(-Infinity, ...row.events.filter((event) => event.status === UNFULFILLED_STATUS).map((event) => event.at.getTime()));
   for (const audit of audits) {
-    if (audit.action === "shop.order.flagged") continue;
+    if (audit.action === "shop.order.flagged" || audit.createdAt.getTime() <= undoneAt) continue;
     const cost = costFrom(audit.after);
     if (cost !== null) paidCents = cost;
   }
@@ -359,11 +376,12 @@ export async function deskShopOrder(number: string, viewer: DeskViewer): Promise
     firstClaimAt,
     flagged,
     flagNote: flagged ? flagNote : null,
-    approved: overBudgetApproved(row.events),
+    approvedCents: approvedSpendCents(row.events),
+    handledByName: row.shippedById ? (names.get(row.shippedById) ?? null) : null,
     tracking: row.trackingNumber && row.carrier !== GRANT_CARRIER ? { number: row.trackingNumber, carrier: row.carrier } : null,
     grant: row.carrier === GRANT_CARRIER,
     supplier: row.supplier,
-    events: row.events.map((event) => ({ status: event.status, at: event.at, actor: event.actorId ? (names.get(event.actorId) ?? null) : null })),
+    events: row.events.map((event) => ({ status: event.status, at: event.at, actor: event.actorId ? (names.get(event.actorId) ?? null) : null, approvedCents: event.approvedCents })),
     canSeeBuyer,
     shipTo: canSeeBuyer && open ? openShipTo(row.shipTo) : null,
   };

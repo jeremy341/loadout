@@ -9,6 +9,7 @@ import { Callout } from "@/components/ui/Callout";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { customOrdersEnabled, CUSTOM_ORDERS_CLOSED_NOTICE } from "@/lib/platform/custom-orders";
 import { customOrderForParticipant, customOrderRequisitionsForPerson } from "@/lib/platform/custom-orders-data";
+import { customStage } from "@/lib/platform/fulfilment-desk-data";
 import { formatOre } from "@/lib/platform/ledger";
 import { requireViewer } from "@/lib/platform/session";
 
@@ -37,6 +38,8 @@ export default async function CustomOrderDetailPage({ params }: { params: Promis
   const order = await customOrderForParticipant(viewer.id, id);
   if (!order) notFound();
   const enabled = customOrdersEnabled();
+  const stage = customStage({ ...order, claimedById: null });
+  const statusKey = stage && stage !== "placed" ? stage : order.status;
   const quote = order.currentQuote;
   const available = quote?.requisitionEligible ? await customOrderRequisitionsForPerson(viewer.id) : null;
   const canUseRequisition = Boolean(quote?.requisitionEligible && available && quote.tracks.some((track) => (available[track as keyof typeof available] ?? 0) > 0));
@@ -62,7 +65,7 @@ export default async function CustomOrderDetailPage({ params }: { params: Promis
         <section className="pf-paper pf-z-sheet" aria-labelledby="custom-order-request-heading">
           <div className="pf-co-record-head">
             <h2 id="custom-order-request-heading" className="pf-z-heading">{order.itemName ?? "Request details removed"}</h2>
-            <span className="pf-co-status">{labels[order.status] ?? "Request status"}</span>
+            <span className="pf-co-status">{labels[statusKey] ?? "Request status"}</span>
           </div>
           <dl className="pf-co-dl">
             <div><dt>Supplier</dt><dd>{order.supplierUrl ? <a href={order.supplierUrl} target="_blank" rel="noopener noreferrer">Open supplier link</a> : "Removed"}</dd></div>

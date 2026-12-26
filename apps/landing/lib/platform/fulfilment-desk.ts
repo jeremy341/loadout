@@ -4,6 +4,7 @@
 // Stages are derived, not stored: Placed -> Sourcing -> Ordered -> Shipped, then Delivered or Cancelled. "Sourcing" is a placed order
 // with an open fulfiller claim, and "Ordered" is the stored status "packed", so every existing order renders without a migration.
 import { USD_PER_TEN_ORE } from "./review";
+import { FLAG_CLEARED_STATUS, FLAG_STATUS, UNFULFILLED_STATUS } from "./shop-rules";
 
 export const DESK_STAGES = ["placed", "sourcing", "ordered", "shipped", "delivered", "cancelled"] as const;
 export type DeskStage = (typeof DESK_STAGES)[number];
@@ -69,33 +70,55 @@ export function formatUsd(cents: number): string {
   return `${sign}$${(Math.abs(cents) / 100).toFixed(2)}`;
 }
 
-export type FlagEvent = { status: string; at: Date };
+export type FlagEvent = { status: string; at: Date; approvedCents?: number | null };
 
-// An owner approved spending over the budget: the newest flag event is a clear.
-export function overBudgetApproved(events: readonly FlagEvent[]): boolean {
-  const flags = events.filter((event) => event.status === "flagged" || event.status === "flag_cleared");
-  if (flags.length === 0) return false;
+// The most an owner or lead approved spending, when the newest flag event is their approval. An approval given before a shipment was
+// undone no longer counts (the next attempt is a new purchase), and one with no amount recorded approves nothing over the budget.
+export function approvedSpendCents(events: readonly FlagEvent[]): number | null {
+  const undone = Math.max(-Infinity, ...events.filter((event) => event.status === UNFULFILLED_STATUS).map((event) => event.at.getTime()));
+  const flags = events.filter((event) => (event.status === FLAG_STATUS || event.status === FLAG_CLEARED_STATUS) && event.at.getTime() > undone);
+  if (flags.length === 0) return null;
   const newest = flags.reduce((latest, event) => (event.at.getTime() >= latest.at.getTime() ? event : latest));
-  return newest.status === "flag_cleared";
+  return newest.status === FLAG_CLEARED_STATUS ? (newest.approvedCents ?? null) : null;
+}
+
+// What may be spent on an order: its budget, or the approved amount when that is higher.
+export function spendLimitCents(budgetOre: number, approvedCents: number | null): number {
+  return Math.max(budgetCents(budgetOre), approvedCents ?? 0);
 }
 
 export type Verdict = { ok: true } | { ok: false; code: string; message: string };
 
-// The over-budget check on Sourcing -> Ordered. A cost within the budget goes through. A cost above it goes through only after an
-// owner approved it (cleared a flag); otherwise the fulfiller flags it with the supplier and price instead of buying.
-// budgetOre is the order's Ore before discounts (budgetOreOf).
-export function checkOrderedCost(input: { costCents: number; budgetOre: number; flagged: boolean; approved: boolean }): Verdict {
+// The over-budget check on Sourcing -> Ordered. A cost within the budget goes through. A cost above it goes through only up to the
+// amount an owner or lead approved (cleared a flag with); otherwise the fulfiller flags it with the supplier and price instead of
+// buying. budgetOre is the order's Ore before discounts (budgetOreOf).
+export function checkOrderedCost(input: { costCents: number; budgetOre: number; flagged: boolean; approvedCents: number | null }): Verdict {
   if (input.flagged) {
     return { ok: false, code: "flagged", message: "This order is flagged over budget. An owner has to approve it before you buy." };
   }
   const budget = budgetCents(input.budgetOre);
-  if (input.costCents <= budget || input.approved) return { ok: true };
-  return {
-    ok: false,
-    code: "over_budget",
-    message: `That is ${formatUsd(input.costCents - budget)} over the ${formatUsd(budget)} budget. Don't buy it: flag the order over budget with the supplier and price, and an owner will decide.`,
-  };
+  const limit = spendLimitCents(input.budgetOre, input.approvedCents);
+  if (input.costCents <= limit) return { ok: true };
+  const message =
+    limit > budget
+      ? `That is ${formatUsd(input.costCents - limit)} over the ${formatUsd(limit)} that was approved. Don't buy it: flag the order over budget again with the new price.`
+      : `That is ${formatUsd(input.costCents - budget)} over the ${formatUsd(budget)} budget. Don't buy it: flag the order over budget with the supplier and price, and an owner will decide.`;
+  return { ok: false, code: "over_budget", message };
 }
+
+// ---- Prefills and suggestions ----
+
+// The shop a link points at, for "Bought from". Empty when it is not a web address.
+export function supplierFromUrl(url: string | null | undefined): string {
+  try {
+    const parsed = new URL(url ?? "");
+    return /^https?:$/.test(parsed.protocol) ? parsed.hostname.replace(/^www\./, "").slice(0, 80) : "";
+  } catch {
+    return "";
+  }
+}
+
+export const CARRIER_SUGGESTIONS = ["Royal Mail", "DHL", "UPS", "FedEx", "USPS", "DPD", "GLS", "Deutsche Post", "PostNL", "Canada Post", "Australia Post", "India Post"] as const;
 
 // ---- What the viewer does next ----
 
@@ -174,9 +197,12 @@ export function nextStep(input: NextStepInput): NextStep {
   };
 
   switch (stage) {
-    case "placed":
+    case "placed": {
       if (ownOrder) return { ...base, sentence: "This is your own order. Another fulfiller has to take it." };
-      return { ...base, sentence: "Nobody has this yet. Claim it to see where it ships.", primary: "claim" };
+      // An owner already sees the address, so the sentence does not promise it to them.
+      const claim = noParcel ? "Claim it, then send the link or code." : owner ? "Claim it to buy and send it." : "Claim it to see where it ships.";
+      return { ...base, sentence: `Nobody has this yet. ${claim}`, primary: "claim" };
+    }
     case "sourcing":
       if (flagged) return flaggedStep(base, input, lead);
       if (claimer && noParcel) return { ...base, sentence: `Get it for ${input.budget} or less, then send the link or code. Nothing is posted.`, primary: "send_delivery" };

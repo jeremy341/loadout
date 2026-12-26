@@ -114,7 +114,7 @@ async function queueCustomOrderAlert(orderId: string, env: Record<string, string
     const text = orderAlertText({
       number: `CO-${customOrderShortId(orderId)}`,
       lines: [{ name: `Custom Order: ${order.itemName ?? "request details removed"}`, quantity: 1 }],
-      at: order.createdAt,
+      at: new Date(),
     });
     for (const recipient of recipients) {
       await enqueue({ kind: ORDER_ALERT_KIND, slackId: recipient.slackId, text, href: null, dedupeKey: orderAlertDedupe(orderId, recipient.personId) });
@@ -162,7 +162,6 @@ export async function submitCustomOrder(
   if (created.ok) {
     const { title, body } = customOrderNotice({ step: "received" });
     await notifyBuilder(personId, created.id, title, body);
-    await queueCustomOrderAlert(created.id, env);
   }
   return created;
 }
@@ -421,6 +420,8 @@ export async function acceptCustomOrder(input: { orderId: string; personId: stri
   if (result.ok && !result.alreadyAccepted) {
     const { title, body } = customOrderNotice({ step: "accepted", totalOre: result.totalOre });
     await notifyBuilder(input.personId, input.orderId, title, body);
+    // Accepted is when there is something to claim and buy, so fulfillers hear about it now and not at submission.
+    await queueCustomOrderAlert(input.orderId, env);
     return { ok: true, id: input.orderId, totalOre: result.totalOre, alreadyAccepted: false };
   }
   return result.ok ? { ok: true, id: input.orderId, totalOre: result.totalOre, alreadyAccepted: true } : result;

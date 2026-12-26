@@ -20,6 +20,8 @@ export type FulfillerProfile = {
   shipped: FulfillerOrder[];
   payouts: FulfillerPayout[];
   paidOre: number;
+  // All their payout rows, of which the newest FULFILLER_HISTORY_MAX are listed.
+  payoutCount: number;
 };
 
 // Undoing a shipment keeps the payout now. Older undos took it back with an adjustment row, and those rows still count.
@@ -34,7 +36,7 @@ const CUSTOM_SELECT = { id: true, itemName: true, status: true, claimedById: tru
 export async function fulfillerProfile(personId: string): Promise<FulfillerProfile | null> {
   const person = await db().person.findUnique({ where: { id: personId }, select: { id: true, displayName: true, handle: true } });
   if (!person) return null;
-  const [roster, claims, shipped, customOpen, customShipped, payouts, total] = await Promise.all([
+  const [roster, claims, shipped, customOpen, customShipped, payouts, total, payoutCount] = await Promise.all([
     rosterRows().then((rows) => rows.find((row) => row.personId === personId) ?? null),
     db().fulfillmentCommitment.findMany({
       where: { fulfillerId: personId, doneAt: null },
@@ -51,6 +53,7 @@ export async function fulfillerProfile(personId: string): Promise<FulfillerProfi
     db().customOrder.findMany({ where: { claimedById: personId, shippedAt: { not: null } }, select: CUSTOM_SELECT, orderBy: { shippedAt: "desc" }, take: FULFILLER_HISTORY_MAX }),
     db().ledgerEntry.findMany({ where: { personId, ...PAYOUT_WHERE }, select: { id: true, createdAt: true, reason: true, amountOre: true }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: FULFILLER_HISTORY_MAX }),
     db().ledgerEntry.aggregate({ where: { personId, status: "confirmed", ...PAYOUT_WHERE }, _sum: { amountOre: true } }),
+    db().ledgerEntry.count({ where: { personId, ...PAYOUT_WHERE } }),
   ]);
   // Somebody who never fulfilled anything and holds no role has no page.
   if (!roster && claims.length + shipped.length + customOpen.length + customShipped.length + payouts.length === 0) return null;
@@ -78,5 +81,6 @@ export async function fulfillerProfile(personId: string): Promise<FulfillerProfi
     ].sort((a, b) => b.at.getTime() - a.at.getTime()),
     payouts: payouts.map((entry) => ({ id: entry.id, at: entry.createdAt, reason: entry.reason, amountOre: entry.amountOre })),
     paidOre: total._sum.amountOre ?? 0,
+    payoutCount,
   };
 }

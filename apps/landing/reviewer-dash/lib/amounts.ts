@@ -22,9 +22,14 @@ export function parseOrePrice(raw: unknown): number | null {
   return whole <= MAX_ORE_PRICE ? whole : null;
 }
 
+// What a cost box accepts, for the input's pattern: "12.50", "$12.50", "12,5". parseCostUsd reads the same forms.
+export const COST_PATTERN = "\\s*\\$?\\s*[0-9]+([.,][0-9]{1,2})?\\s*";
+// A dollar sign in front and a comma before one or two cents are how people write prices. "1,000" stays refused: it could be either.
+const typedCost = (raw: unknown): unknown => (typeof raw === "string" ? raw.trim().replace(/^\$\s*/, "").replace(/^(\d+),(\d{1,2})$/, "$1.$2") : raw);
+
 // A dollar cost: 0 to MAX_COST_USD, rounded to the cent.
 export function parseCostUsd(raw: unknown): number | null {
-  const value = plainNumber(raw);
+  const value = plainNumber(typedCost(raw));
   if (value === null) return null;
   const cents = Math.round(value * 100) / 100;
   return cents <= MAX_COST_USD ? cents : null;

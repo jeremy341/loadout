@@ -213,6 +213,9 @@ test.describe("as a fulfiller", () => {
     await page.getByRole("button", { name: "Mark ordered" }).click();
     await expect(page.getByRole("complementary", { name: "Next step" }).getByRole("alert")).toContainText("over the $43.50 budget");
     await expect(page.locator(".fd-steps [aria-current=step]")).toContainText("Sourcing");
+    // A refusal keeps what was typed.
+    await expect(page.getByLabel("Bought from")).toHaveValue("Example parts shop");
+    await expect(page.getByLabel("What you paid, in US dollars")).toHaveValue("99.00");
 
     await page.getByLabel("What you paid, in US dollars").fill("20.00");
     await page.getByRole("button", { name: "Mark ordered" }).click();

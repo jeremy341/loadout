@@ -634,6 +634,8 @@ model OrderStatusEvent {
   status  String
   at      DateTime  @default(now())
   actorId String?
+  // On "flag_cleared" only: the most that may be spent, in US cents.
+  approvedCents Int?
 
   @@index([orderId])
 }

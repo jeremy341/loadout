@@ -7,7 +7,7 @@ import { audit } from "@/reviewer-dash/lib/audit";
 import { Badge, Callout, Card, CardHeader, DescriptionList, Timeline, formatDate, formatDateTime } from "@/reviewer-dash/app/_ui/ui";
 import { customOrdersEnabled } from "@/lib/platform/custom-orders";
 import { customOrderForStaff } from "@/lib/platform/custom-orders-data";
-import { addressState, budgetCents, CUSTOM_STATUS_LABEL, formatUsd, nextStep, parseDeskRef } from "@/lib/platform/fulfilment-desk";
+import { addressState, budgetCents, CUSTOM_STATUS_LABEL, formatUsd, nextStep, parseDeskRef, supplierFromUrl } from "@/lib/platform/fulfilment-desk";
 import { customStage, deskShopOrder, rosterName, type DeskShopOrder } from "@/lib/platform/fulfilment-desk-data";
 import { formatOre } from "@/lib/platform/ledger";
 import { USD_PER_TEN_ORE } from "@/lib/platform/review";
@@ -16,6 +16,7 @@ import { openShipTo, shipToLines } from "@/lib/platform/ship-to";
 import { canSeeBuyerDetails } from "@/lib/reviewer/access";
 import { CustomOrderDecisionForms } from "../CustomOrderDecisions";
 import { CustomSteps } from "../CustomSteps";
+import { DeskFlash } from "../DeskForm";
 import { History, NextStepPanel, ShipToPanel, StageBadge, Steps } from "../parts";
 import "@/reviewer-dash/app/_ui/stacked-table.css";
 import "../desk.css";
@@ -41,7 +42,9 @@ function BudgetLine({ order }: { order: DeskShopOrder }) {
   return (
     <p>
       Budget <strong>{budget}</strong> ({rate}). Paid <strong>{formatUsd(order.paidCents)}</strong>,{" "}
-      {difference >= 0 ? `${formatUsd(difference)} under budget.` : `${formatUsd(-difference)} over budget, approved by an owner.`}
+      {difference >= 0
+        ? `${formatUsd(difference)} under budget.`
+        : `${formatUsd(-difference)} over budget${order.approvedCents !== null ? `, approved up to ${formatUsd(order.approvedCents)}` : ""}.`}
     </p>
   );
 }
@@ -77,7 +80,7 @@ async function ShopOrderPage({ number, access }: { number: string; access: Admin
     viewerIsBuyer: order.buyer.id === viewer.personId,
     claimerName: order.claim?.name ?? null,
     flagged: order.flagged,
-    budget: formatUsd(order.budgetCents),
+    budget: formatUsd(Math.max(order.budgetCents, order.approvedCents ?? 0)),
     noParcel: order.noParcel,
   });
   const profile = profileHref(order.buyer.handle, access.isOwner);
@@ -89,7 +92,6 @@ async function ShopOrderPage({ number, access }: { number: string; access: Admin
       <BackLink access={access} />
       <header className="fd-order-head">
         <h1 className="hc-title">{order.number}</h1>
-        <StageBadge stage={order.stage} />
         {order.flagged ? <Badge tone="danger" icon="important">Over budget</Badge> : null}
         {order.grant ? <Badge tone="neutral">Sent as a grant</Badge> : null}
         {order.noParcel ? <Badge tone="neutral">No parcel</Badge> : null}
@@ -99,7 +101,9 @@ async function ShopOrderPage({ number, access }: { number: string; access: Admin
 
       <div className="fd-order">
         <aside className="fd-side" aria-label="Next step">
-          <NextStepPanel order={order} next={next} />
+          <DeskFlash key={order.id}>
+            <NextStepPanel order={order} next={next} />
+          </DeskFlash>
         </aside>
         <div className="fd-main">
           <Steps order={order} />
@@ -147,7 +151,7 @@ async function ShopOrderPage({ number, access }: { number: string; access: Admin
           </section>
 
           <section className="fd-panel" aria-labelledby="fd-budget-title">
-            <h2 id="fd-budget-title" className="hc-heading text-base">Budget</h2>
+            <h2 id="fd-budget-title" className="hc-heading text-base">Purchase</h2>
             <BudgetLine order={order} />
             {order.supplier ? <p className="hc-caption">Bought from {order.supplier}.</p> : null}
             {order.tracking ? (
@@ -165,7 +169,6 @@ async function ShopOrderPage({ number, access }: { number: string; access: Admin
                 ["Handle", order.buyer.handle ? `@${order.buyer.handle}` : "None yet"],
                 ["Name", order.canSeeBuyer ? order.buyer.displayName : "Shown to the fulfiller who claims it"],
                 ["Country", order.country ?? "Not given"],
-                ["Claimed by", order.claim ? `${order.claim.name}, since ${formatDate(order.claim.since)}` : "Nobody"],
                 ...(order.note ? [["Buyer's note", order.note] as [string, string]] : []),
                 ...(order.cancelReason ? [["Cancel reason", order.cancelReason] as [string, string]] : []),
               ]}
@@ -212,6 +215,7 @@ async function CustomOrderPage({ id, access }: { id: string; access: AdminAccess
 
       <div className="fd-order">
         <aside className="fd-side" aria-label="Decision">
+          <DeskFlash key={order.id}>
           <Card className="fd-next">
             <CardHeader title="Next step" />
             {stage ? (
@@ -225,15 +229,35 @@ async function CustomOrderPage({ id, access }: { id: string; access: AdminAccess
                 mayCancel={access.isOwner && order.participant?.id !== viewerId && order.status === "accepted" && !order.shippedAt}
                 claimerName={claimerName}
                 budget={formatUsd(budgetCents(customBudgetOre(order)))}
+                canSee={canSee}
+                supplier={supplierFromUrl(order.supplierUrl)}
               />
             ) : !enabled ? (
               <Callout tone="warning"><strong>Custom Orders are paused.</strong> This record is read-only while the feature flag is off.</Callout>
             ) : mayDecide ? (
-              <CustomOrderDecisionForms orderId={order.id} status={order.status} enabled={enabled} />
+              <CustomOrderDecisionForms
+                orderId={order.id}
+                status={order.status}
+                enabled={enabled}
+                defaults={
+                  order.currentQuote
+                    ? {
+                        exactItem: order.currentQuote.exactItem,
+                        baseOre: order.currentQuote.baseOre,
+                        tracks: order.currentQuote.tracks,
+                        discountNote: order.currentQuote.discountNote,
+                        requisitionEligible: order.currentQuote.requisitionEligible,
+                        requisitionNote: order.currentQuote.requisitionNote,
+                        deliveryTerms: order.currentQuote.deliveryTerms,
+                      }
+                    : { exactItem: (order.itemName ?? "").slice(0, 200) }
+                }
+              />
             ) : (
               <p className="fd-next-sentence">{access.isOwner ? "This is your own request. Another owner quotes, asks for changes or declines it." : "An owner quotes, asks for changes or declines Custom Orders."}</p>
             )}
           </Card>
+          </DeskFlash>
         </aside>
         <div className="fd-main">
           {stage ? (
@@ -242,7 +266,9 @@ async function CustomOrderPage({ id, access }: { id: string; access: AdminAccess
               {stage === "delivered" || stage === "cancelled" ? (
                 <p>The address was deleted when this order was {stage}.</p>
               ) : !canSee ? (
-                <p>Claim this order to see where it ships.</p>
+                <p>
+                  Claim this order to see where it ships. Country: <strong>{order.country ?? "not given"}</strong>.
+                </p>
               ) : address ? (
                 <address className="fd-address">
                   {shipToLines(address).map((line, index) => (
@@ -261,7 +287,8 @@ async function CustomOrderPage({ id, access }: { id: string; access: AdminAccess
             <DescriptionList
               items={[
                 ["Item requested", order.itemName ?? "Request details removed"],
-                ["Participant", `${order.participant?.displayName ?? "Unknown participant"}${order.participant?.handle ? ` (@${order.participant.handle})` : ""}`],
+                ["Handle", order.participant?.handle ? `@${order.participant.handle}` : "None yet"],
+                ["Name", canSee ? (order.participant?.displayName ?? "Unknown participant") : "Shown to the fulfiller who claims it"],
                 ["Country", order.country ?? "Removed"],
                 ["Supplier", order.supplierUrl ? <a key="supplier" href={order.supplierUrl} target="_blank" rel="noopener noreferrer" className="hc-link">{order.supplierUrl}</a> : "Removed"],
                 ["Key specifications", order.specifications ?? "Removed"],
@@ -287,7 +314,11 @@ async function CustomOrderPage({ id, access }: { id: string; access: AdminAccess
                   ["Delivery terms", order.currentQuote.deliveryTerms],
                 ]}
               />
-              {order.acceptance ? (
+              {order.status === "cancelled" && order.acceptance ? (
+                <Callout>
+                  <strong>Cancelled.</strong> Refunded {formatOre(order.acceptance.totalOre)}{order.acceptance.requisitionTrack ? `, ${order.acceptance.requisitionTrack} Requisition returned` : ""}.
+                </Callout>
+              ) : order.acceptance ? (
                 <Callout tone="success">
                   <strong>Accepted.</strong> {formatOre(order.acceptance.totalOre)} was debited. {order.acceptance.requisitionTrack ? `${order.acceptance.requisitionTrack} Requisition used.` : "No Requisition used."}
                 </Callout>

@@ -22,6 +22,7 @@
 //   snapshotsBetween(kind, from, to)            -> { day, data }[]
 //   visibleStatsPeople(personIds, viewerId?)    -> Map<personId, handle>   only people who turned stats on, not banned; with a
 //                                                                          viewer, nobody blocked either way with them
+import { cache } from "react";
 import { LIVE_PROJECT, NOT_ARCHIVED } from "../project-shelf";
 import { notBlockedWith } from "../blocks-data";
 import { creditedProjects } from "../credited-progress-data";
@@ -103,10 +104,10 @@ export async function ownHoursWindow(
 // Every project the person owns, and every project where they wrote an approved journal entry, with the approved minutes that are
 // theirs. One rule for every reader of approved time (credited-progress-data.ts): whoever did the work gets it, an update in progress
 // keeps counting, and a banned project counts nowhere.
-export async function ownTrackProjects(personId: string): Promise<{ track: string | null; approvedMinutes: number }[]> {
+export const ownTrackProjects = cache(async (personId: string): Promise<{ track: string | null; approvedMinutes: number }[]> => {
   const rows = await creditedProjects(db(), personId);
   return rows.map(({ track, approvedMinutes }) => ({ track, approvedMinutes }));
-}
+});
 
 export async function ownHackatimeTracks(personId: string): Promise<Map<string, string | null>> {
   const rows = await db().hackatimeProject.findMany({

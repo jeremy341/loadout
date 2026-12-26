@@ -32,12 +32,17 @@ export default async function ShipPage({ params }: { params: Promise<{ id: strin
   // A rejected project is shipped again as a new submission, not as an update.
   const again = shipsAgain(project);
   const status = again ? "draft" : normalizeStatus(project.status);
-  const entries = await listJournal(project.id);
-  const ship = checkShip(project, [...(await shipJournals(entries)), ...trackedShipJournals(await pendingTracked(db(), project, new Date()))], new Date(), {
+  const [journals, tracked, refusal, sources] = await Promise.all([
+    listJournal(project.id).then(shipJournals),
+    pendingTracked(db(), project, new Date()),
+    eligibilityRefusal(viewer),
+    shipSources(project),
+  ]);
+  const ship = checkShip(project, [...journals, ...trackedShipJournals(tracked)], new Date(), {
     uploadsOn: uploadsEnabled(),
-    eligibilityRefusal: await eligibilityRefusal(viewer),
+    eligibilityRefusal: refusal,
     priorApprovedMinutes: project.approvedMinutes,
-    ...(await shipSources(project)),
+    ...sources,
   });
   const knownAiUses = new Set<string>(AI_USE_CATEGORIES);
   const aiUseCategories = project.aiUseCategories.filter((value): value is AiUseCategory => knownAiUses.has(value));

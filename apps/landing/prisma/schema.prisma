@@ -334,6 +334,8 @@ model AuditEvent {
   createdAt  DateTime @default(now())
 
   @@index([createdAt])
+  @@index([targetType, targetId])
+  @@index([targetType, action])
 }
 
 model FeatureFlag {
@@ -360,6 +362,7 @@ model LedgerEntry {
 
   @@index([personId])
   @@index([createdAt])
+  @@index([projectId])
 }
 
 // A builder's journal entry on a project (lib/platform/journal.ts). Hours are self-reported ("logged"), never approved here.

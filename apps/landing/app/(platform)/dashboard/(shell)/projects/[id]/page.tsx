@@ -78,32 +78,43 @@ export default async function ProjectPage({
   if (!project) return (await CollaboratorProject({ id, viewerId: viewer.id })) ?? notFound();
 
   const hours = projectHours(project);
-  // A level belongs to the whole track, so it counts the approved hours of all the builder's projects on it.
-  const trackHours = (await trackProgressForPerson(viewer.id)).find((row) => row.track === project.track)?.approved ?? 0;
-  const trackLevel = levelForHours(trackHours);
-  const hoursToNextTrackLevel = hoursToNextLevel(trackHours);
-  const trackDiscount = formatDiscount(discountForHours(trackHours));
   const status = normalizeStatus(project.status);
   const hardware = project.track === "Hardware";
   const open = journalOpen(status);
-  const entries = await listJournal(project.id);
-  const stats = await journalStats(project.id);
-  const photos = await photosByEntry(entries.map((entry) => entry.id));
-  const cover = await coverOf(project.id);
-  const collaborators = await listCollaborators(project.id, viewer.id);
   const uploadsOn = uploadsEnabled();
+  // Every read below is scoped to this project or this builder and none depends on another, so they run together.
+  const [trackProgress, entries, stats, cover, collaborators, tracked, refusal, sources, uses, users, blockRows, usedByAll, pinnedCount] = await Promise.all([
+    trackProgressForPerson(viewer.id),
+    listJournal(project.id),
+    journalStats(project.id),
+    coverOf(project.id),
+    listCollaborators(project.id, viewer.id),
+    pendingTracked(db(), project, new Date()),
+    eligibilityRefusal(viewer),
+    shipSources(project),
+    listUsesForProject(project.id),
+    listUsersOfTool(project.id, viewer.id),
+    db().toolbeltBlock.findMany({ where: { makerId: viewer.id }, select: { blockedId: true } }),
+    usedByCounts([project.id]),
+    db().project.count({ where: { ownerId: viewer.id, pinned: true, ...NOT_ARCHIVED } }),
+  ]);
+  // A level belongs to the whole track, so it counts the approved hours of all the builder's projects on it.
+  const trackHours = trackProgress.find((row) => row.track === project.track)?.approved ?? 0;
+  const trackLevel = levelForHours(trackHours);
+  const hoursToNextTrackLevel = hoursToNextLevel(trackHours);
+  const trackDiscount = formatDiscount(discountForHours(trackHours));
+  const [photos, journals] = await Promise.all([photosByEntry(entries.map((entry) => entry.id)), shipJournals(entries)]);
   // The 8 hour rule is a warning while the builder works and a blocker only at submit (checkShip).
-  const ship = checkShip(project, [...(await shipJournals(entries)), ...trackedShipJournals(await pendingTracked(db(), project, new Date()))], new Date(), {
+  const ship = checkShip(project, [...journals, ...trackedShipJournals(tracked)], new Date(), {
     uploadsOn,
-    eligibilityRefusal: await eligibilityRefusal(viewer),
+    eligibilityRefusal: refusal,
     priorApprovedMinutes: project.approvedMinutes,
-    ...(await shipSources(project)),
+    ...sources,
   });
   const trigger = firstTriggerBlocker(ship);
   const triggerReason = trigger?.message ?? null;
 
   // Toolbelt: the uses this project equips, the saved tools it could equip next, and (for a maker) who equipped it.
-  const uses = await listUsesForProject(project.id);
   const canEquipMore = EQUIP_STATUSES.includes(status) && activeUses(uses).length < TOOLBELT_MAX_PER_PROJECT;
   const savedTools = canEquipMore
     ? (await searchEquippableTools(viewer.id, project.id, "", { limit: 30 })).rows
@@ -114,12 +125,10 @@ export default async function ProjectPage({
           return row;
         })
     : [];
-  const users = await listUsersOfTool(project.id, viewer.id);
-  const blocked = new Set((await db().toolbeltBlock.findMany({ where: { makerId: viewer.id }, select: { blockedId: true } })).map((row) => row.blockedId));
+  const blocked = new Set(blockRows.map((row) => row.blockedId));
   const showMakerView = (status === "approved" && Boolean(project.repoUrl)) || users.length > 0;
-  const usedBy = (await usedByCounts([project.id]))[project.id] ?? 0;
+  const usedBy = usedByAll[project.id] ?? 0;
 
-  const pinnedCount = await db().project.count({ where: { ownerId: viewer.id, pinned: true, ...NOT_ARCHIVED } });
   const shipLeft = shipChecksLeft(ship.items);
   const shipLine = shipChecksLine(shipLeft);
   // The one text link beside the title that points at Ship. It only restates the status and the checks the Ship tab already shows.

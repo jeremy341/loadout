@@ -225,7 +225,6 @@ export default async function ReviewDetail({
   // A ship in second_review is either a proposed ban or waiting for a final verdict. A real ship reaches it when its fraud score
   // advances it; there is no human triage gate. Sample ships keep their old not-fraud marker from the fixture data.
   const isReal = isRealId(p.id);
-  const realDraft = isReal ? await draftForShip(p.id) : undefined;
   const secondPassStage = isFinalStage && !isProposedBan && (isReal || p.second_pass_verdict === "not_fraud");
   // Nobody reviews a project they own or collaborate on, owners included (the actions refuse it too, see authorize in
   // actions-review.ts). The form is also hidden from an owner set to not review.
@@ -244,53 +243,9 @@ export default async function ReviewDetail({
   const heldByMe = isHeld && p.hold_by?.match(/\(([^)]+)\)\s*$/)?.[1] === viewer;
   const shelved = p.archived_at ? "archived" : p.rejected_at ? "rejected" : null;
   const gateShip = { status: p.status, isReal, isHeld, isBanned: !!p.banned_at, isShelved: !!shelved, isOwn, isProposedBan };
-  // An owner can lift the own-ship rule for a named reviewer for a few days (Admins page). It covers the first pass only, on a
-  // real ship; every other action here still treats the ship as their own.
-  const selfReviewing = isOwn && isReal && p.status === "shipped" && access.isReviewer && (await hasSelfReviewGrant(access.session.personId));
-  const ownBlocked = isOwn && !selfReviewing;
   const deskShip = isReal ? (await loadReal()).shipFor(p.id) : null;
-  // A ban proposal is decided by someone other than the person who made it, unless they are an owner.
-  const ownProposal = isProposedBan && !access.isOwner && deskShip?.proposedBanBy === access.session.personId;
-  // Someone who passed it at first pass leaves the final verdict to another reviewer, unless they are an owner.
-  const ownPass = secondPassStage && !access.isOwner && slackIdFromActorName(p.first_pass_by) === viewer;
-  const canReview = !ownPass && mayShowVerdictForm(access, { ...gateShip, isOwn: ownBlocked, secondPassStage, ownProposal });
-  const finalStageVerdict = secondPassStage || isProposedBan;
-  const canBan = mayShowBan(access, finalStageVerdict);
-  const deadline = submissionDeadline();
   const finalReviewer = access.isOwner || access.canSecondPass;
-  // Pending first-pass pay a final reviewer can still take back while the ship waits for the final pass.
-  const firstPassPay =
-    deskShip && (isFinalStage || p.status === "fraud_review") && finalReviewer && !isOwn
-      ? await pendingFirstPassPay(db(), deskShip.id, deskShip.firstPassBy)
-      : null;
-  const canExtend = !!deskShip && !!deadline && access.isOwner && !isOwn && !p.banned_at;
-  // A software ship that has no fraud score and will get none (lib/platform/fraud/no-score.ts). Said on the desk at every stage
-  // after the first pass, and the button shows to the people the action accepts.
-  const noScoreComing = approvesWithoutFraudScore();
-  const unscored = !!deskShip && ["fraud_review", "second_review", "approved"].includes(p.status) && (await noFraudScore(db(), deskShip));
-  const canSkipScore = unscored && noScoreComing && p.status === "fraud_review" && finalReviewer && access.isReviewer && !isOwn;
-  // Reviewer-side unship and send back show by the same rules the actions enforce (reviewGates.ts): owners and final reviewers,
-  // never on your own project or while a hold is set, and an owner only for a real ship (mayUnship checks it again there).
-  const unshipNote =
-    unshipRefusal(access, gateShip) === null
-      ? isReal && p.status === "approved"
-        ? "This project is approved. Unshipping sends it back to draft, takes back the Ore it earned and clears the review, so it starts again from the first pass."
-        : unshipWarning(p.status)
-      : null;
-  const canSendBack = sendBackRefusal(access, gateShip) === null && canReview;
-  const canSkipFraud = isReal && p.status === "fraud_review" && access.isOwner && !isOwn && !isHeld && !shelved;
   const shippedAt = (p as { shipped_at?: string | null }).shipped_at ?? null;
-  const erasure = isReal ? (await erasureNotices([p.id], { viewerId: access.session.personId })).get(p.id) : undefined;
-  // An owner's recorded exception, shown with the age warning. The builder and their team never see it.
-  const ageException = deskShip && !isOwn && turnedNineteenSinceShipping(p.users?.birthday, shippedAt) ? await ageExceptionReason(deskShip.owner.id, deskShip.id) : null;
-  // Viewing must never reserve a project; only an explicit POST may claim it.
-  const currentClaim = activeReviewClaim(p, Date.now(), REVIEW_LOCK_MS);
-  const hasActiveClaim = currentClaim === viewer;
-  const claimedByOther = currentClaim && currentClaim !== viewer ? currentClaim : null;
-
-  // So the final reviewer starts from what the first reviewer already wrote instead of a blank form. They can still edit or
-  // overturn any of it.
-  const firstPassAuditNote = isFinalStage && p.first_pass_by ? await getFirstPassAuditNote(projectId) : null;
 
   // ---- Read-only evidence lookups. Hackatime and Lapse come from stored rows; only the YSWS archive may be external.
   const hackatimeSources: HackatimeContributor[] = [
@@ -309,8 +264,63 @@ export default async function ReviewDetail({
         sampleProjectNames: c.hackatime_projects ?? [],
       })),
   ];
-  const hackatimeReportsPromise = fetchHackatimeReportsForProject(p.id, hackatimeSources);
-  const hackatimeReports = await hackatimeReportsPromise;
+  const acceptedCollaborators = allCollaborators.filter((c) => c.status === "accepted");
+  // Everyone on a real ship: the current team, and anyone who left it but still has an entry here.
+  const onTeam = new Set([p.user_id, ...acceptedCollaborators.map((c) => c.user_id)]);
+  const personIds = isReal ? [...new Set([...onTeam, ...journals.map((j) => j.user_id)])] : [];
+  const former = personIds.filter((id) => !onTeam.has(id));
+  // The team table: everyone on the ship, with their age. Real team ships only.
+  const summaryIds = isReal && personIds.length > 1 ? personIds : [];
+
+  // None of these reads depends on another, so they run together.
+  const [realDraft, selfReviewing, firstPassPay, erasure, ageException, hackatimeReports, shipChecks, formerPeople, birthdays, allReviewFields, dismissals, share] = await Promise.all([
+    isReal ? draftForShip(p.id) : undefined,
+    // An owner can lift the own-ship rule for a named reviewer for a few days (Admins page). It covers the first pass only, on a
+    // real ship; every other action here still treats the ship as their own.
+    isOwn && isReal && p.status === "shipped" && access.isReviewer ? hasSelfReviewGrant(access.session.personId) : false,
+    // Pending first-pass pay a final reviewer can still take back while the ship waits for the final pass.
+    deskShip && (isFinalStage || p.status === "fraud_review") && finalReviewer && !isOwn ? pendingFirstPassPay(db(), deskShip.id, deskShip.firstPassBy) : null,
+    isReal ? erasureNotices([p.id], { viewerId: access.session.personId }).then((notices) => notices.get(p.id)) : undefined,
+    // An owner's recorded exception, shown with the age warning. The builder and their team never see it.
+    deskShip && !isOwn && turnedNineteenSinceShipping(p.users?.birthday, shippedAt) ? ageExceptionReason(deskShip.owner.id, deskShip.id) : null,
+    fetchHackatimeReportsForProject(p.id, hackatimeSources),
+    isReal ? shipChecksForSeq(p.id) : { current: [], earlier: [] },
+    former.length > 0 ? listDeskPeople(former) : new Map<string, { displayName: string }>(),
+    summaryIds.length > 0 ? listDeskBirthdays(summaryIds) : new Map<string, Date | null>(),
+    isReal ? listReviewFields() : [],
+    isReal ? checkDismissals(p.id) : ({} as Awaited<ReturnType<typeof checkDismissals>>),
+    // The journal share link, for owners and final reviewers only, on a real ship that is not banned (the public page refuses one).
+    isReal && !p.banned_at && finalReviewer ? shareState(p.id) : null,
+  ]);
+  const ownBlocked = isOwn && !selfReviewing;
+  // A ban proposal is decided by someone other than the person who made it, unless they are an owner.
+  const ownProposal = isProposedBan && !access.isOwner && deskShip?.proposedBanBy === access.session.personId;
+  // Someone who passed it at first pass leaves the final verdict to another reviewer, unless they are an owner.
+  const ownPass = secondPassStage && !access.isOwner && slackIdFromActorName(p.first_pass_by) === viewer;
+  const canReview = !ownPass && mayShowVerdictForm(access, { ...gateShip, isOwn: ownBlocked, secondPassStage, ownProposal });
+  const finalStageVerdict = secondPassStage || isProposedBan;
+  const canBan = mayShowBan(access, finalStageVerdict);
+  const deadline = submissionDeadline();
+  const canExtend = !!deskShip && !!deadline && access.isOwner && !isOwn && !p.banned_at;
+  // Reviewer-side unship and send back show by the same rules the actions enforce (reviewGates.ts): owners and final reviewers,
+  // never on your own project or while a hold is set, and an owner only for a real ship (mayUnship checks it again there).
+  const unshipNote =
+    unshipRefusal(access, gateShip) === null
+      ? isReal && p.status === "approved"
+        ? "This project is approved. Unshipping sends it back to draft, takes back the Ore it earned and clears the review, so it starts again from the first pass."
+        : unshipWarning(p.status)
+      : null;
+  const canSendBack = sendBackRefusal(access, gateShip) === null && canReview;
+  const canSkipFraud = isReal && p.status === "fraud_review" && access.isOwner && !isOwn && !isHeld && !shelved;
+  // Viewing must never reserve a project; only an explicit POST may claim it.
+  const currentClaim = activeReviewClaim(p, Date.now(), REVIEW_LOCK_MS);
+  const hasActiveClaim = currentClaim === viewer;
+  const claimedByOther = currentClaim && currentClaim !== viewer ? currentClaim : null;
+
+  // So the final reviewer starts from what the first reviewer already wrote instead of a blank form. They can still edit or
+  // overturn any of it.
+  const firstPassAuditNote = isFinalStage && p.first_pass_by ? await getFirstPassAuditNote(projectId) : null;
+
   const hackatimeByUser = new Map(hackatimeReports.map((person) => [person.userId, person.report]));
   const hackatimeProjectNames = [...new Set(hackatimeReports.flatMap((person) => person.report.projectNames))];
   const lapsesPromise = fetchLapsesForProject(p.id);
@@ -357,7 +367,6 @@ export default async function ReviewDetail({
     hackatimeHours: hasHackatimeData ? hackatimeTotalSeconds / 3600 : null,
   });
   const payoutHours = hours;
-  const shipChecks = isReal ? await shipChecksForSeq(p.id) : { current: [], earlier: [] };
   // An update ship is read from the last approval on: tracked time and the AI split count only what is new since.
   const approvedOn = isReal && Number(p.prior_approved_hours) > 0 ? lastApprovalAt(reviewAudits) : null;
   const fraudyNow = shipChecks.current.find((row) => row.kind === "fraudy" && row.status !== "error") ?? null;
@@ -370,7 +379,6 @@ export default async function ReviewDetail({
   const precheckRow = shipChecks.current.find((row) => row.kind === "precheck") ?? null;
   const ownerJournalHoursOnly = sumHours(ownerJournals, true);
 
-  const acceptedCollaborators = allCollaborators.filter((c) => c.status === "accepted");
   const collaboratorHours = acceptedCollaborators.map((c) => {
     const cJournalHours = sumHours(journals.filter((j) => j.user_id === c.user_id), true);
     const cSeconds = hackatimeByUser.get(c.user_id)?.totalSeconds;
@@ -390,10 +398,6 @@ export default async function ReviewDetail({
   const keptOf = (j: (typeof journals)[number]) => Number(j.approved_hours ?? j.hours) || 0;
   const mostOf = (j: (typeof journals)[number]) => (j.deflation_reason === PERSON_CUT_REASON ? Number(j.hours) || 0 : keptOf(j));
   const hoursOf = (rows: typeof fresh, read: (j: (typeof journals)[number]) => number) => round1(rows.reduce((sum, j) => sum + read(j), 0));
-  const onTeam = new Set([p.user_id, ...acceptedCollaborators.map((c) => c.user_id)]);
-  const personIds = isReal ? [...new Set([...onTeam, ...journals.map((j) => j.user_id)])] : [];
-  const former = personIds.filter((id) => !onTeam.has(id));
-  const formerPeople = former.length > 0 ? await listDeskPeople(former) : new Map<string, { displayName: string }>();
   const names = new Map<string, string>();
   for (const userId of personIds) {
     const mate = allCollaborators.find((c) => c.user_id === userId);
@@ -427,9 +431,6 @@ export default async function ReviewDetail({
     aiStart: (teamAiStart as Record<string, number>)[person.personId],
     aiCheck: !isOwn && checkedIds.has(person.personId) ? (checkAi[person.personId] ?? 0) : undefined,
   }));
-  // The team table: everyone on the ship, with their age. Real team ships only.
-  const summaryIds = isReal && personIds.length > 1 ? personIds : [];
-  const birthdays = summaryIds.length > 0 ? await listDeskBirthdays(summaryIds) : new Map<string, Date | null>();
   const summaryRows = summaryIds.map((personId) => {
     const born = birthdays.get(personId)?.toISOString().slice(0, 10) ?? "";
     const age = ageFrom(born);
@@ -449,7 +450,7 @@ export default async function ReviewDetail({
     };
   });
   // The owners' review questions for this ship's track (Review settings, Review fields). Answers go on a real ship's verdict only.
-  const reviewFields = isReal ? fieldsForTrack(await listReviewFields(), p.track ?? null) : [];
+  const reviewFields = isReal ? fieldsForTrack(allReviewFields, p.track ?? null) : [];
   // The final pass starts from the first reviewer's answers to them.
   const firstAnswers = finalStageVerdict && reviewFields.length > 0 ? await getFirstPassFieldAnswers(projectId) : {};
   // Legal name for owners/final reviewers only (builderNameFor); a first-pass
@@ -469,7 +470,6 @@ export default async function ReviewDetail({
   const flagged = (kind: string) => (isOwn || isProposedBan ? undefined : latestPerKind(shipChecks.current).find((row) => row.kind === kind && row.status === "flagged"));
   const dipRow = flagged("double-dip");
   const aiRow = flagged("fraudy");
-  const dismissals = isReal ? await checkDismissals(p.id) : {};
   const overlap = isProposedBan || isOwn || (dipRow && dismissals[`check:${dipRow.id}`]) ? null : overlapOf(await dipPromise);
   const findings = [
     ...(dipRow && overlapOf(await dipPromise) ? [approvedFinding(`check:${dipRow.id}`, overlapOf(await dipPromise)!.where)] : []),
@@ -860,8 +860,6 @@ export default async function ReviewDetail({
   );
 
   const showHold = mayShowHold(access, { ...gateShip, isProjectOwner });
-  // The journal share link, for owners and final reviewers only, on a real ship that is not banned (the public page refuses one).
-  const share = isReal && !p.banned_at && (access.isOwner || access.canSecondPass) ? await shareState(p.id) : null;
   const canShare = share !== null && (share.token !== null || (access.isOwner && share.canCreate));
   // The ban button is in the verdict form, which someone previewing another reviewer's ship does not get.
   const banOnReviewTab = canReview && canBan && !claimedByOther;

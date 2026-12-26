@@ -1,6 +1,7 @@
 // What is waiting for a person on the staff desk: the one list behind the sidebar counts and the Overview's "Waiting for you" card.
 // Each line is read only for a role that can open the page it links to (the same gates as lib/reviewer/route-matrix.ts), and a count
 // that cannot be read is left out, never shown as zero.
+import { cache } from "react";
 import type { AdminAccess } from "./roles";
 
 export type WaitingKey = "quotes" | "reports" | "bans" | "tickets" | "forms";
@@ -17,14 +18,15 @@ export type WaitingItem = {
 
 export type WaitingReaders = Record<WaitingKey, () => Promise<number>>;
 
-// Imported when first read, so a caller that only needs the shapes loads no data layer.
+// Imported when first read, so a caller that only needs the shapes loads no data layer. Each is cache()d, so the sidebar and the
+// Overview card count once per render.
 const READERS: WaitingReaders = {
   // A submitted Custom request waits for a price; only an owner can give one.
-  quotes: async () => (await import("@/lib/platform/db")).db().customOrder.count({ where: { status: "submitted" } }),
-  reports: async () => (await (await import("./sample/moderation")).pageReports("open", "1", 1)).open,
-  bans: async () => (await (await import("./sample/moderation")).pageBanProposals()).total,
-  tickets: async () => (await import("./tickets")).countOpenTickets(),
-  forms: async () => (await (await import("./sample/content")).listFormSubmissions()).filter((s) => s.status === "pending" && !s.interesting_at).length,
+  quotes: cache(async () => (await import("@/lib/platform/db")).db().customOrder.count({ where: { status: "submitted" } })),
+  reports: cache(async () => (await (await import("./sample/moderation")).pageReports("open", "1", 1)).open),
+  bans: cache(async () => (await (await import("./sample/moderation")).pageBanProposals()).total),
+  tickets: cache(async () => (await import("./tickets")).countOpenTickets()),
+  forms: cache(async () => (await (await import("./sample/content")).listFormSubmissions()).filter((s) => s.status === "pending" && !s.interesting_at).length),
 };
 
 type Line = { key: WaitingKey; href: string; navHref: string; may: (access: AdminAccess) => boolean; one: string; many: string };

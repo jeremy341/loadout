@@ -91,10 +91,14 @@ export default async function ReviewListPage({
   // holding a claim, so the "is reviewing" tag can name them.
   const handleIds = (list: typeof slice) =>
     list.flatMap((p) => [p.users?.slack_id, p.claimedBy, assigneeOf(p) || null]);
-  const handles = await slackHandles(handleIds(slice), { maxWaitMs: HANDLE_WAIT_MS });
+  const [handles, collaborators, erasure] = await Promise.all([
+    slackHandles(handleIds(slice), { maxWaitMs: HANDLE_WAIT_MS }),
+    realCollaborators(slice.map((p) => Number(p.id)).filter(isRealId)),
+    erasureDays(slice, access.session.personId),
+  ]);
   warmSlackHandles(handleIds(matching.slice(page * size, (page + 1) * size)));
   const teamSizes: Record<number, number> = {};
-  for (const row of await realCollaborators(slice.map((p) => Number(p.id)).filter(isRealId))) {
+  for (const row of collaborators) {
     if (row.status === "accepted") teamSizes[row.project_id] = (teamSizes[row.project_id] ?? 1) + 1;
   }
   // Rows this viewer can't open: reserved for another reviewer. Owners get none.
@@ -152,7 +156,7 @@ export default async function ReviewListPage({
             teamSizes={teamSizes}
             handles={handles}
             locks={locks}
-            erasure={await erasureDays(slice, access.session.personId)}
+            erasure={erasure}
             flaggedIds={slice.map((row) => Number(row.id)).filter((id) => flaggedIds.has(id))}
             emptyLabel={search || flagged || typeFilter !== "all"
               ? "No ships match these filters."

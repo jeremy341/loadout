@@ -2,6 +2,7 @@
 //   listLedger(personId, { limit?, offset?, kind? }) -> LedgerRow[]   newest first; limit default 50, max 200
 //   ledgerBalances(personId)                         -> Balances      { confirmed, pending, available }; zeros for a banned person
 //   ledgerCount(personId, kind?)                     -> number        for pagination
+import { cache } from "react";
 import { db } from "./db";
 import { balances, isLedgerKind, type Balances } from "./ledger";
 
@@ -45,8 +46,9 @@ export async function ledgerCount(personId: string, kind?: string): Promise<numb
   return db().ledgerEntry.count({ where: { personId, ...(kind && isLedgerKind(kind) ? { kind } : {}) } });
 }
 
-export async function ledgerBalances(personId: string): Promise<Balances> {
+// cache(): the shell and the page under it both show the balance, so one render reads it once. Nothing is kept between requests.
+export const ledgerBalances = cache(async (personId: string): Promise<Balances> => {
   if (!(await active(personId))) return ZERO;
   const groups = await db().ledgerEntry.groupBy({ by: ["status"], where: { personId }, _sum: { amountOre: true } });
   return balances(groups.map((g) => ({ status: g.status, amountOre: g._sum.amountOre ?? 0 })));
-}
+});

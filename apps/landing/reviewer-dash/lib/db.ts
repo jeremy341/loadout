@@ -867,11 +867,12 @@ export function staffSettingsKept(env: NodeJS.ProcessEnv = process.env): boolean
   return databaseConfigured() || sampleActionRefusal(env) === null;
 }
 
-export async function getStaffSettings(personId: string): Promise<StaffSettings> {
+// cache(): the layout and the page under it both read the viewer's settings, once per render.
+export const getStaffSettings = cache(async (personId: string): Promise<StaffSettings> => {
   if (!databaseConfigured()) return store.settings.get(personId) ?? DEFAULT_STAFF_SETTINGS;
   const row = await platformDb().staffSetting.findUnique({ where: { personId }, select: { settings: true } });
   return row ? parseStaffSettings(row.settings) : DEFAULT_STAFF_SETTINGS;
-}
+});
 
 export async function saveStaffSettingsRow(personId: string, settings: StaffSettings): Promise<boolean> {
   if (!databaseConfigured()) {

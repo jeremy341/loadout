@@ -17,6 +17,7 @@
 //   usedByCounts(projectIds)              -> Record<id, number>       confirmed uses only; every requested id is present
 import { LIVE_PROJECT, NOT_ARCHIVED } from "./project-shelf";
 import { parseAvatar, type Avatar } from "./avatar";
+import { cache } from "react";
 import { db } from "./db";
 import { isPublicProject, pinnedFirst, publicProjects } from "./profile";
 import { noOtherGuests } from "./sponsor-login";
@@ -102,14 +103,15 @@ export async function getProfileByHandle(handle: string, viewerId: string): Prom
   return { id: person.id, handle: person.handle, bio: person.bio, joinedAt: person.createdAt, avatar: parseAvatar(person.avatar) };
 }
 
-export async function getOwnProfile(personId: string): Promise<OwnProfile | null> {
+// cache(): read once per render, never kept between requests.
+export const getOwnProfile = cache(async (personId: string): Promise<OwnProfile | null> => {
   const person = await db().person.findUnique({
     where: { id: personId },
     select: { id: true, handle: true, bio: true, createdAt: true, bannedAt: true, avatar: true },
   });
   if (!person || person.bannedAt) return null;
   return { id: person.id, handle: person.handle, bio: person.bio, joinedAt: person.createdAt, avatar: parseAvatar(person.avatar) };
-}
+});
 
 // Which projects a profile shows. Only "own" keeps every project (including a banned one); every other mode goes through
 // publicProjects(), so a visitor never gets a banned project even if a caller asks for the "all" list by mistake.

@@ -86,6 +86,15 @@ Grid columns (`shopGridColumns`): four at 1280px and up, three from 700 to 1279p
 - Grant copy is unchanged.
 - Two columns from 900px, with the price column sticky. One column below. Sheets are bottom sheets below 700px.
 
+### Price changed before the order landed
+
+The order is placed only at the total the buyer confirmed. A price edit or a sale ending between the two is refused, never charged.
+
+- The confirm step posts its total with the order (a hidden `expectedTotal` field).
+- The refusal uses the form's existing "Not ordered" error callout and live region: "The price changed while you were on this page. This order now costs N Ore. Check it and place it again." No new component, colour, motion or art.
+- The page's data is refreshed with the refusal, so the price column and the open summary show the new total. The buyer stays on the confirm step with their quantity and note, and "Place order" now confirms that total.
+- A post without a readable total is refused with "Refresh and try again."
+
 ## 6. Expeditions
 
 `shop/expeditions/`, `lib/platform/expeditions.ts`, `_components/platform/expeditions/`.

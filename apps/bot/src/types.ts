@@ -163,7 +163,8 @@ export interface SiteClient {
   approvedShips(slackId: string): Promise<ShipView[]>;
 
   outbox(): Promise<OutboxItem[]>;
-  ackOutbox(id: string): Promise<void>;
+  // slackTs: the time of the posted message. The site records it on a ticket reply.
+  ackOutbox(id: string, slackTs?: string): Promise<void>;
   failOutbox(id: string, code: string, final: boolean): Promise<void>;
 
   qaGet(question: string): Promise<QaRow | null>;

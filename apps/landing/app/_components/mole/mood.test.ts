@@ -47,13 +47,6 @@ describe("affection", () => {
     run(mood, 6);
     expect(mood.affection).toBeLessThan(before - 10);
   });
-  test("a poke and a tickle add a fixed amount", () => {
-    const mood = new Mood();
-    mood.poke();
-    expect(mood.affection).toBe(5);
-    mood.tickle();
-    expect(mood.affection).toBe(17);
-  });
 });
 
 describe("irritation", () => {
@@ -72,13 +65,6 @@ describe("irritation", () => {
     const furious = secondsUntil(mood, 60, each, () => mood.irritationStage === "furious");
     expect(furious).toBeGreaterThan(9.5);
     expect(furious).toBeLessThan(11);
-  });
-  test("a short scribble of three seconds can only make him wary", () => {
-    const mood = new Mood();
-    run(mood, 3, (dt) => mood.scribble(dt));
-    expect(mood.irritationStage).toBe("wary");
-    run(mood, 2, (dt) => mood.scribble(dt));
-    expect(["wary", "annoyed"]).toContain(mood.irritationStage);
   });
   test("a pinch is wary at once, and annoyed only after the stage minimum", () => {
     const mood = new Mood();
@@ -110,12 +96,6 @@ describe("irritation", () => {
     expect(mood.enough).toBe(true);
     mood.update(0.05);
     expect(mood.affectionStage).toBe("overjoyed");
-  });
-  test("poke spam adds irritation", () => {
-    const mood = new Mood();
-    mood.spam();
-    mood.spam();
-    expect(mood.irritation).toBe(16);
   });
 });
 

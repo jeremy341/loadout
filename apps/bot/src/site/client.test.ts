@@ -96,6 +96,13 @@ describe("createPlatformClient", () => {
     expect(seen[0]?.body).toEqual({ code: "channel_not_found", final: true });
   });
 
+  test("sends the Slack time of a posted reply with its ack, and no body without one", async () => {
+    const { site, seen } = client([{ status: 200, body: { ok: true } }]);
+    await site.ackOutbox("o1", "1700000000.000100");
+    await site.ackOutbox("o2");
+    expect(seen.map((call) => call.body)).toEqual([{ slackTs: "1700000000.000100" }, undefined]);
+  });
+
   test("retries a GET once on a network error and reports network when it keeps failing", async () => {
     const { site, seen } = client(["throw", "throw"]);
     expect(await codeOf(site.approvedShips(PERSON))).toBe("network");

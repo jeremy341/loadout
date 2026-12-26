@@ -3,7 +3,7 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { isJobName } from "./registry";
+import { isJobName, JOB_NAMES } from "./registry";
 
 const app = join(import.meta.dir, "../../..");
 const read = (path: string) => readFileSync(join(app, path), "utf8");
@@ -14,6 +14,15 @@ describe("every scheduled job", () => {
   test("is read from the crontab", () => {
     expect(scheduled).toContain("session-cleanup");
     expect(scheduled).toContain("fraud-precheck");
+  });
+
+  // Nothing else runs a job on the host, so one left out of the crontab never happens.
+  test("leaves no registered job out", () => {
+    expect(JOB_NAMES.filter((job) => !scheduled.includes(job))).toEqual([]);
+  });
+
+  test("runs the account erasure once a day", () => {
+    expect(read("scripts/deploy-nest.sh")).toMatch(/^\d+ \d+ \* \* \* root bash \S+run-cron-job\.sh erasure /m);
   });
 
   test.each(scheduled)("%s is a registered job the script accepts, at an address that takes POST", async (job) => {

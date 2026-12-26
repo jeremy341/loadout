@@ -73,7 +73,7 @@ export interface DashEventRow {
   created_at: string;
 }
 
-// Only Show and Tell exists on the participant side (lib/platform/events.ts), so it is the only event type an owner can plan here.
+// Only Show and Tell exists on the participant side, so it is the only event type an owner can plan here.
 export const EVENT_TYPES: Record<string, string> = {
   show_and_tell: "Show and Tell",
 };
@@ -273,7 +273,7 @@ function buildStock(items: ShopItemRow[]): Map<number, ShopOptionStockRow[]> {
 }
 
 // ---- Events ----
-// Only Show and Tell is planned (lib/platform/events.ts), so every event is a Show and Tell session. The config holds a plain note.
+// Only Show and Tell is planned, so every event is a Show and Tell session. The config holds a plain note.
 function buildEvents(): DashEventRow[] {
   const ev = (id: number, name: string, note: string, startH: number, endH: number, stopped = false): DashEventRow => ({
     id: String(id),

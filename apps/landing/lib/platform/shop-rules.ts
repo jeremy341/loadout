@@ -36,6 +36,7 @@ export type OrderRefusalCode =
   | "requisition"
   | "insufficient_ore"
   | "bad_total"
+  | "price_changed"
   | "bad_note";
 
 export type OrderRefusal = { code: OrderRefusalCode; message: string; itemId?: string };
@@ -194,6 +195,8 @@ export function priceOrder(input: {
   confirmedOre: number;
   // The shop-wide sale running at checkout, 0 when none.
   salePercent?: number;
+  // The total the buyer was shown and confirmed. A different total is refused, so nobody pays a price they did not see.
+  expectedTotalOre?: number;
 }): Checked<PricedOrder> {
   const priced: PricedLine[] = [];
   const track = input.requisitionTrack;
@@ -228,6 +231,9 @@ export function priceOrder(input: {
 
   const totalOre = priced.reduce((sum, line) => sum + line.unitOre * line.quantity, 0);
   if (totalOre <= 0) return refuse("bad_total", "This order has no price to pay.");
+  if (input.expectedTotalOre !== undefined && input.expectedTotalOre !== totalOre) {
+    return refuse("price_changed", `The price changed while you were on this page. This order now costs ${formatOre(totalOre)}. Check it and place it again.`);
+  }
   if (totalOre > input.confirmedOre) {
     return refuse("insufficient_ore", `This order costs ${formatOre(totalOre)} and you have ${formatOre(input.confirmedOre)}.`);
   }

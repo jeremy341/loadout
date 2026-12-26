@@ -3,10 +3,11 @@
 //   createSlackApp(config, { log }) -> App over Socket Mode: Bolt opens an outbound WebSocket to Slack with the app-level token, so
 //     events, interactivity and slash commands need no public address or request URL. Drops repeated event ids; logs handler errors
 //     as one line.
+//   slackSocket(app) -> the app's Socket Mode client, whose lifecycle events the health routes follow.
 //   getSlackWeb(client, log) -> SlackWeb, one shared instance per client so every module shares the limiter.
 //     Every call goes through a 1 message per second limiter per channel and retries rate limits up to 3 times.
 //     Failures come back as { ok: false, code, final } (see pure.ts), never as thrown errors.
-import { App, LogLevel, type AppOptions } from "@slack/bolt";
+import { App, LogLevel, type AppOptions, type SocketModeReceiver } from "@slack/bolt";
 import type { Config, Logger } from "../types";
 import type { SafeText } from "./egress";
 import { createRateLimiter, createSeenSet, describeSlackError, retryDelayMs, toFailure, type Failure } from "./pure";
@@ -314,6 +315,11 @@ export function createSlackApp(config: Config, opts: { log: Logger }): App {
   });
 
   return app;
+}
+
+// Bolt keeps its receiver private and offers no connection events of its own (health.test.ts fails if an upgrade moves this).
+export function slackSocket(app: App): SocketModeReceiver["client"] {
+  return (app as unknown as { receiver: SocketModeReceiver }).receiver.client;
 }
 
 export function eventIdOf(body: unknown): string | undefined {

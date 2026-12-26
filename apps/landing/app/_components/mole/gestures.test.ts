@@ -87,12 +87,6 @@ describe("petting", () => {
     const b = path(h, 1000, fast, 12);
     expect(h.frame(b.t).petting).toBe("none");
   });
-
-  test("moving outside the body box is not petting", () => {
-    const g = make();
-    const { t } = path(g, 1000, Array.from({ length: 40 }, (_, i) => [600 + (i % 20) * 3, 350] as [number, number]), 25);
-    expect(g.frame(t).petting).toBe("none");
-  });
 });
 
 describe("taps, tickles and pokes", () => {

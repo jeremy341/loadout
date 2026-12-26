@@ -169,3 +169,39 @@ describe("host environment file is read the way the app reads it", () => {
     }
   }, testTimeout);
 });
+
+describe("what the cron log says about the precheck", () => {
+  // Runs the fraud-precheck job with a stub curl, so only the script's own lines are printed.
+  function logFor(envLines: string): string {
+    const dir = scratch();
+    try {
+      const envFile = join(dir, "loadout.env");
+      writeFileSync(envFile, `CRON_SECRET=secret\nLOADOUT_FRAUDY_KEY=key\n${envLines}`);
+      const bin = join(dir, "bin");
+      mkdirSync(bin);
+      const curlStub = join(bin, "curl");
+      writeFileSync(curlStub, "#!/usr/bin/env bash\nexit 0\n", { mode: 0o755 });
+      if (process.platform === "win32") Bun.spawnSync([BASH, "-c", 'chmod +x "$1"', "bash", curlStub], { env: BASE_ENV });
+      const cron = Bun.spawnSync(
+        [BASH, "-c", 'export PATH="$1:$PATH"; exec bash "$2" "$3" "$4"', "bash", shellPath(bin), shellPath(runCron), "fraud-precheck", shellPath(envFile)],
+        { env: BASE_ENV },
+      );
+      expect(new TextDecoder().decode(cron.stderr)).toBe("");
+      expect(cron.exitCode).toBe(0);
+      return new TextDecoder().decode(cron.stdout);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  // The app runs the precheck unless the value is "off" (lib/platform/fraud/config.ts).
+  test("does not call it skipped when the switch is unset, empty or anything but off", () => {
+    for (const lines of ["", "LOADOUT_PRECHECK=", "LOADOUT_PRECHECK=on"]) expect(logFor(lines)).toBe("");
+  }, testTimeout);
+
+  test("calls it skipped when it is off, however it is written", () => {
+    for (const lines of ["LOADOUT_PRECHECK=off", 'LOADOUT_PRECHECK=" OFF "']) {
+      expect(logFor(lines)).toBe("fraud-precheck precheck: skipped: not configured\n");
+    }
+  }, testTimeout);
+});

@@ -53,4 +53,16 @@ describe("shutdown", () => {
     expect(order).toEqual(["drain-outbox", "stop"]);
     expect(ctx.log.events.some((e) => e.event === "shutdown_hook_failed")).toBe(true);
   });
+
+  // Events keep arriving, and are acked, until the app has stopped: a database closed before that loses them.
+  test("what the event handlers need, such as the database, is closed after the app stops", async () => {
+    const order: string[] = [];
+    const ctx = fakeCtx();
+    const stop = async () => {
+      order.push("stop");
+      throw new Error("socket already gone");
+    };
+    await shutdownSteps({ stop }, ctx.log, [async () => { order.push("drain-outbox"); }], [async () => { order.push("close-db"); }]);
+    expect(order).toEqual(["drain-outbox", "stop", "close-db"]);
+  });
 });

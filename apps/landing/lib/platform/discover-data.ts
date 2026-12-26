@@ -30,7 +30,6 @@
 import { notBlockedWith } from "./blocks-data";
 import { LIVE_PROJECT, NOT_ARCHIVED } from "./project-shelf";
 import { db } from "./db";
-import { canBookmark } from "./bookmarks";
 import { openSourceFirst } from "./explore-feed";
 import { normalizeStatus } from "./profile";
 import { usedByCounts } from "./profile-data";
@@ -284,17 +283,4 @@ export async function searchEquippableTools(
   const ranked = rankResults(kept, tokens);
   const total = window.length < SEARCH_WINDOW ? ranked.length : Math.max(ranked.length, await db().project.count({ where }));
   return { rows: ranked.slice(offset, offset + limit), total, unavailable };
-}
-
-// Whether a person may save a project, read from the database. null means the project does not exist.
-export async function bookmarkVerdict(viewerId: string, projectId: string) {
-  const project = await db().project.findUnique({
-    where: { id: projectId },
-    select: { ownerId: true, status: true, archivedAt: true, rejectedAt: true, owner: { select: { bannedAt: true } } },
-  });
-  if (!project) return null;
-  return canBookmark({
-    viewer: { id: viewerId },
-    project: { ownerId: project.ownerId, status: project.status, ownerBanned: project.owner.bannedAt !== null, archivedAt: project.archivedAt, rejectedAt: project.rejectedAt },
-  });
 }

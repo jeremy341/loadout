@@ -14,13 +14,19 @@
 // Schema note: Fulfiller -> FulfillmentCommitment cascades on delete, so the Fulfiller row is never deleted here; removal only takes
 // the role away.
 import type { Prisma } from "../generated/prisma/client";
+import { FULFILLER, FULFILMENT_LEAD } from "../reviewer/access";
 import { checkReason, recordAudit } from "./audit";
 import { db } from "./db";
 import { teamAccessChanged } from "./notices";
+import { lockPerson } from "./orders-data";
 import { canCommit, canRemoveFulfiller } from "./shop-rules";
+import { SPONSOR_ROLE } from "./sponsor-login";
 
-// The role grant value lib/reviewer/access.ts reads as FULFILLER.
-const FULFILLER_ROLE = "fulfiller";
+// A claim and a removal both lock the person's row first, so whichever comes second sees what the first one wrote. A claim then
+// reads the grant again: the session's answer was read before the lock and may be of someone already taken off the roster.
+export async function holdsDeskRole(tx: Prisma.TransactionClient, personId: string): Promise<boolean> {
+  return (await tx.roleGrant.count({ where: { personId, role: { in: [FULFILLER, FULFILMENT_LEAD] } } })) > 0;
+}
 
 export type Result = { ok: true } | { ok: false; message: string };
 export type CommitResult = { ok: true; commitmentId: string } | { ok: false; message: string };
@@ -42,12 +48,15 @@ export async function addFulfiller(actorId: string, personId: string, reason: un
   if (!checked.ok) return { ok: false, message: checked.message };
 
   const result = await db().$transaction(async (tx): Promise<Result> => {
-    const person = await tx.person.findUnique({ where: { id: personId }, select: { bannedAt: true } });
-    if (!person || person.bannedAt) return { ok: false, message: "That person cannot be a fulfiller." };
-    const granted = await tx.roleGrant.findUnique({ where: { personId_role: { personId, role: FULFILLER_ROLE } }, select: { id: true } });
+    const person = await tx.person.findUnique({
+      where: { id: personId },
+      select: { bannedAt: true, roles: { where: { role: SPONSOR_ROLE }, select: { id: true } } },
+    });
+    if (!person || person.bannedAt || person.roles.length > 0) return { ok: false, message: "That person cannot be a fulfiller." };
+    const granted = await tx.roleGrant.findUnique({ where: { personId_role: { personId, role: FULFILLER } }, select: { id: true } });
     if (granted) return { ok: false, message: "That person is already a fulfiller." };
 
-    await tx.roleGrant.create({ data: { personId, role: FULFILLER_ROLE } });
+    await tx.roleGrant.create({ data: { personId, role: FULFILLER } });
     await tx.fulfiller.upsert({ where: { personId }, create: { personId, addedById: actorId }, update: {} });
     await recordAudit(tx, {
       actorId,
@@ -70,7 +79,8 @@ export async function removeFulfiller(actorId: string, personId: string, reason:
   if (!checked.ok) return { ok: false, message: checked.message };
 
   const result = await db().$transaction(async (tx): Promise<Result> => {
-    const granted = await tx.roleGrant.findUnique({ where: { personId_role: { personId, role: FULFILLER_ROLE } }, select: { id: true } });
+    await lockPerson(tx, personId);
+    const granted = await tx.roleGrant.findUnique({ where: { personId_role: { personId, role: FULFILLER } }, select: { id: true } });
     if (!granted) return { ok: false, message: "That person is not a fulfiller." };
     const open = await tx.fulfillmentCommitment.count({ where: { fulfillerId: personId, doneAt: null } });
     // An unshipped Custom Order is a claim too.
@@ -99,12 +109,14 @@ export async function removeFulfiller(actorId: string, personId: string, reason:
 // claims and the alert opt-in is created on the first claim, so a role granted from Team & roles works straight away.
 export async function commitOrder(orderId: string, fulfillerId: string, isOwner: boolean, isFulfiller = true): Promise<CommitResult> {
   return db().$transaction(async (tx): Promise<CommitResult> => {
+    await lockPerson(tx, fulfillerId);
     // Locks the order row so two fulfillers cannot both see "no open commitment" and both insert one.
     await tx.$queryRaw`SELECT "id" FROM "ShopOrder" WHERE "id" = ${orderId} FOR UPDATE`;
     const order = await tx.shopOrder.findUnique({ where: { id: orderId }, select: { personId: true, status: true } });
     if (!order) return { ok: false, message: "That order does not exist." };
 
-    const verdict = await commitCheck(tx, orderId, fulfillerId, order, isOwner, isFulfiller);
+    const onRoster = isFulfiller && (await holdsDeskRole(tx, fulfillerId));
+    const verdict = await commitCheck(tx, orderId, fulfillerId, order, isOwner, onRoster);
     if (!verdict.ok) return verdict;
 
     await ensureFulfillerRow(tx, fulfillerId);
@@ -127,16 +139,17 @@ export async function commitOrder(orderId: string, fulfillerId: string, isOwner:
 // Placed and packed orders only.
 export async function reassignCommitment(orderId: string, actorId: string, isOwner: boolean, isFulfiller = true): Promise<Result> {
   return db().$transaction(async (tx): Promise<Result> => {
+    const person = await lockPerson(tx, actorId);
     await tx.$queryRaw`SELECT "id" FROM "ShopOrder" WHERE "id" = ${orderId} FOR UPDATE`;
     const order = await tx.shopOrder.findUnique({ where: { id: orderId }, select: { number: true, personId: true, status: true } });
     if (!order) return { ok: false, message: "That order does not exist." };
     if (order.status !== "placed" && order.status !== "packed") return { ok: false, message: "Only a new or packed order can change its claim." };
 
-    const person = await tx.person.findUnique({ where: { id: actorId }, select: { bannedAt: true } });
+    const onRoster = isFulfiller && (await holdsDeskRole(tx, actorId));
     // The open claim is closed first, so the check below sees no open commitment and the new one is the only one.
     const verdict = canCommit({
       fulfillerId: actorId,
-      isFulfiller: isFulfiller || isOwner,
+      isFulfiller: onRoster || isOwner,
       isOwner,
       fulfillerBanned: !person || Boolean(person.bannedAt),
       orderPersonId: order.personId,

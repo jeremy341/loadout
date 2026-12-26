@@ -26,7 +26,7 @@ describe.skipIf(!HAS_DB)("the Airbridge preview against the database", () => {
     await db().airbridgePreviewCheck.createMany({ data: [row(NUMBERS[0], 1, true), row(NUMBERS[1], 3, false), row(NUMBERS[2], 2, false)] });
 
     const view = await airbridgePreview();
-    expect(view.connection).toMatchObject({ state: "not_connected", live: false });
+    expect(view.connection).toMatchObject({ ok: false, live: false });
     expect(view.total).toBe(before.total + 3);
     expect(view.unverified).toBe(before.unverified + 2);
     expect(view.rows.map((entry) => entry.projectNumber).filter((number) => NUMBERS.includes(number))).toEqual([NUMBERS[2], NUMBERS[1], NUMBERS[0]]);

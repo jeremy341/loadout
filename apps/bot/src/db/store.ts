@@ -34,7 +34,7 @@ export function createDbSite({ db, platform, admins, now = () => new Date() }: D
     lastShip: (slackId) => platform.lastShip(slackId),
     approvedShips: (slackId) => platform.approvedShips(slackId),
     outbox: () => platform.outbox(),
-    ackOutbox: (id) => platform.ackOutbox(id),
+    ackOutbox: (id, slackTs) => platform.ackOutbox(id, slackTs),
     failOutbox: (id, code, final) => platform.failOutbox(id, code, final),
     fulfillerAlert: (slackId) => platform.fulfillerAlert(slackId),
     setFulfillerAlert: (slackId, on) => platform.setFulfillerAlert(slackId, on),

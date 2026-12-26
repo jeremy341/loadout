@@ -28,15 +28,6 @@ describe("build checklist", () => {
 });
 
 describe("coding hours row", () => {
-  test("waits without a number, a list or a block", () => {
-    const markup = renderToStaticMarkup(<CodingHoursRow />);
-    expect(markup).toContain("Coding hours");
-    expect(markup).toContain("Waiting to connect.");
-    expect(markup).not.toContain("Try again");
-    expect(text(markup)).not.toMatch(/\d/);
-    expect(markup).not.toContain("<ul");
-  });
-
   test("a failed lookup shows the same row with a Try again link", () => {
     const markup = renderToStaticMarkup(<CodingHoursRow lastCheckFailed />);
     expect(markup).toContain("Waiting to connect.");

@@ -98,5 +98,15 @@ describe.skipIf(!HAS_DB)("Era Points across two Eras", () => {
     // Era 2 counts the 5 hours approved in it, not the cumulative 7: Era 1's 2 hours do not carry over.
     const points = await readCurrentEraPoints(owner, era2);
     expect(points?.yours).toBe(5);
+
+    // Starting the next update does not take those points back (ship-actions.ts moves the project to draft).
+    await db().project.update({ where: { id: project.id }, data: { status: "draft", isUpdate: true, statusChangedAt: new Date() } });
+    const updating = await readCurrentEraPoints(owner, era2);
+    expect(updating?.yours).toBe(5);
+    expect(updating?.latest.some((row) => row.id === project.id)).toBe(false);
+
+    // A ban on the project still removes them.
+    await db().project.update({ where: { id: project.id }, data: { status: "banned" } });
+    expect((await readCurrentEraPoints(owner, era2))?.yours).toBe(0);
   });
 });

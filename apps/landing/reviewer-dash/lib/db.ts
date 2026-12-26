@@ -346,6 +346,8 @@ export interface ReviewAuditRow {
   project_name: string;
   /** The owners' review questions answered on this verdict, each with its label as it read then. Real ships only. */
   field_answers?: FieldAnswer[];
+  /** Set on a final-pass verdict given to a software ship that never got a fraud score. Real ships only. */
+  no_fraud_score?: boolean;
   /** Real rows only: the reviewer's person id, and whether the ship still has pages on the desk (an unshipped draft has none). */
   actor_id?: string;
   on_desk?: boolean;
@@ -482,7 +484,7 @@ import { sampleDb } from "./sample/query";
 import { sampleActionRefusal } from "./sample/availability";
 import { store } from "./sample/store";
 import { AUDITS, COLLABORATORS, JOURNALS, NOTES, PROJECTS, USERS } from "./sample/index";
-import { isRealId, loadAudits, loadCountedAudits, loadProjectAudits, loadReal, realCollaborators, sampleShipsOn } from "./real";
+import { isRealId, loadAudits, loadCountedAudits, loadProjectAudits, loadReal, loadRealJournals, realCollaborators, sampleShipsOn } from "./real";
 import { teamKeysForPeople } from "./sample/people-data";
 
 export const db = sampleDb;
@@ -508,7 +510,8 @@ function current(row: ProjectRow): ProjectRow {
 type Snap = {
   projects: ProjectRow[];
   userFor: (id: string) => Pick<UserRow, "id" | "display_name" | "real_name" | "first_name" | "last_name" | "email" | "slack_id" | "birthday" | "address_country" | "address_line1" | "address_line2" | "address_city" | "address_state" | "address_postal"> | null;
-  journalsFor: (projectId: number) => JournalRow[];
+  journalHoursFor: (projectId: number) => Pick<JournalRow, "hours" | "approved_hours">[];
+  journalsFor: (projectId: number) => Promise<JournalRow[]>;
 };
 
 async function snapshot(): Promise<Snap> {
@@ -522,14 +525,15 @@ async function snapshot(): Promise<Snap> {
   return {
     projects: [...(sample ? PROJECTS.map(current) : []), ...real.projects],
     userFor: (id) => real.users.get(id) ?? (sample ? (USERS().find((row) => row.id === id) ?? null) : null),
-    journalsFor: (projectId) => (isRealId(projectId) ? real.journals.filter((row) => row.project_id === projectId) : sampleJournals(projectId)),
+    journalHoursFor: (projectId) => (isRealId(projectId) ? real.journalHours(projectId) : sampleJournals(projectId)),
+    journalsFor: async (projectId) => (isRealId(projectId) ? [...(await loadRealJournals(projectId))] : sampleJournals(projectId)),
   };
 }
 
 function toShipped(row: ProjectRow, snap: Snap): ShippedProject {
   const user = snap.userFor(row.user_id);
   const picked = Object.fromEntries(QUEUE_FIELDS.map((key) => [key, row[key]])) as Pick<ProjectRow, (typeof QUEUE_FIELDS)[number]>;
-  const journals = snap.journalsFor(row.id);
+  const journals = snap.journalHoursFor(row.id);
   const journalHours = Math.round(journals.reduce((sum, entry) => sum + (Number(entry.approved_hours ?? entry.hours) || 0), 0) * 10) / 10;
   const hackatimeHours = Math.round(((row.hackatime_seconds ?? 0) / 3600) * 10) / 10;
   return {
@@ -819,7 +823,7 @@ export async function getProject(id: number) {
   };
   // The full builder row rides along for the eligibility check, as Pixl's select("*, users(...)") does.
   Object.assign(project.users ?? {}, user ? { first_name: user.first_name, last_name: user.last_name, email: user.email, address_country: user.address_country, address_line1: user.address_line1, address_line2: user.address_line2, address_city: user.address_city, address_state: user.address_state, address_postal: user.address_postal } : {});
-  const journals = snap.journalsFor(id).sort((a, b) => b.created_at.localeCompare(a.created_at));
+  const journals = (await snap.journalsFor(id)).sort((a, b) => b.created_at.localeCompare(a.created_at));
   return { project, journals, verdicts: [] as ModActionRow[], reviewAudits: await listReviewAuditsForProject(id) };
 }
 

@@ -11,6 +11,7 @@
 import type { SlackWeb } from "../../slack/app";
 import { joinSafe, mention, mrkdwn, safeLink, userText, type SafeText } from "../../slack/egress";
 import { resolvedNote } from "../desk/copy";
+import { TICKET_TEXT_MAX } from "../desk/intake";
 import { postResolved, swapTicketReaction, type EmojiNames } from "../desk/resolve-slack";
 import type { Ctx, OutboxItem, SiteClient } from "../../types";
 
@@ -24,6 +25,8 @@ const USER_ID = /^[UW][A-Z0-9]{8,20}$/;
 const TICKET_ID = /^[A-Za-z0-9_-]{1,100}$/;
 // A Slack message timestamp, such as 1700000000.000100.
 const MESSAGE_TS = /^\d{1,12}\.\d{1,9}$/;
+// The only form the site takes with an ack; anything else would get the ack refused and the message posted again.
+const ACK_TS = /^\d{10}\.\d{6}$/;
 const RESOLVED_KIND = "ticket-resolved";
 const INVITE_KIND = "channel-invite";
 // Invite refusals that can never succeed, so they are not retried. Any other failure is retried.
@@ -92,10 +95,10 @@ async function failItem({ site }: DeliverDeps, item: OutboxItem, code: string, f
   return "failed";
 }
 
-async function ackItem({ site, sleep = wait }: DeliverDeps, item: OutboxItem): Promise<Outcome> {
+async function ackItem({ site, sleep = wait }: DeliverDeps, item: OutboxItem, slackTs?: string): Promise<Outcome> {
   for (let attempt = 0; ; attempt += 1) {
     try {
-      await site.ackOutbox(item.id);
+      await site.ackOutbox(item.id, slackTs);
       return "sent";
     } catch {
       const delay = ACK_RETRY_DELAYS_MS[attempt];
@@ -111,18 +114,19 @@ function settlePost(deps: DeliverDeps, item: OutboxItem, posted: Awaited<ReturnT
 }
 
 // A dashboard reply starts with "[by:<Slack id>]" (the site's signedReply). The first marker is the site's own, so words typed after it
-// cannot name somebody else.
+// cannot name somebody else. A reply is posted whole, up to a ticket message's limit: Slack takes far more than that in one message.
 function replyText(text: string): SafeText {
   const signed = /^\[by:([A-Za-z0-9]{1,30})\] /.exec(text);
-  if (!signed) return userText(text, { max: MAX_NOTICE_TEXT });
-  const body = userText(text.slice(signed[0].length), { max: MAX_NOTICE_TEXT });
+  if (!signed) return userText(text, { max: TICKET_TEXT_MAX });
+  const body = userText(text.slice(signed[0].length), { max: TICKET_TEXT_MAX });
   return USER_ID.test(signed[1]!) ? mrkdwn`${mention(signed[1]!)}: ${body}` : mrkdwn`A helper: ${body}`;
 }
 
 async function deliverToThread(item: OutboxItem, route: { channel: string; threadTs: string | null }, deps: DeliverDeps): Promise<Outcome> {
   if (!route.threadTs) return failItem(deps, item, "bad_item", true);
   const posted = await deps.web.post({ channel: route.channel, text: replyText(item.text), threadTs: route.threadTs });
-  return settlePost(deps, item, posted);
+  if (!posted.ok) return settlePost(deps, item, posted);
+  return ackItem(deps, item, ACK_TS.test(posted.value.ts) ? posted.value.ts : undefined);
 }
 
 // A post into the channel the site named. Its words can come from outside (a commit message, a project title), so bare domains are

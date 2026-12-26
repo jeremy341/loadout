@@ -21,13 +21,15 @@ export function AsciiField({ html, side = "right", top, solid }: { html: string;
   const rows = solid?.rows ?? 0;
 
   // The turning solid. It draws only while the field is on screen and the tab is visible, about 20 times a second. With motion paused
-  // (or reduced), it draws one still frame at a slight turn and stops.
+  // (or reduced), it draws one still frame at a slight turn and stops. three.js and the WebGL context are made the first time the field
+  // comes near the screen, so a field that stays off screen, or is hidden on a narrow window, costs nothing.
   useEffect(() => {
     const field = ref.current;
     if (!field || !shape || hideAscii) return;
     let stopped = false;
     let frameId = 0;
     let visible = false;
+    let requested = false;
     let current: Solid | null = null;
     let angle = 0.6;
     let last = 0;
@@ -51,20 +53,28 @@ export function AsciiField({ html, side = "right", top, solid }: { html: string;
         frameId = requestAnimationFrame(tick);
       }
     };
+    const load = () => {
+      if (requested) return;
+      requested = true;
+      createSolid(shape, cols, rows).then((made) => {
+        if (stopped) { made.dispose(); return; }
+        current = made;
+        show(made.frame(angle));
+        start();
+      }).catch(() => undefined);
+    };
     const observer = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; if (visible) start(); }, { rootMargin: "80px" });
     observer.observe(field);
+    // Loading starts further out than drawing, so the solid has taken over from the still drawing before the field scrolls in.
+    const nearby = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) { nearby.disconnect(); load(); } }, { rootMargin: "600px" });
+    nearby.observe(field);
     const onVisibility = () => { if (!document.hidden) start(); };
     document.addEventListener("visibilitychange", onVisibility);
-    createSolid(shape, cols, rows).then((made) => {
-      if (stopped) { made.dispose(); return; }
-      current = made;
-      show(made.frame(angle));
-      start();
-    }).catch(() => undefined);
     return () => {
       stopped = true;
       cancelAnimationFrame(frameId);
       observer.disconnect();
+      nearby.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
       current?.dispose();
     };

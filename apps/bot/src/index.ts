@@ -2,7 +2,7 @@
 // BOT_FAKE_SITE=1, local only), builds the Slack app over Socket Mode and Ctx, registers the modules in order (desk, then the optional
 // modules), connects to Slack, starts the health server and shuts down cleanly on SIGINT or SIGTERM.
 // Builds ctx.ai (the one model gate, disabled without a key) and the bot's two ids for ctx.botUserId and ctx.botId.
-// HTTP: GET /health -> {"ok":true} on PORT, for the host's probes. Slack traffic arrives over Socket Mode, not HTTP.
+// HTTP: GET /health and /ready on PORT, for the host's probes (health.ts). Slack traffic arrives over Socket Mode, not HTTP.
 import { createAccess } from "./access";
 import { createAnthropicCaller } from "./ai/anthropic";
 import { ConfigError, loadConfig, redact, type AppConfig } from "./config";
@@ -11,9 +11,8 @@ import type { ModelGate } from "./contracts/model";
 import { createLogger } from "./log";
 import { createPostgres, type Db } from "./db/db";
 import { createDbSite } from "./db/store";
-import { startHealthServer } from "./health";
-import { onShutdown } from "./shutdown";
-import { createSlackApp, getSlackWeb } from "./slack/app";
+import { startHealthServer, trackSlack } from "./health";
+import { createSlackApp, getSlackWeb, slackSocket } from "./slack/app";
 import { createFakeSite } from "./site/fake";
 import { createPlatformClient } from "./site/client";
 import type { Ctx, Logger, SiteClient, Stats } from "./types";
@@ -116,13 +115,10 @@ async function main(): Promise<void> {
   const production = buildProductionServices(app, ctx, config.emoji);
   const registered = await registerAll({ app, ctx, production, log });
 
+  // Listening before the start, so the first "connected" is seen.
+  const slack = trackSlack(slackSocket(app));
   await app.start();
-  const health = startHealthServer(config.port);
-  // After the modules' own drain hooks, so an outbox item in flight can still finish its database writes.
-  onShutdown(async () => {
-    health.stop();
-    await db?.close();
-  });
+  const health = startHealthServer(config.port, slack);
   log.info("started", {
     transport: "socket_mode",
     port: config.port,
@@ -131,7 +127,13 @@ async function main(): Promise<void> {
     fakeSite,
     modules: registered,
   });
-  installShutdown(app, log);
+  // Closed after Slack is disconnected: until then an event can still arrive and need the database.
+  installShutdown(app, log, [
+    async () => {
+      health.stop();
+      await db?.close();
+    },
+  ]);
 }
 
 main().catch((err: unknown) => {

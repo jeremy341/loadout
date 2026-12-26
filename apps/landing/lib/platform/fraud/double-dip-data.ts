@@ -20,11 +20,6 @@ type Loaded = { at: number; index: Map<string, ArchiveRow[]> };
 let cache: Loaded | null = null;
 let failedAt = 0;
 
-export function clearArchiveCache(): void {
-  cache = null;
-  failedAt = 0;
-}
-
 export type ArchiveDeps = { env?: Env; fetch?: typeof fetch; now?: () => number };
 
 // null: the archive is not configured, or could not be read right now (the caller records which). A stale copy is served in

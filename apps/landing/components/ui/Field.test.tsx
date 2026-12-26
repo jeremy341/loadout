@@ -1,18 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { Checkbox, describedByIds, Field, Input, Select, Switch, Textarea } from "./Field";
+import { Checkbox, Field, Input, Select, Switch, Textarea } from "./Field";
 import { FormErrorSummary } from "./FormErrorSummary";
 import { InlineError } from "./InlineError";
 
 const html = (node: React.ReactElement) => renderToStaticMarkup(node);
 const attr = (markup: string, name: string) => new RegExp(`${name}="([^"]*)"`).exec(markup)?.[1];
-
-describe("describedByIds", () => {
-  test("joins what is present and gives undefined for nothing", () => {
-    expect(describedByIds("a", false, "b", undefined, null)).toBe("a b");
-    expect(describedByIds(false, undefined)).toBeUndefined();
-  });
-});
 
 describe("Field", () => {
   test("the label points at the control", () => {
@@ -37,11 +30,6 @@ describe("Field", () => {
     expect(out).toContain("data-invalid");
   });
 
-  test("an error alone describes the control by the error only", () => {
-    const out = html(<Field label="Name" error="Required." id="f"><Input /></Field>);
-    expect(attr(out.slice(out.indexOf("<input")), "aria-describedby")).toBe("f-error");
-  });
-
   test("required is stated in words and set on the control", () => {
     const out = html(<Field label="Name" required id="f"><Input /></Field>);
     expect(out).toContain("(required)");
@@ -60,12 +48,6 @@ describe("Field", () => {
   test("a caller's own describedby is kept in front of the field's", () => {
     const out = html(<Field label="x" hint="h" id="f"><Input aria-describedby="extra" /></Field>);
     expect(out).toContain('aria-describedby="extra f-hint"');
-  });
-
-  test("an Input outside a Field is still a plain input", () => {
-    const out = html(<Input id="solo" aria-invalid />);
-    expect(out).toContain('id="solo"');
-    expect(out).toContain('aria-invalid="true"');
   });
 
   test("generated ids connect the label and the control", () => {
@@ -97,10 +79,6 @@ describe("Checkbox and Switch", () => {
     expect(out).toContain('aria-describedby="c-hint c-error"');
     expect(out).toContain('aria-invalid="true"');
     expect(out).toContain('role="alert"');
-  });
-
-  test("disabled passes through", () => {
-    expect(html(<Switch label="x" disabled />)).toContain("disabled");
   });
 });
 

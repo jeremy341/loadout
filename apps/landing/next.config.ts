@@ -45,6 +45,8 @@ const sharedJournalHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // Only the container image (apps/landing/Dockerfile) builds the self-contained server; Vercel and Nest builds are unchanged.
+  ...(process.env.LOADOUT_STANDALONE === "1" ? { output: "standalone" as const } : {}),
   agentRules: false,
   // Reviewer notes take a screenshot of up to 3 MB through a server action.
   experimental: { serverActions: { bodySizeLimit: "4mb" } },

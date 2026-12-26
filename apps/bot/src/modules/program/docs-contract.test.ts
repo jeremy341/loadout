@@ -11,6 +11,7 @@ test("public Docs continue to publish the phrases and values required by calcula
   const expectedValues = {
     "ore.per_hour": 10,
     "xp.per_hour": 10,
+    "levels.max": 20,
     "levels.hours.lv15": 178,
     "levels.hours.lv18": 236,
     "levels.hours.lv20": 275,

@@ -16,8 +16,8 @@ import { IMAGE_MIME, type ImageType } from "@/lib/platform/uploads";
 //                                  is a 404. A photo that is not on an entry yet is the owner's alone and is never cached. The type
 //                                  comes from the stored extension, which the server chose.
 // DELETE /api/journal-media/[id]   owner only: marks the record deleted and removes the file. A cover and a photo both follow the
-//                                  journal's lock, and a photo on an entry a reviewer decided stays. The final gates and the update
-//                                  are re-checked in media-data's project-locked transaction before the file is removed.
+//                                  journal's lock, and a photo on an entry a reviewer decided stays (journal.ts DECIDED_ENTRY). The
+//                                  gates are re-checked in media-data's project-locked transaction before the file is removed.
 const EXT_TYPE: Record<string, ImageType> = { jpg: "jpeg", png: "png", webp: "webp" };
 const notFound = () => new NextResponse("Not found", { status: 404 });
 

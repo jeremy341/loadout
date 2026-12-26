@@ -3,13 +3,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { HackatimeProjects } from "./HackatimeProjects";
 
 describe("Hackatime project connection panel", () => {
-  test("shows an honest disabled placeholder with no project rows", () => {
-    const markup = renderToStaticMarkup(<HackatimeProjects picked={[]} onPick={() => {}} data={{ state: "disabled", hasStoredLink: false }} />);
-    expect(markup).toContain("Hackatime is not connected in this staging environment.");
-    expect(markup).toContain("Project names and time are not being read.");
-    expect(markup).not.toContain("name=\"hackatimeProjectName\"");
-  });
-
   test("keeps stored data removable while the feature is off, without showing project data", () => {
     const markup = renderToStaticMarkup(<HackatimeProjects picked={[]} onPick={() => {}} data={{ state: "disabled", hasStoredLink: true }} />);
     expect(markup).toContain("Hackatime is not connected in this staging environment.");

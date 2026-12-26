@@ -6,7 +6,7 @@ export type FactSpec = { key: string; path: string; anchor: string; label: strin
 export const FACT_SPECS: readonly FactSpec[] = [
   { key: "ore.per_hour", path: "/docs/progress", anchor: "work", label: "Ore per approved hour", pattern: /Every approved hour earns\s+\*{0,2}(\d[\d,]*) Ore\*{0,2}/i },
   { key: "xp.per_hour", path: "/docs/progress", anchor: "xp", label: "Track XP per approved hour", pattern: /Each approved hour gives\s+\*{0,2}(\d[\d,]*) Track XP\*{0,2}/i },
-  { key: "levels.max", path: "/docs/progress", anchor: "levels", label: "Lifetime levels per track", pattern: /exactly\s+\*{0,2}(\d+) lifetime levels/i },
+  { key: "levels.max", path: "/docs/progress", anchor: "levels", label: "Lifetime levels per track", pattern: /Each track has\s+\*{0,2}(\d+) (?:lifetime )?levels/i },
   { key: "levels.hours.lv15", path: "/docs/progress", anchor: "levels", label: "LV.15 approved-hour target", pattern: /LV\.15 is a target of about\s+\*{0,2}(\d+) approved hours/i },
   { key: "levels.hours.lv18", path: "/docs/progress", anchor: "levels", label: "LV.18 approved-hour target", pattern: /LV\.18 about\s+\*{0,2}(\d+) hours/i },
   { key: "levels.hours.lv20", path: "/docs/progress", anchor: "levels", label: "LV.20 approved-hour target", pattern: /LV\.20 about\s+\*{0,2}(\d+) hours/i },

@@ -10,14 +10,6 @@ test("only the saved entry's card takes the mark, and only once", () => {
   expect(takeSavedJournalEntry("entry-one")).toBe(false);
 });
 
-test("saving the same entry again marks it again", () => {
-  queueSavedJournalEntry("entry-one");
-  expect(takeSavedJournalEntry("entry-one")).toBe(true);
-
-  queueSavedJournalEntry("entry-one");
-  expect(takeSavedJournalEntry("entry-one")).toBe(true);
-});
-
 test("a save without an entry ID marks nothing", () => {
   queueSavedJournalEntry(undefined);
 

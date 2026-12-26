@@ -18,7 +18,7 @@
 import { LIVE_PROJECT, NOT_ARCHIVED } from "./project-shelf";
 import { parseAvatar, type Avatar } from "./avatar";
 import { db } from "./db";
-import { isPublicProject, normalizeStatus, pinnedFirst, publicProjects } from "./profile";
+import { isPublicProject, pinnedFirst, publicProjects } from "./profile";
 import { noOtherGuests } from "./sponsor-login";
 import { publicToolUses } from "./toolbelt";
 
@@ -195,28 +195,4 @@ export async function listToolsUsedBy(personId: string): Promise<ToolUsedRow[]> 
     project: { id: row.project.id, title: row.project.title },
     tool: { id: row.tool.id, title: row.tool.title, track: row.tool.track, ownerHandle: row.tool.owner.handle },
   }));
-}
-
-export async function searchEquippableTools(viewerId: string, q: string): Promise<EquippableTool[]> {
-  const text = q.trim().slice(0, 80);
-  const rows = await db().project.findMany({
-    where: {
-      status: "approved",
-      ...LIVE_PROJECT,
-      repoUrl: { not: null },
-      ownerId: { not: viewerId },
-      owner: { bannedAt: null, blocksMade: { none: { blockedId: viewerId } } },
-      ...(text ? { title: { contains: text, mode: "insensitive" as const } } : {}),
-    },
-    orderBy: { createdAt: "desc" },
-    take: TOOL_SEARCH_LIMIT,
-    select: { id: true, title: true, description: true, track: true, status: true, repoUrl: true, owner: publicOwner },
-  });
-  const counts = await usedByCounts(rows.map((r) => r.id));
-  return rows
-    .filter((r) => normalizeStatus(r.status) === "approved" && r.repoUrl)
-    .map((r) => ({
-      id: r.id, title: r.title, description: r.description, track: r.track, repoUrl: r.repoUrl as string,
-      ownerHandle: r.owner.handle, usedBy: counts[r.id] ?? 0,
-    }));
 }

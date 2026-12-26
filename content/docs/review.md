@@ -42,7 +42,7 @@ These four things explain the decision. They don't set a score, a multiplier or 
 
 Accepted ships earn a fixed **10 Ore per approved hour**. Ten approved hours earn 100 Ore. The rate doesn't depend on how the team judges the ship, so you can work out the payout for your hours in advance. [Ore, XP & levels](/docs/progress#work) has the details.
 
-Payouts only come from accepted ships. [owner: confirm] The timing of payouts is still being set.
+Payouts only come from accepted ships. The timing of payouts is still being set.
 
 ## Cheating {#fraud}
 

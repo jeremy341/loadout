@@ -35,7 +35,7 @@ Summaries write `summaries_deleted` for a refused or failed admin delete of stor
 
 ## Slack app
 
-- Socket Mode is on, with an app-level token (`connections:write`) as `SLACK_APP_TOKEN`. Events, interactivity and commands arrive over that connection, so the app has no request URLs and the bot needs no public address or ingress. Health check: `GET /health` on `PORT`, for the host's probes.
+- Socket Mode is on, with an app-level token (`connections:write`) as `SLACK_APP_TOKEN`. Events, interactivity and commands arrive over that connection, so the app has no request URLs and the bot needs no public address or ingress. Probes on `PORT`: `GET /health` for liveness (503 once Slack has been gone for five minutes) and `GET /ready` for readiness (200 only while connected).
 - Conversation reads the last messages of a thread or channel with `channels:history`, `groups:history` and `im:history`, names authors with `users:read`, and reacts to the thread mute words with `reactions:write`. The bot already has each of these.
 - Scopes and event subscriptions: [bot README](../../apps/bot/README.md#slack-app-setup). `message.channels` is not only for the help channel: the "thx" rule, recap and daily summary read messages from other public channels the bot is in.
 - Slash commands: register every command the [bot README](../../apps/bot/README.md) lists (`/loadout-fact` included; it is one command with three subcommands). Turn on "Escape channels, users, and links" so helper commands receive member ids.

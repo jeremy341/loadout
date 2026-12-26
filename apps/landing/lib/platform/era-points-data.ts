@@ -50,6 +50,7 @@ type ApprovalRow = {
   eraBaseMinutes?: number;
   eraBaseStartedAt?: Date | null;
   statusChangedAt: Date | null;
+  status: string;
   owner: { handle: string | null; bannedAt: Date | null; blocksSent?: unknown[]; blocksGot?: unknown[] };
 };
 
@@ -60,6 +61,8 @@ type CurrentApproval = {
   handle: string | null;
   // Blocked either way between the viewer and the owner: kept in the totals, left out of the feed.
   blocked: boolean;
+  // Approved now, not working on an update: only these are shown in the feed.
+  shown: boolean;
   record: ApprovedHourRecord;
 };
 
@@ -72,6 +75,7 @@ function approvalFromRow(row: ApprovalRow, eraStart: Date): CurrentApproval | nu
     title: row.title,
     handle: row.owner.handle,
     blocked: Boolean(row.owner.blocksSent?.length || row.owner.blocksGot?.length),
+    shown: row.status === "approved",
     record: {
       approvedAt: row.statusChangedAt,
       approvedHours: eraMinutesFor({ approvedMinutes: row.approvedMinutes, eraBaseStartedAt: row.eraBaseStartedAt ?? null, eraBaseMinutes: row.eraBaseMinutes ?? 0 }, eraStart) / 60,
@@ -90,7 +94,16 @@ export async function readCurrentEraPoints(
 
   const window: EraWindow = { start: era.startedAt, targetPoints: era.targetPoints };
   const rows = await db().project.findMany({
-    where: { status: "approved", statusChangedAt: { gte: era.startedAt }, approvedMinutes: { gt: 0 }, ...LIVE_PROJECT },
+    where: {
+      approvedMinutes: { gt: 0 },
+      ...LIVE_PROJECT,
+      // A project approved in this Era keeps its points while its next update is worked on and reviewed (eraBaseStartedAt says
+      // which Era it was last approved in; unship and send back to review clear it).
+      OR: [
+        { status: "approved", statusChangedAt: { gte: era.startedAt } },
+        { status: { notIn: ["approved", "banned"] }, eraBaseStartedAt: era.startedAt },
+      ],
+    },
     orderBy: [{ statusChangedAt: { sort: "desc", nulls: "last" } }, { id: "asc" }],
     select: {
       id: true,
@@ -101,6 +114,7 @@ export async function readCurrentEraPoints(
       eraBaseMinutes: true,
       eraBaseStartedAt: true,
       statusChangedAt: true,
+      status: true,
       owner: {
         select: {
           handle: true,
@@ -120,7 +134,7 @@ export async function readCurrentEraPoints(
     ? calculateEraPoints(approvals.filter((approval) => approval.ownerId === viewerId).map((approval) => approval.record), window).totalPoints
     : 0;
   const latest = approvals
-    .filter((approval) => !approval.blocked && eraPointsForApproval(approval.record, window) > 0)
+    .filter((approval) => approval.shown && !approval.blocked && eraPointsForApproval(approval.record, window) > 0)
     .slice(0, 3)
     .map((approval) => ({
       id: approval.id,

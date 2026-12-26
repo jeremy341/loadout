@@ -145,6 +145,32 @@ describe.skipIf(!process.env.DATABASE_URL)("personal data export records", () =>
     });
   });
 
+  test("returns the reports the person filed and their MCP tokens, with no secret and nobody else's", async () => {
+    const mine = await db().report.create({
+      data: { reporterId: personId, targetType: "project", targetId: `${RUN}-target`, reason: "spam", detail: "Why I reported it", anonymous: true, status: "dismissed", resolvedById: "staff-person-id", resolvedAt: NOW, createdAt: NOW },
+    });
+    // Somebody else's report about this person is that somebody's, and names them.
+    const theirs = await db().report.create({ data: { reporterId: otherPersonId, targetType: "project", targetId: `${RUN}-mine`, reason: "spam", detail: "Someone else's words" } });
+    await db().mcpToken.create({
+      data: { personId, label: "Laptop", prefix: "lmcp_ab12", tokenHash: `${RUN}-hash`, createdAt: NOW, expiresAt: NOW, lastUsedAt: NOW, revokedAt: NOW, revokedById: "staff-person-id" },
+    });
+    await db().mcpToken.create({ data: { personId: otherPersonId, label: "Their token", prefix: "lmcp_cd34", tokenHash: `${RUN}-other-hash`, expiresAt: NOW } });
+    try {
+      const exported = JSON.parse(JSON.stringify(await buildExport(personId, NOW)));
+      const stamp = NOW.toISOString();
+      expect(exported.reportsFiled).toEqual([
+        { targetType: "project", targetId: `${RUN}-target`, reason: "spam", detail: "Why I reported it", anonymous: true, status: "dismissed", createdAt: stamp, resolvedAt: stamp },
+      ]);
+      expect(exported.mcpTokens).toEqual([{ label: "Laptop", prefix: "lmcp_ab12", createdAt: stamp, expiresAt: stamp, lastUsedAt: stamp, revokedAt: stamp }]);
+      for (const hidden of ["staff-person-id", `${RUN}-hash`, `${RUN}-other-hash`, "Their token", "Someone else's words", otherPersonId]) {
+        expect(JSON.stringify([exported.reportsFiled, exported.mcpTokens])).not.toContain(hidden);
+      }
+    } finally {
+      await db().report.deleteMany({ where: { id: { in: [mine.id, theirs.id] } } });
+      await db().mcpToken.deleteMany({ where: { personId: { in: [personId, otherPersonId] } } });
+    }
+  });
+
   test("returns the shelf marks, edit time and share of a lowered total, without the staff id behind a rejection", async () => {
     const { id } = await db().project.create({
       data: { ownerId: personId, title: "Shelved project", track: "Tools", archivedAt: NOW, rejectedAt: NOW, rejectReason: "No demo", rejectBy: "staff-person-id", revertedAt: NOW },

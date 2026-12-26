@@ -4,28 +4,32 @@
 //   listSaved(personId)          -> string[] catalog ids, in the order they were saved (same shape as WISHLIST_IDS in orders.ts)
 // The caller must pass the signed-in person's own id; nothing here checks the session.
 import { db } from "./db";
-import { isActivePerson } from "./orders-data";
+import { isActivePerson, lockPerson } from "./orders-data";
 import { canSave } from "./shop-rules";
 
 export type SaveResult = { ok: true } | { ok: false; message: string };
 
 export async function saveItem(personId: string, itemId: string): Promise<SaveResult> {
-  if (!(await isActivePerson(personId))) return { ok: false, message: "This account cannot save items right now." };
+  return db().$transaction(async (tx): Promise<SaveResult> => {
+    // One save at a time per builder, so two saves cannot both count the list one short of its limit.
+    const person = await lockPerson(tx, personId);
+    if (!person || person.bannedAt) return { ok: false, message: "This account cannot save items right now." };
 
-  const already = await db().shopSave.findUnique({ where: { personId_itemId: { personId, itemId } }, select: { itemId: true } });
-  const count = already ? 0 : await db().shopSave.count({ where: { personId } });
-  const verdict = canSave(count, Boolean(already));
-  if (!verdict.ok) return verdict;
+    const already = await tx.shopSave.findUnique({ where: { personId_itemId: { personId, itemId } }, select: { itemId: true } });
+    const count = already ? 0 : await tx.shopSave.count({ where: { personId } });
+    const verdict = canSave(count, Boolean(already));
+    if (!verdict.ok) return verdict;
 
-  const item = await db().shopItem.findFirst({ where: { id: itemId, active: true, deletedAt: null, OR: [{ reservedForId: null }, { reservedForId: personId }] }, select: { id: true } });
-  if (!item) return { ok: false, message: "That item is not in the shop." };
+    const item = await tx.shopItem.findFirst({ where: { id: itemId, active: true, deletedAt: null, OR: [{ reservedForId: null }, { reservedForId: personId }] }, select: { id: true } });
+    if (!item) return { ok: false, message: "That item is not in the shop." };
 
-  await db().shopSave.upsert({
-    where: { personId_itemId: { personId, itemId } },
-    create: { personId, itemId },
-    update: {},
+    await tx.shopSave.upsert({
+      where: { personId_itemId: { personId, itemId } },
+      create: { personId, itemId },
+      update: {},
+    });
+    return { ok: true };
   });
-  return { ok: true };
 }
 
 export async function unsaveItem(personId: string, itemId: string): Promise<void> {

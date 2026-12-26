@@ -21,7 +21,7 @@ Startup fails fast and prints one line per problem if the environment is wrong.
 
 Set `BOT_FAKE_SITE=1` to run against the in-memory site instead of the database and the site (local testing only; `SITE_BASE_URL` must then point at this machine, and `DATABASE_URL` may be left empty).
 
-Slack traffic (events, interactivity and slash commands) arrives over Socket Mode: the bot opens an outbound WebSocket to Slack with the app-level token, so it needs no public address and the Slack app has no request URLs. The only HTTP route is `GET /health` on `PORT` (returns `{"ok":true}`), for the host's liveness and readiness probes.
+Slack traffic (events, interactivity and slash commands) arrives over Socket Mode: the bot opens an outbound WebSocket to Slack with the app-level token, so it needs no public address and the Slack app has no request URLs. The only HTTP routes are `GET /health` and `GET /ready` on `PORT`, for the host's probes. Both answer `{"ok":…,"slack":…}`. Use `/health` for liveness: it stays 200 through a reconnect and turns 503 once Slack has been gone for five minutes. Use `/ready` for readiness: it is 200 only while Slack is connected.
 
 The tables are created and changed only by the site's Prisma migrations (`apps/landing/prisma`). Apply them before starting a bot that is newer than the database.
 
@@ -66,7 +66,7 @@ The tables are created and changed only by the site's Prisma migrations (`apps/l
 | `WELCOME_PING_SLACK_ID` | no | empty (off) | A Slack user id pinged in the thread of each welcome. |
 | `WELCOME_CHANNEL_ID` | no | empty | Channel id (`C...` or `G...`) whose joins are welcomed. |
 | `LOG_CHANNEL_ID` | no | empty (off) | Staff channel that gets one line per ship announcement. The bot tries to join it at startup; a private channel needs the bot invited. |
-| `PORT` | no | `3000` | Port of the health route. The landing app's dev server also uses 3000, so set `PORT` when you run both. |
+| `PORT` | no | `3000` | Port of the health routes. The landing app's dev server also uses 3000, so set `PORT` when you run both. |
 | `LOG_LEVEL` | no | `info` | `debug`, `info`, `warn` or `error`. |
 | `BOT_FAKE_SITE` | no | `0` | `1` uses the in-memory site in place of the database and the site. Local testing only: startup refuses it unless `SITE_BASE_URL` is `localhost`, `127.0.0.1` or `[::1]`. |
 
@@ -207,7 +207,7 @@ Deploy the bot before turning on any platform switch that uses it (`LOADOUT_TICK
 - `src/modules/memory/` handles private access to stored facts, `memory off` and `memory on`, deletion and staff purge.
 - `src/modules/chat/` is conversation: when to reply or join in (`rules.ts`), the batching, the prompt, the output check and the learning (`index.ts`).
 - `src/db/` is the bot's own data: the Postgres connection (`db.ts`) and one file per group of tables (tickets, staff, jobs, the answer cache, memory, notes and summaries, audit), composed in `store.ts` with the platform views from the site.
-- `src/health.ts` is the health route.
+- `src/health.ts` is the health routes and follows the Slack socket.
 - `src/modules/commands/` holds the `/loadout-*` commands, the command catalog (`catalog.ts`) and the shared per-person limit.
 - `src/modules/tools/` holds reminders, countdowns and polls; `src/modules/avatar/` the pixel avatar; `src/modules/style/` style training.
 - `src/modules/welcome/`, `src/modules/reactdelete/`, `src/modules/orphan/` and `src/modules/notices/` hold the welcome message, delete-by-reaction, the "thx" reply and the platform outbox.

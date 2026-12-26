@@ -10,7 +10,7 @@ export async function coreForPerson(personId: string): Promise<Core> {
   const [projects, waiting] = await Promise.all([
     ownTrackProjects(personId),
     db().journalEntry.aggregate({
-      where: { status: { not: "approved" }, project: { ownerId: personId, ...LIVE_PROJECT, status: { in: [...WAITING_STATUSES] } } },
+      where: { authorId: personId, status: { not: "approved" }, project: { ...LIVE_PROJECT, status: { in: [...WAITING_STATUSES] } } },
       _sum: { hours: true },
     }),
   ]);

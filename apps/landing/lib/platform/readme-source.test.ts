@@ -73,6 +73,24 @@ describe("fetchGithubReadme", () => {
       expect(await fetchGithubReadme("https://github.com/acme/widget", denied)).toBe("");
     }
   });
+  // GitHub answers 401 for every repository when the server's own token has expired: the README must still be read.
+  it("reads without the token when GitHub rejects the token itself", async () => {
+    const previous = process.env.LOADOUT_GITHUB_TOKEN;
+    process.env.LOADOUT_GITHUB_TOKEN = "expired";
+    try {
+      const sent: (string | undefined)[] = [];
+      const fake = (async (_url: string, init?: RequestInit) => {
+        const token = (init?.headers as Record<string, string>).Authorization;
+        sent.push(token);
+        return token ? new Response("", { status: 401 }) : new Response("# Widget", { status: 200 });
+      }) as unknown as typeof fetch;
+      expect(await fetchGithubReadme("https://github.com/acme/widget", fake)).toBe("# Widget");
+      expect(sent).toEqual(["Bearer expired", undefined]);
+    } finally {
+      if (previous === undefined) delete process.env.LOADOUT_GITHUB_TOKEN;
+      else process.env.LOADOUT_GITHUB_TOKEN = previous;
+    }
+  });
   it("fails closed for a non-GitHub address without calling out", async () => {
     let called = false;
     const fake = (async () => { called = true; return new Response("x"); }) as unknown as typeof fetch;

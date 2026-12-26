@@ -60,6 +60,7 @@ export function ShopOrderForm({ itemId, requestKey, name, requisition, action, u
       <input type="hidden" name="itemId" value={itemId} />
       <input type="hidden" name="requestKey" value={requestKey} />
       <input type="hidden" name="requisition" value={requisition ? "1" : "0"} />
+      <input type="hidden" name="expectedTotal" value={total} />
       <div className="ol-order" hidden={confirming}>
         <Field label="Quantity" className="ol-qty">
           <Select name="quantity" value={quantity} onChange={(event) => setQuantity(event.target.value)}>

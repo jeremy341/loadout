@@ -2,17 +2,23 @@
 import { afterAll, beforeAll, describe, expect, mock, test } from "bun:test";
 import * as realGuard from "../lib/guard";
 import * as realNavigation from "next/navigation";
+import * as realSession from "@/lib/platform/session";
 import type { AdminAccess } from "../lib/roles";
 
 const HAS_DB = Boolean(process.env.DATABASE_URL);
 const RUN = `lead${Date.now().toString(36)}`;
-const real = { guard: { ...realGuard }, navigation: { ...realNavigation } };
+const real = { guard: { ...realGuard }, navigation: { ...realNavigation }, session: { ...realSession } };
 let ownerId = "";
 const redirects: string[] = [];
 
 mock.module("../lib/guard", () => ({
   ...real.guard,
   requirePage: async () => ({ session: { slackId: "owner", personId: ownerId, name: "Owner" }, isOwner: true }) as AdminAccess,
+}));
+// The ban actions read the signed-in owner from the session, which needs a request.
+mock.module("@/lib/platform/session", () => ({
+  ...real.session,
+  readViewer: async () => ({ id: ownerId, access: { isOwner: true, isReviewer: true } }),
 }));
 mock.module("next/navigation", () => ({
   ...real.navigation,
@@ -22,11 +28,13 @@ mock.module("next/navigation", () => ({
 afterAll(() => {
   mock.module("../lib/guard", () => real.guard);
   mock.module("next/navigation", () => real.navigation);
+  mock.module("@/lib/platform/session", () => real.session);
   mock.restore();
 });
 
 const { db } = await import("@/lib/platform/db");
 const actions = await import("./actions-people");
+const { createSponsorGuest } = await import("@/lib/platform/sponsor-account");
 
 const people: string[] = [];
 
@@ -147,5 +155,87 @@ describe.skipIf(!HAS_DB)("undoing a team change that gave an order role", () => 
     await claim(added);
     expect(await run(actions.undoTeamChange, { id: await lastChange(added.id) })).toBeNull();
     expect(await roles(added.id)).toEqual(["fulfiller"]);
+  });
+});
+
+// The add forms take what the team pages show: a handle, or the Slack ID of someone who has not picked one.
+describe.skipIf(!HAS_DB)("adding staff from the team page", () => {
+  const made: string[] = [];
+
+  beforeAll(async () => {
+    ownerId = (await db().person.create({ data: { email: `${RUN}-adder@example.test`, displayName: "Owner" }, select: { id: true } })).id;
+    made.push(ownerId);
+  });
+
+  afterAll(async () => {
+    await db().auditEvent.deleteMany({ where: { actorId: ownerId } });
+    await db().person.deleteMany({ where: { id: { in: made } } });
+  });
+
+  // Production reads the database only; the sample team would accept any handle.
+  const add = async (value: string): Promise<URL> => {
+    const data = new FormData();
+    data.set("slackId", value);
+    const env: Record<string, string | undefined> = process.env;
+    const before = env.NODE_ENV;
+    env.NODE_ENV = "production";
+    try {
+      const ended = await actions.addModerator(data).then(() => "returned", (error: Error) => error.message);
+      expect(ended).toStartWith("REDIRECT");
+    } finally {
+      env.NODE_ENV = before;
+    }
+    return new URL(redirects.at(-1)!, "https://review.loadout.test");
+  };
+
+  test("works with a Slack ID", async () => {
+    const slackId = `U${RUN.toUpperCase()}`;
+    const { id } = await db().person.create({ data: { email: `${RUN}-slack@example.test`, displayName: "No handle", slackId }, select: { id: true } });
+    made.push(id);
+    expect((await add(slackId)).searchParams.get("error")).toBeNull();
+    expect(await roles(id)).toEqual(["moderator"]);
+  });
+
+  test("says so when nobody has that handle", async () => {
+    expect((await add(`${RUN}-nobody`)).searchParams.get("error")).toContain("Nobody with that handle");
+  });
+
+  test("gives nothing to a sponsor guest who holds the typed handle", async () => {
+    const id = await createSponsorGuest();
+    made.push(id);
+    const handle = `${RUN}-guest`;
+    await db().person.update({ where: { id }, data: { handle } });
+    expect((await add(handle)).searchParams.get("error")).toContain("sponsor guest");
+    expect(await roles(id)).toEqual(["sponsor"]);
+    expect(await db().auditEvent.count({ where: { targetId: id } })).toBe(0);
+  });
+});
+
+// A mass ban says why it skipped someone, and never reports a run that proposed nothing as done.
+describe.skipIf(!HAS_DB)("a mass ban proposal", () => {
+  const made: string[] = [];
+  let targetId = "";
+
+  beforeAll(async () => {
+    ownerId = (await db().person.create({ data: { email: `${RUN}-mass@example.test`, displayName: "Owner" }, select: { id: true } })).id;
+    targetId = (await db().person.create({ data: { email: `${RUN}-target@example.test`, displayName: "Target", handle: `${RUN}-target` }, select: { id: true } })).id;
+    made.push(ownerId, targetId);
+  });
+
+  afterAll(async () => {
+    await db().person.deleteMany({ where: { id: { in: made } } });
+  });
+
+  test("shows the rule that stopped it", async () => {
+    const data = new FormData();
+    data.set("massAction", "ban");
+    data.set("userIds", targetId);
+    data.set("message", "spam");
+    data.set("days", "7");
+    const ended = await actions.massPlayerAction(data).then(() => "returned", (error: Error) => error.message);
+    expect(ended).toStartWith("REDIRECT");
+    const url = new URL(redirects.at(-1)!, "https://review.loadout.test");
+    expect(url.searchParams.get("done")).toBeNull();
+    expect(url.searchParams.get("error")).toContain("at least 10 characters");
   });
 });

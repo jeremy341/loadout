@@ -15,14 +15,13 @@ export { REVIEW_AUDITS, REVIEW_LOG, REVIEW_SHIPS, REVIEWERS };
 // reason (plans/ROADMAP.md).
 
 // The parking state between the first pass and the second pass (plans/ROADMAP.md). A first-pass
-// approval writes this word to Project.status. A Robert score above 4 moves the ship on to "second-pass"; a score of 4 or less keeps
-// it parked, and the flagged FraudCheck row is the alert. It is not in ReviewStatus: review-decisions.ts reads it as "closed" (no
+// approval writes this word to Project.status. Any Robert score moves the ship on to "second-pass"; for a score of 4 or less the
+// flagged FraudCheck row is the alert. With Robert not configured, nothing moves it. It is not in ReviewStatus: review-decisions.ts reads it as "closed" (no
 // claim, no verdict). The desk still lists it, on Spot check, so it can be read, noted and unshipped.
 export const PARKED_STATUS = "fraud-review";
 
 export type ReviewKind = "software" | "hardware";
 export const REVIEW_KINDS: readonly ReviewKind[] = ["software", "hardware"];
-export const KIND_LABELS: Record<ReviewKind, string> = { software: "Software", hardware: "Hardware" };
 
 // Where a ship is. Waiting and Claimed are the first-pass queue (Pixl: status "shipped", Claimed is a reviewer holding it).
 // Second pass and Proposed ban are Pixl's "second_review": the first pass passed it, or proposed banning it, and a final
@@ -86,7 +85,6 @@ export function isDecided(status: ReviewStatus): boolean {
 
 // A verdict on a ship: Pixl's approved, needs changes (request changes) and banned.
 export type ReviewOutcome = "approved" | "needs-changes" | "banned";
-export const OUTCOME_LABELS: Record<ReviewOutcome, string> = { approved: "Approved", "needs-changes": "Needs changes", banned: "Banned" };
 
 // What a reviewer does with the time one journal entry claims.
 export type JournalAction = "approve-all" | "partial" | "clarify" | "reject";
@@ -145,19 +143,6 @@ export type ReviewDecision = {
 
 // Pixl's project types (lib/reviewTypeFilter.ts groups them for the queue filter).
 export type ProjectType = "web" | "windows" | "mac" | "linux" | "cross_platform" | "python" | "android" | "ios" | "hardware" | "cad" | "other";
-export const PROJECT_TYPE_LABELS: Record<ProjectType, string> = {
-  web: "Web",
-  windows: "Windows",
-  mac: "macOS",
-  linux: "Linux",
-  cross_platform: "Cross-platform",
-  python: "Python",
-  android: "Android",
-  ios: "iOS",
-  hardware: "Hardware",
-  cad: "CAD",
-  other: "Other",
-};
 
 export type FirstPassVerdict = "approved" | "needs-changes" | "banned";
 
@@ -237,7 +222,6 @@ export type ReviewShip = {
 };
 
 export type ReviewAccess = "software" | "hardware" | "both";
-export const ACCESS_LABELS: Record<ReviewAccess, string> = { software: "Software", hardware: "Hardware", both: "Both queues" };
 
 // One reviewer's verdict counts for a window of time (Pixl's chart buckets): final approvals, first-pass approvals, changes
 // requested, and bans. A first-pass ban proposal is not a verdict, so it is not counted.
@@ -265,23 +249,7 @@ export type Reviewer = {
 
 // Pixl writes one of these for every verdict, including the first pass.
 export type AuditVerdict = "approved" | "first_pass_approved" | "needs_changes" | "banned" | "first_pass_banned" | "reverted";
-export const AUDIT_VERDICT_LABELS: Record<AuditVerdict, string> = {
-  approved: "Approved",
-  first_pass_approved: "Approved (1st pass)",
-  needs_changes: "Needs changes",
-  banned: "Banned",
-  first_pass_banned: "Ban proposed",
-  reverted: "Reverted",
-};
 export type AuditTone = "ok" | "info" | "warn" | "err";
-export const AUDIT_VERDICT_TONES: Record<AuditVerdict, AuditTone> = {
-  approved: "ok",
-  first_pass_approved: "ok",
-  needs_changes: "warn",
-  banned: "err",
-  first_pass_banned: "err",
-  reverted: "info",
-};
 
 // The internal audit note a reviewer writes with a verdict. Builders never see it.
 export type AuditSections = { technical?: string; deflation?: string; age?: string; notes?: string };
@@ -305,15 +273,6 @@ export type ReviewAudit = {
 };
 
 export type LogAction = "claimed" | "released" | "approved" | "first-pass-approved" | "needs-changes" | "ban-proposed" | "banned";
-export const LOG_ACTION_LABELS: Record<LogAction, string> = {
-  claimed: "Claimed",
-  released: "Released",
-  approved: "Approved",
-  "first-pass-approved": "Passed to second pass",
-  "needs-changes": "Needs changes",
-  "ban-proposed": "Ban proposed",
-  banned: "Banned",
-};
 export const DECISION_ACTIONS: readonly LogAction[] = ["approved", "first-pass-approved", "needs-changes", "ban-proposed", "banned"];
 
 export type LogEntry = {
@@ -430,14 +389,6 @@ export function approvedMinutes(ship: ReviewShip): number | null {
   return total;
 }
 
-// The hours a reviewer is asked to credit: what the verdict recorded, else what the first pass credited, else what was claimed.
-export function creditDefaultMinutes(ship: ReviewShip): number {
-  const decided = approvedMinutes(ship);
-  if (decided !== null) return decided;
-  if (inFinalStage(ship.status) && ship.firstPass?.minutes != null) return ship.firstPass.minutes;
-  return journaledMinutes(ship);
-}
-
 // What the builder receives for approved hours (10 Ore per approved hour; depth 1 m per hour).
 // The one Ore rate lives in ledger.ts; this name is kept for the callers that read it here.
 export const ORE_PER_HOUR = ORE_PER_APPROVED_HOUR;
@@ -498,7 +449,6 @@ export const QUALITY_DIMENSIONS: readonly { name: string; ask: string }[] = [
   { name: "Documentation", ask: "Could someone else build, run and understand it?" },
 ];
 
-export const REASON_MAX = 1000;
 // The internal "technical features" note's minimum is TECHNICAL_FEATURES_MIN in reviewer-dash/lib/auditNote.ts (20 characters, as
 // Pixl's), the one number the form, the sample path and validateAuditSections all read.
 
@@ -738,7 +688,6 @@ function queueAllowsKind(scope: ReviewQueueScope, kind: ReviewKind): boolean {
 }
 
 export type DeskStage = "first-pass" | "second-pass" | "final-pass";
-export const DESK_STAGE_LABELS: Record<DeskStage, string> = { "first-pass": "First pass", "second-pass": "Second pass", "final-pass": "Final pass" };
 
 export function deskStage(ship: Pick<ReviewShip, "status">): DeskStage {
   if (ship.status === "proposed-ban") return "final-pass";
@@ -814,19 +763,6 @@ export function recentAudits(reviewer: string, limit = 5, audits: readonly Revie
   return audits.filter((item) => item.reviewer === reviewer).slice(0, limit);
 }
 
-export function auditHasNotes(audit: ReviewAudit): boolean {
-  const sections = audit.sections;
-  return Boolean(sections && Object.values(sections).some((value) => value && value.trim() !== ""));
-}
-
-export const AUDIT_SECTION_LABELS: Record<keyof AuditSections, string> = {
-  technical: "Technical features",
-  deflation: "Why the hours were lowered",
-  age: "Age justification",
-  notes: "Additional notes",
-};
-export const AUDIT_SECTION_ORDER: readonly (keyof AuditSections)[] = ["technical", "deflation", "age", "notes"];
-
 // The hours line under a log row: "40h credited as logged", "hours 24h to 22h" or "no hours credited".
 export function hoursLine(audit: Pick<ReviewAudit, "claimedMinutes" | "approvedMinutes">): string {
   if (audit.approvedMinutes === null) return "no hours credited";
@@ -875,14 +811,6 @@ export const VERDICT_WINDOWS: readonly { key: VerdictWindowKey; label: string }[
 
 export const emptyCounts = (): VerdictCounts => ({ approved: 0, firstPass: 0, changes: 0, rejected: 0 });
 export const countsTotal = (counts: VerdictCounts): number => counts.approved + counts.firstPass + counts.changes + counts.rejected;
-
-// The chart bars, in Pixl's order and wording. Each also has its own word on the page, so colour is never the only signal.
-export const VERDICT_BUCKETS: readonly { key: keyof VerdictCounts; label: string }[] = [
-  { key: "approved", label: "Approved (final)" },
-  { key: "firstPass", label: "Approved (first pass)" },
-  { key: "changes", label: "Changes requested" },
-  { key: "rejected", label: "Banned" },
-];
 
 export type VerdictWindow = { key: VerdictWindowKey; label: string; counts: VerdictCounts; reviewers: number; reviewerList: { name: string; reviews: number }[] };
 
@@ -1030,11 +958,6 @@ export function undisclosedAiCommits(ship: Pick<ReviewShip, "ai" | "commits">): 
   return usedAi(ship) ? 0 : ship.commits.filter((commit) => commit.ai).length;
 }
 
-// The project page for a ship in the People group.
-export function projectHref(ship: Pick<ReviewShip, "id">): string {
-  return `/projects/pr-${ship.id.replace(/^sh-/, "")}`;
-}
-
 // ---- The builder's details (Pixl: lib/reviewAccess.ts builderDetailsView) ----
 
 export type BuilderView = { privileged: boolean; name: string; email: string; age: string; country: string; address: string | null };
@@ -1069,10 +992,3 @@ export function pipelineSteps(ship: Pick<ReviewShip, "status" | "firstPass">): {
     { label: "Approved", state: decided ? "done" : "upcoming" },
   ];
 }
-
-export const FINAL_CHECKS: readonly string[] = ["Checked the Hackatime or Lapse record", "Hours cut where needed", "Evidence added to the justification"];
-
-export const UNSHIP_WARNINGS: Partial<Record<ReviewStatus, string>> = {
-  "second-pass": "The first-pass verdict, its notes and the final checks are cleared, and the review starts again from scratch.",
-  "proposed-ban": "The ban proposal, its notes and the final checks are cleared, and the review starts again from scratch.",
-};

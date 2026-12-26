@@ -1,10 +1,12 @@
 "use server";
 
 // Server actions for the Shop item page. Each re-checks the signed-in viewer and the shop-ordering flag on the server.
-//   placeOrderAction   form fields: itemId, requestKey (UUID), quantity (1 to 10), requisition ("1" to use a Field Requisition).
+//   placeOrderAction   form fields: itemId, requestKey (UUID), quantity (1 to 10), requisition ("1" to use a Field Requisition),
+//                      expectedTotal (the Ore total the confirmation step showed).
 //                      The action sends intent only; checkout re-reads current approved hours and requisitions in its transaction.
-//                      Prices come from the catalog, never from the form. The shipping address comes from the session (HCA), never the form. On success it redirects to the new order. A refusal
-//                      comes back as an error message.
+//                      Prices come from the catalog, never from the form; an order whose price differs from expectedTotal is refused and the page
+//                      is rebuilt with the new price. The shipping address comes from the session (HCA), never the form. On success it
+//                      redirects to the new order. A refusal comes back as an error message.
 //   toggleSaveAction   form fields: itemId, intent ("save" or "remove"; anything else toggles). Saves the item to, or removes it from,
 //                      the viewer's wishlist. A save reserves no stock and locks no price, so this does not wait for the ordering switch.
 //                      Both intents are idempotent: saving a saved item, or removing one that is not saved, is not an error.
@@ -60,6 +62,8 @@ export async function placeOrderAction(_prev: FormState, formData: FormData): Pr
   const raw = text(formData.get("quantity"));
   const quantity = /^\d{1,2}$/.test(raw) ? Number(raw) : 0;
   if (quantity < 1 || quantity > ORDER_MAX_QUANTITY) return { status: "error", message: `Quantities are whole numbers from 1 to ${ORDER_MAX_QUANTITY}.` };
+  const shown = text(formData.get("expectedTotal"));
+  if (!/^\d{1,9}$/.test(shown)) return refuse("This order form is missing its price. Refresh and try again.");
 
   let useRequisition: Track | undefined;
   if (text(formData.get("requisition")) === "1") {
@@ -73,8 +77,11 @@ export async function placeOrderAction(_prev: FormState, formData: FormData): Pr
   // which every fulfiller sees; the full address is stored sealed for the claiming fulfiller.
   const shipTo = await sessionShipTo(viewer.id);
   const region = openShipTo(shipTo)?.country ?? null;
-  const result = await placeOrder({ personId: viewer.id, requestKey, lines: [{ itemId: item.id, quantity }], useRequisition, shipTo, region, note: text(formData.get("note")) });
-  if (!result.ok) return { status: "error", message: result.refusal.message };
+  const result = await placeOrder({ personId: viewer.id, requestKey, lines: [{ itemId: item.id, quantity }], useRequisition, expectedTotalOre: Number(shown), shipTo, region, note: text(formData.get("note")) });
+  if (!result.ok) {
+    if (result.refusal.code === "price_changed") revalidatePath(`/dashboard/shop/${item.id}`);
+    return { status: "error", message: result.refusal.message };
+  }
 
   showOrder(result.number);
 }

@@ -86,6 +86,22 @@ describe("deliverItem", () => {
     expect(h.ctx.site.acked).toEqual(["o1"]);
   });
 
+  test("a ticket reply is acknowledged with the time Slack gave it", async () => {
+    const acks: unknown[][] = [];
+    const h = harness(fakeCtx({ site: { ackOutbox: async (...args: unknown[]) => void acks.push(args) } }));
+    await deliverItem(item({ kind: "ticket-reply:tk_1", slackId: "C0000000009", href: "1700.5" }), h.deps);
+    await deliverItem(item({ id: "o2" }), h.deps);
+    expect(acks).toEqual([["o1", "1700000000.000001"], ["o2", undefined]]);
+  });
+
+  test("a post that came back without a usable time is still acknowledged, without one", async () => {
+    const acks: unknown[][] = [];
+    const h = harness(fakeCtx({ site: { ackOutbox: async (...args: unknown[]) => void acks.push(args) } }));
+    h.web.post = async () => ({ ok: true, value: { ts: "" } });
+    await deliverItem(item({ kind: "ticket-reply:tk_1", slackId: "C0000000009", href: "1700.5" }), h.deps);
+    expect(acks).toEqual([["o1", undefined]]);
+  });
+
   test("a retired outbox row is failed permanently without a post or DM", async () => {
     const h = harness();
     await deliverItem(item({ kind: "announcement", slackId: "U0000000004" }), h.deps);
@@ -497,6 +513,15 @@ describe("a helper's dashboard reply", () => {
     const h = harness();
     await deliverItem(reply("[by:U0000000005] Try <this>."), h.deps);
     expect(h.app.posts[0]?.text).toBe("<@U0000000005>: Try &lt;this&gt;.");
+  });
+
+  test("is posted whole when it is as long as the site accepts", async () => {
+    const h = harness();
+    const body = `${"a".repeat(3990)} the end.`;
+    await deliverItem(reply(`[by:U0000000005] ${body}`), h.deps);
+    expect(h.app.posts[0]?.text).toBe(`<@U0000000005>: ${body}`);
+    await deliverItem(reply(body), h.deps);
+    expect(h.app.posts[1]?.text).toBe(body);
   });
 
   test("says a helper when the author has no Slack id", async () => {

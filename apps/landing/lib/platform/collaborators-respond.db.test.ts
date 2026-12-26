@@ -52,6 +52,27 @@ describe.skipIf(!process.env.DATABASE_URL)("collaborator invites to a banned pro
     expect(row?.status).toBe("invited");
   });
 
+  // The list of invites hides these (collaborators-data.ts openInvite); a page loaded before the change still has the button.
+  test.each([
+    ["an archived project", { archivedAt: new Date() }, null],
+    ["a rejected project", { rejectedAt: new Date() }, null],
+    ["a banned owner's project", {}, { bannedAt: new Date() }],
+  ])("an invitee cannot accept an invite to %s", async (_label, shelf, ownerChange) => {
+    const ownerId = personIds[0];
+    const closed = await db().project.create({
+      data: { ownerId, title: `Audit closed ${RUN}`, track: "Tools", status: "draft", ...shelf },
+      select: { id: true },
+    });
+    await db().projectCollaborator.create({ data: { projectId: closed.id, personId: inviteeId, invitedById: ownerId, status: "invited" } });
+    if (ownerChange) await db().person.update({ where: { id: ownerId }, data: ownerChange });
+    const result = await respondToInvite(inviteeId, closed.id, "accept");
+    const row = await db().projectCollaborator.findUnique({ where: { projectId_personId: { projectId: closed.id, personId: inviteeId } } });
+    if (ownerChange) await db().person.update({ where: { id: ownerId }, data: { bannedAt: null } });
+    await db().project.delete({ where: { id: closed.id } });
+    expect(result.ok).toBe(false);
+    expect(row?.status).toBe("invited");
+  });
+
   test("an invitee can still decline it", async () => {
     const result = await respondToInvite(inviteeId, projectId, "decline");
     expect(result.ok).toBe(true);

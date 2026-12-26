@@ -7,6 +7,7 @@ import { databaseConfigured, db } from "@/lib/platform/db";
 import { checkReason, recordAudit } from "@/lib/platform/audit";
 import { teamAccessChanged } from "@/lib/platform/notices";
 import { ownerEmails } from "@/lib/platform/session";
+import { SPONSOR_ROLE } from "@/lib/platform/sponsor-login";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { emailForHandle, handleForEmail, roleDelta, roleKeysForLog, sampleStaffEnabled, toPixlPermissions } from "./role-grants";
 import type { AdminRow, JournalRow, ProjectRow, UserRow } from "../db";
@@ -340,7 +341,9 @@ async function findPerson(tx: TeamReader, personKey: string): Promise<TeamPerson
   if (byEmail) return byEmail;
   const byHandle = await tx.person.findUnique({ where: { handle: key }, select });
   if (byHandle) return byHandle;
-  const bySlackId = await tx.person.findUnique({ where: { slackId: key }, select });
+  // Slack IDs are capitals, and the add forms send what was typed in lower case.
+  const bySlackId =
+    (await tx.person.findUnique({ where: { slackId: key }, select })) ?? (await tx.person.findUnique({ where: { slackId: key.toUpperCase() }, select }));
   if (bySlackId) return bySlackId;
   const sampleEmail = emailForHandle(key);
   return sampleEmail ? tx.person.findUnique({ where: { email: sampleEmail }, select }) : null;
@@ -364,6 +367,10 @@ async function writeGrantDelta(
   personId: string,
   delta: ReturnType<typeof roleDelta>,
 ): Promise<void> {
+  // A sponsor guest is a visitor who may hold the handle an owner types: it can lose a role, never gain one.
+  if (delta.add.length > 0 && (await tx.roleGrant.findUnique({ where: { personId_role: { personId, role: SPONSOR_ROLE } }, select: { id: true } }))) {
+    throw new TeamChangeRefused("That is a sponsor guest account, so it cannot be given a staff role.");
+  }
   if (delta.remove.length > 0) {
     await tx.roleGrant.deleteMany({ where: { personId, role: { in: delta.remove } } });
   }

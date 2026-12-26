@@ -76,6 +76,12 @@ const detailOf = (value: unknown): RobertDetail => (value && typeof value === "o
 const scoresCycle = (row: { status: string; detail: unknown }, externalId: string): boolean =>
   advancesOn(row.status) && detailOf(row.detail).externalId === externalId;
 
+// Whether a ship's current submission has a real score.
+export async function hasFraudScore(client: Pick<PrismaClient, "fraudCheck">, projectId: string, seq: number, submittedAt: Date | null): Promise<boolean> {
+  const latest = await client.fraudCheck.findFirst({ where: { projectId, kind: "robert" }, orderBy: { checkedAt: "desc" } });
+  return latest !== null && scoresCycle(latest, robertExternalId(seq, submittedAt));
+}
+
 // Whether this ship needs a (re)submission, given its newest Robert row. Pure, so the retry rules are testable.
 export function needsSubmission(
   latest: { status: string; checkedAt: Date; detail: unknown } | null,
@@ -260,7 +266,8 @@ async function pollPending(run: SyncRun): Promise<void> {
 // as the alert. A score left from an earlier submission moves nothing. This runs after the poll, so a score written above is moved in
 // the same run, and a failed move is retried here.
 async function advanceParked(run: SyncRun): Promise<void> {
-  const parked = await run.client.project.findMany({ where: { status: PARKED_STATUS, ...LIVE_PROJECT }, select: { id: true, seq: true, submittedAt: true }, take: 200 });
+  // The same order as findWaiting, so every ship that was sent is inside this cap.
+  const parked = await run.client.project.findMany({ where: { status: PARKED_STATUS, submittedAt: { not: null }, ...LIVE_PROJECT }, select: { id: true, seq: true, submittedAt: true }, orderBy: { submittedAt: "asc" }, take: 200 });
   const latestByProject = await latestRobertRows(run.client, parked.map((ship) => ship.id));
   const ids = parked
     .filter((ship) => {

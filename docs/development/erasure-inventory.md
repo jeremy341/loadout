@@ -53,7 +53,7 @@ The schema requires a `Person` row for ledger, order, and fulfiller foreign keys
 | `HackatimeOAuthAttempt` | Delete the person's rows. | Short-lived sign-in state with no accounting use. |
 | `RequisitionUse` | Preserve track, time, order link, and tombstone reference. | Keeps historical requisition usage with retained orders; it does not link a future account back to this tombstone. **Retention and policy basis: OWNER TO DECIDE.** |
 | `Fulfiller` | Preserve the row for order history, set alerts off, and replace `addedById` when it names the person. | `FulfillmentCommitment` requires this row, and the database refuses to delete it while commitments exist. The tombstone cannot sign in. **Retention: OWNER TO DECIDE.** |
-| `FulfillmentCommitment` | Preserve order, fulfiller, and completion times. | Part of the order fulfillment record. **Retention: OWNER TO DECIDE.** |
+| `FulfillmentCommitment` | Preserve order, fulfiller, and completion times. An open claim on an order not yet bought is closed, so the order can be claimed or cancelled again. | Part of the order fulfillment record. **Retention: OWNER TO DECIDE.** |
 | `ReviewPayout` | Preserve amount, status, kind, dates, and pseudonymous reviewer reference. | Needed for payout accounting. **Accounting retention: OWNER TO DECIDE.** |
 | `GuidelinesAck` | Preserve acknowledged version and time with a tombstone reference. | Retains a record of which rules version was acknowledged. **Retention: OWNER TO DECIDE.** |
 | `SelfReviewException` | Preserve the event and time; replace reason with generic text and clear project reference. | Keeps moderation history without retaining free-text justification. **Retention: OWNER TO DECIDE.** |

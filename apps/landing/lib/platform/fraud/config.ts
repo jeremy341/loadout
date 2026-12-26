@@ -6,6 +6,8 @@
 //   CRON_SECRET                     bearer for /api/cron/* (lib/platform/jobs/guard.ts); unset: it answers 403
 //   LOADOUT_TELESCREEN_URL          Robert's API base, e.g. https://telescreen.hackclub.com/api/v1/ysws   } both, or Robert is off
 //   LOADOUT_TELESCREEN_KEY          Robert's bearer key (server only; never logged or returned)            }
+//   LOADOUT_APPROVE_WITHOUT_FRAUD_SCORE  exactly "on", and only while Robert is off: an owner or final reviewer may move a parked
+//                                   software ship on with no fraud score
 //   LOADOUT_FRAUDY_KEY              Fraudy bearer key; unset: Fraudy is off
 //   LOADOUT_FRAUDY_URL              Fraudy check-ai endpoint (default https://fraudy.hackclub.com/api/v1/check-ai)
 //   LOADOUT_YSWS_ARCHIVE_URL        Hack Club Ships archive list, e.g. https://ships.hackclub.com/api/v1/ysws_entries; unset: the
@@ -39,6 +41,12 @@ export function robertConfig(env: Env = process.env): RobertConfig | null {
   const base = trustedBase(env.LOADOUT_TELESCREEN_URL);
   const apiKey = clean(env.LOADOUT_TELESCREEN_KEY);
   return base && apiKey ? { base, apiKey } : null;
+}
+
+// With Robert off nothing ever scores a parked ship. This switch lets a person move it on instead, and the desk and the audit
+// record say that no score was run (fraud/no-score.ts). A configured Robert always wins over it.
+export function approvesWithoutFraudScore(env: Env = process.env): boolean {
+  return env.LOADOUT_APPROVE_WITHOUT_FRAUD_SCORE === "on" && !robertConfig(env);
 }
 
 export const FRAUDY_DEFAULT_URL = "https://fraudy.hackclub.com/api/v1/check-ai";

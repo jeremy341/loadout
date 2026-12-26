@@ -3,7 +3,8 @@
 // API:
 //   DESK_STATUSES                          the ship states the desk lists (everything past draft and logging)
 //   loadDeskShip({ id } | { seq })         one ship with its owner, journals and review facts, or null
-//   listDeskShips()                        every ship in a desk state, oldest wait first
+//   listDeskShips()                        every ship in a desk state, oldest wait first; journals carry hours only
+//   loadDeskJournals(seq)                  one ship's journal entries in full, oldest first
 //   listPersonNames(ids)                   id -> display name
 //   pendingOreFor(projectId)               sum of pending approved-hours rows for the project
 //   listShipAudits({projectId?, actions?, limit?})  the review history from AuditEvent rows (action "review.*", audit.ts REVIEW_AUDIT_PREFIX)
@@ -115,6 +116,14 @@ export type DeskShip = {
   selfReviewExceptionIds: string[];
 };
 
+// The queue and the counts need only whose hours each entry holds. The text of every entry of every ship is read for one ship at a
+// time (loadDeskShip, loadDeskJournals), so the list does not grow with what builders have written.
+const journalOrder = [{ createdAt: "asc" }, { id: "asc" }] satisfies Prisma.JournalEntryOrderByWithRelationInput[];
+const journalSelect = { id: true, seq: true, title: true, body: true, hours: true, status: true, reviewAction: true, keptMinutes: true, totalCutMinutes: true, reviewReason: true, authorId: true, createdAt: true, editedAt: true, lapseUrl: true } satisfies Prisma.JournalEntrySelect;
+const listJournalSelect = { authorId: true, hours: true, keptMinutes: true } satisfies Prisma.JournalEntrySelect;
+
+export type DeskListShip = Omit<DeskShip, "journals"> & { journals: { authorId: string; hours: number; minutes: number; keptMinutes: number | null }[] };
+
 const baseSelect = {
   id: true,
   seq: true,
@@ -172,20 +181,18 @@ const baseSelect = {
   rejectBy: true,
   revertedAt: true,
   collaborators: { select: { personId: true, status: true } },
-  journal: {
-    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-    select: { id: true, seq: true, title: true, body: true, hours: true, status: true, reviewAction: true, keptMinutes: true, totalCutMinutes: true, reviewReason: true, authorId: true, createdAt: true, editedAt: true, lapseUrl: true },
-  },
 } satisfies Prisma.ProjectSelect;
 
 // Both loads take the owner's name and birthday: the action needs the birthday to derive the age-justification flag, and the
 // reviewer dash needs it for the same flag it shows to final reviewers.
 // The owner's ban flag feeds facts.ownerBanned only (a banned builder's ship cannot be approved); the date itself is not passed on.
-const projectSelect = { ...baseSelect, owner: { select: { id: true, displayName: true, birthday: true, bannedAt: true } } } satisfies Prisma.ProjectSelect;
-const listSelect = { ...baseSelect, owner: { select: { id: true, displayName: true, birthday: true, bannedAt: true } } } satisfies Prisma.ProjectSelect;
+const ownerSelect = { select: { id: true, displayName: true, birthday: true, bannedAt: true } } satisfies Prisma.PersonDefaultArgs;
+const projectSelect = { ...baseSelect, owner: ownerSelect, journal: { orderBy: journalOrder, select: journalSelect } } satisfies Prisma.ProjectSelect;
+const listSelect = { ...baseSelect, owner: ownerSelect, journal: { orderBy: journalOrder, select: listJournalSelect } } satisfies Prisma.ProjectSelect;
 
 type Loaded = NonNullable<Awaited<ReturnType<typeof findOne>>>;
 type DeskRow = Omit<Loaded, "owner"> & { owner: { id: string; displayName: string; birthday?: Date | null; bannedAt?: Date | null } };
+type ProjectFields = Omit<DeskRow, "journal">;
 
 function findOne(where: { id: string } | { seq: number }) {
   return db().project.findUnique({ where, select: projectSelect });
@@ -203,9 +210,12 @@ function reviewerJournal(entry: DeskRow["journal"][number], lapseHosts: readonly
 }
 
 export function toDeskShip(row: DeskRow, exceptionIds: readonly string[] = [], lapseHosts: readonly string[] = LAPSE_HOSTS): DeskShip {
-  const journals: DeskJournal[] = row.journal.map((entry) => reviewerJournal(entry, lapseHosts));
-  const { journal: _journal, collaborators, claimedBy, claimedAt, claimHeartbeatAt, ownerId, ...rest } = row;
-  void _journal;
+  const { journal, ...fields } = row;
+  return shipFields(fields, journal.map((entry) => reviewerJournal(entry, lapseHosts)), exceptionIds);
+}
+
+function shipFields<J extends { minutes: number }>(row: ProjectFields, journals: J[], exceptionIds: readonly string[]): Omit<DeskShip, "journals"> & { journals: J[] } {
+  const { collaborators, claimedBy, claimedAt, claimHeartbeatAt, ownerId, ...rest } = row;
   const team = teamFacts(collaborators);
   return {
     ...rest,
@@ -264,7 +274,12 @@ export async function loadDeskShip(where: { id: string } | { seq: number }, now:
   return toDeskShip(row, selfReviewExceptionIds(grants, row.id, now));
 }
 
-export async function listDeskShips(now: Date = new Date()): Promise<DeskShip[]> {
+export async function loadDeskJournals(seq: number): Promise<DeskJournal[]> {
+  const rows = await db().journalEntry.findMany({ where: { project: { seq } }, orderBy: journalOrder, select: journalSelect });
+  return rows.map((entry) => reviewerJournal(entry, LAPSE_HOSTS));
+}
+
+export async function listDeskShips(now: Date = new Date()): Promise<DeskListShip[]> {
   const rows = await db().project.findMany({
     // Archived and rejected ships stay listed whatever their status, so staff can still open and restore them.
     where: { OR: [{ status: { in: [...DESK_STATUSES] } }, { archivedAt: { not: null } }, { rejectedAt: { not: null } }] },
@@ -275,7 +290,7 @@ export async function listDeskShips(now: Date = new Date()): Promise<DeskShip[]>
     rows.map((row) => row.id),
     now,
   );
-  return rows.map((row) => toDeskShip(row, selfReviewExceptionIds(grants, row.id, now)));
+  return rows.map(({ journal, ...row }) => shipFields(row, journal.map((entry) => ({ ...entry, minutes: minutesOf(entry.hours) })), selfReviewExceptionIds(grants, row.id, now)));
 }
 
 export async function listPersonNames(ids: readonly string[]): Promise<Map<string, string>> {

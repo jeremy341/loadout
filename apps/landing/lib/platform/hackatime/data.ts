@@ -82,6 +82,9 @@ export async function mapProjectNamesInTransaction(
     !hackatimeLinkEnabled() || uniqueNames.length === 0 || uniqueNames.length > 50 ||
     uniqueNames.some((name) => !name || name.length > 200)
   ) return { ok: false, code: "not-found" };
+  // The same row a sync locks, so a sync never rebuilds the window from the mapping as it was before this one. NO KEY UPDATE,
+  // because the caller may already hold the key lock a new project row takes on its owner.
+  await tx.$queryRaw`SELECT "id" FROM "Person" WHERE "id" = ${personId} FOR NO KEY UPDATE`;
   const [project, link, rows] = await Promise.all([
     tx.project.findFirst({ where: { id: projectId, ownerId: personId, ...NOT_ARCHIVED }, select: { id: true } }),
     tx.hackatimeLink.findUnique({ where: { personId }, select: { accessTokenEncrypted: true, consentedAt: true, consentVersion: true } }),
@@ -180,19 +183,19 @@ export async function syncPerson(personId: string, now: Date): Promise<SyncResul
   const { projects, daily } = fetched.value;
   const totals = totalsForWindow(daily);
 
-  const mapped = await db().hackatimeProject.findMany({ where: { personId }, select: { name: true, projectId: true } });
-  const projectByName = new Map(mapped.map((m) => [m.name, m.projectId]));
-  const { rows, flags } = normaliseDays(
-    daily.map((r) => ({ day: r.day, name: r.name, seconds: r.seconds, projectId: projectByName.get(r.name) ?? null })),
-    now,
-  );
-
   const written = await db().$transaction(async (tx) => {
     // The fetch used the account the link pointed at when the sync began. A relink takes the Person row lock too, so the link is
     // read again under that lock, and rows fetched for an account that is no longer linked are never written.
     await tx.$queryRaw`SELECT "id" FROM "Person" WHERE "id" = ${personId} FOR UPDATE`;
     const current = await tx.hackatimeLink.findUnique({ where: { personId }, select: { hackatimeUserId: true } });
-    if (current?.hackatimeUserId !== link.hackatimeUserId) return false;
+    if (current?.hackatimeUserId !== link.hackatimeUserId) return null;
+    // The mapping decides which overlapping hours count, so it is read under the same lock that a new mapping takes.
+    const mapped = await tx.hackatimeProject.findMany({ where: { personId }, select: { name: true, projectId: true } });
+    const projectByName = new Map(mapped.map((m) => [m.name, m.projectId]));
+    const { rows, flags } = normaliseDays(
+      daily.map((r) => ({ day: r.day, name: r.name, seconds: r.seconds, projectId: projectByName.get(r.name) ?? null })),
+      now,
+    );
     for (const p of projects) {
       await tx.hackatimeProject.upsert({
         where: { personId_name: { personId, name: p.name } },
@@ -221,10 +224,10 @@ export async function syncPerson(personId: string, now: Date): Promise<SyncResul
       reason: "Synced Hackatime hours",
       after: { days: rows.length, flagged: flags.length, projects: projects.length },
     });
-    return true;
+    return { days: rows.length, flagged: flags.length };
   });
   if (!written) return { ok: false, code: "not-linked" };
-  return { ok: true, days: rows.length, flagged: flags.length };
+  return { ok: true, ...written };
 }
 
 export async function manualRefresh(personId: string, now: Date): Promise<SyncResult> {

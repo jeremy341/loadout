@@ -88,3 +88,8 @@ export function formatHours(hours: number): string {
   const shown = Number.isInteger(hours) ? hours : Math.round(hours * 100) / 100;
   return `${shown} ${shown === 1 ? "hour" : "hours"}`;
 }
+
+// An entry a reviewer decided: approved on a ship, or given a decision of its own this cycle. Its photos are what that decision was
+// made on, so they stay: the builder can add photos, never take one off. A new ship clears an unapproved entry's decision.
+export const DECIDED_ENTRY = { OR: [{ status: "approved" }, { reviewAction: { not: null } }] };
+export const KEPT_PHOTO_MESSAGE = "A reviewer has decided that entry, so its photos stay. You can still add photos.";

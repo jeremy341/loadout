@@ -213,6 +213,8 @@ const EXPORT_ARRAY_SCHEMAS: Record<string, Record<string, unknown>> = {
   bookmarks: ARRAY(OBJECT({ projectId: STRING, createdAt: DATE_TIME })),
   kudos: ARRAY(OBJECT({ projectId: STRING, createdAt: DATE_TIME })),
   apiKeys: ARRAY(OBJECT({ id: STRING, name: STRING, prefix: STRING, scopes: ARRAY(STRING), createdAt: DATE_TIME, lastUsedAt: NULLABLE_DATE_TIME, expiresAt: NULLABLE_DATE_TIME, revokedAt: NULLABLE_DATE_TIME })),
+  mcpTokens: ARRAY(OBJECT({ label: STRING, prefix: STRING, createdAt: DATE_TIME, expiresAt: DATE_TIME, lastUsedAt: NULLABLE_DATE_TIME, revokedAt: NULLABLE_DATE_TIME })),
+  reportsFiled: ARRAY(OBJECT({ targetType: STRING, targetId: STRING, reason: STRING, detail: STRING, anonymous: { type: "boolean" }, status: STRING, createdAt: DATE_TIME, resolvedAt: NULLABLE_DATE_TIME })),
   collaborations: ARRAY(OBJECT({ projectId: STRING, status: STRING, createdAt: DATE_TIME })),
   collaboratorInvitations: ARRAY(OBJECT({ projectTitle: STRING, collaboratorHandle: NULLABLE_STRING, status: STRING, createdAt: DATE_TIME })),
   ideas: ARRAY(OBJECT({ title: STRING, body: STRING, status: STRING, createdAt: DATE_TIME })),
@@ -691,4 +693,5 @@ function errorResponse(description: string) {
   };
 }
 
-export const OPENAPI_YAML = stringify(OPENAPI_DOCUMENT, { lineWidth: 0 });
+// No anchors: the shared field schemas would otherwise pass the alias limit YAML parsers apply by default.
+export const OPENAPI_YAML = stringify(OPENAPI_DOCUMENT, { lineWidth: 0, aliasDuplicateObjects: false });

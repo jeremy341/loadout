@@ -16,11 +16,12 @@
 
 import { cache } from "react";
 import { isRealReviewId, REAL_REVIEW_ID_BASE, reviewerSamplesOn } from "./reviewerSamples";
-import { assignmentView, listAuditProjects, listDeskPeople, listDeskShips, listShipAudits, type DeskShip, type ShipAudit } from "@/lib/platform/review-data";
+import { assignmentView, listAuditProjects, listDeskPeople, listDeskShips, listShipAudits, loadDeskJournals, type DeskListShip, type DeskShip, type ShipAudit } from "@/lib/platform/review-data";
 import { db } from "@/lib/platform/db";
 import { PAYOUT_REMOVED_ACTION } from "@/lib/platform/payout-removal";
 import { withoutRemovedPasses } from "./endingScore";
 import { answersFromAudit } from "@/lib/platform/review-fields";
+import { SCORE_NOT_RUN } from "@/lib/platform/fraud/no-score";
 import { isFinalResubmit, submissionDeadline } from "@/lib/platform/submission-deadline";
 import type { CollaboratorRow, JournalRow, ProjectNoteRow, ProjectRow, ReviewAuditRow, UserRow } from "./db";
 import { staffIdFor } from "./sample/role-grants";
@@ -44,12 +45,13 @@ export async function staffPeople(ids: readonly string[]): Promise<Map<string, S
 const iso = (date: Date | null | undefined): string | null => (date ? date.toISOString() : null);
 
 export type RealSnapshot = {
-  ships: DeskShip[];
+  ships: DeskListShip[];
   projects: ProjectRow[];
-  journals: JournalRow[];
+  // What the queues total for each ship: the entries' hours only. The entries themselves are loadRealJournals().
+  journalHours: (projectId: number) => Pick<JournalRow, "hours" | "approved_hours">[];
   users: Map<string, UserRow & { hackatime_token: string | null }>;
   handleOf: (personId: string | null | undefined) => string;
-  shipFor: (projectId: number) => DeskShip | null;
+  shipFor: (projectId: number) => DeskListShip | null;
 };
 
 const BASE_USER = {
@@ -79,7 +81,7 @@ export function reviewStatusOf(shipStatus: string): string {
 }
 
 export function projectRow(
-  ship: DeskShip,
+  ship: Omit<DeskShip, "journals">,
   handleOf: (id: string | null | undefined) => string,
   nameOf: (id: string | null | undefined) => string = () => "",
 ): ProjectRow {
@@ -227,9 +229,18 @@ export const loadReal = cache(async (): Promise<RealSnapshot> => {
       hackatime_token: null,
     });
   }
-  const journals: JournalRow[] = ships.flatMap((ship) => ship.journals.map((entry) => journalRow(ship, entry)));
   const byId = new Map(ships.map((ship) => [ship.seq, ship]));
-  return { ships, projects: ships.map((ship) => projectRow(ship, handleOf, nameOf)), journals, users, handleOf, shipFor: (id) => byId.get(id) ?? null };
+  const journalHours: RealSnapshot["journalHours"] = (id) => (byId.get(id)?.journals ?? []).map((entry) => ({ hours: entry.hours, approved_hours: keptHours(entry.keptMinutes) }));
+  return { ships, projects: ships.map((ship) => projectRow(ship, handleOf, nameOf)), journalHours, users, handleOf, shipFor: (id) => byId.get(id) ?? null };
+});
+
+const keptHours = (keptMinutes: number | null): number | null => (keptMinutes != null ? keptMinutes / 60 : null);
+
+// One ship's journal entries in the desk's words, oldest first. A ship the desk does not list has none.
+export const loadRealJournals = cache(async (seq: number): Promise<JournalRow[]> => {
+  const ship = (await loadReal()).shipFor(seq);
+  if (!ship) return [];
+  return (await loadDeskJournals(seq)).map((entry) => journalRow(ship, entry));
 });
 
 // The teams of real ships, accepted and invited ("pending" in the desk's words). Read from the rows and not from the ship's facts,
@@ -271,7 +282,7 @@ export function journalRow(ship: Pick<DeskShip, "seq" | "status">, entry: DeskSh
     title: entry.title,
     content: entry.body,
     hours: entry.hours,
-    approved_hours: kept != null ? kept / 60 : null,
+    approved_hours: keptHours(kept),
     deflation_reason: cut ? (entry.reviewReason ?? "") : null,
     review_action: entry.reviewAction,
     created_at: entry.createdAt.toISOString(),
@@ -341,6 +352,7 @@ async function auditRowsFrom(rows: readonly ShipAudit[]): Promise<{ audits: Revi
       demo_seconds: Number(after.demoSeconds) || 0,
       total_seconds: Number(after.totalSeconds) || 0,
       field_answers: answersFromAudit(after.fieldAnswers),
+      no_fraud_score: after.fraudScore === SCORE_NOT_RUN,
       created_at: row.createdAt.toISOString(),
       player_name: people.get(project.ownerId)?.name ?? "",
       project_name: project.title,

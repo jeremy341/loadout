@@ -52,6 +52,9 @@ function matchesWhere(row: Row, where: Record<string, unknown>): boolean {
   return true;
 }
 
+type KindPrefix = { kind: { startsWith: string } };
+const kindIn = (row: Row, prefixes: KindPrefix[]) => prefixes.some(({ kind }) => (row.kind ?? "").startsWith(kind.startsWith));
+
 const client = {
   person: {
     findUnique: async ({ where }: { where: { id: string } }) => {
@@ -64,8 +67,13 @@ const client = {
   },
   ticket: { findUnique: async () => ticketState },
   botOutbox: {
-    findMany: async ({ where }: { where: { nextAttemptAt: { lte: Date } } }) =>
-      [...rows.values()].filter((row) => row.status === "pending" && (row.nextAttemptAt === undefined || row.nextAttemptAt <= where.nextAttemptAt.lte)),
+    // The claim reads thread rows (OR) and everything else (NOT OR) separately, so the fake tells them apart by kind.
+    findMany: async ({ where }: { where: { nextAttemptAt: { lte: Date }; OR?: KindPrefix[]; NOT?: { OR: KindPrefix[] } } }) =>
+      [...rows.values()].filter((row) =>
+        row.status === "pending"
+        && (row.nextAttemptAt === undefined || row.nextAttemptAt <= where.nextAttemptAt.lte)
+        && (!where.OR || kindIn(row, where.OR))
+        && !(where.NOT && kindIn(row, where.NOT.OR))),
     findUnique: async ({ where }: { where: { id: string } }) => rows.get(where.id) ?? null,
     update: async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
       calls.push({ kind: "update", where, data });
@@ -113,7 +121,7 @@ const client = {
 mock.module("../db", () => ({ ...realDb, db: () => { if (failDbResolution) throw new Error("db resolved"); return client; } }));
 afterAll(() => mock.restore());
 
-const { ackOutbox, claimOutbox, cleanupBotOutbox, enqueue, enqueueChannelInvite, enqueueChannelPost, enqueueTicketResolved, failOutbox } = await import("./outbox-data");
+const { ackOutbox, claimOutbox, cleanupBotOutbox, enqueue, enqueueChannelInvite, enqueueChannelPost, enqueueThreadReply, enqueueTicketResolved, failOutbox } = await import("./outbox-data");
 
 beforeEach(() => {
   rows = new Map();
@@ -217,6 +225,16 @@ describe("claimOutbox limits", () => {
   test("with no limiter (LOADOUT_BOT_DM_LIMITS is off) direct messages are claimed as before", async () => {
     rows.set("r1", dm("r1"));
     expect((await claimOutbox(NOW, null)).map((item) => item.id)).toEqual(["r1"]);
+  });
+});
+
+describe("enqueueThreadReply", () => {
+  const ticket = { id: "t1", channelId: "C12345678", messageTs: "1765100000.000100" };
+
+  test("keeps a long dashboard reply whole, marker included", async () => {
+    const reply = `[by:U12345678] ${"a".repeat(4000)}`;
+    await enqueueThreadReply(ticket, "m1", reply);
+    expect([...rows.values()][0]?.text).toBe(reply);
   });
 });
 

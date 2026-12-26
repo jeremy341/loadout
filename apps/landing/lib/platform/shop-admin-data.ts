@@ -8,7 +8,7 @@
 // API:
 //   listStaffCatalogue()                                   every item that is not deleted, with its stock rows
 //   setShopItemShown(id, shown, actorId, silent?)          shows or hides an item in the participant shop
-//   setShopItemStock(id, option, stock, actorId)           sets one option's units left
+//   setShopItemStock(id, option, stock, actorId, seen)     sets one option's units left, if they are still what the form showed
 //   setShopItemPricing(id, pricing, actorId, now?, silent?) sets the base Ore price and the price links; the seed keeps that price
 //   createShopItem(input, actorId, options)                a new item, for everyone or for one builder (by handle)
 //   editShopItem(id, input, actorId, silent)               name, kind, description, tracks, delivery, limited and price
@@ -97,14 +97,21 @@ export function checkStock(raw: string): number | null {
   return units <= STOCK_MAX ? units : null;
 }
 
-export async function setShopItemStock(id: string, option: string, units: number, actorId: string): Promise<Result> {
+// `seen` is the number the staff form showed. The write only lands while the row still holds it, so a form left open across an order
+// cannot put back a unit that order took.
+export async function setShopItemStock(id: string, option: string, units: number, actorId: string, seen: number): Promise<Result> {
   if (!wholeUpTo(units, STOCK_MAX)) return { ok: false, message: `Enter whole units, from 0 to ${STOCK_MAX.toLocaleString("en-GB")}.` };
   return db().$transaction(async (tx) => {
-    // The order transaction locks this row while it takes units, so this write waits for an order in flight and never undoes it.
-    const row = await tx.shopOptionStock.findUnique({ where: { itemId_option: { itemId: id, option } }, select: { id: true, stock: true } });
+    const where = { itemId_option: { itemId: id, option } };
+    const row = await tx.shopOptionStock.findUnique({ where, select: { id: true } });
     if (!row) return { ok: false as const, message: "That item has no stock row for this option. Run the shop seed first." };
-    await tx.shopOptionStock.update({ where: { id: row.id }, data: { stock: units } });
-    await recordAudit(tx, { actorId, action: "shop.item.stock", targetType: "shop_item", targetId: id, reason: "An owner set the units left.", before: { option, stock: row.stock }, after: { option, stock: units } });
+    // The number is checked by the write itself: it waits for an order holding the row, then matches the row as that order left it.
+    const written = await tx.shopOptionStock.updateMany({ where: { id: row.id, stock: seen }, data: { stock: units } });
+    if (written.count !== 1) {
+      const now = await tx.shopOptionStock.findUnique({ where, select: { stock: true } });
+      return { ok: false as const, message: `The units left changed while this page was open: there are ${now?.stock ?? 0} now. Check the number and save again.` };
+    }
+    await recordAudit(tx, { actorId, action: "shop.item.stock", targetType: "shop_item", targetId: id, reason: "An owner set the units left.", before: { option, stock: seen }, after: { option, stock: units } });
     return { ok: true as const };
   });
 }

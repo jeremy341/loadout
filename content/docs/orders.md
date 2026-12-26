@@ -10,7 +10,7 @@ The Shop turns Ore into gear. **Ordering hasn't opened yet.** The rules below de
 
 ## Your wishlist {#wishlist}
 
-A wishlist item **reserves nothing**: it doesn't hold stock, and it doesn't lock the price. The price you see always comes from your level at that moment. A wishlist holds up to 100 items. [owner: confirm] whether saving opens before ordering.
+A wishlist item **reserves nothing**: it doesn't hold stock, and it doesn't lock the price. The price you see always comes from your level at that moment. A wishlist holds up to 100 items. Whether saving opens before ordering is still to be decided.
 
 ## Placing an order {#place}
 
@@ -32,7 +32,7 @@ Your order moves through four steps:
 | Shipped | It's on its way. The order shows the tracking number. |
 | Delivered | It has arrived. |
 
-The Orders page shows the day each step was reached. An order can also end as **Cancelled**. [owner: confirm] the final set of order states.
+The Orders page shows the day each step was reached. An order can also end as **Cancelled**. The final set of order states isn't settled yet.
 
 ## Can I cancel? {#cancel}
 

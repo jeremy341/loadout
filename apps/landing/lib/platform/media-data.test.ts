@@ -89,6 +89,8 @@ function deleteHarness(options: { found?: boolean; statusAtWrite?: string; entry
     },
     project: { findFirst: async () => ({ status: options.statusAtWrite ?? "draft" }) },
     journalMedia: {
+      // The decided-entry read: the photo here is on no decided entry.
+      findFirst: async () => null,
       update: async () => {
         rec.events.push("update");
       },

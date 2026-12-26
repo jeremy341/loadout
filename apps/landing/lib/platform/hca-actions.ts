@@ -181,10 +181,12 @@ export async function bindIdentity(identity: HcaIdentity, now = new Date()): Pro
         if (updated.count !== 1) return { error: "server_error" };
       } else {
         // HCA's primary email is the sign-in identity, so a changed address follows it. Ownership and the email lookup both read
-        // this column. decideBinding already refused any address held by a different identity, so this write cannot collide.
+        // this column. An address another account already holds is left where it is: the column is unique, and writing it would
+        // fail every later sign-in of this person.
+        const follows = identity.email && (!byEmail || byEmail.id === decision.personId);
         await tx.person.update({
           where: { id: decision.personId },
-          data: identity.email ? { ...synced, email: identity.email } : synced,
+          data: follows ? { ...synced, email: identity.email! } : synced,
         });
       }
       // Re-check inside the transaction: a ban applied while we were binding must not hand back an id for a closed account.

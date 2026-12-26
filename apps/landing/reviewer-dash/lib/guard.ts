@@ -45,7 +45,8 @@ export async function secondPassSlackIds(): Promise<string[]> {
 // Once per request, however many components ask.
 export const getAccess = cache(async (): Promise<AdminAccess | null> => {
   const viewer = await readViewer();
-  if (!viewer) return null;
+  // An impersonated account has no desk access, and none is rebuilt from that account's roles below.
+  if (!viewer || viewer.impersonation) return null;
   // The handle is display only (a fixture handle for the sample team, the Person id otherwise). The overlay is keyed by the
   // stable Person id, with the email accepted as well for entries written before ids were stored. A display name never decides
   // a role, so two people who share one cannot share a role change or a claim.

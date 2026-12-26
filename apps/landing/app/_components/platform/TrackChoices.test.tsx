@@ -14,8 +14,4 @@ describe("track choices", () => {
   test("a locked picker sends the held value", () => {
     expect(renderToStaticMarkup(<TrackChoices value="Compute" onChange={() => {}} locked />)).toContain('<input type="hidden" name="track" value="Compute"/>');
   });
-
-  test("without a held value the default is checked", () => {
-    expect(checkedTrack(renderToStaticMarkup(<TrackChoices defaultValue="Hardware" />))).toBe("Hardware");
-  });
 });

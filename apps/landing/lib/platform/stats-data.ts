@@ -9,6 +9,7 @@ import { LIVE_PROJECT } from "./project-shelf";
 import type { Prisma } from "../generated/prisma/client";
 import { db } from "./db";
 import { TRACKS } from "./progress";
+import { SPONSOR_ROLE } from "./sponsor-login";
 import {
   ACTIVE_BUILDER_DAYS,
   buildOverview,
@@ -26,6 +27,9 @@ export type SnapshotRow = { kind: SnapshotKind; data: Prisma.InputJsonValue };
 
 const MS_KEY = "\u0000";
 
+// Sponsor guest accounts are visitors, so the public builder counts leave them out.
+const NOT_GUEST = { roles: { none: { role: SPONSOR_ROLE } } };
+
 function midnight(day: string): Date {
   return new Date(`${day}T00:00:00.000Z`);
 }
@@ -36,12 +40,12 @@ export async function computeSnapshots(now: Date): Promise<{ day: string; rows: 
   const weekFrom = midnight(windowStartDay(day, WEEK_DAYS));
 
   const [totalBuilders, journalAuthors, hourPeople, hoursTotal, shipped, perName, hackatimeProjects, visible] = await Promise.all([
-    db().person.count({ where: { handle: { not: null }, bannedAt: null } }),
-    db().journalEntry.findMany({ where: { createdAt: { gte: activeFrom } }, distinct: ["authorId"], select: { authorId: true } }),
-    db().hoursDay.findMany({ where: { day: { gte: activeFrom }, seconds: { gt: 0 } }, distinct: ["personId"], select: { personId: true } }),
+    db().person.count({ where: { handle: { not: null }, bannedAt: null, ...NOT_GUEST } }),
+    db().journalEntry.findMany({ where: { createdAt: { gte: activeFrom }, author: NOT_GUEST }, distinct: ["authorId"], select: { authorId: true } }),
+    db().hoursDay.findMany({ where: { day: { gte: activeFrom }, seconds: { gt: 0 }, person: NOT_GUEST }, distinct: ["personId"], select: { personId: true } }),
     db().hoursDay.aggregate({ _sum: { seconds: true } }),
     db().project.count({ where: { firstShippedAt: { not: null }, ...LIVE_PROJECT } }),
-    db().hoursDay.groupBy({ by: ["personId", "hackatimeName"], _sum: { seconds: true } }),
+    db().hoursDay.groupBy({ by: ["personId", "hackatimeName"], where: { person: NOT_GUEST }, _sum: { seconds: true } }),
     db().hackatimeProject.findMany({ select: { personId: true, name: true, project: { select: { track: true } } } }),
     db().person.findMany({ where: { statsVisible: true, bannedAt: null, handle: { not: null } }, select: { id: true, handle: true } }),
   ]);

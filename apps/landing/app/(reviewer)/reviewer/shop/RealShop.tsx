@@ -88,6 +88,8 @@ function StockForm({ item, option, units }: { item: StaffCatalogueItem; option: 
     <form action={setItemStock} className="flex items-center gap-2">
       <input type="hidden" name="id" value={item.id} />
       <input type="hidden" name="option" value={option} />
+      {/* The number this form showed. The save is refused if the stock has moved since. */}
+      <input type="hidden" name="seen" value={units} />
       {option && <span className="hc-caption text-xs">{option}</span>}
       <Input name="stock" type="number" min={0} max={STOCK_MAX} step={1} defaultValue={units} aria-label={label} className="w-24" />
       <ActionButton variant="ghost" size="sm" pendingLabel="Saving...">Save</ActionButton>
@@ -116,7 +118,7 @@ function ItemRow({ item }: { item: StaffCatalogueItem }) {
         {item.stock.length === 0 ? (
           <span className="hc-caption text-sm">No stock row: run the shop seed.</span>
         ) : (
-          <div className="flex flex-col gap-1">{item.stock.map((row) => <StockForm key={row.option} item={item} option={row.option} units={row.units} />)}</div>
+          <div className="flex flex-col gap-1">{item.stock.map((row) => <StockForm key={`${row.option}:${row.units}`} item={item} option={row.option} units={row.units} />)}</div>
         )}
       </td>
       <td data-end><ShowForm item={item} /></td>

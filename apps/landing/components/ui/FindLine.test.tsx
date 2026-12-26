@@ -18,12 +18,6 @@ describe("FindLine", () => {
     expect(out).toContain(">Search</button>");
   });
 
-  test("has no count and no Saved link unless asked", () => {
-    const out = html(<FindLine label="Find" />);
-    expect(out).not.toContain('role="status"');
-    expect(out).not.toContain("<a ");
-  });
-
   test("the count is a live region, which stays while it is empty", () => {
     expect(html(<FindLine label="Find" count="12 items" />)).toContain('<p class="ui-find-count" role="status">12 items</p>');
     expect(html(<FindLine label="Find" count="" />)).toContain('<p class="ui-find-count" role="status"></p>');

@@ -565,3 +565,12 @@ Owner decision: journal edits, the public journal link and the project actions b
 - The pending-queue poll writes no audit row when allowed (refusals still do) and pauses while the tab is hidden.
 - Archive, unarchive, reject, restore and send back to review work on real ships (`lib/platform/desk-extras.ts`, `review-actions.ts`). Owners only, never on their own or a team project, with a reason and an audit row. Rejected is a flag beside the status. Send back takes back the Ore the ship earned (the same code as Unship) and puts it at the front of the first-pass queue.
 - Spot check counts claimed ships, as its list does. A decided ban proposal returns to Proposed bans when no ship follows. `/second-pass?view=bans` opens Proposed bans. Desk text says Spot check.
+
+## Hand edits the copy script would have undone (25 Dec 2026)
+
+These copied files had been edited here but were not in `ADJUSTED.txt`, so a re-run of the copy script would have put Pixl's version back. They are listed now:
+
+- `DoubleDipBanner.tsx`, `doubleDip.test.ts`: LOADOUT wording for the double-dip notice.
+- `OptionsEditor.tsx`: accessible names on its controls.
+- `bklitTheme.ts`, `components/charts/grid-lines.tsx`: chart colours come from the desk tokens.
+- `lib/endingScore.ts`: the scoring window comes from LOADOUT's environment variables.

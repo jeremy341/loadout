@@ -539,7 +539,7 @@ export function ReviewDetailTabs({
                 ? (Object.keys(SECTION_LABEL) as AuditHeader[]).filter((h) => sections[h]?.trim())
                 : [];
               const answers = v.field_answers ?? [];
-              const hasMore = sectionKeys.length > 0 || !!v.note?.trim() || answers.length > 0;
+              const hasMore = sectionKeys.length > 0 || !!v.note?.trim() || answers.length > 0 || !!v.no_fraud_score;
               return (
                 <li key={v.id} className="hc-list-row p-3">
                   <details className="hc-details">
@@ -559,6 +559,7 @@ export function ReviewDetailTabs({
                       <Muted className="text-xs font-normal">{formatDateTime(v.created_at)}</Muted>
                     </summary>
                     <div className="hc-details-body flex flex-col gap-3">
+                      {v.no_fraud_score && <p className="text-sm font-bold">No fraud score was run.</p>}
                       {v.note?.trim() && <Section label="Note to builder">{v.note}</Section>}
                       {sections && sectionKeys.map((h) => (
                         <Section key={h} label={SECTION_LABEL[h]}>

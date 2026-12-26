@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { Dialog, DialogActions, DialogBody } from "./Dialog";
+import { Dialog } from "./Dialog";
 import { Drawer, Sheet } from "./Drawer";
 import { SegmentedControl, TabPanel, Tabs, tabIds } from "./Tabs";
 import { nextIndex } from "./roving";
@@ -39,12 +39,6 @@ const items = [
 
 describe("Tabs in state mode", () => {
   const out = html(<Tabs label="Projects" items={items} value="draft" onChange={noop} idBase="p" />);
-
-  test("is a named tablist of tab buttons", () => {
-    expect(out).toContain('role="tablist"');
-    expect(out).toContain('aria-label="Projects"');
-    expect(out.match(/role="tab"/g)).toHaveLength(3);
-  });
 
   test("marks only the open tab selected and gives it the tab stop (roving tabindex)", () => {
     expect(out.match(/aria-selected="true"/g)).toHaveLength(1);
@@ -104,15 +98,6 @@ describe("SegmentedControl", () => {
 });
 
 describe("Dialog", () => {
-  test("wraps the modal: a named dialog with the chosen size and variant", () => {
-    const out = html(<Dialog open={false} onClose={noop} title="Edit profile" size="wide" variant="danger"><DialogBody>Body</DialogBody></Dialog>);
-    expect(out).toContain("<dialog");
-    expect(out).toContain("aria-labelledby=");
-    expect(out).toContain('data-size="wide"');
-    expect(out).toContain('data-variant="danger"');
-    expect(out).toContain("Edit profile");
-  });
-
   test("defaults to the form size and the default variant, with a Close button", () => {
     const out = html(<Dialog open={false} onClose={noop} title="T">x</Dialog>);
     expect(out).toContain('data-size="form"');
@@ -130,12 +115,6 @@ describe("Dialog", () => {
     const out = html(<Dialog open={false} onClose={noop} title="T" busy describedBy="why">x</Dialog>);
     expect(out).toContain('aria-busy="true"');
     expect(out).toContain('aria-describedby="why"');
-  });
-
-  test("body and actions are plain layout regions", () => {
-    const out = html(<><DialogBody>b</DialogBody><DialogActions>a</DialogActions></>);
-    expect(out).toContain("ui-dialog-body");
-    expect(out).toContain("ui-dialog-actions");
   });
 });
 

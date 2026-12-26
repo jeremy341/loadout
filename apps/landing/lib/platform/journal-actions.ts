@@ -7,10 +7,11 @@
 //   addJournalEntry     projectId, title, body, hours, photos (JSON [{id, alt}], optional), lapseUrl (Hardware only, optional)
 //   updateJournalEntry  entryId, title, body, hours, photos, lapseUrl
 // Photos are uploaded first (app/api/journal-media); saving the entry they were added to attaches them and stores their alt text.
-// On an update the photos list is the whole truth: a photo the entry held that is not in the list is removed.
+// On an update the photos list is the whole truth: a photo the entry held that is not in the list is removed. On an entry a reviewer
+// decided (journal.ts DECIDED_ENTRY) such a save is refused instead, as the delete route refuses it: those photos stay.
 //   deleteJournalEntry  entryId
 // An entry can be edited or deleted while the project is open, reviewed or not. An approved entry keeps its hours and cannot be
-// deleted, so the same work cannot be paid twice.
+// deleted, so the same work cannot be paid twice. A decided entry keeps its photos through an edit; new ones can be added.
 // Every write checks that the project is still open and makes its change under the project's journal lock (journal-lock.ts), so a
 // ship that submits the project at the same moment either sees this change or refuses it.
 import { NOT_ARCHIVED } from "./project-shelf";
@@ -18,7 +19,7 @@ import { revalidatePath } from "next/cache";
 import type { FormState } from "./actions";
 import { db } from "./db";
 import { admissionRefusal } from "./eligibility-gate";
-import { checkJournalBody, checkJournalHours, checkJournalText, checkJournalTitle, journalOpen } from "./journal";
+import { checkJournalBody, checkJournalHours, checkJournalText, checkJournalTitle, DECIDED_ENTRY, journalOpen, KEPT_PHOTO_MESSAGE } from "./journal";
 import { checkPhotoAlt, MAX_PHOTOS_PER_ENTRY } from "./journal-writer";
 import { lockProjectJournal } from "./journal-lock";
 import { checkLapseUrl, validateLapseUrl } from "./lapse";
@@ -257,6 +258,11 @@ export async function updateJournalEntry(_prev: JournalFormState, formData: Form
     if (!journalOpen(entry.project.status)) return { ok: false as const, state: error(LOCKED) };
     // Approved hours are already paid, so they stay. The words and photos can still change.
     if (entry.status === "approved" && entry.hours !== hours.value) return { ok: false as const, state: error("These hours are already approved, so they can\'t change.", "hours") };
+    // Asked before any write: a save that would take a photo off a decided entry changes nothing.
+    if (formData.has("photos")) {
+      const taken = await tx.journalMedia.count({ where: { entryId: entry.id, kind: "photo", deletedAt: null, id: { notIn: photos.value.map((photo) => photo.id) }, entry: DECIDED_ENTRY } });
+      if (taken > 0) return { ok: false as const, state: error(KEPT_PHOTO_MESSAGE) };
+    }
     const updated = await tx.journalEntry.updateMany({
       where: { id: entry.id, authorId: viewer.id },
       data: { title: title.value, body: body.value, hours: hours.value, lapseUrl: entry.project.track === "Hardware" ? lapse.value : null, editedAt: new Date() },

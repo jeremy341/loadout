@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { McpServer } from "@modelcontextprotocol/server";
 import type { BanRow, JournalRow, ProjectRow, ShippedProject } from "../db";
 import type { AdminAccess } from "../roles";
+import { DEFAULT_PAY } from "@/lib/platform/pay-settings";
 import { testAccess } from "./testAccess";
 import { TOOLS, registerMcpTools, toolsFor, type McpCallEvent, type McpSources } from "./tools";
 
@@ -107,6 +108,28 @@ function sources(over: Partial<McpSources> = {}, calls: Calls = { propose: [], l
     laterStages: async () => ({ secondPass: 4, proposedBans: 1 }),
     project: async (id) => (id === 100001 ? { project: project(), journals: [journal] } : null),
     firstPassAccess: async () => ({ ok: true }),
+    shipEvidence: async () => ({
+      collaborators: [],
+      hackatime: [{ userId: "p-builder", name: SECRETS.real_name, report: { totalSeconds: 5400 } as never }],
+      aiCheck: { detail: { humanSeconds: 2700, aiSeconds: 900, summary: SECRETS.ai_review_summary } },
+      sinceApproval: false,
+    }),
+    statsAudits: async () => [
+      { ...(SECRETS as object), reviewer: "otter (p-rev)", actor_id: "p-rev", project_id: 1, verdict: "approved", approved_hours: 3, total_seconds: 100, created_at: "2026-12-20T00:00:00Z", audit_note: SECRETS.review_note },
+      { reviewer: "heron (p-other)", project_id: 2, verdict: "needs_changes", approved_hours: null, total_seconds: 0, created_at: "2026-11-01T00:00:00Z" },
+    ] as never,
+    reviewerEarnings: async () => new Map([["otter (p-rev)", 6]]),
+    teamMacros: async () => [{ id: "m1", trigger: "/demo", label: "Demo link", text: "Please add a demo link.", createdById: SECRETS.email } as never],
+    reviewFields: async () => [
+      { id: "f1", label: "Ran it?", help: "", kind: "checkbox", options: [], required: true, tracks: [], position: 0, archived: false },
+      { id: "f2", label: "Old question", help: "", kind: "text", options: [], required: false, tracks: [], position: 1, archived: true },
+    ],
+    paySettings: async () => ({ ...DEFAULT_PAY, bonusPercent: 200, bonusEndsAt: "2027-01-01T00:00:00Z" }),
+    customRequests: async (statuses) => ({
+      open: true,
+      total: 1,
+      rows: [{ ...(SECRETS as object), id: `${statuses[0]}abcdef`, personId: "p-builder", handle: "kestrel", itemName: "Scope\u202e probe", country: "DE", status: statuses[0]!, createdAt: new Date("2026-12-01T00:00:00Z"), updatedAt: new Date("2026-12-19T00:00:00Z") } as never],
+    }),
     reviewAudits: async () => [
       { verdict: "approved", created_at: "2026-12-20T00:00:00Z" },
       { verdict: "approved", created_at: "2026-12-01T00:00:00Z" },
@@ -312,6 +335,73 @@ describe("read tools return only allowlisted fields", () => {
   test("loadout_stats says where its figures came from", async () => {
     expect(await run("loadout_stats", owner())).toEqual({ data_source: "live", stats: { players: 3, projects: 2 } });
     expect((await run("loadout_stats", owner(), {}, sources({ overview: async () => ({ source: "unavailable" }) }))).data_source).toBe("unavailable");
+  });
+});
+
+describe("review settings, stats and custom requests", () => {
+  const roles = (name: string) => [helper(), reviewer(), fulfiller(), testAccess("p-mod", ["moderator"]), owner()].map((a) => toolsFor(a).some((t) => t.name === name));
+
+  test("macros, fields and stats are a reviewer's; pay settings and custom requests are an owner's", () => {
+    for (const name of ["review_macros", "review_fields", "review_stats"]) expect(roles(name)).toEqual([false, true, false, false, true]);
+    for (const name of ["review_pay_settings", "custom_requests"]) expect(roles(name)).toEqual([false, false, false, false, true]);
+  });
+
+  test("the review page tools need the guidelines acknowledged", () => {
+    for (const name of ["review_macros", "review_fields", "review_stats"]) expect(tool(name).guidelines).toBe(true);
+  });
+
+  test("review_pay_settings reports the rates and a running bonus, and needs a database", async () => {
+    const out = await run("review_pay_settings", owner());
+    expect(out).toMatchObject({ rates_ore: { t1Approve: 2, t2Ban: 2 }, bonus_percent: 200, bonus_active: true });
+    await expect(run("review_pay_settings", owner(), {}, sources({ paySettings: async () => null }))).rejects.toThrow("database");
+  });
+
+  test("review_macros lists built-in and team macros only by their allowlisted fields", async () => {
+    const out = await run("review_macros", reviewer());
+    const macros = out.macros as { from: string; trigger: string }[];
+    expect(macros.filter((m) => m.from === "team")).toEqual([expect.objectContaining({ trigger: "/demo" })]);
+    expect(macros.some((m) => m.from === "built_in" && m.trigger === "/ai")).toBe(true);
+    // Not expectClean: the built-in texts hold the word "Does", which contains the surname in SECRETS.
+    expect(JSON.stringify(out)).not.toContain(SECRETS.email);
+  });
+
+  test("review_fields leaves out archived fields", async () => {
+    const out = await run("review_fields", reviewer());
+    expect((out.fields as { id: string }[]).map((f) => f.id)).toEqual(["f1"]);
+  });
+
+  test("review_stats hides earnings and average time from non-owners", async () => {
+    const out = await run("review_stats", reviewer());
+    const rows = out.reviewers as Record<string, unknown>[];
+    expect(rows.map((r) => r.name)).toEqual(["otter", "heron"]);
+    expect(out.your_week).toEqual({ reviews: 1, minimum: 15 });
+    for (const row of rows) {
+      expect(row).not.toHaveProperty("earned_ore");
+      expect(row).not.toHaveProperty("avg_seconds");
+    }
+    expectClean(out);
+    const forOwner = await run("review_stats", owner());
+    expect((forOwner.reviewers as Record<string, unknown>[])[0]).toMatchObject({ earned_ore: 6, avg_seconds: 100, hours_approved: 3 });
+    expectClean(forOwner);
+  });
+
+  test("custom_requests carries no buyer identity and strips unsafe text", async () => {
+    const out = await run("custom_requests", owner());
+    const text = JSON.stringify(out);
+    for (const leak of ["p-builder", "kestrel", "\u202e"]) expect(text).not.toContain(leak);
+    expect((out.to_quote as { requests: unknown[] }).requests).toEqual([expect.objectContaining({ ref: "CO-ABCDEF", item: "Scope probe", idle_days: 2 })]);
+    expectClean(out);
+    await expect(run("custom_requests", owner(), {}, sources({ customRequests: async () => null }))).rejects.toThrow("not connected");
+  });
+
+  test("review_project_evidence shows stored hours and the AI share, but no share on your own project", async () => {
+    const real = sources({ project: async () => ({ project: project({ id: 100001 }), journals: [journal] }) });
+    const out = await run("review_project_evidence", reviewer(), { id: 100001 }, real);
+    expect(out.hours).toMatchObject({ hackatime: 1.5, journals: 2 });
+    expect(out.ai_share).toMatchObject({ ai_percent: 25, tracked_ai_hours: 0.3 });
+    expectClean(out);
+    const mine = sources({ project: async () => ({ project: project(), journals: [{ ...journal, user_id: "p-rev" }] }) });
+    expect((await run("review_project_evidence", reviewer(), { id: 100001 }, mine)).ai_share).toBeNull();
   });
 });
 

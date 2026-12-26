@@ -2,6 +2,11 @@ import { Prisma } from "@/lib/generated/prisma/client";
 import { databaseConfigured, db } from "@/lib/platform/db";
 import { listDeskRows } from "@/lib/platform/fulfilment-desk-data";
 import { parseDeskFilters } from "@/lib/platform/fulfilment-desk";
+import { customOrdersEnabled } from "@/lib/platform/custom-orders";
+import { checkAsOf, shipChecksForSeq } from "@/lib/platform/fraud/checks";
+import { loadPaySettings } from "@/lib/platform/pay-settings-data";
+import { listReviewFields } from "@/lib/platform/review-fields-data";
+import { listTeamMacros } from "@/lib/platform/team-macros-data";
 import * as moderation from "@/lib/platform/moderation-data";
 import * as records from "@/lib/platform/records-data";
 import { ownerEmails, secondPassEmails } from "@/lib/platform/session";
@@ -14,9 +19,16 @@ import {
   listProposedBanProjects,
   pageReports,
   listReviewAudits,
+  listReviewAuditsForProject,
+  listCollaboratorsForProject,
+  listStatsAudits,
   listShippedProjects,
 } from "../db";
 import { loadOverview } from "../deskViews";
+import { fetchHackatimeReportsForProject } from "../hackatime";
+import { isRealReviewId } from "../reviewerSamples";
+import { earningsByReviewer } from "../reviewerRecords";
+import { lastApprovalAt, newWorkCheck } from "../sinceApproval";
 import type { AdminAccess } from "../roles";
 import { store } from "../sample/store";
 import { sessionFor } from "../session";
@@ -81,6 +93,41 @@ export const liveSources: McpSources = {
   firstPassAccess: (id, viewer) => firstPassAccess(id, viewer, false),
 
   reviewAudits: (viewer) => listReviewAudits(1000, viewer),
+
+  // The reads of the review page (app/(reviewer)/reviewer/review/[id]/page.tsx) behind its hours and AI share.
+  async shipEvidence(p) {
+    const id = Number(p.id);
+    const real = isRealReviewId(id);
+    const collaborators = await listCollaboratorsForProject(id);
+    const hackatime = await fetchHackatimeReportsForProject(id, [
+      { userId: p.user_id, name: p.users?.display_name ?? p.user_id, sampleIdentity: p.users?.slack_id ?? undefined, sampleProjectNames: p.hackatime_projects ?? [] },
+      ...collaborators
+        .filter((c) => c.status === "accepted")
+        .map((c) => ({ userId: c.user_id, name: c.users?.display_name ?? c.user_id, sampleIdentity: c.users?.slack_id ?? undefined, sampleProjectNames: c.hackatime_projects ?? [] })),
+    ]);
+    const approvedOn = real && Number(p.prior_approved_hours) > 0 ? lastApprovalAt(await listReviewAuditsForProject(id)) : null;
+    const checks = real ? await shipChecksForSeq(id) : { current: [] };
+    const now = checks.current.find((row) => row.kind === "fraudy" && row.status !== "error") ?? null;
+    const aiCheck = approvedOn ? newWorkCheck(now, await checkAsOf(id, "fraudy", new Date(approvedOn))) : now;
+    return { collaborators, hackatime, aiCheck, sinceApproval: approvedOn !== null };
+  },
+
+  statsAudits: () => listStatsAudits(),
+  reviewerEarnings: () => earningsByReviewer(),
+  teamMacros: () => listTeamMacros(),
+  reviewFields: async () => (databaseConfigured() ? listReviewFields() : []),
+  paySettings: async () => (databaseConfigured() ? loadPaySettings() : null),
+
+  // The query of the Custom requests tab (app/(reviewer)/reviewer/fulfillment/custom/page.tsx), without the builder.
+  async customRequests(statuses, limit) {
+    if (!databaseConfigured()) return null;
+    const where = { status: { in: [...statuses] } };
+    const [total, rows] = await Promise.all([
+      db().customOrder.count({ where }),
+      db().customOrder.findMany({ where, orderBy: { updatedAt: "asc" }, take: limit, select: { id: true, itemName: true, country: true, status: true, createdAt: true, updatedAt: true } }),
+    ]);
+    return { total, rows, open: customOrdersEnabled() };
+  },
 
   // The same answer as getGuidelinesAck (sample/records.ts), keyed by the token owner's Person id instead of the signed-in cookie.
   async guidelinesVersion(access) {

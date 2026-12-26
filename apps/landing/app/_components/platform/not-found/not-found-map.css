@@ -1,6 +1,8 @@
 /* The participant 404. Centred in the room the frame leaves; tokens only, shared title and buttons. */
 .pf .pf-nf { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--pf-space-4); min-height: calc(100dvh - 160px); min-width: 0; text-align: center; }
 .pf .pf-nf > * { margin: 0; max-width: 100%; }
-.pf .pf-nf-code { font-family: var(--pf-font-display); font-size: clamp(96px, 18vw, 200px); line-height: 1; color: var(--pf-ac); }
+.pf .pf-nf-code { font-family: var(--font-pixel-base), monospace; font-weight: 700; font-size: clamp(96px, 18vw, 200px); line-height: 1; color: var(--pf-ac); }
 .pf .pf-nf-path { font-family: var(--pf-font-mono); overflow-wrap: anywhere; }
 .pf .pf-nf-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--pf-space-3); }
+/* With the sidebar there is no top bar, so the box runs the full height and its middle is the middle of the screen. */
+@media (min-width: 900px) { .pf .pf-nf[data-variant="shell"] { min-height: calc(100dvh - 24px); margin-bottom: calc(-1 * var(--pf-space-8, 64px)); } }

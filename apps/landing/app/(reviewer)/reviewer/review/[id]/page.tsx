@@ -62,6 +62,7 @@ import { fieldsForTrack } from "@/lib/platform/review-fields";
 import { ClampText } from "@/reviewer-dash/app/_components/ClampText";
 import { journalPhotos } from "@/reviewer-dash/lib/journalPhotos";
 import { doubleDipCheck } from "@/reviewer-dash/lib/doubleDipCheck";
+import { FraudNote } from "@/reviewer-dash/app/_components/FraudNote";
 import { DoubleDipBanner } from "@/reviewer-dash/app/_components/DoubleDipBanner";
 import { ChecksToLookAt, FraudChecksPanel } from "@/reviewer-dash/app/_components/FraudChecksPanel";
 import { ReviewPipelineSteps } from "@/reviewer-dash/app/_components/ReviewPipelineSteps";
@@ -644,6 +645,12 @@ export default async function ReviewDetail({
   const reviewTab = (
     <div className="flex flex-col gap-4 pt-4">
       {firstPassBlock}
+      {/* Read where the verdict is made, by the same people who may see the fraud score. */}
+      {isReal && isFinalStage && (canViewAiTime || access.canFraudReview) && (
+        <Suspense fallback={null}>
+          <FraudNote projectId={p.id} />
+        </Suspense>
+      )}
       {canReview ? (
         <>
           <Card>

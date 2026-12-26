@@ -77,6 +77,11 @@
   display: none;
 }
 
+/* The fraud note stands apart from the first-pass line above it. */
+.rv-fraud-note {
+  margin-block: var(--s-2);
+}
+
 /* The "Set" status takes no dot until it has something to say. */
 .rv-evidence .hc-save-status:empty::before {
   display: none;

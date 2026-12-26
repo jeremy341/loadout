@@ -26,7 +26,7 @@ export default function ThemeToggle({ settings }: { settings: StaffSettings }) {
   return (
     <button type="button" className="hc-btn hc-btn-ghost hc-btn-sm reviewer-theme-switch" aria-pressed={light} onClick={(event) => fadeTheme(event, flip)} title="Switch between light and dark">
       <Icon glyph={light ? "moon" : "sun"} size={20} className="rv-topbar-icon" />
-      <span className="rv-topbar-word">{light ? "Dark" : "Light"}</span>
+      <span className="sr-only">{light ? "Dark" : "Light"}</span>
     </button>
   );
 }

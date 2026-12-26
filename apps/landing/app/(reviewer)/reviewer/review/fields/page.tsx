@@ -5,14 +5,14 @@ import { FIELDS_MAX, HELP_MAX, LABEL_MAX, REVIEW_FIELD_KINDS, type ReviewField }
 import { TRACKS } from "@/lib/platform/progress";
 import { ActionButton, Badge, Card, CardHeader, Checkbox, Details, EmptyState, Field, Flash, Input, NativeSelect, Textarea } from "@/reviewer-dash/app/_ui/ui";
 import { addReviewField, archiveReviewField, editReviewField, moveField } from "./actions";
+import { DeskForm } from "../../fulfillment/DeskForm";
+import "../../fulfillment/desk.css";
 
 export const metadata = { title: "Review fields" };
 export const dynamic = "force-dynamic";
 
 const KIND_LABEL: Record<ReviewField["kind"], string> = { checkbox: "Tick box", text: "Text", number: "Number", select: "Choice" };
 const OK_MESSAGE: Record<string, string> = {
-  added: "Field added.",
-  saved: "Field saved.",
   archived: "Field archived. Old reviews keep their answers.",
   restored: "Field restored.",
   moved: "Order saved.",
@@ -60,11 +60,10 @@ function FieldRow({ field, first, last }: { field: ReviewField; first: boolean; 
           <Badge tone="neutral">{field.tracks.length === 0 ? "Every track" : field.tracks.join(", ")}</Badge>
         </summary>
         <div className="hc-details-body flex flex-col gap-4">
-          <form action={editReviewField} className="flex flex-col gap-4">
+          <DeskForm action={editReviewField} submit="Save field" pending="Saving..." variant="outline">
             <input type="hidden" name="id" value={field.id} />
             <FieldInputs field={field} />
-            <div><ActionButton variant="outline" pendingLabel="Saving...">Save field</ActionButton></div>
-          </form>
+          </DeskForm>
           <div className="flex flex-wrap gap-2">
             {!field.archived && (
               <form action={moveField} className="flex gap-2">
@@ -113,11 +112,10 @@ export default async function ReviewFieldsPage({ searchParams }: { searchParams:
         )}
       </Card>
       {live.length < FIELDS_MAX && (
-        <Details summary="Add a field" open={Boolean(error)}>
-          <form action={addReviewField} className="flex flex-col gap-4">
+        <Details summary="Add a field">
+          <DeskForm action={addReviewField} submit="Add field" pending="Adding..." variant="outline">
             <FieldInputs />
-            <div><ActionButton variant="outline" pendingLabel="Adding...">Add field</ActionButton></div>
-          </form>
+          </DeskForm>
         </Details>
       )}
       {archived.length > 0 && (

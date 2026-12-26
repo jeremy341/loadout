@@ -1,62 +1,48 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import type { FormState } from "@/lib/platform/actions";
 import { requirePage } from "@/reviewer-dash/lib/guard";
-import { checkAgeExceptionDraft, grantAgeException } from "@/lib/platform/records-data";
+import { checkAgeExceptionDraft, grantAgeException, removeAgeException } from "@/lib/platform/records-data";
 
 const PAGE = "/review/age-exceptions";
 const MAX_PROJECT_ID_LENGTH = 64;
-
-type AgeExceptionErrorCode =
-  | "invalid-handle"
-  | "short-justification"
-  | "long-justification"
-  | "project-id-too-long"
-  | "unknown-builder"
-  | "duplicate"
-  | "unknown-project"
-  | "project-builder-mismatch"
-  | "failed";
 
 function field(formData: FormData, name: string): string {
   const value = formData.get(name);
   return typeof value === "string" ? value : "";
 }
 
-function safeGrantError(error: unknown): AgeExceptionErrorCode {
-  const message = error instanceof Error ? error.message : "";
-  if (message === "No builder has that handle.") return "unknown-builder";
-  if (message === "This handle already has an exception.") return "duplicate";
-  if (message === "That project does not exist.") return "unknown-project";
-  if (message === "That project belongs to someone else.") return "project-builder-mismatch";
-  return "failed";
-}
+// What the form says back. A refusal is returned, not redirected to, so what the owner typed stays in the fields.
+const REFUSALS = new Set(["No builder has that handle.", "This handle already has an exception.", "That project does not exist.", "That project belongs to someone else."]);
 
-function validationError(checkReason: string): AgeExceptionErrorCode {
-  if (checkReason === "Enter a handle.") return "invalid-handle";
-  if (checkReason.startsWith("Write a justification")) return "short-justification";
-  return "long-justification";
-}
+const refuse = (message: string): FormState => ({ status: "error", message });
 
-function fail(code: AgeExceptionErrorCode): never {
-  redirect(`${PAGE}?error=${code}`);
-}
-
-export async function addAgeException(formData: FormData): Promise<void> {
+export async function addAgeException(_previous: FormState, formData: FormData): Promise<FormState> {
   const access = await requirePage("owner");
   const handle = field(formData, "handle").trim();
   const justification = field(formData, "justification");
   const rawProjectId = field(formData, "projectId").trim();
 
   const check = checkAgeExceptionDraft(handle, justification, []);
-  if (!check.ok) fail(validationError(check.reason));
-  if (rawProjectId.length > MAX_PROJECT_ID_LENGTH) fail("project-id-too-long");
+  if (!check.ok) return refuse(check.reason);
+  if (rawProjectId.length > MAX_PROJECT_ID_LENGTH) return refuse("That ship number is too long.");
 
   try {
     await grantAgeException(handle, justification, access.session.personId, rawProjectId || null);
   } catch (error) {
-    fail(safeGrantError(error));
+    const message = error instanceof Error ? error.message : "";
+    return refuse(REFUSALS.has(message) ? message : "Could not add that age exception. Check the details and try again.");
   }
 
-  redirect(`${PAGE}?created=1`);
+  revalidatePath("/", "layout");
+  return { status: "saved", message: "Age exception added." };
+}
+
+export async function deleteAgeException(formData: FormData): Promise<void> {
+  const access = await requirePage("owner");
+  await removeAgeException(field(formData, "id"), access.session.personId);
+  revalidatePath("/", "layout");
+  redirect(`${PAGE}?removed=1`);
 }

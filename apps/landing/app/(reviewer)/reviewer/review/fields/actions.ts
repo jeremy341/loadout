@@ -1,6 +1,8 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import type { FormState } from "@/lib/platform/actions";
 import { requirePage } from "@/reviewer-dash/lib/guard";
 import { createReviewField, moveReviewField, setReviewFieldArchived, updateReviewField } from "@/lib/platform/review-fields-data";
 import { optionsFromText } from "@/lib/platform/review-fields";
@@ -27,14 +29,21 @@ function done(result: { ok: true } | { ok: false; message: string }, ok: string)
   redirect(result.ok ? `${PAGE}?ok=${ok}` : `${PAGE}?error=${encodeURIComponent(result.message)}`);
 }
 
-export async function addReviewField(formData: FormData): Promise<void> {
-  const access = await requirePage("owner");
-  done(await createReviewField(draftFrom(formData), access.session.personId), "added");
+// Adding and editing answer the form itself, so what the owner typed stays there when it is refused.
+function answer(result: { ok: true } | { ok: false; message: string }, saved: string): FormState {
+  if (!result.ok) return { status: "error", message: result.message };
+  revalidatePath("/", "layout");
+  return { status: "saved", message: saved };
 }
 
-export async function editReviewField(formData: FormData): Promise<void> {
+export async function addReviewField(_previous: FormState, formData: FormData): Promise<FormState> {
   const access = await requirePage("owner");
-  done(await updateReviewField(text(formData, "id"), draftFrom(formData), access.session.personId), "saved");
+  return answer(await createReviewField(draftFrom(formData), access.session.personId), "Field added.");
+}
+
+export async function editReviewField(_previous: FormState, formData: FormData): Promise<FormState> {
+  const access = await requirePage("owner");
+  return answer(await updateReviewField(text(formData, "id"), draftFrom(formData), access.session.personId), "Field saved.");
 }
 
 export async function archiveReviewField(formData: FormData): Promise<void> {

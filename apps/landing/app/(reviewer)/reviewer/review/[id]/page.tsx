@@ -53,6 +53,7 @@ import {
   extendDeadline,
 } from "@/reviewer-dash/app/actions";
 import { isRealId, loadReal } from "@/reviewer-dash/lib/real";
+import { ageExceptionReason } from "@/lib/platform/records-data";
 import { db } from "@/lib/platform/db";
 import { pendingFirstPassPay } from "@/lib/platform/payout-removal";
 import { reviewDetailState } from "@/lib/platform/hackatime/review-evidence";
@@ -279,6 +280,8 @@ export default async function ReviewDetail({
   const canSkipFraud = isReal && p.status === "fraud_review" && access.isOwner && !isOwn && !isHeld && !shelved;
   const shippedAt = (p as { shipped_at?: string | null }).shipped_at ?? null;
   const erasure = isReal ? (await erasureNotices([p.id], { viewerId: access.session.personId })).get(p.id) : undefined;
+  // An owner's recorded exception, shown with the age warning. The builder and their team never see it.
+  const ageException = deskShip && !isOwn && turnedNineteenSinceShipping(p.users?.birthday, shippedAt) ? await ageExceptionReason(deskShip.owner.id, deskShip.id) : null;
   // Viewing must never reserve a project; only an explicit POST may claim it.
   const currentClaim = activeReviewClaim(p, Date.now(), REVIEW_LOCK_MS);
   const hasActiveClaim = currentClaim === viewer;
@@ -1398,6 +1401,7 @@ export default async function ReviewDetail({
                 This builder turned 19 between shipping this project and now. LOADOUT is for ages 13 to 18, so write what
                 you checked in the age justification before deciding, and leave any age exception to an owner.
               </p>
+              {ageException && <p className="mt-1 font-bold">Exception on file: {ageException}</p>}
             </Callout>
           )}
 

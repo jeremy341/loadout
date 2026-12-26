@@ -4,11 +4,11 @@ import { paginate, type Query } from "../(tabs)/queue-view";
 import { requirePage } from "@/reviewer-dash/lib/guard";
 import { REVIEWERS, countsTotal } from "@/lib/platform/review";
 import { PERK_REVIEWERS } from "@/lib/reviewer/desk/records-fixtures";
-import { PAY_PER_REVIEW, PAY_PER_REVIEW_NOTE, PERKS_PROVISIONAL, PERK_MILESTONES, perkProgress } from "@/lib/reviewer/desk/records-perks";
+import { PAY_PER_REVIEW_NOTE, PERKS_PROVISIONAL, PERK_MILESTONES, perkProgress } from "@/lib/reviewer/desk/records-perks";
 import { reviewerSamplesOn } from "@/reviewer-dash/lib/sample/availability";
 import NotAvailableYet from "@/reviewer-dash/app/_ui/NotAvailableYet";
 import DataNote from "@/reviewer-dash/app/_ui/DataNote";
-import { Badge, Card, CardHeader, Mono, Table } from "@/reviewer-dash/app/_ui/ui";
+import { Card, CardHeader, Mono, Table } from "@/reviewer-dash/app/_ui/ui";
 
 export const metadata = { title: "Pay and perks" };
 export const dynamic = "force-dynamic";
@@ -18,10 +18,7 @@ function PayPerReview() {
   return (
     <Card>
       <CardHeader title="Pay per review" icon="payment" />
-      <div className="flex flex-wrap items-center gap-3">
-        <Badge>{PAY_PER_REVIEW}</Badge>
-        <span className="hc-caption text-sm">{PAY_PER_REVIEW_NOTE}</span>
-      </div>
+      <p className="hc-caption text-sm">{PAY_PER_REVIEW_NOTE}</p>
     </Card>
   );
 }

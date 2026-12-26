@@ -7,9 +7,12 @@ import { createSolid, type Solid, type SolidShape } from "./ascii-solid";
 
 // Decorative ASCII drawing with a cursor "flashlight", as on the Stasis homepage:
 // a faint base layer plus a brighter copy revealed by a radial mask that follows the pointer.
-// The pointer position goes into CSS variables, so moving the mouse never re-renders React.
-// With `solid`, the drawing is a three.js solid that turns, drawn as text (ascii-solid.ts). The still drawing in `html` stays as the
-// first paint and as the fallback when there is no WebGL, when motion is paused, or before the scene has loaded.
+// The pointer position goes into CSS variables, so moving the mouse never re-renders React. The brighter copy is only drawn and
+// updated while the pointer is within reach of the field (data-lit), since its mask shows nothing of it otherwise.
+// With `solid`, the drawing is a solid that turns, drawn as text (ascii-solid.ts). The still drawing in `html` stays as the first
+// paint, before the solid has loaded and if it cannot be.
+const REACH = 150; // px, the radius of the flashlight's mask in home.css
+
 export function AsciiField({ html, side = "right", top, solid }: { html: string; side?: "left" | "right"; top?: string; solid?: { shape: SolidShape; cols: number; rows: number } }) {
   const { paused } = useMotionPreference();
   const { hideAscii } = useDisplayPreferences();
@@ -21,7 +24,7 @@ export function AsciiField({ html, side = "right", top, solid }: { html: string;
   const rows = solid?.rows ?? 0;
 
   // The turning solid. It draws only while the field is on screen and the tab is visible, about 20 times a second. With motion paused
-  // (or reduced), it draws one still frame at a slight turn and stops. three.js and the WebGL context are made the first time the field
+  // (or reduced), it draws one still frame at a slight turn and stops. The solid is made the first time the field
   // comes near the screen, so a field that stays off screen, or is hidden on a narrow window, costs nothing.
   useEffect(() => {
     const field = ref.current;
@@ -35,7 +38,7 @@ export function AsciiField({ html, side = "right", top, solid }: { html: string;
     let last = 0;
     const show = (text: string) => {
       if (baseRef.current) baseRef.current.textContent = text;
-      if (litRef.current) litRef.current.textContent = text;
+      if (litRef.current && field.dataset.lit !== undefined) litRef.current.textContent = text;
     };
     const tick = (now: number) => {
       frameId = 0;
@@ -57,7 +60,7 @@ export function AsciiField({ html, side = "right", top, solid }: { html: string;
       if (requested) return;
       requested = true;
       createSolid(shape, cols, rows).then((made) => {
-        if (stopped) { made.dispose(); return; }
+        if (stopped) return;
         current = made;
         show(made.frame(angle));
         start();
@@ -76,7 +79,6 @@ export function AsciiField({ html, side = "right", top, solid }: { html: string;
       observer.disconnect();
       nearby.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
-      current?.dispose();
     };
   }, [shape, cols, rows, paused, hideAscii]);
 
@@ -87,13 +89,25 @@ export function AsciiField({ html, side = "right", top, solid }: { html: string;
     let frame = 0;
     let pointerX = 0;
     let pointerY = 0;
+    let onScreen = false;
+    const observer = new IntersectionObserver(([entry]) => { onScreen = entry.isIntersecting; });
+    observer.observe(field);
+    // The copy skips updates while it is dark, so it catches up with the base before it lights.
+    const light = () => {
+      if (field.dataset.lit !== undefined) return;
+      if (baseRef.current && litRef.current) litRef.current.textContent = baseRef.current.textContent;
+      field.dataset.lit = "";
+    };
     const onPointerMove = (event: PointerEvent) => {
       pointerX = event.clientX;
       pointerY = event.clientY;
-      if (frame) return;
+      if (frame || !onScreen) return;
       frame = requestAnimationFrame(() => {
         frame = 0;
         const rect = field.getBoundingClientRect();
+        const near = pointerX > rect.left - REACH && pointerX < rect.right + REACH && pointerY > rect.top - REACH && pointerY < rect.bottom + REACH;
+        if (!near) { delete field.dataset.lit; return; }
+        light();
         field.style.setProperty("--mx", `${pointerX - rect.left}px`);
         field.style.setProperty("--my", `${pointerY - rect.top}px`);
       });
@@ -102,6 +116,8 @@ export function AsciiField({ html, side = "right", top, solid }: { html: string;
     return () => {
       window.removeEventListener("pointermove", onPointerMove);
       cancelAnimationFrame(frame);
+      observer.disconnect();
+      delete field.dataset.lit;
     };
   }, [paused, hideAscii]);
 

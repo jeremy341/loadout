@@ -198,6 +198,8 @@ body:has(.home):has(#theme:checked) { background:#DDD3BF }
   -webkit-mask-image: radial-gradient(circle 150px at var(--mx, -999px) var(--my, -999px), #000 0%, transparent 100%);
   mask-image: radial-gradient(circle 150px at var(--mx, -999px) var(--my, -999px), #000 0%, transparent 100%);
 }
+/* AsciiField sets data-lit while the pointer is close enough to show some of the copy; a mask that shows nothing still costs a layer. */
+.home .ar:not([data-lit]) .ar-lit { visibility: hidden; }
 .home .ar span { pointer-events: none; transition: none; }
 .home .ar span:hover { color: inherit; }
 /* ASCII art shares one drift; independent phases keep the drawings out of sync. */

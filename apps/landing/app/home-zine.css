@@ -97,7 +97,7 @@ html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .home .zsh
 .home .zorbit-list { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; }
 .home .zorbit-list li { position: absolute; left: 50%; top: 50%; width: 32%; pointer-events: none; will-change: transform, opacity; }
 .home .zorbit-list .zsticker { width: 100%; height: auto; }
-.home .zorbit-guide { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.home .zorbit-guide { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; /* The path is redrawn on every frame: on its own layer, that no longer redraws the page around it. */ will-change: transform; }
 .home .zorbit-guide path { fill: none; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .home .zorbit { --zo-near: rgba(233, 235, 231, .55); --zo-far: rgba(233, 235, 231, .22); }
 .home:has(#theme:checked) .zorbit { --zo-near: rgba(26, 23, 20, .6); --zo-far: rgba(26, 23, 20, .25); }

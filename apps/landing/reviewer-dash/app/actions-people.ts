@@ -8,6 +8,7 @@
 import { redirect } from "next/navigation";
 import { databaseConfigured, db } from "@/lib/platform/db";
 import * as live from "@/lib/platform/moderation-data";
+import { isRuleKind } from "@/lib/platform/moderation-rules";
 import { revokeAdmin } from "@/app/(reviewer)/reviewer/superadmin/bootstrap";
 import { liftProjectBan, setProjectArchived, setProjectRejected } from "@/lib/platform/desk-extras";
 import type { FormState } from "@/lib/platform/actions";
@@ -33,7 +34,7 @@ import {
 import { iso, PROJECTS } from "../lib/sample/index";
 import { patchProject, store } from "../lib/sample/store";
 import { peopleStore, playerById, playerEdits, TeamChangeRefused, undoPersistedTeamRoleChange, type UndoCheck } from "../lib/sample/people-data";
-import { getTeamRoleTarget, isOwnerTarget, rememberTeamChange, setTeamPerms, TeamTargetMissing, type TeamChange } from "../lib/teamPerms";
+import { getTeamRoleTarget, isOwnerTarget, rememberTeamChange, setTeamPerms, type TeamChange } from "../lib/teamPerms";
 import { sampleStaffEnabled } from "../lib/sample/role-grants";
 import { refererClean, refererPath, withNotice } from "../lib/sample/referer";
 import { safeRedirectPath } from "../lib/safeUrl";
@@ -143,22 +144,54 @@ export async function messageReviewer(formData: FormData): Promise<void> {
   redirect(withNotice(back, "ok", result.dms > 0 ? "Message sent." : "Message sent to their in-app list. They have no Slack account linked."));
 }
 
-export async function addReviewer(formData: FormData): Promise<void> {
+// A typed handle or Slack ID, matched without regard to case, so "U0ABC" or "@Sam" finds the account. A sample server with no
+// match keeps the typed handle (the sample roster takes any name); elsewhere an unknown one is refused in words.
+async function staffKey(formData: FormData): Promise<string> {
+  const typed = String(formData.get("slackId") ?? "").trim().replace(/^@/, "");
+  const lower = typed.toLowerCase();
+  if (!HANDLE_RE.test(lower)) await fail("Enter a valid handle or Slack ID (letters, numbers and underscores).");
+  if (databaseConfigured()) {
+    // Prisma's insensitive match is ILIKE, so % and _ are escaped to be read as themselves.
+    const same = { equals: typed.replace(/[\\%_]/g, "\\$&"), mode: "insensitive" as const };
+    const found = await db().person.findMany({ where: { OR: [{ handle: same }, { slackId: same }] }, select: { id: true, handle: true, slackId: true }, take: 2 });
+    if (found.length > 1) await fail(`More than one account matches "${typed}". Use the exact Slack ID.`);
+    if (found.length === 1) return found[0].handle ?? found[0].slackId ?? found[0].id;
+  }
+  if (!sampleStaffEnabled()) await fail(`No account has the handle or Slack ID "${typed}". They need to sign in once first. Nothing was changed.`);
+  return lower;
+}
+
+// One add to the team: resolve who is meant, write the grant, and say so on the page. A refusal from the team store is a notice.
+async function addToTeam(formData: FormData, to: { words: string; back: string; change: (key: string) => Promise<Omit<TeamChange, "slackId">> }): Promise<void> {
   const access = await requirePage("owner");
-  const slackId = String(formData.get("slackId") ?? "").trim().toLowerCase();
+  const key = await staffKey(formData);
+  let problem = "";
+  try {
+    await setTeamPerms(access, { slackId: key, ...(await to.change(key)) });
+  } catch (error) {
+    problem = error instanceof Error && error.message ? error.message : "That person could not be added.";
+  }
+  if (problem) await fail(problem, to.back);
+  redirect(withNotice(await refererClean(to.back), "ok", `Added ${key} as ${to.words}.`));
+}
+
+export async function addReviewer(formData: FormData): Promise<void> {
   const name = String(formData.get("name") ?? "").trim();
-  if (!HANDLE_RE.test(slackId)) await fail("Enter a valid handle (letters, numbers and underscores).");
-  const implicit = await isOwnerTarget(slackId);
-  await saveTeam(access, {
-    slackId,
-    name,
-    update: (before) => {
-      const kept = before.filter((permission) => permission !== NO_REVIEW);
-      return implicit ? kept : [...kept, REVIEW];
+  await addToTeam(formData, {
+    words: "a reviewer",
+    back: "/reviewers",
+    change: async (key) => {
+      const implicit = await isOwnerTarget(key);
+      return {
+        name,
+        update: (before) => {
+          const kept = before.filter((permission) => permission !== NO_REVIEW);
+          return implicit ? kept : [...kept, REVIEW];
+        },
+        label: "added",
+      };
     },
-    label: "added",
   });
-  await stay("/reviewers");
 }
 
 export async function removeReviewer(formData: FormData): Promise<void> {
@@ -196,16 +229,15 @@ export async function removeAdminMarker(formData: FormData): Promise<void> {
 // ---- Integrity reviewers (Pixl: fraud reviewers), helpers, fulfillers ----
 
 export async function addFraudReviewer(formData: FormData): Promise<void> {
-  const access = await requirePage("owner");
-  const slackId = String(formData.get("slackId") ?? "").trim().toLowerCase();
-  if (!HANDLE_RE.test(slackId)) await fail("Enter a valid handle (letters, numbers and underscores).");
-  await saveTeam(access, {
-    slackId,
-    name: peopleStore.admins.get(slackId)?.name ?? slackId,
-    update: (before) => before.includes(FRAUD_REVIEW) ? [...before] : [...before, FRAUD_REVIEW],
-    label: "integrity reviewer added",
+  await addToTeam(formData, {
+    words: "an integrity reviewer",
+    back: "/admins",
+    change: async (key) => ({
+      name: peopleStore.admins.get(key)?.name ?? key,
+      update: (before) => (before.includes(FRAUD_REVIEW) ? [...before] : [...before, FRAUD_REVIEW]),
+      label: "integrity reviewer added",
+    }),
   });
-  await stay("/admins");
 }
 
 export async function removeFraudReviewer(formData: FormData): Promise<void> {
@@ -225,11 +257,11 @@ export async function removeFraudReviewer(formData: FormData): Promise<void> {
 }
 
 export async function addHelperAction(formData: FormData): Promise<void> {
-  const access = await requirePage("owner");
-  const slackId = String(formData.get("slackId") ?? "").trim().toLowerCase();
-  if (!HANDLE_RE.test(slackId)) await fail("Enter a valid handle (letters, numbers and underscores).");
-  await saveTeam(access, { slackId, name: slackId, update: (before) => [...before, "helper"], label: "helper added" });
-  await stay("/admins");
+  await addToTeam(formData, {
+    words: "a helper",
+    back: "/admins",
+    change: async (key) => ({ name: key, update: (before) => [...before, "helper"], label: "helper added" }),
+  });
 }
 
 export async function removeHelperAction(formData: FormData): Promise<void> {
@@ -244,11 +276,11 @@ export async function removeHelperAction(formData: FormData): Promise<void> {
 }
 
 export async function addFulfillerAction(formData: FormData): Promise<void> {
-  const access = await requirePage("owner");
-  const slackId = String(formData.get("slackId") ?? "").trim().toLowerCase();
-  if (!HANDLE_RE.test(slackId)) await fail("Enter a valid handle (letters, numbers and underscores).");
-  await saveTeam(access, { slackId, name: slackId, update: (before) => [...before, "fulfiller"], label: "fulfiller added" });
-  await stay("/admins");
+  await addToTeam(formData, {
+    words: "a fulfiller",
+    back: "/admins",
+    change: async (key) => ({ name: key, update: (before) => [...before, "fulfiller"], label: "fulfiller added" }),
+  });
 }
 
 // Open claims of a fulfiller, from the database. A sample person (no database row) holds none.
@@ -294,16 +326,15 @@ const MODERATOR_ROLE: DeskRole = { role: MODERATOR, words: "moderator" };
 const LEAD_ROLE: DeskRole = { role: FULFILMENT_LEAD, words: "fulfilment lead" };
 
 async function addDeskRole(formData: FormData, grant: DeskRole): Promise<void> {
-  const access = await requirePage("owner");
-  const slackId = String(formData.get("slackId") ?? "").trim().toLowerCase();
-  if (!HANDLE_RE.test(slackId)) await fail("Enter a valid handle (letters, numbers and underscores).");
-  await saveTeam(access, {
-    slackId,
-    name: peopleStore.admins.get(slackId)?.name ?? slackId,
-    update: (before) => (before.includes(grant.role) ? [...before] : [...before, grant.role]),
-    label: `${grant.words} added`,
+  await addToTeam(formData, {
+    words: `a ${grant.words}`,
+    back: "/admins",
+    change: async (key) => ({
+      name: peopleStore.admins.get(key)?.name ?? key,
+      update: (before) => (before.includes(grant.role) ? [...before] : [...before, grant.role]),
+      label: `${grant.words} added`,
+    }),
   });
-  await stay("/admins");
 }
 
 async function removeDeskRole(formData: FormData, grant: DeskRole): Promise<void> {
@@ -489,6 +520,7 @@ export async function deflateProjectHours(formData: FormData): Promise<void> {
 const BAN_DAYS = [1, 7, 30, 0] as const;
 const MASS_LIFT_REASON = "Lifted from the builders list.";
 const PAGE_LIFT_REASON = "Lifted from the builder's page.";
+const BANS_LIFT_REASON = "Lifted from the Bans page.";
 
 // Where a builder action is written. A builder with a Person row is written to the database through the moderation data layer, which
 // checks the rule and writes the audit row. A sample builder (u-<handle>) with no Person row stays in the sample store, in development
@@ -590,19 +622,20 @@ async function lift(access: AdminAccess, userId: string, reason: string): Promis
   return { lifted };
 }
 
-// Records a warning on a builder's record (a violation in the database, under the Other rule). Returns an error text, or null.
-async function warn(access: AdminAccess, userId: string, text: string): Promise<string | null> {
+// Records a warning on a builder's record (a violation in the database, under the rule picked). Returns an error text, or null.
+async function warn(access: AdminAccess, userId: string, text: string, kind: string = "Other"): Promise<string | null> {
+  if (!isRuleKind(kind)) return "Pick the rule this breaks.";
   const target = await builderTarget(userId);
   if (target.kind === "none") return target.message;
   if (target.kind === "db") {
-    const result = await live.recordViolation({ access: target.access, actorId: target.actorId, personId: target.personId, kind: "Other", note: text });
+    const result = await live.recordViolation({ access: target.access, actorId: target.actorId, personId: target.personId, kind, note: text });
     return result.ok ? null : result.message;
   }
   changes.log.unshift({
     id: nextModerationId() * 10 + 3,
     user_id: userId,
     action: "warn",
-    detail: text,
+    detail: kind === "Other" ? text : `${kind}: ${text}`,
     actor: access.session.slackId,
     created_at: iso(0),
     player_name: userId.replace(/^u-/, ""),
@@ -611,6 +644,24 @@ async function warn(access: AdminAccess, userId: string, text: string): Promise<
 }
 
 const WARN_DEFAULT = "A friendly heads-up: please keep to the LOADOUT community rules. Be kind, ship your own work, and keep it safe.";
+
+// The names behind a mass action's ids, so a refusal says who it is about.
+async function builderNames(ids: readonly string[]): Promise<Map<string, string>> {
+  const names = new Map(ids.map((id) => [id, id.replace(/^u-/, "")]));
+  if (!databaseConfigured()) return names;
+  const rows = await db().person.findMany({ where: { OR: [{ id: { in: [...ids] } }, { handle: { in: ids.map((id) => id.replace(/^u-/, "")) } }] }, select: { id: true, handle: true, displayName: true } });
+  for (const id of ids) {
+    const row = rows.find((person) => person.id === id || person.handle === id.replace(/^u-/, ""));
+    if (row) names.set(id, row.displayName);
+  }
+  return names;
+}
+
+// "Sam (This builder is already banned.), and 2 more": the first reasons in the words the check gave.
+function refusals(failed: readonly { name: string; reason: string }[]): string {
+  const shown = failed.slice(0, 3).map((item) => `${item.name}: ${item.reason}`).join(" ");
+  return failed.length > 3 ? `${shown} And ${failed.length - 3} more.` : shown;
+}
 
 export async function massPlayerAction(formData: FormData): Promise<void> {
   const access = await requirePage("owner");
@@ -626,31 +677,27 @@ export async function massPlayerAction(formData: FormData): Promise<void> {
   if (action === "ban" && !message) bounce("A ban reason is required.");
   if (action === "notify" && !message) bounce("A message is required to notify builders.");
   const plural = (n: number) => `${n} builder${n === 1 ? "" : "s"}`;
-  if (action === "ban") {
-    // Proposals only: an owner other than you confirms each one on the Bans page.
-    const problems: string[] = [];
-    let made = 0;
+  if (action === "ban" || action === "unban" || action === "warn") {
+    const names = await builderNames(ids);
+    const failed: { name: string; reason: string }[] = [];
+    let done = 0;
     for (const id of ids) {
-      const problem = await propose(access, id, message, days);
-      if (problem) problems.push(problem);
-      else made += 1;
+      let problem: string | null = null;
+      if (action === "ban") problem = await propose(access, id, message, days);
+      else if (action === "warn") problem = await warn(access, id, message || WARN_DEFAULT, String(formData.get("kind") || "Other"));
+      else {
+        const result = await lift(access, id, MASS_LIFT_REASON);
+        problem = result.lifted > 0 ? null : (result.message ?? "No active ban.");
+      }
+      if (problem) failed.push({ name: names.get(id) ?? id, reason: problem });
+      else done += 1;
     }
-    const why = [...new Set(problems)].join(" ");
-    if (made === 0) bounce(`No ban was proposed. ${why}`);
-    const tail = problems.length > 0 ? ` Skipped ${problems.length}. ${why}` : "";
-    redirect(withNotice(back, "done", `Proposed a ban for ${plural(made)}. A different owner confirms each one on Bans.${tail}`));
-  }
-  if (action === "unban") {
-    let lifted = 0;
-    for (const id of ids) if ((await lift(access, id, MASS_LIFT_REASON)).lifted > 0) lifted += 1;
-    redirect(withNotice(back, "done", `Lifted bans for ${plural(lifted)}.`));
-  }
-  if (action === "warn") {
-    let warned = 0;
-    for (const id of ids) if (!(await warn(access, id, message || WARN_DEFAULT))) warned += 1;
-    const failed = ids.length - warned;
-    if (failed > 0) redirect(withNotice(back, "error", `Warned ${plural(warned)}. ${failed} could not be warned, so nothing was saved for them.`));
-    redirect(withNotice(back, "done", `Warned ${plural(warned)}.`));
+    const lead =
+      action === "ban" ? `Proposed a ban for ${plural(done)}. A different owner confirms each one on Bans.`
+      : action === "warn" ? `Warned ${plural(done)}.`
+      : `Lifted bans for ${plural(done)}.`;
+    const tail = failed.length > 0 ? ` Skipped ${failed.length}. ${refusals(failed)}` : "";
+    redirect(withNotice(back, done === 0 ? "error" : "done", `${lead}${tail}`));
   }
   // Notify: MassActionButton has asked for confirmation with the count before this runs.
   if (!databaseConfigured()) bounce("The database is not connected here, so nothing was sent.");
@@ -698,7 +745,7 @@ export async function warnPlayer(formData: FormData): Promise<void> {
   const userId = String(formData.get("userId") ?? "");
   const text = String(formData.get("message") ?? "").trim().slice(0, 1000) || WARN_DEFAULT;
   if (!userId) return;
-  const problem = await warn(access, userId, text);
+  const problem = await warn(access, userId, text, String(formData.get("kind") || "Other"));
   if (problem) await fail(problem, `/players/${userId}`);
   redirect(withNotice(await refererClean(`/players/${userId}`), "ok", "Warning recorded. It shows on the builder's page."));
 }
@@ -719,7 +766,8 @@ export async function liftBan(formData: FormData): Promise<void> {
   const access = await requirePage("owner");
   const userId = String(formData.get("userId") ?? "");
   if (!userId) return;
-  const result = await lift(access, userId, PAGE_LIFT_REASON);
+  const typed = String(formData.get("reason") ?? "").trim().slice(0, 500);
+  const result = await lift(access, userId, typed || (formData.get("from") === "bans" ? BANS_LIFT_REASON : PAGE_LIFT_REASON));
   if (result.message) await fail(result.message, `/players/${userId}`);
   redirect(withNotice(await refererClean(`/players/${userId}`), "ok", "Ban lifted."));
 }

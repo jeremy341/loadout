@@ -244,17 +244,17 @@ describe("the nav offers each role exactly what it did, plus the new owner pages
 
   test("the owner's rail", () => {
     const owner = buildNav(toAdmin(by([], true)));
-    expect(owner.primary.map((item) => item.label)).toEqual(["Overview", "Review", "Projects", "Tickets", "Fulfilment"]);
+    expect(owner.primary.map((item) => item.label)).toEqual(["Overview", "Review", "Projects", "Tickets", "Fulfilment", "Shop", "Grants", "Fulfillers"]);
     expect(owner.groups.map((group) => group.label)).toEqual(["People", "Programme", "Account"]);
-    // Related pages share one rail link and show as tabs on each page: 14 rail links in all (owner decision, 21 Dec 2026), plus MCP access under Account.
+    // Related pages share one rail link and show as tabs on each page: plus Shop, Grants and Fulfillers as their own links (owner request, 26 Dec 2026) and MCP access under Account.
     expect(railItems(owner).map((item) => item.label)).toEqual([
-      "Overview", "Review", "Projects", "Tickets", "Fulfilment",
+      "Overview", "Review", "Projects", "Tickets", "Fulfilment", "Shop", "Grants", "Fulfillers",
       "Builders", "Reviewers", "Team & roles", "Notify",
       "Moderation", "Community", "Operations", "Budget", "Review settings",
       "MCP access",
     ]);
     // The no-review marker takes reviewing from an owner but not their menu, as before.
-    expect(buildNav(toAdmin(by(["no_review"], true))).primary.map((item) => item.label)).toEqual(["Overview", "Review", "Projects", "Tickets", "Fulfilment"]);
+    expect(buildNav(toAdmin(by(["no_review"], true))).primary.map((item) => item.label)).toEqual(["Overview", "Review", "Projects", "Tickets", "Fulfilment", "Shop", "Grants", "Fulfillers"]);
   });
 
   test("no group or link is empty, and every group has an id", () => {
@@ -287,7 +287,9 @@ describe("hubs and their tabs", () => {
     expect(hubTabsFor("/events", nav)?.tabs.map((tab) => tab.label)).not.toContain("Ideas");
     expect(activeNavHref("/violations", nav)).toBe("/reports");
     expect(activeNavHref("/news", nav)).toBe("/events");
-    expect(activeNavHref("/fulfillers/abc", nav)).toBe("/fulfillment");
+    expect(activeNavHref("/fulfillers/abc", nav)).toBe("/fulfillers");
+    expect(activeNavHref("/shop-detail", nav)).toBe("/shop");
+    expect(activeNavHref("/fulfillment/lo-1101", nav)).toBe("/fulfillment");
   });
 
   test("Review settings draws its own strip, and a page outside a hub has none", () => {

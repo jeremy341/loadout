@@ -39,7 +39,7 @@ export default async function BansPage({
 }: {
   searchParams: Promise<{ tab?: string; page?: string; error?: string; ok?: string }>;
 }) {
-  // Moderators read every tab; confirming, rejecting and lifting a ban stay with owners.
+  // Moderators read every tab and may withdraw a ban they proposed themselves; confirming, rejecting and lifting stay with owners.
   const access = await requirePage("moderator");
   const canConfirm = can(access, "owner");
   const owner = canConfirm;
@@ -116,7 +116,7 @@ export default async function BansPage({
                     <td className="whitespace-nowrap" data-label="Issued">
                       <Muted>{formatDate(b.created_at)}</Muted>
                     </td>
-                    <td className="text-right" data-end>{isActive && canConfirm && <LiftBanForm userId={b.user_id} name={b.users?.display_name || b.user_id} />}</td>
+                    <td className="text-right" data-end>{isActive && canConfirm && <LiftBanForm userId={b.user_id} name={b.users?.display_name || b.user_id} from="bans" />}</td>
                   </tr>
                 );
               })}
@@ -153,7 +153,7 @@ export default async function BansPage({
                       </div>
                     </td>
                     <td data-end>
-                      {canConfirm ? (
+                      {canConfirm || own ? (
                         <div className="flex flex-col items-end gap-2">
                           <div className="flex justify-end gap-2">
                             {!own && (

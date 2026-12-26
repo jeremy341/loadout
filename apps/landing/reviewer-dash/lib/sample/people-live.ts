@@ -5,7 +5,7 @@
 //
 // Nothing here writes. With no database configured, account lookups are empty so sample builders keep working. Read failures propagate
 // instead of making a broken database look like an empty list or a missing account. A real person's projects are the ships the review
-// desk holds (lib/real.ts); drafts that were never shipped are not on the desk and are not listed.
+// desk holds (lib/real.ts); the builder page and list read the projects themselves (builderProjects), drafts included.
 import { databaseConfigured, db } from "@/lib/platform/db";
 import type { ProjectRow, UserRow } from "../db";
 
@@ -113,6 +113,59 @@ export async function liveProjectsByOwner(): Promise<Map<string, ProjectRow[]>> 
     byOwner.set(project.user_id, list);
   }
   return byOwner;
+}
+
+// What a builder's page lists for each project. on_desk: the ship has a staff page at /projects/<id>; a draft does not.
+export type BuilderProject = Pick<ProjectRow, "id" | "name" | "status" | "description" | "repo_url" | "demo_url" | "hackatime_projects" | "created_at" | "approved_hours"> & {
+  on_desk: boolean;
+  teammate: boolean;
+};
+
+// The projects a person owns or has joined, drafts included: the desk's ships alone would show a builder with drafts as having none.
+const ofPeople = (ids: readonly string[]) => ({
+  OR: [{ ownerId: { in: [...ids] } }, { collaborators: { some: { personId: { in: [...ids] }, status: "accepted" } } }],
+});
+
+export async function builderProjects(personId: string): Promise<BuilderProject[]> {
+  if (!databaseConfigured()) return [];
+  const { DESK_STATUSES } = await import("@/lib/platform/review-data");
+  const { reviewStatusOf } = await import("../real");
+  const onDesk: readonly string[] = DESK_STATUSES;
+  const rows = await db().project.findMany({
+    where: ofPeople([personId]),
+    orderBy: [{ createdAt: "desc" }, { seq: "desc" }],
+    select: { seq: true, title: true, status: true, ownerId: true, description: true, repoUrl: true, demoUrl: true, createdAt: true, approvedMinutes: true, archivedAt: true, rejectedAt: true },
+  });
+  return rows.map((row) => ({
+    id: row.seq,
+    name: row.title,
+    status: reviewStatusOf(row.status),
+    description: row.description ?? "",
+    repo_url: row.repoUrl ?? "",
+    demo_url: row.demoUrl ?? "",
+    hackatime_projects: [],
+    created_at: row.createdAt.toISOString(),
+    approved_hours: row.status === "approved" ? row.approvedMinutes / 60 : null,
+    on_desk: onDesk.includes(row.status) || row.archivedAt !== null || row.rejectedAt !== null,
+    teammate: row.ownerId !== personId,
+  }));
+}
+
+// How many projects each of these people owns or has joined, for the Builders list.
+export async function countBuilderProjects(personIds: readonly string[]): Promise<Map<string, number>> {
+  const counts = new Map<string, number>();
+  if (personIds.length === 0 || !databaseConfigured()) return counts;
+  const wanted = new Set(personIds);
+  const rows = await db().project.findMany({
+    where: ofPeople(personIds),
+    select: { ownerId: true, collaborators: { where: { status: "accepted" }, select: { personId: true } } },
+  });
+  for (const row of rows) {
+    for (const id of new Set([row.ownerId, ...row.collaborators.map((member) => member.personId)])) {
+      if (wanted.has(id)) counts.set(id, (counts.get(id) ?? 0) + 1);
+    }
+  }
+  return counts;
 }
 
 // The fields a project search reads: the title and number it matches on, and the kind and status the evidence check uses.

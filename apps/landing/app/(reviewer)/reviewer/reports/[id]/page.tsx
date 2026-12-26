@@ -15,6 +15,8 @@ import {
   Flash,
   Muted,
   PageHeader,
+  Textarea,
+  TextLink,
   formatDateTime,
 } from "@/reviewer-dash/app/_ui/ui";
 import { REPEAT_THRESHOLD, REPORT_STATUS_TONE } from "../tones";
@@ -30,6 +32,7 @@ export default async function ReportDetailPage({
 }) {
   const access = await requirePage("moderator");
   const owner = access.isOwner;
+  const canOpenProject = access.isOwner || access.isReviewer;
   const { id } = await params;
   const { ok, error } = await searchParams;
   const report = await getReport(Number(id));
@@ -42,6 +45,10 @@ export default async function ReportDetailPage({
   // flagged for a closer look.
   const revealReporter = !report.anonymous || counts.byReporter >= REPEAT_THRESHOLD;
   const targetFlagged = counts.againstTarget >= REPEAT_THRESHOLD;
+
+  // A warning from here starts with the report's rule and words that name the item only: the reporter's text is never sent on.
+  const [kindWord, ...titleWords] = report.subject.split(": ");
+  const warning = `A report about your ${kindWord.toLowerCase()} "${titleWords.join(": ")}" was upheld under the ${report.rule} rule. Please keep to the community rules.`;
 
   let reporterNote: string | null = null;
   if (report.anonymous && revealReporter) {
@@ -86,7 +93,14 @@ export default async function ReportDetailPage({
 
           <Card>
             <CardHeader title="Reported item" icon="docs" />
-            <p className="text-sm break-words">{report.subject}</p>
+            {/* The project page is a reviewer's page, so a moderator who cannot open it reads the name. A post opens its project. */}
+            <p className="text-sm break-words">
+              {report.project_number && canOpenProject ? (
+                <TextLink href={`/projects/${report.project_number}`}>{report.subject}</TextLink>
+              ) : (
+                report.subject
+              )}
+            </p>
           </Card>
         </div>
 
@@ -145,28 +159,24 @@ export default async function ReportDetailPage({
             <CardHeader title="Actions" icon="admin-badge" />
             <div className="flex flex-col gap-4">
               {report.status === "open" && (
-                <div className="flex flex-wrap gap-2">
-                  <form action={resolveReport}>
-                    <input type="hidden" name="id" value={report.id} />
-                    <input type="hidden" name="action" value="resolve" />
-                    <ActionButton variant="success" size="sm" icon="checkmark" pendingLabel="Resolving...">
+                <form action={resolveReport} className="flex flex-col gap-2">
+                  <input type="hidden" name="id" value={report.id} />
+                  <Textarea name="note" rows={2} maxLength={500} aria-label="Note on the decision" placeholder="Note for staff (optional)" />
+                  <div className="flex flex-wrap gap-2">
+                    <ActionButton name="action" value="resolve" variant="success" size="sm" icon="checkmark" pendingLabel="Resolving...">
                       Mark resolved
                     </ActionButton>
-                  </form>
-                  <form action={resolveReport}>
-                    <input type="hidden" name="id" value={report.id} />
-                    <input type="hidden" name="action" value="dismiss" />
-                    <ActionButton variant="outline" size="sm" pendingLabel="Dismissing..." confirm={`Dismiss this report on ${report.target_name}? It leaves the open list.`}>
+                    <ActionButton name="action" value="dismiss" variant="outline" size="sm" pendingLabel="Dismissing..." confirm={`Dismiss this report on ${report.target_name}? It leaves the open list.`}>
                       Dismiss
                     </ActionButton>
-                  </form>
-                </div>
+                  </div>
+                </form>
               )}
 
               <div className="flex flex-col gap-2 border-t border-[var(--border)] pt-4">
                 <p className="hc-eyebrow">On {report.target_name}</p>
                 <div className="flex flex-col gap-2">
-                  <WarnForm userId={report.target_id} compact />
+                  <WarnForm userId={report.target_id} rule={report.rule} message={warning} />
                   <BanForm userId={report.target_id} compact />
                 </div>
               </div>
@@ -175,7 +185,7 @@ export default async function ReportDetailPage({
                 <div className="flex flex-col gap-2 border-t border-[var(--border)] pt-4">
                   <p className="hc-eyebrow">On the reporter, for false or abusive reports</p>
                   <div className="flex flex-col gap-2">
-                    <WarnForm userId={report.reporter_id} compact />
+                    <WarnForm userId={report.reporter_id} />
                     <BanForm userId={report.reporter_id} compact />
                   </div>
                 </div>

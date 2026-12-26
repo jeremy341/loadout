@@ -8,7 +8,7 @@ import { dataScopeFor } from "./dataScope";
 // instead of one site-wide sentence that could not be true for every page. The label is a word, never colour alone.
 export default function DataScopeNote() {
   const scope = dataScopeFor(publicPath(usePathname()));
-  if (!scope) return null;
+  if (!scope || scope.quiet) return null;
   return (
     <p className="rv-data-scope" data-scope={scope.kind}>
       <strong>{scope.label}.</strong> {scope.text}

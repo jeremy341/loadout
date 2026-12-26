@@ -40,6 +40,7 @@ import {
   ButtonLink,
   Card,
   CardHeader,
+  Details,
   EmptyRow,
   Flash,
   Input,
@@ -86,13 +87,17 @@ function SlackIdForm({
   withName?: boolean;
 }) {
   return (
-    <form action={action} className="flex flex-wrap items-end gap-2 p-4">
+    <div className="px-4 pb-4">
+      <Details summary={label}>
+        <form action={action} className="flex flex-wrap items-end gap-2">
       {withName && <Input name="name" placeholder="Name (optional)" aria-label="Name (optional)" className="max-w-48" />}
-      <Input name="slackId" required placeholder="Handle" aria-label={`${label}, handle`} className="hc-mono max-w-56" />
-      <ActionButton icon="member-add" pendingLabel="Adding...">
-        {label}
-      </ActionButton>
-    </form>
+          <Input name="slackId" required placeholder="Handle or Slack ID" aria-label={`${label}, handle`} className="hc-mono max-w-56" />
+          <ActionButton icon="member-add" pendingLabel="Adding...">
+            {label}
+          </ActionButton>
+        </form>
+      </Details>
+    </div>
   );
 }
 

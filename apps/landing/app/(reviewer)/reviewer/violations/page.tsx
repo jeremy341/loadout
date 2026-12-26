@@ -102,8 +102,8 @@ export default async function ViolationsPage({
                         >
                           Moderate
                         </summary>
-                        <div className="mt-2 flex flex-col gap-2">
-                          <WarnForm userId={v.user_id} compact />
+                        <div className="mt-2 flex w-72 max-w-full flex-col gap-2">
+                          <WarnForm userId={v.user_id} />
                           <BanForm userId={v.user_id} compact />
                         </div>
                       </details>

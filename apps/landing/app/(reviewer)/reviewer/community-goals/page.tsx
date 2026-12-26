@@ -8,6 +8,7 @@ import {
   Badge,
   Card,
   CardHeader,
+  Details,
   EmptyState,
   Field,
   Flash,
@@ -83,15 +84,14 @@ export default async function CommunityGoalsPage({
         )}
       </Card>
 
-      <Card>
-        <CardHeader title="Create goal" icon="plus" />
+      <Details summary="New goal" open={Boolean(error) || goals.length === 0}>
         <form action={createCommunityGoal} aria-label="Create community goal" className="flex flex-col gap-3">
           <GoalFields />
           <div>
             <ActionButton variant="outline" pendingLabel="Creating...">Create goal</ActionButton>
           </div>
         </form>
-      </Card>
+      </Details>
 
       {goals.length === 0 ? (
         <Card>
@@ -107,7 +107,11 @@ export default async function CommunityGoalsPage({
               <div className="mb-4 flex flex-wrap items-center gap-2">
                 <Badge tone="neutral">{goal.closedAt ? "Closed" : "Open"}</Badge>
                 <code className="text-xs">{goal.key}</code>
+                <span className="hc-caption text-sm">
+                  {goal.current} of {goal.target}
+                </span>
               </div>
+              <Details summary="Edit or delete">
               <form action={updateCommunityGoal} aria-label={`Edit goal ${goal.key}`} className="flex flex-col gap-3">
                 <input type="hidden" name="id" value={goal.id} />
                 <GoalFields goal={goal} />
@@ -127,6 +131,7 @@ export default async function CommunityGoalsPage({
                   Delete goal
                 </ActionButton>
               </form>
+              </Details>
             </Card>
           ))}
         </div>

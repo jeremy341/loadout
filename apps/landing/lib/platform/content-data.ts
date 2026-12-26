@@ -52,6 +52,8 @@ export type FormSubmissionView = {
   created_at: string;
   interesting_at: string | null;
   interesting_by: string;
+  // Staff's note from "keep for later". Never sent to the builder.
+  interesting_note?: string;
 };
 
 export type Check = { ok: true } | { ok: false; reason: string };
@@ -247,6 +249,7 @@ export function formSubmissionView(row: { id: string; formId: string; data: unkn
     created_at: row.createdAt.toISOString(),
     interesting_at: asIso(d.interesting_at),
     interesting_by: asString(d.interesting_by),
+    interesting_note: asString(d.interesting_note),
   };
 }
 
@@ -447,11 +450,11 @@ export async function decideDbSubmission(
   await formDecided(id, decision, note.slice(0, 1000));
 }
 
-export async function setDbSubmissionInterest(id: string, on: boolean, actorId: string, now: Date = new Date()): Promise<void> {
+export async function setDbSubmissionInterest(id: string, on: boolean, actorId: string, now: Date = new Date(), note = ""): Promise<void> {
   if (on) {
     await writeSubmissionPatch(
       id,
-      { interesting_at: now.toISOString(), interesting_by: actorId },
+      { interesting_at: now.toISOString(), interesting_by: actorId, interesting_note: note.slice(0, 1000) },
       "form_submission.interest",
       actorId,
       "Owner kept a form submission for later on the Forms page.",

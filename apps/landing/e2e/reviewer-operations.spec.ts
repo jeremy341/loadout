@@ -73,6 +73,9 @@ test("the owner creates, edits, and deletes a participant-visible community goal
     await page.goto("/community-goals", { waitUntil: "domcontentloaded", timeout: 60_000 });
     await expect(page.locator("html")).toHaveAttribute("data-theme", /^(light|dark)$/);
     const screenshotTheme = await page.locator("html").getAttribute("data-theme");
+    // The create and edit forms start folded; open them all.
+    const unfold = () => page.locator("main details").evaluateAll((all) => all.forEach((el) => ((el as HTMLDetailsElement).open = true)));
+    await unfold();
     const create = page.getByRole("form", { name: "Create community goal" });
     await expect(create).toBeVisible();
     await page.setViewportSize({ width: 1440, height: 1000 });
@@ -103,6 +106,7 @@ test("the owner creates, edits, and deletes a participant-visible community goal
     await create.getByRole("button", { name: "Create goal" }).click();
     await expect(page).toHaveURL(/\/community-goals\?saved=1$/);
 
+    await unfold();
     const edit = page.getByRole("form", { name: `Edit goal ${key}` });
     await expect(edit).toBeVisible();
     const row = await database.query<{ id: string }>('SELECT "id" FROM "CommunityGoal" WHERE "key" = $1', [key]);
@@ -117,6 +121,7 @@ test("the owner creates, edits, and deletes a participant-visible community goal
     await edit.getByLabel("Met / closed date (optional)").fill("2026-12-09");
     await edit.getByRole("button", { name: "Save goal" }).click();
     await expect(page).toHaveURL(/\/community-goals\?saved=1$/);
+    await unfold();
     await expect(edit.getByLabel("Title")).toHaveValue("Community goal after edit");
     await expect(edit.getByLabel("Body")).toHaveValue("The updated goal is visible to participants.");
     await expect(edit.getByLabel("Current")).toHaveValue("12");
@@ -130,6 +135,7 @@ test("the owner creates, edits, and deletes a participant-visible community goal
     await expect(sharedGoals).toContainText("Met 9 December 2026");
 
     await page.goto("/community-goals");
+    await unfold();
     const remove = page.getByRole("form", { name: `Delete goal ${key}` });
     const deletionResponse = page.waitForResponse((response) =>
       response.request().method() === "POST" && new URL(response.url()).pathname === "/community-goals",

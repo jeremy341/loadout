@@ -5,7 +5,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { sampleActionRefusal } from "../lib/sample/availability";
-import { withNotice } from "../lib/sample/referer";
+import { refererClean, withNotice } from "../lib/sample/referer";
 import { requirePage } from "../lib/guard";
 import { MAX_ORE_PRICE, parseOrePrice } from "../lib/amounts";
 import { serializeGroups } from "../lib/shopOptions";
@@ -398,29 +398,43 @@ async function writeOrExplain(page: "/events" | "/forms", write: () => Promise<v
 }
 
 // A stop sets the event's stopped time, and leaves its end alone (lib/platform/content-data.ts). An event that is already stopped is refused.
+const eventNotice = (kind: "ok" | "error", message: string): never => redirect(withNotice("/events", kind, message));
+
 export async function stopEvent(formData: FormData): Promise<void> {
   await requirePage("owner");
   const id = text(formData, "id", 64);
   if (writeTarget() === "db" && !isSampleId(id)) {
-    const by = await personId();
-    await writeOrExplain("/events", () => stopDbEvent(id, by));
-    return;
+    let problem = "";
+    try {
+      await stopDbEvent(id, await personId());
+    } catch (error) {
+      problem = error instanceof Error && error.message ? error.message : "The event could not be stopped.";
+    }
+    if (problem) eventNotice("error", problem);
+  } else {
+    const event = content.events.find((e) => e.id === id);
+    if (event && !event.stopped_at) event.stopped_at = new Date().toISOString();
   }
-  const event = content.events.find((e) => e.id === id);
-  if (event && !event.stopped_at) event.stopped_at = new Date().toISOString();
   refresh();
+  eventNotice("ok", "Event stopped.");
 }
 
 export async function deleteEvent(formData: FormData): Promise<void> {
   await requirePage("owner");
   const id = text(formData, "id", 64);
   if (writeTarget() === "db" && !isSampleId(id)) {
-    await deleteDbEvent(id, await personId());
-    refresh();
-    return;
+    let problem = "";
+    try {
+      await deleteDbEvent(id, await personId());
+    } catch (error) {
+      problem = error instanceof Error && error.message ? error.message : "The event could not be deleted.";
+    }
+    if (problem) eventNotice("error", problem);
+  } else {
+    content.events = content.events.filter((e) => e.id !== id);
   }
-  content.events = content.events.filter((e) => e.id !== id);
   refresh();
+  eventNotice("ok", "Event deleted.");
 }
 
 // ---- Forms ----
@@ -522,34 +536,58 @@ export async function createFormConfig(formData: FormData): Promise<void> {
   back("ok", `Form "${formKey}" created. Add its questions under Form settings.`);
 }
 
+// Each form action answers with a notice on the page it came from, so a decision is never silent. A refusal from the database
+// (already decided, gone) is shown in the same place instead of the error page.
+async function formNotice(kind: "ok" | "error", message: string): Promise<never> {
+  return redirect(withNotice(await refererClean("/forms"), kind, message));
+}
+
+const problemOf = (error: unknown, fallback: string): string => (error instanceof Error && error.message ? error.message : fallback);
+
 export async function decideFormSubmission(formData: FormData): Promise<void> {
   await requirePage("owner");
   const decision = String(formData.get("decision") ?? "");
   const id = text(formData, "id", 64);
+  if (decision !== "accepted" && decision !== "rejected") return;
+  const word = decision === "accepted" ? "Accepted" : "Rejected";
   if (writeTarget() === "db" && !isSampleId(id)) {
-    if (decision !== "accepted" && decision !== "rejected") return;
-    const by = await personId();
-    await writeOrExplain("/forms", () => decideDbSubmission(id, decision, text(formData, "note", 1000), by));
-    return;
+    let problem = "";
+    try {
+      await decideDbSubmission(id, decision, text(formData, "note", 1000), await personId());
+    } catch (error) {
+      problem = problemOf(error, "The decision could not be saved.");
+    }
+    if (problem) return formNotice("error", problem);
+    refresh();
+    return formNotice("ok", `${word}. The builder is told the decision, with your note if you wrote one.`);
   }
   const row = content.submissions.find((s) => s.id === id);
-  if (!row || (decision !== "accepted" && decision !== "rejected")) return;
+  if (!row) return formNotice("error", "That submission does not exist.");
   Object.assign(row, { status: decision, decided_by: actor(), decided_at: new Date().toISOString(), decision_note: text(formData, "note", 1000) });
   refresh();
+  return formNotice("ok", `${word}. This is a sample submission, so nothing was sent.`);
 }
 
 export async function markFormSubmissionInteresting(formData: FormData): Promise<void> {
   await requirePage("owner");
   const id = text(formData, "id", 64);
+  const note = text(formData, "note", 1000);
   if (writeTarget() === "db" && !isSampleId(id)) {
-    const by = await personId();
-    await writeOrExplain("/forms", () => setDbSubmissionInterest(id, true, by));
-    return;
+    let problem = "";
+    try {
+      await setDbSubmissionInterest(id, true, await personId(), new Date(), note);
+    } catch (error) {
+      problem = problemOf(error, "The submission could not be kept.");
+    }
+    if (problem) return formNotice("error", problem);
+    refresh();
+    return formNotice("ok", "Kept for later. The builder is told they passed the first look. Your note is saved for staff.");
   }
   const row = content.submissions.find((s) => s.id === id);
-  if (!row || row.status !== "pending") return;
-  Object.assign(row, { interesting_at: new Date().toISOString(), interesting_by: actor() });
+  if (!row || row.status !== "pending") return formNotice("error", "Only a pending submission can be kept.");
+  Object.assign(row, { interesting_at: new Date().toISOString(), interesting_by: actor(), interesting_note: note });
   refresh();
+  return formNotice("ok", "Kept for later. This is a sample submission, so nothing was sent.");
 }
 
 export async function unmarkFormSubmissionInteresting(formData: FormData): Promise<void> {

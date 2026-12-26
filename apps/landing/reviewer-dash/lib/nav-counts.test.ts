@@ -8,6 +8,9 @@ mock.module("@/reviewer-dash/lib/db", () => ({ countPendingByKind, countReviewTa
 const { navCountsSafe } = await import("./nav-counts");
 
 const access = { isOwner: true, isReviewer: true, reviewQueues: "both" } as AdminAccess;
+// The waiting counts are passed in, so this file reads no database for them.
+const none = { reports: async () => 0, bans: async () => 0, tickets: async () => 0, forms: async () => 0 };
+const some = { reports: async () => 2, bans: async () => 1, tickets: async () => 4, forms: async () => 3 };
 
 describe("reviewer nav counts", () => {
   let logged: ReturnType<typeof spyOn<Console, "error">>;
@@ -19,7 +22,7 @@ describe("reviewer nav counts", () => {
   });
 
   test("adds both queues together and says so", async () => {
-    const { counts, labels } = await navCountsSafe(access);
+    const { counts, labels } = await navCountsSafe(access, none);
     expect(counts["/review"]).toBe(5);
     expect(labels["/review"]).toBe("5 ships waiting for first review: 3 software and 2 hardware");
     expect(logged).not.toHaveBeenCalled();
@@ -33,7 +36,20 @@ describe("reviewer nav counts", () => {
       throw new PrismaClientKnownRequestError("select from ship where slack_id = 'U123' failed");
     });
 
-    expect(await navCountsSafe(access)).toEqual({ counts: {}, labels: {} });
+    expect(await navCountsSafe(access, none)).toEqual({ counts: {}, labels: {} });
     expect(logged.mock.calls).toEqual([["[reviewer] nav counts failed:", "PrismaClientKnownRequestError"]]);
+  });
+
+  test("adds the counts that share a hub and shows each role only what it can open", async () => {
+    const owner = await navCountsSafe(access, some);
+    expect(owner.counts["/reports"]).toBe(3);
+    expect(owner.labels["/reports"]).toBe("2 open reports and 1 proposed ban");
+    expect([owner.counts["/tickets"], owner.counts["/events"]]).toEqual([4, 3]);
+
+    const moderator = await navCountsSafe({ isModerator: true } as AdminAccess, some);
+    expect(moderator.counts).toEqual({ "/reports": 3 });
+
+    const helper = await navCountsSafe({ isHelper: true } as AdminAccess, some);
+    expect(helper.counts).toEqual({ "/tickets": 4 });
   });
 });

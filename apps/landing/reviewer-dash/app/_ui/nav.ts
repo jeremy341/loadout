@@ -69,6 +69,10 @@ export function buildNav(access: AdminAccess): NavModel {
       [owner, { href: "/shop-detail", label: "Item details", glyph: "search" }],
       [owner, { href: "/fulfillers", label: "Fulfillers", glyph: "person" }],
     ]))],
+    // The owner also has the shop, grants and fulfillers straight in the rail; they stay tabs of Fulfilment too.
+    [owner, { href: "/shop", label: "Shop", glyph: "bag", also: ["/shop-detail"] }],
+    [owner, { href: "/fulfillment/grants", label: "Grants", glyph: "payment" }],
+    [owner, { href: "/fulfillers", label: "Fulfillers", glyph: "person" }],
     [!owner && access.isModerator, moderation],
   ]);
 
@@ -160,19 +164,20 @@ export function viewedPath(pathname: string): string {
 export function activeNavHref(pathname: string, nav: NavModel, search: string | URLSearchParams = ""): string | null {
   const path = viewedPath(pathname);
   const current = typeof search === "string" ? new URLSearchParams(search) : search;
-  const scored: { href: string; score: number }[] = [];
+  // direct: the link's own address, which beats a hub's tab for the same page.
+  const scored: { href: string; score: number; direct: boolean }[] = [];
   // A hub lights for any of its tabs, since the rail shows the hub and not the tab.
   for (const item of railItems(nav)) {
     for (const target of [item, ...(item.tabs ?? [])]) {
       const { path: own, query } = splitHref(target.href);
       if (underPath(path, own) && [...query].every(([key, value]) => current.get(key) === value)) {
-        scored.push({ href: item.href, score: own.length + (query.size > 0 ? 1 : 0) });
+        scored.push({ href: item.href, score: own.length + (query.size > 0 ? 1 : 0), direct: target === item });
       }
-      for (const extra of target.also ?? []) if (underPath(path, extra)) scored.push({ href: item.href, score: extra.length + 1 });
+      for (const extra of target.also ?? []) if (underPath(path, extra)) scored.push({ href: item.href, score: extra.length + 1, direct: target === item });
     }
   }
-  let best: { href: string; score: number } | null = null;
-  for (const candidate of scored) if (best === null || candidate.score > best.score) best = candidate;
+  let best: (typeof scored)[number] | null = null;
+  for (const candidate of scored) if (best === null || candidate.score > best.score || (candidate.score === best.score && candidate.direct && !best.direct)) best = candidate;
   return best ? best.href : null;
 }
 

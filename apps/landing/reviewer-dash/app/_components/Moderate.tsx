@@ -10,19 +10,31 @@ import {
   updatePlayerInfo,
   warnPlayer,
 } from "@/reviewer-dash/app/actions";
-import { ActionButton, Field, Input, NativeSelect } from "@/reviewer-dash/app/_ui/ui";
+import { ActionButton, Field, Input, NativeSelect, Textarea } from "@/reviewer-dash/app/_ui/ui";
+import { RULE_KINDS } from "@/lib/platform/rule-kinds";
 
 // Builder and idea moderation forms, shared by the builder (/players), violations, bans,
 // reports and ideas pages. A ban is only ever proposed here; a different owner confirms it on Bans.
 
-export function WarnForm({ userId, compact = false }: { userId: string; compact?: boolean }) {
+// The rule and the words are both picked here and both reach the builder, so the message is always shown and editable. A report page
+// passes the report's rule and a neutral message that never quotes the reporter.
+export function WarnForm({ userId, rule = "Other", message = "" }: { userId: string; rule?: string; message?: string }) {
   return (
-    <form action={warnPlayer} className="flex items-center gap-2">
+    <form action={warnPlayer} className="flex w-full min-w-0 flex-col gap-2">
       <input type="hidden" name="userId" value={userId} />
-      {!compact && <Input name="message" placeholder="Note to the builder (optional)" aria-label="Note to the builder" className="min-w-0 flex-1" />}
-      <ActionButton variant="outline" size="sm" icon="important" pendingLabel="Warning..." confirm="Record a warning? It shows on the builder's page.">
-        Warn
-      </ActionButton>
+      <div className="flex flex-wrap items-center gap-2">
+        <NativeSelect name="kind" defaultValue={rule} aria-label="Rule" className="w-auto">
+          {RULE_KINDS.map((kind) => (
+            <option key={kind} value={kind}>
+              {kind}
+            </option>
+          ))}
+        </NativeSelect>
+        <ActionButton variant="outline" size="sm" icon="important" pendingLabel="Warning..." confirm="Record a warning? The builder sees it and is told.">
+          Warn
+        </ActionButton>
+      </div>
+      <Textarea name="message" rows={2} maxLength={1000} defaultValue={message} placeholder="Message to the builder (blank sends a general reminder)" aria-label="Note to the builder" />
     </form>
   );
 }
@@ -77,10 +89,12 @@ export function NotifyForm({ userId }: { userId: string }) {
   );
 }
 
-export function LiftBanForm({ userId, name }: { userId: string; name?: string }) {
+export function LiftBanForm({ userId, name, from }: { userId: string; name?: string; from?: "bans" }) {
   return (
-    <form action={liftBan}>
+    <form action={liftBan} className="flex flex-wrap items-center justify-end gap-2">
       <input type="hidden" name="userId" value={userId} />
+      {from && <input type="hidden" name="from" value={from} />}
+      <Input name="reason" placeholder="Reason (optional)" aria-label="Reason for lifting the ban" maxLength={500} className="w-40" />
       <ActionButton
         variant="outline"
         size="sm"

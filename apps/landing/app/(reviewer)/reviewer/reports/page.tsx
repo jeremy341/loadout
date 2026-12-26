@@ -36,7 +36,7 @@ export default async function ReportsPage({
       <PageHeader
         title="Reports"
         count={openCount}
-        description="Projects and posts flagged by other builders. Owners only. A report is read by a person; there is no automatic check."
+        description="Projects and posts flagged by other builders. Moderators and owners read and decide them; there is no automatic check."
       />
 
       <Flash error={verror ?? error} ok={ok} />

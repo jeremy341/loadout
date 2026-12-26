@@ -174,7 +174,7 @@ export function toReportRow(
     createdAt: Date;
     anonymous?: boolean;
   },
-  subject: { title: string; ownerId: string } | undefined,
+  subject: { title: string; ownerId: string; seq?: number } | undefined,
   names: Names,
 ): ReportRow {
   const kind = row.targetType === "journal" ? "Post" : "Project";
@@ -187,6 +187,7 @@ export function toReportRow(
     reason: row.detail,
     rule: isRuleKind(row.reason) ? row.reason : "Other",
     subject: `${kind}: ${subject?.title ?? "(removed)"}`,
+    project_number: subject?.seq,
     status: reportPageStatus(row.status),
     handled_by: nameOf(names, row.resolvedById),
     handled_at: iso(row.resolvedAt),
@@ -527,16 +528,16 @@ export async function pageReportRowsAgainstOwner(ownerId: string, page: string |
 }
 
 // Projects and journal entries the reports point at, by "kind:id".
-async function subjectsFor(rows: readonly { targetType: string; targetId: string }[]): Promise<Map<string, { title: string; ownerId: string }>> {
+async function subjectsFor(rows: readonly { targetType: string; targetId: string }[]): Promise<Map<string, { title: string; ownerId: string; seq: number }>> {
   const projectIds = rows.filter((row) => row.targetType === "project").map((row) => row.targetId);
   const journalIds = rows.filter((row) => row.targetType === "journal").map((row) => row.targetId);
   const [projects, journals] = await Promise.all([
-    projectIds.length ? db().project.findMany({ where: { id: { in: projectIds } }, select: { id: true, title: true, ownerId: true } }) : [],
-    journalIds.length ? db().journalEntry.findMany({ where: { id: { in: journalIds } }, select: { id: true, title: true, authorId: true } }) : [],
+    projectIds.length ? db().project.findMany({ where: { id: { in: projectIds } }, select: { id: true, title: true, ownerId: true, seq: true } }) : [],
+    journalIds.length ? db().journalEntry.findMany({ where: { id: { in: journalIds } }, select: { id: true, title: true, authorId: true, project: { select: { seq: true } } } }) : [],
   ]);
-  const map = new Map<string, { title: string; ownerId: string }>();
-  for (const p of projects) map.set(`project:${p.id}`, { title: p.title, ownerId: p.ownerId });
-  for (const j of journals) map.set(`journal:${j.id}`, { title: j.title, ownerId: j.authorId });
+  const map = new Map<string, { title: string; ownerId: string; seq: number }>();
+  for (const p of projects) map.set(`project:${p.id}`, { title: p.title, ownerId: p.ownerId, seq: p.seq });
+  for (const j of journals) map.set(`journal:${j.id}`, { title: j.title, ownerId: j.authorId, seq: j.project.seq });
   return map;
 }
 

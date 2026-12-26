@@ -4,9 +4,9 @@ import { createHash } from "node:crypto";
 import { proposedBanDecision, type ReviewerAccess } from "../reviewer/access";
 import { REPEAT_REPORTS } from "../reviewer/moderation";
 
-// The LOADOUT rules a report or a violation is filed under (the owner's list).
-export const RULE_KINDS = ["Kindness", "Own work", "Safety", "Privacy", "Fair play", "Other"] as const;
-export type RuleKind = (typeof RULE_KINDS)[number];
+import { RULE_KINDS, type RuleKind } from "./rule-kinds";
+
+export { RULE_KINDS, type RuleKind };
 export function isRuleKind(value: unknown): value is RuleKind {
   return typeof value === "string" && (RULE_KINDS as readonly string[]).includes(value);
 }

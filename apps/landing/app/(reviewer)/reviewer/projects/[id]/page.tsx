@@ -746,7 +746,7 @@ export default async function ProjectPage({
                   <p className="hc-caption mb-2 mt-1 text-xs">
                     Changes credited hours after approval, up or down, e.g. when a spot check found an over-claim
                     or more work.{" "}
-                    {correction.length > 1 && "Fill in only the people who should change. "}
+                    {correction.length > 1 && "Fill in only the people who should change. A teammate can keep at most what they claimed. "}
                     {isReal ? (
                       <>
                         Lowering takes back the Ore ({ORE_PER_HOUR} Ore an hour) that is still unspent; raising credits the
@@ -768,10 +768,12 @@ export default async function ProjectPage({
                       <div className="flex flex-col gap-1.5">
                         {correction.map((person) => (
                           <label key={person.id} className="flex items-center gap-2 text-sm">
-                            <Input name={correction.length > 1 ? `hours_${person.id}` : "hours"} type="number" step="any" min="0" required={correction.length === 1} placeholder="New hours" className="w-32" />
+                            <Input name={correction.length > 1 ? `hours_${person.id}` : "hours"} type="number" step="any" min="0" max={correction.length > 1 ? person.claimed : undefined} required={correction.length === 1} placeholder="New hours" className="w-32" />
                             <span>
                               {correction.length > 1 && person.name}
-                              <span className="hc-caption">{correction.length > 1 ? ` (now ${person.hours}h)` : `approved total, now ${person.hours}h`}</span>
+                              <span className="hc-caption">
+                                {correction.length > 1 ? ` (claimed ${person.claimed}h, now ${person.hours}h)` : `approved total, now ${person.hours}h of ${person.claimed}h claimed`}
+                              </span>
                             </span>
                           </label>
                         ))}
@@ -779,7 +781,7 @@ export default async function ProjectPage({
                     ) : (
                       <div className="flex flex-col gap-1.5">
                         <label className="flex items-center gap-2 text-sm">
-                          <Input name="hours_owner" type="number" step="0.1" min="0" placeholder="New hours" className="w-32" />
+                          <Input name="hours_owner" type="number" step="any" min="0" placeholder="New hours" className="w-32" />
                           <span>
                             {project.users ? ownerName(null) : project.user_id}
                             <span className="hc-caption"> (builder, now {project.approved_hours ?? totalHours}h)</span>
@@ -789,7 +791,7 @@ export default async function ProjectPage({
                           .filter((c) => c.status === "accepted" && Number(c.approved_hours) > 0)
                           .map((c) => (
                             <label key={c.id} className="flex items-center gap-2 text-sm">
-                              <Input name={`hours_${c.id}`} type="number" step="0.1" min="0" placeholder="New hours" className="w-32" />
+                              <Input name={`hours_${c.id}`} type="number" step="any" min="0" placeholder="New hours" className="w-32" />
                               <span>
                                 {c.users ? builderNameFor(access, c.users) : c.user_id}
                                 <span className="hc-caption"> (teammate, now {Number(c.approved_hours)}h)</span>

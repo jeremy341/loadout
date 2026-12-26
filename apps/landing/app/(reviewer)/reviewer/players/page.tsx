@@ -2,6 +2,7 @@ import { requirePage } from "@/reviewer-dash/lib/guard";
 import { pagePlayers } from "@/reviewer-dash/lib/playerList";
 import { ListPager } from "@/reviewer-dash/app/_components/ListPager";
 import { massPlayerAction } from "@/reviewer-dash/app/actions";
+import { RULE_KINDS } from "@/lib/platform/rule-kinds";
 import { SelectAllBox, RowSelect, MassActionButton } from "@/reviewer-dash/app/_components/MassSelect";
 import {
   Badge,
@@ -44,45 +45,62 @@ export default async function PlayersPage({
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <PageHeader title="Builders" count={total} />
+        <PageHeader title="Builders" count={total} description="Tick builders to warn, notify or propose a ban for several at once." />
         <Flash error={error} ok={done} />
         <FilterBar q={q} placeholder="Search builders by name or handle" />
       </div>
 
-      <form action={massPlayerAction} className="flex flex-col gap-6">
+      <form action={massPlayerAction} className="group/mass flex flex-col gap-6">
         <input type="hidden" name="back" value={qp(found.page)} />
 
-        <Card>
-          <CardHeader title="Mass action" icon="people-3" />
-          <p className="hc-caption mb-4 text-sm">Tick builders below, then apply the action to all of them at once.</p>
-          <div className="hc-align-fields grid grid-cols-1 items-end gap-3 sm:grid-cols-2 xl:grid-cols-[9rem_minmax(0,1fr)_16rem_9rem_auto]">
-            <Field label="Action">
-              <NativeSelect name="massAction" defaultValue={defaultAction}>
-                {canWarn && <option value="warn">Warn</option>}
-                {canNotify && <option value="notify">Notify</option>}
-                {canBan && <option value="ban">Propose ban</option>}
-                {canBan && <option value="unban">Lift bans</option>}
-              </NativeSelect>
-            </Field>
-            <Field label="Message / reason" hint="Required for ban and notify" className="sm:col-span-2 xl:col-span-1">
-              <Input name="message" maxLength={1000} placeholder="Sent to every selected builder" />
-            </Field>
-            <Field label="Title" hint="Notify only">
-              <Input name="title" maxLength={100} placeholder="Message from the LOADOUT team" />
-            </Field>
-            <Field label="Ban length" hint="Proposals only">
-              <NativeSelect name="days" defaultValue="7">
-                <option value="1">1 day</option>
-                <option value="7">7 days</option>
-                <option value="30">30 days</option>
-                <option value="0">Permanent</option>
-              </NativeSelect>
-            </Field>
-            <div className="sm:col-span-2 xl:col-span-1 [&>button]:w-full xl:[&>button]:w-auto">
+        {/* Only once a builder is ticked, and only the fields the picked action reads. Both are CSS (:has), so no script is needed. */}
+        <div className="hidden group-has-[[data-row-select]:checked]/mass:block">
+          <Card>
+            <CardHeader title="Mass action" icon="people-3" />
+            <div className="hc-align-fields flex flex-wrap items-end gap-3">
+              <Field label="Action" className="w-36">
+                <NativeSelect name="massAction" defaultValue={defaultAction}>
+                  {canWarn && <option value="warn">Warn</option>}
+                  {canNotify && <option value="notify">Notify</option>}
+                  {canBan && <option value="ban">Propose ban</option>}
+                  {canBan && <option value="unban">Lift bans</option>}
+                </NativeSelect>
+              </Field>
+              <div className="hidden group-has-[option[value=warn]:checked]/mass:block">
+                <Field label="Rule" className="w-36">
+                  <NativeSelect name="kind" defaultValue="Other">
+                    {RULE_KINDS.map((kind) => (
+                      <option key={kind} value={kind}>
+                        {kind}
+                      </option>
+                    ))}
+                  </NativeSelect>
+                </Field>
+              </div>
+              <div className="hidden min-w-60 flex-1 group-has-[option[value=notify]:checked]/mass:block">
+                <Field label="Title">
+                  <Input name="title" maxLength={100} placeholder="Message from the LOADOUT team" />
+                </Field>
+              </div>
+              <div className="min-w-60 flex-1 group-has-[option[value=unban]:checked]/mass:hidden">
+                <Field label="Message / reason" hint="Required for ban and notify">
+                  <Input name="message" maxLength={1000} placeholder="Sent to every selected builder" />
+                </Field>
+              </div>
+              <div className="hidden group-has-[option[value=ban]:checked]/mass:block">
+                <Field label="Ban length" className="w-36">
+                  <NativeSelect name="days" defaultValue="7">
+                    <option value="1">1 day</option>
+                    <option value="7">7 days</option>
+                    <option value="30">30 days</option>
+                    <option value="0">Permanent</option>
+                  </NativeSelect>
+                </Field>
+              </div>
               <MassActionButton noun="builder" variant="danger" pendingLabel="Applying..." />
             </div>
-          </div>
-        </Card>
+          </Card>
+        </div>
 
         <div>
           <Card padding="flush">

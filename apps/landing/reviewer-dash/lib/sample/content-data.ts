@@ -91,6 +91,7 @@ export interface FormSubmissionRow {
   created_at: string;
   interesting_at: string | null;
   interesting_by: string;
+  interesting_note?: string;
 }
 
 export interface FormQuestion {

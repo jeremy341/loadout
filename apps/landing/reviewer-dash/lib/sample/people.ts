@@ -14,7 +14,7 @@ import type {
 import { AUDITS, PROJECTS, USERS } from "./index";
 import { store } from "./store";
 import { listActiveBans, listViolations, moderationForPlayer, reportsAgainstOwner } from "./moderation";
-import { listLiveAccounts, liveAccount, liveProjectsByOwner } from "./people-live";
+import { builderProjects, countBuilderProjects, listLiveAccounts, liveAccount, type BuilderProject } from "./people-live";
 import { loadCountedAudits, loadReal, sampleShipsOn } from "../real";
 import { isReviewVerdict } from "../reviewStats";
 import {
@@ -59,25 +59,28 @@ export async function listPlayers(query?: string) {
   // The ban and violation rows come from the database when its tables have rows (see ./moderation); a sample builder matches none of them.
   const bans = await listActiveBans(users.map((u) => u.id));
   const violations = await listViolations(5000);
-  const shipped = accounts.length > 0 ? await liveProjectsByOwner() : new Map();
+  const projectCounts = await countBuilderProjects(accounts.map((u) => u.id));
   return users.map((u) => ({
     ...u,
-    projectCount: u.live ? (shipped.get(u.id)?.length ?? 0) : PROJECTS.filter((p) => p.user_id === u.id).length,
+    projectCount: u.live ? (projectCounts.get(u.id) ?? 0) : PROJECTS.filter((p) => p.user_id === u.id).length,
     violationCount: violations.filter((v) => v.user_id === u.id).length,
     activeBan: (bans.find((b) => b.user_id === u.id && banIsActive(b as BanRow)) as BanRow | undefined) ?? null,
   }));
 }
 
 // A sample builder (u-<handle>) first, then the account whose Person id or handle the address names. A real person's projects are the
-// ships the desk holds; the bans, violations and proposals are the database rows for that id either way.
+// ones they own or joined, drafts included; the bans, violations and proposals are the database rows for that id either way.
 export async function getPlayer(id: string) {
   const sample = sampleShipsOn() ? playerById(id) : null;
   const user = sample ?? (await liveAccount(id));
   if (!user) return null;
   const live = !sample;
-  const projects = (live ? ((await liveProjectsByOwner()).get(user.id) ?? []) : PROJECTS.filter((p) => p.user_id === user.id).map(projectOf)).sort((a, b) =>
-    b.created_at.localeCompare(a.created_at),
-  );
+  const projects: BuilderProject[] = live
+    ? await builderProjects(user.id)
+    : PROJECTS.filter((p) => p.user_id === user.id)
+        .map(projectOf)
+        .sort((a, b) => b.created_at.localeCompare(a.created_at))
+        .map((p) => ({ ...p, on_desk: true, teammate: false }));
   // The bans, the ban log, violations and open proposals for this builder: database rows when the tables have rows, else the sample.
   const { bans, actions: logRows, violations, proposals } = await moderationForPlayer(user.id);
   const states: PlayerStateRow[] = [];

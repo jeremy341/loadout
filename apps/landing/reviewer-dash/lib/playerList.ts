@@ -1,11 +1,10 @@
 // The builders with their project and violation counts and active ban.
 async function withMarks(users: (UserRow & { live: boolean })[]): Promise<PlayerListRow[]> {
   const marks = await builderMarks(users.map((u) => u.id));
-  const shipped = new Map<string, number>();
-  if (users.some((u) => u.live)) for (const project of (await loadReal()).projects) shipped.set(project.user_id, (shipped.get(project.user_id) ?? 0) + 1);
+  const counts = await countBuilderProjects(users.filter((u) => u.live).map((u) => u.id));
   return users.map((u) => ({
     ...u,
-    projectCount: u.live ? (shipped.get(u.id) ?? 0) : PROJECTS.filter((p) => p.user_id === u.id).length,
+    projectCount: u.live ? (counts.get(u.id) ?? 0) : PROJECTS.filter((p) => p.user_id === u.id).length,
     violationCount: marks.violations.get(u.id) ?? 0,
     activeBan: marks.bans.find((b) => b.user_id === u.id && banIsActive(b)) ?? null,
   }));
@@ -13,13 +12,13 @@ async function withMarks(users: (UserRow & { live: boolean })[]): Promise<Player
 
 // One page of the Builders list: the sample builders (sample mode only) and the accounts, newest first. The total is a count, and only
 // the rows that can reach the page are read.
-import { loadReal, sampleShipsOn } from "./real";
+import { sampleShipsOn } from "./real";
 import { pageSlot, type Paged } from "./paging";
 import { PROJECTS } from "./sample/index";
 import { builderMarks } from "./sample/moderation";
 import { banIsActive } from "./sample/people";
 import { playerRows } from "./sample/people-data";
-import { countAccountsByName, countLiveAccounts, listAccountsByName, listLiveAccounts } from "./sample/people-live";
+import { countAccountsByName, countBuilderProjects, countLiveAccounts, listAccountsByName, listLiveAccounts } from "./sample/people-live";
 import type { BanRow, UserRow } from "./db";
 
 export type PlayerListRow = UserRow & { live: boolean; projectCount: number; violationCount: number; activeBan: BanRow | null };

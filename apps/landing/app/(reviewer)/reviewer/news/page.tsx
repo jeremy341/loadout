@@ -4,6 +4,7 @@ import {
   ActionButton,
   Card,
   CardHeader,
+  Details,
   EmptyState,
   Field,
   Flash,
@@ -42,8 +43,7 @@ export default async function NewsAdminPage({
       />
       <Flash error={error} ok={created ? "News published." : null} />
 
-      <Card>
-        <CardHeader title="Write a note" icon="notification" />
+      <Details summary="Write a note" open={Boolean(error) || slot.total === 0}>
         <form action={publishNews} className="flex flex-col gap-3">
           <Field label="Title">
             <Input name="title" required maxLength={NEWS_TITLE_MAX} placeholder="How Community Eras are meant to work" />
@@ -55,13 +55,13 @@ export default async function NewsAdminPage({
             <ActionButton pendingLabel="Publishing...">Publish</ActionButton>
           </div>
         </form>
-      </Card>
+      </Details>
 
       <Card>
         <CardHeader title="Published notes" icon="notification" count={slot.total} />
         {items.length === 0 ? (
           <EmptyState title="No published notes" icon="notification">
-            Write a note above to post the first update.
+            Open Write a note to post the first update.
           </EmptyState>
         ) : (
           <ul className="flex flex-col">

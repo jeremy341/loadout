@@ -283,7 +283,7 @@ describe("the nav offers each level only pages it may open", () => {
 
   test("what the bar shows per level", () => {
     const labels = (name: string) => buildNav(toAdmin(everyLevel().find((level) => level.name === name)?.access as ReviewerAccess)).primary.map((item) => item.label);
-    expect(labels("owner")).toEqual(["Overview", "Review", "Projects", "Tickets", "Fulfilment"]);
+    expect(labels("owner")).toEqual(["Overview", "Review", "Projects", "Tickets", "Fulfilment", "Shop", "Grants", "Fulfillers"]);
     expect(labels("reviewer")).toEqual(["Review", "Projects"]);
     expect(labels("final reviewer")).toEqual(["Review", "Projects"]);
     expect(labels("hardware-only reviewer")).toEqual(["Review", "Projects"]);

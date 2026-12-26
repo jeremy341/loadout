@@ -74,7 +74,7 @@ function errorText(data: Record<string, unknown>, fallback: string): string {
 // The open ticket is in the address (?t=) and its unsent reply in this tab's storage, so a reload or a shared link keeps them.
 const draftKey = (ts: string) => `loadout-ticket-draft:${ts}`;
 
-function showInAddress(value: string | null, key: "t" | "page" = "t") {
+function showInAddress(value: string | null, key: "t" | "page" | "status" | "q" = "t") {
   const url = new URL(window.location.href);
   if (value) url.searchParams.set(key, value);
   else url.searchParams.delete(key);
@@ -92,13 +92,15 @@ const TABS: { key: Status; label: string }[] = [
 
 export function TicketsClient() {
   // The list's page is in the address, so the pager's links and a reload keep it.
-  const page = useSearchParams()?.get("page") ?? "1";
+  const query = useSearchParams();
+  const page = query?.get("page") ?? "1";
   const router = useRouter();
   const [slot, setSlot] = useState<ListSlot | null>(null);
   // The open ticket as its own read gives it, for when the listed page or tab does not hold it.
   const [linked, setLinked] = useState<Ticket | null>(null);
-  const [status, setStatus] = useState<Status>("open");
-  const [search, setSearch] = useState("");
+  // The tab and the search are in the address too, so a reload, a shared link and the pager keep them.
+  const [status, setStatus] = useState<Status>(() => TABS.find((tab) => tab.key === query?.get("status"))?.key ?? "open");
+  const [search, setSearch] = useState(() => query?.get("q") ?? "");
   const [tickets, setTickets] = useState<Ticket[] | null>(null);
   const [listError, setListError] = useState(false);
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -314,6 +316,7 @@ export function TicketsClient() {
               className="hc-segmented-item px-3"
               onClick={() => {
                 toFirstPage();
+                showInAddress(t.key === "open" ? null : t.key, "status");
                 setStatus(t.key);
               }}
             >
@@ -330,11 +333,13 @@ export function TicketsClient() {
           <Input
             type="search"
             className="hc-input-search"
+            defaultValue={search}
             onChange={(e) => {
               const v = e.target.value;
               if (searchTimer.current) clearTimeout(searchTimer.current);
               searchTimer.current = setTimeout(() => {
                 toFirstPage();
+                showInAddress(v.trim() || null, "q");
                 setSearch(v);
               }, 300);
             }}
@@ -473,7 +478,7 @@ export function TicketsClient() {
         </ul>
       )}
     </Card>
-    {slot && <ListPager slot={slot} className="-mt-6" hrefFor={(n) => `/tickets?page=${n}`} />}
+    {slot && <ListPager slot={slot} className="-mt-6" hrefFor={(n) => `/tickets?${new URLSearchParams({ ...(status === "open" ? {} : { status }), ...(search.trim() ? { q: search.trim() } : {}), page: String(n) })}`} />}
     </>
   );
 }

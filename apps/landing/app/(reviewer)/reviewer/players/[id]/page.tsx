@@ -223,11 +223,16 @@ export default async function PlayerPage({
             {projects.map((p) => (
               <li key={p.id} className={ROW}>
                 <div className="flex flex-wrap items-center gap-2">
-                  <TextLink href={`/projects/${p.id}`} className="font-bold">
-                    {p.name}
-                  </TextLink>
+                  {p.on_desk ? (
+                    <TextLink href={`/projects/${p.id}`} className="font-bold">
+                      {p.name}
+                    </TextLink>
+                  ) : (
+                    <span className="font-bold">{p.name}</span>
+                  )}
                   <StatusBadge status={p.status} />
-                  {p.status === "approved" && p.approved_hours != null && (
+                  {p.teammate && <Badge outline>Teammate</Badge>}
+                  {p.status === "approved" && !p.teammate && p.approved_hours != null && (
                     <Badge>{fmt(Number(p.approved_hours))}h credited</Badge>
                   )}
                 </div>
@@ -264,7 +269,7 @@ export default async function PlayerPage({
                   <div className="flex flex-wrap items-baseline gap-3">
                     <Badge tone={r.status === "open" ? "warning" : "neutral"}>{r.status}</Badge>
                     <span className="min-w-0 flex-1 break-words text-sm">
-                      {r.reason || <Muted>No reason given</Muted>}
+                      <TextLink href={`/reports/${r.id}`}>{r.reason || "No reason given"}</TextLink>
                     </span>
                     <Muted className="shrink-0 text-xs">
                       by {r.reporter_name}, <Mono>{formatDateTime(r.created_at)}</Mono>

@@ -8,7 +8,7 @@ import { useState, useTransition } from "react";
 import { createMcpToken, revokeMcpToken } from "./actions";
 import Tabs from "@/reviewer-dash/app/_ui/Tabs";
 import { TOKEN_PLACEHOLDER, mcpClientSetups } from "@/reviewer-dash/lib/mcp/clients";
-import { Badge, Button, Card, CardHeader, Field, Input, Muted } from "@/reviewer-dash/app/_ui/ui";
+import { Badge, Button, Callout, Card, CardHeader, Field, Input, Muted } from "@/reviewer-dash/app/_ui/ui";
 
 export interface TokenView {
   id: number;
@@ -64,6 +64,7 @@ export function McpTokens({
   const [label, setLabel] = useState("");
   const [days, setDays] = useState(30);
   const [error, setError] = useState<string | null>(null);
+  const [revokeError, setRevokeError] = useState<string | null>(null);
   const [fresh, setFresh] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const active = mine.filter((t) => t.state === "active").length;
@@ -79,7 +80,15 @@ export function McpTokens({
     });
   const revoke = (id: number) => {
     if (!window.confirm("Revoke this token? Anything using it stops working.")) return;
-    start(async () => void (await revokeMcpToken(id)));
+    start(async () => {
+      setRevokeError(null);
+      try {
+        const res = await revokeMcpToken(id);
+        if (!res.ok) setRevokeError("That token was not revoked. It may be revoked already. Reload the page and check.");
+      } catch {
+        setRevokeError("That token was not revoked. Try again.");
+      }
+    });
   };
 
   return (
@@ -142,6 +151,12 @@ export function McpTokens({
           />
         </div>
       </Card>
+
+      {revokeError && (
+        <Callout tone="danger" icon="important">
+          {revokeError}
+        </Callout>
+      )}
 
       <Card>
         <CardHeader title="Your tokens" count={mine.length} />

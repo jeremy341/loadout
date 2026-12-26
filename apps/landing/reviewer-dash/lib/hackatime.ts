@@ -1,6 +1,7 @@
 import { db } from "@/lib/platform/db";
 import { addDays, dayKey, HISTORY_DAYS, MEDIAN_DAYS } from "@/lib/platform/hackatime/rules";
 import { REVIEW_SHIPS, type ReviewShip } from "@/lib/platform/review";
+import { shipHourRows } from "@/lib/platform/hackatime/freeze";
 import { buildHackatimeReport, buildLapseEvidence, emptyHackatimeReport, sampleHackatimeReport, type HackatimeLinkRow, type HackatimePersonReport, type HackatimeProjectRow, type HackatimeHoursRow, type HackatimeReport, type LapseEvidence } from "./hackatimeEvidence";
 import { isRealReviewId, reviewerSamplesOn } from "./reviewerSamples";
 import { dayToIso, slackIdFor } from "./sample/index";
@@ -94,6 +95,8 @@ export async function fetchHackatimeReportsForProject(
       },
       createdAt: true,
       submittedAt: true,
+      status: true,
+      hoursFrozenAt: true,
     },
   });
   if (!project) return requestedContributors.map((person) => ({ userId: person.userId, name: person.name ?? person.userId, report: emptyHackatimeReport() }));
@@ -120,7 +123,8 @@ export async function fetchHackatimeReportsForProject(
   const linkRows = links as ({ personId: string } & HackatimeLinkRow)[];
   const linkByPerson = new Map<string, HackatimeLinkRow>(linkRows.map((link) => [link.personId, link]));
   const mappingRows = mappings as HackatimeProjectRow[];
-  const hourRows = hours as HackatimeHoursRow[];
+  // A locked ship reads the copy taken when it was submitted.
+  const hourRows = (await shipHourRows(project, hours as HackatimeHoursRow[], mappingRows)) as HackatimeHoursRow[];
 
   return contributors.map((person) => ({
     userId: person.userId,

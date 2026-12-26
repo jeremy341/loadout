@@ -182,6 +182,7 @@ async function deletePersonalRows(tx: Tx, personId: string): Promise<void> {
   await tx.hackatimeOAuthAttempt.deleteMany({ where: { personId } });
   await tx.hackatimeProject.deleteMany({ where: { personId } });
   await tx.hoursDay.deleteMany({ where: { personId } });
+  await tx.shipHoursDay.deleteMany({ where: { personId } });
   await tx.projectBookmark.deleteMany({ where: { personId } });
   await tx.projectKudos.deleteMany({ where: { personId } });
   await tx.shopSave.deleteMany({ where: { personId } });

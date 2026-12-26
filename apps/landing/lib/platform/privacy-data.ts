@@ -122,6 +122,7 @@ export async function buildExport(personId: string, now: Date = new Date()): Pro
     journal,
     hackatime,
     hours,
+    shipHours,
     ledger,
     orders,
     customOrders,
@@ -174,6 +175,11 @@ export async function buildExport(personId: string, now: Date = new Date()): Pro
         where: { personId },
         orderBy: { day: "asc" },
         select: { hackatimeName: true, day: true, seconds: true, source: true },
+      }),
+      db().shipHoursDay.findMany({
+        where: { personId },
+        orderBy: { day: "asc" },
+        select: { projectId: true, hackatimeName: true, day: true, seconds: true },
       }),
       db().ledgerEntry.findMany({
         where: { personId },
@@ -367,6 +373,7 @@ export async function buildExport(personId: string, now: Date = new Date()): Pro
     journal,
     hackatime: hackatime ? { linked: true, ...hackatime } : { linked: false },
     hours: hours.map((h) => ({ project: h.hackatimeName, day: h.day.toISOString().slice(0, 10), seconds: h.seconds, source: h.source })),
+    hoursAtSubmit: shipHours.map((h) => ({ projectId: h.projectId, project: h.hackatimeName, day: h.day.toISOString().slice(0, 10), seconds: h.seconds })),
     ledger,
     orders: orders.map(({ shipTo, deliveryCode, ...order }) => ({ ...order, shippingAddress: shippingAddressNote(shipTo), deliveryLinkOrCode: deliveryCode ? DELIVERY_HELD : null })),
     customOrders: customOrders.map(({ shipTo, ...order }) => ({ ...order, shippingAddress: shippingAddressNote(shipTo) })),

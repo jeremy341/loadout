@@ -53,6 +53,7 @@ import { isRealId, labelOf } from "../lib/real";
 import { changeShareLink, type ShareChange } from "@/lib/platform/journal-share-data";
 import { canReadReviewEvidence } from "../lib/reviewAccess";
 import { db } from "@/lib/platform/db";
+import { frozenAt } from "@/lib/platform/hackatime/freeze";
 import { loadFileTime, loadInsights, loadSessions, type Detail, type Insights, type SessionCounts } from "@/lib/platform/hackatime/review-evidence";
 import type { FileTimeReport } from "@/lib/platform/hackatime/file-time";
 import { editSubmission, extendSubmission, grantSelfReview, removeShipPayout, revokeSelfReview, setFlagship, setSecondPassCheck } from "@/lib/platform/desk-extras";
@@ -178,7 +179,7 @@ async function hackatimeSubject(projectId: number, personId: string) {
   if (!data || !canReadReviewEvidence(access, data.project)) return null;
   const project = await db().project.findUnique({
     where: { seq: projectId },
-    select: { id: true, ownerId: true, createdAt: true, submittedAt: true, collaborators: { where: { status: "accepted" }, select: { personId: true } } },
+    select: { id: true, ownerId: true, createdAt: true, submittedAt: true, status: true, hoursFrozenAt: true, collaborators: { where: { status: "accepted" }, select: { personId: true } } },
   });
   if (!project || (project.ownerId !== personId && !project.collaborators.some((c) => c.personId === personId))) return null;
   return project;
@@ -192,13 +193,13 @@ export async function loadHackatimeInsights(projectId: number, personId: string)
 export async function loadHackatimeFileTime(projectId: number, personId: string): Promise<Detail<FileTimeReport>> {
   const project = await hackatimeSubject(projectId, String(personId));
   if (!project) return { ok: false, message: "Project not found." };
-  return loadFileTime(String(personId), project.id, { from: project.createdAt, to: project.submittedAt ?? new Date() });
+  return loadFileTime(String(personId), project.id, { from: project.createdAt, to: project.submittedAt ?? new Date(), until: frozenAt(project) ?? undefined });
 }
 
 export async function loadHackatimeSessions(projectId: number, personId: string): Promise<Detail<SessionCounts>> {
   const project = await hackatimeSubject(projectId, String(personId));
   if (!project) return { ok: false, message: "Project not found." };
-  return loadSessions(String(personId), project.id, { from: project.createdAt, to: project.submittedAt ?? new Date() });
+  return loadSessions(String(personId), project.id, { from: project.createdAt, to: project.submittedAt ?? new Date(), until: frozenAt(project) ?? undefined });
 }
 
 // ---- Guidelines ----

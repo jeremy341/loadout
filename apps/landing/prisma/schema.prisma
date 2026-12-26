@@ -12,74 +12,75 @@ datasource db {
 }
 
 model Person {
-  id                 String                  @id @default(cuid())
-  email              String                  @unique
-  displayName        String
+  id                    String                  @id @default(cuid())
+  email                 String                  @unique
+  displayName           String
   // Staff-only reason for a ban. Never shown to the banned person.
-  bannedAt           DateTime?
-  banReason          String?
-  createdAt          DateTime                @default(now())
+  bannedAt              DateTime?
+  banReason             String?
+  createdAt             DateTime                @default(now())
   // Public profile (lib/platform/profile.ts). Lower-case handle, unique; null until the builder picks one.
-  handle             String?                 @unique
-  bio                String?
+  handle                String?                 @unique
+  bio                   String?
   // Profile picture settings (JSON). Column added by an earlier applied migration.
-  avatar             Json?                   @db.JsonB
+  avatar                Json?                   @db.JsonB
   // Hack Club Auth (lib/platform/hca.ts). The id is bound to one Person for good. Birthday is a date with no time.
-  hcaId              String?                 @unique
-  birthday           DateTime?               @db.Date
+  hcaId                 String?                 @unique
+  birthday              DateTime?               @db.Date
   // Text as HCA gave it (verified, pending, needs_submission ...). Never trusted on its own.
-  verificationStatus String?
-  hcaSyncedAt        DateTime?
+  verificationStatus    String?
+  hcaSyncedAt           DateTime?
   // Whether HCA held a complete mailing address at the last sign-in (ship-gate.ts). The address itself is not kept here.
-  hcaHasAddress      Boolean?
-  roles              RoleGrant[]
-  sessions           Session[]
-  projects           Project[]
+  hcaHasAddress         Boolean?
+  roles                 RoleGrant[]
+  sessions              Session[]
+  projects              Project[]
   // Toolbelt: builders this person has blocked from equipping their tools, and people who blocked this person.
-  blocksMade         ToolbeltBlock[]         @relation("ToolbeltMaker")
-  blocksReceived     ToolbeltBlock[]         @relation("ToolbeltBlocked")
+  blocksMade            ToolbeltBlock[]         @relation("ToolbeltMaker")
+  blocksReceived        ToolbeltBlock[]         @relation("ToolbeltBlocked")
   // Saved projects (lib/platform/bookmarks.ts).
-  bookmarks          ProjectBookmark[]
+  bookmarks             ProjectBookmark[]
   // Kudos this person gave (lib/platform/kudos.ts).
-  kudosGiven         ProjectKudos[]
+  kudosGiven            ProjectKudos[]
   // Ore ledger and journal (lib/platform/ledger.ts, journal.ts).
-  ledger             LedgerEntry[]
-  journal            JournalEntry[]
+  ledger                LedgerEntry[]
+  journal               JournalEntry[]
   // Public stats (lib/platform/stats.ts). Hidden from leaderboards and public stats until the person turns this on.
-  statsVisible       Boolean                 @default(false)
+  statsVisible          Boolean                 @default(false)
   // The Slack member id from Hack Club Auth (slack_id). Used for DMs, the bot and the profile picture; never shown to other builders.
-  slackId            String?                 @unique
+  slackId               String?                 @unique
   // Backend plan tables.
-  hackatimeLink      HackatimeLink?
-  hackatimeAttempts  HackatimeOAuthAttempt[]
-  hackatimeProjects  HackatimeProject[]
-  hoursDays          HoursDay[]
-  shopSaves          ShopSave[]
-  shopOrders         ShopOrder[]
-  requisitionUses    RequisitionUse[]
-  fulfiller          Fulfiller?
-  blocksSent         Block[]                 @relation("BlockMaker")
-  blocksGot          Block[]                 @relation("BlockTarget")
-  pollVotes          PollVote[]
-  notifications      Notification[]
-  notificationPrefs  NotificationPref[]
-  following          Follow[]                @relation("Follower")
-  followers          Follow[]                @relation("Followee")
-  ideas              Idea[]
-  ideaVotes          IdeaVote[]
-  ideaApplications   IdeaCollabApplication[]
-  collaborations     ProjectCollaborator[]
-  referralsMade      Referral[]              @relation("Referrer")
-  referredBy         Referral?               @relation("Referred")
-  apiKeys            ApiKey[]
-  mcpTokens          McpToken[]
+  hackatimeLink         HackatimeLink?
+  hackatimeAttempts     HackatimeOAuthAttempt[]
+  hackatimeProjects     HackatimeProject[]
+  hoursDays             HoursDay[]
+  shopSaves             ShopSave[]
+  shopOrders            ShopOrder[]
+  requisitionUses       RequisitionUse[]
+  fulfiller             Fulfiller?
+  blocksSent            Block[]                 @relation("BlockMaker")
+  blocksGot             Block[]                 @relation("BlockTarget")
+  pollVotes             PollVote[]
+  notifications         Notification[]
+  notificationPrefs     NotificationPref[]
+  following             Follow[]                @relation("Follower")
+  followers             Follow[]                @relation("Followee")
+  ideas                 Idea[]
+  ideaVotes             IdeaVote[]
+  ideaApplications      IdeaCollabApplication[]
+  collaborations        ProjectCollaborator[]
+  referralsMade         Referral[]              @relation("Referrer")
+  referredBy            Referral?               @relation("Referred")
+  apiKeys               ApiKey[]
+  mcpTokens             McpToken[]
   // Community band (lib/platform/community-data.ts). RSVPs to events the person joined.
-  eventRsvps         EventRsvp[]
+  eventRsvps            EventRsvp[]
   // Project comments the person wrote (lib/platform/comments.ts).
-  commentsGiven      ProjectComment[]       @relation("CommentAuthor")
+  commentsGiven         ProjectComment[]        @relation("CommentAuthor")
   // Admin impersonation sessions this person started, and sessions in which this person was impersonated (lib/platform/impersonation.ts).
-  impersonationsActed   Impersonation[]      @relation("ImpersonationActor")
-  impersonationsSubject Impersonation[]     @relation("ImpersonationSubject")
+  impersonationsActed   Impersonation[]         @relation("ImpersonationActor")
+  impersonationsSubject Impersonation[]         @relation("ImpersonationSubject")
+  shipHours             ShipHoursDay[]
 }
 
 // One row per sign-in in flight. Only a hash of the state is kept; rows expire and are cleaned up.
@@ -129,114 +130,117 @@ model WebhookReplay {
 }
 
 model Project {
-  id                   String                @id @default(cuid())
-  ownerId              String
-  owner                Person                @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  title                String
-  description          String?
+  id                     String                  @id @default(cuid())
+  ownerId                String
+  owner                  Person                  @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  title                  String
+  description            String?
   // Builder record fields from plans/ROADMAP.md. Nullable for existing projects and drafts.
-  capabilityStatement  String?               @db.Text
-  openSourceLicense    String?               @db.Text
+  capabilityStatement    String?                 @db.Text
+  openSourceLicense      String?                 @db.Text
   // Unused. Research Mode is a future idea; the column stays so earlier answers are not lost.
-  researchMode         Boolean?
+  researchMode           Boolean?
   // One of the track names in lib/platform/progress.ts. Null until the builder picks one.
-  track                String?
-  status               String                @default("draft")
+  track                  String?
+  status                 String                  @default("draft")
   // Ship state (lib/platform/project-status.ts): draft, logging, submitted, in-review, fraud-review, second-pass, needs-changes, approved, banned.
-  submittedAt          DateTime?
-  resubmitCount        Int                   @default(0)
+  submittedAt            DateTime?
+  // Set with submittedAt when the ship's Hackatime hours are copied into ShipHoursDay (lib/platform/hackatime/freeze.ts).
+  hoursFrozenAt          DateTime?
+  resubmitCount          Int                     @default(0)
   // The reviewer's reason, shown to the builder. At most 1000 characters. Written by the review desk, never by the builder.
-  reviewNote           String?
+  reviewNote             String?
   // A hold is a flag, not a status (plans/ROADMAP.md). While it is set the builder can't take the ship back or delete the project,
   // and is told only that it is on hold: who and why are for reviewers.
-  heldAt               DateTime?
-  statusChangedAt      DateTime?
+  heldAt                 DateTime?
+  statusChangedAt        DateTime?
   // True while an approved project is open again for an update ship.
-  isUpdate             Boolean               @default(false)
+  isUpdate               Boolean                 @default(false)
   // What the builder says changed, for a resubmit or an update ship (at least 100 characters).
-  changeNote           String?
+  changeNote             String?
   // Review desk (lib/platform/review-actions.ts). seq is the number the reviewer desk shows and uses in its addresses.
-  seq                  Int                   @unique @default(autoincrement())
-  firstShippedAt       DateTime?
+  seq                    Int                     @unique @default(autoincrement())
+  firstShippedAt         DateTime?
   // Cumulative minutes the reviewers have approved over every approved cycle. The prior total for an update ship.
-  approvedMinutes      Int                   @default(0)
+  approvedMinutes        Int                     @default(0)
   // Era Points (lib/platform/era-points.ts eraBaseForApproval): the approved minutes the project already had when it was first
   // approved in the Era that started at eraBaseStartedAt. The Era counts approvedMinutes less this base, so minutes approved in an
   // earlier Era do not carry over. Written at final approval while an Era is configured; reset by an unship.
-  eraBaseMinutes       Int                   @default(0)
-  eraBaseStartedAt     DateTime?
+  eraBaseMinutes         Int                     @default(0)
+  eraBaseStartedAt       DateTime?
   // The reviewer who has the ship open: a 30 minute lock kept alive by a heartbeat.
-  claimedBy            String?
-  claimedAt            DateTime?
-  claimHeartbeatAt     DateTime?
+  claimedBy              String?
+  claimedAt              DateTime?
+  claimHeartbeatAt       DateTime?
   // First-pass recommendation, read by the second pass.
-  firstPassBy          String?
-  firstPassAt          DateTime?
-  firstPassNote        String?
-  firstPassMinutes     Int?
+  firstPassBy            String?
+  firstPassAt            DateTime?
+  firstPassNote          String?
+  firstPassMinutes       Int?
   // Fraud triage before a second-pass verdict: "not-fraud" or "fraud".
-  triage               String?
-  triageBy             String?
-  triageNote           String?
-  triageAt             DateTime?
+  triage                 String?
+  triageBy               String?
+  triageNote             String?
+  triageAt               DateTime?
   // Hold: heldAt is the flag, these say who and why. Reviewers only.
-  heldBy               String?
-  holdReason           String?
+  heldBy                 String?
+  holdReason             String?
   // The reviewer who first asked for changes keeps the ship for 72 hours after the builder ships again.
-  assignedTo           String?
-  reshippedAt          DateTime?
-  assignmentRemindedAt DateTime?
+  assignedTo             String?
+  reshippedAt            DateTime?
+  assignmentRemindedAt   DateTime?
   // The reason code of the last needs-changes (track, readme, hours, ai, other).
-  reviewReason         String?
+  reviewReason           String?
   // Stage 0 is recorded independently. Outcome changes do not move the project or write rewards.
-  fitGateOutcome       String?
-  fitGateAt            DateTime?
+  fitGateOutcome         String?
+  fitGateAt              DateTime?
   // A first-pass reviewer proposed a ban; an owner confirms or overturns it.
-  proposedBanBy        String?
-  proposedBanReason    String?
-  bannedAt             DateTime?
+  proposedBanBy          String?
+  proposedBanReason      String?
+  bannedAt               DateTime?
   // Review desk extras (lib/platform/desk-extras.ts): the cosmetic Flagship mark, the final reviewer's checklist ticks and an
   // owner's one-off extension past the submission deadline (lib/platform/submission-deadline.ts).
-  flagshipAt            DateTime?
-  flagshipBy            String?
-  secondPassChecks      String[]  @default([])
-  deadlineExtendedUntil DateTime?
+  flagshipAt             DateTime?
+  flagshipBy             String?
+  secondPassChecks       String[]                @default([])
+  deadlineExtendedUntil  DateTime?
   // The secret in the public journal link (lib/platform/journal-share.ts). Null when no link exists. Left out of every query
   // that does not ask for it by name (lib/platform/db.ts).
-  journalShareToken     String?
+  journalShareToken      String?
   // Flags beside status (lib/platform/project-shelf.ts). rejectReason is shown to the builder; rejectBy is the owner's person id.
-  archivedAt            DateTime?
-  rejectedAt            DateTime?
-  rejectReason          String?
-  rejectBy              String?
+  archivedAt             DateTime?
+  rejectedAt             DateTime?
+  rejectReason           String?
+  rejectBy               String?
   // Set by "send back to review": the ship is first in the first-pass queue until it gets a verdict.
-  revertedAt            DateTime?
-  createdAt            DateTime              @default(now())
+  revertedAt             DateTime?
+  createdAt              DateTime                @default(now())
   // Public source and demo addresses (https only, checked in lib/platform/profile.ts).
-  repoUrl              String?
-  demoUrl              String?
+  repoUrl                String?
+  demoUrl                String?
   // Current ship's AI declaration. Percentage is a report field; no threshold is stored or enforced.
-  aiUseCategories      String[]              @default([])
-  aiEstimatedPercent   Int?
-  aiGeneratedDescription String?             @db.Text
-  pinned               Boolean               @default(false)
+  aiUseCategories        String[]                @default([])
+  aiEstimatedPercent     Int?
+  aiGeneratedDescription String?                 @db.Text
+  pinned                 Boolean                 @default(false)
   // Toolbelt: tools this project equips, and projects that equip this one.
-  equips               ToolbeltUse[]         @relation("ToolbeltEquipper")
-  usedBy               ToolbeltUse[]         @relation("ToolbeltTool")
-  bookmarks            ProjectBookmark[]
-  kudos                ProjectKudos[]
-  ledger               LedgerEntry[]
-  journal              JournalEntry[]
-  media                JournalMedia[]
-  expeditions          ProjectExpedition[]
-  hackatimeProjects    HackatimeProject[]
-  collaborators        ProjectCollaborator[]
+  equips                 ToolbeltUse[]           @relation("ToolbeltEquipper")
+  usedBy                 ToolbeltUse[]           @relation("ToolbeltTool")
+  bookmarks              ProjectBookmark[]
+  kudos                  ProjectKudos[]
+  ledger                 LedgerEntry[]
+  journal                JournalEntry[]
+  media                  JournalMedia[]
+  expeditions            ProjectExpedition[]
+  hackatimeProjects      HackatimeProject[]
+  collaborators          ProjectCollaborator[]
   // Fraud & verification evidence rows shown on the review desk (lib/platform/fraud/*).
-  checks               FraudCheck[]
+  checks                 FraudCheck[]
   // Evidence flags a reviewer dismissed (lib/platform/fraud/evidence-flags-data.ts).
-  flagDismissals       EvidenceFlagDismissal[]
+  flagDismissals         EvidenceFlagDismissal[]
   // Builder comments on a public project (lib/platform/comments.ts).
-  comments             ProjectComment[]
+  comments               ProjectComment[]
+  shipHours              ShipHoursDay[]
 
   @@index([ownerId])
 }
@@ -357,31 +361,31 @@ model LedgerEntry {
 
 // A builder's journal entry on a project (lib/platform/journal.ts). Hours are self-reported ("logged"), never approved here.
 model JournalEntry {
-  id           String         @id @default(cuid())
-  projectId    String
-  project      Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  authorId     String
-  author       Person         @relation(fields: [authorId], references: [id], onDelete: Cascade)
-  title        String
-  body         String
-  hours        Float
-  status       String         @default("logged")
+  id              String         @id @default(cuid())
+  projectId       String
+  project         Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  authorId        String
+  author          Person         @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  title           String
+  body            String
+  hours           Float
+  status          String         @default("logged")
   // Review desk: seq is the number the desk shows. reviewAction is approve-all, partial, clarify or reject; keptMinutes is what
   // the decision keeps; reviewReason says why time was cut or what is unclear.
-  seq          Int            @unique @default(autoincrement())
-  reviewAction String?
-  keptMinutes  Int?
-  reviewReason String?
+  seq             Int            @unique @default(autoincrement())
+  reviewAction    String?
+  keptMinutes     Int?
+  reviewReason    String?
   // Minutes a verdict's lowered total took off this entry on top of its own decision (team-credit.ts totalCut). Progress reads
   // keptMinutes less this; Ore and hour corrections read keptMinutes.
-  totalCutMinutes Int         @default(0)
+  totalCutMinutes Int            @default(0)
   // Hardware entries only: a Lapse timelapse address. Reviewer only; never read by a public page.
-  lapseUrl     String?
-  createdAt    DateTime       @default(now())
-  updatedAt    DateTime       @updatedAt
+  lapseUrl        String?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
   // Set on every builder edit of the entry (lib/platform/journal-actions.ts), never by a review decision. Shown as "edited".
-  editedAt     DateTime?
-  media        JournalMedia[]
+  editedAt        DateTime?
+  media           JournalMedia[]
 
   @@index([projectId])
 }
@@ -493,17 +497,33 @@ model HoursDay {
   @@index([day])
 }
 
+// The Hackatime days of a ship's mapped projects as they stood when it was submitted, so coding afterwards changes no review figure.
+// Replaced on every submit.
+model ShipHoursDay {
+  id            String   @id @default(cuid())
+  projectId     String
+  project       Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  personId      String
+  person        Person   @relation(fields: [personId], references: [id], onDelete: Cascade)
+  hackatimeName String
+  day           DateTime @db.Date
+  seconds       Int
+
+  @@unique([projectId, personId, hackatimeName, day])
+  @@index([personId])
+}
+
 // ---- P2: Shop, orders, requisitions ---------------------------------------------------------------------------------------------
 
 model ShopItem {
-  id        String            @id
-  name      String
-  kind      String
-  baseOre   Int
-  tracks    String[]
-  blurb     String            @default("")
-  limited   Boolean           @default(false)
-  active    Boolean           @default(true)
+  id             String            @id
+  name           String
+  kind           String
+  baseOre        Int
+  tracks         String[]
+  blurb          String            @default("")
+  limited        Boolean           @default(false)
+  active         Boolean           @default(true)
   // Set when an owner changes the price on Item details: the seed then keeps baseOre instead of the catalogue file's.
   priceSetAt     DateTime?
   // Where the team priced the item, for checking the price against the real listing (Item details).
@@ -517,11 +537,11 @@ model ShopItem {
   editedAt       DateTime?
   // Staff deleted the item. The row stays so orders keep their lines.
   deletedAt      DateTime?
-  createdAt DateTime          @default(now())
-  updatedAt DateTime          @updatedAt
-  stock     ShopOptionStock[]
-  saves     ShopSave[]
-  lines     ShopOrderLine[]
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  stock          ShopOptionStock[]
+  saves          ShopSave[]
+  lines          ShopOrderLine[]
 }
 
 // Stock per option ("" for an item with no options). stock is units left; the order transaction decrements it and fails at zero.
@@ -547,16 +567,16 @@ model ShopSave {
 }
 
 model ShopOrder {
-  id           String                  @id @default(cuid())
+  id             String                  @id @default(cuid())
   // The number shown to people ("LO-1042"); the address uses it in lower case.
-  number       String                  @unique
-  personId     String
-  requestKey   String?
-  person       Person                  @relation(fields: [personId], references: [id], onDelete: Restrict)
+  number         String                  @unique
+  personId       String
+  requestKey     String?
+  person         Person                  @relation(fields: [personId], references: [id], onDelete: Restrict)
   // placed | packed | shipped | delivered | cancelled
-  status       String                  @default("placed")
-  totalOre     Int
-  region       String?
+  status         String                  @default("placed")
+  totalOre       Int
+  region         String?
   // Fulfilment, recorded when the order ships. The tracking number is what the buyer reads, so it is never cleared by a
   // later edit. The supplier is where the item was bought; the shipper is the person who moved it to shipped.
   // Owner: plans/ROADMAP.md
@@ -573,28 +593,28 @@ model ShopOrder {
   cancelReason   String?
   // The link or code of a no-parcel delivery, sealed like shipTo. A secret: never logged, audited or put in a notice.
   deliveryCode   String?
-  createdAt    DateTime                @default(now())
-  updatedAt    DateTime                @updatedAt
-  lines        ShopOrderLine[]
-  events       OrderStatusEvent[]
-  requisitions RequisitionUse[]
-  commitments  FulfillmentCommitment[]
+  createdAt      DateTime                @default(now())
+  updatedAt      DateTime                @updatedAt
+  lines          ShopOrderLine[]
+  events         OrderStatusEvent[]
+  requisitions   RequisitionUse[]
+  commitments    FulfillmentCommitment[]
 
+  @@unique([personId, requestKey])
   @@index([personId])
   @@index([status])
-  @@unique([personId, requestKey])
 }
 
 model ShopOrderLine {
-  id       String    @id @default(cuid())
-  orderId  String
-  order    ShopOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  itemId   String
-  item     ShopItem  @relation(fields: [itemId], references: [id])
-  option   String    @default("")
-  quantity Int
+  id          String    @id @default(cuid())
+  orderId     String
+  order       ShopOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  itemId      String
+  item        ShopItem  @relation(fields: [itemId], references: [id])
+  option      String    @default("")
+  quantity    Int
   // The price paid per unit when the order was placed, so a later price change never rewrites history.
-  unitOre  Int
+  unitOre     Int
   // The item's base price per unit when the order was placed, before the level discount and any Requisition. The fulfiller's buy
   // budget comes from it, because the supplier charges for the item, not for the discount. Null on orders placed before it existed.
   baseUnitOre Int?
@@ -870,16 +890,16 @@ model News {
 }
 
 model Event {
-  id          String    @id @default(cuid())
+  id          String      @id @default(cuid())
   title       String
-  body        String    @default("")
+  body        String      @default("")
   startsAt    DateTime
   endsAt      DateTime?
   url         String?
-  kind        String    @default("show_and_tell")
+  kind        String      @default("show_and_tell")
   stoppedAt   DateTime?
   createdById String?
-  createdAt   DateTime  @default(now())
+  createdAt   DateTime    @default(now())
   rsvps       EventRsvp[]
 
   @@index([startsAt])
@@ -1364,7 +1384,7 @@ model ProgramOperation {
 }
 
 model AirbridgePreviewCheck {
-  projectNumber Int      @id
+  projectNumber Int       @id
   unifiedId     String
   program       String
   repository    String?
@@ -1378,31 +1398,31 @@ model AirbridgePreviewCheck {
 // Staff-reviewed, quote-versioned requests. personId and actorId remain scalar identifiers, like AuditEvent, so this feature's
 // schema additions stay together here while the parallel platform schema work is in flight.
 model CustomOrder {
-  id              String                  @id @default(cuid())
-  personId        String
-  itemName        String?
-  supplierUrl     String?
-  specifications  String?
-  technicalUse    String?
-  projectUrl      String?
-  country         String?
-  status          String                  @default("submitted")
-  currentQuoteId  String?                 @unique
+  id             String                 @id @default(cuid())
+  personId       String
+  itemName       String?
+  supplierUrl    String?
+  specifications String?
+  technicalUse   String?
+  projectUrl     String?
+  country        String?
+  status         String                 @default("submitted")
+  currentQuoteId String?                @unique
   // Fulfilment of an accepted request (status stays "accepted"): who holds it and when it was bought, sent and delivered.
-  claimedById     String?
-  orderedAt       DateTime?
-  shippedAt       DateTime?
-  deliveredAt     DateTime?
-  trackingNumber  String?
-  carrier         String?
+  claimedById    String?
+  orderedAt      DateTime?
+  shippedAt      DateTime?
+  deliveredAt    DateTime?
+  trackingNumber String?
+  carrier        String?
   // Sealed address from the buyer's session at acceptance (ship-to.ts), cleared on delivery.
-  shipTo          String?
-  createdAt       DateTime                @default(now())
-  updatedAt       DateTime                @updatedAt
-  quotes          CustomOrderQuote[]      @relation("CustomOrderQuotes")
-  currentQuote    CustomOrderQuote?       @relation("CustomOrderCurrentQuote", fields: [currentQuoteId], references: [id], onDelete: SetNull)
-  events          CustomOrderEvent[]
-  acceptance      CustomOrderAcceptance?
+  shipTo         String?
+  createdAt      DateTime               @default(now())
+  updatedAt      DateTime               @updatedAt
+  quotes         CustomOrderQuote[]     @relation("CustomOrderQuotes")
+  currentQuote   CustomOrderQuote?      @relation("CustomOrderCurrentQuote", fields: [currentQuoteId], references: [id], onDelete: SetNull)
+  events         CustomOrderEvent[]
+  acceptance     CustomOrderAcceptance?
 
   @@index([personId, status, createdAt])
   @@index([status, createdAt])
@@ -1410,54 +1430,54 @@ model CustomOrder {
 
 // Versions are created, never updated. Acceptance references one exact version so later quote edits cannot rewrite agreement.
 model CustomOrderQuote {
-  id                         String                  @id @default(cuid())
+  id                         String                 @id @default(cuid())
   orderId                    String
-  order                      CustomOrder             @relation("CustomOrderQuotes", fields: [orderId], references: [id], onDelete: Cascade)
+  order                      CustomOrder            @relation("CustomOrderQuotes", fields: [orderId], references: [id], onDelete: Cascade)
   version                    Int
   exactItem                  String
   baseOre                    Int
-  tracks                     String[]                @default([])
+  tracks                     String[]               @default([])
   discountPercent            Float
   priceWithoutRequisitionOre Int
-  requisitionEligible        Boolean                 @default(false)
+  requisitionEligible        Boolean                @default(false)
   priceWithRequisitionOre    Int
   discountNote               String
   requisitionNote            String
   deliveryTerms              String
   createdById                String
-  createdAt                  DateTime                @default(now())
-  currentFor                 CustomOrder?            @relation("CustomOrderCurrentQuote")
-  acceptance                 CustomOrderAcceptance?  @relation("CustomOrderAcceptedQuote")
+  createdAt                  DateTime               @default(now())
+  currentFor                 CustomOrder?           @relation("CustomOrderCurrentQuote")
+  acceptance                 CustomOrderAcceptance? @relation("CustomOrderAcceptedQuote")
 
   @@unique([orderId, version])
   @@index([orderId, createdAt])
 }
 
 model CustomOrderEvent {
-  id            String      @id @default(cuid())
-  orderId       String
-  order         CustomOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  fromStatus    String?
-  toStatus      String
-  actorId       String
-  actorType     String
-  note          String?
-  quoteVersion  Int?
-  createdAt     DateTime    @default(now())
+  id           String      @id @default(cuid())
+  orderId      String
+  order        CustomOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  fromStatus   String?
+  toStatus     String
+  actorId      String
+  actorType    String
+  note         String?
+  quoteVersion Int?
+  createdAt    DateTime    @default(now())
 
   @@index([orderId, createdAt])
 }
 
 model CustomOrderAcceptance {
-  id               String          @id @default(cuid())
-  customOrderId    String          @unique
-  order            CustomOrder     @relation(fields: [customOrderId], references: [id], onDelete: Cascade)
-  quoteId          String          @unique
+  id               String           @id @default(cuid())
+  customOrderId    String           @unique
+  order            CustomOrder      @relation(fields: [customOrderId], references: [id], onDelete: Cascade)
+  quoteId          String           @unique
   quote            CustomOrderQuote @relation("CustomOrderAcceptedQuote", fields: [quoteId], references: [id], onDelete: Cascade)
   personId         String
   totalOre         Int
   requisitionTrack String?
-  acceptedAt       DateTime        @default(now())
+  acceptedAt       DateTime         @default(now())
 
   @@index([personId, acceptedAt])
 }

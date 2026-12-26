@@ -4,6 +4,7 @@
 // API:
 //   flagInputFor(client, projectId)          the rules' input for one ship, or null
 //   shipFlags(seq, client?)                  this ship's flags by its desk number, each with its dismissal if there is one
+import { shipHourRows } from "../hackatime/freeze";
 import type { PrismaClient } from "../../generated/prisma/client";
 import { databaseConfigured, db } from "../db";
 import { kindOfTrack } from "../review-decisions";
@@ -24,6 +25,8 @@ export async function flagInputFor(client: Store, projectId: string): Promise<{ 
       track: true,
       status: true,
       ownerId: true,
+      submittedAt: true,
+      hoursFrozenAt: true,
       collaborators: { where: { status: "accepted" }, select: { personId: true } },
       hackatimeProjects: { select: { personId: true, name: true } },
       journal: { select: { seq: true, authorId: true, hours: true, body: true, createdAt: true, status: true } },
@@ -45,12 +48,13 @@ export async function flagInputFor(client: Store, projectId: string): Promise<{ 
   ]);
   const names = new Map(people.map((person) => [person.id, person.displayName]));
   const mapped = project.hackatimeProjects;
-  const rows = mapped.length
+  const live = mapped.length
     ? await client.hoursDay.findMany({
         where: { OR: mapped.map((m) => ({ personId: m.personId, hackatimeName: m.name })) },
-        select: { personId: true, day: true, seconds: true },
+        select: { personId: true, hackatimeName: true, day: true, seconds: true },
       })
     : [];
+  const rows = await shipHourRows(project, live, mapped.map((m) => ({ ...m, projectId: project.id })));
   const perDay = new Map<string, { personId: string; day: string; seconds: number }>();
   for (const row of rows) {
     const day = row.day.toISOString().slice(0, 10);

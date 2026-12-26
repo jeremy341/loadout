@@ -99,7 +99,7 @@ export async function loadInsights(personId: string, projectId: string, deps: Ap
 export async function loadFileTime(
   personId: string,
   projectId: string,
-  window: { from: Date; to: Date },
+  window: { from: Date; to: Date; until?: Date },
   deps: ApiDeps = {},
   now: Date = new Date(),
 ): Promise<Detail<FileTimeReport>> {
@@ -129,7 +129,7 @@ export async function loadFileTime(
         try {
           // Only the mapped projects are kept; the rest of the day is dropped here and never stored.
           for (const beat of await fetchOwnHeartbeats(day, { ...deps, token, timeoutMs: deps.timeoutMs ?? HEARTBEAT_TIMEOUT_MS }))
-            if (wanted.has(beat.project)) beats.push(beat);
+            if (wanted.has(beat.project) && (!window.until || beat.time <= window.until.getTime() / 1000)) beats.push(beat);
         } catch {
           missingDays++;
         }
@@ -171,7 +171,7 @@ export type SessionCounts = { total: number; longestSeconds: number; byProject: 
 export async function loadSessions(
   personId: string,
   projectId: string,
-  window: { from: Date; to: Date },
+  window: { from: Date; to: Date; until?: Date },
   deps: ApiDeps = {},
   now: Date = new Date(),
 ): Promise<Detail<SessionCounts>> {
@@ -179,7 +179,8 @@ export async function loadSessions(
   const read = await personSpans(personId, projectId, deps, now);
   if (!read.ok) return read;
   const from = Math.max(knownFromAt(now), Date.parse(`${dayKey(window.from)}T00:00:00Z`) / 1000);
-  const to = Date.parse(`${addDays(dayKey(window.to), 1)}T00:00:00Z`) / 1000;
+  // A frozen ship ends at the second it was submitted, not at the end of that day.
+  const to = window.until ? window.until.getTime() / 1000 : Date.parse(`${addDays(dayKey(window.to), 1)}T00:00:00Z`) / 1000;
   const counts: SessionCounts = { total: 0, longestSeconds: 0, byProject: {} };
   for (const [name, spans] of read.data) {
     const inside = spans.filter((span) => span.end > from && span.start < to);
@@ -197,6 +198,7 @@ export async function loadProjectSpans(
   personIds: readonly string[],
   deps: ApiDeps = {},
   now: Date = new Date(),
+  until: Date | null = null,
 ): Promise<{ spans: Span[]; knownFrom: number } | null> {
   if (reviewDetailState() === "not-connected" || personIds.length === 0) return null;
   const knownFrom = knownFromAt(now);
@@ -206,5 +208,7 @@ export async function loadProjectSpans(
     if (!read.ok) return null;
     for (const own of read.data.values()) spans.push(...own);
   }
-  return { spans: mergeSpans(spans).filter((span) => span.end > knownFrom), knownFrom };
+  const end = until ? until.getTime() / 1000 : null;
+  const clipped = end === null ? spans : spans.filter((span) => span.start < end).map((span) => ({ ...span, end: Math.min(span.end, end) }));
+  return { spans: mergeSpans(clipped).filter((span) => span.end > knownFrom), knownFrom };
 }

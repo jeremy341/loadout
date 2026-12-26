@@ -45,6 +45,7 @@ export async function unlinkHackatime(personId: string, actorId: string = person
     await tx.$queryRaw`SELECT "id" FROM "Person" WHERE "id" = ${personId} FOR UPDATE`;
     await tx.hackatimeOAuthAttempt.deleteMany({ where: { personId } });
     await tx.hoursDay.deleteMany({ where: { personId } });
+    await tx.shipHoursDay.deleteMany({ where: { personId } });
     await tx.hackatimeProject.deleteMany({ where: { personId } });
     await tx.hackatimeLink.deleteMany({ where: { personId } });
     await recordAudit(tx, {

@@ -111,6 +111,55 @@ export async function checkShip(
   return { total: addChecks(answers), failures };
 }
 
+type Tally = { checked: number; flagged: number; failed: number; skipped: number; writeFailed: number };
+
+// Asks about one ship and writes its row.
+async function checkOneShip(client: Store, config: FraudyConfig, ship: { id: string; ownerId: string }, summary: Tally, deps: FraudySweepDeps): Promise<void> {
+  const link = await client.hackatimeLink.findUnique({ where: { personId: ship.ownerId }, select: { hackatimeUserId: true } });
+  const names = await client.hackatimeProject.findMany({ where: { projectId: ship.id, personId: ship.ownerId }, select: { name: true } });
+  // Nothing Fraudy could answer: no link, an id that is not a whole number, or no Hackatime project mapped. Silent, no row.
+  if (!link || !/^[1-9]\d*$/.test(link.hackatimeUserId) || names.length === 0) {
+    summary.skipped += 1;
+    return;
+  }
+  const { total, failures } = await checkShip(link.hackatimeUserId, names.map((n) => n.name), { config, fetch: deps.fetch });
+  if (failures > 0) {
+    summary.failed += 1;
+    const failedRow = await recordCheck({ projectId: ship.id, kind: "fraudy", status: "error", summary: "Fraudy could not be reached for this ship; it will be tried again.", detail: { failures, projects: names.length } }, client as CheckStore);
+    if (!failedRow.ok) summary.writeFailed += 1;
+    return;
+  }
+  const verdict = verdictFromSplit(total);
+  if (!verdict) {
+    // No tracked time to split. An error row, so the retry gap and the attempt cap stop the ship being asked about every run;
+    // nothing is cleared on no numbers.
+    summary.failed += 1;
+    const emptyRow = await recordCheck({ projectId: ship.id, kind: "fraudy", status: "error", summary: "Fraudy found no tracked time for this ship's Hackatime projects; it will be asked again.", detail: { noTrackedTime: true, projects: names.length } }, client as CheckStore);
+    if (!emptyRow.ok) summary.writeFailed += 1;
+    return;
+  }
+  summary.checked += 1;
+  if (verdict.status === "flagged") summary.flagged += 1;
+  const written = await recordCheck(
+    { projectId: ship.id, kind: "fraudy", status: verdict.status, score: verdict.score, summary: verdict.summary, detail: { humanSeconds: total.humanSeconds, aiSeconds: total.aiSeconds, deflationSeconds: total.deflationSeconds, projects: names.length } },
+    client as CheckStore,
+  );
+  if (!written.ok) summary.writeFailed += 1;
+}
+
+// Called once from submitShip, so the split is asked for while it still describes what was submitted. Never throws; the sweep retries.
+export async function runFraudyForShip(projectId: string, deps: FraudySweepDeps = {}): Promise<void> {
+  try {
+    const config = fraudyConfig(deps.env ?? process.env);
+    if (!config) return;
+    const client: Store = deps.client ?? db();
+    const ship = await client.project.findUnique({ where: { id: projectId }, select: { id: true, ownerId: true } });
+    if (ship) await checkOneShip(client, config, ship, { checked: 0, flagged: 0, failed: 0, skipped: 0, writeFailed: 0 }, deps);
+  } catch {
+    // Evidence only.
+  }
+}
+
 export async function sweepFraudy(deps: FraudySweepDeps = {}): Promise<FraudySweepSummary> {
   const config = fraudyConfig(deps.env ?? process.env);
   if (!config) return { disabled: true };
@@ -139,36 +188,7 @@ export async function sweepFraudy(deps: FraudySweepDeps = {}): Promise<FraudySwe
       summary.skipped += 1;
       continue;
     }
-    const link = await client.hackatimeLink.findUnique({ where: { personId: ship.ownerId }, select: { hackatimeUserId: true } });
-    const names = await client.hackatimeProject.findMany({ where: { projectId: ship.id, personId: ship.ownerId }, select: { name: true } });
-    // Nothing Fraudy could answer: no link, an id that is not a whole number, or no Hackatime project mapped. Silent, no row.
-    if (!link || !/^[1-9]\d*$/.test(link.hackatimeUserId) || names.length === 0) {
-      summary.skipped += 1;
-      continue;
-    }
-    const { total, failures } = await checkShip(link.hackatimeUserId, names.map((n) => n.name), { config, fetch: deps.fetch });
-    if (failures > 0) {
-      summary.failed += 1;
-      const failedRow = await recordCheck({ projectId: ship.id, kind: "fraudy", status: "error", summary: "Fraudy could not be reached for this ship; it will be tried again.", detail: { failures, projects: names.length } }, client as CheckStore);
-      if (!failedRow.ok) summary.writeFailed += 1;
-      continue;
-    }
-    const verdict = verdictFromSplit(total);
-    if (!verdict) {
-      // No tracked time to split. An error row, so the retry gap and the attempt cap stop the ship being asked about every run;
-      // nothing is cleared on no numbers.
-      summary.failed += 1;
-      const emptyRow = await recordCheck({ projectId: ship.id, kind: "fraudy", status: "error", summary: "Fraudy found no tracked time for this ship's Hackatime projects; it will be asked again.", detail: { noTrackedTime: true, projects: names.length } }, client as CheckStore);
-      if (!emptyRow.ok) summary.writeFailed += 1;
-      continue;
-    }
-    summary.checked += 1;
-    if (verdict.status === "flagged") summary.flagged += 1;
-    const written = await recordCheck(
-      { projectId: ship.id, kind: "fraudy", status: verdict.status, score: verdict.score, summary: verdict.summary, detail: { humanSeconds: total.humanSeconds, aiSeconds: total.aiSeconds, deflationSeconds: total.deflationSeconds, projects: names.length } },
-      client as CheckStore,
-    );
-    if (!written.ok) summary.writeFailed += 1;
+    await checkOneShip(client, config, ship, summary, deps);
   }
   return { disabled: false, ...summary };
 }

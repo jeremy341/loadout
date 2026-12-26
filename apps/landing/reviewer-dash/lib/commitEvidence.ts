@@ -3,6 +3,7 @@
 // was read and had nothing in it.
 import { db } from "@/lib/platform/db";
 import { attachTrackedTime } from "@/lib/platform/hackatime/file-time";
+import { frozenAt } from "@/lib/platform/hackatime/freeze";
 import { loadProjectSpans, reviewDetailState } from "@/lib/platform/hackatime/review-evidence";
 import { attachCommitStats, type CommitResult } from "./commits";
 import { isRealReviewId } from "./reviewerSamples";
@@ -41,11 +42,11 @@ export async function attachCommitEvidence(result: CommitResult, projectSeq: num
   try {
     const project = await db().project.findUnique({
       where: { seq: projectSeq },
-      select: { id: true, ownerId: true, collaborators: { where: { status: "accepted" }, select: { personId: true } } },
+      select: { id: true, ownerId: true, status: true, submittedAt: true, hoursFrozenAt: true, collaborators: { where: { status: "accepted" }, select: { personId: true } } },
     });
     if (!project) return noteUntracked(result, "couldn't read");
     const personIds = [project.ownerId, ...project.collaborators.map((c) => c.personId)];
-    const read = await loadProjectSpans(project.id, personIds);
+    const read = await loadProjectSpans(project.id, personIds, {}, new Date(), frozenAt(project));
     if (!read) return noteUntracked(result, await unreadReason(project.id, personIds));
     attachTrackedTime(result.commits, read.spans, read.knownFrom);
     noteUnmeasured(result, read.knownFrom);

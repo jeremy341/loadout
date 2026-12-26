@@ -16,6 +16,10 @@ import { after } from "next/server";
 import type { FormState } from "./actions";
 import { queueReviewInvite } from "./bot/channel-invites-data";
 import { runDoubleDipCheck } from "./fraud/double-dip-data";
+import { runFraudyForShip } from "./fraud/fraudy";
+import { syncPerson } from "./hackatime/data";
+import { freezeShipHours } from "./hackatime/freeze";
+import { hackatimeLinkEnabled } from "./hackatime/oauth";
 import { db } from "./db";
 import { admissionRefusal, eligibilityRefusal } from "./eligibility-gate";
 import { toShipJournal } from "./media-data";
@@ -119,6 +123,9 @@ export async function submitShip(_prev: FormState, formData: FormData): Promise<
   const deadline = submissionDeadline();
   if (submissionsClosedFor({ ...project, status: canonicalStatus(project.status) }, now, deadline)) return error(SUBMISSIONS_CLOSED_MESSAGE);
   const changeNote = text(formData.get("changeNote"));
+  // The frozen copy taken below should hold today's time. A failed sync leaves the last one, and never blocks the submit.
+  const team = hackatimeLinkEnabled() ? await db().projectCollaborator.findMany({ where: { projectId: project.id, status: "accepted" }, select: { personId: true } }) : [];
+  if (hackatimeLinkEnabled()) await Promise.allSettled([viewer.id, ...team.map((c) => c.personId)].map((id) => syncPerson(id, now)));
   // The README and the account checks wait on other services, so they run before the journal lock is taken.
   const sources = await shipSources(project);
   // Only at submit, never on page views. Off in tests, whose addresses are made up.
@@ -177,6 +184,8 @@ export async function submitShip(_prev: FormState, formData: FormData): Promise<
       },
     });
     if (result.count === 0) return { ok: false as const, state: error(CHANGED) };
+    const members = await tx.projectCollaborator.findMany({ where: { projectId: current.id, status: "accepted" }, select: { personId: true } });
+    await freezeShipHours(tx, current.id, [viewer.id, ...members.map((c) => c.personId)], now);
     // The rejected review may have left Ore pending from its first pass. The new first pass writes its own.
     if (again) await releasePendingFor(tx, project, people, "Pending Ore released: the rejected project was shipped again.", now, { holdBanned: true });
     // A new ship is a new review: the last one's journal decisions go.
@@ -194,6 +203,8 @@ export async function submitShip(_prev: FormState, formData: FormData): Promise<
   // It runs after the response so the archive lookup never makes the builder wait, and a failure here never fails the submit.
   try {
     after(() => runDoubleDipCheck(project.id));
+    // Asked now, so the time split describes what was submitted.
+    after(() => runFraudyForShip(project.id));
   } catch {
     // after() outside a request scope throws; the check is evidence only, so the submit stands.
   }

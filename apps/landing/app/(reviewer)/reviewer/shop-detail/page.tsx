@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { requirePage } from "@/reviewer-dash/lib/guard";
 import { listShopItems, requisitionNote, SHOP_CATEGORY_LABELS } from "@/reviewer-dash/lib/db";
 import { updateShopItemDetails } from "@/reviewer-dash/app/actions";
@@ -19,7 +20,6 @@ import {
 } from "@/reviewer-dash/app/_ui/ui";
 
 import { databaseConfigured } from "@/lib/platform/db";
-import { RealItemDetails } from "./RealItemDetails";
 import "../shop/shop.css";
 
 export const dynamic = "force-dynamic";
@@ -32,12 +32,13 @@ const PER = 10;
 export default async function ShopDetailPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; page?: string; ok?: string; shopError?: string }>;
+  searchParams: Promise<{ q?: string; page?: string }>;
 }) {
   await requirePage("owner");
-  const { q, page, ok, shopError } = await searchParams;
-  // With a database the page edits the real catalogue; the form below is the sample catalogue's, for a preview without one.
-  if (databaseConfigured()) return <RealItemDetails q={q} page={page} ok={ok} error={shopError} />;
+  const { q, page } = await searchParams;
+  // With a database everything about an item is edited on Shop, so this address leads there. The form below is the sample
+  // catalogue's, for a preview without one.
+  if (databaseConfigured()) redirect(q ? `/shop?q=${encodeURIComponent(q)}` : "/shop");
   const query = (q ?? "").trim().toLowerCase();
 
   let items = (await listShopItems()).sort((a, b) => a.name.localeCompare(b.name));

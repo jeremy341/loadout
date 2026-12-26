@@ -1,4 +1,4 @@
-// The fields of a shop item, shared by the add form on Shop and the edit form on Item details.
+// The fields of a shop item, shared by the add form and each row's edit form on Shop.
 import { TRACKS } from "@/lib/platform/progress";
 import { ITEM_BLURB_MAX, ITEM_KIND_MAX, ITEM_NAME_MAX } from "@/lib/platform/shop-item-rules";
 import { Checkbox, Field, Input, NativeSelect, Textarea } from "@/reviewer-dash/app/_ui/ui";

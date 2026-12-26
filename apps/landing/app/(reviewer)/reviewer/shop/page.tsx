@@ -37,6 +37,7 @@ import {
 
 import { databaseConfigured } from "@/lib/platform/db";
 import { RealShop } from "./RealShop";
+import { parseCatalogueQuery } from "./catalogue-view";
 import "./shop.css";
 
 export const dynamic = "force-dynamic";
@@ -73,12 +74,13 @@ function ToggleForm({ item }: { item: ShopItemRow }) {
 export default async function ShopPage({
   searchParams,
 }: {
-  searchParams: Promise<{ page?: string; track?: string; q?: string; personalError?: string; shopError?: string; ok?: string }>;
+  searchParams: Promise<{ page?: string; track?: string; q?: string; kind?: string; status?: string; stock?: string; personalError?: string; shopError?: string }>;
 }) {
   await requirePage("owner");
-  const { page, track: rawTrack, q, personalError, shopError, ok } = await searchParams;
+  const params = await searchParams;
   // With a database the page edits the real catalogue. The editor below is the sample catalogue, for a preview without one.
-  if (databaseConfigured()) return <RealShop ok={ok} error={shopError} />;
+  if (databaseConfigured()) return <RealShop query={parseCatalogueQuery(params)} />;
+  const { page, track: rawTrack, q, personalError, shopError } = params;
   const tab = rawTrack === GENERAL || (TRACKS as readonly string[]).includes(rawTrack ?? "") ? (rawTrack as string) : "all";
   const query = (q ?? "").trim().toLowerCase();
   const [everyItem, personalItems] = await Promise.all([listShopItems(), listPersonalShopItems()]);

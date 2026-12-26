@@ -8,10 +8,11 @@
 // API:
 //   listStaffCatalogue()                                   every item that is not deleted, with its stock rows
 //   setShopItemShown(id, shown, actorId, silent?)          shows or hides an item in the participant shop
-//   setShopItemStock(id, option, stock, actorId, seen)     sets one option's units left, if they are still what the form showed
-//   setShopItemPricing(id, pricing, actorId, now?, silent?) sets the base Ore price and the price links; the seed keeps that price
-//   createShopItem(input, actorId, options)                a new item, for everyone or for one builder (by handle)
-//   editShopItem(id, input, actorId, silent)               name, kind, description, tracks, delivery, limited and price
+//   setShopItemStock(id, option, stock, actorId, was?)     sets one option's units left, refused if they are no longer `was`
+//   setShopItemPricing(id, pricing, actorId, now?, silent?, was?) sets the base Ore price and the price links; the seed keeps that
+//                                                          price. Refused if the price or a link is no longer what `was` says
+//   createShopItem(input, actorId, options)                a new item, for everyone or for one builder (by handle); a taken name is refused
+//   editShopItem(id, input, actorId, silent)               name, kind, description, tracks, delivery, limited and, only if given, price
 //   deleteShopItem(id, actorId, silent)                    takes the item out of the shop for good; orders keep their lines
 //   csvClashes(items)                                      which uploaded names are already in the shop
 //   importShopItems(items, replace, actorId, silent)       adds the uploaded items; a clash is replaced or skipped
@@ -97,21 +98,17 @@ export function checkStock(raw: string): number | null {
   return units <= STOCK_MAX ? units : null;
 }
 
-// `seen` is the number the staff form showed. The write only lands while the row still holds it, so a form left open across an order
-// cannot put back a unit that order took.
-export async function setShopItemStock(id: string, option: string, units: number, actorId: string, seen: number): Promise<Result> {
+// `was` is the number the owner's page showed. Units sold since then would be handed back by an absolute write, so it is refused.
+export async function setShopItemStock(id: string, option: string, units: number, actorId: string, was?: number): Promise<Result> {
   if (!wholeUpTo(units, STOCK_MAX)) return { ok: false, message: `Enter whole units, from 0 to ${STOCK_MAX.toLocaleString("en-GB")}.` };
   return db().$transaction(async (tx) => {
-    const where = { itemId_option: { itemId: id, option } };
-    const row = await tx.shopOptionStock.findUnique({ where, select: { id: true } });
+    // The order transaction locks this row while it takes units, so it is locked here too and read after any order in flight.
+    await tx.$queryRaw`SELECT "id" FROM "ShopOptionStock" WHERE "itemId" = ${id} AND "option" = ${option} FOR UPDATE`;
+    const row = await tx.shopOptionStock.findUnique({ where: { itemId_option: { itemId: id, option } }, select: { id: true, stock: true } });
     if (!row) return { ok: false as const, message: "That item has no stock row for this option. Run the shop seed first." };
-    // The number is checked by the write itself: it waits for an order holding the row, then matches the row as that order left it.
-    const written = await tx.shopOptionStock.updateMany({ where: { id: row.id, stock: seen }, data: { stock: units } });
-    if (written.count !== 1) {
-      const now = await tx.shopOptionStock.findUnique({ where, select: { stock: true } });
-      return { ok: false as const, message: `The units left changed while this page was open: there are ${now?.stock ?? 0} now. Check the number and save again.` };
-    }
-    await recordAudit(tx, { actorId, action: "shop.item.stock", targetType: "shop_item", targetId: id, reason: "An owner set the units left.", before: { option, stock: seen }, after: { option, stock: units } });
+    if (was !== undefined && row.stock !== was) return { ok: false as const, message: `Units left are now ${row.stock}, not ${was}, so nothing was saved. Reload the page and save again.` };
+    await tx.shopOptionStock.update({ where: { id: row.id }, data: { stock: units } });
+    await recordAudit(tx, { actorId, action: "shop.item.stock", targetType: "shop_item", targetId: id, reason: "An owner set the units left.", before: { option, stock: row.stock }, after: { option, stock: units } });
     return { ok: true as const };
   });
 }
@@ -126,15 +123,21 @@ function cleanLink(raw: string): string | null {
   return url && WEB.has(url.protocol) ? url.toString() : null;
 }
 
-export async function setShopItemPricing(id: string, input: { baseOre: number; source: string; altSource: string }, actorId: string, now: Date = new Date(), silent = false): Promise<Result> {
+export type Pricing = { baseOre: number; priceSourceUrl: string; altSourceUrl: string };
+
+export async function setShopItemPricing(id: string, input: { baseOre: number; source: string; altSource: string }, actorId: string, now: Date = new Date(), silent = false, was?: Pricing): Promise<Result> {
   if (!wholeUpTo(input.baseOre, PRICE_MAX)) return { ok: false, message: `Enter a price in whole Ore, from 0 to ${PRICE_MAX.toLocaleString("en-GB")}.` };
   const source = cleanLink(input.source);
   const altSource = cleanLink(input.altSource);
   if (source === null || altSource === null) return { ok: false, message: `Enter each link as a full web address, under ${LINK_MAX} characters.` };
   let repriced: { name: string; oldOre: number } | null = null;
   const result = await db().$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT "id" FROM "ShopItem" WHERE "id" = ${id} FOR UPDATE`;
     const row = await tx.shopItem.findUnique({ where: { id }, select: { name: true, baseOre: true, priceSourceUrl: true, altSourceUrl: true, priceSetAt: true, deletedAt: true, reservedForId: true } });
     if (!row || row.deletedAt) return { ok: false as const, message: "That item is not in the shop." };
+    if (was && (row.baseOre !== was.baseOre || row.priceSourceUrl !== was.priceSourceUrl || row.altSourceUrl !== was.altSourceUrl)) {
+      return { ok: false as const, message: `The price or a link changed while this page was open (the price is now ${row.baseOre} Ore), so nothing was saved. Reload the page and save again.` };
+    }
     if (row.reservedForId && input.baseOre === 0) return { ok: false as const, message: "A personal item needs a price above 0." };
     const priced = row.baseOre !== input.baseOre;
     await tx.shopItem.update({
@@ -203,6 +206,14 @@ async function createInTx(tx: Prisma.TransactionClient, value: ItemInput, actorI
   return id;
 }
 
+// Whether an item with this name, in any case, is already there for the same audience (everyone, or one builder). The lock makes two
+// adds of one name queue, so the second sees the first.
+async function nameTaken(tx: Prisma.TransactionClient, name: string, reservedForId: string | null): Promise<boolean> {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(lower(${name})))`;
+  const rows = await tx.$queryRaw<unknown[]>`SELECT 1 FROM "ShopItem" WHERE lower("name") = lower(${name}) AND "deletedAt" IS NULL AND "reservedForId" IS NOT DISTINCT FROM ${reservedForId} LIMIT 1`;
+  return rows.length > 0;
+}
+
 export async function createShopItem(input: RawItem, actorId: string, options: CreateOptions = {}, now: Date = new Date()): Promise<CreateResult> {
   const checked = checkItem(input);
   if (!checked.ok) return checked;
@@ -219,18 +230,23 @@ export async function createShopItem(input: RawItem, actorId: string, options: C
   const stock = reservedForId ? 1 : (options.stock ?? stockForNewItem(value.limited));
   if (wholeNumber(stock, STOCK_MAX) === null) return { ok: false, message: `Enter whole units, from 0 to ${STOCK_MAX.toLocaleString("en-GB")}.` };
   const hidden = options.hidden === true;
-  const id = await db().$transaction((tx) => createInTx(tx, value, actorId, { stock, reservedForId, hidden }, now));
+  const id = await db().$transaction(async (tx) => {
+    if (await nameTaken(tx, value.name, reservedForId)) return null;
+    return createInTx(tx, value, actorId, { stock, reservedForId, hidden }, now);
+  });
+  if (id === null) return { ok: false, message: `"${value.name}" is already in the shop. Edit that item, or give this one a different name.` };
   if (!hidden && !options.silent && !reservedForId) await announce({ added: [{ name: value.name, baseOre: value.baseOre }] });
   return { ok: true, id };
 }
 
 type Announced = ShopChanges["changed"][number] | null;
 
-async function editInTx(tx: Prisma.TransactionClient, id: string, value: ItemInput, actorId: string, now: Date): Promise<{ ok: true; change: Announced } | { ok: false; message: string }> {
+async function editInTx(tx: Prisma.TransactionClient, id: string, input: ItemInput, actorId: string, now: Date, keepPrice = false): Promise<{ ok: true; change: Announced } | { ok: false; message: string }> {
   // Orders lock the stock rows, not the item, so the item is locked here to keep two edits from crossing.
   await tx.$queryRaw`SELECT "id" FROM "ShopItem" WHERE "id" = ${id} FOR UPDATE`;
   const row = await tx.shopItem.findUnique({ where: { id }, select: { name: true, kind: true, blurb: true, tracks: true, delivery: true, limited: true, baseOre: true, active: true, deletedAt: true, reservedForId: true } });
   if (!row || row.deletedAt) return { ok: false, message: "That item is not in the shop." };
+  const value = keepPrice ? { ...input, baseOre: row.baseOre } : input;
   if (row.reservedForId && value.baseOre === 0) return { ok: false, message: "A personal item needs a price above 0." };
   if (row.delivery !== value.delivery) {
     // How an open order is fulfilled follows the item, so it cannot change under one.
@@ -258,9 +274,11 @@ async function editInTx(tx: Prisma.TransactionClient, id: string, value: ItemInp
 }
 
 export async function editShopItem(id: string, input: RawItem, actorId: string, silent = false, now: Date = new Date()): Promise<Result> {
-  const checked = checkItem(input);
+  // An edit that names no price leaves it alone, so a page loaded before a price change cannot put the old price back.
+  const keepPrice = input.baseOre === undefined;
+  const checked = checkItem(keepPrice ? { ...input, baseOre: 0 } : input);
   if (!checked.ok) return checked;
-  const result = await db().$transaction((tx) => editInTx(tx, id, checked.value, actorId, now));
+  const result = await db().$transaction((tx) => editInTx(tx, id, checked.value, actorId, now, keepPrice));
   if (!result.ok) return result;
   if (result.change && !silent) await announce({ changed: [result.change] });
   return { ok: true };

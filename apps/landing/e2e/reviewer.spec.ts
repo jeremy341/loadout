@@ -311,19 +311,24 @@ test("an address that does not exist stays inside the desk for staff", async ({ 
 
 test.describe("shop and fulfilment", () => {
   test("the shop prices items in Ore and has no regions", async ({ page }) => {
-    // The browser database is seeded, so both pages show the real catalogue: stock and visibility on Shop, the price on Item details.
+    // The browser database is seeded, so this is the real catalogue: one searchable list whose rows open to stock, price and visibility.
     await page.goto("/shop");
     await expect(page.getByRole("heading", { name: "Shop", exact: true })).toBeVisible();
     await expect(page.getByText(/\d+ Ore/).first()).toBeVisible();
-    await expect(page.getByRole("columnheader", { name: "Units left" })).toBeVisible();
+    await expect(page.getByText(/Showing 1-25 of \d+ items/)).toBeVisible();
     await expect(page.locator("main")).not.toContainText(/region/i);
     // The shop-wide sale is set here: a whole percent and an optional end in UTC. Nothing is saved, so the shop's prices stay as seeded.
     await expect(page.getByRole("heading", { name: "Shop-wide sale" })).toBeVisible();
     await expect(page.getByLabel("Percent off")).toHaveAttribute("max", "40");
     await expect(page.getByLabel("Ends (UTC), optional")).toHaveAttribute("type", "datetime-local");
-    await page.goto("/shop-detail");
-    await expect(page.getByText(/Base price \(Ore\)/).first()).toBeVisible();
-    await expect(page.locator("main")).not.toContainText(/region/i);
+    const row = page.locator(".sp-row").first();
+    await row.locator("summary").first().click();
+    await expect(row.getByLabel(/Units left/).first()).toBeVisible();
+    await expect(row.getByText(/Base price \(Ore\)/)).toBeVisible();
+    // The old Item details address leads to the same list, keeping its search.
+    await page.goto("/shop-detail?q=zzz-no-such-item");
+    await expect(page).toHaveURL(/\/shop\?q=zzz-no-such-item$/);
+    await expect(page.getByText("No item matches.")).toBeVisible();
   });
 
   test("the fulfilment desk filters by its six stages", async ({ page }) => {

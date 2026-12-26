@@ -512,7 +512,7 @@ Brief: `.ulpi/design/reviewer-fields-deflation.md`. Owner decision, 21 Dec 2026.
 Brief: `.ulpi/design/reviewer-staff-shop.md`. Owner decision, 21 Dec 2026.
 
 - Staff settings (theme, macros, panel width, review defaults) are saved per person in `StaffSetting` (migration `20261221140000_staff_settings`), read through `parseStaffSettings`. They were kept in memory and refused in production. Erasure removes the row and the export includes it. Only a preview with no database still keeps them in memory.
-- With a database, Shop and Item details edit the real catalogue (`lib/platform/shop-admin-data.ts`): show or hide an item, set its units left, set its price and price links, each audited as `shop.item.*`. A price set by hand (`ShopItem.priceSetAt`, migration `20261221150000_shop_item_staff_price`) is kept by the shop seed and not posted as a change. The sample catalogue editor stays for a preview with no database.
+- With a database, Shop edits the real catalogue (one searchable list; `/shop-detail` redirects to it, brief `.ulpi/design/shop-admin-cleanup.md`; `lib/platform/shop-admin-data.ts`): show or hide an item, set its units left, set its price and price links, each audited as `shop.item.*`. A price set by hand (`ShopItem.priceSetAt`, migration `20261221150000_shop_item_staff_price`) is kept by the shop seed and not posted as a change. The sample catalogue editor stays for a preview with no database.
 - An owner who holds an order's claim or raised its over-budget flag cannot approve that flag (`clearOrderFlag`, `nextStep`): another owner does.
 - Custom Orders are quoted, sent back for changes or declined by owners only, and never by the person who asked for one.
 

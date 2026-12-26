@@ -73,4 +73,38 @@ describe.skipIf(!HAS_DB)("the staff shop against the database", () => {
     expect(admin.checkStock("12")).toBe(12);
     expect(admin.checkStock("1.5")).toBeNull();
   });
+
+  test("a stock count typed over units sold meanwhile is refused", async () => {
+    await db().shopOptionStock.updateMany({ where: { itemId: ID, option: "" }, data: { stock: 10 } });
+    // Two units are ordered after the owner's page showed 10.
+    await db().shopOptionStock.updateMany({ where: { itemId: ID, option: "" }, data: { stock: 8 } });
+    const refused = await admin.setShopItemStock(ID, "", 10, "owner-1", 10);
+    expect(refused).toMatchObject({ ok: false, message: expect.stringContaining("now 8, not 10") });
+    expect((await db().shopOptionStock.findFirstOrThrow({ where: { itemId: ID, option: "" } })).stock).toBe(8);
+    expect(await admin.setShopItemStock(ID, "", 12, "owner-1", 8)).toEqual({ ok: true });
+    expect((await db().shopOptionStock.findFirstOrThrow({ where: { itemId: ID, option: "" } })).stock).toBe(12);
+  });
+
+  test("a price form from before a newer price is refused", async () => {
+    await db().shopItem.update({ where: { id: ID }, data: { baseOre: 140, priceSourceUrl: "", altSourceUrl: "" } });
+    const loaded = { baseOre: 140, priceSourceUrl: "", altSourceUrl: "" };
+    expect(await admin.setShopItemPricing(ID, { baseOre: 200, source: "", altSource: "" }, "owner-1", new Date(), true, loaded)).toEqual({ ok: true });
+    const stale = await admin.setShopItemPricing(ID, { baseOre: 140, source: "https://example.com/stale", altSource: "" }, "owner-2", new Date(), true, loaded);
+    expect(stale).toMatchObject({ ok: false, message: expect.stringContaining("now 200 Ore") });
+    expect(await db().shopItem.findUniqueOrThrow({ where: { id: ID } })).toMatchObject({ baseOre: 200, priceSourceUrl: "" });
+  });
+
+  test("editing an item's words leaves its newer price alone", async () => {
+    await db().shopItem.update({ where: { id: ID }, data: { baseOre: 260 } });
+    const edit = { name: `Item ${RUN}`, kind: "Tools", blurb: "Newer words.", tracks: [], delivery: "parcel", limited: false };
+    expect(await admin.editShopItem(ID, edit, "owner-1", true)).toEqual({ ok: true });
+    expect(await db().shopItem.findUniqueOrThrow({ where: { id: ID } })).toMatchObject({ baseOre: 260, blurb: "Newer words." });
+  });
+
+  test("adding a name that is already in the shop is refused, in any case", async () => {
+    const again = { name: `ITEM ${RUN}`, kind: "Tools", blurb: "", tracks: [], delivery: "parcel", limited: false, baseOre: 10 };
+    const refused = await admin.createShopItem(again, "owner-1", { silent: true });
+    expect(refused).toMatchObject({ ok: false, message: expect.stringContaining("already in the shop") });
+    expect(await db().shopItem.count({ where: { name: { in: [`Item ${RUN}`, `ITEM ${RUN}`] } } })).toBe(1);
+  });
 });

@@ -115,9 +115,9 @@ describe("sample Ideas moderation actions", () => {
 describe("correcting a real ship's approved hours", () => {
   test("hands the form to the platform and shows its answer", async () => {
     const data = new FormData();
-    for (const [key, value] of Object.entries({ projectId: "100001", hours: "12", reason: "Second pass found more work.", journalSeq: "3" })) data.set(key, value);
+    for (const [key, value] of Object.entries({ projectId: "100001", hours: "12", reason: "Second pass found more work.", hours_mate: "3" })) data.set(key, value);
     await expect(actions.deflateProjectHours(data)).rejects.toThrow("REDIRECT");
-    expect(corrected).toEqual([{ ship: "100001", hours: "12", reason: "Second pass found more work.", journalSeq: "3" }]);
+    expect(corrected).toEqual([{ ship: "100001", hours: "12", reason: "Second pass found more work.", hours_mate: "3" }]);
     const url = new URL(redirects.at(-1)!, "https://review.loadout.test");
     expect(url.pathname).toBe("/projects/100001");
     expect(url.searchParams.get("ok")).toBe("Saved. Paid 5 Ore.");

@@ -316,8 +316,9 @@ const verdictOfRow = (row: ShipAudit): string => ACTION_VERDICT[row.action] ?? S
 // A correction's note says what changed: its hours are not in approved_hours, so no total counts them a second time.
 function correctionNote(row: ShipAudit): string {
   const hours = (minutes: unknown): string => `${Math.round((Number(minutes) / 60) * 100) / 100}h`;
-  const { journalSeq, keptMinutesBefore, keptMinutesAfter, approvedMinutes } = row.after;
-  const entry = typeof journalSeq === "number" ? `Entry ${journalSeq}: ${hours(keptMinutesBefore)} to ${hours(keptMinutesAfter)}. ` : "";
+  const { keptMinutesBefore, keptMinutesAfter, approvedMinutes } = row.after;
+  // One person's hours before and after. Older rows were per journal entry and read the same way.
+  const entry = typeof keptMinutesBefore === "number" ? `One person's hours: ${hours(keptMinutesBefore)} to ${hours(keptMinutesAfter)}. ` : "";
   const total = typeof approvedMinutes === "number" ? `Approved total is now ${hours(approvedMinutes)}. ` : "";
   return `${entry}${total}${row.reason}`;
 }

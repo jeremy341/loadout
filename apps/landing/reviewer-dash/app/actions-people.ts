@@ -457,11 +457,11 @@ export async function reReviewProject(formData: FormData): Promise<void> {
 }
 
 // A real ship's correction is the platform's (lib/platform/review-actions.ts correctApprovedHours): it checks the person and the
-// ship again, moves the Ore through the ledger and writes the audit row. `journalSeq` is set on a team ship.
+// ship again, moves the Ore through the ledger and writes the audit row. A team ship sends one hours_<personId> box per person.
 async function correctRealHours(id: number, formData: FormData): Promise<never> {
   const fd = new FormData();
   fd.set("ship", String(id));
-  for (const key of ["hours", "reason", "journalSeq"]) fd.set(key, String(formData.get(key) ?? ""));
+  for (const [key, value] of formData) if (key === "hours" || key === "reason" || key.startsWith("hours_")) fd.set(key, String(value));
   const result = await correctApprovedHours({ status: "idle" }, fd);
   if (result.status === "idle") return redirect(projectPage(id));
   return redirect(withNotice(projectPage(id), result.status === "error" ? "error" : "ok", result.message));

@@ -25,6 +25,7 @@ import {
   deflateProjectHours,
 } from "@/reviewer-dash/app/actions";
 import { ORE_PER_HOUR } from "@/lib/platform/review";
+import { correctionPeople } from "@/lib/platform/correction-people";
 import type { Track } from "@/lib/platform/progress";
 import { TrackBadge, trackOfProject, BeaconBadge, ShipBadges } from "@/reviewer-dash/app/_components/ProjectBadges";
 import { CommitList } from "@/reviewer-dash/app/_components/CommitList";
@@ -243,13 +244,8 @@ export default async function ProjectPage({
       ? // Legal name for owners/final reviewers only.
         builderNameFor(access, project.users, { handle })
       : project.user_id;
-  // On a real team ship the hours are corrected one journal entry at a time, because the Ore belongs to that entry's author.
-  const teamEntries = isReal && journals.some((j) => j.user_id !== project.user_id);
-  const authorName = (userId: string) => {
-    if (userId === project.user_id) return ownerName(null);
-    const mate = collaborators.find((c) => c.user_id === userId);
-    return mate?.users ? builderNameFor(access, mate.users) : userId;
-  };
+  // A real team ship is corrected per person, as on sample ships: what each is credited with now.
+  const correction = isReal && canDeflate ? await correctionPeople(project.id) : [];
 
   return (
     <div className="flex flex-col gap-6">
@@ -750,6 +746,7 @@ export default async function ProjectPage({
                   <p className="hc-caption mb-2 mt-1 text-xs">
                     Changes credited hours after approval, up or down, e.g. when a spot check found an over-claim
                     or more work.{" "}
+                    {correction.length > 1 && "Fill in only the people who should change. "}
                     {isReal ? (
                       <>
                         Lowering takes back the Ore ({ORE_PER_HOUR} Ore an hour) that is still unspent; raising credits the
@@ -769,25 +766,15 @@ export default async function ProjectPage({
                     <input type="hidden" name="projectId" value={project.id} />
                     {isReal ? (
                       <div className="flex flex-col gap-1.5">
-                        {teamEntries && (
-                          <label className="flex flex-col gap-1 text-sm">
-                            <span>Journal entry</span>
-                            <select name="journalSeq" required defaultValue="" className="hc-input">
-                              <option value="" disabled>Pick the entry to correct</option>
-                              {journals.map((j) => (
-                                <option key={j.id} value={j.id}>
-                                  {authorName(j.user_id)}: {j.title || `Entry ${j.id}`} (keeps {Math.round((j.approved_hours ?? j.hours) * 10) / 10}h of {Math.round(j.hours * 10) / 10}h)
-                                </option>
-                              ))}
-                            </select>
+                        {correction.map((person) => (
+                          <label key={person.id} className="flex items-center gap-2 text-sm">
+                            <Input name={correction.length > 1 ? `hours_${person.id}` : "hours"} type="number" step="0.1" min="0" required={correction.length === 1} placeholder="New hours" className="w-32" />
+                            <span>
+                              {correction.length > 1 && person.name}
+                              <span className="hc-caption">{correction.length > 1 ? ` (now ${person.hours}h)` : `approved total, now ${person.hours}h`}</span>
+                            </span>
                           </label>
-                        )}
-                        <label className="flex items-center gap-2 text-sm">
-                          <Input name="hours" type="number" step="0.1" min="0" required placeholder="New hours" className="w-32" />
-                          <span className="hc-caption">
-                            {teamEntries ? "hours this entry keeps" : `approved total, now ${Math.round((project.approved_hours ?? 0) * 10) / 10}h`}
-                          </span>
-                        </label>
+                        ))}
                       </div>
                     ) : (
                       <div className="flex flex-col gap-1.5">

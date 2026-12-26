@@ -15,8 +15,8 @@
 //   reviewVerdict                ship, verdict (approved | needs_changes | ban), note, reasonCode, auditNote, repoOpened ...,
 //                                revealName and notifyOnResubmit ("1" when ticked; review-notify.ts sends what they ask for)
 //   placeHold / releaseHold      ship, reason
-//   correctApprovedHours         ship, journalId (or journalSeq), hours (the entry's corrected approved hours), reason. A solo
-//                                ship may instead send only hours, the corrected approved total, as before team credit.
+//   correctApprovedHours         ship, hours_<personId> (that person's new total; blank leaves them alone), reason. A ship only its
+//                                builder wrote on may send just hours.
 //   unshipProject                ship, reason
 //   addReviewNote                ship, body
 import { revalidatePath } from "next/cache";
@@ -93,7 +93,7 @@ import { syncPerson } from "./hackatime/data";
 import { payoutRemovalNote, removeFirstPassPayout, type PayoutRemoval } from "./payout-removal";
 import { actorFor } from "./self-review";
 import { resubmitNotice, submissionDeadline } from "./submission-deadline";
-import { capAuthorMinutes, PERSON_CUT_REASON, correctionPay, creditEntries, teamApprovalPay, totalCut } from "./team-credit";
+import { allocateOre, capAuthorMinutes, PERSON_CUT_REASON, correctionPay, creditedByPerson, creditEntries, teamApprovalPay, totalCut } from "./team-credit";
 import { fieldsForTrack, readFieldAnswers } from "./review-fields";
 import { listReviewFields } from "./review-fields-data";
 import { clearJournalDecisions } from "./journal-decisions";
@@ -817,84 +817,101 @@ export async function releaseHold(_prev: FormState, formData: FormData): Promise
 // ---- After approval ----
 
 // A correction after approval pays or claws back only the difference from what was already credited. Raising is allowed.
-// Hours are corrected per journal entry (owner decision, 10 Dec 2026): the whole change in Ore belongs to that entry's author.
-// A ship whose approved entries were all written by its builder may still send only the corrected total, as before.
+// Hours are corrected per person, as Pixl does: the change in Ore belongs to the person whose hours changed.
 export async function correctApprovedHours(_prev: FormState, formData: FormData): Promise<FormState> {
   const { viewer, actor } = await context();
   const ship = await shipFrom(formData);
   if (!ship) return error(NOT_FOUND);
   const gate = mayCorrect(actor, ship.facts);
   if (!gate.ok) return error(gate.message);
-  const rawHours = text(formData.get("hours")).trim();
-  if (rawHours === "") return error("Corrected hours must be a number from 0 to 2000.", "hours");
-  const hours = Number(rawHours);
-  if (!Number.isFinite(hours) || hours < 0 || hours > 2000) return error("Corrected hours must be a number from 0 to 2000.", "hours");
   const reason = checkReason(formData.get("reason"));
   if (!reason.ok) return error(reason.message, "reason");
-  const entries = creditEntries(ship.journals);
-  const journalId = text(formData.get("journalId")).trim();
-  const journalSeq = Number(text(formData.get("journalSeq")).trim());
-  const byEntry = journalId !== "" || (Number.isSafeInteger(journalSeq) && journalSeq > 0);
-  const entry = byEntry ? ship.journals.find((item) => (journalId ? item.id === journalId : item.seq === journalSeq)) : undefined;
-  if (byEntry && !entry) return error("That journal entry was not found on this project.", "journalId");
-  if (entry && entry.status !== "approved") return error("Only an approved journal entry can have its hours corrected.", "journalId");
-  if (!entry && entries.some((item) => item.authorId !== ship.owner.id)) {
-    return error("This is a team project, so pick the journal entry whose hours you are correcting.", "journalId");
+
+  // Pixl's way: a new total per person, blank leaves them alone. A ship only its builder wrote on may send just `hours`.
+  const people = creditedByPerson({ ownerId: ship.owner.id, approvedMinutes: ship.approvedMinutes, journals: ship.journals });
+  const team = people.size > 1;
+  const changes: { personId: string; from: number; to: number }[] = [];
+  let given = 0;
+  for (const [personId, person] of people) {
+    const raw = (text(formData.get(`hours_${personId}`)) || (!team ? text(formData.get("hours")) : "")).trim();
+    if (raw === "") continue;
+    const hours = Number(raw);
+    if (!Number.isFinite(hours) || hours < 0 || hours > 2000) return error("Corrected hours must be a number from 0 to 2000.", "hours");
+    const to = minutesOf(hours);
+    // A teammate keeps at most what they claimed; a builder working alone may be raised, as a spot check can find more work.
+    if (team && to > person.claimed) return error(`They claimed ${hoursText(person.claimed)} hours, so they can keep at most that.`, "hours");
+    given += 1;
+    if (to !== person.now) changes.push({ personId, from: person.now, to });
   }
-  // An entry keeps at most what it claimed, the same limit its review decision had.
-  const keptBefore = entry ? (entry.reviewAction ? (entry.keptMinutes ?? 0) : entry.minutes) : 0;
-  const keptAfter = entry ? minutesOf(hours) : 0;
-  if (entry && keptAfter > entry.minutes) return error(`This entry claimed ${hoursText(entry.minutes)} hours, so it can keep at most that.`, "hours");
-  const correctedMinutes = entry ? Math.max(0, ship.approvedMinutes - keptBefore + keptAfter) : minutesOf(hours);
-  const recipient = entry ? entry.authorId : ship.owner.id;
-  const delta = correctionDelta({ previouslyCreditedOre: creditFor({ approvedMinutes: ship.approvedMinutes }), correctedOre: creditFor({ approvedMinutes: correctedMinutes }) });
-  if (!delta.ok) return error(delta.message);
+  if (given === 0) return error(team ? "Fill in the new hours for at least one person." : "Corrected hours must be a number from 0 to 2000.", "hours");
+  // Cuts first, so Ore they free is there for a raise in the same save.
+  changes.sort((a, b) => a.to - a.from - (b.to - b.from));
+  const finalMinutes = changes.reduce((sum, change) => sum + change.to - change.from, ship.approvedMinutes);
   return run(async () => {
     const now = new Date();
-    let clawback = 0;
-    let shortfall = 0;
-    let applied = delta.value.deltaOre;
+    let shortfallAll = 0;
+    let clawedAll = 0;
+    let appliedAll = 0;
     await db().$transaction(async (tx) => {
-      // A downward correction is a clawback, so it reads the author's confirmed balance. Lock every affected Person row first, as
+      // A downward correction is a clawback, so it reads the person's confirmed balance. Lock every affected Person row first, as
       // placeOrder does, so the balance and the ledger row written from it cannot interleave with a concurrent spend.
-      const people = await lockShipPeople(tx, ship);
-      await refuseIfFrozen(tx, ship, [recipient], "Correct these hours once the ban is lifted.");
-      must(await tx.project.updateMany({ where: { id: ship.id, status: "approved", approvedMinutes: ship.approvedMinutes, ...LIVE_PROJECT }, data: { approvedMinutes: correctedMinutes } }));
-      if (entry) {
-        // The entry keeps its corrected minutes, so a later update ship counts them, guarded on the decision just read.
-        must(await tx.journalEntry.updateMany({
-          where: { id: entry.id, projectId: ship.id, status: "approved", reviewAction: entry.reviewAction, keptMinutes: entry.keptMinutes },
-          data: { reviewAction: keptAfter >= entry.minutes ? "approve-all" : "partial", keptMinutes: keptAfter },
-        }));
+      const locked = await lockShipPeople(tx, ship);
+      await refuseIfFrozen(tx, ship, changes.length ? changes.map((change) => change.personId) : [ship.owner.id], "Correct these hours once the ban is lifted.");
+      must(await tx.project.updateMany({ where: { id: ship.id, status: "approved", approvedMinutes: ship.approvedMinutes, ...LIVE_PROJECT }, data: { approvedMinutes: finalMinutes } }));
+      let total = ship.approvedMinutes;
+      const journals = ship.journals.map((journal) => ({ ...journal }));
+      for (const change of changes) {
+        const before = total;
+        total += change.to - change.from;
+        const delta = correctionDelta({ previouslyCreditedOre: creditFor({ approvedMinutes: before }), correctedOre: creditFor({ approvedMinutes: total }) });
+        if (!delta.ok) throw new Error(delta.message);
+        const entries = creditEntries(journals);
+        // A team member's entries keep their new total between them, in proportion to what each claimed, so a later update ship
+        // and progress both count exactly this.
+        if (team) {
+          const theirs = journals.filter((journal) => journal.authorId === change.personId && journal.status === "approved");
+          const shares = allocateOre(change.to, theirs.map((journal) => ({ personId: journal.id, minutes: journal.minutes })), "");
+          for (const journal of theirs) {
+            const kept = Math.min(journal.minutes, shares.get(journal.id) ?? 0);
+            const reviewAction = kept >= journal.minutes ? "approve-all" : "partial";
+            must(await tx.journalEntry.updateMany({
+              where: { id: journal.id, projectId: ship.id, status: "approved", reviewAction: journal.reviewAction, keptMinutes: journal.keptMinutes },
+              data: { reviewAction, keptMinutes: kept, totalCutMinutes: 0 },
+            }));
+            Object.assign(journal, { reviewAction, keptMinutes: kept, totalCutMinutes: 0 });
+          }
+        }
+        let applied = delta.value.deltaOre;
+        let clawback = 0;
+        let shortfall = 0;
+        if (delta.value.deltaOre > 0) {
+          applied = correctionPay({ ownerId: ship.owner.id, authorId: change.personId, priorApprovedMinutes: before, correctedMinutes: total, entries, held: await heldByPerson(tx, ship.id, locked) });
+        }
+        if (delta.value.deltaOre < 0) {
+          const held = await tx.ledgerEntry.aggregate({ where: { personId: change.personId, status: "confirmed" }, _sum: { amountOre: true } });
+          const plan = clawbackPlan({ netEarnedOre: -delta.value.deltaOre, confirmedBalanceOre: held._sum.amountOre ?? 0 });
+          clawback = plan.clawbackOre;
+          shortfall = plan.shortfallOre;
+          applied = -clawback;
+        }
+        if (applied !== 0) {
+          // The shortfall is already-spent Ore: it is named in the ledger reason and the audit row as well as the message.
+          const tail = shortfall > 0 ? `: ${clawback} of ${-delta.value.deltaOre} Ore taken back, ${shortfall} Ore already spent.` : "";
+          await ledgerRow(tx, { personId: change.personId, projectId: ship.id, amountOre: applied, status: "confirmed", kind: "adjustment", reason: `Hours corrected on ${ship.title} from ${hoursText(change.from)} to ${hoursText(change.to)}: ${reason.reason}${tail}`, now });
+        }
+        appliedAll += applied;
+        clawedAll += clawback;
+        shortfallAll += shortfall;
+        await audit(tx, { actorId: actor.id, action: "review.correction", ship, reason: reason.reason, before: { approvedMinutes: before }, after: { approvedMinutes: total, deltaOre: applied, shortfallOre: shortfall, reviewer: viewer.displayName, personId: change.personId, keptMinutesBefore: change.from, keptMinutesAfter: change.to } });
       }
-      if (delta.value.deltaOre > 0) {
-        applied = correctionPay({ ownerId: ship.owner.id, authorId: recipient, priorApprovedMinutes: ship.approvedMinutes, correctedMinutes, entries, held: await heldByPerson(tx, ship.id, people) });
-      }
-      if (delta.value.deltaOre < 0) {
-        const held = await tx.ledgerEntry.aggregate({ where: { personId: recipient, status: "confirmed" }, _sum: { amountOre: true } });
-        const plan = clawbackPlan({ netEarnedOre: -delta.value.deltaOre, confirmedBalanceOre: held._sum.amountOre ?? 0 });
-        clawback = plan.clawbackOre;
-        shortfall = plan.shortfallOre;
-        applied = -clawback;
-      }
-      const from = entry ? keptBefore : ship.approvedMinutes;
-      const to = entry ? keptAfter : correctedMinutes;
-      const what = entry ? `${ship.title} journal entry ${entry.seq}` : ship.title;
-      if (applied !== 0) {
-        // The shortfall is already-spent Ore: it is named in the ledger reason and the audit row as well as the message.
-        const tail = shortfall > 0 ? `: ${clawback} of ${-delta.value.deltaOre} Ore taken back, ${shortfall} Ore already spent.` : "";
-        await ledgerRow(tx, { personId: recipient, projectId: ship.id, amountOre: applied, status: "confirmed", kind: "adjustment", reason: `Hours corrected on ${what} from ${hoursText(from)} to ${hoursText(to)}: ${reason.reason}${tail}`, now });
-      }
-      const which = entry ? { journalSeq: entry.seq, personId: recipient, keptMinutesBefore: keptBefore, keptMinutesAfter: keptAfter } : {};
-      await audit(tx, { actorId: actor.id, action: "review.correction", ship, reason: reason.reason, before: { approvedMinutes: ship.approvedMinutes }, after: { approvedMinutes: correctedMinutes, deltaOre: applied, shortfallOre: shortfall, reviewer: viewer.displayName, ...which } });
     });
     refresh(ship);
-    const before = entry ? keptBefore : ship.approvedMinutes;
-    const after = entry ? keptAfter : correctedMinutes;
-    if (after !== before) await hoursCorrected({ id: ship.id, title: ship.title, ownerId: ship.owner.id }, { recipientId: recipient, fromHours: hoursText(before), toHours: hoursText(after), reason: reason.reason }, now);
-    const message = shortfall > 0
-      ? `Saved. ${clawback > 0 ? `Clawed back ${clawback} Ore; ` : ""}${shortfall} Ore was already spent and could not be taken back.`
-      : applied === 0 ? "Saved. The Ore is unchanged." : `Saved. ${applied > 0 ? "Paid" : "Clawed back"} ${Math.abs(applied)} Ore.`;
+    for (const change of changes) {
+      await hoursCorrected({ id: ship.id, title: ship.title, ownerId: ship.owner.id }, { recipientId: change.personId, fromHours: hoursText(change.from), toHours: hoursText(change.to), reason: reason.reason }, now);
+    }
+    const message = shortfallAll > 0
+      ? `Saved. ${clawedAll > 0 ? `Clawed back ${clawedAll} Ore; ` : ""}${shortfallAll} Ore was already spent and could not be taken back.`
+      : appliedAll === 0 ? "Saved. The Ore is unchanged." : `Saved. ${appliedAll > 0 ? "Paid" : "Clawed back"} ${Math.abs(appliedAll)} Ore.`;
     return { status: "saved", message };
   });
 }

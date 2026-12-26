@@ -151,3 +151,24 @@ export function capAuthorMinutes(entries: readonly CapEntry[], authorId: string,
   }
   return new Map(rows.map((row) => [row.seq, row.kept]));
 }
+
+export type CreditedJournal = { authorId: string; status: string; minutes: number; reviewAction: string | null; keptMinutes: number | null; totalCutMinutes?: number | null };
+
+/**
+ * What each person on an approved ship is credited with now, and the most their entries claimed: the same rule as progress
+ * (credited-progress-data.ts). A teammate has what their approved entries count; the builder has the rest of the total.
+ */
+export function creditedByPerson(ship: { ownerId: string; approvedMinutes: number; journals: readonly CreditedJournal[] }): Map<string, { now: number; claimed: number }> {
+  const people = new Map<string, { now: number; claimed: number }>([[ship.ownerId, { now: 0, claimed: 0 }]]);
+  for (const entry of ship.journals) {
+    if (entry.status !== "approved") continue;
+    const kept = entry.reviewAction ? (entry.keptMinutes ?? 0) : entry.minutes;
+    const person = people.get(entry.authorId) ?? { now: 0, claimed: 0 };
+    people.set(entry.authorId, { now: person.now + Math.max(0, kept - (entry.totalCutMinutes ?? 0)), claimed: person.claimed + Math.max(0, entry.minutes) });
+  }
+  const others = [...people].filter(([id]) => id !== ship.ownerId).reduce((sum, [, person]) => sum + person.now, 0);
+  const own = people.get(ship.ownerId) as { now: number; claimed: number };
+  const now = Math.max(0, ship.approvedMinutes - others);
+  people.set(ship.ownerId, { now, claimed: Math.max(own.claimed, now) });
+  return people;
+}

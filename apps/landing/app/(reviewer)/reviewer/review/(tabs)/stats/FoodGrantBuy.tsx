@@ -2,7 +2,7 @@
 
 import { useActionState, useEffect, useRef, useState } from "react";
 import type { FormState } from "@/lib/platform/actions";
-import { ActionButton, Callout } from "@/reviewer-dash/app/_ui/ui";
+import { ActionButton, buttonClass, Callout } from "@/reviewer-dash/app/_ui/ui";
 import { claimFoodGrant } from "./actions";
 
 const IDLE: FormState = { status: "idle" };
@@ -25,7 +25,7 @@ export function FoodGrantBuy({ price, available, requestKey }: Readonly<{ price:
     <>
       {available > 0 ? (
         <div className="flex flex-wrap items-center gap-3">
-          <button type="button" className="hc-btn hc-btn-primary" onClick={() => setOpen(true)}>
+          <button type="button" className={buttonClass()} onClick={() => setOpen(true)}>
             Buy a food grant ({price} Ore)
           </button>
           <span className="hc-caption text-sm">{available} ready to buy.</span>
@@ -36,7 +36,7 @@ export function FoodGrantBuy({ price, available, requestKey }: Readonly<{ price:
           <Callout tone="success" icon="checkmark">{state.message}</Callout>
         </div>
       ) : null}
-      <dialog ref={dialog} className="hc-dialog" aria-labelledby="fg-title" onClose={() => setOpen(false)} onClick={(event) => event.target === dialog.current && setOpen(false)}>
+      <dialog ref={dialog} className="hc-dialog m-auto" aria-labelledby="fg-title" onClose={() => setOpen(false)} onClick={(event) => event.target === dialog.current && setOpen(false)}>
         <form action={run} className="flex flex-col gap-3 p-5">
           <h2 id="fg-title" className="hc-heading text-base">
             Buy a food grant?
@@ -51,7 +51,7 @@ export function FoodGrantBuy({ price, available, requestKey }: Readonly<{ price:
             </div>
           ) : null}
           <div className="flex justify-end gap-2">
-            <button type="button" className="hc-btn" autoFocus onClick={() => setOpen(false)}>
+            <button type="button" className={buttonClass("outline")} autoFocus onClick={() => setOpen(false)}>
               Cancel
             </button>
             <ActionButton pendingLabel="Buying...">Buy for {price} Ore</ActionButton>

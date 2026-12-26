@@ -10,7 +10,6 @@
 .pf .ol-live:empty, .pf .ol-live .ui-inline-error { margin: 0; }
 .pf .ol-meta-actions { display: flex; gap: var(--pf-space-1) var(--pf-space-4); margin-top: var(--pf-space-3); }
 /* display above sets grid, so the hidden step needs saying again. */
-.pf .ol-order[hidden] { display: none; }
 .pf .ol-confirm p { margin: 0; }
 .pf .ol-address { display: grid; font-style: normal; overflow-wrap: anywhere; }
 .pf .ol-code { overflow-wrap: anywhere; font-family: var(--pf-font-mono); user-select: all; }

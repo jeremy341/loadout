@@ -1,8 +1,9 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Callout } from "@/components/ui/Callout";
+import { Dialog, DialogActions, DialogBody } from "@/components/ui/Dialog";
 import { Field, Select, Textarea } from "@/components/ui/Field";
 import type { FormState } from "@/lib/platform/actions";
 
@@ -29,8 +30,8 @@ type Props = {
 };
 
 // The Order control on a Shop item page (shown only while the shop-ordering flag is on). Two steps on the same page: a quantity and
-// an optional note to the fulfiller, then a summary that says what it costs and where it goes before anything is spent. A refusal from
-// the shop rules is a Callout under it and is announced. The server checks the flag, the viewer, the price and the stock again;
+// an optional note to the fulfiller, then a window that says what it costs and where it goes before anything is spent. A refusal from
+// the shop rules is a Callout in that window and is announced. The server checks the flag, the viewer, the price and the stock again;
 // nothing here is trusted.
 export function ShopOrderForm({ itemId, requestKey, name, requisition, action, unit, saving, maxQuantity, noParcel, address }: Readonly<Props>) {
   const [state, run, pending] = useActionState(action, idle);
@@ -38,20 +39,6 @@ export function ShopOrderForm({ itemId, requestKey, name, requisition, action, u
   const [quantity, setQuantity] = useState("1");
   const [note, setNote] = useState("");
   const [confirming, setConfirming] = useState(false);
-  const heading = useRef<HTMLHeadingElement>(null);
-  const review = useRef<HTMLDivElement>(null);
-  const moved = useRef(false);
-
-  useEffect(() => {
-    if (!moved.current) return;
-    if (confirming) heading.current?.focus();
-    else review.current?.querySelector("button")?.focus();
-  }, [confirming]);
-
-  const go = (next: boolean) => {
-    moved.current = true;
-    setConfirming(next);
-  };
   const count = Number(quantity);
   const total = unit * count - saving;
 
@@ -60,8 +47,7 @@ export function ShopOrderForm({ itemId, requestKey, name, requisition, action, u
       <input type="hidden" name="itemId" value={itemId} />
       <input type="hidden" name="requestKey" value={requestKey} />
       <input type="hidden" name="requisition" value={requisition ? "1" : "0"} />
-      <input type="hidden" name="expectedTotal" value={total} />
-      <div className="ol-order" hidden={confirming}>
+      <div className="ol-order">
         <Field label="Quantity" className="ol-qty">
           <Select name="quantity" value={quantity} onChange={(event) => setQuantity(event.target.value)}>
             {Array.from({ length: maxQuantity }, (_, index) => index + 1).map((value) => (
@@ -74,54 +60,54 @@ export function ShopOrderForm({ itemId, requestKey, name, requisition, action, u
         <Field label="Note for the fulfiller" hint="Optional: a size, a colour, or anything they need to know.">
           <Textarea name="note" rows={2} maxLength={NOTE_MAX} value={note} onChange={(event) => setNote(event.target.value)} />
         </Field>
-        <div ref={review} className="ol-order">
-          <Button type="button" variant="primary" size="lg" className="pf-shop-order" onClick={() => go(true)}>
-            Review order
-          </Button>
-        </div>
+        <Button type="button" variant="primary" size="lg" className="pf-shop-order" onClick={() => setConfirming(true)}>
+          Review order
+        </Button>
       </div>
 
-      {confirming ? (
-        <div className="ol-order ol-confirm">
-          <h3 ref={heading} tabIndex={-1} className="pf-z-heading">
-            Check your order
-          </h3>
-          <p>
-            {count} × {name} for <strong>{total.toLocaleString("en-GB")} Ore</strong>.
-          </p>
-          {noParcel ? (
-            <p>Nothing is posted. You get a link or code on your order page.</p>
-          ) : address ? (
-            <>
-              <p>It goes to the address from your Hack Club account:</p>
-              <address className="ol-address">
-                {address.map((line) => (
-                  <span key={line}>{line}</span>
-                ))}
-              </address>
-            </>
-          ) : (
-            <p>There is no address on this sign-in. You can still order, and the team will ask you for one in Slack before posting.</p>
-          )}
-          {note.trim() ? <p>Your note: {note.trim()}</p> : null}
-          <Button type="submit" variant="primary" size="lg" className="pf-shop-order" loading={pending} loadingLabel="Ordering">
-            Place order
-          </Button>
-          <Button type="button" variant="ghost" onClick={() => go(false)} disabled={pending}>
-            Back
-          </Button>
-        </div>
-      ) : null}
-
-      <div aria-live="polite" className="ol-live">
-        {state.status === "error" ? (
-          <div data-refusal>
-            <Callout tone="error" title="Not ordered">
-              {state.message}
-            </Callout>
-          </div>
+      <Dialog open={confirming} onClose={() => setConfirming(false)} title="Check your order" size="confirm" initialFocus="button[data-cancel]" busy={pending}>
+        {confirming ? (
+          <>
+            <DialogBody className="ol-order ol-confirm">
+              <p>
+                {count} × {name} for <strong>{total.toLocaleString("en-GB")} Ore</strong>.
+              </p>
+              {noParcel ? (
+                <p>Nothing is posted. You get a link or code on your order page.</p>
+              ) : address ? (
+                <>
+                  <p>It goes to the address from your Hack Club account:</p>
+                  <address className="ol-address">
+                    {address.map((line) => (
+                      <span key={line}>{line}</span>
+                    ))}
+                  </address>
+                </>
+              ) : (
+                <p>There is no address on this sign-in. You can still order, and the team will ask you for one in Slack before posting.</p>
+              )}
+              {note.trim() ? <p>Your note: {note.trim()}</p> : null}
+              <div aria-live="polite" className="ol-live">
+                {state.status === "error" ? (
+                  <div data-refusal>
+                    <Callout tone="error" title="Not ordered">
+                      {state.message}
+                    </Callout>
+                  </div>
+                ) : null}
+              </div>
+            </DialogBody>
+            <DialogActions>
+              <Button data-cancel onClick={() => setConfirming(false)} disabled={pending}>
+                Cancel
+              </Button>
+              <Button type="submit" variant="primary" loading={pending} loadingLabel="Ordering">
+                Place order
+              </Button>
+            </DialogActions>
+          </>
         ) : null}
-      </div>
+      </Dialog>
     </form>
   );
 }

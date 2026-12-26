@@ -220,3 +220,9 @@ Participant `custom-orders/` (list, `[id]`, `actions.ts`); reviewer `reviewer/cu
 - The "Layout", "Hub" and "Item page" sections of `redesign-shop` (removed brief, see git history), which the removed `shop-paper-v2` and `workbench-shop` briefs replaced.
 - The "Expeditions" section of `expeditions` (removed brief, see git history), which the removed `workbench-shop` brief replaced.
 - The "Acceptance" sections of the source briefs (removed; see git history). Their behaviour rules are kept above in each part (for example, quote immutability and the single ledger debit in Custom Orders).
+
+## Order confirmation window (26 December 2026)
+
+"Review order" opens a window with the count, item, Ore total, where it goes and the note, with Cancel (focused first) and
+"Place order". It replaces the inline check step for every shop item, the reviewer food grant included. A refusal shows inside
+the window. Cancel, Escape and a press outside close it and keep the chosen quantity and note.

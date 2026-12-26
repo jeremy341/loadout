@@ -1181,3 +1181,24 @@ export async function addReviewNote(_prev: FormState, formData: FormData): Promi
   if (image && result.status !== "saved") await removeImage(image).catch(() => {});
   return result;
 }
+
+// Only the writer can change a note. The change is a new audit row beside the note, which itself is never rewritten.
+export async function editReviewNote(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { viewer, actor: staff } = await context();
+  const ship = await shipFrom(formData);
+  if (!ship) return error(NOT_FOUND);
+  const actor = await actorFor(staff, ship.facts);
+  const own = mayAddNote(actor, ship.facts);
+  if (!own.ok) return error(own.message);
+  const body = text(formData.get("body")).trim().slice(0, 2000);
+  if (!body) return error("Write the note first.", "body");
+  const noteId = text(formData.get("note"));
+  return run(async () => {
+    const written = noteId ? await db().auditEvent.findFirst({ where: { id: noteId, targetType: "project", targetId: ship.id, action: "review.note", actorId: actor.id }, select: { id: true } }) : null;
+    if (!written) return error("You can only edit your own notes.");
+    await db().$transaction(async (tx) => {
+      await audit(tx, { actorId: actor.id, action: "review.note_edit", ship, reason: body, after: { noteId, body, reviewer: viewer.displayName } });
+    });
+    return { status: "saved", message: "Saved." };
+  });
+}

@@ -1072,7 +1072,7 @@ export default async function ReviewDetail({
               Reviewers&apos; notes on your own project are hidden.
             </EmptyState>
           ) : (
-            <ProjectNotes projectId={p.id} notes={notes} />
+            <ProjectNotes projectId={p.id} notes={notes} viewerId={access.session.personId} />
           )}
         </div>
       ),

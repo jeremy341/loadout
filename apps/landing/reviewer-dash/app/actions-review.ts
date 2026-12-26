@@ -35,6 +35,7 @@ import { safeRedirectPath } from "../lib/safeUrl";
 import type { FormState } from "@/lib/platform/actions";
 import {
   addReviewNote,
+  editReviewNote,
   claimShip,
   decideJournal,
   heartbeat,
@@ -661,7 +662,30 @@ export async function addProjectNote(formData: FormData): Promise<InPlaceResult>
   }
   const { message } = await authorizeRefusal(access, projectId);
   if (message) return { error: message };
-  store.notes.unshift({ id: nextSampleId(), project_id: projectId, author: nameOf(access), body, image_url: null, created_at: new Date().toISOString() });
+  const id = nextSampleId();
+  store.notes.unshift({ id, project_id: projectId, author: nameOf(access), body, image_url: null, created_at: new Date().toISOString(), author_id: access.session.personId, note_key: String(id) });
+  return saved();
+}
+
+export async function editProjectNote(formData: FormData): Promise<InPlaceResult> {
+  const access = await requireReviewAction("reviewer");
+  const projectId = Number(formData.get("projectId") ?? 0);
+  const noteKey = String(formData.get("note") ?? "");
+  const body = String(formData.get("body") ?? "").trim().slice(0, 2000);
+  if (!projectId || !noteKey || !body) return { error: "Write the note first." };
+  if (isRealId(projectId)) {
+    const fd = new FormData();
+    fd.set("ship", String(projectId));
+    fd.set("note", noteKey);
+    fd.set("body", body);
+    const result = await editReviewNote(IDLE, fd);
+    return result.status === "error" ? { error: result.message } : saved();
+  }
+  const { message } = await authorizeRefusal(access, projectId);
+  if (message) return { error: message };
+  const note = store.notes.find((n) => n.note_key === noteKey && n.project_id === projectId && n.author_id === access.session.personId);
+  if (!note) return { error: "You can only edit your own notes." };
+  Object.assign(note, { body, edited_at: new Date().toISOString() });
   return saved();
 }
 

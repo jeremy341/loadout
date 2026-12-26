@@ -365,6 +365,10 @@ export interface ProjectNoteRow {
   body: string;
   image_url: string | null;
   created_at: string;
+  /** Who wrote it (a person id) and the key an edit names it by. Only the writer can edit a note. */
+  author_id?: string;
+  note_key?: string;
+  edited_at?: string | null;
 }
 
 export interface ReviewerStats {

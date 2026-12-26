@@ -303,6 +303,8 @@ export function journalRow(ship: Pick<DeskShip, "seq" | "status">, entry: DeskSh
 // The rows that are history: verdicts and the moves that undo one. Claims and heartbeats are not read.
 export const HISTORY_ACTIONS = ["review.verdict", "review.ban", "review.sendback", "review.unship", "review.ban_lift", "review.correction", "review.revert"] as const;
 const NOTE_ACTION = "review.note";
+// An edit is its own row, so what a note said before stays on record. The newest edit by the note's writer is what shows.
+const NOTE_EDIT_ACTION = "review.note_edit";
 // Rows whose verdict is the action itself (older unship rows carry none).
 const ACTION_VERDICT: Record<string, string> = { "review.unship": "unshipped", "review.ban_lift": "ban_lifted", "review.correction": "hours_corrected", "review.revert": "reverted" };
 const VERDICTS = new Set(["first_pass_approved", "approved", "needs_changes", "first_pass_banned", "banned", "ban_overturned", "sent_back", "unshipped", "ban_lifted", "hours_corrected", "reverted"]);
@@ -324,6 +326,13 @@ async function auditRowsFrom(rows: readonly ShipAudit[]): Promise<{ audits: Revi
   const people = await staffPeople([...rows.map((row) => row.actorId), ...[...projects.values()].map((project) => project.ownerId)]);
   const audits: ReviewAuditRow[] = [];
   const notes: ProjectNoteRow[] = [];
+  const edits = new Map<string, ShipAudit>();
+  for (const row of rows) {
+    if (row.action !== NOTE_EDIT_ACTION) continue;
+    const key = `${String(row.after.noteId ?? "")}:${row.actorId}`;
+    const held = edits.get(key);
+    if (!held || held.createdAt < row.createdAt) edits.set(key, row);
+  }
   rows.forEach((row, index) => {
     const project = projects.get(row.projectId);
     if (!project) return;
@@ -332,7 +341,8 @@ async function auditRowsFrom(rows: readonly ShipAudit[]): Promise<{ audits: Revi
     const after = row.after;
     if (row.action === NOTE_ACTION) {
       const file = typeof after.image === "string" ? after.image.split("/").pop() : "";
-      notes.push({ id: 200_000 + index, project_id: project.seq, author: label, body: String(after.body ?? row.reason), image_url: file ? `/api/projects/${project.seq}/note-images/${file}` : null, created_at: row.createdAt.toISOString() });
+      const edited = edits.get(`${row.id}:${row.actorId}`);
+      notes.push({ id: 200_000 + index, project_id: project.seq, author: label, body: String(edited?.after.body ?? after.body ?? row.reason), image_url: file ? `/api/projects/${project.seq}/note-images/${file}` : null, created_at: row.createdAt.toISOString(), author_id: row.actorId, note_key: row.id, edited_at: edited?.createdAt.toISOString() ?? null });
       return;
     }
     const verdict = verdictOfRow(row);
@@ -373,7 +383,7 @@ export const loadAudits = cache(async () => auditRowsFrom(await listShipAudits({
 export const loadProjectAudits = cache(async (seq: number): Promise<{ audits: ReviewAuditRow[]; notes: ProjectNoteRow[] }> => {
   const ship = (await loadReal()).shipFor(seq);
   if (!ship) return { audits: [], notes: [] };
-  return auditRowsFrom(await listShipAudits({ projectId: ship.id, actions: [...HISTORY_ACTIONS, NOTE_ACTION] }));
+  return auditRowsFrom(await listShipAudits({ projectId: ship.id, actions: [...HISTORY_ACTIONS, NOTE_ACTION, NOTE_EDIT_ACTION] }));
 });
 
 // The verdicts the figures count: a first pass whose pay was taken back is left out, as the ending score leaves it out.

@@ -484,7 +484,7 @@ export default async function ProjectPage({
               This is your own project, so other reviewers&apos; notes and justifications are hidden here.
             </Callout>
           ) : (
-            <ProjectNotes projectId={project.id} notes={notes} />
+            <ProjectNotes projectId={project.id} notes={notes} viewerId={access.session.personId} />
           )}
 
           {showReviewerNotes && (

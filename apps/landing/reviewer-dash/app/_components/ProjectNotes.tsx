@@ -2,6 +2,7 @@
 import { Card, CardHeader, EmptyState, formatDateTime } from "@/reviewer-dash/app/_ui/ui";
 import type { ProjectNoteRow } from "@/reviewer-dash/lib/db";
 import NoteForm from "./NoteForm";
+import NoteBody from "./NoteBody";
 import { staffName } from "@/reviewer-dash/lib/staffName";
 import { isRealReviewId as isRealId } from "@/reviewer-dash/lib/reviewerSamples";
 import { NOTE_IMAGE_MAX_BYTES, uploadsEnabled } from "@/lib/platform/uploads";
@@ -28,10 +29,13 @@ function authorStyle(author: string) {
 export function ProjectNotes({
   projectId,
   notes,
+  viewerId,
   className = "",
 }: {
   projectId: number;
   notes: ProjectNoteRow[];
+  /** The signed-in reviewer: their own notes can be edited. */
+  viewerId: string;
   className?: string;
 }) {
   const thread = [...notes].sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
@@ -54,9 +58,10 @@ export function ProjectNotes({
                 <div className="min-w-0">
                   <p className="hc-chat-meta">
                     <span className="font-bold">{staffName(n.author)}</span> <span>{formatDateTime(n.created_at)}</span>
+                    {n.edited_at && <span title={formatDateTime(n.edited_at)}> · edited</span>}
                   </p>
                   <div className="hc-chat-bubble">
-                    <p className="whitespace-pre-wrap break-words">{n.body}</p>
+                    <NoteBody projectId={projectId} noteKey={n.note_key} body={n.body} editable={!!n.note_key && n.author_id === viewerId} />
                     {isSafeUrl(n.image_url) && (
                       <a href={n.image_url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" className="mt-2 block">
                         {isAllowedImageSrc(n.image_url) && (

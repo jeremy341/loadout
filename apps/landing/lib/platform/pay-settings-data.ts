@@ -1,0 +1,72 @@
+// Storage for reviewer pay (rules in pay-settings.ts) and paying out what reviewers have earned.
+import type { Prisma } from "../generated/prisma/client";
+import { recordAudit } from "./audit";
+import { db } from "./db";
+import { DEFAULT_PAY, checkPaySettings, type PaySettings } from "./pay-settings";
+
+type Client = Prisma.TransactionClient | ReturnType<typeof db>;
+
+export async function loadPaySettings(client: Client = db()): Promise<PaySettings> {
+  const row = await client.paySetting.findUnique({ where: { id: "pay" } });
+  if (!row) return DEFAULT_PAY;
+  const checked = checkPaySettings(row.settings as Record<string, unknown>);
+  return checked.ok ? checked.value : DEFAULT_PAY;
+}
+
+export async function savePaySettings(input: Record<string, unknown>, actorId: string): Promise<{ ok: true } | { ok: false; message: string }> {
+  const checked = checkPaySettings(input);
+  if (!checked.ok) return checked;
+  await db().$transaction(async (tx) => {
+    const before = await loadPaySettings(tx);
+    const settings = checked.value as unknown as Prisma.InputJsonValue;
+    await tx.paySetting.upsert({ where: { id: "pay" }, create: { id: "pay", settings, updatedById: actorId }, update: { settings, updatedById: actorId } });
+    await recordAudit(tx, { actorId, action: "pay_settings.update", targetType: "pay_settings", targetId: "pay", reason: "An owner changed reviewer pay.", before: before as unknown as Prisma.InputJsonValue, after: settings });
+  });
+  return { ok: true };
+}
+
+const VERDICT_KINDS = ["approve", "needs-changes", "ban"];
+
+export type Payable = { reviewerId: string; ids: string[]; ore: number; waiting: number };
+
+// What each reviewer has earned and not been paid. A first-pass approval's pay waits for the final verdict, and an overturned
+// first pass keeps its pay (owner decision, 22 Nov 2026): it is due once any later verdict is recorded on that ship, or the ship
+// is approved.
+export async function payableByReviewer(client: Client = db()): Promise<Payable[]> {
+  const pending = await client.reviewPayout.findMany({ where: { status: "pending" }, orderBy: { createdAt: "asc" } });
+  const projects = [...new Set(pending.flatMap((row) => (row.kind === "first-pass-approve" && row.projectId ? [row.projectId] : [])))];
+  const [later, approved] = await Promise.all([
+    client.reviewPayout.findMany({ where: { projectId: { in: projects }, kind: { in: VERDICT_KINDS } }, select: { projectId: true, createdAt: true } }),
+    client.project.findMany({ where: { id: { in: projects }, status: "approved" }, select: { id: true } }),
+  ]);
+  const done = new Set(approved.map((project) => project.id));
+  const settled = (row: (typeof pending)[number]) => done.has(row.projectId ?? "") || later.some((verdict) => verdict.projectId === row.projectId && verdict.createdAt > row.createdAt);
+  const out = new Map<string, Payable>();
+  for (const row of pending) {
+    const entry = out.get(row.reviewerId) ?? { reviewerId: row.reviewerId, ids: [], ore: 0, waiting: 0 };
+    out.set(row.reviewerId, entry);
+    if (row.kind === "first-pass-approve" && !settled(row)) {
+      entry.waiting += row.amountOre;
+    } else {
+      entry.ids.push(row.id);
+      entry.ore += row.amountOre;
+    }
+  }
+  return [...out.values()];
+}
+
+// Puts one reviewer's due pay on their Ore balance and marks those rows paid, in one step.
+export async function payReviewer(reviewerId: string, actorId: string, now: Date = new Date()): Promise<{ ok: true; ore: number } | { ok: false; message: string }> {
+  return db().$transaction(
+    async (tx) => {
+      const due = (await payableByReviewer(tx)).find((entry) => entry.reviewerId === reviewerId);
+      if (!due || due.ore <= 0) return { ok: false as const, message: "Nothing is due for that reviewer." };
+      const changed = await tx.reviewPayout.updateMany({ where: { id: { in: due.ids }, status: "pending" }, data: { status: "paid", paidAt: now } });
+      if (changed.count !== due.ids.length) throw new Error("That pay changed while you were paying it. Try again.");
+      await tx.ledgerEntry.create({ data: { personId: reviewerId, amountOre: due.ore, status: "confirmed", kind: "adjustment", reason: `Review pay: ${due.ids.length} verdicts.`, confirmedAt: now } });
+      await recordAudit(tx, { actorId, action: "review_payout.pay", targetType: "person", targetId: reviewerId, reason: "An owner paid a reviewer.", after: { amountOre: due.ore, payouts: due.ids.length } });
+      return { ok: true as const, ore: due.ore };
+    },
+    { isolationLevel: "Serializable" },
+  );
+}

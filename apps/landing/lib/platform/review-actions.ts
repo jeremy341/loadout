@@ -19,6 +19,8 @@
 //                                builder wrote on may send just hours.
 //   unshipProject                ship, reason
 //   addReviewNote                ship, body
+import { payFor, type PayKind, type PayStage } from "./pay-settings";
+import { loadPaySettings } from "./pay-settings-data";
 import { revalidatePath } from "next/cache";
 import { parseAuditNote } from "@/reviewer-dash/lib/auditNote";
 import type { Prisma } from "../generated/prisma/client";
@@ -70,7 +72,6 @@ import {
   creditFor,
   journalDecision,
   keptTotal,
-  reviewPayoutFor,
   tenthsOfHour,
   turnedNineteenSinceShipping,
   unshipFrom,
@@ -80,7 +81,6 @@ import {
   type AuditSections,
   type JournalActionKind,
   type JournalForVerdict,
-  type ReviewPayoutKind,
 } from "./review-rules";
 import { requireAccess } from "./session";
 import { runDoubleDipCheck } from "./fraud/double-dip-data";
@@ -234,11 +234,11 @@ async function releasePending(tx: Tx, ship: Pick<DeskShip, "id" | "title">, peop
   return releasePendingFor(tx, ship, people, why, now, { holdBanned: true });
 }
 
-// One ReviewPayout row for the reviewer who gave a verdict (owner decision, 22 Nov 2026: 2 Ore approval or confirmed ban, 1 Ore needs
-// changes). Written in the verdict's own transaction, so a verdict that loses its race pays nothing.
-async function reviewerPay(tx: Tx, reviewerId: string, ship: Pick<DeskShip, "id">, kind: ReviewPayoutKind): Promise<void> {
-  const row = reviewPayoutFor(kind);
-  await tx.reviewPayout.create({ data: { reviewerId, projectId: ship.id, kind: row.kind, amountOre: row.amountOre, status: row.status } });
+// One ReviewPayout row for the reviewer who gave a verdict, at the rate and bonus the owners have set for that pass
+// (pay-settings.ts). Written in the verdict's own transaction, so a verdict that loses its race pays nothing.
+async function reviewerPay(tx: Tx, reviewerId: string, ship: Pick<DeskShip, "id">, kind: PayKind, stage: PayStage): Promise<void> {
+  const amountOre = payFor(await loadPaySettings(tx), kind, stage, new Date());
+  await tx.reviewPayout.create({ data: { reviewerId, projectId: ship.id, kind, amountOre, status: "pending" } });
 }
 
 // Minutes as hours to one decimal ("1.7"), the same 0.1 hour rounding the Ore uses, for reasons and notes.
@@ -663,7 +663,7 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
         for (const pay of split.pays) {
           if (pay.ore > 0) await ledgerRow(tx, { personId: pay.personId, projectId: ship.id, amountOre: pay.ore, status: "pending", kind: "approved_hours", reason: `Pending: ${hoursText(pay.newMinutes)} approved hours recommended at the first pass on ${ship.title}.`, now });
         }
-        if (!selfReviewed) await reviewerPay(tx, actor.id, ship, "first-pass-approve");
+        if (!selfReviewed) await reviewerPay(tx, actor.id, ship, "first-pass-approve", "first-pass");
         await audit(tx, { actorId: actor.id, action: "review.verdict", ship, reason: note, before, after: { ...base, verdict: "first_pass_approved", status: parked, pendingOre: ore, ...team } });
         return;
       }
@@ -689,7 +689,7 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
         for (const pay of split.pays) {
           if (pay.ore > 0) await ledgerRow(tx, { personId: pay.personId, projectId: ship.id, amountOre: pay.ore, status: "confirmed", kind: "approved_hours", reason: `Approved: ${hoursText(pay.newMinutes)} new hours on ${ship.title}.`, now });
         }
-        await reviewerPay(tx, actor.id, ship, "approve");
+        await reviewerPay(tx, actor.id, ship, "approve", "final");
         await audit(tx, { actorId: actor.id, action: "review.verdict", ship, reason: note, before, after: { ...base, verdict: "approved", status: "approved", ore, newMinutes: credit.newMinutes, ...team } });
         return;
       }
@@ -705,7 +705,7 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
           }),
         );
         await releasePending(tx, ship, people, "Pending Ore released: changes were requested.", now);
-        if (!selfReviewed) await reviewerPay(tx, actor.id, ship, "needs-changes");
+        if (!selfReviewed) await reviewerPay(tx, actor.id, ship, "needs-changes", stage === "first-pass" ? "first-pass" : "final");
         await audit(tx, { actorId: actor.id, action: "review.verdict", ship, reason: note, before, after: { ...base, verdict: "needs_changes", status: "needs-changes", reasonCode, ...(text(formData.get("notifyOnResubmit")) === "1" ? { notifyOnResubmit: true } : {}) } });
         return;
       }
@@ -724,7 +724,7 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
       // Bans, erasure and privacy): confirmed Ore stays with whoever holds it, and pending Ore stays pending, neither reversed nor confirmed. The
       // project's hours stop counting toward progress (credited-progress-data.ts).
       must(await tx.project.updateMany({ where: guard, data: { status: "banned", bannedAt: now, proposedBanReason: note, assignedTo: null, reshippedAt: null, ...reviewedAs } }));
-      await reviewerPay(tx, actor.id, ship, "ban");
+      await reviewerPay(tx, actor.id, ship, "ban", "final");
       await audit(tx, { actorId: actor.id, action: "review.ban", ship, reason: note, before, after: { ...base, verdict: "banned", status: "banned" } });
     });
     // A final approval makes the public journal link, for the auditors (journal-share-data.ts). It cannot undo the verdict.

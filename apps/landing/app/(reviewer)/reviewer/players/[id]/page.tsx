@@ -14,6 +14,7 @@ import { ListPager } from "@/reviewer-dash/app/_components/ListPager";
 import { HackatimePanel } from "@/reviewer-dash/app/_components/HackatimePanel";
 import { reviewerSamplesOn } from "@/reviewer-dash/lib/reviewerSamples";
 import { ImpersonateCard } from "./ImpersonateCard";
+import { OreForm } from "../../review/pay/OreForm";
 import {
   BanForm,
   DeleteAccountForm,
@@ -28,6 +29,7 @@ import {
   Card,
   CardHeader,
   DescriptionList,
+  Details,
   EmptyState,
   Flash,
   Mono,
@@ -148,6 +150,12 @@ export default async function PlayerPage({
           />
         )}
       </StatGrid>
+
+      {owner && live && user.id !== access.session.personId && (
+        <Details summary="Give or take back Ore">
+          <OreForm who={user.id} />
+        </Details>
+      )}
 
       {owner && (
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">

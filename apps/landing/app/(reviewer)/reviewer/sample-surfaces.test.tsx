@@ -45,7 +45,7 @@ beforeEach(() => {
 });
 
 const sampleOnlyPages = [
-  ["pay", async () => (await import("./review/pay/page")).default({ searchParams: Promise.resolve({}) })],
+  ["pay", async () => (await import("./review/pay/page")).default()],
   ["erasure", async () => (await import("./review/erasure/page")).default()],
   ["ideas", async () => (await import("./ideas/page")).default({ searchParams: Promise.resolve({}) })],
 ] as const;
@@ -97,10 +97,10 @@ describe("sample-only reviewer pages", () => {
     expect(html).toContain("Not available yet");
     expect(html).not.toContain("sample_builder");
   });
-  test("local pay preview keeps a visible sample label and its sample rows", async () => {
+  test("the pay page reads real records, so even in development it lists no sample reviewer", async () => {
     testEnv.NODE_ENV = "development";
     const html = renderToStaticMarkup(await sampleOnlyPages[0][1]());
-    expect(html).toContain("Sample data.");
-    expect(html).toContain("bellwether");
+    expect(html).toContain("Not available yet");
+    expect(html).not.toContain("bellwether");
   });
 });

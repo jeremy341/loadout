@@ -5,7 +5,7 @@ import { checkException, MIN_JUSTIFICATION } from "./records-age";
 import { LOCAL_SENTENCE, STUB_SENTENCE } from "./records-copy";
 import { confirmationMatches, ERASURE_SAMPLE_HANDLE, erasurePlan, isValidHandle } from "./records-erasure";
 import { AGE_EXCEPTIONS, ANNOUNCE_SAMPLES, PERK_REVIEWERS } from "./records-fixtures";
-import { PAY_PER_REVIEW, perkLine, perkProgress, PERK_MILESTONES } from "./records-perks";
+import { perkLine, perkProgress, PERK_MILESTONES } from "./records-perks";
 
 describe("fixtures", () => {
   test("every ship and reviewer key is real", () => {
@@ -30,8 +30,7 @@ describe("fixtures", () => {
 });
 
 describe("perks", () => {
-  test("pay per review is the Ore the verdict rules pay, and every perk is not set", () => {
-    expect(PAY_PER_REVIEW).toBe("2 Ore, or 1 for changes");
+  test("every working milestone's perk is not set", () => {
     for (const milestone of PERK_MILESTONES) expect(milestone.perk).toBe("Not set");
   });
 

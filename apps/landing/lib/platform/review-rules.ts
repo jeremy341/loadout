@@ -430,18 +430,6 @@ export function canGiveSecondPassVerdict(): Checked<true> {
 
 // ---- Reviewer pay (owner decision, 22 Nov 2026; plans/ROADMAP.md) ----
 
-// Every verdict a reviewer gives writes one ReviewPayout row: 2 Ore for an approval or a confirmed ban, 1 Ore for needs changes. A
-// first-pass approval's row stays pending until the final verdict settles it, and nothing is cut: an overturned first pass keeps its
-// pay. A first-pass ban is a proposal, not a verdict, so it pays nothing.
-export type ReviewPayoutKind = "first-pass-approve" | "approve" | "needs-changes" | "ban";
-export type ReviewPayoutRow = { kind: ReviewPayoutKind; amountOre: number; status: "pending" };
-export function reviewPayoutFor(kind: ReviewPayoutKind): ReviewPayoutRow {
-  return { kind, amountOre: kind === "needs-changes" ? 1 : 2, status: "pending" };
-}
-
-// The pay in one sentence, for the pages that state it (Budget, Pay and perks, review stats). Built from the rates above.
-export const REVIEWER_PAY_TEXT = `Reviewers earn ${reviewPayoutFor("approve").amountOre} Ore for an approval or a confirmed ban and ${reviewPayoutFor("needs-changes").amountOre} Ore for a request for changes.`;
-
 // ---- Unship (plans/ROADMAP.md) ----
 
 // The ship states an owner may unship, back to a draft. Approved ships, and ships still in review (parked for the fraud score, or

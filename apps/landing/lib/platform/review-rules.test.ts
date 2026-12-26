@@ -7,7 +7,6 @@ import {
   canConfirmBan,
   canGiveSecondPassVerdict,
   canHold,
-  reviewPayoutFor,
   unshipFrom,
   canReleaseHold,
   canSecondPass,
@@ -690,15 +689,6 @@ describe("assignmentReminderDue (Pixl: a day into the window, once per re-ship)"
 describe("the human fraud triage is retired (plans step 2.3)", () => {
   it("no second-pass verdict waits on a triage any more", () => {
     expect(canGiveSecondPassVerdict().ok).toBe(true);
-  });
-});
-
-describe("reviewer pay per verdict (plans step 2.7)", () => {
-  it("2 Ore for an approval or a confirmed ban, 1 Ore for needs changes, all pending", () => {
-    expect(reviewPayoutFor("approve")).toEqual({ kind: "approve", amountOre: 2, status: "pending" });
-    expect(reviewPayoutFor("first-pass-approve")).toEqual({ kind: "first-pass-approve", amountOre: 2, status: "pending" });
-    expect(reviewPayoutFor("ban")).toEqual({ kind: "ban", amountOre: 2, status: "pending" });
-    expect(reviewPayoutFor("needs-changes")).toEqual({ kind: "needs-changes", amountOre: 1, status: "pending" });
   });
 });
 

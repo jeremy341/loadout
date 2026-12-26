@@ -1,7 +1,9 @@
 import "@/reviewer-dash/app/_ui/stacked-table.css";
 import Link from "next/link";
 import { QueuePagination } from "../QueuePagination";
-import { REVIEWER_PAY_TEXT } from "@/lib/platform/review-rules";
+import { DEFAULT_PAY, payText } from "@/lib/platform/pay-settings";
+import { loadPaySettings } from "@/lib/platform/pay-settings-data";
+import { databaseConfigured } from "@/lib/platform/db";
 import { paginate, queryValue, type Query } from "../queue-view";
 import { requirePage, requireGuidelinesAck } from "@/reviewer-dash/lib/guard";
 import { staffName } from "@/reviewer-dash/lib/staffName";
@@ -191,7 +193,7 @@ export default async function ReviewStatsPage({
 
       <Card padding="flush">
         <CardHeader title="Reviewers" icon="leaders" count={stats.length} />
-        <p className="hc-caption px-4 py-3 text-sm">{REVIEWER_PAY_TEXT}</p>
+        <p className="hc-caption px-4 py-3 text-sm">{payText(databaseConfigured() ? await loadPaySettings() : DEFAULT_PAY, new Date())}</p>
         <div className="stk">
           <Table headers={headers}>
             {pagination.rows.map((s) => {

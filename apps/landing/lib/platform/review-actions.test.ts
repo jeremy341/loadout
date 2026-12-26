@@ -38,6 +38,8 @@ const tx = {
     create: mock(async (args: unknown) => { record("evidenceFlagDismissal.create", [args]); return {}; }),
   },
   reviewPayout: { create: mock(async (args: unknown) => { record("reviewPayout.create", [args]); return {}; }) },
+  // No owner has saved pay, so the verdicts use the default rates (pay-settings.ts).
+  paySetting: { findUnique: mock(async () => null) },
   ledgerEntry: {
     aggregate: mock(async (args: unknown) => { record("ledgerEntry.aggregate", [args]); return { _sum: { amountOre: 0 } }; }),
     create: mock(async (args: unknown) => { record("ledgerEntry.create", [args]); return {}; }),

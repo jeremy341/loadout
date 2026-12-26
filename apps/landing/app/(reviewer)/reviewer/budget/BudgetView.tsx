@@ -11,7 +11,6 @@ import {
   UNDECIDED,
 } from "@/lib/reviewer/budget";
 import { config } from "@/reviewer-dash/app/_generated/config";
-import { REVIEWER_PAY_TEXT } from "@/lib/platform/review-rules";
 import type { GlyphName } from "@hackclub/icons";
 import { Callout, Card, CardHeader, EmptyRow, Icon, PageHeader } from "@/reviewer-dash/app/_ui/ui";
 import type { ReactNode } from "react";
@@ -128,7 +127,7 @@ export function BudgetView({ data, children }: { data: BudgetData; children?: Re
             <tr key={row.track}><td className="font-bold">{row.track}</td><td data-label="Builders">{row.builders}</td><td className="tabular-nums" data-label="Hours">{hoursText(row.hours)}</td><td className="tabular-nums" data-label="Ore">{formatOre(row.ore)}</td><td className="tabular-nums" data-label="USD equivalent">{formatUsd(row.cents)}</td></tr>
           ))}
         </Table>
-        <p className="hc-caption mt-3 text-xs">Builders earn 10 Ore for each approved hour. {REVIEWER_PAY_TEXT} Reviewer pay owed is a reserve above.</p>
+        <p className="hc-caption mt-3 text-xs">Builders earn 10 Ore for each approved hour. Reviewer pay is set on Review settings, Pay and perks; what is still owed is a reserve above.</p>
       </Card>
     </div>
   );

@@ -306,7 +306,7 @@ export async function buildExport(personId: string, now: Date = new Date()): Pro
         select: { message: true, status: true, createdAt: true, idea: { select: { title: true } } },
       }),
       db().guidelinesAck.findMany({ where: { personId }, orderBy: { ackedAt: "asc" }, select: { version: true, ackedAt: true } }),
-      db().requisitionUse.findMany({ where: { personId }, orderBy: { usedAt: "asc" }, select: { orderId: true, track: true, usedAt: true } }),
+      db().requisitionUse.findMany({ where: { personId }, orderBy: { usedAt: "asc" }, select: { orderId: true, track: true, usedAt: true, itemId: true, savedOre: true } }),
       db().hackatimeProject.findMany({ where: { personId }, orderBy: { name: "asc" }, select: { name: true, projectId: true, totalSeconds: true, updatedAt: true } }),
       db().shopSave.findMany({
         where: { personId },

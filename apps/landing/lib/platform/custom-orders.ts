@@ -230,7 +230,7 @@ export type AcceptCustomOrderTx = {
   availableRequisitions(personId: string): Promise<RequisitionCounts>;
   moveToAccepted(orderId: string, quoteId: string): Promise<boolean>;
   createAcceptance(input: { orderId: string; personId: string; quoteId: string; totalOre: number; requisitionTrack: Track | null }): Promise<void>;
-  recordRequisitionUse(personId: string, track: Track): Promise<void>;
+  recordRequisitionUse(personId: string, track: Track, savedOre: number): Promise<void>;
   appendLedger(personId: string, entry: LedgerInput): Promise<void>;
   createEvent(input: { orderId: string; fromStatus: CustomOrderStatus; toStatus: CustomOrderStatus; quoteVersion: number; note: string }): Promise<void>;
   recordAudit(input: { actorId: string; orderId: string; reason: string; before: { status: string; quoteId: string }; after: { status: string; quoteId: string; totalOre: number; requisitionTrack: Track | null } }): Promise<void>;
@@ -264,7 +264,7 @@ export async function acceptCustomOrderQuote(
   if (!(await tx.moveToAccepted(order.id, quote.id))) return { ok: false, code: "stale_quote", message: "This quote changed. Review the latest quote before responding." };
 
   await tx.createAcceptance({ orderId: order.id, personId: order.personId, quoteId: quote.id, totalOre: price.totalOre, requisitionTrack: price.requisitionTrack });
-  if (price.requisitionTrack) await tx.recordRequisitionUse(order.personId, price.requisitionTrack);
+  if (price.requisitionTrack) await tx.recordRequisitionUse(order.personId, price.requisitionTrack, quote.priceWithoutRequisitionOre - quote.priceWithRequisitionOre!);
   await tx.appendLedger(order.personId, ledger.entry);
   await tx.createEvent({ orderId: order.id, fromStatus: order.status, toStatus: transition.status, quoteVersion: quote.version, note: reason });
   await tx.recordAudit({

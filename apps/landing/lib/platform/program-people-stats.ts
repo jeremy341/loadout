@@ -15,7 +15,7 @@ import { change, cohortWeeks, windowStart, type StatWindow } from "./program-sta
 import { groupLines, MIN_GROUP, OTHER } from "./program-track-stats";
 import { levelForHours, TRACKS, type Track } from "./progress";
 import { requisitionsEarned } from "./requisitions";
-import { REQUISITION_MIN_ORE, REQUISITION_PERCENT, type TrackHours } from "./shop";
+import type { TrackHours } from "./shop";
 
 export const STUCK_DAYS = 7;
 export const LOW_STOCK = 3;
@@ -287,23 +287,6 @@ export type ShopExtraStats = Awaited<ReturnType<typeof loadShopExtraStats>>;
 
 const CUSTOM = "Custom Orders";
 
-type OrderLine = { quantity: number; unitOre: number; baseUnitOre: number | null; itemId: string; option: string; item: { name: string; kind: string; tracks: string[]; baseOre: number; reservedForId: string | null } };
-
-/**
- * The line a Field Requisition went on, and the Ore it took off. Orders do not record either: it is one unit of an item of that track
- * costing REQUISITION_MIN_ORE or more, so the most discounted such single unit. What it saved is the gap to the other units of that item
- * on the order, or else REQUISITION_PERCENT of the base price.
- */
-export function requisitionLine<L extends OrderLine>(lines: readonly L[], track: string): { line: L; saved: number } | null {
-  const paid = (l: L) => l.unitOre / (l.baseUnitOre ?? l.item.baseOre);
-  const [line] = lines.filter((l) => l.quantity === 1 && l.item.tracks.includes(track) && (l.baseUnitOre ?? l.item.baseOre) >= REQUISITION_MIN_ORE).sort((a, b) => paid(a) - paid(b));
-  if (!line) return null;
-  const rest = lines.find((l) => l !== line && l.itemId === line.itemId && l.option === line.option && l.unitOre > line.unitOre);
-  const base = line.baseUnitOre ?? line.item.baseOre;
-  const saved = rest ? rest.unitOre - line.unitOre : Math.min(Math.round((base * REQUISITION_PERCENT) / 100), Math.max(0, base - line.unitOre));
-  return { line, saved };
-}
-
 type Held = { personId: string; track: Track; earned: number; used: number };
 
 /** Field Requisitions earned, used and unused per track. A track, or the total, resting on under MIN_GROUP builders is withheld. */
@@ -337,7 +320,8 @@ export async function loadRequisitionStats(days: StatWindow, now: Date = new Dat
         track: true,
         usedAt: true,
         orderId: true,
-        order: { select: { lines: { select: { quantity: true, unitOre: true, baseUnitOre: true, itemId: true, option: true, item: { select: { name: true, kind: true, tracks: true, baseOre: true, reservedForId: true } } } } } },
+        savedOre: true,
+        item: { select: { name: true, kind: true, reservedForId: true } },
       },
     }),
     db().shopOrder.findMany({ where: { createdAt: recent, status: { not: "cancelled" } }, select: { createdAt: true, requisitions: { select: { id: true }, take: 1 } } }),
@@ -346,11 +330,10 @@ export async function loadRequisitionStats(days: StatWindow, now: Date = new Dat
   ]);
 
   const rows = uses.map((use) => {
-    const found = use.order ? requisitionLine(use.order.lines, use.track) : null;
-    const item = found?.line.item;
+    const item = use.item;
     // A personal item's name could say whose it is; a Custom Order's item is the builder's own words.
     const name = item ? (item.reservedForId ? "Personal items" : item.name) : use.orderId === null ? CUSTOM : "Not recorded";
-    return { orderId: use.id, personId: use.personId, quantity: 1, name, kind: item?.kind ?? name, saved: found?.saved ?? 0, at: use.usedAt };
+    return { orderId: use.id, personId: use.personId, quantity: 1, name, kind: item?.kind ?? name, saved: use.savedOre ?? 0, at: use.usedAt };
   });
   const current = rows.filter((r) => r.at >= since);
   const previous = rows.filter((r) => r.at < since);

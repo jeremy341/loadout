@@ -551,6 +551,7 @@ model ShopItem {
   stock          ShopOptionStock[]
   saves          ShopSave[]
   lines          ShopOrderLine[]
+  requisitionUses RequisitionUse[]
 }
 
 // Stock per option ("" for an item with no options). stock is units left; the order transaction decrements it and fails at zero.
@@ -652,6 +653,10 @@ model RequisitionUse {
   order    ShopOrder? @relation(fields: [orderId], references: [id], onDelete: SetNull)
   track    String
   usedAt   DateTime   @default(now())
+  // The item it went on and the Ore it took off. Null on earlier rows; a Custom Order has no shop item.
+  itemId   String?
+  item     ShopItem?  @relation(fields: [itemId], references: [id], onDelete: SetNull)
+  savedOre Int?
 
   @@index([personId])
 }

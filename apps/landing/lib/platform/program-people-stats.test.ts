@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { activity, buckets, levelBands, medianSpan, oreSeries, requisitionHoldings, requisitionLine, retention, safeCount } from "./program-people-stats";
+import { activity, buckets, levelBands, medianSpan, oreSeries, requisitionHoldings, retention, safeCount } from "./program-people-stats";
 
 const NOW = new Date("2041-06-15T12:00:00.000Z");
 const at = (day: string) => new Date(`2041-06-${day}T10:00:00.000Z`);
@@ -47,14 +47,6 @@ describe("program people stats sums", () => {
   test("a median needs three builders", () => {
     expect(medianSpan([{ personId: "a", hours: 1 }, { personId: "a", hours: 2 }, { personId: "b", hours: 3 }])).toBeNull();
     expect(medianSpan([{ personId: "a", hours: 1 }, { personId: "b", hours: 2 }, { personId: "c", hours: 9 }])).toBe(2);
-  });
-
-  test("finds the line a Requisition went on and what it saved", () => {
-    const item = { name: "Board", kind: "Bench", tracks: ["Compute"], baseOre: 500, reservedForId: null };
-    const line = (itemId: string, quantity: number, unitOre: number) => ({ itemId, option: "", quantity, unitOre, baseUnitOre: 500, item });
-    expect(requisitionLine([line("x", 2, 475), line("x", 1, 425)], "Compute")).toMatchObject({ saved: 50, line: { unitOre: 425 } });
-    expect(requisitionLine([line("x", 1, 450)], "Compute")?.saved).toBe(50);
-    expect(requisitionLine([line("x", 1, 450)], "Tools")).toBeNull();
   });
 
   test("Requisitions unused never go below zero, and small tracks are withheld", () => {

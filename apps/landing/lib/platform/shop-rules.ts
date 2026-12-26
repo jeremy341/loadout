@@ -178,7 +178,7 @@ export function stockNeeds(lines: readonly StockNeed[]): StockNeed[] {
 export type PricingItem = { item: ShopItem; option: string; quantity: number; stock: number | null; active: boolean };
 // unitOre is what the builder pays per unit; baseUnitOre is the item's price before any discount, for the buy budget.
 export type PricedLine = { itemId: string; option: string; quantity: number; unitOre: number; baseUnitOre: number; requisition: boolean };
-export type PricedOrder = { lines: PricedLine[]; totalOre: number; requisitionTrack: Track | null };
+export type PricedOrder = { lines: PricedLine[]; totalOre: number; requisitionTrack: Track | null; requisitionSavedOre: number };
 
 // Counts for one track only, so an offer cannot pick a different track from the one the builder chose.
 function onlyTrack(available: RequisitionCounts, track: Track): RequisitionCounts {
@@ -218,6 +218,7 @@ export function priceOrder(input: {
     priced.push({ itemId: line.item.id, option: line.option, quantity: line.quantity, unitOre: price.final, baseUnitOre: price.base, requisition: false });
   }
 
+  let requisitionSavedOre = 0;
   if (track) {
     if (!usedOn) {
       const message = firstReason ?? `No item in this order is in ${track}.`;
@@ -225,6 +226,7 @@ export function priceOrder(input: {
     }
     // Split the chosen line so only one unit gets the requisition price.
     const original = priced[usedOn.index];
+    requisitionSavedOre = original.unitOre - usedOn.priceWith;
     const rest: PricedLine[] = original.quantity > 1 ? [{ ...original, quantity: original.quantity - 1 }] : [];
     priced.splice(usedOn.index, 1, { ...original, quantity: 1, unitOre: usedOn.priceWith, requisition: true }, ...rest);
   }
@@ -237,7 +239,7 @@ export function priceOrder(input: {
   if (totalOre > input.confirmedOre) {
     return refuse("insufficient_ore", `This order costs ${formatOre(totalOre)} and you have ${formatOre(input.confirmedOre)}.`);
   }
-  return pass({ lines: priced, totalOre, requisitionTrack: usedOn ? track : null });
+  return pass({ lines: priced, totalOre, requisitionTrack: usedOn ? track : null, requisitionSavedOre });
 }
 
 // Spent requisitions for the availability check: the RequisitionUse rows the database returns, with unknown tracks dropped.

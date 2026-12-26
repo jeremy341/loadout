@@ -28,7 +28,7 @@ describe.skipIf(!HAS_DB)("builder and shop stats against the database", () => {
           status: i === 3 ? "cancelled" : "shipped",
           lines: { create: { itemId: `${RUN}-item`, quantity: 1, unitOre: 425, baseUnitOre: 500 } },
           events: i === 3 ? undefined : { create: { status: "shipped", at: new Date(WHEN.getTime() + 3_600_000) } },
-          requisitions: { create: { personId: person.id, track: "Compute", usedAt: WHEN } },
+          requisitions: { create: { personId: person.id, track: "Compute", usedAt: WHEN, itemId: `${RUN}-item`, savedOre: 50 } },
         },
       });
     }

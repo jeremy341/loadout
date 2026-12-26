@@ -393,8 +393,8 @@ function acceptanceTx(tx: Prisma.TransactionClient, personId: string): AcceptCus
     async createAcceptance(input) {
       await tx.customOrderAcceptance.create({ data: { customOrderId: input.orderId, personId: input.personId, quoteId: input.quoteId, totalOre: input.totalOre, requisitionTrack: input.requisitionTrack } });
     },
-    async recordRequisitionUse(buyerId, track) {
-      await tx.requisitionUse.create({ data: { personId: buyerId, track } });
+    async recordRequisitionUse(buyerId, track, savedOre) {
+      await tx.requisitionUse.create({ data: { personId: buyerId, track, savedOre } });
     },
     async appendLedger(buyerId, entry) {
       await tx.ledgerEntry.create({ data: { personId: buyerId, ...entry, confirmedAt: new Date() } });

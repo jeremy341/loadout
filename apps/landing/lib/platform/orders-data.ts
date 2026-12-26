@@ -300,7 +300,9 @@ async function placeInTx(
         create: priced.value.lines.map((line) => ({ itemId: line.itemId, option: line.option, quantity: line.quantity, unitOre: line.unitOre, baseUnitOre: line.baseUnitOre })),
       },
       events: { create: { status: "placed", actorId: input.personId, at: now } },
-      ...(priced.value.requisitionTrack ? { requisitions: { create: { personId: input.personId, track: priced.value.requisitionTrack } } } : {}),
+      ...(priced.value.requisitionTrack
+        ? { requisitions: { create: { personId: input.personId, track: priced.value.requisitionTrack, itemId: priced.value.lines.find((line) => line.requisition)?.itemId, savedOre: priced.value.requisitionSavedOre } } }
+        : {}),
     },
     select: { id: true, number: true, totalOre: true },
   });

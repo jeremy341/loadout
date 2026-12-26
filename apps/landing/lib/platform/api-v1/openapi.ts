@@ -227,7 +227,7 @@ const EXPORT_ARRAY_SCHEMAS: Record<string, Record<string, unknown>> = {
   ideaVotes: ARRAY(OBJECT({ ideaTitle: STRING, value: INTEGER, votedAt: DATE_TIME })),
   ideaApplications: ARRAY(OBJECT({ ideaTitle: STRING, message: STRING, status: STRING, createdAt: DATE_TIME })),
   guidelinesAcknowledged: ARRAY(OBJECT({ version: STRING, ackedAt: DATE_TIME })),
-  requisitionUses: ARRAY(OBJECT({ orderId: STRING, track: STRING, usedAt: DATE_TIME })),
+  requisitionUses: ARRAY(OBJECT({ orderId: STRING, track: STRING, usedAt: DATE_TIME, itemId: NULLABLE_STRING, savedOre: { type: ["integer", "null"] } })),
   hackatimeProjects: ARRAY(OBJECT({ name: STRING, projectId: NULLABLE_STRING, totalSeconds: INTEGER, updatedAt: DATE_TIME })),
   shopSaves: ARRAY(OBJECT({ itemId: STRING, itemName: STRING, createdAt: DATE_TIME })),
   toolbeltBlocks: ARRAY(OBJECT({ handle: NULLABLE_STRING, createdAt: DATE_TIME })),

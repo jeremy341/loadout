@@ -192,8 +192,16 @@ function serverFor(access: AdminAccess, src: McpSources, events: McpCallEvent[] 
 describe("visibility per role", () => {
   const names = (access: AdminAccess) => toolsFor(access).map((t) => t.name);
 
-  test("a helper sees whoami and tickets only", () => {
-    expect(names(helper()).sort()).toEqual(["loadout_whoami", "tickets_open"]);
+  // Events and community goals are what every builder sees, so any staff role gets them.
+  const ANY_STAFF = ["community_goal_progress", "events_active", "events_upcoming", "loadout_whoami"];
+  const FULFILMENT = [
+    "flagged_orders", "order_cost_check", "order_detail", "order_unfulfillments", "orders_open_by_country", "orders_queue",
+    "shop_catalog", "shop_discounts", "shop_item_sources", "shop_stock", "stuck_orders", "supplier_link_check",
+  ];
+  const all = (...more: string[]) => [...ANY_STAFF, ...more].sort();
+
+  test("a helper sees the ticket tools and nothing about projects or builders", () => {
+    expect(names(helper()).sort()).toEqual(all("ticket_search", "ticket_stats", "tickets_open"));
   });
 
   test("a reviewer sees the review tools and nothing owner-only", () => {
@@ -205,12 +213,12 @@ describe("visibility per role", () => {
     expect(list).not.toContain("ban_propose");
   });
 
-  test("a fulfiller sees the fulfilment queue only", () => {
-    expect(names(fulfiller()).sort()).toEqual(["loadout_whoami", "orders_queue"]);
+  test("a fulfiller sees the fulfilment tools only", () => {
+    expect(names(fulfiller()).sort()).toEqual(all(...FULFILMENT));
   });
 
   test("an integrity reviewer with no reviewer grant gets no review tools", () => {
-    expect(names(integrity())).toEqual(["loadout_whoami"]);
+    expect(names(integrity()).sort()).toEqual(all());
   });
 
   test("an owner sees every tool", () => {
@@ -218,7 +226,7 @@ describe("visibility per role", () => {
   });
 
   test("a moderator sees the moderation tools only, and may propose a ban but not lift one", () => {
-    expect(names(testAccess("p-mod", ["moderator"])).sort()).toEqual(["ban_propose", "bans_active", "loadout_whoami", "reports_open"]);
+    expect(names(testAccess("p-mod", ["moderator"])).sort()).toEqual(all("ban_propose", "bans_active", "reports_open"));
   });
 
   test("a fulfilment lead sees what a fulfiller sees", () => {

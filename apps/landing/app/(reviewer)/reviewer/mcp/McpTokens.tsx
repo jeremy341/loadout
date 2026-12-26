@@ -122,9 +122,11 @@ export function McpTokens({
           )}
           <Details summary="What a token can do">
             <Muted>
-              A token acts as you. It reads what your role can open, never shows builder personal details, and stops working the moment
-              your role does. Moderators and owners can also propose bans through it, and owners can lift them, each after a confirm
-              step. You can hold {activeLimit} active tokens; yours expire after at most {maxDays} days.
+              A token acts as you. It reads what your role can open and stops working the moment your role does. It shows no builder
+              personal details, except that an owner can look up one builder&apos;s Slack id at a time, which is recorded. Moderators and
+              owners can also propose bans through it. Owners can also lift bans, give or take back Ore and message a builder. Every
+              change is previewed first and applied only when confirmed. You can hold {activeLimit} active tokens; yours expire after at
+              most {maxDays} days.
             </Muted>
           </Details>
         </div>

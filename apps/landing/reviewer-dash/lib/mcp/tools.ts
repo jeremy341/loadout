@@ -32,6 +32,7 @@ import { describeRequirement, satisfies, type AdminAccess, type Requirement } fr
 import { confirmTag, signConfirm, verifyConfirm } from "./confirm";
 import { finiteNumber, isoOrNull, safeHttp, safeText } from "./safe";
 import type { McpTokenRow } from "./tokens";
+import { moreTools } from "./tools-more";
 
 // Ported from Pixl's lib/mcp/tools.ts: the staff MCP tool surface of the reviewer site. Three rules hold for every tool here, as in
 // Pixl:
@@ -41,7 +42,8 @@ import type { McpTokenRow } from "./tokens";
 //    the same data, so a token never reads more than its owner can open in the dashboard.
 // 2. PII-free for EVERY role, owners included. Legal names, birthdays, ages, addresses, emails, phones, OAuth and Hackatime tokens,
 //    review notes and AI review text are never returned; each response is built from an explicit allowlist. Owners get more tools, not
-//    more personal data.
+//    more personal data. The one exception is player_slack_id in ./tools-more.ts, the only tool that returns a Slack id: owner only,
+//    one builder per call and audited.
 // 3. Builder-authored text is untrusted. Tool descriptions say so, and safeText() strips control and bidi characters before it leaves.
 //
 // Writes are rare, owner-only (ban_propose is also a moderator's, as the dashboard's ban form is) and explicit: a tool that changes
@@ -52,8 +54,9 @@ import type { McpTokenRow } from "./tokens";
 // LOADOUT changes (reviewer-dash/ADJUSTMENTS.md lists them):
 // - Tools read through ./sources.ts, which calls the functions the dashboard pages call, where Pixl's tools run SQL. Every tool
 //   therefore answers from what the dashboard shows at that moment, sample rows included in development, and says which it was.
-// - Tool names: pixl_* became loadout_*. Pixl's economy, game, shop-sourcing, referral and Slack tools are not ported (LOADOUT has no
-//   such data, or the dashboard has no live source for it yet).
+// - Tool names: pixl_* became loadout_*, pixels_* became ore_*. The rest of Pixl's tools are in ./tools-more.ts, which says which
+//   are left out and why.
+// - ore_adjust, player_notify and player_dm (./tools-more.ts) also change data, behind the same preview and confirm step.
 // - ban_player became ban_propose: on LOADOUT one owner proposes a ban and a different owner confirms it on the Bans page, so the MCP
 //   follows the same rule. ban_lift lifts directly, as the dashboard's lift button does. Neither sends the builder a message, because
 //   the dashboard's actions send none.
@@ -988,6 +991,9 @@ export const TOOLS: McpToolDef[] = [
     }),
   }),
 ];
+
+// The rest of Pixl's tools (./tools-more.ts) share this file's confirm step.
+TOOLS.push(...moreTools({ confirmed, fail: (message) => new McpToolError(message) }));
 
 export function toolsFor(access: AdminAccess): McpToolDef[] {
   return TOOLS.filter((t) => satisfies(access, t.requirement));

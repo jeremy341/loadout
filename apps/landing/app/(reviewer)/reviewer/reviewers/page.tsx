@@ -174,7 +174,7 @@ export default async function ReviewersPage({
       </div>
 
       <p className="hc-caption text-sm">
-        Every team change is listed in the <TextLink href="/admins#team-log">team log</TextLink> on Team &amp; roles.
+        Every team change is listed in the <TextLink href="/admins?tab=log">team log</TextLink> on Team &amp; roles.
       </p>
     </div>
   );

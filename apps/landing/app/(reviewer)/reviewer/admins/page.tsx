@@ -1,6 +1,8 @@
 import "@/reviewer-dash/app/_ui/stacked-table.css";
+import "../fulfillment/desk.css";
+import "./team.css";
 import Link from "next/link";
-import SlidingPill from "@/reviewer-dash/app/_ui/SlidingPill";
+import { FilterMenu, FilterOptions } from "../fulfillment/FilterPanel";
 import { ActionsHeader } from "@/reviewer-dash/app/_components/ActionsHeader";
 import {
   requirePage,
@@ -38,15 +40,15 @@ import { SelfReviewCard } from "@/reviewer-dash/app/_components/SelfReviewCard";
 import {
   ActionButton,
   Badge,
+  Button,
   ButtonLink,
   Callout,
   Card,
   CardHeader,
-  CountBadge,
   Details,
-  EmptyRow,
   Flash,
   Input,
+  LinkTabs,
   Mono,
   Muted,
   NativeSelect,
@@ -132,9 +134,54 @@ function AdminMarkerCard({ holders }: { holders: { id: string; displayName: stri
   );
 }
 
-export default async function AdminsPage({ searchParams }: { searchParams: Promise<{ error?: string; ok?: string; role?: string }> }) {
+const TABS = [
+  { key: "people", href: "/admins", label: "People" },
+  { key: "self-review", href: "/admins?tab=self-review", label: "Self-review" },
+  { key: "log", href: "/admins?tab=log", label: "Team log" },
+];
+
+export default async function AdminsPage({ searchParams }: { searchParams: Promise<{ error?: string; ok?: string; role?: string; q?: string; tab?: string }> }) {
   await requirePage("owner");
-  const { error, ok, role: picked } = await searchParams;
+  const { error, ok, role: picked, q, tab: asked } = await searchParams;
+  const tab = TABS.some((item) => item.key === asked) ? asked! : "people";
+
+  return (
+    <div className="flex flex-col gap-4 [&>header]:mb-0">
+      <PageHeader
+        title="Team & roles"
+        description="Every change is written to the team log."
+        actions={
+          <>
+            <ButtonLink href="/reviewers" variant="ghost" size="sm">
+              Reviewer stats
+            </ButtonLink>
+            <ButtonLink href="/review/pay" variant="outline" size="sm" icon="purse-fill">
+              Reviewer pay
+            </ButtonLink>
+          </>
+        }
+      />
+
+      <TeamDataNote />
+
+      {(error || ok) && <Flash error={error} ok={ok} />}
+
+      <LinkTabs tabs={TABS} active={tab} />
+
+      {/* Awaited here, not rendered as an async child, so the list is part of the page's own render. */}
+      {tab === "people" && (await People({ picked, query: q?.trim() ?? "" }))}
+      {tab === "self-review" && <SelfReviewCard />}
+      {tab === "log" && (
+        <div id="team-log">
+          <TeamLog />
+        </div>
+      )}
+    </div>
+  );
+}
+
+// One line per person: their roles as chips. A chip's cross removes that role; the reviewer chip opens their page instead.
+async function People({ picked, query }: { picked?: string; query: string }) {
   const [owners, admins, helpers, fulfillers, secondPassIds, markers] = await Promise.all([ownerSlackIds(), listAdmins(), listHelpers(), listFulfillers(), secondPassSlackIds(), databaseConfigured() ? adminMarkerHolders() : []]);
   const names = await slackHandles([...owners, ...[...helpers, ...fulfillers].map((p) => p.slack_user_id), ...admins.map((a) => a.slack_id)]);
 
@@ -152,138 +199,113 @@ export default async function AdminsPage({ searchParams }: { searchParams: Promi
   };
   const filter = ROLES.find((role) => role.key === picked);
   const everyone = [...new Set(ROLES.flatMap((role) => [...holders[role.key]]))];
-  const shown = filter ? everyone.filter((id) => holders[filter.key].has(id)) : everyone;
+  const needle = query.toLowerCase();
+  const shown = everyone.filter((id) => (!filter || holders[filter.key].has(id)) && (!needle || `${names.get(id) ?? ""} ${id}`.toLowerCase().includes(needle)));
 
   return (
-    <div className="flex flex-col gap-6 [&>header]:mb-0">
-      <PageHeader
-        title="Team & roles"
-        description="Staff are added and removed here and nowhere else. Every change is written to the team log."
-        actions={
-          <>
-            <ButtonLink href="/reviewers" variant="ghost" size="sm">
-              Reviewer stats
-            </ButtonLink>
-            <ButtonLink href="/review/pay" variant="outline" size="sm" icon="purse-fill">
-              Reviewer pay
-            </ButtonLink>
-          </>
-        }
-      />
-
-      <TeamDataNote />
-
-      {(error || ok) && <Flash error={error} ok={ok} />}
+    <>
       {owners.length === 0 && <Callout tone="danger">Nobody is an owner. No owner is set in the deployment settings.</Callout>}
 
-      <Card>
-        <CardHeader title="Add person" icon="member-add" />
-        <form action={addPerson} aria-label="Add person" className="flex flex-wrap items-end gap-2">
-          <NativeSelect name="role" required defaultValue={filter?.add ? filter.key : ""} key={filter?.key ?? "all"} aria-label="Role">
-            <option value="" disabled>
-              Pick a role
-            </option>
-            {ROLES.filter((role) => role.add).map((role) => (
-              <option key={role.key} value={role.key}>
-                {role.badge}
-              </option>
-            ))}
-          </NativeSelect>
-          <Input name="slackId" required placeholder="Handle or Slack ID" aria-label="Handle or Slack ID" className="hc-mono max-w-56" />
-          <Input name="name" placeholder="Name (reviewers, optional)" aria-label="Name (reviewers only, optional)" className="max-w-56" />
-          <ActionButton icon="member-add" pendingLabel="Adding...">
-            Add person
-          </ActionButton>
+      <div className="tm-bar">
+        <form action="/admins" className="flex flex-wrap items-center gap-2">
+          <Input type="search" name="q" defaultValue={query} key={query} aria-label="Search people" placeholder="Name or handle" className="w-48" />
+          <Button type="submit" size="sm" variant="outline">Search</Button>
+          <div className="fd-menus" key={`${query}|${filter?.key ?? ""}`}>
+            <FilterMenu label="Role" summary={filter?.label ?? "Everyone"}>
+              <FilterOptions
+                name="role"
+                selected={[filter?.key ?? ""]}
+                options={[{ key: "", label: `Everyone (${everyone.length})` }, ...ROLES.map((role) => ({ key: role.key, label: `${role.label} (${holders[role.key].size})` }))]}
+              />
+            </FilterMenu>
+          </div>
         </form>
+
+        <details name="fd-filter" className="fd-menu tm-add">
+          <summary>Add person</summary>
+          <form action={addPerson} aria-label="Add person" className="fd-menu-panel tm-add-panel">
+            <NativeSelect name="role" required defaultValue={filter?.add ? filter.key : ""} key={filter?.key ?? "all"} aria-label="Role">
+              <option value="" disabled>
+                Pick a role
+              </option>
+              {ROLES.filter((role) => role.add).map((role) => (
+                <option key={role.key} value={role.key}>
+                  {role.badge}
+                </option>
+              ))}
+            </NativeSelect>
+            <Input name="slackId" required placeholder="Handle or Slack ID" aria-label="Handle or Slack ID" className="hc-mono" />
+            <Input name="name" placeholder="Name (reviewers, optional)" aria-label="Name (reviewers only, optional)" />
+            <ActionButton pendingLabel="Adding...">Add</ActionButton>
+          </form>
+        </details>
+      </div>
+
+      <Card padding="flush">
+        <ul className="tm-list">
+          {shown.map((id) => (
+            <li key={id} className="tm-row">
+              <span className="tm-person">
+                <Person id={id} names={names} />
+              </span>
+              <ul className="tm-roles" aria-label={`Roles of ${names.get(id) ?? id}`}>
+                {ROLES.filter((role) => holders[role.key].has(id)).map((role) => (
+                  <li key={role.key}>
+                    {role.key === "reviewer" ? (
+                      <ReviewerChip id={id} name={names.get(id) ?? id} permissions={reviewers.get(id)?.permissions ?? []} finalReviewer={secondPassIds.includes(id)} />
+                    ) : role.remove ? (
+                      <form action={role.remove} className="tm-chip">
+                        <input type="hidden" name="slackId" value={id} />
+                        {role.badge}
+                        <ActionButton variant="ghost" size="sm" pendingLabel="…" confirm={`Remove ${names.get(id) ?? id}?`}>
+                          <span aria-hidden="true">×</span>
+                          <span className="sr-only">Remove {role.badge} role from {names.get(id) ?? id}</span>
+                        </ActionButton>
+                      </form>
+                    ) : (
+                      <Badge>{role.badge}</Badge>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </li>
+          ))}
+          {shown.length === 0 && <li className="tm-row"><Muted>Nobody matches.</Muted></li>}
+        </ul>
       </Card>
 
-      <div className="flex flex-col gap-3">
-        <nav className="hc-tabs hc-tabs-wrap" aria-label="Filter by role">
-          <SlidingPill id="team-roles" />
-          <Link href="/admins" aria-current={filter ? undefined : "page"} className="hc-tab">
-            Everyone <CountBadge>{everyone.length}</CountBadge>
-          </Link>
+      <p className="hc-caption m-0 text-sm">Owners are set in the deployment settings. A reviewer is changed or removed on their own page.</p>
+
+      <Details summary="What each role can do">
+        <dl className="flex flex-col gap-3 text-sm">
           {ROLES.map((role) => (
-            <Link key={role.key} href={`/admins?role=${role.key}`} aria-current={filter?.key === role.key ? "page" : undefined} className="hc-tab">
-              {role.label} <CountBadge>{holders[role.key].size}</CountBadge>
-            </Link>
+            <div key={role.key}>
+              <dt className="font-bold">{role.label}</dt>
+              <dd className="hc-caption m-0">{role.about}</dd>
+            </div>
           ))}
-        </nav>
-
-        <Card padding="flush">
-          <div className="stk">
-            <Table headers={["Person", "Roles"]}>
-              {shown.map((id) => (
-                <tr key={id} className="align-top">
-                  <td className="font-bold">
-                    <Person id={id} names={names} />
-                  </td>
-                  <td data-label="Roles">
-                    <ul className="flex flex-col gap-2">
-                      {ROLES.filter((role) => holders[role.key].has(id)).map((role) => (
-                        <li key={role.key} className="flex flex-wrap items-center gap-2">
-                          <Badge>{role.badge}</Badge>
-                          {role.key === "owner" && <Muted className="text-xs">Set in deployment settings</Muted>}
-                          {role.key === "reviewer" && (
-                            <ReviewerAccess id={id} permissions={reviewers.get(id)?.permissions ?? []} finalReviewer={secondPassIds.includes(id)} />
-                          )}
-                          {role.remove && (
-                            <form action={role.remove}>
-                              <input type="hidden" name="slackId" value={id} />
-                              <ActionButton variant="ghost" size="sm" pendingLabel="Removing..." confirm={`Remove ${names.get(id) ?? id}?`}>
-                                Remove<span className="sr-only"> {role.badge} role from {names.get(id) ?? id}</span>
-                              </ActionButton>
-                            </form>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                  </td>
-                </tr>
-              ))}
-              {shown.length === 0 && <EmptyRow colSpan={2} title="Nobody yet" />}
-            </Table>
-          </div>
-        </Card>
-
-        <Details summary="What each role can do">
-          <dl className="flex flex-col gap-3 text-sm">
-            {ROLES.map((role) => (
-              <div key={role.key}>
-                <dt className="font-bold">{role.label}</dt>
-                <dd className="hc-caption m-0">{role.about}</dd>
-              </div>
-            ))}
-          </dl>
-        </Details>
-      </div>
+        </dl>
+      </Details>
 
       <AdminMarkerCard holders={markers} />
-
-      <SelfReviewCard />
-
-      <div id="team-log">
-        <TeamLog />
-      </div>
-    </div>
+    </>
   );
 }
 
-// What a reviewer's access covers, and the way to their page, where it is changed and where they are removed.
-function ReviewerAccess({ id, permissions, finalReviewer }: { id: string; permissions: string[]; finalReviewer: boolean }) {
+// The reviewer chip says what their access covers and opens their page, where it is changed and where they are removed.
+function ReviewerChip({ id, name, permissions, finalReviewer }: { id: string; name: string; permissions: string[]; finalReviewer: boolean }) {
   const scope = reviewQueueScopeFor(permissions);
+  const extras = [
+    finalReviewer || permissions.includes(SECOND_PASS) ? "Final" : null,
+    scope === "both" ? null : `${scope === "hardware" ? "Hardware" : "Software"} only`,
+    permissions.includes(EDIT_SUBMISSION) ? "Edits submissions" : null,
+  ].filter(Boolean);
   return (
-    <>
-      {(finalReviewer || permissions.includes(SECOND_PASS)) && <Badge outline>Final reviewer</Badge>}
-      {scope !== "both" && (
-        <Badge outline>
-          <span className="capitalize">{scope}</span> only
-        </Badge>
-      )}
-      {permissions.includes(EDIT_SUBMISSION) && <Badge outline>Edits submissions</Badge>}
-      <ButtonLink href={`/reviewers/${encodeURIComponent(id)}`} variant="ghost" size="sm">
-        Manage
-      </ButtonLink>
-    </>
+    <Link href={`/reviewers/${encodeURIComponent(id)}`} className="tm-chip tm-chip-link">
+      Reviewer
+      {extras.length > 0 && <span className="hc-muted">{extras.join(" · ")}</span>}
+      <span className="sr-only">: manage {name}</span>
+      <span aria-hidden="true">›</span>
+    </Link>
   );
 }

@@ -74,7 +74,7 @@ describe("the one team list", () => {
 
   test("an owner has no remove, and a helper's remove names the role", async () => {
     const html = await render({});
-    expect(html).toContain("Set in deployment settings");
+    expect(html).toContain("Owners are set in the deployment settings");
     expect(html).toContain("Helper role from Sam Field");
     expect(html).not.toContain("Owner role from");
     expect(html).not.toContain('value="cmowner"');

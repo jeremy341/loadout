@@ -790,7 +790,7 @@ async function selfReviewChange(formData: FormData, action: (prev: FormState, fd
   await requirePage("owner");
   const result = await action(IDLE, formData);
   revalidatePath("/", "layout");
-  redirect(withNotice("/admins", result.status === "error" ? "error" : "ok", result.status === "idle" ? "Saved." : result.message));
+  redirect(withNotice("/admins?tab=self-review", result.status === "error" ? "error" : "ok", result.status === "idle" ? "Saved." : result.message));
 }
 
 export async function addSelfReviewException(formData: FormData): Promise<void> {

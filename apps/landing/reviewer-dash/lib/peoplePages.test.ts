@@ -57,7 +57,7 @@ describe("no duplicates", () => {
   test("the team log is shown on one page only, and Reviewers links to it", () => {
     const users = walk(join(APP, DESK)).filter((file) => read(file).includes("<TeamLog"));
     expect(users).toEqual([`${DESK}/admins/page.tsx`]);
-    expect(read(`${DESK}/reviewers/page.tsx`)).toContain('href="/admins#team-log"');
+    expect(read(`${DESK}/reviewers/page.tsx`)).toContain('href="/admins?tab=log"');
     expect(read(`${DESK}/admins/page.tsx`)).toContain('id="team-log"');
   });
 

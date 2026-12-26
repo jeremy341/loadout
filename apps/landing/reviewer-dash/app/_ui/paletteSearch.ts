@@ -12,6 +12,7 @@ export interface ProjectHit {
   id: number;
   label: string;
   sub?: string;
+  href?: string;
 }
 export interface Hit {
   href: string;
@@ -41,7 +42,7 @@ export function builderHit(p: BuilderHit): Hit {
 }
 
 export function projectHit(p: ProjectHit): Hit {
-  return { href: `/projects/${p.id}`, label: p.label, sub: p.sub, group: "Projects", glyph: "rep" };
+  return { href: p.href ?? `/projects/${p.id}`, label: p.label, sub: p.sub, group: "Projects", glyph: "rep" };
 }
 
 export function combineHits(pages: Hit[], builders: BuilderHit[], projects: ProjectHit[]): Hit[] {

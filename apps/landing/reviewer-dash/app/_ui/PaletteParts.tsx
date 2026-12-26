@@ -4,11 +4,16 @@ import Icon from "@hackclub/icons";
 import { glyphStyle } from "./glyphs";
 import { startsGroup, type Hit } from "./paletteSearch";
 
-const SEARCH_ALL = "Search pages, builders, projects...";
-const SEARCH_PAGES = "Search pages...";
+// What the search can find depends on the role (app/api/search): owners builders and ships, reviewers ships, others pages.
+export type SearchScope = "owner" | "reviewer" | "pages";
+const PLACEHOLDERS: Record<SearchScope, string> = {
+  owner: "Search builders, ship names or #numbers...",
+  reviewer: "Search ship names or #numbers...",
+  pages: "Search pages...",
+};
 
-export function searchPlaceholder(remote: boolean): string {
-  return remote ? SEARCH_ALL : SEARCH_PAGES;
+export function searchPlaceholder(remote: boolean, scope: SearchScope): string {
+  return PLACEHOLDERS[remote ? scope : "pages"];
 }
 
 function HitRow({
@@ -64,11 +69,11 @@ export function PaletteResults({
   );
 }
 
-export function PaletteTrigger({ remote, onOpen }: { remote: boolean; onOpen: () => void }) {
+export function PaletteTrigger({ remote, scope, onOpen }: { remote: boolean; scope: SearchScope; onOpen: () => void }) {
   return (
     <button type="button" className="hc-search-trigger" onClick={onOpen}>
       <Icon glyph="search" size={18} aria-hidden />
-      <span className="flex-1 truncate text-left">{searchPlaceholder(remote)}</span>
+      <span className="flex-1 truncate text-left">{searchPlaceholder(remote, scope)}</span>
       <span className="flex shrink-0 gap-1">
         <kbd className="hc-kbd">Ctrl</kbd>
         <kbd className="hc-kbd">K</kbd>

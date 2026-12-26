@@ -67,8 +67,8 @@ describe("GET /api/search", () => {
     const response = await GET(new Request("https://review.loadout.test/api/search?q=live"), undefined);
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
-      players: [{ id: "person-live", label: "Live Person", sub: "live-handle" }],
-      projects: [{ id: 42, label: "Live Project", sub: "#42" }],
+      players: [{ id: "person-live", label: "Live Person", sub: "live-handle · 1 in review" }],
+      projects: [{ id: 42, label: "Live Project", sub: "#42 · In review", href: "/review/42" }],
     });
   });
 

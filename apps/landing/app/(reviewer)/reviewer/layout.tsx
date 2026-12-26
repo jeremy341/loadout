@@ -92,7 +92,7 @@ export default async function ReviewerLayout({ children }: { children: React.Rea
             </Link>
             {!sidebar && <TopNav nav={nav} counts={counts} countLabels={labels} />}
             <div className="rv-topbar-search">
-              <CommandPalette nav={nav} confetti={settings.confetti} sound={settings.sound} />
+              <CommandPalette nav={nav} scope={access.isOwner ? "owner" : access.isReviewer ? "reviewer" : "pages"} confetti={settings.confetti} sound={settings.sound} />
             </div>
             {/* Beside the search, not inside the end cluster: on a phone it shares the search row, so the cluster keeps its width. */}
             {viewAs && (

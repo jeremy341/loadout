@@ -45,6 +45,14 @@ export const dynamic = "force-dynamic";
 
 const ROW = "hc-list-row px-4 py-3";
 
+// The builder's projects by where they are now.
+const IN_REVIEW = ["shipped", "second_review", "fraud_review", "needs_changes"];
+const PROJECT_STAGES: { title: string; holds: (status: string) => boolean }[] = [
+  { title: "In review", holds: (status) => IN_REVIEW.includes(status) },
+  { title: "Shipped", holds: (status) => status === "approved" },
+  { title: "Not shipped", holds: (status) => status !== "approved" && !IN_REVIEW.includes(status) },
+];
+
 function fmt(n: number): string {
   return Math.abs(n - Math.round(n)) < 0.05 ? String(Math.round(n)) : n.toFixed(1);
 }
@@ -219,8 +227,14 @@ export default async function PlayerPage({
         {projects.length === 0 ? (
           <EmptyState title="No projects yet" icon="rep" />
         ) : (
-          <ul>
-            {projects.map((p) => (
+          PROJECT_STAGES.map(({ title, holds }) => {
+            const inStage = projects.filter((p) => holds(p.status));
+            if (inStage.length === 0) return null;
+            return (
+              <section key={title} aria-label={title}>
+                <h3 className="hc-eyebrow px-4 pt-3">{title} ({inStage.length})</h3>
+                <ul>
+                  {inStage.map((p) => (
               <li key={p.id} className={ROW}>
                 <div className="flex flex-wrap items-center gap-2">
                   {p.on_desk ? (
@@ -252,8 +266,11 @@ export default async function PlayerPage({
                   <span>Created {formatDate(p.created_at)}</span>
                 </div>
               </li>
-            ))}
-          </ul>
+                  ))}
+                </ul>
+              </section>
+            );
+          })
         )}
       </Card>
 

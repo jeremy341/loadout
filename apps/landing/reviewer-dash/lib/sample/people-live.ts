@@ -171,6 +171,13 @@ export async function countBuilderProjects(personIds: readonly string[]): Promis
 // The fields a project search reads: the title and number it matches on, and the kind and status the evidence check uses.
 export type SearchShip = Pick<ProjectRow, "id" | "name" | "kind" | "status" | "assigned_reviewer_slack_id" | "assigned_at" | "shipped_at">;
 
+// The builders behind the searched ships, by account id: their handle and display name, for the search's labels.
+export async function searchMakers(ids: readonly string[]): Promise<Map<string, { handle: string; name: string }>> {
+  if (!databaseConfigured() || ids.length === 0) return new Map();
+  const { staffPeople } = await import("../real");
+  return staffPeople(ids);
+}
+
 // The same ships as liveProjectsByOwner, in the same order and grouped the same way, read with a few columns instead of a full
 // snapshot (journals, collaborators, grants). The only names read are the reserving reviewers', for the reservation rule. A search runs on every keystroke, so it must not load the whole desk.
 // The query's ordering and status filter are the ones listDeskShips uses; lib/real.ts maps the status and kind the same way.

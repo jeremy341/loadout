@@ -83,6 +83,12 @@ The homepage uses `apps/landing/public/loadout/sprites/ore.png`, the ore gem, as
 
 The abandoned hero workshop background (31 PNGs, six scenery SVGs, `HeroWorkshopBackground.tsx` and `hero-workshop-background.css`) was removed on 2026-10-20. `bolt.svg` remains unchanged.
 
+### Agent app logos
+
+| Runtime file | Purpose |
+| --- | --- |
+| `apps/landing/public/vendor/agent-logos/*.svg` | Claude, OpenAI and Antigravity marks on the staff MCP copy button; source and licence in the folder's `README.md`. |
+
 ## Editable and incoming source artwork
 
 - `assets/archive/icons/` holds the retained 32 px Bolt and track-layer references. The Rivet avatar and mascot concepts moved to the Orry project on 2026-10-20; they are not homepage assets.

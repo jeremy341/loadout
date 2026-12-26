@@ -92,8 +92,8 @@ uses for them), `pixels_adjust`, the direct `ban_player`, events and notificatio
 
 ## Using it
 
-Make a token on `/mcp` of the reviewer site. The page's "Connect an app" card has the setup text for Claude Code, Codex, T3 Code,
-OpenCode, Gemini CLI and Cursor, and the plain values for any other client (`clients.ts`). The endpoint does not look at which client
+Make a token on `/mcp` of the reviewer site. The page's "Connect your agent" card has a setup prompt for each app, and the by-hand text for Claude Code, Codex, T3 Code,
+OpenCode, Gemini CLI, Cursor and any other client (`clients.ts`). Claude Desktop and claude.ai get on-screen steps, not yet tested against this server. The endpoint does not look at which client
 calls: it needs Streamable HTTP and an `Authorization: Bearer` header. Clients that only do OAuth, and clients in a web page (they send an
 `Origin` header), cannot connect.
 

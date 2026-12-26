@@ -4,7 +4,7 @@ import { requirePage } from "@/reviewer-dash/lib/guard";
 import { listActiveTokens, listTokensFor } from "@/reviewer-dash/lib/mcp/tokenStore";
 import { toolsFor } from "@/reviewer-dash/lib/mcp/tools";
 import { MAX_ACTIVE_TOKENS, MAX_TTL_DAYS, tokenState, type McpTokenRow } from "@/reviewer-dash/lib/mcp/tokens";
-import { Badge, Card, CardHeader, Muted, PageHeader } from "@/reviewer-dash/app/_ui/ui";
+import { Badge, Details, Muted, PageHeader } from "@/reviewer-dash/app/_ui/ui";
 import NotAvailableYet from "@/reviewer-dash/app/_ui/NotAvailableYet";
 import { McpTokens, type TokenView } from "./McpTokens";
 
@@ -56,12 +56,11 @@ export default async function McpPage() {
   const header = (
     <PageHeader
       title="MCP access"
-      description="Let Claude Code, Codex, T3 Code or another MCP client read the reviewer site for you. It can do exactly what your role can, and never sees builder personal details."
+      description="Connect your AI agent to the reviewer site. It can do what your role can, and never sees builder personal details."
     />
   );
   const toolList = (
-    <Card>
-      <CardHeader title="Tools your role unlocks" count={tools.length} />
+    <Details summary={`Tools your role unlocks (${tools.length})`}>
       <ul className="flex flex-col gap-2">
         {tools.map((t) => (
           <li key={t.name} className="flex flex-wrap items-baseline gap-2">
@@ -72,7 +71,7 @@ export default async function McpPage() {
           </li>
         ))}
       </ul>
-    </Card>
+    </Details>
   );
 
   if (!databaseConfigured()) {
@@ -88,7 +87,7 @@ export default async function McpPage() {
   const { mine, others } = await tokenViews(personId, access.isOwner);
 
   return (
-    <div className="flex max-w-4xl flex-col gap-6">
+    <div className="flex max-w-6xl flex-col gap-6">
       {header}
       <McpTokens
         mine={mine}
@@ -97,8 +96,9 @@ export default async function McpPage() {
         activeLimit={MAX_ACTIVE_TOKENS}
         maxDays={MAX_TTL_DAYS}
         isOwner={access.isOwner}
-      />
-      {toolList}
+      >
+        {toolList}
+      </McpTokens>
     </div>
   );
 }

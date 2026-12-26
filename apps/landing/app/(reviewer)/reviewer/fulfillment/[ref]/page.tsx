@@ -347,7 +347,7 @@ async function CustomOrderPage({ id, access }: { id: string; access: AdminAccess
               entries={order.events.map((event) => ({
                 key: event.id,
                 title: <span>{CUSTOM_STATUS_LABEL[event.toStatus] ?? event.toStatus}{event.quoteVersion ? ` · quote v${event.quoteVersion}` : ""}</span>,
-                meta: `${event.actorType === "reviewer" ? "Staff" : "Participant"} · ${formatDateTime(event.createdAt)}`,
+                meta: `${event.actorType === "reviewer" ? "Staff" : event.actorType === "system" ? "Automatic" : "Participant"} · ${formatDateTime(event.createdAt)}`,
                 body: event.note,
               }))}
             />

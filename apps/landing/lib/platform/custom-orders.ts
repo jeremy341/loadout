@@ -9,13 +9,13 @@ export const CUSTOM_ORDERS_REQUIRED_LEVEL: number | null = null;
 export const CUSTOM_ORDER_STATUSES = ["submitted", "changes_requested", "quoted", "accepted", "declined", "offer_declined", "cancelled"] as const;
 export type CustomOrderStatus = (typeof CUSTOM_ORDER_STATUSES)[number];
 
-export type CustomOrderAction = "submit" | "request_changes" | "issue_quote" | "staff_decline" | "resubmit" | "replace_quote" | "accept_quote" | "decline_quote";
+export type CustomOrderAction = "submit" | "request_changes" | "issue_quote" | "staff_decline" | "resubmit" | "replace_quote" | "accept_quote" | "decline_quote" | "lapse_quote";
 
 const TRANSITIONS: Readonly<Record<string, Partial<Record<CustomOrderAction, CustomOrderStatus>>>> = {
   new: { submit: "submitted" },
   submitted: { request_changes: "changes_requested", issue_quote: "quoted", staff_decline: "declined" },
   changes_requested: { resubmit: "submitted", staff_decline: "declined" },
-  quoted: { replace_quote: "quoted", accept_quote: "accepted", decline_quote: "offer_declined", staff_decline: "declined" },
+  quoted: { replace_quote: "quoted", accept_quote: "accepted", decline_quote: "offer_declined", staff_decline: "declined", lapse_quote: "changes_requested" },
 };
 
 export function transitionCustomOrder(current: CustomOrderStatus | null, action: CustomOrderAction):

@@ -13,6 +13,7 @@
 //   JOB_NAMES                             the names in registration order
 //   isJobName(name)                       whether the route should look the name up at all
 import type { Prisma } from "../../generated/prisma/client";
+import { runAutoTidy } from "./jobs/auto-tidy";
 import { runErasureJob } from "./jobs/erasure";
 import { runHackatimeSync } from "./jobs/hackatime-sync";
 import { runQueueHealth } from "./jobs/queue-health";
@@ -45,7 +46,8 @@ export type JobName =
   | "sponsor-cleanup"
   | "fraud-precheck"
   | "fraud-robert-sync"
-  | "erasure";
+  | "erasure"
+  | "auto-tidy";
 
 function fraudSummary(result: PromiseSettledResult<unknown>): JobSummary {
   if (result.status === "rejected") return { status: "failed" };
@@ -105,6 +107,10 @@ export const JOBS: Readonly<Record<JobName, JobDefinition>> = Object.freeze({
   "fraud-robert-sync": {
     description: "Syncs parked ships with Robert when its URL and key are configured; otherwise records a skipped run.",
     run: runFraudRobertSync,
+  },
+  "auto-tidy": {
+    description: "Releases idle order claims, lapses unanswered Custom Order quotes and closes ended community goals. Each can be undone.",
+    run: (now) => runAutoTidy(now),
   },
 });
 

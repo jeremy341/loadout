@@ -24,6 +24,8 @@ Explain the job the item will do. If you want a machine for a home server, tell 
 
 If we can't buy an accepted item, we cancel the order before it ships. Your Ore goes back to your balance, any Requisition you used is returned, and you can read why on the order.
 
+A quote you don't answer within 14 days lapses, and you can send the request again for a new one. This rule is provisional.
+
 Wait for that quote before treating a price as agreed. A similar-looking model from another supplier can have a different total or different delivery terms.
 
 ## Example: a separate machine for your home server {#example}

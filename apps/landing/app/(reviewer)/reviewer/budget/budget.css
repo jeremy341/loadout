@@ -46,8 +46,6 @@
 .bud-months { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 14px 0 0; }
 .bud-months dt { font-size: var(--t-body); color: var(--secondary); }
 .bud-months dd { margin: 0; font-size: var(--t-headline); font-variant-numeric: tabular-nums; }
-.bud-reviewbars { margin-bottom: 16px; }
-
 /* Larger bar lists, with room for a name and one or two figures. */
 .bud-page .ps-hbar { grid-template-columns: minmax(0, 10rem) minmax(24px, 1fr) 13rem; min-height: 40px; gap: 12px; }
 .bud-page .ps-htrack { height: 16px; }

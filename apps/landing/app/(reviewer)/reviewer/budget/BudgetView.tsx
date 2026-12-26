@@ -29,6 +29,33 @@ const hoursText = (hours: number) => hours.toLocaleString("en-GB", { maximumFrac
 
 // data: the live database (lib/platform/budget-data.ts) or the sample (sampleBudgetData). Every figure below is worked out from it when
 // the page loads.
+const TOP_REVIEWERS = 5;
+const oreUsd = (ore: number) => `${formatOre(ore)} · ${formatUsd(oreCents(ore))}`;
+
+type ReviewerRow = BudgetData["reviewers"][number];
+
+function ReviewerTable({ rows, label }: { rows: ReviewerRow[]; label: string }) {
+  return (
+    <div className="stk">
+      <div className="hc-table-wrap" role="region" aria-label={label} tabIndex={0}>
+        <table className="hc-table">
+          <thead><tr>{["Reviewer", "Still owed", "Paid", "Earned"].map((header) => <th key={header} scope="col">{header}</th>)}</tr></thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.id}>
+                <td>{row.name}</td>
+                <td className="tabular-nums" data-label="Still owed">{oreUsd(row.pendingOre)}</td>
+                <td className="tabular-nums" data-label="Paid">{oreUsd(row.paidOre)}</td>
+                <td className="tabular-nums" data-label="Earned">{oreUsd(row.paidOre + row.pendingOre)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 export function BudgetView({ data, cash, children }: { data: BudgetData; cash: Cash; children?: ReactNode }) {
   const owed = reserves(data);
   const months = ordersByMonth(data.orders);
@@ -38,7 +65,7 @@ export function BudgetView({ data, cash, children }: { data: BudgetData; cash: C
   const ledger = cash.state === "ok" ? cash.ledger : null;
   const missing = cash.state === "unavailable" ? "Unavailable" : "Not connected";
   const remaining = remainingCashCents(cash, owed.totalMaxCents);
-  const oreUsd = (ore: number) => `${formatOre(ore)} · ${formatUsd(oreCents(ore))}`;
+  const ranked = [...data.reviewers].sort((a, b) => b.pendingOre - a.pendingOre || b.paidOre - a.paidOre);
   const peak = Math.max(1, ...owed.lines.map((line) => line.maxCents));
   const orderCents = months.reduce((sum, row) => sum + row.cents, 0);
   const day = (date: Date) => dayLabel(date.toISOString().slice(0, 10));
@@ -227,43 +254,14 @@ export function BudgetView({ data, cash, children }: { data: BudgetData; cash: C
           <p className="hc-muted ps-empty">No reviewer pay yet.</p>
         ) : (
           <>
-          <p className="bud-say">Ore earned by each reviewer: solid is paid, faint is still owed.</p>
-          <div className="bud-reviewbars">
-            <BarList
-              caption="Reviewer pay, paid and still owed"
-              bars={data.reviewers.map((row) => ({
-                name: row.name,
-                value: row.paidOre + row.pendingOre,
-                fill: row.paidOre,
-                color: "var(--ps-signups)",
-                label: `${formatOre(row.pendingOre)} owed of ${formatOre(row.paidOre + row.pendingOre)}`,
-                tip: {
-                  title: row.name,
-                  value: `${oreUsd(row.paidOre + row.pendingOre)} earned`,
-                  rows: [{ label: "Paid", value: oreUsd(row.paidOre) }, { label: "Still owed", value: oreUsd(row.pendingOre) }],
-                },
-              }))}
-            />
-          </div>
-          <div className="stk">
-            <div className="hc-table-wrap" role="region" aria-label="Reviewer earnings" tabIndex={0}>
-              <table className="hc-table">
-                <thead><tr>{["Reviewer", "Earned", "Paid", "Still owed", "Paid payouts", "Pending payouts"].map((header) => <th key={header} scope="col">{header}</th>)}</tr></thead>
-                <tbody>
-                  {data.reviewers.map((row) => (
-                    <tr key={row.id}>
-                      <td>{row.name}</td>
-                      <td className="tabular-nums" data-label="Earned">{oreUsd(row.paidOre + row.pendingOre)}</td>
-                      <td className="tabular-nums" data-label="Paid">{oreUsd(row.paidOre)}</td>
-                      <td className="tabular-nums" data-label="Still owed">{oreUsd(row.pendingOre)}</td>
-                      <td className="tabular-nums" data-label="Paid payouts">{row.paidCount}</td>
-                      <td className="tabular-nums" data-label="Pending payouts">{row.pendingCount}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
+            {/* The most owed first, and only a handful open, so the card stays the same height however many reviewers there are. */}
+            <ReviewerTable rows={ranked.slice(0, TOP_REVIEWERS)} label="Reviewer earnings" />
+            {ranked.length > TOP_REVIEWERS && (
+              <details className="hc-details">
+                <summary>{ranked.length - TOP_REVIEWERS} more reviewers</summary>
+                <ReviewerTable rows={ranked.slice(TOP_REVIEWERS)} label="More reviewer earnings" />
+              </details>
+            )}
           </>
         )}
       </Card>

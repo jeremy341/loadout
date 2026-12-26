@@ -136,7 +136,7 @@ describe.skipIf(!process.env.DATABASE_URL)("Custom Order progress aggregation da
     const slackId = `U${Date.now().toString(36).toUpperCase()}`;
     const fulfiller = await db().person.create({ data: { email: `${RUN}-alert-fulfiller@example.test`, displayName: "Alert fulfiller", slackId } });
     try {
-      await db().project.create({ data: { ownerId: buyer.id, title: "Alert fixture", track: "Tools", status: "approved", approvedMinutes: 999 * 60 } });
+      await db().project.create({ data: { ownerId: buyer.id, title: "Alert fixture", track: "Tools", status: "approved", approvedMinutes: 999 * 60, flagshipAt: new Date() } });
       await db().fulfiller.create({ data: { personId: fulfiller.id, addedById: buyer.id, alertsOn: true } });
       const request = { itemName: "Alert item", supplierUrl: "https://example.test/item", specifications: "One of them", technicalUse: "Testing the alert", country: "Germany" };
       const made = await submitCustomOrder(buyer.id, request, { LOADOUT_CUSTOM_ORDERS_ENABLED: "on", LOADOUT_ORDER_ALERTS: "on" });

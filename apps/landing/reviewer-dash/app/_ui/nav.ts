@@ -64,6 +64,7 @@ export function buildNav(access: AdminAccess): NavModel {
     // the desk itself) has the desk alone, so no tab strip.
     [owner || access.isFulfiller, hub({ href: "/fulfillment", label: "Fulfilment", glyph: "package" }, pick([
       [true, { href: "/fulfillment", label: "Orders", glyph: "package" }],
+      [owner, { href: "/fulfillment/custom", label: "Custom requests", glyph: "search" }],
       [owner, { href: "/fulfillment/grants", label: "Grants", glyph: "payment" }],
       [owner, { href: "/shop", label: "Shop", glyph: "bag" }],
       [owner, { href: "/fulfillers", label: "Fulfillers", glyph: "person" }],

@@ -57,6 +57,7 @@ export default async function OperationsPage({ searchParams }: {
   return (
     <div className="ops-page flex flex-col gap-6">
       <PageHeader title="Operations" description="Schedule operations and track their status and audit history. All times are UTC." />
+      <Callout tone="info">Builders do not see operations yet: scheduling, pausing or ending one changes nothing for them.</Callout>
       {query.error ? <Callout tone="danger">{query.error}</Callout> : null}
       {query.ok ? <Callout tone="success">{query.ok}</Callout> : null}
       {operations.length ? (
@@ -103,11 +104,13 @@ export default async function OperationsPage({ searchParams }: {
                 {selected.pausedAt && status === "Paused" ? <p className="hc-muted mb-1 text-sm">Paused since {dateTime.format(selected.pausedAt)} UTC.</p> : null}
                 {status !== "Ended" ? (
                   <div className="ops-controls mt-4 flex flex-col gap-4">
-                    <form action={controlOperation} className="flex flex-col gap-3">
-                      <OperationFields slug={selected.slug} version={selected.version} control={status === "Paused" ? "resume" : "pause"} />
-                      <ReasonField />
-                      <ActionButton variant="outline">{status === "Paused" ? "Resume operation" : "Pause operation"}</ActionButton>
-                    </form>
+                    {status !== "Scheduled" ? (
+                      <form action={controlOperation} className="flex flex-col gap-3">
+                        <OperationFields slug={selected.slug} version={selected.version} control={status === "Paused" ? "resume" : "pause"} />
+                        <ReasonField />
+                        <ActionButton variant="outline">{status === "Paused" ? "Resume operation" : "Pause operation"}</ActionButton>
+                      </form>
+                    ) : null}
                     <div className="ops-secondary">
                     <Details summary="Edit schedule or name">
                       <form action={controlOperation} className="flex flex-col gap-3">

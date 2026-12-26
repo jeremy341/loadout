@@ -333,9 +333,9 @@ test.describe("shop and fulfilment", () => {
 
   test("the fulfilment desk filters by its six stages", async ({ page }) => {
     await page.goto("/fulfillment");
-    const stages = page.getByRole("navigation", { name: "Filter by stage" });
+    const stages = page.getByRole("group", { name: "Stage", includeHidden: true });
     for (const stage of ["Placed", "Sourcing", "Ordered", "Shipped", "Delivered", "Cancelled"]) {
-      await expect(stages.getByRole("link", { name: stage, exact: true })).toBeVisible();
+      await expect(stages.getByRole("checkbox", { name: stage, exact: true, includeHidden: true })).toHaveCount(1);
     }
   });
 });

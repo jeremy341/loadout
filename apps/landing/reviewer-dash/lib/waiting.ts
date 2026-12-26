@@ -3,7 +3,7 @@
 // that cannot be read is left out, never shown as zero.
 import type { AdminAccess } from "./roles";
 
-export type WaitingKey = "reports" | "bans" | "tickets" | "forms";
+export type WaitingKey = "quotes" | "reports" | "bans" | "tickets" | "forms";
 
 export type WaitingItem = {
   key: WaitingKey;
@@ -19,6 +19,8 @@ export type WaitingReaders = Record<WaitingKey, () => Promise<number>>;
 
 // Imported when first read, so a caller that only needs the shapes loads no data layer.
 const READERS: WaitingReaders = {
+  // A submitted Custom request waits for a price; only an owner can give one.
+  quotes: async () => (await import("@/lib/platform/db")).db().customOrder.count({ where: { status: "submitted" } }),
   reports: async () => (await (await import("./sample/moderation")).pageReports("open", "1", 1)).open,
   bans: async () => (await (await import("./sample/moderation")).pageBanProposals()).total,
   tickets: async () => (await import("./tickets")).countOpenTickets(),
@@ -30,6 +32,7 @@ type Line = { key: WaitingKey; href: string; navHref: string; may: (access: Admi
 const moderates = (access: AdminAccess) => access.isOwner || access.isModerator;
 
 const LINES: readonly Line[] = [
+  { key: "quotes", href: "/fulfillment/custom", navHref: "/fulfillment", may: (access) => access.isOwner, one: "Custom Order to quote", many: "Custom Orders to quote" },
   { key: "reports", href: "/reports", navHref: "/reports", may: moderates, one: "open report", many: "open reports" },
   { key: "bans", href: "/bans?tab=proposed", navHref: "/reports", may: moderates, one: "proposed ban", many: "proposed bans" },
   { key: "tickets", href: "/tickets", navHref: "/tickets", may: (access) => access.isOwner || access.isHelper, one: "open ticket", many: "open tickets" },

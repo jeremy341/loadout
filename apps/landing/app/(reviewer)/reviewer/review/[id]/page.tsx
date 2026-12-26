@@ -691,7 +691,7 @@ export default async function ReviewDetail({
         </span>
         <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
-            <p className="hc-heading text-sm">Flagship award</p>
+            <p className="hc-heading text-sm">Flagship <span className="hc-muted">opens Custom Orders</span></p>
             {p.is_peak ? <Badge tone="yellow">Active</Badge> : <Badge>Not nominated</Badge>}
           </div>
           <form action={toggleProjectPeak}>

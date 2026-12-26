@@ -560,8 +560,8 @@ export default async function ProjectPage({
             <Card>
               <CardHeader title="Flagship" icon="rep" />
               <p className="hc-caption mb-3 text-sm">
-                Mark a standout project for the Flagship award. This is a mark only: the award itself is decided
-                separately and it never changes the Ore for the project.
+                Mark a standout project as a Flagship. Once it is approved, its builder can request Custom Orders.
+                It never changes the Ore for the project.
               </p>
               <form action={toggleProjectPeak}>
                 <input type="hidden" name="projectId" value={project.id} />

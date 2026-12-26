@@ -9,8 +9,8 @@ const { navCountsSafe } = await import("./nav-counts");
 
 const access = { isOwner: true, isReviewer: true, reviewQueues: "both" } as AdminAccess;
 // The waiting counts are passed in, so this file reads no database for them.
-const none = { reports: async () => 0, bans: async () => 0, tickets: async () => 0, forms: async () => 0 };
-const some = { reports: async () => 2, bans: async () => 1, tickets: async () => 4, forms: async () => 3 };
+const none = { quotes: async () => 0, reports: async () => 0, bans: async () => 0, tickets: async () => 0, forms: async () => 0 };
+const some = { quotes: async () => 0, reports: async () => 2, bans: async () => 1, tickets: async () => 4, forms: async () => 3 };
 
 describe("reviewer nav counts", () => {
   let logged: ReturnType<typeof spyOn<Console, "error">>;

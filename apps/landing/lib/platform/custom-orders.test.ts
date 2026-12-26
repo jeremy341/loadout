@@ -34,17 +34,18 @@ describe("Custom Orders activation and request eligibility", () => {
   });
 
   test("a request needs at least one approved project", () => {
-    expect(requestEligibility({ approvedProjectCount: 0, trackHours: emptyHours })).toMatchObject({ eligible: false, code: "approved_project_required" });
+    expect(requestEligibility({ approvedProjectCount: 0, approvedFlagshipCount: 0, trackHours: emptyHours })).toMatchObject({ eligible: false, code: "approved_project_required" });
   });
 
   test("an unset level requirement permits an approved builder and marks the rule provisional", () => {
     expect(CUSTOM_ORDERS_REQUIRED_LEVEL).toBeNull();
-    expect(requestEligibility({ approvedProjectCount: 1, trackHours: emptyHours })).toMatchObject({ eligible: true, provisional: true });
+    expect(requestEligibility({ approvedProjectCount: 2, approvedFlagshipCount: 0, trackHours: emptyHours })).toMatchObject({ eligible: false, code: "flagship_required" });
+    expect(requestEligibility({ approvedProjectCount: 1, approvedFlagshipCount: 1, trackHours: emptyHours })).toMatchObject({ eligible: true, provisional: true });
   });
 
   test("a configured level requirement is checked without guessing a tier", () => {
-    expect(requestEligibility({ approvedProjectCount: 1, trackHours: { ...emptyHours, Tools: 15 }, requiredLevel: 4 })).toMatchObject({ eligible: false, code: "required_level" });
-    expect(requestEligibility({ approvedProjectCount: 1, trackHours: { ...emptyHours, Tools: 16 }, requiredLevel: 4 })).toMatchObject({ eligible: true, provisional: false });
+    expect(requestEligibility({ approvedProjectCount: 1, approvedFlagshipCount: 1, trackHours: { ...emptyHours, Tools: 15 }, requiredLevel: 4 })).toMatchObject({ eligible: false, code: "required_level" });
+    expect(requestEligibility({ approvedProjectCount: 1, approvedFlagshipCount: 1, trackHours: { ...emptyHours, Tools: 16 }, requiredLevel: 4 })).toMatchObject({ eligible: true, provisional: false });
   });
 });
 

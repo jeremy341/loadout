@@ -108,6 +108,7 @@ export const ROUTES: readonly RouteEntry[] = [
   page("/fulfillers", "fulfillers/page.tsx", "owner"),
   page("/fulfillers/[id]", "fulfillers/[id]/page.tsx", "owner", "owner", { sample: "/fulfillers/u-kestrel42" }),
   page("/fulfillment/grants", "fulfillment/grants/page.tsx", "owner"),
+  page("/fulfillment/custom", "fulfillment/custom/page.tsx", "owner"),
   // Moderation: moderators and owners. Confirming, rejecting and lifting a ban are owner-only inside the Bans page and its actions.
   page("/reports", "reports/page.tsx", "moderator"),
   page("/reports/[id]", "reports/[id]/page.tsx", "moderator", "moderator", { sample: "/reports/312" }),

@@ -23,15 +23,17 @@ export type CustomOrderActionResult =
 const fail = (code: string, message: string, field?: string): CustomOrderActionResult => ({ ok: false, code, message, ...(field ? { field } : {}) });
 const emptyHours = (): TrackHours => ({ Tools: 0, Systems: 0, Compute: 0, Hardware: 0 });
 
-type ProjectReader = Pick<Prisma.TransactionClient, "$queryRaw">;
-type RequisitionReader = Pick<Prisma.TransactionClient, "$queryRaw" | "requisitionUse">;
+type ProjectReader = Pick<Prisma.TransactionClient, "$queryRaw" | "project">;
+type RequisitionReader = Pick<Prisma.TransactionClient, "$queryRaw" | "project" | "requisitionUse">;
 
 // Approved track hours and the approved project count, from the same read the shop and track progress use (credited-progress-data.ts):
 // whoever did the work gets the minutes, a project keeps counting while its update is a draft or in review, and a banned project
 // counts nowhere. The count stays the builder's own projects with approved time; team projects do not add to a teammate's count.
-async function approvedProgress(client: ProjectReader, personId: string): Promise<{ count: number; hours: TrackHours }> {
+async function approvedProgress(client: ProjectReader, personId: string): Promise<{ count: number; flagships: number; hours: TrackHours }> {
   const projects = await creditedProjects(client, personId);
-  return { count: approvedProjectCount(projects), hours: approvedTrackHoursFromProjects(projects) };
+  // A Flagship counts once the builder's own project is approved and still in good standing.
+  const flagships = await client.project.count({ where: { ownerId: personId, flagshipAt: { not: null }, approvedMinutes: { gt: 0 }, bannedAt: null, status: { not: "banned" } } });
+  return { count: approvedProjectCount(projects), flagships, hours: approvedTrackHoursFromProjects(projects) };
 }
 
 async function availableRequisitionsFor(client: RequisitionReader, personId: string): Promise<RequisitionCounts> {
@@ -56,7 +58,7 @@ export async function customOrderRequisitionsForPerson(personId: string): Promis
 
 export async function customOrderEligibilityForPerson(personId: string): Promise<Eligibility & { approvedProjectCount: number }> {
   const progress = await approvedProgress(db(), personId);
-  return { ...requestEligibility({ approvedProjectCount: progress.count, trackHours: progress.hours }), approvedProjectCount: progress.count };
+  return { ...requestEligibility({ approvedProjectCount: progress.count, approvedFlagshipCount: progress.flagships, trackHours: progress.hours }), approvedProjectCount: progress.count };
 }
 
 async function lockPerson(tx: Prisma.TransactionClient, personId: string): Promise<boolean> {
@@ -135,7 +137,7 @@ export async function submitCustomOrder(
   const created = await db().$transaction(async (tx): Promise<CustomOrderActionResult> => {
     if (!(await lockPerson(tx, personId))) return fail("account_unavailable", "This account cannot submit a Custom Order right now.");
     const progress = await approvedProgress(tx, personId);
-    const eligible = requestEligibility({ approvedProjectCount: progress.count, trackHours: progress.hours });
+    const eligible = requestEligibility({ approvedProjectCount: progress.count, approvedFlagshipCount: progress.flagships, trackHours: progress.hours });
     const permission = canSubmitCustomOrder({ enabled: true, eligibility: eligible });
     if (!permission.ok) return fail(permission.code, permission.message);
     const transition = transitionCustomOrder(null, "submit");
@@ -288,7 +290,7 @@ export async function resubmitCustomOrder(
     const transition = transitionCustomOrder(order.status as CustomOrderStatus, "resubmit");
     if (!transition.ok) return fail(transition.code, transition.message);
     const progress = await approvedProgress(tx, input.personId);
-    const permission = canSubmitCustomOrder({ enabled: true, eligibility: requestEligibility({ approvedProjectCount: progress.count, trackHours: progress.hours }) });
+    const permission = canSubmitCustomOrder({ enabled: true, eligibility: requestEligibility({ approvedProjectCount: progress.count, approvedFlagshipCount: progress.flagships, trackHours: progress.hours }) });
     if (!permission.ok) return fail(permission.code, permission.message);
     const moved = await tx.customOrder.updateMany({
       where: { id: order.id, personId: input.personId, status: order.status },

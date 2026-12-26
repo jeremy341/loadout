@@ -29,13 +29,15 @@ export function customOrdersEnabled(env: Record<string, string | undefined> = pr
   return env.LOADOUT_CUSTOM_ORDERS_ENABLED === "on";
 }
 
-export type Eligibility = { eligible: boolean; provisional: boolean; code?: "approved_project_required" | "required_level" | "invalid_required_level" };
+export type Eligibility = { eligible: boolean; provisional: boolean; code?: "approved_project_required" | "flagship_required" | "required_level" | "invalid_required_level" };
 
 // The short reference people see for a Custom Order, as CO-XXXXXX in alerts and payouts.
 export const customOrderShortId = (id: string): string => id.slice(-6).toUpperCase();
 
-export function requestEligibility(input: { approvedProjectCount: number; trackHours: TrackHours; requiredLevel?: number | null }): Eligibility {
+export function requestEligibility(input: { approvedProjectCount: number; approvedFlagshipCount: number; trackHours: TrackHours; requiredLevel?: number | null }): Eligibility {
   if (!Number.isInteger(input.approvedProjectCount) || input.approvedProjectCount < 1) return { eligible: false, provisional: false, code: "approved_project_required" };
+  // Only a builder with an approved Flagship may ask (owner decision, 26 Dec 2026).
+  if (!Number.isInteger(input.approvedFlagshipCount) || input.approvedFlagshipCount < 1) return { eligible: false, provisional: false, code: "flagship_required" };
   const requiredLevel = input.requiredLevel === undefined ? CUSTOM_ORDERS_REQUIRED_LEVEL : input.requiredLevel;
   if (requiredLevel === null) return { eligible: true, provisional: true };
   if (!Number.isInteger(requiredLevel) || requiredLevel < 1 || requiredLevel > LEVEL_CAP) return { eligible: false, provisional: true, code: "invalid_required_level" };
@@ -48,7 +50,9 @@ export function canSubmitCustomOrder(input: { enabled: boolean; eligibility: Eli
   if (input.eligibility.eligible) return { ok: true, provisional: input.eligibility.provisional };
   const message = input.eligibility.code === "approved_project_required"
     ? "You need at least one approved project before requesting a Custom Order."
-    : "You do not meet the currently configured Custom Order level requirement.";
+    : input.eligibility.code === "flagship_required"
+      ? "Custom Orders are for builders with an approved Flagship project."
+      : "You do not meet the currently configured Custom Order level requirement.";
   return { ok: false, code: input.eligibility.code ?? "ineligible", message };
 }
 

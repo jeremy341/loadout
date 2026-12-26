@@ -8,20 +8,18 @@
 
 .fd-page > .hc-page-head { margin: 0; }
 
-/* ---- List tools: one row: search and the filter dropdowns ---- */
+/* ---- List tools: search, then the filters accordion ---- */
 .fd-tools { display: flex; flex-direction: column; gap: 12px; }
 .fd-search { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .fd-search input.hc-input { flex: 1; min-width: 220px; max-width: 420px; }
-.fd-menu { position: relative; }
-.fd-menu > summary { display: flex; align-items: center; gap: 6px; width: auto; cursor: pointer; list-style: none; white-space: nowrap; }
-.fd-menu > summary::-webkit-details-marker { display: none; }
-.fd-menu > summary::after { content: ""; width: 6px; height: 6px; margin-left: 4px; border-right: 1.5px solid; border-bottom: 1.5px solid; transform: translateY(-2px) rotate(45deg); }
-.fd-menu[open] > summary::after { transform: translateY(1px) rotate(225deg); }
-.fd-menu-panel { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; display: flex; flex-direction: column; min-width: 220px; margin: 0; padding: 8px; background: var(--surface); border: 1px solid var(--separator); border-radius: 12px; }
-.fd-menu-links { display: flex; justify-content: space-between; gap: 12px; padding: 4px 8px 8px; }
-.fd-menu-option { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 8px; cursor: pointer; }
-.fd-menu-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 8px 0; }
-.fd-menu-actions button.hc-link { background: none; border: 0; padding: 0; cursor: pointer; }
+.fd-filters { flex-basis: 100%; }
+.fd-filters > summary .hc-muted { font-weight: 400; }
+.fd-filters-panel { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px 64px; }
+.fd-filter-group { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; border: 0; }
+.fd-filter-group legend { padding: 0; margin-bottom: 8px; }
+.fd-filter-links { display: flex; gap: 12px; }
+.fd-clear { padding: 0; border: 0; background: none; cursor: pointer; }
+.fd-filters-actions { display: flex; flex-basis: 100%; align-items: center; gap: 16px; }
 .fd-active-filter { font-size: var(--t-body); }
 
 /* ---- The list: a table in a hairline panel on wide screens, one stacked panel on phones ---- */

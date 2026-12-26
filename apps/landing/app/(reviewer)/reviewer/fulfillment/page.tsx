@@ -18,7 +18,7 @@ import {
 } from "@/lib/platform/fulfilment-desk";
 import { listDeskRows, rosterName, type DeskRow } from "@/lib/platform/fulfilment-desk-data";
 import { ListPager } from "@/reviewer-dash/app/_components/ListPager";
-import { FilterMenu, FilterShortcut } from "./FilterMenu";
+import { ClearTicks, FilterGroup, FilterPanel } from "./FilterPanel";
 import { StageBadge } from "./parts";
 import "./desk.css";
 
@@ -31,7 +31,7 @@ const TYPE_OPTIONS = [
   { key: "custom", label: "Custom" },
 ];
 
-// The closed menu names one or two stages and counts more.
+// The closed panel names one or two stages and counts more.
 function stageSummary(stages: DeskFilters["stages"]): string {
   const preset = stagePreset(stages);
   if (preset) return preset === "all" ? "All" : "Open";
@@ -134,20 +134,20 @@ export default async function FulfilmentListPage({ searchParams }: { searchParam
           {filters.fulfiller ? <input type="hidden" name="fulfiller" value={filters.fulfiller} /> : null}
           <label htmlFor="fd-q" className="sr-only">Search orders</label>
           <input id="fd-q" name="q" type="search" className="hc-input" defaultValue={filters.q} maxLength={100} placeholder="Order number, item or handle" />
-          <FilterMenu name="stage" label="Stage" summary={stageSummary(filters.stages)} selected={filters.stages} options={STAGE_OPTIONS} multiple>
-            <FilterShortcut href={deskHref(filters, { stages: OPEN_STAGES })}>Open orders</FilterShortcut>
-            <FilterShortcut href={deskHref(filters, { stages: DESK_STAGES })}>All stages</FilterShortcut>
-          </FilterMenu>
-          <FilterMenu
-            name="type"
-            label="Type"
-            summary={filters.type === "all" ? "Shop and Custom" : filters.type === "shop" ? "Shop" : "Custom"}
-            selected={filters.type === "all" ? ["shop", "custom"] : [filters.type]}
-            options={TYPE_OPTIONS}
-            multiple
-          />
-          <FilterMenu name="sort" label="Sort" summary={DESK_SORT_LABEL[filters.sort]} selected={[filters.sort]} options={DESK_SORTS.map((sort) => ({ key: sort, label: DESK_SORT_LABEL[sort] }))} />
           <button type="submit" className={buttonClass("outline", "sm")}>Search</button>
+          {/* The key remounts the filters after a navigation, so they close and their ticks follow the address. */}
+          <FilterPanel
+            key={deskHref(filters)}
+            summary={`${stageSummary(filters.stages)} · ${filters.type === "all" ? "Shop and Custom" : filters.type === "shop" ? "Shop" : "Custom"} · ${DESK_SORT_LABEL[filters.sort]}`}
+          >
+            <FilterGroup name="stage" label="Stage" selected={filters.stages} options={STAGE_OPTIONS} multiple>
+              <Link href={deskHref(filters, { stages: OPEN_STAGES })} className="hc-link">Open</Link>
+              <Link href={deskHref(filters, { stages: DESK_STAGES })} className="hc-link">All</Link>
+              <ClearTicks name="stage" />
+            </FilterGroup>
+            <FilterGroup name="type" label="Type" selected={filters.type === "all" ? ["shop", "custom"] : [filters.type]} options={TYPE_OPTIONS} multiple />
+            <FilterGroup name="sort" label="Sort" selected={[filters.sort]} options={DESK_SORTS.map((sort) => ({ key: sort, label: DESK_SORT_LABEL[sort] }))} />
+          </FilterPanel>
         </form>
         {filters.fulfiller ? (
           <p className="fd-active-filter">

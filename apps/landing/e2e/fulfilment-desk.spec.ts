@@ -104,7 +104,7 @@ test.describe("as a fulfiller", () => {
     for (const number of ["LO-9101", "LO-9102", "LO-9103", "LO-9104", "LO-9105", "LO-9107"]) await expect(table(page)).toContainText(number);
     await expect(table(page)).not.toContainText("LO-9106");
 
-    const menu = page.locator("details.fd-menu").filter({ hasText: "Stage" });
+    const menu = page.locator("details.fd-filters");
     const stages = menu.getByRole("group", { name: "Stage" });
     const tick = (name: string) => stages.getByRole("checkbox", { name, exact: true });
     await menu.locator("summary").click();
@@ -112,17 +112,18 @@ test.describe("as a fulfiller", () => {
     await expect(tick("Delivered")).not.toBeChecked();
 
     // Several stages at once.
-    await stages.getByRole("button", { name: "Clear" }).click();
+    await menu.getByRole("button", { name: "Clear", exact: true }).click();
     await tick("Placed").check();
     await tick("Delivered").check();
-    await stages.getByRole("button", { name: "Apply" }).click();
+    await menu.getByRole("button", { name: "Apply" }).click();
     await expect(page).toHaveURL(/stage=placed&stage=delivered/);
     await expect(table(page)).toContainText("LO-9101");
     await expect(table(page)).toContainText("LO-9106");
     await expect(table(page)).not.toContainText("LO-9104");
 
     await menu.locator("summary").click();
-    await stages.getByRole("link", { name: "All stages" }).click();
+    for (const name of ["Sourcing", "Ordered", "Shipped", "Cancelled"]) await tick(name).check();
+    await menu.getByRole("button", { name: "Apply" }).click();
     // The search form carries the current filters, so wait for the All page before searching from it.
     await expect(table(page)).toContainText("LO-9104");
     await page.getByRole("searchbox", { name: "Search orders" }).fill("LO-9105");

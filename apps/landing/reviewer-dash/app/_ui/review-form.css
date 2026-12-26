@@ -186,3 +186,28 @@
 .rv-ai[data-ai] .rv-ai-pill { border: 2px solid var(--st-warn); background: var(--st-warn-soft); }
 .rv-ai[data-ai] .rv-ai-percent,
 .rv-ai-person[data-ai] strong { color: var(--st-warn); }
+
+/* One person's work: the picker above the evidence tabs. */
+.rv-people {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  padding: var(--s-3) var(--s-4) 0;
+}
+.rv-people button {
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: var(--s-1) var(--s-3);
+  font-size: 0.8125rem;
+}
+.rv-people button[aria-pressed="true"] {
+  border-color: var(--text);
+  background: var(--surface-active);
+  font-weight: 700;
+}
+.rv-commit-author {
+  width: auto;
+}
+.rv-team-summary th[scope="row"] {
+  text-align: left;
+}

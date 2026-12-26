@@ -35,6 +35,8 @@ import { ErasureCallout } from "@/reviewer-dash/app/_components/ErasureNotice";
 import { erasureNotices } from "@/lib/platform/erasure-notice";
 import { ReviewForm } from "@/reviewer-dash/app/_components/ReviewForm";
 import { ReviewClosed } from "@/reviewer-dash/app/_components/ReviewClosed";
+import { listDeskBirthdays, listDeskPeople } from "@/lib/platform/review-data";
+import { TeamSummary } from "@/reviewer-dash/app/_components/TeamSummary";
 import { FirstPassCard } from "@/reviewer-dash/app/_components/FirstPassCard";
 import {
   beginReviewClaim,
@@ -366,11 +368,22 @@ export default async function ReviewDetail({
   const keptOf = (j: (typeof journals)[number]) => Number(j.approved_hours ?? j.hours) || 0;
   const mostOf = (j: (typeof journals)[number]) => (j.deflation_reason === PERSON_CUT_REASON ? Number(j.hours) || 0 : keptOf(j));
   const hoursOf = (rows: typeof fresh, read: (j: (typeof journals)[number]) => number) => round1(rows.reduce((sum, j) => sum + read(j), 0));
-  const nameOf = (userId: string) => {
-    if (userId === p.user_id) return builderNameFor(access, p.users, { fallback: userId });
+  const onTeam = new Set([p.user_id, ...acceptedCollaborators.map((c) => c.user_id)]);
+  const personIds = isReal ? [...new Set([...onTeam, ...journals.map((j) => j.user_id)])] : [];
+  const former = personIds.filter((id) => !onTeam.has(id));
+  const formerPeople = former.length > 0 ? await listDeskPeople(former) : new Map<string, { displayName: string }>();
+  const names = new Map<string, string>();
+  for (const userId of personIds) {
     const mate = allCollaborators.find((c) => c.user_id === userId);
-    return mate ? builderNameFor(access, mate.users, { fallback: userId }) : "Former teammate";
-  };
+    const base = userId === p.user_id
+      ? builderNameFor(access, p.users, { fallback: userId })
+      : onTeam.has(userId)
+        ? builderNameFor(access, mate?.users, { fallback: userId })
+        : `${formerPeople.get(userId)?.displayName || "Teammate"} (left the team)`;
+    const taken = [...names.values()].filter((name) => name === base || name.startsWith(`${base} #`)).length;
+    names.set(userId, taken === 0 ? base : `${base} #${taken + 1}`);
+  }
+  const nameOf = (userId: string) => names.get(userId) ?? userId;
   const teamRows = isReal
     ? [...new Set([p.user_id, ...acceptedCollaborators.map((c) => c.user_id), ...fresh.map((j) => j.user_id)])]
         .map((personId) => {
@@ -392,6 +405,27 @@ export default async function ReviewDetail({
     aiStart: (teamAiStart as Record<string, number>)[person.personId],
     aiCheck: !isOwn && checkedIds.has(person.personId) ? (checkAi[person.personId] ?? 0) : undefined,
   }));
+  // The team table: everyone on the ship, with their age. Real team ships only.
+  const summaryIds = isReal && personIds.length > 1 ? personIds : [];
+  const birthdays = summaryIds.length > 0 ? await listDeskBirthdays(summaryIds) : new Map<string, Date | null>();
+  const summaryRows = summaryIds.map((personId) => {
+    const born = birthdays.get(personId)?.toISOString().slice(0, 10) ?? "";
+    const age = ageFrom(born);
+    const own = journals.filter((j) => j.user_id === personId);
+    const checked = ((aiTimeCheck?.detail as { people?: { personId: string; humanSeconds: number; aiSeconds: number }[] } | null)?.people ?? []).find((row) => row.personId === personId);
+    const seen = checked ? checked.humanSeconds + checked.aiSeconds : 0;
+    return {
+      personId,
+      name: nameOf(personId),
+      claimed: hoursOf(own.filter((j) => !j.earlier_ship), (j) => Number(j.hours) || 0),
+      earlier: hoursOf(own.filter((j) => j.earlier_ship), (j) => Number(j.hours) || 0),
+      tracked: hackatimeTimeText(hackatimeByUser.get(personId)),
+      ai: isOwn ? undefined : seen > 0 ? `${Math.round((checked!.aiSeconds / seen) * 100)}%` : "not checked",
+      age,
+      ageWarning: age === null || age < 13 || age > 18 || turnedNineteenSinceShipping(born, shippedAt),
+      hours: hoursOf(own.filter((j) => !j.earlier_ship), keptOf),
+    };
+  });
   // The owners' review questions for this ship's track (Review settings, Review fields). Answers go on a real ship's verdict only.
   const reviewFields = isReal ? fieldsForTrack(await listReviewFields(), p.track ?? null) : [];
   // Legal name for owners/final reviewers only (builderNameFor); a first-pass
@@ -565,7 +599,7 @@ export default async function ReviewDetail({
   // The builder's details, the eligibility checklist and, for a team, each contributor's time. One section of the evidence list.
   const ownerDetails = (ownerName: string) => {
     const contributors = contributorsFor(ownerName);
-    const team = acceptedCollaborators.length > 0;
+    const team = acceptedCollaborators.length > 0 || summaryRows.length > 0;
     return (
       <Details
         open={team}
@@ -576,7 +610,13 @@ export default async function ReviewDetail({
           </>
         }
       >
-        {team && (
+        {summaryRows.length > 0 && (
+          <div className="mb-4">
+            <p className="hc-eyebrow mb-2">Team</p>
+            <TeamSummary projectId={p.id} ownerId={p.user_id} rows={summaryRows} />
+          </div>
+        )}
+        {team && summaryRows.length === 0 && (
           <div className="mb-4">
             <p className="hc-eyebrow mb-2">Time by contributor</p>
             <DescriptionList
@@ -1269,9 +1309,10 @@ export default async function ReviewDetail({
                   journalPhotos={photos}
                   dipCheck={dip}
                   demoUrl={p.demo_url ?? null}
-                  contributorNames={Object.fromEntries(
-                    contributorsFor(ownerNameFor(ownerHandle)).map((c) => [c.userId, c.name]),
-                  )}
+                  contributorNames={{
+                    ...Object.fromEntries(contributorsFor(ownerNameFor(ownerHandle)).map((c) => [c.userId, c.name])),
+                    ...Object.fromEntries(names),
+                  }}
                   reviewAudits={reviewAudits}
                   yswsShips={yswsArchive.ships}
                   yswsArchiveStatus={yswsArchive.status}

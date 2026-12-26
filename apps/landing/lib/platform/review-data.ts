@@ -313,6 +313,14 @@ export async function listDeskPeople(ids: readonly string[]): Promise<Map<string
   return new Map(people.map((person) => [person.id, { displayName: person.displayName, email: person.email }]));
 }
 
+// Teammates' birthdays, for the age column of a team ship. Like the owner's, only the age is shown.
+export async function listDeskBirthdays(ids: readonly string[]): Promise<Map<string, Date | null>> {
+  const unique = [...new Set(ids.filter(Boolean))];
+  if (unique.length === 0) return new Map();
+  const people = await db().person.findMany({ where: { id: { in: unique } }, select: { id: true, birthday: true } });
+  return new Map(people.map((person) => [person.id, person.birthday]));
+}
+
 export async function pendingOreFor(projectId: string): Promise<number> {
   const sum = await db().ledgerEntry.aggregate({ where: { projectId, status: "pending", kind: { in: ["approved_hours", "adjustment"] } }, _sum: { amountOre: true } });
   return sum._sum.amountOre ?? 0;

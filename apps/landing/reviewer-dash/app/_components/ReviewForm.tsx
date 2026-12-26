@@ -37,6 +37,7 @@ import { ReviewVerdictBar, UNDO_SECONDS } from "./ReviewVerdictBar";
 import "@/reviewer-dash/app/_ui/review-form.css";
 import { actionErrorMessage, isStaleDeployError } from "@/reviewer-dash/app/_ui/actionError";
 import { round1 } from "@/reviewer-dash/lib/hours";
+import { publishTeamCredit } from "@/reviewer-dash/lib/teamCredit";
 import { TeamHours, aiPlaceholder, personAiOf, personCreditOf, type PersonHours, type PersonValue } from "./TeamHours";
 import { clearReviewCheer, markReviewCheer } from "@/reviewer-dash/app/_ui/cheerFlag";
 
@@ -453,6 +454,10 @@ export function ReviewForm({
   const values: Record<string, PersonValue> = Object.fromEntries(team.map((person) => [person.personId, typed[keyOf(person)] ?? startFor(person)]));
   const totalOf = (all: Record<string, PersonValue>) => round1(priorHours + team.reduce((sum, person) => sum + personCreditOf(person, all[person.personId]), 0));
   const hours = isTeam ? totalOf(values) : soloHours;
+  // The team table on the left follows these boxes.
+  useEffect(() => {
+    if (isTeam) publishTeamCredit(projectId, Object.fromEntries(team.map((person) => [person.personId, personCreditOf(person, values[person.personId])])));
+  });
   const teamClaimed = round1(priorHours + team.reduce((sum, person) => sum + person.claimed, 0));
   const teamReason = (all: Record<string, PersonValue>) =>
     teamAiReason(team.map((person) => ({ name: person.name, aiHours: personAiOf(person, all[person.personId]) })), totalOf(all), teamClaimed);

@@ -323,6 +323,10 @@ export function ReviewDetailTabs({
   const [tab, setTab] = useState<TabKey>("commits");
   // A desk id below 100000 is a sample ship (REAL_ID_BASE in lib/real.ts, which a client file cannot import). Its commits and Hackatime
   // time come from the sample evidence, not from a repository or from Hackatime.
+  // On a team ship one person can be picked, and Journals and Hackatime show only theirs.
+  const [picked, setPicked] = useState<string | null>(null);
+  const people = Object.entries(contributorNames);
+  const person = picked !== null && contributorNames[picked] !== undefined ? picked : null;
   const sampleShip = projectId < 100_000;
   const sampleHackatime = hackatimeReports.some((person) => person.report.sample);
   const [commitsState, setCommitsState] = useState(commits);
@@ -350,8 +354,10 @@ export function ReviewDetailTabs({
   const multipleContributors = hackatimeReports.length > 1 || Object.keys(contributorNames).length > 1;
 
   // An update ship shows its own entries; the ones approved on an earlier ship fold away, read only, since their hours were credited.
-  const currentJournals = journals.filter((j) => !j.earlier_ship);
-  const earlierJournals = journals.filter((j) => j.earlier_ship);
+  const theirJournals = person === null ? journals : journals.filter((j) => j.user_id === person);
+  const currentJournals = theirJournals.filter((j) => !j.earlier_ship);
+  const earlierJournals = theirJournals.filter((j) => j.earlier_ship);
+  const theirReports = person === null ? hackatimeReports : hackatimeReports.filter((report) => report.userId === person);
   const totals = journalTotals(currentJournals);
   const tabs: { key: TabKey; label: string; count?: number | string }[] = [
     {
@@ -438,6 +444,16 @@ export function ReviewDetailTabs({
         ))}
       </div>
 
+      {people.length > 1 && (
+        <div className="rv-people" role="group" aria-label="Show one person's work">
+          {[[null, "Everyone"] as const, ...people].map(([id, name]) => (
+            <button key={id ?? "all"} type="button" aria-pressed={person === id} onClick={() => setPicked(id)}>
+              {name}
+            </button>
+          ))}
+        </div>
+      )}
+
       <div {...panelProps("commits")}>
         {sampleShip && (
           <DataNote kind="sample" className="mx-4 mt-3">
@@ -445,7 +461,8 @@ export function ReviewDetailTabs({
           </DataNote>
         )}
         {aiSplit !== undefined && <AiSplitNotice split={aiSplit} />}
-        <CommitList result={commitsState} projectId={projectId} onCommitsChange={setCommitsState} />
+        {person !== null && <p className="hc-caption px-4 pt-3 text-sm">Commits aren&rsquo;t linked to people. Pick an author below.</p>}
+        <CommitList team={people.length > 1} result={commitsState} projectId={projectId} onCommitsChange={setCommitsState} />
       </div>
 
       <div {...panelProps("readme")}>
@@ -458,7 +475,8 @@ export function ReviewDetailTabs({
             Hackatime is not connected; no account was queried.
           </DataNote>
         )}
-        {hackatimeReports.map(({ userId, name, report }) => (
+        {person !== null && theirReports.length === 0 && <EmptyState title={`No Hackatime projects from ${contributorNames[person]}`} />}
+        {theirReports.map(({ userId, name, report }) => (
           <div key={userId}>
             {multipleContributors && (
               <p className="hc-eyebrow px-4 pt-4">{contributorNames[userId] ?? name ?? "Contributor"}</p>
@@ -473,8 +491,8 @@ export function ReviewDetailTabs({
       </div>
 
       <div {...panelProps("journals")}>
-        {journals.length === 0 ? (
-          <EmptyState title="No journal entries" icon="docs" />
+        {theirJournals.length === 0 ? (
+          <EmptyState title={person === null ? "No journal entries" : `No journal entries from ${contributorNames[person]}`} icon="docs" />
         ) : (
           <>
             {currentJournals.length === 0 ? (

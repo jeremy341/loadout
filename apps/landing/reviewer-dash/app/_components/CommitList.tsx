@@ -337,7 +337,10 @@ export function CommitList({
   result: given,
   projectId,
   onCommitsChange,
+  team = false,
 }: {
+  /** More than one person on the ship: offers an author filter, and says whose time "Coded" is. */
+  team?: boolean;
   result: CommitResult;
   projectId?: number;
   onCommitsChange?: (result: CommitResult) => void;
@@ -354,6 +357,7 @@ export function CommitList({
   const [nextPage, setNextPage] = useState(2);
   const [page, setPage] = useState(0);
   const [query, setQuery] = useState("");
+  const [author, setAuthor] = useState("");
   const searchId = useId();
   const searchInput = useRef<HTMLInputElement>(null);
   const tableWrap = useRef<HTMLDivElement>(null);
@@ -373,6 +377,7 @@ export function CommitList({
     setNextPage(2);
     setPage(0);
     setQuery("");
+    setAuthor("");
     setLoadingMore(false);
     setReloading(false);
     setLoadError(null);
@@ -505,8 +510,10 @@ export function CommitList({
   // All the commits there are, when known: everything is loaded, or GitHub said how many.
   const total = !hasMore ? loaded : result.total === undefined ? undefined : Math.max(result.total, loaded);
   const scope = total === undefined ? MAX_LOADED_COMMITS : Math.min(total, MAX_LOADED_COMMITS);
-  const searching = query.trim() !== "";
-  const matches = searching ? searchCommits(commits, query) : commits;
+  const searching = query.trim() !== "" || author !== "";
+  const byAuthor = author === "" ? commits : commits.filter((c) => c.author === author || c.coAuthors?.includes(author));
+  const matches = query.trim() !== "" ? searchCommits(byAuthor, query) : byAuthor;
+  const authors = [...new Set(commits.flatMap((c) => [c.author, ...(c.coAuthors ?? [])]))].filter(Boolean).sort((a, b) => a.localeCompare(b));
   // While browsing, the pages that can still be read are counted too.
   const count = searching ? matches.length : canLoad && total !== undefined ? scope : loaded;
   const range = commitPage(count, page);
@@ -561,6 +568,24 @@ export function CommitList({
             </>
           )}
         </p>
+        {team && authors.length > 1 && (
+          <select
+            className="hc-input rv-commit-author"
+            aria-label="Commit author"
+            value={author}
+            onChange={(e) => {
+              setAuthor(e.target.value);
+              setPage(0);
+            }}
+          >
+            <option value="">All authors</option>
+            {authors.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
+        )}
         <label className="sr-only" htmlFor={searchId}>
           Search commits
         </label>
@@ -595,7 +620,7 @@ export function CommitList({
             {loadingMore ? "Loading..." : `Search the newest ${number(scope)}`}
           </Button>
         )}
-        {searching && hasMore && github && (
+        {query.trim() !== "" && hasMore && github && (
           <TextLink href={githubFindUrl(github, query).href} external>
             {githubFindUrl(github, query).sha ? "Open this SHA on GitHub" : "Search all history on GitHub"}
           </TextLink>
@@ -608,6 +633,7 @@ export function CommitList({
             type="button"
             className="hc-link"
             onClick={() => {
+              setAuthor("");
               search("");
               searchInput.current?.focus();
             }}
@@ -621,8 +647,8 @@ export function CommitList({
           <thead>
             <tr>
               {headers.map((h) => (
-                <th key={h} title={h === "Coded" ? "Hackatime time since the previous commit" : undefined}>
-                  {h}
+                <th key={h} title={h === "Coded" ? `${team ? "The whole team's" : ""} Hackatime time since the previous commit`.trim() : undefined}>
+                  {team && h === "Coded" ? "Team coded" : h}
                 </th>
               ))}
             </tr>

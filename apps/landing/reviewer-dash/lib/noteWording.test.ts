@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { hasWording, toggleWording, WORDING_INTRO, wordingFor } from "./noteWording";
+import { approvedFinding, hasWording, precheckFindings, toggleWording, WORDING_INTRO } from "./noteWording";
 
 describe("ready wording for the builder", () => {
   test("ticking writes the line under one opening, and unticking takes it back out", () => {
@@ -14,8 +14,11 @@ describe("ready wording for the builder", () => {
     expect(hasWording(note, "Fix the demo.")).toBe(true);
     expect(toggleWording(note, "Fix the demo.")).toBe("Nice start.");
   });
-  test("something already approved is offered first, and named", () => {
-    expect(wordingFor({ approvedIn: '"Old tool"' })[0]).toMatchObject({ found: true, line: 'Part of this was already approved in "Old tool". Please say what is new since then.' });
-    expect(wordingFor({}).some((item) => item.id === "approved")).toBe(false);
+  test("what was flagged names the program, and a pre-check gives one row per finding", () => {
+    expect(approvedFinding("check:a", "Summer of Making").label).toBe("Already approved in Summer of Making");
+    expect(precheckFindings({ id: "b", detail: { findings: [{ id: "setup", label: "Setup steps are missing." }, { id: 3 }] } })).toEqual([
+      { id: "check:b:setup", kind: "precheck", label: "Setup steps are missing.", line: "Setup steps are missing." },
+    ]);
+    expect(precheckFindings(undefined)).toEqual([]);
   });
 });

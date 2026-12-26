@@ -1,21 +1,31 @@
-// Ready wording for the note to the builder: the reviewer ticks what is wrong and the lines are written for them, to edit as
-// they like. Whether a box is ticked is read from the note itself, so a restored draft needs nothing extra saved.
+// What the checks flagged on a ship, with ready wording for the note to the builder. The reviewer ticks what to pass on and the
+// sentence is written for them, to edit as they like. Whether a box is ticked is read from the note itself, so a restored draft
+// needs nothing extra saved.
 export const WORDING_INTRO = "Before this can be approved, please fix:";
 
-export type Wording = { id: string; label: string; line: string };
+export type Finding = { id: string; kind: "approved" | "ai" | "precheck"; label: string; line: string };
 
-export function wordingFor(found: { approvedIn?: string }): (Wording & { found?: boolean })[] {
-  return [
-    ...(found.approvedIn
-      ? [{ id: "approved", label: "Already approved elsewhere", line: `Part of this was already approved in ${found.approvedIn}. Please say what is new since then.`, found: true }]
-      : []),
-    { id: "demo", label: "Demo does not work", line: "The demo does not open or does not work. Please fix it and try the link in a private window." },
-    { id: "repo", label: "Source code not reachable", line: "We could not open the source code. Please check the link and make the repository public." },
-    { id: "readme", label: "README missing steps", line: "The README needs steps to set up and use the project." },
-    { id: "hours", label: "Hours do not match the work", line: "The hours are higher than the work we can see. Please say what you did in that time, or link the commits." },
-    { id: "ai", label: "Too much AI", line: "Much of this looks AI-generated. Please say which parts you wrote yourself and what you changed." },
-    { id: "track", label: "Does not fit the track", line: "This does not fit the track it was shipped in. Please change the track or explain why it fits." },
-  ];
+export const approvedFinding = (id: string, where: string): Finding => ({
+  id,
+  kind: "approved",
+  label: `Already approved in ${where}`,
+  line: `Part of this was already approved in ${where}. Please say what is new since then.`,
+});
+
+export const aiFinding = (id: string): Finding => ({
+  id,
+  kind: "ai",
+  label: "Too much AI",
+  line: "Much of this looks AI-generated. Please say which parts you wrote yourself and what you changed.",
+});
+
+export function precheckFindings(row: { id: string; detail: unknown } | undefined): Finding[] {
+  const list = (row?.detail as { findings?: unknown } | null)?.findings;
+  if (!row || !Array.isArray(list)) return [];
+  return list.flatMap((item) => {
+    const { id, label } = (item ?? {}) as { id?: unknown; label?: unknown };
+    return typeof id === "string" && typeof label === "string" && label ? [{ id: `check:${row.id}:${id}`, kind: "precheck" as const, label, line: label }] : [];
+  });
 }
 
 const bullet = (line: string) => `- ${line}`;

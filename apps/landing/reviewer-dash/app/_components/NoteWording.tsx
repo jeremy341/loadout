@@ -1,12 +1,25 @@
 "use client";
 
-import { useEffect, useState, type RefObject } from "react";
-import { hasWording, toggleWording, wordingFor } from "@/reviewer-dash/lib/noteWording";
-import { Badge } from "@/reviewer-dash/app/_ui/ui";
+import { useEffect, useState, useTransition, type RefObject } from "react";
+import { dismissFinding } from "@/reviewer-dash/app/actions";
+import { hasWording, toggleWording, type Finding } from "@/reviewer-dash/lib/noteWording";
 
-// Checkboxes under the note to the builder. Ticking one writes its sentence into the note, which stays editable.
-export default function NoteWording({ noteRef, approvedIn, maxLength, onChange }: { noteRef: RefObject<HTMLTextAreaElement | null>; approvedIn?: string; maxLength: number; onChange: () => void }) {
+export type ShownFinding = Finding & { dismissed?: { by: string; reason: string } };
+
+// What the checks flagged, under the note to the builder: tick one to write its sentence into the note, or dismiss it with a
+// reason. Nothing shows when nothing was flagged.
+export default function NoteWording({ noteRef, projectId, findings, maxLength, onChange, onDismiss }: {
+  noteRef: RefObject<HTMLTextAreaElement | null>;
+  projectId: number;
+  findings: ShownFinding[];
+  maxLength: number;
+  onChange: () => void;
+  onDismiss: (finding: Finding) => void;
+}) {
   const [note, setNote] = useState("");
+  const [reasons, setReasons] = useState<Record<string, string>>({});
+  const [error, setError] = useState("");
+  const [saving, startSaving] = useTransition();
 
   useEffect(() => {
     const box = noteRef.current;
@@ -14,7 +27,12 @@ export default function NoteWording({ noteRef, approvedIn, maxLength, onChange }
     const read = () => setNote(box.value);
     read();
     box.addEventListener("input", read);
-    return () => box.removeEventListener("input", read);
+    // A restored draft fills the box without an input event, once the form's own effects have run.
+    const late = window.setTimeout(read, 500);
+    return () => {
+      window.clearTimeout(late);
+      box.removeEventListener("input", read);
+    };
   }, [noteRef]);
 
   const toggle = (line: string) => {
@@ -27,22 +45,59 @@ export default function NoteWording({ noteRef, approvedIn, maxLength, onChange }
     onChange();
   };
 
+  const dismiss = (finding: Finding) =>
+    startSaving(async () => {
+      const result = await dismissFinding(projectId, finding.id, reasons[finding.id] ?? "");
+      setError(result && "error" in result && result.error ? result.error : "");
+      if (!(result && "error" in result && result.error)) {
+        if (hasWording(noteRef.current?.value ?? "", finding.line)) toggle(finding.line);
+        onDismiss(finding);
+      }
+    });
+
+  if (findings.length === 0) return null;
   return (
-    // Opening reads the note again: a restored draft fills it without an input event.
-    <details className="hc-details" onToggle={() => setNote(noteRef.current?.value ?? "")}>
-      <summary>Add what needs fixing</summary>
-      <ul className="hc-details-body flex flex-col gap-2">
-        {wordingFor({ approvedIn }).map((item) => (
-          <li key={item.id}>
-            {/* The sentence shows in the note once ticked, so the list stays short. */}
-            <label className="flex items-center gap-2 text-sm" title={item.line}>
-              <input type="checkbox" checked={hasWording(note, item.line)} onChange={() => toggle(item.line)} />
-              {item.label}
-              {item.found && <Badge>found</Badge>}
+    <fieldset className="rf-findings">
+      <legend className="hc-label">Flagged: tick to tell the builder</legend>
+      {error && <p className="hc-caption" role="alert">{error}</p>}
+      {findings.map((finding) =>
+        finding.dismissed ? (
+          <p key={finding.id} className="hc-caption">
+            <s>{finding.label}</s> Dismissed by {finding.dismissed.by}: {finding.dismissed.reason}
+          </p>
+        ) : (
+          <div key={finding.id} className="rf-finding">
+            <label className="flex items-center gap-2 text-sm" title={finding.line}>
+              <input type="checkbox" checked={hasWording(note, finding.line)} onChange={() => toggle(finding.line)} />
+              {finding.label}
             </label>
-          </li>
-        ))}
-      </ul>
-    </details>
+            <div className="rf-finding-dismiss">
+              <input
+                className="hc-input"
+                aria-label={`Why dismiss: ${finding.label}`}
+                placeholder="Dismiss with a reason, or leave empty"
+                value={reasons[finding.id] ?? ""}
+                onChange={(e) => {
+                  // Read now: the event is gone by the time the state updater runs.
+                  const { value } = e.currentTarget;
+                  setReasons((all) => ({ ...all, [finding.id]: value }));
+                }}
+                // Enter here must not send a verdict.
+                onKeyDown={(e) => {
+                  if (e.key !== "Enter") return;
+                  e.preventDefault();
+                  if (reasons[finding.id]?.trim()) dismiss(finding);
+                }}
+              />
+              {reasons[finding.id]?.trim() && (
+                <button type="button" className="hc-btn hc-btn-outline hc-btn-sm" disabled={saving} onClick={() => dismiss(finding)}>
+                  Dismiss
+                </button>
+              )}
+            </div>
+          </div>
+        ),
+      )}
+    </fieldset>
   );
 }

@@ -39,7 +39,7 @@ import { actionErrorMessage, isStaleDeployError } from "@/reviewer-dash/app/_ui/
 import { hoursAndMinutes, round1 } from "@/reviewer-dash/lib/hours";
 import { UPDATE_MIN_HOURS } from "@/lib/platform/review-rules";
 import { publishTeamCredit } from "@/reviewer-dash/lib/teamCredit";
-import NoteWording from "./NoteWording";
+import NoteWording, { type ShownFinding } from "./NoteWording";
 import { AiCutLine, OverlapLine, TeamHours, personAiOf, personCreditOf, type PersonHours, type PersonValue } from "./TeamHours";
 import { clearReviewCheer, markReviewCheer } from "@/reviewer-dash/app/_ui/cheerFlag";
 
@@ -319,6 +319,7 @@ export function ReviewForm({
   firstPass,
   aiSuggestion,
   overlap,
+  findings = [],
   aiStart,
   aiCheck,
   aiMax,
@@ -369,6 +370,8 @@ export function ReviewForm({
   aiSuggestion?: AiSuggestion;
   /** Hours another approval already covered (overlap.ts). Solo ships on their first approval. */
   overlap?: Overlap;
+  /** What the automated checks flagged on this ship, with any dismissal. */
+  findings?: ShownFinding[];
   /** What the "AI hours" box opens with: the earlier pass's figure, or the time check's. */
   aiStart?: number;
   /** The time check's AI hours, shown while the box is empty. */
@@ -1561,7 +1564,17 @@ export function ReviewForm({
           <p id={NOTE_HINT_ID} className="hc-label-hint -mt-2">
             Required. Be friendly and specific. Shortcuts: {REVIEW_MACROS.map((m) => m.trigger).join(", ")}.
           </p>
-          <NoteWording noteRef={noteRef} approvedIn={overlap?.where} maxLength={MAX_REVIEW_NOTE_LENGTH} onChange={() => saveDraft()} />
+          <NoteWording
+            noteRef={noteRef}
+            projectId={projectId}
+            findings={findings}
+            maxLength={MAX_REVIEW_NOTE_LENGTH}
+            onChange={() => saveDraft()}
+            // A dismissed match no longer takes hours off, unless the reviewer has already typed their own figure.
+            onDismiss={(finding) => {
+              if (finding.kind === "approved" && overlapOn && Math.abs(hours - creditWith(aiValue)) < 0.05) onOverlap(false);
+            }}
+          />
         </div>
 
         <Details summary="Options">

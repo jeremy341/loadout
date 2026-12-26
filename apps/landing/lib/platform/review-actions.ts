@@ -1130,8 +1130,12 @@ export async function dismissEvidenceFlag(_prev: FormState, formData: FormData):
   const reason = checkReason(formData.get("reason"));
   if (!reason.ok) return error(reason.message, "reason");
   const key = text(formData.get("key")).trim().slice(0, 200);
-  const loaded = await flagInputFor(db(), ship.id);
-  const flag = loaded ? evidenceFlags(loaded.input).find((item) => item.key === key) : undefined;
+  // A flagged check is dismissed by its own row ("check:<id>", or "check:<id>:<finding>"); anything else is an evidence flag.
+  const [, checkId] = /^check:([^:]+)/.exec(key) ?? [];
+  const loaded = checkId ? null : await flagInputFor(db(), ship.id);
+  const flag = checkId
+    ? await db().fraudCheck.findFirst({ where: { id: checkId, projectId: ship.id, status: "flagged", kind: { in: ["double-dip", "fraudy", "precheck"] } }, select: { kind: true } })
+    : loaded ? evidenceFlags(loaded.input).find((item) => item.key === key) : undefined;
   if (!flag) return error("That flag is not on this ship any more.");
   return run(async () => {
     await db().$transaction(async (tx) => {

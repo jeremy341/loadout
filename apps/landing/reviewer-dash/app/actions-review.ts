@@ -646,6 +646,19 @@ export async function dismissShipFlag(formData: FormData): Promise<void> {
   revalidatePath("/", "layout");
 }
 
+export async function dismissFinding(projectId: number, key: string, reason: string): Promise<InPlaceResult> {
+  await requireReviewAction("reviewer");
+  if (!isRealId(projectId)) return { error: "Sample data. Nothing was saved." };
+  const fd = new FormData();
+  fd.set("ship", String(projectId));
+  fd.set("key", key);
+  fd.set("reason", reason);
+  const result = await dismissEvidenceFlag(IDLE, fd);
+  if (result.status === "error") return { error: result.message };
+  revalidatePath("/", "layout");
+  return saved();
+}
+
 export async function addProjectNote(formData: FormData): Promise<InPlaceResult> {
   const access = await requireReviewAction("reviewer");
   const projectId = Number(formData.get("projectId") ?? 0);

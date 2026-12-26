@@ -66,6 +66,9 @@ import { journalPhotos } from "@/reviewer-dash/lib/journalPhotos";
 import type { AiSplit } from "@/reviewer-dash/app/_components/AiSplitNotice";
 import { aiSuggestion, teamAiHours } from "@/reviewer-dash/lib/aiSuggestion";
 import { overlapOf } from "@/reviewer-dash/lib/overlap";
+import { aiFinding, approvedFinding, precheckFindings } from "@/reviewer-dash/lib/noteWording";
+import { latestPerKind } from "@/lib/platform/fraud/checks";
+import { checkDismissals } from "@/lib/platform/fraud/evidence-flags-data";
 import { PERSON_CUT_REASON } from "@/lib/platform/team-credit";
 import { checkAsOf, shipChecksForSeq } from "@/lib/platform/fraud/checks";
 import { doubleDipCheck } from "@/reviewer-dash/lib/doubleDipCheck";
@@ -455,7 +458,16 @@ export default async function ReviewDetail({
     ? null
     : aiSuggestion({ check: aiTimeCheck, claimed: payoutHours, prior: Number(p.prior_approved_hours) || 0, people: teamRows.length || 1 });
   // Hours another approval already covered. Not shown to someone on the project, and not on a ban proposal.
-  const overlap = isProposedBan || isOwn ? null : overlapOf(await dipPromise);
+  const flagged = (kind: string) => (isOwn || isProposedBan ? undefined : latestPerKind(shipChecks.current).find((row) => row.kind === kind && row.status === "flagged"));
+  const dipRow = flagged("double-dip");
+  const aiRow = flagged("fraudy");
+  const dismissals = isReal ? await checkDismissals(p.id) : {};
+  const overlap = isProposedBan || isOwn || (dipRow && dismissals[`check:${dipRow.id}`]) ? null : overlapOf(await dipPromise);
+  const findings = [
+    ...(dipRow && overlapOf(await dipPromise) ? [approvedFinding(`check:${dipRow.id}`, overlapOf(await dipPromise)!.where)] : []),
+    ...(aiRow ? [aiFinding(`check:${aiRow.id}`)] : []),
+    ...precheckFindings(flagged("precheck")),
+  ].map((finding) => ({ ...finding, dismissed: dismissals[finding.id] }));
   const splitDetail = aiTimeCheck?.detail as { humanSeconds?: unknown; aiSeconds?: unknown } | null | undefined;
   // Never shown to someone on the project: the check is the reviewers' evidence.
   // A team's cut is worked out person by person, from each one's own checked time.
@@ -766,6 +778,7 @@ export default async function ReviewDetail({
               defaultHours={suggestion && !finalStageVerdict ? suggestion.hours : formDefaultHours}
               aiSuggestion={suggestion ?? undefined}
               overlap={overlap ?? undefined}
+              findings={findings}
               aiStart={finalStageVerdict ? (p.first_pass_ai_hours != null ? round1(Number(p.first_pass_ai_hours)) : undefined) : suggestion?.aiHours}
               aiCheck={isOwn || !aiTimeCheck ? undefined : (suggestion?.aiHours ?? (Number(splitDetail?.aiSeconds) === 0 && Number(splitDetail?.humanSeconds) > 0 ? 0 : undefined))}
               aiMax={payoutHours - (Number(p.prior_approved_hours) || 0)}

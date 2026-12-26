@@ -205,3 +205,8 @@
 .rv-cut > span { flex: 1; min-width: 0; }
 .rv-cut > button { flex: none; }
 .rv-cut[data-applied] { border-color: var(--st-warn); background: var(--st-warn-soft); }
+.rf-findings { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.rf-finding { display: flex; flex-direction: column; gap: 6px; }
+.rf-finding-dismiss { display: flex; gap: 8px; }
+.rf-finding-dismiss > input { flex: 1; min-width: 0; }
+.rf-finding-dismiss > button { flex: none; }

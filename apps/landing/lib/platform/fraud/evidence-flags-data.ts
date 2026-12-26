@@ -76,6 +76,22 @@ export async function flagInputFor(client: Store, projectId: string): Promise<{ 
   };
 }
 
+export type Dismissal = { by: string; reason: string };
+
+// Which of a ship's flagged checks a reviewer has dismissed, by key, with who did it and why.
+export async function checkDismissals(seq: number, client?: Store): Promise<Record<string, Dismissal>> {
+  if (!client && !databaseConfigured()) return {};
+  try {
+    const store: Store = client ?? db();
+    const rows = await store.evidenceFlagDismissal.findMany({ where: { project: { seq }, key: { startsWith: "check:" } } });
+    const people = await store.person.findMany({ where: { id: { in: rows.map((row) => row.dismissedById) } }, select: { id: true, displayName: true } });
+    const names = new Map(people.map((person) => [person.id, person.displayName]));
+    return Object.fromEntries(rows.map((row) => [row.key, { by: names.get(row.dismissedById) ?? "A reviewer", reason: row.reason }]));
+  } catch {
+    return {};
+  }
+}
+
 export async function shipFlags(seq: number, client?: Store): Promise<ShownFlag[]> {
   if (!client && !databaseConfigured()) return [];
   try {

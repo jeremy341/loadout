@@ -1,5 +1,6 @@
-# Ready wording for the builder
+# What the checks flagged
 
-- Under "Note to the builder", a closed list "Add what needs fixing". Ticking writes a sentence into the note; unticking removes it. The list shows labels only.
-- A match with earlier approved work is offered first, marked "found". The note stays fully editable.
+- Under "Note to the builder": only what a check flagged on this ship (earlier approval, AI time, pre-check findings). Nothing flagged, nothing shown.
+- Tick to write the sentence into the note; untick to remove it. The note stays editable.
+- Each row can be dismissed with a reason, kept with who did it. A dismissed earlier approval no longer takes hours off.
 - The wording is ours and provisional.

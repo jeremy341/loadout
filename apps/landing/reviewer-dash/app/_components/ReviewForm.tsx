@@ -11,6 +11,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
+import type { AiSuggestion } from "@/reviewer-dash/lib/aiSuggestion";
 import { REVIEW_MACROS, MAX_REVIEW_NOTE_LENGTH, expandMacro, hasUnfilledMacroPlaceholder, showReviewMacroPrompt, type CustomReviewMacro } from "@/reviewer-dash/lib/reviewMacros";
 import { dismissReviewerMacroPrompt } from "@/reviewer-dash/app/actions";
 import { reviewProject, applySubmissionEdits, saveReviewDraft, claimForReview, endReviewClaim, sendVerdictOnLeave } from "@/reviewer-dash/app/actions";
@@ -340,6 +341,7 @@ export function ReviewForm({
   team = [],
   reviewFields = [],
   firstPass,
+  aiSuggestion,
   currentName,
   currentDescription,
   currentImageUrl,
@@ -377,6 +379,8 @@ export function ReviewForm({
   reviewFields?: ReviewField[];
   /** The first pass's own audit note + builder note, so the final reviewer
    * starts from what was already written instead of a blank form. */
+  /** Set when the AI time check found only AI-assisted time. */
+  aiSuggestion?: AiSuggestion;
   firstPass?: {
     technicalFeatures: string;
     deflationReason: string;
@@ -474,6 +478,21 @@ export function ReviewForm({
       setHoursInput(String(baseHours));
     }
   }, [baseHours]);
+
+  // The one-click switch between the AI suggestion and the full hours. The reason follows: the suggested text comes with the
+  // suggested hours, and leaves with them unless the reviewer rewrote it.
+  const applyHours = (next: number) => {
+    if (!aiSuggestion) return;
+    hoursEditedRef.current = true;
+    setHours(next);
+    setHoursInput(String(next));
+    const box = deflationReasonRef.current;
+    if (next === aiSuggestion.hours) {
+      if (box && !box.value.trim()) box.value = aiSuggestion.reason;
+      else if (!box) pendingDraft.current = { deflationReason: aiSuggestion.reason };
+    } else if (box && box.value === aiSuggestion.reason) box.value = "";
+    saveDraft({ hours: next });
+  };
 
   // The audit note is the one hard-to-redo part of a review, so it autosaves
   // to localStorage (this browser) and, debounced, to the project itself (any
@@ -591,6 +610,8 @@ export function ReviewForm({
       draft = { ...firstPass };
       setDraftSource("firstPass");
     }
+    // Nobody has written anything yet and the box starts at the suggestion, so its reason starts filled in too.
+    if (!draft && aiSuggestion && baseHours === aiSuggestion.hours) pendingDraft.current = { deflationReason: aiSuggestion.reason };
     if (!draft) return;
     if (typeof draft.technicalFeatures === "string" && technicalFeaturesRef.current) {
       technicalFeaturesRef.current.value = draft.technicalFeatures;
@@ -1207,6 +1228,14 @@ export function ReviewForm({
               className="w-28"
             />
           </InlineNumber>
+          {aiSuggestion && (
+            <Callout tone="warning" icon="important">
+              <p>AI time check: 100% AI-assisted. Counted at one third, that is {aiSuggestion.hours}h.</p>
+              <Button type="button" variant="outline" size="sm" onClick={() => applyHours(hours === aiSuggestion.hours ? claimedHours : aiSuggestion.hours)}>
+                {hours === aiSuggestion.hours ? `Restore ${claimedHours}h` : `Use ${aiSuggestion.hours}h`}
+              </Button>
+            </Callout>
+          )}
           {kind === "hardware" && (
             <Callout tone="info" icon="view">
               Hardware ship: check available Lapse recordings against the bill of materials. Recordings can come from linked Hackatime projects or a journal fallback. The parts need quantities and sources, and the

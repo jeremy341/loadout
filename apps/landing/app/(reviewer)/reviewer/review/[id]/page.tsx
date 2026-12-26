@@ -61,6 +61,8 @@ import { noFraudScore } from "@/lib/platform/fraud/no-score";
 import { fieldsForTrack } from "@/lib/platform/review-fields";
 import { ClampText } from "@/reviewer-dash/app/_components/ClampText";
 import { journalPhotos } from "@/reviewer-dash/lib/journalPhotos";
+import { aiSuggestion } from "@/reviewer-dash/lib/aiSuggestion";
+import { shipChecksForSeq } from "@/lib/platform/fraud/checks";
 import { doubleDipCheck } from "@/reviewer-dash/lib/doubleDipCheck";
 import { FraudNote } from "@/reviewer-dash/app/_components/FraudNote";
 import { DoubleDipBanner } from "@/reviewer-dash/app/_components/DoubleDipBanner";
@@ -337,6 +339,7 @@ export default async function ReviewDetail({
     hackatimeHours: hasHackatimeData ? hackatimeTotalSeconds / 3600 : null,
   });
   const payoutHours = hours;
+  const aiTimeCheck = isReal ? ((await shipChecksForSeq(p.id)).current.find((row) => row.kind === "fraudy" && row.status !== "error") ?? null) : null;
   const ownerJournalHoursOnly = sumHours(ownerJournals, true);
 
   const acceptedCollaborators = allCollaborators.filter((c) => c.status === "accepted");
@@ -373,6 +376,9 @@ export default async function ReviewDetail({
 
   // first_pass_hours is a Postgres numeric column the driver returns as a
   // string, so it has to go through Number() before any hours math.
+  const suggestion = isProposedBan
+    ? null
+    : aiSuggestion({ check: aiTimeCheck, claimed: payoutHours, prior: Number(p.prior_approved_hours) || 0, people: 1 + acceptedCollaborators.length });
   const formDefaultHours =
     secondPassStage && p.second_pass_hours != null
       ? Number(p.second_pass_hours)
@@ -664,7 +670,9 @@ export default async function ReviewDetail({
               repoUrl={p.repo_url}
               demoUrl={p.demo_url}
               claimedHours={payoutHours}
-              defaultHours={formDefaultHours}
+              // A first pass nobody has started opens at the suggestion; a later pass keeps what the earlier one decided.
+              defaultHours={suggestion && !finalStageVerdict ? suggestion.hours : formDefaultHours}
+              aiSuggestion={suggestion ?? undefined}
               journalDeflatedHours={journalDeflatedHours}
               isSuper={access.isOwner}
               canEditSubmission={access.canEditSubmission}

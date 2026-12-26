@@ -111,7 +111,8 @@ export function projectRow(
     review_note: ship.reviewNote ?? "",
     review_note_by: "",
     approved_hours: ship.status === "approved" ? ship.approvedMinutes / 60 : null,
-    prior_approved_hours: ship.isUpdate && ship.status !== "approved" ? ship.approvedMinutes / 60 : 0,
+    // Hours approved before are never paid again, however the project came back: the server counts them on every verdict.
+    prior_approved_hours: ship.status !== "approved" ? ship.approvedMinutes / 60 : 0,
     image_url: "",
     level: 1,
     track: ship.track,

@@ -2510,7 +2510,7 @@ html[data-density="compact"] .rv-page {
   border-radius: var(--r-control);
   box-shadow: var(--shadow-floating);
   pointer-events: none;
-  animation: hc-tooltip-in 0.12s ease-out;
+  animation: hc-tooltip-in var(--t-leave) var(--ease);
 }
 
 .hc-tooltip[data-below] {
@@ -2851,7 +2851,7 @@ html[data-density="compact"] .rv-page {
   content: "›";
   width: 10px;
   color: var(--muted);
-  transition: transform 0.1s ease;
+  transition: transform var(--t-quick) var(--ease);
 }
 
 .hc-diff-file[open] > summary::before {
@@ -2981,12 +2981,12 @@ html[data-density="compact"] .rv-page {
     opacity: 1;
     transform: none;
     transition:
-      opacity 0.18s var(--ease-slide),
-      transform 0.18s var(--ease-slide);
+      opacity var(--t-enter) var(--ease),
+      transform var(--t-enter) var(--ease);
   }
   html:not([data-motion-paused="true"]) .hc-dialog[open]::backdrop {
     opacity: 1;
-    transition: opacity 0.18s ease;
+    transition: opacity var(--t-enter) ease;
   }
   @starting-style {
     html:not([data-motion-paused="true"]) .hc-dialog[open] {
@@ -3004,24 +3004,24 @@ html[data-density="compact"] .rv-page {
       transform: var(--dialog-from, translateY(8px) scale(0.98));
       pointer-events: none;
       transition:
-        opacity 0.13s ease,
-        transform 0.13s ease,
-        overlay 0.13s allow-discrete,
-        display 0.13s allow-discrete;
+        opacity var(--t-leave) ease,
+        transform var(--t-leave) ease,
+        overlay var(--t-leave) allow-discrete,
+        display var(--t-leave) allow-discrete;
     }
     html:not([data-motion-paused="true"]) .hc-dialog[open] {
       transition:
-        opacity 0.18s var(--ease-slide),
-        transform 0.18s var(--ease-slide),
-        overlay 0.18s allow-discrete,
-        display 0.18s allow-discrete;
+        opacity var(--t-enter) var(--ease),
+        transform var(--t-enter) var(--ease),
+        overlay var(--t-enter) allow-discrete,
+        display var(--t-enter) allow-discrete;
     }
     html:not([data-motion-paused="true"]) .hc-dialog:not([open])::backdrop {
       opacity: 0;
       transition:
-        opacity 0.13s ease,
-        overlay 0.13s allow-discrete,
-        display 0.13s allow-discrete;
+        opacity var(--t-leave) ease,
+        overlay var(--t-leave) allow-discrete,
+        display var(--t-leave) allow-discrete;
     }
   }
   @supports selector(::details-content) {
@@ -3029,25 +3029,116 @@ html[data-density="compact"] .rv-page {
       opacity: 0;
       translate: 0 -4px;
       transition:
-        opacity 0.13s ease,
-        translate 0.13s ease,
-        content-visibility 0.13s allow-discrete;
+        opacity var(--t-leave) ease,
+        translate var(--t-leave) ease,
+        content-visibility var(--t-leave) allow-discrete;
     }
     html:not([data-motion-paused="true"]) .hc-nav-menu[open]::details-content {
       opacity: 1;
       translate: none;
+      transition-duration: var(--t-enter);
     }
   }
   html:not([data-motion-paused="true"]) :is(.hc-select-menu, .hc-rv-floating) {
     transition:
-      opacity 0.15s var(--ease-slide),
-      translate 0.15s var(--ease-slide);
+      opacity var(--t-enter) var(--ease),
+      translate var(--t-enter) var(--ease);
   }
   @starting-style {
     html:not([data-motion-paused="true"]) :is(.hc-select-menu, .hc-rv-floating) {
       opacity: 0;
       translate: 0 -4px;
     }
+  }
+}
+/* ---- Feedback and content motion (.ulpi/design/staff-builder-motion.md). All of it is opt-in: nothing here applies under reduced
+   motion or the Reduce motion setting. ---- */
+@media (prefers-reduced-motion: no-preference) {
+  /* A page's blocks arrive with a short fade and rise. A block holding a tab strip stays put, so its sliding pill can be followed;
+     its own blocks arrive instead. The zero specificity of :where leaves any block with its own animation alone. */
+  :where(html:not([data-motion-paused="true"]) .rv-main > :not(dialog, .hc-tabs, :has(.hc-tabs))),
+  :where(html:not([data-motion-paused="true"]) .rv-main > :has(.hc-tabs) > :not(dialog, .hc-tabs, :has(.hc-tabs))) {
+    animation: rv-enter var(--t-enter) var(--ease) backwards;
+  }
+
+  /* Dropdowns and notes that appear under their button. */
+  html:not([data-motion-paused="true"]) :is(.fd-menu[open] > .fd-menu-panel, .rv-info-panel) {
+    animation: rv-drop-in var(--t-enter) var(--ease) backwards;
+  }
+
+  /* Hover and press. */
+  html:not([data-motion-paused="true"]) :is(.hc-details, .fd-menu, .fd-fold) > summary {
+    transition:
+      background-color var(--t-quick) ease,
+      transform var(--t-press) var(--ease);
+  }
+  html:not([data-motion-paused="true"]) .fd-menu > summary:active {
+    transform: scale(0.98);
+  }
+  html:not([data-motion-paused="true"]) .hc-tab {
+    transition:
+      background-color var(--t-quick) ease,
+      color var(--t-quick) ease,
+      transform var(--t-press) var(--ease);
+  }
+  html:not([data-motion-paused="true"]) .hc-tab:active {
+    transform: scale(0.97);
+  }
+  html:not([data-motion-paused="true"]) .hc-details > summary::before {
+    transition: transform var(--t-fold) var(--ease);
+  }
+
+  /* Disclosures open and close to their own height. Browsers that cannot animate to an automatic height switch at once. The
+     content is clipped only while it moves, so a dropdown inside an open one is not cut off. */
+  @supports (interpolate-size: allow-keywords) and selector(::details-content) {
+    html:not([data-motion-paused="true"]) :is(.hc-details, .fd-fold) {
+      interpolate-size: allow-keywords;
+    }
+    html:not([data-motion-paused="true"]) :is(.hc-details, .fd-fold)::details-content {
+      block-size: 0;
+      overflow: clip;
+      opacity: 0;
+      transition:
+        block-size var(--t-fold) var(--ease),
+        opacity var(--t-fold) var(--ease),
+        content-visibility var(--t-fold) allow-discrete;
+    }
+    html:not([data-motion-paused="true"]) :is(.hc-details, .fd-fold)[open]::details-content {
+      block-size: auto;
+      overflow: visible;
+      opacity: 1;
+      transition:
+        block-size var(--t-fold) var(--ease),
+        opacity var(--t-fold) var(--ease),
+        overflow 0s linear var(--t-fold) allow-discrete,
+        content-visibility var(--t-fold) allow-discrete;
+    }
+  }
+}
+@media (hover: hover) {
+  .hc-details > summary:hover,
+  .fd-fold > summary:hover {
+    background: var(--surface-hover);
+  }
+  /* These sit flush with their panel's text, so a tint would have no room around the words. */
+  :is(.fd-secondary, .fd-other) .hc-details > summary:hover {
+    background: transparent;
+    color: var(--accent);
+  }
+}
+.fd-fold > summary {
+  border-radius: var(--r-control);
+}
+@keyframes rv-enter {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+@keyframes rv-drop-in {
+  from {
+    opacity: 0;
+    translate: 0 -4px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

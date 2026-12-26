@@ -28,6 +28,10 @@
 .pf .pf-sg-hours { color: var(--pf-paper-title); font: 400 var(--pf-text-36)/1 var(--pf-font-wordmark); font-variant-numeric: tabular-nums; }
 .pf .pf-sg-arrow { color: var(--pf-mut); font-size: var(--pf-text-22); line-height: 1; }
 .pf .pf-sg-card:hover .pf-sg-arrow, .pf .pf-sg-card:focus-visible .pf-sg-arrow { color: var(--pf-link); }
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion-paused="true"]) .pf .pf-sg-arrow { transition: translate var(--pf-dur-fast) var(--pf-ease); }
+  html:not([data-motion-paused="true"]) .pf .pf-sg-card:is(:hover, :focus-visible) .pf-sg-arrow { translate: var(--pf-space-1) 0; }
+}
 
 /* At the larger reading sizes a card shows its whole title. */
 html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-sg-title-text { display: block; overflow: visible; -webkit-line-clamp: none; line-clamp: none; }

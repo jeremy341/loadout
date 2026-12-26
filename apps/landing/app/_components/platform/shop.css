@@ -100,7 +100,10 @@
   .pf .pf-shop-go { opacity: 1; color: var(--pf-mut); }
 }
 @media (prefers-reduced-motion: no-preference) {
-  html:not([data-motion-paused="true"]) .pf .pf-shop-go { transition: opacity var(--pf-dur-fast) var(--pf-ease); }
+  html:not([data-motion-paused="true"]) .pf .pf-shop-go { transition: opacity var(--pf-dur-fast) var(--pf-ease), translate var(--pf-dur-fast) var(--pf-ease); }
+  html:not([data-motion-paused="true"]) .pf .pf-shop-card:is(:hover, :focus-within) .pf-shop-go { translate: var(--pf-space-1) 0; }
+  html:not([data-motion-paused="true"]) .pf .pf-shop-arrow { transition: transform var(--pf-dur-fast) var(--pf-ease); }
+  html:not([data-motion-paused="true"]) .pf .pf-shop-arrow:active:not(:disabled) { transform: scale(0.95); }
 }
 /* The Ore price: the gem, the price after your discount in the mono face, the price before it struck through. No frame. */
 .pf .pf-shop-chip { display: inline-flex; align-items: center; gap: var(--pf-space-2); max-width: 100%; }

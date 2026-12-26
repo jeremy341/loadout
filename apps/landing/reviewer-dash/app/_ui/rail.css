@@ -288,7 +288,7 @@
   display: none;
 }
 .rv-frame[data-ready="true"] .rv-rail {
-  transition: width 0.12s ease;
+  transition: width var(--t-leave) var(--ease);
 }
 .rv-rail[data-collapsed="true"] {
   width: 56px;
@@ -407,14 +407,14 @@
 }
 .rv-rail-group .rv-rail-reveal {
   transition:
-    grid-template-rows 0.2s var(--ease-slide),
-    visibility 0.2s;
+    grid-template-rows var(--t-fold) var(--ease),
+    visibility var(--t-fold);
 }
 .rv-rail-caret {
   flex: none;
   margin-left: auto;
   color: var(--muted);
-  transition: transform 0.12s ease;
+  transition: transform var(--t-fold) var(--ease);
 }
 .rv-rail-group[data-open="true"] .rv-rail-caret {
   transform: rotate(180deg);

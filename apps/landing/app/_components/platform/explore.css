@@ -51,6 +51,10 @@
 .pf .pf-explore-card-link:focus-visible::after { outline: var(--pf-bw-2) solid var(--pf-focus); outline-offset: 3px; }
 .pf .pf-explore-arrow { flex: none; color: var(--pf-mut); }
 .pf .pf-explore-card:is(:hover, :focus-within) :is(.pf-explore-card-link, .pf-explore-arrow) { color: var(--pf-link); }
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion-paused="true"]) .pf .pf-explore-arrow { transition: translate var(--pf-dur-fast) var(--pf-ease); }
+  html:not([data-motion-paused="true"]) .pf .pf-explore-card:is(:hover, :focus-within) .pf-explore-arrow { translate: var(--pf-space-1) 0; }
+}
 .pf .pf-explore-card-text { display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; margin: 0; color: var(--pf-mut); font-size: var(--pf-text-body); line-height: 1.6; }
 /* Two rows: the builder has a full line, so the name is never squeezed by the stage and the counts under it. */
 .pf .pf-explore-foot {

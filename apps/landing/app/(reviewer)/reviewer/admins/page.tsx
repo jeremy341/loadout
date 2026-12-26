@@ -1,5 +1,6 @@
 import "@/reviewer-dash/app/_ui/stacked-table.css";
-import type { ReactNode } from "react";
+import Link from "next/link";
+import SlidingPill from "@/reviewer-dash/app/_ui/SlidingPill";
 import { ActionsHeader } from "@/reviewer-dash/app/_components/ActionsHeader";
 import {
   requirePage,
@@ -38,18 +39,19 @@ import {
   ActionButton,
   Badge,
   ButtonLink,
+  Callout,
   Card,
   CardHeader,
+  CountBadge,
   Details,
   EmptyRow,
   Flash,
   Input,
   Mono,
   Muted,
+  NativeSelect,
   PageHeader,
   Table,
-  TextLink,
-  type GlyphName,
 } from "@/reviewer-dash/app/_ui/ui";
 
 export const dynamic = "force-dynamic";
@@ -77,105 +79,25 @@ function Person({ id, names }: { id: string; names: Map<string, string> }) {
   );
 }
 
-function SlackIdForm({
-  action,
-  label,
-  withName = false,
-}: {
-  action: (formData: FormData) => Promise<void>;
-  label: string;
-  withName?: boolean;
-}) {
-  return (
-    <div className="px-4 pb-4">
-      <Details summary={label}>
-        <form action={action} className="flex flex-wrap items-end gap-2">
-      {withName && <Input name="name" placeholder="Name (optional)" aria-label="Name (optional)" className="max-w-48" />}
-          <Input name="slackId" required placeholder="Handle or Slack ID" aria-label={`${label}, handle`} className="hc-mono max-w-56" />
-          <ActionButton icon="member-add" pendingLabel="Adding...">
-            {label}
-          </ActionButton>
-        </form>
-      </Details>
-    </div>
-  );
-}
+type RoleKey = "owner" | "reviewer" | "integrity" | "helper" | "fulfiller" | "moderator" | "lead";
+type TeamAction = (formData: FormData) => Promise<void>;
 
-function PeopleCard({
-  title,
-  icon,
-  ids,
-  names,
-  add,
-  addLabel,
-  remove,
-  note,
-}: {
-  title: string;
-  icon: GlyphName;
-  ids: string[];
-  names: Map<string, string>;
-  add: (formData: FormData) => Promise<void>;
-  addLabel: string;
-  remove: (formData: FormData) => Promise<void>;
-  note?: ReactNode;
-}) {
-  return (
-    <Card padding="flush">
-      <CardHeader title={title} icon={icon} count={ids.length} />
-      <SlackIdForm action={add} label={addLabel} />
-      {note && <p className="hc-caption px-4 pb-4 text-sm">{note}</p>}
-      <div className="stk">
-        <Table headers={["Person", <ActionsHeader key="a" />]}>
-          {ids.map((id) => (
-            <tr key={id}>
-              <td className="font-bold">
-                <Person id={id} names={names} />
-              </td>
-              <td className="text-right" data-end>
-                <form action={remove}>
-                  <input type="hidden" name="slackId" value={id} />
-                  <ActionButton variant="ghost" size="sm" pendingLabel="Removing..." confirm={`Remove ${names.get(id) ?? id}?`}>
-                    Remove
-                  </ActionButton>
-                </form>
-              </td>
-            </tr>
-          ))}
-          {ids.length === 0 && <EmptyRow colSpan={2} title="Nobody yet" icon={icon} />}
-        </Table>
-      </div>
-    </Card>
-  );
-}
+// Every role on the page, in the order it is listed. Owners have no add or remove: they come from the deployment settings. A reviewer
+// is removed on their own page, with a reason, so there is no remove here.
+const ROLES: { key: RoleKey; label: string; badge: string; add?: TeamAction; remove?: TeamAction; about: string }[] = [
+  { key: "owner", label: "Owners", badge: "Owner", about: "Owners can do everything. They come from the owner list in the deployment settings only. Change it there and redeploy; it can't be changed from this site or the database." },
+  { key: "reviewer", label: "Reviewers", badge: "Reviewer", add: addReviewer, about: "Reviewers only work the review queue. Final reviewer, queue scope (software or hardware), edit-submission access and removal are on each reviewer's page." },
+  { key: "integrity", label: "Integrity reviewers", badge: "Integrity reviewer", add: addFraudReviewer, remove: removeFraudReviewer, about: "Sees the Fraud reviews tab (AI-use and double-dip flags) and nothing else. Final reviewers already see it." },
+  { key: "helper", label: "Helpers", badge: "Helper", add: addHelperAction, remove: removeHelperAction, about: "Helpers answer tickets. Nothing else on this site opens for them." },
+  { key: "fulfiller", label: "Fulfillers", badge: "Fulfiller", add: addFulfillerAction, remove: removeFulfillerAction, about: "Fulfillers pack and ship orders. Nothing else on this site opens for them. Someone still holding open orders can't be removed until those are taken over or finished." },
+  { key: "moderator", label: "Moderators", badge: "Moderator", add: addModerator, remove: removeModerator, about: "Moderators read reports, violations and bans, close reports, warn builders and propose bans. Only an owner confirms or lifts a ban." },
+  { key: "lead", label: "Fulfilment leads", badge: "Fulfilment lead", add: addFulfilmentLead, remove: removeFulfilmentLead, about: "A lead works the order queue like a fulfiller, and can also take over a claim, mark an order delivered and approve an over-budget order someone else flagged. Cancelling, refunds and corrections stay with owners." },
+];
 
-// The two roles LOADOUT added (lib/reviewer/access.ts): each is one grant on the person's team row, added and removed here.
-function DeskRoleCards({ admins, names }: { admins: { slack_id: string; permissions: string[] }[]; names: Map<string, string> }) {
-  return (
-    <>
-      <PeopleCard
-        title="Moderators"
-        icon="private"
-        names={names}
-        ids={admins.filter((a) => a.permissions.includes(MODERATOR)).map((a) => a.slack_id)}
-        add={addModerator}
-        addLabel="Add moderator"
-        remove={removeModerator}
-        note="Moderators read reports, violations and bans, close reports, warn builders and propose bans. Only an owner confirms or lifts a ban."
-      />
-
-      <PeopleCard
-        title="Fulfilment leads"
-        icon="package"
-        names={names}
-        ids={admins.filter((a) => a.permissions.includes(FULFILMENT_LEAD)).map((a) => a.slack_id)}
-        add={addFulfilmentLead}
-        addLabel="Add fulfilment lead"
-        remove={removeFulfilmentLead}
-        note="A lead works the order queue like a fulfiller, and can also take over a claim, mark an order delivered and approve an over-budget order someone else flagged. Cancelling, refunds and corrections stay with owners."
-      />
-    </>
-  );
+// The one add form hands its fields to the picked role's own action, which checks access and writes the team log itself.
+async function addPerson(formData: FormData): Promise<void> {
+  "use server";
+  await ROLES.find((role) => role.key === formData.get("role"))?.add?.(formData);
 }
 
 // The admin marker (lib/platform/impersonation.ts) is not a team permission. It is listed only while someone holds it.
@@ -210,157 +132,158 @@ function AdminMarkerCard({ holders }: { holders: { id: string; displayName: stri
   );
 }
 
-export default async function AdminsPage({ searchParams }: { searchParams: Promise<{ error?: string; ok?: string }> }) {
+export default async function AdminsPage({ searchParams }: { searchParams: Promise<{ error?: string; ok?: string; role?: string }> }) {
   await requirePage("owner");
-  const { error, ok } = await searchParams;
+  const { error, ok, role: picked } = await searchParams;
   const [owners, admins, helpers, fulfillers, secondPassIds, markers] = await Promise.all([ownerSlackIds(), listAdmins(), listHelpers(), listFulfillers(), secondPassSlackIds(), databaseConfigured() ? adminMarkerHolders() : []]);
-  const reviewers = admins.filter(
-    (a) => a.permissions.includes(REVIEW) && !a.permissions.includes(NO_REVIEW),
-  );
   const names = await slackHandles([...owners, ...[...helpers, ...fulfillers].map((p) => p.slack_user_id), ...admins.map((a) => a.slack_id)]);
+
+  const withGrant = (grant: string) => admins.filter((a) => a.permissions.includes(grant)).map((a) => a.slack_id);
+  const reviewers = new Map(admins.filter((a) => a.permissions.includes(REVIEW) && !a.permissions.includes(NO_REVIEW)).map((a) => [a.slack_id, a]));
+  for (const [id, reviewer] of reviewers) if (reviewer.name) names.set(id, reviewer.name);
+  const holders: Record<RoleKey, Set<string>> = {
+    owner: new Set(owners),
+    reviewer: new Set(reviewers.keys()),
+    integrity: new Set(withGrant(FRAUD_REVIEW)),
+    helper: new Set(helpers.map((h) => h.slack_user_id)),
+    fulfiller: new Set(fulfillers.map((f) => f.slack_user_id)),
+    moderator: new Set(withGrant(MODERATOR)),
+    lead: new Set(withGrant(FULFILMENT_LEAD)),
+  };
+  const filter = ROLES.find((role) => role.key === picked);
+  const everyone = [...new Set(ROLES.flatMap((role) => [...holders[role.key]]))];
+  const shown = filter ? everyone.filter((id) => holders[filter.key].has(id)) : everyone;
 
   return (
     <div className="flex flex-col gap-6 [&>header]:mb-0">
       <PageHeader
         title="Team & roles"
-        description="Owners can do everything. Reviewers only work the review queue, helpers only work tickets, fulfillers only work the order queue, moderators only work reports and bans. Staff are added and removed here and nowhere else, and every change is written to the team log."
+        description="Staff are added and removed here and nowhere else. Every change is written to the team log."
         actions={
-          <ButtonLink href="/review/pay" variant="outline" size="sm" icon="purse-fill">
-            Reviewer pay
-          </ButtonLink>
+          <>
+            <ButtonLink href="/reviewers" variant="ghost" size="sm">
+              Reviewer stats
+            </ButtonLink>
+            <ButtonLink href="/review/pay" variant="outline" size="sm" icon="purse-fill">
+              Reviewer pay
+            </ButtonLink>
+          </>
         }
       />
 
       <TeamDataNote />
 
       {(error || ok) && <Flash error={error} ok={ok} />}
+      {owners.length === 0 && <Callout tone="danger">Nobody is an owner. No owner is set in the deployment settings.</Callout>}
 
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+      <Card>
+        <CardHeader title="Add person" icon="member-add" />
+        <form action={addPerson} aria-label="Add person" className="flex flex-wrap items-end gap-2">
+          <NativeSelect name="role" required defaultValue={filter?.add ? filter.key : ""} key={filter?.key ?? "all"} aria-label="Role">
+            <option value="" disabled>
+              Pick a role
+            </option>
+            {ROLES.filter((role) => role.add).map((role) => (
+              <option key={role.key} value={role.key}>
+                {role.badge}
+              </option>
+            ))}
+          </NativeSelect>
+          <Input name="slackId" required placeholder="Handle or Slack ID" aria-label="Handle or Slack ID" className="hc-mono max-w-56" />
+          <Input name="name" placeholder="Name (reviewers, optional)" aria-label="Name (reviewers only, optional)" className="max-w-56" />
+          <ActionButton icon="member-add" pendingLabel="Adding...">
+            Add person
+          </ActionButton>
+        </form>
+      </Card>
+
+      <div className="flex flex-col gap-3">
+        <nav className="hc-tabs hc-tabs-wrap" aria-label="Filter by role">
+          <SlidingPill id="team-roles" />
+          <Link href="/admins" aria-current={filter ? undefined : "page"} className="hc-tab">
+            Everyone <CountBadge>{everyone.length}</CountBadge>
+          </Link>
+          {ROLES.map((role) => (
+            <Link key={role.key} href={`/admins?role=${role.key}`} aria-current={filter?.key === role.key ? "page" : undefined} className="hc-tab">
+              {role.label} <CountBadge>{holders[role.key].size}</CountBadge>
+            </Link>
+          ))}
+        </nav>
+
         <Card padding="flush">
-          <CardHeader title="Owners" icon="admin-badge" count={owners.length} />
           <div className="stk">
-            <Table headers={["Owner"]}>
-              {owners.map((id) => (
-                <tr key={id}>
+            <Table headers={["Person", "Roles"]}>
+              {shown.map((id) => (
+                <tr key={id} className="align-top">
                   <td className="font-bold">
                     <Person id={id} names={names} />
                   </td>
+                  <td data-label="Roles">
+                    <ul className="flex flex-col gap-2">
+                      {ROLES.filter((role) => holders[role.key].has(id)).map((role) => (
+                        <li key={role.key} className="flex flex-wrap items-center gap-2">
+                          <Badge>{role.badge}</Badge>
+                          {role.key === "owner" && <Muted className="text-xs">Set in deployment settings</Muted>}
+                          {role.key === "reviewer" && (
+                            <ReviewerAccess id={id} permissions={reviewers.get(id)?.permissions ?? []} finalReviewer={secondPassIds.includes(id)} />
+                          )}
+                          {role.remove && (
+                            <form action={role.remove}>
+                              <input type="hidden" name="slackId" value={id} />
+                              <ActionButton variant="ghost" size="sm" pendingLabel="Removing..." confirm={`Remove ${names.get(id) ?? id}?`}>
+                                Remove<span className="sr-only"> {role.badge} role from {names.get(id) ?? id}</span>
+                              </ActionButton>
+                            </form>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </td>
                 </tr>
               ))}
-              {owners.length === 0 && (
-                <EmptyRow colSpan={1} title="Nobody is an owner" icon="admin-badge">
-                  No owner is set in the deployment settings.
-                </EmptyRow>
-              )}
-            </Table>
-          </div>
-          <p className="hc-caption p-4 text-sm">
-            Owners come from the owner list in the deployment settings only. Change it there and redeploy; it
-            can&apos;t be changed from this site or the database.
-          </p>
-        </Card>
-
-        <Card padding="flush">
-          <CardHeader
-            title="Reviewers"
-            icon="checkmark"
-            count={reviewers.length}
-            action={
-              <ButtonLink href="/reviewers" variant="ghost" size="sm">
-                Stats and settings
-              </ButtonLink>
-            }
-          />
-          <SlackIdForm action={addReviewer} label="Add reviewer" withName />
-          <p className="hc-caption px-4 pb-4 text-sm">
-            Final reviewer, queue scope (software or hardware), edit-submission access and removal are on each reviewer&apos;s page.
-          </p>
-          <div className="stk">
-            <Table headers={["Reviewer", "Handle", "Access", <ActionsHeader key="a" />]}>
-              {reviewers.map((r) => {
-                const scope = reviewQueueScopeFor(r.permissions);
-                const finalReviewer = r.permissions.includes(SECOND_PASS) || secondPassIds.includes(r.slack_id);
-                const href = `/reviewers/${encodeURIComponent(r.slack_id)}`;
-                return (
-                  <tr key={r.slack_id}>
-                    <td>
-                      <TextLink href={href} className="font-bold">
-                        {r.name || r.slack_id}
-                      </TextLink>
-                    </td>
-                    <td>
-                      <Mono>{r.slack_id}</Mono>
-                    </td>
-                    <td data-label="Access">
-                      <div className="flex flex-wrap gap-1">
-                        {finalReviewer && <Badge outline>Final reviewer</Badge>}
-                        {scope !== "both" && (
-                          <Badge outline>
-                            <span className="capitalize">{scope}</span> only
-                          </Badge>
-                        )}
-                        {r.permissions.includes(EDIT_SUBMISSION) && <Badge outline>Edits submissions</Badge>}
-                        {!finalReviewer && scope === "both" && !r.permissions.includes(EDIT_SUBMISSION) && (
-                          <Muted>-</Muted>
-                        )}
-                      </div>
-                    </td>
-                    <td className="text-right" data-end>
-                      <ButtonLink href={href} variant="ghost" size="sm">
-                        Manage
-                      </ButtonLink>
-                    </td>
-                  </tr>
-                );
-              })}
-              {reviewers.length === 0 && <EmptyRow colSpan={4} title="No reviewers yet" icon="checkmark" />}
+              {shown.length === 0 && <EmptyRow colSpan={2} title="Nobody yet" />}
             </Table>
           </div>
         </Card>
 
-        <PeopleCard
-          title="Integrity reviewers"
-          icon="view"
-          names={names}
-          ids={admins.filter((a) => a.permissions.includes(FRAUD_REVIEW)).map((a) => a.slack_id)}
-          add={addFraudReviewer}
-          addLabel="Add integrity reviewer"
-          remove={removeFraudReviewer}
-          note="Sees the Fraud reviews tab (AI-use and double-dip flags) and nothing else. Final reviewers already see it."
-        />
-
-        <PeopleCard
-          title="Helpers"
-          icon="support-fill"
-          names={names}
-          ids={helpers.map((h) => h.slack_user_id)}
-          add={addHelperAction}
-          addLabel="Add helper"
-          remove={removeHelperAction}
-          note="Helpers answer tickets. Nothing else on this site opens for them."
-        />
-
-        <PeopleCard
-          title="Fulfillers"
-          icon="package-seam"
-          names={names}
-          ids={fulfillers.map((f) => f.slack_user_id)}
-          add={addFulfillerAction}
-          addLabel="Add fulfiller"
-          remove={removeFulfillerAction}
-          note="Fulfillers pack and ship orders. Nothing else on this site opens for them. Someone still holding open orders can't be removed until those are taken over or finished."
-        />
-
-        <DeskRoleCards admins={admins} names={names} />
-
-        <AdminMarkerCard holders={markers} />
-
-        <SelfReviewCard />
+        <Details summary="What each role can do">
+          <dl className="flex flex-col gap-3 text-sm">
+            {ROLES.map((role) => (
+              <div key={role.key}>
+                <dt className="font-bold">{role.label}</dt>
+                <dd className="hc-caption m-0">{role.about}</dd>
+              </div>
+            ))}
+          </dl>
+        </Details>
       </div>
+
+      <AdminMarkerCard holders={markers} />
+
+      <SelfReviewCard />
 
       <div id="team-log">
         <TeamLog />
       </div>
     </div>
+  );
+}
+
+// What a reviewer's access covers, and the way to their page, where it is changed and where they are removed.
+function ReviewerAccess({ id, permissions, finalReviewer }: { id: string; permissions: string[]; finalReviewer: boolean }) {
+  const scope = reviewQueueScopeFor(permissions);
+  return (
+    <>
+      {(finalReviewer || permissions.includes(SECOND_PASS)) && <Badge outline>Final reviewer</Badge>}
+      {scope !== "both" && (
+        <Badge outline>
+          <span className="capitalize">{scope}</span> only
+        </Badge>
+      )}
+      {permissions.includes(EDIT_SUBMISSION) && <Badge outline>Edits submissions</Badge>}
+      <ButtonLink href={`/reviewers/${encodeURIComponent(id)}`} variant="ghost" size="sm">
+        Manage
+      </ButtonLink>
+    </>
   );
 }

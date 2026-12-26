@@ -68,3 +68,21 @@ describe("staff names on the desk", () => {
     expect(html).not.toContain("cmowner");
   });
 });
+
+describe("the one team list", () => {
+  const render = async (params: { role?: string }) => renderToStaticMarkup(await (await import("./admins/page")).default({ searchParams: Promise.resolve(params) }));
+
+  test("an owner has no remove, and a helper's remove names the role", async () => {
+    const html = await render({});
+    expect(html).toContain("Set in deployment settings");
+    expect(html).toContain("Helper role from Sam Field");
+    expect(html).not.toContain("Owner role from");
+    expect(html).not.toContain('value="cmowner"');
+  });
+
+  test("the role filter keeps only that role's people", async () => {
+    const html = await render({ role: "helper" });
+    expect(html).toContain("Sam Field");
+    expect(html).not.toContain("Jane Doe");
+  });
+});

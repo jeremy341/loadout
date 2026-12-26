@@ -164,37 +164,23 @@ export default async function OperationsPage({ searchParams }: {
         </div>
       ) : (
         <Card>
-          <EmptyState title="No operations scheduled">Use the form below to schedule the first operation.</EmptyState>
+          <EmptyState title="No operations scheduled">Schedule the first one below.</EmptyState>
         </Card>
       )}
-      {operations.length ? (
-        <Card className="ops-flat">
-          <Details summary="Schedule a new operation" open={Boolean(query.error) && !query.slug}>
-            <div className="pt-3">
-              <form action={createOperation} className="flex flex-col gap-3">
-                <Field label="Name"><Input name="name" required maxLength={120} /></Field>
-                <Field label="Slug"><Input name="slug" required maxLength={64} pattern="[a-z0-9][a-z0-9\-]{0,63}" /></Field>
-                <Field label="Start (UTC)"><Input name="startsAt" type="datetime-local" required /></Field>
-                <Field label="End (UTC)"><Input name="endsAt" type="datetime-local" required /></Field>
-                <ReasonField name="reason" />
-                <ActionButton>Create operation</ActionButton>
-              </form>
-            </div>
-          </Details>
-        </Card>
-      ) : (
-        <Card>
-          <CardHeader title="Create operation" />
-          <form action={createOperation} className="flex flex-col gap-3">
-            <Field label="Name"><Input name="name" required maxLength={120} /></Field>
-            <Field label="Slug"><Input name="slug" required maxLength={64} pattern="[a-z0-9][a-z0-9\-]{0,63}" /></Field>
-            <Field label="Start (UTC)"><Input name="startsAt" type="datetime-local" required /></Field>
-            <Field label="End (UTC)"><Input name="endsAt" type="datetime-local" required /></Field>
-            <ReasonField name="reason" />
-            <ActionButton>Create operation</ActionButton>
-          </form>
-        </Card>
-      )}
+      <Card className="ops-flat">
+        <Details summary={operations.length ? "Schedule a new operation" : "Create operation"} open={Boolean(query.error) && !query.slug}>
+          <div className="pt-3">
+            <form action={createOperation} className="flex flex-col gap-3">
+              <Field label="Name"><Input name="name" required maxLength={120} /></Field>
+              <Field label="Slug"><Input name="slug" required maxLength={64} pattern="[a-z0-9][a-z0-9\-]{0,63}" /></Field>
+              <Field label="Start (UTC)"><Input name="startsAt" type="datetime-local" required /></Field>
+              <Field label="End (UTC)"><Input name="endsAt" type="datetime-local" required /></Field>
+              <ReasonField name="reason" />
+              <ActionButton>Create operation</ActionButton>
+            </form>
+          </div>
+        </Details>
+      </Card>
     </div>
   );
 }

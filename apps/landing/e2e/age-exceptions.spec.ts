@@ -26,7 +26,9 @@ test("an owner can grant an age exception after server validation", async ({ con
     await actAs(context, "owner");
     await page.goto("/review/age-exceptions");
     await expect(page.getByRole("heading", { name: "Age exceptions" })).toBeVisible();
-    await expect(page.locator(".rv-data-scope")).toContainText("Exception grants are saved to the database and audited.");
+    // Grants are saved for real, so no data note is drawn. The add form starts folded.
+    await expect(page.locator(".rv-data-scope")).toHaveCount(0);
+    await page.getByText("Add an exception", { exact: true }).click();
     await expect(page.getByText(/Controls on this page are read-only during staging\./)).toHaveCount(0);
 
     await page.getByLabel("Builder handle").fill(`missing-${suffix}`);

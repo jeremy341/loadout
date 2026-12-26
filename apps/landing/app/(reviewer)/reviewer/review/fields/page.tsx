@@ -3,7 +3,7 @@ import { requirePage } from "@/reviewer-dash/lib/guard";
 import { listReviewFields } from "@/lib/platform/review-fields-data";
 import { FIELDS_MAX, HELP_MAX, LABEL_MAX, REVIEW_FIELD_KINDS, type ReviewField } from "@/lib/platform/review-fields";
 import { TRACKS } from "@/lib/platform/progress";
-import { ActionButton, Badge, Card, CardHeader, Checkbox, EmptyState, Field, Flash, Input, NativeSelect, Textarea } from "@/reviewer-dash/app/_ui/ui";
+import { ActionButton, Badge, Card, CardHeader, Checkbox, Details, EmptyState, Field, Flash, Input, NativeSelect, Textarea } from "@/reviewer-dash/app/_ui/ui";
 import { addReviewField, archiveReviewField, editReviewField, moveField } from "./actions";
 
 export const metadata = { title: "Review fields" };
@@ -113,13 +113,12 @@ export default async function ReviewFieldsPage({ searchParams }: { searchParams:
         )}
       </Card>
       {live.length < FIELDS_MAX && (
-        <Card>
-          <CardHeader title="Add a field" icon="plus" />
+        <Details summary="Add a field" open={Boolean(error)}>
           <form action={addReviewField} className="flex flex-col gap-4">
             <FieldInputs />
             <div><ActionButton variant="outline" pendingLabel="Adding...">Add field</ActionButton></div>
           </form>
-        </Card>
+        </Details>
       )}
       {archived.length > 0 && (
         <Card padding="flush">

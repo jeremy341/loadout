@@ -4,7 +4,7 @@ import { paginate, type Query } from "../(tabs)/queue-view";
 import { requirePage } from "@/reviewer-dash/lib/guard";
 import { listAgeExceptions } from "@/lib/platform/records-data";
 import { MAX_JUSTIFICATION, MIN_JUSTIFICATION } from "@/lib/reviewer/desk/records-age";
-import { ActionButton, Card, CardHeader, EmptyState, Field, Flash, Input, Mono, Table, Textarea } from "@/reviewer-dash/app/_ui/ui";
+import { ActionButton, Card, CardHeader, Details, EmptyState, Field, Flash, Input, Mono, Table, Textarea } from "@/reviewer-dash/app/_ui/ui";
 import { addAgeException } from "./actions";
 
 export const metadata = { title: "Age exceptions" };
@@ -57,8 +57,7 @@ export default async function ReviewAgeExceptionsPage({ searchParams }: { search
         )}
       </Card>
       {exceptions.length > 0 && <QueuePagination pagination={pagination} path="/review/age-exceptions" />}
-      <Card>
-        <CardHeader title="Add an exception" icon="plus" />
+      <Details summary="Add an exception" open={Boolean(error)}>
         <form action={addAgeException} className="flex flex-col gap-4">
           <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2">
             <Field label="Builder handle" hint="The handle they sign in with.">
@@ -75,7 +74,7 @@ export default async function ReviewAgeExceptionsPage({ searchParams }: { search
             <ActionButton variant="outline" pendingLabel="Adding...">Add exception</ActionButton>
           </div>
         </form>
-      </Card>
+      </Details>
     </div>
   );
 }

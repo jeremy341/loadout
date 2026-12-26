@@ -1,14 +1,21 @@
 "use client";
 
+import { createContext, useContext, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { publicPath } from "@/lib/reviewer/host";
-import { dataScopeFor } from "./dataScope";
+import { visibleNote } from "./dataScope";
 
-// One line under a page's title that says where that page's data lives. It sits in the page header, beside the data it describes,
-// instead of one site-wide sentence that could not be true for every page. The label is a word, never colour alone.
+// Whether this server can list invented rows. The layout sets it; without a layout the warning shows, never the other way round.
+const SampleRows = createContext(true);
+
+export function SampleRowsProvider({ on, children }: { on: boolean; children: ReactNode }) {
+  return <SampleRows.Provider value={on}>{children}</SampleRows.Provider>;
+}
+
+// One short line under a page's title, only where the rows may be invented (or the page only reads). The label is a word, never colour alone.
 export default function DataScopeNote() {
-  const scope = dataScopeFor(publicPath(usePathname()));
-  if (!scope || scope.quiet) return null;
+  const scope = visibleNote(publicPath(usePathname()), useContext(SampleRows));
+  if (!scope) return null;
   return (
     <p className="rv-data-scope" data-scope={scope.kind}>
       <strong>{scope.label}.</strong> {scope.text}

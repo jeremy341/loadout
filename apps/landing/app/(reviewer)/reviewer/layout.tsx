@@ -26,6 +26,7 @@ import NavPending from "@/reviewer-dash/app/_ui/NavPending";
 import ThemeBridge from "@/reviewer-dash/app/_ui/ThemeBridge";
 import ViewAs from "@/reviewer-dash/app/_ui/ViewAs";
 import VerdictNotice from "@/reviewer-dash/app/_ui/VerdictNotice";
+import { SampleRowsProvider } from "@/reviewer-dash/app/_ui/DataScopeNote";
 import SampleDataInfo from "@/reviewer-dash/app/_ui/SampleDataInfo";
 import { buildNav } from "@/reviewer-dash/app/_ui/nav";
 import { Icon, Mono } from "@/reviewer-dash/app/_ui/ui";
@@ -129,12 +130,12 @@ export default async function ReviewerLayout({ children }: { children: React.Rea
           <div className="rv-body">
             <Sidebar nav={nav} counts={counts} countLabels={labels} />
             <main id="main" tabIndex={-1} className="hc-main rv-main rv-page">
-              <HubNavProvider nav={nav}>{children}</HubNavProvider>
+              <HubNavProvider nav={nav}><SampleRowsProvider on={reviewerSamplesOn()}>{children}</SampleRowsProvider></HubNavProvider>
             </main>
           </div>
         ) : (
           <main id="main" tabIndex={-1} className="hc-main rv-main rv-page">
-            <HubNavProvider nav={nav}>{children}</HubNavProvider>
+            <HubNavProvider nav={nav}><SampleRowsProvider on={reviewerSamplesOn()}>{children}</SampleRowsProvider></HubNavProvider>
           </main>
         )}
         </RailProvider>

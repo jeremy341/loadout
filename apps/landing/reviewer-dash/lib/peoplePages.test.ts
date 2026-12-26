@@ -117,7 +117,7 @@ describe("the gates the people files keep", () => {
       expect(reviewer, label).toContain(label);
     }
     expect(admins).not.toContain("Edit submission<");
-    for (const title of ["Owners", "Reviewers", "Integrity reviewers", "Helpers", "Fulfillers"]) expect(admins, title).toContain(`title="${title}"`);
+    for (const title of ["Owners", "Reviewers", "Integrity reviewers", "Helpers", "Fulfillers", "Moderators", "Fulfilment leads"]) expect(admins, title).toContain(`label: "${title}"`);
   });
 
   test("Act as this builder is owner-only on the page and keeps the documented owner-or-admin gate in the action", () => {

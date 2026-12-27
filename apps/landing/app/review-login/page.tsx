@@ -4,7 +4,6 @@ import Image from "next/image";
 import { notFound, redirect } from "next/navigation";
 import { databaseConfigured } from "@/lib/platform/db";
 import { isSignInError, reviewHcaConfig, SIGN_IN_ERROR_MESSAGES } from "@/lib/platform/hca";
-import { hasPlatformUnlock } from "@/lib/platform/platform-gate";
 import { isReviewHost } from "@/lib/reviewer/host";
 import { getAccess } from "@/reviewer-dash/lib/guard";
 import { buttonClass, Card } from "@/reviewer-dash/app/_ui/ui";
@@ -18,7 +17,7 @@ export const metadata: Metadata = { title: "Log in - LOADOUT Dashboard", robots:
 // The review site's own sign-in, as Pixl's dashboard has. Served at /login on the review host only (proxy.ts).
 export default async function ReviewLoginPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   if (!isReviewHost((await headers()).get("host"))) notFound();
-  if (databaseConfigured() && (await hasPlatformUnlock()) && (await getAccess())) redirect("/");
+  if (databaseConfigured() && (await getAccess())) redirect("/");
   const { error } = await searchParams;
   const code = Array.isArray(error) ? error[0] : error;
   const ready = reviewHcaConfig() !== null;

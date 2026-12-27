@@ -30,9 +30,9 @@ const SHARED_PER_MINUTE = { limit: 200, windowMs: 60_000 } as const;
 // which says sign-in is not set up.
 export async function GET(request: Request) {
   // A direct call to this route must not skip the shared-password step shown on the sign-in page.
-  if (!(await hasPlatformUnlock())) return NextResponse.redirect(publicUrl(request, SIGN_IN_PATH), 303);
   const review = isReviewHost(request.headers.get("host"));
   const config = hcaConfigFor(review);
+  if (!(review && config) && !(await hasPlatformUnlock())) return NextResponse.redirect(publicUrl(request, SIGN_IN_PATH), 303);
   // The review site has its own sign-in page, on its own address.
   const failed = (code: SignInError) =>
     review ? new URL(`${REVIEW_LOGIN_PATH}?error=${code}`, config?.redirectUri ?? request.url) : publicUrl(request, signInErrorPath(code));

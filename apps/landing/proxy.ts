@@ -53,6 +53,8 @@ export function proxy(request: NextRequest) {
   if (
     platformGateEnabled() &&
     !isGateExempt(pathname, review) &&
+    // With its own sign-in, only staff get a session on the review site, so the participants' shared password is not asked there.
+    !(review && reviewHcaConfig()) &&
     !hasPlatformUnlockCookie(request.cookies.get(PLATFORM_GATE_COOKIE)?.value)
   ) {
     // Built from the public origin: behind the proxy, nextUrl can carry the bind address (localhost) instead of the host.

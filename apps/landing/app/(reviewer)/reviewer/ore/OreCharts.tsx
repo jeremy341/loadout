@@ -18,8 +18,9 @@ export function OreCharts({ filters, points, kinds }: { filters: OreLogFilters; 
             labels={points.map((point) => dayLabel(point.from))}
             height={160}
             series={[
-              { name: "Given", color: "var(--ore-given)", values: points.map((point) => point.given) },
-              { name: "Spent", color: "var(--ore-spent)", values: points.map((point) => point.spent) },
+              // Reversals can make a period negative: it is drawn at 0, and the tip keeps the true figure.
+              { name: "Given", color: "var(--ore-given)", values: points.map((point) => Math.max(0, point.given)) },
+              { name: "Spent", color: "var(--ore-spent)", values: points.map((point) => Math.max(0, point.spent)) },
             ]}
             tips={points.map((point) => ({
               title: point.from === point.to ? dayLabel(point.from) : `${dayLabel(point.from)} to ${dayLabel(point.to)}`,

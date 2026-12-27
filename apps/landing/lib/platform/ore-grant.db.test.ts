@@ -172,5 +172,16 @@ describe.skipIf(!HAS_DB)("changeOre against the database", () => {
     expect(csv).toContain(`,-3,`);
     expect(csv).toContain(`"Say ""hi"", +1"`);
     expect(csv).not.toContain("@example.test");
+    expect(csv).not.toContain("Cut off");
+  });
+
+  test("a CSV cut at the row cap says so on its last line", async () => {
+    const who = await person("cap");
+    for (const amountOre of [1, 2]) await db().ledgerEntry.create({ data: { personId: who, amountOre, status: "confirmed", kind: "adjustment", reason: "Cap" } });
+    const filters = parseOreLog({ person: who });
+    const cut = await oreCsv(filters, 1);
+    expect(cut.rows).toBe(1);
+    expect(cut.csv.trimEnd().split("\n").at(-1)).toContain("only the newest 1 rows");
+    expect((await oreCsv(filters, 2)).csv).not.toContain("Cut off");
   });
 });

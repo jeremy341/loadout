@@ -159,18 +159,20 @@ const cell = (value: unknown): string => {
   return `"${text.replace(/"/g, '""')}"`;
 };
 
-// The filtered log as CSV, newest first.
-export async function oreCsv(filters: OreLogFilters): Promise<{ csv: string; rows: number }> {
-  const rows = await db().ledgerEntry.findMany({
+// The filtered log as CSV, newest first. A file cut at `max` rows says so on its last line.
+export async function oreCsv(filters: OreLogFilters, max = ORE_CSV_MAX): Promise<{ csv: string; rows: number }> {
+  const found = await db().ledgerEntry.findMany({
     where: whereFor(filters),
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-    take: ORE_CSV_MAX,
+    take: max + 1,
     select: { createdAt: true, amountOre: true, status: true, kind: true, reason: true, person: { select: { displayName: true, handle: true } } },
   });
   const lines = [["When (UTC)", "Builder", "Handle", "Ore", "Kind", "Status", "Reason"].map(cell).join(",")];
+  const rows = found.slice(0, max);
   for (const row of rows) {
     // The amount is our own number, so a minus stays a number.
     lines.push([cell(row.createdAt.toISOString()), cell(row.person.displayName), cell(row.person.handle), String(row.amountOre), cell(kindLabel(row.kind)), cell(statusLabel(row.status)), cell(row.reason)].join(","));
   }
+  if (found.length > max) lines.push(cell(`Cut off: only the newest ${max} rows are in this file. Narrow the filters to get the rest.`));
   return { csv: `${lines.join("\n")}\n`, rows: rows.length };
 }

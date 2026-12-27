@@ -47,8 +47,9 @@ export async function pagePlayers(query: string | undefined, page: string | unde
   return { ...slot, mixed: sample.length > 0 && accountTotal > 0, rows: await withMarks(users) };
 }
 
-// Builders whose display name contains the text, newest first, for the MCP tool: the first `limit` and how many match in all. Only the
-// display name is matched, so a search never answers from a legal name or a handle.
+// Builders whose handle contains the text, newest first, for the MCP tool: the first `limit` and how many match in all. Only the
+// handle is matched, so a search over MCP cannot be used to look a person up by their legal name. Sample builders have no handle
+// apart from their display name, which is made up.
 export async function findPlayers(query: string, limit: number): Promise<{ rows: PlayerListRow[]; total: number }> {
   const needle = query.trim().toLowerCase();
   const sample = (sampleShipsOn() ? playerRows() : []).filter((u) => u.display_name.toLowerCase().includes(needle)).map((u) => ({ ...u, live: false }));

@@ -62,7 +62,7 @@ describe("staff MCP over the real SDK handler", () => {
     const { json } = await rpc(
       testAccess("p-owner", [], { owner: true }),
       { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "owner_team", arguments: {} } },
-      stub({ team: async () => [{ name: "Tamsin", owner: false, roles: ["reviewer"] }] }),
+      stub({ team: async () => [{ id: "p-team", owner: false, roles: ["reviewer"] }], handles: async () => new Map([["p-team", "Tamsin"]]) }),
     );
     expect(json.result.content[0].text).toContain("Tamsin");
   });

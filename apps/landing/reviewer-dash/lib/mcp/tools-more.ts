@@ -6,6 +6,7 @@
 // pixels_* are ore_*. A tool asks for the role of the dashboard page that shows the same data, so some are stricter than Pixl's.
 import { REVIEWER_GRANT } from "@/lib/platform/food-grant";
 import { z } from "zod";
+import { builderLabel, handlesById } from "@/lib/platform/builder-label";
 import { databaseConfigured, db } from "@/lib/platform/db";
 import { budgetCents, budgetOreOf, idleDays, approvedSpendCents } from "@/lib/platform/fulfilment-desk";
 import { checkLiveLink } from "@/lib/platform/link-check";
@@ -87,11 +88,10 @@ export function moreTools({ confirmed, fail }: WriteHelpers): McpToolDef[] {
   const q = z.string().trim().max(80).optional().describe("Text to match");
   const since = (now: number, n: number) => new Date(now - n * DAY_MS);
 
+  const label = (handle: string | null | undefined, id: string) => safeText(builderLabel(handle, id), 80);
   const names = async (ids: readonly (string | null | undefined)[]) => {
-    const wanted = [...new Set(ids.filter((id): id is string => Boolean(id)))];
-    const rows = wanted.length ? await db().person.findMany({ where: { id: { in: wanted } }, select: { id: true, displayName: true } }) : [];
-    const map = new Map(rows.map((row) => [row.id, safeText(row.displayName, 80)]));
-    return (id: string | null | undefined) => (id ? (map.get(id) ?? "staff") : null);
+    const handles = await handlesById(ids);
+    return (id: string | null | undefined) => (id ? label(handles.get(id), id) : null);
   };
   const tally = <T,>(rows: readonly T[], key: (row: T) => string) => {
     const out: Record<string, number> = {};
@@ -113,7 +113,7 @@ export function moreTools({ confirmed, fail }: WriteHelpers): McpToolDef[] {
     canReadReviewEvidence(access, { kind: kindOfTrack(p.track), status: reviewStatusOf(p.status) });
   const PROJECT_SELECT = { seq: true, title: true, status: true, track: true, approvedMinutes: true, submittedAt: true } as const;
   const personOr404 = async (id: string) => {
-    const person = await db().person.findUnique({ where: { id }, select: { id: true, displayName: true, handle: true, createdAt: true, bannedAt: true } });
+    const person = await db().person.findUnique({ where: { id }, select: { id: true, handle: true, createdAt: true, bannedAt: true } });
     if (!person) throw fail("No builder with an account has that id.");
     return person;
   };
@@ -142,7 +142,7 @@ export function moreTools({ confirmed, fail }: WriteHelpers): McpToolDef[] {
       return { projects: rows.filter((p) => visible(access, p)).slice(0, a.limit ?? 30).map(projectLite) };
     });
 
-  tool("loadout_project", "One project", "reviewer", `One shipped project in your review scope by number: title, status, track, description, repo and demo links, hours and the maker's display name. ${UNTRUSTED}`,
+  tool("loadout_project", "One project", "reviewer", `One shipped project in your review scope by number: title, status, track, description, repo and demo links, hours and the maker's handle. ${UNTRUSTED}`,
     z.object({ number: seq }),
     async (a, access) => {
       const p = await db().project.findFirst({ where: { seq: a.number, ...shown }, select: { ...PROJECT_SELECT, description: true, repoUrl: true, demoUrl: true, ownerId: true } });
@@ -182,16 +182,16 @@ export function moreTools({ confirmed, fail }: WriteHelpers): McpToolDef[] {
       };
     });
 
-  tool("loadout_player", "One builder", "owner", "One builder by exact id or handle: display name, join date, project counts, approved hours, last ship. No search by name.",
+  tool("loadout_player", "One builder", "owner", "One builder by exact id or handle: handle, join date, project counts, approved hours, last ship. No search by name.",
     z.object({ who: z.string().trim().min(2).max(40) }),
     async (a) => {
       const key = a.who.replace(/^@/, "");
-      const person = await db().person.findFirst({ where: { OR: [{ id: key }, { handle: key.toLowerCase() }] }, select: { id: true, displayName: true, createdAt: true } });
+      const person = await db().person.findFirst({ where: { OR: [{ id: key }, { handle: key.toLowerCase() }] }, select: { id: true, handle: true, createdAt: true } });
       if (!person) throw fail("No builder has that id or handle.");
       const projects = await db().project.findMany({ where: { ownerId: person.id, ...liveProject }, select: { status: true, approvedMinutes: true, submittedAt: true } });
       const last = projects.map((p) => p.submittedAt?.getTime() ?? 0).reduce((x, y) => Math.max(x, y), 0);
       return {
-        id: person.id, name: safeText(person.displayName, 80), joined_at: isoOrNull(person.createdAt), projects: tally(projects, (p) => p.status),
+        id: person.id, name: label(person.handle, person.id), joined_at: isoOrNull(person.createdAt), projects: tally(projects, (p) => p.status),
         approved_hours: Math.round(projects.reduce((n, p) => n + p.approvedMinutes, 0) / 6) / 10, last_ship_at: last ? new Date(last).toISOString() : null,
       };
     });
@@ -208,7 +208,7 @@ export function moreTools({ confirmed, fail }: WriteHelpers): McpToolDef[] {
         db().violation.groupBy({ by: ["kind"], where: { personId: person.id }, _count: { _all: true } }),
       ]);
       return {
-        id: person.id, name: safeText(person.displayName, 80), handle: safeText(person.handle, 40), joined_at: isoOrNull(person.createdAt), banned: Boolean(person.bannedAt), balance_ore: balance,
+        id: person.id, name: label(person.handle, person.id), handle: safeText(person.handle, 40), joined_at: isoOrNull(person.createdAt), banned: Boolean(person.bannedAt), balance_ore: balance,
         projects: projects.map(projectLite),
         ore: ledger.map((l) => ({ at: isoOrNull(l.createdAt), ore: l.amountOre, status: l.status, reason: safeText(l.reason, 160) })),
         bans: bans.map((b) => ({ at: isoOrNull(b.createdAt), lifted_at: isoOrNull(b.liftedAt), until: isoOrNull(b.expiresAt), reason: safeText(b.reason, 200) })),
@@ -246,7 +246,7 @@ export function moreTools({ confirmed, fail }: WriteHelpers): McpToolDef[] {
       return { by_status: tally(orders, (o) => o.status), newest: orders.slice(0, 10).map((o) => ({ number: o.number, status: o.status, ore: o.totalOre, at: isoOrNull(o.createdAt) })) };
     });
 
-  tool("ore_ledger", "Ore transactions", "owner", "Recent Ore entries, newest first: amount, reason, status, project and builder name.",
+  tool("ore_ledger", "Ore transactions", "owner", "Recent Ore entries, newest first: amount, reason, status, project and builder handle.",
     z.object({ builderId: personId.optional(), days, limit }),
     async (a, _access, src) => {
       const rows = await db().ledgerEntry.findMany({
@@ -551,11 +551,11 @@ export function moreTools({ confirmed, fail }: WriteHelpers): McpToolDef[] {
   tool("player_slack_id", "A builder's Slack id", "owner", "One builder's Slack user id, by builder id, one builder per call. The only tool that returns a Slack id; every use is recorded in the audit history. To message someone, prefer player_dm, which needs no Slack id.",
     z.object({ builderId: personId }),
     async (a, access) => {
-      const person = await db().person.findUnique({ where: { id: a.builderId }, select: { id: true, displayName: true, slackId: true } });
+      const person = await db().person.findUnique({ where: { id: a.builderId }, select: { id: true, handle: true, slackId: true } });
       if (!person) throw fail("No builder with an account has that id.");
       // Recorded before the id leaves; the id itself is never written to the log.
       await recordAudit(db(), { actorId: access.session.personId, action: "mcp.player_slack_id", targetType: "person", targetId: person.id, reason: "Read a builder's Slack id over MCP." });
-      return { id: person.id, name: safeText(person.displayName, 80), slack_id: isSlackId(person.slackId) ? person.slackId : null };
+      return { id: person.id, name: label(person.handle, person.id), slack_id: isSlackId(person.slackId) ? person.slackId : null };
     }, { auditTarget: (a) => `person:${(a as { builderId: string }).builderId}` });
 
   // ---- changes --------------------------------------------------------------
@@ -570,11 +570,11 @@ export function moreTools({ confirmed, fail }: WriteHelpers): McpToolDef[] {
         access, src, mode: `ore_${a.direction}`, personId: a.builderId, amount: a.amount, reason: a.reason, confirmToken: a.confirmToken, cap: ORE_CAP,
         preview: async () => {
           const person = await personOr404(a.builderId);
-          return { builder: safeText(person.displayName, 80), balance_ore: await balanceOf(person.id), change: a.direction === "give" ? a.amount : -a.amount, reason: a.reason };
+          return { builder: label(person.handle, person.id), balance_ore: await balanceOf(person.id), change: a.direction === "give" ? a.amount : -a.amount, reason: a.reason };
         },
         apply: async () => {
           const changed = await changeOre({ who: a.builderId, direction: a.direction, amount: String(a.amount), reason: a.reason }, access.session.personId);
-          return changed.ok ? { ok: true as const, message: safeText(changed.message, 160) } : changed;
+          return changed.ok ? { ok: true as const, message: a.direction === "give" ? `Gave ${a.amount} Ore.` : `Took ${a.amount} Ore.` } : changed;
         },
       }),
     { write: true, auditTarget: (a) => `person:${(a as { builderId: string }).builderId}` });
@@ -582,16 +582,16 @@ export function moreTools({ confirmed, fail }: WriteHelpers): McpToolDef[] {
   tool("ore_undo", "Undo a manual Ore change", "owner", `CHANGES DATA. Reverses one manual Ore change with an opposite entry; the builder is told. Take entry_id from ore_ledger. At most ${ORE_CAP} a day. ${twoStep}`,
     z.object({ entryId: z.string().trim().regex(/^[A-Za-z0-9_-]{6,40}$/).describe("entry_id from ore_ledger"), reason: why, confirmToken }),
     async (a, access, src) => {
-      const entry = await db().ledgerEntry.findUnique({ where: { id: a.entryId }, select: { personId: true, amountOre: true, reason: true, person: { select: { displayName: true } } } });
+      const entry = await db().ledgerEntry.findUnique({ where: { id: a.entryId }, select: { personId: true, amountOre: true, reason: true, person: { select: { handle: true } } } });
       if (!entry) throw fail("No entry has that id.");
       return confirmed({
         access, src, mode: "ore_undo", personId: entry.personId, amount: entry.amountOre, reason: `${a.reason}\n${a.entryId}`, confirmToken: a.confirmToken, cap: ORE_CAP,
-        preview: async () => ({ builder: safeText(entry.person.displayName, 80), balance_ore: await balanceOf(entry.personId), change: -entry.amountOre, undoes: safeText(entry.reason, 160), why: a.reason }),
+        preview: async () => ({ builder: label(entry.person.handle, entry.personId), balance_ore: await balanceOf(entry.personId), change: -entry.amountOre, undoes: safeText(entry.reason, 160), why: a.reason }),
         apply: async () => {
           const changed = await undoOreChange(a.entryId, access.session.personId);
           if (!changed.ok) return changed;
           await recordAudit(db(), { actorId: access.session.personId, action: "mcp.ore_undo", targetType: "person", targetId: entry.personId, reason: a.reason });
-          return { ok: true as const, message: safeText(changed.message, 160) };
+          return { ok: true as const, message: "Undone." };
         },
       });
     },
@@ -680,7 +680,7 @@ export function moreTools({ confirmed, fail }: WriteHelpers): McpToolDef[] {
       const actorId = access.session.personId;
       return confirmed({
         access, src, mode: kind, personId: a.builderId, amount: 0, reason: `${a.reason}\n${a.title}\n${a.body}`, confirmToken: a.confirmToken, cap: MESSAGE_CAP,
-        preview: async () => ({ to: safeText((await personOr404(a.builderId)).displayName, 80), title: a.title, body: a.body, by: kind === "player_dm" ? "Slack DM only" : "in-app notice and Slack DM" }),
+        preview: async () => ({ to: label((await personOr404(a.builderId)).handle, a.builderId), title: a.title, body: a.body, by: kind === "player_dm" ? "Slack DM only" : "in-app notice and Slack DM" }),
         apply: async () => {
           const sent = kind === "player_notify"
             ? await sendStaffMessage({ actorId, recipients: [a.builderId], title: a.title, body: a.body })

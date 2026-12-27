@@ -9,6 +9,8 @@ import { moreTools } from "./tools-more";
 
 const RUN = `mcpmore${Date.now().toString(36)}`;
 const SECRET_BITS = [`${RUN}@example.test`, `U0${Date.now().toString(36).toUpperCase()}`, "12 Secret Street"];
+// A display name starts as the legal name, so no result may carry it.
+const LEGAL = "Zelda Legalname";
 let builder = "";
 let seq = 0;
 let number = "";
@@ -29,7 +31,7 @@ async function serve(access: ReturnType<typeof testAccess>) {
 
 describe.skipIf(!process.env.DATABASE_URL)("the added MCP tools", () => {
   beforeAll(async () => {
-    builder = (await db().person.create({ data: { email: SECRET_BITS[0], slackId: SECRET_BITS[1], displayName: "Mo" }, select: { id: true } })).id;
+    builder = (await db().person.create({ data: { email: SECRET_BITS[0], slackId: SECRET_BITS[1], displayName: LEGAL }, select: { id: true } })).id;
     seq = (await db().project.create({ data: { ownerId: builder, title: "Grant tool", status: "submitted", track: "Tools", submittedAt: new Date() }, select: { seq: true } })).seq;
     number = `LO-${RUN.slice(-6).toUpperCase()}`;
     await db().shopOrder.create({ data: { number, personId: builder, status: "placed", totalOre: 40, shipTo: SECRET_BITS[2], note: SECRET_BITS[2] } });
@@ -63,7 +65,7 @@ describe.skipIf(!process.env.DATABASE_URL)("the added MCP tools", () => {
         ),
       );
       const out = JSON.stringify(await tool.run(owner, args as never, src).catch((e) => { throw new Error(`${tool.name}: ${e.message}`); }));
-      for (const secret of SECRET_BITS) expect({ tool: tool.name, leaked: out.includes(secret) }).toEqual({ tool: tool.name, leaked: false });
+      for (const secret of [...SECRET_BITS, "Legalname"]) expect({ tool: tool.name, leaked: out.includes(secret) }).toEqual({ tool: tool.name, leaked: false });
     }
   });
 
@@ -75,7 +77,7 @@ describe.skipIf(!process.env.DATABASE_URL)("the added MCP tools", () => {
       expect(refused.has(tool.name)).toBe(false);
     }
     const out = await tool.run(testAccess(actor, [], { owner: true }), { builderId: builder } as never, src);
-    expect(out).toEqual({ id: builder, name: "Mo", slack_id: SECRET_BITS[1] });
+    expect(out).toEqual({ id: builder, name: `a builder (${builder})`, slack_id: SECRET_BITS[1] });
     const rows = await db().auditEvent.findMany({ where: { actorId: actor, action: "mcp.player_slack_id" } });
     expect(rows.map((r) => r.targetId)).toEqual([builder]);
     expect(JSON.stringify(rows)).not.toContain(SECRET_BITS[1]);
@@ -86,7 +88,8 @@ describe.skipIf(!process.env.DATABASE_URL)("the added MCP tools", () => {
     const call = async (name: string, input: Record<string, unknown>) => handlers.get(name)!(input);
     const grant = { builderId: builder, direction: "give", amount: 4, reason: "to be undone" };
     const first = JSON.parse((await call("ore_adjust", grant)).content[0]!.text) as { confirm_token: string };
-    await call("ore_adjust", { ...grant, confirmToken: first.confirm_token });
+    const given = await call("ore_adjust", { ...grant, confirmToken: first.confirm_token });
+    expect(given.content[0]!.text).not.toContain("Legalname");
     const made = await db().ledgerEntry.findFirstOrThrow({ where: { personId: builder, reason: "to be undone" }, select: { id: true } });
     const count = () => db().ledgerEntry.count({ where: { personId: builder } });
     const before = await count();

@@ -289,6 +289,7 @@ test("saving the profile closes the dialog, says so and puts focus on the headin
     await expect(page.locator(".pf-sp-profile")).toContainText("The local test builder. Not a real person.");
   } finally {
     await page.goto("/dashboard/profile");
+    await page.waitForLoadState("networkidle"); // a click before the page has loaded its script does nothing
     await page.getByRole("button", { name: "Edit profile" }).click();
     const restore = page.getByRole("dialog", { name: "Edit profile" });
     await restore.getByRole("textbox", { name: /Bio/ }).fill(before);

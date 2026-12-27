@@ -62,5 +62,7 @@ html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-edit-part 
 .pf .pf-ct-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--pf-space-3); }
 .pf .pf-ct-picker p { margin: 0; }
 /* One width for every control on Edit; the ghost buttons line up with the text above them. */
-.pf .pf-edit-body { max-width: 600px; }
+.pf .pf-edit-body { max-width: 680px; }
+.pf .pf-form-group { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-3); margin-top: var(--pf-space-4); }
+.pf .pf-form-group h3 { margin: 0; padding-bottom: var(--pf-space-2); border-bottom: var(--pf-bw-1) solid var(--pf-rule); color: var(--pf-mut); font: 700 var(--pf-text-14)/1.3 var(--pf-font-display); }
 .pf .pf-edit-body .pf-cover-actions .ui-btn[data-variant="ghost"] { padding-inline-start: 0; }

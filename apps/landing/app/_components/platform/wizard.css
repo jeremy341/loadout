@@ -25,25 +25,7 @@
 .pf .pf-wiz-server-note:focus-visible { outline-offset: var(--pf-space-1); }
 .pf .pf-wiz-server { margin: var(--pf-space-4) 0 0; }
 .pf .pf-wiz-kinds { min-width: 0; margin: 0; padding: 0; border: 0; }
-.pf .pf-wiz-kinds .pf-wiz-track-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-4); margin: 0; }
-html .pf .pf-wiz-kinds .pf-wiz-kind { display: flex; flex-direction: column; align-items: stretch; gap: var(--pf-space-2); min-width: 0; padding: var(--pf-space-4) var(--pf-space-3) var(--pf-space-2); border: 0; background: transparent; box-shadow: none; }
 .pf .pf-wiz-body[data-step="track"] .pf-wiz-pane { gap: var(--pf-space-3); }
-html .pf .pf-wiz-kinds .pf-wiz-kind:hover::before { background: var(--pf-field); }
-html .pf .pf-wiz-kinds .pf-wiz-kind:hover .pf-choice-name { text-decoration: underline; text-underline-offset: var(--pf-space-1); }
-html .pf .pf-wiz-kinds .pf-wiz-kind:has(input:checked) { box-shadow: none; }
-html .pf .pf-wiz-kinds .pf-wiz-kind:has(input:checked)::before { z-index: -1; background: var(--pf-paper-title); }
-html .pf .pf-wiz-kinds .pf-wiz-kind:has(input:checked)::after { content: ""; position: absolute; inset: var(--pf-bw-2) var(--pf-bw-2) calc(var(--pf-bw-2) + 3px); z-index: -1; background: var(--pf-panel); pointer-events: none; mask: var(--pf-paper-top) var(--pf-paper-phase, 0px) top / 216px 4px repeat-x, var(--pf-paper-bottom) var(--pf-paper-phase, 0px) bottom / 216px 4px repeat-x, var(--pf-paper-left) left var(--pf-paper-phase, 0px) / 4px 216px repeat-y, var(--pf-paper-right) right var(--pf-paper-phase, 0px) / 4px 216px repeat-y, linear-gradient(var(--pf-fg), var(--pf-fg)) center / calc(100% - 6px) calc(100% - 6px) no-repeat; clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px); }
-html body .pf .pf-wiz-kinds .pf-wiz-kind.pf-paper:hover::before { animation: none; }
-.pf .pf-wiz-choice-head { display: flex; align-items: center; gap: var(--pf-space-3); min-width: 0; }
-.pf .pf-wiz-choice-art { display: grid; place-items: center; flex: none; width: var(--pf-space-7); height: var(--pf-space-7); background: var(--pf-paper-sunk); }
-.pf .pf-wiz-choice-art .pf-z-icon { width: 40px; height: 40px; filter: drop-shadow(var(--pf-bw-2) 0 0 var(--pf-sticker-edge)) drop-shadow(calc(-1 * var(--pf-bw-2)) 0 0 var(--pf-sticker-edge)) drop-shadow(0 var(--pf-bw-2) 0 var(--pf-sticker-edge)) drop-shadow(0 calc(-1 * var(--pf-bw-2)) 0 var(--pf-sticker-edge)); }
-html:not([data-display-theme="light"]) .pf .pf-wiz-choice-art .pf-z-icon { filter: hue-rotate(170deg) saturate(0.95) drop-shadow(var(--pf-bw-2) 0 0 var(--pf-paper)) drop-shadow(calc(-1 * var(--pf-bw-2)) 0 0 var(--pf-paper)) drop-shadow(0 var(--pf-bw-2) 0 var(--pf-paper)) drop-shadow(0 calc(-1 * var(--pf-bw-2)) 0 var(--pf-paper)); }
-html .pf .pf-wiz-kinds .pf-choice-name { min-width: 0; font: 700 var(--pf-text-28)/1.1 var(--pf-font-display); color: var(--tk-ink); overflow-wrap: anywhere; }
-html .pf .pf-wiz-kinds .pf-wiz-kind:has(input) .pf-choice-name::before, html .pf .pf-wiz-kinds .pf-wiz-kind:has(input) .pf-choice-name::after { content: none; }
-html .pf .pf-wiz-kinds .pf-hint { max-width: none; font-size: var(--pf-text-body); line-height: 1.4; text-align: left; }
-.pf .pf-wiz-choice-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--pf-space-2); margin-top: auto; }
-.pf .pf-wiz-tstate { color: var(--pf-mut); font: 400 var(--pf-text-body)/1.4 var(--pf-font-ui); }
-html .pf .pf-wiz-kinds .pf-wiz-kind:has(input:checked) .pf-wiz-tstate { color: var(--pf-paper-title); font-weight: 600; }
 .pf .pf-wiz-last { min-height: 1.4em; font-weight: 600; }
 .pf .pf-wiz-pane > .pf-hint { margin: 0; }
 .pf .pf-wiz-server-note:empty { display: none; }
@@ -65,7 +47,6 @@ html .pf .pf-wiz-kinds .pf-wiz-kind:has(input:checked) .pf-wiz-tstate { color: v
   .pf .pf-wiz-top { padding: var(--pf-space-5) var(--pf-space-6); }
   .pf .pf-wiz-scroll { padding-inline: var(--pf-space-6); }
   .pf .pf-wiz-footer { padding: var(--pf-space-5) var(--pf-space-6) calc(var(--pf-space-5) + env(safe-area-inset-bottom, 0px)); }
-  .pf .pf-wiz-kinds .pf-wiz-track-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 700px) {
   .pf .pf-wiz-top-row { flex-wrap: wrap; justify-content: space-between; gap: var(--pf-space-2); }
@@ -78,24 +59,15 @@ html .pf .pf-wiz-kinds .pf-wiz-kind:has(input:checked) .pf-wiz-tstate { color: v
 }
 html[data-reading-size="200"] .pf .pf-wiz-top-row { flex-wrap: wrap; justify-content: space-between; }
 html[data-reading-size="200"] .pf .pf-wiz-bar-wrap { order: 1; flex-basis: 100%; }
-html[data-reading-size="200"] .pf .pf-wiz-kinds .pf-wiz-track-grid { grid-template-columns: minmax(0, 1fr); }
-html[data-reading-size="200"] .pf .pf-wiz-choice-head { flex-wrap: wrap; }
 @media (max-width: 700px) {
   html[data-reading-size="200"] .pf .pf-wiz-bar .ui-btn[data-variant="primary"] { max-width: calc(100% - var(--pf-space-1)); }
 }
 
 @media (forced-colors: active), (prefers-contrast: more) {
   .pf .pf-wiz-scroll { mask-image: none; }
-  html .pf .pf-wiz-kinds .pf-wiz-kind { border: var(--pf-bw-1) solid var(--pf-field-bd); background: var(--pf-paper); filter: none; }
-  html .pf .pf-wiz-kinds .pf-wiz-kind:has(input:checked) { border: var(--pf-bw-2) solid var(--pf-paper-title); border-bottom-width: var(--pf-space-1); }
-  html .pf .pf-wiz-kinds .pf-wiz-kind::after { content: none; }
 }
 html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .pf .pf-wiz-scroll { mask-image: none; }
-html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .pf .pf-wiz-kinds .pf-wiz-kind { border: var(--pf-bw-1) solid var(--pf-field-bd); background: var(--pf-paper); filter: none; }
-html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .pf .pf-wiz-kinds .pf-wiz-kind:has(input:checked) { border: var(--pf-bw-2) solid var(--pf-paper-title); border-bottom-width: var(--pf-space-1); }
-html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .pf .pf-wiz-kinds .pf-wiz-kind::after { content: none; }
 @media (forced-colors: active) {
-  html .pf .pf-wiz-kinds .pf-wiz-kind:has(input:checked) { border-color: Highlight; }
   .pf .pf-wiz-close, .pf .pf-wiz-spark, .pf .pf-wiz-undo { border-color: ButtonText; }
 }
 

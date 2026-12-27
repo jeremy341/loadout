@@ -8,6 +8,10 @@ status: draft
 
 Everything on this page is in **Settings**, under **Privacy and data**. LOADOUT hasn't opened to participants, so no real account has been deleted yet. The full privacy notice and retention periods are still being finalised, so this page covers what the controls do.
 
+## Your name {#name}
+
+Your name on LOADOUT starts as the one Hack Club Auth gives. You can change it in **Settings**, under **Account**. An encrypted copy of your Hack Club Auth name is kept apart from it, for the project record that Hack Club asks for. Your download includes it, and deleting your account removes it. This is a draft rule.
+
 ## Your mailing address {#address}
 
 Once the mailing address check is on, sign-in asks Hack Club Auth for your address. There's no address form on LOADOUT. For the ship check, your account keeps only a yes or no: whether Hack Club Auth had a complete address when you last signed in. Your download includes that answer, and deleting your account removes it.

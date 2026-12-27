@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { DisplayEntry } from "@/app/_components/platform/DisplayEntry";
+import { NameForm } from "@/app/_components/platform/NameForm";
 import { ApiKeysSection, type KeyRowView, type ScopeInfo } from "@/app/_components/platform/ApiKeysSection";
 import { PrivacySection } from "@/app/_components/platform/PrivacySection";
 import { API_SCOPES, MAX_ACTIVE_KEYS } from "@/lib/platform/api-keys";
@@ -59,7 +60,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
 
 type Viewer = Awaited<ReturnType<typeof requireViewer>>;
 
-// Account: who you are on LOADOUT. The name and email come from the sign-in; the handle and bio are edited on the profile.
+// Account: who you are on LOADOUT. The email comes from the sign-in and the name starts there; the handle and bio are edited on the profile.
 async function AccountTab({ viewer }: { viewer: Viewer }) {
   const profile = await getOwnProfile(viewer.id);
   const eligibility = await eligibilityFor(viewer);
@@ -69,7 +70,6 @@ async function AccountTab({ viewer }: { viewer: Viewer }) {
       <div className="sa-sheet pf-paper">
         <h2 id="account-heading" className="pf-z-heading">Account</h2>
         <DataList className="sa-account">
-          <DataRow label="Name">{viewer.displayName}</DataRow>
           <DataRow label="Email">
             {/* A break point after each @, so a narrow line splits the address there and not inside a word. */}
             {viewer.email.split("@").flatMap((part, index) => (index === 0 ? [part] : ["@", <wbr key={index} />, part]))}
@@ -84,6 +84,7 @@ async function AccountTab({ viewer }: { viewer: Viewer }) {
           </DataRow>
           <DataRow label="Eligibility">{eligibilityMessage(eligibility)}</DataRow>
         </DataList>
+        <NameForm name={viewer.displayName} />
       </div>
       <div className="sa-sheet sa-aside pf-paper">
         <Image className="pf-z-icon pf-z-ornament" data-size="lg" src="/loadout/sprites/builder.png" alt="" width={32} height={32} unoptimized />

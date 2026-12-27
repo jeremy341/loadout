@@ -14,6 +14,7 @@ import { revalidatePath } from "next/cache";
 import { checkExpiry } from "@/lib/platform/api-keys";
 import { createApiKey, revokeApiKey } from "@/lib/platform/api-keys-data";
 import { db } from "@/lib/platform/db";
+import { checkDisplayName } from "@/lib/platform/profile";
 import { cancelErasure, requestErasure, setStatsVisible } from "@/lib/platform/privacy-data";
 import { requireWritableViewer } from "@/lib/platform/session";
 
@@ -50,6 +51,17 @@ export async function revokeKey(id: unknown): Promise<Result> {
   const done = await revokeApiKey(viewer.id, id);
   revalidatePath(PATH);
   return done.ok ? { ok: true } : { ok: false, message: done.message };
+}
+
+// The name staff see. The legal name is stored apart from it and is not changed here.
+export async function setDisplayName(_previous: Result | null, form: FormData): Promise<Result> {
+  const viewer = await requireWritableViewer();
+  if (viewer.impersonation) return { ok: false, message: IMPERSONATION_MESSAGE };
+  const checked = checkDisplayName(form.get("name"));
+  if (!checked.ok) return { ok: false, message: checked.message };
+  await db().person.update({ where: { id: viewer.id }, data: { displayName: checked.name } });
+  revalidatePath(PATH);
+  return { ok: true };
 }
 
 export async function setVisibility(on: unknown): Promise<Result> {

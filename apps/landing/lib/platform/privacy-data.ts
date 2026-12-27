@@ -12,6 +12,7 @@
 // The export keeps the person's own data, including what the Slack bot holds about them (see bot/export.ts). It never includes a key
 // or token hash, a session token, a reviewer's note or a staff-only field (hold reasons, lapse addresses, ban reasons). For a shipping
 // address it says whether one is held for each order and for how long, not the address itself (SHIPPING_ADDRESS_HELD).
+import { openLegalName } from "./legal-name";
 import { recordAudit, type AuditInput } from "./audit";
 import { db } from "./db";
 import { botExportFor } from "./bot/export-data";
@@ -102,6 +103,7 @@ export async function buildExport(personId: string, now: Date = new Date()): Pro
       id: true,
       email: true,
       displayName: true,
+      legalName: true,
       handle: true,
       bio: true,
       birthday: true,
@@ -357,6 +359,7 @@ export async function buildExport(personId: string, now: Date = new Date()): Pro
       id: person.id,
       email: person.email,
       displayName: person.displayName,
+      legalName: openLegalName(person.legalName),
       handle: person.handle,
       bio: person.bio,
       birthday: person.birthday,

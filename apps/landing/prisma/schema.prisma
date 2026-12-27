@@ -15,6 +15,8 @@ model Person {
   id                    String                  @id @default(cuid())
   email                 String                  @unique
   displayName           String
+  // Sealed legal name from Hack Club Auth (lib/platform/legal-name.ts). displayName is the builder's own to change.
+  legalName             String?
   // Staff-only reason for a ban. Never shown to the banned person.
   bannedAt              DateTime?
   banReason             String?

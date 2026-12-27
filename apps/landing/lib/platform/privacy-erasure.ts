@@ -370,6 +370,7 @@ async function redactRetainedRows(
       avatar: Prisma.DbNull,
       hcaId: null,
       birthday: null,
+      legalName: null,
       verificationStatus: null,
       hcaSyncedAt: null,
       hcaHasAddress: null,

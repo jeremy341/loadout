@@ -1,6 +1,7 @@
 import { storeSlackId } from "./bot/channel-invites-data";
 import { db } from "./db";
 import { erasedBanRefusal } from "./erased-ban";
+import { sealLegalName } from "./legal-name";
 import { releaseExpiredBan } from "./moderation-data";
 import {
   attemptExpiry,
@@ -152,11 +153,14 @@ export async function bindIdentity(identity: HcaIdentity, now = new Date()): Pro
       if (identity.email && ownerEmails().includes(identity.email) && identity.verificationStatus !== "verified") {
         return { error: "owner_email_unverified" };
       }
+      const legalName = sealLegalName(identity.legalName ?? null);
       const synced = {
         verificationStatus: identity.verificationStatus,
         hcaSyncedAt: now,
         // A yes or no for the ship check, never the address. Cleared while the address scope is off.
         hcaHasAddress: hcaAddressOn() ? identity.hasAddress : null,
+        // Sealed, and left as it was when there is no key or HCA sent no name.
+        ...(legalName ? { legalName } : {}),
       };
       if (decision.action === "create") {
         const person = await tx.person.create({

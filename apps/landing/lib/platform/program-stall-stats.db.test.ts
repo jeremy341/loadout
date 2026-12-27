@@ -36,6 +36,7 @@ describe.skipIf(!HAS_DB)("where projects stall, against the database", () => {
     await db().shopOrder.create({ data: { number: `${RUN}-b`, personId: ids[1]!, totalOre: 1, status: "cancelled" } });
   });
   afterAll(async () => {
+    await db().customOrder.deleteMany({ where: { personId: { in: ids } } });
     await db().shopOrder.deleteMany({ where: { personId: { in: ids } } });
     await db().project.deleteMany({ where: { ownerId: { in: ids } } });
     await db().person.deleteMany({ where: { id: { in: ids } } });
@@ -49,5 +50,10 @@ describe.skipIf(!HAS_DB)("where projects stall, against the database", () => {
     expect(stats.noOrder).toEqual({ count: null, medianDays: null, tracks: [] });
     const text = JSON.stringify(stats);
     for (const secret of [RUN, ...ids]) expect(text).not.toContain(secret);
+  });
+
+  test("a builder whose only order is an accepted Custom Order is not counted as having none", async () => {
+    for (const personId of [ids[1]!, ids[2]!]) await db().customOrder.create({ data: { personId, status: "accepted" } });
+    expect((await loadStallStats(NOW)).noOrder).toEqual({ count: 0, medianDays: null, tracks: [] });
   });
 });

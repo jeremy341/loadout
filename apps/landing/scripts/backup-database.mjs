@@ -1,12 +1,14 @@
 // Dumps the database with pg_dump before scripts/deploy-nest.sh migrates it: node backup-database.mjs <directory> <release-sha>.
 // A host without pg_dump is warned and carries on, as it did before. A pg_dump that fails stops the deploy (exit 1).
 // The connection is handed over in PG* variables, so the password is never on a command line, and nothing from it is printed.
-// The dumps hold everything the database holds: the directory and files are owner-only, and the newest KEEP are kept.
+// The dumps hold everything the database holds: the directory and files are owner-only, and the newest KEEP are kept,
+// none older than MAX_DAYS. Pruning happens only when a new dump is written.
 import { spawnSync } from "node:child_process";
 import { chmodSync, closeSync, mkdirSync, openSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
 import path from "node:path";
 
 const KEEP = 7;
+const MAX_DAYS = 30;
 const NAME = /^loadout-\d{8}T\d{9}Z-[0-9a-f]+\.dump$/;
 // Query settings libpq also knows. Prisma's own (schema, connection_limit, pgbouncer, ...) are left out: pg_dump would refuse them.
 const LIBPQ = { sslmode: "PGSSLMODE", sslrootcert: "PGSSLROOTCERT", sslcert: "PGSSLCERT", sslkey: "PGSSLKEY", connect_timeout: "PGCONNECT_TIMEOUT", options: "PGOPTIONS" };
@@ -23,6 +25,13 @@ export function pgEnvironment(databaseUrl) {
   };
   for (const [param, name] of Object.entries(LIBPQ)) env[name] = url.searchParams.get(param);
   return Object.fromEntries(Object.entries(env).filter(([, value]) => value));
+}
+
+// The dumps to delete once `written` is in place: all but the newest KEEP, and any older than MAX_DAYS by the time in its name.
+export function staleDumps(names, written, now = new Date()) {
+  const cutoff = new Date(now.getTime() - MAX_DAYS * 86_400_000).toISOString().replace(/[-:.]/g, "");
+  const dumps = names.filter((name) => NAME.test(name)).sort();
+  return dumps.filter((name, i) => name !== written && (i < dumps.length - KEEP || name.slice("loadout-".length, "loadout-".length + cutoff.length) < cutoff));
 }
 
 function main(directory, sha) {
@@ -52,7 +61,7 @@ function main(directory, sha) {
   }
   renameSync(partial, file);
   console.log(`Database backed up to ${file}`);
-  for (const old of readdirSync(directory).filter((name) => NAME.test(name)).sort().slice(0, -KEEP)) rmSync(path.join(directory, old), { force: true });
+  for (const old of staleDumps(readdirSync(directory), path.basename(file))) rmSync(path.join(directory, old), { force: true });
   return 0;
 }
 

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { pgEnvironment } from "./backup-database.mjs";
+import { pgEnvironment, staleDumps } from "./backup-database.mjs";
 
 const deployScript = readFileSync(join(import.meta.dir, "deploy-nest.sh"), "utf8");
 const cronRunner = readFileSync(join(import.meta.dir, "run-cron-job.sh"), "utf8");
@@ -28,6 +28,15 @@ describe("Nest release deployment contract", () => {
     });
     expect(pgEnvironment("postgres://app@localhost/loadout?host=/var/run/postgresql").PGHOST).toBe("/var/run/postgresql");
     expect(() => pgEnvironment("fixture")).toThrow();
+  });
+
+  test("keeps the newest 7 dumps, none older than 30 days, and never drops the one just written", () => {
+    const dump = (day: string) => `loadout-${day}T000000000Z-abc.dump`;
+    const now = new Date("2026-03-31T00:00:00.000Z");
+    const recent = [20, 21, 22, 23, 24, 25, 26, 27].map((d) => dump(`202603${d}`));
+    expect(staleDumps([...recent, "notes.txt"], recent.at(-1), now)).toEqual([recent[0]]);
+    expect(staleDumps([dump("20260228"), dump("20260302"), recent[0]!], recent[0], now)).toEqual([dump("20260228")]);
+    expect(staleDumps([dump("20250101")], dump("20250101"), now)).toEqual([]);
   });
 
   test("carries on with a warning on a host without pg_dump", () => {

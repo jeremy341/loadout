@@ -36,6 +36,7 @@ export function airbridgeUrl(env: Env = process.env): string | null {
 }
 
 export function hcbOrgSlug(env: Env = process.env): string | null {
-  const slug = clean(env.LOADOUT_HCB_ORG_SLUG);
+  // One name for both uses: the Budget page reads LOADOUT_HCB_ORG too.
+  const slug = clean(env.LOADOUT_HCB_ORG);
   return /^[a-z0-9][a-z0-9-]*$/.test(slug) ? slug : null;
 }

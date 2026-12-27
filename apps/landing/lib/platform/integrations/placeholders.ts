@@ -98,7 +98,7 @@ export const PLACEHOLDER_ADAPTERS: Readonly<Record<PlaceholderId, PlaceholderAda
     airbridgeUrl(env) ? filledIn : notSet(["LOADOUT_AIRBRIDGE_URL"]),
   ),
   hcb: placeholder("hcb", "HCB", "Payouts and grant ledgers held by Hack Club Bank.", (env) =>
-    hcbOrgSlug(env) ? filledIn : notSet(["LOADOUT_HCB_ORG_SLUG"]),
+    hcbOrgSlug(env) ? filledIn : notSet(["LOADOUT_HCB_ORG"]),
   ),
 };
 

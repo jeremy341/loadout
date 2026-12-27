@@ -84,7 +84,7 @@ A live YSWS needs these. This is a list of what is missing, not a claim that any
 | Airtable YSWS Project Submission | `LOADOUT_AIRTABLE_SYNC` (off), `LOADOUT_AIRTABLE_TOKEN`, `LOADOUT_AIRTABLE_BASE_ID`, `LOADOUT_AIRTABLE_TABLE_ID` | A base and table for LOADOUT, the confirmed column names, and a token limited to that base (`data.records:read`, `data.records:write`, `schema.bases:read`) | The client and the send action |
 | Unified Database | None | LOADOUT registered as a YSWS programme, and who forwards records from the Airtable base | Nothing in this app, if forwarding stays inside Airtable |
 | Airbridge | `LOADOUT_AIRBRIDGE_URL` | The confirmed address and what may be looked up | The client |
-| HCB | `LOADOUT_HCB_ORG_SLUG` | The LOADOUT organisation on HCB, and how grants are recorded | The ledger link and grant import |
+| HCB | `LOADOUT_HCB_ORG` | The LOADOUT organisation on HCB, and how grants are recorded | The ledger link and grant import |
 | Object storage | `LOADOUT_S3_*` (reserved) | A bucket and keys, before uploads are public. Until then `LOADOUT_UPLOADS` writes to `LOADOUT_UPLOAD_DIR` | The storage adapter |
 | Email | `LOADOUT_RESEND_API_KEY`, `LOADOUT_EMAIL_FROM` (reserved) | A verified sender domain | Sending |
 

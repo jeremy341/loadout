@@ -16,7 +16,7 @@ const FILLED = {
   LOADOUT_AIRTABLE_BASE_ID: "appAAAAAAAAAAAAAA",
   LOADOUT_AIRTABLE_TABLE_ID: "tblBBBBBBBBBBBBBB",
   LOADOUT_AIRBRIDGE_URL: "https://airbridge.example/secret-path",
-  LOADOUT_HCB_ORG_SLUG: "secret-org",
+  LOADOUT_HCB_ORG: "secret-org",
   LOADOUT_YSWS_ARCHIVE_URL: "https://ships.example/secret-list",
 };
 
@@ -37,7 +37,7 @@ describe("placeholder adapters", () => {
       ["unified-database", "no_settings", []],
       ["ships", "not_configured", ["LOADOUT_YSWS_ARCHIVE_URL"]],
       ["airbridge", "not_configured", ["LOADOUT_AIRBRIDGE_URL"]],
-      ["hcb", "not_configured", ["LOADOUT_HCB_ORG_SLUG"]],
+      ["hcb", "not_configured", ["LOADOUT_HCB_ORG"]],
     ]);
     expect(lines.filter((l) => l.id !== "ships").every((l) => l.message.includes("not connected"))).toBe(true);
   });

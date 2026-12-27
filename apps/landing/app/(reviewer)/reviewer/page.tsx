@@ -98,7 +98,7 @@ function WaitingForYou({ items }: { items: WaitingItem[] }) {
     <Card padding="flush">
       <CardHeader title="Waiting for you" icon="notification" />
       {open.length === 0 ? (
-        <p className="hc-caption px-4 pb-4 text-sm">{items.length === 0 ? "The counts could not be read." : "No open reports, proposed bans, tickets or form submissions."}</p>
+        <p className="hc-caption px-4 pb-4 text-sm">{items.length === 0 ? "The counts could not be read." : "Nothing is waiting."}</p>
       ) : (
         <ul>
           {open.map((item) => (

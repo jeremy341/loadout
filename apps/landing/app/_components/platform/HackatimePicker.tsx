@@ -15,12 +15,16 @@ export function HackatimePicker({ projectId, data, open, approved }: Readonly<{ 
   const [state, submit, pending] = useActionState(setProjectHackatimeAction, idle);
   const [picked, setPicked] = useState(() => data.projects.filter((project) => project.here).map((project) => project.name));
   const [query, setQuery] = useState("");
+  // The ones already on this project lead, in the order the page loaded with, so a tick never moves a row under the pointer.
+  const [ordered] = useState(() => [...data.projects].sort((a, b) => Number(b.here) - Number(a.here)).map((project) => project.name));
 
   if (data.projects.length === 0) {
     return <p className="pf-muted">{data.connected ? "Hackatime has not sent any projects yet." : "Hackatime isn't connected yet. Your projects will be listed here to choose from once it is."}</p>;
   }
   const needle = query.trim().toLowerCase();
-  const shown = data.projects.filter((project) => project.name.toLowerCase().includes(needle));
+  const shown = data.projects
+    .filter((project) => project.name.toLowerCase().includes(needle))
+    .sort((a, b) => ordered.indexOf(a.name) - ordered.indexOf(b.name));
   const hours = Math.round(data.projects.filter((project) => picked.includes(project.name)).reduce((sum, project) => sum + project.hours, 0) * 10) / 10;
   return (
     <form
@@ -33,7 +37,6 @@ export function HackatimePicker({ projectId, data, open, approved }: Readonly<{ 
         startTransition(() => submit(form));
       }}
     >
-      {data.sample ? <p><span className="pf-column-tag">Sample data</span></p> : null}
       <label className="pf-sr" htmlFor="pf-ct-search">Search your Hackatime projects</label>
       <input
         id="pf-ct-search"
@@ -65,11 +68,13 @@ export function HackatimePicker({ projectId, data, open, approved }: Readonly<{ 
           </li>
         ))}
       </ul>
-      <p className="pf-muted" role="status">
-        {shown.length === 0 ? `No Hackatime project matches "${query.trim()}". ` : ""}
-        {picked.length} chosen, {hours} H
-      </p>
-      {open ? <Button type="submit" variant="secondary" loading={pending} loadingLabel="Saving">Save Hackatime projects</Button> : <p className="pf-muted">These can&apos;t change while the project is submitted or approved.</p>}
+      <div className="pf-ct-foot">
+        <p className="pf-muted" role="status">
+          {shown.length === 0 ? `No Hackatime project matches "${query.trim()}". ` : ""}
+          {picked.length} chosen, {hours} H
+        </p>
+        {open ? <Button type="submit" variant="secondary" loading={pending} loadingLabel="Saving">Save Hackatime projects</Button> : <p className="pf-muted">These can&apos;t change while the project is submitted or approved.</p>}
+      </div>
       {state.status !== "idle" ? <Callout tone={state.status === "error" ? "error" : "success"} live>{state.message}</Callout> : null}
     </form>
   );

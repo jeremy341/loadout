@@ -21,54 +21,46 @@ html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-show { gri
 .pf .pf-show-main { display: grid; grid-template-columns: minmax(0, 1fr); }
 .pf .pf-show .pf-op-tabs:has([role="tab"][aria-selected="true"]:first-child):not(:focus-within) .pf-op-tabs-head { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-/* ---- The Hackatime picker under Edit: a search box over a bounded list of rows ---- */
+/* ---- Edit: its own page. Each part is a name, its controls and a rule, with no paper ---- */
+.pf .pf-edit-page { display: grid; grid-template-columns: minmax(0, 1fr); max-width: 960px; }
+.pf .pf-edit-page > header { display: grid; justify-items: start; gap: var(--pf-space-2); padding-bottom: var(--pf-space-6); }
+.pf .pf-edit-page .pf-op-title { margin: 0; }
+.pf .pf-edit-part { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-4); padding-block: var(--pf-space-8); border-top: var(--pf-bw-1) solid var(--pf-rule); }
+.pf .pf-edit-part h2 { margin: 0 0 var(--pf-space-2); color: var(--pf-fg); font: 700 var(--pf-text-18)/1.3 var(--pf-font-display); overflow-wrap: anywhere; }
+.pf .pf-edit-part[data-tone="error"] h2 { color: var(--pf-err); }
+.pf .pf-edit-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-4); min-width: 0; }
+.pf .pf-edit-body p { margin: 0; }
+.pf .pf-edit-body .pf-op-cover { max-width: 360px; }
+.pf .pf-edit-body .pf-cover-frame { display: none; }
+@media (min-width: 900px) {
+  .pf .pf-edit-part { grid-template-columns: 220px minmax(0, 1fr); gap: var(--pf-space-8); }
+}
+html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-edit-part { grid-template-columns: minmax(0, 1fr); }
+
+/* ---- The Hackatime picker: a search line over rows parted by rules, scrolling inside itself ---- */
 .pf .pf-ct-picker { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-3); }
-.pf .pf-ct-picker p { margin: 0; }
-.pf .pf-ct-picker > button { justify-self: start; }
-.pf .pf-ct-search { width: 100%; min-height: var(--pf-control); padding: 0 var(--pf-space-3); border: var(--pf-bw-1) solid var(--pf-field-bd); background: var(--pf-paper-sunk); color: var(--pf-fg); font: inherit; }
+.pf .pf-ct-search { width: 100%; min-height: var(--pf-control); padding: 0; border: 0; border-bottom: var(--pf-bw-1) solid var(--pf-fg); border-radius: var(--pf-radius-0); background: transparent; color: var(--pf-fg); font: inherit; }
 .pf .pf-ct-search:focus-visible { outline: var(--pf-bw-2) solid var(--pf-focus); outline-offset: 2px; }
 /* Five and a half rows: the cut row says there is more. The bar stays drawn where the system would hide it. */
-.pf .pf-ct-picker ul { max-height: 264px; overflow-y: auto; overscroll-behavior: contain; margin: 0; padding: 0; border: var(--pf-bw-1) solid var(--pf-field-bd); list-style: none; }
-.pf .pf-ct-picker ul::-webkit-scrollbar { width: 12px; }
-.pf .pf-ct-picker ul::-webkit-scrollbar-track { background: var(--pf-paper-sunk); }
+.pf .pf-ct-picker ul { max-height: 264px; overflow-y: auto; overscroll-behavior: contain; margin: 0; padding: 0; border-bottom: var(--pf-bw-1) solid var(--pf-rule); list-style: none; }
+.pf .pf-ct-picker ul::-webkit-scrollbar { width: 6px; }
 .pf .pf-ct-picker ul::-webkit-scrollbar-thumb { background: var(--pf-field-bd); }
-@supports not selector(::-webkit-scrollbar) { .pf .pf-ct-picker ul { scrollbar-width: thin; scrollbar-color: var(--pf-field-bd) var(--pf-paper-sunk); } }
-.pf .pf-ct-picker li:last-child .pf-ct-row { border-bottom: 0; }
-.pf .pf-ct-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--pf-space-3); min-height: 48px; padding: var(--pf-space-2) var(--pf-space-3); border-bottom: var(--pf-bw-1) solid var(--pf-rule); cursor: pointer; }
-.pf .pf-ct-row:hover, .pf .pf-ct-row:has(input:checked) { background: var(--pf-paper-sunk); }
+@supports not selector(::-webkit-scrollbar) { .pf .pf-ct-picker ul { scrollbar-width: thin; scrollbar-color: var(--pf-field-bd) transparent; } }
+.pf .pf-ct-picker li + li { border-top: var(--pf-bw-1) solid var(--pf-rule); }
+.pf .pf-ct-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--pf-space-3); min-height: 48px; padding: var(--pf-space-2) var(--pf-space-3) var(--pf-space-2) var(--pf-space-1); cursor: pointer; }
 .pf .pf-ct-row:has(input:disabled) { cursor: default; }
-.pf .pf-ct-name { overflow-wrap: anywhere; font-family: var(--pf-font-display); }
-.pf .pf-ct-name small { display: block; color: var(--pf-mut); font: var(--pf-text-12) var(--pf-font-body, inherit); }
+/* A square box in the page's ink; chosen is a filled square inside it. */
+.pf .pf-ct-row input { appearance: none; display: grid; place-items: center; width: 18px; height: 18px; margin: 0; border: var(--pf-bw-1) solid var(--pf-fg); border-radius: var(--pf-radius-0); background: transparent; cursor: inherit; }
+.pf .pf-ct-row input:checked { border-color: var(--pf-link); }
+.pf .pf-ct-row input:checked::before { content: ""; width: 10px; height: 10px; background: var(--pf-link); }
+.pf .pf-ct-row input:disabled { border-style: dashed; }
+.pf .pf-ct-row input:focus-visible { outline: var(--pf-bw-2) solid var(--pf-focus); outline-offset: 2px; }
+.pf .pf-ct-name { overflow-wrap: anywhere; font-family: var(--pf-font-display); color: var(--pf-mut); }
+.pf .pf-ct-row:hover .pf-ct-name, .pf .pf-ct-row:has(input:checked) .pf-ct-name { color: var(--pf-fg); }
+.pf .pf-ct-name small { display: block; color: var(--pf-mut); font-size: var(--pf-text-12); }
 .pf .pf-ct-hours { color: var(--pf-mut); font-size: var(--pf-text-14); }
-
-/* ---- Journal cards ---- */
-.pf .pf-jc-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--pf-space-2) var(--pf-space-4); }
-.pf .pf-jc-head h2 { margin: 0; }
-.pf .pf-jc-head p { margin: 0; color: var(--pf-mut); font-weight: 400; }
-.pf .pf-jc-head { align-items: center; }
-.pf .pf-jc-head p { margin-right: auto; }
-.pf .pf-jc-arrows { display: flex; gap: var(--pf-space-2); }
-.pf .pf-jc-arrow { display: grid; place-items: center; width: var(--pf-control); height: var(--pf-control); padding: 0; border: var(--pf-bw-1) solid var(--pf-fg); background: transparent; color: var(--pf-fg); cursor: pointer; }
-.pf .pf-jc-arrow svg { width: 16px; height: 16px; fill: currentColor; }
-.pf .pf-jc-arrow:disabled { border-style: dashed; border-color: var(--pf-field-bd); color: var(--pf-mut); cursor: default; }
-/* The padding leaves room for the paper's shadow and the focus ring inside the scrolling row. */
-.pf .pf-jc-strip { display: flex; gap: 16px; margin: 0; padding: var(--pf-space-1) var(--pf-space-1) var(--pf-space-4); overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: var(--pf-space-1); list-style: none; }
-.pf .pf-jc-strip > li { display: grid; flex: 0 0 min(100%, 340px); min-width: 0; scroll-snap-align: start; }
-.pf .pf-jc { display: flex; flex-direction: column; gap: var(--pf-space-2); min-width: 0; padding: var(--pf-space-3); color: var(--pf-fg); text-decoration: none; }
-.pf .pf-jc:hover .pf-jc-title { text-decoration: underline; text-underline-offset: 3px; }
-.pf .pf-jc:focus-visible { outline: var(--pf-bw-2) solid var(--pf-focus); outline-offset: 2px; }
-.pf .pf-jc-photo { display: grid; place-items: center; aspect-ratio: 16 / 9; background: var(--pf-paper-sunk); color: var(--pf-mut); font-size: var(--pf-text-12); overflow: hidden; }
-.pf .pf-jc-photo img { width: 100%; height: 100%; object-fit: cover; }
-.pf .pf-jc-meta { display: flex; justify-content: space-between; gap: var(--pf-space-3); margin-top: var(--pf-space-2); color: var(--pf-mut); font-size: var(--pf-text-12); }
-.pf .pf-jc-hours { color: var(--tk-ink, var(--pf-fg)); }
-.pf .pf-jc-title { margin: 0; color: var(--pf-paper-title); font: 700 var(--pf-text-18)/1.3 var(--pf-font-display); overflow-wrap: anywhere; }
-.pf .pf-jc-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font-size: var(--pf-text-14); line-height: 1.6; overflow-wrap: anywhere; }
-.pf .pf-jc-add { display: flex; align-items: center; justify-content: center; min-height: 200px; border: var(--pf-bw-2) dashed var(--pf-field-bd); color: var(--pf-link); font-family: var(--pf-font-display); text-decoration: none; }
-.pf .pf-jc-add:hover { border-color: var(--pf-link); color: var(--pf-fg); }
-
-/* ---- One entry on its own page ---- */
-.pf .pf-entry-page { max-width: 800px; }
-
-/* ---- Edit: one column of its own ---- */
-.pf .pf-edit-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-6); max-width: 800px; }
-.pf .pf-edit-page .pf-op-title { margin: 0; }
+.pf .pf-ct-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--pf-space-3); }
+.pf .pf-ct-picker p { margin: 0; }
+/* One width for every control on Edit; the ghost buttons line up with the text above them. */
+.pf .pf-edit-body { max-width: 600px; }
+.pf .pf-edit-body .pf-cover-actions .ui-btn[data-variant="ghost"] { padding-inline-start: 0; }

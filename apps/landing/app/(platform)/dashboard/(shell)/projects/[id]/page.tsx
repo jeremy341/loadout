@@ -5,6 +5,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ProjectExpedition } from "@/app/_components/platform/expeditions/ProjectExpedition";
 import { CollaboratorProject } from "@/app/_components/platform/CollaboratorProject";
+import { EditSection } from "@/app/_components/platform/EditSection";
 import { HackatimePicker } from "@/app/_components/platform/HackatimePicker";
 import { CollaboratorsBlock } from "@/app/_components/platform/CollaboratorsBlock";
 import { DeleteProject } from "@/app/_components/platform/DeleteProject";
@@ -139,30 +140,39 @@ export default async function ProjectPage({
   if (askedTab === "settings") {
     return (
       <div className="pf-column pf-wb pf-edit-page" data-testid="project-edit">
-        <Link className="pf-show-back" href={base}>← Back to {project.title}</Link>
-        <h1 className="pf-z-title pf-op-title">Edit project</h1>
-        <Panel title="Project details" className="pf-op-tab-panel">
+        <header>
+          <Link className="pf-show-back" href={base}>← Back to {project.title}</Link>
+          <h1 className="pf-z-title pf-op-title">Edit project</h1>
+        </header>
+        <EditSection title="Project details">
           <ProjectSettingsForm project={{ id: project.id, title: project.title, description: project.description, capabilityStatement: project.capabilityStatement, openSourceLicense: project.openSourceLicense, track: project.track, status: project.status, repoUrl: project.repoUrl, demoUrl: project.demoUrl }} />
-        </Panel>
+        </EditSection>
         {hardware && coding.projects.length === 0 ? null : (
-          <Panel title="Hackatime projects" className="pf-op-tab-panel">
+          <EditSection title="Hackatime projects" note={coding.sample ? <span className="pf-column-tag">Sample data</span> : null}>
             <HackatimePicker key={coding.projects.filter((row) => row.here).map((row) => row.name).join()} projectId={project.id} data={coding} open={open} approved={project.approvedMinutes > 0} />
-          </Panel>
+          </EditSection>
         )}
         {showCover ? (
           <div id="project-image">
-            <Panel title="Cover image" className="pf-op-tab-panel">
-              <CoverUpload projectId={project.id} title={project.title} enabled={uploadsOn} cover={cover} locked={!journalOpen(project.status)} />
-            </Panel>
+            <EditSection title="Cover image">
+              <div className="pf-op-cover" data-cover={cover ? "image" : "none"}>
+                <ProjectCover status={project.status} track={project.track} hours={hours} large depth={false} badges={false} cover={cover} title={project.title} />
+              </div>
+              {uploadsOn ? (
+                <CoverUpload projectId={project.id} title={project.title} enabled cover={cover} locked={!journalOpen(project.status)} />
+              ) : (
+                <p className="pf-muted">Cover upload is off on this site for now, because file storage is not turned on.</p>
+              )}
+            </EditSection>
           </div>
         ) : null}
-        <Panel title="Collaborator management" className="pf-op-tab-panel">
+        <EditSection title="Collaborators">
           <CollaboratorsBlock projectId={project.id} collaborators={collaborators} />
-        </Panel>
-        <Panel title="Profile visibility" className="pf-op-tab-panel">
+        </EditSection>
+        <EditSection title="Profile visibility">
           <PinSetting id={project.id} title={project.title} status={status} pinned={project.pinned} pinnedCount={pinnedCount} max={MAX_PINNED} />
-        </Panel>
-        <Panel title="Danger zone" tone="error" className="pf-op-tab-panel">
+        </EditSection>
+        <EditSection title="Danger zone" tone="error">
           {project.heldAt ? (
             <p className="pf-muted">{HELD_MESSAGE}</p>
           ) : project.approvedMinutes > 0 ? (
@@ -170,7 +180,7 @@ export default async function ProjectPage({
           ) : (
             <DeleteProject id={project.id} title={project.title} />
           )}
-        </Panel>
+        </EditSection>
       </div>
     );
   }

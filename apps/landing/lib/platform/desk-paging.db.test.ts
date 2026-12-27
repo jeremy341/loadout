@@ -58,11 +58,11 @@ describe.skipIf(!HAS_DB)("long desk lists against the database", () => {
   });
 
   test("the fulfilment desk counts and reaches every order, past 2000 of a kind", async () => {
-    const first = await desk({ q: RUN });
+    const first = await desk({ q: RUN, sort: "newest" });
     // 2009 open shop orders (one is delivered) and the undecided Custom Order, newest first.
     expect(first).toMatchObject({ total: 2010, pages: 81, page: 1 });
     expect(first.rows[0]).toMatchObject({ kind: "custom", item: `Gadget ${RUN}`, stage: null });
-    const last = await desk({ q: RUN, page: "81" });
+    const last = await desk({ q: RUN, sort: "newest", page: "81" });
     expect(last.rows.map((row) => row.label)).toEqual([10, 9, 8, 7, 6, 5, 4, 2, 1, 0].map((n) => `${RUN}-${n}`));
     expect((await desk({ q: RUN, sort: "oldest" })).rows[0]?.label).toBe(`${RUN}-0`);
     expect((await desk({ q: RUN, page: "500" })).page).toBe(81);

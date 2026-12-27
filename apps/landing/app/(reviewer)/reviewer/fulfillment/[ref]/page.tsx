@@ -7,8 +7,8 @@ import { audit } from "@/reviewer-dash/lib/audit";
 import { Badge, Callout, Card, CardHeader, DescriptionList, Timeline, formatDate, formatDateTime } from "@/reviewer-dash/app/_ui/ui";
 import { customOrdersEnabled } from "@/lib/platform/custom-orders";
 import { customOrderForStaff } from "@/lib/platform/custom-orders-data";
-import { addressState, budgetCents, CUSTOM_STATUS_LABEL, formatUsd, nextStep, parseDeskRef, supplierFromUrl } from "@/lib/platform/fulfilment-desk";
-import { customStage, deskShopOrder, rosterName, type DeskShopOrder } from "@/lib/platform/fulfilment-desk-data";
+import { addressState, budgetCents, CUSTOM_STATUS_LABEL, deskRefFor, formatUsd, nextStep, parseDeskFilters, parseDeskRef, supplierFromUrl } from "@/lib/platform/fulfilment-desk";
+import { customStage, deskShopOrder, listDeskRows, rosterName, type DeskShopOrder } from "@/lib/platform/fulfilment-desk-data";
 import { formatOre } from "@/lib/platform/ledger";
 import { USD_PER_TEN_ORE } from "@/lib/platform/review";
 import { customBudgetOre } from "@/lib/platform/custom-fulfilment-data";
@@ -19,18 +19,25 @@ import { CustomSteps } from "../CustomSteps";
 import { DeskFlash } from "../DeskForm";
 import { History, NextStepPanel, ShipToPanel, StageBadge, Steps } from "../parts";
 import "@/reviewer-dash/app/_ui/stacked-table.css";
+import { DeskBackLink } from "../DeskMemory";
 import "../desk.css";
 
 export const dynamic = "force-dynamic";
 
-// The way back to the list. A viewer with Fulfilment's tab strip (an owner) has the Orders tab under the head for that, so the link
-// shows only to someone without it (a fulfiller, whose desk has no other tabs).
-function BackLink({ access }: { access: AdminAccess }) {
-  if (hubTabsFor("/fulfillment", buildNav(access))) return null;
+// The way back to the list, and on to the order that has waited longest for a claim. A viewer with Fulfilment's tab strip (an owner)
+// has the Orders tab under the head, so the way back shows only to someone without it (a fulfiller).
+async function BackLink({ access, current }: { access: AdminAccess; current: string }) {
+  const waiting = await listDeskRows(parseDeskFilters({ stage: "placed" }, access.isOwner), { personId: access.session.personId, isOwner: access.isOwner });
+  const next = waiting.rows.find((row) => row.ref !== current);
   return (
-    <Link href="/fulfillment" className="hc-link fd-back">
-      ← All orders
-    </Link>
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      {hubTabsFor("/fulfillment", buildNav(access)) ? <span /> : <DeskBackLink />}
+      {next ? (
+        <Link href={`/fulfillment/${next.ref}`} className="hc-link">
+          Next unclaimed order →
+        </Link>
+      ) : null}
+    </div>
   );
 }
 
@@ -89,7 +96,7 @@ async function ShopOrderPage({ number, access }: { number: string; access: Admin
 
   return (
     <div className="fd-page">
-      <BackLink access={access} />
+      <BackLink access={access} current={deskRefFor({ kind: "shop", number: order.number })} />
       <header className="fd-order-head">
         <h1 className="hc-title">{order.number}</h1>
         {order.flagged ? <Badge tone="danger" icon="important">Over budget</Badge> : null}
@@ -205,7 +212,7 @@ async function CustomOrderPage({ id, access }: { id: string; access: AdminAccess
 
   return (
     <div className="fd-page">
-      <BackLink access={access} />
+      <BackLink access={access} current={`co-${order.id}`} />
       <header className="fd-order-head">
         <h1 className="hc-title">Custom {short}</h1>
         {stage ? <StageBadge stage={stage} /> : <Badge tone="info" outline>{CUSTOM_STATUS_LABEL[order.status] ?? "Unknown status"}</Badge>}

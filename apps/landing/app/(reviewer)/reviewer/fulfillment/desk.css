@@ -51,6 +51,12 @@
 .fd-table .fd-money-sub { font-size: 12px; }
 .fd-ref { font-family: var(--font-monospace); font-weight: var(--w-medium); white-space: nowrap; }
 .fd-stage-cell { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+/* The reference link covers the table row as it does the phone row; the Claim button sits above it. */
+.fd-table tbody tr { position: relative; }
+.fd-table tbody tr:hover { background: var(--surface-active); }
+.fd-table .fd-ref::after { content: ""; position: absolute; inset: 0; }
+.fd-claim { position: relative; z-index: 1; display: inline-flex; margin-left: 8px; }
+.fd-row .fd-claim { align-self: flex-start; margin-left: 0; }
 .fd-rows {
   display: none;
   margin: 0;

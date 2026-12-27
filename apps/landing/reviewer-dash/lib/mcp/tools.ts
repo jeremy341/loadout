@@ -659,7 +659,7 @@ export const TOOLS: McpToolDef[] = [
     name: "orders_queue",
     title: "Fulfilment queue",
     description:
-      "Orders on the fulfilment desk, newest first as the dashboard opens: order reference, kind (shop or custom), item, stage, destination country, Ore total, budget, who claimed it and whether it is flagged. No buyer identity or street address.",
+      "Orders on the fulfilment desk, longest waiting first as the dashboard opens: order reference, kind (shop or custom), item, stage, destination country, Ore total, budget, who claimed it and whether it is flagged. No buyer identity or street address.",
     requirement: "fulfiller",
     input: z.object({
       stage: z.string().trim().max(24).regex(/^[a-z_]+$/).optional().describe("A desk stage, open (default) or all"),

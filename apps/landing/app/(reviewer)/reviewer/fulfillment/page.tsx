@@ -20,6 +20,9 @@ import { listDeskRows, rosterName, type DeskRow } from "@/lib/platform/fulfilmen
 import { ListPager } from "@/reviewer-dash/app/_components/ListPager";
 import { FilterFold, FilterMenu, FilterOptions } from "./FilterPanel";
 import { StageBadge } from "./parts";
+import { claimCustomDeskOrder, claimDeskOrder } from "./actions";
+import { DeskForm } from "./DeskForm";
+import { RememberDesk } from "./DeskMemory";
 import "./desk.css";
 
 export const dynamic = "force-dynamic";
@@ -66,6 +69,17 @@ function Claimer({ row }: { row: DeskRow }) {
   return <span className="hc-muted">{row.stage === "placed" ? "Unclaimed" : "No open claim"}</span>;
 }
 
+// Claims from the list. The server still refuses one's own order and a claim someone else got first.
+function ClaimButton({ row }: { row: DeskRow }) {
+  if (row.stage !== "placed" || row.claimerName) return null;
+  const shop = row.kind === "shop";
+  return (
+    <DeskForm action={shop ? claimDeskOrder : claimCustomDeskOrder} submit="Claim" pending="Claiming…" variant="outline" className="fd-claim">
+      <input type="hidden" name="order" value={shop ? row.label : row.ref.slice(3)} />
+    </DeskForm>
+  );
+}
+
 // Days since anything happened; a finished order is waiting for nobody.
 function Idle({ row }: { row: DeskRow }) {
   if (row.stage === "delivered" || row.stage === "cancelled") return <span className="hc-muted">—</span>;
@@ -105,6 +119,7 @@ export default async function FulfilmentListPage({ searchParams }: { searchParam
 
   return (
     <div className="fd-page">
+      <RememberDesk />
       <PageHeader
         title={title}
         description="Staging only: no real orders are sent from here."
@@ -122,7 +137,6 @@ export default async function FulfilmentListPage({ searchParams }: { searchParam
               <Icon glyph="important" size={16} />
               Over budget
             </Link>
-            <Link href="/fulfillment/airbridge-preview" className="hc-link">Airbridge preview</Link>
           </>
         }
       />
@@ -176,23 +190,23 @@ export default async function FulfilmentListPage({ searchParams }: { searchParam
                   <th scope="col">Item</th>
                   <th scope="col">Stage</th>
                   <th scope="col">Country</th>
-                  <th scope="col">Ore and budget</th>
+                  <th scope="col">Cost</th>
                   <th scope="col">Claimed by</th>
                   <th scope="col">Placed</th>
-                  <th scope="col">Idle</th>
+                  <th scope="col">Waiting</th>
                 </tr>
               </thead>
               <tbody>
                 {rows.map((row) => (
                   <tr key={row.ref}>
                     <th scope="row">
-                      <Link href={`/fulfillment/${row.ref}`} className="hc-link fd-ref">{row.label}</Link>
+                      <Link data-list-row href={`/fulfillment/${row.ref}`} className="hc-link fd-ref">{row.label}</Link>
                     </th>
                     <td>{row.item}</td>
                     <td><StageCell row={row} /></td>
                     <td>{row.country ?? <span className="hc-muted">Not given</span>}</td>
                     <td><Money row={row} /></td>
-                    <td><Claimer row={row} /></td>
+                    <td><Claimer row={row} /><ClaimButton row={row} /></td>
                     <td className="tabular-nums">{formatDate(row.placedAt)}</td>
                     <td><Idle row={row} /></td>
                   </tr>
@@ -204,13 +218,14 @@ export default async function FulfilmentListPage({ searchParams }: { searchParam
             {rows.map((row) => (
               <li key={row.ref} className="fd-row">
                 <h2 className="fd-row-title">
-                  <Link href={`/fulfillment/${row.ref}`} className="hc-link fd-ref">{row.label}</Link>
+                  <Link data-list-row href={`/fulfillment/${row.ref}`} className="hc-link fd-ref">{row.label}</Link>
                   <StageCell row={row} />
                 </h2>
                 <p className="fd-row-item">{row.item}</p>
                 <p className="hc-caption">
                   {row.country ?? "Country not given"} · <Money row={row} /> · <Claimer row={row} /> · <Idle row={row} />
                 </p>
+                <ClaimButton row={row} />
               </li>
             ))}
           </ol>
@@ -218,6 +233,9 @@ export default async function FulfilmentListPage({ searchParams }: { searchParam
       )}
 
       <ListPager slot={found} hrefFor={(n) => deskHref(filters, { page: n })} />
+      <p>
+        <Link href="/fulfillment/airbridge-preview" className="hc-link hc-caption">Airbridge preview</Link>
+      </p>
     </div>
   );
 }

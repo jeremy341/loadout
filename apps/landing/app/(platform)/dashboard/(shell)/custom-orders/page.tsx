@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { OrePrice } from "@/app/_components/platform/ShopCard";
+import { PageNote } from "@/app/_components/platform/PageNote";
 import { CustomOrderRequestForm } from "@/app/_components/platform/custom-orders/RequestForm";
 import "@/app/_components/platform/custom-orders/custom-orders.css";
 import { Button } from "@/components/ui/Button";
 import { Callout } from "@/components/ui/Callout";
-import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { canSubmitCustomOrder, CUSTOM_ORDERS_CLOSED_NOTICE, customOrdersEnabled } from "@/lib/platform/custom-orders";
 import { customOrderEligibilityForPerson, listCustomOrdersForParticipant } from "@/lib/platform/custom-orders-data";
@@ -46,13 +46,13 @@ export default async function CustomOrdersPage() {
     <div className="pf-co-page">
       <PageHeader title="Custom Orders" lead="Request a technical item that is not in the Shop." />
       {!enabled ? (
-        <Callout title="Deferred until after the first run">{CUSTOM_ORDERS_CLOSED_NOTICE}</Callout>
+        <PageNote label="Deferred until after the first run">{CUSTOM_ORDERS_CLOSED_NOTICE}</PageNote>
       ) : (
-        <Callout title="Staging workflow">Accepting a quote records an Ore debit here. It does not place an external supplier order or guarantee delivery.</Callout>
+        <PageNote label="Staging workflow">Accepting a quote records an Ore debit here. It does not place an external supplier order or guarantee delivery.</PageNote>
       )}
 
       {enabled && permission.ok && permission.provisional ? (
-        <Callout title="Provisional eligibility">The level or tier requirement is still being decided. It is not enforced right now.</Callout>
+        <PageNote label="Provisional eligibility">The level or tier requirement is still being decided. It is not enforced right now.</PageNote>
       ) : null}
       {enabled && !permission.ok ? <Callout tone="warning" title="You cannot request an item yet">{permission.message}</Callout> : null}
       {enabled && permission.ok ? <CustomOrderRequestForm /> : null}
@@ -60,12 +60,12 @@ export default async function CustomOrdersPage() {
       <section aria-labelledby="my-custom-orders">
         <h2 id="my-custom-orders" className="pf-z-heading">Your requests</h2>
         {orders.length === 0 ? (
-          <EmptyState icon="parcel">No Custom Orders yet.</EmptyState>
+          <p className="pf-co-none">No Custom Orders yet.</p>
         ) : (
           <ul className="pf-co-list">
             {orders.map((order) => (
               <li key={order.id}>
-                <Link className="pf-paper pf-z-sheet pf-co-record" href={`/dashboard/custom-orders/${order.id}`}>
+                <Link className="pf-co-record" href={`/dashboard/custom-orders/${order.id}`}>
                   <span className="pf-co-record-head">
                     <strong className="pf-co-record-title">{order.itemName ?? "Request details removed"}</strong>
                     <span className="pf-co-status">{statusLabel(order)}</span>

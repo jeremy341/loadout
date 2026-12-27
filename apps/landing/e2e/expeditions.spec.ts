@@ -507,11 +507,14 @@ test("the order rail stands a loaded cart at the current stage, and sets the par
   const stage = await shipped.locator('.ol-rail-stage[aria-current="step"]').boundingBox();
   expect(Math.abs(cart!.x + cart!.width / 2 - (stage!.x + stage!.width / 2))).toBeLessThanOrEqual(2);
 
-  const delivered = page.locator(".ex-order").filter({ hasText: "LO-1042" });
+  // A delivered order is history: a ruled row with no rail. Its own page draws the parcel.
+  await expect(page.locator(".ex-order").filter({ hasText: "LO-1042" }).locator(".ol-rail")).toHaveCount(0);
+  await page.goto("/dashboard/orders/lo-1042");
+  const delivered = page.locator("main");
   await expect(delivered.locator('[data-sprite="ore-cart"]')).toBeVisible();
   await expect(delivered.locator('[data-sprite="parcel"]')).toBeVisible();
   // The picture is hidden from screen readers; the list says it all.
-  await expect(delivered.getByRole("list", { name: "Progress of order LO-1042" }).getByRole("listitem")).toHaveText([
+  await expect(delivered.getByRole("list", { name: "Order progress" }).getByRole("listitem")).toHaveText([
     /Placed, done/,
     /Packed, done/,
     /Shipped, done/,

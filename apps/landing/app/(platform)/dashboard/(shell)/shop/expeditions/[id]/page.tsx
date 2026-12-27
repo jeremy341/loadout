@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { PageNote } from "@/app/_components/platform/PageNote";
 import "@/app/_components/platform/expeditions.css";
 import "@/app/_components/platform/expedition-missions.css";
 import { EquipExpedition, type EquipProject } from "@/app/_components/platform/expeditions/EquipExpedition";
@@ -10,7 +11,6 @@ import { CheckGlyph } from "@/app/_components/platform/expeditions/Flow";
 import { missionStatusKey } from "@/app/_components/platform/expeditions/mission-status";
 import { StepMeter } from "@/app/_components/platform/expeditions/StepMeter";
 import { TrackIcon } from "@/app/_components/platform/TrackIcon";
-import { Callout } from "@/components/ui/Callout";
 import { DataList, DataRow } from "@/components/ui/Data";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -85,11 +85,9 @@ export default async function ExpeditionPage({ params }: { params: Promise<{ id:
         </Link>
       </div>
 
-      <Callout tone="info" title="Sample preview">
-        <p>Mission details, rewards, and progress are examples, not live data.</p>
-      </Callout>
+      <PageNote label="Sample preview">Mission details, rewards, and progress are examples, not live data.</PageNote>
 
-      <header className="ex-head pf-paper" data-track={track}>
+      <header className="ex-head" data-track={track}>
         <TrackIcon track={mission.track} large />
         <div className="ex-head-main">
           <p className="ex-head-top">
@@ -162,7 +160,7 @@ export default async function ExpeditionPage({ params }: { params: Promise<{ id:
             })}
           </ol>
         </section>
-        <div className="ex-terms-sheet pf-paper">
+        <div className="ex-terms-sheet">
           <DataList className="ex-terms">
             <DataRow label="Reward">
               {mission.reward.ore !== undefined ? <Image className="pf-ore-icon ex-ore" src="/loadout/sprites/ore.png" alt="" width={32} height={32} unoptimized /> : null}

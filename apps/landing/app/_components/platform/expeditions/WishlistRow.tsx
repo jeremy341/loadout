@@ -12,7 +12,7 @@ export function WishlistRow({ entry, noteId, remove }: Readonly<{ entry: Wishlis
   const { item, price, lock } = entry;
   const { soldOut, left } = availabilityOf(item);
   return (
-    <li className="ex-row ex-wish pf-paper">
+    <li className="ex-row ex-wish">
       <span className="ex-thumb">
         <ShopPhoto item={item} />
       </span>

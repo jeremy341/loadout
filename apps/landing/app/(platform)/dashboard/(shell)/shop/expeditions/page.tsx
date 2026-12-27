@@ -3,10 +3,10 @@ import { redirect } from "next/navigation";
 import "@/app/_components/platform/expeditions.css";
 import "@/app/_components/platform/expedition-missions.css";
 import { ExpeditionFilters } from "@/app/_components/platform/expeditions/ExpeditionFilters";
+import { PageNote } from "@/app/_components/platform/PageNote";
 import { ExpeditionPager } from "@/app/_components/platform/expeditions/ExpeditionPager";
 import { MissionCard } from "@/app/_components/platform/expeditions/MissionCard";
 import { Button } from "@/components/ui/Button";
-import { Callout } from "@/components/ui/Callout";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { viewerExpeditions } from "@/lib/platform/expedition-data";
@@ -44,13 +44,13 @@ export default async function ExpeditionsPage({ searchParams }: { searchParams: 
   const { items, page, pages, total } = pageMissions(sorted, query.page);
   const counts = statusCounts(matches, progress);
   const filtered = query.q !== "" || query.track !== null;
+  // The expedition under way leads the unfiltered first page. A search or a later page is a plain list.
+  const lead = !filtered && page === 1 && items[0] && missionStatus(items[0], progress) === "in-progress" ? items[0].id : null;
 
   return (
     <>
       <PageHeader title="Expeditions" lead="Guided missions, one skill at a time. Equip one on a project and its hours count." />
-      <Callout tone="info" title="Sample preview">
-        <p>Mission details, rewards, and progress are examples, not live data.</p>
-      </Callout>
+      <PageNote label="Sample preview">Mission details, rewards, and progress are examples, not live data.</PageNote>
 
       <ExpeditionFilters q={query.q} track={query.track ? trackSlug(query.track) : ""} tracks={TRACK_OPTIONS} />
 
@@ -69,8 +69,8 @@ export default async function ExpeditionsPage({ searchParams }: { searchParams: 
         <>
           <ul className="ex-grid">
             {items.map((mission) => (
-              <li key={mission.id}>
-                <MissionCard mission={mission} status={missionStatus(mission, progress)} progress={progress} equippedOn={equipped.find((row) => row.active && row.expeditionId === mission.id)?.projectTitle} />
+              <li key={mission.id} data-lead={mission.id === lead || undefined}>
+                <MissionCard lead={mission.id === lead} mission={mission} status={missionStatus(mission, progress)} progress={progress} equippedOn={equipped.find((row) => row.active && row.expeditionId === mission.id)?.projectTitle} />
               </li>
             ))}
           </ul>

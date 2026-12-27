@@ -83,6 +83,11 @@ ban and a different owner confirms it on the Bans page, so there is no direct ba
 | `ship_trends`, `reviewer_leaderboard`, `level_distribution`, `signup_trend`, `player_retention`, `hackatime_by_type`, `notification_stats` | owner | Program figures |
 | `referrals`, `referral_leaderboard`, `project_full` | owner | Referrals by display name; every staff field of one project |
 | `player_slack_id` | owner | One builder's id, display name and Slack id; the only tool with a Slack id, and each use is audited |
+| `ore_summary` | owner | Ore totals, by kind and over time |
+| `program_stalls`, `wishlist_demand` | owner | Where projects stall; saved items against orders |
+| `my_review_desk` | reviewer | Your ships, the oldest in each queue, your pay |
+| `help_desk_health` | helper | Reply and close times, unanswered tickets |
+| `ore_undo` | owner, **writes** | Reverses a manual Ore change, as the Ore page does |
 | `ore_adjust` | owner, **writes** | Gives or takes back Ore, as the Pay page does |
 | `player_notify`, `player_dm` | owner, **writes** | Messages one builder: in-app notice and Slack DM, or Slack DM only |
 

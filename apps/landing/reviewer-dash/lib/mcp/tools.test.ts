@@ -201,7 +201,7 @@ describe("visibility per role", () => {
   const all = (...more: string[]) => [...ANY_STAFF, ...more].sort();
 
   test("a helper sees the ticket tools and nothing about projects or builders", () => {
-    expect(names(helper()).sort()).toEqual(all("ticket_search", "ticket_stats", "tickets_open"));
+    expect(names(helper()).sort()).toEqual(all("help_desk_health", "ticket_search", "ticket_stats", "tickets_open"));
   });
 
   test("a reviewer sees the review tools and nothing owner-only", () => {

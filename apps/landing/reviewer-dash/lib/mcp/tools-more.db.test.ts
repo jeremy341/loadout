@@ -12,6 +12,7 @@ const SECRET_BITS = [`${RUN}@example.test`, `U0${Date.now().toString(36).toUpper
 let builder = "";
 let seq = 0;
 let number = "";
+let entryId = "";
 
 const tools = moreTools({ confirmed: async (o) => ({ applied: false, preview: await o.preview() }), fail: (m) => new Error(m) });
 const src = { now: () => Date.now() } as never;
@@ -31,6 +32,8 @@ describe.skipIf(!process.env.DATABASE_URL)("the added MCP tools", () => {
     seq = (await db().project.create({ data: { ownerId: builder, title: "Grant tool", status: "submitted", track: "Tools", submittedAt: new Date() }, select: { seq: true } })).seq;
     number = `LO-${RUN.slice(-6).toUpperCase()}`;
     await db().shopOrder.create({ data: { number, personId: builder, status: "placed", totalOre: 40, shipTo: SECRET_BITS[2], note: SECRET_BITS[2] } });
+    // Not a manual change, so ore_undo previews it but would refuse to apply.
+    entryId = (await db().ledgerEntry.create({ data: { personId: builder, amountOre: 2, status: "confirmed", kind: "approved_hours", reason: "Ship" }, select: { id: true } })).id;
     await db().ticket.create({ data: { channelId: "C1", messageTs: RUN, authorSlackId: SECRET_BITS[1], text: "help with shipping" } });
   });
   afterAll(async () => {
@@ -51,7 +54,7 @@ describe.skipIf(!process.env.DATABASE_URL)("the added MCP tools", () => {
     for (const tool of tools.filter((t) => t.name !== "player_slack_id")) {
       const args = tool.input.parse(
         Object.fromEntries(
-          Object.entries({ number: tool.name.startsWith("order") ? number : seq, builderId: builder, who: builder, q: "ship", urls: ["http://localhost/x"], direction: "give", amount: 1, reason: "checking it", title: "Hello", body: "A short message" })
+          Object.entries({ number: tool.name.startsWith("order") ? number : seq, builderId: builder, who: builder, q: "ship", urls: ["http://localhost/x"], direction: "give", amount: 1, reason: "checking it", title: "Hello", body: "A short message", entryId })
             .filter(([key]) => key in tool.input.shape),
         ),
       );
@@ -72,6 +75,23 @@ describe.skipIf(!process.env.DATABASE_URL)("the added MCP tools", () => {
     const rows = await db().auditEvent.findMany({ where: { actorId: actor, action: "mcp.player_slack_id" } });
     expect(rows.map((r) => r.targetId)).toEqual([builder]);
     expect(JSON.stringify(rows)).not.toContain(SECRET_BITS[1]);
+  });
+
+  test("ore_undo previews, then reverses a manual change once", async () => {
+    const handlers = await serve(testAccess(actor, [], { owner: true }));
+    const call = async (name: string, input: Record<string, unknown>) => handlers.get(name)!(input);
+    const grant = { builderId: builder, direction: "give", amount: 4, reason: "to be undone" };
+    const first = JSON.parse((await call("ore_adjust", grant)).content[0]!.text) as { confirm_token: string };
+    await call("ore_adjust", { ...grant, confirmToken: first.confirm_token });
+    const made = await db().ledgerEntry.findFirstOrThrow({ where: { personId: builder, reason: "to be undone" }, select: { id: true } });
+    const count = () => db().ledgerEntry.count({ where: { personId: builder } });
+    const before = await count();
+    const undo = { entryId: made.id, reason: "wrong builder" };
+    const preview = JSON.parse((await call("ore_undo", undo)).content[0]!.text) as { confirm_token: string };
+    expect(await count()).toBe(before);
+    expect((await call("ore_undo", { ...undo, confirmToken: preview.confirm_token })).isError).toBeUndefined();
+    expect(await count()).toBe(before + 1);
+    expect((await call("ore_undo", { ...undo, confirmToken: preview.confirm_token })).isError).toBe(true);
   });
 
   // The whole path: the registered handler, the confirm token and the live sources.

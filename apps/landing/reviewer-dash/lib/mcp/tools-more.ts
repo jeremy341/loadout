@@ -9,7 +9,12 @@ import { z } from "zod";
 import { databaseConfigured, db } from "@/lib/platform/db";
 import { budgetCents, budgetOreOf, idleDays, approvedSpendCents } from "@/lib/platform/fulfilment-desk";
 import { checkLiveLink } from "@/lib/platform/link-check";
-import { changeOre, ORE_GRANT_MAX, ORE_REASON_MAX } from "@/lib/platform/ore-grant";
+import { changeOre, ORE_GRANT_MAX, ORE_REASON_MAX, undoOreChange } from "@/lib/platform/ore-grant";
+import { oreByKind, oreSeries, oreTotals, parseOreLog } from "@/lib/platform/ore-log";
+import { loadStallStats } from "@/lib/platform/program-stall-stats";
+import { loadWishlistStats } from "@/lib/platform/program-wishlist-stats";
+import { loadMyDesk } from "@/lib/platform/my-desk";
+import { ticketHealth } from "../ticketHealth";
 import { levelForHours } from "@/lib/platform/progress";
 import { recordAudit } from "@/lib/platform/audit";
 import { isSlackId } from "@/lib/platform/bot/auth";
@@ -240,11 +245,34 @@ export function moreTools({ confirmed, fail }: WriteHelpers): McpToolDef[] {
     async (a, _access, src) => {
       const rows = await db().ledgerEntry.findMany({
         where: { ...(a.builderId ? { personId: a.builderId } : {}), ...(a.days ? { createdAt: { gte: since(src.now(), a.days) } } : {}) },
-        orderBy: { createdAt: "desc" }, take: a.limit ?? 30, select: { createdAt: true, amountOre: true, status: true, kind: true, reason: true, personId: true, projectId: true },
+        orderBy: { createdAt: "desc" }, take: a.limit ?? 30, select: { id: true, createdAt: true, amountOre: true, status: true, kind: true, reason: true, personId: true, projectId: true },
       });
       const who = await names(rows.map((r) => r.personId));
-      return { entries: rows.map((r) => ({ at: isoOrNull(r.createdAt), builder: who(r.personId), builder_id: r.personId, ore: r.amountOre, status: r.status, kind: r.kind, reason: safeText(r.reason, 160) })) };
+      return { entries: rows.map((r) => ({ entry_id: r.id, at: isoOrNull(r.createdAt), builder: who(r.personId), builder_id: r.personId, ore: r.amountOre, status: r.status, kind: r.kind, reason: safeText(r.reason, 160) })) };
     });
+
+  const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("UTC day, YYYY-MM-DD");
+  tool("ore_summary", "Ore given and spent", "owner", "Program Ore totals, confirmed Ore by kind, and given and spent over time (by day up to 31 days, else by week; the last 90 days with no start date).",
+    z.object({ from: date, to: date }),
+    async (a, _access, src) => {
+      const filters = parseOreLog({ from: a.from, to: a.to });
+      const [totals, byKind, series] = await Promise.all([oreTotals(), oreByKind(filters), oreSeries(filters, new Date(src.now()))]);
+      return { totals, by_kind: byKind.map((row) => ({ kind: row.kind, ore: row.amountOre })), series };
+    });
+
+  // ---- program ideas and desk health ----------------------------------------
+  tool("program_stalls", "Where projects stall", "owner", "Projects waiting 14 days or more (provisional) before shipping, after a change request, or approved with no order. Groups under 3 builders are withheld.",
+    none, async (_a, _access, src) => ({ ...(await loadStallStats(new Date(src.now()))) }));
+  tool("wishlist_demand", "Wishlist demand", "owner", "Shop items builders saved, how many could afford them, and how many ordered. Small groups are withheld.",
+    none, async (_a, _access, src) => ({ ...(await loadWishlistStats(new Date(src.now()))) }));
+  tool("my_review_desk", "My review desk", "reviewer", `Your claimed and held ships, resubmissions, the oldest ship in each queue, your review pay and the team's median wait. ${UNTRUSTED}`,
+    none, async (_a, access, src) => {
+      const desk = await loadMyDesk({ personId: access.session.personId, isOwner: access.isOwner, canSecondPass: access.canSecondPass, reviewQueues: access.reviewQueues }, new Date(src.now()));
+      const title = <S extends { title: string }>(ship: S) => ({ ...ship, title: safeText(ship.title, 160) });
+      return { mine: desk.mine.map(title), resubmitted: desk.resubmitted.map(title), oldest: desk.oldest.map(title), pay: desk.pay, median_wait_hours: desk.medianWaitHours };
+    }, { guidelines: true });
+  tool("help_desk_health", "Help desk health", "helper", "Reply and close times, unanswered tickets by age and busiest hours for the last 30 days. Bot and macro replies are not counted.",
+    none, async (_a, _access, src) => ({ ...(await ticketHealth(new Date(src.now()))) }));
 
   // ---- tickets and moderation -----------------------------------------------
   tool("ticket_search", "Search tickets", "helper", `Support tickets whose title or first message contains a text. ${UNTRUSTED}`,
@@ -544,6 +572,24 @@ export function moreTools({ confirmed, fail }: WriteHelpers): McpToolDef[] {
         },
       }),
     { write: true, auditTarget: (a) => `person:${(a as { builderId: string }).builderId}` });
+
+  tool("ore_undo", "Undo a manual Ore change", "owner", `CHANGES DATA. Reverses one manual Ore change with an opposite entry; the builder is told. Take entry_id from ore_ledger. At most ${ORE_CAP} a day. ${twoStep}`,
+    z.object({ entryId: z.string().trim().regex(/^[A-Za-z0-9_-]{6,40}$/).describe("entry_id from ore_ledger"), reason: why, confirmToken }),
+    async (a, access, src) => {
+      const entry = await db().ledgerEntry.findUnique({ where: { id: a.entryId }, select: { personId: true, amountOre: true, reason: true, person: { select: { displayName: true } } } });
+      if (!entry) throw fail("No entry has that id.");
+      return confirmed({
+        access, src, mode: "ore_undo", personId: entry.personId, amount: entry.amountOre, reason: `${a.reason}\n${a.entryId}`, confirmToken: a.confirmToken, cap: ORE_CAP,
+        preview: async () => ({ builder: safeText(entry.person.displayName, 80), balance_ore: await balanceOf(entry.personId), change: -entry.amountOre, undoes: safeText(entry.reason, 160), why: a.reason }),
+        apply: async () => {
+          const changed = await undoOreChange(a.entryId, access.session.personId);
+          if (!changed.ok) return changed;
+          await recordAudit(db(), { actorId: access.session.personId, action: "mcp.ore_undo", targetType: "person", targetId: entry.personId, reason: a.reason });
+          return { ok: true as const, message: safeText(changed.message, 160) };
+        },
+      });
+    },
+    { write: true, auditTarget: (a) => `entry:${(a as { entryId: string }).entryId}` });
 
   const message = { builderId: personId, title: z.string().trim().min(3).max(80), body: z.string().trim().min(5).max(500), reason: why, confirmToken };
   const send = (kind: "player_notify" | "player_dm") =>

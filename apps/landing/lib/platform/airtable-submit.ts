@@ -5,6 +5,7 @@
 // The records hold minors' personal data: nothing here logs or returns a field value.
 import { deleteRecords, fetchSubmissionStates, pushRecord, type Fetch, type Held } from "./airtable";
 import { birthdayOf } from "./birthday";
+import { builderLabel } from "./builder-label";
 import { db } from "./db";
 import type { Env } from "./fraud/config";
 import { submissionRecord } from "./integrations/airtable-record";
@@ -121,7 +122,7 @@ async function send(projectId: string, { env = process.env, fetchImpl }: Options
     select: {
       id: true,
       email: true,
-      displayName: true,
+      handle: true,
       legalName: true,
       birthday: true,
       sealedBirthday: true,
@@ -145,7 +146,8 @@ async function send(projectId: string, { env = process.env, fetchImpl }: Options
       project: ship,
       submitter: { email: person.email, bannedAt: person.bannedAt, hackatimeUserId: person.hackatimeLink?.hackatimeUserId },
       newApprovedMinutes: own,
-      teamNames: people.map((row) => row.displayName),
+      // Handles only: a display name starts as the legal name, and it would outlive its owner's erasure in teammates' rows.
+      teamNames: people.map((row) => builderLabel(row.handle, row.id)),
       // The age justification on the verdict is about the builder.
       auditNote: person.id === ship.ownerId ? approval.auditNote : approval.auditNote.replace(/AGE JUSTIFICATION:[\s\S]*?(?=\n[A-Z ]+:|$)/, "AGE JUSTIFICATION:"),
       duplicateNote: duplicate?.status === "flagged" ? (duplicate.summary ?? "") : "",

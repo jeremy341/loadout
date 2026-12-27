@@ -133,6 +133,9 @@ describe.skipIf(!process.env.DATABASE_URL)("Airtable submission records", () => 
     expect(sent[0]!.fields).toMatchObject({ "First Name": "Sam", "Last Name": "Lee", Birthday: "2010-05-05", "Address (Line 1)": "9 Lane", "Optional - Override Hours Spent": 10 });
     expect(sent[1]!.fields).toMatchObject({ Birthday: "2009-03-04", "Optional - Override Hours Spent": 5 });
     expect(sent[1]!.fields).not.toHaveProperty(["First Name"]);
+    // The team list carries handles or a neutral stand-in, never a display name.
+    expect(sent[0]!.fields["Optional - Override Duplicate Justification"]).toContain(`Team: a builder (${owner}), a builder (${mate}).`);
+    expect(JSON.stringify(sent)).not.toContain(`mate ${RUN}`);
     expect(await S.sendProjectToAirtable(project)).toEqual({ ok: true, sent: 2 });
     expect(sent.map((call) => call.method)).toEqual(["POST", "POST", "PATCH", "PATCH"]);
     expect(await rows(project)).toHaveLength(2);

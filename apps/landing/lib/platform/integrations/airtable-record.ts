@@ -49,7 +49,7 @@ export type SubmissionSource = {
   submitter: { email: string; bannedAt: Date | null; hackatimeUserId?: string | null };
   /** This person's minutes newly approved by this approval. Minutes an earlier submission already counted are left out. */
   newApprovedMinutes: number;
-  /** Display names of everyone who gets a record for this project, the submitter included. */
+  /** Handles (builder-label.ts, never display names) of everyone who gets a record for this project, the submitter included. */
   teamNames: readonly string[];
   /** The audit note stored on the approving verdict. */
   auditNote: string;

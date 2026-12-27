@@ -42,9 +42,21 @@ describe("container environment check", () => {
     expect(problems[0]).not.toContain("built.example");
   });
 
-  test("warns when sign-in would stay off for want of scopes", () => {
-    expect(envWarnings({})).toHaveLength(1);
-    expect(envWarnings({ HCA_SCOPES: "openid profile" })).toEqual([]);
+  test("warns when sign-in would stay off for want of scopes, or nobody is an owner", () => {
+    expect(envWarnings({}).map((line) => line.split(" ")[0])).toEqual(["HCA_SCOPES", "LOADOUT_OWNER_EMAILS"]);
+    expect(envWarnings({ HCA_SCOPES: "openid profile", LOADOUT_OWNER_EMAILS: "owner@example.test" })).toEqual([]);
+  });
+
+  test("warns about a review callback that is not https on the review host, without printing it", () => {
+    const base = { HCA_SCOPES: "openid", LOADOUT_OWNER_EMAILS: "owner@example.test", LOADOUT_REVIEW_HOST: "review.example.test" };
+    const good = "https://review.example.test/api/auth/hackclub/callback";
+    expect(envWarnings({ ...base, HCA_REVIEW_REDIRECT_URI: good })).toEqual([]);
+    for (const bad of [good.replace("https", "http"), good.replace("review.", "other."), good.replace("callback", "nope"), "not a url"]) {
+      const warnings = envWarnings({ ...base, HCA_REVIEW_REDIRECT_URI: bad });
+      expect(warnings).toHaveLength(1);
+      expect(warnings[0]).toStartWith("HCA_REVIEW_REDIRECT_URI");
+      expect(warnings[0]).not.toContain("example.test");
+    }
   });
 });
 

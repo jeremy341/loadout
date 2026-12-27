@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { pgEnvironment } from "./backup-database.mjs";
 
 const deployScript = readFileSync(join(import.meta.dir, "deploy-nest.sh"), "utf8");
 const cronRunner = readFileSync(join(import.meta.dir, "run-cron-job.sh"), "utf8");
@@ -13,6 +14,28 @@ describe("Nest release deployment contract", () => {
     const result = Bun.spawnSync(["bash", join(import.meta.dir, "deploy-nest-retention.test.sh")]);
     if (result.exitCode !== 0) throw new Error(result.stdout.toString() + result.stderr.toString());
   }, 120_000);
+
+  test("looks for the host's tools where the host keeps them, and backs up before migrating", () => {
+    expect(deployScript).toContain('TOOL_PATH="${LOADOUT_TOOL_PATH-/root/.bun/bin:/opt/node24/bin}"');
+    const backup = deployScript.indexOf('node "$APP_DIR/scripts/backup-database.mjs"');
+    expect(backup).toBeGreaterThan(0);
+    expect(backup).toBeLessThan(deployScript.indexOf("./node_modules/.bin/prisma migrate deploy"));
+  });
+
+  test("hands pg_dump the connection in variables, without Prisma's own settings", () => {
+    expect(pgEnvironment("postgresql://app:p%40ss@db.internal:5433/loadout?schema=public&sslmode=require&connection_limit=5")).toEqual({
+      PGHOST: "db.internal", PGPORT: "5433", PGUSER: "app", PGPASSWORD: "p@ss", PGDATABASE: "loadout", PGSSLMODE: "require",
+    });
+    expect(pgEnvironment("postgres://app@localhost/loadout?host=/var/run/postgresql").PGHOST).toBe("/var/run/postgresql");
+    expect(() => pgEnvironment("fixture")).toThrow();
+  });
+
+  test("carries on with a warning on a host without pg_dump", () => {
+    const script = join(import.meta.dir, "backup-database.mjs");
+    const result = Bun.spawnSync([Bun.which("node")!, script, "/nonexistent/never-made", "abc"], { env: { PATH: "/nonexistent" } });
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout.toString()).toContain("pg_dump is not installed");
+  });
 
   test("checks config, migrations, and candidate readiness before pointer or PM2 promotion", () => {
     const steps = [

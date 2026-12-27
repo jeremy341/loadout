@@ -15,6 +15,8 @@ cleanup() {
 trap cleanup EXIT
 cd "$sandbox"
 export PATH="$sandbox/bin:$PATH"
+# Without this the script puts the host's own tool directories ahead of the stand-ins below.
+export LOADOUT_TOOL_PATH=""
 mkdir bin
 export RELEASE_SHA=1111111111111111111111111111111111111111
 old=2222222222222222222222222222222222222222
@@ -27,6 +29,15 @@ make_command() {
   chmod +x "bin/$name"
 }
 
+make_command pg_dump <<'EOF'
+#!/bin/bash
+[ "$1" = --version ] && exit 0
+[ "${FAIL_DUMP:-}" = 1 ] && exit 1
+while [ $# -gt 0 ]; do
+  [ "$1" = --file ] && printf dump > "$2"
+  shift
+done
+EOF
 make_command bun <<'EOF'
 #!/bin/bash
 exit 0
@@ -73,15 +84,16 @@ fixture() {
   for sha in "$RELEASE_SHA" "$old" "$older" "$spare"; do
     mkdir -p "$APP_ROOT/releases/$sha/apps/landing/"{scripts,.next,node_modules/.bin,node_modules/next/dist/bin}
     touch "$APP_ROOT/releases/$sha/"{package.json,apps/landing/package.json}
+    cp "$HERE/backup-database.mjs" "$HERE/release-warnings.mjs" "$HERE/container-env.mjs" "$APP_ROOT/releases/$sha/apps/landing/scripts/"
     cat > "$APP_ROOT/releases/$sha/apps/landing/node_modules/.bin/prisma" <<'EOF'
 #!/bin/bash
-exit 0
+touch "$APP_ROOT/migrated"
 EOF
     chmod +x "$APP_ROOT/releases/$sha/apps/landing/node_modules/.bin/prisma"
     printf 'setInterval(() => {}, 60000);\n' > "$APP_ROOT/releases/$sha/apps/landing/node_modules/next/dist/bin/next"
     cat > "$APP_ROOT/releases/$sha/apps/landing/scripts/host-env.sh" <<'EOF'
 load_host_env() {
-  export DATABASE_URL=fixture HCA_CLIENT_ID=fixture HCA_CLIENT_SECRET=fixture HCA_REDIRECT_URI=fixture
+  export DATABASE_URL=postgresql://fixture:fixture@127.0.0.1:1/fixture HCA_CLIENT_ID=fixture HCA_CLIENT_SECRET=fixture HCA_REDIRECT_URI=fixture
   export CRON_SECRET=fixture LOADOUT_REVIEW_HOST=fixture NEXT_PUBLIC_LOADOUT_SITE_URL=fixture LOADOUT_TRUST_PROXY=true
   export LOADOUT_BAN_HASH_KEY=fixture-ban-hash-key-0123456789abcdef
 }
@@ -104,6 +116,21 @@ assert_path -f "$APP_ROOT/releases/foreign"
 assert_path -f "$APP_ROOT/shared/uploads/photo"
 assert_path -f "$RELEASE_ARCHIVE"
 echo 'Verified successful release prunes old deploy directories only'
+assert_path -f "$APP_ROOT/migrated"
+dumps=("$APP_ROOT/shared/backups/"loadout-*.dump)
+assert_path -s "${dumps[0]}"
+assert_path "$(stat -c %a "${dumps[0]}")" = 600
+assert_path "$(stat -c %a "$APP_ROOT/shared/backups")" = 700
+echo 'Verified the database was backed up, owner-only'
+
+fixture failed-backup
+if FAIL_DUMP=1 bash -s < "$HERE/deploy-nest.sh"; then
+  echo 'expected a failed backup to stop the deploy'; exit 1
+fi
+assert_path ! -e "$APP_ROOT/migrated"
+assert_path "$(readlink "$APP_ROOT/current")" = "$APP_ROOT/releases/$old"
+assert_path -z "$(ls -A "$APP_ROOT/shared/backups")"
+echo 'Verified a failed backup stops the deploy before migrating'
 
 fixture failed-promotion
 if FAIL_PROMOTION=1 bash -s < "$HERE/deploy-nest.sh"; then

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { useMotionPreference } from "../motion-preference";
+import { setText } from "./set-text";
 
 // The hero's docs button: a sheet of cut paper with two more sheets under it that fan out on hover, and a small terminal line
 // under the label that types out a different command every few seconds. The words READ THE DOCS are the button's name;
@@ -18,20 +19,20 @@ export function DocsButton() {
   useEffect(() => {
     const el = line.current;
     if (!el) return;
-    el.textContent = LINES[0];
+    setText(el, LINES[0]);
     if (paused) return;
     let which = 0;
     let count = LINES[0].length;
     let timer = 0;
     const type = () => {
       count += 1;
-      el.textContent = LINES[which].slice(0, count);
+      setText(el, LINES[which].slice(0, count));
       timer = window.setTimeout(count < LINES[which].length ? type : next, count < LINES[which].length ? KEY_MS : HOLD_MS);
     };
     const next = () => {
       which = (which + 1) % LINES.length;
       count = 0;
-      el.textContent = "";
+      setText(el, "");
       timer = window.setTimeout(type, 260);
     };
     timer = window.setTimeout(next, HOLD_MS + 1600);
